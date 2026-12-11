@@ -20,6 +20,8 @@ URL is checked to serve the page and none of the review tools.
 Player feedback (src/report.js): tools/feedback.php goes up as feedback.php on every target and stores notes in
 feedback/ (no direct access); --pull moves them into <feedback>/<target>/ (tools/feedback.py DEST, beside the data cache; it lists them)
 and then syncs that folder with the data store's feedback/, for every machine (feedback.sync, #911).
+The timetable archive (#1201): tools/timetable.php goes up as timetable.php on every target; the host's scheduled task
+runs it each night and it keeps PID's tram timetables in timetables/ (DEVELOPING.md, Timetable archive).
 Vehicle packages submitted from the Vehicles... page (#580): tools/submit.php goes up as submit.php on every target and
 stores them in submissions/ (no direct access); --pull moves them into <submissions>/<target>/ (tools/submissions.py
 DEST, which reviews them). Accepted packs the project hosts (assets/catalogue.json's urls hosted/<name>) go up from
@@ -102,6 +104,8 @@ NOINDEX = """<IfModule mod_headers.c>
 </IfModule>
 """
 ROBOTS = b"User-agent: *\nDisallow: /\n"
+TIMETABLES_HTACCESS = b'<FilesMatch "^\\.">\n  Require all denied\n</FilesMatch>\n'
+
 # what serves review mode and its answers: never on a public target (#350)
 REVIEW_TOOLS = ("review.php", "reviews.html", "reviews/", "reports/review/", "overview.html", "src/overview.js", "pano.html", "src/pano.js")
 # files other tools upload beside the site, never deleted by a deploy (they are not in its manifest either): the
@@ -215,6 +219,10 @@ def site(commit, reports=False, github=True, public=False):
     out["feedback/.htaccess"] = b"Require all denied\n"
     out["submit.php"] = os.path.join(ROOT, "tools", "submit.php")
     out["submissions/.htaccess"] = b"Require all denied\n"
+    # the timetable archive (#1201): the host's scheduled task runs timetable.php, which writes timetables/ (not in
+    # the manifest, so never deleted by a deploy); the page reads its files, its lock and download stay hidden
+    out["timetable.php"] = os.path.join(ROOT, "tools", "timetable.php")
+    out["timetables/.htaccess"] = TIMETABLES_HTACCESS
     out.update(hosted())
     if public:
         out["robots.txt"] = ROBOTS

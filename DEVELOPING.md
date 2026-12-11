@@ -12,7 +12,7 @@ Each section can be read alone; `grep -n '^#' DEVELOPING.md` gives their lines (
 
 - [Set up](#set-up): [A Linux build machine (Debian 13 VPS)](#a-linux-build-machine-debian-13-vps)
 - [Rebuild the line data](#rebuild-the-line-data): [The whole chain](#the-whole-chain) · [The step cache](#the-step-cache) · [The single steps](#the-single-steps) · [A line's route](#a-lines-route) · [The city's steps](#the-citys-steps) · [The city terrain](#the-city-terrain) · [A place's ground](#a-places-ground) · [Which places a ground change runs](#which-places-a-ground-change-runs)
-- [Deploy](#deploy): [To a web host](#to-a-web-host) · [The closed alpha](#the-closed-alpha) · [Feedback](#feedback) · [Package submissions](#package-submissions) · [Sound packs' files](#sound-packs-files) · [Performance on players' machines](#performance-on-players-machines) · [Where a frame's time goes](#where-a-frames-time-goes) · [What the fragments cost](#what-the-fragments-cost) · [The HUD's cost](#the-huds-cost) · [The site's icons](#the-sites-icons)
+- [Deploy](#deploy): [To a web host](#to-a-web-host) · [The closed alpha](#the-closed-alpha) · [Feedback](#feedback) · [Package submissions](#package-submissions) · [Timetable archive](#timetable-archive) · [Sound packs' files](#sound-packs-files) · [Performance on players' machines](#performance-on-players-machines) · [Where a frame's time goes](#where-a-frames-time-goes) · [What the fragments cost](#what-the-fragments-cost) · [The HUD's cost](#the-huds-cost) · [The site's icons](#the-sites-icons)
 - [Dev](#dev): [Headless checks](#headless-checks) · [Baselines](#baselines) · [Lints](#lints) · [Traffic scenes](#traffic-scenes) · [Compare a view or rebuilt data](#compare-a-view-or-rebuilt-data) · [Pictures in a PR](#pictures-in-a-pr) · [The limits against real rides](#the-limits-against-real-rides) · [Inspect mode](#inspect-mode) · [The free cameras](#the-free-cameras) · [The review directory](#the-review-directory) · [The project overview](#the-project-overview) · [Review mode](#review-mode) · [Report an issue](#report-an-issue) · [Street bot](#street-bot)
 - [Working rules in detail](#working-rules-in-detail): [Skills](#skills) · [Heavy jobs](#heavy-jobs) · [Stacked work](#stacked-work) · [Merging](#merging) · [Unattended runs](#unattended-runs) · [Facts in data/truth.json](#facts-in-datatruthjson) · [Review findings files](#review-findings-files) · [Page checks and tests](#page-checks-and-tests) · [Dev switches](#dev-switches) · [Where some rules came from](#where-some-rules-came-from)
 - [How the game's parts work](#how-the-games-parts-work)
@@ -569,6 +569,27 @@ allowed it (the pack checked, copied to
 names one that is not there) or linked at the author's address (`--url` for an uploaded one; the upload deleted);
 `--reject ID "why"`; `--delete ID` once the author has the verdict.
 
+### Timetable archive
+
+**Timetable archive** (#1201): PID publishes its GTFS every night (about 04:10), covering 14 days, and its file lays
+out run by run only the day type it was released on (#985). `timetable.php` (`tools/timetable.php`, on every target)
+keeps the trams' part of each night's feed on the host, in `timetables/` beside the page:
+- `<start>-<end>-<crc>.zip`: the cut, the text `tools/tram_feed.py` and the page (`src/tramFeed.js`) make, and the
+  name the page gives it, so a cut from the host and the same feed loaded by the player are one timetable;
+- `<name>.order.json`: rule 1's pieces of its release day (trip ids), from which another day borrows its run order;
+- `index.json`: each version kept, its days and each day's signature (its trips and their stop times).
+
+Kept: the newest cut, the fewest others that give each day of the last 31 days and later its own timetable (a
+diversion, a timetable change or a holiday variant keeps its cut; a quiet fortnight keeps one), the orders of the
+last 31 days and of each kept cut, and the newest order released on each day of the week. Only PHP's zlib and hash
+are used (no zip or curl extension); the cut of a whole feed takes ~16 s and ~110 MB.
+
+**The host's scheduled task** (Plesk: Websites & Domains → Scheduled Tasks → Add Task, once per target): *Run a PHP
+script*, the script `httpdocs/timetable.php` with the arguments `update`, daily at 04:47 (and again at 06:47, which
+finds the zip unchanged unless PID published late); notify on errors. By hand: `php timetable.php update` (a zip on
+disk: `add FEED.zip`; `--today YYYY-MM-DD` for the archive's window, `--dir`, `--url`). Over HTTP the script answers
+404. Tests: `tools/test_timetable_php.py` (needs `php` on PATH).
+
 ### Sound packs' files
 
 **Sound packs' files** (#636): a pack's WAV masters become the Ogg Opus files it plays and their MP3 fallbacks with
@@ -1099,7 +1120,7 @@ Choosing one (a row, a tapped pin, N / B) moves the camera there. The card says:
 #### Layers
 
 **Layers** toggles the survey classes as colours, the wireframe of the survey triangles, the survey's own lines (**Source**), kerb edges, seam posts, pins, our track, the buildings and the trees.
-**Orthophoto** drapes IPR's leaf-off orthophoto (2026, CC BY 4.0) over the ground around the target: 150 m at 0.1 m, or 75 m at the native 0.05 m with the camera within 40 m (rails show only then). The browser loads it straight from IPR's ImageServer; nothing is stored on our server. It is drawn over the world and the classes (switched off with it), under the other overlays; the credit and a failed load show at the top left. Beside it, **contrast** sets each spot's brightness against its 1 m surround (rails in pavement and kerbs show over sun and shade alike) and **lines** draws thin dark lines (rails, joints, also shadow and people outlines) in cyan: `orthoLook` in `src/review.js`, which says what else was tried.
+**Orthophoto** drapes IPR's leaf-off orthophoto (2026, CC BY 4.0) over the surface around the target (on the city's tiles the rails' height within 2 m of a track, else a deck's, else the ground's, `surfaceAt`: a bridge's photo lay on the river under it, #1174): 150 m at 0.1 m, or 75 m at the native 0.05 m with the camera within 40 m (rails show only then). The browser loads it straight from IPR's ImageServer; nothing is stored on our server. It is drawn over the world and the classes (switched off with it), under the other overlays; the credit and a failed load show at the top left. Beside it, **contrast** sets each spot's brightness against its 1 m surround (rails in pavement and kerbs show over sun and shade alike) and **lines** draws thin dark lines (rails, joints, also shadow and people outlines) in cyan: `orthoLook` in `src/review.js`, which says what else was tried.
 **Track sources** draws the line's track centrelines as the build took them (`tracks[].src`): orange DI, violet OSM, yellow DTM points, green orthophoto. Over the orthophoto they show where a source lies against the rails, e.g. for `reports/review/track-sources-N.json`.
 The classes and the wireframe are the game's build of the survey (`tools/dtm.py`: merged areas,
 fitted heights). **Source** draws the survey's 3D lines as they come (`data/lineN.zps.json`,
@@ -1184,7 +1205,8 @@ point on the track is asked for the sign's place beside it, as is a stop whose p
 `py2`), or many (`"many"`, the poles of `tools/pole_review.py`, #277). Placing many starts from the points saved; one
 clicked again is taken away, and a point a source marks as placed (`#c070ff`) clicked is saved in `rm` to be taken
 away (#1046). A card's `lines` are drawn with it (a pole gap's track with no support known in its square: two end marks
-close together are often both tracks' gap ending, the stretch running out of the square). A card placing many points opens on the **flat photo** (the layer *Flat photo*): the orthophoto on a
+close together are often both tracks' gap ending, the stretch running out of the square), `w` m wide (0.9 unless the
+card says), on the photo or the surface; the layer *Card lines* hides them (#1174). A card placing many points opens on the **flat photo** (the layer *Flat photo*): the orthophoto on a
 level plane at the card's height, the world hidden, the city's track graph over it, so a click lands on the photo's
 pixel where the ground slopes or a bridge spans (Libeňský most, the estakáda to Barrandov). Draped, a click lands on
 the photo and the pins stand on it.

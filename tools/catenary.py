@@ -19,9 +19,12 @@ record, the others in `also` [[span, side, lat], ...].
 
 The city's (#973, `city_records`): the same rule along every track of the graph, not a line's route. The edges are
 joined into runs through the nodes (`runs`: on into the edge that turns least, no more than TURN degrees), the longest
-edges first, and each run is a route of its own. A station beside one that a run before it carries (within BESIDE m
-across its heading and ALONG m along it: the other track of a pair, the first metres of a turnout's leg) hangs from
-that one's supports and gets none. A rule's support within FOLD m of another of its kind is that one (`fold`). A record names its `edge` and the `span` along it (m from the edge's start), its
+edges first, and each run is a route of its own. A station beside one that a run before it carries with a support on
+both sides (within BESIDE m across its heading and ALONG m along it: the other track of a pair, the first metres of a
+turnout's leg) hangs from that one's span and gets none; beside one with an arm over its own track alone it has its own
+(#1174). So does a station beside one of its own run's more than PASS m along it (a run up one track and back down the
+other round a loop). Such a station still keeps a surveyed pole standing alone within a bracket arm of it: the pole
+holds this track by its arm as it holds the one beside (`supports`, `keep`). A rule's support within FOLD m of another of its kind is that one (`fold`). A record names its `edge` and the `span` along it (m from the edge's start), its
 `side` by the edge's direction, and `also` holds [[edge, span, side, lat], ...]. No wall rosettes on retaining walls:
 the city has no walls yet.
 
@@ -31,6 +34,12 @@ docs/decisions/2026-12-05-catenary-supports.md). Such a record's `id` is the kin
 service's object, `dtmp:` the archive's, `placed:` the maintainer's), `source` its source (tools/sources.py: `dtm-ti-wms`,
 `dtmpoints`, `truth`), and `label` DPP's pole
 number, `NB n` or `ÚD n` where the service gives one.
+
+**Air nodes** (#1174, the city's only: `Rule.air_nodes`): on a bridge the poles may stand farther apart than a span, and
+the spans between them hang from nodes in the air, each held by a wire from the pole or node before it to the one after
+it (the maintainer's drawing, 2026-12-10). A gap between two surveyed stations on one bridge over NODE_SPAN intervals
+gets up to NODE_MAX such stations; a record `kind` `catenary_node`, `mount` `air`, `source` `rule:node`, its `ties`
+[[x, y], [x, y]] the two points that wire runs to (src/tileOverhead.js draws it).
 """
 import json
 import math
@@ -42,9 +51,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -I lea
 from geo import ORIGIN, ROOT  # noqa: E402
 from route import Route  # noqa: E402
 
-BRIDGE_LAT = 8.4  # m: on a bridge the pole stands on the parapet
+BRIDGE_LAT = 8.4  # m: on a bridge the pole stands on the parapet (where the deck's edge is not known: `deck_edge`)
+EDGE_IN = 0.3  # m: on a bridge the rule's pole stands this far inside the deck's edge, on its parapet (#1174)
+LAMP_KODS = (606560, 606570)  # the archive's lamp posts, plain and decorative (tools/features.py KINDS)
+LAMP_REACH = 12.0  # m from a bridge's track: a lamp post there carries the wire (the maintainer, 2026-12-02, #277)
+LAMP_CLEAR = 20.0  # m: a lamp post with a support a source has this near is not one: the bridge's own poles carry it
 TURN = 30.0  # degrees: a run of the city's edges goes on through a node into the edge that turns least, no more than this
 BESIDE, ALONG = 6.5, 16.0  # m across and along a station's heading: one a run before it carries there carries this one too
+PASS = 64.0  # m along a run: its own station beside one this far back or on is of another pass over the place (`free`)
 TRACK_CLEAR = 2.3  # m from a track centre line: not a place for a pole
 FACADE_REACH = 5.5  # m past the kerb a facade carries the span on a rosette (at most 16 m off the route)
 SURVEY_LAT = 22.0  # m off the route: a surveyed support this near carries the run's spans (as far as the rule looks)
@@ -59,8 +73,15 @@ OTHER_ALONE = 20.0  # m: another owner's overhead line pole with a DPP pole this
 FOLD = 1.0  # m: a rule's support this near another of its kind is that one (`fold`)
 ARM_PAST = 0.8  # m: a bracket arm reaches past its track (src/catenary.js, src/tileOverhead.js)
 CROSS_NEAR = 1.0  # m along a track: a span crossing it this near one of its own is that one (`cross`)
+OUTER = 6.0  # m: a track this near a pole on its side away from the pole's own track takes an arm from it (`outer`)
+SAME_TRACK = 1.0  # m: two edges' points this near are one track (a switch's two edges run together past its node)
 TROLLEYBUS_SERIES = 600  # DPP's pole numbers from 600 are the trolleybus's (6xx-8xx: 832 of 834 along its routes;
                          # the tram's 0xx-2xx: 6,572 of 6,609 of the archive's poles, 2026-12-05, #277)
+NODE_SPAN = 1.2  # intervals: on a bridge, a gap between two stations of surveyed poles longer than this is hung from air
+                 # nodes, spaced evenly, no span longer than this (the maintainer's drawing, 2026-12-10, #1174)
+NODE_MAX = 2     # air nodes in one gap at most (the drawing has one or two): a longer gap gets the rule's poles
+NODE_IN = 1 / 3  # an air node stands this far from its outer track to the line between its poles (the drawing)
+NODE_OUT = 1.0   # m past its outer track at least
 
 
 def _round(v):
@@ -182,7 +203,9 @@ class Rule:
         self.bridges = line.get('spans') or []
         if place is not None:  # (a run of the city's: the tracks, streets, houses and walls are the city's, read once)
             self.tracks, self.roads, self.houses, self.walls = place.tracks, place.roads, place.houses, place.walls
+            self.decks = getattr(place, 'decks', None)
             return
+        self.decks = None
         self.tracks = Segments(10)
         for t in line['tracks']:
             self.tracks.add_line(t.get('smooth') or densify(t['p'], 1.5))
@@ -214,13 +237,32 @@ class Rule:
     def track_dist(self, x, y):
         return self.tracks.dist(x, y)
 
+    def deck_edge(self, s, side):
+        """On a bridge, the rule's pole's lat on one side (+1 left, -1 right) of route position s: EDGE_IN m inside the
+        deck's edge, walking out from the track over the deck (the survey's areas of level 1 and more, `decks`); None
+        where the deck is not known there or reaches past 16 m (BRIDGE_LAT then). On #1174's eight river bridges the
+        rule stood its poles 8.4 m from one track, wherever the parapet was: on Mánesův most 1.6 m past it, over the
+        river."""
+        if self.decks is None:
+            return None
+        on, lat = False, TRACK_CLEAR
+        while lat <= 16.0:
+            x, y = self.offset(s, side * lat)
+            inside = self.decks.inside(x, y)
+            if on and not inside:
+                return round(max(TRACK_CLEAR, lat - 0.2 - EDGE_IN), 2)
+            on = on or inside
+            lat += 0.2
+        return None
+
     def anchor(self, s, side):
         """(wall, lat, x, y) on one side (+1 left, -1 right) of route position s, or None."""
         def at(lat, wall=False):
             x, y = self.offset(s, side * lat)
             return wall, lat, x, y
         if self.on_bridge(s):
-            return at(BRIDGE_LAT)
+            lat = self.deck_edge(s, side)
+            return at(BRIDGE_LAT if lat is None else lat)
         lat = 2.4
         while lat <= 22:
             x, y = self.offset(s, side * lat)
@@ -303,18 +345,58 @@ class Rule:
             out.append([[s], {side: a}, s])
         return [(sum(ss) / len(ss), sides) for ss, sides, _ in out]
 
-    def supports(self, keep=None, survey=None):
+    def over_bridge(self, a, b):
+        """Whether route positions a and b lie on one bridge."""
+        return any(a > u - 4 and b < v + 4 for u, v in self.bridges)
+
+    def outer_track(self, s, side):
+        """m from the route to its outermost track on one side (+1 left, -1 right) at s (0: the route's own)."""
+        tl = self.tracks_lat(s)
+        return max(tl) if side > 0 else -min(tl)
+
+    def air_nodes(self, a, b, A, B, keep=None):
+        """[(s, side, (False, lat, x, y, meta))]: the anchors of the spans between two stations of surveyed poles on a
+        bridge, a and b, whose anchors are A and B ({side: anchor}, a pole past the outer track on each side): air nodes
+        (meta {"source": "rule:node", "ties": [[x, y], [x, y]]}: the wire that holds the node runs from the pole or node
+        before it to the one after it, the maintainer's drawing, #1174), NODE_IN of the way out from the outer track to
+        the line between the poles. The gap's stations spaced evenly, no span over NODE_SPAN intervals."""
+        n = math.ceil((b - a) / (NODE_SPAN * self.interval((a + b) / 2)))
+        ss = [s for s in (a + (b - a) * k / n for k in range(1, n)) if not keep or keep(s)]
+        out = []
+        for side in (1, -1):
+            pa, pb = A[side], B[side]
+            chain = []
+            for s in ss:
+                track = self.outer_track(s, side)
+                pole = pa[1] + (pb[1] - pa[1]) * (s - a) / (b - a)
+                lat = track + max(NODE_OUT, NODE_IN * (pole - track))
+                chain.append((s, lat, *self.offset(s, side * lat)))
+            at = [(pa[2], pa[3]), *((x, y) for _, _, x, y in chain), (pb[2], pb[3])]
+            for i, (s, lat, x, y) in enumerate(chain):
+                ties = [[round(at[i][0], 2), round(at[i][1], 2)], [round(at[i + 2][0], 2), round(at[i + 2][1], 2)]]
+                out.append((s, side, (False, lat, x, y, {"source": "rule:node", "ties": ties})))
+        return out
+
+    def supports(self, keep=None, survey=None, nodes=False):
         """[(s, side, (wall, lat, x, y[, meta]))]: the anchors each span hangs from, in the page's order; only the
         stations keep(s) passes, where given. With `survey` (a Survey), the spans hang from the surveyed supports where
         they stand (meta: their source), a side without one from the rule's anchor, and the rule's stations fill only
-        where no surveyed one stands within SURVEY_FILL of their interval."""
-        out = []
+        where no surveyed one stands within SURVEY_FILL of their interval. A surveyed station keep(s) refuses gives its
+        pole's arm alone; one that holds nothing (a far pole with no place across) is as if it were not there. With `nodes`, a gap on a bridge between two
+        surveyed stations over NODE_SPAN intervals is hung from air nodes (air_nodes) where NODE_MAX of them do."""
+        out, got = [], {}
         sv = self.surveyed(survey) if survey is not None else []
-        marks = [q[0] for q in sv]
+        marks = []   # (the surveyed stations that hold the wire, here or from a span beside: the rule fills round them)
         for s, sides in sv:
-            if keep and not keep(s):
-                continue
             L, R = sides.get(1), sides.get(-1)
+            if keep and not keep(s):
+                # (beside a station whose span crosses this track too: the rule adds nothing, but a surveyed pole alone
+                # within a bracket arm of this track holds it by its arm as it does the track beside, #1174)
+                marks.append(s)
+                a = L or R
+                if not (L and R) and not a[0] and a[1] <= ARM:
+                    out.append((s, 1 if L else -1, a))
+                continue
             if not (L and R):   # (a pole alone near the tracks carries a bracket arm; a rosette or a far pole a span)
                 a = L or R
                 if a[0] or a[1] > ARM:
@@ -327,11 +409,30 @@ class Rule:
                 elif fr > 9 and fl < 5 and not L[0] and -1 not in sides:
                     R = None
             if not (L and R) and (L or R)[1] > ARM:
-                continue  # (too far for a bracket arm, and nothing across: the page draws none, nor does the rule)
+                # (too far for a bracket arm, and nothing across: the page draws none, nor does the rule; and it is no
+                # mark: it holds no wire, so the rule's stations fill past it as if it were not there. As a mark it
+                # left the track bare for two intervals, 47-53 m, #1174)
+                continue
+            marks.append(s)
             for side, a in ((1, L), (-1, R)):
                 if a:
                     out.append((s, side, a))
-        for s in (self.fill(marks) if marks else self.stations()):
+                    got.setdefault(s, {})[side] = a
+        fills = self.fill(marks) if marks else self.stations()
+        if nodes and marks:
+            # (a gap with a pole past the outer track at both its ends on both sides, as the drawing has them: between
+            # centre poles, Trojský most's, the wire hangs from their arms, #1174)
+            def outside(s, side):
+                q = got[s].get(side)
+                return q is not None and not q[0] and q[1] > self.outer_track(s, side) + NODE_OUT
+            gaps = [(a, b) for a, b in zip(marks, marks[1:]) if a in got and b in got and self.over_bridge(a, b)
+                    and NODE_SPAN * self.interval((a + b) / 2) < b - a <= (NODE_MAX + 1) * NODE_SPAN * self.interval((a + b) / 2)
+                    and all(outside(s, side) for s in (a, b) for side in (1, -1))]
+            if gaps:
+                fills = [s for s in fills if not any(a < s < b for a, b in gaps)]
+                for a, b in gaps:
+                    out += self.air_nodes(a, b, got[a], got[b], keep)
+        for s in fills:
             if keep and not keep(s):
                 continue
             L, R = self.anchor(s, 1), self.anchor(s, -1)
@@ -364,8 +465,10 @@ class Survey:
 
     def along(self, route, reach):
         """[(s, lat (+ left), support)] of the supports within `reach` m of the route's points, each at its nearest
-        point of the route."""
-        best = {}
+        point of every pass of the route by it: a run that comes by a place twice, up one track and back down the
+        other, more than PASS m further along, meets the support on both passes. At its one nearest point alone, the
+        other pass saw none and stood the rule's pole 1-2 m beside the real one (#1174)."""
+        near = {}
         c, p, ss = self.cell, route.p, route.s
         for i in range(len(p) - 1):
             a, b = p[i], p[i + 1]
@@ -379,10 +482,20 @@ class Survey:
                         t = max(0.0, min(1.0, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2))
                         px, py = a[0] + dx * t, a[1] + dy * t
                         d = math.hypot(q[0] - px, q[1] - py)
-                        if d <= reach and (id(q) not in best or d < best[id(q)][0]):
+                        if d <= reach:
                             cross = dx * (q[1] - a[1]) - dy * (q[0] - a[0])
-                            best[id(q)] = (d, ss[i] + (ss[i + 1] - ss[i]) * t, d if cross > 0 else -d, q)
-        return [(s, lat, q) for _, s, lat, q in best.values()]
+                            near.setdefault(id(q), (q, []))[1].append((ss[i] + (ss[i + 1] - ss[i]) * t, d, d if cross > 0 else -d))
+        out = []
+        for q, cand in near.values():
+            cand.sort()
+            best = cand[0]
+            for prev, v in zip(cand, cand[1:] + [None]):
+                if v is None or v[0] - prev[0] > PASS:   # (the pass ends: its nearest point)
+                    out.append((best[0], best[2], q))
+                    best = v
+                elif v[1] < best[1]:
+                    best = v
+        return out
 
 
 def ti_support(r):
@@ -594,19 +707,88 @@ def tube_runs(structures, join=6.0):
     return out
 
 
-def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), survey=None, tubes=()):
+class Decks:
+    """The survey's decks (data/city.dtm.json's areas of level 1 and more) as a point test: a bridge's outline, its
+    parapets included (#1174: on the eight river bridges with trams 15-33 m across, within 0.5 m of OSM's outlines)."""
+
+    def __init__(self, polys):
+        import shapely
+        self.polys = [p for p in polys if not p.is_empty]
+        self.tree = shapely.STRtree(self.polys)
+
+    @classmethod
+    def of(cls, areas):
+        import shapely
+        return cls([shapely.Polygon([q[:2] for q in a["r"]], [[q[:2] for q in h] for h in a.get("h") or () if len(h) >= 3]).buffer(0)
+                    for a in areas if a.get("l", 0) >= 1 and len(a.get("r") or ()) >= 3])
+
+    def inside(self, x, y):
+        import shapely
+        return len(self.tree.query(shapely.Point(x, y), predicate="intersects")) > 0
+
+
+def bridge_lamps(lamps, pts, spans, survey, reach=LAMP_REACH, clear=LAMP_CLEAR):
+    """The lamp posts that carry the wire on a bridge, as Survey's points (x, y, wall, meta): a bridge's lamp posts carry
+    it (the maintainer, 2026-12-02, #277), and the build stood its rule's poles beside them (#1174). `lamps`: [(x, y,
+    sid)] the archive's (LAMP_KODS); one within `reach` m of a track's bridge (`spans`: per edge [[from, to]] m along it,
+    `pts` the edges' points) and with no support of `survey` (Survey's points) within `clear` m: where a bridge has poles
+    of its own (Trojský most's DPP poles, the ones the maintainer placed), its lamps are lamps. Two within 1 m are one."""
+    import shapely
+    from shapely.ops import substring
+    runs = []
+    for e, rs in enumerate(spans or ()):
+        if len(pts[e]) > 1:
+            line = shapely.LineString(pts[e])
+            runs += [substring(line, u, v) for u, v, *_ in (rs or ()) if v > u]
+    if not runs or not lamps:
+        return []
+    tree = shapely.STRtree(runs)
+    sv = shapely.STRtree([shapely.Point(q[0], q[1]) for q in survey]) if survey else None
+    out, cells = [], {}
+    for x, y, sid in lamps:
+        p = shapely.Point(x, y)
+        if not len(tree.query(p, predicate="dwithin", distance=reach)):
+            continue
+        if sv is not None and len(sv.query(p, predicate="dwithin", distance=clear)):
+            continue
+        k = (math.floor(x), math.floor(y))
+        if any(math.hypot(q[0] - x, q[1] - y) <= 1.0 for i in (k[0] - 1, k[0], k[0] + 1) for j in (k[1] - 1, k[1], k[1] + 1)
+               for q in cells.get((i, j), ())):
+            continue
+        q = (x, y, False, {"sid": sid, "source": "dtmpoints:lamp"})
+        cells.setdefault(k, []).append(q)
+        out.append(q)
+    return out
+
+
+def archive_lamps(root=ROOT, frame=None):
+    """The archive's lamp posts (LAMP_KODS, raw/dtmpoints/city.json): [(x, y, sid)] in the city frame."""
+    from geo import Frame
+    F = frame or Frame()
+    with open(os.path.join(root, "raw", "dtmpoints", "city.json"), encoding="utf-8") as fh:
+        raw = json.load(fh)
+    out = []
+    for f in raw["features"]:
+        if f["attributes"].get("ctmtp_kod") in LAMP_KODS and "geometry" in f:
+            x, y = F.xy(f["geometry"]["y"], f["geometry"]["x"])
+            out.append((float(x), float(y), f"dtmp:{f['attributes']['objectid']}"))
+    return out
+
+
+def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), survey=None, tubes=(), decks=None):
     """The supports round every track of the city's graph, as the feature layer's records (the module's text).
     graph: data/city.graph.json; curvature: data/city.curvature.json; roads: the city's (tools/city_osm.py), buildings
     [{p: ring}], spans: the bridges per edge, [[from, to]] m along it (data/city.structures.json's `bridges`); tubes:
     the tunnels per edge (tube_runs): in one the rule stands no support, the wire hangs from the tube's roof (a pole of
     the rule's stood on the street over Barrandov's tunnels, 44 of them, #1152); a support a source has there stays, a
-    rosette on the tunnel's wall (Trebenicka's 9)."""
+    rosette on the tunnel's wall (Trebenicka's 9). decks: Decks, where a bridge's poles stand at its parapet (deck_edge)."""
     import track_graph
     a, b = graph['edges']['a'], graph['edges']['b']
     pts = [[(x, y) for x, y, *_ in track_graph.edge_points(graph, e)] for e in range(len(a))]
     curv, unit, step = curvature['curvature'], 1.0 / curvature['K'], curvature['step']
     place = Rule({'path': pts[0], 'curvature': {'path': [0], 'unit': unit}, 'tracks': [{'p': p} for p in pts],
                   'roads': roads, 'buildings': buildings}, walls)
+    place.decks = decks
     carried, cell = {}, 2 * ALONG
     out, at = [], {}
     made = sorted(runs(a, b, pts), key=lambda r: (-sum(graph['edges']['length'][e] for e, _ in r), r[0][0]))
@@ -625,39 +807,120 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), surv
         rule = Rule({'path': path, 'curvature': {'path': cv or [0], 'unit': unit}, 'spans': bridges}, place=place)
 
         def free(s, rule=rule, ri=ri):
+            # (a station beside one a run before it carries, with a support on both sides, hangs from its span: it
+            # crosses this track too, `cross`; beside one with an arm over its own track alone it has its own)
             x, y, _, _ = rule.route.at(s)
             hx, hy = rule.route.heading(s, 3)
             ci, cj = math.floor(x / cell), math.floor(y / cell)
             for i in (ci - 1, ci, ci + 1):
                 for j in (cj - 1, cj, cj + 1):
-                    for qx, qy, qr in carried.get((i, j), ()):
+                    for qx, qy, qr, qa in carried.get((i, j), ()):
                         dx, dy = qx - x, qy - y
-                        if qr != ri and abs(dx * hx + dy * hy) <= ALONG and abs(dy * hx - dx * hy) <= BESIDE:
+                        if qr != ri and qa and abs(dx * hx + dy * hy) <= ALONG and abs(dy * hx - dx * hy) <= BESIDE:
                             return False
             return True
 
-        for s, side, (wall, lat, x, y, *meta) in rule.supports(free, survey):
+        sup = rule.supports(free, survey, nodes=True)
+        sides = {}
+        for s, side, _ in sup:
+            sides.setdefault(s, set()).add(side)
+        # (so does one beside this run's own station with a support on both sides, more than PASS m back along it: a run
+        # that passes a place twice, up one track and back down the other round a terminus' loop, stood the rule's
+        # poles on both passes 1-2 m apart along the track, on Barrandov's viaducts 8 km apart along the run, #1174)
+        # (not a surveyed pole alone on its arm: it holds this pass's track as it holds the other's, `supports`)
+        arm = {s for s, _, (wall, _, _, _, *meta) in sup if len(sides[s]) == 1 and not wall and meta and meta[0].get('sid')}
+        own, drop = {}, set()
+        for s in sorted(sides):
+            x, y, _, _ = rule.route.at(s)
+            hx, hy = rule.route.heading(s, 3)
+            ci, cj = math.floor(x / cell), math.floor(y / cell)
+            if s not in arm and any(qa and abs(qs - s) > PASS and abs((qx - x) * hx + (qy - y) * hy) <= ALONG and abs((qy - y) * hx - (qx - x) * hy) <= BESIDE
+                   for i in (ci - 1, ci, ci + 1) for j in (cj - 1, cj, cj + 1) for qx, qy, qs, qa in own.get((i, j), ())):
+                drop.add(s)
+                continue
+            own.setdefault((ci, cj), []).append((x, y, s, len(sides[s]) == 2))
+
+        for s, side, (wall, lat, x, y, *meta) in sup:
+            if s in drop:
+                continue
             cx, cy, _, _ = rule.route.at(s)
-            key = (math.floor(cx / cell), math.floor(cy / cell))
-            if (cx, cy, ri) not in carried.get(key, ()):
-                carried.setdefault(key, []).append((cx, cy, ri))
+            key, across = (math.floor(cx / cell), math.floor(cy / cell)), len(sides[s]) == 2
+            if (cx, cy, ri, across) not in carried.get(key, ()):
+                carried.setdefault(key, []).append((cx, cy, ri, across))
             s0, ln, e, rev = next(t for t in reversed(starts) if t[0] <= s)
             pos, sd = (s0 + ln - s, -side) if rev else (s - s0, side)
-            kind = 'wall_rosette' if wall else 'catenary_pole'
             m = meta[0] if meta else None
-            if not m and tubes and any(u <= pos <= v for u, v in tubes[e]):
+            node = bool(m and m.get('ties'))   # (an air node between a bridge's poles: Rule.air_nodes)
+            kind = 'wall_rosette' if wall else 'catenary_node' if node else 'catenary_pole'
+            if (not m or node) and tubes and any(u <= pos <= v for u, v in tubes[e]):
                 continue
-            fid = f"{kind}:{m['sid']}" if m else f'{kind}:rule:{round(x + ORIGIN[0], 1)},{round(y + ORIGIN[1], 1)}'
+            fid = f"{kind}:{m['sid']}" if m and m.get('sid') else f'{kind}:rule:{round(x + ORIGIN[0], 1)},{round(y + ORIGIN[1], 1)}'
             if fid in at:   # (one support at one place: it carries this span too)
                 at[fid].setdefault('also', []).append([e, round(pos, 2), sd, round(lat, 3)])
                 continue
-            at[fid] = {'id': fid, 'kind': kind, 'x': round(x, 3), 'y': round(y, 3), 'mount': 'wall' if wall else 'ground',
+            at[fid] = {'id': fid, 'kind': kind, 'x': round(x, 3), 'y': round(y, 3),
+                       'mount': 'wall' if wall else 'air' if node else 'ground',
                        'source': m['source'] if m else 'rule:placement', 'edge': e, 'span': round(pos, 2), 'side': sd,
-                       'lat': round(lat, 3), **({'label': m['label']} if m and m.get('label') else {})}
+                       'lat': round(lat, 3), **({'label': m['label']} if m and m.get('label') else {}),
+                       **({'ties': m['ties']} if node else {})}
             out.append(at[fid])
     out = fold(out)[0]
     cross(out, pts)
+    outer(out, pts)
     return out
+
+
+def outer(recs, pts, reach=OUTER, near=CROSS_NEAR, same=SAME_TRACK):
+    """How many arms were added: a pole between two tracks (a centre pole) carries an arm outwards too, over the track
+    on its side away from its own track (`also`, with the pole as its one anchor: the page draws the arm to ARM_PAST m
+    past it). Its span or its one arm ran inwards only, and the outer track's hanger hung from nothing: Trojský most's
+    poles 147 04 to 08 carried edge 1468 alone, the other track none (src/catenary.js had it for a line's own world,
+    #1138; the tiles' records lacked it, #1174). A track within `reach` m of the pole, on the far side of the line from
+    the pole to its own track, with no span within `near` m along it, takes one; one arm a track: an edge whose point
+    lies within `same` m of a track the pole already serves is that track (at a switch the edges of both ways run
+    together, and a pole there took an arm over each, up to 6). `pts`: the edges' points."""
+    import shapely
+    lines = [shapely.LineString(p) if len(p) > 1 else None for p in pts]
+    ids = [e for e, g in enumerate(lines) if g is not None]
+    tree = shapely.STRtree([lines[e] for e in ids])
+    have = {}
+    for o in recs:
+        for e, m, _, _ in [[o.get("edge"), o.get("span"), None, None], *(o.get("also") or [])]:
+            if e is not None and m is not None:
+                have.setdefault(e, []).append(m)
+    n = 0
+    for o in recs:
+        if o.get("kind") != "catenary_pole" or o.get("edge") is None or o.get("span") is None or lines[o["edge"]] is None:
+            continue
+        P = shapely.Point(o["x"], o["y"])
+        own = lines[o["edge"]].interpolate(o["span"])
+        vx, vy = own.x - o["x"], own.y - o["y"]   # (inwards: from the pole to its own track)
+        mine = {o["edge"], *(a[0] for a in o.get("also") or ())}
+        served = [own, *(lines[a[0]].interpolate(a[1]) for a in o.get("also") or () if lines[a[0]] is not None)]
+        near_first = sorted(tree.query(P.buffer(reach), predicate="intersects").tolist(), key=lambda k: lines[ids[k]].distance(P))
+        for k in near_first:
+            e2 = ids[k]
+            if e2 in mine:
+                continue
+            m2 = lines[e2].project(P)
+            q = lines[e2].interpolate(m2)
+            dx, dy = q.x - o["x"], q.y - o["y"]
+            if math.hypot(dx, dy) > reach or dx * vx + dy * vy >= 0:   # (too far, or on the pole's inner side)
+                continue
+            if any(q.distance(s) < same for s in served):   # (a track it serves already, by another edge)
+                continue
+            if any(abs(m2 - v) <= near for v in have.get(e2, ())):
+                continue
+            ln = lines[e2].length
+            u, v = lines[e2].interpolate(max(0.0, m2 - 0.5)), lines[e2].interpolate(min(ln, m2 + 0.5))
+            hl = math.hypot(v.x - u.x, v.y - u.y) or 1.0
+            c = (v.x - u.x) / hl * (o["y"] - q.y) - (v.y - u.y) / hl * (o["x"] - q.x)
+            o.setdefault("also", []).append([e2, round(m2, 2), 1 if c > 0 else -1, round(abs(c), 3)])
+            have.setdefault(e2, []).append(m2)
+            mine.add(e2)
+            served.append(q)
+            n += 1
+    return n
 
 
 def cross(recs, pts, near=CROSS_NEAR, past=ARM_PAST):
