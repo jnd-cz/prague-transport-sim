@@ -156,14 +156,13 @@ DRIVE = """async ({ wrong }) => {
 }"""
 
 # the same way with the radio on (the menu's default, #1202): no Tab, each switch on the way as the tram reaches it,
-# the radio's throws counted, the desk's chip at the first, the contacts passed
+# the ride's throws counted from its start (the radio's alone: no Tab here; the first may lie within its reach of the
+# start stop), the desk's chip at the first, the contacts passed
 RADIO = """async () => {
   const A = window.ride, R = A.ride, T = A.tram, G = A.guide, game = A.game;
   A.paused = true;
   const frames = async (n = 2) => { for (let i = 0; i < n; i++) await new Promise((ok) => requestAnimationFrame(ok)); await new Promise((ok) => setTimeout(ok, 60)); };
   const out = { irc: game.opts.autoIrc, seen: [], radio: 0, chip: null, worked: A.worked.length };
-  const emit = A.audio.emit.bind(A.audio);
-  A.audio.emit = (e, ...x) => { if (e === 'switch.radio') out.radio++; return emit(e, ...x); };
   const done = new Set();
   for (let i = 0; i < 12000 && !G.arrived; i++) {
     const sw = game.nextSwitch();
@@ -182,6 +181,7 @@ RADIO = """async () => {
   A.step(0.05, 200);
   out.arrived = G.arrived;
   out.worked = A.worked.length - out.worked;
+  out.radio = R.thrown;
   return out;
 }"""
 
