@@ -469,6 +469,12 @@ def machine(n):
     """A short name of the machine: the GPU where the note has it, else the browser's platform."""
     m = n.get("machine") or {}
     if m.get("gpu"):
+        # (Firefox names a class of GPUs, "Intel(R) HD Graphics, or similar": two machines of one class are told apart
+        # by their cores and screen, #705: a 20-core laptop's 43 fps stood in the N100's rows)
+        if m["gpu"].endswith("or similar") and (m.get("cores") or m.get("screen")):
+            # (the screen's longer side first: a phone turned is the same phone)
+            scr = "x".join(sorted((m.get("screen") or "?").split("x"), key=lambda v: -int(v) if v.isdigit() else 0))
+            return f"{m['gpu'].removesuffix(', or similar')} ~ {m.get('cores') or '?'} cores {scr}"
         return m["gpu"]
     ua = n.get("ua") or ""
     for k in ("Android", "iPhone", "iPad", "Windows", "Mac OS", "Linux"):

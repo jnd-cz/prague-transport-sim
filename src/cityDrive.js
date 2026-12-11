@@ -37,7 +37,7 @@
 // `&trams=0` leaves them out.
 import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT } from './tram.js';
-import { makeT3, placeConsist, poseT3, setConsistLine, makeStopSign, makeTramSignal, CONTACT_WIRE, RAIL_TOP } from './models.js';
+import { makeT3, placeConsist, poseT3, setConsistLine, setConsistDetail, makeStopSign, makeTramSignal, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RideLists } from './rideLists.js';
 import { ruleShelter } from './platforms.js';
 import { speedFacts, FROG } from './speedRules.js';
@@ -496,6 +496,14 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     // (a head of our route shows the way our route takes past it)
     if (junctions) for (const [key, m] of heads) { const o = game.sigs.get(key), sh = junctions.show(o ? o.jn : m.userData.head); m.userData.set(sh.aspect, sh); }
     poseCamera(camera, view, { model, s: ride.s, tram, route: ride, profile: ride, dt, t: clock });
+    // (the timetable's trams' small parts by their size on screen, the set's nearer end: src/t3simple.js detailSimple, #705)
+    if (trams) {
+      const k = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)), c = camera.position;
+      for (const n of trams.near.values()) {
+        const cars = n.model.userData.cars, a = cars[0].position, b = cars[cars.length - 1].position;
+        setConsistDetail(n.model, k / Math.max(1, Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z))));
+      }
+    }
     if (view.chase) hud.panel.setLook(0);
     else {
       cabFrame.draw(camera, model.userData.cars[0], leadFront(model), game.frontDoorOpenness, mirrorShown() ? $('mirror') : null);

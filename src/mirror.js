@@ -5,6 +5,11 @@ import * as THREE from 'three';
 import { rectOf } from './boxes.js';
 
 const PERIOD = 1000 / 30, FAR = 300;
+// A machine whose frames come slower than the mirror's 30 Hz drew the mirror's picture in every frame: a second walk
+// of the scene, 46 % of the main draw's time on the processor (the city's page, the CPU slowed four times, #705).
+// There it draws in every other frame, while the frames come under SLOW ms apart (a picture older than that is
+// drawn anew whatever the last frame did).
+const SLOW = 100;
 
 export class Mirror {
   constructor(renderer, scene, element, hidden = []) {
@@ -20,6 +25,7 @@ export class Mirror {
     this.scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.target.texture })));
     this.source = scene;
     this.last = null;
+    this.drew = false; // (the last frame drew the mirror's picture, at `drewAt` ms)
     this.stats = { updates: 0, presents: 0, far: FAR, maxHz: 30, excluded: hidden.length };
   }
 
@@ -30,7 +36,9 @@ export class Mirror {
     const resized = th !== this.target.height;
     if (resized) this.target.setSize(Math.round(th * 150 / 190), th);
     const due = this.last === null || now - this.last >= PERIOD - .01;
-    if (resized || this.last === null || active && due) {
+    const again = this.drew && now - this.drewAt < SLOW; // (the last frame drew it: this one shows that picture)
+    this.drew = false;
+    if (resized || this.last === null || active && due && !again) {
       pose(this.camera);
       const visibility = this.hidden.map(o => o.visible), vis = model.visible;
       const target = R.getRenderTarget(), fog = this.source.fog;
@@ -50,6 +58,7 @@ export class Mirror {
       this.last = this.last === null || resized ? now :
         this.last + Math.max(1, Math.floor((now - this.last + .01) / PERIOD)) * PERIOD;
       this.stats.updates++;
+      this.drew = true; this.drewAt = now;
     }
     const viewport = R.getViewport(new THREE.Vector4()), scissor = R.getScissor(new THREE.Vector4());
     const clipping = R.getScissorTest(), clear = R.autoClear;
