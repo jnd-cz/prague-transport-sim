@@ -35,3 +35,4 @@ reports/review/*
 reports/review/index.json
 # tools/overview.py's snapshot, served beside overview.html (#826)
 /overview.json
+tools/timetables/

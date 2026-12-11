@@ -62,13 +62,15 @@ a step that reads it and finds none stops the build (tools/step_inputs.py, #701)
 machine cache (tools/city_terrain.py: outside the checkout, so its key is declared in the step's record); where the
 mesh of the current inputs is not there, city_terrain.py builds it from the pits on, beside the heights (15 min, 15 GB). Last, a rebuild of every line
 (a batch's) builds the city's tiles whose key changed and publishes every tile as the page fetches it (city_ground.py
---city --build --changed --publish: data/tiles/TILE.ground.bin and data/tiles.json, #715 stage D; then tile_objects.py
-the buildings, walls and trees per tile on that ground, data/tiles/TILE.{buildings,trees,walls}.bin, step 5, and
-tile_tracks.py the tracks per tile, TILE.tracks.bin, tile_zebras.py the crossings' paint per tile, TILE.zebras.bin, tile_tunnels.py the tunnels through rock,
-TILE.tunnels.bin, tile_decks.py the survey's decks over the ground, TILE.decks.bin,
+--city --build --changed --publish: data/tiles/TILE.ground.bin and data/tiles.json, #715 stage D; then the layers
+of each tile's one objects file, data/tiles/TILE.objects.bin (#1149, tools/tile_file.py: each step writes its layer
+and packs the tiles whose layer changed): tile_objects.py
+the buildings, walls and trees per tile on that ground, step 5, and
+tile_tracks.py the tracks per tile, tile_zebras.py the crossings' paint per tile, tile_tunnels.py the tunnels through rock,
+tile_decks.py the survey's decks over the ground,
 bridge_ways.py the ways on bridges on the decks the tiles' models carry them at (the survey's where near), data/city.bridgeways.json,
 and tile_features.py the placed objects per tile,
-TILE.features.bin, #31; about 20 min where
+#31; about 20 min where
 reports/city-ground holds none); a rebuild of some lines builds none.
 
 A step whose tool, the modules it imports and the files it read hash as in one of its recorded runs is skipped, and
@@ -611,7 +613,8 @@ CITY_TILES = ["city_ground.py", "--city", "--build", "--changed", "--publish"]
 CITY_TILES_S = 20 * 60   # s: the city's 866 tiles built whole (heavy.py --history, city_ground's two full runs: 18.7 min)
 TILE_OBJECTS = ["tile_objects.py"]   # (the buildings, walls and trees per tile, with their heights from the tiles' ground)
 TILE_TRACKS = ["tile_tracks.py"]     # (the tracks per tile, each point with its top of rail and lean: the page's rails, #31)
-TILE_FEATURES = ["tile_features.py"]  # (the placed objects per tile with the ground under each: street detail, furniture, #31)
+TILE_FEATURES = ["tile_features.py"]  # (the placed objects per tile with the ground under each: street detail, furniture, #31;
+                                      # the supports on their track's structure where it is over the ground: #1174)
 TILE_ZEBRAS = ["tile_zebras.py"]     # (the pedestrian crossings' paint per tile, each bar on the tiles' ground, #1059)
 TILE_TUNNELS = ["tile_tunnels.py"]   # (the tunnels through rock per tile: the vault, the floor, the portals, #1059)
 TILE_DECKS = ["tile_decks.py"]       # (the survey's decks per tile: a bridge's surface over the ground, its slab, #1059)

@@ -50,6 +50,9 @@ const LEVEL_COLORS = { '-1': '#3ee0ff', 0: '#ffffff', 1: '#ff9a3e' }; // the sou
 // close up (the camera within ORTHO_NEAR) half of it at the native 0.05 m: a rail head (~6 cm) is lost at 0.1 m.
 const ORTHO = 'https://gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/ImageServer';
 const ORTHO_M = 150, ORTHO_PX = 1500, ORTHO_STEP = 50, ORTHO_GRID = 2, ORTHO_NEAR = 40; // m, px, m, m between draped vertices, m
+// (#1174) m from a track's axis: a card's point, line or photo there lies at the rail's height; m of height a draped
+// photo's vertex is smoothed with its neighbours within (a deck's edge is a step, a kerb is not)
+const RAIL_NEAR = 2.0, SMOOTH_STEP = 0.5;
 const ORTHO_CREDIT = 'Ortofoto: IPR Praha (CC BY 4.0)';
 // the line's track centrelines by source (data/lineN.json tracks[].src, tools/build_line.py)
 const TRACK_COLORS = { di: '#ff8c1a', osm: '#e040fb', dtmp: '#ffe14a', ortho: '#7cff6b' };
@@ -156,7 +159,7 @@ export class Review {
     this.cur = -1;
     this.T = { x: 0, y: 0, z: 0 };
     this.yaw = 0; this.pitch = 0.75; this.dist = 90;
-    this.layers = { classes: true, wire: false, source: false, kerbs: true, seams: true, findings: true, track: true, buildings: true, trees: true, ortho: false, sources: false, flat: false };
+    this.layers = { classes: true, wire: false, source: false, kerbs: true, seams: true, findings: true, track: true, buildings: true, trees: true, ortho: false, sources: false, flat: false, lines: true };
     this.look = { contrast: false, lines: false }; // the orthophoto's (orthoLook)
     this.held = new Set();
     this.group = new THREE.Group();
@@ -392,7 +395,7 @@ body.review #gl { touch-action: none }
     this.credit.id = 'rvCredit';
     document.body.appendChild(this.credit);
     const $ = (id) => box.querySelector(`#${id}`);
-    const names = { classes: 'Classes', wire: 'Wireframe', source: 'Source', kerbs: 'Kerbs', seams: 'Seams', findings: 'Pins', track: 'Track', buildings: 'Buildings', trees: 'Trees, wires', ortho: 'Orthophoto', sources: 'Track sources', flat: 'Flat photo' };
+    const names = { classes: 'Classes', wire: 'Wireframe', source: 'Source', kerbs: 'Kerbs', seams: 'Seams', findings: 'Pins', track: 'Track', buildings: 'Buildings', trees: 'Trees, wires', ortho: 'Orthophoto', sources: 'Track sources', flat: 'Flat photo', lines: 'Card lines' };
     for (const [k, label] of Object.entries(names)) {
       const b = document.createElement('button');
       b.textContent = label;
@@ -903,7 +906,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
       if (h) return h.point.y - 0.05;
     }
     if (typeof own === 'number') return own;
-    return this.groundOr(x, y, this.list[this.cur]?.z, 'card', () => {
+    return this.surfaceAt(x, y, this.list[this.cur]?.z, 'card', () => {
       if (this.hlSoon) return;
       this.hlSoon = setTimeout(() => { this.hlSoon = null; if (this.cur >= 0) { this._highlight(this.list[this.cur]); this._render(); this.dirty = true; } }, 50);
     });
@@ -926,9 +929,139 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     return fallback ?? this.ground.at(x, y);
   }
 
-  // the flat photo's plane: the selected finding's height (the one being placed on), else the target's
+  // the flat photo's plane: the selected finding's height (the one being placed on), else the target's (a card of the
+  // bridges' poles carries its rail's, tools/bridge_poles_review.py: it lay at the river under the bridge, #1174)
   _planeZ(f = this.placing?.f || this.list[this.cur]) {
     return f?.z ?? this.T.z ?? 0;
+  }
+
+  // ------------------------------------------------------------------ the heights a card's things lie at (#1174)
+  // The surface at (x, y): the rail's where a track is within RAIL_NEAR m, else a deck's (a bridge's carriageway, the
+  // tiles' decks), else the ground's (groundOr). A card's lines lay on the ground under a bridge, 13 m under its rails.
+  surfaceAt(x, y, fallback, tag, redo) {
+    return this.railAt(x, y) ?? this.deckAt(x, y) ?? this.groundOr(x, y, fallback, tag, redo);
+  }
+
+  // the city's rails as samples every metre in 10 m cells, [x, y, z ...] (data.tracks' heights, src/cityMain.js), made once
+  _rails() {
+    if (this.railCells) return this.railCells;
+    const C = (this.railCells = new Map());
+    for (const t of this.data.tracks || []) {
+      if (!t.zs?.length || !t.zStep) continue;
+      const n = t.zs.length - 1;
+      let acc = 0;
+      for (let i = 1; i < t.p.length; i++) {
+        const [x0, y0] = t.p[i - 1], [x1, y1] = t.p[i], L = Math.hypot(x1 - x0, y1 - y0);
+        for (let d = 0; d < L; d += 1) {
+          const u = d / L, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u, m = Math.min(n, (acc + d) / t.zStep), k = Math.floor(m);
+          const z = t.zs[k] + ((t.zs[Math.min(n, k + 1)] ?? t.zs[k]) - t.zs[k]) * (m - k), key = `${Math.floor(x / 10)},${Math.floor(y / 10)}`;
+          if (Number.isFinite(z)) (C.get(key) || C.set(key, []).get(key)).push(x, y, z);
+        }
+        acc += L;
+      }
+    }
+    return C;
+  }
+
+  // the rail's height at the nearest track point within r m, or null
+  railAt(x, y, r = RAIL_NEAR) {
+    const C = this._rails(), R = Math.ceil(r / 10);
+    let best = null, bd = r;
+    const ci = Math.floor(x / 10), cj = Math.floor(y / 10);
+    for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) {
+      const a = C.get(`${i},${j}`);
+      if (a) for (let k = 0; k < a.length; k += 3) { const d = Math.hypot(a[k] - x, a[k + 1] - y); if (d < bd) { bd = d; best = a[k + 2]; } }
+    }
+    return best;
+  }
+
+  // the tiles' decks now held (src/tileObjects.js: a mesh a tile, its part `decks`; looked for once a second at most)
+  _deckMeshes() {
+    const now = performance.now();
+    if (this.decksSeen && now - this.decksSeen.t < 1000) return this.decksSeen.list;
+    const list = [];
+    this.world?.traverse((o) => { if (o.isMesh && o.userData.part === 'decks') list.push(o); });
+    this.decksSeen = { t: now, list };
+    return list;
+  }
+
+  // the highest deck's top at (x, y), or within r m round it (a point on a deck's outline), or null
+  deckAt(x, y, r = 0.3) {
+    const decks = this._deckMeshes();
+    if (!decks.length) return null;
+    for (const [dx, dy] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) {
+      const hit = new THREE.Raycaster(new THREE.Vector3(x + dx, 1e4, -(y + dy)), new THREE.Vector3(0, -1, 0)).intersectObjects(decks, false);
+      if (hit.length) return Math.max(...hit.map((h) => h.point.y));
+      if (!r) break;
+    }
+    return null;
+  }
+
+  // a grid's heights, N x N vertices G m apart from (x0, y0): the rails' within RAIL_NEAR m, else the decks' (their
+  // triangles laid on the grid), else the ground's; then each vertex smoothed with its neighbours within 2 vertices
+  // whose height is within SMOOTH_STEP m of its own (the kerbs' steps smoothed, a deck's edge kept)
+  _surfaceGrid(x0, y0, N, G) {
+    const z = new Float32Array(N * N).fill(NaN), dist = new Float32Array(N * N).fill(Infinity);
+    // (the rails: each sample sets the vertices within RAIL_NEAR, the nearest sample's height)
+    const C = this._rails(), R = Math.ceil(RAIL_NEAR / G), x1 = x0 + (N - 1) * G, y1 = y0 + (N - 1) * G;
+    for (let ci = Math.floor((x0 - RAIL_NEAR) / 10); ci <= Math.floor((x1 + RAIL_NEAR) / 10); ci++) {
+      for (let cj = Math.floor((y0 - RAIL_NEAR) / 10); cj <= Math.floor((y1 + RAIL_NEAR) / 10); cj++) {
+        const a = C.get(`${ci},${cj}`);
+        if (a) for (let k = 0; k < a.length; k += 3) {
+          const fi = (a[k] - x0) / G, fj = (a[k + 1] - y0) / G;
+          for (let j = Math.max(0, Math.round(fj) - R); j <= Math.min(N - 1, Math.round(fj) + R); j++) {
+            for (let i = Math.max(0, Math.round(fi) - R); i <= Math.min(N - 1, Math.round(fi) + R); i++) {
+              const d = Math.hypot(x0 + i * G - a[k], y0 + j * G - a[k + 1]);
+              if (d <= RAIL_NEAR && d < dist[j * N + i]) { dist[j * N + i] = d; z[j * N + i] = a[k + 2]; }
+            }
+          }
+        }
+      }
+    }
+    // (the decks: their triangles' heights where no rail is, the highest)
+    const deck = new Float32Array(N * N).fill(NaN);
+    for (const m of this._deckMeshes()) {
+      const P = m.geometry.attributes.position, ox = m.position.x, oz = m.position.y, oy = -m.position.z;
+      for (let t = 0; t + 2 < P.count; t += 3) {
+        const ax = ox + P.getX(t), ay = oy - P.getZ(t), az = oz + P.getY(t);
+        const bx = ox + P.getX(t + 1), by = oy - P.getZ(t + 1), bz = oz + P.getY(t + 1);
+        const cx = ox + P.getX(t + 2), cy = oy - P.getZ(t + 2), cz = oz + P.getY(t + 2);
+        const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - x0) / G)), i1 = Math.min(N - 1, Math.floor((Math.max(ax, bx, cx) - x0) / G));
+        const j0 = Math.max(0, Math.ceil((Math.min(ay, by, cy) - y0) / G)), j1 = Math.min(N - 1, Math.floor((Math.max(ay, by, cy) - y0) / G));
+        if (i0 > i1 || j0 > j1) continue;
+        const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+        if (Math.abs(det) < 1e-9) continue;
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const px = x0 + i * G, py = y0 + j * G;
+          const u = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / det, v = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / det;
+          if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+          const h = u * az + v * bz + (1 - u - v) * cz;
+          if (!(deck[j * N + i] >= h)) deck[j * N + i] = h;
+        }
+      }
+    }
+    // (a deck's height reaches a vertex past its edge: the photo's triangle from the deck down to the ground lies outside
+    // the deck, and a parapet's pole, 0.3 m inside it, at the deck's height; it lay 3-7 m under it)
+    const top = deck.slice();
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      if (!Number.isNaN(deck[j * N + i])) continue;
+      for (let b = Math.max(0, j - 1); b <= Math.min(N - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(N - 1, i + 1); a++) {
+        const v = deck[b * N + a];
+        if (!Number.isNaN(v) && !(top[j * N + i] >= v)) top[j * N + i] = v;
+      }
+    }
+    for (let k = 0; k < N * N; k++) if (Number.isNaN(z[k])) z[k] = Number.isNaN(top[k]) ? this.ground.at(x0 + (k % N) * G, y0 + Math.floor(k / N) * G) : top[k];
+    const out = new Float32Array(N * N), S = 2;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const c = z[j * N + i];
+      let s = 0, n = 0;
+      for (let b = Math.max(0, j - S); b <= Math.min(N - 1, j + S); b++) for (let a = Math.max(0, i - S); a <= Math.min(N - 1, i + S); a++) {
+        const v = z[b * N + a];
+        if (Math.abs(v - c) <= SMOOTH_STEP) { s += v; n++; }
+      }
+      out[j * N + i] = n ? s / n : c;
+    }
+    return out;
   }
 
   _highlight(f) {
@@ -958,12 +1091,16 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     ring.position.set(f.x, (this.layers.flat ? this._planeZ() : f.z) + 0.3, -f.y);
     ring.renderOrder = 7;
     this.hl.add(ring);
-    // (a finding's lines, as its marks on the photo: a pole gap's track with no support known, #1046)
+    // (a finding's lines, as its marks on the photo: a pole gap's track with no support known, #1046; `w` its width in
+    // m, 0.9 unless the card says, a deck's outline thin over the photo; the layer "Card lines" hides them, #1174)
+    this.cardLines = new THREE.Group();
+    this.cardLines.visible = this.layers.lines;
+    this.hl.add(this.cardLines);
     for (const l of f.lines || []) {
       const pts = (l.pts || []).map(([x, y]) => [x, y, this._markZ(x, y)]);
       if (pts.length < 2) continue;
-      const o = new THREE.Mesh(band(pts, 0.9, 0.15), new THREE.MeshBasicMaterial({ color: l.color || '#ffffff', depthTest: false, side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
-      o.renderOrder = 8; this.hl.add(o);
+      const o = new THREE.Mesh(band(pts, l.w || 0.9, 0.15), new THREE.MeshBasicMaterial({ color: l.color || '#ffffff', depthTest: false, side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
+      o.renderOrder = 8; this.cardLines.add(o);
     }
     // (flat, the city's track graph over the photo: where its tracks run against the photo's rails, #1046)
     const G = this.data.trackGraph;
@@ -1085,6 +1222,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     if (this.seamBars) this.seamBars.visible = L.seams;
     if (this.markers) this.markers.visible = L.findings;
     if (this.trackLine) this.trackLine.visible = L.track;
+    if (this.cardLines) this.cardLines.visible = L.lines;
     if (this.orthoMesh) this.orthoMesh.visible = L.ortho;
     this.credit.style.display = L.ortho ? 'block' : 'none';
     if (this.sourceLines) this.sourceLines.visible = L.sources;
@@ -1143,16 +1281,10 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
       const n = Math.round(M / ORTHO_GRID), G = M / n, pos = [], uv = [], idx = [], N = n + 1; // (75 m: 38 cells)
-      // the ground smoothed over 10 m (5 × 5 vertices): its kerb steps and the track blend, seen close up
-      // and off the camera's axis, shifted the photo's rows sideways by up to ~20 px
-      const z0 = new Float32Array(N * N), z1 = new Float32Array(N * N), R = 2;
-      if (flat !== null) z0.fill(flat);
-      else for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) z0[j * N + i] = this.ground.at(cx - h + i * G, cy - h + j * G);
-      if (flat === null) for (const [src, dst, di, dj] of [[z0, z1, 1, 0], [z1, z0, 0, 1]]) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-        let s = 0, c = 0;
-        for (let k = -R; k <= R; k++) { const a = i + k * di, b = j + k * dj; if (a >= 0 && a < N && b >= 0 && b < N) { s += src[b * N + a]; c++; } }
-        dst[j * N + i] = s / c;
-      }
+      // draped: the rails' height near a track, a deck's, else the ground's, smoothed over 10 m but across a deck's
+      // edge (the ground's kerb steps, seen close up and off the camera's axis, shifted the photo's rows sideways by up
+      // to ~20 px; a bridge's photo lay on the river under it, 13 m under its rails, #1174: _surfaceGrid)
+      const z0 = flat !== null ? new Float32Array(N * N).fill(flat) : this._surfaceGrid(cx - h, cy - h, N, G);
       for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
         const x = cx - h + i * G, y = cy - h + j * G;
         pos.push(x, z0[j * N + i] + 0.05, -y);

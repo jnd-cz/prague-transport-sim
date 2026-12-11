@@ -266,7 +266,6 @@ def write(out, graph, q, index, root=ROOT, bridges_cut=False):
         for layer in LAYERS:
             t.pop(layer, None)
     sizes = defaultdict(list)
-    os.makedirs(os.path.join(root, "data", "tiles"), exist_ok=True)
     keep = set()
     for (e, n), layers in sorted(out.items()):
         name = names.get((e, n)) or f"e{e}_n{n}"
@@ -279,14 +278,11 @@ def write(out, graph, q, index, root=ROOT, bridges_cut=False):
                 blob, count = buildings_file(name, graph, recs, q, T, E0, N0, e, n)
             else:
                 blob, count = tile_file.pack({"tile": name, "layer": layer, "graph": graph, layer: recs}, b""), len(recs)
-            with replacing(tile_file.path(name, layer, root), "wb") as fh:
-                fh.write(blob)
+            tile_file.put(name, layer, blob, root)
             keep.add(tile_file.name_of(name, layer))
             entry[layer] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": count}
             sizes[layer].append(len(blob))
-    for f in os.listdir(os.path.join(root, "data", "tiles")):    # (a tile with none of a layer now: its old file)
-        if f.split(".")[-2:-1] and f.split(".")[-2] in LAYERS and f not in keep:
-            os.remove(os.path.join(root, "data", "tiles", f))
+    tile_file.prune(LAYERS, keep, root)    # (a tile with none of a layer now: its old file)
     index.setdefault("layers", {})["buildings"] = {"classes": list(CLASSES), "q": q, **({"bridges": 1} if bridges_cut else {})}
     index["layers"]["trees"] = {}
     index["layers"]["walls"] = {}
@@ -301,6 +297,7 @@ def write(out, graph, q, index, root=ROOT, bridges_cut=False):
         "walls": sources.single("walls", "walls", n["walls"], "features, on the tiles' ground")}, root=root)
     index["attribution"] = sources.attribution(index["provenance"])
     index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
+    tile_file.pack_objects(index, root)   # (the tiles' objects files, of every layer: #1149)
     with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
         json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
     return sizes

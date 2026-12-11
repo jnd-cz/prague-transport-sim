@@ -13,10 +13,10 @@
 // placeholder, a post or a box of its usual size, which the dev overlay shows (src/debugOverlay.js).
 
 export const VERSION = 1; // (the file's; tools/features.py)
-const COLUMNS = ['heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'span', 'side', 'lat', 'also', 'label', 'on', 'gz', 'edge', 'name'];
+const COLUMNS = ['heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'span', 'side', 'lat', 'also', 'label', 'on', 'gz', 'edge', 'name', 'ties'];
 // kinds a module of their own draws from the layer (no placeholder): the catenary's supports, with the span each carries
 // (`span` its route position, `side` +1 left of the line's direction, `lat` m off the route)
-export const MODELLED = { catenary_pole: 'src/catenary.js', wall_rosette: 'src/catenary.js' };
+export const MODELLED = { catenary_pole: 'src/catenary.js', wall_rosette: 'src/catenary.js', catenary_node: 'src/tileOverhead.js' };
 
 // the rotation about +Y that turns a model's +Z to a compass heading (degrees)
 export const yaw = (heading) => Math.PI - (heading * Math.PI) / 180;

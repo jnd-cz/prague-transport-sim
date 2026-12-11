@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The pedestrian crossings' zebra paint cut to the city's 500 m tiles, each bar on the tiles' ground (#1059, #31).
 
-    python -P -E tools/tile_zebras.py    # data/tiles/TILE.zebras.bin, their part of data/tiles.json, the measure
+    python -P -E tools/tile_zebras.py    # the tiles' zebras layer (data/tiles/TILE.objects.bin), its part of data/tiles.json, the measure
 
 A line's world paints them at every start along its own roads (src/streets.js buildZebras): 0.5 m bars every metre
 along OSM's painted crossing ways, 3 m long across the walking direction, none on a tram track (as in Prague), each
@@ -174,27 +174,24 @@ def write(out, graph, index, root=ROOT):
     entries = {t["name"]: t for t in index.get("tiles") or []}
     for t in entries.values():
         t.pop(LAYER, None)
-    os.makedirs(os.path.join(root, "data", "tiles"), exist_ok=True)
     keep, sizes = set(), []
     for (e, n), Q in sorted(out.items()):
         name = names.get((e, n)) or f"e{e}_n{n}"
         box = tile_box(e, n)
         entry = entries.setdefault(name, {"name": name, "e": e, "n": n, "box": [round(v, 3) for v in box]})
         blob = zebras_file(name, graph, Q, box)
-        with replacing(tile_file.path(name, LAYER, root), "wb") as fh:
-            fh.write(blob)
+        tile_file.put(name, LAYER, blob, root)
         keep.add(tile_file.name_of(name, LAYER))
         entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": int(len(Q))}
         sizes.append(len(blob))
-    for f in os.listdir(os.path.join(root, "data", "tiles")):    # (a tile with no bar now: its old file)
-        if f.endswith(f".{LAYER}.bin") and f not in keep:
-            os.remove(os.path.join(root, "data", "tiles", f))
+    tile_file.prune((LAYER,), keep, root)    # (a tile with no bar now: its old file)
     index.setdefault("layers", {})[LAYER] = {"over": OVER}
     import sources
     index["provenance"] = sources.stamp("tile_zebras.py", prev=index.get("provenance"), lists={
         "zebras": sources.single("crossings", "osm", sum(len(q) for q in out.values()), "bars of OSM's painted crossings, on the tiles' ground")})   # (the checkout's snapshot: OSM's extract is dated from it)
     index["attribution"] = sources.attribution(index["provenance"])
     index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
+    tile_file.pack_objects(index, root)   # (the tiles' objects files, of every layer: #1149)
     with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
         json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
     return sizes

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Build steps keyed by what they read (#511): a step's run traced, what it read and wrote recorded, and the step
-skipped while its tool, the modules it imported and every file it read hash as in a recorded run. Its outputs are
+skipped while its tool, the modules it imported (but the heavy jobs' queue, QUEUE) and every file it read hash as in a
+recorded run. Its outputs are
 then put back from the store as that run left them: a file several steps rewrite in turn (data/lineN.json) comes
 back as this step wrote it, so the next step reads what it read before.
 
@@ -50,6 +51,16 @@ _stat, _replace = os.stat, os.replace  # (the tracer wraps os.stat; its own read
 _loads = json.loads  # (the tracer wraps json.load and json.loads; its own parses must not count)
 WAIT = 10.0  # s: how long a file another thread or process holds open is waited for
 SECTIONED = ("data/truth.json",)  # (files keyed by the top-level sections a step read, #816)
+# (the heavy jobs' queue, which a step imports to take its turn on the machine: nothing a step builds comes from it, so
+# it is no input of a step, of a ground tile or of a street square (tools/tile_keys.py), in the records from before
+# too. #1208: after #1173 changed both, 140 of a rebuild's 162 min built files that came out as they were.
+# tools/test_stepcache.py QueueTest holds what this rests on)
+QUEUE = ("tools/heavy.py", "tools/baseline_store.py")
+# (the list of what is published, which a step reads only to label what it read: tools/track_decks.py load_decks notes
+# with each survey file whether it is the published one, and no built file holds that. Every publish writes the list
+# anew, and the lines' heights, the one step that reads it, ran again after each, #1208. No input of a step, as it is
+# none of a ground tile: tools/tile_keys.py NOT_GROUND)
+PUBLISHED = ("data/MANIFEST.json",)
 SECTIONS = "sections:"  # (an input's value keyed by its sections: never a file's hash, so a checkout from before #816
                         # sharing the cache sees it changed and runs the step)
 
@@ -284,6 +295,15 @@ def versions(names):
 
 # ---- the traced run (a child process) ----
 
+# (a thread in a tracer's own bookkeeping: one flag for every tracer of the process, so that one tracer's reads of a
+# file, to hash it or to know its text, are no reads for another. A traced step's worker that traces what its squares
+# read, tools/street_profile.py city_square, has two, #1208)
+_BUSY = threading.local()
+# (the tracers installed in this process, in order: one installed later takes over what the earlier ones saw of the
+# sectioned files, _Tracer.install)
+_TRACERS = []
+
+
 class _Tracer:
     """What one process reads and writes under root, from its install() on; its multiprocessing children run under a
     tracer of their own (`child` below) and leave their part beside the step's record, merged at the end."""
@@ -292,7 +312,7 @@ class _Tracer:
         self.root, self.record = os.path.abspath(root), record
         self.hashes = Hashes(self.root, os.path.join(cache_dir(self.root), "hashes.json"))
         self.inputs, self.lists, self.written, self.removed, self.moved = {}, {}, set(), set(), set()
-        self.lock, self.busy, self.on, self.osmium, self.parts = threading.RLock(), threading.local(), True, False, []
+        self.lock, self.busy, self.on, self.osmium, self.parts = threading.RLock(), _BUSY, True, False, []
         # (each sectioned file read: how often opened for reading and parsed, its texts as opened, the keys read, read whole)
         self.sec = {}
 
@@ -321,9 +341,12 @@ class _Tracer:
                         s["texts"].append(t)
 
     def parsed(self, src, obj):
-        """obj as json.loads(src) gave it: a Sections that notes its keys when src is a sectioned file's text."""
+        """obj as json.loads(src) gave it: a Sections that notes its keys when src is a sectioned file's text. One that
+        a tracer installed before this one made is wrapped again without being read, and hears every note of this
+        one's (#1208: two tracers in a process each keyed data/truth.json whole)."""
         if not isinstance(obj, dict) or not self.on or getattr(self.busy, "v", False):
             return obj
+        inner = obj._note if isinstance(obj, Sections) else None
         for s in self.sec.values():
             if any(len(t) == len(src) and t == src for t in s["texts"] if type(t) is type(src)):
                 with self.lock:
@@ -335,7 +358,10 @@ class _Tracer:
                             s["keys"].add(k)
                         else:
                             s["all"] = True
-                return Sections(obj, note)
+                    if inner is not None:
+                        inner(k)
+                # (its entries taken past its own methods: dict.copy and dict() go through keys(), a whole read)
+                return Sections(dict(dict.items(obj)) if inner is not None else obj, note)
         return obj
 
     def sections(self):
@@ -405,6 +431,19 @@ class _Tracer:
                 self.seen(a[0] if a[0] is not None else ".", "list")
 
     def install(self):
+        # (what the tracers before this one saw of the sectioned files: a tool's module reads its facts when it is
+        # imported, a worker's own tracer comes after that, and its squares' keys would miss those sections. Keyed by
+        # the whole file they held them by accident; by sections they must name them, #1208)
+        for t in _TRACERS:
+            if t.root == self.root:
+                with t.lock:
+                    for r, s in t.sec.items():
+                        self.sec[r] = {"opens": s["opens"], "parses": s["parses"], "texts": list(s["texts"]),
+                                       "keys": set(s["keys"]), "all": s["all"]}
+                        if r in t.inputs:
+                            self.inputs.setdefault(r, t.inputs[r])
+        _TRACERS.append(self)
+
         def probe(f):
             def wrapped(p, *a, **k):
                 if not isinstance(p, int):
@@ -417,8 +456,10 @@ class _Tracer:
         for n in ("exists", "isfile", "isdir", "getsize", "getmtime"):
             setattr(os.path, n, probe(getattr(os.path, n)))
 
+        before = json.loads  # (the plain one, or a tracer's installed before this one: its parse is noted too)
+
         def loads(s, *a, **k):  # (json.load reads the file and calls loads: one parse, seen once)
-            return self.parsed(s, _loads(s, *a, **k))
+            return self.parsed(s, before(s, *a, **k))
 
         def load(fp, *a, **k):
             return loads(fp.read(), *a, **k)
@@ -720,10 +761,12 @@ class Cache:
                 return f"{n} {rec['packages'][n]} → {v}"
         st = self.hashes.state
         for r, h in rec["modules"].items():
-            if st(r) != h:
+            if r not in QUEUE and st(r) != h:
                 return f"{r} changed"
         out = rec["outputs"]
         for r, h in rec["inputs"].items():
+            if r in QUEUE or r in PUBLISHED:
+                continue
             if isinstance(h, str) and h.startswith(SECTIONS):  # (keyed by the sections the step read, #816)
                 was, now = rec.get("sections", {}).get(r), self.sections(r)
                 if was is None or now is None:
@@ -861,6 +904,11 @@ class Cache:
 
 
 if __name__ == "__main__":
+    # (one stepcache in the traced process: a tool that imports it, to trace what its squares or blocks read, gets this
+    # script's own module and not a second copy with a busy flag and a Sections of its own, whose tracer and the
+    # step's would read each other's reads, #1208. Set here, while __main__ is still this script: the tool's run and
+    # multiprocessing put their own module in its place)
+    sys.modules.setdefault("stepcache", sys.modules[__name__])
     if len(sys.argv) >= 6 and sys.argv[1] == "child":
         child(sys.argv[2], sys.argv[3], sys.argv[4:])
     if len(sys.argv) < 5 or sys.argv[1] != "trace":

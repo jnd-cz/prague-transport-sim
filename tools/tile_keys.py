@@ -8,7 +8,8 @@ builds again the tiles it reaches and no others.
 A tile's ground reads no farther than REACH round it: built in any block whose margin is REACH, a tile is the same
 mesh (866 of 866 tiles in 3 x 3 and in 5 x 5 blocks, #1010). Its key has two parts.
 
-- **What the block's process read** (`reads`): the modules under tools/ it imported with their hashes, the packages'
+- **What the block's process read** (`reads`): the modules under tools/ it imported with their hashes (but the heavy
+  jobs' queue, tools/stepcache.py QUEUE: keys from before #1208 hold them, and they are not compared), the packages'
   versions, and every file under the checkout it read or listed: tools/stepcache.py's tracer in the block's process
   records them as a rebuild step's (city_ground one_block). On Anděl's tile (2026-12-04): 38 modules, and besides the
   city's files IPR's 1 m raster, the pits' fills, the OSM extract, the projection's grid, data/truth.json by the
@@ -328,7 +329,10 @@ def places_of(data, cells, reach=REACH, size=None, origin=None, name=None):
                              "blob": hashlib.sha256(blob[q["offset"]:q["offset"] + q["bytes"]]).hexdigest()})
                        for q in d["squares"]], np.uint64).reshape(-1, 2)
         S.add("streets", sb, sh[:, 0], sh[:, 1], reach)
-        S.every("fields", *h128({"city.streets.json": split_fields({k: v for k, v in d.items() if k != "squares"})[1]}))
+        # (not the file's own `keys`, the squares' keys of its last build: with them in every key a street step that ran
+        # made each ground tile stale, 866 built again in 21 min as they were, and no square's key ever held, the
+        # file's keys being other ones after each build, #1208)
+        S.every("fields", *h128({"city.streets.json": split_fields({k: v for k, v in d.items() if k not in ("squares", "keys")})[1]}))
     if "city.geo.json" in data:
         _add_geo(S, data["city.geo.json"], data.get("city.bld.bin", b""), reach)
     if data.get("mesh") is not None:
@@ -531,14 +535,15 @@ def reads_of(tracer, modules, packages, out, root=ROOT):
     """What a traced process read (tools/stepcache.py _Tracer; modules and packages as its found() gave them):
     {python, packages, modules, inputs, listings}, each file by its state as the tracer hashed it, data/truth.json by
     the sections read. The folder the tiles are written to (`out`) is no input: a tile's files there are probed and
-    removed before they are written."""
+    removed before they are written. Nor is the heavy jobs' queue (stepcache.QUEUE, #1208)."""
     import stepcache
     o = stepcache.relpath(os.path.abspath(root), out)
     mine = lambda r: o is not None and (r == o or r.startswith(o + "/"))  # noqa: E731
-    mods = {r: tracer.hashes.state(r) for r in sorted(modules)}
+    mods = {r: tracer.hashes.state(r) for r in sorted(modules) if r not in stepcache.QUEUE}
     with tracer.lock:   # (a copy: the process may still be reading, reads_live)
         got, lists = dict(tracer.inputs), list(tracer.lists)
-    inputs = {r: s for r, s in sorted(got.items()) if r not in mods and r != "." and not mine(r)}
+    inputs = {r: s for r, s in sorted(got.items())
+              if r not in mods and r not in stepcache.QUEUE and r != "." and not mine(r)}
     for r, s in sorted(tracer.found_sections.items()):
         if r in inputs and inputs[r] not in (None, "dir", "?") and not s["all"] and s["keys"] and s["opens"] == s["parses"]:
             inputs[r] = {"sections": s["keys"]}
@@ -608,9 +613,9 @@ def changed_reads(reads, root=ROOT, hashes=None):
         out.append(f"python {reads.get('python')}")
     now = stepcache.versions(sorted(reads.get("packages") or {}))
     out += [f"package {k}" for k, v in sorted((reads.get("packages") or {}).items()) if now.get(k) != v]
-    out += [f"code {r}" for r, h in reads.get("modules", {}).items() if hashes.state(r) != h]
+    out += [f"code {r}" for r, h in reads.get("modules", {}).items() if r not in stepcache.QUEUE and hashes.state(r) != h]
     for r, s in reads.get("inputs", {}).items():
-        if r in PLACED or r.startswith(PLACED_UNDER) or r in NOT_GROUND:
+        if r in stepcache.QUEUE or r in PLACED or r.startswith(PLACED_UNDER) or r in NOT_GROUND:
             continue
         if isinstance(s, dict):
             try:

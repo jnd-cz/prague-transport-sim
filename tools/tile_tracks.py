@@ -2,7 +2,7 @@
 """The city's tracks cut to its 500 m tiles, each point with its top of rail and the rails' lean from the build (#715
 stage D, #31): what the page draws a tile's rails from, so that Start needs only the window's tiles' tracks.
 
-    python -P -E tools/tile_tracks.py    # data/tiles/TILE.tracks.bin, their part of data/tiles.json, the measure
+    python -P -E tools/tile_tracks.py    # the tiles' tracks layer (data/tiles/TILE.objects.bin), its part of data/tiles.json, the measure
 
 **From** the city's track graph (data/city.graph.json: every edge's points) and its per-edge files: the top of rail
 (data/city.heights.json, every `step` m from the edge's first node), the cross level and the cant (data/city.crosslevel.json,
@@ -178,21 +178,17 @@ def write(out, graph, index, root=ROOT, wire=False, roofs=False):
     entries = {t["name"]: t for t in index.get("tiles") or []}
     for t in entries.values():
         t.pop(LAYER, None)
-    os.makedirs(os.path.join(root, "data", "tiles"), exist_ok=True)
     keep, sizes = set(), []
     for (e, n), pieces in sorted(out.items()):
         name = names.get((e, n)) or f"e{e}_n{n}"
         box = tile_box(e, n)
         entry = entries.setdefault(name, {"name": name, "e": e, "n": n, "box": [round(v, 3) for v in box]})
         blob = tracks_file(name, graph, pieces, box)
-        with replacing(tile_file.path(name, LAYER, root), "wb") as fh:
-            fh.write(blob)
+        tile_file.put(name, LAYER, blob, root)
         keep.add(tile_file.name_of(name, LAYER))
         entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": len(pieces)}
         sizes.append(len(blob))
-    for f in os.listdir(os.path.join(root, "data", "tiles")):    # (a tile with no track now: its old file)
-        if f.endswith(f".{LAYER}.bin") and f not in keep:
-            os.remove(os.path.join(root, "data", "tiles", f))
+    tile_file.prune((LAYER,), keep, root)    # (a tile with no track now: its old file)
     index.setdefault("layers", {})[LAYER] = {"half": HALF, "fields": ["x", "y", "z", "tilt", "lift", *(["wire"] if wire else [])], **({"roofs": 1} if roofs else {})}
     import sources
     index["provenance"] = sources.stamp("tile_tracks.py", prev=index.get("provenance"), lists={
@@ -200,6 +196,7 @@ def write(out, graph, index, root=ROOT, wire=False, roofs=False):
                                  "their top of rail and lean, cut to the tiles")}, root=root)
     index["attribution"] = sources.attribution(index["provenance"])
     index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
+    tile_file.pack_objects(index, root)   # (the tiles' objects files, of every layer: #1149)
     with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
         json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
     return sizes

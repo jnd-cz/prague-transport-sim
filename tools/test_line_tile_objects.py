@@ -9,7 +9,6 @@ autumn, thinner in winter, their own again when dry)."""
 import faulthandler
 import json
 import os
-import struct
 import sys
 import threading
 
@@ -18,6 +17,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
+import tile_file  # noqa: E402
 
 
 class Quiet(serve.NoCache):
@@ -70,10 +70,7 @@ def tile_trees(root, index, keys):
     for t in index["tiles"]:
         if f"{t['e']},{t['n']}" not in keys or not t.get("trees"):
             continue
-        with open(os.path.join(root, "data", "tiles", f"{t['name']}.trees.bin"), "rb") as f:
-            buf = f.read()
-        n = struct.unpack_from("<I", buf, 8)[0]
-        out += [r for r in json.loads(buf[12:12 + n])["trees"] if r[3] is not None and r[2] in (0, 1, 4, 5)]
+        out += [r for r in tile_file.read(t["name"], "trees", root)[0]["trees"] if r[3] is not None and r[2] in (0, 1, 4, 5)]
     return out
 
 
