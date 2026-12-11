@@ -3163,7 +3163,7 @@ Review these when realism matters; most move into the build in M2.
     A lone station where a lane would go onto the rails between two where it fits beside them takes its
     neighbours' limits (23 stations).
   - It reads the kerbs in 73 to 103 s of its 117 to 149 s (1.4 GB at its peak); the file is 15.8 MB, 1.4 MB brotli.
-  - **Read on the orthophoto, not yet answered by the maintainer** (2026-12-10; `reports/review/carriageway.json`
+  - **Read on the orthophoto, then answered by the maintainer** (2026-12-10; `reports/review/carriageway.json`
     `read`, each reading tied to the division it was read of; a station that could not be read, in shadow or in a
     yard, was passed over for the class's next). Right of those judged, ten or more a class: lanes OSM counts 10/10,
     tram shared 10/10, tram reserved 9/10, tram bed 9/10, one lane both ways 9/10, parking by OSM's area 9/10 and tag
@@ -3171,8 +3171,17 @@ Review these when realism matters; most move into the build in M2.
     side's section), OSM's line 8/10, shoulders 6/10 and lanes OSM does not count 5/10 (cars parked where no source
     has parking: 8 of those 9), lanes that do not fit 4/10 (a one-lane street of a wider edge, a carriageway shared
     with a joining road's lanes, a road on another level), car parks 5/11 (the aisle's line on a row of stalls). The
-    32 cards left are the stations read as wrong, each saying what was seen. Known besides: a kerb is read to 0.25 m
+    32 cards left were the stations read as wrong, each saying what was seen. Known besides: a kerb is read to 0.25 m
     (half a cell of the surface), and one sampled lane lay on a railway's ballast beside its street.
+  - **The maintainer's answers to the 32 cards** (2026-12-11, PR #1196; `--score`): none right. The 25 judged name
+    the fault the reading named (parking wrong 20, width off 5); 7 are unsure, with a note of what is there. With the
+    answers in the readings' place the classes stand as read, but lanes that do not fit 4/6, tram bed 9/9, OSM's line
+    8/9 and car parks 5/10, their unsure cards leaving the count. The notes name what the rules lack: a narrow two-way
+    street with parking is "parking plus one lane for both directions" (the rule gives one lane both ways only where
+    there is no parking, so such a street has a lane each way under 2.5 m), a narrow stretch of a wider edge is a
+    "single lane bidirectional street with one direction priority" (the edge's lane count holds at every station), a
+    service road to garages is "used for both direction". A reading of "right" was shown on no card, so those are
+    not checked by the answers.
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as
