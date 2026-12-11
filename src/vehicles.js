@@ -13,6 +13,7 @@ export const vehicles = [];   // the manifests in the index's order
 export const byId = new Map();
 export const liveries = new Map();   // id -> a livery's manifest (#529), only those that fit their vehicle
 export const soundPacks = new Map(); // id -> a sound pack's manifest (#528), only those that fit their vehicle
+export const defaultSounds = new Set(); // the index's packs picked for their vehicle until the player picks other (#1202)
 
 export const installed = new Set();  // ids of the packages the player installed (src/packages.js), their files at packages/<id>/
 const dir = (id) => (installed.has(id) ? `packages/${id}/` : `assets/${id}/`);
@@ -53,6 +54,7 @@ export async function loadRegistry(get = (u) => fetch(u)) {
     } catch (e) { console.warn(`sound pack ${id} left out:`, e); return null; }
   }));
   for (const p of packs) if (p) soundPacks.set(p.id, p);
+  for (const id of index.defaultSounds || []) defaultSounds.add(id);
   for (const v of vehicles) if (v.sounds) {
     const bad = soundProblems({ ...v.sounds, files: v.files }, v);
     if (bad.length) { console.warn(`vehicle ${v.id}'s sounds left out:`, bad.join('; ')); delete v.sounds; }

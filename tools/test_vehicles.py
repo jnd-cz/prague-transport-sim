@@ -419,6 +419,9 @@ def main():
     sids = index.get("sounds", [])
     for d in sorted({d for d in os.listdir(ASSETS) if os.path.isfile(os.path.join(ASSETS, d, "sounds.json"))} - set(sids)):
         fails.append(f"assets/{d}/sounds.json is not in assets/vehicles.json")
+    # (a default pack is one of the game's own, #1202)
+    for sid in sorted(set(index.get("defaultSounds", [])) - set(sids)):
+        fails.append(f"assets/vehicles.json defaultSounds: {sid} is not among its sounds")
     for sid in sids:
         p = os.path.join(ASSETS, sid, "sounds.json")
         if not os.path.isfile(p):

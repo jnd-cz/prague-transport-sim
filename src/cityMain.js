@@ -4,7 +4,8 @@
 // data/tiles.json), the city's track edges are drawn as rails (src/cityTracks.js), with the
 // far ground and the landmarks. No route, no tram, no menu: a place off every line opens, and its answers go to the
 // store `city` (src/review.js). Called from src/main.js before anything of a line is read.
-// Without `review` the same world is the free ride's (src/cityDrive.js): the player's tram on the graph.
+// Without `review` the same world is the city's page (src/cityDrive.js): the player's tram on the graph, the game's
+// menu over it (#1202); also for an address that names no line.
 import * as THREE from 'three';
 import { GFX } from './gfx.js';
 import { fetchGroundTiles, GroundTiles } from './groundFile.js';
@@ -18,6 +19,7 @@ import { Review, parseAt } from './review.js';
 import { driveCity } from './cityDrive.js';
 import { TileObjects } from './tileObjects.js';
 import { buildCityRails } from './cityRails.js';
+import { credits } from './provenance.js';
 
 export const CITY = 'city'; // (the line's name in the address and the answers' store)
 const FIRST = 250; // m round the first view held before the page opens (tiles of 500 m: four at most)
@@ -37,7 +39,8 @@ function cityGround(tiles) {
     later: (x, y, fn) => lk.g.later(x, y, fn), trackAt: at };
 }
 
-export async function startCity(load, params) {
+// `lines`: data/lines.json's (the menu's line games)
+export async function startCity(load, params, lines = []) {
   const $ = (id) => document.getElementById(id);
   load.plan([['terrain', 300], ['world', 300]]);
   const file = await fetchGroundTiles(load, null);
@@ -105,9 +108,9 @@ export async function startCity(load, params) {
   } catch (e) { console.warn('the city\'s landmarks not read', e); }
   if (!params.has('review')) {
     window.world = world;
-    const at = (params.get('at') || '').split(',').map(Number);
+    // (the ride the address asks for, or the menu: src/cityDrive.js reads the address)
     await driveCity({ load, scene, camera, renderer, world, tiles, graph: new TrackGraph(graph), tracks, step: heights.step, objects, files: { graph, heights },
-      at: at.length >= 2 && at.every(Number.isFinite) ? at : null, dir: +params.get('dir') || 0, draw: () => { objects?.tick(); if (landmarks) landmarks.draw?.(renderer, camera, scene); } });
+      lines, attribution: credits({ graph, tiles: file.index }), draw: () => { objects?.tick(); if (landmarks) landmarks.draw?.(renderer, camera, scene); } });
     return;
   }
   // (the streets along the tracks and the city's quarters by name, tools/city_names.py; data before it names no place)

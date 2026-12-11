@@ -110,6 +110,7 @@
   select, button { font: inherit; background: #2c3631; color: var(--ink); border: 1px solid #4a5a50; border-radius: 6px; padding: 7px 10px; }
   button.primary { background: #b5161c; border-color: #d43; font-weight: 700; padding: 10px 26px; cursor: pointer; font-size: 16px; }
   button.primary:hover { background: #cf2026; }
+  button.primary:disabled { opacity: .45; cursor: default; background: #b5161c; }
   /* (three buttons with ⛶, #691: in a row where they fit, else wrapped round the middle) */
   #pausePanel { position: fixed; top: calc(40% + 36px); left: 50%; transform: translateX(-50%); display: none; gap: 10px; z-index: 5;
     width: max-content; max-width: calc(100vw - 16px); flex-wrap: wrap; justify-content: center; }
@@ -165,6 +166,9 @@
   #menuPanels .btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
   #menuFoot { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; border-top: 1px solid #3b4741; padding-top: 12px; flex: 0 0 auto; }
   #menuFoot button:not(.primary) { padding: 10px 18px; cursor: pointer; }
+  #startWhat { flex: 1 1 200px; min-width: 0; font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
+  #startWhat.bad { color: #ffb0a8; }
+  #menu.midshift #startWhat { display: none; }
   #btnBack, #menu.midshift #btnStart { display: none; }
   #menu.midshift #btnBack { display: inline-block; }
   #menu [data-shift]:disabled, #menu label:has(> [data-shift]:disabled) { opacity: 0.5; }
@@ -293,11 +297,13 @@
           <summary data-i18n="pick.title"></summary>
           <div class="row">
             <label><span data-i18n="pick.day"></span><select id="pickDay" data-shift></select></label>
-            <label><span data-i18n="pick.mode"></span><select id="pickMode" data-shift><option value="line" data-i18n="pick.byLine"></option><option value="hour" data-i18n="pick.byHour"></option><option value="stop" data-i18n="pick.byStop"></option></select></label>
+            <label><span data-i18n="pick.mode"></span><select id="pickMode" data-shift><option value="line" data-i18n="pick.byLine"></option><option value="hour" data-i18n="pick.byHour" selected></option><option value="stop" data-i18n="pick.byStop"></option></select></label>
             <label><span data-i18n="pick.line"></span><select id="pickLine" data-shift></select></label>
             <label id="pickStopBox" hidden><span data-i18n="pick.stop"></span><input id="pickStop" list="pickStops" data-shift><datalist id="pickStops"></datalist></label>
           </div>
           <select id="pickList" size="12" style="width:100%;font-family:monospace" data-shift></select>
+          <!-- the picked run's start stop, the city's page's (src/cityMenu.js; the user, 2026-12-11, #1202) -->
+          <div class="row" id="pickFromBox" hidden><label><span data-i18n="pick.from"></span><select id="pickFrom" data-shift></select></label></div>
           <p class="dim" id="pickNote"></p>
         </details>
         <p class="dim" id="legacyNote" data-line-only data-i18n="menu.legacyNote"></p>
@@ -327,7 +333,7 @@
           <label><input type="checkbox" id="optAssist" checked data-keep data-shift> <span data-i18n="menu.assist"></span></label>
           <label><input type="checkbox" id="optAuto" data-keep data-shift> <span data-i18n="menu.autopilot"></span></label>
           <label><input type="checkbox" id="optDeadman" data-keep data-shift> <span data-i18n="menu.deadman"></span></label>
-          <label><input type="checkbox" id="optAutoSwitch" data-keep data-shift> <span data-i18n="menu.autoSwitch"></span></label>
+          <label><input type="checkbox" id="optAutoSwitch" data-keep data-shift checked> <span data-i18n="menu.autoSwitch"></span></label>
         </div>
         <div class="grid">
           <label><span data-i18n="menu.obstacles"></span> <select id="optObst" data-keep data-shift><option value="off" data-i18n="obst.off"></option><option value="normal" selected data-i18n="obst.normal"></option><option value="many" data-i18n="obst.many"></option></select></label>
@@ -414,6 +420,8 @@
       <button class="primary" id="btnStart" data-i18n="menu.start"></button>
       <button class="primary" id="btnBack" data-i18n="menu.back"></button>
       <button id="btnHelp" data-i18n="menu.help"></button>
+      <!-- what Start begins on the city's page (src/cityMenu.js, #1202) -->
+      <span id="startWhat" aria-live="polite"></span>
     </div>
   </div>
 </div>
