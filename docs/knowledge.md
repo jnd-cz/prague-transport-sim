@@ -3438,6 +3438,12 @@ Review these when realism matters; most move into the build in M2.
   the 173 stops matched are the same to 1 cm and 1 m; the rest: the four lines' first stops whose route begins at
   them (below), three whose stop points the two builds place 1.4-2.8 m apart (#1026), Flora A (OSM draws it as two
   ways, 4.88 and 4.75 m out), and Královka, whose city stop point lies 20 and 57 m before its signs.
+  **A platform the survey does not draw takes from OSM only its ends along the track** (maintainer, #1058,
+  2026-12-11, from the review's 21 cards: OSM's rectangle there is not where the edge stands): across it is the
+  standard strip, 1.5-4.1 m right (`STAND`), and so are the stop's widths and band. 20 of the 21 are raised platforms,
+  Laurová B has none of its own (the ground beside the track; `data/truth.json` `stopPlatforms`); with two the
+  timetable alone knows (Lihovar, Staroměstská) the build writes 22 strips. On the five lines this moves four stops
+  from the page's widths (Hodkovičky A, Výstaviště B, Průběžná B, Malostranská A: 160 of 173 the same).
   **A walk that begins at a stop sees nothing behind it**: a stop's record was measured along the route with the most
   trips through it, and where that route starts at the stop (36 stops) the platform and the 30 m before the stop
   point lay before the walk's first metre. There the stop is now measured on the track through it continued 300 m

@@ -76,8 +76,10 @@ class Rules(unittest.TestCase):
 
     def test_the_page_draws_a_platform_the_survey_does_not(self):
         t = things(Bands([]))
-        self.assertEqual((t["surveyed"], t["standIn"], t["strip"]), (False, False, (60.0, 100.0, 1.5, 4.5)))
-        self.assertEqual(t["band"], [1.5, 4.5])
+        self.assertEqual((t["surveyed"], t["standIn"], t["strip"]), (False, False, (60.0, 100.0, 1.5, 4.1)))
+        # (OSM's rectangle, 4.5 m out here, gives only the ends along the track: the edge is the standard strip's,
+        # maintainer, #1058, 2026-12-11)
+        self.assertEqual((t["inner"], t["outer"], t["band"]), (1.5, 4.1, [1.5, 4.1]))
 
     def test_the_maintainers_word_on_a_platform_the_survey_does_not_draw(self):
         self.assertIsNone(things(Bands([]), said="ground")["strip"])               # the ground is the platform
