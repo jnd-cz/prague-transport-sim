@@ -88,6 +88,11 @@ export class RideGame {
     this.made = -1;
     this.guided = -1; // (the guide's way the switches' states were read for)
     this.sync();
+    // A run begun at its stop (its first, or the menu's start stop) stands there with the doors open and the boarding
+    // done, as the line game begins a shift (src/game.js): only its departure and the stops after it are scored (the
+    // user, 2026-12-11, #1202)
+    const st = this.onRun ? this.stops[this.nextStop] : null;
+    if (st && !st.done) { Object.assign(st, { arrived: true, arriveClock: this.clock, served: true }); this.doorState = 'open'; }
   }
 
   // After the ride's route was made again (and its lists): the stops, the switches and the frogs along it, our route

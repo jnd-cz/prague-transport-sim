@@ -259,7 +259,8 @@ tramvajové spoje dne (dnešního, pokrývá-li ho jízdní řád) s jejich poř
 pořadí nebo podle zastávky (všechny linky, které jí projíždějí), i nepravidelné (zkrácené, výjezdy a zátahy). V menu
 nad městem je vybraný spoj, který podle hodin zařízení odjíždí nejdřív, dokud nevyberete jiný nebo volnou jízdu;
 **Výchozí zastávka** pod seznamem ho rozjede z pozdější zastávky jeho spoje (výchozí je první) a Zahájit směnu (nebo
-Enter či dvojklik v seznamu) ho rozjede; vedle tlačítka je napsáno, co se spustí. Ve hře
+Enter či dvojklik v seznamu) ho tam rozjede 20 s před odjezdem, s otevřenými dveřmi a hotovým nástupem, body se
+počítají až odtud; vedle tlačítka je napsáno, co se spustí. Ve hře
 na lince nastaví spoj této linky zastávku a spoj a spoj, který síť pokrývá, otevře stránku města; spoj jiné postavené
 linky otevře její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená
 v tomto zařízení:

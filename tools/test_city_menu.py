@@ -13,7 +13,8 @@ python -P -E tools/test_city_menu.py
 - The run picker (#1202, the user, 2026-12-11): by time, on today where a timetable covers it, the run leaving next by
   the device's clock picked by itself and begun at its first stop.
 - A run from the run picker: picked, Start says which; begun at its fourth stop, picked under the list, with no page
-  loaded: the run's own, its tram at that stop a minute before its departure.
+  loaded: the run's own, its tram at that stop 20 s before its departure with its doors open and its boarding done,
+  the stops before it passed and nothing scored (as the line game begins a shift).
 - The keyboard: the menu's tabs by their arrows; a run picked in the list by the arrows and begun by Enter. A setting
   read by the next ride: the Controls tab's advanced controls drive its tram.
 - The page opened again: the menu over the place the last ride left.
@@ -205,12 +206,13 @@ def main():
         page.evaluate(FRAMES)
         b = page.evaluate("""() => { const R = window.ride, G = R.game, st = G.stops[G.nextStop];
           return { stop: R.opened.run.stop, next: st?.id ?? null, name: st?.name ?? null, time: R.time, skipped: G.stops.filter((x) => x.skipped).length,
-            nextStop: G.nextStop, score: G.score }; }""")
+            nextStop: G.nextStop, score: G.score, doors: G.doorState, arrived: !!st?.arrived, served: !!st?.served }; }""")
         dep = b["stop"]["dep"]
         check(b["stop"]["call"] == 3 and b["next"] == b["stop"]["id"] and b["name"] == name and dep is not None
-              and f"{dep // 3600 % 24:02d}:{dep // 60 % 60:02d}" == at and dep - 90 <= b["time"] <= dep,
-              f"begun at its fourth stop, {name} at {at}, a minute before its departure: {b}")
-        check(b["skipped"] == b["nextStop"] == 3 and b["score"] == 0, f"the three stops before it passed, not scored: {b}")
+              and f"{dep // 3600 % 24:02d}:{dep // 60 % 60:02d}" == at and dep - 25 <= b["time"] <= dep,
+              f"begun at its fourth stop, {name} at {at}, 20 s before its departure (src/cityDrive.js LEAD): {b}")
+        check(b["skipped"] == b["nextStop"] == 3 and b["arrived"] and b["served"] and b["doors"] == "open" and b["score"] == 0,
+              f"as the line game begins a shift: the stops before it passed, it arrived at and boarded, its doors open, nothing scored: {b}")
 
         # ---------------------------------------------------------------- the keyboard; a setting read by the next ride
         to_menu(page)

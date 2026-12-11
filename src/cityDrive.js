@@ -29,8 +29,9 @@
 //
 // `&trip=` a trip of the day's timetable (its GTFS id, from the menu's run picker, #985 step 3) with `&day=` its day
 // (YYYY-MM-DD; the timetable picked as the menu picks it, src/timetables.js dayTimetable): the tram starts at the trip's
-// first stop and follows the trip and its vehicle's next trips one after another over the graph, round the termini's
-// loops between them (src/cityRun.js); the clock starts a minute before the trip leaves. The run's own tram is not
+// first stop, or with `&stop=` at the call the menu picked, and follows the trip and its vehicle's next trips one after
+// another over the graph, round the termini's loops between them (src/cityRun.js); the clock starts LEAD s before it
+// leaves there, the doors open and the boarding done, the stops before it passed (src/rideGame.js). The run's own tram is not
 // among the timetable's others. Past the run's end (its pull-in, or a trip the graph does not cover) the ride goes on free.
 //
 // `&route=` puts the tram on a timetable's route instead (#1017): `route=L22V5` a shape of data/city.routes.json, or
@@ -84,6 +85,7 @@ const LEFT = { thrown: 'a switch thrown against it', end: 'its end passed' };
 const KEPT = 'tram.cityPlace';
 const RIDE = ['from', 'to', 'trip', 'day', 'route', 'dir', 'at', 'place', 'stop']; // an address's ride; its other switches go on with each ride
 const IDLE_MS = 250;  // ms between the draws behind the menu or a pause (src/main.js's, #149)
+const LEAD = 20;      // s before its departure a run begins at its stop, the doors open (the user, 2026-12-11; the line game's 40)
 // The menu's first place on a device that kept none: a quiet one whose tiles load quickly (the user, 2026-12-11).
 // Dědina A: of the 284 stops the fewest bytes of tiles round it, 0.70 MB within FIRST and 2.3 MB within the fog's
 // 950 m (the median stop 2.4 and 9.7; the frame's origin, by Staroměstská, 3.0 and 20.7; data of 2026-12-11)
@@ -392,7 +394,7 @@ async function rideCity(S, q) {
 
   // the timetable's trams: the feed's day (its first), the ways over the graph, the clock
   const hm = /^(\d{1,2}):(\d{2})$/.exec(q.get('time') || '');
-  let time = hm ? +hm[1] * 3600 + +hm[2] * 60 : run ? (line.stops[first][3] ?? run.trips[0].dep) - 60 : 8 * 3600;
+  let time = hm ? +hm[1] * 3600 + +hm[2] * 60 : run ? (line.stops[first][3] ?? run.trips[0].dep) - LEAD : 8 * 3600;
   let trams = null;
   // (m to the head at stop our tram would stand at, or Infinity: the others' right of way reads it)
   const sigRoom = () => { const g = gameRef.game?.signals.find((x) => x.s > ride.s); return g && g.state === 'stop' ? g.s - ride.s : Infinity; };

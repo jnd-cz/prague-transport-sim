@@ -4,8 +4,8 @@ step 3): python -P -E tools/test_run_ride.py
 (tools/serve.py's handler on a free port; needs data/ with the city's tiles, data/city.routes.json and
 data/tram.gtfs.zip). Every vehicle of the pinned feed's first day is chained in the page from its first trip: each chain
 is one route the graph drives (src/graphRoute.js), every first trip is on the graph, and each chain ends at the
-vehicle's last trip or with its reason. Then a run is opened: the tram at its first trip's first stop, the clock a minute
-before it leaves, the run's tram not among the others; driven by its own steps through the trip's end and the
+vehicle's last trip or with its reason. Then a run is opened: the tram at its first trip's first stop, the clock 20 s
+before it leaves, its doors open and the stop served (#1202), the run's tram not among the others; driven by its own steps through the trip's end and the
 terminus's turn, it stays on the run's route into the second trip with every faced switch in the route's leg.
 The stop rules (src/stopRules.js, #1184) give the line game's numbers; on the autopilot the run is driven again from its
 first stop through the turn into its third trip: every stop it must serve served, none left early, each needed one
@@ -70,7 +70,11 @@ DRIVE = """async (past) => {
   const A = window.ride, R = A.ride, T = A.tram, L = R.line;
   A.paused = true;
   const out = { opened: A.opened, time: A.time, following: R.following, at: R.s - L.s0, trips: L.rec.trips.length,
-    others: A.trams ? A.trams.fleet.vehicles.filter((v) => v.trips.some((t) => L.rec.trips[0].id === t.id)).length : null };
+    others: A.trams ? A.trams.fleet.vehicles.filter((v) => v.trips.some((t) => L.rec.trips[0].id === t.id)).length : null,
+    doors: A.game.doorState, served: !!A.game.stops[A.game.nextStop]?.served };
+  // (a run begins with its doors open, #1202: closed before the drive)
+  if (A.game.doorState !== 'closed') A.game.toggleDoors();
+  for (let i = 0; i < 400 && A.game.doorState !== 'closed'; i++) A.step(0.05);
   const goal = L.s0 + L.rec.trips[1].s0 + past;
   for (let i = 0; i < 200000 && R.s < goal && R.following; i++) {
     T.eq.setLever(T.v < 11 ? 5 : T.v > 13 ? -3 : 0);
@@ -141,7 +145,8 @@ def main_test(base):
         run = out["opened"]["run"]
         assert run and run["trip"] == b["trip"] and run["group"] == b["group"] and run["number"] == b["number"], run
         assert out["following"] and abs(out["at"]) < 60, out["at"]  # (the front at the first stop, near the route's start)
-        assert out["time"] < out["opened"]["run"]["dep"], (out["time"], out["opened"]["run"])
+        assert out["opened"]["run"]["dep"] - 25 <= out["time"] < out["opened"]["run"]["dep"], (out["time"], out["opened"]["run"])
+        assert out["doors"] == "open" and out["served"], (out["doors"], out["served"])  # (as the line game begins a shift, #1202)
         assert out["others"] == 0, "the run's tram is not among the timetable's others"
         assert out["drove"]["following"], out["drove"]
         assert out["drove"]["at"] >= b["s2"] + 300 - 1, out["drove"]
