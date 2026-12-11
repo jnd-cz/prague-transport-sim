@@ -41,12 +41,12 @@ SHELTERS = """async () => {
 
 
 def records(index):
-    """{tile key 'e,n': [shelter records]} of the tiles' feature files."""
+    """{tile key 'e,n': [shelter records]} of the tiles' feature layers."""
     out = {}
     for t in index["tiles"]:
         if "features" not in t:
             continue
-        header, _ = tile_file.unpack(open(tile_file.path(t["name"], "features", serve.ROOT), "rb").read())
+        header, _ = tile_file.read(t["name"], "features", serve.ROOT)
         for g in header["groups"]:
             if g["kind"] != "shelter":
                 continue

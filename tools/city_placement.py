@@ -41,7 +41,10 @@ signal there. A route takes the first listed it passes (`leg` within AHEAD piece
 **Stops** (`stops`): per platform, keyed by the timetable's stop id (one a platform and direction): the stop point the
 stop rules give (`point`: beside the sign, else STOP_AHEAD past the timetable's point), the sign (`sign`, `signSrc`,
 `signOff` where its pole stands clear of the track), the platform's ends along the track (`p0`, `p1`), the timetable
-point's side and offset (`side`, `off`), `request`, `vienna` (the kerb's offset or null).
+point's side and offset (`side`, `off`), `request`, `vienna` (the kerb's offset or null); and its platform as the game
+reads it (#1058, tools/stop_platform.py: `inner`, `outer`, `surveyed`, `standIn`, `shelterOuter`, `band`, m right of
+the track; `strip`, the strip the page draws; `post` [place, off], its sign's pole; `shelter` [place, off, model], a rule's shelter
+where no surveyed one stands near).
 
 **Crossings** (`crossings`): OSM's pedestrian, tram and level crossings, each on every edge within its reach, no
 direction; and the roads and footways over the track (`roads`): where each OSM way crosses an edge, with its kind.
@@ -95,6 +98,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P lea
 from atomic import replacing  # noqa: E402
 import placement as pl  # noqa: E402
 import sources  # noqa: E402
+import stop_platform  # noqa: E402
 import track_graph  # noqa: E402
 import track_paths  # noqa: E402
 
@@ -108,6 +112,7 @@ SAME = 8.0       # m: a signal's s0 this near on one edge and direction is the s
 HIT = 1.2        # m: a road's point this near the track crosses it (placement.route_conflicts)
 ALONG = 0.95     # |cos|: a road this much in line with the track runs along it
 END_REACH = 60.0  # m past a walk's end where a terminus's sign may stand (a route ends at its last timetable point)
+BEHIND = 40.0    # m of its walk before a stop's point that its platform and stop type are measured over (31 m and room)
 LOOK = 150.0     # m along the walk from a stop's sign where its timetable point and platform are measured
 PLATFORM_SIDE, PLATFORM_LEN, PLATFORM_SIGN = 9.0, (10.0, 160.0), 25.0  # (a line's platform match, tools/build_line.py)
 POLE_CLEAR = 1.5  # m from the track's centre: a sign's pole nearer stands in the tram's way (tools/build_line.py)
@@ -527,14 +532,19 @@ def walk_stops(w, stops, places, plats, flags):
     return sorted(out, key=lambda r: r.get("sign", r["s"]))
 
 
-def vienna_of(w, srv, st, target):
-    """The stop's Vienna type along the walk (placement.stop_types): over its platform where it lies on the doors' side
-    round the stop point, else over the 30 m before the point."""
-    pr = st.get("plat")
-    if pr:
-        s0, s1 = min(q[0] for q in pr), max(q[0] for q in pr)
-        if sum(1 for q in pr if q[2] < 0) * 2 > len(pr) and s0 < target - 8 and s1 > target - 20 and 8 <= s1 - s0 <= 120:
-            return pl.vienna(w.R, srv, s0, s1)
+def platform_of(st, plat):
+    """The stop's platform along its walk (tools/stop_platform.py): the one bound to it (`plat`, its index) by its
+    points, the timetable's where none is bound; None where it is not drawn along the walk."""
+    if plat is None:
+        return stop_platform.gtfs_platform(st["s"], st["off"], st["side"])
+    return stop_platform.platform_along(st.get("plat"))
+
+
+def vienna_of(w, srv, target, P):
+    """The stop's Vienna type along the walk (placement.stop_types): over its platform `P` where that is the stop's own
+    (on the doors' side, over the stop zone), else over the 30 m before the point."""
+    if stop_platform.own(P, target):
+        return pl.vienna(w.R, srv, P["s0"], P["s1"])
     return pl.vienna(w.R, srv, target - 31, target - 1)
 
 
@@ -664,6 +674,36 @@ def stop_record(w, st, target, vienna, pe):
         if k in st:
             rec[k] = at(st[k])
     return rec
+
+
+def stop_behind(net, T, w, st, target, pe, stops, places, plats, flags):
+    """A stop whose walk begins within BEHIND m before its stop point, on the track through its place continued behind
+    it (chain_walk): (walk, the stop along it, its stop point there), or None where the track begins there too. Its
+    platform, the street beside it and the 30 m before the point lie behind the walk's start, where a walk's s ends: on
+    the route that begins at Karlovo náměstí B the stop read as Vienna-type with a kerb 6 m out, its island not found;
+    44 stops had no platform's ends (#1058)."""
+    cw = chain_walk(net, T, pe["edge"], pe["dir"])
+    one = next((x for x in walk_stops(cw, stops, places, plats, flags) if x["id"] == st["id"]), None)
+    if one is None:
+        return None
+    # (its stop point by the stop rule along this walk: a sign behind the first walk's start is reached)
+    t, = pl.stop_points([one], cw.R.length)
+    return (cw, one, t) if t >= BEHIND else None
+
+
+def stop_things(w, srv, st, target, rec, P, plat, shelters, said=None):
+    """The stop's platform as the game reads it (tools/stop_platform.py, #1058), for its record `rec`: its widths, kind,
+    band, walk lanes, its sign's pole and a rule's shelter, along the walk that placed it. `P`: its platform along the
+    walk (platform_of), `plat` the platform's record."""
+    def at(s):
+        e, m, _ = w.place(s)
+        return [e, r2(m)]
+    t = stop_platform.stop_things(w.R, srv, target, rec["vienna"], P, plat,
+                                  st.get("sign"), st.get("signOff"), shelters, said=said)
+    out = stop_platform.record(t, at)
+    if "signOff" in st:   # (the pole at the sign's own place, past the walk's end too)
+        out["post"][0] = rec["sign"]
+    return out
 
 
 # ---------------------------------------------------------------- merging the walks
@@ -1168,7 +1208,9 @@ def load(root=ROOT):
     rd = lambda n: json.load(open(os.path.join(root, "data", n), encoding="utf-8"))  # noqa: E731
     return {"graph": rd("city.graph.json"), "routes": rd("city.routes.json"), "stops": rd("city.stops.json"),
             "platforms": rd("city.platforms.json"), "speeds": rd("city.speeds.json"),
-            "speedSwitches": speed_switches(rd("truth.json"))}
+            "speedSwitches": speed_switches(rd("truth.json")),
+            # (the maintainer's word on a platform OSM draws and the survey does not, #1058)
+            "stopPlatforms": {f["id"]: f["kind"] for f in rd("truth.json").get("stopPlatforms", {}).get("stops", [])}}
 
 
 def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
@@ -1216,9 +1258,24 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
                 stop_found[s["id"]] = (w.trips, wi, s, t)
     log(f"placed along the walks ({time.time() - t0:.0f} s)")
     signals, n = merge_signals(walks, found, net)
-    out_stops = []
+    out_stops, T, n_behind = [], track_paths.Tracks(g, run), 0
     for sid, (_, wi, s, t) in sorted(stop_found.items()):
-        out_stops.append(stop_record(walks[wi], s, t, vienna_of(walks[wi], srv, s, t), places[s["k"]]))
+        w, pe = walks[wi], places[s["k"]]
+        if t < BEHIND:
+            # (the walk begins at the stop: its platform and the street beside it lie behind the walk's start)
+            got = stop_behind(net, T, w, s, t, pe, stops, places, plats, flags)
+            if got:
+                w, s, t = got
+                n_behind += 1
+        bound = stops[s["k"]].get("platform")
+        P = platform_of(s, bound)
+        said, vienna = (d.get("stopPlatforms") or {}).get(sid), vienna_of(w, srv, t, P)
+        if said == "street" and vienna is None and stop_platform.own(P, t):
+            vienna = stop_platform.kerb(w.R, srv, P["s0"], P["s1"])
+        out_stops.append(stop_record(w, s, t, vienna, pe))
+        out_stops[-1].update(stop_things(w, srv, s, t, out_stops[-1], P, plats[bound] if bound is not None else {},
+                                         d.get("shelters") or (), said))
+    log(f"stops whose walk begins at them, measured on the track continued behind: {n_behind}")
     # (the switches once the stops are known: a contact keeps clear of every stop point a walk passes, its own or not)
     points = stop_points_by_edge(out_stops)
     for wi, (targets, placed) in sw_found.items():
@@ -1291,14 +1348,17 @@ def main():
         import city_placement_check
         city_placement_check.run(d, ins, areas, flags)
         return
-    res = build(d, ins, areas, flags, net=net)
-    speeds = direction_speeds(net, d["speeds"]["dir"], ins["tram_ways"], ins["pts"])
-    # (the overhead line's supports and the surveyed shelters, the feature layer's: tools/features.py --city before this)
+    # (the overhead line's supports and the surveyed shelters, the feature layer's: tools/features.py --city before this;
+    # a rule's shelter gives way to a surveyed one, #1058)
     fp = os.path.join(ROOT, "data", "city.features.json")
     feats = json.load(open(fp, encoding="utf-8")) if os.path.exists(fp) else None
     if feats and feats.get("graph") != d["graph"]["build"]:
         raise SystemExit(f"data/city.features.json is of graph {feats.get('graph')}, the graph is {d['graph']['build']}: tools/features.py --city first")
+    d["shelters"] = overhead(feats)[1]
+    res = build(d, ins, areas, flags, net=net)
+    speeds = direction_speeds(net, d["speeds"]["dir"], ins["tram_ways"], ins["pts"])
     out = write(res, d["graph"], a.out, speeds, feats)
+    print("stops: " + ", ".join(f"{v} {k}" for k, v in stop_platform.counts(out["stops"]).items()))
     print(f"wrote {os.path.relpath(a.out, ROOT)}: {len(out['signals'])} signals, {len(out['stops'])} stops, "
           f"{len(out['switches'])} facing switches, "
           f"{len(out['crossings'])} crossings, {len(out['roads'])} roads over the track, {len(out['supports'])} supports of the "

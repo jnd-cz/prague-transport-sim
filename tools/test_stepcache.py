@@ -174,6 +174,143 @@ class Threads(unittest.TestCase):
             sys.modules.pop("madepkg797", None)
 
 
+class QueueTest(unittest.TestCase):
+    """What leaving the heavy jobs' queue out of the steps' keys rests on (stepcache.QUEUE, #1208)."""
+    # (what a tool may take from the queue: its turn, and the processes' accounting beside it)
+    TURN = {"HeavyJob", "turn", "processes", "usage"}
+    # (no build steps: the queue's own commands, the board, the measurements and the store, which read more of it)
+    NOT_STEPS = {"heavy.py", "baseline_store.py", "rebuild.py", "board.py", "headless.py", "autodeploy.py", "overview.py",
+                 "snapshot.py", "frametime.py"}
+
+    def tree(self, name):
+        import ast
+        with open(os.path.join(TOOLS, name), encoding="utf-8") as f:
+            return ast.parse(f.read(), name)
+
+    def test_the_queues_modules_import_only_the_standard_library_at_their_top(self):
+        """A module of the queue that imported a build's module would bring it into the step unkeyed by its user."""
+        import ast
+        for r in stepcache.QUEUE:
+            for node in self.tree(os.path.basename(r)).body:
+                names = ([a.name for a in node.names] if isinstance(node, ast.Import)
+                         else [node.module] if isinstance(node, ast.ImportFrom) else [])
+                for n in names:
+                    self.assertIn(n.split(".")[0], sys.stdlib_module_names, f"{r} imports {n} at its top")
+
+    def test_a_build_tool_takes_only_its_turn_from_the_queue(self):
+        """A tool that computed with something of the queue's would have an input no key holds."""
+        import ast
+        queue = {os.path.basename(r)[:-3] for r in stepcache.QUEUE}
+        seen = 0
+        for name in sorted(os.listdir(TOOLS)):
+            if not name.endswith(".py") or name.startswith("test_") or name in self.NOT_STEPS:
+                continue
+            tree, alias, took = self.tree(name), set(), set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.module in queue:
+                    took.update(a.name for a in node.names)
+                elif isinstance(node, ast.Import):
+                    alias.update(a.asname or a.name for a in node.names if a.name in queue)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in alias:
+                    took.add(node.attr)
+            seen += bool(took or alias)
+            self.assertLessEqual(took, self.TURN, f"{name} takes {sorted(took - self.TURN)} from the heavy jobs' queue")
+        self.assertGreater(seen, 5)   # (the heavy steps were found)
+
+
+TWO = '''import json, os, sys
+sys.path.insert(0, sys.argv[1])
+import stepcache
+root = sys.argv[2]
+ts = [stepcache._Tracer(root, os.path.join(root, f"{k}.trace")) for k in range(2)]
+for t in ts:
+    t.install()
+with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+    d = json.load(f)
+d["one"]
+out = [t.sections()["data/truth.json"] for t in ts]
+with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+    len(json.load(f))
+print(json.dumps([out, [t.sections()["data/truth.json"] for t in ts], sorted(ts[0].inputs) == sorted(ts[1].inputs)]))
+'''
+
+
+class TwoTracers(unittest.TestCase):
+    def test_each_of_two_tracers_in_a_process_keys_the_facts_by_the_sections_read(self):
+        """#1208: a traced step's worker that traces what its squares read has two tracers. Each counted the other's
+        own read of data/truth.json as an open with no parse, and the one installed first lost its parses to the
+        second's: the city's street step and each of its squares were keyed by the whole file."""
+        import subprocess
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "data"))
+            with open(os.path.join(root, "data", "truth.json"), "w", encoding="utf-8") as f:
+                json.dump({"one": {"a": 1}, "two": {"b": 2}}, f)
+            tool = os.path.join(root, "two.py")
+            with open(tool, "w", encoding="utf-8") as f:
+                f.write(TWO)
+            env = dict(os.environ, **{stepcache.DIR_ENV: os.path.join(root, "cache")})
+            r = subprocess.run([sys.executable, "-I", tool, TOOLS, root], env=env, capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            first, then, same = json.loads(r.stdout.strip().splitlines()[-1])
+        for s in first:   # (one open, one parse, the section read)
+            self.assertEqual((s["opens"], s["parses"], s["all"], sorted(s["keys"])), (1, 1, False, ["one"]))
+        for s in then:    # (read whole once: both know)
+            self.assertEqual((s["opens"], s["parses"], s["all"]), (2, 2, True))
+        self.assertTrue(same)
+
+
+# (a traced step's tool that traces its own reads too, as a worker of the city's street step does: it imports
+# stepcache, which the traced process already runs as its script)
+TRACED = '''import json, os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import stepcache
+with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
+    json.load(f)["two"]   # (as a module reads its facts when it is imported: before the tool's own tracer)
+t = stepcache._Tracer(ROOT, os.path.join(ROOT, "second.trace"))
+t.install()
+with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
+    d = json.load(f)
+d["one"]
+s = t.sections()["data/truth.json"]
+with open(os.path.join(ROOT, "data", "second.json"), "w", encoding="utf-8") as f:
+    f.write(repr([s["opens"], s["parses"], s["all"], sorted(s["keys"])]))
+'''
+
+
+class TracedTwice(unittest.TestCase):
+    def test_a_traced_tool_that_traces_too_has_the_facts_by_section_in_both(self):
+        """#1208: the traced process runs stepcache.py as its script, and the tool's `import stepcache` made a second
+        copy of the module with a busy flag and a Sections class of its own. The two tracers then saw each other's
+        reads, and the city's street step and its squares stayed keyed by the whole of data/truth.json in the
+        rebuild of 2026-12-11, after the fix that a test of two tracers from one copy had passed."""
+        import shutil
+        import subprocess
+        with tempfile.TemporaryDirectory() as root:
+            for d in ("tools", "data"):
+                os.makedirs(os.path.join(root, d))
+            shutil.copy(os.path.join(TOOLS, "stepcache.py"), os.path.join(root, "tools", "stepcache.py"))
+            with open(os.path.join(root, "data", "truth.json"), "w", encoding="utf-8") as f:
+                json.dump({"one": {"a": 1}, "two": {"b": 2}}, f)
+            tool = os.path.join(root, "tools", "twice.py")
+            with open(tool, "w", encoding="utf-8") as f:
+                f.write(TRACED)
+            record = os.path.join(root, "twice.run")
+            env = dict(os.environ, TRAMDATA_CACHE=os.path.join(root, "cache"))
+            r = subprocess.run([sys.executable, "-P", "-E", os.path.join(root, "tools", "stepcache.py"), "trace", root, record, tool],
+                               env=env, capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            with open(record, encoding="utf-8") as f:
+                rec = json.load(f)
+            with open(os.path.join(root, "data", "second.json"), encoding="utf-8") as f:
+                second = f.read()
+        # (the tool's own tracer: the section read before it was there too, which the step's tracer saw)
+        self.assertEqual(second, "[2, 2, False, ['one', 'two']]")
+        self.assertEqual(list(rec.get("sections", {}).get("data/truth.json", {})), ["one", "two"])   # (the step's record)
+        self.assertTrue(rec["inputs"]["data/truth.json"].startswith(stepcache.SECTIONS))
+
+
 class Peak(unittest.TestCase):
     def test_a_traced_step_records_the_most_memory_it_and_its_children_held(self):
         """#1041: a step whose child holds 200 MB records a peak over 0.15 GB beside its seconds and CPU."""

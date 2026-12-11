@@ -3,7 +3,7 @@
 carriageway, sidewalks, tram strip and outline, a railway on its bridge, a roof) as the page draws them over a line's
 ground (src/groundDraw.js buildDtm's slabs), written as triangles the page of the tiles draws as they are.
 
-    python -P -E tools/tile_decks.py          # data/tiles/TILE.decks.bin and their part of data/tiles.json
+    python -P -E tools/tile_decks.py          # the tiles' decks layer (data/tiles/TILE.objects.bin) and its part of data/tiles.json
 
 The tiles' ground holds one level a place, the ground's; a bridge's surface is the survey's deck over it, fitted to
 its rails by the build (tools/zps_decks.py, #1106). Per area:
@@ -390,27 +390,24 @@ def write(out, graph, index, root=ROOT):
     entries = {t["name"]: t for t in index.get("tiles") or []}
     for t in entries.values():
         t.pop(LAYER, None)
-    os.makedirs(os.path.join(root, "data", "tiles"), exist_ok=True)
     keep, sizes = set(), []
     for (e, n), by_class in sorted(out.items()):
         name = names.get((e, n)) or f"e{e}_n{n}"
         box = tile_box(e, n)
         entry = entries.setdefault(name, {"name": name, "e": e, "n": n, "box": [round(v, 3) for v in box]})
         blob = decks_file(name, graph, by_class, box)
-        with replacing(tile_file.path(name, LAYER, root), "wb") as fh:
-            fh.write(blob)
+        tile_file.put(name, LAYER, blob, root)
         keep.add(tile_file.name_of(name, LAYER))
         entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": sum(len(v) for v in by_class.values()) // 3}
         sizes.append(len(blob))
-    for f in os.listdir(os.path.join(root, "data", "tiles")):    # (a tile with no deck now: its old file)
-        if f.endswith(f".{LAYER}.bin") and f not in keep:
-            os.remove(os.path.join(root, "data", "tiles", f))
+    tile_file.prune((LAYER,), keep, root)    # (a tile with no deck now: its old file)
     index.setdefault("layers", {})[LAYER] = {}
     import sources
     index["provenance"] = sources.stamp("tile_decks.py", prev=index.get("provenance"), lists={
         "decks": sources.single("structures", "zps", sum(e[LAYER]["count"] for e in entries.values() if LAYER in e), "triangles of the survey's decks: tops, undersides, sides")})
     index["attribution"] = sources.attribution(index["provenance"])
     index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
+    tile_file.pack_objects(index, root)   # (the tiles' objects files, of every layer: #1149)
     with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
         json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
     return sizes

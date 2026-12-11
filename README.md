@@ -264,7 +264,10 @@ její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatn
   dotyková tlačítka.
 - **Data:** uložit nastavení v tomto zařízení; souhrn výkonu po směně (zeptat se, vždy, nikdy); obnovit výchozí
   nastavení (jazyk a linka zůstanou); jízdní řád pro pořadí: zip PID (data.pid.cz/PID_GTFS.zip, jak si ho stáhnete,
-  nebo starší), uložený v prohlížeči; den se čte z nejnovějšího, který ho pokrývá, jinak z jízdního řádu hry.
+  nebo starší), uložený v prohlížeči; den se čte z nejnovějšího, který ho pokrývá, jinak z jízdního řádu hry. Web hry
+  navíc každou noc ukládá jízdní řád PID do archivu (dny posledního měsíce s jejich změnami a dny dopředu): den ze
+  staršího jízdního řádu má v nabídce značku *(archiv)* a pořadí vozů si vezme z jízdního řádu vydaného ve stejný
+  typ dne (PID řadí spoje podle pořadí jen pro typ dne, kdy jízdní řád vydal).
 - **O hře:** verze, autoři a licence, co je nového, zdrojový kód.
 
 Za jízdy otevře **Nastavení** na panelu pauzy (P) tytéž karty: grafika, zvuk a data platí hned, volby samotné směny

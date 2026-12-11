@@ -39,6 +39,7 @@ import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT } from './tram.js';
 import { makeT3, placeConsist, poseT3, setConsistLine, makeStopSign, makeTramSignal, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RideLists } from './rideLists.js';
+import { ruleShelter } from './platforms.js';
 import { speedFacts, FROG } from './speedRules.js';
 import { checkLimits } from './edgeLimits.js';
 import { makeView, poseCamera, poseMirror, leadFront, lookMax } from './cameras.js';
@@ -49,7 +50,7 @@ import { CityJunctions } from './cityJunctions.js';
 import { runSeed } from './random.js';
 import { readRuns } from './runCards.js';
 import { runRoute, tripAt, forward } from './cityRun.js';
-import { listTimetables, readTimetable, dayTimetable } from './timetables.js';
+import { listTimetables, dayTimetable, archiveVersions, timetableBuffer, layoutsFor } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
 import { RideGame } from './rideGame.js';
 import { Hud, showTrip } from './hud.js';
@@ -195,8 +196,8 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     junctions = new CityJunctions(await jr.json(), placement, graph, runSeed());
     console.log(`free ride: ${junctions.recs.length} junctions with a tram head (${junctions.byHead.size} heads)`);
   } catch (e) { console.warn('free ride: the junctions not read, no signal shows an aspect', e); }
-  const posts = new THREE.Group();
-  world.add(posts);
+  const posts = new THREE.Group(), shelters = new THREE.Group();
+  world.add(posts, shelters);
   // The tram heads (#1195): with the junctions read, every head of theirs within HEADS_NEAR m of the tram, on whatever
   // track, each at its stop line on the right of its own way; without them, the route's own, unlit
   const heads = new Map(); // a head's key -> its model
@@ -234,13 +235,23 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   } catch (e) { console.warn('free ride: the platforms\' lines not read, the signs show none', e); }
   const setPosts = () => {
     posts.clear();
-    let lined = 0;
+    for (const sh of [...shelters.children]) { shelters.remove(sh); sh.dispose(); }
+    let lined = 0, poled = 0;
     for (const st of lists.stops) {
       const p = platformOf.get(st.id);
       if (p?.lines?.length) lined++;
-      stand(makeStopSign(st.name, st.request, p?.lines || [], p?.code || null), st.target, st.signOff ?? (st.side === 'left' ? 2.3 : -2.3), 0.18);
+      // (the sign at its pole and a rule's shelter where the build placed them, tools/stop_platform.py, #1058: the
+      // surveyed shelters are the tiles'; data built before it: the sign at the stop point, no rule's shelter)
+      const sign = makeStopSign(st.name, st.request, p?.lines || [], p?.code || null);
+      if (st.post) { poled++; stand(sign, st.post[0], st.post[1], 0.18); } else stand(sign, st.target, st.signOff ?? (st.side === 'left' ? 2.3 : -2.3), 0.18);
+      if (st.shelter) {
+        const sh = ruleShelter(st.shelter[2], st.name), o = ride.offset(st.shelter[0], st.shelter[1]);
+        sh.position.set(o.x, o.z + 0.18, -o.y);
+        sh.rotation.y = Math.atan2(o.hx, -o.hy) + Math.PI / 2; // (its front to the track, as src/platforms.js buildStop)
+        shelters.add(sh);
+      }
     }
-    posts.userData.signs = { stops: lists.stops.length, lined }; // (for the page's test)
+    posts.userData.signs = { stops: lists.stops.length, lined, poled, shelters: shelters.children.length }; // (for the page's test)
     // (a signal the build dropped stands no head, as in the line game: src/game.js `live`)
     if (!junctions) for (const g of lists.signals) if (!g.drop) stand(makeTramSignal(), g.s, -2.4, 0);
   };
@@ -529,15 +540,18 @@ async function readDay(load, graph, date) {
     const q = stops.stops.filter((x) => x.name === d.stop);
     return q.length ? { name: d.name, x: q.reduce((a, x) => a + x.q[0], 0) / q.length, y: q.reduce((a, x) => a + x.q[1], 0) / q.length } : null;
   }).filter(Boolean);
-  let buffer = await zip.arrayBuffer(), on = null;
+  let buffer = await zip.arrayBuffer(), on = null, layouts = [];
   if (date) {
-    const game = { ...(await feedDays(buffer)), buffer };
-    const { pick, date: d } = dayTimetable(await listTimetables().catch(() => []), game, date);
-    if (pick && pick !== game) buffer = await readTimetable(pick.name);
+    // (the archive's too, and the run order the day borrows, as the menu reads it: src/timetables.js, #1201)
+    const game = { ...(await feedDays(buffer)), buffer }, kept = await listTimetables().catch(() => []), archive = await archiveVersions();
+    const { pick, date: d } = dayTimetable(kept, game, date, archive);
+    if (pick && pick !== game) buffer = await timetableBuffer(pick, game);
     on = d;
     if (d !== date) console.warn(`free ride: no timetable covers ${date}; ${d} read instead`);
+    if (d) layouts = await layoutsFor(d, archive, kept);
   }
-  const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true });
+  const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true, layouts });
+  if (day.layout) console.log(`free ride: ${day.date}'s run order from the timetable ${day.layout} (#1201)`);
   // (where they wait at the termini, tools/loop_rests.py; without it, each at its next trip's first stop)
   let rests = null;
   const rr = await fetch('data/city.rests.json').catch(() => ({ ok: false, status: 'unreachable' }));  // (optional: not the loader's bar)

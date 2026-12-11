@@ -85,7 +85,7 @@ DRIVE = """async () => {
   // (the overhead line at the build's wire height, src/tileOverhead.js: a made-up tile of one track along x at z 200
   // whose points carry the wire, 4.2 m over the rails from x 20 on, and two spans, one where it is low)
   {
-    const { pieces, buildOverhead, trackAt } = await import('/src/tileOverhead.js');
+    const { pieces, buildOverhead, trackAt, anchorZ } = await import('/src/tileOverhead.js');
     const fields = ['x', 'y', 'z', 'tilt', 'lift', 'wire'], vals = [];
     for (let i = 0; i <= 20; i++) vals.push(i * 2, 0, 0, 0, 0, i < 10 ? 5.34 : 4.2);
     const header = { o: [0, 0, 200], pieces: [[7, 21, 0, 0]] };
@@ -105,6 +105,24 @@ DRIVE = """async () => {
     out.overheadWire = { at6: trackAt(byE, 7, 6).wire, at30: trackAt(byE, 7, 30).wire, spans6: o6.spans, under6: o6.under, spans5: o5.spans, under5: o5.under,
       low: Math.min(...ys(o6).filter((v) => Math.abs(v[2]) < 1e-6 && v[0] >= 22).map((v) => v[1])), high: Math.min(...ys(o5).filter((v) => Math.abs(v[2]) < 1e-6).map((v) => v[1])),
       poles6: o6.poles, poles5: o5.poles, roofed: [oR.spans, oR.under], bare: [oB.spans, oB.under] };
+    // (a pole on a slope 10 m over the rails, #1174: the span hangs from it 1.5 m over its foot, not from inside the hill)
+    const hill = buildOverhead(P5, [{ ...sup[0], gz: 210 }, sup[1]]);
+    out.overheadWire.hill = [anchorZ(206.74, 200), anchorZ(206.74, 210), Math.max(...ys(hill).filter((v) => v[0] === 6 && Math.abs(v[2] + 5) < 1e-6).map((v) => v[1]))];
+    // (air nodes at 18 m between the poles at 6 and 30, #1174: a span between them, no pole, each held by the wire from
+    // the pole before it to the one after it)
+    const air = buildOverhead(P5, [...sup, { kind: 'catenary_node', x: 18, y: 3, gz: 200, edge: 7, span: 18, side: 1, lat: 3, ties: [[6, 5], [30, 5]] },
+      { kind: 'catenary_node', x: 18, y: -3, gz: 200, edge: 7, span: 18, side: -1, lat: 3, ties: [[6, -5], [30, -5]] }]);
+    const seg = ys(air), tie = (x0, y0, x1, y1) => seg.some((v, i) => i % 2 === 0 && v[0] === x0 && v[2] === -y0 && seg[i + 1][0] === x1 && seg[i + 1][2] === -y1);
+    out.overheadWire.air = { spans: air.spans, poles: air.poles, ties: [tie(18, 3, 6, 5), tie(18, 3, 30, 5), tie(18, -3, 6, -5), tie(18, -3, 30, -5)] };
+    // (one span over two tracks 5 cm apart in height, recorded for each, #1174: one wire between its anchors, a delta
+    // over each track; it was a wire a track)
+    const two = [];
+    for (const [yy, zz] of [[0, 0], [-3, 0.05]]) for (let i = 0; i <= 20; i++) two.push(i * 2, yy, zz, 0, 0);
+    const P2 = pieces({ o: [0, 0, 200], pieces: [[7, 21, 0, 0], [8, 21, 0, 0]] }, Float32Array.from(two));
+    const both = buildOverhead(P2, [{ kind: 'catenary_pole', x: 10, y: 5, gz: 200, edge: 7, span: 10, side: 1, lat: 5, also: [[8, 10, 1, 8]] },
+      { kind: 'catenary_pole', x: 10, y: -8, gz: 200, edge: 7, span: 10, side: -1, lat: 8, also: [[8, 10, -1, 5]] }]);
+    const sb = ys(both);
+    out.overheadWire.both = { spans: both.spans, across: sb.filter((v, i) => i % 2 === 0 && v[0] === 10 && Math.abs(v[2] + 5) < 1e-6 && sb[i + 1][0] === 10 && Math.abs(sb[i + 1][2] - 8) < 1e-6).length };
   }
   // over the first switch faced, as it lies
   const past = (n, cap = 6000) => { for (let i = 0; i < cap && !(R.place.i > n.piece && R.s > n.s + 25); i++) A.step(0.05); };
@@ -334,6 +352,9 @@ def main():
               f"the tiles' wire by its points' height: {w}")
         check((w["spans6"], w["under6"], w["poles6"]) == (1, 1, 2) and (w["spans5"], w["under5"], w["poles5"]) == (2, 0, 4), f"the spans under a low wire: {w}")
         check(w["roofed"] == [1, 1] and w["bare"] == [2, 0], f"with the build's stretches under a structure, those decide: {w['roofed']}, none {w['bare']}")
+        check(all(abs(a - b) < 1e-4 for a, b in zip(w["hill"], (206.74, 211.5, 211.5))), f"a span from a pole on a slope over its track hangs from the pole: {w['hill']}")
+        check(w["air"] == {"spans": 3, "poles": 4, "ties": [True] * 4}, f"a span between air nodes, no pole, each node held by its wire (#1174): {w['air']}")
+        check(w["both"] == {"spans": 2, "across": 1}, f"one wire for a span over two tracks, a delta over each (#1174): {w['both']}")
         if r.get("objects0") and r["objects0"].get("zebraTiles"):
             # (the crossings' paint, where the tiles have it: a mesh for each held tile with bars, tools/tile_zebras.py)
             check(r["objects0"]["fetched"].get("zebras", 0) > 0 and "zebras" in r["objects0"]["parts"],
