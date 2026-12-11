@@ -280,14 +280,14 @@ def main():
             errors, asked = [], []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on("request", lambda q: asked.append(q.url))
-            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}&trams=0", timeout=120000)  # (the ride alone: tools/test_city_trams.py has the trams)
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&radio=0&at={AT[0]},{AT[1]}&trams=0", timeout=120000)  # (the ride alone: tools/test_city_trams.py has the trams)
             page.wait_for_function("() => window.ride", timeout=120000)
             r = page.evaluate(DRIVE)
-            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}&controls=advanced", timeout=120000)
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&radio=0&at={AT[0]},{AT[1]}&controls=advanced", timeout=120000)
             page.wait_for_function("() => window.ride", timeout=120000)
             r["pedals"] = page.evaluate(PEDALS)
             # the dev overlay (#1166): on from the start with `debug`, then F8 off and on again
-            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}&trams=0&debug", timeout=120000)
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&radio=0&at={AT[0]},{AT[1]}&trams=0&debug", timeout=120000)
             page.wait_for_function("() => window.ride", timeout=120000)
             page.evaluate("async () => { await window.ride.overlay.ready; }")
             page.wait_for_function("() => window.tileObjects?.settled !== false && window.ride.overlay.counts.tiles >= window.groundTiles.drawn.size", timeout=60000)

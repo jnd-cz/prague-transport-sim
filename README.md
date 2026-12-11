@@ -23,17 +23,21 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
 
 ### Vaše směna
 
-- Linku vyberete v menu (každá linka načítá vlastní svět). Označníky uvádějí denní linky, které na
-  zastávce staví; tramvaje těchto linek jedou před vámi.
+- Hra se otevře s menu nad městem, tam, kde jste naposledy jeli (poprvé na klidné zastávce Dědina, jejíž okolí se
+  načte rychle). Pořadí z jízdního řádu
+  nebo volná jízda z menu začne hned na místě, bez načítání stránky; „Zpět do menu“ jízdu pozastaví a menu ukáže
+  nad ní. Hry na pěti postavených linkách zůstávají v seznamu linek jako starší režim: každá načítá vlastní svět.
+  Jejich označníky uvádějí denní linky, které na zastávce staví; tramvaje těchto linek jedou před vámi.
 - **Volná jízda** (první v seznamu linek v menu): celá síť, bez jízdního řádu. Napište název výchozí zastávky (klidně
   bez diakritiky), vyberte nástupiště podle zastávek, které po něm následují, a Zahájit: tramvaj stojí u toho
   nástupiště čelem tím směrem. Výhybky stavíte sami: Tab jako rádio postaví křižovatku před vozem do dalšího směru,
   vlevo, rovně nebo vpravo, všechny výhybky toho rohu najednou; v depu přestaví jen výhybku před vozem, jednu po
-  druhé. Stavěcí klíč a kontakty v troleji přestavují po jedné výhybce. Zadáte-li i cílovou zastávku, menu ukáže cestu
+  druhé. Stavěcí klíč a kontakty v troleji přestavují po jedné výhybce; s automatickými výhybkami (výchozí) staví
+  cestu k cílové zastávce rádio samo a kontakty nestaví nic. Zadáte-li i cílovou zastávku, menu ukáže cestu
   (km a výhybky proti hrotu), nebo proč žádná nevede (T3 má stanoviště jen na jednom konci, takže nikdy necouvá); za
   jízdy je cesta modře na mapě a před každou výhybkou proti hrotu obrazovka řekne, kam jet a zda výhybka tak leží.
-  Sjedete-li z cesty, najde se nová z místa, kde jste. Autopilot volnou jízdu zatím neřídí. „Zpět do menu“ se vrátí k
-  volbě volné jízdy, uložené v tomto zařízení.
+  Sjedete-li z cesty, najde se nová z místa, kde jste. Autopilot volnou jízdu zatím neřídí. Volba volné jízdy zůstává
+  uložená v tomto zařízení.
 - Zastávky mají skutečné časy odjezdů. Otevřete dveře, počkejte na nástup a odjeďte včas; předčasný odjezd
   stojí nejvíc bodů. Zastávky na znamení (✋) můžete projet, když nikdo nečeká.
 - Zastávku obsloužíte, když tramvaj stojí v místě určeném podle čela vozu:
@@ -249,15 +253,21 @@ tmavé sklo je hra.
 
 ### Volby v menu
 
-Menu se otevře na kartě **Jízda** (linka, zastávka, odkud začít, a spoj); Zahájit směnu a Nápověda zůstávají dole
-a jazyk nahoře, ať je otevřená kterákoli karta. **Vybrat pořadí z jízdního řádu** ukáže všechny tramvajové spoje dne
-s jejich pořadím, podle linky a pořadí, podle času nebo podle zastávky (všechny linky, které jí projíždějí), i
-nepravidelné (zkrácené, výjezdy a zátahy); spoj této linky nastaví zastávku a spoj, spoj jiné postavené linky otevře
-její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená v tomto zařízení:
+Menu se otevře na kartě **Jízda** (pořadí z jízdního řádu, volná jízda a hry na linkách); Zahájit směnu a Nápověda
+zůstávají dole a jazyk nahoře, ať je otevřená kterákoli karta. **Jet pořadí z jízdního řádu** ukáže všechny
+tramvajové spoje dne (dnešního, pokrývá-li ho jízdní řád) s jejich pořadím, podle času (výchozí), podle linky a
+pořadí nebo podle zastávky (všechny linky, které jí projíždějí), i nepravidelné (zkrácené, výjezdy a zátahy). V menu
+nad městem je vybraný spoj, který podle hodin zařízení odjíždí nejdřív, dokud nevyberete jiný nebo volnou jízdu;
+**Výchozí zastávka** pod seznamem ho rozjede z pozdější zastávky jeho spoje (výchozí je první) a Zahájit směnu (nebo
+Enter či dvojklik v seznamu) ho tam rozjede 20 s před odjezdem, s otevřenými dveřmi a hotovým nástupem, body se
+počítají až odtud; vedle tlačítka je napsáno, co se spustí. Ve hře
+na lince nastaví spoj této linky zastávku a spoj a spoj, který síť pokrývá, otevře stránku města; spoj jiné postavené
+linky otevře její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená
+v tomto zařízení:
 
 - **Hra:** nápověda při jízdě, autopilot, bdělostní pedál, automatické výhybky, překážky, počasí a venkovní
   teplota.
-- **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu a Referenční test.
+- **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu (ve hře na lince) a Referenční test.
 - **Zvuk:** hlasitost a ztlumení (i `M`), hlášení zastávek.
 - **Vozidla a doplňky:** model tramvaje, evidenční číslo, nátěr, zvuky a souprava; balíčky.
 - **Ovládání:** Jednoduché nebo Pokročilé, všechny klávesy, gamepad nakreslený s tím, co které tlačítko dělá,
@@ -275,7 +285,8 @@ Za jízdy otevře **Nastavení** na panelu pauzy (P) tytéž karty: grafika, zvu
 
 Podrobně:
 
-- Automatické výhybky (palubní počítač staví každou výhybku rádiem místo trolejových kontaktů); přehled výkonu
+- Automatické výhybky, výchozí zapnuté (palubní počítač staví každou výhybku rádiem místo trolejových kontaktů; ve
+  městě výhybky trasy spoje a cesty k cílové zastávce); přehled výkonu
   (FPS, doba snímku, volání kreslení, trojúhelníky, paměť JS); Test výkonu a Referenční test (minuta autopilotu na pevném
   úseku, [Testování](#testování)).
 - Rozlišení obrazu: automaticky (při pomalých snímcích hra sama kreslí méně bodů, a vrátí se zpět, když to nepomohlo),
@@ -293,8 +304,8 @@ Podrobně:
   souprava.
 - Nátěr: jen u modelu, který má kromě původního i jiné nátěry (zatím žádný): původní, některý z nich, nebo
   „Libovolný“, přidělený jako ostatním; hra si volbu pamatuje pro každý model. Nátěry nosí i část cizích souprav.
-- Zvuky: jen u modelu, pro který jsou zvukové balíčky: vestavěné (výchozí), nebo balíček. S hrou je dodaný jeden
-  pro hybrid, T2R 6004 – částečné zvuky: zvonek, výstraha dveří a stykače zrychlovače TR37 nahrané ve voze T2R 6004;
+- Zvuky: jen u modelu, pro který jsou zvukové balíčky: vestavěné, nebo balíček. S hrou je dodaný jeden pro hybrid,
+  u něj výchozí, T2R 6004 – částečné zvuky: zvonek, výstraha dveří a stykače zrychlovače TR37 nahrané ve voze T2R 6004;
   ostatní zvuky zůstávají vestavěné. Hra si volbu pamatuje pro každý model a hraje ji od začátku další směny.
 - Hlášení zastávek: vyberte hlas Aoede, Algieba či Sulafat nebo dostupný český hlas prohlížeče a nastavte jeho
   hlasitost. Hlášení zazní na začátku směny a pak 100 m nebo 50 m před označníkem či po zastavení. Hra stáhne
