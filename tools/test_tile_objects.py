@@ -150,8 +150,7 @@ class Cut(unittest.TestCase):
             # (an index with a ground entry of tile 0, and an earlier walls file of tile 1 that now has none)
             index = {"tile": T, "origin": [E0, N0], "graph": "g1",
                      "tiles": [{"name": "e0_n0", "e": 0, "n": 0, "box": [0, 0, 500, 500], "ground": {"bytes": 9, "digest": "x"}}]}
-            with open(os.path.join(root, "data", "tiles", "e1_n0.walls.bin"), "wb") as f:
-                f.write(b"old")
+            tile_file.put("e1_n0", "walls", b"old", root)
             sizes = to.write(self.out, "g1", 0.05, index, root)
             with open(os.path.join(root, "data", "tiles.json"), encoding="utf-8") as f:
                 idx = json.load(f)
@@ -159,7 +158,13 @@ class Cut(unittest.TestCase):
             self.assertEqual(t["e0_n0"]["ground"], {"bytes": 9, "digest": "x"})    # (the ground's entry kept)
             self.assertEqual((t["e0_n0"]["buildings"]["count"], t["e1_n0"]["buildings"]["count"]), (4, 1))
             self.assertNotIn("walls", t["e1_n0"])
-            self.assertFalse(os.path.exists(os.path.join(root, "data", "tiles", "e1_n0.walls.bin")))
+            self.assertFalse(os.path.exists(tile_file.path("e1_n0", "walls", root)))
+            # (two files a tile at the most, #1149: the layers are sections of its objects file)
+            self.assertEqual(sorted(os.listdir(os.path.join(root, "data", "tiles"))), ["e0_n0.objects.bin", "e1_n0.objects.bin"])
+            with open(tile_file.path("e0_n0", "objects", root), "rb") as f:
+                blob = f.read()
+            self.assertEqual(t["e0_n0"]["objects"], {"bytes": len(blob), "digest": tile_file.digest(blob)})
+            self.assertEqual(list(tile_file.sections(blob)), [k for k in ("buildings", "trees", "walls") if k in t["e0_n0"]])
             self.assertEqual(idx["layers"]["buildings"]["classes"], list(to.CLASSES))
             self.assertEqual(sorted(sizes), ["buildings", "trees", "walls"])
             # (the buildings file read back: its vertices within q of the placed points, in order)

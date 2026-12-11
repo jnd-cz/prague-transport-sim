@@ -997,9 +997,12 @@ the data`, `follow the ground` (or a note saying so) as a `follow the ground` ar
 4 m either side; an answered place leaves the set when it is written again (an answer covers 15 m: the other track
 of a wide place needs its own). The first seven, of 2026-12-07, are in.
 
-**What stands on a tile** (#31): on the city's tiles (the review and the ride) the buildings and trees are the
-tiles' own files (`data/tiles/TILE.buildings.bin`, `.trees.bin`, `tools/tile_objects.py`), and the rails are made
-from the tile's tracks (`TILE.tracks.bin`, `python -P -E tools/tile_tracks.py`, after the tiles' ground in a batch:
+**What stands on a tile** (#31): every layer below is a section of the tile's one objects file
+(`data/tiles/TILE.objects.bin`, #1149; DATA.md, Tiles), which the page fetches once a tile and reads layer by layer
+(`src/tileObjects.js` `readObjects`; `python -P -E tools/bench/tile_objects_load.py` measures a tile's requests and
+its time from asked to drawn). On the city's tiles (the review and the ride) the buildings and trees are the
+tiles' own (the `buildings` and `trees` layers, `tools/tile_objects.py`), and the rails are made
+from the tile's tracks (the `tracks` layer, `python -P -E tools/tile_tracks.py`, after the tiles' ground in a batch:
 every edge's points cut to the tiles, each with its top of rail, its lean and its lift over the bed; 346 km in 3,154
 pieces over 291 tiles, 2.7 MB, under a second), fetched when the ground's
 window draws a tile and dropped with it (`src/tileObjects.js`; `window.tileObjects.fetched` counts them; `&bare`
@@ -1020,17 +1023,17 @@ and no tree; the tiles' trees take the weather as the line's (`TileObjects.setWe
 underside lifted to the clearance, the vehicles' space over a deck's carriageway and what of its top lies in the
 tiles' ground taken out; the wire's height from `data/city.wire.json`, `tools/edge_wire.py`; on batch L's data the
 183 models' 33 k triangles become 518 k, a piece no rule changes written unsplit) and drawn where the index says so
-(`layers.buildings.bridges`). The pedestrian crossings' zebra paint is a tile's own bars (`TILE.zebras.bin`,
+(`layers.buildings.bridges`). The pedestrian crossings' zebra paint is a tile's own bars (the `zebras` layer,
 `python -P -E tools/tile_zebras.py`, after the tiles' ground in a batch, #1059: the page's rule, `src/streets.js`
 `buildZebras`, for every painted crossing way near a track, each bar's corners on the tiles' ground; 44,238 bars of
 4,343 crossings over 318 tiles, 2.2 MB, 65 s; a signalled crossing OSM maps as a node alone gets its way made across the
 nearest car road, as the page makes it: 180 of 1,281 such nodes).
-A tunnel through rock is a tile's own vault, floor and portal faces (`TILE.tunnels.bin`,
+A tunnel through rock is a tile's own vault, floor and portal faces (the `tunnels` layer,
 `python -P -E tools/tile_tunnels.py`, #1059: under a hill the tiles' ground, one level a place, has nothing, and the
 rails hung in the open; a stretch OSM has in a tunnel with the ground 8 m or more over the rails, its width and floor
 from the survey's underground areas; one in the city, Vyšehrad's, 36 m, 9 m wide, 976 triangles, 6 s; the other 42
 stretches run under a building, a deck or a street).
-A bridge's surface is the survey's decks over the ground (`TILE.decks.bin`, `python -P -E tools/tile_decks.py`, #1059,
+A bridge's surface is the survey's decks over the ground (the `decks` layer, `python -P -E tools/tile_decks.py`, #1059,
 #720: the tiles' ground holds one level a place, the ground's, so a bridge was only its model; every area of level 1
 or more of `data/city.dtm.json` as the page draws it over a line's ground, `src/groundDraw.js`: the top cut to 5 m at
 its outline's heights, a slab under it as thin over a track as the wire asks, nothing in the trams' space, a bridge's
@@ -1045,7 +1048,7 @@ the ground at its chain's ends to 15 m over it), of its own points (those within
 (`builtWays`), and past them the survey's deck.
 Not drawn yet: the retaining walls. A tile's street detail (covers, inlets, hydrants) and furniture
 (benches, bins, stands, bollards, railings) are drawn from its records of the feature layer
-(`TILE.features.bin`, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of
+(the `features` layer, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of
 `data/city.features.json` with the height of the tiles' ground under it; 312,639 records over 579 tiles, 14.3 MB,
 a tile 22 kB median, 27 s), by the line's own modules (`src/streets.js`, `src/furniture.js`); the stops' shelters
 by the line's IPR models (`src/platforms.js buildShelters`, #1058: on `gz`, by the record's heading, named for its stop:

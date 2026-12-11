@@ -147,7 +147,7 @@ def measure_tiles(pool, quick):
     for t in index["tiles"]:
         objs, files = 0, 0
         for L, v in t.items():
-            if not (isinstance(v, dict) and "bytes" in v):
+            if not (isinstance(v, dict) and "bytes" in v) or L == tile_file.OBJECTS:   # (the layers, not their one file)
                 continue
             files += 1
             d = layers[L]
@@ -157,7 +157,7 @@ def measure_tiles(pool, quick):
             if L != "ground":
                 objs += v["bytes"]
                 if not quick:
-                    jobs.append((L, pool.submit(lambda n=t["name"], L=L: brot(open(tile_file.path(n, L), "rb").read()))))
+                    jobs.append((L, pool.submit(lambda n=t["name"], L=L: brot(tile_file.blob(n, L)))))
         per_tile[t["name"]] = {"files": files, "objects": objs}
     for L, f in jobs:
         layers[L]["brotli"] += f.result()
@@ -216,7 +216,7 @@ def build_records(index, net, heights):
     for t in index["tiles"]:
         if "features" not in t:
             continue
-        h, _ = tile_file.unpack(open(tile_file.path(t["name"], "features"), "rb").read())
+        h, _ = tile_file.read(t["name"], "features")
         for g in h["groups"]:
             n = len(g["id"])
             cols = [k for k, v in g.items() if isinstance(v, list) and len(v) == n and k not in ("id", "xy", "gz", "heading")]
@@ -227,11 +227,11 @@ def build_records(index, net, heights):
     # trees (the tiles': place, kind, ground, scale, height, crown) and buildings (a model each, its mesh a blob)
     for t in index["tiles"]:
         if "trees" in t:
-            h, _ = tile_file.unpack(open(tile_file.path(t["name"], "trees"), "rb").read())
+            h, _ = tile_file.read(t["name"], "trees")
             for x, y, k, gz, *rest in h["trees"]:
                 R.append(rec("tree:" + stand_in(x, y), "tree", "trees", x, y, gz, None, "ground", None, form=k, size=rest))
         if "buildings" in t:
-            h, pay = tile_file.unpack(open(tile_file.path(t["name"], "buildings"), "rb").read())
+            h, pay = tile_file.read(t["name"], "buildings")
             P = np.frombuffer(pay, dtype="<i2").reshape(-1, 3).astype(float) * h["q"] + np.asarray(h["o"])
             v = 0
             for bi, cnt in enumerate(h["b"]):
@@ -242,7 +242,7 @@ def build_records(index, net, heights):
                              "ground", None, cls=h["c"][bi], lift=h["lift"][bi], mesh=[v, cnt]))
                 v += cnt
         if "walls" in t:
-            h, _ = tile_file.unpack(open(tile_file.path(t["name"], "walls"), "rb").read())
+            h, _ = tile_file.read(t["name"], "walls")
             for w in h["walls"]:
                 x, y, z = w["p"][0]
                 R.append(rec("wall:" + stand_in(x, y), "retaining_wall", "walls", x, y, z, None, "ground", None,
