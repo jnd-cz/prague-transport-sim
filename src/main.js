@@ -503,9 +503,11 @@ function menuOpts() {
 }
 $('btnStart').addEventListener('click', () => { if (!freeMenu.on()) start(); else freeMenu.start(); });
 // a bench's shift (#226): the menu's options with the bench's over them (seed, trip, startStop, weather, temp, obstacles,
-// autopilot, ...), started as Start starts it; the run returned
+// autopilot, ...), started as Start starts it; the run returned. The switches by their contacts unless the bench asks for
+// the radio (autoSwitch): the menu's default since #1202 (the user, 2026-12-11), the checks still drive the contacts
+// as main's baselines were driven
 window.startRun = async (opts = {}) => {
-  const o = { ...menuOpts(), ...opts };
+  const o = { ...menuOpts(), autoSwitch: false, ...opts };
   // (a trip past the timetable as the menu took it: its select had no such option and read as trip 0. The drives ask
   // for trip 40; line 23 has 19 trips, so its drives have always run trip 0, and still do)
   if (!(o.trip >= 0 && o.trip < data.timetable.length)) o.trip = 0;

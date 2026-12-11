@@ -123,7 +123,7 @@ def main_test(base):
         page = browser.new_page(viewport={"width": 960, "height": 600}, locale="en-US")
         page.set_default_timeout(600000)
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(f"{base}/index.html?line=city&trams=0")
+        page.goto(f"{base}/index.html?line=city&radio=0&trams=0")
         page.wait_for_function("() => window.ride")
         got = page.evaluate(CHAIN)
         print(json.dumps({k: v for k, v in got.items() if k != "errors"}, ensure_ascii=True, indent=1))
@@ -133,7 +133,7 @@ def main_test(base):
         assert all(any(w.startswith(k) for k in KINDS) for w in got["whys"]), got["whys"]
         assert got["full"] >= 0.9 * got["vehicles"], f"{got['full']} of {got['vehicles']} chained to their last trip"
         b = got["best"]
-        page.goto(f"{base}/index.html?line=city&trip={b['trip']}&day={b['date']}")
+        page.goto(f"{base}/index.html?line=city&radio=0&trip={b['trip']}&day={b['date']}")
         page.wait_for_function("() => window.ride && window.ride.ride.line")
         out = page.evaluate(DRIVE, 300)
         print(json.dumps({k: v for k, v in out.items() if k != "panel"}, ensure_ascii=True, indent=1))
@@ -157,7 +157,7 @@ def main_test(base):
         assert pts(r["missed"]) == ("penalty", "missed", 150)
         assert r["zone"] == [[80, 112], [97, 109], [80, 112]], r["zone"]
         # the run again, on the autopilot through two turns (#1184)
-        page.goto(f"{base}/index.html?line=city&trip={b['trip']}&day={b['date']}&trams=0")
+        page.goto(f"{base}/index.html?line=city&radio=0&trip={b['trip']}&day={b['date']}&trams=0")
         page.wait_for_function("() => window.ride && window.ride.ride.line")
         a = page.evaluate(AUTO, 2)
         print(json.dumps({k: v for k, v in a.items() if k != "log"}, ensure_ascii=True))

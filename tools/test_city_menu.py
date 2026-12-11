@@ -4,7 +4,8 @@ python -P -E tools/test_city_menu.py
 (tools/serve.py's handler on a free port; needs data/ with the city's files, data/tram.gtfs.zip and the line games').
 
 - Opened with no line in the address: the city's page with the menu over the city, at a quiet stop on a device that
-  kept no place; no data/lineN.* file asked for.
+  kept no place; no data/lineN.* file asked for. The defaults (the user, 2026-12-11): the switches by radio, the
+  detailed animated model and the T2R 6004 sounds, in the menu and in the ride behind it.
 - The free ride from the menu: a start stop and its platform picked, Start says what it begins; the ride begins with no
   page loaded (a mark left on the page stays), the tram at the platform, the desk shown; still no line's file.
 - "Back to menu": the menu over the ride with no page loaded, the ride paused and its tram where it stood, the world
@@ -46,6 +47,12 @@ STATE = """() => { const $ = (id) => document.getElementById(id), R = window.rid
     marked: window.__mark === 1, search: location.search, what: $('startWhat').textContent, start: !$('btnStart').disabled,
     touch: getComputedStyle($('touch')).display !== 'none', pause: $('pausePanel').classList.contains('show'),
     ride: R ? { from: R.opened.from, run: R.opened.run, at: R.opened.at, s: R.ride.s, paused: R.game.paused, mode: R.tram.eq.mode, doors: R.game.doorState } : null }; }"""
+# the menu's defaults and the ride's (#1202): the radio's box and the ride's; the model picked and our tram's; the
+# sounds picked and those our tram plays; the model's credit in About
+DEFAULTS = """() => { const $ = (id) => document.getElementById(id), R = window.ride, credit = R.model.userData.vehicle;
+  return { radio: $('optAutoSwitch').checked, irc: !!R.game.opts.autoIrc, model: $('optModel').value, vehicle: R.model.userData.vehicle,
+    kind: R.model.userData.kind ?? null, sounds: $('optSounds').value, pack: R.audio.pack?.id ?? null,
+    credit: !!credit && $('attrib').textContent.includes('SimonStrikesBack') }; }"""
 # a pad the test sets through window.pad({ buttons: {i: value} }) (tools/test_gamepad.py's)
 PAD = """(() => {
   const state = { buttons: {}, axes: [0, 0, 0, 0] };
@@ -123,6 +130,9 @@ def main():
         check(not page.lineFiles, f"opened with no line in the address: no line's file asked for ({page.lineFiles[:3]})")
         check(s["menu"] and not s["shift"] and not s["dash"] and s["ride"] and s["ride"]["paused"] and (s["ride"]["from"] or {}).get("id") == QUIET,
               f"the menu over the city at a quiet stop (a device that kept no place), the desk hidden, the tram behind it waiting: {s}")
+        d = page.evaluate(DEFAULTS)
+        check(d == {"radio": True, "irc": True, "model": "t3h", "vehicle": "t3h", "kind": "rigged", "sounds": "jnd.t2r6004", "pack": "jnd.t2r6004", "credit": True},
+              f"the defaults (the user, 2026-12-11): the radio, the detailed animated model, the T2R 6004 sounds, each in the menu and in the ride: {d}")
         page.wait_for_function(PLAN, timeout=60000)
         find(page, "freeFrom", FROM[0])
         page.select_option("#freeDir", FROM[2])

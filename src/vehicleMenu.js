@@ -3,7 +3,7 @@
 // its sounds (#636), the last three remembered per vehicle; and our set as a shift's start deals it from them.
 import { rng } from './random.js';
 import { pickVehicle } from './models.js';
-import { vehicleName, FleetDealer, preferredSet, fleetChoices, liveries, liveriesFor, soundPacksFor } from './vehicles.js';
+import { vehicleName, FleetDealer, preferredSet, fleetChoices, liveries, liveriesFor, soundPacksFor, defaultSounds } from './vehicles.js';
 import { t, getLang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -77,7 +77,9 @@ export class VehicleMenu {
     const v = this.vehicles.find((x) => x.id === $('optModel').value), list = soundPacksFor(v), sel = $('optSounds');
     $('soundsRow').hidden = !list.length;
     sel.replaceChildren(new Option(t('sounds.own'), ''), ...list.map((p) => new Option(vehicleName(p, getLang()), p.id)));
-    sel.value = list.some((p) => p.id === this.soundPicks[v?.id]) ? this.soundPicks[v.id] : '';
+    // (none picked for this vehicle: the index's default pack for it, assets/vehicles.json; the built-in ones once picked)
+    const pick = this.soundPicks[v?.id];
+    sel.value = pick === '' ? '' : list.some((p) => p.id === pick) ? pick : list.find((p) => defaultSounds.has(p.id))?.id ?? '';
   }
 }
 

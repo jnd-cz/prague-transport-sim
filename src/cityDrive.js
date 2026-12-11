@@ -44,7 +44,8 @@
 // `&trams=0` leaves them out.
 import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT } from './tram.js';
-import { makeT3, placeConsist, poseT3, setConsistLine, makeStopSign, makeTramSignal, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
+import { makeT3, placeConsist, poseT3, setConsistLine, makeStopSign, makeTramSignal, disposeModel, loadVehicle, CONTACT_WIRE, RAIL_TOP } from './models.js';
+import { soundsFor } from './vehicles.js';
 import { RideLists } from './rideLists.js';
 import { ruleShelter } from './platforms.js';
 import { speedFacts, FROG } from './speedRules.js';
@@ -143,8 +144,18 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // (the address's other switches, `trams`, `time`, `seed`, `controls`, `debug` …, go on with each ride from the menu)
   const address = new URLSearchParams(location.search);
   const switches = () => { const q = new URLSearchParams(address); for (const k of RIDE) q.delete(k); q.set('line', 'city'); return q; };
+  // our tram as the Vehicles tab has it (src/vehicleMenu.js): its model's files and its sounds, each read once a page
+  // (the built-in car or sounds where they do not load); the model's credit in About, as the line game's (src/main.js)
+  const ours = async () => {
+    const list = await menu.vehicles, v = list.find((x) => x.id === $('optModel').value) ?? list[0];
+    if (!v) return null;
+    try { await loadVehicle(v, (u) => load.get(u)); } catch (e) { console.warn(`vehicle ${v.id} not loaded: the built-in car`, e); return null; }
+    try { await audio.usePack(soundsFor(v, $('optSounds').value)); } catch (e) { console.warn('sound pack not loaded: the built-in sounds play', e); await audio.usePack(null); }
+    if (v.licence?.credit && !$('attrib').textContent.includes(v.licence.credit)) $('attrib').textContent += ` ${v.licence.credit}`;
+    return v;
+  };
   const S = { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, objects, files, audio, lamps, view, box, hud, page, controls,
-    touch, pad, cabFrame, mirror, first: true, days: new Map(), draws: 0, set: (R) => { cur = R; controls.reset(); } };
+    touch, pad, cabFrame, mirror, ours, first: true, days: new Map(), draws: 0, set: (R) => { cur = R; controls.reset(); } };
   let menu = null;
   // A ride begun: the one before stopped, the next made from its address part (`?line=city&from=…`, src/freeMenu.js
   // rideUrl; `&trip=…&day=…`, src/cityRun.js runUrl) and the page's switches, while the loading screen says so; the
@@ -298,7 +309,9 @@ async function rideCity(S, q) {
   tram.eq.mode = mode;
   $('optControls').value = mode; // (src/input.js controlMode reads the menu's)
   const assist = params.has('assist') ? params.get('assist') !== '0' : $('optAssist').checked;
-  const model = makeT3({ line: line ? line.route : '', cars: 1 });
+  // (the switches by radio, the menu's automatic switches: src/rideGame.js _radio; the contacts in the wire then set none)
+  const radio = params.has('radio') ? params.get('radio') !== '0' : $('optAutoSwitch').checked;
+  const model = makeT3({ line: line ? line.route : '', cars: 1, vehicle: (await S.ours())?.id ?? null });
   world.add(model);
   // what stands along the route (src/rideLists.js), where the build's placement and the facts are there
   let lists = null;
@@ -405,7 +418,7 @@ async function rideCity(S, q) {
   Object.assign(lamps, { indicate: null, high: false, held: false, lit: false, turns: [], kerb: [] });
   page.pilot = null;
   // (the game's clock is the timetable's the trams run by; on a run, its stops and the stop rules, #1184)
-  const game = new RideGame({ ride, lists, tram, audio, lamps, tracks, guide, run, clock: time, opts: { assist }, junctions });
+  const game = new RideGame({ ride, lists, tram, audio, lamps, tracks, guide, run, clock: time, opts: { assist, autoIrc: radio }, junctions });
   game.trams = trams;
   gameRef.game = game;
   // the junctions near the tram made (looked for twice a second), then stepped with the simulation
@@ -417,7 +430,7 @@ async function rideCity(S, q) {
   };
   stepJunctions(0);
   // Tab: the switch ahead to its next leg, at once (the game's switch iron, X, needs the tram standing by the switch;
-  // the radio the ride has none of; a contact in the wire works as the pantograph passes under it, below)
+  // the radio sets a guided way's by itself; else a contact in the wire works as the pantograph passes under it, below)
   // (set before the game's controls, and heard before them: off a run the ride has no autopilot, so its key is not
   // theirs to act on; a key sent to the window, as the touch buttons send theirs, is heard in the order the listeners
   // were set)
@@ -477,7 +490,7 @@ async function rideCity(S, q) {
     if (trams) ride.lead = Math.min(trams.roomAhead(ride.route, ride.s, tram.v) ?? Infinity, trams.yieldAhead(ride.s) ?? Infinity);
     game.update(h, page.pilot ? page.pilot.input : controls.input);
     // (the current as the line game counts it: the drive, the switch button or the heating, src/rideGame.js contactCurrent)
-    if (api.contacts && w && p0 < w.contact && ride.s - PANTO_FROM_FRONT >= w.contact) { const c = game.contactCurrent(); worked.push({ s: w.s, current: c }); work(w, c); }
+    if (api.contacts && !radio && w && p0 < w.contact && ride.s - PANTO_FROM_FRONT >= w.contact) { const c = game.contactCurrent(); worked.push({ s: w.s, current: c }); work(w, c); }
     remade();
     // (the guide follows the tram along the way: a new way where it left it, the end stop reached)
     const ev = guide?.update();
@@ -577,7 +590,7 @@ async function rideCity(S, q) {
     const sw = game.nextSwitch();
     if (sw && sw.need >= 0 && sw.s - ride.s < 400) {
       const side = t(`dirShort.${sw.sideNeed}`), ok = sw.need === sw.set;
-      const how = ok ? t('guide.lies') : contactAhead() && game.nextContact() ? t(game.nextContact().required === 'diverging' ? 'guide.byPower' : 'guide.byCoast') : t('guide.throw');
+      const how = ok ? t('guide.lies') : radio ? t('guide.radio') : contactAhead() && game.nextContact() ? t(game.nextContact().required === 'diverging' ? 'guide.byPower' : 'guide.byCoast') : t('guide.throw');
       s += `${t('guide.switch', { d: Math.round(sw.s - ride.s), side })}: ${how}\n`;
     }
     return s;

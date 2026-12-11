@@ -16,6 +16,9 @@ python -P -E tools/test_free_menu.py
   corner's next way out, left, straight, right, every switch of it set together; so too at a loop no timetable route
   runs on (Spojovací); in a depot one switch at a time.
 - The ride's "Back to menu": the menu over the ride with the free ride and its stops picked, no page loaded (#1202).
+- The radio, the menu's default since #1202 (the rides above ask for Tab and the contacts, `&radio=0`): driven along
+  the way with no Tab, each switch lies so as the tram reaches it, the one against the way thrown by radio, the desk's
+  chip saying "IRC auto", no contact worked.
 """
 import faulthandler
 import os
@@ -152,6 +155,36 @@ DRIVE = """async ({ wrong }) => {
   return out;
 }"""
 
+# the same way with the radio on (the menu's default, #1202): no Tab, each switch on the way as the tram reaches it,
+# the radio's throws counted, the desk's chip at the first, the contacts passed
+RADIO = """async () => {
+  const A = window.ride, R = A.ride, T = A.tram, G = A.guide, game = A.game;
+  A.paused = true;
+  const frames = async (n = 2) => { for (let i = 0; i < n; i++) await new Promise((ok) => requestAnimationFrame(ok)); await new Promise((ok) => setTimeout(ok, 60)); };
+  const out = { irc: game.opts.autoIrc, seen: [], radio: 0, chip: null, worked: A.worked.length };
+  const emit = A.audio.emit.bind(A.audio);
+  A.audio.emit = (e, ...x) => { if (e === 'switch.radio') out.radio++; return emit(e, ...x); };
+  const done = new Set();
+  for (let i = 0; i < 12000 && !G.arrived; i++) {
+    const sw = game.nextSwitch();
+    if (sw && sw.need >= 0 && out.chip === null && sw.s - R.s < 60) {
+      await frames(2);
+      out.chip = [...document.querySelectorAll('#assist .chip')].map((c) => c.textContent).find((c) => /Switch|Výhybka/.test(c)) ?? '';
+    }
+    if (sw && sw.need >= 0 && sw.s - R.s < 3 && !done.has(sw.s)) {
+      done.add(sw.s);
+      out.seen.push({ d: +(sw.s - R.s).toFixed(1), lies: sw.need === sw.set, auto: sw.auto, contact: game.nextContact() });
+    }
+    T.eq.setLever(T.v > 7 ? (T.v > 9 ? -2 : 0) : 4);
+    A.step(0.05);
+  }
+  T.eq.setLever(-5);
+  A.step(0.05, 200);
+  out.arrived = G.arrived;
+  out.worked = A.worked.length - out.worked;
+  return out;
+}"""
+
 
 def main():
     faulthandler.dump_traceback_later(1500, exit=True)
@@ -239,7 +272,9 @@ def main():
                   f"{size}: kept for the next visit: {f['line']}, {f['from']}, {f['dir']}, {f['to']}")
             check(not page.errors, f"{size}: the menu's page errors: {page.errors[:3]}")
             if size == "desktop":
-                # Start: the ride at the junction's start, guided to its end stop
+                # Start: the ride at the junction's start, guided to its end stop (its switches by Tab: the radio, the
+                # menu's default since #1202, unticked and kept for the ride's page; RADIO below has it)
+                page.evaluate("() => { const b = document.getElementById('optAutoSwitch'); b.checked = false; b.dispatchEvent(new Event('change')); }")
                 page.click("#btnStart")
                 o = ride_opened(page, "the junction")
                 page.wait_for_function(SETTLED, timeout=120000)
@@ -276,7 +311,7 @@ def main():
         for name, ids in STARTS.items():
             heads = []
             for pid in ids:
-                page.goto(f"{base}/?line=city&from={pid}&trams=0", timeout=180000)
+                page.goto(f"{base}/?line=city&radio=0&from={pid}&trams=0", timeout=180000)
                 o = ride_opened(page, pid)
                 d = ((o["front"][0] - o["sign"][0]) ** 2 + (o["front"][1] - o["sign"][1]) ** 2) ** 0.5
                 dot = o["heading"][0] * o["along"][0] + o["heading"][1] * o["along"][1]
@@ -287,14 +322,14 @@ def main():
                 check(not page.errors, f"{name} {pid}: page errors {page.errors[:3]}")
             check(heads[0][0] * heads[1][0] + heads[0][1] * heads[1][1] < 0, f"{name}: its two platforms face opposite ways: {heads}")
         # ---------------------------------------------------------------- a wrong turn: a new way
-        page.goto(f"{base}/?line=city&from={WRONG[0]}&to={WRONG[1]}&trams=0", timeout=180000)
+        page.goto(f"{base}/?line=city&radio=0&from={WRONG[0]}&to={WRONG[1]}&trams=0", timeout=180000)
         ride_opened(page, "the wrong turn")
         r = page.evaluate(DRIVE, {"wrong": True})
         w = r.get("wrong")
         check(w and w["took"] and w["plans"] > r["plans0"] and (w["way"] or w["why"]) and w["edge"] == w["on"],
               f"the switch thrown against the way, the tram on its other leg, a new way from there: {w}")
         # ---------------------------------------------------------------- Tab at a junction's corner, and in a depot
-        page.goto(f"{base}/?line=city&from={CORNER}&trams=0", timeout=180000)
+        page.goto(f"{base}/?line=city&radio=0&from={CORNER}&trams=0", timeout=180000)
         ride_opened(page, "the corner")
         t = page.evaluate(TABS)
         check(t["corner"] == 2 and sorted(t["ways"]) == ["left", "right", "straight"], f"Anděl A: a corner of two switches, ways {t['ways']} ({t['dist']:.1f} m ahead)")
@@ -303,12 +338,12 @@ def main():
               f"Tab: each press the corner's next way out: {[(p['at'], p['name']) for p in t['presses']]} from {t['at0']}")
         check(all(p["set"] and p["follows"] and p["chip"] == p["name"] for p in t["presses"]), f"Tab: every switch of the way set together, the route by it, the chip naming it: {t['presses']}")
         check(any(p["steps"] == 2 for p in t["presses"]), f"Tab: a way through both switches set at one press: {t['presses']}")
-        page.goto(f"{base}/?line=city&at={DEPOT[0][0]},{DEPOT[0][1]}&dir={DEPOT[1]}&trams=0", timeout=180000)
+        page.goto(f"{base}/?line=city&radio=0&at={DEPOT[0][0]},{DEPOT[0][1]}&dir={DEPOT[1]}&trams=0", timeout=180000)
         ride_opened(page, "the depot")
         t = page.evaluate(TABS)
         check(t["corner"] == 1 and len(t["ways"]) == t["legs"] and t["near"] >= 1, f"Vozovna Motol: a switch with another {t['near']} within 30 m stands by itself: {t}")
         check(all(p["set"] and p["steps"] == 1 and p["nearMoved"] == 0 for p in t["presses"]), f"Tab in the depot: one switch at a time, the one behind it untouched: {t['presses']}")
-        page.goto(f"{base}/?line=city&at={LOOP[0][0]},{LOOP[0][1]}&dir={LOOP[1]}&trams=0", timeout=180000)
+        page.goto(f"{base}/?line=city&radio=0&at={LOOP[0][0]},{LOOP[0][1]}&dir={LOOP[1]}&trams=0", timeout=180000)
         ride_opened(page, "the loop")
         t = page.evaluate(TABS)
         check(t["corner"] == 2 and t["ways"] == ["farLeft", "left", "straight"] and t["near"] == 1,
@@ -320,7 +355,7 @@ def main():
         ctx.close()
         # ---------------------------------------------------------------- the ride at a phone's width
         ctx, page = context("phone")
-        page.goto(f"{base}/?line=city&from={JUNCTION[0]}&to={JUNCTION[1]}&trams=0", timeout=180000)
+        page.goto(f"{base}/?line=city&radio=0&from={JUNCTION[0]}&to={JUNCTION[1]}&trams=0", timeout=180000)
         o = ride_opened(page, "phone")
         page.wait_for_function(SETTLED, timeout=120000)
         page.wait_for_timeout(1000)
@@ -328,6 +363,18 @@ def main():
         check(b["in"] and not b["over"] and "to Čechův most" in b["text"], f"phone: the ride's line with the way, within the screen, over nothing: {b}")
         page.screenshot(path=os.path.join(SHOTS, "ride-junction-phone.png"))
         check(not page.errors, f"phone ride: page errors {page.errors[:3]}")
+        ctx.close()
+        # ---------------------------------------------------------------- the radio, the menu's default (#1202)
+        ctx, page = context("desktop")
+        page.goto(f"{base}/?line=city&from={JUNCTION[0]}&to={JUNCTION[1]}&trams=0", timeout=180000)
+        ride_opened(page, "the radio")
+        page.wait_for_function(SETTLED, timeout=120000)
+        r = page.evaluate(RADIO)
+        check(r["irc"] and len(r["seen"]) >= 2 and all(s["lies"] and s["auto"] and not s["contact"] for s in r["seen"]),
+              f"the radio: each switch on the way lies so as the tram reaches it, by radio, no contact to work: {r['seen']}")
+        check(r["radio"] >= 1 and r["chip"] and "IRC auto" in r["chip"], f"the radio threw the one lying against the way ({r['radio']}), the chip says so: {r['chip']!r}")
+        check(r["worked"] == 0 and r["arrived"], f"no contact worked ({r['worked']}), arrived at {JUNCTION[1]}: {r['arrived']}")
+        check(not page.errors, f"the radio's page errors {page.errors[:3]}")
         ctx.close()
         browser.close()
     server.shutdown()

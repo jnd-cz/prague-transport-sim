@@ -32,7 +32,8 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
   bez diakritiky), vyberte nástupiště podle zastávek, které po něm následují, a Zahájit: tramvaj stojí u toho
   nástupiště čelem tím směrem. Výhybky stavíte sami: Tab jako rádio postaví křižovatku před vozem do dalšího směru,
   vlevo, rovně nebo vpravo, všechny výhybky toho rohu najednou; v depu přestaví jen výhybku před vozem, jednu po
-  druhé. Stavěcí klíč a kontakty v troleji přestavují po jedné výhybce. Zadáte-li i cílovou zastávku, menu ukáže cestu
+  druhé. Stavěcí klíč a kontakty v troleji přestavují po jedné výhybce; s automatickými výhybkami (výchozí) staví
+  cestu k cílové zastávce rádio samo a kontakty nestaví nic. Zadáte-li i cílovou zastávku, menu ukáže cestu
   (km a výhybky proti hrotu), nebo proč žádná nevede (T3 má stanoviště jen na jednom konci, takže nikdy necouvá); za
   jízdy je cesta modře na mapě a před každou výhybkou proti hrotu obrazovka řekne, kam jet a zda výhybka tak leží.
   Sjedete-li z cesty, najde se nová z místa, kde jste. Autopilot volnou jízdu zatím neřídí. Volba volné jízdy zůstává
@@ -281,7 +282,8 @@ Za jízdy otevře **Nastavení** na panelu pauzy (P) tytéž karty: grafika, zvu
 
 Podrobně:
 
-- Automatické výhybky (palubní počítač staví každou výhybku rádiem místo trolejových kontaktů); přehled výkonu
+- Automatické výhybky, výchozí zapnuté (palubní počítač staví každou výhybku rádiem místo trolejových kontaktů; ve
+  městě výhybky trasy spoje a cesty k cílové zastávce); přehled výkonu
   (FPS, doba snímku, volání kreslení, trojúhelníky, paměť JS); Test výkonu a Referenční test (minuta autopilotu na pevném
   úseku, [Testování](#testování)).
 - Rozlišení obrazu: automaticky (při pomalých snímcích hra sama kreslí méně bodů, a vrátí se zpět, když to nepomohlo),
@@ -299,8 +301,8 @@ Podrobně:
   souprava.
 - Nátěr: jen u modelu, který má kromě původního i jiné nátěry (zatím žádný): původní, některý z nich, nebo
   „Libovolný“, přidělený jako ostatním; hra si volbu pamatuje pro každý model. Nátěry nosí i část cizích souprav.
-- Zvuky: jen u modelu, pro který jsou zvukové balíčky: vestavěné (výchozí), nebo balíček. S hrou je dodaný jeden
-  pro hybrid, T2R 6004 – částečné zvuky: zvonek, výstraha dveří a stykače zrychlovače TR37 nahrané ve voze T2R 6004;
+- Zvuky: jen u modelu, pro který jsou zvukové balíčky: vestavěné, nebo balíček. S hrou je dodaný jeden pro hybrid,
+  u něj výchozí, T2R 6004 – částečné zvuky: zvonek, výstraha dveří a stykače zrychlovače TR37 nahrané ve voze T2R 6004;
   ostatní zvuky zůstávají vestavěné. Hra si volbu pamatuje pro každý model a hraje ji od začátku další směny.
 - Hlášení zastávek: vyberte hlas Aoede, Algieba či Sulafat nebo dostupný český hlas prohlížeče a nastavte jeho
   hlasitost. Hlášení zazní na začátku směny a pak 100 m nebo 50 m před označníkem či po zastavení. Hra stáhne

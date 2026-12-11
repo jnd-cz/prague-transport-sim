@@ -24,7 +24,8 @@ const $ = (id) => document.getElementById(id);
 
 // `load`: the page's loader (src/loading.js); `audio`: the page's TramAudio (the Audio tab's volume); `graph`: the
 // city's TrackGraph; `lines`: data/lines.json's; `attribution`: the city's files' credits; `renderer`: the page's (the
-// drawing's scale); `start(url)`: a ride begun by its address part (src/cityDrive.js begin). Returns { open(why) }.
+// drawing's scale); `start(url)`: a ride begun by its address part (src/cityDrive.js begin). Returns { vehicles (a
+// promise of the registry's), open(why) }.
 export function initCityMenu({ load, audio, graph, lines = [], attribution = '', renderer, start }) {
   const selLine = $('selLine'), what = $('startWhat');
   // the line games, legacy (the user, 2026-12-10, #1185): picking one loads its page
@@ -78,11 +79,15 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   $('optLang').value = getLang();
   $('optLang').addEventListener('change', () => setLang($('optLang').value));
   initHelp();
-  // (the Vehicles tab: the models and the packages installed, kept for the line games; the city's tram is the built-in car)
+  // (the Vehicles tab: our tram's model and sounds, the packages installed; the next ride reads them, src/cityDrive.js)
   let vehicleMenu = null;
-  void (async () => {
+  const vehicles = (async () => {
     try { await loadInstalled(); } catch (e) { console.warn('installed packages not read', e); }
-    try { vehicleMenu = new VehicleMenu(await loadRegistry((u) => load.get(u)), async () => {}); } catch (e) { console.warn('the vehicles not read', e); }
+    try {
+      const list = await loadRegistry((u) => load.get(u));
+      vehicleMenu = new VehicleMenu(list, async () => {});
+      return list;
+    } catch (e) { console.warn('the vehicles not read', e); return []; }
   })();
   initPackages({ onChange: () => vehicleMenu?.refresh() });
   // the drawing's scale (src/gfx.js) at once; no automatic one here yet (src/autoscale.js measures a line game's
@@ -115,6 +120,7 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   initMenu({ audio });
   showStart();
   return {
+    vehicles, // (the registry's vehicles, once read: [] where it was not)
     // the menu over the page (the ride behind it paused by the page); `why`: a ride that did not begin
     open(why = null) {
       window.menu.open();

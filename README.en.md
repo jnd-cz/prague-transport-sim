@@ -32,7 +32,8 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
   diacritics is fine), pick its platform by the stops that follow it, and Start: the tram stands at that platform,
   facing that way. You set the switches: Tab, like the radio, sets the junction ahead to its next way out, left,
   straight or right, every switch of that corner together; in a depot it sets the switch ahead alone, one at a time.
-  The switch iron and the contacts in the wire work one switch too. Name an end stop as well and the menu shows the
+  The switch iron and the contacts in the wire work one switch too; with Automatic switches (the default) the radio
+  sets the way to an end stop by itself and the contacts set none. Name an end stop as well and the menu shows the
   way there (km and facing switches), or why there is none (a T3 has a cab at one end only, so it never reverses); in
   the ride the way is drawn on the map in blue and, before each facing switch, the screen says which side to take and
   whether the switch lies so. Leave the way and a new one is found from where you are. The autopilot does not drive
@@ -289,7 +290,8 @@ the shift's own choices (line, tram, weather…) are greyed until the next shift
 
 In detail:
 
-- Automatic switches (the onboard computer sets every switch by radio instead of the overhead contacts);
+- Automatic switches, on by default (the onboard computer sets every switch by radio instead of the overhead
+  contacts; in the city those of a run's route and of the way to the end stop);
   performance overlay (FPS, frame time, draw calls, triangles, JS heap); Performance test and Reference test (a minute
   of the autopilot on a fixed stretch, [Testing](#testing)).
 - Render resolution: automatic (while frames are slow the game draws fewer pixels by itself, and goes back when that
@@ -308,8 +310,8 @@ In detail:
   like the others'. No number runs twice on the street, and no other set is dealt yours.
 - Livery: only for a model with liveries besides its own (none yet): its own, one of them, or "Any", dealt like the
   others'; the game remembers it for each model. Some of the other sets wear the liveries too.
-- Sounds: only for a model with sound packs: the built-in sounds (the default) or a pack. The game ships one for the
-  hybrid, T2R 6004 – partial sounds: the bell, the door alert and the TR37 accelerator's contactors recorded in car
+- Sounds: only for a model with sound packs: the built-in sounds or a pack. The game ships one for the hybrid, its
+  default, T2R 6004 – partial sounds: the bell, the door alert and the TR37 accelerator's contactors recorded in car
   T2R 6004; the other sounds stay built-in. The game remembers the choice for each model and plays it from the
   next shift's start.
 - Stop announcements: choose Aoede, Algieba, Sulafat or an available browser Czech voice and set its volume.
