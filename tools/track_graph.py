@@ -173,6 +173,45 @@ def edge_points(g, i):
     return out
 
 
+def pass_kinks(g, step=1.0):
+    """How far each tram's way turns at its node beyond its curve's own turn, in degrees: [(kink, node, (x, y), pass index)].
+    The way's points `step` m apart from the node either way; the turn at the node less the mean of the turns one step
+    before and after it (a curve of one radius through the node, or starting at it, reads 0; DI's chord onto a through
+    track reads its angle). An edge under two steps long is read at its middle and its end (the legs of a depot's
+    crossings are 1-2 m); one under 0.3 m not at all."""
+    E, P = g["edges"], g["passes"]
+    pts = {}
+
+    def along(line, d):
+        run = 0.0
+        for p, q in zip(line, line[1:]):
+            l = math.dist(p, q)
+            if l > 0 and run + l >= d:
+                t = (d - run) / l
+                return (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
+            run += l
+        return None
+    ang = lambda p, q: math.atan2(q[1] - p[1], q[0] - p[0])  # noqa: E731
+    turn = lambda u, v: math.degrees((v - u + math.pi) % (2 * math.pi) - math.pi)  # noqa: E731
+    out = []
+    for k in range(0, len(P), 4):
+        e, ee, f, fe = P[k:k + 4]
+        for i in (e, f):
+            if i not in pts:
+                pts[i] = edge_points(g, i)
+        a = pts[e] if ee == 0 else pts[e][::-1]      # (from the node outward)
+        b = pts[f] if fe == 0 else pts[f][::-1]
+        la, lb = (sum(math.dist(p, q) for p, q in zip(l, l[1:])) for l in (a, b))
+        if min(la, lb) < 0.3:
+            continue
+        sa, sb = (step if l >= 2 * step else l / 2 for l in (la, lb))
+        q = [along(a, 2 * sa) or a[-1], along(a, sa), a[0], along(b, sb), along(b, 2 * sb) or b[-1]]
+        h = [ang(q[i], q[i + 1]) for i in range(4)]
+        t = [turn(h[i], h[i + 1]) for i in range(3)]
+        out.append((abs(t[1] - (t[0] + t[2]) / 2), E["a"][e] if ee == 0 else E["b"][e], a[0], k // 4))
+    return out
+
+
 def drawn_points(net):
     """Every edge's points as the game draws it: the network fitted as smooth curves at once (di_network.Drawn), the
     fit's report and each node's place as drawn."""

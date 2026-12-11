@@ -377,6 +377,30 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   runs 19-34 cm inside the rails measured on the orthophoto over 14 m and reads 14.6 m over 5 m (16.4 m in the
   state of 2026-09-30, the archive 16.2 m); the rails read 18.3-20.1 m over 6 m. The south curve there agrees with
   its rails within 9 cm. The track there is taken from the photo (`data/truth.json` `photoTracks`).
+- **DI's fork is not where the branch leaves** (#1220): DI ends a branch with a straight chord onto the through
+  track, 5-18 degrees off it at 56 nodes of the city (1.8 m long at the Hlubočepy loop, at 11.5 degrees). Read off the
+  rails of the leaf-off orthophoto (flown 7 and 8 April 2026, 7 cm, asked at 5 cm; a track is two narrow lines one
+  gauge apart, followed along each tram's way through the node), 15 branches with a clean curve leave 0.0-3.8 m
+  before DI's node, median 1.3 m, at 14-70 m, median 20 m (quartiles 18-27): DI's node is about where the branch's
+  own line, run back, meets the through track's, R tan(a/2) past the tangent point. At the Hlubočepy loop the branch
+  leaves 2.0 m before the node at 17 m and is 13 cm off the through track at the node, where DI has 0. Past the first
+  chord DI's vertices are on the rails (2-4 cm against the photo, the photo itself 0.03-0.4 m off the survey a
+  place). The reading sees nothing in the first 1-2 m after the tangent point (the two pairs of rails overlap) and
+  failed at 28 of the 56 nodes (the through track under a tram, a roof, trees). A line's own build never met this:
+  it fits only its route's edges, as one curve over the node (905 route passes, none over 1 degree).
+  **The city's fit** (`tools/track_curve.py` `slide`; maintainer, 2026-12-11: the best fit with under 1 degree at
+  the node and 18 m at the least, 20 m preferred, the node moved back until it holds, a review card where it does
+  not): the node moves back along the through track in steps of 0.5 m to the first place where the branch, held
+  tangent there, turns no more than 0.5 degrees at the node beyond its curve's own turn, bends no tighter than 18 m
+  in its first 15 m and moves no point past its class; and on to the first that holds 20 m within 2 m more. Two
+  branches at one node (I. P. Pavlova, Palmovka): the node lies at the place furthest back and the other branch runs
+  on along the through track to its own. A held direction is the track behind the end (its points held as samples
+  of the curve), not a straight first metre: that pin made most of main's 44 places under 18 m. The graph's
+  `nodes.xy` is the node as drawn, `nodes.di` the network's place. On the network of 2026-12-11: ways turning over
+  1 degree at a node beyond their curve 154 -> 22 (`track_graph.pass_kinks`), over 5 degrees 25 -> 1; places under
+  18 m over 5 m 44 -> 5; DI's vertices over 3 cm from the track 2,857 -> 592 of 192,348; 237 switch points move,
+  172 of them under 1 m. The nodes still over 1 degree are cards (`tools/fork_review.py --city`,
+  `reports/review/track-forks-city.json`); a tip the maintainer places stays (`switchTips`, the network's `tip`).
 - **DI draws some switches as a section** (#204): both legs as records from the tip to a joint 4-5 m on, where
   the track and the branch go on (48 in the 16 districts, Dvorecký most's of 2026-10-07 among them). The legs are
   apart only beyond the joint, so the fork of record ends lies there; the tip is where both legs start. At

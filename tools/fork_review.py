@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Switch tips where the drawn track has trouble, for the review page (#237):
     python -P -E tools/fork_review.py [--lines 9,17,22,23,37]
+    python -P -E tools/fork_review.py --city [--graph data/city.graph.json]   # the city's switches that do not hold (#1220):
+                                                   # reports/review/track-forks-city.json, on ?line=city&review=...
 
 The build (tools/build_line.py) writes reports/track-problems-N.json: curves held to 18 m, surveyed points the
 fitted curve misses by more than MISS, stretches off DI's network. Each place
@@ -147,8 +149,66 @@ def photo_ends(line, tracks, net, switches, frame):
     return cards
 
 
+CITY_KINK = 1.0   # degrees: a tram's way turning more than this at a node beyond its curve's own turn gets a card
+CITY_ISSUE = 1220
+CITY_OUT = ROOT / 'reports' / 'review' / 'track-forks-city.json'
+
+
+def city_cards(g, frame, limit=CITY_KINK):
+    """A card per node of the city's graph where a tram's way still turns over `limit` degrees beyond its curve's own
+    turn (track_graph.pass_kinks): the fit moves a switch back along its through track until its branch holds (no turn
+    at the node, 18 m; track_curve `slide`), and where none of its places holds, or the node is no plain switch, the
+    maintainer places the switch's tip (maintainer, 2026-12-11). The pin stands on DI's node (`nodes.di`: the card's
+    identity, whatever the fit did with the node)."""
+    import track_graph
+    di = g['nodes'].get('di') or g['nodes']['xy']
+    worst = {}
+    for kink, n, xy, _ in track_graph.pass_kinks(g):
+        if kink > limit and kink > worst.get(n, (0.0, None))[0]:
+            worst[n] = (kink, xy)
+    cards = []
+    for n, (kink, xy) in sorted(worst.items(), key=lambda x: -x[1][0]):
+        x, y = di[2 * n] / track_graph.MM, di[2 * n + 1] / track_graph.MM
+        kind = g['nodes']['kind'][n]
+        lat, lon = frame.ll(x, y)
+        what = f"a tram's way turns {kink:.1f} degrees at this {'crossing' if kind == 'crossing' else 'node'} beyond its curve's own turn"
+        ask = ("Does a tram pass between these two tracks here at all? If not, answer unsure with the note 'no pass'. If it "
+               "does, place the pin where the connecting track leaves." if kind == 'crossing' else
+               "Where does the switch begin (the tip of its blades)? Place the pin there. If no switch is involved or the "
+               "track is right as drawn, answer unsure with a note.")
+        marks = [{"x": round(x, 2), "y": round(y, 2), "label": f"DI's node ({kind}): {kink:.1f} degrees", "color": DI}]
+        if math.dist((x, y), xy) > 0.3:
+            marks.append({"x": round(xy[0], 2), "y": round(xy[1], 2), "label": "the node as drawn", "color": PROBLEM})
+        cards.append({"kind": "switch tip", "id": f"track-{float(lat):.5f}-{float(lon):.5f}", "x": round(x, 2), "y": round(y, 2),
+                      "mag": round(kink, 1), "status": "review", "pick": True, "marks": marks, "problem": what,
+                      "info": f"Here {what}: the fit found no place for the switch from which its branch leaves smoothly "
+                              f"at 18 m or more. {ask}"})
+    return cards
+
+
+def city(args):
+    import track_graph
+    path = args[args.index('--graph') + 1] if '--graph' in args else str(track_graph.OUT)
+    with open(path, encoding='utf-8') as fh:
+        g = json.load(fh)
+    cards = city_cards(g, Frame())
+    if not cards:
+        if CITY_OUT.exists():
+            CITY_OUT.unlink()
+        print("city: no node where a tram's way turns over the limit")
+        return
+    out = {"schema": 1, "issue": CITY_ISSUE, "line": "city", "graph": g.get("build"),
+           "title": "Switches of the city's track whose branch does not leave smoothly: where is the tip",
+           "options": OPTIONS, "findings": cards}
+    with replacing(str(CITY_OUT), 'w', encoding='utf-8', newline='\n') as fh:
+        fh.write(json.dumps(out, ensure_ascii=False, indent=1) + '\n')
+    print(f"city: {len(cards)} nodes where a tram's way turns over {CITY_KINK:g} degrees; {CITY_OUT.relative_to(ROOT)}")
+
+
 def main():
     args = sys.argv[1:]
+    if '--city' in args:
+        return city(args)
     lines = args[args.index('--lines') + 1].split(',') if '--lines' in args else ['9', '17', '22', '23', '37']
     frame = Frame()
     net = di_network.load_network()

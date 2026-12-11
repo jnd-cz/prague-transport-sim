@@ -103,8 +103,7 @@ SLIDE_MAX = 6.0    # m: a switch's node moves at most this far back along its th
                    # the way to the through track's next node
 SLIDE_STEP = 0.5   # m between the places tried
 SLIDE_NEAR = 15.0  # m of the branch from its start that must hold MIN_RADIUS with its points in their class
-SLIDE_LEAD = 3.0   # m: the branch's first metres, whose bend is held against DI's own curve
-SLIDE_ON = 8.0     # m of DI's points from their first, whose circle is DI's own curve of the branch
+SLIDE_ON = 8.0     # m of DI's points from their first, whose circle is DI's own curve of the branch (the report's)
 DI_CURVE = 100.0   # m: a circle of this radius and more is a straight (its sagitta over SLIDE_ON is 8 cm, DI's scatter 2)
 PREFER_RADIUS = 20.0  # m: the radius a switch's branch is given where it holds within SLIDE_PREFER m more (`slide`)
 SLIDE_PREFER = 2.0
@@ -713,15 +712,16 @@ class Network:
                         tol[i] = None
                         i += inward
             def slide(j, d, fixed, heading, behind, quiet=False):
-                """Where this track's end at its j-th node, leaving in direction d more than START off the one track through
-                it, is a switch's branch (the network lets a tram pass from the through track's side behind it onto this
-                track): the least distance back along the through track from which this track, held tangent there, reaches
-                its own points at MIN_RADIUS or more with none moved past its class. The node moves there (the through
-                track's line stays, its cut moves). (the held position, the heading, the track behind), or None. DI ends a
-                branch with a straight piece onto the through track, 5-18° off it at 56 nodes of the city (#1220: 41 of
-                them in the depots, the Hlubočepy loop's switch 11.5°); held tangent at DI's node the branch turned at
+                """Where this track's end at its j-th node, leaving in direction d, is a switch's branch (the network lets
+                a tram pass from the one through track's side behind it onto this track): the node moves back along the
+                through track to the first place where this track, held tangent there, holds (below), and (the held
+                position, the heading, the track behind) is returned; None where it is no such branch or no place can be
+                tried. The through track's line stays, its cut moves. `quiet`: a branch within START of the through track,
+                tried at the node first like any other and listed only where no place holds. DI ends a branch with a
+                straight chord onto the through track, 5-18 degrees off it at 56 nodes of the city (#1220: 41 of them in
+                the depots, the Hlubočepy loop's switch 11.5 degrees); held tangent at DI's node the branch turned at
                 10-14 m, while the route of a line's build, one curve through such a switch, turned at 18-19 m with its
-                points in their class, the stem bent with it."""
+                points in their class, the stem bent with it (docs/knowledge.md, DI track geometry)."""
                 n, i0 = seq[j], node_at[j]
                 m = seq[1] if j == 0 else seq[-2]
                 if continues is None or not any(m in pr for pr in passing(n)):
