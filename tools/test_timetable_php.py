@@ -1,0 +1,209 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""tools/timetable.php, the host's timetable archive (#1201), run under the command-line `php`.
+
+    python -P -E tools/test_timetable_php.py
+
+On a synthetic feed (tools/test_vehicle_runs.py's): its cut is the text tools/tram_feed.py writes and the name the page
+gives it (src/timetables.js keepTimetable); its order is rule 1 on the release day (tools/vehicle_runs.py pieces);
+the archive keeps the cuts that give each day its own timetable and the orders it should; `update` downloads (a local
+server), and a second run finds the zip unchanged; over HTTP the script answers nothing. On the pinned feed (when
+raw/ is there): the cut is data/tram.gtfs.zip's text. Without `php` on PATH the test skips (CI has it).
+"""
+import datetime as dt
+import functools
+import http.server
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+import zipfile
+import zlib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import tram_feed  # noqa: E402
+import vehicle_runs as V  # noqa: E402
+from test_vehicle_runs import TRIPS, make_feed  # noqa: E402
+
+PHP = shutil.which("php")
+SCRIPT = os.path.join(HERE, "timetable.php")
+# the page's order of the cut's files when it names a feed (src/tramFeed.js: the order it keeps them in)
+PAGE_ORDER = ["routes.txt", "agency.txt", "trips.txt", "stop_times.txt", "stops.txt", "calendar.txt", "calendar_dates.txt",
+              "shapes.txt", "feed_info.txt"]
+
+
+def php(*args, check=True):
+    r = subprocess.run([PHP, "-d", "memory_limit=128M", SCRIPT, *args], capture_output=True, text=True, timeout=600)
+    if check and r.returncode:
+        raise AssertionError(f"php {' '.join(args)}: {r.returncode}\n{r.stdout}{r.stderr}")
+    return r
+
+
+def feed(path, start, end, trips=TRIPS, change=None):
+    """test_vehicle_runs's feed, released on `start` (YYYYMMDD) and covering to `end`, its services to the 31st;
+    `change`: (old, new) replaced in its stop times"""
+    make_feed(path, trips)
+    with zipfile.ZipFile(path) as z:
+        files = {n: z.read(n).decode("utf-8") for n in z.namelist()}
+    files["feed_info.txt"] = files["feed_info.txt"].replace("20260105,20260111", f"{start},{end}")
+    files["calendar.txt"] = files["calendar.txt"].replace(",20260111", ",20260131")
+    if change:
+        files["stop_times.txt"] = files["stop_times.txt"].replace(*change)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, text in files.items():
+            z.writestr(n, text)
+
+
+def texts(path):
+    with zipfile.ZipFile(path) as z:
+        return {n: z.read(n) for n in z.namelist()}
+
+
+def page_name(t, start, end):
+    return f"{start}-{end}-{zlib.crc32(b'\0'.join(t[n] for n in PAGE_ORDER if n in t)):08x}.zip"
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+@unittest.skipUnless(PHP, "no php on PATH: the host's PHP scripts are not run (CI runs them)")
+class Archive(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = os.path.join(self.tmp.name, "timetables")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def path(self, name):
+        return os.path.join(self.tmp.name, name)
+
+    def index(self):
+        with open(os.path.join(self.dir, "index.json"), encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_the_cut_is_the_tools_text_with_the_pages_name(self):
+        src, out, ref = self.path("feed.zip"), self.path("cut.zip"), self.path("ref.zip")
+        feed(src, "20260105", "20260111")
+        name = php("cut", src, out).stdout.strip()
+        tram_feed.cut(src, ref)
+        got, want = texts(out), texts(ref)
+        self.assertEqual(list(got), list(want))  # (the same files in the same order)
+        self.assertEqual(got, want)
+        self.assertNotIn(b"b1,", got["trips.txt"] + got["stop_times.txt"])  # (the bus is left out)
+        self.assertEqual(name, page_name(got, "20260105", "20260111"))
+        with zipfile.ZipFile(out) as z:
+            self.assertIsNone(z.testzip())
+
+    def test_the_order_is_rule_1_on_the_release_day(self):
+        src = self.path("feed.zip")
+        feed(src, "20260105", "20260111")
+        php("add", src, "--dir", self.dir, "--today", "2026-01-05")
+        v = self.index()["versions"][0]
+        with open(os.path.join(self.dir, v["order"]), encoding="utf-8") as f:
+            order = json.load(f)
+        trips, _, _ = V.load(src, dt.date(2026, 1, 5))
+        self.assertEqual(order["pieces"], [[t.id for t in p] for p in V.pieces(trips)])
+        self.assertEqual(order["pieces"], [["t1", "t2", "t3", "t4"], ["t5", "t6"]])
+        self.assertEqual(order["day"], "20260105")
+        self.assertEqual(sorted(v["days"]), [f"202601{d:02d}" for d in range(5, 12)])
+        self.assertEqual(v["trips"]["20260105"], 6)   # (weekday: t1-t6)
+        self.assertEqual(v["trips"]["20260110"], 4)   # (Saturday: t1, t4, t7, t8)
+        self.assertEqual(v["days"]["20260105"], v["days"]["20260106"])
+        self.assertNotEqual(v["days"]["20260105"], v["days"]["20260110"])
+
+    def test_the_archive_keeps_what_gives_each_day_its_timetable(self):
+        a, b, c, d = (self.path(f"{x}.zip") for x in "abcd")
+        feed(a, "20260105", "20260111")
+        feed(b, "20260108", "20260114")                       # (the same timetable, released 3 days later)
+        feed(c, "20260112", "20260118", change=("t2,06:20:00,06:20:00", "t2,06:21:00,06:21:00"))  # (t2 a minute late)
+        feed(d, "20260119", "20260125")
+        php("add", a, "--dir", self.dir, "--today", "2026-01-05")
+        php("add", b, "--dir", self.dir, "--today", "2026-01-08")
+        names = {v["start"]: v for v in self.index()["versions"]}
+        # a's days 5-7 are b's too only from the 8th: a's cut stays for them, b's as the newest
+        self.assertEqual({k: v["zip"] for k, v in names.items()}, {"20260105": True, "20260108": True})
+        php("add", c, "--dir", self.dir, "--today", "2026-01-12")
+        vs = {v["start"]: v for v in self.index()["versions"]}
+        self.assertNotEqual(vs["20260112"]["days"]["20260112"], vs["20260108"]["days"]["20260112"])
+        # days 5-11: a gives 5-7 and its 8-11 equal b's, so b's cut goes; c (newest) gives 12-18
+        self.assertEqual({k: v["zip"] for k, v in vs.items()}, {"20260105": True, "20260108": False, "20260112": True})
+        self.assertTrue(all(v["order"] for v in vs.values()))  # (every order of the last 31 days)
+        self.assertFalse(os.path.exists(os.path.join(self.dir, vs["20260108"]["name"])))
+        self.assertTrue(os.path.exists(os.path.join(self.dir, vs["20260108"]["order"])))
+        # two months on: only the newest cut; the orders: the newest of each day of the week (d Monday, b Thursday)
+        php("add", d, "--dir", self.dir, "--today", "2026-03-20")
+        vs = {v["start"]: v for v in self.index()["versions"]}
+        self.assertEqual({k: (v["zip"], bool(v["order"])) for k, v in vs.items()},
+                         {"20260119": (True, True), "20260108": (False, True)})
+        left = sorted(os.listdir(self.dir))
+        self.assertEqual(left, sorted([".lock", "index.json", vs["20260119"]["name"], vs["20260119"]["order"],
+                                       vs["20260108"]["order"]]))
+
+    def test_update_downloads_then_finds_the_zip_unchanged(self):
+        site = self.path("site")
+        os.makedirs(site)
+        feed(os.path.join(site, "PID_GTFS.zip"), "20260105", "20260111")
+        handler = functools.partial(Quiet, directory=site)
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}/PID_GTFS.zip"
+            first = php("update", "--dir", self.dir, "--url", url, "--today", "2026-01-05").stdout
+            self.assertIn("20260105-20260111-", first)
+            ix = self.index()
+            self.assertEqual(ix["source"]["url"], url)
+            self.assertEqual(len(ix["versions"]), 1)
+            self.assertFalse(os.path.exists(os.path.join(self.dir, ".incoming.zip")))
+            again = php("update", "--dir", self.dir, "--url", url, "--today", "2026-01-05").stdout
+            self.assertIn("unchanged", again)
+            self.assertEqual(len(self.index()["versions"]), 1)
+            bad = php("update", "--dir", self.dir, "--url", url + ".missing", check=False)
+            self.assertEqual(bad.returncode, 1)
+            self.assertIn("HTTP 404", bad.stderr)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_over_http_it_answers_nothing(self):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        p = subprocess.Popen([PHP, "-S", f"127.0.0.1:{port}", "-t", HERE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(200):  # (up to 10 s for php -S to listen)
+                try:
+                    socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+                    break
+                except OSError:
+                    time.sleep(0.05)
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/timetable.php?update", timeout=10)
+            self.assertEqual(e.exception.code, 404)
+        finally:
+            p.terminate()
+            p.wait(timeout=10)
+
+    @unittest.skipUnless(os.path.exists(tram_feed.GTFS_ZIP) and os.path.exists(tram_feed.OUT), "raw/ or data/ not fetched")
+    def test_the_pinned_feeds_cut_is_the_games(self):
+        out = self.path("cut.zip")
+        name = php("cut", tram_feed.GTFS_ZIP, out).stdout.strip()
+        got, want = texts(out), texts(tram_feed.OUT)
+        self.assertEqual(got, want)
+        self.assertTrue(name.startswith("20261021-20261103-"), name)
+        self.assertEqual(name, page_name(got, "20261021", "20261103"))
+
+
+if __name__ == "__main__":
+    unittest.main()

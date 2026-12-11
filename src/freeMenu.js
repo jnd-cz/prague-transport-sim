@@ -64,7 +64,7 @@ export function initFreeMenu({ selLine, graph = null }) {
   const from = $('freeFrom'), dir = $('freeDir'), to = $('freeTo'), way = $('freeWay');
   let plan = null, reading = null, stop = null, end = null;
   const kept = keptRide();
-  selLine.add(new Option(t('free.option'), FREE), 0);
+  selLine.insertBefore(new Option(t('free.option'), FREE), selLine.firstChild); // (first, before the legacy lines' group)
   const on = () => selLine.value === FREE;
 
   const fillDirs = () => {
@@ -110,7 +110,8 @@ export function initFreeMenu({ selLine, graph = null }) {
     if (on()) read();
     ready();
   };
-  if (kept.on) selLine.value = FREE;
+  // (the city mode by default: kept on this device, else unless the address asks for a line; the user, 2026-12-10)
+  if (kept.on ?? !new URLSearchParams(location.search).has('line')) selLine.value = FREE;
   toggle();
   onLangChange(() => { selLine.options[0].text = t('free.option'); if (plan) { const v = dir.value; fillDirs(); dir.value = v; showWay(); } });
   return {

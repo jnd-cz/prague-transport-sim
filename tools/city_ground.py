@@ -163,7 +163,7 @@ def city_run(tile, ring=1, mesh=None, threads=4, out=None, log=print, streets=Fa
     steps.done("the slice cut")
     within, mid = tuple(sl["box"]), [(e, n)]
     boxes = [(label_of(margin=m), city_tile.box_of(e, n, margin=m)) for m in sorted(margins)] + [(label_of(ring, margin), within)]
-    place_files.HELD[CITY] = (city_tile.as_line(sl), {"areas": [a for _, a in sl["areas"]]})
+    place_files.HELD[CITY] = (city_tile.as_line(sl), city_tile.survey_of(city, sl))
     builds, kept = {}, {}
     try:
         if streets or not has_streets():
@@ -234,7 +234,7 @@ def block_run(tile, block, margin, mesh=None, threads=4, out=None, log=print, st
     steps.done("the city's OSM layers read")
     sl = city_tile.slice_of(city, e, n, surface=city_tile.terrain(), osm=True, box=within)
     steps.done("the slice cut")
-    place_files.HELD[CITY] = (city_tile.as_line(sl), {"areas": [q for _, q in sl["areas"]]})
+    place_files.HELD[CITY] = (city_tile.as_line(sl), city_tile.survey_of(city, sl))
     builds, alone = {}, {}
 
     def build(label, box):
@@ -378,7 +378,7 @@ def build_block(key, tiles, margin=BLOCK_MARGIN, block=BLOCK, mesh=None, threads
     e0, n0 = tiles[0]
     sl = city_tile.slice_of(city, e0, n0, surface=city_tile.terrain(), osm=True, box=within)
     steps.done("the slice cut")
-    place_files.HELD[CITY] = (city_tile.as_line(sl), {"areas": [q for _, q in sl["areas"]]})
+    place_files.HELD[CITY] = (city_tile.as_line(sl), city_tile.survey_of(city, sl))
     st = Steps()
 
     def note(msg):

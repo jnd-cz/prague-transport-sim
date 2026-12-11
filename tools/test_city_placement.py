@@ -260,5 +260,23 @@ class Check(unittest.TestCase):
         self.assertEqual(cc.match([10, 20], [19.5, 11, 40], 2), ([(1, 0), (0, 1)], [], [2]))
 
 
+class Overhead(unittest.TestCase):
+    def test_the_supports_spans_and_the_surveyed_shelters_from_the_feature_layer(self):
+        # (a pole carrying two spans, a rosette, a pole with no edge, a shelter and one too narrow to be one)
+        import features
+        recs = [{"id": "catenary_pole:ti:1", "kind": "catenary_pole", "x": 1.234, "y": 2.0, "mount": "ground", "source": "dtm-ti-wms",
+                 "edge": 3, "span": 10.004, "side": 1, "lat": 3.333, "also": [[4, 20.0, -1, 5.0]]},
+                {"id": "wall_rosette:rule:1", "kind": "wall_rosette", "x": 5.0, "y": 6.0, "mount": "wall", "source": "rule:placement",
+                 "edge": 3, "span": 10.0, "side": -1, "lat": 7.0},
+                {"id": "catenary_pole:x", "kind": "catenary_pole", "x": 9.0, "y": 9.0, "mount": "ground", "source": "truth"},
+                {"id": "shelter:1", "kind": "shelter", "x": 7.0, "y": 8.0, "mount": "ground", "source": "zps", "length": 4.0, "width": 1.6},
+                {"id": "shelter:2", "kind": "shelter", "x": 9.0, "y": 8.0, "mount": "ground", "source": "zps", "length": 4.0, "width": 1.0}]
+        supports, shelters, by = cp.overhead({"groups": features.pack(recs)})
+        self.assertEqual(sorted(supports), sorted([[1.23, 2.0, 0, [[3, 10.0, 1, 3.33], [4, 20.0, -1, 5.0]]], [5.0, 6.0, 1, [[3, 10.0, -1, 7.0]]]]))
+        self.assertEqual(shelters, [[7.0, 8.0]])
+        self.assertEqual(dict(by), {"dtm-ti-wms": 1, "rule:placement": 1})
+        self.assertEqual(cp.overhead(None), ([], [], {}))
+
+
 if __name__ == "__main__":
     unittest.main()

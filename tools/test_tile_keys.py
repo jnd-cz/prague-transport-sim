@@ -141,6 +141,17 @@ class Places(unittest.TestCase):
         b = K.places_of(c, self.cells)
         self.assertTrue(all(a[t]["fields"] != b[t]["fields"] and a[t]["edges"] == b[t]["edges"] for t in a))
 
+    def test_the_street_files_own_keys_are_no_part_of_a_key(self):
+        # (#1208: the squares' keys the street file holds change with every build of it; its cell is a field)
+        c = city(self.edges, self.heights, self.passes)
+        c["city.streets.json"] = {"format": 1, "cell": 300.0, "squares": [], "keys": {"tiles": {}, "reads": {"a": 1}}}
+        a = K.places_of(c, self.cells)
+        c["city.streets.json"]["keys"] = {"tiles": {}, "reads": {"b": 2}}
+        self.assertEqual(K.places_of(c, self.cells), a)
+        c["city.streets.json"]["cell"] = 150.0
+        b = K.places_of(c, self.cells)
+        self.assertTrue(all(a[t]["fields"] != b[t]["fields"] for t in a))
+
     def test_the_survey_by_place_and_a_line_of_no_place_everywhere(self):
         x0, y0, _, _ = box(E0, N0)
         c = city(self.edges, self.heights, self.passes)
@@ -248,6 +259,20 @@ class Stale(unittest.TestCase):
         self.assertEqual(self.stale(), {"t2": ["not built"]})   # (a placed file's own hash is no reason: data/city.dtm.json)
 
     def test_a_module_changed(self):
+        self.write("tools/a.py", "x = 2\n")
+        self.assertEqual(self.stale()["t1"], ["code tools/a.py"])
+
+    def test_the_queues_modules_are_no_code_of_a_tile(self):
+        # (#1208: keys from before hold the heavy jobs' queue among a block's modules; a change there is no reason)
+        import stepcache
+        for r in stepcache.QUEUE:
+            self.write(r, "q = 1\n")
+            self.reads["modules"][r] = self.hashes.state(r)
+            self.reads["inputs"][r] = self.hashes.state(r)
+        K.note_block(self.keys, ["t1"], self.now, self.reads)
+        for r in stepcache.QUEUE:
+            self.write(r, "q = 22\n")
+        self.assertNotIn("t1", self.stale())
         self.write("tools/a.py", "x = 2\n")
         self.assertEqual(self.stale()["t1"], ["code tools/a.py"])
 

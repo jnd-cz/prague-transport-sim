@@ -165,6 +165,35 @@ class StepCacheTest(unittest.TestCase):
         self.assertEqual(self.data()["k"], 22)
         self.assertEqual(self.build(), ["skip", "skip"])
 
+    def test_the_queues_modules_are_no_input_of_a_step(self):
+        # (#1208: a step imports the heavy jobs' queue to take its turn; a change there leaves the step skipped, by a
+        # record that names the module too, and a change in what the step computes with still runs it)
+        self.write("tools/heavy.py", "Q = 1\n")
+        self.write("tools/helper.py", "import heavy  # noqa: F401\nK = 1\n")
+        self.assertEqual(self.build(), [0, 0])
+        rec, why = rebuild.CACHE.match(rebuild.CACHE.name("line9", "a.py", ["--line", "9"]), env=rebuild.step_env("line"))
+        self.assertIsNone(why)
+        self.assertIn("tools/heavy.py", rec["modules"])
+        self.write("tools/heavy.py", "Q = 22  # (the queue changed)\n")
+        self.assertEqual(self.build(), ["skip", "skip"])
+        self.write("tools/helper.py", "import heavy  # noqa: F401\nK = 22\n")
+        self.assertEqual(self.build(), [0, 0])
+        self.assertEqual(self.data()["k"], 22)
+
+    def test_the_list_of_what_is_published_is_no_input_of_a_step(self):
+        # (#1208: a step that reads data/MANIFEST.json to label what it read is not run again by a publish)
+        self.write("data/MANIFEST.json", "{\n}")
+        self.write("tools/helper.py", "import os\nK = len(open(os.path.join(os.path.dirname(__file__), '..', 'data', "
+                                      "'MANIFEST.json')).read()) * 0 + 1\n")
+        self.assertEqual(self.build(), [0, 0])
+        rec, why = rebuild.CACHE.match(rebuild.CACHE.name("line9", "a.py", ["--line", "9"]), env=rebuild.step_env("line"))
+        self.assertIsNone(why)
+        self.assertIn("data/MANIFEST.json", rec["inputs"])
+        self.write("data/MANIFEST.json", "{\n }")
+        self.assertEqual(self.build(), ["skip", "skip"])
+        self.write("raw/in.txt", "two")
+        self.assertEqual(self.build(), [0, 0])
+
     def test_same_output_stops_there(self):
         self.build()
         self.write("tools/helper.py", "K = 1  # (a comment)\n")
@@ -500,10 +529,11 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "city_landmarks": (["data/city.graph.json", "raw/in.txt"], "data/city.landmarks.json", True),  # (data/tiles/landmarks.bin)
     "tram_feed": (["raw/in.txt"], "data/tram.gtfs.zip", True),
     "stop_depots": (["data/city.graph.json", "raw/in.txt"], "data/city.depots.json", True),
-    "loop_rests": (["data/city.routes.json", "data/city.depots.json", "raw/in.txt"], "data/city.rests.json", True),
-    "city_placement": (["data/city.routes.json", "data/city.platforms.json", "data/city.dtm.json"], "data/city.placement.json", True),
+    "city_placement": (["data/city.routes.json", "data/city.platforms.json", "data/city.dtm.json", "data/city.features.json"], "data/city.placement.json", True),
     "edge_limits": (["data/city.curvature.json", "data/city.cant.json", "data/city.speeds.json", "data/city.placement.json", "data/city.heights.json"], "data/city.limits.json", True),
     "street_graph": (["data/city.graph.json", "raw/in.txt"], "data/city.roads.json", True),
+    "loop_rests": (["data/city.routes.json", "data/city.depots.json", "data/city.placement.json", "data/city.roads.json",
+                    "raw/in.txt"], "data/city.rests.json", True),
     "city_names": (["data/city.graph.json", "raw/in.txt"], "data/city.names.json", True),
     "edge_drive": (["data/city.graph.json", "data/city.routes.json"], "data/city.drive.json", True),
     "city_heads": (["data/city.placement.json", "data/city.roads.json", "data/city.footways.json", "data/city.features.json", "data/city.dtm.json"], "data/city.heads.json", True),
@@ -514,7 +544,8 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "edge_cant": (["data/city.platforms.json", "data/city.routes.json"], "data/city.cant.json", True),
     "edge_structures": (["data/city.structures.json"], "data/city.decks.json", True),
     "edge_cross_level": (["data/city.styles.json", "data/city.decks.json", "data/city.dtm.json"], "data/city.crosslevel.json", True),
-    "edge_wire": (["data/city.heights.json", "data/city.structures.json", "data/city.geo.json"], "data/city.wire.json", True),
+    "edge_wire": (["data/city.heights.json", "data/city.structures.json", "data/city.geo.json", "data/city.dtm.json"],
+                  "data/city.wire.json", True),
     "ipr_pits": (["data/line9.dtm.json"], "data/ipr.fills.json", True),
     "line_heights": (["data/line9.dtm.json", "data/ipr.fills.json"], L, False), "line_structures": ([], L, False), "cross_level": ([], L, False),
     "deck_fit": ([L], "data/line9.dtm.json", False),  # (the survey's file again, in place, after the heights: #1018)

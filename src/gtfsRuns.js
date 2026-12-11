@@ -130,6 +130,8 @@ export async function readFeed(buffer, date = null, { orFirstDay = false, stopTi
     date = iso(info.feed_start_date);
   }
   const active = await services(entries, date);
+  // (the services of the feed's first day, its release day, which its file lays out run by run: #985, #1201)
+  const released = info?.feed_start_date ? await services(entries, iso(info.feed_start_date)) : new Set();
   const tram = new Map(), night = new Set();
   await eachRow(entries, 'routes.txt', (r, c) => {
     if (r[c.route_type] !== '0') return;
@@ -141,7 +143,7 @@ export async function readFeed(buffer, date = null, { orFirstDay = false, stopTi
     const route = r[c.route_id];
     if (!tram.has(route)) return;
     const t = { id: r[c.trip_id], line: tram.get(route), service: r[c.service_id], block: c.block_id !== undefined ? r[c.block_id] ?? '' : '',
-      head: c.trip_headsign !== undefined ? r[c.trip_headsign] : '', shape: c.shape_id !== undefined ? r[c.shape_id] : '', night: night.has(route), active: active.has(r[c.service_id]), dep: null, arr: null, first: null, last: null, op0: 1, op1: 1, rows: 0, lo: 0, hi: 0 };
+      head: c.trip_headsign !== undefined ? r[c.trip_headsign] : '', shape: c.shape_id !== undefined ? r[c.shape_id] : '', night: night.has(route), active: active.has(r[c.service_id]), release: released.has(r[c.service_id]), dep: null, arr: null, first: null, last: null, op0: 1, op1: 1, rows: 0, lo: 0, hi: 0 };
     trips.push(t);
     byId.set(t.id, t);
   });
@@ -224,6 +226,48 @@ export function pieces(trips) {
   return out;
 }
 
+// The order a day borrows (#1201): of `layouts` [{ name, pieces: [[trip id, ...], ...] }] (tools/timetable.php's
+// <name>.order.json: rule 1's pieces of a feed's release day), the one holding the most of the day's active trips, if it
+// holds more of them than the feed's own release day runs (whose order the file gives); else null. As
+// tools/vehicle_runs.py choose_layout.
+export function chooseLayout(trips, layouts) {
+  const act = new Set(trips.filter((t) => t.active).map((t) => t.id));
+  let best = null, bn = trips.filter((t) => t.active && t.release).length;
+  for (const l of layouts || []) {
+    let n = 0;
+    for (const p of l.pieces) for (const id of p) if (act.has(id)) n++;
+    if (n > bn) { best = l; bn = n; }
+  }
+  return best;
+}
+
+// rule 1 with a borrowed order (#1201): the order's pieces with the day's active trips in them, cut where time goes
+// back; then the day's other active trips as rule 1 cuts them in the feed's file order. { pieces, borrowed }
+export function borrowedPieces(trips, order) {
+  const byId = new Map(trips.filter((t) => t.active).map((t) => [t.id, t]));
+  const out = [], used = new Set();
+  for (const ids of order) {
+    let cur = [];
+    for (const id of ids) {
+      const t = byId.get(id);
+      if (!t || used.has(id)) continue;
+      if (cur.length && t.dep < cur[cur.length - 1].arr) { out.push(cur); cur = []; }
+      cur.push(t);
+      used.add(id);
+    }
+    if (cur.length) out.push(cur);
+  }
+  let cur = [], broken = false;
+  for (const t of trips) {
+    if (!t.active || used.has(t.id)) { broken = true; continue; }
+    if (cur.length && (broken || t.dep < cur[cur.length - 1].arr)) { out.push(cur); cur = []; }
+    broken = false;
+    cur.push(t);
+  }
+  if (cur.length) out.push(cur);
+  return { pieces: out, borrowed: used.size };
+}
+
 function before(a, b) {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
   return false;
@@ -275,10 +319,11 @@ function groupOf(line, facts) {
 
 // rules 1-4: the day's runs in file order, each { group, order, number, numberBy, night, depot, depotIn, digit, how,
 // trips: [trip ids], vehicles: [{ trips, depot, depotIn, digit }], stitched: [[end trip, start trip]], pieces }
+// (opts.layout: the pieces of an order to borrow, chooseLayout's; #1201)
 export function vehicleRuns(feed, facts, opts = {}) {
   const gap = opts.gap ?? GAP;
   const { gate, digit, byTrack } = makeDepots(facts, feed.stops);
-  const pcs = pieces(feed.trips);
+  const pcs = opts.layout ? borrowedPieces(feed.trips, opts.layout).pieces : pieces(feed.trips);
   const nxt = stitch(pcs, feed.stops, opts);
   const followed = new Set(nxt.values());
   const out = [];
@@ -317,10 +362,15 @@ export function vehicleRuns(feed, facts, opts = {}) {
   out.sort((a, b) => a.place - b.place);
   const seq = new Map();
   for (const r of out) { seq.set(r.group, (seq.get(r.group) || 0) + 1); r.order = seq.get(r.group); }
-  const observed = new Map((facts.observed || []).map((o) => [o.group, Object.keys(o.runs).map(Number).sort((a, b) => a - b)]));
+  // (a group may have one observed list per timetable, a weekday's and a weekend's: the one of the feed's count, #1200)
+  const observed = new Map();
+  for (const o of facts.observed || []) {
+    const nums = Object.keys(o.runs).map(Number).sort((a, b) => a - b);
+    if (nums.length === seq.get(o.group)) observed.set(o.group, nums);
+  }
   for (const r of out) {
     const nums = observed.get(r.group);
-    const by = nums && nums.length === seq.get(r.group);
+    const by = !!nums;
     r.number = by ? nums[r.order - 1] : r.order;
     r.numberBy = by ? 'observed' : 'order';
     r.digit = digit.get(r.depot) ?? null;

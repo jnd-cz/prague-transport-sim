@@ -16,6 +16,15 @@ Used by tools/tile_objects.py; no command of its own.
 - a crown that reaches into the trams' band (TRAM_BAND m from a track) starts WIRE_CLEAR m over the rail there, on a
   bare trunk, taller (LIFT_TALL) and wider (LIFT_WIDE).
 
+And one of the build's own (`thin`, the maintainer, 2026-12-10): two trees stand no nearer than APART of the larger
+one's crown radius, the register's before a row's before a wood's; bushes and containers stand together as they are.
+
+**A wood's trees** (wood_trees(), #1145): the register covers streets and parks, not woods, and a line's world filled
+OSM's woods itself (src/trees.js: a tree per 90 m2 of a wood's ring, 400 a wood at most, at random places of its
+box). Here each wood gets the same number, min(WOOD_MOST, area / WOOD_AREA), on a grid of that spacing over the
+city's frame, each tree at its cell's own place (by_place): the same trees whichever tile is built and at every build.
+A wood's tree keeps WOOD_TRACK m from a track and goes under a roof; its size and crown are the other trees'. Kind 5.
+
 **A tree's size** is by its place, PLACE[0] to PLACE[1] of the unit tree (a hash of its place: the same at every
 build), or the height IPR's surface model reads for it where that is more: the highest of the model within CANOPY m
 of the trunk over the ground there, where between H_MIN and H_MAX m. A crown's top stands 9.04 m over the ground at
@@ -27,7 +36,7 @@ spike: at the 21 trees by that stop it reads 6.5 m at the median within 3 m of t
 half within 0.5 m of the trunk's place; on 6,000 register trees it reads under 3 m for 40 %. So it can raise a tree,
 not lower one. The page's rule before was 0.75 to 1.35 (6.8 to 12.2 m).
 
-**A record:** a tree [x, y, kind, z, bottom, top, radius] (kind 0 deciduous, 1 conifer, 4 a row's sample; bottom and
+**A record:** a tree [x, y, kind, z, bottom, top, radius] (kind 0 deciduous, 1 conifer, 4 a row's sample, 5 a wood's; bottom and
 top of the crown over z, m); a bush or a container [x, y, kind, z, size] (kind 2, 3).
 """
 import hashlib
@@ -46,6 +55,7 @@ CROWN_MIN = 0.8    # m: the narrowest crown radius next to a facade
 ROW_DUP = 4.0      # m: a row sample this near a register tree is that tree
 ROW_SNAP = 5.0     # m: how far a row sample on a carriageway may move off it
 CELL = 1.5         # m: one plant per cell
+APART = 0.5        # of the larger crown's radius: two trees' trunks stand no nearer (`thin`: 2.1 m at the median crown)
 ROOF_CELL = 4.0    # m: the roofs' grid
 TOP_AT_1 = 5.4 + 1.4 * CROWN   # m: a crown's top over the ground at size 1
 CANOPY = 3.0       # m round the trunk the surface model is read (at half of it too)
@@ -53,12 +63,42 @@ PLACE = (1.1, 1.7)  # the sizes a tree takes by its place
 H_MIN, H_MAX = 3.0, 35.0       # m: a height the model gives a tree
 K_MAX = 3.0        # the largest size a height may give (27 m to the crown's top)
 ROADS = ("road", "parking")
+WOOD = 5           # the kind of a wood's tree
+WOOD_AREA = 90.0   # m2 of a wood to a tree
+WOOD_MOST = 400    # trees a wood at most (a large wood stands thinner)
+WOOD_TRACK = 6.0   # m from a track's centre a wood's tree keeps
 
 
-def by_place(x, y):
-    """0..1, the same for a place at every build."""
-    h = hashlib.blake2b(f"{round(x * 10)},{round(y * 10)}".encode(), digest_size=4).digest()
+def by_place(x, y, salt=""):
+    """0..1, the same for a place at every build (`salt`: another number for the same place)."""
+    h = hashlib.blake2b(f"{round(x * 10)},{round(y * 10)}{salt}".encode(), digest_size=4).digest()
     return int.from_bytes(h, "big") / 2 ** 32
+
+
+def wood_trees(rings):
+    """[[x, y, WOOD]]: the trees of OSM's woods (`rings`: each a wood's outline, [[x, y]]), min(WOOD_MOST, area /
+    WOOD_AREA) a wood on a grid of that spacing laid over the city's frame, one at its own place in each cell whose
+    place lies in the wood. A wood under WOOD_AREA has none."""
+    out = []
+    for ring in rings:
+        P = np.asarray(ring, float)[:, :2]
+        if len(P) < 3:
+            continue
+        x, y = P[:, 0], P[:, 1]
+        area = abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))) / 2
+        n = min(WOOD_MOST, int(area // WOOD_AREA))
+        if n < 1:
+            continue
+        g = math.sqrt(area / n)
+        ya, xb, yb = y, np.roll(x, -1), np.roll(y, -1)
+        for i in range(math.floor(x.min() / g), math.floor(x.max() / g) + 1):
+            for j in range(math.floor(y.min() / g), math.floor(y.max() / g) + 1):
+                px, py = (i + by_place(i * g, j * g, "u")) * g, (j + by_place(i * g, j * g, "v")) * g
+                # (inside: an odd number of the ring's edges crossed going east)
+                cross = ((ya > py) != (yb > py)) & (px < (xb - x) * (py - ya) / np.where(yb == ya, 1.0, yb - ya) + x)
+                if int(cross.sum()) % 2:
+                    out.append([round(px, 2), round(py, 2), WOOD])
+    return out
 
 
 class Roofs:
@@ -105,9 +145,13 @@ class Roofs:
 
 
 class Tracks:
-    """The city's tracks for the trees: `dist(x, y)` to the nearest (inf past REACH), `rail(x, y)` its top of rail
-    there within 10 m, or None. `lines`: shapely lines, an edge each; `z`: an edge's heights (m) every `step` m, or None."""
+    """The city's tracks for the trees: `dist(x, y)` to the nearest (inf past REACH), `rail(x, y)` the top of rail
+    there within 10 m, or None: the highest of the tracks within 10 m that lie at the nearest one's level (within SAME
+    m of it), so a crown over one track of a pair clears the wire of both (three crowns on line 23 stood 6.3 m over
+    the far track of a pair 0.16-0.19 m higher than the near one, #1145). `lines`: shapely lines, an edge each; `z`: an
+    edge's heights (m) every `step` m, or None."""
     REACH = 30.0
+    SAME = 1.0
 
     def __init__(self, lines, z=None, step=2.0):
         import shapely
@@ -127,17 +171,28 @@ class Tracks:
         n = self._near(x, y, self.REACH)
         return n[0] if n else math.inf
 
+    def _rail(self, j, p):
+        zz = self.z[j]
+        if not zz:
+            return None
+        f = min(len(zz) - 1, self.lines[j].project(p) / self.step)
+        i = min(int(f), len(zz) - 1)
+        a, b = zz[i], zz[min(i + 1, len(zz) - 1)]
+        return None if a is None or b is None else a + (b - a) * (f - i)
+
     def rail(self, x, y):
         n = self._near(x, y, 10.0)
         if not n or self.z is None:
             return None
-        zz = self.z[n[1]]
-        if not zz:
+        z = self._rail(n[1], n[2])
+        if z is None:
             return None
-        f = min(len(zz) - 1, self.lines[n[1]].project(n[2]) / self.step)
-        i = min(int(f), len(zz) - 1)
-        a, b = zz[i], zz[min(i + 1, len(zz) - 1)]
-        return None if a is None or b is None else a + (b - a) * (f - i)
+        for j in self.tree.query(n[2].buffer(10.0)).tolist():
+            if j != n[1] and self.lines[j].distance(n[2]) <= 10.0:
+                o = self._rail(j, n[2])
+                if o is not None and z < o <= z + self.SAME:
+                    z = max(z, o)
+        return z
 
 
 def plant(trees, ground, roofs, tracks, surface=None, canopy=None):
@@ -208,7 +263,7 @@ def plant(trees, ground, roofs, tracks, surface=None, canopy=None):
             w *= 0.85
         return 0.0
 
-    out = []
+    out, said = [], {}   # (said: a tree's place in `out` -> what the log says of it, once it is known to stand: `thin`)
     for (x, y, kind), z, h in zip(kept, Z.tolist(), H.tolist()):
         if not math.isfinite(z):
             log["off the tiles' ground"] += 1
@@ -224,8 +279,8 @@ def plant(trees, ground, roofs, tracks, surface=None, canopy=None):
             out.append([round(x, 2), round(y, 2), kind, round(z, 2), round(0.8 + by_place(x, y) * 0.6, 2)])
             log["bushes and containers"] += 1
             continue
-        if d < TRACK_MIN:
-            log["on a track"] += 1
+        if d < (WOOD_TRACK if kind == WOOD else TRACK_MIN):
+            log["a wood's tree by a track" if kind == WOOD else "on a track"] += 1
             continue
         k = PLACE[0] + by_place(x, y) * (PLACE[1] - PLACE[0])
         measured = math.isfinite(h) and H_MIN <= h <= H_MAX and min(K_MAX, h / TOP_AT_1) > k
@@ -234,6 +289,7 @@ def plant(trees, ground, roofs, tracks, surface=None, canopy=None):
         R, half = CROWN * 1.1 * k, CROWN * 1.4 * k
         b = 5.4 * k - half
         w = fit(x, y, z + b, R)
+        keys = []
         if w and d - R * w < TRAM_BAND:
             rail = tracks.rail(x, y)
             rail = z if rail is None else rail
@@ -241,12 +297,51 @@ def plant(trees, ground, roofs, tracks, surface=None, canopy=None):
                 b, half, R = rail + WIRE_CLEAR - z, half * LIFT_TALL, R * LIFT_WIDE
                 w = fit(x, y, z + b, R)
                 if w:
-                    log["lifted over the wire"] += 1
+                    keys.append("lifted over the wire")
         if not w:
             log["no room at a facade"] += 1
             continue
         if w < 1:
-            log["narrowed at a facade"] += 1
-        log["trees raised to the model's height" if measured else "trees by their place"] += 1
+            keys.append("narrowed at a facade")
+        keys.append("trees raised to the model's height" if measured else "trees by their place")
+        if kind == WOOD:
+            keys.append("a wood's trees")
+        said[len(out)] = keys
         out.append([round(x, 2), round(y, 2), kind, round(z, 2), round(b, 2), round(b + 2 * half, 2), round(R * w, 2)])
-    return out, log
+    gone = thin(out, said)
+    for i, keys in said.items():
+        for key in ([f"{'a wood' if out[i][2] == WOOD else 'a row' if out[i][2] == 4 else 'the register'}'s tree too near another"]
+                    if i in gone else keys):
+            log[key] += 1
+    return [r for i, r in enumerate(out) if i not in gone], log
+
+
+def thin(recs, trees):
+    """The places in `recs` of the trees that stand too near another: of two trees with their trunks nearer than
+    APART of the larger one's crown radius, one goes (a larger tree needs more room; bushes and containers stand
+    together as they are, the maintainer, 2026-12-10). The register's trees stay before a row's samples and those
+    before a wood's, a larger crown before a smaller; `trees`: the places of the trees among `recs`.
+
+    One plant a CELL was the only rule: a grid, so two trees 0.3 m apart on two sides of a cell's line both stood, and
+    a wood's trees were put in with no look at the register's or at each other (data 2026-12-09a: 874 pairs of plants
+    under 1 m, 5,047 under 2 m; IPR's register itself holds a tree in several records since its new publication, 94,232
+    pairs of its tree records on one spot, which the cell rule takes out, and more a few decimetres apart). On that
+    data's 102,847 trees (crown radius 4.1 m at the median, 3.3 to 5.1 m for eight in ten): 4,276 go (4.2 %: 3,133 of
+    the register's, 12 rows' samples, 1,131 of the woods'), the tree pairs under 2 m fall from 3,335 to 128 and the
+    trees with another within 2 m from 6,060 to 251. At 0.4 of the radius 2,536 would go and 795 pairs stay; at 0.6,
+    6,325 and 39."""
+    rank = {0: 0, 1: 0, 4: 1, WOOD: 2}
+    order = sorted(trees, key=lambda i: (rank.get(recs[i][2], 3), -recs[i][6], recs[i][0], recs[i][1]))
+    if not order:
+        return set()
+    cell = APART * max(recs[i][6] for i in order) or 1.0
+    grid, gone = {}, set()
+    for i in order:
+        x, y, r = recs[i][0], recs[i][1], recs[i][6]
+        ci, cj = math.floor(x / cell), math.floor(y / cell)
+        if any(math.hypot(x - qx, y - qy) < APART * max(r, qr) for a in (ci - 1, ci, ci + 1) for b in (cj - 1, cj, cj + 1)
+               for qx, qy, qr in grid.get((a, b), ())):
+            gone.add(i)
+            continue
+        grid.setdefault((ci, cj), []).append((x, y, r))
+    return gone

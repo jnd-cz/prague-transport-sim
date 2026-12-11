@@ -65,7 +65,7 @@ export async function startCity(load, params) {
   attachGround(world, tiles);
   const ground = cityGround(tiles);
   // (what stands on a tile comes and goes with it: the buildings and trees of the tiles' files, where the build has them)
-  const objects = (file.index.layers.buildings || file.index.layers.tracks || file.index.layers.features) && !params.has('bare') ? new TileObjects(world, file.index, tiles) : null;
+  const objects = (file.index.layers.buildings || file.index.layers.tracks || file.index.layers.features) && !params.has('bare') ? new TileObjects(world, file.index, tiles, { lookup: tiles.lookup }) : null;
   window.tileObjects = objects;
   await load.begin('world');
   // every edge of the city (2,393: one mesh of two rails each)
@@ -106,7 +106,7 @@ export async function startCity(load, params) {
   if (!params.has('review')) {
     window.world = world;
     const at = (params.get('at') || '').split(',').map(Number);
-    await driveCity({ load, scene, camera, renderer, world, tiles, graph: new TrackGraph(graph), tracks, step: heights.step,
+    await driveCity({ load, scene, camera, renderer, world, tiles, graph: new TrackGraph(graph), tracks, step: heights.step, objects, files: { graph, heights },
       at: at.length >= 2 && at.every(Number.isFinite) ? at : null, dir: +params.get('dir') || 0, draw: () => { objects?.tick(); if (landmarks) landmarks.draw?.(renderer, camera, scene); } });
     return;
   }

@@ -42,6 +42,7 @@
 //   and a late arrival delays the turn and the next trip. Non-service moves drive at SLOW.
 import { endKey } from './trackGraph.js';
 import { GraphRoute } from './graphRoute.js';
+import { callsOn } from './cityRun.js';
 
 export const YARD = 450;      // m: a depot's yard, the graph's track ends this near its stop (tools/stop_depots.py)
 export const REVERSE = 150;   // m: reversing permitted at the graph's nodes this near a yard's track ends (the same)
@@ -747,17 +748,7 @@ export class Fleet {
   // [[s, departure], ...]: the trip's calls (the feed's stops and departures) matched in order to its route's stops,
   // from the route's start to its end, none sooner than the tram can drive it (from `ready` on)
   _knots(trip, r, ready = -Infinity) {
-    const ids = this.day.stopIds, calls = this.day.callStops?.[trip.i], times = this.day.calls?.[trip.i];
-    const out = [];
-    if (ids && calls && times) {
-      let j = 0;
-      for (let c = 0; c < calls.length; c++) {
-        const id = ids[calls[c]];
-        let k = j;
-        while (k < r.stops.length && r.stops[k][0] !== id) k++;
-        if (k < r.stops.length) { out.push([r.stops[k][1], times[2 * c + 1]]); j = k + 1; }
-      }
-    }
+    const out = callsOn(this.day, trip.i, r.stops).map(([k, t]) => [r.stops[k][1], t]);
     if (out.length < 2) out.splice(0, out.length, [0, trip.dep], [r.length, trip.arr]);
     // (the feed's times are whole minutes: stops a few hundred metres apart share one. Each run of a time is spread
     // by the metres over to the next time, or from the time before where the run ends the trip)

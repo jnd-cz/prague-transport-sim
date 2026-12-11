@@ -39,6 +39,11 @@ class RoofsAndTracks(unittest.TestCase):
         self.assertEqual(t.dist(50, 80), math.inf)
         self.assertAlmostEqual(t.rail(50, 3), 255.0)
         self.assertIsNone(t.rail(50, 20))
+        # (a pair: the higher of the two at one level; a track on a bridge over them is another level)
+        pair = [shapely.LineString([(0, 0), (100, 0)]), shapely.LineString([(0, 3), (100, 3)]), shapely.LineString([(0, 6), (100, 6)])]
+        t = tt.Tracks(pair, [[230.0] * 51, [230.2] * 51, [236.0] * 51], 2.0)
+        self.assertAlmostEqual(t.rail(50, -4), 230.2)
+        self.assertAlmostEqual(t.rail(50, 2.5), 230.2)
 
 
 class Plant(unittest.TestCase):
@@ -87,6 +92,42 @@ class Plant(unittest.TestCase):
         self.assertTrue(tt.PLACE[0] * wide - 0.01 <= near[6] <= tt.PLACE[1] * wide + 0.01)   # (wider by LIFT_WIDE, at its size)
         self.assertLess(far[4], 4.0)                                                 # (away from the track: from its own low bottom)
         self.assertEqual(log["lifted over the wire"], 1)
+
+    def test_a_woods_trees_are_its_own_at_every_build_and_keep_off_the_track(self):
+        # (a 60 m x 60 m wood: 40 trees at a tree per 90 m2; a 10 ha one: 400, thinner; one under 90 m2: none)
+        small = [[100, 100], [160, 100], [160, 160], [100, 160]]
+        a = tt.wood_trees([small])
+        self.assertTrue(28 <= len(a) <= 52, len(a))
+        self.assertTrue(all(100 <= x <= 160 and 100 <= y <= 160 and k == tt.WOOD for x, y, k in a))
+        self.assertEqual(tt.wood_trees([small[::-1]]), a)                         # (whichever way the ring runs)
+        big = [[1000, 0], [1400, 0], [1400, 250], [1000, 250]]
+        self.assertTrue(340 <= len(tt.wood_trees([big])) <= 460)
+        self.assertEqual(tt.wood_trees([[[0, 0], [9, 0], [9, 9], [0, 9]]]), [])
+        # (an L-shaped wood has none in its notch)
+        ell = [[0, 0], [100, 0], [100, 40], [40, 40], [40, 100], [0, 100]]
+        self.assertFalse([t for t in tt.wood_trees([ell]) if t[0] > 41 and t[1] > 41])
+        # (planted: 6 m from a track, not 2.2; counted)
+        track = tt.Tracks([shapely.LineString([(100, 130), (160, 130)])])
+        recs, log = tt.plant(a, FLAT, NO_ROOFS, track)
+        self.assertTrue(recs and all(abs(r[1] - 130) >= tt.WOOD_TRACK and r[2] == tt.WOOD and len(r) == 7 for r in recs))
+        self.assertEqual(log["a wood's trees"], len(recs))
+        self.assertEqual(log["a wood's tree by a track"] + log["a wood's tree too near another"], len(a) - len(recs))
+
+    def test_of_two_trees_too_near_each_other_one_goes_and_bushes_stand_together(self):
+        # (the maintainer, 2026-12-10: a larger tree needs more room, bushes stay together. Two register trees 1.55 m
+        # apart, in two cells of the 1.5 m grid: one goes, the larger crown stays; 6 m apart both stand; two bushes
+        # 1.6 m apart both stand; a wood's tree 1.55 m from a register tree goes, whichever comes first)
+        alone = {x: tt.plant([[x, 10, 0]], FLAT, NO_ROOFS, FAR)[0][0][6] for x in (10, 11.55)}
+        recs, log = tt.plant([[10, 10, 0], [11.55, 10, 0], [40, 10, 0], [46, 10, 0], [70, 10, 2], [71.6, 10, 2],
+                              [100, 10, tt.WOOD], [101.55, 10, 0]], FLAT, NO_ROOFS, FAR)
+        self.assertEqual(log["a second plant in its cell"], 0)
+        self.assertEqual([(r[0], r[2]) for r in recs if r[0] > 30], [(40, 0), (46, 0), (70, 2), (71.6, 2), (101.55, 0)])
+        (kept,) = [r for r in recs if r[0] < 30]
+        self.assertEqual(kept[6], max(alone.values()))
+        self.assertEqual((log["the register's tree too near another"], log["a wood's tree too near another"]), (1, 1))
+        self.assertEqual(log["trees by their place"], 4)   # (the trees that stand, not the ones that went)
+        # (the measure: the larger crown's radius times APART)
+        self.assertEqual(tt.thin([[0, 0, 0, 0, 0, 0, 4.0], [1.9, 0, 0, 0, 0, 0, 3.0], [2.1, 0, 0, 0, 0, 0, 3.0]], [0, 1, 2]), {1})
 
     def test_a_rows_sample_by_a_register_tree_goes_and_one_on_a_carriageway_moves_off_it(self):
         road = lambda x, y: "road" if 0 <= y <= 6 else "sidewalk"   # noqa: E731

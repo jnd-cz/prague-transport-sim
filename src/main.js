@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import * as THREE from 'three';
 import { Route } from './route.js';
-import { Terrain, Profile, makeGround, useGroundLookup, rockTunnels, bridgeModel, DtmSurface, chainTunnels } from './terrain.js';
-import { buildWorld, uploadWorld, WORLD_PARTS } from './world.js';
+import { Terrain, Profile, makeGround, useGroundLookup, rockTunnels, bridgeModel, builtWays, DtmSurface, chainTunnels } from './terrain.js';
+import { buildWorld, uploadWorld, worldParts } from './world.js';
 import { buildStreetDetail } from './streets.js';
 import { buildFurniture, loadFurniturePack } from './furniture.js';
 import { groundStyles } from './groundDraw.js';
 import { fetchGround, fetchGroundTiles, GroundTiles, windowPoints } from './groundFile.js';
 import { fetchFar } from './farGround.js';
+import { TileObjects } from './tileObjects.js';
+import { wireFromFile } from './wire.js';
 import { Landmarks } from './landmarks.js';
 import { fetchLandmarks } from './cityLandmarks.js';
 import { Tram } from './tram.js';
 import { fmtTime, fmtDev } from './game.js';
-import { Hud } from './hud.js';
+import { Hud, showTrip } from './hud.js';
 import { TramAudio } from './audio.js';
 import { makeT3, placeConsist, poseT3, setConsistLine, loadVehicle, pickVehicle, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { loadRegistry, fileUrl, soundsFor } from './vehicles.js';
@@ -35,7 +37,10 @@ import { Gamepad } from './gamepad.js';
 import { runStreetBot, showBotPanel } from './streetbot.js';
 import { t, getLang, setLang, applyStatic, onLangChange, setLine } from './i18n.js';
 import { cardsFor, readRuns, pragueToday } from './runCards.js';
-import { canKeep, keepTimetable, listTimetables, readTimetable, removeTimetable, timetableFor, daysOf } from './timetables.js';
+import { canKeep, keepTimetable, listTimetables, removeTimetable, dayTimetable, daysOf, archiveVersions, timetableBuffer,
+  timetablePool, layoutsFor, newestFirst } from './timetables.js';
+import { runUrl, runEnds, forward } from './cityRun.js';
+import { Ways } from './cityRuns.js';
 import { tripRows, pickRows, whereDriven, hereIndex, stopNames, hm } from './runPicker.js';
 import { feedDays } from './gtfsRuns.js';
 import { Loader } from './loading.js';
@@ -81,9 +86,17 @@ if (params.get('line') === CITY) {
 let lineId = params.get('line');
 try { lineId = lineId || localStorage.getItem('tram.line'); } catch { /* storage unavailable */ }
 if (!lineId || (lines.length && !lines.some((l) => l.line === lineId))) lineId = lines[0]?.line || '22';
+// The city's tiles by default (#1145): their ground, and the objects on it as the window holds them, not built from
+// the line's files at the start. `?ground=line`: the line's own world as before; `?objects=line`: the line's own
+// objects on the tiles' ground (the checks compare them). (src/lineFiles.js reads the same two.)
+if (!params.has('ground')) params.set('ground', 'tiles');
+if (params.get('ground') === 'tiles' && !params.has('objects')) params.set('objects', 'tiles');
 // every file of the line at once (the optional ones may be missing); the T3 model alongside
 const tiled = params.get('ground') === 'tiles'; // (the ground from the city's tile files, src/groundFile.js fetchGroundTiles)
-for (const f of ['json', 'geo.json', 'bld.bin', 'dtm.json', 'signals.json', 'features.json', 'ground.json', ...(tiled ? [] : ['ground.bin'])]) load.prefetch(`data/line${lineId}.${f}`);
+const tileObjects = tiled && params.get('objects') === 'tiles';
+// (with the tiles' objects the line's Geoportál files are read only where the build's wire file is an older one: src/lineFiles.js)
+for (const f of ['json', ...(tileObjects ? [] : ['geo.json', 'bld.bin', 'features.json']), 'dtm.json', 'signals.json', 'ground.json', ...(tiled ? [] : ['ground.bin'])]) load.prefetch(`data/line${lineId}.${f}`);
+if (tileObjects) { load.prefetch('data/city.wire.json'); load.prefetch('data/city.bridgeways.json'); }
 if (tiled) load.prefetch('data/tiles.json');
 load.prefetch('data/city.graph.json'); // (the city's track graph the trams run on, src/lineFiles.js, #32)
 load.prefetch('data/city.routes.json'); // (the timetable's routes over it, src/routeFile.js)
@@ -107,7 +120,8 @@ const SALOON = 'assets/passengers/t3-saloon.json';
 load.prefetch(SALOON);
 // (weights: the steps' usual milliseconds on line 17, measured with WORLD_PARTS' (src/world.js, #707: 2000, 500, 1500 and
 // 300 before); the bar shares them with the downloads by time)
-load.plan([['terrain', 850], ['profile', 40], ['world', WORLD_PARTS.reduce((a, p) => a + p[1], 0)], ['gpu', 300], ['tram', 120]]);
+const PARTS = worldParts(tileObjects); // (the world's parts and their weights, the tiles' where they draw the objects)
+load.plan([['terrain', 850], ['profile', 40], ['world', PARTS.reduce((a, p) => a + p[1], 0)], ['gpu', 300], ['tram', 120]]);
 const { data, built, lineBuild } = await loadLine(load, lineId, params); // (the line's files: src/lineFiles.js)
 const saloon = await (await load.get(SALOON)).json();
 // wait for the rest before the build steps, which block the page
@@ -161,7 +175,10 @@ const ground = makeGround(route, terrain, profile, dtm);
 useGroundLookup(ground, groundLookup); // (src/terrain.js)
 ground.tiles = groundTiles;
 ground.styles = styles;
-ground.model = bridgeModel(data.geo); // the Mosty 3D decks anywhere (bridge ways off the route)
+// the Mosty 3D decks anywhere (bridge ways off the route); with the tiles' models the decks the build found on them
+ground.model = data.bridgeWays ? builtWays(data.bridgeWays) : bridgeModel(data.geo);
+if (data.wire) ground.wire = wireFromFile(data.wire, data.tracks); // (the build's wire: no bridge model read for it, #1145)
+window.lineStart = { wireFromFile: !!ground.wire?.fromFile, geo: !!data.geo, builtWays: !!ground.model?.fromBuild, features: !!data.features }; // (tools/test_line_tile_objects.py)
 ground.rock = rockTunnels(terrain, route, profile); // our tunnels through rock
 route.ground = ground;
 
@@ -234,7 +251,7 @@ window.addEventListener('resize', resize);
 resize();
 
 // ------------------------------------------------------------------ weather and the view
-let world = null, landmarks = null;
+let world = null, landmarks = null, objects = null; // (objects: what the tiles draw, src/tileObjects.js)
 // the sky, the light, the rain and the snow (src/weather.js)
 const weather = new Sky({ scene, camera, sky, sun, hemi });
 const view = makeView(); // (the cab's or the outside view, where the head is turned, the zoom: src/cameras.js)
@@ -243,14 +260,30 @@ const view = makeView(); // (the cab's or the outside view, where the head is tu
 // The world is built once (in the loading step 'world'); the weather only sets the sky, the light, the
 // precipitation and the materials' state (src/weather.js): instant, so it could change during a shift.
 async function buildCity() {
-  await load.parts(WORLD_PARTS);
-  if (data.features) loadFurniturePack();
-  world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part));
+  await load.parts(PARTS);
+  if (data.features || tileObjects) loadFurniturePack(); // (the tiles draw the furniture too, #1145)
+  // (what the tiles of this build hold in the line's place: the bridge models where the build cut them for the tiles,
+  // the zebras' paint and the survey's decks where the index names their layers; the street detail, furniture, shelters
+  // and the overhead line over the tracks where the city's placement has the supports, the line's feature layer not
+  // read, #1145; the tunnels stay the line's, #1152)
+  const L = tileObjects ? groundFile.index.layers : {};
+  const placed = tileObjects && !data.features && data.citySupports && L.features && L.tracks;
+  const fromTiles = tileObjects && new Set(['buildings', ...(L.buildings?.bridges === 1 ? ['bridges'] : []), ...['zebras', 'decks'].filter((l) => l in L),
+    ...(placed ? ['features', 'overhead'] : [])]);
+  world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part), { tileObjects: fromTiles });
+  window.lineStart.spans = route.catenary?.length ?? 0; // (the spans the game hangs its signs from: tools/test_line_tile_objects.py)
+  if (tileObjects) {
+    const layers = ['buildings', 'trees', ...['zebras', 'decks'].filter((l) => fromTiles.has(l)), ...(placed ? ['features', 'tracks'] : [])];
+    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers, lookup: groundTiles.lookup, rails: false, near: world.userData.near });
+    const setWeather = world.userData.setWeather;
+    world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };
+  }
   // (the ground's window before the first frame round the stop the menu shows first (fillTrips), where its preview's
   // camera stands, and the route ahead of it, #30, #711; the 'gpu' step uploads its tiles with the world)
   const t0 = performance.now(), s0 = data.stops[0].s + 6;
   await groundTiles.settle(windowPoints(previewSpot(route, s0), route, s0), groundTiles.reach(scene.fog.far), null, scene.fog.far);
   window.groundTimes = { ...groundTiles.times, window: Math.round(performance.now() - t0) }; // (the workers' ms, summed; the window's wait)
+  if (objects && (params.has('bot') || params.has('keepgeo'))) await objects.whole(); // (the checks read the whole line)
   if (data.features) world.add(buildStreetDetail(data, ground, world.userData.near));
   // (IPR's benches, bins, bicycle stands and bollards on the layer's records, #889: its pack fetched while the world builds)
   if (data.features) world.add(await buildFurniture(data, ground, world.userData.near));
@@ -356,11 +389,15 @@ if (!['localhost', '127.0.0.1'].includes(location.hostname)) fetch('version.json
 $('line').textContent = data.line;
 $('menuLine').textContent = data.line;
 const selLine = $('selLine');
+// (the built lines as legacy, under the free ride: the user, 2026-12-10, #1185)
+const legacyLines = document.createElement('optgroup');
+legacyLines.label = t('menu.legacyLines');
 for (const l of lines.length ? lines : [{ line: data.line, from: data.stops[0].name, to: data.stops[data.stops.length - 1].name }]) {
   // a run that changes its number on the way: "9 → 10: Sídliště Řepy → Sídliště Řepy (via …)"
   const label = l.then ? `${l.line} → ${l.then}: ${l.from} → ${l.to} (${l.via})` : `${l.line}: ${l.from} → ${l.to}`;
-  selLine.add(new Option(label, l.line));
+  legacyLines.append(new Option(label, l.line));
 }
+selLine.append(legacyLines);
 selLine.value = data.line;
 // "Free ride" first in the list (#1146, src/freeMenu.js): its own form in the Drive tab; Start opens the ride
 const freeMenu = initFreeMenu({ selLine, graph: data.trackGraph || null });
@@ -376,7 +413,7 @@ $('optLang').value = getLang();
 $('optLang').addEventListener('change', () => setLang($('optLang').value));
 initHelp();
 initPackages({ onChange: () => vehicleMenu.refresh() });
-onLangChange(() => { menuTexts(); vehicleMenu.refresh(); const v = selTrip.value; fillTrips(); selTrip.value = v; touch.labels(); });
+onLangChange(() => { legacyLines.label = t('menu.legacyLines'); menuTexts(); vehicleMenu.refresh(); const v = selTrip.value; fillTrips(); selTrip.value = v; touch.labels(); });
 // on-screen controls on a phone or tablet (src/touch.js): buttons that send the keys
 const touch = new TouchControls({ deadman: () => game?.opts.deadman, sheet: () => hud.panel.toggleSheet() });
 // a gamepad (src/gamepad.js): its buttons and triggers send the keys too
@@ -446,44 +483,49 @@ function listGtfs(kept) {
   }
 }
 // (the day the cards and the run picker show: today, or the one picked in the picker; `day`: its read)
-let wantDay = null, day = null, dayRows = [], pickShown = [], keptNow = [];
+let wantDay = null, day = null, dayRows = [], pickShown = [], keptNow = [], archive = null, dayMarks = '';
 async function applyCards() {
   const kept = keptNow = [...await listTimetables().catch(() => []), ...session];
+  archive ??= await archiveVersions(); // (the host's timetable archive, #1201: [] offline or without one)
   listGtfs(kept);
-  const all = gameTimetable ? [...kept, gameTimetable] : kept;
-  const today = pragueToday();
-  let date = wantDay ?? today, pick = timetableFor(all, date);
-  if (!pick) {
-    pick = gameTimetable ?? kept[0] ?? null;
-    date = pick && isoDay(pick.start);
-  }
-  fillDays(all, date);
+  const { pick, date, archived } = dayTimetable(kept, gameTimetable, wantDay ?? pragueToday(), archive);
+  fillDays(timetablePool(kept, gameTimetable, archive), date);
   if (!pick) { data.runs = undefined; day = null; renderPick(); gtfsMsg = ['data.gtfsAbout', {}]; showGtfs(); return; }
   gtfsMsg = ['data.gtfsBusy', {}];
   showGtfs();
   try {
-    const buffer = pick === gameTimetable ? pick.buffer.slice(0) : pick.blob ? await pick.blob.arrayBuffer() : await readTimetable(pick.name);
-    const got = await readRuns(buffer, { ...truth.vehicleRuns, track: depotTrack }, date, { calls: true });
+    const buffer = await timetableBuffer(pick, gameTimetable);
+    const layouts = date ? await layoutsFor(date, archive, kept) : [];
+    const got = await readRuns(buffer, { ...truth.vehicleRuns, track: depotTrack }, date, { calls: true, layouts });
+    // (the marks of a day not wholly the newest timetable's own, #1201: older times, a borrowed run order)
+    const lay = got.layout && layouts.find((l) => l.name === got.layout);
+    dayMarks = (archived ? t('data.gtfsArchived', { date: isoDay(pick.start) }) : '') +
+      (lay ? t('data.gtfsOrder', { date: isoDay(lay.start) }) : '');
     day = got;
     dayRows = tripRows(got);
+    endsOf = await cityEnds(got);
     fillPickLists();
     renderPick();
     const cards = cardsFor(got.trips, got.runs, data.line, data.stops[0].name, data.timetable);
     data.runs = cards.map((c) => (c ? { depot: c.depot, run: c.run } : undefined));
-    window.runCards = { date: got.date, from: pick.name ?? 'game', runs: got.runs, cards }; // (the console and tests)
+    window.runCards = { date: got.date, from: pick.name ?? 'game', runs: got.runs, cards, archived, layout: got.layout }; // (the console and tests)
     gtfsMsg = ['data.gtfsDone', { date: got.date, from: pick === gameTimetable ? t('data.gtfsGame') : span(pick),
-      runs: got.runs.length, found: cards.filter(Boolean).length, trips: data.timetable.length, s: (got.ms / 1000).toFixed(1) }];
+      runs: got.runs.length, found: cards.filter(Boolean).length, trips: data.timetable.length, s: (got.ms / 1000).toFixed(1),
+      marks: dayMarks }];
   } catch (e) {
     gtfsMsg = ['data.gtfsFail', { err: String(e?.message || e) }];
   }
   showGtfs();
 }
 // The run picker (#985 step 3, src/runPicker.js): the day's trips by line and run, by time or by stop, each with where
-// it is driven; one of this line's sets the start stop and trip, one of another built line opens its world.
+// it is driven; one of this line's sets the start stop and trip, one of another built line opens its world, one the
+// city's graph covers opens the city's page on it (src/cityRun.js; the day's timetable picked there as here).
 function fillDays(all, date) {
   const sel = $('pickDay');
   sel.replaceChildren();
-  for (const d of daysOf(all).keys()) sel.add(new Option(d, d));
+  // (a day read from an older timetable than the newest known is marked as the archive's, #1201)
+  const newest = [...all].sort(newestFirst)[0];
+  for (const [d, tt] of daysOf(all)) sel.add(new Option(tt !== newest ? `${d} ${t('pick.archive')}` : d, d));
   sel.value = date ?? '';
 }
 function fillPickLists() {
@@ -506,16 +548,36 @@ function offDrawn(shape) {
   }
   return offDrawnOf.get(shape);
 }
+// Where each trip's run ends for the player on the city's page (src/cityRun.js runEnds: a turn with no way forward for a
+// one-ended car, a track's end for two-way trams): Map(trip id -> the stop), empty without the city's files
+let endsOf = new Map(), speedsDir = null;
+async function cityEnds(got) {
+  if (!data.trackGraph || !data.routeFile) return new Map();
+  try {
+    if (!speedsDir) {
+      const sp = await (await fetch('data/city.speeds.json')).json();
+      if (sp.graph !== data.trackGraph.build) throw new Error(`data/city.speeds.json is of graph build ${sp.graph}`);
+      speedsDir = sp.dir;
+    }
+    return runEnds(got, data.routeFile.byShape, forward(Ways, data.trackGraph, speedsDir));
+  } catch (e) { console.warn('the runs\' ends not found: the picker warns of none', e); return new Map(); }
+}
+// null where the city's graph covers a shape's route (data/city.routes.json), else why not
+function onGraph(shape) {
+  if (!data.routeFile) return 'no data/city.routes.json';
+  const r = data.routeFile.route(shape);
+  return !r ? `no route of shape ${shape} in data/city.routes.json` : r.status === 'covered' ? null : `the route of shape ${shape}: ${r.status}`;
+}
 function renderPick() {
   const box = $('pickList'), mode = $('pickMode').value;
   $('pickStopBox').hidden = mode !== 'stop';
   box.replaceChildren();
   if (!day) { $('pickNote').textContent = t('pick.none'); pickShown = []; return; }
   const rows = pickRows(dayRows, day, { mode, line: $('pickLine').value, stop: $('pickStop').value.trim() });
-  const here = hereIndex(data.line, data.stops[0].name, data.timetable), count = { here: 0, other: 0, not: 0 };
+  const here = hereIndex(data.line, data.stops[0].name, data.timetable), count = { here: 0, other: 0, city: 0, not: 0 };
   const where = rows.map((r) => {
-    const w = whereDriven(r, here, lines, offDrawn);
-    count[w.here !== undefined ? 'here' : w.line ? 'other' : 'not']++;
+    const w = whereDriven(r, here, lines, offDrawn, onGraph);
+    count[w.here !== undefined ? 'here' : w.line ? 'other' : w.city ? 'city' : 'not']++;
     return w;
   });
   pickShown = rows.slice(0, 500).map((r, n) => ({ r, w: where[n] }));
@@ -525,14 +587,17 @@ function renderPick() {
     const text = mode === 'line'
       ? `${run.padEnd(6)} ${time} ${r.line.padStart(3)} ${r.from} → ${r.to}`
       : `${time} ${r.line.padStart(3)} ${run.padEnd(6)} ${r.from} → ${r.to}`;
-    const why = w.here !== undefined ? '' : w.line ? ` — ${t('pick.otherLine', { line: w.line })}` : ` — ${t(w.why ? 'pick.offTrack' : 'pick.notBuilt')}`;
+    const end = w.city ? endsOf.get(r.id) : null;
+    const why = w.here !== undefined ? '' : w.line ? ` — ${t('pick.otherLine', { line: w.line })}`
+      : w.city ? ` — ${t('pick.city')}${end ? ` ⚠ ${t('pick.endsAt', { at: end })}` : ''}` : ` — ${t(w.why ? 'pick.offTrack' : 'pick.notBuilt')}`;
     const o = new Option(text + why, n);
-    if (w.why) o.title = w.why; // (where its route leaves the drawn one, src/routeFile.js)
+    if (w.why) o.title = w.why; // (where its route leaves the drawn one or the graph does not cover it, src/routeFile.js)
+    if (end) o.title = t('run.stubEnd', { at: end }); // (a track's end the one-ended car cannot turn at)
     o.disabled = !!w.not;
     box.add(o);
   }
   $('pickNote').textContent = t('pick.note', { n: rows.length, ...count,
-    more: rows.length > pickShown.length ? t('pick.more', { shown: pickShown.length }) : '' });
+    more: rows.length > pickShown.length ? t('pick.more', { shown: pickShown.length }) : '' }) + dayMarks;
 }
 for (const id of ['pickMode', 'pickLine']) $(id).addEventListener('change', renderPick);
 $('pickStop').addEventListener('change', renderPick);
@@ -549,7 +614,7 @@ $('pickList').addEventListener('change', () => {
   } else if (x.w.line) {
     try { localStorage.setItem('tram.line', x.w.line); } catch { /* storage unavailable */ }
     location.search = `?line=${encodeURIComponent(x.w.line)}&dep=${x.r.dep}${stop ? `&from=${encodeURIComponent(stop)}` : ''}`;
-  }
+  } else if (x.w.city) location.search = runUrl(x.r.id, day.date);
 });
 showGtfs();
 onLangChange(() => { showGtfs(); listGtfs(keptNow); if (day) fillPickLists(); renderPick(); });
@@ -644,7 +709,12 @@ async function start(extra = {}, o = menuOpts()) {
   pilot = run.pilot;
   perfLog.reset({ line: data.line, model: tramModel.userData.vehicle, cars, weather: o.weather, controls: tram.eq.mode, autopilot: o.autopilot });
   // the line number shown on the tram, the top bar and in messages follows the run
-  const showLine = (l) => { $('line').textContent = l; setLine(l); setConsistLine(tramModel, l, game.destination, runNumber(game.opts.tripIndex)); };
+  // (the line, and beside it the direction and the run where the timetable gives one: src/hud.js showTrip)
+  const showLine = (l) => {
+    $('line').textContent = l; setLine(l); setConsistLine(tramModel, l, game.destination, runNumber(game.opts.tripIndex));
+    const r = data.runs?.[game.opts.tripIndex];
+    showTrip(game.destination, r ? `${data.line}/${r.run}` : null); // (the run is its group's: 9 going on as 10 is 9's)
+  };
   showLine(game.line);
   game.onLineChange = showLine;
   debugOverlay.reset();
@@ -958,6 +1028,8 @@ function frame(now) {
   }
   if (review) review.update(dt);
   if (world) groundTiles.tick(now, camera, route, previewS ?? tram.s, scene.fog.far);
+  // (what stands on the tiles to the fog's end round the camera, as the line's own world stood)
+  objects?.tick(now, [camera.position.x, -camera.position.z], scene.fog.far);
   // (headless, once a second: every frame, the city drawn in software WebGL took most of a check's CPU,
   // about 9 cores for one page; nothing the checks read depends on drawing, #104)
   const lazy = idle();

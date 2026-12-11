@@ -1,6 +1,7 @@
 {
  "note": "Facts from the user and from sources, each citing where it came from: what checks score the game against and what the build obeys. Add facts here, not special cases in code. Every section has a reader, or says in `readers` that it is reference only (AGENTS.md, #224).",
  "readers": {
+  "measuredClearances": "tools/edge_wire.py: a structure's underside over the rails where it was measured; the bridge model's underside there comes up to it, and the contact wire hangs under it (tools/wire.py Ceilings.lift, measured_at; #1059). tools/tile_objects.py not_crossed: a place's `notOver` tracks, which the cut model does not stand over (tools/tile_bridges.py 3a, #1145)",
   "tunnels": "tools/tile_tunnels.py facts_of: a tunnel's shape and name over the rule, a mouth's opening where the survey has none (opened); tools/ground_mesh.py tubes_of reads the same (#1152)",
   "vehicleRuns": "tools/vehicle_runs.py: the depots and their card digits, the lines a depot alone serves, the shared run sequences, and the observed run numbers that map the feed's order of runs onto real numbers and check the depots inferred (#985); tools/stop_depots.py: where the depots stand (their stops), src/gtfsRuns.js: the same in the page",
   "platformsBothWays": "tools/city_platforms.py: the platforms that get the other direction's stop point (tools/stop_points.py); a place on no platform is reported",
@@ -10607,7 +10608,7 @@
   ]
  },
  "vehicleRuns": {
-  "note": "Vehicle runs from the PID GTFS (#985): the depots a run leaves and enters, the card's digit for each, the lines sharing one run sequence, and run numbers observed in service, which map the feed's order of runs onto the real numbers where these have gaps. `observed` is an example for the timetable of autumn 2026 (the user, #985, 2026-12-02); the real-time feed will replace it.",
+  "note": "Vehicle runs from the PID GTFS (#985): the depots a run leaves and enters, the card's digit for each, the lines sharing one run sequence, and run numbers observed in service, which map the feed's order of runs onto the real numbers where these have gaps. `observed` is an example for the timetable of autumn 2026 (the user, #985, 2026-12-02); the real-time feed will replace it. A group may have a list per timetable (`timetable`: the weekday's lists have none, the weekend's say so, #1200): the one with as many runs as the feed's group applies, else the runs are numbered by order.",
   "depots": [
    {
     "name": "Hloubětín",
@@ -10848,6 +10849,118 @@
      "8": "Hloubětín",
      "9": "Hloubětín",
      "10": "Hloubětín"
+    }
+   },
+   {
+    "group": "11",
+    "timetable": "weekend",
+    "source": "the weekend timetable (Saturday and Sunday, the same 5630 trips in the feeds of 2026-12-05 and 2026-12-06): each run's number as GTFS realtime reported it for every trip of Sunday 2026-12-06 from 15:24 (an extract of 72 h given by the user), the same as tram.mobilnitabla.cz showed at 19 readings on Saturday 2026-12-05 (04:45-23:30), which give the depots (#1200, #985). Only groups whose weekend numbers are not their order in the file; every run of the group, its night runs too.",
+    "runs": {
+     "1": "Strašnice",
+     "2": "Pankrác",
+     "3": "Strašnice",
+     "4": "Strašnice",
+     "5": "Pankrác",
+     "6": "Pankrác",
+     "7": "Pankrác",
+     "8": "Pankrác",
+     "9": "Pankrác",
+     "33": "Strašnice"
+    }
+   },
+   {
+    "group": "12",
+    "timetable": "weekend",
+    "source": "the weekend timetable (Saturday and Sunday, the same 5630 trips in the feeds of 2026-12-05 and 2026-12-06): each run's number as GTFS realtime reported it for every trip of Sunday 2026-12-06 from 15:24 (an extract of 72 h given by the user), the same as tram.mobilnitabla.cz showed at 19 readings on Saturday 2026-12-05 (04:45-23:30), which give the depots (#1200, #985). Only groups whose weekend numbers are not their order in the file; every run of the group, its night runs too.",
+    "runs": {
+     "1": "Motol",
+     "2": "Hloubětín",
+     "3": "Hloubětín",
+     "4": "Hloubětín",
+     "5": "Hloubětín",
+     "6": "Hloubětín",
+     "7": "Motol",
+     "8": "Hloubětín",
+     "9": "Pankrác",
+     "10": "Pankrác",
+     "11": "Motol",
+     "12": "Hloubětín",
+     "13": "Motol",
+     "14": "Hloubětín",
+     "31": "Pankrác"
+    }
+   },
+   {
+    "group": "17",
+    "timetable": "weekend",
+    "source": "the weekend timetable (Saturday and Sunday, the same 5630 trips in the feeds of 2026-12-05 and 2026-12-06): each run's number as GTFS realtime reported it for every trip of Sunday 2026-12-06 from 15:24 (an extract of 72 h given by the user), the same as tram.mobilnitabla.cz showed at 19 readings on Saturday 2026-12-05 (04:45-23:30), which give the depots (#1200, #985). Only groups whose weekend numbers are not their order in the file; every run of the group, its night runs too.",
+    "runs": {
+     "1": "Pankrác",
+     "2": "Pankrác",
+     "3": "Pankrác",
+     "4": "Hloubětín",
+     "5": "Pankrác",
+     "6": "Pankrác",
+     "7": "Hloubětín",
+     "8": "Hloubětín",
+     "9": "Hloubětín",
+     "10": "Hloubětín",
+     "11": "Hloubětín",
+     "12": "Hloubětín",
+     "13": "Hloubětín",
+     "14": "Hloubětín",
+     "21": "Pankrác",
+     "22": "Kobylisy",
+     "23": "Pankrác",
+     "24": "Kobylisy",
+     "25": "Kobylisy",
+     "26": "Kobylisy",
+     "27": "Pankrác",
+     "28": "Kobylisy",
+     "29": "Pankrác",
+     "30": "Kobylisy",
+     "31": "Pankrác",
+     "32": "Kobylisy"
+    }
+   },
+   {
+    "group": "20",
+    "timetable": "weekend",
+    "source": "the weekend timetable (Saturday and Sunday, the same 5630 trips in the feeds of 2026-12-05 and 2026-12-06): each run's number as GTFS realtime reported it for every trip of Sunday 2026-12-06 from 15:24 (an extract of 72 h given by the user), the same as tram.mobilnitabla.cz showed at 19 readings on Saturday 2026-12-05 (04:45-23:30), which give the depots (#1200, #985). Only groups whose weekend numbers are not their order in the file; every run of the group, its night runs too.",
+    "runs": {
+     "1": "Vokovice",
+     "2": "Pankrác",
+     "3": "Vokovice",
+     "4": "Vokovice",
+     "5": "Vokovice",
+     "6": "Vokovice",
+     "7": "Pankrác",
+     "8": "Vokovice",
+     "9": "Pankrác",
+     "10": "Pankrác",
+     "12": "Vokovice",
+     "13": "Pankrác",
+     "14": "Vokovice",
+     "33": "Pankrác"
+    }
+   },
+   {
+    "group": "21",
+    "timetable": "weekend",
+    "source": "the weekend timetable (Saturday and Sunday, the same 5630 trips in the feeds of 2026-12-05 and 2026-12-06): each run's number as GTFS realtime reported it for every trip of Sunday 2026-12-06 from 15:24 (an extract of 72 h given by the user), the same as tram.mobilnitabla.cz showed at 19 readings on Saturday 2026-12-05 (04:45-23:30), which give the depots (#1200, #985). Only groups whose weekend numbers are not their order in the file; every run of the group, its night runs too.",
+    "runs": {
+     "1": "Strašnice",
+     "2": "Motol",
+     "3": "Žižkov",
+     "4": "Strašnice",
+     "5": "Motol",
+     "6": "Žižkov",
+     "7": "Motol",
+     "8": "Žižkov",
+     "34": "Strašnice",
+     "35": "Strašnice",
+     "65": "Žižkov",
+     "66": "Žižkov"
     }
    }
   ]
@@ -13241,6 +13354,135 @@
  "tractionPoles": {
   "note": "The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame (tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire.",
   "poles": [
+   {
+    "id": "bridge@-743576,-1043654",
+    "x": -829.63,
+    "y": -569.19,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)"
+   },
+   {
+    "id": "bridge@-743576,-1043654",
+    "x": -828.76,
+    "y": -556.18,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)"
+   },
+   {
+    "id": "bridge@-743576,-1043654",
+    "x": -783.47,
+    "y": -573.36,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)"
+   },
+   {
+    "id": "bridge@-743576,-1043654",
+    "x": -782.83,
+    "y": -560.44,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)"
+   },
+   {
+    "id": "bridge@-743576,-1043654",
+    "x": -741.64,
+    "y": -577.81,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)"
+   },
+   {
+    "id": "bridge@-743576,-1043654",
+    "x": -740.33,
+    "y": -563.88,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)"
+   },
+   {
+    "id": "bridge@-743576,-1043654",
+    "x": -717.63,
+    "y": -581.15,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)",
+    "on": "archive"
+   },
+   {
+    "id": "bridge@-743576,-1043654",
+    "x": -716.44,
+    "y": -565.37,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)",
+    "on": "archive"
+   },
+   {
+    "id": "bridge@-743576,-1043654",
+    "x": -705.72,
+    "y": -584.61,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)"
+   },
+   {
+    "id": "bridge@-743576,-1043654",
+    "x": -703.99,
+    "y": -564.05,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -955.43,
+    "y": -1503.86,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895587890 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -954.91,
+    "y": -1517.55,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895587890 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -922.42,
+    "y": -1503.2,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895587890 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -922.03,
+    "y": -1517.14,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895587890 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -887.62,
+    "y": -1502.98,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895587890 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -887.29,
+    "y": -1516.63,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895587890 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -851.3,
+    "y": -1502.65,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895587890 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -851.1,
+    "y": -1516.08,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895587890 (#1174)"
+   },
    {
     "id": "poles@-735036,-1045754",
     "x": 7574.53,
@@ -18655,6 +18897,17 @@
     "by": "scheme",
     "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
    }
+  ]
+ },
+ "measuredClearances": {
+  "note": "Clearances measured over the tracks, keyed by place: `rail` the structure's underside over the top of rail (m), `kerb` over the kerb or platform beside it where measured, `x`, `y` in the city frame (tools/geo.py) and `reach` (m) the structure's extent round it. `model`: what the bridge model (Mosty 3D) gave there in the build the measurement was compared with. `notOver`: the tracks (DI records) the structure does not cross, over which the model stood: within `reach` the model's part over them goes (tools/tile_bridges.py 3a), `notOverSource` where that was said.",
+  "places": [
+   {"id": "kralovka-footbridge", "what": "the footbridge over Královka's loop, measured from the middle track; a metal structure, its deck thin; the surfaces under it are being rebuilt",
+    "x": -2948.0, "y": 112.0, "reach": 15.0, "rail": 4.15, "kerb": 3.93,
+    "model": {"underside": [3.61, 3.66], "build": "batch N (#1141): the model's lowest points over the rails within 25 m; the place listed as lower than a collector reaches"},
+    "source": "maintainer, laser distance meter, 2026-12-08 (#1059)",
+    "notOver": ["100045786873", "100045787404", "100045790707"],
+    "notOverSource": "maintainer, 2026-12-09 (#1145): no bridge crosses the northernmost track; the model's north landing stood over it, 0.5-5.2 m over its rail, where the orthophoto has the deck end over the middle platform and the stairs land on the islands (#732, 2026-12-09)"}
   ]
  },
  "singleCars": {

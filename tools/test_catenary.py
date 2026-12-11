@@ -7,6 +7,7 @@ On a made-up straight line running east (the route's left is north): a pole at t
 rosette on a facade at the kerb or just behind the sidewalk, a pole at a retaining wall's foot, a pole on a bridge's
 parapet, a bracket arm in place of a long span, the spans' spacing by the curve's radius, and the records.
 """
+import math
 import os
 import sys
 import unittest
@@ -176,10 +177,105 @@ class City(unittest.TestCase):
         on = sorted(o["span"] for o in recs if o["lat"] == C.BRIDGE_LAT)
         self.assertEqual(on, [17, 17, 42, 42, 67, 67])  # (the run's 133, 158 and 183 m; within 4 m of the bridge's ends counts)
 
+    def test_a_run_passing_a_place_twice_hangs_its_second_pass_from_the_first(self):
+        # (#1174, Barrandov's line: up one track and back down the other round a loop, one run. Edge 0 out along y 0 to
+        # x 200 and round a loop of 10 m to x 180, y -20; edge 1 on from there, 23 degrees off, to y -3 by x 140 and along
+        # it to x 0: the way back hangs from the poles of the way out, their spans over its track too (cross), and no
+        # two poles stand within 3 m of each other; they stood 1-2 m apart)
+        out = [(x, 0) for x in range(0, 201, 10)]
+        out += [(200 + 10 * math.sin(a / 8 * math.pi), -10 + 10 * math.cos(a / 8 * math.pi)) for a in range(1, 9)] + [(180, -20)]
+        back = [(180, -20), (140, -3)] + [(x, -3) for x in range(130, -1, -10)]
+        g = graph((0, 1, out), (1, 2, back))
+        self.assertEqual(len(C.runs([0, 1], [1, 2], [out, back])), 1)
+        recs = C.city_records(g, flat(g), [])
+        poles = [o for o in recs if o["kind"] == "catenary_pole" and 10 < o["x"] < 125]
+        close = [(a["id"], b["id"]) for i, a in enumerate(poles) for b in poles[i + 1:] if math.hypot(a["x"] - b["x"], a["y"] - b["y"]) < 3]
+        self.assertEqual(close, [])
+        self.assertEqual({o["edge"] for o in poles}, {0})
+        self.assertTrue(all(any(q[0] == 1 for q in o.get("also") or ()) for o in poles))
+        # a surveyed pole by the way back, 6 m from the way out: both passes meet it, it holds both tracks by its arm
+        # and the rule stands no pole of its own within 3 m of it (the way out saw none and stood one 1-2 m beside it;
+        # the way back's station was dropped and the real pole was in no record: 258 of them in the city, #1174)
+        recs = C.city_records(g, flat(g), [], survey=sv((60, -6, False, "ti:9")))
+        (real,) = [o for o in recs if o["source"] == "dtm-ti-wms"]
+        self.assertEqual((real["id"], real["edge"], [q[0] for q in real["also"]]), ("catenary_pole:ti:9", 0, [1]))
+        near = [o["id"] for o in recs if o is not real and o["kind"] == "catenary_pole" and math.hypot(o["x"] - 60, o["y"] + 6) < 3]
+        self.assertEqual(near, [])
+
+    def test_on_a_bridge_the_rules_pole_stands_at_the_decks_edge(self):
+        # (#1174: a deck from y -5 to y 7 over x 100-200, the track on y 0; without the deck, BRIDGE_LAT from the track)
+        g = graph((0, 1, [(0, 0), (100, 0)]), (2, 1, [(200, 0), (100, 0)]))
+        deck = C.Decks.of([{"l": 1, "c": "deck", "r": [[100, -5, 0], [200, -5, 0], [200, 7, 0], [100, 7, 0]]},
+                           {"l": 0, "c": "road", "r": [[0, -20, 0], [300, -20, 0], [300, 20, 0], [0, 20, 0]]}])
+        recs = C.city_records(g, flat(g), [], spans=[[], [[20, 70]]], decks=deck)
+        lats = sorted({(o["side"], o["lat"]) for o in recs if o["edge"] == 1 and 20 <= o["span"] <= 70})
+        # (edge 1 runs west: its left is y < 0; the last 0.2 m step on the deck from 2.3 m, 4.9 and 6.9 m, less EDGE_IN)
+        self.assertEqual(lats, [(-1, 6.6), (1, 4.6)])
+        self.assertTrue(all(-5 < o["y"] < 7 for o in recs if o["edge"] == 1 and 20 <= o["span"] <= 70))
+
+    def test_a_bridges_lamp_posts_carry_the_wire_where_no_pole_of_a_source_stands_near(self):
+        # (#1174: edge 0 along x on y 0, a bridge from 20 to 80 m; a DPP pole at (70, 6))
+        pts = [[(0, 0), (100, 0)]]
+        survey = [(70.0, 6.0, False, {"sid": "ti:1", "source": "dtm-ti-wms"})]
+        lamps = [(40, 8, "on"), (40.5, 8.2, "twin"), (40, 15, "far"), (5, 5, "off the bridge"), (60, 8, "near a pole")]
+        got = C.bridge_lamps(lamps, pts, [[[20, 80]]], survey)
+        self.assertEqual([(q[0], q[1], q[3]["sid"], q[3]["source"]) for q in got], [(40, 8, "on", "dtmpoints:lamp")])
+        self.assertEqual(C.bridge_lamps(lamps, pts, [[]], survey), [])   # (no bridge: no lamp)
+
 
 def sv(*pts):
     """A Survey of (x, y, wall, sid[, label])."""
     return C.Survey([(x, y, w, {"sid": sid, "source": "dtm-ti-wms", **({"label": lab[0]} if lab else {})}) for x, y, w, sid, *lab in pts])
+
+
+class Fold(unittest.TestCase):
+    def test_a_rules_support_beside_another_is_that_one(self):
+        # (a surveyed pole carrying edge 1's span, a rule's 0.3 m off for edge 2's run, a placed one with a rule's 0.8 m
+        # off, two rule's 0.5 m apart, a rule's 1.5 m from the surveyed one, a rosette 0.2 m from a pole)
+        def rec(x, y, source, edge, kind="catenary_pole"):
+            return {"id": f"{kind}:{x},{y}", "kind": kind, "x": x, "y": y, "source": source, "edge": edge, "span": 10.0, "side": 1, "lat": 3.0}
+        recs = [rec(0.3, 0, "rule:placement", 2), rec(0, 0, "dtm-ti-wms", 1), rec(50, 0, "truth", 3), rec(50.8, 0, "rule:placement", 4),
+                rec(100, 0, "rule:placement", 5), rec(100.5, 0, "rule:placement", 6), rec(0, 1.5, "rule:placement", 7),
+                rec(0.2, 0, "dtmpoints", 8, "wall_rosette")]
+        out, n = C.fold(recs)
+        self.assertEqual(n, 3)
+        self.assertEqual([o["edge"] for o in out], [1, 3, 5, 7, 8])
+        self.assertEqual(out[0]["also"], [[2, 10.0, 1, 3.0]])                  # (the rule's span hangs from the surveyed one)
+        self.assertEqual(out[1]["also"], [[4, 10.0, 1, 3.0]])                  # (and from the placed one)
+        self.assertEqual(out[2]["also"], [[6, 10.0, 1, 3.0]])                  # (two rule's: the run's first keeps it)
+        self.assertNotIn("also", out[3])
+
+
+class Cross(unittest.TestCase):
+    def test_a_span_is_every_track_it_passes(self):
+        # (two tracks along x, edge 0 on y 0 and edge 1 on y -3, edge 1 drawn the other way; a span of edge 0 at 10 m
+        # between poles on y 5 and y -8; a lone pole's arm at 40 m from y 5 to 0.8 m past edge 0; a span of edge 0 at 70 m
+        # where edge 1 has its own 0.5 m off, at 29.5 m along it)
+        pts = [[(0, 0), (100, 0)], [(100, -3), (0, -3)]]
+        def rec(x, y, edge, span, side, lat):
+            return {"id": f"p:{x},{y}", "kind": "catenary_pole", "x": x, "y": y, "source": "rule:placement", "edge": edge, "span": span, "side": side, "lat": lat}
+        recs = [rec(10, 5, 0, 10.0, 1, 5.0), rec(10, -8, 0, 10.0, -1, 8.0), rec(40, 5, 0, 40.0, 1, 5.0),
+                rec(70, 5, 0, 70.0, 1, 5.0), rec(70, -8, 0, 70.0, -1, 8.0), rec(70.5, -6, 1, 29.5, 1, 3.0)]
+        self.assertEqual(C.cross(recs, pts), 1)
+        self.assertEqual(recs[0]["also"], [[1, 90.0, -1, 8.0]])     # (edge 1 runs the other way: the y 5 pole on its right)
+        self.assertEqual(recs[1]["also"], [[1, 90.0, 1, 5.0]])
+        self.assertNotIn("also", recs[2])                          # (the arm ends 0.8 m past edge 0: edge 1 is 3 m off)
+        self.assertNotIn("also", recs[3])                          # (edge 1's own span 0.5 m off)
+
+    def test_a_centre_pole_carries_an_arm_over_the_track_on_its_outer_side_too(self):
+        # (#1174, as src/catenary.js since #1138: edge 0 along x on y 0, edge 1 on y 4.2, edge 2 on y 10.5; centre poles
+        # on y 2.1 with an arm over edge 0 at 10 m and at 50 m, where edges 1 and 2 have their own spans; a kerb pole on y -5)
+        # (edge 3 runs over edge 1's first 20 m, as a switch's two ways do past its node: one arm over both)
+        pts = [[(0, 0), (100, 0)], [(0, 4.2), (100, 4.2)], [(0, 10.5), (100, 10.5)], [(0, 4.2), (20, 4.2)]]
+        def rec(x, y, edge, span, side, lat):
+            return {"id": f"p:{x},{y}", "kind": "catenary_pole", "x": x, "y": y, "source": "dtm-ti-wms", "edge": edge, "span": span, "side": side, "lat": lat}
+        recs = [rec(10, 2.1, 0, 10.0, 1, 2.1), rec(50, 2.1, 0, 50.0, 1, 2.1), rec(50.5, 8, 1, 50.5, 1, 3.8), rec(30, -5, 0, 30.0, -1, 5.0),
+                rec(50, 14, 2, 50.0, 1, 3.5)]
+        self.assertEqual(C.outer(recs, pts), 1)
+        (arm,) = recs[0]["also"]                                   # (edge 1 or edge 3, one track; edge 2 is 8.4 m off)
+        self.assertEqual((arm[0] in (1, 3), arm[1:]), (True, [10.0, -1, 2.1]))   # (the pole on the track's right)
+        self.assertNotIn("also", recs[1])                          # (edge 1's own span 0.5 m off)
+        self.assertNotIn("also", recs[3])                          # (a kerb pole: no track on its outer side)
 
 
 class Surveyed(unittest.TestCase):
@@ -204,6 +300,35 @@ class Surveyed(unittest.TestCase):
         sup = C.Rule(line()).supports(survey=sv((100, -1.5, False, "centre"), (150, -0.6, False, "on the axis")))
         self.assertEqual([(round(s), side, a[4]["sid"]) for s, side, a in sup if len(a) == 5], [(100, -1, "centre")])
 
+    def test_on_a_bridge_air_nodes_hang_the_spans_between_poles_far_apart(self):
+        # (#1174, the maintainer's drawing: a bridge from 20 to 200 m over the tracks on y 0 and y -3, poles on both sides
+        # at 50, 90 and 160 m: 40 m, one node; 70 m, two; a third of the way out from the outer track to the poles)
+        r = C.Rule(line(spans=[[20, 200]]))
+        poles = sv(*[(s, y, False, f"{s},{y}") for s in (50, 90, 160) for y in (8, -9)])
+        sup = r.supports(survey=poles, nodes=True)
+        nodes = [(round(s, 1), side, round(a[1], 2), a[4]["ties"]) for s, side, a in sup if len(a) == 5 and a[4].get("ties")]
+        self.assertEqual(nodes, [
+            (70.0, 1, 2.67, [[50, 8], [90, 8]]), (70.0, -1, 5.0, [[50, -9], [90, -9]]),
+            (113.3, 1, 2.67, [[90, 8], [136.67, 2.67]]), (113.3, -1, 5.0, [[90, -9], [136.67, -5.0]]),
+            (136.7, 1, 2.67, [[113.33, 2.67], [160, 8]]), (136.7, -1, 5.0, [[113.33, -5.0], [160, -9]])])
+        self.assertFalse([s for s, _, a in sup if 50 < s < 160 and len(a) == 4])   # (no pole of the rule between them)
+        # (without nodes, and off a bridge, the rule's poles fill the gaps over 1.5 intervals: 40 m one, 70 m two)
+        for rr, kw in ((r, {}), (C.Rule(line()), {"nodes": True})):
+            got = sorted({round(s, 1) for s, _, a in rr.supports(survey=poles, **kw) if 50 < s < 160 and len(a) == 4})
+            self.assertEqual(got, [70.0, 113.3, 136.7])
+        # (centre poles between the tracks on one side, or a side with none: no node, the rule's poles as before)
+        centre = sv(*[(s, y, False, f"{s},{y}") for s in (50, 90) for y in (8, -1.5)])
+        lone = sv(*[(s, 8, False, f"{s}") for s in (50, 90)])
+        for p in (centre, lone):
+            self.assertFalse([s for s, _, a in r.supports(survey=p, nodes=True) if len(a) == 5 and a[4].get("ties")])
+        # (the city's records: an air node is a catenary_node in the air, its wire's ties with it)
+        g = graph((0, 1, [(0, 0), (200, 0)]))
+        recs = C.city_records(g, flat(g), [], spans=[[[20, 200]]], survey=poles)
+        air = sorted((o["span"], o["side"], o["lat"], o["mount"], o["source"]) for o in recs if o["kind"] == "catenary_node")
+        self.assertEqual(air[:2], [(70.0, -1, 3.0, "air", "rule:node"), (70.0, 1, 2.667, "air", "rule:node")])
+        self.assertEqual(len(air), 6)
+        self.assertTrue(all(len(o["ties"]) == 2 for o in recs if o["kind"] == "catenary_node"))
+
     def test_the_rule_fills_a_gap_between_surveyed_spans_evenly(self):
         r = C.Rule(line())
         self.assertEqual(r.fill([50.0, 80.0, 170.0]), [25.0, 102.5, 125.0, 147.5, 195.0])  # (30 m: none; 90 m: three)
@@ -223,6 +348,32 @@ class Surveyed(unittest.TestCase):
         r = C.Rule(line(roads=[{"p": [[0, 0], [200, 0]], "w": 60}]))   # (a carriageway 30 m each way: no anchor across)
         sup = r.supports(survey=sv((100, 12, False, "far")))
         self.assertFalse([s for s, _, _ in sup if round(s) == 100])
+
+    def test_a_far_pole_that_carries_nothing_is_no_mark_for_the_rules_stations(self):
+        # (#1174: as a mark it kept the rule's stations away and left 55 m of track bare here, 47-53 m in the city)
+        r = C.Rule(line())
+        anchor = r.anchor
+        r.anchor = lambda s, side: None if abs(s - 100) < 1 else anchor(s, side)   # (no place across from the far pole)
+        sup = r.supports(survey=sv((50, 6, False, "a"), (100, 12, False, "far"), (130, 6, False, "b")))
+        self.assertEqual([s for s in sorted({round(s, 1) for s, _, _ in sup}) if 50 <= s <= 130], [50.0, 76.7, 103.3, 130.0])
+
+    def test_beside_a_span_a_surveyed_pole_alone_still_holds_the_track_by_its_arm(self):
+        # (#1174: a station another run's span carries, `keep`: the rule adds nothing, a pole within an arm holds the
+        # track, a hook or a far pole does not; all three stay marks, the rule's stations half way between them)
+        r = C.Rule(line())
+        sup = r.supports(keep=lambda s: round(s) not in (60, 100, 140),
+                         survey=sv((60, 6, False, "pole"), (100, 6, True, "hook"), (140, 12, False, "far")))
+        self.assertEqual([(round(s), side, a[4]["sid"]) for s, side, a in sup if len(a) == 5], [(60, 1, "pole")])
+        self.assertEqual(sorted({round(s) for s, _, a in sup if len(a) == 4 and 50 < s < 150}), [80, 120])
+
+    def test_a_run_that_comes_by_twice_meets_the_support_on_both_passes(self):
+        # (#1174: out along y 0 and back along y -3, 203 m further along the run; a there and back within PASS m is
+        # one pass, the support at its nearest point)
+        got = sorted((round(s, 1), round(lat, 1)) for s, lat, _ in sv((100, 5, False, "a")).along(
+            C.Route([[0, 0], [200, 0], [200, -3], [0, -3]]), 22))
+        self.assertEqual(got, [(100.0, 5.0), (303.0, -8.0)])
+        got = [(round(s, 1), round(lat, 1)) for s, lat, _ in sv((10, 5, False, "a")).along(C.Route([[0, 0], [20, 0], [20, -3], [0, -3]]), 22)]
+        self.assertEqual(got, [(10.0, 5.0)])
 
     def test_records_name_the_source(self):
         recs = C.records(line(), (), sv((100, 8, False, "ti:1", "ÚD 5"), (100.5, -8, False, "ti:2")))
