@@ -43,7 +43,7 @@ KINDS = [
                    "tools/test_gtfs_runs_js.py", "tools/vehicle_runs.py", "tools/test_vehicle_runs.py",
                    "tools/tram_feed.py", "tools/test_tram_feed.py", "src/runPicker.js", "tools/test_run_picker.py",
                    "tools/stop_depots.py", "tools/test_stop_depots.py", "src/cityRun.js", "tools/test_run_ride.py",
-                   "src/cityJunctions.js", "tools/test_city_signals.py"),  # (the city's signals, read on a run, #1195)
+                   "src/cityJunctions.js", "tools/test_city_signals.py", "tools/bench/shared_section.js", "tools/bench/shared_section.py"),  # (the city's signals, read on a run, #1195)
      # (the page module against the tool, #985)
      "tools/test_gtfs_runs_js.py (the page's runs and cut = the tools' on the pinned feed, the five lines' cards, the "
      "browser's store, the picker's order), tools/test_vehicle_runs.py, tools/test_tram_feed.py, tools/test_stop_depots.py and "
