@@ -103,6 +103,9 @@ SLIDE_MAX = 6.0    # m: a switch's node moves at most this far back along its th
                    # the way to the through track's next node
 SLIDE_STEP = 0.5   # m between the places tried
 SLIDE_NEAR = 15.0  # m of the branch from its start that must hold MIN_RADIUS with its points in their class
+SLIDE_LEAD = 3.0   # m: the branch's first metres, whose bend is held against DI's own curve
+SLIDE_ON = 8.0     # m of DI's points from their first, whose circle is DI's own curve of the branch
+DI_CURVE = 100.0   # m: a circle of this radius and more is a straight (its sagitta over SLIDE_ON is 8 cm, DI's scatter 2)
 THIN = 0.003       # m: the written points leave out samples a chord passes within this of
 THIN_MAX = 10.0    # m: at most this far apart
 KEEP = 2.5         # m from an edge's ends where every sample is kept
@@ -744,6 +747,18 @@ class Network:
                     cum.append(cum[-1] + math.dist(a, b))
                 reach = min(SLIDE_MAX, cum[-1] / 2)
                 near = int(SLIDE_NEAR / STEP)
+                # DI's own bend where this track's points begin: the circle through the first of them, one SLIDE_ON / 2 on
+                # and one SLIDE_ON on (None: it runs straight there, DI_CURVE and more, or has too few points)
+                mine = [pts_c[i] for i in (range(len(pts_c)) if j == 0 else range(len(pts_c) - 1, -1, -1)) if i != i0 and tol[i] is not None]
+                di_radius = None
+                if len(mine) >= 3:
+                    a = mine[0]
+                    b = next((q for q in mine if math.dist(q, a) >= SLIDE_ON / 2), None)
+                    c = next((q for q in mine if math.dist(q, a) >= SLIDE_ON), None)
+                    area2 = abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) if b and c else 0.0
+                    if area2 > 1e-9:
+                        r = math.dist(a, b) * math.dist(b, c) * math.dist(c, a) / (2 * area2)
+                        di_radius = r if r < DI_CURVE else None
                 t, tried = 0.0, []
                 while t <= reach + 1e-9 and len(back) > 1:
                     s = max(i for i in range(len(back) - 1) if cum[i] <= t + 1e-9)
@@ -762,23 +777,40 @@ class Network:
                     if not tight and not past:
                         sx, sy = [q[0] for q in samples], [q[1] for q in samples]
                         miss = max((nearest(sx, sy, at[i] - 3, at[i] + 3, pts_c[i])[0] for i in near_end), default=0.0)
-                        tried.append((miss, round(min((rad[i] for i in zone), default=math.inf), 1), t, p, u, beyond))
+                        # how the branch bends over its first SLIDE_LEAD m (1/m)
+                        run = samples if j == 0 else samples[::-1]
+                        way = [0.0]
+                        for a, b in zip(run, run[1:]):
+                            way.append(way[-1] + math.dist(a, b))
+
+                        # (a chord's direction is the curve's at the chord's middle)
+                        mid = [((way[k] + way[k + 1]) / 2, math.atan2(run[k + 1][1] - run[k][1], run[k + 1][0] - run[k][0]))
+                               for k in range(len(run) - 1)]
+                        ka = min(range(len(mid)), key=lambda k: abs(mid[k][0] - SLIDE_LEAD))
+                        turn = lambda a, b: (b - a + math.pi) % (2 * math.pi) - math.pi  # noqa: E731
+                        lead = turn(math.atan2(u[1], u[0]), mid[ka][1]) / (mid[ka][0] or 1.0)
+                        tried.append((miss, abs(abs(lead) - 1.0 / di_radius) if di_radius else 0.0, t, p, u, beyond, lead))
                     t += SLIDE_STEP
                 if not tried:
                     return left('no place within reach', reach)
-                # of the places where its points lie as near the curve as anywhere (within TOL where any is), the one
-                # where the curve bends least: there the branch leaves as DI's own curve runs. (The first place that
-                # holds 18 m is tangent near DI's node at 18 m, whatever radius DI drew; past the true place the
-                # curve must bend tighter again to come back onto its points.)
-                good = max(TOL, min(x[0] for x in tried)) + 1e-9
-                _, _, t, p, u, beyond = max((x for x in tried if x[0] <= good), key=lambda x: (x[1], -x[2]))
+                # where DI draws the branch's own curve: of the places where its points lie as near the curve as anywhere
+                # (within TOL where any is), the one from which the branch starts at that curve's radius (DI's curve
+                # continued back onto the through track: 3.0 m back for a curve of 25 m touching 3 m before the node).
+                # Where DI draws it straight from the node: the nearest place that holds 18 m with its points in their
+                # class (the radius of such a switch is not in the data, and the points by DI's corner say least: held
+                # to TOL a straight 12° off went 6 m back). The place where the curve bends least is as far back as
+                # it may go wherever DI has no point near the switch: 8 of 51 switches went 4-6 m, Vysočanská's 5.5 m
+                # for a break of 3.9°.
+                good = max(TOL, min(x[0] for x in tried)) + 1e-9 if di_radius else math.inf
+                _, _, t, p, u, beyond, lead = min((x for x in tried if x[0] <= good), key=lambda x: (round(x[1], 4), x[2]))
                 if t > 0.0:   # (the node on the through track's line: its cut and its direction there)
                     _, sg, tt = nearest(f['px'], f['py'], min(seg, far) - 1, max(seg, far) + 1, p)
                     f['cut'][jj] = (sg, tt)
                     a, b = (f['px'][sg], f['py'][sg]), (f['px'][min(len(f['px']) - 1, sg + 1)], f['py'][min(len(f['py']) - 1, sg + 1)])
                     l = math.dist(a, b) or 1.0
                     node[n]['dirs'][0] = ((b[0] - a[0]) / l, (b[1] - a[1]) / l)
-                slid.setdefault(n, {'m': round(t, 1), 'xy': [round(node[n]['pos'][0], 1), round(node[n]['pos'][1], 1)]})
+                slid.setdefault(n, {'m': round(t, 1), 'xy': [round(node[n]['pos'][0], 1), round(node[n]['pos'][1], 1)],
+                                    'starts_at_m': round(min(999.0, 1 / (abs(lead) or 1e-9))), 'di_curve_m': di_radius and round(di_radius)})
                 unslid.pop(n, None)
                 node[n]['pos'] = pts_c[i0] = p
                 return p, u, beyond
