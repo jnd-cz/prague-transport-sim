@@ -195,6 +195,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `tile_file.py` (-I): A tile's files and the tiles' index (#715 stage D, #31, #1149): what the page fetches as its window reaches a ti… · DATA.md › Publishing
 - `tile_keys.py` (-P -E): A key per tile of the city's ground (#715 C5): what a tile's build read, kept beside the tile, so… · DEVELOPING.md › The city's steps
 - `tile_objects.py` (-P -E): The city's buildings, retaining walls and trees cut to its 500 m tiles, with their heights from the… · DEVELOPING.md › Review mode
+- `tile_platforms.py` (-P -E): The stops' platforms the survey does not draw, as raised strips cut to the city's 500 m tiles (#1058, #3… · DATA.md › Publishing
 - `tile_tracks.py` (-P -E): The city's tracks cut to its 500 m tiles, each point with its top of rail and the rails' lean from t… · DEVELOPING.md › Review mode
 - `tile_trees.py` (-P -E): The city's trees as they are drawn, decided in the build (#31, #715 stage D; the rules of src/trees.j… · DEVELOPING.md › Review mode
 - `tile_tunnels.py` (-P -E): The trams' tunnels for the city's tiles: the tube, the floor and the portal faces (#1059, #31; by rule, #1… · DATA.md › Publishing

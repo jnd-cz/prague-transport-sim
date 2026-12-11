@@ -158,15 +158,20 @@ def drawn(cls, s0, s1):
     return drawn_edge(cls, s0, s1) is not None
 
 
-def drawn_edge(cls, s0, s1):
+PAVED = SURVEYED | {"paved"}   # (read along the platform, paving beside the track is the platform too: drawn_edge)
+
+
+def drawn_edge(cls, s0, s1, classes=SURVEYED):
     """The outer edge, m right of the track, of the platform the survey draws between s0 and s1 (`drawn`): the median
-    of where its area ends past DRAWN_OFF at the places that have it; None where the survey draws none."""
+    of where its area ends past DRAWN_OFF at the places that have it; None where the survey draws none. `classes`:
+    PAVED where a platform, island or sidewalk was not found: the survey draws some platforms as plain paving
+    (Perunova B, a strip 1.3-3.0 m out between the track and the road: maintainer, PR #1221; Lihovar A)."""
     n = max(1, int((s1 - s0) / DRAWN_STEP))
     at = [s0 + (s1 - s0) * (k + 0.5) / n for k in range(n)]
     edges = []
     for s in at:
         lat = DRAWN_OFF
-        while lat < INNER + 6 and cls(s, -lat) in SURVEYED:
+        while lat < INNER + 6 and cls(s, -lat) in classes:
             lat += 0.1
         if lat > DRAWN_OFF:
             edges.append(lat)
@@ -191,7 +196,7 @@ def stop_things(R, survey, target, vienna, P, plat, sign=None, sign_off=None, sh
         surveyed = said == "ground" or cls((osm["s0"] + osm["s1"]) / 2, -(inner + outer) / 2) in SURVEYED
         if not surveyed:
             # (the survey read along the platform: its edge is the survey's there, no further than OSM's)
-            edge = drawn_edge(cls, osm["s0"], osm["s1"])
+            edge = drawn_edge(cls, osm["s0"], osm["s1"]) or drawn_edge(cls, osm["s0"], osm["s1"], PAVED)
             if edge is not None:
                 surveyed, outer = True, min(outer, max(INNER + 1.5, round(edge, 2)))
         if not surveyed:

@@ -90,8 +90,9 @@ class Rules(unittest.TestCase):
         # (OSM's rectangle wider than the survey's platform: its middle, 4.5 m out, lies past it)
         t = things(Bands([(1.4, 3.6, "platform")], rest="green"), plat={**P, "far": 4.5})
         self.assertEqual((t["surveyed"], t["strip"]), (True, None))
-        t = things(Bands([(1.3, 3.0, "paved")]))                  # paving is no platform of the survey's
-        self.assertEqual(t["surveyed"], False)
+        t = things(Bands([(1.3, 3.0, "paved")]))                  # paving along the track is the platform (Perunova B)
+        self.assertEqual((t["surveyed"], t["outer"], t["strip"]), (True, 3.0, None))
+        self.assertEqual(things(Bands([(1.3, 5.0, "cycle")]))["surveyed"], False)
 
     def test_the_maintainers_word_on_a_platform_the_survey_does_not_draw(self):
         self.assertIsNone(things(Bands([]), said="ground")["strip"])               # the ground is the platform

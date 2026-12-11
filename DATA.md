@@ -125,7 +125,7 @@ decision. The index `data/tiles.json` holds every tile's box, the bytes and dige
 `objects`) and each layer's own bytes, digest and count. A rebuild of every line writes the
 ground's (`city_ground.py --city --build --changed --publish`), then the layers on that ground (`tile_objects.py`:
 the buildings, trees and retaining walls, each object in the tile of its middle, its heights from the build;
-`tile_tracks.py`, `tile_features.py`, `tile_zebras.py`, `tile_tunnels.py`, `tile_decks.py`). A layer's step writes
+`tile_tracks.py`, `tile_features.py`, `tile_zebras.py`, `tile_tunnels.py`, `tile_decks.py`, `tile_platforms.py`). A layer's step writes
 its files into the build's own folder (`reports/tile-layers/TILE.LAYER.bin`, not published) and ends by packing the
 objects files (`tile_file.pack_objects`): a layer whose digest is the index's comes from that folder, one not built
 in this checkout from the tile's objects file as it stands, and a tile whose file would be the same bytes is not

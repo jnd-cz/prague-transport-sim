@@ -3440,16 +3440,20 @@ Review these when realism matters; most move into the build in M2.
   ways, 4.88 and 4.75 m out), and Královka, whose city stop point lies 20 and 57 m before its signs.
   **Whether the survey draws a stop's platform is read along the platform, not at one point** (maintainer, PR #1221,
   2026-12-11): the page's rule reads the survey at the middle of OSM's rectangle, and of the 23 platforms that found
-  undrawn (the review's 21 cards and two the timetable alone knows) the survey draws 16: a shelter's roof cuts a hole
+  undrawn (the review's 21 cards and two the timetable alone knows) the survey draws 19: a shelter's roof cuts a hole
   in the survey's area at the middle (Výstaviště B, Kolbenova B, Pankrác B, Větrník B), or OSM's rectangle is wider
   than the platform and its middle lies past it (Lotyšská A: the survey's platform 1.4-3.6 m out, the middle 4.5 m;
   Malostranská A). `drawn_edge` reads 2.5 m right of the track every 2 m along it: a platform, an island or a
   sidewalk at half the places is the survey's platform, its outer edge the median of where the area ends, no further
-  than OSM's. 618 of the 634 are drawn by the survey (602 before). **A platform the survey does not draw takes from
+  than OSM's. Where that finds none, paving along the track counts too: the survey draws some platforms as plain
+  paving (Perunova B, a strip 1.3-3.0 m out between the track and the road, as the orthophoto has it; Lihovar A and
+  the timetable's Lihovar). 621 of the 634 are drawn by the survey (602 before). **A platform the survey does not draw takes from
   OSM only its ends along the track** (maintainer, #1058, 2026-12-11: OSM's rectangle is not where the edge stands):
-  across it is the standard strip, 1.5-4.1 m right (`STAND`), and so are the stop's widths and band. Seven are left:
-  Hodkovičky A and B (the survey has the track bed to 3.0 m, then grass), Lihovar A (paving), Perunova B (paving 1.7 m
-  wide), Přístaviště B (a cycle path), and the timetable's Lihovar and Staroměstská. The cards' answers are facts
+  across it is the standard strip, 1.5-4.1 m right (`STAND`), and so are the stop's widths and band. Four are left:
+  Hodkovičky A and B (the survey has the track bed to 3.0 m, then grass), Přístaviště B (a cycle path) and the
+  timetable's Staroměstská (on a bridge: the survey's ground there is water). The tiles draw them: the `platforms`
+  layer of a tile's objects file (`tools/tile_platforms.py`, `src/tileObjects.js`), the page's `platformStrip` run
+  in the build, 259 m over 3 tiles. The cards' answers are facts
   (`data/truth.json` `stopPlatforms`: 20 raised, Laurová B the survey's sidewalk). On the five lines 160 of 173 are
   the same as the page's rules; the four more (Hodkovičky A, Výstaviště B, Průběžná B, Malostranská A) are these.
   **A walk that begins at a stop sees nothing behind it**: a stop's record was measured along the route with the most
