@@ -50,6 +50,14 @@ LAYERS = {
     "URK_CUR_URK_VYVOJZASTAVBY_P": "the built-up area at seven years from 1840 to 2010 (#1097)",
     "HM_CUR_HM_HLUKOCHR_BARIERY_L": "noise walls with their height (#14)",
     "URK_CUR_URK_SS_PREKPROST_L": "fences, noise walls, banks and other barriers to walking, by kind (#14)",
+    # TSK's layers on the same portal (the carriageway's division, #556: tools/carriageway.py reads the first two)
+    "DOP_CUR_DOP_ZPS_USEKY_P": "TSK's parking sections in the paid zones: a polygon per stretch of kerb with its stall count (#556)",
+    "DOP_CUR_DOP_TSK_ULICUSPAKOM_L": "TSK's street sections with their road class, MK I to IV (#556)",
+    "DOP_CUR_DOP_ZPS_ZAS_P": "stalls reserved for deliveries (#556)",
+    "DOP_CUR_DOP_ZPS_SPEC_P": "stalls reserved for special use (#556)",
+    "DOP_CUR_DOP_ZPS_ZTP_SDR_P": "shared stalls for disabled drivers (#556)",
+    "DOP_CUR_DOP_ZPS_ZTP_RZ_P": "stalls for disabled drivers by registration plate (#556)",
+    "DOP_CUR_DOP_ZPS_ZM_P": "no-parking sections of the paid zones (#556)",
 }
 
 

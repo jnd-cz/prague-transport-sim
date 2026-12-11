@@ -3130,6 +3130,63 @@ Review these when realism matters; most move into the build in M2.
   switch until the heading has turned 80 % of the way. On the five lines: 12 on line 9 (Anděl, Újezd, Lazarská, Flora,
   Karlovo náměstí …), 3 on 17 (Výstaviště, Ke Stírce, Vozovna Kobylisy), 6 on 22, 8 on 23, 3 on 37; two switches of
   one junction a few metres apart make overlapping turns. `game.lamps.turns` lists them.
+- **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
+  what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
+  road edges. Measured on the city (main `27342369`, data 2026-12-09a; 54,379 edges, 307,261 stations, 3,044 km):
+  - **994 km have the survey's carriageway under them** (the street surface's road cells); 552 km lie on the surface
+    with no road cell within 3 m of OSM's line, 1,360 km outside the surface (it reaches round the tracks only), 71 km
+    on bridges and in tunnels, 66 km inside junctions. Those keep OSM's line, its lanes and the class's width.
+  - **The tram's kind** on the surveyed 994 km: a separate bed beside the carriageway 66 km, reserved (every counted
+    lane fits beside the axis ± 1.75 m at 2.5 m) 59 km, shared (a lane on the rails) 52 km. A strip of road cells
+    narrower than a lane along a track is a road on the bed (a busway on the rails): the tram's space is the road and
+    its lane lies on the rails, 3 m (503 stations; before, a lane of 1.4 to 1.6 m beside them).
+  - **Parking strips, 537 km:** TSK's sections and reserved stalls 415 km, the survey's parking areas 81 km, OSM's
+    parking areas 18 km and tags 23 km. A row of TSK's stalls between two of OSM's lines is shared by both. **No
+    source states how the cars stand**: TSK's layers carry the stall count, the tariff and the zone, not the
+    orientation. It is derived (`orient_tsk`: a polygon 4.9 m deep or more is perpendicular, under 3 m parallel,
+    between them by the section's metres a stall), from OSM's `orientation` tag, or from the strip's depth: 373 km
+    parallel, 114 km perpendicular, 50 km angled, stored per strip. Cars angled half on the kerb read as parallel
+    (TSK's polygon there is 2.3 m deep at 6 m a stall; two of ten sampled TSK strips).
+  - **The § 25 estimate is written and not applied** (`ESTIMATE_HOLDS`): of its ten sampled stations two were right
+    on the orthophoto, six wrong (a junction's mouth, the other kerb's cars, a turning lane). It had made 18 km.
+    OSM's tag makes no strip within 8 m of a junction's end of its edge (two of ten sampled lay across a mouth).
+  - **A car park's aisle** (the edge's line inside one of the survey's parking areas, or OSM's
+    `service=parking_aisle`; 3,067 surveyed stations): a lane of 3 m at most, and what is left beside the lanes is
+    stalls. Before, its stalls were shoulders or the lanes took 9 m of a 15 m car park.
+  - **Lanes:** one a direction on 4,252 km of edge and direction, two on 346, three or more on 107; **one lane used
+    both ways on 92 km** (a two-way carriageway with under 5 m to drive on and no track: direction 0 in the file; all
+    ten sampled stations of the earlier rule, a lane of 1.2 to 2.4 m each way, were one-lane roads). An edge has one
+    shape, its stations' most common. 974 lanes OSM counts have no place at 858 stations; a lane is under 2.5 m at
+    2,013 stations (4,564 before). 457 km of shoulder (the width left over the class's cap), 58 km of cycle lane (a
+    shoulder lies outside it, at the kerb), 43 km of bus lane, 10 km of it open to taxis (`taxi:lanes`).
+  - **A junction's mouth:** 13,189 kerb readings over 1.5 m from their five neighbours' median took the median.
+    A lone station where a lane would go onto the rails between two where it fits beside them takes its
+    neighbours' limits (23 stations).
+  - It reads the kerbs in 73 to 103 s of its 117 to 149 s (1.4 GB at its peak); the file is 15.8 MB, 1.4 MB brotli.
+  - **Read on the orthophoto, then answered by the maintainer** (2026-12-10; `reports/review/carriageway.json`
+    `read`, each reading tied to the division it was read of; a station that could not be read, in shadow or in a
+    yard, was passed over for the class's next). Right of those judged, ten or more a class: lanes OSM counts 10/10,
+    tram shared 10/10, tram reserved 9/10, tram bed 9/10, one lane both ways 9/10, parking by OSM's area 9/10 and tag
+    9/10, by the survey 8/10, by TSK 7/10 (two angled half on the kerb, one street with cars at both kerbs and one
+    side's section), OSM's line 8/10, shoulders 6/10 and lanes OSM does not count 5/10 (cars parked where no source
+    has parking: 8 of those 9), lanes that do not fit 4/10 (a one-lane street of a wider edge, a carriageway shared
+    with a joining road's lanes, a road on another level), car parks 5/11 (the aisle's line on a row of stalls). The
+    32 cards left were the stations read as wrong, each saying what was seen. Known besides: a kerb is read to 0.25 m
+    (half a cell of the surface), and one sampled lane lay on a railway's ballast beside its street.
+  - **The maintainer's answers to the 32 cards** (2026-12-11, PR #1196; `--score`): none right. The 25 judged name
+    the fault the reading named (parking wrong 20, width off 5); 7 are unsure, with a note of what is there. Those
+    seven were read again on close-ups with the lanes outlined in magenta, not white, so that the painted marks show
+    (the maintainer: "when unsure you can read them again close up with different color highlight to see the white
+    road marks"), and all seven stay wrong: three painted lanes and a cycle lane where two lanes and a shoulder are
+    given, four one-lane roads given a lane each way, three lanes of 2.4 m where the painted ones are 3.3 m, a car
+    park's lane on its marked stalls. An unsure answer leaves the reading standing, so every class's share is as
+    read. The notes name what the rules lack: a narrow two-way street with parking is "parking plus one lane for both
+    directions" (the rule gives one lane both ways only where there is no parking, so such a street has a lane each
+    way under 2.5 m), a narrow stretch of a wider edge is a "single lane bidirectional street with one direction
+    priority" (the edge's lane count holds at every station), a service road to garages is "used for both
+    direction". The lane marks that looked off on four cards are the division's: a lane's edges jump from station to
+    station where a kerb reading does (a junction's mouth, a gore, a car park), and one lane lies on a railway's
+    ballast. A reading of "right" was shown on no card, so those are not checked by the answers.
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as

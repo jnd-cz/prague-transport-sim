@@ -311,6 +311,9 @@ def main():
         o = r["overlay"]
         check(all(o.get(k, 0) > 0 for k in ("track", "height", "signal", "conflict", "stop", "carHead", "carStop", "placeholder")),
               f"the dev overlay (?debug) lacks a layer round the start: {o}")
+        # (the division's strips, #556: where the build's file is there)
+        if os.path.exists(os.path.join(serve.ROOT, "data", "city.carriageway.json")):
+            check(o.get("strip", 0) > 0, f"the dev overlay draws no strip of the carriageway's division: {o}")
         check(not r["overlayOff"] and r["overlayAgain"] == o, f"F8 off and on: {r['overlayOff']}, then {r['overlayAgain']} (first {o})")
         check(1 <= r["opened"]["tiles"] <= 4, f"the page opened on {r['opened']['tiles']} tiles (the tram's, four at most)")
         check(abs(r["start"]["x"] - AT[0]) < 80 and abs(r["start"]["y"] - AT[1]) < 80, f"the tram starts at {r['start']}")
