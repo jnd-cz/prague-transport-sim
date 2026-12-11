@@ -27,6 +27,29 @@ def heading(pts, at_start=True, d=1.0):
     return math.atan2(q[1] - p[0][1], q[0] - p[0][0])
 
 
+def tangent(pts, reach=2.0):
+    """The direction a polyline leaves its start in: the tangent of the least-squares parabola through its points within
+    `reach` of it, as tools/lint.js trackJoins reads a join (a chord to the first point reads a curve of 18 m from the
+    start as 1.6° off its own tangent)."""
+    p0, near, run = pts[0], [], 0.0
+    for a, b in zip(pts, pts[1:]):
+        run += math.dist(a, b)
+        if run > reach:
+            break
+        near.append(b)
+    if len(near) < 2:
+        return math.atan2(pts[1][1] - p0[1], pts[1][0] - p0[0])
+    f = near[-1]
+    l = math.dist(f, p0)
+    ux, uy = (f[0] - p0[0]) / l, (f[1] - p0[1]) / l
+    x2 = x3 = x4 = xy = x2y = 0.0
+    for qx, qy in near:
+        x, y = (qx - p0[0]) * ux + (qy - p0[1]) * uy, -(qx - p0[0]) * uy + (qy - p0[1]) * ux
+        x2, x3, x4, xy, x2y = x2 + x * x, x3 + x ** 3, x4 + x ** 4, xy + x * y, x2y + x * x * y
+    a = (xy * x4 - x2y * x3) / ((x2 * x4 - x3 * x3) or 1e-12)
+    return math.atan2(uy + a * ux, ux - a * uy)
+
+
 def arc(cx, cy, r, a0, a1, step):
     n = max(1, round(abs(a1 - a0) * r / step))
     return [(cx + r * math.cos(a0 + (a1 - a0) * k / n), cy + r * math.sin(a0 + (a1 - a0) * k / n)) for k in range(n + 1)]
@@ -114,7 +137,7 @@ class Network(unittest.TestCase):
         pts = {(1, 2): through[:26], (2, 3): through[25:], (2, 4): branch}
         net = tc.Network(pos, pts, {(1, 2): 'di', (2, 3): 'di', (2, 4): 'di'})
         out = net.pts[(2, 4)]
-        self.assertLess(abs(math.degrees(math.atan2(out[1][1] - out[0][1], out[1][0] - out[0][0]))), 1.0)
+        self.assertLess(abs(math.degrees(tangent(out))), 1.0)
         self.assertGreater(math.degrees(heading(out[::-1], d=10.0)) % 180, 3.5)
         self.assertLess(math.dist(net.pos[2], (50, 0)), tc.TOL + 0.005)
 
@@ -144,7 +167,7 @@ class Network(unittest.TestCase):
         self.assertLess(max(abs(y) for x, y in net.pts[(1, 2)]), 0.005)   # (the approach stays on its axis)
         for key, side in (((2, 3), 1), ((2, 4), -1)):
             out = net.pts[key]
-            self.assertLess(abs(math.degrees(heading(out))), 0.3)          # (leaves along the approach)
+            self.assertLess(abs(math.degrees(tangent(out))), 0.3)          # (leaves along the approach)
             self.assertGreater(side * out[len(out) // 2][1], 0.03)        # (and off to its own side)
             turn = [abs(math.degrees(heading(out[i:], d=1.0) - heading(out[i + 1:], d=1.0))) for i in range(len(out) - 3)]
             self.assertLess(max(turn), 0.5)                                # (smoothly: no bend over 0.5 degree a metre)
@@ -163,7 +186,7 @@ class Network(unittest.TestCase):
         edges = {(1, 2): west, (2, 3): straight, (2, 5): b1, (3, 5): b2[::-1], (3, 4): east}
         net = tc.Network(pos, edges, {e: 'di' for e in edges})
         self.assertEqual(net.report['refitted'], 1)
-        self.assertLess(abs(math.degrees(heading(net.pts[(2, 5)], d=1.0))), 1.0)
+        self.assertLess(abs(math.degrees(tangent(net.pts[(2, 5)]))), 1.0)
 
     def test_a_branch_starting_at_its_own_angle_keeps_it(self):
         # beyond START the branch leaves at its own angle (data/truth.json `switch-start`: some designs start abruptly)
@@ -174,6 +197,83 @@ class Network(unittest.TestCase):
         net = tc.Network(pos, pts, {(1, 2): 'di', (2, 3): 'di', (2, 4): 'di'})
         self.assertGreater(math.degrees(heading(net.pts[(2, 4)], d=3.0)), 13)
         self.assertLess(max(off(p, net.pts[(2, 4)]) for p in branch[1:]), tc.TOL + 0.005)
+
+    def _switch_with_a_chord(self):
+        # DI's way of a branch (#1220: the Hlubočepy loop's switch, the depots): a curve of 25 m that touches the straight
+        # 3 m before the node, drawn from the node by a straight piece onto the curve, 13.7° off the through track
+        through = [(float(x), 0.0) for x in range(0, 101, 2)]
+        curve = [(47 + 25 * math.sin(a), 25 * (1 - math.cos(a))) for a in [0.24 + 0.06 * i for i in range(17)]]
+        pos = {1: (0.0, 0.0), 2: (50.0, 0.0), 3: (100.0, 0.0), 4: curve[-1]}
+        pts = {(1, 2): through[:26], (2, 3): through[25:], (2, 4): [(50.0, 0.0)] + curve}
+        return pos, pts, {(1, 2): 'di', (2, 3): 'di', (2, 4): 'di'}, curve
+
+    def test_a_switch_whose_branch_di_draws_at_an_angle_slides_back_to_where_the_branch_is_tangent(self):
+        pos, pts, kind, curve = self._switch_with_a_chord()
+        net = tc.Network(pos, pts, kind, continues={2: {frozenset((1, 3)), frozenset((1, 4))}})
+        # the node moved back along the through track, which stays on its line
+        self.assertLess(net.pos[2][0], 49.0)
+        self.assertGreater(net.pos[2][0], 44.0)
+        self.assertLess(abs(net.pos[2][1]), 0.002)
+        self.assertLess(max(abs(y) for e in ((1, 2), (2, 3)) for _, y in net.pts[e]), 0.002)
+        self.assertEqual(net.pts[(1, 2)][-1], net.pos[2])
+        self.assertEqual(net.pts[(2, 3)][0], net.pos[2])
+        self.assertEqual(net.pts[(2, 4)][0], net.pos[2])
+        # the branch leaves along it, at 18 m or more, on its own points
+        self.assertLess(abs(math.degrees(tangent(net.pts[(2, 4)]))), 1.0)
+        way = net.pts[(1, 2)] + net.pts[(2, 4)][1:]   # (a tram's way onto the branch: the radius read on from the stem)
+        self.assertGreaterEqual(min(tc.radii([q[0] for q in way], [q[1] for q in way])), tc.MIN_RADIUS * tc.SLACK)
+        self.assertLess(max(off(p, net.pts[(2, 4)]) for p in curve[1:]), tc.class_errors()['3'] + 0.005)
+        self.assertEqual(len(net.report['switches_slid']), 1)
+        self.assertEqual(net.report['switches_left'], [])
+        # where DI's own curve touches the through track: 3 m before the node, at its 25 m
+        self.assertLess(abs(net.pos[2][0] - 47.0), 0.6)
+        self.assertLess(abs(net.report['switches_slid'][0]['di_curve_m'] - 25), 2)
+
+    def test_a_switch_whose_branch_di_draws_straight_from_the_node_moves_back_until_it_holds(self):
+        # (the depots' way: a straight 12° off the through track from the node on; the switch's own radius is not in
+        # the data, so the node goes no further back than a start at 18 m and more needs)
+        through = [(float(x), 0.0) for x in range(0, 101, 2)]
+        branch = [(50 + d * math.cos(math.radians(12)), d * math.sin(math.radians(12))) for d in range(0, 41, 2)]
+        pos = {1: (0.0, 0.0), 2: (50.0, 0.0), 3: (100.0, 0.0), 4: branch[-1]}
+        pts = {(1, 2): through[:26], (2, 3): through[25:], (2, 4): branch}
+        net = tc.Network(pos, pts, {e: 'di' for e in pts}, continues={2: {frozenset((1, 3)), frozenset((1, 4))}})
+        self.assertGreater(net.pos[2][0], 45.9)   # (20 m where it holds within 2 m more: 20 m tan(6 degrees) is 2.1 m)
+        self.assertLess(net.pos[2][0], 49.6)
+        self.assertLess(abs(math.degrees(tangent(net.pts[(2, 4)]))), 2.0)   # (a curve of 19 m from the node reads 1.9° over its 1 m samples)
+        way = net.pts[(1, 2)] + net.pts[(2, 4)][1:]
+        self.assertGreaterEqual(min(tc.radii([q[0] for q in way], [q[1] for q in way])), tc.MIN_RADIUS * tc.SLACK)
+        self.assertLess(max(off(p, net.pts[(2, 4)]) for p in branch[2:]), tc.class_errors()['3'] + 0.005)
+        self.assertIsNone(net.report['switches_slid'][0]['di_curve_m'])
+
+    def test_two_branches_at_one_node_each_leave_the_through_track_at_their_own_place(self):
+        # (a three-way switch, I. P. Pavlova: DI ends both branches at one node. The node goes to the place furthest
+        # back; the other branch runs on along the through track to its own, whichever was fitted first)
+        through = [(float(x), 0.0) for x in range(0, 101, 2)]
+        left = [(47 + 25 * math.sin(a), 25 * (1 - math.cos(a))) for a in [0.24 + 0.06 * i for i in range(17)]]      # touches 3 m before
+        right = [(48 + 40 * math.sin(a), -40 * (1 - math.cos(a))) for a in [0.15 + 0.04 * i for i in range(30)]]    # touches 2 m before
+        for le, ri in ((left, right[:12]), (left[:8], right)):
+            pos = {1: (0.0, 0.0), 2: (50.0, 0.0), 3: (100.0, 0.0), 4: le[-1], 5: ri[-1]}
+            pts = {(1, 2): through[:26], (2, 3): through[25:], (2, 4): [(50.0, 0.0)] + le, (2, 5): [(50.0, 0.0)] + ri}
+            net = tc.Network(pos, pts, {e: 'di' for e in pts},
+                             continues={2: {frozenset((1, 3)), frozenset((1, 4)), frozenset((1, 5))}})
+            self.assertLess(abs(net.pos[2][0] - 47.0), 0.6)
+            self.assertEqual(net.report['switches_left'], [])
+            for e, curve in (((2, 4), le), ((2, 5), ri)):
+                self.assertEqual(net.pts[e][0], net.pos[2])
+                self.assertLess(abs(math.degrees(tangent(net.pts[e]))), 1.0)
+                way = net.pts[(1, 2)] + net.pts[e][1:]
+                self.assertGreaterEqual(min(tc.radii([q[0] for q in way], [q[1] for q in way])), tc.MIN_RADIUS * tc.SLACK)
+                self.assertLess(max(off(q, net.pts[e]) for q in curve[1:]), 0.06)
+            # the right one runs on the through track to its own place, 1 m and more past the node
+            self.assertLess(max(abs(y) for x, y in net.pts[(2, 5)] if x <= 48.0), 0.005)
+
+    def test_a_track_that_only_meets_another_at_an_angle_stays(self):
+        # no tram passes from the through track onto it: it keeps the node and its own angle
+        pos, pts, kind, curve = self._switch_with_a_chord()
+        net = tc.Network(pos, pts, kind, continues={2: {frozenset((1, 3))}})
+        self.assertEqual(net.pos[2], (50.0, 0.0))
+        self.assertGreater(math.degrees(heading(net.pts[(2, 4)], d=2.0)), 10)
+        self.assertEqual(net.report['switches_slid'], [])
 
     def test_the_through_track_does_not_break_at_a_node(self):
         # a record joint on a 40 m curve: one through track, the same direction either side of the node

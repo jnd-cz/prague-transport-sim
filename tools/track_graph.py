@@ -11,8 +11,13 @@ tools/track_curve.py, 48 s), as each line's build fits those it draws; DI's poly
 gave radii 10 % off the lines' on 5-29 % of their curves (tools/bench/graph_curvature.py).
 
 The file, column-wise as the feature layer (2026-11-28-feature-layer.md):
-- `nodes`: `xy` (flat [x, y, ...] in millimetres of the city frame: S-JTSK minus tools/geo.py ORIGIN) and `kind`
-  (fork, crossing, end, branch, meet, mid, gap, interlaced, touch: why DI's tracks meet there).
+- `nodes`: `xy` (flat [x, y, ...] in millimetres of the city frame: S-JTSK minus tools/geo.py ORIGIN), `kind`
+  (fork, crossing, end, branch, meet, mid, gap, interlaced, touch: why DI's tracks meet there) and `di`. `xy` is the
+  node as drawn: where the fitted tracks meet (a switch slid back along its through track to where its branch is
+  tangent, #1220: 28 nodes 0.3-3.0 m from DI's on 2026-12-11; before, `xy` was DI's place and 127 edge ends lay over
+  5 cm from it, up to 0.46 m). `di` is the network's own place of the node, by which the nodes are ordered and
+  tools/graph_routes.py finds the network's nodes in the file (the maintainer, #1220: one place of a switch for
+  every reader).
 - `edges`: `a`, `b` (node numbers, a < b), `src` (the source of its geometry: di, dtmp, ortho), `records` (DI's record
   IDs it was made from), `length` (mm) and `xy` (its points from a to b, flat, in mm, each after the first as the
   difference from the one before; simplified to 1 mm, so no point lies over 1 mm off the network's line).
@@ -95,10 +100,11 @@ def osm_lines(kinds):
     return out
 
 
-def graph(net, drawn=None, leave=()):
+def graph(net, drawn=None, leave=(), pos=None):
     """The file's lists from a di_network.Network (or anything with its nodes, edges and passes), and the network's
     edge behind each of the file's (in its order). `drawn`: {edge: its fitted points from a to b} (di_network.Drawn),
-    else the network's lines. `leave`: the network's edges left out (`funicular`), with their passes."""
+    else the network's lines. `leave`: the network's edges left out (`funicular`), with their passes. `pos`: {node:
+    its place as drawn} (di_network.Drawn `pos`), else the network's."""
     from shapely.geometry import LineString
     edges = {e: ed for e, ed in net.edges.items() if e not in set(leave)}
     used = sorted({ed[k] for ed in edges.values() for k in ("a", "b")})
@@ -139,8 +145,9 @@ def graph(net, drawn=None, leave=()):
             px, py = x, y
         flat_xy.append(out)
     g = {
-        "nodes": {"xy": [v for n in order for v in (mm(net.nodes[n]["xy"][0]), mm(net.nodes[n]["xy"][1]))],
-                  "kind": [net.nodes[n]["kind"] for n in order]},
+        "nodes": {"xy": [mm(v) for n in order for v in ((pos or {}).get(n) or net.nodes[n]["xy"])[:2]],
+                  "kind": [net.nodes[n]["kind"] for n in order],
+                  "di": [v for n in order for v in (mm(net.nodes[n]["xy"][0]), mm(net.nodes[n]["xy"][1]))]},
         "edges": {"a": [r["a"] for r in rows], "b": [r["b"] for r in rows], "src": [r["src"] for r in rows],
                   "records": [r["records"] for r in rows], "length": [r["length"] for r in rows], "xy": flat_xy},
         "passes": [v for p in sorted(passes) for v in p],
@@ -166,15 +173,55 @@ def edge_points(g, i):
     return out
 
 
+def pass_kinks(g, step=1.0):
+    """How far each tram's way turns at its node beyond its curve's own turn, in degrees: [(kink, node, (x, y), pass index)].
+    The way's points `step` m apart from the node either way; the turn at the node less the mean of the turns one step
+    before and after it (a curve of one radius through the node, or starting at it, reads 0; DI's chord onto a through
+    track reads its angle). An edge under two steps long is read at its middle and its end (the legs of a depot's
+    crossings are 1-2 m); one under 0.3 m not at all."""
+    E, P = g["edges"], g["passes"]
+    pts = {}
+
+    def along(line, d):
+        run = 0.0
+        for p, q in zip(line, line[1:]):
+            l = math.dist(p, q)
+            if l > 0 and run + l >= d:
+                t = (d - run) / l
+                return (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
+            run += l
+        return None
+    ang = lambda p, q: math.atan2(q[1] - p[1], q[0] - p[0])  # noqa: E731
+    turn = lambda u, v: math.degrees((v - u + math.pi) % (2 * math.pi) - math.pi)  # noqa: E731
+    out = []
+    for k in range(0, len(P), 4):
+        e, ee, f, fe = P[k:k + 4]
+        for i in (e, f):
+            if i not in pts:
+                pts[i] = edge_points(g, i)
+        a = pts[e] if ee == 0 else pts[e][::-1]      # (from the node outward)
+        b = pts[f] if fe == 0 else pts[f][::-1]
+        la, lb = (sum(math.dist(p, q) for p, q in zip(l, l[1:])) for l in (a, b))
+        if min(la, lb) < 0.3:
+            continue
+        sa, sb = (step if l >= 2 * step else l / 2 for l in (la, lb))
+        q = [along(a, 2 * sa) or a[-1], along(a, sa), a[0], along(b, sb), along(b, 2 * sb) or b[-1]]
+        h = [ang(q[i], q[i + 1]) for i in range(4)]
+        t = [turn(h[i], h[i + 1]) for i in range(3)]
+        out.append((abs(t[1] - (t[0] + t[2]) / 2), E["a"][e] if ee == 0 else E["b"][e], a[0], k // 4))
+    return out
+
+
 def drawn_points(net):
-    """Every edge's points as the game draws it: the network fitted as smooth curves at once (di_network.Drawn)."""
+    """Every edge's points as the game draws it: the network fitted as smooth curves at once (di_network.Drawn), the
+    fit's report and each node's place as drawn."""
     import di_network
     geo = di_network.Drawn(net, list(net.edges))
-    return {e: geo.pts[e] for e in net.edges if e in geo.pts}, geo.report  # (by edge, from its a to its b)
+    return {e: geo.pts[e] for e in net.edges if e in geo.pts}, geo.report, dict(geo.pos)  # (by edge, from its a to its b)
 
 
-def write(net, path=OUT, drawn=None, leave=()):
-    g, olds = graph(net, drawn, leave)
+def write(net, path=OUT, drawn=None, leave=(), pos=None):
+    g, olds = graph(net, drawn, leave, pos)
     g = {"format": FORMAT, "build": build_id(g), **g}
     counts = [sum(s == k for s in g["edges"]["src"]) for k in SOURCES]
     g["provenance"] = sources.stamp("track_graph.py", {"edges": sources.entry("tracks", counts, "edges")},
@@ -196,11 +243,11 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     import di_network
     net = di_network.load_network()
-    drawn, report = drawn_points(net)
+    drawn, report, pos = drawn_points(net)
     print(f"drawn: {len(drawn)} of {len(net.edges)} edges fitted; " + ", ".join(f"{k} {v if not isinstance(v, list) else len(v)}" for k, v in report.items()))
     leave = funicular(net)
     print(f"left out: {len(leave)} edges of a funicular, {sum(net.edges[e]['line'].length for e in leave):.0f} m")
-    g, olds = write(net, drawn=drawn, leave=leave)
+    g, olds = write(net, drawn=drawn, leave=leave, pos=pos)
     n, e = len(g["nodes"]["kind"]), len(g["edges"]["a"])
     km = sum(g["edges"]["length"]) / MM / 1000
     pts = sum(len(x) // 2 for x in g["edges"]["xy"])

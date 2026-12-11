@@ -2037,7 +2037,8 @@ class Drawn:
         self.pos = dict(pos)
         if fit:
             tc = track_curve.Network(pos, pts, kind, smooth_nodes(pos, pts, net), limit, continues,
-                                     solid={n for n in pos if net.nodes[n]['kind'] == 'crossing'}, approach=approach)
+                                     solid={n for n in pos if net.nodes[n]['kind'] == 'crossing'}, approach=approach,
+                                     placed={n for n in pos if net.nodes[n]['kind'] == 'tip'})
             fitted, self.report = tc.pts, tc.report
             self.pos = dict(tc.pos)
         else:
