@@ -299,6 +299,9 @@ def versions(names):
 # file, to hash it or to know its text, are no reads for another. A traced step's worker that traces what its squares
 # read, tools/street_profile.py city_square, has two, #1208)
 _BUSY = threading.local()
+# (the tracers installed in this process, in order: one installed later takes over what the earlier ones saw of the
+# sectioned files, _Tracer.install)
+_TRACERS = []
 
 
 class _Tracer:
@@ -428,6 +431,19 @@ class _Tracer:
                 self.seen(a[0] if a[0] is not None else ".", "list")
 
     def install(self):
+        # (what the tracers before this one saw of the sectioned files: a tool's module reads its facts when it is
+        # imported, a worker's own tracer comes after that, and its squares' keys would miss those sections. Keyed by
+        # the whole file they held them by accident; by sections they must name them, #1208)
+        for t in _TRACERS:
+            if t.root == self.root:
+                with t.lock:
+                    for r, s in t.sec.items():
+                        self.sec[r] = {"opens": s["opens"], "parses": s["parses"], "texts": list(s["texts"]),
+                                       "keys": set(s["keys"]), "all": s["all"]}
+                        if r in t.inputs:
+                            self.inputs.setdefault(r, t.inputs[r])
+        _TRACERS.append(self)
+
         def probe(f):
             def wrapped(p, *a, **k):
                 if not isinstance(p, int):
@@ -888,6 +904,11 @@ class Cache:
 
 
 if __name__ == "__main__":
+    # (one stepcache in the traced process: a tool that imports it, to trace what its squares or blocks read, gets this
+    # script's own module and not a second copy with a busy flag and a Sections of its own, whose tracer and the
+    # step's would read each other's reads, #1208. Set here, while __main__ is still this script: the tool's run and
+    # multiprocessing put their own module in its place)
+    sys.modules.setdefault("stepcache", sys.modules[__name__])
     if len(sys.argv) >= 6 and sys.argv[1] == "child":
         child(sys.argv[2], sys.argv[3], sys.argv[4:])
     if len(sys.argv) < 5 or sys.argv[1] != "trace":
