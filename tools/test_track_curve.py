@@ -229,7 +229,7 @@ class Network(unittest.TestCase):
         self.assertLess(abs(net.pos[2][0] - 47.0), 0.6)
         self.assertLess(abs(net.report['switches_slid'][0]['di_curve_m'] - 25), 2)
 
-    def test_a_switch_whose_branch_di_draws_straight_from_the_node_moves_the_least_that_holds_18_m(self):
+    def test_a_switch_whose_branch_di_draws_straight_from_the_node_moves_back_until_it_holds(self):
         # (the depots' way: a straight 12° off the through track from the node on; the switch's own radius is not in
         # the data, so the node goes no further back than a start at 18 m and more needs)
         through = [(float(x), 0.0) for x in range(0, 101, 2)]
@@ -237,7 +237,7 @@ class Network(unittest.TestCase):
         pos = {1: (0.0, 0.0), 2: (50.0, 0.0), 3: (100.0, 0.0), 4: branch[-1]}
         pts = {(1, 2): through[:26], (2, 3): through[25:], (2, 4): branch}
         net = tc.Network(pos, pts, {e: 'di' for e in pts}, continues={2: {frozenset((1, 3)), frozenset((1, 4))}})
-        self.assertGreater(net.pos[2][0], 47.9)
+        self.assertGreater(net.pos[2][0], 45.9)   # (20 m where it holds within 2 m more: 20 m tan(6 degrees) is 2.1 m)
         self.assertLess(net.pos[2][0], 49.6)
         self.assertLess(abs(math.degrees(tangent(net.pts[(2, 4)]))), 2.0)   # (a curve of 19 m from the node reads 1.9° over its 1 m samples)
         way = net.pts[(1, 2)] + net.pts[(2, 4)][1:]

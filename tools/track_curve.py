@@ -106,7 +106,10 @@ SLIDE_NEAR = 15.0  # m of the branch from its start that must hold MIN_RADIUS wi
 SLIDE_LEAD = 3.0   # m: the branch's first metres, whose bend is held against DI's own curve
 SLIDE_ON = 8.0     # m of DI's points from their first, whose circle is DI's own curve of the branch
 DI_CURVE = 100.0   # m: a circle of this radius and more is a straight (its sagitta over SLIDE_ON is 8 cm, DI's scatter 2)
-SWITCH_RADIUS = 20.0  # m: the radius a switch's branch leaves at (read off the orthophoto, `slide`)
+PREFER_RADIUS = 20.0  # m: the radius a switch's branch is given where it holds within SLIDE_PREFER m more (`slide`)
+SLIDE_PREFER = 2.0
+KINK = 0.5         # degrees: the most a tram's way turns at a switch's node beyond its curve's own turn, for the
+                   # place to hold (the first place that holds lies at this bound: under 1 degree is the aim)
 THIN = 0.003       # m: the written points leave out samples a chord passes within this of
 THIN_MAX = 10.0    # m: at most this far apart
 KEEP = 2.5         # m from an edge's ends where every sample is kept
@@ -461,7 +464,7 @@ class Network:
     error of its records' accuracy class; default the class UNCLASSED). After construction: `pos` and
     `pts` fitted, `report` (counts, the largest misses and the curves left tighter than MIN_RADIUS, with places)."""
 
-    def __init__(self, pos, pts, kind, loose=(), limit=None, continues=None, solid=(), approach=None):
+    def __init__(self, pos, pts, kind, loose=(), limit=None, continues=None, solid=(), approach=None, placed=()):
         k = lambda a, b: (a, b) if str(a) < str(b) else (b, a)
         # nodes joined by an edge under MERGE are one (a switch's node and a neighbour moved onto one fork; two nodes
         # 4 cm apart at Národní divadlo, each fitted onto another track, would join with a 0.2 m radius)
@@ -624,6 +627,7 @@ class Network:
         slid, unslid = {}, {}   # node -> a switch moved back along its through track (`slide`), or left at DI's angle
         leads = {}   # (track, the index of its end node) -> the through track's points from the node to where it leaves
         fast = {find(n) for n in solid}
+        placed = {find(n) for n in placed}
 
         def passing(n):
             """The pairs of neighbours the network lets a tram pass between through node n (`continues`)."""
@@ -708,7 +712,7 @@ class Network:
                     while 0 <= i < len(pts_c) and math.dist(pts_c[i], pts_c[i0]) < CLEAR:
                         tol[i] = None
                         i += inward
-            def slide(j, d, fixed, heading, behind):
+            def slide(j, d, fixed, heading, behind, quiet=False):
                 """Where this track's end at its j-th node, leaving in direction d more than START off the one track through
                 it, is a switch's branch (the network lets a tram pass from the through track's side behind it onto this
                 track): the least distance back along the through track from which this track, held tangent there, reaches
@@ -724,7 +728,7 @@ class Network:
                     return None   # (no tram passes onto this track here: it meets the others at its own angle)
 
                 def left(why, reach=0.0):
-                    if n not in slid:
+                    if n not in slid and not (quiet and reach <= 0.0):   # (quiet: only a switch that does not hold)
                         unslid[n] = {'why': why, 'm': round(reach, 1), 'xy': [round(node[n]['pos'][0], 1), round(node[n]['pos'][1], 1)]}
                 if n in fast or node[n].get('off'):
                     return left('a crossing, or a node off its track')
@@ -757,7 +761,8 @@ class Network:
                 cum = [0.0]
                 for a, b in zip(back, back[1:]):
                     cum.append(cum[-1] + math.dist(a, b))
-                reach = min(SLIDE_MAX, cum[-1] / 2) if free else now
+                # (a tip the maintainer placed stays; else up to SLIDE_MAX, 1 m short of the stem's own node at most)
+                reach = 0.0 if n in placed else min(SLIDE_MAX, max(cum[-1] / 2, cum[-1] - 1.0)) if free else now
                 near = int(SLIDE_NEAR / STEP)
                 # DI's own bend where this track's points begin: the circle through the first of them, one SLIDE_ON / 2 on
                 # and one SLIDE_ON on (None: it runs straight there, DI_CURVE and more, or has too few points)
@@ -771,7 +776,14 @@ class Network:
                     if area2 > 1e-9:
                         r = math.dist(q0, q1) * math.dist(q1, q2) * math.dist(q2, q0) / (2 * area2)
                         di_radius = r if r < DI_CURVE else None
-                t, tried = 0.0, []
+                # (maintainer, 2026-12-11) the node moves back along the through track until the branch holds: tangent
+                # there with no turn over KINK at the node, MIN_RADIUS and more over its first SLIDE_NEAR m and its points
+                # in their class; and on to where it holds PREFER_RADIUS, where that is within SLIDE_PREFER m more. (The
+                # rails read off the orthophoto at 15 branches leave 0.0-3.8 m before DI's node, median 1.3 m, at
+                # 14-70 m, median 20 m: DI's node is about where the branch's line, run back, meets the through track's.)
+                ang = lambda a, b: math.atan2(b[1] - a[1], b[0] - a[0])  # noqa: E731
+                turn = lambda a, b: (b - a + math.pi) % (2 * math.pi) - math.pi  # noqa: E731
+                t, first, pick, best = 0.0, None, None, None
                 while t <= reach + 1e-9 and len(back) > 1:
                     s = max(i for i in range(len(back) - 1) if cum[i] <= t + 1e-9)
                     w = (t - cum[s]) / ((cum[s + 1] - cum[s]) or 1.0)
@@ -783,44 +795,45 @@ class Network:
                     # (the end's own point there too: the samples between it and the next point are laid from it)
                     samples, at, tol_out, rad = fit(pts_c[:i0] + [p] + pts_c[i0 + 1:], tol, fx, hd, limit=lim, behind=bh)
                     zone = range(0, min(len(rad), near)) if j == 0 else range(max(0, len(rad) - near), len(rad))
-                    tight = any(rad[i] < MIN_RADIUS * SLACK for i in zone)
+                    least = min((rad[i] for i in zone), default=math.inf)
                     near_end = [i for i in range(len(pts_c)) if i != i0 and tol[i] is not None and at[i] in zone]   # (not DI's node)
                     past = any(tol_out[i] > lim[i] + 1e-9 for i in near_end)
-                    if not tight and not past:
-                        sx, sy = [q[0] for q in samples], [q[1] for q in samples]
-                        miss = max((nearest(sx, sy, at[i] - 3, at[i] + 3, pts_c[i])[0] for i in near_end), default=0.0)
-                        # how the branch bends over its first SLIDE_LEAD m (1/m)
-                        run = samples if j == 0 else samples[::-1]
-                        way = [0.0]
-                        for a, b in zip(run, run[1:]):
-                            way.append(way[-1] + math.dist(a, b))
-
-                        # (a chord's direction is the curve's at the chord's middle)
-                        mid = [((way[k] + way[k + 1]) / 2, math.atan2(run[k + 1][1] - run[k][1], run[k + 1][0] - run[k][0]))
-                               for k in range(len(run) - 1)]
-                        ka = min(range(len(mid)), key=lambda k: abs(mid[k][0] - SLIDE_LEAD))
-                        turn = lambda a, b: (b - a + math.pi) % (2 * math.pi) - math.pi  # noqa: E731
-                        lead = turn(math.atan2(u[1], u[0]), mid[ka][1]) / (mid[ka][0] or 1.0)
-                        tried.append((miss, abs(abs(lead) - 1.0 / di_radius) if di_radius else 0.0, t, p, u, beyond, lead))
+                    # the turn at the node beyond a curve's own: the first chord's against the through track, less half
+                    # the next vertex's (a curve of one radius from the node turns half a vertex's turn there)
+                    run = samples if j == 0 else samples[::-1]
+                    h0, h1 = math.atan2(u[1], u[0]), ang(run[0], run[1])
+                    kink = abs(turn(h0, h1) - (turn(h1, ang(run[1], run[2])) / 2 if len(run) > 2 else 0.0))
+                    if not past and least >= MIN_RADIUS * SLACK and (best is None or kink < best[0] - 1e-6):
+                        best = (kink, (t, p, u, beyond, least))
+                    if not past and kink <= math.radians(KINK) and least >= MIN_RADIUS * SLACK:
+                        here = (t, p, u, beyond, least)
+                        first = first or here
+                        if least >= PREFER_RADIUS * SLACK:
+                            pick = here
+                            break
+                    if first is not None and t >= first[0] + SLIDE_PREFER - 1e-9:
+                        break
                     t += SLIDE_STEP
-                if not tried:
-                    return left('no place within reach', reach)
-                # the place nearest SWITCH_RADIUS tan(a / 2) back, a the angle DI's branch makes with the through track at
-                # the node: DI's node is about where the branch's own line, run back, meets the through track's, and the
-                # real branch is a curve touching both. Read off the orthophoto's rails at 15 branches (#1220): they leave
-                # 0.0-3.8 m before DI's node, median 1.3 m, at 14-70 m, median 20 m (quartiles 18-27); this place is off
-                # the read one by 0.7 m at the median (worst 2.1), DI's node by 1.3 (3.8). Before, the place was chosen
-                # by how the fitted curve bent: off by 1.1 m at the median and 4.4 at worst (Vozovna Vokovice went 5.0 m
-                # back, the rails leave 0.6 m before the node).
-                want = SWITCH_RADIUS * math.tan(math.acos(max(-1.0, min(1.0, abs(d[0] * t0[0] + d[1] * t0[1])))) / 2)
-                _, _, t, p, u, beyond, lead = min(tried, key=lambda x: (abs(x[2] - want), x[2]))
+                pick = pick or first
+                turns = None
+                if pick is None:
+                    if best is None:
+                        return left('no place within reach', reach)
+                    # (none holds: the place where it turns least at MIN_RADIUS with its points in their class, and the
+                    # switch is listed for the maintainer's tip, tools/fork_review.py)
+                    turns, pick = round(math.degrees(best[0]), 1), best[1]
+                t, p, u, beyond, least = pick
                 def between(a, b):
                     """The through track's points between a and b m back from DI's node, from a's side to b's."""
                     q = [x for x, y in zip(back, cum) if min(a, b) + 1e-3 < y < max(a, b) - 1e-3]
                     return q if a < b else q[::-1]
                 slid.setdefault(n, {'m': round(t, 1), 'xy': [round(pos0[0], 1), round(pos0[1], 1)],
-                                    'starts_at_m': round(min(999.0, 1 / (abs(lead) or 1e-9))), 'di_curve_m': di_radius and round(di_radius)})
-                unslid.pop(n, None)
+                                    'least_radius_m': round(min(999.0, least), 1), 'di_curve_m': di_radius and round(di_radius)})
+                if not unslid.get(n, {}).get('why', '').startswith('no place holds'):   # (another branch of this node's)
+                    unslid.pop(n, None)
+                if turns is not None:
+                    unslid[n] = {'why': f'no place holds: it turns {turns} degrees at the least', 'm': round(reach, 1),
+                                 'xy': [round(pos0[0], 1), round(pos0[1], 1)]}
                 node[n].setdefault('from', (seg, pos0))
                 node[n]['stem'] = stem
                 node[n].setdefault('branches', set()).add((c, j))
@@ -854,7 +867,13 @@ class Network:
                 # (a track measured on the orthophoto always joins tangent, smoothly at both ends where it can, at the
                 # smallest angle (maintainer); its points start metres from the switch)
                 photo = edges[k(n, seq[1] if j == 0 else seq[-2])][1] == 'ortho'
-                if abs(dot) >= math.cos(math.radians(START)) or photo:
+                within = abs(dot) >= math.cos(math.radians(START))
+                # (a switch's branch within START too: tangent at the node is its first place, and it moves back where
+                # that does not hold)
+                hit = None if photo else slide(j, d, fixed, heading, behind, quiet=within)
+                if hit:
+                    fixed[node_at[j]], heading[node_at[j]], behind[node_at[j]] = hit
+                elif within or photo:
                     sg = 1 if dot > 0 else -1
                     heading[node_at[j]] = (sg * t0[0], sg * t0[1])
                     # the track it leaves, from the node back against the heading: the curve's windows read on into it
@@ -871,10 +890,6 @@ class Network:
                         if d > 0.05:
                             back.append(q)
                     behind[node_at[j]] = back
-                else:
-                    hit = slide(j, d, fixed, heading, behind)
-                    if hit:
-                        fixed[node_at[j]], heading[node_at[j]], behind[node_at[j]] = hit
             samples, at, tol_out, rad = fit(pts_c, tol, fixed, heading, limit=lim, behind=behind)
             px, py = [q[0] for q in samples], [q[1] for q in samples]
             for j in crossing:
