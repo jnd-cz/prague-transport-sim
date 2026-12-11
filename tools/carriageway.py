@@ -136,6 +136,8 @@ TSK_CLASS = "DOP_CUR_DOP_TSK_ULICUSPAKOM_L"
 ANSWERS = ("right", "lane count wrong", "parking wrong", "width off", "tram kind wrong", "unsure")
 COLORS = {"drive": "#e8e8e8", "rails": "#ff5a36", "bus": "#ffb000", "cycle": "#3ad15b", "parking": "#3e9dff",
           "shoulder": "#8a8f98", "tram": "#c04bff", "median": "#2f6f3a"}
+# on a close-up a reading goes by (picture): a lane's and a shoulder's outline in colours no road mark has
+READ_COLORS = {"drive": "#ff00ff", "shoulder": "#ff9600", "parking": "#00ebff"}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1368,7 +1370,9 @@ def sample(inp, table, st, reviews, path=SET, log=print):
     told = {k: (None if v[0] == "unsure" else v[0] == "right") for k, v in got.items()}
     # the stations read on the orthophoto while the set was built: decided like an answer, but for the maintainer's own
     read = readings(path, of)
-    seen = {k: r["v"] == "right" for k, r in read.items() if r["v"] != "unsure" and k not in told}
+    # (an answer of "unsure" leaves the reading standing: the maintainer, 2026-12-11, on such cards: "when unsure you
+    # can read them again close up with different color highlight to see the white road marks")
+    seen = {k: r["v"] == "right" for k, r in read.items() if r["v"] != "unsure" and told.get(k) is None}
     # (an answer against a rule does not split its class: the answers are the rule's score, not its decision.) A station
     # read right is decided; one that could not be read (shadow, a yard) is passed over for the class's next (the
     # maintainer, 2026-12-10: "if some images are hard to read then pick another similar place"); one read wrong keeps
@@ -1405,7 +1409,8 @@ def sample(inp, table, st, reviews, path=SET, log=print):
 
 def score(reviews, path=SET):
     """The answers per class: {class: {answer: n}}, with the share right of those not unsure; and beside them the
-    set's own readings on the orthophoto (`read`), which an answer to the same station replaces."""
+    set's own readings on the orthophoto (`read`), which an answer to the same station replaces unless it is "unsure":
+    the reading of such a station stands."""
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
     cls = {c["id"]: c["class"] for c in doc["findings"]}
@@ -1415,7 +1420,7 @@ def score(reviews, path=SET):
     for k, (v, _, _) in got.items():
         out[cls.get(k) or read[k]["class"]][v] += 1
     for k, r in read.items():
-        if k not in got:
+        if k not in got or got[k][0] == "unsure":
             mine[r["class"]][r["v"]] += 1
     rows = {}
     for c in [x["class"] for x in doc["classes"]]:
@@ -1430,8 +1435,10 @@ def score(reviews, path=SET):
 
 
 def picture(table, st, x0, y0, half, out):
-    """The division over the orthophoto round (x0, y0), `half` m each way: every strip a band of its colour between its
-    edge's stations (tools/place_picture.py's photo, cached beside the picture; looked at, never committed)."""
+    """The division over the orthophoto round (x0, y0), `half` m each way: every strip's outline in its colour, half a
+    station either way, a driving lane's in magenta: white, or a filled band, hides the painted marks a reading goes by
+    (the maintainer, 2026-12-11). tools/place_picture.py's photo, cached beside the picture; looked at, never
+    committed."""
     from PIL import Image, ImageDraw
     import place_picture as pp
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
@@ -1453,7 +1460,7 @@ def picture(table, st, x0, y0, half, out):
             k = r["k"]
             ux, uy = -float(st["ny"][k]), float(st["nx"][k])
             for kind, dr, i, a, b, extra in r["strips"]:
-                col = rgb(COLORS["rails" if extra == "1" else kind])
+                col = rgb(READ_COLORS.get(kind, COLORS[kind]) if extra != "1" else COLORS["rails"])
                 # half a station either way (the strip as this station has it)
                 h = STATION / 2 * 0.96
                 quad = []
@@ -1461,7 +1468,7 @@ def picture(table, st, x0, y0, half, out):
                     X = float(st["x"][k] + st["nx"][k] * c + ux * h * sg)
                     Y = float(st["y"][k] + st["ny"][k] * c + uy * h * sg)
                     quad.append(px(X, Y))
-                d.polygon(quad, fill=col + (110,), outline=col + (230,))
+                d.line(quad + [quad[0]], fill=col + (255,), width=2)
             if r["lim"]:
                 for c in r["lim"]:
                     d.line([at(k, c - 0.01), at(k, c + 0.01)], fill=(255, 255, 0, 255), width=4)

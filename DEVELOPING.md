@@ -1215,8 +1215,10 @@ class, the share right of those judged being the rule's score, and a change to a
 (maintainer, #556): the set's `read` holds each such reading (the answer, a note, who and when, and `sig`, the
 division it was read of: a rule change that moves the station drops it), a station read right is decided, one that
 could not be read is passed over for the class's next, and the cards are those read as wrong and any not read yet.
-`--score` counts the readings beside the answers; an answer replaces the reading of its station. `--picture=X,Y[,HALF]` draws the division over the orthophoto of a place
-(`reports/places/`), `--box` builds the edges with a station in a box, and the bare command writes
+`--score` counts the readings beside the answers; an answer replaces the reading of its station, but "unsure" leaves
+it standing: such a station is read again (maintainer, PR #1196). `--picture=X,Y[,HALF]` draws the division over the
+orthophoto of a place (`reports/places/`), each strip its outline and a lane's in magenta, so that the painted
+marks under them stay visible (white lanes hid them on the first readings), `--box` builds the edges with a station in a box, and the bare command writes
 `data/city.carriageway.json`, the build's own file that `tools/city_lanes.py` (#1188) reads; the F8 overlay on the
 city's page draws its strips where the file is there. It is no step of `tools/rebuild.py` yet: #1188 adds both tools to the
 city's steps, after the street surface and the road graph.

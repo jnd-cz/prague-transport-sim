@@ -297,7 +297,7 @@
    "title": "tram bed: primary",
    "way": 1375712140,
    "edge": 56293,
-   "info": "OSM: primary, one-way, lanes 2+0; TSK MK I; kerb to kerb 10.4 m. From the left of the edge's direction: lane → 3.7 m, lane → 3.7 m, shoulder 2.9 m. Tram: bed. Read on the orthophoto: lane count wrong (a cycle lane is painted where the rule has a shoulder; OSM tags none).",
+   "info": "OSM: primary, one-way, lanes 2+0; TSK MK I; kerb to kerb 10.4 m. From the left of the edge's direction: lane → 3.7 m, lane → 3.7 m, shoulder 2.9 m. Tram: bed. Read on the orthophoto: lane count wrong (three lanes with arrows and a cycle lane are painted here, before the junction; the rule has two lanes and a shoulder (OSM: lanes 2, no cycle lane)).",
    "lines": [
     {
      "pts": [
@@ -1098,7 +1098,7 @@
    "title": "lanes, do not fit: living_street",
    "way": 135029256,
    "edge": 24563,
-   "info": "OSM: living_street, two-way, no lanes tagged; TSK MK III; kerb to kerb 3.5 m. From the left of the edge's direction: lane ← 1.8 m, lane → 1.8 m. Tram: none. Read on the orthophoto: lane count wrong (a living street 3.6 m wide given a lane each way).",
+   "info": "OSM: living_street, two-way, no lanes tagged; TSK MK III; kerb to kerb 3.5 m. From the left of the edge's direction: lane ← 1.8 m, lane → 1.8 m. Tram: none. Read on the orthophoto: lane count wrong (a living street 3.5 m wide with a car parked in it: one lane for both ways beside the parking, given a lane each way).",
    "lines": [
     {
      "pts": [
@@ -1232,7 +1232,7 @@
    "title": "lanes, do not fit: living_street",
    "way": 27302455,
    "edge": 10468,
-   "info": "OSM: living_street, two-way, no lanes tagged; TSK MK III; kerb to kerb 3.2 m. From the left of the edge's direction: lane ← 1.6 m, lane → 1.6 m. Tram: none. Read on the orthophoto: lane count wrong (a lane between houses 3.2 m wide given a lane each way).",
+   "info": "OSM: living_street, two-way, no lanes tagged; TSK MK III; kerb to kerb 3.2 m. From the left of the edge's direction: lane ← 1.6 m, lane → 1.6 m. Tram: none. Read on the orthophoto: lane count wrong (a lane between houses 3.2 m wide, a narrow stretch of its edge: one lane for both ways, given a lane each way).",
    "lines": [
     {
      "pts": [
@@ -1307,7 +1307,7 @@
    "title": "lanes, do not fit: primary",
    "way": 472230365,
    "edge": 36374,
-   "info": "OSM: primary, one-way, lanes 3+0; TSK MK I; kerb to kerb 7.2 m. From the left of the edge's direction: lane → 2.4 m, lane → 2.4 m, lane → 2.4 m. Tram: none. Read on the orthophoto: width off (three lanes in 7.2 m; the carriageway goes on to the right, shared with a joining road).",
+   "info": "OSM: primary, one-way, lanes 3+0; TSK MK I; kerb to kerb 7.2 m. From the left of the edge's direction: lane → 2.4 m, lane → 2.4 m, lane → 2.4 m. Tram: none. Read on the orthophoto: width off (the three lanes are right in count; the painted ones are about 3.3 m wide, given 2.4 m: the carriageway goes on to the right, shared with a joining road).",
    "lines": [
     {
      "pts": [
@@ -1397,7 +1397,7 @@
    "title": "lanes, do not fit: service",
    "way": 766560360,
    "edge": 43147,
-   "info": "OSM: service, two-way, no lanes tagged; kerb to kerb 4.8 m. From the left of the edge's direction: lane ← 2.4 m, lane → 2.4 m. Tram: none. Read on the orthophoto: lane count wrong (a one-lane road given a lane each way).",
+   "info": "OSM: service, two-way, no lanes tagged; kerb to kerb 4.8 m. From the left of the edge's direction: lane ← 2.4 m, lane → 2.4 m. Tram: none. Read on the orthophoto: lane count wrong (a driveway to a garage 4.8 m wide: one lane for both ways, given a lane each way).",
    "lines": [
     {
      "pts": [
@@ -1892,7 +1892,7 @@
    "title": "car park: service",
    "way": 700422963,
    "edge": 42232,
-   "info": "OSM: service, two-way, no lanes tagged; kerb to kerb 11.0 m. From the left of the edge's direction: parallel parking (osm tag) 2.5 m, lane ← 3.0 m, lane → 3.0 m, parallel parking (osm tag) 2.5 m. Tram: none. Read on the orthophoto: parking wrong (the upper lane lies on marked stalls).",
+   "info": "OSM: service, two-way, no lanes tagged; kerb to kerb 11.0 m. From the left of the edge's direction: parallel parking (osm tag) 2.5 m, lane ← 3.0 m, lane → 3.0 m, parallel parking (osm tag) 2.5 m. Tram: none. Read on the orthophoto: parking wrong (the upper lane lies on the marked stalls (wheelchair symbols): the division is a lane north of the aisle).",
    "lines": [
     {
      "pts": [
@@ -3004,7 +3004,7 @@
    "title": "OSM's line: service",
    "way": 294030788,
    "edge": 31338,
-   "info": "OSM: service, two-way, no lanes tagged. From the left of the edge's direction: lane ← 2.8 m, lane → 2.8 m. Tram: none. Read on the orthophoto: width off (a path 3 m wide given two lanes of 2.8 m).",
+   "info": "OSM: service, two-way, no lanes tagged. From the left of the edge's direction: lane ← 2.8 m, lane → 2.8 m. Tram: none. Read on the orthophoto: lane count wrong (a service path 3 m wide: one lane for both ways, given two lanes of 2.8 m).",
    "lines": [
     {
      "pts": [
@@ -3289,9 +3289,9 @@
   },
   "w135029256@6996,-4860": {
    "v": "lane count wrong",
-   "note": "a living street 3.6 m wide given a lane each way",
+   "note": "a living street 3.5 m wide with a car parked in it: one lane for both ways beside the parking, given a lane each way",
    "sig": "drive-1:-1.4:0.4:|drive1:0.4:2.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), the lanes outlined in magenta, 2026-12-11, after the maintainer's \"unsure\"",
    "class": "lanes, do not fit"
   },
   "w1356081437@7551,1558": {
@@ -3326,9 +3326,9 @@
   },
   "w1375712140@7719,812": {
    "v": "lane count wrong",
-   "note": "a cycle lane is painted where the rule has a shoulder; OSM tags none",
+   "note": "three lanes with arrows and a cycle lane are painted here, before the junction; the rule has two lanes and a shoulder (OSM: lanes 2, no cycle lane)",
    "sig": "drive1:-4.0:-0.3:|drive1:-0.3:3.5:|shoulder0:3.5:6.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), the lanes outlined in magenta, 2026-12-11, after the maintainer's \"unsure\"",
    "class": "tram bed"
   },
   "w13766878@2138,1289": {
@@ -3622,9 +3622,9 @@
   },
   "w27302455@-928,125": {
    "v": "lane count wrong",
-   "note": "a lane between houses 3.2 m wide given a lane each way",
+   "note": "a lane between houses 3.2 m wide, a narrow stretch of its edge: one lane for both ways, given a lane each way",
    "sig": "drive-1:-1.1:0.5:|drive1:0.5:2.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), the lanes outlined in magenta, 2026-12-11, after the maintainer's \"unsure\"",
    "class": "lanes, do not fit"
   },
   "w27337044@-1306,-840": {
@@ -3652,10 +3652,10 @@
    "class": "parking, TSK"
   },
   "w294030788@3829,106": {
-   "v": "width off",
-   "note": "a path 3 m wide given two lanes of 2.8 m",
+   "v": "lane count wrong",
+   "note": "a service path 3 m wide: one lane for both ways, given two lanes of 2.8 m",
    "sig": "drive-1:-2.8:0.0:|drive1:0.0:2.8:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), the lanes outlined in magenta, 2026-12-11, after the maintainer's \"unsure\"",
    "class": "OSM's line"
   },
   "w30030158@-3055,1197": {
@@ -3916,9 +3916,9 @@
   },
   "w472230365@451,-3200": {
    "v": "width off",
-   "note": "three lanes in 7.2 m; the carriageway goes on to the right, shared with a joining road",
+   "note": "the three lanes are right in count; the painted ones are about 3.3 m wide, given 2.4 m: the carriageway goes on to the right, shared with a joining road",
    "sig": "drive1:-5.6:-3.2:|drive1:-3.2:-0.8:|drive1:-0.8:1.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), the lanes outlined in magenta, 2026-12-11, after the maintainer's \"unsure\"",
    "class": "lanes, do not fit"
   },
   "w4722638@-2247,-9297": {
@@ -4085,9 +4085,9 @@
   },
   "w700422963@2924,-3887": {
    "v": "parking wrong",
-   "note": "the upper lane lies on marked stalls",
+   "note": "the upper lane lies on the marked stalls (wheelchair symbols): the division is a lane north of the aisle",
    "sig": "parking0:-7.6:-5.1:3|drive-1:-5.1:-2.1:|drive1:-2.1:0.9:|parking0:0.9:3.4:3",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), the lanes outlined in magenta, 2026-12-11, after the maintainer's \"unsure\"",
    "class": "car park"
   },
   "w7647517@-3764,1696": {
@@ -4106,9 +4106,9 @@
   },
   "w766560360@-2433,-7342": {
    "v": "lane count wrong",
-   "note": "a one-lane road given a lane each way",
+   "note": "a driveway to a garage 4.8 m wide: one lane for both ways, given a lane each way",
    "sig": "drive-1:-2.6:-0.2:|drive1:-0.2:2.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), the lanes outlined in magenta, 2026-12-11, after the maintainer's \"unsure\"",
    "class": "lanes, do not fit"
   },
   "w807556433@6269,-4479": {

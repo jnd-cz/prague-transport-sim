@@ -3174,14 +3174,19 @@ Review these when realism matters; most move into the build in M2.
     32 cards left were the stations read as wrong, each saying what was seen. Known besides: a kerb is read to 0.25 m
     (half a cell of the surface), and one sampled lane lay on a railway's ballast beside its street.
   - **The maintainer's answers to the 32 cards** (2026-12-11, PR #1196; `--score`): none right. The 25 judged name
-    the fault the reading named (parking wrong 20, width off 5); 7 are unsure, with a note of what is there. With the
-    answers in the readings' place the classes stand as read, but lanes that do not fit 4/6, tram bed 9/9, OSM's line
-    8/9 and car parks 5/10, their unsure cards leaving the count. The notes name what the rules lack: a narrow two-way
-    street with parking is "parking plus one lane for both directions" (the rule gives one lane both ways only where
-    there is no parking, so such a street has a lane each way under 2.5 m), a narrow stretch of a wider edge is a
-    "single lane bidirectional street with one direction priority" (the edge's lane count holds at every station), a
-    service road to garages is "used for both direction". A reading of "right" was shown on no card, so those are
-    not checked by the answers.
+    the fault the reading named (parking wrong 20, width off 5); 7 are unsure, with a note of what is there. Those
+    seven were read again on close-ups with the lanes outlined in magenta, not white, so that the painted marks show
+    (the maintainer: "when unsure you can read them again close up with different color highlight to see the white
+    road marks"), and all seven stay wrong: three painted lanes and a cycle lane where two lanes and a shoulder are
+    given, four one-lane roads given a lane each way, three lanes of 2.4 m where the painted ones are 3.3 m, a car
+    park's lane on its marked stalls. An unsure answer leaves the reading standing, so every class's share is as
+    read. The notes name what the rules lack: a narrow two-way street with parking is "parking plus one lane for both
+    directions" (the rule gives one lane both ways only where there is no parking, so such a street has a lane each
+    way under 2.5 m), a narrow stretch of a wider edge is a "single lane bidirectional street with one direction
+    priority" (the edge's lane count holds at every station), a service road to garages is "used for both
+    direction". The lane marks that looked off on four cards are the division's: a lane's edges jump from station to
+    station where a kerb reading does (a junction's mouth, a gore, a car park), and one lane lies on a railway's
+    ballast. A reading of "right" was shown on no card, so those are not checked by the answers.
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as

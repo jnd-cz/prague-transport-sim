@@ -394,6 +394,19 @@ class Sample(unittest.TestCase):
             got = C.score(os.path.join(d, "reviews"), path)["lanes, tagged"]
         self.assertEqual((got["right"], got["read on the orthophoto"], got["right of answered and read"]), (1, {"right": 1, "unsure": 1}, 1.0))
 
+    def test_an_unsure_answer_leaves_the_reading_standing(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "set.json")
+            with open(path, "w") as f:
+                json.dump({"classes": [{"class": "lanes, tagged"}], "findings": [{"id": "z", "class": "lanes, tagged"}],
+                           "read": {"y": {"v": "right", "class": "lanes, tagged"}, "z": {"v": "width off", "class": "lanes, tagged"}}}, f)
+            os.mkdir(os.path.join(d, "reviews"))
+            with open(os.path.join(d, "reviews", "city.json"), "w") as f:
+                json.dump({"items": {"1": {"kind": "carriageway", "id": "z", "v": "unsure", "t": 1}}}, f)
+            got = C.score(os.path.join(d, "reviews"), path)["lanes, tagged"]
+        self.assertEqual((got["unsure"], got["read on the orthophoto"], got["right of answered and read"]),
+                         (1, {"right": 1, "width off": 1}, 0.5))
+
 
 if __name__ == "__main__":
     unittest.main()
