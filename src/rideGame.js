@@ -35,6 +35,7 @@ import { fmtDev } from './game.js';
 
 const DOOR_OPEN_TIME = 2.0, DOOR_CLOSE_TIME = 3.0; // s (src/game.js)
 const IRON_REACH = 40;  // m ahead the driver walks to a switch with the iron (src/game.js crowbar)
+const IRC_REACH = 80;   // m ahead the radio sets a switch (src/game.js irc)
 const COARSE = 10;      // m between the points of our route on the minimap
 const STAND = 15;       // m before its stop line a tram standing counts as standing at it (src/lineJunctions.js)
 const SIGNAL_PENALTY = 200; // points for a head passed at stop (src/game.js)
@@ -87,6 +88,11 @@ export class RideGame {
     this.made = -1;
     this.guided = -1; // (the guide's way the switches' states were read for)
     this.sync();
+    // A run begun at its stop (its first, or the menu's start stop) stands there with the doors open and the boarding
+    // done, as the line game begins a shift (src/game.js): only its departure and the stops after it are scored (the
+    // user, 2026-12-11, #1202)
+    const st = this.onRun ? this.stops[this.nextStop] : null;
+    if (st && !st.done) { Object.assign(st, { arrived: true, arriveClock: this.clock, served: true }); this.doorState = 'open'; }
   }
 
   // After the ride's route was made again (and its lists): the stops, the switches and the frogs along it, our route
@@ -213,6 +219,8 @@ export class RideGame {
     return L.map((x, k) => {
       let o = this.runStops.get(x.n);
       if (!o) { o = { arrived: false, served: false, departClock: null, done: false, dev: null }; this.runStops.set(x.n, o); }
+      // (the stops before the one the run begins at, the menu's, #1202: passed, not scored)
+      if (!o.done && x.n < (this.ride.line?.from ?? 0)) o.done = o.skipped = true;
       Object.assign(o, { id: x.id, name: x.name, target: x.target, request: x.request, p0: x.p0, p1: x.p1, n: x.n, sched: x.dep,
         trip: x.trip, last: L[k + 1]?.trip !== x.trip });
       o.zone = stopZone(o, this.tram.length);
@@ -332,8 +340,18 @@ export class RideGame {
     const divSide = pos === 'diverging' ? name[at] : required === 'diverging' ? name[need] : name.find((x) => x !== 'straight') ?? 'left';
     // (its contact in the wire not passed yet: the chip offers no switch iron, the contact sets it)
     const c = this._contactOf(n.s);
-    return { s: n.s, pos, required, divSide, curSide: name[at], needSide: need < 0 ? name[at] : name[need], auto: false, passedContact: !c,
-      legs: n.paths.length, set: at, need, sideNeed: need < 0 ? null : name[need], corner: n.corner };
+    return { s: n.s, pos, required, divSide, curSide: name[at], needSide: need < 0 ? name[at] : name[need], auto: !!this.opts.autoIrc,
+      passedContact: !c, legs: n.paths.length, set: at, need, sideNeed: need < 0 ? null : name[need], corner: n.corner };
+  }
+
+  // The radio (the menu's automatic switches, #1202): the corner ahead thrown to the guide's way as the tram nears it,
+  // as src/game.js sets a line's switches; a run's route requests its own legs (src/freeRide.js tend), and the
+  // contacts in the wire set none (src/cityDrive.js)
+  _radio() {
+    const n = this.ride.nextSwitch(IRC_REACH), G = this.guide;
+    if (!n || n.s - this.ride.s < 2) return;
+    const need = n.paths.findIndex((q) => q.steps.every(([w, leg]) => G.need(w.trunk) === leg));
+    if (need >= 0 && need !== n.at && this.ride.throwNext(need, IRC_REACH)) this.audio.emit('switch.radio');
   }
 
   // the build's contact in the wire for the facing switch at route s, not yet passed by the pantograph, or null
@@ -347,7 +365,7 @@ export class RideGame {
   // pantograph must pass under it drawing current to set the way's leg, 'straight' where coasting (src/cityDrive.js
   // work: drawing current sets the leg the route as it lies does not turn off by, coasting the other)
   nextContact() {
-    if (!this.guide && !this.onRun) return null;
+    if (this.opts.autoIrc || (!this.guide && !this.onRun)) return null; // (by radio none, as src/game.js's)
     const n = this.ride.nextSwitch(200), c = n && this._contactOf(n.s);
     // (on a run the route is the run's legs: the leg it takes is the route's, #1184)
     if (this.onRun) return c && n.legs.length === 2 ? { s: n.s, contact: c.contact, required: c.routeDiverging ? 'diverging' : 'straight' } : null;
@@ -502,6 +520,7 @@ export class RideGame {
       if (tram.eq.mode === 'arcade') tram.eq.setLever(-5); else tram.eq.pressTo(-5);
     }
     R.tend();
+    if (this.opts.autoIrc && this.guide) this._radio();
     if (this.doorState === 'opening' || this.doorState === 'closing') {
       this.doorTimer -= dt;
       if (this.doorTimer <= 0) { this.doorState = this.doorState === 'opening' ? 'open' : 'closed'; this.frontAhead = false; }

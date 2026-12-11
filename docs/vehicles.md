@@ -89,8 +89,10 @@ with a sound pack's recording where the pack has one, else with the built-in sou
 had before the packs). A pack is a vehicle manifest's `sounds` (its files among the vehicle's) or a folder
 `assets/<id>/` with a `sounds.json` (`kind` `sounds`, `requires` its vehicle, `names`, `licence`, `files`), listed under
 `sounds` in `assets/vehicles.json`, or a package. The menu's *Sounds* (#636) offers the packs for the chosen vehicle,
-shipped and installed, beside its own sounds (the built-in ones where it has none), which are the default; the pick
-is remembered per vehicle and plays from the next shift's start. The game ships one, for the hybrid (below);
+shipped and installed, beside its own sounds (the built-in ones where it has none). The default is a shipped pack
+listed under `defaultSounds` in `assets/vehicles.json` where the vehicle has one (the hybrid's T2R 6004, the user,
+2026-12-11, #1202), else its own sounds; the pick is remembered per vehicle and plays from the next shift's start (on
+the city's page from the next ride's). The game ships one, for the hybrid (below);
 `tools/test_sounds.py` serves a sample pack of its own.
 
 **The format.** A pack is a folder: its manifest (`sounds.json` in the repository, `package.json` as a package), the

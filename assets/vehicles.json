@@ -1,6 +1,7 @@
 {
-  "about": "The tram models the game offers, in the menu's order; a vehicle not loaded falls back to the first loaded one in this order. Each is a folder assets/<id>/ with its vehicle.json (docs/vehicles.md, The manifest). The sound packs (assets/<id>/sounds.json) are the player's choice in the menu's Sounds beside the built-in sounds (#636).",
+  "about": "The tram models the game offers, in the menu's order; a vehicle not loaded falls back to the first loaded one in this order. Each is a folder assets/<id>/ with its vehicle.json (docs/vehicles.md, The manifest). The sound packs (assets/<id>/sounds.json) are the player's choice in the menu's Sounds beside the built-in sounds (#636); those in defaultSounds are picked for their vehicle until the player picks other (the user, 2026-12-11, #1202).",
   "vehicles": ["t3h", "t3", "t3simple"],
   "liveries": ["prague.advent"],
-  "sounds": ["jnd.t2r6004"]
+  "sounds": ["jnd.t2r6004"],
+  "defaultSounds": ["jnd.t2r6004"]
 }

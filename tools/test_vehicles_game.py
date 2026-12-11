@@ -155,14 +155,17 @@ def main():
                     r["menu"]["cs"] = menu()
                     page.evaluate("import('/src/i18n.js').then((m) => m.setLang('en'))")
                     r["brokenWarned"] = any("vehicle broken left out" in w for w in warns)
-                # the sounds the vehicle offers; the hybrid's shipped pack picked, kept over a reload and played
+                # the sounds the vehicle offers; the hybrid's shipped pack by default (assets/vehicles.json defaultSounds,
+                # #1202), the built-in ones picked and kept over a reload, the pack picked again and played
                 page.evaluate("(id) => { const s = document.getElementById('optModel'); s.value = id; s.dispatchEvent(new Event('change')); }", vid)
                 sounds = page.evaluate(SOUNDS)
                 if vid == "t3h":
-                    page.evaluate("(() => { const s = document.getElementById('optSounds'); s.value = 'jnd.t2r6004'; s.dispatchEvent(new Event('change')); })()")
+                    pick = "(v) => { const s = document.getElementById('optSounds'); s.value = v; s.dispatchEvent(new Event('change')); }"
+                    page.evaluate(pick, "")
                     page.reload(timeout=300000)
                     page.wait_for_function(MENU, timeout=300000)
                     sounds["afterReload"] = page.evaluate(SOUNDS)["value"]
+                    page.evaluate(pick, "jnd.t2r6004")
                 g = r[vid] = page.evaluate(PICK, vid)
                 g["menuSounds"] = sounds
                 g["errors"] = errors
@@ -193,8 +196,8 @@ def main():
         if vid == "t3h":
             pack = json.load(open(os.path.join(ROOT, "assets", "jnd.t2r6004", "sounds.json"), encoding="utf-8"))
             want = [["", "Built-in"], ["jnd.t2r6004", pack["names"]["en"]]]
-            if sp["hidden"] or sp["options"] != want or sp["value"] != "" or sp.get("afterReload") != "jnd.t2r6004":
-                fails.append(f"t3h: the Sounds row {sp}, wants {want} with the built-in sounds by default and the pick kept over a reload")
+            if sp["hidden"] or sp["options"] != want or sp["value"] != "jnd.t2r6004" or sp.get("afterReload") != "":
+                fails.append(f"t3h: the Sounds row {sp}, wants {want} with the pack by default and the built-in sounds' pick kept over a reload")
             if g["sounds"] != "jnd.t2r6004" or g["fellBack"]:
                 fails.append(f"t3h: the shift sounds with {g['sounds']} (fell back: {g['fellBack']}), wants the picked jnd.t2r6004 in Ogg")
         elif not sp["hidden"] or g["sounds"] is not None:
