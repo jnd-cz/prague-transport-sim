@@ -22,7 +22,9 @@ and their survey reads (tools/network.py `Stops`), along a walk of the graph in 
   sidewalk): the page draws no strip. **`standIn`**: no platform of the stop's own, no Vienna type, and the survey draws
   none 16 m before the stop point 2.8 m right: the page draws a strip STAND_LEN m long, 1.5-4.1 m right.
 - **`strip`** [place, place, inner, outer]: the strip the page draws, from its start to its end along the track: the
-  stop's platform where the survey draws none, else the stand-in. A platform the survey does not draw takes from OSM
+  stop's platform where the survey draws none, else the stand-in. Whether the survey draws it is read at the middle
+  of OSM's rectangle and, where that finds none, along the whole platform 2.5 m right of the track (`drawn_edge`: the
+  outer edge is then the survey's, no further than OSM's). A platform the survey does not draw takes from OSM
   only where it lies along the track; across it is the standard strip (STAND), and so are the stop's `inner`, `outer`
   and band (maintainer, #1058, 2026-12-11: OSM's rectangle there is not where the edge stands).
 - **A stop with no platform bound** has the timetable's: GTFS_LEN m back from 1 m past its point, its width by the
@@ -144,6 +146,33 @@ def near_shelter(shelters, x, y, hx, hy, lat):
     return False
 
 
+DRAWN_OFF, DRAWN_STEP, DRAWN_SHARE = 2.5, 2.0, 0.5
+
+
+def drawn(cls, s0, s1):
+    """Whether the survey draws a platform between s0 and s1: a platform, an island or a sidewalk DRAWN_OFF m right of
+    the track at DRAWN_SHARE of the places DRAWN_STEP m apart along it. The one point at the middle of OSM's rectangle
+    missed 14 of the 23 it found undrawn (graph of 573a550f): a shelter's roof cuts a hole in the survey's area there
+    (Výstaviště B, Kolbenova B, Pankrác B), or OSM's rectangle is wider than the platform and its middle lies past it
+    (Lotyšská A: the survey's platform 1.4-3.6 m, the middle 4.5 m out) (maintainer, PR #1221)."""
+    return drawn_edge(cls, s0, s1) is not None
+
+
+def drawn_edge(cls, s0, s1):
+    """The outer edge, m right of the track, of the platform the survey draws between s0 and s1 (`drawn`): the median
+    of where its area ends past DRAWN_OFF at the places that have it; None where the survey draws none."""
+    n = max(1, int((s1 - s0) / DRAWN_STEP))
+    at = [s0 + (s1 - s0) * (k + 0.5) / n for k in range(n)]
+    edges = []
+    for s in at:
+        lat = DRAWN_OFF
+        while lat < INNER + 6 and cls(s, -lat) in SURVEYED:
+            lat += 0.1
+        if lat > DRAWN_OFF:
+            edges.append(lat)
+    return sorted(edges)[len(edges) // 2] if len(edges) >= DRAWN_SHARE * len(at) else None
+
+
 def stop_things(R, survey, target, vienna, P, plat, sign=None, sign_off=None, shelters=(), tagged=None, said=None):
     """One stop's things along the route `R` (tools/placement.py Route) at its stop point `target`: `vienna` its kerb's
     offset or None, `P` its bound platform along R (platform_along) or None, `plat` the platform's record ({area, w}),
@@ -160,6 +189,11 @@ def stop_things(R, survey, target, vienna, P, plat, sign=None, sign_off=None, sh
     elif osm:
         inner, outer = across(plat.get("area"), plat.get("w"), osm["far"], osm.get("gtfs"))
         surveyed = said == "ground" or cls((osm["s0"] + osm["s1"]) / 2, -(inner + outer) / 2) in SURVEYED
+        if not surveyed:
+            # (the survey read along the platform: its edge is the survey's there, no further than OSM's)
+            edge = drawn_edge(cls, osm["s0"], osm["s1"])
+            if edge is not None:
+                surveyed, outer = True, min(outer, max(INNER + 1.5, round(edge, 2)))
         if not surveyed:
             # (a platform the survey does not draw: OSM's rectangle says only where it lies along the track, its edge
             # stands at the standard distance, as a stand-in's strip: maintainer, #1058, 2026-12-11)
@@ -281,6 +315,7 @@ WHY = {"begins": "the line's route begins at the stop: the page sees nothing beh
        "point": "the two builds' stop points differ (the city's lists', #1026): what stands by the point follows it",
        "borrowed": "the line draws this platform along its back path: its width is measured from the other track there",
        "several": "OSM draws the platform as several ways: the page takes the first in the line file, the build the one the stop is bound to",
+       "read": "the page reads the survey at one point, the middle of OSM's rectangle (a shelter's hole, or past a narrow platform); the build along the platform, with the survey's edge",
        "undrawn": "the survey does not draw the platform: the page takes its width from OSM's rectangle, the build the standard strip (maintainer, #1058)"}
 
 
@@ -347,7 +382,7 @@ def check_line(line, net, city, shelters, root=ROOT):
         out["untagged"] += untagged
         why = "begins" if p["target"] < BEGINS else "point" if dist > PLACE_TOL else None
         out["differences"] += [{"stop": p["name"], "id": c["id"], "s": round(p["target"]), "field": k, "page": a, "city": b,
-                                "why": why or next((w for w in ("borrowed", "several", "undrawn") if (p[w] if w in p else "strip" in c and not c.get("standIn")) and k in ("outer", "shelterOuter", "band", "lane", "wait", "shelter")), None)}
+                                "why": why or ("read" if c.get("surveyed") and p["surveyed"] is False and (k == "surveyed" or not p["several"] and k in ("outer", "shelterOuter", "band", "shelter")) else None) or next((w for w in ("borrowed", "several", "undrawn") if (p[w] if w in p else "strip" in c and not c.get("standIn")) and k in ("outer", "shelterOuter", "band", "lane", "wait", "shelter")), None)}
                                for k, a, b in diffs]
     return out
 

@@ -81,6 +81,18 @@ class Rules(unittest.TestCase):
         # maintainer, #1058, 2026-12-11)
         self.assertEqual((t["inner"], t["outer"], t["band"]), (1.5, 4.1, [1.5, 4.1]))
 
+    def test_the_survey_draws_a_platform_read_along_it(self):
+        class Holed(Bands):   # (a shelter's roof cuts the survey's area at the platform's middle, 76-84 m)
+            def class_at(self, x, y):
+                return None if 76 <= x <= 84 and 2.0 <= -y < 3.6 else super().class_at(x, y)
+        t = things(Holed([(1.4, 4.2, "sidewalk")]))
+        self.assertEqual((t["surveyed"], t["strip"]), (True, None))
+        # (OSM's rectangle wider than the survey's platform: its middle, 4.5 m out, lies past it)
+        t = things(Bands([(1.4, 3.6, "platform")], rest="green"), plat={**P, "far": 4.5})
+        self.assertEqual((t["surveyed"], t["strip"]), (True, None))
+        t = things(Bands([(1.3, 3.0, "paved")]))                  # paving is no platform of the survey's
+        self.assertEqual(t["surveyed"], False)
+
     def test_the_maintainers_word_on_a_platform_the_survey_does_not_draw(self):
         self.assertIsNone(things(Bands([]), said="ground")["strip"])               # the ground is the platform
         self.assertTrue(things(Bands([]), said="ground")["surveyed"])
