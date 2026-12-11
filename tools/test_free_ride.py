@@ -139,7 +139,7 @@ DRIVE = """async () => {
     await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
     let lo = Infinity, hi = 0;
     for (const v of L.limit) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-    out.lists = { stops: L.stops.length, names: L.stops.slice(0, 3).map((st) => st.name), signals: L.signals.length, posts: A.posts.children.length,
+    out.lists = { stops: L.stops.length, names: L.stops.slice(0, 3).map((st) => st.name), signals: L.signals.filter((x) => !x.drop).length, heads: A.junctions ? A.heads.size : null, routeHeads: A.junctions ? L.signals.filter((x) => !x.drop && Math.abs(x.s - A.ride.s) < 450 && A.heads.has(x.key)).length : null, routeNear: L.signals.filter((x) => !x.drop && Math.abs(x.s - A.ride.s) < 450).length, posts: A.posts.children.length,
       ordered: L.stops.every((st, i) => !i || st.target >= L.stops[i - 1].target), start: L.limitAt(R.s), lo, hi,
       atSwitch: n1 ? L.limitAt(n1.s + 2) : null, facing: L.facts.facing, general: L.facts.general, floor: L.facts.smallRadius,
       next: L.nextStop(R.s)?.name ?? null, made: [L.made, R.made] };
@@ -372,7 +372,12 @@ def main():
         li = r.get("lists")
         if li:
             check(li["stops"] >= 1 and li["ordered"] and li["next"], f"the stops along the route: {li['stops']}, in order {li['ordered']}, the next {li['next']}")
-            check(li["posts"] == li["stops"] + li["signals"], f"{li['posts']} posts for {li['stops']} stops and {li['signals']} signals")
+            # (with the junctions read the heads are theirs, every track's within sight, apart from the posts, #1195)
+            if li["heads"] is None:
+                check(li["posts"] == li["stops"] + li["signals"], f"{li['posts']} posts for {li['stops']} stops and {li['signals']} signals")
+            else:
+                check(li["posts"] == li["stops"], f"{li['posts']} posts for {li['stops']} stops")
+                check(li["routeHeads"] == li["routeNear"] and li["heads"] >= li["routeHeads"], f"{li['routeHeads']} of the route's {li['routeNear']} heads near stand, {li['heads']} heads in all")
             # (the build's limits, #1056: a posted speed may lie over the general one, up to the car's 65 km/h)
             check(li["floor"] <= li["lo"] and li["hi"] <= TOP and li["floor"] <= li["start"] <= TOP, f"the limits {li['lo']}-{li['hi']} km/h, {li['start']} at the start (the rules: {li['floor']}-{TOP})")
             check(li["atSwitch"] is None or li["atSwitch"] <= li["facing"], f"{li['atSwitch']} km/h at a faced switch, the rule {li['facing']}")

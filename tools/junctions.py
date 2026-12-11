@@ -30,8 +30,11 @@ before it, [GTFS stop id, m]: the controller times the tram's go to its departur
 **The trolley wire contacts** (`contacts`, the maintainer on #33, 2026-12-08: Prague's tram detectors are contacts on
 the trolley wire, anonymous, one pulse per current collector): per tram group, along each timetable route through its
 head,
-- a check-in (`in`) at the stop sign of the stop before (BEFORE m at most, the nearest), where the tram stands with its
-  collector past it; on a free track FREE_IN m out, so that the go comes before the tram must slow down;
+- a check-in (`in`) IN_BACK m before the stop sign of the stop before (BEFORE m at most, the nearest), so that a tram
+  standing with its front at the sign has its first collector (4.5 m behind the front) past it and its second, a car
+  on, before it (the maintainer on #1195's PR, 2026-12-10, from a photo of Kobylisy: about 6 m; at the sign itself the
+  first collector passed it only as the tram left, 277 contacts); on a free track FREE_IN m out, so that the go comes
+  before the tram must slow down;
 - a check-out (`out`) OUT_PAST m past the farthest point where the group's movement meets another (its rear has
   cleared it), OUT_MIN m past the stop line at least.
 Check-ins on one track within SAME m of each other are one, with every group that put one there (two heads at one
@@ -65,6 +68,7 @@ STEP = 0.5         # m between a path's samples
 WIDTH = {"tram": 2.6, "car": 2.0, "walk": 3.0}    # m across: a T3's body, a car's, a crossing's stripes
 BEFORE = 150.0     # m before a tram head's stop line a platform counts as the stop before it
 FREE_IN = 150.0    # m before the stop line a check-in contact lies on a free track (no stop within BEFORE)
+IN_BACK = 6.0      # m before the stop's sign a check-in contact lies (the maintainer, #1195's PR: Kobylisy, about 6 m)
 OUT_PAST = 15.0    # m past the farthest meeting point of the group's movement the check-out lies (a T3's length)
 OUT_MIN = 20.0     # m past the stop line a check-out lies at least
 SAME = 3.0         # m on one track within which check-ins are one
@@ -297,7 +301,7 @@ def contacts(groups, heads, routes, conf):
                 if at is None:
                     continue
                 st = [s for _, s, *_ in r.get("stops", ()) if 0 < at - s <= BEFORE]
-                s_in = max(st) if st else max(0.0, at - FREE_IN)
+                s_in = max(0.0, max(st) - IN_BACK) if st else max(0.0, at - FREE_IN)
                 s_out = at + max(OUT_MIN, far[g["id"]] + OUT_PAST)
                 for kind, s in (("in", s_in), ("out", s_out)):
                     p = route_point(r, s)

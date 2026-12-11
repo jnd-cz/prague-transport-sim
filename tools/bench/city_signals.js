@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Dev check (not part of the game): a run of the timetable on the city's page driven by the autopilot through its
+// first trip, and what its signals did (#1195). In the page (`?line=city&trip=…&day=…&seed=N`, after loading):
+//   const { run } = await import('/tools/bench/city_signals.js'); await run()
+// Counted as the line game's checks count them, so the two stand side by side: `held` the seconds standing or under
+// 1.5 m/s by what the autopilot stopped for (tools/bench/stops.js `held`: signal, tram, none; the last 30 m into a stop
+// left out), `passedAtStop` our heads passed at stop (the game's penalty, tools/bench/redruns.js ourSignalPenalty) and
+// `othersAtStop` the timetable's trams' (redruns' redRuns).
+// Besides: `signals` the heads passed, `metStop` those the tram stood at (under 0.1 m/s within 15 m, the head not at
+// go), `waits` the seconds at each of them, `byHand` calls by hand (no call lit after 10 s; every tram's), `overlaps`
+// the seconds two trams near stood or drove one inside another on one track (ours among them), `conflictsOpen` the
+// seconds two conflicting groups of one controller were open together, `lateMax` the most a near tram was behind its
+// timetable (`latest`: which, and what held it), `otherWaits` the longest stands of the others at a head, `crossHeld`
+// the seconds the others stood before a tram on a merging or crossing track, `servedBehind` the stops one of them
+// served standing behind another on the platform, `collisions` ours with another tram, and the run's stops as the
+// page's test reads them.
+// opts: `secs` of the game's time at most; `untilRed`: it ends with our tram standing at a head at stop.
+export async function run({ h = 1 / 30, chunk = 600, limit = 400000, secs = Infinity, untilRed = false } = {}) {
+  const A = window.ride, G = A.game, R = A.ride, L = R.line, T = A.trams, J = A.junctions;
+  if (!L || !G.onRun) throw new Error('no run on this page');
+  if (!J) throw new Error('no junctions on this page (data/city.junctions.json)');
+  A.paused = true;
+  const { Autopilot } = await import('/src/autopilot.js');
+  A.pilot = new Autopilot();
+  const goal = L.s0 + L.rec.trips[0].s1 - 1, t0 = G.clock, s0 = R.s, wall = performance.now();
+  const res = { trip: L.rec.trips[0].id, line: L.rec.trips[0].line, from: L.rec.trips[0].from, to: L.rec.trips[0].to, km: 0, minutes: 0,
+    signals: 0, metStop: 0, waits: [], held: {}, passedAtStop: 0, othersAtStop: 0, byHand: 0, overlaps: 0, conflictsOpen: 0, latest: null,
+    lateMax: 0, crossHeld: 0, servedBehind: 0, collisions: 0, nearMax: 0, controllers: 0, otherWaits: [], aspects: {}, atRed: false, done: false };
+  const stood = new Map(); // a signal's key -> s it stood there
+  let steps = 0, lastSecond = -Infinity;
+  const hand = J.stand;
+  // (a call by hand: the request stand() makes)
+  J.stand = (sig, who, dt) => { const c = J.ctl.get(sig.ctl), was = c ? c.J.called(sig.g) : true; hand.call(J, sig, who, dt); if (c && !was && c.J.called(sig.g)) res.byHand++; };
+  const one = () => {
+    const prev = R.s;
+    A.step(h);
+    steps++;
+    const tr = A.tram, p = A.pilot, st = G.stops[G.nextStop];
+    for (const sig of G.signals) if (prev < sig.s && R.s >= sig.s) res.signals++;
+    const nx = G.signals.find((x) => x.s > R.s);
+    if (nx && nx.s - R.s < 150) res.aspects[nx.state] = (res.aspects[nx.state] || 0) + 1;
+    res.atRed = !!nx && nx.state === 'stop' && nx.s - R.s < 15 && tr.v < 0.1;
+    if (nx && nx.state !== 'go' && nx.s - R.s < 15 && tr.v < 0.1) stood.set(nx.key, (stood.get(nx.key) || 0) + h);
+    if (tr.v < 1.5 && p) {
+      let why = p.stopWhy ?? 'none';
+      if (why === 'stop' && st && p.stopAtS != null && Math.abs(p.stopAtS - st.target) < 1 && st.target - R.s < 30) why = null;
+      if (why) res.held[why] = (res.held[why] || 0) + h;
+    }
+    if (T) {
+      res.nearMax = Math.max(res.nearMax, T.near.size);
+      for (const [v, n] of T.near) {
+        if ((n.late || 0) > res.lateMax) { res.lateMax = n.late; res.latest = `${v.line}/${v.run} ${n.move.kind}, held by ${n.why}`; }
+        // (its stand at a head: the longest are kept)
+        if (n.why === 'cross' && n.v < 0.1) res.crossHeld += h;
+        if (n.why === 'signal' && n.v < 0.1) n.benchStood = (n.benchStood || 0) + h;
+        else if (n.benchStood) { res.otherWaits.push(Math.round(n.benchStood)); n.benchStood = 0; }
+      }
+    }
+    if (G.clock - lastSecond >= 1) {
+      lastSecond = G.clock;
+      // (any two near trams, or one and ours, one inside another on one track)
+      if (T) {
+        const all = [...T.near.values()].map((n) => ({ R: n.R, s: n.place.s, l: n.place.length })).concat([{ R: R.route, s: R.s, l: tr.length }]);
+        let hit = false;
+        for (const a of all) for (const b of all) {
+          if (a === b) continue;
+          const f = T._sOn(T._along(a.R), b.R, b.s);
+          if (f !== null && f > a.s - a.l + 0.3 && f < a.s - 0.3) hit = true;
+        }
+        if (hit) res.overlaps++;
+      }
+      // (two conflicting groups of a controller open together)
+      for (const c of J.ctl.values()) for (const [a, m] of c.J.conf) for (const b of m.keys()) if (a < b && c.J.open(a) && c.J.open(b)) res.conflictsOpen++;
+    }
+    res.controllers = Math.max(res.controllers, J.ctl.size);
+    if (T) for (const n of T.near.values()) if (n.served) { res.servedBehind += n.served; n.served = 0; }
+  };
+  await new Promise((resolve) => {
+    const tick = () => {
+      for (let k = 0; k < chunk && steps < limit; k++) {
+        if (R.s >= goal || !G.onRun || G.finished) { res.done = R.s >= goal || G.finished; resolve(); return; }
+        if (G.clock - t0 >= secs || (untilRed && res.atRed)) { resolve(); return; }
+        one();
+      }
+      if (steps >= limit) { resolve(); return; }
+      setTimeout(tick, 0);
+    };
+    tick();
+  });
+  J.stand = hand;
+  const stops = G.stops.filter((x) => x.done && x.trip === 0);
+  res.km = +((R.s - s0) / 1000).toFixed(2);
+  res.minutes = +((G.clock - t0) / 60).toFixed(1);
+  res.metStop = stood.size;
+  res.waits = [...stood.values()].map((v) => Math.round(v));
+  res.waitSum = Math.round([...stood.values()].reduce((a, v) => a + v, 0));
+  res.held = Object.fromEntries(Object.entries(res.held).map(([k, v]) => [k, Math.round(v)]));
+  res.passedAtStop = G.signalsPassed.length;
+  res.othersAtStop = T ? T.redRuns.length : 0;
+  res.others = T ? T.redRuns.slice(0, 8) : [];
+  res.otherWaits = res.otherWaits.sort((a, b) => b - a).slice(0, 8);
+  res.lateMax = Math.round(res.lateMax);
+  res.crossHeld = Math.round(res.crossHeld);
+  res.collisions = G.collisions || 0;
+  res.stops = { done: stops.length, served: stops.filter((x) => x.served).length, needed: stops.filter((x) => !x.request).length };
+  const devs = G.log.filter((x) => x.dev !== undefined).map((x) => x.dev);
+  res.devMean = devs.length ? Math.round(devs.reduce((a, v) => a + v, 0) / devs.length) : null;
+  res.devMax = devs.length ? Math.round(Math.max(...devs)) : null;
+  res.score = Math.round(G.score);
+  res.penalties = G.penalties;
+  res.atS = Math.round(R.s - L.s0);
+  res.pilotWhy = A.pilot?.stopWhy ?? null;
+  res.wallS = Math.round((performance.now() - wall) / 1000);
+  return res;
+}

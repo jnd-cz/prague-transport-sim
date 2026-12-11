@@ -36,7 +36,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `city_platforms.py` (-P -E): The city's tram platforms, and the timetable's stops bound to them (#715 step 4; · DEVELOPING.md › The city's steps
 - `city_points.py` (-P -E): The archive survey's points round every track of the city (#973): what tools/dtm_points.py fetches along one
 - `city_signs.py` (-P -E): The stop signs of the whole city (#715 step 4; docs/decisions/2026-12-01-world-and-service.md, d… · DEVELOPING.md › The city's steps
-- `city_stops_review.py` (-P -E): The city's stops with no platform, and the stop points no source settles, for review (#967): · DEVELOPING.md › Review mode
+- `city_stops_review.py` (-P -E): The city's stops with no platform, and the stop points no source settles, for review (#96… · DEVELOPING.md › The city's steps
 - `city_terrain.py` (-P -E): The whole city's terrain as one greedy mesh of IPR's 1 m raster, 10 cm at the track (#428, #27… · DEVELOPING.md › The city terrain
 - `city_tile.py` (-P -E): A tile's slice of the city in a line's shape (#715 step 4, stage C): what the ground build reads… · DEVELOPING.md › The city's steps
 - `city_tiles.py` (-P -E): The city's tiles (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §3): every 500 m til… · DEVELOPING.md › The city's steps
@@ -113,12 +113,12 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `ipr_track_scheme.py` (-P -E): What every track is laid in by IPR's network scheme (the track standar… · DATA.md › The track surfaces by IPR's network scheme
 - `junction_review.py` (-P -E): Which of OSM's road nodes are one junction, on the orthophoto (#16): the cards that calibrate tools/street_graph.py's
 - `junctions.py` (-P -E): The city's signalled junctions as their controllers read them (#33): per controller its signal groups and the
-- `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · DEVELOPING.md › Review mode
+- `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · DEVELOPING.md › The city's steps
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network, writte… · DEVELOPING.md › The single steps
 - `line_structures.py` (-P -E): The route's structures for the game (#480, #276 step 2): where it runs on a bridge, which s… · DEVELOPING.md › The single steps
 - `lint.js` (page): Dev tool: lints for the loaded line. Each check counts one kind of problem over the · DEVELOPING.md › Page checks and tests
 - `loop_rests.py` (-P -E): Where the city's timetable trams rest at the termini between their trips (#1161): data/city.rests.jso… · DEVELOPING.md › Review mode
-- `loop_tracks_review.py` (-P -E): The resting tracks of terminus loops for review (#1161; before it #715, #940): on which track… · DEVELOPING.md › Review mode
+- `loop_tracks_review.py` (-P -E): The resting tracks of terminus loops for review (#1161; before it #715, #940): on which… · DEVELOPING.md › The city's steps
 - `make_dist.py` (-I): Pack the playable static site into dist/tatra-t3-prague.zip (no build tools, caches or tests). · DEVELOPING.md › Deploy
 - `make_icons.py` (-P -E): The site's icons (#485): python -P -E tools/make_icons.py [--out DIR] · DEVELOPING.md › The site's icons
 - `menu_ui.py` (-I): The game menu's controls from a page test or a tool (#896): the menu is in tabs, and Playwright acts only on a
@@ -169,6 +169,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `stepcache.py` (-P -E): Build steps keyed by what they read (#511): a step's run traced, what it read and wrote recorded, a… · DEVELOPING.md › The step cache
 - `stepped_review.py` (-I): tools/lint.js `steppedCurves`' rule in Python (#368, #672): where a polyline turns in a step wi… · DEVELOPING.md › The single steps
 - `stop_depots.py` (-P -E): The depot nearest by track to every tram platform (#985 step 5): data/city.depots.json, which the vehicle runs read
+- `stop_platform.py` (-P -E): A stop's platform as the game reads it, for any track and direction (#1058): its widths, whether the survey draws
 - `stop_points.py` (-P -E): Where a tram's front stops: the stop points of the city's tracks, a fact of the world (#715 ste… · DEVELOPING.md › The city's steps
 - `stop_signs_review.py` (-P -E): The maintainer's stop signs as a line's build applies them (data/truth.json `stopSigns`, #258, #670,… · DATA.md › Publishing
 - `street_furniture_models.js` (page): Models from IPR catalogue UK.2, UK.4, UK.5, US.4 and Z.1–Z.14.
@@ -190,15 +191,15 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `tiers.py` (-I): Which checks a change needs (AGENTS.md, Running and checking; #727): the tier table, once, in code. Reads what the · AGENTS.md › Data
 - `ties.py` (-P -E): Ties broken by place (#812). An STRtree's hits come in the order of its traversal, not of its geometries, and
 - `tile_bridges.py` (-P -E): A bridge model cut for the city's tiles, in the build (#1059, #13, #71): the trams' space taken out… · DEVELOPING.md › Review mode
-- `tile_decks.py` (-P -E): The survey's decks per tile (#1059, #720): every area of level 1 or more of data/city.dtm.json (a bri… · DEVELOPING.md › Review mode
-- `tile_features.py` (-P -E): The city's placed objects cut to its 500 m tiles, each with the height of the ground it stands on… · DEVELOPING.md › Review mode
-- `tile_file.py` (-I): A tile's file and the tiles' index (#715 stage D, #31): what the page fetches as its window reaches a tile. · DATA.md › Publishing
+- `tile_decks.py` (-P -E): The survey's decks per tile (#1059, #720): every area of level 1 or more of data/city.dtm.json (a bridge's · DATA.md › Publishing
+- `tile_features.py` (-P -E): The city's placed objects cut to its 500 m tiles, each with the height of the ground it stands on (#715 s… · DATA.md › Publishing
+- `tile_file.py` (-I): A tile's files and the tiles' index (#715 stage D, #31, #1149): what the page fetches as its window reaches a ti… · DATA.md › Publishing
 - `tile_keys.py` (-P -E): A key per tile of the city's ground (#715 C5): what a tile's build read, kept beside the tile, so… · DEVELOPING.md › The city's steps
 - `tile_objects.py` (-P -E): The city's buildings, retaining walls and trees cut to its 500 m tiles, with their heights from the… · DEVELOPING.md › Review mode
 - `tile_tracks.py` (-P -E): The city's tracks cut to its 500 m tiles, each point with its top of rail and the rails' lean from t… · DEVELOPING.md › Review mode
 - `tile_trees.py` (-P -E): The city's trees as they are drawn, decided in the build (#31, #715 stage D; the rules of src/trees.j… · DEVELOPING.md › Review mode
-- `tile_tunnels.py` (-P -E): The trams' tunnels for the city's tiles: the tube, the floor and the portal faces (#1059, #31; by r… · DEVELOPING.md › Review mode
-- `tile_zebras.py` (-P -E): The pedestrian crossings' zebra paint cut to the city's 500 m tiles, each bar on the tiles' ground (… · DEVELOPING.md › Review mode
+- `tile_tunnels.py` (-P -E): The trams' tunnels for the city's tiles: the tube, the floor and the portal faces (#1059, #31; by rule, #1… · DATA.md › Publishing
+- `tile_zebras.py` (-P -E): The pedestrian crossings' zebra paint cut to the city's 500 m tiles, each bar on the tiles' ground (#1059,… · DATA.md › Publishing
 - `timetable.php` (host): The timetable archive on the web host (#1201): tools/deploy.py uploads this as /timetable.php on… · DEVELOPING.md › Timetable archive
 - `tools_index.py` (-P -E, browser): The tools' index (#913): tools/INDEX.md, one line per tool, and DEVELOPING.md's contents, both gener… · AGENTS.md › AGENTS
 - `track_beds.py` (-P -E): Every drawn track's bed width, each side, by its style and the survey (#547). · DEVELOPING.md › The city's steps
@@ -228,7 +229,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `wall_lines.py` (-P -E): Walls the survey has as lines, with the ground's level on either side (#697).
 - `wire.py` (-P -E): The contact wire's height over the rail heads, in the build: src/wire.js's rule as it stands, in Pytho… · DEVELOPING.md › The city's steps
 - `zps_decks.py` (-P -E): The survey's decks (areas of level 1 and up) checked against the structures that carry them, kept… · DEVELOPING.md › The city's steps
-- `zps_ground.py` (-P -E): The survey's ground-level areas against the lidar (#446): which of the two is wrong where they part. · DEVELOPING.md › Review mode
+- `zps_ground.py` (-P -E): The survey's ground-level areas against the lidar (#446): which of the two is wrong where they p… · DEVELOPING.md › The city's steps
 - `zps_inside.py` (-P -E): The inside of the survey's ground-level areas that have heights only on their outline, and the g… · DEVELOPING.md › The city's steps
 - `zps_jvf.py` (-P -E): DTM Praha's ZPS packages in JVF, read as the GeoPackage ones are (… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
 - `zps_layers.py` (-I): The survey's area layers (DTM ZPS OPL, by the type code that starts a layer's name) and what tools/dtm.py makes of
@@ -242,6 +243,8 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `batch.html` (page): Bench Batch · DEVELOPING.md › Page checks and tests
 - `city_area.py` (-P -E): The city's lidar area by distance from its tram tracks (#276: to scale terrain_mesh.py's line 17 to Prague).
 - `city_lanes.py` (-P -E): The city's lane graph, measured before it is built (#1140 step 1, docs/decisions/2026-12-10-city-traffic.md): what
+- `city_signals.js` (page): Dev check (not part of the game): a run of the timetable on the city's page driven by the autopilot through its
+- `city_signals.py` (-P -E, browser): The signals on the city's page, measured on runs over the line games' routes (#1195): for… · DEVELOPING.md › Review mode
 - `city_survey.py` (-P -E): The city's survey against each line's own (#715 step 4): data/city.dtm.json (tools/dtm.py --cit… · DEVELOPING.md › The city's steps
 - `city_traffic.js` (page): What a step costs for a few hundred cars and walkers round the player (#1140 step 1,
 - `city_traffic.py` (-P -E, browser): What a step costs for a few hundred cars and walkers round the player (#1140 step 1,
@@ -295,6 +298,8 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `terrain_mesh.py` (-P -E): Terrain meshes from IPR's 1 m lidar, simplified by an error that grows with distance from the tracks (#276).
 - `tile_container.html` (page): Tile container bench
 - `tile_container.py` (-P -E, browser): Tile container: GLB with KHR_mesh_quantization against integer differences, on terrain_mesh.py's greedy mesh (#307).
+- `tile_files.py` (-P -E): The tiles' files as the host serves them (#1149): how many a tile brings, and their bytes raw and as brotli. · DATA.md › Publishing
+- `tile_objects_load.py` (-P -E, browser): A tile's objects on the city's page (#1149): the requests a tile brings and the time… · DEVELOPING.md › Review mode
 - `tile_sizes.py` (-P -E): What a tile size costs (#30): a line's ground file cut into squares of each size (m, from the city origin; a
 - `track_deviation.py` (-P -E): How far a line's drawn tracks lie from DI's own records, where DI has the track (#237):
 - `track_fit.py` (-P -E): The curve fit alone, on a line's tracks or the whole network, without a build (#237):

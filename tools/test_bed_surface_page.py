@@ -53,7 +53,8 @@ class Parity(unittest.TestCase):
             self.skipTest("no line data: python -I tools/snapshot.py data-fetch")
         for ln in names:
             with self.subTest(line=ln):
-                page, errors, load = load_page(self.browser, self.url, ln, 300)
+                # the line file's tracks, which bed_surface reads (the city's track is the default since #715)
+                page, errors, load = load_page(self.browser, self.url, ln, 300, {"params": "tracks=line"})
                 self.assertNotIsInstance(load, dict, f"line {ln}: {load} {errors[:3]}")
                 got = page.evaluate("window.world.userData.bedRows.map((rows) => rows.map((r) => "
                                     "[r[0], r[1], r[2], r[3], ...r[4], ...r[5]]))")

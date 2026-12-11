@@ -167,27 +167,89 @@ def rel(p):
 
 
 # ---------------------------------------------------------------- the store (sftp)
+# (a session's limits, #1212. ssh's own probes end one whose connection is dead after ALIVE[0] * ALIVE[1] s. A download
+# is ended when no byte arrives for QUIET s. An upload or a listing may take BASE s and its bytes at RATE, a fifteenth
+# of the 0.3 MB/s of 2026-12-10's publish: what it sends cannot be seen from here. POLL: how often a session is looked at)
+ALIVE, QUIET, BASE, RATE, POLL = (15, 4), 120.0, 300.0, 20e3, 2.0
+SFTP = ["sftp", "-q", "-o", "BatchMode=yes", "-o", f"ServerAliveInterval={ALIVE[0]}", "-o", f"ServerAliveCountMax={ALIVE[1]}"]
+
+
+def _bytes(folder):
+    """The bytes of the files in folder now, a file being written as far as it is: each asked for itself, since Windows
+    keeps a folder's entry at the size the file had when it was opened until it is closed."""
+    n = 0
+    try:
+        for name in os.listdir(folder):
+            try:
+                n += os.stat(os.path.join(folder, name)).st_size
+            except OSError:
+                pass
+    except OSError:
+        pass
+    return n
+
+
+def _end(p):
+    """End a session and what it started (sftp runs ssh as its child, which Windows leaves running)."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+    try:
+        p.kill()
+    except OSError:
+        pass
+
+
 class Store:
     def __init__(self, spec):
         self.host, _, self.dir = spec.partition(":")
         self.dir = self.dir or "store"
 
-    def run(self, cmds, check=True):
-        """One sftp session running cmds (a command prefixed with '-' may fail)."""
+    def run(self, cmds, check=True, watch=None, limit=None):
+        """One sftp session running cmds (a command prefixed with '-' may fail). A session that stalls is ended with
+        what it started (#1212: one hung for 51 min after 14 of 589 files, 2026-12-10): `watch`, a folder it fetches
+        into, where no byte arrives for QUIET s; `limit`, the seconds it may take in all. Ended so, it fails (check),
+        or says so and returns what it printed, for the caller to fetch again what is missing."""
         with tempfile.NamedTemporaryFile("w", suffix=".sftp", delete=False, encoding="utf-8") as f:
             f.write("\n".join(cmds) + "\n")
             batch = f.name
+        stalled = None
         try:
-            r = subprocess.run(["sftp", "-q", "-o", "BatchMode=yes", "-b", batch, self.host], cwd=ROOT,
-                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+            p = subprocess.Popen([*SFTP, "-b", batch, self.host], cwd=ROOT, stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+            t0 = last = time.monotonic()
+            size = _bytes(watch) if watch else None
+            while True:
+                try:
+                    out, err = p.communicate(timeout=POLL)
+                    break
+                except subprocess.TimeoutExpired:
+                    now = time.monotonic()
+                    if watch and (s := _bytes(watch)) != size:
+                        size, last = s, now
+                    if watch and now - last > QUIET:
+                        stalled = f"nothing arrived for {QUIET:.0f} s"
+                    elif limit is not None and now - t0 > limit:
+                        stalled = f"not done in {limit:.0f} s"
+                    if stalled:
+                        _end(p)
+                        try:  # (what it printed; not waited for where a child of its own still holds the pipe)
+                            out, err = p.communicate(timeout=10)
+                        except subprocess.TimeoutExpired:
+                            out, err = "", ""
+                        break
         finally:
             os.remove(batch)
-        if check and r.returncode:
-            raise SystemExit(f"sftp failed ({r.returncode}): {r.stderr.strip()[:500]}")
-        return r.stdout
+        if stalled:
+            if check:
+                raise SystemExit(f"sftp stalled ({stalled}): the session was ended")
+            print(f"  the session stalled ({stalled}): ended", flush=True)
+            return out
+        if check and p.returncode:
+            raise SystemExit(f"sftp failed ({p.returncode}): {err.strip()[:500]}")
+        return out
 
     def listing(self, kind):
-        out = self.run([f'ls -1 "{self.dir}/{kind}"'])
+        out = self.run([f'ls -1 "{self.dir}/{kind}"'], limit=BASE)
         names = set()
         for line in out.splitlines():
             n = line.strip().rsplit("/", 1)[-1]
@@ -206,7 +268,7 @@ class Store:
         total = sum(os.path.getsize(p) for p, _ in files)
         print(f"uploading {len(files)} files, {total / 1e6:.0f} MB ...", flush=True)
         t0 = time.time()
-        self.run(cmds)
+        self.run(cmds, limit=BASE + total / RATE)
         print(f"  done in {time.time() - t0:.0f} s ({total / 1e6 / max(1, time.time() - t0):.1f} MB/s)")
 
     def download(self, kind, items, cache=None):
@@ -238,7 +300,8 @@ class Store:
                     if attempt:
                         print(f"  retrying {len(todo)} files", flush=True)
                         time.sleep(5 * attempt)
-                    self.run([f'get "{self.dir}/{kind}/{h}" "{rel(os.path.join(tmpdir, h))}"' for h in todo], check=False)
+                    self.run([f'get "{self.dir}/{kind}/{h}" "{rel(os.path.join(tmpdir, h))}"' for h in todo], check=False,
+                             watch=tmpdir)
                     for h in todo:
                         p = os.path.join(tmpdir, h)
                         if os.path.exists(p) and sha256(p) == h:
@@ -782,6 +845,16 @@ def data_fetch(store, cache=None):
     if cache:
         cache.protect(os.path.join(cache.root, "builds"))
     store.download("builds", need, cache)
+    # a tiles' folder keeps only what the build names (#1149): files of an older layout would be deployed and published
+    # again. After the download, so a fetch that failed has removed nothing.
+    for sub in DATA_DIRS:
+        d = os.path.join(ROOT, "data", sub)
+        old = [f for f in (os.listdir(d) if os.path.isdir(d) else ())
+               if f"{sub}/{f}" not in man["files"] and os.path.isfile(os.path.join(d, f))]
+        for f in old:
+            os.remove(os.path.join(d, f))
+        if old:
+            print(f"data/{sub}: {len(old)} files the build does not name removed ({old[0]}{', …' if len(old) > 1 else ''})")
 
 
 def verify(store, sid, base="main"):

@@ -997,9 +997,12 @@ the data`, `follow the ground` (or a note saying so) as a `follow the ground` ar
 4 m either side; an answered place leaves the set when it is written again (an answer covers 15 m: the other track
 of a wide place needs its own). The first seven, of 2026-12-07, are in.
 
-**What stands on a tile** (#31): on the city's tiles (the review and the ride) the buildings and trees are the
-tiles' own files (`data/tiles/TILE.buildings.bin`, `.trees.bin`, `tools/tile_objects.py`), and the rails are made
-from the tile's tracks (`TILE.tracks.bin`, `python -P -E tools/tile_tracks.py`, after the tiles' ground in a batch:
+**What stands on a tile** (#31): every layer below is a section of the tile's one objects file
+(`data/tiles/TILE.objects.bin`, #1149; DATA.md, Tiles), which the page fetches once a tile and reads layer by layer
+(`src/tileObjects.js` `readObjects`; `python -P -E tools/bench/tile_objects_load.py` measures a tile's requests and
+its time from asked to drawn). On the city's tiles (the review and the ride) the buildings and trees are the
+tiles' own (the `buildings` and `trees` layers, `tools/tile_objects.py`), and the rails are made
+from the tile's tracks (the `tracks` layer, `python -P -E tools/tile_tracks.py`, after the tiles' ground in a batch:
 every edge's points cut to the tiles, each with its top of rail, its lean and its lift over the bed; 346 km in 3,154
 pieces over 291 tiles, 2.7 MB, under a second), fetched when the ground's
 window draws a tile and dropped with it (`src/tileObjects.js`; `window.tileObjects.fetched` counts them; `&bare`
@@ -1020,17 +1023,17 @@ and no tree; the tiles' trees take the weather as the line's (`TileObjects.setWe
 underside lifted to the clearance, the vehicles' space over a deck's carriageway and what of its top lies in the
 tiles' ground taken out; the wire's height from `data/city.wire.json`, `tools/edge_wire.py`; on batch L's data the
 183 models' 33 k triangles become 518 k, a piece no rule changes written unsplit) and drawn where the index says so
-(`layers.buildings.bridges`). The pedestrian crossings' zebra paint is a tile's own bars (`TILE.zebras.bin`,
+(`layers.buildings.bridges`). The pedestrian crossings' zebra paint is a tile's own bars (the `zebras` layer,
 `python -P -E tools/tile_zebras.py`, after the tiles' ground in a batch, #1059: the page's rule, `src/streets.js`
 `buildZebras`, for every painted crossing way near a track, each bar's corners on the tiles' ground; 44,238 bars of
 4,343 crossings over 318 tiles, 2.2 MB, 65 s; a signalled crossing OSM maps as a node alone gets its way made across the
 nearest car road, as the page makes it: 180 of 1,281 such nodes).
-A tunnel through rock is a tile's own vault, floor and portal faces (`TILE.tunnels.bin`,
+A tunnel through rock is a tile's own vault, floor and portal faces (the `tunnels` layer,
 `python -P -E tools/tile_tunnels.py`, #1059: under a hill the tiles' ground, one level a place, has nothing, and the
 rails hung in the open; a stretch OSM has in a tunnel with the ground 8 m or more over the rails, its width and floor
 from the survey's underground areas; one in the city, Vyšehrad's, 36 m, 9 m wide, 976 triangles, 6 s; the other 42
 stretches run under a building, a deck or a street).
-A bridge's surface is the survey's decks over the ground (`TILE.decks.bin`, `python -P -E tools/tile_decks.py`, #1059,
+A bridge's surface is the survey's decks over the ground (the `decks` layer, `python -P -E tools/tile_decks.py`, #1059,
 #720: the tiles' ground holds one level a place, the ground's, so a bridge was only its model; every area of level 1
 or more of `data/city.dtm.json` as the page draws it over a line's ground, `src/groundDraw.js`: the top cut to 5 m at
 its outline's heights, a slab under it as thin over a track as the wire asks, nothing in the trams' space, a bridge's
@@ -1045,7 +1048,7 @@ the ground at its chain's ends to 15 m over it), of its own points (those within
 (`builtWays`), and past them the survey's deck.
 Not drawn yet: the retaining walls. A tile's street detail (covers, inlets, hydrants) and furniture
 (benches, bins, stands, bollards, railings) are drawn from its records of the feature layer
-(`TILE.features.bin`, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of
+(the `features` layer, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of
 `data/city.features.json` with the height of the tiles' ground under it; 312,639 records over 579 tiles, 14.3 MB,
 a tile 22 kB median, 27 s), by the line's own modules (`src/streets.js`, `src/furniture.js`); the stops' shelters
 by the line's IPR models (`src/platforms.js buildShelters`, #1058: on `gz`, by the record's heading, named for its stop:
@@ -1059,6 +1062,13 @@ of another (surveyed, placed or the rule's for another run) is that one, and a s
 (`tools/catenary.py` `fold`, `cross`, #1145). The line game on the tiles draws these and its
 street detail, furniture and shelters from the tiles too, and hangs its signs from the spans along its route in the
 city's placement (`supports`), not reading its `lineN.features.json`. The wire as a layer of the network is #1060.
+**A line's track from the city** (#715 stage D), the default since that PR (`?tracks=line` the line file's own tracks,
+which `?ground=line` keeps): the line's page draws every edge of the city's track graph in the tiles its own tracks lie
+in (`src/cityTracks.js`), on the heights, beds, styles and lean of the city's per-edge files the tiles' ground was built
+with (`data/city.heights.json`, `.beds`, `.styles`, `.crosslevel`, `.cant`), and the tram leans as those rails do: the
+route's cant and cross level are the edges' read along its pieces (`src/lineFiles.js` `routeLean`), not the line
+build's (`tools/cant.py`, `tools/cross_level.py`; up to 9.4 cm of cross level apart on line 9, 2-6 cm on the other
+lines, measured by `--checks heights`, `roll`).
 
 **The free ride** (#715, #32): `index.html?line=city&at=x,y` without `review` puts the player's tram on the edge of
 the city's track graph nearest to that place (the frame's origin without `at`), on the same world: the tiles round
@@ -1102,6 +1112,24 @@ back). The ones within 800 m of the player drive on the edges (`src/cityTrams.js
 switch until they have passed it (`Switch.request`'s lock, which the player's ride takes too). `&time=HH:MM` sets the
 clock (08:00 without), `&trams=0` leaves them out. `python -P -E tools/test_city_trams.py` follows a run through a
 terminus turn and a run into its depot, samples every vehicle's day for jumps and drives the near ones for a minute.
+
+**The signals on the city's page** (#1195): each junction of `data/city.junctions.json` with a tram head within 1,100 m
+of the player runs its controller (`src/junction.js`, bound by `src/cityJunctions.js`; 501 junctions, 662 heads), one
+for every tram through it. Each tram's pantographs call it and check out on the tram's own route; `&seed=N` fixes
+the controllers' phases (a stream per controller, so the phase does not depend on which were made first). The ride's
+game lists the route's signals for the autopilot and the heads (`src/rideGame.js`): the line game's rules, 200 points
+for a head passed at stop on a run. Every junction's head within 500 m stands and is lit, on whatever track.
+The timetable's trams drive each stretch at the track's limits (`data/city.limits.json`, `src/cityRuns.js`
+`runProfile`: median 30.7 km/h moving, 83 % of the limit, against 18.9 km/h when the stretch was spread over its
+time) and wait at the stop for their departure; a late one stands 15 s there and goes. They stop at a head at stop,
+behind a tram ahead on their track and before one in their way on another (a merge, a crossing, a single track:
+`src/cityTrams.js`, right of way), ours too; our tram stops at one it touches, a collision at more than a walking
+pace (300 points on a run). The second tram at a stop serves it from behind the first where it fits the platform
+(D 1/2 § 27.6). A tram asks for the switches ahead only as far as the tram before it. No cars or walkers are on the page yet
+(#1190 to #1193): their groups keep their stages in each program, so a tram still waits out a car stage nobody
+drives in. `python -P -E tools/test_city_signals.py` holds the module and a run among the day's trams;
+`tools/bench/city_signals.py` drives a run over each line game's route and counts the heads met at stop, the seconds
+held, the heads passed at stop and the trams one inside another.
 
 **The street panorama** (#1107): a card's `Panorama` button shows Mapy.com's panorama at the place in a frame beside the
 map, moved with the card chosen. It is a page of its own (`pano.html`, `src/pano.js`), so that Mapy.com's script

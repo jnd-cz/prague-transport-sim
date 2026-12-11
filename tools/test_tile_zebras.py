@@ -81,8 +81,7 @@ class File(unittest.TestCase):
             os.makedirs(os.path.join(root, "data", "tiles"))
             index = {"tile": T, "origin": [E0, N0], "graph": "g1",
                      "tiles": [{"name": "e0_n0", "e": 0, "n": 0, "box": [0, 0, 500, 500], "ground": {"bytes": 9, "digest": "x"}}]}
-            with open(os.path.join(root, "data", "tiles", "e1_n0.zebras.bin"), "wb") as f:
-                f.write(b"old")
+            tile_file.put("e1_n0", "zebras", b"old", root)
             tz.write(out, "g1", index, root)
             with open(os.path.join(root, "data", "tiles.json"), encoding="utf-8") as f:
                 idx = json.load(f)
@@ -90,7 +89,8 @@ class File(unittest.TestCase):
             self.assertEqual(t["e0_n0"]["ground"], {"bytes": 9, "digest": "x"})       # (the ground's entry kept)
             self.assertEqual(t["e0_n0"]["zebras"]["count"], len(out[(0, 0)]))
             self.assertEqual(idx["layers"]["zebras"], {"over": tz.OVER})
-            self.assertFalse(os.path.exists(os.path.join(root, "data", "tiles", "e1_n0.zebras.bin")))
+            self.assertFalse(os.path.exists(tile_file.path("e1_n0", "zebras", root)))
+            self.assertEqual(os.listdir(os.path.join(root, "data", "tiles")), ["e0_n0.objects.bin"])   # (#1149)
             h, payload = tile_file.read("e0_n0", "zebras", root)
             v = np.array(struct.unpack(f"<{len(payload) // 4}f", payload)).reshape(-1, 4, 3) + np.asarray(h["o"])
             self.assertEqual(h["bars"], len(v))
