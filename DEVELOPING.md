@@ -1204,6 +1204,24 @@ tracks or more, its tracks marked where the first waiting tram stands and our gu
 `python -P -E tools/loop_tracks_review.py`, from `data/city.rests.json`: tools/loop_rests.py); `--import` takes the
 answers from every page's file into `data/truth.json` `loopTracks`, a note saying "diverted" (or "odklon") recording the
 line as diverted on that track. Write the set again after a rebuild that moves the graph.
+`?line=city&review=reports/review/carriageway.json` is the calibration of the carriageway's division (#556;
+`python -P -E tools/carriageway.py --sample`, 2 to 3 min and 1.4 GB over the city, in the heavy queue as a shared job): ten
+stations of each class of the division (the tram's kind, the parking's source, how the lanes fit, a car park's aisle,
+OSM's line where the street surface has no carriageway), each with its strips drawn at their widths (a card line's
+`w`) and named on the card; turn the orthophoto on. The answers (right, lane count wrong, parking wrong, width off,
+tram kind wrong) are not imported into `data/truth.json`: `python -P -E tools/carriageway.py --score` counts them per
+class, the share right of those judged being the rule's score, and a change to a rule is measured on the same cards
+(a card is its OSM way and its place to the metre). **The sample is read on orthophoto close-ups before it is asked**
+(maintainer, #556): the set's `read` holds each such reading (the answer, a note, who and when, and `sig`, the
+division it was read of: a rule change that moves the station drops it), a station read right is decided, one that
+could not be read is passed over for the class's next, and the cards are those read as wrong and any not read yet.
+`--score` counts the readings beside the answers; an answer replaces the reading of its station, but "unsure" leaves
+it standing: such a station is read again (maintainer, PR #1196). `--picture=X,Y[,HALF]` draws the division over the
+orthophoto of a place (`reports/places/`), each strip its outline and a lane's in magenta, so that the painted
+marks under them stay visible (white lanes hid them on the first readings), `--box` builds the edges with a station in a box, and the bare command writes
+`data/city.carriageway.json`, the build's own file that `tools/city_lanes.py` (#1188) reads; the F8 overlay on the
+city's page draws its strips where the file is there. It is no step of `tools/rebuild.py` yet: #1188 adds both tools to the
+city's steps, after the street surface and the road graph.
 `?line=17&review=reports/review/city-platforms.json` and `city-stop-points.json` ask about the city's stops, wherever they
 are (a card off line 17's world shows the orthophoto, **Layers**, and its marks): the stops with no OSM platform, their
 type and platform (a platform's two ends placed on the map, or a street-level stop's length in T3 cars), and the stop
