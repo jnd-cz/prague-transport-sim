@@ -20,7 +20,8 @@ division read the survey.
 
 **Connectors** (`connectors`, lane to lane): at a junction, from each approach's driving lanes at its end to each
 exit's at its start: straight on lane to lane (the lanes over share the last), a turn from the lane on its side;
-at a signalled approach only to the exits its car head leads to (data/city.heads.json). At a node where two edges
+by OSM's `turn:lanes` where the way has it and it counts the approach's lanes (`connectors`); at a signalled approach
+only to the exits its car head leads to (data/city.heads.json). At a node where two edges
 meet and no junction is, the lanes run on (`joins`, the same shape).
 **Lights and stop lines**: `group` [lane, index into `groups`] the group of the lane's approach's car head
 (data/city.junctions.json); `stops` [lane, mm along its edge] the approach's stop place for each of its lanes;
@@ -85,16 +86,64 @@ def turn(h_in, h_out):
     return math.atan2(h_in[0] * h_out[1] - h_in[1] * h_out[0], h_in[0] * h_out[0] + h_in[1] * h_out[1])
 
 
-def connectors(n_in, n_out, angle, several=False):
+def connectors(n_in, n_out, angle, several=False, marked=None):
     """The lane pairs [(lane in, lane out)] of one movement, lanes numbered from the driver's left: straight on lane to
-    lane (the lanes over share the last), a turn from the lane on its side into the lane on that side."""
+    lane (the lanes over share the last), a turn from the lane on its side into the lane on that side.
+    marked: OSM's `turn:lanes` of the approach, per lane the set of what it is marked for (`left`, `through`, `right`;
+    empty: anything), where it counts the approach's lanes: the movement then leaves by the lanes marked for it, a
+    left turn's and the way straight on's from the exit's left lane on, a right turn's up to its right lane. A
+    movement no lane is marked for goes by the rule (the tag is the street's as mapped, not a ban)."""
     if several and abs(angle) > BACK:
         return []
-    if angle > TURN:
+    kind = "left" if angle > TURN else "right" if angle < -TURN else "through"
+    if marked and len(marked) == n_in:
+        mine = [i for i, m in enumerate(marked) if not m or kind in m]
+        if mine and any(marked):
+            if kind == "right":
+                return [(i, max(0, n_out - len(mine) + k)) for k, i in enumerate(mine)]
+            return [(i, min(k, n_out - 1)) for k, i in enumerate(mine)]
+    if kind == "left":
         return [(0, 0)]
-    if angle < -TURN:
+    if kind == "right":
         return [(n_in - 1, n_out - 1)]
     return [(min(i, n_in - 1), min(i, n_out - 1)) for i in range(max(n_in, n_out))]
+
+
+def turn_marks(value):
+    """OSM's `turn:lanes` value as per lane, from the driver's left, the set of left, through, right it is marked for
+    (slight and sharp turns as their side's, a merge as the way straight on; `none` and an empty place: anything)."""
+    out = []
+    for lane in value.split("|"):
+        got = set()
+        for word in lane.split(";"):
+            w = word.strip()
+            if "left" in w and not w.startswith("merge"):
+                got.add("left")
+            elif "right" in w and not w.startswith("merge"):
+                got.add("right")
+            elif w == "through" or w.startswith("merge"):
+                got.add("through")
+            elif w == "reverse":
+                got.add("left")
+        out.append(got)
+    return out
+
+
+def turn_tags(E):
+    """{(edge, direction): per lane its marks} of the road edges whose OSM way has `turn:lanes` (the edge's a to b is
+    its way's direction; the tag with no direction is a one-way street's own)."""
+    import osm_local
+    of = defaultdict(list)
+    for e, w in enumerate(E["way"]):
+        of[w].append(e)
+    out = {}
+    for w in osm_local.ways(lambda t: "highway" in t and any(k.startswith("turn:lanes") for k in t)):
+        t = w["tags"]
+        for e in of.get(w["id"], ()):
+            for key, d in (("turn:lanes:forward", 1), ("turn:lanes:backward", -1), ("turn:lanes", E["oneway"][e] or 1)):
+                if t.get(key) and (e, d) not in out:
+                    out[(e, d)] = turn_marks(t[key])
+    return out
 
 
 def station_frame(p, n):
@@ -149,9 +198,9 @@ def lanes_from(C):
     return L, into, out_of
 
 
-def junction_paths(R, H, into, out_of, P):
+def junction_paths(R, H, into, out_of, P, turns=None):
     """The connectors of every junction and the joins between them: (pairs [(lane, lane)], joins [(lane, lane)], the
-    counts, the car heads by their stop's (edge, direction))."""
+    counts, the car heads by their stop's (edge, direction)). turns: `turn_tags`' marks."""
     E = R["edges"]
     node_j = {}
     for j, ns in enumerate(R["junctions"]):
@@ -198,11 +247,15 @@ def junction_paths(R, H, into, out_of, P):
             h = head.get(tuple(a.get("stopEdge", (a["edge"], a["dir"])))) or head.get((a["edge"], a["dir"]))
             allowed = {tuple(x) for x in h["exits"]} if h else None
             hi, n_moves = heading_in(a["edge"], a["dir"]), 0
+            marked = (turns or {}).get((a["edge"], a["dir"]))
+            if marked:
+                st["approaches with turn:lanes"] += 1
+                st["of them counting the approach's lanes"] += len(marked) == len(lin)
             for e, d in exits:
                 if e == a["edge"] or (allowed is not None and (e, d) not in allowed):
                     continue
                 lout = out_of[(e, d)]
-                c = connectors(len(lin), len(lout), turn(hi, heading_out(e, d)), len(ns) > 1)
+                c = connectors(len(lin), len(lout), turn(hi, heading_out(e, d)), len(ns) > 1, marked)
                 n_moves += bool(c)
                 pairs.extend((lin[i], lout[k]) for i, k in c)
             st["movements"] += n_moves
@@ -392,7 +445,7 @@ def over_track(pairs, L, P, frames, track):
     return out
 
 
-def build(C, R, H, J, G, log=print):
+def build(C, R, H, J, G, turns=None, log=print):
     """The lanes file's content and its counts."""
     E = R["edges"]
     T, t0 = {}, time.perf_counter()
@@ -424,7 +477,7 @@ def build(C, R, H, J, G, log=print):
                          "driving lanes used both ways": sum(1 for ln in range(len(L["edge"])) if L["dir"][ln] == 0 and KINDS[L["kind"][ln]] in DRIVEN),
                          "edge directions by driving lanes at their far end": dict(sorted(per.items()))}}
     lap("lanes")
-    pairs, joins, numbers["junctions"], head = junction_paths(R, H, into, out_of, P)
+    pairs, joins, numbers["junctions"], head = junction_paths(R, H, into, out_of, P, turns)
     lap("junctions")
     numbers["lights"], lane_group, groups, stops, unlit = lights(R, H, J, into, head)
     lap("lights")
@@ -479,7 +532,7 @@ def main(argv=None):
         raise SystemExit("city_lanes: the division is of another road graph: tools/carriageway.py first")
     if a.carriageway and not (a.out or a.no_write):
         raise SystemExit("city_lanes: another division's lanes are not the city's file: give --out or --no-write")
-    doc, numbers = build(C, R, H, J, G)
+    doc, numbers = build(C, R, H, J, G, turn_tags(R["edges"]))
     if not a.no_write:
         numbers["bytes"] = write(doc, numbers, C, a.out or OUT)
         try:

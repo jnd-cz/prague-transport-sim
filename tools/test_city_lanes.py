@@ -176,6 +176,22 @@ class Tool(unittest.TestCase):
         self.assertEqual(stops[into[(0, 1)][0]], 45000)
         self.assertEqual(st["lanes at a signalled approach with neither a group nor a reason"], 0)
 
+    def test_turn_lanes_say_which_lane_a_movement_leaves_by(self):
+        marks = T.turn_marks("left|through|through;right")
+        self.assertEqual(marks, [{"left"}, {"through"}, {"through", "right"}])
+        self.assertEqual(T.turn_marks("slight_left;through|none|merge_to_left"), [{"left", "through"}, set(), {"through"}])
+        left, right = math.pi / 2, -math.pi / 2
+        self.assertEqual(T.connectors(3, 2, 0.0, marked=marks), [(1, 0), (2, 1)])        # (the left lane turns only)
+        self.assertEqual(T.connectors(3, 2, left, marked=marks), [(0, 0)])
+        self.assertEqual(T.connectors(3, 2, right, marked=marks), [(2, 1)])
+        two_left = T.turn_marks("left|left|through")
+        self.assertEqual(T.connectors(3, 2, left, marked=two_left), [(0, 0), (1, 1)])
+        self.assertEqual(T.connectors(3, 3, right, marked=T.turn_marks("through|right|right")), [(1, 1), (2, 2)])
+        # no lane marked for the movement, or a tag of another count of lanes: the rule
+        self.assertEqual(T.connectors(3, 2, right, marked=two_left), [(2, 1)])
+        self.assertEqual(T.connectors(2, 2, 0.0, marked=marks), [(0, 0), (1, 1)])
+        self.assertEqual(T.connectors(2, 2, 0.0, marked=T.turn_marks("none|none")), [(0, 0), (1, 1)])
+
     def test_a_lane_s_line_follows_its_stations(self):
         p = np.array([[0.0, 0.0], [40.0, 0.0]])
         x, y, nx, ny, s = T.station_frame(p, 4)
