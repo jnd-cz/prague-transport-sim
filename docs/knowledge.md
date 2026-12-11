@@ -3266,7 +3266,13 @@ Review these when realism matters; most move into the build in M2.
   structure, their foot 0.5 m under the rail. 110 stand more than 2 m over their rail (75 surveyed): the ground rises
   from the track to them by 2–10 m, on a slope or a wall's top above the track, or the track runs under a structure
   (no pole drawn there). They keep the ground's height; the page hangs the span 1.5 m over such a pole's foot
-  (`src/tileOverhead.js` `anchorZ`), where it started inside the hill.
+  (`src/tileOverhead.js` `anchorZ`), where it started inside the hill. They stay so (maintainer, #1174, 2026-12-11).
+  In the data of 2026-12-10 they are 103 (77 DPP's, 24 by the rule, 2 facts), each named by its nearest stop: Čechův
+  most 19 (2.2–5.8 m over the rail), Michelská 13, Nábřeží Kapitána Jaroše 11 (to 7.9 m), Chotkovy sady 10 (to
+  8.9 m), Malostranská 6, Královský letohrádek 5, K Barrandovu 5 (the rule's, 8.2–8.8 m), by Dlouhá třída 5,
+  Chaplinovo náměstí 4 (to 10.2 m), Malovanka 4, Těšnov 3, and 18 more over 14 stops. What stands at each (a slope, a
+  wall's top, a road above the track) was not looked at pole by pole; the 15 by the rule 5.0 m and more over their
+  rail (K Barrandovu, Nábřeží Kapitána Jaroše, Chaplinovo náměstí, Královský letohrádek) are for #1060's corridor step.
 - **A centre pole carries an arm to each side** (#1138, `src/catenary.js`): a pole with a track on its outer side gets an
   arm outwards too, 0.8 m past the farthest track there, beside its span or its arm over our track. Before, the outer
   track's hanger hung from nothing: on line 17 at 228 of 838 spans (Trojský most's poles 147 05 to 07 among them; the
