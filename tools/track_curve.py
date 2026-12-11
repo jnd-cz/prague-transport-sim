@@ -107,6 +107,8 @@ SLIDE_ON = 8.0     # m of DI's points from their first, whose circle is DI's own
 DI_CURVE = 100.0   # m: a circle of this radius and more is a straight (its sagitta over SLIDE_ON is 8 cm, DI's scatter 2)
 PREFER_RADIUS = 20.0  # m: the radius a switch's branch is given where it holds within SLIDE_PREFER m more (`slide`)
 SLIDE_PREFER = 2.0
+NODE_OFF = 0.05    # m: a node this far beside the line its through track's own points draw is no point of that track
+NODE_SPAN = 12.0   # m: read on the track's two points either side of the node, no further apart than this
 OWN_NEAR = 0.10    # m: a track passing this near a node held beside its curve ends its edges on the curve (`end`)
 KINK = 0.5         # degrees: the most a tram's way turns at a switch's node beyond its curve's own turn, for the
                    # place to hold (the first place that holds lies at this bound: under 1 degree is the aim)
@@ -697,6 +699,27 @@ class Network:
                 tol.append(None if photo or t == TOL and (b, k(a, b)) in loose else t)
                 lim.append(l)
                 node_at.append(len(pts_c) - 1)
+            # a node this track passes through that lies NODE_OFF and more beside the line its own points draw past it
+            # (a parabola through the two before and the two after) is no point of it: DI's node where a branch's
+            # record ends on a track is the branch's end, 13 cm beside the through track at Vozovna Žižkov, and the
+            # through track, bent to it, turned 6.3 degrees there (#1220)
+            import numpy as np
+            for j in range(1, len(seq) - 1):
+                i0 = node_at[j]
+                if tol[i0] is None or i0 < 2 or i0 + 2 >= len(pts_c):
+                    continue
+                near = [pts_c[i] for i in (i0 - 2, i0 - 1, i0 + 1, i0 + 2)]
+                if any(tol[i] is None for i in (i0 - 2, i0 - 1, i0 + 1, i0 + 2)) or math.dist(near[0], near[-1]) > NODE_SPAN:
+                    continue
+                o, l = near[1], math.dist(near[1], near[2]) or 1.0
+                ux, uy = (near[2][0] - o[0]) / l, (near[2][1] - o[1]) / l
+                loc = [((q[0] - o[0]) * ux + (q[1] - o[1]) * uy, (q[1] - o[1]) * ux - (q[0] - o[0]) * uy) for q in near + [pts_c[i0]]]
+                if any(x1 - x0 < 0.05 for (x0, _), (x1, _) in zip(loc[:4], loc[1:4])):   # (points on one another, or a turn back)
+                    continue
+                coef = np.polyfit([x for x, _ in loc[:4]], [y for _, y in loc[:4]], 2)
+                if abs(loc[4][1] - np.polyval(coef, loc[4][0])) >= NODE_OFF:
+                    tol[i0] = None
+                    self.nodes_off = getattr(self, 'nodes_off', set()) | {seq[j]}
             # where this track's records meet with a gap at a node (a branch DI starts 0.21 m off the through track's
             # line, Strossmayerovo náměstí), its points within GAP_REACH of it may move by the gap besides their class
             for j, n in enumerate(seq):
@@ -724,7 +747,25 @@ class Network:
             # (only while the track that fixed it is its only one: a track ending there holds it.) A node off this
             # track's line where it crosses tracks fitted before keeps the node; this track crosses them at its own
             # point (OSM joins two crossings 0.65 m apart in one node at Strossmayerovo náměstí)
-            fixed, crossing, private = {}, [], []
+            fixed, crossing, private, released = {}, [], [], []
+
+            def refitted(n, j):
+                """Whether node n, which this track passes through, is held only by tracks that ended there free and are
+                fitted again once this one is (the order rule's deadlock, below): then it is no fixed point of this
+                track, which passes by its own points, and the node goes to this track's point. (Held, the through
+                track was pinned where the branch fitted before it happened to end: Kotlářka's turned 3.3 degrees at
+                that pin, Vozovna Žižkov's 6.3, #1220.)"""
+                if not 0 < j < len(seq) - 1 or not node[n]['at'] or node[n].get('off') or n in placed:
+                    return False
+                o = own(j)
+                for (cc, jj), d in zip(node[n]['at'], node[n]['dirs']):
+                    if cc == c or jj not in first.get(cc, ()):
+                        return False
+                    m = chains[cc][1] if jj == 0 else chains[cc][-2]
+                    if not (abs(o[0] * d[0] + o[1] * d[1]) >= math.cos(math.radians(START))
+                            or any(frozenset((m, seq[x])) in passing(n) for x in (j - 1, j + 1))):
+                        return False
+                return True
             for j, n in enumerate(seq):
                 if n not in node:
                     continue
@@ -734,6 +775,8 @@ class Network:
                     crossing.append(j)
                 elif crosses and tol[node_at[j]] is None and any(0 < jj < len(chains[cc]) - 1 for cc, jj in node[n]['at']):
                     private.append(j)
+                elif refitted(n, j):
+                    released.append(j)
                 else:
                     fixed[node_at[j]] = node[n]['pos']
             # points within CLEAR of an end a track fitted before holds say no more than that node: they stand for
@@ -977,6 +1020,9 @@ class Network:
                         own_point[j] = q
                     else:
                         node[n] = {'pos': q, 'dirs': [], 'at': []}
+                if j in released and len(px) > 1:
+                    node[n]['pos'] = (px[seg] + t * (px[seg + 1] - px[seg]), py[seg] + t * (py[seg + 1] - py[seg]))
+                    self.released = getattr(self, 'released', 0) + 1
                 cut.append((seg, t))
                 a, b = samples[max(0, seg - (t == 0.0 and seg > 0))], samples[min(len(samples) - 1, seg + 1)]
                 l = math.dist(a, b) or 1.0
@@ -1071,7 +1117,7 @@ class Network:
                 continue
             piece = out_pts[k(ra, rb)]
             self.pts[(a, b)] = thin([tuple(q) for q in (piece if k(ra, rb) == (ra, rb) else piece[::-1])])
-        self.report = {'through_tracks': len(chains), 'refitted': getattr(self, 'refitted', 0), 'points_widened': widened, 'missed_over_cm': len(misses),
+        self.report = {'through_tracks': len(chains), 'refitted': getattr(self, 'refitted', 0), 'nodes_released': getattr(self, 'released', 0), 'nodes_off_their_through_track': len(getattr(self, 'nodes_off', ())), 'points_widened': widened, 'missed_over_cm': len(misses),
                        'switches_slid': sorted((v for v in slid.values() if v['m'] > 0), key=lambda v: -v['m']),
                        'switches_held_tangent': sum(v['m'] == 0 for v in slid.values()),
                        'switches_left': sorted(unslid.values(), key=lambda v: -v['m']),
