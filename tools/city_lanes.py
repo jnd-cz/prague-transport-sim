@@ -127,6 +127,32 @@ def connectors(n_in, n_out, angle, several=False, marked=None):
     return [(min(i, n_in - 1), min(i, n_out - 1)) for i in range(max(n_in, n_out))]
 
 
+def fork_lanes(n, branches):
+    """n lanes parting into branches (each its number of lanes, the branches from the left): per branch its pairs
+    [(lane, the branch's lane)]. The left branch takes the lanes from the left on, the right one those up to the
+    right, one between them its share across; a lane that none takes leads into the nearest that one does (the wider
+    branch's first), so a lane shared by two branches is the one between them. The same, turned round, where lanes
+    merge."""
+    total, out, start = sum(branches), [], 0
+    for b, m in enumerate(branches):
+        got = []
+        for k in range(m):
+            if b == 0 and len(branches) > 1:
+                i = k
+            elif b == len(branches) - 1:
+                i = n - m + k
+            else:
+                i = round((start + k) * (n - 1) / max(total - 1, 1))
+            got.append((min(max(i, 0), n - 1), k))
+        out.append(sorted(set(got)))
+        start += m
+    used = {i for got in out for i, _ in got}
+    for i in sorted(set(range(n)) - used):
+        _, _, b, k = min((abs(i - x), -branches[b], b, k) for b, got in enumerate(out) for x, k in got if x in used)
+        out[b] = sorted(set(out[b]) | {(i, k)})
+    return out
+
+
 def turn_marks(value):
     """OSM's `turn:lanes` value as per lane, from the driver's left, the set of left, through, right it is marked for
     (slight and sharp turns as their side's, a merge as the way straight on; `none` and an empty place: anything)."""
@@ -389,7 +415,7 @@ def groups(R, M, lanes_on, ring=(), inside=()):
     return short, {n: find(n) for n in up}
 
 
-def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None):
+def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None, closed=(), forks=()):
     """The movements of every junction and the joins between them: (pairs [(lane, lane)], joins [(lane, lane)], the
     counts, the car heads by their stop's (edge, direction), ends: per pair then per join (the first lane's end, the
     next lane's: 0 at its edge's a, 1 at its b)). turns: `turn_tags`' marks. plan: (short, node_g) of `groups`, use(edge, direction):
@@ -398,7 +424,10 @@ def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None):
     A movement leads from an edge entering a group to an edge leaving it that a way over the group's short edges
     reaches, along their directions and OSM's turn restrictions (bans: `turn_bans`); a signalled approach's only
     to its head's exits. Never back into its own street,
-    and not the way back (over BACK between the headings at the two mouths) unless the approach has no other."""
+    and not the way back (over BACK between the headings at the two mouths) unless the approach has no other.
+    closed: {(edge in, edge out)} left to a junction's slip road (`junction_areas.slip_roads`). Where an approach
+    leads straight on (within TURN) into two edges or more at its node, or anywhere in a fork (forks: their
+    groups), its lanes part by their side (`fork_lanes`); so do the lanes of two approaches merging into one edge."""
     E = R["edges"]
     short, node_g, use, mouth = plan or (set(), None, None, {})
     at = defaultdict(list)
@@ -472,6 +501,17 @@ def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None):
                     exits[n].append((e, d_out))
                 if into.get((e, d_in)):
                     entries.append((n, e, d_in))
+        # (two approaches or more straight on into one edge: their lanes merge by their side)
+        merged = {}
+        for n in ns:
+            for x in exits[n]:
+                near = sorted(((turn(heading(e, d, True), heading(*x, False)), e, d) for m, e, d in entries
+                               if (m == n or g in forks) and e != x[0]), reverse=True)
+                near = [v for v in near if abs(v[0]) <= TURN]      # (from the left: the one that turns left most)
+                if len(near) >= 2:
+                    st["edges two approaches merge into"] += 1
+                    for (_, e, d), c in zip(near, fork_lanes(len(out_of[x]), [len(into[(e, d)]) for _, e, d in near])):
+                        merged[((e, d), x)] = [(i, k) for k, i in c]
         for n, e, d in entries:
             st["approaches"] += 1
             lin = into[(e, d)]
@@ -489,10 +529,13 @@ def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None):
                         queue.append((se, y))
                 for xe, xd in exits[at_n]:
                     if xe != e and (xe, xd) not in no:
-                        if may(x, at_n, xe) and (way(e), way(xe)) not in ban_far:
+                        free = may(x, at_n, xe) and (way(e), way(xe)) not in ban_far
+                        st["ways a turn restriction closes"] += not free
+                        if (e, xe) in closed:
+                            st["turns left to the junction's slip road"] += 1
+                            st["of them closed by a turn restriction too"] += not free
+                        elif free:
                             out.add((xe, xd))
-                        else:
-                            st["ways a turn restriction closes"] += 1
             hi, moves = heading(e, d, True), []
             for xe, xd in sorted(out):
                 moves.append((abs(turn(hi, heading(xe, xd, False))) > BACK, xe, xd))
@@ -506,9 +549,17 @@ def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None):
                 st["approaches with turn:lanes"] += 1
                 st["of them counting the approach's lanes"] += len(marked) == len(lin)
             n_moves = 0
+            ahead = sorted(((turn(hi, heading(xe, xd, False)), xe, xd) for _, xe, xd in moves
+                            if g in forks or (xe, xd) in exits[n]), reverse=True)      # (from the left)
+            ahead = [v for v in ahead if abs(v[0]) <= TURN]
+            part = {}
+            if len(ahead) >= 2:
+                st["approaches whose lanes part by their side"] += 1
+                part = {(xe, xd): c for (_, xe, xd), c in zip(ahead, fork_lanes(len(lin), [len(out_of[(xe, xd)]) for _, xe, xd in ahead]))}
             for _, xe, xd in moves:
                 lout = out_of[(xe, xd)]
-                c = connectors(len(lin), len(lout), turn(hi, heading(xe, xd, False)), False, marked)
+                c = (part.get((xe, xd)) or merged.get(((e, d), (xe, xd)))
+                     or connectors(len(lin), len(lout), turn(hi, heading(xe, xd, False)), False, marked))
                 n_moves += bool(c)
                 pairs.extend((lin[i], lout[k]) for i, k in c)
                 ends.extend([(1 if d > 0 else 0, 0 if xd > 0 else 1)] * len(c))
@@ -562,10 +613,11 @@ def shape(pairs, ends, L, P, frames, span):
 IN_ROOM = 3.0     # m: the most a lane's end is moved back before its junction (a driver turns from the stop line on)
 
 
-def give_room(pairs, ends, shapes, L, m_in, m_out, R, ring=(), fixed=()):
+def give_room(pairs, ends, shapes, L, m_in, m_out, R, ring=(), fixed=(), free=()):
     """The lanes' ends moved back so that each path has its room (`room`): (the ends of the lanes entering, of those
     leaving: {(edge, end): m}, the counts). A lane entering is moved no more than IN_ROOM m, and not at all where its
-    stop line or crossing is known (`fixed`): the turn starts there; one leaving no more than ROOM m. Never leaving
+    stop line or crossing is known (`fixed`): the turn starts there; one leaving no more than ROOM m, and so one
+    entering a fork (`free`: no one stops there, the lanes shift across before it as after it). Never leaving
     an edge under SPAN m of lane; a roundabout's ring is left whole."""
     E, want_in, want_out = R["edges"], defaultdict(float), defaultdict(float)
     for (a, b), (ea, eb), sh in zip(pairs, ends, shapes):
@@ -573,8 +625,8 @@ def give_room(pairs, ends, shapes, L, m_in, m_out, R, ring=(), fixed=()):
             continue
         ra, rb = room(*sh)
         ka, kb = (L["edge"][a], ea), (L["edge"][b], eb)
-        if ra > 0.05 and ka not in fixed:
-            want_in[ka] = max(want_in[ka], min(IN_ROOM, ra))
+        if ra > 0.05 and (ka in free or ka not in fixed):
+            want_in[ka] = max(want_in[ka], min(ROOM if ka in free else IN_ROOM, ra))
         if rb > 0.05:
             want_out[kb] = max(want_out[kb], min(ROOM, rb))
     o_in, o_out, n = dict(m_in), dict(m_out), Counter()
@@ -1002,10 +1054,14 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     if by_area:
         # (a junction as an area with arms: tools/junction_areas.py; every lane of an arm ends at its throat)
         import junction_areas
-        short, node_g, M, _, area_counts = junction_areas.areas(C, R, P, ring)
+        short, node_g, M, found, area_counts = junction_areas.areas(C, R, P, ring)
+        closed = {tuple(s["closes"]) for r in found for s in r.get("slips", ()) if s["closes"]}
+        forks = {r["id"] for r in found if r["fork"]}
+        fork_ends = {(x, xe) for r in found if r["fork"] for arm in r["arms"] for x, xe, _ in arm["links"]}
     else:
         M = mouths(C, R, P, ring)
         short, node_g = groups(R, M, set(P), ring, before_stop(R))
+        closed, forks, fork_ends = set(), set(), set()
     L, into, out_of = lanes_from({**C, "edges": [ed for ed in C["edges"] if ed["e"] not in short]})
     P = {e: P[e] for e in set(L["edge"])}
     held = {}
@@ -1025,7 +1081,8 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         per[len(v)] += 1
     lap("lanes")
     use = lambda e, d: bool(into0.get((e, d)) or out0.get((e, d)))   # noqa: E731
-    pairs, joins, numbers_j, head, ends = junction_paths(R, H, into, out_of, P, turns, (short, node_g, use, M), bans and bans[:3])
+    pairs, joins, numbers_j, head, ends = junction_paths(R, H, into, out_of, P, turns, (short, node_g, use, M), bans and bans[:3],
+                                                         closed, forks)
     if bans:
         numbers_j["turn restrictions read"] = bans[3]
     both = pairs + joins
@@ -1043,7 +1100,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
             out[ln] = (b0, max(b0, E["length"][e] / 1000 - b1))
         return out
     # (each path's room: the lanes' ends moved back once more where a turn or a shift across needs it)
-    m_in, M2, moved = give_room(both, ends, shape(both, ends, L, P, frames, spans(m_in, M)), L, m_in, M, R, ring, stops_at)
+    m_in, M2, moved = give_room(both, ends, shape(both, ends, L, P, frames, spans(m_in, M)), L, m_in, M, R, ring, stops_at, fork_ends)
     moved["approaches ending at their stop line or crossing"] = len(stops_at)
     if by_area:
         moved["areas"] = area_counts

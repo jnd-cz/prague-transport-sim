@@ -178,6 +178,38 @@ class Tool(unittest.TestCase):
         far = ({}, {}, {(10, 13)})                     # by a way: across the whole junction
         self.assertEqual(from_west(T.junction_paths(R, {"heads": []}, into, out_of, P, bans=far)[0]), [1, 2])
 
+    def test_a_turn_left_to_the_junction_s_slip_road(self):
+        R, P, C = self.cross()
+        L, into, out_of = T.lanes_from(C)
+        pairs, _, st, _, _ = T.junction_paths(R, {"heads": []}, into, out_of, P, closed={(0, 2)})
+        self.assertEqual((sorted(L["edge"][b] for a, b in pairs if L["edge"][a] == 0), st["turns left to the junction's slip road"]), ([1, 3], 1))
+
+    def test_lanes_part_and_merge_by_their_side(self):
+        self.assertEqual(T.fork_lanes(3, [2, 1]), [[(0, 0), (1, 1)], [(2, 0)]])
+        self.assertEqual(T.fork_lanes(2, [2, 1]), [[(0, 0), (1, 1)], [(1, 0)]])       # (the right lane leads both ways)
+        self.assertEqual(T.fork_lanes(1, [1, 1]), [[(0, 0)], [(0, 0)]])
+        self.assertEqual(T.fork_lanes(4, [2, 1]), [[(0, 0), (1, 1), (2, 1)], [(3, 0)]])   # (a lane none takes: the wider's)
+        self.assertEqual(T.fork_lanes(2, [1, 2]), [[(0, 0)], [(0, 0), (1, 1)]])
+        # three lanes from the west part at node 0: two straight on, one into a road leaving 17 degrees to the right
+        R = {"junctions": [[0]], "approaches": [], "edges": {"a": [1, 0, 0], "b": [0, 2, 3], "length": [50000] * 3}}
+        P = {0: np.array([[-50.0, 0], [0, 0]]), 1: np.array([[0.0, 0], [50, 0]]), 2: np.array([[0.0, 0], [50, -15]])}
+        lane = lambda i, a, b: ("drive", 1, i, [a] * 5, [b] * 5, "-----")   # noqa: E731
+        C = division({0: [lane(0, -450, -150), lane(1, -150, 150), lane(2, 150, 450)], 1: [lane(0, -300, 0), lane(1, 0, 300)],
+                      2: [lane(0, -150, 150)]})
+        L, into, out_of = T.lanes_from(C)
+        pairs, _, st, _, _ = T.junction_paths(R, {"heads": []}, into, out_of, P)
+        a, b, c = into[(0, 1)]
+        self.assertEqual(sorted(pairs), sorted([(a, out_of[(1, 1)][0]), (b, out_of[(1, 1)][1]), (c, out_of[(2, 1)][0])]))
+        self.assertEqual(st["approaches whose lanes part by their side"], 1)
+        # and the same roads driven the other way: two lanes and one from the right merge into three
+        R = {"junctions": [[0]], "approaches": [], "edges": {"a": [0, 2, 3], "b": [1, 0, 0], "length": [50000] * 3}}
+        P = {0: np.array([[0.0, 0], [50, 0]]), 1: np.array([[-50.0, 0], [0, 0]]), 2: np.array([[-50.0, -15], [0, 0]])}
+        L, into, out_of = T.lanes_from(C)
+        pairs, _, st, _, _ = T.junction_paths(R, {"heads": []}, into, out_of, P)
+        x, y, z = out_of[(0, 1)]
+        self.assertEqual(sorted(pairs), sorted([(into[(1, 1)][0], x), (into[(1, 1)][1], y), (into[(2, 1)][0], z)]))
+        self.assertEqual(st["edges two approaches merge into"], 1)
+
     def test_a_head_s_group_its_exits_the_stop_line_and_a_reason_where_none(self):
         R, P, C = self.cross()
         R["approaches"][0]["kind"] = R["approaches"][1]["kind"] = "signals"

@@ -92,7 +92,43 @@ class Areas(unittest.TestCase):
         R = graph(nodes, [(0, 1), (1, 2), (1, 3)], [1, 1, 1])
         P = {e: cl.points(R["edges"]["xy"][e]) for e in range(3)}
         inside, node_g, cut, out, n = ja.areas(division(R), R, P)
-        self.assertEqual((n["forks"], inside, set(cut.values())), (1, set(), {0.0}))
+        # (the branch that leaves at 29 degrees begins where its line is 6.5 m from the other's: two half streets of
+        # 3.5 m, less half a metre)
+        self.assertEqual((n["forks"], inside, cut), (1, set(), {(0, 1): 0.0, (1, 0): 0.0, (2, 0): 14.0}))
+
+    def slip(self):
+        # a cross at node 0; its west arm is driven in only, its south arm out only, and a link road leads from a
+        # fork 40 m before the junction (node 1) to one 40 m after it (node 2), round the corner
+        nodes = {0: (0, 0), 1: (-40, 0), 2: (0, -40), 3: (-90, 0), 4: (0, -90), 5: (60, 0), 6: (0, 60)}
+        R = graph(nodes, [(3, 1), (1, 0), (0, 2), (2, 4), (1, 2), (0, 5), (0, 6)], [1, 1, 1, 1, 1, 0, 0])
+        R["edges"]["cls"], R["classes"] = [0, 0, 0, 0, 1, 0, 0], ["secondary", "secondary_link"]
+        return R, {e: cl.points(R["edges"]["xy"][e]) for e in range(7)}
+
+    def test_a_slip_road_is_its_junction_s_and_begins_clear_of_the_street_it_leaves(self):
+        R, P = self.slip()
+        inside, node_g, cut, out, n = ja.areas(division(R), R, P)
+        rec = next(r for r in out if not r["fork"])
+        self.assertEqual((n["junctions"], n["forks"], n["slip roads"], n["forks that are a junction's"]), (3, 2, 1, 2))
+        self.assertEqual(rec["slips"], [{"edges": [4], "from": 1, "to": 2, "closes": (1, 2)}])
+        self.assertEqual({r["of"] for r in out if r["fork"]}, {rec["id"]})
+        # (the street's own edges keep their lanes through the forks; the link's begin and end 10 m from them, where
+        # its line at 45 degrees is 6.5 m from the street's)
+        self.assertEqual([cut[k] for k in ((0, 1), (1, 0), (2, 1), (3, 0), (4, 0), (4, 1))], [0.0, 0.0, 0.0, 0.0, 10.0, 10.0])
+        # its stop line 12 m from the fork: the lane begins a car's length before it
+        R["approaches"] = [{"edge": 4, "dir": 1, "src": "osm", "stop": 12000}]
+        self.assertEqual(ja.areas(division(R), R, P)[2][(4, 0)], 6.0)
+
+    def test_a_road_that_passes_a_junction_by_or_is_no_link_road_closes_no_turn(self):
+        R, P = self.slip()
+        R["classes"] = ["secondary", "residential"]       # (a street round the corner: the junction's, no turn closed)
+        rec = next(r for r in ja.areas(division(R), R, P)[3] if not r["fork"])
+        self.assertEqual([(s["edges"], s["closes"]) for s in rec["slips"]], [([4], None)])
+        # the same from a fork on the west arm to one on the east arm, a carriageway passing the junction by
+        nodes = {0: (0, 0), 1: (-40, 0), 2: (40, 0), 3: (-90, 0), 4: (90, 0), 5: (0, -60), 6: (0, 60), 7: (0, 25)}
+        R = graph(nodes, [(3, 1), (1, 0), (0, 2), (2, 4), (1, 7), (7, 2), (0, 5), (0, 6)], [1, 1, 1, 1, 1, 1, 0, 1])
+        R["edges"]["cls"], R["classes"] = [0, 0, 0, 0, 1, 1, 0, 0], ["secondary", "secondary_link"]
+        P = {e: cl.points(R["edges"]["xy"][e]) for e in range(8)}
+        self.assertEqual(ja.areas(division(R), R, P)[4]["slip roads"], 0)
 
     def test_a_stop_line_beyond_the_next_node_puts_the_edge_between_inside(self):
         # the cross street's south arm is two edges: 4 m to a node where two edges meet, then on; its stop line lies

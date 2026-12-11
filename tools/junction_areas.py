@@ -24,6 +24,15 @@ several (the maintainer, 2026-12-11, of Spojovací, Ohrada, Balabenka and Kbelsk
 
 Two junctions whose throats meet on the edge between them (under JOIN_UNDER m left) are one (`areas` joins them and
 looks again); a driveway's node joins only the junction whose throat lies beyond it (`minor_seeds`).
+
+- **A fork** (one-way edges parting or merging) is no junction: the lanes run through it. The branch that goes on
+  keeps its lanes from the node; any other begins where its line is clear of that one's carriageway (`fork_clear`:
+  OSM draws a slip road's first metres across the street it leaves).
+- **A slip road** is its junction's (`slip_roads`): a chain of one-way edges from a fork on one arm to a fork on
+  another, round the corner's island. It keeps its lane, with its own stop line; the junction's record names it
+  (`slips`), its forks name the junction (`of`), and the same turn through the junction's middle is closed (the
+  maintainer, 2026-12-11, of Ohrada, Spojovací and Kbelská: the connector lanes belong to the junction and stand
+  under its signal).
 """
 import argparse
 import json
@@ -55,6 +64,9 @@ JOIN_UNDER = 6.0    # m of lane left between what two junctions' throats must ha
                     # car's length: the piece between a dual carriageway's two crossings is no street)
 SHARED = 2.0        # m of lane left on a driveway or aisle whose two throats share it
 LEFT = 6.0          # m of lane two junctions' kerb corners leave between them (a car's length)
+FORK_MAX = 30.0     # m: the furthest a fork's branch begins from its node
+SLIP_LEN = 150.0    # m: the longest slip road
+SLIP_TURN = (math.cos(math.radians(40)), math.cos(math.radians(150)))   # the turn a slip road serves, its cosines
 CORNER = 6.0        # m: a kerb's corner; where no stop line or crossing says, the throat lies this far beyond
                     # where the straight kerbs would meet (the maintainer, 2026-12-11, of Zenklova x Vojenova's
                     # south arm: about a car and a half further back)
@@ -168,6 +180,46 @@ def minor_seeds(R, S, P):
     return out
 
 
+def fork_clear(links, info, R, half, stops, crossings):
+    """{link's index: m} at a fork: of its one-way edges leaving side by side, and of those arriving, all but the one
+    that goes on begin (end) where their line is clear of its carriageway: half of that and half of their own apart,
+    less half a metre; FORK_MAX m at most, leaving LEFT m of the branch. The one that goes on: the only one that is
+    no link road, else the widest. A branch's lane keeps its stop line and its crossings: one leaving begins a
+    car's length before its stop line and before its first crossing, one arriving ends at its stop line and beyond
+    its last crossing (OSM's line is then nearer the street than the road is)."""
+    E, names, out = R["edges"], R.get("classes", ()), {}
+
+    def w(i):
+        return half.get(links[i], cl.MOUTH_HALF)
+    for end in (0, 1):
+        side = [i for i, (e, x) in enumerate(links) if x == end and E["oneway"][e]]
+        if len(side) < 2:
+            continue
+        plain = [i for i in side if "cls" in E and not names[E["cls"][links[i][0]]].endswith("_link")]
+        keep = plain[0] if len(plain) == 1 else max(side, key=w)
+        line = shapely.LineString(info[keep][2])
+        for i in side:
+            if i == keep:
+                continue
+            q, cum = info[i][2], info[i][3]
+            top = max(0.0, min(FORK_MAX, float(cum[-1]) - LEFT))
+            for x, xe, base in info[i][4]:
+                for c in crossings.get((x, xe), ()):
+                    top = min(top, max(0.0, base + c - CROSSING_HALF - 1.0))
+                if end == 0 and (x, 1 - xe) in stops:      # (driven away: its stop line lies towards its far end)
+                    top = min(top, max(0.0, base + E["length"][x] / 1000 - stops[(x, 1 - xe)][0] - LEFT))
+                if end == 1 and (x, xe) in stops:
+                    top = min(top, base + stops[(x, xe)][0])
+            need, s, got = w(keep) + min(w(i), 3.5) - 0.5, 1.0, top
+            while s < top:
+                if line.distance(shapely.Point(float(np.interp(s, cum, q[:, 0])), float(np.interp(s, cum, q[:, 1])))) >= need:
+                    got = s
+                    break
+                s += 1.0
+            out[i] = got
+    return out
+
+
 def chain(e, end, R, at, P, node_j, minor=()):
     """An edge from its junction's end on, through the nodes where two edges meet and past a driveway's (`minor`), up
     to CHAIN m or the next junction: (its points, their m, [(edge, end towards the junction, m at which it starts)],
@@ -237,6 +289,7 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=(), minor=()):
         lo, hi = min(ARM_LOOK[0], cum[-1] / 4), min(ARM_LOOK[1], float(cum[-1]))
         v = np.array([np.interp(hi, cum, q[:, 0]) - np.interp(lo, cum, q[:, 0]), np.interp(hi, cum, q[:, 1]) - np.interp(lo, cum, q[:, 1])])
         info.append((v / (np.hypot(*v) or 1), q[0], q, cum, pieces, far))
+    clear = fork_clear(links, info, R, half, stops, crossings) if fork else {}
     # (an edge joins an arm only if it runs with every edge of it: by pairs a street's edges would chain round a
     # square into one arm, Palackého náměstí)
     cls = E.get("cls")
@@ -326,7 +379,7 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=(), minor=()):
                     return float(cum[-1]) if d[-1] < tau else 0.0
                 return float(cum[k - 1] + (tau - d[k - 1]) / (d[k] - d[k - 1]) * (cum[k] - cum[k - 1]))
             lone = e in ring or fork or i in through
-            t = 0.0 if lone else crossed(tau)
+            t = clear.get(i, 0.0) if lone else crossed(tau)
             out.append({"pieces": pieces, "t": t, "firm": 0.0 if lone else min(t, crossed(arm["firm"])), "far": far,
                         "len": float(cum[-1]), "t0": t})
         arm["links"] = out
@@ -365,7 +418,8 @@ def areas(C, R, P, ring=(), log=None):
       inside   the edges that hold no lane (between a junction's nodes, or wholly before a throat)
       node_g   {node: junction} of every node inside a junction
       cut      {(edge, end): m} where the edge's lanes end before that end
-      junctions [{id, nodes, arms: [{links: [(edge, end, m)], throat: (point, point)}], fork}]"""
+      junctions [{id, nodes, arms: [{links: [(edge, end, m)], throat: (point, point)}], fork}], with `slips` where
+               the junction has slip roads and `of` in a fork that is a junction's (`slip_roads`)"""
     E = R["edges"]
     driven = set(P)
     half = cl.half_widths(C, R, P)
@@ -448,6 +502,7 @@ def areas(C, R, P, ring=(), log=None):
                         left = round(min(max(t - base, 0.0), E["length"][x] / 1000), 2)
                         cut[(x, xe)] = max(cut.get((x, xe), 0.0), left)
                         links.append((x, xe, left))
+                        link["at"] = (x, xe)
                 # (the throat's line where the lanes end: back by as much as its links gave up)
                 arm["t"] -= max([0.0] + [link["t0"] - link["t"] for link in arm["links"]])
                 rec["arms"].append({"links": links, "throat": throat_line(arm)})
@@ -456,7 +511,7 @@ def areas(C, R, P, ring=(), log=None):
         for (e, end), t in cut.items():
             if e in ring or e in inside or is_service(e):
                 continue
-            if t + cut.get((e, 1 - end), 0.0) > E["length"][e] / 1000 - JOIN_UNDER:
+            if t + cut.get((e, 1 - end), 0.0) > E["length"][e] / 1000 - JOIN_UNDER + 0.05:   # (LEFT m is left by wish)
                 a, b = node_g.get(E["a"][e]), node_g.get(E["b"][e])
                 if a is not None and b is not None and a != b and a in members and b in members:
                     again.add((members[a][0], members[b][0]))
@@ -469,6 +524,7 @@ def areas(C, R, P, ring=(), log=None):
         if not again:
             break
         joined |= again
+    n.update(slip_roads(recs, out, R))
     for key in list(cut):
         if key[0] in inside:
             del cut[key]
@@ -479,6 +535,58 @@ def areas(C, R, P, ring=(), log=None):
               "arms": sum(len(r["arms"]) for r in out), "arms of several edges": sum(len(a["links"]) > 1 for r in out for a in r["arms"]),
               "edges inside": len(inside), "junctions joined for the lane left between them": len(joined)})
     return inside, node_g, cut, out, dict(n)
+
+
+def slip_roads(recs, out, R):
+    """A junction's slip roads, written into its record (`slips`: [{edges, from, to, closes}]) and its forks' (`of`:
+    the junction): a chain of one-way edges, SLIP_LEN m at most, from a fork that an arm's chain ends at to a fork
+    that another arm's does (within CHAIN m of the junction each, `chain`), the two arms a turn apart (40 to 150
+    degrees: the sample of 2026-12-11 had a trunk road's carriageway passing a junction by, its way straight on). closes: (the edge whose lanes enter the
+    junction from the first fork, the edge whose lanes leave it to the second): the slip road's own turn, not driven
+    through the junction's middle; None where the two are not driven so, and where the slip road is no link road
+    by OSM's class (the samples of 2026-12-11: a triangle's leg, a street round a green; nothing says their corner
+    is closed, and a way closed wrongly is worse than one too many). A fork two arms end at is the junction's
+    too. recs: `areas`' (junction, its nodes, its arms, its inside) of the records `out`. Returns the counts."""
+    E, names = R["edges"], R.get("classes", ())
+    fork_rec = {ns[0]: r for (_, ns, _, _), r in zip(recs, out) if r["fork"]}
+    fork_links = {ns[0]: [link for arm in arms for link in arm["links"]] for (_, ns, arms, _), r in zip(recs, out) if r["fork"]}
+    n = Counter({"slip roads": 0, "forks that are a junction's": 0})
+    for (_, _, arms, _), rec in zip(recs, out):
+        if rec["fork"]:
+            continue
+        reach = defaultdict(dict)      # fork: {arm: its link there}
+        for k, arm in enumerate(arms):
+            for link in arm["links"]:
+                if link["far"] in fork_links:
+                    reach[link["far"]][k] = link
+        seen = set()
+        for f1 in sorted(reach):
+            if len(reach[f1]) >= 2:
+                fork_rec[f1]["of"] = rec["id"]
+            for link in fork_links[f1]:
+                f2, edges = link["far"], [x for x, _, _ in link["pieces"]]
+                if (f2 == f1 or f2 not in reach or link["len"] > SLIP_LEN or frozenset(edges) in seen
+                        or not all(E["oneway"][x] for x in edges)):
+                    continue
+                src, dst = (f1, f2) if link["pieces"][0][1] == 0 else (f2, f1)
+                # (a turn from one arm into another: both forks on one arm are its carriageways parting and meeting
+                # again, and two arms in one line a carriageway that passes the junction by)
+                pair = [(a, b) for ka, a in sorted(reach[src].items()) for kb, b in sorted(reach[dst].items())
+                        if ka != kb and SLIP_TURN[1] < -float(arms[ka]["axis"] @ arms[kb]["axis"]) < SLIP_TURN[0]]
+                if not pair:
+                    continue
+                seen.add(frozenset(edges))
+                # (driven into the junction from the first fork, and out of it to the second)
+                driven = [(a["at"][0], b["at"][0]) for a, b in pair if "at" in a and "at" in b
+                          and (not E["oneway"][a["at"][0]] or a["at"][1] == 1) and (not E["oneway"][b["at"][0]] or b["at"][1] == 0)]
+                link = "cls" in E and all(names[E["cls"][x]].endswith("_link") for x in edges)
+                rec.setdefault("slips", []).append({"edges": edges if src == f1 else edges[::-1], "from": src, "to": dst,
+                                                    "closes": driven[0] if driven and link else None})
+                n["slip roads that are link roads"] += link
+                fork_rec[f1]["of"] = fork_rec[f2]["of"] = rec["id"]
+                n["slip roads"] += 1
+    n["forks that are a junction's"] = sum("of" in r for r in fork_rec.values())
+    return dict(n)
 
 
 def area(rec, surface, cell=0.5):
