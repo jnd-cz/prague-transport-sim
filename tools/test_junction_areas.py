@@ -48,8 +48,30 @@ class Areas(unittest.TestCase):
         self.assertFalse(ja.median_link(4, R, at, P))
         inside, node_g, cut, out, n = ja.areas(C, R, P)
         self.assertEqual((inside, node_g[1] == node_g[4], n["junctions"], n["arms"], n["arms of several edges"]), ({5}, True, 1, 4, 2))
-        # (no stop line, no crossing: where the kerbs clear the crossing street's, 3.5 m)
-        self.assertEqual({k: v for k, v in cut.items()}, {(0, 1): 3.5, (3, 0): 3.5, (1, 0): 3.5, (2, 1): 3.5, (4, 1): 3.5, (6, 0): 3.5})
+        # (no stop line, no crossing: where the kerbs clear the crossing street's, 3.5 m, and a kerb's corner on)
+        self.assertEqual({k: v for k, v in cut.items()}, {(0, 1): 9.5, (3, 0): 9.5, (1, 0): 9.5, (2, 1): 9.5, (4, 1): 9.5, (6, 0): 9.5})
+
+    def test_a_median_s_link_of_several_edges_and_a_stop_set_before_the_other_junction_s_crossing(self):
+        # the dual carriageway's two crossings 30 m apart (beyond the two nodes' reach), the link of two edges
+        nodes = {0: (-60, 0), 1: (0, 0), 2: (60, 0), 3: (60, 30), 4: (0, 30), 5: (-60, 30), 6: (0, -60), 7: (0, 90), 8: (0, 14)}
+        edges = [(0, 1), (1, 2), (3, 4), (4, 5), (6, 1), (1, 8), (4, 7), (8, 4)]
+        R = graph(nodes, edges, [1, 1, 1, 1, 0, 0, 0, 0])
+        P = {e: cl.points(R["edges"]["xy"][e]) for e in range(8)}
+        S, at = ja.seeds(R, set(P))
+        self.assertTrue(ja.median_link((5, 0), R, at, P, (), (7, 1), 30.0))
+        inside, node_g, cut, out, n = ja.areas(division(R), R, P)
+        self.assertEqual((inside, n["junctions"]), ({5, 7}, 1))
+        # two junctions 40 m apart on one street; a stop set 1 m after the first, before its exit's crossing, is the
+        # first one's crossing's: the second junction's throat stays at its kerbs
+        nodes = {0: (-60, 0), 1: (0, 0), 2: (40, 0), 3: (100, 0), 4: (0, -50), 5: (0, 50), 6: (40, -50), 7: (40, 50)}
+        R = graph(nodes, [(0, 1), (1, 2), (2, 3), (4, 1), (1, 5), (6, 2), (2, 7)], [0] * 7)
+        R["approaches"] = [{"edge": 1, "dir": 1, "src": "zebra", "stop": 1000}]
+        R["crossings"] = [{"road": [1, 6000], "foot": 1, "xy": [6000, 0]}]
+        P = {e: cl.points(R["edges"]["xy"][e]) for e in range(7)}
+        inside, node_g, cut, out, n = ja.areas(division(R), R, P)
+        self.assertEqual((n["junctions"], inside, cut[(1, 0)], cut[(1, 1)]), (2, set(), 8.5, 9.5))
+        R["approaches"][0]["src"] = "osm"      # (OSM's own line there is the second one's: the two are one junction)
+        self.assertEqual(ja.areas(division(R), R, P)[4]["junctions"], 1)
 
     def test_an_arm_s_throat_is_its_stop_line_for_both_carriageways_and_a_crossing_s_far_edge(self):
         R, P = self.dual()
@@ -59,7 +81,7 @@ class Areas(unittest.TestCase):
                           {"road": [6, 50000], "foot": 2, "xy": [0, 70000]}]        # and one mid-block
         inside, node_g, cut, out, n = ja.areas(division(R), R, P)
         self.assertEqual((cut[(0, 1)], cut[(3, 0)]), (12.0, 12.0))    # (the westbound lanes start at the same line)
-        self.assertEqual((cut[(6, 0)], cut[(4, 1)]), (8.5, 3.5))
+        self.assertEqual((cut[(6, 0)], cut[(4, 1)]), (8.5, 9.5))   # (a crossing says; where nothing does, the corner)
         arm = next(a for r in out for a in r["arms"] if any(e == 0 for e, _, _ in a["links"]))
         np.testing.assert_allclose(sorted(p[0] for p in arm["throat"]), [-12, -12])
         self.assertLess(min(p[1] for p in arm["throat"]), -3.5)       # (from beyond the one kerb to beyond the other)
@@ -81,6 +103,22 @@ class Areas(unittest.TestCase):
         P = {e: cl.points(R["edges"]["xy"][e]) for e in range(5)}
         inside, node_g, cut, out, n = ja.areas(division(R), R, P)
         self.assertEqual((inside, cut[(3, 1)], node_g[3] == node_g[1]), ({2}, 6.0, True))
+
+    def test_a_driveway_s_node_joins_no_junction_but_the_one_whose_throat_is_beyond_it(self):
+        # a street west to east crossed at node 1; 30 m west of it a driveway leaves north (node 3)
+        nodes = {0: (-60, 0), 3: (-30, 0), 1: (0, 0), 2: (60, 0), 4: (0, -50), 5: (0, 50), 6: (-30, 30)}
+        R = graph(nodes, [(0, 3), (3, 1), (1, 2), (4, 1), (1, 5), (3, 6)], [0] * 6)
+        R["edges"]["cls"], R["classes"] = [0, 0, 0, 0, 0, 1], ["residential", "service"]
+        P = {e: cl.points(R["edges"]["xy"][e]) for e in range(6)}
+        S, at = ja.seeds(R, set(P))
+        self.assertEqual(ja.minor_seeds(R, S, P), {3})
+        inside, node_g, cut, out, n = ja.areas(division(R), R, P)
+        self.assertEqual((n["junctions"], inside, cut[(1, 1)]), (2, set(), 9.5))        # (apart: 11 m of lane between)
+        # the street's stop line 38 m before the junction, beyond the driveway: the driveway is the junction's arm
+        R["approaches"] = [{"edge": 1, "dir": 1, "src": "osm", "stop": 22000, "stopEdge": [0, 1]}]
+        inside, node_g, cut, out, n = ja.areas(division(R), R, P)
+        self.assertEqual((n["junctions"], inside, cut[(0, 1)], node_g[3] == node_g[1]), (1, {1}, 8.0, True))
+        self.assertIn((5, 0), cut)
 
     def test_the_area_is_the_road_between_the_throats(self):
         class Surface:   # a cross of two streets 8 m wide, as road cells

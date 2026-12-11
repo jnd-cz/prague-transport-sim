@@ -22,7 +22,8 @@ several (the maintainer, 2026-12-11, of Spojovací, Ohrada, Balabenka and Kbelsk
 - **The area** (`area`) is the survey's road surface inside the throats: the road cells within the hull of the
   throats' ends, joined to the junction's nodes, closed at each throat; its islands are its holes.
 
-Two junctions whose throats leave under SPAN m of an edge between them are one (`areas` joins them and looks again).
+Two junctions whose throats meet on the edge between them (under JOIN_UNDER m left) are one (`areas` joins them and
+looks again); a driveway's node joins only the junction whose throat lies beyond it (`minor_seeds`).
 """
 import argparse
 import json
@@ -48,7 +49,15 @@ STOP_MAX = 45.0     # m: a stop line further from the junction than this is anot
 CROSSING_NEAR = 10.0     # m beyond the kerbs' mouth: a crossing this near belongs to the junction
 CROSSING_HALF = 2.5      # m: half a crossing along the street
 SIDE = 3.0          # m a throat's line runs on beyond its outer edges' kerbs
-ROUNDS = 4
+ROUNDS = 6
+REACH_HALF = 6.0    # m: the widest half carriageway a node's reach counts (a junction's flare reads wider)
+JOIN_UNDER = 6.0    # m of lane left between what two junctions' throats must have, under which they are one (a
+                    # car's length: the piece between a dual carriageway's two crossings is no street)
+SHARED = 2.0        # m of lane left on a driveway or aisle whose two throats share it
+LEFT = 6.0          # m of lane two junctions' kerb corners leave between them (a car's length)
+CORNER = 6.0        # m: a kerb's corner; where no stop line or crossing says, the throat lies this far beyond
+                    # where the straight kerbs would meet (the maintainer, 2026-12-11, of Zenklova x Vojenova's
+                    # south arm: about a car and a half further back)
 
 
 def drawn(e, P, E):
@@ -75,30 +84,30 @@ def away(p, end, lo=0.0, hi=6.0):
     return v / (np.hypot(*v) or 1)
 
 
-def median_link(e, R, at, P, ring=()):
+def median_link(e, R, at, P, ring=(), last=None, m=None):
     """Whether edge e crosses a median: at both its ends another edge crosses it (within 55 degrees of square), the
-    two side by side (within 25 degrees), and driven one way against each other."""
+    two side by side (within 25 degrees), and driven one way against each other. With `last` (edge, its end) and m,
+    the same of a chain of m metres through nodes where two edges meet, e then its first edge with its end."""
     E = R["edges"]
-    if E["length"][e] / 1000 > MEDIAN or e in ring:
+    first, last = (e, 0) if last is None else e, (e, 1) if last is None else last
+    m = E["length"][e] / 1000 if m is None else m
+    if m > MEDIAN or first[0] in ring or last[0] in ring:
         return False
-    p = drawn(e, P, E)
-    u = away(p, 0)
 
-    def crossing(n, end):
-        out = []
+    def crossing(x0, end0):
+        n, w, out = E["a"][x0] if end0 == 0 else E["b"][x0], away(drawn(x0, P, E), end0), []
         for x, xe in at[n]:
-            if x == e or x in ring or not E["oneway"][x]:
+            if x == x0 or x in ring or not E["oneway"][x]:
                 continue
             v = away(drawn(x, P, E), xe)
-            if abs(float(v @ away(p, end))) < 0.57:
+            if abs(float(v @ w)) < 0.57:
                 # the way it is driven: a to b, so from its a end it leaves, from its b end it arrives
                 out.append(v if xe == 0 else -v)
         return out
-    a, b = crossing(E["a"][e], 0), crossing(E["b"][e], 1)
-    return any(float(x @ y) < -0.9 for x in a for y in b) and u is not None
+    return any(float(x @ y) < -0.9 for x in crossing(*first) for y in crossing(*last))
 
 
-def clusters(R, driven, half, P, ring=(), joined=()):
+def clusters(R, driven, half, P, ring=(), joined=(), minor=()):
     """{seed node: junction id} by the rules above; joined: pairs of nodes that are one junction whatever else."""
     E = R["edges"]
     S, at = seeds(R, driven)
@@ -114,7 +123,7 @@ def clusters(R, driven, half, P, ring=(), joined=()):
         a, b = find(a), find(b)
         if a != b:
             up[max(a, b)] = min(a, b)
-    reach = {n: max(half.get(x, cl.MOUTH_HALF) for x in v) + REACH for n, v in S.items()}
+    reach = {n: min(REACH_HALF, max(half.get(x, cl.MOUTH_HALF) for x in v)) + REACH for n, v in S.items()}
     for n, v in S.items():
         for e, end in v:
             if e in ring:
@@ -129,7 +138,8 @@ def clusters(R, driven, half, P, ring=(), joined=()):
                 m += E["length"][x] / 1000
                 if x in ring:
                     break
-            if far in S and far != n and x not in ring and (m <= reach[n] + reach[far] or (x == e and median_link(e, R, at, P, ring))):
+            if (far in S and far != n and x not in ring and n not in minor and far not in minor
+                    and (m <= reach[n] + reach[far] or median_link((e, end), R, at, P, ring, (x, 1 - xe), m))):
                 union(n, far)
     for a, b in joined:
         if a in up and b in up:
@@ -138,14 +148,32 @@ def clusters(R, driven, half, P, ring=(), joined=()):
 
 
 CHAIN = 90.0        # m: how far out an arm's edge is followed through the nodes where two edges meet
-HULL_OUT = 40.0     # m: the furthest a throat is moved out of the other throats' hull
+HULL_OUT = 15.0     # m: the furthest a throat is moved out of the other throats' hull
 FORK = 0.5          # sine of 30 degrees: a node whose edges all run within this of one line is a fork, no junction
 
 
-def chain(e, end, R, at, P, node_j):
-    """An edge from its junction's end on, through the nodes where two edges meet, up to CHAIN m or the next
-    junction: (its points, their m, [(edge, end towards the junction, m at which it starts)], the node it ends at)."""
+def minor_seeds(R, S, P):
+    """The seeds that are a driveway's: but for their service roads, two edges of one street going on (within 37
+    degrees). A street's lanes and its stop line pass them; they join no junction but the one whose throat lies
+    beyond them."""
     E = R["edges"]
+    if "cls" not in E:
+        return set()
+    service = {i for i, c in enumerate(R["classes"]) if c == "service"}
+    out = set()
+    for n, v in S.items():
+        main = [x for x in v if E["cls"][x[0]] not in service]
+        if len(main) == 2 and len(v) > 2 and float(away(drawn(main[0][0], P, E), main[0][1]) @ away(drawn(main[1][0], P, E), main[1][1])) < -0.8:
+            out.add(n)
+    return out
+
+
+def chain(e, end, R, at, P, node_j, minor=()):
+    """An edge from its junction's end on, through the nodes where two edges meet and past a driveway's (`minor`), up
+    to CHAIN m or the next junction: (its points, their m, [(edge, end towards the junction, m at which it starts)],
+    the node it ends at)."""
+    E = R["edges"]
+    service = {i for i, c in enumerate(R.get("classes", ())) if c == "service"}
     pts, pieces, base, x, xe, far = [], [], 0.0, e, end, None
     for _ in range(12):
         q = drawn(x, P, E) if xe == 0 else drawn(x, P, E)[::-1]
@@ -154,7 +182,11 @@ def chain(e, end, R, at, P, node_j):
         base += E["length"][x] / 1000
         far = E["b"][x] if xe == 0 else E["a"][x]
         nxt = [y for y in at[far] if y[0] != x]
-        if far in node_j or len(nxt) != 1 or base > CHAIN:
+        if far in minor and E["cls"][x] not in service:
+            nxt = [y for y in nxt if E["cls"][y[0]] not in service]
+        elif far in node_j:
+            break
+        if len(nxt) != 1 or base > CHAIN:
             break
         x, xe = nxt[0]
     q = np.concatenate(pts)
@@ -162,7 +194,7 @@ def chain(e, end, R, at, P, node_j):
     return q, np.concatenate([[0], np.cumsum(np.hypot(seg[:, 0], seg[:, 1]))]), pieces, far
 
 
-def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=()):
+def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=(), minor=()):
     """The arms of the junction of seed nodes ns: [{links, axis, origin, t, side}], a link (its chain's pieces, m along
     the chain to the throat, the node the chain ends at); and the junction's inside edges (between two of its nodes)."""
     E, j = R["edges"], node_j[ns[0]]
@@ -191,7 +223,7 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=()):
     # (an edge that comes back to the junction through nodes where two edges meet is inside, with them)
     kept, chains = [], []
     for e, end in links:
-        c = chain(e, end, R, at, P, node_j)
+        c = chain(e, end, R, at, P, node_j, minor)
         if node_j.get(c[3]) == j and e not in ring:
             inside.update(x for x, _, _ in c[2])
         else:
@@ -207,10 +239,15 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=()):
         info.append((v / (np.hypot(*v) or 1), q[0], q, cum, pieces, far))
     # (an edge joins an arm only if it runs with every edge of it: by pairs a street's edges would chain round a
     # square into one arm, Palackého náměstí)
+    cls = E.get("cls")
+    service = {i for i, c in enumerate(R.get("classes", ())) if c == "service"}
+
     def together(i, k):
         (u, a), (v, b) = info[i][:2], info[k][:2]
         if float(u @ v) <= math.cos(ARM_ANGLE) or links[i][0] in ring or links[k][0] in ring:
             return False
+        if cls is not None and (cls[links[i][0]] in service) != (cls[links[k][0]] in service):
+            return False       # (a driveway beside a street is no carriageway of it)
         side = abs(float((b - a)[0] * u[1] - (b - a)[1] * u[0]))
         return side < ARM_APART and abs(float((b - a) @ u)) < 2 * ARM_APART
     groups = defaultdict(list)
@@ -218,6 +255,8 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=()):
         g = next((g for g, idx in groups.items() if all(together(i, k) for k in idx)), None)
         groups[len(groups) if g is None else g].append(i)
     arms, ringed = [], any(e in ring for e, _ in links)
+    # (a driveway's node: the street's lanes run through it, only the driveway ends at a throat)
+    through = {i for i, (e, _) in enumerate(links) if len(ns) == 1 and ns[0] in minor and cls[e] not in service}
     for idx in groups.values():
         axis = np.sum([info[i][0] for i in idx], axis=0)
         axis /= np.hypot(*axis) or 1
@@ -229,10 +268,11 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=()):
             h = half.get((e, end), cl.MOUTH_HALF)
             side = float((q[0] - origin)[0] * axis[1] - (q[0] - origin)[1] * axis[0])   # to the right of the axis
             lat += [side - h, side + h]
-            if e in ring or fork:
+            if e in ring or fork or i in through:
                 kerbs.append(0.0)
                 continue
             mouth = min(M.get((e, end), 0.0), float(cum[-1]))
+            other = info[i][5] in node_j and node_j[info[i][5]] != j
             if ringed:     # (a roundabout's entry: its lanes end at the ring's edge, past the crossing)
                 kerbs.append(float((np.array([np.interp(mouth, cum, q[:, 0]), np.interp(mouth, cum, q[:, 1])]) - origin) @ axis))
                 continue
@@ -241,21 +281,26 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=()):
             kerbs.append(where(mouth))
             # (the stop line of the direction driving in, and the crossings near the junction, along the chain)
             for x, xe, base in pieces:
-                s = stops.get((x, xe))
-                if s is not None and base + s <= STOP_MAX:
+                s, osm = stops.get((x, xe), (None, None))
+                # (a stop set before a crossing is the junction's whose crossing it is: the nearer one's)
+                if s is not None and base + s <= STOP_MAX and (osm or not other or base + s <= float(cum[-1]) / 2):
                     marked.append(where(base + s))
                 for c in crossings.get((x, xe), ()):
                     if base + c <= float(cum[-1]):
                         w = where(min(base + c + CROSSING_HALF, float(cum[-1])))
                         (marked if base + c <= mouth + CROSSING_NEAR else beyond).append(w)
-        tau = max(marked) if marked else float(np.median(kerbs))
+        still = any(links[i][0] in ring for i in idx) or fork or all(i in through for i in idx)
+        # (what the throat must have, and what it would like: the corner is given up where another junction's throat
+        # needs the room, `areas`)
+        firm = max(marked) if marked else float(np.median(kerbs))
+        tau = firm if marked or still or ringed or (len(ns) == 1 and ns[0] in minor) else firm + CORNER
         arms.append({"idx": idx, "axis": axis, "origin": origin, "t": tau, "side": (min(lat) - SIDE, max(lat) + SIDE),
-                     "fork": fork, "beyond": sorted(beyond), "still": any(links[i][0] in ring for i in idx) or fork})
+                     "fork": fork, "beyond": sorted(beyond), "still": still, "marked": bool(marked), "firm": firm})
     # (a throat inside the hull of the other arms' throats is in the junction's middle: out to the hull's edge, and to
     # the crossing just beyond it)
     if len(arms) >= 3:
         for arm in arms:
-            if arm["still"]:
+            if arm["still"] or arm["marked"]:
                 continue
             others = [p for o in arms if o is not arm for p in throat_line(o, 0.0)]   # (kerb to kerb)
             hull = shapely.MultiPoint([tuple(p) for p in others]).convex_hull
@@ -272,16 +317,18 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=()):
         for i in arm.pop("idx"):
             e, end = links[i]
             _, _, q, cum, pieces, far = info[i]
-            # where the chain crosses the throat's line, going out (its end if it never does)
             d = (q - origin) @ axis
-            k = next((m for m in range(1, len(q)) if d[m] >= tau > d[m - 1]), None)
-            if e in ring or fork:
-                t = 0.0
-            elif k is None:
-                t = float(cum[-1]) if d[-1] < tau else 0.0
-            else:
-                t = float(cum[k - 1] + (tau - d[k - 1]) / (d[k] - d[k - 1]) * (cum[k] - cum[k - 1]))
-            out.append((pieces, round(t, 2), far, t >= cum[-1] - 0.01))
+
+            def crossed(tau, d=d, cum=cum, q=q):
+                """Where the chain crosses the line at tau, going out (its end if it never does)."""
+                k = next((m for m in range(1, len(q)) if d[m] >= tau > d[m - 1]), None)
+                if k is None:
+                    return float(cum[-1]) if d[-1] < tau else 0.0
+                return float(cum[k - 1] + (tau - d[k - 1]) / (d[k] - d[k - 1]) * (cum[k] - cum[k - 1]))
+            lone = e in ring or fork or i in through
+            t = 0.0 if lone else crossed(tau)
+            out.append({"pieces": pieces, "t": t, "firm": 0.0 if lone else min(t, crossed(arm["firm"])), "far": far,
+                        "len": float(cum[-1]), "t0": t})
         arm["links"] = out
     return arms, inside
 
@@ -295,15 +342,16 @@ def throat_line(arm, beyond=SIDE):
 
 
 def stops_and_crossings(R, P):
-    """Per edge end (edge, end at the junction): the m from that end of the stop line the roads file has for the
-    direction driving to it (OSM's line or a crossing: `src`), and of each crossing on the edge."""
+    """Per edge end (edge, end at the junction): (the m from that end of the stop line the roads file has for the
+    direction driving to it, whether it is OSM's line and not one set before a crossing: `src`), and the m of each
+    crossing on the edge."""
     E, stops, crossings = R["edges"], {}, defaultdict(list)
     for a in R["approaches"]:
         e, d = a.get("stopEdge", (a["edge"], a["dir"]))
         if a.get("src") not in ("osm", "zebra"):
             continue
         length = E["length"][e] / 1000
-        stops[(e, 1 if d > 0 else 0)] = length - a["stop"] / 1000 if d > 0 else a["stop"] / 1000
+        stops[(e, 1 if d > 0 else 0)] = (length - a["stop"] / 1000 if d > 0 else a["stop"] / 1000, a["src"] == "osm")
     for x in R["crossings"]:
         if isinstance(x.get("road"), list) and "foot" in x:
             e, s = x["road"][0], x["road"][1] / 1000
@@ -323,48 +371,100 @@ def areas(C, R, P, ring=(), log=None):
     half = cl.half_widths(C, R, P)
     M = cl.mouths(C, R, P, ring)
     stops, crossings = stops_and_crossings(R, P)
+    cls = E.get("cls")
+    service = {i for i, c in enumerate(R.get("classes", ())) if c == "service"}
+
+    def is_service(x):
+        return cls is not None and cls[x] in service
     joined, n = set(), Counter()
     for _ in range(ROUNDS):
-        node_j, at = clusters(R, driven, half, P, ring, joined)
+        S, _ = seeds(R, driven)
+        # (a driveway's node is in no junction's reach; one found before a throat is that junction's, by `joined`)
+        drive = minor_seeds(R, S, P)
+        minor = drive - {n for pair in joined for n in pair}
+        node_j, at = clusters(R, driven, half, P, ring, joined, drive)
         members = defaultdict(list)
         for nd, j in node_j.items():
             members[j].append(nd)
-        inside, cut, node_g, out, again = set(), {}, dict(node_j), [], set()
+        inside, cut, node_g, out, again, why = set(), {}, dict(node_j), [], set(), {}
+        recs, link_at = [], {}
         for j, ns in members.items():
-            arms, ins = arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring)
+            arms, ins = arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring, minor)
+            street = any(not is_service(link["pieces"][0][0]) for arm in arms for link in arm["links"])
+            for arm in arms:
+                for link in arm["links"]:
+                    link["j"], link["street"] = j, street
+                    link_at[link["pieces"][0][:2]] = link
+            recs.append((j, ns, arms, ins))
+        # the chain between two junctions holds both their throats: what each must have first; the kerbs' corners out
+        # of what is left over a car's length. Where even the first does not fit they are one junction: but a
+        # driveway or an aisle never joins a street's junction to what is at its other end, its throats share it.
+        for key, link in link_at.items():
+            x, xe, _ = link["pieces"][-1]
+            o = link_at.get((x, 1 - xe))
+            if o is None or o["j"] == link["j"] or o["pieces"][-1][0] != key[0] or (x, 1 - xe) < key:
+                continue
+            room, firm = link["len"], link["firm"] + o["firm"]
+            if firm > room - JOIN_UNDER:
+                if room > 2 * SHARED and (link["street"] or o["street"]) and all(is_service(y) for y, _, _ in link["pieces"]):
+                    for z in (link, o):
+                        z["t"] = z["firm"] = min(z["firm"], z["firm"] * (room - SHARED) / firm)
+                else:
+                    pair = (members[link["j"]][0], members[o["j"]][0])
+                    again.add(pair)
+                    why[pair] = "throats meeting between edges %d and %d" % (key[0], x)
+                continue
+            wish = link["t"] + o["t"] - firm
+            if wish > max(room - LEFT - firm, 0.0):
+                for z in (link, o):
+                    z["t"] = z["firm"] + (z["t"] - z["firm"]) * max(room - LEFT - firm, 0.0) / wish
+        for j, ns, arms, ins in recs:
             inside |= ins
             for x in ins:
                 node_g[E["a"][x]] = node_g[E["b"][x]] = j
             rec = {"id": j, "nodes": ns, "arms": [], "fork": bool(arms and arms[0]["fork"])}
             for arm in arms:
                 links = []
-                for pieces, t, far, whole in arm["links"]:
+                for link in arm["links"]:
+                    pieces, t, far = link["pieces"], link["t"], link["far"]
+                    whole = t >= link["len"] - 0.01
                     # (the pieces wholly before the throat are inside; the lanes end on the piece the throat is on)
                     k = max(i for i, (_, _, base) in enumerate(pieces) if base <= t + 1e-6)
                     if whole and far in node_j and node_j[far] != j:
                         again.add((ns[0], far))      # (the throat lies beyond the next junction: the two are one)
+                        why[(ns[0], far)] = "throat beyond the next junction"
                     if whole and far not in node_j:
                         k = len(pieces)              # (a dead end or a long chain: all of it inside)
                     for x, xe, _ in pieces[:k]:
                         if x not in ring:
                             inside.add(x)
-                            node_g[E["b"][x] if xe == 0 else E["a"][x]] = j
+                            beyond = E["b"][x] if xe == 0 else E["a"][x]
+                            if beyond in minor and node_j[beyond] != j:
+                                again.add((ns[0], beyond))    # (a driveway before the throat: the junction's)
+                                why[(ns[0], beyond)] = "a driveway before the throat"
+                            node_g[beyond] = j
                     if k < len(pieces):
                         x, xe, base = pieces[k]
                         left = round(min(max(t - base, 0.0), E["length"][x] / 1000), 2)
                         cut[(x, xe)] = max(cut.get((x, xe), 0.0), left)
                         links.append((x, xe, left))
+                # (the throat's line where the lanes end: back by as much as its links gave up)
+                arm["t"] -= max([0.0] + [link["t0"] - link["t"] for link in arm["links"]])
                 rec["arms"].append({"links": links, "throat": throat_line(arm)})
             out.append(rec)
-        # two junctions whose throats leave an edge under SPAN m of lane are one
+        # (and where two chains are not each other's: two throats that meet on one edge)
         for (e, end), t in cut.items():
-            if e in ring or e in inside:
+            if e in ring or e in inside or is_service(e):
                 continue
-            if t + cut.get((e, 1 - end), 0.0) > E["length"][e] / 1000 - cl.SPAN:
+            if t + cut.get((e, 1 - end), 0.0) > E["length"][e] / 1000 - JOIN_UNDER:
                 a, b = node_g.get(E["a"][e]), node_g.get(E["b"][e])
                 if a is not None and b is not None and a != b and a in members and b in members:
                     again.add((members[a][0], members[b][0]))
+                    why[(members[a][0], members[b][0])] = "throats meeting on edge %d" % e
         again -= joined
+        if log:
+            for pair in sorted(again):
+                log(pair, why.get(pair))
         n["rounds"] += 1
         if not again:
             break

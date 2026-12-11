@@ -164,6 +164,20 @@ class Tool(unittest.TestCase):
         self.assertTrue(all(L["dir"][a] == 1 and L["dir"][b] == -1 for a, b in pairs))   # (in by a to b, out against it)
         self.assertEqual(set(ends), {(1, 1)})   # (each path from its lane's end at b to the next lane's end at b)
 
+    def test_a_turn_restriction_closes_a_way_and_an_only_one_all_but_its_own(self):
+        R, P, C = self.cross()
+        R["edges"]["way"], R["nodes"] = [10, 11, 12, 13], {"id": [900, 901, 902, 903, 904]}
+        L, into, out_of = T.lanes_from(C)
+        from_west = lambda pairs: sorted(L["edge"][b] for a, b in pairs if L["edge"][a] == 0)   # noqa: E731
+        no = ({(10, 900): {12}}, {}, set())            # from the west no turn into the south street (way 12)
+        pairs, _, st, _, _ = T.junction_paths(R, {"heads": []}, into, out_of, P, bans=no)
+        self.assertEqual((from_west(pairs), st["ways a turn restriction closes"], len(pairs)), ([1, 3], 1, 11))
+        only = ({}, {(10, 900): {11}}, set())          # from the west only straight on (way 11)
+        pairs, _, st, _, _ = T.junction_paths(R, {"heads": []}, into, out_of, P, bans=only)
+        self.assertEqual((from_west(pairs), len(pairs)), ([1], 10))
+        far = ({}, {}, {(10, 13)})                     # by a way: across the whole junction
+        self.assertEqual(from_west(T.junction_paths(R, {"heads": []}, into, out_of, P, bans=far)[0]), [1, 2])
+
     def test_a_head_s_group_its_exits_the_stop_line_and_a_reason_where_none(self):
         R, P, C = self.cross()
         R["approaches"][0]["kind"] = R["approaches"][1]["kind"] = "signals"
@@ -265,10 +279,19 @@ class Tool(unittest.TestCase):
 
     def test_a_turn_is_an_arc_inside_its_headings_and_a_shift_an_s(self):
         o, east, north = np.zeros(2), np.array([1.0, 0.0]), np.array([0.0, 1.0])
-        k0, k1, kind = T.curve(o, east, np.array([8.0, 8.0]), north)
+        south = -north
+        k0, k1, kind = T.curve(o, east, np.array([8.0, -8.0]), south)
         self.assertEqual(kind, "arc")
+        q = T.bezier(o, east, np.array([8.0, -8.0]), south, k0, k1, 33)
+        self.assertLess(np.abs(np.hypot(q[:, 0], q[:, 1] + 8) - 8).max(), 0.01)   # (equal legs: the circle about (0, -8))
+        # a left turn goes on into the junction first and passes wide of the corner: outside that circle, more so early
+        k0, k1, kind = T.curve(o, east, np.array([8.0, 8.0]), north)
         q = T.bezier(o, east, np.array([8.0, 8.0]), north, k0, k1, 33)
-        self.assertLess(np.abs(np.hypot(q[:, 0], q[:, 1] - 8) - 8).max(), 0.01)   # (equal legs: the circle about (0, 8))
+        r = np.hypot(q[:, 0], q[:, 1] - 8)
+        self.assertEqual((kind, k0 > k1 > 8 * 0.5523), ("arc", True))
+        self.assertTrue((r >= 8 - 1e-9).all() and 8.4 < r.max() < 9.5 and r[:17].max() > r[17:].max())
+        d = np.diff(q, axis=0)
+        self.assertTrue((d[:-1, 0] * d[1:, 1] - d[:-1, 1] * d[1:, 0] > -1e-9).all())   # (and still turns one way only)
         k0, k1, kind = T.curve(o, east, np.array([20.0, 5.0]), north)             # unequal legs: it turns one way only
         d = np.diff(T.bezier(o, east, np.array([20.0, 5.0]), north, k0, k1, 33), axis=0)
         self.assertEqual(kind, "arc")

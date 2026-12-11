@@ -51,7 +51,6 @@ crossings, lane, cm along its edge] for each lane a crossing's road edge has the
 where a path's curve crosses a track (the connectors first, then the joins).
 """
 import argparse
-import heapq
 import json
 import math
 import os
@@ -165,6 +164,36 @@ def turn_tags(E):
     return out
 
 
+def turn_bans():
+    """OSM's turn restrictions (relations of type `restriction`, from a way by a node or ways to a way):
+    (ban_at {(from way, via node): {to way}} of the `no_` ones, only_at {(from way, via node): {to way}} of the
+    `only_` ones, ban_far {(from way, to way)} of the `no_` ones by a way, which hold across the whole junction,
+    the counts). Conditional ones (by hours) and those for other vehicles than cars are left out."""
+    import osm_local
+    ban_at, only_at, ban_far, n = defaultdict(set), defaultdict(set), set(), Counter()
+    for r in osm_local.relations(lambda t: t.get("type") == "restriction"):
+        kind = r["tags"].get("restriction")
+        if not kind or kind.split("_")[0] not in ("no", "only") or r["tags"].get("except", "") == "motorcar":
+            n["left out (conditional, another vehicle's, no kind)"] += 1
+            continue
+        m = defaultdict(list)
+        for x in r["members"]:
+            m[(x["role"], x["type"])].append(x["ref"])
+        if len(m[("from", "way")]) != 1 or len(m[("to", "way")]) != 1:
+            n["left out (not one way from and one to)"] += 1
+            continue
+        a, b = m[("from", "way")][0], m[("to", "way")][0]
+        if m[("via", "node")]:
+            (ban_at if kind.startswith("no") else only_at)[(a, m[("via", "node")][0])].add(b)
+            n["by a node, " + kind.split("_")[0]] += 1
+        elif m[("via", "way")] and kind.startswith("no"):
+            ban_far.add((a, b))
+            n["by a way, no"] += 1
+        else:
+            n["left out (only_ by a way)"] += 1
+    return dict(ban_at), dict(only_at), ban_far, dict(n)
+
+
 def station_frame(p, n):
     """The division's stations along an edge's points: (x, y, nx, ny) arrays of n, the normal to the right of a to b
     (tools/carriageway.py `stations`: the same places)."""
@@ -268,6 +297,8 @@ ROOM = 12.0       # m: the most a lane's end is moved back for a turn's room or 
 TAPER = 6.0       # a lane moving 1 m across does so over this many m along
 SHIFT = 0.3       # m across: under this two lanes meet as they are
 WIDE = 1.5        # m across over which a way straight on is counted (it leaves its line)
+LEFT_OVER, LEFT_LATE = math.radians(45), (1.4, 1.15)   # a left turn over this much: its handles this much longer, so
+                                  # that it starts later and passes wide of the corner (the maintainer, 2026-12-11)
 HANDLES = (0.75, 1.3, 0.5, 1.7)   # a curve over a kerb is tried with its handles this much shorter or longer
 LONG = 40.0       # m from a path's start to its end over which it is counted (a junction that wide is rare)
 SMALL = math.sin(math.radians(12))   # the headings' sine under which a path is a shift across, not an arc
@@ -295,6 +326,8 @@ def curve(p0, t0, p1, t1):
         la, lb = float(d[0] * t1[1] - d[1] * t1[0]) / s, float(t0[0] * d[1] - t0[1] * d[0]) / s
         if la > 0 and lb > 0:
             q = 4 / 3 * math.tan(ang / 4) / math.tan(ang / 2)
+            if s > 0 and ang > LEFT_OVER:      # (a left turn: straight on into the junction first, then round)
+                return la * min(q * LEFT_LATE[0], 0.9), lb * min(q * LEFT_LATE[1], 0.9), "arc"
             return la * q, lb * q, "arc"
     f0, f1 = float(d @ t0), float(d @ t1)
     if f0 <= 0 or f1 <= 0:
@@ -356,14 +389,15 @@ def groups(R, M, lanes_on, ring=(), inside=()):
     return short, {n: find(n) for n in up}
 
 
-def junction_paths(R, H, into, out_of, P, turns=None, plan=None):
+def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None):
     """The movements of every junction and the joins between them: (pairs [(lane, lane)], joins [(lane, lane)], the
     counts, the car heads by their stop's (edge, direction), ends: per pair then per join (the first lane's end, the
     next lane's: 0 at its edge's a, 1 at its b)). turns: `turn_tags`' marks. plan: (short, node_g) of `groups`, use(edge, direction):
     whether it is driven, the short edges too (`lanes_from` of the whole division), and the mouths; without it every
     node of three ends is its own junction.
     A movement leads from an edge entering a group to an edge leaving it that a way over the group's short edges
-    reaches, along their directions; a signalled approach's only to its head's exits. Never back into its own street,
+    reaches, along their directions and OSM's turn restrictions (bans: `turn_bans`); a signalled approach's only
+    to its head's exits. Never back into its own street,
     and not the way back (over BACK between the headings at the two mouths) unless the approach has no other."""
     E = R["edges"]
     short, node_g, use, mouth = plan or (set(), None, None, {})
@@ -406,6 +440,18 @@ def junction_paths(R, H, into, out_of, P, turns=None, plan=None):
                             if not (node_j.get(E["a"][e]) == j and node_j.get(E["b"][e]) == j)}
         return banned_of[j] - {tuple(x) for x in h["exits"]}
 
+    ban_at, only_at, ban_far = bans or ({}, {}, set())
+    ways, osm = E.get("way"), (R.get("nodes") or {}).get("id")
+
+    def way(x):
+        return ways[x] if ways else None
+
+    def may(x, node, y):
+        """Whether one may drive from edge x into edge y at the node (OSM's restrictions with that node as `via`)."""
+        if not osm or not (ban_at or only_at):
+            return True
+        key = (way(x), osm[node])
+        return way(y) not in ban_at.get(key, ()) and (key not in only_at or way(y) in only_at[key])
     pairs, joins, ends, jends, st = [], [], [], [], Counter()
     for g, ns in members.items():
         st["junctions"] += 1
@@ -432,20 +478,24 @@ def junction_paths(R, H, into, out_of, P, turns=None, plan=None):
             a = app.get((e, d))
             h = (head.get(tuple(a.get("stopEdge", (e, d)))) or head.get((e, d))) if a else None
             no = banned(a, h) if h else ()
-            reach, queue = {n: 0.0}, [(0.0, n)]
+            # (the ways on from the edge just driven, at the node it ends at: over the junction's inside edges, by
+            # their directions, the head's exits and OSM's turn restrictions there)
+            seen, queue, out = {(e, d)}, [(e, n)], set()
             while queue:
-                dist, x = heapq.heappop(queue)
-                if dist > reach[x]:
-                    continue
-                for se, sd, y, m in link[x]:
-                    if (se, sd) not in no and dist + m < reach.get(y, 1e18):
-                        reach[y] = dist + m
-                        heapq.heappush(queue, (dist + m, y))
-            hi, moves = heading(e, d, True), []
-            for x in reach:
-                for xe, xd in exits[x]:
+                x, at_n = queue.pop()
+                for se, sd, y, _ in link[at_n]:
+                    if (se, sd) not in no and (se, sd) not in seen and may(x, at_n, se):
+                        seen.add((se, sd))
+                        queue.append((se, y))
+                for xe, xd in exits[at_n]:
                     if xe != e and (xe, xd) not in no:
-                        moves.append((abs(turn(hi, heading(xe, xd, False))) > BACK, xe, xd))
+                        if may(x, at_n, xe) and (way(e), way(xe)) not in ban_far:
+                            out.add((xe, xd))
+                        else:
+                            st["ways a turn restriction closes"] += 1
+            hi, moves = heading(e, d, True), []
+            for xe, xd in sorted(out):
+                moves.append((abs(turn(hi, heading(xe, xd, False))) > BACK, xe, xd))
             if any(not back for back, _, _ in moves):
                 st["ways back left out"] += sum(back for back, _, _ in moves)
                 moves = [m for m in moves if not m[0]]
@@ -936,7 +986,7 @@ def realistic(R, L, P, frames, surface=None, platforms=None):
     return dict(n)
 
 
-def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ring=(), by_area=False):
+def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ring=(), by_area=False, bans=None):
     """The lanes file's content and its counts."""
     E = R["edges"]
     T, t0 = {}, time.perf_counter()
@@ -975,7 +1025,9 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         per[len(v)] += 1
     lap("lanes")
     use = lambda e, d: bool(into0.get((e, d)) or out0.get((e, d)))   # noqa: E731
-    pairs, joins, numbers_j, head, ends = junction_paths(R, H, into, out_of, P, turns, (short, node_g, use, M))
+    pairs, joins, numbers_j, head, ends = junction_paths(R, H, into, out_of, P, turns, (short, node_g, use, M), bans and bans[:3])
+    if bans:
+        numbers_j["turn restrictions read"] = bans[3]
     both = pairs + joins
 
     stops_at = dict(M) if by_area else stop_lines(R, M, P, short)
@@ -1129,7 +1181,7 @@ def main(argv=None):
         raise SystemExit("city_lanes: another division's lanes are not the city's file: give --out or --no-write")
     import carriageway
     doc, numbers = build(C, R, H, J, G, turn_tags(R["edges"]), carriageway.Surface(), load("city.platforms.json"),
-                         ring=ring_edges(R["edges"]), by_area=a.areas)
+                         ring=ring_edges(R["edges"]), by_area=a.areas, bans=turn_bans())
     if not a.no_write:
         numbers["bytes"] = write(doc, numbers, C, a.out or OUT)
         try:
