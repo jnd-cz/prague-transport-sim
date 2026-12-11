@@ -408,5 +408,192 @@ class Sample(unittest.TestCase):
                          (1, {"right": 1, "width off": 1}, 0.5))
 
 
+def mark(off, run=3, presence=0.5):
+    return (off, presence, 0.2, run)
+
+
+class Painted(unittest.TestCase):
+    """The lanes' edges on the photo's painted lines (repaint)."""
+
+    def test_a_line_needs_two_stations_and_is_no_rail_and_no_kerb(self):
+        marks = [mark(-2.9), mark(0.2, run=1), mark(1.0), mark(1.2, presence=0.9), mark(3.0 + C.RAIL)]
+        self.assertEqual(C.paint_lines(marks, -3.0, 6.0, (True, True), [3.0]), [1.2])
+        # a faint mark needs a longer line: 15 % at two stations is none, at four it is
+        self.assertEqual(C.paint_lines([mark(0.0, run=2, presence=0.15)], -3.0, 6.0, (True, True), []), [])
+        self.assertEqual(C.paint_lines([mark(0.0, run=4, presence=0.15)], -3.0, 6.0, (True, True), []), [0.0])
+        # (an open limit has no kerb stones: a line beside it counts)
+        self.assertEqual(C.paint_lines([mark(-2.8)], -3.0, 6.0, (False, True), []), [-2.8])
+
+    def test_the_centre_line_parts_the_directions_where_it_is_painted(self):
+        r = C.divide(-4.0, 4.0, [], 0, [0, 0], 4.5)
+        p = C.repaint(r["strips"], [mark(-0.6)], -4.0, 4.0, (True, True), [], 4.5)
+        self.assertEqual([(s[1], round(s[3], 2), round(s[4], 2)) for s in sorted(of(p, "drive"), key=lambda s: s[3])],
+                         [(-1, -4.0, -0.6), (1, -0.6, 4.0)])   # (0.1 m over the cap is no shoulder: the lane takes it)
+        self.assertEqual(p["fit"], {1: 1, -1: 1})
+        # a wider street: a lane lies against the line at its cap, the rest is a shoulder at the kerb with no line
+        r = C.divide(-7.0, 7.0, [], 0, [0, 0], 4.5)
+        p = C.repaint(r["strips"], [mark(1.0)], -7.0, 7.0, (True, True), [], 4.5)
+        self.assertEqual([(s[1], round(s[3], 2), round(s[4], 2)) for s in sorted(of(p, "drive"), key=lambda s: s[3])],
+                         [(-1, -3.5, 1.0), (1, 1.0, 5.5)])
+        self.assertEqual(sorted((s[2], round(s[3], 2), round(s[4], 2)) for s in of(p, "shoulder")), [(-1, -7.0, -3.5), (1, 5.5, 7.0)])
+
+    def test_no_line_on_the_lanes_leaves_the_rules(self):
+        r = C.divide(-4.0, 4.0, [], 0, [0, 0], 4.5)
+        self.assertIsNone(C.repaint(r["strips"], [], -4.0, 4.0, (True, True), [], 4.5))
+        self.assertIsNone(C.repaint(r["strips"], [mark(-3.8), mark(0.0, run=1)], -4.0, 4.0, (True, True), [], 4.5))
+
+    def test_the_painted_lanes_keep_the_rules_count_between_two_lines(self):
+        # two lanes one way in 9 m, a line down the middle and edge lines 1 m from the kerbs
+        r = C.divide(-4.5, 4.5, [], 1, [2, 0], 4.0)
+        p = C.repaint(r["strips"], [mark(-3.5), mark(0.1), mark(3.5)], -4.5, 4.5, (True, True), [], 4.0)
+        self.assertEqual([(round(s[3], 2), round(s[4], 2)) for s in sorted(of(p, "drive"), key=lambda s: s[3])],
+                         [(-3.5, 0.1), (0.1, 3.5)])
+        self.assertEqual([s[2] for s in sorted(of(p, "drive"), key=lambda s: s[3])], [0, 1])
+        self.assertEqual(sorted((s[2], round(s[4] - s[3], 2)) for s in of(p, "shoulder")), [(-1, 1.0), (1, 1.0)])
+
+    def test_the_paint_shows_a_lane_the_rules_lack(self):
+        # one lane tagged in 10 m; three lines: two gaps with a line on both sides are lanes, the third, between a
+        # line and the kerb, is not made one by that line alone
+        r = C.divide(-5.0, 5.0, [], 1, [1, 0], 4.0)
+        p = C.repaint(r["strips"], [mark(-4.5 + 0.5), mark(-1.0), mark(2.2)], -5.0, 5.0, (True, True), [], 4.0)
+        self.assertEqual(p["fit"], {1: 2})
+        self.assertEqual([round(s[3], 2) for s in sorted(of(p, "drive"), key=lambda s: s[3])], [-4.0, -1.0])
+        self.assertEqual(sorted((round(s[3], 2), round(s[4], 2)) for s in of(p, "shoulder")), [(-5.0, -4.0), (2.2, 5.0)])
+
+    def test_one_line_does_not_change_the_rules_count(self):
+        # four lanes one way in 13 m, one line 1.6 m from the left kerb: a strip there, the four lanes beside it
+        r = C.divide(0.0, 13.0, [], 1, [4, 0], 4.0)
+        p = C.repaint(r["strips"], [mark(1.6)], 0.0, 13.0, (True, True), [], 4.0)
+        self.assertEqual(p["fit"], {1: 4})
+        self.assertEqual([round(s[3], 2) for s in sorted(of(p, "drive"), key=lambda s: s[3])], [1.6, 4.45, 7.3, 10.15])
+        # the paint takes no lane away: 7 m beside a line would hold two lanes of the three tagged: the rules stay
+        r = C.divide(0.0, 8.6, [], 1, [3, 0], 4.0)
+        self.assertIsNone(C.repaint(r["strips"], [mark(1.6)], 0.0, 8.6, (True, True), [], 4.0))
+        # (two arrows in the middle of two lanes read as two lines half a lane from the kerbs)
+        r = C.divide(0.0, 6.4, [], 1, [2, 0], 4.0)
+        self.assertIsNone(C.repaint(r["strips"], [mark(1.6), mark(4.8)], 0.0, 6.4, (True, True), [], 4.0))
+
+    def test_lines_nearer_than_a_lane_is_wide_leave_the_rules(self):
+        r = C.divide(-4.5, 4.5, [], 1, [2, 0], 4.0)
+        self.assertIsNone(C.repaint(r["strips"], [mark(-2.0), mark(0.0), mark(2.0)], -4.5, 4.5, (True, True), [], 4.0))
+
+    def test_a_painted_strip_at_the_kerb_is_no_lane(self):
+        # one lane each way in 9.6 m, capped, with shoulders; the paint has the centre line and a line 1.6 m from each kerb
+        r = C.divide(-4.8, 4.8, [], 0, [1, 1], 3.0)
+        p = C.repaint(r["strips"], [mark(-3.2), mark(0.1), mark(3.2)], -4.8, 4.8, (True, True), [], 3.0)
+        self.assertEqual(p["fit"], {1: 1, -1: 1})
+        self.assertEqual([(s[1], round(s[3], 2), round(s[4], 2)) for s in sorted(of(p, "drive"), key=lambda s: s[3])],
+                         [(-1, -3.2, 0.1), (1, 0.1, 3.2)])
+        self.assertEqual(sorted((s[2], round(s[4] - s[3], 2)) for s in of(p, "shoulder")), [(-1, 1.6), (1, 1.6)])
+
+    def test_a_parking_strip_s_edge_goes_to_the_line_beside_it(self):
+        r = C.divide(-4.0, 5.0, [], 1, [1, 0], 4.5, park=((0.0, None), (2.5, 1)))
+        self.assertEqual([(s[3], s[4]) for s in of(r, "parking")], [(2.5, 5.0)])
+        p = C.repaint(r["strips"], [mark(3.0)], -4.0, 5.0, (True, True), [], 4.5)
+        self.assertEqual([(s[3], s[4], s[5]) for s in of(p, "parking")], [(3.0, 5.0, 1)])
+        self.assertEqual([round(s[4], 2) for s in of(p, "drive")], [3.0])
+
+    def test_a_lane_is_cut_back_from_the_tram_s_space_never_into_it(self):
+        r = C.divide(-1.75, 6.0, [0.0], 1, [1, 0], 4.5)   # the tram's space to 1.75, a lane beside it
+        self.assertEqual(r["tram"], 2)
+        cut = C.repaint(r["strips"], [mark(2.2)], -1.75, 6.0, (False, True), [0.0], 4.5)
+        self.assertEqual(round(min(s[3] for s in of(cut, "drive")), 2), 2.2)
+        self.assertEqual([(s[3], s[4]) for s in of(cut, "tram")], [(-1.75, 1.75)])
+        into = C.repaint(r["strips"], [mark(1.3)], -1.75, 6.0, (False, True), [0.0], 4.5)
+        self.assertIsNone(into)   # (the only line lies inside the tram's space: nothing for the lane)
+
+    def test_a_lane_on_the_rails_keeps_the_rules(self):
+        r = C.divide(-3.0, 3.0, [-1.5, 1.5], 0, [1, 1], 4.0)
+        self.assertEqual(r["tram"], 3)
+        self.assertIsNone(C.repaint(r["strips"], [mark(0.0)], -3.0, 3.0, (True, True), [-1.5, 1.5], 4.0))
+
+    def test_a_line_down_one_lane_both_ways_makes_it_two(self):
+        r = C.divide(-2.4, 2.4, [], 0, [0, 0], 4.5)
+        self.assertEqual([s[1] for s in of(r, "drive")], [0])
+        p = C.repaint(r["strips"], [mark(0.0)], -2.4, 2.4, (True, True), [], 4.5)
+        self.assertEqual(sorted((s[1], round(s[3], 2)) for s in of(p, "drive")), [(-1, -2.4), (1, 0.0)])
+
+    def test_a_line_runs_through_a_station_it_was_not_seen_at(self):
+        rows = [[mark(1.0)], [mark(-2.0)], [mark(1.2)], None, [mark(1.2)]]
+        self.assertEqual(C.bridge(rows), 1)
+        self.assertEqual([round(m[0], 2) for m in rows[1]], [-2.0, 1.1])
+        self.assertIsNone(rows[3])
+
+    def test_a_reading_is_found_by_its_way_and_place(self):
+        doc = {"ways": {"7": [[1000, 2000, 900, -500, 500, 10, [150, 60, 20, 3, 0]],     # heading north at (10, 20)
+                              [1000, 3000, 900, -500, 500, 80, [250, 60, 20, 3, 1]]]}}   # mostly in shade, read there
+        P = C.Paint(doc)
+        # the same station, the edge running north: its right is east
+        self.assertEqual(P.at(7, 10.0, 20.0, 1.0, 0.0), [(1.5, 0.6, 0.2, 3)])
+        # the edge drawn 0.5 m to the east of the reading's line, and running south
+        self.assertEqual(P.at(7, 10.5, 21.0, 1.0, 0.0), [(1.0, 0.6, 0.2, 3)])
+        self.assertEqual(P.at(7, 10.0, 20.0, -1.0, 0.0), [(-1.5, 0.6, 0.2, 3)])
+        self.assertEqual(P.at(7, 10.0, 30.0, 1.0, 0.0), [(2.5, 0.6, 0.2, 3)])
+        self.assertIsNone(P.at(7, 10.0, 60.0, 1.0, 0.0))   # (no station near)
+        self.assertIsNone(P.at(8, 10.0, 20.0, 1.0, 0.0))
+        self.assertIsNone(P.at(7, 10.0, 20.0, 0.0, 1.0))   # (a road across it)
+
+    def station(self, lo, hi, marks=None, **kw):
+        a = dict(lo=lo, hi=hi, tracks=[], oneway=0, lanes=[0, 0], widest=4.5, kerb=(True, True), **kw)
+        r = C.divide(**a)
+        if marks:
+            r = {**r, **C.repaint(r["strips"], marks, lo, hi, (True, True), [], 4.5), "paint": True}
+        return a, r
+
+    def lanes(self, r):
+        return [(s[1], round(s[3], 2), round(s[4], 2)) for s in sorted(of(r, "drive"), key=lambda s: s[3])]
+
+    def test_a_bay_does_not_move_the_lanes(self):
+        both = [self.station(-4.0, 6.0 if q == 3 else 4.0) for q in range(7)]
+        args, res = [a for a, _ in both], [r for _, r in both]
+        self.assertEqual(self.lanes(res[3]), [(-1, -4.0, 1.0), (1, 1.0, 6.0)])   # (the even share went with the bay)
+        self.assertEqual(C.settle(list(range(7)), res, args), (1, 0))
+        self.assertEqual(self.lanes(res[3]), [(-1, -4.0, 0.0), (1, 0.0, 4.0)])
+        self.assertEqual(self.lanes(res[2]), [(-1, -4.0, 0.0), (1, 0.0, 4.0)])
+        # (what the lane left at the bay is a shoulder)
+        self.assertEqual([(round(s[3], 2), round(s[4], 2)) for s in of(res[3], "shoulder")], [(4.0, 6.0)])
+
+    def test_a_painted_station_s_lanes_are_carried_along_the_edge(self):
+        both = [self.station(-4.0, 4.0, [mark(-0.8)] if q in (1, 4) else None) for q in range(12)]
+        args, res = [a for a, _ in both], [r for _, r in both]
+        moved, carried = C.settle(list(range(12)), res, args)
+        self.assertEqual((moved, carried), (8, 8))   # (stations 0, 2, 3 and 5 to 9: within five of a painted one)
+        for q in (0, 2, 3, 5, 9):
+            self.assertEqual(self.lanes(res[q]), [(-1, -4.0, -0.8), (1, -0.8, 4.0)], q)
+        self.assertEqual(self.lanes(res[11]), [(-1, -4.0, 0.0), (1, 0.0, 4.0)])
+
+    def test_a_lane_stays_between_its_station_s_kerbs(self):
+        # the street narrows at one station to where the carried lanes would leave under MIN_LANE: it keeps its own
+        both = [self.station(-4.0, 1.2 if q == 2 else 4.0, [mark(-0.8)] if q == 0 else None) for q in range(4)]
+        args, res = [a for a, _ in both], [r for _, r in both]
+        C.settle(list(range(4)), res, args)
+        self.assertEqual(self.lanes(res[1]), [(-1, -4.0, -0.8), (1, -0.8, 4.0)])
+        self.assertEqual(self.lanes(res[2]), [(-1, -4.0, -1.4), (1, -1.4, 1.2)])
+
+    def test_carried_lanes_do_not_take_a_parking_strip(self):
+        # the painted station has no parking; the next has a strip of 2 m at the right kerb: it keeps its own lanes
+        both = [self.station(-4.0, 4.0, [mark(0.5)] if q == 0 else None, **({"park": ((0.0, None), (2.0, 1))} if q else {}))
+                for q in range(3)]
+        args, res = [a for a, _ in both], [r for _, r in both]
+        C.settle(list(range(3)), res, args)
+        self.assertEqual([(s[3], s[4]) for s in of(res[1], "parking")], [(2.0, 4.0)])
+        self.assertEqual(self.lanes(res[1]), [(-1, -4.0, -1.0), (1, -1.0, 2.0)])
+
+    def test_a_parking_strip_ends_at_the_lane_that_moved(self):
+        both = [self.station(-4.0, 6.5 if q == 2 else 6.0, park=((0.0, None), (2.0, 1))) for q in range(5)]
+        args, res = [a for a, _ in both], [r for _, r in both]
+        self.assertEqual([(s[3], s[4]) for s in of(res[2], "parking")], [(4.5, 6.5)])
+        C.settle(list(range(5)), res, args)
+        self.assertEqual(self.lanes(res[2]), [(-1, -4.0, 0.0), (1, 0.0, 4.0)])
+        self.assertEqual([(s[3], s[4]) for s in of(res[2], "parking")], [(4.0, 6.5)])
+
+    def test_a_station_under_a_deck_or_on_the_paint_in_the_sample(self):
+        t = {"src": "s", "tram": 0, "strips": [("drive", 1, 0, -2.0, 2.0, None)], "dropped": 0, "narrow": False,
+             "tagged": True, "lot": False}
+        self.assertEqual(C.class_of({**t, "paint": True}), "lanes, painted")
+        self.assertIsNone(C.class_of({**t, "paint": True, "under": True}))
+        self.assertIn("lanes, painted", C.RULES)
+
+
 if __name__ == "__main__":
     unittest.main()

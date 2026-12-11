@@ -3172,7 +3172,8 @@ Review these when realism matters; most move into the build in M2.
     has parking: 8 of those 9), lanes that do not fit 4/10 (a one-lane street of a wider edge, a carriageway shared
     with a joining road's lanes, a road on another level), car parks 5/11 (the aisle's line on a row of stalls). The
     32 cards left were the stations read as wrong, each saying what was seen. Known besides: a kerb is read to 0.25 m
-    (half a cell of the surface), and one sampled lane lay on a railway's ballast beside its street.
+    (half a cell of the surface). One sampled lane read as lying on a railway's ballast: the photo there shows a
+    bridge's deck over the street, not a fault of the road under it (the last point below).
   - **The maintainer's answers to the 32 cards** (2026-12-11, PR #1196; `--score`): none right. The 25 judged name
     the fault the reading named (parking wrong 20, width off 5); 7 are unsure, with a note of what is there. Those
     seven were read again on close-ups with the lanes outlined in magenta, not white, so that the painted marks show
@@ -3185,8 +3186,49 @@ Review these when realism matters; most move into the build in M2.
     way under 2.5 m), a narrow stretch of a wider edge is a "single lane bidirectional street with one direction
     priority" (the edge's lane count holds at every station), a service road to garages is "used for both
     direction". The lane marks that looked off on four cards are the division's: a lane's edges jump from station to
-    station where a kerb reading does (a junction's mouth, a gore, a car park), and one lane lies on a railway's
-    ballast. A reading of "right" was shown on no card, so those are not checked by the answers.
+    station where a kerb reading does (a junction's mouth, a gore, a car park). A reading of "right" was shown on
+    no card, so those are not checked by the answers.
+  - **The paint is only in the orthophoto, and is read from it** (`tools/lane_marks.py`; the maintainer, 2026-12-11:
+    lane sizes, position and count "from ortophoto where available", the main streets and the tracks' streets
+    first). At each station the street is straightened (10 m along, 0.05 m a pixel: at 0.1 m a quarter of the marks
+    are lost, 166 of 217 found again) and a painted line is a narrow ridge of white on the road cells, recurring
+    along the stretch. What reads as a line and is none, each seen on the pictures and passed over:
+    - **an arrow**: its shaft is a line 3 m long in the middle of its lane, so two arrows read as two lines half a
+      lane from the kerbs; its head, wider than a line, tells it (`BLOB`; so are a word's letters and a crossing's bars);
+    - **hatching and a crossing's bars along the street**: three or more marks under 0.9 m apart;
+    - **rails and kerb stones**: marks like the others, which the division passes over by where its rails and kerbs are;
+    - **a mark at one station alone**: a line counts from two stations in a row, a faint one from more (`PAINT_STRONG`).
+    **Shade** (the leaf-off flight's low sun: 27 % of the trial district's read stations lie mostly in it): the lit
+    sections are read by default, and an offset mostly in shade is read there with the shade's black taken off and the
+    contrast up (the maintainer, 2026-12-11: "measure in lit sections by default. Fo shadows you can up the contrast
+    and lift brightness a bit"); 599 of those 839 stations then have a line.
+    Measured on a trial district (2.2 km square round the centre, the main streets and the tracks' streets: 253
+    tiles of 100 m, 174 MB, 7 min to fetch, 90 s to read): 3,126 stations read, 2,026 with a line seen at two
+    stations or more, 1,368 marks passed over as arrows or words, 378 as hatching.
+  - **How the paint moves the division** (`repaint`): it moves the lanes' edges and does not take a lane away. The
+    lanes of the rules lie in bands between the kerbs, the parking strips, the cycle lanes and the tram's space; the
+    lines inside a band part it into gaps, each lane goes to the gap its middle lies in, and a strip's edge within
+    0.7 m of a line is that line (a lane is cut back from the tram's space, never widened into it). A gap with a
+    line on both sides and no lane of the rules is a lane more. Where the gaps have no room for the rules' lanes, or
+    two lines lie under 2.3 m apart, the band keeps the rules: an earlier version let the paint drop lanes, and on
+    the district's pictures every such station was an arrow pair, a crossing or lanes narrower than 2.3 m. On the
+    district 633 stations have their lanes on the paint (6.3 km: secondary 2.4, tertiary 2.2, primary 1.2), their
+    lanes' centres moved by a median 0.2 m, a tenth of them over 1.3 m.
+  - **A lane keeps its place along its edge** (`settle`, `ride_along`, the open side in `build`). Before, 15 % of the
+    city's lane steps from one station to the next moved over 1 m sideways (7.7 % over 2 m, of 126,766): an even
+    share of the width moved every lane with each kerb reading, an edge's first and last station (a junction's mouth)
+    stood for itself in its neighbours' median, a side with no kerb within 20 m (a mouth wider than the cast, a
+    square) kept the cast's end, and a band beside the rails a cell either side of 2.5 m put a lane on the rails at
+    every other station. Now a run of stations with the same lanes is laid along the edge (a painted station's lanes
+    stand and are carried five stations either way; elsewhere the median of five stations, the ends of those there
+    are), an open side takes the edge's kerb, and a direction's lane is on the rails or beside them as most of the
+    stations within three of it. On the district: 5 % of the steps over 1 m (2.5 % over 2 m), 82 % under 0.25 m
+    (62 % before). What still jumps there: the share's limit where another road's line enters the carriageway (62
+    steps), lanes on the rails changing track (60), a lane more or fewer (52), parking beginning (30).
+  - **Under a level over the road the photo shows that level** (the maintainer, 2026-12-11, of the lane read as on a
+    railway's ballast: "was different level in the ortophoto, not a real defect of the road underneath, similar to
+    other bridges"). The survey's areas of level 1 and up (decks, the rails and roads on them) are that level: the
+    offsets under one are not read for paint, and a station under one is in no class of the sample (`under`).
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as

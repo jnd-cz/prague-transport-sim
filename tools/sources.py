@@ -87,6 +87,10 @@ SOURCES = {
                           "Parking: TSK hl. m. Prahy, Geoportál Praha (CC BY)", "fetched 2026-12-10", "fetched"),
     "tsk-streets": Source("TSK Praha, street sections with their road class", "ipr-layers",
                           "Road classes: TSK hl. m. Prahy, Geoportál Praha (CC BY)", "fetched 2026-12-10", "fetched"),
+    # the paint: lane lines read off the orthophoto, the reading kept and not the photo (tools/lane_marks.py, #556)
+    "paint": Source("painted lines along the streets, read from IPR Praha's leaf-off orthophoto (tools/lane_marks.py)",
+                    "lane-marks", f"Road paint (orthophoto): {IPR}",
+                    "the service's own description: flown 5 to 10 March 2025; read 2026-12", "capture"),
     # open data
     "osm": Source("OpenStreetMap, Geofabrik extract", "osm", "Map data: © OpenStreetMap contributors (ODbL)", "@osm", "state"),
     "gtfs": Source("PID GTFS timetable", "gtfs", "Timetable: PID GTFS, data.pid.cz (CC BY 4.0)", "@gtfs", "state"),
@@ -108,6 +112,9 @@ SOURCES = {
 LAYERS = {
     "terrain": ("ipr-dtm", "dmr5g", "coarse"),
     "streets": ("zps", "dtmp", "osm"),  # areas and kerbs; OSM: road centre lines with widths
+    # where a lane's edges lie (tools/carriageway.py): on the photo's painted lines, by the rules between the
+    # survey's kerbs, about OSM's line
+    "lanes": ("paint", "zps", "osm"),
     "tracks": ("ortho", "dtm-di", "dtmp-tracks", "osm"),  # centrelines (#20); the orthophoto only where the maintainer took
                                                           # it (truth.json photoTracks, #204); OSM reviewed gaps only
     # top of rail (#197): numeric DI, the archive, the maintainer's reviewed spans, survey plus the style fact, the lidar where

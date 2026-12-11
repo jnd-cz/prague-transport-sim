@@ -133,8 +133,17 @@ SOURCES = [
      "licence": "CC BY 4.0, datový podklad © IPR Praha; download-service terms I.8, retained in raw/dtm-di/terms.pdf",
      "refresh": "python -P -E tools/dtmp_lines.py --fetch (on the maintainer's word; --places prints what it would ask)"},
     {"name": "ortho", "globs": ["raw/ortho/*"],
-     "source": "IPR Praha orthophoto, leaf-off flight 2026 (ImageServer, tools/ortho_lanes.py tiles)",
-     "licence": "CC BY 4.0, IPR Praha", "refresh": "rerun tools/ortho_lanes.py"},
+     "source": "IPR Praha orthophoto, leaf-off flight 2026 (ImageServer): six tiles of the lane-marking pilot on line 17 "
+               "(#309); no build reads them. tools/lane_marks.py keeps its tiles outside the snapshot",
+     "licence": "CC BY 4.0, IPR Praha", "refresh": "none (kept as fetched)"},
+    {"name": "lane-marks", "globs": ["raw/lane-marks/*"],
+     "source": "The painted lines along the streets, read by tools/lane_marks.py from IPR Praha's leaf-off orthophoto "
+               "(gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/ImageServer, 0.05 m a pixel): "
+               "the reading only, per OSM way and place; the photo's tiles are not kept. The flight, the day read and "
+               "the counts in raw/lane-marks/provenance.json (#556)",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha",
+     "refresh": "python -P -E tools/lane_marks.py --priority main (2.1 GB of tiles into the machine's cache, 1.5 h; the "
+                "maintainer approves a run)"},
     {"name": "proj", "globs": ["raw/proj/*.tif"],
      "source": "ČÚZK correction grid ETRS89 -> S-JTSK (cdn.proj.org/cz_cuzk_table_-y-x_3_v1710.tif), used by tools/geo.py",
      "licence": "CC BY 4.0, ČÚZK (PROJ-data)",

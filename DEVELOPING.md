@@ -1225,6 +1225,15 @@ marks under them stay visible (white lanes hid them on the first readings), `--b
 `data/city.carriageway.json`, the build's own file that `tools/city_lanes.py` (#1188) reads; the F8 overlay on the
 city's page draws its strips where the file is there. It is no step of `tools/rebuild.py` yet: #1188 adds both tools to the
 city's steps, after the street surface and the road graph.
+**The lanes' edges go by the photo's painted lines** where `raw/lane-marks/marks.json.gz` is there (`tools/lane_marks.py`,
+#556): `--priority tram|main|all` reads the streets with a track, those and the main ones, or every surveyed one;
+`--tiles` only counts the tiles it needs (main: 3,120 of 100 m, 2.1 GB, 1.5 h at one request at a time) and
+`--no-fetch` reads the cached ones. The tiles go to the machine's cache (`TRAMDATA_CACHE/ortho-tiles/`), never into
+`raw/` or the repository: the snapshot keeps the reading. A run that fetches is the maintainer's to allow, through the
+heavy queue as a shared job (`--shared 2,1`). `--strip=X,Y` draws the street straightened at the nearest station with
+its marks ticked (yellow a line of two stations or more, blue one read in shade, grey a lone mark): the picture to
+judge the reader by, and a station's division against the paint. After a change to the reader, read a `--box` again
+with `--no-fetch --out` and look at a sample of strips before the city's.
 `?line=17&review=reports/review/city-platforms.json` and `city-stop-points.json` ask about the city's stops, wherever they
 are (a card off line 17's world shows the orthophoto, **Layers**, and its marks): the stops with no OSM platform, their
 type and platform (a platform's two ends placed on the map, or a street-level stop's length in T3 cars), and the stop
