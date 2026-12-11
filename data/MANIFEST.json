@@ -1,8 +1,8 @@
 {
  "snapshot": "2026-12-09a",
- "built_at_commit": "affb61a4",
- "published": "2026-12-10 23:02",
- "note": "#1174: catenary supports on their track's structure, a centre pole's arms, the bridges' poles and air nodes, the wire gaps; trees thinned (#1199); every line and the city's tiles rebuilt",
+ "built_at_commit": "3b9ff296",
+ "published": "2026-12-11 05:26",
+ "note": "#1208: the street squares' keys written anew (the file's own keys no part of a key); no built data changed",
  "files": {
   "city.beds.json": {
    "size": 1900198,
@@ -118,7 +118,7 @@
   },
   "city.streets.json": {
    "size": 1586839,
-   "sha256": "cf1dc9e8cbe9334699b53394d300132e0ab561f17d987d1800b8f2c6b284c7fa"
+   "sha256": "4ced1dbdeb77761a0dec524c2236acfdeeda3de88f08f86965037152699c2f05"
   },
   "city.structures.json": {
    "size": 73258,
