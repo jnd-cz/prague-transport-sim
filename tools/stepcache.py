@@ -888,6 +888,11 @@ class Cache:
 
 
 if __name__ == "__main__":
+    # (one stepcache in the traced process: a tool that imports it, to trace what its squares or blocks read, gets this
+    # script's own module and not a second copy with a busy flag and a Sections of its own, whose tracer and the
+    # step's would read each other's reads, #1208. Set here, while __main__ is still this script: the tool's run and
+    # multiprocessing put their own module in its place)
+    sys.modules.setdefault("stepcache", sys.modules[__name__])
     if len(sys.argv) >= 6 and sys.argv[1] == "child":
         child(sys.argv[2], sys.argv[3], sys.argv[4:])
     if len(sys.argv) < 5 or sys.argv[1] != "trace":

@@ -260,6 +260,54 @@ class TwoTracers(unittest.TestCase):
         self.assertTrue(same)
 
 
+# (a traced step's tool that traces its own reads too, as a worker of the city's street step does: it imports
+# stepcache, which the traced process already runs as its script)
+TRACED = '''import json, os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import stepcache
+t = stepcache._Tracer(ROOT, os.path.join(ROOT, "second.trace"))
+t.install()
+with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
+    d = json.load(f)
+d["one"]
+s = t.sections()["data/truth.json"]
+with open(os.path.join(ROOT, "data", "second.json"), "w", encoding="utf-8") as f:
+    f.write(repr([s["opens"], s["parses"], s["all"], sorted(s["keys"])]))
+'''
+
+
+class TracedTwice(unittest.TestCase):
+    def test_a_traced_tool_that_traces_too_has_the_facts_by_section_in_both(self):
+        """#1208: the traced process runs stepcache.py as its script, and the tool's `import stepcache` made a second
+        copy of the module with a busy flag and a Sections class of its own. The two tracers then saw each other's
+        reads, and the city's street step and its squares stayed keyed by the whole of data/truth.json in the
+        rebuild of 2026-12-11, after the fix that a test of two tracers from one copy had passed."""
+        import shutil
+        import subprocess
+        with tempfile.TemporaryDirectory() as root:
+            for d in ("tools", "data"):
+                os.makedirs(os.path.join(root, d))
+            shutil.copy(os.path.join(TOOLS, "stepcache.py"), os.path.join(root, "tools", "stepcache.py"))
+            with open(os.path.join(root, "data", "truth.json"), "w", encoding="utf-8") as f:
+                json.dump({"one": {"a": 1}, "two": {"b": 2}}, f)
+            tool = os.path.join(root, "tools", "twice.py")
+            with open(tool, "w", encoding="utf-8") as f:
+                f.write(TRACED)
+            record = os.path.join(root, "twice.run")
+            env = dict(os.environ, TRAMDATA_CACHE=os.path.join(root, "cache"))
+            r = subprocess.run([sys.executable, "-P", "-E", os.path.join(root, "tools", "stepcache.py"), "trace", root, record, tool],
+                               env=env, capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            with open(record, encoding="utf-8") as f:
+                rec = json.load(f)
+            with open(os.path.join(root, "data", "second.json"), encoding="utf-8") as f:
+                second = f.read()
+        self.assertEqual(second, "[1, 1, False, ['one']]")                     # (the tool's own tracer)
+        self.assertEqual(list(rec.get("sections", {}).get("data/truth.json", {})), ["one"])   # (the step's record)
+        self.assertTrue(rec["inputs"]["data/truth.json"].startswith(stepcache.SECTIONS))
+
+
 class Peak(unittest.TestCase):
     def test_a_traced_step_records_the_most_memory_it_and_its_children_held(self):
         """#1041: a step whose child holds 200 MB records a peak over 0.15 GB beside its seconds and CPU."""
