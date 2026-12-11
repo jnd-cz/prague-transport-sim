@@ -3257,6 +3257,48 @@ Review these when realism matters; most move into the build in M2.
     no road cell of the street surface (29,252 before a curve over a kerb is tried with shorter and longer handles;
     not calibrated: the tram's own body in a junction is no road cell, and half the stations have no square). The
     file is 9.1 MB, 2.5 MB as brotli; the build 58 s.
+- **A junction as an area with arms** (`tools/junction_areas.py`, `city_lanes.py --areas`, #1188; the rules are in
+  the tool's head, the maintainer's notes behind each in #1188's comments of 2026-12-11; measured on the same
+  division with `turn:lanes`' counts: 18,568 junctions, 2,692 of several nodes, 58,760 arms, 9,651 edges inside):
+  - *OSM's nodes are no junction's shape.* Lanes ended by each node's own mouth left stubs in a big junction's
+    middle, missed the links across a median and ran paths through two junctions as one (Spojovací 5530, -260;
+    Ohrada 3370, -125; Balabenka 4610, 1300; Kbelská 8040, 890). An arm is a street's edges side by side, its throat
+    one line across them: OSM's stop line, else the far edge of the crossing by the junction, else the kerbs'
+    corner and 6 m.
+  - *A stop the roads file sets before a crossing is not always that junction's.* Its `src` `zebra` stops include
+    one 0.5 m after Spojovací's main junction, for the crossing of its own exit; read as the next junction's stop
+    line it made the two one. Such a stop counts only for the junction nearer to it along the edge; OSM's own line
+    (`src` `osm`) always.
+  - *A driveway's node breaks no lane.* A node where a street goes straight on and only service roads leave is in no
+    junction's reach; the street's lanes run through it. At Ohrada's west arm a building site's road had pulled the
+    throat 59 m out.
+  - *Neighbours share the road between them.* What each throat must have (its stop line or crossing) comes first;
+    the kerbs' corners take what is left over a car's length. Two junctions are one only where even the first does
+    not fit: 1,636 joined so. Zenklova x Vojenova (3929, 1438), two side streets 20 m apart, stays two.
+  - *OSM's turn restrictions* (2,661 relations of type `restriction`; 2,577 read, the conditional ones and those
+    not from one way to one way left out) close 964 ways through a junction.
+  - *A fork is where lanes part, by their side.* Lanes led by their number into every branch gave the middle lane
+    both the slip road and the far through lane and the outer lanes nothing (Ohrada's east arm, Spojovací's north,
+    Kbelská's west). The left branch takes the lanes from the left on, the right one up to the right lane
+    (1,389 approaches, 1,295 edges merged into).
+  - *OSM draws a slip road's first metres across the street it leaves*: its line starts at the node on the
+    street's line and reaches its own carriageway 15 to 30 m on. The branch's lane begins where its line is clear
+    of the other's carriageway, never past its own stop line or crossing (51 signalled approaches lost their head
+    when it did).
+  - *A slip road is its junction's* (the maintainer, 2026-12-11: the connector lanes belong to the junction and
+    stand under its signal). One-way edges from a fork on one arm to a fork on another, the arms a turn apart: 167,
+    of which 79 are link roads by class; the rest are a triangle's legs and streets round a green. A link road's
+    turn is not driven through the junction's middle: 102 turns closed, 54 of them by OSM's own restriction too.
+    A trunk road's carriageway passing a junction by is none (the arms are one line), nor is its way straight on
+    closed. The roads file's junctions (the signals' plan) already hold these forks, which is why the division
+    measures no kerb on the edge between a fork and its junction (`src` `j`).
+  - *`lanes` and `turn:lanes` disagree.* Kbelská's west approach after its fork is tagged `lanes=2` with
+    `turn:lanes=left|through|through`: the division laid two lanes where three are, and the four lanes before the
+    fork shifted one across (the maintainer, 2026-12-11: "one is missing"). `turn:lanes` names each lane, so it
+    counts where it lists more (`carriageway.more_lanes`): 123 edges of the city, 75 driving lanes more. The piece
+    itself still has lanes of the rules' width about OSM's line (about 1 m off the paint there).
+  - *The curves*, of 107,379 paths: 66,147 arcs, 32,427 shifts, 6,980 with no room (8,150 before the forks' rules),
+    836 from or to a lane left with no length, 148 ways back; 6,663 over 40 m (12,233 by the nodes' own mouths).
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as

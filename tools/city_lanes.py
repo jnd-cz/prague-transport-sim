@@ -6,6 +6,7 @@ graph's junctions and approaches, the heads and their groups, and the track grap
     python -P -E tools/city_lanes.py                          # data/city.lanes.json and its counts
     python -P -E tools/city_lanes.py --no-write --json OUT    # the counts alone
     python -P -E tools/city_lanes.py --carriageway F --out G  # from another division's file (a --box build: a day's try)
+    python -P -E tools/city_lanes.py --areas ...              # a junction as an area with arms (tools/junction_areas.py)
 
 **A lane** is a strip of the division nobody else drives on: of kind `drive`, `bus` (a bus lane; `taxi` where taxis
 may use it), `cycle`, or `parking` (nobody drives there, also where no car stands: the maintainer, PR #1187). Its
@@ -41,6 +42,10 @@ cell of the street surface) is tried with shorter and longer handles (HANDLES). 
 the paths with no room (`cramped`: the next lane starts beside or behind), the sharp turns (under R_TURN, but for a
 turn right from the right lane), the ways straight on moving over WIDE m across, the paths over LONG m, those
 still over a kerb.
+**With `--areas`** (the pilots' rules, to be the default once they pass: #1188) the junctions, their inside and the
+lanes' ends are `junction_areas.areas`': every lane of an arm ends at its throat; OSM's turn restrictions close ways
+(`turn_bans`); where lanes part or merge at a fork they are allotted by their side (`fork_lanes`); a link road's own
+turn is left to it (`closed`); a left turn's curve starts later and passes wide of the corner (LEFT_LATE).
 **Lights and stop lines**: `group` [lane, index into `groups`] the group of the lane's approach's car head
 (data/city.junctions.json); `stops` [lane, mm along its edge] the approach's stop place for each of its lanes;
 `unlit` [lane, reason] a lane of an approach OSM signals with no head: `inner` (an edge inside its junction) or

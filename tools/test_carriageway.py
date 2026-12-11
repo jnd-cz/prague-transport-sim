@@ -252,6 +252,13 @@ class Along(unittest.TestCase):
         self.assertEqual([(s[2], s[3]) for s in got], [(0, -3.25), (1, 0.0)])
         self.assertEqual(len(C.on_line("residential", 0, [0, 0], {1: 2, -1: 1})), 3)   # (the edge's count)
 
+    def test_turn_lanes_listing_more_lanes_than_the_lanes_tag_counts(self):
+        self.assertEqual(C.more_lanes([2, 0], {1: 3}), [3, 0])      # (lanes=2, turn:lanes=left|through|through)
+        self.assertEqual(C.more_lanes([3, 0], {1: 2}), [3, 0])      # (fewer listed: the count stays)
+        self.assertEqual(C.more_lanes([2, 1], {-1: 2}), [2, 2])
+        self.assertEqual(C.more_lanes([0, 0], {1: 3}), [0, 0])      # (no count: the rules' own, both ways)
+        self.assertEqual(C.more_lanes([2, 2], None), [2, 2])
+
 
 class Across(unittest.TestCase):
     def setUp(self):

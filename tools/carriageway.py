@@ -1092,6 +1092,32 @@ def reach(M):
     return lo, hi, on, start, end
 
 
+def turn_counts():
+    """{way: {1 | -1: n}}: the lanes OSM's `turn:lanes` lists for a direction of a way (forward: `turn:lanes:forward`,
+    or a one-way street's `turn:lanes`). The tag names each lane, so where it lists more than `lanes` counts, the
+    count is wrong (`more_lanes`)."""
+    import osm_local
+    out = {}
+    for w in osm_local.ways(lambda t: "highway" in t and any(k.startswith("turn:lanes") for k in t)):
+        t, rec = w["tags"], {}
+        fwd = t.get("turn:lanes:forward") or (t.get("turn:lanes") if t.get("oneway") in ("yes", "true", "1") else None)
+        if fwd:
+            rec[1] = len(fwd.split("|"))
+        if t.get("turn:lanes:backward"):
+            rec[-1] = len(t["turn:lanes:backward"].split("|"))
+        if rec:
+            out[w["id"]] = rec
+    return out
+
+
+def more_lanes(lanes, turns):
+    """An edge's lanes each way [forward, backward] with a direction's count raised to what its `turn:lanes` lists,
+    where OSM counts that direction at all (a count of 0 is no count: the rules' own)."""
+    if not turns:
+        return lanes
+    return [max(n, turns.get(d, 0)) if n else n for n, d in zip(lanes, (1, -1))]
+
+
 def read_inputs(log):
     import geo
     F = geo.Frame()
@@ -1116,6 +1142,7 @@ def read_inputs(log):
         log(f"painted lines: {sum(len(v) for v in doc['ways'].values())} stations of {len(doc['ways'])} ways "
             f"({doc['flight']}, read on roads {doc['roads']})")
     return {"R": R, "G": G, "survey": (polys, cls), "tags": tags, "osm_areas": osm_areas, "tsk": tsk, "mk": mk,
+            "turns": turn_counts(),
             "surface": Surface(), "paint": Paint(doc) if doc is not None else None, "above": survey_above()}
 
 
@@ -1209,6 +1236,9 @@ def build(inp, box=None, log=print):
         cls = cl[E["cls"][e]]
         base = cls.replace("_link", "")
         ow, lanes, cyc = E["oneway"][e], E["lanes"][e], E["cyc"][e]
+        told = more_lanes(lanes, (inp.get("turns") or {}).get(E["way"][e]))
+        heur["edges with more lanes by their turn:lanes than their lanes tag counts"] += list(told) != list(lanes)
+        lanes = told
         tag = inp["tags"].get(E["way"][e], {})
         widest = cap(cls, mk_of.get(e, 0))
         inner = node_j.get(E["a"][e]) is not None and node_j.get(E["a"][e]) == node_j.get(E["b"][e])
