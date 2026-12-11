@@ -216,7 +216,9 @@ export class FreeRide {
     if (this.following && this.place.s > this.line.s1) { this._leave('end'); this.remake(); }
     // (a switch another tram holds: on a timetable's route the tram waits for it, as at a signal; free, its way is
     // made again as the switch lies)
-    if (this.place.requestAhead(REQUEST) !== null && !this.following) this.remake();
+    // (no further than the tram ahead, `lead` m on: src/cityTrams.js, a queued tram's requests)
+    if (this.lead < REQUEST) this.place.unlockBeyond(this.lead, REQUEST);
+    if (this.place.requestAhead(Math.min(REQUEST, this.lead ?? Infinity)) !== null && !this.following) this.remake();
     if (this.place.blocked !== null) this.remake();
     else if (!this.ended && this.route.length - this.place.s < MORE) this.remake();
   }

@@ -130,8 +130,8 @@ RUN = """async (speed) => {
   A.step(0.05, 1200);
   await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
   const near = [...C.near.entries()].map(([v, n]) => { const w = F.where(v, A.time); const p = n.model.children.length ? n.model.userData.cars[0].position : null;
-    const r = C._at(n.R, n.place.s); return { run: `${v.line}/${v.run}`, kind: n.move.kind, behind: n.behind, off: w ? Math.abs(w.s - n.place.s) : null, wrong: n.place.log.wrong, passed: n.place.log.passed, rail: r[2], body: p ? p.y : null, inWorld: !!n.model.parent }; });
-  out.near = { count: C.count, near, time: A.time };
+    const r = C._at(n.R, n.place.s); return { run: `${v.line}/${v.run}`, kind: n.move.kind, why: n.why, late: n.late, behind: n.behind, off: w ? Math.abs(w.s - n.place.s) : null, wrong: n.place.log.wrong, passed: n.place.log.passed, rail: r[2], body: p ? p.y : null, inWorld: !!n.model.parent }; });
+  out.near = { count: C.count, near, time: A.time, redRuns: C.redRuns.length, controllers: A.junctions ? A.junctions.ctl.size : null };
   out.panel = document.getElementById('rideBox').textContent;
   return out;
 }"""
@@ -192,8 +192,12 @@ def main():
         check(n["count"] >= 100, f"{n['count']} trams on the way at {TIME}")
         check(len(n["near"]) >= 1, f"no tram within reach of the player at {TIME} + 60 s")
         for x in n["near"]:
-            check(x["inWorld"] and x["wrong"] == 0 and x["behind"] < 1 and x["off"] is not None and x["off"] < 1, f"a near tram off its timetable place: {x}")
+            # (on its timetable place, or held up by a signal, a tram ahead or a switch and no more than a minute behind, #1195)
+            held = x["why"] is not None or x["late"] > 0.05
+            check(x["inWorld"] and x["wrong"] == 0 and x["off"] is not None and (x["late"] < 60 if held else x["behind"] < 1 and x["off"] < 1), f"a near tram off its timetable place: {x}")
             check(x["body"] is None or abs(x["body"] - x["rail"]) < 2.5, f"a near tram's body at {x['body']} over a rail at {x['rail']}")
+        check(n["redRuns"] == 0, f"{n['redRuns']} heads passed at stop by the near trams")
+        check(n["controllers"] is None or n["controllers"] >= 1, "no junction's controller runs round the player")
         check("trams on the way" in r["panel"], f"the panel: {r['panel']!r}")
         check(not errors, f"page errors: {errors[:3]}")
         print(json.dumps(r))
