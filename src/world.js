@@ -110,8 +110,8 @@ export const WORLD_PARTS = [
 ];
 // The same parts where the city's tiles draw the objects (the default, #1145): line 17, the median of 3 loads as a
 // player loads it (tools/bench/load_times.py --plain, 2026-12-09); the buildings, trees and zebras are the tiles', and
-// the catenary only the spans the game reads
-const TILED_MS = { 'tracks + tunnel roads': 1170, 'terrain mesh': 0, 'DTM streets': 40, 'OSM roads': 460, 'track bed + rails': 600,
+// the catenary only the spans the game reads; the tracks the city's graph's (2026-12-11, #715)
+const TILED_MS = { 'tracks + tunnel roads': 1560, 'terrain mesh': 0, 'DTM streets': 40, 'OSM roads': 460, 'track bed + rails': 1080,
   'track support': 490, zebras: 0, 'bridges + tunnels': 20, buildings: 0, trees: 0, catenary: 60 };
 export function worldParts(tiled) {
   return tiled ? WORLD_PARTS.map(([name, ms, label]) => [name, TILED_MS[name] ?? ms, label]) : WORLD_PARTS;
