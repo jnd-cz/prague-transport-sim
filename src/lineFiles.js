@@ -12,6 +12,27 @@ import { TrackGraph, checkGraph } from './trackGraph.js';
 import { RouteFile, lineRoutes } from './routeFile.js';
 import { applyCityLists } from './cityLists.js';
 import { checkLimits } from './edgeLimits.js';
+import { samples } from './edgeLists.js';
+
+// the city's per-edge files the track is drawn from (src/cityTracks.js), in the order loadLine reads them; main.js
+// asks for them at the start
+export const CITY_TRACK_FILES = ['heights', 'beds', 'styles', 'crosslevel', 'cant'];
+
+// data.cant and data.crossLevel (the shapes tools/cant.py and tools/cross_level.py write: every `step` m of the drawn
+// route, + = the left rail lower as the tram runs) from the city's edges along the routes' pieces; `cantBack` for the
+// other direction's route, which the line build gave none
+function routeLean(data, ca, cl) {
+  const n = (k) => Math.ceil(lengthOf(data[k]) / 2) + 1;
+  const read = (k, file, list) => {
+    const pieces = data.trackRoutes[k]?.pieces;
+    return pieces ? samples(pieces, list, file.step, n(k), 2, true).map((v) => Math.round(v ?? 0)) : null;
+  };
+  data.cant = { step: 2, unit: ca.unit, c: read('path', ca, ca.cant) };
+  const back = data.pathBack?.length > 1 ? read('pathBack', ca, ca.cant) : null;
+  data.cantBack = back && { step: 2, unit: ca.unit, c: back };
+  data.crossLevel = { step: 2, unit: cl.unit, path: read('path', cl, cl.crossLevel), pathBack: data.pathBack?.length > 1 ? read('pathBack', cl, cl.crossLevel) : null, from: 'city' };
+}
+const lengthOf = (L) => { let a = 0; for (let i = 1; i < (L?.length || 0); i++) a += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]); return a; };
 
 // load: the page's Loader (src/loading.js), its files asked for already; params: the page's address's
 export async function loadLine(load, lineId, params) {
@@ -43,16 +64,19 @@ export async function loadLine(load, lineId, params) {
     const graphJson = await g.json();
     data.trackGraph = new TrackGraph(graphJson);
     checkGraph(data, data.trackGraph);
-    // ?tracks=city: the tracks drawn from the city's edges and their heights, beds and styles, in place of the line
-    // file's own records (src/cityTracks.js, #715 stage D): the heights the city's ground tiles were built with
-    if (params.get('tracks') === 'city') {
-      const [h, bd, st, cl, ca] = await Promise.all(['heights', 'beds', 'styles', 'crosslevel', 'cant'].map(async (n) => {
+    // The tracks drawn from the city's edges and their heights, beds and styles, in place of the line file's own
+    // records (src/cityTracks.js, #715 stage D): the heights the city's ground tiles were built with. `?tracks=line`:
+    // the line file's own tracks, as before.
+    let lean = null;
+    if (params.get('tracks') !== 'line') {
+      const [h, bd, st, cl, ca] = await Promise.all(CITY_TRACK_FILES.map(async (n) => {
         const r = await load.get(`data/city.${n}.json`);
-        if (!r.ok) throw new Error(`line ${lineId}: no data/city.${n}.json (tools/rebuild.py), which ?tracks=city draws the track from`);
+        if (!r.ok) throw new Error(`line ${lineId}: no data/city.${n}.json (tools/rebuild.py), which the city's track is drawn from (?tracks=line: the line file's)`);
         return r.json();
       }));
       const own = data.tracks.length;
       data.tracks = cityTracks(graphJson, h, bd, st, data.tracks, cl, ca);
+      lean = { cl, ca };
       console.log(`line ${lineId}: the city's tracks: ${data.tracks.length} edges in the line's tiles (the line file's own: ${own})`);
     }
     // the routes the trams drive: the timetable's shapes' routes (data/city.routes.json, src/routeFile.js), along the
@@ -66,6 +90,10 @@ export async function loadLine(load, lineId, params) {
     if (!lm.ok) throw new Error(`line ${lineId}: no data/city.limits.json (tools/edge_limits.py), the speed limits along its track`);
     data.cityLimits = checkLimits(await lm.json(), data.trackGraph.build);
     for (const [k, r] of Object.entries(data.trackRoutes)) if (r.from !== 'routes') console.warn(`line ${lineId} ${k}: the line file's route, not the route file's: ${r.why}`);
+    // the tram leans as the rails drawn under it (#715): with the city's track, the route's cant and cross level are its
+    // edges' (data/city.cant.json, data/city.crosslevel.json) read along the route's pieces, not the line build's
+    // (tools/cant.py, tools/cross_level.py), which stood up to 9 cm of cross level off the rails on line 9
+    if (lean) routeLean(data, lean.ca, lean.cl);
     // what stands on the track: the city's placement read along the route (data/city.placement.json,
     // tools/city_placement.py; src/cityLists.js, #32), in place of the line file's lists; ?lists=line keeps the line's
     if (params.get('lists') !== 'line') {

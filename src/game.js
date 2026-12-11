@@ -126,7 +126,8 @@ export class Game {
     this.line = this.segments.filter((g) => g.from <= opts.startStop).pop().line; // starting at the change stop = new line
     this.onLineChange = null;
     this.backRoute = data.pathBack?.length > 1 ? new Route(data.pathBack) : null;
-    this.backRoute?.useBuilt(data.curvature.pathBack, data.curvature.unit, null, // (its radius from the build; it has no cant)
+    // (its radius from the build; its cant the city's edges' with the city's track, src/lineFiles.js routeLean, else none)
+    this.backRoute?.useBuilt(data.curvature.pathBack, data.curvature.unit, data.cantBack || null,
       data.crossLevel?.pathBack && { ...data.crossLevel, c: data.crossLevel.pathBack });
     this.backRoute && (this.backRoute.ground = route.ground);
     // the routes over the city's track graph (#32): our tram's place is on it, and what the graph holds along the route

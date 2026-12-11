@@ -35,7 +35,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `city_platforms.py` (-P -E): The city's tram platforms, and the timetable's stops bound to them (#715 step 4; · DEVELOPING.md › The city's steps
 - `city_points.py` (-P -E): The archive survey's points round every track of the city (#973): what tools/dtm_points.py fetches along one
 - `city_signs.py` (-P -E): The stop signs of the whole city (#715 step 4; docs/decisions/2026-12-01-world-and-service.md, d… · DEVELOPING.md › The city's steps
-- `city_stops_review.py` (-P -E): The city's stops with no platform, and the stop points no source settles, for review (#967): · DEVELOPING.md › Review mode
+- `city_stops_review.py` (-P -E): The city's stops with no platform, and the stop points no source settles, for review (#96… · DEVELOPING.md › The city's steps
 - `city_terrain.py` (-P -E): The whole city's terrain as one greedy mesh of IPR's 1 m raster, 10 cm at the track (#428, #27… · DEVELOPING.md › The city terrain
 - `city_tile.py` (-P -E): A tile's slice of the city in a line's shape (#715 step 4, stage C): what the ground build reads… · DEVELOPING.md › The city's steps
 - `city_tiles.py` (-P -E): The city's tiles (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §3): every 500 m til… · DEVELOPING.md › The city's steps
@@ -112,12 +112,12 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `ipr_track_scheme.py` (-P -E): What every track is laid in by IPR's network scheme (the track standar… · DATA.md › The track surfaces by IPR's network scheme
 - `junction_review.py` (-P -E): Which of OSM's road nodes are one junction, on the orthophoto (#16): the cards that calibrate tools/street_graph.py's
 - `junctions.py` (-P -E): The city's signalled junctions as their controllers read them (#33): per controller its signal groups and the
-- `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · DEVELOPING.md › Review mode
+- `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · DEVELOPING.md › The city's steps
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network, writte… · DEVELOPING.md › The single steps
 - `line_structures.py` (-P -E): The route's structures for the game (#480, #276 step 2): where it runs on a bridge, which s… · DEVELOPING.md › The single steps
 - `lint.js` (page): Dev tool: lints for the loaded line. Each check counts one kind of problem over the · DEVELOPING.md › Page checks and tests
 - `loop_rests.py` (-P -E): Where the city's timetable trams rest at the termini between their trips (#1161): data/city.rests.jso… · DEVELOPING.md › Review mode
-- `loop_tracks_review.py` (-P -E): The resting tracks of terminus loops for review (#1161; before it #715, #940): on which track… · DEVELOPING.md › Review mode
+- `loop_tracks_review.py` (-P -E): The resting tracks of terminus loops for review (#1161; before it #715, #940): on which… · DEVELOPING.md › The city's steps
 - `make_dist.py` (-I): Pack the playable static site into dist/tatra-t3-prague.zip (no build tools, caches or tests). · DEVELOPING.md › Deploy
 - `make_icons.py` (-P -E): The site's icons (#485): python -P -E tools/make_icons.py [--out DIR] · DEVELOPING.md › The site's icons
 - `menu_ui.py` (-I): The game menu's controls from a page test or a tool (#896): the menu is in tabs, and Playwright acts only on a
@@ -228,7 +228,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `wall_lines.py` (-P -E): Walls the survey has as lines, with the ground's level on either side (#697).
 - `wire.py` (-P -E): The contact wire's height over the rail heads, in the build: src/wire.js's rule as it stands, in Pytho… · DEVELOPING.md › The city's steps
 - `zps_decks.py` (-P -E): The survey's decks (areas of level 1 and up) checked against the structures that carry them, kept… · DEVELOPING.md › The city's steps
-- `zps_ground.py` (-P -E): The survey's ground-level areas against the lidar (#446): which of the two is wrong where they part. · DEVELOPING.md › Review mode
+- `zps_ground.py` (-P -E): The survey's ground-level areas against the lidar (#446): which of the two is wrong where they p… · DEVELOPING.md › The city's steps
 - `zps_inside.py` (-P -E): The inside of the survey's ground-level areas that have heights only on their outline, and the g… · DEVELOPING.md › The city's steps
 - `zps_jvf.py` (-P -E): DTM Praha's ZPS packages in JVF, read as the GeoPackage ones are (… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
 - `zps_layers.py` (-I): The survey's area layers (DTM ZPS OPL, by the type code that starts a layer's name) and what tools/dtm.py makes of
