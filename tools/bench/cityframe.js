@@ -143,6 +143,8 @@ export async function run({ frames = 600, seconds = null, warm = 120, pilot = fa
   }
   const gl = R.getContext(), med = median(own);
   return {
+    // (the vehicle drawn: ours, and since #1202 the timetable's trams too)
+    vehicle: A.model?.userData?.vehicle ?? null, kind: A.model?.userData?.kind ?? null,
     frames: own.length, drove: ms(A.ride.s - s0), speed: ms(A.tram.v), pilot: !!A.pilot, run: !!A.game.onRun,
     frameMedian: ms(median(gaps)), frameP95: ms(pct(gaps, 0.95)), fps: +(1000 / (mean(gaps) || 1)).toFixed(1),
     ownMean: ms(mean(own)), ownP90: ms(pct(own, 0.9)), ownP99: ms(pct(own, 0.99)), ownMax: ms(Math.max(...own)), parts: perFrame,

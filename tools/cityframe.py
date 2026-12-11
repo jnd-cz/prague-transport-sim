@@ -47,8 +47,10 @@ BENCH = "async (o) => { const b = await import('/tools/bench/cityframe.js'); ret
 PICK = "async (o) => { const b = await import('/tools/bench/cityframe.js'); return b.pickTrip(o.line, o.at); }"
 
 
-def measure(cases, frames=100000, seconds=60, warm=120, cpus=(1,), params="", headless=False, time="08:00", origin=FROM, size=(1280, 720)):
-    """A row per case and slowing. cases: "free" and/or ("run", line)."""
+def measure(cases, frames=100000, seconds=60, warm=120, cpus=(1,), params="", headless=False, time="08:00", origin=FROM, size=(1280, 720),
+            vehicle=None):
+    """A row per case and slowing. cases: "free" and/or ("run", line). vehicle: the menu's tram model (assets/vehicles.json
+    id), kept as the menu keeps it; since #1202 the timetable's trams wear it too. None: the menu's default."""
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}/?line=city"
@@ -64,6 +66,8 @@ def measure(cases, frames=100000, seconds=60, warm=120, cpus=(1,), params="", he
 
             def open_page(query):
                 page = browser.new_page(viewport={"width": size[0], "height": size[1]}, device_scale_factor=1)
+                if vehicle:  # (the menu's kept choice, src/menu.js STORE)
+                    page.add_init_script(f"localStorage.setItem('tram.settings', JSON.stringify({{ values: {{ optModel: {json.dumps(vehicle)} }} }}))")
                 errors = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(base + query + extra, timeout=300000)
@@ -74,7 +78,8 @@ def measure(cases, frames=100000, seconds=60, warm=120, cpus=(1,), params="", he
                 if case == "free":
                     name, query, pilot = "free ride, standing", f"&from={origin}&time={time}", False
                 else:
-                    page, _ = open_page(f"&time={time}")
+                    # (a ride in the address: without one the page opens its menu, no timetable's trams round it, #1202)
+                    page, _ = open_page(f"&from={origin}&time={time}")
                     trip = page.evaluate(PICK, {"line": case[1], "at": int(h) * 3600 + int(m) * 60})
                     page.close()
                     if not trip:
@@ -106,7 +111,7 @@ def table(rows):
         t = r.get("trams") or {}
         d, m = t.get("detail"), t.get("meshes")
         near = f"{t.get('near')}" + (f" ({d['2']} whole, {d['1']} without plates, {d['0']} bodies; {m['shown']} of {m['all']} meshes)" if d and not d["none"] else "")
-        lines.append(f"| {r['case']}{' ?' + r['params'] if r.get('params') else ''} | {r['cpu']:g} x | {r['frameMedian']} / {r['frameP95']} | {r['fps']} | "
+        lines.append(f"| {r['case']}{' ?' + r['params'] if r.get('params') else ''}{', ' + r['vehicle'] if r.get('vehicle') else ''} | {r['cpu']:g} x | {r['frameMedian']} / {r['frameP95']} | {r['fps']} | "
                      f"{r['ownMean']} / {r['ownP90']} / {r['ownP99']} / {r['ownMax']} | {r.get('gpuMs')} | {r['calls']} | {r['triangles']:,} | "
                      f"{r['nodes']:,} / {r['meshes']:,} / {r['shown']:,} | {near} | {r.get('tiles')} | {r['drove']} |")
     return "\n".join(lines)
@@ -142,6 +147,7 @@ def main():
     ap.add_argument("--cpu", default="1", help="how many times the page's processor is slowed, e.g. 1,4")
     ap.add_argument("--params", default="", help="added to the page's address, e.g. gfx=noaa or trams=0")
     ap.add_argument("--headless", action="store_true", help="headless, on the GPU where there is one: checks the bench runs")
+    ap.add_argument("--vehicle", default=None, help="the tram model, e.g. t3simple (the built-in car) or t3h; default the menu's")
     ap.add_argument("--json", default="", help="write the rows here")
     args = ap.parse_args()
     missing = [f for f in NEEDS if not os.path.exists(os.path.join(ROOT, "data", f))]
@@ -151,7 +157,7 @@ def main():
     faulthandler.dump_traceback_later(1800, exit=True)  # page.evaluate has no time limit
     sys.stdout.reconfigure(encoding="utf-8")  # (stops' names; -E ignores PYTHONIOENCODING)
     rows = measure(cases, args.frames, args.seconds, cpus=[float(c) for c in args.cpu.split(",") if c], params=args.params, headless=args.headless,
-                   time=args.time, origin=args.origin)
+                   time=args.time, origin=args.origin, vehicle=args.vehicle)
     faulthandler.cancel_dump_traceback_later()
     if args.json:
         os.makedirs(os.path.dirname(os.path.abspath(args.json)), exist_ok=True)
