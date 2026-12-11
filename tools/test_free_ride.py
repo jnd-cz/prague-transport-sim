@@ -342,7 +342,7 @@ def main():
             o = r.get(name)
             if o:
                 check(o["held"] == o["drawn"], f"{name}: the tiles with objects held {o['held']}, drawn {o['drawn']}")
-                check(not o["held"] or (o["meshes"] > 0 and set(o["parts"]) <= {"buildings", "trees", "rail", "furniture", "catenary", "zebras", "tunnels", "decks"}), f"{name}: {o['meshes']} meshes of {o['parts']}")
+                check(not o["held"] or (o["meshes"] > 0 and set(o["parts"]) <= {"buildings", "trees", "rail", "furniture", "catenary", "zebras", "tunnels", "decks", "platforms"}), f"{name}: {o['meshes']} meshes of {o['parts']}")
         o0 = r.get("objects0")
         if o0 and o0["overhead"]:
             # (the overhead line over the tiles' tracks: the contact wire, the spans of the supports the build stood, their poles)
