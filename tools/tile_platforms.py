@@ -107,8 +107,8 @@ def build(stops, net, rail_of, ground, other_tracks, T, E0, N0):
         if rail is None:
             counts["no heights"] += 1
             continue
-        tops, kerbs, left = strip(lambda m: net.at(e0, m), lambda m: net.heading(e0, m), rail, st["dir"], m0, m1, inner, outer,
-                                  ground, lambda pts: other_tracks(e0, pts) >= CLEAR)
+        tops, kerbs, left = strip(lambda m, e=e0: net.at(e, m), lambda m, e=e0: net.heading(e, m), rail, st["dir"], m0, m1, inner, outer,
+                                  ground, lambda pts, e=e0: other_tracks(e, pts) >= CLEAR)
         counts["left out, m"] += left
         if not tops:
             continue
