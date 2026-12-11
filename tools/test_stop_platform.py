@@ -76,8 +76,23 @@ class Rules(unittest.TestCase):
 
     def test_the_page_draws_a_platform_the_survey_does_not(self):
         t = things(Bands([]))
-        self.assertEqual((t["surveyed"], t["standIn"], t["strip"]), (False, False, (60.0, 100.0, 1.5, 4.5)))
-        self.assertEqual(t["band"], [1.5, 4.5])
+        self.assertEqual((t["surveyed"], t["standIn"], t["strip"]), (False, False, (60.0, 100.0, 1.5, 4.1)))
+        # (OSM's rectangle, 4.5 m out here, gives only the ends along the track: the edge is the standard strip's,
+        # maintainer, #1058, 2026-12-11)
+        self.assertEqual((t["inner"], t["outer"], t["band"]), (1.5, 4.1, [1.5, 4.1]))
+
+    def test_the_survey_draws_a_platform_read_along_it(self):
+        class Holed(Bands):   # (a shelter's roof cuts the survey's area at the platform's middle, 76-84 m)
+            def class_at(self, x, y):
+                return None if 76 <= x <= 84 and 2.0 <= -y < 3.6 else super().class_at(x, y)
+        t = things(Holed([(1.4, 4.2, "sidewalk")]))
+        self.assertEqual((t["surveyed"], t["strip"]), (True, None))
+        # (OSM's rectangle wider than the survey's platform: its middle, 4.5 m out, lies past it)
+        t = things(Bands([(1.4, 3.6, "platform")], rest="green"), plat={**P, "far": 4.5})
+        self.assertEqual((t["surveyed"], t["strip"]), (True, None))
+        t = things(Bands([(1.3, 3.0, "paved")]))                  # paving along the track is the platform (Perunova B)
+        self.assertEqual((t["surveyed"], t["outer"], t["strip"]), (True, 3.0, None))
+        self.assertEqual(things(Bands([(1.3, 5.0, "cycle")]))["surveyed"], False)
 
     def test_the_maintainers_word_on_a_platform_the_survey_does_not_draw(self):
         self.assertIsNone(things(Bands([]), said="ground")["strip"])               # the ground is the platform

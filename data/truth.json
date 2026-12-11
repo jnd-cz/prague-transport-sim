@@ -18958,6 +18958,204 @@
  },
  "stopPlatforms": {
   "note": "What stands at a stop whose platform OSM draws and the survey does not, as the maintainer said in the review (tools/city_stops_review.py, #1058), by the timetable's stop ID; tools/city_placement.py reads it (tools/stop_platform.py). `kind`: platform (raised, where OSM draws it: the build lays its strip), ground (no platform of its own: the sidewalk or paving beside the track is the platform, no strip), street (boarding from the road across a lane: a Vienna-type stop, stopTypes). `way`: OSM's platform; `survey`: what the survey had there.",
-  "stops": []
+  "stops": [
+   {
+    "id": "U2731Z1P",
+    "stop": "Hodkovičky",
+    "code": "A",
+    "kind": "platform",
+    "way": 1446889727,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U2731Z2P",
+    "stop": "Hodkovičky",
+    "code": "B",
+    "kind": "platform",
+    "way": 1446889725,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U75Z2P",
+    "stop": "Kolbenova",
+    "code": "B",
+    "kind": "platform",
+    "way": 142956259,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U473Z2P",
+    "stop": "Kubánské náměstí",
+    "code": "B",
+    "kind": "platform",
+    "way": 150454674,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U319Z2P",
+    "stop": "Laurová",
+    "code": "B",
+    "kind": "ground",
+    "way": 152460955,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): no platform of its own: the sidewalk or paving beside the track is the platform"
+   },
+   {
+    "id": "U337Z1P",
+    "stop": "Lihovar",
+    "code": "A",
+    "kind": "platform",
+    "way": 1019205189,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U350Z1P",
+    "stop": "Lotyšská",
+    "code": "A",
+    "kind": "platform",
+    "way": 153528613,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U360Z1P",
+    "stop": "Malostranská",
+    "code": "A",
+    "kind": "platform",
+    "way": 182657198,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U385Z12P",
+    "stop": "Pankrác",
+    "code": "B",
+    "kind": "platform",
+    "way": 1421095465,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U540Z2P",
+    "stop": "Perunova",
+    "code": "B",
+    "kind": "platform",
+    "way": 1058510928,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U560Z2P",
+    "stop": "Pod Karlovem",
+    "code": "B",
+    "kind": "platform",
+    "way": 150465510,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U531Z2P",
+    "stop": "Pohořelec",
+    "code": "B",
+    "kind": "platform",
+    "way": 635693729,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U598Z2P",
+    "stop": "Pražský hrad",
+    "code": "B",
+    "kind": "platform",
+    "way": 31719826,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U605Z1P",
+    "stop": "Průběžná",
+    "code": "A",
+    "kind": "platform",
+    "way": 142246004,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U605Z2P",
+    "stop": "Průběžná",
+    "code": "B",
+    "kind": "platform",
+    "way": 142246005,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U614Z2P",
+    "stop": "Přístaviště",
+    "code": "B",
+    "kind": "platform",
+    "way": 141951078,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U618Z3P",
+    "stop": "Radošovická",
+    "code": "C",
+    "kind": "platform",
+    "way": 919063906,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U703Z8P",
+    "stop": "Staroměstská",
+    "code": "",
+    "kind": "ground",
+    "survey": "water under the bridge at level 0; the stop stands on the bridge",
+    "source": "maintainer, PR #1221, 2026-12-11: a temporary stop, a stop sign on the bridge's existing sidewalk, no platform of its own; it goes with a timetable update"
+   },
+   {
+    "id": "U144Z5P",
+    "stop": "Starý Hloubětín",
+    "code": "F",
+    "kind": "platform",
+    "way": 153528618,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U612Z1P",
+    "stop": "Sídliště Řepy",
+    "code": "A",
+    "kind": "platform",
+    "way": 155559885,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U532Z2P",
+    "stop": "Výstaviště",
+    "code": "B",
+    "kind": "platform",
+    "way": 150013564,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   },
+   {
+    "id": "U844Z2P",
+    "stop": "Větrník",
+    "code": "B",
+    "kind": "platform",
+    "way": 122836279,
+    "survey": "no platform, island or sidewalk at the platform's middle",
+    "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   }
+  ]
  }
 }

@@ -51,7 +51,8 @@ const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
 const ROAD = new Set(['road', 'parking']); // (the survey's classes a carriageway has: src/trees.js onRoad)
 const REACH_KEEP = 250; // m past the reach a tile's objects are kept (src/groundFile.js WINDOW_KEEP)
 const KEEP = typeof location !== 'undefined' && /[?&](keepgeo|bot)\b/.test(location.search); // (the checks' marks)
-const LAYERS = ['buildings', 'trees', 'tracks', 'features', 'zebras', 'tunnels', 'decks']; // (the sections of a tile's objects file that _load reads)
+const LAYERS = ['buildings', 'trees', 'tracks', 'features', 'zebras', 'tunnels', 'decks', 'platforms']; // (the sections of a tile's objects file that _load reads)
+const PLATFORM_TOP = 0xa7a197, PLATFORM_KERB = 0x8e8a82; // (a strip's top and its kerb faces: src/platforms.js)
 const CROWN = 2.6;        // m: a crown's radius at scale 1 (src/trees.js)
 const ROOF_FLAT = new THREE.Color('#77736d');
 
@@ -176,12 +177,14 @@ export class TileObjects {
     this.feats = new Map(); // key -> the held tile's feature records (src/features.js), for the dev overlay (src/cityOverlay.js)
     this.busy = new Set();
     this.failed = new Map(); // key -> when to ask again (ms)
-    this.fetched = { tiles: 0, files: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, decks: 0, spans: 0, poles: 0, ms: 0 };
+    this.fetched = { tiles: 0, files: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, decks: 0, platforms: 0, spans: 0, poles: 0, ms: 0 };
     // (a tunnel's vault and floor, and its portals' stone: src/structures.js buildRockTunnels' two)
     this.tunnelIn = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.tunnelOut = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wet: wetFactor('#8b8475', '#6b6559'), snow: GROUND_SNOW });
     // (the survey's decks: a bridge's carriageway, sidewalks and slab, tools/tile_decks.py; src/groundDraw.js buildDtm's)
     this.deckMat = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wet: 0.8, snow: GROUND_SNOW });
+    // (the stops' platforms the survey does not draw: src/platforms.js platformMesh's, tools/tile_platforms.py)
+    this.platformMat = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wet: 0.8, snow: GROUND_SNOW });
     // (the zebras' paint: src/streets.js buildZebras' own)
     this.paint = weatherize(new THREE.MeshLambertMaterial({ color: 0xe9e9e4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       { wet: wetFactor('#e9e9e4', '#c9cbcc'), snow: STREET_SNOW, slush: true });
@@ -309,7 +312,7 @@ export class TileObjects {
   async _load(key) {
     const t = this.at.get(key), out = [];
     const file = await this._file(t);
-    const [b, tr, rails, ft, zb, tn, dk] = LAYERS.map((layer) => (this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? file.layer(layer) : null));
+    const [b, tr, rails, ft, zb, tn, dk, pf] = LAYERS.map((layer) => (this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? file.layer(layer) : null));
     // (the furniture's models come with the first tile that has any)
     const placed = ft ? await this._features(ft.header) : [];
     const feats = ft ? new Features(ft.header) : null;
@@ -329,6 +332,7 @@ export class TileObjects {
     if (zb) out.push(...this._zebras(zb));
     if (tn) out.push(...this._tunnels(tn));
     if (dk) out.push(...this._tunnels(dk, 'decks'));
+    if (pf) out.push(...this._platforms(pf));
     if (b) out.push(...this._buildings(b));
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);
@@ -412,6 +416,31 @@ export class TileObjects {
     m.matrixAutoUpdate = false;
     Object.assign(m.userData, { part: 'zebras', own: true });
     this.fetched.zebras += n;
+    return [m];
+  }
+
+  // a tile's platform strips (tools/tile_platforms.py, #1058): triangles' corners x, y, z from the tile's origin, the
+  // tops' first (`runs`), then the kerbs' faces; a platform to the checks (tools/lint.js), as a line's own strip was
+  _platforms({ header, at, end, buf }) {
+    const A = new Float32Array(buf, at, (end - at) >> 2), [nt, nk] = header.runs, n = nt + nk, [ox, oy, oz] = header.o;
+    if (!n) return [];
+    const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), top = new THREE.Color(PLATFORM_TOP), kerb = new THREE.Color(PLATFORM_KERB);
+    for (let i = 0; i < n; i++) {
+      pos[i * 3] = A[i * 3]; pos[i * 3 + 1] = A[i * 3 + 2]; pos[i * 3 + 2] = -A[i * 3 + 1];
+      const c = i < nt ? top : kerb;
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, this.platformMat);
+    m.position.set(ox, oz, -oy);
+    m.updateMatrix();
+    m.matrixAutoUpdate = false;
+    Object.assign(m.userData, { part: 'platforms', own: true, surface: 'platform' });
+    this.fetched.platforms += header.strips;
     return [m];
   }
 
