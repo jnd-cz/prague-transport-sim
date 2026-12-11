@@ -141,6 +141,11 @@ class NoteTest(unittest.TestCase):
         row(r"^Intel\(R\) HD Graphics ~ 20 cores 2027x1267\s+Firefox\s+reference\s+alpha-6\s+1\s+43\s")
         row(r"^Adreno \(TM\) 650 ~ 8 cores 832x384\s+Firefox\s+reference\s+alpha-6\s+2\s+40\s")
         row(r"^Android\s+Firefox\s+perf 22\s+\?\s+1\s+31\s+40%\s+12%\s+-\s+-\s+-\s+-$")
+        # (a run that names its frame's parts gets them on a line under its row, the costliest first, #1225)
+        named = {**ref(20, 9, 3), "parts": {"game": {"ms": 9.1, "p90": 12.4, "max": 40}, "draw": {"ms": 6.2, "p90": 8, "max": 30},
+                                           "other": {"ms": 0.4}}}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": named})])
+        self.assertEqual(rows[2], "    parts ms (p90): game 9.1 (12.4) · draw 6.2 (8) · other 0.4", "\n".join(rows))
 
 
 def note(n, kind="driving", text="a bump", **more):

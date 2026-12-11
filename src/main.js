@@ -28,7 +28,7 @@ import { Inspect } from './inspect.js';
 import { Review, parseAt } from './review.js';
 import { CITY, startCity } from './cityMain.js';
 import { Reporter, canvasShot, place, noteError, failNote, addFacts } from './report.js';
-import { PerfLog, machine } from './perf.js';
+import { PerfLog, machine, frameParts as P } from './perf.js';
 import { PerfTest, PerfOverlay, offerPerf, REF_LINE } from './perfTest.js';
 import { GFX, setting, setSetting } from './gfx.js';
 import { AutoScale } from './autoscale.js';
@@ -920,12 +920,18 @@ window.inspect = inspect; // (the console and tools/test_free_camera.py, as wind
 function drawWorld() {
   // (a review page's section is drawn through its own side camera, without the landmarks: src/reviewView.js, #1020)
   const ortho = review?.views.ortho;
-  if (!landmarks || ortho) { renderer.render(scene, ortho || camera); return; }
-  landmarks.render(renderer, scene, camera);
-  const bg = scene.background;
-  scene.background = null;
-  renderer.autoClearColor = false;
-  try { renderer.render(scene, camera); } finally { renderer.autoClearColor = true; scene.background = bg; }
+  if (ortho) { renderer.render(scene, ortho); return; }
+  // (the scene's matrices updated here, as the render would at its start, to name their time apart: #1225)
+  P.begin('matrices'); scene.updateMatrixWorld(); P.end();
+  scene.matrixWorldAutoUpdate = false;
+  try {
+    if (!landmarks) { renderer.render(scene, camera); return; }
+    P.begin('landmarks'); landmarks.render(renderer, scene, camera); P.end();
+    const bg = scene.background;
+    scene.background = null;
+    renderer.autoClearColor = false;
+    try { renderer.render(scene, camera); } finally { renderer.autoClearColor = true; scene.background = bg; }
+  } finally { scene.matrixWorldAutoUpdate = true; }
 }
 
 let last = performance.now(), hudTimer = 0, lastDraw = 0;
@@ -975,6 +981,7 @@ function frame(now) {
   // (the page's own time in this frame, and of it the game's steps and the draws' calls, for the frame log: src/perf.js)
   const began = performance.now();
   let logged = null, simMs = 0, drawMs = 0;
+  P.drop(); // (the frame's named parts, src/perf.js FrameParts: #1225)
   if (rescale) { const turn = rescale; rescale = null; turn(); }
   const span = Math.max(0, Math.min(SPAN_MAX, (now - last) / 1000));
   const dt = Math.min(STEP_MAX, span); // (the camera, weather, sound and HUD: one step a frame)
@@ -997,31 +1004,31 @@ function frame(now) {
       sWas = tram.s;
       controls.hold(h);
       if (!game.paused && !game.finished) simmed += h;
-      step = run.stepGame(h, input, pilot);
+      P.begin('game'); step = run.stepGame(h, input, pilot); P.end();
       // (the traffic steps with the tram, as in the checks; posed for drawing on the frame's last two steps, the
       // last of which outside inspect mode runs after the camera has moved, below)
       if (inspect.active || !lastStep) {
-        run.stepTraffic(step, camera, inspect.active ? lastStep : drawn);
+        P.begin('traffic'); run.stepTraffic(step, camera, inspect.active ? lastStep : drawn); P.end();
         if (!inspect.active && drawn) recordStep(step.go);
       }
     });
     simMs = performance.now() - stepsFrom;
     controls.leverClicks();
-    run.gameView.syncCrowd();
-    updateCamera(dt, now / 1000);
+    P.begin('crowd'); run.gameView.syncCrowd(); P.end();
+    P.begin('camera'); updateCamera(dt, now / 1000); P.end();
     if (inspect.active) inspect.update(dt);
-    weather.update(dt, now / 1000);
+    P.begin('weather'); weather.update(dt, now / 1000); P.end();
     if (!inspect.active && step) {
       const from = performance.now();
-      run.stepTraffic(step, camera);
+      P.begin('traffic'); run.stepTraffic(step, camera); P.end();
       recordStep(step.go);
       simMs += performance.now() - from;
     }
     // The shift may have finished during game.update().
     if (game.finished) audio.setActive(false, !inMenu && !game.paused && !(inspect.active && inspect.paused));
-    audio.update(tram, game.currentLimit, dt);
+    P.begin('sound'); audio.update(tram, game.currentLimit, dt); P.end();
     hudTimer -= dt;
-    if (hudTimer <= 0 && !inMenu) { hudTimer = 1 / 30; hud.update(game, game.opts); }
+    if (hudTimer <= 0 && !inMenu) { hudTimer = 1 / 30; P.begin('desk'); hud.update(game, game.opts); P.end(); }
     $('action').style.visibility = inMenu ? 'hidden' : '';
     document.body.classList.toggle('shift', !inMenu && !game.finished);
     $('pausePanel').classList.toggle('show', game.paused && !game.finished && !inMenu);
@@ -1032,9 +1039,9 @@ function frame(now) {
     }
   }
   if (review) review.update(dt);
-  if (world) groundTiles.tick(now, camera, route, previewS ?? tram.s, scene.fog.far);
+  P.begin('tiles'); if (world) groundTiles.tick(now, camera, route, previewS ?? tram.s, scene.fog.far); P.end();
   // (what stands on the tiles to the fog's end round the camera, as the line's own world stood)
-  objects?.tick(now, [camera.position.x, -camera.position.z], scene.fog.far);
+  P.begin('objects'); objects?.tick(now, [camera.position.x, -camera.position.z], scene.fog.far); P.end();
   // (headless, once a second: every frame, the city drawn in software WebGL took most of a check's CPU,
   // about 9 cores for one page; nothing the checks read depends on drawing, #104)
   const lazy = idle();
@@ -1047,9 +1054,11 @@ function frame(now) {
     // animated too, and its cars are the near model, with their indicators and brake lamps: src/people.js, src/cars.js)
     const mirrorCam = game && mirrorShown() ? (poseOurMirror(mirror.camera), mirror.camera) : null;
     // (our set's passengers where its model shows them: its manifest's `passengers`, docs/vehicles.md)
+    P.begin('people');
     if (people && game) people.sync(camera, run.trafficView, run.gameView, mirrorCam,
       paxView.sync(game, tramModel, run.gameView, !!pickVehicle(tramModel.userData.vehicle)?.passengers));
-    if (cars && game) cars.sync(camera, run.trafficView, run.gameView, mirrorCam);
+    P.end();
+    P.begin('cars'); if (cars && game) cars.sync(camera, run.trafficView, run.gameView, mirrorCam); P.end();
     if (debugOverlay.on) debugOverlay.update(game, traffic); // (what holds each standing car, #560)
     // (window.headlessDraw false: what a draw does for the checks, the world matrices the lints read, without its
     // pixels; the software draw took 5-12 cores of a page once a second, #411)
@@ -1058,10 +1067,12 @@ function frame(now) {
       const timing = perfTest.timing();
       // (a refill redraws the mirror's cached picture too: paused at a shift's start it kept the first frame's, without
       // the trees then around the cab)
+      P.begin('near');
       if (world?.userData.near?.update(camera, renderer.domElement.height, scene.fog.far) && window.mirror) window.mirror.last = null;
+      P.end();
       if (timing) timing.begin();
       const from = performance.now();
-      drawWorld();
+      P.begin('draw'); drawWorld(); P.end();
       // (a performance test's stretch of draws waited for, counted from the draw's first call)
       perfTest.drawn(from);
       drawMs = performance.now() - from;
@@ -1082,11 +1093,11 @@ function frame(now) {
   // Present the cached picture even on idle redraws; only active driving refreshes its texture.
   if (draw && mirrorShown()) {
     const from = performance.now();
-    mirror.draw(now, !lazy, poseOurMirror, tramModel);
+    P.begin('mirror'); mirror.draw(now, !lazy, poseOurMirror, tramModel); P.end();
     drawMs += performance.now() - from;
   }
   between.back();
-  if (logged) logged.spent(performance.now() - began, simMs, drawMs);
+  if (logged) logged.spent(performance.now() - began, simMs, drawMs, P);
 }
 
 // Right-hand rear-view mirror (by the front door): a small camera outside the cab looking back
