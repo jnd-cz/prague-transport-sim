@@ -640,6 +640,31 @@ come from it; `tools/feedback.py --perf` shows each):
   a second and the windows at 39.9 (640 x 360) and 39.8 (1280 x 720). A display's rate caps both: a machine
   already at it shows nothing here.
 
+**On the city's page** (`?line=city`, which has no performance test of its own yet): `tools/cityframe.py`
+(`tools/bench/cityframe.js`; through `tools/heavy.py --expect 8m`) measures a free ride standing at a platform among
+the timetable's trams and a run driven by the autopilot from its first stop, vsync off, and splits the page's own
+time a frame into its parts: the simulation's steps (ours, the timetable's trams, the junctions), the trams' poses,
+the tiles' ticks, the scene's matrices, the main draw, the mirror's; with the slowest frames and what they spent.
+`--cpu 1,4` slows the page's processor (Chromium's throttle): a slowed page runs more steps of the simulation in a
+frame, as a weak machine does, so the steps' share grows with it. The throttle's rate is nominal: at 4 the draws'
+calls take 9 to 12 times as long here (the line game's reference minute: 4.5 → 41.2 ms a frame), where the N100's
+took 4 to 6 times this PC's, so rate 4 is a machine weaker than the N100 and the numbers compare a change, not a
+machine. Arc A770 PC, 1280 x 720, 2026-12-11, at rate 4, two runs each of main (52d77f83) and #705's branch back
+to back:
+
+| | free ride at Palackého náměstí, 8:00 (27 trams near) | run, line 17 from its first stop (8 near) |
+|---|---|---|
+| own time a frame | 46.1-54.0 → 39.6-40.2 ms | 10.9-13.6 → 7.2-7.6 ms |
+| of it the timetable's trams' step | 28.1-34.0 → 25.7-26.7 | 1.1-1.4 → 0.7 |
+| the main draw | 8.0-8.9 → 5.2 | 4.7-5.6 → 2.7-2.8 |
+| the mirror's draw | 3.6-4.0 → 2.1 | 2.1-2.8 → 1.3 |
+| draw calls | 380 → 294 | 252 → 197 |
+
+The branch's two changes: a built-in set's small parts go by their size on screen (`src/t3simple.js` `detailSimple`:
+of the 27 trams' 594 meshes 142 stay shown), and the mirror draws in every other frame where the frames come
+slower than its 30 Hz (`src/mirror.js`). What is left is the trams' step (`src/cityTrams.js`): its right-of-way look,
+four times a second, takes about 26 ms at full speed with 27 trams near, 73 % of the step.
+
 ### What the fragments cost
 
 **What the fragments cost** (#705): a weak GPU is short of fragments, not of triangles or draw calls (the testers'

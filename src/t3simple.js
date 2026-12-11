@@ -900,6 +900,23 @@ export function poseSimple(model, { collector, braking, signals, highBeam } = {}
   });
 }
 
+// A set's small parts by their size on screen (#705; the rule of src/nearbatch.js, the maintainer's of #610: a thing
+// goes when it would stand under DETAIL_PX pixels). `pxPerM`: the pixels a metre takes at the set's distance. Under
+// it the plates, the cards, the fleet numbers and the couplers (0.3 m) go first, then the running gear, the collector
+// and the lamps (0.7 m); the body and its parts stay. A two-car set draws 21 meshes whole, 12 and 4 without them:
+// the city's page has every tram of the timetable within 800 m in its scene, 27 of them at Palackého náměstí at
+// 8:00, whose 228 draw calls were 63 % of the frame's.
+const DETAIL_PX = 1.5, DETAIL = { plate: 0.3, display: 0.3, fleet: 0.3, couplers: 0.3, lamps: 0.7, bogies: 0.7, wheels: 0.7, pantograph: 0.7 };
+export function detailSimple(model, pxPerM) {
+  const u = model.userData, level = pxPerM * 0.3 >= DETAIL_PX ? 2 : pxPerM * 0.7 >= DETAIL_PX ? 1 : 0;
+  if (u.detail === level) return;
+  u.detail = level;
+  for (const car of u.cars) for (const o of car.children) {
+    const size = DETAIL[o.name];
+    if (size) o.visible = pxPerM * size >= DETAIL_PX;
+  }
+}
+
 // A set of `cars` built-in T3s in `root` (src/models.js makeT3): `mats` holds the plates' materials
 // (route box, mirror plate, rear plate, destination and run cards), which setConsistLine swaps; `variant`
 // 'T3', 'T3SUCS' or 'T3M' (its manifest's fleet types, assets/t3simple/vehicle.json), `fleet` the cars' numbers; the

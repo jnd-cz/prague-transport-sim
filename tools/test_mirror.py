@@ -80,6 +80,16 @@ class MirrorTests(unittest.TestCase):
         self.assertEqual(r['updates'],3)
         self.assertEqual(r['presents'],8)
 
+    def test_frames_slower_than_30_hz_capture_in_every_other_frame(self):
+        # (#705: a slow machine drew the mirror's picture in every frame, a second walk of the scene)
+        r = self.page.evaluate('''() => [20,25,30].map(hz => {
+          const f=fixture(); for(let i=0;i<hz*3;i++) f.draw(i*1000/hz);
+          return {hz,...f.mirror.stats};
+        })''')
+        for row in r:
+            self.assertEqual(row['updates'],-(-row['hz']*3//2),row)
+            self.assertEqual(row['presents'],row['hz']*3)
+
     def test_hidden_frame_is_not_drawn_and_resizing_fills_new_target_before_presenting(self):
         r = self.page.evaluate('''() => {
           const f=fixture(); f.setBox({width:0,height:0}); f.draw(0);
