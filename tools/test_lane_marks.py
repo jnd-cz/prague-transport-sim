@@ -131,7 +131,7 @@ class Tiles(unittest.TestCase):
             with open(os.path.join(d, "raw", "provenance.json"), encoding="utf-8") as f:
                 rec = json.load(f)
         fl = rec["flights"]["leafoff"]
-        self.assertIn("5.3.2025", fl["taken, as the service's description has it"])
+        self.assertIn("7.–8. 4. 2026", fl["taken, in IPR's words"])
         self.assertEqual((fl["tiles"], fl["bytes"], len(fl["fetched"])), (1, 6, 2))
         self.assertIn("CC BY 4.0", rec["licence"])
 

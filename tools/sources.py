@@ -79,10 +79,10 @@ SOURCES = {
     "walls": Source("IPR Praha retaining walls", "geoportal", f"Retaining walls: {IPR}", "fetched 2026-11-06", "fetched"),
     "trees": Source("IPR Praha tree register and tree rows", "geoportal", f"Trees: {IPR}", "fetched 2026-11-06", "fetched"),
     "ortho": Source("IPR Praha orthophoto, leaf-off", "ortho", f"Orthophoto: {IPR}", "flight 2026", "capture"),
-    # (the same ImageServer, whose own description says the flight's days were 5, 8, 9 and 10 March 2025, read
-    # 2026-12-11: which of the two dates holds is asked in PR #1223; the tiles' record keeps the service's words)
+    # (the ImageServer's own description names the March 2025 flight; its sheets are the 2026 one's, 7 and 8 April
+    # 2026 at 7 cm: tools/lane_marks.py's docstring has the measure)
     "ortho-tiles": Source("IPR Praha orthophoto, leaf-off: the tiles under the streets tools/lane_marks.py read", "ortho-tiles",
-                          f"Orthophoto: {IPR}", "flown 5, 8, 9 and 10 March 2025 (the service's description); fetched 2026-12",
+                          f"Orthophoto: {IPR}", "flown 7 and 8 April 2026, 7 cm a pixel; fetched 2026-12",
                           "capture"),
     # what each track is laid in, read off a published drawing: the class per stretch is kept, not the drawing (#1112)
     "ipr-scheme": Source("IPR Praha, Standardy tramvajových tratí: the network scheme of track surfaces (pp. 18-19)", "reference",
@@ -95,7 +95,7 @@ SOURCES = {
     # the paint: lane lines read off the orthophoto, the reading kept and not the photo (tools/lane_marks.py, #556)
     "paint": Source("painted lines along the streets, read from IPR Praha's leaf-off orthophoto (tools/lane_marks.py)",
                     "lane-marks", f"Road paint (orthophoto): {IPR}",
-                    "flown 5, 8, 9 and 10 March 2025 (the service's description); read 2026-12", "capture"),
+                    "flown 7 and 8 April 2026, 7 cm a pixel; read 2026-12", "capture"),
     # open data
     "osm": Source("OpenStreetMap, Geofabrik extract", "osm", "Map data: © OpenStreetMap contributors (ODbL)", "@osm", "state"),
     "gtfs": Source("PID GTFS timetable", "gtfs", "Timetable: PID GTFS, data.pid.cz (CC BY 4.0)", "@gtfs", "state"),

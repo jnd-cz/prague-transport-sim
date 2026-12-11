@@ -139,7 +139,7 @@ SOURCES = [
     {"name": "ortho-tiles", "globs": ["raw/ortho-tiles/*/*.jpg", "raw/ortho-tiles/provenance.json"],
      "source": "IPR Praha's orthophoto under the streets tools/lane_marks.py read (#556): tiles of 100 m of the city frame "
                "at 0.05 m a pixel, as the ImageServer sent them (ort/mimovegetacni_letecke_snimkovani: the leaf-off "
-               "flight of 5, 8, 9 and 10 March 2025 by the service's own description; it states no day per sheet). "
+               "flight of 7 and 8 April 2026 at 7 cm, by IPR's archive layer of 2026; no day per sheet is stated). "
                "Kept in the store on the maintainer's word (2026-12-11), never in the repository; the service, the "
                "flight's days, the days fetched and the counts in raw/ortho-tiles/provenance.json",
      "licence": "CC BY 4.0, datový podklad © IPR Praha",

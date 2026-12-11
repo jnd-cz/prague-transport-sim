@@ -20,8 +20,11 @@ read from raw/ortho-tiles/<flight>/ where the snapshot has it, else from the mac
 kept in the data store with when they were taken (the maintainer, 2026-12-11: "fetched ortophotos can be saved on the
 storage server, noting when were they taken"): --to-raw links the planned streets' cached tiles into
 raw/ortho-tiles/<flight>/ and writes raw/ortho-tiles/provenance.json (the service, its own words on the flight's days,
-each tile's day fetched, the licence), for the holder of `rebuild` to publish. The service states the flight's days for
-the whole mosaic (5, 8, 9 and 10 March 2025) and none per sheet: its catalogue has no date field. This tool's reading
+each tile's day fetched, the licence), for the holder of `rebuild` to publish. The flight is that of 7 and 8 April 2026 at
+7 cm a pixel, by IPR's archive of orthophotos (ort/ortofotomapa_archiv, layer "Ortofotomapa 2026 mimovegetační"): the
+ImageServer's own description still names the March 2025 flight, but its sheets are the 2026 layer's (measured
+2026-12-11 on three patches of 80 m: a mean grey difference of 1.5 to 1.7 to the 2026 layer, 22 to 37 to the 2025
+one). No day per sheet is stated: the catalogue has no date field. This tool's reading
 is raw/lane-marks/ (its own snapshot source), so that a build needs no photo. --no-fetch reads the tiles held only.
 
 **The reading**, at every station of tools/carriageway.py's (its `stations`: the same places) with a road cell of the
@@ -73,13 +76,15 @@ RAW_TILES = os.path.join(ROOT, "raw", "ortho-tiles")
 ISSUE = 556
 FLIGHTS = {
     "leafoff": ("https://gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/ImageServer",
-                "IPR Praha, leaf-off orthophoto, 0.05 m a pixel (the service's description: flown 5, 8, 9 and 10 March 2025)"),
+                "IPR Praha, leaf-off orthophoto, flown 7 and 8 April 2026 at 7 cm a pixel (IPR's archive layer of 2026, which the "
+                "service's sheets are), asked at 0.05 m"),
     "summer": ("https://gs-pub.praha.eu/imgs/rest/services/ort/letecke_snimkovani/ImageServer",
                "IPR Praha, orthophoto, 0.1 m a pixel (the service's description: flown 8 June 2024)"),
 }
-# (the services' descriptions as read 2026-12-11: what states when the photos were taken; no date per sheet)
-FLIGHT_WORDS = {"leafoff": "Barevná mimovegetační ortofotomapa Prahy. Rozlišení je 5 cm/px  Datumy snímkování: 5.3.2025, 8.3.2025, "
-                           "9.3.2025 a 10.3.2025.",
+# (what IPR states of when the photos were taken, read 2026-12-11; no date per sheet)
+FLIGHT_WORDS = {"leafoff": "ort/ortofotomapa_archiv, Ortofotomapa 2026 mimovegetační: Barevná mimovegetační ortofotomapa Prahy. "
+                           "Rozlišení je 7 cm/px  Termíny snímkování: 7.–8. 4. 2026 (the ImageServer's own description is "
+                           "stale: it names 5.3.2025, 8.3.2025, 9.3.2025 a 10.3.2025)",
                 "summer": "Barevná ortofotomapa Prahy. Rozlišení je 10 cm/px  Datum snímkování: 8.6.2024"}
 TILE = 100.0     # m a tile's side, in the city frame
 PX = 0.05        # m a pixel asked of the service (the leaf-off flight's own; at 0.1 m a quarter of the marks are lost)
@@ -497,7 +502,7 @@ def to_raw(photo, need, root=None):
         days = sorted({time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(os.path.join(d, f)))) for f in files})
         b = sum(os.path.getsize(os.path.join(d, f)) for f in files)
         record["flights"][flight] = {"service": FLIGHTS[flight][0], "taken": FLIGHTS[flight][1],
-                                     "taken, as the service's description has it": FLIGHT_WORDS.get(flight, ""),
+                                     "taken, in IPR's words": FLIGHT_WORDS.get(flight, ""),
                                      "fetched": [days[0], days[-1]] if days else [], "tiles": len(files), "bytes": b}
         n, size = n + len(files), size + b
     with replacing(os.path.join(root, "provenance.json"), "w", encoding="utf-8", newline="\n") as f:
