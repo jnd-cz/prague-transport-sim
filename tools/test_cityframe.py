@@ -21,7 +21,8 @@ def main():
         print(f"(skipped: no data/{missing[0]}; python -I tools/snapshot.py data-fetch)")
         return
     faulthandler.dump_traceback_later(900, exit=True)  # the whole test: page.evaluate has no time limit
-    rows = measure(["free", ("run", "17")], frames=40, seconds=20, warm=10, headless=True)
+    # (the built-in car, whose small parts go by their size on screen; since #1202 the timetable's trams wear the menu's model)
+    rows = measure(["free", ("run", "17")], frames=40, seconds=20, warm=10, headless=True, vehicle="t3simple")
     faulthandler.cancel_dump_traceback_later()
     fails = []
     free, run = rows
@@ -36,6 +37,8 @@ def main():
             fails.append(f"{r['case']}: the parts add up to {total:.2f} ms of {r['ownMean']} ms: {r['parts']}")
         if r["drawn"] != [1280, 720]:
             fails.append(f"{r['case']}: drawn at {r['drawn']}")
+    if free["vehicle"] != "t3simple":
+        fails.append(f"the free ride's vehicle {free['vehicle']}, not the one asked: t3simple")
     if free["pilot"] or free["run"] or free["drove"] != 0 or not free["trams"] or not free["trams"]["near"]:
         fails.append(f"the free ride stands among the timetable's trams: {free['drove']} m, {free['trams']}")
     # the trams' small parts go by their size on screen (src/t3simple.js detailSimple): each near one has its level,

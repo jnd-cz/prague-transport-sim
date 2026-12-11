@@ -2,8 +2,8 @@
 """The run picker in the game (#985 step 3): the day's trips listed with where each is driven, the city's page first
 wherever the graph covers the trip's route (the user, 2026-12-10): a trip of line 37 or of a line not built opens the
 city's page on its run at its time. The picker is on top and open; the line list has the free ride first and the built
-lines under the legacy group; a fresh visit without a line asked for opens on the free ride. The runs that end for a
-one-ended car at a track's end (Libuš) say so.
+lines under the legacy group; a fresh visit without a line asked for opens the city's page, its menu on the free ride
+(#1202). The runs that end for a one-ended car at a track's end (Libuš) say so.
 
     python -P -E tools/test_run_picker.py    (serves the checkout on a free port; needs data/ and raw/PID_GTFS.zip)
 
@@ -71,6 +71,9 @@ class Picker(unittest.TestCase):
             self.assertIn("37", menu["lines"])
             self.assertEqual(menu["value"], "37")  # (a line asked for in the address: its legacy game picked)
             self.assertEqual(page.input_value("#pickLine"), "37")
+            # (by time by default, #1202; by line and run below: each row's run number first)
+            self.assertEqual(page.input_value("#pickMode"), "hour")
+            page.select_option("#pickMode", "line")
             note = page.inner_text("#pickNote")
             options = page.evaluate("[...document.getElementById('pickList').options].map((o) => [o.value, o.text, o.disabled, o.title])")
             city = [o for o in options if "on the city's page" in o[1]]
