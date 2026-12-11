@@ -77,6 +77,7 @@ STEP = 1.0         # m between the curve's samples
 LAMBDA = 300.0     # bending weight: a smoothing length of (LAMBDA / point density)^(1/4), 5 m at a point per 2 m
 FILL_WEIGHT = 0.1  # a fill point's starting weight against a surveyed one's 1
 FIX = 1e6          # the weight that holds a fixed position or direction
+GHOST_MIN = 0.3    # m: of the track behind a held end, the points this far apart and from the end are the curve's samples
 PAIR = 45.0        # degrees: two edges at a junction continue each other within this; at a two-edge node, PAIR_TWO
 PAIR_TWO = 60.0
 START = 6.0        # degrees: a track ending at a node leaves tangent to the track through it it starts within this of
@@ -215,9 +216,10 @@ def tight_at(px, py):
     return [min(l, s * f) for s, l in zip(short, long_)]
 
 
-def corner_excess(px, py, s, inward):
+def corner_excess(px, py, s, inward, onset=False):
     """Degrees by which sample s turns more than the curve after it, inward (+1 or -1) from s, over CORNER_REACH turns at
-    that rate per metre: a corner where a held heading meets the points."""
+    that rate per metre: a corner where a held heading meets the points. `onset`: s is the end of the track behind
+    (`fit`'s ghost samples), where a curve begins: turning less there than the rate after it is no corner."""
     def turn(i):
         a, b, c = (px[i - 1], py[i - 1]), (px[i], py[i]), (px[i + 1], py[i + 1])
         d = math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0])
@@ -234,6 +236,8 @@ def corner_excess(px, py, s, inward):
         return 0.0
     seg = (math.dist((px[s - 1], py[s - 1]), (px[s], py[s])) + math.dist((px[s], py[s]), (px[s + 1], py[s + 1]))) / 2
     expect = rate / run * seg
+    if onset and here * expect >= 0 and abs(here) <= abs(expect):
+        return 0.0
     return math.degrees(abs(here - expect)) if here * expect >= 0 or abs(here) > abs(expect) else 0.0
 
 def tight_with(px, py, behind):
@@ -277,17 +281,37 @@ def fit(pts, tol, fixed=None, heading=None, step=STEP, limit=None, behind=None):
         at.append(len(xs))
         xs.append(p[0])
         ys.append(p[1])
+    # an end held in heading with the track behind it known: that track's points beyond the end are samples of the curve,
+    # held where they are, so the curve leaves the end as that track's continuation and may bend from the end on (#1220).
+    # Before, the sample next to the end was put on the heading's line: a branch turning at 18 m from its switch was
+    # straight for its first metre and turned 4.7° at that sample (Nový Hloubětín), which read as a break of 2.5° at the
+    # switch; Vinice's branch, 6° off a curve, reached its points at 17.9 m from there and stayed at its own angle.
+    ghost = {i: [] for i in heading if i in (0, len(pts) - 1) and i in fixed}
+    for i in ghost:
+        last = fixed[i]
+        for q in behind.get(i) or ():
+            if math.dist(q, last) >= GHOST_MIN:
+                ghost[i].append(tuple(q))
+                last = q
+    g0 = list(reversed(ghost.get(0, [])))
+    g1 = ghost.get(len(pts) - 1, []) if len(pts) > 1 else []
+    xs, ys = [q[0] for q in g0] + xs + [q[0] for q in g1], [q[1] for q in g0] + ys + [q[1] for q in g1]
+    at = [a + len(g0) for a in at]
     n = len(xs)
     u = [0.0]
     for i in range(1, n):
         u.append(u[-1] + max(1e-6, math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1])))
     tol = list(tol)
     limit = list(limit) if limit is not None else list(tol)
-    # held samples: fixed points, and the sample next to a fixed end along its heading
+    # held samples: fixed points, the track behind an end, and without it the sample next to a fixed end along its heading
     held = {at[i]: q for i, q in fixed.items()}
+    held.update({j: (xs[j], ys[j]) for j in list(range(len(g0))) + list(range(n - len(g1), n))})
     hinges = []   # (sample a heading holds, inward): the curve turns there from the held direction to its points
     for i, (hx, hy) in heading.items():
         s = at[i]
+        if ghost.get(i):
+            hinges.append((s, 1 if i == 0 else -1, True))
+            continue
         nxt = s + 1 if i == 0 else s - 1   # (an end: the first point or the last)
         if not 0 <= nxt < n:
             continue
@@ -295,8 +319,14 @@ def fit(pts, tol, fixed=None, heading=None, step=STEP, limit=None, behind=None):
         p0 = held.get(s, (xs[s], ys[s]))
         held[nxt] = (p0[0] + hx * h, p0[1] + hy * h)
         if 0 < nxt < n - 1:
-            hinges.append((nxt, 1 if i == 0 else -1))
+            hinges.append((nxt, 1 if i == 0 else -1, False))
     beyond = {at[i]: q for i, q in behind.items() if at[i] in (0, n - 1) and q}
+
+    def out(px, py):
+        """The curve without the track behind its ends: (samples, each point's sample, the tolerances, the radii)."""
+        r = tight_with(px, py, beyond)
+        m = n - len(g1)
+        return list(zip(px[len(g0):m], py[len(g0):m])), [a - len(g0) for a in at], tol, r[len(g0):m]
     weight = [0.0] * n
     for i, t in enumerate(tol):
         if t is not None and at[i] not in held:
@@ -333,7 +363,7 @@ def fit(pts, tol, fixed=None, heading=None, step=STEP, limit=None, behind=None):
     data = [i for i, t in enumerate(tol) if t is not None and at[i] not in held]
     px, py = solve()
     if n < 3 or not data:
-        return list(zip(px, py)), at, tol, tight_with(px, py, beyond)
+        return out(px, py)
     for _ in range(WIDEN):
         for _ in range(ROUNDS):
             worst = 1.0
@@ -347,14 +377,15 @@ def fit(pts, tol, fixed=None, heading=None, step=STEP, limit=None, behind=None):
                 break
             px, py = solve()
         r = tight_with(px, py, beyond)
-        tight = [u[i] for i in range(n) if r[i] < MIN_RADIUS * SLACK]
-        tight += [u[s] for s, inward in hinges if corner_excess(px, py, s, inward) > CORNER]
+        own = range(len(g0), n - len(g1))   # (not the track behind an end: its bends are its own fit's)
+        tight = [u[i] for i in own if r[i] < MIN_RADIUS * SLACK]
+        tight += [u[s] for s, inward, onset in hinges if corner_excess(px, py, s, inward, onset) > CORNER]
         grow = [i for i in data if tol[i] < limit[i] - 1e-9 and any(abs(u[at[i]] - t) <= NEAR for t in tight)]
         if not grow:
             # every point near a curve under 20 m is at its class: under 18 m the curve stiffens there and its points'
             # tolerance grows on up to HOLD_LIMIT (a wider tolerance alone only lets the curve go: on a 30° corner the
             # bend moved to where the points at their class begin, 15 m)
-            under = [u[i] for i in range(n) if r[i] < NETWORK_RADIUS * SLACK]
+            under = [u[i] for i in own if r[i] < NETWORK_RADIUS * SLACK]
             zone = [j for j in range(len(rows)) if any(abs(u[j + 1] - t) <= NEAR for t in under)]
             if not zone or max(stiff[j] for j in zone) >= STIFF_MAX:
                 break
@@ -371,7 +402,7 @@ def fit(pts, tol, fixed=None, heading=None, step=STEP, limit=None, behind=None):
             tol[i] = min(limit[i], tol[i] * GROW)
             weight[at[i]] = 1.0
         px, py = solve()
-    return list(zip(px, py)), at, tol, tight_with(px, py, beyond)
+    return out(px, py)
 
 
 def crossing_point(px, py, s, qx, qy, r, reach=12):
@@ -713,7 +744,7 @@ class Network:
                     cum.append(cum[-1] + math.dist(a, b))
                 reach = min(SLIDE_MAX, cum[-1] / 2)
                 near = int(SLIDE_NEAR / STEP)
-                t = 0.0
+                t, tried = 0.0, []
                 while t <= reach + 1e-9 and len(back) > 1:
                     s = max(i for i in range(len(back) - 1) if cum[i] <= t + 1e-9)
                     w = (t - cum[s]) / ((cum[s + 1] - cum[s]) or 1.0)
@@ -722,23 +753,35 @@ class Network:
                     u = ((back[s][0] - back[s + 1][0]) / l, (back[s][1] - back[s + 1][1]) / l)   # (towards the node: into this track)
                     beyond = [q for q, c in zip(back[s + 1:], cum[s + 1:]) if 0.05 < c - t <= BEHIND]
                     fx, hd, bh = {**fixed, i0: p}, {**heading, i0: u}, {**behind, i0: beyond}
-                    samples, at, tol_out, rad = fit(pts_c, tol, fx, hd, limit=lim, behind=bh)
+                    # (the end's own point there too: the samples between it and the next point are laid from it)
+                    samples, at, tol_out, rad = fit(pts_c[:i0] + [p] + pts_c[i0 + 1:], tol, fx, hd, limit=lim, behind=bh)
                     zone = range(0, min(len(rad), near)) if j == 0 else range(max(0, len(rad) - near), len(rad))
                     tight = any(rad[i] < MIN_RADIUS * SLACK for i in zone)
-                    past = any(tol[i] is not None and at[i] in zone and tol_out[i] > lim[i] + 1e-9 for i in range(len(pts_c)))
+                    near_end = [i for i in range(len(pts_c)) if i != i0 and tol[i] is not None and at[i] in zone]   # (not DI's node)
+                    past = any(tol_out[i] > lim[i] + 1e-9 for i in near_end)
                     if not tight and not past:
-                        if t > 0.0:   # (the node on the through track's line: its cut and its direction there)
-                            _, sg, tt = nearest(f['px'], f['py'], min(seg, far) - 1, max(seg, far) + 1, p)
-                            f['cut'][jj] = (sg, tt)
-                            a, b = (f['px'][sg], f['py'][sg]), (f['px'][min(len(f['px']) - 1, sg + 1)], f['py'][min(len(f['py']) - 1, sg + 1)])
-                            l = math.dist(a, b) or 1.0
-                            node[n]['dirs'][0] = ((b[0] - a[0]) / l, (b[1] - a[1]) / l)
-                        slid.setdefault(n, {'m': round(t, 1), 'xy': [round(node[n]['pos'][0], 1), round(node[n]['pos'][1], 1)]})
-                        unslid.pop(n, None)
-                        node[n]['pos'] = p
-                        return p, u, beyond
+                        sx, sy = [q[0] for q in samples], [q[1] for q in samples]
+                        miss = max((nearest(sx, sy, at[i] - 3, at[i] + 3, pts_c[i])[0] for i in near_end), default=0.0)
+                        tried.append((miss, round(min((rad[i] for i in zone), default=math.inf), 1), t, p, u, beyond))
                     t += SLIDE_STEP
-                return left('no place within reach', reach)
+                if not tried:
+                    return left('no place within reach', reach)
+                # of the places where its points lie as near the curve as anywhere (within TOL where any is), the one
+                # where the curve bends least: there the branch leaves as DI's own curve runs. (The first place that
+                # holds 18 m is tangent near DI's node at 18 m, whatever radius DI drew; past the true place the
+                # curve must bend tighter again to come back onto its points.)
+                good = max(TOL, min(x[0] for x in tried)) + 1e-9
+                _, _, t, p, u, beyond = max((x for x in tried if x[0] <= good), key=lambda x: (x[1], -x[2]))
+                if t > 0.0:   # (the node on the through track's line: its cut and its direction there)
+                    _, sg, tt = nearest(f['px'], f['py'], min(seg, far) - 1, max(seg, far) + 1, p)
+                    f['cut'][jj] = (sg, tt)
+                    a, b = (f['px'][sg], f['py'][sg]), (f['px'][min(len(f['px']) - 1, sg + 1)], f['py'][min(len(f['py']) - 1, sg + 1)])
+                    l = math.dist(a, b) or 1.0
+                    node[n]['dirs'][0] = ((b[0] - a[0]) / l, (b[1] - a[1]) / l)
+                slid.setdefault(n, {'m': round(t, 1), 'xy': [round(node[n]['pos'][0], 1), round(node[n]['pos'][1], 1)]})
+                unslid.pop(n, None)
+                node[n]['pos'] = pts_c[i0] = p
+                return p, u, beyond
             # a track continuing one fitted before (a diverging track, a track's end at a joint) leaves along the
             # track through the node nearest its own direction (a node of a crossing and a switch at Strossmayerovo
             # náměstí: the first track through it lay 11° off the one the branch leaves)
