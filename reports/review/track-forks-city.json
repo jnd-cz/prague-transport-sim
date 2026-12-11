@@ -2,7 +2,7 @@
  "schema": 1,
  "issue": 1220,
  "line": "city",
- "graph": "c5996bb5",
+ "graph": "3204e975",
  "title": "Switches of the city's track whose branch does not leave smoothly: where is the tip",
  "options": [
   "tip at the pin (DI's fork)",
@@ -28,25 +28,6 @@
    ],
    "problem": "a tram's way turns 3.7 degrees at this crossing beyond its curve's own turn",
    "info": "Here a tram's way turns 3.7 degrees at this crossing beyond its curve's own turn: the fit found no place for the switch from which its branch leaves smoothly at 18 m or more. Does a tram pass between these two tracks here at all? If not, answer unsure with the note 'no pass'. If it does, place the pin where the connecting track leaves."
-  },
-  {
-   "kind": "switch tip",
-   "id": "track-50.09004-14.46810",
-   "x": 3355.98,
-   "y": -161.61,
-   "mag": 2.3,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 3355.98,
-     "y": -161.61,
-     "label": "DI's node (gap): 2.3 degrees",
-     "color": "#ff3b30"
-    }
-   ],
-   "problem": "a tram's way turns 2.3 degrees at this node beyond its curve's own turn",
-   "info": "Here a tram's way turns 2.3 degrees at this node beyond its curve's own turn: the fit found no place for the switch from which its branch leaves smoothly at 18 m or more. Where does the switch begin (the tip of its blades)? Place the pin there. If no switch is involved or the track is right as drawn, answer unsure with a note."
   },
   {
    "kind": "switch tip",

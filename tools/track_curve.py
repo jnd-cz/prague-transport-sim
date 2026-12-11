@@ -107,6 +107,7 @@ SLIDE_ON = 8.0     # m of DI's points from their first, whose circle is DI's own
 DI_CURVE = 100.0   # m: a circle of this radius and more is a straight (its sagitta over SLIDE_ON is 8 cm, DI's scatter 2)
 PREFER_RADIUS = 20.0  # m: the radius a switch's branch is given where it holds within SLIDE_PREFER m more (`slide`)
 SLIDE_PREFER = 2.0
+OWN_NEAR = 0.10    # m: a track passing this near a node held beside its curve ends its edges on the curve (`end`)
 KINK = 0.5         # degrees: the most a tram's way turns at a switch's node beyond its curve's own turn, for the
                    # place to hold (the first place that holds lies at this bound: under 1 degree is the aim)
 THIN = 0.003       # m: the written points leave out samples a chord passes within this of
@@ -1035,8 +1036,23 @@ class Network:
         out_pts = {}
         for c, (seq, f) in enumerate(zip(chains, (fitted[c] for c in range(len(chains))))):
             px, py, cut = f['px'], f['py'], f['cut']
+            def end(j):
+                """Where the track's edges end at its j-th node: its own point there (`own`); the node; or, a track
+                passing through a node that lies up to OWN_NEAR beside its curve (a crossing held where DI has it:
+                Depo Hostivař's lay 5 cm beside the track, and the edges, stitched to it, turned 3.7 degrees at the
+                node, #1220), the curve's point nearest the node."""
+                if j in f['own']:
+                    return f['own'][j]
+                pos = node[seq[j]]['pos']
+                if 0 < j < len(seq) - 1:
+                    sg, tt = cut[j]
+                    i2 = min(len(px) - 1, sg + 1)
+                    q = (px[sg] + (px[i2] - px[sg]) * tt, py[sg] + (py[i2] - py[sg]) * tt)
+                    if 0.002 < math.dist(q, pos) <= OWN_NEAR:
+                        return q
+                return pos
             for j, (a, b) in enumerate(zip(seq, seq[1:])):
-                p0, p1 = f['own'].get(j, node[a]['pos']), f['own'].get(j + 1, node[b]['pos'])
+                p0, p1 = end(j), end(j + 1)
                 piece = [p0]
                 # (a branch that leaves the through track past its node: along that track first, `leads`)
                 head = leads.get((c, 0), []) + [(px[0], py[0])] if j == 0 and (c, 0) in leads else []
