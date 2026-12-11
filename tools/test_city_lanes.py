@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The city's lane bench (tools/bench/city_lanes.py, #1140): the lanes of an edge, a junction's connectors, a line
-moved sideways and the cut to tiles. python -P -E tools/test_city_lanes.py. No data needed."""
+"""The city's lanes (tools/city_lanes.py, #1188): a division's strips as lanes, a junction's connectors from them, the
+groups, stop lines and reasons, a lane on the rails, the lanes a crossing crosses; and the bench that measured them
+before (tools/bench/city_lanes.py, #1140): the lanes of an edge by OSM, a line moved sideways, the cut to tiles.
+python -P -E tools/test_city_lanes.py. No data needed."""
+import importlib.util
 import math
 import os
 import sys
@@ -8,9 +11,13 @@ import unittest
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench"))
-import city_lanes as cl  # noqa: E402
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import city_lanes as T  # noqa: E402  (the tool)
+
+_spec = importlib.util.spec_from_file_location("bench_city_lanes", os.path.join(HERE, "bench", "city_lanes.py"))
+cl = importlib.util.module_from_spec(_spec)   # (the bench: its own name is the tool's)
+_spec.loader.exec_module(cl)
 
 
 class Lanes(unittest.TestCase):
@@ -104,6 +111,111 @@ class Cuts(unittest.TestCase):
         self.assertEqual(sorted(comp.values()), [3.0, 5.0])
         self.assertEqual(find(0), find(2))
         self.assertNotEqual(find(0), find(3))
+
+
+def division(edges):
+    """A division's file of edges {e: [strip, ...]}, a strip (kind, direction, number, [from cm], [to cm], extra)."""
+    kinds = ["drive", "bus", "cycle", "parking", "shoulder", "tram", "median"]
+    return {"roads": "r1", "station": 10.0, "kinds": kinds,
+            "edges": [{"e": e, "n": len(strips[0][3]), "strips": [[kinds.index(s[0])] + list(s[1:]) for s in strips]}
+                      for e, strips in edges.items()]}
+
+
+class Tool(unittest.TestCase):
+    def test_the_division_s_strips_that_are_lanes(self):
+        C = division({7: [("drive", 1, 0, [0, 0, 20], [300, 300, 320], "---"),
+                          ("drive", -1, 0, [-300, -300, -300], [0, 0, 20], "-1-"),
+                          ("parking", 0, 1, [300, None, None], [500, None, None], "1--", "p--"),
+                          ("shoulder", 0, -1, [-400] * 3, [-300] * 3),
+                          ("tram", 0, 0, [-200] * 3, [150] * 3)]})
+        L, into, out_of = T.lanes_from(C)
+        self.assertEqual([T.KINDS[k] for k in L["kind"]], ["drive", "drive", "parking"])   # (no shoulder, no tram space)
+        self.assertEqual(L["off"], [[150, 150, 170], [-150, -150, -140], [400, None, None]])
+        self.assertEqual(L["w"], [300, [300, 300, 320], [200, None, None]])   # (one figure where every station has it)
+        self.assertEqual(L["on"], [None, "-1-", None])
+        self.assertEqual((into[(7, 1)], out_of[(7, 1)], into[(7, -1)]), ([0], [0], [1]))
+        self.assertNotIn((7, 0), into)
+
+    def test_the_lanes_at_an_end_from_the_driver_s_left_and_one_lane_both_ways(self):
+        C = division({1: [("drive", 1, 0, [0, 0], [300, 300], "--"), ("drive", 1, 1, [300, 300], [600, 600], "--"),
+                          ("drive", 1, 2, [None, 600], [None, 900], "--")],          # a third lane at the far end
+                      2: [("drive", -1, 0, [0, 0], [300, 300], "--"), ("drive", -1, 1, [-300, -300], [0, 0], "--")],
+                      3: [("drive", 0, 0, [-200, -200], [200, 200], "--")]})
+        L, into, out_of = T.lanes_from(C)
+        self.assertEqual((into[(1, 1)], out_of[(1, 1)]), ([0, 1, 2], [0, 1]))
+        self.assertEqual(into[(2, -1)], [3, 4])   # (driving back, the left is the greater offset)
+        self.assertEqual((into[(3, 1)], into[(3, -1)], out_of[(3, 1)]), ([5], [5], [5]))
+
+    def cross(self):
+        R = {"classes": ["residential"], "junctions": [[0]], "build": "r1",
+             "edges": {"a": [1, 2, 3, 4], "b": [0, 0, 0, 0], "cls": [0] * 4, "length": [50000] * 4},
+             "approaches": [{"edge": e, "dir": 1, "junction": 0, "kind": "none", "stop": 45000} for e in range(4)],
+             "crossings": []}
+        P = {0: np.array([[-50.0, 0], [0, 0]]), 1: np.array([[50.0, 0], [0, 0]]), 2: np.array([[0, -50.0], [0, 0]]),
+             3: np.array([[0, 50.0], [0, 0]])}
+        two = [("drive", 1, 0, [0] * 5, [300] * 5, "-----"), ("drive", -1, 0, [-300] * 5, [0] * 5, "-----")]
+        return R, P, division({e: two for e in range(4)})
+
+    def test_a_cross_of_two_way_streets(self):
+        R, P, C = self.cross()
+        L, into, out_of = T.lanes_from(C)
+        pairs, joins, st, _ = T.junction_paths(R, {"heads": []}, into, out_of, P)
+        self.assertEqual((st["movements"], len(pairs), st["dead ends"], joins), (12, 12, 4, []))
+        self.assertTrue(all(L["dir"][a] == 1 and L["dir"][b] == -1 for a, b in pairs))   # (in by a to b, out against it)
+
+    def test_a_head_s_group_its_exits_the_stop_line_and_a_reason_where_none(self):
+        R, P, C = self.cross()
+        R["approaches"][0]["kind"] = R["approaches"][1]["kind"] = "signals"
+        L, into, out_of = T.lanes_from(C)
+        H = {"heads": [{"kind": "car", "stop": [0, 45000, 1], "exits": [[1, -1]], "group": "g"}]}
+        pairs, _, _, head = T.junction_paths(R, H, into, out_of, P)
+        self.assertEqual([p for p in pairs if p[0] == into[(0, 1)][0]], [(into[(0, 1)][0], out_of[(1, -1)][0])])
+        st, lane_group, _, stops, unlit = T.lights(R, H, {"junctions": [{"ctl": "j", "groups": [{"id": "g", "kind": "car"}]}]}, into, head)
+        self.assertEqual(lane_group, {into[(0, 1)][0]: "g"})
+        self.assertEqual(unlit, {into[(1, 1)][0]: "side"})   # (signalled by OSM, no head: it gives way)
+        self.assertEqual(stops[into[(0, 1)][0]], 45000)
+        self.assertEqual(st["lanes at a signalled approach with neither a group nor a reason"], 0)
+
+    def test_a_lane_s_line_follows_its_stations(self):
+        p = np.array([[0.0, 0.0], [40.0, 0.0]])
+        x, y, nx, ny, s = T.station_frame(p, 4)
+        np.testing.assert_allclose(x, [5, 15, 25, 35])
+        np.testing.assert_allclose((nx[0], ny[0]), (0, -1))   # (the right of a to b, heading east, is south)
+        L = {"edge": [0, 0], "off": [[100, 100, None, 300], 200]}
+        q, along = T.lane_line(L, 0, {0: p}, lambda e, n: T.station_frame(p, n))
+        np.testing.assert_allclose(q, [[5, -1], [15, -1], [35, -3]])
+        np.testing.assert_allclose(along, [5, 15, 35])
+        q, along = T.lane_line(L, 1, {0: p}, None)
+        np.testing.assert_allclose(q, [[0, -2], [40, -2]])
+
+    def test_a_lane_on_the_rails_and_one_beside_them(self):
+        p = np.array([[0.0, 0.0], [100.0, 0.0]])
+        G = {"edges": {"xy": [[0, 500, 100000, 0]]}}   # a track 0.5 m north of the road's line
+        L = {"edge": [0, 0], "dir": [1, 1], "kind": [0, 0], "off": [-50, 350]}
+        iv, st, _ = T.on_rails(G, L, {0: p}, None)
+        self.assertEqual([r[0] for r in iv], [0])                       # (the lane 3.5 m off its axis is beside them)
+        self.assertEqual((iv[0][1], iv[0][2], iv[0][3]), (0, 10000, 0))
+        self.assertEqual(st["lane km on the rails"], 0.1)
+
+    def test_the_lanes_a_crossing_crosses(self):
+        p = np.array([[0.0, 0.0], [40.0, 0.0]])
+        R = {"edges": {"length": [40000]}, "crossings": [{"xy": [12000, 0], "road": [0, 12000], "foot": 3},
+                                                         {"xy": [35000, 500], "road": 0, "track": [1, 5]}, {"xy": [0, 0], "foot": 1}]}
+        L = {"edge": [0, 0], "off": [150, [400, None, None, None]]}   # the parking strip is there at the first station only
+        got, st = T.crossed(R, L, {0: p}, None)
+        self.assertEqual(got, [[0, 0, 1200], [1, 0, 3500]])
+        L["off"][1] = [None, 400, None, None]
+        self.assertEqual(T.crossed(R, L, {0: p}, None)[0], [[0, 0, 1200], [0, 1, 1200], [1, 0, 3500]])
+
+    def test_the_file_s_content(self):
+        R, P, C = self.cross()
+        R["edges"]["xy"] = [[int(v * 1000) for v in (P[e][0][0], P[e][0][1], P[e][1][0] - P[e][0][0], P[e][1][1] - P[e][0][1])] for e in range(4)]
+        doc, numbers = T.build(C, R, {"heads": []}, {"junctions": []}, {"edges": {"xy": [[-50000, -500, 100000, 0]]}}, log=lambda *_: None)
+        self.assertEqual((len(doc["lanes"]["edge"]), len(doc["connectors"]["a"]), doc["kinds"]), (8, 12, list(T.KINDS)))
+        self.assertEqual(numbers["lanes"]["edge directions by driving lanes at their far end"], {1: 8})
+        self.assertTrue(doc["over"])   # (the track along the west-east street is crossed by the turns over it)
+        # (the track lies 0.5 m south of the street's line: the lanes on that side, one of each edge, are on it)
+        self.assertEqual(sorted({r[0] for r in doc["rails"]}), [0, 3])
 
 
 if __name__ == "__main__":
