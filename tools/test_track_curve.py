@@ -187,6 +187,23 @@ class Network(unittest.TestCase):
         net = tc.Network(pos, edges, {e: 'di' for e in edges})
         self.assertEqual(net.report['refitted'], 1)
         self.assertLess(abs(math.degrees(tangent(net.pts[(2, 5)]))), 1.0)
+        # (and the straight, fitted after the branch, is not held where the branch's free end happened to lie: the node is
+        # the straight's own point, Kotlářka, #1220)
+        self.assertEqual(net.report['nodes_released'], 1)
+        way = net.pts[(1, 2)] + net.pts[(2, 3)][1:]
+        self.assertLess(min(math.dist(net.pos[2], q) for q in way), 1e-6)
+
+    def test_a_node_beside_its_through_track_is_no_point_of_it(self):
+        # (Vozovna Žižkov, #1220: DI's node where a branch's record ends on a track is the branch's end, 13 cm beside the
+        # through track, which was bent to it and turned 6.3 degrees there)
+        through = [(float(x), 0.0) for x in range(0, 101, 2)]
+        node = (50.0, 0.13)
+        branch = [node] + [(50 + d * math.cos(math.radians(8)), 0.13 + d * math.sin(math.radians(8))) for d in range(2, 41, 2)]
+        pos = {1: (0.0, 0.0), 2: node, 3: (100.0, 0.0), 4: branch[-1]}
+        pts = {(1, 2): through[:25] + [node], (2, 3): [node] + through[26:], (2, 4): branch}
+        net = tc.Network(pos, pts, {e: 'di' for e in pts}, continues={2: {frozenset((1, 3)), frozenset((1, 4))}})
+        self.assertEqual(net.report['nodes_off_their_through_track'], 1)
+        self.assertLess(max(abs(y) for e in ((1, 2), (2, 3)) for _, y in net.pts[e]), 0.02)
 
     def test_a_branch_starting_at_its_own_angle_keeps_it(self):
         # beyond START the branch leaves at its own angle (data/truth.json `switch-start`: some designs start abruptly)
