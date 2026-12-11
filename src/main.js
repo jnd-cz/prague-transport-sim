@@ -63,7 +63,7 @@ import { CabFrame } from './cabframe.js';
 import { CAB_FOV, makeView, poseCamera, leadFront, poseMirror, previewSpot, previewCamera, lookMax } from './cameras.js';
 import { Controls, controlMode } from './input.js';
 import { Sky, FAR_MARGIN, fetchForecast, outdoorTemperature } from './weather.js';
-import { loadLine } from './lineFiles.js';
+import { loadLine, CITY_TRACK_FILES } from './lineFiles.js';
 import { GraphRoute } from './graphRoute.js';
 import { People, PEOPLE_FILES, loadPeople } from './people.js';
 import { PassengerView } from './passengerView.js';
@@ -91,6 +91,10 @@ if (!lineId || (lines.length && !lines.some((l) => l.line === lineId))) lineId =
 // objects on the tiles' ground (the checks compare them). (src/lineFiles.js reads the same two.)
 if (!params.has('ground')) params.set('ground', 'tiles');
 if (params.get('ground') === 'tiles' && !params.has('objects')) params.set('objects', 'tiles');
+// The track drawn from the city's graph and its per-edge files by default (#715 stage D): the rails on the heights, beds
+// and lean the tiles' ground was built with, the tram leaning as they do. `?tracks=line`: the line file's own tracks,
+// which the line's own world (`?ground=line`) keeps.
+if (!params.has('tracks')) params.set('tracks', params.get('ground') === 'line' ? 'line' : 'city');
 // every file of the line at once (the optional ones may be missing); the T3 model alongside
 const tiled = params.get('ground') === 'tiles'; // (the ground from the city's tile files, src/groundFile.js fetchGroundTiles)
 const tileObjects = tiled && params.get('objects') === 'tiles';
@@ -98,6 +102,7 @@ const tileObjects = tiled && params.get('objects') === 'tiles';
 for (const f of ['json', ...(tileObjects ? [] : ['geo.json', 'bld.bin', 'features.json']), 'dtm.json', 'signals.json', 'ground.json', ...(tiled ? [] : ['ground.bin'])]) load.prefetch(`data/line${lineId}.${f}`);
 if (tileObjects) { load.prefetch('data/city.wire.json'); load.prefetch('data/city.bridgeways.json'); }
 if (tiled) load.prefetch('data/tiles.json');
+if (params.get('tracks') !== 'line') for (const n of CITY_TRACK_FILES) load.prefetch(`data/city.${n}.json`); // (the city's track, src/lineFiles.js)
 load.prefetch('data/city.graph.json'); // (the city's track graph the trams run on, src/lineFiles.js, #32)
 load.prefetch('data/city.routes.json'); // (the timetable's routes over it, src/routeFile.js)
 load.prefetch('data/tiles/far.bin'); // (the city's far ground, src/farGround.js, #715 stage D; data before it has none)

@@ -1062,6 +1062,13 @@ of another (surveyed, placed or the rule's for another run) is that one, and a s
 (`tools/catenary.py` `fold`, `cross`, #1145). The line game on the tiles draws these and its
 street detail, furniture and shelters from the tiles too, and hangs its signs from the spans along its route in the
 city's placement (`supports`), not reading its `lineN.features.json`. The wire as a layer of the network is #1060.
+**A line's track from the city** (#715 stage D), the default since that PR (`?tracks=line` the line file's own tracks,
+which `?ground=line` keeps): the line's page draws every edge of the city's track graph in the tiles its own tracks lie
+in (`src/cityTracks.js`), on the heights, beds, styles and lean of the city's per-edge files the tiles' ground was built
+with (`data/city.heights.json`, `.beds`, `.styles`, `.crosslevel`, `.cant`), and the tram leans as those rails do: the
+route's cant and cross level are the edges' read along its pieces (`src/lineFiles.js` `routeLean`), not the line
+build's (`tools/cant.py`, `tools/cross_level.py`; up to 9.4 cm of cross level apart on line 9, 2-6 cm on the other
+lines, measured by `--checks heights`, `roll`).
 
 **The free ride** (#715, #32): `index.html?line=city&at=x,y` without `review` puts the player's tram on the edge of
 the city's track graph nearest to that place (the frame's origin without `at`), on the same world: the tiles round

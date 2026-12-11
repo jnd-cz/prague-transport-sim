@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A line's load by part and its download, in headless Chromium on the GPU (#509: the load before -> after).
 
-Usage: python -P -E tools/bench/load_times.py [--lines 17,9] [--loads 5] [--plain] [--out reports/load-times/main.json]
+Usage: python -P -E tools/bench/load_times.py [--lines 17,9] [--loads 5] [--plain] [--params tracks=line] [--out reports/load-times/main.json]
        python -P -E tools/bench/load_times.py --compare reports/load-times/main.json reports/load-times/509.json
 
 Its own server on a free port; each load a fresh page (`headless.load_page`, `?keepgeo`; `--plain` without it, as a player
@@ -65,7 +65,7 @@ def table(by_line, other=None):
     return rows
 
 
-def measure(lines, loads, timeout=600, plain=False):
+def measure(lines, loads, timeout=600, plain=False, params=""):
     from playwright.sync_api import sync_playwright
 
     import gpu
@@ -78,7 +78,7 @@ def measure(lines, loads, timeout=600, plain=False):
             for ln in lines:
                 runs = []
                 for k in range(loads):
-                    page, errors, load = load_page(browser, url, ln, timeout, {"keepgeo": not plain})
+                    page, errors, load = load_page(browser, url, ln, timeout, {"keepgeo": not plain, "params": params})
                     if isinstance(load, dict):
                         page.close()
                         raise SystemExit(f"line {ln}: the load failed: {load} {errors[:3]}")
@@ -98,6 +98,7 @@ def main():
     ap.add_argument("--lines", default="17")
     ap.add_argument("--loads", type=int, default=5)
     ap.add_argument("--plain", action="store_true", help="load without ?keepgeo, as a player does (#30)")
+    ap.add_argument("--params", default="", help="added to each page's address, e.g. tracks=line (a switch's cost)")
     ap.add_argument("--out", help="write the medians here (JSON)")
     ap.add_argument("--compare", nargs=2, metavar=("BEFORE", "AFTER"), help="print two saved runs side by side")
     a = ap.parse_args()
@@ -107,7 +108,7 @@ def main():
         return
     from baseline_store import HeavyJob
     with HeavyJob("load times"):
-        res = measure([s.strip() for s in a.lines.split(",") if s.strip()], a.loads, plain=a.plain)
+        res = measure([s.strip() for s in a.lines.split(",") if s.strip()], a.loads, plain=a.plain, params=a.params)
     print("\n".join(table(res)))
     if a.out:
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)

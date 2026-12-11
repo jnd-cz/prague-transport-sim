@@ -149,7 +149,8 @@ things are done, and why a rule exists, is in the files it points to:
 
 | check | line | symptom | issue |
 |---|---|---|---|
-| stops, load10 | 9 seed 2; 17 `load10` seed 5 | one brake-to-drive change with nothing in front, 1.7 m before the stop point (Klamovka s 6091; Strossmayerovo náměstí s 14589) | #756 |
+| stops, load10 | 9 seed 2; 17 seed 1, `load10` seed 5 | one brake-to-drive change with nothing in front, 1.1–1.7 m before the stop point (Klamovka s 6091; Strossmayerovo náměstí s 14589) | #756 |
+| crossing | 17 | 3 unexplained pedestrian obstructions: a ground footway up to 29 mm over the rail head (-2486,-8571; -2524,-9070; -730,-2562) | #1219 |
 | page load | lines without them | console 404s for optional sidecars (`line9.dtm.json`, `.signals`) | (expected) |
 
 ## Code and docs
