@@ -266,6 +266,8 @@ TRACED = '''import json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import stepcache
+with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
+    json.load(f)["two"]   # (as a module reads its facts when it is imported: before the tool's own tracer)
 t = stepcache._Tracer(ROOT, os.path.join(ROOT, "second.trace"))
 t.install()
 with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
@@ -303,8 +305,9 @@ class TracedTwice(unittest.TestCase):
                 rec = json.load(f)
             with open(os.path.join(root, "data", "second.json"), encoding="utf-8") as f:
                 second = f.read()
-        self.assertEqual(second, "[1, 1, False, ['one']]")                     # (the tool's own tracer)
-        self.assertEqual(list(rec.get("sections", {}).get("data/truth.json", {})), ["one"])   # (the step's record)
+        # (the tool's own tracer: the section read before it was there too, which the step's tracer saw)
+        self.assertEqual(second, "[2, 2, False, ['one', 'two']]")
+        self.assertEqual(list(rec.get("sections", {}).get("data/truth.json", {})), ["one", "two"])   # (the step's record)
         self.assertTrue(rec["inputs"]["data/truth.json"].startswith(stepcache.SECTIONS))
 
 
