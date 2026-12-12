@@ -13362,6 +13362,46 @@
     "y": -2152.04,
     "answer": "wrong position: click its stop line, then the head",
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "4692822395",
+    "node": 4692822395,
+    "head": false,
+    "x": -1640.0,
+    "y": 1675.0,
+    "answer": "no tram signal: Vítězné náměstí's trams go by the right of way",
+    "quote": "Vítězné náměstí doesn't look like having any tram signals, only usual right of way rules apply",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): the node's heads both ways dropped (the southbound afterJunction one and the northbound platform head 40 m south)"
+   },
+   {
+    "id": "249526155",
+    "node": 249526155,
+    "head": false,
+    "x": -1648.29,
+    "y": 1631.52,
+    "answer": "no tram signal: Vítězné náměstí's trams go by the right of way",
+    "quote": "Vítězné náměstí doesn't look like having any tram signals, only usual right of way rules apply",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): OSM's signalled crossing 7 m south of node 4692822395, at the same zebra, stood for it as both heads once that one was dropped"
+   },
+   {
+    "id": "1272589345@921-",
+    "node": 1272589345,
+    "edge": 921,
+    "dir": -1,
+    "toward": [
+     -0.9544,
+     -0.2985
+    ],
+    "head": true,
+    "at": [
+     -317.38,
+     -1248.17
+    ],
+    "x": -317.38,
+    "y": -1248.17,
+    "answer": "right: the straight-on head from Ječná stands on the island in the fork, its stop line where the build had it",
+    "quote": "karlovo náměstí green was actually right, I just checked the street view",
+    "source": "the maintainer, 2026-12-12 (#1234), on the answers' pictures: the stop line of the build of PR #1248 (921, 11.8), 5.3 m past the crossing with the track from the north; kept from clear_signals"
    }
   ]
  },

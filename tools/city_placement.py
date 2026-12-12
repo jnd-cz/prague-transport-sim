@@ -137,7 +137,7 @@ SAME_AT = 1.0        # m: two heads on one edge and way this near stand at one s
 PLACED_REACH = 8.0   # m from the track a head the maintainer clicked stands, on its right
 PLACED_AHEAD = 5.5   # m past its stop line a head stands (tools/city_heads.py HEAD_AHEAD: the answers' median)
 COMMON_REACH = 6.0   # m from a track a head of one answer for its tracks side by side stands abreast of its stop line
-FOUL = 3.5   # m from a crossing or joining track's centre a stop line stands at least: a tram nearer blocks that track
+FOUL = 3.5   # m from a crossing track's centre a stop line stands at least: a tram nearer blocks that track
 #              (the T3's 2.5 m and 0.3 m of sway, 2.8 m, is the least; the maintainer on the answers, 2026-12-12, #1234:
 #              "better with more space available than just the minimum": at 3.5 m 8 of the 45 answered stop lines
 #              move back, median 14.5 m, most 20.5 m; at 2.8 m 7)
@@ -147,9 +147,10 @@ BODY = 30.4   # m behind the stop line a tram waiting at it stands clear of them
 #              behind (the maintainer, 2026-12-12, #1234: "still some left inside junction like Palmovka, Hradčanská")
 CLEAR_AHEAD = 60.0   # m past its head a track that crosses or joins the walk's is looked for (a merge's shallow approach)
 TOUCH = 0.5   # m from the walk's path a track crosses or joins it (one beside it, the opposite track, never does)
-LEAST, BESIDE = 2.8, 10.0   # m, degrees: a track running alongside (within BESIDE of the walk's heading) LEAST m or more
-#                            from it is clear: a double track's other track, 3.0-3.4 m apart, nearer than FOUL
-#                            (Náměstí Míru's 3.33 m moved its stop line back: the maintainer, 2026-12-12, #1234)
+BESIDE = 10.0   # degrees: a track running alongside the walk's (within BESIDE of its heading) is clear however near: a
+#                double track's other track, 3.0-3.4 m off, nearer than FOUL (Náměstí Míru's 3.33 m), and an interlaced one
+#                (Flora in Jičínská, its stop line before the zebra), whose trams the right of way keeps apart (the
+#                maintainer, 2026-12-12, #1234)
 MARK_NEAR = 50.0   # m from a head clicked a placed head of its node is its (a stop line moved back clear included)
 PLACED_SPAN = (10.0, 20.0)   # m before the first head of an answer's place and past the last, shown or clicked: every OSM
                              # signal there is the answer's (crossing signals the heads hid stood alone without them:
@@ -624,8 +625,8 @@ def clear_signals(w, placed, net, passes, cleared=None):
         if d.get("drop") or d.get("placed") or d.get("rule") in ("platformHead", "platformHang"):
             continue
         if mine is None:
-            mine = own_tracks(w, passes)
-        s1, ok = clear_stop(w, d["s"], net, mine | joining(w, passes, d["s"]))
+            mine = own_tracks(w, passes) | switched(w, passes)
+        s1, ok = clear_stop(w, d["s"], net, mine)
         if s1 < d["s"]:
             if cleared is not None:
                 cleared.append((w.trips, round(d["s"] - s1, 1)))
@@ -1185,8 +1186,8 @@ def placed_approaches(w, sig, keep, approaches, passes, net=None):
             node = nodes[min(poles.index(tuple(a["heads"][k][3])), len(nodes) - 1)]
             if net is not None:
                 if mine is None:
-                    mine = own_tracks(w, passes)
-                s2, ok = clear_stop(w, s, net, mine | joining(w, passes, s))
+                    mine = own_tracks(w, passes) | switched(w, passes)
+                s2, ok = clear_stop(w, s, net, mine)
                 a["moved"].append(round(s - s2, 1))
                 a["stuck"] += (not ok) and bool(w.trips)    # (a timetable route's: a chain walk starting at the
                 #                                             switch sees nothing behind it, Švehlova's four)
@@ -1222,26 +1223,23 @@ def own_tracks(w, passes):
     return mine
 
 
-def joining(w, passes, s):
-    """The tracks joining the walk's at its nodes before s: their trams come on along the walk to the same stop line,
-    the same approach; which goes first where they meet is the trams' right of way (src/cityTrams.js _giveWay), not a
-    stop line further back (Náměstí Míru, Vítězné náměstí: the maintainer, 2026-12-12, #1234)."""
+def switched(w, passes):
+    """The tracks a switch joins to the walk's, merging into it or leaving it, anywhere along it: a merge needs no stop
+    line, the trams' right of way decides which goes first there (src/cityTrams.js _giveWay); only a track crossing
+    the walk's does (the maintainer, 2026-12-12, #1234: "merging tracks need no stop line, signals and stop line are in
+    front of a junction": Albertov, Bílá labuť, Náměstí Míru)."""
     out = set()
-    for k in range(1, len(w.pieces)):
-        e, d, _, _, s0, _ = w.pieces[k]
-        if s0 > s:
-            break
-        pe, pd = w.pieces[k - 1][:2]
-        came = pe * 2 + (1 if pd > 0 else 0)
-        out |= {x // 2 for x in (passes or {}).get(e * 2 + (0 if d > 0 else 1), ()) if x != came}
+    for e, *_ in w.pieces:
+        for end in (e * 2, e * 2 + 1):
+            out |= {x // 2 for x in (passes or {}).get(end, ())}
     return out
 
 
 def clear_stop(w, s, net, mine, foul=FOUL, body=BODY):
     """The walk's latest s' <= s where a tram waiting with its front there stands clear, its front and its `body` m
     behind, of every track that crosses or joins its path (within TOUCH m of it from CLEAR_BACK + body m before s to
-    CLEAR_AHEAD m past), `foul` m from its centre: not its own nor the other legs of its facing switches (own_tracks),
-    nor one beside it. The maintainer on the answers (2026-12-12, #1234): the stop line stays in front of the head and
+    CLEAR_AHEAD m past), `foul` m from its centre: not its own nor one a switch joins to it (`mine`: own_tracks,
+    switched), nor where one runs alongside it (BESIDE). The maintainer on the answers (2026-12-12, #1234): the stop line stays in front of the head and
     before another track's clearance, not to block its traffic, "better with more space available than just the
     minimum". (s', found): (s, False) where none is within CLEAR_BACK m. Behind the walk's start counts as clear."""
     ss = np.arange(s, max(0.0, s - CLEAR_BACK - body) - 1e-9, -0.5)
@@ -1268,7 +1266,7 @@ def clear_stop(w, s, net, mine, foul=FOUL, body=BODY):
         a = shapely.get_coordinates(shapely.line_interpolate_point(ln, np.maximum(t - 1.0, 0.0)))
         b = shapely.get_coordinates(shapely.line_interpolate_point(ln, np.minimum(t + 1.0, ln.length)))
         th = (b - a) / np.maximum(np.hypot(*(b - a).T), 1e-9)[:, None]
-        alongside = (np.abs((th * hd).sum(axis=1)) >= cos_beside) & (dist >= LEAST)
+        alongside = np.abs((th * hd).sum(axis=1)) >= cos_beside
         near |= (dist < foul) & ~alongside
     n = int(round(body / 0.5))
     run = np.concatenate([np.cumsum(near[::-1])[::-1], [0]])    # (near points from each one back to the window's end)
