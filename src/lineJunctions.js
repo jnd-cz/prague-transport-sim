@@ -46,6 +46,8 @@ export class LineJunctions {
     this.rand = rand;
     this.byHead = new Map();
     for (const rec of recs) for (const g of rec.groups) if (g.kind === 'tram') for (const h of g.heads) this.byHead.set(h, [rec, g.id]);
+    this.byCar = new Map();     // a car group's id -> its junction's record (carGroups)
+    for (const rec of recs) for (const g of rec.groups) if (g.kind === 'car') this.byCar.set(g.id, rec);
     const fwd = route.graphRoute ? new PlacementAlong(route.graphRoute) : null;
     const back = backRoute?.graphRoute ? new PlacementAlong(backRoute.graphRoute) : null;
     // (the back route's signals with a junction, by their stop line's s there)
@@ -106,6 +108,17 @@ export class LineJunctions {
     }
     list.push({ s: inn ? inn.s : line - CALL, J, kind: 'in', cid: inn?.cid ?? null, g });
     list.push({ s: out ? out.s : far + CLEAR, J, kind: 'out', cid: out?.cid ?? null, g });
+  }
+
+  // The controllers of the junctions the car groups `ids` are of (the city's lanes' lights, src/traffic.js _cityLights,
+  // #1190): a Map group -> Junction, of the groups some junction has. Each controller is made once, a junction's first
+  // group first in the order given (a sorted list: the run's stream draws them alike), and runs from then on as the
+  // route's do; its walkers' buttons are pressed as theirs.
+  carGroups(ids) {
+    const out = new Map();
+    for (const id of ids) { const rec = this.byCar.get(id); if (rec) out.set(id, this._junction(rec)); }
+    this.buttons = [...this.ctl.values()].flatMap((J) => J.groups.filter((x) => x.button).map((x) => [J, x.id]));
+    return out;
   }
 
   // the controllers one step on; the buttons pressed

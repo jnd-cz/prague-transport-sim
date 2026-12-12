@@ -60,7 +60,7 @@ import { CabFrame } from './cabframe.js';
 import { CAB_FOV, makeView, poseCamera, leadFront, poseMirror, previewSpot, previewCamera, lookMax } from './cameras.js';
 import { Controls, controlMode } from './input.js';
 import { Sky, FAR_MARGIN, fetchForecast, outdoorTemperature } from './weather.js';
-import { loadLine, CITY_TRACK_FILES } from './lineFiles.js';
+import { loadLine, CITY_TRACK_FILES, CITY_CAR_FILES } from './lineFiles.js';
 import { GraphRoute } from './graphRoute.js';
 import { People, PEOPLE_FILES, loadPeople } from './people.js';
 import { PassengerView } from './passengerView.js';
@@ -102,6 +102,7 @@ if (tileObjects) { load.prefetch('data/city.wire.json'); load.prefetch('data/cit
 if (tiled) load.prefetch('data/tiles.json');
 if (params.get('tracks') !== 'line') for (const n of CITY_TRACK_FILES) load.prefetch(`data/city.${n}.json`); // (the city's track, src/lineFiles.js)
 load.prefetch('data/city.graph.json'); // (the city's track graph the trams run on, src/lineFiles.js, #32)
+if (params.get('cars') !== 'line') for (const n of CITY_CAR_FILES) load.prefetch(`data/city.${n}.json`); // (the city's lanes the cars drive on, #1190)
 load.prefetch('data/city.routes.json'); // (the timetable's routes over it, src/routeFile.js)
 load.prefetch('data/tiles/far.bin'); // (the city's far ground, src/farGround.js, #715 stage D; data before it has none)
 load.prefetch('data/tiles/landmarks.bin'); // (the city's landmarks and silhouette, src/cityLandmarks.js; the same)
