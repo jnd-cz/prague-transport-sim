@@ -153,6 +153,9 @@ PAINT_GAP = 5       # stations a line may go unseen and be the same line still (
 PAINT_OUT = 1.9     # m: a line this far outside the rules' lanes (half a lane at the widest cap) is not their edge
 ARROW = (1.1, 2.4)  # m from a line to an arrow in the middle of the lane beside it (a cycle lane's sign lies nearer)
 ARROW_ON = 4.6      # m at most from that arrow to the next lane's (PAINT_NARROW at least)
+ARROWS_READ = False  # the reading's arrows are not used: tools/lane_marks.py's BLOB marks are mostly not arrows (a
+                     # sample of 12 stations on the photo, 2026-12-12: 2 of 10 were a symbol of paint, the rest pale
+                     # cars, a lorry, hatching's bars, a lamp's light; 2 of a station's 3 arrows not found)
 KINDS = ("drive", "bus", "cycle", "parking", "shoulder", "tram", "median")
 SOURCES = ("survey", "tsk", "osm area", "osm tag", "estimate")
 TRAM = ("none", "bed", "reserved", "shared")
@@ -1501,7 +1504,7 @@ def build(inp, box=None, log=print):
             heur["a painted line taken through a station it was not seen at"] += bridge(rows)
             ruled = {q: res[q] for q in got}
             roles, n = line_roles(got, {q: paint_lines(rows[q], args[q]["lo"], args[q]["hi"], args[q]["kerb"], args[q]["tracks"])
-                                        for q in got if rows[q] is not None}, res, arrows)
+                                        for q in got if rows[q] is not None}, res, arrows if ARROWS_READ else None)
             heur["painted lines whose place among the lanes was told by the edge's other stations"] += n["told"]
             heur["painted lines seen at one station alone between two read: not read"] += n["alone"]
             heur["painted lines far outside the rules' lanes along the edge: not read"] += n["outside"]

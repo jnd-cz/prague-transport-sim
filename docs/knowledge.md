@@ -3232,8 +3232,12 @@ Review these when realism matters; most move into the build in M2.
     481 lie between a painted station and one not, 247 where a painted stretch ends. A sample of 18 painted stations
     before the last three rules, read on the photo: 12 right, 1 width off, 3 wrong (a solid edge line taken for the
     divider of two lanes whose arrows lay both left of it; a row of parking boxes' line taken for a lane's edge; a
-    hatched island), 2 not readable in shade. The arrows' places are kept by the reading since (`format` 2: an arrow
-    lies in the middle of a lane, so the line beside it has a lane on that side); hatching's too, not used yet.
+    hatched island), 2 not readable in shade. The reading keeps the places of what it passes over as arrows and
+    words, and of the hatching (`format` 2), and the division can take an arrow as a lane beside its line
+    (`lanes_beside`); it does not (`ARROWS_READ`): those marks are mostly no arrows. Of 10 such marks at 12 random
+    stations, read on the photo, 2 were a symbol of paint (an arrow, a give-way triangle), the others pale cars, a
+    lorry, hatching's bars, a lamp's light; at a station with three arrows it found one. Against the lanes, 21 % of
+    them lie within 0.5 m of a driving lane's middle and 35 % in none, on the rules' division and the painted alike.
   - **An edge between two nodes of one junction of 25 m and more is a street's piece** (`inner_edge`): the roads
     file's junctions hold the forks' nodes for their signals, so the approach between a fork and its stop line, a
     slip road, kept OSM's line at the rules' width. Kbelská's west approach (8030, 850, 37 m) lay 1.2 m south of its
