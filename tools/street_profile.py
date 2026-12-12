@@ -2237,6 +2237,7 @@ CITY_WORKER_GB, CITY_TASKS = 3.5, 25
 # (a square's key, #715: the city's records within this of it, tools/tile_keys.py: the survey areas its build takes,
 # CITY_ROUND, and the rules' reach past them, REACH and SW_REACH 15 m)
 STREET_REACH = CITY_ROUND + 20.0
+OWN = ("city.streets.json", "city.streets.bin")   # (the city's build's own files: no input of a square's key)
 KEYS_ENV = "TRAM_STREET_KEYS"   # (set by the city's build for its workers: trace what each reads)
 
 
@@ -2817,7 +2818,10 @@ def build(ln, cell=300.0, jobs=None, root=ROOT, changed=False):
     if city:   # (each square's key, #715: those whose key is as written keep their block, with changed)
         import tile_keys
         os.environ[KEYS_ENV] = "1"
-        now = tile_keys.places(sq, root, STREET_REACH, mesh=False, size=cell, origin=(0.0, 0.0), name=square_name, osm=False)
+        # (the squares' own file no input of their keys: with it every square holding a street was stale after each
+        # build that changed one, and the file's survey log in every key made them all so, #1208)
+        now = tile_keys.places(sq, root, STREET_REACH, mesh=False, size=cell, origin=(0.0, 0.0), name=square_name, osm=False,
+                               leave=OWN)
         old = old_squares(root, cell) if changed else None
         if old is not None:
             why = tile_keys.stale([square_name(*ij) for ij in sq], now, old[0], root)

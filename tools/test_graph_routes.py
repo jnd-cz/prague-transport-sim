@@ -247,6 +247,66 @@ class Ends(unittest.TestCase):
         self.assertEqual((a["turn"], b["turn"]), ([None, "triangle"], ["triangle", None]))
 
 
+    def test_an_end_past_the_switch_into_its_loop_moves_onto_the_loops_leg(self):
+        # (#1241, Vysočanská's 31: matched 8.6 m onto the straight leg, the line on east, past the switch into the loop)
+        # edge 0 into the switch; on along edge 1 (2 km, no way back) or into the loop's leg, edge 2 (20 m), then edge 3,
+        # where the departing route starts 10 m on
+        lengths = [100.0, 2000.0, 20.0, 60.0]
+        passes = R.passes_of({"passes": [0, 1, 1, 0, 0, 1, 2, 0, 2, 1, 3, 0]})
+        names = {"h1": "H1", "h2": "H2", "t1": "T", "t2": "T"}
+        a = {"status": "covered", "edges": [[0, 1, 0.0, 100.0], [1, 1, 0.0, 8.0]], "stops": [["h1", 0, 0], ["t1", 0, 0]]}
+        b = {"status": "covered", "edges": [[3, 1, 10.0, 60.0]], "stops": [["t2", 0, 0], ["h2", 0, 0]]}
+        R.ends([a, b], names, lengths, passes, [0] * 4)
+        self.assertEqual(a["edges"], [[0, 1, 0.0, 100.0], [2, 1, 0.0, 8.0]])
+        self.assertEqual((a["turn"][1], a["turnM"][1], a.get("left")), ("loop", 22.0, 8.0))
+        # (on the loop's leg already: it stays)
+        a = {"status": "covered", "edges": [[0, 1, 0.0, 100.0], [2, 1, 0.0, 8.0]], "stops": [["h1", 0, 0], ["t1", 0, 0]]}
+        R.ends([a, b], names, lengths, passes, [0] * 4)
+        self.assertEqual((a["edges"][-1], a["turnM"][1], a.get("left")), ([2, 1, 0.0, 8.0], 22.0, None))
+
+
+class Signs(unittest.TestCase):
+    """A route's stops at their signs, its ends reaching its first and last ones (#1241)."""
+
+    def test_an_end_reaches_the_sign_behind_or_beyond_it(self):
+        passes, run = R.passes_of(G), [0, 0, 0]
+        edges = [[0, 1, 20.0, 100.0], [1, 1, 0.0, 30.0]]
+        # (the first sign 11 m behind the start on its edge, the last 5 m beyond the end on its)
+        self.assertEqual(R.to_signs(edges, (0, 9.0, None), (1, 35.0, None), LENGTHS, passes, run),
+                         [[0, 1, 9.0, 100.0], [1, 1, 0.0, 35.0]])
+        # (the first on the edge before: back over the pass, the first edge from its node; the last on the next edge: on
+        # over it from the last edge's node)
+        edges2 = [[1, 1, 5.0, 50.0], [2, -1, 80.0, 70.0]]
+        self.assertEqual(R.to_signs(edges2, (0, 97.0, None), (2, 65.0, None), LENGTHS, passes, run),
+                         [[0, 1, 97.0, 100.0], [1, 1, 0.0, 50.0], [2, -1, 80.0, 65.0]])
+        self.assertEqual(R.to_signs([[0, 1, 20.0, 90.0]], None, (1, 15.0, None), LENGTHS, passes, run),
+                         [[0, 1, 20.0, 100.0], [1, 1, 0.0, 15.0]])
+        # (signs within the route, on an edge it does not meet, or past SIGN_REACH: the route as it is)
+        for first, last in (((0, 30.0, None), (1, 10.0, None)), ((2, 5.0, None), None)):
+            self.assertEqual(R.to_signs(edges, first, last, LENGTHS, passes, run), edges)
+        self.assertEqual(R.to_signs([[0, 1, 90.0, 100.0]], (0, 10.0, None), None, LENGTHS, passes, run),
+                         [[0, 1, 90.0, 100.0]])
+
+    def test_a_route_cut_to_its_first_and_last_stops(self):
+        # (a sign before the timetable's point the route ended at: it ends at the sign; both ways along an edge)
+        edges = [[0, 1, 20.0, 100.0], [1, 1, 0.0, 30.0]]
+        self.assertEqual(R.cut_edges(edges, 5.0, 100.0), [[0, 1, 25.0, 100.0], [1, 1, 0.0, 20.0]])
+        self.assertEqual(R.cut_edges(edges, 0.0, 110.0), edges)
+        self.assertEqual(R.cut_edges(edges, 0.0, 80.0), [[0, 1, 20.0, 100.0]])
+        self.assertEqual(R.cut_edges([[2, -1, 80.0, 0.0]], 10.0, 70.0), [[2, -1, 70.0, 10.0]])
+
+    def test_a_stop_stands_at_its_sign_else_ahead_of_its_timetable_point(self):
+        from shapely.geometry import LineString, Point
+        rl = LineString([(0, 0), (500, 0)])
+        q = Point(200, 4)   # (the timetable's point, 4 m off the track)
+        self.assertEqual(R.stop_s(rl, q, (0, 0, (189.0, 0.2))), [189.0, 4.0])
+        self.assertEqual(R.stop_s(rl, q, None), [206.0, 4.0])
+        # (a sign off the route, or further along than SIGN_LOOK: the rule's point)
+        self.assertEqual(R.stop_s(rl, q, (0, 0, (190.0, 9.0))), [206.0, 4.0])
+        self.assertEqual(R.stop_s(rl, q, (0, 0, (400.0, 0.0))), [206.0, 4.0])
+        self.assertEqual(R.stop_s(rl, Point(497, 1), None), [500.0, 1.0])
+
+
 class Anchor(unittest.TestCase):
     """A route's start on its first platform's track (the maintainer, #940: Depo Hostivař's B on the middle ring, where
     the shape was matched onto the outer one)."""

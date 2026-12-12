@@ -472,7 +472,8 @@ def main():
     city = City()
     n = len(city.T.lines)
     lines = {}
-    for p in sorted(glob.glob(os.path.join(ROOT, "data", "line*.json")), key=lambda q: (len(q), q)):
+    # (the built lines only for --check: the city's build reads none, a rebuild writes them after it, #1208)
+    for p in sorted(glob.glob(os.path.join(ROOT, "data", "line*.json")) if args.check else (), key=lambda q: (len(q), q)):
         m = re.fullmatch(r"line(\d+)\.json", os.path.basename(p))
         if m and (not args.lines or m.group(1) in args.lines.split(",")):
             with open(p, encoding="utf-8") as f:

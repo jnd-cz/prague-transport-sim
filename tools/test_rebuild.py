@@ -194,6 +194,17 @@ class StepCacheTest(unittest.TestCase):
         self.write("raw/in.txt", "two")
         self.assertEqual(self.build(), [0, 0])
 
+    def test_the_extracts_hash_sidecar_is_no_input_of_a_step(self):
+        # (#1208: osm_local.base_id's sidecar holds the extract's date: another in each checkout that fetched it anew)
+        r = stepcache.DERIVED[0]
+        os.makedirs(os.path.join(self.root, os.path.dirname(r)), exist_ok=True)
+        self.write(r, "1:1 abc\n")
+        self.write("tools/helper.py", "import os\nK = len(open(os.path.join(os.path.dirname(__file__), '..', "
+                                      f"{r!r})).read()) * 0 + 1\n")
+        self.assertEqual(self.build(), [0, 0])
+        self.write(r, "1:2 abc\n")
+        self.assertEqual(self.build(), ["skip", "skip"])
+
     def test_same_output_stops_there(self):
         self.build()
         self.write("tools/helper.py", "K = 1  # (a comment)\n")
@@ -678,7 +689,9 @@ class StepsTest(unittest.TestCase):
         the styles; the structures and the cross level of the edges read the top of rail the lines' heights write, the
         limits' gradient boards the heights (#1056)."""
         first = [" ".join(st) for st, _, _ in rebuild.CITY]
-        self.assertLess(first.index("graph_routes.py"), first.index("city_platforms.py"))
+        # (the routes after the platforms: their stops stand at the platforms' stop points, #1241)
+        self.assertLess(first.index("city_platforms.py"), first.index("graph_routes.py"))
+        self.assertIn("city_platforms", rebuild.WAITS["graph_routes"])
         self.assertLess(first.index("city_platforms.py"), first.index("dtm.py --city"))
         self.assertLess(first.index("dtm.py --city"), first.index("edge_styles.py"))
         # (the scheme's reading takes its termini from the stops and is the styles' baseline, #1112)
