@@ -27,6 +27,9 @@ const TRAM_CIRCLE = 30;
 const GIVE_UP = 200, GIVE_UP_FAR = 100;
 const OTHER_LINES = ['9', '15', '23', '2', '18', '13', '7', '4'];
 const MAX_CARS = 30, FADE = 1.2;
+// m round the route within which the line game reads the city's lanes (#1190): the 420 m the cars live in round our
+// tram's front, and room for their next lanes
+const CITY_REACH = 600;
 export const MAX_WALKERS = 90;
 const TRACK_CLEAR = 2.8; // pedestrians and cars keep this far from a track centre line
 // a walker at a crossing over the tracks waits for a tram whose front reaches it within TRAM_LOOK s, or stands within
@@ -87,6 +90,59 @@ class Path {
     }
     return this.vmax;
   }
+}
+
+// A city lane's middle (data/city.lanes.json, tools/city_lanes.py lane_span, #1188): its edge's points `p` (m, a to b)
+// between lo and hi m along the edge, each moved `off` cm to the right of a to b: one figure (the edge's points between
+// its two ends), or one a station (n stations at (k + 0.5) / n of the edge's length, null where the lane is not there:
+// the stations between its ends, the offset between them as the line between the two; a lane that begins along its edge
+// begins half a station before its first). Each point is moved square to the segment it lies on (from it on: a point on
+// a vertex, by the segment after it). [] where under 0.5 m is left.
+function laneSpan(p, off, lo, hi) {
+  const n = p.length, cum = [0];
+  for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+  const len = cum[n - 1];
+  let at, o;
+  lo = Math.max(lo, 0); hi = Math.min(hi, len);
+  if (Array.isArray(off)) {
+    const m = off.length, ss = [], oo = [];
+    for (let k = 0; k < m; k++) if (off[k] !== null && off[k] !== undefined) { ss.push(((k + 0.5) * len) / m); oo.push(off[k] / 100); }
+    if (!ss.length) return [];
+    if (off[0] === null || off[0] === undefined) lo = Math.max(lo, ss[0] - len / m / 2);
+    if (off[m - 1] === null || off[m - 1] === undefined) hi = Math.min(hi, ss[ss.length - 1] + len / m / 2);
+    if (hi - lo < 0.5) return [];
+    at = [lo, ...ss.filter((s) => s > lo + 0.01 && s < hi - 0.01), hi];
+    o = at.map((s) => {
+      if (s <= ss[0]) return oo[0];
+      if (s >= ss[ss.length - 1]) return oo[oo.length - 1];
+      let i = 0;
+      while (ss[i + 1] < s) i++;
+      return oo[i] + ((oo[i + 1] - oo[i]) * (s - ss[i])) / (ss[i + 1] - ss[i]);
+    });
+  } else {
+    if (hi - lo < 0.5) return [];
+    at = [lo, ...cum.filter((s) => s > lo + 0.01 && s < hi - 0.01), hi];
+    o = at.map(() => off / 100);
+  }
+  let k = 0;
+  return at.map((s, i) => {
+    // (the segment it lies on; a point within float's noise of a vertex is that vertex)
+    while (k < n - 2 && cum[k + 1] <= s + 1e-9) k++;
+    const seg = cum[k + 1] - cum[k], safe = seg > 0 ? seg : 1, t = Math.abs(s - cum[k]) < 1e-9 ? 0 : (s - cum[k]) / safe;
+    const dx = p[k + 1][0] - p[k][0], dy = p[k + 1][1] - p[k][1];
+    return [p[k][0] + dx * t + (dy / safe) * o[i], p[k][1] + dy * t - (dx / safe) * o[i]];
+  });
+}
+
+// a path's curve through a junction (data/city.lanes.json `c`): the cubic from p0 to p1 with its handles c1, c2, at
+// max(3, chord / 1.2) pieces (the points the old connector had, #1190)
+function curvePoints(p0, c1, c2, p1) {
+  const d = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), n = Math.max(3, Math.ceil(d / 1.2)), out = [];
+  for (let i = 0; i <= n; i++) {
+    const u = i / n, v = 1 - u, a = v * v * v, b = 3 * v * v * u, c = 3 * v * u * u, e = u * u * u;
+    out.push([a * p0[0] + b * c1[0] + c * c2[0] + e * p1[0], a * p0[1] + b * c1[1] + c * c2[1] + e * p1[1]]);
+  }
+  return out;
 }
 
 // How far an AI tram needs to stop before a signal that is no longer GO. When the GO starts blinking
@@ -287,7 +343,9 @@ export class Traffic {
         this.index.get(kk).push([kind, k, s]);
       }
     };
-    for (const R of N.roads) {
+    // (the cars on the city's lanes where the page has them, data.cityLanes: the line network's roads and lanes are then
+    // not read, #1190)
+    for (const R of data.cityLanes ? [] : N.roads) {
       const road = { path: new Path(pts(R.p)), w: R.w, o: R.o || 0, tram: R.tram, b: R.b || 0, t: R.t || 0, ln: R.ln, lf: R.lf, lb: R.lb,
         ends: R.ends, way: R.way, fitLo: R.lo ? m(R.lo) : null, fitHi: R.hi ? m(R.hi) : null, fitMed: R.med ? R.med.map(m) : null,
         trk: R.trk ? R.trk.map(m) : null, dk: R.dk ? R.dk.map(m) : null };
@@ -311,9 +369,11 @@ export class Traffic {
       this.walks.push(walk);
     }
     N.walks.forEach((W, i) => { this.walks[i].links = W.links.map((e) => e.map(([k, s]) => ({ walk: this.walks[k], s: s / 100 }))); });
-    this._loadLanes(N, pts);
+    this.cityRoads = data.cityRoads || null;
+    if (data.cityLanes) this._loadCityLanes(data.cityRoads, data.cityLanes, addIndex, data.cityArea === undefined ? this._cityReach(route, game.backRoute) : data.cityArea);
+    else this._loadLanes(N, pts);
     this._loadDoors(N);
-    this._loadSignals(N);
+    this._loadSignals(N, data.cityHeads);
 
     this.cars = [];
     this.walkers = [];
@@ -437,6 +497,136 @@ export class Traffic {
     }
   }
 
+  // The city's lanes (#1190; data/city.lanes.json, tools/city_lanes.py, #1188) on its road graph (data/city.roads.json): a
+  // lane is its edge's line moved across between its two ends (laneSpan), and every car keeps its middle (across the strip
+  // is #1191). Only the lanes of kind `drive` are driven here: a parking strip never (the maintainer, PR #1187), a bus or a
+  // cycle lane not by cars. A lane used both ways (direction 0) is two lanes, one each way, on its middle. The paths
+  // through a junction and where lanes run on at a node are the file's (`connectors`, `joins`): the cubic from one lane's
+  // end to the next one's start by the build's two handles; one whose ends are under a metre apart is none (the car steps
+  // onto the next lane, as before). A lane's ends are at its edge's nodes, and the nodes a path joins are one junction
+  // (lane.from, lane.to: its number). A road (this.roads) is an edge with a driven lane; its height is the street's, or a
+  // span over its own line on a bridge or in a tunnel (`level`). `area(x, y)`: whether an edge with a point there is
+  // read (the line game: near its route); every edge without one. Lights and stop lines: _cityLights.
+  _loadCityLanes(R, C, addIndex, area = null) {
+    if (C.roads !== R.build) console.warn(`data/city.lanes.json is of roads ${C.roads}, data/city.roads.json is ${R.build}`);
+    this.city = C;
+    this.laneList = [];
+    this.lanesFrom = new Map();
+    this.lanesTo = new Map();
+    this.connectors = new Map();
+    this.conflicts = new Map();
+    this.laneGrid = new Map();
+    const E = R.edges, L = C.lanes, nL = L.edge.length, drive = C.kinds.indexOf('drive');
+    const edgePts = (e) => {
+      const f = E.xy[e], out = [];
+      let x = 0, y = 0;
+      for (let i = 0; i < f.length; i += 2) { x += f[i]; y += f[i + 1]; out.push([x / 1000, y / 1000]); }
+      return out;
+    };
+    // (the nodes a path joins are one junction: union-find over them)
+    const up = new Map(), find = (a) => {
+      let r = a;
+      while (up.has(r)) r = up.get(r);
+      while (a !== r) { const n = up.get(a); up.set(a, r); a = n; }
+      return r;
+    };
+    const paths = [C.connectors, C.joins].filter(Boolean);
+    // (which end of each lane a path runs between: bit 1 the first lane's end at its edge's b, bit 2 the next lane's; a
+    // file without the curves: by the lanes' directions)
+    const flag = (P, i) => (P.c ? P.c[5 * i + 4] : (L.dir[P.a[i]] >= 0 ? 1 : 0) | (L.dir[P.b[i]] < 0 ? 2 : 0));
+    const node = (ln, atB) => (atB ? E.b : E.a)[L.edge[ln]];
+    for (const P of paths) {
+      for (let i = 0; i < P.a.length; i++) {
+        const f = flag(P, i), a = find(node(P.a[i], !!(f & 1))), b = find(node(P.b[i], !!(f & 2)));
+        if (a !== b) up.set(a, b);
+      }
+    }
+    // the roads and their lanes: lane objects by the file's index, [forward, back] (back: a lane used both ways, driven b
+    // to a)
+    this.roadOf = new Map();
+    this.cityLane = new Array(nL);
+    for (let ln = 0; ln < nL; ln++) {
+      if (L.kind[ln] !== drive) continue;
+      const e = L.edge[ln];
+      let road = this.roadOf.get(e);
+      if (road === undefined) {
+        const p = edgePts(e);
+        if (area && !p.some(([x, y]) => area(x, y))) { this.roadOf.set(e, null); continue; }
+        const lv = E.level?.[e] || 0;
+        road = { path: new Path(p), k: e, b: lv > 0 ? 1 : 0, t: lv < 0 ? 1 : 0, dk: null, lanes: [] };
+        road.hf = lv ? ((w) => (x, y) => w(x, y) + 0.12)(this.ground.way(p, lv > 0, lv < 0)) : (x, y) => this.ground.surface(x, y);
+        this.roadOf.set(e, road);
+        this.roads.push(road);
+        if (road.path.length >= 15) addIndex('r', this.roads.length - 1, road.path); // spawn only on real streets
+      }
+      if (!road) continue;
+      const pts = laneSpan(road.path.p, L.off[ln], L.from[ln] / 100, L.to[ln] / 100);
+      if (pts.length < 2) continue;
+      const lo = L.from[ln] / 100, hi = L.to[ln] / 100, d = L.dir[ln];
+      const make = (dir) => {
+        const path = new Path(dir > 0 ? pts : [...pts].reverse());
+        path.hf = road.hf; // (what its cars stand on, for the level of the places on it: _trackCrossings)
+        const lane = { id: dir < 0 && d === 0 ? nL + ln : ln, ln, road, k: e, dir, sel: L.i[ln], w: L.w[ln], path, lo, hi,
+          from: find(dir > 0 ? E.a[e] : E.b[e]), to: find(dir > 0 ? E.b[e] : E.a[e]), outs: [] };
+        this.laneList.push(lane);
+        road.lanes.push(lane);
+        // (in the grid of lane points every 2 m: a lane's own points may be 10 m apart)
+        for (let s = 0; s <= path.length + 1; s += 2) {
+          const q = path.at(Math.min(s, path.length));
+          const key = Math.floor(q.x / 4) * 100003 + Math.floor(q.y / 4);
+          if (!this.laneGrid.has(key)) this.laneGrid.set(key, []);
+          this.laneGrid.get(key).push([q.x, q.y]);
+        }
+        return lane;
+      };
+      this.cityLane[ln] = d === 0 ? [make(1), make(-1)] : [make(d)];
+    }
+    // the paths, on the lanes they leave (lane.outs [{ to, i, list }], in the file's order: the connectors, then the joins)
+    const pick = (ln, atB, entering) => {
+      const o = this.cityLane[ln];
+      if (!o) return null;
+      // (a lane driven a to b ends at b and starts at a; one used both ways is driven the way the path's end says)
+      const want = entering ? (atB ? -1 : 1) : (atB ? 1 : -1);
+      return o.find((x) => x.dir === want) || null;
+    };
+    this.cityPaths = { bad: 0 };
+    for (const P of paths) {
+      for (let i = 0; i < P.a.length; i++) {
+        const f = flag(P, i), a = pick(P.a[i], !!(f & 1), false), b = pick(P.b[i], !!(f & 2), true);
+        if (!a || !b) { if (this.cityLane[P.a[i]] && this.cityLane[P.b[i]]) this.cityPaths.bad++; continue; }
+        a.outs.push({ to: b, i, list: P });
+      }
+    }
+  }
+
+  // what of the city's lanes the line game reads (#1190): whether (x, y) lies within CITY_REACH of the route or the back
+  // route (100 m cells round their points every 20 m); the traffic lives within 420 m of our tram's front
+  _cityReach(...routes) {
+    const cells = new Set(), C = 100, k = Math.ceil(CITY_REACH / C);
+    for (const rt of routes) {
+      if (!rt) continue;
+      for (let s = 0; s <= rt.length; s += 20) {
+        const p = rt.at(s), cx = Math.floor(p.x / C), cy = Math.floor(p.y / C);
+        for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) cells.add((cx + i) * 100003 + cy + j);
+      }
+    }
+    return (x, y) => cells.has(Math.floor(x / C) * 100003 + Math.floor(y / C));
+  }
+
+  // the city's path from lane a to lane b (its out { to, i, list }) as a connector's path, from p0 (a's end) to p1 (b's
+  // start): the file's cubic by its two handles (dm from the two ends); a file without them, tangent to both lanes a third
+  // of the chord long (the old connector's curve)
+  _cityConnector(a, out, p0, p1) {
+    const P = out.list, i = out.i, A = [p0.x, p0.y], B = [p1.x, p1.y];
+    let c1, c2;
+    if (P.c) { c1 = [A[0] + P.c[5 * i] / 10, A[1] + P.c[5 * i + 1] / 10]; c2 = [B[0] + P.c[5 * i + 2] / 10, B[1] + P.c[5 * i + 3] / 10]; }
+    else {
+      const d = Math.hypot(B[0] - A[0], B[1] - A[1]) / 3;
+      c1 = [A[0] + p0.hx * d, A[1] + p0.hy * d]; c2 = [B[0] - p1.hx * d, B[1] - p1.hy * d];
+    }
+    return new Path(curvePoints(A, c1, c2, B));
+  }
+
   // whether a connector passes within a car's width of the last (end) or first 5 m of a lane, where a
   // car stands waiting at the junction or has just left it
   _nearLaneEnd(conn, lane, end) {
@@ -466,7 +656,9 @@ export class Traffic {
 
   // lanes a car on lane `a` may take at the junction it drives to: another road, no U-turn, not
   // against a one-way street (those have no lane in that direction)
+  // (on the city's lanes: those the file's paths lead to, in its order, #1190)
   nextLanes(a) {
+    if (a.outs) return a.outs.map((o) => o.to);
     const here = a.path.at(a.path.length);
     return (this.lanesFrom.get(a.to) || []).filter((b) => {
       if (b.road === a.road) return false;
@@ -487,14 +679,17 @@ export class Traffic {
   }
 
   // the connector from the end of lane a to the start of lane b (cubic Hermite with the lanes'
-  // tangents), or null where they already touch
+  // tangents; on the city's lanes the file's curve, #1190), or null where they already touch
   connector(a, b) {
     const key = `${a.id}>${b.id}`;
     if (this.connectors.has(key)) return this.connectors.get(key);
     const p0 = a.path.at(a.path.length), p1 = b.path.at(0);
     const d = Math.hypot(p1.x - p0.x, p1.y - p0.y);
     let c = null;
-    if (d >= 1) {
+    if (a.outs) {
+      const out = a.outs.find((o) => o.to === b), path = out && d >= 1 ? this._cityConnector(a, out, p0, p1) : null;
+      if (path) c = { id: key, from: a, to: b, at: a.to, path };
+    } else if (d >= 1) {
       const pts = [], n = Math.max(3, Math.ceil(d / 1.2));
       for (let i = 0; i <= n; i++) {
         const t = i / n, t2 = t * t, t3 = t2 * t;
@@ -502,6 +697,8 @@ export class Traffic {
         pts.push([h00 * p0.x + h10 * d * p0.hx + h01 * p1.x + h11 * d * p1.hx, h00 * p0.y + h10 * d * p0.hy + h01 * p1.y + h11 * d * p1.hy]);
       }
       c = { id: key, from: a, to: b, at: a.to, path: new Path(pts) };
+    }
+    if (c) {
       // its surface: the two lanes' surfaces, blended along it (they meet at a bridge end)
       const ha = a.road.hf, hb = b.road.hf;
       c.hf = ha === hb || !(a.road.b || b.road.b || a.road.dk || b.road.dk) ? ha : (x, y) => {
@@ -802,7 +999,8 @@ export class Traffic {
         const r = this.roads[k];
         const lane = r.lanes[Math.floor(this.rand() * r.lanes.length)];
         if (lane) {
-          const s = Math.max(0, Math.min(lane.path.length, (lane.dir > 0 ? s0 : r.path.length - s0) - lane.trim));
+          // (on the city's lanes: the lane between lo and hi m along its edge, #1190)
+          const s = Math.max(0, Math.min(lane.path.length, lane.outs ? (lane.dir > 0 ? s0 - lane.lo : lane.hi - s0) : (lane.dir > 0 ? s0 : r.path.length - s0) - lane.trim));
           // (not within 50 m of a stop line that is not green: it came in at speed and ran the red)
           // (from the stop line, which can be up to 40 m before the lane's end: a car spawned 10 m before a
           // red line at 11.5 m/s, line 17 seed 5)
@@ -1600,7 +1798,7 @@ export class Traffic {
   // kerb of the street the node lies on, facing the people waiting across. Phases as _pedRed: walking across the tram
   // street (or a road along it) with the cross phase, across a side street with the trams going straight.
   // this.pedCross: [{ x, y, cx, cy, sig, along, heads }].
-  _loadSignals(N) {
+  _loadSignals(N, cityHeads = null) {
     // (a signal by its index in the line data: game.js keeps it on each of its signals)
     const sigOf = new Map(this.game.signals.filter((s) => s.i !== undefined).map((s) => [s.i, s]));
     const sig = (i) => {
@@ -1613,7 +1811,8 @@ export class Traffic {
     const head = (h) => ({ x: h.p[0] / 100, z: -h.p[1] / 100, h: h.z / 100, face: h.face / 1000 });
     this.lightLanes = [];
     this.lightSigs = [];
-    for (const L of N.lights) {
+    // (the city's lanes: their own lights, _cityLights, #1190)
+    for (const L of this.city ? [] : N.lights) {
       const lane = this.laneList[L.lane];
       lane.light = { sig: sig(L.sig), kind: L.kind, head: L.head, back: L.back / 100, src: L.src };
       this.lightLanes.push(lane);
@@ -1622,15 +1821,60 @@ export class Traffic {
       const s = sig(i), P = this.route.at(s.cross), h = this.route.heading(s.cross, 6);
       this.lightSigs.push({ sig: s, x: P.x, y: P.y, hx: h.hx, hy: h.hy });
     }
-    this.heads = N.heads.map(head);
+    this.heads = this.city ? [] : N.heads.map(head);
     this.pedCross = N.pedCross.map((c) => ({ x: c.p[0] / 100, y: c.p[1] / 100, cx: c.c[0] / 1e4, cy: c.c[1] / 1e4, sig: sig(c.sig), along: c.along, heads: c.heads }));
     this.pedHeads = N.pedHeads.map(head);
+    if (this.city) { this._cityLights(this.city, cityHeads); return; }
     const osm = this.lightLanes.filter((l) => l.light.src === 'osm').length;
     console.log(`traffic lights: ${N.heads.length} car heads at ${this.lightSigs.length} junctions (stop lines: ${osm} from OSM, ${this.lightLanes.length - osm} at the junction edge); pedestrian signals: ${N.pedHeads.length} heads at ${this.pedCross.length} crossings`);
   }
 
+  // The city's lights (#1190): a lane's light is its approach's car head's group (data/city.lanes.json `group`, an index
+  // into `groups`), shown by its junction's controller (src/junction.js), which the line game runs for every junction a
+  // lane read here has a group of (src/lineJunctions.js carGroups); its stop line the approach's stop place (`stops`, mm
+  // along the lane's edge): lane.light = { group, J, head, back, src: 'city' }. A lane with no group, or whose junction
+  // runs no controller (?junctions=0), has none: it gives way (no stand-in rule, the record's §2). The heads drawn: the
+  // car heads of those groups (data/city.heads.json) at their poles, facing their approach; this.headLights [head, light]
+  // sets each one's aspect (src/trafficView.js).
+  _cityLights(C, H) {
+    const gOf = new Map(), stopOf = new Map();
+    for (const [ln, g] of C.group || []) gOf.set(ln, C.groups[g]);
+    for (const [ln, mm] of C.stops || []) stopOf.set(ln, mm / 1000);
+    const want = new Set();
+    for (const lane of this.laneList) { const g = gOf.get(lane.ln); if (g) want.add(g); }
+    const J = this.game.junctions?.carGroups ? this.game.junctions.carGroups([...want].sort()) : new Map();
+    const R = this.cityRoads, headOf = new Map();
+    this.headLights = [];
+    for (const h of H?.heads || []) {
+      if (h.kind !== 'car' || !h.pole || !J.has(h.group)) continue;
+      const road = this.roadOf?.get(h.stop?.[0]);
+      let face = 0;
+      if (road && h.stop) { // (facing the cars that come to its stop line: against its edge's way there)
+        const q = road.path.at(h.stop[1] / 1000), d = h.stop[2] < 0 ? -1 : 1;
+        face = Math.atan2(-q.hx * d, q.hy * d);
+      } else if (R) continue;
+      const [x, y] = h.pole;
+      if (!headOf.has(h.group)) headOf.set(h.group, []);
+      headOf.get(h.group).push(this.heads.length);
+      this.headLights.push([this.heads.length, { group: h.group, J: J.get(h.group) }]);
+      this.heads.push({ x, z: -y, h: this.ground.surface(x, y), face });
+    }
+    let n = 0;
+    for (const lane of this.laneList) {
+      const g = gOf.get(lane.ln), ctl = g && J.get(g);
+      if (!ctl) continue;
+      const stop = stopOf.get(lane.ln);
+      const back = stop === undefined ? 0 : Math.max(0, Math.min(lane.path.length, lane.dir > 0 ? lane.hi - stop : stop - lane.lo));
+      lane.light = { group: g, J: ctl, head: headOf.get(g)?.[0] ?? -1, back, src: 'city' };
+      this.lightLanes.push(lane);
+      n++;
+    }
+    console.log(`traffic lights (the city's lanes): ${n} lanes of ${want.size} groups, ${J.size} with a controller, at ${new Set(J.values()).size} junctions; ${this.heads.length} car heads; pedestrian signals: ${this.pedHeads.length} heads at ${this.pedCross.length} crossings`);
+  }
+
   // the light an approach shows: 'green' | 'amber' | 'red' | 'redamber' (the last 2 s before green)
   lightAspect(L) {
+    if (L.J) { const a = L.J.aspect(L.group); return a === 'green' || a === 'amber' || a === 'redamber' ? a : 'red'; } // (the city's, #1190)
     const sig = L.sig, Y = sig.cycle, t = sig.t;
     if (sig.jn) return this.game.junctions.carAspect(sig, L.kind); // (its junction's car groups, src/lineJunctions.js)
     if (L.kind === 'along') return sig.backState === 'go' ? 'green' : sig.backState === 'warn' ? 'amber' : Y.C - t < 2 ? 'redamber' : 'red';

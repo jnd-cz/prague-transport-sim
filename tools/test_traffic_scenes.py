@@ -35,6 +35,29 @@ ORDER = """async (name) => {
 }"""
 
 
+# a scene run on the build's own format of a line (data/lineN.network.json) and on the city's (data/city.roads.json,
+# data/city.lanes.json; #1190), every car in its lane's middle: the steps whose states (every car, walker and the tram,
+# to the mm) differ, the first of them, and whether the runs' results and the scene's report are the same
+SAME = """async ([name, args]) => {
+  const S = window.S;
+  const go = (fmt) => {
+    S.useFormat(fmt);
+    const sc = S.SCENES[name](args), states = [];
+    const r = S.run(sc.T, { t: sc.t, tram: sc.tram ?? null, each: (T, clock) => { if (sc.each) sc.each(T, clock); states.push(JSON.stringify(S.state(T))); } });
+    delete r.trace;
+    // (what each read: the city's lanes, every path the file's curve)
+    const T = sc.T, read = T.city ? `city ${T.laneList.filter((l) => l.outs).length} lanes, ${[...T.connectors.values()].filter(Boolean).length} curves` : 'line';
+    return { states, read, result: JSON.stringify({ ...r, ...sc.report() }) };
+  };
+  const A = go('line'), B = go('city');
+  S.useFormat('city');
+  let differ = 0, first = null;
+  for (let k = 0; k < Math.max(A.states.length, B.states.length); k++) if (A.states[k] !== B.states[k]) { differ++; first ??= k; }
+  return { steps: A.states.length, read: [A.read, B.read], differ, first, line: first === null ? null : A.states[first], city: first === null ? null : B.states[first],
+    same: A.result === B.result, results: [A.result, B.result] };
+}"""
+
+
 class TrafficScenes(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -63,6 +86,20 @@ class TrafficScenes(unittest.TestCase):
     def clean(self, r):
         self.assertEqual(r['hits'], [], 'a collision the rules reported')
         self.assertEqual(r['overlaps'], [], 'cars, walkers or the tram inside each other')
+
+    def test_every_scene_runs_on_the_citys_lanes_as_on_the_lines_network_step_for_step(self):
+        # (#1190, docs/decisions/2026-12-10-city-traffic.md §7: the scenes' roads written in the city's format, every car
+        # in its lane's middle, give the same run as on the build's own format of a line, step for step)
+        names = self.page.evaluate("() => Object.keys(window.S.SCENES)")
+        self.assertGreaterEqual(len(names), 17)
+        for name in names:
+            with self.subTest(name):
+                r = self.page.evaluate(SAME, [name, {}])
+                self.assertGreater(r['steps'], 100)
+                self.assertEqual(r['read'][0], 'line')
+                self.assertRegex(r['read'][1], r'^city [1-9]')
+                self.assertEqual(r['differ'], 0, f'from step {r["first"]}:\nline {r["line"]}\ncity {r["city"]}')
+                self.assertTrue(r['same'], r['results'])
 
     def test_a_junction_without_signs_lets_every_car_through(self):
         r = self.play('junction')
