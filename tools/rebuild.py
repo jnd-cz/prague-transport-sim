@@ -70,7 +70,7 @@ tile_tracks.py the tracks per tile, tile_zebras.py the crossings' paint per tile
 tile_decks.py the survey's decks over the ground, tile_platforms.py the stops' platforms the survey does not draw (#1058),
 bridge_ways.py the ways on bridges on the decks the tiles' models carry them at (the survey's where near), data/city.bridgeways.json,
 and tile_features.py the placed objects per tile,
-#31; about 20 min where
+#31; each layer a cached step, from the index as the ground left it, #1243; about 20 min where
 reports/city-ground holds none); a rebuild of some lines builds none.
 
 A step whose tool, the modules it imports and the files it read hash as in one of its recorded runs is skipped, and
@@ -169,6 +169,7 @@ def names():
     """Every step's name (for --from)."""
     out = {"build_line", "geoportal", "dtm", "zps_source", "ipr_pits", "line_heights", "line_structures", "cross_level", "street_profile"}
     out |= {st[0][:-3] for st, _, _ in CITY + CITY_AFTER}
+    out |= {st[0][:-3] for st in PACKERS}
     return out | {st[0][:-3] for st in writers("17") + after("17") + ground_steps("17")}
 
 
@@ -620,6 +621,9 @@ TILE_TUNNELS = ["tile_tunnels.py"]   # (the tunnels through rock per tile: the v
 TILE_DECKS = ["tile_decks.py"]       # (the survey's decks per tile: a bridge's surface over the ground, its slab, #1059)
 TILE_PLATFORMS = ["tile_platforms.py"]  # (the stops' platforms the survey does not draw, as strips per tile, #1058)
 BRIDGE_WAYS = ["bridge_ways.py"]     # (the ways on bridges on the decks the tiles' models carry them at, #1145)
+# (the tiles' layers in the order they run: each a cached step (#1243), started from the index as the ground left it
+# (tools/tile_file.py ground_only) and reading what the ones before it wrote; bridge_ways reads tile_objects' models)
+PACKERS = [TILE_OBJECTS, TILE_TRACKS, TILE_FEATURES, TILE_ZEBRAS, TILE_TUNNELS, TILE_DECKS, TILE_PLATFORMS, BRIDGE_WAYS]
 
 
 def after_lines(built):
@@ -644,7 +648,12 @@ def city_tiles():
     """The city's tiles as the page fetches them (#715 stage D): city_ground.py builds the tiles whose key changed
     (tools/tile_keys.py; every tile where reports/city-ground holds none) and publishes every tile's ground,
     data/tiles/TILE.ground.bin, with data/tiles.json. After the lines' ground, which built the city mesh it reads. Not
-    a cached step: the tiles' own keys say what to build (its blocks' processes are not traced as a step's are)."""
+    a cached step: the tiles' own keys say what to build (its blocks' processes are not traced as a step's are).
+    Then the index as the ground left it (tools/tile_file.py ground_only) and the layers' steps (PACKERS), each a
+    cached step as the lines' are: a rebuild with nothing changed skips them, and a change runs the first step it
+    reaches and every one after it, as each reads the index the one before it wrote (#1243: 14 min of a rebuild with
+    nothing changed, the buildings' 588 s of them, ran on every run)."""
+    import tile_file
     log = os.path.join(ROOT, "reports", "rebuild", "city_tiles.log")
     t = time.time()
     timeline("city", CITY_TILES, t, None, "start")
@@ -654,71 +663,19 @@ def city_tiles():
     timeline("city", CITY_TILES, t, None, r.returncode)   # (no tracer: seconds only)
     if r.returncode:
         return "the city's tiles: FAILED, see reports/rebuild/city_tiles.log"
-    # (the buildings, walls and trees cut to the tiles, their heights from the ground just published: #715 stage D step 5)
-    t2 = time.time()
-    timeline("city", TILE_OBJECTS, t2, None, "start")
-    with open(os.path.join(ROOT, "reports", "rebuild", "tile_objects.log"), "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_OBJECTS[0]), *TILE_OBJECTS[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", TILE_OBJECTS, t2, None, r.returncode)
-    if r.returncode:
-        return "the city's tiles: the objects FAILED, see reports/rebuild/tile_objects.log"
-    t3 = time.time()
-    timeline("city", TILE_TRACKS, t3, None, "start")
-    with open(os.path.join(ROOT, "reports", "rebuild", "tile_tracks.log"), "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_TRACKS[0]), *TILE_TRACKS[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", TILE_TRACKS, t3, None, r.returncode)
-    if r.returncode:
-        return "the city's tiles: the tracks FAILED, see reports/rebuild/tile_tracks.log"
-    t4 = time.time()
-    timeline("city", TILE_FEATURES, t4, None, "start")
-    with open(os.path.join(ROOT, "reports", "rebuild", "tile_features.log"), "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_FEATURES[0]), *TILE_FEATURES[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", TILE_FEATURES, t4, None, r.returncode)
-    if r.returncode:
-        return "the city's tiles: the placed objects FAILED, see reports/rebuild/tile_features.log"
-    t5 = time.time()
-    timeline("city", TILE_ZEBRAS, t5, None, "start")
-    with open(os.path.join(ROOT, "reports", "rebuild", "tile_zebras.log"), "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_ZEBRAS[0]), *TILE_ZEBRAS[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", TILE_ZEBRAS, t5, None, r.returncode)
-    if r.returncode:
-        return "the city's tiles: the zebras FAILED, see reports/rebuild/tile_zebras.log"
-    t6 = time.time()
-    timeline("city", TILE_TUNNELS, t6, None, "start")
-    with open(os.path.join(ROOT, "reports", "rebuild", "tile_tunnels.log"), "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_TUNNELS[0]), *TILE_TUNNELS[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", TILE_TUNNELS, t6, None, r.returncode)
-    if r.returncode:
-        return "the city's tiles: the tunnels FAILED, see reports/rebuild/tile_tunnels.log"
-    t7 = time.time()
-    timeline("city", TILE_DECKS, t7, None, "start")
-    with open(os.path.join(ROOT, "reports", "rebuild", "tile_decks.log"), "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_DECKS[0]), *TILE_DECKS[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", TILE_DECKS, t7, None, r.returncode)
-    if r.returncode:
-        return "the city's tiles: the decks FAILED, see reports/rebuild/tile_decks.log"
-    t9 = time.time()
-    timeline("city", TILE_PLATFORMS, t9, None, "start")
-    with open(os.path.join(ROOT, "reports", "rebuild", "tile_platforms.log"), "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_PLATFORMS[0]), *TILE_PLATFORMS[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", TILE_PLATFORMS, t9, None, r.returncode)
-    if r.returncode:
-        return "the city's tiles: the platforms FAILED, see reports/rebuild/tile_platforms.log"
-    t8 = time.time()
-    with open(os.path.join(ROOT, "reports", "rebuild", "bridge_ways.log"), "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", BRIDGE_WAYS[0]), *BRIDGE_WAYS[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", BRIDGE_WAYS, t8, None, r.returncode)
-    if r.returncode:
-        return "the city's tiles: the bridge ways FAILED, see reports/rebuild/bridge_ways.log"
-    return f"the city's tiles: done in {(time.time() - t) / 60:.1f} min"
+    index = tile_file.load_index(ROOT)
+    if index is None:
+        return "the city's tiles: FAILED, no data/tiles.json after city_ground.py"
+    tile_file.write_index(tile_file.ground_only(index, ROOT), ROOT)
+    times = []
+    for st in PACKERS:
+        times.append(run_step("city", st, os.path.join(ROOT, "reports", "rebuild", f"{st[0][:-3]}.log"), phase="ground"))
+        if times[-1][2] not in (0, "skip"):
+            return f"the city's tiles: {st[0][:-3]} FAILED, see reports/rebuild/{st[0][:-3]}.log"
+    with open(os.path.join(ROOT, "reports", "rebuild", "city_tiles.summary.log"), "w", encoding="utf-8") as f:
+        f.write(summary(times))
+    ran = [x[0][:-3] for x in times if x[6]]
+    return f"the city's tiles: done in {(time.time() - t) / 60:.1f} min, the layers' steps {ran_text(ran, len(times))}"
 
 
 def full_time(lines, par, side=None, gside=1):
@@ -767,7 +724,7 @@ def full_time(lines, par, side=None, gside=1):
     ground = max(max(per), sum(per) / max(1, gside)) if per else 0.0
     after = max(ground, chain([st for st, _, _ in CITY_AFTER if st[0][:-3] not in ALONE], WAITS_AFTER))
     after += seq("city", [st for st, _, _ in CITY_AFTER if st[0][:-3] in ALONE])
-    tiles = CITY_TILES_S if sorted(lines) == sorted(ALL_LINES) else 0.0
+    tiles = CITY_TILES_S + seq("city", PACKERS) if sorted(lines) == sorted(ALL_LINES) else 0.0
     return city + lined + heights + after + tiles, missing
 
 

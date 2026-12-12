@@ -282,7 +282,7 @@ def write(out, graph, q, index, root=ROOT, bridges_cut=False):
             keep.add(tile_file.name_of(name, layer))
             entry[layer] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": count}
             sizes[layer].append(len(blob))
-    tile_file.prune(LAYERS, keep, root)    # (a tile with none of a layer now: its old file)
+    tile_file.prune(LAYERS, keep, root, list(entries.values()))    # (a tile with none of a layer now: its old file)
     index.setdefault("layers", {})["buildings"] = {"classes": list(CLASSES), "q": q, **({"bridges": 1} if bridges_cut else {})}
     index["layers"]["trees"] = {}
     index["layers"]["walls"] = {}
