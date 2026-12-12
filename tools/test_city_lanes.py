@@ -177,6 +177,10 @@ class Tool(unittest.TestCase):
         self.assertEqual((from_west(pairs), len(pairs)), ([1], 10))
         far = ({}, {}, {(10, 13)})                     # by a way: across the whole junction
         self.assertEqual(from_west(T.junction_paths(R, {"heads": []}, into, out_of, P, bans=far)[0]), [1, 2])
+        none = ({(10, 900): {11, 12, 13}}, {}, set())   # from the west nowhere: listed where its lanes end
+        st = T.junction_paths(R, {"heads": []}, into, out_of, P, bans=none)[2]
+        x, y = P[0][-1]
+        self.assertEqual((st["approaches with no way out"], st["approaches with no way out, listed"]), (1, [[0, 1, x, y]]))
 
     def test_a_turn_left_to_the_junction_s_slip_road(self):
         R, P, C = self.cross()

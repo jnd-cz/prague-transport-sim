@@ -570,6 +570,9 @@ def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None, clos
                 ends.extend([(1 if d > 0 else 0, 0 if xd > 0 else 1)] * len(c))
             st["movements"] += n_moves
             st["approaches with no way out"] += not n_moves
+            if not n_moves:   # (listed for a reader, #1188: [edge, direction, x, y] where its lanes end)
+                x, y = P[e][-1 if d > 0 else 0]
+                st.setdefault("approaches with no way out, listed", []).append([e, d, round(float(x), 1), round(float(y), 1)])
     for n, es in at.items():
         es = [e for e in es if e in P]    # (the edges with lanes: one closed to cars is no third street)
         if n in node_g or len(es) != 2:
