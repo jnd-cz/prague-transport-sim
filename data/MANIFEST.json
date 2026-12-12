@@ -1,8 +1,8 @@
 {
  "snapshot": "2026-12-09a",
- "built_at_commit": "3e2f2000",
- "published": "2026-12-12 02:32",
- "note": "#1174 batch: bridge poles on decks, #1220 track fit at switches (graph e0fb3335), #1218 shared-track controller, #1221 platforms, placement rounding",
+ "built_at_commit": "dec6237d",
+ "published": "2026-12-12 08:34",
+ "note": "#1234: one pole per place (heads share a pole, the fold reaches doubled supports), bridge-pole answers",
  "files": {
   "city.beds.json": {
    "size": 1900689,
@@ -45,8 +45,8 @@
    "sha256": "fbd6017e1d2c90671d4b00802281ae512d8470ef8590ee348035cbd00f804a02"
   },
   "city.features.json": {
-   "size": 11683711,
-   "sha256": "78e96c532ec701b2c847696a5d22e1654d410eff8981ec82907a987f600652f0"
+   "size": 11684246,
+   "sha256": "a1cc6268adeb38b518f55cee226803a6208aa42c0f9add457e4d0e7fbf14c391"
   },
   "city.footways.json": {
    "size": 24003251,
@@ -61,8 +61,8 @@
    "sha256": "c2d23baa1e8bcdf74b8cec238d09cdbd808009143a85e3cca448dc34dd8529a4"
   },
   "city.heads.json": {
-   "size": 2254039,
-   "sha256": "425012b08a3ace91e2c608737b3c0c47b7be22694f07a91b9dfe748c4185a070"
+   "size": 2255143,
+   "sha256": "22a106b528b4d866df51cd86cbbdcc394f57c35a5840be7cb7787c3373c4aa4e"
   },
   "city.heights.json": {
    "size": 1383613,
@@ -81,8 +81,8 @@
    "sha256": "c73440fff22d8396fbd665869dbd7e9a2933c033c947a9eecec645e888e6d326"
   },
   "city.placement.json": {
-   "size": 2219650,
-   "sha256": "ae1c48c3340fce4c87d688769f6e578f607bf554c100b7bd3c0c8286efa7e9c1"
+   "size": 2217631,
+   "sha256": "5a62bcca98810a86cbdec2d06ff83ec4b838cbd0bc73ac0a32d1d51e4cab5ae7"
   },
   "city.platforms.json": {
    "size": 195388,
@@ -153,8 +153,8 @@
    "sha256": "9b755cb8c72a5d72eda8fc0f4626ed70dc3409813e4168ac3fec305210d46c43"
   },
   "line17.features.json": {
-   "size": 846892,
-   "sha256": "c91e252061770fb738c4c07c5c886cac90b14838350eaf2dded1b556344c6c08"
+   "size": 847192,
+   "sha256": "dc8549153721e960bd37aae3f112b538161179d9502590390bba38cf60bfce99"
   },
   "line17.geo.json": {
    "size": 233537,
@@ -209,8 +209,8 @@
    "sha256": "c18a4ce5ef39051bc9da1dbf347b1418e70e08d5191f65503f8fd53cf0a96b64"
   },
   "line22.features.json": {
-   "size": 941773,
-   "sha256": "d58e3e20e95afabb9447ece389be63afee25e600df991fe21fb2ab3c21114f1e"
+   "size": 941864,
+   "sha256": "28f536f03cb159bc8d52a2b6f357c74b71b8cf540ca07ac6407d50e80561189b"
   },
   "line22.geo.json": {
    "size": 231133,
@@ -261,8 +261,8 @@
    "sha256": "6dc026314364378609b712c02301865703db96526386cd3221f048bc235d93ae"
   },
   "line23.features.json": {
-   "size": 470750,
-   "sha256": "e63a1dcea9f38c96565f22b3dbdca2f8c5181e8218974290b423f222a59192b1"
+   "size": 470843,
+   "sha256": "495534d726705a92abea47d4f2a7d0cc1ce38ab63d2c4c547c324488b9f89d31"
   },
   "line23.geo.json": {
    "size": 89592,
@@ -313,8 +313,8 @@
    "sha256": "4d5764c1b7cf1fe471949fd48e063fb5930edb509fd6338d649fd32cf70207ce"
   },
   "line37.features.json": {
-   "size": 429798,
-   "sha256": "786a2370a9b7ae7a458960e71d232b365b455bb4d0f6bccbfdfed849b8535cdc"
+   "size": 430646,
+   "sha256": "31c9a000735c9907c2397ae7999df6a0b8d1e9941d80b5d0dd2032d4065641ca"
   },
   "line37.geo.json": {
    "size": 262693,
@@ -365,8 +365,8 @@
    "sha256": "37338fbbc0032f8846528a7b0bffc0ad5be8b2ae4758d93e78fbb08ae4910b1a"
   },
   "line9.features.json": {
-   "size": 1207839,
-   "sha256": "553e4e6de3ab4e828c40cf05eb0332fc5ba7964f46d0f566cbccc04d19147a76"
+   "size": 1208656,
+   "sha256": "13716d569a6fc648ec0baad49100040e1208f2b7138fb7a0c98c1456a2bfa374"
   },
   "line9.geo.json": {
    "size": 472394,
@@ -410,7 +410,7 @@
   },
   "tiles.json": {
    "size": 320530,
-   "sha256": "1ad0ac700bea5856e17259914d93e84dc841e6795813476efee5710672d7d67a"
+   "sha256": "4f92067503c0833ecffd769355d57c546053edb73e918eb707e3a93d0152349b"
   },
   "tiles/e-1465_n-2083.ground.bin": {
    "size": 3812,
@@ -485,8 +485,8 @@
    "sha256": "08598ca3d9c4c88caef1724d0a693d54fe36c819de2b790f7cae783323d95dd3"
   },
   "tiles/e-1467_n-2085.objects.bin": {
-   "size": 271544,
-   "sha256": "8d0b3769fd638ea18f5eba9c9923233651d2357ab1d17aa64b19b7fcbebbbdec"
+   "size": 271408,
+   "sha256": "67067c78d4fe4a274dc91d534037f442590dc4aaf778b33884557dcaf8d41608"
   },
   "tiles/e-1467_n-2086.ground.bin": {
    "size": 23524,
@@ -685,16 +685,16 @@
    "sha256": "d1315c9baf49b17a95d18b245bf08fe86cdd4027bf8c08b83328366779fcf63a"
   },
   "tiles/e-1470_n-2084.objects.bin": {
-   "size": 348632,
-   "sha256": "f7da550930d27c6586ce39f04a597946841ff916631d251051eceda77ceab265"
+   "size": 347656,
+   "sha256": "1d8f6e3be51afdccd6075a4b755c60d2a7a52cb269ad551b3b1a6b1c9a1bb4a1"
   },
   "tiles/e-1470_n-2085.ground.bin": {
    "size": 615858,
    "sha256": "7c22310f42aaab4404af3cdd1dd6d8f08b1bac474571b0705826401a7fa74514"
   },
   "tiles/e-1470_n-2085.objects.bin": {
-   "size": 521080,
-   "sha256": "797f3509b66873db917a1e49d6ba22cfccf2415835436d48a23431f0ea384221"
+   "size": 520936,
+   "sha256": "1877cfd0d948d11da717d07a60c7cf7c68d6d173b2dfa8552c660a92fcb3a87d"
   },
   "tiles/e-1470_n-2086.ground.bin": {
    "size": 94325,
@@ -793,16 +793,16 @@
    "sha256": "8a2b2bba9d8d265d7e2cb9c1088336b179e77e79ab1d6e305e790b4de8816041"
   },
   "tiles/e-1471_n-2083.objects.bin": {
-   "size": 264272,
-   "sha256": "881feb376f2f0035eb77a199d4e8b36c267c039a3b6166bb6cd60404d14c439e"
+   "size": 264384,
+   "sha256": "444f9aba8528bc9c3427abc4e6ae3013620218e3a6e958fd213b34ee44c8a69b"
   },
   "tiles/e-1471_n-2084.ground.bin": {
    "size": 229879,
    "sha256": "c59e98566cf628402c15d6ce8ea4dc27c57860cfa098f30e1bae57b359fc37de"
   },
   "tiles/e-1471_n-2084.objects.bin": {
-   "size": 126896,
-   "sha256": "f989b6788ccb12d716682f9b8b80e31119f55224424e14e4ba1fcb9e4eee266a"
+   "size": 127192,
+   "sha256": "4a02fe441a7486e0811b111cf2b5350feaaca93271aefebeacb35e3ff766871b"
   },
   "tiles/e-1471_n-2085.ground.bin": {
    "size": 352727,
@@ -853,8 +853,8 @@
    "sha256": "d65bb84906727580ff8a9ced930268f6ee359353168aeeddb8b131baceca4631"
   },
   "tiles/e-1471_n-2092.objects.bin": {
-   "size": 538216,
-   "sha256": "809ac2480f434a48bcb5540a93e9e0532a81e302007967792513f5b4cbfaa547"
+   "size": 537600,
+   "sha256": "6f96c7ba7770660e2874f13e8a3e52888d6dba143bae1d6da789f5a5aefc2f6e"
   },
   "tiles/e-1471_n-2093.ground.bin": {
    "size": 78483,
@@ -1097,16 +1097,16 @@
    "sha256": "ae529fd12e7f9f3c3b14763a4b89c4e23cd8bf5bd430c169ef8fef269802b443"
   },
   "tiles/e-1473_n-2090.objects.bin": {
-   "size": 250416,
-   "sha256": "2f2363db6c31982fa5ecb2c18c116c17d9e3dcef366d3766a40a98013590192e"
+   "size": 250336,
+   "sha256": "91c5af42cfa95d8e20944756872711f89b9ac42d422ebe6a945ae45f077333ca"
   },
   "tiles/e-1473_n-2091.ground.bin": {
    "size": 436270,
    "sha256": "29aa8c59ab36317063cfa77f3df40229fe4863b348a3c15188a532a929cb8d56"
   },
   "tiles/e-1473_n-2091.objects.bin": {
-   "size": 312640,
-   "sha256": "0a2e1d19387544defe79e025170875b7abcb14a48b77f4260b976ecef4cb4a80"
+   "size": 312552,
+   "sha256": "6abf426e8332661b0ff72e51b7018d0345cf656b1849c40eb8809cef15aa2d72"
   },
   "tiles/e-1473_n-2092.ground.bin": {
    "size": 17751,
@@ -1253,8 +1253,8 @@
    "sha256": "1f15a577f2cf4f94249c81364356f6d941efb623d49ca7bbc0439015e42f12ef"
   },
   "tiles/e-1474_n-2090.objects.bin": {
-   "size": 183960,
-   "sha256": "1551e76115c289dcf59157a1864ff44c1675430ee1ef099800b23bb3655e9c8f"
+   "size": 183888,
+   "sha256": "28b2534f2b3670414ecc94ee56025ce649ac03b9753760559422f476b84f9930"
   },
   "tiles/e-1474_n-2091.ground.bin": {
    "size": 108630,
@@ -1765,8 +1765,8 @@
    "sha256": "83d81fa450696abfd10fbb7adee03498a0532e6fd40695942f2b22fc255cb244"
   },
   "tiles/e-1477_n-2090.objects.bin": {
-   "size": 416352,
-   "sha256": "e0cbd6042ba361a734bf2df655da388535b1cd5c045b29cc6dd55e208b242c68"
+   "size": 415944,
+   "sha256": "db4c19488cc306d628e6fea715f0b1df88848d1a0dd54b860cc7befad475469c"
   },
   "tiles/e-1477_n-2091.ground.bin": {
    "size": 589769,
@@ -1885,32 +1885,32 @@
    "sha256": "a2a0487871c473acda9b439bfd59736321576d2aa948ee75d39d80b86b7f65db"
   },
   "tiles/e-1478_n-2084.objects.bin": {
-   "size": 632936,
-   "sha256": "40a196c2a70216c8288bfdfb4587832b947fed5a197dd2eac36635d49631cc4e"
+   "size": 632856,
+   "sha256": "2dbb7ddefb61084afa860955ea116a7bd6a95bab5051e895ef4abb9df9a99c4f"
   },
   "tiles/e-1478_n-2085.ground.bin": {
    "size": 413008,
    "sha256": "cf0feabec45c25d88420d9ff849dd9af8aa15f5bc06813a9518fa1dba0361778"
   },
   "tiles/e-1478_n-2085.objects.bin": {
-   "size": 1376104,
-   "sha256": "9d58e2e993e6f4c65e7669ec9c0d7ab31ed6711da1d8d2b9108af07972fe9db6"
+   "size": 1377144,
+   "sha256": "690d96b2942def82333935e90db5b7b6659e09758bfc7e17845c4c27d693916e"
   },
   "tiles/e-1478_n-2086.ground.bin": {
    "size": 325509,
    "sha256": "ecd683e537cb642e8906f7c868d50de2f256bf869a91f870a2db8512047f10ae"
   },
   "tiles/e-1478_n-2086.objects.bin": {
-   "size": 605496,
-   "sha256": "aa600fc140f9ec9cf9cc57900ecd4f73eeda6baa476b8b672e0ccb36f15d5fba"
+   "size": 605616,
+   "sha256": "d10a1436d08924cffb8143751e3233bb1fe208f3a979950bce00a01a25fdf74f"
   },
   "tiles/e-1478_n-2087.ground.bin": {
    "size": 823481,
    "sha256": "4a30cb9fdf802e8f566cd0f50f28b02b9e493ea4a758d69ad25ca6f73c5b22cc"
   },
   "tiles/e-1478_n-2087.objects.bin": {
-   "size": 431256,
-   "sha256": "fa285dcd237e8fc121605491a730a45771dd273351213292d7252679b7c220a9"
+   "size": 430904,
+   "sha256": "5bc1064ab5f8fab093c0c8f4145cb4fdbaf45a17c4e91f3a55683b73ff053b67"
   },
   "tiles/e-1478_n-2088.ground.bin": {
    "size": 91809,
@@ -2145,8 +2145,8 @@
    "sha256": "d46cb2376a633f2406b9ea3948499d40fb59af1ed110af6b38b9d5b11d85399c"
   },
   "tiles/e-1479_n-2095.objects.bin": {
-   "size": 458744,
-   "sha256": "cdc771a18d8643227afbf31edf21d198648fdcb2e8e7a9e19880c0f4ac2d1467"
+   "size": 459088,
+   "sha256": "904965a2dfccc420b29f33abe91af080b9427f00f702334781422c6f82f7037a"
   },
   "tiles/e-1479_n-2096.ground.bin": {
    "size": 339174,
@@ -2185,8 +2185,8 @@
    "sha256": "aa8a0e6a430e94e96c9fd5cfd6335ffeaee6b141758b0d3b119325addf578e08"
   },
   "tiles/e-1480_n-2077.objects.bin": {
-   "size": 186040,
-   "sha256": "b26f1cf6f59b7161f155228e25869150e79c1ae6839aeff1d768a3bac4d5d657"
+   "size": 186008,
+   "sha256": "a8eba622683cda9b47f284b85c52543eda80d8746a9776a6be01eed90b881bdf"
   },
   "tiles/e-1480_n-2078.ground.bin": {
    "size": 549541,
@@ -2457,8 +2457,8 @@
    "sha256": "00109e62ccde670dff49f755b6dd2c7ac5b5a6c7961e68bb31a9ebcb4b878a6b"
   },
   "tiles/e-1481_n-2088.objects.bin": {
-   "size": 268352,
-   "sha256": "e451704020b12753a4f9b5734f67c1bfd4882c8d93b0d46664bba135732c18a9"
+   "size": 268264,
+   "sha256": "93c97125565378c78322edd7b3f7886c8327542261d0eea5b0f948ca738e5214"
   },
   "tiles/e-1481_n-2089.ground.bin": {
    "size": 583275,
@@ -2697,8 +2697,8 @@
    "sha256": "65550ebaa5827b57577c49616c4d496d4c7678694511f156cd215d9c16af1642"
   },
   "tiles/e-1482_n-2094.objects.bin": {
-   "size": 186256,
-   "sha256": "3db90c4938ae75363c62318ab68eeb67b8323fdd4002bfe8d9f9329df2a71228"
+   "size": 186144,
+   "sha256": "4b91df811e269cc9bc5d7abdbca426ee280a80addb044a8408dece69cda23f7b"
   },
   "tiles/e-1482_n-2095.ground.bin": {
    "size": 108556,
@@ -3013,8 +3013,8 @@
    "sha256": "0dfb5722f44b42beb6af9126c15259d6eda1a297060e7f6416c5420cf26f1fe6"
   },
   "tiles/e-1484_n-2085.objects.bin": {
-   "size": 1937136,
-   "sha256": "78003ebb73962ccf26861c93e1619b329e93ae6842e11cd729436e9b006dadfb"
+   "size": 1938240,
+   "sha256": "9e88d1a59ae9f6e2b0ec6405e4ee651cf82a010f3967864d5ea21800c6a978f2"
   },
   "tiles/e-1484_n-2086.ground.bin": {
    "size": 640773,
@@ -3053,8 +3053,8 @@
    "sha256": "e275460b87192e448ca34563067595dc6eeb2a0993fa6280671523712e6ff709"
   },
   "tiles/e-1484_n-2090.objects.bin": {
-   "size": 665056,
-   "sha256": "53f1da809df68f1698cfdbde148ee65f5529186f69b264ba5b7d9b75b4eb194f"
+   "size": 664944,
+   "sha256": "f0df8d12d33dfceb0f643fced782d2e14f495eeb60e2b89a7d7bc8b7db7a5c03"
   },
   "tiles/e-1484_n-2091.ground.bin": {
    "size": 357493,
@@ -3069,8 +3069,8 @@
    "sha256": "bf6fb21401edb40a319d37ef77724f3a504f45f1e8902357f3d74c7a52692b23"
   },
   "tiles/e-1484_n-2092.objects.bin": {
-   "size": 838528,
-   "sha256": "1f7be7dc2c49f473f209263c674443e733c257bb2e7378ccf7a61ca9e8d777bb"
+   "size": 838464,
+   "sha256": "66061ead2892f18e1b58239247115e0786d20e652f6757ba21987bc4d29ad7ab"
   },
   "tiles/e-1484_n-2093.ground.bin": {
    "size": 344681,
@@ -3209,8 +3209,8 @@
    "sha256": "081bff4011251909db4941e4defa791fa4baf57e860a91cb16b2d3f036da871c"
   },
   "tiles/e-1485_n-2085.objects.bin": {
-   "size": 882448,
-   "sha256": "52d94371c81f8a873414c43b9530fec31915f09207e9bf135c81d9c9615e6dfe"
+   "size": 882376,
+   "sha256": "f426aa788382869b166e7c53f387c4d03127c5b9c9b595a4ca6e908b2215d0ca"
   },
   "tiles/e-1485_n-2086.ground.bin": {
    "size": 480018,
@@ -3281,8 +3281,8 @@
    "sha256": "33237af9707906dc2b1e620e8b95c345286c2f66b6796f779701441c6cbc4b57"
   },
   "tiles/e-1485_n-2094.objects.bin": {
-   "size": 492928,
-   "sha256": "0b31c2545093d86f465205c19754e2e9fb0615ff500ec7cf882cca47722d06b0"
+   "size": 492336,
+   "sha256": "eab7ee44f3f5b3906fcc57a07d88c92e015182ae1ddc29a33da194c99eace951"
   },
   "tiles/e-1485_n-2095.ground.bin": {
    "size": 277379,
@@ -3541,16 +3541,16 @@
    "sha256": "d360dc65117bb890e397497a4e6d7c1f3675e606683fbcd8fa0ea3abf47c77ba"
   },
   "tiles/e-1487_n-2085.objects.bin": {
-   "size": 558728,
-   "sha256": "3516a47c3f75edcd8828cc342a780b87ba2778bf1501717439e24cd996222778"
+   "size": 559584,
+   "sha256": "3642317a8c8a99c4587742c0206760b2181cfba60d9dd61b66a3325e949c4f5b"
   },
   "tiles/e-1487_n-2086.ground.bin": {
    "size": 541198,
    "sha256": "e17a9d8d86073ed182b6253f83931450cf89d3e49965efe3a2960f4c9aef4fde"
   },
   "tiles/e-1487_n-2086.objects.bin": {
-   "size": 913448,
-   "sha256": "21d35bab6c7e1c1a860e7467195f779226790d059ff5db9276fa6e20fbbd4400"
+   "size": 913328,
+   "sha256": "8806b3941f4f4f6837bdb4f00370475f6c64265adf7720a1cae428d7a735a0b0"
   },
   "tiles/e-1487_n-2087.ground.bin": {
    "size": 426018,
@@ -3565,8 +3565,8 @@
    "sha256": "baa48ff3871068c47155d34119c8846d82eceb6f83c4acbc8fe07043df0810a9"
   },
   "tiles/e-1487_n-2088.objects.bin": {
-   "size": 824184,
-   "sha256": "9ccdf0276a98001f3a2ce0c6bc54a4d970fd6abc2aa9e5383b4a6e463a99b0a3"
+   "size": 824296,
+   "sha256": "ff892bb1ea7b8e4a56ccb25b2e79b62bfb5300a13a8d1a6d2d57468b36829f88"
   },
   "tiles/e-1487_n-2089.ground.bin": {
    "size": 725353,
@@ -3741,8 +3741,8 @@
    "sha256": "c9baab651422480679b55f5ab68dfe65a0d0830815ba6d1206dcbf32752ec151"
   },
   "tiles/e-1488_n-2085.objects.bin": {
-   "size": 291264,
-   "sha256": "1138b99ca8bc40bdec24c8401c9e8599111d20073bc1ed3a03fb45888b999be4"
+   "size": 290944,
+   "sha256": "138e8a748efe84c3f527609d1084179d521215010583d1408811180263c89358"
   },
   "tiles/e-1488_n-2086.ground.bin": {
    "size": 670490,
@@ -3765,8 +3765,8 @@
    "sha256": "13b4be0262d370848327a1cecb4458921c7abc8f10ff07efc84673e5ad74fe78"
   },
   "tiles/e-1488_n-2088.objects.bin": {
-   "size": 1185152,
-   "sha256": "af61abc22dc9188c88d5c27f8c10cf9d9ec5f7e500193a505a7ff94d9b157dac"
+   "size": 1185560,
+   "sha256": "0b535362856100c7fc3e159ced61d6581d20fa6b9baf9c01caa274748faf8389"
   },
   "tiles/e-1488_n-2089.ground.bin": {
    "size": 271829,
@@ -3781,8 +3781,8 @@
    "sha256": "e8778fd1f18ff143b0ad446a0c23f709f302432e4426bba33bc6f1c08b35e8ff"
   },
   "tiles/e-1488_n-2090.objects.bin": {
-   "size": 953216,
-   "sha256": "9599743dac58b5da0ae8929a18513b4ae992be2c1ddec8b92bf440f6bc24686a"
+   "size": 954240,
+   "sha256": "140670c1ed2584d2c0423fb4b25bdeaee122fe2a9ba0a5a166214af5778879bb"
   },
   "tiles/e-1488_n-2091.ground.bin": {
    "size": 314685,
@@ -3821,8 +3821,8 @@
    "sha256": "dbc677887958b02275c4d4a1d9c9fdb3d304b6ebab178ab9ce6d5fb0f1cd88d6"
   },
   "tiles/e-1488_n-2095.objects.bin": {
-   "size": 387424,
-   "sha256": "c18460b6d4e053d43e3d09afd78a511a4de8bbeb942980862e90439760d52e0a"
+   "size": 387528,
+   "sha256": "fafb5d84ec3a57b42e5a741d0ce1c9e095a6ffce7462523dd77422da3b66f361"
   },
   "tiles/e-1488_n-2096.ground.bin": {
    "size": 230142,
@@ -3953,16 +3953,16 @@
    "sha256": "95b38fb5ca5fca8713067e9ef7ccf3a4f9258fadf9ae80a72085442bc45d34f4"
   },
   "tiles/e-1489_n-2084.objects.bin": {
-   "size": 544592,
-   "sha256": "02cb157dfbb0c845321518c568e13d082c0f1793bafdd51f0326113c043bcfbf"
+   "size": 544760,
+   "sha256": "12548b3d7fbfb5da265a3b59d173a9f0d22c50003032c5c9d316d51ebb40d88b"
   },
   "tiles/e-1489_n-2085.ground.bin": {
    "size": 400050,
    "sha256": "23a8575589dd98e0a5d6fb3c48c3aaacb0490d94eaa42213bcf3a242d4a2f3f5"
   },
   "tiles/e-1489_n-2085.objects.bin": {
-   "size": 86320,
-   "sha256": "5de64656f9e9fb4b2b9bc113cedf5768cb067f31ad1f28eb60b2690c8a256322"
+   "size": 86032,
+   "sha256": "77d68fe702b201d9c0f3767ac2bb6ef67a48d220a39d89d67259383d632ba06e"
   },
   "tiles/e-1489_n-2086.ground.bin": {
    "size": 337761,
@@ -4017,8 +4017,8 @@
    "sha256": "3abd8302c31bdf975d88ed0f5ba8094c8ced4aa79325ec5f8557491ca6689020"
   },
   "tiles/e-1489_n-2092.objects.bin": {
-   "size": 299672,
-   "sha256": "fbd545b6a90267ab2e3383ea321ea9f1ddcddb4d8438d3c7c4e8d1bbe2216bae"
+   "size": 299600,
+   "sha256": "5f722eb8da990fd49ed57f2a10cc0a3a6d7cd04a107c117a5880100a01341a78"
   },
   "tiles/e-1489_n-2093.ground.bin": {
    "size": 284713,
@@ -4033,16 +4033,16 @@
    "sha256": "fe4e7184af0973b9c84575b83ecc0a32c51af175c7d6288dd0d32ea78301762a"
   },
   "tiles/e-1489_n-2094.objects.bin": {
-   "size": 206488,
-   "sha256": "a605e9a04441114b35c246788065c8b11db890b2ad92c047253a04b6c459585f"
+   "size": 206624,
+   "sha256": "33f47a3cd0195fefa35719774913a02dfabf93a2b324ed957c0ec75422548f5f"
   },
   "tiles/e-1489_n-2095.ground.bin": {
    "size": 473721,
    "sha256": "dc273206c6e3fb4cbbe256f984555fefbd17e8b37ae97ad3d7a636a943d99da6"
   },
   "tiles/e-1489_n-2095.objects.bin": {
-   "size": 691424,
-   "sha256": "c1ab77969ddbf3a05983bd06080f2e63c138541b0f69c8fdd81a1f76f92bca8b"
+   "size": 691320,
+   "sha256": "b900cc1c7953133d0b20f42151467c00874feef2ea8812ecb1cfb22c28edf8c2"
   },
   "tiles/e-1489_n-2096.ground.bin": {
    "size": 435697,
@@ -4273,16 +4273,16 @@
    "sha256": "8dc3f6674e0c71f8a7ddb3e4c29c27d1ff92bbf706b62877c2d07f34d55d62fd"
   },
   "tiles/e-1490_n-2096.objects.bin": {
-   "size": 754088,
-   "sha256": "e561cac5f403768b7307d834a24909661d2548457bf7170cc423a371b2270336"
+   "size": 754544,
+   "sha256": "a2c57bdc56c83140e72cb73222bed78785a5c9b67420f72510bc79d330d05e83"
   },
   "tiles/e-1490_n-2097.ground.bin": {
    "size": 431865,
    "sha256": "2915b34474d8d2c908dab87f9ee58e50246ee577a18d60fcf1f03b1d313ee6ca"
   },
   "tiles/e-1490_n-2097.objects.bin": {
-   "size": 2923184,
-   "sha256": "db23f361080c613ce55336ab775a4c9fbf70bfb21f4ab2b17efb71d29ed14a9d"
+   "size": 2923312,
+   "sha256": "92ed1e2d0f865ea63ebd3f49f313198c66f111ba65b06ef15ecd9b32d3d06389"
   },
   "tiles/e-1490_n-2098.ground.bin": {
    "size": 315312,
@@ -4297,8 +4297,8 @@
    "sha256": "b020a13ba373342705cf3d6a2a46b5e7401f234f142e8f97a9ced822477e525b"
   },
   "tiles/e-1490_n-2099.objects.bin": {
-   "size": 504216,
-   "sha256": "5c23dffaa842eaded82750e22f96bd632496a459d9f60a4b8c6ff608c940941e"
+   "size": 503976,
+   "sha256": "b2c2b6e2efa95c341bc2f350870d42f222902f6aa66f8f2e2420eb3fda69290d"
   },
   "tiles/e-1490_n-2100.ground.bin": {
    "size": 251529,
@@ -4401,8 +4401,8 @@
    "sha256": "97e40748c7e7b95aa3fa033677933e1ef891774c488f4c8ce9700474ad93c747"
   },
   "tiles/e-1491_n-2084.objects.bin": {
-   "size": 208928,
-   "sha256": "ee527a8d3174138aa158d34cc4fff35d4f4b185ddd0471212eace7d2424172d4"
+   "size": 208576,
+   "sha256": "b7b846dbcb062a4850f95d0780ab5f14c106c9a994b96c561e8e55ae58b76ba5"
   },
   "tiles/e-1491_n-2085.ground.bin": {
    "size": 783896,
@@ -4497,8 +4497,8 @@
    "sha256": "a53aecd8f1e051353177e2556bcee80577e58bc56d0c6e4864f3613da1ec9ed3"
   },
   "tiles/e-1491_n-2097.objects.bin": {
-   "size": 1478128,
-   "sha256": "978c843d6f2bbdabc88e04fb67e1f5c5e83a97a674cc384d28cfb41cecba4d65"
+   "size": 1478280,
+   "sha256": "b9f7631995a2454d4937914ff0fdce533172a6ca398e5da2e375a07a0445d7f2"
   },
   "tiles/e-1491_n-2098.ground.bin": {
    "size": 255345,
@@ -4673,8 +4673,8 @@
    "sha256": "9e71b6144db790a73c6bb0df004119c52919305d2b4d7874871c596ef5b348b9"
   },
   "tiles/e-1492_n-2092.objects.bin": {
-   "size": 145248,
-   "sha256": "226bb31b025fffb5b6a8365cc434584412160e050c277ad3297b303e9a2c5e21"
+   "size": 145160,
+   "sha256": "7d808b470a27887fe6fa2ed6dcc1b9bf0aad88790e5bd981a395a4ae81594fe4"
   },
   "tiles/e-1492_n-2093.ground.bin": {
    "size": 53310,
@@ -5541,8 +5541,8 @@
    "sha256": "cb4c9b955a39a7dc18c3e76cd6d27f0219d5888c7448f43372dd018bedab3814"
   },
   "tiles/e-1498_n-2089.objects.bin": {
-   "size": 165152,
-   "sha256": "6f1343042f66285c30718e202e4eaa89132d0a5d4cebfd298c765cdce376f019"
+   "size": 164552,
+   "sha256": "6696732fe8fd377578a79a98ae6874c8f33f0b984431a21bf92babcf153a40a2"
   },
   "tiles/e-1498_n-2090.ground.bin": {
    "size": 124923,
@@ -5585,8 +5585,8 @@
    "sha256": "a77f3b5cb6f9a67221fc670088749a372d3b06adc661ff50e6b2410d6ba5ab28"
   },
   "tiles/e-1498_n-2099.objects.bin": {
-   "size": 69472,
-   "sha256": "b51b096fdcc146562e7a4ef6b3370c0c0d65815adbd2ab5837f8ccc9af150a36"
+   "size": 69344,
+   "sha256": "22416fd403854882c92f0054a150dd268e609b024f13e041a62b8961947fec82"
   },
   "tiles/e-1498_n-2100.ground.bin": {
    "size": 71807,
@@ -5629,8 +5629,8 @@
    "sha256": "45dee8b35675d722c389bcb2f62529b9041d53dee19cf430f8e5971e42969e4e"
   },
   "tiles/e-1499_n-2084.objects.bin": {
-   "size": 313608,
-   "sha256": "f06ad96292645baf587679a98773f54b5de85f64ffa137a5aceca996b570f4b2"
+   "size": 313088,
+   "sha256": "cb535ed20a9b17fd1c17784503ef4fdfc5ff5bff852ecdcb135ff62513715261"
   },
   "tiles/e-1499_n-2085.ground.bin": {
    "size": 40445,
@@ -5925,8 +5925,8 @@
    "sha256": "aac61f46a489500db978131052b84e7e4848665ba1d6e57652ff1c7c15462528"
   },
   "tiles/e-1502_n-2084.objects.bin": {
-   "size": 115544,
-   "sha256": "e814ce8fb97070c10bca6f365ba3c30e9e54619a3874e597b618fff954306a20"
+   "size": 115320,
+   "sha256": "54d8ec24b9b5c6d07ee290f50f0cff28ffd4a770ff64ca20f2cbd59a91480fbb"
   },
   "tiles/e-1502_n-2085.ground.bin": {
    "size": 47080,
@@ -6009,8 +6009,8 @@
    "sha256": "4ebc7818e62b4f0cdde3cd9e0602f0453a49b772b7616cdf2f609ccd480a0a50"
   },
   "tiles/e-1503_n-2084.objects.bin": {
-   "size": 82016,
-   "sha256": "a4b1b4ee667af654b3d0de02ee8f6dcc63534621de10baa13c4e81933db52a0a"
+   "size": 81912,
+   "sha256": "cbb6422f6341fab2aa7f92d9478e966432a14f334946d98fbcf5401c65b83ed6"
   },
   "tiles/e-1503_n-2085.ground.bin": {
    "size": 42556,
