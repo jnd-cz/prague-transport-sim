@@ -263,6 +263,43 @@ class SignalWays(unittest.TestCase):
         self.assertEqual(cp.back_cross(net, [0, 1], 100, 2.5, 1, 0), [[1, 100.0], [0, 100.0]])
 
 
+class OneHead(unittest.TestCase):
+    """#1234: one head an approach. The trunk (edge 0) forks at (500, 0) into the straight track (1) and the turn (2)."""
+    G = {"build": BUILD, "edges": {"a": [0, 1, 1], "b": [1, 2, 3], "xy": [enc(e) for e in EDGES[:3]]},
+         "passes": [0, 1, 1, 0, 0, 1, 2, 0], "nodes": {"xy": [], "kind": []}}
+
+    def rec(self, node, at, cross, go="straight", walks=1):
+        return {"id": f"osm:node/{node}", "dir": 1, "s0": list(at), "at": list(at), "rule": "junctionEdge",
+                "cross": list(cross), "goDir": go, "walks": walks}
+
+    def one(self, recs):
+        return cp.one_head(recs, self.G, cp.Net(self.G))[0]
+
+    def test_heads_on_two_legs_past_a_switch_are_one_before_it(self):
+        # (Kobylisy, Patočkova x Milady Horákové: one approach's heads 9 and 10 m past the fork on its two legs)
+        (s,) = self.one([self.rec(21, (1, 9.0), (1, 16.0), walks=3), self.rec(22, (2, 10.0), (2, 20.0), "left", 2)])
+        self.assertEqual((s["id"], s["at"], s["dir"], s["rule"]), ("osm:node/21", [0, 500 - cp.SWITCH_BEFORE], 1, "beforeSwitch"))
+        self.assertEqual(s["ways"], [{"leg": 2 * 2 + 0, "cross": [2, 20.0], "goDir": "left"}])    # (the turn's way)
+        self.assertEqual(s["merged"], ["22@2+"])
+
+    def test_heads_further_past_their_switch_stay(self):
+        # (Ohrada from Krejcárek: 21.6 and 23.3 m past, the turn's crossing the opposite track early: two heads)
+        recs = [self.rec(21, (1, 23.3), (1, 26.0)), self.rec(22, (2, 21.6), (2, 23.0), "left")]
+        self.assertEqual(self.one([dict(r) for r in recs]), recs)
+        self.assertEqual(self.one([dict(recs[1])]), [recs[1]])    # (one head past a switch: no other to be)
+
+    def test_a_head_past_a_switch_joins_the_one_on_its_trunk(self):
+        (s,) = self.one([self.rec(21, (0, 490.0), (1, 6.0)), self.rec(22, (2, 15.8), (2, 20.0), "left")])
+        self.assertEqual((s["at"], s["rule"]), ([0, 490.0], "junctionEdge"))
+        self.assertEqual(s["ways"], [{"leg": 4, "cross": [2, 20.0], "goDir": "left"}])
+
+    def test_two_heads_at_one_stop_line_are_one(self):
+        # (Bílá labuť: one OSM node's two records 0 m apart, each with its own junction on a leg)
+        (s,) = self.one([self.rec(21, (0, 450.0), (1, 10.0), walks=13), self.rec(21, (0, 450.5), (2, 10.0), "left", 10)])
+        self.assertEqual((s["at"], s["walks"]), ([0, 450.0], 13))
+        self.assertEqual(s["ways"], [{"leg": 4, "cross": [2, 10.0], "goDir": "left"}])
+
+
 class Check(unittest.TestCase):
     def test_match_pairs_nearest_first(self):
         self.assertEqual(cc.match([10, 20], [19.5, 11, 40], 2), ([(1, 0), (0, 1)], [], [2]))

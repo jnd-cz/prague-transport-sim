@@ -37,6 +37,8 @@ and `ways` holds the rest by the leg the walks leave the track they share by (`l
 edge entered, src/trackGraph.js endKey; null: the walk ends first) or, where they part only behind it, by the leg
 they arrive by (`from`: the end key of the edge left), each with the fields that differ, `none` where a walk has no
 signal there. A route takes the first listed it passes (`leg` within AHEAD pieces on, `from` within AHEAD before). `walks`: how many walks it was placed on.
+One head an approach (`one_head`, #1234): heads on two legs just past a facing switch, or on one with another on its
+trunk, or two at one stop line, are one signal, the others its `ways` by their legs and `merged` the heads it was.
 
 **Stops** (`stops`): per platform, keyed by the timetable's stop id (one a platform and direction): the stop point the
 stop rules give (`point`: beside the sign, else STOP_AHEAD past the timetable's point), the sign (`sign`, `signSrc`,
@@ -81,6 +83,7 @@ both ways (data/city.speeds.json `runs`).
 import argparse
 import bisect
 import csv
+import heapq
 import io
 import json
 import math
@@ -122,6 +125,13 @@ LINES = ("17", "22", "23", "37", "9")
 PLACE_TOL = 1.0  # m on the ground: two walks' places of a signal this near are one decision
 AHEAD = 12       # pieces after a signal's where a route's way out is looked for (its `ways`)
 SIG_KEYS = ("s0", "at", "rule", "cross", "edge", "farEdge", "demand", "drop", "hang", "head", "goDir", "distant", "backCross")
+# one head an approach (`one_head`, #1234)
+SWITCH_PAST = 18.0   # m past a facing switch's fork: heads on two of its legs this near are the approach's one head
+SWITCH_BEFORE = 1.7  # m before the fork that head's stop line stands: the median of the maintainer's 13 placed heads
+                     # standing within 4 m before a facing switch (0.2-3.7 m, 2026-12-12)
+TRUNK_NEAR = 15.0    # m before a fork: a head on the switch's trunk this near is its approach's head
+SAME_AT = 1.0        # m: two heads on one edge and way this near stand at one stop line
+WAY_KEYS = tuple(k for k in SIG_KEYS if k not in ("s0", "at", "rule", "drop"))
 # the facing switches' contacts and signs (src/game.js _initSwitches, _contactPos, _speedSwitchAt; src/gameView.js
 # _speedSwitch; #1057)
 PANTO = 4.5             # m behind the front: the first car's pantograph, which works the contacts (src/tram.js PANTO_FROM_FRONT)
@@ -857,6 +867,141 @@ def merge_signals(walks, found, net):
     return out, n
 
 
+def head_key(rec):
+    """A signal record's head id (tools/city_heads.py key, tools/signal_review.py)."""
+    return f"{rec['id'].split('/')[-1]}@{rec['at'][0]}{'+' if rec['dir'] > 0 else '-'}"
+
+
+def one_head(signals, g, net):
+    """One head an approach (the maintainer, 2026-12-12, #1234: "there should be only one and not further over tracks at
+    the junction"): the signals in use (not `drop`) that stand on two or more legs of a facing switch within SWITCH_PAST
+    m past its fork, or on one of them with another on its trunk within TRUNK_NEAR m before the fork, are one signal;
+    and two on one edge and way within SAME_AT m. Each kind of head was found per track: an OSM signal near a switch
+    lies within reach of both legs, and each leg's walks placed it at their own conflict (Kobylisy: one signal two heads
+    4.3 m apart on two legs, run by two controllers; Patočkova x Milady Horákové: two signals 9 and 10 m past the fork).
+    The one kept: the trunk's, where it has one; else the one of the most walks, its stop line moved SWITCH_BEFORE m
+    before the fork (`rule` beforeSwitch). Each other becomes one of its `ways` by the leg it stood on (its fields that
+    differ: its junction, the way its GO aspect shows; the stop line is the one kept), its own `leg` ways after it with
+    it; `merged` lists the heads it was. Heads further past (Ohrada from Krejcárek: 21.6 and 23.3 m, the branch to
+    Ohrada crossing the opposite track early, the straight one standing at the junction's edge: the maintainer,
+    2026-12-12) stay. Returns (signals, counts)."""
+    passes, L, n = passes_of(g), net.length, Counter()
+
+    def behind(e, m, d):
+        # (the facing switch the place lies past within SWITCH_PAST m: (trunk, leg, m past) or None; end keys)
+        leg, dist = e * 2 + (0 if d > 0 else 1), (m if d > 0 else L[e] - m)
+        while dist <= SWITCH_PAST:
+            came = passes.get(leg, [])
+            fac = [c for c in came if len(passes.get(c, ())) >= 2]
+            if fac:
+                return fac[0], leg, dist
+            if len(came) != 1:
+                return None
+            leg = came[0] ^ 1      # (the tram ran along that edge, from its other end)
+            dist += L[leg // 2]
+        return None
+
+    def ahead(e, m, d):
+        # (the facing switch ahead within TRUNK_NEAR m: (trunk, m before its fork) or None)
+        arr, dist = e * 2 + (1 if d > 0 else 0), (L[e] - m if d > 0 else m)
+        while dist <= TRUNK_NEAR:
+            nx = passes.get(arr, [])
+            if len(nx) >= 2:
+                return arr, dist
+            if len(nx) != 1:
+                return None
+            arr = nx[0] ^ 1
+            dist += L[arr // 2]
+        return None
+
+    def path(e, m, d, to, reach=200.0):
+        # (the end keys of the edges entered from (e, m) the way d up to edge `to`, the nearest way; None: not within reach)
+        start = e * 2 + (1 if d > 0 else 0)
+        if e == to:
+            return []
+        seen, todo = {start}, [(L[e] - m if d > 0 else m, start, [])]
+        while todo:
+            dist, arr, seq = heapq.heappop(todo)
+            for nx in passes.get(arr, ()):
+                if nx // 2 == to:
+                    return seq + [nx]
+                a2 = nx ^ 1
+                if a2 not in seen and dist + L[nx // 2] <= reach:
+                    seen.add(a2)
+                    heapq.heappush(todo, (dist + L[nx // 2], a2, seq + [nx]))
+        return None
+
+    def join(base, others):
+        # (the others as the base's ways, by their legs; a leg the base decides itself already stays the base's)
+        mine = {w["leg"] for w in base.get("ways", ()) if "leg" in w}
+        new = []
+        for o, leg in others:
+            base.setdefault("merged", []).append(head_key(o))
+            if leg is None or leg in mine:
+                n["heads joined with no way of their own"] += 1
+                continue
+            diff = {k: o.get(k) for k in WAY_KEYS if o.get(k) != base.get(k)}
+            for w in o.get("ways", ()):
+                if "leg" in w:    # (its routes parting further on; one arriving by a leg behind is the base's way)
+                    new.append({"leg": w["leg"], **diff, **{k: v for k, v in w.items() if k in WAY_KEYS}})
+            new.append({"leg": leg, **diff})
+            mine.add(leg)
+        if new:    # (before the base's own: a route by another leg takes its leg's first)
+            base["ways"] = new + base.get("ways", [])
+
+    live = [i for i, r in enumerate(signals) if not r.get("drop")]
+    legs, trunks = defaultdict(list), defaultdict(list)
+    for i in live:
+        r = signals[i]
+        b = behind(r["at"][0], r["at"][1], r["dir"])
+        if b:
+            legs[b[0]].append((i, b[1], b[2]))
+            continue
+        a = ahead(r["at"][0], r["at"][1], r["dir"])
+        if a:
+            trunks[a[0]].append((i, a[1]))
+    gone = set()
+    for t, ls in sorted(legs.items()):
+        tr = sorted(trunks.get(t, ()), key=lambda q: q[1])
+        if len({leg for _, leg, _ in ls}) < 2 and not tr:
+            continue
+        if tr:
+            base, others = signals[tr[0][0]], ls
+            n["heads past a switch joined to its trunk's"] += len(ls)
+        else:
+            ls = sorted(ls, key=lambda q: (-(signals[q[0]].get("walks") or 0), q[2], q[0]))
+            base, others = signals[ls[0][0]], ls[1:]
+            te = t // 2
+            base["at"] = [te, r2(max(0.0, L[te] - SWITCH_BEFORE) if t % 2 else min(L[te], SWITCH_BEFORE))]
+            base["dir"], base["rule"] = (1 if t % 2 else -1), "beforeSwitch"
+            n["approaches' heads moved before their switch"] += 1
+            n["heads past a switch joined"] += len(others)
+        join(base, [(signals[i], leg) for i, leg, _ in others])
+        gone |= {i for i, _, _ in others}
+    # (two at one stop line: the other's leg the first edge its way to its junction enters that the kept one's does not)
+    by = defaultdict(list)
+    for i in live:
+        if i not in gone:
+            by[(signals[i]["at"][0], signals[i]["dir"])].append(i)
+    for v in by.values():
+        v.sort(key=lambda i: signals[i]["at"][1])
+        k = 0
+        while k < len(v) - 1:
+            a, b = signals[v[k]], signals[v[k + 1]]
+            if b["at"][1] - a["at"][1] > SAME_AT:
+                k += 1
+                continue
+            keep, other = (a, v[k + 1]) if (a.get("walks") or 0) >= (b.get("walks") or 0) else (b, v[k])
+            pk = path(*keep["at"], keep["dir"], keep["cross"][0]) if keep.get("cross") else None
+            po = path(*signals[other]["at"], signals[other]["dir"], signals[other]["cross"][0]) if signals[other].get("cross") else None
+            leg = next((x for x in po if x not in set(pk or ())), None) if po is not None else None
+            join(keep, [(signals[other], leg)])
+            gone.add(other)
+            n["heads at one stop line joined"] += 1
+            v.remove(other)
+    return [r for i, r in enumerate(signals) if i not in gone], n
+
+
 # ---------------------------------------------------------------- the facing switches (#1057)
 def passes_of(g):
     """{end key: [end keys a tram may go on by]} in src/trackGraph.js's order (a switch's legs in it)."""
@@ -1261,6 +1406,8 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
                 stop_found[s["id"]] = (w.trips, wi, s, t)
     log(f"placed along the walks ({time.time() - t0:.0f} s)")
     signals, n = merge_signals(walks, found, net)
+    signals, n1 = one_head(signals, g, net)
+    log(f"one head an approach: {dict(n1)}")
     out_stops, T, n_behind = [], track_paths.Tracks(g, run), 0
     for sid, (_, wi, s, t) in sorted(stop_found.items()):
         w, pe = walks[wi], places[s["k"]]

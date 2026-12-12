@@ -181,11 +181,25 @@ def offsets(x, y, hx, hy, px, py):
     return (1 if lat > 0 else -1), [round(dx * hx + dy * hy, 2), round(abs(lat), 2)]
 
 
+def crosses(rec):
+    """The junction's middles a head's routes pass: its `cross`, and for heads joined into one (tools/city_placement.py
+    one_head, #1234) each of its ways' by the leg it stood on: [[edge, m], ...]."""
+    out = [rec["cross"]] if rec.get("cross") else []
+    if rec.get("merged"):
+        out += [w["cross"] for w in rec.get("ways", ()) if "leg" in w and w.get("cross") and w["cross"] not in out]
+    return out
+
+
+def middle(cs, e, lo, hi):
+    """The m of the first of the middles `cs` on edge e between lo and hi, or None."""
+    return next((cm for ce, cm in cs if e == ce and lo - 0.5 <= cm <= hi + 0.5), None)
+
+
 def guarded(rec, net, routes_on, crossings_on):
     """The crossings head `rec` guards: {crossing index: m ahead of `at`}."""
     e0, m0 = rec["at"]
     d0 = rec["dir"]
-    ce, cm = rec.get("cross") or (None, None)
+    cs = crosses(rec)
     out = {}
     walks = routes_on.get((e0, d0)) or [[(e0, d0, 0.0 if d0 > 0 else net.length[e0], net.length[e0] if d0 > 0 else 0.0)]]
     for pieces in walks[:12]:
@@ -196,7 +210,8 @@ def guarded(rec, net, routes_on, crossings_on):
                     continue
                 started, f = True, m0
             lo, hi = min(f, t), max(f, t)
-            if limit is None and e == ce and lo - 0.5 <= cm <= hi + 0.5:    # (the junction's middle on this piece)
+            cm = middle(cs, e, lo, hi) if limit is None else None
+            if cm is not None:    # (the junction's middle on this piece)
                 limit = s + abs(cm - f) + GUARD_PAST
             for m, ci in crossings_on.get(e, ()):
                 if lo <= m <= hi:
@@ -217,8 +232,8 @@ def exits_of(rec, net, routes_on):
     passes or the head has no `cross` (#33's note, 3: the movements a head lets go)."""
     e0, m0 = rec["at"]
     d0 = rec["dir"]
-    ce, cm = rec.get("cross") or (None, None)
-    if ce is None:
+    cs = crosses(rec)
+    if not cs:
         return []
     out = set()
     for pieces in routes_on.get((e0, d0), ())[:12]:
@@ -229,7 +244,8 @@ def exits_of(rec, net, routes_on):
                     continue
                 started, f = True, m0
             lo, hi = min(f, t), max(f, t)
-            if target is None and e == ce and lo - 0.5 <= cm <= hi + 0.5:
+            cm = middle(cs, e, lo, hi) if target is None else None
+            if cm is not None:
                 target = s + abs(cm - f) + GUARD_PAST
             if target is not None and s + (hi - lo) >= target:
                 out.add((e, d))
@@ -275,6 +291,10 @@ def build(root=ROOT, log=print):
         hx, hy = net.heading(e, m)
         hx, hy = hx * d, hy * d
         f = fact_of(facts, k, int(rec["id"].split("/")[-1]), x, y, hx, hy, rec.get("rule") == "placedHead")
+        for mk in rec.get("merged", ()) if not f else ():    # (a pole the maintainer placed for a head joined into it)
+            f = next((q for q in facts.get(int(mk.split("@")[0]), ()) if q["id"] == mk and q.get("pole")), None)
+            if f:
+                break
         if f and f.get("head") is False:    # (the maintainer's word: no head there)
             gone += 1
             continue

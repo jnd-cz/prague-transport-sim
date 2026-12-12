@@ -57,6 +57,15 @@ class Guards(unittest.TestCase):
         got = ch.guarded({"at": [0, 150.0], "dir": 1}, Net(), {}, crossings_on)
         self.assertEqual(sorted(got), [1])
 
+    def test_a_joined_head_lets_trams_out_by_each_of_its_legs(self):
+        # (#1234: two heads joined into one before their switch, city_placement.one_head: the routes by the other leg
+        # pass that leg's junction, and leave by it)
+        rec = {"at": [0, 150.0], "dir": 1, "cross": [1, 10.0], "merged": ["9@2+"],
+               "ways": [{"leg": 4, "cross": [2, 10.0]}]}
+        routes_on = {(0, 1): [[(0, 1, 0.0, 200.0), (1, 1, 0.0, 200.0)], [(0, 1, 0.0, 200.0), (2, 1, 0.0, 200.0)]]}
+        self.assertEqual(ch.exits_of(rec, Net(), routes_on), [[1, 1], [2, 1]])
+        self.assertEqual(ch.exits_of(dict(rec, merged=[]), Net(), routes_on), [[1, 1]])
+
 
 class Answers(unittest.TestCase):
     def setUp(self):
