@@ -275,6 +275,15 @@ export class FreeRide {
     const [edge, off] = this._on(s), a = (this.arcs[edge] || []).find((x) => off >= x[0] && off <= x[1]);
     return a ? a[2] : 1e6;
   }
+  // the cant at s (m, its size: src/route.js cantAt), the edge's own without the road's cross level (src/cityTracks.js
+  // `lean`, its `kind`), 0 where the data has none
+  cantAt(s) {
+    const R = this.route, q = Math.max(0, Math.min(R.length, s)), p = R.pieces[R.index(q)];
+    const l = this.leans.get(p.edge)?.find((x) => x.kind === 'cant'), n = l?.v.length;
+    if (!n) return 0;
+    const f = Math.max(0, Math.min(n - 1.001, (p.from + (q - p.s0) * p.k) / l.step)), i = Math.floor(f), u = f - i;
+    return Math.abs((n < 2 ? l.v[0] : l.v[i] * (1 - u) + l.v[i + 1] * u) * l.unit);
+  }
   // the speed the curve at s allows by the build (km/h), null where it is the general one or the data has none
   curveSpeedOf(s) {
     if (!this.speeds) return null;
