@@ -1007,7 +1007,12 @@ export class Traffic {
           // (nor within 50 m of one on a lane that follows: a short lane in a junction's mouth carries its
           // light at its start; a car spawned 16 m before such a red line at 11.2 m/s, line 9 s 15074, seed 3)
           const redAt = (l, d) => l.light && this.lightAspect(l.light) !== 'green' && d + l.path.length - l.light.back < 50;
-          const redNear = redAt(lane, -s) || this.nextLanes(lane).some((b) => redAt(b, lane.path.length - s + (this.connector(lane, b)?.path.length || 0)));
+          // (and on the lane after a short unlit one: the city's lanes are cut at every node, #1190)
+          const via = (a, d) => this.nextLanes(a).some((b) => {
+            const e = d + a.path.length + (this.connector(a, b)?.path.length || 0);
+            return redAt(b, e) || (!b.light && b.path.length < 45 && e < 50 && this.nextLanes(b).some((b2) => redAt(b2, e + b.path.length + (this.connector(b, b2)?.path.length || 0))));
+          });
+          const redNear = redAt(lane, -s) || via(lane, -s);
           // (and at least 50 m from the focus itself, the tram's front: the ring's point picks an index cell, and a
           // cell can reach it; a car came in at 8 m/s 6 m before the track with the tram 4 m off, line 17 s 19919)
           const sp = lane.path.at(s), close = Math.hypot(sp.x - cx, sp.y - cy) < 50;
@@ -1260,6 +1265,16 @@ export class Traffic {
         if ((!L || pastOwn) && !c.conn && c.next?.light) { const d = c.toEnd + (c.plan ? c.plan.path.length : 0) + c.next.path.length - c.next.light.back; if (d < 60) { L = c.next.light; lane = c.next; toLine = d; } }
         // (and from a junction connector onto such a lane)
         if (!L && c.conn && c.conn.to.light) { const d = c.conn.path.length - c.s + c.conn.to.path.length - c.conn.to.light.back; if (d < 60) { L = c.conn.to.light; lane = c.conn.to; toLine = d; } }
+        // (and the lane after an unlit next one, where its light is within 60 m: the city's lanes are cut at every node, so a
+        // light may stand two lanes on; a car came off a 3.9 m lane onto a 5.4 m lit one at 6.1 m/s and went in on red,
+        // line 17 seed 1, #1190)
+        const mid = c.next;
+        if ((!L || (pastOwn && L === c.lane.light && !c.conn)) && mid && !mid.light && c.next2 && c.next2From === mid && c.next2.light) {
+          const cn = this.connector(mid, c.next2);
+          const d = (c.conn ? c.conn.path.length - c.s : c.toEnd + (c.plan ? c.plan.path.length : 0)) + mid.path.length + (cn ? cn.path.length : 0)
+            + c.next2.path.length - c.next2.light.back;
+          if (d < 60) { L = c.next2.light; lane = c.next2; toLine = d; }
+        }
         if (L) {
           const a = this.lightAspect(L), v = c.vNow ?? 0, front = toLine - c.half - 1;
           if (a === 'green') { c.lightGo = null; c.lightHold = null; }
