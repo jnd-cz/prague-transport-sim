@@ -245,6 +245,31 @@ class Fold(unittest.TestCase):
         self.assertEqual(out[2]["also"], [[6, 10.0, 1, 3.0]])                  # (two rule's: the run's first keeps it)
         self.assertNotIn("also", out[3])
 
+    def test_two_runs_poles_between_their_tracks_are_one_centre_pole(self):
+        # (two tracks along x, y = 0 and y = 6: each run's pole 2.9 m in from its own track, 1.5 m apart along; a rule's
+        # 2.5 m from a surveyed pole; a rule's 1.4 m from one that stands 1 m off its track, where no pole carries one)
+        pts = [[(-50.0, 0.0), (150.0, 0.0)], [(50.0, 6.0), (-50.0, 6.0)], [(-50.0, 20.0), (50.0, 20.0)], [(-50.0, 30.0), (50.0, 30.0)]]
+        recs = [{"id": "a", "kind": "catenary_pole", "x": 0.0, "y": 2.9, "source": "rule:placement", "edge": 0, "span": 50.0, "side": 1, "lat": 2.9},
+                {"id": "b", "kind": "catenary_pole", "x": 1.5, "y": 3.1, "source": "rule:placement", "edge": 1, "span": 48.5, "side": 1, "lat": 2.9},
+                {"id": "c", "kind": "catenary_pole", "x": 0.0, "y": 23.0, "source": "dtm-ti-wms", "edge": 2, "span": 50.0, "side": 1, "lat": 3.0},
+                {"id": "d", "kind": "catenary_pole", "x": 2.0, "y": 21.5, "source": "rule:placement", "edge": 3, "span": 52.0, "side": -1, "lat": 8.5},
+                {"id": "e", "kind": "catenary_pole", "x": 100.0, "y": 1.0, "source": "dtm-ti-wms", "edge": 0, "span": 150.0, "side": 1, "lat": 1.0},
+                {"id": "f", "kind": "catenary_pole", "x": 101.0, "y": 2.0, "source": "rule:placement", "edge": 0, "span": 151.0, "side": 1, "lat": 2.0}]
+        out, n = C.fold([dict(r) for r in recs], pts=pts)
+        self.assertEqual((n, [o["id"] for o in out]), (2, ["a", "c", "e", "f"]))
+        # (the kept pole carries the other track's span measured from where it stands: 50 m along edge 1 from its
+        # first point at x = 50, 3.1 m off, on its left as it runs towards -x)
+        self.assertEqual(out[0]["also"], [[1, 50.0, 1, 3.1]])
+        self.assertEqual(out[1]["also"], [[3, 50.0, -1, 7.0]])
+        out, n = C.fold([dict(r) for r in recs])    # (without the edges' points: within FOLD only)
+        self.assertEqual(n, 0)
+
+
+    def test_one_answers_two_poles_near_each_other_are_one(self):
+        poles = [{"id": "c1", "x": 0.0, "y": 0.0}, {"id": "c1", "x": 2.0, "y": 0.0}, {"id": "c2", "x": 2.5, "y": 0.0},
+                 {"id": "c1", "x": 40.0, "y": 0.0}]
+        self.assertEqual(C.placed_once(poles), [(1.0, 0.0), (2.5, 0.0), (40.0, 0.0)])
+
 
 class Cross(unittest.TestCase):
     def test_a_span_is_every_track_it_passes(self):

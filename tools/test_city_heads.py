@@ -138,5 +138,27 @@ class WalkAnswers(unittest.TestCase):
                          "its two heads were not both placed")
 
 
+
+class SharePoles(unittest.TestCase):
+    def test_a_head_stands_on_a_pole_trusted_as_much_or_more_within_reach(self):
+        # (Kobylisy: the tram head's placed pole and the walkers' heads' rule's 0.25 m apart; a car head's survey pole
+        # with a walkers' rule's 1.2 m off; two survey poles 1 m apart stay; a rule's 2 m off stays its own)
+        hs = [{"id": "t", "kind": "tram", "pole": [0.0, 0.0], "poleSrc": "fact"},
+              {"id": "w1", "kind": "walk", "pole": [0.0, 0.25], "poleSrc": "rule"},
+              {"id": "w2", "kind": "walk", "pole": [0.0, 0.25], "poleSrc": "rule"},
+              {"id": "c", "kind": "car", "pole": [50.0, 0.0], "poleSrc": "survey", "poleId": "s1", "poleKind": "signal"},
+              {"id": "w3", "kind": "walk", "pole": [51.2, 0.0], "poleSrc": "rule"},
+              {"id": "c2", "kind": "car", "pole": [50.0, 1.0], "poleSrc": "survey", "poleId": "s2", "poleKind": "signal"},
+              {"id": "w4", "kind": "walk", "pole": [100.0, 0.0], "poleSrc": "rule"},
+              {"id": "w5", "kind": "walk", "pole": [102.0, 0.0], "poleSrc": "rule"}]
+        moved = []
+        self.assertEqual(ch.share_poles(hs, moved.append), 3)
+        by = {h["id"]: h for h in hs}
+        self.assertEqual([h["id"] for h in moved], ["w1", "w2", "w3"])
+        self.assertEqual((by["w1"]["pole"], by["w1"]["poleSrc"]), ([0.0, 0.0], "fact"))
+        self.assertEqual((by["w3"]["pole"], by["w3"]["poleSrc"], by["w3"]["poleId"]), ([50.0, 0.0], "survey", "s1"))
+        self.assertEqual((by["c2"]["pole"], by["w4"]["pole"], by["w5"]["pole"]), ([50.0, 1.0], [100.0, 0.0], [102.0, 0.0]))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

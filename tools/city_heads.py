@@ -78,6 +78,9 @@ def key(rec):
 
 
 PLACED_NEAR = 2.0    # m: a placed head's stop line from the one the maintainer placed (#1085 places it there)
+SHARE = 1.5          # m: a head's pole this near a pole trusted as much or more is that pole (`share_poles`, #1234)
+TRUST = {"fact": 0, "survey": 1, "crossing": 2, "rule": 3}    # a pole's source, the most trusted first
+SOURCED = ("fact", "survey")    # a pole a source gives: never moved onto another
 
 
 def fact_of(facts, k, node, x, y, hx, hy, placed):
@@ -95,6 +98,42 @@ def fact_of(facts, k, node, x, y, hx, hy, placed):
             if f.get("at") and f.get("head") and toward(f)]
     near = [q for q in near if q[0] <= PLACED_NEAR]
     return min(near)[2] if near else None
+
+
+def share_poles(heads, moved=None, r=SHARE):
+    """How many heads moved onto another's pole: a head whose pole lies within r m of a pole trusted as much or more
+    (TRUST; among those the most trusted, then the nearest) stands on that pole, with its `poleSrc` and the survey's id;
+    a pole of a source (SOURCED) is never moved. Each kind's rule picked its own pole, and 451 pairs of poles stood
+    0.01-1.5 m apart, each drawn: 318 of two rule's poles, 226 of a car's and a walkers' head (#1234; Kobylisy, the
+    tram head's placed pole and the walkers' heads' rule's 0.25 m apart). `moved(h)`: called for each head moved."""
+    poles = {}
+    for h in heads:
+        if h.get("pole"):
+            poles.setdefault((round(h["pole"][0], 2), round(h["pole"][1], 2)), []).append(h)
+    trust = {k: min(TRUST.get(h["poleSrc"], len(TRUST)) for h in hs) for k, hs in poles.items()}
+    cells, n = {}, 0
+    for k in sorted(poles, key=lambda k: (trust[k], -len(poles[k]), k)):
+        ci, cj = math.floor(k[0] / r), math.floor(k[1] / r)
+        near = None
+        if not any(h["poleSrc"] in SOURCED for h in poles[k]):
+            near = min((q for di in (-1, 0, 1) for dj in (-1, 0, 1) for q in cells.get((ci + di, cj + dj), ())
+                        if math.dist(q, k) <= r), key=lambda q: (trust[q], math.dist(q, k)), default=None)
+        if near is None:
+            cells.setdefault((ci, cj), []).append(k)
+            continue
+        top = min(poles[near], key=lambda h: TRUST.get(h["poleSrc"], len(TRUST)))
+        for h in poles[k]:
+            h.update(pole=list(top["pole"]), poleSrc=top["poleSrc"])
+            for f in ("poleId", "poleKind"):
+                if f in top:
+                    h[f] = top[f]
+                else:
+                    h.pop(f, None)
+            if moved:
+                moved(h)
+            n += 1
+        poles[near] = poles[near] + poles[k]
+    return n
 
 
 def points(feat, kinds):
@@ -319,6 +358,16 @@ def build(root=ROOT, log=print):
                 log(f"  {h['id']}: its placed stop line lies over {sh.STOP_FACT_REACH:.0f} m from its street: not taken")
         kept.append(h)
     cars, walkers = [h for h in kept if h["kind"] == "car"], [h for h in kept if h["kind"] == "walk"]
+
+    def resided(h):    # (a tram head's side and offsets from its new pole)
+        if h["kind"] == "tram":
+            e, m = h["at"]
+            x, y = net.at(e, m)
+            hx, hy = net.heading(e, m)
+            side, off = offsets(x, y, hx * h["dir"], hy * h["dir"], *h["pole"])
+            h.update(side=side, off=off)
+    shared = share_poles(heads + cars + walkers, resided)
+    log(f"{shared} heads moved onto a pole within {SHARE} m trusted as much or more")
     log(f"{len(signalled)} signalled junctions; {len(cars)} car heads, {len(walkers)} walkers' heads, {len(no_ends)} "
         f"signalled crossings with no end found ({time.time() - t0:.0f} s)")
     return {"heads": heads, "cars": cars, "walkers": walkers, "noEnds": no_ends, "graph": g["build"],

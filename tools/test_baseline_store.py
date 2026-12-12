@@ -39,6 +39,21 @@ class Store(unittest.TestCase):
         self.assertFalse(baseline_store.alive(child.pid))
         self.assertFalse(any(b.startswith("rebuild test") for b in baseline_store.busy()))  # (its stale lock is dropped)
 
+    @unittest.skipUnless(os.name == "nt", "Windows: pid 4 is the System process")
+    def test_a_process_this_one_may_not_open_runs(self):
+        # (an unelevated process is refused System with ERROR_ACCESS_DENIED, as Codex's sandbox users are refused the
+        # maintainer's processes: read as an end, their queue() deleted a running rebuild's ticket, #1237)
+        self.assertTrue(baseline_store.alive(4))
+        self.assertFalse(baseline_store.alive(4_000_000))  # (no such process: ERROR_INVALID_PARAMETER)
+
+    @unittest.skipIf(os.name == "nt", "POSIX: os.kill")
+    def test_another_users_process_runs(self):
+        with mock.patch.object(os, "kill", side_effect=PermissionError), \
+                mock.patch.object(baseline_store, "_stat", return_value=("S",)):
+            self.assertTrue(baseline_store.alive(1))
+        with mock.patch.object(os, "kill", side_effect=ProcessLookupError):
+            self.assertFalse(baseline_store.alive(1))
+
     def test_own_lock_is_not_busy(self):
         with baseline_store.HeavyJob("headless", wait=False):  # (wait=False: not behind this machine's real jobs)
             self.assertFalse(any(str(os.getpid()) in b for b in baseline_store.busy()))
