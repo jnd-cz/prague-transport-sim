@@ -98,6 +98,34 @@ CHECK = """async () => {
     return inside?.object.material.name === 'Handrails' && outside?.object.material.name === 'Ivory_enamel';
   }));
   const floors = []; interior.traverse(o => { if (o.isMesh && o.material.name === 'Floor') floors.push(o); });
+  function floorJoints(model) {
+    model.updateMatrixWorld(true);
+    const floor = model.getObjectByName('Interior_Floor');
+    const frame = model.getObjectByName('Interior_Underframe');
+    const sides = model.getObjectByName('Body_Prague_red_enamel');
+    const height = T3_PHOTO.floor;
+    const deckAt = (x, z) => near(hit([x, height + .07, z], [0, -1, 0], [floor])?.point.y, height);
+    const sidesMeet = [-1, 1].every(side => [-5.7, -4.43, -3.2, -1.72, .18, 3.2, 4.43, 5.7].every(z => {
+      if (side < 0 && T3_PHOTO.doors.some(door => Math.abs(z - door) < .76)) return true;
+      const edge = hit([side * 2, height, z], [-side, 0, 0], [sides]);
+      return edge && deckAt(edge.point.x - side * .002, z);
+    }));
+    const endsMeet = [-1, 1].every(end => [-.88, -.7, -.45, 0, .45, .7, .88].every(x => {
+      const edge = hit([x, height, end * 8], [0, 0, -end], [sides]);
+      return edge && deckAt(x, edge.point.z - end * .002);
+    }));
+    const frameMeets = [[0, -5.7], [0, 0], [0, 5.7], [0, -6.08], [0, 6.08],
+      [-.50, -6.5], [.50, 6.5]].every(([x, z]) => {
+      const underside = hit([x, .70, z], [0, 1, 0], [floor])?.point.y;
+      const support = hit([x, height - .01, z], [0, -1, 0], [frame])?.point.y;
+      return near(underside, height - .08) && Math.abs(underside - support) <= .003;
+    });
+    return { sidesMeet, endsMeet, frameMeets };
+  }
+  const { sidesMeet, endsMeet, frameMeets } = floorJoints(m);
+  checks.floorMeetsSideWalls = sidesMeet;
+  checks.floorFollowsEndShells = endsMeet;
+  checks.floorMeetsUnderframe = frameMeets;
   checks.closedStairRisers = T3_PHOTO.doors.every(z => [.48, .72].every((y, i) => {
     const h = hit([-2, y, z], [1, 0, 0], floors), expected = (i === 0 ? -.925 : -.56) * (1 - .10 * Math.max(0, Math.abs(z) - 4.65));
     return h && Math.abs(h.point.x - expected) < .025;
@@ -282,6 +310,7 @@ CHECK = """async () => {
   } });
   checks.glbMaterials = materials.has('Prague_red_enamel') && materials.has('Ivory_enamel') && textures.size === 2;
   checks.glbRibbedFloor = floorTexture?.image.width === 64 && floorTexture.wrapS === THREE.RepeatWrapping;
+  checks.glbFloorJoints = Object.values(floorJoints(gltf.scene)).every(Boolean);
   checks.meshBudget = s.stats.meshes < 150;
   checks.triangleBudget = s.stats.triangles < 100000;
   s.renderer.render(s.scene, s.camera);

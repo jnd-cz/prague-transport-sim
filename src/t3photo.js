@@ -394,22 +394,55 @@ export function makePhotoT3({ variant = '6892', fleet = variant, line = '23',
   for (const z of [-4.5, -.5, 4.45]) box(detail, 'Roof_vent', [.58, .075, .88], [0, 3.10, z], roofMat);
   box(detail, 'Electrical_box', [.35, .32, .55], [.56, 3.22, 1.8], steel);
 
-  // The single-seat layout was reconstructed from the 6312 saloon photos (#437).
-  floorBox('Saloon_floor', [1.70, .08, 11.75], [.305, .834, -.03]);
-  let floorStart = -5.905;
-  for (const [a, b] of [...T3_PHOTO.doors.map(z => [z - .76, z + .76]).sort((a, b) => a[0] - b[0]), [5.845, 5.845]]) {
-    if (a > floorStart) floorBox('Floor_at_side', [.61, .08, a - floorStart], [-.85, .834, (a + floorStart) / 2]);
-    floorStart = b;
+  // Follow the end moulding at floor height and cut the three stair wells
+  // into the deck outline. The lower skirt and coupler pockets stay open.
+  const floorDepth = .08, floorBottom = T3_PHOTO.floor - floorDepth;
+  const stairHalfWidth = .76, stairDeckEdge = -.545;
+  const endOutline = (a, sign) => {
+    // The floor intersects the sloped face between the first two red rows.
+    const [x, , lowerZ] = endPoint(a, .85, sign), [, , upperZ] = endPoint(a, 1.04, sign);
+    const z = THREE.MathUtils.lerp(lowerZ, upperZ, (T3_PHOTO.floor - .85) / (1.04 - .85));
+    // Let the deck enter the bumper band by 2 mm, closing the join over the curved face.
+    return [x, z + sign * .002 * Math.cos(a)];
+  };
+  const doorCentres = [...T3_PHOTO.doors].sort((a, b) => b - a);
+  // The end stair wells extend into the curved ends. Trim each corner at
+  // its stair cheek before tracing the notches along the door side.
+  const floorAngles = angles.filter((a, i) => Math.abs(a) > .65 || i % 2 === 0);
+  const endDeck = (sign, limit) => {
+    const edge = floorAngles.map(a => endOutline(a, sign));
+    const inside = edge.findIndex(([, z]) => sign * z > limit);
+    const [x0, z0] = edge[inside - 1], [x1, z1] = edge[inside];
+    return [[THREE.MathUtils.lerp(x0, x1, (sign * limit - z0) / (z1 - z0)), sign * limit], ...edge.slice(inside)];
+  };
+  const frontZ = doorCentres[0] + stairHalfWidth, rearZ = doorCentres.at(-1) - stairHalfWidth;
+  const floorOutline = [...endDeck(-1, -rearZ), ...endDeck(1, frontZ).reverse()];
+  for (const [i, z] of doorCentres.entries()) {
+    const front = z + stairHalfWidth, rear = z - stairHalfWidth, side = -T3_PHOTO.width / 2;
+    if (i > 0) floorOutline.push([side, front]);
+    floorOutline.push([stairDeckEdge, front], [stairDeckEdge, rear]);
+    if (i < doorCentres.length - 1) floorOutline.push([side, rear]);
   }
-  box(interior, 'Underfloor_frame', [1.45, .25, 11.8], [.20, .65, 0], dark);
-  floorBox('Rear_platform_floor', [1.68, .08, .90], [0, .834, -6.21]);
+  const deckShape = new THREE.Shape(floorOutline.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const deck = new THREE.ExtrudeGeometry(deckShape, { depth: floorDepth, bevelEnabled: false });
+  deck.rotateX(-Math.PI / 2);
+  const deckPos = deck.attributes.position, deckUV = deck.attributes.uv;
+  for (let i = 0; i < deckPos.count; i++) deckUV.setXY(i, deckPos.getX(i) / .064, deckPos.getZ(i) / .064);
+  mesh(interior, 'Floor_deck', deck, floorMat, 0, floorBottom, 0);
+
+  const supportDeck = (name, width, bottom, length, x, z) => {
+    // A small overlap avoids a hairline at the mating faces.
+    const top = floorBottom + .002;
+    box(interior, name, [width, top - bottom, length], [x, (top + bottom) / 2, z], dark);
+  };
+  supportDeck('Underfloor_frame', 1.45, .525, 11.8, .20, 0);
   for (const x of [-.40, .40]) box(interior, 'Aisle_hatch_edge', [.015, .004, 9.5], [x, .876, -.25], chrome);
   for (const z of [-5, -3.2, -1.45, .25, 1.95, 3.6, 4.5]) {
     box(interior, 'Aisle_hatch_end', [.80, .004, .014], [0, .876, z], chrome);
   }
   for (const sign of [-1, 1]) {
-    box(interior, 'End_underframe_crossbeam', [1.50, .18, .14], [0, .65, sign * 6.08], dark);
-    for (const x of [-.63, .63]) box(interior, 'End_underframe_side_member', [.10, .16, .80], [x, .59, sign * 6.35], dark);
+    supportDeck('End_underframe_crossbeam', 1.50, .56, .14, 0, sign * 6.08);
+    for (const x of [-.63, .63]) supportDeck('End_underframe_side_member', .10, .51, .80, x, sign * 6.35);
     box(detail, 'Life_guard', [1.47, .29, .10], [0, .20, sign * 6.55], rubber);
   }
   for (const z of [-1.7, 0, 1.6]) box(interior, 'Underfloor_cabinet', [1.3, .28, 1], [0, .46, z], dark);
@@ -500,7 +533,8 @@ export function makePhotoT3({ variant = '6892', fleet = variant, line = '23',
     }
     box(interior, 'Landing_edge', [.016,.006,1.52], [-.551,.876,z], steel);
     floorBox('Landing_riser', [.02,.242,1.52], [-.55,.753,z]);
-    for (const dz of [-.78,.78]) floorBox('Stair_well_cheek', [.69,.594,.035], [-.91,.577,z+dz]);
+    for (const side of [-1, 1]) floorBox('Stair_well_cheek', [.715,.594,.04],
+      [-.8975,.577,z + side * (stairHalfWidth + .02)]);
     box(interior, 'Door_header', [.15,.085,1.46], [-1.16,2.691,z], cream);
     mesh(interior, 'Door_warning_lamp', new THREE.SphereGeometry(.045,12,6), amber,-1.06,2.70,z).scale.y=.55;
   }
