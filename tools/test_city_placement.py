@@ -121,6 +121,17 @@ class Placement(unittest.TestCase):
         self.assertEqual({s["dir"] for s in self.on(4)}, {1, -1})
         self.assertEqual({s["rule"] for s in self.on(4)}, {"onDemand"})
 
+    def test_an_edge_a_route_ends_partway_along_is_walked_on_to_its_far_end(self):
+        # (#1241: a facing switch at its far end was placed by no walk)
+        net, g = cp.Net(graph()), graph()
+        run = [1, 1, 1, 0, 0]
+        cores = lambda walks: {c for w in cp.chain_walks(net, g, run, walks) for c in w.core}  # noqa: E731
+        part = cp.Walk(net, [(0, 1, 0.0, 500.0), (1, 1, 0.0, 300.0)])
+        whole = cp.Walk(net, [(0, 1, 0.0, 500.0), (1, 1, 0.0, 500.0)])
+        self.assertIn((1, 1), cores([part]))
+        self.assertNotIn((1, 1), cores([whole]))
+        self.assertNotIn((0, 1), cores([part]))
+
     def test_crossings_and_roads_have_no_direction(self):
         (c,) = self.res["crossings"]
         self.assertEqual(c, {"id": "osm:node/14", "kind": "crossing", "on": [[3, 300.0]]})
@@ -261,6 +272,71 @@ class SignalWays(unittest.TestCase):
         # (edge 0 run both ways: itself as well, nearest first; a route takes the first its back route passes)
         self.assertEqual(cp.back_cross(net, [0, 1], 100, 0, 1, 0), [[0, 100.0], [1, 100.0]])
         self.assertEqual(cp.back_cross(net, [0, 1], 100, 2.5, 1, 0), [[1, 100.0], [0, 100.0]])
+
+
+class OneHead(unittest.TestCase):
+    """#1234: one head an approach. The trunk (edge 0) forks at (500, 0) into the straight track (1) and the turn (2)."""
+    G = {"build": BUILD, "edges": {"a": [0, 1, 1], "b": [1, 2, 3], "xy": [enc(e) for e in EDGES[:3]]},
+         "passes": [0, 1, 1, 0, 0, 1, 2, 0], "nodes": {"xy": [], "kind": []}}
+
+    def rec(self, node, at, cross, go="straight", walks=1):
+        return {"id": f"osm:node/{node}", "dir": 1, "s0": list(at), "at": list(at), "rule": "junctionEdge",
+                "cross": list(cross), "goDir": go, "walks": walks}
+
+    def one(self, recs):
+        return cp.one_head(recs, self.G, cp.Net(self.G))[0]
+
+    def test_heads_on_two_legs_past_a_switch_are_one_before_it(self):
+        # (Kobylisy, Patočkova x Milady Horákové: one approach's heads 9 and 10 m past the fork on its two legs)
+        (s,) = self.one([self.rec(21, (1, 9.0), (1, 16.0), walks=3), self.rec(22, (2, 10.0), (2, 20.0), "left", 2)])
+        self.assertEqual((s["id"], s["at"], s["dir"], s["rule"]), ("osm:node/21", [0, 500 - cp.SWITCH_BEFORE], 1, "beforeSwitch"))
+        self.assertEqual(s["ways"], [{"leg": 2 * 2 + 0, "cross": [2, 20.0], "goDir": "left"}])    # (the turn's way)
+        self.assertEqual(s["merged"], ["22@2+"])
+
+    def test_heads_further_past_their_switch_stay(self):
+        # (Ohrada from Krejcárek: 21.6 and 23.3 m past, the turn's crossing the opposite track early: two heads)
+        recs = [self.rec(21, (1, 23.3), (1, 26.0)), self.rec(22, (2, 21.6), (2, 23.0), "left")]
+        self.assertEqual(self.one([dict(r) for r in recs]), recs)
+        self.assertEqual(self.one([dict(recs[1])]), [recs[1]])    # (one head past a switch: no other to be)
+
+    def test_a_head_past_a_switch_joins_the_one_on_its_trunk(self):
+        (s,) = self.one([self.rec(21, (0, 490.0), (1, 6.0)), self.rec(22, (2, 15.8), (2, 20.0), "left")])
+        self.assertEqual((s["at"], s["rule"]), ([0, 490.0], "junctionEdge"))
+        self.assertEqual(s["ways"], [{"leg": 4, "cross": [2, 20.0], "goDir": "left"}])
+
+    def test_the_heads_the_maintainer_clicked_stand_for_osms(self):
+        # (tramHeadPlaces, #1234: a head 10 m before the switch, 3 m right of the trunk, and one 20 m along the straight
+        # leg: the straight walk takes the leg's, past the switch; the turn's the one before it; OSM's signal 99 is gone
+        # from both; a walk passing none of the heads, shown or clicked, keeps it)
+        fact = {"id": "approach-x", "near": [500.0, 0.0], "toward": [1.0, 0.0], "nodes": [99],
+                "poles": [[490.0, -3.0], [520.0, -3.0]], "stops": [[510.0, 0.0, 1.0, 0.0]]}
+        net = cp.Net(self.G)
+        (a,) = cp.approach_heads([fact], net, lambda xs, ys: (xs, ys))
+        self.assertEqual(a["heads"], [(0, 490 - cp.PLACED_AHEAD, 1, [490.0, -3.0]), (1, 20 - cp.PLACED_AHEAD, 1, [520.0, -3.0])])
+        straight = cp.Walk(net, [(0, 1, 0, 500), (1, 1, 0, 500)])
+        turn = cp.Walk(net, [(0, 1, 0, 500), (2, 1, 0, 100 * 2 ** 0.5)])
+        passes = cp.passes_of(self.G)
+        sig, keep, _ = cp.placed_approaches(straight, [(495.0, 99, None), (60.0, 7, None)], set(), [a], passes)
+        self.assertEqual((sorted(sig), keep), ([(60.0, 7, None), (500 + 20 - cp.PLACED_AHEAD, 99, "placed")], {99}))
+        sig, _, _ = cp.placed_approaches(turn, [(495.0, 99, None)], set(), [a], passes)
+        self.assertEqual(sig, [(490 - cp.PLACED_AHEAD, 99, "placed")])
+        other = cp.Walk(net, [(1, 1, 0, 500)])    # (a walk starting at the switch passes the straight leg's head)
+        self.assertEqual(cp.placed_approaches(other, [(200.0, 99, None)], set(), [a], passes)[0], [(14.5, 99, "placed")])
+        away = cp.Walk(net, [(2, 1, 30, 100 * 2 ** 0.5)])    # (on the turn past where its trams were shown a head)
+        self.assertEqual(cp.placed_approaches(away, [(50.0, 99, None)], set(), [a], passes)[0], [(50.0, 99, None)])
+        # (a signal the walk's rules stand inside the answered place is none: the walk's span, 10 m before the first
+        # head, shown or clicked, to 20 m past the last)
+        _, _, spans = cp.placed_approaches(straight, [], set(), [a], passes)
+        self.assertEqual(spans, [(490 - cp.PLACED_AHEAD - 10, 520 - cp.PLACED_AHEAD + 20)])
+        placed = [{"s": 500.0}, {"s": 540.0}, {"s": 514.5, "placed": True}]
+        self.assertEqual(cp.answered_places(placed, spans), 1)
+        self.assertEqual([d.get("rule") for d in placed], ["answeredPlace", None, None])
+
+    def test_two_heads_at_one_stop_line_are_one(self):
+        # (Bílá labuť: one OSM node's two records 0 m apart, each with its own junction on a leg)
+        (s,) = self.one([self.rec(21, (0, 450.0), (1, 10.0), walks=13), self.rec(21, (0, 450.5), (2, 10.0), "left", 10)])
+        self.assertEqual((s["at"], s["walks"]), ([0, 450.0], 13))
+        self.assertEqual(s["ways"], [{"leg": 4, "cross": [2, 10.0], "goDir": "left"}])
 
 
 class Check(unittest.TestCase):

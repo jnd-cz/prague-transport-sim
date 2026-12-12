@@ -57,6 +57,26 @@ class Guards(unittest.TestCase):
         got = ch.guarded({"at": [0, 150.0], "dir": 1}, Net(), {}, crossings_on)
         self.assertEqual(sorted(got), [1])
 
+    def test_an_approach_answer_is_its_clicked_heads_or_as_drawn(self):
+        # (#1234: tramHeadPlaces, the heads clicked where they stand as lat/lon; "as drawn" kept as such)
+        c = {"id": "approach-1", "near": [50.1, 14.4], "toward": [1.0, 0.0], "nodes": [9], "heads": ["9@2+"], "stops": [],
+             "options": [ch.AS_DRAWN, ch.HEADS_AT, ch.UNSURE]}
+        ll = lambda xs, ys: ([x / 100 for x in xs], [y / 100 for y in ys])  # noqa: E731
+        got = ch.approach_fact(c, {"v": ch.HEADS_AT, "pts": [[10.0, 20.0, 1.5], [30.0, 40.0]]}, "2026-12-12", ll)
+        self.assertEqual((got["poles"], got["nodes"], got["toward"]), ([[0.1, 0.2], [0.3, 0.4]], [9], [1.0, 0.0]))
+        self.assertTrue(ch.approach_fact(c, {"v": ch.AS_DRAWN}, "2026-12-12", ll)["asDrawn"])
+        self.assertEqual(ch.approach_fact(c, {"v": ch.HEADS_AT, "pts": []}, "2026-12-12", ll), "no head clicked")
+        self.assertEqual(ch.approach_fact(c, {"v": ch.UNSURE}, "2026-12-12", ll), "unsure")
+
+    def test_a_joined_head_lets_trams_out_by_each_of_its_legs(self):
+        # (#1234: two heads joined into one before their switch, city_placement.one_head: the routes by the other leg
+        # pass that leg's junction, and leave by it)
+        rec = {"at": [0, 150.0], "dir": 1, "cross": [1, 10.0], "merged": ["9@2+"],
+               "ways": [{"leg": 4, "cross": [2, 10.0]}]}
+        routes_on = {(0, 1): [[(0, 1, 0.0, 200.0), (1, 1, 0.0, 200.0)], [(0, 1, 0.0, 200.0), (2, 1, 0.0, 200.0)]]}
+        self.assertEqual(ch.exits_of(rec, Net(), routes_on), [[1, 1], [2, 1]])
+        self.assertEqual(ch.exits_of(dict(rec, merged=[]), Net(), routes_on), [[1, 1]])
+
 
 class Answers(unittest.TestCase):
     def setUp(self):
