@@ -84,7 +84,11 @@ def city_place(root=ROOT):
         sys.exit(f"data/city.platforms.json is of graph {built}, the graph is {g['build']}: tools/city_platforms.py first")
     have = {m.group(1) for p in glob.glob(os.path.join(root, "raw", "dtm", "**", "*"), recursive=True)
             for m in [NAME.search(os.path.basename(p))] if m}
-    need = [d["code"] for d in districts(tuple(int(k) for k in DTM), CORRIDOR, network=True)]
+    # (the districts round the graph's tracks, not round the built lines' paths: a rebuild writes data/lineN.json after
+    # the city's steps, and their keys held those files, so a second rebuild ran them again, #1208)
+    from shapely.geometry import MultiLineString
+    tracks = MultiLineString([np.asarray(track_graph.edge_points(g, i), float)[:, :2] for i in range(len(g["edges"]["a"]))])
+    need = [d["code"] for d in districts((), CORRIDOR, network=True, paths={"graph": tracks})]
     # (the roads: the decks invented under them and aligned along them, tools/zps_decks.py, as a line's, #1018)
     return {"line": CITY, "graph": g["build"], "path": pts, "green": city_osm.city_green(root),
             "roads": city_osm.city_roads(root)[1],
