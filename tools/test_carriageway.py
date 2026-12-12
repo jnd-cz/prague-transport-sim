@@ -685,6 +685,19 @@ class Painted(unittest.TestCase):
         self.assertEqual([(s[3], s[4]) for s in of(res[1], "parking")], [(2.0, 4.0)])
         self.assertEqual(self.lanes(res[1]), [(-1, -4.0, -1.0), (1, -1.0, 2.0)])
 
+    def test_a_moved_lane_does_not_lie_over_a_parking_strip(self):
+        # at station 2 a shoulder lies between the parking strip and the lanes; laid along the edge the left lane
+        # moves 0.6 m left, past the shoulder and into the strip: the strip gives way, or the station keeps its own
+        both = [self.station(-4.0, 4.0) for _ in range(5)]
+        args, res = [a for a, _ in both], [r for _, r in both]
+        mine = [("parking", 0, -1, -4.0, -2.6, 11), ("shoulder", 0, 0, -2.6, -2.0, None),
+                ("drive", -1, 0, -2.0, 1.0, None), ("drive", 1, 0, 1.0, 4.0, None)]
+        res[2] = {**res[2], "strips": mine}
+        C.settle(list(range(5)), res, args)
+        ss = sorted(res[2]["strips"], key=lambda s: s[3])
+        self.assertTrue(all(b[3] >= a[4] - 0.01 for a, b in zip(ss, ss[1:])), ss)
+        self.assertEqual([(s[0], round(s[3], 2), round(s[4], 2)) for s in ss if s[0] == "parking"], [("parking", -4.0, -2.6)])
+
     def test_a_parking_strip_ends_at_the_lane_that_moved(self):
         both = [self.station(-4.0, 6.5 if q == 2 else 6.0, park=((0.0, None), (2.0, 1))) for q in range(5)]
         args, res = [a for a, _ in both], [r for _, r in both]

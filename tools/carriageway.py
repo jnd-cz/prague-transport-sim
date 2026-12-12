@@ -807,7 +807,7 @@ def settle(got, res, args):
                 new.append((a, b))
             if not ok:
                 continue
-            strips, beside = [], set()   # (the lanes' outer edges a strip lay at)
+            strips, beside, kept = [], set(), True   # (the lanes' outer edges a strip lay at)
             for s in res[q]["strips"]:
                 if s[0] == "drive":
                     j = lanes[q].index(s)
@@ -821,10 +821,20 @@ def settle(got, res, args):
                         if abs(a - l[4]) < 0.06:
                             a = new[j][1]
                             beside.add((j, 1))
+                    # a strip a moved lane now reaches into gives way to it (one not beside it: a shoulder lay
+                    # between; left as it was, 268 stations of the city had a lane over their parking strip)
+                    for na, nb in new:
+                        if a < nb - 0.01 and b > na + 0.01:
+                            a, b = (a, min(b, na)) if a + b < na + nb else (max(a, nb), b)
                     if b - a < (SHOULDER if s[0] == "shoulder" else PARK_MIN):
+                        if s[0] in ("parking", "cycle") and s[4] - s[3] >= PARK_MIN:
+                            kept = False   # (a source's strip is not given up for a lane's place along the edge)
+                            break
                         continue
                     s = s[:3] + (a, b) + s[5:]
                 strips.append(s)
+            if not kept:
+                continue
             # what an outer lane left at its kerb is a shoulder
             first, last = lanes[q][0], lanes[q][-1]
             if (0, 0) not in beside and new[0][0] - first[3] >= SHOULDER:
