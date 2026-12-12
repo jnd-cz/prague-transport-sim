@@ -217,16 +217,23 @@ def measure_at(rev, lines, checks, want, run=subprocess.run, out=None, seeds=Non
 
 
 def alive(pid):
+    """Whether a process with this pid runs. One this process may not look at runs too: Codex runs its commands as other
+    users (CodexSandboxOffline, …), whose processes may not open the maintainer's, and a queue() of theirs that read a
+    refusal as an end deleted a running rebuild's ticket (#1237)."""
     if os.name == "nt":  # (os.kill(pid, 0) would send Ctrl+C there)
-        h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.restype = ctypes.c_void_p  # (a handle: a pointer, not the default int)
+        h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
         if not h:
-            return False
+            return ctypes.get_last_error() == 5  # ERROR_ACCESS_DENIED: it runs; 87, no such process: gone
         code = ctypes.c_ulong()
-        ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(code))
-        ctypes.windll.kernel32.CloseHandle(h)
+        k.GetExitCodeProcess(ctypes.c_void_p(h), ctypes.byref(code))
+        k.CloseHandle(ctypes.c_void_p(h))
         return code.value == 259  # STILL_ACTIVE
     try:
         os.kill(pid, 0)
+    except PermissionError:
+        pass  # (another user's process: it runs)
     except OSError:
         return False
     s = _stat(pid)
