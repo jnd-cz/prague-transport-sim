@@ -191,24 +191,46 @@ def place_building(P, kind, ground, near_track, kind_at, bridges=None):
     return P, building_class(kind_at(cx, cy), flat_share(P), float(P[:, 2].max()) - zmin, area), lift
 
 
-def cut(geo, blob, ground, near_track, kind_at, T, E0, N0, log=print, plant=None, bridges=None, shelters=()):
+def near_tiles(only, T, E0, N0, margin):
+    """Whether a box (x0, y0, x1, y1) lies within `margin` of one of the tiles `only` {(e, n)}."""
+    def near(x0, y0, x1, y1):
+        e0, n0 = tile_of(x0 - margin, y0 - margin, T, E0, N0)
+        e1, n1 = tile_of(x1 + margin, y1 + margin, T, E0, N0)
+        return any((e, n) in only for e in range(e0, e1 + 1) for n in range(n0, n1 + 1))
+    return near
+
+
+def cut(geo, blob, ground, near_track, kind_at, T, E0, N0, log=print, plant=None, bridges=None, shelters=(), only=None,
+        margin=0.0):
     """Every object of the city to its tile: {tile (e, n): {layer: [records]}}, and the measure's counts.
-    `plant(trees, placed buildings)`: the trees' records and what became of each (tools/tile_trees.py); without it a
-    tree is its place and its ground alone. `shelters`: shelter_boxes(); a building that is one of them is left out."""
+    `plant(trees, placed buildings, keep)`: the trees' records and what became of each (tools/tile_trees.py), `keep(x,
+    y)` the woods' trees it plants; without it a tree is its place and its ground alone. `shelters`: shelter_boxes(); a
+    building that is one of them is left out. `only`: the tiles {(e, n)} built (#1243), each object of theirs as in a
+    run of every tile: the buildings and trees within `margin` of them are placed too, the roofs and the neighbours a
+    tree is decided against, and are not written."""
     out = defaultdict(lambda: defaultdict(list))
     span = Counter()
     t0 = time.time()
     surrogates = 0
+    near = near_tiles(only, T, E0, N0, margin) if only is not None else None
+    roofs = []   # (the buildings placed for the roofs alone)
     B = decode_buildings(geo["buildings"], blob)
     for i, (P, kind) in enumerate(B):
+        # (a building goes to the tile its middle lies in: the lift and the sinking move no point sideways, and the
+        # cuts of a bridge model do not move it between tiles)
+        key = tile_of(float(P[:, 0].mean()), float(P[:, 1].mean()), T, E0, N0)
+        mine = only is None or key in only
+        if not mine and not near(float(P[:, 0].min()), float(P[:, 1].min()), float(P[:, 0].max()), float(P[:, 1].max())):
+            continue
         if kind != 1 and shelters and surrogate(P, shelters):
-            surrogates += 1
+            surrogates += mine
             continue
         P2, cls, lift = place_building(P, kind, ground, near_track, kind_at, bridges)
         if not len(P2):
             continue     # (a model the cuts left nothing of)
-        # (a bridge model goes to the tile its uncut middle lies in: the cuts do not move it between tiles)
-        key = tile_of(float(P[:, 0].mean()), float(P[:, 1].mean()), T, E0, N0) if kind == 1 else tile_of(float(P2[:, 0].mean()), float(P2[:, 1].mean()), T, E0, N0)
+        if not mine:
+            roofs.append(P2)
+            continue
         out[key]["buildings"].append((P2, cls, kind, lift))
         tiles = {tile_of(x, y, T, E0, N0) for x, y in ((P2[:, 0].min(), P2[:, 1].min()), (P2[:, 0].max(), P2[:, 1].max()),
                                                          (P2[:, 0].min(), P2[:, 1].max()), (P2[:, 0].max(), P2[:, 1].min()))}
@@ -218,26 +240,57 @@ def cut(geo, blob, ground, near_track, kind_at, T, E0, N0, log=print, plant=None
     trees = geo.get("trees") or []
     planted = None
     if trees and plant:
-        recs, planted = plant(trees, [rec[0] for layers in out.values() for rec in layers["buildings"]])
+        keep = (lambda x, y: near(x, y, x, y)) if near is not None else None
+        recs, planted = plant([t for t in trees if keep is None or keep(t[0], t[1])],
+                              [rec[0] for layers in out.values() for rec in layers["buildings"]] + roofs, keep)
         for r in recs:
-            out[tile_of(r[0], r[1], T, E0, N0)]["trees"].append(r)
+            key = tile_of(r[0], r[1], T, E0, N0)
+            if only is None or key in only:
+                out[key]["trees"].append(r)
     elif trees:
         X = np.array([t[0] for t in trees], float)
         Y = np.array([t[1] for t in trees], float)
         Z = ground(X, Y)
         for t, z in zip(trees, Z.tolist()):
+            if only is not None and tile_of(t[0], t[1], T, E0, N0) not in only:
+                continue
             out[tile_of(t[0], t[1], T, E0, N0)]["trees"].append(
                 [round(t[0], 2), round(t[1], 2), t[2] if len(t) > 2 else 0, round(z, 2) if math.isfinite(z) else None])
     for w in geo.get("walls") or []:
         p = np.asarray(w["p"], float)
-        Z = ground(p[:, 0], p[:, 1])
         mid = ((p[:, 0].min() + p[:, 0].max()) / 2, (p[:, 1].min() + p[:, 1].max()) / 2)
+        if only is not None and tile_of(*mid, T, E0, N0) not in only:
+            continue
+        Z = ground(p[:, 0], p[:, 1])
         out[tile_of(*mid, T, E0, N0)]["walls"].append({"p": [[round(x, 2), round(y, 2), round(z, 2) if math.isfinite(z) else None]
                                                               for (x, y), z in zip(p[:, :2].tolist(), Z.tolist())],
                                                         "h": w.get("h")})
     return out, {"buildings": len(B), "span": dict(span), "trees": len(trees), "walls": len(geo.get("walls") or []),
                  "surrogates": surrogates,
                  **({"planted": dict(planted)} if planted is not None else {})}
+
+
+def reach(geo, blob, T, E0, N0):
+    """{tile (e, n): the tiles its objects reach {(e, n)}, itself among them}: a building by its box, a wall by its
+    points' box, a tree by its point (tools/layer_keys.py: a tile's key holds the places of every tile its objects
+    reach)."""
+    out = defaultdict(set)
+
+    def add(key, x0, y0, x1, y1):
+        e0, n0 = tile_of(x0, y0, T, E0, N0)
+        e1, n1 = tile_of(x1, y1, T, E0, N0)
+        out[key].update((e, n) for e in range(e0, e1 + 1) for n in range(n0, n1 + 1))
+        out[key].add(key)
+    for P, _ in decode_buildings(geo["buildings"], blob):
+        add(tile_of(float(P[:, 0].mean()), float(P[:, 1].mean()), T, E0, N0),
+            float(P[:, 0].min()), float(P[:, 1].min()), float(P[:, 0].max()), float(P[:, 1].max()))
+    for w in geo.get("walls") or []:
+        p = np.asarray(w["p"], float)
+        add(tile_of((p[:, 0].min() + p[:, 0].max()) / 2, (p[:, 1].min() + p[:, 1].max()) / 2, T, E0, N0),
+            p[:, 0].min(), p[:, 1].min(), p[:, 0].max(), p[:, 1].max())
+    for t in geo.get("trees") or []:
+        add(tile_of(t[0], t[1], T, E0, N0), t[0], t[1], t[0], t[1])
+    return out
 
 
 def buildings_file(name, graph, recs, q, T, E0, N0, e, n):
@@ -255,8 +308,11 @@ def buildings_file(name, graph, recs, q, T, E0, N0, e, n):
     return tile_file.pack(header, Q.tobytes()), len(recs)
 
 
-def write(out, graph, q, index, root=ROOT, bridges_cut=False):
-    """The tiles' files and their part of data/tiles.json (the other layers' entries kept): {layer: [bytes a tile]}."""
+def write(out, graph, q, index, root=ROOT, bridges_cut=False, kept=None, bridges=None):
+    """The tiles' files and their part of data/tiles.json (the other layers' entries kept): ({layer: [bytes a tile]},
+    {tile's name: {layer: its entry}} of the tiles built, {digest: bytes}). `kept`: {tile's name: (e, n, {layer:
+    (entry, bytes)})} of the tiles not built (#1243), written as they were; `bridges`: the bridge models in them all
+    (the provenance's count), else out's."""
     from atomic import replacing
     from geo import tile_box
     T, (E0, N0) = index["tile"], index["origin"]
@@ -267,6 +323,13 @@ def write(out, graph, q, index, root=ROOT, bridges_cut=False):
             t.pop(layer, None)
     sizes = defaultdict(list)
     keep = set()
+    built, blobs = defaultdict(dict), {}
+    for name, (e, n, layers) in sorted((kept or {}).items()):
+        entry = entries.setdefault(name, {"name": name, "e": e, "n": n, "box": [round(v, 3) for v in tile_box(e, n)]})
+        for layer, (ent, blob) in layers.items():
+            tile_file.put(name, layer, blob, root)
+            keep.add(tile_file.name_of(name, layer))
+            entry[layer] = dict(ent)
     for (e, n), layers in sorted(out.items()):
         name = names.get((e, n)) or f"e{e}_n{n}"
         entry = entries.setdefault(name, {"name": name, "e": e, "n": n, "box": [round(v, 3) for v in tile_box(e, n)]})
@@ -281,13 +344,16 @@ def write(out, graph, q, index, root=ROOT, bridges_cut=False):
             tile_file.put(name, layer, blob, root)
             keep.add(tile_file.name_of(name, layer))
             entry[layer] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": count}
+            built[name][layer] = dict(entry[layer])
+            blobs[entry[layer]["digest"]] = blob
             sizes[layer].append(len(blob))
     tile_file.prune(LAYERS, keep, root, list(entries.values()))    # (a tile with none of a layer now: its old file)
     index.setdefault("layers", {})["buildings"] = {"classes": list(CLASSES), "q": q, **({"bridges": 1} if bridges_cut else {})}
     index["layers"]["trees"] = {}
     index["layers"]["walls"] = {}
     n = {layer: sum(e[layer]["count"] for e in entries.values() if layer in e) for layer in LAYERS}
-    bridges = sum(1 for layers in out.values() for _, c, _, _ in layers.get("buildings", ()) if c == "bridge")
+    if bridges is None:
+        bridges = sum(1 for layers in out.values() for _, c, _, _ in layers.get("buildings", ()) if c == "bridge")
     import sources
     index["provenance"] = sources.stamp("tile_objects.py", prev=index.get("provenance"), lists={
         "buildings": sources.single("buildings", "lod2", n["buildings"] - bridges, "models: lifted over a track, "
@@ -300,7 +366,7 @@ def write(out, graph, q, index, root=ROOT, bridges_cut=False):
     tile_file.pack_objects(index, root)   # (the tiles' objects files, of every layer: #1149)
     with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
         json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
-    return sizes
+    return sizes, dict(built), blobs
 
 
 # ---------------------------------------------------------------- the city's inputs
@@ -539,9 +605,10 @@ def tree_planter(ground, root=ROOT, log=print):
     except (OSError, SystemExit) as e:
         log(f"OSM's woods not read ({e}): no tree in them")
 
-    def plant(trees, buildings):
+    def plant(trees, buildings, keep=None):
         t0 = time.time()
-        trees = list(trees) + woods   # (after the register's: a register tree keeps its cell)
+        # (after the register's: a register tree keeps its cell; `keep`: those of a run of some tiles, #1243)
+        trees = list(trees) + [w for w in woods if keep is None or keep(w[0], w[1])]
         roofs = tile_trees.Roofs(buildings)
         log(f"the roofs over the trees: {len(roofs.t)} triangles in {len(roofs.grid)} cells ({time.time() - t0:.0f} s)")
         recs, what = tile_trees.plant(trees, ground, roofs, tracks, ground.surface, canopy)
@@ -550,56 +617,115 @@ def tree_planter(ground, root=ROOT, log=print):
     return plant
 
 
-def line_bytes(root=ROOT):
-    """{line: the bytes of its buildings, walls and trees today (lineN.bld.bin and lineN.geo.json)}."""
-    out = {}
-    for ln in ("9", "17", "22", "23", "37"):
-        n = 0
-        for f in (f"line{ln}.bld.bin", f"line{ln}.geo.json"):
-            p = os.path.join(root, "data", f)
-            n += os.path.getsize(p) if os.path.exists(p) else 0
-        out[ln] = n
-    return out
-
-
-def measure(sizes, counts, index, root=ROOT):
-    """The measure's lines: per layer the tiles, their bytes (median, 90th percentile, most), the whole; against the
-    lines' files; the buildings over two tiles or more."""
+def measure(sizes, counts):
+    """The measure's lines: per layer the tiles built, their bytes (median, 90th percentile, most), the whole; the
+    buildings over two tiles or more. (The lines' own files are no more read for it: a step of the city reads no line's
+    file, #1208.)"""
     lines = []
     for layer in LAYERS:
         v = sorted(sizes.get(layer) or [0])
         lines.append(f"| {layer} | {len(sizes.get(layer) or [])} | {v[len(v) // 2] / 1e3:.1f} kB | "
                      f"{v[int(len(v) * 0.9)] / 1e3:.1f} kB | {v[-1] / 1e3:.1f} kB | {sum(v) / 1e6:.1f} MB |")
-    lb = line_bytes(root)
-    span = counts["span"]
-    return {"table": lines, "lines": lb, "span": span, "counts": counts}
+    return {"table": lines, "span": counts.get("span", {}), "counts": counts}
+
+
+def plan(index, geo, blob, K, root=ROOT, every=False, ask=(), log=print):
+    """(the cells {(e, n)}, their names, the keys {name: key}, the dependencies' digests, the stale tiles {name:
+    [reasons]}) of the tiles' objects (tools/layer_keys.py). every: each tile stale; ask: these tiles too."""
+    import geo as G
+    import layer_keys
+    t0 = time.time()
+    T, (E0, N0) = index["tile"], index["origin"]
+    deps = reach(geo, blob, T, E0, N0)
+    cells = sorted(set(deps) | {c for d in deps.values() for c in d} | {(t["e"], t["n"]) for t in index.get("tiles") or []})
+    names = {c: G.tile_name(*c) for c in cells}
+    now = layer_keys.now(cells, index, root)
+    dd = {names[c]: {names[d]: layer_keys.digest(now[names[d]]) for d in sorted(deps.get(c) or {c})} for c in cells}
+    keys = {t: layer_keys.key_of(d) for t, d in dd.items()}
+    stale = {t: ["--all"] for t in keys} if every else K.stale(keys, dd, root)
+    for t in ask:
+        if t not in keys:
+            raise SystemExit(f"tile_objects: no tile {t}")
+        stale.setdefault(t, ["asked"])
+    why = Counter(w.split(" of ")[0] for ws in stale.values() for w in ws)
+    log(f"the keys of {len(keys)} tiles ({time.time() - t0:.0f} s): {len(stale)} to build" +
+        (f" ({', '.join(f'{k} {v}' for k, v in why.most_common())})" if stale else ""))
+    return cells, names, keys, dd, stale
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.parse_args()
+    ap.add_argument("--all", action="store_true", help="build every tile, whatever its key (tools/layer_keys.py)")
+    ap.add_argument("--plan", action="store_true", help="say which tiles' keys changed and why; build nothing")
+    ap.add_argument("--tiles", default="", help="build these tiles too (names, comma-separated): a check of the keys' reach")
+    a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     t0 = time.time()
-    geo, blob, ground, near_track, kind_at, index, graph = city_inputs()
+    import layer_keys
+    import stepcache
+    tr = None
+    if not a.plan:   # (what the run reads: the tiles' keys, tools/layer_keys.py reads)
+        tr = stepcache._Tracer(ROOT, os.path.join(tile_file.layers_dir(ROOT), "tile_objects.trace"))
+        tr.install()
+    index = tile_file.load_index()
+    if index is None:
+        raise SystemExit("tile_objects: no data/tiles.json (city_ground.py --publish, a rebuild step)")
+    with open(os.path.join(ROOT, "data", "city.geo.json"), encoding="utf-8") as f:
+        geo = json.load(f)
+    with open(os.path.join(ROOT, "data", geo["buildings"]["file"]), "rb") as f:
+        blob = f.read()
+    K = layer_keys.Keys("tile_objects")
+    cells, names, keys, dd, stale = plan(index, geo, blob, K, every=a.all, ask=[t for t in a.tiles.split(",") if t])
+    if a.plan:
+        for t, ws in sorted(stale.items())[:40]:
+            print(f"  {t}: {'; '.join(ws)}")
+        if len(stale) > 40:
+            print(f"  and {len(stale) - 40} more")
+        return 0
     T, (E0, N0) = index["tile"], index["origin"]
-    bridges = bridge_cutter(ground)
-    # (the stops' shelters of the feature layer: a solid of IPR's that is one of them is not drawn twice)
-    shelters = ()
-    try:
-        import features
-        with open(os.path.join(ROOT, "data", "city.features.json"), encoding="utf-8") as f:
-            shelters = shelter_boxes(features.records([g for g in json.load(f)["groups"] if g["kind"] == "shelter"]))
-    except OSError as e:
-        print(f"the feature layer not read ({e}): no solid left out for a shelter")
-    out, counts = cut(geo, blob, ground, near_track, kind_at, T, E0, N0, plant=tree_planter(ground), bridges=bridges,
-                      shelters=shelters)
-    sizes = write(out, graph, geo["buildings"]["q"], index, bridges_cut=bridges is not None)
-    m = measure(sizes, counts, index)
-    print(f"{counts['buildings']} buildings, {counts['trees']} trees, {counts['walls']} walls to {len(out)} tiles "
-          f"({time.time() - t0:.0f} s)")
+    only = {c for c in cells if names[c] in stale}
+    out, counts, graph, bridges, shelters = {}, {"buildings": 0, "trees": 0, "walls": 0, "surrogates": 0, "span": {}}, index.get("graph"), None, ()
+    if only:
+        geo, blob, ground, near_track, kind_at, index, graph = city_inputs()
+        bridges = bridge_cutter(ground)
+        # (the stops' shelters of the feature layer: a solid of IPR's that is one of them is not drawn twice)
+        try:
+            import features
+            with open(os.path.join(ROOT, "data", "city.features.json"), encoding="utf-8") as f:
+                shelters = shelter_boxes(features.records([g for g in json.load(f)["groups"] if g["kind"] == "shelter"]))
+        except OSError as e:
+            print(f"the feature layer not read ({e}): no solid left out for a shelter")
+        whole = len(only) == len(cells)
+        out, counts = cut(geo, blob, ground, near_track, kind_at, T, E0, N0, plant=tree_planter(ground), bridges=bridges,
+                          shelters=shelters, only=None if whole else only, margin=layer_keys.MARGIN)
+    # (the tiles not built: their files as the run that built them wrote them, from the keys' store)
+    kept, nb = {}, 0
+    for c in cells:
+        t = names[c]
+        if t in stale:
+            continue
+        k = K.k["tiles"][t]
+        layers = {layer: (e, K.blob(e["digest"])) for layer, e in (k.get("entries") or {}).items()}
+        if layers:
+            kept[t] = (c[0], c[1], layers)
+        nb += k.get("bridges", 0)
+    mine = {names[c]: sum(1 for _, cl, _, _ in out.get(c, {}).get("buildings", ()) if cl == "bridge") for c in only}
+    sizes, built, blobs = write(out, graph, geo["buildings"]["q"], index,
+                                bridges_cut=os.path.exists(os.path.join(ROOT, "data", "city.wire.json")),
+                                kept=kept, bridges=nb + sum(mine.values()))
+    modules, pkgs, _, missing = tr.found()
+    if missing:
+        raise SystemExit(f"tile_objects: {missing} child process(es) left no trace")
+    K.note(sorted(stale), keys, dd, layer_keys.reads(tr, modules, pkgs), built, blobs, {t: {"bridges": n} for t, n in mine.items()})
+    K.k["tiles"] = {t: v for t, v in K.k["tiles"].items() if t in keys}   # (a tile no object reaches now: no key)
+    K.save()
+    m = measure(sizes, counts)
+    print(f"{len(only)} of {len(cells)} tiles built, {len(kept)} kept as they were: {counts['buildings']} buildings, "
+          f"{counts['trees']} trees, {counts['walls']} walls ({time.time() - t0:.0f} s)")
+    if not only:
+        return 0
     print("| layer | tiles | median | 90th percentile | most | all |\n|---|---|---|---|---|---|")
     print("\n".join(m["table"]))
-    print("the lines' files today (lineN.bld.bin + lineN.geo.json):", {k: f"{v / 1e6:.1f} MB" for k, v in m["lines"].items()})
     print("buildings by the tiles their box reaches:", m["span"])
     cls = Counter(c for layers in out.values() for _, c, _, _ in layers.get("buildings", ()))
     lifted = sum(1 for layers in out.values() for *_, lift in layers.get("buildings", ()) if lift)
