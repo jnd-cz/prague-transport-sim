@@ -287,6 +287,14 @@ class Signs(unittest.TestCase):
         self.assertEqual(R.to_signs([[0, 1, 90.0, 100.0]], (0, 10.0, None), None, LENGTHS, passes, run),
                          [[0, 1, 90.0, 100.0]])
 
+    def test_a_route_cut_to_its_first_and_last_stops(self):
+        # (a sign before the timetable's point the route ended at: it ends at the sign; both ways along an edge)
+        edges = [[0, 1, 20.0, 100.0], [1, 1, 0.0, 30.0]]
+        self.assertEqual(R.cut_edges(edges, 5.0, 100.0), [[0, 1, 25.0, 100.0], [1, 1, 0.0, 20.0]])
+        self.assertEqual(R.cut_edges(edges, 0.0, 110.0), edges)
+        self.assertEqual(R.cut_edges(edges, 0.0, 80.0), [[0, 1, 20.0, 100.0]])
+        self.assertEqual(R.cut_edges([[2, -1, 80.0, 0.0]], 10.0, 70.0), [[2, -1, 70.0, 10.0]])
+
     def test_a_stop_stands_at_its_sign_else_ahead_of_its_timetable_point(self):
         from shapely.geometry import LineString, Point
         rl = LineString([(0, 0), (500, 0)])

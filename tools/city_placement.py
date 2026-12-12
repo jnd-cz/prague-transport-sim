@@ -277,8 +277,11 @@ def chain_walk(net, T, e, d):
 
 
 def chain_walks(net, g, run, walks):
-    """Walks for the edges and directions no route takes: the way trams run on the edge, both where it is not known."""
-    took = {k for w in walks for k in w.on}
+    """Walks for the edges and directions no route takes to their far end: the way trams run on the edge, both where it
+    is not known. (An edge a route ends partway along is walked on too: a facing switch at its far end was placed by no
+    walk, #1241: Olšanské hřbitovy's 1673, line 15's route reaching its D's sign 26.5 m along it.)"""
+    took = {(e, d) for w in walks for e, d, _, t, _, _ in w.pieces
+            if (t >= net.lines[e].length - 0.05 if d > 0 else t <= 0.05)}
     T = track_paths.Tracks(g, run)
     out = []
     for e in range(len(net.lines)):

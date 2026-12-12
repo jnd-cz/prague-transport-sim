@@ -882,6 +882,21 @@ def stop_s(rl, q, sign):
     return [round(min(s0 + STOP_AHEAD, rl.length), 1), round(off, 1)]
 
 
+END_AT = 2.0   # m: a route starting (ending) this near its first (last) stop's timetable point starts (ends) at that stop
+
+
+def cut_edges(edges, lo, hi):
+    """The route's pieces from s = lo to s = hi."""
+    out, acc = [], 0.0
+    for e, d, f, t in edges:
+        a, b = acc, acc + abs(t - f)
+        acc = b
+        if b <= lo + 1e-9 or a >= hi - 1e-9:
+            continue
+        out.append([e, d, round(f + d * (max(lo, a) - a), 2), round(f + d * (min(hi, b) - a), 2)])
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int)
@@ -923,6 +938,21 @@ def main():
             x, y = F.xy(*stops[sid_])
             st.append([sid_, *stop_s(rl, Point(float(x), float(y)), signs.get(sid_))])
         return st
+
+    def by_sign(line, stop):
+        """Whether the route's stop [ID, s, offset] stands at its sign."""
+        q = signs.get(stop[0])
+        if q is None or stop[1] is None or len(line) < 2:
+            return False
+        return LineString(line).interpolate(stop[1]).distance(Point(*q[2])) <= SIGN_NEAR
+
+    def at_ends(line, ids):
+        """Whether the route starts at its first stop's timetable point, and ends at its last's (END_AT)."""
+        if len(line) < 2 or not ids:
+            return False, False
+        rl = LineString(line)
+        s = [rl.project(Point(*map(float, F.xy(*stops[k])))) if k in stops else None for k in (ids[0], ids[-1])]
+        return s[0] is not None and s[0] <= END_AT, s[1] is not None and s[1] >= rl.length - END_AT
     order = sorted(shapes, key=lambda s: (shapes[s]["route"].zfill(3), shapes[s]["direction"], -shapes[s]["trips"], s))
     if args.limit:
         order = order[:args.limit]
@@ -942,14 +972,27 @@ def main():
             edges, mended = moved, mended + 1
         if mended:
             mended_total += mended
+            line = [p for piece in edges for p in _piece_points(glines, piece)]
+            length = LineString(line).length
+        # (a route matched from its shape starts and ends at its first and last stops' timetable points; it starts and
+        # ends at those stops' points instead, beside their signs, reaching them where they stand beyond, cut where
+        # they stand before: the page's trips start and end standing at their stops, #1241)
+        at0, at1 = at_ends(line, sh["stops"])
         signed = to_signs(edges, *[signs.get(sh["stops"][k]) if sh["stops"] else None for k in (0, -1)], lengths, passes,
                           sp["dir"])
         if signed != edges:
-            edges, mended = signed, mended + 1
-        if mended:
+            edges = signed
             line = [p for piece in edges for p in _piece_points(glines, piece)]
             length = LineString(line).length
         st = stops_on(line, sh["stops"])
+        # (only to a stop at its sign: one without stands STOP_AHEAD past its timetable point wherever the route starts)
+        lo = st[0][1] if at0 and by_sign(line, st[0]) and 0.05 < st[0][1] <= SIGN_REACH else 0.0
+        hi = st[-1][1] if at1 and by_sign(line, st[-1]) and 0.05 < length - st[-1][1] <= SIGN_REACH else length
+        if (lo > 0.0 or hi < length) and hi - lo > 1.0:
+            edges = cut_edges(edges, lo, hi)
+            line = [p for piece in edges for p in _piece_points(glines, piece)]
+            length = LineString(line).length
+            st = stops_on(line, sh["stops"])
         off_m = sum(o[2] for o in off)
         gap = max(off, key=lambda o: o[2]) if off else None
         cut = breaks(lengths, passes, edges)
