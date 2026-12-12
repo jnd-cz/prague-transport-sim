@@ -397,6 +397,30 @@ class ClearStop(unittest.TestCase):
         self.assertEqual(cp.clear_stop(self.straight, 502.0, self.net, mine), (502.0, True))    # (the turn's leg)
         self.assertEqual(cp.clear_stop(self.straight, 502.0, self.net, set()), (502.0, False))    # (none clear)
 
+    def test_the_whole_waiting_tram_stands_clear(self):
+        # (Palmovka, Hradčanská: a stop line clear at the front with the tram's body over a track crossed behind it)
+        mine = cp.own_tracks(self.straight, self.passes)
+        self.assertEqual(cp.clear_stop(self.straight, 585.0, self.net, mine, body=0.0), (585.0, True))
+        self.assertEqual(cp.clear_stop(self.straight, 585.0, self.net, mine), (560 - cp.FOUL, True))
+
+    def test_a_track_alongside_and_one_joining_before_are_not_in_the_way(self):
+        # (A: the walk; B: the other track of a double track 3 m beside it that turns across it at x 603; C: a track
+        # joining the walk at x 500, its trams coming on to the same stop line: Náměstí Míru)
+        E = [[(0, 0), (500, 0)], [(500, 0), (1000, 0)], [(0, 3), (600, 3), (640, -37)], [(400, -100), (500, 0)]]
+        G = {"build": BUILD, "edges": {"a": [0, 1, 3, 5], "b": [1, 2, 4, 1], "xy": [enc(e) for e in E]},
+             "passes": [0, 1, 1, 0, 3, 1, 1, 0], "nodes": {"xy": [], "kind": []}}
+        net, passes = cp.Net(G), cp.passes_of(G)
+        w = cp.Walk(net, [(0, 1, 0, 500), (1, 1, 0, 500)])
+        mine = cp.own_tracks(w, passes)
+        self.assertEqual(cp.joining(w, passes, 505.0), {3})
+        self.assertEqual(cp.joining(w, passes, 495.0), set())
+        self.assertEqual(cp.clear_stop(w, 590.0, net, mine | {3}), (590.0, True))    # (B alongside, 3 m off: clear)
+        s, ok = cp.clear_stop(w, 610.0, net, mine | {3})    # (past B's crossing: back before it)
+        self.assertTrue(ok and s < 600.0, s)
+        self.assertEqual(cp.clear_stop(w, 540.0, net, mine | cp.joining(w, passes, 540.0)), (540.0, True))
+        s, ok = cp.clear_stop(w, 520.0, net, mine)    # (with C counted, its pair would wait before C's clearance)
+        self.assertTrue(ok and s < 496.5, s)
+
     def test_two_heads_placed_one_after_the_other_both_stand(self):
         # (Ohrada's straight head 21 m past the one for both branches: the line's rules join them into one junction's)
         sig = [(100.0, 1, "placed"), (121.0, 2, "placed"), (10.0, 3, "placed")]
@@ -418,8 +442,9 @@ class ClearStop(unittest.TestCase):
         (a,) = cp.approach_heads([common], self.net, xy)
         self.assertEqual(cp.placed_approaches(self.beside, [(534.0, 99, None)], set(), [a], self.passes, self.net)[0], [])
         (a,) = cp.approach_heads([{**common, "common": True}], self.net, xy)
+        # (the turn crosses the track beside at x 503: a pair waiting at 534.5 would stand over it, so it waits before)
         self.assertEqual(cp.placed_approaches(self.beside, [(534.0, 99, None)], set(), [a], self.passes, self.net)[0],
-                         [(534.5, 99, "placed")])
+                         [(498.0, 99, "placed")])
         # (drawn once: by the record on the right, the way trams go)
         recs = [{"id": "osm:node/99", "dir": 1, "at": [4, 534.5], "rule": "placedHead"},
                 {"id": "osm:node/99", "dir": 1, "at": [1, 34.5], "rule": "placedHead"}]

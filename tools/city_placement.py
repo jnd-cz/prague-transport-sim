@@ -142,8 +142,14 @@ FOUL = 3.5   # m from a crossing or joining track's centre a stop line stands at
 #              "better with more space available than just the minimum": at 3.5 m 8 of the 45 answered stop lines
 #              move back, median 14.5 m, most 20.5 m; at 2.8 m 7)
 CLEAR_BACK = 40.0   # m before its head a stop line clear of the other tracks is looked for; none: it stays, logged
+BODY = 30.4   # m behind the stop line a tram waiting at it stands clear of them too: a pair of T3s (tools/loop_rests.py
+#              DOUBLE). With its front alone clear, stop lines stood in a junction with the tram's body over the tracks
+#              behind (the maintainer, 2026-12-12, #1234: "still some left inside junction like Palmovka, Hradčanská")
 CLEAR_AHEAD = 60.0   # m past its head a track that crosses or joins the walk's is looked for (a merge's shallow approach)
 TOUCH = 0.5   # m from the walk's path a track crosses or joins it (one beside it, the opposite track, never does)
+LEAST, BESIDE = 2.8, 10.0   # m, degrees: a track running alongside (within BESIDE of the walk's heading) LEAST m or more
+#                            from it is clear: a double track's other track, 3.0-3.4 m apart, nearer than FOUL
+#                            (Náměstí Míru's 3.33 m moved its stop line back: the maintainer, 2026-12-12, #1234)
 MARK_NEAR = 50.0   # m from a head clicked a placed head of its node is its (a stop line moved back clear included)
 PLACED_SPAN = (10.0, 20.0)   # m before the first head of an answer's place and past the last, shown or clicked: every OSM
                              # signal there is the answer's (crossing signals the heads hid stood alone without them:
@@ -591,9 +597,10 @@ def vienna_of(w, srv, target, P):
     return pl.vienna(w.R, srv, target - 31, target - 1)
 
 
-def place_walk(w, hits, ins, tree, stops, places, plats, flags, approaches=(), passes=None, net=None):
+def place_walk(w, hits, ins, tree, stops, places, plats, flags, approaches=(), passes=None, net=None, cleared=None):
     """The signals and stops along the walk by the line's rules: (signals, stops, targets, conflicts, raw signals);
-    `approaches` the maintainer's heads of an approach (approach_heads) in place of OSM's there."""
+    `approaches` the maintainer's heads of an approach (approach_heads) in place of OSM's there. `cleared` gathers
+    (trips, m moved back or None where none is clear) of the stop lines clear_signals moves."""
     st = walk_stops(w, stops, places, plats, flags)
     sig, cross, keep = walk_points(w, ins["points"], tree)
     sig, keep, spans = placed_approaches(w, sig, keep, approaches, passes, net)
@@ -603,7 +610,28 @@ def place_walk(w, hits, ins, tree, stops, places, plats, flags, approaches=(), p
     placed, _ = pl.place_signals(raw, C, st, targets)
     placed, _ = pl.platform_rule(placed, st, targets)
     answered_places(placed, spans)
+    if net is not None:
+        clear_signals(w, placed, net, passes, cleared)
     return placed, st, targets, C, raw, cross
+
+
+def clear_signals(w, placed, net, passes, cleared=None):
+    """Every signal's stop line by the line's rules moved back clear of the tracks the walk crosses or joins
+    (clear_stop), as the maintainer's placed heads' are (the maintainer, 2026-12-12, #1234, on the 36 places it moves:
+    "mostly good changes"). Not a platform's head: its stop line is the stop's end (platform_rule)."""
+    mine = None
+    for d in placed:
+        if d.get("drop") or d.get("placed") or d.get("rule") in ("platformHead", "platformHang"):
+            continue
+        if mine is None:
+            mine = own_tracks(w, passes)
+        s1, ok = clear_stop(w, d["s"], net, mine | joining(w, passes, d["s"]))
+        if s1 < d["s"]:
+            if cleared is not None:
+                cleared.append((w.trips, round(d["s"] - s1, 1)))
+            d["s"] = s1
+        elif not ok and cleared is not None:
+            cleared.append((w.trips, None))
 
 
 def heading_on(w, s, span):
@@ -1158,9 +1186,10 @@ def placed_approaches(w, sig, keep, approaches, passes, net=None):
             if net is not None:
                 if mine is None:
                     mine = own_tracks(w, passes)
-                s2, ok = clear_stop(w, s, net, mine)
+                s2, ok = clear_stop(w, s, net, mine | joining(w, passes, s))
                 a["moved"].append(round(s - s2, 1))
-                a["stuck"] += not ok
+                a["stuck"] += (not ok) and bool(w.trips)    # (a timetable route's: a chain walk starting at the
+                #                                             switch sees nothing behind it, Švehlova's four)
                 s = s2
             sig.append((s, node, "placed"))
             keep = keep | {node}
@@ -1193,13 +1222,29 @@ def own_tracks(w, passes):
     return mine
 
 
-def clear_stop(w, s, net, mine, foul=FOUL):
-    """The walk's latest s' <= s where a tram's front stands clear of every track that crosses or joins its path (within
-    TOUCH m of it from CLEAR_BACK m before s to CLEAR_AHEAD m past), `foul` m from its centre: not its own nor the other
-    legs of its facing switches (own_tracks), nor one beside it. The maintainer on the answers (2026-12-12, #1234): the
-    stop line stays in front of the head and before another track's clearance, not to block its traffic, "better with
-    more space available than just the minimum". (s', found): (s, False) where none is within CLEAR_BACK m."""
-    ss = np.arange(s, max(0.0, s - CLEAR_BACK) - 1e-9, -0.5)
+def joining(w, passes, s):
+    """The tracks joining the walk's at its nodes before s: their trams come on along the walk to the same stop line,
+    the same approach; which goes first where they meet is the trams' right of way (src/cityTrams.js _giveWay), not a
+    stop line further back (Náměstí Míru, Vítězné náměstí: the maintainer, 2026-12-12, #1234)."""
+    out = set()
+    for k in range(1, len(w.pieces)):
+        e, d, _, _, s0, _ = w.pieces[k]
+        if s0 > s:
+            break
+        pe, pd = w.pieces[k - 1][:2]
+        came = pe * 2 + (1 if pd > 0 else 0)
+        out |= {x // 2 for x in (passes or {}).get(e * 2 + (0 if d > 0 else 1), ()) if x != came}
+    return out
+
+
+def clear_stop(w, s, net, mine, foul=FOUL, body=BODY):
+    """The walk's latest s' <= s where a tram waiting with its front there stands clear, its front and its `body` m
+    behind, of every track that crosses or joins its path (within TOUCH m of it from CLEAR_BACK + body m before s to
+    CLEAR_AHEAD m past), `foul` m from its centre: not its own nor the other legs of its facing switches (own_tracks),
+    nor one beside it. The maintainer on the answers (2026-12-12, #1234): the stop line stays in front of the head and
+    before another track's clearance, not to block its traffic, "better with more space available than just the
+    minimum". (s', found): (s, False) where none is within CLEAR_BACK m. Behind the walk's start counts as clear."""
+    ss = np.arange(s, max(0.0, s - CLEAR_BACK - body) - 1e-9, -0.5)
     if len(ss) < 2:
         return s, True
     R = w.R
@@ -1212,11 +1257,25 @@ def clear_stop(w, s, net, mine, foul=FOUL):
     if not others:
         return s, True
     pts = shapely.points(xy)
+    hd = np.gradient(xy, axis=0)
+    hd /= np.maximum(np.hypot(hd[:, 0], hd[:, 1]), 1e-9)[:, None]
     near = np.zeros(len(ss), bool)
+    cos_beside = math.cos(math.radians(BESIDE))
     for e in others:
-        near |= shapely.distance(net.lines[e], pts) < foul
-    k = np.flatnonzero(~near)
-    return (float(ss[k[0]]), True) if len(k) else (s, False)
+        ln = net.lines[e]
+        dist = shapely.distance(ln, pts)
+        t = shapely.line_locate_point(ln, pts)
+        a = shapely.get_coordinates(shapely.line_interpolate_point(ln, np.maximum(t - 1.0, 0.0)))
+        b = shapely.get_coordinates(shapely.line_interpolate_point(ln, np.minimum(t + 1.0, ln.length)))
+        th = (b - a) / np.maximum(np.hypot(*(b - a).T), 1e-9)[:, None]
+        alongside = (np.abs((th * hd).sum(axis=1)) >= cos_beside) & (dist >= LEAST)
+        near |= (dist < foul) & ~alongside
+    n = int(round(body / 0.5))
+    run = np.concatenate([np.cumsum(near[::-1])[::-1], [0]])    # (near points from each one back to the window's end)
+    for k in np.flatnonzero(ss >= s - CLEAR_BACK - 1e-9):
+        if run[k] - run[min(k + n + 1, len(ss))] == 0:
+            return float(ss[k]), True
+    return s, False
 
 
 def answered_places(placed, spans):
@@ -1737,12 +1796,13 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
     places = stop_places(net, stops, points, walks[:n_routes], run)
     tree = shapely.STRtree(shapely.points([(p["x"], p["y"]) for p in ins["points"]])) if ins["points"] else None
     srv = survey(srv_areas, [net.at(p["edge"], p["m"]) for p in places if p])
-    found, stop_found, extra_out, sw_found = {}, {}, [], {}
+    found, stop_found, extra_out, sw_found, cleared = {}, {}, [], {}, []
     passes, sp = passes_of(g), d.get("speedSwitches") or []
     import geo
     apps = approach_heads(d.get("headPlaces") or (), net, geo.Frame().xy, run, passes)
     for wi, w in enumerate(walks + extra):
-        placed, st, targets, C, raw, cross = place_walk(w, hits, ins, tree, stops, places, plats, flags, apps, passes, net)
+        placed, st, targets, C, raw, cross = place_walk(w, hits, ins, tree, stops, places, plats, flags, apps, passes, net,
+                                                        cleared)
         recs, more = [], signal_ways(w, net, placed, run)
         for i, sd in enumerate(placed):
             key, rec = signal_record(w, sd, st, more[i])
@@ -1761,6 +1821,10 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
             if s["id"] not in stop_found or w.trips > stop_found[s["id"]][0]:
                 stop_found[s["id"]] = (w.trips, wi, s, t)
     log(f"placed along the walks ({time.time() - t0:.0f} s)")
+    mv = sorted(m for t, m in cleared if t and m)
+    log(f"stop lines moved back clear of the tracks they cross or join (clear_signals): {len(mv)} on the routes' walks "
+        f"(median {mv[len(mv) // 2] if mv else 0} m, over 10 m {sum(m > 10 for m in mv)}, most {mv[-1] if mv else 0} m), "
+        f"none clear within {CLEAR_BACK:.0f} m on {sum(1 for t, m in cleared if t and m is None)}")
     signals, n = merge_signals(walks, found, net)
     n_app = mark_approaches(signals, apps, net)
     moved = [v for a in apps for v in a["moved"] if v > 0]
