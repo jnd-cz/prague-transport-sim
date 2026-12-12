@@ -368,6 +368,20 @@ class Network(unittest.TestCase):
         self.assertEqual(net.nodes[fork]['kind'], 'tip')
         self.assertEqual((net.report['switch tips at their fork already'], net.report['switch tips placed']), (1, 0))
 
+    def test_two_switches_head_to_head_at_one_node_are_two_forks(self):
+        # (#1220: DI ends both switches' records at one point, four tracks at one node: two forks HEAD_APART apart on the
+        # through track, the piece between them shared; each branch starts at its own side's fork)
+        back = [(100.0 - x, y) for x, y in turnout(50)]   # (leaving towards -x, curving to +y)
+        net = net_of([(0, 0), (50, 0)], [(50, 0), (120, 0)], back, turnout(50, side=-1))
+        self.assertEqual(net.report['switches head to head parted'], 1)
+        self.assertFalse([n for n in net.nodes if len(net.at[n]) == 4])
+        forks = sorted(net.nodes[n]['xy'][0] for n in net.nodes if len(net.at[n]) == 3)
+        self.assertEqual([round(x, 2) for x in forks], [50 - dn.HEAD_APART / 2, 50 + dn.HEAD_APART / 2])
+        f = next(n for n in net.nodes if len(net.at[n]) == 3 and net.nodes[n]['xy'][0] < 50)
+        toe, thr, div = net.through(f)
+        self.assertAlmostEqual(net.edges[toe[0]]['line'].length, dn.HEAD_APART, delta=0.01)   # (the shared piece)
+        self.assertGreater(net.out_dir(*div)[1], 0)                                         # (the branch to +y)
+
     def test_a_tip_with_no_switch_stops_the_build_with_its_place(self):
         with self.assertRaisesRegex(SystemExit, 'Nowhere'):
             net_of([(0, 0), (50, 0)], [(50, 0), (120, 0)], turnout(50), tips=[((90.0, 9.0), (89.0, 9.0), 'Nowhere')])
@@ -571,10 +585,15 @@ class Drawing(unittest.TestCase):
         curve = [(0, 30), (30, 8), (42, 2), (48, 0.02), (50, 0), (52, 0.02), (58, 2), (70, 8), (100, 30)]
         net = net_of([(-50, 0), (150, 0)], curve)
         self.assertEqual(net.report['tracks touching: switches back to back'], 1)
-        n = next(k for k, v in net.nodes.items() if v['kind'] == 'touch')
-        self.assertEqual(len(net.at[n]), 4)
-        west = next(x for x in net.at[n] if net.out_dir(*x)[0] < 0 and abs(net.out_dir(*x)[1]) < 0.02)
-        self.assertEqual(len(net.passes[west]), 2)
+        # (two switches head to head, #1220: a fork each side HEAD_APART apart on the main track, the piece between them
+        # shared; from it a tram goes on along the main track or onto the curve, either way)
+        self.assertEqual(net.report['switches head to head parted'], 1)
+        forks = sorted((net.nodes[k]['xy'][0], k) for k in net.nodes if len(net.at[k]) == 3)
+        self.assertEqual([round(x, 2) for x, _ in forks], [50 - dn.HEAD_APART / 2, 50 + dn.HEAD_APART / 2])
+        for _, f in forks:
+            toe, thr, div = net.through(f)
+            self.assertAlmostEqual(net.edges[toe[0]]['line'].length, dn.HEAD_APART, delta=0.01)
+            self.assertEqual(len(net.passes[toe]), 2)
 
     def test_a_fork_drawn_through_is_no_touch(self):
         # one side stays together: not two tracks that only touch

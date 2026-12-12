@@ -100,6 +100,13 @@ SECTION_LEGS = 9.0       # m: a switch drawn as a section has legs this long or 
 PHOTO_SHARE = 0.8        # of an edge's length a photo track covers for the edge to take it
 PHOTO_MATCH = 0.1        # m: DI's line within this of every point of a photo track is as good as the photo (three times
                          # the photo's own 3.1 cm around its curve, Podolská vodárna): the photo fact matches (#670)
+HEAD_APART = 1.5         # m between the tips of two switches head to head (`_head_to_head`): "Tips can be closer than
+                         # 3m apart, see dvorce" (the maintainer, 2026-12-12, #1220, with a photo of Dvorce's two
+                         # switch drives' covers a few cobbles apart); where DI draws such pairs apart, the closest are
+                         # 2.32, 3.04 and 3.26 m (of 219, 2026-12-12)
+HEAD_TURN = 30.0         # degrees: a node's two ends on one side leave within this of each other, the two sides opposite
+HEAD_FREE = 3 * HEAD_APART / 2  # m of the other track from the old node left to the fit: its line from the fork then
+                                 # leaves within 1.5 times DI's angle at the node
 
 
 def _unit(v):
@@ -386,6 +393,63 @@ class Network:
         self.index()
         self._gauntlets()
         self.index()
+        self._head_to_head()
+        self.index()
+
+    def _head_to_head(self):
+        """A node where four track ends meet, two leaving one way and two the other (within HEAD_TURN; not a crossing,
+        not a gauntlet's), is two switches head to head: DI ends their records at one point, and a tram could pass
+        from either track on one side onto either on the other there. "There shouldn't be node merging 4 tracks
+        together, always one track branching to two tracks" (the maintainer, 2026-12-12, #1220): the node becomes two
+        forks HEAD_APART apart on the through track (the two ends leaving most opposite), and the piece between them is
+        that track's; each side's other track starts at its side's fork, its first HEAD_APART / 2 m gone."""
+        cos = math.cos(math.radians(HEAD_TURN))
+        dot = lambda u, v: u[0] * v[0] + u[1] * v[1]   # noqa: E731
+        h = HEAD_APART / 2
+        for n in list(self.at):
+            ends = list(self.at[n])
+            if (len(ends) != 4 or len({e for e, _ in ends}) != 4 or self.nodes[n]['kind'] in ('crossing', 'gone')
+                    or n in self._paired):
+                continue   # (a loop's edge back into its node: both its ends here)
+            dirs = {x: self.out_dir(*x) for x in ends}
+            x0 = ends[0]
+            rest = sorted(ends[1:], key=lambda y: -dot(dirs[x0], dirs[y]))
+            A, B = [x0, rest[0]], rest[1:]
+            if dot(dirs[A[0]], dirs[A[1]]) < cos or dot(dirs[B[0]], dirs[B[1]]) < cos:
+                continue
+            if dot(_unit(np.add(dirs[A[0]], dirs[A[1]])), _unit(np.add(dirs[B[0]], dirs[B[1]]))) > -cos:
+                continue
+            if any(self.edges[e]['line'].length <= h + END_CLEAR for e, _ in ends):
+                self.report['switches head to head on too short edges'] += 1
+                continue
+            a, b = min(((p, q) for p in A for q in B), key=lambda t: dot(dirs[t[0]], dirs[t[1]]))   # (the through track)
+
+            def first(x):   # (the edge's first h m from the node, from the node outwards)
+                line = self.edges[x[0]]['line']
+                return list(substring(line, 0, h).coords) if x[1] == 0 else list(substring(line, line.length - h, line.length).coords)[::-1]
+            fa, fb = first(a), first(b)
+            ta, tb = self._node(fa[-1], 'fork'), self._node(fb[-1], 'fork')
+            shared = fa[::-1] + fb[1:]
+            src, recs, chain = self.edges[a[0]]['src'], self.edges[a[0]]['records'], self.edges[a[0]].get('chain')
+            for side, T in ((A, ta), (B, tb)):
+                for x in side:
+                    ed = self.remove_edge(x[0])
+                    line = ed['line']
+                    # (the other track loses its first HEAD_FREE m: DI's line from the one node lies beside the
+                    # through track at the fork, and from the fork straight to its next point a tram turned 10-30
+                    # degrees; the fit leaves the fork along the through track and bends it in, as at any switch)
+                    cut = h if x in (a, b) else min(HEAD_FREE, line.length - END_CLEAR)
+                    if x[1] == 0:
+                        c = list(substring(line, cut, line.length).coords)
+                        c = c if x in (a, b) else [self.nodes[T]['xy']] + c
+                        self.add_edge(T, ed['b'], c, ed['src'], ed['records'], ed.get('chain'))
+                    else:
+                        c = list(substring(line, 0, line.length - cut).coords)
+                        c = c if x in (a, b) else c + [self.nodes[T]['xy']]
+                        self.add_edge(ed['a'], T, c, ed['src'], ed['records'], ed.get('chain'))
+            self.add_edge(ta, tb, shared, src, recs, chain)
+            self.nodes[n]['kind'] = 'gone'
+            self.report['switches head to head parted'] += 1
 
     @staticmethod
     def _meet_point(ms, chains, tips, txy):
