@@ -185,6 +185,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `surface_review.py` (-P -E): What the track is laid in, by OSM, for the user to check: the setts and concrete stretches, where OSM's surface
 - `survey_ground_answers.py` (-I): The user's answers to the survey-ground review cards into data/truth.json surveyGround.places… · DEVELOPING.md › Review mode
 - `survey_street.py` (-P -E): The survey's street surface (#1018): what the street is fitted to, in place of IPR's raster.
+- `switch_lamps_review.py` (-P -E): The way a switch's lamp shows where its ways part to both sides (#1252), for the maintainer's review, answered into
 - `sysinfo.py` (-I): How many things to run at once: by cores and by free memory (the parallel tools cap themselves by it). · DEVELOPING.md › The single steps
 - `ti_review.py` (-P -E): What the public TI map service's supports really are, by sample (#277; the maintainer, 2026-12-05: "Newly found
 - `ti_scan.py` (-P -E): The public TI map service's supports kept while it is served (#277; the maintainer, 2026-12-04: the TI files are no

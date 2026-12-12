@@ -56,6 +56,7 @@ import { FreeRide, depotEdges, nearestEdge, pickRoute } from './freeRide.js';
 import { Ways, Fleet } from './cityRuns.js';
 import { CityTrams } from './cityTrams.js';
 import { CityJunctions } from './cityJunctions.js';
+import { CityLamps } from './cityLamps.js';
 import { runSeed } from './random.js';
 import { readRuns } from './runCards.js';
 import { runRoute, tripAt, forward, startStop } from './cityRun.js';
@@ -338,6 +339,10 @@ async function rideCity(S, q) {
   const heads = new Map(); // a head's key -> its model
   const headGroup = new THREE.Group();
   world.add(headGroup);
+  // the facing switches' lamps (#1252): each within src/cityLamps.js NEAR m of the tram, lit for the leg its switch
+  // lies in, on whatever track
+  const switchLamps = placement?.switches ? new CityLamps(placement.switches, graph, { z: (e, m) => ride._z(e, m) }) : null;
+  if (switchLamps) world.add(switchLamps.group);
   const HEADS_NEAR = 500, HEADS_AWAY = 600;
   const lookHeads = (x, y) => {
     for (const h of junctions.heads) {
@@ -427,9 +432,13 @@ async function rideCity(S, q) {
   // the junctions near the tram made (looked for twice a second), then stepped with the simulation
   let lookedAt = -Infinity;
   const stepJunctions = (h) => {
-    if (!junctions) return;
-    if (Math.abs(time - lookedAt) >= 0.5) { lookedAt = time; const q = ride.at(ride.s); junctions.look(q[0], q[1]); lookHeads(q[0], q[1]); }
-    if (h > 0) junctions.step(h);
+    if (Math.abs(time - lookedAt) >= 0.5) {
+      lookedAt = time;
+      const q = ride.at(ride.s);
+      switchLamps?.look(q[0], q[1]);
+      if (junctions) { junctions.look(q[0], q[1]); lookHeads(q[0], q[1]); }
+    }
+    if (junctions && h > 0) junctions.step(h);
   };
   stepJunctions(0);
   // Tab: the switch ahead to its next leg, at once (the game's switch iron, X, needs the tram standing by the switch;
@@ -477,6 +486,7 @@ async function rideCity(S, q) {
     const sig = signalsAt(lamps.indicate, game.clock), lit = sig.left || sig.right;
     if (lamps.indicate && lit !== lamps.lit) audio.emit(lit ? 'indicator.tick' : 'indicator.tock');
     lamps.lit = lit;
+    switchLamps?.update(game.clock);
   };
   // one step of the simulation: the held pedal key, the tram on its place (held at the track's end), the doors
   const stepOnce = (h) => {
@@ -655,7 +665,7 @@ async function rideCity(S, q) {
   };
   // (for the page's test and the console: the ride, its tram, and steps of the simulation without the frames' clock)
   // (`paused`: the frames step nothing, a test steps; the player's pause is game.paused)
-  const api = { ride, tram, model, view, opened, lists, posts, trams, junctions, get heads() { return heads; }, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, overlay, paused: false,
+  const api = { ride, tram, model, view, opened, lists, posts, trams, junctions, get heads() { return heads; }, switchLamps, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, overlay, paused: false,
     get time() { return time; }, set time(v) { time = v; game.clock = v; },
     get pilot() { return page.pilot; }, set pilot(v) { page.pilot = v; game.autopilot = !!v; },
     step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); pose(); trams?.pose(); } };
@@ -669,6 +679,7 @@ async function rideCity(S, q) {
     ride.place.unlock();
     for (const sh of shelters.children) sh.dispose();
     world.remove(model, posts, shelters, headGroup);
+    if (switchLamps) world.remove(switchLamps.group);
     disposeModel(model);
     if (window.ride === api) window.ride = null;
   };
