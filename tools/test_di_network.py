@@ -360,6 +360,14 @@ class Network(unittest.TestCase):
         fork = next(n for n in net.nodes if len(net.at[n]) == 3)
         self.assertAlmostEqual(net.nodes[fork]['xy'][0], 50.0, delta=0.01)
 
+    def test_a_fork_the_maintainer_confirmed_is_held_by_the_fit(self):
+        # (#1220: a tip at DI's fork had no effect, and the fit slid that switch 1.5 m: it is a tip node now, which the
+        # fit holds)
+        net = net_of([(0, 0), (50, 0)], [(50, 0), (120, 0)], turnout(50), tips=[((50.0, 0.0), (50.3, 0.1), 'the switch')])
+        fork = next(n for n in net.nodes if len(net.at[n]) == 3)
+        self.assertEqual(net.nodes[fork]['kind'], 'tip')
+        self.assertEqual((net.report['switch tips at their fork already'], net.report['switch tips placed']), (1, 0))
+
     def test_a_tip_with_no_switch_stops_the_build_with_its_place(self):
         with self.assertRaisesRegex(SystemExit, 'Nowhere'):
             net_of([(0, 0), (50, 0)], [(50, 0), (120, 0)], turnout(50), tips=[((90.0, 9.0), (89.0, 9.0), 'Nowhere')])
