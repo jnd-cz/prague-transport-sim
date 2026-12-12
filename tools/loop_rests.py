@@ -595,13 +595,20 @@ def spares(place, routes, lengths, passes, oneway, lines, placed, plats):
     stops_on = collections.defaultdict(list)   # (edge -> [(offset, dir)]: the placement's stop points, OSM's platform heads)
     for q in placed.values():
         stops_on[q["point"][0]].append((q["point"][1], q["dir"]))
-    heads = {}
+    heads, every = {}, [[Point(x, y) for x, y in q["p"]] for qs in plats.values() for q in qs]
 
+    # (the platforms beside e, their points along it all within BESIDE m of it, not the edge city.platforms.json binds
+    # each to: one edge of an island's two, or none of its own, #1229: Nádraží Hostivař's inner track, 2.5 m beside one
+    # bound to an edge 28.5 m off, the platform its spare boarded at bound to it 32.8 m off before the batch of
+    # 2026-12-11; an area's outline is beside along its one side, Královka's by edge 308)
     def platform_heads(e, d):
         if (e, d) not in heads:
-            hs = []
-            for q in plats.get(e, ()):
-                ts = [lines[e].project(Point(x, y)) for x, y in q["p"]]
+            hs, n = [], lengths[e]
+            for pts in every:
+                ts = [lines[e].project(q) for q in pts]
+                along = [q for q, t in zip(pts, ts) if 0.5 < t < n - 0.5]
+                if not along or max(lines[e].distance(q) for q in along) > BESIDE:
+                    continue
                 hs.append(max(ts) if d > 0 else min(ts))
             heads[(e, d)] = hs
         return heads[(e, d)]

@@ -160,6 +160,15 @@ class City(unittest.TestCase):
         self.assertEqual(rec["board"][0], 2390)
         self.assertEqual(rec["alight"][0], p["tracks"][int(next(iter(p["off"]["U807Z4P>U807Z3P"])))]["edge"])
 
+    def test_nádraží_hostivařs_inner_track_is_a_spare_by_the_platform_beside_it(self):
+        # (the maintainer, #1161: a track of no line's, Nádraží Hostivař's third; #1229: its trams board at the platform
+        # 2.5 m beside it, which city.platforms.json binds to an edge 28.5 m off)
+        p = self.by[("Nádraží Hostivař", None)]
+        inner = next(i for i, t in enumerate(p["tracks"]) if t["name"] == "inner")
+        for turn in ("U453Z2P>U453Z1P", "U453Z4P>U453Z3P"):
+            rec = p["off"][turn][str(inner)]
+            self.assertEqual(rec["board"][0], p["tracks"][inner]["edge"], (turn, rec))
+
     def test_platforms_wait_behind_their_platform(self):
         # (the maintainer, #1161: Čechovo náměstí's D, its platform drawn by the next edge; Sídliště Řepy's C, its stop
         # past its platform's end; Vysočanská's A, a street stop with none: a tram's length back)
