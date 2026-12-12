@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 import numpy as np
 import shapely
@@ -339,6 +340,20 @@ class Record(unittest.TestCase):
         self.assertEqual(C.ORIENT[C.orient_tsk(4.0 * 30, 30, 10)], "perpendicular")  # 3 m a stall
         self.assertEqual(C.ORIENT[C.orient_tsk(4.0 * 30, 30, 0)], "angled")          # no count: by the depth
         self.assertEqual((C.src_of(21), C.orient_of(21)), (1, 2))
+
+    def test_the_city_s_file_is_not_built_without_tsk_s_layers_or_the_paint(self):
+        with tempfile.TemporaryDirectory() as root:
+            miss = C.sources_missing(root)
+            self.assertEqual(len(miss), len(C.TSK_PARKING) + 2)
+            self.assertIn("raw/lane-marks/marks.json.gz", miss)
+            for p in miss:
+                os.makedirs(os.path.dirname(os.path.join(root, p)), exist_ok=True)
+                open(os.path.join(root, p), "wb").close()
+            self.assertEqual(C.sources_missing(root), [])
+        with self.assertRaises(SystemExit) as e:
+            with unittest.mock.patch.object(C, "sources_missing", lambda: ["raw/lane-marks/marks.json.gz"]):
+                C.main([])
+        self.assertIn("raw/lane-marks/marks.json.gz", str(e.exception))
 
 
 class Sample(unittest.TestCase):

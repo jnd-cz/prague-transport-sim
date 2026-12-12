@@ -1106,6 +1106,15 @@ def survey_above():
     return polys
 
 
+def sources_missing(root=None):
+    """The snapshot's files the city's file is built from that are not in raw/: TSK's layers and the paint's reading.
+    A build without them goes by the rules alone where they would speak, which a --box try may do and the city's
+    file may not: it would be another division, under the same name (#1223, question 2: they come with its batch)."""
+    root = root or ROOT
+    want = [f"raw/ipr-layers/{n}.json.gz" for n in (*TSK_PARKING, TSK_CLASS)] + ["raw/lane-marks/marks.json.gz"]
+    return [p for p in want if not os.path.exists(os.path.join(root, p))]
+
+
 def tsk_layer(name):
     path = os.path.join(ROOT, "raw", "ipr-layers", name + ".json.gz")
     if not os.path.exists(path):
@@ -2163,6 +2172,10 @@ def main(argv=None):
         return 0
     if box and not (a.out or a.no_write or a.sample):
         raise SystemExit("carriageway: a --box build is not the city's file: give --out or --no-write")
+    if not (box or a.out or a.no_write):
+        miss = sources_missing()
+        if miss:
+            raise SystemExit(f"carriageway: the city's file needs {', '.join(miss)}: python -I tools/snapshot.py fetch")
     t0 = time.perf_counter()
     inp = read_inputs(print)
     t_read = time.perf_counter() - t0
