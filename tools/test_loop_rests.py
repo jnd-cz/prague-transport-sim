@@ -160,13 +160,44 @@ class City(unittest.TestCase):
         self.assertEqual(rec["board"][0], 2390)
         self.assertEqual(rec["alight"][0], p["tracks"][int(next(iter(p["off"]["U807Z4P>U807Z3P"])))]["edge"])
 
+    def test_nádraží_hostivařs_inner_track_is_a_spare_by_the_platform_beside_it(self):
+        # (the maintainer, #1161: a track of no line's, Nádraží Hostivař's third; #1229: its trams board at the platform
+        # 2.5 m beside it, which city.platforms.json binds to an edge 28.5 m off)
+        p = self.by[("Nádraží Hostivař", None)]
+        inner = next(i for i, t in enumerate(p["tracks"]) if t["name"] == "inner")
+        for turn in ("U453Z2P>U453Z1P", "U453Z4P>U453Z3P"):
+            rec = p["off"][turn][str(inner)]
+            self.assertEqual(rec["board"][0], p["tracks"][inner]["edge"], (turn, rec))
+
     def test_platforms_wait_behind_their_platform(self):
         # (the maintainer, #1161: Čechovo náměstí's D, its platform drawn by the next edge; Sídliště Řepy's C, its stop
-        # past its platform's end; Vysočanská's A, a street stop with none: a tram's length back)
-        for name, edge in (("Čechovo náměstí", 1505), ("Sídliště Řepy", 6), ("Vysočanská", 2145)):
+        # past its platform's end)
+        for name, edge in (("Čechovo náměstí", 1505), ("Sídliště Řepy", 6)):
             t = next(t for t in self.by[(name, None)]["tracks"] if t["edge"] == edge)
             self.assertGreater(abs(t["stop"] - t["front"]), 10.0, (name, t))
             self.assertGreater(t["pull"], 0.0, (name, t))
+        # (Vysočanská's A, a street stop with none, would stand a tram's length back, but its sign stands 31.6 m past the
+        # switch behind it, a car and CLEAR: the first waits at the sign, and no queue pulls up past it, #1241, where its
+        # stop was the timetable's point 11 m past the sign)
+        t = next(t for t in self.by[("Vysočanská", None)]["tracks"] if t["edge"] == 2145)
+        self.assertAlmostEqual(t["front"], 93.62, delta=2.0)
+        self.assertNotIn("pull", t)
+
+    def test_a_platform_its_trams_arrive_on_short_of_room_waits_at_its_stop(self):
+        # (#1229: the track from where its trams arrive to its stop, `span`, too short for a pair waiting behind the one at
+        # the stop: the first waits at the stop; behind its platform the waiting pairs stood on the ones arriving. Bílá
+        # Hora's 17, 56 m. Ústřední dílny DP's 2389: line 11 arrived 54.5 m short of the stop at its timetable point;
+        # with its stop at its sign (#1241), 118.7 m, and its arrival at its own, 53.2 m, 65.5 m: a pair waits behind
+        # the platform, 1.7 m clear of the one arriving. Sídliště Řepy's 6, 176 m, keeps its trams behind its platform)
+        for name, edge, span, waits in (("Ústřední dílny DP", 2389, 65.5, "behind"), ("Bílá Hora", 17, 56.0, "at")):
+            t = next(t for t in self.by[(name, None)]["tracks"] if t["edge"] == edge)
+            got = abs(t.get("stop", t["front"]) - t["front"]) + t["room"]
+            self.assertAlmostEqual(got, span, delta=1.0, msg=(name, t))
+            self.assertEqual(waits, "at" if got < 2 * LR.DOUBLE + LR.QUEUE_GAP else "behind", (name, t))
+            if waits == "at":
+                self.assertNotIn("pull", t, (name, t))
+            else:
+                self.assertGreater(t["pull"], 0.0, (name, t))
 
     def test_libuš_is_a_dead_end(self):
         self.assertTrue(any(t.get("stub") for t in self.by[("Libuš", None)]["tracks"]))
