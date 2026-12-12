@@ -76,6 +76,8 @@ ARM_PAST = 0.8  # m: a bracket arm reaches past its track (src/catenary.js, src/
 CROSS_NEAR = 1.0  # m along a track: a span crossing it this near one of its own is that one (`cross`)
 OUTER = 6.0  # m: a track this near a pole on its side away from the pole's own track takes an arm from it (`outer`)
 SAME_TRACK = 1.0  # m: two edges' points this near are one track (a switch's two edges run together past its node)
+FAN = 45.0  # degrees: a support's arms leaving this near one of its lines are that one (`one_arm`; at 30, a V of two
+            # arms 35-40 degrees apart stayed on surveyed poles; 60 reaches into junctions' wires, #1234)
 TROLLEYBUS_SERIES = 600  # DPP's pole numbers from 600 are the trolleybus's (6xx-8xx: 832 of 834 along its routes;
                          # the tram's 0xx-2xx: 6,572 of 6,609 of the archive's poles, 2026-12-05, #277)
 NODE_SPAN = 1.2  # intervals: on a bridge, a gap between two stations of surveyed poles longer than this is hung from air
@@ -882,7 +884,110 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), surv
     out = fold(out, pts=pts)[0]
     cross(out, pts)
     outer(out, pts)
+    one_arm(out, pts)
     return out
+
+
+def one_arm(recs, pts, fan=FAN):
+    """How many arms were moved: a support holds the tracks on one side of it by one arm, or by the one wire it has
+    there, not by an arm to each side by side at a small angle (the maintainer, #1234). Each span stood where the track
+    passes nearest the support (the runs, `fold`, `outer`), so where tracks part, as in a depot's fan or at a switch, one
+    pole had arms a few degrees apart: 519 supports with two lines within 45 degrees of each other, 67 after this (the
+    rest mostly an arm whose track the line crosses past the arm's reach; 625 arms moved, median 0.09 m along their
+    track, at most 6.2 m; a trial on the city's published data, 2026-12-12). Its lines in turn, the wires first
+    (a span another anchor shares: their line is the other anchor's) and then its arms nearest track first: an arm
+    leaving within `fan` degrees of a line before it is that line, its track held where the line crosses it (`also`'s
+    entry moved along the edge, or, where it held its edge at an end, onto the edge going on from there; where the line
+    holds that one there already, the arm is that one and goes), unless the line crosses it nearer than TRACK_CLEAR to
+    the support or beyond its reach (the wire's other anchor, an arm's ARM). `pts`: the edges' points."""
+    import shapely
+    lines = [shapely.LineString(p) if len(p) > 1 else None for p in pts]
+    by = {}
+    for o in recs:
+        for e, m, _, _ in _spans(o):
+            by.setdefault((e, m), []).append(o)
+    # (the edges that go on from an edge's ends: a track parted at a switch's node goes on as the next edge, and the
+    # line may cross it there; 2 cm: one node)
+    ends = {}
+    for e, p in enumerate(pts):
+        if len(p) > 1:
+            for q in (p[0], p[-1]):
+                ends.setdefault((round(q[0], 2), round(q[1], 2)), set()).add(e)
+    nxt = [set().union(*(ends.get((round(q[0], 2), round(q[1], 2)), set()) for q in (p[0], p[-1]))) - {e} if len(p) > 1 else set()
+           for e, p in enumerate(pts)]
+    lim, n = math.radians(fan), 0
+    for o in recs:
+        sp = _spans(o)
+        if len(sp) < 2:
+            continue
+        items = []
+        for i, (e, m, _, lat) in enumerate(sp):
+            if e is None or m is None or lines[e] is None:
+                continue
+            other = [q for q in by.get((e, m), ()) if q is not o]
+            if other:
+                q = other[0]
+                items.append((0, 0.0, i, math.atan2(q['y'] - o['y'], q['x'] - o['x']), math.hypot(q['x'] - o['x'], q['y'] - o['y'])))
+            else:
+                # (an arm over its edge's end last: the track goes on there as the next edge, which an arm of the same
+                # reach may hold a metre on, and that one's line serves both)
+                p = lines[e].interpolate(m)
+                tail = min(m, lines[e].length - m) <= 1.0
+                items.append((1 + tail, lat or 0.0, i, math.atan2(p.y - o['y'], p.x - o['x']), ARM))
+        items.sort(key=lambda t: t[:2])
+        bases, moved, drop = [], False, set()
+        for arm, _, i, th, reach in items:
+            base = next((b for b in bases if abs((th - b[0] + math.pi) % (2 * math.pi) - math.pi) <= lim), None)
+            if base is None:
+                bases.append((th, reach))
+                continue
+            if not arm:
+                continue   # (two wires: each its other anchor's)
+            e0 = sp[i][0]
+            ray = shapely.LineString([(o['x'], o['y']), (o['x'] + math.cos(base[0]) * base[1], o['y'] + math.sin(base[0]) * base[1])])
+            P, was = shapely.Point(o['x'], o['y']), lines[e0].interpolate(sp[i][1])
+            hits = []
+            # (its own edge, else, where it held it at an end, an edge going on from there: a surveyed pole at Dvorce
+            # holding edge 672 in its middle went onto another, and 672 had 48 m with no span)
+            at_end = min(sp[i][1], lines[e0].length - sp[i][1]) <= 1.0
+            for e in (e0, *(sorted(nxt[e0]) if at_end else ())):
+                if lines[e] is None:
+                    continue
+                hit = lines[e].intersection(ray)
+                hits += [(q.distance(was), e, q) for q in ([hit] if hit.geom_type == 'Point' else getattr(hit, 'geoms', []))
+                         if q.geom_type == 'Point' and q.distance(P) >= TRACK_CLEAR]
+                if hits:
+                    break
+            if not hits:
+                continue
+            _, e, q = min(hits, key=lambda t: t[0])
+            m2, ln = lines[e].project(q), lines[e].length
+            if e == e0 and abs(m2 - sp[i][1]) < 0.01:
+                continue   # (on the line already)
+            if e != e0 and any(s[0] == e and abs(s[1] - m2) <= CROSS_NEAR for s in sp):
+                drop.add(i)   # (the track going on is held on that line there already: this arm is that one, it goes)
+                moved = True
+                n += 1
+                continue
+            u, v = lines[e].interpolate(max(0.0, m2 - 0.5)), lines[e].interpolate(min(ln, m2 + 0.5))
+            hl = math.hypot(v.x - u.x, v.y - u.y) or 1.0
+            c = (v.x - u.x) / hl * (o['y'] - q.y) - (v.y - u.y) / hl * (o['x'] - q.x)
+            sp[i] = [e, round(m2, 2), 1 if c > 0 else -1, round(abs(c), 3)]
+            moved = True
+            n += 1
+        if moved:
+            sp = [s for j, s in enumerate(sp) if j not in drop]
+            o['edge'], o['span'], o['side'], o['lat'] = sp[0]
+            if len(sp) > 1:
+                o['also'] = sp[1:]
+            else:
+                o.pop('also', None)
+    return n
+
+
+def _spans(o):
+    """A record's spans, its own first: [[edge, span, side, lat], ...]."""
+    return [[o.get('edge'), o.get('span'), o.get('side'), o.get('lat')], *(list(a) for a in o.get('also') or ())]
 
 
 def outer(recs, pts, reach=OUTER, near=CROSS_NEAR, same=SAME_TRACK):
