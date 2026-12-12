@@ -107,6 +107,13 @@ TABS = """() => {
 DRIVE = """async ({ wrong }) => {
   const A = window.ride, R = A.ride, T = A.tram, G = A.guide, game = A.game;
   A.paused = true;
+  // (driven as a driver drives, #1257: on the drive lever up to the limit under the tram and the lower one ahead, braking
+  // for it in time, so never over a curve's or a switch's derailment margin; `top` km/h at most)
+  const keep = (top = 99) => {
+    const G = A.game, nx = G.nextLimitChange(), lim = Math.min(top, G.currentLimit) / 3.6;
+    const ok = nx ? Math.min(lim, Math.sqrt((nx.v / 3.6) ** 2 + 2 * 0.5 * nx.d)) : lim;
+    T.eq.setLever(T.v > ok ? -5 : T.v < ok - 0.8 ? 5 : 0);
+  };
   A.contacts = false; // (Tab alone sets the switches here: the contacts' rule has src/cityDrive.js's own test)
   const frames = async (n = 2) => { for (let i = 0; i < n; i++) await new Promise((ok) => requestAnimationFrame(ok)); await new Promise((ok) => setTimeout(ok, 60)); };
   const out = { way: G.way && { length: G.way.length, switches: G.way.switches }, coarse: G.coarse?.length ?? 0, seen: [], msgs: [], plans0: G.plans };
@@ -136,8 +143,7 @@ DRIVE = """async ({ wrong }) => {
       rec.after = game.nextSwitch()?.need === game.nextSwitch()?.set;
       out.seen.push(rec);
     }
-    // (a steady 30 km/h or so, under every limit at a switch)
-    T.eq.setLever(T.v > 7 ? (T.v > 9 ? -2 : 0) : 4);
+    keep(32); // (30 km/h or so, under every limit)
     A.step(0.05);
     for (const m of game.messages) if (!out.msgs.includes(m.text)) out.msgs.push(m.text);
     if (thrownWrong && R.s > thrownWrong.s + 30 && !out.wrong) {
@@ -161,6 +167,13 @@ DRIVE = """async ({ wrong }) => {
 RADIO = """async () => {
   const A = window.ride, R = A.ride, T = A.tram, G = A.guide, game = A.game;
   A.paused = true;
+  // (driven as a driver drives, #1257: on the drive lever up to the limit under the tram and the lower one ahead, braking
+  // for it in time, so never over a curve's or a switch's derailment margin; `top` km/h at most)
+  const keep = (top = 99) => {
+    const G = A.game, nx = G.nextLimitChange(), lim = Math.min(top, G.currentLimit) / 3.6;
+    const ok = nx ? Math.min(lim, Math.sqrt((nx.v / 3.6) ** 2 + 2 * 0.5 * nx.d)) : lim;
+    T.eq.setLever(T.v > ok ? -5 : T.v < ok - 0.8 ? 5 : 0);
+  };
   const frames = async (n = 2) => { for (let i = 0; i < n; i++) await new Promise((ok) => requestAnimationFrame(ok)); await new Promise((ok) => setTimeout(ok, 60)); };
   const out = { irc: game.opts.autoIrc, seen: [], radio: 0, chip: null, worked: A.worked.length };
   const done = new Set();
@@ -174,7 +187,7 @@ RADIO = """async () => {
       done.add(sw.s);
       out.seen.push({ d: +(sw.s - R.s).toFixed(1), lies: sw.need === sw.set, auto: sw.auto, contact: game.nextContact() });
     }
-    T.eq.setLever(T.v > 7 ? (T.v > 9 ? -2 : 0) : 4);
+    keep(32);
     A.step(0.05);
   }
   T.eq.setLever(-5);
