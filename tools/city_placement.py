@@ -1277,11 +1277,12 @@ def turn_at(w, s):
     return ("left" if d > 0 else "right"), s1
 
 
-def hang_lamps(switches, net, g, supports):
+def hang_lamps(switches, net, g, supports, facts=()):
     """Each facing switch's lamp (`lamp`: [x, y, mount]) where the maintainer has it (#1252): past the switch, on
     the closest support right of all its ways (a pole 0, a wall's rosette 1) that the cab sees until its front reaches
     the switch, LAMP_ANGLE off ahead at most from the eye EYE_BACK m behind the front; else from the wire (2) over its
-    rightmost way LAMP_OVER m past it. Counts of each mount."""
+    rightmost way LAMP_OVER m past it. A switch of data/truth.json `switchLamps` (`facts`, its `places`) shows its ways as
+    the maintainer answered (`lampShows`: sides, other or none; tools/switch_lamps_review.py). Counts of each mount."""
     a, b = g["edges"]["a"], g["edges"]["b"]
     ends = defaultdict(list)
     for i in range(len(a)):
@@ -1289,6 +1290,10 @@ def hang_lamps(switches, net, g, supports):
         ends[b[i]].append(i * 2 + 1)
     sp = np.array([[s[0], s[1], s[2]] for s in supports], dtype=float).reshape(-1, 3)
     n = Counter()
+    if facts:
+        import geo
+        import switch_lamps_review
+        frame = geo.Frame()
 
     def run(k, d):
         """End k's edge from that end for d m: its points."""
@@ -1340,6 +1345,10 @@ def hang_lamps(switches, net, g, supports):
                     far = (p.x, p.y, lt)
             best = [r2(far[0]), r2(far[1]), 2]
         rec["lamp"] = best
+        f = facts and switch_lamps_review.fact_for(facts, frame, (nx, ny), (hx, hy))
+        if f and f["shows"] != "rule":
+            rec["lampShows"] = f["shows"]
+            n["answered"] += 1
         n[("pole", "wall", "wire")[best[2]]] += 1
     return n
 
@@ -1569,7 +1578,9 @@ def load(root=ROOT):
             # (the maintainer's word on a platform OSM draws and the survey does not, #1058)
             "stopPlatforms": {f["id"]: f["kind"] for f in rd("truth.json").get("stopPlatforms", {}).get("stops", [])},
             # (the maintainer's heads of an approach, #1234)
-            "headPlaces": rd("truth.json").get("tramHeadPlaces", {}).get("facts", [])}
+            "headPlaces": rd("truth.json").get("tramHeadPlaces", {}).get("facts", []),
+            # (the maintainer's answers on how a switch's lamp shows its ways, #1252)
+            "switchLamps": rd("truth.json").get("switchLamps", {}).get("places", [])}
 
 
 def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
@@ -1687,11 +1698,12 @@ def overhead(feats):
     return supports, shelters, by
 
 
-def write(res, g, dst=OUT, speeds=None, feats=None, log=print):
+def write(res, g, dst=OUT, speeds=None, feats=None, log=print, lamps=()):
     supports, shelters, by = overhead(feats)
     if res.get("switches") and res.get("net"):
-        n = hang_lamps(res["switches"], res["net"], g, supports)
-        log(f"switch lamps: {n['pole']} on a pole, {n['wall']} on a wall, {n['wire']} from the wire over the track")
+        n = hang_lamps(res["switches"], res["net"], g, supports, lamps)
+        log(f"switch lamps: {n['pole']} on a pole, {n['wall']} on a wall, {n['wire']} from the wire over the track; "
+            f"{n['answered']} shown as the maintainer answered (data/truth.json switchLamps)")
     out = {"format": FORMAT, "graph": g["build"], "signals": res["signals"], "stops": res["stops"],
            "switches": res.get("switches", []), "crossings": res["crossings"], "roads": res["roads"], "speeds": speeds or {},
            "supports": supports, "shelters": shelters}
@@ -1734,7 +1746,7 @@ def main():
     d["shelters"] = overhead(feats)[1]
     res = build(d, ins, areas, flags, net=net)
     speeds = direction_speeds(net, d["speeds"]["dir"], ins["tram_ways"], ins["pts"])
-    out = write(res, d["graph"], a.out, speeds, feats)
+    out = write(res, d["graph"], a.out, speeds, feats, lamps=d["switchLamps"])
     print("stops: " + ", ".join(f"{v} {k}" for k, v in stop_platform.counts(out["stops"]).items()))
     print(f"wrote {os.path.relpath(a.out, ROOT)}: {len(out['signals'])} signals, {len(out['stops'])} stops, "
           f"{len(out['switches'])} facing switches, "

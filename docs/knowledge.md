@@ -3191,6 +3191,10 @@ Review these when realism matters; most move into the build in M2.
   switch, at most 10 m right of the way in and 40° off ahead from the eye with the front at the switch; 269 have none
   (200 of the 326 short at 8 m had their right supports further off: the rule's poles stand at the kerb) and hang
   from the wire over the rightmost way 8 m past. The lamp 8.0 m from its switch at the median (p90 19.6 m).
+  **The way shown where the ways part to both sides** (`tools/switch_lamps_review.py`, `reports/review/switch-lamps.json`):
+  48 of the 715 facing switches have two ways at least 3° off the way in on opposite sides (the smaller 3–9°); the
+  maintainer's answers (left and right with no straight, the other way straight, or no lamp: worked by hand, as a
+  depot's fan often is) go to data/truth.json `switchLamps`, which hang_lamps writes as the record's `lampShows`.
 - **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
   what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
   road edges. Measured on the city (main `27342369`, data 2026-12-09a; 54,379 edges, 307,261 stations, 3,044 km):

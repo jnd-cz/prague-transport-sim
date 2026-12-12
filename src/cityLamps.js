@@ -42,7 +42,7 @@ export class CityLamps {
     this.recs = [];
     for (const rec of records || []) {
       const sw = graph.switchAt(rec.trunk);
-      if (!sw || !(rec.lamp || rec.indicator)) continue;
+      if (!sw || !(rec.lamp || rec.indicator) || rec.lampShows === 'none') continue; // (none: worked by hand)
       const at = graph.pointAlong(rec.at[0], 0, rec.at[1]);
       // (mount: 0 a pole, 1 a wall, 2 the wire over the way past the switch; -1 the wire before it, a file of before)
       const p = rec.lamp ?? graph.pointAlong(rec.indicator[0], 0, rec.indicator[1]);
@@ -68,7 +68,7 @@ export class CityLamps {
     let [hx, hy] = unit(r.at[0] - b[0], r.at[1] - b[1]);
     const side = !rec.speed && (r.mount === 0 || r.mount === 1);
     if (side) [hx, hy] = unit(r.x - b[0], r.y - b[1]);
-    const names = this._names(sw);
+    const names = this._names(sw, rec.lampShows);
     let x = r.x, y = r.y, ze = rec.at[0], zm = rec.at[1], lat = r.mount === -1 ? -0.4 : 0;
     if (r.mount === -1) [ze, zm] = rec.indicator;
     if (side) { x -= hx * OFF_SUPPORT; y -= hy * OFF_SUPPORT; }
@@ -88,13 +88,18 @@ export class CityLamps {
     return { rec, sw, mesh, names, leg: sw.set, moving: 0, shown: null };
   }
 
-  // each leg's name as the lamp shows it: the leg most in line 'straight', the others 'left' or 'right' of the way in
-  _names(sw) {
+  // each leg's name as the lamp shows it: the leg most in line 'straight', the others 'left' or 'right' of the way in;
+  // where the maintainer answered (data/truth.json switchLamps, `shows`): 'sides' left and right with no straight,
+  // 'other' the other of two legs straight
+  _names(sw, shows) {
     const g = this.graph, here = [g.nodeX[sw.node], g.nodeY[sw.node]];
     const t = sw.trunk, back = g.pointAlong(t >> 1, t & 1, 3);
     const [hx, hy] = unit(here[0] - back[0], here[1] - back[1]);
     const turn = (leg) => { const p = g.pointAlong(leg >> 1, leg & 1, LEG_LOOK), vx = p[0] - here[0], vy = p[1] - here[1]; return Math.atan2(hx * vy - hy * vx, hx * vx + hy * vy); };
-    const a = sw.legs.map(turn), k = a.reduce((best, v, i) => (Math.abs(v) < Math.abs(a[best]) ? i : best), 0);
+    const a = sw.legs.map(turn);
+    let k = a.reduce((best, v, i) => (Math.abs(v) < Math.abs(a[best]) ? i : best), 0);
+    if (a.length === 2 && shows === 'sides') return new Map(sw.legs.map((leg, i) => [leg, a[i] > a[1 - i] ? 'left' : 'right']));
+    if (a.length === 2 && shows === 'other') k = 1 - k;
     return new Map(sw.legs.map((leg, i) => [leg, i === k ? 'straight' : a[i] > a[k] ? 'left' : 'right']));
   }
 
