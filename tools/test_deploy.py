@@ -20,6 +20,7 @@ import review_sets  # noqa: E402
 import reviews  # noqa: E402
 
 SOME = ["index.html", "src/main.js", "src/route.js", "data/MANIFEST.json"]
+BUILD_REVIEW_INDEX = review_sets.build
 
 
 class FakeFtp:
@@ -90,6 +91,8 @@ class DeployTest(unittest.TestCase):
                         mock.patch.dict(os.environ, {"TRAM_DEPLOY_PASSWORD": "x", "TRAM_DEPLOYS": os.path.join(self.tmp, "deploys")})]
         for p in self.patches:
             p.start()
+        # The index has its own tests. Fake-FTP cases use a stable, local index file.
+        self.enterContext(mock.patch.object(review_sets, "build", return_value={"sets": [], "questions": []}))
 
     def tearDown(self):
         for p in self.patches:
@@ -560,7 +563,8 @@ class DeployTest(unittest.TestCase):
         # #1076: each upload by hand replaced the whole index, and each deploy of main dropped the branches' sets
         # (#447, and twice on 2026-12-05)
         state = {715: "OPEN", 1068: "OPEN"}
-        for p in (mock.patch.object(review_sets, "issues", lambda ns: {n: {"title": "t", "state": state.get(n, "OPEN")} for n in ns}),
+        for p in (mock.patch.object(review_sets, "build", BUILD_REVIEW_INDEX),
+                  mock.patch.object(review_sets, "issues", lambda ns: {n: {"title": "t", "state": state.get(n, "OPEN")} for n in ns}),
                   mock.patch.object(review_sets, "questions", lambda: [])):
             p.start()
             self.addCleanup(p.stop)

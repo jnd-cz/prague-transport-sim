@@ -152,6 +152,41 @@ class Places(unittest.TestCase):
         b = K.places_of(c, self.cells)
         self.assertTrue(all(a[t]["fields"] != b[t]["fields"] for t in a))
 
+    def test_the_street_files_survey_log_and_a_left_file_are_no_part_of_a_key(self):
+        # (#1208: the survey log, a summary of the whole city, made every square and tile stale; the squares' own file
+        # is no input of their keys, load(leave=))
+        c = city(self.edges, self.heights, self.passes)
+        c["city.streets.json"] = {"cell": 300.0, "squares": [], "survey": {"carriageway": {"areas": 1}}}
+        a = K.places_of(c, self.cells)
+        c["city.streets.json"]["survey"] = {"carriageway": {"areas": 2}}
+        self.assertEqual(K.places_of(c, self.cells), a)
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "data"))
+            for name, v in (("city.graph.json", c["city.graph.json"]), ("city.streets.json", c["city.streets.json"])):
+                with open(os.path.join(root, "data", name), "w", encoding="utf-8") as f:
+                    json.dump(v, f)
+            self.assertIn("city.streets.json", K.load(root, mesh=False, osm=False))
+            self.assertEqual(set(K.load(root, mesh=False, osm=False, leave=("city.streets.json",))), {"city.graph.json"})
+
+    def test_shelters_and_posted_headroom_by_place(self):
+        # (#1208: both sat whole in every tile's fields: one shelter changed made every tile and square stale)
+        x0, y0, x1, _ = box(E0, N0)
+        c = city(self.edges, self.heights, self.passes)
+        c["city.dtm.json"] = {"areas": [], "shelters": [{"x": x0 + 20, "y": y0 + 20, "ring": [[x0 + 18, y0 + 19], [x0 + 22, y0 + 21]]},
+                                                        {"x": x1 + 1050, "y": y0 + 20, "ring": [[x1 + 1048, y0 + 19], [x1 + 1052, y0 + 21]]}]}
+        c["city.structures.json"] = {"format": 1, "graph": 1, "headroom": [{"p": [[x0 + 30, y0 + 5], [x0 + 60, y0 + 5]], "mh": 3.3}]}
+        a = K.places_of(c, self.cells)
+        near, far = K.geo.tile_name(*self.cells[0]), K.geo.tile_name(*self.cells[1])
+        c["city.dtm.json"]["shelters"][1]["x"] += 1
+        b = K.places_of(c, self.cells)
+        self.assertEqual(a[near], b[near])
+        self.assertNotEqual(a[far]["areas"], b[far]["areas"])
+        self.assertEqual(a[far]["fields"], b[far]["fields"])
+        c["city.structures.json"]["headroom"][0]["mh"] = 3.5
+        d = K.places_of(c, self.cells)
+        self.assertNotEqual(b[near]["edges"], d[near]["edges"])
+        self.assertEqual(b[far], d[far])
+
     def test_the_survey_by_place_and_a_line_of_no_place_everywhere(self):
         x0, y0, _, _ = box(E0, N0)
         c = city(self.edges, self.heights, self.passes)
@@ -275,6 +310,17 @@ class Stale(unittest.TestCase):
         self.assertNotIn("t1", self.stale())
         self.write("tools/a.py", "x = 2\n")
         self.assertEqual(self.stale()["t1"], ["code tools/a.py"])
+
+    def test_the_extracts_hash_sidecar_is_no_input(self):
+        # (#1208: osm_local.base_id writes it with the extract's date: another in each checkout that fetched anew)
+        import stepcache
+        for r in stepcache.DERIVED:
+            self.write(r, "1:1 abc\n")
+            self.reads["inputs"][r] = self.hashes.state(r)
+        K.note_block(self.keys, ["t1"], self.now, self.reads)
+        for r in stepcache.DERIVED:
+            self.write(r, "1:2 abc\n")
+        self.assertNotIn("t1", self.stale())
 
     def test_a_raster_changed(self):
         self.write("raw/grid.tif", "another raster")

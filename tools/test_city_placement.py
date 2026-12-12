@@ -121,6 +121,17 @@ class Placement(unittest.TestCase):
         self.assertEqual({s["dir"] for s in self.on(4)}, {1, -1})
         self.assertEqual({s["rule"] for s in self.on(4)}, {"onDemand"})
 
+    def test_an_edge_a_route_ends_partway_along_is_walked_on_to_its_far_end(self):
+        # (#1241: a facing switch at its far end was placed by no walk)
+        net, g = cp.Net(graph()), graph()
+        run = [1, 1, 1, 0, 0]
+        cores = lambda walks: {c for w in cp.chain_walks(net, g, run, walks) for c in w.core}  # noqa: E731
+        part = cp.Walk(net, [(0, 1, 0.0, 500.0), (1, 1, 0.0, 300.0)])
+        whole = cp.Walk(net, [(0, 1, 0.0, 500.0), (1, 1, 0.0, 500.0)])
+        self.assertIn((1, 1), cores([part]))
+        self.assertNotIn((1, 1), cores([whole]))
+        self.assertNotIn((0, 1), cores([part]))
+
     def test_crossings_and_roads_have_no_direction(self):
         (c,) = self.res["crossings"]
         self.assertEqual(c, {"id": "osm:node/14", "kind": "crossing", "on": [[3, 300.0]]})

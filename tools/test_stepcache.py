@@ -311,6 +311,24 @@ class TracedTwice(unittest.TestCase):
         self.assertTrue(rec["inputs"]["data/truth.json"].startswith(stepcache.SECTIONS))
 
 
+class MachineDir(unittest.TestCase):
+    def test_a_cache_named_before_the_rebuild_stands_in_for_the_machines(self):
+        """#1208: TRAMSTEP_CACHE set before a rebuild is its cache (a proof's own, the machine's records left alone);
+        without it the machine's beside TRAMDATA_CACHE, without that none."""
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"TRAMDATA_CACHE": os.path.join("m", "cache")}, clear=False):
+            os.environ.pop(stepcache.DIR_ENV, None)
+            self.assertEqual(stepcache.machine_dir(), os.path.join("m", "cache", "stepcache"))
+            os.environ[stepcache.DIR_ENV] = os.path.join("proof", "steps")
+            self.assertEqual(stepcache.machine_dir(), os.path.join("proof", "steps"))
+            with tempfile.TemporaryDirectory() as root:
+                self.assertEqual(stepcache.Cache(root, stepcache.machine_dir()).dir, os.path.abspath(os.path.join("proof", "steps")))
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(stepcache.DIR_ENV, None)
+            os.environ.pop("TRAMDATA_CACHE", None)
+            self.assertIsNone(stepcache.machine_dir())
+
+
 class Peak(unittest.TestCase):
     def test_a_traced_step_records_the_most_memory_it_and_its_children_held(self):
         """#1041: a step whose child holds 200 MB records a peak over 0.15 GB beside its seconds and CPU."""
