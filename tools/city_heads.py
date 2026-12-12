@@ -9,6 +9,8 @@ every head's controller for the junction's controller to read (#33).
     python -P -E tools/city_heads.py --import          # its answers into data/truth.json tramSignals (`pole`, `head`)
     python -P -E tools/city_heads.py --street-review   # reports/review/street-heads.json: the car and walkers' heads' set
     python -P -E tools/city_heads.py --street-import   # its answers into data/truth.json streetHeads
+    python -P -E tools/city_heads.py --approach-review # reports/review/tram-approaches.json: places with two heads or more
+    python -P -E tools/city_heads.py --approach-import # its answers into data/truth.json tramHeadPlaces (#1234)
 
 **Every head** (`heads`, of `kind` tram, car or walk) has its `id`, its controller `ctl` (one id for every head of a
 junction, street_heads), its signal `group` (the heads that show the same aspect: its own id for a tram or car head
@@ -181,11 +183,25 @@ def offsets(x, y, hx, hy, px, py):
     return (1 if lat > 0 else -1), [round(dx * hx + dy * hy, 2), round(abs(lat), 2)]
 
 
+def crosses(rec):
+    """The junction's middles a head's routes pass: its `cross`, and for heads joined into one (tools/city_placement.py
+    one_head, #1234) each of its ways' by the leg it stood on: [[edge, m], ...]."""
+    out = [rec["cross"]] if rec.get("cross") else []
+    if rec.get("merged"):
+        out += [w["cross"] for w in rec.get("ways", ()) if "leg" in w and w.get("cross") and w["cross"] not in out]
+    return out
+
+
+def middle(cs, e, lo, hi):
+    """The m of the first of the middles `cs` on edge e between lo and hi, or None."""
+    return next((cm for ce, cm in cs if e == ce and lo - 0.5 <= cm <= hi + 0.5), None)
+
+
 def guarded(rec, net, routes_on, crossings_on):
     """The crossings head `rec` guards: {crossing index: m ahead of `at`}."""
     e0, m0 = rec["at"]
     d0 = rec["dir"]
-    ce, cm = rec.get("cross") or (None, None)
+    cs = crosses(rec)
     out = {}
     walks = routes_on.get((e0, d0)) or [[(e0, d0, 0.0 if d0 > 0 else net.length[e0], net.length[e0] if d0 > 0 else 0.0)]]
     for pieces in walks[:12]:
@@ -196,7 +212,8 @@ def guarded(rec, net, routes_on, crossings_on):
                     continue
                 started, f = True, m0
             lo, hi = min(f, t), max(f, t)
-            if limit is None and e == ce and lo - 0.5 <= cm <= hi + 0.5:    # (the junction's middle on this piece)
+            cm = middle(cs, e, lo, hi) if limit is None else None
+            if cm is not None:    # (the junction's middle on this piece)
                 limit = s + abs(cm - f) + GUARD_PAST
             for m, ci in crossings_on.get(e, ()):
                 if lo <= m <= hi:
@@ -217,8 +234,8 @@ def exits_of(rec, net, routes_on):
     passes or the head has no `cross` (#33's note, 3: the movements a head lets go)."""
     e0, m0 = rec["at"]
     d0 = rec["dir"]
-    ce, cm = rec.get("cross") or (None, None)
-    if ce is None:
+    cs = crosses(rec)
+    if not cs:
         return []
     out = set()
     for pieces in routes_on.get((e0, d0), ())[:12]:
@@ -229,7 +246,8 @@ def exits_of(rec, net, routes_on):
                     continue
                 started, f = True, m0
             lo, hi = min(f, t), max(f, t)
-            if target is None and e == ce and lo - 0.5 <= cm <= hi + 0.5:
+            cm = middle(cs, e, lo, hi) if target is None else None
+            if cm is not None:
                 target = s + abs(cm - f) + GUARD_PAST
             if target is not None and s + (hi - lo) >= target:
                 out.add((e, d))
@@ -275,6 +293,10 @@ def build(root=ROOT, log=print):
         hx, hy = net.heading(e, m)
         hx, hy = hx * d, hy * d
         f = fact_of(facts, k, int(rec["id"].split("/")[-1]), x, y, hx, hy, rec.get("rule") == "placedHead")
+        for mk in rec.get("merged", ()) if not f else ():    # (a pole the maintainer placed for a head joined into it)
+            f = next((q for q in facts.get(int(mk.split("@")[0]), ()) if q["id"] == mk and q.get("pole")), None)
+            if f:
+                break
         if f and f.get("head") is False:    # (the maintainer's word: no head there)
             gone += 1
             continue
@@ -286,7 +308,10 @@ def build(root=ROOT, log=print):
         h["_rule"] = (cls, rule_pole)    # (the rule's, whatever the facts: the review)
         if f:
             h["fact"] = f["id"]
-        if f and f.get("pole"):
+        if rec.get("approach") and rec.get("pole"):    # (clicked where it stands: tramHeadPlaces, #1234)
+            pole, src = list(rec["pole"]), "fact"
+            h["approach"] = rec["approach"]
+        elif f and f.get("pole"):
             pole, src = list(f["pole"]), "fact"
         else:
             pole, src = rule_pole, cls
@@ -294,6 +319,9 @@ def build(root=ROOT, log=print):
                 h.update(poleId=str(S_ids[i][1]), poleKind=S_ids[i][0])
         side, off = offsets(x, y, hx, hy, *pole)
         h.update(pole=pole, poleSrc=src, side=side, off=off)
+        for k in ("merged", "ids"):    # (the heads joined into it, one_head; its group's OSM signals)
+            if rec.get(k):
+                h[k] = rec[k]
         heads.append(h)
     seen = Counter()
     for h in heads:    # (two records of one OSM node, edge and way, apart along it: the later one's id gets #2)
@@ -884,6 +912,214 @@ def street_import(root=ROOT, reviews=None):
     return n
 
 
+# ---------------------------------------------------------------- the heads of an approach (#1234)
+APPROACH_SET, APPROACH_KIND, APPROACH_SECTION, APPROACH_ISSUE = ("tram-approaches.json", "tram heads of an approach",
+                                                                 "tramHeadPlaces", 1234)
+AS_DRAWN = "right: the heads stand at the yellow marks"
+HEADS_AT = "elsewhere: click each head where it stands, one or more, then here"
+APPROACH_PAST = 70.0  # m past a facing switch: heads on two or more of its legs within this are one card (Kobylisy from
+                      # Klapkova: the turn's head 39 m past, the straight one's 66 m)
+SIDE_BY_SIDE = 8.0    # m between the stop lines of two heads on two tracks running the same way: one card
+ONE_AFTER = 55.0      # m: a head this near past another on its way: one card (Kobylisy's from Klapkova, 51 m)
+NOTE_APPROACH = ("The maintainer's tram heads of an approach (tools/city_heads.py --approach-review, #1234): each "
+                 "answer's OSM signals (`nodes`; `heads` the heads its card showed, `stops` their stop lines and ways) "
+                 "stand as the heads clicked where they stand (`poles`, lat/lon), or as drawn (`asDrawn`).")
+READER_APPROACH = ("tools/city_placement.py approach_heads, placed_approaches: an approach's OSM signals replaced by the "
+                   "heads the maintainer clicked where they stand; tools/city_heads.py --approach-import writes it (#1234)")
+
+
+def approach_groups(res):
+    """The places whose tram heads go on a card: [(class, [heads], (x, y))]: `switch`, heads on two or more legs of a
+    facing switch within APPROACH_PAST m past its fork (the place: the fork); `side by side`, two on two tracks running
+    the same way, their stop lines within SIDE_BY_SIDE m; `one after another`, a head within ONE_AFTER m past another
+    on its way. A head is on one card."""
+    import city_placement as cp
+    net, g, H = res["net"], res["g"], res["heads"]
+    passes, L = cp.passes_of(g), net.length
+    out, taken = [], set()
+    legs = defaultdict(list)
+    for h in H:
+        b = cp.facing_behind(passes, L, h["at"][0], h["at"][1], h["dir"], APPROACH_PAST)
+        if b:
+            legs[b[0]].append((h, b[1]))
+    xy = g["nodes"]["xy"]
+    for t, hs in sorted(legs.items()):
+        if len({leg for _, leg in hs}) >= 2:
+            n = g["edges"]["b" if t % 2 else "a"][t // 2]
+            out.append(("switch", [h for h, _ in hs], (xy[2 * n] / 1000.0, xy[2 * n + 1] / 1000.0)))
+            taken |= {h["id"] for h, _ in hs}
+    at = {h["id"]: net.at(*h["at"]) for h in H}
+    way = {h["id"]: tuple(v * h["dir"] for v in net.heading(*h["at"])) for h in H}
+    free = [h for h in H if h["id"] not in taken]
+    for i, a in enumerate(free):
+        for b in free[i + 1:]:
+            if a["id"] in taken or b["id"] in taken or a["at"][0] == b["at"][0]:
+                continue
+            if math.dist(at[a["id"]], at[b["id"]]) <= SIDE_BY_SIDE and sum(u * v for u, v in zip(way[a["id"]], way[b["id"]])) > 0.7:
+                out.append(("side by side", [a, b], tuple((p + q) / 2 for p, q in zip(at[a["id"]], at[b["id"]]))))
+                taken |= {a["id"], b["id"]}
+    on = defaultdict(list)
+    for h in H:
+        on[(h["at"][0], h["dir"])].append(h)
+    for h in H:
+        if h["id"] in taken:
+            continue
+        e, m = h["at"]
+        d = h["dir"]
+        prev = [(abs(m - o["at"][1]), o) for o in on[(e, d)] if o is not h and 0 < (m - o["at"][1]) * d <= ONE_AFTER]
+        todo, seen = [(e * 2 + (0 if d > 0 else 1), m if d > 0 else L[e] - m)], set()
+        while todo:    # (back along every way the trams come by)
+            leg, dist = todo.pop()
+            for c in passes.get(leg, ()):
+                f, back_end = c // 2, c % 2
+                if (c, round(dist)) in seen:
+                    continue
+                seen.add((c, round(dist)))
+                for o in on[(f, 1 if back_end else -1)]:
+                    back = L[f] - o["at"][1] if back_end else o["at"][1]
+                    if dist + back <= ONE_AFTER:
+                        prev.append((dist + back, o))
+                if dist + L[f] < ONE_AFTER:
+                    todo.append((c ^ 1, dist + L[f]))
+        prev = [q for q in prev if q[1]["id"] not in taken]
+        if prev:
+            _, o = min(prev, key=lambda q: q[0])
+            out.append(("one after another", [o, h], tuple((p + q) / 2 for p, q in zip(at[o["id"]], at[h["id"]]))))
+            taken |= {o["id"], h["id"]}
+    return out
+
+
+def ways_out(net, h):
+    """The ways a head lets trams go, in words: straight on, left or right of the way the tram runs at its stop line,
+    by its exits (`exits`, an edge GUARD_PAST m past the junction's middle) 25 m into them."""
+    e0, m0 = h["at"]
+    hx, hy = (v * h["dir"] for v in net.heading(e0, m0))
+    words = []
+    for e, d in h.get("exits", ()):
+        if e == e0:
+            words.append("straight on")
+            continue
+        m = min(25.0, net.length[e] / 2)
+        ex, ey = (v * d for v in net.heading(e, m if d > 0 else net.length[e] - m))
+        turn = math.atan2(hx * ey - hy * ex, hx * ex + hy * ey)
+        words.append("left" if turn > 0.45 else "right" if turn < -0.45 else "straight on")
+    return ", ".join(sorted(set(words))) or "no timetable route passes"
+
+
+def approach_card(res, cls, hs, place):
+    import geo
+    net = res["net"]
+    hx = sum(net.heading(*h["at"])[0] * h["dir"] for h in hs)
+    hy = sum(net.heading(*h["at"])[1] * h["dir"] for h in hs)
+    n = math.hypot(hx, hy) or 1.0
+    hx, hy = hx / n, hy / n
+    la, lo = (float(v[0]) for v in geo.Frame().ll([place[0]], [place[1]]))
+    marks, lines = [], []
+    for k, h in enumerate(hs, 1):
+        e, m = h["at"]
+        d = h["dir"]
+        x, y = net.at(e, m)
+        marks.append({"x": round(x, 2), "y": round(y, 2), "color": "#ff9e31", "label": f"head {k}'s stop line"})
+        marks.append({"x": h["pole"][0], "y": h["pole"][1], "color": "#ffd60a",
+                      "label": f"head {k} ({h['poleSrc']}): trams going {ways_out(net, h)}"})
+        f, t = (max(0.0, min(net.length[e], v)) for v in (m - 40 * d, m + 30 * d))
+        lines.append({"pts": [[round(p[0], 2), round(p[1], 2)] for p in net.cut(e, f, t)],
+                      "color": "#ff9e31", "label": f"head {k}'s track, the way the tram runs"})
+    nodes = sorted({int(h["osm"].split("/")[-1]) for h in hs} | {int(k.split("@")[0]) for h in hs for k in h.get("merged", ())}
+                   | {int(i) for h in hs for i in h.get("ids", ())})
+    stops = []
+    for h in hs:
+        sx, sy = net.at(*h["at"])
+        a, b = (float(v[0]) for v in geo.Frame().ll([sx], [sy]))
+        stops.append([round(a, 7), round(b, 7), *(round(v * h["dir"], 4) for v in net.heading(*h["at"]))])
+    what = {"switch": "past a switch, on its branches", "side by side": "side by side on two tracks",
+            "one after another": "one after another on one track"}[cls]
+    return {"kind": APPROACH_KIND, "id": f"approach-{la:.5f}-{lo:.5f}", "class": cls,
+            "title": f"{len(hs)} tram heads {what}", "x": round(place[0], 2), "y": round(place[1], 2), "mag": len(hs),
+            "status": "review", "pick": True, "marks": marks, "lines": lines,
+            "options": [AS_DRAWN, HEADS_AT, UNSURE], "place_options": {HEADS_AT: "many"},
+            "info": (f"Trams running the orange way meet {len(hs)} heads here, {what} (yellow: where each stands; orange: "
+                     "its stop line). Is that how they stand? If not, click each head where it stands, one or more, then "
+                     "this answer again to save. A head serves the track it stands on the right of: click one for each "
+                     "track. A head before a switch serves every branch without a head of its own past the switch."),
+            "near": [round(la, 7), round(lo, 7)], "toward": [round(hx, 4), round(hy, 4)], "heads": [h["id"] for h in hs],
+            "nodes": nodes, "stops": stops}
+
+
+def write_approach_set(res, root=ROOT):
+    groups = approach_groups(res)
+    found = [approach_card(res, c, hs, p) for c, hs, p in groups]
+    path = os.path.join(root, "reports", "review", APPROACH_SET)
+    out = {"schema": 1, "issue": APPROACH_ISSUE, "line": "city", "graph": res["graph"],
+           "title": "Tram heads of an approach: one head or several, and where each stands",
+           "rule": "How many tram heads stand here, and where?", "options": [AS_DRAWN, HEADS_AT, UNSURE], "findings": found}
+    with replacing(path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(out, fh, ensure_ascii=False, indent=1)
+    print(f"{path}: {len(found)} cards, " + ", ".join(f"{k} {v}" for k, v in Counter(c for c, _, _ in groups).items()))
+    return out
+
+
+def approach_fact(c, r, when, xy_to_ll):
+    """The fact of card `c`'s answer `r`, or why it is held."""
+    v = r["v"]
+    if v not in (AS_DRAWN, HEADS_AT) or v not in c["options"]:
+        return "unsure" if v == UNSURE else f"not one of the card's answers ({v})"
+    f = {"id": c["id"], "near": c["near"], "toward": c["toward"], "nodes": c["nodes"], "heads": c["heads"], "stops": c["stops"],
+         "source": f"the maintainer's answer, reports/review/{APPROACH_SET} ({when}, #{APPROACH_ISSUE})"
+                   + (f"; note: {r['note']}" if r.get("note") else "")}
+    if v == AS_DRAWN:
+        return {**f, "asDrawn": True}
+    pts = [q for q in r.get("pts") or () if len(q) >= 2]
+    if not pts:
+        return "no head clicked"
+    lats, lons = xy_to_ll([q[0] for q in pts], [q[1] for q in pts])
+    return {**f, "poles": [[round(float(a), 7), round(float(b), 7)] for a, b in zip(lats, lons)]}
+
+
+def approach_import(root=ROOT, reviews=None):
+    """Each card's newest answer (the city's store and the lines') into data/truth.json `tramHeadPlaces`, with its reader
+    in `readers`."""
+    import glob
+    import geo
+    from city_stops_review import write_section
+    folder = reviews or os.path.join(root, "reports", "reviews")
+    path = os.path.join(root, "reports", "review", APPROACH_SET)
+    if not os.path.exists(path):
+        print(f"no {APPROACH_SET}")
+        return 0
+    found = {c["id"]: c for c in json.load(open(path, encoding="utf-8"))["findings"]}
+    answers = {}
+    for p in sorted(glob.glob(os.path.join(folder, "line*.json"))) + glob.glob(os.path.join(folder, "city.json")):
+        with open(p, encoding="utf-8") as fh:
+            a = json.load(fh)
+        items = a.get("items", a) if isinstance(a, dict) else a
+        for r in (items.values() if isinstance(items, dict) else items):
+            if r.get("kind") == APPROACH_KIND and r.get("id") in found and r.get("v"):
+                if r["id"] not in answers or r.get("t", 0) > answers[r["id"]].get("t", 0):
+                    answers[r["id"]] = r
+    truth_p = os.path.join(root, "data", "truth.json")
+    truth = json.load(open(truth_p, encoding="utf-8"))
+    facts = {f["id"]: f for f in (truth.get(APPROACH_SECTION) or {}).get("facts", [])}
+    frame, n = geo.Frame(), 0
+    for i, r in sorted(answers.items()):
+        when = time.strftime("%Y-%m-%d", time.gmtime(r["t"] / 1000)) if r.get("t") else "undated"
+        got = approach_fact(found[i], r, when, frame.ll)
+        if isinstance(got, str):
+            print(f"  held: {i}: {got}")
+            continue
+        facts[i] = got
+        n += 1
+    if not facts:
+        print("no answer to import")
+        return 0
+    write_section(truth_p, APPROACH_SECTION, {"note": NOTE_APPROACH, "facts": sorted(facts.values(), key=lambda f: f["id"])})
+    readers = json.load(open(truth_p, encoding="utf-8"))["readers"]
+    if APPROACH_SECTION not in readers:
+        write_section(truth_p, "readers", {**readers, APPROACH_SECTION: READER_APPROACH})
+    print(f"data/truth.json: {n} answers imported, {len(facts)} facts in {APPROACH_SECTION}")
+    return n
+
+
 def write(res, out=OUT):
     heads = res["heads"]
     prov = sources.stamp("city_heads.py", {"heads": sources.entry(
@@ -904,10 +1140,15 @@ def main():
     ap.add_argument("--reviews", default=None, help="the answers' folder (default reports/reviews)")
     ap.add_argument("--street-review", action="store_true", help="the car and walkers' heads' set, reports/review/" + STREET_SET)
     ap.add_argument("--street-import", action="store_true", help="its answers into data/truth.json " + STREET_SECTION)
+    ap.add_argument("--approach-review", action="store_true", help="places with two tram heads or more, reports/review/" + APPROACH_SET)
+    ap.add_argument("--approach-import", action="store_true", help="its answers into data/truth.json " + APPROACH_SECTION)
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.street_import:
         street_import(reviews=a.reviews)
+        return 0
+    if a.approach_import:
+        approach_import(reviews=a.reviews)
         return 0
     res = build()
     if a.stats:
@@ -916,6 +1157,9 @@ def main():
         return 0
     if a.street_review:
         write_street_set(res)
+        return 0
+    if a.approach_review:
+        write_approach_set(res)
         return 0
     if a.review:
         write_set(res)
