@@ -400,7 +400,7 @@ def write(out, graph, index, root=ROOT):
         keep.add(tile_file.name_of(name, LAYER))
         entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": sum(len(v) for v in by_class.values()) // 3}
         sizes.append(len(blob))
-    tile_file.prune((LAYER,), keep, root)    # (a tile with no deck now: its old file)
+    tile_file.prune((LAYER,), keep, root, index.get("tiles") or [])    # (a tile with no deck now: its old file)
     index.setdefault("layers", {})[LAYER] = {}
     import sources
     index["provenance"] = sources.stamp("tile_decks.py", prev=index.get("provenance"), lists={

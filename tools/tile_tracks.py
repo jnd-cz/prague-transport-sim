@@ -188,7 +188,7 @@ def write(out, graph, index, root=ROOT, wire=False, roofs=False):
         keep.add(tile_file.name_of(name, LAYER))
         entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": len(pieces)}
         sizes.append(len(blob))
-    tile_file.prune((LAYER,), keep, root)    # (a tile with no track now: its old file)
+    tile_file.prune((LAYER,), keep, root, index.get("tiles") or [])    # (a tile with no track now: its old file)
     index.setdefault("layers", {})[LAYER] = {"half": HALF, "fields": ["x", "y", "z", "tilt", "lift", *(["wire"] if wire else [])], **({"roofs": 1} if roofs else {})}
     import sources
     index["provenance"] = sources.stamp("tile_tracks.py", prev=index.get("provenance"), lists={

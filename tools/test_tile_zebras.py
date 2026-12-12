@@ -80,8 +80,9 @@ class File(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, "data", "tiles"))
             index = {"tile": T, "origin": [E0, N0], "graph": "g1",
-                     "tiles": [{"name": "e0_n0", "e": 0, "n": 0, "box": [0, 0, 500, 500], "ground": {"bytes": 9, "digest": "x"}}]}
-            tile_file.put("e1_n0", "zebras", b"old", root)
+                     "tiles": [{"name": "e0_n0", "e": 0, "n": 0, "box": [0, 0, 500, 500], "ground": {"bytes": 9, "digest": "x"}},
+                               {"name": "e1_n0", "e": 1, "n": 0, "box": [500, 0, 1000, 500], "ground": {"bytes": 9, "digest": "y"}}]}
+            tile_file.put("e1_n0", "zebras", b"old", root)   # (an earlier build's bars on a tile that has none now)
             tz.write(out, "g1", index, root)
             with open(os.path.join(root, "data", "tiles.json"), encoding="utf-8") as f:
                 idx = json.load(f)

@@ -99,15 +99,15 @@ def put(tile, layer, blob, root=ROOT):
     return {"bytes": len(blob), "digest": digest(blob)}
 
 
-def prune(layers, keep, root=ROOT):
+def prune(layers, keep, root=ROOT, tiles=None):
     """The build's folder without the files of `layers` that are not in `keep` (names): a tile with none of a layer
-    now loses its file of an earlier build. The files looked for are those of the tiles the index lists and of `keep`,
-    by name: the folder is not listed, as its listing holds the other layers' files, and a layer's step in a rebuild is
+    now loses its file of an earlier build. The files looked for are those of `tiles` (the index's entries the step
+    holds; else data/tiles.json's), by name: the folder is not listed, as its listing holds the other layers' files, and a layer's step in a rebuild is
     keyed by what it reads (tools/stepcache.py: every layer after the first ran again on a rebuild with nothing
     changed, #1243). A file of a tile no longer in the index stays, unread (the objects files are packed from the
     index's entries)."""
     d = layers_dir(root)
-    names = {t["name"] for t in (load_index(root) or {}).get("tiles") or []}
+    names = {t["name"] for t in (tiles if tiles is not None else (load_index(root) or {}).get("tiles") or [])}
     for name in sorted(names):
         for layer in layers:
             f = name_of(name, layer)
