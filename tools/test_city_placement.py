@@ -212,6 +212,28 @@ class Switches(unittest.TestCase):
         self.assertNotIn("speed", cp.walk_switches(w, net, cp.passes_of(graph()), [], [], far)[0][1])
 
 
+class Lamps(unittest.TestCase):
+    """The switch's lamp past it on the closest support right of its ways the cab sees (hang_lamps, #1252)."""
+
+    def lamp(self, supports):
+        g = graph()
+        recs = [{"id": "switch:1", "trunk": 1}]
+        n = cp.hang_lamps(recs, cp.Net(g), g, [[x, y, k, []] for x, y, k in supports])
+        return recs[0]["lamp"], n
+
+    def test_the_closest_pole_right_of_the_ways_the_cab_sees(self):
+        # (the switch at (500, 0) from the west, the turn to the left: 1 m past, 3 m right is 54 degrees off the eye's
+        # way at the switch; one left of the ways; one 12 m off; the next pole 5 m past, 3 m right)
+        lamp, n = self.lamp([(501, -3, 0), (504, 3, 0), (520, -12, 0), (510, -3.5, 1), (505, -3, 0)])
+        self.assertEqual(lamp, [505, -3, 0])
+        self.assertEqual(n["pole"], 1)
+        self.assertEqual(self.lamp([(512, -4, 1)])[0], [512, -4, 1])   # (a wall's rosette)
+
+    def test_none_hangs_it_from_the_wire_over_the_rightmost_way(self):
+        lamp, n = self.lamp([(490, -3, 0)])   # (before the switch)
+        self.assertEqual((lamp, n["wire"]), ([500 + cp.LAMP_OVER, 0, 2], 1))
+
+
 class SignalWays(unittest.TestCase):
     """A signal's way out, the opposite track's crossing and the distant signals (#1057; src/game.js _initSignals,
     _initDistantSignals)."""
