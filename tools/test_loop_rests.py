@@ -162,11 +162,17 @@ class City(unittest.TestCase):
 
     def test_platforms_wait_behind_their_platform(self):
         # (the maintainer, #1161: Čechovo náměstí's D, its platform drawn by the next edge; Sídliště Řepy's C, its stop
-        # past its platform's end; Vysočanská's A, a street stop with none: a tram's length back)
-        for name, edge in (("Čechovo náměstí", 1505), ("Sídliště Řepy", 6), ("Vysočanská", 2145)):
+        # past its platform's end)
+        for name, edge in (("Čechovo náměstí", 1505), ("Sídliště Řepy", 6)):
             t = next(t for t in self.by[(name, None)]["tracks"] if t["edge"] == edge)
             self.assertGreater(abs(t["stop"] - t["front"]), 10.0, (name, t))
             self.assertGreater(t["pull"], 0.0, (name, t))
+        # (Vysočanská's A, a street stop with none, would stand a tram's length back, but its sign stands 31.6 m past the
+        # switch behind it, a car and CLEAR: the first waits at the sign, and no queue pulls up past it, #1241, where its
+        # stop was the timetable's point 11 m past the sign)
+        t = next(t for t in self.by[("Vysočanská", None)]["tracks"] if t["edge"] == 2145)
+        self.assertAlmostEqual(t["front"], 93.62, delta=2.0)
+        self.assertNotIn("pull", t)
 
     def test_libuš_is_a_dead_end(self):
         self.assertTrue(any(t.get("stub") for t in self.by[("Libuš", None)]["tracks"]))

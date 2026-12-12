@@ -672,7 +672,9 @@ class StepsTest(unittest.TestCase):
         the styles; the structures and the cross level of the edges read the top of rail the lines' heights write, the
         limits' gradient boards the heights (#1056)."""
         first = [" ".join(st) for st, _, _ in rebuild.CITY]
-        self.assertLess(first.index("graph_routes.py"), first.index("city_platforms.py"))
+        # (the routes after the platforms: their stops stand at the platforms' stop points, #1241)
+        self.assertLess(first.index("city_platforms.py"), first.index("graph_routes.py"))
+        self.assertIn("city_platforms", rebuild.WAITS["graph_routes"])
         self.assertLess(first.index("city_platforms.py"), first.index("dtm.py --city"))
         self.assertLess(first.index("dtm.py --city"), first.index("edge_styles.py"))
         # (the scheme's reading takes its termini from the stops and is the styles' baseline, #1112)

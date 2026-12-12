@@ -11,7 +11,8 @@
 First, once, the city's track graph (track_graph: data/city.graph.json, from DI's network as every line's build_line
 reads it, #715), its speeds (osm_speeds --graph, data/city.speeds.json), OSM's structures (graph_structures,
 data/city.structures.json), its curvature (cant --graph, data/city.curvature.json) and the timetable's routes over it
-(graph_routes, data/city.routes.json): none reads a line's file, and a line's build may take its route from them
+(graph_routes, data/city.routes.json, after city_platforms below: its stops stand at the platforms' stop
+points, #1241): none reads a line's file, and a line's build may take its route from them
 (build_line.py --from-routes, #715 step 2). Then the city's world along it, still without a line (#715 step 4): its
 platforms with their stop points and the timetable's stops bound to them (city_platforms: data/city.platforms.json,
 data/city.stops.json), the survey round every track (dtm --city: data/city.dtm.json; it reads the platforms), the survey's lines round
@@ -302,12 +303,13 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["osm_speeds.py", "--graph"], "graph_speeds.log", "the track graph's speeds"),  # (and the way trams run on each edge)
         (["graph_structures.py"], "graph_structures.log", "the track graph's structures"),  # (OSM's bridges, tunnels, roads under)
         (["cant.py", "--graph"], "graph_curvature.log", "the track graph's curvature"),
-        (["graph_routes.py"], "graph_routes.log", "the track graph's routes"),  # (after the speeds' one-way tracks)
         (["geoportal.py", "--city"], "city_geoportal.log", "Geoportál round every track"),  # (LOD2, bridges, walls, trees; #715)
         # (the whole Budovy 3D layer by #610's rule, the review's answers, the terrain's silhouette; #715 stage D step 4)
         (["city_landmarks.py", "--build"], "city_landmarks.log", "the city's landmarks and silhouette"),
         # the city's world along the graph (#715 step 4): each reads the ones before it
         (["city_platforms.py"], "city_platforms.log", "the city's platforms and stops"),
+        # (after the speeds' one-way tracks; the stops' signs from the platforms' stop points, #1241)
+        (["graph_routes.py"], "graph_routes.log", "the track graph's routes"),
         (["dtm.py", "--city"], "city_dtm.log", "the city's survey"),  # (it names the shelters' stops from the platforms)
         (["zps_source.py", "--city"], "city_zps.log", "the city's survey lines"),  # (walls, stairs edges; the stairs' areas)
         # (the styles' baseline where no fact or source says, the edges' and the lines': the graph, the stops' names; #1112)
@@ -357,7 +359,7 @@ WAITS = {
     "stop_depots": ("track_graph", "city_platforms"), "city_names": ("track_graph",),
     "loop_rests": ("track_graph", "graph_routes", "osm_speeds", "stop_depots",   # (vehicle_runs reads the depots)
                    "city_placement", "street_graph"),   # (the placement's stops, the roads' crossings)
-    "graph_routes": ("track_graph", "osm_speeds"), "city_platforms": ("track_graph", "osm_speeds"),
+    "graph_routes": ("track_graph", "osm_speeds", "city_platforms"), "city_platforms": ("track_graph", "osm_speeds"),
     "edge_drive": ("track_graph", "graph_routes"),
     "dtm": ("track_graph", "city_platforms"), "zps_source": ("dtm",),
     "ipr_track_scheme": ("track_graph", "city_platforms"),
