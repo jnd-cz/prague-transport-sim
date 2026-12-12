@@ -1106,6 +1106,9 @@ class Network:
                     'off': round(math.dist((fx, fy), at), 2), 'at': [round(tip[0], 2), round(tip[1], 2)],
                     'src': [round(fx, 2), round(fy, 2)]})
             if same((fx, fy), at):
+                # (the maintainer confirmed the fork: the fit holds it as it holds a tip placed elsewhere; it slid one
+                # 1.5 m, at (695.1, -3591.1), #1220)
+                self.nodes[F]['kind'] = 'tip'
                 self.report['switch tips at their fork already'] += 1
                 continue
             if not END_CLEAR < s < line.length - END_CLEAR:
