@@ -143,20 +143,27 @@ CHECK = """async () => {
         && near(at(-.46, z), T3_PHOTO.floor)
         && [1.25, 1.65, 2.10].every(y => {
           const h = hit([-1.50, y, z], [1, 0, 0], [firstDoor, cabin]);
-          return !h || h.point.x > -.44;
+          return !h || h.point.x > -.20;
         });
     }));
     // Both streams can reach the same 56 cm wide route aft through the vestibule.
     const aisle = passage.every(x =>
-      [4.52, 4.77, 4.89, 5.02, 5.30, 5.55, 5.77].every(z => near(at(x, z), T3_PHOTO.floor))
+      [4.52, 4.77, 4.89, 5.02, 5.30, 5.55].every(z => near(at(x, z), T3_PHOTO.floor))
       && [1.02, 1.33, 1.63, 2.12].every(y => {
-        const h = hit([x, y, 5.77], [0, 0, -1], [cabin]);
+        const h = hit([x, y, 5.55], [0, 0, -1], [cabin]);
         return !h || h.point.z < 4.52;
       }));
-    const wall = hit([.55, 1.42, 4.62], [0, 0, 1], [cabin]);
+    // Sight forward across the rear panel, the diagonal gate and the stair-head panel.
+    // The upper glazing and the lower wall must follow the same footprint.
+    const cabSeparated = [1.42, 2.10].every(y => [
+      [.87, 5.38], [.59, 5.38], [.12, 5.62], [-.19, 5.85], [-.46, 6.06], [-.85, 6.13]
+    ].every(([x, z]) => {
+      const wall = hit([x, y, 4.80], [0, 0, 1], [cabin]);
+      return wall && Math.abs(wall.point.z - z) < .045;
+    }));
     s.pose(model, {});
     model.updateMatrixWorld(true);
-    return { enter, aisle, cabSeparated: !!wall && Math.abs(wall.point.z - 4.89) < .024 };
+    return { enter, aisle, cabSeparated };
   }
   const entrance = frontEntrance(m, r);
   checks.frontStreamsClearAt92Percent = entrance.enter;

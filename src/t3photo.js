@@ -539,12 +539,12 @@ export function makePhotoT3({ variant = '6892', fleet = variant, line = '23',
     mesh(interior, 'Door_warning_lamp', new THREE.SphereGeometry(.045,12,6), amber,-1.06,2.70,z).scale.y=.55;
   }
   box(interior, 'Driver_console', [.94, .15, .48], [.67, 1.63, 6.20], dark);
-  box(interior, 'Driver_seat', [.48, .12, .47], [.56, 1.30, 5.63], rubber);
-  box(interior, 'Driver_seat_back', [.48, .50, .1], [.56, 1.60, 5.37], rubber);
-  // Return the partition towards the nose ahead of the front entrance.
-  // The door-side passage runs between its glazed side and the stair head.
+  box(interior, 'Driver_seat', [.48, .12, .47], [.49, 1.30, 5.85], rubber);
+  box(interior, 'Driver_seat_back', [.48, .50, .1], [.49, 1.60, 5.59], rubber);
+  // 6312 photo 18532 (#1250): the wall behind the seat leads into an oblique
+  // glazed gate, then a short panel across the front of the stairwell.
   const [cabEndX, , cabEndZ] = endPoint(-1.43, 2.40, 1, .018);
-  const cabCorners = [[1.215, 4.89], [.23, 4.89], [.23, 5.92], [cabEndX, cabEndZ]];
+  const cabCorners = [[1.245, 5.38], [.48, 5.38], [.17, 5.59], [-.60, 6.11], [cabEndX, cabEndZ]];
   const cabSill = 1.64, cabTop = 2.52;
   for (let i = 1; i < cabCorners.length; i++) {
     const [ax, az] = cabCorners[i - 1], [bx, bz] = cabCorners[i];

@@ -87,9 +87,10 @@ full width. The seat-frame check measures clearance against the actual side pane
 The floor deck reaches the side walls and curved end mouldings, and the underframe spine and end
 supports meet its underside (#1250). The deck is cut around all three stairwells. The floor checks
 probe those joins in the studio and after GLB re-import. [Cab and rear platform comparison](floor-comparison.jpg).
-The cab partition turns forward beside the driver to leave a passage between the front stair head and the
-saloon. Both cars have two 44 cm front-door lanes checked at 92% opening and a 56 cm corridor into the aisle.
-The partition dimensions are a model fit based on the 6312 cab view. The complete standing layouts still
+The 6312 cab photo (`18532.jpg`, maintainer, #1250) shows a short panel behind the driver,
+a glazed gate angled forward and a short fixed panel beside the front jamb. Both models follow that
+outline. Its dimensions are estimated, and the 6892 fit uses the 6312 reference. Both cars have two
+44 cm front-door lanes checked at 92% opening and a 56 cm corridor into the aisle. The complete standing layouts still
 need to be measured for each car. [Front entrance comparison](front-access.jpg).
 The view down through the end window (`20261121_124445.jpg`) supplies the broad centre bow before
 the tighter corners. The stair photograph (`20261122_121753.jpg`) shows a projecting middle tread
