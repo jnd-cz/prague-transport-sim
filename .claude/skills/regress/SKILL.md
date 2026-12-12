@@ -17,6 +17,7 @@ run). `--against W1` names a checkpoint instead.
    lines from the manifest (a world change: the lines whose files the manifest changed; none rebuilt yet: all,
    rebuilt first). The table is in it, once (#727). A file in no row is listed: choose its row by hand. Lines
    given ($ARGUMENTS) replace the lines it chose.
+   Run the PR checks in [Page checks and tests](../../../DEVELOPING.md#page-checks-and-tests) as well.
 2. **Why each row runs what it does:** the simulation's seeded checks (`stops` rides on the `u3` drive, #708); a
    world change runs no traffic or redruns, which measure traffic reshuffled by the new data (#156), and its smoke
    drive only has to reach the last stop unstuck (its counts are not compared). A change of the loaders (the

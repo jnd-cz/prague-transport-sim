@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Browser smoke checks for #894, including a seeded autopilot approach on line 17."""
+from contextlib import closing, contextmanager
 import faulthandler
 import json
 from pathlib import Path
@@ -65,13 +66,22 @@ class AnnouncementPlayback(unittest.TestCase):
     def setUpClass(cls):
         cls.server, cls.url = serve(0)
         cls.addClassCleanup(stop_server, cls.server)
+        cls.pw = cls.enterClassContext(sync_playwright())
+        cls.chromium = None
         cls.lines = json.loads((OUTPUT / "manifest.json").read_text(encoding="utf-8"))["lines"]
         cls.stops = cls.lines["17"]
 
+    @classmethod
+    @contextmanager
+    def fixture_page(cls, **options):
+        if cls.chromium is None:
+            cls.chromium = cls.pw.chromium.launch()
+            cls.addClassCleanup(cls.chromium.close)
+        with closing(cls.chromium.new_page(**options)) as page:
+            yield page
+
     def test_browser_czech_voice(self):
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch()
-            page = browser.new_page()
+        with self.fixture_page() as page:
             page.add_init_script(f"({SPEECH_FIXTURE})()")
             path = "/announcement-browser-voice"
             page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
@@ -115,12 +125,9 @@ class AnnouncementPlayback(unittest.TestCase):
             self.assertEqual(requests, [])
             page.evaluate("setVoices([{name: 'English', lang: 'en-GB'}])")
             self.assertEqual(option.count(), 0)
-            browser.close()
 
     def test_android_browser_czech_next_stop(self):
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch()
-            page = browser.new_page(**pw.devices["Pixel 7"])
+        with self.fixture_page(**self.pw.devices["Pixel 7"]) as page:
             page.add_init_script(f"({SPEECH_FIXTURE})();")
             path = "/announcement-android-voice"
             page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
@@ -132,12 +139,9 @@ class AnnouncementPlayback(unittest.TestCase):
             page.evaluate("stops => audio.announcements.prepareRun('17', stops, 24)", self.stops)
             page.wait_for_function("() => spoken.length === 1")
             self.assertEqual(page.evaluate("spoken[0].text"), "Čechův most. Příští zastávka: Štrosmajerovo náměstí.")
-            browser.close()
 
     def test_shared_cache_and_changed_itinerary(self):
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch()
-            page = browser.new_page()
+        with self.fixture_page() as page:
             path = "/announcement-cache"
             page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
             cold = []
@@ -172,12 +176,9 @@ class AnnouncementPlayback(unittest.TestCase):
             page.wait_for_function("() => audio.announcements.source")
             self.assertEqual(page.evaluate("audio.announcements.run.calls[0].includes('next')"), True)
             self.assertEqual(requests, [])
-            browser.close()
 
     def test_mp3_fallback_when_opus_cannot_decode(self):
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch()
-            page = browser.new_page()
+        with self.fixture_page() as page:
             path = "/announcement-mp3-fallback"
             page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
             def undecodable_opus(route):
@@ -200,7 +201,6 @@ class AnnouncementPlayback(unittest.TestCase):
             }""")
             page.wait_for_function("() => audio.announcements.source")
             self.assertEqual(requests, ["aoede.opus.pack", "aoede.mp3.pack"])
-            browser.close()
 
     def test_city_ride_replans_from_the_whole_pack(self):
         requests = []
@@ -212,9 +212,7 @@ class AnnouncementPlayback(unittest.TestCase):
             requests.append((name, header))
             route.fulfill(body=binary)
 
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch()
-            page = browser.new_page()
+        with self.fixture_page() as page:
             path = "/announcements-city-ride"
             page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
             page.route(re.compile(r"/assets/announcements/[^/]+\.pack\?"), pack_request)
@@ -258,7 +256,6 @@ class AnnouncementPlayback(unittest.TestCase):
             }""")
             page.wait_for_function("() => audio.announcements.current?.i === 1 && audio.announcements.source")
             self.assertEqual(requests, [])
-            browser.close()
 
     def test_authored_catalogue_controls_the_voice_menu(self):
         manifest = json.loads((OUTPUT / "manifest.json").read_text(encoding="utf-8"))
@@ -267,9 +264,7 @@ class AnnouncementPlayback(unittest.TestCase):
         manifest["packs"] = {user_voice: manifest["packs"]["Aoede"]}
         for segment in manifest["segments"].values():
             segment["clips"] = {user_voice: segment["clips"]["Aoede"]}
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch()
-            page = browser.new_page()
+        with self.fixture_page() as page:
             path = "/announcement-author-voice"
             page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
             page.route("**/assets/announcements/manifest.json", lambda route: route.fulfill(json=manifest))
@@ -282,12 +277,9 @@ class AnnouncementPlayback(unittest.TestCase):
             page.evaluate("stops => audio.announcements.prepareRun('17', stops, 0)", self.stops)
             page.wait_for_function("() => audio.announcements.source")
             self.assertEqual(page.evaluate("audio.announcements.current.voice"), user_voice)
-            browser.close()
 
     def test_every_clip_decodes(self):
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch()
-            page = browser.new_page()
+        with self.fixture_page() as page:
             path = "/announcements-decode"
             page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
             page.goto(self.url + path)
@@ -315,12 +307,10 @@ class AnnouncementPlayback(unittest.TestCase):
             }""")
             segments = json.loads((OUTPUT / "manifest.json").read_text(encoding="utf-8"))["segments"]
             self.assertEqual(decoded, len(segments) * 3 * 2)
-            browser.close()
 
     @unittest.skipUnless((ROOT / "data/city.placement.json").exists(), "needs the built city")
     def test_rendered_free_ride_starts_with_platform_announcement(self):
-        with sync_playwright() as pw:
-            browser = gpu.launch(pw)[0]
+        with closing(gpu.launch(self.pw)[0]) as browser:
             page = browser.new_page(viewport={"width": 960, "height": 600})
             page.goto(self.url + "/?line=city&from=U1040Z1P", timeout=120000)
             page.wait_for_function("() => window.ride?.opened && ride.platform?.name === 'Anděl'", timeout=120000)
@@ -329,12 +319,9 @@ class AnnouncementPlayback(unittest.TestCase):
                 const a = ride.audio.announcements;
                 return a.source && a.run.stops[a.current.i].name === 'Anděl';
             }""", timeout=15000)
-            browser.close()
 
     def test_audio_lifecycle_and_settings(self):
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch()
-            page = browser.new_page()
+        with self.fixture_page() as page:
             path = "/announcement-test"
             page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
             page.goto(self.url + path)
@@ -402,12 +389,10 @@ class AnnouncementPlayback(unittest.TestCase):
             }""")
             page.wait_for_function("() => audio.announcements.run?.pack")
             self.assertTrue(page.evaluate("!audio.announcements.source && !audio.announcements.run.calls[0].length"))
-            browser.close()
 
     @unittest.skipUnless((ROOT / "data/line17.json").exists(), "needs the built line 17 data")
     def test_seeded_transfer_approach(self):
-        with sync_playwright() as pw:
-            browser = gpu.launch(pw)[0]
+        with closing(gpu.launch(self.pw)[0]) as browser:
             page = browser.new_page(viewport={"width": 960, "height": 600})
             page.goto(self.url + "/?line=17", timeout=120000)
             page.wait_for_selector("#btnStart", state="visible", timeout=120000)
@@ -460,7 +445,6 @@ class AnnouncementPlayback(unittest.TestCase):
             page.wait_for_function("() => game.audio.announcements.current?.i === 36 && game.audio.announcements.source")
             print(f"Seed 894 trigger distances: transfer {seen_at['distance']:.1f} m, "
                   f"ordinary {ordinary['distance']:.1f} m, terminus on arrival ({terminus['distance']:.1f} m).")
-            browser.close()
 
 
 if __name__ == "__main__":

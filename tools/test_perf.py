@@ -4,7 +4,8 @@
     python -P -E tools/test_perf.py --switch 17,9 --firefox --address [--no-release]
 
 tools/serve.py's handler on a free port, the notes in a temp folder, Chromium on the GPU (tools/gpu.py). Checks:
-- a feedback note sent after some driving carries the machine (its GPU), the load times and the frame-time log;
+- F9 opens the localized feedback form and pauses the game. A non-empty note carries the place, screenshot,
+  captured errors, GPU, load times and frame log. The form shows its stored ID and resumes the game;
 - the menu's performance test (shortened to 8 s) drives, shows its result card, and Send stores a perftest note;
 - with every frame held to 68 ms, the game keeps real time: several 50 ms steps a frame (#609);
 - the reference test started on line 9 opens line 17, runs there with the detailed model, and goes back to line 9.
@@ -25,6 +26,7 @@ import argparse
 import faulthandler
 import json
 import os
+from pathlib import Path
 import re
 import shutil
 import statistics
@@ -193,6 +195,61 @@ def perf_test(page, timeout):
     return page.evaluate("window.perfTestResult")
 
 
+def send_shift_note(page):
+    page.click("#btnStart")
+    page.wait_for_function("() => window.game && document.body.classList.contains('shift') && window.perfLog.n > 10",
+                           timeout=60000)
+    button = page.is_visible("#rpBtn")
+    page.keyboard.press("F9")
+    page.wait_for_selector("#rpBox.show")
+    paused = page.evaluate("window.game.paused")
+    page.click("#rpSend")
+    empty = page.text_content("#rpMsg")
+    with page.expect_event("pageerror"):
+        page.evaluate("() => { setTimeout(() => { throw new Error('a test error'); }); }")
+    czech = page.evaluate("""async () => {
+      const { setLang } = await import('/src/i18n.js');
+      setLang('cs');
+      const title = document.getElementById('rpTitle').textContent;
+      setLang('en');
+      return title;
+    }""")
+    page.fill("#rpNote", "jerky here")
+    page.select_option("#rpKind", "city")
+    page.click("#rpSend")
+    page.wait_for_function("() => document.getElementById('rpMsg').textContent.includes('Sent as')", timeout=20000)
+    message = page.text_content("#rpMsg")
+    page.wait_for_function("() => !document.getElementById('rpBox').classList.contains('show')", timeout=8000)
+    return button, paused, empty, czech, message, page.evaluate("window.game.paused")
+
+
+def check_shift_note(report, note, local, fails):
+    button, paused, empty, czech, message, after = report
+    if not button or not paused or after:
+        fails.append(f"feedback button or pause: visible {button}, paused {paused}, after {after}")
+    if empty != "Write a note first." or czech != "Napište nám":
+        fails.append(f"feedback form: empty {empty!r}, Czech {czech!r}")
+    if not note:
+        fails.append("no note stored")
+        return
+    if note.get("kind") != "city" or not any("a test error" in e.get("msg", "") for e in note.get("errors") or []):
+        fails.append(f"the note has the wrong kind or no captured error: {note.get('kind')}, {note.get('errors')}")
+    if not (note.get("tram") or {}).get("x") or not note.get("lat") or "review&at=" not in note.get("review", ""):
+        fails.append("the note is missing the tram's place, latitude or review link")
+    image = local / (note["id"] + ".jpg")
+    jpg = image.read_bytes() if image.is_file() else b""
+    if note.get("shot") != image.name or not jpg.startswith(b"\xff\xd8") or len(set(jpg[600:4000])) < 2:
+        fails.append("the note has no non-blank JPEG beside it")
+    if note["id"] not in (message or ""):
+        fails.append("the feedback form did not show the stored ID")
+    if not (note.get("machine") or {}).get("gpu"):
+        fails.append("the note names no GPU")
+    if not (note.get("load") or {}).get("total"):
+        fails.append("the note has no load times")
+    if (note.get("perf") or {}).get("frames", 0) <= 10:
+        fails.append(f"the note's frame log is empty: {note.get('perf')}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--line", default="17")
@@ -264,16 +321,7 @@ def main():
                 browser.close()
                 return
             menu(page, url, 8000)
-            # some driving, then a note: the machine, the load times and the log go with it
-            page.click("#btnStart")
-            page.wait_for_function("() => window.game && document.body.classList.contains('shift')", timeout=60000)
-            page.wait_for_timeout(4000)
-            page.keyboard.press("F9")
-            page.wait_for_selector("#rpBox.show")
-            page.fill("#rpNote", "jerky here")
-            page.click("#rpSend")
-            page.wait_for_function("() => document.getElementById('rpMsg').textContent.includes('Sent as')", timeout=20000)
-            page.wait_for_function("() => !document.getElementById('rpBox').classList.contains('show')", timeout=8000)
+            report = send_shift_note(page)
             page.keyboard.press("Escape")
             page.evaluate("document.getElementById('btnToMenu').click()")
             page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=20000)
@@ -337,20 +385,13 @@ def main():
     finally:
         server.shutdown()
     notes = [n for _, n in feedback.notes(tmp)]
+    reports = [n for n in notes if n.get("note") == "jerky here"]
+    note = reports[0] if len(reports) == 1 else None
+    check_shift_note(report, note, Path(tmp) / "local", fails)
     shutil.rmtree(tmp, ignore_errors=True)
-    note = next((n for n in notes if n.get("note") == "jerky here"), None)
     test = next((n for n in notes if n.get("kind") == "perftest"), None)
     print(json.dumps({"result": res, "note": {k: (note or {}).get(k) for k in ("machine", "load", "perf")},
                       "test": (test or {}).get("perftest")}, ensure_ascii=False)[:2000])
-    if not note:
-        fails.append("no note stored")
-    else:
-        if not (note.get("machine") or {}).get("gpu"):
-            fails.append("the note names no GPU")
-        if not (note.get("load") or {}).get("total"):
-            fails.append("the note has no load times")
-        if not ((note.get("perf") or {}).get("frames") or 0) > 10:
-            fails.append(f"the note's frame log is empty: {note.get('perf')}")
     print(f"68 ms frames: {slow.get('fps')} fps, game time per real second {slow.get('gameRate')}, frames of several steps {slow.get('multiStep')} %; "
           f"unslowed: {res.get('gameRate')}, {res.get('multiStep')} %")
     if not (0.97 <= (slow.get("gameRate") or 0) <= 1.01 and (slow.get("multiStep") or 0) > 90):
