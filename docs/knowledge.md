@@ -230,6 +230,17 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   a contact lock on the pole where the driver turns a square key to call by hand (#1099); car loops, infrared and
   video for cars; walkers' buttons with a "Čekej" lamp lit from the press to their green. Controllers: SBH/Swarco
   on about two thirds (the right bank and Holešovice) in 0.5 s steps, Siemens/Yunex on the rest in 1.0 s steps.
+- **A track two directions share** (#1218; the maintainer on #1197, 2026-12-11: one controller that lets a direction
+  in only when the common track is empty, "connected to the cycle of junction at Malostranské náměstí"): on the
+  city's graph the tracks of opposite directions lie under 2.6 m apart (a T3's width) for 25 m or more at one place,
+  Letenská's interlaced track, 75 m (edges 639 and 645; `tools/junctions.py` `shared_sections`). Two more stretches
+  of 16 and 17 m are tracks crossing at a flat angle, and one edge the timetable runs both ways is Libuš's stub
+  (edge 1446, 85 m), with no head before either end: no controller, listed by the build. Letenská's entry heads are
+  OSM's own: the northbound one at Malostranské náměstí's stop (62 m before the tracks close up) and the southbound
+  one 1 m before them at the far end; the head of Malostranské náměstí's junction on the southbound way stands at
+  the section's end, so a tram held there stands in the section. The build makes the two ends' junctions one
+  controller (`j21257748`, of it and `j8399943154`). How the real controller counts trams in the section is not
+  known to us; ours counts collectors in at a contact 2 m past each entry head and out 15 m past the far end.
   src/junction.js has the wire contacts (tools/junctions.py places them by default) and the buttons; the switch's
   setting, the radio and car loops are later steps.
 - **A walk across a street in segments** (#1035, 2026-12-07): of 2,118 signalled crossing records 758 lie in walks of
@@ -377,6 +388,43 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   runs 19-34 cm inside the rails measured on the orthophoto over 14 m and reads 14.6 m over 5 m (16.4 m in the
   state of 2026-09-30, the archive 16.2 m); the rails read 18.3-20.1 m over 6 m. The south curve there agrees with
   its rails within 9 cm. The track there is taken from the photo (`data/truth.json` `photoTracks`).
+- **DI's fork is not where the branch leaves** (#1220): DI ends a branch with a straight chord onto the through
+  track, 5-18 degrees off it at 56 nodes of the city (1.8 m long at the Hlubočepy loop, at 11.5 degrees). Read off the
+  rails of the leaf-off orthophoto (flown 7 and 8 April 2026, 7 cm, asked at 5 cm; a track is two narrow lines one
+  gauge apart, followed along each tram's way through the node), 15 branches with a clean curve leave 0.0-3.8 m
+  before DI's node, median 1.3 m, at 14-70 m, median 20 m (quartiles 18-27): DI's node is about where the branch's
+  own line, run back, meets the through track's, R tan(a/2) past the tangent point. At the Hlubočepy loop the branch
+  leaves 2.0 m before the node at 17 m and is 13 cm off the through track at the node, where DI has 0. Past the first
+  chord DI's vertices are on the rails (2-4 cm against the photo, the photo itself 0.03-0.4 m off the survey a
+  place). The reading sees nothing in the first 1-2 m after the tangent point (the two pairs of rails overlap) and
+  failed at 28 of the 56 nodes (the through track under a tram, a roof, trees). A line's own build never met this:
+  it fits only its route's edges, as one curve over the node (905 route passes, none over 1 degree).
+  **The city's fit** (`tools/track_curve.py` `slide`; maintainer, 2026-12-11: the best fit with under 1 degree at
+  the node and 18 m at the least, 20 m preferred, the node moved back until it holds, a review card where it does
+  not): the node moves back along the through track in steps of 0.5 m to the first place where the branch, held
+  tangent there, turns no more than 0.5 degrees at the node beyond its curve's own turn, bends no tighter than 18 m
+  in its first 15 m and moves no point past its class; and on to the first that holds 20 m within 2 m more. Two
+  branches at one node (I. P. Pavlova, Palmovka): the node lies at the place furthest back and the other branch runs
+  on along the through track to its own. A held direction is the track behind the end (its points held as samples
+  of the curve), not a straight first metre: that pin made most of main's 44 places under 18 m. The graph's
+  `nodes.xy` is the node as drawn, `nodes.di` the network's place. Four more rules, each from places that stayed
+  bent (#1220): a join across a gap in DI's lines is fitted from node to node, not through the gap's own two points
+  (`di_network.Drawn`; Ohrada 2.3 degrees -> under 1); a track through a node up to 0.10 m beside its curve ends its
+  edges on the curve's nearest point (`OWN_NEAR`; Depo Hostivař's crossing 3.7 degrees -> none); a node of a
+  through track whose branches were all fitted before it, with free ends, is not held where they put it: the
+  through track is fitted without it, the node takes the curve's point and the branches are fitted again
+  (`refitted`, the report's `nodes_released`: 50; Kotlářka's corner 2 m beside its switch); and a node lying
+  0.05 m or more beside the parabola through its track's own two points either side is no point of that track
+  (`NODE_OFF`, `nodes_off_their_through_track`: 10; Žižkov). On the network of 2026-12-11: ways turning over
+  1 degree at a node beyond their curve 154 -> 21 at 16 nodes (`track_graph.pass_kinks`; the reading's noise is
+  about 1 degree: Výstaviště's crossing reads 1.2 on a smooth 28 m curve), over 2 degrees 56 -> 3 (Vozovna
+  Vokovice, Vozovna Střešovice, Olšanské hřbitovy: switches head to head, 2.1-2.2, kept; maintainer, #1226), over
+  5 degrees 25 -> 0; places under 18 m over 5 m, read only where the whole 5 m lies on a way, 30 -> 0; vertices
+  turning over 1.5 degrees beyond their neighbours 27 -> 10 (Chotkovy sady's and Kotorská's as on main); 221
+  switch points slid, 751 held tangent where they are, 14 left as DI has them. The nodes still over 1 degree are
+  cards (`tools/fork_review.py --city`, `reports/review/track-forks-city.json`); a tip the maintainer places stays
+  (`switchTips`, the network's `tip`). A line's file keeps DI's fork for its switches' `alt` and `s`, so a facing
+  switch's `alt` lies up to the node's move from the graph's (`tools/test_graph_route.py`).
 - **DI draws some switches as a section** (#204): both legs as records from the tip to a joint 4-5 m on, where
   the track and the branch go on (48 in the 16 districts, Dvorecký most's of 2026-10-07 among them). The legs are
   apart only beyond the joint, so the fork of record ends lies there; the tip is where both legs start. At
@@ -3466,7 +3514,13 @@ Review these when realism matters; most move into the build in M2.
   structure, their foot 0.5 m under the rail. 110 stand more than 2 m over their rail (75 surveyed): the ground rises
   from the track to them by 2–10 m, on a slope or a wall's top above the track, or the track runs under a structure
   (no pole drawn there). They keep the ground's height; the page hangs the span 1.5 m over such a pole's foot
-  (`src/tileOverhead.js` `anchorZ`), where it started inside the hill.
+  (`src/tileOverhead.js` `anchorZ`), where it started inside the hill. They stay so (maintainer, #1174, 2026-12-11).
+  In the data of 2026-12-10 they are 103 (77 DPP's, 24 by the rule, 2 facts), each named by its nearest stop: Čechův
+  most 19 (2.2–5.8 m over the rail), Michelská 13, Nábřeží Kapitána Jaroše 11 (to 7.9 m), Chotkovy sady 10 (to
+  8.9 m), Malostranská 6, Královský letohrádek 5, K Barrandovu 5 (the rule's, 8.2–8.8 m), by Dlouhá třída 5,
+  Chaplinovo náměstí 4 (to 10.2 m), Malovanka 4, Těšnov 3, and 18 more over 14 stops. What stands at each (a slope, a
+  wall's top, a road above the track) was not looked at pole by pole; the 15 by the rule 5.0 m and more over their
+  rail (K Barrandovu, Nábřeží Kapitána Jaroše, Chaplinovo náměstí, Královský letohrádek) are for #1060's corridor step.
 - **A centre pole carries an arm to each side** (#1138, `src/catenary.js`): a pole with a track on its outer side gets an
   arm outwards too, 0.8 m past the farthest track there, beside its span or its arm over our track. Before, the outer
   track's hanger hung from nothing: on line 17 at 228 of 838 spans (Trojský most's poles 147 05 to 07 among them; the

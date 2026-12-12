@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { riggedReady, riggedIds, loadRigged, makeRiggedSet, setRiggedLine, poseRigged, forgetRigged } from './rigged.js';
 import { localUrl } from './localFiles.js';
-import { makeSimpleSet, poseSimple, ROUTE_BOX, MIRROR_EYE } from './t3simple.js';
+import { makeSimpleSet, poseSimple, detailSimple, ROUTE_BOX, MIRROR_EYE } from './t3simple.js';
 import { vehicles, byId, fileUrl, variantOf, fleetNumbers, liveries, liveryVehicle, liveryUrl } from './vehicles.js';
 import { hangConsist, poseSection } from './consist.js';
 import { placeUnit } from './articulated.js';
@@ -613,6 +613,12 @@ export function poseT3(model, state) {
   const s = 'indicate' in state ? { ...state, signals: signalsAt(state.indicate, state.clock ?? 0) } : state;
   if (k === 'rigged') poseRigged(model, s);
   else poseSimple(model, s);
+}
+
+// A set's small parts drawn by their size on screen (the built-in car's: src/t3simple.js detailSimple; the hybrid has
+// its levels, src/rigged.js setRiggedLevel; the still models are one mesh). `pxPerM`: the pixels a metre takes at the set.
+export function setConsistDetail(model, pxPerM) {
+  if (model.userData.kind === 'simple') detailSimple(model, pxPerM);
 }
 
 const CAR_COLORS = [0x2f4f7f, 0xa0a4a8, 0x1c1c1c, 0xe8e8e8, 0x7a1f1f, 0x3d5c3a, 0xc8b47a, 0x5a6f80, 0xd8d2c0, 0x324a63];

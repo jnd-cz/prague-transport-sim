@@ -111,6 +111,7 @@ CHAIN = 300.0    # m of track either way of an edge no route takes: what its sig
 SAME = 8.0       # m: a signal's s0 this near on one edge and direction is the same signal on every walk
 HIT = 1.2        # m: a road's point this near the track crosses it (placement.route_conflicts)
 ALONG = 0.95     # |cos|: a road this much in line with the track runs along it
+PIECE_ROUND = 0.006  # m: half a centimetre, the rounding of a route's pieces, and a little
 END_REACH = 60.0  # m past a walk's end where a terminus's sign may stand (a route ends at its last timetable point)
 BEHIND = 40.0    # m of its walk before a stop's point that its platform and stop type are measured over (31 m and room)
 LOOK = 150.0     # m along the walk from a stop's sign where its timetable point and platform are measured
@@ -216,8 +217,10 @@ class Walk:
         past its last on their edges (s below 0 or over its length: a terminus's sign past the route's end)."""
         for k in self.on.get((e, d), ()):
             _, _, f, t, s0, _ = self.pieces[k]
-            if min(f, t) - 1e-6 <= m <= max(f, t) + 1e-6:
-                return s0 + abs(m - f)
+            # (a route's pieces are written to the centimetre, data/city.routes.json: a place at its edge's very end
+            # lay 3 mm past the piece that ends there and was on no walk; Libuš's stop was left out, 633 stops of 634)
+            if min(f, t) - PIECE_ROUND <= m <= max(f, t) + PIECE_ROUND:
+                return s0 + abs(min(max(m, min(f, t)), max(f, t)) - f)
         if beyond > 0:
             for k in (0, len(self.pieces) - 1):
                 pe, pd, f, t, s0, s1 = self.pieces[k]

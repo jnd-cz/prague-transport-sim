@@ -739,7 +739,7 @@ export class Game {
         if (b.contact !== null && Math.abs(b.contact - contacts[k]) > 1) this.switchDiffs.push(`s ${d.s.toFixed(0)}: contact ${b.contact.toFixed(1)} (build), ${contacts[k].toFixed(1)} (rule)`);
         if ((b.speed?.number ?? null) !== (own?.number ?? null)) this.switchDiffs.push(`s ${d.s.toFixed(0)}: speed switch ${b.speed?.number ?? 'none'} (build), ${own?.number ?? 'none'} (rule)`);
         const [rt] = junctionTurns(this.route, [{ s: d.s }]), bt = b.turn ?? null;
-        if ((bt === null) !== (rt === undefined) || (bt && (bt.side !== rt.side || bt.to === null || Math.abs(bt.to - rt.s1) > 1))) {
+        if ((bt === null) !== (rt === undefined) || (bt && (bt.side !== rt.side || bt.to === null || Math.abs(bt.to - rt.s1) > 2))) {   // (the rule's end is found in steps of 2 m: src/indicators.js)
           this.switchDiffs.push(`s ${d.s.toFixed(0)}: turn ${bt ? `${bt.side} to ${bt.to?.toFixed(0)}` : 'none'} (build), ${rt ? `${rt.side} to ${rt.s1.toFixed(0)}` : 'none'} (rule)`);
         }
       });

@@ -464,6 +464,9 @@ export class CityTrams {
     this.near.delete(v);
   }
 
+  // every tram driven taken off the graph and out of the world (the player's ride ended, src/cityDrive.js, #1202)
+  clear() { for (const [v, n] of [...this.near]) this._drop(v, n); }
+
   _at(R, q) {
     const s = Math.max(0, Math.min(R.length, q)), p = R.pieces[R.index(s)], off = p.from + (s - p.s0) * p.k;
     const [x, y] = this.graph.pointAlong(p.edge, 0, off);

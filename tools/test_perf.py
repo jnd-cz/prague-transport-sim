@@ -301,6 +301,28 @@ def main():
               const s = l.summary();
               return { first, frames: s.frames, cpuMs: s.cpuMs, cpuP90: s.cpuP90 };
             }""")
+            # (the frame's named parts, #1225: a part inside another taken off the outer one; the frames a part did
+            # not run in counted as 0; ten frames, `b` in one of them)
+            parts = page.evaluate("""async () => {
+              const { PerfLog, FrameParts } = await import('/src/perf.js'), l = new PerfLog(), P = new FrameParts();
+              const spin = (ms) => { const t = performance.now(); while (performance.now() - t < ms); };
+              l.frame(1000, 0, null, 0.016);
+              for (let i = 0; i < 10; i++) {
+                P.drop();
+                const t0 = performance.now();
+                P.begin('a'); spin(2); if (i === 3) { P.begin('b'); spin(3); P.end(); } P.end();
+                if (l.frame(1016 + i * 16, 0, null, 0.016)) l.spent(performance.now() - t0, 0, 0, P);
+              }
+              // (the recorder's own cost a frame: 16 parts, two of them nested, and the log's fold, over 5000 frames)
+              const names = ['game', 'traffic', 'crowd', 'camera', 'weather', 'sound', 'desk', 'tiles', 'objects', 'people', 'cars', 'near', 'draw', 'mirror'];
+              const c = new PerfLog(), t1 = performance.now();
+              for (let f = 0; f < 5000; f++) {
+                P.drop();
+                for (const n of names) { P.begin(n); if (n === 'draw') { P.begin('matrices'); P.end(); P.begin('landmarks'); P.end(); } P.end(); }
+                c.spent(1, 0, 0, P);
+              }
+              return { parts: l.summary().parts, left: P.ms.size, costMs: (performance.now() - t1) / 5000 };
+            }""")
             page.goto(url.split("?")[0] + "?line=9", timeout=180000)
             page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
             page.evaluate("document.getElementById('optModel').value = 'simple'")
@@ -360,6 +382,19 @@ def main():
         fails.append(f"no windows at half the resolution of {size}: {half}")
     if size_after != size:
         fails.append(f"the canvas is {size_after} after the test, {size} before")
+    pa, pb = (parts.get("parts") or {}).get("a") or {}, (parts.get("parts") or {}).get("b") or {}
+    print(f"named parts of ten frames: {parts}; the reference's: {ref.get('parts')}")
+    if not (1.9 <= pa.get("ms", 0) <= 2.6 and 0.25 <= pb.get("ms", 0) <= 0.4 and pb.get("p90") == 0 and 2.9 <= pb.get("max", 0) <= 4
+            and parts.get("left") == 0 and list(parts.get("parts") or {})[:2] == ["a", "b"]):
+        fails.append(f"the named parts of ten frames (a 2 ms in each, b 3 ms inside it in one): {parts}")
+    if not 0 < parts.get("costMs", 1) < 0.05:  # (#1225's limit is 0.2 ms a frame)
+        fails.append(f"the named parts cost {parts.get('costMs')} ms a frame")
+    # (the test's result names its parts; they hold no more than the page's own time a frame)
+    rp = res.get("parts") or {}
+    want = {"game", "traffic", "camera", "tiles", "draw", "matrices", "other"}
+    held = sum(v["ms"] for k, v in rp.items())
+    if not (want <= set(rp) and abs(held - res.get("cpuMs", 0)) <= 0.3):
+        fails.append(f"the test's named parts {sorted(rp)} (wants {sorted(want)}) hold {held:.2f} ms of its {res.get('cpuMs')} ms")
     if own != {"first": False, "frames": 2, "cpuMs": 5, "cpuP90": 6}:
         fails.append(f"the log's own time of two frames of 4 and 6 ms: {own}")
     if not (res.get("frames", 0) > 10 and res.get("fps", 0) > 0 and res.get("test")):

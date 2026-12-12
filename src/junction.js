@@ -43,6 +43,18 @@
 //   only as it leaves the stop) and its two calls are two. A check-in of several groups (heads at one stop line) is one
 //   call to each: the tram's way is known only when it checks out, and its calls to the others are withdrawn then. A check-out of several groups (past a merging switch) is the
 //   group's that goes now, else the one whose go ended last.
+// - **A shared section** (the record's `sections`, tools/junctions.py; #1218, the maintainer on #1197, 2026-12-11: one
+//   controller that lets a direction in only when the common track is empty): its two entry groups never go together.
+//   A collector past an entry group's `enter` contact is in the section until it checks out; while one is, the other
+//   entry group does not start, whatever the stage (a stage begins without it and it joins when the section is empty).
+//   Between the two there is the warning and SETTLE s, for a tram that passed the stop line as its go ended to reach
+//   the enter contact. An entry group takes the conflicts of the heads on its way through (`with`), so that it goes in
+//   a stage where the tram can also leave the section. An entry group goes on demand only, and its go ends behind the
+//   last collector that called it (`entryRest: false` keeps the go for an empty track and for its stage's length, to
+//   measure against): the other way then waits for the section alone, not for a warning shown to nobody. A tram that
+//   called while the go lasts keeps it open and follows in. While a tram is in the section with a head of this
+//   controller before it at go (the junction past the section), the stage is held for it, THROUGH_HOLD s at most. `sections: false` reads the record without them (the line
+//   game, which has its own block, src/game.js).
 
 export const AMBER = 3;        // s of amber after a car's green; a tram head's warning (src/game.js 'warn') as long
 export const REDAMBER = 2;     // s of red and amber before a car's green (src/traffic.js lightAspect)
@@ -50,6 +62,11 @@ export const ALL_RED = 1;      // s: the least red between two conflicting group
 export const PHASE_HOLD = 10;  // s: the most a stage is held for a committed tram (src/game.js)
 export const MIN_GREEN = { tram: 5, car: 8, walk: 6 };
 export const RETRIES = 2;     // greens offered again to a call with no check-out, before it is dropped
+export const SETTLE = 3;      // s after an entry group's warning before a shared section's other entry group may go
+const ENTRY_MIN = 2;          // s an entry group's go lasts at least
+const ENTRY_GAP = 3;          // s after the last collector entered a shared section its entry group's go ends
+const THROUGH_HOLD = 40;      // s a stage is held for a tram in a shared section before a head of the controller
+const STALE = 240;            // s after which a collector counted in a section with no check-out is forgotten
 const LENGTH = { tram: 15, car: 5, walk: 0 };       // m: a T3's length, a car's; walkers clear by their path
 const CLEAR = { tram: 5, car: 10, walk: 1.2 };      // m/s through the meeting point after the end of its green
 const ENTER = { tram: 4, car: 8, walk: 1.2 };       // m/s to it from the stop line at the start of green
@@ -57,7 +74,15 @@ const WIDE = { tram: 2.6, car: 2, walk: 3 };        // m across: past the meetin
 
 
 export class Junction {
-  constructor(rec, { cycle = 75, clock = 0, checkout = true } = {}) {
+  constructor(rec, { cycle = 75, clock = 0, checkout = true, sections = true, settle = SETTLE, entryRest = true, through = THROUGH_HOLD, entryGap = ENTRY_GAP } = {}) {
+    this.entryGap = entryGap;
+    this.settle = settle;
+    this.entryRest = entryRest;
+    this.wentAt = new Map();   // an entry group -> the clock its go began
+    this.lastIn = new Map();   // an entry group -> the clock a collector last entered
+    this.withs = new Map();    // an entry group -> the groups of the heads on its way through
+    this.through = through;    // s a stage is held for a tram in the section before one of them
+    this.thru = 0;
     this.ctl = rec.ctl;
     this.groups = rec.groups.map((g) => ({ ...g }));
     this.byId = new Map(this.groups.map((g) => [g.id, g]));
@@ -66,6 +91,29 @@ export class Junction {
       if (!this.byId.has(a) || !this.byId.has(b)) continue;
       this.conf.get(a).set(b, [da, db]);
       this.conf.get(b).set(a, [db, da]);
+    }
+    // (a shared section's entry groups: each -> the other; the collectors in the section from each, [who, since])
+    this.sect = new Map();
+    this.inside = new Map();
+    if (sections) for (const s of rec.sections ?? []) {
+      const [a, b] = s.groups;
+      if (!this.byId.has(a) || !this.byId.has(b)) continue;
+      this.conf.get(a).set(b, [s.leave[0], s.enter[1]]);
+      this.conf.get(b).set(a, [s.leave[1], s.enter[0]]);
+      this.sect.set(a, b); this.sect.set(b, a);
+      this.inside.set(a, []); this.inside.set(b, []);
+      // (the heads on its way through: what meets them meets it, so that the two go in one stage. By their distances,
+      // not its own: the head stops the tram before the meeting point, and timed from the entry's stop line, 120 m
+      // back, a change to the cars' stage stood all at stop for 27 s)
+      (s.with ?? []).forEach((ws, k) => {
+        const g = s.groups[k];
+        this.withs.set(g, ws.map(([w]) => w).filter((w) => this.byId.has(w)));
+        for (const [w] of ws) for (const [x, [dw, dx]] of this.conf.get(w) ?? []) {
+          if (x === g || this.conf.get(g).has(x)) continue;
+          this.conf.get(g).set(x, [dw, dx]);
+          this.conf.get(x).set(g, [dx, dw]);
+        }
+      });
     }
     this.hasCars = this.groups.some((g) => g.kind === 'car');
     this.stages = this._stages();
@@ -103,6 +151,7 @@ export class Junction {
   intergreen(a, b) {
     const c = this.conf.get(a)?.get(b);
     if (!c) return null;
+    if (this.sect.get(a) === b) return AMBER + this.settle;   // (the section's emptiness is counted, not timed)
     const A = this.byId.get(a), B = this.byId.get(b);
     const clear = (c[0] + LENGTH[A.kind] + WIDE[B.kind]) / CLEAR[A.kind];
     const enter = c[1] / ENTER[B.kind];
@@ -134,6 +183,7 @@ export class Junction {
 
   // a group that goes only when asked: walkers' with a button; a tram's that meets every car flow
   _onDemand(id) {
+    if (this.entryRest && this.sect.has(id)) return true;
     const g = this.byId.get(id);
     return !!g.button || (g.kind === 'tram' && this.hasCars && !this.besideCars.has(id));
   }
@@ -168,14 +218,26 @@ export class Junction {
     if (!cs) return;
     for (let i = cs.length - 1; i >= 0; i--) {
       const c = cs[i];
-      if (c.waiting) continue;
+      if (c.waiting || c.entered) continue;   // (one in a shared section is on its way: it asks no more)
       if (c.offered <= RETRIES) { c.waiting = true; c.ready = now; } else cs.splice(i, 1);
     }
     this._sync(id);
   }
 
+  // whether an entry group of a shared section must wait: a collector of the other is in it
+  blocked(id) {
+    const other = this.sect.get(id);
+    return other !== undefined && this.inside.get(other).length > 0;
+  }
+
+  // the tram `who` is gone from the game (out of reach): it is in no section
+  gone(who) {
+    for (const [id, xs] of this.inside) if (xs.length) this.inside.set(id, xs.filter((x) => x[0] !== who));
+  }
+
   // a tram passed the group's check-out detector: the oldest call is done (trams on one track keep their order)
   leave(id) {
+    this.inside.get(id)?.shift();
     if (!this._counted(id)) { this.requests.delete(id); return; }
     const c = this.calls.get(id)?.shift();
     this._sync(id);
@@ -232,6 +294,15 @@ export class Junction {
         this.request(id, ready, null, tag);
         const cs = this.calls.get(id);
         if (who !== null && cs) cs[cs.length - 1].who = who;   // (each collector its own call, the tram named on it)
+      }
+      return gs;
+    }
+    if (c.kind === 'enter') {
+      for (const id of gs) {
+        this.inside.get(id)?.push([who, this.clock]);
+        this.lastIn.set(id, this.clock);
+        const x = this.calls.get(id)?.find((y) => !y.entered);   // (the oldest call not yet in: this collector's)
+        if (x) { x.entered = true; x.waiting = false; this._sync(id); }
       }
       return gs;
     }
@@ -308,6 +379,25 @@ export class Junction {
       this.endedAt.set(id, this.endedAt.get(id) + dt);
       for (const [b] of this.conf.get(id)) if (this.starting.has(b)) this.starting.set(b, this.starting.get(b) + dt);
     }
+    for (const [id, xs] of this.inside) {
+      while (xs.length && now - xs[0][1] > STALE) xs.shift();
+      // (it goes while the other is in the section, a controller first read with trams about: its go ends)
+      if (this.green.has(id) && this.blocked(id)) {
+        this.green.delete(id);
+        this.ending.set(id, now);
+        this.endedAt.set(id, now);
+        if (this._counted(id)) this._missed(id, now);
+        if (this.stages[this.next ?? this.stage].groups.includes(id)) this.starting.set(id, now + AMBER + this.settle);
+      }
+      // (its go ends behind the last collector that called it)
+      // (ENTRY_GAP s behind it: a 2×T3's second collector calls only as the tram leaves its stop, and is in as much later)
+      if (this.entryRest && this.green.has(id) && this.next === null && now - (this.wentAt.get(id) ?? -Infinity) >= ENTRY_MIN &&
+        now - (this.lastIn.get(id) ?? -Infinity) >= this.entryGap && (this.calls.get(id) ?? []).every((c) => c.entered)) {
+        this.green.delete(id);
+        this.ending.set(id, now);
+        this.endedAt.set(id, now);
+      }
+    }
     this._tick(now);
     if (this.next !== null) return;
     const st = this.stages[this.stage], ran = now - this.stageSince;
@@ -322,7 +412,7 @@ export class Junction {
     // (a committed tram of this stage holds it)
     const holding = st.trams.some((id) => this.green.has(id) && now - (this.holds.get(id) ?? -Infinity) < 0.5);
     if (holding && this.held < PHASE_HOLD && ran >= this.share[this.stage]) { this.held += dt; return; }
-    if (now < this.until || this.starting.size) return;
+    if (now < this.until || this._startingFree()) return;
     // (a tram asking for another stage: cut this one once it had its minimum, timed so the change ends when the tram is
     // ready; else on in turn)
     let want = null;
@@ -331,6 +421,7 @@ export class Junction {
       const k = this.stages.findIndex((s) => s.groups.includes(id));
       if (ran >= this._minGreen(st) && now + this._changeTime(k, now) >= ready) { want = k; break; }
     }
+    const turn0 = this.turn;
     if (want === null && ran >= this.share[this.stage]) {
       // (in turn from the stage whose turn it last was, not from the running one: a tram's cut-in is no turn. From the
       // tram's stage, a tram that could not use its go, behind a car held at the same stop line, cut each next stage
@@ -344,6 +435,22 @@ export class Junction {
       // (none: back to the first stage, unless this one is still wanted)
       if (want === null && this.stage !== 0 && !this._wanted(this.stage)) want = 0;
       this.turn = want ?? this.stage;
+    }
+    // (a tram in a shared section with a head of this controller still before it, at go: the stage is not changed to
+    // one that ends that go, THROUGH_HOLD s at most a stage; nor to one that ends an entry's go before a tram given it. Stopped at it, the tram stands in the section and the
+    // other way waits for it: 201 s an hour at Malostranské náměstí's without this)
+    if (want !== null && want !== this.stage && this.through && this.thru < this.through) {
+      const to = this.stages[want].groups;
+      for (const id of this.sect.keys()) {
+        // (or a tram given the entry's go and not yet in: ended before it, the tram went in on the warning and met the
+        // head past the section at stop, standing in it for 20 s)
+        const coming = this.green.has(id) && !to.includes(id) && (this.calls.get(id) ?? []).some((c) => c.offered > 0 && !c.waiting && !c.entered);
+        const inside = this.inside.get(id).length > 0 && (this.withs.get(id) ?? []).some((w) => this.green.has(w) && !to.includes(w));
+        if (!coming && !inside) continue;
+        this.thru += dt;
+        this.turn = turn0;
+        return;
+      }
     }
     if (want !== null && want !== this.stage) this._begin(want, now);
   }
@@ -365,25 +472,35 @@ export class Junction {
     this._tick(now);
   }
 
+  // whether a group that is to start is not kept by a shared section (one that is does not hold the program up)
+  _startingFree() {
+    for (const id of this.starting.keys()) if (!this.blocked(id)) return true;
+    return false;
+  }
+
   _tick(now) {
     for (const [id, t] of this.ending) {
       const end = this.byId.get(id).kind === 'walk' ? 0 : AMBER;
       if (now - t >= end) this.ending.delete(id);
     }
     for (const [id, t] of this.starting) {
-      if (now >= t - 1e-9 && !this.ending.has(id)) {
+      if (now >= t - 1e-9 && !this.ending.has(id) && !this.blocked(id)) {
         this.starting.delete(id);
         this.green.add(id);
         this.stretched.delete(id);
+        if (this.sect.has(id)) this.wentAt.set(id, now);
+        // (one that joined its stage late, the section empty at last: its minimum from now)
+        if (this.next === null && this.sect.has(id)) this.until = Math.max(this.until, now + MIN_GREEN[this.byId.get(id).kind]);
         this._served(id);
       }
     }
-    if (this.next !== null && this.starting.size === 0 && this.ending.size === 0) {
+    if (this.next !== null && !this._startingFree() && this.ending.size === 0) {
       this.stage = this.next;
       this.next = null;
       this.stageSince = now;
       this.until = now;
       this.held = 0;
+      this.thru = 0;
       for (const id of this.stages[this.stage].groups) if (this.green.has(id)) this._served(id);
     }
   }

@@ -4,8 +4,8 @@ step 3): python -P -E tools/test_run_ride.py
 (tools/serve.py's handler on a free port; needs data/ with the city's tiles, data/city.routes.json and
 data/tram.gtfs.zip). Every vehicle of the pinned feed's first day is chained in the page from its first trip: each chain
 is one route the graph drives (src/graphRoute.js), every first trip is on the graph, and each chain ends at the
-vehicle's last trip or with its reason. Then a run is opened: the tram at its first trip's first stop, the clock a minute
-before it leaves, the run's tram not among the others; driven by its own steps through the trip's end and the
+vehicle's last trip or with its reason. Then a run is opened: the tram at its first trip's first stop, the clock 20 s
+before it leaves, its doors open and the stop served (#1202), the run's tram not among the others; driven by its own steps through the trip's end and the
 terminus's turn, it stays on the run's route into the second trip with every faced switch in the route's leg.
 The stop rules (src/stopRules.js, #1184) give the line game's numbers; on the autopilot the run is driven again from its
 first stop through the turn into its third trip: every stop it must serve served, none left early, each needed one
@@ -70,7 +70,11 @@ DRIVE = """async (past) => {
   const A = window.ride, R = A.ride, T = A.tram, L = R.line;
   A.paused = true;
   const out = { opened: A.opened, time: A.time, following: R.following, at: R.s - L.s0, trips: L.rec.trips.length,
-    others: A.trams ? A.trams.fleet.vehicles.filter((v) => v.trips.some((t) => L.rec.trips[0].id === t.id)).length : null };
+    others: A.trams ? A.trams.fleet.vehicles.filter((v) => v.trips.some((t) => L.rec.trips[0].id === t.id)).length : null,
+    doors: A.game.doorState, served: !!A.game.stops[A.game.nextStop]?.served };
+  // (a run begins with its doors open, #1202: closed before the drive)
+  if (A.game.doorState !== 'closed') A.game.toggleDoors();
+  for (let i = 0; i < 400 && A.game.doorState !== 'closed'; i++) A.step(0.05);
   const goal = L.s0 + L.rec.trips[1].s0 + past;
   for (let i = 0; i < 200000 && R.s < goal && R.following; i++) {
     T.eq.setLever(T.v < 11 ? 5 : T.v > 13 ? -3 : 0);
@@ -123,7 +127,7 @@ def main_test(base):
         page = browser.new_page(viewport={"width": 960, "height": 600}, locale="en-US")
         page.set_default_timeout(600000)
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(f"{base}/index.html?line=city&trams=0")
+        page.goto(f"{base}/index.html?line=city&radio=0&trams=0")
         page.wait_for_function("() => window.ride")
         got = page.evaluate(CHAIN)
         print(json.dumps({k: v for k, v in got.items() if k != "errors"}, ensure_ascii=True, indent=1))
@@ -133,7 +137,7 @@ def main_test(base):
         assert all(any(w.startswith(k) for k in KINDS) for w in got["whys"]), got["whys"]
         assert got["full"] >= 0.9 * got["vehicles"], f"{got['full']} of {got['vehicles']} chained to their last trip"
         b = got["best"]
-        page.goto(f"{base}/index.html?line=city&trip={b['trip']}&day={b['date']}")
+        page.goto(f"{base}/index.html?line=city&radio=0&trip={b['trip']}&day={b['date']}")
         page.wait_for_function("() => window.ride && window.ride.ride.line")
         out = page.evaluate(DRIVE, 300)
         print(json.dumps({k: v for k, v in out.items() if k != "panel"}, ensure_ascii=True, indent=1))
@@ -141,7 +145,8 @@ def main_test(base):
         run = out["opened"]["run"]
         assert run and run["trip"] == b["trip"] and run["group"] == b["group"] and run["number"] == b["number"], run
         assert out["following"] and abs(out["at"]) < 60, out["at"]  # (the front at the first stop, near the route's start)
-        assert out["time"] < out["opened"]["run"]["dep"], (out["time"], out["opened"]["run"])
+        assert out["opened"]["run"]["dep"] - 25 <= out["time"] < out["opened"]["run"]["dep"], (out["time"], out["opened"]["run"])
+        assert out["doors"] == "open" and out["served"], (out["doors"], out["served"])  # (as the line game begins a shift, #1202)
         assert out["others"] == 0, "the run's tram is not among the timetable's others"
         assert out["drove"]["following"], out["drove"]
         assert out["drove"]["at"] >= b["s2"] + 300 - 1, out["drove"]
@@ -157,7 +162,7 @@ def main_test(base):
         assert pts(r["missed"]) == ("penalty", "missed", 150)
         assert r["zone"] == [[80, 112], [97, 109], [80, 112]], r["zone"]
         # the run again, on the autopilot through two turns (#1184)
-        page.goto(f"{base}/index.html?line=city&trip={b['trip']}&day={b['date']}&trams=0")
+        page.goto(f"{base}/index.html?line=city&radio=0&trip={b['trip']}&day={b['date']}&trams=0")
         page.wait_for_function("() => window.ride && window.ride.ride.line")
         a = page.evaluate(AUTO, 2)
         print(json.dumps({k: v for k, v in a.items() if k != "log"}, ensure_ascii=True))

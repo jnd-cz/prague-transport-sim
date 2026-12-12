@@ -86,7 +86,7 @@ export class LineJunctions {
   _junction(rec) {
     let J = this.ctl.get(rec.ctl);
     if (J) return J;
-    J = new Junction(rec);
+    J = new Junction(rec, { sections: false });   // (the line game's own block for a shared track, src/game.js _initGauntlets)
     for (let t = this.rand() * WARM; t > 0; t -= 0.5) J.update(0.5);
     this.ctl.set(rec.ctl, J);
     return J;

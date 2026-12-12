@@ -15,6 +15,9 @@
 //   passengers are off and on; the maintainer on #33, 2026-11-26 and 2026-12-08); ready() brings it forward when the
 //   tram moves off sooner. A tram first seen, or a controller made after the tram passed its check-in, is called where
 //   the tram stands between a check-in and its check-out.
+// - **A shared section** (the record's `sections`, #1218): an entry group's `enter` contact, just past its stop line,
+//   counts each collector into the section till its check-out; a tram first seen between the two is counted in, and
+//   one that leaves the game (`forget`) out.
 // - **By hand:** a tram standing at its stop line LOCK s with no call registered calls by hand (`stand`).
 // - **Holds:** a tram committed to the junction holds its group (`hold`).
 // - **Cars and walkers:** none drive or walk here yet (#1190 to #1193). Their groups stay in each program as #1096 has
@@ -40,8 +43,9 @@ function hash(s) {
 
 export class CityJunctions {
   // `file`: data/city.junctions.json; `placement`: data/city.placement.json; `graph`: src/trackGraph.js TrackGraph;
-  // `seed`: the run's
-  constructor(file, placement, graph, seed = 12345) {
+  // `seed`: the run's; `junction`: src/junction.js Junction's options (the benches')
+  constructor(file, placement, graph, seed = 12345, junction = {}) {
+    this.junction = junction;
     if (file.graph !== graph.build) throw new Error(`data/city.junctions.json is of graph build ${file.graph}, data/city.graph.json is ${graph.build}: tools/rebuild.py's city phase`);
     Object.assign(this, { placement, graph, seed });
     this.byHead = new Map();   // a tram head's id -> [its controller's record, its group]
@@ -80,7 +84,7 @@ export class CityJunctions {
   // (a controller, its clock its own: it runs a random share of WARM s first, its phase when first read)
   _make(rec) {
     const rand = rng(this.seed ^ hash(rec.ctl));
-    const J = new Junction(rec);
+    const J = new Junction(rec, this.junction);
     for (let t = rand() * WARM; t > 0; t -= 0.5) J.update(0.5);
     const c = { J, rand, born: ++this.epoch, since: new Map(), buttons: J.groups.filter((g) => g.button).map((g) => g.id),
       trams: J.groups.filter((g) => g.kind === 'tram').map((g) => g.id) };
@@ -114,7 +118,8 @@ export class CityJunctions {
       const hit = !d.drop && this.byHead.get(d.key);
       if (!hit) continue;
       const [rec, g] = hit;
-      const sig = { s: d.s, key: d.key, cross: d.cross ?? d.s + 10, goDir: d.goDir || 'straight', distant: d.distant ?? null, ctl: rec.ctl, g };
+      const sig = { s: d.s, key: d.key, cross: d.cross ?? d.s + 10, goDir: d.goDir || 'straight', distant: d.distant ?? null, ctl: rec.ctl, g,
+        section: !!rec.sections?.some((x) => x.groups.includes(g)) };
       signals.push(sig);
       this._points(points, along, rec, sig);
     }
@@ -128,15 +133,17 @@ export class CityJunctions {
   // (a signal's check-in and check-out points along a route: its group's contacts there, else CALL m before its stop
   // line and CLEAR m past the junction's far side)
   _points(list, along, rec, sig) {
-    let inn = null, out = null;
+    let inn = null, out = null, enter = null;
     for (const c of rec.contacts || []) {
       if (!c.groups.includes(sig.g)) continue;
       const s = along.sOf(c.at[0], c.at[1] / 1000, c.at[2]);
       if (s === null) continue;
       if (c.kind === 'in' && s <= sig.s + 1 && (!inn || s > inn.s)) inn = { s, cid: c.id };
       if (c.kind === 'out' && s > sig.s && (!out || s < out.s)) out = { s, cid: c.id };
+      if (c.kind === 'enter' && s > sig.s && (!enter || s < enter.s)) enter = { s, cid: c.id };
     }
     list.push({ s: inn ? inn.s : sig.s - CALL, kind: 'in', cid: inn?.cid ?? null, sig });
+    if (enter && (!out || enter.s < out.s)) list.push({ s: enter.s, kind: 'enter', cid: enter.cid, sig });
     list.push({ s: out ? out.s : Math.max(sig.cross, sig.s) + CLEAR, kind: 'out', cid: out?.cid ?? null, sig });
   }
 
@@ -149,6 +156,7 @@ export class CityJunctions {
 
   // the tram is on another route: where its pantographs were is forgotten (its calls stay the controllers')
   forget(who) {
+    for (const c of this.ctl.values()) if (c.J.sect.size) c.J.gone(who);
     (typeof who === 'object' ? this.objs : this.seen).delete(who);
   }
 
@@ -169,11 +177,11 @@ export class CityJunctions {
       for (const x of b.points) {
         if (x.s > (p0 ?? p)) break;
         const key = `${x.sig.ctl}|${x.sig.g}`;
-        if (x.kind === 'in') open.set(key, x); else open.delete(key);
+        if (x.kind === 'in') open.set(key, [x]); else if (x.kind === 'enter') open.get(key)?.push(x); else open.delete(key);
       }
-      for (const x of open.values()) {
-        const c = this.ctl.get(x.sig.ctl);
-        if (c && (p0 === null || c.born > mem.epoch)) this._pulse(c, x, who, ready);
+      for (const xs of open.values()) {
+        const c = this.ctl.get(xs[0].sig.ctl);
+        if (c && (p0 === null || c.born > mem.epoch)) for (const x of xs) this._pulse(c, x, who, ready);
       }
       if (p0 === null) return;
     }
@@ -272,8 +280,10 @@ export class CityJunctions {
     const c = this.ctl.get(sig.ctl);
     if (!c) return `${sig.ctl}: not run`;
     const J = c.J, st = J.stages[J.stage];
+    const other = J.sect.get(sig.g);
     return `${sig.ctl} stage ${J.stage + 1}/${J.stages.length}${J.next !== null ? `→${J.next + 1}` : ''} [${st.groups.map((id) => (id === sig.g ? 'this' : J.byId.get(id).kind)).join(' ')}], ` +
-      `${this.aspect(sig)}${J.waiting(sig.g) ? `, ${J.waiting(sig.g)} called` : ''}`;
+      `${this.aspect(sig)}${J.waiting(sig.g) ? `, ${J.waiting(sig.g)} called` : ''}` +
+      (other === undefined ? '' : `, shared section: ${J.inside.get(sig.g).length} collectors in from here, ${J.inside.get(other).length} from the other end`);
   }
 }
 

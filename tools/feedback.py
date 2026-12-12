@@ -469,6 +469,12 @@ def machine(n):
     """A short name of the machine: the GPU where the note has it, else the browser's platform."""
     m = n.get("machine") or {}
     if m.get("gpu"):
+        # (Firefox names a class of GPUs, "Intel(R) HD Graphics, or similar": two machines of one class are told apart
+        # by their cores and screen, #705: a 20-core laptop's 43 fps stood in the N100's rows)
+        if m["gpu"].endswith("or similar") and (m.get("cores") or m.get("screen")):
+            # (the screen's longer side first: a phone turned is the same phone)
+            scr = "x".join(sorted((m.get("screen") or "?").split("x"), key=lambda v: -int(v) if v.isdigit() else 0))
+            return f"{m['gpu'].removesuffix(', or similar')} ~ {m.get('cores') or '?'} cores {scr}"
         return m["gpu"]
     ua = n.get("ua") or ""
     for k in ("Android", "iPhone", "iPad", "Windows", "Mac OS", "Linux"):
@@ -499,7 +505,8 @@ def perf_table(got):
     column took fps from one run and the slow frames from another, #350). got is newest first, as notes() gives.
     CPU ms is the page's own time a frame (src/perf.js): against 1000 / fps it says what a smaller picture can gain.
     draw ms is a frame's draw waited for, and half / full the frames a second of a performance test's windows at half
-    the resolution and of the full-resolution windows between them (src/perfTest.js, PT_WAIT and PT_WIN)."""
+    the resolution and of the full-resolution windows between them (src/perfTest.js, PT_WAIT and PT_WIN). A run that
+    names its frame's parts (src/perf.js FrameParts, #1225) gets a line under its row: parts(p)."""
     rows = {}
     for _, n in got:
         p = n.get("perftest") if n.get("kind") == "perftest" else n.get("perf") if n.get("kind") == "perf" else None
@@ -517,7 +524,20 @@ def perf_table(got):
         out.append(f"{m[:48]:48} {b:8} {k:12} {v:8} {len(ps):>4} {p['fps']:>6} {pct(p, '20'):>7} {pct(p, '33'):>7} "
                    f"{cpu if cpu is not None else '-':>7} {wait if wait is not None else '-':>7} {halves:>11} "
                    f"{gpu if gpu is not None else '-':>7}  {x}".rstrip())
+        if p.get("parts"):
+            out.append(f"{'':4}{parts(p)}")
     return out
+
+
+def parts(p, most=10):
+    """A run's named parts of a frame, the costliest first: "game 4.1 (p90 6.2) · draw 3.3 (5.0) · … · other 0.4" (ms a
+    frame, over every counted frame; src/perf.js PerfLog.partsSummary)."""
+    got = p.get("parts") or {}
+    named = [(k, v) for k, v in got.items() if k != "other"][:most]
+    out = [f"{k} {v.get('ms')} ({v.get('p90')})" for k, v in named]
+    if "other" in got:
+        out.append(f"other {got['other'].get('ms')}")
+    return "parts ms (p90): " + " · ".join(out)
 
 
 def main(argv=None):

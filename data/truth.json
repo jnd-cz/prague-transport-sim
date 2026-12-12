@@ -13357,133 +13357,573 @@
   "note": "The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame (tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire.",
   "poles": [
    {
-    "id": "bridge@-743576,-1043654",
-    "x": -829.63,
-    "y": -569.19,
+    "id": "bridge@-738816,-1042534",
+    "x": 3953.04,
+    "y": 474.51,
     "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)"
-   },
-   {
-    "id": "bridge@-743576,-1043654",
-    "x": -828.76,
-    "y": -556.18,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)"
-   },
-   {
-    "id": "bridge@-743576,-1043654",
-    "x": -783.47,
-    "y": -573.36,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)"
-   },
-   {
-    "id": "bridge@-743576,-1043654",
-    "x": -782.83,
-    "y": -560.44,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)"
-   },
-   {
-    "id": "bridge@-743576,-1043654",
-    "x": -741.64,
-    "y": -577.81,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)"
-   },
-   {
-    "id": "bridge@-743576,-1043654",
-    "x": -740.33,
-    "y": -563.88,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)"
-   },
-   {
-    "id": "bridge@-743576,-1043654",
-    "x": -717.63,
-    "y": -581.15,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970765036 (#1174)",
     "on": "archive"
    },
    {
-    "id": "bridge@-743576,-1043654",
-    "x": -716.44,
-    "y": -565.37,
+    "id": "bridge@-738816,-1042534",
+    "x": 3954.19,
+    "y": 413.19,
     "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)",
-    "on": "archive"
-   },
-   {
-    "id": "bridge@-743576,-1043654",
-    "x": -705.72,
-    "y": -584.61,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)"
-   },
-   {
-    "id": "bridge@-743576,-1043654",
-    "x": -703.99,
-    "y": -564.05,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895501225 (#1174)"
-   },
-   {
-    "id": "bridge@-743716,-1044494",
-    "x": -955.43,
-    "y": -1503.86,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895587890 (#1174)"
-   },
-   {
-    "id": "bridge@-743716,-1044494",
-    "x": -954.91,
-    "y": -1517.55,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895587890 (#1174)"
-   },
-   {
-    "id": "bridge@-743716,-1044494",
-    "x": -922.42,
-    "y": -1503.2,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895587890 (#1174)"
-   },
-   {
-    "id": "bridge@-743716,-1044494",
-    "x": -922.03,
-    "y": -1517.14,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895587890 (#1174)"
-   },
-   {
-    "id": "bridge@-743716,-1044494",
-    "x": -887.62,
-    "y": -1502.98,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895587890 (#1174)"
-   },
-   {
-    "id": "bridge@-743716,-1044494",
-    "x": -887.29,
-    "y": -1516.63,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895587890 (#1174)"
-   },
-   {
-    "id": "bridge@-743716,-1044494",
-    "x": -851.3,
-    "y": -1502.65,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895587890 (#1174)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970765036 (#1174)",
     "on": "lamp"
    },
    {
-    "id": "bridge@-743716,-1044494",
-    "x": -851.1,
-    "y": -1516.08,
+    "id": "bridge@-738816,-1042534",
+    "x": 3955.84,
+    "y": 454.1,
     "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796895587890 (#1174)"
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970765036 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-738816,-1042534",
+    "x": 3955.95,
+    "y": 433.66,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970765036 (#1174)",
+    "on": "archive"
+   },
+   {
+    "id": "bridge@-738816,-1042534",
+    "x": 3960.55,
+    "y": 497.14,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970765036 (#1174)",
+    "on": "archive"
+   },
+   {
+    "id": "bridge@-738816,-1042534",
+    "x": 3964.2,
+    "y": 476.28,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970765036 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-738816,-1042534",
+    "x": 3966.64,
+    "y": 454.71,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970765036 (#1174)",
+    "on": "archive"
+   },
+   {
+    "id": "bridge@-738816,-1042534",
+    "x": 3966.91,
+    "y": 433.11,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970765036 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-738956,-1042254",
+    "x": 3852.3,
+    "y": 814.73,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970999227 (#1174)",
+    "on": "archive"
+   },
+   {
+    "id": "bridge@-738956,-1042254",
+    "x": 3853.28,
+    "y": 793.08,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970999227 (#1174)"
+   },
+   {
+    "id": "bridge@-738956,-1042254",
+    "x": 3855.86,
+    "y": 774.5,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970999227 (#1174)"
+   },
+   {
+    "id": "bridge@-738956,-1042254",
+    "x": 3860.11,
+    "y": 753.17,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970999227 (#1174)"
+   },
+   {
+    "id": "bridge@-738956,-1042254",
+    "x": 3863.66,
+    "y": 814.94,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970999227 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-738956,-1042254",
+    "x": 3864.71,
+    "y": 794.17,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970999227 (#1174)",
+    "on": "archive"
+   },
+   {
+    "id": "bridge@-738956,-1042254",
+    "x": 3866.34,
+    "y": 732.01,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970999227 (#1174)"
+   },
+   {
+    "id": "bridge@-738956,-1042254",
+    "x": 3866.71,
+    "y": 776.72,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970999227 (#1174)"
+   },
+   {
+    "id": "bridge@-738956,-1042254",
+    "x": 3870.8,
+    "y": 756.08,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970999227 (#1174)"
+   },
+   {
+    "id": "bridge@-738956,-1042254",
+    "x": 3874.38,
+    "y": 711.74,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970999227 (#1174)"
+   },
+   {
+    "id": "bridge@-738956,-1042254",
+    "x": 3876.45,
+    "y": 736.03,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970999227 (#1174)"
+   },
+   {
+    "id": "bridge@-738956,-1042254",
+    "x": 3883.93,
+    "y": 716.23,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970999227 (#1174)",
+    "on": "archive"
+   },
+   {
+    "id": "bridge@-738956,-1042254",
+    "x": 3893.37,
+    "y": 696.91,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970999227 (#1174)",
+    "on": "archive"
+   },
+   {
+    "id": "bridge@-742316,-1042394",
+    "x": 493.51,
+    "y": 671.64,
+    "how": "confirmed as marked (dtmpoints:lamp)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970947701 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-742316,-1042394",
+    "x": 494.4,
+    "y": 609.24,
+    "how": "confirmed as marked (dtmpoints:lamp)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970947701 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-742316,-1042394",
+    "x": 495.79,
+    "y": 561.64,
+    "how": "confirmed as marked (dtmpoints:lamp)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970947701 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-742316,-1042394",
+    "x": 518.38,
+    "y": 670.93,
+    "how": "confirmed as marked (dtmpoints:lamp)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970947701 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-742316,-1042394",
+    "x": 519.39,
+    "y": 561.92,
+    "how": "confirmed as marked (dtmpoints:lamp)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970947701 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-742316,-1042394",
+    "x": 519.41,
+    "y": 606.74,
+    "how": "confirmed as marked (dtmpoints:lamp)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970947701 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-743016,-1042394",
+    "x": -232.04,
+    "y": 699.07,
+    "how": "confirmed as marked (dtmpoints:lamp)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970960186 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-743016,-1042394",
+    "x": -224.16,
+    "y": 669.6,
+    "how": "confirmed as marked (dtmpoints:lamp)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970960186 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-743016,-1042394",
+    "x": -216.63,
+    "y": 641.45,
+    "how": "confirmed as marked (dtmpoints:lamp)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970960186 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-743016,-1042394",
+    "x": -212.55,
+    "y": 672.73,
+    "how": "confirmed as marked (dtmpoints:lamp)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970960186 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-743016,-1042394",
+    "x": -209.48,
+    "y": 614.69,
+    "how": "confirmed as marked (dtmpoints:lamp)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970960186 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-743016,-1042394",
+    "x": -205.05,
+    "y": 644.61,
+    "how": "confirmed as marked (dtmpoints:lamp)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970960186 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-743016,-1042394",
+    "x": -202.86,
+    "y": 590.08,
+    "how": "confirmed as marked (dtmpoints:lamp)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970960186 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-743016,-1042394",
+    "x": -199.13,
+    "y": 563.25,
+    "how": "confirmed as marked (rule:placement)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970960186 (#1174)"
+   },
+   {
+    "id": "bridge@-743016,-1042394",
+    "x": -197.89,
+    "y": 617.81,
+    "how": "confirmed as marked (dtmpoints:lamp)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970960186 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-743016,-1042394",
+    "x": -191.31,
+    "y": 593.19,
+    "how": "confirmed as marked (dtmpoints:lamp)",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970960186 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-743576,-1043654",
+    "x": -740.81,
+    "y": -564.12,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970864708 (#1174)"
+   },
+   {
+    "id": "bridge@-743576,-1043654",
+    "x": -716.34,
+    "y": -565.13,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970864708 (#1174)",
+    "on": "archive"
+   },
+   {
+    "id": "bridge@-743716,-1043514",
+    "x": -984.41,
+    "y": -554.98,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796971035976 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1043514",
+    "x": -983.36,
+    "y": -540.78,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796971035976 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1043514",
+    "x": -948.73,
+    "y": -558.72,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796971035976 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1043514",
+    "x": -947.44,
+    "y": -543.99,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796971035976 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1043514",
+    "x": -913.2,
+    "y": -562.41,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796971035976 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1043514",
+    "x": -912.06,
+    "y": -547.43,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796971035976 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1043514",
+    "x": -869.47,
+    "y": -566.28,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796971035976 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1043514",
+    "x": -869.36,
+    "y": -551.75,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796971035976 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -957.34,
+    "y": -1504.64,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970910962 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -957.0,
+    "y": -1518.12,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970910962 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -921.83,
+    "y": -1504.21,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970910962 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -921.17,
+    "y": -1517.66,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970910962 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -887.34,
+    "y": -1503.57,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970910962 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -850.96,
+    "y": -1503.07,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970910962 (#1174)",
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-744836,-1048134",
+    "x": -2085.41,
+    "y": -5170.07,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970661127 (#1174)"
+   },
+   {
+    "id": "bridge@-744836,-1048134",
+    "x": -2076.33,
+    "y": -5177.66,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970661127 (#1174)"
+   },
+   {
+    "id": "bridge@-744836,-1048134",
+    "x": -2055.46,
+    "y": -5132.05,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970661127 (#1174)"
+   },
+   {
+    "id": "bridge@-744836,-1048134",
+    "x": -2045.91,
+    "y": -5138.9,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970661127 (#1174)"
+   },
+   {
+    "id": "bridge@-744836,-1048134",
+    "x": -2029.25,
+    "y": -5093.41,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970661127 (#1174)"
+   },
+   {
+    "id": "bridge@-744836,-1048134",
+    "x": -2019.49,
+    "y": -5099.49,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970661127 (#1174)"
+   },
+   {
+    "id": "bridge@-744836,-1048134",
+    "x": -2005.76,
+    "y": -5051.3,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970661127 (#1174)"
+   },
+   {
+    "id": "bridge@-744836,-1048134",
+    "x": -1995.46,
+    "y": -5056.59,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970661127 (#1174)"
+   },
+   {
+    "id": "bridge@-744976,-1048274",
+    "x": -2226.65,
+    "y": -5291.76,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970683966 (#1174)"
+   },
+   {
+    "id": "bridge@-744976,-1048274",
+    "x": -2220.09,
+    "y": -5301.51,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970683966 (#1174)"
+   },
+   {
+    "id": "bridge@-744976,-1048274",
+    "x": -2190.77,
+    "y": -5267.73,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970683966 (#1174)"
+   },
+   {
+    "id": "bridge@-744976,-1048274",
+    "x": -2183.37,
+    "y": -5276.85,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970683966 (#1174)"
+   },
+   {
+    "id": "bridge@-744976,-1048274",
+    "x": -2153.25,
+    "y": -5238.31,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970683966 (#1174)"
+   },
+   {
+    "id": "bridge@-744976,-1048274",
+    "x": -2145.45,
+    "y": -5246.67,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970683966 (#1174)"
+   },
+   {
+    "id": "bridge@-744976,-1048274",
+    "x": -2117.94,
+    "y": -5205.63,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970683966 (#1174)"
+   },
+   {
+    "id": "bridge@-744976,-1048274",
+    "x": -2109.68,
+    "y": -5213.63,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970683966 (#1174)"
+   },
+   {
+    "id": "bridge@-745256,-1048414",
+    "x": -2516.58,
+    "y": -5396.69,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970708916 (#1174)"
+   },
+   {
+    "id": "bridge@-745256,-1048414",
+    "x": -2514.63,
+    "y": -5408.06,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970708916 (#1174)"
+   },
+   {
+    "id": "bridge@-745256,-1048414",
+    "x": -2473.95,
+    "y": -5389.43,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970708916 (#1174)"
+   },
+   {
+    "id": "bridge@-745256,-1048414",
+    "x": -2471.29,
+    "y": -5400.55,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970708916 (#1174)"
+   },
+   {
+    "id": "bridge@-745256,-1048414",
+    "x": -2429.05,
+    "y": -5378.71,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970708916 (#1174)"
+   },
+   {
+    "id": "bridge@-745256,-1048414",
+    "x": -2425.86,
+    "y": -5389.74,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970708916 (#1174)"
+   },
+   {
+    "id": "bridge@-745256,-1048414",
+    "x": -2386.59,
+    "y": -5366.75,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970708916 (#1174)"
+   },
+   {
+    "id": "bridge@-745256,-1048414",
+    "x": -2382.65,
+    "y": -5376.62,
+    "how": "placed on the map",
+    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1796970708916 (#1174)"
    },
    {
     "id": "poles@-735036,-1045754",

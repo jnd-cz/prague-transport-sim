@@ -161,6 +161,20 @@ def merge(routes=True):
     return scene(heads, track, straight(), rs if routes else ())
 
 
+def interlaced():
+    """Two tracks along x, 3 m apart, that run 0.4 m apart from x -30 to 30 (an interlaced track): eastbound edge 0 with
+    its head tE 20 m before the tracks close up, westbound edge 1 with tW as far before its end and a second head tW2
+    just past the section on its way. One controller for tE and tW2, another for tW, as two junctions' heads come."""
+    track = straight((0, 1, [(-200, 1.5), (-40, 1.5), (-30, 0.2), (30, 0.2), (40, 1.5), (200, 1.5)]),
+                     (2, 3, [(200, -1.5), (40, -1.5), (30, -0.2), (-30, -0.2), (-40, -1.5), (-200, -1.5)]))
+    heads = [head("tram", "tE", [0, 140000, 1], [[0, 1]]), head("tram", "tW", [1, 140000, 1], [[1, 1]]) | {"ctl": "jfar"},
+             head("tram", "tW2", [1, 242000, 1], [[1, 1]])]
+    L = track.length(0)
+    routes = [{"edges": [[0, 1, 0.0, L]], "stops": []}, {"edges": [[1, 1, 0.0, L]], "stops": []}]
+    secs = jn.sections_of(track, routes, heads, log=lambda *a: None)
+    return jn.record("jtest", heads, track, straight(), lambda h: None, routes, secs), secs
+
+
 def pairs(rec):
     return {frozenset(c[:2]) for c in rec["conflicts"]}
 
@@ -222,6 +236,39 @@ class Paths(unittest.TestCase):
         self.assertGreaterEqual(out["at"][1] / 1000 + 10, jn.OUT_MIN)
         self.assertEqual(len(rec["contacts"]), 3)
         self.assertNotIn("contacts", merge(routes=False))
+
+
+    def test_a_shared_section(self):
+        rec, secs = interlaced()
+        self.assertEqual(len(secs), 1)
+        sec = rec["sections"][0]
+        self.assertEqual(sec["groups"], ["tE", "tW"])
+        self.assertEqual(rec["of"], ["jfar", "jtest"])
+        # (the tracks close up over 10 m from x -40: under SHARE apart about 1.5 m in, 20 m and that past each head;
+        # the section about 77 m)
+        for k in (0, 1):
+            self.assertAlmostEqual(sec["enter"][k], 21.6, delta=1.5)
+            self.assertAlmostEqual(sec["leave"][k] - sec["enter"][k], 77, delta=3)
+        # (tW2, 102 m past tW on its way, within WITH_PAST of the section's far end: a tram held there stands in it)
+        self.assertEqual(sec["with"], [[], [["tW2", 102.0]]])
+        cs = {(c["kind"], tuple(c["groups"])): c["at"] for c in rec["contacts"]}
+        self.assertEqual(cs[("enter", ("tE",))], [0, round((140 + jn.ENTER_PAST) * 1000), 1])
+        self.assertAlmostEqual(cs[("out", ("tE",))][1] / 1000, 140 + sec["leave"][0] + jn.OUT_PAST, delta=0.1)
+        # (two tracks that only cross, or run side by side 3 m apart, share nothing)
+        x = straight((0, 1, [(-100, 0), (100, 0)]), (2, 3, [(100, 30), (-100, -30)]), (4, 5, [(100, 3), (-100, 3)]))
+        rs = [{"edges": [[k, 1, 0.0, x.length(k)]]} for k in range(3)]
+        self.assertEqual(jn.shared_sections(x, rs), [])
+
+    @unittest.skipUnless((ROOT / "data" / "city.heads.json").exists() and (ROOT / "data" / "city.roads.json").exists(),
+                         "no data/city.heads.json or city.roads.json (tools/street_graph.py, tools/city_heads.py)")
+    def test_malostranske_namesti_s_shared_track(self):
+        g, R, H, RT, track, roads, junction_nodes = jn.load()
+        said = []
+        secs = jn.sections_of(track, RT["routes"], H["heads"], log=said.append)
+        # (Letenská's interlaced track: the one section with a head before each end, #1218; its heads are OSM's)
+        self.assertEqual([s["heads"] for s in secs], [["5320970452@639-", "4763715025@645+"]], said)
+        self.assertTrue(60 < secs[0]["length"] < 90, secs[0])
+        self.assertEqual([[w[0] for w in ws] for ws in secs[0]["with"]], [["4763711119@639-"], []])
 
 
 class Controller(unittest.TestCase):
@@ -383,6 +430,34 @@ class Controller(unittest.TestCase):
         self.assertEqual(r["probes"][0], {"tS": 1, "tE": 1})
         self.assertEqual(r["pulsed"][-1], [out, g[1]])
         self.assertEqual(r["probes"][1], {"tS": 0, "tE": 0})
+
+    def test_a_shared_section_is_one_way_at_a_time(self):
+        rec, _ = interlaced()
+        cid = {(c["kind"], c["groups"][0]): c["id"] for c in rec["contacts"]}
+        # (nobody about: neither entry goes, the head past the section rests at go)
+        r = self.run_plan(rec, t=120)
+        self.safe(r)
+        self.assertEqual(r["aspects"]["tE"], ["stop"])
+        self.assertEqual(r["aspects"]["tW"], ["stop"])
+        self.assertIn("go", r["aspects"]["tW2"])
+        # (an eastbound T3 checks in at 50 s and is given its go; a westbound one checks in 2 s after that)
+        base = [{"t": 50, "c": cid[("in", "tE")]}]
+        r = self.run_plan(rec, t=200, pulses=base, leaves=[])
+        gE = next(t for t in r["goes"]["tE"] if t >= 50)
+        self.assertLess(gE - 50, 12)
+        # (it enters 4 s into its go and is out 30 s after that: the westbound's go comes only then, at once, though its
+        # stage came long before; the eastbound's go ended behind it)
+        plan = base + [{"t": gE + 2, "c": cid[("in", "tW")]}, {"t": gE + 4, "c": cid[("enter", "tE")]},
+                       {"t": gE + 34, "c": cid[("out", "tE")]}]
+        r = self.run_plan(rec, t=300, pulses=plan, leaves=[])
+        self.assertEqual(r["overlap"][:5], [])
+        gW = next(t for t in r["goes"]["tW"] if t >= gE)
+        self.assertGreaterEqual(gW, gE + 34)
+        self.assertLess(gW, gE + 36)
+        self.assertEqual([t for t in r["goes"]["tE"] if t > gE], [], "the eastbound's go came again with nobody calling")
+        # (without the check-out the westbound waits: till the count is forgotten, 240 s)
+        r = self.run_plan(rec, t=200, pulses=plan[:-1], leaves=[])
+        self.assertEqual([t for t in r["goes"].get("tW", []) if t >= gE], [])
 
     def test_a_crossing_alone_rests_on_the_trams(self):
         rec = crossing_alone()

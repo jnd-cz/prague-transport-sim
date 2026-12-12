@@ -630,6 +630,10 @@ come from it; `tools/feedback.py --perf` shows each):
   `cpuDraw`), in a shift's summary and a test's result: its scripts from the frame's start to its end. An interval
   near it is the processor's and no smaller picture shortens it. The reference stretch here (Arc A770, 1280 x
   720, 2026-11-27): 6.2 ms in Chromium (steps 0.8, draws' calls 4.4), 10.6 ms in Playwright's Firefox (1.4, 7.2).
+- **The frame's named parts** (`parts`, #1225; the line game's frame so far, the city's page after #1202): the
+  same time cut by what the frame loop did (the game's steps, the traffic's, the tiles' tick, the scene's matrices,
+  the draw, the mirror …), each part's mean a frame, its 90th percentile and its longest, and `other`, what no
+  part holds. `feedback.py --perf` prints them under a run's row; `src/main.js` names the parts.
 - **A draw waited for** (`drawWaitMs`, a test's 3 s after its minute): each frame reads a pixel back, which
   returns once the GPU has drawn the frame; the time from the draw's first call to that. It holds the draws'
   calls, so it is the upper bound of the GPU's time, and follows it: in Chromium here the timer's 2.2, 5.5 and
@@ -639,6 +643,31 @@ come from it; `tools/feedback.py --perf` shows each):
   of route. Equal rates say the pixels are not the limit: Playwright's Firefox here ran the minute at 45.1 frames
   a second and the windows at 39.9 (640 x 360) and 39.8 (1280 x 720). A display's rate caps both: a machine
   already at it shows nothing here.
+
+**On the city's page** (`?line=city`, which has no performance test of its own yet): `tools/cityframe.py`
+(`tools/bench/cityframe.js`; through `tools/heavy.py --expect 8m`) measures a free ride standing at a platform among
+the timetable's trams and a run driven by the autopilot from its first stop, vsync off, and splits the page's own
+time a frame into its parts: the simulation's steps (ours, the timetable's trams, the junctions), the trams' poses,
+the tiles' ticks, the scene's matrices, the main draw, the mirror's; with the slowest frames and what they spent.
+`--cpu 1,4` slows the page's processor (Chromium's throttle): a slowed page runs more steps of the simulation in a
+frame, as a weak machine does, so the steps' share grows with it. The throttle's rate is nominal: at 4 the draws'
+calls take 9 to 12 times as long here (the line game's reference minute: 4.5 → 41.2 ms a frame), where the N100's
+took 4 to 6 times this PC's, so rate 4 is a machine weaker than the N100 and the numbers compare a change, not a
+machine. Arc A770 PC, 1280 x 720, 2026-12-11, at rate 4, two runs each of main (52d77f83) and #705's branch back
+to back:
+
+| | free ride at Palackého náměstí, 8:00 (27 trams near) | run, line 17 from its first stop (8 near) |
+|---|---|---|
+| own time a frame | 46.1-54.0 → 39.6-40.2 ms | 10.9-13.6 → 7.2-7.6 ms |
+| of it the timetable's trams' step | 28.1-34.0 → 25.7-26.7 | 1.1-1.4 → 0.7 |
+| the main draw | 8.0-8.9 → 5.2 | 4.7-5.6 → 2.7-2.8 |
+| the mirror's draw | 3.6-4.0 → 2.1 | 2.1-2.8 → 1.3 |
+| draw calls | 380 → 294 | 252 → 197 |
+
+The branch's two changes: a built-in set's small parts go by their size on screen (`src/t3simple.js` `detailSimple`:
+of the 27 trams' 594 meshes 142 stay shown), and the mirror draws in every other frame where the frames come
+slower than its 30 Hz (`src/mirror.js`). What is left is the trams' step (`src/cityTrams.js`): its right-of-way look,
+four times a second, takes about 26 ms at full speed with 27 trams near, 73 % of the step.
 
 ### What the fragments cost
 
@@ -1133,6 +1162,15 @@ pace (300 points on a run). The second tram at a stop serves it from behind the 
 drives in. `python -P -E tools/test_city_signals.py` holds the module and a run among the day's trams;
 `tools/bench/city_signals.py` drives a run over each line game's route and counts the heads met at stop, the seconds
 held, the heads passed at stop and the trams one inside another.
+
+**A track two directions share** (#1218): Letenská's interlaced track at Malostranské náměstí is a `sections` entry
+of that junction's record in `data/city.junctions.json`; `src/junction.js` gives an entry head its go on demand, only
+while no collector of the other way is between its `enter` contact and its check-out, ends it behind the last tram
+that called, and holds the stage for a tram in the section that still has the junction's head before it. The line
+game keeps its own block (`src/game.js` `_initGauntlets`) and reads the record without the section.
+`python -P -E tools/bench/shared_section.py` runs the day's trams round it for hours without drawing, with the
+controller and without (the trams' right of way alone): the trams through each way, the seconds they fall behind, the
+queue, what they waited for at the entry head, and the seconds trams of both ways were in the section together.
 
 **The street panorama** (#1107): a card's `Panorama` button shows Mapy.com's panorama at the place in a frame beside the
 map, moved with the card chosen. It is a page of its own (`pano.html`, `src/pano.js`), so that Mapy.com's script

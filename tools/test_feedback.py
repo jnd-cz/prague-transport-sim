@@ -119,9 +119,15 @@ class NoteTest(unittest.TestCase):
                ("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-2"), "perftest": {**run(50, 9, 3), "line": "9", "cpuMs": 7.4,
                                        "drawWaitMs": 10.5, "half": {"fps": 39.9, "full": {"fps": 39.8}}}}),
                ("alpha", {"kind": "perf", "ua": "Mozilla/5.0 (Android 17; Mobile) Firefox/159.0", "line": "22", "perf": run(31, 40, 12)}),
-               ("alpha", {"kind": "driving", "machine": arc, "perf": run(60, 0, 0)})]  # (a note's log is not a run)
+               ("alpha", {"kind": "driving", "machine": arc, "perf": run(60, 0, 0)}),  # (a note's log is not a run)
+               # (Firefox names a class of GPUs: two machines of one class are two rows, by their cores and screen;
+               # a phone turned is one, #705)
+               *[("alpha", {"kind": "perftest", "machine": {"gpu": "Intel(R) HD Graphics, or similar", "cores": c, "screen": s}, "ua": ff,
+                            "version": v("alpha-6"), "perftest": ref(f, 1, 0)}) for c, s, f in ((4, "1920x1200", 17), (20, "2027x1267", 43))],
+               *[("alpha", {"kind": "perftest", "machine": {"gpu": "Adreno (TM) 650, or similar", "cores": 8, "screen": s}, "ua": ff,
+                            "version": v("alpha-6"), "perftest": ref(40, 1, 0)}) for s in ("384x832", "832x384")]]
         rows = feedback.perf_table(got)
-        self.assertEqual(len(rows), 7, "\n".join(rows))
+        self.assertEqual(len(rows), 10, "\n".join(rows))
         def row(pattern):
             hits = [r for r in rows[1:] if re.search(pattern, r)]
             self.assertEqual(len(hits), 1, pattern + "\n" + "\n".join(rows))
@@ -131,7 +137,15 @@ class NoteTest(unittest.TestCase):
         row(r"^Intel Arc A770\s+Chrome\s+reference\s+alpha-2\s+1\s+58\s+1%\s+0%\s+-\s+-\s+-\s+-$")
         row(r"^Intel Arc A770\s+Chrome\s+reference\s+alpha-2\s+1\s+60\s+0.5%\s+0%\s+-\s+-\s+-\s+-\s+nolog$")
         row(r"^Intel Arc A770\s+Firefox\s+perftest 9\s+alpha-2\s+1\s+50\s+9%\s+3%\s+7.4\s+10.5\s+39.9 / 39.8\s+-$")  # (the timer-free measures, where the run has them)
+        row(r"^Intel\(R\) HD Graphics ~ 4 cores 1920x1200\s+Firefox\s+reference\s+alpha-6\s+1\s+17\s")
+        row(r"^Intel\(R\) HD Graphics ~ 20 cores 2027x1267\s+Firefox\s+reference\s+alpha-6\s+1\s+43\s")
+        row(r"^Adreno \(TM\) 650 ~ 8 cores 832x384\s+Firefox\s+reference\s+alpha-6\s+2\s+40\s")
         row(r"^Android\s+Firefox\s+perf 22\s+\?\s+1\s+31\s+40%\s+12%\s+-\s+-\s+-\s+-$")
+        # (a run that names its frame's parts gets them on a line under its row, the costliest first, #1225)
+        named = {**ref(20, 9, 3), "parts": {"game": {"ms": 9.1, "p90": 12.4, "max": 40}, "draw": {"ms": 6.2, "p90": 8, "max": 30},
+                                           "other": {"ms": 0.4}}}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": named})])
+        self.assertEqual(rows[2], "    parts ms (p90): game 9.1 (12.4) · draw 6.2 (8) · other 0.4", "\n".join(rows))
 
 
 def note(n, kind="driving", text="a bump", **more):
