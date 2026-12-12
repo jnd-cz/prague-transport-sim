@@ -40,7 +40,11 @@ RUN = """async (line) => {
   const graphFile = window.__graphFile ||= await (await fetch('/data/city.graph.json')).json();
   const graph = window.__graph ||= new TrackGraph(graphFile);
   // how far the graph draws a node from DI's (a switch's node moved back to where its branch leaves, #1220): a line
-  // file's switch is at DI's node, the graph's as drawn, so the two may lie this far apart besides their rounding
+  // file's switch is at DI's node, the graph's as drawn, so the two may lie this far apart besides their rounding.
+  // A line file's `alt` is read on the line build's own fit of the other leg (build_line: Drawn over its route's
+  // edges and legs), the graph's on the city's fit, which slides a switch and refits its branch in steps of 0.5 m
+  // (track_curve SLIDE_STEP): line 17's switch at s 19981.6, by Výstaviště's crossing, 0.54 m apart along the leg.
+  const ALT_FIT = 0.5;
   const moved = (n) => { const N = graphFile.nodes; return N.di ? Math.hypot(N.xy[2 * n] - N.di[2 * n], N.xy[2 * n + 1] - N.di[2 * n + 1]) / 1000 : 0; };
   const rf = window.__routes ||= new RouteFile(await (await fetch('/data/city.routes.json')).json(), graph);
   const data = await (await fetch(`/data/line${line}.json`)).json();
@@ -96,7 +100,7 @@ RUN = """async (line) => {
     if (Math.abs(a.s - b.s) > 0.1) what.push(`s ${a.s}`);
     if (a.routeDiverging !== b.routeDiverging) what.push(`routeDiverging ${a.routeDiverging}`);
     if (a.routeSide !== b.routeSide) what.push(`routeSide ${a.routeSide}`);
-    if (Math.hypot(a.alt[0] - b.alt[0], a.alt[1] - b.alt[1]) > 0.2 + moved(a.node)) what.push(`alt ${a.alt}`);
+    if (Math.hypot(a.alt[0] - b.alt[0], a.alt[1] - b.alt[1]) > 0.2 + ALT_FIT + moved(a.node)) what.push(`alt ${a.alt}`);
     if ((a.frog ?? null) === null ? b.frog !== undefined : Math.abs(a.frog - (b.frog ?? -9)) > 0.5) what.push(`frog ${a.frog}`);
     if (what.length) fail(`facing switch at s ${b.s} (${JSON.stringify(b)}): ${what.join(', ')}`);
   }

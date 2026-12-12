@@ -407,11 +407,24 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   branches at one node (I. P. Pavlova, Palmovka): the node lies at the place furthest back and the other branch runs
   on along the through track to its own. A held direction is the track behind the end (its points held as samples
   of the curve), not a straight first metre: that pin made most of main's 44 places under 18 m. The graph's
-  `nodes.xy` is the node as drawn, `nodes.di` the network's place. On the network of 2026-12-11: ways turning over
-  1 degree at a node beyond their curve 154 -> 22 (`track_graph.pass_kinks`), over 5 degrees 25 -> 1; places under
-  18 m over 5 m 44 -> 5; DI's vertices over 3 cm from the track 2,857 -> 592 of 192,348; 237 switch points move,
-  172 of them under 1 m. The nodes still over 1 degree are cards (`tools/fork_review.py --city`,
-  `reports/review/track-forks-city.json`); a tip the maintainer places stays (`switchTips`, the network's `tip`).
+  `nodes.xy` is the node as drawn, `nodes.di` the network's place. Four more rules, each from places that stayed
+  bent (#1220): a join across a gap in DI's lines is fitted from node to node, not through the gap's own two points
+  (`di_network.Drawn`; Ohrada 2.3 degrees -> under 1); a track through a node up to 0.10 m beside its curve ends its
+  edges on the curve's nearest point (`OWN_NEAR`; Depo Hostivař's crossing 3.7 degrees -> none); a node of a
+  through track whose branches were all fitted before it, with free ends, is not held where they put it: the
+  through track is fitted without it, the node takes the curve's point and the branches are fitted again
+  (`refitted`, the report's `nodes_released`: 50; Kotlářka's corner 2 m beside its switch); and a node lying
+  0.05 m or more beside the parabola through its track's own two points either side is no point of that track
+  (`NODE_OFF`, `nodes_off_their_through_track`: 10; Žižkov). On the network of 2026-12-11: ways turning over
+  1 degree at a node beyond their curve 154 -> 21 at 16 nodes (`track_graph.pass_kinks`; the reading's noise is
+  about 1 degree: Výstaviště's crossing reads 1.2 on a smooth 28 m curve), over 2 degrees 56 -> 3 (Vozovna
+  Vokovice, Vozovna Střešovice, Olšanské hřbitovy: switches head to head, 2.1-2.2, kept; maintainer, #1226), over
+  5 degrees 25 -> 0; places under 18 m over 5 m, read only where the whole 5 m lies on a way, 30 -> 0; vertices
+  turning over 1.5 degrees beyond their neighbours 27 -> 10 (Chotkovy sady's and Kotorská's as on main); 221
+  switch points slid, 751 held tangent where they are, 14 left as DI has them. The nodes still over 1 degree are
+  cards (`tools/fork_review.py --city`, `reports/review/track-forks-city.json`); a tip the maintainer places stays
+  (`switchTips`, the network's `tip`). A line's file keeps DI's fork for its switches' `alt` and `s`, so a facing
+  switch's `alt` lies up to the node's move from the graph's (`tools/test_graph_route.py`).
 - **DI draws some switches as a section** (#204): both legs as records from the tip to a joint 4-5 m on, where
   the track and the branch go on (48 in the 16 districts, Dvorecký most's of 2026-10-07 among them). The legs are
   apart only beyond the joint, so the fork of record ends lies there; the tip is where both legs start. At

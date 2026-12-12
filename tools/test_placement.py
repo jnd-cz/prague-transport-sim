@@ -261,8 +261,8 @@ class GameAgrees(unittest.TestCase):
 class BuildAgrees(unittest.TestCase):
     """What the build places of the page's rules (tools/city_placement.py, #1057): the facing switches' contacts and
     speed switches (`switches`), the signals' way out, distant signals and the opposite track's crossing (`goDir`,
-    `distant`, `backCross`), are the game's own rules' on each line's own direction, within 1 m (src/game.js
-    switchDiffs, wayDiffs, on the city's lists: src/cityLists.js)."""
+    `distant`, `backCross`), are the game's own rules' on each line's own direction, within 1 m (a turn's end within
+    2 m, the step the rule looks in; src/game.js switchDiffs, wayDiffs, on the city's lists: src/cityLists.js)."""
 
     def test_no_line_differs(self):
         path = ROOT / 'data' / 'city.placement.json'
