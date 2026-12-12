@@ -36,7 +36,8 @@ until a review card answers (the maintainer); the log compares it with the recor
 
 The maintainer's review of the termini (#1161, 2026-12-09): a platform track's first waiting tram stands behind its
 platform (`stop` keeps the stop; its car clear of the switch before it; one tram's length behind a street stop with
-none), the queue pulling up onto it, `pull` m at most, where it runs out of room; a dead end (`stub`, Libuš) lets the
+none; at the stop where its trams arrive on its track too near the stop for one to wait behind the one at it, #1229),
+the queue pulling up onto it, `pull` m at most, where it runs out of room; a dead end (`stub`, Libuš) lets the
 last in leave first. `off` ({turn: {track index: {miss, alight?, board?}}}, spares): the place's other tracks a turn's
 trams may take where their own would hold them, another line's, the opposite loop's or one of none's, each with the
 timetable's platforms it misses and the stop or platform where its passengers get off (`alight`) and on (`board`)
@@ -594,13 +595,20 @@ def spares(place, routes, lengths, passes, oneway, lines, placed, plats):
     stops_on = collections.defaultdict(list)   # (edge -> [(offset, dir)]: the placement's stop points, OSM's platform heads)
     for q in placed.values():
         stops_on[q["point"][0]].append((q["point"][1], q["dir"]))
-    heads = {}
+    heads, every = {}, [[Point(x, y) for x, y in q["p"]] for qs in plats.values() for q in qs]
 
+    # (the platforms beside e, their points along it all within BESIDE m of it, not the edge city.platforms.json binds
+    # each to: one edge of an island's two, or none of its own, #1229: Nádraží Hostivař's inner track, 2.5 m beside one
+    # bound to an edge 28.5 m off, the platform its spare boarded at bound to it 32.8 m off before the batch of
+    # 2026-12-11; an area's outline is beside along its one side, Královka's by edge 308)
     def platform_heads(e, d):
         if (e, d) not in heads:
-            hs = []
-            for q in plats.get(e, ()):
-                ts = [lines[e].project(Point(x, y)) for x, y in q["p"]]
+            hs, n = [], lengths[e]
+            for pts in every:
+                ts = [lines[e].project(q) for q in pts]
+                along = [q for q, t in zip(pts, ts) if 0.5 < t < n - 0.5]
+                if not along or max(lines[e].distance(q) for q in along) > BESIDE:
+                    continue
                 hs.append(max(ts) if d > 0 else min(ts))
             heads[(e, d)] = hs
         return heads[(e, d)]
@@ -873,6 +881,14 @@ def build(root=ROOT, gtfs=None):
                                 if len(passes.get((e, 0 if d > 0 else 1), ())) != 1:
                                     lim = CLEAR + car if d > 0 else lengths[e] - CLEAR - car
                                     want = max(want, lim) if d > 0 else min(want, lim)
+                                # (where the trams arrive on the track itself, short of its stop, the room ends where they
+                                # arrive; where it holds no tram waiting behind the one at the stop, the first waits at the
+                                # stop: one behind its platform would stand where the next arrives, once the one before it
+                                # has pulled up to the stop, #1229: Ústřední dílny DP's 11 arrives 54.5 m short of its stop)
+                                if za[0] == e and za[1] == d and (tr[3] - za[3]) * d > 0:
+                                    room = min(room, abs(tr[3] - za[3]))
+                                    if room < 2 * car + QUEUE_GAP:
+                                        want = tr[3]
                                 if (tr[3] - want) * d >= MOVE_BACK:
                                     stop_at = tr[3]
                                     front = want
