@@ -299,6 +299,20 @@ class OneHead(unittest.TestCase):
         self.assertEqual(self.one([dict(r) for r in recs]), recs)
         self.assertEqual(self.one([dict(recs[1])]), [recs[1]])    # (one head past a switch: no other to be)
 
+    def test_where_a_stop_ends_at_the_fork_its_end_is_every_legs_stop_line(self):
+        # (Karlovo náměstí from Ječná: the turn's platform head 1.0 m past the fork, the straight one's at its junction
+        # 21.5 m past; the maintainer, 2026-12-12: "the end of stop for both directions")
+        plat = dict(self.rec(21, (2, 1.0), (2, 20.0), "left", 35), rule="platformHead")
+        (s,) = self.one([plat, self.rec(22, (1, 21.5), (1, 26.0), walks=16)])
+        self.assertEqual((s["id"], s["at"], s["rule"]), ("osm:node/21", [0, 500 - cp.STOP_END_BEFORE], "stopEnd"))
+        self.assertEqual(s["ways"], [{"leg": 1 * 2 + 0, "cross": [1, 26.0], "goDir": "straight"}])
+        # (past the reach a pair leaving the stop needs, and where the platform head stands further on, the stop is
+        # not at the fork: each stays)
+        recs = [dict(plat), self.rec(22, (1, cp.STOP_END_PAST + 1), (1, 40.0))]
+        self.assertEqual(self.one([dict(r) for r in recs]), recs)
+        recs = [dict(plat, at=[2, 3.0], s0=[2, 3.0]), self.rec(22, (1, 21.5), (1, 26.0))]
+        self.assertEqual(self.one([dict(r) for r in recs]), recs)
+
     def test_a_head_past_a_switch_joins_the_one_on_its_trunk(self):
         (s,) = self.one([self.rec(21, (0, 490.0), (1, 6.0)), self.rec(22, (2, 15.8), (2, 20.0), "left")])
         self.assertEqual((s["at"], s["rule"]), ([0, 490.0], "junctionEdge"))
