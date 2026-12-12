@@ -403,6 +403,15 @@ class ClearStop(unittest.TestCase):
         self.assertEqual(cp.clear_stop(self.straight, 585.0, self.net, mine, body=0.0), (585.0, True))
         self.assertEqual(cp.clear_stop(self.straight, 585.0, self.net, mine), (560 - cp.FOUL, True))
 
+    def test_a_stop_line_moved_back_onto_the_one_before_is_that_ones(self):
+        # (Lihovar: the far side's signalled zebra 30 m back to 8 m past the maintainer's head before the junction)
+        near = [{"s": 540.0, "placed": True}, {"s": 585.0, "rule": "junctionEdge"}]
+        cp.clear_signals(self.straight, near, self.net, self.passes)
+        self.assertEqual([(d["s"], d.get("drop"), d["rule"]) for d in near[1:]], [(585.0, True, "heldBefore")])
+        far = [{"s": 500.0, "placed": True}, {"s": 585.0, "rule": "junctionEdge"}]
+        cp.clear_signals(self.straight, far, self.net, self.passes)
+        self.assertEqual([(d["s"], d.get("drop")) for d in far[1:]], [(560 - cp.FOUL, None)])
+
     def test_only_a_track_crossing_the_walks_is_in_the_way(self):
         # (A: the walk; B: the other track of a double track 3 m beside it that turns across it at x 603; C: a track
         # merging into the walk at x 500 (Albertov, Bílá labuť, Náměstí Míru: "merging tracks need no stop line", the

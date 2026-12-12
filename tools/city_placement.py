@@ -619,20 +619,32 @@ def place_walk(w, hits, ins, tree, stops, places, plats, flags, approaches=(), p
 def clear_signals(w, placed, net, passes, cleared=None):
     """Every signal's stop line by the line's rules moved back clear of the tracks the walk crosses or joins
     (clear_stop), as the maintainer's placed heads' are (the maintainer, 2026-12-12, #1234, on the 36 places it moves:
-    "mostly good changes"). Not a platform's head: its stop line is the stop's end (platform_rule)."""
-    mine = None
-    for d in placed:
-        if d.get("drop") or d.get("placed") or d.get("rule") in ("platformHead", "platformHang"):
+    "mostly good changes"). Not a platform's head: its stop line is the stop's end (platform_rule). One that would
+    come back to within BODY m past the walk's stop line before it is that one's, dropped (`rule` heldBefore):
+    Lihovar's signalled zebra on the junction's far side, 30 m back to 8 m past the maintainer's head before the
+    junction ("is this the only stop line on the track in this direction?", 2026-12-13)."""
+    mine, prev = None, None
+    for d in sorted(placed, key=lambda d: d["s"]):
+        if d.get("drop"):
+            continue
+        if d.get("placed") or d.get("rule") in ("platformHead", "platformHang"):
+            prev = d["s"]
             continue
         if mine is None:
             mine = own_tracks(w, passes) | switched(w, passes)
         s1, ok = clear_stop(w, d["s"], net, mine)
+        if s1 < d["s"] and prev is not None and s1 - prev < BODY:
+            d["drop"], d["rule"] = True, "heldBefore"
+            if cleared is not None:
+                cleared.append((w.trips, "held"))
+            continue
         if s1 < d["s"]:
             if cleared is not None:
                 cleared.append((w.trips, round(d["s"] - s1, 1)))
             d["s"] = s1
         elif not ok and cleared is not None:
             cleared.append((w.trips, None))
+        prev = d["s"]
 
 
 def heading_on(w, s, span):
@@ -1819,10 +1831,11 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
             if s["id"] not in stop_found or w.trips > stop_found[s["id"]][0]:
                 stop_found[s["id"]] = (w.trips, wi, s, t)
     log(f"placed along the walks ({time.time() - t0:.0f} s)")
-    mv = sorted(m for t, m in cleared if t and m)
+    mv = sorted(m for t, m in cleared if t and isinstance(m, float))
     log(f"stop lines moved back clear of the tracks they cross or join (clear_signals): {len(mv)} on the routes' walks "
         f"(median {mv[len(mv) // 2] if mv else 0} m, over 10 m {sum(m > 10 for m in mv)}, most {mv[-1] if mv else 0} m), "
-        f"none clear within {CLEAR_BACK:.0f} m on {sum(1 for t, m in cleared if t and m is None)}")
+        f"none clear within {CLEAR_BACK:.0f} m on {sum(1 for t, m in cleared if t and m is None)}, held by the stop line "
+        f"before on {sum(1 for t, m in cleared if t and m == 'held')}")
     signals, n = merge_signals(walks, found, net)
     n_app = mark_approaches(signals, apps, net)
     moved = [v for a in apps for v in a["moved"] if v > 0]
