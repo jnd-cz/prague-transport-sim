@@ -36,7 +36,8 @@ until a review card answers (the maintainer); the log compares it with the recor
 
 The maintainer's review of the termini (#1161, 2026-12-09): a platform track's first waiting tram stands behind its
 platform (`stop` keeps the stop; its car clear of the switch before it; one tram's length behind a street stop with
-none), the queue pulling up onto it, `pull` m at most, where it runs out of room; a dead end (`stub`, Libuš) lets the
+none; at the stop where its trams arrive on its track too near the stop for one to wait behind the one at it, #1229),
+the queue pulling up onto it, `pull` m at most, where it runs out of room; a dead end (`stub`, Libuš) lets the
 last in leave first. `off` ({turn: {track index: {miss, alight?, board?}}}, spares): the place's other tracks a turn's
 trams may take where their own would hold them, another line's, the opposite loop's or one of none's, each with the
 timetable's platforms it misses and the stop or platform where its passengers get off (`alight`) and on (`board`)
@@ -873,6 +874,14 @@ def build(root=ROOT, gtfs=None):
                                 if len(passes.get((e, 0 if d > 0 else 1), ())) != 1:
                                     lim = CLEAR + car if d > 0 else lengths[e] - CLEAR - car
                                     want = max(want, lim) if d > 0 else min(want, lim)
+                                # (where the trams arrive on the track itself, short of its stop, the room ends where they
+                                # arrive; where it holds no tram waiting behind the one at the stop, the first waits at the
+                                # stop: one behind its platform would stand where the next arrives, once the one before it
+                                # has pulled up to the stop, #1229: Ústřední dílny DP's 11 arrives 54.5 m short of its stop)
+                                if za[0] == e and za[1] == d and (tr[3] - za[3]) * d > 0:
+                                    room = min(room, abs(tr[3] - za[3]))
+                                    if room < 2 * car + QUEUE_GAP:
+                                        want = tr[3]
                                 if (tr[3] - want) * d >= MOVE_BACK:
                                     stop_at = tr[3]
                                     front = want
