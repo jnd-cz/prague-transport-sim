@@ -132,12 +132,6 @@ SWITCH_BEFORE = 1.7  # m before the fork that head's stop line stands: the media
                      # standing within 4 m before a facing switch (0.2-3.7 m, 2026-12-12)
 TRUNK_NEAR = 15.0    # m before a fork: a head on the switch's trunk this near is its approach's head
 SAME_AT = 1.0        # m: two heads on one edge and way this near stand at one stop line
-STOP_END = 2.0       # m past a fork a platform head stands within, its stop point (2 m before it) at or before the fork:
-                     # the stop ends at the fork, and its end is every leg's stop line (the maintainer, 2026-12-12, at
-                     # Karlovo namesti from Jecna: "the end of stop for both directions"; the only such fork in the city)
-STOP_END_PAST = 31.0  # m past that fork a head on another leg joins the stop's end: a pair of T3s (30.4 m,
-                      # tools/loop_rests.py DOUBLE) leaving the stop would wait at it with its rear in the stop
-STOP_END_BEFORE = 0.3  # m before the fork that stop line stands: on the trunk, every leg's, past the stop point
 # the maintainer's heads of an approach (data/truth.json tramHeadPlaces, tools/city_heads.py --approach-review, #1234)
 PLACED_REACH = 8.0   # m from the track a head the maintainer clicked stands, on its right
 PLACED_AHEAD = 5.5   # m past its stop line a head stands (tools/city_heads.py HEAD_AHEAD: the answers' median)
@@ -944,11 +938,9 @@ def one_head(signals, g, net):
     differ: its junction, the way its GO aspect shows; the stop line is the one kept), its own `leg` ways after it with
     it; `merged` lists the heads it was. Heads further past (Ohrada from Krejcárek: 21.6 and 23.3 m, the branch to
     Ohrada crossing the opposite track early, the straight one standing at the junction's edge: the maintainer,
-    2026-12-12) stay, unless a stop ends at the fork (a platform head within STOP_END m past it): then the heads on
-    its other legs within STOP_END_PAST m join the platform head, kept with its stop line STOP_END_BEFORE m before
-    the fork (`rule` stopEnd). Returns (signals, counts)."""
+    2026-12-12) stay. Returns (signals, counts)."""
     passes, L, n = passes_of(g), net.length, Counter()
-    behind = lambda e, m, d: facing_behind(passes, L, e, m, d, max(SWITCH_PAST, STOP_END_PAST))  # noqa: E731
+    behind = lambda e, m, d: facing_behind(passes, L, e, m, d, SWITCH_PAST)  # noqa: E731
     ahead = lambda e, m, d: facing_ahead(passes, L, e, m, d, TRUNK_NEAR)  # noqa: E731
 
     def path(e, m, d, to, reach=200.0):
@@ -989,25 +981,18 @@ def one_head(signals, g, net):
             base["ways"] = new + base.get("ways", [])
 
     live = [i for i, r in enumerate(signals) if not r.get("drop") and not r.get("approach")]   # (the maintainer's: as placed)
-    legs, trunks, far = defaultdict(list), defaultdict(list), defaultdict(list)
+    legs, trunks = defaultdict(list), defaultdict(list)
     for i in live:
         r = signals[i]
         b = behind(r["at"][0], r["at"][1], r["dir"])
-        if b and b[2] <= SWITCH_PAST:
+        if b:
             legs[b[0]].append((i, b[1], b[2]))
             continue
         a = ahead(r["at"][0], r["at"][1], r["dir"])
         if a:
             trunks[a[0]].append((i, a[1]))
-        elif b:
-            far[b[0]].append((i, b[1], b[2]))    # (further past: joins only where a stop ends at the fork)
     gone = set()
     for t, ls in sorted(legs.items()):
-        ends = [q for q in ls if q[2] <= STOP_END and signals[q[0]].get("rule") == "platformHead"]
-        if ends:
-            extra = [q for q in far.get(t, ()) if q[1] != ends[0][1]]
-            ls = ls + extra
-            n["heads further past a fork a stop ends at joined"] += len(extra)
         tr = sorted(trunks.get(t, ()), key=lambda q: q[1])
         if len({leg for _, leg, _ in ls}) < 2 and not tr:
             continue
@@ -1015,12 +1000,11 @@ def one_head(signals, g, net):
             base, others = signals[tr[0][0]], ls
             n["heads past a switch joined to its trunk's"] += len(ls)
         else:
-            ls = sorted(ls, key=lambda q: (q[0] != (ends[0][0] if ends else None), -(signals[q[0]].get("walks") or 0),
-                                           q[2], q[0]))
+            ls = sorted(ls, key=lambda q: (-(signals[q[0]].get("walks") or 0), q[2], q[0]))
             base, others = signals[ls[0][0]], ls[1:]
-            te, back = t // 2, (STOP_END_BEFORE if ends else SWITCH_BEFORE)
-            base["at"] = [te, r2(max(0.0, L[te] - back) if t % 2 else min(L[te], back))]
-            base["dir"], base["rule"] = (1 if t % 2 else -1), ("stopEnd" if ends else "beforeSwitch")
+            te = t // 2
+            base["at"] = [te, r2(max(0.0, L[te] - SWITCH_BEFORE) if t % 2 else min(L[te], SWITCH_BEFORE))]
+            base["dir"], base["rule"] = (1 if t % 2 else -1), "beforeSwitch"
             n["approaches' heads moved before their switch"] += 1
             n["heads past a switch joined"] += len(others)
         join(base, [(signals[i], leg) for i, leg, _ in others])
