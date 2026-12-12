@@ -314,6 +314,9 @@ def main():
         # (the division's strips, #556: where the build's file is there)
         if os.path.exists(os.path.join(serve.ROOT, "data", "city.carriageway.json")):
             check(o.get("strip", 0) > 0, f"the dev overlay draws no strip of the carriageway's division: {o}")
+        # (the city's lanes and their connectors, #1188: where the build's file is there)
+        if os.path.exists(os.path.join(serve.ROOT, "data", "city.lanes.json")):
+            check(o.get("lane", 0) > 0 and o.get("connector", 0) > 0, f"the dev overlay draws no lane or no connector of the city's: {o}")
         check(not r["overlayOff"] and r["overlayAgain"] == o, f"F8 off and on: {r['overlayOff']}, then {r['overlayAgain']} (first {o})")
         check(1 <= r["opened"]["tiles"] <= 4, f"the page opened on {r['opened']['tiles']} tiles (the tram's, four at most)")
         check(abs(r["start"]["x"] - AT[0]) < 80 and abs(r["start"]["y"] - AT[1]) < 80, f"the tram starts at {r['start']}")

@@ -3220,7 +3220,8 @@ Review these when realism matters; most move into the build in M2.
     has parking: 8 of those 9), lanes that do not fit 4/10 (a one-lane street of a wider edge, a carriageway shared
     with a joining road's lanes, a road on another level), car parks 5/11 (the aisle's line on a row of stalls). The
     32 cards left were the stations read as wrong, each saying what was seen. Known besides: a kerb is read to 0.25 m
-    (half a cell of the surface), and one sampled lane lay on a railway's ballast beside its street.
+    (half a cell of the surface). One sampled lane read as lying on a railway's ballast: the photo there shows a
+    bridge's deck over the street, not a fault of the road under it (the last point below).
   - **The maintainer's answers to the 32 cards** (2026-12-11, PR #1196; `--score`): none right. The 25 judged name
     the fault the reading named (parking wrong 20, width off 5); 7 are unsure, with a note of what is there. Those
     seven were read again on close-ups with the lanes outlined in magenta, not white, so that the painted marks show
@@ -3233,8 +3234,156 @@ Review these when realism matters; most move into the build in M2.
     way under 2.5 m), a narrow stretch of a wider edge is a "single lane bidirectional street with one direction
     priority" (the edge's lane count holds at every station), a service road to garages is "used for both
     direction". The lane marks that looked off on four cards are the division's: a lane's edges jump from station to
-    station where a kerb reading does (a junction's mouth, a gore, a car park), and one lane lies on a railway's
-    ballast. A reading of "right" was shown on no card, so those are not checked by the answers.
+    station where a kerb reading does (a junction's mouth, a gore, a car park). A reading of "right" was shown on
+    no card, so those are not checked by the answers.
+  - **The paint is only in the orthophoto, and is read from it** (`tools/lane_marks.py`; the maintainer, 2026-12-11:
+    lane sizes, position and count "from ortophoto where available", the main streets and the tracks' streets
+    first). At each station the street is straightened (10 m along, 0.05 m a pixel: at 0.1 m a quarter of the marks
+    are lost, 166 of 217 found again) and a painted line is a narrow ridge of white on the road cells, recurring
+    along the stretch. What reads as a line and is none, each seen on the pictures and passed over:
+    - **an arrow**: its shaft is a line 3 m long in the middle of its lane, so two arrows read as two lines half a
+      lane from the kerbs; its head, wider than a line, tells it (`BLOB`; so are a word's letters and a crossing's bars);
+    - **hatching and a crossing's bars along the street**: three or more marks under 0.9 m apart;
+    - **rails and kerb stones**: marks like the others, which the division passes over by where its rails and kerbs are;
+    - **a mark at one station alone**: a line counts from two stations in a row, a faint one from more (`PAINT_STRONG`).
+    **Shade** (the leaf-off flight's low sun: 27 % of the trial district's read stations lie mostly in it): the lit
+    sections are read by default, and an offset mostly in shade is read there with the shade's black taken off and the
+    contrast up (the maintainer, 2026-12-11: "measure in lit sections by default. Fo shadows you can up the contrast
+    and lift brightness a bit"); 599 of those 839 stations then have a line.
+    Measured on a trial district (2.2 km square round the centre, the main streets and the tracks' streets: 253
+    tiles of 100 m, 174 MB, 7 min to fetch, 90 s to read): 3,126 stations read, 2,026 with a line seen at two
+    stations or more, 1,368 marks passed over as arrows or words, 378 as hatching.
+  - **How the paint moves the division** (`repaint`): it moves the lanes' edges and does not take a lane away. The
+    lanes of the rules lie in bands between the kerbs, the parking strips, the cycle lanes and the tram's space; the
+    lines inside a band part it into gaps, each lane goes to the gap its middle lies in, and a strip's edge within
+    0.7 m of a line is that line (a lane is cut back from the tram's space, never widened into it). A gap with a
+    line on both sides and no lane of the rules is a lane more. Where the gaps have no room for the rules' lanes, or
+    two lines lie under 2.3 m apart, the band keeps the rules: an earlier version let the paint drop lanes, and on
+    the district's pictures every such station was an arrow pair, a crossing or lanes narrower than 2.3 m. On the
+    district 633 stations have their lanes on the paint (6.3 km: secondary 2.4, tertiary 2.2, primary 1.2), their
+    lanes' centres moved by a median 0.2 m, a tenth of them over 1.3 m.
+  - **The paint on the city's main and tram streets** (read 2026-12-11/12: 3,044 tiles fetched in 113 min, 3,357
+    with the trial's, 2.25 GB; 45,517 stations read, 33,896 with a line seen at two stations or more). Taken a station
+    at a time it made the lanes less steady than the rules alone: lane steps of 10 m over 1 m across rose from 3.4 %
+    to 4.7 % of 127,400 (over 2 m from 1.4 % to 2.3 %; all figures here on the roads build 19a4ed90). Read on the
+    photo, the jumps were the station deciding alone which boundary of its lanes a line is, by where the rules' lanes
+    lie there, and they lie by its kerbs: at a bay, a mouth or hatching the centre line of one station was a lane's
+    edge at the next and both lanes a lane aside.
+    What holds it now (`line_roles`, `repaint`, `settle`):
+    - a line is the same line along the edge (within 1 m of where it was last seen, five stations unseen at most) and
+      takes one boundary over all its stations; two lines a lane apart take two (2,402 lines took a boundary their
+      own station had not);
+    - a line seen at one station alone between two read is not read (1,257: a word, a patch, a kerb's line), nor one
+      over 1.9 m outside the rules' lanes along the edge (251: a row of parking boxes' far side, a bay's);
+    - a lane is not laid across a line to where a cycle lane or a parking strip leaves it no room;
+    - the painted lanes are carried five stations past the paint and eased into the rules' over four more.
+    Now 3.9 % of the steps move over 1 m (1.6 % over 2 m), 81.6 % under 0.25 m; of the 927 jumps the paint still adds,
+    481 lie between a painted station and one not, 247 where a painted stretch ends. A sample of 18 painted stations
+    before the last three rules, read on the photo: 12 right, 1 width off, 3 wrong (a solid edge line taken for the
+    divider of two lanes whose arrows lay both left of it; a row of parking boxes' line taken for a lane's edge; a
+    hatched island), 2 not readable in shade; of the review set's 10 painted stations read on close-ups, 9 right. The
+    reading keeps the places of what it passes over as arrows and words, and of the hatching (`format` 2), and the
+    division can take an arrow as a lane beside its line (`lanes_beside`); it does not (`ARROWS_READ`): those marks
+    are mostly no arrows. Of 10 such marks at 12 random
+    stations, read on the photo, 2 were a symbol of paint (an arrow, a give-way triangle), the others pale cars, a
+    lorry, hatching's bars, a lamp's light; at a station with three arrows it found one. Against the lanes, 21 % of
+    them lie within 0.5 m of a driving lane's middle and 35 % in none on the rules' division, 20 % and 38 % on the
+    painted.
+  - **An edge between two nodes of one junction of 25 m and more is a street's piece** (`inner_edge`): the roads
+    file's junctions hold the forks' nodes for their signals, so the approach between a fork and its stop line, a
+    slip road, kept OSM's line at the rules' width. Kbelská's west approach (8030, 850, 37 m) lay 1.2 m south of its
+    lanes' paint; measured from its kerbs its three lanes lie on the three rows of queued cars. 256 such edges held a
+    driving lane of 15 m and more; 14.4 km of the city's 66.3 km on OSM's line inside a junction are measured now.
+  - **A lane keeps its place along its edge** (`settle`, `ride_along`, the open side in `build`). Before, 15 % of the
+    city's lane steps from one station to the next moved over 1 m sideways (7.7 % over 2 m, of 126,766): an even
+    share of the width moved every lane with each kerb reading, an edge's first and last station (a junction's mouth)
+    stood for itself in its neighbours' median, a side with no kerb within 20 m (a mouth wider than the cast, a
+    square) kept the cast's end, and a band beside the rails a cell either side of 2.5 m put a lane on the rails at
+    every other station. Now a run of stations with the same lanes is laid along the edge (a painted station's lanes
+    stand and are carried five stations either way; elsewhere the median of five stations, the ends of those there
+    are), an open side takes the edge's kerb, and a direction's lane is on the rails or beside them as most of the
+    stations within three of it. On the district: 5 % of the steps over 1 m (2.5 % over 2 m), 82 % under 0.25 m
+    (62 % before). What still jumps there: the share's limit where another road's line enters the carriageway (62
+    steps), lanes on the rails changing track (60), a lane more or fewer (52), parking beginning (30). A strip a laid
+    lane reaches into gives way to it; where a source's parking strip or cycle lane would be left under PARK_MIN the
+    station keeps its own lanes. Before, a strip with a shoulder between it and the lanes stayed and the lane lay over
+    it (268 stations of the city, 0.05 to 1.4 m); now 3 stations have a lane over a strip, in car parks, from another
+    step. A strip beside a lane that follows it and is left too narrow is dropped as before: keeping the station's own
+    lanes there instead put a lone station's lanes out of the run and back at 376 places (206 more steps over 1 m).
+  - **Under a level over the road the photo shows that level** (the maintainer, 2026-12-11, of the lane read as on a
+    railway's ballast: "was different level in the ortophoto, not a real defect of the road underneath, similar to
+    other bridges"). The survey's areas of level 1 and up (decks, the rails and roads on them) are that level: the
+    offsets under one are not read for paint, and a station under one is in no class of the sample (`under`).
+- **The lanes through a junction** (`tools/city_lanes.py`, #1188; measured 2026-12-11 on the city's division without
+  the photo's paint, roads build 7465eb37; places in the city's frame, m):
+  - *A junction is not the roads file's.* The lanes end at each edge's mouth (where its kerbs clear the crossing
+    streets' kerbs), and an edge its two mouths leave under 6 m of is the junction's inside: 9,569 edges hold no
+    lane, and 5,397 of the 21,815 junctions are of several nodes. A street of four parallel ways (two carriageways,
+    two busways of the track) crosses another at four nodes 3 m apart: one junction (-1145, -1509).
+  - *A stub reads its junction, not its street.* An edge of 2 m between a side street and the node on the main
+    street's line has one station, in the middle of the main street: its kerbs read 20 m either way. Taken as the
+    side street's half width it cut the main street's lanes back 20 m at every side street and made 140 m of it one
+    junction (-1389, -1052). An edge under 25 m takes its street's next longer edge's width; an
+    end's width is held within two thirds and one and a half of the whole edge's.
+  - *A fork is no crossing.* A slip road leaving at 15 to 30 degrees gave (w + h cos t) / sin t of 30 m and more
+    (-1410, -1830): four lanes ended 30 m early and the paths ran over a block. An edge at under 30
+    degrees cuts no mouth; the two branches' lanes run on from the node.
+  - *The turn starts at the stop line* (the maintainer, 2026-12-11: after the stop line, sometimes at or after the
+    crossing, not much further where there is road). A direction's lanes end at the roads file's stop where it is
+    OSM's stop line or the crossing before the junction (6,891 approaches; the 46,868 with `src` `edge` are a rule's
+    13 m, no evidence: those end at the mouth), and the edges between that stop and the junction are its inside
+    (`before_stop`). Before this the lanes of Švandovo divadlo's junction (-1348, -781) ended up to 12 m before
+    their crossings on one arm and ran 15 m past the stop line on another, and the paths crowded its north side.
+  - *The curves*, of 112,761 paths: 71,465 arcs inside their two headings, 36,422 shifts across, 4,255 (3.8 %) with
+    no room for either (the next lane starts beside or behind the lane's end: short edges in a junction's middle,
+    lanes the division set apart on two edges), 84 ways back (72 approaches have no other way out; 5,412 ways back
+    left out). Counted as suspicious, not judged: 6,366 sharp turns (under 6 m, not a turn right from the right
+    lane), 9,087 ways straight on moving over 1.5 m across, 3,544 paths over 40 m, and 27,877 paths with a point on
+    no road cell of the street surface (29,252 before a curve over a kerb is tried with shorter and longer handles;
+    not calibrated: the tram's own body in a junction is no road cell, and half the stations have no square). The
+    file is 9.1 MB, 2.5 MB as brotli; the build 58 s.
+- **A junction as an area with arms** (`tools/junction_areas.py`, `city_lanes.py --areas`, #1188; the rules are in
+  the tool's head, the maintainer's notes behind each in #1188's comments of 2026-12-11; measured on the same
+  division with `turn:lanes`' counts: 18,568 junctions, 2,692 of several nodes, 58,760 arms, 9,651 edges inside):
+  - *OSM's nodes are no junction's shape.* Lanes ended by each node's own mouth left stubs in a big junction's
+    middle, missed the links across a median and ran paths through two junctions as one (Spojovací 5530, -260;
+    Ohrada 3370, -125; Balabenka 4610, 1300; Kbelská 8040, 890). An arm is a street's edges side by side, its throat
+    one line across them: OSM's stop line, else the far edge of the crossing by the junction, else the kerbs'
+    corner and 6 m.
+  - *A stop the roads file sets before a crossing is not always that junction's.* Its `src` `zebra` stops include
+    one 0.5 m after Spojovací's main junction, for the crossing of its own exit; read as the next junction's stop
+    line it made the two one. Such a stop counts only for the junction nearer to it along the edge; OSM's own line
+    (`src` `osm`) always.
+  - *A driveway's node breaks no lane.* A node where a street goes straight on and only service roads leave is in no
+    junction's reach; the street's lanes run through it. At Ohrada's west arm a building site's road had pulled the
+    throat 59 m out.
+  - *Neighbours share the road between them.* What each throat must have (its stop line or crossing) comes first;
+    the kerbs' corners take what is left over a car's length. Two junctions are one only where even the first does
+    not fit: 1,636 joined so. Zenklova x Vojenova (3929, 1438), two side streets 20 m apart, stays two.
+  - *OSM's turn restrictions* (2,661 relations of type `restriction`; 2,577 read, the conditional ones and those
+    not from one way to one way left out) close 964 ways through a junction.
+  - *A fork is where lanes part, by their side.* Lanes led by their number into every branch gave the middle lane
+    both the slip road and the far through lane and the outer lanes nothing (Ohrada's east arm, Spojovací's north,
+    Kbelská's west). The left branch takes the lanes from the left on, the right one up to the right lane
+    (1,389 approaches, 1,295 edges merged into).
+  - *OSM draws a slip road's first metres across the street it leaves*: its line starts at the node on the
+    street's line and reaches its own carriageway 15 to 30 m on. The branch's lane begins where its line is clear
+    of the other's carriageway, never past its own stop line or crossing (51 signalled approaches lost their head
+    when it did).
+  - *A slip road is its junction's* (the maintainer, 2026-12-11: the connector lanes belong to the junction and
+    stand under its signal). One-way edges from a fork on one arm to a fork on another, the arms a turn apart: 167,
+    of which 79 are link roads by class; the rest are a triangle's legs and streets round a green. A link road's
+    turn is not driven through the junction's middle: 102 turns closed, 54 of them by OSM's own restriction too.
+    A trunk road's carriageway passing a junction by is none (the arms are one line), nor is its way straight on
+    closed. The roads file's junctions (the signals' plan) already hold these forks, which is why the division
+    measures no kerb on the edge between a fork and its junction (`src` `j`).
+  - *`lanes` and `turn:lanes` disagree.* Kbelská's west approach after its fork is tagged `lanes=2` with
+    `turn:lanes=left|through|through`: the division laid two lanes where three are, and the four lanes before the
+    fork shifted one across (the maintainer, 2026-12-11: "one is missing"). `turn:lanes` names each lane, so it
+    counts where it lists more (`carriageway.more_lanes`): 123 edges of the city, 75 driving lanes more. The piece
+    itself still has lanes of the rules' width about OSM's line (about 1 m off the paint there).
+  - *The curves*, of 107,379 paths: 66,147 arcs, 32,427 shifts, 6,980 with no room (8,150 before the forks' rules),
+    836 from or to a lane left with no length, 148 ways back; 6,663 over 40 m (12,233 by the nodes' own mouths).
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as

@@ -138,7 +138,7 @@ derived once per map and cached under a key of the tiles' sizes and dates (`omsi
 - **Lanes and surfaces from two sources:** car lanes from OSM centrelines (`src/traffic.js:523` `_buildLanes`),
   the drawn street from the survey or an OSM ribbon (`tools/build_line.py:1107`); cars stand on the ground
   triangles (`carPose`, `src/traffic.js:136`; `TriIndex` in 3 m cells, `src/terrain.js:754`).
-- **Paint:** zebras from OSM, stop lines from OSM signals or the junction edge; `tools/ortho_lanes.py` reads lane
+- **Paint:** zebras from OSM, stop lines from OSM signals or the junction edge; `tools/lane_marks.py` reads lane
   lines from the 7 cm orthophoto along cross-sections (#309).
 - **Minimap:** tracks, the route, signals and switches within 700 m (`src/hud.js:271`).
 

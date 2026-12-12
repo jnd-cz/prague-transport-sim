@@ -252,6 +252,13 @@ class Along(unittest.TestCase):
         self.assertEqual([(s[2], s[3]) for s in got], [(0, -3.25), (1, 0.0)])
         self.assertEqual(len(C.on_line("residential", 0, [0, 0], {1: 2, -1: 1})), 3)   # (the edge's count)
 
+    def test_turn_lanes_listing_more_lanes_than_the_lanes_tag_counts(self):
+        self.assertEqual(C.more_lanes([2, 0], {1: 3}), [3, 0])      # (lanes=2, turn:lanes=left|through|through)
+        self.assertEqual(C.more_lanes([3, 0], {1: 2}), [3, 0])      # (fewer listed: the count stays)
+        self.assertEqual(C.more_lanes([2, 1], {-1: 2}), [2, 2])
+        self.assertEqual(C.more_lanes([0, 0], {1: 3}), [0, 0])      # (no count: the rules' own, both ways)
+        self.assertEqual(C.more_lanes([2, 2], None), [2, 2])
+
 
 class Across(unittest.TestCase):
     def setUp(self):
@@ -406,6 +413,316 @@ class Sample(unittest.TestCase):
             got = C.score(os.path.join(d, "reviews"), path)["lanes, tagged"]
         self.assertEqual((got["unsure"], got["read on the orthophoto"], got["right of answered and read"]),
                          (1, {"right": 1, "width off": 1}, 0.5))
+
+
+def mark(off, run=3, presence=0.5):
+    return (off, presence, 0.2, run)
+
+
+class Painted(unittest.TestCase):
+    """The lanes' edges on the photo's painted lines (repaint)."""
+
+    def test_a_line_needs_two_stations_and_is_no_rail_and_no_kerb(self):
+        marks = [mark(-2.9), mark(0.2, run=1), mark(1.0), mark(1.2, presence=0.9), mark(3.0 + C.RAIL)]
+        self.assertEqual(C.paint_lines(marks, -3.0, 6.0, (True, True), [3.0]), [1.2])
+        # a faint mark needs a longer line: 15 % at two stations is none, at four it is
+        self.assertEqual(C.paint_lines([mark(0.0, run=2, presence=0.15)], -3.0, 6.0, (True, True), []), [])
+        self.assertEqual(C.paint_lines([mark(0.0, run=4, presence=0.15)], -3.0, 6.0, (True, True), []), [0.0])
+        # (an open limit has no kerb stones: a line beside it counts)
+        self.assertEqual(C.paint_lines([mark(-2.8)], -3.0, 6.0, (False, True), []), [-2.8])
+
+    def test_the_centre_line_parts_the_directions_where_it_is_painted(self):
+        r = C.divide(-4.0, 4.0, [], 0, [0, 0], 4.5)
+        p = C.repaint(r["strips"], [mark(-0.6)], -4.0, 4.0, (True, True), [], 4.5)
+        self.assertEqual([(s[1], round(s[3], 2), round(s[4], 2)) for s in sorted(of(p, "drive"), key=lambda s: s[3])],
+                         [(-1, -4.0, -0.6), (1, -0.6, 4.0)])   # (0.1 m over the cap is no shoulder: the lane takes it)
+        self.assertEqual(p["fit"], {1: 1, -1: 1})
+        # a wider street: a lane lies against the line at its cap, the rest is a shoulder at the kerb with no line
+        r = C.divide(-7.0, 7.0, [], 0, [0, 0], 4.5)
+        p = C.repaint(r["strips"], [mark(1.0)], -7.0, 7.0, (True, True), [], 4.5)
+        self.assertEqual([(s[1], round(s[3], 2), round(s[4], 2)) for s in sorted(of(p, "drive"), key=lambda s: s[3])],
+                         [(-1, -3.5, 1.0), (1, 1.0, 5.5)])
+        self.assertEqual(sorted((s[2], round(s[3], 2), round(s[4], 2)) for s in of(p, "shoulder")), [(-1, -7.0, -3.5), (1, 5.5, 7.0)])
+
+    def test_no_line_on_the_lanes_leaves_the_rules(self):
+        r = C.divide(-4.0, 4.0, [], 0, [0, 0], 4.5)
+        self.assertIsNone(C.repaint(r["strips"], [], -4.0, 4.0, (True, True), [], 4.5))
+        self.assertIsNone(C.repaint(r["strips"], [mark(-3.8), mark(0.0, run=1)], -4.0, 4.0, (True, True), [], 4.5))
+
+    def test_the_painted_lanes_keep_the_rules_count_between_two_lines(self):
+        # two lanes one way in 9 m, a line down the middle and edge lines 1 m from the kerbs
+        r = C.divide(-4.5, 4.5, [], 1, [2, 0], 4.0)
+        p = C.repaint(r["strips"], [mark(-3.5), mark(0.1), mark(3.5)], -4.5, 4.5, (True, True), [], 4.0)
+        self.assertEqual([(round(s[3], 2), round(s[4], 2)) for s in sorted(of(p, "drive"), key=lambda s: s[3])],
+                         [(-3.5, 0.1), (0.1, 3.5)])
+        self.assertEqual([s[2] for s in sorted(of(p, "drive"), key=lambda s: s[3])], [0, 1])
+        self.assertEqual(sorted((s[2], round(s[4] - s[3], 2)) for s in of(p, "shoulder")), [(-1, 1.0), (1, 1.0)])
+
+    def test_the_paint_shows_a_lane_the_rules_lack(self):
+        # one lane tagged in 10 m; three lines: two gaps with a line on both sides are lanes, the third, between a
+        # line and the kerb, is not made one by that line alone
+        r = C.divide(-5.0, 5.0, [], 1, [1, 0], 4.0)
+        p = C.repaint(r["strips"], [mark(-4.5 + 0.5), mark(-1.0), mark(2.2)], -5.0, 5.0, (True, True), [], 4.0)
+        self.assertEqual(p["fit"], {1: 2})
+        self.assertEqual([round(s[3], 2) for s in sorted(of(p, "drive"), key=lambda s: s[3])], [-4.0, -1.0])
+        self.assertEqual(sorted((round(s[3], 2), round(s[4], 2)) for s in of(p, "shoulder")), [(-5.0, -4.0), (2.2, 5.0)])
+
+    def test_one_line_does_not_change_the_rules_count(self):
+        # four lanes one way in 13 m, one line 1.6 m from the left kerb: a strip there, the four lanes beside it
+        r = C.divide(0.0, 13.0, [], 1, [4, 0], 4.0)
+        p = C.repaint(r["strips"], [mark(1.6)], 0.0, 13.0, (True, True), [], 4.0)
+        self.assertEqual(p["fit"], {1: 4})
+        self.assertEqual([round(s[3], 2) for s in sorted(of(p, "drive"), key=lambda s: s[3])], [1.6, 4.45, 7.3, 10.15])
+        # the paint takes no lane away: 7 m beside a line would hold two lanes of the three tagged: the rules stay
+        r = C.divide(0.0, 8.6, [], 1, [3, 0], 4.0)
+        self.assertIsNone(C.repaint(r["strips"], [mark(1.6)], 0.0, 8.6, (True, True), [], 4.0))
+        # (two arrows in the middle of two lanes read as two lines half a lane from the kerbs)
+        r = C.divide(0.0, 6.4, [], 1, [2, 0], 4.0)
+        self.assertIsNone(C.repaint(r["strips"], [mark(1.6), mark(4.8)], 0.0, 6.4, (True, True), [], 4.0))
+
+    def test_lines_nearer_than_a_lane_is_wide_leave_the_rules(self):
+        r = C.divide(-4.5, 4.5, [], 1, [2, 0], 4.0)
+        self.assertIsNone(C.repaint(r["strips"], [mark(-2.0), mark(0.0), mark(2.0)], -4.5, 4.5, (True, True), [], 4.0))
+
+    def test_a_painted_strip_at_the_kerb_is_no_lane(self):
+        # one lane each way in 9.6 m, capped, with shoulders; the paint has the centre line and a line 1.6 m from each kerb
+        r = C.divide(-4.8, 4.8, [], 0, [1, 1], 3.0)
+        p = C.repaint(r["strips"], [mark(-3.2), mark(0.1), mark(3.2)], -4.8, 4.8, (True, True), [], 3.0)
+        self.assertEqual(p["fit"], {1: 1, -1: 1})
+        self.assertEqual([(s[1], round(s[3], 2), round(s[4], 2)) for s in sorted(of(p, "drive"), key=lambda s: s[3])],
+                         [(-1, -3.2, 0.1), (1, 0.1, 3.2)])
+        self.assertEqual(sorted((s[2], round(s[4] - s[3], 2)) for s in of(p, "shoulder")), [(-1, 1.6), (1, 1.6)])
+
+    def test_a_parking_strip_s_edge_goes_to_the_line_beside_it(self):
+        r = C.divide(-4.0, 5.0, [], 1, [1, 0], 4.5, park=((0.0, None), (2.5, 1)))
+        self.assertEqual([(s[3], s[4]) for s in of(r, "parking")], [(2.5, 5.0)])
+        p = C.repaint(r["strips"], [mark(3.0)], -4.0, 5.0, (True, True), [], 4.5)
+        self.assertEqual([(s[3], s[4], s[5]) for s in of(p, "parking")], [(3.0, 5.0, 1)])
+        self.assertEqual([round(s[4], 2) for s in of(p, "drive")], [3.0])
+
+    def test_a_lane_is_cut_back_from_the_tram_s_space_never_into_it(self):
+        r = C.divide(-1.75, 6.0, [0.0], 1, [1, 0], 4.5)   # the tram's space to 1.75, a lane beside it
+        self.assertEqual(r["tram"], 2)
+        cut = C.repaint(r["strips"], [mark(2.2)], -1.75, 6.0, (False, True), [0.0], 4.5)
+        self.assertEqual(round(min(s[3] for s in of(cut, "drive")), 2), 2.2)
+        self.assertEqual([(s[3], s[4]) for s in of(cut, "tram")], [(-1.75, 1.75)])
+        into = C.repaint(r["strips"], [mark(1.3)], -1.75, 6.0, (False, True), [0.0], 4.5)
+        self.assertIsNone(into)   # (the only line lies inside the tram's space: nothing for the lane)
+
+    def test_a_lane_on_the_rails_keeps_the_rules(self):
+        r = C.divide(-3.0, 3.0, [-1.5, 1.5], 0, [1, 1], 4.0)
+        self.assertEqual(r["tram"], 3)
+        self.assertIsNone(C.repaint(r["strips"], [mark(0.0)], -3.0, 3.0, (True, True), [-1.5, 1.5], 4.0))
+
+    def test_a_line_down_one_lane_both_ways_makes_it_two(self):
+        r = C.divide(-2.4, 2.4, [], 0, [0, 0], 4.5)
+        self.assertEqual([s[1] for s in of(r, "drive")], [0])
+        p = C.repaint(r["strips"], [mark(0.0)], -2.4, 2.4, (True, True), [], 4.5)
+        self.assertEqual(sorted((s[1], round(s[3], 2)) for s in of(p, "drive")), [(-1, -2.4), (1, 0.0)])
+
+    def test_a_line_runs_through_a_station_it_was_not_seen_at(self):
+        rows = [[mark(1.0)], [mark(-2.0)], [mark(1.2)], None, [mark(1.2)]]
+        self.assertEqual(C.bridge(rows), 1)
+        self.assertEqual([round(m[0], 2) for m in rows[1]], [-2.0, 1.1])
+        self.assertIsNone(rows[3])
+
+    def test_a_reading_is_found_by_its_way_and_place(self):
+        doc = {"ways": {"7": [[1000, 2000, 900, -500, 500, 10, [150, 60, 20, 3, 0]],     # heading north at (10, 20)
+                              [1000, 3000, 900, -500, 500, 80, [250, 60, 20, 3, 1]]]}}   # mostly in shade, read there
+        P = C.Paint(doc)
+        # the same station, the edge running north: its right is east
+        self.assertEqual(P.at(7, 10.0, 20.0, 1.0, 0.0), [(1.5, 0.6, 0.2, 3)])
+        # the edge drawn 0.5 m to the east of the reading's line, and running south
+        self.assertEqual(P.at(7, 10.5, 21.0, 1.0, 0.0), [(1.0, 0.6, 0.2, 3)])
+        self.assertEqual(P.at(7, 10.0, 20.0, -1.0, 0.0), [(-1.5, 0.6, 0.2, 3)])
+        self.assertEqual(P.at(7, 10.0, 30.0, 1.0, 0.0), [(2.5, 0.6, 0.2, 3)])
+        self.assertIsNone(P.at(7, 10.0, 60.0, 1.0, 0.0))   # (no station near)
+        self.assertIsNone(P.at(8, 10.0, 20.0, 1.0, 0.0))
+        self.assertEqual(P.signs(7, 10.0, 20.0, 1.0, 0.0), ([], []))   # (the file's first format has no arrows)
+        P = C.Paint({"ways": {"7": [[1000, 2000, 900, -500, 500, 10, [150, 60, 20, 3, 0], [-175, 320], [-450, -300]]]}})
+        self.assertEqual(P.signs(7, 10.0, 20.0, 1.0, 0.0), ([-1.75, 3.2], [(-4.5, -3.0)]))
+        self.assertEqual(P.signs(7, 10.5, 20.0, -1.0, 0.0), ([-2.7, 2.25], [(3.5, 5.0)]))   # (the edge the other way)
+        self.assertEqual(P.signs(8, 10.0, 20.0, 1.0, 0.0), ([], []))
+        self.assertIsNone(P.at(7, 10.0, 20.0, 0.0, 1.0))   # (a road across it)
+
+    def station(self, lo, hi, marks=None, **kw):
+        a = dict(lo=lo, hi=hi, tracks=[], oneway=0, lanes=[0, 0], widest=4.5, kerb=(True, True), **kw)
+        r = C.divide(**a)
+        if marks:
+            r = {**r, **C.repaint(r["strips"], marks, lo, hi, (True, True), [], 4.5), "paint": True}
+        return a, r
+
+    def lanes(self, r):
+        return [(s[1], round(s[3], 2), round(s[4], 2)) for s in sorted(of(r, "drive"), key=lambda s: s[3])]
+
+    def test_a_bay_does_not_move_the_lanes(self):
+        both = [self.station(-4.0, 6.0 if q == 3 else 4.0) for q in range(7)]
+        args, res = [a for a, _ in both], [r for _, r in both]
+        self.assertEqual(self.lanes(res[3]), [(-1, -4.0, 1.0), (1, 1.0, 6.0)])   # (the even share went with the bay)
+        self.assertEqual(C.settle(list(range(7)), res, args), (1, 0))
+        self.assertEqual(self.lanes(res[3]), [(-1, -4.0, 0.0), (1, 0.0, 4.0)])
+        self.assertEqual(self.lanes(res[2]), [(-1, -4.0, 0.0), (1, 0.0, 4.0)])
+        # (what the lane left at the bay is a shoulder)
+        self.assertEqual([(round(s[3], 2), round(s[4], 2)) for s in of(res[3], "shoulder")], [(4.0, 6.0)])
+
+    def test_a_painted_line_s_place_among_the_lanes_is_told_along_the_edge(self):
+        # a centre line at 0.0 along six stations; at two of them a bay moves the left kerb out and the rules' lanes
+        # with it, so that the line lies nearer their right edge than their middle
+        lo = [-4.0, -4.0, -9.0, -4.0, -9.0, -4.0]
+        res = [C.divide(l, 4.0, [], 0, [0, 0], 4.0) for l in lo]
+        self.assertEqual(self.lanes(res[2]), [(-1, -6.5, -2.5), (1, -2.5, 1.5)])
+        roles, n = C.line_roles(list(range(6)), {q: [0.0] for q in range(6)}, res)
+        self.assertEqual(roles, {q: [1] for q in range(6)})   # (the line between the first lane across and the second)
+        self.assertEqual(n, {"told": 2, "alone": 0, "outside": 0, "arrows": 0})
+        # the station alone puts both lanes left of the line; with the edge's role one lies either side of it
+        alone = C.repaint(res[2]["strips"], [mark(0.0)], -9.0, 4.0, (True, True), [], 4.0)
+        self.assertEqual(self.lanes(alone), [(-1, -8.0, -4.0), (1, -4.0, 0.0)])
+        told = C.repaint(res[2]["strips"], [mark(0.0)], -9.0, 4.0, (True, True), [], 4.0, roles[2])
+        self.assertEqual(self.lanes(told), [(-1, -4.0, 0.0), (1, 0.0, 4.0)])
+
+    def test_a_line_is_the_same_line_within_a_metre_of_where_it_was_last_seen(self):
+        res = [C.divide(-4.0, 4.0, [], 0, [0, 0], 4.0) for _ in range(12)]
+        # one line drifting 0.4 m a station and seen again after a station without it; another 2.5 m aside is its own
+        lines = {0: [-3.5], 1: [-3.1], 3: [-2.3, 0.2], 4: [-1.9, 0.5]}
+        roles, n = C.line_roles(list(range(5)), lines, res)
+        self.assertEqual(roles, {0: [0], 1: [0], 3: [0, 1], 4: [0, 1]})
+        self.assertEqual(n["told"], 1)   # (-1.9 alone is nearer the middle: its chain says the left edge)
+        # (a line further aside than that is another; so is one seen again after too many stations without it)
+        self.assertEqual(C.line_roles([0, 1], {0: [-3.5], 1: [-1.9]}, res[:2])[0], {0: [0], 1: [1]})
+        seen = {0: [-3.5], 1: [-3.2], 2: [-2.9], 3: [-2.6]}
+        self.assertEqual(C.line_roles(list(range(12)), {**seen, 4 + C.PAINT_GAP: [-1.8]}, res)[0][4 + C.PAINT_GAP], [0])
+        self.assertEqual(C.line_roles(list(range(12)), {**seen, 5 + C.PAINT_GAP: [-1.8]}, res)[0][5 + C.PAINT_GAP], [1])
+
+    def test_two_lines_a_lane_apart_are_two_boundaries(self):
+        # two lanes by the rules on a road of three, its two lines both nearest the rules' middle: alone each station
+        # would lay the lane the rules lack left of them or right by its kerbs; along the edge the surer line keeps
+        # the middle and the other takes the edge at every station
+        res = [C.divide(lo, 5.5, [], 1, [2, 0], 3.75) for lo in (-5.5, -5.5, -6.5, -5.5)]
+        self.assertEqual(self.lanes(res[0]), [(1, -3.75, 0.0), (1, 0.0, 3.75)])
+        lines = {q: [-1.7, 1.8] for q in range(4)}
+        roles = C.line_roles(list(range(4)), lines, res)[0]
+        self.assertEqual(roles, {q: [1, 2] for q in range(4)})
+        for q, lo in enumerate((-5.5, -5.5, -6.5, -5.5)):
+            p = C.repaint(res[q]["strips"], [mark(-1.7), mark(1.8)], lo, 5.5, (True, True), [], 3.75, roles[q])
+            self.assertEqual([(a, b) for _, a, b in self.lanes(p)][1:], [(-1.7, 1.8)])
+            self.assertEqual(self.lanes(p)[0][2], -1.7)
+            self.assertEqual([(round(s[3], 2), round(s[4], 2)) for s in of(p, "shoulder") if s[3] > 0], [(1.8, 5.5)])
+        # across a station the roles do not fall
+        self.assertEqual(C.line_roles([0], {0: [-0.3, 0.3]}, res[:1])[0], {0: [1, 1]})
+
+    def test_a_line_seen_at_one_station_alone_is_not_read(self):
+        res = [C.divide(-4.0, 4.0, [], 0, [0, 0], 4.0) for _ in range(4)]
+        # a line at station 1 only, the stations either side read without it; the centre line beside it stays
+        lines = {0: [0.0], 1: [-1.5, 0.0], 2: [0.0], 3: []}
+        roles, n = C.line_roles(list(range(4)), lines, res)
+        self.assertEqual((roles, n["alone"]), ({0: [1], 1: [None, 1], 2: [1], 3: []}, 1))
+        p = C.repaint(res[1]["strips"], [mark(-1.5), mark(0.0)], -4.0, 4.0, (True, True), [], 4.0, roles[1])
+        self.assertEqual(self.lanes(p), [(-1, -4.0, 0.0), (1, 0.0, 4.0)])
+        self.assertIsNone(C.repaint(res[1]["strips"], [mark(-1.5)], -4.0, 4.0, (True, True), [], 4.0, [None]))
+        # at the edge's end, or beside a station not read (under a deck), it may run on: it is read
+        roles, n = C.line_roles([0, 1], {0: [-1.5], 1: []}, res[:2])
+        self.assertEqual((roles, n["alone"]), ({0: [1], 1: []}, 0))
+        roles, n = C.line_roles([0, 1, 2], {0: [], 1: [-1.5]}, res[:3])
+        self.assertEqual((roles, n["alone"]), ({0: [], 1: [1]}, 0))
+
+    def test_a_line_far_outside_the_lanes_is_not_their_edge(self):
+        # one lane one way in a wide street, a row of parking boxes' far line 3 m right of the lane
+        res = [C.divide(-2.0, 9.0, [], 1, [1, 0], 3.75) for _ in range(3)]
+        self.assertEqual(self.lanes(res[0]), [(1, 1.62, 5.38)])
+        roles, n = C.line_roles([0, 1, 2], {q: [8.4] for q in range(3)}, res)
+        self.assertEqual((roles, n["outside"]), ({q: [None] for q in range(3)}, 1))
+        # (within half a lane of the rules' edge it is the lane's)
+        roles, n = C.line_roles([0, 1, 2], {q: [6.5] for q in range(3)}, res)
+        self.assertEqual((roles, n["outside"]), ({q: [1] for q in range(3)}, 0))
+
+    def test_a_long_edge_inside_a_junction_has_a_carriageway_of_its_own(self):
+        E = {"a": [1, 1, 1, 3], "b": [2, 2, 4, 4], "length": [24000, 26000, 12000, 12000]}
+        node_j = {1: 0, 2: 0, 4: 1}
+        # (a short one between two nodes of a junction; a long one; one between two junctions; one with a free end)
+        self.assertEqual([C.inner_edge(E, e, node_j) for e in range(4)], [True, False, False, False])
+
+    def test_an_arrow_shows_a_lane_beside_a_line(self):
+        self.assertEqual(C.lanes_beside(2.0, [0.4, -2.9, 3.0], -1), 2)   # (an arrow 1.6 m left, another a lane on)
+        self.assertEqual(C.lanes_beside(2.0, [0.4, -2.9, 3.0], 1), 0)    # (1 m right is nearer than a lane's middle)
+        self.assertEqual(C.lanes_beside(2.0, [3.0, 3.7], 1), 1)          # (past a cycle lane's sign, a lane's arrow)
+        self.assertEqual(C.lanes_beside(2.0, [-2.9], -1), 0)             # (no arrow in the lane beside the line)
+        # two lanes one way, laid by the kerbs right of where they are painted: the solid edge line at 1.6 lies
+        # nearest the rules' divider (0.12), and the two lanes' arrows lie both left of it
+        res = [C.divide(-5.5, 5.75, [], 1, [2, 0], 3.75) for _ in range(3)]
+        self.assertEqual(self.lanes(res[0]), [(1, -3.62, 0.12), (1, 0.12, 3.88)])
+        lines = {q: [1.6] for q in range(3)}
+        self.assertEqual(C.line_roles([0, 1, 2], lines, res)[0], {q: [1] for q in range(3)})
+        roles, n = C.line_roles([0, 1, 2], lines, res, {1: [-3.7, -0.2]})
+        self.assertEqual((roles, n["arrows"]), ({q: [2] for q in range(3)}, 3))
+        p = C.repaint(res[1]["strips"], [mark(1.6)], -5.5, 5.75, (True, True), [], 3.75, roles[1])
+        self.assertEqual(self.lanes(p), [(1, -5.5, -1.95), (1, -1.95, 1.6)])
+        # (arrows for more lanes than the rules have say nothing)
+        self.assertEqual(C.line_roles([0, 1, 2], lines, res, {1: [-3.7, -0.2, 3.4]})[0], {q: [1] for q in range(3)})
+
+    def test_a_painted_station_s_lanes_are_carried_along_the_edge(self):
+        both = [self.station(-4.0, 4.0, [mark(-0.8)] if q in (1, 4) else None) for q in range(16)]
+        args, res = [a for a, _ in both], [r for _, r in both]
+        moved, carried = C.settle(list(range(16)), res, args)
+        self.assertEqual((moved, carried), (12, 12))   # (stations 0, 2, 3 and 5 to 9: within five of a painted one;
+        for q in (0, 2, 3, 5, 9):                      # 10 to 13: eased into their own over four more)
+            self.assertEqual(self.lanes(res[q]), [(-1, -4.0, -0.8), (1, -0.8, 4.0)], q)
+        self.assertEqual([self.lanes(res[q])[0][2] for q in range(10, 16)], [-0.64, -0.48, -0.32, -0.16, 0.0, 0.0])
+
+    def test_a_lane_stays_between_its_station_s_kerbs(self):
+        # the street narrows at one station to where the carried lanes would leave under MIN_LANE: it keeps its own
+        both = [self.station(-4.0, 1.2 if q == 2 else 4.0, [mark(-0.8)] if q == 0 else None) for q in range(4)]
+        args, res = [a for a, _ in both], [r for _, r in both]
+        C.settle(list(range(4)), res, args)
+        self.assertEqual(self.lanes(res[1]), [(-1, -4.0, -0.8), (1, -0.8, 4.0)])
+        self.assertEqual(self.lanes(res[2]), [(-1, -4.0, -1.4), (1, -1.4, 1.2)])
+
+    def test_carried_lanes_do_not_take_a_parking_strip(self):
+        # the painted station has no parking; the next has a strip of 2 m at the right kerb: it keeps its own lanes
+        both = [self.station(-4.0, 4.0, [mark(0.5)] if q == 0 else None, **({"park": ((0.0, None), (2.0, 1))} if q else {}))
+                for q in range(3)]
+        args, res = [a for a, _ in both], [r for _, r in both]
+        C.settle(list(range(3)), res, args)
+        self.assertEqual([(s[3], s[4]) for s in of(res[1], "parking")], [(2.0, 4.0)])
+        self.assertEqual(self.lanes(res[1]), [(-1, -4.0, -1.0), (1, -1.0, 2.0)])
+
+    def test_a_moved_lane_does_not_lie_over_a_parking_strip(self):
+        # at station 2 a shoulder lies between the parking strip and the lanes; laid along the edge the left lane
+        # moves 0.6 m left, past the shoulder and into the strip: the strip gives way, or the station keeps its own
+        both = [self.station(-4.0, 4.0) for _ in range(5)]
+        args, res = [a for a, _ in both], [r for _, r in both]
+        mine = [("parking", 0, -1, -4.0, -2.6, 11), ("shoulder", 0, 0, -2.6, -2.0, None),
+                ("drive", -1, 0, -2.0, 1.0, None), ("drive", 1, 0, 1.0, 4.0, None)]
+        res[2] = {**res[2], "strips": mine}
+        C.settle(list(range(5)), res, args)
+        ss = sorted(res[2]["strips"], key=lambda s: s[3])
+        self.assertTrue(all(b[3] >= a[4] - 0.01 for a, b in zip(ss, ss[1:])), ss)
+        self.assertEqual([(s[0], round(s[3], 2), round(s[4], 2)) for s in ss if s[0] == "parking"], [("parking", -4.0, -2.6)])
+
+    def test_a_lone_station_s_cycle_lane_beside_a_lane_gives_way_to_the_run(self):
+        # only station 2 has a cycle lane: its left lane follows the run's by PAINT_SNAP into it and the 0.8 m left
+        # is dropped; keeping the station's own lanes instead made them jump out of the run and back
+        both = [self.station(-4.0, 4.0) for _ in range(5)]
+        args, res = [a for a, _ in both], [r for _, r in both]
+        res[2] = {**res[2], "strips": [("cycle", -1, -1, -4.0, -2.5, None), ("drive", -1, 0, -2.5, 0.75, None),
+                                       ("drive", 1, 0, 0.75, 4.0, None)]}
+        C.settle(list(range(5)), res, args)
+        self.assertEqual(self.lanes(res[2]), [(-1, -3.2, 0.0), (1, 0.0, 4.0)])
+        self.assertEqual(of(res[2], "cycle"), [])
+
+    def test_a_parking_strip_ends_at_the_lane_that_moved(self):
+        both = [self.station(-4.0, 6.5 if q == 2 else 6.0, park=((0.0, None), (2.0, 1))) for q in range(5)]
+        args, res = [a for a, _ in both], [r for _, r in both]
+        self.assertEqual([(s[3], s[4]) for s in of(res[2], "parking")], [(4.5, 6.5)])
+        C.settle(list(range(5)), res, args)
+        self.assertEqual(self.lanes(res[2]), [(-1, -4.0, 0.0), (1, 0.0, 4.0)])
+        self.assertEqual([(s[3], s[4]) for s in of(res[2], "parking")], [(4.0, 6.5)])
+
+    def test_a_station_under_a_deck_or_on_the_paint_in_the_sample(self):
+        t = {"src": "s", "tram": 0, "strips": [("drive", 1, 0, -2.0, 2.0, None)], "dropped": 0, "narrow": False,
+             "tagged": True, "lot": False}
+        self.assertEqual(C.class_of({**t, "paint": True}), "lanes, painted")
+        self.assertIsNone(C.class_of({**t, "paint": True, "under": True}))
+        self.assertIn("lanes, painted", C.RULES)
 
 
 if __name__ == "__main__":
