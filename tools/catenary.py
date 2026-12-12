@@ -1009,7 +1009,7 @@ def fold(recs, r=FOLD, far=FOLD_FAR, pts=None):
     rule's pole may be the other way round: the later one is kept and carries both. And where either already carries a
     span past ARM, it holds that track by a cross-span, which holds the other's tracks as far, FOLD_FAR more: the depot
     fans' runs stood cross-span poles 1-3 m apart with spans to 28 m off. With both, the 25 pairs with a rule's pole
-    left within 3 m fold, and no track loses its last support (#1234)."""
+    left within 3 m fold, and no edge loses a support between its ends (#1234)."""
     import shapely
     lines = {}
 
