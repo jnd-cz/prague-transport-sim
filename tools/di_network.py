@@ -100,10 +100,12 @@ SECTION_LEGS = 9.0       # m: a switch drawn as a section has legs this long or 
 PHOTO_SHARE = 0.8        # of an edge's length a photo track covers for the edge to take it
 PHOTO_MATCH = 0.1        # m: DI's line within this of every point of a photo track is as good as the photo (three times
                          # the photo's own 3.1 cm around its curve, Podolská vodárna): the photo fact matches (#670)
-HEAD_APART = 1.5         # m between the tips of two switches head to head (`_head_to_head`): "Tips can be closer than
-                         # 3m apart, see dvorce" (the maintainer, 2026-12-12, #1220, with a photo of Dvorce's two
-                         # switch drives' covers a few cobbles apart); where DI draws such pairs apart, the closest are
-                         # 2.32, 3.04 and 3.26 m (of 219, 2026-12-12)
+HEAD_APART = 0.5         # m between the tips of two switches head to head where DI draws them at one point
+                         # (`_head_to_head`): "Tips can be closer than 3m apart, see dvorce", with a photo of Dvorce's
+                         # two switch drives a few cobbles apart, and "What if we put the distance at 0.5m minimum?" (the
+                         # maintainer, 2026-12-12, #1220). At 1.5 m the fit left 24 nodes over 1 degree (up to 7.4), the
+                         # branches unable to leave both forks along the through track; at 0.5 m none of the 29 pairs.
+                         # Where DI draws such pairs apart, the closest are 2.32, 3.04 and 3.26 m (of 219)
 HEAD_TURN = 30.0         # degrees: a node's two ends on one side leave within this of each other, the two sides opposite
 HEAD_FREE = 3 * HEAD_APART / 2  # m of the other track from the old node left to the fit: its line from the fork then
                                  # leaves within 1.5 times DI's angle at the node
