@@ -47,8 +47,9 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import geo  # noqa: E402
 
-FORMAT = 3   # (2: the survey's footings, the platforms' stop points and the pits' fills by place, #1044's proof;
-            # 3: an edge's stretch within a tile's reach, _Stretches, for the tiles and the platforms' rails)
+FORMAT = 4   # (2: the survey's footings, the platforms' stop points and the pits' fills by place, #1044's proof;
+            # 3: an edge's stretch within a tile's reach, _Stretches, for the tiles and the platforms' rails;
+            # 4: the shelters and the posted headroom by place, the street file's survey log in no key, #1208)
 REACH = 200.0   # m round a tile: what its ground reads (tools/city_ground.py BLOCK_MARGIN)
 EDGE_FILES = ("city.heights.json", "city.styles.json", "city.beds.json", "city.decks.json", "city.structures.json",
               "city.crosslevel.json", "city.cant.json", "city.speeds.json")
@@ -59,6 +60,13 @@ PLACED_UNDER = ("raw/osm/city-osm/",)   # (the OSM layers' file where no TRAMDAT
 # (read by the block's process, of no ground: the snapshot's name, which tools/city_ground.py build_block notes in a
 # tile's record as what it was built from)
 NOT_GROUND = ("data/MANIFEST.json",)
+# (records with a place that sat in every tile's `fields` whole: one shelter or one posted clearance changed made
+# every tile and every street square stale, #1208. Placed by their outline: the shelters among the survey's areas, the
+# headroom among the edges)
+PLACED_FIELDS = {"city.dtm.json": ("shelters", "areas", "ring"), "city.structures.json": ("headroom", "edges", "p")}
+# (a file's fields of no ground or street: the street file's `survey`, which areas took the lidar, a log of the whole
+# city read by no build: in every key, a change of the survey anywhere made every tile and square stale, #1208)
+NOT_KEYED = {"city.streets.json": ("survey",)}
 NOT_CONTENT = ("provenance", "attribution", "graph")   # (a file's fields of no ground: graph, the graph's build id
                                                        # the files are checked against; the edges' content is keyed)
 PLATFORM_SURVEY = 15.0   # m round a platform: the survey its stop type is read from (tools/city_tile.py)
@@ -199,22 +207,23 @@ def split_fields(d, n=None):
 
 
 # ---------------------------------------------------------------- places
-def load(root=ROOT, mesh=None, osm=True):
+def load(root=ROOT, mesh=None, osm=True, leave=()):
     """What places() reads: the city's files, the city mesh (`mesh`: its folder, else the current inputs'; False: none,
     for what reads no mesh) and the OSM layers (osm=False: none), each loaded whole (866 tiles: 5 s, 3.3 GB at the most
-    with places(), 2026-12-04)."""
+    with places(), 2026-12-04). `leave`: files of the city's left out, a step's own outputs (the street squares are
+    no input of themselves: with them their keys never held, the file's squares being others after each build, #1208)."""
     import city_terrain
     import city_tile
     import osm_local
     data = {}
     for name in ("city.graph.json", *EDGE_FILES, *OTHER_FILES):
         p = os.path.join(root, "data", name)
-        if os.path.exists(p):
+        if os.path.exists(p) and name not in leave:
             with open(p, encoding="utf-8") as f:
                 data[name] = json.load(f)
     for name in BINARY:
         p = os.path.join(root, "data", name)
-        if os.path.exists(p):
+        if os.path.exists(p) and name not in leave:
             with open(p, "rb") as f:
                 data[name] = f.read()
     if mesh is not False:
@@ -246,7 +255,7 @@ def places_of(data, cells, reach=REACH, size=None, origin=None, name=None):
         if name in data:
             p, rest = split_fields(data[name], ne)
             per[name] = p
-            S.every("fields", *h128({name: rest}))
+            S.every("fields", *h128({name: _placed_fields(S, name, rest, reach)}))
     eb = np.array([_box(track_graph.edge_points(g, i)) for i in range(ne)], float).reshape(-1, 4)
     stretches = _Stretches(g, per, data, node)
     _add_edges_clipped(S, stretches, eb, reach)
@@ -267,7 +276,8 @@ def places_of(data, cells, reach=REACH, size=None, origin=None, name=None):
             _every_unplaced(S, "areas", kb, kh)
             if k == "areas":
                 ab, ah = kb, kh
-        S.every("fields", *h128({"city.dtm.json": split_fields({k: v for k, v in d.items() if k not in ringed})[1]}))
+        rest = split_fields({k: v for k, v in d.items() if k not in ringed})[1]
+        S.every("fields", *h128({"city.dtm.json": _placed_fields(S, "city.dtm.json", rest, reach)}))
     if "city.zps.json" in data:
         import boxed
         d = data["city.zps.json"]
@@ -332,7 +342,8 @@ def places_of(data, cells, reach=REACH, size=None, origin=None, name=None):
         # (not the file's own `keys`, the squares' keys of its last build: with them in every key a street step that ran
         # made each ground tile stale, 866 built again in 21 min as they were, and no square's key ever held, the
         # file's keys being other ones after each build, #1208)
-        S.every("fields", *h128({"city.streets.json": split_fields({k: v for k, v in d.items() if k not in ("squares", "keys")})[1]}))
+        S.every("fields", *h128({"city.streets.json": split_fields({k: v for k, v in d.items() if k not in (
+            "squares", "keys", *NOT_KEYED["city.streets.json"])})[1]}))
     if "city.geo.json" in data:
         _add_geo(S, data["city.geo.json"], data.get("city.bld.bin", b""), reach)
     if data.get("mesh") is not None:
@@ -345,6 +356,20 @@ def places_of(data, cells, reach=REACH, size=None, origin=None, name=None):
         S.s["ground"][i, :2] = h128(sorted(map(tuple, city.ground((x0 - reach, y0 - reach, x1 + reach, y1 + reach)))))
         S.s["ground"][i, 2] = 1
     return S.digests()
+
+
+def _placed_fields(S, name, rest, reach):
+    """A file's fields of no record (split_fields' rest) without those PLACED_FIELDS places: each of their records into
+    the tiles its outline reaches, by its hash with the field's name (a record without an outline: every tile's)."""
+    if name not in PLACED_FIELDS or PLACED_FIELDS[name][0] not in rest:
+        return rest
+    field, source, outline = PLACED_FIELDS[name]
+    R = rest[field]
+    B = np.array([_box(r[outline]) if r.get(outline) else (np.inf,) * 4 for r in R], float).reshape(-1, 4)
+    H = np.array([h128({field: r}) for r in R], np.uint64).reshape(-1, 2)
+    S.add(source, B, H[:, 0], H[:, 1], reach)
+    _every_unplaced(S, source, B, H)
+    return {k: v for k, v in rest.items() if k != field}
 
 
 def _every_unplaced(S, source, B, H):
@@ -526,8 +551,8 @@ def _add_mesh(S, V, F, o, reach, chunk=2_000_000):
         S.add("terrain", B, h1, h2, reach)
 
 
-def places(cells, root=ROOT, reach=REACH, mesh=None, size=None, origin=None, name=None, osm=True):
-    return places_of(load(root, mesh, osm), cells, reach, size, origin, name)
+def places(cells, root=ROOT, reach=REACH, mesh=None, size=None, origin=None, name=None, osm=True, leave=()):
+    return places_of(load(root, mesh, osm, leave), cells, reach, size, origin, name)
 
 
 # ---------------------------------------------------------------- what a block's process read
@@ -543,7 +568,7 @@ def reads_of(tracer, modules, packages, out, root=ROOT):
     with tracer.lock:   # (a copy: the process may still be reading, reads_live)
         got, lists = dict(tracer.inputs), list(tracer.lists)
     inputs = {r: s for r, s in sorted(got.items())
-              if r not in mods and r not in stepcache.QUEUE and r != "." and not mine(r)}
+              if r not in mods and r not in stepcache.QUEUE and r not in stepcache.DERIVED and r != "." and not mine(r)}
     for r, s in sorted(tracer.found_sections.items()):
         if r in inputs and inputs[r] not in (None, "dir", "?") and not s["all"] and s["keys"] and s["opens"] == s["parses"]:
             inputs[r] = {"sections": s["keys"]}
@@ -615,7 +640,7 @@ def changed_reads(reads, root=ROOT, hashes=None):
     out += [f"package {k}" for k, v in sorted((reads.get("packages") or {}).items()) if now.get(k) != v]
     out += [f"code {r}" for r, h in reads.get("modules", {}).items() if r not in stepcache.QUEUE and hashes.state(r) != h]
     for r, s in reads.get("inputs", {}).items():
-        if r in stepcache.QUEUE or r in PLACED or r.startswith(PLACED_UNDER) or r in NOT_GROUND:
+        if r in stepcache.QUEUE or r in stepcache.DERIVED or r in PLACED or r.startswith(PLACED_UNDER) or r in NOT_GROUND:
             continue
         if isinstance(s, dict):
             try:

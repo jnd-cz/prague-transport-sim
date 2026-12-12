@@ -61,6 +61,10 @@ QUEUE = ("tools/heavy.py", "tools/baseline_store.py")
 # anew, and the lines' heights, the one step that reads it, ran again after each, #1208. No input of a step, as it is
 # none of a ground tile: tools/tile_keys.py NOT_GROUND)
 PUBLISHED = ("data/MANIFEST.json",)
+# (files that only cache another input's hash: tools/osm_local.py base_id writes the extract's beside it with the
+# extract's size and date, so it differs in each checkout that fetched the extract anew, while the extract itself, which
+# base_id probes, is in the same records. No input of a step, a ground tile or a street square, #1208)
+DERIVED = ("raw/osm/praha.osm.pbf.sha256",)
 SECTIONS = "sections:"  # (an input's value keyed by its sections: never a file's hash, so a checkout from before #816
                         # sharing the cache sees it changed and runs the step)
 
@@ -768,7 +772,7 @@ class Cache:
                 return f"{r} changed"
         out = rec["outputs"]
         for r, h in rec["inputs"].items():
-            if r in QUEUE or r in PUBLISHED:
+            if r in QUEUE or r in PUBLISHED or r in DERIVED:
                 continue
             if isinstance(h, str) and h.startswith(SECTIONS):  # (keyed by the sections the step read, #816)
                 was, now = rec.get("sections", {}).get(r), self.sections(r)
