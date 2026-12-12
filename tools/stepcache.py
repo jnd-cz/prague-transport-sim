@@ -162,7 +162,10 @@ def cache_dir(root):
 
 
 def machine_dir():
-    """The step cache's folder beside the machine's data cache (TRAMDATA_CACHE/stepcache), None without one."""
+    """The step cache's folder beside the machine's data cache (TRAMDATA_CACHE/stepcache), None without one; a folder
+    DIR_ENV names before a rebuild starts instead (a proof's own cache, which leaves the machine's records alone, #1208)."""
+    if os.environ.get(DIR_ENV):
+        return os.environ[DIR_ENV]
     c = os.environ.get("TRAMDATA_CACHE")
     return os.path.join(c, "stepcache") if c else None
 
