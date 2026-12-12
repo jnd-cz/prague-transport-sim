@@ -1005,7 +1005,11 @@ def fold(recs, r=FOLD, far=FOLD_FAR, pts=None):
     With the edges' points `pts`, one within `far` m is that one too, its spans measured again from the one kept (m
     along, side, m off), unless the kept one would then stand within TRACK_CLEAR m of a track it carries or further than
     ARM from it: two runs between two tracks each stood a pole 2.9 m in from its own, 1-3 m apart, where one centre
-    pole carries both (68 pairs within 2 m, 130 within 3 m, #1234)."""
+    pole carries both (68 pairs within 2 m, 130 within 3 m, #1234). Where the one kept cannot carry the other's spans, a
+    rule's pole may be the other way round: the later one is kept and carries both. And where either already carries a
+    span past ARM, it holds that track by a cross-span, which holds the other's tracks as far, FOLD_FAR more: the depot
+    fans' runs stood cross-span poles 1-3 m apart with spans to 28 m off. With both, the 25 pairs with a rule's pole
+    left within 3 m fold, and no track loses its last support (#1234)."""
     import shapely
     lines = {}
 
@@ -1014,7 +1018,7 @@ def fold(recs, r=FOLD, far=FOLD_FAR, pts=None):
             lines[e] = shapely.LineString(pts[e]) if pts is not None and e is not None and len(pts[e]) > 1 else None
         return lines[e]
 
-    def again(p, spans):    # (the spans measured from p, or None where p cannot carry one)
+    def again(p, spans, arm=ARM):    # (the spans measured from p, or None where p cannot carry one)
         out = []
         for e, _, _, _ in spans:
             g = line(e)
@@ -1024,31 +1028,49 @@ def fold(recs, r=FOLD, far=FOLD_FAR, pts=None):
             m = g.project(P)
             q, a, b = g.interpolate(m), g.interpolate(max(0.0, m - 0.5)), g.interpolate(min(g.length, m + 0.5))
             lat = q.distance(P)
-            if not TRACK_CLEAR <= lat <= ARM:
+            if not TRACK_CLEAR <= lat <= arm:
                 return None
             left = (b.x - a.x) * (p['y'] - q.y) - (b.y - a.y) * (p['x'] - q.x) > 0
             out.append([e, round(m, 2), 1 if left else -1, round(lat, 3)])
         return out
+    def spans_of(o):
+        return [[o['edge'], o['span'], o['side'], o['lat']], *(o.get('also') or [])]
+
+    def arm(o, p):    # (a pole holding a track beyond the arm does so by a cross-span: it holds the other's as far)
+        most = max((s[3] or 0.0) for q in (o, p) for s in spans_of(q))
+        return ARM if most <= ARM else most + far
     reach = far if pts is not None else r
     cells, gone, n = {}, set(), 0
     for k, o in sorted(enumerate(recs), key=lambda t: t[1]['source'] == 'rule:placement'):   # (stable: the runs' order)
         i, j = math.floor(o['x'] / reach), math.floor(o['y'] / reach)
         if o['source'] == 'rule:placement':
-            near = sorted(((math.hypot(p['x'] - o['x'], p['y'] - o['y']), p) for di in (-1, 0, 1) for dj in (-1, 0, 1)
-                           for p in cells.get((o['kind'], i + di, j + dj), ())
-                           if math.hypot(p['x'] - o['x'], p['y'] - o['y']) <= reach), key=lambda t: t[0])
-            spans = [[o['edge'], o['span'], o['side'], o['lat']], *(o.get('also') or [])]
-            for d, p in near:
-                carried = spans if d <= r else again(p, spans)
-                if carried is None:
+            near = sorted(((math.hypot(recs[q]['x'] - o['x'], recs[q]['y'] - o['y']), q) for di in (-1, 0, 1)
+                           for dj in (-1, 0, 1) for q in cells.get((o['kind'], i + di, j + dj), ())
+                           if math.hypot(recs[q]['x'] - o['x'], recs[q]['y'] - o['y']) <= reach), key=lambda t: t[0])
+            spans = spans_of(o)
+            for d, q in near:
+                p = recs[q]
+                if d <= r:
+                    carried = spans
+                else:
+                    carried = again(p, spans, arm(o, p))
+                if carried is not None:
+                    p.setdefault('also', []).extend(carried)
+                    gone.add(k)
+                    n += 1
+                    break
+                if p['source'] != 'rule:placement':
                     continue
-                p.setdefault('also', []).extend(carried)
-                gone.add(k)
-                n += 1
-                break
+                back = again(o, spans_of(p), arm(o, p))   # (the other way round: o kept, carrying p's spans)
+                if back is not None:
+                    o.setdefault('also', []).extend(back)
+                    gone.add(q)
+                    cells[(p['kind'], math.floor(p['x'] / reach), math.floor(p['y'] / reach))].remove(q)
+                    n += 1
+                    break
             if k in gone:
                 continue
-        cells.setdefault((o['kind'], i, j), []).append(o)
+        cells.setdefault((o['kind'], i, j), []).append(k)
     return [o for k, o in enumerate(recs) if k not in gone], n
 
 
