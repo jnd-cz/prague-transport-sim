@@ -44,6 +44,7 @@ OTHER = 5
 # boards of the page a line with none of the build's within 5 m (3 on 2026-12-07: a 25 m stretch its 5 m samples made
 # 25 m, which is 24.x m and under MIN_STRETCH on the edges, lines 9 and 23; a curve 0.1 m inside the 15 m of a switch)
 BOARDS = 3
+NEAR = 5.01      # m: a board of the page and the build's paired within its 5 m samples, and a centimetre of rounding
 FACTS = {"facing": 15, "trailingDiverging": 15, "trailingStraight": 30, "crossing": 15, "general": 50,
          "smallRadius": 15, "past": 0, "curveAccel": 1.0}
 
@@ -289,9 +290,11 @@ def pair_signs(old, new):
             ub.add(j)
             d.append(x)
     name = lambda g: f"{g['kind']}{g['v'] if g['v'] is not None else ''}@{g['s']:.0f}"  # noqa: E731
-    far = [f"{name(old[i])} / {new[j]['s']:.0f}" for x, i, j in cand if x > 5 and i in ua and j in ub and abs(old[i]["s"] - new[j]["s"]) == x]
-    return {"old": len(old), "new": len(new), "1": sum(1 for x in d if x <= 1), "5": sum(1 for x in d if 1 < x <= 5),
-            "25": sum(1 for x in d if x > 5), "far": far, "oldOnly": [name(g) for i, g in enumerate(old) if i not in ua],
+    # (within 5 m and a centimetre: the page's board on its 5 m sample, the build's at the edge's metre, 5.004 m apart
+    # at line 17's end@15835 once the route began at its first stop's sign, #1241)
+    far = [f"{name(old[i])} / {new[j]['s']:.0f}" for x, i, j in cand if x > NEAR and i in ua and j in ub and abs(old[i]["s"] - new[j]["s"]) == x]
+    return {"old": len(old), "new": len(new), "1": sum(1 for x in d if x <= 1), "5": sum(1 for x in d if 1 < x <= NEAR),
+            "25": sum(1 for x in d if x > NEAR), "far": far, "oldOnly": [name(g) for i, g in enumerate(old) if i not in ua],
             "newOnly": [name(g) for j, g in enumerate(new) if j not in ub]}
 
 

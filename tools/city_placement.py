@@ -1566,11 +1566,19 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
     log(f"stops whose walk begins at them, measured on the track continued behind: {n_behind}")
     # (the switches once the stops are known: a contact keeps clear of every stop point a walk passes, its own or not)
     points = stop_points_by_edge(out_stops)
+    # (and of the signals as they stand once merged, read along the walk as its route reads them (src/cityLists.js): one
+    # head an approach moves a junction's heads on a switch's legs to one before its fork, #1234, which a walk's own
+    # placed did not know: line 17's contacts 7 m from the page's at s 9081 and 10086)
+    import city_placement_check as cpc
+
+    def stands(w):
+        es = {p[0] for p in w.pieces}
+        return [{"s": at} for _, at, r in cpc.walk_signals(w, [x for x in signals if x["s0"][0] in es]) if not r.get("drop")]
     for wi, (targets, placed) in sw_found.items():
         w = walks[wi]
-        sw_found[wi] = walk_switches(w, net, passes, targets + passed_points(w, points), placed, sp)
+        sw_found[wi] = walk_switches(w, net, passes, targets + passed_points(w, points), stands(w), sp)
     for x in extra_out:
-        x["switches"] = walk_switches(x["walk"], net, passes, x["targets"] + passed_points(x["walk"], points), x["signals"], sp)
+        x["switches"] = walk_switches(x["walk"], net, passes, x["targets"] + passed_points(x["walk"], points), stands(x["walk"]), sp)
     switches, n_sw = merge_switches(walks, sw_found, net)
     rules = Counter(s["rule"] for s in signals)
     log(f"signals: {len(signals)} {dict(rules)}; {n['with ways']} decided per way out ({n['legs whose walks differ']} legs whose "

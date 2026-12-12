@@ -184,14 +184,20 @@ class City(unittest.TestCase):
         self.assertNotIn("pull", t)
 
     def test_a_platform_its_trams_arrive_on_short_of_room_waits_at_its_stop(self):
-        # (#1229: line 11 arrives on 2389 54.5 m short of its stop, too short for a pair waiting behind the one at the stop:
-        # behind its platform, as #1221's survey has it 10 m longer, the waiting pairs stood on the ones arriving; Bílá
-        # Hora's 17 the same, 56 m; Sídliště Řepy's 6, 176 m, keeps its trams behind its platform)
-        for name, edge, room in (("Ústřední dílny DP", 2389, 54.5), ("Bílá Hora", 17, 56.0)):
+        # (#1229: the track from where its trams arrive to its stop, `span`, too short for a pair waiting behind the one at
+        # the stop: the first waits at the stop; behind its platform the waiting pairs stood on the ones arriving. Bílá
+        # Hora's 17, 56 m. Ústřední dílny DP's 2389: line 11 arrived 54.5 m short of the stop at its timetable point;
+        # with its stop at its sign (#1241), 118.7 m, and its arrival at its own, 53.2 m, 65.5 m: a pair waits behind
+        # the platform, 1.7 m clear of the one arriving. Sídliště Řepy's 6, 176 m, keeps its trams behind its platform)
+        for name, edge, span, waits in (("Ústřední dílny DP", 2389, 65.5, "behind"), ("Bílá Hora", 17, 56.0, "at")):
             t = next(t for t in self.by[(name, None)]["tracks"] if t["edge"] == edge)
-            self.assertNotIn("pull", t, (name, t))
-            self.assertAlmostEqual(t["room"], room, delta=1.0, msg=(name, t))
-            self.assertLess(t["room"], 2 * LR.DOUBLE + LR.QUEUE_GAP, (name, t))
+            got = abs(t.get("stop", t["front"]) - t["front"]) + t["room"]
+            self.assertAlmostEqual(got, span, delta=1.0, msg=(name, t))
+            self.assertEqual(waits, "at" if got < 2 * LR.DOUBLE + LR.QUEUE_GAP else "behind", (name, t))
+            if waits == "at":
+                self.assertNotIn("pull", t, (name, t))
+            else:
+                self.assertGreater(t["pull"], 0.0, (name, t))
 
     def test_libuš_is_a_dead_end(self):
         self.assertTrue(any(t.get("stub") for t in self.by[("Libuš", None)]["tracks"]))
