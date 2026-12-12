@@ -2,7 +2,10 @@
 """Run the tools' tests: every tools/test_*.py, each in its own process, the way it must run.
 
     python -I tools/test_all.py                  # the tests without a browser (CI runs these)
-    python -I tools/test_all.py --browser        # also the ones that drive the game in Playwright
+    python -I tools/test_all.py --smoke          # start and drive the line and city games
+    python -I tools/test_all.py --browser        # full matrix, with a separate turn for timings
+    python -I tools/test_all.py --functional     # full matrix except timings
+    python -I tools/test_all.py --timings        # only checks that measure real time
     python -I tools/test_all.py -k track --list  # only names containing "track"; show the plan
 
 Each test runs with `-I` when everything it imports is in the standard library or in tools/, else with
@@ -12,6 +15,8 @@ below) is skipped and says what it needs. Exit code 1 when a test fails.
 """
 import argparse
 import ast
+from contextlib import nullcontext
+from functools import cache
 import os
 import re
 import subprocess
@@ -20,6 +25,14 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, "tools")
+
+# Measured on the development PC (#1233). The browser group runs one file at a time.
+SHARED = {"python": {"gb": 3, "cores": 2}, "functional": {"gb": 6, "cores": 2},
+          "smoke": {"gb": 4, "cores": 2}}
+EXPECT = {"python": 540, "functional": 2700, "smoke": 60, "timings": 180}
+TIMINGS = {"test_idle.py", "test_perf.py"}
+SMOKE = {"test_frame_rate.py": ["FrameRate.test_cars_drawn_between_the_steps_at_60_fps"], "test_free_ride.py": []}
+SMOKE_NEEDS = ("data/line37.json", "data/tiles.json", "data/city.routes.json", "data/city.placement.json")
 
 # tests that read data this checkout may not have (a fresh clone has only data/MANIFEST.json and
 # data/truth.json; snapshot.py data-fetch brings data/, fetch brings raw/)
@@ -30,7 +43,7 @@ NEEDS = {
     "test_height_styles.py": "data/line37.json",
     "test_idle.py": "data/line23.json",
     "test_mirror_game.py": "data/line17.json",
-    "test_report.py": "data/line17.json",
+    "test_perf.py": "data/line17.json",
     "test_review.py": "data/line17.json",
     "test_review_view.py": "data/line37.json",
     "test_touch.py": "data/line17.json",
@@ -55,7 +68,7 @@ def imports(path):
     return out
 
 
-def third_party(test):
+def third_party(test, read_imports=imports):
     """The non-stdlib modules a test needs, through the tools modules it imports."""
     seen, todo, ext = set(), [test[:-3]], set()
     while todo:
@@ -63,7 +76,7 @@ def third_party(test):
         if m in seen:
             continue
         seen.add(m)
-        for name in imports(os.path.join(TOOLS, m + ".py")):
+        for name in read_imports(os.path.join(TOOLS, m + ".py")):
             if os.path.exists(os.path.join(TOOLS, name + ".py")):
                 todo.append(name)
             elif name not in sys.stdlib_module_names:
@@ -80,11 +93,12 @@ def kind_of(test, ext=None):
 
 def plan(pattern):
     tests = sorted(f for f in os.listdir(TOOLS) if re.fullmatch(r"test_\w+\.py", f) and f != "test_all.py")
+    read_imports = cache(imports)
     rows = []
     for t in tests:
         if pattern and pattern not in t:
             continue
-        ext = third_party(t)
+        ext = third_party(t, read_imports)
         rows.append((t, kind_of(t, ext), sorted(ext)))
     return rows
 
@@ -112,62 +126,113 @@ def summary(out):
     return f"{ran[-1]} tests, {end[-1]}" if ran and end else ""
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--browser", action="store_true", help="also run the Playwright tests")
-    ap.add_argument("-k", dest="pattern", help="only tests whose file name contains this")
-    ap.add_argument("--list", action="store_true", help="show what would run, how, and stop")
-    ap.add_argument("--timeout", type=int, default=900, help="seconds per test (default 900)")
-    a = ap.parse_args()
-    # (a failed test's last lines go out as they are: redirected to a file on Windows the stream is cp1252, and a
-    # Czech letter in them ended the whole run at the first failure, the tests after it not run, batch N 2026-12-08)
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    rows = plan(a.pattern)
-    if a.list:
-        for t, kind, ext in rows:
-            need = NEEDS.get(t)
-            print(f"{t:40} {kind:8} {', '.join(ext) or '-'}{f'  (needs {need})' if need else ''}")
-        return 0
-    if not a.pattern:  # (the whole suite, ~6 min: a heavy job; -k picks a few tests, #536)
-        sys.path.insert(0, TOOLS)
-        import heavy
-        # (the plain suite states its time: a machine without a history, CI, held it for the night as a job of unknown
-        # time, #851. With the page tests the history's: the 24 min stated on 2026-11-24 became 40-43, #1019; that kind
-        # runs by day whatever its time, baseline_store.DAY_KINDS)
-        heavy.turn("test_all" + (" --browser" if a.browser else ""), expect=None if a.browser else 360)
-    failed, skipped, t0 = [], [], time.time()
+def groups(rows, suite):
+    """Partition a full run into separate queue turns. The list view retains discovery order."""
+    if suite in ("functional", "browser"):
+        yield "functional", [r for r in rows if r[0] not in TIMINGS]
+    if suite in ("timings", "browser"):
+        yield "timings", [r for r in rows if r[0] in TIMINGS]
+    if suite == "smoke":
+        yield "smoke", [r for r in rows if r[0] in SMOKE]
+    if suite == "python":
+        yield "python", rows
+
+
+def turn(group, whole):
+    if not whole and group not in ("timings", "smoke"):
+        return nullcontext()
+    sys.path.insert(0, TOOLS)
+    import heavy
+    from baseline_store import HeavyJob, queued_turns
+    if heavy.held():
+        parent = int(os.environ[heavy.HELD])
+        if group == "timings" and any(j["pid"] == parent and j.get("share") for j in queued_turns()):
+            raise SystemExit("timings need an exclusive turn: run test_all.py --timings separately")
+        return nullcontext()
+    # Keep the existing daytime exception for the full functional browser run (#1019).
+    kind = {"python": "test_all.py", "functional": "test_all.py --browser --functional",
+            "smoke": "test_all.py --smoke", "timings": "test_all.py --timings"}[group]
+    return HeavyJob(f"test_all {group}", share=SHARED.get(group), expect=EXPECT[group], kind=kind)
+
+
+def run(rows, group, timeout):
+    failed, skipped, t0 = [], [], time.monotonic()
     for t, kind, _ext in rows:
-        if kind == "browser" and not a.browser:
+        if kind == "browser" and group == "python":
             skipped.append((t, "browser test (--browser)"))
             continue
         need = NEEDS.get(t)
         if need and not os.path.exists(os.path.join(ROOT, need)):
             skipped.append((t, f"needs {need} (python -I tools/snapshot.py {'fetch' if need.startswith('raw/') else 'data-fetch'})"))
             continue
-        t1 = time.time()
+        t1 = time.monotonic()
+        args = SMOKE[t] if group == "smoke" else []
         # (its own process group: on a timeout the servers and browsers it started go with it)
-        p = subprocess.Popen([sys.executable, *flags(kind), os.path.join(TOOLS, t)], cwd=ROOT, stdout=subprocess.PIPE,
+        p = subprocess.Popen([sys.executable, *flags(kind), os.path.join(TOOLS, t), *args], cwd=ROOT, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
                              # (a test that runs a heavy tool's main does not queue behind the real jobs, #280)
                              env={**os.environ, "TRAM_HEAVY_NOWAIT": "1"},
                              start_new_session=os.name != "nt",
                              creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
         try:
-            out, _ = p.communicate(timeout=a.timeout)
+            out, _ = p.communicate(timeout=timeout)
             code = p.returncode
         except subprocess.TimeoutExpired:
             kill_tree(p)
             out, _ = p.communicate()
-            code, out = "timeout", (out or "") + f"\n(timed out after {a.timeout} s)"
+            code, out = "timeout", (out or "") + f"\n(timed out after {timeout} s)"
         ok = code == 0
-        print(f"{'ok  ' if ok else 'FAIL'} {t:40} {kind:8} {time.time() - t1:6.1f} s  {summary(out)}", flush=True)
+        print(f"{'ok  ' if ok else 'FAIL'} {t:40} {kind:8} {time.monotonic() - t1:6.1f} s  {summary(out)}", flush=True)
         if not ok:
             failed.append(t)
             print("\n".join("     " + ln for ln in out.strip().splitlines()[-25:]), flush=True)
+    return failed, skipped, time.monotonic() - t0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    modes = ap.add_mutually_exclusive_group()
+    for mode, help_text in (("browser", "run the entire matrix in separate functional and timing turns"),
+                            ("functional", "run the entire matrix except timings"),
+                            ("smoke", "start and drive the line and city games"),
+                            ("timings", "run only timing-sensitive browser checks")):
+        modes.add_argument(f"--{mode}", const=mode, action="store_const", dest="suite", help=help_text)
+    ap.set_defaults(suite="python")
+    ap.add_argument("-k", dest="pattern", help="only tests whose file name contains this")
+    ap.add_argument("--list", action="store_true", help="show what would run, how, and stop")
+    ap.add_argument("--timeout", type=int, default=900, help="seconds per test (default 900)")
+    a = ap.parse_args()
+    # (a failed test's last lines go out as they are: a Czech letter on a cp1252 pipe ended the old runner)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    rows = plan(a.pattern)
+    selected = list(groups(rows, a.suite))
+    if a.list:
+        names = {t for _, batch in selected for t, _, _ in batch}
+        for t, kind, ext in rows:
+            if t not in names:
+                continue
+            need = NEEDS.get(t)
+            print(f"{t:40} {kind:8} {', '.join(ext) or '-'}{f'  (needs {need})' if need else ''}")
+        return 0
+    if a.suite == "smoke":
+        missing = [file for file in SMOKE_NEEDS if not os.path.isfile(os.path.join(ROOT, file))]
+        if missing:
+            ap.error(f"smoke needs {', '.join(missing)} (python -I tools/snapshot.py data-fetch)")
+    passed, failed, skipped, elapsed = 0, [], [], 0.0
+    for group, batch in selected:
+        if not batch:
+            continue
+        with turn(group, not a.pattern) as job:
+            errors, omitted, wall = run(batch, group, a.timeout)
+            if job:
+                job.rc = int(bool(errors))
+        passed += len(batch) - len(errors) - len(omitted)
+        failed.extend(errors)
+        skipped.extend(omitted)
+        elapsed += wall
     for t, why in skipped:
         print(f"skip {t:40} {why}")
-    print(f"{len(rows) - len(skipped) - len(failed)} passed, {len(failed)} failed, {len(skipped)} skipped"
-          f" in {time.time() - t0:.0f} s")
+    print(f"{passed} passed, {len(failed)} failed, {len(skipped)} skipped in {elapsed:.0f} s")
     return 1 if failed else 0
 
 

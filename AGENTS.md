@@ -104,8 +104,9 @@ things are done, and why a rule exists, is in the files it points to:
   (DEVELOPING.md lists them). Multi-line scripts go into a file, not a shell heredoc.
 - **Ports:** dev server `python tools/serve.py 8742` (Claude; Codex 8743); never use or stop 8740. A tool or test
   that needs a page starts its own server on a free port.
-- **Tests:** `python -I tools/test_all.py` (`--browser` adds the page tests, `-k name` picks some). A changed tool
-  runs its `tools/test_<tool>.py`; a new tool gets one; a test that drives a page has a time limit.
+- **Tests:** Python CI, `python -I tools/test_all.py --smoke` for game changes, and the change's tier checks.
+  Shared startup and data-format changes run the full matrix (`--browser`), as does the nightly run on pinned
+  data. A changed tool runs its `tools/test_<tool>.py`; a new tool gets one; a test that drives a page has a time limit.
 - **Which checks a change needs:** `python -I tools/tiers.py` picks them from the diff (the table is in it); a
   change of two kinds runs both; `/regress` runs them. A world checkpoint (W1, W2 …) runs every check on every line.
 - **Heavy jobs take turns** (#516; DEVELOPING.md, Heavy jobs, lists the tools that take
