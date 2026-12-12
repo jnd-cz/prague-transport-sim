@@ -538,16 +538,26 @@ export function makePhotoT3({ variant = '6892', fleet = variant, line = '23',
     box(interior, 'Door_header', [.15,.085,1.46], [-1.16,2.691,z], cream);
     mesh(interior, 'Door_warning_lamp', new THREE.SphereGeometry(.045,12,6), amber,-1.06,2.70,z).scale.y=.55;
   }
-  box(interior, 'Driver_console', [1.40, .15, .56], [.1, 1.63, 6.16], dark);
-  box(interior, 'Driver_seat', [.48, .12, .47], [.36, 1.30, 5.63], rubber);
-  box(interior, 'Driver_seat_back', [.48, .50, .1], [.36, 1.60, 5.37], rubber);
-  // Looking forward in 18532, the driver is behind the window-side panel; the gate is beside the entry.
-  for (const [a, b] of [[-.55, .05], [.05, 1.16]]) {
-    box(interior, 'Cab_partition_laminate', [b - a, .76, .035], [(a + b) / 2, 1.26, 4.89], wallMat);
-    plate(interior, 'Cab_partition_glazing', rr(a, 1.64, b - a, .88, .018), glass, 0, 0, 4.89);
-    for (const y of [.89, 1.64, 2.52]) rod(interior, 'Cab_frame', V(a, y, 4.89), V(b, y, 4.89), .016, chrome);
+  box(interior, 'Driver_console', [.94, .15, .48], [.67, 1.63, 6.20], dark);
+  box(interior, 'Driver_seat', [.48, .12, .47], [.56, 1.30, 5.63], rubber);
+  box(interior, 'Driver_seat_back', [.48, .50, .1], [.56, 1.60, 5.37], rubber);
+  // Return the partition towards the nose ahead of the front entrance.
+  // The door-side passage runs between its glazed side and the stair head.
+  const [cabEndX, , cabEndZ] = endPoint(-1.43, 2.40, 1, .018);
+  const cabCorners = [[1.215, 4.89], [.23, 4.89], [.23, 5.92], [cabEndX, cabEndZ]];
+  const cabSill = 1.64, cabTop = 2.52;
+  for (let i = 1; i < cabCorners.length; i++) {
+    const [ax, az] = cabCorners[i - 1], [bx, bz] = cabCorners[i];
+    const panel = group(interior, 'Cab_partition_panel', ax, 0, az);
+    panel.rotation.y = Math.atan2(az - bz, bx - ax);
+    const width = Math.hypot(bx - ax, bz - az), bottom = T3_PHOTO.floor;
+    box(panel, 'Cab_partition_laminate', [width, cabSill - bottom, .035],
+      [width / 2, (cabSill + bottom) / 2, 0], wallMat);
+    surface(panel, 'Cab_partition_glazing', [cabSill, cabTop].map(y => [[0, y, 0], [width, y, 0]]), glass);
+    for (const y of [cabSill, cabTop]) box(panel, 'Cab_frame', [width, .032, .034], [width / 2, y, 0], chrome);
   }
-  for (const x of [-.55, .05, 1.16]) rod(interior, 'Cab_jamb', V(x, .89, 4.89), V(x, 2.52, 4.89), .018, chrome);
+  for (const [x, z] of cabCorners) box(interior, 'Cab_jamb', [.036, cabTop - T3_PHOTO.floor, .036],
+    [x, (cabTop + T3_PHOTO.floor) / 2, z], poleMat);
 
   // Each opening has two bi-fold pairs, outer hinge then inner hinge (four leaves).
   for (const [i, z] of T3_PHOTO.doors.entries()) {
