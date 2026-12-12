@@ -67,24 +67,27 @@ def sha(path):
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
-def districts(lines=LINES, buffer=0.0, network=False):
+def districts(lines=LINES, buffer=0.0, network=False, paths=None):
     """Intersect complete line segments (including pathBack), not sampled points or bounding boxes;
     with a buffer, the corridor around them (the ZPS street survey's, dtm_packages.CORRIDOR). With network, also
     every district OSM's tram ways cross by over a metre (DI's: Praha 15's and Štěrboholy's depots and yards,
-    Slivenec's line, a spur in Zličín were missing with the five lines', #715)."""
+    Slivenec's line, a spur in Zličín were missing with the five lines', #715). `paths` ({name: geometry in the
+    city frame}) stands in for the lines' files: the city's steps give the graph's tracks, and read no line's file
+    (one a rebuild writes after them, so that a second rebuild ran them again, #1208)."""
     import osmium
     from shapely.geometry import LineString
     from shapely.ops import polygonize, unary_union
     from osm_local import PRAHA, relations
 
     frame = Frame()
-    paths = {}
-    for line in lines:
-        data = load_line(line)
-        if data.get('frame') != {'crs': 'EPSG:5514', 'origin': list(frame.to_jtsk(0, 0))}:
-            raise ValueError(f'line {line}: rebuild in the city frame first')
-        paths[line] = unary_union([LineString([p[:2] for p in data[key]])
-                                   for key in ('path', 'pathBack') if data.get(key)])
+    if paths is None:
+        paths = {}
+        for line in lines:
+            data = load_line(line)
+            if data.get('frame') != {'crs': 'EPSG:5514', 'origin': list(frame.to_jtsk(0, 0))}:
+                raise ValueError(f'line {line}: rebuild in the city frame first')
+            paths[line] = unary_union([LineString([p[:2] for p in data[key]])
+                                       for key in ('path', 'pathBack') if data.get(key)])
     areas = {line: path.buffer(buffer) if buffer else path for line, path in paths.items()}
     tram = None
     if network:
