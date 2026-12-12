@@ -1360,7 +1360,7 @@ the pinned #291 and only proposes.
   turn themselves: `headless.py`, `rebuild.py`, `frametime.py`, `city_terrain.py`, `ground_mesh.py`;
   `build_line.py`, `dtm.py`, `line_heights.py`, `deck_fit.py`, `import_track_heights.py`, `street_profile.py` and
   `ground_partition.py` when run alone; `city_ground.py`; `ground_place.py` for several places or `--rings` (one place runs as it
-  is); `test_all.py` for the whole suite (`tools/test_heavy.py` holds this list to the code). Anything else runs
+  is); `test_all.py` for the whole suite and timing checks (`tools/test_heavy.py` holds this list to the code). Anything else runs
   through `heavy.py`.
 - Two kinds. A job alone (a timing, or one of unknown size: every tool that does not say otherwise, plain
   `heavy.py`) waits for every job before it and every job running, and holds those after it. A shared job (a count
@@ -1387,8 +1387,8 @@ the pinned #291 and only proposes.
   contradicts gives way to it, in one line: when 3 or more of the kind's last 10 runs stated the same time and their
   median differs from it by 1.5× or more (`baseline_store.stated_or_history`, #1019: `test_all.py` stated 24 min
   for `--browser`, its runs took 40-43; a time a tool works out per run differs from run to run, so it stands; a bare
-  `bash`'s runs are any work, so its stated time stands too). The suite with the page tests (`test_all.py
-  --browser`, ~41 min) runs by day all the same, as the check every branch runs before it is ready
+  `bash`'s runs are any work, so its stated time stands too). The full browser suite's functional phase
+  (`test_all.py --browser` or `--functional`) retains the daytime exception
   (`baseline_store.DAY_KINDS`; the user, 2026-12-03, #1019: an exception for it before raising the limit
   wholesale). While it waits it stands
   ahead of no other job, and the board shows it "held for the night". On the user's word it runs by day:
@@ -1555,6 +1555,18 @@ go into a "Findings" section of the PR.
 ### Page checks and tests
 
 **Page checks and tests:**
+- Before a PR is ready, check Python CI (`python -I tools/test_all.py` on a data-free checkout) and run
+  `python -I tools/tiers.py` for the checks selected by the diff. Game changes also run
+  `python -I tools/test_all.py --smoke` after `snapshot.py data-fetch`. It drives the line game on line 37 and
+  the city game. Run the full matrix for changes to shared startup, loaders or data formats.
+- For the nightly matrix, fetch the built data and raw inputs pinned by the checkout and run
+  `python -I tools/test_all.py --browser`. It runs the functional group in a shared turn and the real-time
+  performance and idle checks in an exclusive turn. Run these groups on their own with `--functional` and
+  `--timings`. The functional group runs one file at a time with 6 GB and two cores reserved, calibrated on
+  the 5.31 GB browser pilot beside the tile build and city-signals check (#1233).
+- Ground mesh and DI-network changes run their local test files with the pinned inputs to exercise the all-lines
+  crack check and network-cache parity. The line placement and track-bed browser parity checks remain in the full
+  run while their line-data paths are supported. Run them for changes to those paths.
 - In a page: `tools/lint.js` on a page loaded with `?keepgeo` (`lint()`; `lint({ traffic: true })` averages seeds
   22, 7, 1234); benches in `tools/bench/` (u3, redruns, walkers; `batch.html`).
 - Run long browser jobs unawaited and poll: script calls time out at 45 s. A background window throttles frames,
