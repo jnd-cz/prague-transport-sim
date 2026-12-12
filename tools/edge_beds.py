@@ -15,6 +15,7 @@ null]}, a sample every `step` m from the edge's first node, the last at its end.
 import argparse
 import glob
 import json
+import math
 import os
 import re
 import sys
@@ -36,13 +37,21 @@ FAR = [[9e8, 9e8], [9e8 + 1.0, 9e8]]   # a route no edge is near: every sample t
 NEAR = 0.3   # m in plan: a line's track sample and an edge are one track (--check)
 
 
+def samples(length, step=STEP):
+    """How many samples an edge of this drawn length has: one every `step` m from its first node, and one at its end."""
+    return max(1, math.ceil(length / step - 1e-9)) + 1
+
+
 def as_tracks(g, styles, step=STEP):
     """The graph's edges as a line's drawn tracks for tools/track_beds.py: {path, heights, tracks: [{p, zs, styles}]}.
     `zs` only says how many samples an edge has: one every `step` m and one at its end."""
     tracks = []
     for e in range(len(g["edges"]["a"])):
         p = [[float(x), float(y)] for x, y in track_graph.edge_points(g, e)]
-        n = int(g["edges"]["length"][e] / 1000.0 / step) + 2
+        # (as the heights count them, tools/line_heights.py `along`: from the drawn line's own length. By the
+        # graph's length in whole mm an edge of 18.000 m drawn 17.9997 m long had 11 bed samples for its 10
+        # heights, and the two city blocks it lies in did not build: 1 edge of 2,582, 2026-12-11)
+        n = samples(shapely.LineString(p).length if len(p) > 1 else 0.0, step)
         tracks.append({"p": p, "zs": [0.0] * n, "styles": [[float(a), float(b), s] for a, b, s, *_ in styles[e]]})
     return {"path": FAR, "heights": {"step": step}, "tracks": tracks}
 

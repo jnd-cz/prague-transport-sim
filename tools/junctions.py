@@ -42,6 +42,20 @@ stop line: the contact cannot tell which way the tram goes, src/junction.js call
 Check-outs on one track within OUT_SAME m are one, at the farthest: past a merging switch one contact serves both ways
 in (Kobylisy, the maintainer). Each is {id, kind, at: [edge, mm, dir], groups}. These are defaults; a place's contacts
 are to be set by a review (not yet).
+
+**A shared section** (#1218; the maintainer on #1197, 2026-12-11: one controller that lets a direction in only when
+the section is empty) is a stretch of SHARE_MIN m or more where the tracks of two opposite directions lie within SHARE m
+of each other, so that two trams cannot pass (Letenská's interlaced track at Malostranské náměstí, the only one with
+heads on the graph today), or one edge the timetable's routes run both ways. Its **entry heads** are the nearest tram
+head before each end on that end's edge, SHARE_HEAD m at most. The controllers of the two entry heads become one
+record, named by the first of them (`of`: all of them), and it gets `sections`: [{id, groups: [a, b], enter: [m, m],
+leave: [m, m], with, ways}], each entry group's metres from its stop line to where it enters the section and to where
+it has left it, and `with`: per entry group the other tram groups of the record whose stop line lies on its way till
+WITH_PAST m past the section, [[group, m from the entry's stop line]] (a tram held at one of them stands in the section:
+the controller lets it in only in a stage where that one goes too). Each entry group gets an `enter` contact ENTER_PAST m past its stop line (a collector past it is in the
+section, till it checks out) and its check-out OUT_PAST m past the section's far end. src/junction.js gives an entry
+group its go only while no collector of the other is between the two. A section with no head before an end gets no
+controller and is listed (`build`'s log).
 """
 import argparse
 import heapq
@@ -71,6 +85,12 @@ FREE_IN = 150.0    # m before the stop line a check-in contact lies on a free tr
 IN_BACK = 6.0      # m before the stop's sign a check-in contact lies (the maintainer, #1195's PR: Kobylisy, about 6 m)
 OUT_PAST = 15.0    # m past the farthest meeting point of the group's movement the check-out lies (a T3's length)
 OUT_MIN = 20.0     # m past the stop line a check-out lies at least
+SHARE = 2.6        # m between two tracks' centre lines under which two trams' bodies meet (a T3's width, WIDTH)
+SHARE_MIN = 25.0   # m: the shortest stretch that is a shared section (two tracks crossing at a flat angle share less)
+SHARE_GAP = 3.0    # m along a track a stretch's samples may lie apart
+SHARE_HEAD = 100.0 # m before a section's end the tram head that guards it may stand
+ENTER_PAST = 2.0   # m past an entry head's stop line its `enter` contact lies
+WITH_PAST = 30.0   # m past a section's far end a head still holds a tram in it (a 2×T3's length)
 SAME = 3.0         # m on one track within which check-ins are one
 OUT_SAME = 25.0    # m on one track within which check-outs are one, at the farthest
 
@@ -284,12 +304,17 @@ def stops_before(head, routes, track):
     return sorted(([k, v] for k, v in found.items()), key=lambda kv: kv[1])
 
 
-def contacts(groups, heads, routes, conf):
+def contacts(groups, heads, routes, conf, sections=()):
     """The trolley wire contacts of one controller's tram groups (module docstring): [{id, kind, at, groups}]."""
     far = defaultdict(float)
     for a, b, ma, mb in conf:
         far[a] = max(far[a], ma)
         far[b] = max(far[b], mb)
+    entry = set()
+    for sec in sections:
+        for gid, m in zip(sec["groups"], sec["leave"]):
+            far[gid] = max(far[gid], m)
+            entry.add(gid)
     raw = defaultdict(list)    # (kind, edge, dir) -> [(m, group)]
     for g in groups:
         if g["kind"] != "tram":
@@ -303,7 +328,8 @@ def contacts(groups, heads, routes, conf):
                 st = [s for _, s, *_ in r.get("stops", ()) if 0 < at - s <= BEFORE]
                 s_in = max(0.0, max(st) - IN_BACK) if st else max(0.0, at - FREE_IN)
                 s_out = at + max(OUT_MIN, far[g["id"]] + OUT_PAST)
-                for kind, s in (("in", s_in), ("out", s_out)):
+                kinds = [("in", s_in), ("out", s_out)] + ([("enter", at + ENTER_PAST)] if g["id"] in entry else [])
+                for kind, s in kinds:
                     p = route_point(r, s)
                     if p:
                         raw[(kind, p[0], p[2])].append((p[1], g["id"]))
@@ -312,18 +338,114 @@ def contacts(groups, heads, routes, conf):
         ms.sort()
         run = [ms[0]]
         for x in ms[1:] + [None]:
-            if x is not None and x[0] - run[-1][0] <= (SAME if kind == "in" else OUT_SAME):
+            if x is not None and x[0] - run[-1][0] <= (OUT_SAME if kind == "out" else SAME):
                 run.append(x)
                 continue
-            m = sum(y[0] for y in run) / len(run) if kind == "in" else (run[-1][0] if d > 0 else run[0][0])
+            m = sum(y[0] for y in run) / len(run) if kind != "out" else (run[-1][0] if d > 0 else run[0][0])
             out.append({"id": f"{kind}{e}{'+' if d > 0 else '-'}{round(m)}", "kind": kind,
                         "at": [e, round(m * 1000), d], "groups": sorted({y[1] for y in run})})
             run = [x]
     return out
 
 
-def record(ctl, heads, track, roads, junction_nodes, routes):
-    """One controller's record: {ctl, groups: [{id, kind, heads, stop, before?, button?}], conflicts}."""
+def shared_sections(track, routes):
+    """The stretches two opposite directions share (module docstring): [{ways: [[edge, dir, m in, m out], [...]],
+    length}], `m in` where that way enters the stretch along its edge and `m out` where it has left it."""
+    use = defaultdict(set)
+    for r in routes:
+        for e, d, *_ in r.get("edges", ()):
+            use[int(e)].add(int(d))
+    out = []
+    for e in sorted(use):    # (one edge run both ways: a single track, its whole length)
+        if len(use[e]) == 2 and track.length(e) >= SHARE_MIN:
+            L = round(track.length(e), 1)
+            out.append({"ways": [[e, 1, 0.0, L], [e, -1, L, 0.0]], "length": L})
+    cell = 4.0
+    grid = defaultdict(list)
+    S = {}
+    for e in sorted(use):
+        S[e] = resample(track.pts[e], 1.0)
+        for i, (x, y, *_) in enumerate(S[e]):
+            grid[(int(x // cell), int(y // cell))].append((e, i))
+    near = defaultdict(list)    # (edge, dir, edge, dir) -> [(m on the first, m on the second)]
+    for e in sorted(S):
+        for x, y, m, hx, hy in S[e]:
+            cx, cy = int(x // cell), int(y // cell)
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for e2, j in grid.get((cx + dx, cy + dy), ()):
+                        if e2 <= e:
+                            continue
+                        x2, y2, m2, hx2, hy2 = S[e2][j]
+                        if (x - x2) ** 2 + (y - y2) ** 2 >= SHARE * SHARE:
+                            continue
+                        for d1 in sorted(use[e]):
+                            for d2 in sorted(use[e2]):
+                                if d1 * d2 * (hx * hx2 + hy * hy2) < -ALONG:
+                                    near[(e, d1, e2, d2)].append((m, m2))
+    for (e, d1, e2, d2), ms in sorted(near.items()):
+        ms.sort()
+        run = [ms[0]]
+        for x in ms[1:] + [None]:
+            if x is not None and x[0] - run[-1][0] <= SHARE_GAP:
+                run.append(x)
+                continue
+            a0, a1 = run[0][0], run[-1][0]
+            b0, b1 = min(y[1] for y in run), max(y[1] for y in run)
+            if a1 - a0 >= SHARE_MIN:
+                way = lambda d, lo, hi: [lo, hi] if d > 0 else [hi, lo]  # noqa: E731
+                out.append({"ways": [[e, d1] + [round(v, 1) for v in way(d1, a0, a1)],
+                                     [e2, d2] + [round(v, 1) for v in way(d2, b0, b1)]], "length": round(a1 - a0, 1)})
+            run = [x]
+    return out
+
+
+def entry_head(way, heads):
+    """The tram head that guards a section's end: the nearest before where `way` [edge, dir, m in, m out] enters it, on
+    its edge, SHARE_HEAD m back at most (one at the very end counts, 3 m in): (head, m from its stop line to the
+    entry), or None."""
+    e, d, m_in, _ = way
+    best = None
+    for h in heads:
+        if h["kind"] != "tram" or not h.get("ctl") or h["stop"][0] != e or h["stop"][2] != d:
+            continue
+        back = (m_in - h["stop"][1] / 1000.0) * d
+        if -3.0 <= back <= SHARE_HEAD and (best is None or back < best[1]):
+            best = (h, back)
+    return best
+
+
+def sections_of(track, routes, heads, log=print):
+    """The shared sections with a head before each end: [{id, heads: [id, id], ctls: [ctl, ctl], groups, enter, leave,
+    ways, length}]; the others are logged."""
+    out = []
+    for sec in shared_sections(track, routes):
+        ends = [entry_head(w, heads) for w in sec["ways"]]
+        name = "s" + "-".join(f"{w[0]}{'+' if w[1] > 0 else '-'}" for w in sec["ways"])
+        if not all(ends):
+            log(f"shared section {name}, {sec['length']} m, ways {sec['ways']}: no tram head before "
+                f"{'either end' if not any(ends) else 'one end'}, no controller")
+            continue
+        through = []
+        for (h0, back), w in zip(ends, sec["ways"]):
+            reach = max(0.0, back) + abs(w[3] - w[2]) + WITH_PAST
+            ws = {}
+            for h in heads:
+                if h["kind"] != "tram" or not h.get("ctl") or h is h0 or h["stop"][0] != w[0] or h["stop"][2] != w[1]:
+                    continue
+                m = (h["stop"][1] - h0["stop"][1]) / 1000.0 * w[1]
+                if 0 < m <= reach and h["ctl"] in [x["ctl"] for x, _ in ends]:
+                    ws[h["group"]] = round(m, 1)
+            through.append(sorted(([g, m] for g, m in ws.items()), key=lambda x: x[1]))
+        out.append({"id": name, "heads": [h["id"] for h, _ in ends], "ctls": [h["ctl"] for h, _ in ends], "with": through,
+                    "groups": [h["group"] for h, _ in ends], "enter": [round(max(0.0, b), 1) for _, b in ends],
+                    "leave": [round(max(0.0, b) + abs(w[3] - w[2]), 1) for (_, b), w in zip(ends, sec["ways"])],
+                    "ways": sec["ways"], "length": sec["length"]})
+    return out
+
+
+def record(ctl, heads, track, roads, junction_nodes, routes, sections=()):
+    """One controller's record: {ctl, groups: [{id, kind, heads, stop, before?, button?}], conflicts, sections?, of?}."""
     by = defaultdict(list)
     for h in heads:
         by[h["group"]].append(h)
@@ -350,7 +472,10 @@ def record(ctl, heads, track, roads, junction_nodes, routes):
         groups.append(g)
     conf = conflicts(groups)
     rec = {"ctl": ctl, "groups": [{k: v for k, v in g.items() if k != "paths"} for g in groups], "conflicts": conf}
-    cs = contacts(groups, by, routes, conf)
+    if sections:
+        rec["of"] = sorted({c for sec in sections for c in sec["ctls"]})
+        rec["sections"] = [{k: sec[k] for k in ("id", "groups", "enter", "leave", "with", "ways")} for sec in sections]
+    cs = contacts(groups, by, routes, conf, sections)
     if cs:
         rec["contacts"] = cs
     return rec
@@ -383,11 +508,24 @@ def load(root=ROOT):
 
 def build(root=ROOT, only=None, log=print):
     g, R, H, RT, track, roads, junction_nodes = load(root)
+    # (a shared section's two entry heads: one controller, named by the first of theirs)
+    secs = sections_of(track, RT["routes"], H["heads"], log)
+    one = {}
+    for sec in secs:
+        cs = sorted({one.get(c, c) for c in sec["ctls"]})
+        for c in list(one) + sec["ctls"]:
+            if one.get(c, c) in cs:
+                one[c] = cs[0]
     by = defaultdict(list)
     for h in H["heads"]:
-        if h.get("ctl") and (only is None or h["ctl"] == only):
-            by[h["ctl"]].append(h)
-    recs = [record(c, hs, track, roads, junction_nodes, RT["routes"]) for c, hs in sorted(by.items())]
+        c = one.get(h.get("ctl"), h.get("ctl"))
+        if c and (only is None or c == one.get(only, only)):
+            by[c].append(h)
+    recs = [record(c, hs, track, roads, junction_nodes, RT["routes"],
+                   [sec for sec in secs if one[sec["ctls"][0]] == c]) for c, hs in sorted(by.items())]
+    for sec in secs:
+        log(f"shared section {sec['id']}, {sec['length']} m: heads {sec['heads']}, controller {one[sec['ctls'][0]]} "
+            f"(of {sorted(set(sec['ctls']))}), enter {sec['enter']} m, leave {sec['leave']} m")
     cs = [c for r in recs for c in r.get("contacts", ())]
     log(f"{len(recs)} controllers, {sum(len(r['groups']) for r in recs)} signal groups, "
         f"{sum(len(r['conflicts']) for r in recs)} conflicts, {len(cs)} contacts "

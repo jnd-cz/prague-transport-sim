@@ -32,9 +32,22 @@ STYLES = [[[0.0, 40.0, "grass", "mark"]], [[0.0, 40.0, "grass", "mark"]], [[0.0,
 class Beds(unittest.TestCase):
     def test_an_edge_is_a_drawn_track_with_its_own_styles(self):
         d = B.as_tracks(G, STYLES)
-        self.assertEqual(len(d["tracks"][0]["zs"]), 22)            # (a sample every 2 m of 40 m, and one at the end)
+        self.assertEqual(len(d["tracks"][0]["zs"]), 21)            # (a sample every 2 m of 40 m, the last at its end)
         self.assertEqual(d["tracks"][2]["styles"], [[0.0, 40.0, "ballast"]])
         self.assertEqual(d["heights"]["step"], 2.0)
+
+    def test_an_edge_has_as_many_bed_samples_as_heights_whatever_its_length_rounds_to(self):
+        import math
+
+        import line_heights
+        for length in (17.9997, 18.0, 18.0003, 17.3, 0.4):
+            pts = [(0.0, 0.0), (length, 0.0)]
+            g = graph((0, 1, pts))
+            g["edges"]["length"] = [int(round(length * 1000))]     # (as the graph writes it: whole mm)
+            drawn = B.track_graph.edge_points(g, 0)
+            heights = max(1, math.ceil(math.dist(*drawn) / line_heights.OUT_STEP - 1e-9)) + 1   # (line_heights `along`)
+            self.assertEqual(len(B.as_tracks(g, [[[0.0, length, "grass", "mark"]]])["tracks"][0]["zs"]), heights, length)
+        self.assertEqual(B.STEP, line_heights.OUT_STEP)
 
     def test_paired_edges_meet_half_way_and_a_lone_one_takes_its_styles_width(self):
         out = B.build(G, STYLES, None)

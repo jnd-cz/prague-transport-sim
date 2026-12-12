@@ -39,6 +39,7 @@ const IRC_REACH = 80;   // m ahead the radio sets a switch (src/game.js irc)
 const COARSE = 10;      // m between the points of our route on the minimap
 const STAND = 15;       // m before its stop line a tram standing counts as standing at it (src/lineJunctions.js)
 const SIGNAL_PENALTY = 200; // points for a head passed at stop (src/game.js)
+const SECTION_PENALTY = 300; // points for a shared section's entry head passed at stop (the line game's, src/game.js)
 const COLLISION_PENALTY = 300; // points for a collision (src/game.js _collision)
 
 export class RideGame {
@@ -161,7 +162,7 @@ export class RideGame {
       sig.preferred = J.called(sig.jn);
       if (prevS < sig.s && tram.s >= sig.s && sig.state === 'stop' && J.stopFor(sig.jn) > 1.5) {
         this.signalsPassed.push({ key: sig.key, s: sig.s, clock: this.clock });
-        if (this.onRun) this.penalty('signal', SIGNAL_PENALTY, t('msg.passedSignal'));
+        if (this.onRun) this.penalty('signal', sig.jn.section ? SECTION_PENALTY : SIGNAL_PENALTY, t('msg.passedSignal'));
         else this.msg(t('msg.passedSignal'), 'bad', 5);
       }
     }

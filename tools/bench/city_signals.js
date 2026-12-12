@@ -27,6 +27,7 @@ export async function run({ h = 1 / 30, chunk = 600, limit = 400000, secs = Infi
     signals: 0, metStop: 0, waits: [], held: {}, passedAtStop: 0, othersAtStop: 0, byHand: 0, overlaps: 0, conflictsOpen: 0, latest: null,
     lateMax: 0, crossHeld: 0, servedBehind: 0, collisions: 0, nearMax: 0, controllers: 0, otherWaits: [], aspects: {}, atRed: false, done: false };
   const stood = new Map(); // a signal's key -> s it stood there
+  let atSection = 0;
   let steps = 0, lastSecond = -Infinity;
   const hand = J.stand;
   // (a call by hand: the request stand() makes)
@@ -40,7 +41,10 @@ export async function run({ h = 1 / 30, chunk = 600, limit = 400000, secs = Infi
     const nx = G.signals.find((x) => x.s > R.s);
     if (nx && nx.s - R.s < 150) res.aspects[nx.state] = (res.aspects[nx.state] || 0) + 1;
     res.atRed = !!nx && nx.state === 'stop' && nx.s - R.s < 15 && tr.v < 0.1;
-    if (nx && nx.state !== 'go' && nx.s - R.s < 15 && tr.v < 0.1) stood.set(nx.key, (stood.get(nx.key) || 0) + h);
+    if (nx && nx.state !== 'go' && nx.s - R.s < 15 && tr.v < 0.1) {
+      stood.set(nx.key, (stood.get(nx.key) || 0) + h);
+      if (nx.jn?.section) atSection += h;   // (a shared section's entry head, #1218)
+    }
     if (tr.v < 1.5 && p) {
       let why = p.stopWhy ?? 'none';
       if (why === 'stop' && st && p.stopAtS != null && Math.abs(p.stopAtS - st.target) < 1 && st.target - R.s < 30) why = null;
@@ -93,6 +97,8 @@ export async function run({ h = 1 / 30, chunk = 600, limit = 400000, secs = Infi
   res.minutes = +((G.clock - t0) / 60).toFixed(1);
   res.metStop = stood.size;
   res.waits = [...stood.values()].map((v) => Math.round(v));
+  res.waitsAt = Object.fromEntries([...stood].map(([k, v]) => [k, Math.round(v)]));
+  res.atSection = Math.round(atSection);
   res.waitSum = Math.round([...stood.values()].reduce((a, v) => a + v, 0));
   res.held = Object.fromEntries(Object.entries(res.held).map(([k, v]) => [k, Math.round(v)]));
   res.passedAtStop = G.signalsPassed.length;

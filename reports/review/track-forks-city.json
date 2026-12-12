@@ -1,0 +1,178 @@
+{
+ "schema": 1,
+ "issue": 1220,
+ "line": "city",
+ "graph": "3204e975",
+ "title": "Switches of the city's track whose branch does not leave smoothly: where is the tip",
+ "options": [
+  "tip at the pin (DI's fork)",
+  "tip at OSM's switch",
+  "unsure"
+ ],
+ "findings": [
+  {
+   "kind": "switch tip",
+   "id": "track-50.07742-14.51738",
+   "x": 6660.67,
+   "y": -2029.74,
+   "mag": 3.7,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 6660.67,
+     "y": -2029.74,
+     "label": "DI's node (crossing): 3.7 degrees",
+     "color": "#ff3b30"
+    }
+   ],
+   "problem": "a tram's way turns 3.7 degrees at this crossing beyond its curve's own turn",
+   "info": "Here a tram's way turns 3.7 degrees at this crossing beyond its curve's own turn: the fit found no place for the switch from which its branch leaves smoothly at 18 m or more. Does a tram pass between these two tracks here at all? If not, answer unsure with the note 'no pass'. If it does, place the pin where the connecting track leaves."
+  },
+  {
+   "kind": "switch tip",
+   "id": "track-50.09207-14.33107",
+   "x": -6325.63,
+   "y": 1402.19,
+   "mag": 1.2,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -6325.63,
+     "y": 1402.19,
+     "label": "DI's node (fork): 1.2 degrees",
+     "color": "#ff3b30"
+    }
+   ],
+   "problem": "a tram's way turns 1.2 degrees at this node beyond its curve's own turn",
+   "info": "Here a tram's way turns 1.2 degrees at this node beyond its curve's own turn: the fit found no place for the switch from which its branch leaves smoothly at 18 m or more. Where does the switch begin (the tip of its blades)? Place the pin there. If no switch is involved or the track is right as drawn, answer unsure with a note."
+  },
+  {
+   "kind": "switch tip",
+   "id": "track-50.07584-14.48865",
+   "x": 4599.58,
+   "y": -1925.53,
+   "mag": 1.2,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 4599.58,
+     "y": -1925.53,
+     "label": "DI's node (fork): 1.2 degrees",
+     "color": "#ff3b30"
+    }
+   ],
+   "problem": "a tram's way turns 1.2 degrees at this node beyond its curve's own turn",
+   "info": "Here a tram's way turns 1.2 degrees at this node beyond its curve's own turn: the fit found no place for the switch from which its branch leaves smoothly at 18 m or more. Where does the switch begin (the tip of its blades)? Place the pin there. If no switch is involved or the track is right as drawn, answer unsure with a note."
+  },
+  {
+   "kind": "switch tip",
+   "id": "track-50.09426-14.38936",
+   "x": -2160.93,
+   "y": 1071.69,
+   "mag": 1.2,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -2160.93,
+     "y": 1071.69,
+     "label": "DI's node (fork): 1.2 degrees",
+     "color": "#ff3b30"
+    }
+   ],
+   "problem": "a tram's way turns 1.2 degrees at this node beyond its curve's own turn",
+   "info": "Here a tram's way turns 1.2 degrees at this node beyond its curve's own turn: the fit found no place for the switch from which its branch leaves smoothly at 18 m or more. Where does the switch begin (the tip of its blades)? Place the pin there. If no switch is involved or the track is right as drawn, answer unsure with a note."
+  },
+  {
+   "kind": "switch tip",
+   "id": "track-50.09047-14.47604",
+   "x": 3925.82,
+   "y": -191.24,
+   "mag": 1.2,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3925.82,
+     "y": -191.24,
+     "label": "DI's node (meet): 1.2 degrees",
+     "color": "#ff3b30"
+    },
+    {
+     "x": 3923.83,
+     "y": -191.23,
+     "label": "the node as drawn",
+     "color": "#ffd60a"
+    }
+   ],
+   "problem": "a tram's way turns 1.2 degrees at this node beyond its curve's own turn",
+   "info": "Here a tram's way turns 1.2 degrees at this node beyond its curve's own turn: the fit found no place for the switch from which its branch leaves smoothly at 18 m or more. Where does the switch begin (the tip of its blades)? Place the pin there. If no switch is involved or the track is right as drawn, answer unsure with a note."
+  },
+  {
+   "kind": "switch tip",
+   "id": "track-50.10409-14.43161",
+   "x": 982.33,
+   "y": 1741.52,
+   "mag": 1.2,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 982.33,
+     "y": 1741.52,
+     "label": "DI's node (crossing): 1.2 degrees",
+     "color": "#ff3b30"
+    }
+   ],
+   "problem": "a tram's way turns 1.2 degrees at this crossing beyond its curve's own turn",
+   "info": "Here a tram's way turns 1.2 degrees at this crossing beyond its curve's own turn: the fit found no place for the switch from which its branch leaves smoothly at 18 m or more. Does a tram pass between these two tracks here at all? If not, answer unsure with the note 'no pass'. If it does, place the pin where the connecting track leaves."
+  },
+  {
+   "kind": "switch tip",
+   "id": "track-50.05624-14.43778",
+   "x": 695.13,
+   "y": -3591.05,
+   "mag": 1.1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 695.13,
+     "y": -3591.05,
+     "label": "DI's node (fork): 1.1 degrees",
+     "color": "#ff3b30"
+    },
+    {
+     "x": 695.33,
+     "y": -3592.54,
+     "label": "the node as drawn",
+     "color": "#ffd60a"
+    }
+   ],
+   "problem": "a tram's way turns 1.1 degrees at this node beyond its curve's own turn",
+   "info": "Here a tram's way turns 1.1 degrees at this node beyond its curve's own turn: the fit found no place for the switch from which its branch leaves smoothly at 18 m or more. Where does the switch begin (the tip of its blades)? Place the pin there. If no switch is involved or the track is right as drawn, answer unsure with a note."
+  },
+  {
+   "kind": "switch tip",
+   "id": "track-50.07615-14.48901",
+   "x": 4629.48,
+   "y": -1895.14,
+   "mag": 1.0,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 4629.48,
+     "y": -1895.14,
+     "label": "DI's node (fork): 1.0 degrees",
+     "color": "#ff3b30"
+    }
+   ],
+   "problem": "a tram's way turns 1.0 degrees at this node beyond its curve's own turn",
+   "info": "Here a tram's way turns 1.0 degrees at this node beyond its curve's own turn: the fit found no place for the switch from which its branch leaves smoothly at 18 m or more. Where does the switch begin (the tip of its blades)? Place the pin there. If no switch is involved or the track is right as drawn, answer unsure with a note."
+  }
+ ]
+}

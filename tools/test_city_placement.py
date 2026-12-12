@@ -159,6 +159,14 @@ class Switches(unittest.TestCase):
         # (a signal's stop line at 90: the zone 64.5-86.5, 9.5 m after it: before it)
         self.assertEqual(cp.contact_at(100, [], [90]), 64.5 - 2)
 
+    def test_a_place_at_its_edges_very_end_is_on_the_walk_whose_piece_is_written_to_the_centimetre(self):
+        # (Libuš: the stop's place 1645.6127 m along its edge, the route's piece from 1645.61)
+        net = cp.Net(graph())
+        w = cp.Walk(net, [(0, -1, 499.99, 0)], 10, "L")
+        self.assertAlmostEqual(w.s_of(0, 499.9927, -1), 0.0)
+        self.assertIsNone(w.s_of(0, 499.9927 + 0.02, -1))
+        self.assertAlmostEqual(w.s_of(0, 400.0, -1), 99.99)
+
     def test_following_switches_keep_their_contacts_apart(self):
         def two(far):
             # (straight on along edge 1 to a second switch `far` m past the first: on to edge 5 or edge 6)

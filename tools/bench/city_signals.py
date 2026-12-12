@@ -125,7 +125,7 @@ def row(r):
     h = r["held"]
     return (f"line {r['gameLine']} seed {r['seed']} ({r['from']} > {r['to']}{'' if r['whole'] else ', not the whole route'}): {r['km']} km in {r['minutes']} min"
             f"{'' if r['done'] else ' NOT DONE at ' + str(r['atS']) + ' m (' + str(r['pilotWhy']) + ')'}; heads {r['signals']}, stood at {r['metStop']} for {r['waitSum']} s"
-            f" (longest {max(r['waits'], default=0)}); held signal {h.get('signal', 0)} s, tram {h.get('tram', 0)} s, none {h.get('none', 0)} s;"
+            f" (longest {max(r['waits'], default=0)}; at a shared section's entry {r.get('atSection', 0)} s); held signal {h.get('signal', 0)} s, tram {h.get('tram', 0)} s, none {h.get('none', 0)} s;"
             f" passed at stop: ours {r['passedAtStop']}, others {r['othersAtStop']}; by hand {r['byHand']}; overlaps {r['overlaps']} s, conflicting groups open {r['conflictsOpen']} s;"
             f" stops {r['stops']['served']}/{r['stops']['done']} (needed {r['stops']['needed']}), late mean {r['devMean']} s, max {r['devMax']} s;"
             f" near trams up to {r['nearMax']}, the latest {r['lateMax']} s ({r['latest']}), their longest stands at a head {r['otherWaits'][:3]};"
