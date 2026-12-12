@@ -163,6 +163,19 @@ class Objects(unittest.TestCase):
             self.assertNotIn("a.objects.bin", read)
 
 
+    def test_prune_removes_a_layers_old_files_by_name_and_lists_no_folder(self):
+        # (the folder's listing holds the other layers' files: no input of a layer's step, #1243)
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "data"))
+            with open(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as f:
+                f.write('{"tiles": [{"name": "a"}, {"name": "b"}]}')
+            for name, k in (("a", "zebras"), ("b", "zebras"), ("b", "tracks")):
+                tile_file.put(name, k, layer(k, 3), root)
+            with unittest.mock.patch.object(tile_file.os, "listdir", side_effect=AssertionError("listed")):
+                tile_file.prune(("zebras",), {"a.zebras.bin"}, root)
+            self.assertEqual(sorted(os.listdir(tile_file.layers_dir(root))), ["a.zebras.bin", "b.tracks.bin"])
+
+
 class GroundOnly(unittest.TestCase):
     """The index as the tiles' ground left it, where a rebuild starts the layers' steps (#1243)."""
 
