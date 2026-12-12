@@ -7,7 +7,8 @@
 //
 // The rules here are the game's, as far as the ride has what they act on: the doors' times and the switch iron's walk
 // (src/game.js DOOR_OPEN_TIME, crowbar), the limit under the whole tram and the limit ahead that needs braking soonest
-// (limitUnder, nextLimitChange), and on a run the stops' rules and what the autopilot reads (below). Not here:
+// (limitUnder, nextLimitChange), the speed rules (_speedRules: overspeed said, scored on a run, and a derailment, #1257),
+// and on a run the stops' rules and what the autopilot reads (below). Not here:
 // passengers, the climate's temperatures (the switches turn and load the line, nothing warms), obstacles; off a run, a
 // timetable and points.
 //
@@ -32,6 +33,7 @@ import { PANTO_FROM_FRONT, ADHESION } from './tram.js';
 import { stopZone, arrived, missed, departed, needed } from './stopRules.js';
 import { EXCHANGE } from './cityJunctions.js';
 import { fmtDev } from './game.js';
+import { DERAIL, derailRisk, stopPassPoints } from './speedRules.js';
 
 const DOOR_OPEN_TIME = 2.0, DOOR_CLOSE_TIME = 3.0; // s (src/game.js)
 const IRON_REACH = 40;  // m ahead the driver walks to a switch with the iron (src/game.js crowbar)
@@ -79,6 +81,14 @@ export class RideGame {
     this.climate = { saloon: 0, cab: 0, flap: false, tout: 12, tin: 13, tcab: 13 };
     this.weather = 'dry';
     this.overspeed = false;
+    this.overspeedWarned = false;
+    this.derailT = 0;          // s on end over a curve's or a switch's margin (src/speedRules.js derailRisk)
+    this.derailed = false;
+    this.failed = false;
+    this.points = [];          // a run's stop signs the front passes at `stop-pass-speed` (src/speedRules.js stopPassPoints)
+    this._frontWas = null;
+    // (the route's curves as the limits read them: the build's radius and cant per edge, for derailRisk)
+    this.curves = { radiusAt: (s) => ride.radiusOf(s), cantAt: (s) => ride.cantAt(s) };
     this.deadmanWarn = false;
     this.latAcc = 0;
     this.signals = []; // (the route's, made in sync)
@@ -112,6 +122,8 @@ export class RideGame {
     this.stopsMade++;
     this.stops = this.onRun ? this._runStops() : L ? L.stops : [];
     this.stops.forEach((st, i) => { st.i = i; });
+    this.points = this.onRun && L ? stopPassPoints(this.stops, L.facts) : [];
+    this._frontWas = null; // (the route's s begins anew)
     this._switches();
     this._signals();
     const coarse = [];
@@ -324,7 +336,45 @@ export class RideGame {
       const need = Math.sqrt((v / 3.6) ** 2 + 2 * 0.7 * d);
       if (need < bestNeed) { bestNeed = need; best = { v, d }; }
     }
+    // the points the front alone keeps (a run's stop sign passed without stopping), until the front is at them
+    for (const p of this.points) {
+      const d = p.s - this.tram.s;
+      if (d <= 0 || d >= 300 || p.v >= cur) continue;
+      const need = Math.sqrt((p.v / 3.6) ** 2 + 2 * 0.7 * d);
+      if (need < bestNeed) { bestNeed = need; best = { v: p.v, d, point: true }; }
+    }
     return best;
+  }
+
+  // The line game's speed rules (src/game.js _updateRules) on the ride's route: 3 km/h over the limit under the tram it
+  // says so once, and on a run costs (km/h over) × 0.6 a second; a run's stop sign passed over `stop-pass-speed` costs
+  // the same for the time the tram takes to pass it; a curve or a switch taken over its margin for DERAIL.secs derails
+  // the tram on any ride: it stands where it is, the ride over (the menu starts another)
+  _speedRules(dt) {
+    const tram = this.tram, lim = this.currentLimit, scoring = this.onRun && !this.finished;
+    this.overspeed = tram.kmh > lim + 3;
+    if (this.overspeed) {
+      if (scoring) { const pts = (tram.kmh - lim) * 0.6 * dt; this.score -= pts; this.penalties.speed = (this.penalties.speed || 0) + pts; }
+      if (!this.overspeedWarned) { this.overspeedWarned = true; this.msg(t('msg.speeding', { v: lim }), 'bad'); }
+    } else if (tram.kmh < lim) this.overspeedWarned = false;
+    const was = this._frontWas ?? tram.s;
+    for (const p of scoring ? this.points : []) {
+      if (!(was < p.s && tram.s >= p.s) || tram.kmh <= p.v + 3) continue;
+      const pts = (tram.kmh - p.v) * 0.6 * (tram.length / Math.max(tram.v, 1));
+      this.score -= pts;
+      this.penalties.speed = (this.penalties.speed || 0) + pts;
+      this.msg(t('msg.speedingStop', { v: p.v, stop: p.stop }), 'bad');
+    }
+    this._frontWas = tram.s;
+    const L = this.lists;
+    if (!L?.lim || this.derailed) return;
+    this.derailT = derailRisk(this.curves, L.lim, tram.s, tram.length, tram.v) ? this.derailT + dt : 0;
+    if (this.derailT < DERAIL.secs) return;
+    this.derailed = true;
+    this.audio.emit('crash');
+    if (scoring) this.penalty('derail', 1000, t('msg.derailed'));
+    else this.msg(t('msg.derailed'), 'bad', 8);
+    this.finished = this.failed = true;
   }
 
   // The switch faced next, as the game's lists name one: `pos` 'straight' or 'diverging', `divSide` the side its other
@@ -509,7 +559,7 @@ export class RideGame {
       this.action.t -= dt;
       tram.forcedStop = true;
       if (this.action.t <= 0) { const a = this.action; this.action = null; a.done(); }
-    } else tram.forcedStop = false;
+    } else tram.forcedStop = this.derailed; // (a derailed tram stands)
     tram.loadW = ([0, 3000, 10000][this.climate.saloon] * tram.cars + [0, 0, 2000, 4000][this.climate.cab]) * (input.cutout ? 0 : 1);
     tram.buttonA = input.switchBtn && tram.eq.buttonLive ? tram.voltage / 5.5 : 0;
     const radius = R.radiusAt(tram.s - 4), prevS = tram.s;
@@ -531,7 +581,7 @@ export class RideGame {
       if (this.frontDoorOpenness >= 1) { this.ironWait = null; this._ironOut(w.auto); }
       else if (this.doorState === 'closing' || this.doorState === 'closed' || Math.abs(tram.v) > 0.05) this.ironWait = null;
     }
-    this.overspeed = tram.kmh > this.currentLimit + 3;
+    this._speedRules(dt);
     this.latAcc = (tram.v * tram.v) / Math.max(10, radius);
     // (a run's stops: left its route, the ride is free and its stops are the placement's again)
     if (this.run && this.made === R.made && this.stops.length && !this.onRun && this.stops[0].n !== undefined) this.made = -1;
