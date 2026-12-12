@@ -69,6 +69,7 @@ and packs the tiles whose layer changed): tile_objects.py
 the buildings, walls and trees per tile on that ground, step 5, and
 tile_tracks.py the tracks per tile, tile_zebras.py the crossings' paint per tile, tile_tunnels.py the tunnels through rock,
 tile_decks.py the survey's decks over the ground, tile_platforms.py the stops' platforms the survey does not draw (#1058),
+tile_network.py the footways, crossings, doors, platforms' accesses and roads' heights per tile (#1189),
 bridge_ways.py the ways on bridges on the decks the tiles' models carry them at (the survey's where near), data/city.bridgeways.json,
 and tile_features.py the placed objects per tile,
 #31; about 20 min where
@@ -621,6 +622,7 @@ TILE_ZEBRAS = ["tile_zebras.py"]     # (the pedestrian crossings' paint per tile
 TILE_TUNNELS = ["tile_tunnels.py"]   # (the tunnels through rock per tile: the vault, the floor, the portals, #1059)
 TILE_DECKS = ["tile_decks.py"]       # (the survey's decks per tile: a bridge's surface over the ground, its slab, #1059)
 TILE_PLATFORMS = ["tile_platforms.py"]  # (the stops' platforms the survey does not draw, as strips per tile, #1058)
+TILE_NETWORK = ["tile_network.py"]   # (the footways, crossings, doors, platforms' accesses and roads' heights per tile, #1189)
 BRIDGE_WAYS = ["bridge_ways.py"]     # (the ways on bridges on the decks the tiles' models carry them at, #1145)
 
 
@@ -713,6 +715,14 @@ def city_tiles():
     timeline("city", TILE_PLATFORMS, t9, None, r.returncode)
     if r.returncode:
         return "the city's tiles: the platforms FAILED, see reports/rebuild/tile_platforms.log"
+    t10 = time.time()
+    timeline("city", TILE_NETWORK, t10, None, "start")
+    with open(os.path.join(ROOT, "reports", "rebuild", "tile_network.log"), "w", encoding="utf-8") as f:
+        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_NETWORK[0]), *TILE_NETWORK[1:]], cwd=ROOT, stdout=f,
+                           stderr=subprocess.STDOUT, env=step_env("ground"))
+    timeline("city", TILE_NETWORK, t10, None, r.returncode)
+    if r.returncode:
+        return "the city's tiles: the network FAILED, see reports/rebuild/tile_network.log"
     t8 = time.time()
     with open(os.path.join(ROOT, "reports", "rebuild", "bridge_ways.log"), "w", encoding="utf-8") as f:
         r = subprocess.run([*PY, os.path.join(ROOT, "tools", BRIDGE_WAYS[0]), *BRIDGE_WAYS[1:]], cwd=ROOT, stdout=f,
