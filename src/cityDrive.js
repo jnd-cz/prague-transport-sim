@@ -341,7 +341,7 @@ async function rideCity(S, q) {
   world.add(headGroup);
   // the facing switches' lamps (#1252): each within src/cityLamps.js NEAR m of the tram, lit for the leg its switch
   // lies in, on whatever track
-  const switchLamps = placement?.switches ? new CityLamps(placement.switches, graph, { z: (e, m) => ride._z(e, m), radio: () => radio, ours: () => ride.place }) : null;
+  const switchLamps = placement?.switches ? new CityLamps(placement.switches, graph, { z: (e, m) => ride._z(e, m) }) : null;
   if (switchLamps) world.add(switchLamps.group);
   const HEADS_NEAR = 500, HEADS_AWAY = 600;
   const lookHeads = (x, y) => {

@@ -58,7 +58,8 @@ where a tram stands at a stop or a signal with its pantograph under it, PANTO m 
 and every stop of the city's list whose stop point it passes, as the contact hangs in the wire for every tram there,
 the line 17 of Vozovna Kobylisy that passes U864Z4P without stopping too; and a contact of a
 switch following within FOLLOW m at least CONTACT_GAP m after the one before), so its sign too (src/gameView.js: a
-contact sign at the contact), the switch's indicator (`indicator`, INDICATOR_BACK m before it), and for a speed switch
+contact sign at the contact), the switch's indicator (`indicator`, INDICATOR_BACK m before it, where the line game hangs
+it) and the city's lamp of it (`lamp` [x, y, mount]: hang_lamps), and for a speed switch
 of data/truth.json `speed-switches` whose OSM node lies within SPEED_SWITCH_NEAR m (`speed`: its `number`, speeds, and
 R01's elements: the number plate, the call signal, the entry signal at PLATE, CALL, ENTRY m before it, the switch
 signal at its frog, `frog` m past it where the other leg lies a gauge off), and where the route turns at it (`turn`:
@@ -143,7 +144,17 @@ WAY_KEYS = tuple(k for k in SIG_KEYS if k not in ("s0", "at", "rule", "drop"))
 PANTO = 4.5             # m behind the front: the first car's pantograph, which works the contacts (src/tram.js PANTO_FROM_FRONT)
 CONTACT_BACK = 22.0     # m before the switch its contact hangs, out of the stops' and signals' standing zones
 CONTACT_GAP, FOLLOW = 4.0, 40.0   # m: contacts of switches following within FOLLOW m keep their order, CONTACT_GAP m apart
-INDICATOR_BACK = 8.0    # m before the switch its indicator hangs over the track
+INDICATOR_BACK = 8.0    # m before the switch its indicator hangs over the track (the line game's; the city's: hang_lamps)
+# the switch's lamp past it on a support right of its ways (hang_lamps; the maintainer, #1252: "the closest pole on the
+# right that would be visible from the cab usually, no extreme angles")
+LAMP_AHEAD, LAMP_SIDE = 30.0, 10.0  # m: past the switch along its way in, and right of it, a support may stand
+LAMP_ANGLE = math.radians(40)       # off ahead from the eye at most, the front at the switch (src/cab.js: 48 half-width)
+EYE_BACK = 1.2                      # m the driver's eye sits behind the front (src/cab.js EYE.back)
+LAMP_CLEAR = 1.5                    # m from each way's axis a support stands at least (POLE_CLEAR)
+LAMP_RUN = 40.0                     # m of each way looked at
+LAMP_OVER = 8.0                     # m past the switch over its rightmost way, from the wire, where no support serves:
+                                    # the cab sees a lamp hung 6.15 m up 8 m ahead of the eye (src/models.js), so until
+                                    # the front reaches the switch (a post of its own would stand in the street)
 PLATE, CALL, ENTRY = 190.0, 160.0, 27.0   # m before a speed switch: its number plate, call signal, entry signal (R01)
 SPEED_SWITCH_NEAR = 15.0  # m from the fork a speed switch's OSM node lies (R07 9 m from line 9's, R09 on it)
 SWITCH_GAP = 3.0        # m: a facing switch this near the one before is the same place (src/graphRoute.js)
@@ -1266,6 +1277,73 @@ def turn_at(w, s):
     return ("left" if d > 0 else "right"), s1
 
 
+def hang_lamps(switches, net, g, supports):
+    """Each facing switch's lamp (`lamp`: [x, y, mount]) where the maintainer has it (#1252): past the switch, on
+    the closest support right of all its ways (a pole 0, a wall's rosette 1) that the cab sees until its front reaches
+    the switch, LAMP_ANGLE off ahead at most from the eye EYE_BACK m behind the front; else from the wire (2) over its
+    rightmost way LAMP_OVER m past it. Counts of each mount."""
+    a, b = g["edges"]["a"], g["edges"]["b"]
+    ends = defaultdict(list)
+    for i in range(len(a)):
+        ends[a[i]].append(i * 2)
+        ends[b[i]].append(i * 2 + 1)
+    sp = np.array([[s[0], s[1], s[2]] for s in supports], dtype=float).reshape(-1, 3)
+    n = Counter()
+
+    def run(k, d):
+        """End k's edge from that end for d m: its points."""
+        e, L = k >> 1, net.length[k >> 1]
+        return net.cut(e, 0, min(L, d)) if k & 1 == 0 else net.cut(e, L, max(0.0, L - d))
+
+    for rec in switches:
+        t = rec["trunk"]
+        node = (a if t & 1 == 0 else b)[t >> 1]
+        back = run(t, 3.0)
+        (nx, ny), (px, py) = back[0], back[-1]
+        hl = math.hypot(nx - px, ny - py) or 1e-9
+        hx, hy = (nx - px) / hl, (ny - py) / hl
+        legs = []
+        for k in ends[node]:
+            if k == t:
+                continue
+            q = run(k, LAMP_RUN)
+            if len(q) > 1 and (q[1][0] - nx) * hx + (q[1][1] - ny) * hy > 0:
+                legs.append(shapely.LineString(q))
+        if not legs:
+            continue
+
+        def right_of_all(x, y, legs=legs):
+            for ln in legs:
+                if ln.distance(Point(x, y)) < LAMP_CLEAR:
+                    return False
+                m = ln.project(Point(x, y))
+                p0, p1 = ln.interpolate(max(0.0, m - 0.5)), ln.interpolate(min(ln.length, m + 0.5))
+                if (p1.x - p0.x) * (y - p0.y) - (p1.y - p0.y) * (x - p0.x) >= 0:   # (+ left of the way)
+                    return False
+            return True
+        best = None
+        if len(sp):
+            vx, vy = sp[:, 0] - nx, sp[:, 1] - ny
+            al, lat = vx * hx + vy * hy, hx * vy - hy * vx
+            ok = (al >= 0) & (al <= LAMP_AHEAD) & (lat < 0) & (-lat <= LAMP_SIDE) & (np.arctan2(-lat, al + EYE_BACK) <= LAMP_ANGLE)
+            for i in sorted(np.flatnonzero(ok), key=lambda i: al[i]):
+                if right_of_all(sp[i, 0], sp[i, 1]):
+                    best = [r2(sp[i, 0]), r2(sp[i, 1]), int(sp[i, 2])]
+                    break
+        if best is None:
+            # (from the wire over the rightmost way LAMP_OVER m past the switch)
+            far = None
+            for ln in legs:
+                p = ln.interpolate(min(ln.length, LAMP_OVER))
+                lt = hx * (p.y - ny) - hy * (p.x - nx)
+                if far is None or lt < far[2]:
+                    far = (p.x, p.y, lt)
+            best = [r2(far[0]), r2(far[1]), 2]
+        rec["lamp"] = best
+        n[("pole", "wall", "wire")[best[2]]] += 1
+    return n
+
+
 def same_switch(a, b, net, tol=None):
     """Whether two walks placed a switch's contact and signs alike: each place both have within `tol` m on the ground (a
     walk that starts nearer the switch lacks the places before it; that is no other decision)."""
@@ -1609,8 +1687,11 @@ def overhead(feats):
     return supports, shelters, by
 
 
-def write(res, g, dst=OUT, speeds=None, feats=None):
+def write(res, g, dst=OUT, speeds=None, feats=None, log=print):
     supports, shelters, by = overhead(feats)
+    if res.get("switches") and res.get("net"):
+        n = hang_lamps(res["switches"], res["net"], g, supports)
+        log(f"switch lamps: {n['pole']} on a pole, {n['wall']} on a wall, {n['wire']} from the wire over the track")
     out = {"format": FORMAT, "graph": g["build"], "signals": res["signals"], "stops": res["stops"],
            "switches": res.get("switches", []), "crossings": res["crossings"], "roads": res["roads"], "speeds": speeds or {},
            "supports": supports, "shelters": shelters}

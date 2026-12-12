@@ -5,8 +5,8 @@ python -P -E tools/test_city_lamps.py [--shots DIR]
 
 The ride stands 70 m before a facing switch by Palackého náměstí (a corner of two switches, three ways out): every
 lamp within reach of the tram is drawn and none far off; the switch's lamp shows the leg it lies in, and another once
-the switch is thrown (Tab); it blinks from the pantograph passing the contact. `--shots DIR`: the cab's view before and
-after the throw, 25 m before the switch."""
+the switch is thrown (Tab), after the middle dot for half a second; it blinks from the front 8 m before the switch,
+where the radio's receiver locks it. `--shots DIR`: the cab's view before and after the throw, 25 m before the switch."""
 import faulthandler
 import json
 import os
@@ -54,16 +54,18 @@ THROW = """async () => {
   const was = { dir: lamp().dir, set: n.sw.set };
   const thrown = A.game.throwSwitch();
   A.step(0.05, 1);
+  const moving = lamp().dir;
+  A.step(0.05, 12);
   await new Promise((ok) => requestAnimationFrame(ok));
   const now = { dir: lamp().dir, set: n.sw.set };
   await new Promise((ok) => setTimeout(ok, 80));
   window.lampTest = { n, lamp };
-  return { was, thrown, now };
+  return { was, thrown, moving, now };
 }"""
 
 PASS = """async () => {
   const A = window.ride, R = A.ride, { n, lamp } = window.lampTest;
-  // past the contact: locked (blinking), until the rear has left the switch
+  // from the receiver on: locked (blinking), until the rear has left the switch
   const runs = [];
   for (let k = 0; k < 2000 && runs.length < 400; k++) {
     A.tram.v = 5; A.step(0.05, 1);
@@ -123,8 +125,9 @@ def main():
             check(b["lamp"] is not None and b["lamp"]["dir"] in ("left", "straight", "right"), f"the switch's lamp drawn and lit: {b}")
             check(b["single"] is None or b["single"] == b["lamp"]["dir"], f"the lamp shows the leg it lies in: {b}")
             t = r["throw"]
-            check(t["thrown"] and t["now"]["set"] != t["was"]["set"] and t["now"]["dir"] != t["was"]["dir"], f"thrown, the lamp shows the other leg: {t}")
-            check(t["firstLocked"] is not None and 0 < t["firstLocked"] < 40, f"locked (blinking) from the contact on: {t}")
+            check(t["thrown"] and t["moving"] == "undetermined", f"thrown, the lamp shows the middle dot: {t}")
+            check(t["now"]["set"] != t["was"]["set"] and t["now"]["dir"] not in (t["was"]["dir"], "undetermined"), f"then the other leg: {t}")
+            check(t["firstLocked"] is not None and 6 < t["firstLocked"] <= 8.5, f"locked (blinking) from the receiver on, 8 m before: {t}")
             check(t["lockedAtEnd"] is False or t["lockedAtEnd"] is None, f"let go once the tram has left the switch: {t}")
         check(not errors, f"page errors: {errors[:3]}")
     finally:
