@@ -630,6 +630,10 @@ come from it; `tools/feedback.py --perf` shows each):
   `cpuDraw`), in a shift's summary and a test's result: its scripts from the frame's start to its end. An interval
   near it is the processor's and no smaller picture shortens it. The reference stretch here (Arc A770, 1280 x
   720, 2026-11-27): 6.2 ms in Chromium (steps 0.8, draws' calls 4.4), 10.6 ms in Playwright's Firefox (1.4, 7.2).
+- **The frame's named parts** (`parts`, #1225; the line game's frame so far, the city's page after #1202): the
+  same time cut by what the frame loop did (the game's steps, the traffic's, the tiles' tick, the scene's matrices,
+  the draw, the mirror …), each part's mean a frame, its 90th percentile and its longest, and `other`, what no
+  part holds. `feedback.py --perf` prints them under a run's row; `src/main.js` names the parts.
 - **A draw waited for** (`drawWaitMs`, a test's 3 s after its minute): each frame reads a pixel back, which
   returns once the GPU has drawn the frame; the time from the draw's first call to that. It holds the draws'
   calls, so it is the upper bound of the GPU's time, and follows it: in Chromium here the timer's 2.2, 5.5 and

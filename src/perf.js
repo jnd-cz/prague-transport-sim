@@ -18,6 +18,28 @@ const BINS = 201;          // 1 ms bins of the frame interval, the last one 200 
 const GAP = 250;           // ms: a longer interval is a pause, a hidden tab or an idle redraw, not a frame
 const STRETCH = 100;       // m of route per bin of the slow frames' places
 const FIRST = 300;         // m: the first stretch of a log, counted apart (the tiles arriving after the start, #711)
+const PART_BINS = 1001;    // 0.1 ms bins of a part's time in a frame, the last one 100 ms and over
+
+// The named parts of a frame (#1225): begin(name) … end() round each thing the frame loop does (the game's steps, the
+// tiles' tick, the draw …); a part inside another is taken off the outer one's time. Each frame starts with drop();
+// a frame the log counts hands its parts to PerfLog.spent, which keeps per part its mean, 90th percentile and maximum.
+// Two clock reads a part, no allocation in a frame. A browser that rounds its clock (Firefox: to 1 ms or coarser
+// without cross-origin isolation) leaves the means right and the small parts' percentiles in whole steps.
+export class FrameParts {
+  constructor() { this.stack = []; this.ms = new Map(); }
+  begin(name) { this.stack.push(name, performance.now(), 0); }
+  end() {
+    const st = this.stack;
+    if (!st.length) return;
+    const inner = st.pop(), t0 = st.pop(), name = st.pop(), ms = performance.now() - t0;
+    if (st.length) st[st.length - 1] += ms;
+    this.ms.set(name, (this.ms.get(name) || 0) + ms - inner);
+  }
+  // a new frame (also after a frame that threw half-way)
+  drop() { this.stack.length = 0; this.ms.clear(); }
+}
+// the page's one recorder: the frame loop and what it calls write into it
+export const frameParts = new FrameParts();
 
 export class PerfLog {
   constructor() { this.reset(); }
@@ -29,6 +51,7 @@ export class PerfLog {
     this.n = 0; this.sum = 0; this.sim = 0; this.multi = 0;
     // (the page's own time in a frame, 1 ms bins; of it the game's steps and the draws' calls)
     this.own = { n: 0, sum: 0, sim: 0, draw: 0, hist: new Uint32Array(BINS) };
+    this.parts = new Map(); // name -> { n: frames it ran in, sum, max (ms), hist (0.1 ms bins) }: FrameParts
     this.slowAt = new Map(); // route bin -> frames over 33 ms
     this.calls = { sum: 0, max: 0 }; this.tris = { sum: 0, max: 0 };
     this.last = 0;
@@ -61,11 +84,38 @@ export class PerfLog {
   }
 
   // a counted frame's own time (ms), at its end, and of it the game's steps and the draws' calls (the scene made
-  // ready and sent, not the GPU's work). A browser may round its clock to 1 ms or coarser: the means hold.
-  spent(ms, sim = 0, draw = 0) {
-    if (!(ms >= 0)) return;
+  // ready and sent, not the GPU's work), and its named parts (a FrameParts, emptied here). A browser may round its
+  // clock to 1 ms or coarser: the means hold.
+  spent(ms, sim = 0, draw = 0, parts = null) {
+    if (!(ms >= 0)) { parts?.drop(); return; }
     this.own.n++; this.own.sum += ms; this.own.sim += sim; this.own.draw += draw;
     this.own.hist[Math.min(BINS - 1, Math.round(ms))]++;
+    if (!parts) return;
+    for (const [name, t] of parts.ms) {
+      let p = this.parts.get(name);
+      if (!p) this.parts.set(name, p = { n: 0, sum: 0, max: 0, hist: new Uint32Array(PART_BINS) });
+      p.n++; p.sum += t; if (t > p.max) p.max = t;
+      p.hist[Math.min(PART_BINS - 1, Math.max(0, Math.round(t * 10)))]++;
+    }
+    parts.drop();
+  }
+
+  // the parts as a summary carries them, the costliest first: { name: { ms (a frame's mean, over every counted
+  // frame, those it did not run in as 0), p90, max } } and `other`, the own time no part holds
+  partsSummary() {
+    const n = this.own.n, r = (x) => Math.round(x * 100) / 100, out = {};
+    if (!n || !this.parts.size) return null;
+    let held = 0;
+    for (const [name, p] of [...this.parts].sort((a, b) => b[1].sum - a[1].sum)) {
+      // (the frames it did not run in sit below every bin)
+      let acc = n - p.n, at = 0;
+      const need = 0.9 * n;
+      if (acc < need) for (; at < PART_BINS; at++) if ((acc += p.hist[at]) >= need) break;
+      out[name] = { ms: r(p.sum / n), p90: r(Math.min(at, PART_BINS - 1) / 10), max: r(p.max) };
+      held += p.sum;
+    }
+    out.other = { ms: r(Math.max(0, this.own.sum - held) / n) };
+    return out;
   }
 
   // a ground tile failed to decode (src/groundFile.js, #711)
@@ -96,6 +146,8 @@ export class PerfLog {
       // (the page's own time a frame: its mean and the time 9 frames in 10 stay within, ms)
       ...(this.own.n ? { cpuMs: Math.round((this.own.sum / this.own.n) * 10) / 10, cpuP90: this.pct(0.9, this.own.hist, this.own.n),
         cpuSim: Math.round((this.own.sim / this.own.n) * 10) / 10, cpuDraw: Math.round((this.own.draw / this.own.n) * 10) / 10 } : {}),
+      // (of it the frame's named parts, #1225)
+      ...(this.parts.size ? { parts: this.partsSummary() } : {}),
       over: { 20: this.over(20.5), 33: this.over(33.4), 50: this.over(50) },
       // (the game's time against the frames' real time: 1 when it keeps real time; the frames that took several steps, %)
       gameRate: Math.round((this.sim / this.sum) * 1000) / 1000, multiStep: Math.round((this.multi / this.n) * 1000) / 10,
