@@ -1,0 +1,220 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""tools/tile_network.py: the footways cut to the tiles with their stations, the crossings' groups, the platforms'
+accesses, the doors and the layer's file (#1189).
+
+    python -P -E tools/test_tile_network.py
+"""
+import os
+import sys
+import unittest
+from collections import Counter
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tile_file  # noqa: E402
+import tile_network as tn  # noqa: E402
+
+T, E0, N0 = 500.0, 0.0, 0.0     # (tiles of 500 m from the frame's origin)
+
+
+def flat(pts):
+    """An edge's points as the graph file keeps them: mm, each after the first the difference."""
+    q = np.round(np.asarray(pts, float) * 1000).astype(np.int64)
+    return np.concatenate([q[:1], np.diff(q, axis=0)]).ravel().tolist()
+
+
+def footways(edges, nodes=None, walk=None, side=None, level=None):
+    """A footway graph of edges [(a, b, points)]."""
+    n = nodes or 1 + max(max(a, b) for a, b, _ in edges)
+    L = [round(float(tn.arc(np.asarray(p, float))[-1]) * 1000) for _, _, p in edges]
+    return {"build": "f", "graph": "g", "nodes": {"id": list(range(n)), "xy": [0] * 2 * n, "n": [1] * n},
+            "edges": {"a": [a for a, _, _ in edges], "b": [b for _, b, _ in edges], "xy": [flat(p) for _, _, p in edges],
+                      "length": L, "walk": walk or [1] * len(edges), "level": level or [0] * len(edges),
+                      "side": side or [None] * len(edges), "cls": [0] * len(edges), "on": [0] * len(edges)}}
+
+
+def plain(x, y):
+    return 200.0 + 0.01 * np.asarray(x, float)    # (a 1 % climb to the east)
+
+
+class Pieces(unittest.TestCase):
+    def test_stations_are_the_sidewalks_samples(self):
+        self.assertEqual(tn.stations(7.0).tolist(), [0.0, 3.0, 6.0, 7.0])
+        self.assertEqual(tn.stations(6.2).tolist(), [0.0, 3.0, 6.0])        # (b within 0.5 m of the last: none more)
+        self.assertEqual(tn.stations(1.0).tolist(), [0.0, 1.0])
+
+    def test_a_run_has_the_point_before_and_after(self):
+        p = np.array([[490.0, 10], [495, 10], [505, 10], [510, 10], [990, 10], [1010, 10]])
+        keys = tn.tile_keys(p, T, E0, N0)
+        self.assertEqual(tn.cut(p, keys), [((0, 0), 0, 3), ((1, 0), 1, 6), ((2, 0), 4, 6)])
+
+    def test_a_runs_stations_cover_its_points(self):
+        st = tn.stations(30.0)
+        s = np.array([0.0, 4.0, 10.0, 20.0, 30.0])
+        self.assertEqual(tn.run_stations(s, 1, 4, st), (1, 7))     # 4 to 20 m: the stations from 3 to 21 m
+        self.assertEqual(tn.run_stations(s, 0, 5, st), (0, len(st)))
+        self.assertEqual(tn.run_stations(s, 0, 2, st), (0, 3))     # 0 to 4 m: 0, 3 and 6
+
+    def test_only_the_largest_component_is_walked(self):
+        F = footways([(0, 1, [[0, 0], [100, 0]]), (1, 2, [[100, 0], [100, 100]]), (3, 4, [[0, 50], [10, 50]]),
+                      (0, 2, [[0, 0], [100, 100]])], walk=[1, 1, 1, 0])
+        walked, share = tn.largest(F)
+        self.assertEqual(walked.tolist(), [True, True, False, False])
+        self.assertAlmostEqual(share, 200 / 210, 3)
+
+
+class Build(unittest.TestCase):
+    def setUp(self):
+        # an edge across the border of two tiles (x 500), one along the first tile with sidewalks, one on a bridge
+        self.F = footways([(0, 1, [[480, 100], [495, 100], [520, 100], [530, 100]]),
+                           (1, 2, [[530, 100], [530, 106.5]]),
+                           (2, 3, [[530, 106.5], [600, 106.5]])],
+                          side=[None, [[150, 160, 170], [0, 0, 0]], None], level=[0, 0, 1])
+        self.R = {"build": "r", "edges": {"a": [0], "b": [1], "xy": [flat([[400, 90], [600, 90]])], "length": [200000],
+                                          "car": [1], "psv": [0], "level": [0]},
+                  "crossings": [{"id": 7, "xy": [450000, 90000], "kind": "road", "control": "signals", "road": [0, 50000], "foot": 1},
+                                {"id": 8, "xy": [520000, 90000], "kind": "level", "control": "unknown", "track": [3, 1500], "road": 4},
+                                {"id": 9, "xy": [560000, 90000], "kind": "road", "control": "zebra", "road": [0, 160000], "foot": 2}]}
+        self.H = {"heads": [{"kind": "walk", "group": "walk@r7", "moves": {"crossings": ["r7"]}, "button": 1},
+                            {"kind": "walk", "group": "walk@r7", "moves": {"crossings": ["r7"]}},
+                            {"kind": "car", "group": "car@1"}]}
+        self.P = {"platforms": [{"p": [[485, 101], [492, 101], [492, 104], [485, 104]], "way": 11},
+                                {"p": [[700, 300], [705, 300], [705, 303]], "way": 12}]}
+
+    def build(self, **kw):
+        return tn.build(self.F, self.R, self.H, self.P, plain, T, E0, N0, log=lambda *a: None, **kw)
+
+    def test_runs_of_neighbours_share_their_end_points(self):
+        out, c = self.build()
+        r0 = out[(0, 0)][0][0]
+        r1 = [r for r in out[(1, 0)][0] if r["edge"] == 0][0]
+        self.assertEqual((r0["p0"], len(r0["p"])), (0, 3))
+        self.assertEqual((r1["p0"], len(r1["p"])), (1, 3))
+        self.assertEqual(r0["p"][-2:].tolist(), r1["p"][:2].tolist())     # (the segment over the border, in both)
+        self.assertEqual(c["footways"]["runs"], 4)
+
+    def test_heights_and_sides_at_the_stations(self):
+        out, c = self.build()
+        r = [r for r in out[(1, 0)][0] if r["edge"] == 1][0]
+        self.assertEqual(r["k0"], 0)
+        self.assertEqual(r["side"], [[150, 0], [160, 0], [170, 0]])
+        np.testing.assert_allclose(r["z"], 200 + 5.30, atol=1e-6)        # (x 530 the whole way)
+        bridge = [r for r in out[(1, 0)][0] if r["edge"] == 2][0]
+        self.assertTrue(np.isnan(bridge["z"]).all())                      # (on a bridge: the ground is not its)
+        self.assertEqual(c["footways"]["stations on a bridge or in a tunnel"], len(tn.stations(70.0)))
+
+    def test_a_roads_cross_slope(self):
+        def tilted(x, y):
+            return 200.0 + 0.05 * (np.asarray(y, float) - 90)           # (rising 5 % to the north: left of an east road)
+        out, _ = tn.build(self.F, self.R, self.H, self.P, tilted, T, E0, N0, log=lambda *a: None)
+        w = out[(0, 0)][1][0]
+        np.testing.assert_allclose(w["left"], 0.05, atol=1e-9)
+        np.testing.assert_allclose(w["right"], -0.05, atol=1e-9)
+        a, b = out[(0, 0)][1][0], out[(1, 0)][1][0]
+        self.assertEqual(a["k0"] + len(a["z"]) - 2, b["k0"])            # (the station before and after: two shared)
+
+    def test_crossings_with_their_groups_and_buttons(self):
+        out, c = self.build()
+        x7 = out[(0, 0)][2][0]
+        self.assertEqual((x7["id"], x7["groups"], x7["button"], x7["road"], x7["track"]), (7, ["walk@r7"], 1, [0, 50000], [-1, -1]))
+        x8, x9 = out[(1, 0)][2]
+        self.assertEqual((x8["road"], x8["track"], x8["foot"]), ([-1, 4], [3, 1500], -1))   # (a road node on a level crossing)
+        self.assertEqual((x9["groups"], x9["button"]), ([], 0))
+        self.assertEqual(c["crossings"]["signalled of a footway with a walkers' group"], 1)
+
+    def test_every_platform_has_an_access(self):
+        out, c = self.build()
+        acs = [a for v in out.values() for a in v[4]]
+        self.assertEqual(sorted(a[0] for a in acs), [0, 1])
+        self.assertEqual([a[0] for a in out[(1, 0)][4]], [1])             # (in the tile of its outline's middle)
+        on = [a for a in acs if a[0] == 0][0]
+        self.assertEqual((on[1], on[2], on[4]), (11, 0, 100))            # 1 m from edge 0
+        self.assertTrue(485000 <= on[3] + 480000 <= 492000)
+        far = [a for a in acs if a[0] == 1][0]
+        self.assertEqual(far[2], 2)                                       # (its nearest edge, beyond the reach)
+        self.assertEqual(c["accesses"]["platforms with none within reach"], 1)
+
+    def test_doors(self):
+        rings = [[[502, 103], [512, 103], [512, 113], [502, 113]]]       # (3 m north of edge 0)
+        out, c = self.build(rings=rings, entrances=[(560, 120), (900, 900)])
+        ds = out[(1, 0)][3]
+        self.assertEqual(c["doors"]["doors"], 1)
+        self.assertEqual(c["doors"]["metro doors"], 1)
+        door = [d for d in ds if d[6] == 0][0]
+        self.assertEqual(door[0], 0)
+        self.assertAlmostEqual(door[3] / 100, 100.0)                      # on the edge
+        self.assertGreater(door[5] / 100, 103.0)                          # 1.5 m inside the building
+        metro = [d for d in ds if d[6] == 1][0]
+        self.assertEqual((metro[0], metro[4], metro[5]), (2, 56000, 12000))
+
+    def test_a_trial_keeps_only_its_tiles(self):
+        out, _ = self.build(only={(1, 0)})
+        self.assertEqual(set(out), {(1, 0)})
+
+
+class File(unittest.TestCase):
+    def test_the_file_reads_back(self):
+        b = Build()
+        b.setUp()
+        out, _ = b.build(rings=[[[502, 103], [512, 103], [512, 113], [502, 113]]])
+        runs, ways, xs, ds, acs = out[(1, 0)]
+        blob = tn.network_file("e1_n0", "g", {"footways": "f", "roads": "r"}, (500, 0, 1000, 500), runs, ways, xs, ds, acs)
+        h, a = tn.read(blob)
+        self.assertEqual((h["layer"], h["footways"], h["roads"]), ("network", "f", "r"))
+        self.assertEqual(len(h["runs"]), len(runs))
+        np.testing.assert_allclose(a["points"], np.concatenate([r["p"] for r in runs]), atol=1e-9)
+        z = np.concatenate([r["z"] for r in runs])
+        np.testing.assert_allclose(a["z"], z, atol=0.006)                 # (NaN where none, both)
+        self.assertEqual(a["sides"].tolist(), [[150, 0], [160, 0], [170, 0]])
+        np.testing.assert_allclose(a["ways"][:, 0], np.concatenate([w["z"] for w in ways]), atol=0.006)
+        self.assertEqual([x[0] for x in h["crossings"]], [8, 9])
+        self.assertEqual(h["doors"], ds)
+        self.assertEqual(tile_file.unpack(blob)[0]["tile"], "e1_n0")
+
+    def test_far_points_keep_their_mm(self):
+        run = {"edge": 0, "p0": 0, "p": np.array([[250.0, 250], [250 + 1400.123, 250]]), "k0": 0, "z": np.array([1.0]), "side": None}
+        h, a = tn.read(tn.network_file("t", "g", {}, (0, 0, 500, 500), [run], [], [], [], []))
+        np.testing.assert_allclose(a["points"], run["p"], atol=1e-9)
+
+
+@unittest.skipUnless(os.path.exists(os.path.join(tn.ROOT, "data", "tiles.json")), "no tiles")
+class Data(unittest.TestCase):
+    """The built layer, where this checkout has one: a tile's runs meet its neighbours' at the shared points."""
+
+    def test_neighbours_runs_join(self):
+        index = tile_file.load_index()
+        tiles = [t for t in index["tiles"] if tn.LAYER in t]
+        if not tiles:
+            self.skipTest("no network layer built")
+        by = {(t["e"], t["n"]): t["name"] for t in tiles}
+        seen, joined = Counter(), 0
+        for (e, n), name in sorted(by.items())[:60]:
+            h, a = tn.read(tile_file.blob(name, tn.LAYER))
+            ends = {}
+            k = 0
+            for edge, p0, np_, *_ in h["runs"]:
+                ends[(edge, p0)] = a["points"][k:k + np_]
+                k += np_
+            for de, dn in ((1, 0), (0, 1)):
+                other = by.get((e + de, n + dn))
+                if other is None:
+                    continue
+                h2, a2 = tn.read(tile_file.blob(other, tn.LAYER))
+                k = 0
+                for edge, p0, np_, *_ in h2["runs"]:
+                    pts = a2["points"][k:k + np_]
+                    k += np_
+                    for (e1, q0), mine in ends.items():
+                        if e1 != edge:
+                            continue
+                        lo, hi = max(q0, p0), min(q0 + len(mine), p0 + np_)
+                        if hi - lo >= 2:           # (a segment over the border: in both, the same points)
+                            np.testing.assert_allclose(mine[lo - q0:hi - q0], pts[lo - p0:hi - p0], atol=1e-9)
+                            joined += 1
+                    seen["runs"] += 1
+        self.assertGreater(joined, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

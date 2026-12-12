@@ -1,0 +1,562 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The tiles' `network` layer (#1189, step 3 of #1140; docs/decisions/2026-12-10-city-traffic.md §3, §4, §6): what
+walkers and cars read in a tile besides the city's road and lane graphs: the footway graph cut to the 500 m tiles with
+its sidewalks and heights, the crossings with their walkers' groups and buttons, the doors, the platforms' accesses
+and the roads' heights and cross slope.
+
+    python -P -E tools/tile_network.py [--tiles e-1475_n-2087,...] [--json OUT]
+                                         # the tiles' network layer (data/tiles/TILE.objects.bin), its part of data/tiles.json
+
+**From** data/city.footways.json and data/city.roads.json (tools/street_graph.py), data/city.heads.json (the walkers'
+heads, tools/street_heads.py), data/city.platforms.json, the ground of the city's tiles (data/tiles/TILE.ground.bin, the
+highest triangle under a point as the page reads it: tools/tile_objects.py CityGround) and OSM's buildings and metro
+entrances from the snapshot's extract (raw/osm, for the doors).
+
+**Only the largest component is walked** (§3: 97.8 % of the walked km): an edge of a smaller piece, or one closed to
+walkers (`walk` 0), is in no tile.
+
+**Stations.** A footway edge's heights are read where its sidewalks are (tools/street_graph.py edge_sides): every STEP m
+from its `a` and at its `b`, on the edge's line; a road edge's the same way, with the ground ACROSS m left and right of
+its line for its cross slope. Where an edge is on a bridge or in a tunnel (`level` not 0), or off the tiles' ground, a
+station has no height (NO_Z): the ground there is not the way's (a question of the PR, #1189).
+
+**A run** is an edge's piece in one tile: its points lying in the tile with the point before and after, so a tile's runs
+share their end points with the neighbours' (an edge cut by a tile's edge is two runs or more), and its stations from
+the one at or before its first point to the one at or after its last. A road edge's run is its stations within the tile
+with the station before and after.
+
+**What goes where:** a run to its tile; a crossing, a door and a platform's accesses to the tile its point (the
+platform's outline's middle) lies in. A tile not in data/tiles.json (no ground) gets nothing; the measure counts what
+fell outside.
+
+**A tile's file** (tools/tile_file.py), a section of its objects file. The header: `o` [x, y, z] (the tile's middle and
+the mean of its stations' heights), `footways` (the footway build) and `roads` (the roads' build) it was cut from, and
+
+- `runs` [[edge, first point, points, first station, stations, sides 0/1]] (the footway build's edge numbers; a point's
+  and a station's number along its edge from its `a`);
+- `roads` is the build; `ways` [[road edge, first station, stations]] the road edges' runs;
+- `crossings` [[id, kind, control, x, y, foot node, road edge, road mm, track edge, track mm, [group, ...], button]]
+  (cm in the city frame; -1 where the crossing has no such place; `kind` and `control` indices into the index's
+  `layers.network` `kinds` and `controls`; a `level` crossing's road place is its road node: road edge -1, road mm the
+  node; groups indices into `groups`, the walkers' groups by their id (data/city.heads.json); button 1 where a head of
+  those groups has one);
+- `groups` [id, ...] the walkers' groups the tile's crossings name;
+- `doors` [[edge, mm, x, y, ix, iy, metro]]: a building's door where its outline comes nearest the walked graph within
+  DOOR_REACH m, the point on the edge (mm along it) and DOOR_IN m inside the building (cm), as tools/network.py
+  find_doors does for a line; a metro entrance (metro 1) on the nearest edge within ENTRANCE_REACH m, its inside point
+  the entrance's;
+- `accesses` [[platform, OSM way, edge, mm, d cm]]: per platform of data/city.platforms.json every walked edge within
+  ACCESS_REACH m of its outline, at the edge's point nearest it (d its distance, 0 on or in it); a platform with none
+  that near takes its nearest walked edge (and the measure counts it).
+
+The payload, little-endian: every run's points x, y as Int32 mm from `o` (the footway build's own mm: a point two tiles
+share is the same in both), then, Int16, every run's stations' z (cm from
+`o`'s, NO_Z none), then the sides [left, right] (cm from the edge's line, 0 no sidewalk) of the runs with sides, then per
+road station z (cm from `o`'s) and the cross slope left and right (‰, the rise away from the line).
+
+The lanes' own heights are a road edge's moved across (a lane is its edge's line moved sideways, §4): z + slope ×
+offset on the lane's side. The lanes a crossing crosses (lane, m) and the stops with no platform's lanes wait for
+data/city.lanes.json (#1188): a crossing names its road edge and mm now.
+"""
+import argparse
+import json
+import math
+import os
+import sys
+import time
+from collections import Counter, defaultdict
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+import tile_file  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LAYER = "network"
+STEP = 3.0              # m between an edge's stations (tools/street_graph.py SIDE_STEP: where the sidewalks are given)
+ACROSS = 3.0            # m left and right of a road's line its cross slope is read
+NO_Z = -32768           # a station with no height
+SLOPE_MAX = 32767       # ‰
+ACCESS_REACH = 5.0      # m: a walked edge this near a platform's outline is a way onto it (§6: 674 of 677 within it)
+DOOR_REACH = 8.0        # m: a building's outline this near a walked edge has a door on it (tools/network.py find_doors)
+DOOR_OUTLINE = 3.0      # m between the outline's points tried
+DOOR_WALK = 2.0         # m between the edge's points tried
+DOOR_IN = 1.5           # m into the building towards its middle
+ENTRANCE_REACH = 15.0   # m: a metro entrance is a door on the nearest walked edge this near (tools/network.py)
+KINDS = ("road", "tram", "level")
+CONTROLS = ("signals", "zebra", "none", "unknown")
+
+
+def points(flat):
+    """An edge's points in m from the file's mm differences."""
+    a = np.asarray(flat, dtype=np.float64).reshape(-1, 2)
+    return np.cumsum(a, axis=0) / 1000.0
+
+
+def arc(p):
+    """The arc length at each point of a polyline."""
+    d = np.hypot(*np.diff(p, axis=0).T) if len(p) > 1 else np.zeros(0)
+    return np.concatenate([[0.0], np.cumsum(d)])
+
+
+def stations(L):
+    """The metres along an edge of length L of its stations: every STEP from `a`, and `b` (street_graph.edge_sides)."""
+    n = int(L // STEP) + 1
+    return np.minimum(np.arange(n + (L > (n - 1) * STEP + 0.5)) * STEP, L)
+
+
+def at(p, s, m):
+    """Points (x, y) and unit headings at metres m along the polyline p with arc lengths s."""
+    m = np.clip(np.asarray(m, float), 0, s[-1])
+    k = np.clip(np.searchsorted(s, m, side="right") - 1, 0, max(0, len(s) - 2))
+    if len(p) < 2:
+        return np.repeat(p[:1], len(m), 0), np.tile([1.0, 0.0], (len(m), 1))
+    seg = p[k + 1] - p[k]
+    ln = np.hypot(seg[:, 0], seg[:, 1])
+    t = np.where(ln > 0, (m - s[k]) / np.where(ln > 0, ln, 1), 0)
+    h = seg / np.where(ln > 0, ln, 1)[:, None]
+    return p[k] + seg * t[:, None], h
+
+
+def largest(F):
+    """Per footway edge whether it is walked and of the graph's largest component (by its km), and that share."""
+    E = F["edges"]
+    par = list(range(len(F["nodes"]["id"])))
+
+    def find(x):
+        while par[x] != x:
+            par[x] = par[par[x]]
+            x = par[x]
+        return x
+    walk = [i for i in range(len(E["a"])) if E["walk"][i]]
+    for i in walk:
+        ra, rb = find(E["a"][i]), find(E["b"][i])
+        if ra != rb:
+            par[ra] = rb
+    km = Counter()
+    for i in walk:
+        km[find(E["a"][i])] += E["length"][i]
+    top = km.most_common(1)[0][0]
+    out = np.zeros(len(E["a"]), bool)
+    for i in walk:
+        out[i] = find(E["a"][i]) == top
+    return out, km[top] / max(1, sum(km.values()))
+
+
+def cut(p, key):
+    """The runs of a polyline over the tiles: [(tile, lo, hi)], its points lo..hi-1 the ones lying in the tile with the
+    point before and after (`key` the tile of each point)."""
+    out, a = [], 0
+    for k in range(1, len(p) + 1):
+        if k == len(p) or key[k] != key[a]:
+            out.append((key[a], max(0, a - 1), min(len(p), k + 1)))
+            a = k
+    return out
+
+
+def run_stations(s, lo, hi, st):
+    """The stations of a run of points lo..hi-1 (arc lengths s, stations st): (first, count), from the one at or
+    before its first point to the one at or after its last."""
+    k0 = max(0, int(np.searchsorted(st, s[lo] + 1e-9, side="right")) - 1)
+    k1 = min(len(st) - 1, int(np.searchsorted(st, s[hi - 1] - 1e-9, side="left")))
+    return k0, k1 - k0 + 1
+
+
+def tile_keys(xy, T, E0, N0):
+    return list(zip(np.floor((xy[:, 0] + E0) / T).astype(int).tolist(), np.floor((xy[:, 1] + N0) / T).astype(int).tolist()))
+
+
+def z_cm(z):
+    """Heights (m) as Int16 cm, NO_Z where none (the tile's base is taken off later)."""
+    return np.where(np.isfinite(z), np.round(z * 100), np.nan)
+
+
+def footways(F, walked, ground, T, E0, N0, log=print):
+    """{tile: [run]} of the walked edges, a run {edge, p0, p (m), k0, z (m, NaN none), side [[l, r]] or None}; counts."""
+    E = F["edges"]
+    out, c = defaultdict(list), Counter()
+    jobs = []
+    for i in np.nonzero(walked)[0].tolist():
+        p = points(E["xy"][i])
+        s = arc(p)
+        st = stations(s[-1])
+        xy, _ = at(p, s, st)
+        jobs.append((i, p, s, st, xy))
+    XY = np.concatenate([j[4] for j in jobs])
+    t0 = time.time()
+    Z = ground(XY[:, 0], XY[:, 1])
+    log(f"  footways: {len(XY):,} stations' ground in {time.time() - t0:.0f} s")
+    at_z = 0
+    for i, p, s, st, xy in jobs:
+        z = Z[at_z:at_z + len(st)].copy()
+        at_z += len(st)
+        if E["level"][i]:
+            z[:] = np.nan
+            c["stations on a bridge or in a tunnel"] += len(st)
+        c["stations"] += len(st)
+        c["stations off the ground"] += int((~np.isfinite(z)).sum()) - (len(st) if E["level"][i] else 0)
+        side = E["side"][i]
+        for key, lo, hi in cut(p, tile_keys(p, T, E0, N0)):
+            k0, n = run_stations(s, lo, hi, st)
+            sd = [[side[0][k], side[1][k]] for k in range(k0, k0 + n)] if side else None
+            out[key].append({"edge": i, "p0": lo, "p": p[lo:hi], "k0": k0, "z": z[k0:k0 + n], "side": sd})
+            c["runs"] += 1
+    c["edges"] = len(jobs)
+    return out, c
+
+
+def roads(R, ground, T, E0, N0, log=print):
+    """{tile: [way]} of the road edges open to cars or buses: {edge, k0, z, left, right (m; slopes as rises a m)}."""
+    E = R["edges"]
+    out, c = defaultdict(list), Counter()
+    jobs, XY = [], []
+    for e in range(len(E["a"])):
+        if not (E["car"][e] or E["psv"][e]):
+            continue
+        p = points(E["xy"][e])
+        s = arc(p)
+        st = stations(s[-1])
+        xy, h = at(p, s, st)
+        nrm = np.stack([-h[:, 1], h[:, 0]], 1)   # (to the left)
+        jobs.append((e, st, xy))
+        XY += [xy, xy + nrm * ACROSS, xy - nrm * ACROSS]
+    XY = np.concatenate(XY)
+    t0 = time.time()
+    Z = ground(XY[:, 0], XY[:, 1])
+    log(f"  roads: {len(XY):,} points' ground in {time.time() - t0:.0f} s")
+    k = 0
+    for e, st, xy in jobs:
+        n = len(st)
+        z, zl, zr = Z[k:k + n].copy(), Z[k + n:k + 2 * n], Z[k + 2 * n:k + 3 * n]
+        k += 3 * n
+        if E["level"][e]:
+            z[:] = np.nan
+            c["stations on a bridge or in a tunnel"] += n
+        c["stations"] += n
+        left, right = (zl - z) / ACROSS, (zr - z) / ACROSS
+        keys = tile_keys(xy, T, E0, N0)
+        for key, lo, hi in cut(xy, keys):
+            out[key].append({"edge": e, "k0": lo, "z": z[lo:hi], "left": left[lo:hi], "right": right[lo:hi]})
+            c["runs"] += 1
+    c["edges"] = len(jobs)
+    return out, c
+
+
+def crossings(R, H, T, E0, N0):
+    """{tile: [crossing]} of the roads file's crossings, with their walkers' groups and buttons (data/city.heads.json:
+    a walkers' head names the crossings it leads over, 'r' a road's id and 't' a track's)."""
+    groups, button = defaultdict(set), set()
+    for h in H["heads"]:
+        if h["kind"] != "walk":
+            continue
+        for k in (h.get("moves") or {}).get("crossings", ()):
+            groups[k].add(h["group"])
+        if h.get("button"):
+            button.add(h["group"])
+    out, c = defaultdict(list), Counter()
+    for x in R["crossings"]:
+        key = (math.floor((x["xy"][0] / 1000 + E0) / T), math.floor((x["xy"][1] / 1000 + N0) / T))
+        road = x.get("road")
+        re_, rm = (road[0], road[1]) if isinstance(road, list) else (-1, road if road is not None else -1)
+        tr = x.get("track") or (-1, -1)
+        g = sorted(groups.get(("t" if x["kind"] == "tram" else "r") + str(x["id"]), ()))
+        out[key].append({"id": x["id"], "kind": KINDS.index(x["kind"]), "control": CONTROLS.index(x["control"]),
+                         "x": round(x["xy"][0] / 10), "y": round(x["xy"][1] / 10), "foot": x.get("foot", -1),
+                         "road": [re_, rm], "track": list(tr), "groups": g, "button": int(any(q in button for q in g))})
+        c["crossings"] += 1
+        c["of a footway"] += "foot" in x
+        c["signalled of a footway"] += "foot" in x and x["control"] == "signals"
+        c["signalled of a footway with a walkers' group"] += "foot" in x and x["control"] == "signals" and bool(g)
+        c["with a button"] += bool(g) and any(q in button for q in g)
+    return out, c
+
+
+def walk_lines(F, walked):
+    import shapely
+    E = F["edges"]
+    idx = np.nonzero(walked)[0]
+    lines = [shapely.LineString(points(E["xy"][i])) for i in idx.tolist()]
+    return idx, lines, shapely.STRtree(lines)
+
+
+def accesses(P, F, idx, lines, tree, T, E0, N0):
+    """{tile: [[platform, way, edge, mm, d cm]]}: per platform every walked edge within ACCESS_REACH m of its outline,
+    at the edge's point nearest it; one with none that near its nearest edge. Counts."""
+    import shapely
+    from shapely.ops import nearest_points
+    out, c, far = defaultdict(list), Counter(), []
+    for k, pl in enumerate(P["platforms"]):
+        g = shapely.make_valid(shapely.Polygon(pl["p"])) if len(pl["p"]) > 2 else shapely.LineString(pl["p"])
+        near = tree.query(g, predicate="dwithin", distance=ACCESS_REACH).tolist()
+        if not near:
+            j, d = tree.query_nearest(g, return_distance=True, all_matches=False)
+            near = [int(j[0])]
+            far.append({"platform": k, "name": pl.get("name"), "m": round(float(d[0]), 1)})
+        mid = g.centroid
+        key = (math.floor((mid.x + E0) / T), math.floor((mid.y + N0) / T))
+        c["platforms"] += 1
+        for j in sorted(near):
+            ln = lines[j]
+            inside = ln.intersection(g) if g.area > 0 else None
+            if inside is not None and not inside.is_empty:
+                q = inside.interpolate(0.5, normalized=True) if inside.length > 0 else inside.representative_point()
+                m, d = ln.project(q), 0.0
+            else:
+                a, _ = nearest_points(ln, g)
+                m, d = ln.project(a), float(ln.distance(g))
+            out[key].append([k, pl.get("way") or 0, int(idx[j]), round(m * 1000), round(d * 100)])
+            c["accesses"] += 1
+    c["platforms with none within reach"] = len(far)
+    return out, c, far
+
+
+def osm_doors(root=ROOT, log=print):
+    """OSM's buildings as rings and its metro entrances, in the city frame, from the snapshot's extract."""
+    import osm_local
+    from geo import Frame
+    import city_osm
+    if not osm_local.available():
+        log("  doors: no OSM extract (raw/osm/praha.osm.pbf): none")
+        return [], []
+    F = Frame()
+    rings = []
+    for e in osm_local.ways(lambda t: "building" in t):
+        t = e.get("tags", {})
+        geom = e.get("geometry") or []
+        if t.get("building") in ("roof", "construction", "no") or len(geom) < 3:
+            continue
+        if t.get("building:min_level") or t.get("min_height"):
+            continue
+        x, y = F.xy([q["lat"] for q in geom], [q["lon"] for q in geom])
+        r = city_osm.ring([(float(a), float(b)) for a, b in zip(x, y)])
+        if len(r) >= 3:
+            rings.append(r)
+    nodes = osm_local.nodes(lambda t: t.get("railway") == "subway_entrance")
+    ex, ey = F.xy([q["lat"] for q in nodes], [q["lon"] for q in nodes]) if nodes else ([], [])
+    return rings, [(float(a), float(b)) for a, b in zip(ex, ey)]
+
+
+def doors(rings, entrances, F, idx, lines, T, E0, N0):
+    """{tile: [[edge, mm, x, y, ix, iy, metro]] (cm)}: tools/network.py find_doors' rule over the walked graph, a door in
+    the tile of its point on the edge. Counts."""
+    from scipy.spatial import cKDTree
+    W, S, X = [], [], []
+    for j, ln in enumerate(lines):
+        L = ln.length
+        m = np.arange(math.floor(L / DOOR_WALK) + 1) * DOOR_WALK
+        p = np.asarray(ln.coords)
+        q, _ = at(p, arc(p), m)
+        W.append(np.full(len(m), j))
+        S.append(m)
+        X.append(q)
+    W, S, X = np.concatenate(W), np.concatenate(S), np.concatenate(X)
+    tree = cKDTree(X)
+    out, c = defaultdict(list), Counter()
+
+    def put(j, x, y, ix, iy, metro, m):
+        key = (math.floor((x + E0) / T), math.floor((y + N0) / T))
+        out[key].append([int(idx[W[j]]), round(m * 1000), round(x * 100), round(y * 100), round(ix * 100), round(iy * 100), metro])
+
+    for r in rings:
+        ring = np.asarray(r, float)
+        cx, cy = ring.mean(axis=0)
+        closed = np.vstack([ring, ring[:1]])
+        s = arc(closed)
+        fs, _ = at(closed, s, np.arange(math.floor(s[-1] / DOOR_OUTLINE) + 1) * DOOR_OUTLINE)
+        d, m = tree.query(fs, distance_upper_bound=DOOR_REACH + 1e-3)
+        ok = np.isfinite(d) & (d <= DOOR_REACH)
+        c["buildings"] += 1
+        if not ok.any():
+            continue
+        k = int(np.argmin(np.where(ok, d, np.inf)))
+        j = int(m[k])
+        fx, fy = fs[k]
+        to_c = math.hypot(cx - fx, cy - fy) or 1
+        put(j, X[j, 0], X[j, 1], fx + (cx - fx) / to_c * DOOR_IN, fy + (cy - fy) / to_c * DOOR_IN, 0, S[j])
+        c["doors"] += 1
+    for ex, ey in entrances:
+        d, j = tree.query((ex, ey))
+        c["metro entrances"] += 1
+        if d <= ENTRANCE_REACH:
+            put(int(j), X[j, 0], X[j, 1], ex, ey, 1, S[j])
+            c["metro doors"] += 1
+    return out, c
+
+
+def network_file(name, graph, builds, box, runs, ways, xs, ds, acs):
+    """A tile's layer file (the module's docstring) and its count (runs)."""
+    zs = [r["z"] for r in runs] + [w["z"] for w in ways]
+    zz = np.concatenate(zs) if zs else np.zeros(0)
+    zz = zz[np.isfinite(zz)]
+    o = [round((box[0] + box[2]) / 2, 3), round((box[1] + box[3]) / 2, 3), round(float(zz.mean()), 2) if len(zz) else 0.0]
+    pts = np.concatenate([r["p"] for r in runs]) if runs else np.zeros((0, 2))
+    P = (np.round(pts * 1000).astype(np.int64) - np.round(np.asarray(o[:2]) * 1000).astype(np.int64)).astype("<i4")
+
+    def cmz(z):
+        v = np.round((np.asarray(z, float) - o[2]) * 100)
+        return np.where(np.isfinite(v), np.clip(v, NO_Z + 1, 32767), NO_Z).astype("<i2")
+
+    def slope(v):
+        v = np.round(np.asarray(v, float) * 1000)
+        return np.where(np.isfinite(v), np.clip(v, -SLOPE_MAX, SLOPE_MAX), 0).astype("<i2")
+    Z = np.concatenate([cmz(r["z"]) for r in runs]) if runs else np.zeros(0, "<i2")
+    SD = np.asarray([v for r in runs if r["side"] for kk in r["side"] for v in kk], "<i2") if runs else np.zeros(0, "<i2")
+    WZ = [np.stack([cmz(w["z"]), slope(w["left"]), slope(w["right"])], 1).ravel() for w in ways]
+    WZ = np.concatenate(WZ).astype("<i2") if WZ else np.zeros(0, "<i2")
+    groups = sorted({g for x in xs for g in x["groups"]})
+    gi = {g: i for i, g in enumerate(groups)}
+    header = {"tile": name, "layer": LAYER, "graph": graph, **builds, "o": o,
+              "runs": [[r["edge"], r["p0"], len(r["p"]), r["k0"], len(r["z"]), int(bool(r["side"]))] for r in runs],
+              "ways": [[w["edge"], w["k0"], len(w["z"])] for w in ways],
+              "crossings": [[x["id"], x["kind"], x["control"], x["x"], x["y"], x["foot"], *x["road"], *x["track"],
+                             [gi[g] for g in x["groups"]], x["button"]] for x in xs],
+              "groups": groups, "doors": ds, "accesses": acs,
+              "counts": [len(P), len(Z), len(SD) // 2, len(WZ) // 3]}
+    payload = P.tobytes() + Z.tobytes() + np.asarray(SD, "<i2").tobytes() + WZ.tobytes()
+    return tile_file.pack(header, payload)
+
+
+def read(blob):
+    """A layer file as arrays: (header, {points (n, 2) m, z (m, NaN none), sides (n, 2) cm, ways (n, 3) [z m, ‰, ‰]})."""
+    h, pay = tile_file.unpack(blob)
+    n_p, n_z, n_s, n_w = h["counts"]
+    P = np.frombuffer(pay, "<i4", count=2 * n_p).reshape(-1, 2) / 1000 + np.asarray(h["o"][:2])
+    a = np.frombuffer(pay, "<i2", count=n_z + 2 * n_s + 3 * n_w, offset=8 * n_p)
+    Z = a[:n_z].astype(float)
+    Z = np.where(Z == NO_Z, np.nan, Z / 100 + h["o"][2])
+    S = a[n_z:n_z + 2 * n_s].reshape(-1, 2)
+    W = a[n_z + 2 * n_s:].reshape(-1, 3).astype(float)
+    W[:, 0] = np.where(W[:, 0] == NO_Z, np.nan, W[:, 0] / 100 + h["o"][2])
+    return h, {"points": P, "z": Z, "sides": S, "ways": W}
+
+
+def build(F, R, H, P, ground, T, E0, N0, rings=(), entrances=(), only=None, log=print):
+    """{tile: (runs, ways, crossings, doors, accesses)} and the counts. `only`: the tiles (e, n) kept, None all."""
+    walked, share = largest(F)
+    log(f"  the largest component: {int(walked.sum()):,} edges, {share:.1%} of the walked km")
+    keep = (lambda k: True) if only is None else (lambda k: k in only)
+    walked_all = walked
+    if only is not None:   # (the edges reaching the tiles kept, by their box: a trial needs not read the city's ground)
+        lo = np.array([min(k[0] for k in only) * T - E0, min(k[1] for k in only) * T - N0]) - 1
+        hi = np.array([(max(k[0] for k in only) + 1) * T - E0, (max(k[1] for k in only) + 1) * T - N0]) + 1
+        reaches = lambda flat: bool(((p := points(flat)).min(0) <= hi).all() and (p.max(0) >= lo).all())  # noqa: E731
+        walked = walked.copy()
+        for i in np.nonzero(walked)[0].tolist():
+            walked[i] = reaches(F["edges"]["xy"][i])
+    runs, cf = footways(F, walked, ground, T, E0, N0, log)
+    if only is not None:
+        E = R["edges"]
+        on = [int(bool((E["car"][e] or E["psv"][e]) and reaches(E["xy"][e]))) for e in range(len(E["a"]))]
+        R = dict(R, edges=dict(E, car=on, psv=[0] * len(on)))
+    ways, cr = roads(R, ground, T, E0, N0, log)
+    xs, cx = crossings(R, H, T, E0, N0)
+    idx, lines, tree = walk_lines(F, walked_all)
+    acs, ca, far = accesses(P, F, idx, lines, tree, T, E0, N0)
+    ds, cd = doors(rings, entrances, F, idx, lines, T, E0, N0) if (rings or entrances) else ({}, Counter())
+    keys = {k for d in (runs, ways, xs, ds, acs) for k in d if keep(k)}
+    out = {k: (runs.get(k, []), ways.get(k, []), xs.get(k, []), ds.get(k, []), acs.get(k, [])) for k in keys}
+    counts = {"largest component's share of the walked km": round(share, 4), "footways": dict(cf), "roads": dict(cr),
+              "crossings": dict(cx), "accesses": dict(ca), "platforms apart": far, "doors": dict(cd)}
+    return out, counts
+
+
+def write(out, graph, builds, index, root=ROOT, only=None):
+    """The tiles' files and their part of data/tiles.json (the other layers' entries kept): {bytes a tile, outside}."""
+    from atomic import replacing
+    from geo import tile_box
+    names = {(t["e"], t["n"]): t["name"] for t in index.get("tiles") or []}
+    entries = {t["name"]: t for t in index.get("tiles") or []}
+    if only is None:
+        for t in entries.values():
+            t.pop(LAYER, None)
+    keep, sizes, outside = set(), [], Counter()
+    for (e, n), (runs, ways, xs, ds, acs) in sorted(out.items()):
+        name = names.get((e, n))
+        if name is None or "ground" not in entries[name]:
+            outside["tiles"] += 1
+            outside["runs"] += len(runs)
+            outside["crossings"] += len(xs)
+            outside["doors"] += len(ds)
+            outside["accesses"] += len(acs)
+            continue
+        blob = network_file(name, graph, builds, tile_box(e, n), runs, ways, xs, ds, acs)
+        tile_file.put(name, LAYER, blob, root)
+        keep.add(tile_file.name_of(name, LAYER))
+        entries[name][LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": len(runs)}
+        sizes.append(len(blob))
+    if only is None:
+        tile_file.prune((LAYER,), keep, root)
+    index.setdefault("layers", {})[LAYER] = {"kinds": list(KINDS), "controls": list(CONTROLS), "step": STEP,
+                                             "across": ACROSS, "noZ": NO_Z, **builds}
+    import sources
+    n_runs = sum(len(v[0]) for v in out.values())
+    index["provenance"] = sources.stamp("tile_network.py", prev=index.get("provenance"), lists={
+        "network": sources.single("streets", "osm", n_runs, "footway runs of the city's footway graph cut to the tiles")})
+    index["attribution"] = sources.attribution(index["provenance"])
+    tile_file.pack_objects(index, root)   # (the tiles' objects files, of every layer: #1149)
+    with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
+        json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
+    return {"sizes": sizes, "outside": dict(outside)}
+
+
+def brotli_sizes(names, root=ROOT):
+    import brotli
+    out = []
+    for n in names:
+        b = tile_file.blob(n, LAYER, root)
+        if b is not None:
+            out.append(len(brotli.compress(b, quality=11)))
+    return out
+
+
+def pct(v, qs=(50, 90, 100)):
+    return [round(float(x) / 1e3, 1) for x in np.percentile(v, qs)] if len(v) else []
+
+
+def main(argv=None):
+    import tile_objects
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--tiles", help="only these tiles (names, comma-separated): a trial; the other tiles keep theirs")
+    ap.add_argument("--no-doors", action="store_true", help="no doors (no OSM extract read)")
+    ap.add_argument("--json", help="the counts and sizes, written here")
+    a = ap.parse_args(argv)
+    t0 = time.time()
+    index = tile_file.load_index()
+    if not index:
+        sys.exit("no data/tiles.json: the city's ground tiles first (tools/city_ground.py --city --build --publish)")
+    rd = lambda n: json.load(open(os.path.join(ROOT, "data", n), encoding="utf-8"))  # noqa: E731
+    F, R, H, P = rd("city.footways.json"), rd("city.roads.json"), rd("city.heads.json"), rd("city.platforms.json")
+    graph = index.get("graph")
+    for name, d in (("city.footways.json", F), ("city.roads.json", R), ("city.heads.json", H), ("city.platforms.json", P)):
+        if d.get("graph") != graph:
+            sys.exit(f"data/{name} is of graph {d.get('graph')}, the tiles of {graph}: python -P -E tools/rebuild.py")
+    if R.get("footways") not in (None, F["build"]):
+        sys.exit(f"data/city.roads.json names footways {R.get('footways')}, data/city.footways.json is {F['build']}")
+    T, (E0, N0) = index["tile"], index["origin"]
+    only = None
+    if a.tiles:
+        by = {t["name"]: (t["e"], t["n"]) for t in index["tiles"]}
+        only = {by[n] for n in a.tiles.split(",")}
+    rings, ents = ([], []) if a.no_doors else osm_doors(log=print)
+    print(f"read in {time.time() - t0:.0f} s; {len(rings):,} buildings, {len(ents)} metro entrances")
+    ground = tile_objects.CityGround(index)
+    out, counts = build(F, R, H, P, ground, T, E0, N0, rings, ents, only)
+    builds = {"footways": F["build"], "roads": R["build"]}
+    res = write(out, graph, builds, index, only=only)
+    sizes = res["sizes"]
+    names = [t["name"] for t in index["tiles"] if LAYER in t and (only is None or (t["e"], t["n"]) in only)]
+    br = brotli_sizes(names)
+    counts["files"] = {"tiles": len(sizes), "bytes": sum(sizes), "kB a tile p50/p90/max": pct(sizes),
+                       "brotli": sum(br), "brotli kB a tile p50/p90/max": pct(br), "outside the tiles": res["outside"]}
+    counts["seconds"] = round(time.time() - t0, 1)
+    text = json.dumps(counts, indent=1, ensure_ascii=False)
+    if a.json:
+        with open(a.json, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text + "\n")
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(text)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
