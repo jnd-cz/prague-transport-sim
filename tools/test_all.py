@@ -91,12 +91,12 @@ def kind_of(test, ext=None):
     return "browser" if launches else "-P -E" if ext else "-I"
 
 
-def plan(pattern):
+def plan(pattern, only=None):
     tests = sorted(f for f in os.listdir(TOOLS) if re.fullmatch(r"test_\w+\.py", f) and f != "test_all.py")
     read_imports = cache(imports)
     rows = []
     for t in tests:
-        if pattern and pattern not in t:
+        if (pattern and pattern not in t) or (only is not None and t not in only):
             continue
         ext = third_party(t, read_imports)
         rows.append((t, kind_of(t, ext), sorted(ext)))
@@ -189,6 +189,34 @@ def run(rows, group, timeout):
     return failed, skipped, time.monotonic() - t0
 
 
+def totals(passed, failed, skipped, elapsed):
+    return f"{passed} passed, {failed} failed, {skipped} skipped in {elapsed:.0f} s"
+
+
+def full_browser(timeout):
+    """Each queue turn gets its own PID, watchdog, and process-tree resource record."""
+    counts = [0, 0, 0, 0]
+    rc = 0
+    for group in ("functional", "timings"):
+        command = [sys.executable, "-I", __file__, f"--{group}", "--timeout", str(timeout)]
+        completed = None
+        with subprocess.Popen(command, stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace") as child:
+            for line in child.stdout:
+                match = re.fullmatch(r"(\d+) passed, (\d+) failed, (\d+) skipped in (\d+) s\n?", line)
+                if match:
+                    completed = [int(n) for n in match.groups()]
+                print(line, end="", flush=True)
+            phase_rc = child.wait()
+            rc = rc or phase_rc
+        if completed is None:
+            print(f"{group} ended without a summary", flush=True)
+            rc = rc or 1
+        else:
+            counts = [n + m for n, m in zip(counts, completed)]
+    print(totals(*counts))
+    return rc
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     modes = ap.add_mutually_exclusive_group()
@@ -204,7 +232,10 @@ def main():
     a = ap.parse_args()
     # (a failed test's last lines go out as they are: a Czech letter on a cp1252 pipe ended the old runner)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    rows = plan(a.pattern)
+    if a.suite == "browser" and not a.pattern and not a.list:
+        return full_browser(a.timeout)
+    only = SMOKE if a.suite == "smoke" else TIMINGS if a.suite == "timings" else None
+    rows = plan(a.pattern, only)
     selected = list(groups(rows, a.suite))
     if a.list:
         names = {t for _, batch in selected for t, _, _ in batch}
@@ -232,7 +263,7 @@ def main():
         elapsed += wall
     for t, why in skipped:
         print(f"skip {t:40} {why}")
-    print(f"{passed} passed, {len(failed)} failed, {len(skipped)} skipped in {elapsed:.0f} s")
+    print(totals(passed, len(failed), len(skipped), elapsed))
     return 1 if failed else 0
 
 
