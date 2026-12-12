@@ -293,6 +293,34 @@ class OneHead(unittest.TestCase):
         self.assertEqual((s["at"], s["rule"]), ([0, 490.0], "junctionEdge"))
         self.assertEqual(s["ways"], [{"leg": 4, "cross": [2, 20.0], "goDir": "left"}])
 
+    def test_the_heads_the_maintainer_clicked_stand_for_osms(self):
+        # (tramHeadPlaces, #1234: a head 10 m before the switch, 3 m right of the trunk, and one 20 m along the straight
+        # leg: the straight walk takes the leg's, past the switch; the turn's the one before it; OSM's signal 99 is gone
+        # from both; a walk passing none of the heads, shown or clicked, keeps it)
+        fact = {"id": "approach-x", "near": [500.0, 0.0], "toward": [1.0, 0.0], "nodes": [99],
+                "poles": [[490.0, -3.0], [520.0, -3.0]], "stops": [[510.0, 0.0, 1.0, 0.0]]}
+        net = cp.Net(self.G)
+        (a,) = cp.approach_heads([fact], net, lambda xs, ys: (xs, ys))
+        self.assertEqual(a["heads"], [(0, 490 - cp.PLACED_AHEAD, 1, [490.0, -3.0]), (1, 20 - cp.PLACED_AHEAD, 1, [520.0, -3.0])])
+        straight = cp.Walk(net, [(0, 1, 0, 500), (1, 1, 0, 500)])
+        turn = cp.Walk(net, [(0, 1, 0, 500), (2, 1, 0, 100 * 2 ** 0.5)])
+        passes = cp.passes_of(self.G)
+        sig, keep, _ = cp.placed_approaches(straight, [(495.0, 99, None), (60.0, 7, None)], set(), [a], passes)
+        self.assertEqual((sorted(sig), keep), ([(60.0, 7, None), (500 + 20 - cp.PLACED_AHEAD, 99, "placed")], {99}))
+        sig, _, _ = cp.placed_approaches(turn, [(495.0, 99, None)], set(), [a], passes)
+        self.assertEqual(sig, [(490 - cp.PLACED_AHEAD, 99, "placed")])
+        other = cp.Walk(net, [(1, 1, 0, 500)])    # (a walk starting at the switch passes the straight leg's head)
+        self.assertEqual(cp.placed_approaches(other, [(200.0, 99, None)], set(), [a], passes)[0], [(14.5, 99, "placed")])
+        away = cp.Walk(net, [(2, 1, 30, 100 * 2 ** 0.5)])    # (on the turn past where its trams were shown a head)
+        self.assertEqual(cp.placed_approaches(away, [(50.0, 99, None)], set(), [a], passes)[0], [(50.0, 99, None)])
+        # (a signal the walk's rules stand inside the answered place is none: the walk's span, 10 m before the first
+        # head, shown or clicked, to 20 m past the last)
+        _, _, spans = cp.placed_approaches(straight, [], set(), [a], passes)
+        self.assertEqual(spans, [(490 - cp.PLACED_AHEAD - 10, 520 - cp.PLACED_AHEAD + 20)])
+        placed = [{"s": 500.0}, {"s": 540.0}, {"s": 514.5, "placed": True}]
+        self.assertEqual(cp.answered_places(placed, spans), 1)
+        self.assertEqual([d.get("rule") for d in placed], ["answeredPlace", None, None])
+
     def test_two_heads_at_one_stop_line_are_one(self):
         # (Bílá labuť: one OSM node's two records 0 m apart, each with its own junction on a leg)
         (s,) = self.one([self.rec(21, (0, 450.0), (1, 10.0), walks=13), self.rec(21, (0, 450.5), (2, 10.0), "left", 10)])

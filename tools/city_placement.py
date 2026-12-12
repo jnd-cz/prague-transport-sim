@@ -131,6 +131,12 @@ SWITCH_BEFORE = 1.7  # m before the fork that head's stop line stands: the media
                      # standing within 4 m before a facing switch (0.2-3.7 m, 2026-12-12)
 TRUNK_NEAR = 15.0    # m before a fork: a head on the switch's trunk this near is its approach's head
 SAME_AT = 1.0        # m: two heads on one edge and way this near stand at one stop line
+# the maintainer's heads of an approach (data/truth.json tramHeadPlaces, tools/city_heads.py --approach-review, #1234)
+PLACED_REACH = 8.0   # m from the track a head the maintainer clicked stands, on its right
+PLACED_AHEAD = 5.5   # m past its stop line a head stands (tools/city_heads.py HEAD_AHEAD: the answers' median)
+PLACED_SPAN = (10.0, 20.0)   # m before the first head of an answer's place and past the last, shown or clicked: every OSM
+                             # signal there is the answer's (crossing signals the heads hid stood alone without them:
+                             # Kobylisy's tram crossing at the straight branch's head, 0.5 m from it)
 WAY_KEYS = tuple(k for k in SIG_KEYS if k not in ("s0", "at", "rule", "drop"))
 # the facing switches' contacts and signs (src/game.js _initSwitches, _contactPos, _speedSwitchAt; src/gameView.js
 # _speedSwitch; #1057)
@@ -561,15 +567,18 @@ def vienna_of(w, srv, target, P):
     return pl.vienna(w.R, srv, target - 31, target - 1)
 
 
-def place_walk(w, hits, ins, tree, stops, places, plats, flags):
-    """The signals and stops along the walk by the line's rules: (signals, stops, targets, conflicts, raw signals)."""
+def place_walk(w, hits, ins, tree, stops, places, plats, flags, approaches=(), passes=None):
+    """The signals and stops along the walk by the line's rules: (signals, stops, targets, conflicts, raw signals);
+    `approaches` the maintainer's heads of an approach (approach_heads) in place of OSM's there."""
     st = walk_stops(w, stops, places, plats, flags)
     sig, cross, keep = walk_points(w, ins["points"], tree)
+    sig, keep, spans = placed_approaches(w, sig, keep, approaches, passes)
     targets = pl.stop_points(st, w.R.length)
     C = walk_conflicts(w, hits, ins["roads"], cross, ins["tram"], st)
     raw = pl.raw_signals(sig, w.R.length, keep)
     placed, _ = pl.place_signals(raw, C, st, targets)
     placed, _ = pl.platform_rule(placed, st, targets)
+    answered_places(placed, spans)
     return placed, st, targets, C, raw, cross
 
 
@@ -653,6 +662,8 @@ def signal_record(w, d, st, more=None):
     ea, ma, da = w.place(d["s"])
     rec = {"id": f"osm:node/{d['ids'][0]}", "dir": da, "s0": [e0, r2(m0)], "at": [ea, r2(ma)], "rule": d.get("rule"),
            "cross": at(d["cross"])}
+    if len(set(d["ids"])) > 1:    # (every OSM signal of its group: an answer on the place names them all, #1234)
+        rec["ids"] = sorted({int(i) for i in d["ids"]})
     for k in ("edge", "farEdge"):
         if d.get(k) is not None:
             rec[k] = at(d[k])
@@ -872,6 +883,36 @@ def head_key(rec):
     return f"{rec['id'].split('/')[-1]}@{rec['at'][0]}{'+' if rec['dir'] > 0 else '-'}"
 
 
+def facing_behind(passes, L, e, m, d, reach):
+    """The facing switch the place (edge e, m, the way d) lies past within `reach` m: (trunk, leg, m past its fork) as
+    end keys (edge*2+end, passes_of), or None (a join behind it first)."""
+    leg, dist = e * 2 + (0 if d > 0 else 1), (m if d > 0 else L[e] - m)
+    while dist <= reach:
+        came = passes.get(leg, [])
+        fac = [c for c in came if len(passes.get(c, ())) >= 2]
+        if fac:
+            return fac[0], leg, dist
+        if len(came) != 1:
+            return None
+        leg = came[0] ^ 1      # (the tram ran along that edge, from its other end)
+        dist += L[leg // 2]
+    return None
+
+
+def facing_ahead(passes, L, e, m, d, reach):
+    """The facing switch ahead of the place within `reach` m: (trunk, m before its fork) or None."""
+    arr, dist = e * 2 + (1 if d > 0 else 0), (L[e] - m if d > 0 else m)
+    while dist <= reach:
+        nx = passes.get(arr, [])
+        if len(nx) >= 2:
+            return arr, dist
+        if len(nx) != 1:
+            return None
+        arr = nx[0] ^ 1
+        dist += L[arr // 2]
+    return None
+
+
 def one_head(signals, g, net):
     """One head an approach (the maintainer, 2026-12-12, #1234: "there should be only one and not further over tracks at
     the junction"): the signals in use (not `drop`) that stand on two or more legs of a facing switch within SWITCH_PAST
@@ -886,33 +927,8 @@ def one_head(signals, g, net):
     Ohrada crossing the opposite track early, the straight one standing at the junction's edge: the maintainer,
     2026-12-12) stay. Returns (signals, counts)."""
     passes, L, n = passes_of(g), net.length, Counter()
-
-    def behind(e, m, d):
-        # (the facing switch the place lies past within SWITCH_PAST m: (trunk, leg, m past) or None; end keys)
-        leg, dist = e * 2 + (0 if d > 0 else 1), (m if d > 0 else L[e] - m)
-        while dist <= SWITCH_PAST:
-            came = passes.get(leg, [])
-            fac = [c for c in came if len(passes.get(c, ())) >= 2]
-            if fac:
-                return fac[0], leg, dist
-            if len(came) != 1:
-                return None
-            leg = came[0] ^ 1      # (the tram ran along that edge, from its other end)
-            dist += L[leg // 2]
-        return None
-
-    def ahead(e, m, d):
-        # (the facing switch ahead within TRUNK_NEAR m: (trunk, m before its fork) or None)
-        arr, dist = e * 2 + (1 if d > 0 else 0), (L[e] - m if d > 0 else m)
-        while dist <= TRUNK_NEAR:
-            nx = passes.get(arr, [])
-            if len(nx) >= 2:
-                return arr, dist
-            if len(nx) != 1:
-                return None
-            arr = nx[0] ^ 1
-            dist += L[arr // 2]
-        return None
+    behind = lambda e, m, d: facing_behind(passes, L, e, m, d, SWITCH_PAST)  # noqa: E731
+    ahead = lambda e, m, d: facing_ahead(passes, L, e, m, d, TRUNK_NEAR)  # noqa: E731
 
     def path(e, m, d, to, reach=200.0):
         # (the end keys of the edges entered from (e, m) the way d up to edge `to`, the nearest way; None: not within reach)
@@ -937,6 +953,8 @@ def one_head(signals, g, net):
         new = []
         for o, leg in others:
             base.setdefault("merged", []).append(head_key(o))
+            base["ids"] = sorted(set(base.get("ids") or [int(base["id"].split("/")[-1])])
+                                 | set(o.get("ids") or [int(o["id"].split("/")[-1])]))
             if leg is None or leg in mine:
                 n["heads joined with no way of their own"] += 1
                 continue
@@ -949,7 +967,7 @@ def one_head(signals, g, net):
         if new:    # (before the base's own: a route by another leg takes its leg's first)
             base["ways"] = new + base.get("ways", [])
 
-    live = [i for i, r in enumerate(signals) if not r.get("drop")]
+    live = [i for i, r in enumerate(signals) if not r.get("drop") and not r.get("approach")]   # (the maintainer's: as placed)
     legs, trunks = defaultdict(list), defaultdict(list)
     for i in live:
         r = signals[i]
@@ -1000,6 +1018,116 @@ def one_head(signals, g, net):
             n["heads at one stop line joined"] += 1
             v.remove(other)
     return [r for i, r in enumerate(signals) if i not in gone], n
+
+
+def approach_heads(facts, net, xy, run=None):
+    """The maintainer's heads of an approach (data/truth.json `tramHeadPlaces`, tools/city_heads.py --approach-review,
+    #1234), each answer's OSM signals (`nodes`) replaced by the heads clicked where they stand (`poles`, lat/lon): a head
+    is the nearest track's that runs the answer's way (`toward`; the way trams run there, data/city.speeds.json `dir`
+    `run`) with it on its right within PLACED_REACH m (else on its left), its stop line PLACED_AHEAD m before it. Not
+    both tracks' where it stands between two: at Ohrada the straight track's head stands 1.2 m from the turning one,
+    which leaves it at 7 degrees. [{id, nodes, heads: [(edge, m, dir, [x, y]), ...], old: the stop lines and ways of
+    the heads its card showed (`stops`)}]; an answer that says the heads are as drawn (`asDrawn`) changes nothing."""
+    out = []
+    for f in facts:
+        if not f.get("poles"):
+            continue
+        tx, ty = f["toward"]
+        heads = []
+        for la, lo in f["poles"]:
+            (px,), (py,) = xy([la], [lo])
+            px, py = float(px), float(py)
+            right, left = [], []
+            for e in net.tree.query(Point(px, py).buffer(PLACED_REACH)):
+                e = int(e)
+                m = net.project(e, px, py)
+                qx, qy = net.at(e, m)
+                hx, hy = net.heading(e, m)
+                c = hx * tx + hy * ty
+                if abs(c) < 0.5 or math.hypot(px - qx, py - qy) > PLACED_REACH:
+                    continue
+                d = 1 if c > 0 else -1
+                if run is not None and run[e] and run[e] != d:
+                    continue    # (trams run it the other way: Kobylisy's other track)
+                lat = (px - qx) * hy * d - (py - qy) * hx * d    # (+: right of the way the tram runs)
+                end = m < 0.05 or m > net.length[e] - 0.05    # (beyond the edge: at a fork, every leg's end is as near)
+                (right if lat > 0 else left).append((end, abs(lat), e, m, d))
+            for _, _, e, m, d in (sorted(right) or sorted(left))[:1]:
+                stop = min(max(0.0, m - d * PLACED_AHEAD), net.length[e])
+                heads.append((e, r2(stop), d, [r2(px), r2(py)]))
+        old = []
+        for la, lo, hx, hy in f.get("stops", ()):
+            (ox,), (oy,) = xy([la], [lo])
+            old.append((float(ox), float(oy), hx, hy))
+        out.append({"id": f["id"], "nodes": {int(v) for v in f["nodes"]}, "heads": heads, "old": old})
+    return out
+
+
+def s_at(w, x, y, hx, hy):
+    """The walk's s where it passes the stop line (x, y) the way (hx, hy), or None."""
+    s, d = w.R.nearest(x, y)
+    if s is None or d > 1.0:
+        return None
+    _, _, wx, wy = w.R.at(s)
+    return s if wx * hx + wy * hy > 0.7 else None
+
+
+def placed_approaches(w, sig, keep, approaches, passes):
+    """The walk's OSM signals with the maintainer's heads of an approach in place of theirs (approach_heads): on a walk
+    that passes one of the heads the card showed or one clicked, the answer's OSM signals are dropped, and every other
+    from PLACED_SPAN m before the first of those to PLACED_SPAN m past the last (a node stands for other approaches'
+    heads too: Kobylisy's from Střelničná, which pass neither, keep theirs); and each head clicked it passes is a
+    signal placed there, kept; of two it passes with a facing switch between, only the later stands for it (the first
+    is the other branches': Ohrada from Krejcárek, the head for the turn first, the straight one's at the junction's
+    edge, the maintainer 2026-12-12). (sig, keep, the answered places [(lo, hi)] along the walk: answered_places)."""
+    if not approaches:
+        return sig, keep, []
+    fs, spans = None, []
+    for a in approaches:
+        got = sorted((s, k) for k, (e, m, d, _) in enumerate(a["heads"]) if (s := w.s_of(e, m, d)) is not None)
+        old = [s for o in a["old"] if (s := s_at(w, *o)) is not None]
+        if not got and not old:
+            continue
+        ss = [s for s, _ in got] + old
+        lo, hi = min(ss) - PLACED_SPAN[0], max(ss) + PLACED_SPAN[1]
+        spans.append((lo, hi))
+        sig = [q for q in sig if q[1] not in a["nodes"] and not lo <= q[0] <= hi]
+        if not got:
+            continue
+        if fs is None:
+            fs = [q[0] for q in facing_on(w, passes)]
+        node = min(a["nodes"])
+        for i, (s, _) in enumerate(got):
+            if any(any(s < x < s2 for x in fs) for s2, _ in got[i + 1:]):
+                continue
+            sig.append((s, node, "placed"))
+            keep = keep | {node}
+    return sig, keep, spans
+
+
+def answered_places(placed, spans):
+    """A signal the walk's rules stood inside an answered place (placed_approaches) that is not one of its heads is
+    dropped (`rule` answeredPlace): a junction's signal past it, moved back to its edge (afterJunction, junctionEdge),
+    stood where the answer says no head stands (Ohrada's next junction, its turning trams). How many."""
+    n = 0
+    for d in placed:
+        if not d.get("drop") and not d.get("placed") and any(lo <= d["s"] <= hi for lo, hi in spans):
+            d["drop"], d["rule"] = True, "answeredPlace"
+            n += 1
+    return n
+
+
+def mark_approaches(signals, approaches):
+    """The records the maintainer's heads of an approach gave: `approach` its answer's id, `pole` where the head stands
+    (tools/city_heads.py stands it there). How many."""
+    n = 0
+    for a in approaches:
+        for e, m, d, pole in a["heads"]:
+            for r in signals:
+                if r["at"][0] == e and r["dir"] == d and abs(r["at"][1] - m) < 0.6 and not r.get("drop"):
+                    r["approach"], r["pole"] = a["id"], pole
+                    n += 1
+    return n
 
 
 # ---------------------------------------------------------------- the facing switches (#1057)
@@ -1358,7 +1486,9 @@ def load(root=ROOT):
             "platforms": rd("city.platforms.json"), "speeds": rd("city.speeds.json"),
             "speedSwitches": speed_switches(rd("truth.json")),
             # (the maintainer's word on a platform OSM draws and the survey does not, #1058)
-            "stopPlatforms": {f["id"]: f["kind"] for f in rd("truth.json").get("stopPlatforms", {}).get("stops", [])}}
+            "stopPlatforms": {f["id"]: f["kind"] for f in rd("truth.json").get("stopPlatforms", {}).get("stops", [])},
+            # (the maintainer's heads of an approach, #1234)
+            "headPlaces": rd("truth.json").get("tramHeadPlaces", {}).get("facts", [])}
 
 
 def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
@@ -1385,8 +1515,10 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
     srv = survey(srv_areas, [net.at(p["edge"], p["m"]) for p in places if p])
     found, stop_found, extra_out, sw_found = {}, {}, [], {}
     passes, sp = passes_of(g), d.get("speedSwitches") or []
+    import geo
+    apps = approach_heads(d.get("headPlaces") or (), net, geo.Frame().xy, run)
     for wi, w in enumerate(walks + extra):
-        placed, st, targets, C, raw, cross = place_walk(w, hits, ins, tree, stops, places, plats, flags)
+        placed, st, targets, C, raw, cross = place_walk(w, hits, ins, tree, stops, places, plats, flags, apps, passes)
         recs, more = [], signal_ways(w, net, placed, run)
         for i, sd in enumerate(placed):
             key, rec = signal_record(w, sd, st, more[i])
@@ -1406,6 +1538,9 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
                 stop_found[s["id"]] = (w.trips, wi, s, t)
     log(f"placed along the walks ({time.time() - t0:.0f} s)")
     signals, n = merge_signals(walks, found, net)
+    n_app = mark_approaches(signals, apps)
+    log(f"the maintainer's heads of an approach: {len(apps)} answers, {sum(len(a['heads']) for a in apps)} heads placed, "
+        f"{n_app} signals of them")
     signals, n1 = one_head(signals, g, net)
     log(f"one head an approach: {dict(n1)}")
     out_stops, T, n_behind = [], track_paths.Tracks(g, run), 0
@@ -1443,7 +1578,7 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
         f"{n_sw["walks read as the most trips'"]} walks that differ with no leg of their own) ({time.time() - t0:.0f} s)")
     return {"signals": signals, "stops": out_stops, "switches": switches, "crossings": crossing_records(net, ins["points"]),
             "roads": road_records(hits, ins["roads"]), "net": net, "walks": walks, "extra": extra_out, "hits": hits, "found": found,
-            "again": lambda w, ins2: place_walk(w, hits, ins2, tree, stops, places, plats, flags)}
+            "again": lambda w, ins2: place_walk(w, hits, ins2, tree, stops, places, plats, flags, apps, passes)}
 
 
 def overhead(feats):
