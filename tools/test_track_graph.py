@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+import math
 import tempfile
 import unittest
 from collections import defaultdict
@@ -50,6 +51,17 @@ class Graph(unittest.TestCase):
     def test_nodes_in_order_of_their_points_and_unused_ones_left_out(self):
         self.assertEqual(self.g["nodes"]["xy"], [-100000, 0, -80000, -30000, 0, 0, 100000, 0])
         self.assertEqual(len(self.g["nodes"]["kind"]), 4)
+        self.assertEqual(self.g["nodes"]["di"], self.g["nodes"]["xy"])   # (nothing drawn: the network's places)
+
+    def test_a_node_is_written_where_it_is_drawn_and_ordered_by_the_networks_place(self):
+        # (#1220: a switch slid 2.5 m back along its through track; its number and the others' stay, `di` keeps DI's place)
+        at = {n: d["xy"] for n, d in self.net.nodes.items()}
+        moved = next(n for n in at if at[n] == (0, 0) or at[n] == (0.0, 0.0))
+        g, _ = track_graph.graph(self.net, pos={**at, moved: (-2.5, 0.0)})
+        self.assertEqual(g["nodes"]["xy"], [-100000, 0, -80000, -30000, -2500, 0, 100000, 0])
+        self.assertEqual(g["nodes"]["di"], self.g["nodes"]["xy"])
+        self.assertEqual(g["edges"]["a"], self.g["edges"]["a"])
+        self.assertEqual(g["passes"], self.g["passes"])
 
     def test_edges_run_from_the_lower_node_and_are_ordered(self):
         e = self.g["edges"]
@@ -105,6 +117,32 @@ class Graph(unittest.TestCase):
         self.assertEqual(back["format"], track_graph.FORMAT)
         self.assertEqual(back["provenance"]["lists"]["edges"]["count"], [0, 3, 0, 0])
         self.assertEqual(track_graph.edge_points(back, 0), track_graph.edge_points(g, 0))
+
+
+class PassKinks(unittest.TestCase):
+    @staticmethod
+    def _graph(branch):
+        through = [(float(x), 0.0) for x in range(0, 11)]
+
+        def flat(line):
+            out, last = [], (0, 0)
+            for i, (x, y) in enumerate(line):
+                p = (round(x * track_graph.MM), round(y * track_graph.MM))
+                out += [p[0], p[1]] if i == 0 else [p[0] - last[0], p[1] - last[1]]
+                last = p
+            return out
+        return {"edges": {"a": [0, 1, 1], "b": [1, 2, 3], "xy": [flat(through), flat([(10.0 + x, 0.0) for x in range(0, 11)]), flat(branch)]},
+                "passes": [0, 1, 1, 0, 0, 1, 2, 0]}
+
+    def test_a_curve_starting_at_the_node_reads_no_kink_and_a_chord_reads_its_angle(self):
+        arc = [(10 + 20 * math.sin(a), 20 * (1 - math.cos(a))) for a in [i * 0.025 for i in range(0, 30)]]
+        kinks = sorted(k for k, *_ in track_graph.pass_kinks(self._graph(arc)))
+        self.assertLess(kinks[-1], 0.2)
+        chord = [(10 + d * math.cos(math.radians(8)), d * math.sin(math.radians(8))) for d in range(0, 11)]
+        got = {i: k for k, _, _, i in track_graph.pass_kinks(self._graph(chord))}
+        self.assertLess(got[0], 0.01)                 # (the through way)
+        self.assertAlmostEqual(got[1], 8.0, delta=0.1)
+        self.assertEqual({n for _, n, _, _ in track_graph.pass_kinks(self._graph(chord))}, {1})
 
 
 if __name__ == "__main__":

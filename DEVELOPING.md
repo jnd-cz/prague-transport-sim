@@ -1163,6 +1163,15 @@ drives in. `python -P -E tools/test_city_signals.py` holds the module and a run 
 `tools/bench/city_signals.py` drives a run over each line game's route and counts the heads met at stop, the seconds
 held, the heads passed at stop and the trams one inside another.
 
+**A track two directions share** (#1218): Letenská's interlaced track at Malostranské náměstí is a `sections` entry
+of that junction's record in `data/city.junctions.json`; `src/junction.js` gives an entry head its go on demand, only
+while no collector of the other way is between its `enter` contact and its check-out, ends it behind the last tram
+that called, and holds the stage for a tram in the section that still has the junction's head before it. The line
+game keeps its own block (`src/game.js` `_initGauntlets`) and reads the record without the section.
+`python -P -E tools/bench/shared_section.py` runs the day's trams round it for hours without drawing, with the
+controller and without (the trams' right of way alone): the trams through each way, the seconds they fall behind, the
+queue, what they waited for at the entry head, and the seconds trams of both ways were in the section together.
+
 **The street panorama** (#1107): a card's `Panorama` button shows Mapy.com's panorama at the place in a frame beside the
 map, moved with the card chosen. It is a page of its own (`pano.html`, `src/pano.js`), so that Mapy.com's script
 (`api.mapy.cz/js/panorama/v1`, loaded on the first view) and its pictures are allowed by that page's policy alone and the

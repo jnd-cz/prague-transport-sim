@@ -2010,6 +2010,12 @@ class Drawn:
                 # the fit draws from node to node)
                 mid = without_steps(without_chords(dense(body)), (not head, not tail)) if body else []
                 c = head + without_tongue(mid, cut) + tail
+            # (a join across a crossing's gap, _crossing_gaps: data is missing there and the fit fills it, maintainer,
+            # 2026-11-05. The archive's axis the join follows is no measurement of today's track: held, its vertex 0.9 m
+            # from Ohrada's gap node kept the turn between the two tracks, 3.7 degrees, within 2 m of the node, 2.8
+            # degrees of it at the node (#1220); from node to node the turn spreads over the join's 5.2 m.)
+            if str(ed.get('chain') or '').startswith('gap-') and len(c) > 2:
+                c = [c[0], c[-1]]
             key = k(a, b)
             pts[key] = c if key == (a, b) else c[::-1]
             kind[key] = ed['src']
@@ -2037,7 +2043,8 @@ class Drawn:
         self.pos = dict(pos)
         if fit:
             tc = track_curve.Network(pos, pts, kind, smooth_nodes(pos, pts, net), limit, continues,
-                                     solid={n for n in pos if net.nodes[n]['kind'] == 'crossing'}, approach=approach)
+                                     solid={n for n in pos if net.nodes[n]['kind'] == 'crossing'}, approach=approach,
+                                     placed={n for n in pos if net.nodes[n]['kind'] == 'tip'})
             fitted, self.report = tc.pts, tc.report
             self.pos = dict(tc.pos)
         else:

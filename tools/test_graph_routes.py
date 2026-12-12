@@ -60,6 +60,13 @@ class OnNetwork(unittest.TestCase):
         net, g = self.graph()
         self.assertEqual(R.edge_map(net, g), {7: (0, True), 8: (1, False)})
 
+    def test_a_node_drawn_off_the_networks_place_is_found_by_that_place(self):
+        # (#1220: `xy` is the node as drawn, a switch slid along its through track; `di` the network's place)
+        net, g = self.graph()
+        g["nodes"]["di"] = list(g["nodes"]["xy"])
+        g["nodes"]["xy"][2] = 97500
+        self.assertEqual(R.edge_map(net, g), {7: (0, True), 8: (1, False)})
+
     def test_an_edge_the_graph_left_out_has_no_graph_edge(self):
         # (a funicular's edge 9 on nodes of its own west of the rest, #988: the graph numbers its nodes without them)
         from shapely.geometry import LineString

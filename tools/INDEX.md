@@ -282,6 +282,8 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `placement_record.py` (-P -E): The placement record's numbers (#1150, docs/decisions/2026-12-09-placement-record.md): what stands where today,
 - `redruns.js` (page): Dev check (not part of the game): drive a whole line headless with the autopilot and count the
 - `scenes.js` (page): Traffic scenes (#566): small street networks built in code and driven on the traffic core (src/traffic.… · DEVELOPING.md › Traffic scenes
+- `shared_section.js` (page): Dev check (not part of the game): the day's timetable trams round a shared section (a track two directions share,
+- `shared_section.py` (-P -E, browser): The day's timetable trams round a shared section (Letenská's interlaced track at Malostr… · DEVELOPING.md › Review mode
 - `shift.js` (page): Dev helper (not part of the game): a shift started from the menu, as the player starts it. src/main.js start()
 - `spacing.js` (page): Track pair spacing at the pilot cross-sections (#20): our route against the opposite one, every 5 m, as the
 - `speedLimits.js` (page): The game's speed limits along the route and what sets them (#211). Seedless.
