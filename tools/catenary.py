@@ -71,6 +71,7 @@ SURVEY_CLEAR = 1.0  # m off the route: a surveyed support nearer is not of it (a
 SURVEY_GAP = 1.5  # intervals: a gap between surveyed spans longer than this gets the rule's, spaced evenly across it
 OTHER_ALONE = 20.0  # m: another owner's overhead line pole with a DPP pole this near is a lamp or DPP's own (`alone`)
 FOLD = 1.0  # m: a rule's support this near another of its kind is that one (`fold`)
+FOLD_FAR = 3.0  # m: so is one this near, its spans measured again from the one kept (`fold`, #1234)
 ARM_PAST = 0.8  # m: a bracket arm reaches past its track (src/catenary.js, src/tileOverhead.js)
 CROSS_NEAR = 1.0  # m along a track: a span crossing it this near one of its own is that one (`cross`)
 OUTER = 6.0  # m: a track this near a pole on its side away from the pole's own track takes an arm from it (`outer`)
@@ -540,8 +541,8 @@ def survey_points(root=ROOT, frame=None):
     raw/dtm-ti-wms/scan.json: the tram's poles of DPP, numbered or not, and other owners' overhead line poles where no
     DPP pole stands near (`alone`); not the trolleybus's, by their number, nor Správa železnic's, nor the hooks on
     buildings: `ti_support`), the archive's wall brackets (raw/dtmpoints/city.json, 606031) and the poles the
-    maintainer placed (data/truth.json tractionPoles). OSM's masts are a check only (the maintainer, #15). Two within
-    1 m are one, the first of these sources kept."""
+    maintainer placed (data/truth.json tractionPoles; one answer's two within FOLD_FAR m one: `placed_once`). OSM's
+    masts are a check only (the maintainer, #15). Two within 1 m are one, the first of these sources kept."""
     import ti_supports as T
     from geo import Frame
     F = frame or Frame()
@@ -597,9 +598,23 @@ def survey_points(root=ROOT, frame=None):
             add(None, None, True, f"dtmp:{f['attributes']['objectid']}", "dtmpoints", xy=(float(x), float(y)))
     with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as fh:
         placed = json.load(fh).get("tractionPoles", {})
-    for q in placed.get("poles", []):
-        add(None, None, False, f"placed:{q['x']:.1f},{q['y']:.1f}", "truth", xy=(q["x"], q["y"]))
+    for x, y in placed_once(placed.get("poles", [])):
+        add(None, None, False, f"placed:{x:.1f},{y:.1f}", "truth", xy=(x, y))
     return out
+
+
+def placed_once(poles, far=FOLD_FAR):
+    """The placed poles' [x, y], two of one answer (`id`, its card) within `far` m one pole at their middle: a pole
+    clicked twice (poles@-735176,-1045754's two 2.26 m apart, #1234); poles of two cards stay as they are."""
+    out = []
+    for q in poles:
+        k = next((i for i, (x, y, c) in enumerate(out) if c == q.get("id") and math.hypot(x - q["x"], y - q["y"]) <= far), None)
+        if k is None:
+            out.append((q["x"], q["y"], q.get("id")))
+        else:
+            x, y, c = out[k]
+            out[k] = ((x + q["x"]) / 2, (y + q["y"]) / 2, c)
+    return [(x, y) for x, y, _ in out]
 
 
 def records(line, walls=(), survey=None):
@@ -864,7 +879,7 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), surv
                        'lat': round(lat, 3), **({'label': m['label']} if m and m.get('label') else {}),
                        **({'ties': m['ties']} if node else {})}
             out.append(at[fid])
-    out = fold(out)[0]
+    out = fold(out, pts=pts)[0]
     cross(out, pts)
     outer(out, pts)
     return out
@@ -981,23 +996,57 @@ def cross(recs, pts, near=CROSS_NEAR, past=ARM_PAST):
     return n
 
 
-def fold(recs, r=FOLD):
+def fold(recs, r=FOLD, far=FOLD_FAR, pts=None):
     """(the records, how many were folded): a rule's support within r m of another support of its kind (surveyed,
     placed by hand, or the rule's for a run before it) is that one: it goes, and the spans it carried hang from the one
     kept (`also`). The runs place their supports apart, and a run beside another stood its own where the other's
     surveyed pole carried only that track: 160 pairs 0.03-1.0 m apart in the city, 107 of two rule's poles, 46 a
-    surveyed and a rule's, 7 a placed and a rule's, none of them with spans on one edge (#1145)."""
+    surveyed and a rule's, 7 a placed and a rule's, none of them with spans on one edge (#1145).
+    With the edges' points `pts`, one within `far` m is that one too, its spans measured again from the one kept (m
+    along, side, m off), unless the kept one would then stand within TRACK_CLEAR m of a track it carries or further than
+    ARM from it: two runs between two tracks each stood a pole 2.9 m in from its own, 1-3 m apart, where one centre
+    pole carries both (68 pairs within 2 m, 130 within 3 m, #1234)."""
+    import shapely
+    lines = {}
+
+    def line(e):
+        if e not in lines:
+            lines[e] = shapely.LineString(pts[e]) if pts is not None and e is not None and len(pts[e]) > 1 else None
+        return lines[e]
+
+    def again(p, spans):    # (the spans measured from p, or None where p cannot carry one)
+        out = []
+        for e, _, _, _ in spans:
+            g = line(e)
+            if g is None:
+                return None
+            P = shapely.Point(p['x'], p['y'])
+            m = g.project(P)
+            q, a, b = g.interpolate(m), g.interpolate(max(0.0, m - 0.5)), g.interpolate(min(g.length, m + 0.5))
+            lat = q.distance(P)
+            if not TRACK_CLEAR <= lat <= ARM:
+                return None
+            left = (b.x - a.x) * (p['y'] - q.y) - (b.y - a.y) * (p['x'] - q.x) > 0
+            out.append([e, round(m, 2), 1 if left else -1, round(lat, 3)])
+        return out
+    reach = far if pts is not None else r
     cells, gone, n = {}, set(), 0
     for k, o in sorted(enumerate(recs), key=lambda t: t[1]['source'] == 'rule:placement'):   # (stable: the runs' order)
-        i, j = math.floor(o['x'] / r), math.floor(o['y'] / r)
+        i, j = math.floor(o['x'] / reach), math.floor(o['y'] / reach)
         if o['source'] == 'rule:placement':
-            near = [p for di in (-1, 0, 1) for dj in (-1, 0, 1) for p in cells.get((o['kind'], i + di, j + dj), ())
-                    if math.hypot(p['x'] - o['x'], p['y'] - o['y']) <= r]
-            if near:
-                p = min(near, key=lambda p: math.hypot(p['x'] - o['x'], p['y'] - o['y']))
-                p.setdefault('also', []).extend([[o['edge'], o['span'], o['side'], o['lat']], *(o.get('also') or [])])
+            near = sorted(((math.hypot(p['x'] - o['x'], p['y'] - o['y']), p) for di in (-1, 0, 1) for dj in (-1, 0, 1)
+                           for p in cells.get((o['kind'], i + di, j + dj), ())
+                           if math.hypot(p['x'] - o['x'], p['y'] - o['y']) <= reach), key=lambda t: t[0])
+            spans = [[o['edge'], o['span'], o['side'], o['lat']], *(o.get('also') or [])]
+            for d, p in near:
+                carried = spans if d <= r else again(p, spans)
+                if carried is None:
+                    continue
+                p.setdefault('also', []).extend(carried)
                 gone.add(k)
                 n += 1
+                break
+            if k in gone:
                 continue
         cells.setdefault((o['kind'], i, j), []).append(o)
     return [o for k, o in enumerate(recs) if k not in gone], n
