@@ -50,9 +50,12 @@ street surface across it:
 **The file** (raw/lane-marks/marks.json.gz): `roads` the road graph's build it was read on, `station` m, `flight`,
 `px`, `ways`: {OSM way: [[x cm, y cm, heading in 0.1 degree, from cm, to cm (the offsets read across), dark (the share
 in per cent of the road cells in shade, SHADE), [offset cm, presence per cent, width cm, run, shade (1: read in the
-shade, lifted), ...]], ...]}
+shade, lifted), ...], [an arrow's or a word's offset cm, ...], [a hatched stretch's first and last mark cm, ...]], ...]}
 a station of the way, offsets positive to the right of the heading. A station is its way and its place, so the
-division finds it again after the road graph is built anew (carriageway.py `Paint`).
+division finds it again after the road graph is built anew (carriageway.py `Paint`). The arrows and the hatching
+are no lines, and are kept for what they tell (`format` 2; 1 had neither): an arrow lies in the middle of a lane, so
+the line beside it has a lane on that side (the city's first reading drew a solid edge line as the divider of two
+lanes whose arrows lay both left of it); a hatched stretch holds no lane.
 """
 import argparse
 import gzip
@@ -99,6 +102,7 @@ RIDGE = 0.45     # m: the widest ridge across that is a line (the widest painted
 PRESENCE = 0.12  # a mark: ridges at one offset in this share of the sections (a dashed line of 1.5 m in 10 m)
 CHAIN = 0.35     # m: a mark this near one of the next station's is the same line
 HATCH = 0.9      # m: marks nearer than this, three or more in a row, are hatching
+SYMBOL = 1.0     # m: an arrow's or a word's marks nearer than this are one symbol
 WIDE_BASE = 2.0  # m either way: the asphalt under paint wider than a line
 BLOB_MIN, BLOB_MAX = 0.65, 1.3   # m across: an arrow's head, a letter (a line with its blur is under, a pale car over)
 BLOB = 0.08      # a mark with paint wider than a line on it in this share of its sections is an arrow or a word (an
@@ -222,7 +226,7 @@ def narrow(hot, least=0.0, most=RIDGE):
 def ridges(S, o, road):
     """The marks of a straightened stretch S [section, offset, 3] at offsets `o`, on the offsets `road` (bool) says are
     the carriageway's: ([(offset m, presence, width m, read in shade)], the share of the road cells in shade, the
-    marks passed over as an arrow's or a word's: BLOB).
+    offsets of the marks passed over as an arrow's or a word's: BLOB).
 
     The lit sections are read by default: an offset lit in LIT of its sections has its presence of them alone. One
     mostly in shade is read there with the brightness lifted and the contrast up (the maintainer, 2026-12-11:
@@ -231,7 +235,7 @@ def ridges(S, o, road):
     SHADE_NOISE of the shade's own deviations at least; such a mark says so."""
     W = S.min(axis=2)
     if road.sum() < 8:
-        return [], 0.0, 0
+        return [], 0.0, []
     base = rolling_median(W, int(round(BASE / DO)))
     lit = base >= SHADE
     rise = W - base
@@ -254,7 +258,7 @@ def ridges(S, o, road):
     q = 4
     far = np.repeat(rolling_median(W[:, ::q], int(round(WIDE_BASE / DO / q))), q, axis=1)[:, :W.shape[1]]
     blob = narrow((W - far > np.maximum(MIN_RISE, RATIO * far)) & road[None, :] & (far >= SHADE), BLOB_MIN, BLOB_MAX)
-    out, j, symbols = [], 1, 0
+    out, j, symbols = [], 1, []
     while j < len(p) - 1:
         if p[j] >= PRESENCE and p[j] >= p[j - 1] and p[j] >= p[j + 1]:
             a = b = j
@@ -264,7 +268,7 @@ def ridges(S, o, road):
                 b += 1
             rows = used[:, a:b + 1].any(axis=1)
             if rows.sum() >= 10 and blob[:, a:b + 1].any(axis=1).sum() >= BLOB * rows.sum():
-                symbols += 1
+                symbols.append(float((o[a] + o[b]) / 2))
             elif (b - a + 1) * DO <= RIDGE + 0.3 and rows.sum() >= 10:   # (a wider hump is no line)
                 out.append((float((o[a] + o[b]) / 2), float(run[:, a:b + 1].any(axis=1).sum() / rows.sum()),
                             float((b - a + 1) * DO), not bool(by_lit[a:b + 1].any())))
@@ -275,9 +279,10 @@ def ridges(S, o, road):
 
 
 def no_hatching(marks):
-    """The marks without those in a row of three or more under HATCH apart: (kept, how many went)."""
+    """The marks without those in a row of three or more under HATCH apart: (kept, how many went, each row's first and
+    last offset)."""
     ms = sorted(marks)
-    drop = set()
+    drop, spans = set(), []
     a = 0
     while a < len(ms):
         b = a
@@ -285,8 +290,21 @@ def no_hatching(marks):
             b += 1
         if b - a >= 2:
             drop |= set(range(a, b + 1))
+            spans.append((ms[a][0], ms[b][0]))
         a = b + 1
-    return [m for i, m in enumerate(ms) if i not in drop], len(drop)
+    return [m for i, m in enumerate(ms) if i not in drop], len(drop), spans
+
+
+def symbols_at(offsets):
+    """An arrow's or a word's place across: its marks within SYMBOL of each other (a shaft and its head's sides, a
+    word's letters) are one, at their middle."""
+    groups = []
+    for v in sorted(offsets):
+        if groups and v - groups[-1][-1] < SYMBOL:
+            groups[-1].append(v)
+        else:
+            groups.append([v])
+    return [(g[0] + g[-1]) / 2 for g in groups]
 
 
 def chain(rows):
@@ -420,14 +438,17 @@ def read(pl, photo, log=print):
             if pl["above"].get(k):
                 n["under a level over the road"] += 1
             found, dark, symbols = ridges(S, o[keep], road)
-            found, gone = no_hatching(found)
+            found, gone, hatch = no_hatching(found)
             n["hatching marks"] += gone
-            n["arrows' and words' marks"] += symbols
+            n["arrows' and words' marks"] += len(symbols)
+            n["stations with an arrow or a word"] += bool(symbols)
+            n["stations with hatching"] += bool(hatch)
             rows.append(found)
-            meta.append((lo, hi, dark))
+            meta.append((lo, hi, dark, symbols_at(symbols), hatch))
             n["read"] += 1
         chained = chain(rows)
-        out[e] = [None if m is None else {"lo": m[0], "hi": m[1], "dark": m[2], "marks": c} for m, c in zip(meta, chained)]
+        out[e] = [None if m is None else {"lo": m[0], "hi": m[1], "dark": m[2], "marks": c, "arrows": m[3], "hatch": m[4]}
+                  for m, c in zip(meta, chained)]
         if done and done % 2000 == 0:
             log(f"lane_marks: {done} of {len(order)} edges, {n['read']} stations, {photo.asked} tiles asked, "
                 f"{time.perf_counter() - t0:.0f} s")
@@ -458,8 +479,10 @@ def write(pl, marks, numbers, flight, path=OUT):
                 flat += [int(round(off * 100)), int(round(p * 100)), int(round(w * 100)), int(run), int(shade)]
             ways[str(E["way"][e])].append([int(round(float(st["x"][k]) * 100)), int(round(float(st["y"][k]) * 100)),
                                            int(round(head * 10)) % 3600, int(round(r["lo"] * 100)), int(round(r["hi"] * 100)),
-                                           int(round(r["dark"] * 100)), flat])
-    doc = {"format": 1, "roads": pl["roads"], "station": 10.0, "flight": flight, "px": PX, "source": FLIGHTS[flight][1],
+                                           int(round(r["dark"] * 100)), flat,
+                                           [int(round(v * 100)) for v in r.get("arrows", ())],
+                                           [int(round(v * 100)) for span in r.get("hatch", ()) for v in span]])
+    doc = {"format": 2, "roads": pl["roads"], "station": 10.0, "flight": flight, "px": PX, "source": FLIGHTS[flight][1],
            "counts": numbers, "ways": dict(sorted(ways.items()))}
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with replacing(path, "wb") as f:

@@ -3214,6 +3214,31 @@ Review these when realism matters; most move into the build in M2.
     the district's pictures every such station was an arrow pair, a crossing or lanes narrower than 2.3 m. On the
     district 633 stations have their lanes on the paint (6.3 km: secondary 2.4, tertiary 2.2, primary 1.2), their
     lanes' centres moved by a median 0.2 m, a tenth of them over 1.3 m.
+  - **The paint on the city's main and tram streets** (read 2026-12-11/12: 3,044 tiles fetched in 113 min, 3,357
+    with the trial's, 2.25 GB; 45,517 stations read, 33,896 with a line seen at two stations or more). Taken a station
+    at a time it made the lanes less steady than the rules alone: lane steps of 10 m over 1 m across rose from 3.4 %
+    to 4.8 % of 127,400 (over 2 m from 1.4 % to 2.3 %). Read on the photo, the jumps were the station deciding alone
+    which boundary of its lanes a line is, by where the rules' lanes lie there, and they lie by its kerbs: at a bay,
+    a mouth or hatching the centre line of one station was a lane's edge at the next and both lanes a lane aside.
+    What holds it now (`line_roles`, `repaint`, `settle`):
+    - a line is the same line along the edge (within 1 m of where it was last seen, five stations unseen at most) and
+      takes one boundary over all its stations; two lines a lane apart take two (2,402 lines took a boundary their
+      own station had not);
+    - a line seen at one station alone between two read is not read (1,257: a word, a patch, a kerb's line), nor one
+      over 1.9 m outside the rules' lanes along the edge (251: a row of parking boxes' far side, a bay's);
+    - a lane is not laid across a line to where a cycle lane or a parking strip leaves it no room;
+    - the painted lanes are carried five stations past the paint and eased into the rules' over four more.
+    Now 3.9 % of the steps move over 1 m (1.6 % over 2 m), 81.6 % under 0.25 m; of the 927 jumps the paint still adds,
+    481 lie between a painted station and one not, 247 where a painted stretch ends. A sample of 18 painted stations
+    before the last three rules, read on the photo: 12 right, 1 width off, 3 wrong (a solid edge line taken for the
+    divider of two lanes whose arrows lay both left of it; a row of parking boxes' line taken for a lane's edge; a
+    hatched island), 2 not readable in shade. The arrows' places are kept by the reading since (`format` 2: an arrow
+    lies in the middle of a lane, so the line beside it has a lane on that side); hatching's too, not used yet.
+  - **An edge between two nodes of one junction of 25 m and more is a street's piece** (`inner_edge`): the roads
+    file's junctions hold the forks' nodes for their signals, so the approach between a fork and its stop line, a
+    slip road, kept OSM's line at the rules' width. Kbelská's west approach (8030, 850, 37 m) lay 1.2 m south of its
+    lanes' paint; measured from its kerbs its three lanes lie on the three rows of queued cars. 256 such edges held a
+    driving lane of 15 m and more; 14.4 km of the city's 66.3 km on OSM's line inside a junction are measured now.
   - **A lane keeps its place along its edge** (`settle`, `ride_along`, the open side in `build`). Before, 15 % of the
     city's lane steps from one station to the next moved over 1 m sideways (7.7 % over 2 m, of 126,766): an even
     share of the width moved every lane with each kerb reading, an edge's first and last station (a junction's mouth)

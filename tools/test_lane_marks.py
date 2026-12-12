@@ -49,10 +49,11 @@ class Ridges(unittest.TestCase):
         # an arrow: a shaft as narrow as a line for 3 m, a head 0.9 m wide for 2 m, in the middle of its lane
         S, o = stretch([(0.0, 0.2, 0.2, 0.5, WHITE), (0.0, 0.9, 0.5, 0.7, WHITE), (3.0, 0.15, 0, 1, WHITE)])
         marks, _, symbols = L.ridges(S, o, np.ones(len(o), bool))
-        self.assertEqual(([round(m[0], 1) for m in marks], symbols), ([3.0], 1))
+        self.assertEqual(([round(m[0], 1) for m in marks], [round(v, 1) for v in symbols]), ([3.0], [0.0]))
         # off the carriageway (a sidewalk's kerb stones, a roof's edge)
         S, o = stretch([(5.0, 0.2, 0, 1, WHITE)])
         self.assertEqual(L.ridges(S, o, o < 4.0)[0], [])
+        self.assertEqual(L.ridges(S, o, o < -9.0), ([], 0.0, []))   # (no carriageway across: nothing, of each kind)
 
     def test_paint_in_shade_is_read_lifted_and_says_so(self):
         rng = np.random.default_rng(1)
@@ -77,9 +78,14 @@ class Ridges(unittest.TestCase):
 
     def test_hatching_is_no_line(self):
         marks = [(-3.0, 0.5, 0.2), (0.0, 0.3, 0.2), (0.7, 0.3, 0.2), (1.4, 0.3, 0.2), (4.0, 0.5, 0.2), (4.5, 0.5, 0.2)]
-        kept, gone = L.no_hatching(marks)
+        kept, gone, spans = L.no_hatching(marks)
         self.assertEqual([m[0] for m in kept], [-3.0, 4.0, 4.5])   # (two lines 0.5 m apart are a double line)
-        self.assertEqual(gone, 3)
+        self.assertEqual((gone, spans), (3, [(0.0, 1.4)]))
+
+    def test_an_arrow_s_marks_are_one_symbol(self):
+        # a shaft and the two sides of its head; another arrow a lane aside
+        self.assertEqual(L.symbols_at([1.9, 1.5, 2.3, 5.4]), [1.9, 5.4])
+        self.assertEqual(L.symbols_at([]), [])
 
 
 class Along(unittest.TestCase):
@@ -138,13 +144,14 @@ class Tiles(unittest.TestCase):
     def test_the_file_holds_a_station_by_its_way_and_place(self):
         st = {"x": np.asarray([10.0]), "y": np.asarray([20.0]), "nx": np.asarray([1.0]), "ny": np.asarray([0.0])}
         pl = {"st": st, "where": {5: (0, 1)}, "E": {"way": {5: 77}}, "roads": "abc"}
-        marks = {5: [{"lo": -4.0, "hi": 4.0, "dark": 0.1, "marks": [(1.5, 0.6, 0.2, True, 3)]}]}
+        marks = {5: [{"lo": -4.0, "hi": 4.0, "dark": 0.1, "marks": [(1.5, 0.6, 0.2, True, 3)], "arrows": [-1.75],
+                      "hatch": [(2.5, 3.9)]}]}
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "m.json.gz")
             L.write(pl, marks, {"read": 1}, "leafoff", path)
             doc = L.load(path)
             self.assertFalse(os.path.exists(os.path.join(d, "provenance.json")))   # (only beside the city's file)
-        self.assertEqual(doc["ways"], {"77": [[1000, 2000, 900, -400, 400, 10, [150, 60, 20, 3, 1]]]})
+        self.assertEqual(doc["ways"], {"77": [[1000, 2000, 900, -400, 400, 10, [150, 60, 20, 3, 1], [-175], [250, 390]]]})
         self.assertEqual((doc["roads"], doc["flight"]), ("abc", "leafoff"))
         self.assertIsNone(L.load(os.path.join(d, "none.json.gz")))
 
