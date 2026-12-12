@@ -698,6 +698,17 @@ class Painted(unittest.TestCase):
         self.assertTrue(all(b[3] >= a[4] - 0.01 for a, b in zip(ss, ss[1:])), ss)
         self.assertEqual([(s[0], round(s[3], 2), round(s[4], 2)) for s in ss if s[0] == "parking"], [("parking", -4.0, -2.6)])
 
+    def test_a_lone_station_s_cycle_lane_beside_a_lane_gives_way_to_the_run(self):
+        # only station 2 has a cycle lane: its left lane follows the run's by PAINT_SNAP into it and the 0.8 m left
+        # is dropped; keeping the station's own lanes instead made them jump out of the run and back
+        both = [self.station(-4.0, 4.0) for _ in range(5)]
+        args, res = [a for a, _ in both], [r for _, r in both]
+        res[2] = {**res[2], "strips": [("cycle", -1, -1, -4.0, -2.5, None), ("drive", -1, 0, -2.5, 0.75, None),
+                                       ("drive", 1, 0, 0.75, 4.0, None)]}
+        C.settle(list(range(5)), res, args)
+        self.assertEqual(self.lanes(res[2]), [(-1, -3.2, 0.0), (1, 0.0, 4.0)])
+        self.assertEqual(of(res[2], "cycle"), [])
+
     def test_a_parking_strip_ends_at_the_lane_that_moved(self):
         both = [self.station(-4.0, 6.5 if q == 2 else 6.0, park=((0.0, None), (2.0, 1))) for q in range(5)]
         args, res = [a for a, _ in both], [r for _, r in both]

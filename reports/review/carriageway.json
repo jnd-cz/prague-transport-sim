@@ -2,7 +2,7 @@
  "schema": 1,
  "issue": 556,
  "line": "city",
- "roads": "7465eb37",
+ "roads": "19a4ed90",
  "answer_key": "id",
  "title": "The carriageway's division: lanes, parking and the tram's space at sampled stations",
  "rule": "Each card is one station of a street with its strips drawn at their widths (white lanes, red a lane on the rails, blue parking, violet the tram's space, grey a shoulder, green a cycle lane, amber a bus lane). Turn the orthophoto on and say whether the division is right; the answers are the rules' score. Each class's sample was read on orthophoto close-ups when the set was built (`read`, each class's count; a station that could not be read was passed over for the next): the cards are the stations read as wrong, each saying what was seen, and any not read yet.",
@@ -10,50 +10,63 @@
   {
    "class": "OSM's line",
    "rule": "no surveyed carriageway under the line: OSM's lanes about its line at the class's width",
-   "members": 49265,
+   "members": 49499,
    "answered": 9,
    "against": 2,
    "cards": 2,
-   "byRule": 49254,
+   "byRule": 49488,
    "read": {
     "right": 8,
     "wrong": 2
    }
   },
   {
+   "class": "lanes, painted",
+   "rule": "the photo shows painted lines along the street: the lanes' edges are on them, the count the rules' unless the paint leaves no room for it or shows a lane more",
+   "members": 16795,
+   "answered": 13,
+   "against": 1,
+   "cards": 1,
+   "byRule": 16781,
+   "read": {
+    "right": 9,
+    "wrong": 1
+   }
+  },
+  {
    "class": "lanes, shoulder",
    "rule": "the lanes are capped by the road's class and the rest is a shoulder at the kerb",
-   "members": 13383,
-   "answered": 13,
-   "against": 4,
-   "cards": 4,
-   "byRule": 13366,
+   "members": 10604,
+   "answered": 20,
+   "against": 2,
+   "cards": 6,
+   "byRule": 10578,
    "read": {
-    "right": 6,
-    "wrong": 4
+    "right": 4,
+    "wrong": 2
    }
   },
   {
    "class": "lanes, tagged",
    "rule": "OSM's lanes share the carriageway evenly",
-   "members": 14193,
-   "answered": 10,
-   "against": 0,
-   "cards": 0,
-   "byRule": 14183,
+   "members": 7330,
+   "answered": 11,
+   "against": 1,
+   "cards": 1,
+   "byRule": 7318,
    "read": {
-    "right": 10,
-    "wrong": 0
+    "right": 9,
+    "wrong": 1
    }
   },
   {
    "class": "lanes, do not fit",
    "rule": "fewer lanes than OSM counts fit at 2.5 m: the lanes that fit, or one narrow lane a direction",
-   "members": 910,
-   "answered": 9,
+   "members": 822,
+   "answered": 11,
    "against": 6,
    "cards": 6,
-   "byRule": 895,
+   "byRule": 805,
    "read": {
     "right": 4,
     "wrong": 6
@@ -62,11 +75,11 @@
   {
    "class": "tram reserved",
    "rule": "every lane OSM counts fits beside the tram's space (the track's axis ± 1.75 m): nobody drives on the rails",
-   "members": 5014,
-   "answered": 12,
+   "members": 3005,
+   "answered": 11,
    "against": 1,
    "cards": 1,
-   "byRule": 5001,
+   "byRule": 2993,
    "read": {
     "right": 9,
     "wrong": 1
@@ -75,50 +88,50 @@
   {
    "class": "tram bed",
    "rule": "the survey's tram area beside the carriageway is a separate bed: the carriageway ends at its edge",
-   "members": 4949,
-   "answered": 12,
-   "against": 1,
-   "cards": 1,
-   "byRule": 4936,
-   "read": {
-    "right": 9,
-    "wrong": 1
-   }
-  },
-  {
-   "class": "parking, TSK",
-   "rule": "TSK's parking section or reserved stall at the kerb is a parking strip as deep as its polygon",
-   "members": 26327,
-   "answered": 8,
+   "members": 2118,
+   "answered": 11,
    "against": 3,
    "cards": 3,
-   "byRule": 26316,
+   "byRule": 2104,
    "read": {
     "right": 7,
     "wrong": 3
    }
   },
   {
+   "class": "parking, TSK",
+   "rule": "TSK's parking section or reserved stall at the kerb is a parking strip as deep as its polygon",
+   "members": 24334,
+   "answered": 9,
+   "against": 2,
+   "cards": 2,
+   "byRule": 24323,
+   "read": {
+    "right": 8,
+    "wrong": 2
+   }
+  },
+  {
    "class": "parking, OSM area",
    "rule": "OSM's street-side parking area at the kerb is a parking strip as deep as its polygon",
-   "members": 1103,
-   "answered": 12,
-   "against": 1,
-   "cards": 1,
-   "byRule": 1090,
+   "members": 904,
+   "answered": 16,
+   "against": 2,
+   "cards": 3,
+   "byRule": 885,
    "read": {
-    "right": 9,
-    "wrong": 1
+    "right": 7,
+    "wrong": 2
    }
   },
   {
    "class": "lanes, untagged",
    "rule": "no lanes tagged: one lane a direction shares the carriageway evenly",
-   "members": 9197,
-   "answered": 7,
+   "members": 8803,
+   "answered": 10,
    "against": 5,
    "cards": 5,
-   "byRule": 9185,
+   "byRule": 8788,
    "read": {
     "right": 5,
     "wrong": 5
@@ -127,37 +140,37 @@
   {
    "class": "lanes, one both ways",
    "rule": "a two-way street with under 5 m to drive on is one lane used both ways",
-   "members": 4173,
-   "answered": 11,
-   "against": 1,
-   "cards": 1,
-   "byRule": 4161,
+   "members": 4223,
+   "answered": 12,
+   "against": 0,
+   "cards": 0,
+   "byRule": 4211,
    "read": {
-    "right": 9,
-    "wrong": 1
+    "right": 10,
+    "wrong": 0
    }
   },
   {
    "class": "parking, OSM tag",
    "rule": "OSM's parking:<side> tag is a parking strip of 2 m (parallel), 4 m (diagonal) or 5 m (perpendicular)",
-   "members": 491,
-   "answered": 13,
-   "against": 1,
-   "cards": 1,
-   "byRule": 477,
+   "members": 476,
+   "answered": 11,
+   "against": 2,
+   "cards": 2,
+   "byRule": 463,
    "read": {
-    "right": 9,
-    "wrong": 1
+    "right": 8,
+    "wrong": 2
    }
   },
   {
    "class": "parking, survey",
    "rule": "the survey's parking area inside the carriageway is a parking strip",
-   "members": 1493,
-   "answered": 8,
+   "members": 1322,
+   "answered": 11,
    "against": 2,
    "cards": 2,
-   "byRule": 1483,
+   "byRule": 1309,
    "read": {
     "right": 8,
     "wrong": 2
@@ -166,11 +179,11 @@
   {
    "class": "tram shared",
    "rule": "a lane OSM counts does not fit beside the tram's space at 2.5 m: cars drive on the rails",
-   "members": 4517,
+   "members": 4611,
    "answered": 15,
    "against": 0,
    "cards": 0,
-   "byRule": 4502,
+   "byRule": 4596,
    "read": {
     "right": 10,
     "wrong": 0
@@ -179,18 +192,101 @@
   {
    "class": "car park",
    "rule": "a car park's aisle (the line runs inside a parking area of the survey, or OSM tags the way service=parking_aisle): what is left beside its lanes is its stalls",
-   "members": 3067,
-   "answered": 6,
-   "against": 6,
-   "cards": 5,
-   "byRule": 3056,
+   "members": 3092,
+   "answered": 9,
+   "against": 3,
+   "cards": 2,
+   "byRule": 3081,
    "read": {
-    "right": 5,
-    "wrong": 6
+    "right": 8,
+    "wrong": 3
    }
   }
  ],
  "findings": [
+  {
+   "kind": "carriageway",
+   "id": "w498952950@-1296,-3740",
+   "x": -1295.89,
+   "y": -3740.21,
+   "class": "lanes, painted",
+   "title": "lanes, painted: secondary",
+   "way": 498952950,
+   "edge": 38171,
+   "info": "OSM: secondary, one-way, lanes 2+0; TSK MK I; kerb to kerb 7.3 m. From the left of the edge's direction: lane → 3.4 m, lane → 3.9 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the left kerb; the dashed line beside them is the parking strip's edge, not a lane's).",
+   "lines": [
+    {
+     "pts": [
+      [
+       -1293.75,
+       -3721.19
+      ],
+      [
+       -1293.78,
+       -3730.76
+      ],
+      [
+       -1293.89,
+       -3740.25
+      ],
+      [
+       -1294.0,
+       -3749.74
+      ],
+      [
+       -1294.19,
+       -3759.23
+      ],
+      [
+       -1294.5,
+       -3768.72
+      ]
+     ],
+     "w": 3.22,
+     "label": "lane → 3.4 m",
+     "color": "#e8e8e8"
+    },
+    {
+     "pts": [
+      [
+       -1297.87,
+       -3721.27
+      ],
+      [
+       -1297.57,
+       -3730.69
+      ],
+      [
+       -1297.55,
+       -3740.18
+      ],
+      [
+       -1297.77,
+       -3749.67
+      ],
+      [
+       -1297.94,
+       -3759.16
+      ],
+      [
+       -1298.11,
+       -3768.65
+      ]
+     ],
+     "w": 3.79,
+     "label": "lane → 3.9 m",
+     "color": "#e8e8e8"
+    }
+   ],
+   "options": [
+    "right",
+    "lane count wrong",
+    "parking wrong",
+    "width off",
+    "tram kind wrong",
+    "unsure"
+   ]
+  },
   {
    "kind": "carriageway",
    "id": "w1338953341@7225,836",
@@ -199,8 +295,8 @@
    "class": "tram reserved",
    "title": "tram reserved: primary",
    "way": 1338953341,
-   "edge": 55576,
-   "info": "OSM: primary, one-way, lanes 2+0; TSK MK I; kerb to kerb 12.6 m. From the left of the edge's direction: tram space 3.5 m, lane → 3.8 m, lane → 3.8 m, shoulder 1.4 m. Tram: reserved. Read on the orthophoto: width off (at a junction: the painted lanes are narrower than the 3.8 m given).",
+   "edge": 55577,
+   "info": "OSM: primary, one-way, lanes 2+0; TSK MK I; kerb to kerb 12.6 m. From the left of the edge's direction: tram space 3.5 m, shoulder 1.1 m, lane → 3.9 m, lane → 3.8 m. Tram: reserved. Read on the orthophoto: width off (at a junction's mouth: the painted lanes are narrower than the 3.9 m given).",
    "lines": [
     {
      "pts": [
@@ -220,62 +316,129 @@
     {
      "pts": [
       [
-       7229.29,
-       838.63
-      ],
-      [
-       7221.29,
-       838.67
-      ]
-     ],
-     "w": 1.2,
-     "label": "shoulder 1.4 m",
-     "color": "#8a8f98"
-    },
-    {
-     "pts": [
-      [
        7225.26,
-       832.35
+       833.51
       ],
       [
        7214.96,
-       833.38
+       833.75
       ],
       [
        7204.66,
-       834.19
+       834.14
       ],
       [
        7194.4,
-       834.16
+       834.2
       ]
      ],
-     "w": 3.6,
-     "label": "lane → 3.8 m",
+     "w": 3.73,
+     "label": "lane → 3.9 m",
      "color": "#e8e8e8"
     },
     {
      "pts": [
       [
        7225.28,
-       836.1
+       837.36
       ],
       [
        7214.98,
-       837.38
+       837.48
       ],
       [
        7204.68,
-       837.68
+       837.62
       ],
       [
        7194.33,
-       837.41
+       837.45
       ]
      ],
-     "w": 3.6,
+     "w": 3.66,
      "label": "lane → 3.8 m",
+     "color": "#e8e8e8"
+    },
+    {
+     "pts": [
+      [
+       7229.25,
+       831.0
+      ],
+      [
+       7221.25,
+       831.05
+      ]
+     ],
+     "w": 0.95,
+     "label": "shoulder 1.1 m",
+     "color": "#8a8f98"
+    }
+   ],
+   "options": [
+    "right",
+    "lane count wrong",
+    "parking wrong",
+    "width off",
+    "tram kind wrong",
+    "unsure"
+   ]
+  },
+  {
+   "kind": "carriageway",
+   "id": "w1111613841@7714,-2399",
+   "x": 7714.29,
+   "y": -2399.17,
+   "class": "tram bed",
+   "title": "tram bed: secondary",
+   "way": 1111613841,
+   "edge": 50818,
+   "info": "OSM: secondary, one-way, lanes 2+0; TSK MK I; kerb to kerb 4.4 m. From the left of the edge's direction: lane → 2.2 m, lane → 2.2 m. Tram: bed. Read on the orthophoto: width off (two lanes of 2.2 m where the road is about 6.5 m: a side street's mouth narrows the reading).",
+   "lines": [
+    {
+     "pts": [
+      [
+       7732.72,
+       -2422.96
+      ],
+      [
+       7726.42,
+       -2415.17
+      ],
+      [
+       7719.72,
+       -2407.79
+      ],
+      [
+       7712.47,
+       -2400.86
+      ]
+     ],
+     "w": 2.06,
+     "label": "lane → 2.2 m",
+     "color": "#e8e8e8"
+    },
+    {
+     "pts": [
+      [
+       7735.32,
+       -2420.65
+      ],
+      [
+       7729.07,
+       -2412.81
+      ],
+      [
+       7722.33,
+       -2405.36
+      ],
+      [
+       7714.09,
+       -2399.36
+      ]
+     ],
+     "w": 2.06,
+     "label": "lane → 2.2 m",
      "color": "#e8e8e8"
     }
    ],
@@ -296,76 +459,151 @@
    "class": "tram bed",
    "title": "tram bed: primary",
    "way": 1375712140,
-   "edge": 56293,
-   "info": "OSM: primary, one-way, lanes 2+0; TSK MK I; kerb to kerb 10.4 m. From the left of the edge's direction: lane → 3.7 m, lane → 3.7 m, shoulder 2.9 m. Tram: bed. Read on the orthophoto: lane count wrong (three lanes with arrows and a cycle lane are painted here, before the junction; the rule has two lanes and a shoulder (OSM: lanes 2, no cycle lane)).",
+   "edge": 56294,
+   "info": "OSM: primary, one-way, lanes 2+0; TSK MK I; kerb to kerb 10.4 m. From the left of the edge's direction: lane → 3.1 m, lane → 3.1 m, shoulder 4.3 m. Tram: bed. Read on the orthophoto: lane count wrong (three lanes painted, each with its arrows; the third is a shoulder of 4.3 m).",
    "lines": [
     {
      "pts": [
       [
-       7719.53,
-       816.56
+       7719.51,
+       815.88
       ],
       [
-       7708.83,
-       816.82
+       7708.82,
+       816.24
       ],
       [
-       7698.14,
-       817.21
+       7698.12,
+       816.61
       ],
       [
-       7687.62,
-       817.64
+       7687.59,
+       816.99
       ]
      ],
-     "w": 2.76,
-     "label": "shoulder 2.9 m",
+     "w": 4.12,
+     "label": "shoulder 4.3 m",
      "color": "#8a8f98"
     },
     {
      "pts": [
       [
-       7719.37,
-       809.49
+       7719.36,
+       809.15
       ],
       [
-       7708.67,
-       809.51
+       7708.66,
+       809.31
       ],
       [
        7697.97,
-       809.81
+       809.55
       ],
       [
-       7687.2,
-       810.17
+       7687.18,
+       809.86
       ]
      ],
-     "w": 3.6,
-     "label": "lane → 3.7 m",
+     "w": 2.92,
+     "label": "lane → 3.1 m",
      "color": "#e8e8e8"
     },
     {
      "pts": [
       [
-       7719.45,
-       813.24
+       7719.43,
+       812.21
       ],
       [
-       7708.75,
-       813.26
+       7708.73,
+       812.45
       ],
       [
-       7698.06,
-       813.55
+       7698.04,
+       812.69
       ],
       [
-       7687.41,
-       813.92
+       7687.36,
+       812.95
       ]
      ],
-     "w": 3.6,
-     "label": "lane → 3.7 m",
+     "w": 2.92,
+     "label": "lane → 3.1 m",
+     "color": "#e8e8e8"
+    }
+   ],
+   "options": [
+    "right",
+    "lane count wrong",
+    "parking wrong",
+    "width off",
+    "tram kind wrong",
+    "unsure"
+   ]
+  },
+  {
+   "kind": "carriageway",
+   "id": "w345306198@4729,1364",
+   "x": 4728.55,
+   "y": 1363.84,
+   "class": "tram bed",
+   "title": "tram bed: secondary",
+   "way": 345306198,
+   "edge": 33164,
+   "info": "OSM: secondary, one-way, lanes 1+0; TSK MK I; kerb to kerb 6.2 m. From the left of the edge's direction: lane → 3.3 m, shoulder 2.1 m. Tram: bed. Read on the orthophoto: lane count wrong (two arrows side by side: the shoulder of 2.1 m is a lane).",
+   "lines": [
+    {
+     "pts": [
+      [
+       4737.22,
+       1368.74
+      ],
+      [
+       4727.94,
+       1365.57
+      ],
+      [
+       4718.63,
+       1362.36
+      ],
+      [
+       4709.35,
+       1359.11
+      ]
+     ],
+     "w": 1.93,
+     "label": "shoulder 2.1 m",
+     "color": "#8a8f98"
+    },
+    {
+     "pts": [
+      [
+       4756.71,
+       1372.53
+      ],
+      [
+       4747.5,
+       1369.14
+      ],
+      [
+       4738.29,
+       1365.75
+      ],
+      [
+       4728.83,
+       1363.06
+      ],
+      [
+       4719.39,
+       1360.33
+      ],
+      [
+       4710.21,
+       1356.86
+      ]
+     ],
+     "w": 3.12,
+     "label": "lane → 3.3 m",
      "color": "#e8e8e8"
     }
    ],
@@ -386,104 +624,104 @@
    "class": "parking, survey",
    "title": "parking, survey: residential",
    "way": 1110565758,
-   "edge": 50783,
-   "info": "OSM: residential, two-way, lanes 1+1; kerb to kerb 8.0 m. From the left of the edge's direction: parallel parking (survey) 2.2 m, lane ← 2.9 m, lane → 2.9 m. Tram: none. Read on the orthophoto: parking wrong (cars stand at both kerbs, the survey has one bay).",
+   "edge": 50784,
+   "info": "OSM: residential, two-way, lanes 1+1; kerb to kerb 8.0 m. From the left of the edge's direction: parallel parking (survey) 2.2 m, lane ← 3.0 m, lane → 2.8 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the left kerb the whole way, inside the left lane).",
    "lines": [
     {
      "pts": [
       [
-       4333.46,
-       2409.91
+       4333.63,
+       2410.0
       ],
       [
-       4342.55,
+       4342.56,
        2393.22
       ],
       [
-       4347.08,
-       2384.87
+       4347.09,
+       2384.88
       ],
       [
        4351.62,
        2376.53
       ],
       [
-       4356.17,
-       2368.19
+       4356.15,
+       2368.17
       ]
      ],
-     "w": 2.06,
+     "w": 2.04,
      "label": "parallel parking (survey) 2.2 m",
      "color": "#3e9dff"
     },
     {
      "pts": [
       [
-       4323.84,
-       2415.5
+       4323.91,
+       2415.54
       ],
       [
-       4328.52,
-       2407.23
+       4328.56,
+       2407.25
       ],
       [
-       4333.11,
-       2398.91
+       4333.07,
+       2398.89
       ],
       [
-       4337.76,
-       2390.62
+       4337.73,
+       2390.61
       ],
       [
-       4342.15,
-       2382.2
+       4342.19,
+       2382.22
       ],
       [
        4346.7,
        2373.86
       ],
       [
-       4351.28,
-       2365.54
+       4351.24,
+       2365.52
       ]
      ],
-     "w": 2.75,
-     "label": "lane → 2.9 m",
+     "w": 2.69,
+     "label": "lane → 2.8 m",
      "color": "#e8e8e8"
     },
     {
      "pts": [
       [
-       4326.58,
-       2416.98
+       4326.66,
+       2417.03
       ],
       [
-       4331.14,
-       2408.65
+       4331.35,
+       2408.76
       ],
       [
-       4336.3,
-       2400.64
+       4335.75,
+       2400.34
       ],
       [
-       4340.31,
-       2392.0
+       4340.29,
+       2391.99
       ],
       [
-       4344.79,
-       2383.63
+       4344.83,
+       2383.65
       ],
       [
        4349.35,
        2375.3
       ],
       [
-       4353.93,
-       2366.97
+       4353.88,
+       2366.94
       ]
      ],
-     "w": 2.75,
-     "label": "lane ← 2.9 m",
+     "w": 2.83,
+     "label": "lane ← 3.0 m",
      "color": "#e8e8e8"
     }
    ],
@@ -498,51 +736,121 @@
   },
   {
    "kind": "carriageway",
-   "id": "w381188894@3173,3445",
-   "x": 3173.21,
-   "y": 3444.54,
+   "id": "w817634862@-5153,-5910",
+   "x": -5153.17,
+   "y": -5910.36,
    "class": "parking, survey",
    "title": "parking, survey: residential",
-   "way": 381188894,
-   "edge": 34629,
-   "info": "OSM: residential, one-way, no lanes tagged; TSK MK III; kerb to kerb 8.5 m. From the left of the edge's direction: lane → 5.4 m, parallel parking (survey) 3.1 m. Tram: none. Read on the orthophoto: parking wrong (the survey's area is a driveway's mouth).",
+   "way": 817634862,
+   "edge": 44034,
+   "info": "OSM: residential, two-way, lanes 1+1; kerb to kerb 13.5 m. From the left of the edge's direction: perpendicular parking (survey) 1.3 m, lane ← 3.5 m, lane → 3.7 m, perpendicular parking (survey) 4.9 m. Tram: none. Read on the orthophoto: parking wrong (perpendicular stalls at the left kerb, 5 m deep; the strip is 1.3 m).",
    "lines": [
     {
      "pts": [
       [
-       3179.38,
-       3446.45
+       -5148.15,
+       -5907.43
       ],
       [
-       3172.8,
-       3450.99
+       -5149.99,
+       -5915.22
       ]
      ],
-     "w": 2.96,
-     "label": "parallel parking (survey) 3.1 m",
+     "w": 1.17,
+     "label": "perpendicular parking (survey) 1.3 m",
      "color": "#3e9dff"
     },
     {
      "pts": [
       [
-       3173.68,
-       3445.22
+       -5157.22,
+       -5898.52
       ],
       [
-       3166.72,
-       3452.5
+       -5159.16,
+       -5908.94
       ],
       [
-       3158.6,
-       3458.09
+       -5161.3,
+       -5919.32
       ],
       [
-       3150.34,
-       3463.48
+       -5162.85,
+       -5929.83
       ]
      ],
-     "w": 5.24,
-     "label": "lane → 5.4 m",
+     "w": 4.79,
+     "label": "perpendicular parking (survey) 4.9 m",
+     "color": "#3e9dff"
+    },
+    {
+     "pts": [
+      [
+       -5146.03,
+       -5878.47
+      ],
+      [
+       -5151.33,
+       -5889.03
+      ],
+      [
+       -5152.95,
+       -5899.53
+      ],
+      [
+       -5154.94,
+       -5909.94
+      ],
+      [
+       -5157.31,
+       -5920.26
+      ],
+      [
+       -5159.71,
+       -5930.57
+      ],
+      [
+       -5162.08,
+       -5940.91
+      ]
+     ],
+     "w": 3.57,
+     "label": "lane → 3.7 m",
+     "color": "#e8e8e8"
+    },
+    {
+     "pts": [
+      [
+       -5142.69,
+       -5881.14
+      ],
+      [
+       -5147.38,
+       -5889.97
+      ],
+      [
+       -5149.29,
+       -5900.4
+      ],
+      [
+       -5151.43,
+       -5910.77
+      ],
+      [
+       -5153.81,
+       -5921.09
+      ],
+      [
+       -5156.24,
+       -5931.39
+      ],
+      [
+       -5158.63,
+       -5941.68
+      ]
+     ],
+     "w": 3.36,
+     "label": "lane ← 3.5 m",
      "color": "#e8e8e8"
     }
    ],
@@ -589,12 +897,12 @@
        -1195.14
       ],
       [
-       1417.03,
-       -1196.15
+       1417.04,
+       -1196.12
       ],
       [
-       1427.37,
-       -1197.29
+       1427.38,
+       -1197.17
       ]
      ],
      "w": 2.39,
@@ -625,11 +933,11 @@
       ],
       [
        1416.52,
-       -1200.95
+       -1200.94
       ],
       [
-       1426.84,
-       -1202.26
+       1426.82,
+       -1202.38
       ]
      ],
      "w": 2.11,
@@ -659,8 +967,8 @@
        -1197.51
       ],
       [
-       1416.76,
-       -1198.67
+       1416.77,
+       -1198.62
       ],
       [
        1427.1,
@@ -757,8 +1065,8 @@
     {
      "pts": [
       [
-       2591.07,
-       -1661.55
+       2590.95,
+       -1671.46
       ],
       [
        2589.94,
@@ -771,14 +1079,6 @@
       [
        2587.67,
        -1632.0
-      ],
-      [
-       2586.54,
-       -1622.15
-      ],
-      [
-       2585.41,
-       -1612.3
       ]
      ],
      "w": 0.38,
@@ -788,12 +1088,8 @@
     {
      "pts": [
       [
-       2589.47,
-       -1671.58
-      ],
-      [
-       2596.09,
-       -1661.02
+       2598.42,
+       -1670.83
       ],
       [
        2594.95,
@@ -806,14 +1102,6 @@
       [
        2592.67,
        -1631.48
-      ],
-      [
-       2591.53,
-       -1621.63
-      ],
-      [
-       2590.39,
-       -1611.78
       ]
      ],
      "w": 0.38,
@@ -823,11 +1111,11 @@
     {
      "pts": [
       [
-       2576.64,
-       -1672.66
+       2594.54,
+       -1671.16
       ],
       [
-       2593.58,
+       2593.52,
        -1661.29
       ],
       [
@@ -843,11 +1131,11 @@
        -1631.74
       ],
       [
-       2589.04,
-       -1621.89
+       2589.09,
+       -1621.88
       ],
       [
-       2587.9,
+       2587.91,
        -1612.04
       ]
      ],
@@ -867,59 +1155,67 @@
   },
   {
    "kind": "carriageway",
-   "id": "w39773375@3115,4290",
-   "x": 3114.73,
-   "y": 4289.84,
-   "class": "parking, TSK",
-   "title": "parking, TSK: residential",
-   "way": 39773375,
-   "edge": 15641,
-   "info": "OSM: residential, two-way, no lanes tagged; TSK MK III; kerb to kerb 7.2 m. From the left of the edge's direction: parallel parking (tsk) 2.3 m, lane ↔ 5.0 m. Tram: none. Read on the orthophoto: parking wrong (cars stand along both kerbs; TSK has one side's).",
+   "id": "w1075607358@-283,-409",
+   "x": -282.98,
+   "y": -408.81,
+   "class": "parking, OSM area",
+   "title": "parking, OSM area: residential",
+   "way": 1075607358,
+   "edge": 50028,
+   "info": "OSM: residential, one-way, lanes 1+0; TSK MK III; kerb to kerb 4.2 m. From the left of the edge's direction: lane → 3.0 m, parallel parking (osm area) 1.1 m. Tram: none.",
    "lines": [
     {
      "pts": [
       [
-       3117.85,
-       4290.67
+       -305.11,
+       -427.6
       ],
       [
-       3120.27,
-       4280.3
+       -297.51,
+       -421.78
       ],
       [
-       3122.69,
-       4269.93
+       -289.6,
+       -416.26
       ],
       [
-       3124.87,
-       4259.5
+       -281.82,
+       -410.54
       ]
      ],
-     "w": 2.14,
-     "label": "parallel parking (tsk) 2.3 m",
+     "w": 0.93,
+     "label": "parallel parking (osm area) 1.1 m",
      "color": "#3e9dff"
     },
     {
      "pts": [
       [
-       3114.34,
-       4289.74
+       -306.71,
+       -425.36
       ],
       [
-       3117.73,
-       4279.63
+       -298.9,
+       -419.71
       ],
       [
-       3120.13,
-       4269.25
+       -290.92,
+       -414.29
       ],
       [
-       3122.52,
-       4258.88
+       -282.94,
+       -408.86
+      ],
+      [
+       -275.02,
+       -403.33
+      ],
+      [
+       -266.29,
+       -399.38
       ]
      ],
-     "w": 4.81,
-     "label": "lane ↔ 5.0 m",
+     "w": 2.81,
+     "label": "lane → 3.0 m",
      "color": "#e8e8e8"
     }
    ],
@@ -934,70 +1230,220 @@
   },
   {
    "kind": "carriageway",
-   "id": "w180258435@1549,380",
-   "x": 1549.21,
-   "y": 380.32,
+   "id": "w30920349@-8305,-1123",
+   "x": -8304.68,
+   "y": -1123.12,
    "class": "parking, OSM area",
    "title": "parking, OSM area: residential",
-   "way": 180258435,
-   "edge": 27868,
-   "info": "OSM: residential, one-way, lanes 1+0; TSK MK III; kerb to kerb 14.0 m. From the left of the edge's direction: parallel parking (osm area) 2.0 m, shoulder 7.4 m, lane → 4.5 m. Tram: none. Read on the orthophoto: width off (the lane is drawn on a railway's ballast beside the street).",
+   "way": 30920349,
+   "edge": 12178,
+   "info": "OSM: residential, two-way, no lanes tagged; TSK MK III; kerb to kerb 11.8 m. From the left of the edge's direction: lane ← 3.0 m, lane → 3.1 m, perpendicular parking (osm area) 5.4 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the left kerb, in the left lane).",
    "lines": [
     {
      "pts": [
       [
-       1552.57,
-       380.4
+       -8304.7,
+       -1153.88
       ],
       [
-       1552.93,
-       370.83
+       -8303.15,
+       -1143.91
       ],
       [
-       1553.03,
-       361.25
+       -8301.25,
+       -1134.01
       ],
       [
-       1553.14,
-       351.68
+       -8299.61,
+       -1124.05
+      ],
+      [
+       -8299.97,
+       -1103.29
+      ],
+      [
+       -8299.87,
+       -1092.53
       ]
      ],
-     "w": 1.88,
-     "label": "parallel parking (osm area) 2.0 m",
+     "w": 5.29,
+     "label": "perpendicular parking (osm area) 5.4 m",
      "color": "#3e9dff"
     },
     {
      "pts": [
       [
-       1547.75,
-       384.28
+       -8309.03,
+       -1153.08
       ],
       [
-       1547.94,
-       376.29
+       -8307.27,
+       -1143.15
+      ],
+      [
+       -8305.51,
+       -1133.22
+      ],
+      [
+       -8303.8,
+       -1123.28
+      ],
+      [
+       -8302.29,
+       -1113.31
+      ],
+      [
+       -8301.98,
+       -1103.16
+      ],
+      [
+       -8301.6,
+       -1093.13
       ]
      ],
-     "w": 7.28,
-     "label": "shoulder 7.4 m",
+     "w": 2.93,
+     "label": "lane → 3.1 m",
+     "color": "#e8e8e8"
+    },
+    {
+     "pts": [
+      [
+       -8312.11,
+       -1152.51
+      ],
+      [
+       -8310.34,
+       -1142.59
+      ],
+      [
+       -8308.56,
+       -1132.66
+      ],
+      [
+       -8306.78,
+       -1122.73
+      ],
+      [
+       -8304.93,
+       -1112.82
+      ],
+      [
+       -8303.95,
+       -1103.04
+      ],
+      [
+       -8303.46,
+       -1093.79
+      ]
+     ],
+     "w": 2.83,
+     "label": "lane ← 3.0 m",
+     "color": "#e8e8e8"
+    }
+   ],
+   "options": [
+    "right",
+    "lane count wrong",
+    "parking wrong",
+    "width off",
+    "tram kind wrong",
+    "unsure"
+   ]
+  },
+  {
+   "kind": "carriageway",
+   "id": "w320426742@-8466,-1219",
+   "x": -8465.59,
+   "y": -1218.97,
+   "class": "parking, OSM area",
+   "title": "parking, OSM area: residential",
+   "way": 320426742,
+   "edge": 32401,
+   "info": "OSM: residential, one-way, no lanes tagged; TSK MK II; kerb to kerb 10.7 m. From the left of the edge's direction: perpendicular parking (osm area) 2.9 m, lane → 4.5 m, shoulder 3.3 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the right kerb, in the shoulder).",
+   "lines": [
+    {
+     "pts": [
+      [
+       -8490.31,
+       -1237.71
+      ],
+      [
+       -8483.49,
+       -1230.17
+      ],
+      [
+       -8476.62,
+       -1222.67
+      ],
+      [
+       -8469.74,
+       -1215.18
+      ],
+      [
+       -8462.86,
+       -1207.69
+      ]
+     ],
+     "w": 2.78,
+     "label": "perpendicular parking (osm area) 2.9 m",
+     "color": "#3e9dff"
+    },
+    {
+     "pts": [
+      [
+       -8484.67,
+       -1242.86
+      ],
+      [
+       -8477.86,
+       -1235.31
+      ],
+      [
+       -8471.0,
+       -1227.81
+      ],
+      [
+       -8464.13,
+       -1220.31
+      ],
+      [
+       -8457.26,
+       -1212.82
+      ],
+      [
+       -8450.39,
+       -1205.35
+      ]
+     ],
+     "w": 3.13,
+     "label": "shoulder 3.3 m",
      "color": "#8a8f98"
     },
     {
      "pts": [
       [
-       1541.88,
-       380.14
+       -8487.5,
+       -1240.28
       ],
       [
-       1549.93,
-       370.76
+       -8480.74,
+       -1232.68
       ],
       [
-       1550.16,
-       361.18
+       -8473.87,
+       -1225.18
       ],
       [
-       1550.39,
-       351.61
+       -8467.0,
+       -1217.69
+      ],
+      [
+       -8460.12,
+       -1210.2
+      ],
+      [
+       -8453.22,
+       -1202.7
       ]
      ],
      "w": 4.35,
@@ -1016,67 +1462,224 @@
   },
   {
    "kind": "carriageway",
-   "id": "w309596830@4099,4024",
-   "x": 4099.26,
-   "y": 4023.69,
+   "id": "w32843663@-3042,-397",
+   "x": -3042.05,
+   "y": -396.84,
    "class": "parking, OSM tag",
-   "title": "parking, OSM tag: residential",
-   "way": 309596830,
-   "edge": 31855,
-   "info": "OSM: residential, two-way, no lanes tagged; TSK MK III; kerb to kerb 7.8 m. From the left of the edge's direction: perpendicular parking (osm tag) 5.0 m, lane ↔ 2.8 m. Tram: none. Read on the orthophoto: parking wrong (the strip lies on the driving aisle; the stalls are marked beyond the kerb).",
+   "title": "parking, OSM tag: unclassified",
+   "way": 32843663,
+   "edge": 14075,
+   "info": "OSM: unclassified, two-way, lanes 1+1; TSK MK III; kerb to kerb 7.0 m. From the left of the edge's direction: parallel parking (osm tag) 1.3 m, lane ← 2.8 m, lane → 2.8 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the right kerb, inside the right lane; the 1.3 m strip on the left has none).",
    "lines": [
     {
      "pts": [
       [
-       4100.67,
-       4014.0
+       -3035.46,
+       -377.3
       ],
       [
-       4098.41,
-       4023.5
+       -3036.78,
+       -387.27
       ],
       [
-       4096.05,
-       4032.99
+       -3039.11,
+       -397.14
       ],
       [
-       4093.95,
-       4042.53
+       -3040.43,
+       -407.1
+      ],
+      [
+       -3041.43,
+       -417.1
+      ],
+      [
+       -3042.84,
+       -427.06
       ]
      ],
-     "w": 4.85,
-     "label": "perpendicular parking (osm tag) 5.0 m",
+     "w": 1.18,
+     "label": "parallel parking (osm tag) 1.3 m",
      "color": "#3e9dff"
     },
     {
      "pts": [
       [
-       4103.65,
-       4004.66
+       -3040.68,
+       -366.68
       ],
       [
-       4103.97,
-       4014.74
+       -3041.68,
+       -376.68
       ],
       [
-       4102.19,
-       4024.34
+       -3042.84,
+       -386.67
       ],
       [
-       4099.72,
-       4033.8
+       -3044.0,
+       -396.65
       ],
       [
-       4097.85,
-       4043.39
+       -3045.16,
+       -406.63
       ],
       [
-       4092.97,
-       4052.32
+       -3046.16,
+       -416.63
+      ],
+      [
+       -3047.23,
+       -426.62
       ]
      ],
-     "w": 2.6,
-     "label": "lane ↔ 2.8 m",
+     "w": 2.68,
+     "label": "lane → 2.8 m",
+     "color": "#e8e8e8"
+    },
+    {
+     "pts": [
+      [
+       -3037.2,
+       -367.03
+      ],
+      [
+       -3038.19,
+       -377.03
+      ],
+      [
+       -3039.69,
+       -386.98
+      ],
+      [
+       -3041.18,
+       -396.93
+      ],
+      [
+       -3042.67,
+       -406.88
+      ],
+      [
+       -3043.67,
+       -416.88
+      ],
+      [
+       -3044.91,
+       -426.86
+      ]
+     ],
+     "w": 2.68,
+     "label": "lane ← 2.8 m",
+     "color": "#e8e8e8"
+    }
+   ],
+   "options": [
+    "right",
+    "lane count wrong",
+    "parking wrong",
+    "width off",
+    "tram kind wrong",
+    "unsure"
+   ]
+  },
+  {
+   "kind": "carriageway",
+   "id": "w547930231@-1230,-1802",
+   "x": -1229.94,
+   "y": -1802.36,
+   "class": "parking, OSM tag",
+   "title": "parking, OSM tag: secondary",
+   "way": 547930231,
+   "edge": 39613,
+   "info": "OSM: secondary, one-way, lanes 2+0; TSK MK I; kerb to kerb 8.0 m. From the left of the edge's direction: lane → 4.4 m, cycle lane → 1.6 m, parallel parking (osm tag) 2.0 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the other kerb too, inside the lane).",
+   "lines": [
+    {
+     "pts": [
+      [
+       -1240.3,
+       -1805.2
+      ],
+      [
+       -1229.99,
+       -1805.49
+      ],
+      [
+       -1219.67,
+       -1805.4
+      ],
+      [
+       -1209.35,
+       -1805.57
+      ],
+      [
+       -1199.03,
+       -1805.48
+      ]
+     ],
+     "w": 1.85,
+     "label": "parallel parking (osm tag) 2.0 m",
+     "color": "#3e9dff"
+    },
+    {
+     "pts": [
+      [
+       -1250.59,
+       -1803.58
+      ],
+      [
+       -1240.27,
+       -1803.48
+      ],
+      [
+       -1229.96,
+       -1803.67
+      ],
+      [
+       -1219.64,
+       -1803.67
+      ],
+      [
+       -1209.32,
+       -1803.78
+      ],
+      [
+       -1199.01,
+       -1803.73
+      ]
+     ],
+     "w": 1.5,
+     "label": "cycle lane → 1.6 m",
+     "color": "#3ad15b"
+    },
+    {
+     "pts": [
+      [
+       -1250.54,
+       -1800.49
+      ],
+      [
+       -1240.23,
+       -1800.67
+      ],
+      [
+       -1229.91,
+       -1800.67
+      ],
+      [
+       -1219.59,
+       -1800.72
+      ],
+      [
+       -1209.28,
+       -1800.78
+      ],
+      [
+       -1198.96,
+       -1800.73
+      ]
+     ],
+     "w": 4.2,
+     "label": "lane → 4.4 m",
      "color": "#e8e8e8"
     }
    ],
@@ -1158,73 +1761,6 @@
   },
   {
    "kind": "carriageway",
-   "id": "w219625317@7874,-2819",
-   "x": 7874.02,
-   "y": -2818.64,
-   "class": "lanes, do not fit",
-   "title": "lanes, do not fit: trunk",
-   "way": 219625317,
-   "edge": 29143,
-   "info": "OSM: trunk, one-way, lanes 2+0; TSK MK I; kerb to kerb 4.1 m. From the left of the edge's direction: lane → 2.0 m, lane → 2.0 m. Tram: none. Read on the orthophoto: width off (the road in the picture is on another level than the one divided).",
-   "lines": [
-    {
-     "pts": [
-      [
-       7903.52,
-       -2812.37
-      ],
-      [
-       7894.0,
-       -2815.53
-      ],
-      [
-       7884.37,
-       -2818.34
-      ],
-      [
-       7874.74,
-       -2821.15
-      ]
-     ],
-     "w": 1.89,
-     "label": "lane → 2.0 m",
-     "color": "#e8e8e8"
-    },
-    {
-     "pts": [
-      [
-       7902.55,
-       -2809.0
-      ],
-      [
-       7893.12,
-       -2812.48
-      ],
-      [
-       7883.65,
-       -2815.83
-      ],
-      [
-       7874.18,
-       -2819.19
-      ]
-     ],
-     "w": 1.89,
-     "label": "lane → 2.0 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
    "id": "w27302455@-928,125",
    "x": -927.68,
    "y": 125.43,
@@ -1237,12 +1773,12 @@
     {
      "pts": [
       [
-       -904.96,
-       146.2
+       -905.16,
+       146.42
       ],
       [
-       -913.04,
-       139.91
+       -912.96,
+       139.82
       ],
       [
        -920.76,
@@ -1264,12 +1800,12 @@
     {
      "pts": [
       [
-       -902.71,
-       143.68
+       -903.33,
+       144.37
       ],
       [
-       -911.1,
-       137.62
+       -911.24,
+       137.78
       ],
       [
        -919.23,
@@ -1300,13 +1836,103 @@
   },
   {
    "kind": "carriageway",
+   "id": "w27375394@421,-1143",
+   "x": 420.7,
+   "y": -1142.78,
+   "class": "lanes, do not fit",
+   "title": "lanes, do not fit: primary",
+   "way": 27375394,
+   "edge": 10625,
+   "info": "OSM: primary, one-way, lanes 3+0; TSK MK I; kerb to kerb 7.2 m. From the left of the edge's direction: lane → 2.4 m, lane → 2.4 m, lane → 2.4 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the left kerb: the leftmost lane of 2.4 m is their strip).",
+   "lines": [
+    {
+     "pts": [
+      [
+       433.13,
+       -1116.11
+      ],
+      [
+       430.11,
+       -1125.37
+      ],
+      [
+       428.16,
+       -1134.98
+      ],
+      [
+       425.14,
+       -1144.24
+      ]
+     ],
+     "w": 2.24,
+     "label": "lane → 2.4 m",
+     "color": "#e8e8e8"
+    },
+    {
+     "pts": [
+      [
+       429.88,
+       -1115.04
+      ],
+      [
+       426.7,
+       -1124.25
+      ],
+      [
+       425.38,
+       -1134.06
+      ],
+      [
+       422.87,
+       -1143.49
+      ]
+     ],
+     "w": 2.24,
+     "label": "lane → 2.4 m",
+     "color": "#e8e8e8"
+    },
+    {
+     "pts": [
+      [
+       426.68,
+       -1113.99
+      ],
+      [
+       423.6,
+       -1123.23
+      ],
+      [
+       422.59,
+       -1133.15
+      ],
+      [
+       420.6,
+       -1142.75
+      ]
+     ],
+     "w": 2.24,
+     "label": "lane → 2.4 m",
+     "color": "#e8e8e8"
+    }
+   ],
+   "options": [
+    "right",
+    "lane count wrong",
+    "parking wrong",
+    "width off",
+    "tram kind wrong",
+    "unsure"
+   ]
+  },
+  {
+   "kind": "carriageway",
    "id": "w472230365@451,-3200",
    "x": 450.79,
    "y": -3199.79,
    "class": "lanes, do not fit",
    "title": "lanes, do not fit: primary",
    "way": 472230365,
-   "edge": 36374,
+   "edge": 36375,
    "info": "OSM: primary, one-way, lanes 3+0; TSK MK I; kerb to kerb 7.2 m. From the left of the edge's direction: lane → 2.4 m, lane → 2.4 m, lane → 2.4 m. Tram: none. Read on the orthophoto: width off (the three lanes are right in count; the painted ones are about 3.3 m wide, given 2.4 m: the carriageway goes on to the right, shared with a joining road).",
    "lines": [
     {
@@ -1316,16 +1942,16 @@
        -3202.18
       ],
       [
-       442.29,
-       -3193.42
+       442.25,
+       -3193.45
       ],
       [
-       437.09,
-       -3184.93
+       436.99,
+       -3184.99
       ],
       [
-       431.53,
-       -3176.66
+       431.5,
+       -3176.68
       ]
      ],
      "w": 2.25,
@@ -1339,16 +1965,16 @@
        -3200.88
       ],
       [
-       445.52,
-       -3191.34
+       445.32,
+       -3191.47
       ],
       [
-       440.24,
-       -3182.9
+       439.97,
+       -3183.07
       ],
       [
-       434.76,
-       -3174.59
+       434.6,
+       -3174.69
       ]
      ],
      "w": 2.25,
@@ -1362,16 +1988,16 @@
        -3199.58
       ],
       [
-       448.74,
-       -3189.27
+       448.59,
+       -3189.37
       ],
       [
-       443.4,
-       -3180.87
+       443.22,
+       -3180.99
       ],
       [
-       437.98,
-       -3172.52
+       437.85,
+       -3172.6
       ]
      ],
      "w": 2.25,
@@ -1396,14 +2022,14 @@
    "class": "lanes, do not fit",
    "title": "lanes, do not fit: service",
    "way": 766560360,
-   "edge": 43147,
+   "edge": 43148,
    "info": "OSM: service, two-way, no lanes tagged; kerb to kerb 4.8 m. From the left of the edge's direction: lane ← 2.4 m, lane → 2.4 m. Tram: none. Read on the orthophoto: lane count wrong (a driveway to a garage 4.8 m wide: one lane for both ways, given a lane each way).",
    "lines": [
     {
      "pts": [
       [
-       -2417.04,
-       -7337.68
+       -2416.59,
+       -7337.9
       ],
       [
        -2422.84,
@@ -1455,13 +2081,13 @@
    "class": "lanes, do not fit",
    "title": "lanes, do not fit: secondary",
    "way": 989856978,
-   "edge": 48489,
+   "edge": 48490,
    "info": "OSM: secondary, one-way, lanes 3+0; TSK MK I; kerb to kerb 7.4 m. From the left of the edge's direction: lane → 2.5 m, lane → 2.5 m, lane → 2.5 m. Tram: none. Read on the orthophoto: width off (three lanes of 2.5 m where the painted ones are wider; the carriageway is shared with the lanes to the left).",
    "lines": [
     {
      "pts": [
       [
-       -1287.49,
+       -1287.52,
        -3664.85
       ],
       [
@@ -1484,8 +2110,8 @@
     {
      "pts": [
       [
-       -1284.89,
-       -3665.07
+       -1284.97,
+       -3665.06
       ],
       [
        -1284.2,
@@ -1507,8 +2133,8 @@
     {
      "pts": [
       [
-       -1282.29,
-       -3665.29
+       -1282.42,
+       -3665.27
       ],
       [
        -1281.66,
@@ -1545,49 +2171,49 @@
    "class": "car park",
    "title": "car park: service",
    "way": 1050179422,
-   "edge": 49674,
-   "info": "OSM: service, two-way, no lanes tagged; kerb to kerb 23.6 m. From the left of the edge's direction: perpendicular parking (survey) 8.8 m, lane ← 3.0 m, lane → 3.0 m, perpendicular parking (survey) 8.8 m. Tram: none. Read on the orthophoto: parking wrong (the lanes lie on parked cars).",
+   "edge": 49675,
+   "info": "OSM: service, two-way, no lanes tagged; kerb to kerb 23.6 m. From the left of the edge's direction: perpendicular parking (survey) 11.8 m, lane ← 3.0 m, lane → 3.0 m, perpendicular parking (survey) 5.9 m. Tram: none. Read on the orthophoto: parking wrong (the parking strip lies over the empty aisle along the building and the lanes over the first row of parked cars (the station is 2.4 to 8.4 m from OSM's line); no longer over each other).",
    "lines": [
     {
      "pts": [
       [
-       -1592.38,
-       3315.11
+       -1592.62,
+       3315.73
       ],
       [
-       -1601.42,
-       3310.69
+       -1601.96,
+       3312.06
       ],
       [
-       -1595.39,
-       3283.23
+       -1595.66,
+       3283.13
       ]
      ],
-     "w": 8.66,
-     "label": "perpendicular parking (survey) 8.8 m",
+     "w": 5.7,
+     "label": "perpendicular parking (survey) 5.9 m",
      "color": "#3e9dff"
     },
     {
      "pts": [
       [
-       -1590.14,
-       3309.34
+       -1590.62,
+       3310.58
       ],
       [
-       -1599.28,
-       3305.18
+       -1600.35,
+       3307.94
       ],
       [
-       -1600.72,
-       3302.64
+       -1599.2,
+       3303.2
       ],
       [
-       -1596.94,
-       3293.34
+       -1596.58,
+       3293.48
       ],
       [
-       -1592.76,
-       3284.19
+       -1593.31,
+       3283.99
       ]
      ],
      "w": 2.85,
@@ -1597,183 +2223,55 @@
     {
      "pts": [
       [
-       -1586.81,
-       3300.78
+       -1587.05,
+       3301.4
       ],
       [
-       -1596.05,
-       3296.88
+       -1596.59,
+       3298.26
       ],
       [
-       -1594.75,
-       3304.83
+       -1593.99,
+       3305.11
       ],
       [
-       -1591.16,
-       3295.46
+       -1590.98,
+       3295.53
       ],
       [
-       -1587.32,
-       3286.19
+       -1587.59,
+       3286.09
       ]
      ],
-     "w": 8.66,
-     "label": "perpendicular parking (survey) 8.8 m",
+     "w": 11.62,
+     "label": "perpendicular parking (survey) 11.8 m",
      "color": "#3e9dff"
     },
     {
      "pts": [
       [
-       -1589.05,
-       3306.54
+       -1589.53,
+       3307.78
       ],
       [
-       -1598.19,
-       3302.39
+       -1599.27,
+       3305.14
       ],
       [
-       -1597.9,
-       3303.67
+       -1596.38,
+       3304.23
       ],
       [
-       -1594.13,
-       3294.38
+       -1593.76,
+       3294.51
       ],
       [
-       -1589.94,
-       3285.23
+       -1590.49,
+       3285.03
       ]
      ],
      "w": 2.85,
      "label": "lane ← 3.0 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w460899216@777,-2198",
-   "x": 777.41,
-   "y": -2197.58,
-   "class": "car park",
-   "title": "car park: service",
-   "way": 460899216,
-   "edge": 36239,
-   "info": "OSM: service, two-way, no lanes tagged; TSK MK III; kerb to kerb 26.5 m. From the left of the edge's direction: lane ← 1.0 m, perpendicular parking (tsk) 13.8 m, lane → 3.0 m, angled parking (survey) 4.5 m, perpendicular parking (tsk) 4.2 m. Tram: none. Read on the orthophoto: parking wrong (an irregular car park: a lane 1 m wide, a strip 13.8 m deep).",
-   "lines": [
-    {
-     "pts": [
-      [
-       778.85,
-       -2193.53
-      ],
-      [
-       766.92,
-       -2200.77
-      ],
-      [
-       765.37,
-       -2209.89
-      ],
-      [
-       764.56,
-       -2219.07
-      ]
-     ],
-     "w": 4.0,
-     "label": "perpendicular parking (tsk) 4.2 m",
-     "color": "#3e9dff"
-    },
-    {
-     "pts": [
-      [
-       777.12,
-       -2210.39
-      ],
-      [
-       769.58,
-       -2207.72
-      ]
-     ],
-     "w": 13.7,
-     "label": "perpendicular parking (tsk) 13.8 m",
-     "color": "#3e9dff"
-    },
-    {
-     "pts": [
-      [
-       778.85,
-       -2193.53
-      ],
-      [
-       766.92,
-       -2200.77
-      ],
-      [
-       765.37,
-       -2209.89
-      ],
-      [
-       764.56,
-       -2219.07
-      ]
-     ],
-     "w": 4.32,
-     "label": "angled parking (survey) 4.5 m",
-     "color": "#3e9dff"
-    },
-    {
-     "pts": [
-      [
-       776.16,
-       -2201.11
-      ],
-      [
-       770.39,
-       -2201.02
-      ],
-      [
-       768.73,
-       -2210.13
-      ],
-      [
-       768.05,
-       -2219.31
-      ]
-     ],
-     "w": 2.85,
-     "label": "lane → 3.0 m",
-     "color": "#e8e8e8"
-    },
-    {
-     "pts": [
-      [
-       770.86,
-       -2216.06
-      ],
-      [
-       773.6,
-       -2201.24
-      ],
-      [
-       770.49,
-       -2210.25
-      ],
-      [
-       769.88,
-       -2219.44
-      ]
-     ],
-     "w": 0.88,
-     "label": "lane ← 1.0 m",
      "color": "#e8e8e8"
     }
    ],
@@ -1794,41 +2292,41 @@
    "class": "car park",
    "title": "car park: service",
    "way": 682405339,
-   "edge": 41952,
-   "info": "OSM: service, two-way, no lanes tagged; TSK MK III; kerb to kerb 8.4 m. From the left of the edge's direction: parallel parking (survey) 1.2 m, lane ← 3.0 m, lane → 3.0 m, parallel parking (survey) 1.2 m. Tram: none. Read on the orthophoto: parking wrong (the aisle's lanes lie on the upper row of parked cars).",
+   "edge": 41953,
+   "info": "OSM: service, two-way, no lanes tagged; TSK MK III; kerb to kerb 8.4 m. From the left of the edge's direction: parallel parking (survey) 1.1 m, lane ← 3.0 m, lane → 3.0 m, parallel parking (survey) 1.3 m. Tram: none. Read on the orthophoto: parking wrong (perpendicular stalls both sides, 5 m deep; the strips are 1.1 and 1.3 m).",
    "lines": [
     {
      "pts": [
       [
-       3866.46,
-       3906.05
+       3866.55,
+       3905.94
       ],
       [
        3875.6,
        3908.13
       ],
       [
-       3885.51,
-       3910.44
+       3885.49,
+       3910.5
       ]
      ],
-     "w": 1.05,
-     "label": "parallel parking (survey) 1.2 m",
+     "w": 1.19,
+     "label": "parallel parking (survey) 1.3 m",
      "color": "#3e9dff"
     },
     {
      "pts": [
       [
-       3864.96,
-       3907.92
+       3865.14,
+       3907.7
       ],
       [
        3875.1,
        3910.23
       ],
       [
-       3885.01,
-       3912.48
+       3884.98,
+       3912.61
       ]
      ],
      "w": 2.85,
@@ -1838,286 +2336,39 @@
     {
      "pts": [
       [
-       3861.59,
-       3912.13
+       3861.68,
+       3912.02
       ],
       [
        3873.89,
        3915.25
       ],
       [
-       3883.82,
-       3917.44
+       3883.8,
+       3917.51
       ]
      ],
-     "w": 1.05,
-     "label": "parallel parking (survey) 1.2 m",
+     "w": 0.92,
+     "label": "parallel parking (survey) 1.1 m",
      "color": "#3e9dff"
     },
     {
      "pts": [
       [
-       3863.09,
-       3910.26
+       3863.27,
+       3910.04
       ],
       [
        3874.4,
        3913.15
       ],
       [
-       3884.31,
-       3915.4
+       3884.28,
+       3915.53
       ]
      ],
      "w": 2.85,
      "label": "lane ← 3.0 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w700422963@2924,-3887",
-   "x": 2923.85,
-   "y": -3886.81,
-   "class": "car park",
-   "title": "car park: service",
-   "way": 700422963,
-   "edge": 42232,
-   "info": "OSM: service, two-way, no lanes tagged; kerb to kerb 11.0 m. From the left of the edge's direction: parallel parking (osm tag) 2.5 m, lane ← 3.0 m, lane → 3.0 m, parallel parking (osm tag) 2.5 m. Tram: none. Read on the orthophoto: parking wrong (the upper lane lies on the marked stalls (wheelchair symbols): the division is a lane north of the aisle).",
-   "lines": [
-    {
-     "pts": [
-      [
-       2895.5,
-       -3886.01
-      ],
-      [
-       2912.2,
-       -3890.0
-      ],
-      [
-       2923.09,
-       -3888.79
-      ]
-     ],
-     "w": 2.35,
-     "label": "parallel parking (osm tag) 2.5 m",
-     "color": "#3e9dff"
-    },
-    {
-     "pts": [
-      [
-       2895.61,
-       -3883.64
-      ],
-      [
-       2905.41,
-       -3882.54
-      ],
-      [
-       2913.17,
-       -3887.48
-      ],
-      [
-       2924.08,
-       -3886.22
-      ]
-     ],
-     "w": 2.85,
-     "label": "lane → 3.0 m",
-     "color": "#e8e8e8"
-    },
-    {
-     "pts": [
-      [
-       2896.01,
-       -3874.98
-      ],
-      [
-       2905.73,
-       -3875.6
-      ],
-      [
-       2916.56,
-       -3878.61
-      ],
-      [
-       2926.13,
-       -3880.85
-      ]
-     ],
-     "w": 2.35,
-     "label": "parallel parking (osm tag) 2.5 m",
-     "color": "#3e9dff"
-    },
-    {
-     "pts": [
-      [
-       2895.75,
-       -3880.64
-      ],
-      [
-       2905.54,
-       -3879.65
-      ],
-      [
-       2914.24,
-       -3884.68
-      ],
-      [
-       2925.15,
-       -3883.42
-      ]
-     ],
-     "w": 2.85,
-     "label": "lane ← 3.0 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w765944226@1606,2357",
-   "x": 1606.39,
-   "y": 2356.78,
-   "class": "car park",
-   "title": "car park: service",
-   "way": 765944226,
-   "edge": 43133,
-   "info": "OSM: service, one-way, no lanes tagged; TSK MK III; kerb to kerb 24.2 m. From the left of the edge's direction: perpendicular parking (osm tag) 21.2 m, lane → 3.0 m. Tram: none. Read on the orthophoto: parking wrong (the lane lies on a row of angled stalls; a strip 21.2 m deep).",
-   "lines": [
-    {
-     "pts": [
-      [
-       1596.47,
-       2350.57
-      ],
-      [
-       1606.11,
-       2350.29
-      ],
-      [
-       1607.26,
-       2347.14
-      ],
-      [
-       1606.91,
-       2337.49
-      ],
-      [
-       1606.44,
-       2327.85
-      ]
-     ],
-     "w": 21.1,
-     "label": "perpendicular parking (osm tag) 21.2 m",
-     "color": "#3e9dff"
-    },
-    {
-     "pts": [
-      [
-       1595.96,
-       2338.58
-      ],
-      [
-       1605.6,
-       2338.17
-      ],
-      [
-       1600.45,
-       2347.3
-      ],
-      [
-       1600.22,
-       2337.65
-      ],
-      [
-       1600.0,
-       2328.0
-      ]
-     ],
-     "w": 2.85,
-     "label": "lane → 3.0 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w4704597@4613,-2680",
-   "x": 4613.07,
-   "y": -2679.91,
-   "class": "lanes, one both ways",
-   "title": "lanes, one both ways: residential",
-   "way": 4704597,
-   "edge": 2012,
-   "info": "OSM: residential, two-way, no lanes tagged; TSK MK III; kerb to kerb 6.0 m. From the left of the edge's direction: shoulder 1.5 m, lane ↔ 4.5 m. Tram: none. Read on the orthophoto: parking wrong (cars stand along the right kerb; no strip at this station).",
-   "lines": [
-    {
-     "pts": [
-      [
-       4615.11,
-       -2676.29
-      ],
-      [
-       4613.24,
-       -2684.07
-      ]
-     ],
-     "w": 1.34,
-     "label": "shoulder 1.5 m",
-     "color": "#8a8f98"
-    },
-    {
-     "pts": [
-      [
-       4615.49,
-       -2670.32
-      ],
-      [
-       4611.26,
-       -2679.48
-      ],
-      [
-       4609.26,
-       -2689.17
-      ],
-      [
-       4606.82,
-       -2698.76
-      ],
-      [
-       4604.5,
-       -2708.38
-      ]
-     ],
-     "w": 4.35,
-     "label": "lane ↔ 4.5 m",
      "color": "#e8e8e8"
     }
    ],
@@ -2138,37 +2389,37 @@
    "class": "lanes, shoulder",
    "title": "lanes, shoulder: service",
    "way": 1033873908,
-   "edge": 49392,
-   "info": "OSM: service, two-way, no lanes tagged; kerb to kerb 17.0 m. From the left of the edge's direction: shoulder 4.0 m, lane ← 4.5 m, lane → 4.5 m, shoulder 4.0 m. Tram: none. Read on the orthophoto: parking wrong (a yard with cars parked where the shoulders are).",
+   "edge": 49393,
+   "info": "OSM: service, two-way, no lanes tagged; kerb to kerb 17.0 m. From the left of the edge's direction: shoulder 3.9 m, lane ← 4.5 m, lane → 4.5 m, shoulder 4.1 m. Tram: none. Read on the orthophoto: parking wrong (angled parking both sides, where the shoulders are).",
    "lines": [
     {
      "pts": [
       [
-       6127.52,
-       -4237.75
+       6127.67,
+       -4238.01
       ],
       [
-       6137.02,
-       -4233.26
+       6136.99,
+       -4233.21
       ],
       [
        6146.0,
        -4227.88
       ]
      ],
-     "w": 3.85,
-     "label": "shoulder 4.0 m",
+     "w": 3.98,
+     "label": "shoulder 4.1 m",
      "color": "#8a8f98"
     },
     {
      "pts": [
       [
-       6125.46,
-       -4234.16
+       6125.76,
+       -4234.69
       ],
       [
-       6134.9,
-       -4229.57
+       6134.84,
+       -4229.47
       ],
       [
        6143.92,
@@ -2182,31 +2433,31 @@
     {
      "pts": [
       [
-       6121.15,
-       -4226.68
+       6121.3,
+       -4226.94
       ],
       [
-       6130.54,
-       -4221.99
+       6130.51,
+       -4221.93
       ],
       [
        6139.59,
        -4216.71
       ]
      ],
-     "w": 3.85,
-     "label": "shoulder 4.0 m",
+     "w": 3.73,
+     "label": "shoulder 3.9 m",
      "color": "#8a8f98"
     },
     {
      "pts": [
       [
-       6123.21,
-       -4230.26
+       6123.51,
+       -4230.79
       ],
       [
-       6132.66,
-       -4225.67
+       6132.59,
+       -4225.57
       ],
       [
        6141.67,
@@ -2229,90 +2480,322 @@
   },
   {
    "kind": "carriageway",
-   "id": "w259136055@-208,-2605",
-   "x": -208.46,
-   "y": -2605.39,
+   "id": "w141708323@-1341,-4092",
+   "x": -1341.01,
+   "y": -4092.46,
    "class": "lanes, shoulder",
-   "title": "lanes, shoulder: residential",
-   "way": 259136055,
-   "edge": 30469,
-   "info": "OSM: residential, one-way, lanes 1+0; TSK MK III; kerb to kerb 7.5 m. From the left of the edge's direction: shoulder 1.5 m, lane → 4.5 m, shoulder 1.5 m. Tram: none. Read on the orthophoto: parking wrong (cars stand along the right kerb, in the shoulder's place).",
+   "title": "lanes, shoulder: service",
+   "way": 141708323,
+   "edge": 25171,
+   "info": "OSM: service, one-way, no lanes tagged; TSK MK I; kerb to kerb 5.8 m. From the left of the edge's direction: shoulder 2.3 m, lane → 3.5 m. Tram: none.",
    "lines": [
     {
      "pts": [
       [
-       -203.38,
-       -2597.13
+       -1350.59,
+       -4096.57
       ],
       [
-       -204.34,
-       -2605.56
-      ],
-      [
-       -202.08,
-       -2613.31
-      ],
-      [
-       -198.68,
-       -2622.56
-      ],
-      [
-       -195.17,
-       -2631.76
+       -1343.69,
+       -4090.25
       ]
      ],
-     "w": 1.35,
+     "w": 2.15,
+     "label": "shoulder 2.3 m",
+     "color": "#8a8f98"
+    },
+    {
+     "pts": [
+      [
+       -1350.24,
+       -4086.22
+      ],
+      [
+       -1352.92,
+       -4096.04
+      ],
+      [
+       -1347.86,
+       -4099.99
+      ],
+      [
+       -1341.47,
+       -4092.08
+      ]
+     ],
+     "w": 3.31,
+     "label": "lane → 3.5 m",
+     "color": "#e8e8e8"
+    }
+   ],
+   "options": [
+    "right",
+    "lane count wrong",
+    "parking wrong",
+    "width off",
+    "tram kind wrong",
+    "unsure"
+   ]
+  },
+  {
+   "kind": "carriageway",
+   "id": "w26427953@-704,993",
+   "x": -703.77,
+   "y": 992.69,
+   "class": "lanes, shoulder",
+   "title": "lanes, shoulder: residential",
+   "way": 26427953,
+   "edge": 9593,
+   "info": "OSM: residential, one-way, no lanes tagged; TSK MK III; kerb to kerb 6.0 m. From the left of the edge's direction: lane → 3.3 m, shoulder 2.7 m. Tram: none.",
+   "lines": [
+    {
+     "pts": [
+      [
+       -701.31,
+       996.89
+      ],
+      [
+       -708.57,
+       993.52
+      ]
+     ],
+     "w": 2.57,
+     "label": "shoulder 2.7 m",
+     "color": "#8a8f98"
+    },
+    {
+     "pts": [
+      [
+       -674.11,
+       989.78
+      ],
+      [
+       -684.04,
+       991.06
+      ],
+      [
+       -693.97,
+       992.32
+      ],
+      [
+       -703.68,
+       992.48
+      ],
+      [
+       -709.7,
+       984.89
+      ],
+      [
+       -715.21,
+       976.53
+      ],
+      [
+       -720.77,
+       968.2
+      ]
+     ],
+     "w": 3.13,
+     "label": "lane → 3.3 m",
+     "color": "#e8e8e8"
+    }
+   ],
+   "options": [
+    "right",
+    "lane count wrong",
+    "parking wrong",
+    "width off",
+    "tram kind wrong",
+    "unsure"
+   ]
+  },
+  {
+   "kind": "carriageway",
+   "id": "w4641269@-1263,-1429",
+   "x": -1263.35,
+   "y": -1429.05,
+   "class": "lanes, shoulder",
+   "title": "lanes, shoulder: residential",
+   "way": 4641269,
+   "edge": 1123,
+   "info": "OSM: residential, one-way, lanes 1+0; TSK MK III; kerb to kerb 7.0 m. From the left of the edge's direction: shoulder 1.6 m, lane → 3.9 m, shoulder 1.5 m. Tram: none.",
+   "lines": [
+    {
+     "pts": [
+      [
+       -1281.91,
+       -1421.82
+      ],
+      [
+       -1262.75,
+       -1425.79
+      ]
+     ],
+     "w": 1.47,
+     "label": "shoulder 1.6 m",
+     "color": "#8a8f98"
+    },
+    {
+     "pts": [
+      [
+       -1263.73,
+       -1431.14
+      ],
+      [
+       -1254.25,
+       -1433.29
+      ]
+     ],
+     "w": 1.36,
      "label": "shoulder 1.5 m",
      "color": "#8a8f98"
     },
     {
      "pts": [
       [
-       -209.48,
-       -2594.9
+       -1292.0,
+       -1422.64
       ],
       [
-       -210.34,
-       -2605.32
+       -1282.4,
+       -1424.53
       ],
       [
-       -207.45,
-       -2615.36
+       -1272.83,
+       -1426.54
       ],
       [
-       -204.29,
-       -2624.7
+       -1263.24,
+       -1428.49
       ],
       [
-       -200.78,
-       -2633.9
+       -1253.66,
+       -1430.5
       ]
      ],
-     "w": 1.35,
-     "label": "shoulder 1.5 m",
+     "w": 3.72,
+     "label": "lane → 3.9 m",
+     "color": "#e8e8e8"
+    }
+   ],
+   "options": [
+    "right",
+    "lane count wrong",
+    "parking wrong",
+    "width off",
+    "tram kind wrong",
+    "unsure"
+   ]
+  },
+  {
+   "kind": "carriageway",
+   "id": "w4641621@921,-1368",
+   "x": 920.75,
+   "y": -1367.56,
+   "class": "lanes, shoulder",
+   "title": "lanes, shoulder: residential",
+   "way": 4641621,
+   "edge": 1239,
+   "info": "OSM: residential, one-way, no lanes tagged; TSK MK III; kerb to kerb 8.8 m. From the left of the edge's direction: shoulder 2.2 m, lane → 4.5 m, shoulder 2.0 m. Tram: none. Read on the orthophoto: parking wrong (angled parking along the right kerb, where the shoulder is).",
+   "lines": [
+    {
+     "pts": [
+      [
+       937.51,
+       -1342.9
+      ],
+      [
+       933.97,
+       -1351.98
+      ],
+      [
+       930.05,
+       -1360.9
+      ],
+      [
+       926.05,
+       -1369.78
+      ],
+      [
+       922.48,
+       -1378.85
+      ],
+      [
+       917.76,
+       -1387.43
+      ],
+      [
+       910.36,
+       -1396.93
+      ]
+     ],
+     "w": 2.1,
+     "label": "shoulder 2.2 m",
      "color": "#8a8f98"
     },
     {
      "pts": [
       [
-       -206.43,
-       -2596.01
+       931.51,
+       -1340.38
       ],
       [
-       -207.34,
-       -2605.44
+       927.86,
+       -1349.41
       ],
       [
-       -204.76,
-       -2614.34
+       923.94,
+       -1358.33
       ],
       [
-       -201.49,
-       -2623.63
+       919.94,
+       -1367.22
       ],
       [
-       -197.98,
-       -2632.83
+       916.15,
+       -1376.19
+      ],
+      [
+       912.11,
+       -1385.06
+      ],
+      [
+       907.05,
+       -1392.38
+      ]
+     ],
+     "w": 1.85,
+     "label": "shoulder 2.0 m",
+     "color": "#8a8f98"
+    },
+    {
+     "pts": [
+      [
+       934.55,
+       -1341.66
+      ],
+      [
+       930.78,
+       -1350.64
+      ],
+      [
+       926.94,
+       -1359.59
+      ],
+      [
+       922.94,
+       -1368.48
+      ],
+      [
+       918.23,
+       -1377.07
+      ],
+      [
+       914.82,
+       -1386.2
+      ],
+      [
+       908.74,
+       -1394.7
       ]
      ],
      "w": 4.35,
@@ -2331,82 +2814,51 @@
   },
   {
    "kind": "carriageway",
-   "id": "w591658753@-1121,-2602",
-   "x": -1120.8,
-   "y": -2601.99,
+   "id": "w705472489@4028,2330",
+   "x": 4027.82,
+   "y": 2329.81,
    "class": "lanes, shoulder",
-   "title": "lanes, shoulder: secondary",
-   "way": 591658753,
-   "edge": 40568,
-   "info": "OSM: secondary, one-way, lanes 2+0; TSK MK I; kerb to kerb 10.0 m. From the left of the edge's direction: lane → 3.8 m, lane → 3.8 m, shoulder 2.5 m. Tram: none. Read on the orthophoto: width off (the two lanes are drawn half a lane off the painted ones).",
+   "title": "lanes, shoulder: residential",
+   "way": 705472489,
+   "edge": 42283,
+   "info": "OSM: residential, one-way, no lanes tagged; TSK MK III; kerb to kerb 6.5 m. From the left of the edge's direction: shoulder 1.4 m, lane → 4.3 m. Tram: none.",
    "lines": [
     {
      "pts": [
       [
-       -1136.85,
-       -2591.38
+       4031.12,
+       2332.25
       ],
       [
-       -1125.43,
-       -2602.04
-      ],
-      [
-       -1125.54,
-       -2612.83
-      ],
-      [
-       -1125.13,
-       -2623.61
+       4025.89,
+       2326.19
       ]
      ],
-     "w": 2.33,
-     "label": "shoulder 2.5 m",
+     "w": 1.28,
+     "label": "shoulder 1.4 m",
      "color": "#8a8f98"
     },
     {
      "pts": [
       [
-       -1127.05,
-       -2591.28
+       4026.35,
+       2331.08
       ],
       [
-       -1118.57,
-       -2601.97
+       4019.26,
+       2323.55
       ],
       [
-       -1118.4,
-       -2612.75
+       4012.15,
+       2315.91
       ],
       [
-       -1118.19,
-       -2623.53
+       4005.05,
+       2308.26
       ]
      ],
-     "w": 3.6,
-     "label": "lane → 3.8 m",
-     "color": "#e8e8e8"
-    },
-    {
-     "pts": [
-      [
-       -1130.8,
-       -2591.32
-      ],
-      [
-       -1122.32,
-       -2602.01
-      ],
-      [
-       -1122.15,
-       -2612.79
-      ],
-      [
-       -1121.94,
-       -2623.57
-      ]
-     ],
-     "w": 3.6,
-     "label": "lane → 3.8 m",
+     "w": 4.1,
+     "label": "lane → 4.3 m",
      "color": "#e8e8e8"
     }
    ],
@@ -2421,78 +2873,75 @@
   },
   {
    "kind": "carriageway",
-   "id": "w7647517@-3764,1696",
-   "x": -3764.14,
-   "y": 1696.38,
-   "class": "lanes, shoulder",
-   "title": "lanes, shoulder: residential",
-   "way": 7647517,
-   "edge": 3888,
-   "info": "OSM: residential, one-way, no lanes tagged; TSK MK III; kerb to kerb 7.8 m. From the left of the edge's direction: shoulder 1.6 m, lane → 4.5 m, shoulder 1.6 m. Tram: none. Read on the orthophoto: parking wrong (angled parking stands where the shoulders are).",
+   "id": "w114750729@9430,1011",
+   "x": 9430.3,
+   "y": 1011.36,
+   "class": "lanes, tagged",
+   "title": "lanes, tagged: unclassified",
+   "way": 114750729,
+   "edge": 21425,
+   "info": "OSM: unclassified, two-way, lanes 1+1; kerb to kerb 5.8 m. From the left of the edge's direction: lane ← 2.9 m, lane → 2.8 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the lower kerb, inside the lane).",
    "lines": [
     {
      "pts": [
       [
-       -3763.91,
-       1695.35
+       9411.77,
+       1018.9
       ],
       [
-       -3783.42,
-       1691.04
+       9421.01,
+       1015.07
+      ],
+      [
+       9430.31,
+       1011.39
+      ],
+      [
+       9439.54,
+       1007.53
+      ],
+      [
+       9448.72,
+       1003.56
+      ],
+      [
+       9457.9,
+       999.62
       ]
      ],
-     "w": 1.48,
-     "label": "shoulder 1.6 m",
-     "color": "#8a8f98"
+     "w": 2.66,
+     "label": "lane → 2.8 m",
+     "color": "#e8e8e8"
     },
     {
      "pts": [
       [
-       -3765.27,
-       1701.32
+       9412.91,
+       1021.6
       ],
       [
-       -3784.61,
-       1696.28
+       9422.14,
+       1017.76
+      ],
+      [
+       9431.43,
+       1014.04
+      ],
+      [
+       9440.69,
+       1010.26
+      ],
+      [
+       9449.93,
+       1006.44
+      ],
+      [
+       9459.15,
+       1002.57
       ]
      ],
-     "w": 1.48,
-     "label": "shoulder 1.6 m",
-     "color": "#8a8f98"
-    },
-    {
-     "pts": [
-      [
-       -3734.9,
-       1702.94
-      ],
-      [
-       -3744.64,
-       1700.72
-      ],
-      [
-       -3754.38,
-       1698.51
-      ],
-      [
-       -3764.59,
-       1698.33
-      ],
-      [
-       -3773.87,
-       1694.12
-      ],
-      [
-       -3784.01,
-       1693.66
-      ],
-      [
-       -3793.36,
-       1689.71
-      ]
-     ],
-     "w": 4.35,
-     "label": "lane → 4.5 m",
+     "w": 2.79,
+     "label": "lane ← 2.9 m",
      "color": "#e8e8e8"
     }
    ],
@@ -2514,7 +2963,7 @@
    "title": "lanes, untagged: residential",
    "way": 133150826,
    "edge": 24156,
-   "info": "OSM: residential, two-way, no lanes tagged; TSK MK III; kerb to kerb 9.0 m. From the left of the edge's direction: lane ← 4.5 m, lane → 4.5 m. Tram: none. Read on the orthophoto: parking wrong (cars stand across the right lane's place, perpendicular; no source has them).",
+   "info": "OSM: residential, two-way, no lanes tagged; TSK MK III; kerb to kerb 9.0 m. From the left of the edge's direction: lane ← 4.2 m, lane → 4.5 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the right kerb the whole way, inside the right lane).",
    "lines": [
     {
      "pts": [
@@ -2535,12 +2984,12 @@
        3236.84
       ],
       [
-       596.88,
-       3226.26
+       597.09,
+       3226.24
       ],
       [
-       596.37,
-       3215.63
+       596.31,
+       3215.64
       ]
      ],
      "w": 4.35,
@@ -2558,24 +3007,24 @@
        3257.85
       ],
       [
-       603.27,
-       3247.12
+       603.14,
+       3247.13
       ],
       [
-       602.63,
-       3236.5
+       602.51,
+       3236.51
       ],
       [
-       601.62,
-       3225.92
+       601.73,
+       3225.91
       ],
       [
-       601.11,
-       3215.29
+       600.94,
+       3215.31
       ]
      ],
-     "w": 4.35,
-     "label": "lane ← 4.5 m",
+     "w": 4.1,
+     "label": "lane ← 4.2 m",
      "color": "#e8e8e8"
     }
    ],
@@ -2590,59 +3039,83 @@
   },
   {
    "kind": "carriageway",
-   "id": "w4709036@3852,-4518",
-   "x": 3852.5,
-   "y": -4517.74,
+   "id": "w22914370@-3307,-5450",
+   "x": -3306.83,
+   "y": -5449.9,
    "class": "lanes, untagged",
    "title": "lanes, untagged: residential",
-   "way": 4709036,
-   "edge": 2272,
-   "info": "OSM: residential, two-way, no lanes tagged; TSK MK III; kerb to kerb 5.2 m. From the left of the edge's direction: lane ← 2.6 m, lane → 2.6 m. Tram: none. Read on the orthophoto: parking wrong (cars stand along the north kerb; no source has them).",
+   "way": 22914370,
+   "edge": 8156,
+   "info": "OSM: residential, two-way, no lanes tagged; kerb to kerb 7.5 m. From the left of the edge's direction: lane ← 3.6 m, lane → 3.6 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the lower kerb the whole way, inside the lane).",
    "lines": [
     {
      "pts": [
       [
-       3852.32,
-       -4519.29
+       -3279.91,
+       -5463.17
       ],
       [
-       3862.07,
-       -4520.22
+       -3288.73,
+       -5458.46
       ],
       [
-       3871.79,
-       -4521.34
+       -3297.47,
+       -5453.59
       ],
       [
-       3881.55,
-       -4522.2
+       -3306.21,
+       -5448.73
+      ],
+      [
+       -3315.02,
+       -5443.99
+      ],
+      [
+       -3323.76,
+       -5439.13
+      ],
+      [
+       -3332.52,
+       -5434.3
       ]
      ],
-     "w": 2.48,
-     "label": "lane → 2.6 m",
+     "w": 3.48,
+     "label": "lane → 3.6 m",
      "color": "#e8e8e8"
     },
     {
      "pts": [
       [
-       3852.62,
-       -4516.68
+       -3281.55,
+       -5466.28
       ],
       [
-       3862.35,
-       -4517.74
+       -3290.37,
+       -5461.56
       ],
       [
-       3872.08,
-       -4518.85
+       -3299.14,
+       -5456.76
       ],
       [
-       3881.83,
-       -4519.72
+       -3307.91,
+       -5451.94
+      ],
+      [
+       -3316.65,
+       -5447.08
+      ],
+      [
+       -3325.44,
+       -5442.3
+      ],
+      [
+       -3334.17,
+       -5437.43
       ]
      ],
-     "w": 2.48,
-     "label": "lane ← 2.6 m",
+     "w": 3.48,
+     "label": "lane ← 3.6 m",
      "color": "#e8e8e8"
     }
    ],
@@ -2669,32 +3142,32 @@
     {
      "pts": [
       [
-       -2258.52,
-       -9271.64
+       -2258.58,
+       -9271.63
       ],
       [
-       -2258.12,
-       -9281.41
+       -2258.48,
+       -9281.52
       ],
       [
-       -2254.05,
-       -9290.4
+       -2253.69,
+       -9290.16
       ],
       [
        -2248.13,
        -9297.99
       ],
       [
-       -2243.89,
-       -9306.12
+       -2243.46,
+       -9305.96
       ],
       [
-       -2239.84,
-       -9314.86
+       -2239.96,
+       -9314.91
       ],
       [
-       -2236.56,
-       -9323.89
+       -2236.61,
+       -9323.91
       ]
      ],
      "w": 3.23,
@@ -2704,32 +3177,32 @@
     {
      "pts": [
       [
-       -2253.41,
-       -9272.03
+       -2253.88,
+       -9271.99
       ],
       [
-       -2253.44,
-       -9280.04
+       -2254.46,
+       -9280.34
       ],
       [
-       -2250.96,
-       -9288.27
+       -2250.74,
+       -9288.12
       ],
       [
        -2245.35,
        -9296.07
       ],
       [
-       -2240.6,
-       -9304.92
+       -2240.37,
+       -9304.83
       ],
       [
-       -2236.44,
-       -9313.62
+       -2236.67,
+       -9313.71
       ],
       [
-       -2233.16,
-       -9322.65
+       -2233.2,
+       -9322.67
       ]
      ],
      "w": 3.23,
@@ -2755,60 +3228,60 @@
    "title": "lanes, untagged: residential",
    "way": 68264471,
    "edge": 17803,
-   "info": "OSM: residential, two-way, no lanes tagged; TSK MK III; kerb to kerb 7.2 m. From the left of the edge's direction: lane ← 3.6 m, lane → 3.6 m. Tram: none. Read on the orthophoto: parking wrong (cars stand at both kerbs; no source has them).",
+   "info": "OSM: residential, two-way, no lanes tagged; TSK MK III; kerb to kerb 7.2 m. From the left of the edge's direction: lane ← 3.5 m, lane → 3.7 m. Tram: none. Read on the orthophoto: parking wrong (cars stand at both kerbs; no source has them).",
    "lines": [
     {
      "pts": [
       [
-       4921.64,
-       -3125.44
+       4921.86,
+       -3125.17
       ],
       [
-       4914.99,
-       -3119.18
+       4914.92,
+       -3119.26
       ],
       [
-       4908.03,
-       -3113.3
+       4908.0,
+       -3113.33
       ],
       [
-       4901.07,
-       -3107.42
+       4901.06,
+       -3107.43
       ],
       [
        4894.5,
        -3101.06
       ]
      ],
-     "w": 3.48,
-     "label": "lane → 3.6 m",
+     "w": 3.56,
+     "label": "lane → 3.7 m",
      "color": "#e8e8e8"
     },
     {
      "pts": [
       [
-       4918.74,
-       -3128.89
+       4919.14,
+       -3128.42
       ],
       [
-       4911.98,
-       -3122.77
+       4912.33,
+       -3122.35
       ],
       [
-       4905.7,
-       -3116.08
+       4905.67,
+       -3116.11
       ],
       [
-       4898.78,
-       -3110.15
+       4898.77,
+       -3110.16
       ],
       [
        4893.38,
        -3102.41
       ]
      ],
-     "w": 3.48,
-     "label": "lane ← 3.6 m",
+     "w": 3.39,
+     "label": "lane ← 3.5 m",
      "color": "#e8e8e8"
     }
    ],
@@ -3088,75 +3561,77 @@
   }
  ],
  "read": {
-  "w10157973@-216,-1067": {
-   "v": "right",
-   "sig": "parking0:-7.1:-5.0:0|parking0:-4.9:-2.5:2|drive1:-2.5:0.4:|drive1:0.4:3.4:|cycle1:3.4:4.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "parking, OSM area"
-  },
   "w1032671447@-3613,-5288": {
    "v": "right",
    "sig": "parking0:-8.6:-2.9:0|drive-1:-2.9:0.6:|drive1:0.6:4.1:",
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "parking, survey"
+   "class": "lanes, painted"
   },
   "w1033873908@6133,-4226": {
    "v": "parking wrong",
-   "note": "a yard with cars parked where the shoulders are",
-   "sig": "shoulder0:-7.1:-3.1:|drive-1:-3.1:1.4:|drive1:1.4:5.9:|shoulder0:5.9:9.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, shoulder"
+   "sig": "shoulder0:-7.1:-3.2:|drive-1:-3.2:1.2:|drive1:1.2:5.8:|shoulder0:5.8:9.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "angled parking both sides, where the shoulders are"
   },
   "w1050179422@-1602,3312": {
    "v": "parking wrong",
-   "note": "the lanes lie on parked cars",
-   "sig": "parking0:-20.1:-11.3:0|drive-1:-11.3:-8.3:|drive1:-8.3:-5.3:|parking0:-5.3:3.5:0",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "car park"
+   "sig": "parking0:-20.1:-8.4:0|drive-1:-8.4:-5.4:|drive1:-5.4:-2.4:|parking0:-2.4:3.5:0",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "car park",
+   "note": "the parking strip lies over the empty aisle along the building and the lanes over the first row of parked cars (the station is 2.4 to 8.4 m from OSM's line); no longer over each other"
   },
   "w1085162231@2623,1173": {
    "v": "right",
-   "sig": "cycle-1:-4.4:-2.9:|drive-1:-2.9:0.5:|drive1:0.5:3.9:|cycle1:3.9:5.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, tagged"
+   "sig": "cycle-1:-4.4:-3.0:|drive-1:-3.0:-0.4:|drive1:-0.4:2.5:|shoulder0:2.5:3.9:|cycle1:3.9:5.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, painted"
   },
-  "w109084457@-1746,-1503": {
+  "w1085270992@4309,1409": {
    "v": "right",
-   "sig": "tram0:-3.6:-1.8:|drive1:-1.8:2.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "tram reserved"
+   "sig": "drive-1:-4.6:-0.6:|drive1:-0.6:3.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, untagged"
+  },
+  "w1094576468@6344,-1952": {
+   "v": "right",
+   "sig": "drive1:-4.3:-0.6:|drive1:-0.6:3.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram bed"
   },
   "w1110565758@4339,2391": {
    "v": "parking wrong",
-   "note": "cars stand at both kerbs, the survey has one bay",
-   "sig": "parking0:-5.1:-2.9:0|drive-1:-2.9:-0.0:|drive1:-0.0:2.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "parking, survey"
+   "sig": "parking0:-5.1:-2.9:0|drive-1:-2.9:0.0:|drive1:0.0:2.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, survey",
+   "note": "cars park along the left kerb the whole way, inside the left lane"
   },
-  "w1111613848@6905,-2053": {
-   "v": "right",
-   "sig": "drive1:-3.8:-0.8:|drive1:-0.8:2.1:|cycle1:2.1:3.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "tram bed"
+  "w1111613841@7714,-2399": {
+   "v": "width off",
+   "sig": "drive1:-3.6:-1.4:|drive1:-1.4:0.8:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram bed",
+   "note": "two lanes of 2.2 m where the road is about 6.5 m: a side street's mouth narrows the reading"
   },
   "w1126932038@-5507,-77": {
    "v": "unsure",
-   "note": "a loop's yard, not a street",
-   "sig": "shoulder0:-16.8:-8.1:|drive1:-8.1:-3.6:|shoulder0:-3.6:5.2:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "tram bed"
+   "sig": "shoulder0:-16.8:-1.7:|drive1:-1.7:2.8:|shoulder0:2.8:5.2:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram bed",
+   "note": "a wide paved area with painted bays"
   },
   "w114446211@3655,-4686": {
    "v": "right",
-   "sig": "drive-1:-3.1:-0.2:|drive1:-0.2:2.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "drive-1:-3.1:-0.2:|drive1:-0.2:2.5:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "car park"
   },
   "w114750729@9430,1011": {
-   "v": "right",
-   "sig": "drive-1:-4.4:-1.5:|drive1:-1.5:1.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, tagged"
+   "v": "parking wrong",
+   "sig": "drive-1:-4.4:-1.4:|drive1:-1.4:1.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, tagged",
+   "note": "cars park along the lower kerb, inside the lane"
   },
   "w1151918989@-1579,-6184": {
    "v": "right",
@@ -3165,10 +3640,23 @@
    "class": "OSM's line"
   },
   "w1154080167@3712,-1550": {
+   "v": "unsure",
+   "sig": "drive1:-3.6:-0.4:|drive1:-0.4:3.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, painted",
+   "note": "in shade"
+  },
+  "w115784200@-582,667": {
    "v": "right",
-   "sig": "drive1:-3.6:-0.2:|drive1:-0.2:3.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, tagged"
+   "sig": "drive-1:-6.1:-3.4:|tram0:-3.4:3.1:|drive1:3.2:5.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram reserved"
+  },
+  "w11736076@-8287,-1539": {
+   "v": "right",
+   "sig": "drive1:-4.4:-1.1:|drive1:-1.1:1.9:|shoulder0:1.9:3.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, painted"
   },
   "w118204367@-1041,-4502": {
    "v": "unsure",
@@ -3176,12 +3664,6 @@
    "sig": "drive-1:-3.6:-1.2:|drive1:-1.2:1.1:",
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "lanes, do not fit"
-  },
-  "w118324028@1495,-2583": {
-   "v": "right",
-   "sig": "tram0:-6.0:-2.5:|drive1:-2.5:1.5:|cycle1:1.5:3.0:|parking0:3.0:5.1:1",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "tram reserved"
   },
   "w118652062@804,1175": {
    "v": "unsure",
@@ -3192,9 +3674,9 @@
   },
   "w121243387@1226,405": {
    "v": "right",
-   "sig": "drive1:-3.6:0.5:|drive1:0.5:4.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, tagged"
+   "sig": "drive1:-3.6:-0.0:|drive1:-0.0:4.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, painted"
   },
   "w1213090298@-1640,1546": {
    "v": "right",
@@ -3203,10 +3685,9 @@
    "class": "parking, OSM area"
   },
   "w1214722600@-395,1251": {
-   "v": "unsure",
-   "note": "an empty paved lot with cones",
-   "sig": "parking0:-9.6:-2.6:0|drive-1:-2.6:0.4:|drive1:0.4:3.4:|parking0:3.4:10.4:0",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "v": "right",
+   "sig": "parking0:-9.6:-2.7:0|drive-1:-2.7:0.3:|drive1:0.3:3.3:|parking0:3.3:10.4:0",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "car park"
   },
   "w1219514001@-7068,1300": {
@@ -3217,10 +3698,10 @@
   },
   "w1230844747@-8295,-1217": {
    "v": "unsure",
-   "note": "a yard, not a street",
-   "sig": "shoulder0:-2.1:4.5:|drive-1:4.5:9.0:|drive1:9.0:13.5:|shoulder0:13.5:20.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, shoulder"
+   "sig": "drive-1:-2.1:0.2:|drive1:0.2:2.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, do not fit",
+   "note": "in shade"
   },
   "w1257866530@2287,1473": {
    "v": "unsure",
@@ -3238,9 +3719,21 @@
   },
   "w130071879@6973,1644": {
    "v": "right",
-   "sig": "drive1:-3.4:0.5:|drive1:0.5:4.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "drive1:-2.9:0.2:|drive1:0.2:3.2:|shoulder0:3.2:4.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "tram bed"
+  },
+  "w130071879@6983,1643": {
+   "v": "right",
+   "sig": "drive1:-2.9:0.1:|drive1:0.1:2.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram bed"
+  },
+  "w1308599501@8017,846": {
+   "v": "right",
+   "sig": "drive1:-6.1:-3.8:|drive1:-3.8:-1.5:|drive1:-1.5:0.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, do not fit"
   },
   "w1312555460@137,-2527": {
    "v": "right",
@@ -3256,35 +3749,42 @@
   },
   "w1318816837@1554,390": {
    "v": "unsure",
-   "note": "a street's end; a strip 1.1 m deep",
-   "sig": "parking0:-3.4:-2.2:2|shoulder0:-2.2:-1.6:|drive1:-1.6:2.9:|shoulder0:2.9:3.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "parking, OSM area"
+   "sig": "parking0:-3.4:-2.2:2|drive1:-1.5:1.9:|shoulder0:1.9:3.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, OSM area",
+   "note": "in shade at a junction"
   },
   "w133150826@599,3247": {
    "v": "parking wrong",
-   "note": "cars stand across the right lane's place, perpendicular; no source has them",
-   "sig": "drive-1:-6.1:-1.6:|drive1:-1.6:2.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, untagged"
+   "sig": "drive-1:-5.9:-1.6:|drive1:-1.6:2.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, untagged",
+   "note": "cars park along the right kerb the whole way, inside the right lane"
+  },
+  "w1333792263@-6427,-356": {
+   "v": "unsure",
+   "sig": "drive1:-3.6:0.1:|shoulder0:0.1:5.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram bed",
+   "note": "outlines of a junction's edges over each other"
   },
   "w1338953334@6998,813": {
    "v": "right",
-   "sig": "drive1:-4.5:-0.8:|drive1:-0.8:3.0:|shoulder0:3.0:5.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "drive1:-4.5:-0.7:|drive1:-0.7:3.1:|shoulder0:3.1:5.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "tram bed"
   },
   "w1338953341@7225,836": {
    "v": "width off",
-   "note": "at a junction: the painted lanes are narrower than the 3.8 m given",
-   "sig": "tram0:-8.7:-5.2:|drive1:-5.2:-1.5:|drive1:-1.5:2.3:|shoulder0:2.3:3.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "tram reserved"
+   "sig": "tram0:-8.7:-5.2:|shoulder0:-5.2:-4.1:|drive1:-4.1:-0.2:|drive1:-0.2:3.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram reserved",
+   "note": "at a junction's mouth: the painted lanes are narrower than the 3.9 m given"
   },
   "w134997533@5153,-3080": {
    "v": "right",
-   "sig": "drive1:-2.6:1.0:|parking0:1.0:2.9:1",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "drive1:-2.6:0.9:|parking0:0.9:2.9:1",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "parking, TSK"
   },
   "w135029256@6996,-4860": {
@@ -3294,23 +3794,23 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), the lanes outlined in magenta, 2026-12-11, after the maintainer's \"unsure\"",
    "class": "lanes, do not fit"
   },
-  "w1356081437@7551,1558": {
+  "w135029257@6695,-4328": {
    "v": "right",
-   "sig": "drive1:-3.0:0.4:|drive1:0.4:3.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "tram bed"
+   "sig": "drive-1:-3.1:0.7:|drive1:0.7:4.6:|parking0:4.6:9.6:2",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, OSM area"
+  },
+  "w1353652663@-1278,-3124": {
+   "v": "right",
+   "sig": "tram0:-4.8:-1.5:|drive1:-1.5:1.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram reserved"
   },
   "w135636663@-5843,650": {
    "v": "right",
-   "sig": "drive1:-4.9:-0.4:|parking0:-0.4:1.6:3",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "drive1:-4.5:-0.3:|parking0:-0.3:1.6:3",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "parking, OSM tag"
-  },
-  "w135704733@636,849": {
-   "v": "right",
-   "sig": "tram0:-4.5:-1.1:|drive1:-1.1:2.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "tram reserved"
   },
   "w1361416301@-4961,-5571": {
    "v": "right",
@@ -3326,21 +3826,21 @@
   },
   "w1375712140@7719,812": {
    "v": "lane count wrong",
-   "note": "three lanes with arrows and a cycle lane are painted here, before the junction; the rule has two lanes and a shoulder (OSM: lanes 2, no cycle lane)",
-   "sig": "drive1:-4.0:-0.3:|drive1:-0.3:3.5:|shoulder0:3.5:6.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), the lanes outlined in magenta, 2026-12-11, after the maintainer's \"unsure\"",
-   "class": "tram bed"
+   "sig": "drive1:-4.0:-1.0:|drive1:-1.0:2.1:|shoulder0:2.1:6.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram bed",
+   "note": "three lanes painted, each with its arrows; the third is a shoulder of 4.3 m"
   },
   "w13766878@2138,1289": {
    "v": "right",
-   "sig": "parking0:-6.1:-1.9:1|drive1:-1.9:1.3:|parking0:1.3:5.9:1",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "parking0:-6.1:-1.8:1|drive1:-1.8:1.4:|parking0:1.4:5.9:1",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "parking, TSK"
   },
   "w13867943@5609,1742": {
    "v": "right",
-   "sig": "parking0:-7.4:-2.6:0|drive-1:-2.6:0.7:|drive1:0.7:4.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "parking0:-7.4:-2.7:0|drive-1:-2.7:0.7:|drive1:0.7:4.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "parking, survey"
   },
   "w1416972692@3708,922": {
@@ -3364,8 +3864,8 @@
   },
   "w1495843457@-1698,-4452": {
    "v": "right",
-   "sig": "drive0:-2.6:0.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "drive0:-2.6:0.8:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "lanes, one both ways"
   },
   "w1518176814@4059,1313": {
@@ -3377,15 +3877,15 @@
   },
   "w1545678851@-494,-262": {
    "v": "unsure",
-   "note": "shadow",
-   "sig": "drive1:-3.4:1.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, untagged"
+   "sig": "shoulder0:-3.4:-2.3:|drive1:-2.3:1.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "in shade"
   },
   "w1557436084@653,1567": {
    "v": "right",
-   "sig": "parking0:-6.6:-2.5:1|drive1:-2.5:1.3:|parking0:1.3:3.6:1",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "parking0:-6.6:-2.6:1|drive1:-2.6:1.3:|parking0:1.3:3.6:1",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "parking, TSK"
   },
   "w156262940@2591,-1642": {
@@ -3397,9 +3897,15 @@
   },
   "w1571175978@-3380,-1430": {
    "v": "right",
-   "sig": "tram0:-9.6:-3.0:|drive1:-3.0:-0.3:|drive1:-0.3:2.4:|cycle1:2.4:3.9:|parking0:3.9:6.6:1",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "tram0:-9.6:-3.0:|drive1:-3.0:0.5:|drive1:0.5:3.1:|parking0:3.9:6.6:1",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "tram reserved"
+  },
+  "w15805657@8196,1153": {
+   "v": "right",
+   "sig": "drive1:-2.4:0.8:|parking0:0.8:2.6:0",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, survey"
   },
   "w15805658@8384,1270": {
    "v": "right",
@@ -3407,11 +3913,18 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "parking, OSM tag"
   },
-  "w16238255@6116,1953": {
+  "w15805671@7252,991": {
    "v": "right",
-   "sig": "shoulder0:-2.9:-1.9:|drive1:-1.9:2.6:|shoulder0:2.6:3.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, shoulder"
+   "sig": "drive-1:-3.6:-0.5:|drive1:-0.5:2.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, tagged"
+  },
+  "w16238255@6116,1953": {
+   "v": "unsure",
+   "sig": "drive1:-2.0:2.6:|shoulder0:2.6:3.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "in shade at a junction"
   },
   "w163414103@-2079,-8298": {
    "v": "right",
@@ -3421,16 +3934,16 @@
   },
   "w167451695@-8102,-1560": {
    "v": "right",
-   "sig": "drive1:-3.6:-1.0:|drive1:-1.0:1.6:|parking0:1.6:4.1:2",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "drive1:-3.5:-1.0:|drive1:-1.0:1.6:|parking0:1.6:4.1:2",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "parking, OSM area"
   },
   "w169496931@1115,-214": {
    "v": "unsure",
-   "note": "a junction's link in a queue",
-   "sig": "drive1:-3.6:0.1:|shoulder0:0.1:2.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, shoulder"
+   "sig": "shoulder0:-3.6:-1.6:|drive1:-1.6:2.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "a queue of two rows at a junction's approach"
   },
   "w172383159@-1979,1019": {
    "v": "right",
@@ -3445,18 +3958,11 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "lanes, do not fit"
   },
-  "w180258435@1549,380": {
-   "v": "width off",
-   "note": "the lane is drawn on a railway's ballast beside the street",
-   "sig": "parking0:-4.4:-2.3:2|shoulder0:-2.3:5.1:|drive1:5.1:9.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "parking, OSM area"
-  },
-  "w182100629@-160,1314": {
+  "w179858562@1475,2777": {
    "v": "right",
-   "sig": "drive1:-5.4:-2.3:|drive1:-2.3:0.8:|drive1:0.8:3.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "tram bed"
+   "sig": "drive1:-4.6:-1.1:|drive1:-1.1:3.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, painted"
   },
   "w183702962@2730,610": {
    "v": "right",
@@ -3464,48 +3970,64 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "lanes, untagged"
   },
+  "w187308634@2444,701": {
+   "v": "unsure",
+   "sig": "drive-1:-3.1:-1.0:|drive1:-1.0:3.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, do not fit",
+   "note": "in shade"
+  },
   "w208413294@3133,-3875": {
-   "v": "right",
-   "sig": "drive-1:-3.4:0.0:|drive1:0.0:3.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, untagged"
+   "v": "unsure",
+   "sig": "drive-1:-3.4:-0.4:|drive1:-0.4:3.0:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, untagged",
+   "note": "in shade"
   },
   "w216542877@5080,1205": {
    "v": "unsure",
-   "note": "shadow",
-   "sig": "shoulder0:-5.6:-3.9:|drive1:-3.9:0.6:|shoulder0:0.6:2.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, shoulder"
+   "sig": "shoulder0:-5.6:-2.9:|drive1:-2.9:1.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "in shade"
   },
   "w217476447@459,-1591": {
-   "v": "right",
-   "sig": "drive1:-5.1:-1.8:|drive1:-1.8:1.5:|drive1:1.5:4.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, tagged"
+   "v": "unsure",
+   "sig": "drive1:-5.1:-1.6:|drive1:-1.6:1.6:|drive1:1.6:4.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, painted",
+   "note": "in shade"
   },
-  "w219625317@7874,-2819": {
-   "v": "width off",
-   "note": "the road in the picture is on another level than the one divided",
-   "sig": "drive1:-3.6:-1.6:|drive1:-1.6:0.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, do not fit"
+  "w21979122@2092,-537": {
+   "v": "unsure",
+   "sig": "shoulder0:-3.9:-1.5:|drive1:-1.5:1.5:|shoulder0:1.5:3.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "in shade"
   },
   "w224614073@-2021,-6781": {
    "v": "right",
-   "sig": "drive0:-3.4:1.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "drive0:-3.0:1.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "lanes, one both ways"
+  },
+  "w224770228@5594,-3001": {
+   "v": "unsure",
+   "sig": "parking0:-13.4:-7.6:2|drive1:-7.1:-2.6:|shoulder0:-2.6:3.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, OSM area",
+   "note": "a car park's corner"
   },
   "w22821769@8137,-4924": {
    "v": "right",
-   "sig": "drive-1:-3.6:-0.9:|drive1:-0.9:1.9:|parking0:1.9:3.9:3",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "drive-1:-3.6:-1.0:|drive1:-1.0:1.8:|parking0:1.8:3.9:3",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "parking, OSM tag"
   },
   "w22821769@8197,-4918": {
    "v": "right",
-   "sig": "drive-1:-4.1:-1.4:|drive1:-1.4:1.4:|parking0:1.4:3.4:3",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "drive-1:-3.9:-1.1:|drive1:-1.1:1.6:|parking0:1.6:3.4:3",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "parking, OSM tag"
   },
   "w22823707@2121,-4344": {
@@ -3520,10 +4042,17 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "OSM's line"
   },
+  "w22914370@-3307,-5450": {
+   "v": "parking wrong",
+   "sig": "drive-1:-4.1:-0.5:|drive1:-0.5:3.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, untagged",
+   "note": "cars park along the lower kerb the whole way, inside the lane"
+  },
   "w232577121@2399,-1418": {
    "v": "right",
-   "sig": "drive1:-1.9:1.6:|parking0:1.6:3.6:3",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "drive1:-1.6:2.0:|parking0:2.0:3.6:3",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "parking, OSM tag"
   },
   "w242546014@1642,2073": {
@@ -3535,8 +4064,8 @@
   },
   "w24472072@-593,-1631": {
    "v": "right",
-   "sig": "parking0:-7.9:-2.9:2|drive-1:-2.9:-0.3:|drive1:-0.3:2.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "parking0:-7.9:-3.3:2|drive-1:-3.3:-0.2:|drive1:-0.2:2.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "parking, OSM area"
   },
   "w250502165@1018,-2715": {
@@ -3545,18 +4074,25 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "tram shared"
   },
-  "w259136055@-208,-2605": {
-   "v": "parking wrong",
-   "note": "cars stand along the right kerb, in the shoulder's place",
-   "sig": "shoulder0:-4.9:-3.4:|drive1:-3.4:1.1:|shoulder0:1.1:2.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, shoulder"
-  },
-  "w261598959@4163,-1684": {
+  "w25456046@-2199,-5363": {
    "v": "right",
-   "sig": "drive1:-3.3:-0.6:|drive1:-0.6:2.1:|cycle1:2.1:3.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "tram bed"
+   "sig": "drive-1:-4.1:-0.1:|drive1:-0.1:3.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, tagged"
+  },
+  "w258630904@-8424,-1371": {
+   "v": "unsure",
+   "sig": "drive1:-4.2:-0.2:|parking0:0.8:3.1:2",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, OSM area",
+   "note": "a car stands across the lane"
+  },
+  "w259136055@-208,-2605": {
+   "v": "unsure",
+   "sig": "shoulder0:-4.9:-3.6:|drive1:-3.6:0.9:|shoulder0:0.9:2.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "under trees"
   },
   "w261871318@3246,-4307": {
    "v": "right",
@@ -3565,10 +4101,11 @@
    "class": "tram shared"
   },
   "w262819370@3910,-2385": {
-   "v": "right",
-   "sig": "tram0:-4.9:-1.6:|drive1:-1.6:2.1:|cycle1:2.1:3.6:|shoulder0:3.6:6.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "tram reserved"
+   "v": "unsure",
+   "sig": "tram0:-4.9:-1.6:|drive1:-1.6:1.5:|cycle1:1.5:3.6:|shoulder0:3.6:6.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram reserved",
+   "note": "the kerb side in shade"
   },
   "w266148559@3780,-2572": {
    "v": "right",
@@ -3578,8 +4115,8 @@
   },
   "w266148559@3839,-2561": {
    "v": "right",
-   "sig": "parking0:-8.4:-3.9:3|drive-1:-3.9:-0.9:|drive1:-0.9:2.1:|parking0:2.1:6.6:3",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "parking0:-8.4:-5.1:3|drive-1:-5.1:-2.1:|drive1:-2.1:0.9:|parking0:0.9:6.6:3",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "car park"
   },
   "w26653383@381,3228": {
@@ -3609,15 +4146,22 @@
   },
   "w27117646@-6431,-264": {
    "v": "unsure",
-   "note": "shadow",
-   "sig": "drive-1:-2.6:0.9:|drive1:0.9:4.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, untagged"
+   "sig": "drive-1:-2.6:0.5:|drive1:0.5:4.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, untagged",
+   "note": "in shade"
+  },
+  "w27131023@1154,954": {
+   "v": "unsure",
+   "sig": "shoulder0:-4.0:-2.6:|drive1:-2.6:0.4:|shoulder0:1.2:5.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "a cycle box and a red lane: which strip is the cycle lane"
   },
   "w27301895@-1068,-71": {
    "v": "right",
-   "sig": "drive0:-2.4:1.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "drive0:-2.4:1.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "lanes, one both ways"
   },
   "w27302455@-928,125": {
@@ -3628,21 +4172,23 @@
    "class": "lanes, do not fit"
   },
   "w27337044@-1306,-840": {
-   "v": "right",
-   "sig": "shoulder0:-6.1:-4.3:|drive1:-4.3:0.2:|shoulder0:0.2:2.1:|parking0:2.1:4.4:2",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "parking, OSM area"
+   "v": "unsure",
+   "sig": "shoulder0:-6.1:-2.5:|drive1:-2.5:1.7:|parking0:2.1:4.4:2",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, OSM area",
+   "note": "in shade"
   },
-  "w27609112@3695,-4845": {
-   "v": "right",
-   "sig": "shoulder0:-4.6:-3.0:|drive1:-3.0:0.8:|drive1:0.8:4.5:|shoulder0:4.5:6.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, shoulder"
+  "w27375394@421,-1143": {
+   "v": "parking wrong",
+   "sig": "drive1:-5.9:-3.5:|drive1:-3.5:-1.1:|drive1:-1.1:1.3:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, do not fit",
+   "note": "cars park along the left kerb: the leftmost lane of 2.4 m is their strip"
   },
   "w27993878@8199,1252": {
    "v": "right",
-   "sig": "drive1:-2.9:0.3:|parking0:0.3:2.1:0",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "drive1:-2.6:0.3:|parking0:0.3:2.1:0",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "parking, survey"
   },
   "w28158815@-1143,1046": {
@@ -3660,8 +4206,8 @@
   },
   "w30030158@-3055,1197": {
    "v": "right",
-   "sig": "shoulder0:-2.9:-2.1:|drive1:-2.1:2.4:|shoulder0:2.4:3.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "shoulder0:-2.9:-1.8:|drive1:-1.8:2.5:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "lanes, shoulder"
   },
   "w30055824@-6200,-342": {
@@ -3670,6 +4216,12 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "parking, OSM area"
   },
+  "w30091392@-1674,2080": {
+   "v": "right",
+   "sig": "drive1:-4.1:0.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, tagged"
+  },
   "w306741885@485,-903": {
    "v": "right",
    "sig": "drive-1:-1.6:1.0:|drive1:1.0:3.6:|parking0:3.6:7.6:3",
@@ -3677,17 +4229,18 @@
    "class": "parking, OSM tag"
   },
   "w30920349@-8305,-1123": {
-   "v": "right",
-   "sig": "drive-1:-3.9:-0.8:|drive1:-0.8:2.2:|parking0:2.2:7.9:2",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "parking, OSM area"
+   "v": "parking wrong",
+   "sig": "drive-1:-3.6:-0.6:|drive1:-0.6:2.4:|parking0:2.4:7.9:2",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, OSM area",
+   "note": "cars park along the left kerb, in the left lane"
   },
   "w309596830@4099,4024": {
-   "v": "parking wrong",
-   "note": "the strip lies on the driving aisle; the stalls are marked beyond the kerb",
-   "sig": "parking0:-3.4:1.6:3|drive0:1.6:4.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "parking, OSM tag"
+   "v": "unsure",
+   "sig": "parking0:-3.4:1.4:3|drive0:1.4:4.0:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, OSM tag",
+   "note": "the strip lies on a car park's aisle and crossing"
   },
   "w31199423@-1853,-4800": {
    "v": "unsure",
@@ -3695,6 +4248,26 @@
    "sig": "shoulder0:-2.9:2.7:|drive-1:2.7:6.7:|tram0:6.7:13.1:|drive1:10.1:13.1:1",
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "tram shared"
+  },
+  "w31357859@-7212,1617": {
+   "v": "right",
+   "sig": "drive1:-3.9:-0.4:|drive1:-0.4:3.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, painted"
+  },
+  "w31705993@3285,-2452": {
+   "v": "unsure",
+   "sig": "shoulder0:-2.9:-1.1:|drive1:-1.1:2.5:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "at a junction"
+  },
+  "w320426742@-8466,-1219": {
+   "v": "parking wrong",
+   "sig": "parking0:-7.1:-4.2:2|drive1:-4.2:0.3:|shoulder0:0.3:3.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, OSM area",
+   "note": "cars park along the right kerb, in the shoulder"
   },
   "w32071431@5949,-3602": {
    "v": "unsure",
@@ -3716,10 +4289,11 @@
    "class": "OSM's line"
   },
   "w32843663@-3042,-397": {
-   "v": "right",
-   "sig": "parking0:-3.6:-1.6:3|drive-1:-1.6:0.9:|drive1:0.9:3.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "parking, OSM tag"
+   "v": "parking wrong",
+   "sig": "parking0:-3.6:-2.3:3|drive-1:-2.3:0.5:|drive1:0.5:3.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, OSM tag",
+   "note": "cars park along the right kerb, inside the right lane; the 1.3 m strip on the left has none"
   },
   "w32941228@-2445,-1388": {
    "v": "unsure",
@@ -3729,18 +4303,10 @@
    "class": "tram reserved"
   },
   "w332111768@1638,-2427": {
-   "v": "unsure",
-   "note": "a driveway's mouth on a wide paved yard",
-   "sig": "drive0:-20.1:-15.6:|shoulder0:-15.6:2.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "v": "right",
+   "sig": "drive0:-1.8:2.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "lanes, one both ways"
-  },
-  "w33757819@1373,114": {
-   "v": "unsure",
-   "note": "shadow and roadworks",
-   "sig": "parking0:-8.9:-6.9:3|cycle-1:-6.9:-5.4:|drive-1:-5.4:-1.9:|drive-1:-1.9:1.6:|drive1:1.6:5.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "parking, OSM tag"
   },
   "w342074989@-5062,1033": {
    "v": "right",
@@ -3754,24 +4320,30 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "tram shared"
   },
-  "w345621878@280,-1372": {
-   "v": "unsure",
-   "note": "shadow",
-   "sig": "tram0:-4.8:-3.0:|drive1:-3.0:0.2:|drive1:0.2:3.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "tram reserved"
+  "w345306198@4729,1364": {
+   "v": "lane count wrong",
+   "sig": "drive1:-2.5:0.8:|shoulder0:0.8:2.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram bed",
+   "note": "two arrows side by side: the shoulder of 2.1 m is a lane"
+  },
+  "w345306198@5068,1494": {
+   "v": "right",
+   "sig": "drive1:-2.1:1.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, tagged"
   },
   "w34992643@3048,1318": {
-   "v": "right",
-   "sig": "drive-1:-4.6:0.1:|drive1:0.1:4.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, untagged"
+   "v": "unsure",
+   "sig": "drive-1:-4.5:0.1:|drive1:0.1:4.7:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, untagged",
+   "note": "under trees"
   },
   "w381188894@3173,3445": {
-   "v": "parking wrong",
-   "note": "the survey's area is a driveway's mouth",
-   "sig": "drive1:-1.9:3.5:|parking0:3.5:6.6:0",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "v": "right",
+   "sig": "shoulder0:-1.9:0.6:|drive1:0.6:4.2:|parking0:4.2:6.6:0",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "parking, survey"
   },
   "w384164081@-2026,-1406": {
@@ -3782,10 +4354,17 @@
   },
   "w386304550@-2109,-1391": {
    "v": "unsure",
-   "note": "shadow",
-   "sig": "tram0:-7.1:-1.3:|drive1:-1.3:1.6:|drive1:1.6:4.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "tram reserved"
+   "sig": "tram0:-7.1:-1.3:|drive1:-1.3:1.8:|drive1:1.8:4.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, painted",
+   "note": "in shade"
+  },
+  "w39540639@2666,-2635": {
+   "v": "unsure",
+   "sig": "parking0:-3.9:-2.7:0|drive1:-2.7:2.0:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, survey",
+   "note": "in shade"
   },
   "w39744649@-2528,-8028": {
    "v": "right",
@@ -3794,10 +4373,9 @@
    "class": "parking, survey"
   },
   "w39773375@3115,4290": {
-   "v": "parking wrong",
-   "note": "cars stand along both kerbs; TSK has one side's",
-   "sig": "parking0:-4.4:-2.1:1|drive0:-2.1:2.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "v": "right",
+   "sig": "parking0:-4.4:-1.6:1|drive0:-1.6:1.5:|shoulder0:1.5:2.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "parking, TSK"
   },
   "w407543481@4961,-3038": {
@@ -3806,10 +4384,10 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "lanes, one both ways"
   },
-  "w408823903@-6130,1533": {
+  "w4086031@-6495,-1303": {
    "v": "right",
-   "sig": "drive1:-3.5:0.2:|drive1:0.2:3.9:|drive1:3.9:7.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "shoulder0:-3.5:-1.9:|drive1:-1.9:1.9:|shoulder0:1.9:3.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "tram bed"
   },
   "w4335543@-6609,-293": {
@@ -3820,9 +4398,16 @@
   },
   "w433977993@-780,649": {
    "v": "right",
-   "sig": "tram0:-6.5:-3.0:|drive1:-3.0:-0.3:|drive1:-0.3:2.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "tram0:-6.5:-3.0:|drive1:-2.9:-0.3:|drive1:-0.3:2.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "tram reserved"
+  },
+  "w43916321@3809,-10": {
+   "v": "unsure",
+   "sig": "shoulder0:-3.9:-2.0:|drive-1:-2.0:2.5:|drive1:2.5:7.0:|shoulder0:7.0:8.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "in shade"
   },
   "w439668418@-3424,241": {
    "v": "right",
@@ -3845,35 +4430,56 @@
    "class": "parking, TSK"
   },
   "w450561108@2645,3492": {
+   "v": "unsure",
+   "sig": "drive0:-1.4:3.6:|parking0:3.6:5.9:0",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, survey",
+   "note": "no car to show the strip"
+  },
+  "w45181247@3026,-1706": {
    "v": "right",
-   "sig": "drive0:-1.6:3.6:|parking0:3.6:5.9:0",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "parking, survey"
+   "sig": "drive-1:-4.9:-1.5:|drive1:-1.5:1.7:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, tagged"
   },
   "w460899216@777,-2198": {
-   "v": "parking wrong",
-   "note": "an irregular car park: a lane 1 m wide, a strip 13.8 m deep",
-   "sig": "drive-1:-20.1:-19.1:|parking0:-19.1:-5.2:1|drive1:-5.2:-2.2:|parking0:-2.2:2.2:0|parking0:2.2:6.4:1",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "v": "right",
+   "sig": "parking0:-15.9:-3.8:1|drive-1:-3.8:-0.9:|drive1:-0.9:2.2:|parking0:2.2:6.4:1",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "car park"
+  },
+  "w4638041@-1572,-1211": {
+   "v": "unsure",
+   "sig": "drive1:-2.4:1.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, tagged",
+   "note": "the lane lies over the pavement beside the parked cars"
   },
   "w4641277@-146,-1026": {
    "v": "right",
-   "sig": "drive1:-2.9:2.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "drive1:-2.2:2.2:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "lanes, tagged"
   },
+  "w4641621@921,-1368": {
+   "v": "parking wrong",
+   "sig": "shoulder0:-6.9:-4.6:|drive1:-4.6:-0.1:|shoulder0:-0.1:1.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "angled parking along the right kerb, where the shoulder is"
+  },
   "w4643637@2155,-1683": {
-   "v": "right",
-   "sig": "drive-1:-2.1:1.4:|drive1:1.4:4.9:|parking0:4.9:7.4:0",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "parking, survey"
+   "v": "unsure",
+   "sig": "drive-1:-2.1:1.4:|drive1:1.4:5.0:|parking0:5.0:7.4:0",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, survey",
+   "note": "in shade; parked cars on the cobbles of the right lane"
   },
   "w4647518@-1710,-9245": {
    "v": "right",
    "sig": "drive1:-4.1:-0.6:|drive1:-0.6:2.9:|parking0:2.9:5.1:2",
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "parking, OSM area"
+   "class": "lanes, painted"
   },
   "w464921454@-1149,-1515": {
    "v": "right",
@@ -3888,18 +4494,25 @@
    "class": "lanes, tagged"
   },
   "w4704597@4613,-2680": {
-   "v": "parking wrong",
-   "note": "cars stand along the right kerb; no strip at this station",
-   "sig": "shoulder0:-1.9:-0.4:|drive0:-0.4:4.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, one both ways"
+   "v": "unsure",
+   "sig": "shoulder0:-1.9:-0.1:|drive0:-0.1:3.0:|shoulder0:3.0:4.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, one both ways",
+   "note": "parked cars at the right kerb next to the station"
   },
   "w4709036@3852,-4518": {
-   "v": "parking wrong",
-   "note": "cars stand along the north kerb; no source has them",
-   "sig": "drive-1:-2.4:0.2:|drive1:0.2:2.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, untagged"
+   "v": "unsure",
+   "sig": "drive-1:-2.4:0.1:|drive1:0.1:2.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, untagged",
+   "note": "the station on a garage drive"
+  },
+  "w4709311@1453,2005": {
+   "v": "unsure",
+   "sig": "parking0:-4.4:-1.5:2|drive0:-1.5:2.7:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, OSM area",
+   "note": "a building site"
   },
   "w4709311@1498,2057": {
    "v": "unsure",
@@ -3930,8 +4543,8 @@
   },
   "w474039613@3531,2944": {
    "v": "right",
-   "sig": "shoulder0:-2.6:-1.1:|drive1:-1.1:2.6:|shoulder0:2.6:4.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "shoulder0:-2.6:-1.0:|drive1:-1.0:2.8:|shoulder0:2.8:4.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "lanes, shoulder"
   },
   "w478281991@-36,-1311": {
@@ -3943,15 +4556,15 @@
   },
   "w48050404@3362,2691": {
    "v": "right",
-   "sig": "drive0:-1.9:2.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "drive0:-1.8:2.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "lanes, one both ways"
   },
   "w482271873@3624,-1498": {
    "v": "right",
-   "sig": "drive1:-3.4:0.0:|drive1:0.0:3.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, tagged"
+   "sig": "drive1:-3.4:0.1:|drive1:0.1:3.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, painted"
   },
   "w483064044@-727,-1413": {
    "v": "right",
@@ -3961,17 +4574,17 @@
   },
   "w483430075@2758,1276": {
    "v": "unsure",
-   "note": "a car park",
-   "sig": "drive0:-2.5:2.0:|shoulder0:2.0:4.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, one both ways"
+   "sig": "drive0:-2.0:2.3:|shoulder0:2.3:4.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, one both ways",
+   "note": "a car in the shoulder"
   },
   "w484810983@2069,2154": {
    "v": "unsure",
-   "note": "shadow",
-   "sig": "drive1:-3.9:-0.1:|cycle1:-0.1:1.4:|shoulder0:1.4:4.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, shoulder"
+   "sig": "shoulder0:-3.9:-2.6:|drive1:-2.6:-0.1:|cycle1:-0.1:1.4:|shoulder0:1.4:4.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, painted",
+   "note": "in shade"
   },
   "w488348631@1224,357": {
    "v": "right",
@@ -3981,8 +4594,8 @@
   },
   "w4892782@-2522,-1479": {
    "v": "right",
-   "sig": "parking0:-4.6:-2.2:1|shoulder0:-2.2:0.1:|drive1:0.1:4.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "parking0:-4.6:-2.2:1|shoulder0:-2.2:-1.1:|drive1:-1.1:2.9:|shoulder0:2.9:4.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "parking, TSK"
   },
   "w489558303@584,-3359": {
@@ -3992,6 +4605,12 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "lanes, do not fit"
   },
+  "w491010297@-2336,1941": {
+   "v": "right",
+   "sig": "drive-1:-4.1:-0.6:|drive1:-0.6:3.5:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, untagged"
+  },
   "w491117933@-1383,2992": {
    "v": "lane count wrong",
    "note": "a one-lane service way given a lane each way",
@@ -3999,17 +4618,25 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "car park"
   },
-  "w491171037@-2020,1738": {
-   "v": "right",
-   "sig": "drive1:-3.3:0.1:|drive1:0.1:3.5:|parking0:3.5:6.4:0",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "parking, survey"
+  "w498952950@-1296,-3740": {
+   "v": "parking wrong",
+   "sig": "drive1:-3.7:-0.3:|drive1:-0.3:3.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, painted",
+   "note": "cars park along the left kerb; the dashed line beside them is the parking strip's edge, not a lane's"
   },
   "w50052950@4541,1328": {
+   "v": "unsure",
+   "sig": "drive1:-2.0:1.3:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, untagged",
+   "note": "outlines of a junction over each other"
+  },
+  "w501157552@2697,540": {
    "v": "right",
-   "sig": "drive1:-2.0:2.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, untagged"
+   "sig": "tram0:-6.0:-2.7:|drive1:-2.6:1.9:|parking0:1.9:4.1:0",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram reserved"
   },
   "w518100743@-666,-1123": {
    "v": "right",
@@ -4024,32 +4651,19 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "parking, OSM tag"
   },
+  "w531266897@2426,586": {
+   "v": "unsure",
+   "sig": "drive1:-1.6:0.7:|parking0:0.7:2.3:2|shoulder0:2.3:3.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, OSM area",
+   "note": "an access in front of a parking row"
+  },
   "w547930231@-1230,-1802": {
-   "v": "unsure",
-   "note": "cars stand in the lane's place at the north kerb; shadow at the south",
-   "sig": "drive1:-3.9:0.6:|cycle1:0.6:2.1:|parking0:2.1:4.1:3",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "parking, OSM tag"
-  },
-  "w553554737@-1215,-4542": {
-   "v": "right",
-   "sig": "drive1:-3.7:-0.9:|drive1:-0.9:1.9:|cycle1:1.9:3.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "tram bed"
-  },
-  "w591658753@-1121,-2602": {
-   "v": "width off",
-   "note": "the two lanes are drawn half a lane off the painted ones",
-   "sig": "drive1:-4.1:-0.4:|drive1:-0.4:3.4:|shoulder0:3.4:5.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, shoulder"
-  },
-  "w592506712@2529,-883": {
-   "v": "unsure",
-   "note": "a lane beside hatching; where the lane ends cannot be told",
-   "sig": "shoulder0:-4.1:-2.9:|drive1:-2.9:1.1:|shoulder0:1.1:2.4:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, shoulder"
+   "v": "parking wrong",
+   "sig": "drive1:-3.9:0.5:|cycle1:0.5:2.1:|parking0:2.1:4.1:3",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, OSM tag",
+   "note": "cars park along the other kerb too, inside the lane"
   },
   "w597078740@-2657,1063": {
    "v": "right",
@@ -4065,10 +4679,10 @@
   },
   "w682405339@3885,3912": {
    "v": "parking wrong",
-   "note": "the aisle's lanes lie on the upper row of parked cars",
-   "sig": "parking0:-5.9:-4.7:0|drive-1:-4.7:-1.7:|drive1:-1.7:1.3:|parking0:1.3:2.5:0",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "car park"
+   "sig": "parking0:-5.9:-4.8:0|drive-1:-4.8:-1.8:|drive1:-1.8:1.2:|parking0:1.2:2.5:0",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "car park",
+   "note": "perpendicular stalls both sides, 5 m deep; the strips are 1.1 and 1.3 m"
   },
   "w68264471@4908,-3113": {
    "v": "parking wrong",
@@ -4077,32 +4691,46 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "lanes, untagged"
   },
+  "w68416953@7498,-5025": {
+   "v": "unsure",
+   "sig": "shoulder0:-3.9:-2.6:|drive-1:-2.6:0.0:|drive1:0.0:2.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "at a junction"
+  },
   "w68423194@5594,-4058": {
    "v": "right",
-   "sig": "parking0:-4.1:-2.1:3|drive1:-2.1:2.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "parking0:-4.1:-1.8:3|drive1:-1.8:1.9:|shoulder0:1.9:2.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "parking, OSM tag"
   },
   "w700422963@2924,-3887": {
-   "v": "parking wrong",
-   "note": "the upper lane lies on the marked stalls (wheelchair symbols): the division is a lane north of the aisle",
-   "sig": "parking0:-7.6:-5.1:3|drive-1:-5.1:-2.1:|drive1:-2.1:0.9:|parking0:0.9:3.4:3",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), the lanes outlined in magenta, 2026-12-11, after the maintainer's \"unsure\"",
-   "class": "car park"
+   "v": "right",
+   "sig": "parking0:-7.6:-2.1:3|drive-1:-2.1:0.9:|drive1:0.9:3.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "car park",
+   "note": "a row of perpendicular stalls and the aisle's two lanes; across the aisle a paved island at this station"
+  },
+  "w74907795@937,1343": {
+   "v": "unsure",
+   "sig": "shoulder0:-6.1:-1.7:|drive1:-1.7:1.5:|shoulder0:1.5:3.5:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "at a junction"
   },
   "w7647517@-3764,1696": {
-   "v": "parking wrong",
-   "note": "angled parking stands where the shoulders are",
-   "sig": "shoulder0:-1.9:-0.2:|drive1:-0.2:4.2:|shoulder0:4.2:5.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, shoulder"
+   "v": "unsure",
+   "sig": "drive1:-1.6:1.5:|shoulder0:1.5:5.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "angled parking near: which strip is whose"
   },
   "w765944226@1606,2357": {
-   "v": "parking wrong",
-   "note": "the lane lies on a row of angled stalls; a strip 21.2 m deep",
-   "sig": "parking0:-4.1:17.1:3|drive1:17.1:20.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "car park"
+   "v": "unsure",
+   "sig": "parking0:-4.1:10.7:3|drive1:10.7:13.7:|parking0:13.7:20.1:3",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "car park",
+   "note": "a yard: the lane lies 11 m off the line"
   },
   "w766560360@-2433,-7342": {
    "v": "lane count wrong",
@@ -4111,16 +4739,36 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), the lanes outlined in magenta, 2026-12-11, after the maintainer's \"unsure\"",
    "class": "lanes, do not fit"
   },
-  "w807556433@6269,-4479": {
+  "w779033411@3452,731": {
    "v": "right",
-   "sig": "tram0:-7.4:-4.1:|drive1:-4.1:-0.2:|drive1:-0.2:3.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "tram reserved"
+   "sig": "shoulder0:-4.0:-2.3:|drive-1:-2.3:0.7:|drive1:0.7:3.6:|parking0:3.6:6.5:0",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, survey"
+  },
+  "w79276737@5755,-1886": {
+   "v": "right",
+   "sig": "drive1:-2.1:2.1:|shoulder0:2.1:4.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram bed",
+   "note": "a cycle symbol in the shoulder: a cycle lane no tag has"
+  },
+  "w805344862@2613,-1549": {
+   "v": "right",
+   "sig": "parking0:-5.9:-1.4:2|drive1:-1.4:3.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, OSM area"
+  },
+  "w8069048@-1360,1417": {
+   "v": "unsure",
+   "sig": "shoulder0:-3.8:-1.9:|drive1:-1.9:2.3:|shoulder0:2.3:4.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "in shade"
   },
   "w808741038@3773,3008": {
    "v": "right",
-   "sig": "drive0:-2.1:1.1:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
+   "sig": "drive0:-2.1:0.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
    "class": "lanes, one both ways"
   },
   "w8134337@4230,2441": {
@@ -4132,10 +4780,10 @@
   },
   "w813624857@1049,1336": {
    "v": "unsure",
-   "note": "inside a wide junction",
-   "sig": "drive1:-0.0:2.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "tram bed"
+   "sig": "drive1:-0.0:2.8:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram bed",
+   "note": "in the middle of a junction"
   },
   "w8154905@-1849,-6872": {
    "v": "right",
@@ -4143,17 +4791,36 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "lanes, do not fit"
   },
+  "w817634862@-5153,-5910": {
+   "v": "parking wrong",
+   "sig": "parking0:-4.9:-3.6:0|drive-1:-3.6:-0.0:|drive1:-0.0:3.7:|parking0:3.7:8.6:0",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, survey",
+   "note": "perpendicular stalls at the left kerb, 5 m deep; the strip is 1.3 m"
+  },
+  "w827587632@-784,1099": {
+   "v": "right",
+   "sig": "tram0:-3.2:0.1:|drive1:0.1:2.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram reserved"
+  },
   "w836159922@4407,-2680": {
    "v": "right",
    "sig": "drive0:-1.1:1.6:",
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "car park"
   },
+  "w844837557@1267,-360": {
+   "v": "right",
+   "sig": "tram0:-5.1:-3.4:|drive1:-3.4:0.2:|shoulder0:0.2:2.9:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram reserved"
+  },
   "w849538281@-718,-1364": {
    "v": "right",
-   "sig": "drive1:-2.2:1.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, tagged"
+   "sig": "drive1:-2.2:0.6:|shoulder0:0.6:1.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, painted"
   },
   "w849799882@1532,-3705": {
    "v": "right",
@@ -4161,11 +4828,11 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "lanes, untagged"
   },
-  "w857270306@-220,1311": {
+  "w863144129@7257,1020": {
    "v": "right",
-   "sig": "drive1:-3.3:0.3:|drive1:0.3:3.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "tram bed"
+   "sig": "drive-1:-3.2:0.3:|drive1:0.3:3.6:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, tagged"
   },
   "w864147150@-758,466": {
    "v": "unsure",
@@ -4187,11 +4854,12 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "lanes, one both ways"
   },
-  "w9038809@-2534,-8746": {
-   "v": "right",
-   "sig": "drive-1:-8.4:-4.5:|drive1:-4.5:-0.6:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, do not fit"
+  "w901765038@-5590,-148": {
+   "v": "unsure",
+   "sig": "shoulder0:-5.7:-2.3:|drive1:-2.3:1.6:|shoulder0:1.6:3.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "at a junction by the tracks"
   },
   "w913833626@4082,652": {
    "v": "unsure",
@@ -4202,10 +4870,10 @@
   },
   "w91535924@-5706,775": {
    "v": "unsure",
-   "note": "a junction",
-   "sig": "shoulder0:-2.6:-2.1:|drive1:-2.1:2.4:|shoulder0:2.4:2.9:",
-   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
-   "class": "lanes, shoulder"
+   "sig": "drive1:-2.2:2.4:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, tagged",
+   "note": "at a junction by the tracks"
   },
   "w917546929@-429,-1723": {
    "v": "right",
@@ -4218,6 +4886,38 @@
    "sig": "drive-1:-2.9:0.5:|drive1:0.5:3.8:|parking0:3.8:9.1:2",
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "parking, OSM area"
+  },
+  "w9399445@-779,-8887": {
+   "v": "right",
+   "sig": "drive1:-2.8:1.7:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, untagged"
+  },
+  "w9402183@-315,-8907": {
+   "v": "unsure",
+   "sig": "drive-1:-3.2:-0.1:|drive1:-0.1:3.1:|shoulder0:3.1:9.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "lanes, shoulder",
+   "note": "in shade"
+  },
+  "w95537237@2155,-2404": {
+   "v": "right",
+   "sig": "parking0:-4.9:-2.8:0|drive-1:-2.8:-0.0:|drive1:-0.0:2.8:|parking0:2.8:4.9:0",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, survey"
+  },
+  "w98392832@-7988,1106": {
+   "v": "unsure",
+   "sig": "shoulder0:-8.6:4.4:|drive-1:4.4:8.9:|parking0:8.9:11.1:2|drive1:11.1:14.1:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "parking, OSM area",
+   "note": "a yard: lanes on both sides of a parking strip"
+  },
+  "w985978096@5530,-3504": {
+   "v": "right",
+   "sig": "drive1:-3.1:0.1:|drive1:0.1:3.0:",
+   "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-12",
+   "class": "tram bed"
   },
   "w989856978@-1282,-3635": {
    "v": "width off",

@@ -3265,9 +3265,10 @@ Review these when realism matters; most move into the build in M2.
   - **The paint on the city's main and tram streets** (read 2026-12-11/12: 3,044 tiles fetched in 113 min, 3,357
     with the trial's, 2.25 GB; 45,517 stations read, 33,896 with a line seen at two stations or more). Taken a station
     at a time it made the lanes less steady than the rules alone: lane steps of 10 m over 1 m across rose from 3.4 %
-    to 4.8 % of 127,400 (over 2 m from 1.4 % to 2.3 %). Read on the photo, the jumps were the station deciding alone
-    which boundary of its lanes a line is, by where the rules' lanes lie there, and they lie by its kerbs: at a bay,
-    a mouth or hatching the centre line of one station was a lane's edge at the next and both lanes a lane aside.
+    to 4.7 % of 127,400 (over 2 m from 1.4 % to 2.3 %; all figures here on the roads build 19a4ed90). Read on the
+    photo, the jumps were the station deciding alone which boundary of its lanes a line is, by where the rules' lanes
+    lie there, and they lie by its kerbs: at a bay, a mouth or hatching the centre line of one station was a lane's
+    edge at the next and both lanes a lane aside.
     What holds it now (`line_roles`, `repaint`, `settle`):
     - a line is the same line along the edge (within 1 m of where it was last seen, five stations unseen at most) and
       takes one boundary over all its stations; two lines a lane apart take two (2,402 lines took a boundary their
@@ -3280,12 +3281,14 @@ Review these when realism matters; most move into the build in M2.
     481 lie between a painted station and one not, 247 where a painted stretch ends. A sample of 18 painted stations
     before the last three rules, read on the photo: 12 right, 1 width off, 3 wrong (a solid edge line taken for the
     divider of two lanes whose arrows lay both left of it; a row of parking boxes' line taken for a lane's edge; a
-    hatched island), 2 not readable in shade. The reading keeps the places of what it passes over as arrows and
-    words, and of the hatching (`format` 2), and the division can take an arrow as a lane beside its line
-    (`lanes_beside`); it does not (`ARROWS_READ`): those marks are mostly no arrows. Of 10 such marks at 12 random
+    hatched island), 2 not readable in shade; of the review set's 10 painted stations read on close-ups, 9 right. The
+    reading keeps the places of what it passes over as arrows and words, and of the hatching (`format` 2), and the
+    division can take an arrow as a lane beside its line (`lanes_beside`); it does not (`ARROWS_READ`): those marks
+    are mostly no arrows. Of 10 such marks at 12 random
     stations, read on the photo, 2 were a symbol of paint (an arrow, a give-way triangle), the others pale cars, a
     lorry, hatching's bars, a lamp's light; at a station with three arrows it found one. Against the lanes, 21 % of
-    them lie within 0.5 m of a driving lane's middle and 35 % in none, on the rules' division and the painted alike.
+    them lie within 0.5 m of a driving lane's middle and 35 % in none on the rules' division, 20 % and 38 % on the
+    painted.
   - **An edge between two nodes of one junction of 25 m and more is a street's piece** (`inner_edge`): the roads
     file's junctions hold the forks' nodes for their signals, so the approach between a fork and its stop line, a
     slip road, kept OSM's line at the rules' width. Kbelská's west approach (8030, 850, 37 m) lay 1.2 m south of its
@@ -3301,7 +3304,12 @@ Review these when realism matters; most move into the build in M2.
     are), an open side takes the edge's kerb, and a direction's lane is on the rails or beside them as most of the
     stations within three of it. On the district: 5 % of the steps over 1 m (2.5 % over 2 m), 82 % under 0.25 m
     (62 % before). What still jumps there: the share's limit where another road's line enters the carriageway (62
-    steps), lanes on the rails changing track (60), a lane more or fewer (52), parking beginning (30).
+    steps), lanes on the rails changing track (60), a lane more or fewer (52), parking beginning (30). A strip a laid
+    lane reaches into gives way to it; where a source's parking strip or cycle lane would be left under PARK_MIN the
+    station keeps its own lanes. Before, a strip with a shoulder between it and the lanes stayed and the lane lay over
+    it (268 stations of the city, 0.05 to 1.4 m); now 3 stations have a lane over a strip, in car parks, from another
+    step. A strip beside a lane that follows it and is left too narrow is dropped as before: keeping the station's own
+    lanes there instead put a lone station's lanes out of the run and back at 376 places (206 more steps over 1 m).
   - **Under a level over the road the photo shows that level** (the maintainer, 2026-12-11, of the lane read as on a
     railway's ballast: "was different level in the ortophoto, not a real defect of the road underneath, similar to
     other bridges"). The survey's areas of level 1 and up (decks, the rails and roads on them) are that level: the

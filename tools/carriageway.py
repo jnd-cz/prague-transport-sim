@@ -823,12 +823,17 @@ def settle(got, res, args):
                             beside.add((j, 1))
                     # a strip a moved lane now reaches into gives way to it (one not beside it: a shoulder lay
                     # between; left as it was, 268 stations of the city had a lane over their parking strip)
+                    w = b - a
                     for na, nb in new:
                         if a < nb - 0.01 and b > na + 0.01:
                             a, b = (a, min(b, na)) if a + b < na + nb else (max(a, nb), b)
                     if b - a < (SHOULDER if s[0] == "shoulder" else PARK_MIN):
-                        if s[0] in ("parking", "cycle") and s[4] - s[3] >= PARK_MIN:
-                            kept = False   # (a source's strip is not given up for a lane's place along the edge)
+                        if s[0] in ("parking", "cycle") and w >= PARK_MIN and b - a < w - 0.01:
+                            # (a source's strip is not given up to a lane laid over it: the station keeps its
+                            # lanes. One beside a lane that only followed it is dropped as before: kept, the one
+                            # station's lanes jumped out of the run and back at 376 places of the city, 206 more
+                            # steps over 1 m)
+                            kept = False
                             break
                         continue
                     s = s[:3] + (a, b) + s[5:]
