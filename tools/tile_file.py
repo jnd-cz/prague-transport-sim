@@ -159,8 +159,10 @@ def pack_objects(index, root=ROOT):
     (`index` is changed, not written). A layer's bytes are the build folder's file where its digest is the entry's,
     else the section of the tile's objects file as it stands (a layer not built in this checkout, or since the file
     was fetched), else the layer's file in data/tiles/ (data from before #1149, removed from there once every tile is
-    packed). A tile whose file would be the same bytes is not written; one with no layer now loses its file.
-    {tiles, written, removed, bytes, layer files removed}."""
+    packed). A tile whose file would be the bytes its entry's `objects` already names is not written; one with no layer
+    now loses its file. The file as it stands is read only for a layer found nowhere else: a layer's step in a rebuild
+    is keyed by what it reads (tools/stepcache.py), and the objects files the last run's later steps left are none of
+    its inputs (#1243). {tiles, written, removed, bytes, layer files removed}."""
     tdir = os.path.join(root, "data", "tiles")
     os.makedirs(tdir, exist_ok=True)
     res = {"tiles": 0, "written": 0, "removed": 0, "bytes": 0, "layer files removed": 0}
@@ -170,7 +172,6 @@ def pack_objects(index, root=ROOT):
         if not layers:
             t.pop(OBJECTS, None)
             continue
-        old = _bytes(path(name, OBJECTS, root))
         had = None
         blobs = []
         for layer in layers:
@@ -179,6 +180,7 @@ def pack_objects(index, root=ROOT):
             if b is None or digest(b) != want:
                 if had is None:
                     try:
+                        old = _bytes(path(name, OBJECTS, root))
                         had = sections(old) if old is not None else {}
                     except (ValueError, KeyError):
                         had = {}
@@ -190,7 +192,7 @@ def pack_objects(index, root=ROOT):
                                  f"tile's objects file: build the layer again (its tools/tile_*.py)")
             blobs.append((layer, b))
         new = objects_file(name, index.get("graph"), blobs)
-        if new != old:
+        if (t.get(OBJECTS) or {}).get("digest") != digest(new):
             put(name, OBJECTS, new, root)
             res["written"] += 1
         t[OBJECTS] = {"bytes": len(new), "digest": digest(new)}
@@ -209,6 +211,39 @@ def pack_objects(index, root=ROOT):
             os.remove(os.path.join(tdir, f))
             res["layer files removed"] += 1
     return res
+
+
+GROUND_TOOL = "city_ground.py"   # (the tool that writes the tiles' ground and their entries in the index)
+
+
+def ground_only(index, root=ROOT):
+    """The index as the tiles' ground left it: every other layer's part dropped (a tile's layer entries and its objects
+    file's, the layers' fields in `layers`, the provenance of the tools that wrote them; `sources` and `attribution`
+    then of the ground's alone). A rebuild starts the layers' steps from it (tools/rebuild.py city_tiles), each adding
+    its own: a step then reads only what the steps before it wrote in this run, not what the steps after it wrote in
+    the last, and a rebuild with nothing changed skips every one (#1243). A tile with no ground leaves the index."""
+    import sources
+    out = dict(index)
+    tiles = []
+    for t in index.get("tiles") or []:
+        drop = set(object_layers(t)) | {OBJECTS}
+        if "ground" in t:
+            tiles.append({k: v for k, v in t.items() if k not in drop})
+    out["tiles"] = tiles
+    out["layers"] = {k: v for k, v in (index.get("layers") or {}).items() if k == "ground"}
+    prov = index.get("provenance") or {}
+    mine = {"lists": {k: e for k, e in (prov.get("lists") or {}).items() if e.get("tool") == GROUND_TOOL},
+            "facts": {k: e for k, e in (prov.get("facts") or {}).items() if e.get("tool") == GROUND_TOOL}}
+    out["provenance"] = sources.stamp(GROUND_TOOL, {}, prev=mine, root=root)
+    out["attribution"] = sources.attribution(out["provenance"])
+    return out
+
+
+def write_index(index, root=ROOT):
+    """data/tiles.json written whole."""
+    from atomic import replacing
+    with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
+        json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
 
 
 def main():

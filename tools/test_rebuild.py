@@ -641,6 +641,105 @@ class ChainTest(unittest.TestCase):
         self.assertEqual(off, {})
 
 
+GROUND_STUB = """import json, os
+p = os.path.join("data", "tiles.json")
+idx = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {"graph": "g1", "tiles": []}
+with open(os.path.join("raw", "ground.txt"), encoding="utf-8") as f:
+    g = f.read()
+ents = {t["name"]: t for t in idx["tiles"]}
+for n in ("a", "b"):   # (the other layers' entries kept as they were, as city_ground.py publish keeps them)
+    ents[n] = ents.get(n, {"name": n}) | {"ground": {"bytes": 1, "digest": g + n}}
+idx["tiles"] = list(ents.values())
+idx.setdefault("layers", {})["ground"] = {}
+idx.setdefault("provenance", {}).setdefault("lists", {})["ground"] = {"tool": "city_ground.py", "levels": [], "count": []}
+with open(p + ".part", "w", encoding="utf-8") as f:
+    json.dump(idx, f)
+os.replace(p + ".part", p)
+"""
+PACKER_STUB = """import hashlib, json, os
+p = os.path.join("data", "tiles.json")
+with open(p, encoding="utf-8") as f:
+    idx = json.load(f)
+with open(os.path.join("raw", "LAYER.txt"), encoding="utf-8") as f:
+    src = f.read()
+for t in idx["tiles"]:   # (a layer of what the tile's entry holds so far: the ground and the layers before it)
+    t["LAYER"] = {"bytes": 1, "digest": hashlib.sha256((src + json.dumps(t, sort_keys=True)).encode()).hexdigest()[:16]}
+idx.setdefault("layers", {})["LAYER"] = {}
+idx.setdefault("provenance", {}).setdefault("lists", {})["LAYER"] = {"tool": "LAYER.py", "levels": [], "count": []}
+with open(p + ".part", "w", encoding="utf-8") as f:
+    json.dump(idx, f)
+os.replace(p + ".part", p)
+"""
+
+
+class TilesTest(unittest.TestCase):
+    """The city's tiles (city_tiles): the ground, not a cached step, publishes data/tiles.json with the layers' entries
+    of the last run kept; the layers' steps after it are cached steps (#1243). Made-up steps: each layer's reads the
+    index and adds its entry from its raw file and what the entry holds so far."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="test_rebuild_tiles_")
+        self.addCleanup(shutil.rmtree, self.root, True)
+        for d in ("tools", "data", "raw", "reports/rebuild"):
+            os.makedirs(os.path.join(self.root, d))
+        for f in ("atomic.py", "stepcache.py", "step_inputs.py"):
+            shutil.copy(os.path.join(TOOLS, f), os.path.join(self.root, "tools", f))
+        self.layers = [st[0][:-3] for st in rebuild.PACKERS]
+        self.write("tools/city_ground.py", GROUND_STUB)
+        self.write("raw/ground.txt", "g")
+        for n in self.layers:
+            self.write(f"tools/{n}.py", PACKER_STUB.replace("LAYER", n))
+            self.write(f"raw/{n}.txt", n)
+        self.saved = rebuild.ROOT, rebuild.CACHE, set(rebuild.FORCE)
+        self.addCleanup(self.restore)
+        rebuild.ROOT, rebuild.CACHE = self.root, stepcache.Cache(self.root)
+        rebuild.FORCE.clear()
+
+    def restore(self):
+        rebuild.ROOT, rebuild.CACHE = self.saved[:2]
+        rebuild.FORCE.clear()
+        rebuild.FORCE.update(self.saved[2])
+
+    def write(self, rel, text):
+        p = os.path.join(self.root, rel)
+        with open(p + ".part", "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.replace(p + ".part", p)
+
+    def run_tiles(self):
+        """(what city_tiles said, the index it left)."""
+        said = rebuild.city_tiles()
+        with open(os.path.join(self.root, "data", "tiles.json"), encoding="utf-8") as f:
+            index = json.load(f)
+        self.assertNotIn("FAILED", said)
+        return said, index
+
+    def test_nothing_changed_skips_every_layer_and_a_change_runs_from_its_layer_on_once(self):
+        said, first = self.run_tiles()
+        self.assertIn("ran " + ", ".join(self.layers), said)
+        self.assertEqual(sorted(k for k in first["tiles"][0] if k not in ("name", "ground")), sorted(self.layers))
+        said, again = self.run_tiles()
+        self.assertIn(f"all {len(self.layers)} steps skipped", said)
+        self.assertEqual(again, first)                     # (put back as the steps left it)
+        # (a change to one layer's source: the steps before it skip, it and those after it run, as each reads its index)
+        k = self.layers.index("tile_zebras")
+        self.write("raw/tile_zebras.txt", "other")
+        said, changed = self.run_tiles()
+        self.assertIn("ran " + ", ".join(self.layers[k:]) + f"; {k} skipped", said)
+        self.assertNotEqual(changed["tiles"][0]["tile_zebras"], first["tiles"][0]["tile_zebras"])
+        self.assertEqual([changed["tiles"][0][n] for n in self.layers[:k]], [first["tiles"][0][n] for n in self.layers[:k]])
+        # (and the run after it skips every one: the first step's index holds no layer of the last run, #1243)
+        said, after = self.run_tiles()
+        self.assertIn(f"all {len(self.layers)} steps skipped", said)
+        self.assertEqual(after, changed)
+
+    def test_the_ground_changed_runs_every_layer(self):
+        self.run_tiles()
+        self.write("raw/ground.txt", "h")
+        said, _ = self.run_tiles()
+        self.assertIn("ran " + ", ".join(self.layers), said)
+
+
 class StepsTest(unittest.TestCase):
     def test_ground_network_and_build_id_after_the_street_surfaces(self):
         """#702: the ground reads the street surfaces, the network the ground file, the build ID every file: each a step
@@ -799,7 +898,7 @@ class ArgsTest(unittest.TestCase):
         self.assertEqual(rebuild.args(["--force"])[2], {"*"})
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertIsNone(rebuild.args(["--from", "nothing"]))
-        self.assertIn("the steps: build_id, build_line", out.getvalue())
+        self.assertIn("the steps: bridge_ways, build_id, build_line", out.getvalue())
         self.assertIsNone(rebuild.args(["--help"]))
 
 
@@ -843,9 +942,11 @@ class ExpectTest(unittest.TestCase):
             self.assertEqual(rebuild.full_time(["9"], False)[0], 120 + 300 + 300 + 60 + 60)   # (the street surface after both)
 
     def test_a_rebuild_of_every_line_builds_the_citys_tiles_too(self):
-        # (#715 stage D: a batch's rebuild publishes the city's tiles last; one line's run builds none)
+        # (#715 stage D: a batch's rebuild publishes the city's tiles last, the ground and then the layers' steps by
+        # their records, 60 s each, #1243; one line's run builds none)
         with mock.patch.object(rebuild, "ALL_LINES", ("9", "17")):
-            self.assertEqual(rebuild.full_time(["17", "9"], False)[0], 120 + 300 + 840 + 420 + 120 + rebuild.CITY_TILES_S)
+            self.assertEqual(rebuild.full_time(["17", "9"], False)[0],
+                             120 + 300 + 840 + 420 + 120 + rebuild.CITY_TILES_S + 60 * len(rebuild.PACKERS))
             self.assertEqual(rebuild.full_time(["17"], False)[0], 120 + 840 + 240 + 60)   # (no street surfaces: not in DTM)
 
     def test_steps_without_a_record_take_at_least_the_historys_time(self):

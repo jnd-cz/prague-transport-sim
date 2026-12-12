@@ -125,11 +125,14 @@ decision. The index `data/tiles.json` holds every tile's box, the bytes and dige
 `objects`) and each layer's own bytes, digest and count. A rebuild of every line writes the
 ground's (`city_ground.py --city --build --changed --publish`), then the layers on that ground (`tile_objects.py`:
 the buildings, trees and retaining walls, each object in the tile of its middle, its heights from the build;
-`tile_tracks.py`, `tile_features.py`, `tile_zebras.py`, `tile_tunnels.py`, `tile_decks.py`, `tile_platforms.py`). A layer's step writes
+`tile_tracks.py`, `tile_features.py`, `tile_zebras.py`, `tile_tunnels.py`, `tile_decks.py`, `tile_platforms.py`, then
+`bridge_ways.py` on the models). The layers' steps are cached steps (#1243, `rebuild.PACKERS`): they start from the
+index as the ground left it, the layers' parts dropped (`tile_file.ground_only`), and each adds its own, so a rebuild
+with nothing changed skips them all and a change runs the first layer it reaches and those after it. A layer's step writes
 its files into the build's own folder (`reports/tile-layers/TILE.LAYER.bin`, not published) and ends by packing the
 objects files (`tile_file.pack_objects`): a layer whose digest is the index's comes from that folder, one not built
-in this checkout from the tile's objects file as it stands, and a tile whose file would be the same bytes is not
-written, so a step that changed one layer rewrites the tiles whose layer changed and no others. `python -I
+in this checkout from the tile's objects file as it stands, and a tile whose file would be the bytes its index entry
+already names is not written, so a step that changed one layer rewrites the tiles whose layer changed and no others. `python -I
 tools/tile_file.py` packs them again by itself (data of a file per layer, from before #1149: packed and the layers'
 files removed from `data/tiles/`), `--check` says whether every file is its index entry's.
 `python -P -E tools/bench/tile_files.py` counts the files and their bytes, raw and as the host's brotli. The manifest

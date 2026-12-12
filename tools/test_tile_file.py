@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import snapshot  # noqa: E402
@@ -145,6 +146,46 @@ class Objects(unittest.TestCase):
             self.assertEqual((res["written"], res["layer files removed"]), (2, 4))
             self.assertEqual(sorted(os.listdir(d)), ["a.ground.bin", "a.objects.bin", "b.ground.bin", "b.objects.bin", "far.bin", "landmarks.bin"])
             self.assertEqual(tile_file.blob("b", "features", root), layer("features", 4))
+
+
+    def test_the_objects_file_as_it_stands_is_not_read_where_the_build_has_every_layer(self):
+        # (a layer's step in a rebuild is keyed by what it reads: the objects files the last run's later steps left are
+        # none of its inputs, #1243)
+        with tempfile.TemporaryDirectory() as root:
+            index = self.index(root, {"a": {"buildings": layer("buildings", 5), "zebras": layer("zebras", 8)}})
+            tile_file.pack_objects(index, root)
+            read, real = [], tile_file._bytes
+            seen = lambda p: read.append(os.path.basename(p)) or real(p)  # noqa: E731
+            with unittest.mock.patch.object(tile_file, "_bytes", seen):
+                self.assertEqual(tile_file.pack_objects(index, root)["written"], 0)
+                del index["tiles"][0]["objects"]   # (an index of the ground and the layers alone: written, not compared)
+                self.assertEqual(tile_file.pack_objects(index, root)["written"], 1)
+            self.assertNotIn("a.objects.bin", read)
+
+
+class GroundOnly(unittest.TestCase):
+    """The index as the tiles' ground left it, where a rebuild starts the layers' steps (#1243)."""
+
+    def test_the_layers_their_fields_and_their_provenance_are_dropped(self):
+        index = {"version": 1, "graph": "g1", "far": {"bytes": 1},
+                 "layers": {"ground": {"classes": ["grass"]}, "buildings": {"q": 0.01}, "zebras": {"over": 0.01}},
+                 "tiles": [{"name": "a", "box": [0, 0, 1, 1], "ground": {"bytes": 9, "digest": "g"},
+                            "buildings": {"bytes": 2, "digest": "b", "count": 1}, "objects": {"bytes": 3, "digest": "o"}},
+                           {"name": "b", "buildings": {"bytes": 2, "digest": "c", "count": 1}}],   # (no ground: out)
+                 "provenance": {"lists": {"ground": {"tool": "city_ground.py", "levels": ["ipr-dtm"], "count": [9]},
+                                          "buildings": {"tool": "tile_objects.py", "levels": ["lod2"], "count": [1]}},
+                                "sources": {"ipr-dtm": {}, "lod2": {}},
+                                "facts": {"deckPoints": {"tool": "tile_features.py", "facts": []}}},
+                 "attribution": "x"}
+        out = tile_file.ground_only(index)
+        self.assertEqual(out["tiles"], [{"name": "a", "box": [0, 0, 1, 1], "ground": {"bytes": 9, "digest": "g"}}])
+        self.assertEqual(out["layers"], {"ground": {"classes": ["grass"]}})
+        self.assertEqual(list(out["provenance"]["lists"]), ["ground"])
+        self.assertEqual(list(out["provenance"]["sources"]), ["ipr-dtm"])
+        self.assertNotIn("facts", out["provenance"])
+        self.assertEqual((out["version"], out["graph"], out["far"]), (1, "g1", {"bytes": 1}))
+        self.assertEqual(list(out), list(index))   # (the keys in their order: the file comes out the same)
+        self.assertIn("buildings", index["tiles"][0])   # (the index given is not changed)
 
 
 class Manifest(unittest.TestCase):
