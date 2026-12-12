@@ -84,6 +84,9 @@ corroborates the padded leatherette seats fitted to early T3 cars 6102–6323.
 The revised shells have a longer plan taper and rounder end sections with matching domed caps.
 Long faces are split at both shoulders before tapering, so the central walls and floor keep their
 full width. The seat-frame check measures clearance against the actual side panels.
+The floor deck reaches the side walls and curved end mouldings, and the underframe spine and end
+supports meet its underside (#1250). The deck is cut around all three stairwells. The floor checks
+probe those joins in the studio and after GLB re-import. [Cab and rear platform comparison](floor-comparison.jpg).
 The view down through the end window (`20261121_124445.jpg`) supplies the broad centre bow before
 the tighter corners. The stair photograph (`20261122_121753.jpg`) shows a projecting middle tread
 with clipped corners. Both cars use that profile. Door tops align with the 2.63 m window heads.
@@ -171,7 +174,7 @@ The studio works without world data. Its first load needs the same CDN as the ga
 | Files | Author / origin | Licence |
 |---|---|---|
 | `tatra-t3-6312.glb`, `tatra-t3-6892.glb`, generated lettering | Original models made for this project by Codex, revised 2026-11-23 | AGPL-3.0-or-later |
-| `rig-6312.json`, `rig.json`, `fleet-comparison.jpg`, `preview.png`, `doors-open.png` | Rig manifests and original studio renders | AGPL-3.0-or-later |
+| `rig-6312.json`, `rig.json`, `fleet-comparison.jpg`, `floor-comparison.jpg`, `preview.png`, `doors-open.png` | Rig manifests and original studio renders | AGPL-3.0-or-later |
 | `../../src/t3photo.js` | Reproducible geometry and pose source | AGPL-3.0-or-later |
 
 Own-model licence follows the maintainer's 2026-11-12 change recorded in
