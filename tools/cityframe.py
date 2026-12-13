@@ -106,13 +106,13 @@ PARTS = ["ride", "game", "trams", "junctions", "pose", "trams pose", "camera", "
 
 
 def table(rows):
-    lines = ["| case | CPU slowed | frame median / p95 (ms) | fps | own time mean / p90 / p99 / max (ms) | GPU (ms) | draw calls | triangles | nodes / meshes / shown | trams near | tiles | drove (m) |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    lines = ["| case | CPU slowed | processor score before / after | frame median / p95 (ms) | fps | own time mean / p90 / p99 / max (ms) | GPU (ms) | draw calls | triangles | nodes / meshes / shown | trams near | tiles | drove (m) |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         t = r.get("trams") or {}
         d, m = t.get("detail"), t.get("meshes")
         near = f"{t.get('near')}" + (f" ({d['2']} whole, {d['1']} without plates, {d['0']} bodies; {m['shown']} of {m['all']} meshes)" if d and not d["none"] else "")
-        lines.append(f"| {r['case']}{' ?' + r['params'] if r.get('params') else ''}{', ' + r['vehicle'] if r.get('vehicle') else ''} | {r['cpu']:g} x | {r['frameMedian']} / {r['frameP95']} | {r['fps']} | "
+        lines.append(f"| {r['case']}{' ?' + r['params'] if r.get('params') else ''}{', ' + r['vehicle'] if r.get('vehicle') else ''} | {r['cpu']:g} x | {r.get('cpuScoreBefore')} / {r.get('cpuScore')} | {r['frameMedian']} / {r['frameP95']} | {r['fps']} | "
                      f"{r['ownMean']} / {r['ownP90']} / {r['ownP99']} / {r['ownMax']} | {r.get('gpuMs')} | {r['calls']} | {r['triangles']:,} | "
                      f"{r['nodes']:,} / {r['meshes']:,} / {r['shown']:,} | {near} | {r.get('tiles')} | {r['drove']} |")
     return "\n".join(lines)

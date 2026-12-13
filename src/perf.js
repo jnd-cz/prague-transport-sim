@@ -195,6 +195,27 @@ export class Outside {
 }
 export const outside = new Outside();
 
+// The machine's speed (#1225 step 5): rounds of a fixed piece of arithmetic (square roots, a typed array read and
+// written, as the game's steps do) counted for SCORE_MS ms after a short warm-up. A machine twice as fast scores about
+// twice as high; one machine in another state (on battery, a busy system, a throttled processor) scores otherwise, so
+// two results of one machine are read against each other only with their scores. A summary takes one as it is made
+// (a click's, the game paused or ended); a performance test one more at its departure (cpuScoreBefore). A browser that
+// rounds its clock to 1 ms (Firefox) counts within a round or two of 20 ms.
+const SCORE_MS = 20, SCORE_WARM = 3;
+const scoreBuf = new Float64Array(4096);
+export function cpuScore(ms = SCORE_MS) {
+  const A = scoreBuf;
+  let x = 1, n = 0;
+  const round = () => {
+    for (let i = 0; i < 256; i++) { const k = (i * 97 + n * 31) & 4095; x = Math.sqrt(x * 1.000001 + A[k] + i); A[k] = x * 0.5; }
+    n++;
+  };
+  for (const end = performance.now() + SCORE_WARM; performance.now() < end;) round();
+  n = 0;
+  for (const end = performance.now() + ms; performance.now() < end;) round();
+  return Math.round((n * SCORE_MS) / ms) + (x > 1e300 ? 1 : 0); // (x read: the loop's work is not left out)
+}
+
 // A time's distribution (1 ms bins to FETCH_BINS): its count, mean, 90th percentile and longest (#1225 step 4)
 class Dist {
   constructor() { this.n = 0; this.sum = 0; this.max = 0; this.hist = new Uint32Array(FETCH_BINS); }
@@ -461,8 +482,9 @@ export class PerfLog {
     return this.n ? Math.round((c / this.n) * 1000) / 10 : 0; // % of frames
   }
 
-  // what a note or a test sends: small, no per-frame data
-  summary() {
+  // what a note or a test sends: small, no per-frame data; `score`: with the machine's speed (20 ms of arithmetic:
+  // left out where the summary is only looked at)
+  summary(score = true) {
     if (!this.n) return null;
     const worst = [...this.slowAt].sort((a, b) => b[1] - a[1]).slice(0, 5)
       .map(([k, c]) => ({ s: k * STRETCH, slow: c }));
@@ -492,6 +514,8 @@ export class PerfLog {
       ...outside.since(this.o0),
       // (step 4: the tiles' ways, timed per tile, and the queue's depth)
       ...((w) => (w ? { tiles: w } : {}))(this.waySummary()),
+      // (step 5: the machine's speed as the summary is made)
+      ...(score ? { cpuScore: cpuScore() } : {}),
       ...(mem ? { heapMB: Math.round(mem.usedJSHeapSize / 1e6) } : {}),
     };
   }

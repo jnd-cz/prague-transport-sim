@@ -31,6 +31,7 @@ export function reportRows(s, m, ua = navigator.userAgent) {
   const parts = Object.entries(s.parts || {}).filter(([k]) => k !== 'other').slice(0, 5);
   if (parts.length) rows.push([t('pr.parts'), parts.map(([k, v]) => `${k} ${v.ms}`).join(' · ') + ' ms']);
   if (s.hitches) rows.push([t('pr.hitches'), t('pr.hitchesAre', { n: s.hitches.n, ms: s.hitches.longest ?? '–' })]);
+  if (s.cpuScore !== undefined) rows.push([t('pr.score'), String(s.cpuScore)]);
   rows.push([t('pt.gpuName'), m.gpu || '?'], [t('pr.browser'), browserOf(ua)],
     [t('pt.screen'), `${m.viewport} @${m.dpr}${m.pixelRatio !== undefined && m.pixelRatio !== m.dpr ? ` (${m.pixelRatio})` : ''}`]);
   return rows;

@@ -432,6 +432,15 @@ def main():
               l.tileWay('objects', { key: 'b', fetch: 60, models: 0, make: 12, total: 72 });
               return l.summary().tiles;
             }""")
+            # (#1225 step 5: the processor score, three as the machine is and three with Chromium slowing the page's
+            # processor 4 times: a quarter, within what a busy machine moves it)
+            three = "async () => { const { cpuScore } = await import('/src/perf.js'); return [cpuScore(), cpuScore(), cpuScore()]; }"
+            scores = page.evaluate(three)
+            cdp = page.context.new_cdp_session(page)
+            cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
+            slowed = page.evaluate(three)
+            cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
+            cdp.detach()
             page.goto(url.split("?")[0] + "?line=9", timeout=180000)
             page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
             page.evaluate("document.getElementById('optModel').value = 'simple'")
@@ -526,6 +535,16 @@ def main():
             and ways.get("depth") == {"jobs": {"mean": 3, "max": 3}, "ready": {"mean": 1, "max": 1}, "objects": {"mean": 2, "max": 2}}
             and [s.get("key") for s in ways.get("slowest") or []] == ["b", "a"]):
         fails.append(f"the tiles' ways as folded: {ways}")
+    mid = lambda v: sorted(v)[1]  # noqa: E731
+    print(f"the processor score (#1225 step 5): {scores}, slowed 4 times {slowed}, the ratio {mid(scores) / max(mid(slowed), 1):.2f}; "
+          f"the test's {res.get('cpuScoreBefore')} / {res.get('cpuScore')}, the reference's {ref.get('cpuScoreBefore')} / {ref.get('cpuScore')}")
+    if not (min(scores) > 0 and max(scores) <= 1.5 * min(scores) and 2.5 <= mid(scores) / max(mid(slowed), 1) <= 6):
+        fails.append(f"the processor score: {scores}, slowed 4 times {slowed}")
+    if not all((r.get(k) or 0) > 0 for r in (res, ref) for k in ("cpuScoreBefore", "cpuScore")) or "Processor speed" not in (card or ""):
+        fails.append(f"the test's processor scores: {res.get('cpuScoreBefore')} / {res.get('cpuScore')}, the reference's "
+                     f"{ref.get('cpuScoreBefore')} / {ref.get('cpuScore')}, on the card {'Processor speed' in (card or '')}")
+    if not ((sent or {}).get("perf") or {}).get("cpuScore") or not ((note or {}).get("perf") or {}).get("cpuScore"):
+        fails.append("a note's perf has no processor score")
     # (the test's result names its parts; they hold no more than the page's own time a frame)
     rp = res.get("parts") or {}
     want = {"game", "traffic", "camera", "tiles", "draw", "matrices", "other"}

@@ -132,15 +132,21 @@ class NoteTest(unittest.TestCase):
             hits = [r for r in rows[1:] if re.search(pattern, r)]
             self.assertEqual(len(hits), 1, pattern + "\n" + "\n".join(rows))
         # one row per browser and version; the latest run's figures, all from that one run
-        row(r"^Intel Arc A770\s+Firefox\s+reference\s+alpha-2\s+2\s+32\s+84.4%\s+2.8%\s+-\s+-\s+-\s+26$")
-        row(r"^Intel Arc A770\s+Firefox\s+reference\s+alpha-1\s+1\s+34.4\s+73.8%\s+0.6%\s+-\s+-\s+-\s+-$")
-        row(r"^Intel Arc A770\s+Chrome\s+reference\s+alpha-2\s+1\s+58\s+1%\s+0%\s+-\s+-\s+-\s+-$")
-        row(r"^Intel Arc A770\s+Chrome\s+reference\s+alpha-2\s+1\s+60\s+0.5%\s+0%\s+-\s+-\s+-\s+-\s+nolog$")
-        row(r"^Intel Arc A770\s+Firefox\s+perftest 9\s+alpha-2\s+1\s+50\s+9%\s+3%\s+7.4\s+10.5\s+39.9 / 39.8\s+-$")  # (the timer-free measures, where the run has them)
+        row(r"^Intel Arc A770\s+Firefox\s+reference\s+alpha-2\s+2\s+32\s+84.4%\s+2.8%\s+-\s+-\s+-\s+26\s+-$")
+        row(r"^Intel Arc A770\s+Firefox\s+reference\s+alpha-1\s+1\s+34.4\s+73.8%\s+0.6%\s+-\s+-\s+-\s+-\s+-$")
+        row(r"^Intel Arc A770\s+Chrome\s+reference\s+alpha-2\s+1\s+58\s+1%\s+0%\s+-\s+-\s+-\s+-\s+-$")
+        row(r"^Intel Arc A770\s+Chrome\s+reference\s+alpha-2\s+1\s+60\s+0.5%\s+0%\s+-\s+-\s+-\s+-\s+-\s+nolog$")
+        row(r"^Intel Arc A770\s+Firefox\s+perftest 9\s+alpha-2\s+1\s+50\s+9%\s+3%\s+7.4\s+10.5\s+39.9 / 39.8\s+-\s+-$")  # (the timer-free measures, where the run has them)
         row(r"^Intel\(R\) HD Graphics ~ 4 cores 1920x1200\s+Firefox\s+reference\s+alpha-6\s+1\s+17\s")
         row(r"^Intel\(R\) HD Graphics ~ 20 cores 2027x1267\s+Firefox\s+reference\s+alpha-6\s+1\s+43\s")
         row(r"^Adreno \(TM\) 650 ~ 8 cores 832x384\s+Firefox\s+reference\s+alpha-6\s+2\s+40\s")
-        row(r"^Android\s+Firefox\s+perf 22\s+\?\s+1\s+31\s+40%\s+12%\s+-\s+-\s+-\s+-$")
+        row(r"^Android\s+Firefox\s+perf 22\s+\?\s+1\s+31\s+40%\s+12%\s+-\s+-\s+-\s+-\s+-$")
+        # (the processor score, #1225 step 5: a test's at its departure and after its minute; a shift's as it was sent)
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
+                                               "perftest": {**ref(40, 2, 0), "cpuScoreBefore": 1250, "cpuScore": 1210}}),
+                                    ("alpha", {"kind": "perf", "machine": arc, "ua": ff, "version": v("alpha-7"), "line": "9", "perf": {**run(50, 9, 3), "cpuScore": 980}})])
+        self.assertRegex(rows[1], r"^Intel Arc A770\s+Firefox\s+perf 9\s.*\s980$", "\n".join(rows))
+        self.assertRegex(rows[2], r"\s1250 / 1210$", "\n".join(rows))
         # (a run that names its frame's parts gets them on a line under its row, the costliest first, #1225)
         named = {**ref(20, 9, 3), "parts": {"game": {"ms": 9.1, "p90": 12.4, "max": 40}, "draw": {"ms": 6.2, "p90": 8, "max": 30},
                                            "other": {"ms": 0.4}}}

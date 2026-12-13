@@ -66,7 +66,7 @@ def line(r):
     return (f"{r.get('fps')} fps, over 20/33/50 ms {r['over']['20']}/{r['over']['33']}/{r['over']['50']} %, p50/p90/p99 "
             f"{r['ms']['p50']}/{r['ms']['p90']}/{r['ms']['p99']} ms, own {r.get('cpuMs')} ms (p90 {r.get('cpuP90')}), steps {r.get('cpuSim')}, "
             f"draws {r.get('cpuDraw')}, gpu {r.get('gpuMs')} ms, {r['calls']['mean']} calls, {r['triangles']['mean'] / 1e6:.2f} M triangles, "
-            f"drove {r.get('driven')} m, heap {r.get('heapMB')} MB")
+            f"drove {r.get('driven')} m, heap {r.get('heapMB')} MB, processor score {r.get('cpuScoreBefore')} / {r.get('cpuScore')}")
 
 
 def parts_line(r):
@@ -93,7 +93,7 @@ def runs(p, url, n, cpu, headless, vsync, out):
         print(f"  parts ms (p90): {parts_line(r)}", flush=True)
         page.close()
     browser.close()
-    for k in ("fps", "cpuMs"):
+    for k in ("fps", "cpuMs", "cpuScore"):
         v = [r.get(k) or 0 for r in got]
         if len(v) > 1:
             print(f"{k} {min(v)}-{max(v)}, spread {max(v) - min(v):.2f} ({(max(v) - min(v)) / max(statistics.mean(v), 1e-9) * 100:.1f} %)")
@@ -267,7 +267,9 @@ def main():
     half = res.get("half") or {}
     if not (res.get("drawWaitMs") and half.get("fps") and (half.get("full") or {}).get("fps")):
         fails.append(f"no draw waited for or windows at half the resolution: {res.get('drawWaitMs')}, {half}")
-    if "Performance test in the city" not in (card or "") or "Palackého náměstí" not in card:
+    if not ((res.get("cpuScoreBefore") or 0) > 0 and (res.get("cpuScore") or 0) > 0):
+        fails.append(f"the result's processor score: {res.get('cpuScoreBefore')} / {res.get('cpuScore')}")
+    if "Performance test in the city" not in (card or "") or "Palackého náměstí" not in card or "Processor speed" not in card:
         fails.append(f"the result card: {card!r}")
     if not test or test.get("line") != "city" or (test.get("perftest") or {}).get("trip") != res.get("trip"):
         fails.append(f"Send stored no perftest note of the city's run: {test and {k: test.get(k) for k in ('kind', 'line')} }")

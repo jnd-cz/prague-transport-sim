@@ -15,6 +15,7 @@
 // box cars instead); `stop`: the stop of the trip (its index in the menu); `ratio`: the renderer's pixel ratio (the
 // page's own unless given: the display's, at most 1.75; a higher one makes the fragments the limit on a fast GPU).
 import { startShift } from './shift.js';
+import { cpuScore } from '/src/perf.js';
 
 const AI = [45, 110, 180];
 
@@ -87,6 +88,7 @@ export async function run({ model = 't3h', frames = 600, warm = 120, ai = AI, fo
     // (the game's scene only: the landmarks' pass renders its own scene first, 1 call, src/landmarks.js)
     if (!info && cpu.length > warm && scene === window.scene) info = { calls: r.info.render.calls, triangles: r.info.render.triangles };
   };
+  const before = cpuScore(); // (the machine's speed before and after the frames, #1225 step 5)
   try {
     let t = performance.now();
     for (let i = 0; i < warm + frames; i++) {
@@ -106,6 +108,7 @@ export async function run({ model = 't3h', frames = 600, warm = 120, ai = AI, fo
   for (const { m } of sets) window.scene.remove(m);
   const ms = (x) => +x.toFixed(2);
   return {
+    cpuScoreBefore: before, cpuScore: cpuScore(),
     model, kind: window.tramModel.userData.kind, fov: +window.camera.fov.toFixed(2), frames: gaps.length,
     frameMedian: ms(median(gaps)), frameP95: ms(pct(gaps, 0.95)), fps: +(1000 / median(gaps)).toFixed(1),
     renderMedian: ms(median(c2)), renderP95: ms(pct(c2, 0.95)), matrixMedian: ms(median(umw.slice(warm))), ...info,
