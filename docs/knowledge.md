@@ -3483,8 +3483,18 @@ Review these when realism matters; most move into the build in M2.
     should turn at the median kerb's end, where OSM's two ways meet some 19 m short of it). A way back over a kerb or
     an island runs straight on until it clears them, half circles across the lanes' gap and runs back, through knots
     (`k`): a single cubic reaching that far has a tip under 1 m. Judged on N_FIT points a median under a metre wide
-    went unseen: on 96, 45 of 148 ways back cross one, 10 run round its end (2 m on at the median, 19 at the
-    terminus); the rest find no clear way within 24 m.
+    went unseen: on 96, 51 of 157 ways back cross one, 7 run round its end with a car's width clear (2 m on at the
+    median, 19 at the terminus); the rest find no clear way within 24 m.
+  - *A crossing of a median is one junction whatever crosses it* (`junction_areas`; the user, 2026-12-13, line 9 at
+    -8668, -1222). A service road across the tram reservation between a dual carriageway's two one-way halves made
+    each half's node a driveway's, which joins no junction: the two throats shared the 16.5 m across, a lane 1.1 m
+    long was left over the tracks and the paths looped into it. Joined by `median_link` whatever their kind: 121 more
+    junctions of several nodes, sharp turns 4,343 → 3,995, paths left on a fault 3,177 → 3,094.
+  - *A cycle lane goes on straight through its junction* (`cycle_paths`; the user, same place): where a driving lane's
+    path goes on within 30 degrees, the edge's cycle lanes running its way to the next edge's; 345 paths.
+  - *A path keeps a car's width off a kerb* (`faults`: the path and CAR_HALF 0.9 m either side; the user, Smíchovské
+    nádraží: the bus bay's exit, its middle on the road all along, ran 0.3 m off the kerb). Paths seen on a fault by
+    the first curve 6,092 → 9,212, refitted clear 3,914 of the new ones; 5,298 left on a fault.
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as

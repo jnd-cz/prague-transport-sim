@@ -409,6 +409,16 @@ class Tool(unittest.TestCase):
         even = np.stack([np.interp(at, cum, q[:, 0]), np.interp(at, cum, q[:, 1])], axis=1)
         self.assertGreater(1 / float(np.abs(T.curvature(even)).max()), 8.75 / 2 * 0.95)
 
+    def test_a_cycle_lane_goes_on_straight_through_a_junction(self):
+        # a street east through a junction at x 50 (edges 0 and 1) and one turning north there (edge 2): each eastbound
+        # edge has a driving lane and a cycle lane; the driving lane's paths go on and turn, the cycle lane only goes on
+        P = {0: T.points([0, 0, 50000, 0]), 1: T.points([50000, 0, 50000, 0]), 2: T.points([50000, 0, 0, 50000])}
+        D, C_ = T.KINDS.index("drive"), T.KINDS.index("cycle")
+        L = {"edge": [0, 0, 1, 1, 2, 2], "dir": [1, 1, 1, 1, 1, 1], "i": [0, 1, 0, 1, 0, 1], "kind": [D, C_, D, C_, D, C_]}
+        pairs, ends = [(0, 2), (0, 4)], [(1, 0), (1, 0)]
+        got = T.cycle_paths(pairs, ends, L, P)
+        self.assertEqual(got, ([(1, 3)], [(1, 0)]))
+
     def test_a_car_drives_a_lane_s_corner_as_a_curve(self):
         p = np.array([[0.0, 0.0], [30.0, 0.0], [30.0, 30.0]])
         L = {"edge": [0], "off": [0]}
@@ -549,7 +559,8 @@ class Fit(unittest.TestCase):
         k0, k1, kind = T.curve(p0, t0, p1, t1)
         q = T.bezier(p0, t0, p1, t1, k0, k1, T.N_FIT)
         mid = q[T.N_FIT // 2]
-        surf = self.Surface(lambda x, y: np.hypot(x - mid[0], y - mid[1]) < 1.0)
+        # (an island 0.6 m round on the curve's middle: the curve kept clears it by half a car's width, CAR_HALF)
+        surf = self.Surface(lambda x, y: np.hypot(x - mid[0], y - mid[1]) < 0.6)
         L = {"edge": [], "dir": [], "kind": [], "w": []}
         st = T.strips(L, {})
         lines = [T.bezier(p0, t0, p1, t1, k0, k1)]
@@ -558,7 +569,7 @@ class Fit(unittest.TestCase):
         self.assertIn(0, scaled)
         s0, s1 = scaled[0]
         got = T.bezier(p0, t0, p1, t1, k0 * s0, k1 * s1, T.N_FIT)
-        self.assertGreater(np.hypot(got[:, 0] - mid[0], got[:, 1] - mid[1]).min(), 1.0 - 1e-9)
+        self.assertGreater(np.hypot(got[:, 0] - mid[0], got[:, 1] - mid[1]).min(), 0.6 + T.CAR_HALF - 1e-9)
         k = T.curvature(got)
         self.assertLessEqual(np.abs(k).max(), max(np.abs(T.curvature(q)).max(), 1 / T.R_MIN) + 1e-9)
         self.assertFalse((k > 0.005).any() and (k < -0.005).any())   # (it turns one way)

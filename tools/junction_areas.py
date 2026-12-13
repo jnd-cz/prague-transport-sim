@@ -23,7 +23,10 @@ several (the maintainer, 2026-12-11, of Spojovací, Ohrada, Balabenka and Kbelsk
   throats' ends, joined to the junction's nodes, closed at each throat; its islands are its holes.
 
 Two junctions whose throats meet on the edge between them (under JOIN_UNDER m left) are one (`areas` joins them and
-looks again); a driveway's node joins only the junction whose throat lies beyond it (`minor_seeds`).
+looks again); a driveway's node joins only the junction whose throat lies beyond it (`minor_seeds`), but across a
+median it is the crossing's (the user, 2026-12-13, line 9 at -8668, -1222: a service road across the tram reservation
+between a dual carriageway's two one-way halves was two driveways' nodes, their throats sharing it; a lane 1.1 m long
+was left over the tracks and the paths looped into it).
 
 - **A fork** (one-way edges parting or merging) is no junction: the lanes run through it. The branch that goes on
   keeps its lanes from the node; any other begins where its line is clear of that one's carriageway (`fork_clear`:
@@ -150,8 +153,9 @@ def clusters(R, driven, half, P, ring=(), joined=(), minor=()):
                 m += E["length"][x] / 1000
                 if x in ring:
                     break
-            if (far in S and far != n and x not in ring and n not in minor and far not in minor
-                    and (m <= reach[n] + reach[far] or median_link((e, end), R, at, P, ring, (x, 1 - xe), m))):
+            if far in S and far != n and x not in ring and (
+                    (n not in minor and far not in minor and m <= reach[n] + reach[far])
+                    or median_link((e, end), R, at, P, ring, (x, 1 - xe), m)):
                 union(n, far)
     for a, b in joined:
         if a in up and b in up:

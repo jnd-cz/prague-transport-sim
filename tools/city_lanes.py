@@ -531,6 +531,41 @@ def groups(R, M, lanes_on, ring=(), inside=()):
     return short, {n: find(n) for n in up}
 
 
+CYCLE_ON = math.radians(30)   # a cycle lane goes on through a junction where a driving lane goes on within this
+
+
+def cycle_paths(pairs, ends, L, P):
+    """The cycle lanes' ways straight on through their junctions (the user, 2026-12-13, line 9 at -8668, -1222: the
+    cycle lane should go on straight through): where a driving lane's path goes on within CYCLE_ON from its edge to the
+    next, the edge's cycle lanes running its way to the next edge's running its way, by their order from the left.
+    Returns (pairs, ends) as `junction_paths`'."""
+    cyc = defaultdict(list)
+    for ln in range(len(L["edge"])):
+        if KINDS[L["kind"][ln]] == "cycle" and L["dir"][ln]:
+            cyc[(L["edge"][ln], L["dir"][ln])].append(ln)
+    if not cyc:
+        return [], []
+
+    def way(e, end, into):
+        """The travel heading at edge e's end `end`, into its junction (into) or out of it."""
+        p = P[e]
+        cum = along(p)
+        t = tangent(p, cum, float(cum[-1]) if end else 0.0, 4.0)
+        return t if (end == 1) == into else -t
+    out, done = [], set()
+    for (a, b), (ea, eb) in zip(pairs, ends):
+        ka, kb = (L["edge"][a], L["dir"][a]), (L["edge"][b], L["dir"][b])
+        if (ka, kb) in done or ka not in cyc or kb not in cyc or ka[0] == kb[0]:
+            continue
+        done.add((ka, kb))
+        u, v = way(ka[0], ea, True), way(kb[0], eb, False)
+        if math.acos(max(-1.0, min(1.0, float(u @ v)))) > CYCLE_ON:
+            continue
+        for x, y in zip(sorted(cyc[ka], key=lambda q: L["i"][q]), sorted(cyc[kb], key=lambda q: L["i"][q])):
+            out.append(((x, y), (ea, eb)))
+    return [p for p, _ in out], [q for _, q in out]
+
+
 def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None, closed=(), forks=()):
     """The movements of every junction and the joins between them: (pairs [(lane, lane)], joins [(lane, lane)], the
     counts, the car heads by their stop's (edge, direction), ends: per pair then per join (the first lane's end, the
@@ -844,6 +879,7 @@ INSIDE = 0.3      # m inside another lane's strip before a point is on it
 FAULTS = ("a sidewalk", "an island or green", "an oncoming lane", "a lane beside", "a lane across", "a lane both ways",
           "parking", "cycle")
 N_FIT = 24        # points a curve is judged on
+CAR_HALF = 0.9    # m: half a car's width, the room a path keeps from a kerb or an island either side
 FIT_BATCH = 400   # paths whose candidates are judged at once
 NEAR_LINE = 0.5   # m across: a way straight on further off its line than this is counted (the plan's check, #1188)
 
@@ -931,8 +967,8 @@ def strips(L, lines, level=None):
 
 def faults(curves, own, L, st, surface=None, track=None):
     """Per curve (its points) how many of its points are on a fault and the faults' names: on no road cell of the
-    street surface where the surface has the square (a sidewalk; an island or green, but for a track's body within
-    BODY m of its axis), or inside the strip of a lane other than its own two (`own`: (lane, lane)), by the lane's kind
+    street surface where the surface has the square, at the path or CAR_HALF m either side of it (a sidewalk; an island
+    or green, but for a track's body within BODY m of its axis), or inside the strip of a lane other than its own two (`own`: (lane, lane)), by the lane's kind
     and its direction against the path's: an oncoming lane, a lane beside, a lane across, a lane both ways, a parking
     strip, a cycle lane. Only the lanes on the path's own level count (a lane on a bridge over it is none), and the
     surface only while the path is on the ground. The points within END m of either end are not looked at."""
@@ -957,9 +993,16 @@ def faults(curves, own, L, st, surface=None, track=None):
               for i in (0, 1))
     ground = ((la == 0) | (lb == 0))[owner]
     if surface is not None:
-        cells = np.concatenate([surface.at(pts[a:a + 50000, 0], pts[a:a + 50000, 1]) for a in range(0, len(pts), 50000)])
-        has = np.asarray([(int(i), int(j)) in surface.sq for i, j in zip(np.floor(pts[:, 0] / surface.cell), np.floor(pts[:, 1] / surface.cell))], dtype=bool)
-        off = has & ((cells & 1) == 0) & ground
+        def offroad(q):
+            c = np.concatenate([surface.at(q[a:a + 50000, 0], q[a:a + 50000, 1]) for a in range(0, len(q), 50000)])
+            h = np.asarray([(int(i), int(j)) in surface.sq for i, j in zip(np.floor(q[:, 0] / surface.cell), np.floor(q[:, 1] / surface.cell))], dtype=bool)
+            return h & ((c & 1) == 0), c
+        # (the car's two sides too, CAR_HALF either way: a path whose middle kept 0.3 m off a bus bay's kerb ran a
+        # car's side over it)
+        nrm = np.stack([tang[:, 1], -tang[:, 0]], axis=1)
+        (oc, cc), (ol, c_l), (orr, c_r) = offroad(pts), offroad(pts + nrm * CAR_HALF), offroad(pts - nrm * CAR_HALF)
+        cells = np.where(oc, cc, np.where(ol, c_l, c_r))
+        off = (oc | ol | orr) & ground
         walk = off & ((cells & 2) > 0)
         other = np.nonzero(off & ~walk)[0]
         body = np.zeros(len(pts), dtype=bool)
@@ -1534,6 +1577,10 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
                                                          closed, forks)
     if bans:
         numbers_j["turn restrictions read"] = bans[3]
+    cyc_pairs, cyc_ends = cycle_paths(pairs, ends[:len(pairs)], L, P)
+    pairs, ends = pairs + cyc_pairs, ends[:len(pairs)] + cyc_ends + ends[len(pairs):]
+    numbers_j["cycle lanes' ways straight on"] = len(cyc_pairs)
+    numbers_j["connectors"] = len(pairs)
     both = pairs + joins
 
     stops_at = dict(M) if by_area else stop_lines(R, M, P, short)
@@ -1583,11 +1630,12 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         p0, t0_, p1, t1 = sh
         k0, k1, kind = curve(p0, t0_, p1, t1)
         which[kind] += 1
-        if kind == "arc" and c < len(pairs):
+        car = c < len(pairs) and KINDS[L["kind"][pairs[c][0]]] in DRIVEN   # (the counts are the cars' paths')
+        if kind == "arc" and car:
             ang = turn(t0_, t1)
             # (a sharp turn, but for the turn right from the right lane: the kerb's own corner)
             tight += min(k0, k1) / (4 / 3 * math.tan(abs(ang) / 4)) < R_TURN - 0.5 and not (ang < 0 and pairs[c][0] in rightmost)
-        if kind == "shift" and c < len(pairs):
+        if kind == "shift" and car:
             # (off its line: across the two lanes' mean heading, which a street's own bend does not move)
             tm = (t0_ + t1) / (np.hypot(*(t0_ + t1)) or 1)
             across = abs(float((p1 - p0)[0] * tm[1] - (p1 - p0)[1] * tm[0]))
@@ -1596,7 +1644,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         parts.append((c, p0, t0_, p1, t1, k0, k1, kind))
         handles.append(None)
         lines.append(bezier(p0, t0_, p1, t1, k0, k1) if kind != "none" else None)
-        long += c < len(pairs) and float(np.hypot(*(p1 - p0))) > LONG
+        long += car and float(np.hypot(*(p1 - p0))) > LONG
     # (each path fitted in its junction: off the kerbs and islands, off the other lanes' strips; `fit`)
     lane_lines = {ln: drive_line(L, ln, P, frames, *span[ln]) for ln in range(len(L["edge"]))}
     st = strips(L, lane_lines, E.get("level"))

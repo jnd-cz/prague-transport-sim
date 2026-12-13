@@ -156,6 +156,19 @@ class Areas(unittest.TestCase):
         self.assertEqual((n["junctions"], inside, cut[(0, 1)], node_g[3] == node_g[1]), (1, {1}, 8.0, True))
         self.assertIn((5, 0), cut)
 
+    def test_a_service_road_across_a_median_joins_its_two_driveway_nodes_into_one_junction(self):
+        # a dual carriageway (eastbound on y = 0, westbound on y = 20) whose two halves a service road crosses on x = 0,
+        # through a node over the tram reservation (y = 10), and leaves south: each half's node is a driveway's
+        nodes = {0: (-60, 0), 1: (0, 0), 2: (60, 0), 3: (60, 20), 4: (0, 20), 5: (-60, 20), 6: (0, -60), 8: (0, 10)}
+        edges = [(0, 1), (1, 2), (3, 4), (4, 5), (6, 1), (1, 8), (8, 4)]
+        R = graph(nodes, edges, [1, 1, 1, 1, 0, 0, 0])
+        R["edges"]["cls"], R["classes"] = [0, 0, 0, 0, 1, 1, 1], ["tertiary", "service"]
+        P = {e: cl.points(R["edges"]["xy"][e]) for e in range(7)}
+        S, at = ja.seeds(R, set(P))
+        self.assertEqual(ja.minor_seeds(R, S, P), {1, 4})
+        inside, node_g, cut, out, n = ja.areas(division(R), R, P)
+        self.assertEqual((node_g[1] == node_g[4], inside, n["junctions"]), (True, {5, 6}, 1))
+
     def test_the_area_is_the_road_between_the_throats(self):
         class Surface:   # a cross of two streets 8 m wide, as road cells
             def at(self, x, y):
