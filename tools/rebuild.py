@@ -631,7 +631,8 @@ TILE_ZEBRAS = ["tile_zebras.py"]     # (the pedestrian crossings' paint per tile
 TILE_TUNNELS = ["tile_tunnels.py"]   # (the tunnels through rock per tile: the vault, the floor, the portals, #1059)
 TILE_DECKS = ["tile_decks.py"]       # (the survey's decks per tile: a bridge's surface over the ground, its slab, #1059)
 TILE_PLATFORMS = ["tile_platforms.py"]  # (the stops' platforms the survey does not draw, as strips per tile, #1058)
-TILE_NETWORK = ["tile_network.py"]   # (the footways, crossings, doors, platforms' accesses and roads' heights per tile, #1189)
+TILE_NETWORK = ["tile_network.py"]   # (the footways, crossings, doors, platforms' accesses, roads' heights and the lanes at
+                                     # crossings and Vienna-type stops per tile, #1189; it reads data/city.lanes.json)
 BRIDGE_WAYS = ["bridge_ways.py"]     # (the ways on bridges on the decks the tiles' models carry them at, #1145)
 
 
