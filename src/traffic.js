@@ -99,9 +99,12 @@ class Path {
 // the stations between its ends, the offset between them as the line between the two; a lane that begins along its edge
 // begins half a station before its first). Each point is moved square to the segment it lies on (from it on: a point on
 // a vertex, by the segment after it). [] where under 0.5 m is left. Its `at`: each point's m along the edge.
+// On a street's line laid on its carriageway (`p.m`: laidLine) a place keeps its m along OSM's line and lies on the laid
+// line there: the laid line's own points between the stations are the lane's too, and a lane with two stations or more
+// goes on past its first and last as through its two nearest (city_lanes.lane_span).
 function laneSpan(p, off, lo, hi) {
-  const n = p.length, cum = [0];
-  for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+  const n = p.length, laid = p.m, cum = laid || [0];
+  if (!laid) for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
   const len = cum[n - 1];
   let at, o;
   lo = Math.max(lo, 0); hi = Math.min(hi, len);
@@ -113,9 +116,13 @@ function laneSpan(p, off, lo, hi) {
     if (off[m - 1] === null || off[m - 1] === undefined) hi = Math.min(hi, ss[ss.length - 1] + len / m / 2);
     if (hi - lo < 0.5) return [];
     at = [lo, ...ss.filter((s) => s > lo + 0.01 && s < hi - 0.01), hi];
+    if (laid) at = [...new Set([...at, ...cum.filter((s) => s > lo + 0.01 && s < hi - 0.01)])].sort((u, v) => u - v);
+    const N = ss.length, run = laid && N > 1;
     o = at.map((s) => {
+      if (run && s < ss[0]) return oo[0] + ((s - ss[0]) * (oo[1] - oo[0])) / (ss[1] - ss[0]);
+      if (run && s > ss[N - 1]) return oo[N - 1] + ((s - ss[N - 1]) * (oo[N - 1] - oo[N - 2])) / (ss[N - 1] - ss[N - 2]);
       if (s <= ss[0]) return oo[0];
-      if (s >= ss[ss.length - 1]) return oo[oo.length - 1];
+      if (s >= ss[N - 1]) return oo[N - 1];
       let i = 0;
       while (ss[i + 1] < s) i++;
       return oo[i] + ((oo[i + 1] - oo[i]) * (s - ss[i])) / (ss[i + 1] - ss[i]);
@@ -127,14 +134,25 @@ function laneSpan(p, off, lo, hi) {
   }
   let k = 0;
   const out = at.map((s, i) => {
-    // (the segment it lies on; a point within float's noise of a vertex is that vertex)
+    // (the segment it lies on; a point within float's noise of a vertex is that vertex. Along it by the edge's m, which on
+    // a laid line are OSM's; across it square to its own direction)
     while (k < n - 2 && cum[k + 1] <= s + 1e-9) k++;
-    const seg = cum[k + 1] - cum[k], safe = seg > 0 ? seg : 1, t = Math.abs(s - cum[k]) < 1e-9 ? 0 : (s - cum[k]) / safe;
-    const dx = p[k + 1][0] - p[k][0], dy = p[k + 1][1] - p[k][1];
+    const dx = p[k + 1][0] - p[k][0], dy = p[k + 1][1] - p[k][1], seg = Math.hypot(dx, dy), safe = seg > 0 ? seg : 1;
+    const dm = cum[k + 1] - cum[k], t = Math.abs(s - cum[k]) < 1e-9 ? 0 : (s - cum[k]) / (dm > 0 ? dm : 1);
     return [p[k][0] + dx * t + (dy / safe) * o[i], p[k][1] + dy * t - (dx / safe) * o[i]];
   });
   out.at = at;
   return out;
+}
+
+// an edge's line laid on its street (data/city.lanes.json `laid`, tools/street_lay.py: [m, x, y, ...] cm, the first
+// absolute, then differences) as points (m), `m` the metres along OSM's line each is at
+function laidLine(f) {
+  const pts = [], m = [];
+  let a = 0, x = 0, y = 0;
+  for (let i = 0; i < f.length; i += 3) { a += f[i]; x += f[i + 1]; y += f[i + 2]; m.push(a / 100); pts.push([x / 100, y / 100]); }
+  pts.m = m;
+  return pts;
 }
 
 // m along a lane's line (a to b) of a place m along its edge (a stop line): through the points laneSpan made at their
@@ -560,6 +578,10 @@ export class Traffic {
     // as the line network's car paths were, both ends where they are; OSM's corners turned a van's box into a passing
     // tram, #1259's question 4. A line of two points is straight already)
     const SM = L.smooth || null;
+    // (a lane lies on its street's line laid on the carriageway where the file has it, `laid`, no longer on OSM's line
+    // with its jogs, #1223; the road keeps OSM's line, along which the tiles' heights are stored)
+    const laid = new Map();
+    for (let i = 0; i < (C.laid?.edge.length || 0); i++) laid.set(C.laid.edge[i], C.laid.p[i]);
     const edgePts = (e) => {
       const f = E.xy[e], out = [];
       let x = 0, y = 0;
@@ -574,6 +596,8 @@ export class Traffic {
       return r;
     };
     const paths = [C.connectors, C.joins].filter(Boolean);
+    // (a path's knots, `k` [path, x, y, ix, iy, ox, oy, ...]: a way back round an island's end, #1223)
+    this.cityKnots = new Map(paths.map((P) => [P, new Map((P.k || []).map((k) => [k[0], k]))]));
     // (which end of each lane a path runs between: bit 1 the first lane's end at its edge's b, bit 2 the next lane's; a
     // file without the curves: by the lanes' directions)
     const flag = (P, i) => (P.c ? P.c[5 * i + 4] : (L.dir[P.a[i]] >= 0 ? 1 : 0) | (L.dir[P.b[i]] < 0 ? 2 : 0));
@@ -610,7 +634,8 @@ export class Traffic {
         if (road.path.length >= 15) addIndex('r', this.roads.length - 1, road.path); // spawn only on real streets
       }
       if (!road) continue;
-      const raw = laneSpan(road.path.p, L.off[ln], L.from[ln] / 100, L.to[ln] / 100);
+      if (road.laid === undefined) road.laid = laid.has(e) ? laidLine(laid.get(e)) : null;
+      const raw = laneSpan(road.laid || road.path.p, L.off[ln], L.from[ln] / 100, L.to[ln] / 100);
       if (raw.length < 2) continue;
       const sm = SM && raw.length > 2 ? smoothPolyline(raw, SM[0], SM[1]) : null, pts = sm ? sm.pts : raw, along = alongLane(raw, sm);
       const lo = L.from[ln] / 100, hi = L.to[ln] / 100, d = L.dir[ln];
@@ -675,7 +700,9 @@ export class Traffic {
 
   // the city's path from lane a to lane b (its out { to, i, list }) as a connector's path, from p0 (a's end) to p1 (b's
   // start): the file's cubic by its two handles (dm from the two ends); a file without them, tangent to both lanes a third
-  // of the chord long (the old connector's curve)
+  // of the chord long (the old connector's curve). A path with knots (a way back round an island's end): the cubic pieces
+  // from a's end through them to b's start, each knot's handles into it and out of it in dm, the file's two handles the
+  // first piece's and the last's (src/cityOverlay.js draws them so)
   _cityConnector(a, out, p0, p1) {
     const P = out.list, i = out.i, A = [p0.x, p0.y], B = [p1.x, p1.y];
     let c1, c2;
@@ -684,7 +711,17 @@ export class Traffic {
       const d = Math.hypot(B[0] - A[0], B[1] - A[1]) / 3;
       c1 = [A[0] + p0.hx * d, A[1] + p0.hy * d]; c2 = [B[0] - p1.hx * d, B[1] - p1.hy * d];
     }
-    return new Path(curvePoints(A, c1, c2, B));
+    const kn = P.c && this.cityKnots?.get(P)?.get(i);
+    if (!kn) return new Path(curvePoints(A, c1, c2, B));
+    const pts = [];
+    let s = A, h = c1;
+    for (let j = 1; j + 5 < kn.length; j += 6) {
+      const q = [kn[j] / 100, kn[j + 1] / 100];
+      pts.push(...curvePoints(s, h, [q[0] - kn[j + 2] / 10, q[1] - kn[j + 3] / 10], q).slice(pts.length ? 1 : 0));
+      s = q; h = [q[0] + kn[j + 4] / 10, q[1] + kn[j + 5] / 10];
+    }
+    pts.push(...curvePoints(s, h, c2, B).slice(1));
+    return new Path(pts);
   }
 
   // whether a connector passes within a car's width of the last (end) or first 5 m of a lane, where a
@@ -1070,8 +1107,8 @@ export class Traffic {
         const r = this.roads[k];
         const lane = r.lanes[Math.floor(this.rand() * r.lanes.length)];
         if (lane) {
-          // (on the city's lanes: the lane between lo and hi m along its edge, #1190)
-          const s = Math.max(0, Math.min(lane.path.length, lane.outs ? (lane.dir > 0 ? s0 - lane.lo : lane.hi - s0) : (lane.dir > 0 ? s0 : r.path.length - s0) - lane.trim));
+          // (on the city's lanes: the lane's own m at the place s0 m along its edge, #1190)
+          const s = Math.max(0, Math.min(lane.path.length, lane.sOf ? lane.sOf(s0) : (lane.dir > 0 ? s0 : r.path.length - s0) - lane.trim));
           // (not within 50 m of a stop line that is not green: it came in at speed and ran the red)
           // (from the stop line, which can be up to 40 m before the lane's end: a car spawned 10 m before a
           // red line at 11.5 m/s, line 17 seed 5)

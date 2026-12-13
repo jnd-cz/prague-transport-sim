@@ -69,6 +69,26 @@ GREEN = """async () => {
   return { entered, fed: id - 100, hits: r.hits.length, overlaps: r.overlaps.length };
 }"""
 
+# the lanes file's street lines laid on the carriageway and a way back through knots (#1223's `laid` and `k`; #1190): OSM's
+# line of edge 0 runs east along y 0, its laid line 2 m north, 3 m at its middle; edge 1 runs back west along y 6. Lane 0
+# lies 1.75 m right of edge 0, lane 1 right of edge 1 (y 7.75); the way back from lane 0's end to lane 1's start runs on
+# 10 m past it and half circles through (114, 4)
+LAID = """async () => {
+  const T = window.S.build({ roads: [{ p: [[-100, 0], [0, 0]], o: 1 }], format: 'city' });
+  const R = { format: 1, build: 't', nodes: { xy: [0, 0, 100000, 0, 100000, 6000, 0, 6000] },
+    edges: { a: [0, 2], b: [1, 3], way: [0, 1], length: [100000, 100000], level: [0, 0], car: [1, 1], xy: [[0, 0, 100000, 0], [100000, 6000, -100000, 0]] } };
+  const C = { format: 1, roads: 't', station: 10, kinds: ['drive'], laid: { edge: [0], p: [[0, 0, 200, 5000, 5000, 100, 5000, 5000, -100]] },
+    lanes: { edge: [0, 1], dir: [1, 1], i: [0, 0], kind: [0, 0], off: [175, 175], w: [300, 300], from: [0, 0], to: [10000, 10000] },
+    connectors: { a: [0], b: [1], c: [33, 0, 33, 0, 1], k: [[0, 11000, 25, 33, 0, 21, 0, 11400, 400, 0, 21, 0, 21, 11000, 775, -21, 0, -33, 0]] },
+    joins: { a: [], b: [], c: [] }, groups: [], group: [], stops: [], unlit: [], local: [] };
+  T._loadCityLanes(R, C, () => {}, null);
+  const a = T.cityLane[0][0], b = T.cityLane[1][0], conn = T.connector(a, b), mid = a.path.at(a.sOf(50));
+  const near = (x, y) => Math.min(...conn.path.p.map(([u, v]) => Math.hypot(u - x, v - y)));
+  return { ys: a.path.p.map(([, y]) => Math.round(y * 100) / 100), mid: [mid.x, mid.y],
+    b: b.path.p.map(([, y]) => y), knots: [near(110, 0.25), near(114, 4), near(110, 7.75)],
+    reach: Math.max(...conn.path.p.map(([x]) => x)), ends: [conn.path.p[0], conn.path.p[conn.path.p.length - 1]] };
+}"""
+
 SAME = """async ([name, args]) => {
   const S = window.S;
   const go = (fmt) => {
@@ -147,6 +167,19 @@ class TrafficScenes(unittest.TestCase):
         self.assertEqual(r['a'], 2)
         self.assertEqual(r['b'], {'active': False, 'road': 3})
         self.assertEqual((r['hits'], r['overlaps']), (0, 0))
+
+    def test_a_car_drives_the_laid_street_line_and_a_way_back_through_its_knots(self):
+        # (#1223's lanes file: a lane on its street's line laid on the carriageway, no longer on OSM's; a way back round an
+        # island's end through the build's knots, src/cityOverlay.js drawing it the same)
+        r = self.page.evaluate(LAID)
+        self.assertEqual(r['ys'], [0.25, 1.25, 0.25])   # (1.75 m right of the laid line, OSM's at y 0 would give -1.75)
+        # (a place 50 m along OSM's line is on the laid line's point there, 1.75 m square to its next segment)
+        self.assertLess(abs(r['mid'][0] - 49.965) + abs(r['mid'][1] - 1.25035), 0.0001, r['mid'])
+        self.assertEqual(set(r['b']), {7.75})            # (an edge without a laid line keeps OSM's)
+        self.assertLess(max(r['knots']), 0.001, 'the way back runs through its knots')
+        self.assertAlmostEqual(r['reach'], 114, places=6)
+        self.assertLess(abs(r['ends'][0][0] - 99.965), 0.001)
+        self.assertEqual(r['ends'][1], [100, 7.75])
 
     def test_a_car_on_green_goes_before_an_unlit_side_streets_next_car(self):
         # (#1190, the record's §2: an approach without a group is an unsignalled side entry and gives way; before, a car on
