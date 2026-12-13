@@ -26,7 +26,7 @@ export const GAME_PACE={walk:1.2,foot:.44,gap:.52,stairGap:.64,laneSteps:20,out:
 const STEP=.05,lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>t*t*(3-2*t),tau=Math.PI*2;
 const turn=(a,b,t)=>a+(((b-a+Math.PI)%tau+tau)%tau-Math.PI)*t;
 function stairSample(door,floorY,t,scale,startZ=.37,foot=.64){
- const up=[{z:1.58,y:door.platformY},...door.entryLevels.map((b,i)=>({z:i===2?.60:(b.zMin+b.zMax)/2+.08,y:b.y})),{z:startZ,y:floorY}],points=up.reverse().concat({z:1.85,y:door.platformY}),duration=foot,index=Math.min(points.length-2,Math.floor(t/duration)),u=Math.min(1,(t-index*duration)/duration),moving=index%2,feet=[{...points[0]},{...points[0]}];
+ const up=[{z:1.58,y:door.platformY},...door.entryLevels.map((b,i)=>({z:b.footZ??(i===2?.60:(b.zMin+b.zMax)/2+.08),y:b.y})),{z:startZ,y:floorY}],points=up.reverse().concat({z:1.85,y:door.platformY}),duration=foot,index=Math.min(points.length-2,Math.floor(t/duration)),u=Math.min(1,(t-index*duration)/duration),moving=index%2,feet=[{...points[0]},{...points[0]}];
  for(let k=0;k<index;k++)feet[k%2]={...points[k+1]};const start=feet[moving],end=points[index+1],v=smooth(u);feet[moving]={z:lerp(start.z,end.z,v),y:lerp(start.y,end.y,v)+.04*Math.sin(Math.PI*u)};
  const z=(feet[0].z+feet[1].z)/2,y=(feet[0].y+feet[1].y)/2,targets=feet.map(f=>({x:-(z-f.z)/scale,y:f.y-y+.107})),hipsHeight=Math.min(.94,...targets.map(f=>f.y+.015+Math.sqrt(Math.max(.02,.83*.83-f.x*f.x))));
  return {z,y,legPose:{hipsHeight,feet:targets},animationPhase:(index+u)/2};

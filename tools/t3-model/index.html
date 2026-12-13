@@ -32,7 +32,9 @@
 <header><div class="eyebrow">Prague · Vehicle collection / 01</div><h1>Tatra T3</h1><p></p></header>
 <aside aria-label="Model controls">
   <label for="vehicle">Tram car<select id="vehicle"><option value="6312">Tatra T3 · 6312</option><option value="6892">Tatra T3 · 6892</option></select></label>
-<div class="views"><button data-view="hero">Perspective</button><button data-view="front">Front</button><button data-view="quarter">Front quarter</button><button data-view="side">Door side</button><button data-view="rear">Rear</button><button data-view="rear-window">Rear window</button><button data-view="entry">Entry steps</button><button data-view="bogie">Wheels &amp; brake</button><button data-view="interior">Interior</button><button data-view="collector">Collector</button><button data-view="coupler">Coupler</button></div>
+<div class="views"><button data-view="hero">Perspective</button><button data-view="front">Front</button><button data-view="quarter">Front quarter</button><button data-view="side">Door side</button><button data-view="rear">Rear</button><button data-view="rear-window">Rear window</button><button data-view="entry">Entry steps</button><button data-view="bogie">Wheels &amp; brake</button><button data-view="interior">Interior</button><button data-view="plan">Floor plan</button><button data-view="collector">Collector</button><button data-view="coupler">Coupler</button></div>
+  <label>Passengers<select id="passengers"><option value="empty">Empty</option><option value="board">Board a full car</option><option value="seats">Show seats occupied</option><option value="full">Show full car</option><option value="alight">Alight a full car</option></select></label>
+  <output id="aboard" hidden></output>
   <label>Front doors<input id="door1" aria-label="Front doors" type="range" min="0" max="1" step=".01" value="0"></label>
   <label>Middle doors<input id="door2" aria-label="Middle doors" type="range" min="0" max="1" step=".01" value="0"></label>
   <label>Rear doors<input id="door3" aria-label="Rear doors" type="range" min="0" max="1" step=".01" value="0"></label>

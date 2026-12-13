@@ -54,11 +54,35 @@ function reset() {
   for (const id of ['door1', 'door2', 'door3', 'bogies', 'wipers']) $(id).value = 0;
   $('pantograph').value = .68; $('wheels').checked = false; wheelAngle = 0; pose();
 }
-$('reset').addEventListener('click', reset);
+let passengers;
+$('passengers').addEventListener('change', async () => {
+  const select = $('passengers');
+  select.disabled = true;
+  try {
+    passengers ??= await (await import('./passengers.js')).passengerPreview(scene, variant);
+    if (select.value === 'board' || select.value === 'alight') {
+      for (const id of ['door1', 'door2', 'door3']) $(id).value = 1;
+      pose();
+    }
+    passengers.show(select.value);
+    $('error').textContent = '';
+  } catch (e) {
+    select.value = 'empty';
+    $('error').textContent = e.message;
+  } finally { select.disabled = false; }
+});
+$('reset').addEventListener('click', () => {
+  reset();
+  $('passengers').value = 'empty';
+  passengers?.show('empty');
+});
 function view(name) {
   viewName = name;
+  // Cut the roof above head height for a view of all occupied places at once.
+  renderer.clippingPlanes = name === 'plan' ? [new THREE.Plane(new THREE.Vector3(0, -1, 0), 2.66)] : [];
   const views = { hero: [-15, 7.0, 19], front: [0, 3.2, 18], side: [-23, 3.4, 0], rear: [9, 5.5, -19], left: [20, 5, 13] };
   const closeups = {
+    plan: { eye: [-3, 20, 0], target: [0, 1, 0] },
     front: { eye: [0, 1.65, 16.4], target: [0, 2.46, 6.2] },
     'rear-window': { eye: [.12, 1.70, -12.1], target: [0, 1.72, -6.8] },
     quarter: { eye: [7.6, 1.65, 15.3], target: [0, 2.10, 3.4] },
@@ -102,7 +126,14 @@ addEventListener('resize', resize); resize(); view('hero');
 let last = performance.now();
 renderer.setAnimationLoop(now => {
   if ($('wheels').checked) { wheelAngle += Math.min(.05, (now - last) / 1000) * 2; pose(); }
-  last = now; controls.update(); renderer.render(scene, camera);
+  controls.update();
+  if (passengers) {
+    const n = passengers.update(Math.min(.1, (now-last)/1000), camera, [value('door1'),value('door2'),value('door3')]);
+    $('aboard').hidden = $('passengers').value === 'empty';
+    const count = n + ' aboard';
+    if ($('aboard').textContent !== count) $('aboard').textContent = count;
+  }
+  last = now; renderer.render(scene, camera);
   const draws = renderer.info.render.calls;
   if (draws !== previousDraws) {
     statsOutput.textContent = geometryCount + ' · ' + draws + ' studio draws';

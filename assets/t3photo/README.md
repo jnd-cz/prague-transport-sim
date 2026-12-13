@@ -90,8 +90,7 @@ probe those joins in the studio and after GLB re-import. [Cab and rear platform 
 The 6312 cab photo (`18532.jpg`, maintainer, #1250) shows a short panel behind the driver,
 a glazed gate angled forward and a short fixed panel beside the front jamb. Both models follow that
 outline. Its dimensions are estimated, and the 6892 fit uses the 6312 reference. Both cars have two
-44 cm front-door lanes checked at 92% opening and a 56 cm corridor into the aisle. The complete standing layouts still
-need to be measured for each car. [Front entrance comparison](front-access.jpg).
+44 cm front-door lanes checked at 92% opening and a 56 cm corridor into the aisle. [Front entrance comparison](front-access.jpg).
 The view down through the end window (`20261121_124445.jpg`) supplies the broad centre bow before
 the tighter corners. The stair photograph (`20261122_121753.jpg`) shows a projecting middle tread
 with clipped corners. Both cars use that profile. Door tops align with the 2.63 m window heads.
@@ -159,6 +158,27 @@ The default collector position is a display pose, not a simulation of contact wi
 
 ## Reproduce and check
 
+The studio's **Passengers** control boards or empties the selected car through its three folding doors.
+**Show seats occupied** fills its 24 chairs. **Show full car** adds 68 standing passengers for 6312
+or 69 for 6892. **Floor plan** cuts the roof away so the angled cab, vestibules and occupied places
+can be seen together. These counts describe the fitted game figures. The real cars' standing capacities
+were not measured. [Seated and full views of both cars](passenger-review.jpg).
+
+Each layout in `assets/passengers/t3-<car>-saloon.json` is tied to the SHA-256 of its own GLB.
+The floor survey samples the cushion surfaces, door treads, vestibules and cab partition in passenger
+coordinates (+X forward, +Z towards the doors). Boarding and alighting use the two measured lanes
+at each fully open doorway. Run `python -P -E tools/test_photo_passengers.py` to check the standing
+floor, cushions, stair and shoulder clearance, both lanes per door, and full and front-door-only exchanges.
+
+The example below reproduces 6312 from the repository root. For 6892 use its fleet number in
+the paths, seed 2, and the identifier `photo16s2` in both commands. This second arrangement fits the
+same 93 figures as the first and lets a full car empty faster than it fills at the game's pace.
+
+```powershell
+python -P -E tools/saloon.py --model assets/t3photo/tatra-t3-6312.glb --out reports/saloon-6312 --packing '{"search":{"id":"photo16","angles":16,"step":2,"trials":6,"moves":250,"seed":1}}'
+python -P -E tools/saloon.py --game reports/saloon-6312/t3-saloon-layout.json --packing-id photo16 --game-out assets/passengers/t3-6312-saloon.json
+```
+
 `python -P -E tools/test_t3photo.py --car 6312 --export` runs the geometry/export checks.
 Repeat with `--car 6892`. The report counts model triangles and reads frame draw calls at a fixed camera,
 then hides the car and subtracts the empty studio's draw calls to measure the car alone.
@@ -179,7 +199,7 @@ The studio works without world data. Its first load needs the same CDN as the ga
 | Files | Author / origin | Licence |
 |---|---|---|
 | `tatra-t3-6312.glb`, `tatra-t3-6892.glb`, generated lettering | Original models made for this project by Codex, revised 2026-11-23 | AGPL-3.0-or-later |
-| `rig-6312.json`, `rig.json`, `fleet-comparison.jpg`, `floor-comparison.jpg`, `front-access.jpg`, `preview.png`, `doors-open.png` | Rig manifests and original studio renders | AGPL-3.0-or-later |
+| `rig-6312.json`, `rig.json`, `fleet-comparison.jpg`, `floor-comparison.jpg`, `front-access.jpg`, `passenger-review.jpg`, `preview.png`, `doors-open.png` | Rig manifests and original studio renders | AGPL-3.0-or-later |
 | `../../src/t3photo.js` | Reproducible geometry and pose source | AGPL-3.0-or-later |
 
 Own-model licence follows the maintainer's 2026-11-12 change recorded in

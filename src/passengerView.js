@@ -48,13 +48,18 @@ export class PassengerView {
   // set's model, posed for this frame; gameView: its crowd's places; shows: the model shows passengers (its manifest's
   // `passengers`: working doors, a saloon and the saloon's layout measured from it (assets/passengers/), accepted by the maintainer; docs/vehicles.md)
   sync(game, model, gameView, shows = true) {
+    const cars = shows && model?.userData?.rigged ? model.userData.cars.map((c) => c.userData.rig.full) : [];
+    if (cars.length) model.updateMatrixWorld(true);
+    return this.syncCars(game, cars, model?.visible, gameView);
+  }
+
+  // Each node uses the passenger frame (+X forward, +Z right) and follows its car.
+  syncCars(game, cars, shown, gameView) {
     const recs = this.recs;
     recs.length = 0;
     if (game !== this.game) { this.game = game; this.seen.clear(); this.ghosts.clear(); this.used.clear(); }
-    const cars = shows && model?.userData?.rigged ? model.userData.cars.map((c) => c.userData.rig.full) : [];
     if (!game?.pax || !cars.length || cars.length !== game.pax.cars.length) return { recs, cars: [] };
-    model.updateMatrixWorld(true);
-    const t = game.clock, shown = model.visible, st = game.stops[game.nextStop];
+    const t = game.clock, st = game.stops[game.nextStop];
     const fit = game.pax.cars[0].c.layout.fitProfile.scale, edge = game.pax.cars[0].c.layout.doors[0].platformEdgeZ ?? 1.33;
     const alive = new Set();
     game.pax.cars.forEach((car, k) => {
@@ -176,7 +181,7 @@ export class PassengerView {
   // way they faced for a few seconds
   _ghost(s, t) {
     const g = { key: s.key, p: s.lastOut.p, yaw: s.lastOut.yaw, n: s.n, shirt: s.shirt, t0: t, t, walked: s.walked, along: null };
-    const game = this.game, route = game.route, q = route.nearest(g.p.x, -g.p.z);
+    const game = this.game, route = game.route, q = route?.nearest(g.p.x, -g.p.z);
     if (!q || q.d > 8) return g;
     // (the stop ahead, or the one just left: one let go after the tram has gone on)
     const st = [game.stops[game.nextStop], game.stops[game.nextStop - 1]].find((x) => {

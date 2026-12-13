@@ -11,7 +11,8 @@
 First, once, the city's track graph (track_graph: data/city.graph.json, from DI's network as every line's build_line
 reads it, #715), its speeds (osm_speeds --graph, data/city.speeds.json), OSM's structures (graph_structures,
 data/city.structures.json), its curvature (cant --graph, data/city.curvature.json) and the timetable's routes over it
-(graph_routes, data/city.routes.json): none reads a line's file, and a line's build may take its route from them
+(graph_routes, data/city.routes.json, after city_platforms below: its stops stand at the platforms' stop
+points, #1241): none reads a line's file, and a line's build may take its route from them
 (build_line.py --from-routes, #715 step 2). Then the city's world along it, still without a line (#715 step 4): its
 platforms with their stop points and the timetable's stops bound to them (city_platforms: data/city.platforms.json,
 data/city.stops.json), the survey round every track (dtm --city: data/city.dtm.json; it reads the platforms), the survey's lines round
@@ -68,6 +69,7 @@ and packs the tiles whose layer changed): tile_objects.py
 the buildings, walls and trees per tile on that ground, step 5, and
 tile_tracks.py the tracks per tile, tile_zebras.py the crossings' paint per tile, tile_tunnels.py the tunnels through rock,
 tile_decks.py the survey's decks over the ground, tile_platforms.py the stops' platforms the survey does not draw (#1058),
+tile_network.py the footways, crossings, doors, platforms' accesses and roads' heights per tile (#1189),
 bridge_ways.py the ways on bridges on the decks the tiles' models carry them at (the survey's where near), data/city.bridgeways.json,
 and tile_features.py the placed objects per tile,
 #31; about 20 min where
@@ -302,12 +304,13 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["osm_speeds.py", "--graph"], "graph_speeds.log", "the track graph's speeds"),  # (and the way trams run on each edge)
         (["graph_structures.py"], "graph_structures.log", "the track graph's structures"),  # (OSM's bridges, tunnels, roads under)
         (["cant.py", "--graph"], "graph_curvature.log", "the track graph's curvature"),
-        (["graph_routes.py"], "graph_routes.log", "the track graph's routes"),  # (after the speeds' one-way tracks)
         (["geoportal.py", "--city"], "city_geoportal.log", "Geoportál round every track"),  # (LOD2, bridges, walls, trees; #715)
         # (the whole Budovy 3D layer by #610's rule, the review's answers, the terrain's silhouette; #715 stage D step 4)
         (["city_landmarks.py", "--build"], "city_landmarks.log", "the city's landmarks and silhouette"),
         # the city's world along the graph (#715 step 4): each reads the ones before it
         (["city_platforms.py"], "city_platforms.log", "the city's platforms and stops"),
+        # (after the speeds' one-way tracks; the stops' signs from the platforms' stop points, #1241)
+        (["graph_routes.py"], "graph_routes.log", "the track graph's routes"),
         (["dtm.py", "--city"], "city_dtm.log", "the city's survey"),  # (it names the shelters' stops from the platforms)
         (["zps_source.py", "--city"], "city_zps.log", "the city's survey lines"),  # (walls, stairs edges; the stairs' areas)
         # (the styles' baseline where no fact or source says, the edges' and the lines': the graph, the stops' names; #1112)
@@ -357,7 +360,7 @@ WAITS = {
     "stop_depots": ("track_graph", "city_platforms"), "city_names": ("track_graph",),
     "loop_rests": ("track_graph", "graph_routes", "osm_speeds", "stop_depots",   # (vehicle_runs reads the depots)
                    "city_placement", "street_graph"),   # (the placement's stops, the roads' crossings)
-    "graph_routes": ("track_graph", "osm_speeds"), "city_platforms": ("track_graph", "osm_speeds"),
+    "graph_routes": ("track_graph", "osm_speeds", "city_platforms"), "city_platforms": ("track_graph", "osm_speeds"),
     "edge_drive": ("track_graph", "graph_routes"),
     "dtm": ("track_graph", "city_platforms"), "zps_source": ("dtm",),
     "ipr_track_scheme": ("track_graph", "city_platforms"),
@@ -619,6 +622,7 @@ TILE_ZEBRAS = ["tile_zebras.py"]     # (the pedestrian crossings' paint per tile
 TILE_TUNNELS = ["tile_tunnels.py"]   # (the tunnels through rock per tile: the vault, the floor, the portals, #1059)
 TILE_DECKS = ["tile_decks.py"]       # (the survey's decks per tile: a bridge's surface over the ground, its slab, #1059)
 TILE_PLATFORMS = ["tile_platforms.py"]  # (the stops' platforms the survey does not draw, as strips per tile, #1058)
+TILE_NETWORK = ["tile_network.py"]   # (the footways, crossings, doors, platforms' accesses and roads' heights per tile, #1189)
 BRIDGE_WAYS = ["bridge_ways.py"]     # (the ways on bridges on the decks the tiles' models carry them at, #1145)
 
 
@@ -711,6 +715,14 @@ def city_tiles():
     timeline("city", TILE_PLATFORMS, t9, None, r.returncode)
     if r.returncode:
         return "the city's tiles: the platforms FAILED, see reports/rebuild/tile_platforms.log"
+    t10 = time.time()
+    timeline("city", TILE_NETWORK, t10, None, "start")
+    with open(os.path.join(ROOT, "reports", "rebuild", "tile_network.log"), "w", encoding="utf-8") as f:
+        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_NETWORK[0]), *TILE_NETWORK[1:]], cwd=ROOT, stdout=f,
+                           stderr=subprocess.STDOUT, env=step_env("ground"))
+    timeline("city", TILE_NETWORK, t10, None, r.returncode)
+    if r.returncode:
+        return "the city's tiles: the network FAILED, see reports/rebuild/tile_network.log"
     t8 = time.time()
     with open(os.path.join(ROOT, "reports", "rebuild", "bridge_ways.log"), "w", encoding="utf-8") as f:
         r = subprocess.run([*PY, os.path.join(ROOT, "tools", BRIDGE_WAYS[0]), *BRIDGE_WAYS[1:]], cwd=ROOT, stdout=f,

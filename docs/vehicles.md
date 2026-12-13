@@ -417,6 +417,11 @@ and an interior (maintainer, 2026-11-25): its doors move (`moves`), its rig name
 maintainer has accepted. `tools/test_vehicles.py`
 checks all four. Today the hybrid shows them; the classic model and the built-in one do not.
 
+The photo models 6312 and 6892 have independent floor plans under review in the
+[model studio](../tools/t3-model/index.html). Its passenger controls use the game's boarding controller and
+figure renderer. The [photo model documentation](../assets/t3photo/README.md#reproduce-and-check) gives the
+capacities, measurement commands and clearance checks.
+
 How a model comes to show them:
 
 1. **Its saloon, from its model:** `python -P -E tools/saloon.py --model assets/<id>/<model>.glb` runs the passenger lab's

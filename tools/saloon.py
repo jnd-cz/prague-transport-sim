@@ -275,6 +275,7 @@ def main():
     ap.add_argument("--pace", help="with --alight: another pace as JSON (src/passengers/exit-flow.js PACE's fields)")
     ap.add_argument("--game", metavar="LAYOUT", help="write the game's saloon (assets/passengers/t3-saloon.json) from this layout and the "
                     "t3-saloon-navigation.json beside it")
+    ap.add_argument("--game-out", default=GAME, help="destination for the compact passenger layout produced by --game")
     ap.add_argument("--packing-id", default=GAME_PACKING, help=f"with --game: the packing (default {GAME_PACKING})")
     ap.add_argument("--packing-from", metavar="LAYOUT", help="with --game: take the packing from this layout of the same model, "
                     "each place checked on the --game layout's open floor")
@@ -284,10 +285,10 @@ def main():
         nav = json.load(open(os.path.join(os.path.dirname(os.path.abspath(args.game)), "t3-saloon-navigation.json"), encoding="utf-8"))
         source = json.load(open(args.packing_from, encoding="utf-8")) if args.packing_from else None
         saloon = game_saloon(layout, nav, args.packing_id, source)
-        write(GAME, json.dumps(saloon, separators=(",", ":"), ensure_ascii=False) + "\n")
+        write(args.game_out, json.dumps(saloon, separators=(",", ":"), ensure_ascii=False) + "\n")
         c = saloon["capacity"]
-        print(f"{os.path.relpath(GAME, ROOT)}: {c['seats']} seats + {c['standing']} standing ({args.packing_id}) = {c['shown']}, "
-              f"{os.path.getsize(GAME) // 1024} KB, model {saloon['assetSha256'][:16]}")
+        print(f"{os.path.relpath(args.game_out, ROOT)}: {c['seats']} seats + {c['standing']} standing ({args.packing_id}) = {c['shown']}, "
+              f"{os.path.getsize(args.game_out) // 1024} KB, model {saloon['assetSha256'][:16]}")
         return
     if args.alight:
         out = alight(json.load(open(args.alight, encoding="utf-8")), json.loads(args.pace) if args.pace else None)

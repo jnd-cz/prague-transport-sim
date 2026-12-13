@@ -7,6 +7,7 @@
 // cab's control panel (Control_Panel_18, x 5.42-6.94 m) marked by its box the floor behind the cab's partition by the front door, which
 // is open floor, part of the circulation area (maintainer, #249). The lab's own files keep them (the default).
 /** Offline plan-area estimate from the source mesh plus explicit passenger-space policy. */
+import {photoGeometry} from './photo-geometry.js';
 import {finishStandingLayouts} from './standing-priority.js';
 import {adaptivePacking} from './adaptive-packing.js';
 import {searchPacking} from './packing-search.js';
@@ -19,12 +20,13 @@ import {pointInPolygon,excludedFromPassengers} from '../../src/passengers/saloon
 export async function prepareFloor(layout,model,sha,opts={}){const files={};
 if(sha!==layout.assetSha256)throw new Error('Saloon source hash mismatch');
 const source=await new GLTFLoader().parseAsync(model.slice(0),'');source.scene.updateMatrixWorld(true);
+const photo=photoGeometry(source.scene);
 const meshes=[];source.scene.traverse(o=>{if(o.isMesh)meshes.push(o);});
 function triangles(o){const a=o.geometry.attributes.position,idx=o.geometry.index?.array??Array.from({length:a.count},(_,i)=>i),out=[];for(let i=0;i<idx.length;i+=3)out.push([0,1,2].map(j=>new T.Vector3().fromBufferAttribute(a,idx[i+j]).applyMatrix4(o.matrixWorld)));return out;}
-const floors=meshes.filter(o=>['Ground','Ground__Wave'].includes(o.material.name)).flatMap(triangles),wall=source.scene.getObjectByName('Interior_Walls_4'),wallPoints=[];
+const floors=(photo?.floors??meshes.filter(o=>['Ground','Ground__Wave'].includes(o.material.name))).flatMap(triangles),wall=photo?.shell??source.scene.getObjectByName('Interior_Walls_4'),wallPoints=[];
 for(const p of triangles(wall))for(let j=0;j<3;j++){const a=p[j],b=p[(j+1)%3];if((a.y<=1.4&&b.y>1.4)||(b.y<=1.4&&a.y>1.4)){const t=(1.4-a.y)/(b.y-a.y);wallPoints.push([a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t]);}}
 function hull(points){const p=[...new Map(points.map(p=>[p.map(v=>v.toFixed(5)).join(','),p])).values()].sort((a,b)=>a[0]-b[0]||a[1]-b[1]),cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),half=[];for(const v of p){while(half.length>1&&cross(half.at(-2),half.at(-1),v)<=0)half.pop();half.push(v);}const n=half.length;for(const v of p.slice(0,-1).reverse()){while(half.length>n&&cross(half.at(-2),half.at(-1),v)<=0)half.pop();half.push(v);}half.pop();return half;}
-const outline=hull(wallPoints),boxes=meshes.filter(o=>/^(Red|Blue)_Seat_\d+$/.test(o.name)||o.material.name==='Control_Panel'||/^Handles_7[2-7]$/.test(o.name)).map(o=>{const b=new T.Box3().setFromObject(o);return {mesh:o.name,xMin:b.min.x,xMax:b.max.x,zMin:b.min.z,zMax:b.max.z};}).filter(b=>opts.cabFixtures!==false||!excludedFromPassengers(layout,(b.xMin+b.xMax)/2,(b.zMin+b.zMax)/2));
+const outline=hull(wallPoints),boxes=photo?.boxes??meshes.filter(o=>/^(Red|Blue)_Seat_\d+$/.test(o.name)||o.material.name==='Control_Panel'||/^Handles_7[2-7]$/.test(o.name)).map(o=>{const b=new T.Box3().setFromObject(o);return {mesh:o.name,xMin:b.min.x,xMax:b.max.x,zMin:b.min.z,zMax:b.max.z};}).filter(b=>opts.cabFixtures!==false||!excludedFromPassengers(layout,(b.xMin+b.xMax)/2,(b.zMin+b.zMax)/2));
 const seatLegroom=layout.seats.map(s=>{const f=s.forward,r={x:-f.z,z:f.x};return {id:s.id,polygon:[[.18,-.26],[.56,-.26],[.56,.26],[.18,.26]].map(([a,b])=>[s.anchor.x+f.x*a+r.x*b,s.anchor.z+f.z*a+r.z*b])};});
 const byX=[...layout.doors].sort((a,b)=>a.x-b.x),regions=byX.map((d,i)=>({id:d.id,name:`${d.id} catchment`,xMin:i?(byX[i-1].x+d.x)/2:-7.2,xMax:i<2?(d.x+byX[i+1].x)/2:7.2}));
 const categoryNames=['outside','cab','fixtures','legroom','edge margin','circulation','standing pockets'],colors=['#eff4f1','#8c6174','#536573','#d9a968','#b4bfc1','#71adcf','#73bb94'];
@@ -74,7 +76,7 @@ for(const d of layout.doors)svg.push(`<g fill="#183c40" font-family="Arial,sans-
 for(const r of coarse.regions.slice(1))svg.push(`<line x1="${X(r.xMin)}" x2="${X(r.xMin)}" y1="85" y2="365" stroke="#183c40" stroke-width="1" stroke-dasharray="5 5"/>`);
 svg.push(`<text x="${X(6.22)}" y="${Z(-.25)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="18" fill="white">DRIVER</text>`);
 for(let i=1;i<7;i++){const x=58+(i-1)%3*470,y=460+Math.floor((i-1)/3)*36;svg.push(`<rect x="${x}" y="${y-15}" width="20" height="20" fill="${colors[i]}"/><text x="${x+30}" y="${y}" font-family="Arial,sans-serif" font-size="17" fill="#183c40">${categoryNames[i]} · ${coarse.areas[categoryNames[i]].toFixed(1)} m²</text>`);}
-svg.push('<text x="58" y="542" font-family="Arial,sans-serif" font-size="14" fill="#456367">Approximate plan areas, not a certified layout or body-packing result. Source T3: SimonStrikesBack + conflig, CC BY-NC 4.0.</text></svg>');
+svg.push('<text x="58" y="542" font-family="Arial,sans-serif" font-size="14" fill="#456367">Approximate plan areas, not a certified layout or body-packing result. Source: '+(photo?'photo T3 model':'T3 by SimonStrikesBack + conflig, CC BY-NC 4.0')+'.</text></svg>');
 files['floor-space.svg']=svg.join('\n');
 const loadSvg=svg.join('\n').replace('</svg>',packed.map(p=>`<polygon points="${p.footprintWorld.map(([x,z])=>`${X(x)},${Z(z)}`).join(' ')}" fill="#20373e" fill-opacity=".15" stroke="#8a3156" stroke-width="1"/>`).join('')+'</svg>');files['capacity-layout.svg']=loadSvg;
 const summary={stressPlacement:configurations.find(c=>c.id==='dense').placement,area:report.area,resolutionCheck:report.resolutionCheck,regions:report.regions,referenceLoad:report.referenceLoad};
