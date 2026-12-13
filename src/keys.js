@@ -9,7 +9,7 @@ export const KEYS = {
   lookLeft: ['q', 'arrowleft'], lookRight: ['e', 'arrowright'], zoom: ['g'], mirror: ['z'], panel: ['tab'],
   heatSaloon: ['h'], heatCab: ['k'], heatFlap: ['f'], cutout: ['c'], switchBtn: ['y'],
   doors: ['d'], frontDoor: ['u'], bell: ['b'], crowbar: ['x'], lights: ['l'],
-  view: ['v'], autopilot: ['o'], mute: ['m'], pause: ['p', 'escape'], report: ['f9'],
+  view: ['v'], autopilot: ['o'], skipWait: ['t'], mute: ['m'], pause: ['p', 'escape'], report: ['f9'],
   indicateLeft: [','], indicateRight: ['.'], hazard: ['/'], // (read by e.code in src/input.js: named here for the pad)
   debug: ['f8'], inspect: ['i'], // (dev tools, not in the list)
 };
@@ -22,7 +22,7 @@ export const ROWS = [
   ['k.zoom', ['zoom']], ['k.mirror', ['mirror']], ['k.panel', ['panel']], ['k.heat', ['heatSaloon', 'heatCab', 'heatFlap']],
   ['k.cutout', ['cutout']], ['k.switchBtn', ['switchBtn']], ['k.doors', ['doors']], ['k.frontDoor', ['frontDoor']],
   ['k.bell', ['bell']], ['k.crowbar', ['crowbar']], ['k.lights', ['lights']], ['k.indicators', [], ', . /'],
-  ['k.view', ['view']], ['k.autopilot', ['autopilot']], ['k.mute', ['mute']], ['k.pause', ['pause']], ['k.report', ['report']],
+  ['k.view', ['view']], ['k.autopilot', ['autopilot']], ['k.skipWait', ['skipWait']], ['k.mute', ['mute']], ['k.pause', ['pause']], ['k.report', ['report']],
 ];
 
 // the action of a key (KeyboardEvent.key), or null

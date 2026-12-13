@@ -8,7 +8,8 @@
 // The rules here are the game's, as far as the ride has what they act on: the doors' times and the switch iron's walk
 // (src/game.js DOOR_OPEN_TIME, crowbar), the limit under the whole tram and the limit ahead that needs braking soonest
 // (limitUnder, nextLimitChange), the speed rules (_speedRules: overspeed said, scored on a run, and a derailment, #1257),
-// and on a run the stops' rules and what the autopilot reads (below). Not here:
+// and on a run the stops' rules and what the autopilot reads (below), the dead-man pedal (the menu's option), the doors
+// open while moving, rolling back and locked wheels (_driveRules: the line game's points on a run, words off it). Not here:
 // passengers, the climate's temperatures (the switches turn and load the line, nothing warms), obstacles; off a run, a
 // timetable and points.
 //
@@ -21,8 +22,16 @@
 // On a run of the timetable (#1184, `run`: src/cityRun.js through src/cityDrive.js) the route's stops are the run's,
 // each with its departure in the timetable, and the stop rules are the line game's (src/stopRules.js): the zone where
 // the front may stand, the points for the arrival's precision, a stop passed unserved and the departure's deviation (a
-// trip's last stop is not timed); the run ends served at its last stop. The clock is the timetable's (the page sets it).
-// Off the run's route (a switch thrown against it, or past its end) the ride is free again and keeps no timetable.
+// trip's last stop is not timed). The clock is the timetable's (the page sets it).
+// A trip is done at its last stop, served or passed: its points, penalties and stops since the trip before go to the
+// page's card (`tripEnd`, src/runEnd.js, #1261). The run ends (`ended`) at its last stop, or where the player ends it
+// off its route ('left', endHere); the ride then goes on free and keeps no timetable. A switch thrown against the
+// route is said while it is ahead (thrown back, the ride is on the route again); the front past it, the tram is off the
+// route (`off`, sjetí z trasy, OFF_ROUTE points, the user, 2026-12-13): the page offers the way back (src/cityDrive.js),
+// and on the route again (src/freeRide.js rejoin) the stops left out are missed. Past the route's end,
+// which is its last stop's sign, the run goes on through that stop's zone. A derailment (`derailed`) stands the tram
+// until the player sets it back on the rails (`rerail`, the page's end screen); on a run its points stay and the run
+// goes on. `finished` stays false here: the controls (src/input.js) and the page's frames go on after the run's end.
 //
 // With an end stop (#1146, src/rideGuide.js `guide`) a facing switch's required leg is the way's, not the one it lies
 // in: the desk's chip says the side to take and whether the switch lies so, the minimap shows the way and each
@@ -38,11 +47,12 @@ import { DERAIL, derailRisk, stopPassPoints } from './speedRules.js';
 const DOOR_OPEN_TIME = 2.0, DOOR_CLOSE_TIME = 3.0; // s (src/game.js)
 const IRON_REACH = 40;  // m ahead the driver walks to a switch with the iron (src/game.js crowbar)
 const IRC_REACH = 80;   // m ahead the radio sets a switch (src/game.js irc)
-const COARSE = 10;      // m between the points of our route on the minimap
+export const COARSE = 10; // m between the points of our route on the minimap (and inspect's nearest, src/cityDrive.js)
 const STAND = 15;       // m before its stop line a tram standing counts as standing at it (src/lineJunctions.js)
 const SIGNAL_PENALTY = 200; // points for a head passed at stop (src/game.js)
 const SECTION_PENALTY = 300; // points for a shared section's entry head passed at stop (the line game's, src/game.js)
 const COLLISION_PENALTY = 300; // points for a collision (src/game.js _collision)
+export const OFF_ROUTE = 150; // points for leaving a run's route by a switch (the line game's wrong switch, src/game.js)
 
 export class RideGame {
   // ride: FreeRide; lists: RideLists or null (the data has no placement: no stops, the general speed nowhere);
@@ -65,8 +75,15 @@ export class RideGame {
     this.messages = [];
     this.score = 0;
     this.penalties = {};
-    this.log = [];
-    this.finished = false;
+    this.log = [];             // a run's stops as left: { name, trip, dev | arr | missed | skipped }
+    this.finished = false;     // (the line game's: never set here, see above)
+    this.ended = null;         // the run's end: { why: 'end' | 'left', clock, s, stop (the stop's name it ended at or before) }
+    this.tripEnd = null;       // a trip done short of the run's end, for the page's card: { trip, score, penalties, log }
+    this.off = null;           // off the run's route past a switch: { at (the switch's route s), rel (along the record), stop, clock }
+    this.offEvent = null;      // (the page's: `off` as it began, taken by the page to offer the way back)
+    this.serves = 0;           // a run's stops served so far (the page keeps the ride as each is: "back a stop")
+    this.deadmanTimer = 0;
+    this._mark = { score: 0, penalties: {}, log: 0 }; // (the score, the penalties and the log's length at the last trip's end)
     this.paused = false;
     this.autopilot = false;
     const now = new Date();
@@ -84,7 +101,6 @@ export class RideGame {
     this.overspeedWarned = false;
     this.derailT = 0;          // s on end over a curve's or a switch's margin (src/speedRules.js derailRisk)
     this.derailed = false;
-    this.failed = false;
     this.points = [];          // a run's stop signs the front passes at `stop-pass-speed` (src/speedRules.js stopPassPoints)
     this._frontWas = null;
     // (the route's curves as the limits read them: the build's radius and cant per edge, for derailRisk)
@@ -217,13 +233,17 @@ export class RideGame {
   }
 
   _next() {
+    // (a run's trip's last stop, done once served, stays the next while the doors are open: the driver, or the autopilot,
+    // closes them there before the next trip's first stop is the next, which may be the same platform, #1261)
+    const cur = this.stops[this.nextStop];
+    if (this.onRun && cur?.done && cur.last && this.doorState !== 'closed') return;
     const s = this.tram.s, i = this.onRun ? this.stops.findIndex((st) => !st.done) : this.stops.findIndex((st) => st.target >= s - 3);
     this.nextStop = i < 0 ? this.stops.length : i;
   }
 
   // ------------------------------------------------------------------ a run's stops (#1184)
-  // on a run's route still (src/freeRide.js `following`)
-  get onRun() { return !!this.run && this.ride.following; }
+  // on a run's route still (src/freeRide.js `following`), or past its end (its last stop's sign) until the run ends
+  get onRun() { return !!this.run && !this.ended && (this.ride.following || this.ride.left?.why === 'end'); }
 
   // The run's stops along the route, each its state kept by its index in the route's stops: { name, target, request,
   // zone, sched (the departure, or null), trip, last (its trip's last stop), arrived, served, departClock, done, dev }
@@ -242,21 +262,20 @@ export class RideGame {
   }
 
   // The stop rules at the run's next stop (src/game.js _updateStops without passengers): standing in its zone the tram
-  // has arrived; with the doors open there, served; moving off, departed; past the zone, the stop is done and scored
+  // has arrived; with the doors open there, served; moving off, departed; past the zone, the stop is done and scored.
+  // A trip's last stop is done once served (the next trip's first stop may be the same platform), and its trip with it.
   _runStep() {
     const tram = this.tram, st = this.stops[this.nextStop];
-    if (!st) return;
+    if (!st || st.done) return;
     const at = tram.s >= st.zone[0] && tram.s <= st.zone[1] && Math.abs(tram.v) < 0.05;
     if (at && !st.arrived) { st.arrived = true; st.arriveClock = this.clock; this.scored(arrived(tram.s - st.target)); }
-    if (at && this.doorState === 'open') st.served = true;
+    if (at && this.doorState === 'open' && !st.served) { st.served = true; this.serves++; }
     if (st.served && st.departClock === null && tram.v > 0.3) { st.departClock = this.clock; this.junctions?.ready('us'); }
-    if (this.nextStop === this.stops.length - 1 && st.served && this.doorState === 'open' && !this.finished) {
+    if ((st.last && st.served && this.doorState === 'open') || tram.s > st.zone[1]) {
       this._finishStop(st);
-      this.finished = true;
-      this.msg(t('msg.runEnd', { pts: Math.round(this.score) }), 'good', 8);
-      return;
+      this._next();
+      if (st.last) this._tripDone(st);
     }
-    if (tram.s > st.zone[1]) { this._finishStop(st); this._next(); }
   }
 
   _finishStop(st) {
@@ -265,14 +284,105 @@ export class RideGame {
       // (as the line game: a request stop nobody boards or leaves at is passed; no passengers ride here yet, so nobody
       // does: their `waiting` and `alightFrac` will say, #1183 piece 4)
       const need = needed(st);
-      this.log.push(need ? { name: st.name, missed: true } : { name: st.name, skipped: true });
+      this.log.push(need ? { name: st.name, trip: st.trip, missed: true } : { name: st.name, trip: st.trip, skipped: true });
       if (need) this.scored(missed(st.name));
       return;
     }
-    if (st.last || st.sched === null) { this.log.push({ name: st.name, arr: st.arriveClock ?? this.clock }); return; }
+    if (st.last || st.sched === null) { this.log.push({ name: st.name, trip: st.trip, arr: st.arriveClock ?? this.clock }); return; }
     st.dev = (st.departClock ?? this.clock) - st.sched;
-    this.log.push({ name: st.name, dev: st.dev });
+    this.log.push({ name: st.name, trip: st.trip, dev: st.dev });
     this.scored(departed(st.dev));
+  }
+
+  // trip `st.trip` done at its last stop `st`: the run's last ends the run; another's points, penalties and stops since
+  // the trip before go to the page's card
+  _tripDone(st) {
+    const m = this._mark, pen = {};
+    for (const [k, v] of Object.entries(this.penalties)) if (v - (m.penalties[k] || 0) >= 0.5) pen[k] = v - (m.penalties[k] || 0);
+    const done = { trip: st.trip, score: this.score - m.score, penalties: pen, log: this.log.slice(m.log) };
+    this._mark = { score: this.score, penalties: { ...this.penalties }, log: this.log.length };
+    if (st === this.stops[this.stops.length - 1]) this._end('end', st.name);
+    else this.tripEnd = done;
+  }
+
+  // the run ended: at its last stop ('end') or off its route ('left', before stop `stop`)
+  _end(why, stop) {
+    if (this.ended) return;
+    this.ended = { why, clock: this.clock, s: this.tram.s, stop: stop ?? null };
+    if (why === 'end') this.msg(t('msg.runEnd', { pts: Math.round(this.score) }), 'good', 8);
+  }
+
+  // A run's state for the page's record of the last ride (src/cityDrive.js, #1261 Continue): its points, penalties and
+  // log, each stop's state by its index in the route's stops, a derailment, the doors
+  saved() {
+    const stops = [...this.runStops].map(([n, o]) => [n, { arrived: o.arrived, served: o.served, arriveClock: o.arriveClock ?? null,
+      departClock: o.departClock, done: o.done, dev: o.dev, skipped: !!o.skipped }]);
+    return { score: this.score, penalties: { ...this.penalties }, log: this.log.slice(), mark: this._mark, stops, derailed: this.derailed,
+      doors: this.doorState === 'closed' || this.doorState === 'closing' ? 'closed' : 'open' };
+  }
+
+  // What `saved` gave put back on a run begun again: the stops' states by their index (`stops` false, the run's route of
+  // another graph build: none, the stops before its start passed as a run begun at a later stop passes them)
+  restore(o, stops = true) {
+    Object.assign(this, { score: o.score, penalties: { ...o.penalties }, log: o.log.slice(), _mark: { ...o.mark }, derailed: !!o.derailed });
+    if (stops) {
+      this.runStops.clear();
+      for (const [n, st] of o.stops) this.runStops.set(n, { ...st });
+      this.doorState = o.doors === 'open' ? 'open' : 'closed';
+    }
+    this.made = -1;
+    this.sync();
+  }
+
+  // the run ended off its route, before its next stop (the page's choice, #1261)
+  endHere() { if (this.run && !this.ended) this._end('left', this.off?.stop ?? this.stops[this.nextStop]?.name ?? null); }
+
+  // The line game's driving rules (src/game.js update, _updateDoors, _updateRules; #1261 step 5) after the tram's step:
+  // the doors open while it moves (100), rolling back (30), locked wheels sliding (40), the wheels spinning said; on a run
+  // with points, off it said only. The dead-man pedal is read before the step (update).
+  _driveRules() {
+    const tram = this.tram, pen = (key, pts, text) => { if (this.onRun) this.penalty(key, pts, text); else this.msg(text, 'bad', 4); };
+    if (this.doorState !== 'closed' && Math.abs(tram.v) > 0.4) {
+      if (!this.doorsMovingFlag) { this.doorsMovingFlag = true; pen('doors', 100, t('msg.doorsMoving')); }
+    } else if (Math.abs(tram.v) < 0.1) this.doorsMovingFlag = false;
+    if (tram.v < -0.4 && !this.rollFlag) { this.rollFlag = true; pen('rollback', 30, t('msg.rollback')); }
+    if (tram.v >= 0) this.rollFlag = false;
+    if (tram.slideTime > 1.2 && tram.v > 3 && !this.flatFlag) { this.flatFlag = true; pen('flats', 40, t('msg.flats')); }
+    if (!tram.slide) this.flatFlag = false;
+    if (tram.slip && !this.slipWarned) { this.slipWarned = true; this.msg(t('msg.wheelspin'), 'warn'); }
+    if (!tram.slip && !tram.slide) this.slipWarned = false;
+  }
+
+  // A run off its route by a switch thrown against it (#1261 step 4): said while the switch is ahead; the front past
+  // it, OFF_ROUTE points and `off` (the page offers the way back); on the route again, said
+  _offRoute() {
+    const R = this.ride, L = R.left, tram = this.tram;
+    if (!this.run || this.ended) return;
+    if (!L || L.why === 'end') {
+      if (this.off) { this.off = null; this.msg(t('msg.backOnRoute'), 'good', 5); }
+      this._leftStop = undefined;
+      return;
+    }
+    if (this._leftStop === undefined) this._leftStop = this.stops[this.nextStop]?.name ?? null; // (the run's, as it left)
+    if (this.off) return;
+    if (tram.s <= L.at) {
+      if (!this._againstSaid) { this._againstSaid = true; this.msg(t('msg.againstRoute'), 'warn', 6); }
+      return;
+    }
+    this._againstSaid = false;
+    this.off = this.offEvent = { at: L.at, rel: L.at - R.line.s0, stop: this._leftStop, clock: this.clock };
+    this.penalty('offRoute', OFF_ROUTE, t('msg.offRoute'));
+  }
+
+  // The tram set back on the rails where it stands (the page's end screen after a derailment, #1261): standing and
+  // braked; on a run the derailment's points stay and the run goes on
+  rerail() {
+    if (!this.derailed) return;
+    const tram = this.tram;
+    this.derailed = false;
+    this.derailT = 0;
+    tram.v = 0;
+    if (tram.eq.mode === 'arcade') tram.eq.setLever(-5); else tram.eq.pressTo(-5);
   }
 
   penalty(key, pts, text) {
@@ -349,9 +459,9 @@ export class RideGame {
   // The line game's speed rules (src/game.js _updateRules) on the ride's route: 3 km/h over the limit under the tram it
   // says so once, and on a run costs (km/h over) × 0.6 a second; a run's stop sign passed over `stop-pass-speed` costs
   // the same for the time the tram takes to pass it; a curve or a switch taken over its margin for DERAIL.secs derails
-  // the tram on any ride: it stands where it is, the ride over (the menu starts another)
+  // the tram on any ride: it stands where it is until the player sets it back (rerail, the page's end screen)
   _speedRules(dt) {
-    const tram = this.tram, lim = this.currentLimit, scoring = this.onRun && !this.finished;
+    const tram = this.tram, lim = this.currentLimit, scoring = this.onRun;
     this.overspeed = tram.kmh > lim + 3;
     if (this.overspeed) {
       if (scoring) { const pts = (tram.kmh - lim) * 0.6 * dt; this.score -= pts; this.penalties.speed = (this.penalties.speed || 0) + pts; }
@@ -371,10 +481,10 @@ export class RideGame {
     this.derailT = derailRisk(this.curves, L.lim, tram.s, tram.length, tram.v) ? this.derailT + dt : 0;
     if (this.derailT < DERAIL.secs) return;
     this.derailed = true;
+    tram.v = 0; // (it stands where it left the rails: the page's end screen pauses the ride in this step)
     this.audio.emit('crash');
     if (scoring) this.penalty('derail', 1000, t('msg.derailed'));
     else this.msg(t('msg.derailed'), 'bad', 8);
-    this.finished = this.failed = true;
   }
 
   // The switch faced next, as the game's lists name one: `pos` 'straight' or 'diverging', `divSide` the side its other
@@ -564,7 +674,21 @@ export class RideGame {
     tram.buttonA = input.switchBtn && tram.eq.buttonLive ? tram.voltage / 5.5 : 0;
     const radius = R.radiusAt(tram.s - 4), prevS = tram.s;
     if (this._stepTrams()) tram.forcedStop = true;
-    tram.update(dt, { grade: R.grade(tram.s - tram.length / 2), radius, sandKey: !!input.sand, doorsOpen: this.doorState !== 'closed' });
+    // the dead-man pedal (the menu's option, src/game.js): let go for 2 s while moving or drawing power, the tram brakes
+    // (the warning sounds from 0.2 s), 50 points on a run
+    let deadmanTrip = false;
+    if (this.opts.deadman) {
+      if (input.deadman || !(tram.v > 0.5 || tram.notch > 0)) this.deadmanTimer = 0;
+      else {
+        this.deadmanTimer += dt;
+        if (this.deadmanTimer > 0.2 && Math.floor(this.deadmanTimer * 4) !== Math.floor((this.deadmanTimer - dt) * 4)) this.audio.emit('warning');
+        deadmanTrip = this.deadmanTimer > 2.0;
+      }
+      if (deadmanTrip && !this.deadmanTripped) { this.deadmanTripped = true; if (this.onRun) this.penalty('deadman', 50, t('msg.deadman')); else this.msg(t('msg.deadman'), 'bad', 4); }
+      if (!deadmanTrip) this.deadmanTripped = false;
+    }
+    this.deadmanWarn = this.deadmanTimer > 0.2;
+    tram.update(dt, { deadmanTrip, grade: R.grade(tram.s - tram.length / 2), radius, sandKey: !!input.sand, doorsOpen: this.doorState !== 'closed' });
     // held at the track's end
     if (tram.s >= R.end - 0.5 && tram.v > 0) {
       tram.v = 0;
@@ -582,8 +706,10 @@ export class RideGame {
       else if (this.doorState === 'closing' || this.doorState === 'closed' || Math.abs(tram.v) > 0.05) this.ironWait = null;
     }
     this._speedRules(dt);
+    this._driveRules();
     this.latAcc = (tram.v * tram.v) / Math.max(10, radius);
-    // (a run's stops: left its route, the ride is free and its stops are the placement's again)
+    this._offRoute();
+    // (a run's stops: off its route or the run ended, the ride is free and its stops are the placement's again)
     if (this.run && this.made === R.made && this.stops.length && !this.onRun && this.stops[0].n !== undefined) this.made = -1;
     if (this.onRun && this.made === R.made) this._runStep();
     if (this.made === R.made) this._stepSignals(dt, prevS);
