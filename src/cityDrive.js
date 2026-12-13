@@ -942,14 +942,25 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   };
   if (run) snaps.push(record()); // (the run as it begins: "back a stop" before the first stop served)
   // the ride's track as inspect reads it (src/inspect.js `track`, #1266): the nearest point of our route to (x, y) by the
-  // minimap's points (every COARSE m along it, src/rideGame.js), then to half a metre
+  // minimap's points (every COARSE m along it, src/rideGame.js), then to half a metre. A run's route passes the same
+  // track again and again (its trips there and back): of each pass's nearest point (the distances' least along it)
+  // within TIE m of the nearest one's distance, the one nearest the tram along the route
+  const TIE = 20;
+  let dd = null; // (the points' squared distances, kept between frames)
   const inspectTrack = {
     nearest: (x, y) => {
-      const C = game.route?.coarse;
-      if (!C?.length) return null;
-      let i0 = 0, best = Infinity;
-      for (let i = 0; i < C.length; i++) { const d = (C[i][0] - x) ** 2 + (C[i][1] - y) ** 2; if (d < best) { best = d; i0 = i; } }
-      let s = i0 * COARSE;
+      const C = game.route?.coarse, n = C?.length ?? 0;
+      if (!n) return null;
+      if (dd?.length !== n) dd = new Float64Array(n);
+      let min = Infinity;
+      for (let i = 0; i < n; i++) { dd[i] = (C[i][0] - x) ** 2 + (C[i][1] - y) ** 2; if (dd[i] < min) min = dd[i]; }
+      const lim = (Math.sqrt(min) + TIE) ** 2, at = ride.s / COARSE;
+      let i0 = 0, off = Infinity;
+      for (let i = 0; i < n; i++) {
+        if (dd[i] > lim || (i > 0 && dd[i] > dd[i - 1]) || (i < n - 1 && dd[i] > dd[i + 1]) || Math.abs(i - at) >= off) continue;
+        off = Math.abs(i - at); i0 = i;
+      }
+      let s = i0 * COARSE, best = dd[i0];
       for (let q = (i0 - 1) * COARSE; q <= (i0 + 1) * COARSE; q += 0.5) { const p = ride.at(q), d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < best) { best = d; s = q; } }
       return { s, d: Math.sqrt(best) };
     },
