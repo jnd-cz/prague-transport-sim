@@ -104,6 +104,7 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
 | `L` | dálková světla: držením problik, se `Shift` zapnout a vypnout |
 | `V` | pohled ze stanoviště řidiče nebo zvenku |
 | `O` | autopilot zapnout a vypnout |
+| `T` | město, pořadí: přeskočit čekání před odjezdem (jede autopilot, do minuty před odjezdem) |
 | `M` | zvuk zapnout a vypnout |
 | `P` / `Esc` | pauza |
 | `F9` | napsat nám (zpětná vazba) |
@@ -254,13 +255,28 @@ tmavé sklo je hra.
 ### Volby v menu
 
 Menu se otevře na kartě **Jízda** (pořadí z jízdního řádu, volná jízda a hry na linkách); Zahájit směnu a Nápověda
-zůstávají dole a jazyk nahoře, ať je otevřená kterákoli karta. **Jet pořadí z jízdního řádu** ukáže všechny
+zůstávají dole a jazyk nahoře, ať je otevřená kterákoli karta. Při návratu do hry (znovu načtená stránka, znovu
+otevřená karta) se menu otevře nad místem, kde jste skončili, a nahoře v něm **Pokračovat** rozjede poslední jízdu tam,
+kde zůstala: pořadí i s časem, body a zastávkami, volnou jízdu i s cílem; pozastavenou, dokud nepokračujete. Hra si ji
+ukládá v tomto zařízení při odjezdu z každé zastávky, každých 10 s jízdy a při odchodu ze stránky. Zahájit směnu přes
+uložené pořadí s body se nejdřív zeptá. **Jet pořadí z jízdního řádu** ukáže všechny
 tramvajové spoje dne (dnešního, pokrývá-li ho jízdní řád) s jejich pořadím, podle času (výchozí), podle linky a
 pořadí nebo podle zastávky (všechny linky, které jí projíždějí), i nepravidelné (zkrácené, výjezdy a zátahy). V menu
 nad městem je vybraný spoj, který podle hodin zařízení odjíždí nejdřív, dokud nevyberete jiný nebo volnou jízdu;
 **Výchozí zastávka** pod seznamem ho rozjede z pozdější zastávky jeho spoje (výchozí je první) a Zahájit směnu (nebo
 Enter či dvojklik v seznamu) ho tam rozjede 20 s před odjezdem, s otevřenými dveřmi a hotovým nástupem, body se
-počítají až odtud; vedle tlačítka je napsáno, co se spustí. Ve hře
+počítají až odtud; vedle tlačítka je napsáno, co se spustí. Na konečné každého spoje ukáže karta jeho body a
+zastávky (a body pořadí zatím) a zmizí, když se tramvaj rozjede. Konec pořadí, sjetí z jeho trasy a vykolejení ukážou
+výsledky: Jet dál volně (po vykolejení Zpět na koleje, body za vykolejení zůstávají a pořadí jede dál), Jet znovu
+nebo Zpět do menu. Výhybku přehozenou proti trase pořadí hra ohlásí; přehozenou zpět, než k ní tramvaj dojede, se nic
+nestane. Projetá je **sjetí z trasy** (−150) a karta nabídne cestu zpět: do další zastávky, nejkratší cestu dál (vynechané
+zastávky se počítají jako projeté), zpět do zastávky obsloužené před výhybkou, pořadí znovu, nebo jeho konec; vybranou
+cestu ukazuje horní lišta, minimapa a štítky výhybek, a kde tramvaj na trasu najede, pořadí pokračuje. Body na pořadí
+stojí i jízda s otevřenými dveřmi (100), couvání (30), ploché body z zablokovaných kol (40) a bdělostní pedál, je-li v menu
+zapnutý (50). Stojí-li tramvaj na pořadí před odjezdem z konečné (nebo z jiné zastávky) déle než minutu a půl,
+nabídne tlačítko pod horní lištou a klávesa **T** čekání přeskočit: čas běží 20× rychleji, řídí autopilot (popojíždí za
+odjíždějícími tramvajemi a zastaví v zastávce s otevřenými dveřmi) a minutu před odjezdem vrátí tramvaj řidiči.
+Kterýkoli ovladač vrátí čas na ×1 dřív. Ve hře
 na lince nastaví spoj této linky zastávku a spoj a spoj, který síť pokrývá, otevře stránku města; spoj jiné postavené
 linky otevře její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená
 v tomto zařízení:

@@ -3215,6 +3215,12 @@ Review these when realism matters; most move into the build in M2.
     lane fits beside the axis ± 1.75 m at 2.5 m) 59 km, shared (a lane on the rails) 52 km. A strip of road cells
     narrower than a lane along a track is a road on the bed (a busway on the rails): the tram's space is the road and
     its lane lies on the rails, 3 m (503 stations; before, a lane of 1.4 to 1.6 m beside them).
+  - **A narrow lane beside the rails** (BESIDE_MIN 2.0 m; the maintainer, 2026-12-13: Zborovská has two narrow car
+    lanes beside the tracks in the middle, where the division put them on the rails for the last 50 m before the
+    junction, 2.1 to 2.25 m left beside the ± 1.75 m space). One lane fits beside the tram's space from 2.0 m: the
+    space holds the tram's own clearance and a car is 1.8 m wide. Measured 2026-12-13 on main's batch 0e9adf6d: 360
+    stations on 159 edges moved off the rails, most of them a single station at a junction's mouth; shared 53.7 km to
+    50.2, lanes on the rails 69.9 km to 64.7, stations with a lane under 2.5 m 2,711 to 3,147.
   - **Parking strips, 537 km:** TSK's sections and reserved stalls 415 km, the survey's parking areas 81 km, OSM's
     parking areas 18 km and tags 23 km. A row of TSK's stalls between two of OSM's lines is shared by both. **No
     source states how the cars stand**: TSK's layers carry the stall count, the tariff and the zone, not the
@@ -3439,6 +3445,98 @@ Review these when realism matters; most move into the build in M2.
     turning over 30 degrees within 2 m went from 1,616 to 794 of 16,861, the steps shorter than TAPER from 4,655 to
     1,894 (line 37 at 7918, 831: 2.7 m across over 3.2 m, now 1.3 over 12). What is left is mostly a short edge
     beside a junction (line 9 at -8668, -1222: 3.9 m over 5.6 m, the edge before keeping SPAN).
+  - *A street's line laid on its carriageway* (`tools/street_lay.py`, the division's last stage; the maintainer,
+    2026-12-13: OSM's line fitted on the road surface by our lane reading and the road's width, tied to OSM loosely,
+    the road network's edges fitting at each end as the track's do). OSM's line runs a few metres off the
+    carriageway's middle and jogs at its points; the lanes, as offsets across it, took its jogs. Measured 2026-12-13
+    on main's batch 0e9adf6d: 16,227 streets (edges that go on at their nodes), 10,479 laid, 46,892 edges; the laid
+    line lies 0.21 m from OSM's at the median station, 1.0 m at the 90th percentile, 11 m at most, 13 stations over
+    8 m. What the fit needed, each found on a place:
+    - OSM's line weighs as a surveyed station where it is all there is (at 0.1 the stiff line cut unsurveyed service
+      roads' bends by 20 to 40 m, 4,458 stations over 8 m).
+    - A station read far wider than its street (a square, a car park) gives its weight to OSM's line, not to nothing
+      (a U-shaped street ran 124 m straight out past its bend).
+    - A trusted station the line misses by over 1 m pulls harder, up to 100 times; trusted by what it is, not by its
+      weight (weighed by the street it stands for, a station of a 9 m spacing fell under the test and the line cut
+      every bend: kinks 9,514).
+    - A street never comes back to a node of its own; a node of two edges always goes on (768 had split two streets,
+      their ends 1.85 m apart); its ends at a junction are pinned to the node's one place, a street running through it
+      or the ends' mean (9,471 streets: a free end had stopped 2.6 m short of Újezd's fork, the lane on into it
+      beginning 0.76 m behind its own end).
+    - A lane's two edges are smoothed along its street (LANE_LAM) between the nodes where a direction's count of
+      lanes changes (24,097 lanes; through any junction a turn lane's numbering pulled Kbelská's exit lanes 2 to 3 m
+      across, parted at every junction kinks rose 3,437 to 5,945); a station weighs by the street it stands for and
+      less on a second pass when over 1 m off (a 1.2 m edge in Újezd's junction read a lane 15.6 m off and pulled the
+      side street's lane 5 m outside its kerbs).
+    - On a laid edge a lane goes on past its first and last station as through its two nearest (held there, joins
+      stepped 16 cm at the median of 3,616); two lanes in line under SHIFT apart meet as they are (`curve` as `room`;
+      1,637 such joins were counted cramped before the laying).
+    - A driving or bus lane whose strip holds a track's axis running its way lies on the track's own line
+      (`onto_rails`; the maintainer, 2026-12-13, Zborovská: the track is built precise and smooth): 7,615 stations.
+      Drawn in part from within ON_RAILS of its middle instead, a bus lane the division had put 1.4 m off its track
+      bowed 1 m along 30 m.
+
+    On the lanes (before → after): ways straight on moving over 1.5 m across 7,683 → 5,654, over 0.5 m 12,774 →
+    10,964; kinks 5,260 → 3,104; narrow 2,484 → 1,636; sharp turns 4,581 → 4,343; cramped joins 2,257 → 323; lane km
+    on the rails 65.9 → 60.9. The lanes file grows 2.47 → 4.65 MB brotli (the laid lines of the lanes' edges, 1.7 MB,
+    and offsets a station). Doubled lanes 2,562 → 2,681: not yet looked into. The division's laying takes 138 s of its
+    286 (a second fit for the pinned streets).
+  - *A turn's room and a car's turning circle* (the user, 2026-12-13: the junction's area too narrow for a smooth
+    turn). A small car's turning circle is about 10 m kerb to kerb, its middle's path at full lock about 4.5 m
+    (R_MIN); a turn is given room for R_TURN 6 m. Measured on the laid lanes: 14,694 turns under 5.5 m, half of them
+    under 3 m. An entering lane with no stop line moved back at most 3 m (IN_ROOM) for 9,261 of them; allowed 12, it
+    moves as far as its turn asks (269 left wanting more), and yet the radii did not change: a turn's tightest radius
+    is its shorter leg's, and 13,123 of the 14,694 go into or out of a service road whose edge is too short to give
+    it. Between streets 1,571 are under 5.5 m, 952 under 4.5 m: mostly junctions of several nodes (line 9 at -8668,
+    -1222: the short edge across the tram reservation keeps lanes of its own).
+  - *A way back round an island's end* (`u_turns`; the user, 2026-12-13, Smíchovské nádraží's bus terminus: the U-turn
+    should turn at the median kerb's end, where OSM's two ways meet some 19 m short of it). A way back over a kerb or
+    an island runs straight on until it clears them, half circles across the lanes' gap and runs back, through knots
+    (`k`): a single cubic reaching that far has a tip under 1 m. Judged on N_FIT points a median under a metre wide
+    went unseen: on 96, 51 of 157 ways back cross one, 7 run round its end with a car's width clear (2 m on at the
+    median, 19 at the terminus); the rest find no clear way within 24 m.
+  - *A crossing of a median is one junction whatever crosses it* (`junction_areas`; the user, 2026-12-13, line 9 at
+    -8668, -1222). A service road across the tram reservation between a dual carriageway's two one-way halves made
+    each half's node a driveway's, which joins no junction: the two throats shared the 16.5 m across, a lane 1.1 m
+    long was left over the tracks and the paths looped into it. Joined by `median_link` whatever their kind: 121 more
+    junctions of several nodes, sharp turns 4,343 → 3,995, paths left on a fault 3,177 → 3,094. A driveway's node
+    joins so only by the driveway: the street's own edge between a parking's way in and way out is no link across one.
+  - *A driveway stays apart from a junction* (`junction_areas` `HOLD`; the user, 2026-12-13: "I would not join
+    further side streets"). At Blatiny (line 9, -8668, -1222) an arm's one throat across both carriageways, set by the
+    south carriageway's crosswalk 18 m out, passed a parking's way in on the north carriageway (17.5 m out, past that
+    carriageway's own zebra at 12.7 m): the parking was joined, its paths ran across the tracks, and once held behind
+    the zebra its turn in began past its mouth and crossed the kerb. At Ohrada's western arm (3318, -132) a parking
+    lies between the stop line and the junction and had paths to every arm. A driveway's node now joins only within
+    HOLD and SHARED (9 m) of the junction's node; further out the edge's lanes end HOLD 7 m before it, whatever stop
+    line, crossing or kerbs lie past or by it (Blatiny's at the zebra's near edge, as the user drew it). The kerbs'
+    clearing is no measure for it: on Ohrada's arm, streets meeting at a slant, it is MOUTH_MAX 30 m. A car's stop
+    stays the stop line's (`lights`). 170 driveways; junctions joined for the lane left between them 1,790 → 1,077.
+  - *A lane is not run on past its measured stations, nor smoothed from a two-way street into a one-way one*
+    (`street_lay.smooth_lanes`; the user, 2026-12-13). The smoothed lane ran on along its slope over the stations
+    with no measure (a junction's mouth, `src` j): Blatiny's parking way in, a one-way edge of two such stations
+    before a two-way aisle whose right lane drifted 0.1 m a metre, lay 3.2 m right of its line and over the kerb;
+    on Ohrada's western arm the lane against lay on the lane along for 40 m. Such a station now keeps the lane's
+    place at the last measured one, and a stretch ends where the lanes against begin or end (2,384 stretches more).
+    Kinks 3,280 → 3,392, ways straight on moving over 1.5 m 5,274 → 5,589: a one-way street's lane about its line
+    meets a two-way one's right of it with a step that the smoothing had spread out.
+  - *Ohrada's western arm is the division's, not the laying's* (3270, -141; the maintainer, PR #1223, 2026-12-13:
+    "There's bus bay, one wide unmarked lane for junction exit, then three entry lanes across the bus bay: one for
+    left, one for straight, one for right direction"). OSM tags 2 lanes (1 + 1; ways 1249721530, 142147147,
+    1530947386) and draws the way in the carriageway's middle, the survey's kerbs 19 m apart; the right turn's link
+    (way 30980038) leaves only at the junction. The division lays 1 + 1 about the line: its lane out on the entry's
+    left-turn lane, its lane in on the straight one, 8 m of shoulder north of them where the exit lane and the bay
+    are. The paint is in shade and unread there. Not fixed: a fact over OSM's count needs a reader that also places
+    the directions' divider (here a lane north of OSM's line), #732's list.
+  - *A turn into a driveway takes its room before the node* (`city_lanes`; the user, Starý Hloubětín 7905, 845). The
+    street's lanes through a driveway's node had their ends held as at a stop line, so the right turn in began at the
+    node and reached back; they are now moved back for it like a fork's. An edge whose lane goes on through a join
+    keeps JOIN_SPAN 1 m of it, not SPAN 6 m (the turn's edge was 8.9 m). With the above: sharp turns 3,996 → 2,347,
+    cramped paths 6,512 → 3,355, paths on a fault by the first curve 9,212 → 8,175.
+  - *A cycle lane goes on straight through its junction* (`cycle_paths`; the user, same place): where a driving lane's
+    path goes on within 30 degrees, the edge's cycle lanes running its way to the next edge's; 345 paths.
+  - *A path keeps a car's width off a kerb* (`faults`: the path and CAR_HALF 0.9 m either side; the user, Smíchovské
+    nádraží: the bus bay's exit, its middle on the road all along, ran 0.3 m off the kerb). Paths seen on a fault by
+    the first curve 6,092 → 9,212, refitted clear 3,914 of the new ones; 5,298 left on a fault.
 - **Cars on the city's lanes** (`src/traffic.js` `_loadCityLanes`, `_cityLights`, #1190; the record's §8 step 4;
   measured 2026-12-13 on the lanes built with `--areas` on the batch's data 0e9adf6d):
   - *A lane is drawn as the build draws it* (`laneSpan`, the JS of `city_lanes.lane_span`): its edge's points between
@@ -3558,7 +3656,15 @@ Review these when realism matters; most move into the build in M2.
   bridge or tunnel parts them (Modřanská's embankment and bridges on line 17: V Náklích, Komořanská, Československého
   exilu pass under the tram), nor where the crossing it guards on the route's own track lies over 15 m behind it
   (Plzeňská's carriageway signal at Makovského towards Řepy). A car signal on a carriageway beside the track guards
-  nothing the tram crosses (Bělohorská where the Královka loop crosses its lane, Pod Krejcárkem). A signalled
+  nothing the tram crosses (Bělohorská where the Královka loop crosses its lane, Pod Krejcárkem). A car signal tagged
+  for one way of its road (`traffic_signals:direction`) on a road within 30° of the track stands for the trams going
+  that way alone (the city's placement, `road_way`, #1234): in Trojská OSM maps one each way, 52 m apart, where trams
+  and cars share one stop line going west and stand apart going east (maintainer, #1234), and both stood for both
+  ways. City-wide it took 10 of 605 heads, each the other way's: 3 moved within their junction, 4 left with another
+  head of the trams' way, 3 with none (Holešovická tržnice and Kotlářka, where OSM maps the other way's alone;
+  Dubečská's fire station, whose signal for the trams' way the rules don't take). The other way's still mark where
+  the junction is (`junction_middles`): without them its middle, between its first and last signal, came short on
+  165 heads (Nádraží Braník's 19 m, under the railway bridge); with them 11 differ, where the groups changed. A signalled
   pedestrian crossing whose footway meets the track stands for a head where no other signal stands within 45 m (the
   stop's crossing at Bertramka, OSM `highway=crossing` `crossing=traffic_signals`, no `traffic_signals` node); beside a
   junction's signals it is that junction's. A head whose stop line lies before the last conflict of the junction the
@@ -3832,8 +3938,9 @@ Review these when realism matters; most move into the build in M2.
   at 12–17 km/h, so the drivers keep a signed limit. The old 0.8 m/s² was a design value (0.65 comfortable, about 1.0 the
   upper bound) in 5 km/h steps: 20 km/h for R 45–60 m. At 1.0 the rides go over our limit in no curve on 6312's ride and in
   three on 6921's (4–8 km/h). With it the autopilot's moving time in the stops check fell by 95 s on line 22 and 55 s on line 23,
-  with fewer presses and the same energy. Derailment (`src/speedRules.js` `derailRisk`): a second over 2.25 m/s² in a curve, 1.5
-  times its limit's speed, or 1.5 times a switch's, crossing's or loop's 15 (maintainer, #451).
+  with fewer presses and the same energy. Derailment (`src/speedRules.js` `derailRisk`): a second over 2.89 m/s² in a curve, 1.7
+  times its limit's speed, or 1.7 times a switch's, crossing's or loop's 15 (maintainer, #451; 1.5 until #1257), in the line game
+  and on the city's page alike.
 - Stop zone −20…+12 m; adhesion dry 0.30, rain 0.17, leaves 0.15; demand peaks 7–9:30 and 15:30–17:30.
 - **Traffic**: cars wait at the track only while the tram's body is on the crossing or it is about to
   arrive (16 m / 4 s); AI trams both ways run 0.2 m/s under the limit (the oncoming ones ran at 0.85 of it until

@@ -75,9 +75,16 @@ DRIVE = """async (past) => {
   // (a run begins with its doors open, #1202: closed before the drive)
   if (A.game.doorState !== 'closed') A.game.toggleDoors();
   for (let i = 0; i < 400 && A.game.doorState !== 'closed'; i++) A.step(0.05);
+  // (driven as a driver drives, #1257: on the drive lever up to the limit under the tram and the lower one ahead, braking
+  // for it in time, so never over a curve's or a switch's derailment margin; `top` km/h at most)
+  const keep = (top = 99) => {
+    const G = A.game, nx = G.nextLimitChange(), lim = Math.min(top, G.currentLimit) / 3.6;
+    const ok = nx ? Math.min(lim, Math.sqrt((nx.v / 3.6) ** 2 + 2 * 0.5 * nx.d)) : lim;
+    T.eq.setLever(T.v > ok ? -5 : T.v < ok - 0.8 ? 5 : 0);
+  };
   const goal = L.s0 + L.rec.trips[1].s0 + past;
   for (let i = 0; i < 200000 && R.s < goal && R.following; i++) {
-    T.eq.setLever(T.v < 11 ? 5 : T.v > 13 ? -3 : 0);
+    keep(47);
     A.step(0.05);
   }
   out.drove = { at: R.s - L.s0, following: R.following, left: R.left, log: { ...R.place.log } };

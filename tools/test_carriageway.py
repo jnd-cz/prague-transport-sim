@@ -232,9 +232,19 @@ class Along(unittest.TestCase):
         self.assertEqual(C.smooth([np.nan, 3.0, 3.0, np.nan, 3.0]).tolist(), [3.0] * 5)
         self.assertTrue(np.isnan(C.smooth([np.nan, np.nan])).all())
 
+    def test_a_narrow_lane_beside_the_rails(self):
+        # 2.25 m beside the tram's space: a narrow lane, not the rails (the maintainer: Zborovská's car lanes)
+        wide = dict(lo=-7.0, hi=7.0, tracks=[-1.5, 1.5], oneway=0, lanes=[1, 1], widest=3.75)
+        got = C.divide(**dict(wide, hi=5.5), force={1: 1, -1: 1})
+        self.assertEqual(got["tram"], 2)
+        self.assertTrue(got["narrow"])
+        lane = [s for s in got["strips"] if s[0] == "drive" and s[1] == 1][0]
+        self.assertEqual((lane[3], lane[4], lane[5]), (3.25, 5.5, None))
+        self.assertEqual(C.divide(**dict(wide, hi=5.15), force={1: 1, -1: 1})["tram"], 3)   # (1.9 m: the rails)
+
     def test_a_lone_narrow_station_keeps_its_lane_beside_the_rails(self):
         wide = dict(lo=-7.0, hi=7.0, tracks=[-1.5, 1.5], oneway=0, lanes=[1, 1], widest=3.75)
-        tight = dict(wide, hi=5.5)   # 2.25 m beside the space: the lane would go onto the rails
+        tight = dict(wide, hi=5.15)   # 1.9 m beside the space: the lane would go onto the rails
         count = {1: 1, -1: 1}
         args = {0: wide, 1: tight, 2: wide}
         res = {q: C.divide(**a, force=count) for q, a in args.items()}

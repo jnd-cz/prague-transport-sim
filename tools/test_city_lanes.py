@@ -340,6 +340,9 @@ class Tool(unittest.TestCase):
         self.assertEqual(T.curve(o, east, np.array([-2.0, 5.0]), north)[2], "cramped")   # (the next lane starts behind)
         self.assertEqual(T.curve(o, east, np.array([0.0, 6.0]), -east)[2], "back")
         self.assertEqual(T.curve(o, east, o, north)[2], "none")
+        # (two lanes in line a few cm apart, the next starting a little behind: they meet as they are, as `room` has it)
+        self.assertEqual(T.curve(o, east, np.array([-0.06, -0.1]), east)[2], "none")
+        self.assertEqual(T.curve(o, east, np.array([-0.06, -0.4]), east)[2], "cramped")
 
     def test_a_path_s_room(self):
         o, east, north = np.zeros(2), np.array([1.0, 0.0]), np.array([0.0, 1.0])
@@ -348,6 +351,23 @@ class Tool(unittest.TestCase):
         np.testing.assert_allclose(T.room(o, east, np.array([6.0, 2.0]), east), (3.0, 3.0))    # (2 m across wants 12 along)
         np.testing.assert_allclose(T.room(o, east, np.array([0.0, 0.2]), east), (0.0, 0.0))
         np.testing.assert_allclose(T.room(o, east, np.array([2.0, 2.0]), north, T.R_BEND), (10.0, 10.0))   # (a street's bend)
+
+    def test_a_lane_going_on_through_a_join_keeps_join_span_not_span(self):
+        # lane 0 on an edge of 8.9 m (edge 1) turns right at its b into lane 1; no stop line holds it (`free`, a
+        # driveway's node). Its edge begins at a join (node 1, two edges meeting): the lane goes on before it, so it
+        # gives the turn all but JOIN_SPAN; where a third edge meets there, all but SPAN
+        o, west, north = np.zeros(2), np.array([-1.0, 0.0]), np.array([0.0, 1.0])
+        L, sh = {"edge": [1, 2]}, [(o, west, np.array([-0.3, 0.3]), north)]
+        ra, _ = T.room(*sh[0])
+
+        def moved(extra):
+            # (node 2 the junction: the street goes on west, edge 3)
+            E = {"length": [5000, 8900, 50000, 50000] + [50000] * extra, "a": [0, 1, 2, 2] + [1] * extra, "b": [1, 2, 3, 5] + [4] * extra}
+            o_in, _, _ = T.give_room([(0, 1)], [(1, 0)], sh, L, {}, {}, {"edges": E}, free={(1, 1)})
+            return o_in.get((1, 1), 0.0)
+        self.assertGreater(ra, 8.9 - T.SPAN)
+        self.assertAlmostEqual(moved(0), min(ra, 8.9 - T.JOIN_SPAN), places=2)
+        self.assertAlmostEqual(moved(1), min(ra, 8.9 - T.SPAN), places=2)
 
     def test_a_join_s_room(self):
         # lane 0 ends at its edge's b (node 1), lane 1 starts at its edge's a there, 2 m to the left: a shift wanting
@@ -360,13 +380,61 @@ class Tool(unittest.TestCase):
             o_in, o_out, n = T.give_room([(0, 1)], [(1, 0)], sh, L, {}, {}, R, joins_from=joins_from)
             return o_in.get((0, 1), 0.0), o_out.get((1, 0), 0.0)
         self.assertEqual(moved(50000, 0), (6.0, 6.0))      # (a join: no junction, both lanes give their share)
-        self.assertEqual(moved(50000, 1), (3.0, 9.0))      # (before a junction: IN_ROOM; the rest the next lane's)
+        self.assertEqual(moved(50000, 1), (6.0, 6.0))      # (before a junction with no stop line: as much)
         self.assertEqual(moved(8000, 0), (10.0, 2.0))      # (a short edge after: what it cannot give, the lane before)
         # (a street's bend at a join: a circle of R_BEND, not a turn's R_TURN)
         north = np.array([0.0, 1.0])
         R = {"edges": {"length": [50000, 50000]}}
         o_in, o_out, _ = T.give_room([(0, 1)], [(1, 0)], [(o, east, np.array([2.0, 2.0]), north)], L, {}, {}, R, joins_from=0)
         self.assertEqual((o_in[(0, 1)], o_out[(1, 0)]), (10.0, 10.0))
+
+    def test_a_lane_on_the_rails_lies_on_the_track_s_line(self):
+        # an edge east along y = 0, 100 m; a track along y = -1.0 + x / 400 (slightly askew); a lane 0.8 m right of the
+        # edge (y -0.8) is on the rails and takes the track's place, a lane 3.5 m left (y 3.5) does not move
+        import shapely
+        P = {0: T.points([0, 0, 100000, 0])}
+        L = {"edge": [0, 0], "kind": [T.KINDS.index("drive")] * 2, "off": [80, -350], "w": [300, 300]}
+        held = {}
+
+        def frames(e, n):
+            if e not in held:
+                held[e] = T.station_frame(P[e], n)
+            return held[e]
+        tl = np.array([shapely.LineString([(-10, -1.025), (110, -0.725)])], dtype=object)
+        moved = T.onto_rails(L, P, frames, (tl, shapely.STRtree(tl)))
+        self.assertEqual(moved, 10)
+        s = (np.arange(10) + 0.5) * 10
+        self.assertTrue(np.allclose(np.array(L["off"][0]) / 100, 1.0 - s / 400, atol=0.011), L["off"][0])
+        self.assertEqual(L["off"][1], -350)
+        # (a bus lane whose middle the division put 1.4 m off the track still holds its axis: wholly on it)
+        L = {"edge": [0], "kind": [T.KINDS.index("bus")], "off": [-40], "w": [300]}
+        T.onto_rails(L, P, frames, (tl, shapely.STRtree(tl)))
+        self.assertTrue(np.allclose(np.array(L["off"][0]) / 100, 1.0 - s / 400, atol=0.011), L["off"][0])
+
+    def test_a_way_back_runs_round_the_island_s_end(self):
+        # a lane ending heading south at the origin, the next lane 8.75 m east heading north, 1 m further back: the way
+        # back run on 19 m past the further end turns on a half circle of half the gap, its tip no tighter
+        p0, t0 = np.array([0.0, 0.0]), np.array([0.0, -1.0])
+        p1, t1 = np.array([8.75, 1.0]), np.array([0.0, 1.0])
+        kn = T.u_turn(p0, t0, p1, t1, 19.0)
+        self.assertEqual(len(kn), 5)
+        q = T.knotted(kn, 200)
+        self.assertTrue(np.allclose(q[0], p0) and np.allclose(q[-1], p1))
+        self.assertAlmostEqual(-float(q[:, 1].min()), 19.0 + 8.75 / 2, delta=0.05)
+        cum = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))])
+        at = np.arange(0, cum[-1], 0.05)   # (the radius read on points evenly apart)
+        even = np.stack([np.interp(at, cum, q[:, 0]), np.interp(at, cum, q[:, 1])], axis=1)
+        self.assertGreater(1 / float(np.abs(T.curvature(even)).max()), 8.75 / 2 * 0.95)
+
+    def test_a_cycle_lane_goes_on_straight_through_a_junction(self):
+        # a street east through a junction at x 50 (edges 0 and 1) and one turning north there (edge 2): each eastbound
+        # edge has a driving lane and a cycle lane; the driving lane's paths go on and turn, the cycle lane only goes on
+        P = {0: T.points([0, 0, 50000, 0]), 1: T.points([50000, 0, 50000, 0]), 2: T.points([50000, 0, 0, 50000])}
+        D, C_ = T.KINDS.index("drive"), T.KINDS.index("cycle")
+        L = {"edge": [0, 0, 1, 1, 2, 2], "dir": [1, 1, 1, 1, 1, 1], "i": [0, 1, 0, 1, 0, 1], "kind": [D, C_, D, C_, D, C_]}
+        pairs, ends = [(0, 2), (0, 4)], [(1, 0), (1, 0)]
+        got = T.cycle_paths(pairs, ends, L, P)
+        self.assertEqual(got, ([(1, 3)], [(1, 0)]))
 
     def test_a_car_drives_a_lane_s_corner_as_a_curve(self):
         p = np.array([[0.0, 0.0], [30.0, 0.0], [30.0, 30.0]])
@@ -508,7 +576,8 @@ class Fit(unittest.TestCase):
         k0, k1, kind = T.curve(p0, t0, p1, t1)
         q = T.bezier(p0, t0, p1, t1, k0, k1, T.N_FIT)
         mid = q[T.N_FIT // 2]
-        surf = self.Surface(lambda x, y: np.hypot(x - mid[0], y - mid[1]) < 1.0)
+        # (an island 0.6 m round on the curve's middle: the curve kept clears it by half a car's width, CAR_HALF)
+        surf = self.Surface(lambda x, y: np.hypot(x - mid[0], y - mid[1]) < 0.6)
         L = {"edge": [], "dir": [], "kind": [], "w": []}
         st = T.strips(L, {})
         lines = [T.bezier(p0, t0, p1, t1, k0, k1)]
@@ -517,7 +586,7 @@ class Fit(unittest.TestCase):
         self.assertIn(0, scaled)
         s0, s1 = scaled[0]
         got = T.bezier(p0, t0, p1, t1, k0 * s0, k1 * s1, T.N_FIT)
-        self.assertGreater(np.hypot(got[:, 0] - mid[0], got[:, 1] - mid[1]).min(), 1.0 - 1e-9)
+        self.assertGreater(np.hypot(got[:, 0] - mid[0], got[:, 1] - mid[1]).min(), 0.6 + T.CAR_HALF - 1e-9)
         k = T.curvature(got)
         self.assertLessEqual(np.abs(k).max(), max(np.abs(T.curvature(q)).max(), 1 / T.R_MIN) + 1e-9)
         self.assertFalse((k > 0.005).any() and (k < -0.005).any())   # (it turns one way)

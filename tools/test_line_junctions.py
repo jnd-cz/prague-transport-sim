@@ -22,7 +22,10 @@ LINE = "17"
 RUN = """async (secs) => {
   const run = await window.startRun({ seed: 1, startStop: 0, autopilot: true });
   const g = run.game, J = g.junctions;
+  // (a line signal the city has none of keeps its own cycle: src/cityLists.js `lineOnly`)
+  const only = new Set((g.data.cityLists?.signals.lineOnly || []).map((x) => x.i));
   const out = { bound: J.bound.length, signals: g.signals.filter((s) => !s.gauntlet).length, ctl: J.ctl.size,
+    lineOnly: g.signals.filter((s) => !s.gauntlet && only.has(s.i)).map((s) => Math.round(s.s)),
     backs: J.bound.filter((s) => s.jn.back).length, contacts: J.points.fwd.filter((x) => x.cid).length,
     overlap: [], wrong: [], crossGreen: [], aspects: {}, called: 0 };
   // (the line network's lanes across the tram street; on the city's lanes, #1190, each lit lane whose group meets a bound
@@ -80,11 +83,16 @@ class LineJunctions(unittest.TestCase):
             r = page.evaluate(RUN, 600)
         finally:
             page.close()
-        print(f"\n  line {LINE}: {r['bound']} of {r['signals']} signals on {r['ctl']} controllers, {r['backs']} with the "
+        print(f"\n  line {LINE}: {r['bound']} of {r['signals']} signals on {r['ctl']} controllers ({len(r['lineOnly'])} the "
+              f"line's alone, at s {r['lineOnly']}), {r['backs']} with the "
               f"oncoming trams' group, {r['contacts']} check-ins on contacts, {r['lanes']} car lanes across; "
               f"aspects {r['aspects']}; s {r['s']:.0f} m in 600 s", file=sys.stderr)
         self.assertEqual(errors, [])
-        self.assertGreaterEqual(r["bound"], r["signals"] - 2)
+        # (every signal the city has is on its junction's controller; those the line has alone keep their own cycle:
+        # s 11216 and 18068, and since #1234 s 5612, Nádraží Braník's corridor on its bridge, which the maintainer
+        # took from the city: "the dedicated corridor gets no signal")
+        self.assertGreaterEqual(r["bound"], r["signals"] - len(r["lineOnly"]))
+        self.assertLessEqual(len(r["lineOnly"]), 3)
         self.assertGreaterEqual(r["backs"], r["bound"] * 3 // 4)
         self.assertEqual(r["overlap"], [], "two conflicting groups of a controller open at once")
         self.assertEqual(r["wrong"], [], "a signal not showing its group")

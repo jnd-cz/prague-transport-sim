@@ -948,6 +948,9 @@ two-car set keeps a limit 15 m longer than the rides' single T3, so it lists mor
 overlay is hidden and the mouse moves the camera: **orbit** around the tram or **fly** (C; Shift faster, wheel = flying speed). PgDn / PgUp
 (or . / ,) put the camera at the next / previous stop, T back to the tram, I leaves (the autopilot keeps
 driving: O hands back the controls). The camera's route position is on the panel, handy with the lints.
+The city's driving page has it too (#1266): I, or `?inspect` on a ride's address (`index.html?line=city&trip=…&day=…&inspect`).
+There the autopilot drives a run; a free ride has none, so its tram goes on as the driver left it. The positions are
+along the ride's own route.
 
 ### The free cameras
 

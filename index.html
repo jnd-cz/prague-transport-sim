@@ -169,6 +169,10 @@
   #startWhat { flex: 1 1 200px; min-width: 0; font-size: 13px; color: var(--dim); overflow-wrap: anywhere; }
   #startWhat.bad { color: #ffb0a8; }
   #menu.midshift #startWhat { display: none; }
+  /* the last ride kept on this device, Continue at the Drive tab's head (src/cityMenu.js, #1261) */
+  #contBox { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 10px 12px;
+    border: 1px solid #4a5a50; border-radius: 8px; background: #26302b; }
+  #contBox[hidden], #menu.midshift #contBox { display: none; }
   #btnBack, #menu.midshift #btnStart { display: none; }
   #menu.midshift #btnBack { display: inline-block; }
   #menu [data-shift]:disabled, #menu label:has(> [data-shift]:disabled) { opacity: 0.5; }
@@ -292,6 +296,8 @@
     </div>
     <div id="menuPanels">
       <section role="tabpanel" data-panel="drive">
+        <!-- the last ride kept on this device: Continue begins it again where it was left (src/cityMenu.js, #1261) -->
+        <div id="contBox" hidden><span id="contWhat"></span><button class="primary" id="btnContinue" data-i18n="menu.continue"></button></div>
         <!-- the run picker on top: the timetable's runs on the city's page, the city mode first (the user, 2026-12-10) -->
         <details id="pickBox" open>
           <summary data-i18n="pick.title"></summary>
