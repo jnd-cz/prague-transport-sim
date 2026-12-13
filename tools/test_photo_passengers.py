@@ -90,7 +90,7 @@ def main():
                     assert layout["assetSha256"] == hashlib.sha256(raw).hexdigest()
                     page = browser.new_page(viewport={"width": 1120, "height": 700})
                     errors = []
-                    page.on("pageerror", lambda exc: errors.append(str(exc)))
+                    page.on("pageerror", errors.append)
                     page.goto(f"http://127.0.0.1:{server.server_port}/tools/t3-model/?car={car}")
                     page.wait_for_function("() => window.t3studio")
                     print(car, page.evaluate(CHECK, car), flush=True)
@@ -101,6 +101,12 @@ def main():
                             page.evaluate("t3studio.camera.clearViewOffset()")
                         page.select_option("#passengers", mode)
                         page.wait_for_function("(n) => document.querySelector('#aboard').textContent === n+' aboard'", arg=count)
+                        drawn = page.evaluate("""() => {
+                          const frame=t3studio.scene.getObjectByName('Passenger_frame');
+                          return frame.children.reduce((total,child) =>
+                            total+(child.visible ? (child.isInstancedMesh ? child.count : 1) : 0),0);
+                        }""")
+                        assert drawn == count, (car, mode, drawn, count)
                         out = ROOT / "reports" / f"photo-passengers-{car}-{mode}.jpg"
                         page.locator("canvas").first.screenshot(path=str(out), type="jpeg", quality=90,
                                 style="aside,header,footer,.status {visibility:hidden}")

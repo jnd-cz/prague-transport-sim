@@ -15,6 +15,7 @@ export async function passengerPreview(scene, variant) {
     Promise.all(PEOPLE_FILES.map(asset)).then(loadPeople),
   ]);
   const frame = new THREE.Group();
+  frame.name = 'Passenger_frame';
   frame.rotation.y = -Math.PI / 2;
   scene.add(frame);
   frame.updateMatrixWorld(true);
@@ -31,6 +32,7 @@ export async function passengerPreview(scene, variant) {
     },
     update(dt, camera, doorFractions) {
       const doorsOpen = Object.fromEntries(layout.doors.map((door,i) => [door.id, doorFractions[i] >= 1]));
+      game.pax.onlyDoor(doorsOpen.Front && doorFractions[1] === 0 && doorFractions[2] === 0 ? 'Front' : null);
       game.pax.update(dt, [doorsOpen]);
       game.clock += dt;
       people.sync(camera, null, null, null, view.syncCars(game, [frame], true));

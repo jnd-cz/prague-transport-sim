@@ -170,12 +170,13 @@ coordinates (+X forward, +Z towards the doors). Boarding and alighting use the t
 at each fully open doorway. Run `python -P -E tools/test_photo_passengers.py` to check the standing
 floor, cushions, stair and shoulder clearance, both lanes per door, and full and front-door-only exchanges.
 
-To reproduce either compact layout, substitute its fleet number for CAR and run these two commands
-from the repository root.
+The example below reproduces 6312 from the repository root. For 6892 use its fleet number in
+the paths, seed 2, and the identifier `photo16s2` in both commands. This second arrangement fits the
+same 93 figures as the first and lets a full car empty faster than it fills at the game's pace.
 
 ```powershell
-python -P -E tools/saloon.py --model assets/t3photo/tatra-t3-CAR.glb --out reports/saloon-CAR --packing '{"search":{"id":"photo16","angles":16,"step":2,"trials":6,"moves":250,"seed":1}}'
-python -P -E tools/saloon.py --game reports/saloon-CAR/t3-saloon-layout.json --packing-id photo16 --game-out assets/passengers/t3-CAR-saloon.json
+python -P -E tools/saloon.py --model assets/t3photo/tatra-t3-6312.glb --out reports/saloon-6312 --packing '{"search":{"id":"photo16","angles":16,"step":2,"trials":6,"moves":250,"seed":1}}'
+python -P -E tools/saloon.py --game reports/saloon-6312/t3-saloon-layout.json --packing-id photo16 --game-out assets/passengers/t3-6312-saloon.json
 ```
 
 `python -P -E tools/test_t3photo.py --car 6312 --export` runs the geometry/export checks.
