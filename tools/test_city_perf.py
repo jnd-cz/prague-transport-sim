@@ -129,7 +129,8 @@ def main():
             if args.runs:
                 runs(p, url, args.runs, args.cpu, args.headless, args.vsync, args.json)
                 return
-            browser, name = gpu.launch(p)
+            # (the heap read as it moves: a player's Chromium rounds it and keeps it still, #1225 step 3)
+            browser, name = gpu.launch(p, args=["--enable-precise-memory-info"])
             print(f"WebGL: {name}")
             page = browser.new_page(viewport={"width": 1280, "height": 720})
             errors = []
@@ -163,6 +164,8 @@ def main():
             page.keyboard.press("F8")
             page.wait_for_timeout(300)
             strip["after"] = page.evaluate("!document.getElementById('perfStrip').hidden")
+            # (the tiles' files fetched since the page opened, as resource timing gave them, #1225 step 3)
+            fetched = page.evaluate("async () => { const { outside, Outside } = await import('/src/perf.js'); return outside.since(new Outside().snap()).tileFetch; }")
             # (the player's performance report, #1225: the pause panel's button once the log holds 10 s of driving; the
             # dialog shows what goes and pauses the ride; Send posts it with the note)
             page.wait_for_function("() => window.perfLog.sum >= 10000", timeout=60000)
@@ -222,6 +225,18 @@ def main():
             break
     if not (strip["shown"] and strip["lit"] > 500 and not strip["after"]):
         fails.append(f"the F8 strip: {strip}")
+    # (#1225 step 3: the interval outside the page's own frame, the heap's drops, the browser's long frames and the tiles'
+    # files fetched; a hitch over 60 ms names the long frame over it)
+    print(f"  outside {res.get('outsideMs')} ms a frame (p90 {res.get('outsideP90')}), gc {res.get('gc')}, long tasks {res.get('longTasks')}, "
+          f"long frames {res.get('longFrames')}; the page's tile files: {fetched}")
+    if not (res.get("outsideMs") is not None and isinstance(res.get("gc"), dict) and isinstance(res.get("longFrames"), dict)
+            and isinstance(res.get("longTasks"), dict) and isinstance(res.get("tileFetch"), dict)):
+        fails.append(f"the result's outside, gc, long tasks, long frames, tile files: {[res.get(k) for k in ('outsideMs', 'gc', 'longTasks', 'longFrames', 'tileFetch')]}")
+    if not (fetched and fetched.get("ground", 0) > 0 and fetched.get("objects", 0) > 0 and fetched.get("ms", 0) > 0 and fetched.get("mb", 0) > 0):
+        fails.append(f"the tiles' files fetched since the page opened: {fetched}")
+    long_ones = [r for r in (h.get("worst") or []) if r.get("ms", 0) >= 60]
+    if long_ones and not any(r.get("longFrame") for r in long_ones):
+        fails.append(f"no hitch of 60 ms or more names a long frame: {long_ones[:2]}")
     if errors:
         fails.append(f"page errors: {errors[:3]}")
     if label != "Performance test (the city, line 17, 1 min)":

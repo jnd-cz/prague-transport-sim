@@ -407,6 +407,20 @@ def main():
               return { n: s.hitches.n, rec: s.hitches.worst[0], same: JSON.stringify(s.hitches.last[0]) === JSON.stringify(s.hitches.worst[0]),
                 med: l.med, fast: f.hitches.n, fastMs: f.hitches.longest };
             }""")
+            # (#1225 step 3: the browser's records as the log reads them: a long task, a long frame with two scripts, a
+            # ground tile's file from the cache and an objects file over the wire, another file left out)
+            beyond = page.evaluate("""async () => {
+              const { Outside } = await import('/src/perf.js'), o = new Outside(), s0 = o.snap();
+              o.types = ['longtask', 'long-animation-frame', 'resource'];
+              o.task({ startTime: 1000, duration: 80 });
+              o.frame({ startTime: 990, duration: 120, renderStart: 1090, blockingDuration: 70, scripts: [
+                { invoker: 'FrameRequestCallback', sourceURL: 'http://h/src/main.js', sourceFunctionName: 'frame', duration: 90 },
+                { invoker: 'Response.arrayBuffer.then', sourceURL: 'http://h/src/tileObjects.js?v=1', sourceFunctionName: '', duration: 12 }] });
+              o.fetched({ name: 'http://h/data/tiles/1_2.ground.bin?d=ab', transferSize: 0, decodedBodySize: 1000, duration: 30 });
+              o.fetched({ name: 'http://h/data/tiles/1_2.objects.bin?d=ab', transferSize: 250000, decodedBodySize: 250000, duration: 120 });
+              o.fetched({ name: 'http://h/data/city.graph.json', transferSize: 9, decodedBodySize: 9, duration: 5 });
+              return { since: o.since(s0), during: o.during(1050, 1100), none: o.during(2000, 2100) };
+            }""")
             page.goto(url.split("?")[0] + "?line=9", timeout=180000)
             page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
             page.evaluate("document.getElementById('optModel').value = 'simple'")
@@ -481,6 +495,19 @@ def main():
         fails.append(f"at 120 Hz a 30 ms interval is no hitch: {hitch.get('fast')}, {hitch.get('fastMs')} ms")
     if "hitches" not in res or "hitches" not in ref:
         fails.append("the test's results carry no hitches")
+    want = {"longTasks": {"n": 1, "ms": 80, "max": 80},
+            "longFrames": {"n": 1, "ms": 120, "blocking": 70, "render": 20, "max": 120,
+                           "scripts": {"FrameRequestCallback frame (main.js)": {"ms": 90, "n": 1}, "Response.arrayBuffer.then (tileObjects.js)": {"ms": 12, "n": 1}}},
+            "tileFetch": {"n": 2, "ground": 1, "objects": 1, "cached": 1, "mb": 0.3, "ms": 75, "p90": 120, "max": 120}}
+    during = {"longTask": 80, "longFrame": {"ms": 120, "blocking": 70, "render": 20,
+                                            "scripts": {"FrameRequestCallback frame (main.js)": 90, "Response.arrayBuffer.then (tileObjects.js)": 12}}}
+    print(f"the browser's records as read (#1225 step 3): {beyond}; the test's: outside {res.get('outsideMs')} ms, gc {res.get('gc')}, "
+          f"long frames {res.get('longFrames')}, tile files {res.get('tileFetch')}")
+    if beyond.get("since") != want or beyond.get("during") != during or beyond.get("none") != {}:
+        fails.append(f"the browser's records as read: {beyond}")
+    # (a player's Chromium rounds its heap and keeps it still: no collections counted, said as gc null)
+    if "outsideMs" not in res or res.get("gc", "absent") is not None or "longFrames" not in res:
+        fails.append(f"the test's result: outside {res.get('outsideMs')}, gc {res.get('gc', 'absent')}, long frames {res.get('longFrames')}")
     # (the test's result names its parts; they hold no more than the page's own time a frame)
     rp = res.get("parts") or {}
     want = {"game", "traffic", "camera", "tiles", "draw", "matrices", "other"}

@@ -529,9 +529,34 @@ def perf_table(got):
                    f"{gpu if gpu is not None else '-':>7}  {x}".rstrip())
         if p.get("parts"):
             out.append(f"{'':4}{parts(p)}")
+        if any(k in p for k in ("outsideMs", "longFrames", "longTasks", "tileFetch")):
+            out.append(f"{'':4}{outside(p)}")
         if (p.get("hitches") or {}).get("n"):
             out.extend(f"{'':4}{h}" for h in hitches(p))
     return out
+
+
+def outside(p):
+    """What a run's frames spent outside the page's own scripts (src/perf.js Outside, #1225 step 3), on one line:
+    "outside 3.1 ms a frame (p90 9) · long frames 12, 1840 ms (render 400; FrameRequestCallback 1200 · …) · long tasks
+    3, 310 ms · tile files 24 (3 cached), 12.1 MB, 85 ms (p90 140) · gc 5, 60 MB" (gc: "?" where the browser's heap
+    does not move, -: not read)."""
+    out = []
+    if "outsideMs" in p:
+        out.append(f"outside {p['outsideMs']} ms a frame (p90 {p.get('outsideP90')})")
+    lf = p.get("longFrames")
+    if lf:
+        top = " · ".join(f"{k} {v.get('ms')}" for k, v in list((lf.get("scripts") or {}).items())[:3])
+        out.append(f"long frames {lf.get('n')}, {lf.get('ms')} ms (render {lf.get('render')}" + (f"; {top}" if top else "") + ")")
+    lt = p.get("longTasks")
+    if lt:
+        out.append(f"long tasks {lt.get('n')}, {lt.get('ms')} ms")
+    tf = p.get("tileFetch")
+    if tf:
+        out.append(f"tile files {tf.get('n')} ({tf.get('cached')} cached), {tf.get('mb')} MB, {tf.get('ms')} ms (p90 {tf.get('p90')})")
+    if "gc" in p:
+        out.append("gc " + (f"{p['gc'].get('n')}, {p['gc'].get('mb')} MB" if p["gc"] else "?"))
+    return " · ".join(out)
 
 
 def hitches(p, most=3):
@@ -546,8 +571,13 @@ def hitches(p, most=3):
         own = f"own {r['own']} ms" + (f" ({parts_})" if parts_ else "") if r.get("own") is not None else "own ?"
         made = ", ".join(f"{v} {k}" for k, v in (r.get("made") or {}).items())
         evs = "; ".join(f"{e.get('kind')} {e.get('id')}" + (f" {e['ms']} ms" if e.get("ms") is not None else "") for e in r.get("events") or [])
+        # (step 3: the interval outside that frame's scripts, a heap drop in it, the browser's long frame over it)
+        lf = r.get("longFrame")
+        beyond = "; ".join(x for x in (f"outside {r['outside']} ms" if r.get("outside") is not None else "", f"gc {r['gc']} MB" if r.get("gc") else "",
+                                       f"long frame {lf.get('ms')} ms (render {lf.get('render')}: "
+                                       + " · ".join(f"{k} {v}" for k, v in list((lf.get("scripts") or {}).items())[:2]) + ")" if lf else "") if x)
         out.append(f"  hitch {r.get('ms')} ms at {round((r.get('t') or 0) / 1000, 1)} s" + (f", {where}" if where else "") + f": {own}"
-                   + (f"; made {made}" if made else "") + (f"; {evs}" if evs else ""))
+                   + (f"; made {made}" if made else "") + (f"; {evs}" if evs else "") + (f"; {beyond}" if beyond else ""))
     return out
 
 

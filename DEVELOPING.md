@@ -658,6 +658,16 @@ come from it; `tools/feedback.py --perf` shows each):
   minute's frames as a strip (`src/perfStrip.js`), hitches in red. On the city's test here (headless, 8 s) the
   longest was 66.7 ms: 59.5 ms of its frame's own, 31 ms of that the timetable's trams' step, 7 geometries and
   5 textures made.
+- **Outside the page's scripts** (#1225 step 3; `src/perf.js` Outside): `outsideMs` and `outsideP90`, each frame's
+  interval less the frame before it's own time (the compositor, the GPU, the display's wait, garbage collection, other
+  tasks); the browser's own records where it keeps them (Chromium; elsewhere left out): `longTasks` (tasks of 50 ms or
+  more) and `longFrames` (long animation frames: their time, blocking, rendering and the scripts that took the most,
+  by what called them: our frame's callback, a fetch's answer, a worker's message); `tileFetch`, each tile's ground or
+  objects file by resource timing (count, from the cache, MB over the wire, its time's mean, p90 and longest); and
+  `gc`, the heap's drops of 1 MB or more between two frames. A hitch's record adds its `outside`, a `gc` drop in it,
+  and the long task and long frame over its interval. Chromium rounds `performance.memory` and keeps it still (a probe
+  here: 10 MB in every one of 120 frames) unless started with `--enable-precise-memory-info`; then `gc` is null on a
+  player's machine and counted in the tests that start it so (`tools/test_city_perf.py`).
 - **A draw waited for** (`drawWaitMs`, a test's 3 s after its minute): each frame reads a pixel back, which
   returns once the GPU has drawn the frame; the time from the draw's first call to that. It holds the draws'
   calls, so it is the upper bound of the GPU's time, and follows it: in Chromium here the timer's 2.2, 5.5 and
