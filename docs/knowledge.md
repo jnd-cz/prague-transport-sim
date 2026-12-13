@@ -3491,18 +3491,21 @@ Review these when realism matters; most move into the build in M2.
     long was left over the tracks and the paths looped into it. Joined by `median_link` whatever their kind: 121 more
     junctions of several nodes, sharp turns 4,343 → 3,995, paths left on a fault 3,177 → 3,094. A driveway's node
     joins so only by the driveway: the street's own edge between a parking's way in and way out is no link across one.
-  - *A driveway stays apart from a junction that another carriageway's throat carries past it* (`junction_areas`
-    `HOLD`; the user, 2026-12-13, line 9's place and Ohrada's parking entrance). An arm's throat is one line across
-    both carriageways: at line 9 the south carriageway's crosswalk 18 m out carried it past a parking's way in on the
-    north carriageway (17.5 m out, past that carriageway's own crosswalk at 15.2 m), the parking was joined and its
-    paths ran across the tracks. A driveway's node now joins only within its own edge's stop line, crossing or kerbs;
-    otherwise that edge's lanes end at their own limit or HOLD 7 m before it: 174 driveways, junctions joined for the
-    lane left between them 1,790 → 1,060.
+  - *A driveway stays apart from a junction* (`junction_areas` `HOLD`; the user, 2026-12-13: "I would not join
+    further side streets"). At Blatiny (line 9, -8668, -1222) an arm's one throat across both carriageways, set by the
+    south carriageway's crosswalk 18 m out, passed a parking's way in on the north carriageway (17.5 m out, past that
+    carriageway's own zebra at 12.7 m): the parking was joined, its paths ran across the tracks, and once held behind
+    the zebra its turn in began past its mouth and crossed the kerb. At Ohrada's western arm (3318, -132) a parking
+    lies between the stop line and the junction and had paths to every arm. A driveway's node now joins only within
+    HOLD and SHARED (9 m) of the junction's node; further out the edge's lanes end HOLD 7 m before it, whatever stop
+    line, crossing or kerbs lie past or by it (Blatiny's at the zebra's near edge, as the user drew it). The kerbs'
+    clearing is no measure for it: on Ohrada's arm, streets meeting at a slant, it is MOUTH_MAX 30 m. A car's stop
+    stays the stop line's (`lights`). 170 driveways; junctions joined for the lane left between them 1,790 → 1,077.
   - *A turn into a driveway takes its room before the node* (`city_lanes`; the user, Starý Hloubětín 7905, 845). The
     street's lanes through a driveway's node had their ends held as at a stop line, so the right turn in began at the
     node and reached back; they are now moved back for it like a fork's. An edge whose lane goes on through a join
-    keeps JOIN_SPAN 1 m of it, not SPAN 6 m (the turn's edge was 8.9 m). With the above: sharp turns 3,996 → 2,360,
-    cramped paths 6,512 → 3,397, paths on a fault by the first curve 9,212 → 8,230.
+    keeps JOIN_SPAN 1 m of it, not SPAN 6 m (the turn's edge was 8.9 m). With the above: sharp turns 3,996 → 2,347,
+    cramped paths 6,512 → 3,355, paths on a fault by the first curve 9,212 → 8,175.
   - *A cycle lane goes on straight through its junction* (`cycle_paths`; the user, same place): where a driving lane's
     path goes on within 30 degrees, the edge's cycle lanes running its way to the next edge's; 345 paths.
   - *A path keeps a car's width off a kerb* (`faults`: the path and CAR_HALF 0.9 m either side; the user, Smíchovské

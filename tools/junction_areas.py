@@ -23,10 +23,11 @@ several (the maintainer, 2026-12-11, of Spojovací, Ohrada, Balabenka and Kbelsk
   throats' ends, joined to the junction's nodes, closed at each throat; its islands are its holes.
 
 Two junctions whose throats meet on the edge between them (under JOIN_UNDER m left) are one (`areas` joins them and
-looks again); a driveway's node joins only the junction whose throat lies beyond it on its own edge: its stop line,
-crossing or kerbs (`minor_seeds`). Where only another carriageway's throat lies beyond it, the edge's lanes end at
-their own limit or HOLD m before it, and it stays apart (the user, 2026-12-13, line 9 at -8668, -1222: a parking entrance on the north
-carriageway was joined for the south one's crosswalk, and its paths ran across the tracks). Across a
+looks again); a driveway's node (`minor_seeds`) joins a junction only within HOLD and SHARED m of its node: further
+out the edge's lanes end HOLD m before it, whatever stop line, crossing or kerbs lie past or by it, and it stays apart
+with its moves its own (the user, 2026-12-13: Blatiny, line 9 at -8668, -1222, a parking's way in on the north carriageway joined for
+the south one's crosswalk, its paths running across the tracks, and its turn in begun past the zebra at its mouth;
+Ohrada's western arm, a parking between the stop line and the junction with paths to every arm). Across a
 median it is the crossing's (the user, 2026-12-13, line 9 at -8668, -1222: a service road across the tram reservation
 between a dual carriageway's two one-way halves was two driveways' nodes, their throats sharing it; a lane 1.1 m long
 was left over the tracks and the paths looped into it).
@@ -69,8 +70,8 @@ REACH_HALF = 6.0    # m: the widest half carriageway a node's reach counts (a ju
 JOIN_UNDER = 6.0    # m of lane left between what two junctions' throats must have, under which they are one (a
                     # car's length: the piece between a dual carriageway's two crossings is no street)
 SHARED = 2.0        # m of lane left on a driveway or aisle whose two throats share it
-HOLD = 7.0          # m of lane a junction's lanes end before a driveway's node that only another carriageway's throat
-                    # passes, where the edge's own stop line, crossing and kerbs leave it (a car's length and more)
+HOLD = 7.0          # m of lane a junction's lanes end before a driveway's node beyond its kerbs (a car's length and
+                    # more: a turn in takes its room there)
 LEFT = 6.0          # m of lane two junctions' kerb corners leave between them (a car's length)
 FORK_MAX = 30.0     # m: the furthest a fork's branch begins from its node
 SLIP_LEN = 150.0    # m: the longest slip road
@@ -321,7 +322,7 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=(), minor=()):
     for i in sorted(range(len(links)), key=lambda i: math.atan2(info[i][0][1], info[i][0][0])):
         g = next((g for g, idx in groups.items() if all(together(i, k) for k in idx)), None)
         groups[len(groups) if g is None else g].append(i)
-    arms, ringed, own = [], any(e in ring for e, _ in links), {}
+    arms, ringed = [], any(e in ring for e, _ in links)
     # (a driveway's node: the street's lanes run through it, only the driveway ends at a throat)
     through = {i for i, (e, _) in enumerate(links) if len(ns) == 1 and ns[0] in minor and cls[e] not in service}
     for idx in groups.values():
@@ -346,22 +347,16 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=(), minor=()):
             where = lambda t, q=q, cum=cum, origin=origin, axis=axis: float(   # noqa: E731
                 (np.array([np.interp(t, cum, q[:, 0]), np.interp(t, cum, q[:, 1])]) - origin) @ axis)
             kerbs.append(where(mouth))
-            own[i] = mouth
             # (the stop line of the direction driving in, and the crossings near the junction, along the chain)
             for x, xe, base in pieces:
                 s, osm = stops.get((x, xe), (None, None))
                 # (a stop set before a crossing is the junction's whose crossing it is: the nearer one's)
                 if s is not None and base + s <= STOP_MAX and (osm or not other or base + s <= float(cum[-1]) / 2):
                     marked.append(where(base + s))
-                    own[i] = max(own[i], base + s)
                 for c in crossings.get((x, xe), ()):
                     if base + c <= float(cum[-1]):
                         w = where(min(base + c + CROSSING_HALF, float(cum[-1])))
-                        if base + c <= mouth + CROSSING_NEAR:
-                            marked.append(w)
-                            own[i] = max(own[i], min(base + c + CROSSING_HALF, float(cum[-1])))
-                        else:
-                            beyond.append(w)
+                        (marked if base + c <= mouth + CROSSING_NEAR else beyond).append(w)
         still = any(links[i][0] in ring for i in idx) or fork or all(i in through for i in idx)
         # (what the throat must have, and what it would like: the corner is given up where another junction's throat
         # needs the room, `areas`)
@@ -401,7 +396,7 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=(), minor=()):
             lone = e in ring or fork or i in through
             t = clear.get(i, 0.0) if lone else crossed(tau)
             out.append({"pieces": pieces, "t": t, "firm": 0.0 if lone else min(t, crossed(arm["firm"])), "far": far,
-                        "len": float(cum[-1]), "t0": t, "own": own.get(i, 0.0)})
+                        "len": float(cum[-1]), "t0": t})
         arm["links"] = out
     return arms, inside
 
@@ -503,15 +498,16 @@ def areas(C, R, P, ring=(), log=None):
                 links = []
                 for link in arm["links"]:
                     pieces, t, far = link["pieces"], link["t"], link["far"]
-                    # (a driveway's node before the throat: where the edge's own stop line, crossing and kerbs are
-                    # short of it, its lanes end there or HOLD m before it and the driveway is no part of the
-                    # junction; the throat was another carriageway's)
+                    # (a driveway's node before the throat: but within HOLD and SHARED m of the junction's node, its
+                    # lanes end HOLD m before it and the driveway is no part of the junction, whatever stop line,
+                    # crossing or kerbs lie past or by it; a car's stop stays the stop line's, `city_lanes.lights`.
+                    # The kerbs' clearing is no measure: at a junction of streets meeting at a slant it is MOUTH_MAX)
                     for x, xe, base in pieces[1:]:
                         nd = E["a"][x] if xe == 0 else E["b"][x]
                         if base > t + 1e-6:
                             break
-                        if nd in minor and node_j[nd] != j and link["own"] < base:
-                            t = max(link["own"], base - HOLD)
+                        if nd in minor and node_j[nd] != j and base >= HOLD + SHARED:
+                            t = base - HOLD
                             held += 1
                             break
                     whole = t >= link["len"] - 0.01

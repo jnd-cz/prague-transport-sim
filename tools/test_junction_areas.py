@@ -140,7 +140,7 @@ class Areas(unittest.TestCase):
         inside, node_g, cut, out, n = ja.areas(division(R), R, P)
         self.assertEqual((inside, cut[(3, 1)], node_g[3] == node_g[1]), ({2}, 6.0, True))
 
-    def test_a_driveway_s_node_joins_no_junction_but_the_one_whose_throat_is_beyond_it(self):
+    def test_a_driveway_s_node_further_out_than_hold_stays_apart(self):
         # a street west to east crossed at node 1; 30 m west of it a driveway leaves north (node 3)
         nodes = {0: (-60, 0), 3: (-30, 0), 1: (0, 0), 2: (60, 0), 4: (0, -50), 5: (0, 50), 6: (-30, 30)}
         R = graph(nodes, [(0, 3), (3, 1), (1, 2), (4, 1), (1, 5), (3, 6)], [0] * 6)
@@ -150,11 +150,12 @@ class Areas(unittest.TestCase):
         self.assertEqual(ja.minor_seeds(R, S, P), {3})
         inside, node_g, cut, out, n = ja.areas(division(R), R, P)
         self.assertEqual((n["junctions"], inside, cut[(1, 1)]), (2, set(), 9.5))        # (apart: 11 m of lane between)
-        # the street's stop line 38 m before the junction, beyond the driveway: the driveway is the junction's arm
+        # the street's stop line 38 m before the junction, beyond the driveway: the driveway stays apart all the same
+        # (the user, 2026-12-13, Ohrada's western arm), the street's lanes end HOLD m before it
         R["approaches"] = [{"edge": 1, "dir": 1, "src": "osm", "stop": 22000, "stopEdge": [0, 1]}]
         inside, node_g, cut, out, n = ja.areas(division(R), R, P)
-        self.assertEqual((n["junctions"], inside, cut[(0, 1)], node_g[3] == node_g[1]), (1, {1}, 8.0, True))
-        self.assertIn((5, 0), cut)
+        self.assertEqual((n["junctions"], inside, cut[(1, 1)], node_g[3] == node_g[1]), (2, set(), 30.0 - ja.HOLD, False))
+        self.assertEqual(n["driveways left out of a junction, its lanes held before them"], 1)
 
     def test_a_service_road_across_a_median_joins_its_two_driveway_nodes_into_one_junction(self):
         # a dual carriageway (eastbound on y = 0, westbound on y = 20) whose two halves a service road crosses on x = 0,
