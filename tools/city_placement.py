@@ -155,6 +155,9 @@ MARK_NEAR = 50.0   # m from a head clicked a placed head of its node is its (a s
 PLACED_SPAN = (10.0, 20.0)   # m before the first head of an answer's place and past the last, shown or clicked: every OSM
                              # signal there is the answer's (crossing signals the heads hid stood alone without them:
                              # Kobylisy's tram crossing at the straight branch's head, 0.5 m from it)
+ROAD_ALONG = math.cos(math.radians(30))   # a road within 30° of the track's heading runs along it (road_way): a signal
+#                                          for its other way is not the tram's; one on a road across the track decides
+#                                          no tram's way
 WAY_KEYS = tuple(k for k in SIG_KEYS if k not in ("s0", "at", "rule", "drop"))
 # the facing switches' contacts and signs (src/game.js _initSwitches, _contactPos, _speedSwitchAt; src/gameView.js
 # _speedSwitch; #1057)
@@ -372,6 +375,7 @@ def guarded(net, points, ways):
         if face is not None:
             p["face"], p["reach"] = face, pl.TRAM_REACH
         else:
+            p["way"] = road_way(p["x"], p["y"], t, W)
             g = pl.guards(p["x"], p["y"], t, W)
             p["guards"] = W.meets_tram(g)
             meets, g = {}, W.at_street(g)
@@ -380,6 +384,24 @@ def guarded(net, points, ways):
                 for k, e in zip(*net.tree.query(q, predicate="dwithin", distance=pl.GUARD_MEET)):
                     meets.setdefault(int(e), set()).add(round(net.project(int(e), *g[int(k)]), 0))
             p["meets"] = meets
+
+
+def road_way(x, y, tags, ways):
+    """The way traffic passes an OSM road signal tagged for one direction of its road (traffic_signals:direction
+    forward or backward, as placement.on_tram reads a tram way's): (dx, dy) along the road there; None where it is
+    for both ways or on no road."""
+    dr = tags.get("traffic_signals:direction")
+    if dr not in ("forward", "backward"):
+        return None
+    for i, j in ways.at.get(pl._key((x, y)), []):
+        t, p = ways.ways[i]
+        if t.get("highway") not in pl.ROAD_WIDTH or len(p) < 2:
+            continue
+        a, b = p[max(0, j - 1)], p[min(len(p) - 1, j + 1)]
+        L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+        k = 1 if dr == "forward" else -1
+        return ((b[0] - a[0]) / L * k, (b[1] - a[1]) / L * k)
+    return None
 
 
 def inputs(net, nodes, tram_ways, on_tram, roads, pts, foot=()):
@@ -540,6 +562,14 @@ def walk_points(w, points, tree):
             elif not p.get("guards", True):
                 continue
             else:
+                # (a road signal for one direction of a road running along the track is the trams' going that way
+                # alone: Trojská's two, one each way 52 m apart, stood for both, the maintainer 2026-12-13, #1234:
+                # "signals for each direction are placed in different place and only for that direction")
+                way = p.get("way")
+                if way:
+                    _, _, hx, hy = w.R.at(s)
+                    if hx * way[0] + hy * way[1] <= -ROAD_ALONG:
+                        continue
                 met = [m for m in (w.s_of(e, m, dd) for e, ms in (p.get("meets") or {}).items() for m in ms
                                    for dd in (1, -1)) if m is not None]
                 if pl.passed(s, met):

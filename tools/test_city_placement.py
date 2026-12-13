@@ -8,6 +8,8 @@ import sys
 import unittest
 from pathlib import Path
 
+import shapely
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import city_placement as cp  # noqa: E402
 import city_placement_check as cc  # noqa: E402
@@ -107,6 +109,21 @@ class Placement(unittest.TestCase):
         self.assertEqual(back[0]["rule"], "junctionEdge")
         self.assertAlmostEqual(back[0]["at"][1], 420 + 4 + 4, places=1)   # (its street's near edge the other way)
         self.assertNotIn("ways", fwd[0])
+
+    def test_a_road_signal_for_one_way_of_a_road_along_the_track_is_that_ways_alone(self):
+        # (traffic_signals:direction on a road the track runs along: Trojská's two, one each way, #1234; one on a road
+        # across the track stands for both)
+        W = pl.Ways([({"highway": "residential"}, [(0.0, 1003.0), (600.0, 1003.0)])])
+        self.assertEqual(cp.road_way(0.0, 1003.0, {"traffic_signals:direction": "backward"}, W), (-1.0, 0.0))
+        self.assertIsNone(cp.road_way(0.0, 1003.0, {}, W))
+        self.assertIsNone(cp.road_way(5.0, 1003.0, {"traffic_signals:direction": "forward"}, W))
+        net = cp.Net(graph())
+        east, west = cp.Walk(net, [(3, 1, 0, 600)]), cp.Walk(net, [(3, -1, 600, 0)])
+        pts = [{"id": 21, "x": 300, "y": 1003, "kind": "signal", "reach": pl.SIGNAL_REACH, "way": (1.0, 0.0)},
+               {"id": 22, "x": 400, "y": 1003, "kind": "signal", "reach": pl.SIGNAL_REACH, "way": (0.0, 1.0)}]
+        tree = shapely.STRtree(shapely.points([(p["x"], p["y"]) for p in pts]))
+        self.assertEqual(sorted(q[1] for q in cp.walk_points(east, pts, tree)[0]), [21, 22])
+        self.assertEqual(sorted(q[1] for q in cp.walk_points(west, pts, tree)[0]), [22])
 
     def test_the_stop_on_single_track_is_placed_the_way_it_is_served(self):
         (st,) = self.res["stops"]
