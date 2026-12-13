@@ -93,7 +93,7 @@ export class PlacementAlong {
       const d = { id: r.id, s0, s: at, cross: this.sEither(r.cross), edge: this.sEither(r.edge), rule: r.rule,
         key: `${String(r.id).split('/').pop()}@${r.at[0]}${r.dir > 0 ? '+' : '-'}` };
       if (r.farEdge) d.farEdge = this.sEither(r.farEdge);
-      for (const k of ['demand', 'drop', 'hang', 'head', 'goDir', 'backCross']) if (r[k] !== undefined) d[k] = r[k];
+      for (const k of ['demand', 'drop', 'hang', 'head', 'goDir', 'backCross', 'approach']) if (r[k] !== undefined) d[k] = r[k];
       if (r.goDir !== undefined) d.distant = r.distant && at - DISTANT_BACK >= DISTANT_FIRST ? at - DISTANT_BACK : null;
       out.push(d);
     }

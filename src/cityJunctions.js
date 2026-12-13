@@ -60,7 +60,9 @@ export class CityJunctions {
         if (!d) continue;
         const p = graph.pointAlong(d.at[0], 0, d.at[1]);
         x += p[0]; y += p[1]; n++;
-        if (!d.drop) this.heads.push({ key: h, ctl: rec.ctl, g: g.id, goDir: d.goDir || 'straight', edge: d.at[0], off: d.at[1], dir: d.dir, x: p[0], y: p[1] });
+        // (one head for two tracks side by side is drawn once, by the record it is shownBy: tools/city_placement.py
+        // mark_approaches, the maintainer's answers, #1234)
+        if (!d.drop && !d.shownBy) this.heads.push({ key: h, ctl: rec.ctl, g: g.id, goDir: d.goDir || 'straight', edge: d.at[0], off: d.at[1], dir: d.dir, x: p[0], y: p[1] });
       }
       if (n) this.recs.push({ rec, x: x / n, y: y / n });
     }
