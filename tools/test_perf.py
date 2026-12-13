@@ -251,6 +251,74 @@ def check_shift_note(report, note, local, fails):
         fails.append(f"the note's frame log is empty: {note.get('perf')}")
 
 
+# (#1225 step 6: the GPU's passes as the log folds them, from a context whose timer answers with the times set: three
+# frames of three passes, the second one's mirror drawing nothing; a frame not logged and one paused ask nothing; a
+# disjoint drops the answers pending. Without a timer a draw waited for once a second, its frame and the next not
+# counted, none where the page says not to sample. A program compiled in a frame: its time in that frame's hitch)
+PASSES_JS = """async () => {
+  const { GpuPasses, PerfLog, compiles, watchCompiles } = await import('/src/perf.js');
+  let ready = false, disjoint = false, asked = 0;
+  const gl = { createQuery: () => { asked++; return {}; }, beginQuery() {}, endQuery() {}, deleteQuery() {}, QUERY_RESULT_AVAILABLE: 3, QUERY_RESULT: 4,
+    getExtension: () => ({ TIME_ELAPSED_EXT: 1, GPU_DISJOINT_EXT: 2 }), getParameter: () => disjoint, getQueryParameter: (q, w) => (w === 3 ? ready : q.ns) };
+  const l = new PerfLog(), g = new GpuPasses(gl);
+  const pass = (name, ms) => { g.pass(name); if (g.q) g.q.q.ns = ms * 1e6; };
+  const frame = (log, lm, main, mirror, keep = true) => { g.frame(log); pass('landmarks', lm); pass('main', main); g.end(); pass('mirror', mirror); g.end(keep); };
+  frame(l, 0.5, 2.0, 1.0); frame(l, 0.4, 2.2, 0.9, false); frame(l, 0.6, 1.8, 1.2);
+  const first = asked;
+  frame(null, 9, 9, 9);
+  g.paused = true; frame(l, 9, 9, 9); g.paused = false;
+  const idle = asked - first, before = l.gpuSummary();
+  ready = true;
+  frame(l, 0.5, 3.0, 1.0);
+  g.frame(l);
+  const s = l.gpuSummary();
+  frame(l, 7, 7, 7); disjoint = true; g.frame(l);
+  const after = { main: l.gpuSummary().main.n, pending: g.pending.length };
+  // (no timer)
+  let reads = 0;
+  const w = new GpuPasses({ createQuery() {}, getExtension: () => null, readPixels: () => { reads++; }, RGBA: 1, UNSIGNED_BYTE: 2 }), l2 = new PerfLog(), counted = [];
+  for (let i = 0; i < 25; i++) {
+    const now = 1000 + i * 100;
+    w.frame(l2); w.pass('main'); w.end(); w.wait(now, performance.now() - 5);
+    counted.push(l2.frame(now, 0, null, 0.1));
+  }
+  w.frame(l2, false); w.wait(4000, 0);
+  // (a program compiled: two shaders, a link, its status waited for 20 ms)
+  const spin = (ms) => { const t = performance.now(); while (performance.now() - t < ms); };
+  const gl3 = { LINK_STATUS: 0x8B82, compileShader: () => spin(1), linkProgram: () => {}, getProgramParameter: (p, what) => { if (what === 0x8B82) spin(20); return true; } };
+  const h = new PerfLog(), c0 = { ...compiles };
+  watchCompiles(gl3);
+  let t = 1000;
+  for (let i = 0; i < 40; i++) { h.frame(t, 0, null, 1 / 60); h.spent(5); t += 16.7; }
+  h.frame(t, 0, null, 1 / 60);
+  gl3.compileShader(1); gl3.compileShader(2); gl3.linkProgram(3); gl3.getProgramParameter(3, gl3.LINK_STATUS); gl3.getProgramParameter(3, 0x8B86);
+  h.spent(25);
+  h.frame(t + 60, 0, null, 1 / 60);
+  return { first, idle, before, s, after, reads, wait: l2.gpuSummary(), counted,
+    compiles: { n: compiles.n - c0.n, ms: compiles.ms - c0.ms, log: h.summary(false).compiles }, hitch: h.hitch.worst[0] || null };
+}"""
+
+# (#1225's limit on the logging's own cost: under 0.2 ms a frame. Here 16 named parts, two nested, the log's frame and
+# its fold with the previous frame kept for a hitch and the renderer's counts read, and three GPU passes asked on the
+# page's own context (the mirror's every other frame), over 2000 frames; the answers polled a few frames later)
+COST_JS = """async () => {
+  const { PerfLog, FrameParts, GpuPasses } = await import('/src/perf.js');
+  const names = ['game', 'traffic', 'crowd', 'camera', 'weather', 'sound', 'desk', 'tiles', 'objects', 'people', 'cars', 'near', 'draw', 'mirror'];
+  const P = new FrameParts(), c = new PerfLog(), info = { calls: 300, triangles: 1e6 };
+  c.watch({ info: { programs: [1], memory: { geometries: 5, textures: 2 } } }, () => ({ x: 0, y: 0, tile: '0,0' }));
+  const g = new GpuPasses(document.getElementById('gl').getContext('webgl2')), t1 = performance.now();
+  for (let f = 0; f < 2000; f++) {
+    g.frame(c); g.pass('landmarks'); g.pass('main'); g.end(); g.pass('mirror'); g.end(f % 2 === 0);
+    P.drop();
+    for (const n of names) { P.begin(n); if (n === 'draw') { P.begin('matrices'); P.end(); P.begin('landmarks'); P.end(); } P.end(); }
+    if (c.frame(1000 + f * 16.7, f, info, 1 / 60)) c.spent(1, 0.2, 0.5, P); else P.drop();
+  }
+  const costMs = (performance.now() - t1) / 2000;
+  for (let i = 0; i < 120 && g.pending.length; i++) { await new Promise((r) => requestAnimationFrame(r)); g.poll(); }
+  return { costMs, timer: !!g.ext, answered: c.gpu.passes.get('main')?.n ?? 0, left: g.pending.length };
+}"""
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--line", default="17")
@@ -439,8 +507,11 @@ def main():
             cdp = page.context.new_cdp_session(page)
             cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
             slowed = page.evaluate(three)
+            cost4 = page.evaluate(COST_JS)  # (the logging's own cost with the processor slowed, #1225 step 6)
             cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
             cdp.detach()
+            cost = page.evaluate(COST_JS)
+            passes = page.evaluate(PASSES_JS)
             page.goto(url.split("?")[0] + "?line=9", timeout=180000)
             page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
             page.evaluate("document.getElementById('optModel').value = 'simple'")
@@ -545,6 +616,36 @@ def main():
                      f"{ref.get('cpuScoreBefore')} / {ref.get('cpuScore')}, on the card {'Processor speed' in (card or '')}")
     if not ((sent or {}).get("perf") or {}).get("cpuScore") or not ((note or {}).get("perf") or {}).get("cpuScore"):
         fails.append("a note's perf has no processor score")
+    # (step 6: the GPU's passes as folded; the test's and the reference's per pass, the note's; the programs compiled)
+    gs = passes.get("s") or {}
+    print(f"the GPU's passes as folded (#1225 step 6): {gs}; without a timer {passes.get('wait')} ({passes.get('reads')} read back); "
+          f"compiled {passes.get('compiles')}, its hitch {passes.get('hitch')}")
+    if not (passes.get("first") == 9 and passes.get("idle") == 0 and passes.get("before") is None and gs.get("timer") is True
+            and gs.get("main") == {"n": 4, "ms": 2.25, "p50": 2.0, "p90": 3.0, "max": 3.0}
+            and (gs.get("landmarks") or {}).get("n") == 4 and (gs.get("landmarks") or {}).get("ms") == 0.5
+            and (gs.get("mirror") or {}).get("n") == 3 and (gs.get("mirror") or {}).get("ms") == 1.07
+            and (gs.get("draw") or {}).get("n") == 3 and (gs.get("draw") or {}).get("p50") == 2.5 and (gs.get("draw") or {}).get("ms") == 2.5
+            and passes.get("after") == {"main": 4, "pending": 0}):
+        fails.append(f"the GPU's passes as folded: {passes}")
+    counted, wt = passes.get("counted") or [], (passes.get("wait") or {})
+    if not (passes.get("reads") == 3 and wt.get("timer") is False and (wt.get("wait") or {}).get("n") == 3
+            and [i for i, c in enumerate(counted) if not c] == [0, 1, 10, 11, 20, 21]):
+        fails.append(f"the draws waited for without a timer: {passes.get('reads')} read back, {wt}, frames not counted {[i for i, c in enumerate(counted) if not c]}")
+    pc, ph = passes.get("compiles") or {}, passes.get("hitch") or {}
+    if not (pc.get("n") == 1 and 20 <= pc.get("ms", 0) < 60 and (pc.get("log") or {}).get("n") == 1 and (ph.get("compile") or 0) >= 20):
+        fails.append(f"a program compiled: {pc}, its hitch {ph}")
+    rg, ng = res.get("gpu") or {}, ((note or {}).get("perf") or {}).get("gpu") or {}
+    print(f"the test's GPU per pass: {rg}, gpuMs {res.get('gpuMs')}, half {(res.get('half') or {}).get('gpuMs')}; the reference's {ref.get('gpu')}; "
+          f"the note's {ng}; compiled {res.get('compiles')}")
+    if not (rg.get("timer") and (rg.get("main") or {}).get("n", 0) > 0 and (rg.get("draw") or {}).get("n", 0) > 0
+            and res.get("gpuMs") == rg["draw"]["p50"] and (res.get("half") or {}).get("gpuMs") is not None
+            and ((ref.get("gpu") or {}).get("main") or {}).get("n", 0) > 0 and (ng.get("main") or {}).get("n", 0) > 0):
+        fails.append(f"the GPU per pass: the test's {rg} (gpuMs {res.get('gpuMs')}), the reference's {ref.get('gpu')}, the note's {ng}")
+    if not ((res.get("compiles") or {}).get("page") or {}).get("n", 0) > 0:
+        fails.append(f"no program compiled on the page: {res.get('compiles')}")
+    print(f"the logging's own cost a frame (16 parts, the log, three GPU passes): {cost}; the processor slowed 4 times: {cost4}")
+    if not (cost.get("costMs", 1) < 0.2 and cost4.get("costMs", 1) < 0.2 and cost.get("timer") and cost.get("answered", 0) > 0):
+        fails.append(f"the logging's own cost: {cost}, slowed {cost4}")
     # (the test's result names its parts; they hold no more than the page's own time a frame)
     rp = res.get("parts") or {}
     want = {"game", "traffic", "camera", "tiles", "draw", "matrices", "other"}

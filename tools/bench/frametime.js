@@ -89,6 +89,8 @@ export async function run({ model = 't3h', frames = 600, warm = 120, ai = AI, fo
     if (!info && cpu.length > warm && scene === window.scene) info = { calls: r.info.render.calls, triangles: r.info.render.triangles };
   };
   const before = cpuScore(); // (the machine's speed before and after the frames, #1225 step 5)
+  const gp = window.gpuPasses; // (the page's GPU passes rest: one query at a time, #1225 step 6)
+  if (gp) gp.paused = true;
   try {
     let t = performance.now();
     for (let i = 0; i < warm + frames; i++) {
@@ -100,6 +102,7 @@ export async function run({ model = 't3h', frames = 600, warm = 120, ai = AI, fo
     }
   } finally {
     r.render = orig;
+    if (gp) gp.paused = false;
   }
   // (a query answers a few frames later: the last ones are waited for, at most a second)
   for (let i = 0; timer && timer.times.length < timed && i < 60; i++) { await frame(); timer.poll(); }

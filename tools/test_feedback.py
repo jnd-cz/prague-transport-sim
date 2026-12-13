@@ -187,6 +187,19 @@ class NoteTest(unittest.TestCase):
         self.assertEqual(rows[2], "    tiles: ground 24 (fetch 85 (140) · worker 40 (60) · queue 10 (30) · wait 16 (33) · make 3.1 (5) · total 170 (260)), "
                                   "objects 20 (fetch 60 (90) · models 0 (0) · make 12 (20) · total 75 (110)), 9 at the start; "
                                   "queue: jobs 1.2 (most 4) · ready 0.3 (2) · objects 0.5 (3)", "\n".join(rows))
+        # (step 6: the GPU per pass and the programs compiled on a line of their own; without a timer the draws waited
+        # for; a hitch's compiling)
+        e = lambda ms, p90: {"n": 100, "ms": ms, "p50": ms, "p90": p90, "max": p90}  # noqa: E731
+        gp = {**ref(30, 20, 4), "gpu": {"timer": True, "main": e(2.1, 2.8), "landmarks": e(0.3, 0.4), "mirror": e(0.9, 1.2), "draw": e(2.4, 3.1)},
+              "compiles": {"n": 3, "ms": 120, "page": {"n": 130, "ms": 2100}},
+              "hitches": {"n": 1, "longest": 90, "over": 73, "worst": [{"t": 900, "ms": 90, "own": 80, "parts": {}, "compile": 61.5}]}}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": gp})])
+        self.assertEqual(rows[2], "    gpu ms a frame, mean (p90): main 2.1 (2.8) · landmarks 0.3 (0.4) · mirror 0.9 (1.2) · draw 2.4 (3.1); "
+                                  "compiled 3 programs, 120 ms (the page 130, 2100 ms)", "\n".join(rows))
+        self.assertTrue(rows[4].endswith("own 80 ms; compiling 61.5 ms"), "\n".join(rows))
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
+                                               "perftest": {**ref(30, 20, 4), "gpu": {"timer": False, "wait": e(9.1, 14)}}})])
+        self.assertEqual(rows[2], "    gpu: no timer, a draw waited for 9.1 ms (p90 14) in 100 samples", "\n".join(rows))
 
 
 def note(n, kind="driving", text="a bump", **more):

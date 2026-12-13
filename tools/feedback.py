@@ -534,6 +534,8 @@ def perf_table(got):
             out.append(f"{'':4}{outside(p)}")
         if p.get("tiles"):
             out.append(f"{'':4}{tiles(p)}")
+        if p.get("gpu") or p.get("compiles"):
+            out.append(f"{'':4}{gpu_line(p)}")
         if (p.get("hitches") or {}).get("n"):
             out.extend(f"{'':4}{h}" for h in hitches(p))
     return out
@@ -544,6 +546,23 @@ def score_of(p):
     test's at its departure and after its minute; "-" for a run from before the score."""
     a, b = p.get("cpuScoreBefore"), p.get("cpuScore")
     return f"{a} / {b}" if a is not None and b is not None else str(b) if b is not None else "-"
+
+
+def gpu_line(p):
+    """A run's GPU time per pass (src/perf.js GpuPasses, #1225 step 6) and its programs compiled, on one line: "gpu ms a
+    frame, mean (p90): main 2.1 (2.8) · landmarks 0.3 (0.4) · mirror 0.9 (1.2) · draw 2.4 (3.1); compiled 3 programs,
+    120 ms (the page 130, 2100 ms)" (draw: a frame's passes but the mirror's); without a timer "gpu: no timer, a draw
+    waited for 9.1 ms (p90 14) in 58 samples; …"."""
+    g, c, out = p.get("gpu") or {}, p.get("compiles") or {}, []
+    if g.get("timer"):
+        out.append("gpu ms a frame, mean (p90): " + " · ".join(f"{k} {v.get('ms')} ({v.get('p90')})" for k, v in g.items() if isinstance(v, dict)))
+    elif g.get("wait"):
+        w = g["wait"]
+        out.append(f"gpu: no timer, a draw waited for {w.get('ms')} ms (p90 {w.get('p90')}) in {w.get('n')} samples")
+    if c:
+        pg = c.get("page") or {}
+        out.append(f"compiled {c.get('n')} programs, {c.get('ms')} ms (the page {pg.get('n')}, {pg.get('ms')} ms)")
+    return "; ".join(out)
 
 
 def tiles(p):
@@ -596,6 +615,7 @@ def hitches(p, most=3):
         # (step 3: the interval outside that frame's scripts, a heap drop in it, the browser's long frame over it)
         lf = r.get("longFrame")
         beyond = "; ".join(x for x in (f"outside {r['outside']} ms" if r.get("outside") is not None else "", f"gc {r['gc']} MB" if r.get("gc") else "",
+                                       f"compiling {r['compile']} ms" if r.get("compile") else "",
                                        f"long frame {lf.get('ms')} ms (render {lf.get('render')}: "
                                        + " · ".join(f"{k} {v}" for k, v in list((lf.get("scripts") or {}).items())[:2]) + ")" if lf else "") if x)
         out.append(f"  hitch {r.get('ms')} ms at {round((r.get('t') or 0) / 1000, 1)} s" + (f", {where}" if where else "") + f": {own}"

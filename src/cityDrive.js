@@ -102,7 +102,7 @@ import { RunEnd } from './runEnd.js';
 import { Autopilot } from './autopilot.js';
 import { Inspect } from './inspect.js';
 import { SkipButton, waitFor, goesOn, mmss, FAST, BUDGET } from './skipWait.js';
-import { PerfLog, machine, frameParts as P } from './perf.js';
+import { PerfLog, machine, frameParts as P, GpuPasses } from './perf.js';
 import { CityPerfTest, PerfOverlay, offerPerf } from './perfTest.js';
 import { PerfReport } from './perfReport.js';
 import { PerfStrip } from './perfStrip.js';
@@ -260,7 +260,9 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
       if (!S.days.has(k)) S.days.set(k, readDay(load, graph, k || null).catch((e) => { S.days.delete(k); throw e; }));
       return S.days.get(k);
     },
-    perfLog, perfOverlay, perfReport, perfStrip, perfTest: null, rescale: null }; // (rescale: a change of the drawing's size at the next frame's start)
+    perfLog, perfOverlay, perfReport, perfStrip, perfTest: null, rescale: null,
+    gpu: new GpuPasses(renderer.getContext()) }; // (the GPU's time per pass, src/perf.js, #1225 step 6)
+  window.gpuPasses = S.gpu; // (rescale: a change of the drawing's size at the next frame's start)
   // the menu's performance test (src/perfTest.js CityPerfTest): the city's reference run
   S.perfTest = new CityPerfTest({ data: { line: 'city' }, params: null, renderer, canvas: renderer.domElement, perfLog, hud,
     get game() { return cur?.game ?? null; }, get tram() { return cur?.tram ?? null; }, set rescale(f) { S.rescale = f; },
@@ -997,25 +999,27 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     S.draws++;
     draw(); // (the tiles' objects and the landmarks: src/cityMain.js, their parts named there)
     // (the scene's matrices updated here, as the render would at its start, to name their time apart: #1225)
-    const test = S.perfTest, timing = test.timing(), from = performance.now();
+    // (driving frames only, as the line game's: not behind the menu or a pause, inspecting or skipping a wait; the
+    // performance test's stretches after its minute in their own logs or none. Their GPU times so, #1225 step 6)
+    const test = S.perfTest, from = performance.now(), driving = !menuOn && !game.paused && !insp && !fast && !api.paused;
+    S.gpu.frame(driving ? test.log(S.perfLog) : null, !test.test);
     P.begin('matrices'); scene.updateMatrixWorld(); P.end();
     scene.matrixWorldAutoUpdate = false;
-    if (timing) timing.begin();
+    S.gpu.pass('main');
     P.begin('draw');
     try { renderer.render(scene, camera); } finally { scene.matrixWorldAutoUpdate = true; }
     P.end();
-    if (timing) timing.end();
+    S.gpu.end();
+    S.gpu.wait(now, from); // (no GPU timer: the draw waited for, once a second)
     test.drawn(from); // (a performance test's stretch of draws waited for)
     drawMs = performance.now() - from;
-    // (driving frames only, as the line game's: not behind the menu or a pause, inspecting or skipping a wait; the
-    // performance test's stretches after its minute in their own logs or none)
-    if (!menuOn && !game.paused && !insp && !fast && !api.paused) {
+    if (driving) {
       const log = test.log(S.perfLog);
       logged = log?.frame(now, ride.s, renderer.info.render, simmed) ? log : null;
     }
     if (mirrorShown() && !insp) {
       const m0 = performance.now();
-      P.begin('mirror'); mirror.draw(now, !game.paused, poseOurMirror, model); P.end();
+      P.begin('mirror'); S.gpu.pass('mirror'); mirror.draw(now, !game.paused, poseOurMirror, model); S.gpu.end(mirror.drew); P.end();
       drawMs += performance.now() - m0;
     }
     if (test.test) test.step(now);
