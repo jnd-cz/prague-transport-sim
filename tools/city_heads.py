@@ -923,7 +923,10 @@ SIDE_BY_SIDE = 8.0    # m between the stop lines of two heads on two tracks runn
 ONE_AFTER = 55.0      # m: a head this near past another on its way: one card (Kobylisy's from Klapkova, 51 m)
 NOTE_APPROACH = ("The maintainer's tram heads of an approach (tools/city_heads.py --approach-review, #1234): each "
                  "answer's OSM signals (`nodes`; `heads` the heads its card showed, `stops` their stop lines and ways) "
-                 "stand as the heads clicked where they stand (`poles`, lat/lon), or as drawn (`asDrawn`).")
+                 "stand as the heads clicked where they stand (`poles`, lat/lon), or as drawn (`asDrawn`). Read from "
+                 "an answer's note by hand (`hand` says what, kept by later imports): no head this way (`none`), one "
+                 "head for the tracks side by side (`common`), as drawn but one head (`oneHead`). Every stop line stands "
+                 "before its head and clear of the other tracks (the maintainer's notes, 2026-12-12).")
 READER_APPROACH = ("tools/city_placement.py approach_heads, placed_approaches: an approach's OSM signals replaced by the "
                    "heads the maintainer clicked where they stand; tools/city_heads.py --approach-import writes it (#1234)")
 
@@ -1102,6 +1105,9 @@ def approach_import(root=ROOT, reviews=None):
     facts = {f["id"]: f for f in (truth.get(APPROACH_SECTION) or {}).get("facts", [])}
     frame, n = geo.Frame(), 0
     for i, r in sorted(answers.items()):
+        if (facts.get(i) or {}).get("hand"):    # (a fact read from the answer's note by hand: kept as it is)
+            print(f"  kept by hand: {i}: {facts[i]['hand']}")
+            continue
         when = time.strftime("%Y-%m-%d", time.gmtime(r["t"] / 1000)) if r.get("t") else "undated"
         got = approach_fact(found[i], r, when, frame.ll)
         if isinstance(got, str):

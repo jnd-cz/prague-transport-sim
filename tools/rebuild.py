@@ -368,7 +368,8 @@ WAITS = {
     "edge_beds": ("dtm", "edge_styles"),
     "edge_cant": ("city_platforms", "graph_routes", "ipr_track_scheme", "osm_speeds", "graph_structures"),
     "features": ("cant", "dtm", "city_platforms", "graph_structures"),
-    "city_placement": ("dtm", "city_platforms", "graph_routes", "osm_speeds", "tram_feed", "features"),
+    "city_placement": ("dtm", "city_platforms", "graph_routes", "osm_speeds", "tram_feed", "features",
+                       "graph_structures"),   # (the bridges and tunnels: a street over or under the track, #1234)
     "city_heads": ("dtm", "features", "street_graph", "city_placement", "graph_routes"),
     "junctions": ("city_heads", "street_graph", "graph_routes"),
 }
