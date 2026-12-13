@@ -147,7 +147,7 @@ export function build({ roads = [], walks = [], track = null, back = null, tram 
     data: { line: 'scene', stops: [], switches: [] }, opts: { speedFacts: { past: [] } }, clock: 0, nextStop: 0, hits,
     _collision(what) { hits.push({ clock: this.clock, what }); },
   };
-  const ground = { surface, way: () => () => 0, profile: { height: () => 0, overBridge: () => false } };
+  const ground = { surface, way: () => () => 0, trackAt: () => 0, profile: { height: () => 0, overBridge: () => false } };
   const T = new Traffic({ line: 'scene', network: N, roads: N.roads, stops: [], ...(city && { cityRoads: city.R, cityLanes: city.C, cityArea: null }) },
     route, ground, game, rng(seed));
   T.index = new Map(); // (no spawning: the scene's cars and walkers only)
@@ -579,6 +579,34 @@ export const SCENES = {
     let past = null;
     return { T, t: 25, each: (T, clock) => { if (past === null && car.active && slow.active && T.carPoint(car).x > T.carPoint(slow).x + 6) past = r1(clock); },
       report: () => ({ past, changes: T.laneChanges || 0 }) };
+  },
+
+  // #1191 (line 22 s 8396, seed 5, Karmelitská): a one-way street north over our track (y 0) turning west onto a lane on
+  // the opposite rails (y 3.4); an oncoming tram (two cars, 30 m) stands on them at a no-passing section's entry granted
+  // to us, its rear at x -12. A car on the street comes at 8 m/s; our tram stands 50 m off and starts at 6 s; the section
+  // is theirs once its tail is past x 20. The car waits clear of our band until the tram has gone; `fixOff`: the rule
+  // switched off, it turns in behind the tram and stands with its tail in our band, our tram behind it. Reports when our
+  // tail was past, and the car's least clearance of our track's centre while it stood (its box).
+  tramAcrossWay({ fixOff = false } = {}) {
+    const T = build({ roads: [{ p: [[0, -60], [0, 3.4]], o: 1 }, { p: [[0, 3.4], [-300, 3.4]], o: 1 }],
+      track: [[-300, 0], [300, 0]], back: [[300, 3.4], [-300, 3.4]], tram: { s: 250, v: 0 } });
+    if (fixOff) T.switchedOff = new Set(['tramRoom']);
+    T.backLimits = { at: () => 30, restriction: () => 99 };
+    const G = { s0: 280, s1: 320, b0: 346.24, b1: 400, state: 'ours', entered: true, theirs: { requested: false, occupied: false }, sig: { s: 276, state: 'stop' } };
+    T.game.gauntlets = [G];
+    T.oncoming.push({ id: 32, line: 'x', cars: 2, alpha: 1, length: 30.24, s: 342.24, v: 0, dwell: 0, served: new Set(), endS: null });
+    const car = addCar(T, { road: 0, s: 25, v: 10, vNow: 8, next: 1, id: 1 });
+    let tailPast = null, clear = Infinity;
+    return { T, t: 60, tram: 10, each: (T, clock) => {
+      const tr = T.game.tram;
+      if (clock < 6) { tr.s = 250; tr.v = 0; }
+      if (tailPast === null && tr.s - tr.length > 320) { tailPast = r1(clock); G.state = 'theirs'; G.entered = false; }
+      const p = car.active && T.carPoint(car);
+      if (p && (car.vNow ?? 1) < 0.3) {
+        const ys = [-1, 1].flatMap((a) => [-1, 1].map((b) => p.y + a * car.half * p.hy + b * car.halfW * p.hx));
+        clear = Math.min(clear, Math.min(...ys) < 0 && Math.max(...ys) > 0 ? 0 : r1(Math.min(...ys.map(Math.abs))));
+      }
+    }, report: () => ({ tailPast, clear }) };
   },
 
   // A street our route takes out and back: east along y 0, round, west along y 3. A one-way street north over both at x 0,

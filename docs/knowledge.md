@@ -3583,6 +3583,13 @@ Review these when realism matters; most move into the build in M2.
     2.5 m at a crawl, on the next lane from halfway; meanwhile it follows the car ahead on that lane, and its look
     ahead is where it goes. Not into a parking or a bus lane (the traffic drives `drive` lanes only), not over a lane
     used both ways, not onto the oncoming lane (`passStopped`, `changeFaster`).
+  - *A tram at the head of the queue past the tracks* (#1191; `_tramInWay`): a car does not go into a track's band
+    while an AI tram stands, or will stand at its stop point within 150 m, over its way past the band, closer than its
+    length and 11 m (it halts about 8 m short of what stands in its way). `_queueRoom` follows cars only. Not a place
+    along the rails with their trams, where cars queue behind them anyway. Line 22 seed 5 at 801585d9: a van turned
+    across our track onto the opposite rails behind an oncoming tram waiting at Karmelitská's gauntlet for ours, its
+    tail 0.2 m from our track's centre, and our tram, inside the gauntlet, stood behind it for good (main so on seed 2,
+    s 8395). The same run with the rule waits 8.7 m off and finishes (`tramAcrossWay`).
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as

@@ -319,6 +319,9 @@ const ACROSS_CLEAR = 0.3, KERB_GAP = 0.15, ACROSS_TAPER = 6, ACROSS_LOOK = 8, AC
 // second, the one behind there 6 m and 1.5 s, and closing 2 s; never within CHANGE_ROOM m of either lane's end, nor again
 // within CHANGE_AGAIN s. It moves across as on its strip, 1 m over CHANGE_TAPER m along at speed and CHANGE_TIGHT at a
 // crawl (a slow car pulls out sharply), and is on the next lane from halfway
+// a car crossing a track wants its way past the band clear of a tram standing there this far past its rear: it halts about
+// 8 m short of what stands in its way (following(), the look ahead's 2.6 m), #1191
+const TRAM_ROOM = 11;
 const STOPPED = 3, FASTER = 3, FASTER_GAP = 30, CHANGE_ROOM = 25, CHANGE_AGAIN = 10, CHANGE_TAPER = 8, CHANGE_TIGHT = 2.5;
 // a car waiting to give way keeps its own box (its size, its heading along its way) WAIT_CLEAR m from the bodies that pass
 // over the place, as far as WAIT_BACK m farther back than the loop's spot; their middles WAIT_SWEEP m past the stretches
@@ -1337,6 +1340,15 @@ export class Traffic {
             const q = this._queueRoom(gap0, lead0, Math.max(0, wait) + (x.g.dOut - x.g.dC) + 2 * c.half);
             if (q) { xGap = wait - YIELD_GAP + 8; xAt = x; if (ours) c.xing = x; keepClear = true; kcFor = q; break; }
           }
+          // nor where a tram stands, or will stand at its stop point, over its way past them, leaving it no room to clear
+          // this place's band (the queue's head a tram: _queueRoom follows cars). Not a place along the rails with their
+          // trams, where cars queue behind them anyway (#1191: line 22 s 8396, seed 5, a van crossing at Karmelitská as an
+          // oncoming tram drew up to the gauntlet across its way stood with its front in our band, the tram waiting for ours
+          // and our tram, inside the gauntlet, behind the van for good; main stood so on seed 2, s 8395)
+          if (!across && canStop && wait > 0 && !x.along && !this.switchedOff?.has('tramRoom')) {
+            const t = this._tramInWay(c, seq, x.dC, x.dOut + c.half + TRAM_ROOM);
+            if (t) { xGap = wait - YIELD_GAP + 8; xAt = x; if (ours) c.xing = x; keepClear = true; kcFor = t; break; }
+          }
           // nor while the junction after them holds it and the car could not wait clear of the tracks before it: one held at a
           // junction halts where it is within 9 m of it (look, below), so that is the room it needs past the tracks; else it
           // would wait on the rails (#602: line 37 s 4713, a car through two short lanes and two junctions found the second
@@ -2015,6 +2027,27 @@ export class Traffic {
       if (Math.abs(w) > Math.abs(want)) want = w;
     }
     return want;
+  }
+
+  // An AI tram whose body, where it stands or will stand (its stop point within 150 m), lies over car c's way (seq, as _seq
+  // gives it) from `from` to `to` m from its middle, its box's width there; or null (#1191)
+  _tramInWay(c, seq, from, to) {
+    for (const [list, rt] of [[this.ahead, this.route], [this.oncoming, this.back]]) {
+      if (!rt) continue;
+      for (const t of list) {
+        if ((t.alpha ?? 0) < 0.3) continue;
+        const s = t.v < 1 ? t.s : t.stop && t.stop.s - t.s < 150 ? t.stop.s : null;
+        if (s === null) continue;
+        const boxes = tramBoxes(s, t.cars, (q) => { const p = rt.at(q); return [p.x, p.y, 0, 0]; });
+        for (let d = Math.max(0, from); d <= to; d += 1) {
+          const q = this._seqAt(seq, d);
+          if (!q) break;
+          const box = { x: q.x, y: q.y, hx: q.hx, hy: q.hy, l: 0.5, w: c.halfW };
+          if (boxes.some((b) => boxesApart(box, { ...b, l: BODY_L, w: BODY_W }) < SIDE_BY_SIDE)) return t;
+        }
+      }
+    }
+    return null;
   }
 
   // m along its edge of the place s m along city lane `lane` (its sOf's inverse, #1191)

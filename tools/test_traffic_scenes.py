@@ -200,6 +200,18 @@ class TrafficScenes(unittest.TestCase):
         self.assertEqual(narrow['at'], [91.8, -2.25])
         self.assertIsNone(narrow['passed'])
 
+    def test_a_car_waits_clear_of_our_band_where_a_tram_stands_over_its_way_past_it(self):
+        # (#1191, line 22 s 8396, seed 5, Karmelitská: a van turned onto the opposite rails behind an oncoming tram waiting
+        # at the gauntlet for ours, its tail in our band, and our tram stood behind it for good; main so on seed 2)
+        off = self.play('tramAcrossWay', fixOff=True)
+        self.clean(off)
+        self.assertIsNone(off['tailPast'])
+        self.assertEqual(off['clear'], 0)
+        on = self.play('tramAcrossWay')
+        self.clean(on)
+        self.assertIsNotNone(on['tailPast'])
+        self.assertGreaterEqual(on['clear'], 3)
+
     def test_a_car_passes_a_stopped_one_in_the_lane_beside_it(self):
         # (#1191: into the lane beside it where that is free, within the carriageway; before, it stood behind for good)
         off = self.play('passStopped', fixOff=True)
