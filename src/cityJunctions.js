@@ -24,7 +24,7 @@
 //   them: a car stage runs its share with nobody in it, and a walkers' group with a button is pressed about every
 //   BUTTON s from the controller's stream, as the line game's.
 import { Junction, AMBER, PHASE_HOLD } from './junction.js';
-import { PlacementAlong } from './placementAlong.js';
+import { PlacementAlong, PASS_NEAR } from './placementAlong.js';
 import { PANTO_FROM_FRONT, T3 } from './tram.js';
 import { rng } from './random.js';
 import { CALL, CLEAR, BUTTON, LOCK, EXCHANGE } from './lineJunctions.js';
@@ -114,7 +114,7 @@ export class CityJunctions {
   bind(route) {
     let b = this.routes.get(route);
     if (b) return b;
-    const along = new PlacementAlong(route);
+    const along = new PlacementAlong(route, { passes: true }); // (a run's route passes a junction on several trips, #1285)
     const signals = [], points = [];
     for (const d of along.signals(this.placement.signals)) {
       const hit = !d.drop && this.byHead.get(d.key);
@@ -138,11 +138,13 @@ export class CityJunctions {
     let inn = null, out = null, enter = null;
     for (const c of rec.contacts || []) {
       if (!c.groups.includes(sig.g)) continue;
-      const s = along.sOf(c.at[0], c.at[1] / 1000, c.at[2]);
-      if (s === null) continue;
-      if (c.kind === 'in' && s <= sig.s + 1 && (!inn || s > inn.s)) inn = { s, cid: c.id };
-      if (c.kind === 'out' && s > sig.s && (!out || s < out.s)) out = { s, cid: c.id };
-      if (c.kind === 'enter' && s > sig.s && (!enter || s < enter.s)) enter = { s, cid: c.id };
+      // (on the signal's own pass where the route passes the contact more than once: a run's trips, #1285)
+      const all = along.passes(c.at[0], c.at[1] / 1000, c.at[2]);
+      for (const s of all.length > 1 ? all.filter((x) => Math.abs(x - sig.s) <= 2 * PASS_NEAR) : all) {
+        if (c.kind === 'in' && s <= sig.s + 1 && (!inn || s > inn.s)) inn = { s, cid: c.id };
+        if (c.kind === 'out' && s > sig.s && (!out || s < out.s)) out = { s, cid: c.id };
+        if (c.kind === 'enter' && s > sig.s && (!enter || s < enter.s)) enter = { s, cid: c.id };
+      }
     }
     list.push({ s: inn ? inn.s : sig.s - CALL, kind: 'in', cid: inn?.cid ?? null, sig });
     if (enter && (!out || enter.s < out.s)) list.push({ s: enter.s, kind: 'enter', cid: enter.cid, sig });

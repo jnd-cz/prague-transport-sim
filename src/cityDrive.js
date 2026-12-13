@@ -467,6 +467,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     for (const sh of [...shelters.children]) { shelters.remove(sh); sh.dispose(); }
     let lined = 0, poled = 0;
     for (const st of lists.stops) {
+      if (st.pass) continue; // (a run's later pass of a stop: its sign stands once, #1285)
       const p = platformOf.get(st.id);
       if (p?.lines?.length) lined++;
       // (the sign at its pole and a rule's shelter where the build placed them, tools/stop_platform.py, #1058: the
@@ -482,7 +483,8 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     }
     posts.userData.signs = { stops: lists.stops.length, lined, poled, shelters: shelters.children.length }; // (for the page's test)
     // (a signal the build dropped stands no head, as in the line game: src/game.js `live`)
-    if (!junctions) for (const g of lists.signals) if (!g.drop) stand(makeTramSignal(), g.s, -2.4, 0);
+    const heads = new Set(); // (one head a signal: a run's later passes read it again, #1285)
+    if (!junctions) for (const g of lists.signals) if (!g.drop && !heads.has(g.key)) { heads.add(g.key); stand(makeTramSignal(), g.s, -2.4, 0); }
   };
   if (lists) setPosts();
 

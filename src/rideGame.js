@@ -160,9 +160,13 @@ export class RideGame {
   _signals() {
     const J = this.junctions;
     if (!J) { this.signals = []; return; }
+    // (one record a pass: a run's route meets a head again on later trips, each at its own s, #1285)
+    const nth = new Map();
     this.signals = J.bind(this.ride.route).signals.map((d) => {
-      let o = this.sigs.get(d.key);
-      if (!o) { o = { state: 'go', timer: Infinity, preferred: false, cars: [], show: { aspect: 'go', goDir: d.goDir, blink: false, call: 'off' } }; this.sigs.set(d.key, o); }
+      const i = nth.get(d.key) ?? 0, key = `${d.key}#${i}`;
+      nth.set(d.key, i + 1);
+      let o = this.sigs.get(key);
+      if (!o) { o = { state: 'go', timer: Infinity, preferred: false, cars: [], show: { aspect: 'go', goDir: d.goDir, blink: false, call: 'off' } }; this.sigs.set(key, o); }
       return Object.assign(o, d, { jn: d });
     });
   }
