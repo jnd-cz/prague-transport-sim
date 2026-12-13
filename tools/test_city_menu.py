@@ -169,8 +169,10 @@ def main():
         s = state(page)
         check(s["marked"] and not s["menu"] and s["shift"] and s["dash"] and f"from={FROM[2]}" in s["search"],
               f"Start: the ride at {FROM[1]} begun with no page loaded, the desk shown, the address naming it: {s}")
-        # (driven a little, then "Back to menu")
-        page.evaluate("() => { const A = window.ride; A.paused = true; A.tram.eq.setLever(4); A.step(0.05, 120); A.tram.eq.setLever(-5); A.step(0.05, 200); }")
+        # (driven a little, then "Back to menu"; 4 s on the lever, to 17 km/h: 6 s took it to 28 km/h through Anděl's 15 km/h
+        # restriction, a derailment since #1257, whose end screen stands over the pause panel, #1261)
+        page.evaluate("() => { const A = window.ride; A.paused = true; A.tram.eq.setLever(4); A.step(0.05, 80); A.tram.eq.setLever(-5); A.step(0.05, 200); }")
+        check(not page.evaluate("window.ride.game.derailed"), "driven a little without derailing")
         before = state(page)["ride"]["s"]
         to_menu(page)
         s = state(page)
