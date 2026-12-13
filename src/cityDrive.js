@@ -481,7 +481,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
         shelters.add(sh);
       }
     }
-    posts.userData.signs = { stops: lists.stops.length, lined, poled, shelters: shelters.children.length }; // (for the page's test)
+    posts.userData.signs = { stops: lists.stops.filter((st) => !st.pass).length, lined, poled, shelters: shelters.children.length }; // (for the page's test)
     // (a signal the build dropped stands no head, as in the line game: src/game.js `live`)
     const heads = new Set(); // (one head a signal: a run's later passes read it again, #1285)
     if (!junctions) for (const g of lists.signals) if (!g.drop && !heads.has(g.key)) { heads.add(g.key); stand(makeTramSignal(), g.s, -2.4, 0); }
