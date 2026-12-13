@@ -3440,20 +3440,35 @@ Review these when realism matters; most move into the build in M2.
     the road network's edges fitting at each end as the track's do). OSM's line runs a few metres off the
     carriageway's middle and jogs at its points; the lanes, as offsets across it, took its jogs. Measured 2026-12-13
     on main's batch 0e9adf6d: 16,227 streets (edges that go on at their nodes), 10,479 laid, 46,892 edges; the laid
-    line lies 0.21 m from OSM's at the median station, 1.0 m at the 90th percentile, 11 m at most, 17 stations over
-    8 m. What the fit needed: OSM's line weighs as a surveyed station where it is all there is (at 0.1 the stiff
-    line cut unsurveyed service roads' bends by 20 to 40 m, 4,458 stations over 8 m); a station read far wider than
-    its street (a square, a car park) gives its weight to OSM's line, not to nothing (a U-shaped street ran 124 m
-    straight out past its bend); a trusted station missed by over 1 m pulls harder, up to 100 times its own weight;
-    a street never comes back to a node of its own; a node of two edges always goes on (768 nodes had split two
-    streets, their laid ends 1.85 m apart at the median). A lane's two edges are smoothed along the street too
-    (LANE_LAM), and on a laid edge it goes on past its first and last station as through its two nearest: held
-    there, the next edge's lane met it 16 cm across at the median of 3,616 joins. Two lanes in line whose ends are
-    under SHIFT apart meet as they are (`curve` as `room`: 1,637 such joins were counted cramped before the laying).
-    On the lanes (before → after): ways straight on moving over 1.5 m across 7,683 → 5,333, over 0.5 m 12,774 →
-    10,800; kinks 5,260 → 3,437; narrow 2,484 → 1,487; sharp turns 4,581 → 4,299; cramped joins 2,257 → 331. The
-    lanes file grows 2.47 → 4.59 MB brotli (the laid lines of the lanes' edges, 1.7 MB, and offsets a station on
-    71,209 lanes, before 29,187). Doubled lanes 2,562 → 2,741: not yet looked into.
+    line lies 0.21 m from OSM's at the median station, 1.0 m at the 90th percentile, 11 m at most, 13 stations over
+    8 m. What the fit needed, each found on a place:
+    - OSM's line weighs as a surveyed station where it is all there is (at 0.1 the stiff line cut unsurveyed service
+      roads' bends by 20 to 40 m, 4,458 stations over 8 m).
+    - A station read far wider than its street (a square, a car park) gives its weight to OSM's line, not to nothing
+      (a U-shaped street ran 124 m straight out past its bend).
+    - A trusted station the line misses by over 1 m pulls harder, up to 100 times; trusted by what it is, not by its
+      weight (weighed by the street it stands for, a station of a 9 m spacing fell under the test and the line cut
+      every bend: kinks 9,514).
+    - A street never comes back to a node of its own; a node of two edges always goes on (768 had split two streets,
+      their ends 1.85 m apart); its ends at a junction are pinned to the node's one place, a street running through it
+      or the ends' mean (9,471 streets: a free end had stopped 2.6 m short of Újezd's fork, the lane on into it
+      beginning 0.76 m behind its own end).
+    - A lane's two edges are smoothed along its street (LANE_LAM) between the nodes where a direction's count of
+      lanes changes (24,097 lanes; through any junction a turn lane's numbering pulled Kbelská's exit lanes 2 to 3 m
+      across, parted at every junction kinks rose 3,437 to 5,945); a station weighs by the street it stands for and
+      less on a second pass when over 1 m off (a 1.2 m edge in Újezd's junction read a lane 15.6 m off and pulled the
+      side street's lane 5 m outside its kerbs).
+    - On a laid edge a lane goes on past its first and last station as through its two nearest (held there, joins
+      stepped 16 cm at the median of 3,616); two lanes in line under SHIFT apart meet as they are (`curve` as `room`;
+      1,637 such joins were counted cramped before the laying).
+    - A driving or bus lane within ON_RAILS of a track running its way lies on the track's own line (`onto_rails`;
+      the maintainer, 2026-12-13, Zborovská: the track is built precise and smooth): 7,361 stations.
+
+    On the lanes (before → after): ways straight on moving over 1.5 m across 7,683 → 5,654, over 0.5 m 12,774 →
+    10,964; kinks 5,260 → 3,104; narrow 2,484 → 1,636; sharp turns 4,581 → 4,343; cramped joins 2,257 → 323; lane km
+    on the rails 65.9 → 60.9. The lanes file grows 2.47 → 4.65 MB brotli (the laid lines of the lanes' edges, 1.7 MB,
+    and offsets a station). Doubled lanes 2,562 → 2,681: not yet looked into. The division's laying takes 138 s of its
+    286 (a second fit for the pinned streets).
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as

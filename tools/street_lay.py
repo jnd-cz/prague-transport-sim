@@ -11,20 +11,23 @@ A roundabout's ring is none (`ring`): it keeps OSM's line; a street never comes 
 
 **Its laid line** (`lay`): every station of the division gives the carriageway's middle between its two kerbs, a point
 across OSM's line. Through these a smoothing spline x(t), y(t) over t, the metres along the street on OSM's line
-(scipy's make_smoothing_spline, LAM). Weight 1 where the survey read the carriageway (`src` s) and as much where only
-OSM's line is (its middle is OSM's line); W_JUNCTION inside a junction. Where the carriageway is far wider than the
-street's median (a junction's mouth, a bay, a square) its middle weighs less and OSM's line there the rest. A middle
-over NEAR_OSM from OSM's line takes OSM's line (the lanes stay where the division put them, across the line). A
-trusted station the line misses by over MISS pulls harder and the line is fitted again (REFIT: a tight bend, which a
-stiff line cuts). A street of fewer than MIN_STATIONS stations
-keeps OSM's line. The line is OSM's metres' own: a place along an edge (a stop line, a crossing, a lane's end) keeps
-its address in metres along OSM's line and lies on the laid line at the same t.
+(scipy's make_smoothing_spline, LAM). A station weighs 1 where the survey read the carriageway (`src` s) and as much
+where only OSM's line is (its middle is OSM's line), W_JUNCTION inside a junction, each times its share of SPACING on
+a shorter edge. Where the carriageway is far wider than the street's median (a junction's mouth, a bay, a square) its
+middle weighs less and OSM's line there the rest. A middle over NEAR_OSM from OSM's line takes OSM's line (the lanes
+stay where the division put them, across the line). A trusted station the line misses by over MISS pulls harder and
+the line is fitted again (REFIT: a tight bend, which a stiff line cuts). A street's end at a junction's node is
+pinned to the node's one place (`junction_pins`: a street running through it, else the ends' mean), so the network's
+edges meet there. A street of fewer than MIN_STATIONS stations keeps OSM's line. The line is OSM's metres' own: a
+place along an edge (a stop line, a crossing, a lane's end) keeps its address in metres along OSM's line and lies on
+the laid line at the same t.
 
 **Per edge** (`apply`): `laid` [m, x, y, dm, dx, dy, ...] cm, the laid line's points with the metres along OSM's line
 each is at (the first absolute, then differences; simplified to TOLERANCE), and the station's offsets (its strips' and
 kerbs') moved onto it: an offset is then across the laid line, at the station's metres. A lane's two edges are
-smoothed along the street (`smooth_lanes`, LANE_LAM): a step in the division's lanes becomes a taper. `street`
-[street, sign] the street the edge is part of and whether it runs a to b along it (1) or against it (-1).
+smoothed along the street where their count stays (`smooth_lanes`, LANE_LAM): a step in the division's lanes becomes a
+taper. `street` [street, sign] the street the edge is part of and whether it runs a to b along it (1) or against it
+(-1).
 """
 import math
 from collections import defaultdict
@@ -40,11 +43,14 @@ WIDE = 1.0                     # m: a station wider than the street's median by 
 WIDE_FALL = 2.0                # m over WIDE its weight falls by e
 LAM = 4000.0                   # the spline's stiffness (prototype 2026-12-13: straight through a junction at 4000)
 MIN_STATIONS = 5
+W_PIN = 1000.0                 # a street's end at a junction's node: the node's one place (`junction_pins`)
 MISS = 1.0                     # m: a trusted station the line passes further from pulls harder (its weight by the
 REFIT = 3                      # square of the miss, at most PULL times its own), refitted up to this many times: a
 PULL = 100.0                   # tight bend
 STEP = 1.0                     # m along OSM's line the laid line is sampled at before simplifying
 TOLERANCE = 0.05               # m: a laid point dropped where the line between its neighbours passes within this
+LANE_OUT = 100.0               # cm: a lane's station whose middle is further than this off the smoothed lane weighs less
+SPACING = 10.0                 # m: the division's stations' spacing; a station of a shorter edge stands for less street
 LANE_LAM = 1000.0              # a lane's edges' stiffness along the street (prototype 2026-12-13: 300 wiggles, 4000
 # keeps a lane's step for 60 m)
 NEAR_OSM = 8.0                 # m: a station's middle further than this from OSM's line: OSM's line is its point (a square,
@@ -152,8 +158,9 @@ def streets(E, P, edges, ring=()):
 
 
 def anchors(chain, rec, P, length):
-    """The street's stations: (t along it, the middle's point, its weight, per edge (its stations' t, normal, point))."""
-    t0, T, A, O, W, wd, per = 0.0, [], [], [], [], [], {}
+    """The street's stations: (t along it, the middle's point, its weight, whether the refit may pull it, per edge (its
+    stations' t, normal, point), the street's length)."""
+    t0, T, A, O, W, SP, wd, per = 0.0, [], [], [], [], [], [], {}
     for e, sg in chain:
         r, p, L = rec[e], P[e], length[e]
         n = r["n"]
@@ -174,10 +181,11 @@ def anchors(chain, rec, P, length):
             A.append((x[k] + nx[k] * m, y[k] + ny[k] * m))
             O.append((x[k], y[k]))
             W.append(w)
+            SP.append(min(1.0, L / n / SPACING))   # (a station weighs by the street it stands for)
             wd.append(width)
         per[e] = (ts, np.stack([nx, ny], axis=1), np.stack([x, y], axis=1), s)
         t0 += L
-    T, A, O, W = np.asarray(T), np.asarray(A), np.asarray(O), np.asarray(W)
+    T, A, O, W, SP = np.asarray(T), np.asarray(A), np.asarray(O), np.asarray(W), np.asarray(SP)
     widths = [v for v in wd if v is not None]
     if widths:   # (a station far wider than the street: its middle weighs less, OSM's line there the rest)
         med = float(np.median(widths))
@@ -186,24 +194,35 @@ def anchors(chain, rec, P, length):
         a, b = W * f, W_OSM * (1 - f)
         A = (A * a[:, None] + O * b[:, None]) / (a + b)[:, None]
         W = a + b
+    trust = W >= W_OSM - 1e-9      # (the stations the refit may pull harder: not a junction's, not a wide one's)
+    W = W * SP
     o = np.argsort(T, kind="stable")
-    T, A, W = T[o], A[o], W[o]
+    T, A, W, trust = T[o], A[o], W[o], trust[o]
     keep = np.concatenate([[True], np.diff(T) > 1e-3])
-    return T[keep], A[keep], W[keep], per, t0
+    return T[keep], A[keep], W[keep], trust[keep], per, t0
 
 
-def lay(chain, rec, P, length, lam=LAM):
+def lay(chain, rec, P, length, lam=LAM, pins=()):
     """The street's laid line: (fx, fy over t, per edge as `anchors`, the street's length), or None where too few
-    stations."""
+    stations. pins: (t, x, y) points it passes through (weight W_PIN: its ends at a junction's node)."""
     from scipy.interpolate import make_smoothing_spline
-    T, A, W, per, total = anchors(chain, rec, P, length)
+    T, A, W, trust, per, total = anchors(chain, rec, P, length)
     if len(T) < MIN_STATIONS:
         return None
+    if pins:
+        T = np.concatenate([T, [p[0] for p in pins]])
+        A = np.concatenate([A, [p[1:] for p in pins]])
+        W = np.concatenate([W, [W_PIN] * len(pins)])
+        trust = np.concatenate([trust, [False] * len(pins)])
+        o = np.argsort(T, kind="stable")
+        T, A, W, trust = T[o], A[o], W[o], trust[o]
+        keep = np.concatenate([[True], np.diff(T) > 1e-3])
+        T, A, W, trust = T[keep], A[keep], W[keep], trust[keep]
     W0 = W
     for _ in range(REFIT):
         fx, fy = make_smoothing_spline(T, A[:, 0], w=W, lam=lam), make_smoothing_spline(T, A[:, 1], w=W, lam=lam)
         r = np.hypot(fx(T) - A[:, 0], fy(T) - A[:, 1])
-        miss = (r > MISS) & (W0 >= W_OSM)
+        miss = (r > MISS) & trust
         if not miss.any():
             break
         W = np.where(miss, np.minimum(W * (r / MISS) ** 2, W0 * PULL), W)
@@ -247,13 +266,19 @@ def shift(v, d):
     return [None if x is None else int(round(x - d[k] * 100)) for k, x in enumerate(v)]
 
 
-def smooth_lanes(chain, rec, per, length, kinds, lam=LANE_LAM):
-    """The lanes (strips of `kinds`) of a laid street smoothed along it, in place: a lane is the same along the street
-    by its kind, its direction there and its number; its two edges, station by station on every edge, are smoothed over
-    the street's metres (weights by `src` as the line's), and stay empty where the division has none. Returns the
-    number of lanes smoothed."""
+def smooth_lanes(chain, rec, per, length, kinds, part=None, lam=LANE_LAM):
+    """The lanes (strips of `kinds`) of a laid street smoothed along it, in place: a lane is the same along a stretch
+    of the street (`part`, (edge, direction along the street) -> the stretch: a node where that direction's count of
+    lanes changes ends one, since a lane added or dropped renumbers those beside it; smoothed together, lane 0 of an
+    approach with a turn lane pulled the exit's lanes 2 to 3 m across, and parted at every junction, a driveway's too,
+    the kinks went from 3,437 to 5,945) by its kind, its direction there and its number; its two edges, station by
+    station on every edge, are smoothed over the street's metres, and stay empty where the division has none. A
+    station weighs by `src` and by the street it stands for, as the line's; one over LANE_OUT off the smoothed lane
+    weighs less on a second pass (a 1 m edge's lane read 15 m off had pulled the next street's start 5 m across).
+    Returns the number of lanes smoothed."""
     from scipy.interpolate import make_smoothing_spline
     rows = defaultdict(list)
+    part = part or {}
     for e, sg in chain:
         r = rec[e]
         n, ts = r["n"], per[e][0]
@@ -265,8 +290,8 @@ def smooth_lanes(chain, rec, per, length, kinds, lam=LANE_LAM):
             for k in range(n):
                 if a[k] is not None and b[k] is not None:   # (in the street's frame: right of its direction)
                     lo, hi = sorted((a[k] * sg, b[k] * sg))
-                    w = W_JUNCTION if src[k] == "j" else W_SURVEY
-                    rows[(s_[0], s_[1] * sg, s_[2])].append((float(ts[k]), lo, hi, w, e, j, k))
+                    w = (W_JUNCTION if src[k] == "j" else W_SURVEY) * min(1.0, length[e] / n / SPACING)
+                    rows[(part.get((e, s_[1] * sg), 0), s_[0], s_[1] * sg, s_[2])].append((float(ts[k]), lo, hi, w, e, j, k))
     done = 0
     put = defaultdict(dict)
     for key, rr in rows.items():
@@ -278,9 +303,14 @@ def smooth_lanes(chain, rec, per, length, kinds, lam=LANE_LAM):
         lo = np.array([x[1] for x in rr], dtype=float)
         hi = np.array([x[2] for x in rr], dtype=float)
         w = np.array([x[3] for x in rr])
-        f_lo = make_smoothing_spline(t[ok], lo[ok], w=w[ok], lam=lam)   # (cm or m alike: both terms scale as one)
-        f_hi = make_smoothing_spline(t[ok], hi[ok], w=w[ok], lam=lam)
-        slo, shi = f_lo(t), f_hi(t)
+        for _ in range(2):   # (a station far off the smoothed lane weighs less the second time: one bad reading)
+            f_lo = make_smoothing_spline(t[ok], lo[ok], w=w[ok], lam=lam)   # (cm or m alike: both terms scale as one)
+            f_hi = make_smoothing_spline(t[ok], hi[ok], w=w[ok], lam=lam)
+            slo, shi = f_lo(t), f_hi(t)
+            r = np.abs((lo + hi) - (slo + shi)) / 2
+            if not (r > LANE_OUT).any():
+                break
+            w = np.where(r > LANE_OUT, w * (LANE_OUT / np.maximum(r, 1e-9)) ** 2, w)
         for x, u, v in zip(rr, slo, shi):
             put[(x[4], x[5])][x[6]] = (u, v)
         done += 1
@@ -296,6 +326,14 @@ def smooth_lanes(chain, rec, per, length, kinds, lam=LANE_LAM):
     return done
 
 
+def count_at(r, sg, d, kinds, last):
+    """A division record's lanes of `kinds` running d along the street (its sign sg) at its last station along the
+    street (last) or its first."""
+    n = r["n"]
+    k = (n - 1 if sg > 0 else 0) if last else (0 if sg > 0 else n - 1)
+    return sum(1 for s_ in r["strips"] if s_[0] in kinds and s_[1] * sg == d and s_[3][k] is not None)
+
+
 def apply(edges, E, P, ring=(), lanes=(), log=print):
     """Each division record of `edges` laid on its street (see the module): `laid`, `street`, its strips' and kerbs'
     offsets moved onto the laid line, the strips of kinds `lanes` smoothed along the street (`smooth_lanes`). Returns
@@ -304,13 +342,16 @@ def apply(edges, E, P, ring=(), lanes=(), log=print):
     length = {e: E["length"][e] / 1000.0 for e in rec}
     chains = streets(E, P, list(rec), ring)
     st, moved, far = defaultdict(int), [], 0
+    laid = [lay(chain, rec, P, length) for chain in chains]
+    for (chain, pins), si in ((x, si) for si, x in enumerate(junction_pins(chains, laid, E, length)) if x[1]):
+        laid[si] = lay(chain, rec, P, length, pins=pins)
+        st["streets whose ends were pinned to their junction's node"] += 1
     for si, chain in enumerate(chains):
         st["streets"] += 1
-        laid = lay(chain, rec, P, length)
-        if laid is None:
+        if laid[si] is None:
             st["streets too short to lay (OSM's line kept)"] += 1
             continue
-        fx, fy, per, total = laid
+        fx, fy, per, total = laid[si]
         st["streets laid"] += 1
         st["edges laid"] += len(chain)
         for e, sg in chain:
@@ -328,14 +369,60 @@ def apply(edges, E, P, ring=(), lanes=(), log=print):
             r["street"] = [si, sg]
             r["kerb"] = [shift(r["kerb"][0], d), shift(r["kerb"][1], d)]
             r["strips"] = [list(s_[:3]) + [shift(s_[3], d), shift(s_[4], d)] + list(s_[5:]) for s_ in r["strips"]]
-        if lanes:
-            st["lanes smoothed along their street"] += smooth_lanes(chain, rec, per, length, set(lanes))
+        if lanes:   # (the street's stretches: a node where a direction's count of lanes changes parts it)
+            kset, part, k = set(lanes), {}, defaultdict(int)
+            for (e0, s0), (e1, s1) in zip(chain, chain[1:] + [(None, 0)]):
+                for d in (1, -1, 0):
+                    part[(e0, d)] = k[d]
+                    if e1 is not None and count_at(rec[e0], s0, d, kset, last=True) != count_at(rec[e1], s1, d, kset, last=False):
+                        k[d] += 1
+                        st["stretches parted where a direction's lanes change"] += 1
+            st["lanes smoothed along their street"] += smooth_lanes(chain, rec, per, length, kset, part)
     if moved:
         st["the laid line across OSM's at a station, m: median, 90th percentile, most"] = [
             round(float(np.percentile(moved, q)), 2) for q in (50, 90, 100)]
     st[f"stations where it is over {NEAR_OSM:g} m off OSM's line"] = far
     log(f"street_lay: {st['streets laid']} of {st['streets']} streets laid, {st['edges laid']} edges")
     return dict(st)
+
+
+def junction_pins(chains, laid, E, length):
+    """Per street, (its chain, the pins of its ends at a junction's node): a node's one place, that of the laid line of
+    a street running through it (the mean where several do), else the mean of the laid ends meeting there; a street's
+    end is pinned there where another laid street meets the node (the maintainer, 2026-12-13: the network's edges fit
+    together at each end as the track's do; a street's free end had stopped 2.6 m short of a fork's node, and the lane
+    going on into it began 0.76 m behind its own end)."""
+    through, ends, touch = defaultdict(list), defaultdict(list), defaultdict(set)
+    bounds = []
+    for si, (chain, lz) in enumerate(zip(chains, laid)):
+        t, b = 0.0, []
+        nodes = []
+        for e, sg in chain:
+            a_, b_ = (E["a"][e], E["b"][e]) if sg > 0 else (E["b"][e], E["a"][e])
+            nodes.append((a_, t))
+            t += length[e]
+            b.append(t)
+        nodes.append((b_, t))
+        bounds.append(nodes)
+        if lz is None:
+            continue
+        fx, fy = lz[0], lz[1]
+        for j, (n, tt) in enumerate(nodes):
+            touch[n].add(si)
+            q = (float(fx(tt)), float(fy(tt)))
+            (ends if j in (0, len(nodes) - 1) else through)[n].append(q)
+    out = []
+    for si, (chain, lz) in enumerate(zip(chains, laid)):
+        pins = []
+        if lz is not None:
+            for j in (0, len(bounds[si]) - 1):
+                n, tt = bounds[si][j]
+                if len(touch[n]) < 2:
+                    continue
+                q = through[n] or ends[n]
+                pins.append((tt, float(np.mean([v[0] for v in q])), float(np.mean([v[1] for v in q]))))
+        out.append((chain, pins))
+    return out
 
 
 def ring(E):

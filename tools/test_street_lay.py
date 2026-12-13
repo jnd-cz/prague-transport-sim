@@ -109,6 +109,53 @@ class Lay(unittest.TestCase):
         # (every station keeps its figure: the division's lists are a station each)
         self.assertTrue(all(len(v) == r["n"] for r in edges for s in r["strips"] for v in s[3:5]))
 
+    def test_a_lane_is_not_smoothed_where_the_lanes_change(self):
+        # the same street through a junction (a side street at x 100) where a second lane begins: lane 0 0.6 m further
+        # left past it is another lane and stays there
+        E, P = roads([(0, 1, [[0, 0], [100, 0]]), (1, 2, [[100, 0], [200, 0]]), (1, 3, [[100, 0], [100, 60]])], ways=[5, 5, 6])
+        side = {"e": 2, "n": 6, "src": "s" * 6, "kerb": [[-300] * 6, [300] * 6], "strips": []}
+        edges = [record(0, P, 0.0, lane=(0.0, 3.0)), record(1, P, 0.0, lane=(0.6, 3.6)), side]
+        edges[1]["strips"].append([0, 1, 1, [-60] * 10, [240] * 10, "-" * 10])
+        st = S.apply(edges, E, P, lanes=(0,), log=lambda *_: None)
+        self.assertEqual(st["stretches parted where a direction's lanes change"], 1)
+        lo = [-v for v in edges[0]["strips"][0][4]] + [-v for v in edges[1]["strips"][0][4]]
+        n = edges[0]["n"]
+        self.assertTrue(all(abs(v) <= 2 for v in lo[:n]), lo)
+        self.assertTrue(all(abs(v - 60) <= 2 for v in lo[n:]), lo)
+
+    def test_a_side_street_s_end_meets_the_through_street_s_line_at_the_node(self):
+        # a street east along y = 0 through a node at x 60 (its carriageway's middle at y 1.5), a side street south from
+        # the node (its middle 2 m east of OSM's line): the side street's laid line ends where the through one passes
+        E, P = roads([(0, 1, [[0, 0], [60, 0]]), (1, 2, [[60, 0], [120, 0]]), (1, 3, [[60, 0], [60, -80]])], ways=[5, 5, 6])
+        n = 8
+        side = {"e": 2, "n": n, "src": "s" * n, "kerb": [[-500] * n, [100] * n], "strips": []}   # (right of a to b: west)
+        edges = [record(0, P, 1.5), record(1, P, 1.5), side]
+        st = S.apply(edges, E, P, log=lambda *_: None)
+        self.assertEqual(st["streets whose ends were pinned to their junction's node"], 1)
+        main_at = S.laid_points(edges[0]["laid"])[1][-1]
+        side_at = S.laid_points(edges[2]["laid"])[1][0]
+        self.assertLess(float(np.hypot(*(main_at - side_at))), 0.1)
+        self.assertLess(abs(main_at[1] - 1.5), 0.1)
+
+    def test_the_laid_line_keeps_to_a_tight_bend(self):
+        # a street on a half circle of 30 m radius in three edges whose stations are 9.4 m apart (weighing a little
+        # under 1, which the refit must still pull): its carriageway's middle is OSM's line, and the laid line keeps to
+        # it within 1.3 m between its first and last station (a plain fit cuts it by 2.85 m)
+        ang = np.linspace(0, np.pi, 91)
+        arc = np.stack([30 * np.cos(ang), 30 * np.sin(ang)], axis=1)
+        E, P = roads([(0, 1, arc[:31]), (1, 2, arc[30:61]), (2, 3, arc[60:])], ways=[4, 4, 4])
+        edges = []
+        for e in range(3):
+            n = int(round(E["length"][e] / 1000 / 10))
+            edges.append({"e": e, "n": n, "src": "s" * n, "kerb": [[-300] * n, [300] * n], "strips": []})
+        rec = {r["e"]: r for r in edges}
+        length = {e: E["length"][e] / 1000 for e in rec}
+        chain = S.streets(E, P, [0, 1, 2])[0]
+        T = S.anchors(chain, rec, P, length)[0]
+        fx, fy, *_ = S.lay(chain, rec, P, length)
+        t = np.linspace(T[0], T[-1], 100)
+        self.assertLess(float(np.abs(np.hypot(fx(t), fy(t)) - 30).max()), 1.3)
+
     def test_a_short_street_keeps_osm_s_line(self):
         E, P = roads([(0, 1, [[0, 0], [20, 0]])])
         edges = [record(0, P, 1.0)]

@@ -371,6 +371,25 @@ class Tool(unittest.TestCase):
         o_in, o_out, _ = T.give_room([(0, 1)], [(1, 0)], [(o, east, np.array([2.0, 2.0]), north)], L, {}, {}, R, joins_from=0)
         self.assertEqual((o_in[(0, 1)], o_out[(1, 0)]), (10.0, 10.0))
 
+    def test_a_lane_on_the_rails_lies_on_the_track_s_line(self):
+        # an edge east along y = 0, 100 m; a track along y = -1.0 + x / 400 (slightly askew); a lane 0.8 m right of the
+        # edge (y -0.8) is on the rails and takes the track's place, a lane 3.5 m left (y 3.5) does not move
+        import shapely
+        P = {0: T.points([0, 0, 100000, 0])}
+        L = {"edge": [0, 0], "kind": [T.KINDS.index("drive")] * 2, "off": [80, -350]}
+        held = {}
+
+        def frames(e, n):
+            if e not in held:
+                held[e] = T.station_frame(P[e], n)
+            return held[e]
+        tl = np.array([shapely.LineString([(-10, -1.025), (110, -0.725)])], dtype=object)
+        moved = T.onto_rails(L, P, frames, (tl, shapely.STRtree(tl)))
+        self.assertEqual(moved, 10)
+        s = (np.arange(10) + 0.5) * 10
+        self.assertTrue(np.allclose(np.array(L["off"][0]) / 100, 1.0 - s / 400, atol=0.011), L["off"][0])
+        self.assertEqual(L["off"][1], -350)
+
     def test_a_car_drives_a_lane_s_corner_as_a_curve(self):
         p = np.array([[0.0, 0.0], [30.0, 0.0], [30.0, 30.0]])
         L = {"edge": [0], "off": [0]}

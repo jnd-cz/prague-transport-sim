@@ -847,6 +847,54 @@ def track_lines(G):
     return tl, shapely.STRtree(tl)
 
 
+SNAP_BLEND = 0.6   # m inside ON_RAILS from which a lane's station lies wholly on the track (`onto_rails`)
+
+
+def onto_rails(L, P, frames, track, station=10.0):
+    """A driving or bus lane on the rails lies on the track's own line (the maintainer, 2026-12-13, Zborovská: the
+    track graph's line is precise and smooth, the division's stations 10 m apart and read from the kerbs): each station
+    of it whose middle is within ON_RAILS of a track's axis running its way (within 30 degrees) takes the track's place
+    across its edge's line, wholly from SNAP_BLEND inside ON_RAILS, in part outside it (a lane coming onto the rails
+    tapers onto them). In place (a lane of one figure becomes one a station where it moves); returns the stations
+    moved."""
+    tl, tree = track
+    moved = 0
+    for ln in range(len(L["edge"])):
+        if KINDS[L["kind"][ln]] not in ("drive", "bus"):
+            continue
+        e, off = L["edge"][ln], L["off"][ln]
+        n = len(off) if isinstance(off, list) else max(1, int(round(float(along(P[e])[-1]) / station)))
+        offs = off if isinstance(off, list) else [off] * n
+        x, y, nx, ny, _ = frames(e, n)
+        o = np.array([np.nan if v is None else v / 100 for v in offs])
+        ok = np.flatnonzero(~np.isnan(o))
+        if not len(ok):
+            continue
+        pts = shapely.points(x[ok] + nx[ok] * o[ok], y[ok] + ny[ok] * o[ok])
+        idx = tree.nearest(pts)
+        d = shapely.distance(pts, tl[idx])
+        f = np.clip((ON_RAILS - d) / SNAP_BLEND, 0.0, 1.0)
+        if not (f > 0).any():
+            continue
+        m = shapely.line_locate_point(tl[idx], pts)
+        q = shapely.get_coordinates(shapely.line_interpolate_point(tl[idx], m))
+        q2 = shapely.get_coordinates(shapely.line_interpolate_point(tl[idx], m + 1.0))
+        q1 = shapely.get_coordinates(shapely.line_interpolate_point(tl[idx], m - 1.0))
+        u = q2 - q1
+        u /= np.where(np.hypot(u[:, 0], u[:, 1]) > 0, np.hypot(u[:, 0], u[:, 1]), 1.0)[:, None]
+        f = np.where(np.abs(u[:, 0] * -ny[ok] + u[:, 1] * nx[ok]) >= ON_TURN, f, 0.0)   # (the edge's way: (-ny, nx))
+        if not (f > 0).any():
+            continue
+        oq = (q[:, 0] - x[ok]) * nx[ok] + (q[:, 1] - y[ok]) * ny[ok]
+        new = list(offs)
+        for j, k in enumerate(ok):
+            if f[j] > 0:
+                new[k] = int(round((o[k] + (oq[j] - o[k]) * f[j]) * 100))
+                moved += 1
+        L["off"][ln] = new
+    return moved
+
+
 def strips(L, lines, level=None):
     """The lanes' strips as their middles' segments: (segments, lane, half width m, direction of travel as a unit
     vector or 0 for a lane used both ways, tree, each lane's level). lines: {lane: its points between its ends};
@@ -1388,6 +1436,8 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         if e not in held:
             held[e] = station_frame(P[e], n)
         return held[e]
+    track = track_lines(G)
+    on_track = onto_rails(L, P, frames, track, C["station"])
     kinds = Counter(KINDS[k] for k in L["kind"])
     km = Counter()
     per = Counter()
@@ -1469,7 +1519,6 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     # (each path fitted in its junction: off the kerbs and islands, off the other lanes' strips; `fit`)
     lane_lines = {ln: drive_line(L, ln, P, frames, *span[ln]) for ln in range(len(L["edge"]))}
     st = strips(L, lane_lines, E.get("level"))
-    track = track_lines(G)
     own = [(a, b) for a, b in both]
     judged = None
     if surface is not None:
@@ -1487,6 +1536,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     numbers = {"lanes": {"road edges with a lane": len(P), "lanes": len(L["edge"]), "by kind": dict(kinds),
                          "km by kind": {k: round(v, 1) for k, v in km.items()},
                          "lanes with an offset a station (the others one figure)": sum(isinstance(o, list) for o in L["off"]),
+                         "lane stations on the rails put on the track's line": on_track,
                          "driving lanes used both ways": sum(1 for ln in range(len(L["edge"])) if L["dir"][ln] == 0 and KINDS[L["kind"][ln]] in DRIVEN),
                          "edge directions by driving lanes at their far end": dict(sorted(per.items())),
                          "edges inside a junction, with no lane": len(short),
