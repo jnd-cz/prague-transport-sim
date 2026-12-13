@@ -142,16 +142,24 @@ class Build(unittest.TestCase):
         S = {"stops": [{"id": "U1Z1P", "name": "a stop", "dir": 1, "point": [0, 60], "p0": [0, 40], "p1": [0, 60], "vienna": 4.0},
                        {"id": "U2Z1P", "name": "another", "dir": 1, "point": [0, 90], "p0": [0, 80], "p1": [0, 90], "vienna": None}]}
         out, c, none = tn.stop_lanes(S, G, R, lanes, T, E0, N0)
-        self.assertEqual(dict(out), {(0, 0): [["U1Z1P", 0, 4000, 6000]]})   # (the east lane, along the platform)
+        # (the east lane, along the platform, its middle 2.5 m right of the track: a car on it would pass the tram)
+        self.assertEqual(dict(out), {(0, 0): [["U1Z1P", 0, 4000, 6000, 250]]})
         self.assertEqual((c["Vienna-type stops"], c["with a lane between the track and the kerb"], none), (1, 1, []))
+        self.assertEqual((c["with a lane beside the tram (a car held behind the tram entering the stop)"], c["lanes beside the tram"]), (1, 1))
+        self.assertEqual([(r["stop"], r["lanes"]) for r in c["stops with a lane beside the tram"]], [("U1Z1P", [0])])
+        # (the lane on the rails: cars are behind the tram, none passes it)
+        on = {**lanes, "lanes": {**lanes["lanes"], "off": [0, -250, 500]}}
+        out, c, none = tn.stop_lanes(S, G, R, on, T, E0, N0)
+        self.assertEqual((dict(out), c["lanes beside the tram"]), ({(0, 0): [["U1Z1P", 0, 4000, 6000, 0]]}, 0))
+        out, c, none = tn.stop_lanes(S, G, R, lanes, T, E0, N0)
         # (the stop the other way: its right is the north side, where the lane goes west, the tram's way)
         S["stops"][0].update({"dir": -1, "p0": [0, 60], "p1": [0, 40], "point": [0, 40]})
         out, c, none = tn.stop_lanes(S, G, R, lanes, T, E0, N0)
-        self.assertEqual(dict(out), {(0, 0): [["U1Z1P", 1, 4000, 6000]]})
+        self.assertEqual(dict(out), {(0, 0): [["U1Z1P", 1, 4000, 6000, 250]]})
         # (a stop with no platform's ends: the tram's length before its point, 31 m to 1 m)
         S["stops"][0].update({"dir": 1, "p0": None, "p1": None, "point": [0, 70]})
         out, c, none = tn.stop_lanes(S, G, R, lanes, T, E0, N0)
-        self.assertEqual(dict(out), {(0, 0): [["U1Z1P", 0, 3900, 6900]]})
+        self.assertEqual(dict(out), {(0, 0): [["U1Z1P", 0, 3900, 6900, 250]]})
 
     def test_every_platform_has_an_access(self):
         out, c = self.build()

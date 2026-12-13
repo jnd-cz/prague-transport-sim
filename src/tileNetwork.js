@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A tile's `network` layer (tools/tile_network.py, #1189): the footway runs with their stations' heights and
 // sidewalks, the road edges' heights and cross slope, the crossings (with the lanes they cross), doors, platforms'
-// accesses and the lanes at Vienna-type stops (stopLanes: [stop, lane, cm from, cm to]; the lanes are
+// accesses and the lanes at Vienna-type stops (stopLanes: [stop, lane, cm from, cm to, cm right of the track's axis]; the lanes are
 // data/city.lanes.json's, of build `header.lanes`). networkOf(buf)
 // reads it from a tile's objects file (tools/tile_file.py) with no three.js, so a Worker's simulation can read it too;
 // readNetwork(layer) takes src/tileObjects.js readObjects(buf).layer('network').

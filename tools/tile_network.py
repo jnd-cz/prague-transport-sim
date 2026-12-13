@@ -50,10 +50,14 @@ the mean of its stations' heights), `footways` (the footway build) and `roads` (
 - `accesses` [[platform, OSM way, edge, mm, d cm]]: per platform of data/city.platforms.json every walked edge within
   ACCESS_REACH m of its outline, at the edge's point nearest it (d its distance, 0 on or in it); a platform with none
   that near takes its nearest walked edge (and the measure counts it);
-- `stopLanes` [[stop, lane, cm from, cm to]]: per Vienna-type stop (the placement record's `vienna`: boarders cross the
-  road from the sidewalk, the decision record's §6.4) in the tile of its stop point, the driving lanes going the
-  tram's way between the track (ON_TRACK m left of its axis: cars on the rails) and the kerb along the stop's platform,
-  each with its span along its edge: where cars wait while the doors are open (`stop_lanes`).
+- `stopLanes` [[stop, lane, cm from, cm to, cm right of the track]]: per Vienna-type stop (the placement record's
+  `vienna`: boarders cross the road from the sidewalk, the decision record's §6.4) in the tile of its stop point, the
+  driving lanes going the tram's way between the track (ON_TRACK m left of its axis: cars on the rails) and the kerb
+  along the stop's platform, each with its span along its edge, the stop's area on it, and its middle's place right
+  of the track's axis there (`stop_lanes`). The maintainer, PR #1260, 2026-12-13: only these wait, a lane against the
+  tram does not; a car on a lane beside the tram (over PASS m right of the axis: Újezd, Dělnická, Vysočanská from
+  the centre) stops behind the tram that enters the stop and enters the area once the tram moves again (after its
+  doors close would do). The rule is the traffic's (#1190).
 The header names the lanes file it read (`lanes`, its `build`): the lanes' numbers are that file's.
 
 The payload, little-endian: every run's points x, y as Int32 mm from `o` (the footway build's own mm: a point two tiles
@@ -287,19 +291,28 @@ STOP_STEP = 2.0         # m between the places along a stop where its lanes are 
 ON_TRACK = 1.0          # m left of the track's axis a lane's middle may lie and be on the rails (cars behind the tram)
 SAME_WAY = 0.7          # the cosine over which a lane goes the tram's way
 NO_ENDS = (31.0, 1.0)   # m before its stop point: a stop with no platform's ends, the tram's length (city_placement vienna_of)
+PASS = 2.15             # m right of the track's axis over which a lane's car passes a standing tram: half the tram's
+                        # body (2.5 m) and half a car (city_lanes.CAR_HALF)
 
 
 def stop_lanes(S, G, R, lanes, T, E0, N0):
-    """{tile: [[stop, lane, cm from, cm to]]}: per Vienna-type stop of the placement record (`vienna`: the kerb's
-    offset right of the track; boarders cross the road from the sidewalk, the record's §6.4) the driving lanes going
-    the tram's way whose middle lies between ON_TRACK m left of the track's axis and the kerb, along the stop between
-    its platform's ends (`p0`, `p1`; where the record has none, NO_ENDS m before its stop point on its edge), each
-    with its span along its edge: where cars wait while the doors are open. In the tile of the stop's point. Counts,
-    and the stops with none."""
+    """{tile: [[stop, lane, cm from, cm to, cm right of the track]]}: per Vienna-type stop of the placement record
+    (`vienna`: the kerb's offset right of the track; boarders cross the road from the sidewalk, the record's §6.4) the
+    driving lanes going the tram's way whose middle lies between ON_TRACK m left of the track's axis and the kerb,
+    along the stop between its platform's ends (`p0`, `p1`; where the record has none, NO_ENDS m before its stop point
+    on its edge), each with its span along its edge (the edge's own metres, as the lanes file's) and its middle's
+    place right of the track's axis (the median along the stop): the stop's area, which a car enters only once the
+    tram moves again. In the tile of the stop's point. Counts, and the stops with none."""
     import shapely
     import city_lanes as cl
     L, E, kinds = lanes["lanes"], R["edges"], lanes["kinds"]
+    laid_of = dict(zip(lanes["laid"]["edge"], lanes["laid"]["p"])) if lanes.get("laid") else {}
     tp = [points(x) for x in G["edges"]["xy"]]
+
+    def metres(e, pt):
+        """A point's place along edge e, in the edge's own metres (a laid edge's line is not as long as OSM's)."""
+        p = np.asarray(P[e])
+        return float(np.interp(shapely.line_locate_point(shapely.LineString(p), pt), arc(p), cl.along(P[e])))
 
     def on_track(place):
         e, m = place
@@ -317,8 +330,8 @@ def stop_lanes(S, G, R, lanes, T, E0, N0):
         if kinds[L["kind"][ln]] not in ("drive", "bus") or not L["dir"][ln]:
             continue
         e = L["edge"][ln]
-        if e not in P:
-            P[e] = points(E["xy"][e])
+        if e not in P:   # (an edge laid on its street's line: the lanes file's)
+            P[e] = cl.laid(laid_of[e]) if e in laid_of else cl.points(E["xy"][e])
         q = cl.lane_span(L, ln, P, frames, L["from"][ln] / 100, L["to"][ln] / 100)
         if len(q) < 2:
             continue
@@ -327,7 +340,7 @@ def stop_lanes(S, G, R, lanes, T, E0, N0):
         v = (q[-1] - q[0]) * L["dir"][ln]
         way.append(v / (np.hypot(*v) or 1))
     tree = shapely.STRtree(np.asarray(geo, dtype=object))
-    out, c, none = defaultdict(list), Counter(), []
+    out, c, none, passing = defaultdict(list), Counter(), [], []
     for st in S["stops"]:
         if st.get("vienna") is None:
             continue
@@ -346,7 +359,7 @@ def stop_lanes(S, G, R, lanes, T, E0, N0):
             continue
         h = d / n
         right = np.array([h[1], -h[0]])
-        span = {}
+        span, across = {}, defaultdict(list)
         for u in np.linspace(0.0, n, max(2, int(n / STOP_STEP) + 1)):
             s = a + h * u
             cut = shapely.LineString([s - right * ON_TRACK, s + right * float(st["vienna"])])
@@ -358,17 +371,26 @@ def stop_lanes(S, G, R, lanes, T, E0, N0):
                 if pt.is_empty:
                     continue
                 pt = pt if pt.geom_type == "Point" else pt.representative_point()
-                m = float(shapely.line_locate_point(shapely.LineString(P[L["edge"][ln]]), pt))
+                m = metres(L["edge"][ln], pt)
                 lo, hi = span.get(ln, (m, m))
                 span[ln] = (min(lo, m), max(hi, m))
+                across[ln].append(float((np.array([pt.x, pt.y]) - s) @ right))
         x, y = on_track(st["point"])
         key = (math.floor((x + E0) / T), math.floor((y + N0) / T))
+        beside = []
         for ln, (lo, hi) in sorted(span.items()):
-            out[key].append([st["id"], ln, round(lo * 100), round(hi * 100)])
+            off = float(np.median(across[ln]))
+            out[key].append([st["id"], ln, round(lo * 100), round(hi * 100), round(off * 100)])
+            beside += [ln] * (off > PASS)
         c["with a lane between the track and the kerb"] += bool(span)
         c["lanes"] += len(span)
+        c["with a lane beside the tram (a car held behind the tram entering the stop)"] += bool(beside)
+        c["lanes beside the tram"] += len(beside)
+        if beside:
+            passing.append({"stop": st["id"], "name": st.get("name"), "at": [round(float(x), 1), round(float(y), 1)], "lanes": beside})
         if not span:
             none.append({"stop": st["id"], "name": st.get("name"), "at": [round(float(x), 1), round(float(y), 1)]})
+    c["stops with a lane beside the tram"] = passing
     return out, c, none
 
 
