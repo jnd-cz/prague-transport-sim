@@ -3517,6 +3517,17 @@ Review these when realism matters; most move into the build in M2.
     left-turn lane, its lane in on the straight one, 8 m of shoulder north of them where the exit lane and the bay
     are. The paint is in shade and unread there. Not fixed: a fact over OSM's count needs a reader that also places
     the directions' divider (here a lane north of OSM's line), #732's list.
+  - *Opposite left turns keep out of each other's way where the junction has room* (`city_lanes.apart`; the
+    maintainer, PR #1223, 2026-12-13: "opposing left turns should avoid collision paths if there's enough space,
+    otherwise keep what fits the junction"). Of 1,836 pairs of left turns from opposite ways, 672 crossed (320) or
+    passed under a car's width apart (1.8 m). Each such pair is tried with other handles; the least change that puts
+    them 1.8 m apart is kept if no point more is on a fault, no curve gets sharper than 4.5 m and no other opposite
+    left turn comes nearer: 326 pairs parted, each turning before the middle, in front of the other. 335 keep their
+    curves (247 crossing). By the two turns' span (their four ends' furthest two), in the way before → now:
+    under 15 m 62 → 43 of 73, 15 to 25 m 163 → 63 of 575, 25 to 40 m 165 → 60 of 503, over 40 m 282 → 169 of 685.
+    Read on pictures: Kbelská (8040, 890) and a plain cross (2209, -3772) parted; a cross 8 m wide (-9262, -754) one
+    pair parted and one kept 0.5 m apart; the large ones kept are compound junctions whose two turns lead to other
+    streets and cross by their ways (1783, -4210).
   - *A turn into a driveway takes its room before the node* (`city_lanes`; the user, Starý Hloubětín 7905, 845). The
     street's lanes through a driveway's node had their ends held as at a stop line, so the right turn in began at the
     node and reached back; they are now moved back for it like a fork's. An edge whose lane goes on through a join

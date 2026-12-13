@@ -591,14 +591,38 @@ class Fit(unittest.TestCase):
         self.assertLessEqual(np.abs(k).max(), max(np.abs(T.curvature(q)).max(), 1 / T.R_MIN) + 1e-9)
         self.assertFalse((k > 0.005).any() and (k < -0.005).any())   # (it turns one way)
 
-    def test_opposite_left_turns_passing_in_front_of_each_other_are_counted(self):
+    def test_opposite_left_turns_in_each_other_s_way_are_parted_where_there_is_room(self):
         # from the south heading north, left to the west; from the north heading south, left to the east
         a = (0, np.array([2.0, -10]), np.array([0.0, 1]), np.array([-10.0, 2]), np.array([-1.0, 0]))
         b = (1, np.array([-2.0, 10]), np.array([0.0, -1]), np.array([10.0, -2]), np.array([1.0, 0]))
-        tight = [T.bezier(p0, t0, p1, t1, 3.0, 3.0) for _, p0, t0, p1, t1 in (a, b)]   # (both inside the middle)
-        self.assertEqual(T.opposite_lefts([a, b], tight), 1)
-        wide = [T.bezier(p0, t0, p1, t1, 11.0, 11.0) for _, p0, t0, p1, t1 in (a, b)]  # (each round the far side)
-        self.assertEqual(T.opposite_lefts([a, b], wide), 0)
+        tight = [T.bezier(p0, t0, p1, t1, 3.0, 3.0) for _, p0, t0, p1, t1 in (a, b)]   # (each before the middle)
+        (_, _, gap, span), = T.opposite_lefts([a + (3.0, 3.0, "arc"), b + (3.0, 3.0, "arc")], tight)
+        self.assertGreater(gap, T.CAR)
+        self.assertAlmostEqual(span, float(np.hypot(4, 20)), places=6)
+        # (each round the far side of the middle: the two curves cross)
+        parts = [a + (11.0, 11.0, "arc"), b + (11.0, 11.0, "arc")]
+        wide = [T.bezier(p0, t0, p1, t1, 11.0, 11.0) for _, p0, t0, p1, t1 in (a, b)]
+        self.assertEqual(T.opposite_lefts(parts, wide)[0][2], 0.0)
+        L = {"edge": [], "dir": [], "kind": [], "w": []}
+        scaled, kept = {}, {}
+        n = T.apart(parts, wide, scaled, kept, [(0, 1), (2, 3)], L, T.strips(L, {}))
+        self.assertEqual((n["pairs"], n["of them crossing"], n["pairs moved apart"], n["in each other's way now"]), (1, 1, 1, 0))
+        self.assertEqual(n["in each other's way by span, before"], [0, 1, 0, 0])
+        self.assertTrue(scaled and all(max(v) <= 1.0 for v in scaled.values()), scaled)   # (shorter handles: before the middle)
+        self.assertGreaterEqual(T.opposite_lefts(parts, wide)[0][2], T.CAR)
+        # (no sharper than R_MIN, or than it was)
+        was = np.abs(T.curvature(T.bezier(*a[1:], 11.0, 11.0, T.N_FIT))).max()
+        k = T.curvature(T.bezier(*a[1:], 11.0 * scaled.get(0, (1, 1))[0], 11.0 * scaled.get(0, (1, 1))[1], T.N_FIT))
+        self.assertLessEqual(np.abs(k).max(), max(was, 1 / T.R_MIN) + 1e-9)
+        # (no room: a junction 8 m across, the build's two curves cross and none of the R_MIN's parts them; kept)
+        c = (0, np.array([1.5, -4]), np.array([0.0, 1]), np.array([-4.0, 1.5]), np.array([-1.0, 0]))
+        d = (1, np.array([-1.5, 4]), np.array([0.0, -1]), np.array([4.0, -1.5]), np.array([1.0, 0]))
+        k0, k1, kind = T.curve(*c[1:])
+        parts = [c + (k0, k1, kind), d + (k0, k1, kind)]
+        own_ = [T.bezier(p0, t0, p1, t1, k0, k1) for _, p0, t0, p1, t1 in (c, d)]
+        scaled = {}
+        n = T.apart(parts, own_, scaled, {}, [(0, 1), (2, 3)], L, T.strips(L, {}))
+        self.assertEqual((n["of them crossing"], n["pairs moved apart"], n["in each other's way by span, now"], scaled), (1, 0, [1, 0, 0, 0], {}))
 
 
 if __name__ == "__main__":
