@@ -12,12 +12,15 @@ graph's junctions and approaches, the heads and their groups, and the track grap
 may use it), `cycle`, or `parking` (nobody drives there, also where no car stands: the maintainer, PR #1187). Its
 identity is (road edge, direction, kind, number): direction 1 the edge's a to b, -1 back, 0 a lane used both ways
 (and a parking strip's); the number counts a direction's driving lanes from the driver's left, a parking strip's its
-side (-1 left of a to b, 1 right, 0 a row inside). Its place is its edge's line in data/city.roads.json moved across:
-`off` the middle's offset and `w` the width, cm, positive to the right of a to b, one figure where every station has
-the same and else one a station (null where the lane is not there: a parking strip begins and ends, the paint shows a
-lane more for a stretch). The stations are the division's: n = max(1, round(length / `station`)) of them along the
-edge, at (k + 0.5) / n of its length. A lane's `on` says per station whether it lies on the rails (1) where the
-division read the survey.
+side (-1 left of a to b, 1 right, 0 a row inside). Its place is its edge's line moved across: the street's line laid on
+its carriageway where the division laid it (`laid`: per edge of a lane, its points [m, x, y, ...] cm, the first
+absolute, then differences, m the metres along OSM's line each is at; tools/street_lay.py), else OSM's in
+data/city.roads.json. `off` the middle's offset and `w` the width, cm, positive to the right of a to b, one figure
+where every station has the same and else one a station (null where the lane is not there: a parking strip begins
+and ends, the paint shows a lane more for a stretch); on a laid edge a lane goes on past its first and last station
+as through its two nearest. The stations are the division's: n = max(1, round(length / `station`)) of them along the
+edge, at (k + 0.5) / n of OSM's length, a laid line's place at OSM's metres there. A lane's `on` says per station
+whether it lies on the rails (1) where the division read the survey.
 
 **A lane's span** (`from`, `to`, cm along its edge): a lane ends where its junction begins. A direction's driving
 lanes end at its stop line or the crossing before the junction where the roads file has one of OSM's (`stop_lines`:
@@ -103,6 +106,29 @@ def points(flat):
     """An edge's points in m from the file's mm differences."""
     a = np.asarray(flat, dtype=np.float64).reshape(-1, 2)
     return np.cumsum(a, axis=0) / 1000.0
+
+
+class Laid(np.ndarray):
+    """An edge's laid line (tools/street_lay.py): its points, `m` the metres along OSM's line each is at. A place
+    along the edge (a station, a lane's end, a stop line) keeps its address in OSM's metres and lies on the laid line
+    there (`along`)."""
+
+
+def laid(flat):
+    import street_lay
+    m, q = street_lay.laid_points(flat)
+    a = q.view(Laid)
+    a.m = m
+    return a
+
+
+def along(p):
+    """The metres along the edge of each of its points: OSM's metres on a laid line, else the points' own."""
+    m = getattr(p, "m", None)
+    if m is not None:
+        return m
+    d = np.diff(p, axis=0)
+    return np.concatenate([[0], np.cumsum(np.hypot(d[:, 0], d[:, 1]))])
 
 
 def offset_line(p, off):
@@ -281,11 +307,12 @@ def station_frame(p, n):
     (tools/carriageway.py `stations`: the same places)."""
     d = np.diff(p, axis=0)
     ln = np.hypot(d[:, 0], d[:, 1])
-    cum = np.concatenate([[0], np.cumsum(ln)])
+    cum = along(p)
     s = (np.arange(n) + 0.5) * cum[-1] / n
     k = np.clip(np.searchsorted(cum, s, side="right") - 1, 0, len(ln) - 1)
     safe = np.where(ln[k] > 0, ln[k], 1)
-    t = (s - cum[k]) / safe
+    dm = cum[k + 1] - cum[k]
+    t = (s - cum[k]) / np.where(dm > 0, dm, 1)
     return p[k, 0] + d[k, 0] * t, p[k, 1] + d[k, 1] * t, d[k, 1] / safe, -d[k, 0] / safe, s
 
 
@@ -344,7 +371,7 @@ def lane_span(L, ln, P, frames, lo, hi):
     p = P[e]
     d = np.diff(p, axis=0)
     seg = np.hypot(d[:, 0], d[:, 1])
-    cum = np.concatenate([[0], np.cumsum(seg)])
+    cum = along(p)
     if isinstance(off, list):
         _, _, _, _, s = frames(e, len(off))
         ok = np.asarray([v is not None for v in off])
@@ -359,7 +386,16 @@ def lane_span(L, ln, P, frames, lo, hi):
         if hi - lo < 0.5:
             return np.zeros((0, 2))
         at = np.concatenate([[lo], ss[(ss > lo + 0.01) & (ss < hi - 0.01)], [hi]])
+        if getattr(p, "m", None) is not None:   # (a laid line's own points between the stations: its curve)
+            at = np.unique(np.concatenate([at, cum[(cum > lo + 0.01) & (cum < hi - 0.01)]]))
         o = np.interp(at, ss, oo)
+        if getattr(p, "m", None) is not None and len(ss) > 1:
+            # (a lane of a laid street, smoothed along it, goes on past its first and last station as through its two
+            # nearest: the next edge's lane meets it at the node, where held it would step by the taper of half a
+            # station each side, 16 cm at the median of 3,616 joins)
+            a0, a1 = at < ss[0], at > ss[-1]
+            o[a0] = oo[0] + (at[a0] - ss[0]) * (oo[1] - oo[0]) / (ss[1] - ss[0])
+            o[a1] = oo[-1] + (at[a1] - ss[-1]) * (oo[-1] - oo[-2]) / (ss[-1] - ss[-2])
     else:
         lo, hi = max(lo, 0.0), min(hi, float(cum[-1]))
         if hi - lo < 0.5:
@@ -368,7 +404,8 @@ def lane_span(L, ln, P, frames, lo, hi):
         o = np.full(len(at), off / 100)
     k = np.clip(np.searchsorted(cum, at, side="right") - 1, 0, len(seg) - 1)
     safe = np.where(seg[k] > 0, seg[k], 1)
-    t = (at - cum[k]) / safe
+    dm = cum[k + 1] - cum[k]
+    t = (at - cum[k]) / np.where(dm > 0, dm, 1)
     return np.stack([p[k, 0] + d[k, 0] * t + d[k, 1] / safe * o, p[k, 1] + d[k, 1] * t - d[k, 0] / safe * o], axis=1)
 
 
@@ -409,13 +446,17 @@ def curve(p0, t0, p1, t1):
       back    the way back (over BACK): a half circle
       cramped a turn whose lines do not meet so (the next lane starts beside or behind this one's end): no room for an
               arc; counted
-      none    the two points are one"""
+      none    the two points are one, or the lanes are in line (under 12 degrees) and their ends under SHIFT apart:
+              they meet as they are (`room` moves them by nothing; a laid street's lanes at its nodes, a few cm
+              apart across the laid line's slight corner there)"""
     d = p1 - p0
     dist = float(np.hypot(*d))
     if dist < 0.05:
         return 0.0, 0.0, "none"
     c, s = float(t0 @ t1), float(t0[0] * t1[1] - t0[1] * t1[0])
     ang = math.atan2(abs(s), c)
+    if abs(s) <= SMALL and c > 0 and dist < SHIFT:
+        return 0.0, 0.0, "none"
     if ang > BACK:
         return dist * 2 / 3, dist * 2 / 3, "back"
     if abs(s) > SMALL:
@@ -522,8 +563,7 @@ def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None, clos
         """The travel heading of (e, d) at its far end (entering a junction) or its near one, at the lane's end."""
         if (e, d, far) not in held:
             p = P[e]
-            seg = np.diff(p, axis=0)
-            cum = np.concatenate([[0], np.cumsum(np.hypot(seg[:, 0], seg[:, 1]))])
+            cum = along(p)
             end = (1 if d > 0 else 0) if far else (0 if d > 0 else 1)
             s = cum[-1] - mouth.get((e, 1), 0) if end else mouth.get((e, 0), 0)
             held[(e, d, far)] = tangent(p, cum, float(s)) * d
@@ -671,8 +711,7 @@ def shape(pairs, ends, L, P, frames, span):
                 held[(ln, at_b)] = None
             else:
                 p = P[e]
-                seg = np.diff(p, axis=0)
-                cum = np.concatenate([[0], np.cumsum(np.hypot(seg[:, 0], seg[:, 1]))])
+                cum = along(p)
                 held[(ln, at_b)] = (q[-1] if at_b else q[0], tangent(p, cum, span[ln][1] if at_b else span[ln][0]))
         return held[(ln, at_b)]
     out = []
@@ -1149,9 +1188,7 @@ def lane_line(L, ln, P, frames):
     where it is there, each moved across by its offset; a lane of one figure is its edge's line moved across."""
     e, off = L["edge"][ln], L["off"][ln]
     if not isinstance(off, list):
-        p = offset_line(P[e], off / 100)
-        d = np.diff(P[e], axis=0)
-        return p, np.concatenate([[0], np.cumsum(np.hypot(d[:, 0], d[:, 1]))])
+        return offset_line(P[e], off / 100), along(P[e])
     x, y, nx, ny, s = frames(e, len(off))
     k = np.asarray([i for i, v in enumerate(off) if v is not None])
     o = np.asarray([off[i] for i in k]) / 100
@@ -1329,7 +1366,9 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     # (the whole division first: which way each edge is driven, the short ones too; then the lanes of the edges that
     # are no junction's inside)
     _, into0, out0 = lanes_from(C)
-    P = {ed["e"]: points(E["xy"][ed["e"]]) for ed in C["edges"]}
+    # (an edge laid on its street's line, tools/street_lay.py: its laid line, OSM's metres along it)
+    P = {ed["e"]: laid(ed["laid"]) if ed.get("laid") else points(E["xy"][ed["e"]]) for ed in C["edges"]}
+    laid_of = {ed["e"]: ed["laid"] for ed in C["edges"] if ed.get("laid")}
     if by_area:
         # (a junction as an area with arms: tools/junction_areas.py; every lane of an arm ends at its throat)
         import junction_areas
@@ -1498,6 +1537,9 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
            "stops": [[ln, mm] for ln, mm in sorted(stops.items())], "unlit": [[ln, why] for ln, why in sorted(unlit.items())],
            "local": only_local,
            "rails": iv, "crossings": cross, "over": over}
+    on = sorted(e for e in set(L["edge"]) if e in laid_of)
+    doc["laid"] = {"edge": on, "p": [laid_of[e] for e in on]}
+    numbers["lanes"]["road edges laid on their street's line"] = len(on)
     doc["build"] = build_id(doc)
     numbers["seconds"] = T
     return doc, numbers
@@ -1505,7 +1547,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
 
 def build_id(doc):
     """The CRC-32 of the file's lanes, connectors and joins, as 8 hex digits (as tools/track_graph.py names its graph)."""
-    body = json.dumps({k: doc[k] for k in ("lanes", "connectors", "joins")}, sort_keys=True, separators=(",", ":"))
+    body = json.dumps({k: doc[k] for k in ("lanes", "connectors", "joins", "laid") if k in doc}, sort_keys=True, separators=(",", ":"))
     return f"{zlib.crc32(body.encode('utf-8')):08x}"
 
 

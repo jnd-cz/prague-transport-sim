@@ -48,15 +48,26 @@ function roadPoints(roads, e) {
   for (let i = 0; i < f.length; i += 2) { x += f[i]; y += f[i + 1]; out.push([x / MM, y / MM]); }
   return out;
 }
-// the point `d` m along points `p`, and the heading there
+// an edge's line where the build laid it on its street (tools/street_lay.py `laid`: [m, x, y, ...] cm, the first
+// absolute, then differences): its points and the metres along OSM's line each is at; a place along the edge keeps its
+// metres along OSM's line and lies on the laid line there
+function laidLine(f) {
+  const pts = [], m = [];
+  let a = 0, x = 0, y = 0;
+  for (let i = 0; i < f.length; i += 3) { a += f[i]; x += f[i + 1]; y += f[i + 2]; m.push(a / 100); pts.push([x / 100, y / 100]); }
+  pts.m = m;
+  return pts;
+}
+// the point `d` m along points `p` (OSM's metres on a laid line), and the heading there
 function along(p, d) {
+  const m = p.m;
   for (let i = 1; i < p.length; i++) {
-    const [ax, ay] = p[i - 1], [bx, by] = p[i], l = Math.hypot(bx - ax, by - ay);
-    if (d <= l || i === p.length - 1) {
-      const u = l ? Math.min(1, Math.max(0, d / l)) : 0;
+    const [ax, ay] = p[i - 1], [bx, by] = p[i], l = Math.hypot(bx - ax, by - ay), dm = m ? m[i] - m[i - 1] : l;
+    if (d <= dm || i === p.length - 1) {
+      const u = dm ? Math.min(1, Math.max(0, d / dm)) : 0;
       return { x: ax + (bx - ax) * u, y: ay + (by - ay) * u, hx: l ? (bx - ax) / l : 1, hy: l ? (by - ay) / l : 0 };
     }
-    d -= l;
+    d -= dm;
   }
   return null;
 }
@@ -183,7 +194,7 @@ export function createCityOverlay(scene, ctx) {
         if (c && c.roads !== r.build) console.warn(`debug overlay: data/city.carriageway.json is of roads ${c.roads}, data/city.roads.json is ${r.build}: not drawn`);
         else if (c) {
           for (const ed of c.edges) {
-            const pts = roadPoints(r, ed.e), len = r.edges.length[ed.e] / MM;
+            const pts = ed.laid ? laidLine(ed.laid) : roadPoints(r, ed.e), len = r.edges.length[ed.e] / MM;
             for (let k = 0; k < ed.n; k++) {
               const q = along(pts, ((k + 0.5) * len) / ed.n);
               if (!q) continue;
@@ -205,18 +216,19 @@ export function createCityOverlay(scene, ctx) {
         const c = res.ok ? await res.json() : null;
         if (c && c.roads !== r.build) console.warn(`debug overlay: data/city.lanes.json is of roads ${c.roads}, data/city.roads.json is ${r.build}: not drawn`);
         else if (c) {
-          const L = c.lanes, held = new Map(), ends = [];
+          const L = c.lanes, held = new Map(), ends = [], laid = new Map();
+          for (let i = 0; i < (c.laid?.edge.length || 0); i++) laid.set(c.laid.edge[i], c.laid.p[i]);
           for (let ln = 0; ln < L.edge.length; ln++) {
             const e = L.edge[ln], off = L.off[ln], on = L.on[ln], kind = c.kinds[L.kind[ln]];
             let ed = held.get(e);
-            if (!ed) held.set(e, ed = { pts: roadPoints(r, e), len: r.edges.length[e] / MM });
+            if (!ed) held.set(e, ed = { pts: laid.has(e) ? laidLine(laid.get(e)) : roadPoints(r, e), len: r.edges.length[e] / MM });
             const at = (d, o) => { const q = along(ed.pts, d); return q && [q.x + (q.hy * o) / 100, q.y - (q.hx * o) / 100]; };
             let lo = (L.from?.[ln] ?? 0) / 100, hi = (L.to?.[ln] ?? ed.len * 100) / 100;
             const pts = [];
             if (Array.isArray(off)) {
               // (its stations where it is there, between its two ends; a lane that begins along its edge begins half
               // a station before its first)
-              const n = off.length, st = (k) => ((k + 0.5) * ed.len) / n, have = [];
+              const n = off.length, st = (k) => ((k + 0.5) * ed.len) / n, have = [], m = ed.pts.m;
               for (let k = 0; k < n; k++) if (off[k] !== null && off[k] !== undefined) have.push(k);
               if (have.length) {
                 if (have[0] > 0) lo = Math.max(lo, st(have[0]) - ed.len / n / 2);
@@ -225,6 +237,12 @@ export function createCityOverlay(scene, ctx) {
                   let i = 0;
                   while (i < have.length - 1 && st(have[i + 1]) < d) i++;
                   const k0 = have[i], k1 = have[Math.min(i + 1, have.length - 1)];
+                  // (a lane of a laid street goes on past its first and last station as through its two nearest:
+                  // tools/city_lanes.py `lane_span`)
+                  if (m && have.length > 1 && (d < st(have[0]) || d > st(have[have.length - 1]))) {
+                    const j = d < st(have[0]) ? 0 : have.length - 2, h0 = have[j], h1 = have[j + 1];
+                    return [off[h0] + ((off[h1] - off[h0]) * (d - st(h0))) / (st(h1) - st(h0)), j ? h1 : h0];
+                  }
                   if (d <= st(k0) || k1 === k0) return [off[k0], k0];
                   if (d >= st(k1)) return [off[k1], k1];
                   const u = (d - st(k0)) / (st(k1) - st(k0));
@@ -232,8 +250,11 @@ export function createCityOverlay(scene, ctx) {
                 };
                 if (hi - lo >= 0.5) {
                   const [o0, k0] = offAt(lo), [o1, k1] = offAt(hi);
-                  pts.push({ p: at(lo, o0), k: k0 });
-                  for (const k of have) if (st(k) > lo + 0.01 && st(k) < hi - 0.01) pts.push({ p: at(st(k), off[k]), k });
+                  pts.push({ p: at(lo, o0), k: k0, d: lo });
+                  for (const k of have) if (st(k) > lo + 0.01 && st(k) < hi - 0.01) pts.push({ p: at(st(k), off[k]), k, d: st(k) });
+                  // (a laid line's own points between the stations: its curve)
+                  if (m) for (const d of m) if (d > lo + 0.01 && d < hi - 0.01) { const [o, k] = offAt(d); pts.push({ p: at(d, o), k, d }); }
+                  if (m) pts.sort((u, v) => u.d - v.d);
                   pts.push({ p: at(hi, o1), k: k1 });
                 }
               }
@@ -241,7 +262,7 @@ export function createCityOverlay(scene, ctx) {
               pts.push({ p: at(lo, off), k: 0 });
               let d = 0;
               for (let i = 1; i < ed.pts.length - 1; i++) {
-                d += Math.hypot(ed.pts[i][0] - ed.pts[i - 1][0], ed.pts[i][1] - ed.pts[i - 1][1]);
+                d = ed.pts.m ? ed.pts.m[i] : d + Math.hypot(ed.pts[i][0] - ed.pts[i - 1][0], ed.pts[i][1] - ed.pts[i - 1][1]);
                 if (d > lo + 0.01 && d < hi - 0.01) pts.push({ p: at(d, off), k: 0 });
               }
               pts.push({ p: at(hi, off), k: 0 });

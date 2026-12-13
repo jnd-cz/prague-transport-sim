@@ -340,6 +340,9 @@ class Tool(unittest.TestCase):
         self.assertEqual(T.curve(o, east, np.array([-2.0, 5.0]), north)[2], "cramped")   # (the next lane starts behind)
         self.assertEqual(T.curve(o, east, np.array([0.0, 6.0]), -east)[2], "back")
         self.assertEqual(T.curve(o, east, o, north)[2], "none")
+        # (two lanes in line a few cm apart, the next starting a little behind: they meet as they are, as `room` has it)
+        self.assertEqual(T.curve(o, east, np.array([-0.06, -0.1]), east)[2], "none")
+        self.assertEqual(T.curve(o, east, np.array([-0.06, -0.4]), east)[2], "cramped")
 
     def test_a_path_s_room(self):
         o, east, north = np.zeros(2), np.array([1.0, 0.0]), np.array([0.0, 1.0])

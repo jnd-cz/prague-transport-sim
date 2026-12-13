@@ -3435,6 +3435,25 @@ Review these when realism matters; most move into the build in M2.
     turning over 30 degrees within 2 m went from 1,616 to 794 of 16,861, the steps shorter than TAPER from 4,655 to
     1,894 (line 37 at 7918, 831: 2.7 m across over 3.2 m, now 1.3 over 12). What is left is mostly a short edge
     beside a junction (line 9 at -8668, -1222: 3.9 m over 5.6 m, the edge before keeping SPAN).
+  - *A street's line laid on its carriageway* (`tools/street_lay.py`, the division's last stage; the maintainer,
+    2026-12-13: OSM's line fitted on the road surface by our lane reading and the road's width, tied to OSM loosely,
+    the road network's edges fitting at each end as the track's do). OSM's line runs a few metres off the
+    carriageway's middle and jogs at its points; the lanes, as offsets across it, took its jogs. Measured 2026-12-13
+    on main's batch 0e9adf6d: 16,227 streets (edges that go on at their nodes), 10,479 laid, 46,892 edges; the laid
+    line lies 0.21 m from OSM's at the median station, 1.0 m at the 90th percentile, 11 m at most, 17 stations over
+    8 m. What the fit needed: OSM's line weighs as a surveyed station where it is all there is (at 0.1 the stiff
+    line cut unsurveyed service roads' bends by 20 to 40 m, 4,458 stations over 8 m); a station read far wider than
+    its street (a square, a car park) gives its weight to OSM's line, not to nothing (a U-shaped street ran 124 m
+    straight out past its bend); a trusted station missed by over 1 m pulls harder, up to 100 times its own weight;
+    a street never comes back to a node of its own; a node of two edges always goes on (768 nodes had split two
+    streets, their laid ends 1.85 m apart at the median). A lane's two edges are smoothed along the street too
+    (LANE_LAM), and on a laid edge it goes on past its first and last station as through its two nearest: held
+    there, the next edge's lane met it 16 cm across at the median of 3,616 joins. Two lanes in line whose ends are
+    under SHIFT apart meet as they are (`curve` as `room`: 1,637 such joins were counted cramped before the laying).
+    On the lanes (before → after): ways straight on moving over 1.5 m across 7,683 → 5,333, over 0.5 m 12,774 →
+    10,800; kinks 5,260 → 3,437; narrow 2,484 → 1,487; sharp turns 4,581 → 4,299; cramped joins 2,257 → 331. The
+    lanes file grows 2.47 → 4.59 MB brotli (the laid lines of the lanes' edges, 1.7 MB, and offsets a station on
+    71,209 lanes, before 29,187). Doubled lanes 2,562 → 2,741: not yet looked into.
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as

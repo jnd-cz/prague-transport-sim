@@ -2188,6 +2188,12 @@ def main(argv=None):
     numbers = counts(table, inp["R"], edges)
     numbers["heuristics"] = extra["heuristics"]
     numbers["seconds"] = {"read": round(t_read, 1), **extra["seconds"]}
+    # (the street's line laid on its carriageway, the strips moved onto it: tools/street_lay.py, rule 9)
+    import street_lay
+    t1, E = time.perf_counter(), inp["R"]["edges"]
+    numbers["laid"] = street_lay.apply(edges, E, {r["e"]: points(E["xy"][r["e"]]) for r in edges}, street_lay.ring(E),
+                                       (KINDS.index("drive"), KINDS.index("bus")), print)
+    numbers["seconds"]["laid"] = round(time.perf_counter() - t1, 1)
     if not a.no_write and not (box and not a.out):
         size = write(edges, inp["R"], numbers, a.out or OUT)
         numbers["bytes"] = size

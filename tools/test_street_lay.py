@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""tools/street_lay.py: the street's line laid on its carriageway. python -P -E tools/test_street_lay.py"""
+import os
+import sys
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import street_lay as S  # noqa: E402
+
+
+def flat(pts):
+    """Points (m) as an edge's xy (mm: first absolute, then differences)."""
+    a = np.round(np.asarray(pts, dtype=float) * 1000).astype(int)
+    return np.concatenate([a[:1], np.diff(a, axis=0)]).ravel().tolist()
+
+
+def roads(lines, ways=None):
+    E = {"a": [], "b": [], "xy": [], "length": [], "way": ways or list(range(len(lines)))}
+    for a, b, pts in lines:
+        p = np.asarray(pts, dtype=float)
+        E["a"].append(a), E["b"].append(b), E["xy"].append(flat(p))
+        E["length"].append(int(round(float(np.hypot(*np.diff(p, axis=0).T).sum()) * 1000)))
+    P = {e: S.points(E["xy"][e]) for e in range(len(lines))}
+    return E, P
+
+
+def record(e, P, mid_y, half=3.0, src="s", lane=None):
+    """A division record of edge e whose carriageway's middle is at y = mid_y (a street running east), `half` m either
+    side; a lane across [lane[0], lane[1]] in y where given."""
+    n = max(1, int(round(float(np.hypot(*np.diff(P[e], axis=0).T).sum()) / 10)))
+    x, y, nx, ny, s = S.frame(P[e], n)
+    # (an offset o puts a point at y + ny * o: o = (target - y) / ny)
+    off = lambda yy: [int(round((yy - y[k]) / ny[k] * 100)) for k in range(n)]   # noqa: E731
+    lo, hi = off(mid_y + half), off(mid_y - half)
+    kl, kr = [min(a, b) for a, b in zip(lo, hi)], [max(a, b) for a, b in zip(lo, hi)]
+    r = {"e": e, "n": n, "src": src * n, "kerb": [kl, kr], "strips": []}
+    if lane:
+        a, b = off(lane[0]), off(lane[1])
+        r["strips"].append([0, 1, 0, [min(u, v) for u, v in zip(a, b)], [max(u, v) for u, v in zip(a, b)], "-" * n])
+    return r
+
+
+class Lay(unittest.TestCase):
+    def zigzag(self):
+        # OSM's line east along y = 0 for 60 m, a 3 m jog north at x 60, on along y = 3; the carriageway straight at
+        # y = 1.5 (6 m wide) all along
+        return roads([(0, 1, [[0, 0], [60, 0]]), (1, 2, [[60, 0], [62, 3]]), (2, 3, [[62, 3], [122, 3]])], ways=[7, 7, 7])
+
+    def test_a_street_runs_on_through_its_way_s_nodes(self):
+        E, P = self.zigzag()
+        self.assertEqual(S.streets(E, P, [0, 1, 2]), [[(0, 1), (1, 1), (2, 1)]])
+
+    def test_a_side_street_is_a_street_of_its_own(self):
+        E, P = roads([(0, 1, [[0, 0], [50, 0]]), (1, 2, [[50, 0], [100, 0]]), (1, 3, [[50, 0], [50, 50]])])
+        got = sorted(S.streets(E, P, [0, 1, 2]))
+        self.assertEqual(got, [[(0, 1), (1, 1)], [(2, 1)]])
+
+    def test_a_street_goes_round_a_corner_of_two_edges_but_not_a_junction_s(self):
+        corner = [(0, 1, [[0, 0], [50, 0]]), (1, 2, [[50, 0], [50, 50]])]
+        E, P = roads(corner)
+        self.assertEqual(S.streets(E, P, [0, 1]), [[(0, 1), (1, 1)]])
+        E, P = roads(corner + [(1, 3, [[50, 0], [50, -50]])])
+        # (a junction: the street from the west ends at it, the north-south one runs through)
+        self.assertEqual(sorted(S.streets(E, P, [0, 1, 2])), [[(0, 1)], [(2, -1), (1, 1)]])
+
+    def test_the_laid_line_is_the_carriageway_s_not_osm_s(self):
+        E, P = self.zigzag()
+        edges = [record(0, P, 1.5), record(1, P, 1.5, src="j"), record(2, P, 1.5)]
+        st = S.apply(edges, E, P, log=lambda *_: None)
+        self.assertEqual((st["streets laid"], st["edges laid"]), (1, 3))
+        ys = []
+        for r in edges:
+            m, q = S.laid_points(r["laid"])
+            ys += [y for x, y in q if 10 < x < 112]
+        self.assertLess(max(abs(y - 1.5) for y in ys), 0.15)          # (straight across OSM's jog)
+        # (an edge's laid line ends where the next one's begins)
+        for r0, r1 in zip(edges, edges[1:]):
+            self.assertLess(np.hypot(*(S.laid_points(r0["laid"])[1][-1] - S.laid_points(r1["laid"])[1][0])), 0.01)
+        self.assertEqual(edges[0]["street"], [0, 1])
+
+    def test_a_lane_keeps_its_place_moved_onto_the_laid_line(self):
+        E, P = self.zigzag()
+        edges = [record(0, P, 1.5, lane=(0.0, 3.0)), record(1, P, 1.5, src="j", lane=(0.0, 3.0)), record(2, P, 1.5, lane=(0.0, 3.0))]
+        S.apply(edges, E, P, log=lambda *_: None)
+        mids = [(a + b) / 2 for r in (edges[0], edges[2]) for a, b in zip(r["strips"][0][3], r["strips"][0][4])]
+        self.assertLess(max(abs(v) for v in mids), 15)     # (its middle on the laid line, cm, either side of the jog)
+        # (and where the laid line puts it: y = 1.5 on both edges)
+        r = edges[2]
+        m = (np.arange(r["n"]) + 0.5) * E["length"][2] / 1000 / r["n"]
+        p, nrm = S.at(r["laid"], m)
+        y = p[:, 1] + nrm[:, 1] * np.asarray([(a + b) / 200 for a, b in zip(r["strips"][0][3], r["strips"][0][4])])
+        self.assertLess(np.abs(y - 1.5).max(), 0.05)
+
+    def test_a_lane_s_step_becomes_a_taper_and_the_street_s_ends_hold(self):
+        # one straight street of two edges, 200 m; a lane 0 to 3 m left of the middle on the first, 0.6 to 3.6 m on the
+        # second: smoothed, it holds its place far from the step and moves across it over metres, not at once
+        E, P = roads([(0, 1, [[0, 0], [100, 0]]), (1, 2, [[100, 0], [200, 0]])], ways=[5, 5])
+        edges = [record(0, P, 0.0, lane=(0.0, 3.0)), record(1, P, 0.0, lane=(0.6, 3.6))]
+        st = S.apply(edges, E, P, lanes=(0,), log=lambda *_: None)
+        self.assertEqual(st["lanes smoothed along their street"], 1)
+        lo = [-v for v in edges[0]["strips"][0][4]] + [-v for v in edges[1]["strips"][0][4]]   # (cm, y of its edge)
+        self.assertLess(abs(lo[0] - 0), 8)
+        self.assertLess(abs(lo[-1] - 60), 8)
+        mid = len(lo) // 2
+        self.assertTrue(10 < lo[mid - 1] < 50 and 10 < lo[mid] < 50, lo)   # (between: a taper)
+        self.assertTrue(all(b >= a - 1 for a, b in zip(lo, lo[1:])), lo)   # (and it only moves one way)
+        # (every station keeps its figure: the division's lists are a station each)
+        self.assertTrue(all(len(v) == r["n"] for r in edges for s in r["strips"] for v in s[3:5]))
+
+    def test_a_short_street_keeps_osm_s_line(self):
+        E, P = roads([(0, 1, [[0, 0], [20, 0]])])
+        edges = [record(0, P, 1.0)]
+        st = S.apply(edges, E, P, log=lambda *_: None)
+        self.assertNotIn("laid", edges[0])
+        self.assertEqual(st["streets too short to lay (OSM's line kept)"], 1)
+
+    def test_simplify_keeps_the_ends_and_the_corner(self):
+        q = np.array([[0, 0], [1, 0], [2, 0], [3, 1], [4, 2]], dtype=float)
+        self.assertEqual(S.simplify(np.arange(5.0), q).tolist(), [0, 2, 4])
+
+
+if __name__ == "__main__":
+    unittest.main()
