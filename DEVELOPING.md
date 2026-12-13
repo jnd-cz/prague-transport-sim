@@ -626,6 +626,10 @@ Palackého náměstí nearest 8:00, begun there 20 s before it leaves, the autop
 the timetable's trams, seed 1, the tiles streaming in round it; the same minute and stretches after it. The trip is the
 data's (a new timetable may pick another; the result names trip and day). `tools/test_city_perf.py` checks it;
 `--runs N` (headed, vsync off; `--cpu 4`, `--json`) runs it N times here and prints the spread, through `tools/heavy.py`.
+The player sends a report of the shift or ride so far from the game (#1225; `src/perfReport.js`, both pages): the pause
+panel's Performance report and the menu's Graphics tab (once 10 s are logged), a shift's results card and a city run's
+end screen (once 30 s are). The dialog shows the numbers that go and takes a note; Send posts a note of kind `perf`
+with `report: true`: `feedback.py` lists it as a report where the player wrote something, and `--perf` as a row.
 
 ### Where a frame's time goes
 
