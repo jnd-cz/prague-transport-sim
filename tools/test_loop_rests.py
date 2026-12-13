@@ -44,6 +44,20 @@ class Rooms(unittest.TestCase):
         self.assertAlmostEqual(x, LR.PART / math.sin(math.atan(0.1)), delta=0.06)
         self.assertEqual(LR.parting(lines, [(0, 1)], False), 0.0)   # (its other end: nothing near)
 
+    def test_on_a_curve_two_trams_need_more_than_on_straight_track(self):
+        from shapely.geometry import LineString
+        # (two concentric arcs, the inner one of 25 m radius: the inner track's ends swing out toward the outer one,
+        # the outer one's middle bulges in toward the inner one)
+        arc = lambda r: LineString([(r * math.cos(a / 100), r * math.sin(a / 100)) for a in range(0, 158)])  # noqa: E731
+        inner, outer = arc(25.0), arc(29.0)
+        s = inner.length / 2
+        d, need = LR.clear_of(inner, s, outer)
+        self.assertAlmostEqual(d, 4.0, delta=0.01)
+        self.assertAlmostEqual(need, 2 * LR.HALF + LR.SWING / 25.0 + LR.INNER / 29.0, delta=0.02)
+        self.assertGreater(need, LR.PART + 0.9)
+        d, need = LR.clear_of(LineString([(0, 0), (100, 0)]), 50.0, LineString([(0, 3.2), (100, 3.2)]))
+        self.assertAlmostEqual(need, LR.PART)   # (straight: the half widths alone)
+
     def test_the_first_stop_on_the_track_is_its_front(self):
         front, room = LR.track_room([120.0], 0, 1, 70.0, 0.0)
         self.assertEqual(front, 70.0)

@@ -3288,15 +3288,19 @@ Review these when realism matters; most move into the build in M2.
   waiting pull up onto it, 5 m short of the stop sign or as far as the trams need to fit (the maintainer). A tram
   at its last stop lets its passengers off before it needs its place: choosing a track, one leaving within 2 min does
   not count against the room, the newcomer waiting at its stop for it (Dědina's line 20 kept off 26's track). A track's
-  first waiting tram stands where its centre line is 3.0 m from every other track's (a T3's 2.5 m and 0.25 m each
-  side), and its room begins where it is so far from the one it left, at least 15 m from either switch (#1272, read on
-  the graph: `parting`). Before, both were 15 m from the switch, where 39 of the 62 side-by-side tracks' fronts stood
+  first waiting tram stands where two T3s pass clear of each other, it and one on any other track, and its room begins
+  where it is so clear of the one it left, at least 15 m from either switch (#1272, read on the graph: `parting`). Clear
+  is each one's half width (1.25 m and 0.25 m, `src/tram.js` tramClearance) and what its body sweeps on its curve toward
+  the other: its ends out on a curve's outside, its middle in on the inside (the user: on a smaller radius it needs more
+  room, which a railway's námezník marks and a tram network seldom does); 3.0 m between the centre lines on straight
+  track. Where two tracks of a tight loop never part so by the graph (Starý Hloubětín's and Radošovická's inner ones,
+  the tool lists them), the front stands where they are 3.0 m apart. Before, both were 15 m from the switch, where 39 of the 62 side-by-side tracks' fronts stood
   under 2.3 m from the next track (Kotlářka's outer 1.07 m, Sídliště Ďáblice's 2.13-2.21 m), so they held the trams
   on it (from 7:00 for 30 min: Sídliště Ďáblice's 30/5 behind 30/10 for 1,216 s, Kotlářka 284 s, Výstaviště 1,457 s,
   Spojovací 4,075 s, where 30/2 and 31/11 waiting on the middle and inner tracks each had the other's body in its way
   and line 37's on the outer track, nothing near it, gave way to them at the merge with their stop free, the user's
-  report; none since). Their room is 5,228 m against 5,745; on the graph of 2026-12-13, 592 waits on another track than the
-  line's (546 before) and 259 stopping short of a full terminus (222). Crossings OSM lacks come from
+  report; none since). Their room is 4,861 m against 5,745; on the graph of 2026-12-13, 601 waits on another track than the
+  line's (546 before) and 265 stopping short of a full terminus (222), none late over a minute. Crossings OSM lacks come from
   `loopTracks` (Vozovna Pankrác's zebra). Libuš's dead end lets the last in leave first: a tram that one coming after
   it will overtake goes a pair's length deep. Where a run's next trip leaves from where the last ended (a line's
   number changing at Nádraží Holešovice, Nákladové nádraží Žižkov) it does so at once. On 2026-10-21's feed: 40
