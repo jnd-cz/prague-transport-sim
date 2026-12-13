@@ -4,10 +4,13 @@ data/city.rests.json): python -P -E tools/test_city_rest_clear.py [--root CHECKO
 needs data/ with the city's tiles, data/city.routes.json, data/city.rests.json and data/tram.gtfs.zip; --root serves
 another checkout: the base's numbers).
 
-At three loops (Sídliště Ďáblice, Kotlářka, Výstaviště), the timetable's trams of the pinned feed's first day stepped
+At four loops (Sídliště Ďáblice, Kotlářka, Výstaviště, Spojovací: the user saw line 37 wait there with its stop free),
+the timetable's trams of the pinned feed's first day stepped
 0.2 s over 30 min of the morning with a free ride at the loop out of their way (its body not among theirs): the seconds a
 tram stood held ('cross') by the body of one waiting on its resting track. Before #1272 the waiting fronts stood 15 m
-before their switch, 1.1-2.2 m from the next track at these loops (the page holds a way within 2.3 m of a body)."""
+before their switch, 1.1-2.2 m from the next track at these loops (the page holds a way within 2.3 m of a body).
+Before, at Spojovací line 30's trams waiting on the middle track held 37's on the outer one from their stop: 37/1 for
+27 min, and 37/2 and 37/4 behind it."""
 import argparse
 import faulthandler
 import json
@@ -24,7 +27,7 @@ from test_free_ride import AT  # noqa: E402
 from test_run_end import Quiet  # noqa: E402
 
 NEEDS = ["tiles.json", "city.routes.json", "city.rests.json", "tram.gtfs.zip"]
-PLACES = ["Sídliště Ďáblice", "Kotlářka", "Výstaviště"]
+PLACES = ["Sídliště Ďáblice", "Kotlářka", "Výstaviště", "Spojovací"]
 FROM, SPAN, STEP = 7 * 3600, 1800, 0.2
 
 # a loop's first resting track's front, as a place on the ground
