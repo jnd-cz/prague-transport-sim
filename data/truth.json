@@ -49,7 +49,8 @@
   "streetHeads": "tools/city_heads.py: a car or walkers' head's pole, a car head's stop line, or no head there; city_heads.py --street-import writes it (#1035)",
   "trackPieces": "tools/track_styles.py (`exact`: laid as marked over every other section); tools/style_pieces.py (no card again)",
   "singleCars": "tools/loop_rests.py: the room a line's waiting trams take at a terminus (data/city.rests.json); src/cityDrive.js passes it to src/cityRuns.js: a waiting tram's length in the queue (#1161)",
-  "stopPlatforms": "tools/city_placement.py (tools/stop_platform.py): what stands at a stop whose platform OSM draws and the survey does not: its strip laid, left out, or the stop Vienna-type; tools/city_stops_review.py: an answered stop gets no card; --import writes it (#1058)"
+  "stopPlatforms": "tools/city_placement.py (tools/stop_platform.py): what stands at a stop whose platform OSM draws and the survey does not: its strip laid, left out, or the stop Vienna-type; tools/city_stops_review.py: an answered stop gets no card; --import writes it (#1058)",
+  "tramHeadPlaces": "tools/city_placement.py approach_heads, placed_approaches: an approach's OSM signals replaced by the heads the maintainer clicked where they stand; tools/city_heads.py --approach-import writes it (#1234)"
  },
  "t3PhotoModel": [
   {
@@ -12535,6 +12536,12 @@
      -0.6821
     ],
     "head": true,
+    "at": [
+     -1907.93,
+     -6148.97
+    ],
+    "atQuote": "Nádraží Braník towards loop, the stop lane could be moved in front of the signal",
+    "atSource": "the maintainer on the Braník corridor's picture, 2026-12-13 (#1234): placed 5.5 m (PLACED_AHEAD) before the head's pole on the loop's track; the rules had it 35 m before the pole (keptPastCross)",
     "pole": [
      -1912.29,
      -6153.7
@@ -13361,6 +13368,195 @@
     "y": -2152.04,
     "answer": "wrong position: click its stop line, then the head",
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "4692822395",
+    "node": 4692822395,
+    "head": false,
+    "x": -1640.0,
+    "y": 1675.0,
+    "answer": "no tram signal: Vítězné náměstí's trams go by the right of way",
+    "quote": "Vítězné náměstí doesn't look like having any tram signals, only usual right of way rules apply",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): the node's heads both ways dropped (the southbound afterJunction one and the northbound platform head 40 m south)"
+   },
+   {
+    "id": "249526155",
+    "node": 249526155,
+    "head": false,
+    "x": -1648.29,
+    "y": 1631.52,
+    "answer": "no tram signal: Vítězné náměstí's trams go by the right of way",
+    "quote": "Vítězné náměstí doesn't look like having any tram signals, only usual right of way rules apply",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): OSM's signalled crossing 7 m south of node 4692822395, at the same zebra, stood for it as both heads once that one was dropped"
+   },
+   {
+    "id": "1272589345@921-",
+    "node": 1272589345,
+    "edge": 921,
+    "dir": -1,
+    "toward": [
+     -0.9544,
+     -0.2985
+    ],
+    "head": true,
+    "at": [
+     -317.38,
+     -1248.17
+    ],
+    "x": -317.38,
+    "y": -1248.17,
+    "answer": "right: the straight-on head from Ječná stands on the island in the fork, its stop line where the build had it",
+    "quote": "karlovo náměstí green was actually right, I just checked the street view",
+    "source": "the maintainer, 2026-12-12 (#1234), on the answers' pictures: the stop line of the build of PR #1248 (921, 11.8), 5.3 m past the crossing with the track from the north; kept from clear_signals"
+   },
+   {
+    "id": "1733591822@662-",
+    "node": 1733591822,
+    "edge": 662,
+    "dir": -1,
+    "toward": [
+     -0.15,
+     -0.989
+    ],
+    "head": false,
+    "x": -1243.0,
+    "y": -2672.0,
+    "answer": "no head for trams running south here: the zebra OSM's signal guards is not on their track",
+    "quote": "smíchovské nádraží doesn't apply, so no head there, because the linked osm crosding isn't reachable in the highlighted track, goes only straight",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): the southbound onDemand head of 27 routes"
+   },
+   {
+    "id": "3194304188@246+",
+    "node": 3194304188,
+    "edge": 246,
+    "dir": 1,
+    "toward": [
+     0.98,
+     0.18
+    ],
+    "head": false,
+    "x": -5418.0,
+    "y": -121.0,
+    "answer": "no head for trams running east here: the route from the loop has its signal at the loop's exit",
+    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): OSM's road signal past the junction, the one-route junctionEdge head the clearance moved 24 m back into it"
+   },
+   {
+    "id": "8373017867",
+    "node": 8373017867,
+    "toward": [
+     0.98,
+     -0.21
+    ],
+    "head": false,
+    "x": -5411.0,
+    "y": -120.0,
+    "answer": "no head for trams running east here: OSM's signalled zebra past Vypich's junction; the route from the loop has its signal at the loop's exit",
+    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): one of the four zebra signals that stood in for node 3194304188 once it was dropped"
+   },
+   {
+    "id": "3194304189",
+    "node": 3194304189,
+    "toward": [
+     0.98,
+     -0.21
+    ],
+    "head": false,
+    "x": -5406.0,
+    "y": -125.0,
+    "answer": "no head for trams running east here: OSM's signalled zebra past Vypich's junction; the route from the loop has its signal at the loop's exit",
+    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): one of the four zebra signals that stood in for node 3194304188 once it was dropped"
+   },
+   {
+    "id": "7902283023",
+    "node": 7902283023,
+    "toward": [
+     0.98,
+     -0.21
+    ],
+    "head": false,
+    "x": -5410.0,
+    "y": -126.0,
+    "answer": "no head for trams running east here: OSM's signalled zebra past Vypich's junction; the route from the loop has its signal at the loop's exit",
+    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): one of the four zebra signals that stood in for node 3194304188 once it was dropped"
+   },
+   {
+    "id": "8372979036",
+    "node": 8372979036,
+    "toward": [
+     0.98,
+     -0.21
+    ],
+    "head": false,
+    "x": -5408.0,
+    "y": -119.0,
+    "answer": "no head for trams running east here: OSM's signalled zebra past Vypich's junction; the route from the loop has its signal at the loop's exit",
+    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): one of the four zebra signals that stood in for node 3194304188 once it was dropped"
+   },
+   {
+    "id": "1825222358@1989-",
+    "node": 1825222358,
+    "edge": 1989,
+    "dir": -1,
+    "toward": [
+     -0.5279,
+     0.8493
+    ],
+    "head": true,
+    "at": [
+     4440.5,
+     -2389.1
+    ],
+    "x": 4440.5,
+    "y": -2389.1,
+    "answer": "toward the tips of the facing switch behind it: placed where the build of PR #1248 had it, on the switch's leg, it is one head with the other leg's before the switch (one_head, beforeSwitch)",
+    "quote": "Průběžná, Královka can be moved further towards tips",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): the clearance moved it 5.0 m back from the shallow diamond crossing"
+   },
+   {
+    "id": "12214879658@8+",
+    "node": 12214879658,
+    "edge": 8,
+    "dir": 1,
+    "toward": [
+     0.9965,
+     -0.0832
+    ],
+    "head": true,
+    "at": [
+     -6242.82,
+     -1342.2
+    ],
+    "pole": [
+     -6237.28,
+     -1348.37
+    ],
+    "x": -6242.82,
+    "y": -1342.2,
+    "answer": "the head before the switch to Vozovna Motol for trams running east: its stop line 6 m (SIGNAL_BACK) before OSM's signal, which stands 4.6 m before the fork; not at the zebra 46 m back. The head on the cars' pole, OSM's node",
+    "quote": "Motol is correctly removed there. Next signal should be before branching to the depot",
+    "poleQuote": "The Motol case has common traffic light pole for car heads and tram head. They cross paths only on that side and there's stop line for cars so that's why there's signal",
+    "source": "the maintainer on the Braník rules' picture, 2026-12-13 (#1234): the junctionEdge at Motol's zebra stood for this signal until in_junction took it"
+   },
+   {
+    "id": "12214879658@14-",
+    "node": 12214879658,
+    "edge": 14,
+    "dir": -1,
+    "toward": [
+     -0.997,
+     0.082
+    ],
+    "head": false,
+    "x": -6230.6,
+    "y": -1340.0,
+    "answer": "no head for trams running west: trams and cars cross paths only on the depot's side, past the eastbound track",
+    "quote": "They cross paths only on that side and there's stop line for cars so that's why there's signal",
+    "source": "the maintainer on Motol's depot signal, 2026-12-13 (#1234): the rules stood a keptPastCross for the westbound track from the depot side's common pole"
    }
   ]
  },
@@ -20597,6 +20793,1534 @@
     "way": 122836279,
     "survey": "no platform, island or sidewalk at the platform's middle",
     "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
+   }
+  ]
+ },
+ "tramHeadPlaces": {
+  "note": "The maintainer's tram heads of an approach (tools/city_heads.py --approach-review, #1234): each answer's OSM signals (`nodes`; `heads` the heads its card showed, `stops` their stop lines and ways) stand as the heads clicked where they stand (`poles`, lat/lon), or as drawn (`asDrawn`). Read from an answer's note by hand (`hand` says what, kept by later imports): no head this way (`none`), one head for the tracks side by side (`common`), as drawn but one head (`oneHead`). Every stop line stands before its head and clear of the other tracks (the maintainer's notes, 2026-12-12).",
+  "facts": [
+   {
+    "id": "approach-50.04959-14.40893",
+    "near": [
+     50.0495929,
+     14.4089304
+    ],
+    "toward": [
+     0.5723,
+     0.8201
+    ],
+    "nodes": [
+     13156958022
+    ],
+    "heads": [
+     "13156958022@601+",
+     "13156958022@602+"
+    ],
+    "stops": [
+     [
+      50.0500015,
+      14.4094397,
+      0.5667,
+      0.8239
+     ],
+     [
+      50.0500006,
+      14.4094421,
+      0.5778,
+      0.8162
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234); note: must be one head",
+    "asDrawn": true,
+    "oneHead": true,
+    "hand": "as drawn, one head for both tracks, by the note"
+   },
+   {
+    "id": "approach-50.04991-14.41556",
+    "near": [
+     50.0499148,
+     14.4155599
+    ],
+    "toward": [
+     0.2632,
+     0.9647
+    ],
+    "nodes": [
+     9563326174,
+     13746021810,
+     14059276972
+    ],
+    "heads": [
+     "14059276972@687+",
+     "13746021810@686+"
+    ],
+    "stops": [
+     [
+      50.0503597,
+      14.415806,
+      0.4608,
+      0.8875
+     ],
+     [
+      50.0500724,
+      14.4156006,
+      0.0537,
+      0.9986
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234); note: head on traffic light arm",
+    "poles": [
+     [
+      50.0499469,
+      14.4156209
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.05693-14.47085",
+    "near": [
+     50.0569339,
+     14.4708466
+    ],
+    "toward": [
+     0.9377,
+     -0.3474
+    ],
+    "nodes": [
+     1552771673,
+     1826645264,
+     1826645266
+    ],
+    "heads": [
+     "1826645266@1440+",
+     "1826645264@1440+"
+    ],
+    "stops": [
+     [
+      50.0569588,
+      14.4706486,
+      0.994,
+      -0.1095
+     ],
+     [
+      50.056909,
+      14.4710446,
+      0.8254,
+      -0.5645
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234); note: why two heads?",
+    "poles": [
+     [
+      50.0569312,
+      14.4707459
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.06036-14.50671",
+    "near": [
+     50.0603626,
+     14.5067108
+    ],
+    "toward": [
+     0.9285,
+     -0.3713
+    ],
+    "nodes": [
+     1826343303,
+     1826343307,
+     1826343313
+    ],
+    "heads": [
+     "1826343313@2135+",
+     "1826343313@2134+"
+    ],
+    "stops": [
+     [
+      50.060235,
+      14.5070838,
+      0.8118,
+      -0.5839
+     ],
+     [
+      50.0603276,
+      14.5068936,
+      0.9906,
+      -0.1368
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.0603097,
+      14.5068028
+     ],
+     [
+      50.0602505,
+      14.5069752
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.06704-14.41516",
+    "near": [
+     50.0670409,
+     14.4151642
+    ],
+    "toward": [
+     0.06,
+     0.9982
+    ],
+    "nodes": [
+     9595872922,
+     9595872924,
+     9595872926
+    ],
+    "heads": [
+     "9595872922@759-#2",
+     "9595872922@759-"
+    ],
+    "stops": [
+     [
+      50.0669041,
+      14.4151808,
+      0.0615,
+      0.9981
+     ],
+     [
+      50.0671778,
+      14.4151476,
+      0.0584,
+      0.9983
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.067246,
+      14.4152168
+     ],
+     [
+      50.0669654,
+      14.4152203
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.06805-14.40260",
+    "near": [
+     50.068047,
+     14.4026028
+    ],
+    "toward": [
+     -0.9838,
+     -0.1791
+    ],
+    "nodes": [
+     8844569255,
+     11627946525,
+     11627946526
+    ],
+    "heads": [
+     "8844569255@524-",
+     "8844569255@528-"
+    ],
+    "stops": [
+     [
+      50.0680635,
+      14.4026102,
+      -0.985,
+      -0.1726
+     ],
+     [
+      50.0680306,
+      14.4025954,
+      -0.9826,
+      -0.1857
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234); note: only for the right hand side track, the other is for opposite direction",
+    "poles": [
+     [
+      50.0680625,
+      14.4024854
+     ]
+    ],
+    "hand": "the first head clicked only (2.6 m right of its track): the other stands for the opposite way, by the note"
+   },
+   {
+    "id": "approach-50.06974-14.36160",
+    "near": [
+     50.069737,
+     14.3616039
+    ],
+    "toward": [
+     -0.0231,
+     -0.9997
+    ],
+    "nodes": [
+     5380246827,
+     5380246828,
+     5380246831,
+     5380246833
+    ],
+    "heads": [
+     "5380246828@280-",
+     "5380246828@281-"
+    ],
+    "stops": [
+     [
+      50.069737,
+      14.3616046,
+      -0.066,
+      -0.9978
+     ],
+     [
+      50.0697369,
+      14.3616033,
+      0.0199,
+      -0.9998
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.0696852,
+      14.3615725
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.07277-14.41405",
+    "near": [
+     50.0727675,
+     14.4140509
+    ],
+    "toward": [
+     -0.1158,
+     0.9933
+    ],
+    "nodes": [
+     6657426215,
+     6657441838
+    ],
+    "heads": [
+     "6657426215@786+",
+     "6657426215@771-"
+    ],
+    "stops": [
+     [
+      50.0729492,
+      14.4140344,
+      0.0782,
+      0.9969
+     ],
+     [
+      50.0728926,
+      14.4140083,
+      -0.3056,
+      0.9522
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.0725203,
+      14.4141113
+     ],
+     [
+      50.0730229,
+      14.4140853
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.07431-14.43868",
+    "near": [
+     50.0743066,
+     14.4386816
+    ],
+    "toward": [
+     0.7505,
+     -0.6608
+    ],
+    "nodes": [
+     8227580864,
+     8227580865,
+     8574329881
+    ],
+    "heads": [
+     "8227580865@1066+",
+     "8227580864@1350+"
+    ],
+    "stops": [
+     [
+      50.0744175,
+      14.4384215,
+      0.7505,
+      -0.6608
+     ],
+     [
+      50.0741956,
+      14.4389417,
+      0.7506,
+      -0.6608
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.0743611,
+      14.438469
+     ],
+     [
+      50.0740508,
+      14.4392354
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.07587-14.41960",
+    "near": [
+     50.0758744,
+     14.4196027
+    ],
+    "toward": [
+     -1.0,
+     0.0036
+    ],
+    "nodes": [
+     1272589345,
+     7804333303
+    ],
+    "heads": [
+     "1272589345@921-",
+     "1272589345@930-"
+    ],
+    "stops": [
+     [
+      50.075864,
+      14.4193092,
+      -0.9544,
+      -0.2985
+     ],
+     [
+      50.0758758,
+      14.4195894,
+      -0.9523,
+      0.3053
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "asDrawn": true
+   },
+   {
+    "id": "approach-50.07612-14.41922",
+    "near": [
+     50.076121,
+     14.4192238
+    ],
+    "toward": [
+     -0.0513,
+     -0.9987
+    ],
+    "nodes": [
+     1272589345,
+     4701335516,
+     7804333303,
+     8572007658
+    ],
+    "heads": [
+     "8572007658@914-",
+     "1272589345@925+"
+    ],
+    "stops": [
+     [
+      50.0758588,
+      14.4191528,
+      -0.3297,
+      -0.9441
+     ],
+     [
+      50.0759863,
+      14.4192426,
+      0.2312,
+      -0.9729
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234); note: again stop line must be before signal and before crossing the other tracks, heads at pole arms",
+    "poles": [
+     [
+      50.0760782,
+      14.4191715
+     ],
+     [
+      50.0758344,
+      14.4191018
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.07779-14.50903",
+    "near": [
+     50.0777895,
+     14.509027
+    ],
+    "toward": [
+     0.9951,
+     0.0987
+    ],
+    "nodes": [
+     245572865,
+     1425424170,
+     1425424191,
+     8549664457
+    ],
+    "heads": [
+     "8549664457@2150+",
+     "1425424170@2149+"
+    ],
+    "stops": [
+     [
+      50.0778188,
+      14.5095954,
+      0.9985,
+      -0.055
+     ],
+     [
+      50.0778233,
+      14.5092439,
+      0.9682,
+      0.2502
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.0777752,
+      14.5091073
+     ],
+     [
+      50.0777993,
+      14.5096719
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.07788-14.46113",
+    "near": [
+     50.0778776,
+     14.4611298
+    ],
+    "toward": [
+     -0.9867,
+     0.1624
+    ],
+    "nodes": [
+     1826281373,
+     4415534262,
+     12200022794
+    ],
+    "heads": [
+     "12200022794@1555-",
+     "12200022794@1572-"
+    ],
+    "stops": [
+     [
+      50.0778829,
+      14.4611417,
+      -0.9651,
+      0.2617
+     ],
+     [
+      50.0778724,
+      14.4611178,
+      -0.9981,
+      0.0614
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.0779073,
+      14.4612598
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.07795-14.46770",
+    "near": [
+     50.0779508,
+     14.467698
+    ],
+    "toward": [
+     0.2871,
+     0.9579
+    ],
+    "nodes": [
+     573385327
+    ],
+    "heads": [
+     "573385327@1686-",
+     "573385327@1673+"
+    ],
+    "stops": [
+     [
+      50.077969,
+      14.467703,
+      0.2328,
+      0.9725
+     ],
+     [
+      50.0779326,
+      14.4676929,
+      0.3404,
+      0.9403
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.0780379,
+      14.4677704
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.07845-14.46068",
+    "near": [
+     50.0784478,
+     14.460682
+    ],
+    "toward": [
+     0.0541,
+     -0.9985
+    ],
+    "nodes": [
+     1826281342,
+     1826281373,
+     4415534262,
+     12200022793,
+     12200022794
+    ],
+    "heads": [
+     "4415534262@1552+",
+     "4415534262@1553+"
+    ],
+    "stops": [
+     [
+      50.0780641,
+      14.4608019,
+      0.0531,
+      -0.9986
+     ],
+     [
+      50.0780641,
+      14.4608003,
+      0.055,
+      -0.9985
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "asDrawn": true
+   },
+   {
+    "id": "approach-50.08521-14.37969",
+    "near": [
+     50.0852077,
+     14.379686
+    ],
+    "toward": [
+     -0.9689,
+     -0.2474
+    ],
+    "nodes": [
+     360673920,
+     663676363,
+     7360519991,
+     7360519992
+    ],
+    "heads": [
+     "7360519991@251-",
+     "663676363@303-"
+    ],
+    "stops": [
+     [
+      50.0851497,
+      14.3793092,
+      -0.9953,
+      -0.0973
+     ],
+     [
+      50.0851551,
+      14.3794857,
+      -0.92,
+      -0.3919
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234); note: head stop line should stay in front of the signal head and before going into another track's profile clearance",
+    "asDrawn": true
+   },
+   {
+    "id": "approach-50.08749-14.43252",
+    "near": [
+     50.0874867,
+     14.4325153
+    ],
+    "toward": [
+     -0.3792,
+     -0.9253
+    ],
+    "nodes": [
+     12942593805,
+     12942593806,
+     12942593810
+    ],
+    "heads": [
+     "12942593805@1148-",
+     "12942593806@1148-"
+    ],
+    "stops": [
+     [
+      50.0876597,
+      14.4325391,
+      -0.1027,
+      -0.9947
+     ],
+     [
+      50.0873136,
+      14.4324915,
+      -0.6248,
+      -0.7807
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.0874043,
+      14.4325104
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.08992-14.46815",
+    "near": [
+     50.0899244,
+     14.4681519
+    ],
+    "toward": [
+     -0.184,
+     0.9829
+    ],
+    "nodes": [
+     1826208723
+    ],
+    "heads": [
+     "1826208723@1711-",
+     "1826208723@1714-"
+    ],
+    "stops": [
+     [
+      50.0899242,
+      14.4681511,
+      -0.184,
+      0.9829
+     ],
+     [
+      50.0899245,
+      14.4681528,
+      -0.184,
+      0.9829
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234); note: just one head for both",
+    "asDrawn": true,
+    "oneHead": true,
+    "hand": "as drawn, one head for both tracks, by the note"
+   },
+   {
+    "id": "approach-50.09053-14.46900",
+    "near": [
+     50.0905321,
+     14.4690026
+    ],
+    "toward": [
+     -0.9904,
+     -0.1379
+    ],
+    "nodes": [
+     1300228483,
+     1826208727,
+     1826208730
+    ],
+    "heads": [
+     "1826208727@1715-",
+     "1826208727@1718-"
+    ],
+    "stops": [
+     [
+      50.090425,
+      14.4684082,
+      -0.9901,
+      -0.1401
+     ],
+     [
+      50.0904236,
+      14.4684061,
+      -0.9907,
+      -0.1357
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "asDrawn": true
+   },
+   {
+    "id": "approach-50.09072-14.46788",
+    "near": [
+     50.0907178,
+     14.4678838
+    ],
+    "toward": [
+     0.0396,
+     -0.9992
+    ],
+    "nodes": [
+     1826208730
+    ],
+    "heads": [
+     "1826208730@1701-",
+     "1826208730@1705+"
+    ],
+    "stops": [
+     [
+      50.0905286,
+      14.467859,
+      0.1539,
+      -0.9881
+     ],
+     [
+      50.090515,
+      14.4678156,
+      -0.0753,
+      -0.9972
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.0907045,
+      14.4678304
+     ],
+     [
+      50.0904535,
+      14.4677848
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.09251-14.48626",
+    "near": [
+     50.0925113,
+     14.4862566
+    ],
+    "toward": [
+     0.991,
+     -0.1339
+    ],
+    "nodes": [
+     8656749813,
+     8656749814,
+     13971219084,
+     13971219086
+    ],
+    "heads": [
+     "8656749813@1933+",
+     "13971219086@1933+"
+    ],
+    "stops": [
+     [
+      50.0925119,
+      14.4858812,
+      0.9935,
+      -0.1135
+     ],
+     [
+      50.0925108,
+      14.4866321,
+      0.988,
+      -0.1544
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.0924863,
+      14.485907
+     ],
+     [
+      50.0924831,
+      14.4868903
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.09291-14.33103",
+    "near": [
+     50.0929089,
+     14.3310343
+    ],
+    "toward": [
+     0.1002,
+     -0.995
+    ],
+    "nodes": [
+     5307334178
+    ],
+    "heads": [
+     "5307334178@80+",
+     "5307334178@108-"
+    ],
+    "stops": [
+     [
+      50.0929076,
+      14.3310278,
+      0.2425,
+      -0.9701
+     ],
+     [
+      50.0929103,
+      14.3310409,
+      -0.0442,
+      -0.999
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234); note: merging tracks, no head in this direction",
+    "none": true,
+    "hand": "no head this way, by the note"
+   },
+   {
+    "id": "approach-50.09336-14.41686",
+    "near": [
+     50.0933631,
+     14.4168601
+    ],
+    "toward": [
+     -0.2536,
+     0.9673
+    ],
+    "nodes": [
+     7594855075,
+     8397083427,
+     12287495449
+    ],
+    "heads": [
+     "12287495449@981+",
+     "12287495449@976-"
+    ],
+    "stops": [
+     [
+      50.0936049,
+      14.4167032,
+      -0.2471,
+      0.969
+     ],
+     [
+      50.0936873,
+      14.4166474,
+      -0.2601,
+      0.9656
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.0937565,
+      14.4166762
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.09510-14.39711",
+    "near": [
+     50.0950958,
+     14.3971083
+    ],
+    "toward": [
+     -0.9921,
+     -0.1253
+    ],
+    "nodes": [
+     963780613,
+     3750570060,
+     3896802919
+    ],
+    "heads": [
+     "3750570060@549-",
+     "3896802919@544-"
+    ],
+    "stops": [
+     [
+      50.0950873,
+      14.39716,
+      -0.9812,
+      -0.1932
+     ],
+     [
+      50.0951044,
+      14.3970565,
+      -0.9984,
+      -0.0568
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234); note: looks like common head for both tracks",
+    "poles": [
+     [
+      50.0950694,
+      14.3969548
+     ]
+    ],
+    "common": true,
+    "hand": "one head for both tracks side by side, by the note"
+   },
+   {
+    "id": "approach-50.09552-14.42704",
+    "near": [
+     50.0955175,
+     14.4270416
+    ],
+    "toward": [
+     -0.9903,
+     -0.1391
+    ],
+    "nodes": [
+     246516030,
+     4169136161,
+     8398007326,
+     8404974420,
+     8408461259
+    ],
+    "heads": [
+     "246516030@996-",
+     "4169136161@1006-"
+    ],
+    "stops": [
+     [
+      50.0955327,
+      14.4270353,
+      -0.9906,
+      -0.1366
+     ],
+     [
+      50.0955023,
+      14.427048,
+      -0.9899,
+      -0.1416
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.0955402,
+      14.4269403
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.09736-14.40770",
+    "near": [
+     50.0973635,
+     14.4076981
+    ],
+    "toward": [
+     -0.2628,
+     0.9649
+    ],
+    "nodes": [
+     2110440367,
+     5654378321,
+     12812342565
+    ],
+    "heads": [
+     "12812342565@705-",
+     "2110440367@701-"
+    ],
+    "stops": [
+     [
+      50.0972079,
+      14.4077993,
+      -0.2578,
+      0.9662
+     ],
+     [
+      50.097519,
+      14.407597,
+      -0.2677,
+      0.9635
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.0973652,
+      14.4077444
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.09765-14.40699",
+    "near": [
+     50.0976517,
+     14.4069905
+    ],
+    "toward": [
+     1.0,
+     -0.0046
+    ],
+    "nodes": [
+     1276794525,
+     1642069480,
+     2110440367,
+     5654378323,
+     5654378324
+    ],
+    "heads": [
+     "1642069480@677+",
+     "1642069480@678+"
+    ],
+    "stops": [
+     [
+      50.0976674,
+      14.4069873,
+      1.0,
+      -0.0053
+     ],
+     [
+      50.097636,
+      14.4069937,
+      1.0,
+      -0.0039
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.0976286,
+      14.407155
+     ],
+     [
+      50.0976755,
+      14.4073146
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.09769-14.41039",
+    "near": [
+     50.0976885,
+     14.4103937
+    ],
+    "toward": [
+     0.0551,
+     0.9985
+    ],
+    "nodes": [
+     3750459192
+    ],
+    "heads": [
+     "3750459192@827+",
+     "3750459192@872+"
+    ],
+    "stops": [
+     [
+      50.0976884,
+      14.4104032,
+      -0.0257,
+      0.9997
+     ],
+     [
+      50.0976886,
+      14.4103842,
+      0.1356,
+      0.9908
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "asDrawn": true
+   },
+   {
+    "id": "approach-50.09807-14.41033",
+    "near": [
+     50.0980672,
+     14.4103269
+    ],
+    "toward": [
+     -0.9966,
+     -0.0826
+    ],
+    "nodes": [
+     2110450762,
+     2110450764,
+     8391101939
+    ],
+    "heads": [
+     "8391101939@876-",
+     "2110450762@863-"
+    ],
+    "stops": [
+     [
+      50.0981151,
+      14.4106585,
+      -0.9967,
+      -0.0809
+     ],
+     [
+      50.0980192,
+      14.4099953,
+      -0.9964,
+      -0.0843
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234); note: no need for second head",
+    "poles": [
+     [
+      50.0981317,
+      14.4105951
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.10166-14.47387",
+    "near": [
+     50.1016645,
+     14.4738655
+    ],
+    "toward": [
+     -0.8242,
+     -0.5663
+    ],
+    "nodes": [
+     382426677,
+     8699401592
+    ],
+    "heads": [
+     "8699401592@1899-",
+     "382426677@1850-"
+    ],
+    "stops": [
+     [
+      50.1017622,
+      14.4741092,
+      -0.9427,
+      -0.3337
+     ],
+     [
+      50.1015667,
+      14.4736219,
+      -0.6496,
+      -0.7603
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.1017589,
+      14.4740088
+     ],
+     [
+      50.1016555,
+      14.4736959
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.10173-14.47350",
+    "near": [
+     50.1017297,
+     14.4735003
+    ],
+    "toward": [
+     -0.2809,
+     -0.9597
+    ],
+    "nodes": [
+     382426677
+    ],
+    "heads": [
+     "382426677@1795-",
+     "382426677@1827-"
+    ],
+    "stops": [
+     [
+      50.1017131,
+      14.4734967,
+      -0.299,
+      -0.9543
+     ],
+     [
+      50.1014985,
+      14.4734536,
+      -0.2628,
+      -0.9648
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.1019169,
+      14.4734472
+     ],
+     [
+      50.1016831,
+      14.4734389
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.10200-14.50421",
+    "near": [
+     50.1020043,
+     14.5042125
+    ],
+    "toward": [
+     -0.9727,
+     -0.2322
+    ],
+    "nodes": [
+     1825970630,
+     1825970631,
+     1825970632,
+     1825970633
+    ],
+    "heads": [
+     "1825970632@2059-",
+     "1825970632@2153-"
+    ],
+    "stops": [
+     [
+      50.1019395,
+      14.503568,
+      -0.9998,
+      -0.0188
+     ],
+     [
+      50.1019592,
+      14.5040096,
+      -0.9005,
+      -0.4348
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234); note: main junction at pole arm, branch to the loop is not signalised",
+    "poles": [
+     [
+      50.1019641,
+      14.5034753
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.10325-14.45030",
+    "near": [
+     50.1032504,
+     14.4503003
+    ],
+    "toward": [
+     -0.9958,
+     0.0918
+    ],
+    "nodes": [
+     25681709,
+     11694145407,
+     11694145408,
+     11694145409
+    ],
+    "heads": [
+     "11694145409@1511-",
+     "11694145409@1512-"
+    ],
+    "stops": [
+     [
+      50.103234,
+      14.4503012,
+      -0.9975,
+      0.0708
+     ],
+     [
+      50.1032668,
+      14.4502993,
+      -0.9936,
+      0.1128
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.1032877,
+      14.450203
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.10667-14.47262",
+    "near": [
+     50.1066668,
+     14.4726152
+    ],
+    "toward": [
+     -0.0177,
+     0.9998
+    ],
+    "nodes": [
+     5270268744,
+     5270268745,
+     5270268746,
+     5270268747,
+     5270268748,
+     9457822161
+    ],
+    "heads": [
+     "5270268748@1648-",
+     "5270268744@1648-"
+    ],
+    "stops": [
+     [
+      50.1064271,
+      14.4726693,
+      -0.0008,
+      1.0
+     ],
+     [
+      50.1069066,
+      14.472561,
+      -0.0345,
+      0.9994
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.1064774,
+      14.4726942
+     ],
+     [
+      50.1068979,
+      14.47265
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.12163-14.44601",
+    "near": [
+     50.1216295,
+     14.4460073
+    ],
+    "toward": [
+     0.995,
+     0.0998
+    ],
+    "nodes": [
+     1167897878,
+     4169577054
+    ],
+    "heads": [
+     "1167897878@1481+",
+     "4169577054@1481+"
+    ],
+    "stops": [
+     [
+      50.121573,
+      14.4456427,
+      0.9891,
+      0.1475
+     ],
+     [
+      50.1216859,
+      14.4463719,
+      0.9987,
+      0.0518
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234); note: only one head, why should there be second?",
+    "poles": [
+     [
+      50.1215754,
+      14.4457625
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.12228-14.45569",
+    "near": [
+     50.1222778,
+     14.4556928
+    ],
+    "toward": [
+     -0.5363,
+     -0.844
+    ],
+    "nodes": [
+     5462054512
+    ],
+    "heads": [
+     "5462054512@1632-",
+     "5462054512@1642-"
+    ],
+    "stops": [
+     [
+      50.1219758,
+      14.4554769,
+      -0.5342,
+      -0.8453
+     ],
+     [
+      50.1219745,
+      14.4554779,
+      -0.5383,
+      -0.8427
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "poles": [
+     [
+      50.1219436,
+      14.4553653
+     ]
+    ]
+   },
+   {
+    "id": "approach-50.12616-14.45712",
+    "near": [
+     50.1261607,
+     14.4571156
+    ],
+    "toward": [
+     -0.3294,
+     -0.9442
+    ],
+    "nodes": [
+     1826081797,
+     1826081799
+    ],
+    "heads": [
+     "1826081797@1670-",
+     "1826081799@1680-"
+    ],
+    "stops": [
+     [
+      50.1255799,
+      14.4571609,
+      -0.5021,
+      -0.8648
+     ],
+     [
+      50.1258234,
+      14.4572389,
+      -0.1448,
+      -0.9895
+     ]
+    ],
+    "source": "the maintainer's answer, reports/review/tram-approaches.json (2026-12-12, #1234)",
+    "asDrawn": true
    }
   ]
  }

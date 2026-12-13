@@ -721,22 +721,31 @@ export class Game {
   // and run beside the build's: every place where they differ by more than 1 m is logged (switchDiffs).
   _initSwitches() {
     // contacts of closely following switches keep their order and at least 4 m between them
-    const contacts = [];
     const list = this.track.switches;
-    list.forEach((d, k) => {
-      let c = this._contactPos(d.s);
-      const prev = contacts[k - 1];
-      if (k > 0 && c < prev + 4 && d.s - list[k - 1].s < 40) c = Math.min(prev + 4, d.s - PANTO_FROM_FRONT - 1);
-      contacts.push(c);
-    });
+    const place = (sigs) => {
+      const out = [];
+      list.forEach((d, k) => {
+        let c = this._contactPos(d.s, sigs);
+        const prev = out[k - 1];
+        if (k > 0 && c < prev + 4 && d.s - list[k - 1].s < 40) c = Math.min(prev + 4, d.s - PANTO_FROM_FRONT - 1);
+        out.push(c);
+      });
+      return out;
+    };
+    const contacts = place(this.signals);
     const city = this.data.citySwitches;
+    // (the rule beside the build's reads the signals the build knows: a line signal the city has none of (src/cityLists.js
+    // `lineOnly`) is no standing zone of the city's. Line 9's at Kotlářka, s 23459, the city's zebra head on line 7's leg
+    // only since #1234 (the maintainer: no head for the straight track), moved the rule's contact 4.6 m before the build's)
+    const only = new Set((this.data.cityLists?.signals.lineOnly || []).map((x) => x.i));
+    const ruled = city && only.size ? place(this.signals.filter((g) => !only.has(g.i))) : contacts;
     const built = list.map((d) => (city ? city.find((b) => Math.abs(b.s - d.s) < 1) ?? null : null));
     this.switchDiffs = [];
     if (city) {
       list.forEach((d, k) => {
         const b = built[k], own = this._speedSwitchAt(d.s);
         if (!b) { this.switchDiffs.push(`s ${d.s.toFixed(0)}: no switch of the city's`); return; }
-        if (b.contact !== null && Math.abs(b.contact - contacts[k]) > 1) this.switchDiffs.push(`s ${d.s.toFixed(0)}: contact ${b.contact.toFixed(1)} (build), ${contacts[k].toFixed(1)} (rule)`);
+        if (b.contact !== null && Math.abs(b.contact - ruled[k]) > 1) this.switchDiffs.push(`s ${d.s.toFixed(0)}: contact ${b.contact.toFixed(1)} (build), ${ruled[k].toFixed(1)} (rule)`);
         if ((b.speed?.number ?? null) !== (own?.number ?? null)) this.switchDiffs.push(`s ${d.s.toFixed(0)}: speed switch ${b.speed?.number ?? 'none'} (build), ${own?.number ?? 'none'} (rule)`);
         const [rt] = junctionTurns(this.route, [{ s: d.s }]), bt = b.turn ?? null;
         if ((bt === null) !== (rt === undefined) || (bt && (bt.side !== rt.side || bt.to === null || Math.abs(bt.to - rt.s1) > 2))) {   // (the rule's end is found in steps of 2 m: src/indicators.js)
@@ -790,13 +799,13 @@ export class Game {
 
   // Overhead contact position: ~22 m before the switch, but never where a tram stands with
   // its pantograph at a stop or a signal (it could not pass under it coasting from rest);
-  // there it is moved back before the standing area, as on the real network.
-  _contactPos(sSwitch) {
+  // there it is moved back before the standing area, as on the real network. `sigs`: the signals whose stop lines count.
+  _contactPos(sSwitch, sigs = this.signals) {
     const P = PANTO_FROM_FRONT, zones = [];
     // (the line's stops, and on the city's lists every stop point the route passes, served or not: the contact hangs
     // in the wire for every tram stopping there; tools/city_placement.py passed_points)
     for (const t of [...this.stops.map((st) => st.target), ...(this.data.cityStopPoints || [])]) zones.push([t - 20 - P - 3, t + 12 - P + 2]);
-    for (const g of this.signals) zones.push([g.s - 3 - 18 - P, g.s - P + 1]);
+    for (const g of sigs) zones.push([g.s - 3 - 18 - P, g.s - P + 1]);
     let c = sSwitch - 22;
     for (let k = 0; k < 3; k++) {
       const z = zones.find(([a, b]) => c > a && c < b);
