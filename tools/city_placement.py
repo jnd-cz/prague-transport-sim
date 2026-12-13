@@ -598,13 +598,15 @@ def vienna_of(w, srv, target, P):
     return pl.vienna(w.R, srv, target - 31, target - 1)
 
 
-def place_walk(w, hits, ins, tree, stops, places, plats, flags, approaches=(), passes=None, net=None, cleared=None):
+def place_walk(w, hits, ins, tree, stops, places, plats, flags, approaches=(), passes=None, net=None, cleared=None,
+               gone=None):
     """The signals and stops along the walk by the line's rules: (signals, stops, targets, conflicts, raw signals);
     `approaches` the maintainer's heads of an approach (approach_heads) in place of OSM's there. `cleared` gathers
-    (trips, m moved back or None where none is clear) of the stop lines clear_signals moves."""
+    (trips, m moved back or None where none is clear) of the stop lines clear_signals moves, `gone` the OSM signals the
+    answers drop (placed_approaches)."""
     st = walk_stops(w, stops, places, plats, flags)
     sig, cross, keep = walk_points(w, ins["points"], tree)
-    sig, keep, spans = placed_approaches(w, sig, keep, approaches, passes, net)
+    sig, keep, spans = placed_approaches(w, sig, keep, approaches, passes, net, gone)
     targets = pl.stop_points(st, w.R.length)
     C = walk_conflicts(w, hits, ins["roads"], cross, ins["tram"], st)
     raw = own_heads(pl.raw_signals(sig, w.R.length, keep), sig, w.R.length)
@@ -1162,7 +1164,7 @@ def s_at(w, x, y, hx, hy, reach=1.0):
     return s if wx * hx + wy * hy > 0.7 else None
 
 
-def placed_approaches(w, sig, keep, approaches, passes, net=None):
+def placed_approaches(w, sig, keep, approaches, passes, net=None, gone=None):
     """The walk's OSM signals with the maintainer's heads of an approach in place of theirs (approach_heads): on a walk
     that passes one of the heads the card showed or one clicked, the answer's OSM signals are dropped, and every other
     from PLACED_SPAN m before the first of those to PLACED_SPAN m past the last (a node stands for other approaches'
@@ -1173,7 +1175,8 @@ def placed_approaches(w, sig, keep, approaches, passes, net=None):
     stop or go for just that direction"). An answer with no head (`none`) drops them and places none; one whose head stands
     for its tracks side by side (`common`) places it on a walk that passes none clicked, abreast of its stop line.
     Each stop line is then the latest clear of the other tracks (clear_stop, with the walk's `net`). (sig, keep, the
-    answered places [(lo, hi, the answer's id)] along the walk: answered_places)."""
+    answered places [(lo, hi, the answer's id)] along the walk: answered_places); `gone` gathers the OSM signals
+    dropped, (s, node, the answer's id): answered_signals."""
     if not approaches:
         return sig, keep, []
     spans, mine = [], None
@@ -1190,6 +1193,8 @@ def placed_approaches(w, sig, keep, approaches, passes, net=None):
         ss = [s for s, _ in got] + old
         lo, hi = min(ss) - PLACED_SPAN[0], max(ss) + PLACED_SPAN[1]
         spans.append((lo, hi, a["id"]))
+        if gone is not None:
+            gone += [(q[0], q[1], a["id"]) for q in sig if q[1] in a["nodes"] or lo <= q[0] <= hi]
         sig = [q for q in sig if q[1] not in a["nodes"] and not lo <= q[0] <= hi]
         if not got:
             continue
@@ -1303,6 +1308,34 @@ def answered_places(placed, spans):
         a = next((a for lo, hi, a in spans if lo <= d["s"] <= hi), None)
         if a is not None:
             d["drop"], d["rule"], d["approach"] = True, "answeredPlace", a
+            n += 1
+    return n
+
+
+def answered_signals(w, gone, st):
+    """The OSM signals an answer dropped on the walk (placed_approaches `gone`) as dropped records at their own place,
+    `approach` the answer's id, [(key, record)]: a line's signal there takes the answer's head before it, with its car
+    lanes (src/cityLists.js, which pairs them last). The rules never saw them, so no record stood where the line's
+    did: line 17's at s 8085, 53 m past the answer's head, and line 22's at s 12490 kept their own cycle beside it
+    (test_line_junctions, #1234)."""
+    out = []
+    for s, node, a in gone:
+        key, rec = signal_record(w, {"s": s, "s0": s, "cross": s, "ids": [node], "rule": "answeredPlace", "drop": True,
+                                     "approach": a}, st)
+        if w.gives(key[0], key[1]):
+            out.append((key, rec))
+    return out
+
+
+def add_answered(signals, found):
+    """The records answered_signals gave, one a node, edge and way (the first walk's), after the walks' merge: none
+    whose key a merged record has (its decision stands). How many."""
+    have, n = {head_key(r) for r in signals}, 0
+    for _, rec in found:
+        k = head_key(rec)
+        if k not in have:
+            have.add(k)
+            signals.append(rec)
             n += 1
     return n
 
@@ -1813,13 +1846,14 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
     places = stop_places(net, stops, points, walks[:n_routes], run)
     tree = shapely.STRtree(shapely.points([(p["x"], p["y"]) for p in ins["points"]])) if ins["points"] else None
     srv = survey(srv_areas, [net.at(p["edge"], p["m"]) for p in places if p])
-    found, stop_found, extra_out, sw_found, cleared = {}, {}, [], {}, []
+    found, stop_found, extra_out, sw_found, cleared, gone_found = {}, {}, [], {}, [], []
     passes, sp = passes_of(g), d.get("speedSwitches") or []
     import geo
     apps = approach_heads(d.get("headPlaces") or (), net, geo.Frame().xy, run, passes)
     for wi, w in enumerate(walks + extra):
+        gone = []
         placed, st, targets, C, raw, cross = place_walk(w, hits, ins, tree, stops, places, plats, flags, apps, passes, net,
-                                                        cleared)
+                                                        cleared, gone)
         recs, more = [], signal_ways(w, net, placed, run)
         for i, sd in enumerate(placed):
             key, rec = signal_record(w, sd, st, more[i])
@@ -1830,6 +1864,7 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
                               "raw": raw, "cross": cross})
             continue
         found[wi] = recs
+        gone_found += answered_signals(w, gone, st)
         sw_found[wi] = (targets, placed)
         for s, t in zip(st, targets):
             pe = places[s["k"]]
@@ -1853,6 +1888,8 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
         + (", ".join(f"{a['id']} {a['stuck']}" for a in apps if a["stuck"]) or "-"))
     signals, n1 = one_head(signals, g, net)
     log(f"one head an approach: {dict(n1)}")
+    log(f"OSM signals the answers drop, kept as dropped records for the line's signals there (answered_signals): "
+        f"{add_answered(signals, gone_found)} of {len(gone_found)} on the walks")
     out_stops, T, n_behind = [], track_paths.Tracks(g, run), 0
     for sid, (_, wi, s, t) in sorted(stop_found.items()):
         w, pe = walks[wi], places[s["k"]]

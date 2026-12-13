@@ -7,9 +7,10 @@
 - every line signal is the city's (its stop line within MATCH m, or one junction's placed apart within JUNCTION m)
   or listed as the line's alone, and keeps its index, to which the network binds the car lanes
   (data/lineN.network.json `lights`); each the city moved over MATCH m or gave another rule is listed as moved;
-- no line signal is left beside a city signal within JUNCTION m, nothing between: the tram would meet one junction's
-  signal twice, each on its own cycle;
-- one the city drops for the maintainer's answer on its approach takes that answer's head, earlier along, live;
+- no line signal is left beside a city signal in use within JUNCTION m, nothing between: the tram would meet one
+  junction's signal twice, each on its own cycle;
+- one left where the city drops a signal for the maintainer's answer on its approach takes that answer's head, within
+  ANSWERED m, live;
 - every signal the network binds is there and not dropped; the city's alone come after the line's;
 - every line stop but a terminus (where the route's pieces may stop short of it) is the city's, its platform's ends
   round its stop point; every signal's head is a stop.
@@ -33,7 +34,7 @@ PLACEMENT = os.path.join(ROOT, "data", "city.placement.json")
 RUN = """async (line) => {
   const { TrackGraph } = await import('/src/trackGraph.js');
   const { RouteFile, lineRoutes } = await import('/src/routeFile.js');
-  const { applyCityLists, MATCH, JUNCTION } = await import('/src/cityLists.js');
+  const { applyCityLists, MATCH, JUNCTION, ANSWERED } = await import('/src/cityLists.js');
   const get = async (f) => (await fetch(f)).json();
   const graph = window.__graph ||= new TrackGraph(await get('/data/city.graph.json'));
   const routes = window.__routes ||= await get('/data/city.routes.json');
@@ -46,7 +47,7 @@ RUN = """async (line) => {
   const before = JSON.parse(JSON.stringify({ signals: data.signals, stops: data.stops }));
   const out = applyCityLists(data, pl);
   const net = await get(`/data/line${line}.network.json`);
-  return { MATCH, JUNCTION, before, out, signals: data.signals, stops: data.stops, bound: [...new Set(net.lights.map((L) => L.sig))] };
+  return { MATCH, JUNCTION, ANSWERED, before, out, signals: data.signals, stops: data.stops, bound: [...new Set(net.lights.map((L) => L.sig))] };
 }"""
 
 
@@ -103,14 +104,16 @@ def check(line, g):
     for i, (a, b) in enumerate(zip(old, new)):
         if (abs(a["s"] - b["s"]) > m or a.get("rule") != b.get("rule")) and i not in moved:
             fails.append(f"line {line} signal {i}: s {a['s']:.1f} {a.get('rule')} became s {b['s']:.1f} {b.get('rule')}, not listed")
-        # (one the city drops for an answer on its approach takes the answer's head, earlier along: #1234)
-        if i in answered and (b.get("drop") or b["s"] > a["s"] + m):
+        # (one left by an answer's dropped signals takes the answer's head: #1234)
+        if i in answered and (b.get("drop") or b.get("rule") != "placedHead" or abs(b["s"] - a["s"]) > g["ANSWERED"]):
             fails.append(f"line {line} signal {i}: s {a['s']:.1f} answered by s {b['s']:.1f}, {b.get('rule')}, drop {b.get('drop')}")
         elif abs(a["s"] - b["s"]) > g["JUNCTION"] and i not in answered:
             fails.append(f"line {line} signal {i}: s {a['s']:.1f} moved to {b['s']:.1f}")
     ss = sorted(x["s"] for x in new)
     for x in o["signals"]["lineOnly"]:
         for c in o["signals"]["cityOnly"]:
+            if new[c["i"]].get("drop"):    # (none the tram meets: an answer's dropped OSM signal by one no head took)
+                continue
             if abs(x["s"] - c["s"]) <= g["JUNCTION"] and not any(min(x["s"], c["s"]) + 0.5 < s < max(x["s"], c["s"]) - 0.5 for s in ss):
                 fails.append(f"line {line}: the line's signal at s {x['s']} beside the city's at {c['s']}")
     if any(x["i"] < len(old) for x in o["signals"]["cityOnly"]):

@@ -356,6 +356,18 @@ class OneHead(unittest.TestCase):
         self.assertEqual([d.get("rule") for d in placed], ["answeredPlace", None, None])
         self.assertEqual([d.get("approach") for d in placed], ["approach-x", None, None])    # (a line's signal there
         #                                                          takes the answer's head: src/cityLists.js)
+        # (the OSM signals it drops are kept, dropped at their place: answered_signals; one a node, edge and way, none
+        # whose key the merged records have)
+        gone = []
+        cp.placed_approaches(straight, [(495.0, 99, None), (60.0, 7, None)], set(), [a], passes, gone=gone)
+        self.assertEqual(gone, [(495.0, 99, "approach-x")])
+        (key, rec), = cp.answered_signals(straight, gone, [])
+        self.assertEqual((rec["id"], rec["at"], rec["rule"], rec["drop"], rec["approach"]),
+                         ("osm:node/99", [0, 495.0], "answeredPlace", True, "approach-x"))
+        signals = [{"id": "osm:node/99", "at": [0, 484.5], "dir": 1}]
+        far = dict(rec, at=[1, 5.0])
+        self.assertEqual(cp.add_answered(signals, [(key, rec), (key, far), (key, far)]), 1)
+        self.assertEqual([r["at"] for r in signals], [[0, 484.5], [1, 5.0]])
 
     def test_a_head_by_the_fork_stops_trams_before_it_on_every_branch(self):
         # (Ohrada from Krejcárek: the head 2 m past the fork, beside the straight leg; its stop line 3.5 m before the
