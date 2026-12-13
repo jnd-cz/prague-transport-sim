@@ -78,11 +78,18 @@ CLEAR = 15.0     # m: a waiting tram's front at least this far before the switch
 # A waiting tram's front stands where two T3s pass clear, its track and every other one's (#1272: Sídliště Ďáblice's
 # fronts 15 m before their switch stood 2.13-2.21 m from the next track and held the trams on it; 39 of 86 under 2.3 m,
 # the page's src/cityTrams.js FOUL), and its room begins where it is so clear of the one it left. Clear is each T3's
-# half width (1.25 m and 0.25 m: src/tram.js tramClearance) and what its body sweeps on its curve toward the other
-# track: its ends swing out SWING / R on the curve's outside, its middle between the bogies bulges INNER / R on the
-# inside (the user, #1272: on a smaller radius it needs more room; a railway's switch shows the spot, its námezník,
-# a tram network seldom does). On straight track PART m between the centre lines.
-HALF = 1.5                         # m: half a T3 (2.5 m) and 0.25 m clear
+# half width (1.25 m) and what its body sweeps on its curve toward the other track: its ends swing out SWING / R on
+# the curve's outside, its middle between the bogies bulges INNER / R on the inside (the user, #1272: on a smaller
+# radius it needs more room; a railway's switch shows the spot, its námezník, a tram network seldom does), and
+# BETWEEN m between the two. On straight track PART m between the centre lines.
+# BETWEEN is calibrated on the loops (the user, #1272: every loop is built for trams side by side): where the 60 side-
+# by-side resting tracks run parallel, their spacing (the graph's, within 0.2 m of the surveyed DTMP tram axes) less
+# two bodies and their sweeps leaves 0.13 m at the least (Radošovická, 3.73 m apart on a 21 m curve), 0.32 m at Starý
+# Hloubětín, 0.37 m at Kubánské náměstí, 1.33 m the median; 0.5 m on straight track 3.0 m apart. 0.25 m a side (the
+# clearance to a fixed obstacle, src/tram.js tramClearance) left those two loops' inner tracks no point to stand at.
+# (The body's ends are taken square: a T3's are rounded, so two trams have somewhat more than BETWEEN.)
+BETWEEN = 0.1                      # m between two trams' swept outlines
+HALF = 1.25 + BETWEEN / 2          # m: half a T3 (2.5 m) and half the room between two
 SWING = (7.0 ** 2 - 3.2 ** 2) / 2  # m²: a 14 m body on bogies 6.4 m apart: its ends out by SWING / R (src/tram.js)
 INNER = 6.4 ** 2 / 8               # m²: its middle in by the bogies' chord's sagitta, INNER / R
 R_LEAST = 15.0                     # m: the least radius counted (src/tram.js tramClearance)
@@ -484,9 +491,9 @@ UNPARTED = []   # (the stretches' ends parting found no swept clearance on: [(it
 
 def parting(lines, stretch, at_end, step=0.5):
     """m from the stretch's end (at_end) or start to where two T3s pass clear (clear_of) between it and every other
-    track (the lines not in it, within PART_LOOK m of that end). Where they never do so near (a tight loop's two tracks
-    side by side closer than they sweep, by the graph: Starý Hloubětín's and Radošovická's inner ones), where the centre
-    lines are PART apart, listed in UNPARTED; PART_LOOK where not even that"""
+    track (the lines not in it, within PART_LOOK m of that end). Where they never do so near (two tracks side by side
+    closer than they sweep: none on the graph of 2026-12-13), where the centre lines are PART apart, listed in UNPARTED;
+    PART_LOOK where not even that"""
     from shapely.geometry import Point
     line, own = stretch_line(lines, stretch), {e for e, _ in stretch}
     L = line.length
