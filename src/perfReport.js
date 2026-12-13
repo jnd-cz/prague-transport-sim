@@ -100,6 +100,8 @@ export class PerfReport {
   // Record 30 s: back to the ride (the menu closed, the game going on) and every driving frame recorded from here
   record() {
     if (this.trace) return;
+    this.canRecord = false;
+    for (const b of this.traceBtns) b.hidden = true;
     this.trace = new Trace(TRACE_MS);
     this.log().trace = this.trace;
     this.left = null;

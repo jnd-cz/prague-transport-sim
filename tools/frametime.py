@@ -160,7 +160,7 @@ def main():
         print(f"fill cost, {model}, field {fov}: {cost} ms of {what} time per megapixel (pixel ratio {lo:g} to {hi:g})")
     for r in rows:
         if args.page_timer:
-            print(f"{r['model']}: frame mean {r.get('frameMean')} ms, {r.get('logged')} frames logged")
+            print(f"{r['model']}: frame mean {r.get('frameMean')} ms, own time mean {r.get('ownMean')} ms (median {r.get('ownMedian')}), {r.get('logged')} frames logged")
         if r["errors"]:
             print(f"{r['model']}: page errors {r['errors']}")
 
