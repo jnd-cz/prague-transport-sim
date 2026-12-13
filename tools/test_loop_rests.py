@@ -3,6 +3,7 @@
 
     python -P -E tools/test_loop_rests.py      (the city's part needs data/ and raw/)
 """
+import math
 import os
 import sys
 import unittest
@@ -26,6 +27,22 @@ class Rooms(unittest.TestCase):
         front, room = LR.track_room([120.0], 0, -1, None, 0.0)   # (run the other way: the far end is its node a)
         self.assertAlmostEqual(front, LR.CLEAR)
         self.assertAlmostEqual(room, 120.0 - 2 * LR.CLEAR)
+
+    def test_a_track_stands_its_trams_where_it_has_parted_from_the_others(self):
+        # (a switch's leg parting later than CLEAR: the front and the room's start that far from its switches)
+        front, room = LR.track_room([120.0], 0, 1, None, 80.0, out=22.0, into=18.0)
+        self.assertAlmostEqual(front, 120.0 - 22.0)
+        self.assertAlmostEqual(room, 200.0 - 22.0 - 18.0)
+        front, room = LR.track_room([120.0], 0, 1, None, 80.0, out=9.0)   # (parted sooner: CLEAR still)
+        self.assertAlmostEqual(front, 120.0 - LR.CLEAR)
+
+    def test_parting_is_where_the_centre_lines_are_part_apart(self):
+        from shapely.geometry import LineString
+        # (a track run toward its switch at (0, 0), another leaving that switch at 1 in 10: 3 m apart 30.15 m back)
+        lines = [LineString([(100.0, 0.0), (0.0, 0.0)]), LineString([(0.0, 0.0), (100.0, 10.0)]), LineString([(0.0, 0.0), (-50.0, 0.0)])]
+        x = LR.parting(lines, [(0, 1)], True, step=0.05)
+        self.assertAlmostEqual(x, LR.PART / math.sin(math.atan(0.1)), delta=0.06)
+        self.assertEqual(LR.parting(lines, [(0, 1)], False), 0.0)   # (its other end: nothing near)
 
     def test_the_first_stop_on_the_track_is_its_front(self):
         front, room = LR.track_room([120.0], 0, 1, 70.0, 0.0)
