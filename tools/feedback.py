@@ -506,13 +506,15 @@ def perf_table(got):
     CPU ms is the page's own time a frame (src/perf.js): against 1000 / fps it says what a smaller picture can gain.
     draw ms is a frame's draw waited for, and half / full the frames a second of a performance test's windows at half
     the resolution and of the full-resolution windows between them (src/perfTest.js, PT_WAIT and PT_WIN). A run that
-    names its frame's parts (src/perf.js FrameParts, #1225) gets a line under its row: parts(p)."""
+    names its frame's parts (src/perf.js FrameParts, #1225) gets a line under its row: parts(p). The city's page's
+    reference run (src/perfTest.js CityPerfTest) is the kind "city ref"."""
     rows = {}
     for _, n in got:
         p = n.get("perftest") if n.get("kind") == "perftest" else n.get("perf") if n.get("kind") == "perf" else None
         if p and p.get("frames"):
-            # (the reference run apart: line 17, the detailed model, the one result every machine has)
-            kind = "reference" if p.get("reference") else f"{n['kind']} {p.get('line', n.get('line', '?'))}"
+            # (the reference run apart: line 17, the detailed model, the one result every machine has; the city's page's
+            # reference run apart from the line game's, #1225)
+            kind = ("city ref" if p.get("city") else "reference") if p.get("reference") else f"{n['kind']} {p.get('line', n.get('line', '?'))}"
             gfx = p.get("gfx") or (n.get("machine") or {}).get("gfx") or ""
             rows.setdefault((machine(n), browser(n), kind, version(n), gfx), []).append(p)
     pct = lambda p, k: f"{p['over'][k]}%" if p.get("over", {}).get(k) is not None else "-"  # noqa: E731

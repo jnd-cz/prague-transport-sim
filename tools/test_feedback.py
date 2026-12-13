@@ -146,6 +146,12 @@ class NoteTest(unittest.TestCase):
                                            "other": {"ms": 0.4}}}
         rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": named})])
         self.assertEqual(rows[2], "    parts ms (p90): game 9.1 (12.4) · draw 6.2 (8) · other 0.4", "\n".join(rows))
+        # (the city's page's reference run is a row of its own beside the line game's)
+        city = {**ref(30, 20, 4), "line": "city", "city": True}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": city}),
+                                    ("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": ref(40, 2, 0)})])
+        self.assertRegex(rows[1], r"^Intel Arc A770\s+Firefox\s+city ref\s+alpha-7\s+1\s+30\s", "\n".join(rows))
+        self.assertRegex(rows[2], r"^Intel Arc A770\s+Firefox\s+reference\s+alpha-7\s+1\s+40\s", "\n".join(rows))
 
 
 def note(n, kind="driving", text="a bump", **more):

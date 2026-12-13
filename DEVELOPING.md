@@ -620,6 +620,12 @@ fixed minute (the line's middle stop, the trip nearest 8:00, dry, seed 1; the Re
 the browser has `EXT_disjoint_timer_query_webgl2`; it starts 10 s before the departure, not a shift's 40 s, and the
 minute is measured from the departure on, all driving. The Reference test is line 17 from Palackého náměstí (by name, not the middle stop) with
 the detailed model. `tools/test_perf.py --runs N` runs it N times here.
+The city's page (#1225 step 1b) logs its rides' driving frames the same way, and its menu's Performance test is the
+city's reference run (`src/perfTest.js` CityPerfTest): line 17's trip of the game's timetable's first day calling at
+Palackého náměstí nearest 8:00, begun there 20 s before it leaves, the autopilot driving with the detailed model and
+the timetable's trams, seed 1, the tiles streaming in round it; the same minute and stretches after it. The trip is the
+data's (a new timetable may pick another; the result names trip and day). `tools/test_city_perf.py` checks it;
+`--runs N` (headed, vsync off; `--cpu 4`, `--json`) runs it N times here and prints the spread, through `tools/heavy.py`.
 
 ### Where a frame's time goes
 
@@ -630,10 +636,13 @@ come from it; `tools/feedback.py --perf` shows each):
   `cpuDraw`), in a shift's summary and a test's result: its scripts from the frame's start to its end. An interval
   near it is the processor's and no smaller picture shortens it. The reference stretch here (Arc A770, 1280 x
   720, 2026-11-27): 6.2 ms in Chromium (steps 0.8, draws' calls 4.4), 10.6 ms in Playwright's Firefox (1.4, 7.2).
-- **The frame's named parts** (`parts`, #1225; the line game's frame so far, the city's page after #1202): the
+- **The frame's named parts** (`parts`, #1225; the line game's frame and the city's page's): the
   same time cut by what the frame loop did (the game's steps, the traffic's, the tiles' tick, the scene's matrices,
   the draw, the mirror …), each part's mean a frame, its 90th percentile and its longest, and `other`, what no
-  part holds. `feedback.py --perf` prints them under a run's row; `src/main.js` names the parts.
+  part holds. `feedback.py --perf` prints them under a run's row; `src/main.js` names the line game's parts,
+  `src/cityDrive.js` and `src/cityMain.js` the city's (`ride`, the steps' own work round `game`, `trams` and
+  `junctions`; `pose`, `trams pose`, `camera`, `cab`, `desk`, `sound`, `tiles`, `objects`, `matrices`, `draw`,
+  `mirror`), which `tools/cityframe.py`'s bench reads.
 - **A draw waited for** (`drawWaitMs`, a test's 3 s after its minute): each frame reads a pixel back, which
   returns once the GPU has drawn the frame; the time from the draw's first call to that. It holds the draws'
   calls, so it is the upper bound of the GPU's time, and follows it: in Chromium here the timer's 2.2, 5.5 and

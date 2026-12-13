@@ -100,8 +100,9 @@ def measure(cases, frames=100000, seconds=60, warm=120, cpus=(1,), params="", he
     return out
 
 
-PARTS = ["step ours", "step trams", "step junctions", "pose trams", "tiles", "tile objects", "landmarks", "matrices", "draw main",
-         "draw mirror", "mirror (its own)", "desk", "sound", "rest"]
+# (the page's own named parts of a frame, src/cityDrive.js and src/cityMain.js, #1225; `rest` the bench's: what none holds)
+PARTS = ["ride", "game", "trams", "junctions", "pose", "trams pose", "camera", "cab", "desk", "sound", "tiles", "objects", "matrices", "draw",
+         "mirror", "rest"]
 
 
 def table(rows):
