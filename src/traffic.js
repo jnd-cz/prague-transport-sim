@@ -579,7 +579,7 @@ export class Traffic {
         }
         return lane;
       };
-      this.cityLane[ln] = d === 0 ? [make(1), make(-1)] : [make(d)];
+      if (d === 0) { const f = make(1), b = make(-1); f.twin = b; b.twin = f; this.cityLane[ln] = [f, b]; } else this.cityLane[ln] = [make(d)];
     }
     // the paths, on the lanes they leave (lane.outs [{ to, i, list }], in the file's order: the connectors, then the joins)
     const pick = (ln, atB, entering) => {
@@ -611,6 +611,13 @@ export class Traffic {
       }
     }
     return (x, y) => cells.has(Math.floor(x / C) * 100003 + Math.floor(y / C));
+  }
+
+  // the car on a lane used both ways the other way (on lane.twin, or on a path onto it), other than c, or null (#1190)
+  _onTwin(lane, c) {
+    const t = lane.twin;
+    for (const o of this.cars) if (o !== c && o.active && o.kind === 'road' && (o.conn ? o.conn.to === t : o.lane === t)) return o;
+    return null;
   }
 
   // the city's path from lane a to lane b (its out { to, i, list }) as a connector's path, from p0 (a's end) to p1 (b's
@@ -881,6 +888,17 @@ export class Traffic {
       let best = null;
       for (const o of [...(g.carsOnTrack || []), ...(g.carsCrossing || [])]) { const d = o.s - ours.s; if (d > -1 && d < 30 && (!best || d < best.d)) best = { d, a: o.car }; }
       for (const t of this.ahead) { const d = t.s - t.length - ours.s; if (d > -1 && d < 30 && (!best || d < best.d)) best = { d, a: t }; }
+      // (and at a single track's red, for the oncoming tram on it or let onto it: a car facing our tram on the single
+      // track, on a lane along its rails, held that tram, which held the track, and our tram stood for good; with the wait
+      // named, the circles through a tram take the car off, line 22 s 8287, seed 1, #1190)
+      if (!best) {
+        for (const G of g.gauntlets || []) {
+          const d = G.sig.s - ours.s;
+          if (d < -1 || d > 30 || G.sig.state !== 'stop') continue;
+          const t = this.oncoming.find((o) => (o.s > G.b0 && o.s - o.length < G.b1) || (G.state === 'theirs' && o.s <= G.b0 && G.b0 - o.s < 150));
+          if (t) { best = { d, a: t }; break; }
+        }
+      }
       if (best) { ours.waitFor = best.a; ours.why = best.a.kind === 'road' ? 'car' : 'tram'; } else ours.why = g.pilot?.stopWhy ?? null;
     }
     const agents = [ours, ...this.cars.filter((c) => c.kind === 'road' && c.active), ...this.ahead, ...this.oncoming, ...(this.slots || []).filter(Boolean)];
@@ -1016,7 +1034,8 @@ export class Traffic {
           // (and at least 50 m from the focus itself, the tram's front: the ring's point picks an index cell, and a
           // cell can reach it; a car came in at 8 m/s 6 m before the track with the tram 4 m off, line 17 s 19919)
           const sp = lane.path.at(s), close = Math.hypot(sp.x - cx, sp.y - cy) < 50;
-          const c = redNear || close || cars.some((o) => o.active && o.path === lane.path && Math.abs(o.s - s) < 12) ? null : this._carSlot();
+          // (nor on a lane used both ways with a car on it the other way, #1190)
+          const c = redNear || close || cars.some((o) => o.active && o.path === lane.path && Math.abs(o.s - s) < 12) || (lane.twin && this._onTwin(lane, null)) ? null : this._carSlot();
           if (c) Object.assign(c, { id: undefined, active: true, kind: 'road', lane, road: r, dir: lane.dir, conn: null, next: undefined, next2: undefined, next2From: null, lightGo: null, lightHold: null, lead: null, path: lane.path, s, v: 7 + this.rand() * 6, vNow: null, coast: null, hitTram: false, z: undefined, seen: null, why: null, waitFor: null, stood: 0 });
         }
       }
@@ -1235,6 +1254,13 @@ export class Traffic {
           if ((exitFull || blocker) && c.toEnd > 1.5) {
             jStop = c.toEnd - 2; jFor = exitFull || blocker;
           }
+        }
+        // a lane used both ways (the city's, #1190: one lane between the kerbs of a narrow two-way street) is entered only
+        // while nobody is on it, or onto it, the other way: the cars keep its middle, and two meeting there stood nose in
+        // nose (passing each other on it is #1191's)
+        if (jStop === null && !c.conn && c.next?.twin && c.toEnd < look && c.toEnd > 1.5) {
+          const o = this._onTwin(c.next, c);
+          if (o) { jStop = c.toEnd - 2; jFor = o; c.jBlock = o.id; }
         }
         // slow down for curves and turns ahead (braking at 3 m/s2), across the junction too
         let vCurve = Infinity;
