@@ -9,7 +9,9 @@
 // at the route's first stop and its route is the timetable's pieces, the track past their end as the switches lie. The
 // tram asks each switch it faces within REQUEST m for the route's leg (a route request, src/trackPlace.js requestAhead),
 // so it takes the timetabled way through every junction. It leaves the route where the player throws a switch against
-// it (Tab), and at the route's end: from there it rides free as without one (`left` says where and why).
+// it (Tab), and at the route's end: from there it rides free as without one (`left` says where and why). Off it by a
+// switch, it is on the route again (`rejoin`, #1261) where its own way meets the route ahead of where it left and goes on
+// with it for REJOIN m, as the switches lie: the switch thrown back before the tram reached it, or a way round to it.
 //
 // A junction's corner is set as one (#1146, maintainer 2026-12-08): the radio sends left, straight or right, and the
 // junction's controller sets every switch of that corner for it. Here a corner is the next facing switch and the
@@ -36,6 +38,7 @@ export const REQUEST = 120;  // m ahead a tram on a route asks the switches it f
 // tracks add 19 pairs (Spojovací, Královka, Levského, Malovanka, Slivenec, Sídliště Barrandov, Sídliště Ďáblice ...)
 export const GROUP = 30;
 const STOP_MATCH = 60;       // m between a route's stop (its `s`) and the placement's stop of that id found along the ride
+const REJOIN = REQUEST;      // m the ride's way ahead lies along the timetable's route for the ride to follow it again
 
 // The timetable's route a ride follows (data/city.routes.json `routes`): `key` a shape's id (`shape`, as L22V5), or a
 // line's name (`route`, as 22) with its `direction` (0 or 1): of that line's shapes that way the one most trips run by.
@@ -158,7 +161,10 @@ export class FreeRide {
     const pieces = [...back.slice(0, -1), ...P.slice(0, -1), ...walk(g, q[0], q[1], q[2], AHEAD)];
     // (a run's record gives each stop its departure in the timetable and its trip, src/cityRun.js)
     const stops = rec.stops.map(([id, s, , dep = null, trip = null], n) => ({ id, s: s0 + s, name: names?.get(id) ?? id, n, dep, trip }));
-    this.line = { rec, s0, s1: s0 + rec.length, last, stops, from };
+    // (`at`: each record piece's start along the record)
+    let a = 0;
+    const starts = rec.edges.map((p) => { const x = a; a += Math.abs(p[3] - p[2]); return x; });
+    this.line = { rec, s0, s1: s0 + rec.length, last, stops, from, at: starts };
     this._make(pieces);
     const s = at !== null ? s0 + Math.max(0, Math.min(rec.length, at)) : (stops[from] ?? stops[0]).s;
     this.place = new TrackPlace(this.route, Math.max(length, s), length, true);
@@ -168,8 +174,58 @@ export class FreeRide {
   // on the timetable's route still
   get following() { return !!this.line && !this.left; }
 
-  _leave(why) {
-    if (this.following) this.left = { s: this.s, why };
+  // `at`: where the switch thrown against the route stands, ahead (the tram leaves the route there)
+  _leave(why, at = null) {
+    if (this.following) this.left = { s: this.s, why, at: at ?? this.s };
+  }
+
+  // the place on the graph `x` m along the timetable's route's record: { edge, dir, off }, or null past it
+  recPlace(x) {
+    const R = this.line.rec.edges, A = this.line.at;
+    for (let j = R.length - 1; j >= 0; j--) {
+      if (x < A[j] - 1e-6) continue;
+      const [edge, dir, a, b] = R[j], len = Math.abs(b - a);
+      return x - A[j] > len + 1e-6 ? null : { edge, dir, off: a + dir * (x - A[j]) };
+    }
+    return null;
+  }
+
+  // Back on the timetable's route left by a switch (#1261): where the tram's piece lies on one of the record's pieces
+  // ahead of where it left and the ride's way on from it lies along the record for REJOIN m (or to its end), the ride
+  // follows the route again from there: the pieces driven, this one to the record piece's end, the record's after it,
+  // the track past its end; the record's positions (s0, s1, the stops) moved to the ride's. True where it did.
+  rejoin() {
+    if (!this.line || !this.left || this.left.why === 'end') return false;
+    const P = this.route.pieces, i = this.place.i, p = P[i], off = this.place.off, L = this.line, R = L.rec.edges;
+    const key = `${this.made}:${i}`;
+    if (this.place.beyond || key === this._tried) return false;
+    this._tried = key;
+    const back = this.left.s - L.s0 - 1; // (no further back along the record than where it left)
+    for (let j = 0; j < R.length; j++) {
+      const [e, d, a, b] = R[j];
+      if (e !== p.edge || d !== p.dir || (off - a) * d < -0.5 || (b - off) * d < -0.5 || L.at[j] + Math.abs(off - a) < back) continue;
+      // (past the switch thrown, ahead still: its leg stands until the tram has passed it)
+      let ok = true, m = Math.abs(b - off), k = 1;
+      const need = Math.max(REJOIN, this.left.at - this.place.s + 20);
+      for (; ok && m < need && j + k < R.length; k++) {
+        const q = P[i + k], r = R[j + k];
+        if (!q) break;
+        ok = q.edge === r[0] && q.dir === r[1];
+        m += Math.abs(r[3] - r[2]);
+      }
+      if (!ok) continue;
+      const atRide = p.k ? p.s0 + (off - p.from) / p.k : p.s0, atRec = L.at[j] + Math.abs(off - a);
+      const s0 = atRide - atRec, tail = R.slice(j + 1).map((q) => q.slice(0, 4)), piece = (q) => [q.edge, q.dir, q.from, q.to];
+      const q = tail.length ? tail[tail.length - 1] : [p.edge, p.dir, p.from, b];
+      const pieces = [...P.slice(0, i).map(piece), ...(tail.length ? [[p.edge, p.dir, p.from, b], ...tail.slice(0, -1)] : []),
+        ...walk(this.graph, q[0], q[1], q[2], AHEAD)];
+      Object.assign(L, { s0, s1: s0 + L.rec.length, last: i + tail.length });
+      for (const st of L.stops) st.s = s0 + L.rec.stops[st.n][1];
+      this.left = null;
+      this._make(pieces);
+      return true;
+    }
+    return false;
   }
 
   // The route's stops ahead of s, each { id, name, target (where the front stops), request, n (its index in the route's
@@ -219,6 +275,8 @@ export class FreeRide {
   tend() {
     // (past a timetable's route's end the track as the switches lie now: a loop's trailed on the way may have turned one)
     if (this.following && this.place.s > this.line.s1) { this._leave('end'); this.remake(); }
+    // (off the route by a switch: on it again where the way meets it, #1261)
+    if (this.left && this.left.why !== 'end') this.rejoin();
     // (a switch another tram holds: on a timetable's route the tram waits for it, as at a signal; free, its way is
     // made again as the switch lies)
     // (no further than the tram ahead, `lead` m on: src/cityTrams.js, a queued tram's requests)
@@ -383,7 +441,7 @@ export class FreeRide {
       const P = this.route.pieces;
       for (const [w, leg] of steps) {
         const i = P.findIndex((p, j) => j >= n.piece && p.facing === w);
-        if (i >= 0 && i <= this.line.last && P[i].leg !== leg) { this._leave('thrown'); break; }
+        if (i >= 0 && i <= this.line.last && P[i].leg !== leg) { this._leave('thrown', P[i].s1); break; }
         if (i < 0) break;
       }
     }

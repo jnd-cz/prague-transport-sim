@@ -4,7 +4,8 @@
 // Both read a run's log and penalties as src/rideGame.js keeps them; the page (src/cityDrive.js) says what each button
 // does. The end screen holds the controls (src/input.js stops at it); Enter, Esc, P and the pad's Start press its first
 // button. The trip's card does not: the ride goes on under it, and the page takes it away as the tram moves off. It
-// stands at the top left, clear of the minimap.
+// stands at the top left, clear of the minimap. The same card offers the ways back to a run's route after a wrong switch
+// (`offer`); that one stays until a choice or the route reached again.
 // Every name is written as text.
 import { t } from './i18n.js';
 import { fmtDev } from './game.js';
@@ -69,6 +70,7 @@ export class RunEnd {
 #resultsCard .row { margin-top: 16px }`;
     document.head.appendChild(css);
     this.card = el('div', { id: 'tripCard', hidden: true });
+    this.kind = null; // (what the card shows: 'trip' or 'off')
     document.body.appendChild(this.card);
   }
 
@@ -106,7 +108,8 @@ export class RunEnd {
   // far), log, penalties (the trip's), buttons [{ label, on }] }
   trip(o) {
     const c = this.card;
-    if (!o) { c.hidden = true; c.replaceChildren(); return; }
+    if (!o) { c.hidden = true; c.replaceChildren(); this.kind = null; return; }
+    this.kind = 'trip';
     c.replaceChildren(el('h3', {}, o.title), el('div', { className: 'sub' }, o.sub || ''),
       el('div', { className: 'pts' }, t('res.points', { n: Math.round(o.score) })),
       el('div', {}, t('res.runSoFar', { n: Math.round(o.total) })));
@@ -117,5 +120,16 @@ export class RunEnd {
     c.hidden = false;
   }
 
-  get tripShown() { return !this.card.hidden; }
+  // The ways back to a run's route, on the card. `o`: { title, sub, note (or null), buttons [{ label, on }] (one a row) }
+  offer(o) {
+    const c = this.card;
+    this.kind = 'off';
+    c.replaceChildren(...[el('h3', {}, o.title), el('div', { className: 'sub' }, o.sub || ''), o.note ? el('div', { className: 'bad' }, o.note) : null,
+      ...o.buttons.map((b, i) => el('div', { className: 'row' }, el('button', { className: i === 0 ? 'primary' : '', textContent: b.label, onclick: b.on })))]
+      .filter(Boolean));
+    c.hidden = false;
+  }
+
+  get tripShown() { return !this.card.hidden && this.kind === 'trip'; }
+  get offShown() { return !this.card.hidden && this.kind === 'off'; }
 }
