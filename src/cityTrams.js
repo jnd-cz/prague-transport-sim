@@ -24,7 +24,12 @@
 //   that one stands or has a head at stop before it; one too near to stop keeps its way; else the trams go in one
 //   fixed order (ours before any), so no ring of them can wait for each other. Looked at every YIELD_EVERY s,
 //   WAY_LOOK m ahead of each. Before
-//   this rule a tram of line 20 and one of line 22 met head-on on Letenská and stood for good.
+//   this rule a tram of line 20 and one of line 22 met head-on on Letenská and stood for good. Among the timetable's
+//   trams (the user, #1272): one moving is waited for only within GIVE_NEAR m of a merge or a crossing (head on, as on
+//   a single track, as before: else both go in and meet); one standing, itself held up, only where its timetable has
+//   it due before the waiting one (the later of the two) and no longer than GIVE_UP s of its standing, then the
+//   waiting one goes. Before, line 37's trams at Spojovací gave way at the merge to a line 30
+//   tram stuck behind the second switch for 19 min, nothing near them.
 // - **A switch** another tram holds, as before.
 // **The second tram at a stop** (D 1/2 § 27.6, the maintainer on #1195's PR, 2026-12-10): one standing behind another
 // at a stop with its whole length on the platform (data/city.placement.json's ends, its rear no more than 3 m short
@@ -73,6 +78,9 @@ const FAR = 120;          // m: one further than this from the shared stretch do
 const YIELD_EVERY = 0.25; // s between those looks
 const JUMP = 5;           // m in one step past which a tram was put there, drawn where it is (src/between.js, #1267)
 const LEAD = 10;          // m of the last move's way a tram's route begins with beyond its length and GAP (#1272)
+const GIVE_NEAR = 50;     // m: a moving tram is given way to only this near the stretch both would take (the user, #1272)
+const GIVE_UP = 20;       // s: a standing one due first is given way to no longer than it has stood (the user, #1272)
+const MOVING = 0.3;       // m/s: a tram going at least this moves
 
 export class CityTrams {
   // `fleet`: src/cityRuns.js Fleet; `graph`: TrackGraph; `z(edge, off)`: the top of rail there; `world`: the scene's
@@ -224,6 +232,7 @@ export class CityTrams {
     const was = n.v;
     if (go > 0) n.place.advance(go);
     const moved = n.place.s - s0;
+    n.stood = moved > 0.005 ? 0 : (n.stood || 0) + dt; // (s it has stood: GIVE_UP)
     if (sw !== null && moved < go - 1e-6) why = 'switch';
     n.v = moved / dt;
     n.tau = want > 1e-6 && moved < want - 1e-6 ? n.tau + (tau1 - n.tau) * moved / want : tau1;
@@ -258,7 +267,7 @@ export class CityTrams {
   // (a near tram as the right of way reads it)
   _body(v, n) {
     return { n, id: v, R: n.R, s: n.place.s, length: n.place.length, pts: n.pts, v: n.v, sigRoom: n.sigRoom ?? Infinity,
-      held: n.v < 0.1 && n.why !== 'cross' };
+      held: n.v < 0.1 && n.why !== 'cross', late: n.late || 0, stood: n.stood || 0 };
   }
 
   // whether one's tail is on the other's route (one track: the one behind follows, the rule above)
@@ -280,6 +289,7 @@ export class CityTrams {
     if (a.box && b.box && (a.box[0] > b.box[2] || b.box[0] > a.box[2] || a.box[1] > b.box[3] || b.box[1] > a.box[3])) return null;
     const hit = (p, arr) => { for (const q of arr) if (Math.abs(q[0] - p[0]) < FOUL && Math.abs(q[1] - p[1]) < FOUL && Math.hypot(q[0] - p[0], q[1] - p[1]) < FOUL) return true; return false; };
     const first = (way, ...sets) => { for (let i = 0; i < way.length; i++) for (const set of sets) if (hit(way[i], set)) return i; return -1; };
+    const dir = (way, i) => { const k = Math.max(0, Math.min(i, way.length - 2)), q = way[Math.min(k + 1, way.length - 1)]; return [q[0] - way[k][0], q[1] - way[k][1]]; };
     const da = first(a.way, b.pts, b.way);
     if (da < 0) return null;
     const d = (da + 1) * WAY_STEP;
@@ -299,8 +309,22 @@ export class CityTrams {
     const first2 = String(b.id === 'us' ? '' : `${b.id.line}/${b.id.run}`) < String(a.id === 'us' ? '' : `${a.id.line}/${a.id.run}`);
     // (else in one fixed order, ours before any: by their distances three trams at one junction each waited for the
     // next, lines 26, 8 and 24 on line 23's route, and stood for good. One far off does not hold up one nearer)
-    if (!first2) return null;
-    return (db + 1) * WAY_STEP > FAR && da < db ? null : d;
+    if (a.me || b.me) return first2 && !((db + 1) * WAY_STEP > FAR && da < db) ? d : null;
+    // (two of the timetable's, the user, #1272: a moving one only near the stretch, in the order; a standing one,
+    // itself held up, only where it is due first, by its timetable (the later of the two, the order between equals),
+    // and only for GIVE_UP s of its standing: then this one goes, and the stretch is the first one's in it)
+    if (b.v > MOVING) {
+      if (!first2) return null;
+      // (head on, their ways against each other where they meet, as on a single track: the old reach, FAR, else both
+      // go in and meet in it; at a merge or a crossing the one that waits goes in behind or across)
+      const at = a.way[da], u = dir(a.way, da);
+      let j = 0, e = Infinity;
+      for (let k = 0; k < b.way.length; k++) { const f = Math.hypot(b.way[k][0] - at[0], b.way[k][1] - at[1]); if (f < e) { e = f; j = k; } }
+      const w = dir(b.way, j), headOn = u[0] * w[0] + u[1] * w[1] < -0.5 * Math.hypot(u[0], u[1]) * Math.hypot(w[0], w[1]);
+      return (headOn ? !((db + 1) * WAY_STEP > FAR && da < db) : (db + 1) * WAY_STEP <= GIVE_NEAR) ? d : null;
+    }
+    const la = a.late || 0, lb = b.late || 0, due = lb > la + 1 || (Math.abs(lb - la) <= 1 && first2);
+    return due && (b.stood || 0) < GIVE_UP ? d : null;
   }
 
   // a route's point [x, y] at s (within its ends)
