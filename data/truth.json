@@ -13402,6 +13402,114 @@
     "answer": "right: the straight-on head from Ječná stands on the island in the fork, its stop line where the build had it",
     "quote": "karlovo náměstí green was actually right, I just checked the street view",
     "source": "the maintainer, 2026-12-12 (#1234), on the answers' pictures: the stop line of the build of PR #1248 (921, 11.8), 5.3 m past the crossing with the track from the north; kept from clear_signals"
+   },
+   {
+    "id": "1733591822@662-",
+    "node": 1733591822,
+    "edge": 662,
+    "dir": -1,
+    "toward": [
+     -0.15,
+     -0.989
+    ],
+    "head": false,
+    "x": -1243.0,
+    "y": -2672.0,
+    "answer": "no head for trams running south here: the zebra OSM's signal guards is not on their track",
+    "quote": "smíchovské nádraží doesn't apply, so no head there, because the linked osm crosding isn't reachable in the highlighted track, goes only straight",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): the southbound onDemand head of 27 routes"
+   },
+   {
+    "id": "3194304188@246+",
+    "node": 3194304188,
+    "edge": 246,
+    "dir": 1,
+    "toward": [
+     0.98,
+     0.18
+    ],
+    "head": false,
+    "x": -5418.0,
+    "y": -121.0,
+    "answer": "no head for trams running east here: the route from the loop has its signal at the loop's exit",
+    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): OSM's road signal past the junction, the one-route junctionEdge head the clearance moved 24 m back into it"
+   },
+   {
+    "id": "8373017867",
+    "node": 8373017867,
+    "toward": [
+     0.98,
+     -0.21
+    ],
+    "head": false,
+    "x": -5411.0,
+    "y": -120.0,
+    "answer": "no head for trams running east here: OSM's signalled zebra past Vypich's junction; the route from the loop has its signal at the loop's exit",
+    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): one of the four zebra signals that stood in for node 3194304188 once it was dropped"
+   },
+   {
+    "id": "3194304189",
+    "node": 3194304189,
+    "toward": [
+     0.98,
+     -0.21
+    ],
+    "head": false,
+    "x": -5406.0,
+    "y": -125.0,
+    "answer": "no head for trams running east here: OSM's signalled zebra past Vypich's junction; the route from the loop has its signal at the loop's exit",
+    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): one of the four zebra signals that stood in for node 3194304188 once it was dropped"
+   },
+   {
+    "id": "7902283023",
+    "node": 7902283023,
+    "toward": [
+     0.98,
+     -0.21
+    ],
+    "head": false,
+    "x": -5410.0,
+    "y": -126.0,
+    "answer": "no head for trams running east here: OSM's signalled zebra past Vypich's junction; the route from the loop has its signal at the loop's exit",
+    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): one of the four zebra signals that stood in for node 3194304188 once it was dropped"
+   },
+   {
+    "id": "8372979036",
+    "node": 8372979036,
+    "toward": [
+     0.98,
+     -0.21
+    ],
+    "head": false,
+    "x": -5408.0,
+    "y": -119.0,
+    "answer": "no head for trams running east here: OSM's signalled zebra past Vypich's junction; the route from the loop has its signal at the loop's exit",
+    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): one of the four zebra signals that stood in for node 3194304188 once it was dropped"
+   },
+   {
+    "id": "1825222358@1989-",
+    "node": 1825222358,
+    "edge": 1989,
+    "dir": -1,
+    "toward": [
+     -0.5279,
+     0.8493
+    ],
+    "head": true,
+    "at": [
+     4440.5,
+     -2389.1
+    ],
+    "x": 4440.5,
+    "y": -2389.1,
+    "answer": "toward the tips of the facing switch behind it: placed where the build of PR #1248 had it, on the switch's leg, it is one head with the other leg's before the switch (one_head, beforeSwitch)",
+    "quote": "Průběžná, Královka can be moved further towards tips",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): the clearance moved it 5.0 m back from the shallow diamond crossing"
    }
   ]
  },
