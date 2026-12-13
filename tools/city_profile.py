@@ -36,14 +36,20 @@ WATCH = """async () => {
 }"""
 MARK = """() => { const W = window.__w, g = window.cityPage.ride.game;
   W.t.length = 0; W.parts.clear(); W.frames = 0; W.clock = g.clock; W.t0 = performance.now(); W.s = window.cityPage.ride.ride.s; }"""
-READ = """() => { const W = window.__w, g = window.cityPage.ride.game, d = [];
+READ = """() => {
+  // (what the scene holds at the window's end: its meshes shown, the last draw's calls, the game's clock)
+  const scene = () => { let root = window.world, n = 0; while (root.parent) root = root.parent;
+    root.traverseVisible((o) => { if (o.isMesh) n++; });
+    const c = window.cityPage.ride.game.clock;
+    return { meshes: n, calls: window.renderer.info.render.calls, clock: `${Math.floor(c / 3600)}:${String(Math.floor(c % 3600 / 60)).padStart(2, '0')}` }; };
+  const W = window.__w, g = window.cityPage.ride.game, d = [];
   for (let i = 1; i < W.t.length; i++) d.push(W.t[i] - W.t[i - 1]);
   d.sort((a, b) => a - b);
   const secs = (performance.now() - W.t0) / 1000, q = (p) => d.length ? +d[Math.min(d.length - 1, Math.floor(d.length * p))].toFixed(1) : null;
   return { secs, frames: d.length, fps: +(d.length / secs).toFixed(1), p50: q(0.5), p90: q(0.9), p99: q(0.99), max: d.length ? +d[d.length - 1].toFixed(1) : null,
     pace: +((g.clock - W.clock) / secs).toFixed(2), drove: +(window.cityPage.ride.ride.s - W.s).toFixed(0),
     parts: Object.fromEntries([...W.parts].sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, +(v / Math.max(1, W.frames)).toFixed(2)])),
-    trams: window.cityPage.ride.game.trams?.near?.size ?? 0 }; }"""
+    trams: window.cityPage.ride.game.trams?.near?.size ?? 0, ...scene() }; }"""
 # the reference trip of the city's performance test, and the time 15 min before its departure
 REFERENCE = """async () => {
   const { cityReference } = await import('/src/perfTest.js');
@@ -121,7 +127,8 @@ def show(out, top):
     lines = []
     for label, w in zip(("CPU window", "heap window"), out["windows"]):
         lines.append(f"{label}: {w['secs']:.1f} s, {w['frames']} frames ({w['fps']} fps), interval p50 {w['p50']} p90 {w['p90']} p99 {w['p99']} "
-                     f"longest {w['max']} ms; the clock's pace {w['pace']} (×); drove {w['drove']} m; trams near {w['trams']}")
+                     f"longest {w['max']} ms; the clock's pace {w['pace']} (×), at {w.get('clock')}; drove {w['drove']} m; trams near {w['trams']}; "
+                     f"{w.get('meshes')} meshes shown, {w.get('calls')} draw calls")
         lines.append(f"  parts ms a frame: {' · '.join(f'{k} {v}' for k, v in w['parts'].items())}")
     for key, title, unit in (("cpu", "CPU (ms a second of self time)", "ms a second"), ("heap", "allocations (MB a second)", "MB a second")):
         f = out[key]
@@ -142,7 +149,8 @@ def compare(a, b, top=25):
     for i, label in enumerate(("CPU window", "heap window")):
         wa, wb = a["windows"][i], b["windows"][i]
         lines.append(f"{label}: fps {wa['fps']} → {wb['fps']}, interval p50 {wa['p50']} → {wb['p50']}, p90 {wa['p90']} → {wb['p90']}, "
-                     f"pace ×{wa['pace']} → ×{wb['pace']}, trams near {wa['trams']} → {wb['trams']}")
+                     f"pace ×{wa['pace']} → ×{wb['pace']}, trams near {wa['trams']} → {wb['trams']}, at {wa.get('clock')} → {wb.get('clock')}, "
+                     f"meshes shown {wa.get('meshes')} → {wb.get('meshes')}, draw calls {wa.get('calls')} → {wb.get('calls')}")
         parts = sorted(set(wa["parts"]) | set(wb["parts"]), key=lambda k: -max(wa["parts"].get(k, 0), wb["parts"].get(k, 0)))[:8]
         lines.append("  parts ms a frame: " + " · ".join(f"{k} {wa['parts'].get(k, 0)} → {wb['parts'].get(k, 0)}" for k in parts))
     for key, title in (("cpu", "CPU ms a second"), ("heap", "MB a second")):
