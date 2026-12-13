@@ -123,6 +123,27 @@ class Placement(unittest.TestCase):
                {"id": 22, "x": 400, "y": 1003, "kind": "signal", "reach": pl.SIGNAL_REACH, "way": (0.0, 1.0)}]
         tree = shapely.STRtree(shapely.points([(p["x"], p["y"]) for p in pts]))
         self.assertEqual(sorted(q[1] for q in cp.walk_points(east, pts, tree)[0]), [21, 22])
+        # (one whose road meets this walk's track only on a bridge or in a tunnel is not its: Nádraží Braník's, the
+        # corridor passing over the street; one passing another track so keeps this walk's)
+        over = [{"id": 31, "x": 200, "y": 1003, "kind": "signal", "reach": pl.SIGNAL_REACH, "meets": {}, "over": {3: {230.0}}},
+                {"id": 32, "x": 250, "y": 1003, "kind": "signal", "reach": pl.SIGNAL_REACH, "meets": {}, "over": {0: {100.0}}}]
+        t2 = shapely.STRtree(shapely.points([(p["x"], p["y"]) for p in over]))
+        self.assertEqual([q[1] for q in cp.walk_points(east, over, t2)[0]], [32])
+        self.assertEqual(cp.grade_separated({"bridges": [[[1.0, 2.0]], []], "tunnels": [[], [[3.0, 4.0]]]}),
+                         [[(1.0, 2.0)], [(3.0, 4.0)]])
+        # (one whose road meets other tracks alone stands where the walk's track is in the junction: a conflict from
+        # GUARD_PASSED m before it to GUARD_ROAD m past; Nádraží Braník's by line 17's corridor do not)
+        lenient = []
+        cp.walk_points(east, over, t2, lenient=lenient)
+        self.assertEqual([i for _, i in lenient], [32])
+        sig = [(250.0, 32, None), (400.0, 22, None)]
+        self.assertEqual(cp.in_junction(sig, [(250.0, 32)], [{"s": 400.0}]), [(400.0, 22, None)])
+        self.assertEqual(cp.in_junction(sig, [(250.0, 32)], [{"s": 280.0}]), sig)
+        self.assertEqual(cp.in_junction(sig, [(250.0, 32)], [], keep={32}), sig)
+        # (the maintainer's head kept stands for the tracks by its pole: not a corridor 15 m off running the same way)
+        self.assertTrue(cp.fact_here(east, 300.0, [((1.0, 0.0), (300.0, 1003.0), 7.0)]))
+        self.assertFalse(cp.fact_here(east, 300.0, [((1.0, 0.0), (300.0, 1015.0), 7.0)]))
+        self.assertTrue(cp.fact_here(east, 300.0, [((-1.0, 0.0), (300.0, 1015.0), 7.0)]))
         aside = []
         self.assertEqual(sorted(q[1] for q in cp.walk_points(west, pts, tree, aside)[0]), [22])
         self.assertEqual([q[1] for q in aside], [21])

@@ -135,6 +135,8 @@ TRUNK_NEAR = 15.0    # m before a fork: a head on the switch's trunk this near i
 SAME_AT = 1.0        # m: two heads on one edge and way this near stand at one stop line
 # the maintainer's heads of an approach (data/truth.json tramHeadPlaces, tools/city_heads.py --approach-review, #1234)
 PLACED_REACH = 8.0   # m from the track a head the maintainer clicked stands, on its right
+POLE_TRACKS = 4.0    # m past the track nearest a kept head's pole the tracks it stands for lie (fact_here): a double
+#                     track's other one, 3.0-3.4 m off, not a corridor beside the street (Nádraží Braník's 14.7 m)
 PLACED_AHEAD = 5.5   # m past its stop line a head stands (tools/city_heads.py HEAD_AHEAD: the answers' median)
 COMMON_REACH = 6.0   # m from a track a head of one answer for its tracks side by side stands abreast of its stop line
 FOUL = 3.5   # m from a crossing track's centre a stop line stands at least: a tram nearer blocks that track
@@ -339,9 +341,10 @@ def chain_walks(net, g, run, walks):
 
 
 # ---------------------------------------------------------------- the city's inputs
-def osm_inputs(net, xy=None):
+def osm_inputs(net, xy=None, levels=None):
     """OSM's points along the track ({ids, xy, kind, reach}), its tram crossings [(x, y)] and its roads over the
-    track (placement.road records widened by the tram ways, with their `way` id), from the snapshot's extract."""
+    track (placement.road records widened by the tram ways, with their `way` id), from the snapshot's extract;
+    `levels` the edges' bridges and tunnels (grade_separated)."""
     import osm_local
     from geo import Frame
     xy = xy or Frame().xy
@@ -355,21 +358,58 @@ def osm_inputs(net, xy=None):
     on_tram = {n for w in tram_ways if w["tags"].get("railway") == "tram" for n in w.get("nodes", ())}
     roads = osm_local.ways(lambda t: t.get("highway") in pl.ROAD_WIDTH)
     foot = osm_local.ways(lambda t: t.get("highway") in pl.FOOT and t.get("highway") not in pl.ROAD_WIDTH)
-    return dict(inputs(net, nodes, tram_ways, on_tram, roads, pts, foot), tram_ways=tram_ways, pts=pts)
+    return dict(inputs(net, nodes, tram_ways, on_tram, roads, pts, foot, levels), tram_ways=tram_ways, pts=pts,
+                levels=levels)
 
 
-def guarded(net, points, ways):
+def fact_poles(net, root=ROOT):
+    """Where the maintainer's heads kept stand (data/truth.json `tramSignals` facts with a `pole`): {OSM node: [((hx, hy)
+    the way the tram runs or None, (x, y), the reach)]}, the reach POLE_TRACKS m past the graph's track nearest the
+    pole: the tracks a head there stands for (fact_here)."""
+    try:
+        with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+            facts = json.load(f).get("tramSignals", {}).get("facts", [])
+    except OSError:
+        return {}
+    out = {}
+    for f in facts:
+        if not f.get("head") or not f.get("pole"):
+            continue
+        q = shapely.Point(*f["pole"])
+        near = min(float(shapely.distance(net.lines[int(e)], q)) for e in net.tree.query(q.buffer(60.0)))             if len(net.tree.query(q.buffer(60.0))) else None
+        if near is not None:
+            out.setdefault(int(f["node"]), []).append((tuple(f["toward"]) if f.get("toward") else None,
+                                                       tuple(f["pole"]), near + POLE_TRACKS))
+    return out
+
+
+def fact_here(w, s, poles):
+    """Whether the maintainer's head kept for the walk's way at s stands by its track: its pole within the reach
+    fact_poles gives, or none placed. The 5424946141 head at Nádraží Braník was answered for the loop's track at the
+    street's level, its pole 2.9 m from it ("the blue one has no level crossing here", 2026-12-06, #1035), and stood
+    on line 17's corridor 14.7 m away running the same way (the maintainer 2026-12-13, #1234)."""
+    _, _, hx, hy = w.R.at(s)
+    for t, xy, reach in poles or ():
+        if t is None or t[0] * hx + t[1] * hy > 0.5:
+            _, d = w.R.nearest(*xy)
+            return d is not None and d <= reach
+    return True
+
+
+def guarded(net, points, ways, levels=None):
     """Which OSM signals stand for a tram signal: on a tram way (placement.on_tram) its `face` and the reach of its own
     track; else `guards` (placement.guards): what it guards meets a tram track, and `meets` {edge: [m]} where it meets
-    the graph's (placement.passed)."""
+    the graph's (placement.passed), `over` where it passes the graph's over or under (`levels`: grade_separated)."""
     W = pl.Ways(ways)
-    facts = pl.head_facts()
+    facts, poles = pl.head_facts(), fact_poles(net)
     for p in points:
         if p["kind"] != "signal":
             continue
         t = p.pop("tags")
         if p["id"] in facts:
             p["facts"] = facts[p["id"]]
+        if p["id"] in poles:
+            p["poles"] = poles[p["id"]]
         face = pl.on_tram(p["x"], p["y"], t, W)
         p["sig"] = pl.signal_kind(t, face)
         if face is not None:
@@ -378,12 +418,16 @@ def guarded(net, points, ways):
             p["way"] = road_way(p["x"], p["y"], t, W)
             g = pl.guards(p["x"], p["y"], t, W)
             p["guards"] = W.meets_tram(g)
-            meets, g = {}, W.at_street(g)
+            meets, over, g = {}, {}, W.at_street(g)
             if p["guards"] and g:
                 q = shapely.points(g)
                 for k, e in zip(*net.tree.query(q, predicate="dwithin", distance=pl.GUARD_MEET)):
-                    meets.setdefault(int(e), set()).add(round(net.project(int(e), *g[int(k)]), 0))
+                    m = round(net.project(int(e), *g[int(k)]), 0)
+                    sep = levels is not None and any(lo <= m <= hi for lo, hi in levels[int(e)])
+                    (over if sep else meets).setdefault(int(e), set()).add(m)
             p["meets"] = meets
+            if over:
+                p["over"] = over
 
 
 def road_way(x, y, tags, ways):
@@ -404,7 +448,39 @@ def road_way(x, y, tags, ways):
     return None
 
 
-def inputs(net, nodes, tram_ways, on_tram, roads, pts, foot=()):
+def in_junction(sig, lenient, C, keep=()):
+    """The walk's signals but the `lenient` ones (walk_points: a road signal whose road meets other tracks alone) where
+    the walk's track crosses nothing from GUARD_PASSED m before it to GUARD_ROAD m past (the conflicts `C`): those
+    stand for a junction's head where the walk's track is in the junction, not by it. Nádraží Braník's on Modřanská
+    and U Kempinku guard the loop's track at the street's level; line 17's corridor beside them, on its embankment
+    and bridge, had their heads (the maintainer 2026-12-13, #1234: "the dedicated corridor gets no signal and the
+    level track going to Nádraží Braník loop keeps its signal"). The maintainer's (`keep`) stay."""
+    if not lenient:
+        return sig
+    off = {(s, i) for s, i in lenient if i not in keep
+           and not any(s - pl.GUARD_PASSED <= c["s"] <= s + pl.GUARD_ROAD for c in C)}
+    return [q for q in sig if (q[0], q[1]) not in off]
+
+
+def walk_levels(w, levels):
+    """The walk's stretches [(s0, s1)] on a bridge or in a tunnel (grade_separated per edge)."""
+    out = []
+    for e, _, f, t, s0, *_ in w.pieces:
+        a, b = min(f, t), max(f, t)
+        for lo, hi in levels[e]:
+            lo, hi = max(lo, a), min(hi, b)
+            if lo < hi:
+                out.append(tuple(sorted((s0 + abs(lo - f), s0 + abs(hi - f)))))
+    return out
+
+
+def grade_separated(structures):
+    """Per edge of the graph its spans [(lo, hi)] in m on a bridge or in a tunnel (data/city.structures.json,
+    tools/graph_structures.py): a street there passes over or under the track."""
+    return [list(map(tuple, b)) + list(map(tuple, t)) for b, t in zip(structures["bridges"], structures["tunnels"])]
+
+
+def inputs(net, nodes, tram_ways, on_tram, roads, pts, foot=(), levels=None):
     """The OSM inputs near the graph's tracks (osm_inputs; elements as tools/osm_local.py gives them)."""
     points, tram = [], []
     for el in nodes:
@@ -427,7 +503,7 @@ def inputs(net, nodes, tram_ways, on_tram, roads, pts, foot=()):
         lines = [shapely.LineString(pts(w["geometry"])) for w in ways]
         near = set(int(i) for i in net.tree.query(lines, predicate="dwithin",
                                                   distance=pl.SIGNAL_REACH + pl.GUARD_ROAD)[0]) if lines else set()
-        guarded(net, points, [(ways[i]["tags"], list(lines[i].coords)) for i in sorted(near)])
+        guarded(net, points, [(ways[i]["tags"], list(lines[i].coords)) for i in sorted(near)], levels)
         points = [p for p in points if p.get("guards", True) or any(f[1] for f in p.get("facts", ()))]
     rds = []
     lines = [shapely.LineString(pts(w["geometry"])) for w in roads]
@@ -509,9 +585,12 @@ def survey(areas, near, reach=60.0):
 
 
 # ---------------------------------------------------------------- placing along a walk
-def walk_conflicts(w, hits, roads, crossings, tram, stops):
+def walk_conflicts(w, hits, roads, crossings, tram, stops, levels=None):
     """placement.route_conflicts along the walk: the roads' from the edges' hits (each segment's first along it on the
-    walk's pieces), the crossings' and tram signals' by point_conflicts."""
+    walk's pieces), the crossings' and tram signals' by point_conflicts. None where the walk runs on a bridge or in a
+    tunnel (`levels`, grade_separated): the road passes under or over it (U Kempinku under line 17's corridor at
+    Nádraží Braník stood a stop line on the bridge before it, #1234)."""
+    spans = walk_levels(w, levels) if levels is not None else []
     best = {}
     for e, d, f, t, s0, _ in w.pieces:
         lo, hi = min(f, t), max(f, t)
@@ -520,18 +599,20 @@ def walk_conflicts(w, hits, roads, crossings, tram, stops):
                 best[(ri, j)] = (k, s0 + abs(m - f), cos)
     out = []
     for (ri, _), (_, s, cos) in best.items():
-        if cos < ALONG:
+        if cos < ALONG and not any(lo <= s <= hi for lo, hi in spans):
             r = roads[ri]
             out.append({"s": s, "start": s - (r.get("w") or 3) / 2 / max(0.3, math.sqrt(1 - cos * cos)),
                         "car": bool(not r.get("f") and r.get("c"))})
     return sorted(out + pl.point_conflicts(w.R, crossings, tram, stops), key=lambda c: c["s"])
 
 
-def walk_points(w, points, tree, aside=None):
+def walk_points(w, points, tree, aside=None, lenient=None):
     """OSM's signals [(s, id, kind)] and crossings [s] along the walk, each within its reach (placement.point_kind),
     and the signals the maintainer's word keeps as heads (placement.head_fact); one whose stop line the maintainer
     placed stands there, kind 'placed' (placement.head_at). `aside` gathers the road signals for the other way
-    (road_way): the junction's all the same (junction_middles)."""
+    (road_way): the junction's all the same (junction_middles). `lenient` gathers (s, id) of the road signals whose
+    road meets other tracks alone, not this walk's: in_junction keeps those where the walk's track is in the
+    junction."""
     near = sorted(set(int(i) for i in tree.query(shapely.points(w.R.samples), predicate="dwithin",
                                                    distance=pl.SIGNAL_REACH)[1])) if len(points) else []
     sig, cross, keep = [], [], set()
@@ -550,6 +631,8 @@ def walk_points(w, points, tree, aside=None):
             # (the maintainer's word, placement.head_fact: it decides; else a road's signal past its crossing of
             # this walk's track is none, placement.passed)
             fact = pl.head_fact({p["id"]: p["facts"]}, p["id"], *w.R.at(s)[2:]) if p.get("facts") else None
+            if fact and not fact_here(w, s, p.get("poles")):
+                fact = None    # (another track's head: the rules decide, fact_here)
             if fact is False:
                 continue
             if fact:
@@ -572,6 +655,15 @@ def walk_points(w, points, tree, aside=None):
                                    for dd in (1, -1)) if m is not None]
                 if pl.passed(s, met):
                     continue
+                # (what it guards meets this walk's track only where the track is on a bridge or in a tunnel: not
+                # its; Nádraží Braník's, U Kempinku's under line 17's corridor, the loop's track at the street's
+                # level keeping them, the maintainer 2026-12-13, #1234: "the dedicated corridor gets no signal and
+                # the level track going to Nádraží Braník loop keeps its signal")
+                if not met and any(w.s_of(e, m, dd) is not None for e, ms in (p.get("over") or {}).items() for m in ms
+                                   for dd in (1, -1)):
+                    continue
+                if not met and lenient is not None and "meets" in p:    # (what it guards is known: guarded)
+                    lenient.append((s, p["id"]))
                 if other:
                     if aside is not None:
                         aside.append((s, p["id"], p.get("sig")))
@@ -653,11 +745,12 @@ def place_walk(w, hits, ins, tree, stops, places, plats, flags, approaches=(), p
     (trips, m moved back or None where none is clear) of the stop lines clear_signals moves, `gone` the OSM signals the
     answers drop (placed_approaches)."""
     st = walk_stops(w, stops, places, plats, flags)
-    aside = []
-    sig, cross, keep = walk_points(w, ins["points"], tree, aside)
+    aside, lenient = [], []
+    sig, cross, keep = walk_points(w, ins["points"], tree, aside, lenient)
     sig, keep, spans = placed_approaches(w, sig, keep, approaches, passes, net, gone, aside)
     targets = pl.stop_points(st, w.R.length)
-    C = walk_conflicts(w, hits, ins["roads"], cross, ins["tram"], st)
+    C = walk_conflicts(w, hits, ins["roads"], cross, ins["tram"], st, ins.get("levels"))
+    sig = in_junction(sig, lenient, C, keep)
     raw = pl.raw_signals(sig, w.R.length, keep)
     if aside:
         junction_middles(raw, pl.raw_signals(sig + aside, w.R.length, keep))
@@ -2038,7 +2131,8 @@ def main():
     t0 = time.time()
     d = load()
     net = Net(d["graph"])
-    ins = osm_inputs(net)
+    ins = osm_inputs(net, levels=grade_separated(json.load(open(os.path.join(ROOT, "data", "city.structures.json"),
+                                                                  encoding="utf-8"))))
     print(f"OSM: {len(ins['points'])} points near the track, {len(ins['tram'])} tram crossings, {len(ins['roads'])} roads "
           f"({time.time() - t0:.0f} s)")
     areas = json.load(open(os.path.join(ROOT, "data", "city.dtm.json"), encoding="utf-8"))["areas"]
