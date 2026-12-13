@@ -34,7 +34,7 @@ const angle=(a,b,t)=>a+(((b-a+Math.PI)%tau+tau)%tau-Math.PI)*t;
 export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPolicy='balanced',avoidWaiting=false,exitPace=undefined,prepareStops=true,keepEvents=true,onEvent=null,overflow=null,navigator:sharedNavigator=null,aside=null}={}){
  const core=createPassengerCore({vehicleId,seats:layout.seats,doors:layout.doors??[layout.door],standing:layout.standing.places??[],capacity:layout.capacity}),{ledger,standingLedger,actors}=core,events=[];const record=(type,a)=>{if(keepEvents)events.push({type,time,passengerId:a.id,doorId:a.doorId,channel:a.channel});onEvent?.(type,a);};
  for(const p of layout.standing.places??[]){const e=p.footprintHalfExtents??{x:.32,z:.22},points=p.footprintPolygon?transformFootprint(p.footprintPolygon,p.x,p.z,p.heading):[[-e.x,-e.z],[e.x,-e.z],[e.x,e.z],[-e.x,e.z]].map(([x,z])=>[p.x+x,p.z+z]);for(const [x,z]of points)if(excludedFromPassengers(layout,x,z))throw new Error(`Standing place in excluded cab: ${p.id}`);}
- const doors=layout.doors??[layout.door],channels=doors.flatMap(door=>[-.34,.34].map((offset,lane)=>({id:`${door.id}:${lane}`,door,lane,x:door.x+offset,queue:[],entry:null,next:0,alighted:0})));
+ const doors=layout.doors??[layout.door],channels=doors.flatMap(door=>(door.laneOffsets??[-.34,.34]).map((offset,lane)=>({id:`${door.id}:${lane}`,door,lane,x:door.x+offset,queue:[],entry:null,next:0,alighted:0})));
  const queueOrder=[...channels].sort((a,b)=>a.lane-b.lane||doors.indexOf(a.door)-doors.indexOf(b.door));
  const bySeat=new Map(layout.seats.map(s=>[s.id,s])),byStand=new Map((layout.standing.places??[]).map(s=>[s.id,s]));
  const entryGap=.72,entryActors=c=>[...actors.values()].filter(a=>a.channel===c.id&&!a.exiting&&a.actions&&a.z>.1&&Math.abs(a.x-c.x)<.20);
@@ -130,7 +130,7 @@ export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPoli
  }
  function advance(a){a.actionIndex++;a.actionTime=0;a.actionStart=null;}
  function entrySample(c,t){
-  const levels=c.door.entryLevels,up=[{z:1.58,y:c.door.platformY},...levels.map((b,i)=>({z:i===2?.60:(b.zMin+b.zMax)/2+.08,y:b.y})),{z:.37,y:layout.floorY}],points=up,segments=points.length-1,duration=.64,index=Math.min(segments-1,Math.floor(t/duration)),u=Math.min(1,(t-index*duration)/duration),moving=index%2,feet=[{...points[0]},{...points[0]}];
+  const levels=c.door.entryLevels,up=[{z:1.58,y:c.door.platformY},...levels.map((b,i)=>({z:b.footZ??(i===2?.60:(b.zMin+b.zMax)/2+.08),y:b.y})),{z:.37,y:layout.floorY}],points=up,segments=points.length-1,duration=.64,index=Math.min(segments-1,Math.floor(t/duration)),u=Math.min(1,(t-index*duration)/duration),moving=index%2,feet=[{...points[0]},{...points[0]}];
   for(let k=0;k<index;k++)feet[k%2]={...points[k+1]};const start=feet[moving],end=points[index+1],v=smooth(u),lift=.04*Math.sin(Math.PI*u);
   feet[moving]={z:lerp(start.z,end.z,v),y:lerp(start.y,end.y,Math.min(1,u*2))+lift};
   return {feet,index,u,z:(feet[0].z+feet[1].z)/2,y:(feet[0].y+feet[1].y)/2,done:t>=duration*segments,endY:points.at(-1).y};
