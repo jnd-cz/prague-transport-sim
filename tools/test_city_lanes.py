@@ -347,6 +347,36 @@ class Tool(unittest.TestCase):
         np.testing.assert_allclose(T.room(o, east, np.array([9.0, 9.0]), north), (0.0, 0.0))
         np.testing.assert_allclose(T.room(o, east, np.array([6.0, 2.0]), east), (3.0, 3.0))    # (2 m across wants 12 along)
         np.testing.assert_allclose(T.room(o, east, np.array([0.0, 0.2]), east), (0.0, 0.0))
+        np.testing.assert_allclose(T.room(o, east, np.array([2.0, 2.0]), north, T.R_BEND), (10.0, 10.0))   # (a street's bend)
+
+    def test_a_join_s_room(self):
+        # lane 0 ends at its edge's b (node 1), lane 1 starts at its edge's a there, 2 m to the left: a shift wanting
+        # 12 m along, 6 of each lane
+        o, east = np.zeros(2), np.array([1.0, 0.0])
+        L, sh = {"edge": [0, 1]}, [(o, east, np.array([0.0, 2.0]), east)]
+
+        def moved(length_1, joins_from):
+            R = {"edges": {"length": [50000, length_1]}}
+            o_in, o_out, n = T.give_room([(0, 1)], [(1, 0)], sh, L, {}, {}, R, joins_from=joins_from)
+            return o_in.get((0, 1), 0.0), o_out.get((1, 0), 0.0)
+        self.assertEqual(moved(50000, 0), (6.0, 6.0))      # (a join: no junction, both lanes give their share)
+        self.assertEqual(moved(50000, 1), (3.0, 9.0))      # (before a junction: IN_ROOM; the rest the next lane's)
+        self.assertEqual(moved(8000, 0), (10.0, 2.0))      # (a short edge after: what it cannot give, the lane before)
+        # (a street's bend at a join: a circle of R_BEND, not a turn's R_TURN)
+        north = np.array([0.0, 1.0])
+        R = {"edges": {"length": [50000, 50000]}}
+        o_in, o_out, _ = T.give_room([(0, 1)], [(1, 0)], [(o, east, np.array([2.0, 2.0]), north)], L, {}, {}, R, joins_from=0)
+        self.assertEqual((o_in[(0, 1)], o_out[(1, 0)]), (10.0, 10.0))
+
+    def test_a_car_drives_a_lane_s_corner_as_a_curve(self):
+        p = np.array([[0.0, 0.0], [30.0, 0.0], [30.0, 30.0]])
+        L = {"edge": [0], "off": [0]}
+        raw, q = T.lane_span(L, 0, {0: p}, None, 0, 60), T.drive_line(L, 0, {0: p}, None, 0, 60)
+        self.assertEqual(len(raw), 3)
+        np.testing.assert_allclose((q[0], q[-1]), (p[0], p[-1]), atol=1e-9)   # (its ends stay)
+        self.assertGreater(np.hypot(*(q - p[1]).T).min(), 1.0)                # (the corner cut)
+        hd = np.degrees(np.unwrap(np.arctan2(*np.diff(q, axis=0).T[::-1])))
+        self.assertLess(np.abs(np.diff(hd)).max(), 45)                         # (turning a little each 3 m)
 
     def staggered(self, one_way=False):
         # a street west to east (edges 0, 1, 2) with a side street from the south at node 1 and one to the north at
