@@ -251,7 +251,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   group stand on our track between the tram and its head, within the call's 140 m, the controller asks for their stage
   as for a tram's and holds it while they go (30 s at most); the tram's own call waits until they are gone. Line 22's
   five seeds: held by cars 32, 113, 33, 224 and 99 s a run, then 20, 12, 9, 40 and 12; late 117 s at most, then 11.
-  The oncoming trams' and the AI trams' own queues are not told yet.
+  The AI trams ahead of ours and the oncoming ones tell their own heads' controllers the same way (the user's word on
+  the PR, 2026-12-13: "add the npc trams to consideration as well"; `LineJunctions.queue`).
 - **A walk across a street in segments** (#1035, 2026-12-07): of 2,118 signalled crossing records 758 lie in walks of
   2-9 (a carriageway each way, the tracks), and 792 of their ends were the next crossing's node, mid-road. The
   maintainer wants each segment's two heads (a part each way and the tracks, lit apart). The survey's areas

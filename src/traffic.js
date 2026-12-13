@@ -2469,6 +2469,8 @@ export class Traffic {
       for (const sig of g.signals) {
         // (D2: an AI tram asks for priority like ours, from 140 m)
         if (sig.s > t.s && sig.s - t.s < 140 && !t.leaving) sig.aiRequest = true;
+        // (and the cars queued on its track before the head, at a light of its junction, first: as for ours, #1190)
+        if (sig.jn && !t.leaving) g.junctions.queue(sig.jn.J, sig.jn.g, t.s, sig.s, g.carsOnTrack);
         if (sig.s <= t.s + 0.5 || sig.s - t.s > 150 || sig.state === 'go') continue;
         // (a tram standing at a platform whose signal stands at its head, 2 m past the stop point, is
         // already past "3 m before the signal": it stays as long as it is before the head itself)
@@ -2590,6 +2592,8 @@ export class Traffic {
       for (const sig of this.game.signals) {
         if (sig.backCross === undefined || sig.backState === 'go') continue;
         const line = sig.backCross - 6, d = line - t.s;
+        // (the cars queued on its track before its head, at a light of that junction, first: as for ours, #1190)
+        if (sig.jn?.back) this.game.junctions.queue(sig.jn.bJ, sig.jn.back, t.s, line, this.carsOnBack);
         // (stopDistance: comfortable for a blinking GO, full service braking for a red; a tram standing
         // or just starting can always stay)
         if (d > 0 && d < 150 && (d > stopDistance(t.v, sig.backState) || t.v < 0.5)) t.redStops.add(sig);

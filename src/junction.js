@@ -473,12 +473,12 @@ export class Junction {
   }
 
   // Tram group `id`'s way to its stop line is held by cars of car group `g` of this junction, queued on its track before
-  // it (the game says so each step it is: src/lineJunctions.js flush). One queue, the cars first: while it lasts, g's
-  // stage is asked for as a tram's call asks for its own, cut in once the running stage had its minimum, and held while
-  // they go (FLUSH_HOLD s at most), and the tram's own call does not cut to its stage. A tram held behind cars at its
-  // stop line called its own stage, in which those cars stand at red, and cut theirs to its minimum each cycle: line 22
-  // stood 183 s behind five cars on its track in Karmelitská before Újezd (seed 4), and its green came and went unused
-  // (#1190, the user's answer to PR #1259's question 6)
+  // it (the line game says so each step it is, for our tram, the AI trams and the oncoming ones: src/lineJunctions.js
+  // queue). One queue, the cars first: while it lasts, g's stage is asked for as a tram's call asks for its own, cut in
+  // once the running stage had its minimum, and held while they go (FLUSH_HOLD s at most), and the tram's own call does
+  // not cut to its stage. A tram held behind cars at its stop line called its own stage, in which those cars stand at
+  // red, and cut theirs to its minimum each cycle: line 22 stood 183 s behind five cars on its track in Karmelitská
+  // before Újezd (seed 4), and its green came and went unused (#1190, the user's answer to PR #1259's question 6)
   flush(id, g) {
     if (this.byId.get(id)?.kind === 'tram' && this.byId.get(g)?.kind === 'car') this.flushes.set(id, [g, this.clock]);
   }

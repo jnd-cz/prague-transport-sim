@@ -199,10 +199,18 @@ export class LineJunctions {
     if (m[k] >= LOCK) { J.request(g, J.clock, who); delete m[k]; }
   }
 
-  // the cars of car group g are queued on our track before the signal's stop line (src/game.js _runJunction): its
-  // controller serves them first (Junction.flush)
-  flush(sig, g) {
-    sig.jn.J.flush(sig.jn.g, g);
+  // A tram at `from` and its head's stop line at `line` (s along one route), of group g of controller J: the first of
+  // `cars` ([{ s, car }] on that route's track: src/traffic.js _carsOnTracks) standing between them at a light of J tells
+  // J so (Junction.flush: one queue, the cars first), within FLUSH_REACH of the line; a car on a short unlit lane by its
+  // next one's light. Our tram (src/game.js), the AI trams ahead of it and the oncoming ones (src/traffic.js) each ask
+  // for its own head (#1190)
+  queue(J, g, from, line, cars) {
+    if (!J || !g || line - from <= 0 || line - from > FLUSH_REACH) return;
+    for (const o of cars || []) {
+      if (o.s <= from || o.s >= line || o.car.conn) continue;
+      const L = o.car.lane?.light || o.car.next?.light;
+      if (L && L.J === J) { J.flush(g, L.group); return; }
+    }
   }
 
   // a committed tram holds the signal's group (back: the oncoming trams')

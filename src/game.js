@@ -26,7 +26,7 @@ const STOP_AHEAD = 6;          // without a stop sign in the data: the front sto
 const PHASE_HOLD = 10;        // s: the most a junction holds its phase for each tram committed to it (_runController)
 
 import { rng } from './random.js';
-import { EXCHANGE, FLUSH_REACH, LineJunctions, STAND } from './lineJunctions.js';
+import { EXCHANGE, LineJunctions, STAND } from './lineJunctions.js';
 import { createConsist, READY_DIST } from './passengers/consist.js';
 import { carTypeOf } from './carTypes.js';
 import { Feeding } from './electric.js';
@@ -1709,15 +1709,9 @@ export class Game {
     const committed = dist > 0 && tram.v > 1 && dist - 3 < (tram.v * tram.v) / 1.8 + tram.v;
     if (committed || sig.aheadCommitted) J.hold(sig);
     if (dist > 0 && dist < STAND && tram.v < 0.1) J.stand(sig, 'us', dt);   // (by hand, when no call is lit)
-    // (cars on our track between us and the stop line, at a light of this junction, within FLUSH_REACH: one queue, its
-    // controller serves them first, src/junction.js flush; a car on a short unlit lane heeds the next one's, #1190)
-    if (dist > 0 && dist < FLUSH_REACH) {
-      for (const o of this.carsOnTrack || []) {
-        if (o.s <= tram.s || o.s >= sig.s || o.car.conn) continue;
-        const L = o.car.lane?.light || o.car.next?.light;
-        if (L && L.J === sig.jn.J) { J.flush(sig, L.group); break; }
-      }
-    }
+    // (cars on our track between us and the stop line, at a light of this junction: one queue, its controller serves
+    // them first, src/lineJunctions.js queue, #1190)
+    J.queue(sig.jn.J, sig.jn.g, tram.s, sig.s, this.carsOnTrack);
     if (sig.backCommitted) J.hold(sig, true);
     const prev = sig.state;
     sig.state = J.tram(sig);
