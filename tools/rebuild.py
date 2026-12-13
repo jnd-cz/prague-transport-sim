@@ -530,7 +530,7 @@ def heights(lines):
 # The city's step after the heights that takes the machine's memory by itself: its pool counts its workers by the
 # memory free at its start (street_profile.CITY_WORKER_GB: ten workers, 28.8 GB in batch N), so it runs once the lines'
 # ground has given its memory back; the others (a core and under 3 GB each) run beside the ground (#1157). What reads
-# the street surface follows it there: the carriageway's division (5 min, 2 GB) and the lanes on it (2 min).
+# the street surface follows it there: the carriageway's division (5 min, 2 GB) and the lanes on it (4 min, 4 GB).
 ALONE = ("street_profile", "carriageway", "city_lanes")
 
 
