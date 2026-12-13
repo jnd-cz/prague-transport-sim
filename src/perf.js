@@ -435,9 +435,9 @@ export class PerfLog {
   // one drawn frame while driving: now (ms), the tram's route position, the renderer's counts, the game time it
   // stepped (s; several steps when the frame took over 50 ms, #609). True when the frame was counted.
   frame(now, s, info, sim = null) {
-    const dt = now - this.last;
+    const dt = now - this.last, skip = this.gpu.skip > 0 && this.gpu.skip-- > 0; // (after a draw waited for: step 6)
     this.last = now;
-    if (!(dt > 0 && dt < GAP) || document.hidden || (this.gpu.skip && this.gpu.skip--)) { this.prev.own = null; return false; }
+    if (!(dt > 0 && dt < GAP) || document.hidden || skip) { this.prev.own = null; return false; }
     this.hist[Math.min(BINS - 1, Math.round(dt))]++;
     this.n++; this.sum += dt;
     this.t0 ??= now;
