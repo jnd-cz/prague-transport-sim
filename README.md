@@ -260,7 +260,10 @@ pořadí nebo podle zastávky (všechny linky, které jí projíždějí), i nep
 nad městem je vybraný spoj, který podle hodin zařízení odjíždí nejdřív, dokud nevyberete jiný nebo volnou jízdu;
 **Výchozí zastávka** pod seznamem ho rozjede z pozdější zastávky jeho spoje (výchozí je první) a Zahájit směnu (nebo
 Enter či dvojklik v seznamu) ho tam rozjede 20 s před odjezdem, s otevřenými dveřmi a hotovým nástupem, body se
-počítají až odtud; vedle tlačítka je napsáno, co se spustí. Ve hře
+počítají až odtud; vedle tlačítka je napsáno, co se spustí. Na konečné každého spoje ukáže karta jeho body a
+zastávky (a body pořadí zatím) a zmizí, když se tramvaj rozjede. Konec pořadí, sjetí z jeho trasy a vykolejení ukážou
+výsledky: Jet dál volně (po vykolejení Zpět na koleje, body za vykolejení zůstávají a pořadí jede dál), Jet znovu
+nebo Zpět do menu. Ve hře
 na lince nastaví spoj této linky zastávku a spoj a spoj, který síť pokrývá, otevře stránku města; spoj jiné postavené
 linky otevře její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená
 v tomto zařízení:

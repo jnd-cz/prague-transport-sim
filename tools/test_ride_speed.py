@@ -3,8 +3,9 @@
 (tools/serve.py's handler on a free port; needs data/ with the city's tiles and data/city.limits.json). The free ride
 from test_free_ride's place is driven by the tram's own steps at a held speed through the first switch's restriction
 ahead (15 km/h): at 30 km/h it says the speeding and derails after DERAIL.secs (src/speedRules.js: over 1.7 times
-the 15), with the crash's sound, no points off the run, and the tram stands with the drive lever on; at 24 km/h it
-says the speeding and drives on past the restriction."""
+the 15), with the crash's sound, no points off the run, and the tram stands with the drive lever on, the end screen
+over it (#1261: Back on the rails; the ride is not finished); at 24 km/h it says the speeding and drives on past the
+restriction."""
 import faulthandler
 import os
 import sys
@@ -41,7 +42,7 @@ DRIVE = """async (kmh) => {
   out.most = most;
   out.derailed = G.derailed;
   out.finished = G.finished;
-  out.failed = G.failed;
+  out.results = !document.getElementById('results').classList.contains('hidden');
   out.past = R.s - sw;
   out.score = G.score;
   out.speeding = said.filter((x) => x.startsWith(t('msg.speeding', { v: 0 }).split('0')[0])).length;
@@ -91,7 +92,8 @@ def main():
     fast, slow = runs.get(30, {}), runs.get(24, {})
     if "error" not in fast:
         check(fast["restriction"] <= 15 and fast["most"] > 1.7 * fast["restriction"], f"30 km/h: {fast['most']:.1f} km/h over the {fast['restriction']} restriction")
-        check(fast["derailed"] and fast["finished"] and fast["failed"] and fast["derailMsg"], f"30 km/h: derailed {fast['derailed']}, its message {fast['derailMsg']}")
+        check(fast["derailed"] and not fast["finished"] and fast["results"] and fast["derailMsg"],
+              f"30 km/h: derailed {fast['derailed']}, its message {fast['derailMsg']}, the end screen {fast['results']}")
         check(fast["past"] < 15, f"30 km/h: derailed {fast['past']:.1f} m past the restriction's start (a second at 8 m/s)")
         check(fast["crash"] == 1, f"30 km/h: {fast['crash']} crashes heard")
         check(fast["speeding"] >= 1, f"30 km/h: the speeding said {fast['speeding']} times")

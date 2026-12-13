@@ -29,10 +29,12 @@ export class Controls {
     const P = page, input = this.input;
     window.addEventListener('keydown', (e) => {
       const game = P.game, reporter = P.reporter, inspect = P.inspect;
-      if (!game || game.finished || !$('menu').classList.contains('hidden') || reporter.isOpen) return;
+      if (!game || !$('menu').classList.contains('hidden') || reporter.isOpen) return;
       const tram = P.tram;
       const k = e.key.toLowerCase(), act = actionOf(k); // (the action: src/keys.js, the table the menu lists)
+      // (the feedback form over the results and the city's end screen too, #1261; every other key stops at them)
       if (act === 'report' && !e.repeat) { e.preventDefault(); reporter.open(); return; }
+      if (game.finished || !$('results').classList.contains('hidden')) return;
       // dev overlay of signals, stop lines, conflicts and platforms (src/debugOverlay.js; ?debug shows it at the start)
       if (act === 'debug' && !e.repeat) { e.preventDefault(); debugOverlay.toggle(game, P.traffic, P.run.gameView); return; }
       // dev inspect mode (src/inspect.js): its keys first
