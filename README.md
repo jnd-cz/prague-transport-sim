@@ -267,7 +267,12 @@ Enter či dvojklik v seznamu) ho tam rozjede 20 s před odjezdem, s otevřenými
 počítají až odtud; vedle tlačítka je napsáno, co se spustí. Na konečné každého spoje ukáže karta jeho body a
 zastávky (a body pořadí zatím) a zmizí, když se tramvaj rozjede. Konec pořadí, sjetí z jeho trasy a vykolejení ukážou
 výsledky: Jet dál volně (po vykolejení Zpět na koleje, body za vykolejení zůstávají a pořadí jede dál), Jet znovu
-nebo Zpět do menu. Ve hře
+nebo Zpět do menu. Výhybku přehozenou proti trase pořadí hra ohlásí; přehozenou zpět, než k ní tramvaj dojede, se nic
+nestane. Projetá je **sjetí z trasy** (−150) a karta nabídne cestu zpět: do další zastávky, nejkratší cestu dál (vynechané
+zastávky se počítají jako projeté), zpět do zastávky obsloužené před výhybkou, pořadí znovu, nebo jeho konec; vybranou
+cestu ukazuje horní lišta, minimapa a štítky výhybek, a kde tramvaj na trasu najede, pořadí pokračuje. Body na pořadí
+stojí i jízda s otevřenými dveřmi (100), couvání (30), ploché body z zablokovaných kol (40) a bdělostní pedál, je-li v menu
+zapnutý (50). Ve hře
 na lince nastaví spoj této linky zastávku a spoj a spoj, který síť pokrývá, otevře stránku města; spoj jiné postavené
 linky otevře její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená
 v tomto zařízení:

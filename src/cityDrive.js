@@ -42,7 +42,10 @@
 // among the timetable's others. Past the run's end (its pull-in, or a trip the graph does not cover) the ride goes on free.
 // A trip done shows its card, and the run's end and a derailment the end screen (src/runEnd.js, #1261): Ride on free or
 // Back on the rails, Drive again (the address's ride from its start), Back to menu. ✉ and F9 send a note with the ride's
-// state (src/report.js), on a ride and over the end screen.
+// state (src/report.js), on a ride and over the end screen. A wrong switch on a run (src/rideGame.js `off`) offers the
+// ways back on the same card (`offerWays`): to the next stop or the shortest way on (src/ridePlan.js PlayerWays, followed
+// by a src/rideGame.js guide), back to the stop served before it (its kept state, `snaps`), the run from its start, or
+// its end there. The dead-man pedal is the menu's option, as in the line game.
 //
 // `&route=` puts the tram on a timetable's route instead (#1017): `route=L22V5` a shape of data/city.routes.json, or
 // `route=22&dir=1` a line's name and its direction (0 or 1; `dir` then reads as the timetable's), the shape most trips
@@ -72,7 +75,7 @@ import { readRuns } from './runCards.js';
 import { runRoute, tripAt, forward, startStop, runUrl } from './cityRun.js';
 import { listTimetables, dayTimetable, archiveVersions, timetableBuffer, layoutsFor } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
-import { RideGame } from './rideGame.js';
+import { RideGame, OFF_ROUTE } from './rideGame.js';
 import { Hud, showTrip } from './hud.js';
 import { TramAudio } from './audio.js';
 import { Controls } from './input.js';
@@ -97,6 +100,8 @@ const LEFT = { thrown: 'a switch thrown against it', end: 'its end passed' };
 // where the last ride stood on this device: { build (the graph's), edge, off, dir (the way along it), x, y }
 const KEPT = 'tram.cityPlace'; // (the last ride, `keep`: its place, and since #1261 what Continue begins)
 const SAVE_EVERY = 10; // s of a ride between its records (and as the tram leaves each stop)
+const OFF_LOOK = 12;   // a run's stops ahead looked at for the ways back to its route (#1261)
+const OFF_NEAR = 300;  // m: the shortest way on is the earliest stop within this of the least detour (#1261, measured there)
 const RIDE = ['from', 'to', 'trip', 'day', 'route', 'dir', 'at', 'place', 'stop']; // an address's ride; its other switches go on with each ride
 const IDLE_MS = 250;  // ms between the draws behind the menu or a pause (src/main.js's, #149)
 const LEAD = 20;      // s before its departure a run begins at its stop, the doors open (the user, 2026-12-11; the line game's 40)
@@ -163,7 +168,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // as the touch buttons and the pad send theirs, is heard in the order the listeners were set
   addEventListener('keydown', (e) => cur?.key(e), true);
   const controls = new Controls(page, { view, lamps, audio, camera, canvas: renderer.domElement, debugOverlay: { toggle: () => cur?.overlay.toggle() } });
-  const touch = new TouchControls({ deadman: () => false, sheet: () => hud.panel.toggleSheet() });
+  const touch = new TouchControls({ deadman: () => !!cur?.game.opts.deadman, sheet: () => hud.panel.toggleSheet() });
   const pad = new Gamepad({
     onConnect: (id) => cur?.game.msg(t('msg.pad', { name: id.replace(/\s*\(.*$/, '') }), 'info', 4),
     onLook: (x) => { const m = lookMax(camera); view.lookTarget = -x * (x > 0 ? m.right : m.left); },
@@ -199,7 +204,8 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const S = { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, objects, files, audio, lamps, view, box, hud, page, controls,
     touch, pad, cabFrame, mirror, ours, ends, first: true, days: new Map(), draws: 0, set: (R) => { cur = R; controls.reset(); },
     toMenu: () => toMenu(), keep: () => keep(), rides: 0,
-    again: () => begin(cur.url), canAgain: () => !!cur && !cur.backdrop }; // (Drive again: the ride from its own start)
+    again: () => begin(cur.url), canAgain: () => !!cur && !cur.backdrop, // (Drive again: the ride from its own start)
+    back: (rec) => begin(rec.url, { resume: { ...rec, same: true } }) }; // (back to a stop: a kept state of this ride)
   let menu = null;
   // A ride begun: the one before stopped, the next made from its address part (`?line=city&from=…`, src/freeMenu.js
   // rideUrl; `&trip=…&day=…`, src/cityRun.js runUrl) and the page's switches, while the loading screen says so; the
@@ -490,7 +496,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   Object.assign(lamps, { indicate: null, high: false, held: false, lit: false, turns: [], kerb: [] });
   page.pilot = null;
   // (the game's clock is the timetable's the trams run by; on a run, its stops and the stop rules, #1184)
-  const game = new RideGame({ ride, lists, tram, audio, lamps, tracks, guide, run, clock: time, opts: { assist, autoIrc: radio }, junctions });
+  const game = new RideGame({ ride, lists, tram, audio, lamps, tracks, guide, run, clock: time, opts: { assist, autoIrc: radio, deadman: $('optDeadman').checked }, junctions });
   if (run && resume?.kind === 'run' && resume.game) game.restore(resume.game, resume.same); // (a run continued: its points, its stops)
   game.trams = trams;
   gameRef.game = game;
@@ -556,7 +562,46 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // (#1261) a trip done: its card, until the tram moves off; the run's end or a derailment: the end screen, the ride
   // paused behind it and the autopilot let go. The run's end is shown once (Ride on free goes on without it); a derailed
   // tram's screen again whenever the ride comes back to it, until the tram is back on the rails
-  let endSeen = null, stubSaid = false, logged = game.log.length;
+  let endSeen = null, stubSaid = false, logged = game.log.length, served = game.serves;
+  // (a run's state as each stop is served, the last few: "back a stop" after a wrong switch, #1261)
+  const snaps = [];
+  // The ways back to a run's route after a wrong switch (#1261 step 4; rideGame `off`): from where the tram is, forward
+  // only (src/ridePlan.js PlayerWays), to each of the run's next OFF_LOOK stops: the next stop's way, and the shortest way
+  // on (the earliest stop within OFF_NEAR m of the least detour over the route's own way there; the stops between
+  // missed); back to the stop served before the switch, its kept state and the penalty; the run from its start; its end.
+  const offerWays = (e) => {
+    const L = ride.line, p = ride.route.pieces[ride.place.i], here = { edge: ride.place.edge, dir: p.dir, off: ride.place.off };
+    const ways = S.ways ??= new PlayerWays(graph, dayCtx.speeds.dir);
+    const later = L.stops.filter((st) => L.rec.stops[st.n][1] > e.rel + 1 && !game.runStops.get(st.n)?.done).slice(0, OFF_LOOK);
+    const opts = [];
+    let why = null;
+    for (const [k, st] of later.entries()) {
+      const x = L.rec.stops[st.n][1], g = ride.recPlace(x);
+      if (!g) continue;
+      const goal = { ...g, id: st.id, name: st.name }, w = ways.to(here, [goal]);
+      if (w.why) { why ??= w.why; continue; }
+      opts.push({ st, k, goal, length: w.length, extra: w.length - (x - e.rel) });
+    }
+    const next = opts.find((o) => o.k === 0) ?? null, least = Math.min(...opts.map((o) => o.extra));
+    const best = opts.find((o) => o.extra <= least + OFF_NEAR) ?? null;
+    const take = (o) => { guide = new RideGuide(ride, ways, [o.goal], o.st.name); game.guide = guide; game.sync(); S.ends.trip(null); };
+    const km = (m) => (m / 1000).toFixed(1);
+    const buttons = [];
+    if (next) buttons.push({ label: t('off.next', { stop: next.st.name, km: km(next.length) }), on: () => take(next) });
+    if (best && best !== next) buttons.push({ label: t('off.shortest', { stop: best.st.name, km: km(best.length), n: best.k }), on: () => take(best) });
+    const b = backSnap();
+    if (b) buttons.push({ label: t('off.back', { stop: b.label.at ?? b.label.stop }), on: () => S.back(withPenalty(b)) });
+    buttons.push({ label: t('off.restart'), on: () => S.again() }, { label: t('off.end'), on: () => { S.ends.trip(null); game.endHere(); } });
+    S.ends.offer({ title: t('off.title', { stop: e.stop ?? '' }), sub: t('off.sub'), note: opts.length ? null : t('off.none', { why: t(`guide.why.${why ?? 'apart'}`) }), buttons });
+  };
+  // the state kept as the last stop before the switch was served, and with the penalty for leaving the route
+  const backSnap = () => {
+    const at = game.off ? game.off.rel : ride.line ? ride.s - ride.line.s0 : Infinity;
+    for (let i = snaps.length - 1; i >= 0; i--) if (snaps[i].rel <= at + 1) return snaps[i];
+    return null;
+  };
+  const withPenalty = (b) => ({ ...b, game: { ...b.game, score: b.game.score - OFF_ROUTE,
+    penalties: { ...b.game.penalties, offRoute: (b.game.penalties.offRoute || 0) + OFF_ROUTE } }, label: { ...b.label, score: b.label.score - OFF_ROUTE } });
   const ending = () => {
     const E = S.ends;
     if (game.tripEnd) {
@@ -566,6 +611,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
         score: e.score, total: game.score, log: e.log, penalties: e.penalties,
         buttons: [{ label: t('res.nextTrip'), on: () => E.trip(null) }, { label: t('pause.menu'), on: S.toMenu }] });
     } else if (E.tripShown && tram.v > 0.5) E.trip(null);
+    if (game.offEvent) { const e = game.offEvent; game.offEvent = null; offerWays(e); }
+    // (on the route again: the ways and the run's guide gone, the route's own requests set its switches)
+    if (!game.off && (E.offShown || (run && guide))) { if (E.offShown) E.trip(null); guide = null; game.guide = null; game.sync(); }
+    if (game.serves !== served) { served = game.serves; if (game.onRun) { snaps.push(record()); if (snaps.length > 6) snaps.shift(); } }
     if (E.shown || !$('menu').classList.contains('hidden') || page.reporter?.isOpen) return;
     const kind = game.derailed ? 'derailed' : game.ended && game.ended !== endSeen ? game.ended.why : null;
     if (!kind) return;
@@ -590,13 +639,16 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     const R = ride, [x, y] = R.at(R.s), p = R.route.pieces[R.place.i], L = R.line;
     const base = { id, edge: R.place.edge, off: +(R.place.off ?? 0).toFixed(2), dir: p?.dir === -1 ? -1 : 1, x: +x.toFixed(1), y: +y.toFixed(1), clock: game.clock };
     const number = run?.run ? `${run.run.group}/${run.run.number}` : null;
-    if (game.onRun && L) {
-      const tr = tripAt(L.rec, R.s - L.s0), st = game.stops[Math.min(game.nextStop, game.stops.length - 1)], x0 = st ? L.rec.stops[st.n] : null;
-      const next = x0 ? L.rec.trips[x0[4]] : tr;
+    // (off the route past a wrong switch: the run back at the stop served before it, the penalty kept, #1261; a switch
+    // thrown against it still ahead: on its route, where it is)
+    if (run && !game.ended && game.off) { const b = backSnap(); if (b) return { ...withPenalty(b), id }; }
+    if (L && run && !game.ended && (game.onRun || R.left?.why === 'thrown')) {
+      const tr = tripAt(L.rec, R.s - L.s0), nx = L.stops.find((x) => !game.runStops.get(x.n)?.done) ?? L.stops[L.stops.length - 1];
+      const x0 = L.rec.stops[nx.n], next = L.rec.trips[x0[4]] ?? tr, at = [...L.stops].reverse().find((x) => game.runStops.get(x.n)?.served);
       return { ...base, kind: 'run', url: rideUrl, rel: +(R.s - L.s0).toFixed(2), game: game.saved(),
-        fallback: runUrl(next.id, dayCtx.day.date, x0?.[5] ?? 0),
-        label: { run: number, line: tr.line, head: tr.head || tr.to, k: L.rec.trips.indexOf(tr) + 1, n: L.rec.trips.length, stop: st?.name ?? null,
-          dep: st?.sched ?? null, score: Math.round(game.score) } };
+        fallback: runUrl(next.id, dayCtx.day.date, x0[5] ?? 0),
+        label: { run: number, line: tr.line, head: tr.head || tr.to, k: L.rec.trips.indexOf(tr) + 1, n: L.rec.trips.length, stop: nx.name,
+          dep: nx.dep ?? null, score: Math.round(game.score), at: at?.name ?? null } };
     }
     const to = guide && !guide.arrived ? guide.name : null, toq = to ? `&to=${encodeURIComponent(to)}` : '';
     return { ...base, kind: 'free', url: `place=${base.edge},${base.off}&dir=${base.dir}${toq}`, fallback: `at=${base.x},${base.y}&dir=${base.dir}${toq}`,
@@ -619,6 +671,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // one step of the simulation: the held pedal key, the tram on its place (held at the track's end), the doors
   const stepOnce = (h) => {
     controls.hold(h);
+    controls.input.deadman = controls.shiftHeld || pad.active; // (the dead-man pedal: Shift held, or a gamepad, src/main.js)
     // (a contact the pantograph passes under in this step works its switch, by the current the tram draws there)
     lists?.refresh();
     const w = contactAhead(), p0 = ride.s - PANTO_FROM_FRONT;
@@ -821,6 +874,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     disposeModel(model);
     if (window.ride === api) window.ride = null;
   };
+  if (run) snaps.push(record()); // (the run as it begins: "back a stop" before the first stop served)
   S.set({ ride, tram, game, overlay, api, stop, key: onTab, facts, record, id, url: rideUrl, backdrop });
   window.ride = api;
   requestAnimationFrame(frame);
