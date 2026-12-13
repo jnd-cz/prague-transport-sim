@@ -8,14 +8,21 @@
 // Both: Q/E or ← / → turn, ↑ / ↓ tilt. The same mouse and keys as review mode (#342).
 // Keys (only while inspecting): Space pause, + / - speed, C orbit/fly, T back to the tram,
 // PageDown / PageUp (or . / ,) camera to the next / previous stop, I leave.
+// The line game's (src/main.js) and the city's driving page's (src/cityDrive.js, #1266): the track it reads, `track()`,
+// is the line game's route unless the page gives its own ({ nearest(x, y) -> { s, d }, offset(s, lateral) -> { x, y },
+// at(s) -> { x, y }, height(s) }, route positions s as the game's stops have them).
 import * as THREE from 'three';
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4, 8, 16, 32];
 const STEP = 1 / 30; // longest game step (s): faster speeds take more steps per frame, not longer ones
 
 export class Inspect {
-  constructor({ camera, canvas, getGame, getTramModel, onToggle }) {
+  constructor({ camera, canvas, getGame, getTramModel, onToggle, track = null }) {
     this.camera = camera;
+    this.track = track ?? (() => {
+      const r = this.getGame().route;
+      return { nearest: (x, y) => r.nearest(x, y), offset: (s, d) => r.offset(s, d), at: (s) => r.at(s), height: (s) => r.ground.profile.height(s) };
+    });
     this.canvas = canvas;
     this.getGame = getGame;
     this.getTramModel = getTramModel;
@@ -36,7 +43,8 @@ export class Inspect {
     });
     document.body.appendChild(this.panel);
     const css = document.createElement('style');
-    css.textContent = 'body.inspect #cab, body.inspect #mirror, body.inspect #dash, body.inspect #help, body.inspect #action, body.inspect #pausePanel, body.inspect #assist { display: none !important }';
+    css.textContent = 'body.inspect #cab, body.inspect #mirror, body.inspect #dash, body.inspect #help, body.inspect #action, body.inspect #pausePanel, body.inspect #assist, '
+      + 'body.inspect #tripCard, body.inspect #skipWait { display: none !important }'; // (the last two the city's page's)
     document.head.appendChild(css);
 
     canvas.addEventListener('pointerdown', (e) => {
@@ -120,12 +128,12 @@ export class Inspect {
   // camera to the next (dir 1) or previous stop ahead of / behind the camera, looking at its platform
   _toStop(dir) {
     const g = this.getGame();
-    const route = g.route, cam = this.camera.position;
+    const route = this.track(), cam = this.camera.position;
     const here = route.nearest(cam.x, -cam.z)?.s ?? g.tram.s;
     const list = g.stops.map((st) => st.target);
     const s = dir > 0 ? list.find((t) => t > here + 20) : [...list].reverse().find((t) => t < here - 20);
     if (s === undefined) return;
-    const p = route.offset(s - 45, -14), q = route.at(s - 15), z = route.ground.profile.height(s - 15);
+    const p = route.offset(s - 45, -14), q = route.at(s - 15), z = route.height(s - 15);
     this.camera.position.set(p.x, z + 9, -p.y);
     this.camera.lookAt(q.x, z + 1, -q.y);
     this._setMode('fly');
@@ -171,7 +179,7 @@ export class Inspect {
       cam.rotation.set(this.flyPitch, this.flyYaw, 0);
     }
     // panel: speed, where the tram and the camera are, the keys
-    const st = g.stops[g.nextStop], n = g.route.nearest(cam.position.x, -cam.position.z);
+    const st = g.stops[g.nextStop], n = this.track().nearest(cam.position.x, -cam.position.z);
     const sp = SPEEDS[this.speed];
     this.panel.textContent = [
       `INSPECT  ${this.paused ? 'PAUSED' : `${sp < 1 ? `1/${1 / sp}` : sp}× time`}  ·  camera: ${this.mode}`,
