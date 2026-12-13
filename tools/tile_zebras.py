@@ -2,6 +2,7 @@
 """The pedestrian crossings' zebra paint cut to the city's 500 m tiles, each bar on the tiles' ground (#1059, #31).
 
     python -P -E tools/tile_zebras.py    # the tiles' zebras layer (data/tiles/TILE.objects.bin), its part of data/tiles.json, the measure
+    python -P -E tools/tile_zebras.py --plan   # the tiles whose key changed, and why (--all: build every tile)
 
 A line's world paints them at every start along its own roads (src/streets.js buildZebras): 0.5 m bars every metre
 along OSM's painted crossing ways, 3 m long across the walking direction, none on a tram track (as in Prague), each
@@ -15,6 +16,10 @@ within WAY_NEAR m gets one made, as the page makes it: across the nearest car ro
 ROAD_NEAR m, kerb to kerb (Palackého náměstí: the two crossings from the island over the road had no paint).
 
 **Where a bar goes:** to the tile its middle lies in. One with a corner off the tiles' ground is left out.
+
+**A tile is built again only when its key changed** (tools/layer_keys.py, #1243): its bars' corners in plan, as
+`placed` lays them, and the ground of the tiles they stand on, by its files' digests. Reading OSM's ways takes most of
+a run; laying the bars on the ground the rest.
 
 **A tile's file** (tools/tile_file.py), beside its ground's: the header holds the origin `o` [x, y, z] (the tile's
 middle, the bars' mean height) and `bars`, how many; the payload Float32 x, y, z of a bar's four corners in turn
@@ -134,19 +139,45 @@ def bars(way):
     return out
 
 
-def cut(ways, track_dist, ground, T, E0, N0):
-    """{(e, n): (bars, 4, 3) corners with their heights}, and the counts. `track_dist(xy)`: each point's distance to
-    the nearest track; `ground(xs, ys)`: heights, NaN off the tiles."""
+def placed(ways, track_dist, T, E0, N0):
+    """The bars off the tracks: (their corners in plan (n, 4, 2), their middles (n, 2), the tiles their middles lie in
+    (n, 2) ints), and the counts. `track_dist(xy)`: each point's distance to the nearest track."""
     B = [b for w in ways for b in bars(w)]
     counts = {"ways": len(ways), "bars": len(B), "on a track": 0, "off the ground": 0}
     if not B:
-        return {}, counts
+        return np.zeros((0, 4, 2)), np.zeros((0, 2)), np.zeros((0, 2), int), counts
     mid = np.array([b[0] for b in B])
     ends = np.array([b[1] for b in B]).reshape(-1, 2)
     on = (track_dist(mid) < OFF_TRACK) | (track_dist(ends).reshape(-1, 2) < OFF_TRACK_END).any(axis=1)
     counts["on a track"] = int(on.sum())
     C = np.array([b[2] for b in B])[~on]                     # (n, 4, 2)
     mid = mid[~on]
+    tl = np.column_stack([np.floor((mid[:, 0] + E0) / T), np.floor((mid[:, 1] + N0) / T)]).astype(int)
+    return C, mid, tl, counts
+
+
+def keyed(C, tl, index, T, E0, N0):
+    """{(e, n): {part: digest}} of every tile a bar lies in (tools/layer_keys.py): its bars' corners in plan, the
+    ground of the tiles they stand on, the graph."""
+    import layer_keys
+    G, out = layer_keys.ground(index), {}
+    for e, n in sorted(set(map(tuple, tl.tolist()))):
+        Q = C[(tl[:, 0] == e) & (tl[:, 1] == n)]
+        on = sorted({(math.floor((x + E0) / T), math.floor((y + N0) / T)) for x, y in Q.reshape(-1, 2).tolist()})
+        out[(e, n)] = {"bars": layer_keys.hash_of(Q), "ground": layer_keys.hash_of([[*c, G.get(c)] for c in on]),
+                       "graph": index.get("graph")}
+    return out
+
+
+def cut(ways, track_dist, ground, T, E0, N0, only=None):
+    """{(e, n): (bars, 4, 3) corners with their heights}, and the counts. `track_dist(xy)`: each point's distance to
+    the nearest track; `ground(xs, ys)`: heights, NaN off the tiles. only: these tiles' bars alone."""
+    C, mid, tl, counts = placed(ways, track_dist, T, E0, N0)
+    if not len(C):
+        return {}, counts
+    if only is not None:
+        m = np.array([(e, n) in only for e, n in tl.tolist()], bool)
+        C, mid = C[m], mid[m]
     z = ground(C[:, :, 0].ravel(), C[:, :, 1].ravel()).reshape(-1, 4)
     ok = np.isfinite(z).all(axis=1)
     counts["off the ground"] = int((~ok).sum())
@@ -166,15 +197,17 @@ def zebras_file(name, graph, Q, box):
     return tile_file.pack(header, (Q - np.asarray(o)).astype("<f4").tobytes())
 
 
-def write(out, graph, index, root=ROOT):
-    """The tiles' files and their part of data/tiles.json (the other layers' entries kept): [bytes a tile]."""
+def write(out, graph, index, root=ROOT, kept=None):
+    """The tiles' files and their part of data/tiles.json (the other layers' entries kept): ([bytes a tile], the tiles
+    built {name: {layer: entry}}, their files {digest: bytes}). kept: {name: ((e, n), entry, file)} of the tiles not
+    built, written as they are."""
     from atomic import replacing
     from geo import tile_box
     names = {(t["e"], t["n"]): t["name"] for t in index.get("tiles") or []}
     entries = {t["name"]: t for t in index.get("tiles") or []}
     for t in entries.values():
         t.pop(LAYER, None)
-    keep, sizes = set(), []
+    keep, sizes, built, blobs = set(), [], {}, {}
     for (e, n), Q in sorted(out.items()):
         name = names.get((e, n)) or f"e{e}_n{n}"
         box = tile_box(e, n)
@@ -184,26 +217,42 @@ def write(out, graph, index, root=ROOT):
         keep.add(tile_file.name_of(name, LAYER))
         entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": int(len(Q))}
         sizes.append(len(blob))
+        built[name], blobs[entry[LAYER]["digest"]] = {LAYER: entry[LAYER]}, blob
+    for name, ((e, n), e_, blob) in sorted((kept or {}).items()):
+        entry = entries.setdefault(name, {"name": name, "e": e, "n": n, "box": [round(v, 3) for v in tile_box(e, n)]})
+        tile_file.put(name, LAYER, blob, root)
+        keep.add(tile_file.name_of(name, LAYER))
+        entry[LAYER] = dict(e_)
     tile_file.prune((LAYER,), keep, root, index.get("tiles") or [])    # (a tile with no bar now: its old file)
     index.setdefault("layers", {})[LAYER] = {"over": OVER}
     import sources
     index["provenance"] = sources.stamp("tile_zebras.py", prev=index.get("provenance"), lists={
-        "zebras": sources.single("crossings", "osm", sum(len(q) for q in out.values()), "bars of OSM's painted crossings, on the tiles' ground")})   # (the checkout's snapshot: OSM's extract is dated from it)
+        "zebras": sources.single("crossings", "osm", sum(e[LAYER]["count"] for e in entries.values() if LAYER in e), "bars of OSM's painted crossings, on the tiles' ground")})   # (the checkout's snapshot: OSM's extract is dated from it)
     index["attribution"] = sources.attribution(index["provenance"])
     index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
     tile_file.pack_objects(index, root)   # (the tiles' objects files, of every layer: #1149)
     with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
         json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
-    return sizes
+    return sizes, built, blobs
 
 
 def main():
     import shapely
     import city_osm
+    import geo as G
+    import layer_keys
+    import stepcache
     import tile_objects
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.parse_args()
+    ap.add_argument("--all", action="store_true", help="build every tile, whatever its key (tools/layer_keys.py)")
+    ap.add_argument("--plan", action="store_true", help="say which tiles' keys changed and why; build nothing")
+    ap.add_argument("--tiles", default="", help="build these tiles too (names, comma-separated): a check of the keys' reach")
+    a = ap.parse_args()
     t0 = time.time()
+    tr = None
+    if not a.plan:   # (what the run reads: the tiles' keys, tools/layer_keys.py reads)
+        tr = stepcache._Tracer(ROOT, os.path.join(tile_file.layers_dir(ROOT), "tile_zebras.trace"))
+        tr.install()
     index = tile_file.load_index()
     if not index:
         sys.exit("no data/tiles.json: the city's ground tiles first (tools/city_ground.py --city --build --publish)")
@@ -221,8 +270,32 @@ def main():
         _, d = tree.query_nearest(shapely.points(np.asarray(xy, float)), return_distance=True, all_matches=False)
         return d
     T, (E0, N0) = index["tile"], index["origin"]
-    out, counts = cut(ways, track_dist, tile_objects.CityGround(index), T, E0, N0)
-    sizes = write(out, graph, index)
+    C, _, tl, _ = placed(ways, track_dist, T, E0, N0)
+    deps = keyed(C, tl, index, T, E0, N0)
+    taken = layer_keys.taken(tr) if tr else ()
+    names = {(t["e"], t["n"]): t["name"] for t in index.get("tiles") or []}
+    names = {c: names.get(c) or G.tile_name(*c) for c in deps}
+    dd = {names[c]: v for c, v in deps.items()}
+    K = layer_keys.Keys("tile_zebras")
+    keys, stale = layer_keys.plan(K, dd, a.all, [t for t in a.tiles.split(",") if t], "tile_zebras")
+    if a.plan:
+        for t, ws in sorted(stale.items())[:40]:
+            print(f"  {t}: {'; '.join(ws)}")
+        if len(stale) > 40:
+            print(f"  and {len(stale) - 40} more")
+        return 0
+    only = {c for c in deps if names[c] in stale}
+    out, counts = cut(ways, track_dist, tile_objects.CityGround(index), T, E0, N0, only=None if len(only) == len(deps) else only)
+    at = {names[c]: c for c in deps}
+    kept = {t: (at[t], e, b) for t, (e, b) in layer_keys.kept(K, dd, stale, LAYER).items()}
+    sizes, built, blobs = write(out, graph, index, kept=kept)
+    modules, pkgs, _, missing = tr.found()
+    if missing:
+        raise SystemExit(f"tile_zebras: {missing} child process(es) left no trace")
+    K.note(sorted(stale), keys, dd, layer_keys.reads(tr, modules, pkgs, taken=taken), built, blobs)
+    K.k["tiles"] = {t: v for t, v in K.k["tiles"].items() if t in keys}   # (a tile no bar lies in now: no key)
+    K.save()
+    print(f"{len(only)} of {len(deps)} tiles built, {len(kept)} kept as they were")
     s = sorted(sizes)
     print(f"zebras: {counts['ways']} painted crossings ({len(extra)} of them made for {len(peds)} signalled nodes), {counts['bars']} bars; {counts['on a track']} on a track and "
           f"{counts['off the ground']} off the tiles' ground left out; {counts.get('drawn', 0)} bars over {len(out)} tiles")

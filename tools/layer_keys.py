@@ -20,6 +20,12 @@ A tile's key has two parts, as a ground tile's (tools/tile_keys.py):
   and the wire's files: NOT_READS) and the layers' own folder. A module or a file that changed since makes each tile
   built by that run stale.
 
+A layer whose inputs are cheap to read and costly to lay on the ground (tools/tile_decks.py, tools/tile_zebras.py)
+keys a tile by what it computed of them before the costly part: the records that reach the tile as the step holds
+them (an area with what lies within its reach, a bar's corners), and the tiles' ground they are laid on by its files'
+digests (`ground`). The files read before those records were made are then held by them and are no part of its reads
+(`taken`).
+
 The keys and the layers' files of the tiles built are kept in the machine's data cache (TRAMDATA_CACHE/tile-layers/,
 else reports/layer-keys/ of the checkout): a batch's rebuild runs in a fresh worktree, and its tiles not stale come
 from there. keys.json: per tile its key, the dependencies' digests, its reads (by their hash) and its layers' index
@@ -29,6 +35,7 @@ import hashlib
 import json
 import os
 import sys
+from collections import Counter
 
 import numpy as np
 
@@ -141,13 +148,59 @@ def digest(places):
 
 
 # ---------------------------------------------------------------- what the run read
-def reads(tracer, modules, packages, root=ROOT):
-    """tile_keys.reads_of without what is keyed by place here and the keys' own code."""
+def taken(tracer):
+    """The files a traced process read so far: what the records it keys a tile by were made of (reads' `taken`)."""
+    with tracer.lock:
+        return set(tracer.inputs) | set(tracer.lists)
+
+
+def reads(tracer, modules, packages, root=ROOT, taken=()):
+    """tile_keys.reads_of without what is keyed by place here, the files `taken` and the keys' own code."""
     r = tile_keys.reads_of(tracer, {m for m in modules if m not in BOOKKEEPING}, packages,
                            os.path.join(root, "reports", "tile-layers"), root)
-    r["inputs"] = {k: v for k, v in r["inputs"].items() if k not in NOT_READS and not k.startswith(NOT_READS_UNDER)}
-    r["listings"] = {k: v for k, v in r["listings"].items() if k not in NOT_READS and not k.startswith(NOT_READS_UNDER)}
+    out = lambda k: k in NOT_READS or k.startswith(NOT_READS_UNDER) or k in taken  # noqa: E731
+    r["inputs"] = {k: v for k, v in r["inputs"].items() if not out(k)}
+    r["listings"] = {k: v for k, v in r["listings"].items() if not out(k)}
     return r
+
+
+# ---------------------------------------------------------------- a key from what the step computed
+def hash_of(obj):
+    """A record as one hash (numpy arrays by their values)."""
+    return "%016x%016x" % tile_keys.h128(obj)
+
+
+def ground(index):
+    """{(e, n): the tile's ground file's digest} (None where it has none)."""
+    return {(t["e"], t["n"]): (t.get("ground") or {}).get("digest") for t in index.get("tiles") or []}
+
+
+def plan(K, deps, every=False, ask=(), tool="", log=print):
+    """(the keys {tile: key}, the stale tiles {tile: [reasons]}) of tiles keyed by `deps` {tile: {part: digest}}.
+    every: each tile stale; ask: these tiles too."""
+    keys = {t: key_of(d) for t, d in deps.items()}
+    stale = {t: ["--all"] for t in keys} if every else K.stale(keys, deps)
+    for t in ask:
+        if t not in keys:
+            raise SystemExit(f"{tool}: no tile {t} has this layer")
+        stale.setdefault(t, ["asked"])
+    why = Counter(w.split(" of ")[0] for ws in stale.values() for w in ws)
+    log(f"the keys of {len(keys)} tiles: {len(stale)} to build" +
+        (f" ({', '.join(f'{k} {v}' for k, v in why.most_common())})" if stale else ""))
+    return keys, stale
+
+
+def kept(K, tiles, stale, layer):
+    """{tile: (its index entry, its file)} of `layer` for the tiles not stale, as the run that built them wrote them;
+    a tile with none of the layer is left out."""
+    out = {}
+    for t in tiles:
+        if t in stale:
+            continue
+        e = (K.k["tiles"][t].get("entries") or {}).get(layer)
+        if e is not None:
+            out[t] = (e, K.blob(e["digest"]))
+    return out
 
 
 # ---------------------------------------------------------------- the keys and the files kept

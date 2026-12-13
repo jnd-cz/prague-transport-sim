@@ -130,10 +130,10 @@ the buildings, trees and retaining walls, each object in the tile of its middle,
 crossings, doors, platforms' accesses and the roads' heights, #1189, read by `src/tileNetwork.js`; then `bridge_ways.py`
 on the models). The layers' steps are cached steps (#1243, `rebuild.PACKERS`): they start from the
 index as the ground left it, the layers' parts dropped (`tile_file.ground_only`), and each adds its own, so a rebuild
-with nothing changed skips them all and a change runs the first layer it reaches and those after it. `tile_objects.py`
-is keyed by tile within that (`tools/layer_keys.py`): it builds the tiles whose objects' inputs changed within 100 m
-and writes the others' files as it built them last, from the machine cache (`--plan` says which and why, `--all`
-builds every one). A layer's step writes
+with nothing changed skips them all and a change runs the first layer it reaches and those after it. `tile_objects.py`,
+`tile_decks.py` and `tile_zebras.py` are keyed by tile within that (`tools/layer_keys.py`): each builds the tiles whose
+inputs changed (the objects' within 100 m, a deck area's with what lies within 10 m of it, a tile's bars) and writes the
+others' files as it built them last, from the machine cache (`--plan` says which and why, `--all` builds every one). A layer's step writes
 its files into the build's own folder (`reports/tile-layers/TILE.LAYER.bin`, not published) and ends by packing the
 objects files (`tile_file.pack_objects`): a layer whose digest is the index's comes from that folder, one not built
 in this checkout from the tile's objects file as it stands, and a tile whose file would be the bytes its index entry
