@@ -99,6 +99,9 @@ game and the traffic still make their own meshes.
   and the game's movers between the last two steps (`drawnS`, `src/between.js`, #722). The steps still read
   some poses off the meshes (`traffic._pathObstacles`: the other trams' cars), so a drawn pose is put back
   after the draw; once the core keeps its own state, the renderer blends two of its snapshots instead.
+  The city's page steps 1/60 s and does the same by route position: our tram and the camera (`src/cityDrive.js`
+  `drawnS`) and the timetable's trams (`src/cityTrams.js` `pose`) between the last two steps (#1267). Nothing the
+  steps read is drawn there, so nothing is put back.
 - **State in flat typed arrays** (structure of arrays) for the numerous things: cars, walkers,
   passengers. The WASM benchmark (PERF §9) showed data layout matters more than the language. WASM
   is worth it only for hot kernels later.

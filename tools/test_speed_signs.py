@@ -85,14 +85,14 @@ async (built) => {
     ownDropped: own(fill([50, 19], [15, 4], [50, 5]), work),
     farKept: own(fill([50, 40], [15, 2], [50, 5]), { trailing: [], crossings: [] }),
     withoutWork: own(fill([50, 19], [15, 4], [50, 5]), null),
-    // derailment: R 54 m at 39 and 40 km/h, the same with 100 mm of cant, a 15 km/h switch at 100-110 m under the front or the rear
+    // derailment: R 54 m at 44 and 46 km/h, the same with 100 mm of cant, a 15 km/h switch at 100-110 m under the front or the rear
     derail: (() => {
       const lim = { restriction: (x) => (x >= 100 && x <= 110 ? 15 : 99) };
       const curve = (R, cant = 0) => ({ radiusAt: () => R, cantAt: () => cant }), straight = curve(1e6);
-      return { at39: derailRisk(curve(54), lim, 500, 15, 39 / 3.6), at40: derailRisk(curve(54), lim, 500, 15, 40 / 3.6),
-        canted: derailRisk(curve(54, 0.1), lim, 500, 15, 40 / 3.6), switch22: derailRisk(straight, lim, 105, 15, 22 / 3.6),
-        switch23: derailRisk(straight, lim, 105, 15, 23 / 3.6), rear: derailRisk(straight, lim, 120, 15, 23 / 3.6),
-        past: derailRisk(straight, lim, 130, 15, 23 / 3.6), DERAIL };
+      return { at44: derailRisk(curve(54), lim, 500, 15, 44 / 3.6), at46: derailRisk(curve(54), lim, 500, 15, 46 / 3.6),
+        canted: derailRisk(curve(54, 0.1), lim, 500, 15, 46 / 3.6), switch25: derailRisk(straight, lim, 105, 15, 25 / 3.6),
+        switch26: derailRisk(straight, lim, 105, 15, 26 / 3.6), rear: derailRisk(straight, lim, 120, 15, 26 / 3.6),
+        past: derailRisk(straight, lim, 130, 15, 26 / 3.6), DERAIL };
     })(),
   };
 }
@@ -245,8 +245,8 @@ def check_rules(r):
     want("a 15 elsewhere stays", r["farKept"], [50] * 40 + [15] * 2 + [50] * 5)
     want("without the line's trackwork OSM's 15 stays", r["withoutWork"], [50] * 19 + [15] * 4 + [50] * 5)
     d = r["derail"]
-    want("derailment: over 2.25 m/s² in a curve, less the cant, or 1.5 times a switch's 15 under any part of the tram",
-         [d["at39"], d["at40"], d["canted"], d["switch22"], d["switch23"], d["rear"], d["past"]], [None, "curve", None, None, "trackwork", "trackwork", None])
+    want("derailment: over 2.89 m/s² in a curve, less the cant, or 1.7 times a switch's 15 under any part of the tram",
+         [d["at44"], d["at46"], d["canted"], d["switch25"], d["switch26"], d["rear"], d["past"]], [None, "curve", None, None, "trackwork", "trackwork", None])
     want("for a second on end", d["DERAIL"]["secs"], 1)
     return f
 

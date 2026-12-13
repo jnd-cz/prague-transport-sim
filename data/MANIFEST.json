@@ -1,8 +1,8 @@
 {
  "snapshot": "2026-12-09a",
- "built_at_commit": "0e9adf6d",
- "published": "2026-12-12 20:44",
- "note": "batch of PR #1248 (#1234): one tram head an approach, the switch tips, the routes at their stop signs, the waiting trams, the tiles' network layer",
+ "built_at_commit": "c6886656",
+ "published": "2026-12-13 15:13",
+ "note": "#1234 batch: one tram head an approach, the direction rule for one-way road signals, the junctions' middles, Braník's corridor and loop, Motol's depot head, the answered places' handover (lines 9 17 22 23 37 and the city rebuilt at c6886656)",
  "files": {
   "city.beds.json": {
    "size": 1900688,
@@ -61,16 +61,16 @@
    "sha256": "6ca14179e2cc3a158aff9f46e292d70280860f57042ad1cd29bf63ef57dc2d98"
   },
   "city.heads.json": {
-   "size": 2264736,
-   "sha256": "9c2811a587887e78e51e43f45b805383b515c2bb69c84839046d04a6fb354e98"
+   "size": 2250975,
+   "sha256": "d06a04a1c550d4569f44db62710807c6f336d654782ac651754f931d994cabca"
   },
   "city.heights.json": {
    "size": 1383613,
    "sha256": "7be7e3a529f1a78a2ac7941ff36208639216be8e2dadba3bbd2502d225f5ae12"
   },
   "city.junctions.json": {
-   "size": 954763,
-   "sha256": "4148e68c52a5134af42ec067043e954db38ebf6c38cfcc2f954590734ad23382"
+   "size": 946657,
+   "sha256": "75c1067f4e76db0ea5028ad23ab79d246b71a702649ead5ede1fad52c24bc6c3"
   },
   "city.limits.json": {
    "size": 5072805,
@@ -81,8 +81,8 @@
    "sha256": "8e9c5bc333eb77ce42a24e1c09fedd36b95242aa7f751f25d590a3a0d7089658"
   },
   "city.placement.json": {
-   "size": 2236264,
-   "sha256": "12b0242eabace93f4b1b1886845a3bb9bf97886571826558043a51cc72b150e1"
+   "size": 2274395,
+   "sha256": "a820044222f78e66cc06c2b280fa45cbd540dbfc1295e555de1f3fb4c0fdec0a"
   },
   "city.platforms.json": {
    "size": 195388,
@@ -357,20 +357,20 @@
    "sha256": "71f7091ed12e4ee02a6dd8150fd82715aba5c922d8093ad56c47adacee25917f"
   },
   "line9.built.geojson": {
-   "size": 209915,
-   "sha256": "545a0db628ad6c68375457533bc6e3205a3606eef47941bfde48bb049d355c51"
+   "size": 209914,
+   "sha256": "f2104c3a5aa040806d4645a34181d1b51d9fdb51696e3f42d17b8d3651e2c852"
   },
   "line9.dtm.json": {
    "size": 10673788,
-   "sha256": "9f379cd71817be3db1bd8d9379be043ad4cb3f8de01fa9d182bf0e0254b5cdcd"
+   "sha256": "a591fe1f1805711c01c66918a79a66675c85de0dad09047a2b421e24ba817864"
   },
   "line9.features.json": {
    "size": 1208587,
-   "sha256": "e328e9c9566b573c0a421b6002129c3761d94a91e251ad073a278bf4bb8df293"
+   "sha256": "6b4d64c4cd6273ad7b7573af5af09073e897cc12a1840c4462d71a7c1ce6c1d0"
   },
   "line9.geo.json": {
    "size": 472454,
-   "sha256": "c7705fb372ff2ab166d1afbdecb3c17d620d9e0e291d34adae3856ad3d3bcb6b"
+   "sha256": "1eeab360298732143ec6d97653dd4ddb9e75c9e2a42959c4fa7caf71f3ff5139"
   },
   "line9.ground.bin": {
    "size": 27697795,
@@ -378,15 +378,15 @@
   },
   "line9.ground.json": {
    "size": 88610,
-   "sha256": "1bd4422ce8ca926ea88d09a66d54caf9decb35ba559dd7cdc781385fe28110ed"
+   "sha256": "d2d423bcbf9b7d8117d3f971c82792fc9eb2ca1cdb13a424f849cd742bf00476"
   },
   "line9.json": {
-   "size": 6331455,
-   "sha256": "9fe4b93aa7a3f86a71b37199d688c6f0dbfbada347b957ee400410a24c28b86b"
+   "size": 6331444,
+   "sha256": "50726997645555f3e5f1ff214b8503c9e9aee8dfa73e92dcf6582bea19a5553c"
   },
   "line9.network.json": {
    "size": 12824718,
-   "sha256": "a718556c48aa629abae3535edbfbbbd19db16d68d590c6caf1220e8030e897ca"
+   "sha256": "f5f2f6ea007b7bab0b28b301d0bb4bb1440c326f5ece96a824fba93bea92d453"
   },
   "line9.streets.bin": {
    "size": 5723747,

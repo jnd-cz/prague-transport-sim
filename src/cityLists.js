@@ -7,7 +7,8 @@
 //   lanes' own stop lines, read only the signal's state). The city has it where its stop line is within MATCH m (the
 //   rule may differ: the line files were built without OSM's tram crossings, #1026 `tram`), or, of those left, the next
 //   one along within JUNCTION m with no other signal between (one junction's signal, placed apart: #1026 `merged`,
-//   `roads`). A line signal the city lacks stays as it was, cars stopping at it (until the road network binds them,
+//   `roads`); one left where the city drops a signal for the maintainer's answer on its approach takes that answer's
+//   head before it (`answered`). A line signal the city lacks stays as it was, cars stopping at it (until the road network binds them,
 //   #1035); a city signal the line lacks comes after the line's, with no car lanes. Each listed in data.cityLists.
 //   A signal's head (the stop it hangs by) is the city's stop id, turned into the line's stop index by the stop's name.
 //   Its way out (`goDir`), distant signal (`distant`, its s or null) and the opposite track's crossing (`backCross`, read
@@ -30,6 +31,9 @@ export const MATCH = 3;
 // m: of the signals left, a line's and a city's with no other between, this near, are one junction's (the most measured
 // apart: 17 m, line 9 s 25717, two walks through the junction deciding differently; tools/test_city_lists.py)
 export const JUNCTION = 20;
+// m: a line signal left beside an answer's dropped signals takes the answer's head this near at most (the most on the
+// five lines: 42 m, Palackého náměstí from Výtoň, #1234)
+export const ANSWERED = 60;
 // m: a city stop of the line stop's name whose stop point is this near the line's is that stop
 const STOP_NEAR = 30;
 const FIELDS = ['s0', 's', 'cross', 'edge', 'farEdge', 'demand', 'drop', 'hang', 'rule', 'goDir', 'distant', 'backCross', 'key'];
@@ -38,7 +42,7 @@ export function applyCityLists(data, placement) {
   if (placement.format !== 1) throw new Error(`data/city.placement.json is of format ${placement.format}, the page reads 1`);
   if (placement.graph !== data.trackGraph.build) throw new Error(`data/city.placement.json is of graph build ${placement.graph}, data/city.graph.json is ${data.trackGraph.build}: tools/rebuild.py's city phase`);
   const along = new PlacementAlong(new GraphRoute(data.trackGraph, data.trackRoutes.path.pieces));
-  const out = { signals: { matched: 0, moved: [], lineOnly: [], cityOnly: [] }, stops: { matched: 0, lineOnly: [] }, crossings: {} };
+  const out = { signals: { matched: 0, moved: [], lineOnly: [], cityOnly: [], answered: [] }, stops: { matched: 0, lineOnly: [] }, crossings: {} };
   // stops first: the signals' heads point to them
   const cityStops = along.stops(placement.stops);
   const byId = new Map();
@@ -67,16 +71,34 @@ export function applyCityLists(data, placement) {
   });
   const lines = data.signals || [], used = new Set(), pair = new Map(); // line index -> city index
   const take = (i, k) => { pair.set(i, k); used.add(k); };
+  // (a record the city drops for the maintainer's answer on its approach, `approach` its id, is paired last, below:
+  // the OSM signals the answer drops stand among the junction's own, nearer a line signal than its partner, line 17's
+  // at s 10731 and 13144)
+  const ans = new Set(city.flatMap((c, j) => (c.drop && c.approach !== undefined ? [j] : [])));
+  const taken = (j) => used.has(j) || ans.has(j);
   for (const [i, d] of lines.entries()) {
-    const k = nearest(city, d.s, MATCH, used);
+    const k = nearest(city, d.s, MATCH, taken);
     if (k >= 0) take(i, k);
   }
   // (of those left, one junction's placed apart: the next along, nothing between)
-  const between = (a, b) => lines.some((x) => x.s > a && x.s < b) || city.some((x) => x.s > a && x.s < b);
+  const between = (a, b) => lines.some((x) => x.s > a && x.s < b) || city.some((x, j) => !ans.has(j) && x.s > a && x.s < b);
   for (const [i, d] of lines.entries()) {
     if (pair.has(i)) continue;
-    const k = nearest(city, d.s, JUNCTION, used);
+    const k = nearest(city, d.s, JUNCTION, taken);
     if (k >= 0 && !between(Math.min(d.s, city[k].s), Math.max(d.s, city[k].s))) take(i, k);
+  }
+  // (a line signal left where the city drops a signal for the maintainer's answer on its approach, within JUNCTION m,
+  // nothing between: one of the junction's signals the answer's heads stand for. Its car lanes go with it: it takes the
+  // answer's head on this route nearest it that none has taken. Palackého náměstí from Výtoň: line 17's at s 10096,
+  // the head 42 m before; line 22's at s 12490, the second of two heads 21 m past it, #1234. Where other line signals
+  // have taken them all it stays the line's own, cars stopping at it: a dropped signal has no state for its lanes,
+  // src/traffic.js _loadSignals)
+  for (const [i, d] of lines.entries()) {
+    if (pair.has(i)) continue;
+    const k = nearest(city, d.s, JUNCTION, (j) => !ans.has(j));
+    if (k < 0 || between(Math.min(d.s, city[k].s), Math.max(d.s, city[k].s))) continue;
+    const h = nearest(city, d.s, ANSWERED, (j) => used.has(j) || city[j].drop || city[j].approach !== city[k].approach);
+    if (h >= 0) { take(i, h); out.signals.answered.push(i); }
   }
   for (const [i, d] of lines.entries()) {
     if (!pair.has(i)) { out.signals.lineOnly.push({ i, s: Math.round(d.s), rule: d.rule }); continue; }
@@ -113,9 +135,9 @@ export function applyCityLists(data, placement) {
   return out;
 }
 
-// the index in list of the signal nearest s within r m not in used, else -1
-function nearest(list, s, r, used) {
+// the index in list of the signal nearest s within r m not taken (taken(j)), else -1
+function nearest(list, s, r, taken) {
   let k = -1;
-  list.forEach((c, j) => { if (!used.has(j) && Math.abs(c.s - s) <= r && (k < 0 || Math.abs(c.s - s) < Math.abs(list[k].s - s))) k = j; });
+  list.forEach((c, j) => { if (!taken(j) && Math.abs(c.s - s) <= r && (k < 0 || Math.abs(c.s - s) < Math.abs(list[k].s - s))) k = j; });
   return k;
 }
