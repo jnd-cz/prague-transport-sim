@@ -14,6 +14,7 @@ import { aiLineCurrent } from './electric.js';
 import { TrackPlace } from './trackPlace.js';
 import { carTypeOf } from './carTypes.js';
 import { circles, chainHead, kindOf, whyOf, speedOf, fromRight, STAND_V } from './waits.js';
+import { smoothPolyline } from './route.js';
 
 // a chain of agents standing behind one head this long (s) is listed with its head (this.longChains, #560; openOMSI's
 // stats name every car standing over a minute with its chain's head)
@@ -97,7 +98,7 @@ class Path {
 // its two ends), or one a station (n stations at (k + 0.5) / n of the edge's length, null where the lane is not there:
 // the stations between its ends, the offset between them as the line between the two; a lane that begins along its edge
 // begins half a station before its first). Each point is moved square to the segment it lies on (from it on: a point on
-// a vertex, by the segment after it). [] where under 0.5 m is left.
+// a vertex, by the segment after it). [] where under 0.5 m is left. Its `at`: each point's m along the edge.
 function laneSpan(p, off, lo, hi) {
   const n = p.length, cum = [0];
   for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
@@ -125,13 +126,34 @@ function laneSpan(p, off, lo, hi) {
     o = at.map(() => off / 100);
   }
   let k = 0;
-  return at.map((s, i) => {
+  const out = at.map((s, i) => {
     // (the segment it lies on; a point within float's noise of a vertex is that vertex)
     while (k < n - 2 && cum[k + 1] <= s + 1e-9) k++;
     const seg = cum[k + 1] - cum[k], safe = seg > 0 ? seg : 1, t = Math.abs(s - cum[k]) < 1e-9 ? 0 : (s - cum[k]) / safe;
     const dx = p[k + 1][0] - p[k][0], dy = p[k + 1][1] - p[k][1];
     return [p[k][0] + dx * t + (dy / safe) * o[i], p[k][1] + dy * t - (dx / safe) * o[i]];
   });
+  out.at = at;
+  return out;
+}
+
+// m along a lane's line (a to b) of a place m along its edge (a stop line): through the points laneSpan made at their
+// edge's m, onto their own arc length; on a line smoothed (`sm`, smoothPolyline's: its points at `s` m along the raw
+// line), onto the smoothed line's own arc length there
+function alongLane(raw, sm) {
+  const arc = (P) => { const c = [0]; for (let i = 1; i < P.length; i++) c.push(c[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return c; };
+  const rs = arc(raw), ps = sm && arc(sm.pts);
+  return (m) => { const r = interp(raw.at, rs, m); return sm ? interp(sm.s, ps, r) : r; };
+}
+
+// ys at x along the rising xs (held at the ends)
+function interp(xs, ys, x) {
+  const n = xs.length;
+  if (x <= xs[0]) return ys[0];
+  if (x >= xs[n - 1]) return ys[n - 1];
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; }
+  return ys[lo] + ((ys[hi] - ys[lo]) * (x - xs[lo])) / (xs[hi] - xs[lo] || 1);
 }
 
 // a path's curve through a junction (data/city.lanes.json `c`): the cubic from p0 to p1 with its handles c1, c2, at
@@ -534,6 +556,10 @@ export class Traffic {
     // src/roadHeights.js, the record's §4; of the roads' build these lanes are of)
     let H = this.ground.roadHeights || null;
     if (H && H.roads !== R.build) { console.warn(`the tiles' network layer is of roads ${H.roads}, data/city.roads.json is ${R.build}`); H = null; }
+    // (a car drives a lane's line smoothed where the file says so, `smooth` [step, radius]: tools/city_lanes.py drive_line,
+    // as the line network's car paths were, both ends where they are; OSM's corners turned a van's box into a passing
+    // tram, #1259's question 4. A line of two points is straight already)
+    const SM = L.smooth || null;
     const edgePts = (e) => {
       const f = E.xy[e], out = [];
       let x = 0, y = 0;
@@ -584,14 +610,17 @@ export class Traffic {
         if (road.path.length >= 15) addIndex('r', this.roads.length - 1, road.path); // spawn only on real streets
       }
       if (!road) continue;
-      const pts = laneSpan(road.path.p, L.off[ln], L.from[ln] / 100, L.to[ln] / 100);
-      if (pts.length < 2) continue;
+      const raw = laneSpan(road.path.p, L.off[ln], L.from[ln] / 100, L.to[ln] / 100);
+      if (raw.length < 2) continue;
+      const sm = SM && raw.length > 2 ? smoothPolyline(raw, SM[0], SM[1]) : null, pts = sm ? sm.pts : raw, along = alongLane(raw, sm);
       const lo = L.from[ln] / 100, hi = L.to[ln] / 100, d = L.dir[ln];
       const make = (dir) => {
         const path = new Path(dir > 0 ? pts : [...pts].reverse());
         path.hf = road.hf; // (what its cars stand on, for the level of the places on it: _trackCrossings)
         const lane = { id: dir < 0 && d === 0 ? nL + ln : ln, ln, road, k: e, dir, sel: L.i[ln], w: L.w[ln], path, lo, hi,
-          from: find(dir > 0 ? E.a[e] : E.b[e]), to: find(dir > 0 ? E.b[e] : E.a[e]), outs: [] };
+          from: find(dir > 0 ? E.a[e] : E.b[e]), to: find(dir > 0 ? E.b[e] : E.a[e]), outs: [],
+          // (m along it of a place m along its edge)
+          sOf: dir > 0 ? along : (m) => path.length - along(m) };
         this.laneList.push(lane);
         road.lanes.push(lane);
         // (in the grid of lane points every 2 m: a lane's own points may be 10 m apart)
@@ -2003,7 +2032,7 @@ export class Traffic {
       const g = gOf.get(lane.ln), ctl = g && J.get(g);
       if (!ctl) continue;
       const stop = stopOf.get(lane.ln);
-      const back = stop === undefined ? 0 : Math.max(0, Math.min(lane.path.length, lane.dir > 0 ? lane.hi - stop : stop - lane.lo));
+      const back = stop === undefined ? 0 : Math.max(0, Math.min(lane.path.length, lane.path.length - lane.sOf(stop)));
       lane.light = { group: g, J: ctl, head: headOf.get(g)?.[0] ?? -1, back, src: 'city' };
       this.lightLanes.push(lane);
       n++;
