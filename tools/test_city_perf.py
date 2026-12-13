@@ -49,7 +49,7 @@ class Quiet(serve.NoCache):
 
 def open_menu(page, url, short):
     if short:
-        page.add_init_script(f"window.perfTestMs = {short}")
+        page.add_init_script(f"window.perfTestMs = {short}; window.perfTraceMs = 3000")
     page.goto(url, timeout=300000)
     page.wait_for_function("() => window.perfTest && window.cityPage?.ride && !document.getElementById('menu').classList.contains('hidden')",
                            timeout=300000)
@@ -185,6 +185,17 @@ def main():
             page.wait_for_selector("#prBox.show")
             page.click("#prBox button:not(.go)")
             report["menu"] = page.evaluate("({ open: document.getElementById('prBox').classList.contains('show'), paused: window.cityPage.ride.game.paused })")
+            # (#1225 step 7: Record 30 s from the menu's Graphics tab (3 s here): back to the ride, which goes on, then the
+            # dialog with the recording; Send with a note)
+            menu_ui.click(page, "#btnPerfTraceMenu")
+            report["rec"] = page.evaluate("""() => ({ shown: document.getElementById('prRec').classList.contains('show'),
+              menu: !document.getElementById('menu').classList.contains('hidden'), paused: window.cityPage.ride.game.paused })""")
+            page.wait_for_selector("#prBox.show", timeout=30000)
+            report["recDialog"] = page.text_content("#prBox")
+            page.fill("#prBox textarea", "recorded here")
+            page.click("#prBox button.go")
+            page.wait_for_function("() => window.perfTraceSent", timeout=20000)
+            page.wait_for_function("() => !document.getElementById('prBox').classList.contains('show')", timeout=8000)
             # (the run's end screen offers it once the log holds 30 s: Look and send opens it)
             page.evaluate("() => { window.menu.back(); window.cityPage.ride.game.paused = false; }")
             page.wait_for_function("() => window.perfLog.sum >= 30000", timeout=90000)
@@ -211,6 +222,16 @@ def main():
     if not sent or sent.get("line") != "city" or not sent.get("report") or (sent.get("perf") or {}).get("seconds", 0) < 10 \
             or not (sent.get("machine") or {}).get("gpu") or "draw" not in ((sent.get("perf") or {}).get("parts") or {}):
         fails.append(f"the report's note: {sent and {k: sent.get(k) for k in ('kind', 'line', 'report', 'perf')} }")
+    traced = next((n for n in notes if n.get("kind") == "perf" and n.get("note") == "recorded here"), None)
+    tr = (traced or {}).get("trace") or {}
+    print(f"  Record 30 s (3 s here) from the menu: {report['rec']}; its note: {tr.get('frames')} frames over {tr.get('seconds')} s, "
+          f"{len(tr.get('events') or [])} events, {len(tr.get('hitches') or [])} hitches, {len(json.dumps(tr)) // 1024} kB")
+    if traced:
+        print("\n".join(feedback.trace_lines(traced, most=3)))
+    if not (report["rec"] == {"shown": True, "menu": False, "paused": False} and "Recorded" in report["recDialog"]
+            and traced and traced.get("line") == "city" and tr.get("frames", 0) >= 60 and "draw" in (tr.get("cols") or [])
+            and "trams" in (tr.get("cols") or [])):
+        fails.append(f"Record 30 s from the city's menu: {report['rec']}, {traced and {k: traced.get(k) for k in ('kind', 'line')} }, {tr.get('frames')} frames, {tr.get('cols')}")
     if report["menu"] != {"open": False, "paused": True} or not report["end"]:
         fails.append(f"the report from the menu (Cancel: closed, the ride paused): {report['menu']}; from the run's end screen: {report['end']}")
     print(f"the city's test: {line(res)}")

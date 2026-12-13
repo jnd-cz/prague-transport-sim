@@ -9,7 +9,7 @@
 // MIN_S s of driving, `sync`), and from a shift's or a run's end (src/perfTest.js offerPerf). Both pages use it: the line
 // game's (src/main.js) and the city's (src/cityDrive.js).
 import { t, onLangChange } from './i18n.js';
-import { machine, browserOf } from './perf.js';
+import { machine, browserOf, Trace } from './perf.js';
 import { sendNote, errors } from './report.js';
 
 export const MIN_S = 10; // s of logged driving before a report is offered
@@ -37,12 +37,17 @@ export function reportRows(s, m, ua = navigator.userAgent) {
   return rows;
 }
 
+// Record 30 s (#1225 step 7): every driving frame of TRACE_MS whole, then this dialog with it (tools/test_perf.py sets
+// window.perfTraceMs shorter)
+const TRACE_MS = window.perfTraceMs || 30000;
+
 export class PerfReport {
   // log(): the page's frame-time log (src/perf.js PerfLog); renderer: the page's; line(): what the page drives ('city'
   // or a line's name); pause(on): as the feedback form's (src/report.js Reporter): with no argument the game paused,
   // returning whether it was, with one set so
-  constructor({ log, renderer, line, pause = () => true }) {
-    Object.assign(this, { log, renderer, line, pause });
+  // live(): a ride or shift under way, to record (Record 30 s)
+  constructor({ log, renderer, line, pause = () => true, live = () => true }) {
+    Object.assign(this, { log, renderer, line, pause, live });
     this.shown = false; // (the buttons offering it: shown once the log holds MIN_S s)
     const css = document.createElement('style');
     css.textContent = `
@@ -57,29 +62,62 @@ export class PerfReport {
 #prBox .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; flex-wrap: wrap }
 #prBox button { font: inherit; color: #eee; background: #2c313a; border: 1px solid #555; border-radius: 6px; padding: 8px 14px; cursor: pointer }
 #prBox button.go { background: #3d5a80; border-color: #6a8fc0 }
-#prBox .dim { opacity: .7; font-size: 12px; word-break: break-word }`;
+#prBox .dim { opacity: .7; font-size: 12px; word-break: break-word }
+#prRec { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 79; display: none; background: rgba(150,20,20,.85);
+  color: #fff; border-radius: 6px; padding: 4px 10px; font: 13px/1.4 system-ui, sans-serif; pointer-events: none }
+#prRec.show { display: block }`;
     document.head.appendChild(css);
     this.box = el('div', { id: 'prBox' });
     this.box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') this.close(); });
     document.body.append(this.box);
     this.buttons = ['btnPerfReport', 'btnPerfReportMenu'].map($).filter(Boolean);
     for (const b of this.buttons) { b.hidden = true; b.addEventListener('click', () => this.open()); }
+    // (Record 30 s: offered while a ride or shift is under way, the pause panel's and the menu's Graphics tab's)
+    this.traceBtns = ['btnPerfTrace', 'btnPerfTraceMenu'].map($).filter(Boolean);
+    for (const b of this.traceBtns) { b.hidden = true; b.addEventListener('click', () => this.record()); }
+    this.canRecord = false; this.trace = null; this.traced = null;
+    this.rec = el('div', { id: 'prRec' });
+    document.body.append(this.rec);
     onLangChange(() => { if (this.isOpen) this.render(); });
   }
 
   get isOpen() { return this.box.classList.contains('show'); }
 
   // each frame: the buttons offering a report shown once the log holds MIN_S s of driving (a change only touches them)
+  // (a recording: the seconds left shown, and at its end the dialog with it; a new log, a new ride's, ends it)
   sync() {
-    const on = this.log().sum >= MIN_S * 1000;
-    if (on === this.shown) return;
-    this.shown = on;
-    for (const b of this.buttons) b.hidden = !on;
+    const log = this.log(), on = log.sum >= MIN_S * 1000, can = log.n > 0 && !this.trace && this.live();
+    if (on !== this.shown) { this.shown = on; for (const b of this.buttons) b.hidden = !on; }
+    if (can !== this.canRecord) { this.canRecord = can; for (const b of this.traceBtns) b.hidden = !can; }
+    const tr = this.trace;
+    if (!tr) return;
+    if (log.trace !== tr) { this.stopRecord(); return; }
+    const left = Math.max(0, Math.ceil((tr.ms - tr.sum) / 1000));
+    if (left !== this.left) { this.left = left; this.rec.textContent = t('pr.recording', { s: left }); }
+    if (tr.done) { log.trace = null; this.stopRecord(); this.open(tr.out(log)); }
   }
 
-  // the dialog over whatever is shown (the menu too), the game paused while it is open
-  open() {
+  // Record 30 s: back to the ride (the menu closed, the game going on) and every driving frame recorded from here
+  record() {
+    if (this.trace) return;
+    this.canRecord = false;
+    for (const b of this.traceBtns) b.hidden = true;
+    this.trace = new Trace(TRACE_MS);
+    this.log().trace = this.trace;
+    this.left = null;
+    this.rec.textContent = t('pr.recording', { s: Math.ceil(TRACE_MS / 1000) });
+    this.rec.classList.add('show');
+    window.menu?.back();
+    this.pause(false);
+  }
+
+  stopRecord() { this.trace = null; this.rec.classList.remove('show'); }
+
+  // the dialog over whatever is shown (the menu too), the game paused while it is open; `traced`: a recording's, which
+  // goes with it
+  open(traced = null) {
     if (this.isOpen) return;
+    this.traced = traced;
     this.sum = this.log().summary(); // (what is shown is what goes)
     this.wasPaused = this.pause();
     this.render();
@@ -88,13 +126,16 @@ export class PerfReport {
   }
 
   render() {
-    const s = this.sum, p = el('div', { className: 'p' }, el('b', {}, t('pr.title')));
+    const s = this.sum, tr = this.traced, p = el('div', { className: 'p' }, el('b', {}, t(tr ? 'pr.titleTrace' : 'pr.title')));
     const ok = s && s.seconds >= MIN_S;
     if (!ok) p.append(el('p', {}, t('pr.none', { s: MIN_S })));
     else {
       const m = machine(this.renderer);
       p.append(el('div', { className: 'dim' }, t('pr.what')),
-        el('table', {}, ...reportRows(s, m).map(([k, v]) => el('tr', {}, el('td', {}, k), el('td', {}, v)))),
+        el('table', {}, ...reportRows(s, m).map(([k, v]) => el('tr', {}, el('td', {}, k), el('td', {}, v))),
+          ...(tr ? [el('tr', {}, el('td', {}, t('pr.trace')),
+            el('td', {}, t('pr.traceIs', { n: tr.frames, s: tr.seconds, kb: Math.ceil(JSON.stringify(tr).length / 1024) })))] : [])),
+        ...(tr ? [el('div', { className: 'dim' }, t('pr.traceWhat'))] : []),
         el('div', { className: 'dim' }, t('pr.also', { n: errors.length })));
       this.note = el('textarea', { rows: 3, maxLength: MAX_NOTE, placeholder: t('pr.note') });
       p.append(this.note);
@@ -113,11 +154,13 @@ export class PerfReport {
   async send() {
     this.sendBtn.disabled = true;
     this.msg.textContent = t('fb.sending');
-    const id = await sendNote({ kind: 'perf', line: this.line(), note: this.note.value.trim(), perf: this.sum, report: true });
+    const tr = this.traced;
+    const id = await sendNote({ kind: 'perf', line: this.line(), note: this.note.value.trim(), perf: this.sum, report: true, ...(tr ? { trace: tr } : {}) });
     if (!id) { this.msg.textContent = t('fb.errorFailed'); this.sendBtn.disabled = false; return; }
     this.msg.textContent = t('fb.sent', { id });
     this.note.value = '';
     setTimeout(() => { if (this.isOpen && this.msg.textContent.includes(id)) this.close(); }, 4000);
     window.perfReportSent = id; // (tools/test_city_perf.py, tools/test_perf.py)
+    if (tr) window.perfTraceSent = id;
   }
 }

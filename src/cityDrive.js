@@ -249,7 +249,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   addFacts(() => ({ machine: machine(renderer), load: window.loadTimes || null, perf: perfLog.summary() }));
   const perfOverlay = new PerfOverlay(renderer, renderer.domElement, () => setting('scale'));
   // the player's report of how the ride runs (src/perfReport.js): the pause panel's and the menu's button, a run's end
-  const perfReport = new PerfReport({ log: () => perfLog, renderer, line: () => 'city', pause });
+  const perfReport = new PerfReport({ log: () => perfLog, renderer, line: () => 'city', pause, live: () => !!cur && !cur.backdrop && !cur.game.ended });
   const S = { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, objects, files, audio, lamps, view, box, hud, page, controls,
     touch, pad, cabFrame, mirror, ours, ends, first: true, days: new Map(), draws: 0, set: (R) => { cur = R; controls.reset(); },
     toMenu: () => toMenu(), keep: () => keep(), rides: 0,

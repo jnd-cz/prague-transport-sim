@@ -664,7 +664,8 @@ const perfTest = new PerfTest({
 // the player's report of how the shift runs (src/perfReport.js, #1225): the pause panel's and the menu's button, a
 // shift's end; the game paused while it is open
 const perfReport = new PerfReport({ log: () => perfLog, renderer, line: () => data.line,
-  pause: (on) => { if (!game) return true; if (on !== undefined) { game.paused = on; return on; } const was = game.paused; game.paused = true; return was; } });
+  pause: (on) => { if (!game) return true; if (on !== undefined) { game.paused = on; return on; } const was = game.paused; game.paused = true; return was; },
+  live: () => !!game && !game.finished });
 
 fetchForecast(); // (the outdoor temperature: src/weather.js)
 
