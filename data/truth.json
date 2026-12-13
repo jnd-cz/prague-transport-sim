@@ -12536,6 +12536,12 @@
      -0.6821
     ],
     "head": true,
+    "at": [
+     -1907.93,
+     -6148.97
+    ],
+    "atQuote": "Nádraží Braník towards loop, the stop lane could be moved in front of the signal",
+    "atSource": "the maintainer on the Braník corridor's picture, 2026-12-13 (#1234): placed 5.5 m (PLACED_AHEAD) before the head's pole on the loop's track; the rules had it 35 m before the pole (keptPastCross)",
     "pole": [
      -1912.29,
      -6153.7
@@ -13510,6 +13516,26 @@
     "answer": "toward the tips of the facing switch behind it: placed where the build of PR #1248 had it, on the switch's leg, it is one head with the other leg's before the switch (one_head, beforeSwitch)",
     "quote": "Průběžná, Královka can be moved further towards tips",
     "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): the clearance moved it 5.0 m back from the shallow diamond crossing"
+   },
+   {
+    "id": "12214879658@8+",
+    "node": 12214879658,
+    "edge": 8,
+    "dir": 1,
+    "toward": [
+     0.9965,
+     -0.0832
+    ],
+    "head": true,
+    "at": [
+     -6242.82,
+     -1342.2
+    ],
+    "x": -6242.82,
+    "y": -1342.2,
+    "answer": "the head before the switch to Vozovna Motol for trams running east: its stop line 6 m (SIGNAL_BACK) before OSM's signal, which stands 4.6 m before the fork; not at the zebra 46 m back",
+    "quote": "Motol is correctly removed there. Next signal should be before branching to the depot",
+    "source": "the maintainer on the Braník rules' picture, 2026-12-13 (#1234): the junctionEdge at Motol's zebra stood for this signal until in_junction took it"
    }
   ]
  },
