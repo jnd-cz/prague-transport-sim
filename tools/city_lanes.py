@@ -58,7 +58,8 @@ turn is left to it (`closed`); a left turn's curve starts later and passes wide 
 park's area); the paths into and out of them are there as on any lane.
 **The track**: `rails` [lane, cm from, cm to along the lane's edge, track edge, mm from, mm to] where a lane runs on
 a track (within ON_RAILS m of its axis and ON_TURN of its direction); `crossings` [index into the roads file's
-crossings, lane, cm along its edge] for each lane a crossing's road edge has there; `over` [path, track edge, mm]
+crossings, lane, cm along its edge] for each lane a crossing's road edge has there (a level crossing: the lanes of
+the edges at its road node, at their end there); `over` [path, track edge, mm]
 where a path's curve crosses a track (the connectors first, then the joins).
 **Its identity**: `build`, the CRC-32 of its lanes and paths (`build_id`): what a reader that names a lane by its
 number (a tile's network layer) says it read.
@@ -1158,35 +1159,40 @@ def on_rails(G, L, P, frames, track=None):
 
 
 def crossed(R, L, P, frames):
-    """Per crossing of the roads file with a road edge, the lanes that edge has there: [crossing, lane, cm along the
-    edge] (a parking strip is crossed like a lane: a walker steps through it)."""
+    """Per crossing of the roads file, the lanes it crosses: [crossing, lane, cm along the lane's edge]. A footway's
+    crossing (`road` [edge, mm]) the lanes its edge has there (a parking strip is crossed like a lane: a walker steps
+    through it); a track's level crossing (`road` the road node, tools/street_graph.py) the lanes of every edge at that
+    node, at its end there."""
     E = R["edges"]
-    of = defaultdict(list)
+    of, at = defaultdict(list), defaultdict(list)
     for ln, e in enumerate(L["edge"]):
         of[e].append(ln)
-    out, n = [], 0
+    for e in range(len(E["a"])):
+        at[E["a"][e]].append((e, 0.0))
+        at[E["b"][e]].append((e, E["length"][e] / 1000))
+    out, n, n_level = [], 0, 0
     for c, x in enumerate(R["crossings"]):
-        e = x.get("road")
-        if e is None:
+        road = x.get("road")
+        if road is None:
             continue
-        if isinstance(e, list):   # (a footway's crossing: [road edge, mm]; a track's level crossing: the edge alone)
-            e, s = e[0], e[1] / 1000
-        if e not in of or e not in P:
-            continue
-        if not isinstance(x["road"], list):
-            s = float(shapely.line_locate_point(shapely.LineString(P[e]), shapely.Point(x["xy"][0] / 1000, x["xy"][1] / 1000)))
-        total = E["length"][e] / 1000
+        places = [(road[0], road[1] / 1000)] if isinstance(road, list) else at.get(road, [])
         hit = False
-        for ln in of[e]:
-            off = L["off"][ln]
-            if isinstance(off, list):
-                k = min(len(off) - 1, max(0, int(s / total * len(off)))) if total > 0 else 0
-                if off[k] is None:
-                    continue
-            out.append([c, ln, round(s * 100)])
-            hit = True
+        for e, s in places:
+            if e not in of or e not in P:
+                continue
+            total = E["length"][e] / 1000
+            for ln in of[e]:
+                off = L["off"][ln]
+                if isinstance(off, list):
+                    k = min(len(off) - 1, max(0, int(s / total * len(off)))) if total > 0 else 0
+                    if off[k] is None:
+                        continue
+                out.append([c, ln, round(s * 100)])
+                hit = True
         n += hit
-    return out, {"crossings with a road edge that has lanes": n, "lanes crossed": len(out)}
+        n_level += hit and not isinstance(road, list)
+    return out, {"crossings with a road edge that has lanes": n, "of them a track's level crossing at a road node": n_level,
+                 "lanes crossed": len(out)}
 
 
 def over_track(lines, track):
