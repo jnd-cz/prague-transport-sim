@@ -9,7 +9,8 @@
   (data/lineN.network.json `lights`); each the city moved over MATCH m or gave another rule is listed as moved;
 - no line signal is left beside a city signal within JUNCTION m, nothing between: the tram would meet one junction's
   signal twice, each on its own cycle;
-- every signal the network binds is there; the city's alone come after the line's;
+- one the city drops for the maintainer's answer on its approach takes that answer's head, earlier along, live;
+- every signal the network binds is there and not dropped; the city's alone come after the line's;
 - every line stop but a terminus (where the route's pieces may stop short of it) is the city's, its platform's ends
   round its stop point; every signal's head is a stop.
 
@@ -98,11 +99,14 @@ def check(line, g):
                      f"the line's alone, of {len(old)}")
     if len(new) != len(old) + len(o["signals"]["cityOnly"]):
         fails.append(f"line {line}: {len(new)} signals after, {len(old)} the line's and {len(o['signals']['cityOnly'])} the city's alone")
-    moved = {x["i"] for x in o["signals"]["moved"]}
+    moved, answered = {x["i"] for x in o["signals"]["moved"]}, set(o["signals"]["answered"])
     for i, (a, b) in enumerate(zip(old, new)):
         if (abs(a["s"] - b["s"]) > m or a.get("rule") != b.get("rule")) and i not in moved:
             fails.append(f"line {line} signal {i}: s {a['s']:.1f} {a.get('rule')} became s {b['s']:.1f} {b.get('rule')}, not listed")
-        if abs(a["s"] - b["s"]) > g["JUNCTION"]:
+        # (one the city drops for an answer on its approach takes the answer's head, earlier along: #1234)
+        if i in answered and (b.get("drop") or b["s"] > a["s"] + m):
+            fails.append(f"line {line} signal {i}: s {a['s']:.1f} answered by s {b['s']:.1f}, {b.get('rule')}, drop {b.get('drop')}")
+        elif abs(a["s"] - b["s"]) > g["JUNCTION"] and i not in answered:
             fails.append(f"line {line} signal {i}: s {a['s']:.1f} moved to {b['s']:.1f}")
     ss = sorted(x["s"] for x in new)
     for x in o["signals"]["lineOnly"]:
@@ -114,6 +118,8 @@ def check(line, g):
     for i in g["bound"]:
         if i >= len(old):
             fails.append(f"line {line}: the network binds signal {i}, the line has {len(old)}")
+        elif new[i].get("drop"):    # (the page then has no such signal: src/traffic.js _loadSignals)
+            fails.append(f"line {line}: the network binds signal {i}, which the city drops ({new[i].get('rule')})")
     stops = g["stops"]
     ends = {stops[0]["name"], stops[-1]["name"]}
     if [n for n in o["stops"]["lineOnly"] if n not in ends]:

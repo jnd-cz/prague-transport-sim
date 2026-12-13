@@ -350,10 +350,12 @@ class OneHead(unittest.TestCase):
         # (a signal the walk's rules stand inside the answered place is none: the walk's span, 10 m before the first
         # head, shown or clicked, to 20 m past the last)
         _, _, spans = cp.placed_approaches(straight, [], set(), [a], passes)
-        self.assertEqual(spans, [(490 - cp.PLACED_AHEAD - 10, 520 - cp.PLACED_AHEAD + 20)])
+        self.assertEqual(spans, [(490 - cp.PLACED_AHEAD - 10, 520 - cp.PLACED_AHEAD + 20, "approach-x")])
         placed = [{"s": 500.0}, {"s": 540.0}, {"s": 514.5, "placed": True}]
         self.assertEqual(cp.answered_places(placed, spans), 1)
         self.assertEqual([d.get("rule") for d in placed], ["answeredPlace", None, None])
+        self.assertEqual([d.get("approach") for d in placed], ["approach-x", None, None])    # (a line's signal there
+        #                                                          takes the answer's head: src/cityLists.js)
 
     def test_a_head_by_the_fork_stops_trams_before_it_on_every_branch(self):
         # (Ohrada from Krejcárek: the head 2 m past the fork, beside the straight leg; its stop line 3.5 m before the

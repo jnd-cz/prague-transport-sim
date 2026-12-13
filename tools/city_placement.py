@@ -735,6 +735,8 @@ def signal_record(w, d, st, more=None):
     for k in ("demand", "drop", "hang"):
         if d.get(k):
             rec[k] = True
+    if d.get("approach"):    # (the answer that dropped it: answered_places)
+        rec["approach"] = d["approach"]
     if d.get("head") is not None:
         rec["head"] = st[d["head"]]["id"]
     if more:
@@ -801,7 +803,7 @@ def same_decision(a, b, net, tol=None):
     on the ground (the same point read on two walks lands on either side of a node, or a few cm apart); s0, OSM's
     place, is not a decision."""
     tol = PLACE_TOL if tol is None else tol
-    if any(a.get(k) != b.get(k) for k in ("rule", "demand", "drop", "hang", "head", "goDir", "distant")):
+    if any(a.get(k) != b.get(k) for k in ("rule", "demand", "drop", "hang", "head", "goDir", "distant", "approach")):
         return False
     for k in ("at", "cross", "edge", "farEdge", "backCross"):
         pa, pb = a.get(k), b.get(k)
@@ -1171,7 +1173,7 @@ def placed_approaches(w, sig, keep, approaches, passes, net=None):
     stop or go for just that direction"). An answer with no head (`none`) drops them and places none; one whose head stands
     for its tracks side by side (`common`) places it on a walk that passes none clicked, abreast of its stop line.
     Each stop line is then the latest clear of the other tracks (clear_stop, with the walk's `net`). (sig, keep, the
-    answered places [(lo, hi)] along the walk: answered_places)."""
+    answered places [(lo, hi, the answer's id)] along the walk: answered_places)."""
     if not approaches:
         return sig, keep, []
     spans, mine = [], None
@@ -1187,7 +1189,7 @@ def placed_approaches(w, sig, keep, approaches, passes, net=None):
                          if (s := s_at(w, *net.at(e, m), *(v * d for v in net.heading(e, m)), COMMON_REACH)) is not None)
         ss = [s for s, _ in got] + old
         lo, hi = min(ss) - PLACED_SPAN[0], max(ss) + PLACED_SPAN[1]
-        spans.append((lo, hi))
+        spans.append((lo, hi, a["id"]))
         sig = [q for q in sig if q[1] not in a["nodes"] and not lo <= q[0] <= hi]
         if not got:
             continue
@@ -1291,11 +1293,16 @@ def clear_stop(w, s, net, mine, foul=FOUL, body=BODY):
 def answered_places(placed, spans):
     """A signal the walk's rules stood inside an answered place (placed_approaches) that is not one of its heads is
     dropped (`rule` answeredPlace): a junction's signal past it, moved back to its edge (afterJunction, junctionEdge),
-    stood where the answer says no head stands (Ohrada's next junction, its turning trams). How many."""
+    stood where the answer says no head stands (Ohrada's next junction, its turning trams). `approach` the answer's id:
+    a line's signal there takes the answer's head before it, with its car lanes (src/cityLists.js, Palackého náměstí's
+    on line 17). How many."""
     n = 0
     for d in placed:
-        if not d.get("drop") and not d.get("placed") and any(lo <= d["s"] <= hi for lo, hi in spans):
-            d["drop"], d["rule"] = True, "answeredPlace"
+        if d.get("drop") or d.get("placed"):
+            continue
+        a = next((a for lo, hi, a in spans if lo <= d["s"] <= hi), None)
+        if a is not None:
+            d["drop"], d["rule"], d["approach"] = True, "answeredPlace", a
             n += 1
     return n
 
