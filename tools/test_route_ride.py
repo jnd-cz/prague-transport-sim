@@ -30,6 +30,13 @@ class Quiet(serve.NoCache):
 DRIVE = """async (driven) => {
   const A = window.ride, R = A.ride, T = A.tram, L = R.line;
   A.paused = true; // (the test steps the simulation itself)
+  // (driven as a driver drives, #1257: on the drive lever up to the limit under the tram and the lower one ahead, braking
+  // for it in time, so never over a curve's or a switch's derailment margin; `top` km/h at most)
+  const keep = (top = 99) => {
+    const G = A.game, nx = G.nextLimitChange(), lim = Math.min(top, G.currentLimit) / 3.6;
+    const ok = nx ? Math.min(lim, Math.sqrt((nx.v / 3.6) ** 2 + 2 * 0.5 * nx.d)) : lim;
+    T.eq.setLever(T.v > ok ? -5 : T.v < ok - 0.8 ? 5 : 0);
+  };
   const out = { opened: A.opened, following: R.following, s: R.s, length: T.length, s0: L && L.s0, first: L && L.stops[0], made: R.made };
   if (!L) return out;
   // the line's pieces on the ride's route are the timetable's
@@ -44,8 +51,7 @@ DRIVE = """async (driven) => {
   // (on until it has passed `driven` m and three switches faced, 12 km at most)
   const s0 = R.s;
   for (let i = 0; i < 40000 && (R.s < s0 + driven || R.place.log.passed < 3) && R.s < s0 + 12000 && R.following; i++) {
-    const v = T.v;
-    T.eq.setLever(v < 9 ? 5 : v > 11 ? -3 : 0);
+    keep(40);
     A.step(0.05);
     const st = stopsAt()[0];
     if (st && seen[seen.length - 1] !== st.id) seen.push(st.id);
@@ -62,7 +68,7 @@ DRIVE = """async (driven) => {
     // (a way out of the switch's corner, src/freeRide.js: its first switch to another leg than the route's)
     const k = n.paths.findIndex((q) => q.steps[0][1] !== R.route.pieces[n.piece].leg), want = n.paths[k].steps[0][1], wrong0 = R.place.log.wrong;
     out.thrown = { ok: R.throwNext(k, 2000), left: R.left && R.left.why, following: R.following };
-    for (let i = 0; i < 40000 && !(R.place.i > n.piece && R.s > n.s + 25); i++) { T.eq.setLever(T.v < 6 ? 5 : T.v > 8 ? -3 : 0); A.step(0.05); }
+    for (let i = 0; i < 40000 && !(R.place.i > n.piece && R.s > n.s + 25); i++) { keep(29); A.step(0.05); }
     out.thrown.took = R.route.pieces[n.piece + 1].entry === want && n.sw.set === want;
     out.thrown.wrong = R.place.log.wrong - wrong0;
     await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
