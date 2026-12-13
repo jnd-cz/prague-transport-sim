@@ -153,6 +153,16 @@ def main():
             page.click("#rpSend")
             page.wait_for_function("() => document.getElementById('rpMsg').textContent.includes('Sent as')", timeout=20000)
             page.wait_for_function("() => !document.getElementById('rpBox').classList.contains('show')", timeout=8000)
+            # (F8: the last minute's frames as a strip over the overlay, #1225 step 2; drawn twice a second, gone with it)
+            page.keyboard.press("F8")
+            page.wait_for_timeout(1200)
+            strip = page.evaluate("""() => { const c = document.getElementById('perfStrip'), g = c.getContext('2d');
+              const px = g.getImageData(0, 0, c.width, c.height).data; let lit = 0;
+              for (let i = 3; i < px.length; i += 4) if (px[i]) lit++;
+              return { shown: !c.hidden, lit }; }""")
+            page.keyboard.press("F8")
+            page.wait_for_timeout(300)
+            strip["after"] = page.evaluate("!document.getElementById('perfStrip').hidden")
             # (the player's performance report, #1225: the pause panel's button once the log holds 10 s of driving; the
             # dialog shows what goes and pauses the ride; Send posts it with the note)
             page.wait_for_function("() => window.perfLog.sum >= 10000", timeout=60000)
@@ -198,6 +208,20 @@ def main():
     print(f"the city's test: {line(res)}")
     print(f"  {res.get('trip')} of {res.get('date')} ({res.get('run')} → {res.get('head')}) from {res.get('stop')}, model {res.get('model')}")
     print(f"  parts ms (p90): {parts_line(res)}")
+    h = res.get("hitches") or {}
+    print(f"  hitches: {h.get('n')}, the longest {h.get('longest')} ms; the longest's record: {(h.get('worst') or [None])[0]}")
+    print(f"  the F8 strip: {strip}")
+    # (#1225 step 2: every frame of 50 ms or more is a hitch, as the summary's 50 ms bin counts them, and each record says
+    # where and what its frame did)
+    over50 = round(res.get("frames", 0) * (res.get("over") or {}).get("50", 0) / 100)
+    if (h.get("n") or 0) < over50 - 1:
+        fails.append(f"{over50} frames of 50 ms or more and {h.get('n')} hitches recorded")
+    for r in (h.get("worst") or []) + (h.get("last") or []):
+        if not (r.get("ms", 0) > 0 and isinstance(r.get("parts"), dict) and isinstance(r.get("events"), list) and r.get("tile") and len(r.get("at") or []) == 2):
+            fails.append(f"a hitch's record without its place, parts or events: {r}")
+            break
+    if not (strip["shown"] and strip["lit"] > 500 and not strip["after"]):
+        fails.append(f"the F8 strip: {strip}")
     if errors:
         fails.append(f"page errors: {errors[:3]}")
     if label != "Performance test (the city, line 17, 1 min)":

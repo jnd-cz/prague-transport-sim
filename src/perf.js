@@ -19,14 +19,24 @@ const GAP = 250;           // ms: a longer interval is a pause, a hidden tab or 
 const STRETCH = 100;       // m of route per bin of the slow frames' places
 const FIRST = 300;         // m: the first stretch of a log, counted apart (the tiles arriving after the start, #711)
 const PART_BINS = 1001;    // 0.1 ms bins of a part's time in a frame, the last one 100 ms and over
+// A hitch (#1225 step 2): a frame interval of HITCH_MS or more, or of HITCH_X medians or more (the median of the log's
+// intervals so far, from its 30th frame, in whole ms), each less half a 1 ms bin and its rounding: at 60 Hz three
+// display intervals, 50.0 ms, are one (they fell under "over 50" and in the summary's 50 ms bin, 2.2 % of the city's
+// test's frames here). The HITCH_LAST latest and the HITCH_WORST longest are kept whole.
+const HITCH_MS = 50, HITCH_X = 3, HITCH_LAST = 50, HITCH_WORST = 20;
+const EVENTS = 200;        // the latest events kept (FrameParts.event), for the hitches they fall in
+const HITCH_PART = 0.5;    // ms: a part a hitch's record names
 
 // The named parts of a frame (#1225): begin(name) … end() round each thing the frame loop does (the game's steps, the
 // tiles' tick, the draw …); a part inside another is taken off the outer one's time. Each frame starts with drop();
 // a frame the log counts hands its parts to PerfLog.spent, which keeps per part its mean, 90th percentile and maximum.
 // Two clock reads a part, no allocation in a frame. A browser that rounds its clock (Firefox: to 1 ms or coarser
 // without cross-origin isolation) leaves the means right and the small parts' percentiles in whole steps.
+// event(kind, id, ms, n): something that happened, by its time (in a frame or between two: a tile's file read in a
+// fetch's answer; step 2): a ground tile's meshes made ('tile'), a tile's objects ('objects'). A hitch's record names
+// the events of its interval. Rare (a few a second at most): one small array each.
 export class FrameParts {
-  constructor() { this.stack = []; this.ms = new Map(); }
+  constructor() { this.stack = []; this.ms = new Map(); this.events = []; }
   begin(name) { this.stack.push(name, performance.now(), 0); }
   end() {
     const st = this.stack;
@@ -37,12 +47,29 @@ export class FrameParts {
   }
   // a new frame (also after a frame that threw half-way)
   drop() { this.stack.length = 0; this.ms.clear(); }
+  event(kind, id, ms = null, n = null) {
+    const ev = this.events;
+    if (ev.length >= EVENTS) ev.shift();
+    ev.push([performance.now(), kind, id, ms === null ? null : Math.round(ms * 10) / 10, n]);
+  }
+  // the events from t0 to t1 (ms, the page's clock): [{ kind, id, ms, n, at (ms after t0) }]
+  between(t0, t1) {
+    const out = [];
+    for (const [t, kind, id, ms, n] of this.events) if (t >= t0 && t <= t1) out.push({ kind, id, ...(ms !== null ? { ms } : {}), ...(n !== null ? { n } : {}), at: Math.round(t - t0) });
+    return out;
+  }
 }
 // the page's one recorder: the frame loop and what it calls write into it
 export const frameParts = new FrameParts();
 
+const RING = 4096;          // the latest frames' times and intervals kept (the F8 strip's minute, src/perfStrip.js)
+
 export class PerfLog {
-  constructor() { this.reset(); }
+  constructor() { this.info = null; this.where = null; this.reset(); }
+
+  // (#1225 step 2) the renderer whose counts a hitch's record compares (its programs, geometries and textures), and
+  // where(): the tram's place now, { x, y, tile }, read for a hitch's record
+  watch(renderer, where = null) { this.info = renderer.info; this.where = where; }
 
   // a new shift (or test): what it ran with
   reset(meta = {}) {
@@ -57,6 +84,17 @@ export class PerfLog {
     this.last = 0;
     this.s0 = null; this.first = { n: 0, slow: 0 }; // (the frames of the first FIRST m from where the log starts)
     this.tileFails = 0;
+    // (#1225 step 2) the hitches: their count, the time they took over the median in all (ms), the longest, and the
+    // latest and the longest records; the median of the intervals (ms, from the 30th frame, every 64); the frame before
+    // the one under way (its own time, start, parts, place, the game time it stepped, what the renderer made in it), which
+    // a hitch's record names; the renderer's counts at the last frame's end
+    this.t0 = null; this.med = 0;
+    this.hitch = { n: 0, over: 0, max: 0, last: [], worst: [] };
+    this.prev = { own: null, began: 0, parts: new Map(), s: null, sim: null, made: null };
+    this.lastS = null; this.lastSim = null; this.fp = null;
+    this.gp = this.gg = this.gt = -1;
+    // (the latest RING frames: their times and intervals, ms; `ri` the next slot)
+    this.ringT = new Float64Array(RING); this.ringD = new Float32Array(RING); this.ri = 0;
   }
 
   // one drawn frame while driving: now (ms), the tram's route position, the renderer's counts, the game time it
@@ -64,9 +102,14 @@ export class PerfLog {
   frame(now, s, info, sim = null) {
     const dt = now - this.last;
     this.last = now;
-    if (!(dt > 0 && dt < GAP) || document.hidden) return false;
+    if (!(dt > 0 && dt < GAP) || document.hidden) { this.prev.own = null; return false; }
     this.hist[Math.min(BINS - 1, Math.round(dt))]++;
     this.n++; this.sum += dt;
+    this.t0 ??= now;
+    this.ringT[this.ri] = now; this.ringD[this.ri] = dt; this.ri = (this.ri + 1) % RING;
+    if (this.n === 30 || (this.n & 63) === 0) this.med = this.pct(0.5);
+    if (dt >= this.hitchMs) this._hitch(now, dt);
+    this.lastS = Number.isFinite(s) ? s : null; this.lastSim = sim;
     if (sim !== null) { this.sim += sim * 1000; if (sim > 0.0505) this.multi++; }
     if (Number.isFinite(s)) {
       if (this.s0 === null) this.s0 = s;
@@ -90,7 +133,13 @@ export class PerfLog {
     if (!(ms >= 0)) { parts?.drop(); return; }
     this.own.n++; this.own.sum += ms; this.own.sim += sim; this.own.draw += draw;
     this.own.hist[Math.min(BINS - 1, Math.round(ms))]++;
+    // (this frame, for a hitch in the interval after it: no allocation but where the renderer made something)
+    const p = this.prev;
+    p.own = ms; p.began = performance.now() - ms; p.s = this.lastS; p.sim = this.lastSim; p.made = this._made();
+    p.parts.clear();
     if (!parts) return;
+    this.fp = parts;
+    for (const [name, t] of parts.ms) p.parts.set(name, t);
     for (const [name, t] of parts.ms) {
       let p = this.parts.get(name);
       if (!p) this.parts.set(name, p = { n: 0, sum: 0, max: 0, hist: new Uint32Array(PART_BINS) });
@@ -117,6 +166,67 @@ export class PerfLog {
     out.other = { ms: r(Math.max(0, this.own.sum - held) / n) };
     return out;
   }
+
+  // what the renderer made since the last counted frame's end: { programs, geometries, textures } (those that changed;
+  // a count down is the dropped ones), or null
+  _made() {
+    const g = this.info;
+    if (!g) return null;
+    const p = g.programs?.length ?? 0, ge = g.memory.geometries, tx = g.memory.textures;
+    let out = null;
+    if (this.gp >= 0 && (p !== this.gp || ge !== this.gg || tx !== this.gt)) {
+      out = {};
+      if (p !== this.gp) out.programs = p - this.gp;
+      if (ge !== this.gg) out.geometries = ge - this.gg;
+      if (tx !== this.gt) out.textures = tx - this.gt;
+    }
+    this.gp = p; this.gg = ge; this.gt = tx;
+    return out;
+  }
+
+  // A hitch (#1225 step 2): the interval `dt` up to `now` and the frame it followed (this.prev): that frame's own time,
+  // its parts of HITCH_PART ms or more, the game time it stepped, the place, what the renderer made in it and the events
+  // from its start to now (the tiles and objects made, in it or between the frames)
+  _hitch(now, dt) {
+    const h = this.hitch, p = this.prev, r1 = (x) => Math.round(x * 10) / 10;
+    h.n++; h.over += Math.max(0, dt - this.med); if (dt > h.max) h.max = dt;
+    let at = null;
+    try { at = this.where?.() ?? null; } catch { /* (the page between rides) */ }
+    const known = p.own !== null, parts = {};
+    if (known) for (const [k, v] of [...p.parts].filter((e) => e[1] >= HITCH_PART).sort((a, b) => b[1] - a[1])) parts[k] = r1(v);
+    const rec = { t: Math.round(now - this.t0), ms: r1(dt), med: this.med, own: known ? r1(p.own) : null,
+      ...(known && p.s !== null ? { s: Math.round(p.s) } : {}), ...(at ? { at: [Math.round(at.x), Math.round(at.y)], tile: at.tile ?? null } : {}),
+      ...(known && p.sim !== null ? { stepped: Math.round(p.sim * 1000) } : {}), parts,
+      ...(known && p.made ? { made: p.made } : {}), events: this.fp ? this.fp.between(known ? p.began : now - dt, now) : [] };
+    h.last.push(rec);
+    if (h.last.length > HITCH_LAST) h.last.shift();
+    const w = h.worst;
+    if (w.length < HITCH_WORST || rec.ms > w[w.length - 1].ms) {
+      w.push(rec);
+      w.sort((a, b) => b.ms - a.ms);
+      if (w.length > HITCH_WORST) w.pop();
+    }
+  }
+
+  // the hitches as a summary carries them: { n, longest (ms), over (ms over the median in all), last, worst }
+  hitchSummary() {
+    const h = this.hitch;
+    return { n: h.n, longest: Math.round(h.max * 10) / 10, over: Math.round(h.over), last: h.last.slice(), worst: h.worst.slice() };
+  }
+
+  // the latest frames within `ms` of `now`: [[time, interval], …] oldest first (the F8 strip, src/perfStrip.js)
+  recent(now, ms) {
+    const out = [];
+    for (let k = 1; k <= Math.min(RING, this.n); k++) {
+      const i = (this.ri - k + RING) % RING;
+      if (this.ringT[i] < now - ms) break;
+      out.push([this.ringT[i], this.ringD[i]]);
+    }
+    return out.reverse();
+  }
+
+  // the interval a frame is a hitch from (ms)
+  get hitchMs() { return this.med > 0 ? Math.min(HITCH_MS - 0.5, HITCH_X * this.med - 1.5) : HITCH_MS - 0.5; }
 
   // a ground tile failed to decode (src/groundFile.js, #711)
   tileFailed() { this.tileFails++; }
@@ -156,6 +266,8 @@ export class PerfLog {
       // (the first 300 m: its frames and the share over 33 ms, %)
       first300: { frames: this.first.n, over33: this.first.n ? Math.round((this.first.slow / this.first.n) * 1000) / 10 : 0 },
       ...(this.tileFails ? { tileFails: this.tileFails } : {}),
+      // (the hitches, #1225 step 2: their count, the longest, the latest and the longest records)
+      hitches: this.hitchSummary(),
       ...(mem ? { heapMB: Math.round(mem.usedJSHeapSize / 1e6) } : {}),
     };
   }

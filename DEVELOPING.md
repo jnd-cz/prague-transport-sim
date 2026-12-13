@@ -647,6 +647,17 @@ come from it; `tools/feedback.py --perf` shows each):
   `src/cityDrive.js` and `src/cityMain.js` the city's (`ride`, the steps' own work round `game`, `trams` and
   `junctions`; `pose`, `trams pose`, `camera`, `cab`, `desk`, `sound`, `tiles`, `objects`, `matrices`, `draw`,
   `mirror`), which `tools/cityframe.py`'s bench reads.
+- **The hitches** (`hitches`, #1225 step 2): a frame interval of 50 ms or more, or of 3 medians (at 60 Hz three
+  display intervals count). Each keeps a record of the frame it followed: when (`t`, ms into the log), the
+  interval, that frame's own time and its parts of 0.5 ms or more, the game time it stepped, the route position, the
+  place and its tile, what the renderer made in it (`made`: programs, geometries and textures, its counts before and
+  after), and the events from its start to the interval's end. The events are the ground tiles' and far tiles' meshes
+  and a tile's objects made (`src/perf.js` FrameParts.event, by time: work between two frames, a fetch's answer, lands
+  in its interval). The summary keeps the 50 latest and the 20 longest, with the count, the longest and the time
+  over the median in all. `feedback.py --perf` prints the three longest under a run's row. F8 shows the last
+  minute's frames as a strip (`src/perfStrip.js`), hitches in red. On the city's test here (headless, 8 s) the
+  longest was 66.7 ms: 59.5 ms of its frame's own, 31 ms of that the timetable's trams' step, 7 geometries and
+  5 textures made.
 - **A draw waited for** (`drawWaitMs`, a test's 3 s after its minute): each frame reads a pixel back, which
   returns once the GPU has drawn the frame; the time from the draw's first call to that. It holds the draws'
   calls, so it is the upper bound of the GPU's time, and follows it: in Chromium here the timer's 2.2, 5.5 and

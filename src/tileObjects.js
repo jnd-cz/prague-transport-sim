@@ -147,6 +147,7 @@ export class TileObjects {
   // were 290 draw calls and 0.6 M triangles more than the line's own, #1145)
   constructor(group, index, tiles, { layers = null, lookup = null, rails = true, near = null } = {}) {
     this.layers = layers && new Set(layers);
+    this.onMade = null; // (key, ms, meshes): told of each tile's objects made (src/perf.js FrameParts.event, #1225)
     this.rails = rails;
     this.near = near;
     this.lookup = lookup;
@@ -339,6 +340,7 @@ export class TileObjects {
     this.group.userData.added?.(out);
     this.fetched.tiles++;
     this.fetched.ms += performance.now() - t0;
+    this.onMade?.(key, performance.now() - t0, out.length); // (the frame log's events, #1225: made between two frames)
     return out;
   }
 

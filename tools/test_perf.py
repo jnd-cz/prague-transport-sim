@@ -369,15 +369,43 @@ def main():
                 P.begin('a'); spin(2); if (i === 3) { P.begin('b'); spin(3); P.end(); } P.end();
                 if (l.frame(1016 + i * 16, 0, null, 0.016)) l.spent(performance.now() - t0, 0, 0, P);
               }
-              // (the recorder's own cost a frame: 16 parts, two of them nested, and the log's fold, over 5000 frames)
+              // (the recorder's own cost a frame: 16 parts, two of them nested, the log's frame and its fold with the
+              // previous frame kept for a hitch and the renderer's counts read, over 5000 frames)
               const names = ['game', 'traffic', 'crowd', 'camera', 'weather', 'sound', 'desk', 'tiles', 'objects', 'people', 'cars', 'near', 'draw', 'mirror'];
-              const c = new PerfLog(), t1 = performance.now();
+              const c = new PerfLog(), info = { calls: 300, triangles: 1e6 }, t1 = performance.now();
+              c.watch({ info: { programs: [1], memory: { geometries: 5, textures: 2 } } }, () => ({ x: 0, y: 0, tile: '0,0' }));
               for (let f = 0; f < 5000; f++) {
                 P.drop();
                 for (const n of names) { P.begin(n); if (n === 'draw') { P.begin('matrices'); P.end(); P.begin('landmarks'); P.end(); } P.end(); }
-                c.spent(1, 0, 0, P);
+                if (c.frame(1000 + f * 16.7, f, info, 1 / 60)) c.spent(1, 0.2, 0.5, P); else P.drop();
               }
               return { parts: l.summary().parts, left: P.ms.size, costMs: (performance.now() - t1) / 5000 };
+            }""")
+            # (a hitch's record, #1225 step 2: 100 frames of 16.7 ms, then one whose own time was 45 ms (40 of it the draw),
+            # that made a program, two geometries and a ground tile, and after it an interval of 80 ms with a tile's objects
+            # made between the frames; at 120 Hz a 30 ms interval is one too, over 3 medians)
+            hitch = page.evaluate("""async () => {
+              const { PerfLog, FrameParts } = await import('/src/perf.js'), l = new PerfLog(), P = new FrameParts();
+              const gl = { programs: [1], memory: { geometries: 10, textures: 5 } };
+              l.watch({ info: gl }, () => ({ x: 1.2, y: 2.6, tile: '3,4' }));
+              const run = (log, n, dt, end) => {
+                let t = end - n * dt;
+                log.frame(t - dt, 0, null, 1 / 60);
+                for (let i = 0; i < n; i++) { t += dt; P.drop(); if (log.frame(t, i, null, 1 / 60)) { P.ms.set('a', 1); log.spent(2, 0, 0, P); } }
+                return t;
+              };
+              const t = run(l, 100, 16.7, performance.now() - 96.7);
+              l.frame(t + 16.7, 500, null, 1 / 60);
+              gl.programs.push(2); gl.memory.geometries += 2;
+              P.drop(); P.event('tile', '5,6', 12.34); P.ms.set('draw', 40); P.ms.set('game', 0.2);
+              l.spent(45, 0, 40, P);
+              P.event('objects', '5,6', 3, 17);
+              l.frame(performance.now(), 501, null, 1 / 60);
+              const fast = new PerfLog(), t2 = run(fast, 100, 8.33, performance.now() - 40);
+              fast.frame(t2 + 30, 0, null, 1 / 120);
+              const s = l.summary(), f = fast.summary();
+              return { n: s.hitches.n, rec: s.hitches.worst[0], same: JSON.stringify(s.hitches.last[0]) === JSON.stringify(s.hitches.worst[0]),
+                med: l.med, fast: f.hitches.n, fastMs: f.hitches.longest };
             }""")
             page.goto(url.split("?")[0] + "?line=9", timeout=180000)
             page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
@@ -441,6 +469,18 @@ def main():
         fails.append(f"the named parts of ten frames (a 2 ms in each, b 3 ms inside it in one): {parts}")
     if not 0 < parts.get("costMs", 1) < 0.05:  # (#1225's limit is 0.2 ms a frame)
         fails.append(f"the named parts cost {parts.get('costMs')} ms a frame")
+    rec = hitch.get("rec") or {}
+    print(f"a hitch's record: {hitch}")
+    events = [(e.get("kind"), e.get("id"), e.get("ms"), e.get("n")) for e in rec.get("events") or []]
+    if not (hitch.get("n") == 1 and hitch.get("same") and hitch.get("med") == 17 and 75 <= rec.get("ms", 0) <= 100 and rec.get("own") == 45
+            and rec.get("parts") == {"draw": 40} and rec.get("made") == {"programs": 1, "geometries": 2} and rec.get("at") == [1, 3]
+            and rec.get("tile") == "3,4" and rec.get("s") == 500 and rec.get("stepped") == 17
+            and events == [("tile", "5,6", 12.3, None), ("objects", "5,6", 3, 17)]):
+        fails.append(f"a hitch's record: {hitch}")
+    if not (hitch.get("fast") == 1 and 29 <= hitch.get("fastMs", 0) <= 31):
+        fails.append(f"at 120 Hz a 30 ms interval is no hitch: {hitch.get('fast')}, {hitch.get('fastMs')} ms")
+    if "hitches" not in res or "hitches" not in ref:
+        fails.append("the test's results carry no hitches")
     # (the test's result names its parts; they hold no more than the page's own time a frame)
     rp = res.get("parts") or {}
     want = {"game", "traffic", "camera", "tiles", "draw", "matrices", "other"}

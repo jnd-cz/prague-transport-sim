@@ -506,8 +506,9 @@ def perf_table(got):
     CPU ms is the page's own time a frame (src/perf.js): against 1000 / fps it says what a smaller picture can gain.
     draw ms is a frame's draw waited for, and half / full the frames a second of a performance test's windows at half
     the resolution and of the full-resolution windows between them (src/perfTest.js, PT_WAIT and PT_WIN). A run that
-    names its frame's parts (src/perf.js FrameParts, #1225) gets a line under its row: parts(p). The city's page's
-    reference run (src/perfTest.js CityPerfTest) is the kind "city ref"."""
+    names its frame's parts (src/perf.js FrameParts, #1225) gets a line under its row: parts(p); one with hitches,
+    their count and its three longest records: hitches(p). The city's page's reference run (src/perfTest.js
+    CityPerfTest) is the kind "city ref"."""
     rows = {}
     for _, n in got:
         p = n.get("perftest") if n.get("kind") == "perftest" else n.get("perf") if n.get("kind") == "perf" else None
@@ -528,6 +529,25 @@ def perf_table(got):
                    f"{gpu if gpu is not None else '-':>7}  {x}".rstrip())
         if p.get("parts"):
             out.append(f"{'':4}{parts(p)}")
+        if (p.get("hitches") or {}).get("n"):
+            out.extend(f"{'':4}{h}" for h in hitches(p))
+    return out
+
+
+def hitches(p, most=3):
+    """A run's hitches (src/perf.js PerfLog, #1225 step 2): their count and the longest, then its `most` longest records,
+    each with where it was, its frame's own time and parts and what was made in it:
+    "hitch 182.4 ms at 41.3 s, 1212 m, tile 1446,1077: own 160.2 ms (draw 120.1 · trams 30.2); made 2 programs; tile 1446,1078 12.1 ms"."""
+    h = p.get("hitches") or {}
+    out = [f"hitches: {h.get('n')}, the longest {h.get('longest')} ms, {h.get('over')} ms over the median in all"]
+    for r in (h.get("worst") or [])[:most]:
+        where = ", ".join(x for x in (f"{r['s']} m" if r.get("s") is not None else "", f"tile {r['tile']}" if r.get("tile") else "") if x)
+        parts_ = " · ".join(f"{k} {v}" for k, v in (r.get("parts") or {}).items())
+        own = f"own {r['own']} ms" + (f" ({parts_})" if parts_ else "") if r.get("own") is not None else "own ?"
+        made = ", ".join(f"{v} {k}" for k, v in (r.get("made") or {}).items())
+        evs = "; ".join(f"{e.get('kind')} {e.get('id')}" + (f" {e['ms']} ms" if e.get("ms") is not None else "") for e in r.get("events") or [])
+        out.append(f"  hitch {r.get('ms')} ms at {round((r.get('t') or 0) / 1000, 1)} s" + (f", {where}" if where else "") + f": {own}"
+                   + (f"; made {made}" if made else "") + (f"; {evs}" if evs else ""))
     return out
 
 

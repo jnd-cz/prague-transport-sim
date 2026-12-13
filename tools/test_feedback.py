@@ -152,6 +152,14 @@ class NoteTest(unittest.TestCase):
                                     ("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": ref(40, 2, 0)})])
         self.assertRegex(rows[1], r"^Intel Arc A770\s+Firefox\s+city ref\s+alpha-7\s+1\s+30\s", "\n".join(rows))
         self.assertRegex(rows[2], r"^Intel Arc A770\s+Firefox\s+reference\s+alpha-7\s+1\s+40\s", "\n".join(rows))
+        # (a run's hitches under its row: the count and the longest records with where and what, #1225 step 2)
+        rec = {"t": 41312, "ms": 182.4, "med": 17, "own": 160.2, "s": 1212, "at": [-700, -1100], "tile": "1446,1077",
+               "parts": {"draw": 120.1, "trams": 30.2}, "made": {"programs": 2}, "events": [{"kind": "tile", "id": "1446,1078", "ms": 12.1, "at": 3}]}
+        hit = {**ref(30, 20, 4), "hitches": {"n": 7, "longest": 182.4, "over": 640, "last": [rec], "worst": [rec, {"t": 900, "ms": 60, "own": None, "parts": {}}]}}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": hit})])
+        self.assertEqual(rows[2:], ["    hitches: 7, the longest 182.4 ms, 640 ms over the median in all",
+                                    "      hitch 182.4 ms at 41.3 s, 1212 m, tile 1446,1077: own 160.2 ms (draw 120.1 · trams 30.2); made 2 programs; tile 1446,1078 12.1 ms",
+                                    "      hitch 60 ms at 0.9 s: own ?"], "\n".join(rows))
 
 
 def note(n, kind="driving", text="a bump", **more):

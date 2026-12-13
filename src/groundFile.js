@@ -136,6 +136,7 @@ export class GroundTiles {
     this.busy = new Map(); // key -> the job's promise
     this.failed = new Map(); // key -> { n, next, error }: a tile whose job failed, not asked for again before `next` (#711)
     this.onFail = null; // (key, failed): told of each failure (src/main.js: the performance log)
+    this.onMade = null; // (kind 'tile' or 'far', key, ms): told of each tile's meshes made here (the frame log's events, #1225)
     this.pool = new Pool(Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)),
       { styles, names: drawNames(L), cell: LOOKUP_CELL, unit: L.unit, tile: L.tile });
     this.lookup = new TiledLookup(this);
@@ -198,9 +199,10 @@ export class GroundTiles {
   }
   _coarse(key, c) {
     if (!this.makeCoarse || !c.idx.length) { this.coarse.set(key, c); return; }
-    const m = this.makeCoarse(c, this.boxOf(key));
+    const t0 = performance.now(), m = this.makeCoarse(c, this.boxOf(key));
     m.visible = !this.drawn.has(key);
     this.coarse.set(key, m);
+    this.onMade?.('far', key, performance.now() - t0);
   }
   // The far ground from the city's far file: each of its tiles within `r` of `at` (the camera; r the fog's end, taken
   // to the far plane past it: src/weather.js FAR_MARGIN) a far mesh, made here from the file's grid (src/farGround.js
@@ -234,6 +236,7 @@ export class GroundTiles {
     const dt = performance.now() - t0;
     this.times.make += dt;
     this.times.makeMax = Math.max(this.times.makeMax, dt);
+    this.onMade?.('tile', key, dt);
   }
   // one tile's meshes into the scene (each frame); drain(): all that are ready (the load, the benches)
   flush() { if (this.ready.length) this._make(...this.ready.shift()); }
