@@ -152,8 +152,10 @@ Counted on the city (lanes from OSM's count; the division changes the lanes' num
 **A movement** is a path from its approach's stop line through the junction's own edges to an exit, as
 `tools/junctions.py` already takes it for the conflicts. The lane file writes each as connectors, lane to lane:
 straight on lane to lane, a turn from the lane on its side, OSM's `turn:lanes` where it is tagged (`street_graph.py`
-does not read it yet: the lane build's step counts them). A connector's curve is made by the page from the two
-lanes' ends, as today.
+does not read it yet: the lane build's step counts them). A connector's curve is the build's (changed 2026-12-11,
+#1188, on the maintainer's word: smooth curves from the entry lane to the exit lane over the whole junction): the lanes
+end at their junction's mouth, an edge inside a junction holds none, and the file gives each path's two handles
+(`tools/city_lanes.py`).
 
 **A lane's light is its approach's car head's group**, written in the lane file as the group's id:
 

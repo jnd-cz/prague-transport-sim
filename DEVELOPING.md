@@ -280,6 +280,8 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `edge_cross_level` (once, after the heights) | `city.crosslevel.json` | every edge's cross level, one value where edges meet (17 min) |
 | `street_profile --city --changed` (once, after the cross level) | `city.streets.bin`, `.json` | the city's street surface, 2,580 squares of 300 m, 1,012 with a street: 55 min on 10 workers holding 21 GB together (2026-12-03): what a tile's ground reads (`city_ground.py`). Each square's key is kept in the `.json` (`tools/tile_keys.py`, #715): only the squares whose key changed are built again |
 | `edge_wire` (once, after the heights) | `city.wire.json` | the contact wire's height over every edge: lower under a structure and back up at 1 in 250, the bridge models' undersides lifted to the posted or legal clearance; the page's rule (`src/wire.js`) as `tools/wire.py`, held to it by `tools/test_wire_build.py` (#1059; 2 min) |
+| `carriageway` (once, after the street surface) | `city.carriageway.json` | the carriageway's division at stations along every road edge: driving lanes, the tram space, parking, cycle and bus lanes, shoulders, from the survey's surface, TSK's layers and the photo's paint (#556; 5 min, 2 GB, 16 MB). It stops without the snapshot's TSK layers or the paint's reading (`raw/ipr-layers`, `raw/lane-marks`) |
+| `city_lanes --areas` (once, after the division) | `city.lanes.json` | the city's lanes, their junctions as areas with arms and the paths through them fitted in the area, the lights' groups, stop lines, the track's places and the lanes for their own places only (#1188; 4 min, 4 GB, 9.3 MB, 2.5 MB brotli) |
 | `ground_mesh` (`--no-network`) | `lineN.ground.*` | after `street_profile`: the ground welded into one mesh (below, **Ground**); written only when the file decodes to the mesh built, its vertices and each class's triangles with their names, else the build fails (#702) |
 | `network` | `lineN.network.json` | on the ground file: the traffic's roads, lanes, walks, doors, the signals bound to the lanes (below, **The network**) |
 | `build_id` | the line's other files | the line's build ID, `data/lineN.json`'s CRC-32, into the provenance (`build`) of the files the page loads with it (`FILES`); the page computes the line file's and refuses a set of another build, or with a file that carries none, naming `rebuild.py N` (`src/buildId.js`, #702). A tool that writes one of those files stamps its provenance afresh, so a file built by hand after a rebuild carries none; a set where no file carries one (built before #702) is refused too (#829). `python -I tools/build_id.py --check N` lists them |
@@ -1263,6 +1265,15 @@ marks under them stay visible (white lanes hid them on the first readings), `--b
 `data/city.carriageway.json`, the build's own file that `tools/city_lanes.py` (#1188) reads; the F8 overlay on the
 city's page draws its strips where the file is there. It is no step of `tools/rebuild.py` yet: #1188 adds both tools to the
 city's steps, after the street surface and the road graph.
+**The lanes' edges go by the photo's painted lines** where `raw/lane-marks/marks.json.gz` is there (`tools/lane_marks.py`,
+#556): `--priority tram|main|all` reads the streets with a track, those and the main ones, or every surveyed one;
+`--tiles` only counts the tiles it needs (main: 3,120 of 100 m, 2.1 GB, 1.5 h at one request at a time) and
+`--no-fetch` reads the cached ones. The tiles go to the machine's cache (`TRAMDATA_CACHE/ortho-tiles/`), never into
+`raw/` or the repository: the snapshot keeps the reading. A run that fetches is the maintainer's to allow, through the
+heavy queue as a shared job (`--shared 2,1`). `--strip=X,Y` draws the street straightened at the nearest station with
+its marks ticked (yellow a line of two stations or more, blue one read in shade, grey a lone mark): the picture to
+judge the reader by, and a station's division against the paint. After a change to the reader, read a `--box` again
+with `--no-fetch --out` and look at a sample of strips before the city's.
 `?line=17&review=reports/review/city-platforms.json` and `city-stop-points.json` ask about the city's stops, wherever they
 are (a card off line 17's world shows the orthophoto, **Layers**, and its marks): the stops with no OSM platform, their
 type and platform (a platform's two ends placed on the map, or a street-level stop's length in T3 cars), and the stop
