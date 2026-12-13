@@ -3432,7 +3432,8 @@ Review these when realism matters; most move into the build in M2.
     turns into one, and one whose only way on is into one leaves there, as at the traffic area's edge. Nor the lanes
     of an edge the roads file does not open to cars (`car` 0: a service road, a living street, one for access or
     deliveries only; 22,045 of the other 68,134 driving lanes), as the line network gave its cars only the others: a
-    car drove a 12 m service way's lane lying on our track at Národní divadlo into our standing tram (line 22 seed 3).
+    car drove a 12 m service way's lane lying on our track between Malostranská and Malostranské náměstí into our
+    standing tram (line 22 seed 3).
   - *Lights*: a lane's group is shown by its junction's controller; the line game runs one for every junction a lane
     within 600 m of its routes has a group of (line 17: 426 lit lanes of 270 groups at 161 junctions, 185 controllers
     with the route's own).

@@ -521,9 +521,9 @@ export class Traffic {
     // #1188. The traffic has no places to go to: no car is put on one or turns into one, and one whose only way on is
     // into one leaves there, as at the traffic area's edge. So are the lanes of an edge the roads file does not open to
     // cars, `car` 0 (placement.road's `c`: a service road, a living street, one for access or deliveries only), as the
-    // line network gave its cars only the others: a car drove a 12 m service way's lane lying on our track at Národní
-    // divadlo into our standing tram, 2.07 m deep, line 22 s 8312, seed 3, the way's tunnel level taking the tram for
-    // another level's, #1190)
+    // line network gave its cars only the others: a car drove a 12 m service way's lane lying on our track between
+    // Malostranská and Malostranské náměstí into our standing tram, 2.07 m deep, line 22 s 8312, seed 3, the way's tunnel
+    // level taking the tram for another level's, #1190)
     const local = new Set((C.local || []).map(([ln]) => ln)), open = E.car;
     const edgePts = (e) => {
       const f = E.xy[e], out = [];
