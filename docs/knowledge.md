@@ -3575,6 +3575,14 @@ Review these when realism matters; most move into the build in M2.
     no room the tram and the car take turns as before (#602). On a 3 m lane 2.1 m from the track's centre a car moves
     0.4 m and a tram passes it at speed; on a 2.5 m lane it moves 0.15 m and the tram waits (`besideTrack`). The rules
     read the moved place: the tram's look for cars on its track, the cars' boxes and look ahead, the pose drawn.
+  - *Lane changes* (#1191; `_wantChange`, `_changeLane`): to the lane beside it on the same edge and way, left first,
+    past a car standing 3 s or more for nothing on its way (broken down) or to turn at its junction, or one 3 m/s
+    slower within 30 m where the lane beside leaves more room. Never within 25 m of either lane's end, nor again within
+    10 s, nor while it gives way to a tram or stops for a light; where the car ahead there leaves 6 m and a second and
+    the one behind 6 m, 1.5 s and 2 s of closing. It moves across as on its strip, 1 m over 8 m along at speed and over
+    2.5 m at a crawl, on the next lane from halfway; meanwhile it follows the car ahead on that lane, and its look
+    ahead is where it goes. Not into a parking or a bus lane (the traffic drives `drive` lanes only), not over a lane
+    used both ways, not onto the oncoming lane (`passStopped`, `changeFaster`).
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as
