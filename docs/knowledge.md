@@ -3541,7 +3541,12 @@ Review these when realism matters; most move into the build in M2.
   measured 2026-12-13 on the lanes built with `--areas` on the batch's data 0e9adf6d):
   - *A lane is drawn as the build draws it* (`laneSpan`, the JS of `city_lanes.lane_span`): its edge's points between
     its two ends, each moved square to the segment it lies on. The traffic scenes written so (`tools/bench/scenes.js`
-    `cityNetwork`) run as on a line's network to the mm at every step: the format changes no rule.
+    `cityNetwork`) run as on a line's network to the mm at every step: the format changes no rule. On a street whose
+    line the build laid on its carriageway (the file's `laid`, #1223) the line is the laid one, a place keeping its
+    metres along OSM's line, and a lane of two stations or more runs on past its first and last as through its two
+    nearest; the road keeps OSM's line, along which the tiles' heights are stored. A way back round an island's end runs
+    through the file's knots (`connectors.k`). Line 17's 8,307 lanes (8,135 on laid lines) are the build's drive lines
+    to 1e-12 m (build 080473e6, 2026-12-13).
   - *The lanes are cut at every node*, so a light may stand two lanes on: a car came off a 3.9 m unlit lane onto a
     5.4 m lit one at 6.1 m/s and went in on red (line 17 seed 1). A car heeds the light of the lane after an unlit
     next one within 60 m, and is not put in within 50 m of one that is not green.
