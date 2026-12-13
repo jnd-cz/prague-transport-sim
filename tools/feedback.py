@@ -548,6 +548,40 @@ def score_of(p):
     return f"{a} / {b}" if a is not None and b is not None else str(b) if b is not None else "-"
 
 
+def trace_lines(n, most=10):
+    """A note's recording (src/perf.js Trace, #1225 step 7): what and where, the intervals and own time, each part's
+    mean a frame and longest, then its `most` longest intervals, each with the frame before it (its own time and parts
+    of 0.5 ms or more, as a hitch's record has them) and the events between the two:
+    "66.7 ms at 12.3 s, 1212 m: the frame before 59.5 ms own (trams 31 · draw 10.6); tile 1446,1078 12.1 ms"."""
+    tr, p = n.get("trace") or {}, n.get("perf") or {}
+    cols, rows = tr.get("cols") or [], tr.get("rows") or []
+    out = [f"{n.get('id')}: {machine(n)}, {browser(n)}, {version(n)}, line {n.get('line')}: {tr.get('frames')} frames over {tr.get('seconds')} s"
+           + (" (cut at the rows' cap)" if tr.get("cut") else "")]
+    if (n.get("note") or "").strip():
+        out.append(f"  the player: {' '.join(n['note'].split())[:300]}")
+    if not rows:
+        return out
+    at = {c: i for i, c in enumerate(cols)}
+    val = lambda r, c: r[at[c]] if at.get(c) is not None and at[c] < len(r) and r[at[c]] is not None else 0  # noqa: E731
+    pct = lambda v, q: sorted(v)[min(len(v) - 1, int(len(v) * q))]  # noqa: E731
+    dts, owns = [val(r, "dt") for r in rows], [val(r, "own") for r in rows]
+    out.append(f"  interval ms p50 {pct(dts, 0.5)}, p90 {pct(dts, 0.9)}, longest {max(dts)}; own ms a frame {round(sum(owns) / len(owns), 2)} "
+               f"(p90 {pct(owns, 0.9)})" + (f"; the shift's {p.get('fps')} fps over {p.get('seconds')} s" if p.get("fps") else ""))
+    names = sorted(cols[5:], key=lambda c: -sum(val(r, c) for r in rows))
+    out.append("  parts ms a frame, mean (longest): " + " · ".join(f"{c} {round(sum(val(r, c) for r in rows) / len(rows), 2)} ({max(val(r, c) for r in rows)})" for c in names))
+    ev = tr.get("events") or []
+    out.append(f"  the {min(most, len(rows))} longest intervals:")
+    for k in sorted(range(len(rows)), key=lambda k: -val(rows[k], "dt"))[:most]:
+        r, b = rows[k], rows[k - 1] if k else None
+        t0 = val(b, "t") if b else val(r, "t") - val(r, "dt")
+        where = f", {val(r, 's')} m" if at.get("s") is not None and r[at["s"]] is not None else ""
+        parts_ = " · ".join(f"{c} {val(b, c)}" for c in sorted(cols[5:], key=lambda c: -val(b, c)) if val(b, c) >= 0.5) if b else ""
+        before = f"the frame before {val(b, 'own')} ms own" + (f" ({parts_})" if parts_ else "") if b else "the first frame"
+        evs = "; ".join(f"{e[1]} {e[2]}" + (f" {e[3]} ms" if e[3] is not None else "") for e in ev if t0 <= e[0] <= val(r, "t"))
+        out.append(f"    {val(r, 'dt')} ms at {round(val(r, 't') / 1000, 1)} s{where}: {before}" + (f"; {evs}" if evs else ""))
+    return out
+
+
 def gpu_line(p):
     """A run's GPU time per pass (src/perf.js GpuPasses, #1225 step 6) and its programs compiled, on one line: "gpu ms a
     frame, mean (p90): main 2.1 (2.8) · landmarks 0.3 (0.4) · mirror 0.9 (1.2) · draw 2.4 (3.1); compiled 3 programs,
@@ -661,6 +695,7 @@ def main(argv=None):
     ap.add_argument("--all", action="store_true", help="also the resolved, dismissed and duplicate notes")
     ap.add_argument("--open", action="store_true", help="the work list: every report still open, oldest first")
     ap.add_argument("--perf", action="store_true", help="the per-machine performance table")
+    ap.add_argument("--trace", metavar="ID", help="a note's recording (Record 30 s): its parts and its longest intervals")
     ap.add_argument("--sync", action="store_true", help="the data store both ways, then GitHub's citations")
     args = ap.parse_args(argv)
     if args.sync:
@@ -669,6 +704,12 @@ def main(argv=None):
             refresh_citations()
         except (RuntimeError, OSError, ValueError, KeyError, TypeError) as e:
             print(f"GitHub's citations not refreshed: {e}")
+        return
+    if args.trace:
+        n = next((n for _, n in notes(site=args.site, everything=True) if n.get("id") == args.trace), None)
+        if not n or not n.get("trace"):
+            raise SystemExit(f"{args.trace}: no note of that ID with a recording in {DEST}")
+        print("\n".join(trace_lines(n)))
         return
     got = [(s, n) for s, n in notes(site=args.site, everything=args.all)
            if (not args.kind or n.get("kind") == args.kind) and (not args.line or str(n.get("line")) == args.line)]

@@ -53,7 +53,7 @@ class Quiet(serve.NoCache):
 
 def menu(page, url, short):
     if short:
-        page.add_init_script(f"window.perfTestMs = {short}")
+        page.add_init_script(f"window.perfTestMs = {short}; window.perfTraceMs = 3000")
     page.goto(url, timeout=180000)
     page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
 
@@ -301,6 +301,28 @@ PASSES_JS = """async () => {
 # (#1225's limit on the logging's own cost: under 0.2 ms a frame. Here 16 named parts, two nested, the log's frame and
 # its fold with the previous frame kept for a hitch and the renderer's counts read, and three GPU passes asked on the
 # page's own context (the mirror's every other frame), over 2000 frames; the answers polled a few frames later)
+# (#1225 step 7: a recording as the log feeds it: 60 frames of 16.7 ms but one of 80, the parts game in each and draw
+# from the 20th, a tile made after the 25th; a recording of 500 ms ends with the frame that reaches it. With ?trace's
+# marks on, a part is a user-timing measure and an event a mark)
+TRACE_JS = """async () => {
+  const { PerfLog, FrameParts, Trace } = await import('/src/perf.js');
+  const l = new PerfLog(), P = new FrameParts(), tr = new Trace(500);
+  l.trace = tr;
+  let t = 1000;
+  for (let i = 0; i < 60; i++) {
+    P.drop(); P.ms.set('game', 2);
+    if (i >= 20) P.ms.set('draw', 3);
+    if (i === 25) P.events.push([t + 5, 'tile', '1,2', 12.3, null]);
+    if (l.frame(t, 100 + i, null, 1 / 60)) l.spent(5, 1, 2, P); else P.drop();
+    t += i === 27 ? 80 : 16.7;
+  }
+  const M = new FrameParts();
+  M.marks = true;
+  M.begin('trace unit'); M.end(); M.event('tile', '9,9');
+  return { out: tr.out(l), done: tr.done, measures: performance.getEntriesByName('trace unit', 'measure').length,
+    marks: performance.getEntriesByName('tile 9,9', 'mark').length };
+}"""
+
 COST_JS = """async () => {
   const { PerfLog, FrameParts, GpuPasses } = await import('/src/perf.js');
   const names = ['game', 'traffic', 'crowd', 'camera', 'weather', 'sound', 'desk', 'tiles', 'objects', 'people', 'cars', 'near', 'draw', 'mirror'];
@@ -399,6 +421,18 @@ def main():
             page.wait_for_selector("#prBox.show")
             page.click("#prBox button.go")
             page.wait_for_function("() => window.perfReportSent", timeout=20000)
+            page.wait_for_function("() => !document.getElementById('prBox').classList.contains('show')", timeout=8000)
+            # (#1225 step 7: Record 30 s from the pause panel (3 s here): the shift goes on, the seconds left shown, then
+            # the dialog with the recording; Send with no note)
+            page.click("#pausePanel #btnPerfTrace")
+            rec = page.evaluate("""() => ({ shown: document.getElementById('prRec').classList.contains('show'), text: document.getElementById('prRec').textContent,
+              paused: window.game.paused, button: !document.getElementById('btnPerfTrace').hidden })""")
+            page.wait_for_selector("#prBox.show", timeout=30000)
+            rec["dialog"] = page.text_content("#prBox")
+            page.click("#prBox button.go")
+            page.wait_for_function("() => window.perfTraceSent", timeout=20000)
+            page.wait_for_function("() => !document.getElementById('prBox').classList.contains('show')", timeout=8000)
+            traced_unit = page.evaluate(TRACE_JS)
             page.evaluate("document.getElementById('btnToMenu').click()")
             page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=20000)
             size = canvas(page)
@@ -531,7 +565,8 @@ def main():
     check_shift_note(report, note, Path(tmp) / "local", fails)
     shutil.rmtree(tmp, ignore_errors=True)
     test = next((n for n in notes if n.get("kind") == "perftest"), None)
-    sent = next((n for n in notes if n.get("kind") == "perf" and n.get("report")), None)
+    sent = next((n for n in notes if n.get("kind") == "perf" and n.get("report") and not n.get("trace")), None)
+    traced = next((n for n in notes if n.get("kind") == "perf" and n.get("trace")), None)
     if not sent or str(sent.get("line")) != args.line or (sent.get("perf") or {}).get("seconds", 0) < 10 or not (sent.get("machine") or {}).get("gpu"):
         fails.append(f"the pause panel's performance report stored no perf note of the shift: {sent and {k: sent.get(k) for k in ('line', 'perf')} }")
     print(json.dumps({"result": res, "note": {k: (note or {}).get(k) for k in ("machine", "load", "perf")},
@@ -646,6 +681,33 @@ def main():
     print(f"the logging's own cost a frame (16 parts, the log, three GPU passes): {cost}; the processor slowed 4 times: {cost4}")
     if not (cost.get("costMs", 1) < 0.2 and cost4.get("costMs", 1) < 0.2 and cost.get("timer") and cost.get("answered", 0) > 0):
         fails.append(f"the logging's own cost: {cost}, slowed {cost4}")
+    # (step 7: the recording as folded, and the marks; Record 30 s on the line's page, its note and what feedback.py prints)
+    tu, tout = traced_unit or {}, (traced_unit or {}).get("out") or {}
+    rows = tout.get("rows") or []
+    lines = feedback.trace_lines({"id": "fb-unit", "line": "17", "machine": {"gpu": "Test GPU"}, "trace": tout})
+    print(f"a recording as folded (#1225 step 7): {tout.get('frames')} frames over {tout.get('seconds')} s, columns {tout.get('cols')}, "
+          f"events {tout.get('events')}, hitches {[(h.get('t'), h.get('ms')) for h in tout.get('hitches') or []]}; marks {tu.get('measures')} / {tu.get('marks')}")
+    print("\n".join(lines))
+    ev = (tout.get("events") or [[None]])[0]
+    if not (tu.get("done") and tout.get("frames") == 28 and tout.get("seconds") == 0.5 and tout.get("cols") == ["t", "dt", "own", "s", "sim", "game", "draw"]
+            and rows[0] == [16.7, 16.7, 5, 101, 16.67, 2] and rows[-1][1] == 80 and len(rows[-1]) == 7 and rows[-1][6] == 3
+            and len(tout.get("events") or []) == 1 and ev[1:3] == ["tile", "1,2"] and abs((ev[0] or 0) - 422.5) < 1
+            and [(h.get("t"), h.get("ms")) for h in tout.get("hitches") or []] == [(531, 80)]
+            and any(ln.strip().startswith("80 ms at 0.5 s, 128 m: the frame before 5 ms own (draw 3 · game 2)") for ln in lines)):
+        fails.append(f"a recording as folded: {tout}; printed {lines}")
+    if tu.get("measures") != 1 or tu.get("marks") != 1:
+        fails.append(f"?trace's user timing: {tu.get('measures')} measures, {tu.get('marks')} marks")
+    tr = (traced or {}).get("trace") or {}
+    print(f"Record 30 s (3 s here): {rec}; its note: {tr.get('frames')} frames over {tr.get('seconds')} s, {tr.get('cols')}")
+    if not (rec.get("shown") and "left" in (rec.get("text") or "") and rec.get("paused") is False and not rec.get("button")
+            and "Recorded" in (rec.get("dialog") or "") and "frames over" in rec["dialog"]):
+        fails.append(f"Record 30 s from the pause panel: {rec}")
+    if not (traced and str(traced.get("line")) == args.line and tr.get("frames", 0) >= 60 and tr.get("seconds", 0) >= 3
+            and (tr.get("cols") or [])[:5] == ["t", "dt", "own", "s", "sim"] and "draw" in (tr.get("cols") or [])
+            and (traced.get("perf") or {}).get("frames")):
+        fails.append(f"the recording's note: {traced and {k: traced.get(k) for k in ('kind', 'line', 'report')} }, {tr.get('frames')} frames, {tr.get('cols')}")
+    if traced:
+        print("\n".join(feedback.trace_lines(traced, most=3)))
     # (the test's result names its parts; they hold no more than the page's own time a frame)
     rp = res.get("parts") or {}
     want = {"game", "traffic", "camera", "tiles", "draw", "matrices", "other"}

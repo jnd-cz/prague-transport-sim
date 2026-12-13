@@ -202,6 +202,22 @@ class NoteTest(unittest.TestCase):
         self.assertEqual(rows[2], "    gpu: no timer, a draw waited for 9.1 ms (p90 14) in 100 samples", "\n".join(rows))
 
 
+class TraceTest(unittest.TestCase):
+    def test_trace_lines(self):
+        # (#1225 step 7: a recording's lines: its intervals, parts, and the longest interval with the frame before it
+        # and the events between)
+        rows = [[16.7, 16.7, 5, 100, 16.67, 2], [33.4, 16.7, 6, 101, 16.67, 2, 3], [113.4, 80, 4, 102, 16.67, 1, 0.4], [130.1, 16.7, 5, 103, 16.67, 2, 3]]
+        n = {"id": "fb-20261213-200000-0000abcd", "line": "city", "note": "jerky\nhere", "machine": {"gpu": "Intel Arc A770"},
+             "trace": {"v": 1, "seconds": 0.1, "frames": 4, "cut": False, "cols": ["t", "dt", "own", "s", "sim", "game", "draw"], "rows": rows,
+                       "events": [[50, "tile", "1,2", 12.3, None], [10, "objects", "3,4", 2, 9]], "hitches": []}}
+        lines = feedback.trace_lines(n, most=2)
+        self.assertEqual(lines[0], "fb-20261213-200000-0000abcd: Intel Arc A770, ?, ?, line city: 4 frames over 0.1 s", "\n".join(lines))
+        self.assertEqual(lines[1], "  the player: jerky here")
+        self.assertEqual(lines[3], "  parts ms a frame, mean (longest): game 1.75 (2) · draw 1.6 (3)", "\n".join(lines))
+        self.assertEqual(lines[5], "    80 ms at 0.1 s, 102 m: the frame before 6 ms own (draw 3 · game 2); tile 1,2 12.3 ms", "\n".join(lines))
+        self.assertTrue(lines[6].startswith("    16.7 ms at 0.0 s, 100 m: the first frame"), "\n".join(lines))
+
+
 def note(n, kind="driving", text="a bump", **more):
     return {"id": f"fb-20261120-1500{n:02d}-{n:08x}", "kind": kind, "note": text, "line": "17", **more}
 

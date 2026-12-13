@@ -414,7 +414,8 @@ působí řízení a provoz.
   mezi počítači; Test výkonu změří linku, kterou právě máte, ve městě vždy stejnou jízdu linky 17 centrem. Po směně
   se hra zeptá, jestli poslat její souhrn výkonu. Když hra během jízdy škube nebo se zasekává, pozastavte ji (`Esc`)
   a stiskněte Hlášení o výkonu (nebo v menu Grafika): uvidíte, co se pošle, a můžete připsat, kde a při čem se to
-  stalo; bez vašeho Odeslat neodejde nic.
+  stalo; bez vašeho Odeslat neodejde nic. Nahrát 30 s tamtéž vás vrátí do jízdy a 30 s nahrává každý snímek; pak
+  ukáže totéž hlášení se záznamem.
 - **Zatím nehodnoťte:** terén a obrubníky, budovy a mobiliář (přijdou v dalších vrstvách světa), zjednodušená
   auta a chodce, syntetizovaný zvuk, výkon po stupních místo proudu přes zrychlovač, jízdu jen jedním směrem a
   chybějící vozovny.

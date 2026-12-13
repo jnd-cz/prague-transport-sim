@@ -428,7 +428,8 @@ helps most is how driving and the traffic feel to you.
   loaded, in the city always the same run of line 17 through the centre. After a shift the game asks whether to send
   its performance summary. When the game stutters or freezes during a ride, pause it (`Esc`) and press Performance
   report (or in the menu, Graphics): you see what goes and can add where and while doing what it happened; nothing
-  goes without your Send.
+  goes without your Send. Record 30 s, in the same places, takes you back to the ride and records every frame for
+  30 s, then shows the same report with the recording.
 - **Leave for now:** the ground and kerbs, buildings and street furniture (they come with the next layers of the
   world), the simplified cars and pedestrians, the synthesised sound, power in steps instead of current through
   the accelerator, driving in one direction only and the missing depots.

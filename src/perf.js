@@ -35,22 +35,34 @@ const HITCH_PART = 0.5;    // ms: a part a hitch's record names
 // event(kind, id, ms, n): something that happened, by its time (in a frame or between two: a tile's file read in a
 // fetch's answer; step 2): a ground tile's meshes made ('tile'), a tile's objects ('objects'). A hitch's record names
 // the events of its interval. Rare (a few a second at most): one small array each.
+// With ?trace in the address (#1225 step 7) each part is a user-timing measure and each event a mark too, which a
+// browser's performance recording (DevTools) shows on its timeline; the browser's buffer of them is emptied every
+// MARKS_KEPT frames (the recording keeps its own).
+const MARKS_KEPT = 600;
 export class FrameParts {
-  constructor() { this.stack = []; this.ms = new Map(); this.events = []; }
+  constructor() {
+    this.stack = []; this.ms = new Map(); this.events = [];
+    this.marks = typeof location !== 'undefined' && new URLSearchParams(location.search).has('trace'); this.frames = 0;
+  }
   begin(name) { this.stack.push(name, performance.now(), 0); }
   end() {
     const st = this.stack;
     if (!st.length) return;
-    const inner = st.pop(), t0 = st.pop(), name = st.pop(), ms = performance.now() - t0;
+    const inner = st.pop(), t0 = st.pop(), name = st.pop(), t1 = performance.now(), ms = t1 - t0;
     if (st.length) st[st.length - 1] += ms;
     this.ms.set(name, (this.ms.get(name) || 0) + ms - inner);
+    if (this.marks) performance.measure(name, { start: t0, end: t1 });
   }
   // a new frame (also after a frame that threw half-way)
-  drop() { this.stack.length = 0; this.ms.clear(); }
+  drop() {
+    this.stack.length = 0; this.ms.clear();
+    if (this.marks && ++this.frames % MARKS_KEPT === 0) { performance.clearMeasures(); performance.clearMarks(); }
+  }
   event(kind, id, ms = null, n = null) {
     const ev = this.events;
     if (ev.length >= EVENTS) ev.shift();
     ev.push([performance.now(), kind, id, ms === null ? null : Math.round(ms * 10) / 10, n]);
+    if (this.marks) performance.mark(`${kind} ${id}`);
   }
   // the events from t0 to t1 (ms, the page's clock): [{ kind, id, ms, n, at (ms after t0) }]
   between(t0, t1) {
@@ -61,6 +73,42 @@ export class FrameParts {
 }
 // the page's one recorder: the frame loop and what it calls write into it
 export const frameParts = new FrameParts();
+
+// A recording (#1225 step 7; the report's Record 30 s, src/perfReport.js): every counted frame of `ms` ms of driving
+// whole, a row each: its time (ms from the recording's start), interval, own time, route position (m), game time
+// stepped (ms) and its named parts (a column each, in the order first met; 0 where a part did not run); the events
+// between its frames ([time, kind, id, ms, n]); the log's hitches within it. At most TRACE_ROWS rows (30 s at 200 Hz):
+// a note's post stays under its 2 MB (tools/feedback.php).
+const TRACE_ROWS = 6000, TRACE_EVENTS = 2000;
+export class Trace {
+  constructor(ms = 30000) { this.ms = ms; this.t0 = null; this.sum = 0; this.cols = new Map(); this.rows = []; this.events = []; this.last = null; }
+  get done() { return this.sum >= this.ms || this.rows.length >= TRACE_ROWS; }
+
+  // a counted frame (PerfLog.spent): its time, interval, own time, place, game time stepped (s), parts (a Map), and
+  // the recorder whose events between the last frame and this one go in
+  add(now, dt, own, s, sim, parts, fp) {
+    if (this.done) return;
+    const r2 = (x) => Math.round(x * 100) / 100;
+    if (this.t0 === null) this.t0 = now - dt;
+    this.sum += dt;
+    const row = [r2(now - this.t0), r2(dt), r2(own), Number.isFinite(s) ? Math.round(s * 10) / 10 : null, sim === null ? null : r2(sim * 1000)];
+    if (parts) for (const [k, v] of parts) { let i = this.cols.get(k); if (i === undefined) this.cols.set(k, i = this.cols.size); row[5 + i] = r2(v); }
+    for (let i = 5; i < row.length; i++) row[i] ??= 0;
+    this.rows.push(row);
+    const from = this.last ?? this.t0;
+    this.last = now;
+    if (fp) for (const e of fp.between(from, now)) if (this.events.length < TRACE_EVENTS) this.events.push([r2(from + e.at - this.t0), e.kind, e.id, e.ms ?? null, e.n ?? null]);
+  }
+
+  // what a note carries: { v, seconds, frames, cut (the rows' cap reached), cols, rows, events, hitches (the log's
+  // within it, their time from its start) }
+  out(log) {
+    const h = log?.t0 !== null && log?.hitch ? log.hitchSummary().last.filter((r) => log.t0 + r.t >= this.t0)
+      .map((r) => ({ ...r, t: Math.round(log.t0 + r.t - this.t0) })) : [];
+    return { v: 1, seconds: Math.round(this.sum / 100) / 10, frames: this.rows.length, cut: this.rows.length >= TRACE_ROWS,
+      cols: ['t', 'dt', 'own', 's', 'sim', ...this.cols.keys()], rows: this.rows, events: this.events, hitches: h };
+  }
+}
 
 const RING = 4096;          // the latest frames' times and intervals kept (the F8 strip's minute, src/perfStrip.js)
 const FETCH_BINS = 2001;   // 1 ms bins of a tile file's fetch, the last one 2 s and over
@@ -344,6 +392,7 @@ export class PerfLog {
   // a new shift (or test): what it ran with
   reset(meta = {}) {
     this.meta = meta;
+    this.trace = null; // (a recording under way, step 7: a new log ends it)
     this.hist = new Uint32Array(BINS);
     this.n = 0; this.sum = 0; this.sim = 0; this.multi = 0;
     // (the page's own time in a frame, 1 ms bins; of it the game's steps and the draws' calls)
@@ -442,6 +491,7 @@ export class PerfLog {
     this.n++; this.sum += dt;
     this.t0 ??= now;
     this.ringT[this.ri] = now; this.ringD[this.ri] = dt; this.ri = (this.ri + 1) % RING;
+    this.lastNow = now; this.lastDt = dt; // (a recording's row, step 7)
     if (this.prev.own !== null) {
       const o = Math.max(0, dt - this.prev.own);
       this.out.n++; this.out.sum += o; this.out.hist[Math.min(BINS - 1, Math.round(o))]++;
@@ -483,6 +533,7 @@ export class PerfLog {
     const p = this.prev;
     p.own = ms; p.began = performance.now() - ms; p.s = this.lastS; p.sim = this.lastSim; p.made = this._made();
     p.compile = compiles.ms - this.cAt; this.cAt = compiles.ms; // (step 6: the programs' compiling in it, ms)
+    this.trace?.add(this.lastNow, this.lastDt, ms, this.lastS, this.lastSim, parts?.ms, parts); // (step 7: a recording)
     p.parts.clear();
     if (!parts) return;
     this.fp = parts;
