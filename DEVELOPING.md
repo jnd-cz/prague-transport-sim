@@ -693,8 +693,10 @@ come from it; `tools/feedback.py --perf` shows each):
   next one not counted. The benches keep their own timer and pause the page's passes (one query runs at a time).
   `compiles`: the programs linked and the time in the calls that compile, link and wait for the link's end (three.js
   reads the status at a program's first use), in the log and since the page opened; a hitch's record names its
-  frame's `compile` ms. The logging's own cost a frame (16 parts, the log, three passes on the page's context):
-  COST_HERE.
+  frame's `compile` ms. The logging's own cost a frame (16 parts, the log, three passes on the page's context; #1225's
+  limit 0.2 ms): 0.017 ms here, 0.14 ms with Chromium slowing the page's processor 4 times (`tools/test_perf.py`).
+  The line test's minute here: main 3.8 ms, mirror 3.4 (in the frames it draws), landmarks 0.24; 137 programs linked
+  on the page in 38 ms of calls, the city's 72 in 11 ms.
 - **A draw waited for** (`drawWaitMs`, a test's 3 s after its minute): each frame reads a pixel back, which
   returns once the GPU has drawn the frame; the time from the draw's first call to that. It holds the draws'
   calls, so it is the upper bound of the GPU's time, and follows it: in Chromium here the timer's 2.2, 5.5 and
