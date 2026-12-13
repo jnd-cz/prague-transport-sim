@@ -123,7 +123,14 @@ class Placement(unittest.TestCase):
                {"id": 22, "x": 400, "y": 1003, "kind": "signal", "reach": pl.SIGNAL_REACH, "way": (0.0, 1.0)}]
         tree = shapely.STRtree(shapely.points([(p["x"], p["y"]) for p in pts]))
         self.assertEqual(sorted(q[1] for q in cp.walk_points(east, pts, tree)[0]), [21, 22])
-        self.assertEqual(sorted(q[1] for q in cp.walk_points(west, pts, tree)[0]), [22])
+        aside = []
+        self.assertEqual(sorted(q[1] for q in cp.walk_points(west, pts, tree, aside)[0]), [22])
+        self.assertEqual([q[1] for q in aside], [21])
+        # (the other way's still mark the junction: its middle, between the first and the last of them all)
+        raw = [{"s": 290.0, "cross": 300.0, "ids": [22]}, {"s": 90.0, "cross": 100.0, "ids": [23], "own": True}]
+        every = [{"s": 290.0, "cross": 310.0, "ids": [22, 21]}, {"s": 90.0, "cross": 105.0, "ids": [23, 24]}]
+        self.assertEqual(cp.junction_middles(raw, every), 2)
+        self.assertEqual([r["cross"] for r in raw], [310.0, 105.0])
 
     def test_the_stop_on_single_track_is_placed_the_way_it_is_served(self):
         (st,) = self.res["stops"]

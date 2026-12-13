@@ -527,10 +527,11 @@ def walk_conflicts(w, hits, roads, crossings, tram, stops):
     return sorted(out + pl.point_conflicts(w.R, crossings, tram, stops), key=lambda c: c["s"])
 
 
-def walk_points(w, points, tree):
+def walk_points(w, points, tree, aside=None):
     """OSM's signals [(s, id, kind)] and crossings [s] along the walk, each within its reach (placement.point_kind),
     and the signals the maintainer's word keeps as heads (placement.head_fact); one whose stop line the maintainer
-    placed stands there, kind 'placed' (placement.head_at)."""
+    placed stands there, kind 'placed' (placement.head_at). `aside` gathers the road signals for the other way
+    (road_way): the junction's all the same (junction_middles)."""
     near = sorted(set(int(i) for i in tree.query(shapely.points(w.R.samples), predicate="dwithin",
                                                    distance=pl.SIGNAL_REACH)[1])) if len(points) else []
     sig, cross, keep = [], [], set()
@@ -566,18 +567,35 @@ def walk_points(w, points, tree):
                 # alone: Trojská's two, one each way 52 m apart, stood for both, the maintainer 2026-12-13, #1234:
                 # "signals for each direction are placed in different place and only for that direction")
                 way = p.get("way")
-                if way:
-                    _, _, hx, hy = w.R.at(s)
-                    if hx * way[0] + hy * way[1] <= -ROAD_ALONG:
-                        continue
+                other = bool(way) and float(np.dot(w.R.at(s)[2:], way)) <= -ROAD_ALONG
                 met = [m for m in (w.s_of(e, m, dd) for e, ms in (p.get("meets") or {}).items() for m in ms
                                    for dd in (1, -1)) if m is not None]
                 if pl.passed(s, met):
+                    continue
+                if other:
+                    if aside is not None:
+                        aside.append((s, p["id"], p.get("sig")))
                     continue
             sig.append((s, p["id"], p.get("sig")))
         else:
             cross.append(s)
     return sig, pl.merged_crossings(cross), keep
+
+
+def junction_middles(raw, every):
+    """Each group of raw_signals' with what it guards (`cross`) as raw_signals finds it among `every` signal of the
+    junction, the road signals for the other way (walk_points' `aside`) included: they stand for no head of this way,
+    but where the junction is (its middle; a head on the track whose junction's last signal stands over GAP m past it
+    guards its own place). Without them Nádraží Braník's stop line on line 17 guarded a point 4 m past it, under the
+    railway bridge, 19 m short of the junction's middle, and 165 records' moved. How many."""
+    n = 0
+    for r in raw:
+        ids = set(r["ids"])
+        g = next((g for g in every if ids <= set(g["ids"])), None)
+        if g is not None and g["cross"] != r["cross"]:
+            r["cross"] = g["cross"]
+            n += 1
+    return n
 
 
 def walk_stops(w, stops, places, plats, flags):
@@ -635,11 +653,15 @@ def place_walk(w, hits, ins, tree, stops, places, plats, flags, approaches=(), p
     (trips, m moved back or None where none is clear) of the stop lines clear_signals moves, `gone` the OSM signals the
     answers drop (placed_approaches)."""
     st = walk_stops(w, stops, places, plats, flags)
-    sig, cross, keep = walk_points(w, ins["points"], tree)
-    sig, keep, spans = placed_approaches(w, sig, keep, approaches, passes, net, gone)
+    aside = []
+    sig, cross, keep = walk_points(w, ins["points"], tree, aside)
+    sig, keep, spans = placed_approaches(w, sig, keep, approaches, passes, net, gone, aside)
     targets = pl.stop_points(st, w.R.length)
     C = walk_conflicts(w, hits, ins["roads"], cross, ins["tram"], st)
-    raw = own_heads(pl.raw_signals(sig, w.R.length, keep), sig, w.R.length)
+    raw = pl.raw_signals(sig, w.R.length, keep)
+    if aside:
+        junction_middles(raw, pl.raw_signals(sig + aside, w.R.length, keep))
+    raw = own_heads(raw, sig, w.R.length)
     placed, _ = pl.place_signals(raw, C, st, targets)
     placed, _ = pl.platform_rule(placed, st, targets)
     answered_places(placed, spans)
@@ -1194,7 +1216,7 @@ def s_at(w, x, y, hx, hy, reach=1.0):
     return s if wx * hx + wy * hy > 0.7 else None
 
 
-def placed_approaches(w, sig, keep, approaches, passes, net=None, gone=None):
+def placed_approaches(w, sig, keep, approaches, passes, net=None, gone=None, aside=None):
     """The walk's OSM signals with the maintainer's heads of an approach in place of theirs (approach_heads): on a walk
     that passes one of the heads the card showed or one clicked, the answer's OSM signals are dropped, and every other
     from PLACED_SPAN m before the first of those to PLACED_SPAN m past the last (a node stands for other approaches'
@@ -1206,7 +1228,7 @@ def placed_approaches(w, sig, keep, approaches, passes, net=None, gone=None):
     for its tracks side by side (`common`) places it on a walk that passes none clicked, abreast of its stop line.
     Each stop line is then the latest clear of the other tracks (clear_stop, with the walk's `net`). (sig, keep, the
     answered places [(lo, hi, the answer's id)] along the walk: answered_places); `gone` gathers the OSM signals
-    dropped, (s, node, the answer's id): answered_signals."""
+    dropped, (s, node, the answer's id): answered_signals; from `aside` (walk_points) they go too."""
     if not approaches:
         return sig, keep, []
     spans, mine = [], None
@@ -1223,9 +1245,12 @@ def placed_approaches(w, sig, keep, approaches, passes, net=None, gone=None):
         ss = [s for s, _ in got] + old
         lo, hi = min(ss) - PLACED_SPAN[0], max(ss) + PLACED_SPAN[1]
         spans.append((lo, hi, a["id"]))
-        if gone is not None:
-            gone += [(q[0], q[1], a["id"]) for q in sig if q[1] in a["nodes"] or lo <= q[0] <= hi]
+        for q in sig + (aside or []):
+            if gone is not None and (q[1] in a["nodes"] or lo <= q[0] <= hi):
+                gone.append((q[0], q[1], a["id"]))
         sig = [q for q in sig if q[1] not in a["nodes"] and not lo <= q[0] <= hi]
+        if aside:
+            aside[:] = [q for q in aside if q[1] not in a["nodes"] and not lo <= q[0] <= hi]
         if not got:
             continue
         # (each head clicked its own of the answer's nodes where it has as many: two heads on one track one after the

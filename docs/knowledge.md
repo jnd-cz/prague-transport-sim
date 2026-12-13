@@ -3347,7 +3347,9 @@ Review these when realism matters; most move into the build in M2.
   and cars share one stop line going west and stand apart going east (maintainer, #1234), and both stood for both
   ways. City-wide it took 10 of 605 heads, each the other way's: 3 moved within their junction, 4 left with another
   head of the trams' way, 3 with none (Holešovická tržnice and Kotlářka, where OSM maps the other way's alone;
-  Dubečská's fire station, whose signal for the trams' way the rules don't take). A signalled
+  Dubečská's fire station, whose signal for the trams' way the rules don't take). The other way's still mark where
+  the junction is (`junction_middles`): without them its middle, between its first and last signal, came short on
+  165 heads (Nádraží Braník's 19 m, under the railway bridge); with them 11 differ, where the groups changed. A signalled
   pedestrian crossing whose footway meets the track stands for a head where no other signal stands within 45 m (the
   stop's crossing at Bertramka, OSM `highway=crossing` `crossing=traffic_signals`, no `traffic_signals` node); beside a
   junction's signals it is that junction's. A head whose stop line lies before the last conflict of the junction the
