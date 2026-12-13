@@ -107,6 +107,7 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
 | `L` | high beams: held, a flash; with `Shift`, on and off |
 | `V` | cab or outside view |
 | `O` | autopilot on and off |
+| `T` | the city, a run: skip a wait before a departure (the autopilot drives, to a minute before it) |
 | `M` | sound on and off |
 | `P` / `Esc` | pause |
 | `F9` | write to us (feedback) |
@@ -280,7 +281,10 @@ and the card offers the ways back: to the next stop, the shortest way on (the st
 the stop served before the switch, the run again, or its end; the way picked shows on the top bar, the minimap and the
 switch chips, and where the tram gets onto the route the run goes on. On a run the doors open while moving (100),
 rolling back (30), wheel flats from locked wheels (40) and the dead-man pedal, where the menu turns it on (50), cost
-points too. In a line game a trip of this line sets the stop
+points too. Where the run's tram stands before a departure from a terminus (or another stop) more than a minute
+and a half off, a button under the top bar and the **T** key offer to skip the wait: time runs 20× faster, the autopilot
+drives (it pulls up as the trams ahead leave and stands at the stop with the doors open), and a minute before the
+departure the tram is the driver's again. Any control brings time back to ×1 sooner. In a line game a trip of this line sets the stop
 and the trip and one the network covers opens the city's page; one of another built line opens its world, the rest say
 their route is not built yet. The other tabs hold the settings, kept on this device:
 
