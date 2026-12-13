@@ -187,13 +187,33 @@ export class Outside {
 }
 export const outside = new Outside();
 
+// A time's distribution (1 ms bins to FETCH_BINS): its count, mean, 90th percentile and longest (#1225 step 4)
+class Dist {
+  constructor() { this.n = 0; this.sum = 0; this.max = 0; this.hist = new Uint32Array(FETCH_BINS); }
+  add(ms) {
+    if (!(ms >= 0)) return;
+    this.n++; this.sum += ms; if (ms > this.max) this.max = ms;
+    this.hist[Math.min(FETCH_BINS - 1, Math.round(ms))]++;
+  }
+  get out() {
+    let need = 0.9 * this.n, acc = 0, p90 = 0;
+    for (let i = 0; i < FETCH_BINS && this.n; i++) if ((acc += this.hist[i]) >= need) { p90 = i; break; }
+    const r = (x) => Math.round(x * 10) / 10;
+    return { ms: this.n ? r(this.sum / this.n) : 0, p90, max: r(this.max) };
+  }
+}
+const WAY = { ground: ['fetch', 'worker', 'queue', 'wait', 'make', 'total'], objects: ['fetch', 'models', 'make', 'total'] };
+const SLOW_TILES = 5; // the slowest tiles' ways kept whole
+
 export class PerfLog {
   constructor() { this.info = null; this.where = null; this.reset(); }
 
   // (#1225 step 2) the renderer whose counts a hitch's record compares (its programs, geometries and textures), and
   // where(): the tram's place now, { x, y, tile }, read for a hitch's record; (step 3) the browser's records of what
   // happens outside the frames watched from here (the page's log calls it; a test's own logs read them too)
-  watch(renderer, where = null) { this.info = renderer.info; this.where = where; outside.start(); this.o0 = outside.snap(); }
+  // (step 4) depth(d): the tiles' queue now into d: [ground jobs on their way, ground tiles waiting to be made, objects
+  // on their way], read each counted frame
+  watch(renderer, where = null, depth = null) { this.info = renderer.info; this.where = where; this.depthOf = depth; outside.start(); this.o0 = outside.snap(); }
 
   // a new shift (or test): what it ran with
   reset(meta = {}) {
@@ -225,6 +245,37 @@ export class PerfLog {
     this.out = { n: 0, sum: 0, hist: new Uint32Array(BINS) };
     this.heap = { at: null, moved: 0, n: 0, mb: 0, drop: 0 };
     this.o0 = outside.snap();
+    // (step 4) the tiles' ways by phase, the slowest ground tiles' whole, those made before the log's first frame (the
+    // start's window), and the queue's depth: its most and its sum over the counted frames
+    this.way = { ground: Object.fromEntries(WAY.ground.map((k) => [k, new Dist()])), objects: Object.fromEntries(WAY.objects.map((k) => [k, new Dist()])),
+      slow: [], start: 0 };
+    this.depth = { d: [0, 0, 0], max: [0, 0, 0], sum: [0, 0, 0], n: 0 };
+  }
+
+  // a tile's way, timed as it was made (src/groundFile.js GroundTiles.onWay, kind 'ground'; src/tileObjects.js, 'objects')
+  tileWay(kind, w) {
+    const D = this.way[kind];
+    if (!D) return;
+    for (const k of WAY[kind]) D[k].add(w[k]);
+    if (!this.n) this.way.start++;
+    if (kind !== 'ground') return;
+    const s = this.way.slow;
+    if (s.length < SLOW_TILES || w.total > s[s.length - 1].total) {
+      const r1 = (x) => Math.round(x * 10) / 10;
+      s.push({ key: w.key, ...Object.fromEntries(WAY.ground.map((k) => [k, r1(w[k])])), ...(this.t0 !== null ? { t: Math.round(performance.now() - this.t0) } : {}) });
+      s.sort((a, b) => b.total - a.total);
+      if (s.length > SLOW_TILES) s.pop();
+    }
+  }
+
+  // the tiles' ways as a summary carries them: { ground: { n, fetch, worker, queue, wait, make, total: { ms, p90, max } },
+  // objects: { n, fetch, models, make, total }, start (made before the first frame), depth: { jobs, ready, objects:
+  // { mean, max } }, slowest: [the slowest ground tiles' ways] }, or null where none came and nothing waited
+  waySummary() {
+    const W = this.way, D = this.depth, part = (kind) => ({ n: W[kind].total.n, ...Object.fromEntries(WAY[kind].map((k) => [k, W[kind][k].out])) });
+    if (!W.ground.total.n && !W.objects.total.n && !D.max.some((v) => v)) return null;
+    const dm = (i) => ({ mean: D.n ? Math.round((D.sum[i] / D.n) * 10) / 10 : 0, max: D.max[i] });
+    return { ground: part('ground'), objects: part('objects'), start: W.start, depth: { jobs: dm(0), ready: dm(1), objects: dm(2) }, slowest: W.slow.slice() };
   }
 
   // one drawn frame while driving: now (ms), the tram's route position, the renderer's counts, the game time it
@@ -242,6 +293,12 @@ export class PerfLog {
       this.out.n++; this.out.sum += o; this.out.hist[Math.min(BINS - 1, Math.round(o))]++;
     }
     this._heap();
+    if (this.depthOf) {
+      const D = this.depth;
+      this.depthOf(D.d);
+      D.n++;
+      for (let i = 0; i < 3; i++) { D.sum[i] += D.d[i]; if (D.d[i] > D.max[i]) D.max[i] = D.d[i]; }
+    }
     if (this.n === 30 || (this.n & 63) === 0) this.med = this.pct(0.5);
     if (dt >= this.hitchMs) this._hitch(now, dt);
     this.lastS = Number.isFinite(s) ? s : null; this.lastSim = sim;
@@ -425,6 +482,8 @@ export class PerfLog {
       ...(this.out.n ? { outsideMs: Math.round((this.out.sum / this.out.n) * 10) / 10, outsideP90: this.pct(0.9, this.out.hist, this.out.n) } : {}),
       ...(this.heap.at !== null ? { gc: this.heap.moved ? { n: this.heap.n, mb: Math.round(this.heap.mb) } : null } : {}),
       ...outside.since(this.o0),
+      // (step 4: the tiles' ways, timed per tile, and the queue's depth)
+      ...((w) => (w ? { tiles: w } : {}))(this.waySummary()),
       ...(mem ? { heapMB: Math.round(mem.usedJSHeapSize / 1e6) } : {}),
     };
   }

@@ -192,6 +192,11 @@ def main():
             page.wait_for_selector("#resultsCard #perfSend", timeout=20000)
             page.click("#resultsCard #perfSend")
             report["end"] = page.evaluate("document.getElementById('prBox').classList.contains('show')")
+            # (#1225 step 4: a ride begun far west, at Dědina, streams its start's tiles in; each tile's way is in its log)
+            page.click("#prBox button:not(.go)")
+            page.evaluate("() => { window.cityPage.begin('?from=U554Z1P&trams=0'); }")
+            page.wait_for_function("() => window.cityPage.ride?.url?.includes('U554Z1P') && window.perfLog.n > 60", timeout=120000)
+            ways = page.evaluate("window.perfLog.summary().tiles")
             browser.close()
     finally:
         server.shutdown()
@@ -237,6 +242,11 @@ def main():
     long_ones = [r for r in (h.get("worst") or []) if r.get("ms", 0) >= 60]
     if long_ones and not any(r.get("longFrame") for r in long_ones):
         fails.append(f"no hitch of 60 ms or more names a long frame: {long_ones[:2]}")
+    g = (ways or {}).get("ground") or {}
+    print(f"  a ride's start at Dědina, its tiles' ways: {ways}")
+    if not (g.get("n", 0) > 0 and ways.get("start", 0) > 0 and all((g.get(k) or {}).get("max", -1) >= 0 for k in ("fetch", "worker", "queue", "wait", "make"))
+            and g["total"]["ms"] >= g["fetch"]["ms"] and (ways.get("objects") or {}).get("n", 0) > 0 and ways.get("depth") and ways.get("slowest")):
+        fails.append(f"the tiles' ways of a ride's start: {ways}")
     if errors:
         fails.append(f"page errors: {errors[:3]}")
     if label != "Performance test (the city, line 17, 1 min)":

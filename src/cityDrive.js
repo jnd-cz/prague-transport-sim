@@ -238,7 +238,11 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   window.perfLog = perfLog;
   tiles.onFail = () => perfLog.tileFailed(); // (a ground tile that failed to decode, asked again later: #711)
   // (a hitch's record, #1225 step 2: the renderer's counts, the tram's place and tile, the tiles and objects made)
-  perfLog.watch(renderer, () => { if (!cur) return null; const [x, y] = cur.ride.at(cur.ride.s); return { x, y, tile: tiles.keyAt(x, y) }; });
+  perfLog.watch(renderer, () => { if (!cur) return null; const [x, y] = cur.ride.at(cur.ride.s); return { x, y, tile: tiles.keyAt(x, y) }; },
+    (d) => { d[0] = tiles.busy.size; d[1] = tiles.ready.length; d[2] = objects?.busy.size ?? 0; });
+  // (each tile's way, timed: step 4)
+  tiles.onWay = (w) => perfLog.tileWay('ground', w);
+  if (objects) objects.onWay = (w) => perfLog.tileWay('objects', w);
   tiles.onMade = (kind, key, ms) => P.event(kind, key, ms);
   if (objects) objects.onMade = (key, ms, n) => P.event('objects', key, ms, n);
   const perfStrip = new PerfStrip(); // (the last minute's frames on the F8 overlay)
@@ -825,6 +829,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   touch.sync();
 
   const [x0, y0] = ride.at(ride.s);
+  // (the frame-time log from here: what the ride drives, for the summary a note carries, #1225; the tiles of its start
+  // counted with their ways, step 4)
+  S.perfLog.reset({ line: 'city', model: model.userData.vehicle ?? null, run: tripId ?? null, route: line ? line.shape : null, from: platform?.id ?? null,
+    trams: !!trams, controls: mode });
   // (a ride after the first: the ground round its start streamed in while the loading screen counts it, as Start's in
   // the line game, src/main.js)
   await tiles.settle([[x0, y0]], FIRST, S.first ? null : (done, total) => load.wait(t('load.ground'), done / total), scene.fog.far);
@@ -1067,9 +1075,6 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   S.set({ ride, tram, game, overlay, api, stop, key: onTab, facts, record, id, url: rideUrl, backdrop, skip, unskip, model, inspectTrack });
   if (params.has('inspect') && !backdrop && !page.inspect.active) page.inspect.toggle(true); // (`?inspect`: begun in it)
   window.ride = api;
-  // (the frame-time log from the ride's first frame: what it drives, for the summary a note carries, #1225)
-  S.perfLog.reset({ line: 'city', model: model.userData.vehicle ?? null, run: tripId ?? null, route: line ? line.shape : null, from: platform?.id ?? null,
-    trams: !!trams, controls: mode });
   requestAnimationFrame(frame);
 }
 

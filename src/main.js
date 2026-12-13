@@ -645,7 +645,11 @@ const perfLog = new PerfLog();
 window.perfLog = perfLog;
 groundTiles.onFail = () => perfLog.tileFailed(); // (a ground tile that failed to decode, asked again later: #711)
 // (a hitch's record, #1225 step 2: the renderer's counts and the tram's place and tile)
-perfLog.watch(renderer, () => { if (!game) return null; const p = route.at(tram.s); return { x: p.x, y: p.y, tile: groundTiles.keyAt(p.x, p.y) }; });
+perfLog.watch(renderer, () => { if (!game) return null; const p = route.at(tram.s); return { x: p.x, y: p.y, tile: groundTiles.keyAt(p.x, p.y) }; },
+  (d) => { d[0] = groundTiles.busy.size; d[1] = groundTiles.ready.length; d[2] = objects?.busy.size ?? 0; });
+// (each tile's way, timed: step 4; set here, the log made: the load's tiles come before it)
+groundTiles.onWay = (w) => perfLog.tileWay('ground', w);
+if (objects) objects.onWay = (w) => perfLog.tileWay('objects', w);
 const perfStrip = new PerfStrip(); // (the last minute's frames on the F8 overlay)
 addFacts(() => ({ machine: machine(renderer), load: window.loadTimes || null, perf: perfLog.summary() }));
 // the performance test (the menu, src/perfTest.js)

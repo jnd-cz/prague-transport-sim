@@ -666,8 +666,17 @@ come from it; `tools/feedback.py --perf` shows each):
   objects file by resource timing (count, from the cache, MB over the wire, its time's mean, p90 and longest); and
   `gc`, the heap's drops of 1 MB or more between two frames. A hitch's record adds its `outside`, a `gc` drop in it,
   and the long task and long frame over its interval. Chromium rounds `performance.memory` and keeps it still (a probe
-  here: 10 MB in every one of 120 frames) unless started with `--enable-precise-memory-info`; then `gc` is null on a
-  player's machine and counted in the tests that start it so (`tools/test_city_perf.py`).
+  here: 10 MB in every one of 120 frames) unless started with `--enable-precise-memory-info`. So `gc` is null on a
+  player's machine and counted in the tests that start Chromium so (`tools/test_city_perf.py`).
+- **The tiles' way** (`tiles`, #1225 step 4): each ground tile's, timed as it is made (`src/groundFile.js` onWay):
+  `fetch` (asked to its files in hand, its own and its neighbours', fetched or kept), `worker` (the worker's own
+  decoding), `queue` (back from the worker less that: waiting for a free worker and the message), `wait` (in the
+  `ready` queue for its frame: one tile a frame), `make` (its meshes made) and `total`; each tile's objects' (`fetch`,
+  `models` the furniture's first, `make`, `total`; `src/tileObjects.js`); each phase's mean, p90 and longest, the five
+  slowest ground tiles whole, `start` (those made before the log's first frame: the start's window), and the queue's
+  depth each counted frame (`jobs` on their way, `ready` to be made, `objects` on their way: mean and most). A shift's
+  or a ride's log begins before its start's window loads, so its tiles are in it; a test's minute begins at the
+  departure.
 - **A draw waited for** (`drawWaitMs`, a test's 3 s after its minute): each frame reads a pixel back, which
   returns once the GPU has drawn the frame; the time from the draw's first call to that. It holds the draws'
   calls, so it is the upper bound of the GPU's time, and follows it: in Chromium here the timer's 2.2, 5.5 and

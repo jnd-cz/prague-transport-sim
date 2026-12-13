@@ -421,6 +421,17 @@ def main():
               o.fetched({ name: 'http://h/data/city.graph.json', transferSize: 9, decodedBodySize: 9, duration: 5 });
               return { since: o.since(s0), during: o.during(1050, 1100), none: o.during(2000, 2100) };
             }""")
+            # (#1225 step 4: the tiles' ways as the log folds them: a ground tile made before the first frame (the start's
+            # window), another and a tile's objects after it; the queue's depth read each counted frame)
+            ways = page.evaluate("""async () => {
+              const { PerfLog } = await import('/src/perf.js'), l = new PerfLog();
+              l.watch({ info: { programs: [], memory: { geometries: 0, textures: 0 } } }, null, (d) => { d[0] = 3; d[1] = 1; d[2] = 2; });
+              l.tileWay('ground', { key: 'a', fetch: 50, worker: 30, queue: 10, wait: 16, make: 4, total: 110 });
+              l.frame(1000, 0, null, 1 / 60); l.frame(1016.7, 1, null, 1 / 60);
+              l.tileWay('ground', { key: 'b', fetch: 80, worker: 40, queue: 0, wait: 33, make: 6, total: 159 });
+              l.tileWay('objects', { key: 'b', fetch: 60, models: 0, make: 12, total: 72 });
+              return l.summary().tiles;
+            }""")
             page.goto(url.split("?")[0] + "?line=9", timeout=180000)
             page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
             page.evaluate("document.getElementById('optModel').value = 'simple'")
@@ -508,6 +519,13 @@ def main():
     # (a player's Chromium rounds its heap and keeps it still: no collections counted, said as gc null)
     if "outsideMs" not in res or res.get("gc", "absent") is not None or "longFrames" not in res:
         fails.append(f"the test's result: outside {res.get('outsideMs')}, gc {res.get('gc', 'absent')}, long frames {res.get('longFrames')}")
+    g = (ways or {}).get("ground") or {}
+    print(f"the tiles' ways as folded (#1225 step 4): {ways}; the test's: {res.get('tiles')}")
+    if not (g.get("n") == 2 and g.get("fetch") == {"ms": 65, "p90": 80, "max": 80} and g.get("total", {}).get("max") == 159
+            and (ways.get("objects") or {}).get("n") == 1 and ways.get("start") == 1
+            and ways.get("depth") == {"jobs": {"mean": 3, "max": 3}, "ready": {"mean": 1, "max": 1}, "objects": {"mean": 2, "max": 2}}
+            and [s.get("key") for s in ways.get("slowest") or []] == ["b", "a"]):
+        fails.append(f"the tiles' ways as folded: {ways}")
     # (the test's result names its parts; they hold no more than the page's own time a frame)
     rp = res.get("parts") or {}
     want = {"game", "traffic", "camera", "tiles", "draw", "matrices", "other"}
