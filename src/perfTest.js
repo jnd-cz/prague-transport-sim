@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // How the game runs on the player's machine (#350; src/main.js's until #421): the offer to send a shift's frame-time
 // summary, the menu's performance test and its frame-rate overlay. The frame-time log itself is src/perf.js.
+// The city's page (src/cityDrive.js, #1225 step 1b) runs the same test on a run of its own (CityPerfTest).
 import { PerfLog, machine, gpuTimer } from './perf.js';
 import { GFX, gfxQuery } from './gfx.js';
 import { t } from './i18n.js';
 import { sendNote } from './report.js';
 import { PERF_KEY } from './menu.js';
+import { tripRows, pickRows, hm } from './runPicker.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -47,15 +49,18 @@ const PT_WARM = 5000, PT_LEN = window.perfTestMs || 60000;
 const PT_WAIT = Math.min(3000, PT_LEN / 4), PT_WIN = Math.min(3000, PT_LEN / 4), PT_WINS = 4, PT_SKIP = Math.min(500, PT_LEN / 16);
 const onePixel = new Uint8Array(4);
 export const REF_LINE = '17';
-const REF_STOP = 'Palackého náměstí', PT_LEAD = 10;
+export const REF_STOP = 'Palackého náměstí';
+const PT_LEAD = 10;
 
 export class PerfTest {
   // page: what the page holds now (getters: the shift's game and tram; a setter: rescale, a change of the render scale
   // run at the next frame's start) and its own: data, params, renderer, canvas, perfLog, hud, the menu's selStop,
-  // selTrip and fillTrips, start(extra) the shift, applyScale and resize
-  constructor(page) {
+  // selTrip and fillTrips, start(extra) the shift, applyScale and resize; optional back(), the result card's "Back to the
+  // menu". `buttons`: the menu's two buttons start it (the line game's)
+  constructor(page, { buttons = true } = {}) {
     this.page = page;
     this.test = null; // the test running: its phase, timer and logs
+    if (!buttons) return;
     $('btnPerfTest').addEventListener('click', () => this.start(false));
     $('btnPerfRef').addEventListener('click', () => {
       if (String(page.data.line) === REF_LINE) this.start(true);
@@ -87,15 +92,22 @@ export class PerfTest {
       $('optModel').value = keep.model;
       $('optCars').value = keep.cars;
     }
-    this.test = { t0: performance.now(), phase: 'warm', timer: gpuTimer(P.renderer.getContext()),
-      meta: { ...P.perfLog.meta, test: true, reference, stop: data.stops[si].name } };
+    this.begin({ reference, stop: data.stops[si].name });
+  }
+
+  // the test from here on the shift just begun (`meta`: what it runs, into its result)
+  begin(meta) {
+    const P = this.page;
+    this.test = { t0: performance.now(), phase: 'warm', timer: gpuTimer(P.renderer.getContext()), game: P.game,
+      meta: { ...P.perfLog.meta, test: true, ...meta } };
     P.game.msg(t('pt.running'), 'info', 8);
   }
 
   // each frame while a test runs
   step(now) {
     const P = this.page, game = P.game, tram = P.tram, perfLog = P.perfLog, renderer = P.renderer;
-    if (!this.test || !game || game.finished) {
+    // (ended by the shift's end, or by another shift begun: the city's page begins a ride without a page load)
+    if (!this.test || !game || game.finished || game !== this.test.game) {
       if (this.test?.phase === 'windows') P.rescale = () => { P.applyScale(); P.resize(); };
       this.test = null;
       return;
@@ -148,6 +160,9 @@ export class PerfTest {
     return !pt || pt.phase === 'warm' || pt.phase === 'run' ? perfLog : pt.log || null;
   }
 
+  // the result card's line under its title
+  sub(meta, sum) { return `${this.page.data.line} · ${meta.stop} · ${sum.seconds} s`; }
+
   finish() {
     const P = this.page, renderer = P.renderer, data = P.data, params = P.params;
     const pt = this.test;
@@ -165,9 +180,10 @@ export class PerfTest {
     // playable, not smooth. The first remote run, Intel HD Graphics 400 in Firefox: 34 fps, 74 % over 20 ms, 0.6 % over 33)
     const verdict = sum.over[20] < 5 ? 'good' : sum.over[50] < 5 ? 'ok' : 'slow';
     const row = (k, v) => `<tr><td>${t(k)}</td><td>${v}</td></tr>`;
+    const sub = this.sub(pt.meta, sum);
     $('resultsCard').innerHTML = `
-      <h1>${t(pt.meta.reference ? 'pt.titleRef' : 'pt.title')}</h1>
-      <div class="sub">${data.line} · ${pt.meta.stop} · ${sum.seconds} s</div>
+      <h1>${t(pt.meta.city ? 'pt.titleCity' : pt.meta.reference ? 'pt.titleRef' : 'pt.title')}</h1>
+      <div class="sub"></div>
       <div style="font-size:22px;font-weight:700;margin:8px 0">${t(`pt.${verdict}`)}</div>
       <table class="res">
         ${row('pt.fps', sum.fps)}${row('pt.slow20', `${sum.over[20]} %`)}${row('pt.slow33', `${sum.over[33]} %`)}${row('pt.p90', `${sum.ms.p90} ms`)}
@@ -178,18 +194,74 @@ export class PerfTest {
       </table>
       <div class="sub">${t('pt.note')}</div>
       <button class="primary" id="ptSend">${t('pt.send')}</button> <button id="ptMenu">${t('pt.menu')}</button>`;
+    $('resultsCard').querySelector('.sub').textContent = sub; // (a stop's name, as text)
     $('results').classList.remove('hidden');
     $('ptSend').onclick = async () => {
       $('ptSend').disabled = true;
       $('ptSend').textContent = (await sendNote({ kind: 'perftest', line: data.line, perftest: sum })) ? t('pt.sent') : t('fb.errorFailed');
     };
     $('ptMenu').onclick = () => {
+      if (P.back) { $('results').classList.add('hidden'); P.back(); return; }
       // (a reference run started from another line goes back to it)
-      if (params.get('reftest')) { location.search = `?line=${encodeURIComponent(params.get('reftest'))}${gfxQuery}`; return; }
+      if (params?.get('reftest')) { location.search = `?line=${encodeURIComponent(params.get('reftest'))}${gfxQuery}`; return; }
       $('results').classList.add('hidden');
       $('menu').classList.remove('hidden');
     };
     window.perfTestResult = sum; // (tools/test_perf.py)
+  }
+}
+
+// The city's performance test (#1225 step 1b; the city's page, src/cityDrive.js): the same minute and stretches after
+// it, on a run of the timetable driven by the autopilot over the city's tiles as they stream in round it: line REF_LINE's
+// trip of the game's timetable's first day calling at REF_STOP nearest CITY_AT (rush hour), begun at that stop (LEAD s
+// before it leaves there, src/cityDrive.js) with the detailed model and the timetable's trams; seed 1. Along the
+// embankment into the centre: the most tiles and objects arriving and the most trams near. The trip is the data's: a
+// new timetable may pick another (the result names its trip and day).
+export const CITY_AT = 8 * 3600;
+const REF_MODEL = 't3h'; // (the detailed model, assets/vehicles.json's first, as the line game's reference)
+
+// the reference trip of a day's timetable (src/runCards.js readRuns with its calls): { id, si (the call it begins at),
+// at (s there), line, head, run }, or null. `covered`: the shapes the city's routes cover (data/city.routes.json)
+export function cityReference(day, covered, line = REF_LINE, stop = REF_STOP, at = CITY_AT) {
+  let best = null;
+  for (const r of pickRows(tripRows(day), day, { mode: 'stop', line, stop })) {
+    // (driven on from the stop: not its last call)
+    if (!r.shape || !covered.has(r.shape) || r.si >= day.calls[r.i].length / 2 - 1) continue;
+    if (!best || Math.abs(r.at - at) < Math.abs(best.at - at)) best = r;
+  }
+  return best && { id: best.id, si: best.si, at: best.at, line: best.line, head: best.head || best.to, run: best.run != null ? `${best.group}/${best.run}` : null };
+}
+
+export class CityPerfTest extends PerfTest {
+  // page: as PerfTest's (no menu's lists; its data { line: 'city' }), and begin(url) a ride (src/cityDrive.js begin: the
+  // ride now, or null), day() the game's timetable's first day ({ day, routes }), autopilot() the ride's on, and
+  // failed(why) the test not begun
+  constructor(page) { super(page, { buttons: false }); }
+
+  async start() {
+    const P = this.page;
+    let ref = null, date = null;
+    try {
+      const ctx = await P.day();
+      date = ctx.day.date;
+      ref = cityReference(ctx.day, new Set(ctx.routes.routes.filter((r) => r.status === 'covered').map((r) => r.shape)));
+    } catch (e) { console.warn('the city\'s performance test: the timetable not read', e); }
+    if (!ref) { P.failed(t('pt.noCity', { line: REF_LINE, stop: REF_STOP })); return; }
+    const keep = $('optModel').value;
+    $('optModel').value = REF_MODEL;
+    window.runSeed = 1;
+    let ride = null;
+    try { ride = await P.begin(`?trip=${encodeURIComponent(ref.id)}&stop=${ref.si}`); } finally {
+      delete window.runSeed;
+      $('optModel').value = keep;
+    }
+    if (!ride) return; // (not begun: the menu says why)
+    P.autopilot();
+    this.begin({ reference: true, city: true, stop: REF_STOP, trip: ref.id, date, run: ref.run, head: ref.head, dep: ref.at });
+  }
+
+  sub(meta, sum) {
+    return `${REF_LINE} → ${meta.head} · ${meta.stop} ${hm(meta.dep)}${meta.run ? ` · ${meta.run}` : ''} · ${meta.date} · ${sum.seconds} s`;
   }
 }
 
