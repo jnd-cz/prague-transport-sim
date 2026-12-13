@@ -3293,8 +3293,9 @@ Review these when realism matters; most move into the build in M2.
   the graph: `parting`). Before, both were 15 m from the switch, where 39 of the 62 side-by-side tracks' fronts stood
   under 2.3 m from the next track (Kotlářka's outer 1.07 m, Sídliště Ďáblice's 2.13-2.21 m), so they held the trams
   on it (from 7:00 for 30 min: Sídliště Ďáblice's 30/5 behind 30/10 for 1,216 s, Kotlářka 284 s, Výstaviště 1,457 s,
-  Spojovací 4,075 s, where 30/2 and 31/11 held each other and line 37's waited behind them with their stop free, the
-  user's report; none since). Their room is 5,228 m against 5,745; on the graph of 2026-12-13, 592 waits on another track than the
+  Spojovací 4,075 s, where 30/2 and 31/11 waiting on the middle and inner tracks each had the other's body in its way
+  and line 37's on the outer track, nothing near it, gave way to them at the merge with their stop free, the user's
+  report; none since). Their room is 5,228 m against 5,745; on the graph of 2026-12-13, 592 waits on another track than the
   line's (546 before) and 259 stopping short of a full terminus (222). Crossings OSM lacks come from
   `loopTracks` (Vozovna Pankrác's zebra). Libuš's dead end lets the last in leave first: a tram that one coming after
   it will overtake goes a pair's length deep. Where a run's next trip leaves from where the last ended (a line's
