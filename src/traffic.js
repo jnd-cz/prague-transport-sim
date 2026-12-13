@@ -517,6 +517,10 @@ export class Traffic {
     this.conflicts = new Map();
     this.laneGrid = new Map();
     const E = R.edges, L = C.lanes, nL = L.edge.length, drive = C.kinds.indexOf('drive');
+    // (a car park's aisle, a driveway, a yard: lanes a car takes only to reach a place on them, never through, `local`,
+    // #1188. The traffic has no places to go to: no car is put on one or turns into one, and one whose only way on is
+    // into one leaves there, as at the traffic area's edge)
+    const local = new Set((C.local || []).map(([ln]) => ln));
     const edgePts = (e) => {
       const f = E.xy[e], out = [];
       let x = 0, y = 0;
@@ -546,7 +550,7 @@ export class Traffic {
     this.roadOf = new Map();
     this.cityLane = new Array(nL);
     for (let ln = 0; ln < nL; ln++) {
-      if (L.kind[ln] !== drive) continue;
+      if (L.kind[ln] !== drive || local.has(ln)) continue;
       const e = L.edge[ln];
       let road = this.roadOf.get(e);
       if (road === undefined) {

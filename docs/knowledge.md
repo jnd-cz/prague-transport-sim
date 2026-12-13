@@ -3427,7 +3427,9 @@ Review these when realism matters; most move into the build in M2.
     5.4 m lit one at 6.1 m/s and went in on red (line 17 seed 1). A car heeds the light of the lane after an unlit
     next one within 60 m, and is not put in within 50 m of one that is not green.
   - *Which lanes cars drive*: `drive` only. A bus lane is not a car's (taxis aside, which the traffic has none of); a
-    lane used both ways is one lane each way on the same middle.
+    lane used both ways is one lane each way on the same middle. Not the lanes the file keeps for their own places
+    (`local`: a car park's aisle, a driveway, a yard; 10,379 lanes): the traffic has no places to go to, so no car
+    turns into one, and one whose only way on is into one leaves there, as at the traffic area's edge.
   - *Lights*: a lane's group is shown by its junction's controller; the line game runs one for every junction a lane
     within 600 m of its routes has a group of (line 17: 426 lit lanes of 270 groups at 161 junctions, 185 controllers
     with the route's own).

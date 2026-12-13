@@ -60,10 +60,11 @@ function network(roads, walks) {
 // it ends, not back at more than 127 degrees, in the order the old ones were offered), each the old cubic: tangent to
 // both lanes, a third of the chord long (`c`, the handles in dm from the two ends, as exactly as a float holds them).
 // Every car keeps its lane's middle, so a scene runs as on the build's own format (tools/test_traffic_scenes.py).
-function cityNetwork(roads, N) {
+// `local`: the roads whose lanes the file marks a car's for its own places only (a driveway).
+function cityNetwork(roads, N, local = []) {
   const nodes = new Map(), node = (p) => { const k = key(p); if (!nodes.has(k)) nodes.set(k, nodes.size); return nodes.get(k); };
   const E = { a: [], b: [], way: [], length: [], xy: [], level: [] };
-  const Lf = { edge: [], dir: [], i: [], kind: [], off: [], w: [], from: [], to: [] };
+  const Lf = { edge: [], dir: [], i: [], kind: [], off: [], w: [], from: [], to: [] }, only = [];
   // (the old lanes' points, m from mm, as the traffic reads them)
   const lanePts = N.lanes.map((l) => { const out = []; for (let i = 0; i < l.p.length; i += 2) out.push([l.p[i] / 1000, l.p[i + 1] / 1000]); return out; });
   let li = 0;
@@ -89,6 +90,7 @@ function cityNetwork(roads, N) {
     for (const d of o ? [1] : [1, -1]) {
       Lf.edge.push(k); Lf.dir.push(d); Lf.i.push(0); Lf.kind.push(0); Lf.off.push(Math.round(off * 100) * d); Lf.w.push(300);
       Lf.from.push(cum[1] * 100); Lf.to.push(cum[cum.length - 2] * 100);
+      if (local.includes(k)) only.push([li, 'driveway']);
       li++;
     }
   });
@@ -112,7 +114,7 @@ function cityNetwork(roads, N) {
   });
   const R = { format: 1, build: 'scene', edges: E, nodes: { xy: [...nodes.keys()].flatMap((k) => k.split(',').map((v) => +v * 1000)) } };
   const C = { format: 1, roads: 'scene', station: 10, kinds: ['drive', 'bus', 'cycle', 'parking'], lanes: Lf, connectors: P, joins: { a: [], b: [], c: [] },
-    groups: [], group: [], stops: [], unlit: [], rails: [], crossings: [], over: [] };
+    groups: [], group: [], stops: [], unlit: [], rails: [], crossings: [], over: [], local: only };
   return { R, C };
 }
 
@@ -121,11 +123,12 @@ let FORMAT = 'city';
 export const useFormat = (f) => { FORMAT = f; };
 
 // A scene's traffic: { roads, walks, track (our tram's polyline), back (the opposite track's, its trams' way), tram: { s,
-// v }, seed, surface (the ground's height at x, y: 0 without) }; `format`: the roads and lanes in the city's format
+// v }, seed, surface (the ground's height at x, y: 0 without), local (the city's format: roads whose lanes are a car's for
+// its own places only) }; `format`: the roads and lanes in the city's format
 // ('city', #1190) or the build's own of a line ('line', data/lineN.network.json). Returns the Traffic; its game stub is
 // T.game (T.game.hits: the collisions the rules report).
-export function build({ roads = [], walks = [], track = null, back = null, tram = null, seed = 1, surface = () => 0, format = FORMAT } = {}) {
-  const N = network(roads, walks), city = format === 'city' ? cityNetwork(roads, N) : null;
+export function build({ roads = [], walks = [], track = null, back = null, tram = null, seed = 1, surface = () => 0, local = [], format = FORMAT } = {}) {
+  const N = network(roads, walks), city = format === 'city' ? cityNetwork(roads, N, local) : null;
   const route = new Route(dense(track || [[-500, 9000], [500, 9000]], 1));
   const hits = [];
   const game = {
