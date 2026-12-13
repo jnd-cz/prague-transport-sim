@@ -13531,11 +13531,32 @@
      -6242.82,
      -1342.2
     ],
+    "pole": [
+     -6237.28,
+     -1348.37
+    ],
     "x": -6242.82,
     "y": -1342.2,
-    "answer": "the head before the switch to Vozovna Motol for trams running east: its stop line 6 m (SIGNAL_BACK) before OSM's signal, which stands 4.6 m before the fork; not at the zebra 46 m back",
+    "answer": "the head before the switch to Vozovna Motol for trams running east: its stop line 6 m (SIGNAL_BACK) before OSM's signal, which stands 4.6 m before the fork; not at the zebra 46 m back. The head on the cars' pole, OSM's node",
     "quote": "Motol is correctly removed there. Next signal should be before branching to the depot",
+    "poleQuote": "The Motol case has common traffic light pole for car heads and tram head. They cross paths only on that side and there's stop line for cars so that's why there's signal",
     "source": "the maintainer on the Braník rules' picture, 2026-12-13 (#1234): the junctionEdge at Motol's zebra stood for this signal until in_junction took it"
+   },
+   {
+    "id": "12214879658@14-",
+    "node": 12214879658,
+    "edge": 14,
+    "dir": -1,
+    "toward": [
+     -0.997,
+     0.082
+    ],
+    "head": false,
+    "x": -6230.6,
+    "y": -1340.0,
+    "answer": "no head for trams running west: trams and cars cross paths only on the depot's side, past the eastbound track",
+    "quote": "They cross paths only on that side and there's stop line for cars so that's why there's signal",
+    "source": "the maintainer on Motol's depot signal, 2026-12-13 (#1234): the rules stood a keptPastCross for the westbound track from the depot side's common pole"
    }
   ]
  },
