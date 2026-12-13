@@ -47,7 +47,7 @@ import { DERAIL, derailRisk, stopPassPoints } from './speedRules.js';
 const DOOR_OPEN_TIME = 2.0, DOOR_CLOSE_TIME = 3.0; // s (src/game.js)
 const IRON_REACH = 40;  // m ahead the driver walks to a switch with the iron (src/game.js crowbar)
 const IRC_REACH = 80;   // m ahead the radio sets a switch (src/game.js irc)
-const COARSE = 10;      // m between the points of our route on the minimap
+export const COARSE = 10; // m between the points of our route on the minimap (and inspect's nearest, src/cityDrive.js)
 const STAND = 15;       // m before its stop line a tram standing counts as standing at it (src/lineJunctions.js)
 const SIGNAL_PENALTY = 200; // points for a head passed at stop (src/game.js)
 const SECTION_PENALTY = 300; // points for a shared section's entry head passed at stop (the line game's, src/game.js)
