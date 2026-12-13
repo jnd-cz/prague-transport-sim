@@ -140,7 +140,7 @@ class Areas(unittest.TestCase):
         inside, node_g, cut, out, n = ja.areas(division(R), R, P)
         self.assertEqual((inside, cut[(3, 1)], node_g[3] == node_g[1]), ({2}, 6.0, True))
 
-    def test_a_driveway_s_node_joins_no_junction_but_the_one_whose_throat_is_beyond_it(self):
+    def test_a_driveway_s_node_further_out_than_hold_stays_apart(self):
         # a street west to east crossed at node 1; 30 m west of it a driveway leaves north (node 3)
         nodes = {0: (-60, 0), 3: (-30, 0), 1: (0, 0), 2: (60, 0), 4: (0, -50), 5: (0, 50), 6: (-30, 30)}
         R = graph(nodes, [(0, 3), (3, 1), (1, 2), (4, 1), (1, 5), (3, 6)], [0] * 6)
@@ -150,11 +150,41 @@ class Areas(unittest.TestCase):
         self.assertEqual(ja.minor_seeds(R, S, P), {3})
         inside, node_g, cut, out, n = ja.areas(division(R), R, P)
         self.assertEqual((n["junctions"], inside, cut[(1, 1)]), (2, set(), 9.5))        # (apart: 11 m of lane between)
-        # the street's stop line 38 m before the junction, beyond the driveway: the driveway is the junction's arm
+        # the street's stop line 38 m before the junction, beyond the driveway: the driveway stays apart all the same
+        # (the user, 2026-12-13, Ohrada's western arm), the street's lanes end HOLD m before it
         R["approaches"] = [{"edge": 1, "dir": 1, "src": "osm", "stop": 22000, "stopEdge": [0, 1]}]
         inside, node_g, cut, out, n = ja.areas(division(R), R, P)
-        self.assertEqual((n["junctions"], inside, cut[(0, 1)], node_g[3] == node_g[1]), (1, {1}, 8.0, True))
-        self.assertIn((5, 0), cut)
+        self.assertEqual((n["junctions"], inside, cut[(1, 1)], node_g[3] == node_g[1]), (2, set(), 30.0 - ja.HOLD, False))
+        self.assertEqual(n["driveways left out of a junction, its lanes held before them"], 1)
+
+    def test_a_service_road_across_a_median_joins_its_two_driveway_nodes_into_one_junction(self):
+        # a dual carriageway (eastbound on y = 0, westbound on y = 20) whose two halves a service road crosses on x = 0,
+        # through a node over the tram reservation (y = 10), and leaves south: each half's node is a driveway's
+        nodes = {0: (-60, 0), 1: (0, 0), 2: (60, 0), 3: (60, 20), 4: (0, 20), 5: (-60, 20), 6: (0, -60), 8: (0, 10)}
+        edges = [(0, 1), (1, 2), (3, 4), (4, 5), (6, 1), (1, 8), (8, 4)]
+        R = graph(nodes, edges, [1, 1, 1, 1, 0, 0, 0])
+        R["edges"]["cls"], R["classes"] = [0, 0, 0, 0, 1, 1, 1], ["tertiary", "service"]
+        P = {e: cl.points(R["edges"]["xy"][e]) for e in range(7)}
+        S, at = ja.seeds(R, set(P))
+        self.assertEqual(ja.minor_seeds(R, S, P), {1, 4})
+        inside, node_g, cut, out, n = ja.areas(division(R), R, P)
+        self.assertEqual((node_g[1] == node_g[4], inside, n["junctions"]), (True, {5, 6}, 1))
+
+    def test_a_driveway_another_carriageway_s_throat_passes_stays_apart(self):
+        # the dual carriageway and its crossing street (`dual`), a driveway leaving the westbound carriageway north
+        # 20 m west of the crossing (node 8); the eastbound stop line 30 m before it puts the arm's throat past the
+        # driveway: the westbound lanes start 7 m before the driveway (HOLD) and the driveway is its own junction
+        nodes = {0: (-60, 0), 1: (0, 0), 2: (60, 0), 3: (60, 20), 4: (0, 20), 5: (-60, 20), 6: (0, -60), 7: (0, 80),
+                 8: (-20, 20), 9: (-20, 50)}
+        edges = [(0, 1), (1, 2), (3, 4), (4, 8), (6, 1), (1, 4), (4, 7), (8, 5), (8, 9)]
+        R = graph(nodes, edges, [1, 1, 1, 1, 0, 0, 0, 1, 0])
+        R["edges"]["cls"], R["classes"] = [0] * 8 + [1], ["tertiary", "service"]
+        R["approaches"] = [{"edge": 0, "dir": 1, "src": "osm", "stop": 30000}]
+        P = {e: cl.points(R["edges"]["xy"][e]) for e in range(9)}
+        inside, node_g, cut, out, n = ja.areas(division(R), R, P)
+        self.assertEqual((cut[(0, 1)], cut[(3, 0)], node_g[8] == node_g[1], node_g[1] == node_g[4]), (30.0, 13.0, False, True))
+        self.assertEqual(n["driveways left out of a junction, its lanes held before them"], 1)
+        self.assertTrue(next(r for r in out if r["id"] == node_g[8])["driveway"])
 
     def test_the_area_is_the_road_between_the_throats(self):
         class Surface:   # a cross of two streets 8 m wide, as road cells

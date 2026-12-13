@@ -11,13 +11,13 @@ const $ = (id) => document.getElementById(id);
 // The top bar's direction and run beside the line (index.html #trip, shown where the screen has room): `dir` the
 // destination (null hides the box), `run` as PID writes it (line group / run number, '12/1') or null
 let tripShown = null;
-export function showTrip(dir, run = null) {
-  const box = $('trip'), key = `${dir}|${run}|${t('pick.run', { run: '' })}`;
+export function showTrip(dir, run = null, sub = null) {
+  const box = $('trip'), key = `${dir}|${run}|${sub}|${t('pick.run', { run: '' })}`;
   if (!box || key === tripShown) return;
   tripShown = key;
   box.classList.toggle('hidden', !dir);
   box.querySelector('.dir').textContent = dir ? `→ ${dir}` : '\u00a0';
-  box.querySelector('.sub').textContent = run ? t('pick.run', { run }) : '\u00a0';
+  box.querySelector('.sub').textContent = run ? t('pick.run', { run }) : sub || '\u00a0'; // (`sub`: the city's free ride's way, #1261)
 }
 
 // A write into the page only when the value changed (#706): the HUD updates 30 times a second and most of its texts

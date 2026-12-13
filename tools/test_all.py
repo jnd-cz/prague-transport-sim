@@ -52,6 +52,12 @@ NEEDS = {
     "test_gamepad.py": "data/line17.json",
     "test_run_picker.py": "data/line37.json",
     "test_run_ride.py": "data/tram.gtfs.zip",
+    "test_run_end.py": "data/tram.gtfs.zip",
+    "test_city_continue.py": "data/tram.gtfs.zip",
+    "test_off_route.py": "data/tram.gtfs.zip",
+    "test_skip_wait.py": "data/tram.gtfs.zip",
+    "test_city_inspect.py": "data/tram.gtfs.zip",
+    "test_city_frame_rate.py": "data/tram.gtfs.zip",
     "test_city_signals.py": "data/city.junctions.json",
 }
 

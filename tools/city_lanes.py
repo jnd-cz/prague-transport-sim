@@ -12,21 +12,27 @@ graph's junctions and approaches, the heads and their groups, and the track grap
 may use it), `cycle`, or `parking` (nobody drives there, also where no car stands: the maintainer, PR #1187). Its
 identity is (road edge, direction, kind, number): direction 1 the edge's a to b, -1 back, 0 a lane used both ways
 (and a parking strip's); the number counts a direction's driving lanes from the driver's left, a parking strip's its
-side (-1 left of a to b, 1 right, 0 a row inside). Its place is its edge's line in data/city.roads.json moved across:
-`off` the middle's offset and `w` the width, cm, positive to the right of a to b, one figure where every station has
-the same and else one a station (null where the lane is not there: a parking strip begins and ends, the paint shows a
-lane more for a stretch). The stations are the division's: n = max(1, round(length / `station`)) of them along the
-edge, at (k + 0.5) / n of its length. A lane's `on` says per station whether it lies on the rails (1) where the
-division read the survey.
+side (-1 left of a to b, 1 right, 0 a row inside). Its place is its edge's line moved across: the street's line laid on
+its carriageway where the division laid it (`laid`: per edge of a lane, its points [m, x, y, ...] cm, the first
+absolute, then differences, m the metres along OSM's line each is at; tools/street_lay.py), else OSM's in
+data/city.roads.json. `off` the middle's offset and `w` the width, cm, positive to the right of a to b, one figure
+where every station has the same and else one a station (null where the lane is not there: a parking strip begins
+and ends, the paint shows a lane more for a stretch); on a laid edge a lane goes on past its first and last station
+as through its two nearest. The stations are the division's: n = max(1, round(length / `station`)) of them along the
+edge, at (k + 0.5) / n of OSM's length, a laid line's place at OSM's metres there. A lane's `on` says per station
+whether it lies on the rails (1) where the division read the survey.
 
 **A lane's span** (`from`, `to`, cm along its edge): a lane ends where its junction begins. A direction's driving
 lanes end at its stop line or the crossing before the junction where the roads file has one of OSM's (`stop_lines`:
 a driver turns from there on; the edges past it are the junction's, `before_stop`), else at the mouth: where the
 edge's kerbs clear those of every street crossing it there (`mouths`). They start at the mouth, further on where a
 path needs the room (`give_room`: a turn a circle of R_TURN m, a shift across TAPER times its width along; before a
-junction no more than IN_ROOM m). An
+junction no more than IN_ROOM m; at a node of two edges, where no junction is, a street's own bend a circle of
+R_BEND, and a shift one lane has no room for asked of the other). An
 edge its two mouths leave under SPAN m of holds no lane: it is its junction's inside, and the nodes it joins are one
-junction (`groups`; a roundabout's ring keeps its lanes). `lane_span` is the lane's line between its two ends.
+junction (`groups`; a roundabout's ring keeps its lanes). `lane_span` is the lane's line between its two ends; **a
+car drives it smoothed** (`drive_line`; the lanes' `smooth`: src/route.js smoothPolyline(points, 3, 6), as the line
+network's car paths), so that it takes an edge's corner, OSM's, as a curve.
 **Connectors** (`connectors`, lane to lane): the paths through a junction, from each entering edge's driving lanes
 at their end to the lanes at the start of each leaving edge that a way over the junction's inside reaches
 (`junction_paths`): straight on lane to lane (the lanes over share the last), a turn from the lane on its side; by
@@ -41,7 +47,12 @@ edge's direction at each end; a turn's are those of the arc inside the two headi
 junction** (`fit`, step 4 of #1188's plan): a curve with a point over a kerb or an island (no road cell of the street
 surface, a track's body apart) or in another lane's strip (oncoming, beside, parking, cycle: `faults`) is tried with
 each handle shorter or longer (FIT), the fewest faulty points kept, never sharper than R_MIN m nor turning both ways;
-a path with an end off the survey's road is left (its lane is off). Counted as suspicious, not judged: the paths with
+a path with an end off the survey's road is left (its lane is off). **A way back round an island** (`u_turns`; the
+user, 2026-12-13: the U-turn at a bus terminus should turn at the median kerb's end): a way back over a kerb or an
+island runs straight on to where it clears them, half circles and runs back, through knots: `k` of `connectors`, one
+list a path that has them, [path, x, y, ix, iy, ox, oy, ...] a knot, its place in cm and the handles into it and out
+of it along the way in dm; the path is the cubic pieces from the first lane's end through its knots to the next
+lane's (`c` the first piece's handle and the last's). Counted as suspicious, not judged: the paths with
 no room (`cramped`: the next lane starts beside or behind), the sharp turns (under R_TURN, but for a turn right from
 the right lane), the ways straight on moving over NEAR_LINE and WIDE m across their lanes' mean heading, the paths
 over LONG m, the opposite left turns that cross, those still on a fault (by the fault).
@@ -100,6 +111,29 @@ def points(flat):
     """An edge's points in m from the file's mm differences."""
     a = np.asarray(flat, dtype=np.float64).reshape(-1, 2)
     return np.cumsum(a, axis=0) / 1000.0
+
+
+class Laid(np.ndarray):
+    """An edge's laid line (tools/street_lay.py): its points, `m` the metres along OSM's line each is at. A place
+    along the edge (a station, a lane's end, a stop line) keeps its address in OSM's metres and lies on the laid line
+    there (`along`)."""
+
+
+def laid(flat):
+    import street_lay
+    m, q = street_lay.laid_points(flat)
+    a = q.view(Laid)
+    a.m = m
+    return a
+
+
+def along(p):
+    """The metres along the edge of each of its points: OSM's metres on a laid line, else the points' own."""
+    m = getattr(p, "m", None)
+    if m is not None:
+        return m
+    d = np.diff(p, axis=0)
+    return np.concatenate([[0], np.cumsum(np.hypot(d[:, 0], d[:, 1]))])
 
 
 def offset_line(p, off):
@@ -278,11 +312,12 @@ def station_frame(p, n):
     (tools/carriageway.py `stations`: the same places)."""
     d = np.diff(p, axis=0)
     ln = np.hypot(d[:, 0], d[:, 1])
-    cum = np.concatenate([[0], np.cumsum(ln)])
+    cum = along(p)
     s = (np.arange(n) + 0.5) * cum[-1] / n
     k = np.clip(np.searchsorted(cum, s, side="right") - 1, 0, len(ln) - 1)
     safe = np.where(ln[k] > 0, ln[k], 1)
-    t = (s - cum[k]) / safe
+    dm = cum[k + 1] - cum[k]
+    t = (s - cum[k]) / np.where(dm > 0, dm, 1)
     return p[k, 0] + d[k, 0] * t, p[k, 1] + d[k, 1] * t, d[k, 1] / safe, -d[k, 0] / safe, s
 
 
@@ -341,7 +376,7 @@ def lane_span(L, ln, P, frames, lo, hi):
     p = P[e]
     d = np.diff(p, axis=0)
     seg = np.hypot(d[:, 0], d[:, 1])
-    cum = np.concatenate([[0], np.cumsum(seg)])
+    cum = along(p)
     if isinstance(off, list):
         _, _, _, _, s = frames(e, len(off))
         ok = np.asarray([v is not None for v in off])
@@ -356,7 +391,16 @@ def lane_span(L, ln, P, frames, lo, hi):
         if hi - lo < 0.5:
             return np.zeros((0, 2))
         at = np.concatenate([[lo], ss[(ss > lo + 0.01) & (ss < hi - 0.01)], [hi]])
+        if getattr(p, "m", None) is not None:   # (a laid line's own points between the stations: its curve)
+            at = np.unique(np.concatenate([at, cum[(cum > lo + 0.01) & (cum < hi - 0.01)]]))
         o = np.interp(at, ss, oo)
+        if getattr(p, "m", None) is not None and len(ss) > 1:
+            # (a lane of a laid street, smoothed along it, goes on past its first and last station as through its two
+            # nearest: the next edge's lane meets it at the node, where held it would step by the taper of half a
+            # station each side, 16 cm at the median of 3,616 joins)
+            a0, a1 = at < ss[0], at > ss[-1]
+            o[a0] = oo[0] + (at[a0] - ss[0]) * (oo[1] - oo[0]) / (ss[1] - ss[0])
+            o[a1] = oo[-1] + (at[a1] - ss[-1]) * (oo[-1] - oo[-2]) / (ss[-1] - ss[-2])
     else:
         lo, hi = max(lo, 0.0), min(hi, float(cum[-1]))
         if hi - lo < 0.5:
@@ -365,13 +409,29 @@ def lane_span(L, ln, P, frames, lo, hi):
         o = np.full(len(at), off / 100)
     k = np.clip(np.searchsorted(cum, at, side="right") - 1, 0, len(seg) - 1)
     safe = np.where(seg[k] > 0, seg[k], 1)
-    t = (at - cum[k]) / safe
+    dm = cum[k + 1] - cum[k]
+    t = (at - cum[k]) / np.where(dm > 0, dm, 1)
     return np.stack([p[k, 0] + d[k, 0] * t + d[k, 1] / safe * o, p[k, 1] + d[k, 1] * t - d[k, 0] / safe * o], axis=1)
 
 
-SPAN = 6.0        # m (a car's length and a little): an edge its two mouths leave less of holds no lane, it is its
+SMOOTH = (3, 6)   # m: a lane's line as a car drives it, every 3 m, smoothed over 6 m (the lanes' `smooth`)
+
+
+def drive_line(L, ln, P, frames, lo, hi):
+    """A lane's middle as a car drives it: `lane_span`'s points smoothed as src/route.js smoothPolyline(points, 3, 6)
+    (tools/network.py `smooth_polyline`; the line network's car paths were so), its two ends where they are. An edge's
+    corner (OSM's line turning at a point) is then a curve: of the driving lanes' lines, those turning over 30 degrees
+    within 2 m were 7,067 of 46,954, smoothed 2,359 (#1259's question 4)."""
+    from network import smooth_polyline
+    q = lane_span(L, ln, P, frames, lo, hi)
+    return smooth_polyline(q, *SMOOTH) if len(q) > 2 else q
+
+
+SPAN = 6.0       # m (a car's length and a little): an edge its two mouths leave less of holds no lane, it is its
                   # junction's inside; and a path's room leaves an edge that much
 R_TURN = 6.0      # m: the radius a turn is given room for (a car's turning circle between kerbs is 5 to 6 m)
+R_BEND = 12.0     # m: and a street's own bend, where two edges meet and no junction is (a lane's middle round a kerb
+                  # of 6 to 10 m)
 ROOM = 12.0       # m: the most a lane's end is moved back for a turn's room or a shift's length
 TAPER = 6.0       # a lane moving 1 m across does so over this many m along
 SHIFT = 0.3       # m across: under this two lanes meet as they are
@@ -391,13 +451,17 @@ def curve(p0, t0, p1, t1):
       back    the way back (over BACK): a half circle
       cramped a turn whose lines do not meet so (the next lane starts beside or behind this one's end): no room for an
               arc; counted
-      none    the two points are one"""
+      none    the two points are one, or the lanes are in line (under 12 degrees) and their ends under SHIFT apart:
+              they meet as they are (`room` moves them by nothing; a laid street's lanes at its nodes, a few cm
+              apart across the laid line's slight corner there)"""
     d = p1 - p0
     dist = float(np.hypot(*d))
     if dist < 0.05:
         return 0.0, 0.0, "none"
     c, s = float(t0 @ t1), float(t0[0] * t1[1] - t0[1] * t1[0])
     ang = math.atan2(abs(s), c)
+    if abs(s) <= SMALL and c > 0 and dist < SHIFT:
+        return 0.0, 0.0, "none"
     if ang > BACK:
         return dist * 2 / 3, dist * 2 / 3, "back"
     if abs(s) > SMALL:
@@ -413,9 +477,9 @@ def curve(p0, t0, p1, t1):
     return f0 / 3 / max(c, 0.5), f1 / 3 / max(c, 0.5), "shift" if abs(s) <= SMALL else "cramped"
 
 
-def room(p0, t0, p1, t1):
+def room(p0, t0, p1, t1, radius=R_TURN):
     """How far (m) the lane's end and the next lane's start are to move back for the path between them: a turn's two
-    legs R_TURN tan(angle / 2) each (a circle of R_TURN fits), a shift across TAPER times as long as it is wide."""
+    legs radius tan(angle / 2) each (a circle of the radius fits), a shift across TAPER times as long as it is wide."""
     d = p1 - p0
     c, s = float(t0 @ t1), float(t0[0] * t1[1] - t0[1] * t1[0])
     ang = math.atan2(abs(s), c)
@@ -423,7 +487,7 @@ def room(p0, t0, p1, t1):
         return 0.0, 0.0
     if abs(s) > SMALL:
         la, lb = float(d[0] * t1[1] - d[1] * t1[0]) / s, float(t0[0] * d[1] - t0[1] * d[0]) / s
-        leg = min(ROOM, R_TURN * math.tan(ang / 2))
+        leg = min(ROOM, radius * math.tan(ang / 2))
         return max(0.0, leg - la), max(0.0, leg - lb)
     across = abs(float(d[0] * t0[1] - d[1] * t0[0]))
     if across < SHIFT:
@@ -467,6 +531,41 @@ def groups(R, M, lanes_on, ring=(), inside=()):
     return short, {n: find(n) for n in up}
 
 
+CYCLE_ON = math.radians(30)   # a cycle lane goes on through a junction where a driving lane goes on within this
+
+
+def cycle_paths(pairs, ends, L, P):
+    """The cycle lanes' ways straight on through their junctions (the user, 2026-12-13, line 9 at -8668, -1222: the
+    cycle lane should go on straight through): where a driving lane's path goes on within CYCLE_ON from its edge to the
+    next, the edge's cycle lanes running its way to the next edge's running its way, by their order from the left.
+    Returns (pairs, ends) as `junction_paths`'."""
+    cyc = defaultdict(list)
+    for ln in range(len(L["edge"])):
+        if KINDS[L["kind"][ln]] == "cycle" and L["dir"][ln]:
+            cyc[(L["edge"][ln], L["dir"][ln])].append(ln)
+    if not cyc:
+        return [], []
+
+    def way(e, end, into):
+        """The travel heading at edge e's end `end`, into its junction (into) or out of it."""
+        p = P[e]
+        cum = along(p)
+        t = tangent(p, cum, float(cum[-1]) if end else 0.0, 4.0)
+        return t if (end == 1) == into else -t
+    out, done = [], set()
+    for (a, b), (ea, eb) in zip(pairs, ends):
+        ka, kb = (L["edge"][a], L["dir"][a]), (L["edge"][b], L["dir"][b])
+        if (ka, kb) in done or ka not in cyc or kb not in cyc or ka[0] == kb[0]:
+            continue
+        done.add((ka, kb))
+        u, v = way(ka[0], ea, True), way(kb[0], eb, False)
+        if math.acos(max(-1.0, min(1.0, float(u @ v)))) > CYCLE_ON:
+            continue
+        for x, y in zip(sorted(cyc[ka], key=lambda q: L["i"][q]), sorted(cyc[kb], key=lambda q: L["i"][q])):
+            out.append(((x, y), (ea, eb)))
+    return [p for p, _ in out], [q for _, q in out]
+
+
 def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None, closed=(), forks=()):
     """The movements of every junction and the joins between them: (pairs [(lane, lane)], joins [(lane, lane)], the
     counts, the car heads by their stop's (edge, direction), ends: per pair then per join (the first lane's end, the
@@ -504,8 +603,7 @@ def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None, clos
         """The travel heading of (e, d) at its far end (entering a junction) or its near one, at the lane's end."""
         if (e, d, far) not in held:
             p = P[e]
-            seg = np.diff(p, axis=0)
-            cum = np.concatenate([[0], np.cumsum(np.hypot(seg[:, 0], seg[:, 1]))])
+            cum = along(p)
             end = (1 if d > 0 else 0) if far else (0 if d > 0 else 1)
             s = cum[-1] - mouth.get((e, 1), 0) if end else mouth.get((e, 0), 0)
             held[(e, d, far)] = tangent(p, cum, float(s)) * d
@@ -653,8 +751,7 @@ def shape(pairs, ends, L, P, frames, span):
                 held[(ln, at_b)] = None
             else:
                 p = P[e]
-                seg = np.diff(p, axis=0)
-                cum = np.concatenate([[0], np.cumsum(np.hypot(seg[:, 0], seg[:, 1]))])
+                cum = along(p)
                 held[(ln, at_b)] = (q[-1] if at_b else q[0], tangent(p, cum, span[ln][1] if at_b else span[ln][0]))
         return held[(ln, at_b)]
     out = []
@@ -665,39 +762,74 @@ def shape(pairs, ends, L, P, frames, span):
     return out
 
 
-IN_ROOM = 3.0     # m: the most a lane's end is moved back before its junction (a driver turns from the stop line on)
+IN_ROOM = 12.0    # m: the most a lane's end is moved back before its junction where no stop line or crossing holds it
+JOIN_SPAN = 1.0   # m of lane kept on an edge whose lane goes on through a join (SPAN is the whole lane's)
+# (the user, 2026-12-13: the junction's area too narrow for a smooth turn, widen it where the street branches; at 3 m
+# 9,261 of 14,695 turns under R_TURN asked for more, and half of them were under 3 m, a tenth under 1.3)
 
 
-def give_room(pairs, ends, shapes, L, m_in, m_out, R, ring=(), fixed=(), free=()):
+def give_room(pairs, ends, shapes, L, m_in, m_out, R, ring=(), fixed=(), free=(), joins_from=None):
     """The lanes' ends moved back so that each path has its room (`room`): (the ends of the lanes entering, of those
     leaving: {(edge, end): m}, the counts). A lane entering is moved no more than IN_ROOM m, and not at all where its
     stop line or crossing is known (`fixed`): the turn starts there; one leaving no more than ROOM m, and so one
-    entering a fork (`free`: no one stops there, the lanes shift across before it as after it). Never leaving
-    an edge under SPAN m of lane; a roundabout's ring is left whole."""
-    E, want_in, want_out = R["edges"], defaultdict(float), defaultdict(float)
-    for (a, b), (ea, eb), sh in zip(pairs, ends, shapes):
+    entering a fork or a driveway's node (`free`: no one stops there, the lanes shift across or turn before it) or a join
+    (the paths from `joins_from` on: two edges meet, no junction is there), whose bend is a street's, a circle of
+    R_BEND. Never leaving an edge under SPAN m of lane, JOIN_SPAN where its lane goes on through a join; a roundabout's
+    ring is left whole. A shift across whose one lane cannot give
+    its share (its edge is short, or its stop line holds it) asks the rest of the other (#1259's question 4: a lane's
+    middle stepped across within a metre or two at a node, a car's heading with it)."""
+    E = R["edges"]
+    jf = len(pairs) if joins_from is None else joins_from
+    deg = Counter(E.get("a", ())) + Counter(E.get("b", ()))
+    asked = []     # per path: (the first lane's end, the next one's, room asked of each, the first one's most, a shift)
+    for c, ((a, b), (ea, eb), sh) in enumerate(zip(pairs, ends, shapes)):
         if sh is None:
             continue
-        ra, rb = room(*sh)
+        ra, rb = room(*sh, R_BEND if c >= jf else R_TURN)
         ka, kb = (L["edge"][a], ea), (L["edge"][b], eb)
-        if ra > 0.05 and (ka in free or ka not in fixed):
-            want_in[ka] = max(want_in[ka], min(ROOM if ka in free else IN_ROOM, ra))
-        if rb > 0.05:
-            want_out[kb] = max(want_out[kb], min(ROOM, rb))
-    o_in, o_out, n = dict(m_in), dict(m_out), Counter()
-    for e in {e for e, _ in want_in} | {e for e, _ in want_out}:
-        if e in ring:
-            continue
-        at = [max(m_in.get((e, end), 0), m_out.get((e, end), 0)) for end in (0, 1)]
-        w = [max(want_in.get((e, end), 0.0), want_out.get((e, end), 0.0)) for end in (0, 1)]
-        left = E["length"][e] / 1000 - at[0] - at[1] - SPAN
-        k = min(1.0, max(0.0, left) / (w[0] + w[1]))
-        n["edge ends moved back for a path's room"] += (w[0] > 0) + (w[1] > 0)
-        n["of them by less than the room asked (the edge is short)"] += k < 1 and (w[0] > 0) + (w[1] > 0)
-        for end in (0, 1):
-            for want, src, out in ((want_in, m_in, o_in), (want_out, m_out, o_out)):
-                if want.get((e, end), 0) * k > 0.05:
-                    out[(e, end)] = round(src.get((e, end), 0) + want[(e, end)] * k, 2)
+        most = 0.0 if ka in fixed and ka not in free else ROOM if c >= jf or ka in free else IN_ROOM
+        c_, s_ = float(sh[1] @ sh[3]), float(sh[1][0] * sh[3][1] - sh[1][1] * sh[3][0])
+        asked.append((ka, kb, ra, rb, most, abs(s_) <= SMALL and math.atan2(abs(s_), c_) <= BACK))
+
+    def settle(extra):
+        want_in, want_out = defaultdict(float), defaultdict(float)
+        for i, (ka, kb, ra, rb, most, _) in enumerate(asked):
+            ra, rb = ra + extra.get((i, 0), 0.0), rb + extra.get((i, 1), 0.0)
+            if ra > 0.05 and most > 0:
+                want_in[ka] = max(want_in[ka], min(most, ra))
+            if rb > 0.05:
+                want_out[kb] = max(want_out[kb], min(ROOM, rb))
+        o_in, o_out, n, got = dict(m_in), dict(m_out), Counter(), {}
+        for e in {e for e, _ in want_in} | {e for e, _ in want_out}:
+            if e in ring:
+                continue
+            at = [max(m_in.get((e, end), 0), m_out.get((e, end), 0)) for end in (0, 1)]
+            w = [max(want_in.get((e, end), 0.0), want_out.get((e, end), 0.0)) for end in (0, 1)]
+            # (a lane that goes on through a join, two edges meeting, is longer than its edge: JOIN_SPAN of it here)
+            on = deg and any(at[end] == 0 and deg[E["a"][e] if end == 0 else E["b"][e]] == 2 for end in (0, 1))
+            left = E["length"][e] / 1000 - at[0] - at[1] - (JOIN_SPAN if on else SPAN)
+            k = min(1.0, max(0.0, left) / (w[0] + w[1]))
+            n["edge ends moved back for a path's room"] += (w[0] > 0) + (w[1] > 0)
+            n["of them by less than the room asked (the edge is short)"] += k < 1 and (w[0] > 0) + (w[1] > 0)
+            for end in (0, 1):
+                for x, (want, src, out) in enumerate(((want_in, m_in, o_in), (want_out, m_out, o_out))):
+                    got[(x, e, end)] = want.get((e, end), 0.0) * k
+                    if got[(x, e, end)] > 0.05:
+                        out[(e, end)] = round(src.get((e, end), 0) + got[(x, e, end)], 2)
+        return o_in, o_out, n, got
+    o_in, o_out, n, got = settle({})
+    # (a shift's room is the two lanes' together: what one did not give, the other is asked for)
+    extra = {}
+    for i, (ka, kb, ra, rb, most, shift) in enumerate(asked):
+        if shift and ra + rb > 0.1:
+            short_a, short_b = ra - got.get((0, *ka), 0.0), rb - got.get((1, *kb), 0.0)
+            if short_b > 0.05:
+                extra[(i, 0)] = short_b
+            if short_a > 0.05:
+                extra[(i, 1)] = short_a
+    if extra:
+        o_in, o_out, n, _ = settle(extra)
+        n["shifts across one lane had no room for, asked of the other"] = len({i for i, _ in extra})
     return o_in, o_out, dict(n)
 
 
@@ -752,6 +884,7 @@ INSIDE = 0.3      # m inside another lane's strip before a point is on it
 FAULTS = ("a sidewalk", "an island or green", "an oncoming lane", "a lane beside", "a lane across", "a lane both ways",
           "parking", "cycle")
 N_FIT = 24        # points a curve is judged on
+CAR_HALF = 0.9    # m: half a car's width, the room a path keeps from a kerb or an island either side
 FIT_BATCH = 400   # paths whose candidates are judged at once
 NEAR_LINE = 0.5   # m across: a way straight on further off its line than this is counted (the plan's check, #1188)
 
@@ -760,6 +893,57 @@ def track_lines(G):
     """The track's edges as lines and their tree."""
     tl = np.array([shapely.LineString(points(x)) for x in G["edges"]["xy"]], dtype=object)
     return tl, shapely.STRtree(tl)
+
+
+SNAP_BLEND = 0.6   # m outside a lane's strip over which a track's axis still draws it, less the further (`onto_rails`)
+
+
+def onto_rails(L, P, frames, track, station=10.0):
+    """A driving or bus lane on the rails lies on the track's own line (the maintainer, 2026-12-13, Zborovská: the
+    track graph's line is precise and smooth, the division's stations 10 m apart and read from the kerbs): each station
+    of it whose strip holds the nearest track's axis running its way (within 30 degrees) takes the track's place across
+    its edge's line; an axis up to SNAP_BLEND outside the strip draws it in part (a lane coming onto the rails tapers
+    onto them). A lane beside the rails never holds the axis: the tram's space keeps it TRAM_HALF off. (Drawn in part
+    from within ON_RAILS of its middle, a bus lane the division had put 1.4 m off its track bowed 1 m along 30 m.) In
+    place (a lane of one figure becomes one a station where it moves); returns the stations moved."""
+    tl, tree = track
+    moved = 0
+    for ln in range(len(L["edge"])):
+        if KINDS[L["kind"][ln]] not in ("drive", "bus"):
+            continue
+        e, off = L["edge"][ln], L["off"][ln]
+        n = len(off) if isinstance(off, list) else max(1, int(round(float(along(P[e])[-1]) / station)))
+        offs = off if isinstance(off, list) else [off] * n
+        wv = L["w"][ln] if isinstance(L["w"][ln], list) else [L["w"][ln]] * n
+        x, y, nx, ny, _ = frames(e, n)
+        o = np.array([np.nan if v is None else v / 100 for v in offs])
+        half = np.array([np.nan if v is None else v / 200 for v in wv])
+        ok = np.flatnonzero(~np.isnan(o))
+        if not len(ok):
+            continue
+        pts = shapely.points(x[ok] + nx[ok] * o[ok], y[ok] + ny[ok] * o[ok])
+        idx = tree.nearest(pts)
+        d = shapely.distance(pts, tl[idx])
+        f = np.clip(1.0 - (d - half[ok]) / SNAP_BLEND, 0.0, 1.0)
+        if not (f > 0).any():
+            continue
+        m = shapely.line_locate_point(tl[idx], pts)
+        q = shapely.get_coordinates(shapely.line_interpolate_point(tl[idx], m))
+        q2 = shapely.get_coordinates(shapely.line_interpolate_point(tl[idx], m + 1.0))
+        q1 = shapely.get_coordinates(shapely.line_interpolate_point(tl[idx], m - 1.0))
+        u = q2 - q1
+        u /= np.where(np.hypot(u[:, 0], u[:, 1]) > 0, np.hypot(u[:, 0], u[:, 1]), 1.0)[:, None]
+        f = np.where(np.abs(u[:, 0] * -ny[ok] + u[:, 1] * nx[ok]) >= ON_TURN, f, 0.0)   # (the edge's way: (-ny, nx))
+        if not (f > 0).any():
+            continue
+        oq = (q[:, 0] - x[ok]) * nx[ok] + (q[:, 1] - y[ok]) * ny[ok]
+        new = list(offs)
+        for j, k in enumerate(ok):
+            if f[j] > 0:
+                new[k] = int(round((o[k] + (oq[j] - o[k]) * f[j]) * 100))
+                moved += 1
+        L["off"][ln] = new
+    return moved
 
 
 def strips(L, lines, level=None):
@@ -788,8 +972,8 @@ def strips(L, lines, level=None):
 
 def faults(curves, own, L, st, surface=None, track=None):
     """Per curve (its points) how many of its points are on a fault and the faults' names: on no road cell of the
-    street surface where the surface has the square (a sidewalk; an island or green, but for a track's body within
-    BODY m of its axis), or inside the strip of a lane other than its own two (`own`: (lane, lane)), by the lane's kind
+    street surface where the surface has the square, at the path or CAR_HALF m either side of it (a sidewalk; an island
+    or green, but for a track's body within BODY m of its axis), or inside the strip of a lane other than its own two (`own`: (lane, lane)), by the lane's kind
     and its direction against the path's: an oncoming lane, a lane beside, a lane across, a lane both ways, a parking
     strip, a cycle lane. Only the lanes on the path's own level count (a lane on a bridge over it is none), and the
     surface only while the path is on the ground. The points within END m of either end are not looked at."""
@@ -814,9 +998,16 @@ def faults(curves, own, L, st, surface=None, track=None):
               for i in (0, 1))
     ground = ((la == 0) | (lb == 0))[owner]
     if surface is not None:
-        cells = np.concatenate([surface.at(pts[a:a + 50000, 0], pts[a:a + 50000, 1]) for a in range(0, len(pts), 50000)])
-        has = np.asarray([(int(i), int(j)) in surface.sq for i, j in zip(np.floor(pts[:, 0] / surface.cell), np.floor(pts[:, 1] / surface.cell))], dtype=bool)
-        off = has & ((cells & 1) == 0) & ground
+        def offroad(q):
+            c = np.concatenate([surface.at(q[a:a + 50000, 0], q[a:a + 50000, 1]) for a in range(0, len(q), 50000)])
+            h = np.asarray([(int(i), int(j)) in surface.sq for i, j in zip(np.floor(q[:, 0] / surface.cell), np.floor(q[:, 1] / surface.cell))], dtype=bool)
+            return h & ((c & 1) == 0), c
+        # (the car's two sides too, CAR_HALF either way: a path whose middle kept 0.3 m off a bus bay's kerb ran a
+        # car's side over it)
+        nrm = np.stack([tang[:, 1], -tang[:, 0]], axis=1)
+        (oc, cc), (ol, c_l), (orr, c_r) = offroad(pts), offroad(pts + nrm * CAR_HALF), offroad(pts - nrm * CAR_HALF)
+        cells = np.where(oc, cc, np.where(ol, c_l, c_r))
+        off = (oc | ol | orr) & ground
         walk = off & ((cells & 2) > 0)
         other = np.nonzero(off & ~walk)[0]
         body = np.zeros(len(pts), dtype=bool)
@@ -883,6 +1074,77 @@ def curvature(q):
     d1 = np.gradient(q, axis=0)
     d2 = np.gradient(d1, axis=0)
     return ((d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]) / np.maximum(np.hypot(d1[:, 0], d1[:, 1]) ** 3, 1e-9))[1:-1]
+
+
+U_STEP, U_MOST = 1.0, 24.0   # m: a way back round an island is tried running on this much further each time, at most
+KAPPA = 0.5523                 # a cubic's handle over the radius for a quarter circle
+
+
+def u_turn(p0, t0, p1, t1, s):
+    """A way back from a lane's end p0 (heading t0) to the next lane's start p1 (heading t1, the other way) that runs
+    straight on s m past the further of the two, half circles across the lanes' gap and runs back: its knots
+    [(point, handle in, handle out)], the ends' own first and last (handles along the way, m)."""
+    g = p1 - p0
+    a1 = float(g @ t0)
+    across = g - a1 * t0
+    w = float(np.hypot(*across))
+    u = across / (w or 1.0)
+    r = w / 2
+    A = max(0.0, a1) + s
+    K1, K2 = p0 + t0 * A, p1 + t0 * (A - a1)
+    M = (K1 + K2) / 2 + t0 * r
+    q = KAPPA * r
+    return [(p0, None, t0 * A / 3), (K1, t0 * A / 3, t0 * q), (M, u * q, u * q), (K2, -t0 * q, -t0 * (A - a1) / 3),
+            (p1, -t0 * (A - a1) / 3, None)]
+
+
+def knotted(kn, n=8):
+    """A path through knots as points: the cubic pieces between them."""
+    out = []
+    for (a, _, ao), (b, bi, _) in zip(kn, kn[1:]):
+        la, lb = float(np.hypot(*ao)), float(np.hypot(*bi))
+        q = bezier(a, ao / (la or 1.0), b, bi / (lb or 1.0), la, lb, n)
+        out.append(q if not out else q[1:])
+    return np.vstack(out)
+
+
+U_POINTS = 96   # a way back is judged on this many points (on N_FIT a median under a metre wide went unseen)
+
+
+def u_turns(parts, lines, own, L, st, surface=None, track=None):
+    """The ways back over a kerb or an island run round its end (`u_turn`): the least s (U_STEP to U_MOST) whose way
+    has no point over a kerb or an island, each judged on U_POINTS. Returns ({path: knots}, the counts); the paths'
+    lines are replaced."""
+    surf = {"a sidewalk", "an island or green"}
+    back = [pt for pt in parts if pt[7] == "back"]
+    out, n = {}, Counter()
+    if surface is None or not back:
+        return out, dict(n)
+    _, names = faults([bezier(p0, t0_, p1, t1, k0, k1, U_POINTS) for _, p0, t0_, p1, t1, k0, k1, _ in back],
+                      [own[pt[0]] for pt in back], L, st, surface, track)
+    want = [pt for pt, nm in zip(back, names) if surf & nm]
+    steps = np.arange(U_STEP, U_MOST + 1e-9, U_STEP)
+    cand, who = [], []
+    for c, p0, t0_, p1, t1, *_ in want:
+        for s in steps:
+            cand.append(knotted(u_turn(p0, t0_, p1, t1, float(s)), U_POINTS // 4))
+            who.append((c, float(s)))
+    _, names = faults(cand, [own[c] for c, _ in who], L, st, surface, track)
+    best = {}
+    for (c, s), nm in zip(who, names):
+        if not (surf & nm) and c not in best:
+            best[c] = s
+    part = {pt[0]: pt for pt in want}
+    for c, s in best.items():
+        _, p0, t0_, p1, t1, *_ = part[c]
+        out[c] = u_turn(p0, t0_, p1, t1, s)
+        lines[c] = knotted(out[c], 16)
+    n["ways back"] = len(back)
+    n["over a kerb or an island at first"] = len(want)
+    n["run round its end"] = len(out)
+    if out:
+        n["m run on, median"] = float(np.median(list(best.values())))
+    return out, dict(n)
 
 
 def fit(parts, lines, own, L, st, surface=None, track=None, judged=None):
@@ -1103,9 +1365,7 @@ def lane_line(L, ln, P, frames):
     where it is there, each moved across by its offset; a lane of one figure is its edge's line moved across."""
     e, off = L["edge"][ln], L["off"][ln]
     if not isinstance(off, list):
-        p = offset_line(P[e], off / 100)
-        d = np.diff(P[e], axis=0)
-        return p, np.concatenate([[0], np.cumsum(np.hypot(d[:, 0], d[:, 1]))])
+        return offset_line(P[e], off / 100), along(P[e])
     x, y, nx, ny, s = frames(e, len(off))
     k = np.asarray([i for i, v in enumerate(off) if v is not None])
     o = np.asarray([off[i] for i in k]) / 100
@@ -1283,7 +1543,9 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     # (the whole division first: which way each edge is driven, the short ones too; then the lanes of the edges that
     # are no junction's inside)
     _, into0, out0 = lanes_from(C)
-    P = {ed["e"]: points(E["xy"][ed["e"]]) for ed in C["edges"]}
+    # (an edge laid on its street's line, tools/street_lay.py: its laid line, OSM's metres along it)
+    P = {ed["e"]: laid(ed["laid"]) if ed.get("laid") else points(E["xy"][ed["e"]]) for ed in C["edges"]}
+    laid_of = {ed["e"]: ed["laid"] for ed in C["edges"] if ed.get("laid")}
     if by_area:
         # (a junction as an area with arms: tools/junction_areas.py; every lane of an arm ends at its throat)
         import junction_areas
@@ -1291,6 +1553,11 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         closed = {tuple(s["closes"]) for r in found for s in r.get("slips", ()) if s["closes"]}
         forks = {r["id"] for r in found if r["fork"]}
         fork_ends = {(x, xe) for r in found if r["fork"] for arm in r["arms"] for x, xe, _ in arm["links"]}
+        # (the street's lanes through a driveway's node: no stop line holds them, a turn in takes its room before;
+        # the user, 2026-12-13, Starý Hloubětín 7905, 845: the turn right began at the node and reached back)
+        cls_, service_ = E.get("cls"), {i for i, c in enumerate(R.get("classes", ())) if c == "service"}
+        fork_ends |= {(x, xe) for r in found if r.get("driveway") for arm in r["arms"] for x, xe, _ in arm["links"]
+                      if cls_ is None or cls_[x] not in service_}
     else:
         M = mouths(C, R, P, ring)
         short, node_g = groups(R, M, set(P), ring, before_stop(R))
@@ -1303,6 +1570,8 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         if e not in held:
             held[e] = station_frame(P[e], n)
         return held[e]
+    track = track_lines(G)
+    on_track = onto_rails(L, P, frames, track, C["station"])
     kinds = Counter(KINDS[k] for k in L["kind"])
     km = Counter()
     per = Counter()
@@ -1318,6 +1587,10 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
                                                          closed, forks)
     if bans:
         numbers_j["turn restrictions read"] = bans[3]
+    cyc_pairs, cyc_ends = cycle_paths(pairs, ends[:len(pairs)], L, P)
+    pairs, ends = pairs + cyc_pairs, ends[:len(pairs)] + cyc_ends + ends[len(pairs):]
+    numbers_j["cycle lanes' ways straight on"] = len(cyc_pairs)
+    numbers_j["connectors"] = len(pairs)
     both = pairs + joins
 
     stops_at = dict(M) if by_area else stop_lines(R, M, P, short)
@@ -1333,7 +1606,8 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
             out[ln] = (b0, max(b0, E["length"][e] / 1000 - b1))
         return out
     # (each path's room: the lanes' ends moved back once more where a turn or a shift across needs it)
-    m_in, M2, moved = give_room(both, ends, shape(both, ends, L, P, frames, spans(m_in, M)), L, m_in, M, R, ring, stops_at, fork_ends)
+    m_in, M2, moved = give_room(both, ends, shape(both, ends, L, P, frames, spans(m_in, M)), L, m_in, M, R, ring, stops_at, fork_ends,
+                                joins_from=len(pairs))
     moved["approaches ending at their stop line or crossing"] = len(stops_at)
     if by_area:
         moved["areas"] = area_counts
@@ -1366,11 +1640,12 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         p0, t0_, p1, t1 = sh
         k0, k1, kind = curve(p0, t0_, p1, t1)
         which[kind] += 1
-        if kind == "arc" and c < len(pairs):
+        car = c < len(pairs) and KINDS[L["kind"][pairs[c][0]]] in DRIVEN   # (the counts are the cars' paths')
+        if kind == "arc" and car:
             ang = turn(t0_, t1)
             # (a sharp turn, but for the turn right from the right lane: the kerb's own corner)
             tight += min(k0, k1) / (4 / 3 * math.tan(abs(ang) / 4)) < R_TURN - 0.5 and not (ang < 0 and pairs[c][0] in rightmost)
-        if kind == "shift" and c < len(pairs):
+        if kind == "shift" and car:
             # (off its line: across the two lanes' mean heading, which a street's own bend does not move)
             tm = (t0_ + t1) / (np.hypot(*(t0_ + t1)) or 1)
             across = abs(float((p1 - p0)[0] * tm[1] - (p1 - p0)[1] * tm[0]))
@@ -1379,11 +1654,10 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         parts.append((c, p0, t0_, p1, t1, k0, k1, kind))
         handles.append(None)
         lines.append(bezier(p0, t0_, p1, t1, k0, k1) if kind != "none" else None)
-        long += c < len(pairs) and float(np.hypot(*(p1 - p0))) > LONG
+        long += car and float(np.hypot(*(p1 - p0))) > LONG
     # (each path fitted in its junction: off the kerbs and islands, off the other lanes' strips; `fit`)
-    lane_lines = {ln: lane_span(L, ln, P, frames, *span[ln]) for ln in range(len(L["edge"]))}
+    lane_lines = {ln: drive_line(L, ln, P, frames, *span[ln]) for ln in range(len(L["edge"]))}
     st = strips(L, lane_lines, E.get("level"))
-    track = track_lines(G)
     own = [(a, b) for a, b in both]
     judged = None
     if surface is not None:
@@ -1394,13 +1668,18 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
             on = (sq & ((cells & 1) > 0)).reshape(-1, 2).all(axis=1)
             judged = {pt[0]: bool(o) for pt, o in zip(parts, on)}
     scaled, first, kept = fit(parts, lines, own, L, st, surface, track, judged)
+    knots, u_counts = u_turns([pt for pt in parts if pt[0] < len(pairs)], lines, own, L, st, surface, track)
     for c, p0, t0_, p1, t1, k0, k1, kind in parts:
         k0, k1 = k0 * scaled.get(c, (1.0, 1.0))[0], k1 * scaled.get(c, (1.0, 1.0))[1]
         handles[c] = [int(round(t0_[0] * k0 * 10)), int(round(t0_[1] * k0 * 10)), int(round(-t1[0] * k1 * 10)), int(round(-t1[1] * k1 * 10)),
                       ends[c][0] + 2 * ends[c][1]]
+        if c in knots:
+            kn = knots[c]
+            handles[c][:4] = [int(round(v * 10)) for v in (*kn[0][2], *(-kn[-1][1]))]
     numbers = {"lanes": {"road edges with a lane": len(P), "lanes": len(L["edge"]), "by kind": dict(kinds),
                          "km by kind": {k: round(v, 1) for k, v in km.items()},
                          "lanes with an offset a station (the others one figure)": sum(isinstance(o, list) for o in L["off"]),
+                         "lane stations on the rails put on the track's line": on_track,
                          "driving lanes used both ways": sum(1 for ln in range(len(L["edge"])) if L["dir"][ln] == 0 and KINDS[L["kind"][ln]] in DRIVEN),
                          "edge directions by driving lanes at their far end": dict(sorted(per.items())),
                          "edges inside a junction, with no lane": len(short),
@@ -1411,7 +1690,8 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
                             f"ways straight on moving over {WIDE} m across": wide,
                             f"ways straight on moving over {NEAR_LINE} m across": near_line,
                             f"paths over {LONG:.0f} m from end to end": long,
-                            "opposite left turns crossing": opposite_lefts([pt for pt in parts if pt[0] < len(pairs)], lines)}
+                            "opposite left turns crossing": opposite_lefts([pt for pt in parts if pt[0] < len(pairs)], lines),
+                            "ways back round an island": u_counts}
     # (the plan's check of step 4: the paths on a fault, of those whose two ends lie on the survey's road where the
     # surface is read, the build's curves and those kept)
     seen = [c for c in range(len(pairs)) if judged is None or judged.get(c, False)]
@@ -1443,14 +1723,19 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     numbers["lanes"]["driving lanes for their own places only, by why"] = dict(sorted(Counter(w for _, w in only_local).items()))
     doc = {"format": 1, "roads": R["build"], "carriageway": C.get("roads"), "station": C["station"], "kinds": list(KINDS),
            "lanes": {"edge": L["edge"], "dir": L["dir"], "i": L["i"], "kind": L["kind"], "off": L["off"], "w": L["w"],
-                     "from": L["from"], "to": L["to"],
+                     "from": L["from"], "to": L["to"], "smooth": list(SMOOTH),
                      "on": {str(ln): v for ln, v in enumerate(L["on"]) if v}, "taxi": [ln for ln, v in enumerate(L["taxi"]) if v]},
-           "connectors": {"a": [a for a, _ in pairs], "b": [b for _, b in pairs], "c": [v for h in handles[:n] for v in h]},
+           "connectors": {"a": [a for a, _ in pairs], "b": [b for _, b in pairs], "c": [v for h in handles[:n] for v in h],
+                          "k": [[c] + [int(round(v * f)) for q, i_, o_ in kn[1:-1] for v, f in ((q[0], 100), (q[1], 100), (i_[0], 10), (i_[1], 10), (o_[0], 10), (o_[1], 10))]
+                                for c, kn in sorted(knots.items())]},
            "joins": {"a": [a for a, _ in joins], "b": [b for _, b in joins], "c": [v for h in handles[n:] for v in h]},
            "groups": sorted(gi), "group": [[ln, gi[g]] for ln, g in sorted(lane_group.items())],
            "stops": [[ln, mm] for ln, mm in sorted(stops.items())], "unlit": [[ln, why] for ln, why in sorted(unlit.items())],
            "local": only_local,
            "rails": iv, "crossings": cross, "over": over}
+    on = sorted(e for e in set(L["edge"]) if e in laid_of)
+    doc["laid"] = {"edge": on, "p": [laid_of[e] for e in on]}
+    numbers["lanes"]["road edges laid on their street's line"] = len(on)
     doc["build"] = build_id(doc)
     numbers["seconds"] = T
     return doc, numbers
@@ -1458,7 +1743,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
 
 def build_id(doc):
     """The CRC-32 of the file's lanes, connectors and joins, as 8 hex digits (as tools/track_graph.py names its graph)."""
-    body = json.dumps({k: doc[k] for k in ("lanes", "connectors", "joins")}, sort_keys=True, separators=(",", ":"))
+    body = json.dumps({k: doc[k] for k in ("lanes", "connectors", "joins", "laid") if k in doc}, sort_keys=True, separators=(",", ":"))
     return f"{zlib.crc32(body.encode('utf-8')):08x}"
 
 

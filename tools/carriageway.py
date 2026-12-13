@@ -36,7 +36,7 @@ division and its numbers), on our data and along the street, not at one cut:
    part at its middle.
 5. **Cycle lanes** (the roads file's `cyc`: a painted lane, a contraflow lane) CYCLE m at their direction's kerb.
 6. **Driving lanes** per direction: OSM's count (one where it tags none), at most as many as fit beside the tram space
-   at MIN_LANE m; a two-way carriageway with under SINGLE m to drive on and no track is one lane used both ways
+   at MIN_LANE m (one, narrow, from BESIDE_MIN m); a two-way carriageway with under SINGLE m to drive on and no track is one lane used both ways
    (direction 0); what does not fit drives on the rails (one lane a direction; the rest is counted as dropped). An
    edge has one count per direction from end to end: its stations' most common. A lane is an even share of its band,
    at most the class's cap (`cap`: 3.75 m on TSK's MK I, a motorway or a trunk; 4.5 m on residential, unclassified
@@ -115,6 +115,9 @@ ESTIMATE_HOLDS = False   # § 25's estimate is not applied: of its ten sampled s
 # (2026-12-10) two were right, six wrong (a junction's mouth, the other kerb's cars, a turning lane), two unreadable
 TRAM_HALF = 1.75    # m: a track's space either side of its axis (data/truth.json carriageway.tramHalf)
 RIDE_MIN = 2.0      # m: the narrowest lane kept beside the rails where the edge's stations round it have theirs there
+BESIDE_MIN = 2.0    # m beside the tram's space: one lane fits there, narrow (the maintainer, 2026-12-13: Zborovská has
+# two narrow car lanes beside the tracks in the middle, where 2.1 to 2.55 m is left; the space's TRAM_HALF holds the
+# tram's own clearance, a car is 1.8 m wide)
 RIDE_ROUND = 3      # stations either way whose lanes say whether a station's are on the rails
 SHOULDER = 1.0      # m: what is left beside the lanes is a shoulder from this (rules.md 7)
 CYCLE = 1.5         # m: a painted cycle lane (rules.md 3)
@@ -335,6 +338,8 @@ def divide(lo, hi, tracks, oneway, lanes, widest, park=((0.0, None), (0.0, None)
                     strips.append(("cycle", d if kind == 1 else -d, -1, bnd[0], bnd[0] + CYCLE, None))
                     bnd[0] += CYCLE
         room = [int((b - a + 0.01) / MIN_LANE) for a, b in bands]
+        if cuts:   # (beside the tram's space a narrow lane fits: BESIDE_MIN)
+            room = [max(r, int(b - a + 0.01 >= BESIDE_MIN)) for r, (a, b) in zip(room, bands)]
         n = (force or want)[d]
         take = [0] * len(bands)
         told = (ride or {}).get(d) if cuts else None
@@ -2183,6 +2188,12 @@ def main(argv=None):
     numbers = counts(table, inp["R"], edges)
     numbers["heuristics"] = extra["heuristics"]
     numbers["seconds"] = {"read": round(t_read, 1), **extra["seconds"]}
+    # (the street's line laid on its carriageway, the strips moved onto it: tools/street_lay.py, rule 9)
+    import street_lay
+    t1, E = time.perf_counter(), inp["R"]["edges"]
+    numbers["laid"] = street_lay.apply(edges, E, {r["e"]: points(E["xy"][r["e"]]) for r in edges}, street_lay.ring(E),
+                                       (KINDS.index("drive"), KINDS.index("bus")), print)
+    numbers["seconds"]["laid"] = round(time.perf_counter() - t1, 1)
     if not a.no_write and not (box and not a.out):
         size = write(edges, inp["R"], numbers, a.out or OUT)
         numbers["bytes"] = size
