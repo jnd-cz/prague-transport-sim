@@ -1480,7 +1480,9 @@ export class Traffic {
           if (c.change && (c.conn || c.lane !== c.change.from)) c.change = null; // (its lane ended first)
           const d = c.d || 0, v = c.vNow, want = c.change ? c.change.d : this._acrossWant(c);
           const step = (v * dt) / (c.change ? Math.max(CHANGE_TIGHT, Math.min(CHANGE_TAPER, v)) : ACROSS_TAPER);
-          if (want !== d) c.d = d + Math.max(-step, Math.min(step, want - d));
+          const d1 = want !== d ? d + Math.max(-step, Math.min(step, want - d)) : d;
+          c.dv = (d1 - d) / dt; // (m/s across: its heading turns with it)
+          c.d = d1;
           if (c.change && Math.abs(c.d) >= Math.abs(c.change.d) / 2) this._changeLane(c);
         }
       }
@@ -1494,7 +1496,10 @@ export class Traffic {
       }
       const p = this.carPoint(c, PA);
       if (Math.hypot(p.x - cx, p.y - cy) > 420) c.active = false;
-      this._poseCar(c, p.x, p.y, p.hx, p.hy, c.conn ? c.conn.hf : c.lane.road.hf);
+      // (its heading turned as it moves across its strip, #1191: the way it goes, not its lane's)
+      let hx = p.hx, hy = p.hy;
+      if (c.dv && c.vNow > 0.1) { const ax = hx * c.vNow + hy * c.dv, ay = hy * c.vNow - hx * c.dv, l = Math.hypot(ax, ay); hx = ax / l; hy = ay / l; }
+      this._poseCar(c, p.x, p.y, hx, hy, c.conn ? c.conn.hf : c.lane.road.hf);
       c.z = c.pose.z; // (its level: things more than LEVEL_APART above or below it are on another level)
       // the indicator: from 35 m before a junction where the car turns, and through it ('left', 'right' or null)
       const J = c.conn || (c.plan && c.toEnd < 35 ? c.plan : null);
