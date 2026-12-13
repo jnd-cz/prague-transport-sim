@@ -708,6 +708,13 @@ come from it; `tools/feedback.py --perf` shows each):
   the timetable's trams' step, before an interval of 16.8). With `?trace` in the address each named part is
   a user-timing measure and each event a mark, which a browser's performance recording (DevTools) shows on its
   timeline.
+- **What the logging costs** (#1225; limit 0.2 ms a frame): `?gfx=nolog` turns the log off (no frame counted, no
+  parts, GPU passes, browser records or compiles watched). `tools/frametime.py --page-timer --cpu N` runs the line
+  game's bench with the page's own passes and log, timing the page's frame callbacks itself (`ownMean`), with and
+  without. Here (line 17, the detailed model, 1,200 frames, four rounds, the order turned each round, 2026-12-13): the
+  own time with the log less without 0.003, 0.094 and 0.053 ms at full speed (the first round, the browser's first
+  run, 0.43); slowed 4 times the runs spread by 2 ms and hide it. The code's own cost timed in the page
+  (`tools/test_perf.py`): 0.017 ms a frame, 0.12 to 0.14 slowed 4 times.
 - **A draw waited for** (`drawWaitMs`, a test's 3 s after its minute): each frame reads a pixel back, which
   returns once the GPU has drawn the frame; the time from the draw's first call to that. It holds the draws'
   calls, so it is the upper bound of the GPU's time, and follows it: in Chromium here the timer's 2.2, 5.5 and
