@@ -100,7 +100,8 @@ const $ = (id) => document.getElementById(id);
 // (a stop's name into a message, which the desk writes as markup)
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-// the ride's own line over the desk: the graph's edge under the tram, the track's end (its place: index.html #rideBox)
+// the ride's own line over the desk: the graph's edge under the tram, the track's end (its place: index.html #rideBox);
+// shown with the F8 overlay only (#1261)
 function panel() {
   const d = document.createElement('div');
   d.id = 'rideBox';
@@ -527,7 +528,7 @@ async function rideCity(S, q) {
   // (#1261) a trip done: its card, until the tram moves off; the run's end or a derailment: the end screen, the ride
   // paused behind it and the autopilot let go. The run's end is shown once (Ride on free goes on without it); a derailed
   // tram's screen again whenever the ride comes back to it, until the tram is back on the rails
-  let endSeen = null;
+  let endSeen = null, stubSaid = false;
   const ending = () => {
     const E = S.ends;
     if (game.tripEnd) {
@@ -592,14 +593,18 @@ async function rideCity(S, q) {
     if (ev && game.sync()) track();
     time += h;
     if (trams) { const q = ride.at(ride.s); trams.step(time, q[0], q[1]); }
+    if (run?.endAt && !stubSaid && ride.following && ride.line.s1 - ride.s < 800) { stubSaid = true; game.msg(t('run.stubEnd', { at: esc(run.endAt) }), 'warn', 12); }
     ending();
   };
   // the game's panels round the ride: the desk, the top bar (no line number, passengers or points), the minimap, the mirror
   for (const id of ['line', 'pax']) $(id).style.display = 'none';
   $('score').style.display = run ? '' : 'none'; // (a run's points shown)
   // The top bar as the line game's (src/main.js showLine): on a timetable's route its line, beside it the direction and
-  // the run, and the tram's boards with them; on a run the trip's (in a terminus's turn the next one's); free, none
+  // the run, and the tram's boards with them; on a run the trip's (in a terminus's turn the next one's); free, none, but
+  // guided to an end stop its name and the way's length there (the ride's line over the desk is F8's since #1261)
   let tripKey = null;
+  const guideSub = () => (guide.arrived ? t('guide.why.same') : !guide.way ? t(`guide.why.${guide.why}`)
+    : `${(guide.left / 1000).toFixed(guide.left < 10000 ? 2 : 1)} km`);
   const showRoute = () => {
     const L = ride.following ? ride.line : null;
     let line = null, dir = null;
@@ -610,7 +615,8 @@ async function rideCity(S, q) {
     } else if (L) { line = L.rec.route; dir = L.stops[L.stops.length - 1].name; }
     const number = run?.run ? `${run.run.group}/${run.run.number}` : null;
     const key = `${line}|${dir}`;
-    showTrip(dir, line ? number : null);
+    if (!L && guide) showTrip(guide.name, null, guideSub());
+    else showTrip(dir, line ? number : null);
     if (key === tripKey) return;
     tripKey = key;
     $('line').style.display = line ? '' : 'none';
@@ -619,7 +625,7 @@ async function rideCity(S, q) {
     if (line) setConsistLine(model, line, dir, run?.run && digit != null ? `${digit}${String(run.run.number).padStart(2, '0')}` : undefined);
   };
   $('help').textContent = `${t('help')} · ${t('ride.keys')}`;
-  // (a run ending at a track's end for two-way trams: the player told at the start, and again on the way there)
+  // (a run ending at a track's end for two-way trams: the player told at the start, and again 800 m before it)
   if (run?.endAt) game.msg(t('run.stubEnd', { at: esc(run.endAt) }), 'warn', 12);
   hud.show(true);
   $('mirror').classList.remove('hidden');
@@ -698,10 +704,12 @@ async function rideCity(S, q) {
     if (menuOn !== inMenu) {
       inMenu = menuOn;
       hud.show(!menuOn);
-      box.classList.toggle('hidden', menuOn);
       $('mirror').classList.toggle('hidden', menuOn);
       document.body.classList.toggle('shift', !menuOn);
     }
+    // (the ride's line over the desk, a developer's: with the F8 overlay only, the user, 2026-12-13, #1261; what a player
+    // needs of it is on the top bar, the desk's chips and the messages)
+    box.classList.toggle('hidden', menuOn || !overlay.on);
     audio.setActive(!game.paused && !menuOn);
     if (!api.paused && !game.paused && !menuOn) {
       owed += dt;
