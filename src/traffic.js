@@ -313,6 +313,13 @@ const SIDE_BY_SIDE = 0.1;
 // reaches within ACROSS_LOOK m and 2 s. A lane's tracks are read every ACROSS_STEP m, those along it (within ACROSS_ALIGN
 // of its heading) within ACROSS_NEAR of its middle; one on the rails (a shared lane, within RAILS) stays on them
 const ACROSS_CLEAR = 0.3, KERB_GAP = 0.15, ACROSS_TAPER = 6, ACROSS_LOOK = 8, ACROSS_STEP = 2, ACROSS_ALIGN = 0.9, ACROSS_NEAR = 4.5;
+// #1191, a lane change: to the lane beside it on the same edge and way (lane.left, lane.right), passing a car ahead that
+// stands STOPPED s or more for nothing on its way (a broken-down car) or to turn at a junction, or one much slower ahead
+// (FASTER m/s, within FASTER_GAP m) where the lane beside it leaves more room. Where the car ahead there leaves 6 m and a
+// second, the one behind there 6 m and 1.5 s, and closing 2 s; never within CHANGE_ROOM m of either lane's end, nor again
+// within CHANGE_AGAIN s. It moves across as on its strip, 1 m over CHANGE_TAPER m along at speed and CHANGE_TIGHT at a
+// crawl (a slow car pulls out sharply), and is on the next lane from halfway
+const STOPPED = 3, FASTER = 3, FASTER_GAP = 30, CHANGE_ROOM = 25, CHANGE_AGAIN = 10, CHANGE_TAPER = 8, CHANGE_TIGHT = 2.5;
 // a car waiting to give way keeps its own box (its size, its heading along its way) WAIT_CLEAR m from the bodies that pass
 // over the place, as far as WAIT_BACK m farther back than the loop's spot; their middles WAIT_SWEEP m past the stretches
 // of track the place takes up are swept too (_waitBack, #1190)
@@ -684,6 +691,14 @@ export class Traffic {
         return lane;
       };
       if (d === 0) { const f = make(1), b = make(-1); f.twin = b; b.twin = f; this.cityLane[ln] = [f, b]; } else this.cityLane[ln] = [make(d)];
+    }
+    // (the lanes beside each other on an edge, a way: lane.left and lane.right, by their numbers from the driver's left;
+    // not a lane used both ways, #1191)
+    for (const road of this.roads) {
+      for (const dir of [1, -1]) {
+        const ls = (road?.lanes || []).filter((l) => l.dir === dir && !l.twin && l.ln !== undefined).sort((a, b) => a.sel - b.sel);
+        ls.forEach((l, i) => { l.left = i > 0 && ls[i - 1].sel === l.sel - 1 ? ls[i - 1] : null; l.right = ls[i + 1]?.sel === l.sel + 1 ? ls[i + 1] : null; });
+      }
     }
     // the paths, on the lanes they leave (lane.outs [{ to, i, list }], in the file's order: the connectors, then the joins)
     const pick = (ln, atB, entering) => {
@@ -1152,7 +1167,7 @@ export class Traffic {
           const sp = lane.path.at(s), close = Math.hypot(sp.x - cx, sp.y - cy) < 50;
           // (nor on a lane used both ways with a car on it the other way, #1190)
           const c = redNear || close || cars.some((o) => o.active && o.path === lane.path && Math.abs(o.s - s) < 12) || (lane.twin && this._onTwin(lane, null)) ? null : this._carSlot();
-          if (c) Object.assign(c, { id: undefined, active: true, kind: 'road', lane, road: r, dir: lane.dir, conn: null, next: undefined, next2: undefined, next2From: null, lightGo: null, lightHold: null, lead: null, path: lane.path, s, d: 0, v: 7 + this.rand() * 6, vNow: null, coast: null, hitTram: false, z: undefined, seen: null, why: null, waitFor: null, stood: 0 });
+          if (c) Object.assign(c, { id: undefined, active: true, kind: 'road', lane, road: r, dir: lane.dir, conn: null, next: undefined, next2: undefined, next2From: null, lightGo: null, lightHold: null, lead: null, path: lane.path, s, d: 0, change: null, changedAt: undefined, v: 7 + this.rand() * 6, vNow: null, coast: null, hitTram: false, z: undefined, seen: null, why: null, waitFor: null, stood: 0 });
         }
       }
     }
@@ -1227,6 +1242,17 @@ export class Traffic {
         }
         // (the car ahead whatever a circle lets this one do: no circle sends a car onto the tracks without room past them,
         // below, #602)
+        // (a car changing lane follows the car ahead on the lane it goes to, from where it is along it; the one on its own lane
+        // only by its box, as what it sees, #1191)
+        if (c.change) {
+          const B = c.change.to, sB = B.sOf(this._mOf(c.lane, c.s));
+          gap = null; lead = null; vLead = 0;
+          for (const o of live) {
+            if (o === c || o.path !== B.path || o.s <= sB) continue;
+            const d = o.s - sB - o.half - c.half;
+            if (gap === null || d < gap) { gap = d; vLead = o.vNow ?? 0; lead = o; }
+          }
+        }
         const gap0 = gap, lead0 = lead;
         // the one of a circle that goes does not follow a car of it (three cars at a junction: one on the connector
         // ahead of the next, who waited for the third, who overlapped the first; line 17 s 21178, the tram stuck
@@ -1434,7 +1460,8 @@ export class Traffic {
         const vt = Math.min(c.v, tLead, tJunction, tTram, tLight, vCurve);
         // (what holds the car, for the stuck scene: the first of these that sets vt)
         const why = vt < 0.3 ? (tLead === vt ? 'lead' : tJunction === vt ? 'junction' : tTram === vt ? 'tram' : tLight === vt ? 'light' : vCurve === vt ? 'curve' : 'speed') : null;
-        plans.set(c, { vt, lead, why, waitFor: why === 'lead' ? gapFor : why === 'junction' ? jFor : why === 'tram' ? (keepClear ? kcFor : yieldAi || tram) : null });
+        plans.set(c, { vt, lead, why, waitFor: why === 'lead' ? gapFor : why === 'junction' ? jFor : why === 'tram' ? (keepClear ? kcFor : yieldAi || tram) : null,
+          change: c.change || xGap !== null || lGap !== null ? null : this._wantChange(c, lead0, gap0, live) });
       }
     }
     // then every car moves by its plan; its leader and what holds it are kept for the next step, which reads them for the
@@ -1446,10 +1473,15 @@ export class Traffic {
         c.vNow = this._approach(c.vNow ?? P.vt, P.vt, dt);
         c.s += c.vNow * dt;
         while (c.active && c.s > c.path.length) this._advance(c);
-        // (across its strip towards where it wants to be, as fast as its way along lets it: #1191)
+        // (across its strip towards where it wants to be, as fast as its way along lets it; or to the lane it changes to, on it
+        // from halfway: #1191)
         if (c.active) {
-          const d = c.d || 0, step = (c.vNow * dt) / ACROSS_TAPER, want = this._acrossWant(c);
+          if (P.change) c.change = P.change;
+          if (c.change && (c.conn || c.lane !== c.change.from)) c.change = null; // (its lane ended first)
+          const d = c.d || 0, v = c.vNow, want = c.change ? c.change.d : this._acrossWant(c);
+          const step = (v * dt) / (c.change ? Math.max(CHANGE_TIGHT, Math.min(CHANGE_TAPER, v)) : ACROSS_TAPER);
           if (want !== d) c.d = d + Math.max(-step, Math.min(step, want - d));
+          if (c.change && Math.abs(c.d) >= Math.abs(c.change.d) / 2) this._changeLane(c);
         }
       }
       this._fade(c, dt);
@@ -1980,6 +2012,60 @@ export class Traffic {
     return want;
   }
 
+  // m along its edge of the place s m along city lane `lane` (its sOf's inverse, #1191)
+  _mOf(lane, s) {
+    let a = lane.lo, b = lane.hi;
+    const up = lane.sOf(b) >= lane.sOf(a);
+    for (let k = 0; k < 30; k++) { const m = (a + b) / 2; if ((lane.sOf(m) < s) === up) a = m; else b = m; }
+    return (a + b) / 2;
+  }
+
+  // whether car c changes lane now (#1191): to the lane beside it, left first, past `lead` (gap m ahead on its way) standing
+  // STOPPED s for nothing on its way or to turn, or FASTER m/s slower within FASTER_GAP m where the lane beside leaves
+  // more room; where that lane has room for it (the cars there as the step began). { to, from, d (m across to its
+  // middle), why } or null
+  _wantChange(c, lead, gap, live) {
+    const A = c.lane;
+    if (c.conn || !A || (!A.left && !A.right) || this.switchedOff?.has('change') || !lead || gap === null || gap > 40) return null;
+    if (c.toEnd < CHANGE_ROOM || this.game.clock - (c.changedAt ?? -Infinity) < CHANGE_AGAIN) return null;
+    const v = c.vNow ?? 0, vl = lead.vNow ?? 0;
+    const why = vl < 0.3 && (lead.stood || 0) >= STOPPED && (lead.why === 'speed' || lead.why === 'junction') ? 'pass'
+      : gap < FASTER_GAP && vl < c.v - FASTER && v > FASTER ? 'faster' : null;
+    if (!why) return null;
+    const m = this._mOf(A, c.s), pA = A.path.at(c.s);
+    for (const B of [A.left, A.right]) {
+      if (!B || m < B.lo + 1 || m > B.hi - CHANGE_ROOM) continue;
+      const sB = B.sOf(m);
+      let ahead = Infinity, ok = true;
+      for (const o of live) {
+        if (o === c) continue;
+        const at = o.path === B.path ? o.s : o.change?.to === B ? B.sOf(this._mOf(o.lane, o.s)) : null;
+        if (at === null) continue;
+        const ov = o.vNow ?? 0;
+        if (at >= sB) {
+          const d = at - sB - o.half - c.half;
+          ahead = Math.min(ahead, d);
+          if (d < Math.max(6, v)) { ok = false; break; }
+        } else if (sB - at - o.half - c.half < Math.max(6, ov * 1.5 + (ov - v) * 2)) { ok = false; break; }
+      }
+      if (!ok || (why === 'faster' && ahead < gap + 15)) continue;
+      const pB = B.path.at(sB);
+      return { to: B, from: A, d: (pB.x - pA.x) * pA.hy - (pB.y - pA.y) * pA.hx, why };
+    }
+    return null;
+  }
+
+  // car c onto the lane it changes to, at the same place along their edge, its place across kept (#1191)
+  _changeLane(c) {
+    const { to: B, d } = c.change;
+    c.s = Math.max(0, Math.min(B.path.length, B.sOf(this._mOf(c.lane, c.s))));
+    c.d -= d;
+    c.lane = B; c.path = B.path; c.road = B.road; c.dir = B.dir;
+    c.next = undefined; c.next2 = undefined; c.next2From = null; c.plan = null; c.lightGo = null; c.lightHold = null;
+    c.change = null; c.changedAt = this.game.clock;
+    this.laneChanges = (this.laneChanges || 0) + 1;
+  }
+
   // the first obstacle on a car's path within 40 m: gap to it (bumper to bumper) and its speed
   // along the car's heading
   _obstacleAhead(c, seq, obstacles) {
@@ -2000,7 +2086,9 @@ export class Traffic {
         if (ls >= 0 && ls <= path.length) { q = path.at(ls, PB); break; }
       }
       if (!q) return null;
-      if (c.d) { q.x += q.hy * c.d; q.y -= q.hx * c.d; } // (where it is across its strip, #1191)
+      // (where it is across its strip; changing lane, where it goes, #1191)
+      const dq = c.change ? c.change.d : c.d;
+      if (dq) { q.x += q.hy * dq; q.y -= q.hx * dq; }
       for (const o of near) {
         if (o.car === c) continue;
         const dx = q.x - o.x, dy = q.y - o.y;
@@ -2021,6 +2109,7 @@ export class Traffic {
   // car rolls on straight while fading out
   _advance(c) {
     const over = c.s - c.path.length;
+    c.change = null; // (#1191: a lane change ends with its lane)
     // (onto the next lane: the one after it, if already chosen in _seq, stays the plan)
     const keep = (lane) => (c.next2From === lane ? c.next2 : undefined);
     if (c.conn) {

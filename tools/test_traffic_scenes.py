@@ -143,7 +143,7 @@ class TrafficScenes(unittest.TestCase):
     def test_every_scene_runs_on_the_citys_lanes_as_on_the_lines_network_step_for_step(self):
         # (#1190, docs/decisions/2026-12-10-city-traffic.md §7: the scenes' roads written in the city's format, every car
         # in its lane's middle, give the same run as on the build's own format of a line, step for step)
-        names = self.page.evaluate("() => Object.keys(window.S.SCENES)")
+        names = self.page.evaluate("() => Object.keys(window.S.SCENES).filter((n) => !window.S.CITY_ONLY.has(n))")
         self.assertGreaterEqual(len(names), 17)
         for name in names:
             with self.subTest(name):
@@ -199,6 +199,28 @@ class TrafficScenes(unittest.TestCase):
         self.clean(narrow)
         self.assertEqual(narrow['at'], [91.8, -2.25])
         self.assertIsNone(narrow['passed'])
+
+    def test_a_car_passes_a_stopped_one_in_the_lane_beside_it(self):
+        # (#1191: into the lane beside it where that is free, within the carriageway; before, it stood behind for good)
+        off = self.play('passStopped', fixOff=True)
+        self.clean(off)
+        self.assertIsNone(off['past'])
+        on = self.play('passStopped')
+        self.clean(on)
+        self.assertIsNotNone(on['past'])
+        self.assertEqual((on['changes'], on['sel']), (1, 1))
+
+    def test_a_car_overtakes_a_slow_one_where_the_lane_beside_it_is_free(self):
+        # (#1191: lane changes on streets of two lanes or more a way; it waits while the lane beside it is taken)
+        free = self.play('changeFaster')
+        self.clean(free)
+        self.assertIsNotNone(free['past'])
+        self.assertEqual(free['changes'], 1)
+        busy = self.play('changeFaster', busy=True)
+        self.clean(busy)
+        # (the car beside it at its speed keeps the lane taken: it follows the slow one until that car is by, then changes)
+        self.assertEqual(busy['changes'], 1)
+        self.assertGreater(busy['past'], free['past'] + 3)
 
     def test_a_car_on_green_goes_before_an_unlit_side_streets_next_car(self):
         # (#1190, the record's §2: an approach without a group is an unsignalled side entry and gives way; before, a car on
