@@ -1618,7 +1618,11 @@ export class Traffic {
   // first and last (+1 left, -1 right) and how often it changed sides; zAt the path's point nearest the track and sLevel
   // our route's position there (null where the opposite track runs apart from ours), for its level (the way's height there,
   // read when it is used: the ground's surface comes with its tiles). Every approach at any angle: what it is, the way it
-  // is part of tells (_wayCrossings). Not where our track passes over the path on a bridge.
+  // is part of tells (_wayCrossings). Not where our track passes over the path on a bridge: on a bridge where the path
+  // comes nearest it (sLevel), the path's height there LEVEL_APART off the track's (#1259: judged where it first came near,
+  // the paths through the junction at a bridge's foot, line 17 s 13165 at (-236, 751), came near within the bridge's
+  // last metres and were dropped whole at grade, and their cars crossed without giving way, three into our tram, up to
+  // 1.96 m; a lane on the rails up onto Most Legií, line 22 s 9512, is on the bridge with the track)
   _trackCrossings(path) {
     if (path._xings) return path._xings;
     const out = [];
@@ -1638,7 +1642,7 @@ export class Traffic {
           if (!cur) {
             const sOurs = ours();
             cur = { sIn: s, sOut: path.length, sx: n.s, sxOut: n.s, bIn: null, bOut: null, bsx: null, bsxOut: null, rsx: null, spans: [], railsLen: 0, rt, sOurs, minD: Infinity,
-              zAt: null, sLevel: null, sides: [side, side], flips: 0, startsIn: s === 0, endsIn: true, path, skip: sOurs !== null && this.ground.profile.overBridge(sOurs) };
+              zAt: null, sLevel: null, sides: [side, side], flips: 0, startsIn: s === 0, endsIn: true, path };
             out.push(cur);
           }
           if (n.d > 0.05) { if (side !== cur.sides[1]) cur.flips++; cur.sides[1] = side; }
@@ -1660,7 +1664,9 @@ export class Traffic {
         if (s >= path.length) break;
       }
     }
-    return (path._xings = out.filter((x) => !x.skip));
+    const P = this.ground.profile, under = (x) => x.sLevel !== null && P.overBridge(x.sLevel)
+      && !(path.hf && x.zAt && Math.abs(path.hf(x.zAt[0], x.zAt[1]) - P.height(x.sLevel)) <= LEVEL_APART);
+    return (path._xings = out.filter((x) => !under(x)));
   }
 
   // How near a car on a stretch of a path gets to a T3's body passing there: the least separation of the car's box (every half
