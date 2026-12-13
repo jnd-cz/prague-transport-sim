@@ -137,6 +137,12 @@ export class GroundTiles {
     this.failed = new Map(); // key -> { n, next, error }: a tile whose job failed, not asked for again before `next` (#711)
     this.onFail = null; // (key, failed): told of each failure (src/main.js: the performance log)
     this.onMade = null; // (kind 'tile' or 'far', key, ms): told of each tile's meshes made here (the frame log's events, #1225)
+    // (#1225 step 4) each tile's way, timed as it is made: { key, fetch (ms from asked to its files in hand: its own and its
+    // neighbours', fetched or kept), worker (the worker's own decoding), queue (back from the worker less that: the wait for
+    // a free worker and the message), wait (in `ready` for its frame), make, total (asked to made) }; `way` holds the times of
+    // the tiles on their way (asked, files, back, the worker's ms)
+    this.onWay = null;
+    this.way = new Map();
     this.pool = new Pool(Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)),
       { styles, names: drawNames(L), cell: LOOKUP_CELL, unit: L.unit, tile: L.tile });
     this.lookup = new TiledLookup(this);
@@ -173,7 +179,7 @@ export class GroundTiles {
   // a tile's lookup (the first time with its far ground) and (`meshes`) its meshes, with its neighbours' blobs for the
   // normals on its border
   async _job(key, meshes) {
-    const t = this.tiles.get(key), lookup = !this.lookups.has(key), around = [];
+    const t = this.tiles.get(key), lookup = !this.lookups.has(key), around = [], w = meshes && this.onWay ? { ask: performance.now() } : null;
     if (meshes) {
       for (let de = -1; de <= 1; de++) for (let dn = -1; dn <= 1; dn++) {
         const r = (de || dn) && this.tiles.get(`${t.e + de},${t.n + dn}`);
@@ -181,6 +187,7 @@ export class GroundTiles {
       }
     }
     const [own, ...ring] = await Promise.all([t, ...around].map((r) => this.blob(r)));
+    if (w) w.files = performance.now();
     const coarse = lookup && !this.keep && !this.far && !this.coarse.has(key) ? COARSE_STEP : 0;
     return this.pool.run({ bytes: own.bytes, layout: own.layout, box: this.box(t), ring, lookup, meshes, coarse },
       [own.bytes, ...ring.map((r) => r.bytes)]).then((r) => {
@@ -194,7 +201,10 @@ export class GroundTiles {
         for (const fn of w || []) fn();
       }
       if (r.coarse) this._coarse(key, r.coarse);
-      if (r.meshes) this.ready.push([key, r.meshes]);
+      if (r.meshes) {
+        if (w) { w.back = performance.now(); w.work = r.times.decode + r.times.lookup + r.times.meshes; this.way.set(key, w); }
+        this.ready.push([key, r.meshes]);
+      }
     });
   }
   _coarse(key, c) {
@@ -237,6 +247,11 @@ export class GroundTiles {
     this.times.make += dt;
     this.times.makeMax = Math.max(this.times.makeMax, dt);
     this.onMade?.('tile', key, dt);
+    const w = this.way.get(key);
+    if (w) {
+      this.way.delete(key);
+      this.onWay?.({ key, fetch: w.files - w.ask, worker: w.work, queue: Math.max(0, w.back - w.files - w.work), wait: t0 - w.back, make: dt, total: t0 + dt - w.ask });
+    }
   }
   // one tile's meshes into the scene (each frame); drain(): all that are ready (the load, the benches)
   flush() { if (this.ready.length) this._make(...this.ready.shift()); }
@@ -308,7 +323,7 @@ export class GroundTiles {
     }
     if (this.trim && !this.keep) {
       const hold = this.near(points, r + WINDOW_KEEP);
-      this.ready = this.ready.filter((e) => hold.has(e[0]));
+      this.ready = this.ready.filter((e) => hold.has(e[0]) || (this.way.delete(e[0]), false));
       for (const [k, ms] of this.drawn) {
         if (hold.has(k) || this.busy.has(k)) continue;
         this.drop(ms);

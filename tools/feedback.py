@@ -531,9 +531,23 @@ def perf_table(got):
             out.append(f"{'':4}{parts(p)}")
         if any(k in p for k in ("outsideMs", "longFrames", "longTasks", "tileFetch")):
             out.append(f"{'':4}{outside(p)}")
+        if p.get("tiles"):
+            out.append(f"{'':4}{tiles(p)}")
         if (p.get("hitches") or {}).get("n"):
             out.extend(f"{'':4}{h}" for h in hitches(p))
     return out
+
+
+def tiles(p):
+    """A run's tiles' ways (src/perf.js PerfLog.waySummary, #1225 step 4), on one line, each phase's mean ms (p90):
+    "tiles: ground 24 (fetch 85 (140) · worker 40 (60) · queue 10 (30) · wait 16 (33) · make 3.1 (5) · total 170 (260)),
+    objects 20 (…), 9 at the start; queue: jobs 1.2 (most 4) · ready 0.3 (2) · objects 0.5 (3)"."""
+    t = p.get("tiles") or {}
+    phases = lambda x, keys: " · ".join(f"{k} {(x.get(k) or {}).get('ms')} ({(x.get(k) or {}).get('p90')})" for k in keys)  # noqa: E731
+    g, o, d = t.get("ground") or {}, t.get("objects") or {}, t.get("depth") or {}
+    queue = " · ".join(f"{k} {(d.get(k) or {}).get('mean')} ({'most ' if k == 'jobs' else ''}{(d.get(k) or {}).get('max')})" for k in ("jobs", "ready", "objects"))
+    return (f"tiles: ground {g.get('n')} ({phases(g, ('fetch', 'worker', 'queue', 'wait', 'make', 'total'))}), objects {o.get('n')} "
+            f"({phases(o, ('fetch', 'models', 'make', 'total'))}), {t.get('start')} at the start; queue: {queue}")
 
 
 def outside(p):

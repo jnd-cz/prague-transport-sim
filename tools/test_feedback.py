@@ -170,6 +170,17 @@ class NoteTest(unittest.TestCase):
         self.assertEqual(rows[2], "    outside 3.1 ms a frame (p90 9) · long frames 12, 1840 ms (render 400; FrameRequestCallback (main.js) 1200) · long tasks 3, 310 ms"
                                   " · tile files 24 (3 cached), 12.1 MB, 85 ms (p90 140) · gc ?", "\n".join(rows))
         self.assertTrue(rows[4].endswith("; outside 22.2 ms; gc 31.5 MB; long frame 181 ms (render 20: FrameRequestCallback (main.js) 160.1)"), "\n".join(rows))
+        # (step 4: the tiles' ways by phase and the queue's depth, on a line of their own)
+        d = lambda ms, p90: {"ms": ms, "p90": p90, "max": p90}  # noqa: E731
+        way = {**ref(30, 20, 4), "tiles": {"ground": {"n": 24, "fetch": d(85, 140), "worker": d(40, 60), "queue": d(10, 30), "wait": d(16, 33),
+                                                     "make": d(3.1, 5), "total": d(170, 260)},
+                                          "objects": {"n": 20, "fetch": d(60, 90), "models": d(0, 0), "make": d(12, 20), "total": d(75, 110)},
+                                          "start": 9, "depth": {"jobs": {"mean": 1.2, "max": 4}, "ready": {"mean": 0.3, "max": 2}, "objects": {"mean": 0.5, "max": 3}},
+                                          "slowest": []}}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": way})])
+        self.assertEqual(rows[2], "    tiles: ground 24 (fetch 85 (140) · worker 40 (60) · queue 10 (30) · wait 16 (33) · make 3.1 (5) · total 170 (260)), "
+                                  "objects 20 (fetch 60 (90) · models 0 (0) · make 12 (20) · total 75 (110)), 9 at the start; "
+                                  "queue: jobs 1.2 (most 4) · ready 0.3 (2) · objects 0.5 (3)", "\n".join(rows))
 
 
 def note(n, kind="driving", text="a bump", **more):
