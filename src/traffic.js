@@ -251,6 +251,10 @@ const REF_HALF = 2.2, REF_HALFW = 0.9;
 const SPLIT = 2 * REF_HALF + 2 * YIELD_GAP;
 // a car whose box comes nearer a passing body than this holds the tram up (side by side they would touch)
 const SIDE_BY_SIDE = 0.1;
+// a car waiting to give way keeps its own box (its size, its heading along its way) WAIT_CLEAR m from the bodies that pass
+// over the place, as far as WAIT_BACK m farther back than the loop's spot; their middles WAIT_SWEEP m past the stretches
+// of track the place takes up are swept too (_waitBack, #1190)
+const WAIT_CLEAR = 0.2, WAIT_BACK = 12, WAIT_SWEEP = 20;
 
 // separation of two boxes {x, y, hx, hy, l, w} (half sizes; separating axes): > 0 apart by that, < 0 overlapping by that
 export function boxesApart(a, b) {
@@ -1112,7 +1116,7 @@ export class Traffic {
         // met the tram at the second already on the track, line 17 s 21530)
         // (#602: a car yielding to oncoming trams stops before the opposite track too: both tracks, each with its trams, ours and the AI trams ahead of it on ours, the oncoming ones on the other;
         // and a car waits before the first track it reaches: tracks with no room for a car between them are crossed as one)
-        let xGap = null, keepClear = false, kcFor = null, yieldAi = null;
+        let xGap = null, keepClear = false, kcFor = null, yieldAi = null, xAt = null;
         // (dC: the car's middle to where the band begins; a band entered on the path before, the next one starting
         // inside it, is one place with its entry there: a car turning into a lane along the track stood with its nose on
         // it, giving way at the second copy past the first's edge, and the tram hit it, line 17 s 9903, seed 1; at Újezd
@@ -1187,7 +1191,7 @@ export class Traffic {
             if (holds) break;
           }
           if (holds && canStop && front > 0) {
-            xGap = wait - YIELD_GAP + 8; // (following() stops 8 m short)
+            xGap = wait - YIELD_GAP + 8; xAt = x; // (following() stops 8 m short)
             // a crossing past a junction: wait before the junction, not in it, unless the car stands
             // wholly on the lane beyond. One waiting in the junction's mouth blocked a car leaving the
             // track the other way; the tram stopped for that one with its body on this car's crossing
@@ -1213,7 +1217,7 @@ export class Traffic {
           // car went over behind a moving one, or stood up to 8 m short of clearing the place, #602)
           if (!across && canStop && wait > 0) {
             const q = this._queueRoom(gap0, lead0, Math.max(0, wait) + (x.g.dOut - x.g.dC) + 2 * c.half);
-            if (q) { xGap = wait - YIELD_GAP + 8; if (ours) c.xing = x; keepClear = true; kcFor = q; break; }
+            if (q) { xGap = wait - YIELD_GAP + 8; xAt = x; if (ours) c.xing = x; keepClear = true; kcFor = q; break; }
           }
           // nor while the junction after them holds it and the car could not wait clear of the tracks before it: one held at a
           // junction halts where it is within 9 m of it (look, below), so that is the room it needs past the tracks; else it
@@ -1224,13 +1228,13 @@ export class Traffic {
           if (!across && canStop && wait > 0) {
             const Jn = seq.find(([, off, isJ, cn]) => isJ && cn && off >= x.g.dC && off < x.g.dOut + c.half + 10);
             const held = Jn && this._junctionHeld(c, Jn[3], Jn[1], Jn[1] + 0.1, live, false);
-            if (held && (held.exitFull || held.blocker)) { xGap = wait - YIELD_GAP + 8; if (ours) c.xing = x; keepClear = true; kcFor = held.exitFull || held.blocker; c.jBlock = held.exitFull ? 'exit full' : held.blocker.id; break; }
+            if (held && (held.exitFull || held.blocker)) { xGap = wait - YIELD_GAP + 8; xAt = x; if (ours) c.xing = x; keepClear = true; kcFor = held.exitFull || held.blocker; c.jBlock = held.exitFull ? 'exit full' : held.blocker.id; break; }
           }
           // nor while another car's way cuts across its own where it would stand on the tracks for it, that car there first
           // (_crossedBy)
           if (!across && canStop && wait > 0) {
             const o = this._crossedBy(c, seq, x.g.dC, x.g.dOut + 2 * c.half + 8, live);
-            if (o) { xGap = wait - YIELD_GAP + 8; if (ours) c.xing = x; keepClear = true; kcFor = o; break; }
+            if (o) { xGap = wait - YIELD_GAP + 8; xAt = x; if (ours) c.xing = x; keepClear = true; kcFor = o; break; }
           }
           // crossing: on our track, or moving onto it (a car standing before it, held by a queue, is not:
           // the tram waited for two such cars for good, line 17 s 11629)
@@ -1260,6 +1264,10 @@ export class Traffic {
             }
           }
         }
+        // (and no nearer than where its own box keeps clear of the bodies passing over the place: the spot before the band,
+        // or before the junction, was judged by where its way comes into the band, and a car turned to the track, or a van,
+        // stood there with its corner in the passing body: line 17 at (-238, 752.5) 2.1 m deep, the giveway check, #1190)
+        if (xGap !== null) xGap -= this._waitBack(xAt, c.half, c.halfW, xGap - 8, 0, (d) => this._seqAt(seq, d));
         c.yielding = xGap !== null && !keepClear && !yieldAi; // (to our tram: what u3 counts)
         c.yieldAi = yieldAi; // (to an AI tram)
         c.keepClear = keepClear; c.kcFor = kcFor; // (what keeps it off the tracks: _crossedBy reads its own, the next step)
@@ -1739,6 +1747,62 @@ export class Traffic {
       }
     }
     return seq;
+  }
+
+  // the point d m along a car's way (_seq: [path, its start's m from the car's middle]) and its heading; before the way's
+  // start and past its end straight on
+  _seqAt(seq, d) {
+    for (let i = seq.length - 1; i >= 0; i--) {
+      if (d < seq[i][1] && i > 0) continue;
+      const path = seq[i][0], ls = d - seq[i][1], q = path.at(Math.max(0, Math.min(path.length, ls)));
+      const e = ls < 0 ? ls : ls > path.length && i === seq.length - 1 ? ls - path.length : 0;
+      return { x: q.x + q.hx * e, y: q.y + q.hy * e, hx: q.hx, hy: q.hy };
+    }
+    return null;
+  }
+
+  // How much farther back than d0 (its middle's m along its way; at(d) the way's point and heading there) a car of half
+  // sizes (half, halfW) waits before place x, so that its box keeps WAIT_CLEAR from every body passing over the place
+  // (_placeBodies): in steps of half a metre, less than WAIT_BACK (none: 0); never behind dMin (where it stands). Kept by the spot,
+  // the car's size and the place (a car standing there asks it every step). The giveway check (tools/bench/giveway.js)
+  // reads it for its spots with the reference car.
+  _waitBack(x, half, halfW, d0, dMin, at) {
+    if (!x || d0 <= dMin) return 0;
+    const B = this._placeBodies(x), p0 = at(d0);
+    const key = `${B.key}|${half}|${halfW}|${Math.round(p0.x * 4)},${Math.round(p0.y * 4)},${Math.round(p0.hx * 50)},${Math.round(p0.hy * 50)}`;
+    const C = (this._waitBacks ||= new Map());
+    let back = C.get(key);
+    if (back === undefined) {
+      for (back = 0; back < WAIT_BACK; back += 0.5) {
+        const p = back ? at(d0 - back) : p0, box = { x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: half, w: halfW };
+        if (B.list.every((b) => boxesApart(box, b) >= WAIT_CLEAR)) break;
+      }
+      // (none within WAIT_BACK: a way within the bodies' reach all along, beside the track, as a lane on the rails; the
+      // loop's spot stays)
+      if (back >= WAIT_BACK) back = 0;
+      if (C.size > 20000) C.clear();
+      C.set(key, back);
+    }
+    return Math.min(back, d0 - dMin);
+  }
+
+  // the bodies passing over place x: a T3's body with its middle every metre along its route from WAIT_SWEEP m before the
+  // stretches of track the place takes up to WAIT_SWEEP m past them (kept per route and stretch)
+  _placeBodies(x) {
+    let lo = Infinity, hi = -Infinity;
+    for (const o of x.spans?.length ? x.spans : [{ lo: x.sx, hi: x.sx }]) { lo = Math.min(lo, o.lo); hi = Math.max(hi, o.hi); }
+    lo = Math.round(lo); hi = Math.round(hi);
+    const R = (this._bodies ||= new WeakMap());
+    if (!R.has(x.rt)) R.set(x.rt, { id: (this._routes = (this._routes || 0) + 1), places: new Map() });
+    const r = R.get(x.rt), key = `${r.id}:${lo}:${hi}`;
+    let B = r.places.get(key);
+    if (!B) {
+      const list = [];
+      for (let s = Math.max(0, lo - WAIT_SWEEP); s <= Math.min(x.rt.length, hi + WAIT_SWEEP); s++) list.push(bodyAt(x.rt, s));
+      B = { key, list };
+      r.places.set(key, B);
+    }
+    return B;
   }
 
   // Everything a car must not drive into, as boxes with a velocity: the cars of our tram and of the
