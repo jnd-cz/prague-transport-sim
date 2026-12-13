@@ -47,7 +47,12 @@ edge's direction at each end; a turn's are those of the arc inside the two headi
 junction** (`fit`, step 4 of #1188's plan): a curve with a point over a kerb or an island (no road cell of the street
 surface, a track's body apart) or in another lane's strip (oncoming, beside, parking, cycle: `faults`) is tried with
 each handle shorter or longer (FIT), the fewest faulty points kept, never sharper than R_MIN m nor turning both ways;
-a path with an end off the survey's road is left (its lane is off). Counted as suspicious, not judged: the paths with
+a path with an end off the survey's road is left (its lane is off). **A way back round an island** (`u_turns`; the
+user, 2026-12-13: the U-turn at a bus terminus should turn at the median kerb's end): a way back over a kerb or an
+island runs straight on to where it clears them, half circles and runs back, through knots: `k` of `connectors`, one
+list a path that has them, [path, x, y, ix, iy, ox, oy, ...] a knot, its place in cm and the handles into it and out
+of it along the way in dm; the path is the cubic pieces from the first lane's end through its knots to the next
+lane's (`c` the first piece's handle and the last's). Counted as suspicious, not judged: the paths with
 no room (`cramped`: the next lane starts beside or behind), the sharp turns (under R_TURN, but for a turn right from
 the right lane), the ways straight on moving over NEAR_LINE and WIDE m across their lanes' mean heading, the paths
 over LONG m, the opposite left turns that cross, those still on a fault (by the fault).
@@ -722,7 +727,9 @@ def shape(pairs, ends, L, P, frames, span):
     return out
 
 
-IN_ROOM = 3.0     # m: the most a lane's end is moved back before its junction (a driver turns from the stop line on)
+IN_ROOM = 12.0    # m: the most a lane's end is moved back before its junction where no stop line or crossing holds it
+# (the user, 2026-12-13: the junction's area too narrow for a smooth turn, widen it where the street branches; at 3 m
+# 9,261 of 14,695 turns under R_TURN asked for more, and half of them were under 3 m, a tenth under 1.3)
 
 
 def give_room(pairs, ends, shapes, L, m_in, m_out, R, ring=(), fixed=(), free=(), joins_from=None):
@@ -847,16 +854,17 @@ def track_lines(G):
     return tl, shapely.STRtree(tl)
 
 
-SNAP_BLEND = 0.6   # m inside ON_RAILS from which a lane's station lies wholly on the track (`onto_rails`)
+SNAP_BLEND = 0.6   # m outside a lane's strip over which a track's axis still draws it, less the further (`onto_rails`)
 
 
 def onto_rails(L, P, frames, track, station=10.0):
     """A driving or bus lane on the rails lies on the track's own line (the maintainer, 2026-12-13, Zborovská: the
     track graph's line is precise and smooth, the division's stations 10 m apart and read from the kerbs): each station
-    of it whose middle is within ON_RAILS of a track's axis running its way (within 30 degrees) takes the track's place
-    across its edge's line, wholly from SNAP_BLEND inside ON_RAILS, in part outside it (a lane coming onto the rails
-    tapers onto them). In place (a lane of one figure becomes one a station where it moves); returns the stations
-    moved."""
+    of it whose strip holds the nearest track's axis running its way (within 30 degrees) takes the track's place across
+    its edge's line; an axis up to SNAP_BLEND outside the strip draws it in part (a lane coming onto the rails tapers
+    onto them). A lane beside the rails never holds the axis: the tram's space keeps it TRAM_HALF off. (Drawn in part
+    from within ON_RAILS of its middle, a bus lane the division had put 1.4 m off its track bowed 1 m along 30 m.) In
+    place (a lane of one figure becomes one a station where it moves); returns the stations moved."""
     tl, tree = track
     moved = 0
     for ln in range(len(L["edge"])):
@@ -865,15 +873,17 @@ def onto_rails(L, P, frames, track, station=10.0):
         e, off = L["edge"][ln], L["off"][ln]
         n = len(off) if isinstance(off, list) else max(1, int(round(float(along(P[e])[-1]) / station)))
         offs = off if isinstance(off, list) else [off] * n
+        wv = L["w"][ln] if isinstance(L["w"][ln], list) else [L["w"][ln]] * n
         x, y, nx, ny, _ = frames(e, n)
         o = np.array([np.nan if v is None else v / 100 for v in offs])
+        half = np.array([np.nan if v is None else v / 200 for v in wv])
         ok = np.flatnonzero(~np.isnan(o))
         if not len(ok):
             continue
         pts = shapely.points(x[ok] + nx[ok] * o[ok], y[ok] + ny[ok] * o[ok])
         idx = tree.nearest(pts)
         d = shapely.distance(pts, tl[idx])
-        f = np.clip((ON_RAILS - d) / SNAP_BLEND, 0.0, 1.0)
+        f = np.clip(1.0 - (d - half[ok]) / SNAP_BLEND, 0.0, 1.0)
         if not (f > 0).any():
             continue
         m = shapely.line_locate_point(tl[idx], pts)
@@ -1016,6 +1026,77 @@ def curvature(q):
     d1 = np.gradient(q, axis=0)
     d2 = np.gradient(d1, axis=0)
     return ((d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]) / np.maximum(np.hypot(d1[:, 0], d1[:, 1]) ** 3, 1e-9))[1:-1]
+
+
+U_STEP, U_MOST = 1.0, 24.0   # m: a way back round an island is tried running on this much further each time, at most
+KAPPA = 0.5523                 # a cubic's handle over the radius for a quarter circle
+
+
+def u_turn(p0, t0, p1, t1, s):
+    """A way back from a lane's end p0 (heading t0) to the next lane's start p1 (heading t1, the other way) that runs
+    straight on s m past the further of the two, half circles across the lanes' gap and runs back: its knots
+    [(point, handle in, handle out)], the ends' own first and last (handles along the way, m)."""
+    g = p1 - p0
+    a1 = float(g @ t0)
+    across = g - a1 * t0
+    w = float(np.hypot(*across))
+    u = across / (w or 1.0)
+    r = w / 2
+    A = max(0.0, a1) + s
+    K1, K2 = p0 + t0 * A, p1 + t0 * (A - a1)
+    M = (K1 + K2) / 2 + t0 * r
+    q = KAPPA * r
+    return [(p0, None, t0 * A / 3), (K1, t0 * A / 3, t0 * q), (M, u * q, u * q), (K2, -t0 * q, -t0 * (A - a1) / 3),
+            (p1, -t0 * (A - a1) / 3, None)]
+
+
+def knotted(kn, n=8):
+    """A path through knots as points: the cubic pieces between them."""
+    out = []
+    for (a, _, ao), (b, bi, _) in zip(kn, kn[1:]):
+        la, lb = float(np.hypot(*ao)), float(np.hypot(*bi))
+        q = bezier(a, ao / (la or 1.0), b, bi / (lb or 1.0), la, lb, n)
+        out.append(q if not out else q[1:])
+    return np.vstack(out)
+
+
+U_POINTS = 96   # a way back is judged on this many points (on N_FIT a median under a metre wide went unseen)
+
+
+def u_turns(parts, lines, own, L, st, surface=None, track=None):
+    """The ways back over a kerb or an island run round its end (`u_turn`): the least s (U_STEP to U_MOST) whose way
+    has no point over a kerb or an island, each judged on U_POINTS. Returns ({path: knots}, the counts); the paths'
+    lines are replaced."""
+    surf = {"a sidewalk", "an island or green"}
+    back = [pt for pt in parts if pt[7] == "back"]
+    out, n = {}, Counter()
+    if surface is None or not back:
+        return out, dict(n)
+    _, names = faults([bezier(p0, t0_, p1, t1, k0, k1, U_POINTS) for _, p0, t0_, p1, t1, k0, k1, _ in back],
+                      [own[pt[0]] for pt in back], L, st, surface, track)
+    want = [pt for pt, nm in zip(back, names) if surf & nm]
+    steps = np.arange(U_STEP, U_MOST + 1e-9, U_STEP)
+    cand, who = [], []
+    for c, p0, t0_, p1, t1, *_ in want:
+        for s in steps:
+            cand.append(knotted(u_turn(p0, t0_, p1, t1, float(s)), U_POINTS // 4))
+            who.append((c, float(s)))
+    _, names = faults(cand, [own[c] for c, _ in who], L, st, surface, track)
+    best = {}
+    for (c, s), nm in zip(who, names):
+        if not (surf & nm) and c not in best:
+            best[c] = s
+    part = {pt[0]: pt for pt in want}
+    for c, s in best.items():
+        _, p0, t0_, p1, t1, *_ = part[c]
+        out[c] = u_turn(p0, t0_, p1, t1, s)
+        lines[c] = knotted(out[c], 16)
+    n["ways back"] = len(back)
+    n["over a kerb or an island at first"] = len(want)
+    n["run round its end"] = len(out)
+    if out:
+        n["m run on, median"] = float(np.median(list(best.values())))
+    return out, dict(n)
 
 
 def fit(parts, lines, own, L, st, surface=None, track=None, judged=None):
@@ -1529,10 +1610,14 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
             on = (sq & ((cells & 1) > 0)).reshape(-1, 2).all(axis=1)
             judged = {pt[0]: bool(o) for pt, o in zip(parts, on)}
     scaled, first, kept = fit(parts, lines, own, L, st, surface, track, judged)
+    knots, u_counts = u_turns([pt for pt in parts if pt[0] < len(pairs)], lines, own, L, st, surface, track)
     for c, p0, t0_, p1, t1, k0, k1, kind in parts:
         k0, k1 = k0 * scaled.get(c, (1.0, 1.0))[0], k1 * scaled.get(c, (1.0, 1.0))[1]
         handles[c] = [int(round(t0_[0] * k0 * 10)), int(round(t0_[1] * k0 * 10)), int(round(-t1[0] * k1 * 10)), int(round(-t1[1] * k1 * 10)),
                       ends[c][0] + 2 * ends[c][1]]
+        if c in knots:
+            kn = knots[c]
+            handles[c][:4] = [int(round(v * 10)) for v in (*kn[0][2], *(-kn[-1][1]))]
     numbers = {"lanes": {"road edges with a lane": len(P), "lanes": len(L["edge"]), "by kind": dict(kinds),
                          "km by kind": {k: round(v, 1) for k, v in km.items()},
                          "lanes with an offset a station (the others one figure)": sum(isinstance(o, list) for o in L["off"]),
@@ -1547,7 +1632,8 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
                             f"ways straight on moving over {WIDE} m across": wide,
                             f"ways straight on moving over {NEAR_LINE} m across": near_line,
                             f"paths over {LONG:.0f} m from end to end": long,
-                            "opposite left turns crossing": opposite_lefts([pt for pt in parts if pt[0] < len(pairs)], lines)}
+                            "opposite left turns crossing": opposite_lefts([pt for pt in parts if pt[0] < len(pairs)], lines),
+                            "ways back round an island": u_counts}
     # (the plan's check of step 4: the paths on a fault, of those whose two ends lie on the survey's road where the
     # surface is read, the build's curves and those kept)
     seen = [c for c in range(len(pairs)) if judged is None or judged.get(c, False)]
@@ -1581,7 +1667,9 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
            "lanes": {"edge": L["edge"], "dir": L["dir"], "i": L["i"], "kind": L["kind"], "off": L["off"], "w": L["w"],
                      "from": L["from"], "to": L["to"], "smooth": list(SMOOTH),
                      "on": {str(ln): v for ln, v in enumerate(L["on"]) if v}, "taxi": [ln for ln, v in enumerate(L["taxi"]) if v]},
-           "connectors": {"a": [a for a, _ in pairs], "b": [b for _, b in pairs], "c": [v for h in handles[:n] for v in h]},
+           "connectors": {"a": [a for a, _ in pairs], "b": [b for _, b in pairs], "c": [v for h in handles[:n] for v in h],
+                          "k": [[c] + [int(round(v * f)) for q, i_, o_ in kn[1:-1] for v, f in ((q[0], 100), (q[1], 100), (i_[0], 10), (i_[1], 10), (o_[0], 10), (o_[1], 10))]
+                                for c, kn in sorted(knots.items())]},
            "joins": {"a": [a for a, _ in joins], "b": [b for _, b in joins], "c": [v for h in handles[n:] for v in h]},
            "groups": sorted(gi), "group": [[ln, gi[g]] for ln, g in sorted(lane_group.items())],
            "stops": [[ln, mm] for ln, mm in sorted(stops.items())], "unlit": [[ln, why] for ln, why in sorted(unlit.items())],

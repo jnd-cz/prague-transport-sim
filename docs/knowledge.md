@@ -3461,14 +3461,30 @@ Review these when realism matters; most move into the build in M2.
     - On a laid edge a lane goes on past its first and last station as through its two nearest (held there, joins
       stepped 16 cm at the median of 3,616); two lanes in line under SHIFT apart meet as they are (`curve` as `room`;
       1,637 such joins were counted cramped before the laying).
-    - A driving or bus lane within ON_RAILS of a track running its way lies on the track's own line (`onto_rails`;
-      the maintainer, 2026-12-13, Zborovská: the track is built precise and smooth): 7,361 stations.
+    - A driving or bus lane whose strip holds a track's axis running its way lies on the track's own line
+      (`onto_rails`; the maintainer, 2026-12-13, Zborovská: the track is built precise and smooth): 7,615 stations.
+      Drawn in part from within ON_RAILS of its middle instead, a bus lane the division had put 1.4 m off its track
+      bowed 1 m along 30 m.
 
     On the lanes (before → after): ways straight on moving over 1.5 m across 7,683 → 5,654, over 0.5 m 12,774 →
     10,964; kinks 5,260 → 3,104; narrow 2,484 → 1,636; sharp turns 4,581 → 4,343; cramped joins 2,257 → 323; lane km
     on the rails 65.9 → 60.9. The lanes file grows 2.47 → 4.65 MB brotli (the laid lines of the lanes' edges, 1.7 MB,
     and offsets a station). Doubled lanes 2,562 → 2,681: not yet looked into. The division's laying takes 138 s of its
     286 (a second fit for the pinned streets).
+  - *A turn's room and a car's turning circle* (the user, 2026-12-13: the junction's area too narrow for a smooth
+    turn). A small car's turning circle is about 10 m kerb to kerb, its middle's path at full lock about 4.5 m
+    (R_MIN); a turn is given room for R_TURN 6 m. Measured on the laid lanes: 14,694 turns under 5.5 m, half of them
+    under 3 m. An entering lane with no stop line moved back at most 3 m (IN_ROOM) for 9,261 of them; allowed 12, it
+    moves as far as its turn asks (269 left wanting more), and yet the radii did not change: a turn's tightest radius
+    is its shorter leg's, and 13,123 of the 14,694 go into or out of a service road whose edge is too short to give
+    it. Between streets 1,571 are under 5.5 m, 952 under 4.5 m: mostly junctions of several nodes (line 9 at -8668,
+    -1222: the short edge across the tram reservation keeps lanes of its own).
+  - *A way back round an island's end* (`u_turns`; the user, 2026-12-13, Smíchovské nádraží's bus terminus: the U-turn
+    should turn at the median kerb's end, where OSM's two ways meet some 19 m short of it). A way back over a kerb or
+    an island runs straight on until it clears them, half circles across the lanes' gap and runs back, through knots
+    (`k`): a single cubic reaching that far has a tip under 1 m. Judged on N_FIT points a median under a metre wide
+    went unseen: on 96, 45 of 148 ways back cross one, 10 run round its end (2 m on at the median, 19 at the
+    terminus); the rest find no clear way within 24 m.
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as

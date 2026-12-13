@@ -287,8 +287,11 @@ export function createCityOverlay(scene, ctx) {
             }
           }
           // (a path: the cubic curve from its lane's end to the next lane's, the build's two handles in dm from them
-          // and which end of each lane: `c` [x, y, x, y, ends] a path; without them, a file of before, the chord)
+          // and which end of each lane: `c` [x, y, x, y, ends] a path; without them, a file of before, the chord. A
+          // path with knots, `k` [path, x, y, ix, iy, ox, oy, ...] (cm, the handles into and out of each knot in dm):
+          // the cubic pieces from the lane's end through them, `c` the first piece's handle and the last's)
           for (const [list, color, what] of [[c.connectors, CONNECTOR, 'connector'], [c.joins, JOIN, 'join']]) {
+            const knots = new Map((list?.k || []).map((k) => [k[0], k.slice(1)]));
             for (let i = 0; i < (list?.a.length || 0); i++) {
               const A = ends[list.a[i]], B = ends[list.b[i]], h = list.c?.slice(5 * i, 5 * i + 5);
               if (!A || !B || !A[0] || !B[0] || !A[1] || !B[1]) continue;
@@ -299,16 +302,28 @@ export function createCityOverlay(scene, ctx) {
                 [, p0, p1] = best;
               }
               if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) <= 0.3) continue;
-              const c1 = h ? [p0[0] + h[0] / 10, p0[1] + h[1] / 10] : p0, c2 = h ? [p1[0] + h[2] / 10, p1[1] + h[3] / 10] : p1;
+              // (its pieces: [start, control, control, end]; one, or one between each two of its knots)
+              const pieces = [], kn = knots.get(i);
+              if (h && kn) {
+                let a = p0, ca = [p0[0] + h[0] / 10, p0[1] + h[1] / 10];
+                for (let j = 0; j < kn.length; j += 6) {
+                  const q = [kn[j] / 100, kn[j + 1] / 100];
+                  pieces.push([a, ca, [q[0] - kn[j + 2] / 10, q[1] - kn[j + 3] / 10], q]);
+                  a = q; ca = [q[0] + kn[j + 4] / 10, q[1] + kn[j + 5] / 10];
+                }
+                pieces.push([a, ca, [p1[0] + h[2] / 10, p1[1] + h[3] / 10], p1]);
+              } else pieces.push([p0, h ? [p0[0] + h[0] / 10, p0[1] + h[1] / 10] : p0, h ? [p1[0] + h[2] / 10, p1[1] + h[3] / 10] : p1, p1]);
               const N = h ? 8 : 1;
-              let last = p0;
-              for (let k = 1; k <= N; k++) {
-                const u = k / N, v = 1 - u;
-                const q = [v * v * v * p0[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * p1[0],
-                  v * v * v * p0[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * p1[1]];
-                // (a path's pieces all in its first point's tile; only its first counts as the path)
-                put(tiles.keyAt(p0[0], p0[1]), { seg: [...last, ...q], color, what: k === 1 ? what : 'piece' });
-                last = q;
+              let last = p0, first = true;
+              for (const [b0, c1, c2, b1] of pieces) {
+                for (let k = 1; k <= N; k++) {
+                  const u = k / N, v = 1 - u;
+                  const q = [v * v * v * b0[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * b1[0],
+                    v * v * v * b0[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * b1[1]];
+                  // (a path's pieces all in its first point's tile; only its first counts as the path)
+                  put(tiles.keyAt(p0[0], p0[1]), { seg: [...last, ...q], color, what: first ? what : 'piece' });
+                  last = q; first = false;
+                }
               }
             }
           }

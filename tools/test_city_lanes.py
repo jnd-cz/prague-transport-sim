@@ -363,7 +363,7 @@ class Tool(unittest.TestCase):
             o_in, o_out, n = T.give_room([(0, 1)], [(1, 0)], sh, L, {}, {}, R, joins_from=joins_from)
             return o_in.get((0, 1), 0.0), o_out.get((1, 0), 0.0)
         self.assertEqual(moved(50000, 0), (6.0, 6.0))      # (a join: no junction, both lanes give their share)
-        self.assertEqual(moved(50000, 1), (3.0, 9.0))      # (before a junction: IN_ROOM; the rest the next lane's)
+        self.assertEqual(moved(50000, 1), (6.0, 6.0))      # (before a junction with no stop line: as much)
         self.assertEqual(moved(8000, 0), (10.0, 2.0))      # (a short edge after: what it cannot give, the lane before)
         # (a street's bend at a join: a circle of R_BEND, not a turn's R_TURN)
         north = np.array([0.0, 1.0])
@@ -376,7 +376,7 @@ class Tool(unittest.TestCase):
         # edge (y -0.8) is on the rails and takes the track's place, a lane 3.5 m left (y 3.5) does not move
         import shapely
         P = {0: T.points([0, 0, 100000, 0])}
-        L = {"edge": [0, 0], "kind": [T.KINDS.index("drive")] * 2, "off": [80, -350]}
+        L = {"edge": [0, 0], "kind": [T.KINDS.index("drive")] * 2, "off": [80, -350], "w": [300, 300]}
         held = {}
 
         def frames(e, n):
@@ -389,6 +389,25 @@ class Tool(unittest.TestCase):
         s = (np.arange(10) + 0.5) * 10
         self.assertTrue(np.allclose(np.array(L["off"][0]) / 100, 1.0 - s / 400, atol=0.011), L["off"][0])
         self.assertEqual(L["off"][1], -350)
+        # (a bus lane whose middle the division put 1.4 m off the track still holds its axis: wholly on it)
+        L = {"edge": [0], "kind": [T.KINDS.index("bus")], "off": [-40], "w": [300]}
+        T.onto_rails(L, P, frames, (tl, shapely.STRtree(tl)))
+        self.assertTrue(np.allclose(np.array(L["off"][0]) / 100, 1.0 - s / 400, atol=0.011), L["off"][0])
+
+    def test_a_way_back_runs_round_the_island_s_end(self):
+        # a lane ending heading south at the origin, the next lane 8.75 m east heading north, 1 m further back: the way
+        # back run on 19 m past the further end turns on a half circle of half the gap, its tip no tighter
+        p0, t0 = np.array([0.0, 0.0]), np.array([0.0, -1.0])
+        p1, t1 = np.array([8.75, 1.0]), np.array([0.0, 1.0])
+        kn = T.u_turn(p0, t0, p1, t1, 19.0)
+        self.assertEqual(len(kn), 5)
+        q = T.knotted(kn, 200)
+        self.assertTrue(np.allclose(q[0], p0) and np.allclose(q[-1], p1))
+        self.assertAlmostEqual(-float(q[:, 1].min()), 19.0 + 8.75 / 2, delta=0.05)
+        cum = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))])
+        at = np.arange(0, cum[-1], 0.05)   # (the radius read on points evenly apart)
+        even = np.stack([np.interp(at, cum, q[:, 0]), np.interp(at, cum, q[:, 1])], axis=1)
+        self.assertGreater(1 / float(np.abs(T.curvature(even)).max()), 8.75 / 2 * 0.95)
 
     def test_a_car_drives_a_lane_s_corner_as_a_curve(self):
         p = np.array([[0.0, 0.0], [30.0, 0.0], [30.0, 30.0]])
