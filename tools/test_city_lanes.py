@@ -266,13 +266,16 @@ class Tool(unittest.TestCase):
 
     def test_the_lanes_a_crossing_crosses(self):
         p = np.array([[0.0, 0.0], [40.0, 0.0]])
-        R = {"edges": {"length": [40000]}, "crossings": [{"xy": [12000, 0], "road": [0, 12000], "foot": 3},
-                                                         {"xy": [35000, 500], "road": 0, "track": [1, 5]}, {"xy": [0, 0], "foot": 1}]}
+        # (a footway's crossing names its road edge and mm; a track's level crossing the road node, here node 1: edge
+        # 0's end b, 40 m along it)
+        R = {"edges": {"a": [0], "b": [1], "length": [40000]}, "crossings": [{"xy": [12000, 0], "road": [0, 12000], "foot": 3},
+                                                                           {"xy": [40000, 0], "road": 1, "track": [1, 5]}, {"xy": [0, 0], "foot": 1}]}
         L = {"edge": [0, 0], "off": [150, [400, None, None, None]]}   # the parking strip is there at the first station only
         got, st = T.crossed(R, L, {0: p}, None)
-        self.assertEqual(got, [[0, 0, 1200], [1, 0, 3500]])
+        self.assertEqual(got, [[0, 0, 1200], [1, 0, 4000]])
+        self.assertEqual(st["of them a track's level crossing at a road node"], 1)
         L["off"][1] = [None, 400, None, None]
-        self.assertEqual(T.crossed(R, L, {0: p}, None)[0], [[0, 0, 1200], [0, 1, 1200], [1, 0, 3500]])
+        self.assertEqual(T.crossed(R, L, {0: p}, None)[0], [[0, 0, 1200], [0, 1, 1200], [1, 0, 4000]])
 
     def test_the_lanes_measured_against_each_other_and_the_platforms(self):
         p0, p1 = np.array([[0.0, 0.0], [40.0, 0.0]]), np.array([[0.0, -1.0], [40.0, -1.0]])
@@ -413,10 +416,90 @@ class Tool(unittest.TestCase):
         R["edges"]["xy"] = [[int(v * 1000) for v in (P[e][0][0], P[e][0][1], P[e][1][0] - P[e][0][0], P[e][1][1] - P[e][0][1])] for e in range(4)]
         doc, numbers = T.build(C, R, {"heads": []}, {"junctions": []}, {"edges": {"xy": [[-50000, -500, 100000, 0]]}}, log=lambda *_: None)
         self.assertEqual((len(doc["lanes"]["edge"]), len(doc["connectors"]["a"]), doc["kinds"]), (8, 12, list(T.KINDS)))
+        self.assertRegex(doc["build"], "^[0-9a-f]{8}$")   # (its identity, which a tile names)
         self.assertEqual(numbers["lanes"]["edge directions by driving lanes at their far end"], {1: 8})
         self.assertTrue(doc["over"])   # (the track along the west-east street is crossed by the turns over it)
         # (the track lies 0.5 m south of the street's line: the lanes on that side, one of each edge, are on it)
         self.assertEqual(sorted({r[0] for r in doc["rails"]}), [0, 3])
+
+    def test_a_car_park_s_lanes_are_for_its_own_places_only(self):
+        R, P, C = self.cross()
+        R["edges"]["xy"] = [[int(v * 1000) for v in (P[e][0][0], P[e][0][1], P[e][1][0] - P[e][0][0], P[e][1][1] - P[e][0][1])] for e in range(4)]
+        doc, numbers = T.build(C, R, {"heads": []}, {"junctions": []}, {"edges": {"xy": [[-50000, -500, 100000, 0]]}}, log=lambda *_: None,
+                               local={0: "aisle"})
+        mine = [ln for ln, e in enumerate(doc["lanes"]["edge"]) if e == 0]
+        self.assertEqual(doc["local"], [[ln, "aisle"] for ln in mine])
+        self.assertEqual(numbers["lanes"]["driving lanes for their own places only, by why"], {"aisle": len(mine)})
+        # (the paths into and out of them stay)
+        self.assertTrue(set(mine) & set(doc["connectors"]["a"] + doc["connectors"]["b"]))
+
+
+class Fit(unittest.TestCase):
+    """Step 4 of #1188's plan: a path fitted in its junction, off the kerbs, islands and other lanes."""
+
+    class Surface:
+        """A street surface of road everywhere but where `hole` says (an island), every square read."""
+        cell = 10.0
+
+        class All:
+            def __contains__(self, k):
+                return True
+
+        def __init__(self, hole):
+            self.hole, self.sq = hole, self.All()
+
+        def at(self, x, y):
+            return np.where(self.hole(np.asarray(x), np.asarray(y)), 0, 1).astype(np.uint8)
+
+    def lanes(self, level=(0, 0)):
+        # an east-west street, lane 0 east at y = -1.75 and lane 1 west at y = 1.75, both 3.5 m wide (edges 0 and 1,
+        # both drawn west to east: a lane's points run along its edge, its direction says which way it is driven)
+        L = {"edge": [0, 1], "dir": [1, -1], "kind": [0, 0], "w": [350, 350]}
+        lines = {0: np.array([[-30.0, -1.75], [30.0, -1.75]]), 1: np.array([[-30.0, 1.75], [30.0, 1.75]])}
+        return L, T.strips(L, lines, list(level))
+
+    def test_a_path_on_an_oncoming_lane_or_an_island_is_on_a_fault(self):
+        L, st = self.lanes()
+        along = np.stack([np.linspace(-20, 20, 24), np.full(24, 1.75)], axis=1)   # (eastward, in lane 1's strip)
+        own = np.stack([np.linspace(-20, 20, 24), np.full(24, -1.75)], axis=1)
+        bad, names = T.faults([along, own], [(0, 0), (0, 0)], L, st)
+        self.assertEqual((bad[1], names[1]), (0, set()))
+        self.assertGreater(bad[0], 15)
+        self.assertEqual(names[0], {"an oncoming lane"})
+        # (on another level the lane is none: a bridge over the path)
+        _, st_up = self.lanes(level=(0, 1))
+        self.assertEqual(T.faults([along], [(0, 0)], L, st_up)[1][0], set())
+        surf = self.Surface(lambda x, y: np.hypot(x, y + 1.75) < 1.0)
+        bad, names = T.faults([own], [(0, 0)], L, (st[0][:0], st[1][:0], st[2][:0], st[3][:0], st[4], st[5]), surf)
+        self.assertEqual(names[0], {"an island or green"})
+
+    def test_a_curve_over_an_island_takes_other_handles(self):
+        p0, t0, p1, t1 = np.zeros(2), np.array([1.0, 0.0]), np.array([10.0, 10.0]), np.array([0.0, 1.0])
+        k0, k1, kind = T.curve(p0, t0, p1, t1)
+        q = T.bezier(p0, t0, p1, t1, k0, k1, T.N_FIT)
+        mid = q[T.N_FIT // 2]
+        surf = self.Surface(lambda x, y: np.hypot(x - mid[0], y - mid[1]) < 1.0)
+        L = {"edge": [], "dir": [], "kind": [], "w": []}
+        st = T.strips(L, {})
+        lines = [T.bezier(p0, t0, p1, t1, k0, k1)]
+        scaled, first, kept = T.fit([(0, p0, t0, p1, t1, k0, k1, kind)], lines, [(0, 1)], L, st, surf)
+        self.assertEqual((first[0], kept.get(0)), ({"an island or green"}, None))
+        self.assertIn(0, scaled)
+        s0, s1 = scaled[0]
+        got = T.bezier(p0, t0, p1, t1, k0 * s0, k1 * s1, T.N_FIT)
+        self.assertGreater(np.hypot(got[:, 0] - mid[0], got[:, 1] - mid[1]).min(), 1.0 - 1e-9)
+        k = T.curvature(got)
+        self.assertLessEqual(np.abs(k).max(), max(np.abs(T.curvature(q)).max(), 1 / T.R_MIN) + 1e-9)
+        self.assertFalse((k > 0.005).any() and (k < -0.005).any())   # (it turns one way)
+
+    def test_opposite_left_turns_passing_in_front_of_each_other_are_counted(self):
+        # from the south heading north, left to the west; from the north heading south, left to the east
+        a = (0, np.array([2.0, -10]), np.array([0.0, 1]), np.array([-10.0, 2]), np.array([-1.0, 0]))
+        b = (1, np.array([-2.0, 10]), np.array([0.0, -1]), np.array([10.0, -2]), np.array([1.0, 0]))
+        tight = [T.bezier(p0, t0, p1, t1, 3.0, 3.0) for _, p0, t0, p1, t1 in (a, b)]   # (both inside the middle)
+        self.assertEqual(T.opposite_lefts([a, b], tight), 1)
+        wide = [T.bezier(p0, t0, p1, t1, 11.0, 11.0) for _, p0, t0, p1, t1 in (a, b)]  # (each round the far side)
+        self.assertEqual(T.opposite_lefts([a, b], wide), 0)
 
 
 if __name__ == "__main__":

@@ -3401,6 +3401,23 @@ Review these when realism matters; most move into the build in M2.
     itself still has lanes of the rules' width about OSM's line (about 1 m off the paint there).
   - *The curves*, of 107,379 paths: 66,147 arcs, 32,427 shifts, 6,980 with no room (8,150 before the forks' rules),
     836 from or to a lane left with no length, 148 ways back; 6,663 over 40 m (12,233 by the nodes' own mouths).
+  - *A path fitted in its junction* (step 4 of the plan; `city_lanes.fit`, measured 2026-12-13 on main's batch
+    0e9adf6d). Judged only where both its ends lie on the survey's road: 29,482 of 107,343 paths (the others are
+    outside the survey or start from a lane the division put on a kerb, and are left). Of these, 5,936 had a point
+    over a sidewalk (2,407), an island or green (2,585), another lane's strip (oncoming 807, beside 860, across
+    663), parking (172) or a cycle lane (22); a track's body (72) is none, since a path crosses the rails. Tried
+    with each handle 0.35 to 2.8 times as long, never sharper than 4.5 m nor turning both ways, 3,066 are left:
+    sidewalk 783, island 944, oncoming 581, beside 676, across 601, parking 125. A lane on another level (the
+    roads file's `level`) is none: 200 paths under a bridge's lanes were counted before. What is left is mostly
+    the lanes' own: a stub in a junction's middle with a knot of paths round it (the bridgehead at 1273, 977), a
+    car park's aisle whose paths cross its rows' islands (3221, -3832), a lane the division laid on the kerb.
+  - *Straight on is not straight across* (counted, not judged): 12,803 ways straight on move over 0.5 m across
+    their two lanes' mean heading, 7,703 over 1.5 m; on the photo mostly a street's own shift (a split carriageway
+    joining at -3027, 143) or a lane count that differs either side (-5932, 740), the division's, not the path's.
+  - *A car park's lanes are for its own places* (step 5): OSM's service=parking_aisle (4,586 lanes), driveway
+    (3,569), drive-through, fuel and yard, and 2,139 lanes of plain service roads inside an amenity=parking area
+    are `local`. An aisle has one lane a way everywhere already, so no lane on a car park's stalls is a driving
+    lane by count; where it lies over them is the division's place (#556's review set).
 - **Cars on the city's lanes** (`src/traffic.js` `_loadCityLanes`, `_cityLights`, #1190; the record's §8 step 4;
   measured 2026-12-13 on the lanes built with `--areas` on the batch's data 0e9adf6d):
   - *A lane is drawn as the build draws it* (`laneSpan`, the JS of `city_lanes.lane_span`): its edge's points between
