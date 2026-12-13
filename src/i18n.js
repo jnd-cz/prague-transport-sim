@@ -100,7 +100,7 @@ const DICT = {
     'pr.title': 'How the game runs here: a report to the authors', 'pr.what': 'This goes when you press Send: the numbers below and your note.',
     'pr.also': "With them the game's version and address, the browser, the screen and the {n} errors met on this page. No name or account.",
     'pr.measured': 'Measured', 'pr.seconds': '{s} s of driving, {n} frames', 'pr.slow': 'Frames slower than 20 / 33 / 50 ms',
-    'pr.parts': "Where a frame's time went", 'pr.hitches': 'Hitches (frames over 50 ms)', 'pr.hitchesAre': '{n}, the longest {ms} ms',
+    'pr.parts': "Where a frame's time went", 'pr.hitches': 'Hitches (frames of 50 ms or more)', 'pr.hitchesAre': '{n}, the longest {ms} ms',
     'pr.browser': 'Browser', 'pr.note': 'Where did it stutter, freeze or lag, and what were you doing? (optional)',
     'pr.none': 'Nothing measured yet: drive {s} s or more, then report.',
     // feedback (src/report.js, #350)
@@ -395,7 +395,7 @@ const DICT = {
     'pr.title': 'Jak tu hra běží: hlášení autorům', 'pr.what': 'Po stisku Odeslat odejdou čísla níže a vaše poznámka.',
     'pr.also': 'S nimi verze a adresa hry, prohlížeč, obrazovka a {n} chyb zachycených na této stránce. Žádné jméno ani účet.',
     'pr.measured': 'Změřeno', 'pr.seconds': '{s} s jízdy, {n} snímků', 'pr.slow': 'Snímků pomalejších než 20 / 33 / 50 ms',
-    'pr.parts': 'Kam šel čas snímku', 'pr.hitches': 'Zaškobrtnutí (snímky přes 50 ms)', 'pr.hitchesAre': '{n}, nejdelší {ms} ms',
+    'pr.parts': 'Kam šel čas snímku', 'pr.hitches': 'Zaškobrtnutí (snímky od 50 ms)', 'pr.hitchesAre': '{n}, nejdelší {ms} ms',
     'pr.browser': 'Prohlížeč', 'pr.note': 'Kde se hra zasekla, škubala nebo zpomalila a co jste zrovna dělali? (nepovinné)',
     'pr.none': 'Zatím nic nezměřeno: jeďte aspoň {s} s, pak nahlaste.',
     // zpětná vazba (src/report.js, #350)

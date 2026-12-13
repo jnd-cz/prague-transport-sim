@@ -105,6 +105,7 @@ import { SkipButton, waitFor, goesOn, mmss, FAST, BUDGET } from './skipWait.js';
 import { PerfLog, machine, frameParts as P } from './perf.js';
 import { CityPerfTest, PerfOverlay, offerPerf } from './perfTest.js';
 import { PerfReport } from './perfReport.js';
+import { PerfStrip } from './perfStrip.js';
 import { GFX, setting } from './gfx.js';
 
 const STEP = 1 / 60;  // s: the simulation's step
@@ -236,6 +237,11 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const perfLog = new PerfLog();
   window.perfLog = perfLog;
   tiles.onFail = () => perfLog.tileFailed(); // (a ground tile that failed to decode, asked again later: #711)
+  // (a hitch's record, #1225 step 2: the renderer's counts, the tram's place and tile, the tiles and objects made)
+  perfLog.watch(renderer, () => { if (!cur) return null; const [x, y] = cur.ride.at(cur.ride.s); return { x, y, tile: tiles.keyAt(x, y) }; });
+  tiles.onMade = (kind, key, ms) => P.event(kind, key, ms);
+  if (objects) objects.onMade = (key, ms, n) => P.event('objects', key, ms, n);
+  const perfStrip = new PerfStrip(); // (the last minute's frames on the F8 overlay)
   addFacts(() => ({ machine: machine(renderer), load: window.loadTimes || null, perf: perfLog.summary() }));
   const perfOverlay = new PerfOverlay(renderer, renderer.domElement, () => setting('scale'));
   // the player's report of how the ride runs (src/perfReport.js): the pause panel's and the menu's button, a run's end
@@ -250,7 +256,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
       if (!S.days.has(k)) S.days.set(k, readDay(load, graph, k || null).catch((e) => { S.days.delete(k); throw e; }));
       return S.days.get(k);
     },
-    perfLog, perfOverlay, perfReport, perfTest: null, rescale: null }; // (rescale: a change of the drawing's size at the next frame's start)
+    perfLog, perfOverlay, perfReport, perfStrip, perfTest: null, rescale: null }; // (rescale: a change of the drawing's size at the next frame's start)
   // the menu's performance test (src/perfTest.js CityPerfTest): the city's reference run
   S.perfTest = new CityPerfTest({ data: { line: 'city' }, params: null, renderer, canvas: renderer.domElement, perfLog, hud,
     get game() { return cur?.game ?? null; }, get tram() { return cur?.tram ?? null; }, set rescale(f) { S.rescale = f; },
@@ -898,6 +904,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (S.rescale) { const turn = S.rescale; S.rescale = null; turn(); } // (the performance test's size, before the draw)
     if (S.perfOverlay.on) S.perfOverlay.update(now);
     S.perfReport.sync(); // (its buttons once the log holds enough)
+    S.perfStrip.update(now, overlay.on, S.perfLog);
     const dt = Math.min(0.1, (now - then) / 1000);
     then = now;
     // (the menu over the ride: the desk, the cab's frame, the mirror and the touch buttons hidden, the world behind)

@@ -31,6 +31,7 @@ import { Reporter, canvasShot, place, noteError, failNote, addFacts } from './re
 import { PerfLog, machine, frameParts as P } from './perf.js';
 import { PerfTest, PerfOverlay, offerPerf, REF_LINE } from './perfTest.js';
 import { PerfReport } from './perfReport.js';
+import { PerfStrip } from './perfStrip.js';
 import { GFX, setting, setSetting } from './gfx.js';
 import { AutoScale } from './autoscale.js';
 import { TouchControls } from './touch.js';
@@ -147,6 +148,7 @@ if (far && data.route?.graph && far.graph !== data.route.graph) {
 }
 const groundTiles = new GroundTiles(groundFile, groundStyles(groundFile.layout), params.has('bot') || params.has('keepgeo'), far);
 window.groundTiles = groundTiles; // (what is held: tools/bench/tiles.js)
+groundTiles.onMade = (kind, key, ms) => P.event(kind, key, ms); // (the frame log's events: a hitch names them, #1225)
 let previewS = null; // (the route position the menu shows: the ground's window holds the route ahead of it, #711)
 // (the menu's window: its points, tools/test_loading.py)
 window.menuWindow = () => (previewS === null ? null : windowPoints(previewSpot(route, previewS), route, previewS));
@@ -279,6 +281,7 @@ async function buildCity() {
   if (tileObjects) {
     const layers = ['buildings', 'trees', ...['zebras', 'decks'].filter((l) => fromTiles.has(l)), ...(placed ? ['features', 'tracks'] : [])];
     objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers, lookup: groundTiles.lookup, rails: false, near: world.userData.near });
+    objects.onMade = (key, ms, n) => P.event('objects', key, ms, n); // (the frame log's events, #1225)
     const setWeather = world.userData.setWeather;
     world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };
   }
@@ -641,6 +644,9 @@ function showResults() {
 const perfLog = new PerfLog();
 window.perfLog = perfLog;
 groundTiles.onFail = () => perfLog.tileFailed(); // (a ground tile that failed to decode, asked again later: #711)
+// (a hitch's record, #1225 step 2: the renderer's counts and the tram's place and tile)
+perfLog.watch(renderer, () => { if (!game) return null; const p = route.at(tram.s); return { x: p.x, y: p.y, tile: groundTiles.keyAt(p.x, p.y) }; });
+const perfStrip = new PerfStrip(); // (the last minute's frames on the F8 overlay)
 addFacts(() => ({ machine: machine(renderer), load: window.loadTimes || null, perf: perfLog.summary() }));
 // the performance test (the menu, src/perfTest.js)
 const perfTest = new PerfTest({
@@ -930,6 +936,7 @@ function frame(now) {
   if (perfTest.test) perfTest.step(now);
   if (perfOverlay.on) perfOverlay.update(now);
   perfReport.sync(); // (its buttons once the log holds enough)
+  perfStrip.update(now, debugOverlay.on, perfLog);
   // Present the cached picture even on idle redraws; only active driving refreshes its texture.
   if (draw && mirrorShown()) {
     const from = performance.now();
