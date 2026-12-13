@@ -3205,6 +3205,12 @@ Review these when realism matters; most move into the build in M2.
     lane fits beside the axis ± 1.75 m at 2.5 m) 59 km, shared (a lane on the rails) 52 km. A strip of road cells
     narrower than a lane along a track is a road on the bed (a busway on the rails): the tram's space is the road and
     its lane lies on the rails, 3 m (503 stations; before, a lane of 1.4 to 1.6 m beside them).
+  - **A narrow lane beside the rails** (BESIDE_MIN 2.0 m; the maintainer, 2026-12-13: Zborovská has two narrow car
+    lanes beside the tracks in the middle, where the division put them on the rails for the last 50 m before the
+    junction, 2.1 to 2.25 m left beside the ± 1.75 m space). One lane fits beside the tram's space from 2.0 m: the
+    space holds the tram's own clearance and a car is 1.8 m wide. Measured 2026-12-13 on main's batch 0e9adf6d: 360
+    stations on 159 edges moved off the rails, most of them a single station at a junction's mouth; shared 53.7 km to
+    50.2, lanes on the rails 69.9 km to 64.7, stations with a lane under 2.5 m 2,711 to 3,147.
   - **Parking strips, 537 km:** TSK's sections and reserved stalls 415 km, the survey's parking areas 81 km, OSM's
     parking areas 18 km and tags 23 km. A row of TSK's stalls between two of OSM's lines is shared by both. **No
     source states how the cars stand**: TSK's layers carry the stall count, the tariff and the zone, not the
