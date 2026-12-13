@@ -14,8 +14,9 @@ const $ = (id) => document.getElementById(id);
 // Every drawn frame of a shift goes into the frame-time log (src/perf.js); a note carries its summary, the
 // machine and the load times, and a shift's end offers to send the summary: once, always (kept in this
 // browser) or not now. Nothing is sent without a click or that "always". The menu's Data tab sets it to ask, always
-// or never (src/menu.js, #896). el: the results card's place for the offer
-export function offerPerf(el, perfLog, line) {
+// or never (src/menu.js, #896). el: the results card's place for the offer; `report` (src/perfReport.js): its Send
+// opens the report, the numbers shown with a note of the player's (#1225), instead of sending them at once
+export function offerPerf(el, perfLog, line, report = null) {
   const sum = perfLog.summary();
   if (!sum || sum.seconds < 30) return;
   let pref = null;
@@ -24,8 +25,9 @@ export function offerPerf(el, perfLog, line) {
   const send = async () => { el.textContent = (await sendNote({ kind: 'perf', line })) ? t('res.perfSent') : t('fb.errorFailed'); };
   if (pref === 'always') { send(); return; }
   el.innerHTML = `<div>${t('res.perfAsk')}</div><button id="perfSend">${t('res.perfSend')}</button> <button id="perfAlways">${t('res.perfAlways')}</button>`;
-  $('perfSend').onclick = send;
-  $('perfAlways').onclick = () => { try { localStorage.setItem(PERF_KEY, 'always'); } catch { /* (no storage) */ } send(); };
+  // (el may not be in the page yet: the city's end screen adds it after, src/runEnd.js)
+  el.querySelector('#perfSend').onclick = report ? () => report.open() : send;
+  el.querySelector('#perfAlways').onclick = () => { try { localStorage.setItem(PERF_KEY, 'always'); } catch { /* (no storage) */ } send(); };
 }
 
 // The performance test (the menu): a minute of the autopilot on a fixed stretch, so runs on different machines

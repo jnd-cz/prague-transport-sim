@@ -290,8 +290,9 @@ their route is not built yet. The other tabs hold the settings, kept on this dev
 
 - **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, obstacles, the weather and the
   outdoor temperature.
-- **Graphics:** render resolution, antialiasing, the performance overlay, the Performance test (in a line game) and the
-  Reference test.
+- **Graphics:** render resolution, antialiasing, the performance overlay, the Performance test (in a line game that
+  line's, in the city a run of line 17 from Palackého náměstí), the Reference test and, during a ride, a report of how
+  it runs.
 - **Audio:** the volume and mute (also `M`), the stop announcements.
 - **Vehicles and add-ons:** the tram model, fleet number, livery, sounds and set; the packages.
 - **Controls:** Simple or Advanced, every key, the gamepad drawn with what each button does, the touch buttons.
@@ -424,7 +425,10 @@ helps most is how driving and the traffic feel to you.
 - **Smoothness:** a performance test in the menu drives a fixed stretch of a line by autopilot for a minute and
   shows how the game keeps up; you can send the result. Please run the Reference test at least once: always
   line 17 with the detailed model, so machines compare; the Performance test measures the line you have
-  loaded. After a shift the game asks whether to send its performance summary.
+  loaded, in the city always the same run of line 17 through the centre. After a shift the game asks whether to send
+  its performance summary. When the game stutters or freezes during a ride, pause it (`Esc`) and press Performance
+  report (or in the menu, Graphics): you see what goes and can add where and while doing what it happened; nothing
+  goes without your Send.
 - **Leave for now:** the ground and kerbs, buildings and street furniture (they come with the next layers of the
   world), the simplified cars and pedestrians, the synthesised sound, power in steps instead of current through
   the accelerator, driving in one direction only and the missing depots.
