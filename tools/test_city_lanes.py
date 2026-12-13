@@ -266,13 +266,16 @@ class Tool(unittest.TestCase):
 
     def test_the_lanes_a_crossing_crosses(self):
         p = np.array([[0.0, 0.0], [40.0, 0.0]])
-        R = {"edges": {"length": [40000]}, "crossings": [{"xy": [12000, 0], "road": [0, 12000], "foot": 3},
-                                                         {"xy": [35000, 500], "road": 0, "track": [1, 5]}, {"xy": [0, 0], "foot": 1}]}
+        # (a footway's crossing names its road edge and mm; a track's level crossing the road node, here node 1: edge
+        # 0's end b, 40 m along it)
+        R = {"edges": {"a": [0], "b": [1], "length": [40000]}, "crossings": [{"xy": [12000, 0], "road": [0, 12000], "foot": 3},
+                                                                           {"xy": [40000, 0], "road": 1, "track": [1, 5]}, {"xy": [0, 0], "foot": 1}]}
         L = {"edge": [0, 0], "off": [150, [400, None, None, None]]}   # the parking strip is there at the first station only
         got, st = T.crossed(R, L, {0: p}, None)
-        self.assertEqual(got, [[0, 0, 1200], [1, 0, 3500]])
+        self.assertEqual(got, [[0, 0, 1200], [1, 0, 4000]])
+        self.assertEqual(st["of them a track's level crossing at a road node"], 1)
         L["off"][1] = [None, 400, None, None]
-        self.assertEqual(T.crossed(R, L, {0: p}, None)[0], [[0, 0, 1200], [0, 1, 1200], [1, 0, 3500]])
+        self.assertEqual(T.crossed(R, L, {0: p}, None)[0], [[0, 0, 1200], [0, 1, 1200], [1, 0, 4000]])
 
     def test_the_lanes_measured_against_each_other_and_the_platforms(self):
         p0, p1 = np.array([[0.0, 0.0], [40.0, 0.0]]), np.array([[0.0, -1.0], [40.0, -1.0]])
