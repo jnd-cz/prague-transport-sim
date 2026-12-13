@@ -697,6 +697,15 @@ come from it; `tools/feedback.py --perf` shows each):
   limit 0.2 ms): 0.017 ms here, 0.14 ms with Chromium slowing the page's processor 4 times (`tools/test_perf.py`).
   The line test's minute here: main 3.8 ms, mirror 3.4 (in the frames it draws), landmarks 0.24; 137 programs linked
   on the page in 38 ms of calls, the city's 72 in 11 ms.
+- **A recording** (`trace`, #1225 step 7; `src/perf.js` Trace): the pause panel's and the menu's Record 30 s
+  (`src/perfReport.js`, both pages, while a ride or shift is under way) goes back to the ride, records 30 s of
+  driving frames whole and opens the report's dialog with it: a row a frame (its time, interval, own time, route
+  position, game time stepped and each named part, a column each), the events between the frames and the log's
+  hitches within it; at most 6,000 rows, so a note stays under its 2 MB. Nothing goes without the player's Send.
+  `tools/feedback.py --trace ID` prints a note's: the intervals, each part's mean and longest, and the ten longest
+  intervals, each with the frame before it and the events between. With `?trace` in the address each named part is
+  a user-timing measure and each event a mark, which a browser's performance recording (DevTools) shows on its
+  timeline.
 - **A draw waited for** (`drawWaitMs`, a test's 3 s after its minute): each frame reads a pixel back, which
   returns once the GPU has drawn the frame; the time from the draw's first call to that. It holds the draws'
   calls, so it is the upper bound of the GPU's time, and follows it: in Chromium here the timer's 2.2, 5.5 and
