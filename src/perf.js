@@ -63,13 +63,145 @@ export class FrameParts {
 export const frameParts = new FrameParts();
 
 const RING = 4096;          // the latest frames' times and intervals kept (the F8 strip's minute, src/perfStrip.js)
+const FETCH_BINS = 2001;   // 1 ms bins of a tile file's fetch, the last one 2 s and over
+const RECENT = 300;        // the latest long tasks and long animation frames kept, for the hitches they fall in
+const GC_MB = 1;           // a heap drop between two frames of this much or more is a garbage collection's mark
+
+// What happens outside the page's own frames (#1225 step 3), from the browser's own records where it keeps them
+// (Chromium; elsewhere none, and the summary says so): its long tasks (PerformanceObserver 'longtask': a task of 50 ms
+// or more, in a frame or between two) and its long animation frames ('long-animation-frame': a frame of 50 ms or more
+// from its first task to its paint, with the time its rendering took and the scripts it ran: our frame's callback, a
+// fetch's answer, a worker's message), and each of the tiles' files fetched (resource timing: its time, its size over
+// the wire, whether the cache answered). One a page, started by its log (PerfLog.watch); each log counts from its reset
+// (snap, since) and a hitch's record names what overlaps its interval (during).
+export class Outside {
+  constructor() {
+    this.started = false;
+    this.types = []; // (the entry types watched: [] where the browser has none of them)
+    this.lt = { n: 0, ms: 0, max: 0 };
+    this.lf = { n: 0, ms: 0, block: 0, render: 0, max: 0 };
+    this.scripts = new Map(); // a long frame's script, by what called it -> { n, ms }
+    this.res = { n: 0, cached: 0, bytes: 0, ms: 0, max: 0, ground: 0, objects: 0, hist: new Uint32Array(FETCH_BINS) };
+    this.recent = []; // [start, end, 'task' | 'frame', blocking, render, scripts] of the latest RECENT
+    this.live = new Set(); // (each log's longest since its snap: a maximum does not subtract)
+  }
+
+  start() {
+    if (this.started || typeof PerformanceObserver === 'undefined') return;
+    this.started = true;
+    const have = PerformanceObserver.supportedEntryTypes || [];
+    const watch = (type, fn) => {
+      if (!have.includes(type)) return;
+      try { new PerformanceObserver((list) => { for (const e of list.getEntries()) fn(e); }).observe({ type }); this.types.push(type); } catch { /* (not here) */ }
+    };
+    watch('longtask', (e) => this.task(e));
+    watch('long-animation-frame', (e) => this.frame(e));
+    watch('resource', (e) => this.fetched(e));
+  }
+
+  _keep(rec) { if (this.recent.length >= RECENT) this.recent.shift(); this.recent.push(rec); }
+  // a long task's entry
+  task(e) {
+    const L = this.lt;
+    L.n++; L.ms += e.duration; if (e.duration > L.max) L.max = e.duration;
+    for (const m of this.live) if (e.duration > m.lt) m.lt = e.duration;
+    this._keep([e.startTime, e.startTime + e.duration, 'task']);
+  }
+  // a long animation frame's entry: its rendering's time from renderStart to its end; its scripts by what called them
+  frame(e) {
+    const L = this.lf, end = e.startTime + e.duration, render = e.renderStart > 0 ? end - e.renderStart : 0;
+    L.n++; L.ms += e.duration; L.block += e.blockingDuration || 0; L.render += render; if (e.duration > L.max) L.max = e.duration;
+    for (const m of this.live) if (e.duration > m.lf) m.lf = e.duration;
+    const scripts = [];
+    for (const s of e.scripts || []) {
+      const file = (s.sourceURL || '').split('/').pop().split('?')[0];
+      const name = `${s.invoker || s.invokerType}${s.sourceFunctionName ? ` ${s.sourceFunctionName}` : ''}${file ? ` (${file})` : ''}`.slice(0, 120);
+      const c = this.scripts.get(name) || { n: 0, ms: 0 };
+      c.n++; c.ms += s.duration;
+      this.scripts.set(name, c);
+      scripts.push([name, s.duration]);
+    }
+    this._keep([e.startTime, end, 'frame', e.blockingDuration || 0, render, scripts]);
+  }
+  // a resource's entry: a tile's ground or objects file (src/groundFile.js, src/tileObjects.js), the cache's where it
+  // came with nothing over the wire
+  fetched(e) {
+    const m = /\/data\/tiles\/[^?]*\.(ground|objects)\.bin/.exec(e.name);
+    if (!m) return;
+    const R = this.res;
+    R.n++; R[m[1]]++;
+    if (e.transferSize === 0 && e.decodedBodySize > 0) R.cached++;
+    R.bytes += e.transferSize || 0; R.ms += e.duration; if (e.duration > R.max) R.max = e.duration;
+    for (const x of this.live) if (e.duration > x.res) x.res = e.duration;
+    R.hist[Math.min(FETCH_BINS - 1, Math.round(e.duration))]++;
+  }
+
+  // the counts now, for a log's start, and its longest from here on (`max`); `prev`: the snap it replaces, whose longest
+  // is no longer kept
+  snap(prev = null) {
+    if (prev) this.live.delete(prev.max);
+    const max = { lt: 0, lf: 0, res: 0 };
+    this.live.add(max);
+    return { lt: { ...this.lt }, lf: { ...this.lf }, scripts: new Map([...this.scripts].map(([k, v]) => [k, { ...v }])),
+      res: { ...this.res, hist: this.res.hist.slice() }, max };
+  }
+
+  // what came since a snap(): { longTasks, longFrames (with the scripts that took the most), tileFetch }, each null
+  // where the browser keeps no such records
+  since(s0) {
+    const r = (x) => Math.round(x * 10) / 10, out = {};
+    if (this.types.includes('longtask')) out.longTasks = { n: this.lt.n - s0.lt.n, ms: Math.round(this.lt.ms - s0.lt.ms), max: r(s0.max.lt) };
+    if (this.types.includes('long-animation-frame')) {
+      const L = this.lf, n = L.n - s0.lf.n, top = [];
+      for (const [k, v] of this.scripts) {
+        const ms = v.ms - (s0.scripts.get(k)?.ms || 0);
+        if (ms >= 1) top.push([k, ms, v.n - (s0.scripts.get(k)?.n || 0)]);
+      }
+      top.sort((a, b) => b[1] - a[1]);
+      out.longFrames = { n, ms: Math.round(L.ms - s0.lf.ms), blocking: Math.round(L.block - s0.lf.block), render: Math.round(L.render - s0.lf.render),
+        max: r(s0.max.lf), scripts: Object.fromEntries(top.slice(0, 6).map(([k, ms, c]) => [k, { ms: Math.round(ms), n: c }])) };
+    }
+    if (this.types.includes('resource')) {
+      const R = this.res, P = s0.res, n = R.n - P.n;
+      let need = 0.9 * n, acc = 0, p90 = 0;
+      for (let i = 0; i < FETCH_BINS && n; i++) if ((acc += R.hist[i] - P.hist[i]) >= need) { p90 = i; break; }
+      out.tileFetch = { n, ground: R.ground - P.ground, objects: R.objects - P.objects, cached: R.cached - P.cached,
+        mb: Math.round((R.bytes - P.bytes) / 1e5) / 10, ms: n ? Math.round((R.ms - P.ms) / n) : 0, p90, max: Math.round(s0.max.res) };
+    }
+    return out;
+  }
+
+  // the long tasks and long frames overlapping t0 to t1 (ms, the page's clock): { longTask (ms), longFrame { ms,
+  // blocking, render, scripts: { name: ms } } } of what there is
+  during(t0, t1) {
+    let task = 0, frame = null;
+    for (const [a, b, kind, block, render, scripts] of this.recent) {
+      if (b < t0 || a > t1) continue;
+      if (kind === 'task') task += b - a;
+      else {
+        frame ??= { ms: 0, blocking: 0, render: 0, scripts: {} };
+        frame.ms += b - a; frame.blocking += block; frame.render += render;
+        for (const [k, ms] of scripts) frame.scripts[k] = (frame.scripts[k] || 0) + ms;
+      }
+    }
+    const r = (x) => Math.round(x * 10) / 10, out = {};
+    if (task) out.longTask = r(task);
+    if (frame) {
+      const top = Object.entries(frame.scripts).sort((a, b) => b[1] - a[1]).slice(0, 4);
+      out.longFrame = { ms: r(frame.ms), blocking: r(frame.blocking), render: r(frame.render), scripts: Object.fromEntries(top.map(([k, v]) => [k, r(v)])) };
+    }
+    return out;
+  }
+}
+export const outside = new Outside();
 
 export class PerfLog {
   constructor() { this.info = null; this.where = null; this.reset(); }
 
   // (#1225 step 2) the renderer whose counts a hitch's record compares (its programs, geometries and textures), and
-  // where(): the tram's place now, { x, y, tile }, read for a hitch's record
-  watch(renderer, where = null) { this.info = renderer.info; this.where = where; }
+  // where(): the tram's place now, { x, y, tile }, read for a hitch's record; (step 3) the browser's records of what
+  // happens outside the frames watched from here (the page's log calls it; a test's own logs read them too)
+  watch(renderer, where = null) { this.info = renderer.info; this.where = where; outside.start(); this.o0 = outside.snap(this.o0); }
 
   // a new shift (or test): what it ran with
   reset(meta = {}) {
@@ -95,6 +227,12 @@ export class PerfLog {
     this.gp = this.gg = this.gt = -1;
     // (the latest RING frames: their times and intervals, ms; `ri` the next slot)
     this.ringT = new Float64Array(RING); this.ringD = new Float32Array(RING); this.ri = 0;
+    // (#1225 step 3) the interval outside the page's own frame: the interval less the frame before it's own time (1 ms
+    // bins); the heap at the last frame and its drops of GC_MB or more (`moved`: the frames it read otherwise than the
+    // last, 0 where the browser rounds it); the browser's records from here
+    this.out = { n: 0, sum: 0, hist: new Uint32Array(BINS) };
+    this.heap = { at: null, moved: 0, n: 0, mb: 0, drop: 0 };
+    this.o0 = outside.snap(this.o0);
   }
 
   // one drawn frame while driving: now (ms), the tram's route position, the renderer's counts, the game time it
@@ -107,6 +245,11 @@ export class PerfLog {
     this.n++; this.sum += dt;
     this.t0 ??= now;
     this.ringT[this.ri] = now; this.ringD[this.ri] = dt; this.ri = (this.ri + 1) % RING;
+    if (this.prev.own !== null) {
+      const o = Math.max(0, dt - this.prev.own);
+      this.out.n++; this.out.sum += o; this.out.hist[Math.min(BINS - 1, Math.round(o))]++;
+    }
+    this._heap();
     if (this.n === 30 || (this.n & 63) === 0) this.med = this.pct(0.5);
     if (dt >= this.hitchMs) this._hitch(now, dt);
     this.lastS = Number.isFinite(s) ? s : null; this.lastSim = sim;
@@ -167,6 +310,21 @@ export class PerfLog {
     return out;
   }
 
+  // the heap read once a counted frame (Chromium's performance.memory: rounded and still unless the browser was started
+  // with --enable-precise-memory-info): a drop of GC_MB or more since the last frame is a collection's mark, `drop` (MB)
+  // the last frame's, for its hitch
+  _heap() {
+    const m = performance.memory, H = this.heap;
+    if (!m) return;
+    const h = m.usedJSHeapSize;
+    H.drop = 0;
+    if (H.at !== null && h !== H.at) {
+      H.moved++;
+      if (h <= H.at - GC_MB * 1e6) { H.n++; H.drop = (H.at - h) / 1e6; H.mb += H.drop; }
+    }
+    H.at = h;
+  }
+
   // what the renderer made since the last counted frame's end: { programs, geometries, textures } (those that changed;
   // a count down is the dropped ones), or null
   _made() {
@@ -194,7 +352,8 @@ export class PerfLog {
     try { at = this.where?.() ?? null; } catch { /* (the page between rides) */ }
     const known = p.own !== null, parts = {};
     if (known) for (const [k, v] of [...p.parts].filter((e) => e[1] >= HITCH_PART).sort((a, b) => b[1] - a[1])) parts[k] = r1(v);
-    const rec = { t: Math.round(now - this.t0), ms: r1(dt), med: this.med, own: known ? r1(p.own) : null,
+    const rec = { t: Math.round(now - this.t0), ms: r1(dt), med: this.med, own: known ? r1(p.own) : null, ...(known ? { outside: r1(Math.max(0, dt - p.own)) } : {}),
+      ...(this.heap.drop ? { gc: r1(this.heap.drop) } : {}),
       ...(known && p.s !== null ? { s: Math.round(p.s) } : {}), ...(at ? { at: [Math.round(at.x), Math.round(at.y)], tile: at.tile ?? null } : {}),
       ...(known && p.sim !== null ? { stepped: Math.round(p.sim * 1000) } : {}), parts,
       ...(known && p.made ? { made: p.made } : {}), events: this.fp ? this.fp.between(known ? p.began : now - dt, now) : [] };
@@ -208,10 +367,11 @@ export class PerfLog {
     }
   }
 
-  // the hitches as a summary carries them: { n, longest (ms), over (ms over the median in all), last, worst }
+  // the hitches as a summary carries them: { n, longest (ms), over (ms over the median in all), last, worst }, each
+  // record with the browser's long tasks and long frames overlapping its interval (step 3: they come after it)
   hitchSummary() {
-    const h = this.hitch;
-    return { n: h.n, longest: Math.round(h.max * 10) / 10, over: Math.round(h.over), last: h.last.slice(), worst: h.worst.slice() };
+    const h = this.hitch, t0 = this.t0, more = (r) => ({ ...r, ...outside.during(t0 + r.t - r.ms, t0 + r.t) });
+    return { n: h.n, longest: Math.round(h.max * 10) / 10, over: Math.round(h.over), last: h.last.map(more), worst: h.worst.map(more) };
   }
 
   // the latest frames within `ms` of `now`: [[time, interval], …] oldest first (the F8 strip, src/perfStrip.js)
@@ -268,6 +428,11 @@ export class PerfLog {
       ...(this.tileFails ? { tileFails: this.tileFails } : {}),
       // (the hitches, #1225 step 2: their count, the longest, the latest and the longest records)
       hitches: this.hitchSummary(),
+      // (step 3: the interval outside the page's own frame, its mean and the time 9 in 10 stay within, ms; the heap's
+      // drops, where the browser's heap moves; the browser's long tasks and long frames and the tiles' files fetched)
+      ...(this.out.n ? { outsideMs: Math.round((this.out.sum / this.out.n) * 10) / 10, outsideP90: this.pct(0.9, this.out.hist, this.out.n) } : {}),
+      ...(this.heap.at !== null ? { gc: this.heap.moved ? { n: this.heap.n, mb: Math.round(this.heap.mb) } : null } : {}),
+      ...outside.since(this.o0),
       ...(mem ? { heapMB: Math.round(mem.usedJSHeapSize / 1e6) } : {}),
     };
   }

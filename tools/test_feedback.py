@@ -160,6 +160,16 @@ class NoteTest(unittest.TestCase):
         self.assertEqual(rows[2:], ["    hitches: 7, the longest 182.4 ms, 640 ms over the median in all",
                                     "      hitch 182.4 ms at 41.3 s, 1212 m, tile 1446,1077: own 160.2 ms (draw 120.1 · trams 30.2); made 2 programs; tile 1446,1078 12.1 ms",
                                     "      hitch 60 ms at 0.9 s: own ?"], "\n".join(rows))
+        # (step 3: what the frames spent outside the page's scripts, on a line before the hitches; a hitch's own share)
+        out = {**hit, "outsideMs": 3.1, "outsideP90": 9, "gc": None, "longTasks": {"n": 3, "ms": 310, "max": 120},
+               "longFrames": {"n": 12, "ms": 1840, "blocking": 900, "render": 400, "max": 200, "scripts": {"FrameRequestCallback (main.js)": {"ms": 1200, "n": 12}}},
+               "tileFetch": {"n": 24, "ground": 12, "objects": 12, "cached": 3, "mb": 12.1, "ms": 85, "p90": 140, "max": 300},
+               "hitches": {"n": 1, "longest": 182.4, "over": 165, "worst": [{**rec, "outside": 22.2, "gc": 31.5,
+                                                                            "longFrame": {"ms": 181, "blocking": 130, "render": 20, "scripts": {"FrameRequestCallback (main.js)": 160.1}}}]}}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": out})])
+        self.assertEqual(rows[2], "    outside 3.1 ms a frame (p90 9) · long frames 12, 1840 ms (render 400; FrameRequestCallback (main.js) 1200) · long tasks 3, 310 ms"
+                                  " · tile files 24 (3 cached), 12.1 MB, 85 ms (p90 140) · gc ?", "\n".join(rows))
+        self.assertTrue(rows[4].endswith("; outside 22.2 ms; gc 31.5 MB; long frame 181 ms (render 20: FrameRequestCallback (main.js) 160.1)"), "\n".join(rows))
 
 
 def note(n, kind="driving", text="a bump", **more):
