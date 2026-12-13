@@ -83,6 +83,7 @@ export class Outside {
     this.scripts = new Map(); // a long frame's script, by what called it -> { n, ms }
     this.res = { n: 0, cached: 0, bytes: 0, ms: 0, max: 0, ground: 0, objects: 0, hist: new Uint32Array(FETCH_BINS) };
     this.recent = []; // [start, end, 'task' | 'frame', blocking, render, scripts] of the latest RECENT
+    this.live = new Set(); // (each log's longest since its snap: a maximum does not subtract)
   }
 
   start() {
@@ -103,12 +104,14 @@ export class Outside {
   task(e) {
     const L = this.lt;
     L.n++; L.ms += e.duration; if (e.duration > L.max) L.max = e.duration;
+    for (const m of this.live) if (e.duration > m.lt) m.lt = e.duration;
     this._keep([e.startTime, e.startTime + e.duration, 'task']);
   }
   // a long animation frame's entry: its rendering's time from renderStart to its end; its scripts by what called them
   frame(e) {
     const L = this.lf, end = e.startTime + e.duration, render = e.renderStart > 0 ? end - e.renderStart : 0;
     L.n++; L.ms += e.duration; L.block += e.blockingDuration || 0; L.render += render; if (e.duration > L.max) L.max = e.duration;
+    for (const m of this.live) if (e.duration > m.lf) m.lf = e.duration;
     const scripts = [];
     for (const s of e.scripts || []) {
       const file = (s.sourceURL || '').split('/').pop().split('?')[0];
@@ -129,20 +132,25 @@ export class Outside {
     R.n++; R[m[1]]++;
     if (e.transferSize === 0 && e.decodedBodySize > 0) R.cached++;
     R.bytes += e.transferSize || 0; R.ms += e.duration; if (e.duration > R.max) R.max = e.duration;
+    for (const x of this.live) if (e.duration > x.res) x.res = e.duration;
     R.hist[Math.min(FETCH_BINS - 1, Math.round(e.duration))]++;
   }
 
-  // the counts now, for a log's start
-  snap() {
+  // the counts now, for a log's start, and its longest from here on (`max`); `prev`: the snap it replaces, whose longest
+  // is no longer kept
+  snap(prev = null) {
+    if (prev) this.live.delete(prev.max);
+    const max = { lt: 0, lf: 0, res: 0 };
+    this.live.add(max);
     return { lt: { ...this.lt }, lf: { ...this.lf }, scripts: new Map([...this.scripts].map(([k, v]) => [k, { ...v }])),
-      res: { ...this.res, hist: this.res.hist.slice() } };
+      res: { ...this.res, hist: this.res.hist.slice() }, max };
   }
 
   // what came since a snap(): { longTasks, longFrames (with the scripts that took the most), tileFetch }, each null
   // where the browser keeps no such records
   since(s0) {
     const r = (x) => Math.round(x * 10) / 10, out = {};
-    if (this.types.includes('longtask')) out.longTasks = { n: this.lt.n - s0.lt.n, ms: Math.round(this.lt.ms - s0.lt.ms), max: r(this.lt.max) };
+    if (this.types.includes('longtask')) out.longTasks = { n: this.lt.n - s0.lt.n, ms: Math.round(this.lt.ms - s0.lt.ms), max: r(s0.max.lt) };
     if (this.types.includes('long-animation-frame')) {
       const L = this.lf, n = L.n - s0.lf.n, top = [];
       for (const [k, v] of this.scripts) {
@@ -151,14 +159,14 @@ export class Outside {
       }
       top.sort((a, b) => b[1] - a[1]);
       out.longFrames = { n, ms: Math.round(L.ms - s0.lf.ms), blocking: Math.round(L.block - s0.lf.block), render: Math.round(L.render - s0.lf.render),
-        max: r(L.max), scripts: Object.fromEntries(top.slice(0, 6).map(([k, ms, c]) => [k, { ms: Math.round(ms), n: c }])) };
+        max: r(s0.max.lf), scripts: Object.fromEntries(top.slice(0, 6).map(([k, ms, c]) => [k, { ms: Math.round(ms), n: c }])) };
     }
     if (this.types.includes('resource')) {
       const R = this.res, P = s0.res, n = R.n - P.n;
       let need = 0.9 * n, acc = 0, p90 = 0;
       for (let i = 0; i < FETCH_BINS && n; i++) if ((acc += R.hist[i] - P.hist[i]) >= need) { p90 = i; break; }
       out.tileFetch = { n, ground: R.ground - P.ground, objects: R.objects - P.objects, cached: R.cached - P.cached,
-        mb: Math.round((R.bytes - P.bytes) / 1e5) / 10, ms: n ? Math.round((R.ms - P.ms) / n) : 0, p90, max: Math.round(R.max) };
+        mb: Math.round((R.bytes - P.bytes) / 1e5) / 10, ms: n ? Math.round((R.ms - P.ms) / n) : 0, p90, max: Math.round(s0.max.res) };
     }
     return out;
   }
@@ -193,7 +201,7 @@ export class PerfLog {
   // (#1225 step 2) the renderer whose counts a hitch's record compares (its programs, geometries and textures), and
   // where(): the tram's place now, { x, y, tile }, read for a hitch's record; (step 3) the browser's records of what
   // happens outside the frames watched from here (the page's log calls it; a test's own logs read them too)
-  watch(renderer, where = null) { this.info = renderer.info; this.where = where; outside.start(); this.o0 = outside.snap(); }
+  watch(renderer, where = null) { this.info = renderer.info; this.where = where; outside.start(); this.o0 = outside.snap(this.o0); }
 
   // a new shift (or test): what it ran with
   reset(meta = {}) {
@@ -224,7 +232,7 @@ export class PerfLog {
     // last, 0 where the browser rounds it); the browser's records from here
     this.out = { n: 0, sum: 0, hist: new Uint32Array(BINS) };
     this.heap = { at: null, moved: 0, n: 0, mb: 0, drop: 0 };
-    this.o0 = outside.snap();
+    this.o0 = outside.snap(this.o0);
   }
 
   // one drawn frame while driving: now (ms), the tram's route position, the renderer's counts, the game time it
