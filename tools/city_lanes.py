@@ -763,6 +763,7 @@ def shape(pairs, ends, L, P, frames, span):
 
 
 IN_ROOM = 12.0    # m: the most a lane's end is moved back before its junction where no stop line or crossing holds it
+JOIN_SPAN = 1.0   # m of lane kept on an edge whose lane goes on through a join (SPAN is the whole lane's)
 # (the user, 2026-12-13: the junction's area too narrow for a smooth turn, widen it where the street branches; at 3 m
 # 9,261 of 14,695 turns under R_TURN asked for more, and half of them were under 3 m, a tenth under 1.3)
 
@@ -771,13 +772,15 @@ def give_room(pairs, ends, shapes, L, m_in, m_out, R, ring=(), fixed=(), free=()
     """The lanes' ends moved back so that each path has its room (`room`): (the ends of the lanes entering, of those
     leaving: {(edge, end): m}, the counts). A lane entering is moved no more than IN_ROOM m, and not at all where its
     stop line or crossing is known (`fixed`): the turn starts there; one leaving no more than ROOM m, and so one
-    entering a fork (`free`: no one stops there, the lanes shift across before it as after it) or a join (the paths
-    from `joins_from` on: two edges meet, no junction is there), whose bend is a street's, a circle of R_BEND. Never
-    leaving an edge under SPAN m of lane; a roundabout's ring is left whole. A shift across whose one lane cannot give
+    entering a fork or a driveway's node (`free`: no one stops there, the lanes shift across or turn before it) or a join
+    (the paths from `joins_from` on: two edges meet, no junction is there), whose bend is a street's, a circle of
+    R_BEND. Never leaving an edge under SPAN m of lane, JOIN_SPAN where its lane goes on through a join; a roundabout's
+    ring is left whole. A shift across whose one lane cannot give
     its share (its edge is short, or its stop line holds it) asks the rest of the other (#1259's question 4: a lane's
     middle stepped across within a metre or two at a node, a car's heading with it)."""
     E = R["edges"]
     jf = len(pairs) if joins_from is None else joins_from
+    deg = Counter(E.get("a", ())) + Counter(E.get("b", ()))
     asked = []     # per path: (the first lane's end, the next one's, room asked of each, the first one's most, a shift)
     for c, ((a, b), (ea, eb), sh) in enumerate(zip(pairs, ends, shapes)):
         if sh is None:
@@ -802,7 +805,9 @@ def give_room(pairs, ends, shapes, L, m_in, m_out, R, ring=(), fixed=(), free=()
                 continue
             at = [max(m_in.get((e, end), 0), m_out.get((e, end), 0)) for end in (0, 1)]
             w = [max(want_in.get((e, end), 0.0), want_out.get((e, end), 0.0)) for end in (0, 1)]
-            left = E["length"][e] / 1000 - at[0] - at[1] - SPAN
+            # (a lane that goes on through a join, two edges meeting, is longer than its edge: JOIN_SPAN of it here)
+            on = deg and any(at[end] == 0 and deg[E["a"][e] if end == 0 else E["b"][e]] == 2 for end in (0, 1))
+            left = E["length"][e] / 1000 - at[0] - at[1] - (JOIN_SPAN if on else SPAN)
             k = min(1.0, max(0.0, left) / (w[0] + w[1]))
             n["edge ends moved back for a path's room"] += (w[0] > 0) + (w[1] > 0)
             n["of them by less than the room asked (the edge is short)"] += k < 1 and (w[0] > 0) + (w[1] > 0)
@@ -1548,6 +1553,11 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         closed = {tuple(s["closes"]) for r in found for s in r.get("slips", ()) if s["closes"]}
         forks = {r["id"] for r in found if r["fork"]}
         fork_ends = {(x, xe) for r in found if r["fork"] for arm in r["arms"] for x, xe, _ in arm["links"]}
+        # (the street's lanes through a driveway's node: no stop line holds them, a turn in takes its room before;
+        # the user, 2026-12-13, Starý Hloubětín 7905, 845: the turn right began at the node and reached back)
+        cls_, service_ = E.get("cls"), {i for i, c in enumerate(R.get("classes", ())) if c == "service"}
+        fork_ends |= {(x, xe) for r in found if r.get("driveway") for arm in r["arms"] for x, xe, _ in arm["links"]
+                      if cls_ is None or cls_[x] not in service_}
     else:
         M = mouths(C, R, P, ring)
         short, node_g = groups(R, M, set(P), ring, before_stop(R))

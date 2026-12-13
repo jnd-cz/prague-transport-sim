@@ -352,6 +352,23 @@ class Tool(unittest.TestCase):
         np.testing.assert_allclose(T.room(o, east, np.array([0.0, 0.2]), east), (0.0, 0.0))
         np.testing.assert_allclose(T.room(o, east, np.array([2.0, 2.0]), north, T.R_BEND), (10.0, 10.0))   # (a street's bend)
 
+    def test_a_lane_going_on_through_a_join_keeps_join_span_not_span(self):
+        # lane 0 on an edge of 8.9 m (edge 1) turns right at its b into lane 1; no stop line holds it (`free`, a
+        # driveway's node). Its edge begins at a join (node 1, two edges meeting): the lane goes on before it, so it
+        # gives the turn all but JOIN_SPAN; where a third edge meets there, all but SPAN
+        o, west, north = np.zeros(2), np.array([-1.0, 0.0]), np.array([0.0, 1.0])
+        L, sh = {"edge": [1, 2]}, [(o, west, np.array([-0.3, 0.3]), north)]
+        ra, _ = T.room(*sh[0])
+
+        def moved(extra):
+            # (node 2 the junction: the street goes on west, edge 3)
+            E = {"length": [5000, 8900, 50000, 50000] + [50000] * extra, "a": [0, 1, 2, 2] + [1] * extra, "b": [1, 2, 3, 5] + [4] * extra}
+            o_in, _, _ = T.give_room([(0, 1)], [(1, 0)], sh, L, {}, {}, {"edges": E}, free={(1, 1)})
+            return o_in.get((1, 1), 0.0)
+        self.assertGreater(ra, 8.9 - T.SPAN)
+        self.assertAlmostEqual(moved(0), min(ra, 8.9 - T.JOIN_SPAN), places=2)
+        self.assertAlmostEqual(moved(1), min(ra, 8.9 - T.SPAN), places=2)
+
     def test_a_join_s_room(self):
         # lane 0 ends at its edge's b (node 1), lane 1 starts at its edge's a there, 2 m to the left: a shift wanting
         # 12 m along, 6 of each lane

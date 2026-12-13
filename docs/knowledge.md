@@ -3489,7 +3489,20 @@ Review these when realism matters; most move into the build in M2.
     -8668, -1222). A service road across the tram reservation between a dual carriageway's two one-way halves made
     each half's node a driveway's, which joins no junction: the two throats shared the 16.5 m across, a lane 1.1 m
     long was left over the tracks and the paths looped into it. Joined by `median_link` whatever their kind: 121 more
-    junctions of several nodes, sharp turns 4,343 → 3,995, paths left on a fault 3,177 → 3,094.
+    junctions of several nodes, sharp turns 4,343 → 3,995, paths left on a fault 3,177 → 3,094. A driveway's node
+    joins so only by the driveway: the street's own edge between a parking's way in and way out is no link across one.
+  - *A driveway stays apart from a junction that another carriageway's throat carries past it* (`junction_areas`
+    `HOLD`; the user, 2026-12-13, line 9's place and Ohrada's parking entrance). An arm's throat is one line across
+    both carriageways: at line 9 the south carriageway's crosswalk 18 m out carried it past a parking's way in on the
+    north carriageway (17.5 m out, past that carriageway's own crosswalk at 15.2 m), the parking was joined and its
+    paths ran across the tracks. A driveway's node now joins only within its own edge's stop line, crossing or kerbs;
+    otherwise that edge's lanes end at their own limit or HOLD 7 m before it: 174 driveways, junctions joined for the
+    lane left between them 1,790 → 1,060.
+  - *A turn into a driveway takes its room before the node* (`city_lanes`; the user, Starý Hloubětín 7905, 845). The
+    street's lanes through a driveway's node had their ends held as at a stop line, so the right turn in began at the
+    node and reached back; they are now moved back for it like a fork's. An edge whose lane goes on through a join
+    keeps JOIN_SPAN 1 m of it, not SPAN 6 m (the turn's edge was 8.9 m). With the above: sharp turns 3,996 → 2,360,
+    cramped paths 6,512 → 3,397, paths on a fault by the first curve 9,212 → 8,230.
   - *A cycle lane goes on straight through its junction* (`cycle_paths`; the user, same place): where a driving lane's
     path goes on within 30 degrees, the edge's cycle lanes running its way to the next edge's; 345 paths.
   - *A path keeps a car's width off a kerb* (`faults`: the path and CAR_HALF 0.9 m either side; the user, Smíchovské
