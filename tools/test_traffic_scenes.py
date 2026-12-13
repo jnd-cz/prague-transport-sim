@@ -94,6 +94,8 @@ SAME = """async ([name, args]) => {
   const go = (fmt) => {
     S.useFormat(fmt);
     const sc = S.SCENES[name](args), states = [];
+    // (every car in its strip's middle: across it is #1191's, on the city's lanes only)
+    if (fmt === 'city') sc.T.switchedOff = new Set([...(sc.T.switchedOff || []), 'across']);
     const r = S.run(sc.T, { t: sc.t, tram: sc.tram ?? null, each: (T, clock) => { if (sc.each) sc.each(T, clock); states.push(JSON.stringify(S.state(T))); } });
     delete r.trace;
     // (what each read: the city's lanes, every path the file's curve)
@@ -180,6 +182,23 @@ class TrafficScenes(unittest.TestCase):
         self.assertAlmostEqual(r['reach'], 114, places=6)
         self.assertLess(abs(r['ends'][0][0] - 99.965), 0.001)
         self.assertEqual(r['ends'][1], [100, 7.75])
+
+    def test_a_car_beside_the_track_keeps_clear_of_a_passing_body_where_its_strip_has_room(self):
+        # (#1191, the record's §1: a car moves across its strip; beside a track its side clear of a passing T3's body. Before,
+        # every car kept its strip's middle: a lane beside the tracks held it inside a passing tram's reach, #556's
+        # Karmelitská and Čechův most, and the tram waited for it)
+        off = self.play('besideTrack', fixOff=True)
+        self.clean(off)
+        self.assertIsNone(off['passed'], 'with the rule off the car stands in the reach and the tram behind it')
+        on = self.play('besideTrack')
+        self.clean(on)
+        self.assertEqual(on['at'], [91.8, -2.5])   # (0.4 m across: its strip's room, 1.5 - 0.95 - 0.15)
+        self.assertIsNotNone(on['passed'])
+        self.assertEqual(on['vMin'], 10)            # (the tram went by at speed)
+        narrow = self.play('besideTrack', w=250)    # (room for 0.15 m only: the tram waits, as the #602 turn-taking has it)
+        self.clean(narrow)
+        self.assertEqual(narrow['at'], [91.8, -2.25])
+        self.assertIsNone(narrow['passed'])
 
     def test_a_car_on_green_goes_before_an_unlit_side_streets_next_car(self):
         # (#1190, the record's §2: an approach without a group is an unsignalled side entry and gives way; before, a car on

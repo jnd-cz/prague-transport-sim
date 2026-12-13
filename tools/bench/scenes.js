@@ -89,7 +89,7 @@ function cityNetwork(roads, N, local = [], shut = []) {
     for (let i = 1; i < q.length; i++) cum.push(cum[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
     E.length.push(Math.round(cum[cum.length - 1] * 1000));
     for (const d of o ? [1] : [1, -1]) {
-      Lf.edge.push(k); Lf.dir.push(d); Lf.i.push(0); Lf.kind.push(0); Lf.off.push(Math.round(off * 100) * d); Lf.w.push(300);
+      Lf.edge.push(k); Lf.dir.push(d); Lf.i.push(0); Lf.kind.push(0); Lf.off.push(Math.round(off * 100) * d); Lf.w.push(r.w ?? 300);
       Lf.from.push(cum[1] * 100); Lf.to.push(cum[cum.length - 2] * 100);
       if (local.includes(k)) only.push([li, 'driveway']);
       li++;
@@ -188,7 +188,7 @@ function driveTram(T, dt, vMax) {
 function overlaps(T) {
   const g = T.game, out = [];
   const boxes = T.cars.filter((c) => c.active && c.alpha > 0.5 && c.path).map((c) => {
-    const p = c.path.at(c.s);
+    const p = T.carPoint(c); // (where it is across its strip, #1191)
     return { x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: c.half, w: c.halfW, who: `car${c.id}` };
   });
   for (const b of tramBoxes(g.tram.s, 1, (q) => { const p = T.route.at(q); return [p.x, p.y, 0, 0]; })) boxes.push({ x: b.x, y: b.y, hx: b.hx, hy: b.hy, l: 7.0, w: 1.25, who: 'tram' });
@@ -523,6 +523,25 @@ export const SCENES = {
       if (crossedAt === null && p && p.y + car.half < -1.5) crossedAt = r1(clock); // (its rear off our far rail)
       if (tailPast === null && tr.s - tr.length > 200 + 2.5) tailPast = r1(clock); // (route s 200: x 0)
     }, report: () => ({ crossedAt, tailPast }) };
+  },
+
+  // #1191: a one-way street east beside our track (y 0), its lane's middle 2.1 m right of the track's centre and `w` cm
+  // wide, red at its end (x 95); a car on it from x -60 at 8 m/s comes to stand at the light. Our tram comes east at 10 m/s
+  // from x -200. The car moves across its strip as it goes, its side clear of a passing body where the strip has room;
+  // `fixOff`: it keeps its strip's middle (as before #1191), 0.1 m inside the body's reach, and the tram stands behind it.
+  // Reports when the tram's front was past x 110, its least speed from x 60 to 110, and where the car stands.
+  besideTrack({ fixOff = false, w = 300 } = {}) {
+    const T = build({ roads: [{ p: [[-100, -2.1], [100, -2.1]], o: 1, w }, { p: [[100, -2.1], [200, -2.1]], o: 1, w }],
+      track: [[-300, 0], [300, 0]], tram: { s: 100, v: 10 } });
+    if (fixOff) T.switchedOff = new Set(['across']);
+    laneOf(T, 0).light = { J: { aspect: () => 'red' }, group: 'red', back: 0, head: -1 };
+    const car = addCar(T, { road: 0, dir: 1, s: 40, vNow: 8, id: 1 });
+    let passed = null, vMin = Infinity;
+    return { T, t: 40, tram: 10, each: (T, clock) => {
+      const tr = T.game.tram, x = tr.s - 300;
+      if (x > 60 && x < 110) vMin = Math.min(vMin, tr.v);
+      if (passed === null && x > 110) passed = r1(clock);
+    }, report: () => { const p = T.carPoint(car); return { passed, vMin: r1(vMin), d: r1(car.d ?? 0), at: [r1(p.x), Math.round(p.y * 100) / 100] }; } };
   },
 
   // A street our route takes out and back: east along y 0, round, west along y 3. A one-way street north over both at x 0,

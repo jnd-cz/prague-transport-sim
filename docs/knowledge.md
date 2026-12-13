@@ -3567,6 +3567,14 @@ Review these when realism matters; most move into the build in M2.
     at most. The slope is read 3 m from the line, so a kerb or a ridge nearer than that becomes a straight line
     across: the ground drops 0.5 m within 1 m beside edge 58768 at (-658, -2093). The traffic's update costs 15 % less
     (0.57 against 0.67 ms a step).
+  - *Across the strip* (#1191, the record's §1; `src/traffic.js` `carPoint`, `_across`, `_acrossWant`): a car's place is
+    its lane's line moved `c.d` m across. Beside a track along its lane (our route's or the opposite one's, within 4.5 m
+    and 26 degrees) it keeps its side ACROSS_CLEAR 0.3 m clear of a passing T3's body, as far as its strip lets it (its
+    side 0.15 m inside the strip's edge, the lanes file's width), moving 1 m across over 6 m along and none standing, from
+    8 m and 2 s before the place. On the rails (a shared lane, within RAILS 1.6 m) it stays on them; where its strip has
+    no room the tram and the car take turns as before (#602). On a 3 m lane 2.1 m from the track's centre a car moves
+    0.4 m and a tram passes it at speed; on a 2.5 m lane it moves 0.15 m and the tram waits (`besideTrack`). The rules
+    read the moved place: the tram's look for cars on its track, the cars' boxes and look ahead, the pose drawn.
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as
