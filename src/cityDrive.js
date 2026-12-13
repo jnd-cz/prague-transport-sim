@@ -45,7 +45,8 @@
 // state (src/report.js), on a ride and over the end screen. A wrong switch on a run (src/rideGame.js `off`) offers the
 // ways back on the same card (`offerWays`): to the next stop or the shortest way on (src/ridePlan.js PlayerWays, followed
 // by a src/rideGame.js guide), back to the stop served before it (its kept state, `snaps`), the run from its start, or
-// its end there. The dead-man pedal is the menu's option, as in the line game.
+// its end there. The dead-man pedal is the menu's option, as in the line game. A wait before a run's departure may be
+// skipped (src/skipWait.js): the clock FAST times its pace under the autopilot, to SKIP_TO s before it.
 //
 // `&route=` puts the tram on a timetable's route instead (#1017): `route=L22V5` a shape of data/city.routes.json, or
 // `route=22&dir=1` a line's name and its direction (0 or 1; `dir` then reads as the timetable's), the shape most trips
@@ -93,6 +94,8 @@ import { createCityOverlay } from './cityOverlay.js';
 import { t } from './i18n.js';
 import { Reporter, canvasShot, place } from './report.js';
 import { RunEnd } from './runEnd.js';
+import { Autopilot } from './autopilot.js';
+import { SkipButton, waitFor, goesOn, mmss, FAST, BUDGET } from './skipWait.js';
 
 const STEP = 1 / 60;  // s: the simulation's step
 const FIRST = 250;    // m round the tram held before the page opens (tiles of 500 m: four at most)
@@ -167,6 +170,9 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // the ride's own keys (Tab; the autopilot's, off a run), heard before the game's controls: a key sent to the window,
   // as the touch buttons and the pad send theirs, is heard in the order the listeners were set
   addEventListener('keydown', (e) => cur?.key(e), true);
+  // (a skipped wait: its button; the desk's and the touch buttons' controls end it, as any key does, #1261)
+  const skipBtn = new SkipButton(() => cur?.skip());
+  addEventListener('pointerdown', (e) => { if (e.target.closest?.('#dash, #touch')) cur?.unskip('taken'); }, true);
   const controls = new Controls(page, { view, lamps, audio, camera, canvas: renderer.domElement, debugOverlay: { toggle: () => cur?.overlay.toggle() } });
   const touch = new TouchControls({ deadman: () => !!cur?.game.opts.deadman, sheet: () => hud.panel.toggleSheet() });
   const pad = new Gamepad({
@@ -204,7 +210,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const S = { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, objects, files, audio, lamps, view, box, hud, page, controls,
     touch, pad, cabFrame, mirror, ours, ends, first: true, days: new Map(), draws: 0, set: (R) => { cur = R; controls.reset(); },
     toMenu: () => toMenu(), keep: () => keep(), rides: 0,
-    again: () => begin(cur.url), canAgain: () => !!cur && !cur.backdrop, // (Drive again: the ride from its own start)
+    skipBtn, again: () => begin(cur.url), canAgain: () => !!cur && !cur.backdrop, // (Drive again: the ride from its own start)
     back: (rec) => begin(rec.url, { resume: { ...rec, same: true } }) }; // (back to a stop: a kept state of this ride)
   let menu = null;
   // A ride begun: the one before stopped, the next made from its address part (`?line=city&from=…`, src/freeMenu.js
@@ -529,6 +535,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // (the page hears them for the ride now, driveCity; none of them while the menu is over the page)
   const onTab = (e) => {
     if (!$('menu').classList.contains('hidden')) return;
+    // (a wait skipped: its key, T; any other but a modifier, F8 and F9 gives the tram back at ×1, and does its own)
+    const act = actionOf(e.key);
+    if (act === 'skipWait') { e.stopImmediatePropagation(); if (!e.repeat && !game.paused) skip(); return; }
+    if (fast && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key) && act !== 'debug' && act !== 'report') unskip('taken');
     if (actionOf(e.key) === 'autopilot' && !game.onRun) { e.stopImmediatePropagation(); return; } // (on a run its controls turn it on, #1184)
     if (e.code !== 'Tab' && e.key !== 'Tab') return;
     if (e.target.closest?.('input, textarea, select')) return;
@@ -563,6 +573,25 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // paused behind it and the autopilot let go. The run's end is shown once (Ride on free goes on without it); a derailed
   // tram's screen again whenever the ride comes back to it, until the tram is back on the rails
   let endSeen = null, stubSaid = false, logged = game.log.length, served = game.serves;
+  // A wait skipped (src/skipWait.js, #1261 step 6): `fast` { n (the stop's index in the route's stops), pilot (the
+  // autopilot drove before), sim and real (s stepped and s of frames, the pace shown) }; the frame steps FAST times its
+  // time while it lasts, the autopilot driving
+  let fast = null;
+  const skip = () => {
+    if (fast) return unskip('taken');
+    const st = waitFor(game, ride);
+    if (!st) return;
+    fast = { n: st.n, pilot: !!page.pilot, sim: 0, real: 0, pace: FAST };
+    if (!page.pilot) { page.pilot = new Autopilot(); game.autopilot = true; }
+  };
+  // `why`: 'taken' (a control), 'done' (SKIP_TO s before the departure), or null (the run's stop passed, ended, paused)
+  const unskip = (why = null) => {
+    if (!fast) return;
+    const had = fast.pilot;
+    fast = null;
+    if (!had && page.pilot) { page.pilot = null; game.autopilot = false; controls.takeOver(); }
+    if (why) game.msg(t(`skip.${why}`), 'info', 5);
+  };
   // (a run's state as each stop is served, the last few: "back a stop" after a wrong switch, #1261)
   const snaps = [];
   // The ways back to a run's route after a wrong switch (#1261 step 4; rideGame `off`): from where the tram is, forward
@@ -812,12 +841,25 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     // (the ride's line over the desk, a developer's: with the F8 overlay only, the user, 2026-12-13, #1261; what a player
     // needs of it is on the top bar, the desk's chips and the messages)
     box.classList.toggle('hidden', menuOn || !overlay.on);
-    audio.setActive(!game.paused && !menuOn);
+    if (fast && (api.paused || game.paused || menuOn)) unskip();
+    audio.setActive(!game.paused && !menuOn && !fast); // (no sound while a wait is skipped)
     if (!api.paused && !game.paused && !menuOn) {
-      owed += dt;
-      while (owed >= STEP) { stepOnce(STEP); owed -= STEP; clock += STEP; }
+      // (a wait skipped: FAST frames' worth of steps, within BUDGET ms; what is left over is let go, the pace then lower)
+      const t0 = performance.now(), c0 = clock;
+      owed += dt * (fast ? FAST : 1);
+      while (owed >= STEP) {
+        stepOnce(STEP); owed -= STEP; clock += STEP;
+        if (!fast) continue;
+        if (!goesOn(game, fast.n)) { unskip(game.onRun && !game.ended && !game.derailed ? 'done' : null); owed = Math.min(owed, STEP); }
+        else if (performance.now() - t0 > BUDGET) { owed = 0; break; }
+      }
+      if (fast) { fast.sim += clock - c0; fast.real += dt; if (fast.real > 1) { fast.pace = fast.sim / fast.real; fast.sim = fast.real = 0; } }
       if (clock - keptAt >= SAVE_EVERY) { keptAt = clock; S.keep(); } // (the ride kept every SAVE_EVERY s of it, #1261)
     }
+    // (the skip's button: offered where a wait may be skipped, its pace and the time left while it runs)
+    const ws = fast ? game.stops[game.nextStop] : menuOn || backdrop ? null : waitFor(game, ride);
+    S.skipBtn.show(fast ? t('skip.on', { pace: Math.round(fast.pace), left: mmss(ws.sched - game.clock) })
+      : ws ? t('skip.offer', { left: mmss(ws.sched - game.clock) }) : null, !!fast);
     controls.leverClicks();
     remade();
     pose();
@@ -859,11 +901,14 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const api = { ride, tram, model, view, opened, lists, posts, trams, junctions, get heads() { return heads; }, switchLamps, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, overlay, paused: false,
     get time() { return time; }, set time(v) { time = v; game.clock = v; },
     get pilot() { return page.pilot; }, set pilot(v) { page.pilot = v; game.autopilot = !!v; },
-    step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); pose(); trams?.pose(); } };
+    step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); pose(); trams?.pose(); },
+    skip, get fast() { return fast; } };
   // The ride ended (the next begins): its frames, the F8 overlay, the timetable's trams and our tram off the graph
   // (their requests of the switches let go: the switches stay as they lie), what it stood in the world
   const stop = () => {
     live = false;
+    fast = null;
+    S.skipBtn.show(null);
     if (overlay.on) overlay.toggle();
     trams?.clear();
     ride.place._release(true);
@@ -875,7 +920,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (window.ride === api) window.ride = null;
   };
   if (run) snaps.push(record()); // (the run as it begins: "back a stop" before the first stop served)
-  S.set({ ride, tram, game, overlay, api, stop, key: onTab, facts, record, id, url: rideUrl, backdrop });
+  S.set({ ride, tram, game, overlay, api, stop, key: onTab, facts, record, id, url: rideUrl, backdrop, skip, unskip });
   window.ride = api;
   requestAnimationFrame(frame);
 }
