@@ -702,8 +702,10 @@ come from it; `tools/feedback.py --perf` shows each):
   driving frames whole and opens the report's dialog with it: a row a frame (its time, interval, own time, route
   position, game time stepped and each named part, a column each), the events between the frames and the log's
   hitches within it; at most 6,000 rows, so a note stays under its 2 MB. Nothing goes without the player's Send.
-  `tools/feedback.py --trace ID` prints a note's: the intervals, each part's mean and longest, and the ten longest
-  intervals, each with the frame before it and the events between. With `?trace` in the address each named part is
+  `tools/feedback.py --trace ID` prints a note's: the intervals, each part's mean and longest, and the ten slowest
+  frames, each an interval with the frame before it and the events between, ranked by the longer of the two (Chromium's
+  frame times may hold a frame longer than the interval after it: in the city's test a frame of 23.9 ms, 15.8 of it
+  the timetable's trams' step, before an interval of 16.8). With `?trace` in the address each named part is
   a user-timing measure and each event a mark, which a browser's performance recording (DevTools) shows on its
   timeline.
 - **A draw waited for** (`drawWaitMs`, a test's 3 s after its minute): each frame reads a pixel back, which

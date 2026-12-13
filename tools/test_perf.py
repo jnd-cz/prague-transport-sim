@@ -425,10 +425,10 @@ def main():
             # (#1225 step 7: Record 30 s from the pause panel (3 s here): the shift goes on, the seconds left shown, then
             # the dialog with the recording; Send with no note)
             page.click("#pausePanel #btnPerfTrace")
-            rec = page.evaluate("""() => ({ shown: document.getElementById('prRec').classList.contains('show'), text: document.getElementById('prRec').textContent,
+            recording = page.evaluate("""() => ({ shown: document.getElementById('prRec').classList.contains('show'), text: document.getElementById('prRec').textContent,
               paused: window.game.paused, button: !document.getElementById('btnPerfTrace').hidden })""")
             page.wait_for_selector("#prBox.show", timeout=30000)
-            rec["dialog"] = page.text_content("#prBox")
+            recording["dialog"] = page.text_content("#prBox")
             page.click("#prBox button.go")
             page.wait_for_function("() => window.perfTraceSent", timeout=20000)
             page.wait_for_function("() => !document.getElementById('prBox').classList.contains('show')", timeout=8000)
@@ -698,10 +698,10 @@ def main():
     if tu.get("measures") != 1 or tu.get("marks") != 1:
         fails.append(f"?trace's user timing: {tu.get('measures')} measures, {tu.get('marks')} marks")
     tr = (traced or {}).get("trace") or {}
-    print(f"Record 30 s (3 s here): {rec}; its note: {tr.get('frames')} frames over {tr.get('seconds')} s, {tr.get('cols')}")
-    if not (rec.get("shown") and "left" in (rec.get("text") or "") and rec.get("paused") is False and not rec.get("button")
-            and "Recorded" in (rec.get("dialog") or "") and "frames over" in rec["dialog"]):
-        fails.append(f"Record 30 s from the pause panel: {rec}")
+    print(f"Record 30 s (3 s here): {recording}; its note: {tr.get('frames')} frames over {tr.get('seconds')} s, {tr.get('cols')}")
+    if not (recording.get("shown") and "left" in (recording.get("text") or "") and recording.get("paused") is False and not recording.get("button")
+            and "Recorded" in (recording.get("dialog") or "") and "frames over" in recording["dialog"]):
+        fails.append(f"Record 30 s from the pause panel: {recording}")
     if not (traced and str(traced.get("line")) == args.line and tr.get("frames", 0) >= 60 and tr.get("seconds", 0) >= 3
             and (tr.get("cols") or [])[:5] == ["t", "dt", "own", "s", "sim"] and "draw" in (tr.get("cols") or [])
             and (traced.get("perf") or {}).get("frames")):

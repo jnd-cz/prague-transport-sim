@@ -550,8 +550,9 @@ def score_of(p):
 
 def trace_lines(n, most=10):
     """A note's recording (src/perf.js Trace, #1225 step 7): what and where, the intervals and own time, each part's
-    mean a frame and longest, then its `most` longest intervals, each with the frame before it (its own time and parts
-    of 0.5 ms or more, as a hitch's record has them) and the events between the two:
+    mean a frame and longest, then its `most` slowest frames, each an interval with the frame before it (its own time and
+    parts of 0.5 ms or more, as a hitch's record has them) and the events between the two, by the longer of the interval
+    and that frame's own time (a browser's frame times may hold a frame longer than the interval after it):
     "66.7 ms at 12.3 s, 1212 m: the frame before 59.5 ms own (trams 31 · draw 10.6); tile 1446,1078 12.1 ms"."""
     tr, p = n.get("trace") or {}, n.get("perf") or {}
     cols, rows = tr.get("cols") or [], tr.get("rows") or []
@@ -570,8 +571,8 @@ def trace_lines(n, most=10):
     names = sorted(cols[5:], key=lambda c: -sum(val(r, c) for r in rows))
     out.append("  parts ms a frame, mean (longest): " + " · ".join(f"{c} {round(sum(val(r, c) for r in rows) / len(rows), 2)} ({max(val(r, c) for r in rows)})" for c in names))
     ev = tr.get("events") or []
-    out.append(f"  the {min(most, len(rows))} longest intervals:")
-    for k in sorted(range(len(rows)), key=lambda k: -val(rows[k], "dt"))[:most]:
+    out.append(f"  the {min(most, len(rows))} slowest frames (the interval or the frame before it, the longer):")
+    for k in sorted(range(len(rows)), key=lambda k: -max(val(rows[k], "dt"), val(rows[k - 1], "own") if k else 0))[:most]:
         r, b = rows[k], rows[k - 1] if k else None
         t0 = val(b, "t") if b else val(r, "t") - val(r, "dt")
         where = f", {val(r, 's')} m" if at.get("s") is not None and r[at["s"]] is not None else ""

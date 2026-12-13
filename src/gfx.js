@@ -19,11 +19,13 @@
 //   pr<n>    the pixel ratio at most n (pr1, pr0.75; without it the display's, at most 1.75), and no render scale:
 //            a measurement draws what it asked for
 //   noaa     no antialiasing, whatever the menu's setting
+//   nolog    the frame-time log off (src/perf.js): no frame counted, no named parts, GPU passes, browser records or
+//            programs' compiles watched; what the logging itself costs is the difference (#1225)
 // A performance test's result and a note carry the list, the scale and what the canvas got (src/perf.js machine),
 // so a number says what it ran with.
 import * as THREE from 'three';
 
-const KNOWN = ['log', 'snowall', 'front', 'noaa'];
+const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog'];
 const asked = (new URLSearchParams(location.search).get('gfx') || '').split(',').map((s) => s.trim()).filter(Boolean);
 const pr = asked.map((s) => /^pr(\d+(?:\.\d+)?)$/.exec(s)).find(Boolean);
 const list = asked.filter((s) => KNOWN.includes(s) || (pr && s === pr[0]));
@@ -52,6 +54,7 @@ export const GFX = {
   side: list.includes('front') ? THREE.FrontSide : THREE.DoubleSide,
   maxPixelRatio: pr ? Math.max(0.25, +pr[1]) : 1.75,
   fixed: !!pr,                                 // (pr<n>: the pixel ratio as asked, no render scale)
+  nolog: list.includes('nolog'),               // (the frame-time log off: src/perf.js)
   scale: 1,                                    // the render scale now drawn with (src/main.js applyScale)
   auto: null,                                  // what the automatic scale decided, in order (src/autoscale.js log)
 };

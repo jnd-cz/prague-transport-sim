@@ -43,8 +43,9 @@ export class FrameParts {
   constructor() {
     this.stack = []; this.ms = new Map(); this.events = [];
     this.marks = typeof location !== 'undefined' && new URLSearchParams(location.search).has('trace'); this.frames = 0;
+    this.off = GFX.nolog; // (?gfx=nolog: nothing recorded, src/gfx.js)
   }
-  begin(name) { this.stack.push(name, performance.now(), 0); }
+  begin(name) { if (!this.off) this.stack.push(name, performance.now(), 0); }
   end() {
     const st = this.stack;
     if (!st.length) return;
@@ -59,6 +60,7 @@ export class FrameParts {
     if (this.marks && ++this.frames % MARKS_KEPT === 0) { performance.clearMeasures(); performance.clearMarks(); }
   }
   event(kind, id, ms = null, n = null) {
+    if (this.off) return;
     const ev = this.events;
     if (ev.length >= EVENTS) ev.shift();
     ev.push([performance.now(), kind, id, ms === null ? null : Math.round(ms * 10) / 10, n]);
@@ -303,7 +305,7 @@ export class GpuPasses {
   // waited for in it (a performance test's own stretches, src/perfTest.js)
   frame(log, sample = true) {
     this.poll();
-    this.log = this.paused ? null : log; this.sample = sample; this.f++;
+    this.log = this.paused || GFX.nolog ? null : log; this.sample = sample; this.f++;
   }
 
   pass(name) {
@@ -349,7 +351,7 @@ export class GpuPasses {
 // since the page wrapped its context (watchCompiles, as the renderer is made: before its first program)
 export const compiles = { n: 0, ms: 0 };
 export function watchCompiles(gl) {
-  if (!gl || gl.compilesWatched) return;
+  if (!gl || gl.compilesWatched || GFX.nolog) return;
   gl.compilesWatched = true;
   const wrap = (name, after) => {
     const f = gl[name];
@@ -387,7 +389,11 @@ export class PerfLog {
   // happens outside the frames watched from here (the page's log calls it; a test's own logs read them too)
   // (step 4) depth(d): the tiles' queue now into d: [ground jobs on their way, ground tiles waiting to be made, objects
   // on their way], read each counted frame
-  watch(renderer, where = null, depth = null) { this.info = renderer.info; this.where = where; this.depthOf = depth; outside.start(); this.o0 = outside.snap(this.o0); }
+  watch(renderer, where = null, depth = null) {
+    this.info = renderer.info; this.where = where; this.depthOf = depth;
+    if (!GFX.nolog) outside.start();
+    this.o0 = outside.snap(this.o0);
+  }
 
   // a new shift (or test): what it ran with
   reset(meta = {}) {
@@ -484,6 +490,7 @@ export class PerfLog {
   // one drawn frame while driving: now (ms), the tram's route position, the renderer's counts, the game time it
   // stepped (s; several steps when the frame took over 50 ms, #609). True when the frame was counted.
   frame(now, s, info, sim = null) {
+    if (GFX.nolog) return false; // (?gfx=nolog: the log off, src/gfx.js)
     const dt = now - this.last, skip = this.gpu.skip > 0 && this.gpu.skip-- > 0; // (after a draw waited for: step 6)
     this.last = now;
     if (!(dt > 0 && dt < GAP) || document.hidden || skip) { this.prev.own = null; return false; }
