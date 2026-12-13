@@ -413,6 +413,7 @@ class Tool(unittest.TestCase):
         R["edges"]["xy"] = [[int(v * 1000) for v in (P[e][0][0], P[e][0][1], P[e][1][0] - P[e][0][0], P[e][1][1] - P[e][0][1])] for e in range(4)]
         doc, numbers = T.build(C, R, {"heads": []}, {"junctions": []}, {"edges": {"xy": [[-50000, -500, 100000, 0]]}}, log=lambda *_: None)
         self.assertEqual((len(doc["lanes"]["edge"]), len(doc["connectors"]["a"]), doc["kinds"]), (8, 12, list(T.KINDS)))
+        self.assertRegex(doc["build"], "^[0-9a-f]{8}$")   # (its identity, which a tile names)
         self.assertEqual(numbers["lanes"]["edge directions by driving lanes at their far end"], {1: 8})
         self.assertTrue(doc["over"])   # (the track along the west-east street is crossed by the turns over it)
         # (the track lies 0.5 m south of the street's line: the lanes on that side, one of each edge, are on it)

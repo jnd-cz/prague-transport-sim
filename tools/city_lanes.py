@@ -60,6 +60,8 @@ park's area); the paths into and out of them are there as on any lane.
 a track (within ON_RAILS m of its axis and ON_TURN of its direction); `crossings` [index into the roads file's
 crossings, lane, cm along its edge] for each lane a crossing's road edge has there; `over` [path, track edge, mm]
 where a path's curve crosses a track (the connectors first, then the joins).
+**Its identity**: `build`, the CRC-32 of its lanes and paths (`build_id`): what a reader that names a lane by its
+number (a tile's network layer) says it read.
 """
 import argparse
 import json
@@ -67,6 +69,7 @@ import math
 import os
 import sys
 import time
+import zlib
 from collections import Counter, defaultdict
 
 import numpy as np
@@ -1442,8 +1445,15 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
            "stops": [[ln, mm] for ln, mm in sorted(stops.items())], "unlit": [[ln, why] for ln, why in sorted(unlit.items())],
            "local": only_local,
            "rails": iv, "crossings": cross, "over": over}
+    doc["build"] = build_id(doc)
     numbers["seconds"] = T
     return doc, numbers
+
+
+def build_id(doc):
+    """The CRC-32 of the file's lanes, connectors and joins, as 8 hex digits (as tools/track_graph.py names its graph)."""
+    body = json.dumps({k: doc[k] for k in ("lanes", "connectors", "joins")}, sort_keys=True, separators=(",", ":"))
+    return f"{zlib.crc32(body.encode('utf-8')):08x}"
 
 
 def write(doc, numbers, C, path=OUT):
