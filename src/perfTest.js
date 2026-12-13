@@ -2,7 +2,7 @@
 // How the game runs on the player's machine (#350; src/main.js's until #421): the offer to send a shift's frame-time
 // summary, the menu's performance test and its frame-rate overlay. The frame-time log itself is src/perf.js.
 // The city's page (src/cityDrive.js, #1225 step 1b) runs the same test on a run of its own (CityPerfTest).
-import { PerfLog, machine, gpuTimer, cpuScore } from './perf.js';
+import { PerfLog, machine, cpuScore } from './perf.js';
 import { GFX, gfxQuery } from './gfx.js';
 import { t } from './i18n.js';
 import { sendNote } from './report.js';
@@ -34,8 +34,7 @@ export function offerPerf(el, perfLog, line, report = null) {
 // compare: the line's middle stop, the trip nearest 8:00 there (rush hour), dry weather, seed 1, measured after
 // 5 s to settle and from the departure on. It starts 10 s before the departure, not a shift's 40 s, so the wait is
 // short and the minute all driving (the autopilot waited half a minute for the departure; maintainer, 2026-11-11). The
-// GPU's own time per
-// frame where the browser has a timer. Two buttons: the line loaded now, and the reference run: line 17 from
+// GPU's own time per frame and per pass where the browser has a timer (the page's, src/perf.js GpuPasses). Two buttons: the line loaded now, and the reference run: line 17 from
 // Palackého náměstí with the detailed model, the heaviest line with surveyed streets, the one result every machine
 // has in common. Its stop is named, not the middle one, so it stays when the route changes, even if line 17's
 // runs later start from another stop such as Libuš (maintainer, 2026-11-11). From another line
@@ -100,7 +99,8 @@ export class PerfTest {
   // the test from here on the shift just begun (`meta`: what it runs, into its result)
   begin(meta) {
     const P = this.page;
-    this.test = { t0: performance.now(), phase: 'warm', timer: gpuTimer(P.renderer.getContext()), game: P.game,
+    // (the GPU's times: the page's per pass, into the log of each frame, src/perf.js GpuPasses, #1225 step 6)
+    this.test = { t0: performance.now(), phase: 'warm', game: P.game,
       meta: { ...P.perfLog.meta, test: true, ...meta } };
     P.game.msg(t('pt.running'), 'info', 8);
   }
@@ -122,12 +122,12 @@ export class PerfTest {
     if (pt.phase === 'warm' && off) { pt.phase = 'run'; pt.meta.cpuScoreBefore = cpuScore(); pt.t1 = now; pt.s0 = tram.s; perfLog.reset(pt.meta); }
     else if (pt.phase === 'run' && now - pt.t1 > PT_LEN) {
       // (the minute's numbers are taken here: the two stretches after it are apart)
-      pt.sum = { ...perfLog.summary(), gpuMs: pt.timer?.median() ?? null, driven: Math.round(tram.s - pt.s0), pixelRatio: renderer.getPixelRatio() };
+      const s = perfLog.summary();
+      pt.sum = { ...s, gpuMs: s?.gpu?.draw?.p50 ?? null, driven: Math.round(tram.s - pt.s0), pixelRatio: renderer.getPixelRatio() };
       pt.phase = 'wait'; pt.t2 = now; pt.wait = { n: 0, sum: 0 };
     } else if (pt.phase === 'wait' && now - pt.t2 > PT_WAIT) {
       pt.phase = 'windows'; pt.t3 = now; pt.k = -1;
       pt.logs = [new PerfLog(), new PerfLog()]; // (the half resolution's windows, the full one's)
-      if (pt.timer) pt.timer.times.length = 0; // (the minute's GPU times are taken; the half windows' from here)
     }
     if (pt.phase === 'windows') {
       const k = Math.floor((now - pt.t3) / PT_WIN), half = k % 2 === 0;
@@ -145,14 +145,8 @@ export class PerfTest {
       pt.half = half;
       pt.log = now - pt.t3 - k * PT_WIN > PT_SKIP ? pt.logs[half ? 0 : 1] : null;
     }
-    this.test?.timer?.poll();
   }
 
-  // the GPU's timer for this draw: the minute's draws, and the half resolution's windows'
-  timing() {
-    const pt = this.test;
-    return (pt?.phase === 'run' || (pt?.log && pt.half)) && pt.timer;
-  }
   // a draw done (from: when its first call was made): a stretch of draws waited for, counted from there
   drawn(from) {
     const pt = this.test;
@@ -178,8 +172,8 @@ export class PerfTest {
       // (the draw waited for: ms from its first call to the picture done; the windows at half the resolution, and
       // the windows between them at the full one to read them against)
       ...(pt.wait?.n ? { drawWaitMs: r1(pt.wait.sum / pt.wait.n) } : {}),
-      ...(half && full ? { half: { size: pt.size, fps: half.fps, over20: half.over[20], cpuMs: half.cpuMs ?? null, gpuMs: pt.timer?.median() ?? null,
-        full: { fps: full.fps, over20: full.over[20], cpuMs: full.cpuMs ?? null } } } : {}) }, m = machine(renderer);
+      ...(half && full ? { half: { size: pt.size, fps: half.fps, over20: half.over[20], cpuMs: half.cpuMs ?? null, gpuMs: half.gpu?.draw?.p50 ?? null,
+        full: { fps: full.fps, over20: full.over[20], cpuMs: full.cpuMs ?? null, gpuMs: full.gpu?.draw?.p50 ?? null } } } : {}) }, m = machine(renderer);
     // (frames over 20 ms: below a 60 Hz display's rate; a steady 30 fps has nearly all of them there and few over 50:
     // playable, not smooth. The first remote run, Intel HD Graphics 400 in Firefox: 34 fps, 74 % over 20 ms, 0.6 % over 33)
     const verdict = sum.over[20] < 5 ? 'good' : sum.over[50] < 5 ? 'ok' : 'slow';

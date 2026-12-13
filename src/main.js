@@ -28,7 +28,7 @@ import { Inspect } from './inspect.js';
 import { Review, parseAt } from './review.js';
 import { CITY, startCity } from './cityMain.js';
 import { Reporter, canvasShot, place, noteError, failNote, addFacts } from './report.js';
-import { PerfLog, machine, frameParts as P } from './perf.js';
+import { PerfLog, machine, frameParts as P, GpuPasses, watchCompiles } from './perf.js';
 import { PerfTest, PerfOverlay, offerPerf, REF_LINE } from './perfTest.js';
 import { PerfReport } from './perfReport.js';
 import { PerfStrip } from './perfStrip.js';
@@ -192,6 +192,10 @@ route.ground = ground;
 const canvas = $('gl');
 // (GFX: the menu's drawing settings and the address's switches, src/gfx.js, #705)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: GFX.antialias, logarithmicDepthBuffer: GFX.logDepth });
+// (the programs compiled, from the first; the GPU's time per pass: src/perf.js, #1225 step 6)
+watchCompiles(renderer.getContext());
+const gpu = new GpuPasses(renderer.getContext());
+window.gpuPasses = gpu;
 // The render scale: the menu's setting, or what the automatic one chose so far on this page (src/autoscale.js);
 // ?gfx=pr<n> draws at the ratio asked.
 const autoScale = new AutoScale();
@@ -774,8 +778,10 @@ function drawWorld() {
   P.begin('matrices'); scene.updateMatrixWorld(); P.end();
   scene.matrixWorldAutoUpdate = false;
   try {
-    if (!landmarks) { renderer.render(scene, camera); return; }
+    if (!landmarks) { gpu.pass('main'); renderer.render(scene, camera); return; }
+    gpu.pass('landmarks');
     P.begin('landmarks'); landmarks.render(renderer, scene, camera); P.end();
+    gpu.pass('main');
     const bg = scene.background;
     scene.background = null;
     renderer.autoClearColor = false;
@@ -911,25 +917,27 @@ function frame(now) {
     if (debugOverlay.on) debugOverlay.update(game, traffic); // (what holds each standing car, #560)
     // (window.headlessDraw false: what a draw does for the checks, the world matrices the lints read, without its
     // pixels; the software draw took 5-12 cores of a page once a second, #411)
+    // (driving only: the menu, a pause and the results draw 4 frames a second, #149; its GPU times into the log this
+    // frame goes to, #1225 step 6)
+    const driving = game && !lazy && !window.headless && !game.paused && !game.finished && !inspect.active;
+    gpu.frame(driving ? perfTest.log(perfLog) : null, !perfTest.test);
     if (window.headless && window.headlessDraw === false) { scene.updateMatrixWorld(); camera.updateMatrixWorld(); }
     else {
-      const timing = perfTest.timing();
       // (a refill redraws the mirror's cached picture too: paused at a shift's start it kept the first frame's, without
       // the trees then around the cab)
       P.begin('near');
       if (world?.userData.near?.update(camera, renderer.domElement.height, scene.fog.far) && window.mirror) window.mirror.last = null;
       P.end();
-      if (timing) timing.begin();
       const from = performance.now();
       P.begin('draw'); drawWorld(); P.end();
+      gpu.end();
+      gpu.wait(now, from); // (no GPU timer: the draw waited for, once a second)
       // (a performance test's stretch of draws waited for, counted from the draw's first call)
       perfTest.drawn(from);
       drawMs = performance.now() - from;
-      if (timing) timing.end();
     }
     lastDraw = now; window.drawCount++;
-    // (driving only: the menu, a pause and the results draw 4 frames a second, #149)
-    if (game && !lazy && !window.headless && !game.paused && !game.finished && !inspect.active) {
+    if (driving) {
       // (a performance test's stretches after its minute: the waited draws in no log, the windows in theirs)
       const log = perfTest.log(perfLog);
       logged = log?.frame(now, tram.s, renderer.info.render, simmed) ? log : null;
@@ -944,7 +952,7 @@ function frame(now) {
   // Present the cached picture even on idle redraws; only active driving refreshes its texture.
   if (draw && mirrorShown()) {
     const from = performance.now();
-    P.begin('mirror'); mirror.draw(now, !lazy, poseOurMirror, tramModel); P.end();
+    P.begin('mirror'); gpu.pass('mirror'); mirror.draw(now, !lazy, poseOurMirror, tramModel); gpu.end(mirror.drew); P.end();
     drawMs += performance.now() - from;
   }
   between.back();

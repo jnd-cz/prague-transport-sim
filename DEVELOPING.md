@@ -684,6 +684,19 @@ come from it; `tools/feedback.py --perf` shows each):
   scores: a run whose score moved ran on a machine in another state (power, heat, other work). Here (Arc A770 machine,
   headless Chromium): 7,673 to 8,068 in three in a row, 1,390 to 1,665 with Chromium slowing the page's processor 4
   times (4.8 times less); the line test's 8,442 at its departure and 8,312 after its minute.
+- **The GPU's time per pass** (`gpu`, #1225 step 6; `src/perf.js` GpuPasses, one a page): where the browser has a
+  timer (`EXT_disjoint_timer_query_webgl2`: Chromium, not Firefox), a query round each pass of every driving frame,
+  `main` (the world), `landmarks` (the sky and the landmarks past the far plane, the line game's) and `mirror` (the
+  frames it draws a new picture in), and `draw`, a frame's passes but the mirror's (a test's `gpuMs` is its median,
+  as the test's own timer measured before). Each answer goes into the log of the frame it was asked in. Without a
+  timer the frame's draw is waited for (a pixel read back) once a second outside a test (`gpu.wait`), its frame and the
+  next one not counted. The benches keep their own timer and pause the page's passes (one query runs at a time).
+  `compiles`: the programs linked and the time in the calls that compile, link and wait for the link's end (three.js
+  reads the status at a program's first use), in the log and since the page opened; a hitch's record names its
+  frame's `compile` ms. The logging's own cost a frame (16 parts, the log, three passes on the page's context; #1225's
+  limit 0.2 ms): 0.017 ms here, 0.14 ms with Chromium slowing the page's processor 4 times (`tools/test_perf.py`).
+  The line test's minute here: main 3.8 ms, mirror 3.4 (in the frames it draws), landmarks 0.24; 137 programs linked
+  on the page in 38 ms of calls, the city's 72 in 11 ms.
 - **A draw waited for** (`drawWaitMs`, a test's 3 s after its minute): each frame reads a pixel back, which
   returns once the GPU has drawn the frame; the time from the draw's first call to that. It holds the draws'
   calls, so it is the upper bound of the GPU's time, and follows it: in Chromium here the timer's 2.2, 5.5 and

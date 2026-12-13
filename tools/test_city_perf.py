@@ -267,6 +267,12 @@ def main():
     half = res.get("half") or {}
     if not (res.get("drawWaitMs") and half.get("fps") and (half.get("full") or {}).get("fps")):
         fails.append(f"no draw waited for or windows at half the resolution: {res.get('drawWaitMs')}, {half}")
+    g = res.get("gpu") or {}
+    print(f"  GPU per pass {g}, gpuMs {res.get('gpuMs')}; compiled {res.get('compiles')}, "
+          f"{sum(1 for r in h.get('worst') or [] if r.get('compile'))} of the longest hitches compiled")
+    if not (g.get("timer") and (g.get("main") or {}).get("n", 0) > 0 and (g.get("mirror") or {}).get("n", 0) > 0 and res.get("gpuMs") is not None
+            and ((res.get("compiles") or {}).get("page") or {}).get("n", 0) > 0):
+        fails.append(f"the result's GPU per pass and programs compiled: {g}, {res.get('gpuMs')}, {res.get('compiles')}")
     if not ((res.get("cpuScoreBefore") or 0) > 0 and (res.get("cpuScore") or 0) > 0):
         fails.append(f"the result's processor score: {res.get('cpuScoreBefore')} / {res.get('cpuScore')}")
     if "Performance test in the city" not in (card or "") or "Palackého náměstí" not in card or "Processor speed" not in card:

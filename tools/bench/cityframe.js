@@ -92,7 +92,10 @@ export async function run({ frames = 600, seconds = null, warm = 120, pilot = fa
     last = t;
   });
   const s0 = A.ride.s, before = cpuScore(); // (the machine's speed before and after the frames, #1225 step 5)
+  const gp = window.gpuPasses; // (the page's GPU passes rest: one query at a time, #1225 step 6)
+  if (gp) gp.paused = true;
   try { await finished; } finally {
+    if (gp) gp.paused = false;
     window.requestAnimationFrame = raf;
     for (const u of undo) u();
   }

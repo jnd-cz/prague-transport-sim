@@ -216,6 +216,103 @@ export function cpuScore(ms = SCORE_MS) {
   return Math.round((n * SCORE_MS) / ms) + (x > 1e300 ? 1 : 0); // (x read: the loop's work is not left out)
 }
 
+// A short time's distribution (0.1 ms bins to 100 ms): the GPU's passes, #1225 step 6
+const FINE_BINS = 1000;
+class FineDist {
+  constructor() { this.n = 0; this.sum = 0; this.max = 0; this.hist = new Uint32Array(FINE_BINS); }
+  add(ms) {
+    if (!(ms >= 0)) return;
+    this.n++; this.sum += ms; if (ms > this.max) this.max = ms;
+    this.hist[Math.min(FINE_BINS - 1, Math.round(ms * 10))]++;
+  }
+  at(p) {
+    let acc = 0;
+    for (let i = 0; i < FINE_BINS; i++) if ((acc += this.hist[i]) >= p * this.n) return i / 10;
+    return (FINE_BINS - 1) / 10;
+  }
+  get out() {
+    const r = (x) => Math.round(x * 100) / 100;
+    return { n: this.n, ms: this.n ? r(this.sum / this.n) : 0, p50: this.at(0.5), p90: this.at(0.9), max: r(this.max) };
+  }
+}
+
+// The GPU's time per pass (#1225 step 6). Where the browser has a timer (EXT_disjoint_timer_query_webgl2: Chromium;
+// Firefox has none, #705) a query round each pass the page names (main, landmarks, mirror), its answer a few frames
+// later into the log of the frame it was asked in (PerfLog.gpuTime). One query runs at a time (the extension allows
+// no more): a pass ends the one before. Without a timer the frame's draw is waited for (a pixel read back) once every
+// WAIT_EVERY ms: its frame and the next are not counted (PerfLog.drawWaited). `paused`: a bench's own timer runs
+// (tools/bench/frametime.js, cityframe.js).
+const WAIT_EVERY = 1000;
+const onePixel = new Uint8Array(4);
+export class GpuPasses {
+  constructor(gl) {
+    this.gl = gl;
+    this.ext = typeof gl.createQuery === 'function' ? gl.getExtension?.('EXT_disjoint_timer_query_webgl2') ?? null : null;
+    this.q = null; this.pending = []; this.log = null; this.f = 0; this.sample = false; this.lastWait = 0; this.paused = false;
+  }
+
+  // a frame's draws begin: their times into `log` (null: a frame not logged, nothing asked); sample false: no draw
+  // waited for in it (a performance test's own stretches, src/perfTest.js)
+  frame(log, sample = true) {
+    this.poll();
+    this.log = this.paused ? null : log; this.sample = sample; this.f++;
+  }
+
+  pass(name) {
+    if (!this.ext || !this.log) return;
+    this.end();
+    const q = this.gl.createQuery();
+    this.gl.beginQuery(this.ext.TIME_ELAPSED_EXT, q);
+    this.q = { q, name, log: this.log, f: this.f };
+  }
+
+  // the pass ends; keep false: it drew nothing (the mirror's frames between its pictures), its query dropped
+  end(keep = true) {
+    const c = this.q;
+    if (!c) return;
+    this.gl.endQuery(this.ext.TIME_ELAPSED_EXT);
+    this.q = null;
+    if (keep) this.pending.push(c); else this.gl.deleteQuery(c.q);
+  }
+
+  // the answers come in order; a disjoint operation (the GPU's clock reset) drops those pending
+  poll() {
+    const gl = this.gl, P = this.pending;
+    if (!P.length) return;
+    const disjoint = gl.getParameter(this.ext.GPU_DISJOINT_EXT);
+    while (P.length && (disjoint || gl.getQueryParameter(P[0].q, gl.QUERY_RESULT_AVAILABLE))) {
+      const c = P.shift();
+      if (!disjoint) c.log.gpuTime(c.name, gl.getQueryParameter(c.q, gl.QUERY_RESULT) / 1e6, c.f);
+      gl.deleteQuery(c.q);
+    }
+  }
+
+  // after the frame's draw (from: when its first call was made), without a timer: the draw waited for, once a while
+  wait(now, from) {
+    if (this.ext || !this.log || !this.sample || now - this.lastWait < WAIT_EVERY) return;
+    this.lastWait = now;
+    this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, onePixel);
+    this.log.drawWaited(performance.now() - from);
+  }
+}
+
+// The programs compiled (#1225 step 6): their count (links) and the time in the calls that compile, link and wait for
+// the link's end (three.js asks for its status at a program's first use, which waits for a driver that links apart),
+// since the page wrapped its context (watchCompiles, as the renderer is made: before its first program)
+export const compiles = { n: 0, ms: 0 };
+export function watchCompiles(gl) {
+  if (!gl || gl.compilesWatched) return;
+  gl.compilesWatched = true;
+  const wrap = (name, after) => {
+    const f = gl[name];
+    if (typeof f !== 'function') return;
+    gl[name] = function (a, b) { const t = performance.now(); try { return f.call(gl, a, b); } finally { after(performance.now() - t, b); } };
+  };
+  wrap('compileShader', (ms) => { compiles.ms += ms; });
+  wrap('linkProgram', (ms) => { compiles.n++; compiles.ms += ms; });
+  wrap('getProgramParameter', (ms, what) => { if (what === gl.LINK_STATUS) compiles.ms += ms; });
+}
+
 // A time's distribution (1 ms bins to FETCH_BINS): its count, mean, 90th percentile and longest (#1225 step 4)
 class Dist {
   constructor() { this.n = 0; this.sum = 0; this.max = 0; this.hist = new Uint32Array(FETCH_BINS); }
@@ -263,7 +360,7 @@ export class PerfLog {
     // a hitch's record names; the renderer's counts at the last frame's end
     this.t0 = null; this.med = 0;
     this.hitch = { n: 0, over: 0, max: 0, last: [], worst: [] };
-    this.prev = { own: null, began: 0, parts: new Map(), s: null, sim: null, made: null };
+    this.prev = { own: null, began: 0, parts: new Map(), s: null, sim: null, made: null, compile: 0 };
     this.lastS = null; this.lastSim = null; this.fp = null;
     this.gp = this.gg = this.gt = -1;
     // (the latest RING frames: their times and intervals, ms; `ri` the next slot)
@@ -279,6 +376,34 @@ export class PerfLog {
     this.way = { ground: Object.fromEntries(WAY.ground.map((k) => [k, new Dist()])), objects: Object.fromEntries(WAY.objects.map((k) => [k, new Dist()])),
       slow: [], start: 0 };
     this.depth = { d: [0, 0, 0], max: [0, 0, 0], sum: [0, 0, 0], n: 0 };
+    // (step 6) the GPU's time per pass where the browser has a timer (GpuPasses: each pass's, and each frame's draw,
+    // its passes but the mirror's, the frame `f` whose sum `s` is open), else the draws waited for and the frames left
+    // out after one (`skip`); the programs compiled: the count and time at the reset and at the last counted frame's end
+    this.gpu = { passes: new Map(), draw: new FineDist(), f: -1, s: 0, wait: new FineDist(), skip: 0 };
+    this.c0 = { n: compiles.n, ms: compiles.ms }; this.cAt = compiles.ms;
+  }
+
+  // a pass's GPU time (ms), its query asked in the frame f (GpuPasses)
+  gpuTime(name, ms, f) {
+    const G = this.gpu;
+    let d = G.passes.get(name);
+    if (!d) G.passes.set(name, d = new FineDist());
+    d.add(ms);
+    if (name === 'mirror') return;
+    if (f !== G.f) { if (G.f >= 0) G.draw.add(G.s); G.f = f; G.s = 0; }
+    G.s += ms;
+  }
+
+  // a draw waited for (ms from its first call to the picture done, GpuPasses.wait): its frame and the next one, whose
+  // interval holds the wait, are not counted
+  drawWaited(ms) { this.gpu.wait.add(ms); this.gpu.skip = 2; }
+
+  // the GPU's times as a summary carries them: { timer: true, main, landmarks, mirror: each pass's, draw: a frame's
+  // passes but the mirror's }, each { n, ms (mean), p50, p90, max }; without a timer { timer: false, wait }; or null
+  gpuSummary() {
+    const G = this.gpu;
+    if (G.passes.size) return { timer: true, ...Object.fromEntries([...G.passes].map(([k, d]) => [k, d.out])), ...(G.draw.n ? { draw: G.draw.out } : {}) };
+    return G.wait.n ? { timer: false, wait: G.wait.out } : null;
   }
 
   // a tile's way, timed as it was made (src/groundFile.js GroundTiles.onWay, kind 'ground'; src/tileObjects.js, 'objects')
@@ -310,9 +435,9 @@ export class PerfLog {
   // one drawn frame while driving: now (ms), the tram's route position, the renderer's counts, the game time it
   // stepped (s; several steps when the frame took over 50 ms, #609). True when the frame was counted.
   frame(now, s, info, sim = null) {
-    const dt = now - this.last;
+    const dt = now - this.last, skip = this.gpu.skip > 0 && this.gpu.skip-- > 0; // (after a draw waited for: step 6)
     this.last = now;
-    if (!(dt > 0 && dt < GAP) || document.hidden) { this.prev.own = null; return false; }
+    if (!(dt > 0 && dt < GAP) || document.hidden || skip) { this.prev.own = null; return false; }
     this.hist[Math.min(BINS - 1, Math.round(dt))]++;
     this.n++; this.sum += dt;
     this.t0 ??= now;
@@ -357,6 +482,7 @@ export class PerfLog {
     // (this frame, for a hitch in the interval after it: no allocation but where the renderer made something)
     const p = this.prev;
     p.own = ms; p.began = performance.now() - ms; p.s = this.lastS; p.sim = this.lastSim; p.made = this._made();
+    p.compile = compiles.ms - this.cAt; this.cAt = compiles.ms; // (step 6: the programs' compiling in it, ms)
     p.parts.clear();
     if (!parts) return;
     this.fp = parts;
@@ -434,7 +560,7 @@ export class PerfLog {
       ...(this.heap.drop ? { gc: r1(this.heap.drop) } : {}),
       ...(known && p.s !== null ? { s: Math.round(p.s) } : {}), ...(at ? { at: [Math.round(at.x), Math.round(at.y)], tile: at.tile ?? null } : {}),
       ...(known && p.sim !== null ? { stepped: Math.round(p.sim * 1000) } : {}), parts,
-      ...(known && p.made ? { made: p.made } : {}), events: this.fp ? this.fp.between(known ? p.began : now - dt, now) : [] };
+      ...(known && p.made ? { made: p.made } : {}), ...(known && p.compile >= 0.1 ? { compile: r1(p.compile) } : {}), events: this.fp ? this.fp.between(known ? p.began : now - dt, now) : [] };
     h.last.push(rec);
     if (h.last.length > HITCH_LAST) h.last.shift();
     const w = h.worst;
@@ -514,6 +640,9 @@ export class PerfLog {
       ...outside.since(this.o0),
       // (step 4: the tiles' ways, timed per tile, and the queue's depth)
       ...((w) => (w ? { tiles: w } : {}))(this.waySummary()),
+      // (step 6: the GPU's time per pass, or the draws waited for; the programs compiled in the log and since the page opened)
+      ...((g) => (g ? { gpu: g } : {}))(this.gpuSummary()),
+      compiles: { n: compiles.n - this.c0.n, ms: Math.round(compiles.ms - this.c0.ms), page: { n: compiles.n, ms: Math.round(compiles.ms) } },
       // (step 5: the machine's speed as the summary is made)
       ...(score ? { cpuScore: cpuScore() } : {}),
       ...(mem ? { heapMB: Math.round(mem.usedJSHeapSize / 1e6) } : {}),
@@ -561,6 +690,7 @@ export function browserOf(ua) {
 
 // The GPU's time per frame (EXT_disjoint_timer_query_webgl2): begin()/end() around the draw, poll() each frame
 // collects the answers that are ready (a query answers a few frames later). null where the browser has no timer.
+// The benches' (tools/bench); the pages' own are per pass (GpuPasses)
 export function gpuTimer(gl) {
   const ext = gl.getExtension?.('EXT_disjoint_timer_query_webgl2');
   if (!ext || typeof gl.createQuery !== 'function') return null;
