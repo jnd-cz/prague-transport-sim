@@ -1424,9 +1424,17 @@ export class Traffic {
         // (a car whose own path is blocked does not hold its turn: one close behind an obstacle, or
         // stopped behind a stopped one; line 9 s 8679, three cars waited for each other that way)
         && !(o.seen && (o.seen.gap < 4 || ((o.vNow ?? 0) < 0.3 && o.seen.v < 0.3)))
-        && (o.toEnd < dist - 0.05 || (Math.abs(o.toEnd - dist) <= 0.05 && o.id < c.id)))
+        && (o.toEnd < dist - 0.05 || (Math.abs(o.toEnd - dist) <= 0.05 && o.id < c.id))
+        // (nor one of a side entry without a light, which gives way to a car coming on green: below)
+        && !(!o.lane.light && plan.from.light && this.lightAspect(plan.from.light) === 'green'))
       || (!o.conn && o.lane !== plan.from && o.lane.to === J && o.toEnd - o.half < 2.8 && !(o.plan && o.plan.at === J) && this._nearLaneEnd(plan, o.lane, true))
-      || (!o.conn && o.lane !== plan.to && o.lane.from === J && o.s - o.half < 2.8 && o.seen?.car !== c && this._nearLaneEnd(plan, o.lane, false))) && !passes(o));
+      || (!o.conn && o.lane !== plan.to && o.lane.from === J && o.s - o.half < 2.8 && o.seen?.car !== c && this._nearLaneEnd(plan, o.lane, false))
+      // (an approach without a light into a junction with lights is an unsignalled side entry and gives way to a car
+      // coming on green, whatever holds that car a moment: the record's §2, #1190. Taken as first come, a car on green
+      // standing behind one still in the junction lost its turn to the side street's next car, and the next: line 22 s 8844,
+      // seed 3, our tram stood 455 s behind such a car on the rails, the side street's cars crawling through)
+      || (!plan.from.light && !o.conn && o.lane !== plan.from && o.lane.light && o.plan && o.plan.at === J && o.toEnd < 30
+        && this._conflict(o.plan, plan) && this.lightAspect(o.lane.light) === 'green')) && !passes(o));
     return { exitFull, blocker };
   }
 

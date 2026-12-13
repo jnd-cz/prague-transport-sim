@@ -53,6 +53,22 @@ LOCAL = """async (shut) => {
   return { lanes, next, on: [...on], a: turned, b: { active: b.active, road: b.lane?.k }, hits: r.hits.length, overlaps: r.overlaps.length };
 }"""
 
+# a lit main road (green) across an unlit one-way side street with a car every 2 s at 9 m/s: the main road's car comes
+# while the side street's stream already crosses (the record's §2: an unsignalled side entry gives way, #1190)
+GREEN = """async () => {
+  const { build, laneOf, addCar, run } = window.S;
+  const T = build({ roads: [{ p: [[-120, 0], [0, 0]], o: 1 }, { p: [[0, 0], [120, 0]], o: 1 }, { p: [[0, -80], [0, 0]], o: 1 },
+    { p: [[0, 0], [0, 80]], o: 1 }], format: 'city' });
+  laneOf(T, 0).light = { J: { aspect: () => 'green' }, group: 'main', back: 0, head: -1 };
+  const a = addCar(T, { road: 0, s: 20, vNow: 10, next: 1, id: 1 }), side = laneOf(T, 2);
+  let id = 100, last = -Infinity, entered = null;
+  const r = run(T, { t: 30, each: (T, clock) => {
+    if (clock - last >= 2 && !T.cars.some((c) => c.active && c.path === side.path && c.s < 14)) { last = clock; addCar(T, { road: 2, s: 2, vNow: 9, next: 3, id: id++ }); }
+    if (entered === null && (a.conn || a.lane?.k === 1)) entered = Math.round(clock * 10) / 10;
+  } });
+  return { entered, fed: id - 100, hits: r.hits.length, overlaps: r.overlaps.length };
+}"""
+
 SAME = """async ([name, args]) => {
   const S = window.S;
   const go = (fmt) => {
@@ -130,6 +146,15 @@ class TrafficScenes(unittest.TestCase):
         self.assertEqual(r['on'], [])
         self.assertEqual(r['a'], 2)
         self.assertEqual(r['b'], {'active': False, 'road': 3})
+        self.assertEqual((r['hits'], r['overlaps']), (0, 0))
+
+    def test_a_car_on_green_goes_before_an_unlit_side_streets_next_car(self):
+        # (#1190, the record's §2: an approach without a group is an unsignalled side entry and gives way; before, a car on
+        # green waited for the side street's cars as long as they came, line 22 s 8844, seed 3, our tram 455 s behind it)
+        r = self.page.evaluate(GREEN)
+        self.assertGreaterEqual(r['fed'], 10, r)
+        self.assertIsNotNone(r['entered'], r)
+        self.assertLess(r['entered'], 11.5, r)  # (12.6 before: it let the side street's next car go first)
         self.assertEqual((r['hits'], r['overlaps']), (0, 0))
 
     def test_a_junction_without_signs_lets_every_car_through(self):
