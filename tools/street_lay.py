@@ -269,13 +269,17 @@ def shift(v, d):
 def smooth_lanes(chain, rec, per, length, kinds, part=None, lam=LANE_LAM):
     """The lanes (strips of `kinds`) of a laid street smoothed along it, in place: a lane is the same along a stretch
     of the street (`part`, (edge, direction along the street) -> the stretch: a node where that direction's count of
-    lanes changes ends one, since a lane added or dropped renumbers those beside it; smoothed together, lane 0 of an
+    lanes changes ends one, or where the lanes against it begin or end, since a lane added or dropped renumbers those
+    beside it and a one-way street's lane lies about its line; smoothed together, lane 0 of an
     approach with a turn lane pulled the exit's lanes 2 to 3 m across, and parted at every junction, a driveway's too,
     the kinks went from 3,437 to 5,945) by its kind, its direction there and its number; its two edges, station by
     station on every edge, are smoothed over the street's metres, and stay empty where the division has none. A
     station weighs by `src` and by the street it stands for, as the line's; one over LANE_OUT off the smoothed lane
-    weighs less on a second pass (a 1 m edge's lane read 15 m off had pulled the next street's start 5 m across).
-    Returns the number of lanes smoothed."""
+    weighs less on a second pass (a 1 m edge's lane read 15 m off had pulled the next street's start 5 m across). A
+    station with no measure (`src` j, a junction's mouth) beyond the measured ones keeps the lane's place at the last of
+    them (the user, 2026-12-13: Blatiny's parking way in, a one-way edge before a two-way aisle, took the aisle's lane
+    run on along its slope, 3.2 m right of its line and over the kerb; Ohrada's western arm, the lane against on the
+    lane along). Returns the number of lanes smoothed."""
     from scipy.interpolate import make_smoothing_spline
     rows = defaultdict(list)
     part = part or {}
@@ -291,7 +295,7 @@ def smooth_lanes(chain, rec, per, length, kinds, part=None, lam=LANE_LAM):
                 if a[k] is not None and b[k] is not None:   # (in the street's frame: right of its direction)
                     lo, hi = sorted((a[k] * sg, b[k] * sg))
                     w = (W_JUNCTION if src[k] == "j" else W_SURVEY) * min(1.0, length[e] / n / SPACING)
-                    rows[(part.get((e, s_[1] * sg), 0), s_[0], s_[1] * sg, s_[2])].append((float(ts[k]), lo, hi, w, e, j, k))
+                    rows[(part.get((e, s_[1] * sg), 0), s_[0], s_[1] * sg, s_[2])].append((float(ts[k]), lo, hi, w, e, j, k, src[k] != "j"))
     done = 0
     put = defaultdict(dict)
     for key, rr in rows.items():
@@ -311,6 +315,12 @@ def smooth_lanes(chain, rec, per, length, kinds, part=None, lam=LANE_LAM):
             if not (r > LANE_OUT).any():
                 break
             w = np.where(r > LANE_OUT, w * (LANE_OUT / np.maximum(r, 1e-9)) ** 2, w)
+        # (a station with no measure beyond the measured ones keeps the lane as it was at the last of them: the
+        # spline runs on along its slope there, 3 m across in 20 m)
+        seen = np.array([x[7] for x in rr])
+        if seen.any() and not seen.all():
+            tc = np.clip(t, t[seen].min(), t[seen].max())
+            slo, shi = np.where(seen, slo, f_lo(tc)), np.where(seen, shi, f_hi(tc))
         for x, u, v in zip(rr, slo, shi):
             put[(x[4], x[5])][x[6]] = (u, v)
         done += 1
@@ -374,7 +384,12 @@ def apply(edges, E, P, ring=(), lanes=(), log=print):
             for (e0, s0), (e1, s1) in zip(chain, chain[1:] + [(None, 0)]):
                 for d in (1, -1, 0):
                     part[(e0, d)] = k[d]
-                    if e1 is not None and count_at(rec[e0], s0, d, kset, last=True) != count_at(rec[e1], s1, d, kset, last=False):
+                    if e1 is None:
+                        continue
+                    c0, c1 = ([count_at(rec[e], sg, x, kset, last=e is e0) for x in (d, -d)] for e, sg in ((e0, s0), (e1, s1)))
+                    # (and where the lanes against it begin or end: a one-way street's lane lies about its line, a
+                    # two-way one's right of it)
+                    if c0[0] != c1[0] or (d and bool(c0[1]) != bool(c1[1])):
                         k[d] += 1
                         st["stretches parted where a direction's lanes change"] += 1
             st["lanes smoothed along their street"] += smooth_lanes(chain, rec, per, length, kset, part)

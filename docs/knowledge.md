@@ -3501,6 +3501,20 @@ Review these when realism matters; most move into the build in M2.
     line, crossing or kerbs lie past or by it (Blatiny's at the zebra's near edge, as the user drew it). The kerbs'
     clearing is no measure for it: on Ohrada's arm, streets meeting at a slant, it is MOUTH_MAX 30 m. A car's stop
     stays the stop line's (`lights`). 170 driveways; junctions joined for the lane left between them 1,790 → 1,077.
+  - *A lane is not run on past its measured stations, nor smoothed from a two-way street into a one-way one*
+    (`street_lay.smooth_lanes`; the user, 2026-12-13). The smoothed lane ran on along its slope over the stations
+    with no measure (a junction's mouth, `src` j): Blatiny's parking way in, a one-way edge of two such stations
+    before a two-way aisle whose right lane drifted 0.1 m a metre, lay 3.2 m right of its line and over the kerb;
+    on Ohrada's western arm the lane against lay on the lane along for 40 m. Such a station now keeps the lane's
+    place at the last measured one, and a stretch ends where the lanes against begin or end (2,384 stretches more).
+    Kinks 3,280 → 3,392, ways straight on moving over 1.5 m 5,274 → 5,589: a one-way street's lane about its line
+    meets a two-way one's right of it with a step that the smoothing had spread out.
+  - *Ohrada's western arm is the division's, not the laying's* (3270, -141, read on the photo 2026-12-13): OSM tags
+    2 lanes (1 + 1) and draws the way in the carriageway's middle; the survey's kerbs are 19 m apart. The photo shows
+    a bus bay along the north kerb, one lane beside it and, south of a queue with an articulated bus, two dashed
+    lines: likely one lane out and three in, the directions parting a lane north of OSM's line. The division lays
+    1 + 1 about the line, the lane against on the queue's lane, 8 m of shoulder north of it. The paint is in shade and
+    unread there. A fact for `truth.json` or the paint's reading in shade (#732's list).
   - *A turn into a driveway takes its room before the node* (`city_lanes`; the user, Starý Hloubětín 7905, 845). The
     street's lanes through a driveway's node had their ends held as at a stop line, so the right turn in began at the
     node and reached back; they are now moved back for it like a fork's. An edge whose lane goes on through a join

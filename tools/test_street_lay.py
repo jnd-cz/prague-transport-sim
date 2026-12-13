@@ -123,6 +123,33 @@ class Lay(unittest.TestCase):
         self.assertTrue(all(abs(v) <= 2 for v in lo[:n]), lo)
         self.assertTrue(all(abs(v - 60) <= 2 for v in lo[n:]), lo)
 
+    def test_a_station_with_no_measure_keeps_the_lane_s_place_at_the_last_measured_one(self):
+        # a street east: 100 m surveyed, its lane drifting 0.2 m a station; then 40 m of a junction's mouth with no
+        # measure (src j, no kerbs), the lane at the rules' place. The mouth's stations take the lane's place at the last
+        # measured station: they do not run on along its drift
+        E, P = roads([(0, 1, [[0, 0], [100, 0]]), (1, 2, [[100, 0], [140, 0]])], ways=[5, 5])
+        edges = [record(0, P, 0.0, lane=(0.0, 3.0)), record(1, P, 0.0, src="j", lane=(0.0, 3.0))]
+        for i in (3, 4):
+            edges[0]["strips"][0][i] = [v + 20 * k for k, v in enumerate(edges[0]["strips"][0][i])]
+        edges[1]["kerb"] = [[None] * 4, [None] * 4]
+        S.apply(edges, E, P, lanes=(0,), log=lambda *_: None)
+        last = edges[0]["strips"][0][3][-1]
+        self.assertGreater(last - edges[0]["strips"][0][3][0], 150)     # (the drift is the lane's: kept)
+        self.assertTrue(all(abs(v - last) <= 3 for v in edges[1]["strips"][0][3]), (last, edges[1]["strips"][0][3]))
+
+    def test_a_one_way_street_s_lane_is_not_smoothed_with_a_two_way_one_s(self):
+        # a two-way street east (a lane each way either side of its line), going on one-way: its lane about the line.
+        # The two are other lanes: the one-way's stays about its line
+        E, P = roads([(0, 1, [[0, 0], [100, 0]]), (1, 2, [[100, 0], [200, 0]])], ways=[5, 5])
+        two, one = record(0, P, 0.0, lane=(0.0, -3.0)), record(1, P, 0.0, lane=(1.5, -1.5))
+        a0, b0 = two["strips"][0][3], two["strips"][0][4]
+        two["strips"].append([0, -1, 0, [-v for v in b0], [-v for v in a0], "-" * 10])
+        edges = [two, one]
+        st = S.apply(edges, E, P, lanes=(0,), log=lambda *_: None)
+        self.assertEqual(st["stretches parted where a direction's lanes change"], 2)
+        mid = [(u + v) / 2 for u, v in zip(one["strips"][0][3], one["strips"][0][4])]
+        self.assertTrue(all(abs(v) <= 3 for v in mid), mid)
+
     def test_a_side_street_s_end_meets_the_through_street_s_line_at_the_node(self):
         # a street east along y = 0 through a node at x 60 (its carriageway's middle at y 1.5), a side street south from
         # the node (its middle 2 m east of OSM's line): the side street's laid line ends where the through one passes
