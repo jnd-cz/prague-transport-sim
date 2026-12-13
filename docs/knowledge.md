@@ -243,6 +243,15 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   known to us; ours counts collectors in at a contact 2 m past each entry head and out 15 m past the far end.
   src/junction.js has the wire contacts (tools/junctions.py places them by default) and the buttons; the switch's
   setting, the radio and car loops are later steps.
+- **A tram behind cars on its own track** (#1190, the user's answer to PR #1259's question 6, 2026-12-13): where the
+  cars drive on the tram's track before its stop line (Karmelitská before Újezd), the build puts their group in
+  conflict with the tram's (j21711417: 5.5 m past the tram's stop line), so the two go in different stages. The tram's
+  call then cut the cars' stage to its 8 s minimum each cycle, and its own go came while the cars ahead of it stood at
+  red: line 22 seed 4 stood 183 s there. One queue, the cars first (`Junction.flush`, src/game.js): while cars of a car
+  group stand on our track between the tram and its head, within the call's 140 m, the controller asks for their stage
+  as for a tram's and holds it while they go (30 s at most); the tram's own call waits until they are gone. Line 22's
+  five seeds: held by cars 32, 113, 33, 224 and 99 s a run, then 20, 12, 9, 40 and 12; late 117 s at most, then 11.
+  The oncoming trams' and the AI trams' own queues are not told yet.
 - **A walk across a street in segments** (#1035, 2026-12-07): of 2,118 signalled crossing records 758 lie in walks of
   2-9 (a carriageway each way, the tracks), and 792 of their ends were the next crossing's node, mid-road. The
   maintainer wants each segment's two heads (a part each way and the tracks, lit apart). The survey's areas

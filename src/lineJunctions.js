@@ -32,6 +32,8 @@ export const BUTTON = 120;    // s between walkers' presses of a button, on the 
 export const LOCK = 10;       // s a tram stands at its red stop line with no call before its driver calls by hand (the
                               // contact lock on the pole: Pražské tramvaje, "Technika" 2.5; the player's is #1099)
 export const STAND = 15;      // m before its stop line a tram standing counts as standing at it
+export const FLUSH_REACH = CALL; // m before its stop line a tram's queue of cars on its track is served first (flush):
+                              // the reach of its call
 export const EXCHANGE = 15;   // s: a late tram at the stop before is ready this long after it checks in (its passengers
                               // off and on, a fixed delay: the maintainer on #33, 2026-12-08)
 const SOON = 5;               // s: a car light the controller does not know turns for a tram call due this soon
@@ -195,6 +197,12 @@ export class LineJunctions {
     if (J.called(g) || J.open(g) || J.starting.has(g)) { delete m[k]; return; }
     m[k] = (m[k] ?? 0) + dt;
     if (m[k] >= LOCK) { J.request(g, J.clock, who); delete m[k]; }
+  }
+
+  // the cars of car group g are queued on our track before the signal's stop line (src/game.js _runJunction): its
+  // controller serves them first (Junction.flush)
+  flush(sig, g) {
+    sig.jn.J.flush(sig.jn.g, g);
   }
 
   // a committed tram holds the signal's group (back: the oncoming trams')
