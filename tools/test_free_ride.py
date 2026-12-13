@@ -124,8 +124,16 @@ DRIVE = """async () => {
     const sb = ys(both);
     out.overheadWire.both = { spans: both.spans, across: sb.filter((v, i) => i % 2 === 0 && v[0] === 10 && Math.abs(v[2] + 5) < 1e-6 && sb[i + 1][0] === 10 && Math.abs(sb[i + 1][2] - 8) < 1e-6).length };
   }
+  // (driven as a driver drives, #1257: on the drive lever up to the limit under the tram and the lower one ahead, braking
+  // for it in time, so never over a curve's or a switch's derailment margin; `top` km/h at most)
+  const keep = (top = 99) => {
+    const G = A.game, nx = G.nextLimitChange(), lim = Math.min(top, G.currentLimit) / 3.6;
+    const ok = nx ? Math.min(lim, Math.sqrt((nx.v / 3.6) ** 2 + 2 * 0.5 * nx.d)) : lim;
+    T.eq.setLever(T.v > ok ? -5 : T.v < ok - 0.8 ? 5 : 0);
+  };
+  const drive = (n) => { for (let i = 0; i < n; i++) { keep(); A.step(0.05); } };
   // over the first switch faced, as it lies
-  const past = (n, cap = 6000) => { for (let i = 0; i < cap && !(R.place.i > n.piece && R.s > n.s + 25); i++) A.step(0.05); };
+  const past = (n, cap = 6000) => { for (let i = 0; i < cap && !(R.place.i > n.piece && R.s > n.s + 25); i++) { keep(); A.step(0.05); } };
   const n1 = R.nextSwitch(4000);
   out.first = n1 && { dist: n1.dist, legs: n1.legs.length, set: n1.set };
   // (the rails' lean under the tram: the edge's cant and cross level, as the tiles' rails are laid)
@@ -150,8 +158,7 @@ DRIVE = """async () => {
   const f1 = L ? L.switches.find((w) => Math.abs(w.s - n1.s) < 1) : null;
   out.first.contact = f1?.contact ?? null;
   let leg1 = n1.legs[n1.set];
-  T.eq.setLever(5);
-  A.step(0.05, 400); // (20 s on the last drive step)
+  drive(400); // (20 s on drive, kept to the limits)
   out.after20 = { v: T.v, s: R.s - out.start.s };
   const w0 = A.worked ? A.worked.length : 0;
   // (#1123) the cab view, on drive: the frame's canvas drawn on, the mirror's picture made, the desk's numbers the tram's
@@ -243,7 +250,7 @@ DRIVE = """async () => {
     for (let i = 0; i < 12000; i++) {
       const d = R.nextSwitch(4000)?.dist ?? 0, v = T.v;
       if (v < 0.01 && d < 38) break;
-      eq.setLever(d > 22 + v * v / 1.6 ? (v < 9 ? 4 : 0) : -5);
+      if (d > 22 + v * v / 1.6) keep(32); else eq.setLever(-5);
       A.step(0.05);
     }
     eq.setLever(-5);

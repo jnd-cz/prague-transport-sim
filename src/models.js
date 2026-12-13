@@ -889,17 +889,20 @@ function arrowTexture(dir) {
   return arrowTextures[dir];
 }
 
-export function makeSwitchIndicator() {
-  // hangs from the span wire: origin at track level, box at ~6.2 m
+export function makeSwitchIndicator({ y = 6.15, hang = true } = {}) {
+  // hangs from the span wire: origin at track level, box at ~6.2 m; on a support (`hang` false) its box at `y` alone
   const g = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.48, 0.3), lambert(0x111111));
-  box.position.y = 6.15;
+  box.position.y = y;
   const mat = new THREE.MeshBasicMaterial({ map: arrowTexture('straight') });
   const face = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.44), mat);
-  face.position.set(0, 6.15, 0.155);
-  const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.5, 0.04), lambert(0x333333));
-  hanger.position.set(0, 6.6, 0);
-  g.add(box, face, hanger);
+  face.position.set(0, y, 0.155);
+  g.add(box, face);
+  if (hang) {
+    const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.5, 0.04), lambert(0x333333));
+    hanger.position.set(0, y + 0.45, 0);
+    g.add(hanger);
+  }
   g.userData.set = (dir, blinkOff = false) => {
     const tex = arrowTexture(blinkOff ? 'off' : dir);
     if (mat.map !== tex) { mat.map = tex; mat.needsUpdate = true; }

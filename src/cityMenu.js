@@ -5,7 +5,10 @@
 // (the one leaving next by the device's clock until the player picks; Enter or a double click on it begins it at once)
 // from the start stop picked under it, else the free ride, the line beside Start saying which. The line
 // list's legacy line games load their own page (#1185). The settings as on the line game's page: kept on this device,
-// read by the next ride; the performance test runs a line game's shift, so its button waits there.
+// read by the next ride; the performance test drives the city's reference run (src/perfTest.js CityPerfTest, #1225), the
+// reference test line 17's shift of the line game.
+// The last ride kept on this device heads the Drive tab (#1261): what it was and how long ago, and Continue, which
+// begins it again where it was left (src/cityDrive.js resume). Start over a kept run with points says so once first.
 import { t, getLang, setLang, onLangChange } from './i18n.js';
 import { initMenu } from './menu.js';
 import { initHelp } from './help.js';
@@ -25,9 +28,10 @@ const $ = (id) => document.getElementById(id);
 
 // `load`: the page's loader (src/loading.js); `audio`: the page's TramAudio (the Audio tab's volume); `graph`: the
 // city's TrackGraph; `lines`: data/lines.json's; `attribution`: the city's files' credits; `renderer`: the page's (the
-// drawing's scale); `start(url)`: a ride begun by its address part (src/cityDrive.js begin). Returns { vehicles (a
-// promise of the registry's), open(why) }.
-export function initCityMenu({ load, audio, graph, lines = [], attribution = '', renderer, start }) {
+// drawing's scale); `start(url)`: a ride begun by its address part (src/cityDrive.js begin); `kept()`: the last ride
+// kept, or null; `resume()`: Continue; `perfTest()`: the performance test begun. Returns { vehicles (a promise of the
+// registry's), open(why) }.
+export function initCityMenu({ load, audio, graph, lines = [], attribution = '', renderer, start, kept = () => null, resume = () => {}, perfTest = null }) {
   const selLine = $('selLine'), what = $('startWhat');
   // the line games, legacy (the user, 2026-12-10, #1185): picking one loads its page
   const legacy = document.createElement('optgroup');
@@ -46,14 +50,44 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   };
   fromSel.addEventListener('change', runPicked);
   // what Start begins, said beside it (a reason the last one did not begin, in red, until the next choice)
+  let replace = false; // (Start over a kept run with points: said once, and the next Start begins)
   const showStart = (why = null) => {
+    if (!why) replace = false;
     const w = picked ? picked.label : free?.label();
     what.textContent = why ?? (w ? t('menu.startWhat', { what: w }) : t('menu.startNone'));
     what.classList.toggle('bad', !!why);
     $('btnStart').disabled = !w;
   };
-  // the ride begun (the page closes the menu)
-  const begin = (url) => start(url);
+  // the ride begun (the page closes the menu); over a kept run with points, once it was said that it replaces it
+  const begin = (url) => {
+    const k = kept(), l = k?.label;
+    if (k?.kind === 'run' && l?.score && !replace) {
+      showStart(t('menu.replaceRun', { run: l.run ?? l.line, pts: l.score }));
+      replace = true;
+      return null;
+    }
+    replace = false;
+    return start(url);
+  };
+  // Continue: the last ride kept, as the menu opens
+  const ago = (ms) => {
+    const m = Math.max(0, Math.round(ms / 60000));
+    return m < 1 ? t('ago.now') : m < 60 ? t('ago.min', { n: m }) : m < 2880 ? t('ago.h', { n: Math.round(m / 60) }) : t('ago.d', { n: Math.round(m / 1440) });
+  };
+  const keptText = (k) => {
+    const l = k.label || {}, when = ago(Date.now() - (k.saved || Date.now()));
+    if (k.kind === 'run') {
+      return t('menu.contRun', { run: l.run ?? l.line, line: l.line, head: l.head, k: l.k, n: l.n, stop: l.stop ?? '–', time: l.dep != null ? hm(l.dep) : '', pts: l.score, ago: when });
+    }
+    if (l.run) return t('menu.contAfter', { run: l.run, pts: l.score, ago: when });
+    return l.to ? t('menu.contFreeTo', { to: l.to, ago: when }) : t('menu.contFree', { ago: when });
+  };
+  const showKept = () => {
+    const k = kept();
+    $('contBox').hidden = !k;
+    if (k) $('contWhat').textContent = keptText(k);
+  };
+  $('btnContinue').addEventListener('click', () => { void resume(); });
   free = initFreeMenu({ selLine, graph, city: true, read: (u) => load.get(u), go: (url) => { void begin(url); },
     onEdit: () => { picked = null; freeLast = true; fromBox.hidden = true; $('pickList').selectedIndex = -1; showStart(); },
     onChange: () => showStart(), canStart: () => !!picked });
@@ -122,7 +156,11 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
     setSetting('aa', want);
     if (setting('aa') === want) location.reload(); else $('optAA').checked = !$('optAA').checked;
   });
-  $('btnPerfTest').hidden = true;
+  // (the performance test: the city's reference run, its label the city's)
+  $('btnPerfTest').hidden = !perfTest;
+  $('btnPerfTest').dataset.i18n = 'menu.perfCity'; // (a language changed sets it again)
+  $('btnPerfTest').textContent = t('menu.perfCity');
+  if (perfTest) $('btnPerfTest').addEventListener('click', () => { void perfTest(); });
   $('btnPerfRef').addEventListener('click', () => { location.search = `?line=${REF_LINE}&reftest=city${gfxQuery}`; });
   // About: the city's files' credits, and which commit and data a deployed copy is (src/main.js's)
   $('attrib').textContent = attribution;
@@ -130,7 +168,7 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
     if (v) $('attrib').textContent += ` · Version ${v.tag ? `${v.tag}, ` : ''}${v.commit.slice(0, 7)} (${v.deployed.slice(0, 10)}), data ${v.data?.snapshot ?? '?'}.`;
     window.deployVersion = v;
   }).catch(() => { /* not deployed */ });
-  onLangChange(() => { legacy.label = t('menu.legacyLines'); showStart(); vehicleMenu?.refresh(); });
+  onLangChange(() => { legacy.label = t('menu.legacyLines'); showStart(); showKept(); vehicleMenu?.refresh(); });
   // (last: a kept setting is put back through its control's own change handler, every one of them set by now)
   initMenu({ audio });
   showStart();
@@ -139,6 +177,7 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
     // the menu over the page (the ride behind it paused by the page); `why`: a ride that did not begin
     open(why = null) {
       window.menu.open();
+      showKept();
       if (why) showStart(why);
     },
   };

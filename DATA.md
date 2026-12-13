@@ -125,8 +125,10 @@ decision. The index `data/tiles.json` holds every tile's box, the bytes and dige
 `objects`) and each layer's own bytes, digest and count. A rebuild of every line writes the
 ground's (`city_ground.py --city --build --changed --publish`), then the layers on that ground (`tile_objects.py`:
 the buildings, trees and retaining walls, each object in the tile of its middle, its heights from the build;
-`tile_tracks.py`, `tile_features.py`, `tile_zebras.py`, `tile_tunnels.py`, `tile_decks.py`, `tile_platforms.py`, then
-`bridge_ways.py` on the models). The layers' steps are cached steps (#1243, `rebuild.PACKERS`): they start from the
+`tile_tracks.py`, `tile_features.py`, `tile_zebras.py`, `tile_tunnels.py`, `tile_decks.py`, `tile_platforms.py`;
+`tile_network.py`, what walkers and cars read in a tile: the footway graph's runs with heights and sidewalks, the
+crossings, doors, platforms' accesses and the roads' heights, #1189, read by `src/tileNetwork.js`; then `bridge_ways.py`
+on the models). The layers' steps are cached steps (#1243, `rebuild.PACKERS`): they start from the
 index as the ground left it, the layers' parts dropped (`tile_file.ground_only`), and each adds its own, so a rebuild
 with nothing changed skips them all and a change runs the first layer it reaches and those after it. `tile_objects.py`
 is keyed by tile within that (`tools/layer_keys.py`): it builds the tiles whose objects' inputs changed within 100 m

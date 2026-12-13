@@ -20,6 +20,7 @@ import { driveCity } from './cityDrive.js';
 import { TileObjects } from './tileObjects.js';
 import { buildCityRails } from './cityRails.js';
 import { credits } from './provenance.js';
+import { frameParts as P, watchCompiles } from './perf.js';
 
 export const CITY = 'city'; // (the line's name in the address and the answers' store)
 const FIRST = 250; // m round the first view held before the page opens (tiles of 500 m: four at most)
@@ -51,6 +52,7 @@ export async function startCity(load, params, lines = []) {
   await load.begin('terrain');
   const canvas = $('gl');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: GFX.antialias, logarithmicDepthBuffer: GFX.logDepth });
+  watchCompiles(renderer.getContext()); // (the programs compiled, from the first: src/perf.js, #1225 step 6)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, GFX.maxPixelRatio));
   window.renderer = renderer;
   const scene = new THREE.Scene(), sky = new THREE.Color('#b9cfe0');
@@ -110,7 +112,9 @@ export async function startCity(load, params, lines = []) {
     window.world = world;
     // (the ride the address asks for, or the menu: src/cityDrive.js reads the address)
     await driveCity({ load, scene, camera, renderer, world, tiles, graph: new TrackGraph(graph), tracks, step: heights.step, objects, files: { graph, heights },
-      lines, attribution: credits({ graph, tiles: file.index }), draw: () => { objects?.tick(); if (landmarks) landmarks.draw?.(renderer, camera, scene); } });
+      lines, attribution: credits({ graph, tiles: file.index }), origin: file.layout.origin,
+      // (their parts of a frame named for the frame-time log, src/perf.js, #1225)
+      draw: () => { P.begin('objects'); objects?.tick(); P.end(); if (landmarks) landmarks.draw?.(renderer, camera, scene); } });
     return;
   }
   // (the streets along the tracks and the city's quarters by name, tools/city_names.py; data before it names no place)

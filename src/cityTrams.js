@@ -67,6 +67,7 @@ const WAY_LOOK = 400;     // m of its way ahead a tram's right of way is looked 
                           // interlaced track before either saw the other's way)
 const FAR = 120;          // m: one further than this from the shared stretch does not hold up one nearer to it
 const YIELD_EVERY = 0.25; // s between those looks
+const JUMP = 5;           // m in one step past which a tram was put there, drawn where it is (src/between.js, #1267)
 
 export class CityTrams {
   // `fleet`: src/cityRuns.js Fleet; `graph`: TrackGraph; `z(edge, off)`: the top of rail there; `world`: the scene's
@@ -87,6 +88,8 @@ export class CityTrams {
   step(t, x, y) {
     const dt = this.t === null ? 0 : t - this.t;
     this.t = t;
+    // (where each stood before this step, on its route then: drawn between, pose)
+    for (const n of this.near.values()) { n.was = n.place.s; n.wasR = n.R; }
     // (the clock set: every near tram back where the timetable has it)
     if (dt < 0 || dt > 2) { for (const [v, n] of [...this.near]) this._drop(v, n); this.looked = -Infinity; }
     if (t - this.looked >= LOOK || t < this.looked) {
@@ -475,8 +478,12 @@ export class CityTrams {
 
   _dist(R, s, x, y) { const p = this._at(R, s); return Math.hypot(p[0] - x, p[1] - y); }
 
-  // the near ones' models where their places are (each frame)
-  pose() {
-    for (const n of this.near.values()) placeConsist(n.model, n.place.s, (q) => this._at(n.R, q));
+  // the near ones' models where their places are (each frame): `u` of the way from where each stood before the last step
+  // to where it stands (src/cityDrive.js drawnS, #1267), none across a jump over JUMP m or onto another route
+  pose(u = 1) {
+    for (const n of this.near.values()) {
+      const s = u < 1 && n.wasR === n.R && n.was !== undefined && Math.abs(n.place.s - n.was) <= JUMP ? n.was + (n.place.s - n.was) * u : n.place.s;
+      placeConsist(n.model, s, (q) => this._at(n.R, q));
+    }
   }
 }

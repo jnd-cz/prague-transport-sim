@@ -3178,6 +3178,23 @@ Review these when realism matters; most move into the build in M2.
   switch until the heading has turned 80 % of the way. On the five lines: 12 on line 9 (Anděl, Újezd, Lazarská, Flora,
   Karlovo náměstí …), 3 on 17 (Výstaviště, Ke Stírce, Vozovna Kobylisy), 6 on 22, 8 on 23, 3 on 37; two switches of
   one junction a few metres apart make overlapping turns. `game.lamps.turns` lists them.
+- **The switch lamps in the city** (`src/cityLamps.js`, #1252): each facing switch's leg named by where it leads 14 m on
+  (the leg most in line straight, the others left or right of it, as the free ride names a corner's ways). On graph
+  build e0fb3335, 31 of the 694 lamps name their legs otherwise read 4 m on (the legs nearly coincide for their first
+  metres), and 46 two-leg switches have their legs on opposite sides 14 m on, each at least 3° off the way in (61 at
+  2°, 35 at 4°): Y switches, where this rule shows one leg as straight. A lamp shows the middle dot for 0.5 s while
+  its switch moves to another leg, then blinks from its holder's front 8 m before the switch (the radio's receiver)
+  until no tram is over the switch (the maintainer, #1252). In the cab's view (62° high, pitched 2° down, the
+  screen's top 7 % the roof) a lamp at 6.15 m leaves the view about 8 m ahead of the eye. **Where it hangs**
+  (`tools/city_placement.py` hang_lamps; the maintainer, #1252: past the switch, on the closest pole on the right the
+  cab sees): on graph build 0e9adf6d's 715 facing switches, 415 on a pole and 31 on a wall's rosette 0–30 m past the
+  switch, at most 10 m right of the way in and 40° off ahead from the eye with the front at the switch; 269 have none
+  (200 of the 326 short at 8 m had their right supports further off: the rule's poles stand at the kerb) and hang
+  from the wire over the rightmost way 8 m past. The lamp 8.0 m from its switch at the median (p90 19.6 m).
+  **The way shown where the ways part to both sides** (`tools/switch_lamps_review.py`, `reports/review/switch-lamps.json`):
+  48 of the 715 facing switches have two ways at least 3° off the way in on opposite sides (the smaller 3–9°); the
+  maintainer's answers (left and right with no straight, the other way straight, or no lamp: worked by hand, as a
+  depot's fan often is) go to data/truth.json `switchLamps`, which hang_lamps writes as the record's `lampShows`.
 - **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
   what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
   road edges. Measured on the city (main `27342369`, data 2026-12-09a; 54,379 edges, 307,261 stations, 3,044 km):
@@ -3324,7 +3341,15 @@ Review these when realism matters; most move into the build in M2.
   bridge or tunnel parts them (Modřanská's embankment and bridges on line 17: V Náklích, Komořanská, Československého
   exilu pass under the tram), nor where the crossing it guards on the route's own track lies over 15 m behind it
   (Plzeňská's carriageway signal at Makovského towards Řepy). A car signal on a carriageway beside the track guards
-  nothing the tram crosses (Bělohorská where the Královka loop crosses its lane, Pod Krejcárkem). A signalled
+  nothing the tram crosses (Bělohorská where the Královka loop crosses its lane, Pod Krejcárkem). A car signal tagged
+  for one way of its road (`traffic_signals:direction`) on a road within 30° of the track stands for the trams going
+  that way alone (the city's placement, `road_way`, #1234): in Trojská OSM maps one each way, 52 m apart, where trams
+  and cars share one stop line going west and stand apart going east (maintainer, #1234), and both stood for both
+  ways. City-wide it took 10 of 605 heads, each the other way's: 3 moved within their junction, 4 left with another
+  head of the trams' way, 3 with none (Holešovická tržnice and Kotlářka, where OSM maps the other way's alone;
+  Dubečská's fire station, whose signal for the trams' way the rules don't take). The other way's still mark where
+  the junction is (`junction_middles`): without them its middle, between its first and last signal, came short on
+  165 heads (Nádraží Braník's 19 m, under the railway bridge); with them 11 differ, where the groups changed. A signalled
   pedestrian crossing whose footway meets the track stands for a head where no other signal stands within 45 m (the
   stop's crossing at Bertramka, OSM `highway=crossing` `crossing=traffic_signals`, no `traffic_signals` node); beside a
   junction's signals it is that junction's. A head whose stop line lies before the last conflict of the junction the
@@ -3598,8 +3623,17 @@ Review these when realism matters; most move into the build in M2.
   at 12–17 km/h, so the drivers keep a signed limit. The old 0.8 m/s² was a design value (0.65 comfortable, about 1.0 the
   upper bound) in 5 km/h steps: 20 km/h for R 45–60 m. At 1.0 the rides go over our limit in no curve on 6312's ride and in
   three on 6921's (4–8 km/h). With it the autopilot's moving time in the stops check fell by 95 s on line 22 and 55 s on line 23,
-  with fewer presses and the same energy. Derailment (`src/speedRules.js` `derailRisk`): a second over 2.25 m/s² in a curve, 1.5
-  times its limit's speed, or 1.5 times a switch's, crossing's or loop's 15 (maintainer, #451).
+  with fewer presses and the same energy. Derailment (`src/speedRules.js` `derailRisk`): a second over 2.89 m/s² in a curve, 1.7
+  times its limit's speed, or 1.7 times a switch's, crossing's or loop's 15 (maintainer, #451; 1.5 until #1257), in the line game
+  and on the city's page alike.
+  **On the city's graph** (#1268, from the maintainer's drive north of Okrouhlická):
+  - The radius near a node reads 10 m on through each edge straight on, and straight on past a dead end (`tools/cant.py`
+    `graph_curvature`). It stopped with the first edge, and a chord past the run's end read 90 degrees, R 10.2 m. A
+    0.6 m edge between two straights gave them 15 km/h, and 490 edges had such a spot; none since.
+  - An edge's posted speed comes from the OSM way nearest each sample, but a way nearest only by a hair is the edge's
+    own (`tools/osm_speeds.py` `own_way`, TIE 0.5 m). At a fork the curve's way converges on the straight's: the
+    western curve's 10 km/h lay 0.1 m from the straight there and gave it 10 over 11 m. 168 edges changed, most over
+    an edge's first or last 0.5–7.5 m.
 - Stop zone −20…+12 m; adhesion dry 0.30, rain 0.17, leaves 0.15; demand peaks 7–9:30 and 15:30–17:30.
 - **Traffic**: cars wait at the track only while the tram's body is on the crossing or it is about to
   arrive (16 m / 4 s); AI trams both ways run 0.2 m/s under the limit (the oncoming ones ran at 0.85 of it until

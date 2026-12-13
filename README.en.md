@@ -107,6 +107,7 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
 | `L` | high beams: held, a flash; with `Shift`, on and off |
 | `V` | cab or outside view |
 | `O` | autopilot on and off |
+| `T` | the city, a run: skip a wait before a departure (the autopilot drives, to a minute before it) |
 | `M` | sound on and off |
 | `P` / `Esc` | pause |
 | `F9` | write to us (feedback) |
@@ -262,20 +263,36 @@ tram, dark glass is the game.
 ### Menu options
 
 The menu opens on **Drive** (a run of the timetable, the free ride and the line games); Start and Help stay at its foot
-and the language at its top whatever the tab. **Drive a run of the timetable** lists every tram trip of the day
+and the language at its top whatever the tab. Coming back to the game (the page loaded again, its tab opened again)
+opens the menu over the place you left, and **Continue** at its top begins the last ride again where it was: a run with
+its clock, points and stops, a free ride with its end stop; paused until you go on. The game keeps it on this device as
+the tram leaves each stop, every 10 s of driving and as the page is left. Start over a kept run with points asks
+first. **Drive a run of the timetable** lists every tram trip of the day
 (today where a timetable covers it) with its run, by time (the default), by line and run or by stop (every line
 through it), irregular ones too (short turns, pull-outs, pull-ins). In the menu over the city the trip leaving next by
 your device's clock is picked until you pick another, or the free ride; **Start stop** under the list begins it at a
 later stop of its trip (the first by default), and Start (or Enter or a double click in the list) begins it there
 20 s before it leaves, the doors open and the boarding done, scored from then on; beside the button it says what
-starts. In a line game a trip of this line sets the stop
+starts. At each trip's last stop a card shows its points and stops (and the run's points so far), gone as the tram
+moves off. The run's end, leaving its route and a derailment show the results: Ride on free (after a derailment Back
+on the rails: the derailment's points stay and the run goes on), Drive again or Back to menu. A switch thrown against
+the run's route is said; thrown back before the tram gets there, nothing happens. Passed, it is **off the route** (−150),
+and the card offers the ways back: to the next stop, the shortest way on (the stops left out count as missed), back to
+the stop served before the switch, the run again, or its end; the way picked shows on the top bar, the minimap and the
+switch chips, and where the tram gets onto the route the run goes on. On a run the doors open while moving (100),
+rolling back (30), wheel flats from locked wheels (40) and the dead-man pedal, where the menu turns it on (50), cost
+points too. Where the run's tram stands before a departure from a terminus (or another stop) more than a minute
+and a half off, a button under the top bar and the **T** key offer to skip the wait: time runs 20× faster, the autopilot
+drives (it pulls up as the trams ahead leave and stands at the stop with the doors open), and a minute before the
+departure the tram is the driver's again. Any control brings time back to ×1 sooner. In a line game a trip of this line sets the stop
 and the trip and one the network covers opens the city's page; one of another built line opens its world, the rest say
 their route is not built yet. The other tabs hold the settings, kept on this device:
 
 - **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, obstacles, the weather and the
   outdoor temperature.
-- **Graphics:** render resolution, antialiasing, the performance overlay, the Performance test (in a line game) and the
-  Reference test.
+- **Graphics:** render resolution, antialiasing, the performance overlay, the Performance test (in a line game that
+  line's, in the city a run of line 17 from Palackého náměstí), the Reference test and, during a ride, a report of how
+  it runs.
 - **Audio:** the volume and mute (also `M`), the stop announcements.
 - **Vehicles and add-ons:** the tram model, fleet number, livery, sounds and set; the packages.
 - **Controls:** Simple or Advanced, every key, the gamepad drawn with what each button does, the touch buttons.
@@ -408,7 +425,11 @@ helps most is how driving and the traffic feel to you.
 - **Smoothness:** a performance test in the menu drives a fixed stretch of a line by autopilot for a minute and
   shows how the game keeps up; you can send the result. Please run the Reference test at least once: always
   line 17 with the detailed model, so machines compare; the Performance test measures the line you have
-  loaded. After a shift the game asks whether to send its performance summary.
+  loaded, in the city always the same run of line 17 through the centre. After a shift the game asks whether to send
+  its performance summary. When the game stutters or freezes during a ride, pause it (`Esc`) and press Performance
+  report (or in the menu, Graphics): you see what goes and can add where and while doing what it happened; nothing
+  goes without your Send. Record 30 s, in the same places, takes you back to the ride and records every frame for
+  30 s, then shows the same report with the recording.
 - **Leave for now:** the ground and kerbs, buildings and street furniture (they come with the next layers of the
   world), the simplified cars and pedestrians, the synthesised sound, power in steps instead of current through
   the accelerator, driving in one direction only and the missing depots.

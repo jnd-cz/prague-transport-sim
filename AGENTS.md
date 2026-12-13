@@ -104,8 +104,9 @@ things are done, and why a rule exists, is in the files it points to:
   (DEVELOPING.md lists them). Multi-line scripts go into a file, not a shell heredoc.
 - **Ports:** dev server `python tools/serve.py 8742` (Claude; Codex 8743); never use or stop 8740. A tool or test
   that needs a page starts its own server on a free port.
-- **Tests:** `python -I tools/test_all.py` (`--browser` adds the page tests, `-k name` picks some). A changed tool
-  runs its `tools/test_<tool>.py`; a new tool gets one; a test that drives a page has a time limit.
+- **Tests:** Python CI, `python -I tools/test_all.py --smoke` for game changes, and the change's tier checks.
+  Shared startup and data-format changes run the full matrix (`--browser`), as does the nightly run on pinned
+  data. A changed tool runs its `tools/test_<tool>.py`; a new tool gets one; a test that drives a page has a time limit.
 - **Which checks a change needs:** `python -I tools/tiers.py` picks them from the diff (the table is in it); a
   change of two kinds runs both; `/regress` runs them. A world checkpoint (W1, W2 …) runs every check on every line.
 - **Heavy jobs take turns** (#516; DEVELOPING.md, Heavy jobs, lists the tools that take
@@ -151,7 +152,6 @@ things are done, and why a rule exists, is in the files it points to:
 |---|---|---|---|
 | stops, load10 | 9 seed 2; 17 seed 1, `load10` seed 5 | one brake-to-drive change with nothing in front, 1.1–1.7 m before the stop point (Klamovka s 6091; Strossmayerovo náměstí s 14589) | #756 |
 | crossing | 17 | 3 unexplained pedestrian obstructions: a ground footway up to 29 mm over the rail head (-2486,-8571; -2524,-9070; -730,-2562) | #1219 |
-| `test_city_trams` | the city | 9 trams held behind one leaving later (limit 4) and 5 times two waiting trams on one another, all at Ústřední dílny DP, line 11: the platform read 10.3 m longer moves the resting front back | #1229 |
 | page load | lines without them | console 404s for optional sidecars (`line9.dtm.json`, `.signals`) | (expected) |
 
 ## Code and docs
