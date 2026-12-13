@@ -122,6 +122,36 @@ class Build(unittest.TestCase):
         self.assertEqual((x8["road"], x8["track"], x8["foot"]), ([-1, 4], [3, 1500], -1))   # (a road node on a level crossing)
         self.assertEqual((x9["groups"], x9["button"]), ([], 0))
         self.assertEqual(c["crossings"]["signalled of a footway with a walkers' group"], 1)
+        self.assertEqual(x7["lanes"], [])   # (no lanes file read)
+
+    def test_a_crossing_names_the_lanes_it_crosses(self):
+        out, c = self.build(lanes={"crossings": [[0, 6, 5000], [0, 5, 5000], [2, 9, 16000]]})
+        x7, (x8, x9) = out[(0, 0)][2][0], out[(1, 0)][2]
+        self.assertEqual((x7["lanes"], x8["lanes"], x9["lanes"]), ([5, 6], [], [9]))
+        self.assertEqual(c["crossings"]["naming the lanes they cross"], 2)
+
+    def test_a_vienna_stop_names_the_lanes_between_its_track_and_the_kerb(self):
+        # the track along y = 0 west to east (track edge 0); the road over it the same way (road edge 0) with a lane
+        # each way 2.5 m off its line: east right of it (y = -2.5, between the track and the kerb 4 m out), west left
+        G = {"edges": {"xy": [flat([[0, 0], [100, 0]])]}}
+        R = {"build": "r", "edges": {"a": [0], "b": [1], "xy": [flat([[0, 0], [100, 0]])], "length": [100000],
+                                     "car": [1], "psv": [0], "level": [0]}, "crossings": []}
+        lanes = {"kinds": ["drive", "bus", "cycle", "parking"],
+                 "lanes": {"edge": [0, 0, 0], "dir": [1, -1, 0], "i": [0, 0, 1], "kind": [0, 0, 3], "off": [250, -250, 500],
+                           "w": [300, 300, 200], "from": [0, 0, 0], "to": [10000, 10000, 10000]}}
+        S = {"stops": [{"id": "U1Z1P", "name": "a stop", "dir": 1, "point": [0, 60], "p0": [0, 40], "p1": [0, 60], "vienna": 4.0},
+                       {"id": "U2Z1P", "name": "another", "dir": 1, "point": [0, 90], "p0": [0, 80], "p1": [0, 90], "vienna": None}]}
+        out, c, none = tn.stop_lanes(S, G, R, lanes, T, E0, N0)
+        self.assertEqual(dict(out), {(0, 0): [["U1Z1P", 0, 4000, 6000]]})   # (the east lane, along the platform)
+        self.assertEqual((c["Vienna-type stops"], c["with a lane between the track and the kerb"], none), (1, 1, []))
+        # (the stop the other way: its right is the north side, where the lane goes west, the tram's way)
+        S["stops"][0].update({"dir": -1, "p0": [0, 60], "p1": [0, 40], "point": [0, 40]})
+        out, c, none = tn.stop_lanes(S, G, R, lanes, T, E0, N0)
+        self.assertEqual(dict(out), {(0, 0): [["U1Z1P", 1, 4000, 6000]]})
+        # (a stop with no platform's ends: the tram's length before its point, 31 m to 1 m)
+        S["stops"][0].update({"dir": 1, "p0": None, "p1": None, "point": [0, 70]})
+        out, c, none = tn.stop_lanes(S, G, R, lanes, T, E0, N0)
+        self.assertEqual(dict(out), {(0, 0): [["U1Z1P", 0, 3900, 6900]]})
 
     def test_every_platform_has_an_access(self):
         out, c = self.build()
@@ -158,7 +188,7 @@ class File(unittest.TestCase):
         b = Build()
         b.setUp()
         out, _ = b.build(rings=[[[502, 103], [512, 103], [512, 113], [502, 113]]])
-        runs, ways, xs, ds, acs = out[(1, 0)]
+        runs, ways, xs, ds, acs, sls = out[(1, 0)]
         blob = tn.network_file("e1_n0", "g", {"footways": "f", "roads": "r"}, (500, 0, 1000, 500), runs, ways, xs, ds, acs)
         h, a = tn.read(blob)
         self.assertEqual((h["layer"], h["footways"], h["roads"]), ("network", "f", "r"))
