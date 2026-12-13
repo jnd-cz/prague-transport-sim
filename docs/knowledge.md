@@ -3401,6 +3401,19 @@ Review these when realism matters; most move into the build in M2.
     itself still has lanes of the rules' width about OSM's line (about 1 m off the paint there).
   - *The curves*, of 107,379 paths: 66,147 arcs, 32,427 shifts, 6,980 with no room (8,150 before the forks' rules),
     836 from or to a lane left with no length, 148 ways back; 6,663 over 40 m (12,233 by the nodes' own mouths).
+- **Cars on the city's lanes** (`src/traffic.js` `_loadCityLanes`, `_cityLights`, #1190; the record's §8 step 4;
+  measured 2026-12-13 on the lanes built with `--areas` on the batch's data 0e9adf6d):
+  - *A lane is drawn as the build draws it* (`laneSpan`, the JS of `city_lanes.lane_span`): its edge's points between
+    its two ends, each moved square to the segment it lies on. The traffic scenes written so (`tools/bench/scenes.js`
+    `cityNetwork`) run as on a line's network to the mm at every step: the format changes no rule.
+  - *The lanes are cut at every node*, so a light may stand two lanes on: a car came off a 3.9 m unlit lane onto a
+    5.4 m lit one at 6.1 m/s and went in on red (line 17 seed 1). A car heeds the light of the lane after an unlit
+    next one within 60 m, and is not put in within 50 m of one that is not green.
+  - *Which lanes cars drive*: `drive` only. A bus lane is not a car's (taxis aside, which the traffic has none of); a
+    lane used both ways is one lane each way on the same middle.
+  - *Lights*: a lane's group is shown by its junction's controller; the line game runs one for every junction a lane
+    within 600 m of its routes has a group of (line 17: 426 lit lanes of 270 groups at 161 junctions, 185 controllers
+    with the route's own).
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as

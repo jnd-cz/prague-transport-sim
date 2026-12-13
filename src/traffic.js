@@ -554,7 +554,9 @@ export class Traffic {
         if (area && !p.some(([x, y]) => area(x, y))) { this.roadOf.set(e, null); continue; }
         const lv = E.level?.[e] || 0;
         road = { path: new Path(p), k: e, b: lv > 0 ? 1 : 0, t: lv < 0 ? 1 : 0, dk: null, lanes: [] };
-        road.hf = lv ? ((w) => (x, y) => w(x, y) + 0.12)(this.ground.way(p, lv > 0, lv < 0)) : (x, y) => this.ground.surface(x, y);
+        // (a bridge's or a tunnel's span made when a car first stands on it: Start reads no ground past its window, #658)
+        let span = null;
+        road.hf = lv ? (x, y) => (span ||= this.ground.way(p, lv > 0, lv < 0))(x, y) + 0.12 : (x, y) => this.ground.surface(x, y);
         this.roadOf.set(e, road);
         this.roads.push(road);
         if (road.path.length >= 15) addIndex('r', this.roads.length - 1, road.path); // spawn only on real streets
@@ -1886,6 +1888,7 @@ export class Traffic {
     const J = this.game.junctions?.carGroups ? this.game.junctions.carGroups([...want].sort()) : new Map();
     const R = this.cityRoads, headOf = new Map();
     this.headLights = [];
+    this.headsPlaced = [];
     for (const h of H?.heads || []) {
       if (h.kind !== 'car' || !h.pole || !J.has(h.group)) continue;
       const road = this.roadOf?.get(h.stop?.[0]);
@@ -1898,7 +1901,12 @@ export class Traffic {
       if (!headOf.has(h.group)) headOf.set(h.group, []);
       headOf.get(h.group).push(this.heads.length);
       this.headLights.push([this.heads.length, { group: h.group, J: J.get(h.group) }]);
-      this.heads.push({ x, z: -y, h: this.ground.surface(x, y), face });
+      // (its height once its tile holds the ground's lookup: Start reads no ground past its window, #658; the view places
+      // it then, this.headsPlaced)
+      const head = { x, z: -y, h: null, face }, i = this.heads.length;
+      this.heads.push(head);
+      const place = () => { head.h = this.ground.surface(x, y); this.headsPlaced.push(i); };
+      if (this.ground.later) this.ground.later(x, y, place); else place();
     }
     let n = 0;
     for (const lane of this.laneList) {

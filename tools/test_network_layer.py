@@ -46,6 +46,7 @@ START = """async (seed) => {
   const inSpan = g.data.crossings.map((s, k) => [k, s]).filter(([, s]) => spans.some(([a, b]) => s > a + 8 && s < b - 8))
     .map(([k, s]) => [k, g.profile.overBridge(s)]);
   return { reads, missed, held: window.groundTiles.lookups.size, tiles: window.groundTiles.tiles.size,
+    city: !!T.city, placed: (T.heads || []).filter((h) => h.h !== null).length,
     n: { roads: T.roads.length, lanes: T.laneList.length, walks: T.walks.length, doors: T.doors.length, lights: T.lightLanes.length,
          pedCross: T.pedCross.length, heads: T.heads.length, pedHeads: T.pedHeads.length },
     lanes: T.laneList.map((l) => [l.k, l.dir, l.sel, mm(l.path.p[0][0]), mm(l.path.p[0][1]), l.path.p.length]),
@@ -87,16 +88,27 @@ class StartReadsNoSurvey(unittest.TestCase):
 
     def test_the_network_is_the_files(self):
         N = self.net
-        self.assertEqual(self.r["n"], {"roads": len(N["roads"]), "lanes": len(N["lanes"]), "walks": len(N["walks"]),
-                                       "doors": len(N["doors"]), "lights": len(N["lights"]), "pedCross": len(N["pedCross"]),
-                                       "heads": len(N["heads"]), "pedHeads": len(N["pedHeads"])})
-        self.assertEqual(self.r["lanes"], [[L["road"], L["dir"], L["sel"], L["p"][0], L["p"][1], len(L["p"]) // 2] for L in N["lanes"]])
+        n = self.r["n"]
+        self.assertEqual({k: n[k] for k in ("walks", "doors", "pedCross", "pedHeads")},
+                         {"walks": len(N["walks"]), "doors": len(N["doors"]), "pedCross": len(N["pedCross"]), "pedHeads": len(N["pedHeads"])})
         self.assertGreater(len(N["pedCross"]), 0)
+        if self.r["city"]:
+            # (the cars on the city's lanes, #1190: data/city.lanes.json's within reach of the routes, their lights the
+            # lanes' groups, the car heads data/city.heads.json's, each placed once its tile holds the ground's lookup)
+            self.assertGreater(n["lanes"], 1000)
+            self.assertGreater(n["lights"], 0)
+            self.assertGreater(n["heads"], 0)
+            return
+        self.assertEqual({k: n[k] for k in ("roads", "lanes", "lights", "heads")},
+                         {"roads": len(N["roads"]), "lanes": len(N["lanes"]), "lights": len(N["lights"]), "heads": len(N["heads"])})
+        self.assertEqual(self.r["lanes"], [[L["road"], L["dir"], L["sel"], L["p"][0], L["p"][1], len(L["p"]) // 2] for L in N["lanes"]])
 
     def test_heights_are_the_files(self):
         """The heads stand on the heights the build stored (#682), and the bridges' and road tunnels' ways run between
         the build's ends."""
         for poles, key in zip(self.r["poles"], ("heads", "pedHeads")):
+            if key == "heads" and self.r["city"]:
+                continue  # (the city's car heads: on the tiles' ground as they come, #1190; none read past the window)
             self.assertEqual(len(poles), len(self.net[key]))
             worst = max((abs(y - h["z"] / 100) for y, h in zip(poles, self.net[key])), default=0)
             self.assertLess(worst, 0.001, key)
