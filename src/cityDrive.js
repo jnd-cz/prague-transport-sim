@@ -47,7 +47,8 @@
 // by a src/rideGame.js guide), back to the stop served before it (its kept state, `snaps`), the run from its start, or
 // its end there. The dead-man pedal is the menu's option, as in the line game. A wait before a run's departure may be
 // skipped (src/skipWait.js): the clock FAST times its pace under the autopilot, to SKIP_TO s before it. Inspect mode (the
-// line game's dev tool, src/inspect.js; I or `?inspect`, #1266): its steps, its camera, the autopilot on a run.
+// line game's dev tool, src/inspect.js; I or `?inspect`, #1266): its steps, its camera, the autopilot on a run. A frame
+// between two steps draws our tram, the camera and the timetable's trams between them (drawnS, as src/main.js, #1267).
 //
 // `&route=` puts the tram on a timetable's route instead (#1017): `route=L22V5` a shape of data/city.routes.json, or
 // `route=22&dir=1` a line's name and its direction (0 or 1; `dir` then reads as the timetable's), the shape most trips
@@ -573,8 +574,9 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (game.sync()) track();
   };
 
-  const pose = () => {
-    placeConsist(model, ride.s, (q) => ride.at(q));
+  // our tram's model at `s` (where it is drawn: the frame's drawnS, below)
+  const pose = (s = ride.s) => {
+    placeConsist(model, s, (q) => ride.at(q));
     poseT3(model, { doors: game.otherDoorsOpenness, front: game.frontDoorOpenness, braking: tram.brake > 500, track: tram.trackMagnets,
       collector: CONTACT_WIRE - RAIL_TOP, indicate: lamps.indicate, clock: game.clock, highBeam: lamps.high || lamps.held });
     // the indicators' relay ticks in the cab as they go on and off (src/main.js placeTram)
@@ -797,6 +799,14 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   if (params.has('debug')) overlay.toggle();
 
   let then = performance.now(), owed = 0, clock = 0, hudTimer = 0, live = true, lastDraw = -Infinity, inMenu = null, keptAt = 0;
+  // Where our tram is drawn (#1267; src/main.js drawnS, #722): between its place before the frame's last step (`sWas`, on
+  // the route as it was made then) and after it, by the time owed since that step. A frame takes 0, 1 or 2 steps at a
+  // rate other than 60 Hz; drawn where the steps leave it, the tram moved unevenly from frame to frame, and against the
+  // outside view's eased camera it jittered by up to a step's way (0.23 m at 50 km/h). None across a jump over 5 m, a
+  // remade route, inspect's steps or a skipped wait (their steps are their own). `between()`: how far, 0 to 1.
+  let sWas = null, madeWas = -1;
+  const between = () => (sWas === null || madeWas !== ride.made || fast || page.inspect.active || Math.abs(ride.s - sWas) > 5 ? 1 : Math.min(1, owed / STEP));
+  const drawnS = () => { const u = between(); return u < 1 ? sWas + (ride.s - sWas) * u : ride.s; };
   // the ride's line: on a timetable's route the line, where it goes and its next stop (off it, why); the clock and the
   // timetable's trams; the graph's edge, the track's end
   const text = () => {
@@ -868,6 +878,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       const t0 = performance.now(), c0 = clock;
       owed += dt * (fast ? FAST : 1);
       while (owed >= STEP) {
+        sWas = ride.s; madeWas = ride.made;
         stepOnce(STEP); owed -= STEP; clock += STEP;
         if (!fast) continue;
         if (!goesOn(game, fast.n)) { unskip(game.onRun && !game.ended && !game.derailed ? 'done' : null); owed = Math.min(owed, STEP); }
@@ -882,14 +893,15 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       : ws ? t('skip.offer', { left: mmss(ws.sched - game.clock) }) : null, !!fast);
     controls.leverClicks();
     remade();
-    pose();
+    const ds = drawnS();
+    pose(ds);
     model.visible = view.chase || insp; // (the cab view draws its frame, not the car round the eye)
-    trams?.pose();
+    trams?.pose(between());
     // (the heads' aspects, where a controller runs)
     // (a head of our route shows the way our route takes past it)
     if (junctions) for (const [key, m] of heads) { const o = game.sigs.get(key), sh = junctions.show(o ? o.jn : m.userData.head); m.userData.set(sh.aspect, sh); }
     if (insp) page.inspect.update(dt);
-    else poseCamera(camera, view, { model, s: ride.s, tram, route: ride, profile: ride, dt, t: clock });
+    else poseCamera(camera, view, { model, s: ds, tram, route: ride, profile: ride, dt, t: clock });
     // (the timetable's trams' small parts by their size on screen, the set's nearer end: src/t3simple.js detailSimple, #705)
     if (trams) {
       const k = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)), c = camera.position;
@@ -922,7 +934,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const api = { ride, tram, model, view, opened, lists, posts, trams, junctions, get heads() { return heads; }, switchLamps, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, overlay, paused: false,
     get time() { return time; }, set time(v) { time = v; game.clock = v; },
     get pilot() { return page.pilot; }, set pilot(v) { page.pilot = v; game.autopilot = !!v; },
-    step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); pose(); trams?.pose(); },
+    step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); sWas = null; pose(); trams?.pose(); }, // (drawn where they stop)
     skip, get fast() { return fast; } };
   // The ride ended (the next begins): its frames, the F8 overlay, the timetable's trams and our tram off the graph
   // (their requests of the switches let go: the switches stay as they lie), what it stood in the world
