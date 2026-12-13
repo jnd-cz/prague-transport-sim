@@ -677,6 +677,13 @@ come from it; `tools/feedback.py --perf` shows each):
   depth each counted frame (`jobs` on their way, `ready` to be made, `objects` on their way: mean and most). A shift's
   or a ride's log begins before its start's window loads, so its tiles are in it; a test's minute begins at the
   departure.
+- **The processor score** (`cpuScore`, #1225 step 5; `src/perf.js` cpuScore): rounds of a fixed piece of arithmetic
+  counted in 20 ms, higher on a faster processor, in every summary as it is made (a note's, the report's, a test's after
+  its minute) and in a test's at its departure (`cpuScoreBefore`); the benches `tools/frametime.py` and
+  `tools/cityframe.py` take one before their frames and one after. Two results of one machine are compared with their
+  scores: a run whose score moved ran on a machine in another state (power, heat, other work). Here (Arc A770 machine,
+  headless Chromium): 7,673 to 8,068 in three in a row, 1,390 to 1,665 with Chromium slowing the page's processor 4
+  times (4.8 times less); the line test's 8,442 at its departure and 8,312 after its minute.
 - **A draw waited for** (`drawWaitMs`, a test's 3 s after its minute): each frame reads a pixel back, which
   returns once the GPU has drawn the frame; the time from the draw's first call to that. It holds the draws'
   calls, so it is the upper bound of the GPU's time, and follows it: in Chromium here the timer's 2.2, 5.5 and

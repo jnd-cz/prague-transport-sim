@@ -2,7 +2,7 @@
 // How the game runs on the player's machine (#350; src/main.js's until #421): the offer to send a shift's frame-time
 // summary, the menu's performance test and its frame-rate overlay. The frame-time log itself is src/perf.js.
 // The city's page (src/cityDrive.js, #1225 step 1b) runs the same test on a run of its own (CityPerfTest).
-import { PerfLog, machine, gpuTimer } from './perf.js';
+import { PerfLog, machine, gpuTimer, cpuScore } from './perf.js';
 import { GFX, gfxQuery } from './gfx.js';
 import { t } from './i18n.js';
 import { sendNote } from './report.js';
@@ -17,7 +17,7 @@ const $ = (id) => document.getElementById(id);
 // or never (src/menu.js, #896). el: the results card's place for the offer; `report` (src/perfReport.js): its Send
 // opens the report, the numbers shown with a note of the player's (#1225), instead of sending them at once
 export function offerPerf(el, perfLog, line, report = null) {
-  const sum = perfLog.summary();
+  const sum = perfLog.summary(false);
   if (!sum || sum.seconds < 30) return;
   let pref = null;
   try { pref = localStorage.getItem(PERF_KEY); } catch { /* (no storage) */ }
@@ -117,7 +117,9 @@ export class PerfTest {
     const el = now - this.test.t0, pt = this.test;
     // (the minute is measured from the departure: boarding and the doors take ~14 s after the start, 2026-11-11 trace)
     const off = el > PT_WARM && (tram.v > 0.5 || el > PT_WARM + 60000);
-    if (pt.phase === 'warm' && off) { pt.phase = 'run'; pt.t1 = now; pt.s0 = tram.s; perfLog.reset(pt.meta); }
+    // (the machine's speed at the departure, before the log's reset: its frame is not counted; the summary takes it again
+    // after the minute, #1225 step 5)
+    if (pt.phase === 'warm' && off) { pt.phase = 'run'; pt.meta.cpuScoreBefore = cpuScore(); pt.t1 = now; pt.s0 = tram.s; perfLog.reset(pt.meta); }
     else if (pt.phase === 'run' && now - pt.t1 > PT_LEN) {
       // (the minute's numbers are taken here: the two stretches after it are apart)
       pt.sum = { ...perfLog.summary(), gpuMs: pt.timer?.median() ?? null, driven: Math.round(tram.s - pt.s0), pixelRatio: renderer.getPixelRatio() };
@@ -171,7 +173,7 @@ export class PerfTest {
     this.test = null;
     P.game.paused = true;
     P.hud.show(false);
-    const half = pt.logs?.[0].summary(), full = pt.logs?.[1].summary(), r1 = (x) => Math.round(x * 10) / 10;
+    const half = pt.logs?.[0].summary(false), full = pt.logs?.[1].summary(false), r1 = (x) => Math.round(x * 10) / 10;
     const sum = { ...pt.sum, ...(GFX.key ? { gfx: GFX.key } : {}),
       // (the draw waited for: ms from its first call to the picture done; the windows at half the resolution, and
       // the windows between them at the full one to read them against)
@@ -191,7 +193,7 @@ export class PerfTest {
         ${row('pt.fps', sum.fps)}${row('pt.slow20', `${sum.over[20]} %`)}${row('pt.slow33', `${sum.over[33]} %`)}${row('pt.p90', `${sum.ms.p90} ms`)}
         ${sum.cpuMs !== undefined ? row('pt.cpu', `${sum.cpuMs} ms`) : ''}${sum.drawWaitMs !== undefined ? row('pt.drawWait', `${sum.drawWaitMs} ms`) : ''}
         ${sum.half ? row('pt.half', `${sum.half.fps} (${sum.half.size.join(' x ')}); ${t('pt.halfFull')} ${sum.half.full.fps}`) : ''}
-        ${sum.gpuMs !== null ? row('pt.gpu', `${sum.gpuMs} ms`) : ''}${row('pt.draws', sum.calls.mean)}
+        ${sum.gpuMs !== null ? row('pt.gpu', `${sum.gpuMs} ms`) : ''}${row('pt.draws', sum.calls.mean)}${row('pt.score', `${sum.cpuScoreBefore ?? '?'} / ${sum.cpuScore}`)}
         ${row('pt.tris', `${(sum.triangles.mean / 1e6).toFixed(2)} M`)}${row('pt.gpuName', m.gpu || '?')}${row('pt.screen', `${m.viewport} @${m.dpr}${m.pixelRatio !== m.dpr ? ` (${m.pixelRatio})` : ''}${GFX.key ? ` · gfx ${GFX.key}` : ''}`)}
       </table>
       <div class="sub">${t('pt.note')}</div>

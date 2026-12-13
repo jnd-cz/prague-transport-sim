@@ -519,14 +519,15 @@ def perf_table(got):
             gfx = p.get("gfx") or (n.get("machine") or {}).get("gfx") or ""
             rows.setdefault((machine(n), browser(n), kind, version(n), gfx), []).append(p)
     pct = lambda p, k: f"{p['over'][k]}%" if p.get("over", {}).get(k) is not None else "-"  # noqa: E731
-    out = [f"{'machine':48} {'browser':8} {'kind':12} {'version':8} {'runs':>4} {'fps':>6} {'>20 ms':>7} {'>33 ms':>7} {'CPU ms':>7} {'draw ms':>7} {'half / full':>11} {'GPU ms':>7}  gfx"]
+    out = [f"{'machine':48} {'browser':8} {'kind':12} {'version':8} {'runs':>4} {'fps':>6} {'>20 ms':>7} {'>33 ms':>7} {'CPU ms':>7} {'draw ms':>7} {'half / full':>11} {'GPU ms':>7} {'score':>11}  gfx"]
     for (m, b, k, v, x), ps in sorted(rows.items()):
         p = ps[0]  # (the latest)
         cpu, gpu, wait, half = p.get("cpuMs"), p.get("gpuMs"), p.get("drawWaitMs"), p.get("half")
         halves = f"{half['fps']} / {half['full']['fps']}" if half and half.get("full") else "-"
+        score = score_of(p)
         out.append(f"{m[:48]:48} {b:8} {k:12} {v:8} {len(ps):>4} {p['fps']:>6} {pct(p, '20'):>7} {pct(p, '33'):>7} "
                    f"{cpu if cpu is not None else '-':>7} {wait if wait is not None else '-':>7} {halves:>11} "
-                   f"{gpu if gpu is not None else '-':>7}  {x}".rstrip())
+                   f"{gpu if gpu is not None else '-':>7} {score:>11}  {x}".rstrip())
         if p.get("parts"):
             out.append(f"{'':4}{parts(p)}")
         if any(k in p for k in ("outsideMs", "longFrames", "longTasks", "tileFetch")):
@@ -536,6 +537,13 @@ def perf_table(got):
         if (p.get("hitches") or {}).get("n"):
             out.extend(f"{'':4}{h}" for h in hitches(p))
     return out
+
+
+def score_of(p):
+    """A run's processor score (src/perf.js cpuScore, #1225 step 5): "1210" as its summary was made, "1250 / 1210" a
+    test's at its departure and after its minute; "-" for a run from before the score."""
+    a, b = p.get("cpuScoreBefore"), p.get("cpuScore")
+    return f"{a} / {b}" if a is not None and b is not None else str(b) if b is not None else "-"
 
 
 def tiles(p):

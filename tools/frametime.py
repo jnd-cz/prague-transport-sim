@@ -87,8 +87,8 @@ def measure(line, models, frames, headless, warm=120, fovs=(None,), traffic=0, s
 
 
 def table(rows):
-    lines = ["| model | field (°) | pixel ratio | frame median / p95 (ms) | fps | GPU (ms) | render CPU median / p95 (ms) | of it matrices (ms) | draw calls | triangles | nodes (scene / our set) | AI sets (m: level) | cars (drawn near / far) | people (animated: full + middle / far) |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    lines = ["| model | processor score before / after | field (°) | pixel ratio | frame median / p95 (ms) | fps | GPU (ms) | render CPU median / p95 (ms) | of it matrices (ms) | draw calls | triangles | nodes (scene / our set) | AI sets (m: level) | cars (drawn near / far) | people (animated: full + middle / far) |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         sets = ", ".join(f"{s['far']}: {s['level']}" for s in r["sets"])
         c = r.get("cars")
@@ -96,7 +96,7 @@ def table(rows):
         p = r.get("people")
         people = f"{p.get('people')} ({p.get('full', 0)} + {p.get('middle', 0)} / {p.get('far')})" if p else "boxes"
         cut = "" if r.get("drawn") == r.get("canvas") else f" (buffer cut to {r['drawn'][0]} x {r['drawn'][1]})"
-        lines.append(f"| {r['model']} ({r['kind']}) | {r.get('fov')} | {r.get('pixelRatio')}{cut} | {r['frameMedian']} / {r['frameP95']} | {r['fps']} | {r.get('gpuMs')} | {r['renderMedian']} / {r['renderP95']} | "
+        lines.append(f"| {r['model']} ({r['kind']}) | {r.get('cpuScoreBefore')} / {r.get('cpuScore')} | {r.get('fov')} | {r.get('pixelRatio')}{cut} | {r['frameMedian']} / {r['frameP95']} | {r['fps']} | {r.get('gpuMs')} | {r['renderMedian']} / {r['renderP95']} | "
                      f"{r.get('matrixMedian')} | {r.get('calls')} | {r.get('triangles'):,} | {r.get('nodes'):,} / {r.get('tramNodes')} | {sets} | {cars} | {people} |")
     return "\n".join(lines)
 

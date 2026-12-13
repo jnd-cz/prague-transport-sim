@@ -11,7 +11,7 @@
 // ends, and `rest`, the own time none of them holds; what a frame draws (calls, triangles, the scene's nodes and how
 // many are meshes shown) and the GPU's own time where the browser has a timer.
 // `pickTrip(line, at)`: a trip of the day's timetable to run, the line's nearest to `at` s (the ride's own fleet).
-import { gpuTimer } from '/src/perf.js';
+import { gpuTimer, cpuScore } from '/src/perf.js';
 
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
 const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : 0; };
@@ -91,7 +91,7 @@ export async function run({ frames = 600, seconds = null, warm = 120, pilot = fa
     }
     last = t;
   });
-  const s0 = A.ride.s;
+  const s0 = A.ride.s, before = cpuScore(); // (the machine's speed before and after the frames, #1225 step 5)
   try { await finished; } finally {
     window.requestAnimationFrame = raf;
     for (const u of undo) u();
@@ -113,6 +113,7 @@ export async function run({ frames = 600, seconds = null, warm = 120, pilot = fa
   }
   const gl = R.getContext(), med = median(own);
   return {
+    cpuScoreBefore: before, cpuScore: cpuScore(),
     // (the vehicle drawn: ours, and since #1202 the timetable's trams too)
     vehicle: A.model?.userData?.vehicle ?? null, kind: A.model?.userData?.kind ?? null,
     frames: own.length, drove: ms(A.ride.s - s0), speed: ms(A.tram.v), pilot: !!A.pilot, run: !!A.game.onRun,
