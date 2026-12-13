@@ -39,11 +39,12 @@ ORDER = """async (name) => {
 # data/city.lanes.json; #1190), every car in its lane's middle: the steps whose states (every car, walker and the tram,
 # to the mm) differ, the first of them, and whether the runs' results and the scene's report are the same
 # a street ending where it turns right (road 2) or goes straight on into a car park's aisle (road 1), and one whose only way
-# on is a driveway (road 4): the aisle and the driveway `local` in the lanes file
-LOCAL = """async () => {
+# on is a driveway (road 4): the aisle and the driveway `local` in the lanes file, or the driveway not open to cars in the
+# roads file (`shut`)
+LOCAL = """async (shut) => {
   const { build, laneOf, addCar, run } = window.S;
   const T = build({ roads: [{ p: [[-100, 0], [0, 0]], o: 1 }, { p: [[0, 0], [60, 0]], o: 1 }, { p: [[0, 0], [0, -60]], o: 1 },
-    { p: [[-100, 40], [0, 40]], o: 1 }, { p: [[0, 40], [60, 40]], o: 1 }], local: [1, 4], format: 'city' });
+    { p: [[-100, 40], [0, 40]], o: 1 }, { p: [[0, 40], [60, 40]], o: 1 }], local: shut ? [1] : [1, 4], shut: shut ? [4] : [], format: 'city' });
   const lanes = T.laneList.map((l) => l.k), next = T.nextLanes(laneOf(T, 0)).map((l) => l.k);
   const a = addCar(T, { road: 0, s: 40, id: 1 }), b = addCar(T, { road: 3, s: 40, id: 2 }), on = new Set();
   let turned = null;
@@ -116,8 +117,14 @@ class TrafficScenes(unittest.TestCase):
                 self.assertTrue(r['same'], r['results'])
 
     def test_no_car_drives_a_lane_the_city_keeps_for_its_own_places(self):
-        # (#1190, the lanes file's `local`, #1188: a car park's aisle, a driveway; the traffic has no places to go to)
-        r = self.page.evaluate(LOCAL)
+        # (#1190, the lanes file's `local`, #1188: a car park's aisle, a driveway; the traffic has no places to go to. And
+        # a road the roads file does not open to cars, `car` 0: the driveway here, as the line network's cars)
+        for shut in (False, True):
+            with self.subTest(shut=shut):
+                self.local(shut)
+
+    def local(self, shut):
+        r = self.page.evaluate(LOCAL, shut)
         self.assertEqual(sorted(r['lanes']), [0, 2, 3])
         self.assertEqual(r['next'], [2])
         self.assertEqual(r['on'], [])

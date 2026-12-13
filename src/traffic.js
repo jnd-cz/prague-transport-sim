@@ -519,8 +519,12 @@ export class Traffic {
     const E = R.edges, L = C.lanes, nL = L.edge.length, drive = C.kinds.indexOf('drive');
     // (a car park's aisle, a driveway, a yard: lanes a car takes only to reach a place on them, never through, `local`,
     // #1188. The traffic has no places to go to: no car is put on one or turns into one, and one whose only way on is
-    // into one leaves there, as at the traffic area's edge)
-    const local = new Set((C.local || []).map(([ln]) => ln));
+    // into one leaves there, as at the traffic area's edge. So are the lanes of an edge the roads file does not open to
+    // cars, `car` 0 (placement.road's `c`: a service road, a living street, one for access or deliveries only), as the
+    // line network gave its cars only the others: a car drove a 12 m service way's lane lying on our track at Národní
+    // divadlo into our standing tram, 2.07 m deep, line 22 s 8312, seed 3, the way's tunnel level taking the tram for
+    // another level's, #1190)
+    const local = new Set((C.local || []).map(([ln]) => ln)), open = E.car;
     const edgePts = (e) => {
       const f = E.xy[e], out = [];
       let x = 0, y = 0;
@@ -550,7 +554,7 @@ export class Traffic {
     this.roadOf = new Map();
     this.cityLane = new Array(nL);
     for (let ln = 0; ln < nL; ln++) {
-      if (L.kind[ln] !== drive || local.has(ln)) continue;
+      if (L.kind[ln] !== drive || local.has(ln) || (open && !open[L.edge[ln]])) continue;
       const e = L.edge[ln];
       let road = this.roadOf.get(e);
       if (road === undefined) {
