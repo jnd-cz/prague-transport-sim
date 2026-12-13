@@ -303,6 +303,28 @@ export class RideGame {
     if (why === 'end') this.msg(t('msg.runEnd', { pts: Math.round(this.score) }), 'good', 8);
   }
 
+  // A run's state for the page's record of the last ride (src/cityDrive.js, #1261 Continue): its points, penalties and
+  // log, each stop's state by its index in the route's stops, a derailment, the doors
+  saved() {
+    const stops = [...this.runStops].map(([n, o]) => [n, { arrived: o.arrived, served: o.served, arriveClock: o.arriveClock ?? null,
+      departClock: o.departClock, done: o.done, dev: o.dev, skipped: !!o.skipped }]);
+    return { score: this.score, penalties: { ...this.penalties }, log: this.log.slice(), mark: this._mark, stops, derailed: this.derailed,
+      doors: this.doorState === 'closed' || this.doorState === 'closing' ? 'closed' : 'open' };
+  }
+
+  // What `saved` gave put back on a run begun again: the stops' states by their index (`stops` false, the run's route of
+  // another graph build: none, the stops before its start passed as a run begun at a later stop passes them)
+  restore(o, stops = true) {
+    Object.assign(this, { score: o.score, penalties: { ...o.penalties }, log: o.log.slice(), _mark: { ...o.mark }, derailed: !!o.derailed });
+    if (stops) {
+      this.runStops.clear();
+      for (const [n, st] of o.stops) this.runStops.set(n, { ...st });
+      this.doorState = o.doors === 'open' ? 'open' : 'closed';
+    }
+    this.made = -1;
+    this.sync();
+  }
+
   // The tram set back on the rails where it stands (the page's end screen after a derailment, #1261): standing and
   // braked; on a run the derailment's points stay and the run goes on
   rerail() {

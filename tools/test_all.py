@@ -53,6 +53,7 @@ NEEDS = {
     "test_run_picker.py": "data/line37.json",
     "test_run_ride.py": "data/tram.gtfs.zip",
     "test_run_end.py": "data/tram.gtfs.zip",
+    "test_city_continue.py": "data/tram.gtfs.zip",
     "test_city_signals.py": "data/city.junctions.json",
 }
 

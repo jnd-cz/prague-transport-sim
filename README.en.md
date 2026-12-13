@@ -262,7 +262,11 @@ tram, dark glass is the game.
 ### Menu options
 
 The menu opens on **Drive** (a run of the timetable, the free ride and the line games); Start and Help stay at its foot
-and the language at its top whatever the tab. **Drive a run of the timetable** lists every tram trip of the day
+and the language at its top whatever the tab. Coming back to the game (the page loaded again, its tab opened again)
+opens the menu over the place you left, and **Continue** at its top begins the last ride again where it was: a run with
+its clock, points and stops, a free ride with its end stop; paused until you go on. The game keeps it on this device as
+the tram leaves each stop, every 10 s of driving and as the page is left. Start over a kept run with points asks
+first. **Drive a run of the timetable** lists every tram trip of the day
 (today where a timetable covers it) with its run, by time (the default), by line and run or by stop (every line
 through it), irregular ones too (short turns, pull-outs, pull-ins). In the menu over the city the trip leaving next by
 your device's clock is picked until you pick another, or the free ride; **Start stop** under the list begins it at a
