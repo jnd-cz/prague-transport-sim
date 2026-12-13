@@ -3509,12 +3509,14 @@ Review these when realism matters; most move into the build in M2.
     place at the last measured one, and a stretch ends where the lanes against begin or end (2,384 stretches more).
     Kinks 3,280 → 3,392, ways straight on moving over 1.5 m 5,274 → 5,589: a one-way street's lane about its line
     meets a two-way one's right of it with a step that the smoothing had spread out.
-  - *Ohrada's western arm is the division's, not the laying's* (3270, -141, read on the photo 2026-12-13): OSM tags
-    2 lanes (1 + 1) and draws the way in the carriageway's middle; the survey's kerbs are 19 m apart. The photo shows
-    a bus bay along the north kerb, one lane beside it and, south of a queue with an articulated bus, two dashed
-    lines: likely one lane out and three in, the directions parting a lane north of OSM's line. The division lays
-    1 + 1 about the line, the lane against on the queue's lane, 8 m of shoulder north of it. The paint is in shade and
-    unread there. A fact for `truth.json` or the paint's reading in shade (#732's list).
+  - *Ohrada's western arm is the division's, not the laying's* (3270, -141; the maintainer, PR #1223, 2026-12-13:
+    "There's bus bay, one wide unmarked lane for junction exit, then three entry lanes across the bus bay: one for
+    left, one for straight, one for right direction"). OSM tags 2 lanes (1 + 1; ways 1249721530, 142147147,
+    1530947386) and draws the way in the carriageway's middle, the survey's kerbs 19 m apart; the right turn's link
+    (way 30980038) leaves only at the junction. The division lays 1 + 1 about the line: its lane out on the entry's
+    left-turn lane, its lane in on the straight one, 8 m of shoulder north of them where the exit lane and the bay
+    are. The paint is in shade and unread there. Not fixed: a fact over OSM's count needs a reader that also places
+    the directions' divider (here a lane north of OSM's line), #732's list.
   - *A turn into a driveway takes its room before the node* (`city_lanes`; the user, Starý Hloubětín 7905, 845). The
     street's lanes through a driveway's node had their ends held as at a stop line, so the right turn in began at the
     node and reached back; they are now moved back for it like a fork's. An edge whose lane goes on through a join
