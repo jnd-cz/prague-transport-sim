@@ -61,6 +61,7 @@ NEEDS = {
     "test_city_termini.py": "data/tram.gtfs.zip",
     "test_city_give_way.py": "data/tram.gtfs.zip",
     "test_run_passes.py": "data/tram.gtfs.zip",
+    "test_run_termini.py": "data/tram.gtfs.zip",
     "test_city_signals.py": "data/city.junctions.json",
 }
 

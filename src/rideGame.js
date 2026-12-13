@@ -203,7 +203,12 @@ export class RideGame {
   _planAnnouncements() {
     if (!this.audio.announcements) return;
     const line = this.ride.following ? this.ride.line : null;
-    this.announcementStops = line ? this.ride.lineStops(this.lists, -Infinity) : this.stops;
+    // (on a run each trip's last stop is a terminus, and the next trip's first stop is called there once the doors are
+    // open: the user, #1285; before, the chain's last stop alone was, and each trip's end called the next one's first
+    // stop as the next, which was called again on the way to it from the loop)
+    this.announcementStops = line
+      ? this.ride.lineStops(this.lists, -Infinity).map((x, k, a) => ({ ...x, last: a[k + 1]?.trip !== x.trip, first: k > 0 && a[k - 1].trip !== x.trip }))
+      : this.stops;
     const ahead = this.announcementStops.findIndex(stop => stop.target >= this.tram.s - 3);
     this.announcementIndex = ahead < 0 ? this.announcementStops.length : ahead;
     const terminus = line?.stops.at(-1)?.id ?? this.guide?.way?.goal.id;
@@ -223,6 +228,7 @@ export class RideGame {
       return;
     }
     const at = Math.abs(distance) <= 3 && Math.abs(this.tram.v) < 0.2;
+    if (stop.first && !(at && this.doorState === 'open')) return;
     this.audio.announcements.approach(i, distance, at);
     if (at) this.audio.announcements.preload(i + 1);
   }
