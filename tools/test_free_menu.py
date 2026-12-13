@@ -51,6 +51,19 @@ BOX = """() => {
   return { box: [r.left, r.top, r.right, r.bottom], w: innerWidth, in: r.left >= 0 && r.right <= innerWidth + 0.5 && r.top >= 0,
     over: els.filter((e) => hit(e.getBoundingClientRect())).map((e) => e.id || e.dataset.k || e.textContent), text: document.getElementById('rideBox').textContent };
 }"""
+# (the ride's line shows with the F8 overlay only, #1261: hidden without it, its place read with it on; the way's end stop
+# and its length on the top bar's trip box instead)
+F8_BOX = """async () => {
+  const box = document.getElementById('rideBox'), hidden = box.classList.contains('hidden'), O = window.ride.overlay;
+  const frame = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  if (!O.on) O.toggle();
+  await frame();
+  const shown = !box.classList.contains('hidden');
+  O.toggle();
+  await frame();
+  return { hidden, shown, after: box.classList.contains('hidden'), trip: document.querySelector('#trip .dir').textContent,
+    sub: document.querySelector('#trip .sub').textContent };
+}"""
 MENU = "() => !document.getElementById('menu').classList.contains('hidden') && document.getElementById('selLine').options.length > 1"
 PLAN = "() => window.freeRide && window.freeRide.plan"
 
@@ -292,8 +305,14 @@ def main():
                 o = ride_opened(page, "the junction")
                 page.wait_for_function(SETTLED, timeout=120000)
                 page.wait_for_timeout(1000)
+                f8 = page.evaluate(F8_BOX)
+                check(f8["hidden"] and f8["after"] and JUNCTION[1] in f8["trip"] and f8["sub"].endswith(" km"),
+                      f"desktop: the ride's line hidden without F8, the way's end stop and length on the top bar: {f8}")
+                page.evaluate("() => window.ride.overlay.toggle()")
+                page.wait_for_timeout(300)
                 b = page.evaluate(BOX)
-                check(b["in"] and not b["over"], f"desktop: the ride's line within the screen, over nothing: {b}")
+                page.evaluate("() => window.ride.overlay.toggle()")
+                check(f8["shown"] and b["in"] and not b["over"], f"desktop: the ride's line (F8) within the screen, over nothing: {b}")
                 check(o["from"] and o["from"]["id"] == JUNCTION[0] and o["to"] == JUNCTION[1] and o["way"] and o["way"].get("switches", 0) >= 2,
                       f"Start opens the ride at {JUNCTION[0]}, guided to {JUNCTION[1]}: {o['from']}, {o['way']}")
                 page.screenshot(path=os.path.join(SHOTS, "ride-junction-desktop.png"))
@@ -372,8 +391,14 @@ def main():
         o = ride_opened(page, "phone")
         page.wait_for_function(SETTLED, timeout=120000)
         page.wait_for_timeout(1000)
+        f8 = page.evaluate(F8_BOX)
+        check(f8["hidden"] and f8["shown"] and JUNCTION[1] in f8["trip"] and f8["sub"].endswith(" km"),
+              f"phone: the ride's line hidden without F8, the way on the top bar: {f8}")
+        page.evaluate("() => window.ride.overlay.toggle()")
+        page.wait_for_timeout(300)
         b = page.evaluate(BOX)
-        check(b["in"] and not b["over"] and "to Čechův most" in b["text"], f"phone: the ride's line with the way, within the screen, over nothing: {b}")
+        page.evaluate("() => window.ride.overlay.toggle()")
+        check(b["in"] and not b["over"] and "to Čechův most" in b["text"], f"phone: the ride's line (F8) with the way, within the screen, over nothing: {b}")
         page.screenshot(path=os.path.join(SHOTS, "ride-junction-phone.png"))
         check(not page.errors, f"phone ride: page errors {page.errors[:3]}")
         ctx.close()

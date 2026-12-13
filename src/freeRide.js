@@ -172,9 +172,11 @@ export class FreeRide {
 
   // The route's stops ahead of s, each { id, name, target (where the front stops), request, n (its index in the route's
   // stops), dep and trip (a run's: its departure in the timetable or null, its trip's index) }: the placement's stop of
-  // that id along the ride (src/rideLists.js `stops`) where there is one near, else the route's own `s`. [] off the route.
+  // that id along the ride (src/rideLists.js `stops`) where there is one near, else the route's own `s`. [] off the route,
+  // but past its end (`left` 'end'): the route ends at its last stop's sign, and a tram stopping past the sign within the
+  // stop's zone still stands at that stop (src/rideGame.js onRun, #1261)
   lineStops(lists, s, slack = 3) {
-    if (!this.following) return [];
+    if (!this.line || (this.left && this.left.why !== 'end')) return [];
     const out = [];
     for (const st of this.line.stops) {
       const m = lists?.stops.find((x) => x.id === st.id && Math.abs(x.s - st.s) < STOP_MATCH);

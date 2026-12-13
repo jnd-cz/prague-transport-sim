@@ -110,7 +110,7 @@ export async function startCity(load, params, lines = []) {
     window.world = world;
     // (the ride the address asks for, or the menu: src/cityDrive.js reads the address)
     await driveCity({ load, scene, camera, renderer, world, tiles, graph: new TrackGraph(graph), tracks, step: heights.step, objects, files: { graph, heights },
-      lines, attribution: credits({ graph, tiles: file.index }), draw: () => { objects?.tick(); if (landmarks) landmarks.draw?.(renderer, camera, scene); } });
+      lines, attribution: credits({ graph, tiles: file.index }), origin: file.layout.origin, draw: () => { objects?.tick(); if (landmarks) landmarks.draw?.(renderer, camera, scene); } });
     return;
   }
   // (the streets along the tracks and the city's quarters by name, tools/city_names.py; data before it names no place)
