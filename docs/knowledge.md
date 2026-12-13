@@ -3436,7 +3436,10 @@ Review these when realism matters; most move into the build in M2.
     standing tram (line 22 seed 3).
   - *Lights*: a lane's group is shown by its junction's controller; the line game runs one for every junction a lane
     within 600 m of its routes has a group of (line 17: 426 lit lanes of 270 groups at 161 junctions, 185 controllers
-    with the route's own).
+    with the route's own). An approach without a group into such a junction is an unsignalled side entry (the record's
+    §2) and gives way to a car coming on green: taken first come, a car on green standing behind one still in the
+    junction lost its turn to each next car of a one-way street without a group, and our tram stood 455 s behind it
+    (line 22 seed 3, s 8844).
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as
