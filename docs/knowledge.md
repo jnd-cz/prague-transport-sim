@@ -3440,6 +3440,14 @@ Review these when realism matters; most move into the build in M2.
     §2) and gives way to a car coming on green: taken first come, a car on green standing behind one still in the
     junction lost its turn to each next car of a one-way street without a group, and our tram stood 455 s behind it
     (line 22 seed 3, s 8844).
+  - *Heights*: a car on a lane of the ground stands on its edge's stored surface, the tiles' `network` layer
+    (`src/roadHeights.js`, the record's §4): the line's height where the wheel's point comes nearest it, plus the cross
+    slope on its side times the distance. A point past the edge's ends (a path through a junction), on a station
+    without a height, or in a tile whose layer is not held reads the ground's lookup. On line 17 (seed 1, 60 s from
+    s 10,183) the layer answered 75 % of the points, within 4 mm of the lookup at the median, 12 cm at p99 and 0.43 m
+    at most. The slope is read 3 m from the line, so a kerb or a ridge nearer than that becomes a straight line
+    across: the ground drops 0.5 m within 1 m beside edge 58768 at (-658, -2093). The traffic's update costs 15 % less
+    (0.57 against 0.67 ms a step).
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as

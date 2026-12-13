@@ -505,7 +505,8 @@ export class Traffic {
   // end to the next one's start by the build's two handles; one whose ends are under a metre apart is none (the car steps
   // onto the next lane, as before). A lane's ends are at its edge's nodes, and the nodes a path joins are one junction
   // (lane.from, lane.to: its number). A road (this.roads) is an edge with a driven lane; its height is the street's, or a
-  // span over its own line on a bridge or in a tunnel (`level`). `area(x, y)`: whether an edge with a point there is
+  // span over its own line on a bridge or in a tunnel (`level`); on the ground the tiles' stored heights where the page has
+  // them (src/roadHeights.js). `area(x, y)`: whether an edge with a point there is
   // read (the line game: near its route); every edge without one. Lights and stop lines: _cityLights.
   _loadCityLanes(R, C, addIndex, area = null) {
     if (C.roads !== R.build) console.warn(`data/city.lanes.json is of roads ${C.roads}, data/city.roads.json is ${R.build}`);
@@ -525,6 +526,10 @@ export class Traffic {
     // Malostranská and Malostranské náměstí into our standing tram, 2.07 m deep, line 22 s 8312, seed 3, the way's tunnel
     // level taking the tram for another level's, #1190)
     const local = new Set((C.local || []).map(([ln]) => ln)), open = E.car;
+    // (the heights: the edges' own and their cross slope from the tiles' `network` layer where the page reads it,
+    // src/roadHeights.js, the record's §4; of the roads' build these lanes are of)
+    let H = this.ground.roadHeights || null;
+    if (H && H.roads !== R.build) { console.warn(`the tiles' network layer is of roads ${H.roads}, data/city.roads.json is ${R.build}`); H = null; }
     const edgePts = (e) => {
       const f = E.xy[e], out = [];
       let x = 0, y = 0;
@@ -564,7 +569,12 @@ export class Traffic {
         road = { path: new Path(p), k: e, b: lv > 0 ? 1 : 0, t: lv < 0 ? 1 : 0, dk: null, lanes: [] };
         // (a bridge's or a tunnel's span made when a car first stands on it: Start reads no ground past its window, #658)
         let span = null;
-        road.hf = lv ? (x, y) => (span ||= this.ground.way(p, lv > 0, lv < 0))(x, y) + 0.12 : (x, y) => this.ground.surface(x, y);
+        // (on the ground: its edge's stored surface, the ground's lookup where no tile of it is held, past the edge's ends
+        // or on the layer's NO_Z)
+        const rp = road.path;
+        road.hf = lv ? (x, y) => (span ||= this.ground.way(p, lv > 0, lv < 0))(x, y) + 0.12
+          : H ? (x, y) => { const z = H.height(e, rp, x, y); if (z === z) { H.reads.layer++; return z; } H.reads.ground++; return this.ground.surface(x, y); }
+          : (x, y) => this.ground.surface(x, y);
         this.roadOf.set(e, road);
         this.roads.push(road);
         if (road.path.length >= 15) addIndex('r', this.roads.length - 1, road.path); // spawn only on real streets

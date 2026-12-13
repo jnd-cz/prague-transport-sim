@@ -9,6 +9,7 @@ import { groundStyles } from './groundDraw.js';
 import { fetchGround, fetchGroundTiles, GroundTiles, windowPoints } from './groundFile.js';
 import { fetchFar } from './farGround.js';
 import { TileObjects } from './tileObjects.js';
+import { RoadHeights } from './roadHeights.js';
 import { wireFromFile } from './wire.js';
 import { Landmarks } from './landmarks.js';
 import { fetchLandmarks } from './cityLandmarks.js';
@@ -278,7 +279,10 @@ async function buildCity() {
   window.lineStart.spans = route.catenary?.length ?? 0; // (the spans the game hangs its signs from: tools/test_line_tile_objects.py)
   if (tileObjects) {
     const layers = ['buildings', 'trees', ...['zebras', 'decks'].filter((l) => fromTiles.has(l)), ...(placed ? ['features', 'tracks'] : [])];
-    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers, lookup: groundTiles.lookup, rails: false, near: world.userData.near });
+    // (the city's lanes stand on their edges' heights from the tiles' network layer, src/roadHeights.js, #1190)
+    const net = groundFile.index.layers.network, network = net ? new RoadHeights(net) : null;
+    ground.roadHeights = network;
+    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers, lookup: groundTiles.lookup, rails: false, near: world.userData.near, network });
     const setWeather = world.userData.setWeather;
     world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };
   }

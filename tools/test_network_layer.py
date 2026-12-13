@@ -41,6 +41,21 @@ START = """async (seed) => {
   window.runSeed = seed;
   try { await startShift({ timeout: 300 }); } finally { for (const u of undo) u(); gl.later = later; delete window.runSeed; }
   const T = window.traffic, mm = (v) => Math.round(v * 1000), g = window.game;
+  // (the city's lanes on the tiles' stored heights, #1190: each lane's middle where its tile's layer and lookup are held,
+  // the layer's height and the ground's there)
+  const H = T.ground.roadHeights, dz = [], O = window.tileObjects;
+  const inHeld = (x, y) => [...H.byTile.keys()].some((k) => { const b = O.at.get(k).box; return x >= b[0] && x < b[2] && y >= b[1] && y < b[3]; });
+  let held = 0, layer = 0;
+  if (H && T.city) for (const l of T.laneList) {
+    if (l.road.b || l.road.t) continue;
+    const q = l.path.at(l.path.length / 2);
+    if (!lk._at(q.x, q.y) || !inHeld(q.x, q.y)) continue;
+    held++;
+    const z = H.height(l.road.k, l.road.path, q.x, q.y);
+    if (z === z) { layer++; dz.push(Math.abs(z - T.ground.surface(q.x, q.y))); }
+  }
+  dz.sort((a, b) => a - b);
+  const heights = H ? { roads: H.roads, tiles: H.byTile.size, held, layer, p50: dz[Math.floor(dz.length / 2)], p95: dz[Math.floor(dz.length * 0.95)], max: dz[dz.length - 1] } : null;
   // (the crossings inside a span, past the window still: what Start's own overBridge answered there before #823)
   const spans = g.profile.bridges;
   const inSpan = g.data.crossings.map((s, k) => [k, s]).filter(([, s]) => spans.some(([a, b]) => s > a + 8 && s < b - 8))
@@ -51,7 +66,7 @@ START = """async (seed) => {
          pedCross: T.pedCross.length, heads: T.heads.length, pedHeads: T.pedHeads.length },
     lanes: T.laneList.map((l) => [l.k, l.dir, l.sel, mm(l.path.p[0][0]), mm(l.path.p[0][1]), l.path.p.length]),
     poles: [T.heads, T.pedHeads].map((H) => H.map((h) => h.h)), // (the heights the heads' poles stand at, #228: the traffic's)
-    ways: window.game.route.ground.wayEnds.size, stopLater,
+    ways: window.game.route.ground.wayEnds.size, stopLater, heights,
     stops: window.game.stops.map((st) => ({ target: st.target, vienna: st.vienna, sign: window.run.gameView.meshOf(st).position.y })), inSpan };
 }"""
 
@@ -113,6 +128,22 @@ class StartReadsNoSurvey(unittest.TestCase):
             worst = max((abs(y - h["z"] / 100) for y, h in zip(poles, self.net[key])), default=0)
             self.assertLess(worst, 0.001, key)
         self.assertEqual(self.r["ways"], len(self.net["ways"]))
+
+    def test_city_lanes_stand_on_the_tiles_heights(self):
+        """The city's lanes stand on their edges' heights and cross slope from the tiles' network layer (#1190, the
+        record's §4): of the lanes' middles whose tile's layer and lookup are held, the layer answers nearly every one, within
+        a few cm of the ground's lookup at the median (its cross slope is read 3 m from the line: a kerb or a ridge nearer is a
+        straight line across, up to 0.43 m off on line 17)."""
+        if not self.r["city"]:
+            self.skipTest("the line network's cars (no data/city.lanes.json)")
+        h = self.r["heights"]
+        self.assertIsNotNone(h, "no stored heights: data/tiles.json has no network layer")
+        with open(os.path.join(ROOT, "data", "city.roads.json"), encoding="utf-8") as f:
+            self.assertEqual(h["roads"], json.load(f)["build"])
+        self.assertGreater(h["held"], 300, h)
+        self.assertGreater(h["layer"], 0.95 * h["held"], h)
+        self.assertLess(h["p50"], 0.05, h)
+        self.assertLess(h["p95"], 0.15, h)
 
     def test_our_stops_stand_on_the_files(self):
         """Our stops' signs and shelters stand where the build put them, on its heights: Start calls ground.later for
