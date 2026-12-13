@@ -29,6 +29,7 @@ import * as THREE from 'three';
 import { PLACEHOLDER, yaw } from './features.js';
 import { shelterOf } from './platforms.js';
 import { PlacementAlong } from './placementAlong.js';
+import { smoothPolyline } from './route.js';
 
 const MM = 1000;
 const TRACK_SRC = { osm: 0xff8c00, dtmp: 0x9acd32, ortho: 0xff66cc };
@@ -197,7 +198,8 @@ export function createCityOverlay(scene, ctx) {
         }
       } catch (e) { console.warn('debug overlay: the division of the carriageway not read', e); }
       // (the city's lanes, where the build has written them: each lane's middle over its span and each path through a
-      // junction as the build's curve, a piece by the ground tile of its first point; tools/city_lanes.py `lane_span`)
+      // junction as the build's curve, a piece by the ground tile of its first point; tools/city_lanes.py `lane_span`,
+      // smoothed as a car drives it where the file says how: `drive_line`, the lanes' `smooth`)
       try {
         const res = await ctx.load.get('data/city.lanes.json');
         const c = res.ok ? await res.json() : null;
@@ -245,9 +247,21 @@ export function createCityOverlay(scene, ctx) {
               pts.push({ p: at(hi, off), k: 0 });
             }
             ends.push(pts.length > 1 ? [pts[0].p, pts[pts.length - 1].p] : null);
-            for (let i = 1; i < pts.length; i++) {
-              const a = pts[i - 1], b = pts[i];
-              if (!a.p || !b.p || b.k - a.k > 1) continue; // (the lane is not there between them)
+            let line = pts;
+            if (L.smooth && pts.length > 2 && pts.every((q) => q.p)) {
+              // (each smoothed point keeps the station and the gap of the line's piece it came from; its ends stay)
+              const raw = pts.map((q) => q.p), cum = [0];
+              for (let i = 1; i < raw.length; i++) cum.push(cum[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
+              const sm = smoothPolyline(raw, L.smooth[0], L.smooth[1]);
+              let j = 0;
+              line = sm.pts.map((q, i) => {
+                while (j < raw.length - 2 && cum[j + 1] < sm.s[i]) j++;
+                return { p: q, k: pts[j + 1].k, gap: pts[j + 1].k - pts[j].k > 1 };
+              });
+            }
+            for (let i = 1; i < line.length; i++) {
+              const a = line[i - 1], b = line[i];
+              if (!a.p || !b.p || (b.gap ?? b.k - a.k > 1)) continue; // (the lane is not there between them)
               put(tiles.keyAt(a.p[0], a.p[1]), { seg: [...a.p, ...b.p], color: on?.[b.k] === '1' ? ON_RAILS : STRIP[kind] ?? 0xffffff, what: 'lane' });
             }
           }
