@@ -3418,6 +3418,17 @@ Review these when realism matters; most move into the build in M2.
     (3,569), drive-through, fuel and yard, and 2,139 lanes of plain service roads inside an amenity=parking area
     are `local`. An aisle has one lane a way everywhere already, so no lane on a car park's stalls is a driving
     lane by count; where it lies over them is the division's place (#556's review set).
+  - *A lane's corners and its steps at a node* (#1259's question 4: a van's box swung into a passing tram; measured
+    2026-12-13 on main's batch 0e9adf6d). OSM's line turns at its points: of 46,954 driving lanes of several
+    points, 7,067 turned over 30 degrees within 2 m. A car drives the lane's line smoothed as the line network's car
+    paths were (`drive_line`, the lanes' `smooth`: every 3 m over 6 m), 2,359; it leaves the raw line by 0.1 m at
+    the median, 0.9 m at the 90th percentile, 2.7 m at most (a sharp corner cut). At a node of two edges a lane's
+    middle steps across where the division differs either side, and a street bends: the join was held to IN_ROOM
+    before it as before a junction, and a short edge after it gave nothing. As a street's own bend (R_BEND, the
+    lane before it free to move back) and with a shift's room asked of the other lane where one has none, the joins
+    turning over 30 degrees within 2 m went from 1,616 to 794 of 16,861, the steps shorter than TAPER from 4,655 to
+    1,894 (line 37 at 7918, 831: 2.7 m across over 3.2 m, now 1.3 over 12). What is left is mostly a short edge
+    beside a junction (line 9 at -8668, -1222: 3.9 m over 5.6 m, the edge before keeping SPAN).
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as

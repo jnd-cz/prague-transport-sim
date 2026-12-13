@@ -24,9 +24,12 @@ lanes end at its stop line or the crossing before the junction where the roads f
 a driver turns from there on; the edges past it are the junction's, `before_stop`), else at the mouth: where the
 edge's kerbs clear those of every street crossing it there (`mouths`). They start at the mouth, further on where a
 path needs the room (`give_room`: a turn a circle of R_TURN m, a shift across TAPER times its width along; before a
-junction no more than IN_ROOM m). An
+junction no more than IN_ROOM m; at a node of two edges, where no junction is, a street's own bend a circle of
+R_BEND, and a shift one lane has no room for asked of the other). An
 edge its two mouths leave under SPAN m of holds no lane: it is its junction's inside, and the nodes it joins are one
-junction (`groups`; a roundabout's ring keeps its lanes). `lane_span` is the lane's line between its two ends.
+junction (`groups`; a roundabout's ring keeps its lanes). `lane_span` is the lane's line between its two ends; **a
+car drives it smoothed** (`drive_line`; the lanes' `smooth`: src/route.js smoothPolyline(points, 3, 6), as the line
+network's car paths), so that it takes an edge's corner, OSM's, as a curve.
 **Connectors** (`connectors`, lane to lane): the paths through a junction, from each entering edge's driving lanes
 at their end to the lanes at the start of each leaving edge that a way over the junction's inside reaches
 (`junction_paths`): straight on lane to lane (the lanes over share the last), a turn from the lane on its side; by
@@ -369,9 +372,24 @@ def lane_span(L, ln, P, frames, lo, hi):
     return np.stack([p[k, 0] + d[k, 0] * t + d[k, 1] / safe * o, p[k, 1] + d[k, 1] * t - d[k, 0] / safe * o], axis=1)
 
 
-SPAN = 6.0        # m (a car's length and a little): an edge its two mouths leave less of holds no lane, it is its
+SMOOTH = (3, 6)   # m: a lane's line as a car drives it, every 3 m, smoothed over 6 m (the lanes' `smooth`)
+
+
+def drive_line(L, ln, P, frames, lo, hi):
+    """A lane's middle as a car drives it: `lane_span`'s points smoothed as src/route.js smoothPolyline(points, 3, 6)
+    (tools/network.py `smooth_polyline`; the line network's car paths were so), its two ends where they are. An edge's
+    corner (OSM's line turning at a point) is then a curve: of the driving lanes' lines, those turning over 30 degrees
+    within 2 m were 7,067 of 46,954, smoothed 2,359 (#1259's question 4)."""
+    from network import smooth_polyline
+    q = lane_span(L, ln, P, frames, lo, hi)
+    return smooth_polyline(q, *SMOOTH) if len(q) > 2 else q
+
+
+SPAN = 6.0       # m (a car's length and a little): an edge its two mouths leave less of holds no lane, it is its
                   # junction's inside; and a path's room leaves an edge that much
 R_TURN = 6.0      # m: the radius a turn is given room for (a car's turning circle between kerbs is 5 to 6 m)
+R_BEND = 12.0     # m: and a street's own bend, where two edges meet and no junction is (a lane's middle round a kerb
+                  # of 6 to 10 m)
 ROOM = 12.0       # m: the most a lane's end is moved back for a turn's room or a shift's length
 TAPER = 6.0       # a lane moving 1 m across does so over this many m along
 SHIFT = 0.3       # m across: under this two lanes meet as they are
@@ -413,9 +431,9 @@ def curve(p0, t0, p1, t1):
     return f0 / 3 / max(c, 0.5), f1 / 3 / max(c, 0.5), "shift" if abs(s) <= SMALL else "cramped"
 
 
-def room(p0, t0, p1, t1):
+def room(p0, t0, p1, t1, radius=R_TURN):
     """How far (m) the lane's end and the next lane's start are to move back for the path between them: a turn's two
-    legs R_TURN tan(angle / 2) each (a circle of R_TURN fits), a shift across TAPER times as long as it is wide."""
+    legs radius tan(angle / 2) each (a circle of the radius fits), a shift across TAPER times as long as it is wide."""
     d = p1 - p0
     c, s = float(t0 @ t1), float(t0[0] * t1[1] - t0[1] * t1[0])
     ang = math.atan2(abs(s), c)
@@ -423,7 +441,7 @@ def room(p0, t0, p1, t1):
         return 0.0, 0.0
     if abs(s) > SMALL:
         la, lb = float(d[0] * t1[1] - d[1] * t1[0]) / s, float(t0[0] * d[1] - t0[1] * d[0]) / s
-        leg = min(ROOM, R_TURN * math.tan(ang / 2))
+        leg = min(ROOM, radius * math.tan(ang / 2))
         return max(0.0, leg - la), max(0.0, leg - lb)
     across = abs(float(d[0] * t0[1] - d[1] * t0[0]))
     if across < SHIFT:
@@ -668,36 +686,64 @@ def shape(pairs, ends, L, P, frames, span):
 IN_ROOM = 3.0     # m: the most a lane's end is moved back before its junction (a driver turns from the stop line on)
 
 
-def give_room(pairs, ends, shapes, L, m_in, m_out, R, ring=(), fixed=(), free=()):
+def give_room(pairs, ends, shapes, L, m_in, m_out, R, ring=(), fixed=(), free=(), joins_from=None):
     """The lanes' ends moved back so that each path has its room (`room`): (the ends of the lanes entering, of those
     leaving: {(edge, end): m}, the counts). A lane entering is moved no more than IN_ROOM m, and not at all where its
     stop line or crossing is known (`fixed`): the turn starts there; one leaving no more than ROOM m, and so one
-    entering a fork (`free`: no one stops there, the lanes shift across before it as after it). Never leaving
-    an edge under SPAN m of lane; a roundabout's ring is left whole."""
-    E, want_in, want_out = R["edges"], defaultdict(float), defaultdict(float)
-    for (a, b), (ea, eb), sh in zip(pairs, ends, shapes):
+    entering a fork (`free`: no one stops there, the lanes shift across before it as after it) or a join (the paths
+    from `joins_from` on: two edges meet, no junction is there), whose bend is a street's, a circle of R_BEND. Never
+    leaving an edge under SPAN m of lane; a roundabout's ring is left whole. A shift across whose one lane cannot give
+    its share (its edge is short, or its stop line holds it) asks the rest of the other (#1259's question 4: a lane's
+    middle stepped across within a metre or two at a node, a car's heading with it)."""
+    E = R["edges"]
+    jf = len(pairs) if joins_from is None else joins_from
+    asked = []     # per path: (the first lane's end, the next one's, room asked of each, the first one's most, a shift)
+    for c, ((a, b), (ea, eb), sh) in enumerate(zip(pairs, ends, shapes)):
         if sh is None:
             continue
-        ra, rb = room(*sh)
+        ra, rb = room(*sh, R_BEND if c >= jf else R_TURN)
         ka, kb = (L["edge"][a], ea), (L["edge"][b], eb)
-        if ra > 0.05 and (ka in free or ka not in fixed):
-            want_in[ka] = max(want_in[ka], min(ROOM if ka in free else IN_ROOM, ra))
-        if rb > 0.05:
-            want_out[kb] = max(want_out[kb], min(ROOM, rb))
-    o_in, o_out, n = dict(m_in), dict(m_out), Counter()
-    for e in {e for e, _ in want_in} | {e for e, _ in want_out}:
-        if e in ring:
-            continue
-        at = [max(m_in.get((e, end), 0), m_out.get((e, end), 0)) for end in (0, 1)]
-        w = [max(want_in.get((e, end), 0.0), want_out.get((e, end), 0.0)) for end in (0, 1)]
-        left = E["length"][e] / 1000 - at[0] - at[1] - SPAN
-        k = min(1.0, max(0.0, left) / (w[0] + w[1]))
-        n["edge ends moved back for a path's room"] += (w[0] > 0) + (w[1] > 0)
-        n["of them by less than the room asked (the edge is short)"] += k < 1 and (w[0] > 0) + (w[1] > 0)
-        for end in (0, 1):
-            for want, src, out in ((want_in, m_in, o_in), (want_out, m_out, o_out)):
-                if want.get((e, end), 0) * k > 0.05:
-                    out[(e, end)] = round(src.get((e, end), 0) + want[(e, end)] * k, 2)
+        most = 0.0 if ka in fixed and ka not in free else ROOM if c >= jf or ka in free else IN_ROOM
+        c_, s_ = float(sh[1] @ sh[3]), float(sh[1][0] * sh[3][1] - sh[1][1] * sh[3][0])
+        asked.append((ka, kb, ra, rb, most, abs(s_) <= SMALL and math.atan2(abs(s_), c_) <= BACK))
+
+    def settle(extra):
+        want_in, want_out = defaultdict(float), defaultdict(float)
+        for i, (ka, kb, ra, rb, most, _) in enumerate(asked):
+            ra, rb = ra + extra.get((i, 0), 0.0), rb + extra.get((i, 1), 0.0)
+            if ra > 0.05 and most > 0:
+                want_in[ka] = max(want_in[ka], min(most, ra))
+            if rb > 0.05:
+                want_out[kb] = max(want_out[kb], min(ROOM, rb))
+        o_in, o_out, n, got = dict(m_in), dict(m_out), Counter(), {}
+        for e in {e for e, _ in want_in} | {e for e, _ in want_out}:
+            if e in ring:
+                continue
+            at = [max(m_in.get((e, end), 0), m_out.get((e, end), 0)) for end in (0, 1)]
+            w = [max(want_in.get((e, end), 0.0), want_out.get((e, end), 0.0)) for end in (0, 1)]
+            left = E["length"][e] / 1000 - at[0] - at[1] - SPAN
+            k = min(1.0, max(0.0, left) / (w[0] + w[1]))
+            n["edge ends moved back for a path's room"] += (w[0] > 0) + (w[1] > 0)
+            n["of them by less than the room asked (the edge is short)"] += k < 1 and (w[0] > 0) + (w[1] > 0)
+            for end in (0, 1):
+                for x, (want, src, out) in enumerate(((want_in, m_in, o_in), (want_out, m_out, o_out))):
+                    got[(x, e, end)] = want.get((e, end), 0.0) * k
+                    if got[(x, e, end)] > 0.05:
+                        out[(e, end)] = round(src.get((e, end), 0) + got[(x, e, end)], 2)
+        return o_in, o_out, n, got
+    o_in, o_out, n, got = settle({})
+    # (a shift's room is the two lanes' together: what one did not give, the other is asked for)
+    extra = {}
+    for i, (ka, kb, ra, rb, most, shift) in enumerate(asked):
+        if shift and ra + rb > 0.1:
+            short_a, short_b = ra - got.get((0, *ka), 0.0), rb - got.get((1, *kb), 0.0)
+            if short_b > 0.05:
+                extra[(i, 0)] = short_b
+            if short_a > 0.05:
+                extra[(i, 1)] = short_a
+    if extra:
+        o_in, o_out, n, _ = settle(extra)
+        n["shifts across one lane had no room for, asked of the other"] = len({i for i, _ in extra})
     return o_in, o_out, dict(n)
 
 
@@ -1333,7 +1379,8 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
             out[ln] = (b0, max(b0, E["length"][e] / 1000 - b1))
         return out
     # (each path's room: the lanes' ends moved back once more where a turn or a shift across needs it)
-    m_in, M2, moved = give_room(both, ends, shape(both, ends, L, P, frames, spans(m_in, M)), L, m_in, M, R, ring, stops_at, fork_ends)
+    m_in, M2, moved = give_room(both, ends, shape(both, ends, L, P, frames, spans(m_in, M)), L, m_in, M, R, ring, stops_at, fork_ends,
+                                joins_from=len(pairs))
     moved["approaches ending at their stop line or crossing"] = len(stops_at)
     if by_area:
         moved["areas"] = area_counts
@@ -1381,7 +1428,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         lines.append(bezier(p0, t0_, p1, t1, k0, k1) if kind != "none" else None)
         long += c < len(pairs) and float(np.hypot(*(p1 - p0))) > LONG
     # (each path fitted in its junction: off the kerbs and islands, off the other lanes' strips; `fit`)
-    lane_lines = {ln: lane_span(L, ln, P, frames, *span[ln]) for ln in range(len(L["edge"]))}
+    lane_lines = {ln: drive_line(L, ln, P, frames, *span[ln]) for ln in range(len(L["edge"]))}
     st = strips(L, lane_lines, E.get("level"))
     track = track_lines(G)
     own = [(a, b) for a, b in both]
@@ -1443,7 +1490,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     numbers["lanes"]["driving lanes for their own places only, by why"] = dict(sorted(Counter(w for _, w in only_local).items()))
     doc = {"format": 1, "roads": R["build"], "carriageway": C.get("roads"), "station": C["station"], "kinds": list(KINDS),
            "lanes": {"edge": L["edge"], "dir": L["dir"], "i": L["i"], "kind": L["kind"], "off": L["off"], "w": L["w"],
-                     "from": L["from"], "to": L["to"],
+                     "from": L["from"], "to": L["to"], "smooth": list(SMOOTH),
                      "on": {str(ln): v for ln, v in enumerate(L["on"]) if v}, "taxi": [ln for ln, v in enumerate(L["taxi"]) if v]},
            "connectors": {"a": [a for a, _ in pairs], "b": [b for _, b in pairs], "c": [v for h in handles[:n] for v in h]},
            "joins": {"a": [a for a, _ in joins], "b": [b for _, b in joins], "c": [v for h in handles[n:] for v in h]},
