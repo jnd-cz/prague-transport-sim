@@ -10,7 +10,10 @@ tools/serve.py's handler on a free port, the notes in a temp folder, Chromium on
 - its result names the frame's parts (the steps of our tram, the timetable's trams and the junctions, the poses, the
   camera, the tiles and their objects, the matrices, the draw), and they hold the page's own time a frame;
 - Back to the menu opens the menu over the ride; a note from the ride (F9) carries the machine, the load times and the
-  frame log with its parts.
+  frame log with its parts;
+- the player's performance report (src/perfReport.js): the pause panel's button once 10 s are logged opens it, the ride
+  paused, showing the numbers that go; Send stores a perf note with the player's note; the menu's Graphics tab opens it
+  too, and a run's end screen offers it once 30 s are logged.
 --runs N: N full one-minute reference runs instead, each in a fresh page (headed, vsync off: the interval is what a
 frame costs, as tools/cityframe.py; --vsync as a player's), and the spread of their numbers: how comparable two runs
 on one machine are. --cpu slows the page's processor (Chromium's throttle). --headless runs them headless on the GPU.
@@ -149,6 +152,33 @@ def main():
             page.fill("#rpNote", "city lag here")
             page.click("#rpSend")
             page.wait_for_function("() => document.getElementById('rpMsg').textContent.includes('Sent as')", timeout=20000)
+            page.wait_for_function("() => !document.getElementById('rpBox').classList.contains('show')", timeout=8000)
+            # (the player's performance report, #1225: the pause panel's button once the log holds 10 s of driving; the
+            # dialog shows what goes and pauses the ride; Send posts it with the note)
+            page.wait_for_function("() => window.perfLog.sum >= 10000", timeout=60000)
+            page.keyboard.press("Escape")
+            page.wait_for_selector("#pausePanel.show #btnPerfReport", state="visible", timeout=10000)
+            page.click("#btnPerfReport")
+            page.wait_for_selector("#prBox.show")
+            report = {"shown": page.text_content("#prBox"), "paused": page.evaluate("window.cityPage.ride.game.paused")}
+            page.fill("#prBox textarea", "stutters at the bridge")
+            page.click("#prBox button.go")
+            page.wait_for_function("() => window.perfReportSent", timeout=20000)
+            page.wait_for_function("() => !document.getElementById('prBox').classList.contains('show')", timeout=8000)
+            # (the menu over the ride: its Graphics tab's button, Cancel closes it with the ride as it was)
+            page.click("#btnToMenu")
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=20000)
+            menu_ui.click(page, "#btnPerfReportMenu")
+            page.wait_for_selector("#prBox.show")
+            page.click("#prBox button:not(.go)")
+            report["menu"] = page.evaluate("({ open: document.getElementById('prBox').classList.contains('show'), paused: window.cityPage.ride.game.paused })")
+            # (the run's end screen offers it once the log holds 30 s: Look and send opens it)
+            page.evaluate("() => { window.menu.back(); window.cityPage.ride.game.paused = false; }")
+            page.wait_for_function("() => window.perfLog.sum >= 30000", timeout=90000)
+            page.evaluate("() => window.cityPage.ride.game.endHere()")
+            page.wait_for_selector("#resultsCard #perfSend", timeout=20000)
+            page.click("#resultsCard #perfSend")
+            report["end"] = page.evaluate("document.getElementById('prBox').classList.contains('show')")
             browser.close()
     finally:
         server.shutdown()
@@ -156,6 +186,15 @@ def main():
     shutil.rmtree(tmp, ignore_errors=True)
     test = next((n for n in notes if n.get("kind") == "perftest"), None)
     note = next((n for n in notes if n.get("note") == "city lag here"), None)
+    sent = next((n for n in notes if n.get("kind") == "perf" and n.get("note") == "stutters at the bridge"), None)
+    print(f"the report shown: {' '.join(report['shown'].split())[:400]}")
+    if not ("Frames per second" in report["shown"] and "Where a frame's time went" in report["shown"] and report["paused"]):
+        fails.append(f"the report dialog shows {report['shown']!r}, the ride paused {report['paused']}")
+    if not sent or sent.get("line") != "city" or not sent.get("report") or (sent.get("perf") or {}).get("seconds", 0) < 10 \
+            or not (sent.get("machine") or {}).get("gpu") or "draw" not in ((sent.get("perf") or {}).get("parts") or {}):
+        fails.append(f"the report's note: {sent and {k: sent.get(k) for k in ('kind', 'line', 'report', 'perf')} }")
+    if report["menu"] != {"open": False, "paused": True} or not report["end"]:
+        fails.append(f"the report from the menu (Cancel: closed, the ride paused): {report['menu']}; from the run's end screen: {report['end']}")
     print(f"the city's test: {line(res)}")
     print(f"  {res.get('trip')} of {res.get('date')} ({res.get('run')} → {res.get('head')}) from {res.get('stop')}, model {res.get('model')}")
     print(f"  parts ms (p90): {parts_line(res)}")
@@ -194,7 +233,8 @@ def main():
             fails.append(f"the ride's note: machine {note.get('machine')}, load {note.get('load')}, perf {perf}")
     if fails:
         sys.exit("; ".join(fails))
-    print("city perf: the menu's test drives the reference run, names its parts, sends; a ride's note carries the log: pass")
+    print("city perf: the menu's test drives the reference run, names its parts, sends; a ride's note carries the log; the player's "
+          "report opens from the pause panel, the menu and a run's end and sends: pass")
 
 
 if __name__ == "__main__":

@@ -30,6 +30,7 @@ import { CITY, startCity } from './cityMain.js';
 import { Reporter, canvasShot, place, noteError, failNote, addFacts } from './report.js';
 import { PerfLog, machine, frameParts as P } from './perf.js';
 import { PerfTest, PerfOverlay, offerPerf, REF_LINE } from './perfTest.js';
+import { PerfReport } from './perfReport.js';
 import { GFX, setting, setSetting } from './gfx.js';
 import { AutoScale } from './autoscale.js';
 import { TouchControls } from './touch.js';
@@ -631,7 +632,7 @@ function showResults() {
     <button class="primary" id="again">${t('res.again')}</button>`;
   $('results').classList.remove('hidden');
   $('again').onclick = () => { $('results').classList.add('hidden'); $('menu').classList.remove('hidden'); };
-  offerPerf($('perfAsk'), perfLog, data.line);
+  offerPerf($('perfAsk'), perfLog, data.line, perfReport);
 }
 
 // ------------------------------------------------------------------ how it ran (#350)
@@ -646,6 +647,10 @@ const perfTest = new PerfTest({
   data, params, renderer, canvas, perfLog, hud, selStop, selTrip, fillTrips, start, applyScale, resize,
   get game() { return game; }, get tram() { return tram; }, set rescale(f) { rescale = f; },
 });
+// the player's report of how the shift runs (src/perfReport.js, #1225): the pause panel's and the menu's button, a
+// shift's end; the game paused while it is open
+const perfReport = new PerfReport({ log: () => perfLog, renderer, line: () => data.line,
+  pause: (on) => { if (!game) return true; if (on !== undefined) { game.paused = on; return on; } const was = game.paused; game.paused = true; return was; } });
 
 fetchForecast(); // (the outdoor temperature: src/weather.js)
 
@@ -924,6 +929,7 @@ function frame(now) {
   }
   if (perfTest.test) perfTest.step(now);
   if (perfOverlay.on) perfOverlay.update(now);
+  perfReport.sync(); // (its buttons once the log holds enough)
   // Present the cached picture even on idle redraws; only active driving refreshes its texture.
   if (draw && mirrorShown()) {
     const from = performance.now();

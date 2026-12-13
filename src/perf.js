@@ -189,6 +189,16 @@ export function machine(renderer) {
   return out;
 }
 
+// the browser's name and major version from its user agent, as a player reads it (tools/feedback.py browser() the same
+// way); the agent's start where it names none of these
+export function browserOf(ua) {
+  for (const [k, name] of [['Edg', 'Edge'], ['OPR', 'Opera'], ['Firefox', 'Firefox'], ['Chrome', 'Chrome'], ['Version', 'Safari']]) {
+    const m = new RegExp(`${k}/(\\d+)`).exec(ua);
+    if (m) return `${name} ${m[1]}`;
+  }
+  return ua.slice(0, 60);
+}
+
 // The GPU's time per frame (EXT_disjoint_timer_query_webgl2): begin()/end() around the draw, poll() each frame
 // collects the answers that are ready (a query answers a few frames later). null where the browser has no timer.
 export function gpuTimer(gl) {

@@ -6,6 +6,7 @@
 tools/serve.py's handler on a free port, the notes in a temp folder, Chromium on the GPU (tools/gpu.py). Checks:
 - F9 opens the localized feedback form and pauses the game. A non-empty note carries the place, screenshot,
   captured errors, GPU, load times and frame log. The form shows its stored ID and resumes the game;
+- the pause panel's performance report (src/perfReport.js, #1225) once 10 s are logged: Send stores a perf note;
 - the menu's performance test (shortened to 8 s) drives, shows its result card, and Send stores a perftest note;
 - with every frame held to 68 ms, the game keeps real time: several 50 ms steps a frame (#609);
 - the reference test started on line 9 opens line 17, runs there with the detailed model, and goes back to line 9.
@@ -322,7 +323,14 @@ def main():
                 return
             menu(page, url, 8000)
             report = send_shift_note(page)
+            # (the player's performance report, #1225: the pause panel's button once 10 s are logged, Send with no note)
+            page.wait_for_function("() => window.perfLog.sum >= 10000", timeout=60000)
             page.keyboard.press("Escape")
+            page.wait_for_selector("#pausePanel.show #btnPerfReport", state="visible", timeout=10000)
+            page.click("#btnPerfReport")
+            page.wait_for_selector("#prBox.show")
+            page.click("#prBox button.go")
+            page.wait_for_function("() => window.perfReportSent", timeout=20000)
             page.evaluate("document.getElementById('btnToMenu').click()")
             page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=20000)
             size = canvas(page)
@@ -390,6 +398,9 @@ def main():
     check_shift_note(report, note, Path(tmp) / "local", fails)
     shutil.rmtree(tmp, ignore_errors=True)
     test = next((n for n in notes if n.get("kind") == "perftest"), None)
+    sent = next((n for n in notes if n.get("kind") == "perf" and n.get("report")), None)
+    if not sent or str(sent.get("line")) != args.line or (sent.get("perf") or {}).get("seconds", 0) < 10 or not (sent.get("machine") or {}).get("gpu"):
+        fails.append(f"the pause panel's performance report stored no perf note of the shift: {sent and {k: sent.get(k) for k in ('line', 'perf')} }")
     print(json.dumps({"result": res, "note": {k: (note or {}).get(k) for k in ("machine", "load", "perf")},
                       "test": (test or {}).get("perftest")}, ensure_ascii=False)[:2000])
     print(f"68 ms frames: {slow.get('fps')} fps, game time per real second {slow.get('gameRate')}, frames of several steps {slow.get('multiStep')} %; "
