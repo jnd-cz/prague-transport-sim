@@ -3572,6 +3572,13 @@ Review these when realism matters; most move into the build in M2.
     at most. The slope is read 3 m from the line, so a kerb or a ridge nearer than that becomes a straight line
     across: the ground drops 0.5 m within 1 m beside edge 58768 at (-658, -2093). The traffic's update costs 15 % less
     (0.57 against 0.67 ms a step).
+  - *A way under a bridge* (`_trackCrossings`): a path's stretch near our track is left out only where our track is on
+    a bridge where the path comes nearest it and the path is LEVEL_APART off the track's height there. Judged by the
+    bridge flag where it first came near (#602's rule), the paths through the junction at the foot of a bridge on line
+    17 (s 13165, (-236, 751)) came near within its last metres and were left out at grade: their cars crossed without
+    giving way, three of them up to 1.96 m into our tram on #1191's runs. A lane on the rails up onto Most Legií (line 22
+    s 9512) is on the bridge with the track and stays. The give-way check's waits in a passing body went 3 → 0 on line
+    17 (the two inside that junction among them).
   - *Across the strip* (#1191, the record's §1; `src/traffic.js` `carPoint`, `_across`, `_acrossWant`): a car's place is
     its lane's line moved `c.d` m across. Beside a track along its lane (our route's or the opposite one's, within 4.5 m
     and 26 degrees) it keeps its side ACROSS_CLEAR 0.3 m clear of a passing T3's body, as far as its strip lets it (its
