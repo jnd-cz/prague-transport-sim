@@ -18,22 +18,36 @@ const DISTANT_BACK = 120, DISTANT_FIRST = 30;
 // a stop's platform fields the route reads as they are (tools/stop_platform.py record)
 const SHELTER_BACK = 12; // m: a rule's shelter behind its stop point (tools/stop_platform.py)
 const THINGS = ['inner', 'outer', 'surveyed', 'standIn', 'shelterOuter', 'band'];
+const NONE = Object.freeze([]);
 
 export class PlacementAlong {
   // `route`: src/graphRoute.js GraphRoute (its pieces: edge, dir, from, to, s0, s1)
   constructor(route) {
     this.route = route;
     this.on = new Map(); // `${edge},${dir}` -> [piece index]
+    // (the same lists by a number, edge * 2 and 1 the way +1, for the pieces passed one way or the other: the timetable's
+    // trams read places thousands of times a step, each made a string, #1284)
+    this.byNum = new Map();
     route.pieces.forEach((p, k) => {
       const key = `${p.edge},${p.dir}`;
       if (!this.on.has(key)) this.on.set(key, []);
       this.on.get(key).push(k);
+      if (p.dir === 1 || p.dir === -1) {
+        const n = p.edge * 2 + (p.dir > 0 ? 1 : 0);
+        if (!this.byNum.has(n)) this.byNum.set(n, []);
+        this.byNum.get(n).push(k);
+      }
     });
+  }
+
+  // (the pieces on edge e the way d, in the route's order)
+  _pieces(e, d) {
+    return (d === 1 || d === -1 ? this.byNum.get(e * 2 + (d > 0 ? 1 : 0)) : this.on.get(`${e},${d}`)) || NONE;
   }
 
   // the piece passing (e, m) the way d, or -1
   pieceAt(e, m, d) {
-    for (const k of this.on.get(`${e},${d}`) || []) {
+    for (const k of this._pieces(e, d)) {
       const p = this.route.pieces[k];
       if (Math.min(p.from, p.to) - 1e-6 <= m && m <= Math.max(p.from, p.to) + 1e-6) return k;
     }
