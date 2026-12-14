@@ -3953,6 +3953,14 @@ Review these when realism matters; most move into the build in M2.
   with fewer presses and the same energy. Derailment (`src/speedRules.js` `derailRisk`): a second over 2.89 m/s² in a curve, 1.7
   times its limit's speed, or 1.7 times a switch's, crossing's or loop's 15 (maintainer, #451; 1.5 until #1257), in the line game
   and on the city's page alike.
+  **On the city's graph** (#1268, from the maintainer's drive north of Okrouhlická):
+  - The radius near a node reads 10 m on through each edge straight on, and straight on past a dead end (`tools/cant.py`
+    `graph_curvature`). It stopped with the first edge, and a chord past the run's end read 90 degrees, R 10.2 m. A
+    0.6 m edge between two straights gave them 15 km/h, and 490 edges had such a spot; none since.
+  - An edge's posted speed comes from the OSM way nearest each sample, but a way nearest only by a hair is the edge's
+    own (`tools/osm_speeds.py` `own_way`, TIE 0.5 m). At a fork the curve's way converges on the straight's: the
+    western curve's 10 km/h lay 0.1 m from the straight there and gave it 10 over 11 m. 168 edges changed, most over
+    an edge's first or last 0.5–7.5 m.
 - Stop zone −20…+12 m; adhesion dry 0.30, rain 0.17, leaves 0.15; demand peaks 7–9:30 and 15:30–17:30.
 - **Traffic**: cars wait at the track only while the tram's body is on the crossing or it is about to
   arrive (16 m / 4 s); AI trams both ways run 0.2 m/s under the limit (the oncoming ones ran at 0.85 of it until

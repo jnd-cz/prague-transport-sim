@@ -152,6 +152,8 @@ export class TileObjects {
   constructor(group, index, tiles, { layers = null, lookup = null, rails = true, near = null, network = null } = {}) {
     this.layers = layers && new Set(layers);
     this.network = network;
+    this.onMade = null; // (key, ms, meshes): told of each tile's objects made (src/perf.js FrameParts.event, #1225)
+    this.onWay = null; // (#1225 step 4) { key, fetch (asked to its file read), models (the furniture's first), make, total }
     this.rails = rails;
     this.near = near;
     this.lookup = lookup;
@@ -315,8 +317,8 @@ export class TileObjects {
   }
 
   async _load(key) {
-    const t = this.at.get(key), out = [];
-    const file = await this._file(t);
+    const t = this.at.get(key), out = [], ask = performance.now();
+    const file = await this._file(t), read = performance.now();
     if (this.network && file.layers.includes('network')) this.network.set(key, readNetwork(file.layer('network')));
     const [b, tr, rails, ft, zb, tn, dk, pf] = LAYERS.map((layer) => (this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? file.layer(layer) : null));
     // (the furniture's models come with the first tile that has any)
@@ -345,6 +347,9 @@ export class TileObjects {
     this.group.userData.added?.(out);
     this.fetched.tiles++;
     this.fetched.ms += performance.now() - t0;
+    const end = performance.now();
+    this.onMade?.(key, end - t0, out.length); // (the frame log's events, #1225: made between two frames)
+    this.onWay?.({ key, fetch: read - ask, models: t0 - read, make: end - t0, total: end - ask });
     return out;
   }
 

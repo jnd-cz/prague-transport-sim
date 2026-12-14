@@ -4,6 +4,11 @@ carriageway, sidewalks, tram strip and outline, a railway on its bridge, a roof)
 ground (src/groundDraw.js buildDtm's slabs), written as triangles the page of the tiles draws as they are.
 
     python -P -E tools/tile_decks.py          # the tiles' decks layer (data/tiles/TILE.objects.bin) and its part of data/tiles.json
+    python -P -E tools/tile_decks.py --plan   # the tiles whose key changed, and why (--all: build every tile)
+
+A tile is built again only when its key changed (tools/layer_keys.py, #1243): the areas that reach it, each with the
+areas and the tracks within REACH m of it (they cut it, lay it at a track and thin it) as Decks holds them, and the
+tile's own ground (a triangle is left out where its ground holds that surface).
 
 The tiles' ground holds one level a place, the ground's; a bridge's surface is the survey's deck over it, fitted to
 its rails by the build (tools/zps_decks.py, #1106). Per area:
@@ -68,6 +73,7 @@ CAP_CLASSES = {"deck", "road", "tram", "paved", "cycle", "parking"}
 CAP_WHOLE = {"tram"}   # (a tram strip is what a track runs on, never a kerb: laid as a track's deck)
 RING_STEP = 2.0      # m between an outline's points a height is read from (tools/zps_decks.py RING_STEP)
 NORMAL = 5.34        # m: the wire over the rails where the build's file has none lower
+REACH = 10.0         # m round an area: the areas and the tracks it reads (ENVELOPE + MESH, CAP_REACH and less)
 # (src/groundDraw.js DTM_COLORS)
 COLORS = {"road": "#55565a", "parking": "#5e5f63", "cycle": "#7d5a52", "tram": "#6c675d", "sidewalk": "#a39d90",
           "island": "#9b968a", "median": "#9b968a", "platform": "#b3ad9f", "paved": "#9b968b", "stairs": "#aaa59a",
@@ -293,8 +299,49 @@ def over_track(tracks, x, y, r):
     return out
 
 
-def build(decks, tracks, ground, T, E0, N0, log=print):
-    """{(e, n): {class: [corner, ...]}} of the decks' triangles by tile, and the counts."""
+def tiles_of(box, T, E0, N0):
+    """The tiles (e, n) a box (x0, y0, x1, y1) reaches."""
+    return {(e, n) for e in range(math.floor((box[0] + E0) / T), math.floor((box[2] + E0) / T) + 1)
+            for n in range(math.floor((box[1] + N0) / T), math.floor((box[3] + N0) / T) + 1)}
+
+
+def box_of(decks, j):
+    """Deck j's box: its outline's, and its triangles' points where it is a track's deck."""
+    x0, y0, x1, y1 = decks.polys[j].bounds
+    if decks.tin[j] is not None:
+        v = decks.tin[j]["v"]
+        x0, y0, x1, y1 = min(x0, v[:, 0].min()), min(y0, v[:, 1].min()), max(x1, v[:, 0].max()), max(y1, v[:, 1].max())
+    return (float(x0), float(y0), float(x1), float(y1))
+
+
+def keyed(decks, tracks, index, T, E0, N0):
+    """{(e, n): {part: digest}} of every tile an area reaches (tools/layer_keys.py): the areas that reach it, in their
+    order, each with the areas and the tracks within REACH m of it; the tile's ground; the graph."""
+    import shapely
+    import layer_keys
+    boxes = [box_of(decks, j) for j in range(len(decks.polys))]
+    own = [layer_keys.hash_of({"c": decks.cls[j], "r": decks.rings[j], "t": decks.t[j],
+                               "tin": decks.tin[j]}) for j in range(len(boxes))]
+    tree = shapely.STRtree([shapely.box(*b) for b in boxes]) if boxes else None
+    E = sorted(tracks.E) if tracks is not None else []
+    eh = [layer_keys.hash_of(tracks.E[e]) for e in E]
+    ebox = [shapely.box(*np.min(tracks.E[e]["p"], axis=0), *np.max(tracks.E[e]["p"], axis=0)) for e in E]
+    etree = shapely.STRtree(ebox) if ebox else None
+    G, graph = layer_keys.ground(index), index.get("graph")
+    by = {}
+    for j, b in enumerate(boxes):
+        q = shapely.box(b[0] - REACH, b[1] - REACH, b[2] + REACH, b[3] + REACH)
+        near = sorted(own[k] for k in tree.query(q).tolist() if k != j)
+        tr = sorted(eh[k] for k in etree.query(q).tolist()) if etree is not None else None
+        h = layer_keys.hash_of([own[j], near, tr])
+        for c in tiles_of(b, T, E0, N0):
+            by.setdefault(c, []).append(h)
+    return {c: {"areas": layer_keys.hash_of(v), "ground": G.get(c), "graph": graph} for c, v in by.items()}
+
+
+def build(decks, tracks, ground, T, E0, N0, log=print, only=None):
+    """{(e, n): {class: [corner, ...]}} of the decks' triangles by tile, and the counts. only: these tiles alone (the
+    areas that reach them built, the others' triangles left out), as a build of every tile has them."""
     out = {}
     n = {"areas": 0, "top": 0, "in space": 0, "outline under another area": 0, "own": 0,
          "sides": 0, "sides in space": 0, "thinned": 0, "tin": sum(1 for t in decks.tin if t is not None)}
@@ -305,6 +352,8 @@ def build(decks, tracks, ground, T, E0, N0, log=print):
         out.setdefault(key, {}).setdefault(c, []).extend(tri)
 
     for j in range(len(decks.polys)):
+        if only is not None and not (tiles_of(box_of(decks, j), T, E0, N0) & only):
+            continue
         c = decks.cls[j]
         tris = decks.top(j)
         if not len(tris):
@@ -370,6 +419,8 @@ def build(decks, tracks, ground, T, E0, N0, log=print):
                     put([a0, b0, b], c)
                     put([a0, b, a], c)
                 n["sides"] += 1
+    if only is not None:
+        out = {k: v for k, v in out.items() if k in only}
     return out, n
 
 
@@ -382,15 +433,17 @@ def decks_file(name, graph, by_class, box):
     return tile_file.pack(header, (pts - np.asarray(o)).astype("<f4").tobytes())
 
 
-def write(out, graph, index, root=ROOT):
-    """The tiles' files and their part of data/tiles.json (the other layers' entries kept): [bytes a tile]."""
+def write(out, graph, index, root=ROOT, kept=None):
+    """The tiles' files and their part of data/tiles.json (the other layers' entries kept): ([bytes a tile], the tiles
+    built {name: {layer: entry}}, their files {digest: bytes}). kept: {name: ((e, n), entry, file)} of the tiles not
+    built, written as they are."""
     from atomic import replacing
     from geo import tile_box
     names = {(t["e"], t["n"]): t["name"] for t in index.get("tiles") or []}
     entries = {t["name"]: t for t in index.get("tiles") or []}
     for t in entries.values():
         t.pop(LAYER, None)
-    keep, sizes = set(), []
+    keep, sizes, built, blobs = set(), [], {}, {}
     for (e, n), by_class in sorted(out.items()):
         name = names.get((e, n)) or f"e{e}_n{n}"
         box = tile_box(e, n)
@@ -400,7 +453,13 @@ def write(out, graph, index, root=ROOT):
         keep.add(tile_file.name_of(name, LAYER))
         entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": sum(len(v) for v in by_class.values()) // 3}
         sizes.append(len(blob))
-    tile_file.prune((LAYER,), keep, root)    # (a tile with no deck now: its old file)
+        built[name], blobs[entry[LAYER]["digest"]] = {LAYER: entry[LAYER]}, blob
+    for name, ((e, n), e_, blob) in sorted((kept or {}).items()):
+        entry = entries.setdefault(name, {"name": name, "e": e, "n": n, "box": [round(v, 3) for v in tile_box(e, n)]})
+        tile_file.put(name, LAYER, blob, root)
+        keep.add(tile_file.name_of(name, LAYER))
+        entry[LAYER] = dict(e_)
+    tile_file.prune((LAYER,), keep, root, index.get("tiles") or [])    # (a tile with no deck now: its old file)
     index.setdefault("layers", {})[LAYER] = {}
     import sources
     index["provenance"] = sources.stamp("tile_decks.py", prev=index.get("provenance"), lists={
@@ -410,7 +469,7 @@ def write(out, graph, index, root=ROOT):
     tile_file.pack_objects(index, root)   # (the tiles' objects files, of every layer: #1149)
     with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
         json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
-    return sizes
+    return sizes, built, blobs
 
 
 def city_tracks(root=ROOT):
@@ -450,11 +509,21 @@ def city_tracks(root=ROOT):
 
 
 def main():
+    import geo as G
+    import layer_keys
+    import stepcache
     import tile_objects
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.parse_args()
+    ap.add_argument("--all", action="store_true", help="build every tile, whatever its key (tools/layer_keys.py)")
+    ap.add_argument("--plan", action="store_true", help="say which tiles' keys changed and why; build nothing")
+    ap.add_argument("--tiles", default="", help="build these tiles too (names, comma-separated): a check of the keys' reach")
+    a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     t0 = time.time()
+    tr = None
+    if not a.plan:   # (what the run reads: the tiles' keys, tools/layer_keys.py reads)
+        tr = stepcache._Tracer(ROOT, os.path.join(tile_file.layers_dir(ROOT), "tile_decks.trace"))
+        tr.install()
     with open(os.path.join(ROOT, "data", "city.graph.json"), encoding="utf-8") as f:
         graph = json.load(f)["build"]
     with open(os.path.join(ROOT, "data", "city.dtm.json"), encoding="utf-8") as f:
@@ -469,8 +538,31 @@ def main():
         print("no data/city.wire.json: the decks over a track keep their whole thickness (tools/edge_wire.py)")
     T, (E0, N0) = index["tile"], index["origin"]
     decks = Decks(areas, tracks)
-    out, n = build(decks, tracks, tile_objects.CityGround(index), T, E0, N0)
-    sizes = write(out, graph, index)
+    deps = keyed(decks, tracks, index, T, E0, N0)
+    taken = layer_keys.taken(tr) if tr else ()
+    names = {(t["e"], t["n"]): t["name"] for t in index.get("tiles") or []}
+    names = {c: names.get(c) or G.tile_name(*c) for c in deps}
+    dd = {names[c]: v for c, v in deps.items()}
+    K = layer_keys.Keys("tile_decks")
+    keys, stale = layer_keys.plan(K, dd, a.all, [t for t in a.tiles.split(",") if t], "tile_decks")
+    if a.plan:
+        for t, ws in sorted(stale.items())[:40]:
+            print(f"  {t}: {'; '.join(ws)}")
+        if len(stale) > 40:
+            print(f"  and {len(stale) - 40} more")
+        return 0
+    only = {c for c in deps if names[c] in stale}
+    out, n = build(decks, tracks, tile_objects.CityGround(index), T, E0, N0, only=None if len(only) == len(deps) else only)
+    at = {names[c]: c for c in deps}
+    kept = {t: (at[t], e, b) for t, (e, b) in layer_keys.kept(K, dd, stale, LAYER).items()}
+    sizes, built, blobs = write(out, graph, index, kept=kept)
+    modules, pkgs, _, missing = tr.found()
+    if missing:
+        raise SystemExit(f"tile_decks: {missing} child process(es) left no trace")
+    K.note(sorted(stale), keys, dd, layer_keys.reads(tr, modules, pkgs, taken=taken), built, blobs)
+    K.k["tiles"] = {t: v for t, v in K.k["tiles"].items() if t in keys}   # (a tile no area reaches now: no key)
+    K.save()
+    print(f"{len(only)} of {len(deps)} tiles built, {len(kept)} kept as they were")
     print(f"decks: {n['areas']} areas of level 1 or more, {n['top']} triangles on top ({n['outline under another area']} of a bridge's outline "
           f"under another area, {n['in space']} in the trams' space, {n['own']} the ground's own left out), "
           f"{n['sides']} sides ({n['sides in space']} pieces in the trams' space left out), {n['thinned']} areas thinned over a track, {n['tin']} tracks' decks in the build's triangles")
