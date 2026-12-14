@@ -100,7 +100,7 @@ export async function run(seed = 1, opts = {}) {
           for (const c of traffic.cars) {
             if (!c.active || (c.alpha ?? 1) < 0.5 || !c.path) continue;
             if (c.z !== undefined && Math.abs(c.z - zT) > 2.5) continue;
-            const p = c.path.at(c.s);
+            const p = traffic.carPoint ? traffic.carPoint(c) : c.path.at(c.s); // (its place across its strip, #1191)
             if (Math.abs(p.x - F.x) > L + 8 || Math.abs(p.y - F.y) > L + 8) continue;
             const box = carBoxOf(p, c);
             let d = Infinity;
@@ -132,7 +132,7 @@ export async function run(seed = 1, opts = {}) {
           const W = game.route.at(opts.watch);
           for (const c of traffic.cars) {
             if (!c.active) continue;
-            const p = c.path.at(c.s);
+            const p = traffic.carPoint ? traffic.carPoint(c) : c.path.at(c.s); // (its place across its strip, #1191)
             if (Math.hypot(p.x - W.x, p.y - W.y) > 40) continue;
             (R.watch ||= []).push(`${(game.clock % 1000).toFixed(1)} tram${Math.round(opts.watch - tr.s)} #${c.id} ${c.conn ? 'conn' : 'lane' + c.lane.id} toEnd${(c.toEnd ?? 0).toFixed(1)} next${c.next ? c.next.id : '-'} v${(c.vNow ?? 0).toFixed(1)} xing${c.xing ? `${Math.round(c.xing.sx)}@${(c.xing.dC - c.half).toFixed(1)}` : '-'}${c.yielding ? ' Y' : ''} why${c.why ?? '-'}${c.jBlock != null ? ' jb' + c.jBlock : ''} lead${c.lead?.id ?? '-'}`);
           }
@@ -156,7 +156,7 @@ export async function run(seed = 1, opts = {}) {
           const tracks = [[game.route, [tr, ...traffic.ahead], 'ours'], [traffic.back, traffic.oncoming, 'back']];
           for (const c of traffic.cars) {
             if (!c.active || (c.vNow ?? 1) > 0.3 || (c.alpha ?? 1) < 0.5 || !c.path) continue;
-            const p = c.path.at(c.s);
+            const p = traffic.carPoint ? traffic.carPoint(c) : c.path.at(c.s); // (its place across its strip, #1191)
             // (not a car on another level: a road over the tracks, as Balabenka's flyover 7.5 m above line 37 s 4675-4687)
             const lv = c.z !== undefined && game.route.nearest(p.x, p.y);
             if (lv && Math.abs(c.z - game.profile.height(lv.s)) > 2.5) continue;
