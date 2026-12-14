@@ -37,8 +37,9 @@ export function offerPerf(el, perfLog, line, report = null) {
 // GPU's own time per frame and per pass where the browser has a timer (the page's, src/perf.js GpuPasses). Two buttons: the line loaded now, and the reference run: line 17 from
 // Palackého náměstí with the detailed model, the heaviest line with surveyed streets, the one result every machine
 // has in common. Its stop is named, not the middle one, so it stays when the route changes, even if line 17's
-// runs later start from another stop such as Libuš (maintainer, 2026-11-11). From another line
-// the reference opens line 17 (?reftest=<the line left>), runs there, and its "Back to the menu" goes back.
+// runs later start from another stop such as Libuš (maintainer, 2026-11-11). Since #1308 the reference button opens the
+// city's reference run (CityPerfTest below: line 17 from the same stop over the city's graph, ?line=city&reftest=<the
+// line left>), and its "Back to the menu" goes back; line 17's own shift still runs it from `?line=17&reftest=`.
 // (window.perfTestMs: a shorter run for tools/test_perf.py)
 const PT_WARM = 5000, PT_LEN = window.perfTestMs || 60000;
 // After the minute, two short stretches that say where a frame's time goes without the GPU's timer (Firefox has
@@ -63,10 +64,7 @@ export class PerfTest {
     this.test = null; // the test running: its phase, timer and logs
     if (!buttons) return;
     $('btnPerfTest').addEventListener('click', () => this.start(false));
-    $('btnPerfRef').addEventListener('click', () => {
-      if (String(page.data.line) === REF_LINE) this.start(true);
-      else location.search = `?line=${REF_LINE}&reftest=${encodeURIComponent(page.data.line)}${gfxQuery}`;
-    });
+    $('btnPerfRef').addEventListener('click', () => { location.search = `?line=city&reftest=${encodeURIComponent(page.data.line)}${gfxQuery}`; });
   }
 
   waitForDraw() {
