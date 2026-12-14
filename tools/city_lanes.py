@@ -69,7 +69,9 @@ turn is left to it (`closed`); a left turn's curve starts later and passes wide 
 (`local_edges`: a car park's aisle, a driveway, a drive-through, a fuel station's, a yard, a service road in a car
 park's area); the paths into and out of them are there as on any lane.
 **The track**: `rails` [lane, cm from, cm to along the lane's edge, track edge, mm from, mm to] where a lane runs on
-a track (within ON_RAILS m of its axis and ON_TURN of its direction); `crossings` [index into the roads file's
+a track (within ON_RAILS m of its axis and ON_TURN of its direction, on the road's own level: data/city.structures.json;
+a driving lane is drawn onto a track only where its trams run the lane's way, data/city.routes.json: `onto_rails`);
+`crossings` [index into the roads file's
 crossings, lane, cm along its edge] for each lane a crossing's road edge has there (a level crossing: the lanes of
 the edges at its road node, at their end there); `over` [path, track edge, mm]
 where a path's curve crosses a track (the connectors first, then the joins).
@@ -101,6 +103,7 @@ BACK = math.radians(150)    # and more than this, in a junction of several nodes
 ALONG = 4.0                 # m between a lane's points tested against the track
 ON_RAILS = 1.6              # m from a track's axis: a car there drives on the rails (#556's comment, Karmelitská)
 ON_TURN = math.cos(math.radians(30))
+LEVEL_END = 2.0             # m past a track's bridge or tunnel that still count as on it (its ends are OSM's)
 
 
 def load(name):
@@ -223,20 +226,31 @@ def turn_marks(value):
     return out
 
 
-def turn_tags(E):
+def turn_tags(E, facts=None):
     """{(edge, direction): per lane its marks} of the road edges whose OSM way has `turn:lanes` (the edge's a to b is
-    its way's direction; the tag with no direction is a one-way street's own)."""
+    its way's direction; the tag with no direction is a one-way street's own). facts: {way: tags} the maintainer's
+    word over the way's tags (tools/carriageway.py `lane_facts`, data/truth.json `roadLanes`), read where None."""
     import osm_local
+    if facts is None:
+        import carriageway
+        facts = carriageway.lane_facts()
     of = defaultdict(list)
     for e, w in enumerate(E["way"]):
         of[w].append(e)
     out = {}
-    for w in osm_local.ways(lambda t: "highway" in t and any(k.startswith("turn:lanes") for k in t)):
-        t = w["tags"]
-        for e in of.get(w["id"], ()):
+
+    def read(way, t):
+        for e in of.get(way, ()):
             for key, d in (("turn:lanes:forward", 1), ("turn:lanes:backward", -1), ("turn:lanes", E["oneway"][e] or 1)):
                 if t.get(key) and (e, d) not in out:
                     out[(e, d)] = turn_marks(t[key])
+    seen = set()
+    for w in osm_local.ways(lambda t: "highway" in t and any(k.startswith("turn:lanes") for k in t)):
+        seen.add(w["id"])
+        read(w["id"], {**w["tags"], **facts.get(w["id"], {})})
+    for way, t in facts.items():
+        if way not in seen:
+            read(way, t)
     return out
 
 
@@ -834,6 +848,64 @@ def give_room(pairs, ends, shapes, L, m_in, m_out, R, ring=(), fixed=(), free=()
     return o_in, o_out, dict(n)
 
 
+CLEAR = 2.3        # m from a track's axis: a car there is clear of a tram's body (1.25 m and its own 0.9 m)
+MERGE = math.cos(math.radians(5))   # a lane this much or more off a track's direction comes onto it, it is not on it
+
+
+def clear_of_track(L, P, frames, span, m_in, track, levels=None, ring=()):
+    """The ends of the driven lanes that come onto a track at an angle (5 to 30 degrees off its direction: beyond
+    that a lane crosses it, `over`; under it the lane is on the rails) moved back to where a car is clear of a tram's
+    body, CLEAR from the track's axis: (the ends {(edge, end): m}, the lanes whose end moved). No more than ROOM m,
+    leaving its edge JOIN_SPAN of lane; where the lane is not clear within that, it stays. (Lane 61798 came to the
+    rails at 15 degrees and ended 1.5 m from the axis, the path on 3.8 m long: a car on that path, in the body of
+    the tram it had not yet met, touched it, line 17. The cars wait before the place their way comes within the
+    tram's band: with the lane's end clear that place is on the lane, not on the path past it.)
+    span: {lane: (from, to) m along its edge}; m_in: the ends as they are; track: `track_lines`; levels: (the road
+    edges' levels, the structures file)."""
+    tl, tree = track
+    out, moved = dict(m_in), []
+    for ln, e in enumerate(L["edge"]):
+        if not L["dir"][ln] or KINDS[L["kind"][ln]] not in DRIVEN or e in ring:
+            continue
+        lo, hi = span[ln]
+        p = drive_line(L, ln, P, frames, lo, hi)
+        if len(p) < 2:
+            continue
+        if L["dir"][ln] < 0:
+            p = p[::-1]
+        end = shapely.Point(p[-1])
+        near = [int(t) for t in tree.query(end, predicate="dwithin", distance=CLEAR)]
+        if levels:
+            near = [t for t in near if levels[0][e] == track_level(levels[1], t, shapely.line_locate_point(tl[t], end))]
+        if not near:
+            continue
+        te = min(near, key=lambda t: shapely.distance(end, tl[t]))
+        m = shapely.line_locate_point(tl[te], end)
+        a, b = (shapely.get_coordinates(shapely.line_interpolate_point(tl[te], v))[0] for v in (max(m - 1.0, 0.0), m + 1.0))
+        way = p[-1] - p[-2]
+        cos = abs(float((b - a) @ way)) / ((np.hypot(*(b - a)) * np.hypot(*way)) or 1.0)
+        if not ON_TURN <= cos < MERGE:
+            continue
+        # (back along the lane, by half metres, to the first point clear of the track)
+        cum = along(p)
+        most = min(ROOM, hi - lo - JOIN_SPAN)
+        back = None
+        for v in np.arange(0.5, most + 1e-6, 0.5):
+            at = cum[-1] - v
+            q = (float(np.interp(at, cum, p[:, 0])), float(np.interp(at, cum, p[:, 1])))
+            if shapely.distance(shapely.Point(q), tl[te]) >= CLEAR:
+                back = float(v)
+                break
+        if back is None:
+            continue
+        key = (e, 1 if L["dir"][ln] > 0 else 0)
+        was = m_in.get(key, 0.0)
+        # (the direction's lanes end together: the furthest back of them)
+        out[key] = round(max(out.get(key, 0.0), was + back), 2)
+        moved.append(ln)
+    return out, moved
+
+
 def before_stop(R):
     """The edges between a junction and the stop line or crossing before it: from each approach of the roads file whose
     stop lies on an edge before its own (`stopEdge`), the edges back to that one, by nodes where two edges meet, up
@@ -897,18 +969,63 @@ def track_lines(G):
 
 
 SNAP_BLEND = 0.6   # m outside a lane's strip over which a track's axis still draws it, less the further (`onto_rails`)
+PAIR = 4.5         # m between the axes of a street's two tracks at the most (3.0 to 3.5 m on a straight)
+CROSSED = 1.0      # m either side of a track's axis: a lane that far off it before and after crosses it
+CROSS_REACH = 15.0 # m along the lane before and after its stations on a track where its sides of the track are read
+CROSS_LEN = 50.0   # m of stations on a track at the most that a crossing takes (4.2 m across at 5 degrees)
+CROSS_FAR = 40.0   # m along the lane before and after where a lane that crossed is still on its side of the track
 
 
-def onto_rails(L, P, frames, track, station=10.0):
+def track_ways(routes):
+    """Which way the trams run each track edge, {edge: {1 (its a to b), -1}}, by the timetable's routes over the track
+    graph (data/city.routes.json `routes`). An edge no route runs is in none: its way is not known."""
+    out = {}
+    for r in routes["routes"]:
+        for e, d, *_ in r["edges"]:
+            out.setdefault(e, set()).add(1 if d > 0 else -1)
+    return out
+
+
+def track_level(S, te, m):
+    """The track's level m along its edge: 1 on a bridge, -1 in a tunnel (data/city.structures.json), else the
+    ground's 0, as the roads file gives a road edge's."""
+    for runs, lev in ((S["bridges"][te], 1), (S["tunnels"][te], -1)):
+        for a, b in runs:
+            if a - LEVEL_END <= m <= b + LEVEL_END:
+                return lev
+    return 0
+
+
+def tram_way(ways, te, cos, sense):
+    """Whether a lane may lie on track edge te: its trams run the lane's way, or their way is not known. cos: the
+    track's a to b against the lane's edge's a to b; sense: the lane's travel along its edge (0: both ways)."""
+    w = ways.get(te) if ways else None
+    return not w or not sense or (1 if cos * sense > 0 else -1) in w
+
+
+def onto_rails(L, P, frames, track, station=10.0, ways=None, levels=None, counts=None):
     """A driving or bus lane on the rails lies on the track's own line (the maintainer, 2026-12-13, Zborovská: the
     track graph's line is precise and smooth, the division's stations 10 m apart and read from the kerbs): each station
-    of it whose strip holds the nearest track's axis running its way (within 30 degrees) takes the track's place across
-    its edge's line; an axis up to SNAP_BLEND outside the strip draws it in part (a lane coming onto the rails tapers
-    onto them). A lane beside the rails never holds the axis: the tram's space keeps it TRAM_HALF off. (Drawn in part
-    from within ON_RAILS of its middle, a bus lane the division had put 1.4 m off its track bowed 1 m along 30 m.) In
-    place (a lane of one figure becomes one a station where it moves); returns the stations moved."""
+    of it whose strip holds the axis of a track running its way (within 30 degrees) takes the nearest such track's
+    place across its edge's line; an axis up to SNAP_BLEND outside the strip draws it in part (a lane coming onto the
+    rails tapers onto them). A lane beside the rails never holds the axis: the tram's space keeps it TRAM_HALF off.
+    (Drawn in part from within ON_RAILS of its middle, a bus lane the division had put 1.4 m off its track bowed 1 m
+    along 30 m.) ways: `track_ways`: a track whose trams run against the lane draws none (before, the nearer of two
+    tracks in a street did, whichever way it ran: 52 stretches, 0.95 km of lanes lay on a track against its trams, and
+    a car on one met a tram head on, line 17 in rain, #1188). levels: (the road edges' levels, the structures file):
+    a road in a tunnel under the track, or on a bridge over it, is not on it (the tunnel under Letná's track was).
+    Where a lane's strip holds only a track running against it, station after station, and it does not cross that
+    track (its stations before and after lie on one side, or it ends there), it takes the line of the track within
+    PAIR beside that one whose trams run its way: the division had put it on the wrong track of the street's two (a
+    bus lane 300 m along a tram body, a street's second lane in its middle). A carriageway a track swings across
+    keeps its line: a car gives way there (`rails`). So does a lane any track crosses, whichever way its trams run:
+    a run of stations up to CROSS_LEN long with the lane CROSSED or more off the track on its two sides CROSS_REACH
+    before and after, and CROSS_FAR, is not drawn onto it (a siding curving out across a carriageway drew a lane's
+    last station 0.55 m across, and a car on it stood 0.19 m inside a passing tram, line 17). counts: a dict that
+    takes these rules' counts.
+    In place (a lane of one figure becomes one a station where it moves); returns the stations moved."""
     tl, tree = track
-    moved = 0
+    moved, paired, kept = 0, [0], [0]
     for ln in range(len(L["edge"])):
         if KINDS[L["kind"][ln]] not in ("drive", "bus"):
             continue
@@ -916,35 +1033,132 @@ def onto_rails(L, P, frames, track, station=10.0):
         n = len(off) if isinstance(off, list) else max(1, int(round(float(along(P[e])[-1]) / station)))
         offs = off if isinstance(off, list) else [off] * n
         wv = L["w"][ln] if isinstance(L["w"][ln], list) else [L["w"][ln]] * n
-        x, y, nx, ny, _ = frames(e, n)
+        x, y, nx, ny, sm = frames(e, n)
         o = np.array([np.nan if v is None else v / 100 for v in offs])
         half = np.array([np.nan if v is None else v / 200 for v in wv])
         ok = np.flatnonzero(~np.isnan(o))
         if not len(ok):
             continue
         pts = shapely.points(x[ok] + nx[ok] * o[ok], y[ok] + ny[ok] * o[ok])
-        idx = tree.nearest(pts)
-        d = shapely.distance(pts, tl[idx])
-        f = np.clip(1.0 - (d - half[ok]) / SNAP_BLEND, 0.0, 1.0)
-        if not (f > 0).any():
+        pi, li = tree.query(pts, predicate="dwithin", distance=float(np.nanmax(half[ok])) + SNAP_BLEND)
+        if not len(pi):
             continue
-        m = shapely.line_locate_point(tl[idx], pts)
-        q = shapely.get_coordinates(shapely.line_interpolate_point(tl[idx], m))
-        q2 = shapely.get_coordinates(shapely.line_interpolate_point(tl[idx], m + 1.0))
-        q1 = shapely.get_coordinates(shapely.line_interpolate_point(tl[idx], m - 1.0))
+        d = shapely.distance(pts[pi], tl[li])
+        f = np.clip(1.0 - (d - half[ok][pi]) / SNAP_BLEND, 0.0, 1.0)
+        m = shapely.line_locate_point(tl[li], pts[pi])
+        q = shapely.get_coordinates(shapely.line_interpolate_point(tl[li], m))
+        q2 = shapely.get_coordinates(shapely.line_interpolate_point(tl[li], m + 1.0))
+        q1 = shapely.get_coordinates(shapely.line_interpolate_point(tl[li], m - 1.0))
         u = q2 - q1
         u /= np.where(np.hypot(u[:, 0], u[:, 1]) > 0, np.hypot(u[:, 0], u[:, 1]), 1.0)[:, None]
-        f = np.where(np.abs(u[:, 0] * -ny[ok] + u[:, 1] * nx[ok]) >= ON_TURN, f, 0.0)   # (the edge's way: (-ny, nx))
-        if not (f > 0).any():
-            continue
-        oq = (q[:, 0] - x[ok]) * nx[ok] + (q[:, 1] - y[ok]) * ny[ok]
+        cos = u[:, 0] * -ny[ok][pi] + u[:, 1] * nx[ok][pi]   # (the edge's way: (-ny, nx))
+        sense = L["dir"][ln] if "dir" in L else 0
+        best, wrong = {}, {}
+        for j in np.flatnonzero((f > 0) & (np.abs(cos) >= ON_TURN)):
+            te = int(li[j])
+            if levels and levels[0][e] != track_level(levels[1], te, m[j]):
+                continue
+            to = best if tram_way(ways, te, cos[j], sense) else wrong
+            if pi[j] not in to or d[j] < d[to[pi[j]]]:
+                to[int(pi[j])] = j
+        # (a station on the track against it, the one running its way only at its strip's edge, is the pair's: drawn
+        # by its share towards that one it stayed on the wrong track, 11 cm off its line)
+        for i in [i for i in best if i in wrong and d[wrong[i]] < d[best[i]]]:
+            del best[i]
+        oq = (q[:, 0] - x[ok][pi]) * nx[ok][pi] + (q[:, 1] - y[ok][pi]) * ny[ok][pi]
         new = list(offs)
-        for j, k in enumerate(ok):
-            if f[j] > 0:
+        line = (sm[ok], x[ok] + nx[ok] * o[ok], y[ok] + ny[ok] * o[ok], -ny[ok], nx[ok])
+        for te, run in station_runs(best, li):
+            if crosses(tl[te], run, *line):
+                kept[0] += len(run)
+                continue
+            for i in run:
+                j, k = best[i], ok[i]
                 new[k] = int(round((o[k] + (oq[j] - o[k]) * f[j]) * 100))
                 moved += 1
-        L["off"][ln] = new
+        # (along the wrong track of a pair: the stations whose strip holds only a track running against the lane, a
+        # run of them that does not cross it, take the line of the track beside it that runs the lane's way)
+        for te, run in station_runs({i: j for i, j in wrong.items() if i not in best}, li):
+            if crosses(tl[te], run, *line):
+                continue
+            for r in run:
+                j, k = wrong[r], ok[r]
+                to = beside(tl, tree, ways, te, q[j], u[j] * (1.0 if cos[j] * sense > 0 else -1.0),
+                            levels and (levels[1], levels[0][e]))
+                if to is not None:
+                    new[k] = int(round(((to[0] - x[k]) * nx[k] + (to[1] - y[k]) * ny[k]) * 100))
+                    moved += 1
+                    paired[0] += 1
+        if new != list(offs):
+            L["off"][ln] = new
+    if counts is not None:
+        counts["lane stations along a track against them, put on the track beside running their way"] = paired[0]
+        counts["lane stations a track crosses, left on their line"] = kept[0]
     return moved
+
+
+def station_runs(of, li):
+    """The stations of `of` (station: its pair with a track) as runs of neighbours on one track edge: [(track edge,
+    [station])]. li: the pairs' track edges."""
+    out = []
+    for i in sorted(of):
+        te = int(li[of[i]])
+        if out and out[-1][0] == te and out[-1][1][-1] == i - 1:
+            out[-1][1].append(i)
+        else:
+            out.append((te, [i]))
+    return out
+
+
+def crosses(track, run, ss, sx, sy, wx, wy):
+    """Whether a lane crosses a track's line at a run of its stations: CROSS_REACH before the run and after it the
+    lane lies on the track's two sides, CROSSED off it or more, and still so CROSS_FAR before and after (a lane the
+    division has weaving about a track comes back: a bus lane along a tram's body did, 1.5 m either way), and the run
+    is no longer than CROSS_LEN. ss, sx, sy: the lane's stations as the division has them (m along its edge, their
+    points); wx, wy: its edge's way at each, by which the lane runs straight on past its first and last station."""
+    if ss[run[-1]] - ss[run[0]] > CROSS_LEN:
+        return False
+
+    def side(v):
+        if ss[0] < v < ss[-1]:
+            return across(track, float(np.interp(v, ss, sx)), float(np.interp(v, ss, sy)))
+        k = 0 if v <= ss[0] else len(ss) - 1
+        return across(track, float(sx[k] + wx[k] * (v - ss[k])), float(sy[k] + wy[k] * (v - ss[k])))
+    a, b = side(ss[run[0]] - CROSS_REACH), side(ss[run[-1]] + CROSS_REACH)
+    if not (a * b < 0 and min(abs(a), abs(b)) > CROSSED):
+        return False
+    a2, b2 = side(ss[run[0]] - CROSS_FAR), side(ss[run[-1]] + CROSS_FAR)
+    return a2 * a > 0 and b2 * b > 0 and min(abs(a2), abs(b2)) > CROSSED
+
+
+def across(line, px, py):
+    """A point's place across a line: m left (+) or right of it, by the line's way at the nearest point."""
+    m = shapely.line_locate_point(line, shapely.Point(px, py))
+    a, c, b = (shapely.get_coordinates(shapely.line_interpolate_point(line, v))[0] for v in (max(m - 1.0, 0.0), m, m + 1.0))
+    u = b - a
+    return float(((px - c[0]) * -u[1] + (py - c[1]) * u[0]) / (np.hypot(*u) or 1.0))
+
+
+def beside(tl, tree, ways, te, at, way, level=None):
+    """The point on the track beside track edge te at `at` (a point on te) that runs `way` (a unit vector, the lane's
+    travel): the nearest within PAIR whose trams the routes run that way; None where there is none. level: (the
+    structures file, the road's level): only a track on the road's level."""
+    out, least = None, PAIR
+    for t in tree.query(shapely.Point(at), predicate="dwithin", distance=PAIR):
+        t = int(t)
+        if t == te or not ways.get(t):
+            continue
+        m = shapely.line_locate_point(tl[t], shapely.Point(at))
+        a, c, b = (shapely.get_coordinates(shapely.line_interpolate_point(tl[t], v))[0] for v in (max(m - 1.0, 0.0), m, m + 1.0))
+        u = (b - a) / (np.hypot(*(b - a)) or 1.0)
+        cos = float(u @ way)
+        d = float(np.hypot(*(c - at)))
+        if abs(cos) < ON_TURN or (1 if cos > 0 else -1) not in ways[t] or d >= least or d < 0.5:
+            continue
+        if level and level[1] != track_level(level[0], t, m):
+            continue
+        out, least = c, d
+    return out
 
 
 def strips(L, lines, level=None):
@@ -1076,7 +1290,7 @@ def apart(parts, lines, scaled, kept, own, L, st, surface=None, track=None):
     curve sharper than R_MIN m unless it was, turning one way, and no other opposite left turn nearer than it was
     (or than CAR). A pair no such curves part keeps its own: what fits the junction. lines, scaled and kept (the
     faults' names) are changed in place. Returns the counts: the pairs in each other's way before and after, by the
-    span of the two turns."""
+    span of the two turns, and those left so by why (`left_why`)."""
     part = {pt[0]: pt for pt in parts}
     pairs = opposite_lefts(parts, lines)
     before = {(c, d): g for c, d, g, _ in pairs}
@@ -1088,6 +1302,7 @@ def apart(parts, lines, scaled, kept, own, L, st, surface=None, track=None):
     now = {c: scaled.get(c, (1.0, 1.0)) for c in who}
     grid = sorted({(a, b) for a in FIT for b in FIT})
     cand = {}     # {path: [(change, s0, s1, its points, its faults' names)]}: the curves it may take, its own first
+    tried = defaultdict(list)   # {path: every curve tried, the ones refused too}: why a pair stays (`left_why`)
     for a in range(0, len(who), FIT_BATCH):
         qs, of = [], []
         for c in who[a:a + FIT_BATCH]:
@@ -1098,6 +1313,7 @@ def apart(parts, lines, scaled, kept, own, L, st, surface=None, track=None):
         bad, names = faults(qs, [own[c] for c, _, _ in of], L, st, surface, track)
         base = {}
         for (c, s0, s1), b, q, nm in zip(of, bad, qs, names):
+            tried[c].append(q)
             k = curvature(q)
             kmax, flips = float(np.abs(k).max()), bool((k > 0.005).any() and (k < -0.005).any())
             if c not in base:
@@ -1107,10 +1323,11 @@ def apart(parts, lines, scaled, kept, own, L, st, surface=None, track=None):
                 cand[c].append((abs(math.log(s0 / now[c][0])) + abs(math.log(s1 / now[c][1])), s0, s1, q, nm))
     at = {c: cand[c][0] for c in who}
     line = lambda c: shapely.LineString(at[c][3] if c in at else lines[c])   # noqa: E731
-    done, moved = set(), 0
+    done, moved, why = set(), 0, Counter()
     for _, c, d in want:
         if float(shapely.distance(line(c), line(d))) >= CAR:
             continue     # (parted by a curve moved for another pair)
+        parted = False
         oc, od = ([at[x]] if x in done else cand[x] for x in (c, d))
         gc, gd = (shapely.linestrings(np.asarray([o[3] for o in v])) for v in (oc, od))
         dist = shapely.distance(gc[:, None], gd[None])
@@ -1121,7 +1338,10 @@ def apart(parts, lines, scaled, kept, own, L, st, surface=None, track=None):
                    for x, y, g, k in ((c, d, gc, i), (d, c, gd, j)) for m in mates[x] - {y}):
                 at[c], at[d] = oc[i], od[j]
                 moved += 1
+                parted = True
                 break
+        if not parted:
+            why[left_why(part[c], part[d], tried[c], tried[d], bool((dist >= CAR).any()))] += 1
         done |= {c, d}
     for c in who:
         _, s0, s1, _, nm = at[c]
@@ -1138,9 +1358,23 @@ def apart(parts, lines, scaled, kept, own, L, st, surface=None, track=None):
     return {"pairs": len(pairs), "in each other's way by the fitted curves (crossing, or under a car's width apart)": len(want),
             "of them crossing": sum(g == 0 for g, _, _ in want), "pairs moved apart": moved,
             "in each other's way now": sum(g < CAR for *_, g, _ in after), "of them crossing now": sum(g == 0 for *_, g, _ in after),
+            "pairs no curves parted, by why": dict(sorted(why.items())),
             "by the two turns' span, m": [f"under {SPANS[0]:g}"] + [f"{a:g} to {b:g}" for a, b in zip(SPANS, SPANS[1:])] + [f"over {SPANS[-1]:g}"],
             "pairs by span": [sum(1 for *_, sp in pairs if lo <= sp < hi) for lo, hi in zip((0.0,) + SPANS, SPANS + (math.inf,))],
             "in each other's way by span, before": by(pairs), "in each other's way by span, now": by(after)}
+
+
+def left_why(a, b, qa, qb, fits):
+    """Why a pair of opposite left turns stays in each other's way. a, b: the two paths' parts; qa, qb: every curve
+    tried for each; fits: whether two of the curves allowed pass CAR apart (then another turn was in the way)."""
+    if fits:
+        return "the curves that part them come nearer another opposite left turn"
+    if shapely.LineString([a[1], a[3]]).distance(shapely.LineString([b[1], b[3]])) < 1e-6:
+        return "the turns cross by their ends (the lines from end to end cross: no curve parts them)"
+    ga, gb = shapely.linestrings(np.asarray(qa)), shapely.linestrings(np.asarray(qb))
+    if bool((shapely.distance(ga[:, None], gb[None]) >= CAR).any()):
+        return "the curves that part them are more on a fault, sharper than R_MIN or turn two ways"
+    return "no curve of the handles tried passes a car's width from the other"
 
 
 def curvature(q):
@@ -1446,9 +1680,11 @@ def lane_line(L, ln, P, frames):
     return np.stack([x[k] + nx[k] * o, y[k] + ny[k] * o], axis=1), s[k]
 
 
-def on_rails(G, L, P, frames, track=None):
+def on_rails(G, L, P, frames, track=None, levels=None):
     """The lanes' stretches on the rails as intervals [lane, cm from, cm to along its edge, track edge, mm from, mm
-    to], and the counts. track: `track_lines(G)` where it is at hand."""
+    to], and the counts. track: `track_lines(G)` where it is at hand. levels: (the road edges' levels, the structures
+    file): a lane on another level than the track there is not on its rails (62 stretches, 1.43 km were: road tunnels
+    under a track on the ground, the one under Letná 296 m, #1188)."""
     tp = [points(x) for x in G["edges"]["xy"]]
     tl, tree = track or track_lines(G)
     near = {e for e, p in P.items() if len(tree.query(shapely.LineString(p), predicate="dwithin", distance=ON_RAILS + 8))}
@@ -1470,7 +1706,7 @@ def on_rails(G, L, P, frames, track=None):
         m = shapely.line_locate_point(tl[idx], q)
         run = None
         for k in range(n):
-            ok = d[k] <= ON_RAILS
+            ok = d[k] <= ON_RAILS and not (levels and levels[0][L["edge"][ln]] != track_level(levels[1], int(idx[k]), m[k]))
             if ok and k + 1 < n:  # the lane's direction against the track's there
                 a, b = shapely.get_coordinates(q[k]), shapely.get_coordinates(q[k + 1])
                 v = (b - a)[0]
@@ -1562,18 +1798,24 @@ def realistic(R, L, P, frames, surface=None, platforms=None):
       kink      a step from one station to the next where a lane's middle moves over KINK m across
       off       a station whose lane's middle is on no road cell of the street surface (where the surface has its square)
       stop      a station whose lane's middle lies in a tram platform's outline
-      doubled   a station with another edge's lane the same way within DOUBLED m"""
+      doubled   a station with another edge's lane the same way within DOUBLED m, both within their lanes' spans
+                (`from`, `to`, where the lanes have them: a station in a junction's mouth is no lane) and on one level
+                (the roads file's); `doubled, their edges apart` those of them whose edges share no node (two edges
+                meeting at a fork, a merge or an edge's end lie that near by their nature). Of 2,757 counted before
+                1,841 lay outside a span and 334 on two levels; 126 were of edges apart."""
     from scipy.spatial import cKDTree
-    X, Y, HX, HY, ED, n = [], [], [], [], [], Counter()
+    X, Y, HX, HY, ED, IN, n = [], [], [], [], [], [], Counter()
+    E = R["edges"]
     for ln in range(len(L["edge"])):
         if KINDS[L["kind"][ln]] not in DRIVEN:
             continue
         e, off, w = L["edge"][ln], L["off"][ln], L["w"][ln]
         m = len(off) if isinstance(off, list) else max(1, int(round(R["edges"]["length"][e] / 1000 / R.get("station", 10.0))))
-        x, y, nx, ny, _ = frames(e, m) if isinstance(off, list) else station_frame(P[e], m)
+        x, y, nx, ny, sm = frames(e, m) if isinstance(off, list) else station_frame(P[e], m)
         o = np.asarray([np.nan if v is None else v / 100 for v in off]) if isinstance(off, list) else np.full(m, off / 100)
         ws = np.asarray([np.nan if v is None else v / 100 for v in w]) if isinstance(w, list) else np.full(m, w / 100)
         ok = np.isfinite(o)
+        IN += ((sm[ok] >= L["from"][ln] / 100) & (sm[ok] <= L["to"][ln] / 100)).tolist() if "from" in L else [True] * int(ok.sum())
         n["stations"] += int(ok.sum())
         n["narrow"] += int((ws[ok] < NARROW - 0.005).sum())
         both = ok[1:] & ok[:-1]
@@ -1585,7 +1827,7 @@ def realistic(R, L, P, frames, surface=None, platforms=None):
         HX += (-ny[ok] * d).tolist()
         HY += (nx[ok] * d).tolist()
         ED += [e] * int(ok.sum())
-    X, Y, HX, HY, ED = (np.asarray(v) for v in (X, Y, HX, HY, ED))
+    X, Y, HX, HY, ED, IN = (np.asarray(v) for v in (X, Y, HX, HY, ED, IN))
     if surface is not None and len(X):
         cells = np.concatenate([surface.at(X[a:a + 50000], Y[a:a + 50000]) for a in range(0, len(X), 50000)])
         has = np.asarray([(int(i), int(j)) in surface.sq for i, j in zip(np.floor(X / surface.cell), np.floor(Y / surface.cell))])
@@ -1600,13 +1842,24 @@ def realistic(R, L, P, frames, surface=None, platforms=None):
         pairs = cKDTree(np.stack([X, Y], axis=1)).query_pairs(DOUBLED, output_type="ndarray")
         if len(pairs):
             a, b = pairs[:, 0], pairs[:, 1]
-            same = (ED[a] != ED[b]) & (HX[a] * HX[b] + HY[a] * HY[b] > 0.9)
+            same = (ED[a] != ED[b]) & (HX[a] * HX[b] + HY[a] * HY[b] > 0.9) & IN[a] & IN[b]
+            if E.get("level"):
+                lev = np.asarray(E["level"])
+                same &= lev[ED[a]] == lev[ED[b]]
             n["doubled"] = len(set(a[same].tolist()) | set(b[same].tolist()))
+            if "a" in E:
+                na, nb = np.asarray(E["a"]), np.asarray(E["b"])
+                ea, eb = ED[a], ED[b]
+                apart = same & (na[ea] != na[eb]) & (na[ea] != nb[eb]) & (nb[ea] != na[eb]) & (nb[ea] != nb[eb])
+                n["doubled, their edges apart"] = len(set(a[apart].tolist()) | set(b[apart].tolist()))
     return dict(n)
 
 
-def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ring=(), by_area=False, bans=None, local=None):
-    """The lanes file's content and its counts. local: `local_edges`."""
+def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ring=(), by_area=False, bans=None, local=None,
+          routes=None, structures=None):
+    """The lanes file's content and its counts. local: `local_edges`. routes, structures: the timetable's routes over
+    the track graph and OSM's structures along it (data/city.routes.json, data/city.structures.json): which way each
+    track's trams run and its level, for the lanes on the rails (`onto_rails`, `on_rails`)."""
     E = R["edges"]
     T, t0 = {}, time.perf_counter()
 
@@ -1645,7 +1898,10 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
             held[e] = station_frame(P[e], n)
         return held[e]
     track = track_lines(G)
-    on_track = onto_rails(L, P, frames, track, C["station"])
+    ways = track_ways(routes) if routes else None
+    levels = (E["level"], structures) if structures and E.get("level") else None
+    rail_counts = {}
+    on_track = onto_rails(L, P, frames, track, C["station"], ways, levels, rail_counts)
     kinds = Counter(KINDS[k] for k in L["kind"])
     km = Counter()
     per = Counter()
@@ -1685,6 +1941,9 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     moved["approaches ending at their stop line or crossing"] = len(stops_at)
     if by_area:
         moved["areas"] = area_counts
+    # (a lane coming onto a track ends clear of a tram's body)
+    m_in, merging = clear_of_track(L, P, frames, spans(m_in, M2), m_in, track, levels, ring)
+    moved["lanes coming onto a track at an angle, ended clear of a tram's body"] = len(merging)
     span = spans(m_in, M2)
     L["from"] = [int(round(span[ln][0] * 100)) for ln in range(len(L["edge"]))]
     L["to"] = [int(round(span[ln][1] * 100)) for ln in range(len(L["edge"]))]
@@ -1781,7 +2040,14 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     lap("junctions")
     numbers["lights"], lane_group, groups_, stops, unlit = lights(R, H, J, into, head)
     lap("lights")
-    iv, numbers["track"], track = on_rails(G, L, P, frames, track)
+    iv, numbers["track"], track = on_rails(G, L, P, frames, track, levels)
+    if ways is not None:
+        # (what is left against the trams: a carriageway a track swings across, each a place a car gives way at)
+        ag = [r for r in iv if L["dir"][r[0]] and ways.get(r[3]) and (1 if (r[5] >= r[4]) == (L["dir"][r[0]] > 0) else -1) not in ways[r[3]]]
+        numbers["track"]["intervals against the track's trams"] = len(ag)
+        numbers["track"]["lane km against the track's trams"] = round(sum(r[2] - r[1] for r in ag) / 1e5, 2)
+        numbers["track"]["intervals on a track no route runs"] = sum(1 for r in iv if not ways.get(r[3]))
+        numbers["track"].update(rail_counts)
     # (the stretches on the rails inside the lane's span; the mouth's part is the paths', `over`)
     iv = [[ln, max(a, L["from"][ln]), min(b, L["to"][ln]), *rest] for ln, a, b, *rest in iv if min(b, L["to"][ln]) > max(a, L["from"][ln])]
     lap("rails")
@@ -1857,7 +2123,8 @@ def main(argv=None):
         raise SystemExit("city_lanes: another division's lanes are not the city's file: give --out or --no-write")
     import carriageway
     doc, numbers = build(C, R, H, J, G, turn_tags(R["edges"]), carriageway.Surface(), load("city.platforms.json"),
-                         ring=ring_edges(R["edges"]), by_area=a.areas, bans=turn_bans(), local=local_edges(R))
+                         ring=ring_edges(R["edges"]), by_area=a.areas, bans=turn_bans(), local=local_edges(R),
+                         routes=load("city.routes.json"), structures=load("city.structures.json"))
     if not a.no_write:
         numbers["bytes"] = write(doc, numbers, C, a.out or OUT)
         try:
