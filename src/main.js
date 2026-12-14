@@ -599,6 +599,15 @@ async function start(extra = {}, o = menuOpts()) {
   const at = route.at(tram.s);
   await groundTiles.settle(windowPoints([at.x, at.y], route, tram.s), groundTiles.reach(scene.fog.far),
     (done, total) => load.wait(t('load.ground'), done / total), scene.fog.far);
+  // the shift's programs compiled and its first frame drawn behind the screen, the mirror's too (its own target compiles
+  // its own programs: 0.5 s): that frame took 0.86 s on the Arc A770 PC with the screen already closed, the picture
+  // frozen (#1315)
+  try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn('the shift\'s programs not compiled ahead', e); }
+  updateCamera(0, performance.now() / 1000);
+  drawWorld();
+  $('mirror').classList.remove('hidden');
+  await null; // (its box, kept by src/boxes.js, renewed by an observer: a microtask on)
+  if (mirrorShown()) mirror.draw(performance.now(), true, poseOurMirror, tramModel);
   load.wait(null);
   $('menu').classList.add('hidden');
   touch.sync();
