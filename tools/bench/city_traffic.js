@@ -6,9 +6,8 @@
 // - `core(...)`: today's rules (src/traffic.js, through tools/bench/scenes.js as the traffic scenes drive it: a flat
 //   ground, no tram, no spawning) with so many cars and walkers. Everything the game's traffic step does but the
 //   ground under the wheels (#245 measured that apart). The walkers' rings are joined across the streets between
-//   them (a link walk over the carriageway, as the build's crossings), so walkers cross in front of cars. The game
-//   steps MAX_WALKERS walkers at most (a constant of src/traffic.js): more are stepped here by its own walkers' step
-//   called once more per further MAX_WALKERS of them, while the cars see them all.
+//   them (a link walk over the carriageway, as the build's crossings), so walkers cross in front of cars. The traffic
+//   steps every walker of its slots (the level's cap in the game, #1192): here as many slots as walkers.
 // - `kernels(...)`: only the movement and the search for who is in front, with no rules, for the three road models and
 //   the two walker models the decision weighs:
 //     rail   a car is (lane, s): the car in front is the next on its lane;
@@ -80,14 +79,7 @@ export function core({ cars = 30, walkers = MAX_WALKERS, n = 6, gap = 110, t = 2
   for (let k = 0; k < steps; k++) {
     T.game.clock += STEP;
     const t0 = performance.now();
-    T.update(STEP, [0, 0]); // (the cars, and the first MAX_WALKERS walkers)
-    for (let a = MAX_WALKERS; a < all.length; a += MAX_WALKERS) {
-      const part = all.slice(a, a + MAX_WALKERS);
-      T.slots = part;
-      T._updateWalkers(STEP, 0, 0);
-      for (let i = 0; i < part.length; i++) all[a + i] = part[i];
-    }
-    T.slots = all;
+    T.update(STEP, [0, 0]);
     ms[k] = performance.now() - t0;
     if (k % 30 === 0) { for (const c of T.cars) if (c.active && c.seen?.walker && !(c.vNow > 0.5)) held++; for (const w of all) if (w && w.walk.link) onCross++; }
   }

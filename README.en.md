@@ -173,8 +173,13 @@ The dead-man pedal, when it is on in the menu, is `Shift` held.
 - The red LED signal before each switch shows the blade position (an arrow left or right, a vertical bar for
   straight) and blinks while the switch is locked. If you got it wrong, stop and use the switch iron (X).
 - The speed switches R07 (Kotlářka, line 9) and R09 (Podolské nábřeží, line 17) have their own signals: the
-  number plate, the call signal, the entry sleeper signal and the white LED arrow over the number. Without
-  registration the number stays dark and the switch is passed like any other, at 15 km/h.
+  number plate, the call signal, the entry sleeper signal and the white LED arrow over the number. With automatic
+  switches the tram registers itself as its front passes the number plate (the receiver): the switch is thrown and
+  locked, the call signal lights the way for 5 s, and in the circuits the number under the arrow is the speed the
+  switch may then be passed at (R09 straight 30, R07 straight 50, diverging 35 km/h; a way at 15 km/h shows no
+  number, the Simple controls show 15). Without registration the number stays dark and the switch is passed like any
+  other, at 15 km/h. In the city without automatic switches, Tab before the number plate sets the radio's selector
+  (the first press the way the route takes, each further press the next way).
 
 ### Signals
 
@@ -242,6 +247,9 @@ tram, dark glass is the game.
   the surrounding road network, continuing across junctions. They give way at junctions, keep their
   distance, queue behind trams on shared track and stop for walkers; trams stop behind cars on their track.
 - Pedestrians walk footways and sidewalks and keep off the tracks. Everything fades in and out.
+- Traffic (Gameplay in the menu): low, medium or high; how many cars and walkers are round the tram, by the lane
+  length and footway length within 420 m: low 2 cars a lane-km (at most 30) and 10 walkers a km of footway (at most
+  250), medium 5 (100) and 20 (500), high 10 (200) and 30 (800).
 - Obstacles: parked cars fouling the track (ring the bell) and pedestrians crossing.
 
 ### The city

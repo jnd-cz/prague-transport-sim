@@ -98,6 +98,9 @@ def osm_platforms(ways, xy, tracks, side=pm.SIDE):
     return out
 
 
+TIE = 0.05   # m: paths this near the nearest one in a platform's mean distance tie (world)
+
+
 class Beside:
     """The tracks a platform or a stop can lie beside, as tools/platform_match.py takes its paths: called with points,
     it gives the paths of the edges within SIDE of them; of those whose way is known and whose doors' side the points
@@ -116,12 +119,26 @@ class Beside:
         doors = [rt for rt, known in cands if known and (b := pm.beside(pts, rt)) and b[0] < 0]
         return doors or [rt for rt, _ in cands]
 
+    def own(self, rt, pts):
+        """The points' mean distance to the line of the path's own edge."""
+        import shapely
+        line = self.T.lines[self.edge[id(rt)][0]]
+        return sum(line.distance(shapely.Point(x, y)) for x, y in pts) / len(pts)
+
 
 def world(platforms, beside):
     """Each of OSM's platforms with the track it lies beside: `edge`, `side`, `known` (none of them off every track's
     path: a platform within SIDE of a track at one point only)."""
     for p in platforms:
-        on = pm.nearest_path([q[:2] for q in p["p"]], beside)
+        pts = [q[:2] for q in p["p"]]
+        # (the nearest path, as tools/platform_match.py nearest_path; a track's path runs on past its edge's ends, so
+        # two edges that meet at a node tie where a platform lies beside one of them: of those within TIE m of the
+        # nearest, the edge whose own line the points lie nearest. The maintainer's platform at Ústřední dílny DP G,
+        # beside edge 2390 from its first metre, went to the edge before it, and its stop point to that edge's end,
+        # 37 m before the front the maintainer gave; Lihovar D the same, #967's answers)
+        cands = [(rt, b) for rt in beside(pts) if (b := pm.beside(pts, rt))]
+        best = min((b[3] for _, b in cands), default=None)
+        on = min(((rt, b) for rt, b in cands if b[3] <= best + TIE), key=lambda t: beside.own(t[0], pts), default=None)
         if on:
             rt, b = on
             p["edge"], p["known"] = beside.edge[id(rt)][0], int(beside.edge[id(rt)][1])

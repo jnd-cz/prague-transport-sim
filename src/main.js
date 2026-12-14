@@ -10,6 +10,7 @@ import { fetchGround, fetchGroundTiles, GroundTiles, windowPoints } from './grou
 import { fetchFar } from './farGround.js';
 import { TileObjects } from './tileObjects.js';
 import { RoadHeights } from './roadHeights.js';
+import { Footways } from './footways.js';
 import { wireFromFile } from './wire.js';
 import { Landmarks } from './landmarks.js';
 import { fetchLandmarks } from './cityLandmarks.js';
@@ -285,10 +286,16 @@ async function buildCity() {
   world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part), { tileObjects: fromTiles });
   window.lineStart.spans = route.catenary?.length ?? 0; // (the spans the game hangs its signs from: tools/test_line_tile_objects.py)
   if (tileObjects) {
-    const layers = ['buildings', 'trees', ...['zebras', 'decks'].filter((l) => fromTiles.has(l)), ...(placed ? ['features', 'tracks'] : [])];
+    // (the stops' platforms, signs and rule's shelters are the tiles' alone, #1058)
+    const layers = ['buildings', 'trees', ...['zebras', 'decks'].filter((l) => fromTiles.has(l)), ...(L.platforms ? ['platforms'] : []), ...(placed ? ['features', 'tracks'] : [])];
+    if (L.platforms?.furniture !== 1) console.warn('the tiles have no stop signs (built before #1058: python -P -E tools/tile_platforms.py): none is drawn');
     // (the city's lanes stand on their edges' heights from the tiles' network layer, src/roadHeights.js, #1190)
-    const net = groundFile.index.layers.network, network = net ? new RoadHeights(net) : null;
-    ground.roadHeights = network;
+    const net = groundFile.index.layers.network, heights = net ? new RoadHeights(net) : null;
+    ground.roadHeights = heights;
+    // (and the walkers walk its footways, src/footways.js, #1192; `?walkers=line`: the line's own walks)
+    const foot = net && params.get('walkers') !== 'line' ? new Footways(net) : null;
+    ground.footways = window.footways = foot;
+    const network = heights && { set: (key, layer) => { heights.set(key, layer); foot?.set(key, layer); } };
     objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers, lookup: groundTiles.lookup, rails: false, near: world.userData.near, network });
     objects.onMade = (key, ms, n) => P.event('objects', key, ms, n); // (the frame log's events, #1225)
     const setWeather = world.userData.setWeather;
@@ -511,16 +518,17 @@ function menuOpts() {
     controls: controlMode(), weather: $('optWeather').value, temp: $('optTemp').value,
     trip: +selTrip.value, startStop: +selStop.value,
     assist: $('optAssist').checked, deadman: $('optDeadman').checked, autoSwitch: $('optAutoSwitch').checked,
-    obstacles: $('optObst').value, autopilot: $('optAuto').checked,
+    obstacles: $('optObst').value, autopilot: $('optAuto').checked, traffic: $('optTraffic').value,
   };
 }
 $('btnStart').addEventListener('click', () => { if (!freeMenu.on()) start(); else freeMenu.start(); });
 // a bench's shift (#226): the menu's options with the bench's over them (seed, trip, startStop, weather, temp, obstacles,
 // autopilot, ...), started as Start starts it; the run returned. The switches by their contacts unless the bench asks for
 // the radio (autoSwitch): the menu's default since #1202 (the user, 2026-12-11), the checks still drive the contacts
-// as main's baselines were driven
+// as main's baselines were driven; and at High traffic unless the bench or the address (`?traffic=low`) asks for another
+// (the decision record of #1140 §1: the seeded checks run at High, #1192)
 window.startRun = async (opts = {}) => {
-  const o = { ...menuOpts(), autoSwitch: false, ...opts };
+  const o = { ...menuOpts(), autoSwitch: false, traffic: params.get('traffic') || 'high', ...opts };
   // (a trip past the timetable as the menu took it: its select had no such option and read as trip 0. The drives ask
   // for trip 40; line 23 has 19 trips, so its drives have always run trip 0, and still do)
   if (!(o.trip >= 0 && o.trip < data.timetable.length)) o.trip = 0;
@@ -599,6 +607,14 @@ async function start(extra = {}, o = menuOpts()) {
   const at = route.at(tram.s);
   await groundTiles.settle(windowPoints([at.x, at.y], route, tram.s), groundTiles.reach(scene.fog.far),
     (done, total) => load.wait(t('load.ground'), done / total), scene.fog.far);
+  // (and the tiles' objects round the tram as far as the fog: their network layer is what the walkers walk, #1192. A
+  // run's first steps put them in on what had come by then, so that a seed's run walked them otherwise each time)
+  while (objects) {
+    objects.tick(performance.now(), [at.x, at.y], scene.fog.far);
+    if (objects.settled) break;
+    load.wait(t('load.objects')); // (#1315: the screen names what it waits for)
+    await new Promise((ok) => setTimeout(ok, 50));
+  }
   // the shift's programs compiled and its first frame drawn behind the screen, the mirror's too (its own target compiles
   // its own programs: 0.5 s): that frame took 0.86 s on the Arc A770 PC with the screen already closed, the picture
   // frozen (#1315)
