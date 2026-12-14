@@ -4070,15 +4070,19 @@ Review these when realism matters; most move into the build in M2.
   the page's `shelterOf` rule run once).
   **The maintainer's platforms** (`cityPlatforms`, #967's 12 answers, in since PR #1301): 12 of the 18 stops with no
   platform's ends have them (628 of 634; left: Bílá Hora, Královka, Nádraží Braník, Divoká Šárka, Staroměstská's two).
-  A given platform's `type` is the word on the stop's kind too (`tools/city_placement.py`): "platform" is no
-  Vienna-type stop whatever carriageway the survey has beside it (Lihovar C and D, read with kerbs 4.9 and 5.3 m
-  out; their strips are drawn, 5 strips over 3 tiles, 335 m), "street" is one with the survey's kerb (Pražské
-  Jezulátko, Líbeznická A and B, Lazarská D: 3.4-3.7 m); 43 Vienna-type stops then. **A platform is bound to the
+  A given platform of `type` "platform" is no Vienna-type stop whatever carriageway the survey has beside it
+  (`tools/city_placement.py`; Lihovar C and D read as ones, kerbs 4.9 and 5.3 m out, in a survey that still has the
+  ground under the bridge's approach there); one of type "street" says only that the stop has no platform strip of
+  its own, its kind stays the survey's (maintainer, PR #1301, 2026-12-14: "sidewalk level"; Líbeznická and Pražské
+  Jezulátko board from the sidewalk, 1.4 m right of the track in the survey). Lihovar C and D are part of the
+  bridge's sidewalk behind a high kerb, shared with cyclists, no strip (maintainer, PR #1301; facts of
+  `stopPlatforms`, `ground`). 39 Vienna-type stops, 3 strips then. A stop with a platform bound and no ends gets a
+  card of the "stops with no platform" set (`tools/city_stops_review.py`: Bílá Hora C, Divoká Šárka C, Královka G). **A platform is bound to the
   edge it lies beside** where two edges' paths tie (a track's path runs on past its edge's ends,
   `tools/city_platforms.py` `world`): the given platform at Ústřední dílny DP G, beside edge 2390 from its fourth
   metre, went to the edge before it and its stop point to that edge's end, 37 m before the front the maintainer
   gave; 104 of 689 platforms change their edge, the stops' records at three stops. A strip's far face goes down to
-  the tiles' ground only where that lies within 1 m under the rail (Lihovar's stand 9 m over it).
+  the tiles' ground only where that lies within 1 m under the rail (a stop on a deck the tiles' ground lies far under).
   A line's file has the same gap at its first stop (Levského, Bílá Hora, Spojovací, Sídliště Řepy: the page finds no
   platform there, the build does). A stop with no platform bound takes its Vienna type over the timetable's
   platform, as a line's does, in place of the 30 m before its stop point (5 stops' kerbs move: Staroměstská's two
