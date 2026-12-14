@@ -3265,6 +3265,8 @@ Review these when realism matters; most move into the build in M2.
   stops and streets the way in passes and where the ways lead (Claude, 2026-12-14), 70 clear or likely, recorded in
   data/truth.json `switchNumbers` with each row's reason; 51 left unnumbered (the place not on our track, only
   OSM-numbered switches there, or two look-alike loop switches). With them 282 of 715 facing switches carry a number.
+  The 51 are review cards where their place has unnumbered forks near it (tools/switch_numbers_review.py,
+  reports/review/switch-numbers.json: 38 cards, each fork a letter with its way in drawn and named; 13 rows have none).
 - **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
   what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
   road edges. Measured on the city (main `27342369`, data 2026-12-09a; 54,379 edges, 307,261 stations, 3,044 km):
