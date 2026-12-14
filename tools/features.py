@@ -384,6 +384,36 @@ def along_streets(recs, roads, kinds=STREET):
     return recs
 
 
+# A surveyed shelter's model of IPR's catalogue by its footprint (src/shelters.js; the page chose it at each start
+# until #1058): over SHELTER_DOUBLE m long a double (P.7, with closed sides and no citylight, as the single P.3);
+# narrower than SHELTER_NARROW, the mean of the catalogue's two depths (1.438 and 1.858 m), the narrow P.12 (no narrow
+# double in the catalogue: the P.7, counted). Under 1 m long, or a metre wide or less, it is no shelter: 'none'. A
+# fact's `variant` stays (data/truth.json `features`).
+SHELTER_NARROW, SHELTER_DOUBLE = (1.438 + 1.858) / 2, 6.0
+
+
+def shelter_model(length, width):
+    if length < 1 or width <= 1:
+        return 'none'
+    if length >= SHELTER_DOUBLE:
+        return 'P.7'
+    return 'P.12' if width < SHELTER_NARROW else 'P.3'
+
+
+def shelter_models(recs):
+    """Each shelter record's `variant` where no fact names it; {the model: how many, 'narrow doubles': n}."""
+    n = {}
+    for o in recs:
+        if o['kind'] != 'shelter':
+            continue
+        if not o.get('variant'):
+            o['variant'] = shelter_model(o['length'], o['width'])
+            if o['variant'] == 'P.7' and o['width'] < SHELTER_NARROW:
+                n['narrow doubles'] = n.get('narrow doubles', 0) + 1
+        n[o['variant']] = n.get(o['variant'], 0) + 1
+    return n
+
+
 def shelters(footprints, tracks):
     """The surveyed shelter footprints (dtm.json `shelters`) as records. The front faces the nearer track: of the two
     ways across the footprint's long side, the one towards the nearest point of `tracks` (polylines of [x, y])."""
@@ -741,6 +771,9 @@ def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(),
     shel += railing_modules(railings, (dtm or {}).get('areas', ()), [t['p'] for t in line.get('tracks', [])], ground)
     street = facing_ways(osm_points(osm, to_xy, inside or (lambda lat, lon: True)), line['roads'])
     recs, states = apply_facts(pts + shel + street + list(supports), facts, near_paths(paths))
+    models = shelter_models(recs)
+    if models:
+        print('  shelters by model: ' + ', '.join(f'{v} {k}' for k, v in sorted(models.items())))
     ids = [o['id'] for o in recs]
     if len(set(ids)) != len(ids):
         raise ValueError('two features with one id')
