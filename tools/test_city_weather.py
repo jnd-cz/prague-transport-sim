@@ -33,7 +33,7 @@ READY = "() => window.cityPage?.ride && window.tileObjects?.settled && document.
 STATE = """async () => { const { WEATHER_UNIFORMS: U } = await import('/src/weather.js'); const W = window.weather, s = W.scene;
   return { sky: '#' + s.background.getHexString(), fog: [s.fog.near, s.fog.far], far: W.camera.far, rain: W.rain.visible, snow: W.snow.visible,
     look: [U.uWet.value, U.uSnow.value, U.uAutumn.value], objects: window.tileObjects?.weather ?? null,
-    weatherPart: !!window.perfLog?.summary()?.parts?.weather, logged: window.perfLog?.summary()?.weather ?? null }; }"""
+    logged: window.perfLog?.meta?.weather ?? null }; }"""
 
 
 class Quiet(serve.NoCache):
@@ -59,7 +59,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser, name = gpu.launch(p)
-            print(f"WebGL: {name}")
+            print(f"WebGL: {name}", flush=True)
             page = browser.new_page(viewport={"width": 1280, "height": 720})
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
@@ -71,7 +71,7 @@ def main():
                 page.evaluate("() => { window.ride.game.paused = false; }")
                 page.wait_for_timeout(1500)
                 st = page.evaluate(STATE)
-                print(f"{w}: {st}")
+                print(f"{w}: {st}", flush=True)
                 want_far = far * 1.02
                 if st["sky"] != sky or st["fog"] != [near, far] or abs(st["far"] - want_far) > 0.5:
                     fails.append(f"{w}: sky {st['sky']}, fog {st['fog']}, far {st['far']} (want {sky}, {[near, far]}, {want_far})")
@@ -97,16 +97,25 @@ def main():
                 cars = page.evaluate("() => window.ride.tram.cars")
                 if cars != want:
                     fails.append(f"Set {val}: the free ride's tram has {cars} cars (want {want})")
-            # Autopilot from the start, on a run
-            trip = page.evaluate("async () => (await import('/tools/bench/cityframe.js')).pickTrip('17', 12 * 3600)")
-            page.evaluate("() => { document.getElementById('optAuto').checked = true; }")
-            page.evaluate("(u) => cityPage.begin(u)", f"?line=city&trip={trip['trip']}&day={trip['date']}&trams=0")
-            page.wait_for_function(READY, timeout=300000)
-            pilot = page.evaluate("() => !!window.ride.pilot && window.ride.game.autopilot")
-            if not pilot:
-                fails.append("a run begun with Autopilot from the start is not driven by the autopilot")
+            # Autopilot from the start, on a run (its trip picked from the timetable's trams: a page whose address does
+            # not turn them off, the page keeps its address's `trams`)
             if errors:
                 fails.append(f"page errors: {errors[:3]}")
+            page.close()
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.goto(f"{base}&from={FROM}&time=12:00", timeout=300000)
+            page.wait_for_function(READY + " && !!window.ride?.trams", timeout=300000)
+            trip = page.evaluate("async () => (await import('/tools/bench/cityframe.js')).pickTrip('17', 12 * 3600)")
+            if not trip:
+                fails.append("no trip of line 17 near 12:00 to begin a run with")
+            else:
+                page.evaluate("() => { document.getElementById('optAuto').checked = true; }")
+                page.evaluate("(u) => cityPage.begin(u)", f"?line=city&trip={trip['trip']}&day={trip['date']}")
+                page.wait_for_function(READY, timeout=300000)
+                pilot = page.evaluate("() => !!window.ride.pilot && window.ride.game.autopilot")
+                print(f"run {trip['trip']} begun with Autopilot from the start: driven by the autopilot {pilot}", flush=True)
+                if not pilot:
+                    fails.append("a run begun with Autopilot from the start is not driven by the autopilot")
             browser.close()
     finally:
         server.shutdown()
