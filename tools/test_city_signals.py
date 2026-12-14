@@ -228,8 +228,9 @@ SIGN = """async () => {
     if (doors !== 'closed' && G.doorState === 'closed') {
       for (const [sig, st] of near) if (st.served && Math.abs(R.s - st.target) < 4 && !met.some((m) => m.key === sig.key)) {
         const inn = Math.max(...ins.filter((x) => x.sig === sig.jn).map((x) => x.s));
+        // (atSign: a tram at the sign would have its first collector past the check-in; reach: this one, where it stands)
         met.push({ key: sig.key, stop: st.name, short: +(st.target - R.s).toFixed(2), head: +(sig.s - R.s).toFixed(2),
-          reach: inn < R.s - PANTO_FROM_FRONT, called: J.called(sig.jn) });
+          atSign: inn < st.target - PANTO_FROM_FRONT, reach: inn < R.s - PANTO_FROM_FRONT, called: J.called(sig.jn) });
       }
     }
     doors = G.doorState;
@@ -261,8 +262,8 @@ class CitySignals(unittest.TestCase):
         stop_server(cls.server)
         faulthandler.cancel_dump_traceback_later()
 
-    def open(self, line):
-        trip, whole = bench.open_run(self.page, self.url, self.day, line, 1, AT)
+    def open(self, line, trams=True):
+        trip, whole = bench.open_run(self.page, self.url, self.day, line, 1, AT, trams=trams)
         self.assertTrue(trip, whole)
 
     def test_1_module(self):
@@ -337,14 +338,18 @@ class CitySignals(unittest.TestCase):
     def test_3b_head_past_the_sign(self):
         # (a head hung just past the platform's front: the tram serves the stop at its sign, not 3 m before the head, so
         # its first collector is past the check-in contact 6 m before the sign and the controller has its call; 3 m before
-        # the head line 37's route stood 37 s at Nademlejnská and 26 s at Starý Hloubětín for the call by hand, #1195)
-        self.open("37")
+        # the head line 37's route stood 37 s at Nademlejnská and 26 s at Starý Hloubětín for the call by hand, #1195);
+        # no timetable's trams: one standing at the platform's front has ours serve the stop behind it, short of the sign
+        # (Starý Hloubětín with #1285's right of way)
+        self.open("37", trams=False)
         r = self.page.evaluate(SIGN)
         print(f"\n  line 37's route, heads within 3 m past a stop's sign: {r}", file=sys.stderr)
         self.assertEqual(self.errors, [])
         self.assertTrue(r["done"])
         self.assertGreaterEqual(len(r["met"]), 2, "no head hung just past a served stop's sign on the route")
-        self.assertTrue(any(m["reach"] for m in r["met"]), "no such head whose check-in a tram at the sign has passed")
+        # (where the tram stood decides whether its collector passed the check-in: the autopilot stands up to 1.5 m short
+        # of the sign, and IN_BACK leaves the collector 1.5 m of it, tools/junctions.py; so the data is asserted at the sign)
+        self.assertTrue(any(m["atSign"] for m in r["met"]), "no such head whose check-in a tram at the sign has passed")
         for m in r["met"]:
             self.assertTrue(-0.3 < m["short"] < 1.5, f"not at the sign: {m}")
             if m["reach"]:
