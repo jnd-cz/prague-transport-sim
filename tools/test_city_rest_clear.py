@@ -7,7 +7,9 @@ another checkout: the base's numbers).
 At four loops (Sídliště Ďáblice, Kotlářka, Výstaviště, Spojovací: the user saw line 37 wait there with its stop free),
 the timetable's trams of the pinned feed's first day stepped
 0.2 s over 30 min of the morning with a free ride at the loop out of their way (its body not among theirs): the seconds a
-tram stood held ('cross') by the body of one waiting on its resting track. Before #1272 the waiting fronts stood 15 m
+tram stood held ('cross') by the body of one waiting on its resting track, within FOUL of its way (one it gave way to as
+that moved off the track, due first, and that stood behind another for a look's step is told apart, not the
+clearance). Before #1272 the waiting fronts stood 15 m
 before their switch, 1.1-2.2 m from the next track at these loops (the page holds a way within 2.3 m of a body).
 Before, at Spojovací line 30's trams waiting on the middle track held 37's on the outer one from their stop: 37/1 for
 27 min, and 37/2 and 37/4 behind it."""
@@ -37,13 +39,14 @@ WHERE = """async (name) => {
   return { x: q[0], y: q[1], tracks: p.tracks.length };
 }"""
 
-# the trams stepped from `from` over `span` s: s each was held ('cross') by one waiting on its resting track, and by any
+# the trams stepped from `from` over `span` s: s each was held ('cross') by the body of one waiting on its resting track,
+# s it gave way to one of them with its body out of its way (`given`, told), and by any
 HELD = """([from, span, step]) => {
   const A = window.ride, T = A.trams;
   T.player = () => null; // (our tram out of their way)
   A.paused = true;
   A.time = from;
-  let held = 0, cross = 0, seen = new Set(), waiting = new Set();
+  let held = 0, given = 0, cross = 0, seen = new Set(), waiting = new Set();
   const who = new Map();
   while (A.time < from + span) {
     A.step(step);
@@ -53,10 +56,17 @@ HELD = """([from, span, step]) => {
       if (n.why !== 'cross' || n.v > 0.05) continue;
       cross += step;
       const m = T.near.get(n.by);
-      if (m && m.move.kind === 'rest' && m.v < 0.1) { held += step; const k = `${v.line}/${v.run} by ${n.by.line}/${n.by.run}`; who.set(k, (who.get(k) || 0) + step); }
+      if (!m || m.move.kind !== 'rest' || m.v >= 0.1) continue;
+      // (by its body in this one's way, within the page's FOUL of it: the clearance. Not one given way to while it
+      // moved off its resting track, due first, then stood behind another till the next look, YIELD_EVERY: 5/15 so
+      // 42 m from 1/3 at Výstaviště, its body out of 1/3's way, #1274)
+      if (T._fouled(n.R, n.place.s, 60, m.pts || T._pts(m.R, m.place.s, m.place.length)) === null) { given += step; continue; }
+      held += step;
+      const k = `${v.line}/${v.run} by ${n.by.line}/${n.by.run}`;
+      who.set(k, (who.get(k) || 0) + step);
     }
   }
-  return { held: +held.toFixed(1), cross: +cross.toFixed(1), trams: seen.size, waited: waiting.size,
+  return { held: +held.toFixed(1), given: +given.toFixed(1), cross: +cross.toFixed(1), trams: seen.size, waited: waiting.size,
     who: [...who.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, s]) => `${k}: ${s.toFixed(0)} s`) };
 }"""
 
