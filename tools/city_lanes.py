@@ -55,7 +55,8 @@ of it along the way in dm; the path is the cubic pieces from the first lane's en
 lane's (`c` the first piece's handle and the last's). Counted as suspicious, not judged: the paths with
 no room (`cramped`: the next lane starts beside or behind), the sharp turns (under R_TURN, but for a turn right from
 the right lane), the ways straight on moving over NEAR_LINE and WIDE m across their lanes' mean heading, the paths
-over LONG m, the opposite left turns that cross, those still on a fault (by the fault).
+over LONG m, the opposite left turns in each other's way (`apart` parts them where the junction has room), those
+still on a fault (by the fault).
 **With `--areas`** (the pilots' rules, to be the default once they pass: #1188) the junctions, their inside and the
 lanes' ends are `junction_areas.areas`': every lane of an arm ends at its throat; OSM's turn restrictions close ways
 (`turn_bans`); where lanes part or merge at a fork they are allotted by their side (`fork_lanes`); a link road's own
@@ -1045,28 +1046,101 @@ def faults(curves, own, L, st, surface=None, track=None):
     return bad, names
 
 
+CAR = 2 * CAR_HALF   # m: two paths nearer than this are in each other's way
+SPANS = (15.0, 25.0, 40.0)   # m: the opposite left turns are counted by their span (their four ends' furthest two)
+
+
 def opposite_lefts(parts, lines):
-    """How many pairs of left turns (over LEFT_OVER) from opposite ways whose boxes meet pass in front of each other:
-    the middle of their four ends lies right of both, where each is to swing wide round it and stay right of the other
-    (the plan, #1188; the two then pass side by side in the middle, and their curves cross near their ends)."""
+    """The pairs of left turns (over LEFT_OVER) from opposite ways whose boxes meet: [(path, path, m between their
+    curves: 0 where they cross, the span of the two: their four ends' furthest two)]."""
     left = [c for c, p0, t0_, p1, t1, *_ in parts if lines[c] is not None and LEFT_OVER < turn(t0_, t1) < BACK]
     if len(left) < 2:
-        return 0
+        return []
     geo = shapely.linestrings(np.asarray([lines[c] for c in left]))
     part = {pt[0]: pt for pt in parts}
-
-    def inside(c, m):   # (the middle right of the curve, at its nearest point: the turn passed inside it)
-        q = lines[c]
-        k = int(np.argmin(np.hypot(q[:, 0] - m[0], q[:, 1] - m[1])))
-        t = q[min(k + 1, len(q) - 1)] - q[max(k - 1, 0)]
-        return float(t[0] * (m - q[k])[1] - t[1] * (m - q[k])[0]) < 0
-    n = 0
+    out = []
     for i, j in zip(*(v.tolist() for v in shapely.STRtree(geo).query(geo))):
         a, b = part[left[i]], part[left[j]]
         if i < j and float(a[2] @ b[2]) < -0.7:
-            m = (a[1] + a[3] + b[1] + b[3]) / 4
-            n += inside(a[0], m) and inside(b[0], m)
-    return n
+            e = np.array([a[1], a[3], b[1], b[3]])
+            span = float(np.hypot(*(e[:, None] - e[None]).reshape(-1, 2).T).max())
+            out.append((left[i], left[j], float(shapely.distance(geo[i], geo[j])), span))
+    return out
+
+
+def apart(parts, lines, scaled, kept, own, L, st, surface=None, track=None):
+    """Opposite left turns kept out of each other's way where the junction has room (the maintainer, PR #1223,
+    2026-12-13: "opposing left turns should avoid collision paths if there's enough space, otherwise keep what fits
+    the junction"): a pair whose curves cross or pass under CAR m apart is tried with both curves' handles FIT times
+    as long, and the least change is kept that puts them CAR m apart with no point more on a fault (`faults`), no
+    curve sharper than R_MIN m unless it was, turning one way, and no other opposite left turn nearer than it was
+    (or than CAR). A pair no such curves part keeps its own: what fits the junction. lines, scaled and kept (the
+    faults' names) are changed in place. Returns the counts: the pairs in each other's way before and after, by the
+    span of the two turns."""
+    part = {pt[0]: pt for pt in parts}
+    pairs = opposite_lefts(parts, lines)
+    before = {(c, d): g for c, d, g, _ in pairs}
+    want = sorted((g, c, d) for c, d, g, _ in pairs if g < CAR)
+    mates = defaultdict(set)
+    for c, d, *_ in pairs:
+        mates[c].add(d), mates[d].add(c)
+    who = sorted({c for _, c, d in want} | {d for _, c, d in want})
+    now = {c: scaled.get(c, (1.0, 1.0)) for c in who}
+    grid = sorted({(a, b) for a in FIT for b in FIT})
+    cand = {}     # {path: [(change, s0, s1, its points, its faults' names)]}: the curves it may take, its own first
+    for a in range(0, len(who), FIT_BATCH):
+        qs, of = [], []
+        for c in who[a:a + FIT_BATCH]:
+            _, p0, t0_, p1, t1, k0, k1, _ = part[c]
+            for s0, s1 in [now[c]] + [g for g in grid if g != now[c]]:
+                qs.append(bezier(p0, t0_, p1, t1, k0 * s0, k1 * s1, N_FIT))
+                of.append((c, s0, s1))
+        bad, names = faults(qs, [own[c] for c, _, _ in of], L, st, surface, track)
+        base = {}
+        for (c, s0, s1), b, q, nm in zip(of, bad, qs, names):
+            k = curvature(q)
+            kmax, flips = float(np.abs(k).max()), bool((k > 0.005).any() and (k < -0.005).any())
+            if c not in base:
+                base[c] = (b, kmax, flips)
+                cand[c] = [(0.0, s0, s1, q, nm)]
+            elif b <= base[c][0] and kmax <= max(base[c][1], 1 / R_MIN) + 1e-9 and (base[c][2] or not flips):
+                cand[c].append((abs(math.log(s0 / now[c][0])) + abs(math.log(s1 / now[c][1])), s0, s1, q, nm))
+    at = {c: cand[c][0] for c in who}
+    line = lambda c: shapely.LineString(at[c][3] if c in at else lines[c])   # noqa: E731
+    done, moved = set(), 0
+    for _, c, d in want:
+        if float(shapely.distance(line(c), line(d))) >= CAR:
+            continue     # (parted by a curve moved for another pair)
+        oc, od = ([at[x]] if x in done else cand[x] for x in (c, d))
+        gc, gd = (shapely.linestrings(np.asarray([o[3] for o in v])) for v in (oc, od))
+        dist = shapely.distance(gc[:, None], gd[None])
+        cost = np.asarray([o[0] for o in oc])[:, None] + np.asarray([o[0] for o in od])[None]
+        for i, j in sorted(zip(*np.nonzero(dist >= CAR)), key=lambda ij: cost[ij]):
+            # (nor nearer to any other opposite left turn than it was, or than a car's width)
+            if all(float(shapely.distance(g[k], line(m))) >= min(CAR, before.get((min(x, m), max(x, m)), CAR)) - 1e-6
+                   for x, y, g, k in ((c, d, gc, i), (d, c, gd, j)) for m in mates[x] - {y}):
+                at[c], at[d] = oc[i], od[j]
+                moved += 1
+                break
+        done |= {c, d}
+    for c in who:
+        _, s0, s1, _, nm = at[c]
+        if (s0, s1) != now[c]:
+            _, p0, t0_, p1, t1, k0, k1, _ = part[c]
+            lines[c] = bezier(p0, t0_, p1, t1, k0 * s0, k1 * s1)
+            scaled[c] = (s0, s1)
+            kept.pop(c, None)
+            if nm:
+                kept[c] = nm
+    after = opposite_lefts(parts, lines)
+    by = lambda rows: [sum(1 for *_, g, sp in rows if g < CAR and lo <= sp < hi)   # noqa: E731
+                       for lo, hi in zip((0.0,) + SPANS, SPANS + (math.inf,))]
+    return {"pairs": len(pairs), "in each other's way by the fitted curves (crossing, or under a car's width apart)": len(want),
+            "of them crossing": sum(g == 0 for g, _, _ in want), "pairs moved apart": moved,
+            "in each other's way now": sum(g < CAR for *_, g, _ in after), "of them crossing now": sum(g == 0 for *_, g, _ in after),
+            "by the two turns' span, m": [f"under {SPANS[0]:g}"] + [f"{a:g} to {b:g}" for a, b in zip(SPANS, SPANS[1:])] + [f"over {SPANS[-1]:g}"],
+            "pairs by span": [sum(1 for *_, sp in pairs if lo <= sp < hi) for lo, hi in zip((0.0,) + SPANS, SPANS + (math.inf,))],
+            "in each other's way by span, before": by(pairs), "in each other's way by span, now": by(after)}
 
 
 def curvature(q):
@@ -1668,6 +1742,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
             on = (sq & ((cells & 1) > 0)).reshape(-1, 2).all(axis=1)
             judged = {pt[0]: bool(o) for pt, o in zip(parts, on)}
     scaled, first, kept = fit(parts, lines, own, L, st, surface, track, judged)
+    lefts = apart([pt for pt in parts if pt[0] < len(pairs)], lines, scaled, kept, own, L, st, surface, track)
     knots, u_counts = u_turns([pt for pt in parts if pt[0] < len(pairs)], lines, own, L, st, surface, track)
     for c, p0, t0_, p1, t1, k0, k1, kind in parts:
         k0, k1 = k0 * scaled.get(c, (1.0, 1.0))[0], k1 * scaled.get(c, (1.0, 1.0))[1]
@@ -1690,7 +1765,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
                             f"ways straight on moving over {WIDE} m across": wide,
                             f"ways straight on moving over {NEAR_LINE} m across": near_line,
                             f"paths over {LONG:.0f} m from end to end": long,
-                            "opposite left turns crossing": opposite_lefts([pt for pt in parts if pt[0] < len(pairs)], lines),
+                            "opposite left turns": lefts,
                             "ways back round an island": u_counts}
     # (the plan's check of step 4: the paths on a fault, of those whose two ends lie on the survey's road where the
     # surface is read, the build's curves and those kept)
