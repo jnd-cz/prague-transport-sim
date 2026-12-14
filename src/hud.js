@@ -88,7 +88,7 @@ export class Hud {
     put(e.clockText, 'textContent', fmtTime(game.clock));
     const last = [...game.log].reverse().find((l) => l.dev !== undefined);
     if (st && st.arrived && !st.departClock) {
-      const left = st.sched - game.clock;
+      const left = st.sched - game.clock - (game.lost || 0); // (a city run's time lost to collisions, src/rideGame.js)
       put(e.dev, 'textContent', left > 0 ? t('hud.departIn', { t: fmtDev(left).slice(1) }) : t('hud.late', { t: fmtDev(-left) }));
       put(e.dev, 'className', `dev ${left > 0 ? '' : left > -60 ? 'ontime' : 'late'}`);
     } else if (last) {
