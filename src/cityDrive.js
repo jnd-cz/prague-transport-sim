@@ -64,7 +64,7 @@
 // `&trams=0` leaves them out.
 import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT } from './tram.js';
-import { makeT3, placeConsist, poseT3, setConsistLine, setConsistDetail, makeStopSign, makeTramSignal, disposeModel, loadVehicle, CONTACT_WIRE, RAIL_TOP } from './models.js';
+import { makeT3, placeConsist, poseT3, setConsistLine, setConsistDetail, makeStopSign, makeTramSignal, disposeModel, loadVehicle, vehicleAsked, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { soundsFor } from './vehicles.js';
 import { RideLists } from './rideLists.js';
 import { ruleShelter } from './platforms.js';
@@ -228,6 +228,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const ours = async () => {
     const list = await menu.vehicles, v = list.find((x) => x.id === $('optModel').value) ?? list[0];
     if (!v) return null;
+    if (!S.first && !vehicleAsked(v.id)) await load.show(t('load.vehicle'));
     try { await loadVehicle(v, (u) => load.get(u)); } catch (e) { console.warn(`vehicle ${v.id} not loaded: the built-in car`, e); return null; }
     try { await audio.usePack(soundsFor(v, $('optSounds').value)); } catch (e) { console.warn('sound pack not loaded: the built-in sounds play', e); await audio.usePack(null); }
     if (v.licence?.credit && !$('attrib').textContent.includes(v.licence.credit)) $('attrib').textContent += ` ${v.licence.credit}`;
@@ -270,7 +271,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     applyScale: () => renderer.setPixelRatio(Math.min(devicePixelRatio, GFX.maxPixelRatio) * GFX.scale),
     resize: () => dispatchEvent(new Event('resize')),
     begin: (url) => begin(url),
-    day: () => { if (!S.days.has('')) { window.menu.back(); load.wait(t('load.tram')); } return S.day(''); },
+    day: async () => { if (!S.days.has('')) { window.menu.back(); await load.show(t('load.day')); } return S.day(''); },
     autopilot: () => { cur.api.pilot = new Autopilot(); },
     failed: (why) => { load.wait(null); menu.open(why); },
     back: () => toMenu() });
@@ -284,7 +285,9 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const begin = async (url, { resume = null, backdrop = false } = {}) => {
     const q = switches();
     for (const [k, v] of new URLSearchParams(url)) q.set(k, v);
-    if (!S.first) { window.menu.back(); load.wait(t('load.tram')); }
+    // (painted before the ride's making blocks the page, #1315; each stage after names itself: the day's timetable, the
+    // model, the trams' planning, the ground, the objects)
+    if (!S.first) { window.menu.back(); await load.show(t('load.tram')); }
     ends.hide();
     ends.trip(null);
     if (cur) { keep(); cur.stop(); cur = null; }
@@ -340,6 +343,21 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   menu.open();
 }
 
+// The objects of the ground's drawn tiles all made (src/tileObjects.js), `progress(done, total)` as they come; at most
+// `most` ms (a tile that keeps failing is asked again later, as in a frame)
+async function objectsIn(objects, progress = null, most = 20000) {
+  const t0 = performance.now();
+  let total = 0;
+  for (;;) {
+    objects.tick();
+    const left = objects.busy.size;
+    total = Math.max(total, left);
+    if (objects.settled || performance.now() - t0 > most) return;
+    if (progress && total) progress(total - left, total);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
 // A ride on the page (S: driveCity's), from its address part `q` (URLSearchParams, the header's): made, shown, its
 // frames begun; S.set(it) makes it the page's ride, `stop()` ends it ({ ride, tram, game, overlay, api, stop })
 async function rideCity(S, q, resume = null, backdrop = false) {
@@ -365,6 +383,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const wantTrams = q0.get('trams') !== '0';
   if (tripId || wantTrams) {
     // (a day read once a page: the next ride on it starts sooner)
+    if (!S.first && !S.days.has(q0.get('day') || '')) await load.show(t('load.day'));
     try { dayCtx = await S.day(q0.get('day') || ''); } catch (e) { console.warn('free ride: the day\'s timetable not read', e); }
   }
   if (tripId) {
@@ -553,6 +572,8 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     return Math.min(g && g.state === 'stop' ? g.s - ride.s : Infinity, G?.stopRoom?.() ?? Infinity);
   };
   const gameRef = { game: null };
+  // (the trams' planning, src/edgeLimits.js loopsOn among it: 2.5 s of a blocked page on the Arc A770 PC, #1315)
+  if (wantTrams && dayCtx && !S.first) await load.show(t('load.plan'));
   if (wantTrams && dayCtx) try { const one = new Tram(1).length, pair = new Tram(2).length; trams = timetableTrams(dayCtx, graph, ride, world, (cars) => (cars > 1 ? pair : one), run?.run,
     { junctions, dealer, vehicle, player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom() }) }); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
 
@@ -854,6 +875,9 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // (a ride after the first: the ground round its start streamed in while the loading screen counts it, as Start's in
   // the line game, src/main.js)
   await tiles.settle([[x0, y0]], FIRST, S.first ? null : (done, total) => load.wait(t('load.ground'), done / total), scene.fog.far);
+  // and the objects of those tiles, the buildings, trees and the wire with them: the screen closed on the bare ground
+  // before, and they came in over the first seconds of the ride (#1315)
+  if (objects) await objectsIn(objects, S.first ? null : (done, total) => load.wait(t('load.objects'), done / total));
   tiles.trim = true;
   pose();
   // (the camera at the tram before the first frame: from the frame's origin it trailed in over a second, and the

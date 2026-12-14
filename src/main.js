@@ -17,7 +17,7 @@ import { Tram } from './tram.js';
 import { fmtTime, fmtDev } from './game.js';
 import { Hud, showTrip } from './hud.js';
 import { TramAudio } from './audio.js';
-import { makeT3, placeConsist, poseT3, setConsistLine, loadVehicle, pickVehicle, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
+import { makeT3, placeConsist, poseT3, setConsistLine, loadVehicle, vehicleAsked, pickVehicle, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { loadRegistry, fileUrl, soundsFor } from './vehicles.js';
 import { VehicleMenu, fleetDealer, ourSet } from './vehicleMenu.js';
 import { Between } from './between.js';
@@ -530,7 +530,12 @@ window.startRun = async (opts = {}) => {
 
 // extra: Game options over the menu's (the performance test's lead to the departure); o: the run's options (menuOpts)
 async function start(extra = {}, o = menuOpts()) {
+  // the loading screen painted before the shift's making blocks the page (#1315): 0.5 s for another shift and 1.1 s for
+  // the first on the Arc A770 PC, with the menu standing frozen over it; the model's load named where it has files to read
+  const fresh = !vehicleAsked(o.vehicle) && !!vehicles.find((x) => x.id === o.vehicle)?.files?.length;
+  await load.show(t(fresh ? 'load.vehicle' : 'load.tram'));
   await useVehicle(o.vehicle);
+  if (fresh) await load.show(t('load.tram'));
   audio.start();
   await figureFont;   // after audio.start: the click's activation unlocks the audio
   // the sound pack picked for the vehicle (#528, #636), the built-in sounds where none is
