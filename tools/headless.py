@@ -258,7 +258,9 @@ def judge(check, r):
                 f"{(c.get('waitInBody') or {}).get('byRule')}, let go into it {(c.get('letGoInBody') or {}).get('count')} "
                 f"(further on {c.get('letGoLater')}); skipped entries crossing {(c.get('skippedCross') or {}).get('count')}, "
                 f"in the body's reach {(c.get('skippedReach') or {}).get('count')}, "
-                f"on the rails {(c.get('skippedRails') or {}).get('count')}; entries {c.get('entries')}, "
+                f"on the rails {(c.get('skippedRails') or {}).get('count')} "
+                f"(by a part of the route other than the nearest {({k: v for k, v in (c.get('byPass') or {}).items() if k != 'at'}) or None}); "
+                f"entries {c.get('entries')}, "
                 f"given way {c.get('covered')}; deepest {c.get('deepest')}")
     elif check == "lanes":  # (measured, not judged yet: #1018 calibrates its thresholds on the five lines first)
         c = r.get("checks") or {}

@@ -275,6 +275,12 @@ const BAND = 2.6, CROSSES = 0.3, RAILS = 1.6, RAILS_RUN = 12;
 // a way's approach to a track: within NEAR of its centre. One that comes no nearer than BAND may still bring a car's
 // corner into the body (turned 26° to the track, its middle 2.57 m from the centre, 0.6 m into it; line 23 s 6532)
 const NEAR = 3.6;
+// two points of the route this far apart along it, both within NEAR of a way, are on two parts of it (a street it takes
+// out and back, a loop past a place), each a stretch of its own (#1292, _trackCrossings)
+const PASS_APART = 20;
+// a car is not spawned where it could not give way at a place on the tracks: within SPAWN_STOP m of it (its front) with
+// a tram within SPAWN_TRAM m before it (#1292, _spawnXing)
+const SPAWN_STOP = 20, SPAWN_TRAM = 120;
 // a stretch's s on each part of the route it comes near: [{ lo, hi, a, b, wa, wb, band }] (the least and the most s within
 // NEAR, the first and the last; wa and wb where along the path it is on that part, from its first metre to the end of its
 // last; band: the same within BAND, or null). An s within S_JUMP of a part's is on it, else on another part (a route that
@@ -1175,7 +1181,9 @@ export class Traffic {
           // cell can reach it; a car came in at 8 m/s 6 m before the track with the tram 4 m off, line 17 s 19919)
           const sp = lane.path.at(s), close = Math.hypot(sp.x - cx, sp.y - cy) < 50;
           // (nor on a lane used both ways with a car on it the other way, #1190)
-          const c = redNear || close || cars.some((o) => o.active && o.path === lane.path && Math.abs(o.s - s) < 12) || (lane.twin && this._onTwin(lane, null)) ? null : this._carSlot();
+          // (nor where it could not give way at a place on the tracks with a tram there or coming, _spawnXing)
+          const c = redNear || close || cars.some((o) => o.active && o.path === lane.path && Math.abs(o.s - s) < 12) || (lane.twin && this._onTwin(lane, null))
+            || this._spawnXing(lane, s) ? null : this._carSlot();
           if (c) Object.assign(c, { id: undefined, active: true, kind: 'road', lane, road: r, dir: lane.dir, conn: null, next: undefined, next2: undefined, next2From: null, lightGo: null, lightHold: null, lead: null, path: lane.path, s, d: 0, change: null, changedAt: undefined, v: 7 + this.rand() * 6, vNow: null, coast: null, hitTram: false, z: undefined, seen: null, why: null, waitFor: null, stood: 0 });
         }
       }
@@ -1631,46 +1639,70 @@ export class Traffic {
   // the paths through the junction at a bridge's foot, line 17 s 13165 at (-236, 751), came near within the bridge's
   // last metres and were dropped whole at grade, and their cars crossed without giving way, three into our tram, up to
   // 1.96 m; a lane on the rails up onto Most Legií, line 22 s 9512, is on the bridge with the track)
+  // The parts of the route other than the nearest one (alt: true): a stretch of each where the path comes within NEAR of
+  // it, kept as a place of its own where none of the nearest's places takes up that part (#1292: line 9 s 1173, seed 5,
+  // lanes 30452-30456 on the rails of the route's return pass, s 27303, 2.0-2.6 m from the outbound pass's centre beside
+  // it; the join 30454 > 30456 turns the car 28° and its rear corner swung 1.45 m into our tram passing there, unseen by
+  // the car's rules, which read only the nearer pass, 26 km on along the route).
   _trackCrossings(path) {
     if (path._xings) return path._xings;
     const out = [];
     for (const rt of [this.route, this.back]) {
       if (!rt) continue;
-      let cur = null, last = 0;
+      // one metre of a stretch: n the part's nearest point to p (s along the path); a new stretch where none goes on
+      // (pushed onto list)
+      const step = (cur, n, p, s, last, list, alt) => {
+        const q = rt.at(n.s), side = Math.sign(q.hx * (p.y - q.y) - q.hy * (p.x - q.x)) || 1;
+        const ours = () => { const o = rt === this.route ? n : this.route.nearest(p.x, p.y); return o && o.d < 10 ? o.s : null; };
+        // (back in the band after SPLIT m and more out of it, near the track all the while: a place of its own, with its
+        // own entry. Line 17 s 20609-20705, lane 1477 then the turn to 1651: on the rails with the trams, out beside them
+        // for 50 m, and onto the rails again; taken as one place, held where it first turned in, a car past that turned
+        // back onto the rails 10 m ahead of our tram, seed 15, #602)
+        if (cur && n.d < BAND && cur.bIn !== null && s - cur.bOut >= SPLIT) { cur.sOut = s; cur.endsIn = false; cur = null; }
+        if (!cur) {
+          const sOurs = ours();
+          cur = { sIn: s, sOut: path.length, sx: n.s, sxOut: n.s, bIn: null, bOut: null, bsx: null, bsxOut: null, rsx: null, spans: [], railsLen: 0, rt, sOurs, minD: Infinity,
+            zAt: null, sLevel: null, sides: [side, side], flips: 0, startsIn: s === 0, endsIn: true, path, alt };
+          list.push(cur);
+        }
+        if (n.d > 0.05) { if (side !== cur.sides[1]) cur.flips++; cur.sides[1] = side; }
+        if (n.d < cur.minD) { cur.zAt = [p.x, p.y]; cur.sLevel = ours(); }
+        cur.minD = Math.min(cur.minD, n.d);
+        cur.sxOut = n.s;
+        addSpan(cur.spans, n.s, n.d < BAND, s, Math.min(path.length, s + 1));
+        if (n.d < BAND) {
+          if (cur.bIn === null) { cur.bIn = s; cur.bsx = n.s; }
+          // (it leaves the band at the next metre, or runs on in it past the path's end)
+          cur.bOut = Math.min(path.length, s + 1); cur.bsxOut = n.s;
+        }
+        if (n.d < RAILS) { cur.railsLen += s - last; if (cur.rsx === null) cur.rsx = n.s; }
+        return cur;
+      };
+      const alts = [];
+      let cur = null, last = 0, open = []; // (open: the other parts' stretches the last metre went on)
       for (let s = 0; ; s = Math.min(path.length, s + 1)) {
         const p = path.at(s), n = rt.nearest(p.x, p.y);
         if (n && n.d < NEAR) {
-          const q = rt.at(n.s), side = Math.sign(q.hx * (p.y - q.y) - q.hy * (p.x - q.x)) || 1;
-          const ours = () => { const o = rt === this.route ? n : this.route.nearest(p.x, p.y); return o && o.d < 10 ? o.s : null; };
-          // (back in the band after SPLIT m and more out of it, near the track all the while: a place of its own, with its
-          // own entry. Line 17 s 20609-20705, lane 1477 then the turn to 1651: on the rails with the trams, out beside them
-          // for 50 m, and onto the rails again; taken as one place, held where it first turned in, a car past that turned
-          // back onto the rails 10 m ahead of our tram, seed 15, #602)
-          if (cur && n.d < BAND && cur.bIn !== null && s - cur.bOut >= SPLIT) { cur.sOut = s; cur.endsIn = false; cur = null; }
-          if (!cur) {
-            const sOurs = ours();
-            cur = { sIn: s, sOut: path.length, sx: n.s, sxOut: n.s, bIn: null, bOut: null, bsx: null, bsxOut: null, rsx: null, spans: [], railsLen: 0, rt, sOurs, minD: Infinity,
-              zAt: null, sLevel: null, sides: [side, side], flips: 0, startsIn: s === 0, endsIn: true, path };
-            out.push(cur);
+          cur = step(cur, n, p, s, last, out, false);
+          const now = [];
+          for (const m of rt.passes ? rt.passes(p.x, p.y, NEAR) : []) {
+            if (Math.abs(m.s - n.s) < PASS_APART) continue;
+            now.push(step(open.find((o) => Math.abs(m.s - o.sxOut) < PASS_APART) || null, m, p, s, last, alts, true));
           }
-          if (n.d > 0.05) { if (side !== cur.sides[1]) cur.flips++; cur.sides[1] = side; }
-          if (n.d < cur.minD) { cur.zAt = [p.x, p.y]; cur.sLevel = ours(); }
-          cur.minD = Math.min(cur.minD, n.d);
-          cur.sxOut = n.s;
-          addSpan(cur.spans, n.s, n.d < BAND, s, Math.min(path.length, s + 1));
-          if (n.d < BAND) {
-            if (cur.bIn === null) { cur.bIn = s; cur.bsx = n.s; }
-            // (it leaves the band at the next metre, or runs on in it past the path's end)
-            cur.bOut = Math.min(path.length, s + 1); cur.bsxOut = n.s;
-          }
-          if (n.d < RAILS) { cur.railsLen += s - last; if (cur.rsx === null) cur.rsx = n.s; }
-        } else if (cur) {
-          cur.sOut = s; cur.endsIn = false;
-          cur = null;
+          for (const o of open) if (!now.includes(o)) { o.sOut = s; o.endsIn = false; }
+          open = now;
+        } else {
+          if (cur) { cur.sOut = s; cur.endsIn = false; cur = null; }
+          for (const o of open) { o.sOut = s; o.endsIn = false; }
+          open = [];
         }
         last = s;
         if (s >= path.length) break;
       }
+      // (a part the nearest's stretches take up too is theirs: a way over a street the route takes out and back has each
+      // pass nearest in turn, and one stretch with a span on each, #602)
+      const mine = out.filter((x) => x.rt === rt);
+      for (const a of alts) if (!mine.some((x) => x.spans.some((o) => a.spans.some((q) => q.lo <= o.hi + PASS_APART && q.hi >= o.lo - PASS_APART)))) out.push(a);
     }
     const P = this.ground.profile, under = (x) => x.sLevel !== null && P.overBridge(x.sLevel)
       && !(path.hf && x.zAt && Math.abs(path.hf(x.zAt[0], x.zAt[1]) - P.height(x.sLevel)) <= LEVEL_APART);
@@ -1685,12 +1717,45 @@ export class Traffic {
     if ((st.reach ??= {})[key] !== undefined) return st.reach[key];
     let least = Infinity;
     for (let s = st.sIn; s <= st.sOut + 1e-6; s += 0.5) {
-      const p = st.path.at(Math.min(s, st.path.length)), n = st.rt.nearest(p.x, p.y);
+      const p = st.path.at(Math.min(s, st.path.length)), n = st.alt ? this._partNear(st, p.x, p.y) : st.rt.nearest(p.x, p.y);
       if (!n) continue;
       const car = { x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: half, w: halfW };
       for (const dc of [-7, -3.5, 0, 3.5, 7]) least = Math.min(least, boxesApart(car, bodyAt(st.rt, n.s + dc)));
     }
     return (st.reach[key] = least);
+  }
+
+  // Whether a car spawned on `lane` s m along it could not give way at a place on the tracks ahead of it: it is in one, or
+  // its front nearer than SPAWN_STOP m to one (what it needs to stop from the fastest it comes in at, 13 m/s), and a tram's
+  // body is on it or a tram is within SPAWN_TRAM m before it. Not a place along the rails with their trams it is already
+  // on: trams stop behind cars on their track. Its next lanes too where the lane ends within that (all of them: which it
+  // takes is drawn later). A car came in at 7.9 m/s 3.2 m inside a place on our rails, a lane on them towards our trams,
+  // with our tram 30 m off at 45 km/h in the rain; it stopped there for it and was hit at 9 km/h (line 17 s 1165, seed 1,
+  // #1292)
+  _spawnXing(lane, s) {
+    const ways = [[[lane.path, -s, false]]], off = lane.path.length - s;
+    if (off < SPAWN_STOP + REF_HALF) {
+      for (const b of this.nextLanes(lane)) {
+        const cn = this.connector(lane, b);
+        ways.push(cn ? [[lane.path, -s, false], [cn.path, off, true, cn], [b.path, off + cn.path.length]] : [[lane.path, -s, false], [b.path, off]]);
+      }
+    }
+    const tram = this.game.tram, P = this.ground.profile;
+    return ways.some((seq) => this._wayCrossings(seq, SPAWN_STOP + REF_HALF).some((x) => {
+      if (x.dC - REF_HALF >= SPAWN_STOP || (x.along && x.dC - REF_HALF <= 0)) return false;
+      // (not on another level: the way's height where it comes nearest the track, as the give-way loop reads it)
+      const sl = x.zWay !== null && x.zWay !== undefined ? x.sLevel : x.sOurs;
+      if (x.zWay !== null && x.zWay !== undefined && sl !== null && Math.abs(x.zWay - P.height(sl)) > LEVEL_APART) return false;
+      return (x.rt === this.route ? [tram, ...this.ahead] : this.oncoming).some((t) => t && (t === tram || (t.alpha ?? 0) >= 0.3)
+        && x.spans.some(({ lo, hi }) => hi > t.s - t.length - 2 && lo < t.s + 2 + SPAWN_TRAM));
+    }));
+  }
+
+  // The nearest point to (x, y) of the part of the route a stretch of another part than the nearest lies by (st.alt,
+  // _trackCrossings): of the parts within NEAR + 4 m, the one whose s falls within PASS_APART of the stretch's; or null
+  _partNear(st, x, y) {
+    const lo = Math.min(st.sx, st.sxOut) - PASS_APART, hi = Math.max(st.sx, st.sxOut) + PASS_APART;
+    return st.rt.passes(x, y, NEAR + 4).find((m) => m.s >= lo && m.s <= hi) || null;
   }
 
   // The places on a car's way (seq, as _seq gives it) where it meets the tracks, nearest first: [{ dC, dOut, sx, sxOut,
@@ -1709,7 +1774,9 @@ export class Traffic {
     const xs = [];
     seq.forEach(([path, off], k) => {
       for (const st of this._trackCrossings(path)) {
-        const prev = xs.findLast((o) => o.rt === st.rt);
+        // (the stretch before on the same part: a nearest's goes on into the next path's nearest's, another part's into
+        // the next path's stretch by that part, #1292)
+        const prev = xs.findLast((o) => o.rt === st.rt && !!o.alt === !!st.alt && (!st.alt || Math.abs(o.sxNearOut - st.sx) < PASS_APART));
         // (not where the way was out of the band SPLIT m and more before it comes back into it: a place of its own, as within
         // one path, _trackCrossings)
         const apart = prev && prev.dBandOut !== null && st.bIn !== null && off + st.bIn - prev.dBandOut >= SPLIT;
@@ -1718,7 +1785,7 @@ export class Traffic {
           x.flips += st.flips + (x.sides[1] !== st.sides[0] ? 1 : 0);
           x.sides = [x.sides[0], st.sides[1]]; x.minD = Math.min(x.minD, st.minD); x.parts.push(st);
         } else {
-          x = { dNear: off + st.sIn, sxNear: st.sx, dBand: null, dBandOut: null, sxBand: null, sxBandOut: null, rt: st.rt, sOurs: st.sOurs, k, kBand: null,
+          x = { dNear: off + st.sIn, sxNear: st.sx, dBand: null, dBandOut: null, sxBand: null, sxBandOut: null, rt: st.rt, sOurs: st.sOurs, k, kBand: null, alt: !!st.alt,
             sides: [...st.sides], flips: st.flips, minD: st.minD, railsLen: 0, sxRails: null, parts: [st], spans: [] };
           xs.push(x);
         }

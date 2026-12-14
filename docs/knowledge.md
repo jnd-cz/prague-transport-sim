@@ -3644,6 +3644,16 @@ Review these when realism matters; most move into the build in M2.
     giving way, three of them up to 1.96 m into our tram on #1191's runs. A lane on the rails up onto Most Legií (line 22
     s 9512) is on the bridge with the track and stays. The give-way check's waits in a passing body went 3 → 0 on line
     17 (the two inside that junction among them).
+  - *Every pass of the route beside a car* (#1292; `_trackCrossings`, `Route.passes`): a route takes some streets out
+    and back, so a car's way can lie by two of its passes at once, one on each track. The nearest point alone saw only
+    the nearer: on line 9 (seed 5, s 1173) a car on the rails of the return pass (s 27303), 2.0–2.6 m from the outbound
+    pass's centre, turned 28° at the join 30454 > 30456 and its rear corner swung 1.45 m into our tram passing there.
+    Each other pass within NEAR is now a stretch of its own, a place where no stretch by the nearer pass takes up that
+    pass too (a way across such a street keeps its one place, with a span on each pass).
+  - *Where a car is put in* (#1292; `_spawnXing`): not in a place on the tracks, nor with its front within 20 m of one
+    (what it needs to stop from 13 m/s), while a tram's body is on it or a tram is within 120 m before it. A car on the
+    rails with their trams may be. On line 17 in the rain (seed 1, s 1165) a car came in at 7.9 m/s 3.2 m inside a lane
+    laid on our rails towards our trams (the lanes file's, #1223), 30 m before our tram, which hit it at 9 km/h.
   - *Across the strip* (#1191, the record's §1; `src/traffic.js` `carPoint`, `_across`, `_acrossWant`): a car's place is
     its lane's line moved `c.d` m across. Beside a track along its lane (our route's or the opposite one's, within 4.5 m
     and 26 degrees) it keeps its side ACROSS_CLEAR 0.3 m clear of a passing T3's body, as far as its strip lets it (its
