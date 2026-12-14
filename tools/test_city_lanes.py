@@ -464,6 +464,12 @@ class Tool(unittest.TestCase):
         L = {"edge": [0], "dir": [1], "kind": [drive], "off": [-30], "w": [400]}
         T.onto_rails(L, P, frames, track, ways=ways)
         self.assertEqual(set(L["off"][0]), {260})
+        # nor onto a track beside on a bed of its own (the survey's tram area there): it stays where the division put it
+        L = {"edge": [0], "dir": [1], "kind": [drive], "off": [-30], "w": [300]}
+        counts = {}
+        self.assertEqual(T.onto_rails(L, P, frames, track, ways=ways, counts=counts, beds=lambda p: p[1] < -1.5), 0)
+        self.assertEqual(L["off"][0], -30)
+        self.assertEqual(counts["lane stations against a track whose track beside lies on a bed of its own, left on their line"], 10)
         # with no track beside running its way (the other one's trams run west too) it stays where the division put it
         west = T.track_ways({"routes": [{"edges": [[0, -1, 0.0, 120.0], [1, -1, 0.0, 120.0]]}]})
         L = {"edge": [0], "dir": [1], "kind": [drive], "off": [-30], "w": [300]}
