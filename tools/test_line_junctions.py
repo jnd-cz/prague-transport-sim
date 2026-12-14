@@ -28,7 +28,12 @@ RUN = """async (secs) => {
     lineOnly: g.signals.filter((s) => !s.gauntlet && only.has(s.i)).map((s) => Math.round(s.s)),
     backs: J.bound.filter((s) => s.jn.back).length, contacts: J.points.fwd.filter((x) => x.cid).length,
     overlap: [], wrong: [], crossGreen: [], aspects: {}, called: 0 };
-  const lanes = (run.traffic.lightLanes || []).filter((l) => l.light.sig.jn && l.light.kind === 'cross');
+  // (the line network's lanes across the tram street; on the city's lanes, #1190, each lit lane whose group meets a bound
+  // signal's tram group at its controller)
+  const lanes = (run.traffic.lightLanes || []).filter((l) => l.light.sig?.jn && l.light.kind === 'cross').map((l) => [l, l.light.sig]);
+  for (const l of run.traffic.lightLanes || []) {
+    if (l.light.J) for (const sig of J.bound) if (sig.jn.J === l.light.J && sig.jn.J.conf.get(sig.jn.g)?.has(l.light.group)) lanes.push([l, sig]);
+  }
   const h = 1 / 30;
   for (let k = 0; k * h < secs; k++) {
     run.step(h, null, null, false);
@@ -42,8 +47,7 @@ RUN = """async (secs) => {
       out.aspects[sig.state] = (out.aspects[sig.state] || 0) + 1;
       if (sig.state === 'stop' && sig.preferred) out.called++;
     }
-    for (const l of lanes) {
-      const sig = l.light.sig;
+    for (const [l, sig] of lanes) {
       if (sig.state !== 'stop' && run.traffic.lightAspect(l.light) === 'green' && out.crossGreen.length < 5)
         out.crossGreen.push([+g.clock.toFixed(1), sig.key]);
     }

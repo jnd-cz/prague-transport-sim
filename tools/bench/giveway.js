@@ -13,7 +13,8 @@
 //                 route it comes into the band at
 // and as context: the waits, the band entries by kind and how many the give-way covers, and the let-gos further on.
 // The give-way spots and the let-go read the loop's rule (YIELD_GAP before the band, the group of tracks, the spot
-// before a junction): a change of that rule changes them here too. The entries' kinds are geometry only.
+// before a junction, and no nearer than where the car's box keeps clear of the passing bodies: _waitBack): a change of
+// that rule changes them here too. The entries' kinds are geometry only.
 import { placeUnit } from '../../src/articulated.js';
 import { T3, CAR_PITCH } from '../../src/tram.js';
 
@@ -257,9 +258,16 @@ export function run(traffic = window.run.traffic, game = window.run.game) {
       // place it crosses: standing on a lane along the rails, src/traffic.js _goesOn)
       if (T._goesOn && x.g.dC < x.dC && !T._goesOn(x, xs)) spots.push({ x, front: x.dC - YIELD_GAP, rule: 'inGroup', k: x.k });
     }
-    for (const { x, front, rule, k } of spots) {
-      // (on the first lane, not wholly on it: a car there is on the way of the lane before)
-      if (!inJunction && k === 0 && front - 2 * CAR_HALF < 0) continue;
+    for (const { x, front: f0, rule, k } of spots) {
+      // (no nearer than where the car's own box keeps clear of the bodies passing over the place: the loop's _waitBack,
+      // #1190. A spot clear only behind the way's start is the way before's, where a car coming onto this way stands; a
+      // car already in the junction cannot go back, and stands at least wholly on the connector)
+      const need = T._waitBack ? T._waitBack(x, CAR_L, CAR_W, f0 - CAR_HALF, 0, (d) => wayAt(seq, d)) : 0;
+      const front = inJunction ? Math.max(Math.min(f0, 2 * CAR_HALF), f0 - need) : f0 - need;
+      // (on the first lane, not wholly on it: a car there is on the way of the lane before. Since the loop's _waitBack, also
+      // where the place is further on: the spot before a junction after a short first lane, which the loop moves back along
+      // the car's own way, on the lane before)
+      if (!inJunction && (k === 0 || T._waitBack) && front - 2 * CAR_HALF < 0) continue;
       if (inJunction && front - CAR_HALF < 0) continue;
       const qc = wayAt(seq, x.dC), piece = seq[x.k];
       if (apart(piece, qc)) continue;

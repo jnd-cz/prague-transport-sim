@@ -17,6 +17,8 @@ import { samples } from './edgeLists.js';
 // the city's per-edge files the track is drawn from (src/cityTracks.js), in the order loadLine reads them; main.js
 // asks for them at the start
 export const CITY_TRACK_FILES = ['heights', 'beds', 'styles', 'crosslevel', 'cant'];
+// the city's files the cars drive on (#1190), in the order loadLine reads them; main.js asks for them at the start
+export const CITY_CAR_FILES = ['roads', 'lanes', 'heads'];
 
 // data.cant and data.crossLevel (the shapes tools/cant.py and tools/cross_level.py write: every `step` m of the drawn
 // route, + = the left rail lower as the tram runs) from the city's edges along the routes' pieces; `cantBack` for the
@@ -111,6 +113,19 @@ export async function loadLine(load, lineId, params) {
         else data.junctions = J.junctions;
       }
     }
+  }
+  // the cars on the city's lanes (#1190): data/city.roads.json, data/city.lanes.json (tools/city_lanes.py) and the car
+  // heads of data/city.heads.json, where the build has them and the lanes are of the roads file's build (src/traffic.js
+  // _loadCityLanes); without them, or ?cars=line, on the line network's lanes (data/lineN.network.json)
+  if (params?.get('cars') !== 'line') {
+    try {
+      const [r, l, h] = await Promise.all(CITY_CAR_FILES.map((n) => load.get(`data/city.${n}.json`)));
+      if (r.ok && l.ok) {
+        const [R, C, H] = await Promise.all([r.json(), l.json(), h.ok ? h.json() : null]);
+        if (C.roads !== R.build) console.warn(`line ${lineId}: data/city.lanes.json is of roads ${C.roads}, data/city.roads.json is ${R.build}: the cars on the line network's lanes`);
+        else Object.assign(data, { cityRoads: R, cityLanes: C, cityHeads: H });
+      } else console.warn(`line ${lineId}: no data/city.lanes.json (tools/city_lanes.py): the cars on the line network's lanes`);
+    } catch (e) { console.warn('the city\'s lanes not read', e); }
   }
   setLine(data.line);
   // (`?ground=tiles&objects=tiles`, #1145: the buildings, the trees and the bridge models are the tiles', the wire

@@ -32,6 +32,8 @@ export const BUTTON = 120;    // s between walkers' presses of a button, on the 
 export const LOCK = 10;       // s a tram stands at its red stop line with no call before its driver calls by hand (the
                               // contact lock on the pole: Pražské tramvaje, "Technika" 2.5; the player's is #1099)
 export const STAND = 15;      // m before its stop line a tram standing counts as standing at it
+export const FLUSH_REACH = CALL; // m before its stop line a tram's queue of cars on its track is served first (flush):
+                              // the reach of its call
 export const EXCHANGE = 15;   // s: a late tram at the stop before is ready this long after it checks in (its passengers
                               // off and on, a fixed delay: the maintainer on #33, 2026-12-08)
 const SOON = 5;               // s: a car light the controller does not know turns for a tram call due this soon
@@ -46,6 +48,8 @@ export class LineJunctions {
     this.rand = rand;
     this.byHead = new Map();
     for (const rec of recs) for (const g of rec.groups) if (g.kind === 'tram') for (const h of g.heads) this.byHead.set(h, [rec, g.id]);
+    this.byCar = new Map();     // a car group's id -> its junction's record (carGroups)
+    for (const rec of recs) for (const g of rec.groups) if (g.kind === 'car') this.byCar.set(g.id, rec);
     const fwd = route.graphRoute ? new PlacementAlong(route.graphRoute) : null;
     const back = backRoute?.graphRoute ? new PlacementAlong(backRoute.graphRoute) : null;
     // (the back route's signals with a junction, by their stop line's s there)
@@ -106,6 +110,17 @@ export class LineJunctions {
     }
     list.push({ s: inn ? inn.s : line - CALL, J, kind: 'in', cid: inn?.cid ?? null, g });
     list.push({ s: out ? out.s : far + CLEAR, J, kind: 'out', cid: out?.cid ?? null, g });
+  }
+
+  // The controllers of the junctions the car groups `ids` are of (the city's lanes' lights, src/traffic.js _cityLights,
+  // #1190): a Map group -> Junction, of the groups some junction has. Each controller is made once, a junction's first
+  // group first in the order given (a sorted list: the run's stream draws them alike), and runs from then on as the
+  // route's do; its walkers' buttons are pressed as theirs.
+  carGroups(ids) {
+    const out = new Map();
+    for (const id of ids) { const rec = this.byCar.get(id); if (rec) out.set(id, this._junction(rec)); }
+    this.buttons = [...this.ctl.values()].flatMap((J) => J.groups.filter((x) => x.button).map((x) => [J, x.id]));
+    return out;
   }
 
   // the controllers one step on; the buttons pressed
@@ -182,6 +197,20 @@ export class LineJunctions {
     if (J.called(g) || J.open(g) || J.starting.has(g)) { delete m[k]; return; }
     m[k] = (m[k] ?? 0) + dt;
     if (m[k] >= LOCK) { J.request(g, J.clock, who); delete m[k]; }
+  }
+
+  // A tram at `from` and its head's stop line at `line` (s along one route), of group g of controller J: the first of
+  // `cars` ([{ s, car }] on that route's track: src/traffic.js _carsOnTracks) standing between them at a light of J tells
+  // J so (Junction.flush: one queue, the cars first), within FLUSH_REACH of the line; a car on a short unlit lane by its
+  // next one's light. Our tram (src/game.js), the AI trams ahead of it and the oncoming ones (src/traffic.js) each ask
+  // for its own head (#1190)
+  queue(J, g, from, line, cars) {
+    if (!J || !g || line - from <= 0 || line - from > FLUSH_REACH) return;
+    for (const o of cars || []) {
+      if (o.s <= from || o.s >= line || o.car.conn) continue;
+      const L = o.car.lane?.light || o.car.next?.light;
+      if (L && L.J === J) { J.flush(g, L.group); return; }
+    }
   }
 
   // a committed tram holds the signal's group (back: the oncoming trams')
