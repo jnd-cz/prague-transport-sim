@@ -7,9 +7,10 @@ another checkout: the base's numbers).
 At four loops (Sídliště Ďáblice, Kotlářka, Výstaviště, Spojovací: the user saw line 37 wait there with its stop free),
 the timetable's trams of the pinned feed's first day stepped
 0.2 s over 30 min of the morning with a free ride at the loop out of their way (its body not among theirs): the seconds a
-tram stood held ('cross') by the body of one waiting on its resting track, within FOUL of its way (one it gave way to as
-that moved off the track, due first, and that stood behind another for a look's step is told apart, not the
-clearance). Before #1272 the waiting fronts stood 15 m
+tram stood held ('cross') by the body of one waiting on its resting track, within FOUL of its way, or held by one that
+it held in turn (the jam, however it comes: #1273's right of way set 12/5 and 5/17 taking turns at Výstaviště, #1274).
+One it gave way to as that moved off its track, due first, and that stood behind another for a look's step is told
+apart: not the clearance. Before #1272 the waiting fronts stood 15 m
 before their switch, 1.1-2.2 m from the next track at these loops (the page holds a way within 2.3 m of a body).
 Before, at Spojovací line 30's trams waiting on the middle track held 37's on the outer one from their stop: 37/1 for
 27 min, and 37/2 and 37/4 behind it."""
@@ -40,13 +41,14 @@ WHERE = """async (name) => {
 }"""
 
 # the trams stepped from `from` over `span` s: s each was held ('cross') by the body of one waiting on its resting track,
-# s it gave way to one of them with its body out of its way (`given`, told), and by any
+# s one of them and it held each other (`turns`), s it gave way to one with its body out of its way (`given`, told),
+# and by any
 HELD = """([from, span, step]) => {
   const A = window.ride, T = A.trams;
   T.player = () => null; // (our tram out of their way)
   A.paused = true;
   A.time = from;
-  let held = 0, given = 0, cross = 0, seen = new Set(), waiting = new Set();
+  let held = 0, turns = 0, given = 0, cross = 0, seen = new Set(), waiting = new Set();
   const who = new Map();
   while (A.time < from + span) {
     A.step(step);
@@ -57,16 +59,19 @@ HELD = """([from, span, step]) => {
       cross += step;
       const m = T.near.get(n.by);
       if (!m || m.move.kind !== 'rest' || m.v >= 0.1) continue;
-      // (by its body in this one's way, within the page's FOUL of it: the clearance. Not one given way to while it
-      // moved off its resting track, due first, then stood behind another till the next look, YIELD_EVERY: 5/15 so
-      // 42 m from 1/3 at Výstaviště, its body out of 1/3's way, #1274)
-      if (T._fouled(n.R, n.place.s, 60, m.pts || T._pts(m.R, m.place.s, m.place.length)) === null) { given += step; continue; }
-      held += step;
-      const k = `${v.line}/${v.run} by ${n.by.line}/${n.by.run}`;
+      // (by its body in this one's way, within the page's FOUL of it: the clearance; or each held by the other, the
+      // jam the clearance ends, however it comes: 12/5 and 5/17 side by side at Výstaviště taking turns, #1274. Not
+      // one given way to while it moved off its resting track, due first, then stood behind another till the next
+      // look, YIELD_EVERY: 5/15 so 42 m from 1/3 at Výstaviště, its body out of 1/3's way, #1274)
+      const body = T._fouled(n.R, n.place.s, 60, m.pts || T._pts(m.R, m.place.s, m.place.length)) !== null;
+      const each = m.why === 'cross' && m.by === v;
+      if (!body && !each) { given += step; continue; }
+      if (body) held += step; else turns += step;
+      const k = `${v.line}/${v.run} by ${n.by.line}/${n.by.run}${body ? '' : ', each by the other'}`;
       who.set(k, (who.get(k) || 0) + step);
     }
   }
-  return { held: +held.toFixed(1), given: +given.toFixed(1), cross: +cross.toFixed(1), trams: seen.size, waited: waiting.size,
+  return { held: +held.toFixed(1), turns: +turns.toFixed(1), given: +given.toFixed(1), cross: +cross.toFixed(1), trams: seen.size, waited: waiting.size,
     who: [...who.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, s]) => `${k}: ${s.toFixed(0)} s`) };
 }"""
 
@@ -93,7 +98,8 @@ def main_test(base):
             r = page.evaluate(HELD, [FROM, SPAN, STEP])
             print(json.dumps({"place": name, **r}, ensure_ascii=True))
             check(r["waited"] > 0, f"{name}: {r['trams']} trams near, {r['waited']} waited on its resting tracks")
-            check(r["held"] == 0, f"{name}: held by a tram waiting on a resting track {r['held']} s ({r['who']})")
+            check(r["held"] == 0 and r["turns"] == 0, f"{name}: held by a tram waiting on a resting track {r['held']} s, each by the other"
+                  f" {r['turns']} s ({r['who']}; given way to one moving off it {r['given']} s)")
         browser.close()
     check(errors == [], f"page errors {errors[:3]}")
     return fails
