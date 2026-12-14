@@ -10,6 +10,7 @@ import { fetchGround, fetchGroundTiles, GroundTiles, windowPoints } from './grou
 import { fetchFar } from './farGround.js';
 import { TileObjects } from './tileObjects.js';
 import { RoadHeights } from './roadHeights.js';
+import { Footways } from './footways.js';
 import { wireFromFile } from './wire.js';
 import { Landmarks } from './landmarks.js';
 import { fetchLandmarks } from './cityLandmarks.js';
@@ -287,8 +288,12 @@ async function buildCity() {
   if (tileObjects) {
     const layers = ['buildings', 'trees', ...['zebras', 'decks'].filter((l) => fromTiles.has(l)), ...(placed ? ['features', 'tracks'] : [])];
     // (the city's lanes stand on their edges' heights from the tiles' network layer, src/roadHeights.js, #1190)
-    const net = groundFile.index.layers.network, network = net ? new RoadHeights(net) : null;
-    ground.roadHeights = network;
+    const net = groundFile.index.layers.network, heights = net ? new RoadHeights(net) : null;
+    ground.roadHeights = heights;
+    // (and the walkers walk its footways, src/footways.js, #1192; `?walkers=line`: the line's own walks)
+    const foot = net && params.get('walkers') !== 'line' ? new Footways(net) : null;
+    ground.footways = window.footways = foot;
+    const network = heights && { set: (key, layer) => { heights.set(key, layer); foot?.set(key, layer); } };
     objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers, lookup: groundTiles.lookup, rails: false, near: world.userData.near, network });
     objects.onMade = (key, ms, n) => P.event('objects', key, ms, n); // (the frame log's events, #1225)
     const setWeather = world.userData.setWeather;

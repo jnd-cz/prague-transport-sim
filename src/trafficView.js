@@ -44,6 +44,9 @@ export class TrafficView {
     for (const [i, L] of T.headLights || []) this.lights.set(i, T.lightAspect(L)); // (the city's heads by their groups, #1190)
     for (const i of T.headsPlaced?.splice(0) || []) this.lights.place(i, T.heads[i].h); // (and each on its tile's ground once it came)
     for (const x of T.pedCross) { const a = T.pedAspect(x); for (const i of x.heads) this.pedLights.set(i, a); }
+    // (the city's walkers' heads by their groups, and each on its tile's ground once it came, #1192)
+    for (const [i, g, J] of T.pedLights || []) this.pedLights.set(i, J.aspect(g) === 'green' ? 'green' : 'red');
+    for (const i of T.pedPlaced?.splice(0) || []) this.pedLights.place(i, T.pedHeads[i].h);
     this._walkers();
   }
 

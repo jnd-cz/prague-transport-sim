@@ -71,7 +71,7 @@ const walkPoint = () => ({ x: 0, y: 0, p: { x: 0, y: 0, hx: 0, hy: 0 } });
 const WALK_AT = walkPoint(), WALK_AHEAD = walkPoint(), WALK_HERE = walkPoint();
 
 // A polyline with arc length lookups (for roads and footways).
-class Path {
+export class Path {
   constructor(pts) {
     this.p = pts;
     this.s = [0];
@@ -477,7 +477,12 @@ export class Traffic {
     }
     N.walks.forEach((W, i) => { this.walks[i].links = W.links.map((e) => e.map(([k, s]) => ({ walk: this.walks[k], s: s / 100 }))); });
     this.cityRoads = data.cityRoads || null;
-    if (data.cityLanes) this._loadCityLanes(data.cityRoads, data.cityLanes, addIndex, data.cityArea === undefined ? this._cityReach(route, game.backRoute) : data.cityArea);
+    // the walkers on the tiles' footways where the page reads them (src/footways.js, #1192) with the cars on the city's
+    // lanes: the line's walks, doors and pedestrian signals are then not walked (kept for `?walkers=line`)
+    this.foot = (data.cityLanes && ground.footways) || null;
+    if (this.foot && game.junctions) game.junctions.walkersPress = true; // (they press the buttons, _groupRed)
+    this.cityArea = data.cityLanes ? (data.cityArea === undefined ? this._cityReach(route, game.backRoute) : data.cityArea) : null;
+    if (data.cityLanes) this._loadCityLanes(data.cityRoads, data.cityLanes, addIndex, this.cityArea);
     else this._loadLanes(N, pts);
     this._loadDoors(N);
     this._loadSignals(N, data.cityHeads);
@@ -1126,7 +1131,7 @@ export class Traffic {
   }
 
   // How many cars and walkers the level puts round (cx, cy): its density times the lane-km and the footway km within
-  // REACH (the index's entries, one each 20 m of a road or walk: a road's times its lanes), each up to its cap. Counted
+  // REACH (the index's entries, each the 20 m of its road or walk from it: a road's times its lanes), each up to its cap. Counted
   // again every COUNT_EVERY s of the game's clock, and wherever the focus has moved 50 m since (a scene's teleport).
   // this.counted: the last count { laneKm, walkKm, cars, walkers } (window.traffic; the checks read it).
   _density(cx, cy) {
@@ -1137,18 +1142,26 @@ export class Traffic {
     const i0 = Math.floor(cx / c), j0 = Math.floor(cy / c);
     for (let i = i0 - n; i <= i0 + n; i++) {
       for (let j = j0 - n; j <= j0 + n; j++) {
+        for (const [w, s] of (this.foot && this.foot.cellAt(i, j)) || []) {
+          if (w.under || w.plat) continue;
+          const p = w.path.at(s, PB);
+          if ((p.x - cx) ** 2 + (p.y - cy) ** 2 <= r2) walks += Math.min(20, w.path.length - s);
+        }
         const arr = this.index.get(`${i},${j}`);
         if (!arr) continue;
         for (const [kind, at, s] of arr) {
+          if (kind === 'w' && this.foot) continue; // (the tiles' footways: below)
           const P = kind === 'r' ? this.roads[at].path : this.walks[at]?.path;
           if (!P) continue;
           const p = P.at(s, PB);
           if ((p.x - cx) ** 2 + (p.y - cy) ** 2 > r2) continue;
-          if (kind === 'r') lanes += this.roads[at].lanes?.length || 0; else walks++;
+          // (each entry its 20 m, or what is left of the way past it)
+          const m = Math.min(20, P.length - s);
+          if (kind === 'r') lanes += (this.roads[at].lanes?.length || 0) * m; else walks += m;
         }
       }
     }
-    const L = this.level, laneKm = (lanes * 20) / 1000, walkKm = (walks * 20) / 1000;
+    const L = this.level, laneKm = lanes / 1000, walkKm = walks / 1000;
     this.counted = { at: now, x: cx, y: cy, laneKm, walkKm,
       cars: Math.min(L.carCap, Math.round(L.cars * laneKm)), walkers: Math.min(L.walkerCap, Math.round(L.walkers * walkKm)) };
     return this.counted;
@@ -2437,7 +2450,7 @@ export class Traffic {
     this.heads = this.city ? [] : N.heads.map(head);
     this.pedCross = N.pedCross.map((c) => ({ x: c.p[0] / 100, y: c.p[1] / 100, cx: c.c[0] / 1e4, cy: c.c[1] / 1e4, sig: sig(c.sig), along: c.along, heads: c.heads }));
     this.pedHeads = N.pedHeads.map(head);
-    if (this.city) { this._cityLights(this.city, cityHeads); return; }
+    if (this.city) { this._cityLights(this.city, cityHeads); if (this.foot) this._cityWalkLights(cityHeads); return; }
     const osm = this.lightLanes.filter((l) => l.light.src === 'osm').length;
     console.log(`traffic lights: ${N.heads.length} car heads at ${this.lightSigs.length} junctions (stop lines: ${osm} from OSM, ${this.lightLanes.length - osm} at the junction edge); pedestrian signals: ${N.pedHeads.length} heads at ${this.pedCross.length} crossings`);
   }
@@ -2491,6 +2504,30 @@ export class Traffic {
     console.log(`traffic lights (the city's lanes): ${n} lanes of ${want.size} groups, ${J.size} with a controller, at ${new Set(J.values()).size} junctions; ${this.heads.length} car heads; pedestrian signals: ${this.pedHeads.length} heads at ${this.pedCross.length} crossings`);
   }
 
+  // The walkers' heads where the walkers cross by their groups (the tiles' footways, #1192): data/city.heads.json's heads
+  // of kind 'walk' within the city's reach, each at its pole facing the walkers across (`faces`), shown by its group's
+  // controller (src/lineJunctions.js walkGroup, made here in the heads' order), standing once its tile holds the
+  // ground's lookup (this.pedPlaced). The line's own (data/lineN.network.json pedCross) are not drawn then.
+  _cityWalkLights(H) {
+    const LJ = this.game.junctions;
+    this.pedCross = [];
+    this.pedHeads = [];
+    this.pedLights = []; // [head index, group, J]
+    this.pedPlaced = [];
+    if (!LJ?.walkGroup) return;
+    for (const h of H?.heads || []) {
+      if (h.kind !== 'walk' || !h.pole || !h.faces || (this.cityArea && !this.cityArea(h.pole[0], h.pole[1]))) continue;
+      const J = LJ.walkGroup(h.group);
+      if (!J) continue;
+      const [x, y] = h.pole, fx = h.faces[0] - x, fy = h.faces[1] - y;
+      const head = { x, z: -y, h: null, face: Math.atan2(fx, -fy) }, i = this.pedHeads.length;
+      this.pedHeads.push(head);
+      this.pedLights.push([i, h.group, J]);
+      const place = () => { head.h = this.ground.surface(x, y); this.pedPlaced.push(i); };
+      if (this.ground.later) this.ground.later(x, y, place); else place();
+    }
+  }
+
   // the light an approach shows: 'green' | 'amber' | 'red' | 'redamber' (the last 2 s before green)
   lightAspect(L) {
     if (L.J) { const a = L.J.aspect(L.group); return a === 'green' || a === 'amber' || a === 'redamber' ? a : 'red'; } // (the city's, #1190)
@@ -2526,6 +2563,28 @@ export class Traffic {
     return false;
   }
 
+  // (#1192) a walker at the end of a crossing of the tiles' footways (src/footways.js: its walk's `cross`) with walkers'
+  // groups: red for it while none of its groups whose junction runs a controller shows green (src/lineJunctions.js
+  // walkGroup). It presses the button once, on reaching the crossing (the group asks for its stage, src/junction.js
+  // request). A crossing whose groups no controller runs has no light here: the walker waits for a gap, as at one with
+  // none. (w.why 'light' where red.)
+  _groupRed(w) {
+    const X = w.walk.cross, LJ = this.game.junctions;
+    if (!X || !X.groups.length || !LJ?.walkGroup) return false;
+    let any = false, green = false;
+    for (const g of X.groups) {
+      const J = LJ.walkGroup(g);
+      if (!J) continue;
+      any = true;
+      if (J.aspect(g) === 'green') green = true;
+      else if (X.button && w.pressed !== X) J.request(g);
+    }
+    if (any) w.pressed = X;
+    if (!any || green) return false;
+    w.why = 'light';
+    return true;
+  }
+
   // a car whose box (CAR_GAP m round it) holds (x, y), or null (#683: walkers walked through the cars queued over a crossing)
   _carAt(x, y) {
     for (const c of this.cars || []) {
@@ -2552,7 +2611,7 @@ export class Traffic {
   // (B9) what a walker about to step into a car lane at `ahead` waits for, noted for the waits-for graph (#560): its red
   // (w.why 'light') or a car coming (w.why 'car', w.waitFor that car); false when nothing holds it
   _kerbWait(w, ahead, here) {
-    if (this._pedRed(ahead.x, ahead.y, here.p.hx * w.dir, here.p.hy * w.dir)) { w.why = 'light'; return true; }
+    if (this.foot ? this._groupRed(w) : this._pedRed(ahead.x, ahead.y, here.p.hx * w.dir, here.p.hy * w.dir)) { w.why = 'light'; return true; }
     const car = this._carComing(ahead.x, ahead.y) ?? this._carLetGo(ahead.x, ahead.y);
     // (not for one that has seen it and stops for it: the two waited for each other while it braked, a circle of waits,
     // at every kerb of #683's crossings)
@@ -2619,7 +2678,19 @@ export class Traffic {
   _ringDoor(cx, cy, rMin, rMax) {
     for (let tries = 0; tries < 8; tries++) {
       const a = this.rand() * Math.PI * 2, d = rMin + this.rand() * (rMax - rMin);
-      const arr = this.doorIdx.get(`${Math.floor((cx + Math.cos(a) * d) / 50)},${Math.floor((cy + Math.sin(a) * d) / 50)}`);
+      const arr = (this.foot ? this.foot.doorIdx : this.doorIdx).get(`${Math.floor((cx + Math.cos(a) * d) / 50)},${Math.floor((cy + Math.sin(a) * d) / 50)}`);
+      if (arr?.length) return arr[Math.floor(this.rand() * arr.length)];
+    }
+    return null;
+  }
+
+  // a random place on a walk at a distance between rMin and rMax from (cx, cy): [walk, s], or null (the tiles' footways
+  // where the traffic reads them, src/footways.js; else the line's walks)
+  _ringWalk(cx, cy, rMin, rMax) {
+    if (!this.foot) { const e = this._ringIndex(cx, cy, 'w', rMin, rMax); return e && [this.walks[e[1]], e[2]]; }
+    for (let tries = 0; tries < 8; tries++) {
+      const a = this.rand() * Math.PI * 2, d = rMin + this.rand() * (rMax - rMin);
+      const arr = this.foot.cellAt(Math.floor((cx + Math.cos(a) * d) / this.cell), Math.floor((cy + Math.sin(a) * d) / this.cell));
       if (arr?.length) return arr[Math.floor(this.rand() * arr.length)];
     }
     return null;
@@ -2655,12 +2726,13 @@ export class Traffic {
       const door = this.rand() < 0.75 ? this._ringDoor(cx, cy, 30, REACH - 40) : null;
       if (door) this.slots[free] = { walk: door.walk, s: door.s, dir: this.rand() < 0.5 ? 1 : -1, v, side, alpha: 1, goal, walked: 0, door: { x: door.ix, y: door.iy, t: 0, out: true } };
       else {
-        const near = this._ringIndex(cx, cy, 'w', 30, REACH - 40);
+        const near = this._ringWalk(cx, cy, 30, REACH - 40);
         if (near) {
-          const [, k, s0] = near, s = s0 + this.rand() * 20, dir = this.rand() < 0.5 ? 1 : -1, q = this.walks[k].path.at(s);
+          const [walk, s0] = near, s = s0 + this.rand() * 20, dir = this.rand() < 0.5 ? 1 : -1, q = walk.path.at(s);
           // (not by the tracks, where it would only turn back: three appeared on a crossing between the two tracks
           // and stood there turning, line 17 s 2918, #366)
-          if (this.trackDist(q.x, q.y) >= TRACK_CLEAR || this.inLane(q.x, q.y)) this.slots[free] = { walk: this.walks[k], s, dir, v, side, alpha: 0, goal, walked: 0 };
+          // (nor where it is walked unseen, an underpass, nor on a platform: as the line's walks, which had no such entries)
+          if (!walk.under && !walk.plat && (this.trackDist(q.x, q.y) >= TRACK_CLEAR || this.inLane(q.x, q.y))) this.slots[free] = { walk, s, dir, v, side, alpha: 0, goal, walked: 0 };
         }
       }
     }
@@ -2669,8 +2741,11 @@ export class Traffic {
       if (!w) continue;
       w.why = null; w.waitFor = null; // (what it waits for: only at the kerb, _kerbWait)
       // (its place at s: into the step's own objects, WALK_*, no garbage a walker, #723; fresh ones where given none)
+      // (a walk of the tiles' footways gone with its tile: the walker leaves at once, far off as it is, src/footways.js)
+      if (w.walk.gone) { this.slots[i] = null; continue; }
+      // (on a street's sidewalk, the sidewalk's offset on its side, src/footways.js offAt)
       const pos = (s, out = walkPoint()) => {
-        const p = w.walk.path.at(s, out.p), off = w.walk.off + w.side;
+        const p = w.walk.path.at(s, out.p), off = w.walk.offAt ? w.walk.offAt(s, w.side) : w.walk.off + w.side;
         out.x = p.x + p.hy * off; out.y = p.y - p.hx * off;
         return out;
       };
@@ -2699,7 +2774,7 @@ export class Traffic {
         // a 1 m hop in one frame at every join: the slides of #683's graph, whose walks meet only at their ends)
         const step = Math.max(0.05, w.v * dt);
         const here = pos(w.s, WALK_HERE), end = w.s + w.dir * step < 0 || w.s + w.dir * step > w.walk.path.length;
-        let dA, dH = Infinity, cAt = null;
+        let dA, dH = Infinity, cAt = null, X;
         if (w.leave) { /* it stands while it fades */ } else if (end) {
           // the way it is going (kept across link walks: a link's own direction is sideways)
           const H = w.walk.link && w.travel ? w.travel : { x: here.p.hx * w.dir, y: here.p.hy * w.dir };
@@ -2748,9 +2823,17 @@ export class Traffic {
         // (#683) on a crossing over the tracks, before each: it waits while a tram comes (once on its rails, it goes on)
         // At its edge for every track it crosses from there (the walk's next 15 m: not stopping between a junction's
         // tracks, 3.2 m apart); between two tracks only where off the rails of all (tracks apart).
+        // (#1192: and at a signalled one of the tiles' footways, before the tracks, for its group's green)
         else if (w.walk.cross?.trk && dA < TRACK_CLEAR && (dH >= TRACK_CLEAR
-          ? this._tramWaitAll(w, here, (k) => pos(w.s + w.dir * k), w.dir > 0 ? w.walk.path.length - w.s : w.s)
+          ? (this.foot && this._groupRed(w)) || this._tramWaitAll(w, here, (k) => pos(w.s + w.dir * k), w.dir > 0 ? w.walk.path.length - w.s : w.s)
           : dH >= RAILS && this._tramWait(w, ahead, here))) w.waitKerb = true;
+        // (#1192) at the kerb of a signalled crossing of the tiles' footways, its step ahead the first into the street (the
+        // crossing's `kerb` from its place): for its group's green, a car coming, as below. By the crossing's place, not
+        // the lanes: the city's lanes end at a junction's mouth, where most signalled crossings are, and no walker waited
+        // there. (Not on a street's sidewalk passing the crossing's place, offAt: it crosses nothing there.)
+        else if (this.foot && (X = w.walk.cross) && X.groups.length && !X.trk && !w.walk.offAt
+          && Math.hypot(ahead.x - X.x, ahead.y - X.y) <= X.kerb && Math.hypot(here.x - X.x, here.y - X.y) > X.kerb - 0.05
+          && this._kerbWait(w, ahead, here)) w.waitKerb = true;
         // (B9) at the kerb, about to step into a car lane: wait while a car is coming (it would reach the
         // spot within 4 s); once in the lane, go on (cars stop for walkers on their path)
         else if (!this.inLane(here.x, here.y) && this.inLane(ahead.x, ahead.y) && this._kerbWait(w, ahead, here)) w.waitKerb = true; // (D2: and for its red)
