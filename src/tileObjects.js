@@ -28,6 +28,9 @@
 // `layers` (the constructor's option): only these layers are fetched and drawn; a line's world that still builds the
 // rest itself asks for the buildings and the trees (src/main.js `?objects=tiles`, #1145).
 //
+// `network` (the constructor's option, src/roadHeights.js): each held tile's `network` layer is handed to it as the
+// tile is read and taken out as it is dropped (the city's lanes' heights, #1190).
+//
 // The trees' fallen leaves in autumn (src/trees.js buildLeafLitter: patches of a leaf texture round each crown, more
 // under bigger trees, few on a carriageway, none on a track bed) are made on the page, for the tiles the ground draws
 // in detail and only once the weather is 'leaves': each patch lies on the ground's own height there (`lookup`, the
@@ -46,6 +49,7 @@ import { buildStreetDetail } from './streets.js';
 import { buildFurniture } from './furniture.js';
 import { buildShelters } from './platforms.js';
 import { buildOverhead, pieces } from './tileOverhead.js';
+import { readNetwork } from './tileNetwork.js';
 
 const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
 const ROAD = new Set(['road', 'parking']); // (the survey's classes a carriageway has: src/trees.js onRoad)
@@ -145,8 +149,9 @@ export class TileObjects {
   // `near`: the world's NearBatches (src/nearbatch.js): the street detail and furniture drawn near the camera only, by
   // the line world's rule (without it every instance of a held tile is drawn: 22 tiles' of line 17 at Národní divadlo
   // were 290 draw calls and 0.6 M triangles more than the line's own, #1145)
-  constructor(group, index, tiles, { layers = null, lookup = null, rails = true, near = null } = {}) {
+  constructor(group, index, tiles, { layers = null, lookup = null, rails = true, near = null, network = null } = {}) {
     this.layers = layers && new Set(layers);
+    this.network = network;
     this.onMade = null; // (key, ms, meshes): told of each tile's objects made (src/perf.js FrameParts.event, #1225)
     this.onWay = null; // (#1225 step 4) { key, fetch (asked to its file read), models (the furniture's first), make, total }
     this.rails = rails;
@@ -164,7 +169,7 @@ export class TileObjects {
     this.graph = index.graph;
     this.classes = index.layers.buildings?.classes || [];
     this.bridgesCut = index.layers.buildings?.bridges === 1; // (tools/tile_bridges.py: the models as the tiles draw them)
-    this.at = new Map(index.tiles.filter((t) => t.objects && LAYERS.some((l) => t[l] && this._wants(l))).map((t) => [`${t.e},${t.n}`, t]));
+    this.at = new Map(index.tiles.filter((t) => t.objects && (LAYERS.some((l) => t[l] && this._wants(l)) || (network && t.network))).map((t) => [`${t.e},${t.n}`, t]));
     // (the placed objects, tools/tile_features.py: read where the page reads their version)
     this.hasFeatures = index.layers.features?.version === FEATURES_VERSION;
     this.half = index.layers.tracks?.half ?? 0.72;
@@ -273,11 +278,11 @@ export class TileObjects {
     for (const key of [...drawn.keys(), ...(this.want || [])]) {
       if (this.held.has(key) || this.busy.has(key) || !this.at.has(key) || (this.failed.get(key) || 0) > now) continue;
       this.busy.add(key);
-      this._load(key).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this.feats.delete(key); } })
+      this._load(key).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this.feats.delete(key); this.network?.set(key, null); } })
         .catch((e) => { this.failed.set(key, performance.now() + 30000); console.warn(`tile ${key}: its objects not read`, e); })
         .finally(() => this.busy.delete(key));
     }
-    for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.held.delete(key); this.littered.delete(key); this.feats.delete(key); }
+    for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.held.delete(key); this.littered.delete(key); this.feats.delete(key); this.network?.set(key, null); }
     // (the fallen leaves: a tile a tick, where the ground is drawn in detail, so that its lookup answers)
     if (this.lookup && this.weather === 'leaves') {
       for (const key of drawn.keys()) if (this.held.has(key) && !this.littered.has(key)) { this._litter(key); break; }
@@ -314,6 +319,7 @@ export class TileObjects {
   async _load(key) {
     const t = this.at.get(key), out = [], ask = performance.now();
     const file = await this._file(t), read = performance.now();
+    if (this.network && file.layers.includes('network')) this.network.set(key, readNetwork(file.layer('network')));
     const [b, tr, rails, ft, zb, tn, dk, pf] = LAYERS.map((layer) => (this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? file.layer(layer) : null));
     // (the furniture's models come with the first tile that has any)
     const placed = ft ? await this._features(ft.header) : [];

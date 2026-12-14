@@ -690,9 +690,13 @@ export function makeTrafficLights(heads) {
   const plate = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 1.18, 0.02).translate(0, 2.85, -0.15), lambert(0x101010), n);
   const lamp = new THREE.InstancedMesh(new THREE.CircleGeometry(0.11, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }), n * 3);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  heads.forEach((h, i) => {
+  // (a head whose height is not known yet, h null, stands hidden until place(i, h): the city's heads, placed as their
+  // tiles come, src/traffic.js _cityLights)
+  const place = (i, hh) => {
+    const h = heads[i];
     q.setFromAxisAngle(up, h.face);
-    p.set(h.x, h.h, h.z);
+    p.set(h.x, hh ?? 0, h.z);
+    s.setScalar(hh === null || hh === undefined ? 0 : 1);
     m.compose(p, q, s);
     pole.setMatrixAt(i, m); box.setMatrixAt(i, m); plate.setMatrixAt(i, m);
     for (let k = 0; k < 3; k++) {
@@ -700,7 +704,10 @@ export function makeTrafficLights(heads) {
       m.compose(p.clone().add(off), q, s);
       lamp.setMatrixAt(i * 3 + k, m);
     }
-  });
+    for (const x of [pole, box, plate, lamp]) x.instanceMatrix.needsUpdate = true;
+  };
+  heads.forEach((h, i) => place(i, h.h));
+  s.setScalar(1);
   group.add(pole, box, plate, lamp);
   const LIT = [new THREE.Color(0xff2a1a), new THREE.Color(0xffb000), new THREE.Color(0x2bff6a)];
   const OFF = [new THREE.Color(0x2a0806), new THREE.Color(0x2a1f04), new THREE.Color(0x05220e)];
@@ -713,7 +720,7 @@ export function makeTrafficLights(heads) {
     lamp.instanceColor.needsUpdate = true;
   };
   heads.forEach((_, i) => set(i, 'red'));
-  return { group, set, count: heads.length };
+  return { group, set, place, count: heads.length };
 }
 
 // Pedestrian signal heads, instanced like the car heads: a pole, a narrow black housing and two square
