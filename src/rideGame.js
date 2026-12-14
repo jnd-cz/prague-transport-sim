@@ -53,6 +53,8 @@ const STAND = 15;       // m before its stop line a tram standing counts as stan
 const SIGNAL_PENALTY = 200; // points for a head passed at stop (src/game.js)
 const SECTION_PENALTY = 300; // points for a shared section's entry head passed at stop (the line game's, src/game.js)
 const COLLISION_PENALTY = 300; // points for a collision (src/game.js _collision)
+const END_SHORT = 1;    // m short of a run's pull-in's end the autopilot stands (#1247): the yard's track end
+const PULL_END = 5;     // m from it a tram standing has pulled in: the run's end
 export const OFF_ROUTE = 150; // points for leaving a run's route by a switch (the line game's wrong switch, src/game.js)
 
 export class RideGame {
@@ -120,9 +122,10 @@ export class RideGame {
     this.sync();
     // A run begun at its stop (its first, or the menu's start stop) stands there with the doors open and the boarding
     // done, as the line game begins a shift (src/game.js): only its departure and the stops after it are scored (the
-    // user, 2026-12-11, #1202)
-    const st = this.onRun ? this.stops[this.nextStop] : null;
-    if (st && !st.done) { Object.assign(st, { arrived: true, arriveClock: this.clock, served: true }); this.doorState = 'open'; }
+    // user, 2026-12-11, #1202). A run begun in its depot's yard (#1247) stands there with the doors shut: it serves its
+    // first stop as any other
+    const L = this.ride.line, st = this.onRun ? this.stops[this.nextStop] : null;
+    if (st && !st.done && !(L?.rec.pullOut && this.tram.s < L.s0 + L.rec.pullOut.s1 - 1)) { Object.assign(st, { arrived: true, arriveClock: this.clock, served: true }); this.doorState = 'open'; }
   }
 
   // After the ride's route was made again (and its lists): the stops, the switches and the frogs along it, our route
@@ -265,6 +268,28 @@ export class RideGame {
     return d > 1 ? d : Infinity;
   }
 
+  // Where a run's rest stands it on a terminus's track (#1247, #1285 point 4): its vehicle's plan (src/cityRun.js runRoute
+  // `turns`) stands it there and moves it on to the first stop at the last leg's time, `approach` s before the
+  // departure (data/city.rests.json); before, the autopilot drove on to the first stop at once and waited there.
+  // { kind ('rest', 'out' or 'in'), s (the ride's), until (the clock) } for the autopilot, or null: no rest ahead, or its time come. A run's pull-in
+  // (#1247): past its last stop, the end of its way into the depot's yard, END_SHORT m short of it; its pull-out: where
+  // it stands in the yard, until the plan's time
+  restHold() {
+    const L = this.ride.line, turns = this.onRun ? L?.rec.turns : null;
+    if (!turns) return null;
+    // (a run from its depot stands in the yard until its pull-out's time, #1247)
+    const P = L.rec.pullOut;
+    if (P && this.clock < P.t0 && this.tram.s < L.s0 + P.s1) return { kind: 'out', s: this.tram.s, until: P.t0 };
+    for (const t of turns) {
+      if (!t.rest) continue;
+      const leg = t.rest.legs[t.rest.legs.length - 1], at = L.s0 + t.s + leg.s0;
+      if (at < this.tram.s - 1) continue; // (passed)
+      return this.clock < leg.t0 ? { kind: 'rest', s: at, until: leg.t0 } : null;
+    }
+    if (L.rec.pullIn && this.nextStop >= this.stops.length) return { kind: 'in', s: L.s0 + L.rec.length - END_SHORT, until: Infinity };
+    return null;
+  }
+
   // ------------------------------------------------------------------ a run's stops (#1184)
   // on a run's route still (src/freeRide.js `following`), or past its end (its last stop's sign) until the run ends
   get onRun() { return !!this.run && !this.ended && (this.ride.following || this.ride.left?.why === 'end'); }
@@ -290,7 +315,8 @@ export class RideGame {
   // A trip's last stop is done once served (the next trip's first stop may be the same platform), and its trip with it.
   _runStep() {
     const tram = this.tram, st = this.stops[this.nextStop];
-    if (!st || st.done) return;
+    if (!st) { this._pulledIn(); return; }
+    if (st.done) return;
     const at = tram.s >= st.zone[0] && tram.s <= st.zone[1] && Math.abs(tram.v) < 0.05;
     if (at && !st.arrived) { st.arrived = true; st.arriveClock = this.clock; this.scored(arrived(tram.s - st.target)); }
     if (at && this.doorState === 'open' && !st.served) { st.served = true; this.serves++; }
@@ -325,8 +351,14 @@ export class RideGame {
     for (const [k, v] of Object.entries(this.penalties)) if (v - (m.penalties[k] || 0) >= 0.5) pen[k] = v - (m.penalties[k] || 0);
     const done = { trip: st.trip, score: this.score - m.score, penalties: pen, log: this.log.slice(m.log) };
     this._mark = { score: this.score, penalties: { ...this.penalties }, log: this.log.length };
-    if (st === this.stops[this.stops.length - 1]) this._end('end', st.name);
+    if (st === this.stops[this.stops.length - 1] && !this.ride.line?.rec.pullIn) this._end('end', st.name);
     else this.tripEnd = done;
+  }
+
+  // a run with its pull-in (src/cityRun.js `pullIn`, #1247) ends standing at its end in the depot's yard
+  _pulledIn() {
+    const L = this.ride.line, P = L?.rec.pullIn;
+    if (P && this.tram.s >= L.s0 + L.rec.length - PULL_END && Math.abs(this.tram.v) < 0.05) this._end('end', P.depot);
   }
 
   // the run ended: at its last stop ('end') or off its route ('left', before stop `stop`)
