@@ -152,7 +152,7 @@ cut loses nothing.
 | `sequences` | route `uv` (a network index), shape `o`, stop count `uv`; then per stop: stop `d1` (a network index), flags `uv` (pickup + 4 × drop-off + 16 × `trip_operation_type`), stop headsign `s`, stop icons `s`, bikes `uv`, distance along the shape `d1` (m) |
 | `profiles` | sequence `uv`; then the running time `sv` from each stop's departure to the next stop's arrival (stops − 1 of them) and each stop's dwell `sv`, in the mode's unit |
 | `trips` | profile `d1`, start `d1` (the first stop's arrival in the mode's unit, from the service day's midnight; past 24:00 allowed), calendar `uv`, headsign `s`, block `s`, flags `uv` (direction + 2 × wheelchair + 8 × bikes + 32 × exceptional), headsign icons `s`, the id: kind `uv` (1: PID's `LINE_NUMBER_YYMMDD` as three numbers in `idLine`, `idNumber`, `idDate` `uv`; 0: the text in `idText` `s`) |
-| `runs` | per chaining (the days chained alike, e.g. the trams' Monday, Tuesday–Friday and weekend): calendar `uv`, run count `uv`. Per run: mode `uv`, line group `s`, run number `uv`, depot `s`, digit `uv`, night `uv`, the order borrowed `s` (empty: the feed's own), rule 2's stitches `uv`, the depot evidence `s` (`out:op7 in:op8`), stretch count `uv`; per stretch its trip count `uv`, depot `s`, digit `uv`; the trips' indices `d1` |
+| `runs` | per chaining (the days chained alike, e.g. the trams' Monday, Tuesday–Friday and weekend): calendar `uv`, run count `uv`. Per run: mode `uv`, line group `s`, run number `uv`, depot `s`, digit `uv`, night `uv`, the order borrowed `s` (empty: the feed's own), rule 2's stitches `uv`, the depot evidence `s` (`out:op7 in:op8`), stretch count `uv`; per stretch its trip count `uv`, depot `s`, the depot it pulls in to `s` (empty: none at its end), digit `uv`; the trips' indices `d1` |
 
 - **A trip's route and shape** are its sequence's. A trip refers to its profile alone, and the profile to its sequence.
 - **A run's trip index** is the trip with that id that runs on every day of the chaining.
@@ -210,16 +210,32 @@ with the trams' runs (`tools/test_timetable_php.py`).
 
 ## Reading it
 
-- **`src/timetablePack.js`**, in the timetable worker: it fetches `index.json` and the two files, and keeps them by name in the browser's storage, as #1201 keeps the cuts. It inflates each section and decodes the columns into typed arrays. Then it gives the worker the same model as a GTFS zip read today: a day's trips (its calendar bits), their stops and times, and the day's runs from `runs`.
+- **`src/timetablePack.js`**, in the timetable worker (`src/gtfsRunsWorker.js`, given `pack: { network, timetable }`
+  in place of a zip): it inflates each section, checks its crc and decodes the columns. Then it gives the same answer
+  as a GTFS zip's: the day's tram trips (rows, stops and departures), the day's runs as the host chained them (each
+  stretch's depot, pull-in depot and digit), and `source` (the feed the day came from) and `layout` (the order
+  borrowed). The page leaves the runs as they are: it does not chain them again or borrow an order.
+- **Which day comes from it** (`src/timetables.js`): the archive's `index.json` names the pack (`archiveIndex`). A
+  day it covers is read from it before any GTFS: the game's, the player's own, the archive's cuts. A day before the
+  newest feed's first is marked as the archive's, with the feed it came from; a borrowed order is named. A day it does
+  not cover, or no pack (offline, a host without one), is read as before. The browser keeps the two files in its HTTP
+  cache; their names change with their contents.
+- **Measured** (headless Chromium, the build machine, the pinned feed): a day from the pack in 0.34 s, from the zip
+  2.9 s. That pack holds every mode; the trams' 7,286 trips, their stops and their 482 runs are the zip's, to the trip.
 - **`tools/timetable_pack.py`** reads and writes the format for the tools and the tests.
 
 **Tests:**
-- GTFS → pack (PHP) → model (Python, JS) gives the same trips, stop times and runs as the GTFS read directly.
-- A month of merged nights gives each past day the timetable of the feed released on it.
-- The sizes and times above are checked again.
+- `tools/test_timetable_pack.py`: GTFS → pack → model gives every day's trips, stop times and the network back, and
+  the runs as `tools/vehicle_runs.py` gives them; the month's merge.
+- `tools/test_timetable_php.py`: the PHP writer gives the reference's bytes (synthetic feeds and their merge; two
+  days of the pinned feed with the runs).
+- `tools/test_gtfs_runs_js.py`: the page's day from the pack is its day from the zip (synthetic; two days of the
+  pinned feed); a day the archive's pack covers is read from it.
 
 ## Not decided here
 
 - **Bus run numbers** against realtime: later (#1210). The runs section holds every mode from the start.
 - **Graph edges instead of geometry:** where the city's graph covers a route (trams today, roads later), its edges may replace the segments. That would be a section of the network file, once the city's model reads it.
 - **A player's GTFS zip into a pack in the page:** smaller in storage. Not needed while the GTFS reader stays.
+- **The pack in the browser's own storage** (beside the kept timetables, for days offline): the HTTP cache serves it
+  for now.

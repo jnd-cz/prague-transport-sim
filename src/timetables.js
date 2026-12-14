@@ -81,21 +81,41 @@ export async function removeTimetable(name) {
 }
 
 // ------------------------------------------------------------------ the host's archive (#1201)
-// its versions [{ name, start, end, days: {YYYYMMDD: signature}, trips, zip, order, archive: the folder's URL }];
-// [] where there is none
-export async function archiveVersions(base = 'timetables/') {
+// { versions, pack }: its versions [{ name, start, end, days: {YYYYMMDD: signature}, trips, zip, order, archive: the
+// folder's URL }] and its timetable pack (#1210: { pack: true, name, network, start, end, archive }, the month of every
+// mode with the trams' runs chained on the host) or null; none where there is no archive
+export async function archiveIndex(base = 'timetables/') {
   try {
     const r = await fetch(`${base}index.json`, { cache: 'no-cache' });
-    if (!r.ok) return [];
+    if (!r.ok) return { versions: [], pack: null };
     const j = await r.json();
-    return (j.versions || []).filter((v) => NAME.test(v.name)).map((v) => ({ ...v, archive: base }));
-  } catch { return []; }
+    const versions = (j.versions || []).filter((v) => NAME.test(v.name)).map((v) => ({ ...v, archive: base }));
+    const p = j.pack;
+    let pack = null;
+    if (p && /^network-[0-9a-f]{8}\.ttp$/.test(p.network) && /^timetable-\d{8}-\d+-[0-9a-f]{8}\.ttp$/.test(p.timetable)
+        && /^\d{8}$/.test(p.first) && p.days > 0) {
+      const end = new Date(Date.UTC(+p.first.slice(0, 4), +p.first.slice(4, 6) - 1, +p.first.slice(6, 8) + p.days - 1));
+      pack = { pack: true, name: p.timetable, network: p.network, start: p.first, end: end.toISOString().slice(0, 10).replaceAll('-', ''),
+        archive: base };
+    }
+    return { versions, pack };
+  } catch { return { versions: [], pack: null }; }
+}
+
+export async function archiveVersions(base = 'timetables/') {
+  return (await archiveIndex(base)).versions;
 }
 
 // a day's timetable as an ArrayBuffer: the game's, one the player loaded this visit, a kept one or an archive's cut
 // (fetched; the browser's HTTP cache keeps it)
+// (the host's pack: { network, timetable }, both fetched; src/runCards.js readRuns takes either)
 export async function timetableBuffer(pick, game = null) {
   if (pick === game) return game.buffer.slice(0);
+  if (pick.pack) {
+    const get = async (n) => { const r = await fetch(pick.archive + n); if (!r.ok) throw new Error(`${pick.archive}${n}: ${r.status}`); return r.arrayBuffer(); };
+    const [network, timetable] = await Promise.all([get(pick.network), get(pick.name)]);
+    return { network, timetable };
+  }
   if (pick.blob) return pick.blob.arrayBuffer();
   if (pick.archive) {
     const r = await fetch(pick.archive + pick.name);
@@ -152,12 +172,20 @@ export function timetableFor(list, date) {
 // (the game's own) and the archive's cuts (`archive`, archiveVersions; one the player keeps too is theirs) covering
 // `date` (YYYY-MM-DD), else the game's on its first day (else the newest kept one): { pick, date, archived }, pick null
 // where there is none; archived: a newer timetable is known (the day's times are from an older feed, #1201)
-export function dayTimetable(kept, game, date, archive = []) {
-  const pool = timetablePool(kept, game, archive);
+// The host's pack (`pack`, archiveIndex) comes first where it covers the day: its runs were chained on the host, each day
+// from the feed released on it or with the order of a feed of its kind (#1210); archived: a day before the newest feed's.
+export function dayTimetable(kept, game, date, archive = [], pack = null) {
+  const pool = timetablePool(kept, game, archive), ymd = date.replaceAll('-', '');
+  if (pack && pack.start <= ymd && ymd <= pack.end) return { pick: pack, date, archived: ymd < newestStart([...pool, ...archive]) };
   const pick = timetableFor(pool, date);
   if (pick) return { pick, date, archived: newestFirst(pick, [...pool].sort(newestFirst)[0]) > 0 };
   const p = game ?? kept[0] ?? null;
   return { pick: p, date: p && `${p.start.slice(0, 4)}-${p.start.slice(4, 6)}-${p.start.slice(6, 8)}`, archived: false };
+}
+
+// the first day of the newest timetable among `list` (YYYYMMDD; '' for none)
+export function newestStart(list) {
+  return list.reduce((m, t) => (t.start > m ? t.start : m), '');
 }
 
 // the timetables a day may be read from: the kept ones, the game's and the archive's cuts the player does not keep

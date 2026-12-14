@@ -217,7 +217,7 @@ class Synthetic(unittest.TestCase):
             sat = tm2["runs"][1]["runs"]
             self.assertEqual([(r["trips"], r["order"], r["stitches"]) for r in sat],
                              [(("t1", "t7", "t8", "t4"), "sat.order.json", 0)])
-            self.assertEqual(sat[0]["stretches"], ((4, "Depo", 3),))
+            self.assertEqual(sat[0]["stretches"], ((4, "Depo", "Depo", 3),))
         finally:
             V.read_facts, V.places = keep
 

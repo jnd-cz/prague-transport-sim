@@ -79,7 +79,7 @@ import { CityLamps } from './cityLamps.js';
 import { runSeed } from './random.js';
 import { readRuns } from './runCards.js';
 import { runRoute, tripAt, forward, startStop, runUrl } from './cityRun.js';
-import { listTimetables, dayTimetable, archiveVersions, timetableBuffer, layoutsFor } from './timetables.js';
+import { listTimetables, dayTimetable, archiveIndex, timetableBuffer, layoutsFor } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
 import { RideGame, OFF_ROUTE, COARSE } from './rideGame.js';
 import { Hud, showTrip } from './hud.js';
@@ -1107,12 +1107,13 @@ async function readDay(load, graph, date) {
   let buffer = (await zip.arrayBuffer()).slice(0), on = null, layouts = [];
   if (date) {
     // (the archive's too, and the run order the day borrows, as the menu reads it: src/timetables.js, #1201)
-    const game = { ...(await feedDays(buffer)), buffer }, kept = await listTimetables().catch(() => []), archive = await archiveVersions();
-    const { pick, date: d } = dayTimetable(kept, game, date, archive);
+    const game = { ...(await feedDays(buffer)), buffer }, kept = await listTimetables().catch(() => []);
+    const { versions: archive, pack } = await archiveIndex(); // (the host's archive and its pack, #1201, #1210)
+    const { pick, date: d } = dayTimetable(kept, game, date, archive, pack);
     if (pick && pick !== game) buffer = await timetableBuffer(pick, game);
     on = d;
     if (d !== date) console.warn(`free ride: no timetable covers ${date}; ${d} read instead`);
-    if (d) layouts = await layoutsFor(d, archive, kept);
+    if (d && !pick?.pack) layouts = await layoutsFor(d, archive, kept);
   }
   const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true, layouts });
   if (day.layout) console.log(`free ride: ${day.date}'s run order from the timetable ${day.layout} (#1201)`);

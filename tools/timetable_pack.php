@@ -43,7 +43,7 @@ const TTP_COLUMNS = [
       ['idText', 's']],
     'runs' => [['calendar', 'uv'], ['runs', 'uv'], ['mode', 'uv'], ['group', 's'], ['number', 'uv'], ['depot', 's'],
       ['digit', 'uv'], ['night', 'uv'], ['order', 's'], ['stitches', 'uv'], ['evidence', 's'], ['stretches', 'uv'],
-      ['stretchTrips', 'uv'], ['stretchDepot', 's'], ['stretchDigit', 'uv'], ['trip', 'd1']],
+      ['stretchTrips', 'uv'], ['stretchDepot', 's'], ['stretchDepotIn', 's'], ['stretchDigit', 'uv'], ['trip', 'd1']],
   ],
 ];
 define('TTP_KX', 6371008.8 * cos(50.08 * M_PI / 180) * M_PI / 180);  // (m per degree east at Prague, src/gtfsRuns.js)
@@ -609,7 +609,7 @@ function ttp_encode_timetable($tm, $net, $netCrc, $created) {
   }
   foreach ($tm['runs'] as $ch) foreach ($ch['runs'] as $r) {
     $set[$r['group']] = $set[$r['depot']] = $set[$r['evidence']] = $set[$r['order']] = true;
-    foreach ($r['stretches'] as $x) $set[$x[1]] = true;
+    foreach ($r['stretches'] as $x) $set[$x[1]] = $set[$x[2]] = true;
   }
   [$sbytes, $sx] = ttp_strings(array_keys($set));
   unset($set);
@@ -668,7 +668,7 @@ function ttp_encode_timetable($tm, $net, $netCrc, $created) {
   $w->col('runs', array_map(fn($ch) => count($ch['runs']), $tm['runs']));
   foreach (['mode', 'group', 'number', 'depot', 'digit', 'night', 'order', 'stitches', 'evidence'] as $name) $w->col($name, array_map(fn($x) => $x[1][$name], $all));
   $w->col('stretches', array_map(fn($x) => count($x[1]['stretches']), $all));
-  foreach (['stretchTrips' => 0, 'stretchDepot' => 1, 'stretchDigit' => 2] as $name => $i) {
+  foreach (['stretchTrips' => 0, 'stretchDepot' => 1, 'stretchDepotIn' => 2, 'stretchDigit' => 3] as $name => $i) {
     $v = [];
     foreach ($all as $x) foreach ($x[1]['stretches'] as $st) $v[] = $st[$i];
     $w->col($name, $v);
@@ -736,7 +736,8 @@ function ttp_tram_runs(&$tm, $net, $layoutPaths, $dataDir) {
       $runs[] = ['mode' => 0, 'group' => (string)$r['group'], 'number' => (int)$r['number'], 'depot' => (string)($r['depot'] ?? ''),
         'digit' => (int)($r['digit'] ?? 0), 'night' => $r['night'] ? 1 : 0, 'order' => $lay ? $lay[0] : '',
         'stitches' => count($r['stitched']), 'evidence' => $r['how'],
-        'stretches' => array_map(fn($v) => [count($v['trips']), (string)($v['depot'] ?? ''), (int)($v['digit'] ?? 0)], $r['vehicles']),
+        'stretches' => array_map(fn($v) => [count($v['trips']), (string)($v['depot'] ?? ''), (string)($v['depotIn'] ?? ''),
+          (int)($v['digit'] ?? 0)], $r['vehicles']),
         'trips' => $r['trips']];
     }
     $key = md5(serialize($runs), true);
@@ -940,7 +941,7 @@ function ttp_vehicle_runs($trips, $places, $facts, &$D, $layout = null) {
       $vo = ttp_gate($D, $v[0]['first']);
       $vi = ttp_gate($D, $v[count($v) - 1]['last']);
       $vd = $vo ?: $vi ?: $depot ?: ttp_by_track($D, $v[0]['first'], 'out', $lines) ?: ttp_by_track($D, $v[count($v) - 1]['last'], 'in', $lines);
-      $vs[] = ['trips' => array_column($v, 'id'), 'depot' => $vd];
+      $vs[] = ['trips' => array_column($v, 'id'), 'depot' => $vd, 'depotIn' => $vi ?: $vo];
     }
     $any = $all = false;
     $all = true;
@@ -1139,7 +1140,8 @@ function ttp_decode_timetable_into(&$tm, &$index, $data, $net, $start, $keep, $r
     $runs = [];
     for ($j = 0; $j < $ru['runs'][$c]; $j++, $ri++) {
       $stretches = [];
-      for ($x = 0; $x < $ru['stretches'][$ri]; $x++, $si++) $stretches[] = [$ru['stretchTrips'][$si], $ru['stretchDepot'][$si], $ru['stretchDigit'][$si]];
+      for ($x = 0; $x < $ru['stretches'][$ri]; $x++, $si++) $stretches[] = [$ru['stretchTrips'][$si], $ru['stretchDepot'][$si],
+        $ru['stretchDepotIn'][$si], $ru['stretchDigit'][$si]];
       $m = array_sum(array_column($stretches, 0));
       $ids = [];
       for ($x = 0; $x < $m; $x++, $ti++) $ids[] = $idOf($ru['trip'][$ti]);

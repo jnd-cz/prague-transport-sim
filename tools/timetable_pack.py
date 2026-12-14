@@ -64,7 +64,7 @@ COLUMNS = {
         "runs": [("calendar", "uv"), ("runs", "uv"), ("mode", "uv"), ("group", "s"), ("number", "uv"),
                  ("depot", "s"), ("digit", "uv"), ("night", "uv"), ("order", "s"), ("stitches", "uv"),
                  ("evidence", "s"), ("stretches", "uv"), ("stretchTrips", "uv"), ("stretchDepot", "s"),
-                 ("stretchDigit", "uv"), ("trip", "d1")],
+                 ("stretchDepotIn", "s"), ("stretchDigit", "uv"), ("trip", "d1")],
     },
 }
 
@@ -445,7 +445,8 @@ def tram_runs(path, tmodel, layouts=()):
         runs = [{"mode": 0, "group": r["group"], "number": int(r["number"]), "depot": r["depot"] or "",
                  "digit": r["digit"] or 0, "night": int(bool(r["night"])), "order": order,
                  "stitches": len(r["stitched"]), "evidence": r["how"],
-                 "stretches": tuple((len(v["trips"]), v["depot"] or "", v["digit"] or 0) for v in r["vehicles"]),
+                 "stretches": tuple((len(v["trips"]), v["depot"] or "", v["depotIn"] or "", v["digit"] or 0)
+                                    for v in r["vehicles"]),
                  "trips": tuple(t.id for t in r["trips"])} for r in res]
         key = json.dumps(runs, sort_keys=True)
         by_key.setdefault(key, [0, runs])[0] |= 1 << i
@@ -578,7 +579,8 @@ def encode_timetable(tm, net, net_crc, created):
         strings += [t["headsign"], t["block"], t["icons"], _trip_id(t["id"])[4]]
     for ch in tm["runs"]:
         for r in ch["runs"]:
-            strings += [r["group"], r["depot"], r["evidence"], r["order"], *(s[1] for s in r["stretches"])]
+            strings += [r["group"], r["depot"], r["evidence"], r["order"], *(s[1] for s in r["stretches"]),
+                        *(s[2] for s in r["stretches"])]
     sbytes, sx = strings_section(strings)
     spec = COLUMNS[TIMETABLE]
     nb = (days + 7) // 8
@@ -629,7 +631,8 @@ def encode_timetable(tm, net, net_crc, created):
     w.col("stretches", [len(r["stretches"]) for _, r in allruns])
     w.col("stretchTrips", [s[0] for _, r in allruns for s in r["stretches"]])
     w.col("stretchDepot", [s[1] for _, r in allruns for s in r["stretches"]])
-    w.col("stretchDigit", [s[2] for _, r in allruns for s in r["stretches"]])
+    w.col("stretchDepotIn", [s[2] for _, r in allruns for s in r["stretches"]])
+    w.col("stretchDigit", [s[3] for _, r in allruns for s in r["stretches"]])
     w.col("trip", [index(tid, c["days"]) for c, r in allruns for tid in r["trips"]])
     runs = w.done()
     meta = {"kind": "timetable", "version": VERSION, "first": tm["first"].strftime("%Y%m%d"), "days": days,
@@ -748,7 +751,7 @@ def decode_timetable(data, net):
         runs_ = []
         for _ in range(n):
             ns = ru["stretches"][ri]
-            stretches = tuple((ru["stretchTrips"][j], ru["stretchDepot"][j], ru["stretchDigit"][j])
+            stretches = tuple((ru["stretchTrips"][j], ru["stretchDepot"][j], ru["stretchDepotIn"][j], ru["stretchDigit"][j])
                               for j in range(si_, si_ + ns))
             si_ += ns
             m = sum(s[0] for s in stretches)
