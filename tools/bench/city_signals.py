@@ -6,15 +6,20 @@ line whose route the feed has no such trip of takes the trip of that line from t
 
     python -I tools/heavy.py --expect 25m "#1195 city signals" -- python -P -E tools/bench/city_signals.py --json OUT
     python -P -E tools/bench/city_signals.py [--lines 9,17,22,23,37] [--seeds 1] [--time 08:00] [--trams 0] [--in-back M] [--secs 7200]
+                                             [--junctions FILE]
 
 Per run: heads passed, heads the tram stood at and the seconds there, the seconds held by what the autopilot stopped
-for (the line game's `stops` check counts `held.signal` the same way), heads passed at stop (ours, the others'), calls
+for (as the line game's `stops` check counts `held.signal`: from moving off; with the stands at a head just past the stop
+served, before moving off, `heldAll`), heads passed at stop (ours, the others'), calls
 by hand, seconds of two trams one inside another, the stops served. The line game has cars and walkers, the city's
 page none yet.
 
 --in-back M reads the junctions with every check-in contact M m further back along its track (the page is given the
 changed file, nothing is written): what the waits would be with the contact that far before the stop's sign, where
 the build puts it at the sign (#1195's question).
+
+--junctions FILE gives the page that file for data/city.junctions.json (a local rebuild of tools/junctions.py with a
+changed rule, measured before its data is published; nothing in data/ is written).
 """
 import argparse
 import faulthandler
@@ -77,7 +82,7 @@ def open_run(page, url, day, line, seed, at, trams=True):
     return trip, whole
 
 
-def measure(lines, seeds, at, trams=True, in_back=0.0, opts=None):
+def measure(lines, seeds, at, trams=True, in_back=0.0, opts=None, junctions=None):
     from playwright.sync_api import sync_playwright
     from headless import serve, stop_server
     import gpu
@@ -92,10 +97,11 @@ def measure(lines, seeds, at, trams=True, in_back=0.0, opts=None):
             page.set_default_timeout(1500000)
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            if in_back:
+            if in_back or junctions:
                 def changed(route):
                     r = route.fetch()
-                    route.fulfill(response=r, body=moved_back(r.text(), in_back))
+                    body = Path(junctions).read_text(encoding="utf-8") if junctions else r.text()
+                    route.fulfill(response=r, body=moved_back(body, in_back) if in_back else body)
                 page.route("**/data/city.junctions.json", changed)
             page.goto(url + "/tools/bench/batch.html")
             day = page.evaluate(TRIPS)
@@ -122,10 +128,10 @@ def measure(lines, seeds, at, trams=True, in_back=0.0, opts=None):
 def row(r):
     if "error" in r:
         return f"line {r['line']}: {r['error']}"
-    h = r["held"]
+    h, ha = r["held"], r.get("heldAll", {})
     return (f"line {r['gameLine']} seed {r['seed']} ({r['from']} > {r['to']}{'' if r['whole'] else ', not the whole route'}): {r['km']} km in {r['minutes']} min"
             f"{'' if r['done'] else ' NOT DONE at ' + str(r['atS']) + ' m (' + str(r['pilotWhy']) + ')'}; heads {r['signals']}, stood at {r['metStop']} for {r['waitSum']} s"
-            f" (longest {max(r['waits'], default=0)}; at a shared section's entry {r.get('atSection', 0)} s); held signal {h.get('signal', 0)} s, tram {h.get('tram', 0)} s, none {h.get('none', 0)} s;"
+            f" (longest {max(r['waits'], default=0)}; at a shared section's entry {r.get('atSection', 0)} s); held signal {h.get('signal', 0)} s (with the stands before moving off {ha.get('signal', 0)} s), tram {h.get('tram', 0)} s, none {h.get('none', 0)} s;"
             f" passed at stop: ours {r['passedAtStop']}, others {r['othersAtStop']}; by hand {r['byHand']}; overlaps {r['overlaps']} s, conflicting groups open {r['conflictsOpen']} s;"
             f" stops {r['stops']['served']}/{r['stops']['done']} (needed {r['stops']['needed']}), late mean {r['devMean']} s, max {r['devMax']} s;"
             f" near trams up to {r['nearMax']}, the latest {r['lateMax']} s ({r['latest']}), their longest stands at a head {r['otherWaits'][:3]};"
@@ -141,10 +147,11 @@ def main(argv=None):
     ap.add_argument("--trams", default="1")
     ap.add_argument("--in-back", type=float, default=0.0, help="m every check-in contact is read further back")
     ap.add_argument("--secs", type=float, default=7200.0, help="s of the game's time a run may take (a run not done by then says so)")
+    ap.add_argument("--junctions", help="a file the page reads for data/city.junctions.json (a local rebuild)")
     ap.add_argument("--json")
     a = ap.parse_args(argv)
     hh, mm = a.time.split(":")
-    out = measure([x for x in a.lines.split(",") if x], [int(x) for x in a.seeds.split(",")], int(hh) * 3600 + int(mm) * 60, a.trams != "0", a.in_back, {"secs": a.secs})
+    out = measure([x for x in a.lines.split(",") if x], [int(x) for x in a.seeds.split(",")], int(hh) * 3600 + int(mm) * 60, a.trams != "0", a.in_back, {"secs": a.secs}, a.junctions)
     for e in out.get("errors", []):
         print("page error:", e)
     if a.json:
