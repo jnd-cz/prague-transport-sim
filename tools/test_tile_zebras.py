@@ -59,6 +59,32 @@ class Bars(unittest.TestCase):
         self.assertEqual(sorted(out), [(0, 0), (1, 0)])
         self.assertEqual(sum(len(q) for q in out.values()), counts["drawn"])
 
+    def test_a_cut_of_some_tiles_is_a_cut_of_every_tile_cut_to_them(self):
+        ways = [[(490.3, 100.0), (509.7, 100.0)], [(1200.0, 100.0), (1210.0, 100.0)]]
+        full, _ = tz.cut(ways, far, flat, T, E0, N0)
+        part, _ = tz.cut(ways, far, flat, T, E0, N0, only={(1, 0), (2, 0)})
+        self.assertEqual(sorted(part), [(1, 0), (2, 0)])
+        for k in part:
+            self.assertTrue(np.array_equal(part[k], full[k]))
+
+    def test_a_tiles_key_is_its_bars_and_the_ground_they_stand_on(self):
+        index = {"graph": "g1", "tiles": [{"e": e, "n": 0, "ground": {"digest": f"g{e}"}} for e in (0, 1, 2)]}
+
+        def keys(ways, index=index):
+            C, _, tl, _ = tz.placed(ways, far, T, E0, N0)
+            return tz.keyed(C, tl, index, T, E0, N0)
+        ways = [[(490.3, 100.0), (509.7, 100.0)], [(1200.0, 100.0), (1210.0, 100.0)]]
+        a = keys(ways)
+        self.assertEqual(sorted(a), [(0, 0), (1, 0), (2, 0)])
+        b = keys([ways[0], [(1200.0, 101.0), (1210.0, 101.0)]])
+        self.assertEqual([k for k in a if a[k] != b[k]], [(2, 0)])
+        g = {**index, "tiles": index["tiles"][:1] + [{"e": 1, "n": 0, "ground": {"digest": "new"}}] + index["tiles"][2:]}
+        self.assertEqual([k for k in a if a[k] != keys(ways, g)[k]], [(1, 0)])
+        # (a bar whose middle lies in tile 0 and a corner on tile 1's ground: tile 0 reads tile 1's ground too)
+        C = np.array([[[499.8, 0.0], [500.2, 0.0], [500.2, 3.0], [499.8, 3.0]]])
+        x, y = tz.keyed(C, np.array([[0, 0]]), index, T, E0, N0), tz.keyed(C, np.array([[0, 0]]), g, T, E0, N0)
+        self.assertNotEqual(x[(0, 0)], y[(0, 0)])
+
 
 class Made(unittest.TestCase):
     def test_a_signalled_node_with_no_way_gets_a_crossing_across_the_nearest_car_road(self):
@@ -80,8 +106,9 @@ class File(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, "data", "tiles"))
             index = {"tile": T, "origin": [E0, N0], "graph": "g1",
-                     "tiles": [{"name": "e0_n0", "e": 0, "n": 0, "box": [0, 0, 500, 500], "ground": {"bytes": 9, "digest": "x"}}]}
-            tile_file.put("e1_n0", "zebras", b"old", root)
+                     "tiles": [{"name": "e0_n0", "e": 0, "n": 0, "box": [0, 0, 500, 500], "ground": {"bytes": 9, "digest": "x"}},
+                               {"name": "e1_n0", "e": 1, "n": 0, "box": [500, 0, 1000, 500], "ground": {"bytes": 9, "digest": "y"}}]}
+            tile_file.put("e1_n0", "zebras", b"old", root)   # (an earlier build's bars on a tile that has none now)
             tz.write(out, "g1", index, root)
             with open(os.path.join(root, "data", "tiles.json"), encoding="utf-8") as f:
                 idx = json.load(f)

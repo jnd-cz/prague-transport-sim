@@ -622,6 +622,16 @@ fixed minute (the line's middle stop, the trip nearest 8:00, dry, seed 1; the Re
 the browser has `EXT_disjoint_timer_query_webgl2`; it starts 10 s before the departure, not a shift's 40 s, and the
 minute is measured from the departure on, all driving. The Reference test is line 17 from Palackého náměstí (by name, not the middle stop) with
 the detailed model. `tools/test_perf.py --runs N` runs it N times here.
+The city's page (#1225 step 1b) logs its rides' driving frames the same way, and its menu's Performance test is the
+city's reference run (`src/perfTest.js` CityPerfTest): line 17's trip of the game's timetable's first day calling at
+Palackého náměstí nearest 8:00, begun there 20 s before it leaves, the autopilot driving with the detailed model and
+the timetable's trams, seed 1, the tiles streaming in round it; the same minute and stretches after it. The trip is the
+data's (a new timetable may pick another; the result names trip and day). `tools/test_city_perf.py` checks it;
+`--runs N` (headed, vsync off; `--cpu 4`, `--json`) runs it N times here and prints the spread, through `tools/heavy.py`.
+The player sends a report of the shift or ride so far from the game (#1225; `src/perfReport.js`, both pages): the pause
+panel's Performance report and the menu's Graphics tab (once 10 s are logged), a shift's results card and a city run's
+end screen (once 30 s are). The dialog shows the numbers that go and takes a note; Send posts a note of kind `perf`
+with `report: true`: `feedback.py` lists it as a report where the player wrote something, and `--perf` as a row.
 
 ### Where a frame's time goes
 
@@ -632,10 +642,81 @@ come from it; `tools/feedback.py --perf` shows each):
   `cpuDraw`), in a shift's summary and a test's result: its scripts from the frame's start to its end. An interval
   near it is the processor's and no smaller picture shortens it. The reference stretch here (Arc A770, 1280 x
   720, 2026-11-27): 6.2 ms in Chromium (steps 0.8, draws' calls 4.4), 10.6 ms in Playwright's Firefox (1.4, 7.2).
-- **The frame's named parts** (`parts`, #1225; the line game's frame so far, the city's page after #1202): the
+- **The frame's named parts** (`parts`, #1225; the line game's frame and the city's page's): the
   same time cut by what the frame loop did (the game's steps, the traffic's, the tiles' tick, the scene's matrices,
   the draw, the mirror …), each part's mean a frame, its 90th percentile and its longest, and `other`, what no
-  part holds. `feedback.py --perf` prints them under a run's row; `src/main.js` names the parts.
+  part holds. `feedback.py --perf` prints them under a run's row; `src/main.js` names the line game's parts,
+  `src/cityDrive.js` and `src/cityMain.js` the city's (`ride`, the steps' own work round `game`, `trams` and
+  `junctions`; `pose`, `trams pose`, `camera`, `cab`, `desk`, `sound`, `tiles`, `objects`, `matrices`, `draw`,
+  `mirror`), which `tools/cityframe.py`'s bench reads.
+- **The hitches** (`hitches`, #1225 step 2): a frame interval of 50 ms or more, or of 3 medians (at 60 Hz three
+  display intervals count). Each keeps a record of the frame it followed: when (`t`, ms into the log), the
+  interval, that frame's own time and its parts of 0.5 ms or more, the game time it stepped, the route position, the
+  place and its tile, what the renderer made in it (`made`: programs, geometries and textures, its counts before and
+  after), and the events from its start to the interval's end. The events are the ground tiles' and far tiles' meshes
+  and a tile's objects made (`src/perf.js` FrameParts.event, by time: work between two frames, a fetch's answer, lands
+  in its interval). The summary keeps the 50 latest and the 20 longest, with the count, the longest and the time
+  over the median in all. `feedback.py --perf` prints the three longest under a run's row. F8 shows the last
+  minute's frames as a strip (`src/perfStrip.js`), hitches in red. On the city's test here (headless, 8 s) the
+  longest was 66.7 ms: 59.5 ms of its frame's own, 31 ms of that the timetable's trams' step, 7 geometries and
+  5 textures made.
+- **Outside the page's scripts** (#1225 step 3; `src/perf.js` Outside): `outsideMs` and `outsideP90`, each frame's
+  interval less the frame before it's own time (the compositor, the GPU, the display's wait, garbage collection, other
+  tasks); the browser's own records where it keeps them (Chromium; elsewhere left out): `longTasks` (tasks of 50 ms or
+  more) and `longFrames` (long animation frames: their time, blocking, rendering and the scripts that took the most,
+  by what called them: our frame's callback, a fetch's answer, a worker's message); `tileFetch`, each tile's ground or
+  objects file by resource timing (count, from the cache, MB over the wire, its time's mean, p90 and longest); and
+  `gc`, the heap's drops of 1 MB or more between two frames. A hitch's record adds its `outside`, a `gc` drop in it,
+  and the long task and long frame over its interval. Chromium rounds `performance.memory` and keeps it still (a probe
+  here: 10 MB in every one of 120 frames) unless started with `--enable-precise-memory-info`. So `gc` is null on a
+  player's machine and counted in the tests that start Chromium so (`tools/test_city_perf.py`).
+- **The tiles' way** (`tiles`, #1225 step 4): each ground tile's, timed as it is made (`src/groundFile.js` onWay):
+  `fetch` (asked to its files in hand, its own and its neighbours', fetched or kept), `worker` (the worker's own
+  decoding), `queue` (back from the worker less that: waiting for a free worker and the message), `wait` (in the
+  `ready` queue for its frame: one tile a frame), `make` (its meshes made) and `total`; each tile's objects' (`fetch`,
+  `models` the furniture's first, `make`, `total`; `src/tileObjects.js`); each phase's mean, p90 and longest, the five
+  slowest ground tiles whole, `start` (those made before the log's first frame: the start's window), and the queue's
+  depth each counted frame (`jobs` on their way, `ready` to be made, `objects` on their way: mean and most). A shift's
+  or a ride's log begins before its start's window loads, so its tiles are in it; a test's minute begins at the
+  departure.
+- **The processor score** (`cpuScore`, #1225 step 5; `src/perf.js` cpuScore): rounds of a fixed piece of arithmetic
+  counted in 20 ms, higher on a faster processor, in every summary as it is made (a note's, the report's, a test's after
+  its minute) and in a test's at its departure (`cpuScoreBefore`); the benches `tools/frametime.py` and
+  `tools/cityframe.py` take one before their frames and one after. Two results of one machine are compared with their
+  scores: a run whose score moved ran on a machine in another state (power, heat, other work). Here (Arc A770 machine,
+  headless Chromium): 7,673 to 8,068 in three in a row, 1,390 to 1,665 with Chromium slowing the page's processor 4
+  times (4.8 times less); the line test's 8,442 at its departure and 8,312 after its minute.
+- **The GPU's time per pass** (`gpu`, #1225 step 6; `src/perf.js` GpuPasses, one a page): where the browser has a
+  timer (`EXT_disjoint_timer_query_webgl2`: Chromium, not Firefox), a query round each pass of every driving frame,
+  `main` (the world), `landmarks` (the sky and the landmarks past the far plane, the line game's) and `mirror` (the
+  frames it draws a new picture in), and `draw`, a frame's passes but the mirror's (a test's `gpuMs` is its median,
+  as the test's own timer measured before). Each answer goes into the log of the frame it was asked in. Without a
+  timer the frame's draw is waited for (a pixel read back) once a second outside a test (`gpu.wait`), its frame and the
+  next one not counted. The benches keep their own timer and pause the page's passes (one query runs at a time).
+  `compiles`: the programs linked and the time in the calls that compile, link and wait for the link's end (three.js
+  reads the status at a program's first use), in the log and since the page opened; a hitch's record names its
+  frame's `compile` ms. The logging's own cost a frame (16 parts, the log, three passes on the page's context; #1225's
+  limit 0.2 ms): 0.017 ms here, 0.14 ms with Chromium slowing the page's processor 4 times (`tools/test_perf.py`).
+  The line test's minute here: main 3.8 ms, mirror 3.4 (in the frames it draws), landmarks 0.24; 137 programs linked
+  on the page in 38 ms of calls, the city's 72 in 11 ms.
+- **A recording** (`trace`, #1225 step 7; `src/perf.js` Trace): the pause panel's and the menu's Record 30 s
+  (`src/perfReport.js`, both pages, while a ride or shift is under way) goes back to the ride, records 30 s of
+  driving frames whole and opens the report's dialog with it: a row a frame (its time, interval, own time, route
+  position, game time stepped and each named part, a column each), the events between the frames and the log's
+  hitches within it; at most 6,000 rows, so a note stays under its 2 MB. Nothing goes without the player's Send.
+  `tools/feedback.py --trace ID` prints a note's: the intervals, each part's mean and longest, and the ten slowest
+  frames, each an interval with the frame before it and the events between, ranked by the longer of the two (Chromium's
+  frame times may hold a frame longer than the interval after it: in the city's test a frame of 23.9 ms, 15.8 of it
+  the timetable's trams' step, before an interval of 16.8). With `?trace` in the address each named part is
+  a user-timing measure and each event a mark, which a browser's performance recording (DevTools) shows on its
+  timeline.
+- **What the logging costs** (#1225; limit 0.2 ms a frame): `?gfx=nolog` turns the log off (no frame counted, no
+  parts, GPU passes, browser records or compiles watched). `tools/frametime.py --page-timer --cpu N` runs the line
+  game's bench with the page's own passes and log, timing the page's frame callbacks itself (`ownMean`), with and
+  without. Here (line 17, the detailed model, 1,200 frames, four rounds, the order turned each round, 2026-12-13): the
+  own time with the log less without 0.003, 0.094 and 0.053 ms at full speed (the first round, the browser's first
+  run, 0.43); slowed 4 times the runs spread by 2 ms and hide it. The code's own cost timed in the page
+  (`tools/test_perf.py`): 0.017 ms a frame, 0.12 to 0.14 slowed 4 times.
 - **A draw waited for** (`drawWaitMs`, a test's 3 s after its minute): each frame reads a pixel back, which
   returns once the GPU has drawn the frame; the time from the draw's first call to that. It holds the draws'
   calls, so it is the upper bound of the GPU's time, and follows it: in Chromium here the timer's 2.2, 5.5 and

@@ -49,6 +49,9 @@
 // skipped (src/skipWait.js): the clock FAST times its pace under the autopilot, to SKIP_TO s before it. Inspect mode (the
 // line game's dev tool, src/inspect.js; I or `?inspect`, #1266): its steps, its camera, the autopilot on a run. A frame
 // between two steps draws our tram, the camera and the timetable's trams between them (drawnS, as src/main.js, #1267).
+// How it runs on the player's machine (#1225 step 1b, as the line game's, src/perf.js): a ride's driving frames go into
+// the frame-time log with their named parts, a note carries the log, the machine and the load times, and the menu's
+// performance test drives the city's reference run (src/perfTest.js CityPerfTest); the menu's FPS overlay too.
 //
 // `&route=` puts the tram on a timetable's route instead (#1017): `route=L22V5` a shape of data/city.routes.json, or
 // `route=22&dir=1` a line's name and its direction (0 or 1; `dir` then reads as the timetable's), the shape most trips
@@ -94,11 +97,16 @@ import { RideGuide } from './rideGuide.js';
 import { actionOf } from './keys.js';
 import { createCityOverlay } from './cityOverlay.js';
 import { t } from './i18n.js';
-import { Reporter, canvasShot, place } from './report.js';
+import { Reporter, canvasShot, place, addFacts } from './report.js';
 import { RunEnd } from './runEnd.js';
 import { Autopilot } from './autopilot.js';
 import { Inspect } from './inspect.js';
 import { SkipButton, waitFor, goesOn, mmss, FAST, BUDGET } from './skipWait.js';
+import { PerfLog, machine, frameParts as P, GpuPasses } from './perf.js';
+import { CityPerfTest, PerfOverlay, offerPerf } from './perfTest.js';
+import { PerfReport } from './perfReport.js';
+import { PerfStrip } from './perfStrip.js';
+import { GFX, setting } from './gfx.js';
 
 const STEP = 1 / 60;  // s: the simulation's step
 const FIRST = 250;    // m round the tram held before the page opens (tiles of 500 m: four at most)
@@ -159,18 +167,20 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     },
   });
   window.inspect = page.inspect; // (the console and tools/test_city_inspect.py, as on the line game's page)
+  // (the ride paused while a note or a report is written: with no argument, returning whether it was)
+  const pause = (on) => {
+    const g = cur?.game;
+    if (!g) return false;
+    if (on !== undefined) { g.paused = on; return on; }
+    const was = g.paused;
+    g.paused = true;
+    return was;
+  };
   // ✉ Feedback (F9, #138, #350; on this page #1261): the ride's state as the ride gives it (`facts`), the camera and a
   // picture of the frame
   page.reporter = new Reporter({
     shot: () => canvasShot(renderer.domElement, () => { draw(); renderer.render(scene, camera); }),
-    pause: (on) => {
-      const g = cur?.game;
-      if (!g) return false;
-      if (on !== undefined) { g.paused = on; return on; }
-      const was = g.paused;
-      g.paused = true;
-      return was;
-    },
+    pause,
     state: () => {
       const d = new THREE.Vector3(), c = camera.position, r = (v, k = 1) => Math.round(v * k) / k;
       camera.getWorldDirection(d);
@@ -222,11 +232,48 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     if (v.licence?.credit && !$('attrib').textContent.includes(v.licence.credit)) $('attrib').textContent += ` ${v.licence.credit}`;
     return v;
   };
+  // How the page runs (#1225 step 1b): the frame-time log of the rides' driving frames, the facts every note carries, the
+  // menu's FPS overlay (src/perfTest.js PerfOverlay)
+  const perfLog = new PerfLog();
+  window.perfLog = perfLog;
+  tiles.onFail = () => perfLog.tileFailed(); // (a ground tile that failed to decode, asked again later: #711)
+  // (a hitch's record, #1225 step 2: the renderer's counts, the tram's place and tile, the tiles and objects made)
+  perfLog.watch(renderer, () => { if (!cur) return null; const [x, y] = cur.ride.at(cur.ride.s); return { x, y, tile: tiles.keyAt(x, y) }; },
+    (d) => { d[0] = tiles.busy.size; d[1] = tiles.ready.length; d[2] = objects?.busy.size ?? 0; });
+  // (each tile's way, timed: step 4)
+  tiles.onWay = (w) => perfLog.tileWay('ground', w);
+  if (objects) objects.onWay = (w) => perfLog.tileWay('objects', w);
+  tiles.onMade = (kind, key, ms) => P.event(kind, key, ms);
+  if (objects) objects.onMade = (key, ms, n) => P.event('objects', key, ms, n);
+  const perfStrip = new PerfStrip(); // (the last minute's frames on the F8 overlay)
+  addFacts(() => ({ machine: machine(renderer), load: window.loadTimes || null, perf: perfLog.summary() }));
+  const perfOverlay = new PerfOverlay(renderer, renderer.domElement, () => setting('scale'));
+  // the player's report of how the ride runs (src/perfReport.js): the pause panel's and the menu's button, a run's end
+  const perfReport = new PerfReport({ log: () => perfLog, renderer, line: () => 'city', pause, live: () => !!cur && !cur.backdrop && !cur.game.ended });
   const S = { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, objects, files, audio, lamps, view, box, hud, page, controls,
     touch, pad, cabFrame, mirror, ours, ends, first: true, days: new Map(), draws: 0, set: (R) => { cur = R; controls.reset(); },
     toMenu: () => toMenu(), keep: () => keep(), rides: 0,
     skipBtn, again: () => begin(cur.url), canAgain: () => !!cur && !cur.backdrop, // (Drive again: the ride from its own start)
-    back: (rec) => begin(rec.url, { resume: { ...rec, same: true } }) }; // (back to a stop: a kept state of this ride)
+    back: (rec) => begin(rec.url, { resume: { ...rec, same: true } }), // (back to a stop: a kept state of this ride)
+    // (the day's timetable by its date, '' the game's first day: read once a page)
+    day: (k = '') => {
+      if (!S.days.has(k)) S.days.set(k, readDay(load, graph, k || null).catch((e) => { S.days.delete(k); throw e; }));
+      return S.days.get(k);
+    },
+    perfLog, perfOverlay, perfReport, perfStrip, perfTest: null, rescale: null,
+    gpu: new GpuPasses(renderer.getContext()) }; // (the GPU's time per pass, src/perf.js, #1225 step 6)
+  window.gpuPasses = S.gpu; // (rescale: a change of the drawing's size at the next frame's start)
+  // the menu's performance test (src/perfTest.js CityPerfTest): the city's reference run
+  S.perfTest = new CityPerfTest({ data: { line: 'city' }, params: null, renderer, canvas: renderer.domElement, perfLog, hud,
+    get game() { return cur?.game ?? null; }, get tram() { return cur?.tram ?? null; }, set rescale(f) { S.rescale = f; },
+    applyScale: () => renderer.setPixelRatio(Math.min(devicePixelRatio, GFX.maxPixelRatio) * GFX.scale),
+    resize: () => dispatchEvent(new Event('resize')),
+    begin: (url) => begin(url),
+    day: () => { if (!S.days.has('')) { window.menu.back(); load.wait(t('load.tram')); } return S.day(''); },
+    autopilot: () => { cur.api.pilot = new Autopilot(); },
+    failed: (why) => { load.wait(null); menu.open(why); },
+    back: () => toMenu() });
+  window.perfTest = S.perfTest; // (tools/test_city_perf.py)
   let menu = null;
   // A ride begun: the one before stopped, the next made from its address part (`?line=city&from=…`, src/freeMenu.js
   // rideUrl; `&trip=…&day=…`, src/cityRun.js runUrl) and the page's switches, while the loading screen says so; the
@@ -274,7 +321,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     history.replaceState(null, '', `${location.pathname}?${switches()}`);
   };
   $('btnToMenu').addEventListener('click', toMenu);
-  menu = initCityMenu({ load, audio, graph, lines, attribution, renderer, start: (url) => begin(url), kept: keptRec, resume });
+  menu = initCityMenu({ load, audio, graph, lines, attribution, renderer, start: (url) => begin(url), kept: keptRec, resume, perfTest: () => S.perfTest.start() });
   // (for the page's tests and the console: the ride now, a ride begun as the menu begins one, the draws so far)
   window.cityPage = { get ride() { return cur; }, begin, resume, kept: keptRec, keep, menu, get draws() { return S.draws; } };
   // the ride the address asks for, else the menu over the place the last ride left (its tiles likely still in the
@@ -318,9 +365,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const wantTrams = q0.get('trams') !== '0';
   if (tripId || wantTrams) {
     // (a day read once a page: the next ride on it starts sooner)
-    const k = q0.get('day') || '';
-    if (!S.days.has(k)) S.days.set(k, readDay(load, graph, q0.get('day')).catch((e) => { S.days.delete(k); throw e; }));
-    try { dayCtx = await S.days.get(k); } catch (e) { console.warn('free ride: the day\'s timetable not read', e); }
+    try { dayCtx = await S.day(q0.get('day') || ''); } catch (e) { console.warn('free ride: the day\'s timetable not read', e); }
   }
   if (tripId) {
     try {
@@ -673,8 +718,12 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     const L = ride.line, tr = run && L ? tripAt(L.rec, ride.s - L.s0) : null, at = game.ended?.stop ?? game.stops[game.nextStop]?.name ?? '';
     const title = kind === 'derailed' ? t('res.derailedRide') : kind === 'left' ? t('res.leftRoute', { stop: at }) : t('res.runEnd');
     const sub = [kind !== 'left' ? at : null, clockOf(game.clock).slice(0, 5), kind === 'end' && run?.endAt ? t('run.stubEnd', { at: run.endAt }) : null];
+    // (the offer of a performance report of the ride, as a shift's end offers it, src/perfTest.js offerPerf, #1225)
+    const extra = document.createElement('div');
+    extra.className = 'sub';
+    offerPerf(extra, S.perfLog, 'city', S.perfReport);
     E.show({ kind, line: tr?.line ?? line?.route ?? null, title, sub: sub.filter(Boolean).join(' · '), score: run ? game.score : null,
-      log: game.log, penalties: game.penalties, buttons });
+      log: game.log, penalties: game.penalties, buttons, extra });
   };
   // The ride as the page keeps it (driveCity `keep`, #1261): where it stands, the clock, and what begins it again there.
   // A run (on its route still, not ended): its address part, its place along its route (`rel`) and its state, and for a
@@ -723,11 +772,13 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     // (the autopilot drives a run: src/autopilot.js on the ride's game, as src/run.js steps it on a line's; off the
     // run's route it lets go)
     if (page.pilot && !game.onRun) { page.pilot = null; game.autopilot = false; controls.takeOver(); }
-    stepJunctions(h);
+    P.begin('junctions'); stepJunctions(h); P.end();
+    P.begin('game');
     if (page.pilot && !game.paused && !game.finished) page.pilot.step(game, h);
     // (our requests of the switches reach to the tram ahead, or to where we wait for one on another track)
     if (trams) ride.lead = Math.min(trams.roomAhead(ride.route, ride.s, tram.v) ?? Infinity, trams.yieldAhead(ride.s) ?? Infinity);
     game.update(h, page.pilot ? page.pilot.input : controls.input);
+    P.end();
     // (the current as the line game counts it: the drive, the switch button or the heating, src/rideGame.js contactCurrent)
     if (api.contacts && !radio && w && p0 < w.contact && ride.s - PANTO_FROM_FRONT >= w.contact) { const c = game.contactCurrent(); worked.push({ s: w.s, current: c }); work(w, c); }
     remade();
@@ -738,7 +789,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     else if (ev === 'lost') game.msg(t('guide.lost', { to: esc(guide.name) }), 'bad', 6);
     if (ev && game.sync()) track();
     time += h;
-    if (trams) { const q = ride.at(ride.s); trams.step(time, q[0], q[1]); }
+    if (trams) { const q = ride.at(ride.s); P.begin('trams'); trams.step(time, q[0], q[1]); P.end(); }
     if (run?.endAt && !stubSaid && ride.following && ride.line.s1 - ride.s < 800) { stubSaid = true; game.msg(t('run.stubEnd', { at: esc(run.endAt) }), 'warn', 12); }
     if (game.log.length !== logged) { logged = game.log.length; S.keep(); } // (the ride kept as the tram leaves each stop)
     ending();
@@ -780,6 +831,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   touch.sync();
 
   const [x0, y0] = ride.at(ride.s);
+  // (the frame-time log from here: what the ride drives, for the summary a note carries, #1225; the tiles of its start
+  // counted with their ways, step 4)
+  S.perfLog.reset({ line: 'city', model: model.userData.vehicle ?? null, run: tripId ?? null, route: line ? line.shape : null, from: platform?.id ?? null,
+    trams: !!trams, controls: mode });
   // (a ride after the first: the ground round its start streamed in while the loading screen counts it, as Start's in
   // the line game, src/main.js)
   await tiles.settle([[x0, y0]], FIRST, S.first ? null : (done, total) => load.wait(t('load.ground'), done / total), scene.fog.far);
@@ -852,6 +907,14 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const frame = (now) => {
     if (!live) return; // (the ride stopped: the next one's frames go on)
     requestAnimationFrame(frame);
+    // (the page's own time in this frame, of it the steps and the draws, and its named parts: src/perf.js, #1225)
+    const began = performance.now();
+    let simMs = 0, drawMs = 0, simmed = 0, logged = null;
+    P.drop();
+    if (S.rescale) { const turn = S.rescale; S.rescale = null; turn(); } // (the performance test's size, before the draw)
+    if (S.perfOverlay.on) S.perfOverlay.update(now);
+    S.perfReport.sync(); // (its buttons once the log holds enough)
+    S.perfStrip.update(now, overlay.on, S.perfLog);
     const dt = Math.min(0.1, (now - then) / 1000);
     then = now;
     // (the menu over the ride: the desk, the cab's frame, the mirror and the touch buttons hidden, the world behind)
@@ -877,6 +940,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       // (a wait skipped: FAST frames' worth of steps, within BUDGET ms; what is left over is let go, the pace then lower)
       const t0 = performance.now(), c0 = clock;
       owed += dt * (fast ? FAST : 1);
+      P.begin('ride'); // (the steps' own work round the game's, the trams' and the junctions')
       while (owed >= STEP) {
         sWas = ride.s; madeWas = ride.made;
         stepOnce(STEP); owed -= STEP; clock += STEP;
@@ -884,6 +948,8 @@ async function rideCity(S, q, resume = null, backdrop = false) {
         if (!goesOn(game, fast.n)) { unskip(game.onRun && !game.ended && !game.derailed ? 'done' : null); owed = Math.min(owed, STEP); }
         else if (performance.now() - t0 > BUDGET) { owed = 0; break; }
       }
+      P.end();
+      simMs = performance.now() - t0; simmed = clock - c0;
       if (fast) { fast.sim += clock - c0; fast.real += dt; if (fast.real > 1) { fast.pace = fast.sim / fast.real; fast.sim = fast.real = 0; } }
       if (clock - keptAt >= SAVE_EVERY) { keptAt = clock; S.keep(); } // (the ride kept every SAVE_EVERY s of it, #1261)
     }
@@ -894,40 +960,70 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     controls.leverClicks();
     remade();
     const ds = drawnS();
-    pose(ds);
+    P.begin('pose'); pose(ds); P.end();
     model.visible = view.chase || insp; // (the cab view draws its frame, not the car round the eye)
-    trams?.pose(between());
+    P.begin('trams pose'); trams?.pose(between()); P.end();
     // (the heads' aspects, where a controller runs)
     // (a head of our route shows the way our route takes past it)
     if (junctions) for (const [key, m] of heads) { const o = game.sigs.get(key), sh = junctions.show(o ? o.jn : m.userData.head); m.userData.set(sh.aspect, sh); }
+    P.begin('camera');
     if (insp) page.inspect.update(dt);
     else poseCamera(camera, view, { model, s: ds, tram, route: ride, profile: ride, dt, t: clock });
+    P.end();
     // (the timetable's trams' small parts by their size on screen, the set's nearer end: src/t3simple.js detailSimple, #705)
     if (trams) {
+      P.begin('trams pose');
       const k = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)), c = camera.position;
       for (const n of trams.near.values()) {
         const cars = n.model.userData.cars, a = cars[0].position, b = cars[cars.length - 1].position;
         setConsistDetail(n.model, k / Math.max(1, Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z))));
       }
+      P.end();
     }
     if (view.chase || insp) hud.panel.setLook(0);
     else {
+      P.begin('cab');
       cabFrame.draw(camera, model.userData.cars[0], leadFront(model), game.frontDoorOpenness, mirrorShown() ? $('mirror') : null);
       hud.panel.setLook(view.look, lookMax(camera));
+      P.end();
     }
-    audio.update(tram, game.currentLimit, dt);
+    P.begin('sound'); audio.update(tram, game.currentLimit, dt); P.end();
     hudTimer -= dt;
-    if (hudTimer <= 0 && !menuOn) { hudTimer = 1 / 30; hud.update(game, game.opts); showRoute(); box.textContent = text(); }
+    if (hudTimer <= 0 && !menuOn) { hudTimer = 1 / 30; P.begin('desk'); hud.update(game, game.opts); showRoute(); box.textContent = text(); P.end(); }
     $('pausePanel').classList.toggle('show', game.paused && !menuOn && !S.ends.shown);
-    tiles.tick(now, camera, null, 0, scene.fog.far);
+    P.begin('tiles'); tiles.tick(now, camera, null, 0, scene.fog.far); P.end();
     overlay.update();
     // (behind the menu or a pause the page draws IDLE_MS apart, as the line game's: the GPU rests, #149)
     if ((menuOn || game.paused) && now - lastDraw < IDLE_MS) return;
     lastDraw = now;
     S.draws++;
-    draw();
-    renderer.render(scene, camera);
-    if (mirrorShown() && !insp) mirror.draw(now, !game.paused, poseOurMirror, model);
+    draw(); // (the tiles' objects and the landmarks: src/cityMain.js, their parts named there)
+    // (the scene's matrices updated here, as the render would at its start, to name their time apart: #1225)
+    // (driving frames only, as the line game's: not behind the menu or a pause, inspecting or skipping a wait; the
+    // performance test's stretches after its minute in their own logs or none. Their GPU times so, #1225 step 6)
+    const test = S.perfTest, from = performance.now(), driving = !menuOn && !game.paused && !insp && !fast && !api.paused;
+    S.gpu.frame(driving ? test.log(S.perfLog) : null, !test.test);
+    P.begin('matrices'); scene.updateMatrixWorld(); P.end();
+    scene.matrixWorldAutoUpdate = false;
+    S.gpu.pass('main');
+    P.begin('draw');
+    try { renderer.render(scene, camera); } finally { scene.matrixWorldAutoUpdate = true; }
+    P.end();
+    S.gpu.end();
+    S.gpu.wait(now, from); // (no GPU timer: the draw waited for, once a second)
+    test.drawn(from); // (a performance test's stretch of draws waited for)
+    drawMs = performance.now() - from;
+    if (driving) {
+      const log = test.log(S.perfLog);
+      logged = log?.frame(now, ride.s, renderer.info.render, simmed) ? log : null;
+    }
+    if (mirrorShown() && !insp) {
+      const m0 = performance.now();
+      P.begin('mirror'); S.gpu.pass('mirror'); mirror.draw(now, !game.paused, poseOurMirror, model); S.gpu.end(mirror.drew); P.end();
+      drawMs += performance.now() - m0;
+    }
+    if (test.test) test.step(now);
+    if (logged) logged.spent(performance.now() - began, simMs, drawMs, P);
   };
   // (for the page's test and the console: the ride, its tram, and steps of the simulation without the frames' clock)
   // (`paused`: the frames step nothing, a test steps; the player's pause is game.paused)

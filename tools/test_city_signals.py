@@ -126,11 +126,12 @@ MODULE = """async () => {
   const T = window.ride.trams;
   if (T) {
     const line = (x0, y0, dx, dy, n, k0 = 0) => Array.from({ length: n }, (_, i) => [x0 + dx * (i + k0) * 2, y0 + dy * (i + k0) * 2]);
-    const mk = (id, body, way, more = {}) => ({ id: { line: id, run: 1 }, pts: body, way, held: false, sigRoom: Infinity, ...more });
+    // (each driving at 5 m/s: the timetable's trams wait for one moving only near the stretch, #1272)
+    const mk = (id, body, way, more = {}) => ({ id: { line: id, run: 1 }, pts: body, way, v: 5, held: false, sigRoom: Infinity, ...more });
     // a from the west 20 m before the crossing at (0, 0), b from the south 40 m before it
     const a = mk('a', line(-20, 0, -1, 0, 8), line(-20, 0, 1, 0, 60, 1)), b = mk('b', line(0, -40, 0, -1, 8), line(0, -40, 0, 1, 60, 1));
     // (a is before b in the order: b waits for it, not a for b; nor b for an a that stands, has a head at stop before
-    // the crossing, or is far off with b the nearer; a waits for a b too near to stop)
+    // the crossing, or is far off; a waits for a b too near to stop)
     const far = mk('a', line(-200, 0, -1, 0, 8), line(-200, 0, 1, 0, 150, 1));
     out.way = { first: T._giveWay(a, b), second: T._giveWay(b, a), firstStands: T._giveWay(b, { ...a, held: true }),
       red: T._giveWay(b, { ...a, sigRoom: 10 }), firstFar: T._giveWay(b, far), committed: T._giveWay(a, { ...b, v: 12 }),

@@ -5,7 +5,8 @@
 // (the one leaving next by the device's clock until the player picks; Enter or a double click on it begins it at once)
 // from the start stop picked under it, else the free ride, the line beside Start saying which. The line
 // list's legacy line games load their own page (#1185). The settings as on the line game's page: kept on this device,
-// read by the next ride; the performance test runs a line game's shift, so its button waits there.
+// read by the next ride; the performance test drives the city's reference run (src/perfTest.js CityPerfTest, #1225), the
+// reference test line 17's shift of the line game.
 // The last ride kept on this device heads the Drive tab (#1261): what it was and how long ago, and Continue, which
 // begins it again where it was left (src/cityDrive.js resume). Start over a kept run with points says so once first.
 import { t, getLang, setLang, onLangChange } from './i18n.js';
@@ -28,8 +29,9 @@ const $ = (id) => document.getElementById(id);
 // `load`: the page's loader (src/loading.js); `audio`: the page's TramAudio (the Audio tab's volume); `graph`: the
 // city's TrackGraph; `lines`: data/lines.json's; `attribution`: the city's files' credits; `renderer`: the page's (the
 // drawing's scale); `start(url)`: a ride begun by its address part (src/cityDrive.js begin); `kept()`: the last ride
-// kept, or null; `resume()`: Continue. Returns { vehicles (a promise of the registry's), open(why) }.
-export function initCityMenu({ load, audio, graph, lines = [], attribution = '', renderer, start, kept = () => null, resume = () => {} }) {
+// kept, or null; `resume()`: Continue; `perfTest()`: the performance test begun. Returns { vehicles (a promise of the
+// registry's), open(why) }.
+export function initCityMenu({ load, audio, graph, lines = [], attribution = '', renderer, start, kept = () => null, resume = () => {}, perfTest = null }) {
   const selLine = $('selLine'), what = $('startWhat');
   // the line games, legacy (the user, 2026-12-10, #1185): picking one loads its page
   const legacy = document.createElement('optgroup');
@@ -154,7 +156,11 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
     setSetting('aa', want);
     if (setting('aa') === want) location.reload(); else $('optAA').checked = !$('optAA').checked;
   });
-  $('btnPerfTest').hidden = true;
+  // (the performance test: the city's reference run, its label the city's)
+  $('btnPerfTest').hidden = !perfTest;
+  $('btnPerfTest').dataset.i18n = 'menu.perfCity'; // (a language changed sets it again)
+  $('btnPerfTest').textContent = t('menu.perfCity');
+  if (perfTest) $('btnPerfTest').addEventListener('click', () => { void perfTest(); });
   $('btnPerfRef').addEventListener('click', () => { location.search = `?line=${REF_LINE}&reftest=city${gfxQuery}`; });
   // About: the city's files' credits, and which commit and data a deployed copy is (src/main.js's)
   $('attrib').textContent = attribution;

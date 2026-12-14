@@ -12,7 +12,11 @@ script) is told once how to add the game to the home screen; started from there 
 it asks nothing and counts as full screen; the web manifest and the icons it names are served. A phone whose controls
 were switched off keeps 🎮 in the shift, which brings them back; ⛶ stands apart from 🎮; a note's machine facts say
 whether the controls were on. Paused in a shift (#691), the pause panel has ⛶, which enters full screen and leaves it, its
-buttons on the screen and clear of the on-screen buttons, in portrait and in landscape."""
+buttons on the screen and clear of the on-screen buttons, in portrait and in landscape (640 x 360 too: the panel stands
+between the columns, #1288). On a tablet (768 x 1024, touch) a finger's long drag on the canvas turns the outside view
+for its whole length and a two-finger pinch zooms it, each by real touch events (CDP), the browser taking none of them
+(no pointercancel; the page itself not zoomed): the canvas had the browser's panning and zooming, which took a drag
+over after its first moves (#1288)."""
 import argparse
 import functools
 import http.server
@@ -95,6 +99,32 @@ def paused(page):
       }
       return bad;
     }""")
+
+
+# the canvas's pointer events counted (a drag the browser takes over ends in a pointercancel)
+COUNT = """() => { const c = document.getElementById('gl'), n = window.__ptr = { down: 0, move: 0, up: 0, cancel: 0 };
+  for (const k of ['down', 'move', 'up', 'cancel']) c.addEventListener(`pointer${k}`, () => n[k]++, true); }"""
+CAMERA = "[camera.position.x, camera.position.y, camera.position.z]"
+
+
+def touch_drag(cdp, page, start, end, steps=30):
+    """touch points moved together from `start` to `end` in `steps` by CDP touch events: the camera at each fifth step"""
+    points = lambda ps: [{"x": x, "y": y, "id": i} for i, (x, y) in enumerate(ps)]  # noqa: E731
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": points(start)})
+    at = [page.evaluate(CAMERA)]
+    for k in range(1, steps + 1):
+        f = k / steps
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": points([(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
+                                                                                          for a, b in zip(start, end)])})
+        page.wait_for_timeout(30)
+        if k % 5 == 0:
+            at.append(page.evaluate(CAMERA))
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    page.wait_for_timeout(200)
+    counted = page.evaluate("({ ...window.__ptr })")
+    page.evaluate("Object.assign(window.__ptr, { down: 0, move: 0, up: 0, cancel: 0 })")
+    dist = lambda a, b: round(sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5, 2)  # noqa: E731
+    return {**counted, "first": dist(at[0], at[len(at) // 2]), "last": dist(at[len(at) // 2], at[-1])}
 
 
 def shift(browser, port, line, vp, mobile, before=None, script=None):
@@ -217,7 +247,26 @@ def main():
             page.wait_for_timeout(300)
             r["layout"]["740x360"] = layout(page)
             r["pause"]["740x360"] = paused(page)
+            page.tap("#btnResume")
+            page.set_viewport_size({"width": 640, "height": 360})
+            page.wait_for_timeout(300)
+            r["layout"]["640x360"] = layout(page)
+            r["pause"]["640x360"] = paused(page)
             r["landscapeErrors"] = errors[:3]
+            ctx.close()
+            # a tablet: a finger's long drag and a pinch on the canvas in the outside view, by touch events (#1288)
+            def no_full(page):
+                if page.is_visible("#fsAsk"):
+                    page.tap("#fsAsk button[data-a='0']")
+            ctx, page, errors = shift(browser, port, args.line, (768, 1024), True, no_full)
+            page.tap("#touch button[data-k='v']")
+            page.wait_for_timeout(600)
+            page.evaluate(COUNT)
+            cdp = ctx.new_cdp_session(page)
+            r["tablet"] = {"touchAction": page.evaluate("getComputedStyle(document.getElementById('gl')).touchAction"),
+                           "drag": touch_drag(cdp, page, [(200, 500)], [(560, 560)]),
+                           "pinch": touch_drag(cdp, page, [(330, 500), (430, 500)], [(180, 500), (580, 500)]),
+                           "zoom": page.evaluate("visualViewport.scale"), "errors": errors[:3]}
             ctx.close()
             # the controls switched off in the menu: 🎮 stays in the shift and brings them back; ⛶ apart from it
             def off(page):
@@ -294,6 +343,13 @@ def main():
         fails.append(f"Space and S held, Space let go, S let go: lever {r['stopBrake']} (want [-6, -5, 0])")
     if r["orbit"] < 5:
         fails.append("a drag does not turn the outside view")
+    tb = r["tablet"]
+    d, pi = tb["drag"], tb["pinch"]
+    if d["cancel"] or d["move"] < 30 or d["first"] < 1 or d["last"] < 1:
+        fails.append(f"a finger's drag on a tablet: the browser took it ({d['cancel']} pointercancel, {d['move']} of 30 moves) or the view "
+                     f"stopped turning (m moved in its halves: {d['first']}, {d['last']}): {tb}")
+    if pi["cancel"] or pi["move"] < 60 or pi["first"] + pi["last"] < 1 or tb["zoom"] != 1 or tb["errors"]:
+        fails.append(f"a pinch on a tablet: the browser took it, the page zoomed or the view did not: {tb}")
     if r["phoneErrors"]:
         fails.append(f"page errors: {r['phoneErrors']}")
     if any(r["deskButtons"]):

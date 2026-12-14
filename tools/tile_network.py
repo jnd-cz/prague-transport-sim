@@ -485,7 +485,7 @@ def write(out, graph, builds, index, root=ROOT, only=None):
         entries[name][LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": len(runs)}
         sizes.append(len(blob))
     if only is None:
-        tile_file.prune((LAYER,), keep, root)
+        tile_file.prune((LAYER,), keep, root, list(entries.values()))
     index.setdefault("layers", {})[LAYER] = {"kinds": list(KINDS), "controls": list(CONTROLS), "step": STEP,
                                              "across": ACROSS, "noZ": NO_Z, **builds}
     import sources

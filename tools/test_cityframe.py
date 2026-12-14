@@ -31,9 +31,10 @@ def main():
             fails.append(f"{r['case']}: {r['frames']} frames, errors {r['errors']}")
         if not r["calls"] or not r["triangles"] or r["shown"] > r["meshes"] or r["meshes"] > r["nodes"]:
             fails.append(f"{r['case']}: what a frame draws: {r['calls']} calls, {r['triangles']} triangles, {r['nodes']} / {r['meshes']} / {r['shown']}")
-        # the parts are the frame's own time, split: they add up to it, and the main draw is among them
+        # the parts are the frame's own time, split: they add up to it, and the page's own (src/cityDrive.js, #1225) are among
+        # them: the main draw and the timetable's trams' steps
         total = sum(r["parts"].values())
-        if abs(total - r["ownMean"]) > 0.05 + 0.02 * r["ownMean"] or r["parts"].get("draw main", 0) <= 0:
+        if abs(total - r["ownMean"]) > 0.05 + 0.02 * r["ownMean"] or r["parts"].get("draw", 0) <= 0 or r["parts"].get("trams", 0) <= 0:
             fails.append(f"{r['case']}: the parts add up to {total:.2f} ms of {r['ownMean']} ms: {r['parts']}")
         if r["drawn"] != [1280, 720]:
             fails.append(f"{r['case']}: drawn at {r['drawn']}")

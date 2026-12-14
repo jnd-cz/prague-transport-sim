@@ -93,6 +93,38 @@ class Cut(unittest.TestCase):
         self.assertEqual(self.out[(1, 0)]["trees"], [[700.0, 60.0, 4, 200.0]])
         self.assertEqual(self.out[(0, 0)]["walls"], [{"p": [[10.0, 10.0, 200.0], [20.0, 10.0, 200.0]], "h": 3}])
 
+    def test_a_run_of_some_tiles_writes_theirs_as_a_run_of_every_tile(self):
+        # (#1243: the tiles asked for get the records a run of every tile gives them, and no other tile any; the trees
+        # are planted with the buildings within the margin as roofs, which are not written)
+        ground = lambda xs, ys: np.full(len(np.asarray(xs)), 200.0)  # noqa: E731
+        near = lambda xs, ys: np.abs(np.asarray(ys) - 105.0) < to.PASSAGE_NEAR  # noqa: E731
+        seen = []
+
+        def plant(trees, buildings, keep=None):
+            seen.append((len(trees), len(buildings)))
+            return [[t[0], t[1], t[2], 200.0] for t in trees], {}
+        full, _ = to.cut(self.geo, self.blob, ground, near, lambda x, y: "yes", T, E0, N0, log=lambda *a: None, plant=plant)
+        for only in ({(1, 0)}, {(0, 0)}):
+            part, _ = to.cut(self.geo, self.blob, ground, near, lambda x, y: "yes", T, E0, N0, log=lambda *a: None,
+                             plant=plant, only=only, margin=100.0)
+            self.assertEqual(set(part), only)
+            for layer in to.LAYERS:
+                a, b = full[next(iter(only))].get(layer, []), part[next(iter(only))].get(layer, [])
+                self.assertEqual(len(a), len(b), layer)
+                for x, y in zip(a, b):
+                    if layer == "buildings":
+                        self.assertTrue(np.array_equal(x[0], y[0]) and x[1:] == y[1:])
+                    else:
+                        self.assertEqual(x, y)
+        # (tile 1: its own block, none of tile 0's within 100 m of it (the chapel ends 140 m off), its own tree alone;
+        # tile 0: its four blocks and, as a roof, tile 1's over the edge, its own tree alone)
+        self.assertEqual(seen[1:], [(1, 1), (1, 5)])
+
+    def test_the_tiles_an_objects_box_reaches(self):
+        r = to.reach(self.geo, self.blob, T, E0, N0)
+        self.assertEqual(r[(1, 0)], {(0, 0), (1, 0)})     # (the block over the edge, its middle in tile 1)
+        self.assertEqual(r[(0, 0)], {(0, 0)})
+
     def test_a_solid_that_is_a_stops_shelter_is_left_out(self):
         # (a 4 x 1.9 m shelter along x at (52, 300); a solid 3.6 x 1.8 m and 2.6 m high on it is the shelter; the house
         # 3 m beside it covers none of it; a 12 m tower on the footprint is too tall to be one; a metre-wide record is
@@ -151,7 +183,7 @@ class Cut(unittest.TestCase):
             index = {"tile": T, "origin": [E0, N0], "graph": "g1",
                      "tiles": [{"name": "e0_n0", "e": 0, "n": 0, "box": [0, 0, 500, 500], "ground": {"bytes": 9, "digest": "x"}}]}
             tile_file.put("e1_n0", "walls", b"old", root)
-            sizes = to.write(self.out, "g1", 0.05, index, root)
+            sizes = to.write(self.out, "g1", 0.05, index, root)[0]
             with open(os.path.join(root, "data", "tiles.json"), encoding="utf-8") as f:
                 idx = json.load(f)
             t = {e["name"]: e for e in idx["tiles"]}
