@@ -60,7 +60,7 @@
 //
 // Not yet: a reversal is a jump to the other end of the tram's way (a bidirectional tram's cab, a backing move).
 import { TrackPlace } from './trackPlace.js';
-import { makeT3, placeConsist, setConsistLine } from './models.js';
+import { makeT3, placeConsist, setConsistLine, disposeModel } from './models.js';
 import { joined } from './cityRuns.js';
 import { PASS_NEAR } from './placementAlong.js';
 import { REQUEST } from './freeRide.js';
@@ -98,9 +98,10 @@ const START_ROOM = 5;     // m clear of the one ahead moving off before one stan
 export class CityTrams {
   // `fleet`: src/cityRuns.js Fleet; `graph`: TrackGraph; `z(edge, off)`: the top of rail there; `world`: the scene's
   // group the models go in; `length(cars)`: a tram's of that many cars (m); `junctions`: src/cityJunctions.js
-  // CityJunctions or null (no signals then); `player`: () => { route, s, length } (its front on its route) or null
-  constructor(fleet, graph, z, world, length, { junctions = null, player = null } = {}) {
-    Object.assign(this, { fleet, graph, z, world, length, junctions, player });
+  // CityJunctions or null (no signals then); `player`: () => { route, s, length } (its front on its route) or null;
+  // `dealer`: the ride's src/vehicles.js FleetDealer, ours dealt first, `vehicle` its vehicle's id (the trams' model)
+  constructor(fleet, graph, z, world, length, { junctions = null, player = null, dealer = null, vehicle = null } = {}) {
+    Object.assign(this, { fleet, graph, z, world, length, junctions, player, dealer, vehicle });
     this.near = new Map();   // vehicle -> { place, R, move, model, tau, v, late, why, behind, go, stopFor }
     this.models = new Map(); // vehicle -> its model, kept while it is away
     this.looked = -Infinity;
@@ -596,17 +597,6 @@ export class CityTrams {
   }
 
   _add(v, w, t) {
-    let model = this.models.get(v);
-    if (!model) {
-      const trip = v.trips[0];
-      model = makeT3({ line: v.line, cars: v.cars ?? 1, run: `${v.digit ?? ''}${String(v.run).padStart(2, '0')}`, dest: trip.head || null });
-      model.userData.vehicle = v;
-      // (its matrices made again only once a pose has moved it, pose: a standing tram's stay as they were, #1284. The
-      // world it stands in does not move)
-      const update = model.updateMatrixWorld;
-      model.updateMatrixWorld = function () { if (this.userData.moved !== false) { this.userData.moved = false; update.call(this, true); } };
-      this.models.set(v, model);
-    }
     // (where the timetable has it another tram may stand, held up: it appears behind that one's tail, or not yet where
     // that is more than BACK m back or off its way's start; early on a move's way that goes on from the last one's, on
     // the two joined, #1272)
@@ -640,12 +630,39 @@ export class CityTrams {
       const hit = (ps, qs) => ps.some((p) => qs.some((q) => (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 < FOUL * FOUL));
       if (hit(mine, their) && hit(theirs, ahead)) return;
     }
+    const model = this._model(v);
     this.world.add(model);
     // (its speed as the timetable has it: where it was half a second before)
     const w0 = this.fleet.where(v, t - 0.5), v0 = s === w.s + way.off && w0 && w0.R === w.R && w0.move === w.move ? Math.max(0, (w.s - w0.s) / 0.5) : 0;
     // (`R` the way it drives, `base` the plan's own and `off` its places' shift on R)
     this.near.set(v, { place: new TrackPlace(R, s, len, true), R, base: w.R, off: way.off, move: w.move, model, behind: 0, pts: mine, serve: null, tau: t, v: v0, late: 0, why: null, go: null, stopFor: null });
     this._sign(v, model, w.move);
+  }
+
+  // A tram's model as it comes near, with its fleet numbers (#1285 point 6): dealt by the ride's dealer so that no two
+  // near trams carry one, and given back as it leaves (_drop). The model is kept while it is away, its numbers with it
+  // where they are free again as it comes back; where another has been dealt them meanwhile, it is made anew with
+  // others. (The day has 571 vehicles, 1065 cars, at most 850 cars out at once; the detailed T3's fleet 292 numbers:
+  // none could keep its numbers the day through. From its numbers' hash before, without a dealer, and two near trams
+  // carried one: fb-20261213-184807-bf5882bd)
+  _model(v) {
+    let model = this.models.get(v);
+    if (model && this.dealer && !this.dealer.again(model.userData.dealt?.numbers)) {
+      disposeModel(model);
+      this.models.delete(v);
+      model = null;
+    }
+    if (model) return model;
+    const trip = v.trips[0], cars = v.cars ?? 1, dealt = this.dealer?.deal(cars) ?? null;
+    model = makeT3({ line: v.line, cars, vehicle: this.vehicle, run: `${v.digit ?? ''}${String(v.run).padStart(2, '0')}`, dest: trip.head || null, dealt });
+    model.userData.vehicle = v;
+    model.userData.dealt = dealt;
+    // (its matrices made again only once a pose has moved it, pose: a standing tram's stay as they were, #1284. The
+    // world it stands in does not move)
+    const update = model.updateMatrixWorld;
+    model.updateMatrixWorld = function () { if (this.userData.moved !== false) { this.userData.moved = false; update.call(this, true); } };
+    this.models.set(v, model);
+    return model;
   }
 
   // The way a tram drives move `w.move` on (#1272): the move's own, or, where its front is less than its length, GAP and
@@ -717,6 +734,7 @@ export class CityTrams {
     n.place.unlock();
     this.junctions?.forget(v);
     this.world.remove(n.model);
+    this.dealer?.give(n.model.userData.dealt?.numbers); // (its numbers free for another; it takes them again where they still are)
     this.near.delete(v);
   }
 

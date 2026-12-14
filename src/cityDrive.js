@@ -72,7 +72,8 @@ import { speedFacts, FROG } from './speedRules.js';
 import { checkLimits } from './edgeLimits.js';
 import { makeView, poseCamera, poseMirror, leadFront, lookMax } from './cameras.js';
 import { FreeRide, depotEdges, nearestEdge, pickRoute } from './freeRide.js';
-import { Ways, Fleet } from './cityRuns.js';
+import { Ways, Fleet, carsOf } from './cityRuns.js';
+import { fleetDealer, ourSet } from './vehicleMenu.js';
 import { CityTrams } from './cityTrams.js';
 import { CityJunctions } from './cityJunctions.js';
 import { CityLamps } from './cityLamps.js';
@@ -345,7 +346,6 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, objects, files, audio, lamps, view, box, hud, page, controls,
     touch, pad, cabFrame, mirror } = S;
   const at0 = (q.get('at') || '').split(',').map(Number), at = at0.length >= 2 && at0.every(Number.isFinite) ? at0 : null, dir = +q.get('dir') || 0;
-  const tram = new Tram(1);
   // (the ride's own part of the address, to begin it again: Drive again, the kept ride; its id, the kept ride's)
   const rideUrl = new URLSearchParams([...q].filter(([k]) => RIDE.includes(k))).toString(), id = `${Date.now()}.${++S.rides}`;
   // a timetable's route asked for (`&route=`): its record and its stops' names
@@ -432,6 +432,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     } catch (e) { console.warn('free ride: the routes not read, the start runs from its edge\'s first node on', e); }
     way = way < 0 ? -1 : 1;
   }
+  // our tram's cars (#1285 point 5): on a run its vehicle's, on a route its line's, by the timetable trams' rule (src/cityRuns.js
+  // carsOf); a free ride's one. Before, always one
+  const lineOf = run?.vehicle ? dayCtx.day.trips.find((x) => x[0] === run.vehicle.trips[0])?.[1] ?? line.route : line?.route;
+  const tram = new Tram(line ? carsOf(dayCtx?.truth?.singleCars ?? null, lineOf, !!run?.run?.night) : 1);
   const ride = new FreeRide(graph, tracks, step, { ...start, dir: way }, tram.length, drive, line, names);
   tram.place = ride.place;
   // (the depots' and sidings' track, off the edges the timetable's routes run on: there Tab throws one switch at a
@@ -449,7 +453,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const assist = params.has('assist') ? params.get('assist') !== '0' : $('optAssist').checked;
   // (the switches by radio, the menu's automatic switches: src/rideGame.js _radio; the contacts in the wire then set none)
   const radio = params.has('radio') ? params.get('radio') !== '0' : $('optAutoSwitch').checked;
-  const model = makeT3({ line: line ? line.route : '', cars: 1, vehicle: (await S.ours())?.id ?? null });
+  // (its fleet numbers dealt first by the ride's dealer, the menu's preferred set where it has one, and held the ride
+  // through; the timetable's trams are dealt the rest as they come near, src/cityTrams.js _model, #1285 point 6)
+  const vehicle = (await S.ours())?.id ?? null, dealer = fleetDealer(vehicle, runSeed());
+  const model = makeT3({ line: line ? line.route : '', cars: tram.cars, vehicle, dealt: ourSet(dealer, vehicle, tram.cars) });
   world.add(model);
   // what stands along the route (src/rideLists.js), where the build's placement and the facts are there
   let lists = null;
@@ -546,8 +553,8 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     return Math.min(g && g.state === 'stop' ? g.s - ride.s : Infinity, G?.stopRoom?.() ?? Infinity);
   };
   const gameRef = { game: null };
-  if (wantTrams && dayCtx) try { const pair = new Tram(2).length; trams = timetableTrams(dayCtx, graph, ride, world, (cars) => (cars > 1 ? pair : tram.length), run?.run,
-    { junctions, player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom() }) }); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
+  if (wantTrams && dayCtx) try { const one = new Tram(1).length, pair = new Tram(2).length; trams = timetableTrams(dayCtx, graph, ride, world, (cars) => (cars > 1 ? pair : one), run?.run,
+    { junctions, dealer, vehicle, player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom() }) }); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
 
   // the way to the end stop (`&to`, #1146): the guide, or why there is none
   let guide = null;
