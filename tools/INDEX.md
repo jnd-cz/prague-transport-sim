@@ -18,7 +18,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `board.py` (-I): Who works where, what clashes, what waits: the work in flight from git, GitHub and the heavy-job queue (… · AGENTS.md › Running and checking
 - `boxed.py` (-P -E): A file's list of records read by box (#715 stage C: the city's survey inputs cut once, read per tile).
 - `bridge_poles_review.py` (-P -E): The overhead line's supports on the bridges, for the maintainer's review (#1174): a card a window along each bridge's
-- `bridge_ways.py` (-P -E): The heights of the ways on bridges as the tiles' bridge models carry them (#1145, #13): where a page… · DEVELOPING.md › Review mode
+- `bridge_ways.py` (-P -E): The heights of the ways on bridges as the tiles' bridge models carry them (#1145, #13): where a page draws a · DATA.md › Publishing
 - `budovy3d.py` (-P -E): IPR Budovy 3D (the 3D buildings, LOD2) for the whole city: the layer's every leaf mesh, for the city's landmarks
 - `build_id.py` (-I): One build ID in every file of a line (#702): data/lineN.json's CRC-32 as its last step wrote it, stam… · DEVELOPING.md › The city's steps
 - `build_line.py` (-P -E): Build a compact game data file for one Prague tram line. · DEVELOPING.md › The single steps
@@ -116,6 +116,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `junction_review.py` (-P -E): Which of OSM's road nodes are one junction, on the orthophoto (#16): the cards that calibrate tools/street_graph.py's
 - `junctions.py` (-P -E): The city's signalled junctions as their controllers read them (#33): per controller its signal groups and the
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · DEVELOPING.md › The city's steps
+- `layer_keys.py` (-P -E): A tile's layers keyed by tile (#1243): what a tile's objects read, kept with the layers' files it built, so… · DATA.md › Publishing
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network, writte… · DEVELOPING.md › The single steps
 - `line_structures.py` (-P -E): The route's structures for the game (#480, #276 step 2): where it runs on a bridge, which s… · DEVELOPING.md › The single steps
 - `lint.js` (page): Dev tool: lints for the loaded line. Each check counts one kind of problem over the · DEVELOPING.md › Page checks and tests

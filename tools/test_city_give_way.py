@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The timetable's trams' right of way on the city's page, less tolerant (#1272; src/cityTrams.js `_giveWay`,
+GIVE_NEAR, GIVE_UP): python -P -E tools/test_city_give_way.py (its own server on a free port; needs data/ with the
+city's tiles, data/city.routes.json, data/city.rests.json and data/tram.gtfs.zip).
+
+The rule on two made-up trams whose ways cross 50 m ahead of the one asking (line 37), the other line 30's (before it
+in the order): a moving one is waited for only within GIVE_NEAR m of the crossing, and on a single track met head on
+as before, up to FAR m; a standing one held up itself only
+where it is due first (later on its timetable) and for GIVE_UP s of its standing; one merely standing never; one in the
+way always. Then on the page with the checkout's data, the trams at Spojovací from 7:00 for 40 min: none gives way to a
+standing one longer than GIVE_UP s (and the step between two looks, YIELD_EVERY). With the resting tracks' fronts 15 m
+from their switch (main's data before #1274) line 30's 30/2 and line 31's 31/11 stand there each with its body in the
+other's way, which no right of way undoes; line 37's 37/1 gave way to 30/2 at the merge for 19 min, nothing near it."""
+import argparse
+import faulthandler
+import json
+import os
+import sys
+import threading
+
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
+from test_free_ride import AT  # noqa: E402
+from test_run_end import Quiet  # noqa: E402
+
+NEEDS = ["tiles.json", "city.routes.json", "city.rests.json", "tram.gtfs.zip"]
+
+# _giveWay on made-up bodies: a (37/1) standing at (0, 0), its way along x; b (30/2) its way along x = 50 from y = -D
+CASES = """async () => {
+  const { CityTrams } = await import('/src/cityTrams.js');
+  const give = CityTrams.prototype._giveWay;
+  const line = (f, n) => Array.from({ length: n }, (_, k) => f(k));
+  const a = { id: { line: '37', run: 1 }, way: line((k) => [2 * k, 0], 51), pts: line((k) => [-2.5 * k, 0], 7), v: 0, late: 0, stood: 0, held: false, sigRoom: Infinity };
+  const b = (o) => {
+    const D = o.D;
+    return { id: { line: '30', run: 2 }, way: line((k) => [50, -D + 2 * k], Math.round(D / 2) + 20), pts: line((k) => [50, -D - 2.5 * k], 7),
+      v: o.v ?? 0, late: o.late ?? 0, stood: o.stood ?? 0, held: o.held ?? false, sigRoom: Infinity };
+  };
+  const w = (o, aa = a) => give(aa, b(o));
+  // (a single track from x 20 to 80, the double track 3 m apart either side of it: a eastbound, b westbound D m
+  // beyond its east end)
+  const y = (x, s) => (x < 20 || x > 80 ? s * 1.5 : 0);
+  const single = (D) => give({ ...a, way: line((k) => [2 * k, y(2 * k, -1)], 51), pts: line((k) => [-2.5 * k, -1.5], 7) },
+    { id: { line: '30', run: 2 }, v: 5, late: 0, stood: 0, held: false, sigRoom: Infinity,
+      way: line((k) => [80 + D - 2 * k, y(80 + D - 2 * k, 1)], Math.round(D / 2) + 60), pts: line((k) => [80 + D + 2.5 * k, 1.5], 7) });
+  return {
+    movingNear: w({ D: 30, v: 5 }), movingFar: w({ D: 80, v: 5 }),
+    standingDue: w({ D: 30, late: 100, stood: 5 }), standingDueLong: w({ D: 30, late: 100, stood: 25 }),
+    standingNotDue: w({ D: 30, late: 0, stood: 5 }, { ...a, late: 50 }), merelyStanding: w({ D: 30, held: true, late: 100 }),
+    inTheWay: w({ D: -1, late: 0, stood: 100 }), headOn80: single(80), headOn200: single(200),
+  };
+}"""
+
+# each tram's longest spell of giving way (its hold the right of way's, `yieldTo`) to one standing, and to whom
+YIELDS = """([from, span, step]) => {
+  const A = window.ride, T = A.trams;
+  T.player = () => null;
+  A.paused = true;
+  A.time = from;
+  const spell = new Map(), most = new Map();
+  const name = (u) => (u && u.line ? `${u.line}/${u.run}` : String(u));
+  while (A.time < from + span) {
+    A.step(step);
+    for (const [v, n] of T.near) {
+      const o = n.yieldTo && n.by === n.yieldTo && n.why === 'cross' && n.v < 0.05 ? T.near.get(n.yieldTo) : null;
+      if (!o || o.v > 0.05) { spell.delete(v); continue; }
+      const s = (spell.get(v) || 0) + step;
+      spell.set(v, s);
+      if (s > (most.get(v)?.s || 0)) most.set(v, { tram: name(v), to: name(n.yieldTo), s: +s.toFixed(1) });
+    }
+  }
+  return [...most.values()].sort((a, b) => b.s - a.s);
+}"""
+
+
+def main_test(base):
+    errors, fails = [], []
+
+    def check(ok, what):
+        print(("ok   " if ok else "FAIL ") + what.encode("ascii", "replace").decode())
+        if not ok:
+            fails.append(what)
+
+    with sync_playwright() as p:
+        browser = gpu.launch(p)[0]
+        page = browser.new_page()
+        page.set_default_timeout(600000)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(f"{base}/index.html?line=city&radio=0&at={AT[0]},{AT[1]}")
+        page.wait_for_function("() => window.ride && window.ride.trams")
+        c = page.evaluate(CASES)
+        print(json.dumps(c))
+        yes = lambda k: c[k] is not None  # noqa: E731
+        check(yes("movingNear") and not yes("movingFar"), "a moving one: waited for 30 m from the crossing, not 80 m")
+        check(yes("standingDue") and not yes("standingDueLong"), "a standing one held up, due first: waited for after 5 s of its standing, not after 25 s (GIVE_UP)")
+        check(not yes("standingNotDue") and not yes("merelyStanding"), "a standing one due after it, or merely standing: not waited for")
+        check(yes("inTheWay"), "one in its way: waited for, however long it stands")
+        check(yes("headOn80") and not yes("headOn200"), "on a single track head on: one moving waited for 80 m off, as before (FAR), not 200 m")
+        w = page.evaluate("""async () => {
+          const r = await (await fetch('/data/city.rests.json')).json(), p = r.places.find((x) => x.name === 'Spojovací');
+          const q = window.ride.ride.graph.pointAlong(p.tracks[0].edge, 0, p.tracks[0].front);
+          return { x: q[0], y: q[1] }; }""")
+        page.goto(f"{base}/index.html?line=city&radio=0&at={w['x']:.1f},{w['y']:.1f}")
+        page.wait_for_function("() => window.ride && window.ride.trams")
+        ys = page.evaluate(YIELDS, [7 * 3600, 2400, 0.2])
+        print(json.dumps(ys))
+        check(all(y["s"] <= 21 for y in ys), f"Spojovací, 7:00 for 40 min: the longest a tram gave way to a standing one {ys[:3]} (GIVE_UP 20 s)")
+        browser.close()
+    check(errors == [], f"page errors {errors[:3]}")
+    return fails
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", default=serve.ROOT, help="the checkout to serve (default this one; another: the base's numbers)")
+    args = ap.parse_args()
+    if not all(os.path.exists(os.path.join(args.root, "data", f)) for f in NEEDS):
+        print("skipped: needs " + ", ".join(NEEDS))
+        sys.exit(0)
+    faulthandler.dump_traceback_later(900, exit=True)  # (a test that drives a page has a time limit)
+    server = serve.Server(("127.0.0.1", 0), lambda *a: Quiet(*a, directory=args.root))
+    server.identity, server.rate, server.lan = None, 0, False
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        fails = main_test(f"http://127.0.0.1:{server.server_port}")
+    finally:
+        server.shutdown()
+    print("the right of way:", "OK" if not fails else f"{len(fails)} failed")
+    sys.exit(1 if fails else 0)

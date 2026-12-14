@@ -252,7 +252,7 @@ def write(out, graph, version, index, root=ROOT):
         entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": count}
         sizes.append(len(blob))
         total += count
-    tile_file.prune((LAYER,), keep, root)    # (a tile with no record now: its old file)
+    tile_file.prune((LAYER,), keep, root, index.get("tiles") or [])    # (a tile with no record now: its old file)
     index.setdefault("layers", {})[LAYER] = {"version": version}
     import sources
     index["provenance"] = sources.stamp("tile_features.py", prev=index.get("provenance"), lists={
