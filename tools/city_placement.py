@@ -1820,14 +1820,30 @@ def osm_switches():
     return out
 
 
-def number_switches(switches, net, nodes, log=None):
+def number_switches(switches, net, nodes, log=None, facts=()):
     """Each facing switch's `number`: the `ref` of the OSM switch node at its fork (NUMBER_NEAR, NUMBER_CLEAR), where
-    it has one. Counts."""
+    it has one; else data/truth.json `switchNumbers` (`facts`: the register's rows matched to their forks by place and
+    way in, the fork within switch_lamps_review NEAR m, its way in within TURN degrees). Counts."""
     n = Counter()
+    if facts:
+        import switch_lamps_review as slr
+        from geo import Frame
+        frame = Frame()
+        for rec in switches:
+            x, y = net.at(*rec["at"])
+            hx, hy = net.heading(*rec["at"])
+            if rec.get("dir", 1) < 0:
+                hx, hy = -hx, -hy
+            f = slr.fact_for(facts, frame, (x, y), (hx, hy))
+            if f:
+                rec["number"] = f["number"]
+                n["from the register (data/truth.json switchNumbers)"] += 1
     if not nodes:
         return n
     xy = np.array([(x, y) for x, y, _ in nodes], float)
     for rec in switches:
+        if rec.get("number"):
+            continue
         x, y = net.at(*rec["at"])
         d = np.hypot(xy[:, 0] - x, xy[:, 1] - y)
         i0 = int(np.argmin(d))
@@ -2249,7 +2265,9 @@ def load(root=ROOT):
             # (the maintainer's heads of an approach, #1234)
             "headPlaces": rd("truth.json").get("tramHeadPlaces", {}).get("facts", []),
             # (the maintainer's answers on how a switch's lamp shows its ways, #1252)
-            "switchLamps": rd("truth.json").get("switchLamps", {}).get("places", [])}
+            "switchLamps": rd("truth.json").get("switchLamps", {}).get("places", []),
+            # (the site's register of radio-controlled switches matched to their forks, #1252)
+            "switchNumbers": rd("truth.json").get("switchNumbers", {}).get("places", [])}
 
 
 def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
@@ -2385,12 +2403,13 @@ def overhead(feats):
     return supports, shelters, by
 
 
-def write(res, g, dst=OUT, speeds=None, feats=None, log=print, lamps=(), buildings=None, switch_nodes=None):
+def write(res, g, dst=OUT, speeds=None, feats=None, log=print, lamps=(), buildings=None, switch_nodes=None, numbers=()):
     """`buildings`: what the lamps keep out of (lamp_buildings; None: read here); `switch_nodes`: OSM's switch nodes
     (osm_switches; None: read here)."""
     supports, shelters, by = overhead(feats)
     if res.get("switches") and res.get("net"):
-        nn = number_switches(res["switches"], res["net"], osm_switches() if switch_nodes is None else switch_nodes)
+        nn = number_switches(res["switches"], res["net"], osm_switches() if switch_nodes is None else switch_nodes,
+                             facts=numbers)
         log("switch numbers (OSM's ref at the fork, a plate under the lamp): " + ", ".join(f"{v} {k}" for k, v in nn.items()))
         if buildings is None:
             xy = [res["net"].at(r["at"][0], r["at"][1]) for r in res["switches"]]
@@ -2443,7 +2462,7 @@ def main():
     d["shelters"] = overhead(feats)[1]
     res = build(d, ins, areas, flags, net=net)
     speeds = direction_speeds(net, d["speeds"]["dir"], ins["tram_ways"], ins["pts"])
-    out = write(res, d["graph"], a.out, speeds, feats, lamps=d["switchLamps"])
+    out = write(res, d["graph"], a.out, speeds, feats, lamps=d["switchLamps"], numbers=d["switchNumbers"])
     print("stops: " + ", ".join(f"{v} {k}" for k, v in stop_platform.counts(out["stops"]).items()))
     print(f"wrote {os.path.relpath(a.out, ROOT)}: {len(out['signals'])} signals, {len(out['stops'])} stops, "
           f"{len(out['switches'])} facing switches, "

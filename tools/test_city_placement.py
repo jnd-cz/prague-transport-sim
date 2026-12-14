@@ -332,6 +332,22 @@ class Numbers(unittest.TestCase):
         self.assertEqual((got, n["OSM switch nodes alike near with other refs: none taken"]), (None, 1))
         self.assertEqual(num([(507, 0, "663")])[1]["no OSM switch node at the fork"], 1)
 
+    def test_the_register_where_osm_has_none(self):
+        import geo
+
+        class Frame:     # (lat, lon a thousandth of the metres)
+            def xy(self, la, lo):
+                return la * 1000.0, lo * 1000.0
+        g = graph()
+        recs = [{"id": "switch:1", "trunk": 1, "dir": 1, "at": [0, 500.0]}]
+        real = geo.Frame
+        geo.Frame = Frame
+        try:
+            n = cp.number_switches(recs, cp.Net(g), [(500.5, 0.3, None)], facts=[{"at": [0.5, 0.0], "heading": 0.0, "number": "806"}])
+        finally:
+            geo.Frame = real
+        self.assertEqual((recs[0]["number"], n["from the register (data/truth.json switchNumbers)"]), ("806", 1))
+
 
 class SignalWays(unittest.TestCase):
     """A signal's way out, the opposite track's crossing and the distant signals (#1057; src/game.js _initSignals,
