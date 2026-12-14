@@ -77,7 +77,12 @@ def strip(at, heading, rail, d, m0, m1, inner, outer, ground, clear):
             return None
         zt, (ix, iy), (ox, oy) = rail(m), off(inner), off(outer)
         top, zg = zt + TOP, ground(ox, oy)
-        zg = zt - KERB_UNDER if not math.isfinite(zg) else min(top - GROUND_UNDER, zg - GROUND_UNDER)
+        # (off the tiles, or the ground over STAND_NEAR m under the rail, a stop on a deck the tiles' ground lies far
+        # under, Lihovar's on the bridge's approach 9 m over it: the far face as the track's side, no wall down to it)
+        if not math.isfinite(zg) or zg < zt - STAND_NEAR:
+            zg = zt - KERB_UNDER
+        else:
+            zg = min(top - GROUND_UNDER, zg - GROUND_UNDER)
         return {"I": (ix, iy), "O": (ox, oy), "zi": zt - KERB_UNDER, "zg": zg, "top": top}
 
     tops, kerbs = [], []

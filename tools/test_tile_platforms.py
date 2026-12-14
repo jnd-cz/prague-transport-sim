@@ -47,6 +47,8 @@ class Strip(unittest.TestCase):
         self.assertTrue(all(p[2] <= RAIL(p[0]) + tp.TOP + 1e-9 for t in high for p in t))
         _, off, _ = strip(ground=lambda x, y: math.nan)
         self.assertTrue(all(math.isfinite(p[2]) for t in off for p in t))
+        _, deck, _ = strip(ground=lambda x, y: 190.0)             # (the ground 10 m under a deck's track: no wall down to it)
+        self.assertAlmostEqual(min(p[2] - RAIL(p[0]) for t in deck for p in t), -tp.KERB_UNDER)
 
     def test_a_cross_section_near_another_track_is_left_out(self):
         clear = lambda pts: not any(29.0 < x < 33.0 for x, _ in pts)   # noqa: E731  (another track crosses at 30-32 m)
