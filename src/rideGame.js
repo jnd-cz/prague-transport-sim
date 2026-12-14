@@ -267,7 +267,7 @@ export class RideGame {
   // Where a run's rest stands it on a terminus's track (#1247, #1285 point 4): its vehicle's plan (src/cityRun.js runRoute
   // `turns`) stands it there and moves it on to the first stop at the last leg's time, `approach` s before the
   // departure (data/city.rests.json); before, the autopilot drove on to the first stop at once and waited there.
-  // { s (the ride's), until (the clock) } for the autopilot, or null: no rest ahead, or its time come. A run's pull-in
+  // { kind ('rest', 'out' or 'in'), s (the ride's), until (the clock) } for the autopilot, or null: no rest ahead, or its time come. A run's pull-in
   // (#1247): past its last stop, the end of its way into the depot's yard, END_SHORT m short of it; its pull-out: where
   // it stands in the yard, until the plan's time
   restHold() {
@@ -275,14 +275,14 @@ export class RideGame {
     if (!turns) return null;
     // (a run from its depot stands in the yard until its pull-out's time, #1247)
     const P = L.rec.pullOut;
-    if (P && this.clock < P.t0 && this.tram.s < L.s0 + P.s1) return { s: this.tram.s, until: P.t0 };
+    if (P && this.clock < P.t0 && this.tram.s < L.s0 + P.s1) return { kind: 'out', s: this.tram.s, until: P.t0 };
     for (const t of turns) {
       if (!t.rest) continue;
       const leg = t.rest.legs[t.rest.legs.length - 1], at = L.s0 + t.s + leg.s0;
       if (at < this.tram.s - 1) continue; // (passed)
-      return this.clock < leg.t0 ? { s: at, until: leg.t0 } : null;
+      return this.clock < leg.t0 ? { kind: 'rest', s: at, until: leg.t0 } : null;
     }
-    if (L.rec.pullIn && this.nextStop >= this.stops.length) return { s: L.s0 + L.rec.length - END_SHORT, until: Infinity };
+    if (L.rec.pullIn && this.nextStop >= this.stops.length) return { kind: 'in', s: L.s0 + L.rec.length - END_SHORT, until: Infinity };
     return null;
   }
 

@@ -669,7 +669,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     const had = fast.pilot;
     fast = null;
     if (!had && page.pilot) { page.pilot = null; game.autopilot = false; controls.takeOver(); }
-    if (why) game.msg(t(`skip.${why}`), 'info', 5);
+    // (ended on a terminus's resting track: the plan moves it on now, the player pulls up to the stop, #1247)
+    const st = game.stops[game.nextStop];
+    if (why === 'done' && st && st.target - ride.s > 3) game.msg(t('skip.pullUp', { stop: st.name }), 'info', 6);
+    else if (why) game.msg(t(`skip.${why}`), 'info', 5);
   };
   // (a run's state as each stop is served, the last few: "back a stop" after a wrong switch, #1261)
   const snaps = [];
