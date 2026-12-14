@@ -24,14 +24,15 @@ def flat(pts):
     return np.concatenate([q[:1], np.diff(q, axis=0)]).ravel().tolist()
 
 
-def footways(edges, nodes=None, walk=None, side=None, level=None):
+def footways(edges, nodes=None, walk=None, side=None, level=None, on=None, way=None):
     """A footway graph of edges [(a, b, points)]."""
     n = nodes or 1 + max(max(a, b) for a, b, _ in edges)
     L = [round(float(tn.arc(np.asarray(p, float))[-1]) * 1000) for _, _, p in edges]
     return {"build": "f", "graph": "g", "nodes": {"id": list(range(n)), "xy": [0] * 2 * n, "n": [1] * n},
             "edges": {"a": [a for a, _, _ in edges], "b": [b for _, b, _ in edges], "xy": [flat(p) for _, _, p in edges],
                       "length": L, "walk": walk or [1] * len(edges), "level": level or [0] * len(edges),
-                      "side": side or [None] * len(edges), "cls": [0] * len(edges), "on": [0] * len(edges)}}
+                      "side": side or [None] * len(edges), "cls": [0] * len(edges), "on": on or [0] * len(edges),
+                      "way": way or list(range(100, 100 + len(edges)))}}
 
 
 def plain(x, y):
@@ -189,6 +190,45 @@ class Build(unittest.TestCase):
     def test_a_trial_keeps_only_its_tiles(self):
         out, _ = self.build(only={(1, 0)})
         self.assertEqual(set(out), {(1, 0)})
+
+
+class StandIn(unittest.TestCase):
+    """A street's sidewalk the survey gives no sides (#1192): STAND_OUT m past its lanes' outer strip, each side."""
+
+    def setUp(self):
+        # road edge 0 (way 50) east along y 0 from x 0 to 100: a lane each way 1.6 m off its line, 3.2 m wide, and a
+        # parking strip right of the eastbound one (4.2 m out, 2 m wide: to 5.2 m); road edge 1 of another way
+        self.R = {"build": "r", "edges": {"a": [0, 1], "b": [1, 2], "xy": [flat([[0, 0], [100, 0]]), flat([[0, 50], [100, 50]])],
+                                          "length": [100000, 100000], "car": [1, 1], "psv": [0, 0], "level": [0, 0], "way": [50, 60]},
+                  "crossings": []}
+        self.lanes = {"lanes": {"edge": [0, 0, 0, 1], "dir": [1, -1, 1, 1], "kind": [0, 0, 3, 0],
+                                "off": [160, [-160, None, -160], 420, 0], "w": [320, 320, 200, 300]}}
+        # footway edges on the street: 0 tagged on it (on 1) with no sides, drawn west (against the road); 1 with the
+        # survey's sides; 2 its own way (on 0); 3 tagged on a street with no lanes file edge of its way
+        self.F = footways([(0, 1, [[90, 0], [60, 0]]), (1, 2, [[60, 0], [30, 0]]), (2, 3, [[30, 0], [30, 20]]),
+                           (3, 4, [[30, 20], [30, 40]])],
+                          side=[None, [[300] * 11, [400] * 11], None, None], on=[1, 1, 0, 1], way=[50, 50, 70, 80])
+
+    def test_the_stand_in(self):
+        walked = np.ones(4, bool)
+        out, c = tn.stand_in_sides(self.F, self.R, self.lanes, walked, log=lambda *a: None)
+        self.assertEqual(sorted(out), [0])
+        left, right = out[0]
+        # (drawn west: its left is the road's right, out to the parking strip's edge 5.2 m, and 1 m; its right 3.2 + 1)
+        self.assertEqual(set(left), {620})
+        self.assertEqual(set(right), {420})
+        self.assertEqual(len(left), len(tn.stations(30.0)))
+        self.assertEqual(c["km given a stand-in"], 0.0)              # (30 m: 0.03 km, to one decimal)
+        self.assertIn("km with no road edge of their way with lanes", c)
+
+    def test_runs_carry_on_and_the_stand_in(self):
+        out, c = tn.build(self.F, self.R, {"heads": []}, {"platforms": []}, plain, T, E0, N0, log=lambda *a: None, lanes=self.lanes)
+        runs = {r["edge"]: r for r in out[(0, 0)][0]}
+        self.assertEqual({e: (r["on"], r["stand"], bool(r["side"])) for e, r in runs.items()},
+                         {0: (1, True, True), 1: (1, False, True), 2: (0, False, False), 3: (1, False, False)})
+        h, a = tn.read(tn.network_file("e0_n0", "g", {}, (0, 0, 500, 500), *out[(0, 0)][:5]))
+        self.assertEqual([(r[0], r[5], r[6]) for r in h["runs"]], [(0, 2, 1), (1, 1, 1), (2, 0, 0), (3, 0, 1)])
+        self.assertEqual(a["sides"][:2].tolist(), [[620, 420], [620, 420]])
 
 
 class File(unittest.TestCase):
