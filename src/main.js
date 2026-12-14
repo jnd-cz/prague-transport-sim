@@ -285,7 +285,9 @@ async function buildCity() {
   world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part), { tileObjects: fromTiles });
   window.lineStart.spans = route.catenary?.length ?? 0; // (the spans the game hangs its signs from: tools/test_line_tile_objects.py)
   if (tileObjects) {
-    const layers = ['buildings', 'trees', ...['zebras', 'decks'].filter((l) => fromTiles.has(l)), ...(placed ? ['features', 'tracks'] : [])];
+    // (the stops' platforms, signs and rule's shelters are the tiles' alone, #1058)
+    const layers = ['buildings', 'trees', ...['zebras', 'decks'].filter((l) => fromTiles.has(l)), ...(L.platforms ? ['platforms'] : []), ...(placed ? ['features', 'tracks'] : [])];
+    if (L.platforms?.furniture !== 1) console.warn('the tiles have no stop signs (built before #1058: python -P -E tools/tile_platforms.py): none is drawn');
     // (the city's lanes stand on their edges' heights from the tiles' network layer, src/roadHeights.js, #1190)
     const net = groundFile.index.layers.network, network = net ? new RoadHeights(net) : null;
     ground.roadHeights = network;
