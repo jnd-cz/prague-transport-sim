@@ -28,12 +28,24 @@ NEEDS = ["tiles.json", "city.graph.json", "city.routes.json", "city.placement.js
 FROM = "U237Z7P"  # Palackého náměstí, platform I
 SKY = {"dry": ("#b9cfe0", 180, 950), "rain": ("#8e99a3", 90, 520), "leaves": ("#a9b2b5", 120, 700), "snow": ("#c3c9cf", 70, 480)}
 LOOK = {"dry": (0, 0, 0), "rain": (1, 0, 0), "leaves": (1, 0, 1), "snow": (0.5, 1, 0)}
+# (a ride begun as the menu begins one, at most 2 min: its time, or "timeout"; the test says where it waited)
+BEGIN = """async (u) => { const t0 = performance.now(), r = await Promise.race([cityPage.begin(u).then(() => 'ok'),
+  new Promise((ok) => setTimeout(() => ok('timeout'), 120000))]); return r === 'ok' ? Math.round(performance.now() - t0) : r; }"""
 READY = "() => window.cityPage?.ride && window.tileObjects?.settled && document.getElementById('loading').classList.contains('hidden')"
 
 STATE = """async () => { const { WEATHER_UNIFORMS: U } = await import('/src/weather.js'); const W = window.weather, s = W.scene;
   return { sky: '#' + s.background.getHexString(), fog: [s.fog.near, s.fog.far], far: W.camera.far, rain: W.rain.visible, snow: W.snow.visible,
     look: [U.uWet.value, U.uSnow.value, U.uAutumn.value], objects: window.tileObjects?.weather ?? null,
     logged: window.perfLog?.meta?.weather ?? null }; }"""
+
+
+def began(page, url):
+    ms = page.evaluate(BEGIN, url)
+    print(f"  begun {url}: {ms} ms", flush=True)
+    if ms == "timeout":
+        raise SystemExit(f"the ride {url} did not begin in 2 min")
+    page.wait_for_function(READY, timeout=120000)
+    print("  ready", flush=True)
 
 
 class Quiet(serve.NoCache):
@@ -66,7 +78,7 @@ def main():
             page.goto(f"{base}&from={FROM}&time=12:00&trams=0", timeout=300000)
             page.wait_for_function(READY, timeout=300000)
             for w, (sky, near, far) in SKY.items():
-                page.evaluate("(u) => cityPage.begin(u)", f"?line=city&from={FROM}&time=12:00&trams=0&weather={w}")
+                began(page, f"?line=city&from={FROM}&time=12:00&trams=0&weather={w}")
                 page.wait_for_function(READY, timeout=300000)
                 page.evaluate("() => { window.ride.game.paused = false; }")
                 page.wait_for_timeout(1500)
@@ -85,6 +97,8 @@ def main():
                     fails.append(f"{w}: the frame log's weather {st['logged']}")
                 if args.shots:
                     page.screenshot(path=os.path.join(args.shots, f"city-weather-{w}.png"))
+                    print("  picture", flush=True)
+            print("the menu", flush=True)
             # the menu: what is hidden, what is shown
             rows = page.evaluate("() => Object.fromEntries(['optObst', 'optTemp', 'optWeather', 'optCars', 'optAuto'].map((id) => [id, !document.getElementById(id).closest('label').hidden]))")
             if rows != {"optObst": False, "optTemp": False, "optWeather": True, "optCars": True, "optAuto": True}:
@@ -92,7 +106,7 @@ def main():
             # Set: two cars from the menu, then auto
             for want, val in ((2, "2"), (1, "auto")):
                 page.evaluate("(v) => { document.getElementById('optCars').value = v; }", val)
-                page.evaluate("(u) => cityPage.begin(u)", f"?line=city&from={FROM}&time=12:00&trams=0")
+                began(page, f"?line=city&from={FROM}&time=12:00&trams=0")
                 page.wait_for_function(READY, timeout=300000)
                 cars = page.evaluate("() => window.ride.tram.cars")
                 if cars != want:
@@ -108,7 +122,7 @@ def main():
                 fails.append("no trip of line 17 near 12:00 to begin a run with")
             else:
                 page.evaluate("() => { document.getElementById('optAuto').checked = true; }")
-                page.evaluate("(u) => cityPage.begin(u)", f"?line=city&trip={trip['trip']}&day={trip['date']}")
+                began(page, f"?line=city&trip={trip['trip']}&day={trip['date']}")
                 page.wait_for_function(READY, timeout=300000)
                 pilot = page.evaluate("() => !!window.ride.pilot && window.ride.game.autopilot")
                 print(f"run {trip['trip']} begun with Autopilot from the start: driven by the autopilot {pilot}", flush=True)
