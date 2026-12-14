@@ -122,6 +122,8 @@ export class CityTrams {
     this._grid = null;           // (the looks' points of bodies and ways by FOUL m cells: _hits)
     this._held = { room: Infinity, why: null, by: null, lead: Infinity, cap: Infinity, capBy: null }; // (what holds up the tram _drive drives)
     this.ways = new WeakMap();   // a move's way -> Map(the way before it -> [cut, the two joined]) (`_way`)
+    this._order = new Map();     // (two of the timetable's whose ways meet -> the key of the one due first: _giveWay)
+    this._orderSeen = null;      // (the pairs whose ways meet in this look; null outside a look)
   }
 
   // one step at timetable time t (s of the service day), the player's front at (x, y)
@@ -156,6 +158,7 @@ export class CityTrams {
       // against every other's took 35 ms a second, 130 in a skipped wait, #1284)
       const H = this._hits(all);
       this.meYield = null;
+      this._orderSeen = new Set();
       for (let i = 0; i < all.length; i++) {
         const a = all[i];
         let at = null, to = null;
@@ -168,6 +171,9 @@ export class CityTrams {
         }
         if (a.me) this.meYield = at === null ? null : { at, to }; else Object.assign(a.n, { yieldAt: at, yieldTo: to });
       }
+      // (a pair's order kept while their ways meet, forgotten once they part)
+      for (const k of this._order.keys()) if (!this._orderSeen.has(k)) this._order.delete(k);
+      this._orderSeen = null;
     }
     for (const [v, n] of this.near) {
       let tau1 = Math.min(t, n.tau + dt);
@@ -429,6 +435,8 @@ export class CityTrams {
   _giveWay(a, b, H = this._hits([a, b]), i = 0, j = 1) {
     const N = H.N, da = H.first[i * N + j];
     if (da < 0) return null;
+    const S = this._orderSeen, pk = S && !a.me && !b.me ? this._pairKey(a, b) : null;
+    if (pk) S.add(pk);
     const d = (da + 1) * WAY_STEP;
     const bIn = H.into[j * N + i] === 1, aIn = H.into[i * N + j] === 1;
     if (bIn) return aIn ? null : d;
@@ -461,7 +469,16 @@ export class CityTrams {
     // then this one goes, and the stretch is the first one's in it. One order whether it moves or stands: with the
     // line order for a moving one, two side by side behind a third at Výstaviště took turns, 12/5 waiting for 5/17
     // standing, due first, 5/17 for 12/5 moving, first in the line order, #1274)
-    const la = a.late || 0, lb = b.late || 0, due = lb > la + 1 || (Math.abs(lb - la) <= 1 && first2);
+    // (the order settled as their ways first meet, and kept while they meet (`_order`): the one waiting grows late, and
+    // its lateness a second over the other's made it the one due first; 4/5 and 5/10 on line 9 seed 4 at 19:13, at a
+    // crossing of the pack's, took turns, each creeping in as the other stood, until each one's body stood in the
+    // other's way and 19 trams behind them stood for good, #1285)
+    const la = a.late || 0, lb = b.late || 0;
+    let due = lb > la + 1 || (Math.abs(lb - la) <= 1 && first2);
+    if (pk) {
+      const f = this._order.get(pk);
+      if (f === undefined) this._order.set(pk, due ? this._keyOf(b) : this._keyOf(a)); else due = f === this._keyOf(b);
+    }
     if (!due) return null;
     if (b.v > MOVING) {
       // (head on, as on a single track: the old reach, FAR, else both go in and meet in it; at a merge or a crossing the
@@ -469,6 +486,12 @@ export class CityTrams {
       return (this._headOn(a, b, da) ? !((db + 1) * WAY_STEP > FAR && da < db) : (db + 1) * WAY_STEP <= GIVE_NEAR) ? d : null;
     }
     return (b.stood || 0) < GIVE_UP ? d : null;
+  }
+
+  // (_giveWay's: the pair's key in `_order`, the same either way round)
+  _pairKey(a, b) {
+    const ka = this._keyOf(a), kb = this._keyOf(b);
+    return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
   }
 
   // whether a's and b's ways run against each other where a's (its point da) meets b's
