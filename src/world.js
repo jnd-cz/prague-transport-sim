@@ -109,12 +109,14 @@ export const WORLD_PARTS = [
   ['trees', 640, 'wires'], ['catenary', 180, 'wires'],
 ];
 // The same parts where the city's tiles draw the objects (the default, #1145): line 17, the median of 3 loads as a
-// player loads it (tools/bench/load_times.py --plain, 2026-12-09); the buildings, trees and zebras are the tiles', and
-// the catenary only the spans the game reads; the tracks the city's graph's (2026-12-11, #715)
+// player loads it (tools/bench/load_times.py --plain, 2026-12-09); the catenary only the spans the game reads; the
+// tracks the city's graph's (2026-12-11, #715). The buildings, trees and zebras are the tiles' and not a part of the
+// world's step (null): buildWorld still notes their time (window.worldTimes, 0 ms), the loading screen has no row for them.
 const TILED_MS = { 'tracks + tunnel roads': 1560, 'terrain mesh': 0, 'DTM streets': 40, 'OSM roads': 460, 'track bed + rails': 1080,
-  'track support': 490, zebras: 0, 'bridges + tunnels': 20, buildings: 0, trees: 0, catenary: 60 };
+  'track support': 490, zebras: null, 'bridges + tunnels': 20, buildings: null, trees: null, catenary: 60 };
 export function worldParts(tiled) {
-  return tiled ? WORLD_PARTS.map(([name, ms, label]) => [name, TILED_MS[name] ?? ms, label]) : WORLD_PARTS;
+  if (!tiled) return WORLD_PARTS;
+  return WORLD_PARTS.filter(([name]) => TILED_MS[name] !== null).map(([name, ms, label]) => [name, TILED_MS[name] ?? ms, label]);
 }
 
 // onPart(name): called (and awaited) after each part, so a loading screen can show the progress.
