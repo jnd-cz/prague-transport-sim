@@ -123,20 +123,24 @@ export class CityLamps {
 
   // the lamps lit for their switches' legs at the game's clock: the middle dot for MOVE s once the switch has moved to
   // another leg, then that leg's, blinking while locked
-  update(clock) {
+  // (`numbers`: a speed switch's number by trunk while our tram is in its circuits, registered: src/rideGame.js speedNumbers)
+  update(clock, numbers = null) {
     const off = Math.floor(clock * BLINK) % 2 === 1;
     for (const l of this.drawn.values()) {
       if (l.sw.set !== l.leg) { l.leg = l.sw.set; l.moving = clock + MOVE; }
       if (l.moving && clock >= l.moving) l.moving = 0;
       const locked = this._locked(l), dir = l.moving ? 'undetermined' : l.names.get(l.leg) ?? 'straight';
       l.shown = { dir, locked };
-      l.mesh.userData.set(dir, l.moving ? !!l.rec.speed : locked && off); // (a speed switch's chevrons: dark meanwhile)
+      const blank = l.moving ? !!l.rec.speed : locked && off; // (a speed switch's chevrons: dark meanwhile)
+      // (its number blinks with the dart)
+      l.shown.number = l.rec.speed && !blank ? numbers?.get(l.rec.trunk) ?? null : null;
+      l.mesh.userData.set(dir, blank, l.shown.number);
     }
   }
 
-  // what each drawn lamp shows (for the page's test): [{ id, trunk, dir, locked, x, y }]
+  // what each drawn lamp shows (for the page's test): [{ id, trunk, dir, locked, number, x, y }]
   list() {
-    return [...this.drawn.values()].map((l) => ({ id: l.rec.id, trunk: l.rec.trunk, dir: l.shown?.dir ?? null, locked: !!l.shown?.locked,
+    return [...this.drawn.values()].map((l) => ({ id: l.rec.id, trunk: l.rec.trunk, dir: l.shown?.dir ?? null, locked: !!l.shown?.locked, number: l.shown?.number ?? null,
       x: l.mesh.position.x, y: -l.mesh.position.z }));
   }
 }

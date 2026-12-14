@@ -589,6 +589,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const work = (w, current) => {
     const n = ride.nextSwitch(80);
     if (!n || Math.abs(n.s - w.s) > 1 || n.legs.length !== 2 || !!w.routeDiverging === current) return;
+    if (game.radioLocked(n.sw)) return; // (a speed switch registered at its receiver is locked by radio: src/rideGame.js)
     ride.throwNext(1 - n.set, 400, true); // (the contact sets its own switch alone)
   };
   const worked = []; // (the contacts passed: { s, current }, for the page's test; api.contacts false: Tab alone)
@@ -628,7 +629,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     const sig = signalsAt(lamps.indicate, game.clock), lit = sig.left || sig.right;
     if (lamps.indicate && lit !== lamps.lit) audio.emit(lit ? 'indicator.tick' : 'indicator.tock');
     lamps.lit = lit;
-    switchLamps?.update(game.clock);
+    switchLamps?.update(game.clock, game.speedNumbers());
   };
   // (#1261) a trip done: its card, until the tram moves off; the run's end or a derailment: the end screen, the ride
   // paused behind it and the autopilot let go. The run's end is shown once (Ride on free goes on without it); a derailed
