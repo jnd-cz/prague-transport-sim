@@ -42,8 +42,12 @@ commit that has them.
   - stops and platforms, signals and junction controllers, crossings, doors.
   - Every feature is attached to a **network edge** with an offset, not to a line's route position.
 - **All placement heuristics live here,** with a validation report on every build (handoff §3).
-  Today they live in `game.js` (`_placeSignals`, the platform rule) and `traffic.js` (`_stopLine`,
-  `_bindSignals`).
+  For the city's page they do (2026-12-14, #1055's sweep on the pack 51551e0a): what it still works out at
+  each start is the heads' mount beside the track (#1035), the pantograph's height (the build has the
+  wire's), the bicycle stands' spread and the trees' hue; parapets, track supports and road portals it
+  does not draw. The line game (`?line=N`, `?bot`, a line's review) keeps its own copies of nearly every
+  rule (`game.js` `_placeSignals`, the platform rule, `world.js`, `terrain.js`) until it draws from the
+  tiles (#1145).
 - **Output:** versioned schemas (`schemaVersion` in every file), compact binary tiles (PERF §6) and a
   small city-wide network index.
 

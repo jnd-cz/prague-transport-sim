@@ -1223,8 +1223,9 @@ the file's `name` beside `stop`, 201 of the 298 shelters, from `data/city.stops.
 are in the files and not drawn yet. The overhead line is drawn over a tile's tracks from the same
 two files (`src/tileOverhead.js`): the contact wire 5.34 m over each piece of track, and the supports the build stood
 (`catenary_pole`, `wall_rosette`: `tools/catenary.py`) with each span's wire, its delta and a bracket arm where a span
-has one anchor, as a line's world draws them: at the build's wire height, no span where a structure stands in its way
-(the track pieces' stretches under one, `tools/tile_tracks.py`; 65 spans of 8,642, #1145). A rule's support within 1 m
+has one anchor, as a line's world draws them: at the build's wire height, each span from the height the build gives
+its anchors (`hz`, `tools/tile_features.py` `hangs`, #1059), none where a structure stands in its way (the track
+pieces' stretches under one, `tools/tile_tracks.py`; 65 spans of 8,642, #1145). A rule's support within 1 m
 of another (surveyed, placed or the rule's for another run) is that one, and a span is every track it passes
 (`tools/catenary.py` `fold`, `cross`, #1145). The line game on the tiles draws these and its
 street detail, furniture and shelters from the tiles too, and hangs its signs from the spans along its route in the
