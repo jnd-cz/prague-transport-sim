@@ -76,6 +76,9 @@ body.shift .tbToggle { display: none }
   body.touch #dash { left: var(--padL); right: var(--padR); border-radius: 10px 10px 0 0 }
   body.touch #top, body.touch #assist, body.touch #msgs { left: calc(50% + (var(--padL) - var(--padR)) / 2) }
   body.touch #assist { max-width: calc(100vw - var(--padL) - var(--padR) - 16px) }
+  /* (the pause panel between the two columns too, wrapping there: centred on the screen, its five buttons with "Record
+     30 s" (#1283) reached under the left column at 740 x 360, and at 640 x 360 four did, #1288) */
+  body.touch #pausePanel { left: calc(50% + (var(--padL) - var(--padR)) / 2); max-width: calc(100vw - var(--padL) - var(--padR) - 16px) }
   body.touch #mirror { right: calc(var(--padR) + 8px); bottom: calc(var(--dashH) + 8px); height: clamp(80px, 34vh, 180px) }
   #touch .main { left: auto; right: 6px; top: 6px; bottom: 6px; width: 92px; flex-direction: column; gap: 6px; padding: 0 }
   #touch .main button { flex: 1; max-width: none; min-height: 0; font-size: 20px }

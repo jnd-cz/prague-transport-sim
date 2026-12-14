@@ -230,5 +230,37 @@ class Levels_and_file(unittest.TestCase):
         self.assertEqual(len(v) % 3, 0)
 
 
+
+class Keyed(unittest.TestCase):
+    """A tile built again only when what reaches it changed (#1243)."""
+    INDEX = {"graph": "g1", "tiles": [{"e": e, "n": 0, "ground": {"digest": f"g{e}"}} for e in (-1, 0, 1)]}
+
+    def areas(self, dx=0.0):
+        # (one across the border of tiles 0 and 1 at x 250, one in tile 1 alone, one in tile -1 that moves)
+        return [area("road", 240, 260, -4, 4), area("sidewalk", 600, 620, 0, 10), area("road", -400 + dx, -380 + dx, 0, 8)]
+
+    def test_a_build_of_some_tiles_is_a_build_of_every_tile_cut_to_them(self):
+        tr = track()
+        full, _ = td.build(td.Decks(self.areas(), tr), tr, Ground(), 500.0, 250.0, 250.0, log=lambda *a: None)
+        self.assertEqual(sorted(full), [(-1, 0), (0, 0), (1, 0)])
+        for only in ({(1, 0)}, {(0, 0)}, {(-1, 0), (1, 0)}):
+            part, _ = td.build(td.Decks(self.areas(), tr), tr, Ground(), 500.0, 250.0, 250.0, log=lambda *a: None, only=only)
+            self.assertEqual(sorted(part), sorted(only))
+            for k in only:
+                self.assertEqual(part[k], full[k])
+
+    def test_an_areas_move_changes_the_keys_of_the_tiles_it_reaches_alone(self):
+        def keys(areas, index=self.INDEX):
+            return td.keyed(td.Decks(areas, track()), track(), index, 500.0, 250.0, 250.0)
+        a = keys(self.areas())
+        self.assertEqual(sorted(a), [(-1, 0), (0, 0), (1, 0)])
+        b = keys(self.areas(dx=3.0))
+        self.assertEqual([c for c in a if a[c] != b[c]], [(-1, 0)])
+        c = keys(self.areas()[:1] + [area("sidewalk", 255, 270, 0, 10)] + self.areas()[2:])   # (another area within reach of one)
+        self.assertEqual(sorted(k for k in set(a) | set(c) if a.get(k) != c.get(k)), [(0, 0), (1, 0)])
+        g = {**self.INDEX, "tiles": [{"e": -1, "n": 0, "ground": {"digest": "new"}}, *self.INDEX["tiles"][1:]]}
+        self.assertEqual([k for k in a if a[k] != keys(self.areas(), g)[k]], [(-1, 0)])
+
+
 if __name__ == "__main__":
     unittest.main()
