@@ -166,8 +166,11 @@ Bdělostní pedál, je-li v menu zapnutý, je držený `Shift`.
 - Červené LED návěstidlo před každou výhybkou ukazuje postavení jazyků (šipka vlevo či vpravo, svislý pruh rovně)
   a bliká, když je výhybka uzamčená. Když to nevyjde, zastavte a použijte stavěcí klíč (X).
 - Rychlostní výhybky R07 (Kotlářka, linka 9) a R09 (Podolské nábřeží, linka 17) mají svá návěstidla: číselnou
-  tabulku, výzvové návěstidlo, vjezdové pražcové návěstidlo a bílou LED šipku nad číslem. Bez přihlášení číslo
-  nesvítí a výhybka se projíždí jako ostatní, 15 km/h.
+  tabulku, výzvové návěstidlo, vjezdové pražcové návěstidlo a bílou LED šipku nad číslem. S automatickými výhybkami
+  se tramvaj přihlásí sama, když čelo míjí číselnou tabulku (přijímač): výhybka se postaví a zamkne, výzvové
+  návěstidlo na 5 s rozsvítí směr a v obvodu svítí pod šipkou číslo, rychlost, kterou se pak výhybka smí projet
+  (R09 rovně 30, R07 rovně 50, odbočkou 35 km/h). Bez přihlášení číslo nesvítí a výhybka se projíždí jako ostatní,
+  15 km/h. Ruční volič směru zatím nemá klávesu.
 
 ### Návěstidla
 

@@ -12,6 +12,7 @@ import { DERAIL, FROG, derailRisk, stopPassPoints, withoutOwnPieces } from './sp
 import { limitsAlong, signsAlong } from './edgeLimits.js';
 import { toLatLon } from './geo.js';
 import { junctionTurns } from './indicators.js';
+import { CALL_TIME, ENTRY_BACK, PLATE_BACK, SELECT_REACH, legOf, switchSignal } from './speedSwitch.js';
 import { t } from './i18n.js';
 import { stopZone, arrived, missed, departed, needed as neededStop } from './stopRules.js';
 
@@ -159,6 +160,7 @@ export class Game {
     // (the posted speeds without OSM's own 15 km/h pieces at trackwork, as the build has them: the signs read them)
     if (data.speed) route.speedInfo = { ...data.speed, osm: withoutOwnPieces(data.speed.osm, data.speed.step, this.switches, trackwork, facts) };
     this.limits = limitsAlong(LIM, route.graphRoute.pieces, route.length, { top });
+    this._bindSpeedSwitches();
     this.gentleLimits = limitsAlong(LIM, route.graphRoute.pieces, route.length, { top, gentle: true });
     const back = this.backRoute?.graphRoute;
     this.backLimits = back ? limitsAlong(LIM, back.pieces, this.backRoute.length, { top }) : null;
@@ -792,9 +794,40 @@ export class Game {
       // Trailing switches are not in the data at all: the tram simply trails through them.
       sw.auto = !!d.irc || !!this.opts.autoSwitch;
       if (sw.auto && this.opts.autoIrc) sw.pos = required;
+      // a speed switch (src/speedSwitch.js): its receiver at the number plate, the circuits from the entry signal; `sel`
+      // the way the selector was set for it, `reg` the leg it was registered for, `call` the way its call signal shows
+      if (speedSwitch) {
+        Object.assign(sw, { plateAt: sw.at?.plate ?? d.s - PLATE_BACK, entryAt: sw.at?.entry ?? d.s - ENTRY_BACK,
+          sel: null, registered: false, reg: null, call: null, callUntil: 0 });
+      }
       this._showSwitch(sw);
       return sw;
     });
+  }
+
+  // each speed switch's stretches of the limits (src/edgeLimits.js `speedSwitches`: from TIP m before its fork), which
+  // _updateSwitches opens while the switch lies in the leg registered and the route takes it
+  _bindSpeedSwitches() {
+    const list = this.limits.speedSwitches || [];
+    for (const sw of this.switches) {
+      if (!sw.speedSwitch) continue;
+      Object.defineProperty(sw, 'fast', { value: list.filter((q) => Math.abs(q.a - (sw.s - 4)) < 3), enumerable: false });
+    }
+  }
+
+  // The front passes a speed switch's receiver: registered the way the selector (or the onboard computer) gives, the
+  // switch thrown that way and locked by radio, the call signal lit (src/speedSwitch.js); nothing without a way set
+  _register(sw) {
+    sw.registered = true;
+    const dir = this.opts.autoIrc ? (sw.required === 'straight' ? 'straight' : sw.divSide) : sw.sel;
+    const leg = legOf(dir, sw.divSide);
+    if (!leg) return;
+    sw.reg = leg;
+    sw.pos = leg;
+    this._showSwitch(sw);
+    sw.call = dir;
+    sw.callUntil = this.clock + CALL_TIME;
+    this.audio.emit('switch.radio');
   }
 
   // Overhead contact position: ~22 m before the switch, but never where a tram stands with
@@ -819,6 +852,9 @@ export class Game {
 
   // IRC direction buttons: set the next radio-controlled switch within 80 m
   irc(dir) {
+    // a speed switch's receiver ahead within reach: the selector is set for it (src/speedSwitch.js)
+    const sp = this.switches.find((w) => w.speedSwitch && !w.registered && w.plateAt - this.tram.s > 0 && w.plateAt - this.tram.s < SELECT_REACH);
+    if (sp) { sp.sel = dir; this.ircLast = dir; return; }
     // each press goes to the next radio switch ahead that the driver has not set yet
     const inRange = this.switches.filter((w) => w.auto && !w.passed && !w.locked && w.s - this.tram.s > 2 && w.s - this.tram.s < 80);
     const sw = inRange.find((w) => !w.ircSet) || inRange[inRange.length - 1];
@@ -877,7 +913,7 @@ export class Game {
 
   // what the switch's indicator shows: the way it is set (dir), steady (off: the blink's dark half while it is locked)
   _showSwitch(sw) {
-    sw.shown = { dir: sw.pos === 'straight' ? 'straight' : sw.divSide, off: false };
+    sw.shown = { dir: sw.pos === 'straight' ? 'straight' : sw.divSide, off: false, number: null };
   }
 
   _initObstacles() {
@@ -1536,10 +1572,12 @@ export class Game {
         sw.locked = (sw.auto ? tram.s > sw.s - 8 : tram.panto > sw.contact) && tram.s - tram.length < sw.s + 2;
         sw.shown = { dir: sw.pos === 'straight' ? 'straight' : sw.divSide, off: sw.locked && blinkOff };
       }
+      if (sw.speedSwitch) this._speedSwitchStep(sw, prevS, blinkOff);
       if (sw.passed) continue;
       if (!sw.passedContact && prevS - PANTO_FROM_FRONT < sw.contact && tram.panto >= sw.contact) {
         sw.passedContact = true;
-        if (!sw.auto) {
+        // (one registered at its receiver is locked by radio: the contact throws it no more)
+        if (!sw.auto && !sw.reg) {
           sw.pos = this.contactCurrent() ? 'diverging' : 'straight';
           this._showSwitch(sw);
           this.audio.emit('switch.contact');
@@ -1562,6 +1600,20 @@ export class Game {
         }
       }
     }
+  }
+
+  // A speed switch each step (src/speedSwitch.js): registered as the front passes its receiver; its limit's stretches
+  // open while it lies in the leg registered, the route's; its switch signal dark outside the circuits, in them the way
+  // it lies and the number of the leg registered (sw.shown.number)
+  _speedSwitchStep(sw, prevS, blinkOff) {
+    const tram = this.tram;
+    if (!sw.registered && prevS < sw.plateAt && tram.s >= sw.plateAt) this._register(sw);
+    const open = sw.reg !== null && sw.pos === sw.reg;
+    for (const q of sw.fast || []) q.open = open && sw.reg === sw.required;
+    const v = open ? sw.speedSwitch[sw.reg] ?? null : null;
+    const inCircuit = tram.s >= sw.entryAt && tram.s - tram.length < sw.s + (sw.frog ?? FROG);
+    const locked = inCircuit && tram.s > sw.s - 8;
+    sw.shown = switchSignal(inCircuit, sw.pos === 'straight' ? 'straight' : sw.divSide, locked || open, blinkOff, v);
   }
 
   // Does current flow through the pantograph as it passes an overhead contact? Traction power

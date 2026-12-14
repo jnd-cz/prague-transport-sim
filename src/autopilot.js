@@ -371,6 +371,8 @@ export class Autopilot {
     // IRC: select the route direction for radio switches in range
     if (!g.opts.autoIrc) {
       for (const w of g.switches) {
+        // (a speed switch's selector before its receiver, as the driver: src/speedSwitch.js)
+        if (w.speedSwitch && !w.registered && !w.sel && w.plateAt - tr.s > 2 && w.plateAt - tr.s < 70) { g.irc(w.required === 'straight' ? 'straight' : w.divSide); break; }
         if (w.auto && !w.passed && !w.ircSet && w.s - tr.s > 2 && w.s - tr.s < 70) { g.irc(w.required === 'straight' ? 'straight' : w.divSide); break; }
       }
     }
