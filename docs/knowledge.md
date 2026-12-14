@@ -243,6 +243,16 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   known to us; ours counts collectors in at a contact 2 m past each entry head and out 15 m past the far end.
   src/junction.js has the wire contacts (tools/junctions.py places them by default) and the buttons; the switch's
   setting, the radio and car loops are later steps.
+- **A tram behind cars on its own track** (#1190, the user's answer to PR #1259's question 6, 2026-12-13): where the
+  cars drive on the tram's track before its stop line (Karmelitská before Újezd), the build puts their group in
+  conflict with the tram's (j21711417: 5.5 m past the tram's stop line), so the two go in different stages. The tram's
+  call then cut the cars' stage to its 8 s minimum each cycle, and its own go came while the cars ahead of it stood at
+  red: line 22 seed 4 stood 183 s there. One queue, the cars first (`Junction.flush`, src/game.js): while cars of a car
+  group stand on our track between the tram and its head, within the call's 140 m, the controller asks for their stage
+  as for a tram's and holds it while they go (30 s at most); the tram's own call waits until they are gone. Line 22's
+  five seeds: held by cars 32, 113, 33, 224 and 99 s a run, then 20, 12, 9, 40 and 12; late 117 s at most, then 11.
+  The AI trams ahead of ours and the oncoming ones tell their own heads' controllers the same way (the user's word on
+  the PR, 2026-12-13: "add the npc trams to consideration as well"; `LineJunctions.queue`).
 - **A walk across a street in segments** (#1035, 2026-12-07): of 2,118 signalled crossing records 758 lie in walks of
   2-9 (a carriageway each way, the tracks), and 792 of their ends were the next crossing's node, mid-road. The
   maintainer wants each segment's two heads (a part each way and the tracks, lit apart). The survey's areas
@@ -3538,6 +3548,48 @@ Review these when realism matters; most move into the build in M2.
   - *A path keeps a car's width off a kerb* (`faults`: the path and CAR_HALF 0.9 m either side; the user, Smíchovské
     nádraží: the bus bay's exit, its middle on the road all along, ran 0.3 m off the kerb). Paths seen on a fault by
     the first curve 6,092 → 9,212, refitted clear 3,914 of the new ones; 5,298 left on a fault.
+- **Cars on the city's lanes** (`src/traffic.js` `_loadCityLanes`, `_cityLights`, #1190; the record's §8 step 4;
+  measured 2026-12-13 on the lanes built with `--areas` on the batch's data 0e9adf6d):
+  - *A lane is drawn as the build draws it* (`laneSpan`, the JS of `city_lanes.lane_span`): its edge's points between
+    its two ends, each moved square to the segment it lies on. The traffic scenes written so (`tools/bench/scenes.js`
+    `cityNetwork`) run as on a line's network to the mm at every step: the format changes no rule. On a street whose
+    line the build laid on its carriageway (the file's `laid`, #1223) the line is the laid one, a place keeping its
+    metres along OSM's line, and a lane of two stations or more runs on past its first and last as through its two
+    nearest; the road keeps OSM's line, along which the tiles' heights are stored. A way back round an island's end runs
+    through the file's knots (`connectors.k`). Line 17's 8,307 lanes (8,135 on laid lines) are the build's drive lines
+    to 1e-12 m (build 080473e6, 2026-12-13).
+  - *The lanes are cut at every node*, so a light may stand two lanes on: a car came off a 3.9 m unlit lane onto a
+    5.4 m lit one at 6.1 m/s and went in on red (line 17 seed 1). A car heeds the light of the lane after an unlit
+    next one within 60 m, and is not put in within 50 m of one that is not green.
+  - *Which lanes cars drive*: `drive` only. A bus lane is not a car's (taxis aside, which the traffic has none of); a
+    lane used both ways is one lane each way on the same middle. Not the lanes the file keeps for their own places
+    (`local`: a car park's aisle, a driveway, a yard; 10,379 lanes): the traffic has no places to go to, so no car
+    turns into one, and one whose only way on is into one leaves there, as at the traffic area's edge. Nor the lanes
+    of an edge the roads file does not open to cars (`car` 0: a service road, a living street, one for access or
+    deliveries only; 22,045 of the other 68,134 driving lanes), as the line network gave its cars only the others: a
+    car drove a 12 m service way's lane lying on our track between Malostranská and Malostranské náměstí into our
+    standing tram (line 22 seed 3).
+  - *Lights*: a lane's group is shown by its junction's controller; the line game runs one for every junction a lane
+    within 600 m of its routes has a group of (line 17: 426 lit lanes of 270 groups at 161 junctions, 185 controllers
+    with the route's own). An approach without a group into such a junction is an unsignalled side entry (the record's
+    §2) and gives way to a car coming on green: taken first come, a car on green standing behind one still in the
+    junction lost its turn to each next car of a one-way street without a group, and our tram stood 455 s behind it
+    (line 22 seed 3, s 8844).
+  - *Heights*: a car on a lane of the ground stands on its edge's stored surface, the tiles' `network` layer
+    (`src/roadHeights.js`, the record's §4): the line's height where the wheel's point comes nearest it, plus the cross
+    slope on its side times the distance. A point past the edge's ends (a path through a junction), on a station
+    without a height, or in a tile whose layer is not held reads the ground's lookup. On line 17 (seed 1, 60 s from
+    s 10,183) the layer answered 75 % of the points, within 4 mm of the lookup at the median, 12 cm at p99 and 0.43 m
+    at most. The slope is read 3 m from the line, so a kerb or a ridge nearer than that becomes a straight line
+    across: the ground drops 0.5 m within 1 m beside edge 58768 at (-658, -2093). The traffic's update costs 15 % less
+    (0.57 against 0.67 ms a step).
+  - *A way under a bridge* (`_trackCrossings`): a path's stretch near our track is left out only where our track is on
+    a bridge where the path comes nearest it and the path is LEVEL_APART off the track's height there. Judged by the
+    bridge flag where it first came near (#602's rule), the paths through the junction at the foot of a bridge on line
+    17 (s 13165, (-236, 751)) came near within its last metres and were left out at grade: their cars crossed without
+    giving way, three of them up to 1.96 m into our tram on #1191's runs. A lane on the rails up onto Most Legií (line 22
+    s 9512) is on the bridge with the track and stays. The give-way check's waits in a passing body went 3 → 0 on line
+    17 (the two inside that junction among them).
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as

@@ -55,7 +55,7 @@ export function builtGeoJSON(game, traffic, view) {
   if (traffic) {
     for (const l of traffic.lightLanes || []) {
       const q = l.path.at(l.path.length - l.light.back), a = ll(q.x + q.hy * 1.5, q.y - q.hx * 1.5), b = ll(q.x - q.hy * 1.5, q.y + q.hx * 1.5);
-      feat({ type: 'LineString', coordinates: [a, b] }, { id: `car_stop_line:${line}:lane${l.id}`, type: 'car_stop_line', heading: Math.round((Math.atan2(q.hx, q.hy) * 180) / Math.PI + 360) % 360, junction: `sig@${Math.round(l.light.sig.cross)}`, source: l.light.src, rule: l.light.src === 'osm' ? 'osmNode' : l.light.src });
+      feat({ type: 'LineString', coordinates: [a, b] }, { id: `car_stop_line:${line}:lane${l.id}`, type: 'car_stop_line', heading: Math.round((Math.atan2(q.hx, q.hy) * 180) / Math.PI + 360) % 360, junction: l.light.sig ? `sig@${Math.round(l.light.sig.cross)}` : l.light.group, source: l.light.src, rule: l.light.src === 'osm' ? 'osmNode' : l.light.src });
     }
     (traffic.heads || []).forEach((h, i) => feat(pt(h.x, -h.z), { id: `car_signal_head:${line}:${i}`, type: 'car_signal_head' }));
   }

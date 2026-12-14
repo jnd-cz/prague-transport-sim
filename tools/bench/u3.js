@@ -122,7 +122,7 @@ export async function run(seed = 1, opts = {}) {
         for (const [c, b0] of lit) {
           if (!c.conn || c.lane !== b0.lane) continue;
           const b = c._atLine?.lane === b0.lane ? { ...b0, a: c._atLine.a, go: c._atLine.go } : b0;
-          if ((b.a === 'red' || b.a === 'redamber') && !b.go) { R.carRed = (R.carRed || 0) + 1; (R.carRedWhy ||= []).push({ v: +(b.v ?? 0).toFixed(1), stepsOnLane: b.age, spawnedOnThisLane: b.spawnedOn, aspect: b.a, bold: !!c.bold, yielding: !!c.yielding, lane: b.lane.id, src: b.lane.light.src, back: +b.lane.light.back.toFixed(1), len: Math.round(b.lane.path.length), spawnS: c._spawnS != null ? +c._spawnS.toFixed(1) : null, sig: Math.round(b.lane.light.sig.cross), kind: b.lane.light.kind }); }
+          if ((b.a === 'red' || b.a === 'redamber') && !b.go) { R.carRed = (R.carRed || 0) + 1; (R.carRedWhy ||= []).push({ v: +(b.v ?? 0).toFixed(1), stepsOnLane: b.age, spawnedOnThisLane: b.spawnedOn, aspect: b.a, bold: !!c.bold, yielding: !!c.yielding, lane: b.lane.id, src: b.lane.light.src, back: +b.lane.light.back.toFixed(1), len: Math.round(b.lane.path.length), spawnS: c._spawnS != null ? +c._spawnS.toFixed(1) : null, sig: b.lane.light.sig ? Math.round(b.lane.light.sig.cross) : b.lane.light.group, kind: b.lane.light.kind }); }
           else if (b.a === 'amber') R.carAmber = (R.carAmber || 0) + 1;
           else R.carGreen = (R.carGreen || 0) + 1;
         }

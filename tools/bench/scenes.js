@@ -51,11 +51,85 @@ function network(roads, walks) {
   return N;
 }
 
+// The same roads and lanes in the city's format (#1190): data/city.roads.json's edges (points in mm, each after the first
+// the difference from the one before; nodes where the roads' ends round to the same metre) and data/city.lanes.json's
+// lanes and paths (tools/city_lanes.py). A road is an edge whose points are its lanes' points (the old lanes': every 2 m
+// between its two trimmed ends) and its two ends; a lane is that edge's line moved across (1.75 m right of a two-way
+// road's line, on a one-way road's), from the first lane point to the last (`from`, `to` in cm along the edge, as
+// exactly as a float holds them); the paths are the old connectors (each lane to every other road's lane starting where
+// it ends, not back at more than 127 degrees, in the order the old ones were offered), each the old cubic: tangent to
+// both lanes, a third of the chord long (`c`, the handles in dm from the two ends, as exactly as a float holds them).
+// Every car keeps its lane's middle, so a scene runs as on the build's own format (tools/test_traffic_scenes.py).
+// `local`: the roads whose lanes the file marks a car's for its own places only (a driveway); `shut`: the roads the
+// roads file does not open to cars (`car` 0).
+function cityNetwork(roads, N, local = [], shut = []) {
+  const nodes = new Map(), node = (p) => { const k = key(p); if (!nodes.has(k)) nodes.set(k, nodes.size); return nodes.get(k); };
+  const E = { a: [], b: [], way: [], length: [], xy: [], level: [], car: [] };
+  const Lf = { edge: [], dir: [], i: [], kind: [], off: [], w: [], from: [], to: [] }, only = [];
+  // (the old lanes' points, m from mm, as the traffic reads them)
+  const lanePts = N.lanes.map((l) => { const out = []; for (let i = 0; i < l.p.length; i += 2) out.push([l.p[i] / 1000, l.p[i + 1] / 1000]); return out; });
+  let li = 0;
+  roads.forEach((r, k) => {
+    const o = r.o ? 1 : 0, off = r.off ?? (o ? 0 : 1.75), R = new Route(r.p), L = R.length;
+    // (its points: its first lane's, through the road's own line: a two-way road's are moved back onto it)
+    const first = lanePts[li], d0 = N.lanes[li].dir;
+    const mid = first.map(([x, y], j) => {
+      if (!off) return [x, y];
+      const trim = Math.min(5, L * 0.2), n = first.length - 1, u = trim + ((L - 2 * trim) * j) / n, p = R.at(d0 > 0 ? u : L - u);
+      return [p.x, p.y];
+    });
+    const pts = [[r.p[0][0], r.p[0][1]], ...mid, [r.p[r.p.length - 1][0], r.p[r.p.length - 1][1]]];
+    const flat = [], abs = mm(pts);
+    for (let i = 0; i < abs.length; i += 2) flat.push(i ? abs[i] - abs[i - 2] : abs[i], i ? abs[i + 1] - abs[i - 1] : abs[i + 1]);
+    E.a.push(node(r.p[0])); E.b.push(node(r.p[r.p.length - 1])); E.way.push(k); E.xy.push(flat); E.level.push(0); E.car.push(shut.includes(k) ? 0 : 1);
+    // (the lane's ends along the edge, from the points as the traffic reads them)
+    const q = []; let x = 0, y = 0;
+    for (let i = 0; i < flat.length; i += 2) { x += flat[i]; y += flat[i + 1]; q.push([x / 1000, y / 1000]); }
+    const cum = [0];
+    for (let i = 1; i < q.length; i++) cum.push(cum[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
+    E.length.push(Math.round(cum[cum.length - 1] * 1000));
+    for (const d of o ? [1] : [1, -1]) {
+      Lf.edge.push(k); Lf.dir.push(d); Lf.i.push(0); Lf.kind.push(0); Lf.off.push(Math.round(off * 100) * d); Lf.w.push(300);
+      Lf.from.push(cum[1] * 100); Lf.to.push(cum[cum.length - 2] * 100);
+      if (local.includes(k)) only.push([li, 'driveway']);
+      li++;
+    }
+  });
+  // the paths: as the old traffic offered them (src/traffic.js nextLanes on the build's format)
+  const ends = N.lanes.map((l, i) => {
+    const p = lanePts[i], n = p.length;
+    const head = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l2 = Math.hypot(dx, dy) || 1; return [dx / l2, dy / l2]; };
+    const a = p[n - 2], b = p[n - 1];
+    return { start: p[0], h0: head(p[0], p[1]), end: [a[0] + (b[0] - a[0]), a[1] + (b[1] - a[1])], h1: head(a, b),
+      from: key(roads[l.road].p[l.dir > 0 ? 0 : roads[l.road].p.length - 1]), to: key(roads[l.road].p[l.dir > 0 ? roads[l.road].p.length - 1 : 0]) };
+  });
+  const P = { a: [], b: [], c: [] };
+  N.lanes.forEach((la, i) => {
+    N.lanes.forEach((lb, j) => {
+      if (lb.road === la.road || ends[j].from !== ends[i].to) return;
+      if (ends[j].h0[0] * ends[i].h1[0] + ends[j].h0[1] * ends[i].h1[1] <= -0.6) return;
+      const A = ends[i].end, B = ends[j].start, d = Math.hypot(B[0] - A[0], B[1] - A[1]) / 3;
+      P.a.push(i); P.b.push(j);
+      P.c.push(ends[i].h1[0] * d * 10, ends[i].h1[1] * d * 10, -ends[j].h0[0] * d * 10, -ends[j].h0[1] * d * 10, (la.dir > 0 ? 1 : 0) | (lb.dir < 0 ? 2 : 0));
+    });
+  });
+  const R = { format: 1, build: 'scene', edges: E, nodes: { xy: [...nodes.keys()].flatMap((k) => k.split(',').map((v) => +v * 1000)) } };
+  const C = { format: 1, roads: 'scene', station: 10, kinds: ['drive', 'bus', 'cycle', 'parking'], lanes: Lf, connectors: P, joins: { a: [], b: [], c: [] },
+    groups: [], group: [], stops: [], unlit: [], rails: [], crossings: [], over: [], local: only };
+  return { R, C };
+}
+
+// the format the scenes are built in (useFormat: the test runs each in both, #1190)
+let FORMAT = 'city';
+export const useFormat = (f) => { FORMAT = f; };
+
 // A scene's traffic: { roads, walks, track (our tram's polyline), back (the opposite track's, its trams' way), tram: { s,
-// v }, seed, surface (the ground's height at x, y: 0 without) }. Returns the Traffic; its game stub is T.game (T.game.hits:
-// the collisions the rules report).
-export function build({ roads = [], walks = [], track = null, back = null, tram = null, seed = 1, surface = () => 0 } = {}) {
-  const N = network(roads, walks);
+// v }, seed, surface (the ground's height at x, y: 0 without), local (the city's format: roads whose lanes are a car's for
+// its own places only), shut (the city's format: roads not open to cars) }; `format`: the roads and lanes in the city's format
+// ('city', #1190) or the build's own of a line ('line', data/lineN.network.json). Returns the Traffic; its game stub is
+// T.game (T.game.hits: the collisions the rules report).
+export function build({ roads = [], walks = [], track = null, back = null, tram = null, seed = 1, surface = () => 0, local = [], shut = [], format = FORMAT } = {}) {
+  const N = network(roads, walks), city = format === 'city' ? cityNetwork(roads, N, local, shut) : null;
   const route = new Route(dense(track || [[-500, 9000], [500, 9000]], 1));
   const hits = [];
   const game = {
@@ -65,7 +139,8 @@ export function build({ roads = [], walks = [], track = null, back = null, tram 
     _collision(what) { hits.push({ clock: this.clock, what }); },
   };
   const ground = { surface, way: () => () => 0, profile: { height: () => 0, overBridge: () => false } };
-  const T = new Traffic({ line: 'scene', network: N, roads: N.roads, stops: [] }, route, ground, game, rng(seed));
+  const T = new Traffic({ line: 'scene', network: N, roads: N.roads, stops: [], ...(city && { cityRoads: city.R, cityLanes: city.C, cityArea: null }) },
+    route, ground, game, rng(seed));
   T.index = new Map(); // (no spawning: the scene's cars and walkers only)
   T.spawnTimer = Infinity;
   T.backLimits = []; // (no tram comes on the opposite track: its speed limits, from the line's data, are not needed)
