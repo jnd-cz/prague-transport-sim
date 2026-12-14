@@ -91,7 +91,8 @@ export class Autopilot {
     this.bellCooldown -= dt;
     const mild = this.mild = this._mild(g, tr), coastT = COAST_T * (1 + mild);
 
-    // doors: open at the platform, close once everyone is aboard and it is departure time
+    // doors: open at the platform, close once everyone is aboard and it is departure time (at a run's trip's last stop
+    // once everyone is off: its time is the arrival, the user, #1285)
     if (st) {
       const atStop = tr.v < 0.05 && g._atStop(st);
       if (atStop && !st.served && g.doorState === 'closed') g.toggleDoors();
@@ -100,7 +101,7 @@ export class Autopilot {
       // (once the doorway is clear, #942: everyone boarding past the leaves' line, everyone alighting past it outward, those on the
       // steps finishing while the doors close; before, once the last one was on the floor; and nobody is still running for it)
       const clear = g.doorwayClear ? g.doorwayClear(st) : st.served && st.waiting === 0 && st.alight === 0; // (tools/test_drives.py's stand-in game)
-      if (atStop && clear && !g.runnersFor?.(st) && g.doorState === 'open' && g.clock >= st.sched) g.toggleDoors();
+      if (atStop && clear && !g.runnersFor?.(st) && g.doorState === 'open' && (st.last || g.clock >= st.sched)) g.toggleDoors();
     }
 
     // target speed: line speed, upcoming restrictions, then everything we must stop for

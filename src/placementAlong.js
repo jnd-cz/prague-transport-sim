@@ -17,52 +17,102 @@ const DISTANT_BACK = 120, DISTANT_FIRST = 30;
 
 // a stop's platform fields the route reads as they are (tools/stop_platform.py record)
 const SHELTER_BACK = 12; // m: a rule's shelter behind its stop point (tools/stop_platform.py)
+// m: on a later pass of a route over a record's place (a run's trips, one route over the same track again, #1285), its
+// other places are read on the pass nearest it within this (a signal's stop line and crossing lie within 60 m of its s0
+// on the five lines' routes)
+export const PASS_NEAR = 200;
 const THINGS = ['inner', 'outer', 'surveyed', 'standIn', 'shelterOuter', 'band'];
+const NONE = Object.freeze([]);
 
 export class PlacementAlong {
-  // `route`: src/graphRoute.js GraphRoute (its pieces: edge, dir, from, to, s0, s1)
-  constructor(route) {
+  // `route`: src/graphRoute.js GraphRoute (its pieces: edge, dir, from, to, s0, s1). `passes`: a record whose place the
+  // route passes more than once is read on each pass (a run's trips, #1285); else on its first pass alone, as
+  // tools/city_placement_check.py reads a line's route. The first pass is read the same either way.
+  constructor(route, { passes = false } = {}) {
     this.route = route;
+    this.multi = passes;
     this.on = new Map(); // `${edge},${dir}` -> [piece index]
+    // (the same lists by a number, edge * 2 and 1 the way +1, for the pieces passed one way or the other: the timetable's
+    // trams read places thousands of times a step, each made a string, #1284)
+    this.byNum = new Map();
     route.pieces.forEach((p, k) => {
       const key = `${p.edge},${p.dir}`;
       if (!this.on.has(key)) this.on.set(key, []);
       this.on.get(key).push(k);
+      if (p.dir === 1 || p.dir === -1) {
+        const n = p.edge * 2 + (p.dir > 0 ? 1 : 0);
+        if (!this.byNum.has(n)) this.byNum.set(n, []);
+        this.byNum.get(n).push(k);
+      }
     });
   }
 
-  // the piece passing (e, m) the way d, or -1
-  pieceAt(e, m, d) {
-    for (const k of this.on.get(`${e},${d}`) || []) {
+  // (the pieces on edge e the way d, in the route's order)
+  _pieces(e, d) {
+    return (d === 1 || d === -1 ? this.byNum.get(e * 2 + (d > 0 ? 1 : 0)) : this.on.get(`${e},${d}`)) || NONE;
+  }
+
+  // the piece passing (e, m) the way d, or -1: its first pass, or with `near` (a route s) the pass nearest that within
+  // PASS_NEAR
+  pieceAt(e, m, d, near = null) {
+    let best = -1, far = Infinity;
+    for (const k of this._pieces(e, d)) {
       const p = this.route.pieces[k];
-      if (Math.min(p.from, p.to) - 1e-6 <= m && m <= Math.max(p.from, p.to) + 1e-6) return k;
+      if (!(Math.min(p.from, p.to) - 1e-6 <= m && m <= Math.max(p.from, p.to) + 1e-6)) continue;
+      if (near === null) return k;
+      const x = Math.abs(this._at(p, m) - near);
+      if (x <= PASS_NEAR && x < far) { best = k; far = x; }
     }
-    return -1;
+    return best;
+  }
+
+  // (piece p's s at m on its edge)
+  _at(p, m) { return p.s0 + (p.s1 - p.s0) * Math.abs(m - p.from) / (Math.abs(p.to - p.from) || 1); }
+
+  // every s the route passes (e, m) the way d, in its order
+  passes(e, m, d) {
+    const out = [];
+    for (const k of this._pieces(e, d)) {
+      const p = this.route.pieces[k];
+      if (Math.min(p.from, p.to) - 1e-6 <= m && m <= Math.max(p.from, p.to) + 1e-6) out.push(this._at(p, m));
+    }
+    return out;
+  }
+
+  // a record's anchor at each pass the reader reads (`multi`): the first as sEither reads it, then the route's other
+  // passes either way, by s; without `multi` the first alone. [[s, near]]: near null on the first pass (its places read
+  // as they always were), else its s
+  _anchors(place, d = null) {
+    const first = d === null ? this.sEither(place) : place ? this.sOf(place[0], place[1], d) : null;
+    if (first === null || first === undefined) return [];
+    if (!this.multi) return [[first, null]];
+    const all = (d === null ? [1, -1] : [d]).flatMap((x) => this.passes(place[0], place[1], x));
+    return [[first, null], ...all.filter((s) => Math.abs(s - first) > 1e-6).sort((a, b) => a - b).map((s) => [s, s])];
   }
 
   // the route's s at the place (e, m) passed the way d, or null (the metres on from the piece's start, as the walks read)
-  sOf(e, m, d) {
-    const k = this.pieceAt(e, m, d);
-    if (k < 0) return null;
-    const p = this.route.pieces[k];
-    return p.s0 + (p.s1 - p.s0) * Math.abs(m - p.from) / (Math.abs(p.to - p.from) || 1);
+  sOf(e, m, d, near = null) {
+    const k = this.pieceAt(e, m, d, near);
+    return k < 0 ? null : this._at(this.route.pieces[k], m);
   }
 
   // the route's s at a place either way, or null
-  sEither(place) {
+  sEither(place, near = null) {
     if (!place) return null;
-    return this.sOf(place[0], place[1], 1) ?? this.sOf(place[0], place[1], -1);
+    if (near === null) return this.sOf(place[0], place[1], 1) ?? this.sOf(place[0], place[1], -1);
+    const a = this.sOf(place[0], place[1], 1, near), b = this.sOf(place[0], place[1], -1, near);
+    return a === null ? b : b === null ? a : Math.abs(a - near) <= Math.abs(b - near) ? a : b;
   }
 
   // A signal or switch record as this route reads it: the way out (`leg`) or in (`from`) it takes where `ways` lists it,
   // null where that way has none (tools/city_placement_check.py resolve). A signal is looked for by its s0 either way, a
   // switch (`trunk`) by its fork the way it is faced.
-  resolve(rec) {
+  resolve(rec, near = null) {
     if (!rec.ways) return rec;
     const [e, m] = rec.s0 ?? rec.at, P = this.route.pieces;
     let seq = null, back = null;
     for (const d of (rec.trunk !== undefined ? [rec.dir, -rec.dir] : [1, -1])) {
-      const k = this.pieceAt(e, m, d);
+      const k = this.pieceAt(e, m, d, near);
       if (k < 0) continue;
       seq = new Set(P.slice(k + 1, k + 1 + AHEAD).map((p) => p.entry));
       back = new Set(P.slice(Math.max(0, k - AHEAD), k).map((p) => p.exit));
@@ -89,10 +139,10 @@ export class PlacementAlong {
   // knows it (data/city.junctions.json, src/lineJunctions.js).
   signals(list) {
     const out = [];
-    for (const { s0, at, r } of this.signalRecords(list)) {
-      const d = { id: r.id, s0, s: at, cross: this.sEither(r.cross), edge: this.sEither(r.edge), rule: r.rule,
+    for (const { s0, at, r, near } of this.signalRecords(list)) {
+      const d = { id: r.id, s0, s: at, cross: this.sEither(r.cross, near), edge: this.sEither(r.edge, near), rule: r.rule,
         key: `${String(r.id).split('/').pop()}@${r.at[0]}${r.dir > 0 ? '+' : '-'}` };
-      if (r.farEdge) d.farEdge = this.sEither(r.farEdge);
+      if (r.farEdge) d.farEdge = this.sEither(r.farEdge, near);
       for (const k of ['demand', 'drop', 'hang', 'head', 'goDir', 'backCross', 'approach']) if (r[k] !== undefined) d[k] = r[k];
       if (r.goDir !== undefined) d.distant = r.distant && at - DISTANT_BACK >= DISTANT_FIRST ? at - DISTANT_BACK : null;
       out.push(d);
@@ -100,17 +150,23 @@ export class PlacementAlong {
     return out.sort((a, b) => a.s0 - b.s0);
   }
 
-  // [{ s0, at, r }]: the records the route reads (r: with the way it takes), their s0 and stop line at its s
+  // [{ s0, at, r, near }]: the records the route reads (r: with the way it takes), their s0 and stop line at its s, at
+  // each pass (`multi`; near: the pass's s0, null on the first)
   signalRecords(list) {
     const out = [];
     for (const rec of list) {
-      const s0 = this.sEither(rec.s0);
-      if (s0 === null) continue;
-      const r = this.resolve(rec);
-      if (!r) continue;
-      const at = this.sEither(r.at);
-      if (at === null || this.sOf(r.at[0], r.at[1], r.dir) === null) continue;
-      out.push({ s0, at, r });
+      const seen = new Set();
+      for (const [s0, near] of this._anchors(rec.s0)) {
+        const r = this.resolve(rec, near);
+        if (!r) continue;
+        const at = this.sEither(r.at, near);
+        if (at === null || this.sOf(r.at[0], r.at[1], r.dir, near) === null) continue;
+        // (a pass the other way near one read already finds the same stop line)
+        const k = Math.round(at * 10);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push({ s0, at, r, near });
+      }
     }
     return out.sort((a, b) => a.s0 - b.s0);
   }
@@ -123,15 +179,14 @@ export class PlacementAlong {
   // route (a terminus's sign past its end) is left out.
   stops(list) {
     const out = [];
-    for (const st of list) {
-      const s = st.point && this.sOf(st.point[0], st.point[1], st.dir);
-      if (s === null || s === undefined) continue;
+    for (const st of list) for (const [s, near] of this._anchors(st.point, st.dir)) {
       const d = { id: st.id, name: st.name, s, side: st.side, off: st.off, request: !!st.request, vienna: st.vienna ?? null };
-      if (st.sign) { d.sign = this.sEither(st.sign); d.signSrc = st.signSrc; if (st.signOff !== undefined) d.signOff = st.signOff; }
-      if (st.p0) d.p0 = this.sEither(st.p0);
-      if (st.p1) d.p1 = this.sEither(st.p1);
+      if (near !== null) d.pass = true; // (a later pass of a stop met before: src/cityDrive.js draws its sign once)
+      if (st.sign) { d.sign = this.sEither(st.sign, near); d.signSrc = st.signSrc; if (st.signOff !== undefined) d.signOff = st.signOff; }
+      if (st.p0) d.p0 = this.sEither(st.p0, near);
+      if (st.p1) d.p1 = this.sEither(st.p1, near);
       if (st.band) {
-        const at = (q) => this.sOf(q[0], q[1], st.dir) ?? this.sEither(q);
+        const at = (q) => this.sOf(q[0], q[1], st.dir, near) ?? this.sEither(q, near);
         for (const k of THINGS) if (st[k] !== undefined) d[k] = st[k];
         const ps = st.post && at(st.post[0]), sh = st.shelter && at(st.shelter[0]);
         if (ps != null) d.post = [ps, st.post[1]];
@@ -169,14 +224,14 @@ export class PlacementAlong {
   // the record's trunk (src/graphRoute.js facing).
   switches(list) {
     const out = [], P = this.route.pieces;
-    for (const rec of list || []) {
-      const k = this.pieceAt(rec.at[0], rec.at[1], rec.dir);
+    for (const rec of list || []) for (const [s, near] of this._anchors(rec.at, rec.dir)) {
+      const k = this.pieceAt(rec.at[0], rec.at[1], rec.dir, near);
       if (k < 0 || k === P.length - 1 || P[k].exit !== rec.trunk) continue;
-      const r = this.resolve(rec);
+      const r = this.resolve(rec, near);
       if (!r) continue;
-      const d = { id: r.id, s: this.sOf(rec.at[0], rec.at[1], rec.dir), contact: this.sEither(r.contact), indicator: this.sEither(r.indicator) };
-      if (r.turn !== undefined) d.turn = r.turn && { side: r.turn.side, to: this.sEither(r.turn.to) };
-      if (r.speed) d.speed = { ...r.speed, plate: this.sEither(r.speed.plate), call: this.sEither(r.speed.call), entry: this.sEither(r.speed.entry) };
+      const d = { id: r.id, s, contact: this.sEither(r.contact, near), indicator: this.sEither(r.indicator, near) };
+      if (r.turn !== undefined) d.turn = r.turn && { side: r.turn.side, to: this.sEither(r.turn.to, near) };
+      if (r.speed) d.speed = { ...r.speed, plate: this.sEither(r.speed.plate, near), call: this.sEither(r.speed.call, near), entry: this.sEither(r.speed.entry, near) };
       out.push(d);
     }
     return out.sort((a, b) => a.s - b.s);
@@ -186,7 +241,7 @@ export class PlacementAlong {
   // on the route, one where several lie within CROSSING_GAP m after the first (tools/placement.py merged_crossings)
   crossings(list) {
     const found = [];
-    for (const c of list) for (const q of c.on) { const v = this.sEither(q); if (v !== null) found.push(v); }
+    for (const c of list) for (const q of c.on) for (const [v] of this._anchors(q)) found.push(v);
     found.sort((a, b) => a - b);
     const out = [];
     for (const s of found) if (!out.length || s - out[out.length - 1] >= CROSSING_GAP) out.push(s);
@@ -196,10 +251,7 @@ export class PlacementAlong {
   // The roads and footways over the track: [{ way, kind, s, half }] by s
   roads(list) {
     const out = [];
-    for (const r of list) {
-      const s = this.sEither(r.on);
-      if (s !== null) out.push({ way: r.way, kind: r.kind, s, half: r.half });
-    }
+    for (const r of list) for (const [s] of this._anchors(r.on)) out.push({ way: r.way, kind: r.kind, s, half: r.half });
     return out.sort((a, b) => a.s - b.s);
   }
 }

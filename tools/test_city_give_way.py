@@ -31,7 +31,8 @@ NEEDS = ["tiles.json", "city.routes.json", "city.rests.json", "tram.gtfs.zip"]
 # _giveWay on made-up bodies: a (37/1) standing at (0, 0), its way along x; b (30/2) its way along x = 50 from y = -D
 CASES = """async () => {
   const { CityTrams } = await import('/src/cityTrams.js');
-  const give = CityTrams.prototype._giveWay;
+  // (on a bare instance: _giveWay makes the pair's points' grid and the trams' keys on it, #1284)
+  const T = Object.assign(Object.create(CityTrams.prototype), { keys: new WeakMap(), _grid: null }), give = (p, q) => T._giveWay(p, q);
   const line = (f, n) => Array.from({ length: n }, (_, k) => f(k));
   const a = { id: { line: '37', run: 1 }, way: line((k) => [2 * k, 0], 51), pts: line((k) => [-2.5 * k, 0], 7), v: 0, late: 0, stood: 0, held: false, sigRoom: Infinity };
   const b = (o) => {

@@ -152,6 +152,7 @@ things are done, and why a rule exists, is in the files it points to:
 |---|---|---|---|
 | stops, load10 | 9 seed 2; 17 seed 1, `load10` seed 5 | one brake-to-drive change with nothing in front, 1.1–1.7 m before the stop point (Klamovka s 6091; Strossmayerovo náměstí s 14589) | #756 |
 | stops | 9 seed 4 (seeds 2–4 before the lanes batch, #1291) | the autopilot stops 5.18 m short at Palackého náměstí with nothing in front | #733 |
+| rain | 17 seed 1 | a collision at s 1165 (9 km/h): a car spawned on a lane the lanes file lays 36 m along our track against our trams, (-1283,-9060) | #1188 |
 | crossing | 17 | 3 unexplained pedestrian obstructions: a ground footway up to 29 mm over the rail head (-2486,-8571; -2524,-9070; -730,-2562) | #1219 |
 | page load | lines without them | console 404s for optional sidecars (`line9.dtm.json`, `.signals`) | (expected) |
 
