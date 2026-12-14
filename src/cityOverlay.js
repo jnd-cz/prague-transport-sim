@@ -24,7 +24,7 @@
 //                          on the rails), 0.35 m up; cyan curves the paths through the junctions (the build's, from a
 //                          lane's end to the next lane's start), teal the joins where two edges meet
 // Not here, the city's files having none yet: the lowered kerbs, OSM's stop-line nodes, what holds each standing car
-// (the free ride has no traffic), the diagnostic speed boards.
+// (the free ride has no traffic). The diagnostic speed boards are src/cityTrackSigns.js's, shown with this overlay.
 import * as THREE from 'three';
 import { PLACEHOLDER, yaw } from './features.js';
 import { shelterOf } from './platforms.js';

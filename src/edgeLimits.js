@@ -57,6 +57,33 @@ export function limitsAlong(file, pieces, length, { top = Infinity, gentle = fal
   return { step: STEP, values, restriction: (s) => fine[metre(s)], at: (s) => { const m = metre(s); return Math.min(base[m], fine[m]); } };
 }
 
+// Diagnostic boards along a route (src/game.js, the city's src/cityTrackSigns.js): a curve's limit with no real sign (R 25
+// m and more; kept for diagnosis until a more stable release, maintainer, 2026-11-08). Where the limit lies under both
+// the posted speed and the restrictions for 25 m or more: the lowest at the start, 12 m before it, and the speed after
+// it. They show only with the debug overlay (F8, src/debugOverlay.js; #389): in the old design they read as real signs,
+// three to one against those. `lim`: limitsAlong's; `postedAt(s)`: km/h posted at route s (50 untagged, under the car's
+// top); `plan`: signsAlong's boards (none near a curve's own board). [{ s, v, movable }], movable 'after' for one that
+// raises the limit (mounted past a platform, not before it).
+export function diagnosticBoards(lim, postedAt, plan) {
+  const out = [], step = lim.step, vals = lim.values;
+  const curveBin = (i) => vals[i] < Math.min(postedAt(i * step), lim.restriction(i * step + step / 2));
+  const near = (s) => plan.some((g) => g.kind === 'smallRadius' && Math.abs(g.s - s) < 40);
+  let last = -1e9;
+  for (let i = 1; i < vals.length; i++) {
+    if (!curveBin(i) || curveBin(i - 1)) continue;
+    let k = i, low = vals[i];
+    while (k < vals.length && curveBin(k)) low = Math.min(low, vals[k++]);
+    if ((k - i) * step < 25 || near(i * step)) { i = k; continue; }
+    for (const [s, v] of [[i * step - 12, low], [k * step, vals[Math.min(k, vals.length - 1)]]]) {
+      if (s - last < 35 || s < 20) continue;
+      last = s;
+      out.push({ s, v, movable: v > low ? 'after' : true });
+    }
+    i = k;
+  }
+  return out;
+}
+
 // [[from, to]] in route metres of the turning loops' paths (file.loops: [[edge, dir], ...]) the route follows whole, or
 // starts or ends on (tools/track_loops.py on_route, tools/edge_limits.py loops_on)
 export function loopsOn(paths, pieces) {
