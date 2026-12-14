@@ -29,6 +29,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `city_ground.py` (-P -E): A tile's ground built from the city's files, and the same over many tiles (#715 stage C5): · DATA.md › Publishing
 - `city_heads.py` (-P -E): The city's signal heads where they stand (#1035): the tram heads, each tied to the crossings it guards and to the
 - `city_landmarks.py` (-P -E): The city's landmarks (#715 stage D, step 4): #610's rule over the whole city's 3D buildings (raw/geoport… · DATA.md › Publishing
+- `city_lanes.py` (-P -E): The city's lanes (#1188; step 2 of docs/decisions/2026-12-10-city-traffic.md §8): data/city.lanes.jso… · DEVELOPING.md › Review mode
 - `city_names.py` (-P -E): The names of the streets along the city's tracks and of the city's quarters, for a place's name on the page (#1107).
 - `city_osm.py` (-P -E): OSM's layers round the city's tracks (#715 step 4): what tools/build_line.py reads round one line'… · DEVELOPING.md › The city's steps
 - `city_placement.py` (-P -E): What stands on the track, placed per edge of the city's graph and direction (#1025; #715 step 4, for #34): the
@@ -112,9 +113,11 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `ipr_layers.py` (-I): IPR's planning layers kept whole in the snapshot (#1113; the maintainer, 2026-12-07: store them): wh… · DATA.md › IPR's planning layers
 - `ipr_pits.py` (-P -E): Narrow deep pits in IPR's 2023 lidar under the survey's streets, filled from their rim (#867), and its ramps under a
 - `ipr_track_scheme.py` (-P -E): What every track is laid in by IPR's network scheme (the track standar… · DATA.md › The track surfaces by IPR's network scheme
+- `junction_areas.py` (-P -E): A junction as the lanes see it (#1188; the plan in that issue, 2026-12-11): an area with arms, not OSM's nodes.
 - `junction_review.py` (-P -E): Which of OSM's road nodes are one junction, on the orthophoto (#16): the cards that calibrate tools/street_graph.py's
 - `junctions.py` (-P -E): The city's signalled junctions as their controllers read them (#33): per controller its signal groups and the
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · DEVELOPING.md › The city's steps
+- `lane_marks.py` (-P -E): The painted lines along the city's streets, read from IPR's orthophoto (#556): what tools/carriageway… · DEVELOPING.md › Review mode
 - `layer_keys.py` (-P -E): A tile's layers keyed by tile (#1243): what a tile's objects read, kept with the layers' files it built, so… · DATA.md › Publishing
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network, writte… · DEVELOPING.md › The single steps
 - `line_structures.py` (-P -E): The route's structures for the game (#480, #276 step 2): where it runs on a bridge, which s… · DEVELOPING.md › The single steps
@@ -128,7 +131,6 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `mosty3d.py` (-P -E): IPR Mosty 3D (3D bridges) for the whole city: the layer's every mesh node, for the track-height import (#192).
 - `network.py` (-P -E): The network as a layer the build makes (#658): what each shift's Start built from the surv… · DEVELOPING.md › How the game's parts work
 - `open_track.py` (-P -E): Open ballast track from the lidar (#591): where the rails stand over IPR's bare earth, the lidar sees ballast.
-- `ortho_lanes.py` (-P -E): Pilot: lane markings from the IPR Praha orthophoto along a stretch of a line.
 - `osm_local.py` (-P -E): OSM from a local extract instead of the public Overpass servers (maintainer, 2026-10-23: bui… · DEVELOPING.md › Rebuild the line data
 - `osm_signals.py` (-P -E)
 - `osm_speeds.py` (-P -E): Posted speeds and dedicated track along a built line, from the OSM tram ways (the data · DEVELOPING.md › How the game's parts work
@@ -177,6 +179,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `street_furniture_models.js` (page): Models from IPR catalogue UK.2, UK.4, UK.5, US.4 and Z.1–Z.14.
 - `street_graph.py` (-P -E): The city's road and footway graphs beside its track graph (#16; the maintainer's direction of 2026-12-04: built
 - `street_heads.py` (-P -E): The car and walkers' heads where they stand, and every head's controller (#1035 step 2, for #3… · DEVELOPING.md › The city's steps
+- `street_lay.py` (-P -E): The street's line laid on its carriageway (#556, #1188; the maintainer, 2026-12-13: OSM's line fitted on the road
 - `street_profile.py` (-P -E): Street profiles: the carriageways' heights along their centrelines fitted as the track's are, grad… · DEVELOPING.md › Heavy jobs
 - `style_pieces.py` (-P -E): The track between two style borders, piece by piece, for the maintainer to confirm or to pin exactl… · DEVELOPING.md › Review mode
 - `submission_check.py` (-P -E, browser): A submitted package checked as the game checks it, and pictured (#580): tools/submissions.py --check ID.
