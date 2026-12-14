@@ -9,7 +9,8 @@ tiles, data/city.routes.json, data/city.junctions.json and data/tram.gtfs.zip).
   - begun at its stop, the shift's start said;
   - "at the platform" at its stop, not 50 m before it;
   - the doors opened 50 m before the next stop and 300 m before it: the line game's two messages;
-  - a collision with the tram ahead: 400 points, the tram held 8 s, 60 s lost on the run's later departures;
+  - a collision with the tram ahead: 400 points, the tram held 10 s to recover, nothing added to its departures'
+    deviations; set back on the rails after a derailment, held 10 s too (the user, 2026-12-14);
   - the sand box refilled at a trip's end;
   - driven by the autopilot: the junction turns and the kerb stops along its route, and its indicators on at them.
 - 31/1's run begun in its depot's yard (test_run_depot's): the shift's start in the depot said."""
@@ -83,11 +84,16 @@ RULES = """async () => {
   G.trams = { roomAhead: () => 0.1, aheadOf: { line: '9' } };
   G.touching = false; T.v = 3;
   G._stepTrams();
-  out.hit = { pts: score - G.score, pen: G.penalties.collision ?? null, hold: G.holdTimer, lost: G.lost, said: said().slice(-1) };
+  out.hit = { pts: score - G.score, pen: G.penalties.collision ?? null, hold: G.holdTimer, said: said().slice(-1) };
   G.trams = trams;
   let held = 0;
-  for (let i = 0; i < 200; i++) { G.update(STEP_, {}); if (T.forcedStop) held += STEP_; }
+  for (let i = 0; i < 300; i++) { G.update(STEP_, {}); if (T.forcedStop) held += STEP_; }
   out.held = +held.toFixed(2);
+  // (derailed, then set back on the rails: held as long)
+  G.derailed = true; G.rerail();
+  held = 0;
+  for (let i = 0; i < 300; i++) { G.update(STEP_, {}); if (T.forcedStop) held += STEP_; }
+  out.rerailed = +held.toFixed(2);
   const k = G.log.length;
   G._finishStop({ name: 'x', trip: 0, served: true, sched: G.clock, departClock: G.clock, last: false });
   out.dev = G.log[k]?.dev ?? null;
@@ -155,9 +161,10 @@ def main_test(base):
         check(any("Not at the platform yet" in m for m in r["near"]) and any("No platform here" in m for m in r["far"]),
               f"the doors opened off the platform: 50 m before {r['near'][-1:]}, 300 m before {r['far'][-1:]}")
         h = r["hit"]
-        check(h["pts"] == 400 and h["hold"] == 8 and h["lost"] == 60 and r["held"] >= 7.9 and r["held"] <= 8.2,
-              f"a collision with the tram ahead: {h['pts']} points, held {r['held']} s, {h['lost']} s lost: {h['said']}")
-        check(r["dev"] is not None and abs(r["dev"] - 60) < 0.01, f"a departure on time after it: {r['dev']} s late")
+        check(h["pts"] == 400 and h["hold"] == 10 and 9.9 <= r["held"] <= 10.2,
+              f"a collision with the tram ahead: {h['pts']} points, held {r['held']} s to recover: {h['said']}")
+        check(r["dev"] is not None and abs(r["dev"]) < 0.01, f"a departure on time after it: {r['dev']} s late (no time added)")
+        check(9.9 <= r["rerailed"] <= 10.2, f"set back on the rails after a derailment: held {r['rerailed']} s to recover")
         check(r["sand"] == 1, f"the sand box after a trip's end: {r['sand']} (was 0.2)")
 
         page.goto(f"{base}/index.html?line=city&radio=0&trip={pick['first']}&day={pick['date']}")

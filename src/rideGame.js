@@ -20,10 +20,10 @@
 // (src/game.js _runJunction): a tram committed to the junction holds its go, one standing at the stop line with no
 // call lit calls by hand, a head passed at stop costs 200 points on a run (said, without points, on the free ride).
 // The timetable's trams ahead on our track (src/cityTrams.js `trams`) are what the autopilot keeps behind. Driven into
-// one, the tram is held COLLISION_HOLD s, and on a run it costs TRAM_PENALTY points and COLLISION_LOST s: the line game
-// puts its clock on by them (src/game.js _collision), but here the clock is the city's, which the timetable's trams and
-// the junctions run by, so the run's time lost is kept apart (`lost`) and added to every departure's deviation after
-// it, as the desk's lateness (src/hud.js), #1309.
+// one, the tram is held RECOVER s, and on a run it costs TRAM_PENALTY points; set back on the rails after a derailment,
+// it is held as long. No time is added besides: the line game puts its clock on by 60 s (src/game.js _collision), but
+// here the run's delay is what the hold costs it against the timetable (the user, 2026-12-14, #1309: "add timer to
+// recover the car, something like 10s, don't add artificial delay").
 //
 // On a run of the timetable (#1184, `run`: src/cityRun.js through src/cityDrive.js) the route's stops are the run's,
 // each with its departure in the timetable, and the stop rules are the line game's (src/stopRules.js): the zone where
@@ -59,8 +59,7 @@ const STAND = 15;       // m before its stop line a tram standing counts as stan
 const SIGNAL_PENALTY = 200; // points for a head passed at stop (src/game.js)
 const SECTION_PENALTY = 300; // points for a shared section's entry head passed at stop (the line game's, src/game.js)
 const TRAM_PENALTY = 400; // points for running into the tram ahead (src/game.js _collision's 'obj.tramAhead')
-const COLLISION_HOLD = 8; // s a collision holds the tram (src/game.js _collision holdTimer)
-const COLLISION_LOST = 60; // s a collision costs a run (src/game.js _collision: the clock on by them; here `lost`)
+const RECOVER = 10;      // s the tram is held after a collision, or once set back on the rails (the user, 2026-12-14, #1309)
 const END_SHORT = 1;    // m short of a run's pull-in's end the autopilot stands (#1247): the yard's track end
 const PULL_END = 5;     // m from it a tram standing has pulled in: the run's end
 export const OFF_ROUTE = 150; // points for leaving a run's route by a switch (the line game's wrong switch, src/game.js)
@@ -86,8 +85,7 @@ export class RideGame {
     this.messages = [];
     this.score = 0;
     this.penalties = {};
-    this.lost = 0;      // s a run lost to collisions, added to its departures' deviations (#1309)
-    this.holdTimer = 0; // s a collision still holds the tram
+    this.holdTimer = 0; // s the tram is still held, recovering (RECOVER)
     this.log = [];             // a run's stops as left: { name, trip, dev | arr | missed | skipped }
     this.finished = false;     // (the line game's: never set here, see above)
     this.ended = null;         // the run's end: { why: 'end' | 'left', clock, s, stop (the stop's name it ended at or before) }
@@ -349,7 +347,7 @@ export class RideGame {
       return;
     }
     if (st.last || st.sched === null) { this.log.push({ name: st.name, trip: st.trip, arr: st.arriveClock ?? this.clock }); return; }
-    st.dev = (st.departClock ?? this.clock) + this.lost - st.sched;
+    st.dev = (st.departClock ?? this.clock) - st.sched;
     this.log.push({ name: st.name, trip: st.trip, dev: st.dev });
     this.scored(departed(st.dev));
   }
@@ -384,14 +382,14 @@ export class RideGame {
   saved() {
     const stops = [...this.runStops].map(([n, o]) => [n, { arrived: o.arrived, served: o.served, arriveClock: o.arriveClock ?? null,
       departClock: o.departClock, done: o.done, dev: o.dev, skipped: !!o.skipped }]);
-    return { score: this.score, penalties: { ...this.penalties }, log: this.log.slice(), mark: this._mark, stops, derailed: this.derailed, lost: this.lost,
+    return { score: this.score, penalties: { ...this.penalties }, log: this.log.slice(), mark: this._mark, stops, derailed: this.derailed,
       doors: this.doorState === 'closed' || this.doorState === 'closing' ? 'closed' : 'open' };
   }
 
   // What `saved` gave put back on a run begun again: the stops' states by their index (`stops` false, the run's route of
   // another graph build: none, the stops before its start passed as a run begun at a later stop passes them)
   restore(o, stops = true) {
-    Object.assign(this, { score: o.score, penalties: { ...o.penalties }, log: o.log.slice(), _mark: { ...o.mark }, derailed: !!o.derailed, lost: o.lost || 0 });
+    Object.assign(this, { score: o.score, penalties: { ...o.penalties }, log: o.log.slice(), _mark: { ...o.mark }, derailed: !!o.derailed });
     if (stops) {
       this.runStops.clear();
       for (const [n, st] of o.stops) this.runStops.set(n, { ...st });
@@ -448,6 +446,7 @@ export class RideGame {
     const tram = this.tram;
     this.derailed = false;
     this.derailT = 0;
+    this.holdTimer = RECOVER; // (the car recovered, #1309)
     tram.v = 0;
     if (tram.eq.mode === 'arcade') tram.eq.setLever(-5); else tram.eq.pressTo(-5);
   }
@@ -703,9 +702,9 @@ export class RideGame {
     if (tram.v > 1.4 && !this.touching) {
       this.audio.emit('crash');
       this.collisions = (this.collisions || 0) + 1;
-      this.holdTimer = COLLISION_HOLD;
+      this.holdTimer = RECOVER;
       const text = t('msg.collision', { what: t('obj.tramAhead', { line: this.trams.aheadOf?.line ?? '' }) });
-      if (this.onRun) { this.penalty('collision', TRAM_PENALTY, text); this.lost += COLLISION_LOST; } else this.msg(text, 'bad', 5);
+      if (this.onRun) this.penalty('collision', TRAM_PENALTY, text); else this.msg(text, 'bad', 5);
     }
     this.touching = true;
     if (tram.v > 0) tram.v = 0;
@@ -825,7 +824,7 @@ export class RideGame {
       this.action.t -= dt;
       tram.forcedStop = true;
       if (this.action.t <= 0) { const a = this.action; this.action = null; a.done(); }
-    } else if (this.holdTimer > 0) { this.holdTimer -= dt; tram.forcedStop = true; } // (after a collision)
+    } else if (this.holdTimer > 0) { this.holdTimer -= dt; tram.forcedStop = true; } // (recovering: RECOVER)
     else tram.forcedStop = this.derailed; // (a derailed tram stands)
     tram.loadW = ([0, 3000, 10000][this.climate.saloon] * tram.cars + [0, 0, 2000, 4000][this.climate.cab]) * (input.cutout ? 0 : 1);
     tram.buttonA = input.switchBtn && tram.eq.buttonLive ? tram.voltage / 5.5 : 0;
