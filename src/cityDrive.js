@@ -117,7 +117,7 @@ const KEPT = 'tram.cityPlace'; // (the last ride, `keep`: its place, and since #
 const SAVE_EVERY = 10; // s of a ride between its records (and as the tram leaves each stop)
 const OFF_LOOK = 12;   // a run's stops ahead looked at for the ways back to its route (#1261)
 const OFF_NEAR = 300;  // m: the shortest way on is the earliest stop within this of the least detour (#1261, measured there)
-const RIDE = ['from', 'to', 'trip', 'day', 'route', 'dir', 'at', 'place', 'stop']; // an address's ride; its other switches go on with each ride
+const RIDE = ['from', 'to', 'trip', 'day', 'route', 'dir', 'at', 'place', 'stop', 'depot']; // an address's ride; its other switches go on with each ride
 const IDLE_MS = 250;  // ms between the draws behind the menu or a pause (src/main.js's, #149)
 const LEAD = 20;      // s before its departure a run begins at its stop, the doors open (the user, 2026-12-11; the line game's 40)
 // The menu's first place on a device that kept none: a quiet one whose tiles load quickly (the user, 2026-12-11).
@@ -373,7 +373,8 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       // (the turns by its vehicle's plan, as the timetable's trams have theirs, where that has no reversal; else as a
       // one-ended car drives them: forward only, #1247)
       const at = runOf(dayCtx.day, tripId), F = dayFleet(dayCtx), fv = at && F.vehicles.find((v) => v.trips[0].id === at.vehicle.trips[0]);
-      run = runRoute(dayCtx.day, new Map(dayCtx.routes.routes.map((r) => [r.shape, r])), forward(Ways, graph, dayCtx.speeds.dir), tripId, Infinity, fv ? F.plan(fv) : null);
+      run = runRoute(dayCtx.day, new Map(dayCtx.routes.routes.map((r) => [r.shape, r])), forward(Ways, graph, dayCtx.speeds.dir), tripId, Infinity, fv ? F.plan(fv) : null,
+        { depot: q0.get('depot') === '1' });
       if (run.error) throw new Error(run.error);
       line = run.rec;
       first = startStop(run.rec, +q0.get('stop') || 0); // (`&stop=`: the call of the trip it begins at, the menu's, #1202)
@@ -438,6 +439,8 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // carsOf); a free ride's one. Before, always one
   const lineOf = run?.vehicle ? dayCtx.day.trips.find((x) => x[0] === run.vehicle.trips[0])?.[1] ?? line.route : line?.route;
   const tram = new Tram(line ? carsOf(dayCtx?.truth?.singleCars ?? null, lineOf, !!run?.run?.night) : 1);
+  // (a run from its depot, #1247: its front a tram's length into the way out of the yard, its whole body on it)
+  if (line?.pullOut && start.at === null) start.at = tram.length + 1;
   const ride = new FreeRide(graph, tracks, step, { ...start, dir: way }, tram.length, drive, line, names);
   tram.place = ride.place;
   // (the depots' and sidings' track, off the edges the timetable's routes run on: there Tab throws one switch at a
@@ -546,7 +549,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const hm = /^(\d{1,2}):(\d{2})$/.exec(q.get('time') || '');
   // (a ride continued: its clock, but for a run begun again at a stop on another graph build: that stop's time)
   let time = resume && (resume.same || resume.kind === 'free') ? resume.clock
-    : hm ? +hm[1] * 3600 + +hm[2] * 60 : run ? (line.stops[first][3] ?? run.trips[0].dep) - LEAD : 8 * 3600;
+    : hm ? +hm[1] * 3600 + +hm[2] * 60 : run ? (line.pullOut ? line.pullOut.t0 : line.stops[first][3] ?? run.trips[0].dep) - LEAD : 8 * 3600;
   let trams = null;
   // (m to where our tram would stand next, or Infinity: the head at stop, or on a run its next stop, #1285 point 8. The
   // others' right of way reads it)
