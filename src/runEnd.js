@@ -75,7 +75,8 @@ export class RunEnd {
   }
 
   // The end screen. `o`: { kind ('derailed' | 'end' | 'left'), line, title, sub, score (null: no points, a free ride),
-  // log, penalties, buttons [{ label, on, primary }] (the first is pressed by Enter, Esc, P and the pad's Start) }
+  // log, penalties, buttons [{ label, on, primary }] (the first is pressed by Enter, Esc, P and the pad's Start), extra (an
+  // element above the buttons: the offer of a performance report, src/perfTest.js offerPerf) }
   show(o) {
     const card = $('resultsCard');
     card.replaceChildren();
@@ -90,6 +91,7 @@ export class RunEnd {
       if (o.log?.length) card.append(el('h3', {}, t('res.stops')), table(o.log.map((l) => [l.name, stopWhat(l)])));
     }
     this.buttons = o.buttons.map((b, i) => el('button', { className: i === 0 ? 'primary' : '', textContent: b.label, onclick: b.on }));
+    if (o.extra) card.append(o.extra);
     card.append(el('div', { className: 'row' }, ...this.buttons));
     $('results').classList.remove('hidden');
     this.shown = o.kind;

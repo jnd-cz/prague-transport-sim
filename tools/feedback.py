@@ -506,26 +506,155 @@ def perf_table(got):
     CPU ms is the page's own time a frame (src/perf.js): against 1000 / fps it says what a smaller picture can gain.
     draw ms is a frame's draw waited for, and half / full the frames a second of a performance test's windows at half
     the resolution and of the full-resolution windows between them (src/perfTest.js, PT_WAIT and PT_WIN). A run that
-    names its frame's parts (src/perf.js FrameParts, #1225) gets a line under its row: parts(p)."""
+    names its frame's parts (src/perf.js FrameParts, #1225) gets a line under its row: parts(p); one with hitches,
+    their count and its three longest records: hitches(p). The city's page's reference run (src/perfTest.js
+    CityPerfTest) is the kind "city ref"."""
     rows = {}
     for _, n in got:
         p = n.get("perftest") if n.get("kind") == "perftest" else n.get("perf") if n.get("kind") == "perf" else None
         if p and p.get("frames"):
-            # (the reference run apart: line 17, the detailed model, the one result every machine has)
-            kind = "reference" if p.get("reference") else f"{n['kind']} {p.get('line', n.get('line', '?'))}"
+            # (the reference run apart: line 17, the detailed model, the one result every machine has; the city's page's
+            # reference run apart from the line game's, #1225)
+            kind = ("city ref" if p.get("city") else "reference") if p.get("reference") else f"{n['kind']} {p.get('line', n.get('line', '?'))}"
             gfx = p.get("gfx") or (n.get("machine") or {}).get("gfx") or ""
             rows.setdefault((machine(n), browser(n), kind, version(n), gfx), []).append(p)
     pct = lambda p, k: f"{p['over'][k]}%" if p.get("over", {}).get(k) is not None else "-"  # noqa: E731
-    out = [f"{'machine':48} {'browser':8} {'kind':12} {'version':8} {'runs':>4} {'fps':>6} {'>20 ms':>7} {'>33 ms':>7} {'CPU ms':>7} {'draw ms':>7} {'half / full':>11} {'GPU ms':>7}  gfx"]
+    out = [f"{'machine':48} {'browser':8} {'kind':12} {'version':8} {'runs':>4} {'fps':>6} {'>20 ms':>7} {'>33 ms':>7} {'CPU ms':>7} {'draw ms':>7} {'half / full':>11} {'GPU ms':>7} {'score':>11}  gfx"]
     for (m, b, k, v, x), ps in sorted(rows.items()):
         p = ps[0]  # (the latest)
         cpu, gpu, wait, half = p.get("cpuMs"), p.get("gpuMs"), p.get("drawWaitMs"), p.get("half")
         halves = f"{half['fps']} / {half['full']['fps']}" if half and half.get("full") else "-"
+        score = score_of(p)
         out.append(f"{m[:48]:48} {b:8} {k:12} {v:8} {len(ps):>4} {p['fps']:>6} {pct(p, '20'):>7} {pct(p, '33'):>7} "
                    f"{cpu if cpu is not None else '-':>7} {wait if wait is not None else '-':>7} {halves:>11} "
-                   f"{gpu if gpu is not None else '-':>7}  {x}".rstrip())
+                   f"{gpu if gpu is not None else '-':>7} {score:>11}  {x}".rstrip())
         if p.get("parts"):
             out.append(f"{'':4}{parts(p)}")
+        if any(k in p for k in ("outsideMs", "longFrames", "longTasks", "tileFetch")):
+            out.append(f"{'':4}{outside(p)}")
+        if p.get("tiles"):
+            out.append(f"{'':4}{tiles(p)}")
+        if p.get("gpu") or p.get("compiles"):
+            out.append(f"{'':4}{gpu_line(p)}")
+        if (p.get("hitches") or {}).get("n"):
+            out.extend(f"{'':4}{h}" for h in hitches(p))
+    return out
+
+
+def score_of(p):
+    """A run's processor score (src/perf.js cpuScore, #1225 step 5): "1210" as its summary was made, "1250 / 1210" a
+    test's at its departure and after its minute; "-" for a run from before the score."""
+    a, b = p.get("cpuScoreBefore"), p.get("cpuScore")
+    return f"{a} / {b}" if a is not None and b is not None else str(b) if b is not None else "-"
+
+
+def trace_lines(n, most=10):
+    """A note's recording (src/perf.js Trace, #1225 step 7): what and where, the intervals and own time, each part's
+    mean a frame and longest, then its `most` slowest frames, each an interval with the frame before it (its own time and
+    parts of 0.5 ms or more, as a hitch's record has them) and the events between the two, by the longer of the interval
+    and that frame's own time (a browser's frame times may hold a frame longer than the interval after it):
+    "66.7 ms at 12.3 s, 1212 m: the frame before 59.5 ms own (trams 31 · draw 10.6); tile 1446,1078 12.1 ms"."""
+    tr, p = n.get("trace") or {}, n.get("perf") or {}
+    cols, rows = tr.get("cols") or [], tr.get("rows") or []
+    out = [f"{n.get('id')}: {machine(n)}, {browser(n)}, {version(n)}, line {n.get('line')}: {tr.get('frames')} frames over {tr.get('seconds')} s"
+           + (" (cut at the rows' cap)" if tr.get("cut") else "")]
+    if (n.get("note") or "").strip():
+        out.append(f"  the player: {' '.join(n['note'].split())[:300]}")
+    if not rows:
+        return out
+    at = {c: i for i, c in enumerate(cols)}
+    val = lambda r, c: r[at[c]] if at.get(c) is not None and at[c] < len(r) and r[at[c]] is not None else 0  # noqa: E731
+    pct = lambda v, q: sorted(v)[min(len(v) - 1, int(len(v) * q))]  # noqa: E731
+    dts, owns = [val(r, "dt") for r in rows], [val(r, "own") for r in rows]
+    out.append(f"  interval ms p50 {pct(dts, 0.5)}, p90 {pct(dts, 0.9)}, longest {max(dts)}; own ms a frame {round(sum(owns) / len(owns), 2)} "
+               f"(p90 {pct(owns, 0.9)})" + (f"; the shift's {p.get('fps')} fps over {p.get('seconds')} s" if p.get("fps") else ""))
+    names = sorted(cols[5:], key=lambda c: -sum(val(r, c) for r in rows))
+    out.append("  parts ms a frame, mean (longest): " + " · ".join(f"{c} {round(sum(val(r, c) for r in rows) / len(rows), 2)} ({max(val(r, c) for r in rows)})" for c in names))
+    ev = tr.get("events") or []
+    out.append(f"  the {min(most, len(rows))} slowest frames (the interval or the frame before it, the longer):")
+    for k in sorted(range(len(rows)), key=lambda k: -max(val(rows[k], "dt"), val(rows[k - 1], "own") if k else 0))[:most]:
+        r, b = rows[k], rows[k - 1] if k else None
+        t0 = val(b, "t") if b else val(r, "t") - val(r, "dt")
+        where = f", {val(r, 's')} m" if at.get("s") is not None and r[at["s"]] is not None else ""
+        parts_ = " · ".join(f"{c} {val(b, c)}" for c in sorted(cols[5:], key=lambda c: -val(b, c)) if val(b, c) >= 0.5) if b else ""
+        before = f"the frame before {val(b, 'own')} ms own" + (f" ({parts_})" if parts_ else "") if b else "the first frame"
+        evs = "; ".join(f"{e[1]} {e[2]}" + (f" {e[3]} ms" if e[3] is not None else "") for e in ev if t0 <= e[0] <= val(r, "t"))
+        out.append(f"    {val(r, 'dt')} ms at {round(val(r, 't') / 1000, 1)} s{where}: {before}" + (f"; {evs}" if evs else ""))
+    return out
+
+
+def gpu_line(p):
+    """A run's GPU time per pass (src/perf.js GpuPasses, #1225 step 6) and its programs compiled, on one line: "gpu ms a
+    frame, mean (p90): main 2.1 (2.8) · landmarks 0.3 (0.4) · mirror 0.9 (1.2) · draw 2.4 (3.1); compiled 3 programs,
+    120 ms (the page 130, 2100 ms)" (draw: a frame's passes but the mirror's); without a timer "gpu: no timer, a draw
+    waited for 9.1 ms (p90 14) in 58 samples; …"."""
+    g, c, out = p.get("gpu") or {}, p.get("compiles") or {}, []
+    if g.get("timer"):
+        out.append("gpu ms a frame, mean (p90): " + " · ".join(f"{k} {v.get('ms')} ({v.get('p90')})" for k, v in g.items() if isinstance(v, dict)))
+    elif g.get("wait"):
+        w = g["wait"]
+        out.append(f"gpu: no timer, a draw waited for {w.get('ms')} ms (p90 {w.get('p90')}) in {w.get('n')} samples")
+    if c:
+        pg = c.get("page") or {}
+        out.append(f"compiled {c.get('n')} programs, {c.get('ms')} ms (the page {pg.get('n')}, {pg.get('ms')} ms)")
+    return "; ".join(out)
+
+
+def tiles(p):
+    """A run's tiles' ways (src/perf.js PerfLog.waySummary, #1225 step 4), on one line, each phase's mean ms (p90):
+    "tiles: ground 24 (fetch 85 (140) · worker 40 (60) · queue 10 (30) · wait 16 (33) · make 3.1 (5) · total 170 (260)),
+    objects 20 (…), 9 at the start; queue: jobs 1.2 (most 4) · ready 0.3 (2) · objects 0.5 (3)"."""
+    t = p.get("tiles") or {}
+    phases = lambda x, keys: " · ".join(f"{k} {(x.get(k) or {}).get('ms')} ({(x.get(k) or {}).get('p90')})" for k in keys)  # noqa: E731
+    g, o, d = t.get("ground") or {}, t.get("objects") or {}, t.get("depth") or {}
+    queue = " · ".join(f"{k} {(d.get(k) or {}).get('mean')} ({'most ' if k == 'jobs' else ''}{(d.get(k) or {}).get('max')})" for k in ("jobs", "ready", "objects"))
+    return (f"tiles: ground {g.get('n')} ({phases(g, ('fetch', 'worker', 'queue', 'wait', 'make', 'total'))}), objects {o.get('n')} "
+            f"({phases(o, ('fetch', 'models', 'make', 'total'))}), {t.get('start')} at the start; queue: {queue}")
+
+
+def outside(p):
+    """What a run's frames spent outside the page's own scripts (src/perf.js Outside, #1225 step 3), on one line:
+    "outside 3.1 ms a frame (p90 9) · long frames 12, 1840 ms (render 400; FrameRequestCallback 1200 · …) · long tasks
+    3, 310 ms · tile files 24 (3 cached), 12.1 MB, 85 ms (p90 140) · gc 5, 60 MB" (gc: "?" where the browser's heap
+    does not move, -: not read)."""
+    out = []
+    if "outsideMs" in p:
+        out.append(f"outside {p['outsideMs']} ms a frame (p90 {p.get('outsideP90')})")
+    lf = p.get("longFrames")
+    if lf:
+        top = " · ".join(f"{k} {v.get('ms')}" for k, v in list((lf.get("scripts") or {}).items())[:3])
+        out.append(f"long frames {lf.get('n')}, {lf.get('ms')} ms (render {lf.get('render')}" + (f"; {top}" if top else "") + ")")
+    lt = p.get("longTasks")
+    if lt:
+        out.append(f"long tasks {lt.get('n')}, {lt.get('ms')} ms")
+    tf = p.get("tileFetch")
+    if tf:
+        out.append(f"tile files {tf.get('n')} ({tf.get('cached')} cached), {tf.get('mb')} MB, {tf.get('ms')} ms (p90 {tf.get('p90')})")
+    if "gc" in p:
+        out.append("gc " + (f"{p['gc'].get('n')}, {p['gc'].get('mb')} MB" if p["gc"] else "?"))
+    return " · ".join(out)
+
+
+def hitches(p, most=3):
+    """A run's hitches (src/perf.js PerfLog, #1225 step 2): their count and the longest, then its `most` longest records,
+    each with where it was, its frame's own time and parts and what was made in it:
+    "hitch 182.4 ms at 41.3 s, 1212 m, tile 1446,1077: own 160.2 ms (draw 120.1 · trams 30.2); made 2 programs; tile 1446,1078 12.1 ms"."""
+    h = p.get("hitches") or {}
+    out = [f"hitches: {h.get('n')}, the longest {h.get('longest')} ms, {h.get('over')} ms over the median in all"]
+    for r in (h.get("worst") or [])[:most]:
+        where = ", ".join(x for x in (f"{r['s']} m" if r.get("s") is not None else "", f"tile {r['tile']}" if r.get("tile") else "") if x)
+        parts_ = " · ".join(f"{k} {v}" for k, v in (r.get("parts") or {}).items())
+        own = f"own {r['own']} ms" + (f" ({parts_})" if parts_ else "") if r.get("own") is not None else "own ?"
+        made = ", ".join(f"{v} {k}" for k, v in (r.get("made") or {}).items())
+        evs = "; ".join(f"{e.get('kind')} {e.get('id')}" + (f" {e['ms']} ms" if e.get("ms") is not None else "") for e in r.get("events") or [])
+        # (step 3: the interval outside that frame's scripts, a heap drop in it, the browser's long frame over it)
+        lf = r.get("longFrame")
+        beyond = "; ".join(x for x in (f"outside {r['outside']} ms" if r.get("outside") is not None else "", f"gc {r['gc']} MB" if r.get("gc") else "",
+                                       f"compiling {r['compile']} ms" if r.get("compile") else "",
+                                       f"long frame {lf.get('ms')} ms (render {lf.get('render')}: "
+                                       + " · ".join(f"{k} {v}" for k, v in list((lf.get("scripts") or {}).items())[:2]) + ")" if lf else "") if x)
+        out.append(f"  hitch {r.get('ms')} ms at {round((r.get('t') or 0) / 1000, 1)} s" + (f", {where}" if where else "") + f": {own}"
+                   + (f"; made {made}" if made else "") + (f"; {evs}" if evs else "") + (f"; {beyond}" if beyond else ""))
     return out
 
 
@@ -567,6 +696,7 @@ def main(argv=None):
     ap.add_argument("--all", action="store_true", help="also the resolved, dismissed and duplicate notes")
     ap.add_argument("--open", action="store_true", help="the work list: every report still open, oldest first")
     ap.add_argument("--perf", action="store_true", help="the per-machine performance table")
+    ap.add_argument("--trace", metavar="ID", help="a note's recording (Record 30 s): its parts and its longest intervals")
     ap.add_argument("--sync", action="store_true", help="the data store both ways, then GitHub's citations")
     args = ap.parse_args(argv)
     if args.sync:
@@ -575,6 +705,12 @@ def main(argv=None):
             refresh_citations()
         except (RuntimeError, OSError, ValueError, KeyError, TypeError) as e:
             print(f"GitHub's citations not refreshed: {e}")
+        return
+    if args.trace:
+        n = next((n for _, n in notes(site=args.site, everything=True) if n.get("id") == args.trace), None)
+        if not n or not n.get("trace"):
+            raise SystemExit(f"{args.trace}: no note of that ID with a recording in {DEST}")
+        print("\n".join(trace_lines(n)))
         return
     got = [(s, n) for s, n in notes(site=args.site, everything=args.all)
            if (not args.kind or n.get("kind") == args.kind) and (not args.line or str(n.get("line")) == args.line)]

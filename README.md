@@ -283,7 +283,8 @@ v tomto zařízení:
 
 - **Hra:** nápověda při jízdě, autopilot, bdělostní pedál, automatické výhybky, překážky, počasí a venkovní
   teplota.
-- **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu (ve hře na lince) a Referenční test.
+- **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu (na lince té linky, ve městě jízda
+  linky 17 od Palackého náměstí), Referenční test a během jízdy hlášení o tom, jak běží.
 - **Zvuk:** hlasitost a ztlumení (i `M`), hlášení zastávek.
 - **Vozidla a doplňky:** model tramvaje, evidenční číslo, nátěr, zvuky a souprava; balíčky.
 - **Ovládání:** Jednoduché nebo Pokročilé, všechny klávesy, gamepad nakreslený s tím, co které tlačítko dělá,
@@ -410,8 +411,11 @@ působí řízení a provoz.
   být. Když se hra nespustí nebo grafika přestane pracovat, tlačítko „Poslat chybu autorům“ pošle, co se stalo.
 - **Plynulost:** test výkonu v menu minutu jede autopilotem pevný úsek linky a ukáže, jak hra stíhá; výsledek
   můžete poslat. Prosíme aspoň jednou o Referenční test: vždy linka 17 s podrobným modelem, takže jde porovnat
-  mezi počítači; Test výkonu změří linku, kterou právě máte. Po směně se hra zeptá, jestli poslat její souhrn
-  výkonu.
+  mezi počítači; Test výkonu změří linku, kterou právě máte, ve městě vždy stejnou jízdu linky 17 centrem. Po směně
+  se hra zeptá, jestli poslat její souhrn výkonu. Když hra během jízdy škube nebo se zasekává, pozastavte ji (`Esc`)
+  a stiskněte Hlášení o výkonu (nebo v menu Grafika): uvidíte, co se pošle, a můžete připsat, kde a při čem se to
+  stalo; bez vašeho Odeslat neodejde nic. Nahrát 30 s tamtéž vás vrátí do jízdy a 30 s nahrává každý snímek; pak
+  ukáže totéž hlášení se záznamem.
 - **Zatím nehodnoťte:** terén a obrubníky, budovy a mobiliář (přijdou v dalších vrstvách světa), zjednodušená
   auta a chodce, syntetizovaný zvuk, výkon po stupních místo proudu přes zrychlovač, jízdu jen jedním směrem a
   chybějící vozovny.
