@@ -68,7 +68,18 @@ const TURN_ROOM = 3, STILL_R = 2, STILL_T = 10;
 const PA = { x: 0, y: 0, hx: 0, hy: 0 }, PB = { x: 0, y: 0, hx: 0, hy: 0 };
 // a walker's place (its point beside its walk, p the walk's point there): the walkers' step's own (_updateWalkers)
 const walkPoint = () => ({ x: 0, y: 0, p: { x: 0, y: 0, hx: 0, hy: 0 } });
-const WALK_AT = walkPoint(), WALK_AHEAD = walkPoint(), WALK_HERE = walkPoint();
+const WALK_AT = walkPoint(), WALK_AHEAD = walkPoint(), WALK_HERE = walkPoint(), RIGHT = [0, 0];
+
+// what is left of a walker's place on the walk before, as it walks on (w.carry [x, y] m from its place on its walk where
+// it came onto it, gone over CARRY times that many metres walked: 0.43 m/s aside at 1.3 m/s, under the lint's 0.6, #1192);
+// 0 or that share
+const CARRY = 3;
+function carried(w) {
+  if (!w.carry) return 0;
+  const f = 1 - (w.walked - w.carryAt) / Math.max(1, CARRY * Math.hypot(w.carry[0], w.carry[1]));
+  if (f <= 0) { w.carry = null; return 0; }
+  return f;
+}
 
 // A polyline with arc length lookups (for roads and footways).
 export class Path {
@@ -2663,6 +2674,33 @@ export class Traffic {
     return false;
   }
 
+  // (#1192) a walker's place k m on along its crossing over the tracks, on into the crossing's next piece past its walk's
+  // end (the tiles' footways cut a crossing at each track's node: a walker on the 3 m between two tracks looked only to
+  // its piece's end, and walked into our tram on the far one, line 9 seed 2 s 2141); `pos`: its place on its own walk
+  _onCrossing(w, k, pos) {
+    const left = w.dir > 0 ? w.walk.path.length - w.s : w.s;
+    if (k <= left) return pos(w.s + w.dir * k);
+    let walk = w.walk, s = w.dir > 0 ? walk.path.length : 0, dir = w.dir, rest = k - left;
+    for (let hop = 0; hop < 4 && rest > 0; hop++) {
+      const here = walk.path.at(s), hx = here.hx * dir, hy = here.hy * dir;
+      let best = null, bestC = 0.5;
+      for (const o of walk.links?.[dir > 0 ? 1 : 0] || []) {
+        if (!o.walk.cross?.trk || o.walk === walk) continue;
+        const len = o.walk.path.length, d = o.s < 0.5 ? 1 : o.s > len - 0.5 ? -1 : 0;
+        if (!d) continue;
+        const q = o.walk.path.at(o.s), c = (q.hx * hx + q.hy * hy) * d;
+        if (c > bestC) { bestC = c; best = [o.walk, o.s, d]; }
+      }
+      if (!best) break;
+      [walk, s, dir] = best;
+      const room = dir > 0 ? walk.path.length - s : s;
+      if (rest <= room) { const q = walk.path.at(s + dir * rest); return { x: q.x, y: q.y }; }
+      rest -= room; s = dir > 0 ? walk.path.length : 0;
+    }
+    const q = walk.path.at(s);
+    return { x: q.x, y: q.y };
+  }
+
   // (#683) a ramp's height at (x, y): its ends' [x, y, way] (cm; way: data.roads' index of the deck it meets, null for
   // the ground), evenly between them along the line from one to the other
   _rampFn(R) {
@@ -2744,9 +2782,13 @@ export class Traffic {
       // (a walk of the tiles' footways gone with its tile: the walker leaves at once, far off as it is, src/footways.js)
       if (w.walk.gone) { this.slots[i] = null; continue; }
       // (on a street's sidewalk, the sidewalk's offset on its side, src/footways.js offAt)
+      // (and what is left of the place across it came with from the walk before, w.carry: below)
+      // (a sidewalk's right turning evenly through its line's vertices, src/footways.js rightAt)
       const pos = (s, out = walkPoint()) => {
-        const p = w.walk.path.at(s, out.p), off = w.walk.offAt ? w.walk.offAt(s, w.side) : w.walk.off + w.side;
-        out.x = p.x + p.hy * off; out.y = p.y - p.hx * off;
+        const p = w.walk.path.at(s, out.p), off = w.walk.offAt ? w.walk.offAt(s, w.side) : w.walk.off + w.side, f = carried(w);
+        if (w.walk.rightAt) { const r = w.walk.rightAt(s, RIGHT); out.x = p.x + r[0] * off; out.y = p.y + r[1] * off; }
+        else { out.x = p.x + p.hy * off; out.y = p.y - p.hx * off; }
+        if (f) { out.x += w.carry[0] * f; out.y += w.carry[1] * f; }
         return out;
       };
       let x, y, hx, hy;
@@ -2814,6 +2856,15 @@ export class Traffic {
             // (by the tracks, on a platform or a crossing over them: on the walk's line, not 0.6 m off it into the
             // tram's outline, #683)
             if (w.walk.plat || w.walk.cross?.trk) w.side = 0;
+            // (#1192, the tiles' footways: a street's sidewalk is its street's line moved out 2-13 m, and meets the
+            // footways and crossings at the street's node; the walker keeps the place it stood at and walks out of it over
+            // CARRY times the distance, at under a walker's sideways pace: a hop of up to the sidewalk's offset in one step
+            // before)
+            if (this.foot) {
+              w.carry = null;
+              const pc = pos(w.s), cx = here.x - pc.x, cy = here.y - pc.y;
+              if (Math.hypot(cx, cy) > 0.05) { w.carry = [cx, cy]; w.carryAt = w.walked; }
+            }
           } else this._turnBack(w, here); // a dead end: back
         } else if (w.walk.under || (w.walk.deck && !w.walk.cross)) {
           // (in an underpass, or on a bridge's deck: under or over the tracks and the lanes, it walks on, #683)
@@ -2825,7 +2876,8 @@ export class Traffic {
         // tracks, 3.2 m apart); between two tracks only where off the rails of all (tracks apart).
         // (#1192: and at a signalled one of the tiles' footways, before the tracks, for its group's green)
         else if (w.walk.cross?.trk && dA < TRACK_CLEAR && (dH >= TRACK_CLEAR
-          ? (this.foot && this._groupRed(w)) || this._tramWaitAll(w, here, (k) => pos(w.s + w.dir * k), w.dir > 0 ? w.walk.path.length - w.s : w.s)
+          ? (this.foot && this._groupRed(w)) || (this.foot ? this._tramWaitAll(w, here, (k) => this._onCrossing(w, k, pos), 15)
+            : this._tramWaitAll(w, here, (k) => pos(w.s + w.dir * k), w.dir > 0 ? w.walk.path.length - w.s : w.s))
           : dH >= RAILS && this._tramWait(w, ahead, here))) w.waitKerb = true;
         // (#1192) at the kerb of a signalled crossing of the tiles' footways, its step ahead the first into the street (the
         // crossing's `kerb` from its place): for its group's green, a car coming, as below. By the crossing's place, not

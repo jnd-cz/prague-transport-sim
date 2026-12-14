@@ -68,7 +68,10 @@ export class Footways {
       const at0 = r.p0 === 0 ? 0 : r.k0 * step + step / 2;
       const w = { path, edge: r.edge, p0: r.p0, k0: r.k0, at0, tile: tileKey, off: 0, links: [[], []], doors: [], hf: null,
         sides: r.sides, gone: false, on: r.on ?? null, street: r.on === 1 || r.on === 3 };
-      if (r.sides) w.offAt = (s, side) => this._sideOff(w, s, side);
+      if (r.sides) {
+        w.sideL = filled(r.sides, 0); w.sideR = filled(r.sides, 1);
+        if (w.sideL || w.sideR) { w.offAt = (s, side) => this._sideOff(w, s, side); w.rightAt = (s, out) => rightAt(w.path, s, vertexNormals(w), out); }
+      }
       if (r.z.length && r.z.every((z) => z !== z)) { w.under = true; this.counts.under++; }
       walks.push(w);
     }
@@ -222,16 +225,64 @@ export class Footways {
   }
 
   // m right of a sidewalk's line at s along walk w for a walker of `side` (its sign: right +, left -): the layer's offset
-  // on that side at the station there, the other side's where it has none, the walker's own SIDE_IN within it
+  // on that side between the stations there, on the other side where the walk has none on its own the whole way; the
+  // walker's own SIDE_IN within it. One side the whole walk (a station with none on it takes its nearest one's): a
+  // walker switched to the other side where one station had none, a jump of twice the street's half width (line 9 at
+  // High: 12,433 walkers' jumps of 19-22 m in 0.2 s against none on the line's walks)
   _sideOff(w, s, side) {
-    const S = w.sides, nk = S.length / 2, k = Math.max(0, Math.min(nk - 1, Math.round((w.at0 + s) / this.step) - w.k0));
-    let right = side >= 0;
-    if ((right ? S[2 * k + 1] : S[2 * k]) === 0) right = !right;
-    const v = right ? S[2 * k + 1] : S[2 * k];
-    if (v === 0) return side; // (no sidewalk either side: on its line, as a footway)
+    const right = side >= 0 ? !!w.sideR : !w.sideL, A = right ? w.sideR : w.sideL, n = A.length;
+    const u = Math.max(0, Math.min(n - 1, (w.at0 + s) / this.step - w.k0)), k = Math.min(n - 2, Math.floor(u)), t = u - Math.max(0, k);
+    const v = n > 1 ? A[Math.max(0, k)] * (1 - t) + A[Math.max(0, k) + 1] * t : A[0];
     const jit = Math.max(-SIDE_IN, Math.min(SIDE_IN, Math.abs(side) - 0.3));
     return right ? v / 100 + jit : -v / 100 - jit;
   }
+}
+
+// The unit vector right of a polyline at s, turning evenly along each segment from its start's vertex normal to its end's
+// (a vertex's: the mean of its two segments', as tools/city_lanes.py moves a lane): a sidewalk 2-13 m off the street's
+// line moved square to each segment jumped by the offset times the turn at a vertex (line 9 at High: 34 walkers' jumps
+// in 240 s at the corners of two streets, #1192). Into `out` [x, y].
+function rightAt(path, s, N, out) {
+  const S = path.s;
+  s = Math.max(0, Math.min(path.length, s));
+  let lo = 0, hi = S.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= s) lo = m; else hi = m; }
+  const t = S[hi] > S[lo] ? (s - S[lo]) / (S[hi] - S[lo]) : 0;
+  const x = N[2 * lo] * (1 - t) + N[2 * hi] * t, y = N[2 * lo + 1] * (1 - t) + N[2 * hi + 1] * t, l = Math.hypot(x, y) || 1;
+  out[0] = x / l; out[1] = y / l;
+  return out;
+}
+
+// (a walk's vertex normals, right of its line, made the first time: [x, y] a vertex)
+function vertexNormals(w) {
+  if (w.normals) return w.normals;
+  const P = w.path.p, n = P.length, seg = [];
+  for (let i = 0; i < n - 1; i++) {
+    const dx = P[i + 1][0] - P[i][0], dy = P[i + 1][1] - P[i][1], l = Math.hypot(dx, dy) || 1;
+    seg.push([dy / l, -dx / l]);
+  }
+  const N = new Float64Array(2 * n);
+  for (let i = 0; i < n; i++) {
+    const a = seg[Math.max(0, i - 1)] || [0, 0], b = seg[Math.min(n - 2, i)] || a, x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y) || 1;
+    N[2 * i] = x / l; N[2 * i + 1] = y / l;
+  }
+  return (w.normals = N);
+}
+
+// a run's sidewalk offsets on one side (the layer's [left, right] pairs a station, cm; 0 none) with each station that has
+// none taking its nearest one's, or null where it has none at all
+function filled(S, side) {
+  const n = S.length / 2, out = new Float64Array(n);
+  let any = false;
+  for (let k = 0; k < n; k++) { out[k] = S[2 * k + side]; if (out[k]) any = true; }
+  if (!any) return null;
+  for (let k = 0; k < n; k++) {
+    if (out[k]) continue;
+    let d = 1;
+    while (!(k - d >= 0 && S[2 * (k - d) + side]) && !(k + d < n && S[2 * (k + d) + side])) d++;
+    out[k] = k - d >= 0 && S[2 * (k - d) + side] ? S[2 * (k - d) + side] : S[2 * (k + d) + side];
+  }
+  return out;
 }
 
 // (into a sorted list, by `cmp`)
