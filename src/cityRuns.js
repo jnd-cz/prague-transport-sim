@@ -267,6 +267,13 @@ export function runProfile(lim, s0, s1) {
   } };
 }
 
+// A vehicle's cars (data/truth.json singleCars): one where the fact names its first trip's line or it is a run going
+// into or out of the night, else two; one without the fact. The timetable's trams and ours (src/cityDrive.js, #1285
+// point 5) by the one rule
+export function carsOf(single, line, night = false) {
+  return !single || (night && single.nightRuns) || (single.lines || []).some((l) => String(l) === String(line)) ? 1 : 2;
+}
+
 export class Fleet {
   // `ways`: Ways; `routes`: data/city.routes.json `routes`; `day`: the worker's answer (src/runCards.js readRuns with
   // calls and ids): `runs`, `trips` [[id, line, first, dep, last, arr, head, shape], ...], `callStops`, `stopIds`, `calls`;
@@ -284,11 +291,10 @@ export class Fleet {
     day.trips.forEach((t, i) => this.trip.set(t[0], { i, id: t[0], line: t[1], dep: t[3], arr: t[5], head: t[6], shape: t[7] }));
     this.day = day;
     this.vehicles = [];
-    const ones = new Set((single?.lines || []).map(String));
     for (const r of day.runs) for (const v of r.vehicles) {
       const trips = v.trips.map((id) => this.trip.get(id)).filter(Boolean);
       if (!trips.length) continue;
-      const cars = !single || (r.night && single.nightRuns) || ones.has(String(trips[0].line)) ? 1 : 2;
+      const cars = carsOf(single, trips[0].line, r.night);
       this.vehicles.push({ run: r.number, digit: v.digit ?? r.digit, depot: v.depot, depotIn: v.depotIn || v.depot, line: trips[0].line,
         night: !!r.night, cars, trips, t0: trips[0].dep, t1: trips[trips.length - 1].arr, plan: null, why: null });
     }

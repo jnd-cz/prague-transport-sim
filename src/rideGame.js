@@ -252,6 +252,16 @@ export class RideGame {
     this.nextStop = i < 0 ? this.stops.length : i;
   }
 
+  // m from our front to the run's next stop, where it stands before going on: not served yet, and one a request stop
+  // nobody needs is passed (src/stopRules.js needed); Infinity: none, or off a run. The timetable's trams do not wait
+  // for ours where it stands short of the stretch both would take (src/cityTrams.js _giveWay, #1285 point 8)
+  stopRoom() {
+    const st = this.onRun ? this.stops[this.nextStop] : null;
+    if (!st || st.done || st.served || !needed(st)) return Infinity;
+    const d = st.target - this.tram.s;
+    return d > 1 ? d : Infinity;
+  }
+
   // ------------------------------------------------------------------ a run's stops (#1184)
   // on a run's route still (src/freeRide.js `following`), or past its end (its last stop's sign) until the run ends
   get onRun() { return !!this.run && !this.ended && (this.ride.following || this.ride.left?.why === 'end'); }
