@@ -94,6 +94,8 @@ SAME = """async ([name, args]) => {
   const go = (fmt) => {
     S.useFormat(fmt);
     const sc = S.SCENES[name](args), states = [];
+    // (every car in its strip's middle: across it is #1191's, on the city's lanes only)
+    if (fmt === 'city') sc.T.switchedOff = new Set([...(sc.T.switchedOff || []), 'across']);
     const r = S.run(sc.T, { t: sc.t, tram: sc.tram ?? null, each: (T, clock) => { if (sc.each) sc.each(T, clock); states.push(JSON.stringify(S.state(T))); } });
     delete r.trace;
     // (what each read: the city's lanes, every path the file's curve)
@@ -141,7 +143,7 @@ class TrafficScenes(unittest.TestCase):
     def test_every_scene_runs_on_the_citys_lanes_as_on_the_lines_network_step_for_step(self):
         # (#1190, docs/decisions/2026-12-10-city-traffic.md §7: the scenes' roads written in the city's format, every car
         # in its lane's middle, give the same run as on the build's own format of a line, step for step)
-        names = self.page.evaluate("() => Object.keys(window.S.SCENES)")
+        names = self.page.evaluate("() => Object.keys(window.S.SCENES).filter((n) => !window.S.CITY_ONLY.has(n))")
         self.assertGreaterEqual(len(names), 17)
         for name in names:
             with self.subTest(name):
@@ -180,6 +182,71 @@ class TrafficScenes(unittest.TestCase):
         self.assertAlmostEqual(r['reach'], 114, places=6)
         self.assertLess(abs(r['ends'][0][0] - 99.965), 0.001)
         self.assertEqual(r['ends'][1], [100, 7.75])
+
+    def test_a_car_beside_the_track_keeps_clear_of_a_passing_body_where_its_strip_has_room(self):
+        # (#1191, the record's §1: a car moves across its strip; beside a track its side clear of a passing T3's body. Before,
+        # every car kept its strip's middle: a lane beside the tracks held it inside a passing tram's reach, #556's
+        # Karmelitská and Čechův most, and the tram waited for it)
+        off = self.play('besideTrack', fixOff=True)
+        self.clean(off)
+        self.assertIsNone(off['passed'], 'with the rule off the car stands in the reach and the tram behind it')
+        on = self.play('besideTrack')
+        self.clean(on)
+        self.assertEqual(on['at'], [91.8, -2.5])   # (0.4 m across: its strip's room, 1.5 - 0.95 - 0.15)
+        self.assertIsNotNone(on['passed'])
+        self.assertEqual(on['vMin'], 10)            # (the tram went by at speed)
+        narrow = self.play('besideTrack', w=250)    # (room for 0.15 m only: the tram waits, as the #602 turn-taking has it)
+        self.clean(narrow)
+        self.assertEqual(narrow['at'], [91.8, -2.25])
+        self.assertIsNone(narrow['passed'])
+
+    def test_a_car_waits_clear_of_our_band_where_a_tram_stands_over_its_way_past_it(self):
+        # (#1191, line 22 s 8396, seed 5, Karmelitská: a van turned onto the opposite rails behind an oncoming tram waiting
+        # at the gauntlet for ours, its tail in our band, and our tram stood behind it for good; main so on seed 2)
+        off = self.play('tramAcrossWay', fixOff=True)
+        self.clean(off)
+        self.assertIsNone(off['tailPast'])
+        self.assertEqual(off['clear'], 0)
+        on = self.play('tramAcrossWay')
+        self.clean(on)
+        self.assertIsNotNone(on['tailPast'])
+        self.assertGreaterEqual(on['clear'], 3)
+
+    def test_a_car_waits_behind_a_tram_at_a_stop_with_no_platform(self):
+        # (maintainer, #1260: in a lane beside the tram at a stop where boarders cross the road, Újezd, Dělnická,
+        # Vysočanská, cars stop behind the tram entering it and enter the stop's area once it moves again; ours and an
+        # AI tram)
+        for ai in (False, True):
+            with self.subTest(ai=ai):
+                off = self.play('stopBeside', fixOff=True, ai=ai)
+                self.clean(off)
+                self.assertLess(off['passed'], off['moved'])
+                on = self.play('stopBeside', ai=ai)
+                self.clean(on)
+                self.assertGreater(on['passed'], on['moved'])
+                self.assertLess(on['farthest'], 100)
+
+    def test_a_car_passes_a_stopped_one_in_the_lane_beside_it(self):
+        # (#1191: into the lane beside it where that is free, within the carriageway; before, it stood behind for good)
+        off = self.play('passStopped', fixOff=True)
+        self.clean(off)
+        self.assertIsNone(off['past'])
+        on = self.play('passStopped')
+        self.clean(on)
+        self.assertIsNotNone(on['past'])
+        self.assertEqual((on['changes'], on['sel']), (1, 1))
+
+    def test_a_car_overtakes_a_slow_one_where_the_lane_beside_it_is_free(self):
+        # (#1191: lane changes on streets of two lanes or more a way; it waits while the lane beside it is taken)
+        free = self.play('changeFaster')
+        self.clean(free)
+        self.assertIsNotNone(free['past'])
+        self.assertEqual(free['changes'], 1)
+        busy = self.play('changeFaster', busy=True)
+        self.clean(busy)
+        # (the car beside it at its speed keeps the lane taken: it follows the slow one until that car is by, then changes)
+        self.assertEqual(busy['changes'], 1)
+        self.assertGreater(busy['past'], free['past'] + 3)
 
     def test_a_car_on_green_goes_before_an_unlit_side_streets_next_car(self):
         # (#1190, the record's §2: an approach without a group is an unsignalled side entry and gives way; before, a car on

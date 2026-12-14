@@ -21,6 +21,26 @@ export class RoadHeights {
     // edge that leaves a tile and comes back has two runs in it)
     this.byTile = new Map(); // tile key -> its edges
     this.reads = { layer: 0, ground: 0 }; // (what the points asked read: tools/test_road_heights.py)
+    // the lanes at stops with no platform (the layer's stopLanes, tools/tile_network.py stop_lanes, #1260): lane (data/
+    // city.lanes.json's index, of build `stopLanesOf`) -> [[stop, lane, cm from, cm to, cm right of the track's axis]];
+    // the traffic holds the cars of a lane beside the tram behind a tram entering the stop (#1191)
+    this.stopLane = new Map();
+    this.stopsBy = new Map(); // tile key -> its records
+    this.stopLanesOf = null;
+  }
+
+  // a tile's stop records (or a probe's, under a key of its own), replacing what that key held
+  setStops(key, recs, lanes = this.stopLanesOf) {
+    for (const r of this.stopsBy.get(key) || []) {
+      const list = this.stopLane.get(r[1]).filter((x) => x !== r);
+      if (list.length) this.stopLane.set(r[1], list); else this.stopLane.delete(r[1]);
+    }
+    this.stopsBy.delete(key);
+    if (!recs || !recs.length) return;
+    if (this.stopLanesOf !== null && lanes !== this.stopLanesOf) { console.warn(`tile ${key}: its stop lanes are of lanes ${lanes}, the others' ${this.stopLanesOf}`); return; }
+    this.stopLanesOf = lanes;
+    this.stopsBy.set(key, recs);
+    for (const r of recs) { if (!this.stopLane.has(r[1])) this.stopLane.set(r[1], []); this.stopLane.get(r[1]).push(r); }
   }
 
   // a tile's layer (src/tileNetwork.js readNetwork), or null: the tile was dropped
@@ -31,6 +51,7 @@ export class RoadHeights {
       if (!runs.size) this.edges.delete(e);
     }
     this.byTile.delete(key);
+    this.setStops(key, net ? net.header.stopLanes : null, net ? net.header.lanes ?? null : undefined);
     if (!net) return;
     if (net.header.roads !== this.roads) { console.warn(`tile ${key}: its network layer is of roads ${net.header.roads}, the index's ${this.roads}`); return; }
     const list = new Set();

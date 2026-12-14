@@ -3590,6 +3590,40 @@ Review these when realism matters; most move into the build in M2.
     giving way, three of them up to 1.96 m into our tram on #1191's runs. A lane on the rails up onto Most Legií (line 22
     s 9512) is on the bridge with the track and stays. The give-way check's waits in a passing body went 3 → 0 on line
     17 (the two inside that junction among them).
+  - *Across the strip* (#1191, the record's §1; `src/traffic.js` `carPoint`, `_across`, `_acrossWant`): a car's place is
+    its lane's line moved `c.d` m across. Beside a track along its lane (our route's or the opposite one's, within 4.5 m
+    and 26 degrees) it keeps its side ACROSS_CLEAR 0.3 m clear of a passing T3's body, as far as its strip lets it (its
+    side 0.15 m inside the strip's edge, the lanes file's width), moving 1 m across over 6 m along and none standing, from
+    8 m and 2 s before the place. On the rails (a shared lane, within RAILS 1.6 m) it stays on them; where its strip has
+    no room the tram and the car take turns as before (#602). On a 3 m lane 2.1 m from the track's centre a car moves
+    0.4 m and a tram passes it at speed; on a 2.5 m lane it moves 0.15 m and the tram waits (`besideTrack`). The rules
+    read the moved place: the tram's look for cars on its track, the cars' boxes and look ahead, the pose drawn.
+  - *Lane changes* (#1191; `_wantChange`, `_changeLane`): to the lane beside it on the same edge and way, left first,
+    past a car standing 3 s or more for nothing on its way (broken down) or to turn at its junction, or one 3 m/s
+    slower within 30 m where the lane beside leaves more room. Never within 25 m of either lane's end, nor again within
+    10 s, nor while it gives way to a tram or stops for a light; where the car ahead there leaves 6 m and a second and
+    the one behind 6 m, 1.5 s and 2 s of closing. It moves across as on its strip, 1 m over 8 m along at speed and over
+    2.5 m at a crawl, on the next lane from halfway; meanwhile it follows the car ahead on that lane, and its look
+    ahead is where it goes. Not into a parking or a bus lane (the traffic drives `drive` lanes only), not over a lane
+    used both ways, not onto the oncoming lane (`passStopped`, `changeFaster`).
+  - *A tram at the head of the queue past the tracks* (#1191; `_tramInWay`): a car does not go into a track's band
+    while an AI tram stands, or will stand at its stop point within 150 m, over its way past the band, closer than its
+    length and 11 m (it halts about 8 m short of what stands in its way). `_queueRoom` follows cars only. Not a place
+    along the rails with their trams, where cars queue behind them anyway. Line 22 seed 5 at 801585d9: a van turned
+    across our track onto the opposite rails behind an oncoming tram waiting at Karmelitská's gauntlet for ours, its
+    tail 0.2 m from our track's centre, and our tram, inside the gauntlet, stood behind it for good (main so on seed 2,
+    s 8395). The same run with the rule waits 8.7 m off and finishes (`tramAcrossWay`).
+  - *Behind a tram at a stop with no platform* (#1191; `_stopGap`): at a Vienna-type stop, where boarders cross the road
+    from the sidewalk, a lane going the tram's way beside it holds its cars behind a tram that enters the stop, their
+    fronts 1 m short of the stop's area, until the tram moves again (maintainer, #1260). Our tram holds them until it
+    moves off served (`departClock`), an AI tram until its dwell is over. Such a lane has its middle over 2.15 m right of
+    the track, so a car on it would pass the standing tram. The tram enters from 20 m before the area, heading for a
+    stop point by it (up to 40 m past its end). A car already in the area, or too close to stop short of it, drives on.
+    A lane on the rails is not held (its cars are behind the tram anyway), nor a lane against the tram (the layer lists
+    none). The areas come with the tiles' network layer (`stopLanes`, tools/tile_network.py of #1260; src/roadHeights.js
+    `stopLane`) and name the lanes build they are of; a tile of another build holds nobody. With #1260's records handed
+    to the page (lanes 080473e6: 40 stops, 36 lanes beside the tram at 29), line 9 held 2-5 cars a run at Orionka,
+    U Zvonu and Zborovská, for up to 37 s, and line 17 one at Trojská for 5 s (seeds 1-5; `stopBeside`).
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as
