@@ -3565,6 +3565,28 @@ Review these when realism matters; most move into the build in M2.
     drawn onto a track 7,628 → 7,058, kinks 3,392 → 3,196, lanes doubled on one strip 2,732 → 2,757 (a lane moved
     onto the track where a bus lane already lay). 87 stretches (1.31 km) lie on a track no route runs: left as they
     were.
+  - *A lane coming onto a track ends clear of a tram's body* (`city_lanes.clear_of_track`, #1188; 2026-12-14). A
+    driven lane 5 to 30 degrees off a track's direction whose end lies within CLEAR 2.3 m of its axis (a tram's half
+    width 1.25 m and a car's 0.9 m) is ended back along itself where its middle is that far, no more than ROOM 12 m
+    and leaving JOIN_SPAN of lane: 75 lanes. Lane 61798 (line 17, (-733, -2560)) came to the rails at 15 degrees and
+    ended 1.5 m from the axis, the path on 3.8 m long; a car moving on that path touched our tram (0.19 m, seed 5).
+    It now ends 5 m earlier, the path on 9 m long. The cars wait 1.5 m before the place their way comes within 2.6 m
+    of a track's centre (`src/traffic.js` BAND, YIELD_GAP; the cars' session, 2026-12-14): with the lane's end clear
+    that place is on the lane. 1,034 driven lanes ended within 2.3 m of an axis off the rails: 399 under 5 degrees
+    (on the rails in all but the record), 227 at 5 to 30 (170 after: 105 end under 1.25 m, which no 12 m clears, 71
+    are under 3 m long), 408 over 30 degrees (crossings: a stop line's place, not this rule's).
+  - *A way's lanes by the maintainer's word* (`carriageway.lane_facts`, data/truth.json `roadLanes`, #1188): OSM's
+    own keys over the way's tags, read by the division (`turn_counts`: the lanes each way) and the lanes
+    (`city_lanes.turn_tags`: each lane's turns). The first fact is Ohrada's western arm (Hartigova, way 1249721530):
+    three lanes towards the junction where OSM counts one. Built in a box there (2026-12-14) the three lie on the
+    photo's three; the lane from the junction lies 3.5 m too far towards the kerb, in the bus bay's strip: the
+    division knows no bus bay (OSM tags `bus_bay` on 21 ways of the city; this one has none).
+  - *Doubled lanes are counted where a car drives* (`city_lanes.realistic`, #1188; 2026-12-14). Of the 2,757
+    stations counted as doubled (another edge's lane the same way within 2.2 m) 1,841 lay outside their lane's span
+    (in a junction's mouth: no lane), 334 on two levels (a bridge over a street), 456 were two edges meeting at a
+    node (a fork, a merge), and 126 edges apart: 82 on the rails (OSM draws a tram track buses may use as its own
+    `highway=service` way beside the street's, and both ways' lanes take the track's line), 44 two ways side by
+    side. The check counts the stations within their spans on one level, and those of edges apart by themselves.
 - **Cars on the city's lanes** (`src/traffic.js` `_loadCityLanes`, `_cityLights`, #1190; the record's §8 step 4;
   measured 2026-12-13 on the lanes built with `--areas` on the batch's data 0e9adf6d):
   - *A lane is drawn as the build draws it* (`laneSpan`, the JS of `city_lanes.lane_span`): its edge's points between

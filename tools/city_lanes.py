@@ -226,20 +226,31 @@ def turn_marks(value):
     return out
 
 
-def turn_tags(E):
+def turn_tags(E, facts=None):
     """{(edge, direction): per lane its marks} of the road edges whose OSM way has `turn:lanes` (the edge's a to b is
-    its way's direction; the tag with no direction is a one-way street's own)."""
+    its way's direction; the tag with no direction is a one-way street's own). facts: {way: tags} the maintainer's
+    word over the way's tags (tools/carriageway.py `lane_facts`, data/truth.json `roadLanes`), read where None."""
     import osm_local
+    if facts is None:
+        import carriageway
+        facts = carriageway.lane_facts()
     of = defaultdict(list)
     for e, w in enumerate(E["way"]):
         of[w].append(e)
     out = {}
-    for w in osm_local.ways(lambda t: "highway" in t and any(k.startswith("turn:lanes") for k in t)):
-        t = w["tags"]
-        for e in of.get(w["id"], ()):
+
+    def read(way, t):
+        for e in of.get(way, ()):
             for key, d in (("turn:lanes:forward", 1), ("turn:lanes:backward", -1), ("turn:lanes", E["oneway"][e] or 1)):
                 if t.get(key) and (e, d) not in out:
                     out[(e, d)] = turn_marks(t[key])
+    seen = set()
+    for w in osm_local.ways(lambda t: "highway" in t and any(k.startswith("turn:lanes") for k in t)):
+        seen.add(w["id"])
+        read(w["id"], {**w["tags"], **facts.get(w["id"], {})})
+    for way, t in facts.items():
+        if way not in seen:
+            read(way, t)
     return out
 
 
@@ -835,6 +846,64 @@ def give_room(pairs, ends, shapes, L, m_in, m_out, R, ring=(), fixed=(), free=()
         o_in, o_out, n, _ = settle(extra)
         n["shifts across one lane had no room for, asked of the other"] = len({i for i, _ in extra})
     return o_in, o_out, dict(n)
+
+
+CLEAR = 2.3        # m from a track's axis: a car there is clear of a tram's body (1.25 m and its own 0.9 m)
+MERGE = math.cos(math.radians(5))   # a lane this much or more off a track's direction comes onto it, it is not on it
+
+
+def clear_of_track(L, P, frames, span, m_in, track, levels=None, ring=()):
+    """The ends of the driven lanes that come onto a track at an angle (5 to 30 degrees off its direction: beyond
+    that a lane crosses it, `over`; under it the lane is on the rails) moved back to where a car is clear of a tram's
+    body, CLEAR from the track's axis: (the ends {(edge, end): m}, the lanes whose end moved). No more than ROOM m,
+    leaving its edge JOIN_SPAN of lane; where the lane is not clear within that, it stays. (Lane 61798 came to the
+    rails at 15 degrees and ended 1.5 m from the axis, the path on 3.8 m long: a car on that path, in the body of
+    the tram it had not yet met, touched it, line 17. The cars wait before the place their way comes within the
+    tram's band: with the lane's end clear that place is on the lane, not on the path past it.)
+    span: {lane: (from, to) m along its edge}; m_in: the ends as they are; track: `track_lines`; levels: (the road
+    edges' levels, the structures file)."""
+    tl, tree = track
+    out, moved = dict(m_in), []
+    for ln, e in enumerate(L["edge"]):
+        if not L["dir"][ln] or KINDS[L["kind"][ln]] not in DRIVEN or e in ring:
+            continue
+        lo, hi = span[ln]
+        p = drive_line(L, ln, P, frames, lo, hi)
+        if len(p) < 2:
+            continue
+        if L["dir"][ln] < 0:
+            p = p[::-1]
+        end = shapely.Point(p[-1])
+        near = [int(t) for t in tree.query(end, predicate="dwithin", distance=CLEAR)]
+        if levels:
+            near = [t for t in near if levels[0][e] == track_level(levels[1], t, shapely.line_locate_point(tl[t], end))]
+        if not near:
+            continue
+        te = min(near, key=lambda t: shapely.distance(end, tl[t]))
+        m = shapely.line_locate_point(tl[te], end)
+        a, b = (shapely.get_coordinates(shapely.line_interpolate_point(tl[te], v))[0] for v in (max(m - 1.0, 0.0), m + 1.0))
+        way = p[-1] - p[-2]
+        cos = abs(float((b - a) @ way)) / ((np.hypot(*(b - a)) * np.hypot(*way)) or 1.0)
+        if not ON_TURN <= cos < MERGE:
+            continue
+        # (back along the lane, by half metres, to the first point clear of the track)
+        cum = along(p)
+        most = min(ROOM, hi - lo - JOIN_SPAN)
+        back = None
+        for v in np.arange(0.5, most + 1e-6, 0.5):
+            at = cum[-1] - v
+            q = (float(np.interp(at, cum, p[:, 0])), float(np.interp(at, cum, p[:, 1])))
+            if shapely.distance(shapely.Point(q), tl[te]) >= CLEAR:
+                back = float(v)
+                break
+        if back is None:
+            continue
+        key = (e, 1 if L["dir"][ln] > 0 else 0)
+        was = m_in.get(key, 0.0)
+        # (the direction's lanes end together: the furthest back of them)
+        out[key] = round(max(out.get(key, 0.0), was + back), 2)
+        moved.append(ln)
+    return out, moved
 
 
 def before_stop(R):
@@ -1709,18 +1778,24 @@ def realistic(R, L, P, frames, surface=None, platforms=None):
       kink      a step from one station to the next where a lane's middle moves over KINK m across
       off       a station whose lane's middle is on no road cell of the street surface (where the surface has its square)
       stop      a station whose lane's middle lies in a tram platform's outline
-      doubled   a station with another edge's lane the same way within DOUBLED m"""
+      doubled   a station with another edge's lane the same way within DOUBLED m, both within their lanes' spans
+                (`from`, `to`, where the lanes have them: a station in a junction's mouth is no lane) and on one level
+                (the roads file's); `doubled, their edges apart` those of them whose edges share no node (two edges
+                meeting at a fork, a merge or an edge's end lie that near by their nature). Of 2,757 counted before
+                1,841 lay outside a span and 334 on two levels; 126 were of edges apart."""
     from scipy.spatial import cKDTree
-    X, Y, HX, HY, ED, n = [], [], [], [], [], Counter()
+    X, Y, HX, HY, ED, IN, n = [], [], [], [], [], [], Counter()
+    E = R["edges"]
     for ln in range(len(L["edge"])):
         if KINDS[L["kind"][ln]] not in DRIVEN:
             continue
         e, off, w = L["edge"][ln], L["off"][ln], L["w"][ln]
         m = len(off) if isinstance(off, list) else max(1, int(round(R["edges"]["length"][e] / 1000 / R.get("station", 10.0))))
-        x, y, nx, ny, _ = frames(e, m) if isinstance(off, list) else station_frame(P[e], m)
+        x, y, nx, ny, sm = frames(e, m) if isinstance(off, list) else station_frame(P[e], m)
         o = np.asarray([np.nan if v is None else v / 100 for v in off]) if isinstance(off, list) else np.full(m, off / 100)
         ws = np.asarray([np.nan if v is None else v / 100 for v in w]) if isinstance(w, list) else np.full(m, w / 100)
         ok = np.isfinite(o)
+        IN += ((sm[ok] >= L["from"][ln] / 100) & (sm[ok] <= L["to"][ln] / 100)).tolist() if "from" in L else [True] * int(ok.sum())
         n["stations"] += int(ok.sum())
         n["narrow"] += int((ws[ok] < NARROW - 0.005).sum())
         both = ok[1:] & ok[:-1]
@@ -1732,7 +1807,7 @@ def realistic(R, L, P, frames, surface=None, platforms=None):
         HX += (-ny[ok] * d).tolist()
         HY += (nx[ok] * d).tolist()
         ED += [e] * int(ok.sum())
-    X, Y, HX, HY, ED = (np.asarray(v) for v in (X, Y, HX, HY, ED))
+    X, Y, HX, HY, ED, IN = (np.asarray(v) for v in (X, Y, HX, HY, ED, IN))
     if surface is not None and len(X):
         cells = np.concatenate([surface.at(X[a:a + 50000], Y[a:a + 50000]) for a in range(0, len(X), 50000)])
         has = np.asarray([(int(i), int(j)) in surface.sq for i, j in zip(np.floor(X / surface.cell), np.floor(Y / surface.cell))])
@@ -1747,8 +1822,16 @@ def realistic(R, L, P, frames, surface=None, platforms=None):
         pairs = cKDTree(np.stack([X, Y], axis=1)).query_pairs(DOUBLED, output_type="ndarray")
         if len(pairs):
             a, b = pairs[:, 0], pairs[:, 1]
-            same = (ED[a] != ED[b]) & (HX[a] * HX[b] + HY[a] * HY[b] > 0.9)
+            same = (ED[a] != ED[b]) & (HX[a] * HX[b] + HY[a] * HY[b] > 0.9) & IN[a] & IN[b]
+            if E.get("level"):
+                lev = np.asarray(E["level"])
+                same &= lev[ED[a]] == lev[ED[b]]
             n["doubled"] = len(set(a[same].tolist()) | set(b[same].tolist()))
+            if "a" in E:
+                na, nb = np.asarray(E["a"]), np.asarray(E["b"])
+                ea, eb = ED[a], ED[b]
+                apart = same & (na[ea] != na[eb]) & (na[ea] != nb[eb]) & (nb[ea] != na[eb]) & (nb[ea] != nb[eb])
+                n["doubled, their edges apart"] = len(set(a[apart].tolist()) | set(b[apart].tolist()))
     return dict(n)
 
 
@@ -1838,6 +1921,9 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     moved["approaches ending at their stop line or crossing"] = len(stops_at)
     if by_area:
         moved["areas"] = area_counts
+    # (a lane coming onto a track ends clear of a tram's body)
+    m_in, merging = clear_of_track(L, P, frames, spans(m_in, M2), m_in, track, levels, ring)
+    moved["lanes coming onto a track at an angle, ended clear of a tram's body"] = len(merging)
     span = spans(m_in, M2)
     L["from"] = [int(round(span[ln][0] * 100)) for ln in range(len(L["edge"]))]
     L["to"] = [int(round(span[ln][1] * 100)) for ln in range(len(L["edge"]))]

@@ -227,6 +227,19 @@ class Tool(unittest.TestCase):
         self.assertEqual(stops[into[(0, 1)][0]], 45000)
         self.assertEqual(st["lanes at a signalled approach with neither a group nor a reason"], 0)
 
+    def test_a_way_s_turn_lanes_by_the_maintainer_s_word_over_osm_s_tags(self):
+        import unittest.mock
+        import osm_local
+        ways = [{"id": 10, "tags": {"highway": "secondary", "turn:lanes:forward": "left|through"}},
+                {"id": 11, "tags": {"highway": "secondary"}}]
+        E = {"way": [10, 11, 11], "oneway": [0, 0, 0]}
+        with unittest.mock.patch.object(osm_local, "ways", lambda want, **k: [w for w in ways if want(w["tags"])]):
+            self.assertEqual(T.turn_tags(E, {}), {(0, 1): [{"left"}, {"through"}]})
+            # (a fact over the way's own tag, and one for a way OSM gives no turn lanes: each of its edges)
+            got = T.turn_tags(E, {10: {"turn:lanes:forward": "left|through|right"}, 11: {"turn:lanes:backward": "left|right"}})
+            self.assertEqual(got, {(0, 1): [{"left"}, {"through"}, {"right"}], (1, -1): [{"left"}, {"right"}],
+                                   (2, -1): [{"left"}, {"right"}]})
+
     def test_turn_lanes_say_which_lane_a_movement_leaves_by(self):
         marks = T.turn_marks("left|through|through;right")
         self.assertEqual(marks, [{"left"}, {"through"}, {"through", "right"}])
@@ -288,6 +301,17 @@ class Tool(unittest.TestCase):
         self.assertEqual((got["stations"], got["narrow"], got["steps"], got["kink"]), (12, 1, 9, 1))   # (the parking strip is none)
         self.assertEqual(got["stop"], 2)      # (the first station of lane 0 and of edge 1's lane lie in the platform)
         self.assertEqual(got["doubled"], 8)   # (edge 1's lane lies on lane 0's first two stations and 1.5 m from the others)
+        # (within the lanes' spans only: edge 1's lane from 20 m on leaves its two last stations; edges of two nodes
+        # each are apart, two that share a node are not; a road on another level is not beside the other)
+        L["from"], L["to"] = [0, 0, 2000, 0], [4000, 4000, 4000, 4000]
+        R["edges"].update({"a": [0, 2], "b": [1, 3]})
+        got = T.realistic(R, L, P, lambda e, n: T.station_frame(P[e], n), None, plats)
+        self.assertEqual((got["doubled"], got["doubled, their edges apart"]), (4, 4))
+        R["edges"]["a"] = [0, 0]
+        got = T.realistic(R, L, P, lambda e, n: T.station_frame(P[e], n), None, plats)
+        self.assertEqual((got["doubled"], got["doubled, their edges apart"]), (4, 0))
+        R["edges"]["level"] = [0, 1]
+        self.assertEqual(T.realistic(R, L, P, lambda e, n: T.station_frame(P[e], n), None, plats)["doubled"], 0)
 
     def test_a_lane_ends_at_its_junction_s_mouth(self):
         # a cross: edge 0 comes from the west into node 1, edges 1 and 2 leave north and south, edge 3 goes on east
@@ -471,6 +495,38 @@ class Tool(unittest.TestCase):
         L = {"edge": [0], "dir": [0], "kind": [drive], "off": [-30], "w": [300]}
         T.onto_rails(L, P, frames, track, ways=ways)
         self.assertEqual(set(L["off"][0]), {-40})
+
+    def test_a_lane_coming_onto_a_track_ends_clear_of_a_tram_s_body(self):
+        # a street east along y = 0, 40 m; a track comes to it at 15 degrees from the right, 1.24 m from the lane's
+        # end. The lane driven east ends 4.5 m earlier, where its middle is 2.3 m off the axis (by half metres); the
+        # one driven west begins there and stays; so does a lane a track crosses at 45 degrees, and one on the rails
+        import shapely
+        P = {0: T.points([0, 0, 40000, 0]), 1: T.points([0, 100000, 40000, 0])}
+        held = {}
+
+        def frames(e, n):
+            if e not in held:
+                held[e] = T.station_frame(P[e], n)
+            return held[e]
+        t15 = math.tan(math.radians(15))
+        tl = np.array([shapely.LineString([(0, -12), (60, -12 + 60 * t15)]), shapely.LineString([(0, 59), (60, 119)]),
+                       shapely.LineString([(0, 100.3), (60, 100.3)])], dtype=object)
+        track = (tl[:1], shapely.STRtree(tl[:1]))
+        drive = T.KINDS.index("drive")
+        L = {"edge": [0, 0], "dir": [1, -1], "kind": [drive, drive], "off": [0, -300], "w": [300, 300]}
+        span = {0: (0.0, 40.0), 1: (0.0, 40.0)}
+        ends, moved = T.clear_of_track(L, P, frames, span, {}, track)
+        self.assertEqual((ends, moved), ({(0, 1): 4.5}, [0]))
+        # (on what its end was already moved back, and with the direction's other lane)
+        ends, _ = T.clear_of_track(L, P, frames, {0: (0.0, 39.0), 1: (0.0, 40.0)}, {(0, 1): 1.0, (0, 0): 2.0}, track)
+        self.assertEqual(ends, {(0, 1): 4.5, (0, 0): 2.0})
+        # (a short lane that cannot be clear keeps its end; a tunnel's road is not at the track)
+        self.assertEqual(T.clear_of_track(L, P, frames, {0: (37.0, 40.0), 1: (0.0, 40.0)}, {}, track)[0], {})
+        self.assertEqual(T.clear_of_track(L, P, frames, span, {}, track, ([-1], {"bridges": [[]], "tunnels": [[]]}))[0], {})
+        # (a track across at 45 degrees, 0.7 m before the lane's end, and one the lane is on)
+        for k in (1, 2):
+            L = {"edge": [1], "dir": [1], "kind": [drive], "off": [0], "w": [300]}
+            self.assertEqual(T.clear_of_track(L, P, frames, {0: (0.0, 40.0)}, {}, (tl[k:k + 1], shapely.STRtree(tl[k:k + 1])))[0], {})
 
     def test_a_road_on_another_level_than_the_track_is_not_on_its_rails(self):
         # a road's tunnel right under a track on the ground: its lane is neither on the rails nor drawn onto the line;
