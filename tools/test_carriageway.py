@@ -270,6 +270,22 @@ class Along(unittest.TestCase):
         self.assertEqual(C.more_lanes([0, 0], {1: 3}), [0, 0])      # (no count: the rules' own, both ways)
         self.assertEqual(C.more_lanes([2, 2], None), [2, 2])
 
+    def test_a_way_s_lanes_by_the_maintainer_s_word_over_osm_s_tags(self):
+        import osm_local
+        ways = [{"id": 1, "tags": {"highway": "secondary", "turn:lanes:forward": "left|through"}},
+                {"id": 2, "tags": {"highway": "primary", "oneway": "yes", "turn:lanes": "left|through|right"}},
+                {"id": 4, "tags": {"highway": "residential"}}]
+        with unittest.mock.patch.object(osm_local, "ways", lambda want, **k: [w for w in ways if want(w["tags"])]):
+            self.assertEqual(C.turn_counts({}), {1: {1: 2}, 2: {1: 3}})
+            # (a fact over a way's own tag, and one for a way OSM gives no turn lanes)
+            facts = {1: {"turn:lanes:forward": "left|through|right"}, 4: {"turn:lanes:backward": "through|right"}}
+            self.assertEqual(C.turn_counts(facts), {1: {1: 3}, 2: {1: 3}, 4: {-1: 2}})
+        truth = {"roadLanes": {"facts": [{"way": 7, "tags": {"turn:lanes:forward": "left|through"}, "osm": {"lanes": "2"}}]}}
+        with unittest.mock.patch.object(C, "load", lambda name: truth):
+            self.assertEqual(C.lane_facts(), {7: {"turn:lanes:forward": "left|through"}})
+        with unittest.mock.patch.object(C, "load", lambda name: {}):
+            self.assertEqual(C.lane_facts(), {})
+
 
 class Across(unittest.TestCase):
     def setUp(self):
