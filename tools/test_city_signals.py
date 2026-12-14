@@ -207,10 +207,14 @@ PUSH = """async () => {
 
 
 # the heads hung just past a stop's sign (within the autopilot's 3 m before a head): where the tram served the stop, how
-# far short of the sign it stood and whether its call was registered when it closed its doors
+# far short of the sign it stood, whether its first collector was past the group's check-in the route binds (`reach`;
+# a second contact at a trip's start, the build's before #1195, lies past it) and whether its call was registered when
+# it closed its doors
 SIGN = """async () => {
   const { run } = await import('/tools/bench/city_signals.js');
+  const { PANTO_FROM_FRONT } = await import('/src/tram.js');
   const A = window.ride, G = A.game, R = A.ride, J = A.junctions;
+  const ins = J.bind(R.route).points.filter((x) => x.kind === 'in');
   const near = new Map();
   for (const sig of G.signals) {
     const st = G.stops.find((x) => x.target < sig.s && x.target > sig.s - 3);
@@ -223,7 +227,9 @@ SIGN = """async () => {
     const r = step.apply(this, a);
     if (doors !== 'closed' && G.doorState === 'closed') {
       for (const [sig, st] of near) if (st.served && Math.abs(R.s - st.target) < 4 && !met.some((m) => m.key === sig.key)) {
-        met.push({ key: sig.key, stop: st.name, short: +(st.target - R.s).toFixed(2), head: +(sig.s - R.s).toFixed(2), called: J.called(sig.jn) });
+        const inn = Math.max(...ins.filter((x) => x.sig === sig.jn).map((x) => x.s));
+        met.push({ key: sig.key, stop: st.name, short: +(st.target - R.s).toFixed(2), head: +(sig.s - R.s).toFixed(2),
+          reach: inn < R.s - PANTO_FROM_FRONT, called: J.called(sig.jn) });
       }
     }
     doors = G.doorState;
@@ -338,9 +344,11 @@ class CitySignals(unittest.TestCase):
         self.assertEqual(self.errors, [])
         self.assertTrue(r["done"])
         self.assertGreaterEqual(len(r["met"]), 2, "no head hung just past a served stop's sign on the route")
+        self.assertTrue(any(m["reach"] for m in r["met"]), "no such head whose check-in a tram at the sign has passed")
         for m in r["met"]:
             self.assertTrue(-0.3 < m["short"] < 1.5, f"not at the sign: {m}")
-            self.assertTrue(m["called"], f"no call registered when the doors closed: {m}")
+            if m["reach"]:
+                self.assertTrue(m["called"], f"no call registered when the doors closed: {m}")
 
     def test_4_into_the_tram_ahead(self):
         self.open("23")
