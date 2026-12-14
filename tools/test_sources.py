@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Source registry and provenance stamps: python -I tools/test_sources.py."""
+import dataclasses
 import json
 from pathlib import Path
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import snapshot  # noqa: E402
@@ -48,8 +50,13 @@ class Registry(unittest.TestCase):
         self.assertEqual(S.used(provs), {"osm": 1, "zps": 2})
         self.assertEqual(S.unpublishable(provs), [])
         provs["d.json"] = {"sources": {"ipr-scheme": {}, "gone": {}}}
-        self.assertEqual([s for s, _ in S.unpublishable(provs)], ["gone", "ipr-scheme"])
-        self.assertIn("waits for the maintainer's answer", dict(S.unpublishable(provs))["ipr-scheme"])
+        # (the scheme's classes go out as IPR's other data: maintainer, #721, 2026-12-14)
+        self.assertEqual([s for s, _ in S.unpublishable(provs)], ["gone"])
+        waiting = dataclasses.replace(S.LICENCES["unstated"], built=None)   # (a licence still waiting for its answer)
+        with mock.patch.dict(S.LICENCES, {"unstated": waiting}):
+            self.assertEqual([s for s, _ in S.unpublishable(provs)], ["gone", "ipr-scheme"])
+            self.assertIn("waits for the maintainer's answer", dict(S.unpublishable(provs))["ipr-scheme"])
+            self.assertIn("built data may be published: **ask**", S.licence_table())
 
     def test_the_notice_credits_every_holder(self):
         text = S.notice({"a.json": {"sources": {"osm": {"date": "state 2026-11-04"}}}, "tiles/x.bin": None}, "alpha-7",
@@ -68,7 +75,7 @@ class Registry(unittest.TestCase):
         table = S.licence_table()
         self.assertIn("| `dtm-di` |", table)
         self.assertIn("dtm-di: **ask**", table)
-        self.assertIn("built data may be published: **ask**", table)
+        self.assertNotIn("built data may be published: **ask**", table)
 
     @unittest.skipUnless((RAW / 'dtm-di/provenance.json').exists(), 'fetch the snapshot: raw/dtm-di/')
     def test_snapshot_dates_resolve(self):

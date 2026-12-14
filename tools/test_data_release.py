@@ -5,6 +5,7 @@ tools/data_release.py builds the release of a fake checkout's data (a git reposi
 local HTTP server serves the folder as GitHub would serve the release's files, and `snapshot.py data-fetch --release`
 (snapshot.Release) takes a fresh checkout's data/ from it: no store, no ssh, no login."""
 import contextlib
+import dataclasses
 import functools
 import hashlib
 import http.server
@@ -189,13 +190,14 @@ class Release(unittest.TestCase):
         self.assertIn(f"is not {TAG}'s", str(e.exception))
 
     def test_a_source_that_waits_for_its_answer_holds_the_release(self):
-        src = self.checkout("scheme", {"city.scheme.json": json.dumps({"edges": {}, "provenance": prov("ipr-scheme")})})
-        self.src = src
-        with self.assertRaises(SystemExit) as e:
+        self.src = self.checkout("scheme", {"city.scheme.json": json.dumps({"edges": {}, "provenance": prov("ipr-scheme")})})
+        waiting = dataclasses.replace(sources.LICENCES["unstated"], built=None)   # (as it was before the answer, #721)
+        with mock.patch.dict(sources.LICENCES, {"unstated": waiting}), self.assertRaises(SystemExit) as e:
             self.build()
         self.assertIn("ipr-scheme (no licence stated: waits for the maintainer's answer (#721); named by 1 files)",
                       str(e.exception))
         self.assertFalse(self.out.exists())
+        self.assertEqual(len(self.build()["archives"]), 1)   # (answered: it goes out)
 
     def test_changelog_section_in_the_notes(self):
         index = self.build()

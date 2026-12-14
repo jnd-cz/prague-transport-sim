@@ -79,8 +79,9 @@ LICENCES = {
         "https://creativecommons.org/licenses/by/4.0/", "as CC BY 4.0", True),
     "unstated": Licence(
         "no licence stated", "",
-        "nothing stated: the built data holds only facts read off the publication (the class of each stretch of track), "
-        "not the publication; published once the maintainer says so", None),
+        "as IPR's other data, its credit (maintainer, #721, 2026-12-14): the built data holds only facts read off the "
+        "publication (the class of each stretch of track), not the publication, and the review checks and improves them",
+        True),
     "private": Licence("for private reference only, no licence cleared", "", "nothing: no built file holds it", False),
     "project": Licence(
         "the project's own: the maintainer's facts (data/truth.json, in the repository) and the tools' rules",

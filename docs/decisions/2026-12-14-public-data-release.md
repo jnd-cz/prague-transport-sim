@@ -3,8 +3,10 @@
 Status:
 - **Agreed by the maintainer, 2026-11-18** (the project review): the built data may be published per alpha tag, so
   that others can build and check.
-- **Proposed in #721, waiting for the maintainer's answers** (the PR's questions): where it is published (GitHub's
-  release of each alpha tag), the ODbL over the whole, the network scheme's classes in it, and DI's raw packages.
+- **Decided by the maintainer, 2026-12-14** (#721, the PR's questions): published on GitHub's release of each alpha
+  tag; the ODbL over the whole, the CC BY contents keeping their credits; IPR's network scheme of track surfaces
+  treated as IPR's other data, a fact extraction that the review checks and improves. DI's raw packages stay marked
+  **ask**: no raw file is published.
 
 ## What is published, and where
 
@@ -60,15 +62,17 @@ the data was changed.
 The OSMF counts every CC BY version as incompatible *for importing into OSM* without a waiver (its Licence
 Compatibility page, 2.4): OSM credits its sources only on its contributors' pages, not in every copy. That concerns
 data put into OSM. Here OSM's data is put into a database of ours with its own notice file, which keeps each credit.
-This is the reading the PR asks the maintainer to confirm; it is not legal advice.
+The maintainer took this reading (2026-12-14); it is not legal advice.
 
 ## What may not go out, or not yet
 
 `sources.LICENCES` says per licence whether built data from it may be published: yes for the ODbL, CC BY and the
-project's own facts and rules; no for `reference/`'s documents (no built file holds them); **ask** for IPR's
-*Standardy tramvajových tratí*, whose network scheme of track surfaces has no licence stated. The build holds only the
-class of each stretch of track read off its drawing (`data/city.scheme.json`, #1112), facts rather than the drawing.
-`tools/data_release.py build` refuses data whose provenance names a source of a licence that waits, and names it.
+project's own facts and rules; no for `reference/`'s documents (no built file holds them). IPR's *Standardy
+tramvajových tratí* states no licence for its network scheme of track surfaces; the build holds only the class of each
+stretch of track read off its drawing (`data/city.scheme.json`, #1112), facts rather than the drawing, and the review
+checks and improves them (#1114). The maintainer treats it as IPR's other data (2026-12-14): yes, with IPR's credit.
+`tools/data_release.py build` refuses data whose provenance names a source of a licence that still waits for an answer
+(`built` None), and names it; no licence waits now.
 
 DI's set 7 (the tram track axes) is served without a login under IPR's rules I.8, CC BY 4.0, while its catalogue record
 says `openData=false` ([the track source](2026-10-27-track-source.md)): its built data goes out under I.8 like the
