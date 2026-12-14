@@ -1191,8 +1191,10 @@ tiles' ground taken out; the wire's height from `data/city.wire.json`, `tools/ed
 4,343 crossings over 318 tiles, 2.2 MB, 65 s; a signalled crossing OSM maps as a node alone gets its way made across the
 nearest car road, as the page makes it: 180 of 1,281 such nodes). A stop's platform the survey does not draw is a
 tile's own strip (the `platforms` layer, `python -P -E tools/tile_platforms.py`, after the placement and the tiles'
-ground, #1058: the page's `platformStrip`, 0.18 m over the top of rail between the ends `data/city.placement.json`
-gives it, a platform to the checks; 3 strips over 2 tiles on a local build, 1 s).
+ground, #1058: 0.18 m over the top of rail between the ends `data/city.placement.json` gives it, a platform to the
+checks; 3 strips over 2 tiles on a local build), and the same layer holds every stop's sign and rule's shelter, each
+on the tiles' ground or the strip's top (634 and 190 over 229 tiles, 170 kB, 29 s): both games draw the stops'
+furniture from the tiles alone, for every track and direction.
 A tunnel through rock is a tile's own vault, floor and portal faces (the `tunnels` layer,
 `python -P -E tools/tile_tunnels.py`, #1059: under a hill the tiles' ground, one level a place, has nothing, and the
 rails hung in the open; a stretch OSM has in a tunnel with the ground 8 m or more over the rails, its width and floor
