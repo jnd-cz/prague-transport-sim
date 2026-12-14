@@ -663,11 +663,17 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (game.sync()) track();
   };
 
+  // the contact wire's height over the rail above our collector, as the held tiles' tracks carry it (lower under a
+  // structure, where the tiles hang the wire too: src/tileOverhead.js, #71); the normal height where no held tile has it
+  const wireOver = (s) => {
+    const [edge, off] = ride._on(s - PANTO_FROM_FRONT);
+    return objects?.wireAt(edge, off) ?? CONTACT_WIRE;
+  };
   // our tram's model at `s` (where it is drawn: the frame's drawnS, below)
   const pose = (s = ride.s) => {
     placeConsist(model, s, (q) => ride.at(q));
     poseT3(model, { doors: game.otherDoorsOpenness, front: game.frontDoorOpenness, braking: tram.brake > 500, track: tram.trackMagnets,
-      collector: CONTACT_WIRE - RAIL_TOP, indicate: lamps.indicate, clock: game.clock, highBeam: lamps.high || lamps.held });
+      collector: wireOver(s) - RAIL_TOP, indicate: lamps.indicate, clock: game.clock, highBeam: lamps.high || lamps.held });
     // the indicators' relay ticks in the cab as they go on and off (src/main.js placeTram)
     const sig = signalsAt(lamps.indicate, game.clock), lit = sig.left || sig.right;
     if (lamps.indicate && lit !== lamps.lit) audio.emit(lit ? 'indicator.tick' : 'indicator.tock');

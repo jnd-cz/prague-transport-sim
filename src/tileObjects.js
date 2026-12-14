@@ -48,7 +48,7 @@ import { Features, VERSION as FEATURES_VERSION } from './features.js';
 import { buildStreetDetail } from './streets.js';
 import { buildFurniture } from './furniture.js';
 import { buildShelters } from './platforms.js';
-import { buildOverhead, pieces } from './tileOverhead.js';
+import { buildOverhead, pieces, trackAt } from './tileOverhead.js';
 import { readNetwork } from './tileNetwork.js';
 
 const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
@@ -182,6 +182,7 @@ export class TileObjects {
     this.railMat = new THREE.MeshStandardMaterial({ color: 0xc4c7cc, metalness: 0.6, roughness: 0.4 });
     this.held = new Map();  // key -> the tile's meshes
     this.feats = new Map(); // key -> the held tile's feature records (src/features.js), for the dev overlay (src/cityOverlay.js)
+    this.wires = new Map(); // key -> the tile's track pieces by edge, with the wire's height (wireAt)
     this.busy = new Set();
     this.failed = new Map(); // key -> when to ask again (ms)
     this.fetched = { tiles: 0, files: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, decks: 0, platforms: 0, spans: 0, poles: 0, ms: 0 };
@@ -278,11 +279,11 @@ export class TileObjects {
     for (const key of [...drawn.keys(), ...(this.want || [])]) {
       if (this.held.has(key) || this.busy.has(key) || !this.at.has(key) || (this.failed.get(key) || 0) > now) continue;
       this.busy.add(key);
-      this._load(key).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this.feats.delete(key); this.network?.set(key, null); } })
+      this._load(key).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this.feats.delete(key); this.wires.delete(key); this.network?.set(key, null); } })
         .catch((e) => { this.failed.set(key, performance.now() + 30000); console.warn(`tile ${key}: its objects not read`, e); })
         .finally(() => this.busy.delete(key));
     }
-    for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.held.delete(key); this.littered.delete(key); this.feats.delete(key); this.network?.set(key, null); }
+    for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.held.delete(key); this.littered.delete(key); this.feats.delete(key); this.wires.delete(key); this.network?.set(key, null); }
     // (the fallen leaves: a tile a tick, where the ground is drawn in detail, so that its lookup answers)
     if (this.lookup && this.weather === 'leaves') {
       for (const key of drawn.keys()) if (this.held.has(key) && !this.littered.has(key)) { this._litter(key); break; }
@@ -298,6 +299,16 @@ export class TileObjects {
       if (this.settled) return;
       await new Promise((ok) => setTimeout(ok, 50));
     }
+  }
+
+  // the contact wire's height over the rail at `m` m along graph edge `edge`, as the held tiles' tracks carry it (the
+  // build's, lower under a structure: tools/edge_wire.py, #1059, #71), or null where no held tile has that track
+  wireAt(edge, m) {
+    for (const byEdge of this.wires.values()) {
+      const t = byEdge.has(edge) ? trackAt(byEdge, edge, m) : null;
+      if (t) return t.wire;
+    }
+    return null;
   }
 
   // nothing asked for is still on its way (the page's tests wait for it)
@@ -332,7 +343,10 @@ export class TileObjects {
     if (rails) {
       const supports = feats ? [...feats.of('catenary_pole'), ...feats.of('wall_rosette'), ...feats.of('catenary_node')] : [];
       const A = new Float32Array(rails.buf, rails.at, (rails.end - rails.at) >> 2);
-      const oh = buildOverhead(pieces(rails.header, A, this.trackFields, this.trackRoofs), supports);
+      const P = pieces(rails.header, A, this.trackFields, this.trackRoofs), byEdge = new Map();
+      for (const pc of P) { if (!byEdge.has(pc.edge)) byEdge.set(pc.edge, []); byEdge.get(pc.edge).push(pc); }
+      this.wires.set(key, byEdge);
+      const oh = buildOverhead(P, supports);
       out.push(...oh.meshes);
       this.fetched.spans += oh.spans;
       this.fetched.poles += oh.poles;
