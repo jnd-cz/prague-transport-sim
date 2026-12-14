@@ -40,7 +40,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NEEDS = ["tiles.json", "city.graph.json", "city.routes.json", "city.placement.json", "tram.gtfs.zip"]
 # the parts a city frame names (src/cityDrive.js, src/cityMain.js); 'mirror' and 'desk' are not in every frame, nor
 # 'landmarks' (data without the city's landmarks file)
-PARTS = {"ride", "game", "trams", "junctions", "pose", "trams pose", "camera", "cab", "sound", "tiles", "objects", "matrices", "draw", "other"}
+PARTS = {"ride", "game", "trams", "junctions", "pose", "trams pose", "camera", "cab", "sound", "weather", "tiles", "objects", "matrices", "draw",
+         "other"}
 
 
 class Quiet(serve.NoCache):

@@ -101,6 +101,7 @@ import { t } from './i18n.js';
 import { Reporter, canvasShot, place, addFacts } from './report.js';
 import { RunEnd } from './runEnd.js';
 import { Autopilot } from './autopilot.js';
+import { WEATHER_LOOK } from './weather.js';
 import { Inspect } from './inspect.js';
 import { SkipButton, waitFor, goesOn, mmss, FAST, BUDGET } from './skipWait.js';
 import { PerfLog, machine, frameParts as P, GpuPasses } from './perf.js';
@@ -143,7 +144,7 @@ function panel() {
 // `objects`: the tiles' objects (src/tileObjects.js) or null; `files`:
 // data/city.graph.json and data/city.heights.json as read; `lines`: data/lines.json's (the menu's line games);
 // `attribution`: the city's files' credits; `origin`: the city frame's (data/tiles.json layout), for a note's lat/lon
-export async function driveCity({ load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, sky = null, objects = null, files = {}, lines = [], attribution = '',
+export async function driveCity({ load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, sky = null, weather = null, objects = null, files = {}, lines = [], attribution = '',
   origin = null }) {
   // the world drawn over the sky and the landmarks without clearing its colour, as the line game's (src/main.js
   // drawWorld); the city's page never drew them before: its call named a method Landmarks does not have
@@ -262,7 +263,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const perfOverlay = new PerfOverlay(renderer, renderer.domElement, () => setting('scale'));
   // the player's report of how the ride runs (src/perfReport.js): the pause panel's and the menu's button, a run's end
   const perfReport = new PerfReport({ log: () => perfLog, renderer, line: () => 'city', pause, live: () => !!cur && !cur.backdrop && !cur.game.ended });
-  const S = { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, sky, underSky, objects, files, audio, lamps, view, box, hud, page, controls,
+  const S = { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, sky, underSky, weather, objects, files, audio, lamps, view, box, hud, page, controls,
     touch, pad, cabFrame, mirror, ours, ends, first: true, days: new Map(), draws: 0, set: (R) => { cur = R; controls.reset(); },
     toMenu: () => toMenu(), keep: () => keep(), rides: 0,
     skipBtn, again: () => begin(cur.url), canAgain: () => !!cur && !cur.backdrop, // (Drive again: the ride from its own start)
@@ -371,7 +372,7 @@ async function objectsIn(objects, progress = null, most = 20000) {
 // A ride on the page (S: driveCity's), from its address part `q` (URLSearchParams, the header's): made, shown, its
 // frames begun; S.set(it) makes it the page's ride, `stop()` ends it ({ ride, tram, game, overlay, api, stop })
 async function rideCity(S, q, resume = null, backdrop = false) {
-  const { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, sky, underSky, objects, files, audio, lamps, view, box, hud, page, controls,
+  const { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, sky, underSky, weather, objects, files, audio, lamps, view, box, hud, page, controls,
     touch, pad, cabFrame, mirror } = S;
   const at0 = (q.get('at') || '').split(',').map(Number), at = at0.length >= 2 && at0.every(Number.isFinite) ? at0 : null, dir = +q.get('dir') || 0;
   // (the ride's own part of the address, to begin it again: Drive again, the kept ride; its id, the kept ride's)
@@ -464,7 +465,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // our tram's cars (#1285 point 5): on a run its vehicle's, on a route its line's, by the timetable trams' rule (src/cityRuns.js
   // carsOf); a free ride's one. Before, always one
   const lineOf = run?.vehicle ? dayCtx.day.trips.find((x) => x[0] === run.vehicle.trips[0])?.[1] ?? line.route : line?.route;
-  const tram = new Tram(line ? carsOf(dayCtx?.truth?.singleCars ?? null, lineOf, !!run?.run?.night) : 1);
+  // (a run's set is its own, by its line and the night, #1285 point 5; a free ride's the menu's Set where it names one,
+  // else its route's as a run's, else one car, #1312)
+  const set = $('optCars').value;
+  const tram = new Tram(!run && set !== 'auto' ? +set : line ? carsOf(dayCtx?.truth?.singleCars ?? null, lineOf, !!run?.run?.night) : 1);
   const ride = new FreeRide(graph, tracks, step, { ...start, dir: way }, tram.length, drive, line, names);
   tram.place = ride.place;
   // (the depots' and sidings' track, off the edges the timetable's routes run on: there Tab throws one switch at a
@@ -608,7 +612,14 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // (the game's clock is the timetable's the trams run by; on a run, its stops and the stop rules, #1184)
   const game = new RideGame({ ride, lists, tram, audio, lamps, tracks, guide, run, clock: time, opts: { assist, autoIrc: radio, deadman: $('optDeadman').checked }, junctions });
   if (run && resume?.kind === 'run' && resume.game) game.restore(resume.game, resume.same); // (a run continued: its points, its stops)
+  // (the menu's "Autopilot from the start", as the line game's: on a run, the only ride the autopilot drives, #1312)
+  if (run && $('optAuto').checked) { page.pilot = new Autopilot(); game.autopilot = true; }
   game.trams = trams;
+  // the menu's weather drawn (the address's `weather` over it): the sky, the light, the fog and the far plane, the rain or
+  // the snow, the materials' wet, snow and autumn, the trees and the fallen leaves (src/weather.js Sky, as the line game's;
+  // its grip is the simulation's, #1312's sibling)
+  const sky0 = q.get('weather') || $('optWeather').value, look = WEATHER_LOOK[sky0] ? sky0 : 'dry';
+  weather?.apply(look, world);
   gameRef.game = game;
   // the junctions near the tram made (looked for twice a second), then stepped with the simulation
   let lookedAt = -Infinity;
@@ -886,7 +897,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const [x0, y0] = ride.at(ride.s);
   // (the frame-time log from here: what the ride drives, for the summary a note carries, #1225; the tiles of its start
   // counted with their ways, step 4)
-  S.perfLog.reset({ line: 'city', model: model.userData.vehicle ?? null, run: tripId ?? null, route: line ? line.shape : null, from: platform?.id ?? null,
+  S.perfLog.reset({ line: 'city', weather: look, model: model.userData.vehicle ?? null, run: tripId ?? null, route: line ? line.shape : null, from: platform?.id ?? null,
     trams: !!trams, controls: mode });
   // (a ride after the first: the ground round its start streamed in while the loading screen counts it, as Start's in
   // the line game, src/main.js)
@@ -1043,6 +1054,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       hud.panel.setLook(view.look, lookMax(camera));
       P.end();
     }
+    P.begin('weather'); weather?.update(dt, now / 1000); P.end();
     P.begin('sound'); audio.update(tram, game.currentLimit, dt); P.end();
     hudTimer -= dt;
     if (hudTimer <= 0 && !menuOn) { hudTimer = 1 / 30; P.begin('desk'); hud.update(game, game.opts); showRoute(); box.textContent = text(); P.end(); }
