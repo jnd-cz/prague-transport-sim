@@ -114,7 +114,8 @@ export async function startCity(load, params, lines = []) {
     await driveCity({ load, scene, camera, renderer, world, tiles, graph: new TrackGraph(graph), tracks, step: heights.step, objects, files: { graph, heights },
       lines, attribution: credits({ graph, tiles: file.index }), origin: file.layout.origin,
       // (their parts of a frame named for the frame-time log, src/perf.js, #1225)
-      draw: () => { P.begin('objects'); objects?.tick(); P.end(); if (landmarks) landmarks.draw?.(renderer, camera, scene); } });
+      draw: () => { P.begin('objects'); objects?.tick(); P.end(); },
+      sky: landmarks ? () => landmarks.render(renderer, scene, camera) : null });
     return;
   }
   // (the streets along the tracks and the city's quarters by name, tools/city_names.py; data before it names no place)
@@ -146,9 +147,14 @@ export async function startCity(load, params, lines = []) {
     review.update(dt);
     tiles.tick(now, camera, null, 0, scene.fog.far);
     objects?.tick(now);
-    if (landmarks) landmarks.draw?.(renderer, camera, scene);
     const ortho = review.views?.ortho;
-    renderer.render(scene, ortho || camera);
+    if (!landmarks || ortho) { renderer.render(scene, ortho || camera); return; }
+    // (the sky and the landmarks past the far plane, the world over them without clearing its colour: src/main.js drawWorld)
+    landmarks.render(renderer, scene, camera);
+    const bg = scene.background;
+    scene.background = null;
+    renderer.autoClearColor = false;
+    try { renderer.render(scene, camera); } finally { renderer.autoClearColor = true; scene.background = bg; }
   };
   requestAnimationFrame(frame);
 }

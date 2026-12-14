@@ -139,11 +139,21 @@ function panel() {
 
 // The page round every ride, made once: the sound, the desk, the controls in both modes with the touch buttons and the
 // gamepad, the cab's frame and the mirror, and the menu (src/cityMenu.js), whose Start begins a ride here. `draw()`: the
-// tiles' objects' and the landmarks' frame; `objects`: the tiles' objects (src/tileObjects.js) or null; `files`:
+// tiles' objects' frame; `sky()`: the sky and the landmarks past the far plane (src/landmarks.js render), or null;
+// `objects`: the tiles' objects (src/tileObjects.js) or null; `files`:
 // data/city.graph.json and data/city.heights.json as read; `lines`: data/lines.json's (the menu's line games);
 // `attribution`: the city's files' credits; `origin`: the city frame's (data/tiles.json layout), for a note's lat/lon
-export async function driveCity({ load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, objects = null, files = {}, lines = [], attribution = '',
+export async function driveCity({ load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, sky = null, objects = null, files = {}, lines = [], attribution = '',
   origin = null }) {
+  // the world drawn over the sky and the landmarks without clearing its colour, as the line game's (src/main.js
+  // drawWorld); the city's page never drew them before: its call named a method Landmarks does not have
+  const underSky = (render) => {
+    if (!sky) return render();
+    const bg = scene.background;
+    scene.background = null;
+    renderer.autoClearColor = false;
+    try { return render(); } finally { renderer.autoClearColor = true; scene.background = bg; }
+  };
   const audio = new TramAudio();
   const lamps = { indicate: null, high: false, held: false, lit: false, turns: [], kerb: [] };
   const view = makeView();
@@ -180,7 +190,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // ✉ Feedback (F9, #138, #350; on this page #1261): the ride's state as the ride gives it (`facts`), the camera and a
   // picture of the frame
   page.reporter = new Reporter({
-    shot: () => canvasShot(renderer.domElement, () => { draw(); renderer.render(scene, camera); }),
+    shot: () => canvasShot(renderer.domElement, () => { draw(); sky?.(); underSky(() => renderer.render(scene, camera)); }),
     pause,
     state: () => {
       const d = new THREE.Vector3(), c = camera.position, r = (v, k = 1) => Math.round(v * k) / k;
@@ -252,7 +262,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const perfOverlay = new PerfOverlay(renderer, renderer.domElement, () => setting('scale'));
   // the player's report of how the ride runs (src/perfReport.js): the pause panel's and the menu's button, a run's end
   const perfReport = new PerfReport({ log: () => perfLog, renderer, line: () => 'city', pause, live: () => !!cur && !cur.backdrop && !cur.game.ended });
-  const S = { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, objects, files, audio, lamps, view, box, hud, page, controls,
+  const S = { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, sky, underSky, objects, files, audio, lamps, view, box, hud, page, controls,
     touch, pad, cabFrame, mirror, ours, ends, first: true, days: new Map(), draws: 0, set: (R) => { cur = R; controls.reset(); },
     toMenu: () => toMenu(), keep: () => keep(), rides: 0,
     skipBtn, again: () => begin(cur.url), canAgain: () => !!cur && !cur.backdrop, // (Drive again: the ride from its own start)
@@ -361,7 +371,7 @@ async function objectsIn(objects, progress = null, most = 20000) {
 // A ride on the page (S: driveCity's), from its address part `q` (URLSearchParams, the header's): made, shown, its
 // frames begun; S.set(it) makes it the page's ride, `stop()` ends it ({ ride, tram, game, overlay, api, stop })
 async function rideCity(S, q, resume = null, backdrop = false) {
-  const { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, objects, files, audio, lamps, view, box, hud, page, controls,
+  const { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, sky, underSky, objects, files, audio, lamps, view, box, hud, page, controls,
     touch, pad, cabFrame, mirror } = S;
   const at0 = (q.get('at') || '').split(',').map(Number), at = at0.length >= 2 && at0.every(Number.isFinite) ? at0 : null, dir = +q.get('dir') || 0;
   // (the ride's own part of the address, to begin it again: Drive again, the kept ride; its id, the kept ride's)
@@ -1037,7 +1047,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if ((menuOn || game.paused) && now - lastDraw < IDLE_MS) return;
     lastDraw = now;
     S.draws++;
-    draw(); // (the tiles' objects and the landmarks: src/cityMain.js, their parts named there)
+    draw(); // (the tiles' objects: src/cityMain.js, its part named there)
     // (the scene's matrices updated here, as the render would at its start, to name their time apart: #1225)
     // (driving frames only, as the line game's: not behind the menu or a pause, inspecting or skipping a wait; the
     // performance test's stretches after its minute in their own logs or none. Their GPU times so, #1225 step 6)
@@ -1045,9 +1055,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     S.gpu.frame(driving ? test.log(S.perfLog) : null, !test.test);
     P.begin('matrices'); scene.updateMatrixWorld(); P.end();
     scene.matrixWorldAutoUpdate = false;
+    if (sky) { S.gpu.pass('landmarks'); P.begin('landmarks'); sky(); P.end(); }
     S.gpu.pass('main');
     P.begin('draw');
-    try { renderer.render(scene, camera); } finally { scene.matrixWorldAutoUpdate = true; }
+    try { underSky(() => renderer.render(scene, camera)); } finally { scene.matrixWorldAutoUpdate = true; }
     P.end();
     S.gpu.end();
     S.gpu.wait(now, from); // (no GPU timer: the draw waited for, once a second)
