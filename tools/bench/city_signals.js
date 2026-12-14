@@ -92,7 +92,9 @@ export async function run({ h = 1 / 30, chunk = 600, limit = 400000, secs = Infi
   await new Promise((resolve) => {
     const tick = () => {
       for (let k = 0; k < chunk && steps < limit; k++) {
-        if (R.s >= goal || !G.onRun || G.finished) { res.done = R.s >= goal || G.finished; resolve(); return; }
+        // (done: past the first trip's end, the game over, or the run ended at its last stop, which may stand short of
+        // the trip's end: line 17 seed 1 at s 19968 on the pack)
+        if (R.s >= goal || !G.onRun || G.finished) { res.done = R.s >= goal || G.finished || G.ended?.why === 'end'; resolve(); return; }
         if (G.clock - t0 >= secs || (untilRed && res.atRed)) { resolve(); return; }
         one();
       }
