@@ -1290,7 +1290,7 @@ def apart(parts, lines, scaled, kept, own, L, st, surface=None, track=None):
     curve sharper than R_MIN m unless it was, turning one way, and no other opposite left turn nearer than it was
     (or than CAR). A pair no such curves part keeps its own: what fits the junction. lines, scaled and kept (the
     faults' names) are changed in place. Returns the counts: the pairs in each other's way before and after, by the
-    span of the two turns."""
+    span of the two turns, and those left so by why (`left_why`)."""
     part = {pt[0]: pt for pt in parts}
     pairs = opposite_lefts(parts, lines)
     before = {(c, d): g for c, d, g, _ in pairs}
@@ -1302,6 +1302,7 @@ def apart(parts, lines, scaled, kept, own, L, st, surface=None, track=None):
     now = {c: scaled.get(c, (1.0, 1.0)) for c in who}
     grid = sorted({(a, b) for a in FIT for b in FIT})
     cand = {}     # {path: [(change, s0, s1, its points, its faults' names)]}: the curves it may take, its own first
+    tried = defaultdict(list)   # {path: every curve tried, the ones refused too}: why a pair stays (`left_why`)
     for a in range(0, len(who), FIT_BATCH):
         qs, of = [], []
         for c in who[a:a + FIT_BATCH]:
@@ -1312,6 +1313,7 @@ def apart(parts, lines, scaled, kept, own, L, st, surface=None, track=None):
         bad, names = faults(qs, [own[c] for c, _, _ in of], L, st, surface, track)
         base = {}
         for (c, s0, s1), b, q, nm in zip(of, bad, qs, names):
+            tried[c].append(q)
             k = curvature(q)
             kmax, flips = float(np.abs(k).max()), bool((k > 0.005).any() and (k < -0.005).any())
             if c not in base:
@@ -1321,10 +1323,11 @@ def apart(parts, lines, scaled, kept, own, L, st, surface=None, track=None):
                 cand[c].append((abs(math.log(s0 / now[c][0])) + abs(math.log(s1 / now[c][1])), s0, s1, q, nm))
     at = {c: cand[c][0] for c in who}
     line = lambda c: shapely.LineString(at[c][3] if c in at else lines[c])   # noqa: E731
-    done, moved = set(), 0
+    done, moved, why = set(), 0, Counter()
     for _, c, d in want:
         if float(shapely.distance(line(c), line(d))) >= CAR:
             continue     # (parted by a curve moved for another pair)
+        parted = False
         oc, od = ([at[x]] if x in done else cand[x] for x in (c, d))
         gc, gd = (shapely.linestrings(np.asarray([o[3] for o in v])) for v in (oc, od))
         dist = shapely.distance(gc[:, None], gd[None])
@@ -1335,7 +1338,10 @@ def apart(parts, lines, scaled, kept, own, L, st, surface=None, track=None):
                    for x, y, g, k in ((c, d, gc, i), (d, c, gd, j)) for m in mates[x] - {y}):
                 at[c], at[d] = oc[i], od[j]
                 moved += 1
+                parted = True
                 break
+        if not parted:
+            why[left_why(part[c], part[d], tried[c], tried[d], bool((dist >= CAR).any()))] += 1
         done |= {c, d}
     for c in who:
         _, s0, s1, _, nm = at[c]
@@ -1352,9 +1358,23 @@ def apart(parts, lines, scaled, kept, own, L, st, surface=None, track=None):
     return {"pairs": len(pairs), "in each other's way by the fitted curves (crossing, or under a car's width apart)": len(want),
             "of them crossing": sum(g == 0 for g, _, _ in want), "pairs moved apart": moved,
             "in each other's way now": sum(g < CAR for *_, g, _ in after), "of them crossing now": sum(g == 0 for *_, g, _ in after),
+            "pairs no curves parted, by why": dict(sorted(why.items())),
             "by the two turns' span, m": [f"under {SPANS[0]:g}"] + [f"{a:g} to {b:g}" for a, b in zip(SPANS, SPANS[1:])] + [f"over {SPANS[-1]:g}"],
             "pairs by span": [sum(1 for *_, sp in pairs if lo <= sp < hi) for lo, hi in zip((0.0,) + SPANS, SPANS + (math.inf,))],
             "in each other's way by span, before": by(pairs), "in each other's way by span, now": by(after)}
+
+
+def left_why(a, b, qa, qb, fits):
+    """Why a pair of opposite left turns stays in each other's way. a, b: the two paths' parts; qa, qb: every curve
+    tried for each; fits: whether two of the curves allowed pass CAR apart (then another turn was in the way)."""
+    if fits:
+        return "the curves that part them come nearer another opposite left turn"
+    if shapely.LineString([a[1], a[3]]).distance(shapely.LineString([b[1], b[3]])) < 1e-6:
+        return "the turns cross by their ends (the lines from end to end cross: no curve parts them)"
+    ga, gb = shapely.linestrings(np.asarray(qa)), shapely.linestrings(np.asarray(qb))
+    if bool((shapely.distance(ga[:, None], gb[None]) >= CAR).any()):
+        return "the curves that part them are more on a fault, sharper than R_MIN or turn two ways"
+    return "no curve of the handles tried passes a car's width from the other"
 
 
 def curvature(q):

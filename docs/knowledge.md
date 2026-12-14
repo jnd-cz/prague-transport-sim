@@ -3586,7 +3586,13 @@ Review these when realism matters; most move into the build in M2.
     (in a junction's mouth: no lane), 334 on two levels (a bridge over a street), 456 were two edges meeting at a
     node (a fork, a merge), and 126 edges apart: 82 on the rails (OSM draws a tram track buses may use as its own
     `highway=service` way beside the street's, and both ways' lanes take the track's line), 44 two ways side by
-    side. The check counts the stations within their spans on one level, and those of edges apart by themselves.
+    side. The check counts the stations within their spans on one level (580), and those of edges apart by
+    themselves (108).
+  - *Why opposite left turns stay in each other's way* (`city_lanes.apart`, `left_why`, #1188; 2026-12-14): of the
+    333 pairs no curves parted, 94 cross by their ends (the lines from end to end cross: turns of a staggered or
+    compound junction that lead across each other, which no curve parts), 198 are parted only by curves more on a
+    fault (a kerb, an island, another lane), sharper than R_MIN or turning two ways (kept: what fits the junction),
+    39 by no curve of the handles tried, 2 only by coming nearer another opposite left turn.
 - **Cars on the city's lanes** (`src/traffic.js` `_loadCityLanes`, `_cityLights`, #1190; the record's §8 step 4;
   measured 2026-12-13 on the lanes built with `--areas` on the batch's data 0e9adf6d):
   - *A lane is drawn as the build draws it* (`laneSpan`, the JS of `city_lanes.lane_span`): its edge's points between

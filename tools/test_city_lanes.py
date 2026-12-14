@@ -770,6 +770,16 @@ class Fit(unittest.TestCase):
         scaled = {}
         n = T.apart(parts, own_, scaled, {}, [(0, 1), (2, 3)], L, T.strips(L, {}))
         self.assertEqual((n["of them crossing"], n["pairs moved apart"], n["in each other's way by span, now"], scaled), (1, 0, [1, 0, 0, 0], {}))
+        (why, count), = n["pairs no curves parted, by why"].items()
+        self.assertEqual(count, 1)
+        self.assertIn("sharper than R_MIN", why)
+        # (why a pair stays: turns whose lines from end to end cross, whatever the curve; else by the curves tried)
+        e = (2, np.array([-8.0, -4]), np.array([0.0, -1]), np.array([10.0, -12]), np.array([1.0, 0]))
+        self.assertIn("cross by their ends", T.left_why(a, e, [], [], False))
+        self.assertIn("another opposite left turn", T.left_why(a, b, [], [], True))
+        self.assertIn("more on a fault", T.left_why(a, b, tight[:1], tight[1:], False))
+        far = [T.bezier(*x[1:], 11.0, 11.0) for x in (a, b)]
+        self.assertIn("no curve of the handles tried", T.left_why(a, b, far[:1], far[1:], False))
 
 
 if __name__ == "__main__":
