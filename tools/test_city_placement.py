@@ -521,6 +521,19 @@ class ClearStop(unittest.TestCase):
         self.assertEqual([r.get("shownBy") for r in recs], ["99@1+", None])
         self.assertEqual(recs[0]["pole"], [540.0, -3.0])
 
+    def test_a_placed_head_stands_on_its_own_heads_pole_not_the_nearest(self):
+        # (Milady Horákové past Hradčanská, #1234: two heads clicked where the tracks part, the turn's on the island
+        # 1.8 m from the straight track's stop line, the straight one's 8.4 m on; each record gets the pole of the head
+        # whose stop line it is, one moved back from it too; one with none of its own the nearest)
+        a = {"id": "approach-f", "nodes": {77}, "heads": [(1, 30.0, 1, [538.0, -2.5]), (2, 5.0, 1, [531.0, 1.5])],
+             "old": [], "toward": (1.0, 0.0), "common": False, "none": False, "once": None, "moved": [], "stuck": 0}
+        recs = [{"id": "osm:node/77", "dir": 1, "at": [1, 30.0], "rule": "placedHead"},
+                {"id": "osm:node/77", "dir": 1, "at": [1, 22.0], "rule": "placedHead"},
+                {"id": "osm:node/77", "dir": 1, "at": [2, 5.0], "rule": "placedHead"},
+                {"id": "osm:node/77", "dir": 1, "at": [1, 40.0], "rule": "placedHead"}]
+        self.assertEqual(cp.mark_approaches(recs, [a], self.net), 4)
+        self.assertEqual([r["pole"] for r in recs], [[538.0, -2.5], [538.0, -2.5], [531.0, 1.5], [538.0, -2.5]])
+
 
 class Check(unittest.TestCase):
     def test_match_pairs_nearest_first(self):

@@ -154,6 +154,8 @@ BESIDE = 10.0   # degrees: a track running alongside the walk's (within BESIDE o
 #                (Flora in Jičínská, its stop line before the zebra), whose trams the right of way keeps apart (the
 #                maintainer, 2026-12-12, #1234)
 MARK_NEAR = 50.0   # m from a head clicked a placed head of its node is its (a stop line moved back clear included)
+OWN_BACK = 30.0    # m a placed head's stop line may lie before the line its clicked head gave (clear_stop moves it back)
+OWN_SIDE = 1.0     # m off the record's way that line may lie: on its track
 PLACED_SPAN = (10.0, 20.0)   # m before the first head of an answer's place and past the last, shown or clicked: every OSM
                              # signal there is the answer's (crossing signals the heads hid stood alone without them:
                              # Kobylisy's tram crossing at the straight branch's head, 0.5 m from it)
@@ -1490,7 +1492,11 @@ def add_answered(signals, found):
 
 def mark_approaches(signals, approaches, net):
     """The records the maintainer's heads of an approach gave (its node's placed heads within MARK_NEAR m of a head
-    clicked): `approach` its answer's id, `pole` where the nearest head stands (tools/city_heads.py stands it there).
+    clicked): `approach` its answer's id, `pole` where its head stands (tools/city_heads.py stands it there): the head
+    clicked whose stop line it is, the first whose line lies on its track its way from its line to OWN_BACK m on (clear_stop
+    moves a line back; approach-50.10166-14.47387's two OSM heads 12 m apart on one track take its two clicked 25 m apart), else the
+    nearest. Not the nearest first: at Milady Horákové past Hradčanská the straight track's line lies 3.9 m from the
+    turning track's head on the right and 8 m before its own on the island, which drew both on the right (#1234).
     One head for its tracks side by side (`common`), and one as drawn (`once`: the card's heads), is drawn once: by
     the record that stands rightmost the way trams go, the others `shownBy` its key (src/cityJunctions.js). An answer
     with no head this way (`none`) drops its nodes' heads that way within MARK_NEAR m of its card's stop lines
@@ -1501,9 +1507,19 @@ def mark_approaches(signals, approaches, net):
             continue
         x, y = net.at(*r["at"])
         node = int(str(r["id"]).split("/")[-1])
-        best = min(((math.hypot(h[3][0] - x, h[3][1] - y), i, h[3]) for i, a in enumerate(approaches)
-                    if a.get("once") is None and node in a["nodes"] for h in a["heads"]), default=None)
-        if best is not None and best[0] <= MARK_NEAR:
+        heads = [(i, h) for i, a in enumerate(approaches) if a.get("once") is None and node in a["nodes"] for h in a["heads"]]
+        hx, hy = (v * r["dir"] for v in net.heading(*r["at"]))
+        own = []
+        for i, h in heads:
+            lx, ly = net.at(h[0], h[1])
+            gx, gy = (v * h[2] for v in net.heading(h[0], h[1]))
+            ahead, side = (lx - x) * hx + (ly - y) * hy, (lx - x) * hy - (ly - y) * hx
+            if gx * hx + gy * hy > 0.9 and abs(side) <= OWN_SIDE and -0.05 <= ahead <= OWN_BACK:
+                own.append((ahead, i, h[3]))
+        best = min(own, default=None)
+        if best is None:
+            best = min(((math.hypot(h[3][0] - x, h[3][1] - y), i, h[3]) for i, h in heads), default=None)
+        if best is not None and math.hypot(best[2][0] - x, best[2][1] - y) <= MARK_NEAR:
             r["approach"], r["pole"] = approaches[best[1]]["id"], best[2]
             mine.setdefault(best[1], []).append(r)
             n += 1
