@@ -258,8 +258,8 @@ class Switches(unittest.TestCase):
 
 
 class Lamps(unittest.TestCase):
-    """The switch's lamp past it beside the track on the closest free support right of its ways the cab sees, else on a
-    post of its own; never two in one place nor in a building (hang_lamps, #1252)."""
+    """The switch's lamp past it beside the track on the closest free support right of its ways the cab sees, else from
+    the wire beside the track, never over it; never two in one place nor in a building (hang_lamps, #1252)."""
 
     def lamp(self, supports, recs=None, buildings=()):
         import shapely
@@ -278,24 +278,24 @@ class Lamps(unittest.TestCase):
         self.assertEqual(n["pole"], 1)
         self.assertEqual(self.lamp([(512, -4, 1)])[0], [511.75, -3.96, 1])   # (a wall's rosette)
 
-    def test_none_stands_it_on_a_post_of_its_own_right_of_the_track(self):
+    def test_none_hangs_it_from_the_wire_right_of_the_track(self):
         lamp, n = self.lamp([(490, -3, 0)])   # (before the switch)
-        self.assertEqual((lamp, n["post"]), ([500 + cp.LAMP_OVER, -cp.POST_SIDE[0], 3], 1))
+        self.assertEqual((lamp, n["wire"]), ([500 + cp.WIRE_PAST[0], -cp.WIRE_SIDE[0], 2], 1))
 
     def test_two_switches_never_share_a_place(self):
         recs = [{"id": "switch:1", "trunk": 1}, {"id": "switch:1b", "trunk": 1}]
         self.lamp([(505, -3, 0)], recs)
         self.assertEqual(recs[0]["lamp"][2], 0)
-        self.assertEqual(recs[1]["lamp"][2], 3)
+        self.assertEqual(recs[1]["lamp"][2], 2)
         self.assertGreaterEqual(((recs[0]["lamp"][0] - recs[1]["lamp"][0]) ** 2 + (recs[0]["lamp"][1] - recs[1]["lamp"][1]) ** 2) ** 0.5,
                                 cp.LAMP_GAP)
 
     def test_none_in_a_building(self):
         lamp, _ = self.lamp([(505, -3, 0)], buildings=[(503, -6, 507, -2.5)])   # (the pole in a wall)
-        self.assertEqual(lamp, [500 + cp.LAMP_OVER, -cp.POST_SIDE[0], 3])
+        self.assertEqual(lamp, [500 + cp.WIRE_PAST[0], -cp.WIRE_SIDE[0], 2])
         # (the track in a hall: no lamp)
         lamp, n = self.lamp([(505, -3, 0)], buildings=[(470, -30, 560, 30)])
-        self.assertEqual((lamp, n["none"]), (None, 1))
+        self.assertEqual((lamp, n["hall"]), (None, 1))
 
 
 class SignalWays(unittest.TestCase):

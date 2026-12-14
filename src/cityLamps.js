@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The facing switches' lamps in the city (#1252): every facing switch's lamp where the build hung it
 // (data/city.placement.json `switches[].lamp`, tools/city_placement.py hang_lamps: past the switch beside the track on
-// the closest free support right of its ways, else on a post of its own, else from the wire over its rightmost way;
-// null: none, the track in a hall; a file built before it: `indicator`, over the track before the switch as the line
+// the closest free support right of its ways, else from the wire beside it; null: none, the track in a hall or no
+// room; a file built before it: `indicator`, over the track before the switch as the line
 // game hangs its own, src/gameView.js), drawn within NEAR m of the tram and taken away past AWAY m as the tram heads are
 // (src/cityDrive.js lookHeads). A speed switch shows its own signal at its frog.
 //
@@ -45,8 +45,8 @@ export class CityLamps {
       // (none: worked by hand, the maintainer's answer, or in a hall, `lamp` null)
       if (!sw || rec.lamp === null || !(rec.lamp || rec.indicator) || rec.lampShows === 'none') continue;
       const at = graph.pointAlong(rec.at[0], 0, rec.at[1]);
-      // (mount: 0 a pole, 1 a wall, 3 a post of its own, 2 the wire over the way past the switch; -1 the wire before
-      // it, a file of before)
+      // (mount: 0 a pole, 1 a wall, 2 the wire past the switch, beside the track; -1 the wire over the track before it,
+      // a file of before)
       const p = rec.lamp ?? graph.pointAlong(rec.indicator[0], 0, rec.indicator[1]);
       this.recs.push({ rec, sw, x: p[0], y: p[1], at, mount: rec.lamp ? rec.lamp[2] : -1 });
     }
@@ -68,8 +68,8 @@ export class CityLamps {
     // the way the trams come to the switch; a lamp beside the track faces a point FACE_FROM m before it
     const b = g.pointAlong(t >> 1, t & 1, FACE_FROM);
     let [hx, hy] = unit(r.at[0] - b[0], r.at[1] - b[1]);
-    const side = !rec.speed && (r.mount === 0 || r.mount === 1 || r.mount === 3);
-    if (side) [hx, hy] = unit(r.x - b[0], r.y - b[1]);
+    const side = !rec.speed && (r.mount === 0 || r.mount === 1);
+    if (!rec.speed && r.mount >= 0) [hx, hy] = unit(r.x - b[0], r.y - b[1]);
     const names = this._names(sw, rec.lampShows);
     let x = r.x, y = r.y, ze = rec.at[0], zm = rec.at[1], lat = r.mount === -1 ? -0.4 : 0;
     if (r.mount === -1) [ze, zm] = rec.indicator;
@@ -81,7 +81,7 @@ export class CityLamps {
     }
     const z = this.z(ze, zm);
     if (!Number.isFinite(z)) return null;
-    const mesh = rec.speed ? makeSpeedSwitchSignal() : side ? makeSwitchIndicator({ y: ON_SUPPORT, hang: false, post: r.mount === 3 }) : makeSwitchIndicator();
+    const mesh = rec.speed ? makeSpeedSwitchSignal() : side ? makeSwitchIndicator({ y: ON_SUPPORT, hang: false }) : makeSwitchIndicator();
     // (its face to the tram; one of before hung over the track a little right of its middle: src/gameView.js)
     mesh.position.set(x - hy * lat, z, -(y + hx * lat));
     mesh.rotation.y = Math.atan2(-hx, hy);
