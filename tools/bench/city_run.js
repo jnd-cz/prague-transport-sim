@@ -183,8 +183,8 @@ export async function replayTo(at, { h = 1 / 30, chunk = 600 } = {}) {
   window.headless = false;
   document.title = `Replay: s ${Math.round(relOf(A))}, ${clockOf(G.clock)}`;
   A.paused = false;
-  G.paused = true;
-  window.inspect?.toggle(true);
+  window.inspect?.toggle(true); // (it sets the game running: paused after it, as src/main.js replayTo)
   if (window.inspect) window.inspect.paused = true;
+  G.paused = true;
   G.msg(`Replay, seed ${new URLSearchParams(location.search).get('seed')}: s ${Math.round(relOf(A))}, ${clockOf(G.clock)} after ${((performance.now() - t0) / 1000).toFixed(0)} s`, 'info', 10);
 }
