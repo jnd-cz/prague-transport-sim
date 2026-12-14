@@ -3548,6 +3548,23 @@ Review these when realism matters; most move into the build in M2.
   - *A path keeps a car's width off a kerb* (`faults`: the path and CAR_HALF 0.9 m either side; the user, Smíchovské
     nádraží: the bus bay's exit, its middle on the road all along, ran 0.3 m off the kerb). Paths seen on a fault by
     the first curve 6,092 → 9,212, refitted clear 3,914 of the new ones; 5,298 left on a fault.
+  - *A lane lies on a track only where its trams run the lane's way* (`city_lanes.onto_rails`, `on_rails`, #1188;
+    measured 2026-12-14 on main's data 407bed3d). The track graph has no running direction; the timetable's routes
+    give it per edge (`track_ways`, data/city.routes.json), and the structures file the track's level
+    (`track_level`). The snap onto the rails took the nearer of a street's two tracks whichever way it ran, and a
+    road in a tunnel counted as on the track above it: of 1,159 stretches of lane on the rails 85 (1.77 km) lay
+    against the track's trams, 33 of them (0.83 km) on another level (the tunnel under Letná, 296 m), and a car on
+    one met a tram head on (line 17 in rain, Modřany). Four rules, in the order they were measured: a track against
+    the lane draws none, and a road on another level is not on the rails (85 → 32 stretches, 0.31 km); a lane the
+    division put along the wrong track of the two takes the line of the one within PAIR 4.5 m running its way,
+    also where that one only reaches its strip's edge (133 stations; a bus lane 350 m along a tram body, now on its
+    track all along); a lane a track crosses keeps its line, whichever way the trams run (319 stations; its sides
+    CROSS_REACH 15 m and CROSS_FAR 40 m before and after tell a crossing from a lane weaving about a track). Now 22
+    stretches, 142 m, none over 13 m: 14 are carriageways a track swings across (97 m, a car gives way there), 7 a
+    lane's last metres at its node (32 m), 1 a 13 m stretch with no track beside it (lane 64969). Lane stations
+    drawn onto a track 7,628 → 7,058, kinks 3,392 → 3,196, lanes doubled on one strip 2,732 → 2,757 (a lane moved
+    onto the track where a bus lane already lay). 87 stretches (1.31 km) lie on a track no route runs: left as they
+    were.
 - **Cars on the city's lanes** (`src/traffic.js` `_loadCityLanes`, `_cityLights`, #1190; the record's §8 step 4;
   measured 2026-12-13 on the lanes built with `--areas` on the batch's data 0e9adf6d):
   - *A lane is drawn as the build draws it* (`laneSpan`, the JS of `city_lanes.lane_span`): its edge's points between

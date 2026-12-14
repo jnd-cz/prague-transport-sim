@@ -564,7 +564,7 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     # (on the city's street surface, which street_profile --city writes as data/city.street_profile.json here)
     "carriageway": (["data/city.roads.json", "data/city.street_profile.json", "data/city.dtm.json"], "data/city.carriageway.json", True),
     "city_lanes": (["data/city.carriageway.json", "data/city.roads.json", "data/city.heads.json", "data/city.junctions.json",
-                    "data/city.graph.json"], "data/city.lanes.json", True),
+                    "data/city.graph.json", "data/city.routes.json", "data/city.structures.json"], "data/city.lanes.json", True),
     "ground_mesh": ([L, "data/line9.dtm.json", "data/line9.streets.json"], "data/line9.ground.json", True),
     "network": ([L, "data/line9.ground.json", "data/line9.dtm.json", "data/line9.geo.json"], "data/line9.network.json", True)}
 

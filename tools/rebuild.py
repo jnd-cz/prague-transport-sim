@@ -350,7 +350,8 @@ CITY_AFTER = [(["deck_fit.py", "--city"], "city_deck_fit.log", "the city's decks
               (["edge_wire.py"], "edge_wire.log", "the contact wire's height over every edge"),
               # (the roads, the street surface, the survey once the decks are fit, TSK's layers, the photo's paint; #556)
               (["carriageway.py"], "city_carriageway.log", "the carriageway's division"),
-              # (the division, the roads, the heads' groups, the track; the junctions as areas with arms; #1188)
+              # (the division, the roads, the heads' groups, the track with its routes and structures; the junctions
+              # as areas with arms; #1188)
               (["city_lanes.py", "--areas"], "city_lanes.log", "the city's lanes and junction paths")]
 
 
