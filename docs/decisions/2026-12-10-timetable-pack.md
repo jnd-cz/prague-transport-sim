@@ -7,7 +7,9 @@ Status:
   - built in PHP on the host;
   - shapes at 1 m;
   - **two files**: the network, and one timetable for the last month and the days ahead.
-- **The layout below is the design.** The packer's PR measures it, and changes this note where it must.
+- **The layout below is version 1, as `tools/timetable_pack.py` writes and reads it** (the reference). The host's
+  PHP writer and the page's JS reader follow it and are tested against it. A few things changed from the first
+  design, each so that every language writes the same bytes; *Measured on the reference* gives the real sizes.
 
 ## What it replaces, measured
 
@@ -85,55 +87,95 @@ Both files, little-endian:
 | sections | varint count, then per section: name (varint length + ASCII), compression (u8: 0 stored, 1 deflate-raw), raw length (varint), stored length (varint), crc32 of the raw bytes (u32) |
 | bodies | in the directory's order |
 
-**Compression:** each section on its own, deflate-raw. Every browser inflates it (`DecompressionStream`), as do PHP (zlib) and Python. The host also serves the whole file brotli-compressed over HTTP, as it serves the data. In the page's storage it stays deflated.
+**Compression:** each section on its own, deflate-raw at level 9 (window 15, memory level 8), stored instead where
+that is no smaller. Every browser inflates it (`DecompressionStream`), as do PHP (zlib) and Python. The host also
+serves the whole file brotli-compressed over HTTP, as it serves the data. In the page's storage it stays deflated.
 
-**The encodings** a column can have:
+**Names follow the contents:** `<crc>` is the crc32 of the sections' raw bytes in their order, not of the file. So the
+name does not depend on which zlib compressed it. The network's `meta` holds nothing that changes nightly, so a
+network keeps its name until its contents change.
+
+**The encodings** of a column's values:
 - `uv`: LEB128 varint;
 - `sv`: zigzag varint;
-- `d1`: zigzag delta of the previous value in the column;
-- `d2`: zigzag delta of the previous delta;
-- `str`: an index into the file's `strings`;
-- `opt`: 0 for none, else index + 1;
-- `bits`: packed flags, one byte.
+- `d1`: zigzag delta of the previous value in the column (from 0, and on across a list's end into the next list);
+- `d2`: zigzag delta of the previous delta (likewise);
+- `s`: an index into the file's `strings` (an empty field is the empty string, which is a string like any other);
+- `o`: 0 for none, else index + 1;
+- `bytes`: a varint length, then the bytes.
 
-Each column is its count, then its values. A section is its columns in a fixed order, which this note lists.
+A column is its varint count, then its values. A section is its columns in the order this note lists (the reference's
+`COLUMNS`). A list per row (a sequence's stops, a shape's segments) is a count column and a flat column of all rows'
+items.
 
-**`meta`** is UTF-8 JSON, the one readable section. It holds:
-- kind and version, and when it was made;
-- the first day and the number of days;
-- the time unit of each mode, in seconds;
-- the coordinate lattice (1e-5 degree);
-- the sources: each feed's name, release day and crc, and the days taken from it;
-- a timetable's network crc;
-- for each section, its column names and encodings, so a reader can check them.
+**`meta`** is UTF-8 JSON with its keys sorted and no spaces, the one readable section:
+- **both files:** kind, version, and each section's columns as `name:encoding`;
+- **the network:** the coordinate lattice (100,000 to the degree);
+- **the timetable:**
+  - its first day (`YYYYMMDD`), the number of days and when it was made;
+  - its network's crc;
+  - each mode's time unit in seconds, the greatest common divisor of the mode's times in the window (PID: 60 for trams, buses, trolleybuses, ferries and the funicular; 30 for rail; 5 for the metro);
+  - the sources: each feed's name, release day and the days taken from it, and the orders borrowed.
+
+**Orders follow first use,** not sorts of tuples, so a writer in any language gets the same bytes:
+- the network's tables are in id order (byte order of UTF-8);
+- `strings` in byte order;
+- stop sequences, profiles and calendars in the order the trips first use them;
+- the trips by profile, start, then id.
+
+**Coordinates and distances are rounded from their text, in integers:** degrees to 1e-5, half away from zero;
+`shape_dist_traveled` (km) to whole metres. So no float rounding can differ between languages.
 
 ## The network file
 
 | section | columns |
 |---|---|
-| `strings` | count, then each: varint byte length + UTF-8. Sorted (byte order), so shared prefixes sit together |
-| `agencies` | id `str`, name `str`, url `str`, timezone `str` |
-| `routes` | id `str`, agency `uv`, short name `str`, long name `str`, mode (`route_type`) `uv`, colour and text colour `uv` (24-bit), flags `bits` (night, regional, substitute), url `str` |
-| `stops` | in id order: id `str`, name `str`, lat and lon `d1` (1e-5 degree), parent `opt`, location type and wheelchair `bits`, platform code `str`, zone `str`; PID's `asw_node_id` and `asw_stop_id` `d1` |
-| `segments` | the shared stop-to-stop polylines in shape-id order of first use: per segment its point count, then lat and lon `d2` (1e-5 degree) |
-| `shapes` | id `str`, segment count `uv`, segment indices `d1` |
+| `meta`, `strings` | as above; `strings` is a count, then each string as a varint byte length + UTF-8 |
+| `agencies` | id `s`, name `s`, url `s`, timezone `s` |
+| `routes` | id `s`, agency `o`, short name `s`, long name `s`, mode (`route_type`) `uv`, colour `uv` and text colour `uv` (24-bit), flags `uv` (1 night, 2 regional, 4 substitute), url `s` |
+| `stops` | id `s`, name `s`, lat `d1` and lon `d1` (1e-5 degree), parent `o`, kind `uv` (location type × 4 + wheelchair), platform code `s`, zone `s`; PID's `asw_node_id` `o` and `asw_stop_id` `o` (the number itself + 1) |
+| `segments` | points per segment `uv`; lat `d2` and lon `d2` of every point (1e-5 degree) |
+| `shapes` | id `s`, its segment count `uv`, the segments' indices `d1` |
 
-**A segment** runs from one stop's point on a shape to the next stop's, in the direction of travel; driven the other way, it is another segment. The stop's point is the shape point at its `shape_dist_traveled`. A trip's distances along the shape are kept with its stop sequence, so nothing is lost by the cut.
+**A shape's segments:** the shape is cut at the first point at or past each of its trips' stops' distances
+(`shape_dist_traveled`). Each segment holds both its end points, and a point repeated after rounding is dropped. A
+segment met again, in any shape, is stored once; driven the other way it is another segment. Segments are numbered as
+the shapes, in id order, first use them. A trip's distances along its shape are kept with its stop sequence, so the
+cut loses nothing.
 
 ## The timetable file
 
 | section | columns |
 |---|---|
-| `strings` | as the network's: headsigns, block ids, trip ids that are not PID's numbers, icons |
-| `calendars` | the distinct day masks: count, then each ⌈days / 8⌉ bytes, bit *i* for the first day + *i* |
-| `sequences` | per stop sequence: route `uv` and shape `uv` (indices into the network), stop count, stop indices `d1`, per stop a `bits` byte (pickup 2 bits, drop-off 2, `trip_operation_type` 4), stop headsign and stop icons as a sparse list (stop, `str`), distance along the shape `d1` (m) |
-| `profiles` | per profile: its sequence `uv`, then per stop the running time from the stop before and the dwell, `uv` in the mode's unit. A profile that is not its sequence's first is stored as changes to it: count, then (stop `d1`, running time `sv` change, dwell `sv` change) |
-| `trips` | sorted by sequence, profile, start: sequence `d1`, profile `d1`, start `d1` (the mode's unit, from the service day's midnight, past 24:00 allowed), calendar `uv`, headsign `str`, block `opt`, direction, wheelchair, bikes and exceptional `bits`, headsign icons `opt`, id: PID's `LINE_NUMBER_YYMMDD` as three `uv`, else 0 and a `str` |
-| `runs` | per chaining, one for each group of days chained alike (the trams' week: Monday, Tuesday–Friday, the weekend): its calendar `uv`, its run count. Per run: mode `uv`, line group `str`, run number `uv`, depot `opt` and its digit `uv`, night `bits`, how it was chained (0 the feed's own order, 1 an order borrowed from source *k* + 1, plus the count of rule 2's stitches), vehicle stretch lengths, the trips' indices `d1` |
+| `meta`, `strings` | as the network's |
+| `calendars` | `masks` `bytes`: each distinct day mask, ⌈days / 8⌉ bytes, bit *i* (of byte *i* / 8, from the low bit) for the first day + *i* |
+| `sequences` | route `uv` (a network index), shape `o`, stop count `uv`; then per stop: stop `d1` (a network index), flags `uv` (pickup + 4 × drop-off + 16 × `trip_operation_type`), stop headsign `s`, stop icons `s`, bikes `uv`, distance along the shape `d1` (m) |
+| `profiles` | sequence `uv`; then the running time `sv` from each stop's departure to the next stop's arrival (stops − 1 of them) and each stop's dwell `sv`, in the mode's unit |
+| `trips` | profile `d1`, start `d1` (the first stop's arrival in the mode's unit, from the service day's midnight; past 24:00 allowed), calendar `uv`, headsign `s`, block `s`, flags `uv` (direction + 2 × wheelchair + 8 × bikes + 32 × exceptional), headsign icons `s`, the id: kind `uv` (1: PID's `LINE_NUMBER_YYMMDD` as three numbers in `idLine`, `idNumber`, `idDate` `uv`; 0: the text in `idText` `s`) |
+| `runs` | per chaining (the days chained alike, e.g. the trams' Monday, Tuesday–Friday and weekend): calendar `uv`, run count `uv`. Per run: mode `uv`, line group `s`, run number `uv`, depot `s`, digit `uv`, night `uv`, the order borrowed `s` (empty: the feed's own), rule 2's stitches `uv`, the depot evidence `s` (`out:op7 in:op8`), stretch count `uv`; per stretch its trip count `uv`, depot `s`, digit `uv`; the trips' indices `d1` |
 
-**What is left out of GTFS:** fares, transfers, pathways, levels, `route_stops`, `vehicle_*` and `route_sub_agencies`. They come in as sections when the game needs them.
+- **A trip's route and shape** are its sequence's. A trip refers to its profile alone, and the profile to its sequence.
+- **A run's trip index** is the trip with that id that runs on every day of the chaining.
+- **Profiles are stored whole.** Storing them as changes to their sequence's first saves 17 % of 0.13 MB, which does not pay for a second encoding.
 
-**Times are exact in each mode's unit:** a profile's times sum back to every stop time of the GTFS.
+**What is left out of GTFS:** fares, transfers, pathways, levels, `route_stops`, `vehicle_*`, `route_sub_agencies`,
+and the shapes' own `shape_dist_traveled`. They come in as sections when the game needs them.
+
+**Times are exact:** a profile's running times and dwells, in the mode's unit, sum back to every stop time of the GTFS.
+
+## Measured on the reference
+
+`tools/timetable_pack.py`, every mode; sizes as written (deflate):
+
+| feed, window | network | timetable | together | trips |
+|---|---|---|---|---|
+| 12-09, 14 days (Christmas changes in the second week), no runs | 1.60 MB | 0.75 MB | 2.35 MB | 90,939 |
+| 12-09, 7 days, with the trams' runs (Sunday's order borrowed) | 1.60 MB | 0.73 MB | 2.33 MB | |
+| pinned (2026-10-21), 4 days, with the trams' runs | 1.61 MB | 0.64 MB | 2.25 MB | 73,880 |
+
+- **Against the prototype:** its single file for the same 14 days was 4.54 MB. The shared segments, the 1 m lattice and `d2` take the shapes from 3.1 MB to the network's segments.
+- **Round trip:** every day's trips and stop times come back exactly, and so does the network; the trams' runs come back as `tools/vehicle_runs.py` gives them (`tools/test_timetable_pack.py`).
+- **Python's times, as a scale only:** reading the 52 MB feed takes 55 s, packing 11 s, decoding 5.6 s. The page's decode was measured at about 0.26 s for 14 days (above).
 
 ## Building it (the host, `tools/timetable.php`)
 
