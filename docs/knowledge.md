@@ -223,7 +223,18 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   break), a few double springs, infrared (STOD 1) or inductive sensors. A 2×T3 checks in and out twice; at a stop the
   check-in is at the stop sign, so its second collector checks in only as it leaves (Kobylisy, the maintainer). The
   contact hangs about 6 m before the sign (the maintainer on #1195's PR, 2026-12-10, from a photo of Kobylisy), so the
-  first collector, 4.5 m behind the front, is past it while the tram stands (tools/junctions.py IN_BACK). The
+  first collector, 4.5 m behind the front, is past it while the tram stands (tools/junctions.py IN_BACK). It stands
+  there only at the sign: 89 of the city's 598 tram heads stand less than 3 m past a stop's sign (hung at the
+  platform's end), and the autopilot, stopping 3 m before a head at stop (0.8 m more short of its point), stood 1-2 m
+  short of the sign with its first collector 0.3-0.8 m before the contact. With no call lit the city's page, whose
+  driver called by hand only with the doors closed, waited 37 s at Nademlejnská on line 37's route; the line game's
+  `held.signal` leaves such a stand out (Checks, below). A tram stops at the sign of its next stop where that lies
+  within the 3 m (src/autopilot.js; src/cityTrams.js `_stopShort`, #1195). A driver standing at red with no call lit
+  calls by hand after 10 s, the doors open or not, on both pages ("doors open too", the maintainer on #1296,
+  2026-12-14; src/lineJunctions.js LOCK). A route that begins at the stop (a trip from it) has its
+  check-in before its start: clamped to the start, it was a second contact of the group at the sign, the nearer of
+  the two, which `bind` takes and no standing tram reaches (Starý Hloubětín, 26 s); such a route now puts none where
+  another runs there (22 contacts of 20 controllers). The
   tram's way is told by the electric switch's setting (EOV outputs: the call goes to the direction the switch is
   locked for, or the lock itself is the check-in) or by a remote radio in the track that hears the tram's switch
   signal earlier (Národní divadlo, 200 m out, since 2011). Track circuits at three junctions of the Barrandov line;
@@ -4113,6 +4124,11 @@ Review these when realism matters; most move into the build in M2.
 - `lint({ traffic: true })` / `tools/traffic_lint.js`: slide, jump, overlap, walker hits, red runs;
   averages seeds 22, 7, 1234; a run that does not finish is a jam (follow `car.seen.car`).
 - `tools/bench/`: u3 (signals, junctions, collisions), redruns, walkers, heads; `batch.html` runs them.
+- **`held.signal` counts from moving off** (`--checks stops`, tools/bench/stops.js): a stretch begins when the stop
+  before it is served and its time held only once the tram has moved, so a stand at a head hung just past the stop's
+  sign, before the tram moves off, is not in it. On line 37's route 7 of 17 heads stand so. The city's page's bench
+  counted those stands too (`heldAll` now, tools/bench/city_signals.js): line 37's 146 s against the line game's 17
+  (#1197) was 18 s against 21 counted alike (main 407bed3d, seeds 1-5, #1195).
 - `--checks stops` counts the drive pedal's presses from 0 (*našlápnutí*), those made rolling (over 1 m/s), the brake's applies
   and coasting of 20 m or more; `--checks autumn` is the same drive on wet leaves (0.15, patches 0.06) with slip, slide (seconds, episodes, and slides
   begun within 30 m of a stop: `slidesAtStops`, #265), sand and the emergency brake, `rain` in rain (0.17 ± 0.02) and `winter` in snow (ice, 0.08, ±4 m at the pedestrian crossings). A press from a stand is one per stand for any driver; the rolling ones tell pulsing from driving and

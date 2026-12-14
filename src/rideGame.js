@@ -186,8 +186,9 @@ export class RideGame {
       if (dist < -200 || dist > 1500) { sig.state = 'go'; continue; }
       const committed = dist > 0 && tram.v > 1 && dist - 3 < (tram.v * tram.v) / 1.8 + tram.v;
       if (committed) J.hold(sig.jn);
-      // (not with the doors open at a stop there: the driver calls when ready to go)
-      if (dist > 0 && dist < STAND && tram.v < 0.1 && this.doorState === 'closed') J.stand(sig.jn, 'us', dt);
+      // (by hand after 10 s at red, src/lineJunctions.js LOCK, the doors open or not, as the line game's driver,
+      // src/game.js _runJunction: "doors open too", the maintainer on #1296, 2026-12-14)
+      if (dist > 0 && dist < STAND && tram.v < 0.1) J.stand(sig.jn, 'us', dt);
       sig.show = J.show(sig.jn);
       sig.state = sig.show.aspect;
       sig.timer = sig.state === 'warn' ? J.warnLeft(sig.jn) : sig.state === 'stop' ? J.toGo(sig.jn) : Infinity;

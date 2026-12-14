@@ -176,7 +176,13 @@ export class Autopilot {
     const sig = g.signals.find((x) => x.s > tr.s);
     if (this.stopFor && (this.stopFor !== sig || sig.state === 'go')) this.stopFor = null;
     if (sig && sig.state !== 'go') {
-      const d = sig.s - 3 - tr.s;
+      // (3 m before its head; where the next stop's sign lies within those 3 m, the head hung just past the platform's
+      // front, at the sign: the driver stops at the stop there, served or not, the head's stop line still ahead. 3 m before
+      // such a head the tram stood up to 2 m short of the sign, its first collector short of the junction's check-in
+      // contact 6 m before the sign (tools/junctions.py IN_BACK), so no call was lit; the city's page, whose driver calls
+      // by hand only with the doors closed, stood 37 s for it at Nademlejnská on line 37's route, a request stop, #1195)
+      const at = st && st.target < sig.s && st.target > sig.s - 3 ? st.target : sig.s - 3;
+      const d = at - tr.s;
       // (only a moving tram: one standing at the stop point stays; it went on red from there, s 14178.) Decided once, at the
       // first sight of the blinking, and a stop stays a stop while service braking (1.15 m/s²) still makes it: the test, met
       // again on the way down, turned a tram braking for it into one going through 82 m out at 41 km/h, which then slowed for
@@ -197,7 +203,7 @@ export class Autopilot {
       // (a tram that stopped anyway, for the passengers at a stop whose stop point is the signal's, has
       // nothing to clear: it drove off on red after the doors closed, Čechův most s 14907, seed 4)
       if (this.goThrough === sig && tr.v < 0.3) this.goThrough = null;
-      if (this.goThrough !== sig) consider(sig.s - 3, true, 'signal');
+      if (this.goThrough !== sig) consider(at, true, 'signal');
     }
     // (and a red one after it within sight: two signals 53 m apart, the second came into view only past the first, at 12.7 m/s
     // with 44 m left, and the tram crossed it on red at 6.9 m/s, line 17 seed 4 s 19808; the driver sees both)

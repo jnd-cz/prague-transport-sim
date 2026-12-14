@@ -4,8 +4,10 @@
 //   const { run } = await import('/tools/bench/city_signals.js'); await run()
 // Counted as the line game's checks count them, so the two stand side by side: `held` the seconds standing or under
 // 1.5 m/s by what the autopilot stopped for (tools/bench/stops.js `held`: signal, tram, none; the last 30 m into a stop
-// left out), `passedAtStop` our heads passed at stop (the game's penalty, tools/bench/redruns.js ourSignalPenalty) and
-// `othersAtStop` the timetable's trams' (redruns' redRuns).
+// left out, and a stretch's time only from when the tram moves off: a stand at a head just past the stop it served,
+// before it moved, is the stop's; a shared section's entry head is `gauntlet`, as the line game's single track),
+// `heldAll` the same with those stands, `passedAtStop` our heads passed at stop (the game's penalty,
+// tools/bench/redruns.js ourSignalPenalty) and `othersAtStop` the timetable's trams' (redruns' redRuns).
 // Besides: `signals` the heads passed, `metStop` those the tram stood at (under 0.1 m/s within 15 m, the head not at
 // go), `waits` the seconds at each of them, `byHand` calls by hand (no call lit after 10 s; every tram's), `overlaps`
 // the seconds two trams near stood or drove one inside another on one track (ours among them), `conflictsOpen` the
@@ -24,11 +26,11 @@ export async function run({ h = 1 / 30, chunk = 600, limit = 400000, secs = Infi
   A.pilot = new Autopilot();
   const goal = L.s0 + L.rec.trips[0].s1 - 1, t0 = G.clock, s0 = R.s, wall = performance.now();
   const res = { trip: L.rec.trips[0].id, line: L.rec.trips[0].line, from: L.rec.trips[0].from, to: L.rec.trips[0].to, km: 0, minutes: 0,
-    signals: 0, metStop: 0, waits: [], held: {}, passedAtStop: 0, othersAtStop: 0, byHand: 0, overlaps: 0, conflictsOpen: 0, latest: null,
+    signals: 0, metStop: 0, waits: [], held: {}, heldAll: {}, passedAtStop: 0, othersAtStop: 0, byHand: 0, overlaps: 0, conflictsOpen: 0, latest: null,
     lateMax: 0, crossHeld: 0, servedBehind: 0, collisions: 0, nearMax: 0, controllers: 0, otherWaits: [], aspects: {}, atRed: false, done: false };
   const stood = new Map(); // a signal's key -> s it stood there
   let atSection = 0;
-  let steps = 0, lastSecond = -Infinity;
+  let steps = 0, lastSecond = -Infinity, curTo = null, moved = false;
   const hand = J.stand;
   // (a call by hand: the request stand() makes)
   J.stand = (sig, who, dt) => { const c = J.ctl.get(sig.ctl), was = c ? c.J.called(sig.g) : true; hand.call(J, sig, who, dt); if (c && !was && c.J.called(sig.g)) res.byHand++; };
@@ -45,10 +47,18 @@ export async function run({ h = 1 / 30, chunk = 600, limit = 400000, secs = Infi
       stood.set(nx.key, (stood.get(nx.key) || 0) + h);
       if (nx.jn?.section) atSection += h;   // (a shared section's entry head, #1218)
     }
+    // (the stretch to a stop begins once the stop before it is served; its time held counts from when the tram moves
+    // off, as tools/bench/stops.js counts it)
+    const to = st && st.served ? G.stops[G.nextStop + 1] : st;
+    if (to !== curTo) { curTo = to; moved = false; }
+    if (tr.v > 0.3) moved = true;
     if (tr.v < 1.5 && p) {
       let why = p.stopWhy ?? 'none';
-      if (why === 'stop' && st && p.stopAtS != null && Math.abs(p.stopAtS - st.target) < 1 && st.target - R.s < 30) why = null;
-      if (why) res.held[why] = (res.held[why] || 0) + h;
+      // (a shared section's entry head apart, as the line game's single track: `gauntlet`)
+      if (why === 'signal' && nx?.jn?.section) why = 'gauntlet';
+      const into = (x) => why === 'stop' && x && p.stopAtS != null && Math.abs(p.stopAtS - x.target) < 1 && x.target - R.s < 30;
+      if (!into(st)) res.heldAll[why] = (res.heldAll[why] || 0) + h;
+      if (moved && !into(to)) res.held[why] = (res.held[why] || 0) + h;
     }
     if (T) {
       res.nearMax = Math.max(res.nearMax, T.near.size);
@@ -82,7 +92,9 @@ export async function run({ h = 1 / 30, chunk = 600, limit = 400000, secs = Infi
   await new Promise((resolve) => {
     const tick = () => {
       for (let k = 0; k < chunk && steps < limit; k++) {
-        if (R.s >= goal || !G.onRun || G.finished) { res.done = R.s >= goal || G.finished; resolve(); return; }
+        // (done: past the first trip's end, the game over, or the run ended at its last stop, which may stand short of
+        // the trip's end: line 17 seed 1 at s 19968 on the pack)
+        if (R.s >= goal || !G.onRun || G.finished) { res.done = R.s >= goal || G.finished || G.ended?.why === 'end'; resolve(); return; }
         if (G.clock - t0 >= secs || (untilRed && res.atRed)) { resolve(); return; }
         one();
       }
@@ -101,6 +113,7 @@ export async function run({ h = 1 / 30, chunk = 600, limit = 400000, secs = Infi
   res.atSection = Math.round(atSection);
   res.waitSum = Math.round([...stood.values()].reduce((a, v) => a + v, 0));
   res.held = Object.fromEntries(Object.entries(res.held).map(([k, v]) => [k, Math.round(v)]));
+  res.heldAll = Object.fromEntries(Object.entries(res.heldAll).map(([k, v]) => [k, Math.round(v)]));
   res.passedAtStop = G.signalsPassed.length;
   res.othersAtStop = T ? T.redRuns.length : 0;
   res.others = T ? T.redRuns.slice(0, 8) : [];

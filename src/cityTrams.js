@@ -9,8 +9,9 @@
 //
 // What holds one up (#1195), each step:
 // - **A signal** (src/cityJunctions.js `junctions`): its pantographs call the junctions and check out as ours do; it
-//   stops 3 m before a head at stop (the autopilot's point), braking at BRAKE; at the warning it stops if it can at
-//   0.9 m/s² (src/autopilot.js's test), else goes through and holds its go; standing with no call lit it calls by hand.
+//   stops 3 m before a head at stop (the autopilot's point; at its stop's sign where that lies within them), braking
+//   at BRAKE; at the warning it stops if it can at 0.9 m/s² (src/autopilot.js's test), else goes through and holds
+//   its go; standing with no call lit it calls by hand.
 // - **A tram ahead on its track**, the player's too: it stands GAP m behind its tail (the place of the tail or the
 //   front read along this tram's route, so trams of different lines on one track see each other; of two that overlap,
 //   the one whose front is behind waits).
@@ -196,7 +197,7 @@ export class CityTrams {
       for (const sig of J.bind(n.R).signals) {
         if (sig.s <= s0) continue;
         if (sig.s - s0 > SIGHT) break;
-        const d = sig.s - STOP_SHORT - s0, a = J.aspect(sig);
+        const d = this._stopShort(n, sig.s) - s0, a = J.aspect(sig);
         if (a === 'go') { if (n.stopFor === sig) n.stopFor = null; continue; }
         if (a === 'warn' && n.go !== sig && n.stopFor !== sig && n.v > 1) {
           if (d < (n.v * n.v) / 1.8 + n.v) n.go = sig; else n.stopFor = sig;
@@ -205,7 +206,7 @@ export class CityTrams {
         if (a === 'stop' && n.go === sig && (d > (n.v * n.v) / 2.2 + 0.5 || n.v < 0.3)) n.go = null;
         if (n.go === sig) { J.hold(sig); continue; }
         this._hold(d, 'signal', sig);
-        if (d < STAND && n.v < 0.1 && !w.standing) J.stand(sig, v, dt); // (not while it dwells at a stop there)
+        if (d < STAND && n.v < 0.1) J.stand(sig, v, dt); // (dwelling at a stop there too: the maintainer on #1296, 2026-12-14)
         break;
       }
     }
@@ -250,6 +251,19 @@ export class CityTrams {
       if (n.go === sig) n.go = null;
       if (J.aspect(sig) === 'stop' && J.stopFor(sig) > 1.5) this.redRuns.push({ run: `${v.line}/${v.run}`, key: sig.key, t: this.t, v: n.v });
     }
+  }
+
+  // (_drive's: where it stops for a head at stop line s: STOP_SHORT m before it, or at its trip's next stop where that
+  // lies within those metres, the head hung just past the platform's front: it serves the stop at its sign, as the
+  // autopilot does, src/autopilot.js)
+  _stopShort(n, s) {
+    if (n.move.kind === 'trip') for (const [ks, dep] of n.move.knots) {
+      const at = ks + n.off;
+      if (at < n.place.s - 1 || dep <= n.tau) continue;
+      if (at < s && at > s - STOP_SHORT) return at;
+      break;
+    }
+    return s - STOP_SHORT;
   }
 
   // (_drive's: what holds the tram up d m on, `what` and by whom, where it is the nearest yet)
