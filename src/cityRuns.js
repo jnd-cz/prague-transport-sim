@@ -39,8 +39,8 @@
 // - **The times between stops:** the feed's departures (`calls`), whole minutes, a run of stops sharing one spread by
 //   their metres; the tram stands DWELL s before each where the time leaves it, accelerating and braking at ACC up to
 //   VMAX between. Where the feed's time is shorter than that, the tram runs late until the next slack gives it back,
-//   and a late arrival delays the turn and the next trip. The depot runs drive at the track's limits (#1247), the loops
-//   and the moves on a terminus's tracks at SLOW.
+//   and a late arrival delays the turn and the next trip. The depot runs drive at the track's limits, a pull-out
+//   arriving RESERVE of its drive early (#1247); the loops and the moves on a terminus's tracks at SLOW.
 import { endKey } from './trackGraph.js';
 import { GraphRoute } from './graphRoute.js';
 import { callsOn } from './cityRun.js';
@@ -53,6 +53,8 @@ export const FAST = 40 / 3.6; // m/s: the fastest a turn drives where the layove
 export const VMAX = 50 / 3.6; // m/s: the fastest a trip drives between its stops (the general limit, data/truth.json)
 export const ACC = 1.0;       // m/s²: starting and braking
 export const DWELL = 20;      // s a tram stands before a stop's departure
+export const RESERVE = 0.15;  // a pull-out's time reserve for delays on its way, a share of its drive (_begin, #1247)
+export const RESERVE_MAX = 300; // s: the most of it
 const SETTLE = 120;           // s: a tram at its last stop lets its passengers off before it needs its place on the
                               // track: one leaving within it does not count against the room, the newcomer waiting at its
                               // stop for it (Dědina's 20/6 at 19:00 behind 20/3 leaving at 19:02, the maintainer, #1161)
@@ -432,7 +434,10 @@ export class Fleet {
     const r0 = v._recs[0], out = this._way(`${v.depot}>${r0.shape}`, { yard: v.depot }, head(r0));
     if (!out) return this._fail(v, `no way out of depot ${v.depot} to ${r0.shape}'s start`);
     v._moves = [];
-    let t = v.trips[0].dep - out.reduce((x, R) => x + this._depotTime(R), 0) - DWELL;
+    // (it arrives RESERVE of its drive early, up to RESERVE_MAX, for the delays on its way, but not before the trams
+    // leaving its first stop ahead of it have left: it would stand in their way at the platform)
+    const drive = out.reduce((x, R) => x + this._depotTime(R), 0), dep = v.trips[0].dep, prev = this._depBefore(r0.stops[0][0], dep);
+    let t = Math.min(dep - DWELL, Math.max(dep - DWELL - Math.min(RESERVE_MAX, RESERVE * drive), prev + DWELL / 2)) - drive;
     for (const R of out) { const T = this._depotTime(R); v._moves.push({ kind: 'out', segs: [R], t0: t, t1: t + T }); t += T; }
     v._i = 0;
     v.late = 0;  // s: the latest it ends a trip past the timetable's arrival
@@ -498,6 +503,22 @@ export class Fleet {
     let tt = end;
     for (const R of turn) { const dt = T * R.length / d; v._moves.push({ kind: 'turn', segs: [R], t0: tt, t1: tt + dt }); tt += dt; }
     return tt;
+  }
+
+  // the latest departure from stop `id` before time t, any trip's (the feed's calls), or -Infinity
+  _depBefore(id, t) {
+    if (!this._deps) {
+      this._deps = new Map();
+      const D = this.day, ids = D.stopIds;
+      if (ids && D.callStops && D.calls) {
+        D.callStops.forEach((cs, i) => cs?.forEach((c, j) => { const k = ids[c]; let a = this._deps.get(k); if (!a) this._deps.set(k, (a = [])); a.push(D.calls[i][2 * j + 1]); }));
+        for (const a of this._deps.values()) a.sort((x, y) => x - y);
+      }
+    }
+    const a = this._deps.get(id);
+    let lo = 0, hi = a ? a.length : 0;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < t) lo = m + 1; else hi = m; }
+    return lo ? a[lo - 1] : -Infinity;
   }
 
   // A depot run's way R (out of the yard to the first trip, or into it): driven at the track's limits from a stand to a
