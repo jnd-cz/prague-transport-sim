@@ -3220,10 +3220,53 @@ Review these when realism matters; most move into the build in M2.
   switch, at most 10 m right of the way in and 40° off ahead from the eye with the front at the switch; 269 have none
   (200 of the 326 short at 8 m had their right supports further off: the rule's poles stand at the kerb) and hang
   from the wire over the rightmost way 8 m past. The lamp 8.0 m from its switch at the median (p90 19.6 m).
+  **Beside the track, never two in a place nor in a building** (the maintainer, 2026-12-14, on the alpha-7 pack:
+  "switch lamp overlapping and hanging directly overhead - put them on side, and make sure they're not placed inside
+  buildings"): on the pack's graph dc3f5662 the rule of above put 268 of 713 lamps over the track, 171 on a place
+  another lamp had (112 pairs: a pole two switches share, 145 of them) and 24 inside a building (20 on a wall's
+  rosette, which stands on the wall: IPR's LOD2 and OSM's outlines). Now a lamp keeps 1.5 m from every track's axis,
+  0.3 m out of both buildings' outlines and 0.8 m from every lamp hung before it (the switches in turn); where no
+  support serves it hangs from the wire 2–3 m (1.5 m last) right of the outermost way 4–20 m past the switch, never
+  over the track and on no post of its own (the maintainer, 2026-12-14: "put the lamps on existing pole or hang it
+  from a wire after a switch, just not directly overhead"): 356 on a pole, 9 on a wall, 343 from the wire beside the
+  track (median 2.0 m from the nearest axis, none under 1.5 m; 13 left of the ways: the right full, depots' fans
+  mostly), 5 with no lamp (their track in a depot's hall).
   **The way shown where the ways part to both sides** (`tools/switch_lamps_review.py`, `reports/review/switch-lamps.json`):
   48 of the 715 facing switches have two ways at least 3° off the way in on opposite sides (the smaller 3–9°); the
   maintainer's answers (left and right with no straight, the other way straight, or no lamp: worked by hand, as a
   depot's fan often is) go to data/truth.json `switchLamps`, which hang_lamps writes as the record's `lampShows`.
+  The maintainer answered all 48 (2026-12-13): 29 left and right, 12 no lamp (3 of them noted as merging switches),
+  6 the rule's straight, 1 the other way; the two answered unsure were one fork reached by two ways in 2° apart, noted
+  "it would be left and right". A fact holds for every switch record of its fork (within 3 m, the way in within 30°):
+  on graph dc3f5662, 48 records, so 32 lamps show left and right, 1 the other way straight, 15 none. **The signals
+  before them** (the maintainer, 2026-12-14: "Tram signals should follow that too if possible"; city_placement
+  signal_ways): a straight GO aspect becomes the way the lamp names where the walk takes one answered switch from the
+  stop line to 30 m past the conflict. On dc3f5662 it changes no head: in all 281 walks' cases the route already turns
+  over 0.45 rad there and the rule shows the side the lamp names (the left-and-right forks are branches into a street
+  that goes both ways, which turn hard soon past the fork); 20 of the 33 left-and-right and other-way switches have
+  no signal on the way into them within 150 m. The ride's switch chip and Tab name an answered switch's two ways as
+  its lamp does (src/freeRide.js nextSwitch, the placement's `lampShows`; tools/test_city_lamps.py at Újezd).
+  **The rule ahead** (the maintainer, 2026-12-14: "the signals were right all along, that points to changing the
+  switch aspect rule to read the same way ahead like the signals already do"; city_placement ways_ahead, sides_ahead):
+  a switch whose two ways turn over 0.45 rad to opposite sides 30 m on (each followed straight on through further
+  forks, its heading over the last 8 m) shows left and right. Against the answers on dc3f5662: all 32 left-and-right
+  records so, none of the 7 straight-as-marked; it differs on the 1 other-way answer and on 5 no-lamp ones (the
+  answers hold). Read 20 m on it gives 10 of the 32; 40 m adds switches and mends none. It shows 22 unanswered
+  switches left and right too (at 14 m one way 0–3° off, the other 8–18°: T branches the first cards missed), so 54
+  in all. The review set keeps a card only where the rule cannot tell or does not give the answer: 19 of 48.
+  **Its number** on a plate under the lamp (the maintainer, 2026-12-14, a photo of switch 663's; city_placement
+  number_switches): OSM's `ref` of the switch node at the fork, within 4 m, where the nodes within 1.5 m as near agree
+  (a crossover's trailing switch lies a few metres off; one switch is often a node on both tracks' ways), written as the
+  plate and the register write it (OSM's "647.L" is 647L). On dc3f5662: 206 of 715 numbered, 398 at an OSM node with
+  no `ref`, 92 with no OSM switch node within 4 m, 19 with other refs as near. The site's register of radio-controlled
+  switches (raw/reference/web/prazsketramvaje/2006041262.html, 307 rows; 7 marked cancelled, 13 new) names 180 of the
+  206 numbers. Its other 121 live rows give a place and the way in ("Palackého náměstí od Výtoně"; L and P the left-
+  and right-turning switch of a pair, L1/L2 or a trailing 1/2 their order along the way): matched to the forks by the
+  stops and streets the way in passes and where the ways lead (Claude, 2026-12-14), 70 clear or likely, recorded in
+  data/truth.json `switchNumbers` with each row's reason; 51 left unnumbered (the place not on our track, only
+  OSM-numbered switches there, or two look-alike loop switches). With them 282 of 715 facing switches carry a number.
+  The 51 are review cards where their place has unnumbered forks near it (tools/switch_numbers_review.py,
+  reports/review/switch-numbers.json: 38 cards, each fork a letter with its way in drawn and named; 13 rows have none).
 - **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
   what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
   road edges. Measured on the city (main `27342369`, data 2026-12-09a; 54,379 edges, 307,261 stations, 3,044 km):

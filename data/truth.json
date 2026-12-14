@@ -51,7 +51,9 @@
   "trackPieces": "tools/track_styles.py (`exact`: laid as marked over every other section); tools/style_pieces.py (no card again)",
   "singleCars": "tools/loop_rests.py: the room a line's waiting trams take at a terminus (data/city.rests.json); src/cityDrive.js passes it to src/cityRuns.js: a waiting tram's length in the queue (#1161)",
   "stopPlatforms": "tools/city_placement.py (tools/stop_platform.py): what stands at a stop whose platform OSM draws and the survey does not: its strip laid, left out, or the stop Vienna-type; tools/city_stops_review.py: an answered stop gets no card; --import writes it (#1058)",
-  "tramHeadPlaces": "tools/city_placement.py approach_heads, placed_approaches: an approach's OSM signals replaced by the heads the maintainer clicked where they stand; tools/city_heads.py --approach-import writes it (#1234)"
+  "tramHeadPlaces": "tools/city_placement.py approach_heads, placed_approaches: an approach's OSM signals replaced by the heads the maintainer clicked where they stand; tools/city_heads.py --approach-import writes it (#1234)",
+  "switchLamps": "tools/city_placement.py hang_lamps: a switch's record `lampShows` (src/cityLamps.js draws its lamp so); tools/switch_lamps_review.py --import writes it",
+  "switchNumbers": "tools/city_placement.py number_switches: a switch's record `number` (src/cityLamps.js: the plate under its lamp)"
  },
  "t3PhotoModel": [
   {
@@ -22634,6 +22636,1078 @@
     "text": "Hartigova, the western arm of Ohrada's junction: towards the junction three lanes, one to the left, one straight on, one to the right; from it one wide unmarked lane, and the bus bay beside it (OSM's service way 1530947387). OSM's extract in the snapshot counts one lane each way.",
     "source": "maintainer, 2026-12-13 (#1223)",
     "quote": "There's bus bay, one wide unmarked lane for junction exit, then three entry lanes across the bus bay: one for left, one for straight, one for right direction."
+   }
+  ]
+ },
+ "switchLamps": {
+  "note": "How a facing switch's lamp shows its two ways where they part to both sides (#1252): `at` its fork (lat, lon), `heading` the way in (degrees, east 0, north 90; the fact holds within 3 m and 30 degrees), `shows`: `sides` left and right with no straight, `rule` the way most in line straight as the rule has it, `other` the other way straight, `none` no lamp (worked by hand). From the maintainer's review (tools/switch_lamps_review.py).",
+  "places": [
+   {
+    "at": [
+     50.092847,
+     14.331115
+    ],
+    "heading": 92.8,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.06752,
+     14.338011
+    ],
+    "heading": 88.0,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.06739,
+     14.341627
+    ],
+    "heading": 178.1,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.067661,
+     14.341958
+    ],
+    "heading": 85.6,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.096813,
+     14.350797
+    ],
+    "heading": -84.1,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.093341,
+     14.392121
+    ],
+    "heading": -94.4,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.09421,
+     14.392046
+    ],
+    "heading": 87.3,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.072971,
+     14.41357
+    ],
+    "heading": 0.7,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.061903,
+     14.40886
+    ],
+    "heading": -20.9,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.081193,
+     14.404886
+    ],
+    "heading": 174.4,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.090962,
+     14.409938
+    ],
+    "heading": 97.0,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.073251,
+     14.41446
+    ],
+    "heading": 176.0,
+    "shows": "other",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.058409,
+     14.419762
+    ],
+    "heading": 164.2,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.075874,
+     14.419603
+    ],
+    "heading": 163.1,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.079185,
+     14.419934
+    ],
+    "heading": 169.5,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.095189,
+     14.426781
+    ],
+    "heading": 90.7,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.063066,
+     14.442773
+    ],
+    "heading": 56.7,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.056937,
+     14.437047
+    ],
+    "heading": -162.9,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13: U04 switch"
+   },
+   {
+    "at": [
+     50.05651,
+     14.437381
+    ],
+    "heading": 175.5,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.104128,
+     14.431255
+    ],
+    "heading": -9.1,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.104292,
+     14.431761
+    ],
+    "heading": -143.4,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.099057,
+     14.437485
+    ],
+    "heading": 71.9,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.090854,
+     14.436769
+    ],
+    "heading": -70.5,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.067952,
+     14.458272
+    ],
+    "heading": 54.3,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.103234,
+     14.45031
+    ],
+    "heading": 175.7,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13: merging switch, no lamp"
+   },
+   {
+    "at": [
+     50.103267,
+     14.450326
+    ],
+    "heading": 173.5,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.132184,
+     14.451816
+    ],
+    "heading": -150.8,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.121539,
+     14.455648
+    ],
+    "heading": 126.4,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.132318,
+     14.453501
+    ],
+    "heading": 103.6,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.077948,
+     14.467698
+    ],
+    "heading": 69.8,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.090521,
+     14.475572
+    ],
+    "heading": -49.2,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13: merging switch, no lamp"
+   },
+   {
+    "at": [
+     50.09049,
+     14.475537
+    ],
+    "heading": -49.4,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.103852,
+     14.479411
+    ],
+    "heading": -71.7,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.090079,
+     14.476921
+    ],
+    "heading": -175.7,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.069905,
+     14.362786
+    ],
+    "heading": 166.5,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.076261,
+     14.488831
+    ],
+    "heading": -34.8,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.076261,
+     14.488831
+    ],
+    "heading": 145.1,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.101879,
+     14.505393
+    ],
+    "heading": 90.9,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.07268,
+     14.531094
+    ],
+    "heading": 107.4,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.072728,
+     14.531227
+    ],
+    "heading": 107.3,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.107239,
+     14.528855
+    ],
+    "heading": -153.0,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13: merging switch, no lamp"
+   },
+   {
+    "at": [
+     50.107317,
+     14.529027
+    ],
+    "heading": 27.2,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.108147,
+     14.529146
+    ],
+    "heading": -80.6,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.107722,
+     14.529809
+    ],
+    "heading": 127.4,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.10779,
+     14.529856
+    ],
+    "heading": 105.7,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.107699,
+     14.530151
+    ],
+    "heading": 75.3,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.097802,
+     14.410374
+    ],
+    "heading": 91.5,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13: answered unsure, noted \"two cars for the same switch? it would be left and right, please confirm\" (one fork node of the graph reached by two ways in 2 degrees apart: edges 827 and 872, graph dc3f5662)"
+   },
+   {
+    "at": [
+     50.097802,
+     14.410374
+    ],
+    "heading": 89.9,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13: answered unsure, noted \"two cars for the same switch? it would be left and right, please confirm\" (one fork node of the graph reached by two ways in 2 degrees apart: edges 827 and 872, graph dc3f5662)"
+   }
+  ]
+ },
+ "switchNumbers": {
+  "note": "A facing switch's number where OSM gives none at its fork (#1252): the site's register of radio-controlled switches matched to the fork by place and way in. `at` the fork (lat, lon), `heading` the way in (degrees, east 0, north 90; the fact holds within 3 m and 30 degrees), `number` as its plate reads it (L/P the left- and right-turning switch of a pair).",
+  "places": [
+   {
+    "at": [
+     50.076807,
+     14.48966
+    ],
+    "heading": 163.4,
+    "number": "502",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Vinice od Černokostelecké\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Vinice, way in from Černokostelecká 0 (Vinice 61, Saratovská); straight to Vinohradská/Krematorium Strašnice, left to Starostrašnická/Vozovna Strašnice"
+   },
+   {
+    "at": [
+     50.063171,
+     14.409008
+    ],
+    "heading": -79.7,
+    "number": "504",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Smíchovské nádraží od Anděla\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): first switch for trams from Anděl down Nádražní (in from Nádražní 0, Plzeňka 60); right to the Smíchovské nádraží stop/Lihovar, straight via U Královské louky; 1308/1310 come 44 m later"
+   },
+   {
+    "at": [
+     50.065468,
+     14.440097
+    ],
+    "heading": -159.8,
+    "number": "508P",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Otakarova od nádraží Vršovice 1\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): at Otakarova, way in from Otakarova/Perucká/Vršovická (nádraží Vršovice), turns right to Bělehradská north; first of the pair, 2626 5 m later (2808 further east turns left into Na Zámecké)"
+   },
+   {
+    "at": [
+     50.065449,
+     14.440039
+    ],
+    "heading": -159.8,
+    "number": "508L",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Otakarova od nádraží Vršovice 2\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): at Otakarova, 5 m after 2636 on the same way in from Vršovice (Perucká 193), turns left to Bělehradská south/nám. Bratří Synků; second of the pair"
+   },
+   {
+    "at": [
+     50.065099,
+     14.439958
+    ],
+    "heading": 110.2,
+    "number": "509P",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Otakarova od Náměstí bří Synků 1\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): at Otakarova, way in up Bělehradská from náměstí Bratří Synků 47, turns right to Otakarova east; 2588 4 m later on its straight"
+   },
+   {
+    "at": [
+     50.065137,
+     14.439927
+    ],
+    "heading": 110.1,
+    "number": "509L",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Otakarova od Náměstí bří Synků 2\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): at Otakarova, 4 m after 2596 on the way in from náměstí Bratří Synků (51), turns left to Křesomyslova/Na Fidlovačce"
+   },
+   {
+    "at": [
+     50.088975,
+     14.415672
+    ],
+    "heading": -113.0,
+    "number": "512",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Staroměstská od Právnické fakulty\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Staroměstská, way in down 17. listopadu (Právnická fakulta 255); right to Mánesův most, straight to Kaprova/Křižovnická"
+   },
+   {
+    "at": [
+     50.077885,
+     14.461391
+    ],
+    "heading": 176.4,
+    "number": "520P",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Flora od Želivského 1\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Flora, way in along Vinohradská from Olšanské hřbitovy/Želivského, turns right to Jičínská north; first, 3180 10 m later"
+   },
+   {
+    "at": [
+     50.077878,
+     14.461246
+    ],
+    "heading": 176.1,
+    "number": "520L",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Flora od Želivského 2\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Flora, 10 m after 3198 on the way in from Želivského (Hradecká 144), turns left to Jičínská south/Orionka"
+   },
+   {
+    "at": [
+     50.075643,
+     14.432121
+    ],
+    "heading": -83.5,
+    "number": "521",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Tylovo náměstí od Muzea\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): at Tylovo náměstí from the north (I. P. Pavlova 11, Vocelova, Anglická, Škrétova toward Muzeum); straight to Tylovo náměstí, left to Jugoslávská/náměstí Míru"
+   },
+   {
+    "at": [
+     50.081386,
+     14.404471
+    ],
+    "heading": -97.0,
+    "number": "535",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Újezd od Malé Strany\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Újezd, way in from Hellichova/Tyršův dům (Malá Strana); straight south to Plaská, left to Vítězná/most Legií"
+   },
+   {
+    "at": [
+     50.067608,
+     14.460154
+    ],
+    "heading": -76.9,
+    "number": "538",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Koh-i-noor od Čechova náměstí\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): way in along Moskevská from Čechovo náměstí 64; straight to Koh-i-noor 108, right to Vršovická/Na Louži"
+   },
+   {
+    "at": [
+     50.099357,
+     14.437092
+    ],
+    "heading": -3.5,
+    "number": "557",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Vltavská od Strossmayerova náměstí\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Vltavská, way in along Antonínská from Strossmayerovo náměstí 83; straight to Bubenské nábřeží, right to Hlávkův most"
+   },
+   {
+    "at": [
+     50.099264,
+     14.437982
+    ],
+    "heading": 135.4,
+    "number": "558",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Vltavská od Dělnické\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): at Vltavská, way in from Bubenské nábřeží/Holešovická tržnice (Dělnická side); straight to Antonínská/Strossmayerovo nám., left to Hlávkův most"
+   },
+   {
+    "at": [
+     50.005027,
+     14.435286
+    ],
+    "heading": -5.5,
+    "number": "599P",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Sídliště Modřany do obratiště 1\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): first switch after the Sídliště Modřany stop (138), turns right into the loop (Levského 59), straight on to Libuš"
+   },
+   {
+    "at": [
+     50.005012,
+     14.435501
+    ],
+    "heading": -21.0,
+    "number": "599L",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Sídliště Modřany do obratiště 2\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): 15 m after 995 on its right way (into the loop), turns left; both ways return to Sídliště Modřany"
+   },
+   {
+    "at": [
+     50.068426,
+     14.40646
+    ],
+    "heading": 107.3,
+    "number": "613",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Na Knížecí od Smíchovského nádraží\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Na Knížecí, way in up Nádražní from Smíchovské nádraží side (Na Valentince, U Železničního mostu); left to Radlická, straight to Anděl"
+   },
+   {
+    "at": [
+     50.090306,
+     14.410156
+    ],
+    "heading": -82.8,
+    "number": "625",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Malostranká od Klárova\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): at Malostranská, way in from Klárov 0 (nábř. E. Beneše, Valdštejnská); right to Letenská/Malostranské nám., straight to Mánesův most"
+   },
+   {
+    "at": [
+     50.089244,
+     14.468509
+    ],
+    "heading": 100.5,
+    "number": "626",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Ohrada od Biskupcovy\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): at Biskupcova 2 on Jana Želivského, way in from the south (Jeseniova, Na Parukářce); left to Pod Krejcárkem, straight to Hartigova/Ohrada"
+   },
+   {
+    "at": [
+     50.090718,
+     14.467884
+    ],
+    "heading": -119.7,
+    "number": "627",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Ohrada od Palmovky\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Ohrada, way in down Pod Krejcárkem from Krejcárek (Palmovka); left to Hartigova, straight to Jana Želivského/Biskupcova"
+   },
+   {
+    "at": [
+     50.090532,
+     14.469003
+    ],
+    "heading": -172.1,
+    "number": "628",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Ohrada od Vápenky\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Ohrada, way in along Hartigova from Vozovna Žižkov (Rečkova, Buchovcova, Viklefova); straight to Pod Krejcárkem, left to Jana Želivského"
+   },
+   {
+    "at": [
+     50.067677,
+     14.421221
+    ],
+    "heading": 103.5,
+    "number": "635",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Albertov od Nuslí\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Albertov, way in from Horská/Ostrčilovo náměstí (Nusle); straight to Botičská (Moráň), left to Svobodova (Výtoň)"
+   },
+   {
+    "at": [
+     50.067783,
+     14.420633
+    ],
+    "heading": -6.8,
+    "number": "636",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Albertov od Výtoně\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Albertov, way in along Svobodova from Vyšehradská/Výtoň 306; straight to Horská, left to Botičská"
+   },
+   {
+    "at": [
+     50.068122,
+     14.420892
+    ],
+    "heading": -75.4,
+    "number": "637",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Albertov od Moráně\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Albertov, way in down Na Slupi from Botičská/Apolinářská (Moráň); right to Svobodova, straight to Horská"
+   },
+   {
+    "at": [
+     50.076525,
+     14.489284
+    ],
+    "heading": 93.2,
+    "number": "639",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Vinice od Strašnické\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): at Vinice, way in up Starostrašnická from Vozovna Strašnice 71; straight to Vinohradská, right to Černokostelecká; 4197 is the same fork reached round the depot"
+   },
+   {
+    "at": [
+     50.091412,
+     14.41022
+    ],
+    "heading": -140.8,
+    "number": "640",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Klárov od Čechova mostu\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Klárov, way in along nábřeží Edvarda Beneše from Čechův most 464; right to Valdštejnská/Chotkova, straight to Letenská/Mánesův most"
+   },
+   {
+    "at": [
+     50.095189,
+     14.426781
+    ],
+    "heading": 90.6,
+    "number": "644",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Letenský tunel od náměstí Republiky\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): way in over Štefánikův most from Revoluční (náměstí Republiky); right to nábř. Kapitána Jaroše/Letenský tunel, straight to Čechův most"
+   },
+   {
+    "at": [
+     50.095345,
+     14.426312
+    ],
+    "heading": 5.1,
+    "number": "645",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Letenský tunel od Čechova mostu\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): way in along nábřeží Edvarda Beneše from Čechův most; straight to nábř. Kapitána Jaroše/tunnel, right to Štefánikův most"
+   },
+   {
+    "at": [
+     50.073204,
+     14.414184
+    ],
+    "heading": -157.6,
+    "number": "646L",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Palackého náměstí od Moráně\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Palackého náměstí, way in from Gorazdova/Na Moráni (Moráň); turns left to Rašínovo nábřeží; pair of OSM 646P at switch:1636"
+   },
+   {
+    "at": [
+     50.07295,
+     14.414034
+    ],
+    "heading": 85.5,
+    "number": "647P",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Palackého náměstí od Výtoně\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Palackého náměstí, way in from Rašínovo nábřeží (Výtoň) 0 m; turns right to Gorazdova/Moráň; pair of OSM 647L at switch:1523"
+   },
+   {
+    "at": [
+     50.073291,
+     14.413952
+    ],
+    "heading": -95.2,
+    "number": "649P",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Palackého náměstí od Mánesa\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Palackého náměstí, way in from Trojanova/Jiráskovo náměstí (Mánes); turns right onto Palackého most; pair of OSM 649L at switch:1582"
+   },
+   {
+    "at": [
+     50.1327,
+     14.480224
+    ],
+    "heading": 10.3,
+    "number": "657L1",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Sídliště Ďáblice v obratišti\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): loop at Sídliště Ďáblice; first left-turning switch (Bešťákova 238), 4235 follows 14 m on the same way"
+   },
+   {
+    "at": [
+     50.132739,
+     14.48041
+    ],
+    "heading": 10.3,
+    "number": "657L2",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Sídliště Ďáblice v obratišti\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): loop at Sídliště Ďáblice; 14 m after 3395 (Bešťákova 252, all names +14), turns left"
+   },
+   {
+    "at": [
+     50.097802,
+     14.410374
+    ],
+    "heading": 90.9,
+    "number": "670",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Špejchar z obratiště\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): at Špejchar, way in back through the loop (Dejvický tunel 253); straight west to Badeniho, right east to Sparta; 1655 is the same fork via the other loop track"
+   },
+   {
+    "at": [
+     50.078613,
+     14.419514
+    ],
+    "heading": -98.6,
+    "number": "680",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Myslíkova od Lazarské\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Myslíkova, way in down Spálená from Lazarská 51; right into Myslíkova, straight to Karlovo náměstí"
+   },
+   {
+    "at": [
+     50.081421,
+     14.413384
+    ],
+    "heading": 174.3,
+    "number": "685P",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Národní divadlo od Národní třídy 1\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Národní divadlo, way in along Národní (Národní divadlo 46); turns right to Smetanovo nábřeží; first, 1708 4 m later"
+   },
+   {
+    "at": [
+     50.081419,
+     14.413326
+    ],
+    "heading": 174.4,
+    "number": "685L",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Národní divadlo od Národní třídy 2\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): 4 m after 1714 on the way in along Národní; turns left to Masarykovo nábřeží, straight over most Legií"
+   },
+   {
+    "at": [
+     50.088503,
+     14.415527
+    ],
+    "heading": 67.2,
+    "number": "689",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Staroměstská od Národního divadla\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Staroměstská, way in along Křižovnická from Karlova/Křižovnické náměstí (Národní divadlo side); left to Mánesův most, straight to 17. listopadu"
+   },
+   {
+    "at": [
+     50.078448,
+     14.460682
+    ],
+    "heading": -85.8,
+    "number": "693",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Flora od Olšanského náměstí\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Flora, way in down Jičínská from Olšanské náměstí 407; right to Slezská/Orionka, straight to Vinohradská east"
+   },
+   {
+    "at": [
+     50.077545,
+     14.461022
+    ],
+    "heading": 94.2,
+    "number": "694",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Flora od Orionky\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Flora, way in up Jičínská from Slezská/Korunní/Orionka 309; straight to Olšanské náměstí, right to Vinohradská east"
+   },
+   {
+    "at": [
+     50.076855,
+     14.48884
+    ],
+    "heading": -16.5,
+    "number": "696",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Vinice od Želivského\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Vinice, way in along Vinohradská from Krematorium Strašnice (Želivského side); straight to Černokostelecká, right to Starostrašnická"
+   },
+   {
+    "at": [
+     50.103471,
+     14.449924
+    ],
+    "heading": -99.3,
+    "number": "698",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Dělnická od Nádraží Holešovice\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Dělnická, way in down Komunardů from Přístavní/U Průhonu (Nádraží Holešovice); straight to Tusarova, left to Maniny"
+   },
+   {
+    "at": [
+     50.096969,
+     14.351683
+    ],
+    "heading": 108.7,
+    "number": "720",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Červený Vrch v obratišti\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): in the Červený Vrch loop: fork 36 m after the stop whose both ways go round the loop; 527 is the same fork via the west way in"
+   },
+   {
+    "at": [
+     50.096813,
+     14.350797
+    ],
+    "heading": -83.0,
+    "number": "721",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Červený Vrch z obratiště\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): loop way out at Červený Vrch (in from round the loop, Červený Vrch 184); right west to Nádraží Veleslavín, straight east; 512 is the same fork"
+   },
+   {
+    "at": [
+     50.06552,
+     14.439554
+    ],
+    "heading": -69.9,
+    "number": "722",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Otakarova od Nuselských schodů\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Otakarova, way in down Bělehradská from Mužíkova/Vrtbova (Nuselské schody); straight south, left to Otakarova east"
+   },
+   {
+    "at": [
+     50.093013,
+     14.33057
+    ],
+    "heading": 1.8,
+    "number": "730",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Vozovna Vokovice od Divoké Šárky\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Vozovna Vokovice, way in along Evropská from Divoká Šárka 323; right into the depot (Do Vozovny/José Martího), straight on east"
+   },
+   {
+    "at": [
+     50.087109,
+     14.34054
+    ],
+    "heading": -166.5,
+    "number": "731",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Petřiny do obratiště\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): loop at Sídliště Petřiny: first fork after the line (in from Na Petřinách/U Petřin, Petřiny 285), both ways go round the loop"
+   },
+   {
+    "at": [
+     50.065183,
+     14.439405
+    ],
+    "heading": 20.1,
+    "number": "738",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Otakarova od Albertova\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Otakarova, way in along Křesomyslova from Na Fidlovačce/Na Folimance (Albertov); straight to Otakarova east, right to Bělehradská south"
+   },
+   {
+    "at": [
+     50.078121,
+     14.466457
+    ],
+    "heading": 176.7,
+    "number": "740",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Olšanské hřbitovy od Želivského\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Olšanské hřbitovy, way in along Vinohradská from Želivského 301; straight west, left into the loop back to Želivského"
+   },
+   {
+    "at": [
+     50.077868,
+     14.466162
+    ],
+    "heading": -77.8,
+    "number": "741",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Olšanské hřbitovy v obratišti\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): in the Olšanské hřbitovy loop, 42 m after 3336 (Želivského 343); both ways round the loop; 3321 is the same fork from the west way in"
+   },
+   {
+    "at": [
+     50.077948,
+     14.467698
+    ],
+    "heading": 70.1,
+    "number": "742",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Olšanské hřbitovy z obratiště\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): on the loop's way out at Olšanské hřbitovy (in from round the loop); left west to Písecká/Flora, straight east to Želivského; 3331 same fork"
+   },
+   {
+    "at": [
+     50.093341,
+     14.392121
+    ],
+    "heading": -94.4,
+    "number": "744",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Brusnice od Milady Horákové\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): at Brusnice, way in along U Brusnice from Patočkova/Milady Horákové 113; right to Keplerova (Pohořelec), straight to Jelení/Pražský hrad"
+   },
+   {
+    "at": [
+     50.102996,
+     14.449983
+    ],
+    "heading": 85.7,
+    "number": "749",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Dělnická od Vltavské\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Dělnická, way in up Komunardů from Tusarova/Bubenské nábřeží (Vltavská); straight north, right to Maniny/Libeňský most"
+   },
+   {
+    "at": [
+     50.063066,
+     14.442774
+    ],
+    "heading": 58.0,
+    "number": "758",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Vladimírova od Nuselské radnice\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Vladimírova, way in along Táborská from Nuselská radnice 44; straight to nám. Bratří Synků, right to Nuselská/Horky"
+   },
+   {
+    "at": [
+     50.060992,
+     14.507244
+    ],
+    "heading": 80.1,
+    "number": "760",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Zahradní Město v obratišti\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): Zahradní Město loop: fork whose both ways go round the loop back to Zahradní Město (258/277)"
+   },
+   {
+    "at": [
+     50.077598,
+     14.516909
+    ],
+    "heading": -12.0,
+    "number": "764",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Depo Hostivař od Nových Strašnic\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Depo Hostivař, way in along Černokostelecká from Nové Strašnice 398; right into the loop, straight east"
+   },
+   {
+    "at": [
+     50.077249,
+     14.517418
+    ],
+    "heading": 90.0,
+    "number": "765",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Depo Hostivař z obratiště\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): on the loop's way out at Depo Hostivař (in from round the loop, Depo Hostivař 135); straight west to Nové Strašnice, right east"
+   },
+   {
+    "at": [
+     50.074446,
+     14.532633
+    ],
+    "heading": -132.3,
+    "number": "770",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Ústřední dílny do opraven\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): at Ústřední dílny, first switch from Černokostelecká 46; straight into the works (Ústřední dílny DP 0), right back out"
+   },
+   {
+    "at": [
+     50.005111,
+     14.436464
+    ],
+    "heading": 5.5,
+    "number": "773",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Levského do Libuše\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): on Levského 85 m after 995 on the through way; straight to Hasičská stanice Modřany/Libuš, right back toward the loop"
+   },
+   {
+    "at": [
+     50.095512,
+     14.40883
+    ],
+    "heading": -75.9,
+    "number": "774",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Chotkovy sady od Badeniho\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Chotkovy sady, way in along Badeniho from Na Špejcharu/Hradčanská; right to Mariánské hradby, straight down Chotkova"
+   },
+   {
+    "at": [
+     50.050461,
+     14.409402
+    ],
+    "heading": -80.2,
+    "number": "799",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Lihovar od Smíchovského nádraží\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Lihovar, way in along Na Zlíchově from Nádražní/Moulíkova (Smíchovské nádraží 1174); straight to Zlíchov, left to Strakonická/new bridge"
+   },
+   {
+    "at": [
+     50.050256,
+     14.415134
+    ],
+    "heading": -7.5,
+    "number": "801",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Podolské nábřeží od Lihovaru\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): at Podolské nábřeží, way in from Strakonická/Lihovar 315 (Dvorecký most); straight north to Podolská vodárna, right south to Dvorce"
+   },
+   {
+    "at": [
+     50.081193,
+     14.404886
+    ],
+    "heading": 174.4,
+    "number": "806",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Újezd od Národního divadla\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Újezd, way in along Vítězná from Zborovská/Malostranské nábřeží (Národní divadlo side); right north, straight south"
+   },
+   {
+    "at": [
+     50.06347,
+     14.442612
+    ],
+    "heading": -44.4,
+    "number": "808",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Vladimírova od Náměstí bří Synků\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Vladimírova, way in down Nuselská from Vlastislavova/náměstí Bratří Synků 96; right to Táborská/Nuselská radnice, straight to Horky"
+   },
+   {
+    "at": [
+     50.063999,
+     14.441584
+    ],
+    "heading": 135.5,
+    "number": "809",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Náměstí bratří Synků od Vladimírovy\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at náměstí Bratří Synků, way in up Nuselská from Vladimírova 156; straight to Bělehradská, right to Na Zámecké/Otakarova"
+   },
+   {
+    "at": [
+     50.063212,
+     14.443227
+    ],
+    "heading": 135.5,
+    "number": "810",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Vladimírova od Spořilova\"; matched to its fork by place and way in (Claude, 2026-12-14, clear): at Vladimírova, way in along Nuselská from Mojmírova/Horky/Na Jezerce (Spořilov); straight to nám. Bratří Synků, left to Táborská"
+   },
+   {
+    "at": [
+     50.091516,
+     14.499484
+    ],
+    "heading": -39.8,
+    "number": "813L1",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Spojovací v obratišti\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): Spojovací loop: first left-turning fork (Spojovací 4, Českobrodská 55), 4263 follows 17 m on its straight"
+   },
+   {
+    "at": [
+     50.091438,
+     14.499678
+    ],
+    "heading": -39.8,
+    "number": "813L2",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Spojovací v obratišti\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): Spojovací loop: 17 m after 3867 (Českobrodská 72), turns left"
+   },
+   {
+    "at": [
+     50.07759,
+     14.517881
+    ],
+    "heading": 168.0,
+    "number": "R06",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Depo Hostivař od Ústředních dílen\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): at Depo Hostivař, way in along Černokostelecká from Malešická továrna/Na Homoli/U Stavoservisu (Ústřední dílny); left into the loop, straight west"
+   },
+   {
+    "at": [
+     50.049593,
+     14.40893
+    ],
+    "heading": 42.0,
+    "number": "R08",
+    "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Lihovar od Hlubočep\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): at Lihovar, way in along Na Zlíchově from Zlíchovský tunel/Zlíchov (Hlubočep); straight north, right to Strakonická/new bridge"
    }
   ]
  }

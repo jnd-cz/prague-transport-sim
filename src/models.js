@@ -903,8 +903,24 @@ function arrowTexture(dir) {
   return arrowTextures[dir];
 }
 
-export function makeSwitchIndicator({ y = 6.15, hang = true } = {}) {
-  // hangs from the span wire: origin at track level, box at ~6.2 m; on a support (`hang` false) its box at `y` alone
+// A switch's number plate under its lamp (#1252; the maintainer's photo of switch 663's): black characters on white,
+// each in a cell of its own, PLATE_CELL m wide (larger than the real one, ~0.08 m, to be read from the cab)
+const PLATE_CELL = 0.11, PLATE_H = 0.22;
+const plateTex = new Map();
+function numberPlateTexture(text) {
+  if (!plateTex.has(text)) plateTex.set(text, keptTexture(64 * text.length, 128, (c, w, h) => {
+    c.fillStyle = '#f2f2ee'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#8a8a8a'; c.lineWidth = 3;
+    for (let i = 0; i < text.length; i++) c.strokeRect(i * 64 + 1.5, 1.5, 61, h - 3);
+    c.fillStyle = '#141414'; c.font = 'bold 92px Arial Narrow, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let i = 0; i < text.length; i++) c.fillText(text[i], i * 64 + 32, h / 2 + 6, 58);
+  }));
+  return plateTex.get(text);
+}
+
+export function makeSwitchIndicator({ y = 6.15, hang = true, number = null } = {}) {
+  // hangs from the span wire: origin at track level, box at ~6.2 m; on a support (`hang` false) its box at `y` alone;
+  // `number`: the switch's, on a plate under the box
   const g = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.48, 0.3), lambert(0x111111));
   box.position.y = y;
@@ -916,6 +932,15 @@ export function makeSwitchIndicator({ y = 6.15, hang = true } = {}) {
     const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.5, 0.04), lambert(0x333333));
     hanger.position.set(0, y + 0.45, 0);
     g.add(hanger);
+  }
+  if (number) {
+    const text = String(number).slice(0, 8);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(PLATE_CELL * text.length, PLATE_H), new THREE.MeshLambertMaterial({ map: numberPlateTexture(text) }));
+    plate.position.set(0, y - 0.24 - 0.04 - PLATE_H / 2, 0.1);
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.06, 0.04), lambert(0x8a8a8a));
+    stem.position.set(0, y - 0.24 - 0.02, 0.1);
+    g.add(plate, stem);
+    g.userData.plate = text;
   }
   g.userData.set = (dir, blinkOff = false) => {
     const tex = arrowTexture(blinkOff ? 'off' : dir);
