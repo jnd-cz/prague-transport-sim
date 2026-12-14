@@ -539,8 +539,12 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   let time = resume && (resume.same || resume.kind === 'free') ? resume.clock
     : hm ? +hm[1] * 3600 + +hm[2] * 60 : run ? (line.stops[first][3] ?? run.trips[0].dep) - LEAD : 8 * 3600;
   let trams = null;
-  // (m to the head at stop our tram would stand at, or Infinity: the others' right of way reads it)
-  const sigRoom = () => { const g = gameRef.game?.signals.find((x) => x.s > ride.s); return g && g.state === 'stop' ? g.s - ride.s : Infinity; };
+  // (m to where our tram would stand next, or Infinity: the head at stop, or on a run its next stop, #1285 point 8. The
+  // others' right of way reads it)
+  const sigRoom = () => {
+    const G = gameRef.game, g = G?.signals.find((x) => x.s > ride.s);
+    return Math.min(g && g.state === 'stop' ? g.s - ride.s : Infinity, G?.stopRoom?.() ?? Infinity);
+  };
   const gameRef = { game: null };
   if (wantTrams && dayCtx) try { const pair = new Tram(2).length; trams = timetableTrams(dayCtx, graph, ride, world, (cars) => (cars > 1 ? pair : tram.length), run?.run,
     { junctions, player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom() }) }); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }

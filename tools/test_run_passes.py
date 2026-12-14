@@ -139,12 +139,10 @@ def main_test(base):
             if d["done"]:
                 break
         print(json.dumps(d, ensure_ascii=False))
-        # (stood in a jam of the timetable's trams before a junction, the tram ahead held by another's body or its right of
-        # way: 2 of 7 drives at Hradčanská and Strossmayerovo náměstí, #1285 point 8; told, not this test's failure)
-        jam = d["stuck"] and d["stuck"].get("it") and d["stuck"]["it"]["why"] in ("cross", "tram")
-        if jam:
-            print(f"NOTE stood in a jam of the timetable's trams: {json.dumps(d['stuck'], ensure_ascii=False)}")
-        check(d["onRun"] and (d["at"] >= d["goal"] - 1 or jam), f"the autopilot drove trip 3 to its end, or to a jam ({round(d['at'] - t3['a'])} m, {d['steps']} steps)")
+        # (a jam of the timetable's trams before a junction fails it: 2 of 7 drives stood so at Hradčanská and
+        # Strossmayerovo náměstí with #1273's two orders, none since #1274's one, #1285 point 8)
+        check(d["onRun"] and d["at"] >= d["goal"] - 1 and not d["stuck"],
+              f"the autopilot drove trip 3 to its end ({round(d['at'] - t3['a'])} m, {d['steps']} steps; stood {json.dumps(d['stuck'], ensure_ascii=False)})")
         check(d["collisions"] == 0, f"trip 3 on the autopilot: {d['collisions']} collisions")
         check(d["passed"] == 0, f"trip 3 on the autopilot: {d['passed']} heads passed at stop {d['passedAt']}")
         check(d["unseen"] == 0, f"every tram body on its way within 30 m seen by the room ahead: missed on {d['unseen']} looks {d['missed']}")

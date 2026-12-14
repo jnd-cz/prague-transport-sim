@@ -7,7 +7,9 @@ The rule on two made-up trams whose ways cross 50 m ahead of the one asking (lin
 in the order): a moving one is waited for only within GIVE_NEAR m of the crossing, and on a single track met head on
 as before, up to FAR m; a standing one held up itself only for GIVE_UP s of its standing; either only where it is due
 first (later on its timetable; the line order between equals, #1274); one merely standing never; one in the
-way always. Then on the page with the checkout's data, the trams at Spojovací from 7:00 for 40 min: none gives way to a
+way always. Ours (#1285 point 8), first in the order: moving, within GIVE_NEAR, or where it could not stop for the other
+at its planned braking; not where it stops first (its run's next stop, a head at stop: its sigRoom), nor standing.
+Then on the page with the checkout's data, the trams at Spojovací from 7:00 for 40 min: none gives way to a
 standing one longer than GIVE_UP s (and the step between two looks, YIELD_EVERY). With the resting tracks' fronts 15 m
 from their switch (main's data before #1274) line 30's 30/2 and line 31's 31/11 stand there each with its body in the
 other's way, which no right of way undoes; line 37's 37/1 gave way to 30/2 at the merge for 19 min, nothing near it."""
@@ -41,6 +43,7 @@ CASES = """async () => {
       v: o.v ?? 0, late: o.late ?? 0, stood: o.stood ?? 0, held: o.held ?? false, sigRoom: Infinity };
   };
   const w = (o, aa = a) => give(aa, b(o));
+  const us = (o) => ({ ...b(o), id: 'us', me: true, key: '', held: (o.v ?? 0) < 0.1, sigRoom: o.room ?? Infinity });
   // (a single track from x 20 to 80, the double track 3 m apart either side of it: a eastbound, b westbound D m
   // beyond its east end)
   const y = (x, s) => (x < 20 || x > 80 ? s * 1.5 : 0);
@@ -53,6 +56,9 @@ CASES = """async () => {
     standingNotDue: w({ D: 30, late: 0, stood: 5 }, { ...a, late: 50 }), merelyStanding: w({ D: 30, held: true, late: 100 }),
     inTheWay: w({ D: -1, late: 0, stood: 100 }), headOn80: single(80), headOn200: single(200),
     movingNotDue: w({ D: 30, v: 5, late: 0 }, { ...a, late: 50 }), movingDue: w({ D: 30, v: 5, late: 100 }, { ...a, id: { line: '12', run: 5 } }),
+    // (b ours, #1285 point 8: `room` its sigRoom, where it stands first)
+    oursNear: give(a, us({ D: 30, v: 3 })), oursCreepingFar: give(a, us({ D: 80, v: 3 })), oursFastFar: give(a, us({ D: 80, v: 10 })),
+    oursStopsFirst: give(a, us({ D: 30, v: 3, room: 20 })), oursStanding: give(a, us({ D: 30, v: 0 })),
   };
 }"""
 
@@ -101,6 +107,9 @@ def main_test(base):
         check(not yes("standingNotDue") and not yes("merelyStanding"), "a standing one due after it, or merely standing: not waited for")
         check(yes("inTheWay"), "one in its way: waited for, however long it stands")
         check(yes("headOn80") and not yes("headOn200"), "on a single track head on: one moving waited for 80 m off, as before (FAR), not 200 m")
+        check(yes("oursNear") and not yes("oursCreepingFar") and yes("oursFastFar"), "ours moving: waited for 30 m from the crossing; at 3 m/s not 80 m"
+              " off (main: up to FAR, 120 m), at 10 m/s there (it could not stop for the other at 0.65 m/s²) (#1285 point 8)")
+        check(not yes("oursStopsFirst") and not yes("oursStanding"), "ours stopping at its next stop 20 m short of the crossing, or standing: not waited for")
         check(yes("movingDue") and not yes("movingNotDue"), "a moving one in the same order as a standing one: due first waited for, after the line order's"
               " 12/5; due after it not, before it in the line order (#1274)")
         w = page.evaluate("""async () => {
