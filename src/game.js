@@ -33,17 +33,9 @@ import { carTypeOf } from './carTypes.js';
 import { Feeding } from './electric.js';
 import { CROWD_MAX, crowdPlaces, platformsOf, stopOf } from './platformRules.js';
 
-// Passenger demand by time of day (weekday): morning and afternoon peaks, quiet nights.
-const DEMAND = [[0, 0.3], [5, 0.35], [6, 1.0], [7, 2.2], [8.5, 2.3], [9.5, 1.3], [11, 1.0], [14, 1.3],
-  [15.5, 2.0], [17.5, 2.0], [19, 1.1], [21, 0.7], [23, 0.4], [24, 0.3]];
-export function demandAt(sec) {
-  const h = ((sec / 3600) % 24 + 24) % 24;
-  for (let i = 1; i < DEMAND.length; i++) {
-    const [h1, v1] = DEMAND[i], [h0, v0] = DEMAND[i - 1];
-    if (h <= h1) return v0 + ((v1 - v0) * (h - h0)) / (h1 - h0);
-  }
-  return 0.3;
-}
+// Passenger demand by time of day and a stop's crowd: src/stopCrowd.js (one rule with a run on the city's page, #1203)
+import { demandAt, crowdAt } from './stopCrowd.js';
+export { demandAt };
 
 export const fmtTime = (sec) => {
   sec = ((Math.floor(sec) % 86400) + 86400) % 86400;
@@ -211,16 +203,11 @@ export class Game {
     const segs = this.segments;
     const oursAt = (i) => new Set(segs.filter((g, k) => g.from <= i && (segs[k + 1]?.from ?? Infinity) >= i).map((g) => g.line));
     this.stops = this.data.stops.map((s, i) => {
-      const central = i > n * 0.25 && i < n * 0.7 ? 1 : 0;
       const request = !!s.request;
-      const demand = demandAt(this.trip[i]); // peak hours bring crowds
-      let waiting = Math.floor(r() * (8 + central * 14) * demand);
-      if (request && r() < 0.55) waiting = 0;
-      const alightFrac = 0.08 + r() * 0.25 + central * 0.05;
-      // (the late runners' draws, kept so that the stream after them stays: they are drawn no more, those walking in who see the
-      // tram and can still catch it run, _updateRunners; #249)
-      if (r() < 0.35) r();
-      r();
+      // (the crowd: src/stopCrowd.js, its draws in the order they were here; those waiting for other lines only where other lines
+      // stop: the platform's day tram lines, tools/build_line.py, #249)
+      const others = s.lines ? s.lines.filter((l) => !oursAt(i).has(l)).length : null;
+      const { waiting, alightFrac, come, ambient } = crowdAt(r, i, n, { request, sched: this.trip[i], others });
       const stop = {
         i, name: s.name, request,
         // the front stops beside the stop sign (D 1/2 § 27.6; tools/build_line.py, #258)
@@ -230,18 +217,10 @@ export class Game {
         waiting, alightFrac, alight: 0,
         arrived: false, served: false, done: false, departClock: null,
       };
-      if (request && r() < 0.5) stop.alightFrac = 0;
-      // (#249: how many wait for us here on the mean at demand 1, the draw's above: those coming while we stand, _comeTo)
-      stop.come = i === n - 1 ? 0 : (4 + central * 7) * (request ? 0.45 : 1);
+      stop.come = come;
       this._stopZone(stop);
-      // those waiting for other lines (drawn only: src/gameView.js), who stay when we leave: only where other lines stop (the
-      // platform's day tram lines, tools/build_line.py; #249: none left waiting where our line alone
-      // stops), more with more lines and at busier times. Without the lines, two others.
-      // (one draw either way: the stream after it stays)
-      const others = s.lines ? s.lines.filter((l) => !oursAt(i).has(l)).length : 2, u = r();
-      stop.ambient = others === 0 ? 0 : request ? Math.floor(u * 2) : Math.floor(u * others * (3 + central * 3) * demand);
-      stop.otherLines = others;
-      if (i === n - 1) { stop.waiting = 0; stop.alightFrac = 1; }
+      stop.ambient = ambient;
+      stop.otherLines = others ?? 2;
       // the run continues as its next line here: those aboard may stay (#249), the stop's share alights as anywhere
       const change = this.segments.find((g) => g.from === i && g.from > 0);
       if (change) stop.lineChange = change.line;

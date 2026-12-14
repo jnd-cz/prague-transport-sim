@@ -57,6 +57,7 @@ NEEDS = {
     "test_off_route.py": "data/tram.gtfs.zip",
     "test_skip_wait.py": "data/tram.gtfs.zip",
     "test_city_rules.py": "data/tram.gtfs.zip",
+    "test_run_passengers.py": "data/tram.gtfs.zip",
     "test_city_inspect.py": "data/tram.gtfs.zip",
     "test_city_frame_rate.py": "data/tram.gtfs.zip",
     "test_city_perf.py": "data/tram.gtfs.zip",
