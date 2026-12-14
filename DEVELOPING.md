@@ -583,8 +583,9 @@ keeps the trams' part of each night's feed on the host, in `timetables/` beside 
 - `network-<crc>.ttp`, `timetable-<first>-<days>-<crc>.ttp` (named by `index.json`'s `pack`): the timetable pack
   (#1210, [its format](docs/decisions/2026-12-10-timetable-pack.md)). Every mode's month, the last 31 days and the
   feed's days ahead, with the trams' runs. `tools/timetable_pack.php` builds it after the cut and merges the night's
-  feed into the last night's; `tools/timetable_pack.py` is the reference it is held to. About 2.5 MB, 41 s, and PHP's
-  `memory_limit` at least 512M (it asks for 768M).
+  feed into the last night's; `tools/timetable_pack.py` is the reference it is held to. About 2.6 MB for 26 days; a
+  night takes ~50 s and at most ~330 MB of PHP's memory (it gives freed memory back between its steps; it raises a
+  lower `memory_limit` to 512M where the host lets it).
 
 Kept: the newest cut, the fewest others that give each day of the last 31 days and later its own timetable (a
 diversion, a timetable change or a holiday variant keeps its cut; a quiet fortnight keeps one), the orders of the
@@ -594,8 +595,15 @@ are used (no zip or curl extension); the cut of a whole feed takes ~16 s and ~11
 **The host's scheduled task** (Plesk: Websites & Domains → Scheduled Tasks → Add Task, once per target): *Run a PHP
 script*, the script `httpdocs/timetable.php` with the arguments `update`, daily at 04:47 (and again at 06:47, which
 finds the zip unchanged unless PID published late); notify on errors. By hand: `php timetable.php update` (a zip on
-disk: `add FEED.zip`; `--today YYYY-MM-DD` for the archive's window, `--dir`, `--url`). Over HTTP the script answers
-404. Tests: `tools/test_timetable_php.py` (needs `php` on PATH).
+disk: `add FEED.zip`; `--today YYYY-MM-DD` for the archive's window, `--dir`, `--url`, `--data` for the site's data
+the runs read). `--dry-run` works on a copy of the archive (the download taken even when unchanged): it prints what
+it would add, remove and change, the time and the peak memory by step, and leaves the archive as it was.
+
+**Trying it on the host in a browser** (#1210): put a key of your own in `timetables/.key` (FTP; dot files are denied
+to the web), then open `timetable.php?key=<the key>`: a dry run with its time and memory, as the scheduled task would
+see them on that host's PHP. `&run=1` runs it for real, `&today=YYYY-MM-DD` sets the window. Without the key file, or
+with another key, the script answers 404 as before; `timetable_pack.php` answers 404 always. Remove the key when done.
+Tests: `tools/test_timetable_php.py` (needs `php` on PATH).
 
 ### Sound packs' files
 

@@ -178,6 +178,73 @@ class Archive(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_a_dry_run_says_what_it_would_do_and_leaves_the_archive(self):
+        a, b = self.path("a.zip"), self.path("b.zip")
+        feed(a, "20260105", "20260111")
+        feed(b, "20260108", "20260114")
+        php("add", a, "--dir", self.dir, "--today", "2026-01-05")
+        before = {n: open(os.path.join(self.dir, n), "rb").read() for n in os.listdir(self.dir) if not n.startswith(".")}
+        out = php("add", b, "--dir", self.dir, "--today", "2026-01-08", "--dry-run").stdout
+        self.assertIn("would add    20260108-20260114-", out)
+        self.assertIn("would change index.json", out)
+        self.assertRegex(out, r"done in [0-9.]+ s, peak memory \d+ MB")
+        self.assertIn("dry run: the archive is as it was", out)
+        after = {n: open(os.path.join(self.dir, n), "rb").read() for n in os.listdir(self.dir) if not n.startswith(".")}
+        self.assertEqual(after, before)
+        self.assertEqual(sorted(n for n in os.listdir(self.dir) if n.startswith(".dry")), [])
+
+    def test_over_http_only_its_keeper_runs_it(self):
+        site = self.path("site")
+        os.makedirs(os.path.join(site, "timetables"))
+        for f in ("timetable.php", "timetable_pack.php"):
+            shutil.copy(os.path.join(HERE, f), site)
+        src = self.path("src")
+        os.makedirs(src)
+        feed(os.path.join(src, "PID_GTFS.zip"), "20260105", "20260111")
+        # (the feed from a server of its own: php -S answers one request at a time, its own script's among them)
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=src))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with socket.socket() as s_:
+            s_.bind(("127.0.0.1", 0))
+            port = s_.getsockname()[1]
+        with open(os.path.join(site, "timetables", ".url"), "w") as f:
+            f.write(f"http://127.0.0.1:{server.server_port}/PID_GTFS.zip")
+        p = subprocess.Popen([PHP, "-S", f"127.0.0.1:{port}", "-t", site], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(200):
+                try:
+                    socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+                    break
+                except OSError:
+                    time.sleep(0.05)
+            def get(q):
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/{q}", timeout=600) as r:
+                        return r.status, r.read().decode()
+                except urllib.error.HTTPError as e:
+                    return e.code, ""
+            self.assertEqual(get("timetable.php?key=x")[0], 404)       # (no key file yet)
+            with open(os.path.join(site, "timetables", ".key"), "w") as f:
+                f.write("sesame\n")
+            self.assertEqual(get("timetable.php")[0], 404)
+            self.assertEqual(get("timetable.php?key=wrong")[0], 404)
+            self.assertEqual(get("timetable_pack.php")[0], 404)
+            code, body = get("timetable.php?key=sesame&today=2026-01-05")
+            self.assertEqual(code, 200, body)
+            self.assertIn("timetable.php update --dry-run --url ", body)
+            self.assertIn("--today 2026-01-05", body)
+            self.assertIn("dry run: the archive is as it was", body)
+            self.assertEqual(sorted(os.listdir(os.path.join(site, "timetables"))), [".key", ".url"])
+            code, body = get("timetable.php?key=sesame&run=1&today=2026-01-05")
+            self.assertEqual(code, 200, body)
+            self.assertIn("20260105-20260111-", body)
+            self.assertIn("index.json", os.listdir(os.path.join(site, "timetables")))
+        finally:
+            p.terminate()
+            p.wait(timeout=10)
+
     def test_over_http_it_answers_nothing(self):
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))

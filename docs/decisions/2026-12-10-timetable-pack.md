@@ -200,10 +200,14 @@ Each night, after the download and the cut (#1201), `tools/timetable.php` runs t
 6. **Write:** the two files, named by their contents' crc; `index.json`'s `pack` names them, and the previous files
    go. The network keeps its name while its contents stay.
 
-**Measured** (the build machine, PHP 8.4, every mode, feed of 12-09 merged into the night of 12-06's, with runs):
-- 41 s;
-- PHP's own memory at most 260 MB (the process ~440 MB), so the packer asks for `memory_limit` 768M;
-- the merged 17 days: network 1.62 MB, timetable 0.83 MB.
+**Measured** (the build machine, PHP 8.4, `memory_limit` 512M, every mode, with runs): the five December feeds
+(12-02, 12-05, 12-06, 12-09, 12-14) added night by night give one timetable of 26 days, 12-02 to 12-27 (network
+1.63 MB, timetable 1.01 MB). The last night takes ~50 s with the download and the cut, the pack ~44 s of it.
+- **Peak memory, by step:** read 262 MB, runs 228, merge 329, write 303.
+- **Freed memory goes back:** PHP keeps freed blocks and its `memory_limit` counts them; the packer gives them back
+  between its steps (`gc_mem_caches`). Without that the same night reached 500 MB.
+- **A later window:** a dry run three weeks on drops the days before it and the shapes only they used; five weeks
+  on, the old cuts and orders too.
 
 The PHP writer gives the reference's bytes on the synthetic feeds, on their merge, and on two days of the pinned feed
 with the trams' runs (`tools/test_timetable_php.py`).

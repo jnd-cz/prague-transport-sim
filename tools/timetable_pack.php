@@ -10,8 +10,8 @@
 // It holds little in memory, as a web host's PHP may have little: a trip's stop times as one packed string, a shape cut
 // into its segments as it is read (shapes.txt is grouped by shape), sequences and profiles by their content.
 
-if (PHP_SAPI !== 'cli') {
-  http_response_code(404);
+if (PHP_SAPI !== 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+  http_response_code(404);  // (over HTTP it is timetable.php's, with its key)
   exit;
 }
 require_once __DIR__ . '/timetable.php';  // (zip_entries, each_row, col, fail)
@@ -626,7 +626,8 @@ function ttp_encode_timetable($tm, $net, $netCrc, $created) {
   foreach ($seqs as $q) foreach ($q[2] as $c) for ($i = 0; $i < 6; $i++) $cols[$i][] = $c[$i];
   $w->col('stop', array_map(fn($x) => $six[$x], $cols[0]));
   foreach (['flags' => 1, 'headsign' => 2, 'icons' => 3, 'bikes' => 4, 'dist' => 5] as $c => $i) $w->col($c, $cols[$i]);
-  unset($cols);
+  unset($cols, $seqs);
+  gc_mem_caches();
   $sequences = $w->done();
   $w = new TtpWriter($spec['profiles'], $sx);
   $sq = $run = $dwell = [];
@@ -1242,6 +1243,7 @@ function ttp_merge($oldNet, $oldData, $net, &$tm, $today) {
   foreach ($oldNet['shapes'] as $k => $v) $shapes[$rename[(string)$k] ?? (string)$k] = $v;
   ttp_decode_timetable_into($m, $index, $oldData, $oldNet, $start, fn($d) => $d < $upto, $rename);
   unset($index);
+  gc_mem_caches();
   $oldNet['shapes'] = $shapes;
   unset($shapes);
   $m['sources'] = array_merge(array_values(array_filter($oldMeta['sources'], fn($x) => empty($x['layout']))), $newSources);
@@ -1277,26 +1279,45 @@ function ttp_merge($oldNet, $oldData, $net, &$tm, $today) {
 // borrow; none where the site's data lacks truth.json), merged into the last night's timetable when there is one; the
 // previous files removed. Returns index.json's `pack` entry.
 function ttp_nightly($dir, $zip, $prev, $today, $data = null) {
-  @ini_set('memory_limit', '768M');  // (the whole feed: ~260 MB of PHP's own, measured on PID's of 2026-12-09)
+  // (the whole feed: ~260 MB of PHP's own, measured on PID's of 2026-12-09; the host's limit may be 512 MB)
+  $lim = trim((string)ini_get('memory_limit'));
+  $bytes = (int)$lim * (['g' => 1 << 30, 'm' => 1 << 20, 'k' => 1 << 10][strtolower(substr($lim, -1))] ?? 1);
+  if ($bytes > 0 && $bytes < 512 << 20) @ini_set('memory_limit', '512M');
   $t0 = microtime(true);
+  gc_collect_cycles();
+  gc_mem_caches();  // (what the cut and the archive's step before held)
+  $mem = [];
+  $at = function ($what) use (&$mem) {
+    gc_collect_cycles();
+    gc_mem_caches();  // (PHP keeps freed blocks, and its memory_limit counts them: give them back between the steps)
+    $p = memory_get_peak_usage(true);
+    $GLOBALS['ttp_peak'] = max($GLOBALS['ttp_peak'] ?? 0, $p);  // (the run's highest, for timetable.php's last line)
+    $mem[] = sprintf('%s %.0f', $what, $p / 1e6);
+    if (function_exists('memory_reset_peak_usage')) memory_reset_peak_usage();
+  };
+  $at('before');
   [$net, $tm] = ttp_read_feed($zip);
+  $at('read');
   $data = $data ?? __DIR__ . '/data';
   if (is_file("$data/truth.json")) ttp_tram_runs($tm, $net, glob("$dir/*.order.json") ?: [], $data);
   else fwrite(STDERR, "timetable.php: no $data/truth.json: the pack has no tram runs\n");
+  $at('runs');
   if ($prev && is_file("$dir/{$prev['timetable']}") && is_file("$dir/{$prev['network']}")) {
     $old = file_get_contents("$dir/{$prev['timetable']}");
     $oldNet = ttp_decode_network(file_get_contents("$dir/{$prev['network']}"));
     [$net, $tm] = ttp_merge($oldNet, $old, $net, $tm, ttp_date(str_replace('-', '', $today)));
     unset($old, $oldNet);
+    $at('merge');
   }
   [$n, $t] = ttp_pack($net, $tm, $dir, date('c'));
+  $at('write');
   foreach (array_merge(glob("$dir/network-*.ttp") ?: [], glob("$dir/timetable-*.ttp") ?: []) as $f) {
     if (!in_array(basename($f), [$n, $t], true)) @unlink($f);
   }
   $out = ['network' => $n, 'timetable' => $t, 'first' => $tm['first']->format('Ymd'), 'days' => $tm['days'],
     'bytes' => filesize("$dir/$n") + filesize("$dir/$t"), 'seconds' => round(microtime(true) - $t0, 1),
     'memory' => memory_get_peak_usage()];
-  echo "pack: $n, $t ({$out['bytes']} bytes, {$out['seconds']} s)\n";
+  echo "pack: $n, $t ({$out['bytes']} bytes, {$out['seconds']} s; peak MB by step: " . implode(', ', $mem) . ")\n";
   return $out;
 }
 

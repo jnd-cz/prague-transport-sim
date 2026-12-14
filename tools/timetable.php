@@ -6,8 +6,14 @@
 //   php timetable.php update [--dir DIR] [--url URL] [--today YYYY-MM-DD]   download PID's zip, add its cut, prune
 //   php timetable.php add FEED.zip [--dir DIR] [--today YYYY-MM-DD]          the same for a zip on disk
 //   php timetable.php cut FEED.zip OUT.zip                                    only the trams' cut (the tests)
+//   --dry-run (update, add): on a copy of the archive, the download taken even when unchanged; says what would be added
+//   and removed, the time and the peak memory, and leaves the archive as it was. --data DIR: the site's data (runs).
 //
-// It answers nothing over HTTP: the page reads the archive's files as they are (timetables/ beside it).
+// Over HTTP it answers only its keeper (#1210): GET timetable.php?key=<the contents of timetables/.key> runs an update,
+// a dry run unless &run=1 (&today=YYYY-MM-DD for the window), and prints what the command line would; the feed from
+// timetables/.url where the keeper put another address there (a test's local server). Without the key
+// file (the maintainer puts it there; dot files are denied to the web) or with another key: 404, as before. The page
+// reads the archive's files as they are (timetables/ beside it).
 //   index.json              every version kept: its days, each day's signature (its trips and their stop times),
 //                           whether its cut and its order are kept
 //   <start>-<end>-<crc>.zip the trams' cut of a feed: src/tramFeed.js's rule and text, so the name is the one the page
@@ -29,11 +35,8 @@ const FILES = ['feed_info.txt', 'agency.txt', 'routes.txt', 'trips.txt', 'stop_t
   'calendar_dates.txt', 'shapes.txt'];  // (the cut zip's order, as tools/tram_feed.py and src/tramFeed.js write it)
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
-if (PHP_SAPI !== 'cli') {
-  http_response_code(404);
-  exit;
-}
 date_default_timezone_set('Europe/Prague');
+if (!defined('STDERR')) define('STDERR', fopen('php://output', 'w'));  // (over HTTP: errors go to the page)
 
 function fail($what) {
   fwrite(STDERR, "timetable.php: $what\n");
@@ -478,14 +481,44 @@ function download($dir, $url, $source) {
   return ["$dir/.incoming.zip", $src];
 }
 
+// a dry run's copy of the archive (its own folder inside it, a dot one: hidden from the web)
+function dry_copy($dir) {
+  $work = "$dir/.dry-" . getmypid();
+  if (!is_dir($work) && !mkdir($work, 0755, true)) fail("cannot make $work");
+  foreach (is_dir($dir) ? scandir($dir) : [] as $f) {
+    if ($f[0] === '.' || !is_file("$dir/$f")) continue;
+    if (!copy("$dir/$f", "$work/$f")) fail("cannot copy $f");
+  }
+  return $work;
+}
+
+// what a dry run would have done: the files it would add and remove; then its copy goes
+function dry_report($dir, $work) {
+  $list = fn($d) => array_values(array_filter(is_dir($d) ? scandir($d) : [], fn($f) => $f[0] !== '.' && is_file("$d/$f")));
+  $before = $list($dir);
+  $after = $list($work);
+  foreach (array_diff($after, $before) as $f) echo "would add    $f (" . filesize("$work/$f") . " bytes)\n";
+  foreach (array_diff($before, $after) as $f) echo "would remove $f\n";
+  foreach (array_intersect($after, $before) as $f) if (md5_file("$work/$f") !== md5_file("$dir/$f")) echo "would change $f\n";
+  foreach ($list($work) as $f) unlink("$work/$f");
+  foreach (scandir($work) as $f) if ($f !== '.' && $f !== '..') @unlink("$work/$f");
+  rmdir($work);
+  echo "dry run: the archive is as it was\n";
+}
+
 function main($argv) {
+  $t0 = microtime(true);
   $args = [];
   $opts = ['dir' => __DIR__ . '/timetables', 'url' => URL_DEFAULT, 'today' => date('Y-m-d'), 'data' => __DIR__ . '/data'];
   for ($i = 1; $i < count($argv); $i++) {
-    if (strncmp($argv[$i], '--', 2) === 0) $opts[substr($argv[$i], 2)] = $argv[++$i] ?? fail("{$argv[$i]} needs a value");
+    if ($argv[$i] === '--dry-run') $opts['dry-run'] = true;
+    elseif (strncmp($argv[$i], '--', 2) === 0) $opts[substr($argv[$i], 2)] = $argv[++$i] ?? fail("{$argv[$i]} needs a value");
     else $args[] = $argv[$i];
   }
   $cmd = $args[0] ?? '';
+  $dry = !empty($opts['dry-run']);
+  $real = $opts['dir'];
+  if ($dry && ($cmd === 'add' || $cmd === 'update')) $opts['dir'] = dry_copy($real);
   if ($cmd === 'cut' && count($args) === 3) {
     $cut = tram_cut($args[1]);
     zip_write($cut['files'], $args[2]);
@@ -494,7 +527,7 @@ function main($argv) {
     add_and_prune($opts['dir'], $args[1], $opts['today'], [], null, $opts['data']);
   } elseif ($cmd === 'update' && count($args) === 1) {
     $index = read_index($opts['dir']);
-    $got = download($opts['dir'], $opts['url'], $index['source'] ?? []);
+    $got = download($opts['dir'], $opts['url'], $dry ? [] : ($index['source'] ?? []));  // (a dry run takes it anyway)
     if ($got === null) { echo "unchanged (304)\n"; return; }
     [$zip, $src] = $got;
     if ($zip === null) {
@@ -503,13 +536,45 @@ function main($argv) {
       echo "unchanged (the same zip)\n";
       return;
     }
+    printf("downloaded %.1f MB in %.1f s\n", $src['bytes'] / 1e6, microtime(true) - $t0);
     add_and_prune($opts['dir'], $zip, $opts['today'], ['released' => $src['lastModified']], $src, $opts['data']);
     @unlink($zip);
   } else {
-    fwrite(STDERR, "usage: php timetable.php update|add FEED.zip|cut FEED.zip OUT.zip [--dir DIR] [--url URL] [--today YYYY-MM-DD] [--data DIR]\n");
+    fwrite(STDERR, "usage: php timetable.php update|add FEED.zip|cut FEED.zip OUT.zip [--dir DIR] [--url URL] [--today YYYY-MM-DD] [--data DIR] [--dry-run]\n");
     exit(2);
   }
+  if ($cmd === 'add' || $cmd === 'update') printf("done in %.1f s, peak memory %.0f MB (PHP's memory_limit %s)\n", microtime(true) - $t0,
+    max(memory_get_peak_usage(true), $GLOBALS['ttp_peak'] ?? 0) / 1e6, ini_get('memory_limit'));
+  if ($dry && ($cmd === 'add' || $cmd === 'update')) dry_report($real, $opts['dir']);
 }
 
-// (run as a script; tools/timetable_pack.php loads this file for its zip and CSV reading and runs nothing)
-if (isset($argv[0]) && realpath($argv[0]) === realpath(__FILE__)) main($argv);
+// over HTTP: only with the key in timetables/.key (see the top), a dry run unless &run=1
+function web_main() {
+  $dir = __DIR__ . '/timetables';
+  $key = is_file("$dir/.key") ? trim((string)file_get_contents("$dir/.key")) : '';
+  if ($key === '' || !hash_equals($key, (string)($_GET['key'] ?? ''))) {
+    http_response_code(404);
+    exit;
+  }
+  header('Content-Type: text/plain; charset=utf-8');
+  header('Cache-Control: no-store');
+  header('X-Accel-Buffering: no');
+  @set_time_limit(0);
+  ignore_user_abort(true);
+  while (ob_get_level()) ob_end_flush();
+  ob_implicit_flush(true);
+  $argv = ['timetable.php', 'update'];
+  if (empty($_GET['run'])) $argv[] = '--dry-run';
+  $url = is_file("$dir/.url") ? trim((string)file_get_contents("$dir/.url")) : '';  // (the keeper's other source: a test's)
+  if ($url !== '') array_push($argv, '--url', $url);
+  if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['today'] ?? ''))) array_push($argv, '--today', $_GET['today']);
+  echo 'timetable.php ' . implode(' ', array_slice($argv, 1)) . ' (PHP ' . PHP_VERSION . ")\n";
+  main($argv);
+}
+
+// (run as a script, or asked for over HTTP; tools/timetable_pack.php loads this file for its zip and CSV reading)
+if (PHP_SAPI === 'cli') {
+  if (isset($argv[0]) && realpath($argv[0]) === realpath(__FILE__)) main($argv);
+} elseif (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
+  web_main();
+}
