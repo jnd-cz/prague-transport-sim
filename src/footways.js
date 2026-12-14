@@ -44,6 +44,7 @@ export class Footways {
     this.index = new Map();   // "i,j" -> [[walk, s]] by order
     this.doorIdx = new Map(); // "i,j" (50 m) -> doors
     this.groups = new Map();  // a walkers' group id -> [crossing] (the traffic binds them to their controllers)
+    this.crossAt = new Map(); // a crossing's place "x,y" (cm) -> the crossings held there
     this.version = 0;         // (one more at every tile set: the traffic's counts read it)
     this.counts = { tiles: 0, walks: 0, links: 0, doors: 0, crossings: 0, crossWalks: 0, plat: 0, under: 0, sides: 0 };
   }
@@ -80,8 +81,9 @@ export class Footways {
       doors.push(door);
       const k = `${Math.floor(door.x / 50)},${Math.floor(door.y / 50)}`;
       if (!this.doorIdx.has(k)) this.doorIdx.set(k, []);
-      // (a metro entrance stands for many doors, as on the line's network: src/traffic.js METRO_DOORS)
-      for (let m = metro ? 8 : 1; m > 0; m--) this.doorIdx.get(k).push(door);
+      // (a metro entrance stands for many doors, as on the line's network: src/traffic.js METRO_DOORS; a cell's doors in
+      // one order whichever of two tiles came first)
+      for (let m = metro ? 8 : 1; m > 0; m--) insert(this.doorIdx.get(k), door, (u, v) => order(u.walk, v.walk) || u.s - v.s);
     }
     for (const w of walks) w.doors.sort((a, b) => a.s - b.s);
     // the crossings: on the walks ending at the crossing's place
@@ -94,8 +96,11 @@ export class Footways {
       // and the edge's room, KERB_LANE and KERB_EDGE; two lanes where the layer names none)
       rec.kerb = (Math.max(2, rec.lanes.length) * KERB_LANE) / 2 + KERB_EDGE;
       rec.trk = rec.kind !== 'road';
-      // (its place in cm, the walks' ends in mm: the ends within NODE of it)
-      for (const [w] of this._endsNear(rec.x, rec.y)) { if (!w.cross || rec.trk) w.cross = rec; this.counts.crossWalks++; }
+      const k = `${x},${y}`;
+      if (!this.crossAt.has(k)) this.crossAt.set(k, []);
+      this.crossAt.get(k).push(rec);
+      // (its place in cm, the walks' ends in mm: the ends within NODE of it, a tile's or its neighbour's)
+      for (const [w] of this._endsNear(rec.x, rec.y)) { this._crossOf(w); this.counts.crossWalks++; }
       for (const g of rec.groups) { if (!this.groups.has(g)) this.groups.set(g, []); this.groups.get(g).push(rec); }
       crossings.push(rec);
     }
@@ -114,6 +119,20 @@ export class Footways {
 
   // the walks of a cell's index ([walk, s]), for the traffic's spawning and counts
   cellAt(i, j) { return this.index.get(`${i},${j}`); }
+
+  // A walk's crossing: of those held at either of its ends (within NODE), one over the tracks first, then the lowest id,
+  // whichever tile brought it first (null: none)
+  _crossOf(w) {
+    let best = null;
+    for (const p of [w.path.p[0], w.path.p[w.path.p.length - 1]]) {
+      const X = Math.round(p[0] * 100), Y = Math.round(p[1] * 100);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const rec of this.crossAt.get(`${X + i},${Y + j}`) || []) {
+        if (Math.abs(rec.x - p[0]) > NODE || Math.abs(rec.y - p[1]) > NODE) continue;
+        if (!best || (rec.trk && !best.trk) || (rec.trk === best.trk && rec.id < best.id)) best = rec;
+      }
+    }
+    w.cross = best;
+  }
 
   // the walks' ends within NODE of (x, y): [[walk, 0 | 1]]
   _endsNear(x, y) {
@@ -141,6 +160,7 @@ export class Footways {
       if (!this.ends.has(k)) this.ends.set(k, []);
       this.ends.get(k).push([w, end]);
     }
+    this._crossOf(w); // (a crossing a neighbour tile brought, at its end)
     // along one edge across a tile's edge: the runs overlap by a segment
     const same = this.byEdge.get(w.edge) || [];
     for (const o of same) {
@@ -187,9 +207,14 @@ export class Footways {
       const k = `${Math.floor(d.x / 50)},${Math.floor(d.y / 50)}`, list = (this.doorIdx.get(k) || []).filter((o) => o !== d);
       if (list.length) this.doorIdx.set(k, list); else this.doorIdx.delete(k);
     }
-    for (const X of T.crossings) for (const g of X.groups) {
-      const list = (this.groups.get(g) || []).filter((o) => o !== X);
-      if (list.length) this.groups.set(g, list); else this.groups.delete(g);
+    for (const X of T.crossings) {
+      for (const g of X.groups) {
+        const list = (this.groups.get(g) || []).filter((o) => o !== X);
+        if (list.length) this.groups.set(g, list); else this.groups.delete(g);
+      }
+      const k = `${Math.round(X.x * 100)},${Math.round(X.y * 100)}`, list = (this.crossAt.get(k) || []).filter((o) => o !== X);
+      if (list.length) this.crossAt.set(k, list); else this.crossAt.delete(k);
+      for (const [w] of this._endsNear(X.x, X.y)) if (w.cross === X) this._crossOf(w); // (a neighbour's walk keeps another, if any)
     }
   }
 

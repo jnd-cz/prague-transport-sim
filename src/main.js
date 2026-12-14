@@ -600,6 +600,13 @@ async function start(extra = {}, o = menuOpts()) {
   const at = route.at(tram.s);
   await groundTiles.settle(windowPoints([at.x, at.y], route, tram.s), groundTiles.reach(scene.fog.far),
     (done, total) => load.wait(t('load.ground'), done / total), scene.fog.far);
+  // (and the tiles' objects round the tram as far as the fog: their network layer is what the walkers walk, #1192. A
+  // run's first steps put them in on what had come by then, so that a seed's run walked them otherwise each time)
+  while (objects) {
+    objects.tick(performance.now(), [at.x, at.y], scene.fog.far);
+    if (objects.settled) break;
+    await new Promise((ok) => setTimeout(ok, 50));
+  }
   load.wait(null);
   $('menu').classList.add('hidden');
   touch.sync();
