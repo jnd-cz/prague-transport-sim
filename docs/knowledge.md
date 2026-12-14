@@ -4057,9 +4057,11 @@ Review these when realism matters; most move into the build in M2.
   both games draw them from it (`src/platforms.js` `buildStopFurniture`); the city's page stood signs at its own
   route's stops only, the line game worked the opposite direction's out of its line file at each start.
   `game.platforms` are the stops the route and the back route pass (`src/platformRules.js` `platformsOf`). On the
-  five lines all 174 stops keep their kerb, band and walk lanes; of the oncoming trams' 177 stop points 30 move
-  1.3-13.3 m on, to 1 m before the stop's own sign where it stands past OSM's platform end (the record's `p1`), and
-  the unnamed platforms that are no stop (one on lines 9, 22, 23) are passed. **A sign stands on the tiles' ground**
+  five lines all 174 stops keep their kerb, band and walk lanes; of the oncoming trams' 177 stop points 36 move
+  1.1-13.3 m, most of them on to 1 m before the stop's own sign where it stands past OSM's platform end (the
+  record's `p1`); Lazarská's two pieces of one platform are one stop point (lines 9, 23), Královka has one for line
+  23's trams back, and the unnamed platforms that are no stop (one on lines 9, 22, 23) are passed. A stop with no
+  platform's ends is 30 m back from 1 m past its sign for them (Staroměstská's sign on the bridge). **A sign stands on the tiles' ground**
   where the survey draws the platform or the stop is Vienna-type: 801 of the 824 things, the ground a median 7 cm
   under 0.18 m over the rail (the middle 90 %: -0.20 to +0.07 m), which is where the page stood them all; 16 on a
   strip's top; 7 where the ground lies over 1 m off (a deck under or over the stop: Lihovar, Hlubočepy,

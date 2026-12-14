@@ -9,19 +9,25 @@ import { rng } from './random.js';
 export const CROWD_MAX = 55;
 // m right of the track: the band at a stop with no record of the city's (tools/stop_platform.py BARE)
 const BARE = [1.5, 3.9];
+// m: the stretch a stop with no platform's ends takes along its track (two T3 cars)
+const NO_ENDS = 30;
 
 // The platforms of both directions: game.platforms ({ rt, back, s0, s1, side, inner, outer, name, id, kerb, surveyed }:
 // src/traffic.js reads where the oncoming trams stop, tools/lint.js the lanes through them). Each stop the route or the
-// back route passes its own way, by its platform's ends along it (a stop whose platform ends past the route's own
-// end is left out); always on the right, the doors' side. kerb: a Vienna-type stop's kerb, m right of the track.
+// back route passes its own way, by its platform's ends along it; always on the right, the doors' side. A stop with no
+// platform's ends (a sign on a sidewalk with no platform: Staroměstská on Mánesův most; ends past the route's own end:
+// Sídliště Modřany for line 17's trams back) is NO_ENDS m back from 1 m past its stop point, so that a tram's front
+// stops at the sign (src/traffic.js: 1 m before the end); not one the route begins at. kerb: a Vienna-type stop's kerb, m right of the track.
 export function platformsOf({ data, route, backRoute }) {
   const P = data.cityPlatforms, out = [];
   if (!P) return out; // (?lists=line: the line's own lists, no platforms)
   for (const [list, rt] of [[P.route, route], [P.back, backRoute]]) {
     if (!rt) continue;
     for (const c of list) {
-      if (c.pass || c.p0 == null || c.p1 == null) continue;
-      out.push({ rt, back: rt !== route, s0: Math.min(c.p0, c.p1), s1: Math.max(c.p0, c.p1), side: -1, inner: c.inner ?? BARE[0], outer: c.outer ?? BARE[1],
+      const ends = c.p0 != null && c.p1 != null, at = c.sign ?? c.s;
+      // (a later pass of a stop met before; one the route begins at, its platform behind the route's first metre)
+      if (c.pass || (!ends && at < NO_ENDS)) continue;
+      out.push({ rt, back: rt !== route, s0: ends ? Math.min(c.p0, c.p1) : Math.max(0, at + 1 - NO_ENDS), s1: ends ? Math.max(c.p0, c.p1) : at + 1, side: -1, inner: c.inner ?? BARE[0], outer: c.outer ?? BARE[1],
         name: c.name, id: c.id, kerb: c.vienna ?? null, surveyed: !!c.surveyed });
     }
   }
