@@ -3783,8 +3783,9 @@ Review these when realism matters; most move into the build in M2.
   - *Where the layer has no word yet*: a run's first point's metres along its edge (its stations' places) are its first
     station's and half a station, so a sidewalk's offset can be read up to 1.5 m off along the street; a run with no
     station's height is walked unseen (`under`: a bridge or a tunnel, the layer does not say which); a platform's walk
-    is one whose access lies at 0 cm. A sidewalk tagged on the street (`on` 1, 3) with no survey sides is walked on the
-    street's line: the layer does not write `on` (246 km of the 6,319 km walked; asked on #1192).
+    is one whose access lies at 0 cm. A sidewalk on a street's line (`on` 1, 3) with no survey sides was walked on the
+    street's line while the layer wrote no `on` (248 km of the 6,319 km walked); the layer gives it `on` and a stand-in
+    place since #1303 (see *A street's sidewalk the survey gives no place*), which a walk reads where it has them.
 - **Signals**: from OSM `traffic_signals` clusters near the route; never past the crossing they were
   made for (except along platforms, where the platform-head rules decide); two at one stop line are one.
   GO held for a tram in its dilemma zone (15 + v²/1.6 m). Distant signals where R < 110 m within 140 m.

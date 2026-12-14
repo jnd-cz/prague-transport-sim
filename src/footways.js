@@ -16,6 +16,9 @@
 // A walk's place across: `offAt(s, side)` m right of its line. A street's sidewalk (the layer's `sides`, cm left and
 // right of the street's line per station, every `step` m from the edge's `a`): on the walker's side (its `side`'s
 // sign), the other where that side has none; a footway of its own, the walker's `side` (±0.6 m) as before.
+// A walk's `on` is its footway edge's (the layer's, #1189; null in a layer written before it): 0 a way of its own, 1 a
+// sidewalk tagged on the street, 2 the street's carriageway, 3 the survey's sidewalk along it; `street` on 1 or 3 (a
+// sidewalk on the street's line: its sides the survey's or the layer's stand-in, its `stand`).
 // What a walk carries for the rules (src/traffic.js): `cross` where its end is a crossing's place (the layer's
 // crossings: kind road / tram / level, control, the walkers' groups and button, the lanes it crosses and its `kerb`: how
 // far from its place a walker steps into the street); `plat` on a platform's outline (the
@@ -64,7 +67,7 @@ export class Footways {
       // the edge's `a`: the layer gives the station at or before it)
       const at0 = r.p0 === 0 ? 0 : r.k0 * step + step / 2;
       const w = { path, edge: r.edge, p0: r.p0, k0: r.k0, at0, tile: tileKey, off: 0, links: [[], []], doors: [], hf: null,
-        sides: r.sides, gone: false };
+        sides: r.sides, gone: false, on: r.on ?? null, street: r.on === 1 || r.on === 3 };
       if (r.sides) w.offAt = (s, side) => this._sideOff(w, s, side);
       if (r.z.length && r.z.every((z) => z !== z)) { w.under = true; this.counts.under++; }
       walks.push(w);

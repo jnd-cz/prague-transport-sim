@@ -2830,8 +2830,8 @@ export class Traffic {
         // (#1192) at the kerb of a signalled crossing of the tiles' footways, its step ahead the first into the street (the
         // crossing's `kerb` from its place): for its group's green, a car coming, as below. By the crossing's place, not
         // the lanes: the city's lanes end at a junction's mouth, where most signalled crossings are, and no walker waited
-        // there. (Not on a street's sidewalk passing the crossing's place, offAt: it crosses nothing there.)
-        else if (this.foot && (X = w.walk.cross) && X.groups.length && !X.trk && !w.walk.offAt
+        // there. (Not on a street's sidewalk passing the crossing's place, `street` or with sides: it crosses nothing there.)
+        else if (this.foot && (X = w.walk.cross) && X.groups.length && !X.trk && !w.walk.street && !w.walk.offAt
           && Math.hypot(ahead.x - X.x, ahead.y - X.y) <= X.kerb && Math.hypot(here.x - X.x, here.y - X.y) > X.kerb - 0.05
           && this._kerbWait(w, ahead, here)) w.waitKerb = true;
         // (B9) at the kerb, about to step into a car lane: wait while a car is coming (it would reach the
