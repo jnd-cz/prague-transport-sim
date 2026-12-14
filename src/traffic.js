@@ -27,10 +27,25 @@ const TRAM_CIRCLE = 30;
 // sight here: past the 50 m within which no car is put in)
 const GIVE_UP = 200, GIVE_UP_FAR = 100;
 const OTHER_LINES = ['9', '15', '23', '2', '18', '13', '7', '4'];
-const MAX_CARS = 30, FADE = 1.2;
+const FADE = 1.2;
 // m round the route within which the line game reads the city's lanes (#1190): the 420 m the cars live in round our
 // tram's front, and room for their next lanes
 const CITY_REACH = 600;
+// How many (the maintainer, PR #1187; docs/decisions/2026-12-10-city-traffic.md §1): the menu's "Traffic" in three
+// levels, cars a lane-km within REACH of the focus and walkers a km of footway there, each up to its cap. The level
+// changes how many are put in, never a rule; the seeded checks run at High (src/main.js startRun).
+export const TRAFFIC_LEVELS = {
+  low: { cars: 2, carCap: 30, walkers: 10, walkerCap: 250 },
+  medium: { cars: 5, carCap: 100, walkers: 20, walkerCap: 500 },
+  high: { cars: 10, carCap: 200, walkers: 30, walkerCap: 800 },
+};
+export const levelOf = (name) => TRAFFIC_LEVELS[name] || TRAFFIC_LEVELS.medium;
+// m round the focus the cars and walkers live in and are counted by (the walkers' 260 m lifted to the cars', §1); s
+// between two counts of the lane-km and footway km there (_density)
+const REACH = 420, COUNT_EVERY = 2;
+// car slots past the cap: the cars fading out, which hold theirs a moment (alpha-6: 22 driving of 30 slots)
+const FADING = 8;
+// the walkers' slots a scene or a bench makes with no level (tools/bench/scenes.js): alpha-6's limit
 export const MAX_WALKERS = 90;
 const TRACK_CLEAR = 2.8; // pedestrians and cars keep this far from a track centre line
 // a walker at a crossing over the tracks waits for a tram whose front reaches it within TRAM_LOOK s, or stands within
@@ -394,6 +409,10 @@ export class Traffic {
     this.game = game;
     this.rand = rand;
     this.back = game.backRoute;
+    // the menu's "Traffic" (TRAFFIC_LEVELS); a scene's game has none: Medium
+    this.level = levelOf(game.opts?.traffic);
+    this.carCap = this.level.carCap;
+    this.walkerCap = this.level.walkerCap;
 
     // distance to the nearest tram track centre (ours or the opposite direction)
     this.trackDist = (x, y) => {
@@ -1106,11 +1125,40 @@ export class Traffic {
     }
   }
 
+  // How many cars and walkers the level puts round (cx, cy): its density times the lane-km and the footway km within
+  // REACH (the index's entries, one each 20 m of a road or walk: a road's times its lanes), each up to its cap. Counted
+  // again every COUNT_EVERY s of the game's clock, and wherever the focus has moved 50 m since (a scene's teleport).
+  // this.counted: the last count { laneKm, walkKm, cars, walkers } (window.traffic; the checks read it).
+  _density(cx, cy) {
+    const k = this.counted, now = this.game.clock ?? 0;
+    if (k && now - k.at < COUNT_EVERY && Math.abs(cx - k.x) + Math.abs(cy - k.y) < 50) return k;
+    let lanes = 0, walks = 0;
+    const c = this.cell, r2 = REACH * REACH, n = Math.ceil(REACH / c);
+    const i0 = Math.floor(cx / c), j0 = Math.floor(cy / c);
+    for (let i = i0 - n; i <= i0 + n; i++) {
+      for (let j = j0 - n; j <= j0 + n; j++) {
+        const arr = this.index.get(`${i},${j}`);
+        if (!arr) continue;
+        for (const [kind, at, s] of arr) {
+          const P = kind === 'r' ? this.roads[at].path : this.walks[at]?.path;
+          if (!P) continue;
+          const p = P.at(s, PB);
+          if ((p.x - cx) ** 2 + (p.y - cy) ** 2 > r2) continue;
+          if (kind === 'r') lanes += this.roads[at].lanes?.length || 0; else walks++;
+        }
+      }
+    }
+    const L = this.level, laneKm = (lanes * 20) / 1000, walkKm = (walks * 20) / 1000;
+    this.counted = { at: now, x: cx, y: cy, laneKm, walkKm,
+      cars: Math.min(L.carCap, Math.round(L.cars * laneKm)), walkers: Math.min(L.walkerCap, Math.round(L.walkers * walkKm)) };
+    return this.counted;
+  }
+
   // a car slot (reused once its car has faded out); its model, one of ten looks, drawn from the run's stream when the
   // slot is made, as when the slot was the car's mesh (the seeded runs stay as they were)
   _carSlot() {
     let c = this.cars.find((x) => !x.active && x.alpha <= 0);
-    if (!c && this.cars.length < MAX_CARS) {
+    if (!c && this.cars.length < this.carCap + FADING) {
       c = { model: Math.floor(this.rand() * 10), active: false, alpha: 0 };
       this.cars.push(c);
     }
@@ -1156,7 +1204,11 @@ export class Traffic {
   // crosses its track, and roll on while fading out where the data ends.
   _updateRoadCars(dt, cx, cy) {
     const cars = this.cars.filter((c) => c.kind === 'road' && (c.active || c.alpha > 0));
-    if (cars.filter((c) => c.active).length < 22 && this.rand() < dt * 4) {
+    // (as many as the lane-km round the focus hold at the level's density, up to its cap; the more are missing, the more
+    // often one is tried: High's 200 came in within a minute, not four. One draw a step, whether or not one is missing:
+    // the stream's other draws stay where they were, as the scenes' AI trams' dwells)
+    const want = this._density(cx, cy).cars, short = want - cars.filter((c) => c.active).length, roll = this.rand();
+    if (short > 0 && roll < dt * 4 * Math.max(1, short / 20)) {
       const near = this._ringIndex(cx, cy, 'r', 60, 360);
       if (near) {
         const [, k, s0] = near;
@@ -1523,7 +1575,7 @@ export class Traffic {
         continue;
       }
       const p = this.carPoint(c, PA);
-      if (Math.hypot(p.x - cx, p.y - cy) > 420) c.active = false;
+      if (Math.hypot(p.x - cx, p.y - cy) > REACH) c.active = false;
       // (its heading turned as it moves across its strip, #1191: the way it goes, not its lane's)
       let hx = p.hx, hy = p.hy;
       if (c.dv && c.vNow > 0.1) { const ax = hx * c.vNow + hy * c.dv, ay = hy * c.vNow - hx * c.dv, l = Math.hypot(ax, ay); hx = ax / l; hy = ay / l; }
@@ -2594,14 +2646,16 @@ export class Traffic {
   // (turned back twice within a few metres, or held in one place) leaves, fading where it stands.
   // Each walker's place for the drawing (src/trafficView.js): x, y, its heading hx, hy and the height z under it.
   _updateWalkers(dt, cx, cy) {
-    if (!this.slots) this.slots = new Array(MAX_WALKERS).fill(null);
-    const free = this.slots.indexOf(null);
-    if (free >= 0 && this.rand() < dt * 8) {
+    if (!this.slots) this.slots = new Array(this.walkerCap).fill(null);
+    // (as many as the footway km round the focus hold at the level's density, up to its cap: tried the more often the
+    // more are missing, as the cars, _density)
+    const free = this.slots.indexOf(null), short = this._density(cx, cy).walkers - this.slots.reduce((n, w) => n + (w && !w.leave ? 1 : 0), 0);
+    if (free >= 0 && this.rand() < dt * 8 * Math.max(1, short / 50) && short > 0) {
       const v = 1.1 + this.rand() * 0.5, side = (this.rand() - 0.5) * 1.2, goal = 80 + this.rand() * 400;
-      const door = this.rand() < 0.75 ? this._ringDoor(cx, cy, 30, 220) : null;
+      const door = this.rand() < 0.75 ? this._ringDoor(cx, cy, 30, REACH - 40) : null;
       if (door) this.slots[free] = { walk: door.walk, s: door.s, dir: this.rand() < 0.5 ? 1 : -1, v, side, alpha: 1, goal, walked: 0, door: { x: door.ix, y: door.iy, t: 0, out: true } };
       else {
-        const near = this._ringIndex(cx, cy, 'w', 30, 220);
+        const near = this._ringIndex(cx, cy, 'w', 30, REACH - 40);
         if (near) {
           const [, k, s0] = near, s = s0 + this.rand() * 20, dir = this.rand() < 0.5 ? 1 : -1, q = this.walks[k].path.at(s);
           // (not by the tracks, where it would only turn back: three appeared on a crossing between the two tracks
@@ -2610,7 +2664,7 @@ export class Traffic {
         }
       }
     }
-    for (let i = 0; i < MAX_WALKERS; i++) {
+    for (let i = 0; i < this.slots.length; i++) {
       const w = this.slots[i];
       if (!w) continue;
       w.why = null; w.waitFor = null; // (what it waits for: only at the kerb, _kerbWait)
@@ -2734,7 +2788,7 @@ export class Traffic {
         x = pp.x; y = pp.y; hx = pp.p.hx * w.dir; hy = pp.p.hy * w.dir;
       }
       w.x = x; w.y = y; w.hx = hx; w.hy = hy;
-      const going = w.leave || Math.hypot(x - cx, y - cy) > 260; // (far off, or leaving)
+      const going = w.leave || Math.hypot(x - cx, y - cy) > REACH; // (far off, or leaving)
       // (in an underpass it sinks out of sight as down the steps, and comes up at the other end, #683)
       w.alpha = Math.max(0, Math.min(1, w.alpha + (going || w.walk?.under ? -dt : dt) / FADE));
       if (going && w.alpha <= 0) { this.slots[i] = null; continue; }
