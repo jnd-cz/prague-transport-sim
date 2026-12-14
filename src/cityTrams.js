@@ -68,6 +68,7 @@ import { PASS_NEAR } from './placementAlong.js';
 import { REQUEST } from './freeRide.js';
 import { EXCHANGE } from './cityJunctions.js';
 import { indicating, junctionTurns } from './indicators.js';
+import { signalsAt } from './lamps.js';
 
 export const NEAR = 800;  // m round the player the trams drive on the graph and are drawn
 const LEAVE = 900;        // m at which a near one goes back to the timetable alone
@@ -826,13 +827,17 @@ export class CityTrams {
         }
       }
       if (!(d.kind === 'simple' || (d.rigged && d.level !== 'light'))) continue;
-      const L = this.looks(n), st = this._st;
-      st.braking = L.braking; st.indicate = L.indicate; st.clock = (this.t ?? 0) + 0.17 * ((v.run | 0) % 4);
-      if (d.rigged) {
-        st.doors = n.doorU ?? 0;
-        st.collector = n.collector ?? undefined;
-        if (st.doors !== n.posedDoors || st.collector !== n.posedColl) { n.posedDoors = st.doors; n.posedColl = st.collector; d.moved = true; }
-      }
+      // (posed only when what it shows changes: most stand with their lamps as they were; the indicators' blink as
+      // src/models.js poseT3 has it, without its object a call)
+      const L = this.looks(n), sig = signalsAt(L.indicate, (this.t ?? 0) + 0.17 * ((v.run | 0) % 4));
+      const doors = d.rigged ? n.doorU ?? 0 : 0, coll = d.rigged ? n.collector ?? null : null;
+      const key = (L.braking ? 1 : 0) + (sig.left ? 2 : 0) + (sig.right ? 4 : 0);
+      if (key === n.lookKey && doors === n.posedDoors && coll === n.posedColl) continue;
+      if (doors !== n.posedDoors || coll !== n.posedColl) d.moved = true; // (the doors' and collector's nodes move)
+      n.lookKey = key; n.posedDoors = doors; n.posedColl = coll;
+      const st = this._st;
+      st.braking = L.braking; st.signals = sig;
+      if (d.rigged) { st.doors = doors; st.collector = coll ?? undefined; }
       poseT3(M, st);
     }
   }
