@@ -1296,21 +1296,39 @@ def reach(M):
     return lo, hi, on, start, end
 
 
-def turn_counts():
+def lane_facts():
+    """{OSM way: tags}: a way's lanes by the maintainer's word where OSM's tags say otherwise (data/truth.json
+    `roadLanes`), in OSM's own keys (`turn:lanes:forward`, `turn:lanes:backward`: each lane named, from the driver's
+    left), read over the way's tags by `turn_counts` here and by tools/city_lanes.py `turn_tags`."""
+    try:
+        facts = (load("truth.json").get("roadLanes") or {}).get("facts", [])
+    except OSError:
+        return {}
+    return {int(f["way"]): dict(f["tags"]) for f in facts}
+
+
+def turn_counts(facts=None):
     """{way: {1 | -1: n}}: the lanes OSM's `turn:lanes` lists for a direction of a way (forward: `turn:lanes:forward`,
     or a one-way street's `turn:lanes`). The tag names each lane, so where it lists more than `lanes` counts, the
-    count is wrong (`more_lanes`)."""
+    count is wrong (`more_lanes`). facts: `lane_facts`, over the way's tags (a way OSM gives no such tag too)."""
     import osm_local
+    facts = lane_facts() if facts is None else facts
     out = {}
-    for w in osm_local.ways(lambda t: "highway" in t and any(k.startswith("turn:lanes") for k in t)):
-        t, rec = w["tags"], {}
+
+    def read(way, t):
+        rec = {}
         fwd = t.get("turn:lanes:forward") or (t.get("turn:lanes") if t.get("oneway") in ("yes", "true", "1") else None)
         if fwd:
             rec[1] = len(fwd.split("|"))
         if t.get("turn:lanes:backward"):
             rec[-1] = len(t["turn:lanes:backward"].split("|"))
         if rec:
-            out[w["id"]] = rec
+            out[way] = rec
+    for w in osm_local.ways(lambda t: "highway" in t and any(k.startswith("turn:lanes") for k in t)):
+        read(w["id"], {**w["tags"], **facts.get(w["id"], {})})
+    for way, t in facts.items():
+        if way not in out:
+            read(way, t)
     return out
 
 
