@@ -39,7 +39,8 @@
 // - **The times between stops:** the feed's departures (`calls`), whole minutes, a run of stops sharing one spread by
 //   their metres; the tram stands DWELL s before each where the time leaves it, accelerating and braking at ACC up to
 //   VMAX between. Where the feed's time is shorter than that, the tram runs late until the next slack gives it back,
-//   and a late arrival delays the turn and the next trip. Non-service moves drive at SLOW.
+//   and a late arrival delays the turn and the next trip. The depot runs drive at the track's limits (#1247), the loops
+//   and the moves on a terminus's tracks at SLOW.
 import { endKey } from './trackGraph.js';
 import { GraphRoute } from './graphRoute.js';
 import { callsOn } from './cityRun.js';
@@ -431,8 +432,8 @@ export class Fleet {
     const r0 = v._recs[0], out = this._way(`${v.depot}>${r0.shape}`, { yard: v.depot }, head(r0));
     if (!out) return this._fail(v, `no way out of depot ${v.depot} to ${r0.shape}'s start`);
     v._moves = [];
-    let t = v.trips[0].dep - slowTime(out.reduce((x, R) => x + R.length, 0)) - DWELL;
-    for (const R of out) { v._moves.push({ kind: 'out', segs: [R], t0: t, t1: t + slowTime(R.length) }); t += slowTime(R.length); }
+    let t = v.trips[0].dep - out.reduce((x, R) => x + this._depotTime(R), 0) - DWELL;
+    for (const R of out) { const T = this._depotTime(R); v._moves.push({ kind: 'out', segs: [R], t0: t, t1: t + T }); t += T; }
     v._i = 0;
     v.late = 0;  // s: the latest it ends a trip past the timetable's arrival
     v.held = 0;  // s: how long it waited behind a tram leaving after it (a single track's order)
@@ -462,7 +463,7 @@ export class Fleet {
     const inn = this._way(`${r.shape}>${v.depotIn}`, tail(r), { yard: v.depotIn });
     if (!inn) return this._fail(v, `no way from ${r.shape}'s end into depot ${v.depotIn}`);
     let t = end + DWELL;
-    for (const R of inn) { v._moves.push({ kind: 'in', segs: [R], t0: t, t1: t + slowTime(R.length) }); t += slowTime(R.length); }
+    for (const R of inn) { const T = this._depotTime(R); v._moves.push({ kind: 'in', segs: [R], t0: t, t1: t + T }); t += T; }
     v.plan = v._moves;
     v._moves = null;
     return false;
@@ -498,6 +499,11 @@ export class Fleet {
     for (const R of turn) { const dt = T * R.length / d; v._moves.push({ kind: 'turn', segs: [R], t0: tt, t1: tt + dt }); tt += dt; }
     return tt;
   }
+
+  // A depot run's way R (out of the yard to the first trip, or into it): driven at the track's limits from a stand to a
+  // stand (data/city.limits.json, the yard's tracks with their own), as the trips' stretches are; at SLOW without the
+  // limits. Before, every depot run went at SLOW (20 km/h) the whole way, up to 20 km out of Vokovice, #1247
+  _depotTime(R) { return this._run(R, 0, R.length)?.total ?? slowTime(R.length); }
 
   // at SLOW where `room` s leave the time, else as fast as they do up to FAST
   _driveTime(d, room) { return slowTime(d) <= room ? slowTime(d) : Math.max(room, d / FAST + FAST / ACC); }
@@ -844,8 +850,8 @@ export class Fleet {
       return { move: m, R, s, standing: true };
     }
     if (m.kind !== 'trip') {
-      const T = m.t1 - m.t0;
-      return { move: m, R, s: along(R.length, T, t - m.t0), standing: t >= m.t1 };
+      const T = m.t1 - m.t0, run = m.kind === 'out' || m.kind === 'in' ? this._run(R, 0, R.length) : null; // (a depot run at the limits: _depotTime)
+      return { move: m, R, s: run ? run.pos(t - m.t0) : along(R.length, T, t - m.t0), standing: t >= m.t1 };
     }
     const K = m.knots;
     if (t <= K[0][1]) return { move: m, R, s: K[0][0], standing: true, until: K[0][1] };
