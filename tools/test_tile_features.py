@@ -26,6 +26,69 @@ def ground(xs, ys):
     return np.where(np.asarray(xs) > 515, np.nan, z)
 
 
+def poles(*recs, kind="catenary_pole"):
+    """A group of supports: (x, y, edge, span, side, lat[, also])."""
+    return {"kind": kind, "source": "rule:placement", "mount": "ground", "id": [f"{kind}{i}" for i in range(len(recs))],
+            "xy": [v for r in recs for v in r[:2]], "edge": [r[2] for r in recs], "span": [r[3] for r in recs],
+            "side": [r[4] for r in recs], "lat": [r[5] for r in recs], "also": [r[6] if len(r) > 6 else None for r in recs]}
+
+
+class Hangs(unittest.TestCase):
+    # (track 7 along x at a rail of 200 m, track 8 beside it at 200.05; the ground at 200 m, a slope's 210 where asked)
+    rail = staticmethod(lambda e, m: {7: 200.0, 8: 200.05}.get(e))
+
+    def hz(self, groups, zs=None, under=None):
+        zs = zs or [[200.0] * len(g["id"]) for g in groups]
+        got, n = tf.hangs(groups, zs, self.rail, under)
+        return got, n
+
+    def test_a_span_hangs_over_its_rail_and_a_pole_on_a_slope_holds_it_over_its_foot(self):
+        g = poles((6, 5, 7, 6, 1, 5), (6, -5, 7, 6, -1, 5))
+        got, n = self.hz([g])
+        self.assertEqual(got[0][0], [206.74, 206.74])
+        got, _ = self.hz([g], [[210.0, 200.0]])
+        self.assertEqual(got[0][0], [211.5, 206.74])          # (the slope's pole: 1.5 m over its foot; the other the span's)
+        # (a wall rosette and an air node hold the span at its height, whatever the ground under them)
+        got, _ = self.hz([poles((6, 5, 7, 6, 1, 5), kind="wall_rosette"), poles((6, -5, 7, 6, -1, 5), kind="catenary_node")], [[210.0], [210.0]])
+        self.assertEqual((got[0][0], got[1][0]), ([206.74], [206.74]))
+
+    def test_no_span_under_a_structure_off_the_track_or_from_a_lone_anchor_too_far_for_an_arm(self):
+        g = poles((6, 5, 7, 6, 1, 5), (6, -5, 7, 6, -1, 5), (30, 5, 7, 30, 1, 5), (30, -5, 7, 30, -1, 5))
+        got, n = self.hz([g], under=lambda e, m: 26 <= m <= 34)
+        self.assertEqual(got[0][0], [206.74, 206.74, None, None])
+        self.assertEqual(n["spans under a structure (the wire hangs from it)"], 1)
+        got, _ = self.hz([poles((6, 5, 9, 6, 1, 5))])                  # (a track with no height)
+        self.assertEqual(got[0][0], [None])
+        got, n = self.hz([poles((6, 9.5, 7, 6, 1, 9.5), (30, 8, 7, 30, 1, 8))])   # (lone anchors: an arm reaches 9 m)
+        self.assertEqual((got[0][0], n["lone anchors too far for an arm"]), ([None, 206.74], 1))
+
+    def test_one_span_over_two_tracks_hangs_at_the_higher_and_carried_spans_get_their_own(self):
+        g = poles((10, 5, 7, 10, 1, 5, [[8, 10, 1, 8]]), (10, -8, 7, 10, -1, 8, [[8, 10, -1, 5]]))
+        got, n = self.hz([g])
+        self.assertEqual(got[0][0], [206.79, 206.79])                  # (track 8's span is 5 cm higher: both at it)
+        self.assertEqual(got[0][1], [[[8, 10, 1, 8, 206.79]], [[8, 10, -1, 5, 206.79]]])
+        self.assertEqual(n["spans over several tracks at their highest"], 1)
+
+    def test_a_span_hangs_over_the_rail_as_the_tiles_draw_it(self):
+        # (an edge of two points 10 m apart along x; its heights every 2 m step 0.35 m down at 6 m: the drawn rail runs
+        # straight from 200 to 199.65 over the step, the samples hold it)
+        graph = {"edges": {"xy": [[0, 0, 10000, 0]]}}
+        heights = {"step": 2.0, "z": [[200000, 200000, 200000, 199650, 199650, 199650]]}
+        drawn, samples = tf.drawn_rails(heights, graph), tf.rails(heights)
+        self.assertAlmostEqual(drawn(0, 6.0), 199.79, places=2)
+        self.assertAlmostEqual(samples(0, 6.0), 199.65, places=2)
+        self.assertIsNone(drawn(5, 1.0))
+
+    def test_the_tiles_get_the_heights_as_columns(self):
+        features = {"version": 1, "groups": [poles((6, 5, 7, 6, 1, 5), (6, -5, 7, 6, -1, 5, [[8, 6, -1, 2]]))]}
+        out = tf.cut(features, ground, T, E0, N0, rail=self.rail)
+        north, south = out[(0, 0)][0], out[(0, -1)][0]
+        # (the pole south also carries track 8's span alone, 2 m off it, 5 cm higher: its own height, the pair's for
+        # the span over track 7, whichever tile each pole lies in)
+        self.assertEqual((north["hz"], north["also"]), ([206.74], [None]))
+        self.assertEqual((south["hz"], south["also"]), ([206.74], [[[8, 6, -1, 2, 206.79]]]))
+
+
 class Cut(unittest.TestCase):
     def test_a_groups_records_go_to_their_tiles_with_their_columns_and_the_ground_under_each(self):
         out = tf.cut(FEATURES, ground, T, E0, N0)
