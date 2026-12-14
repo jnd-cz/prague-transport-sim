@@ -199,6 +199,30 @@ archive's parsed tracks and DI's network (`TRAMDATA_CACHE/kept/`, keyed by the s
 that reads them; `tools/dtmp_tracks.py` `kept`) and the rebuild's step records with the outputs they name
 (`TRAMDATA_CACHE/stepcache/`; `reports/rebuild/cache/` of the checkout without a machine cache).
 
+## Public data releases
+
+Each alpha tag's built data is public, without a login (#721): GitHub's release of the tag
+(`https://github.com/jnd-cz/prague-transport-sim/releases/tag/alpha-N`) holds
+- `data-alpha-N.zip`: `data/NAME` for every file the tag's `data/MANIFEST.json` names, and `data/LICENCES.md`
+  (`data-alpha-N-1.zip`, `-2` … where the data passes 1.8 GB: GitHub takes a file under 2 GiB);
+- `MANIFEST.json`, the tag's, byte for byte; `LICENCES.md`, the licence and every source's credit;
+- `release.json`: per zip its size, hash and the hash of each file in it.
+
+`python -I tools/snapshot.py data-fetch --release [alpha-N]` takes `data/` from it in a checkout of the tag
+(`snapshot.Release`: the zips that hold the files the checkout lacks, each checked by its size and hash, then each file
+by the manifest's hash, through the machine cache where there is one; `--from URL` reads a copy of the release's files
+elsewhere). `tools/data_release.py build` makes the release in a checkout of the tag (`reports/data-release/alpha-N/`),
+`upload` puts it on GitHub's release with `gh`; `tools/deploy.py --target alpha --tag alpha-N` runs both with the
+alpha's deploy (DEVELOPING.md, The closed alpha).
+
+**What goes out** ([the decision](docs/decisions/2026-12-14-public-data-release.md)): the built data, as a whole under
+the ODbL 1.0, its contents from the CC BY sources keeping their credits. `python -I tools/sources.py --licences` prints
+the licence table: per source its licence and whether its raw snapshot may be public, per licence what the built data
+owes it (`sources.LICENCES`, `sources.RAW`). `build` refuses data whose provenance names a source whose built data may
+not be published, or not yet (a licence that waits for the maintainer's answer). The raw snapshots stay in the private
+store; `reference/` never leaves it. `data/LICENCES.md` (`sources.notice`) goes with the data wherever it goes: in the
+zip, beside a fetched release's files, and on every deployed site; it is in no manifest, and `status` does not list it.
+
 ## Regional DTM monthly downloads and JVF transition (#63)
 
 **Status 2026-11-05:** the two live ZPS indexes list all **57 Prague districts** at state **2026-10-31**
@@ -454,5 +478,6 @@ An SFTP-only account `tramdata` on the storage server, chrooted to its folder (`
 `--store HOST:DIR` or set `TRAMDATA_STORE`.
 
 Licences of the stored sources are listed per group in each snapshot manifest; the game's attribution
-line repeats them. The store is private: `reference/` (the DPP textbook, the ČKD manuals, the other research downloads and the maintainer's ride recordings, per file in
+line repeats them, and `python -I tools/sources.py --licences` says per source whether its raw files may be public. The
+store is private: `reference/` (the DPP textbook, the ČKD manuals, the other research downloads and the maintainer's ride recordings, per file in
 its `SOURCES.md`) is for private reference only, with no licence cleared, and is not served with the game.
