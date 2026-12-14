@@ -3244,7 +3244,8 @@ Review these when realism matters; most move into the build in M2.
   stop line to 30 m past the conflict. On dc3f5662 it changes no head: in all 281 walks' cases the route already turns
   over 0.45 rad there and the rule shows the side the lamp names (the left-and-right forks are branches into a street
   that goes both ways, which turn hard soon past the fork); 20 of the 33 left-and-right and other-way switches have
-  no signal on the way into them within 150 m.
+  no signal on the way into them within 150 m. The ride's switch chip and Tab name an answered switch's two ways as
+  its lamp does (src/freeRide.js nextSwitch, the placement's `lampShows`; tools/test_city_lamps.py at Újezd).
 - **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
   what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
   road edges. Measured on the city (main `27342369`, data 2026-12-09a; 54,379 edges, 307,261 stations, 3,044 km):

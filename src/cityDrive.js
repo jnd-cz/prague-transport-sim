@@ -484,6 +484,8 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // lies in, on whatever track
   const switchLamps = placement?.switches ? new CityLamps(placement.switches, graph, { z: (e, m) => ride._z(e, m) }) : null;
   if (switchLamps) world.add(switchLamps.group);
+  // (the ride's switch chip and Tab name an answered switch's ways as its lamp shows them: src/freeRide.js nextSwitch)
+  if (placement?.switches) ride.lampShows = new Map(placement.switches.filter((r) => r.lampShows).map((r) => [r.trunk, r.lampShows]));
   const HEADS_NEAR = 500, HEADS_AWAY = 600;
   const lookHeads = (x, y) => {
     for (const h of junctions.heads) {
