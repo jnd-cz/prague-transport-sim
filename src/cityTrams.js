@@ -34,11 +34,14 @@
 //   waited for by the same reach, and wherever it could not stop at its planned braking (ME_BRAKE), up to FAR; not
 //   where it stands first, at a head at stop or its run's next stop (the player's `sigRoom`). Before, they waited for
 //   it up to FAR: at Strossmayerovo náměstí while it crept to the stop.
-// - **A switch** another tram holds, as before.
+// - **A switch** another tram holds or stands over (#1254, src/switchRadio.js): it stands before the switch's receiver,
+//   RECEIVER m before the tip, braking to it, whichever way the switch lies (D 1/2 § 29.14-16), and asks for its
+//   leg as its front passes the receiver; the switch is held for it until its rear has left the frog. Standing there
+//   with its whole length on its next stop's platform, it serves the stop as the second tram at a stop does.
 // **The second tram at a stop** (D 1/2 § 27.6, the maintainer on #1195's PR, 2026-12-10): one standing behind another
-// at a stop with its whole length on the platform (data/city.placement.json's ends, its rear no more than 3 m short
-// of the start: src/stopRules.js stopZone) serves the stop from there: after EXCHANGE s, and not before its
-// departure, it goes on behind the first without stopping at the sign again.
+// (or before a switch's receiver, #1254) at a stop with its whole length on the platform (data/city.placement.json's
+// ends, its rear no more than 3 m short of the start: src/stopRules.js stopZone) serves the stop from there: after
+// EXCHANGE s, and not before its departure, it goes on behind the first without stopping at the sign again.
 // **Behind a tram ahead** on its track (#1285 point 7, the user: "departing behind another too soon without gap, then
 // suddenly stopping"): standing, it starts once the one moving off is START_ROOM m clear; driving, it keeps the braking
 // distance to the GAP behind it at FOLLOW, with the one ahead's own to a stand at BRAKE counted in. Before, it started
@@ -61,6 +64,7 @@
 //
 // Not yet: a reversal is a jump to the other end of the tram's way (a bidirectional tram's cab, a backing move).
 import { TrackPlace } from './trackPlace.js';
+import { RECEIVER } from './switchRadio.js';
 import { makeT3, placeConsist, setConsistLine, disposeModel } from './models.js';
 import { joined } from './cityRuns.js';
 import { PASS_NEAR } from './placementAlong.js';
@@ -131,6 +135,7 @@ export class CityTrams {
   step(t, x, y) {
     const dt = this.t === null ? 0 : t - this.t;
     this.t = t;
+    this.graph.tick?.(t); // (the switches move by the timetable's clock, #1254)
     // (where each stood before this step, on its route then: drawn between, pose)
     for (const n of this.near.values()) { n.was = n.place.s; n.wasR = n.R; }
     // (the clock set: every near tram back where the timetable has it)
@@ -242,13 +247,24 @@ export class CityTrams {
     // point for itself kept it from the tram it waited for, a resting tram of line 7 and line 12's on line 9's route,
     // and both stood for an hour)
     if (n.yieldAt != null && n.yieldAt > s0 - 1) { this._hold(n.yieldAt - GAP - s0, 'cross', n.yieldTo); H.lead = Math.min(H.lead, Math.max(0, n.yieldAt - s0)); }
-    const room = H.room, lead = H.lead;
-    n.sigRoom = H.why === 'signal' ? room : Infinity;
+    const lead = H.lead;
+    n.sigRoom = H.why === 'signal' ? H.room : Infinity;
     // (a switch another tram holds; its own requests reach no further than the tram ahead: one queued behind another
     // asked for the switch before both, held it for its own leg, and the first could not take its own: line 2 behind
     // line 17 stood so for three minutes)
     if (lead < REQUEST) n.place.unlockBeyond(lead, REQUEST); // (one it held before a tram came in between, off a branch)
-    const sw = n.place.requestAhead(Math.min(REQUEST, lead));
+    // (its requests held from the receiver on: the step's metres, the front past it within the step, #1254)
+    const sw = n.place.requestAhead(Math.min(REQUEST, lead), RECEIVER + n.v * dt + 0.5, RECEIVER);
+    if (n.place.waitAt !== null) this._hold(n.place.waitAt - s0, 'switch');
+    else if (sw !== null) this._hold(sw - s0, 'switch');
+    else if (lead < REQUEST) {
+      // (behind a tram on its track: the first switch past that one's tail it takes first and holds, so this one plans
+      // to stand before that switch's receiver until it is let go; else it learnt of the hold at the receiver and
+      // braked up to 4.9 m/s² there, the second out of Kotlářka's loop)
+      const at = n.place.facingAhead(lead, REQUEST);
+      if (at !== null && at - RECEIVER > s0 - 0.5) this._hold(at - RECEIVER - s0, 'switch');
+    }
+    const room = H.room;
     // the step: no further than the room, braking to its end, its speed growing by START at most
     let go = Math.min(want, room, (n.v + START * dt) * dt);
     if (room < Infinity && room > 0.05) go = Math.min(go, Math.max(Math.sqrt(2 * BRAKE * room) * dt, 0.002));
@@ -327,7 +343,8 @@ export class CityTrams {
   // it serves the stop from there (the head's note): its timetable time goes to the stop's departure once it has stood
   // EXCHANGE s and the departure has come
   _serveBehind(n, dt) {
-    if (n.why !== 'tram' || n.v > 0.05 || n.move.kind !== 'trip' || !this.junctions) { if (n.why !== 'tram') n.serve = null; return; }
+    const why = n.why === 'tram' || n.why === 'switch';
+    if (!why || n.v > 0.05 || n.move.kind !== 'trip' || !this.junctions) { if (!why) n.serve = null; return; }
     const s = n.place.s, off = n.off, K = n.move.knots.find(([ks, dep]) => ks + off >= s - 1 && dep > n.tau);
     if (!K || K[0] + off - s > 80) { n.serve = null; return; }
     const st = this.junctions.bind(n.R).stops.find((x) => Math.abs(x.s - K[0] - off) < 12 && x.p0 != null && x.p1 != null);

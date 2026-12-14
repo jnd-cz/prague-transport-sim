@@ -90,7 +90,7 @@ KINDS = [
                     "src/input.js", "src/vehicleMenu.js", "src/lineFiles.js", "src/weather.js",
                     "tools/traffic_lint.js", "tools/autopilot.js", "src/trafficView.js", "src/platformRules.js",
                     "src/carTypes.js", "src/passengers", "src/passengers/*", "src/passengerView.js",
-                    "src/trackGraph.js", "src/graphRoute.js", "src/trackPlace.js", "src/routeFile.js", "src/edgeLists.js", "src/placementAlong.js",
+                    "src/trackGraph.js", "src/graphRoute.js", "src/trackPlace.js", "src/switchRadio.js", "src/routeFile.js", "src/edgeLists.js", "src/placementAlong.js",
                     "src/edgeLimits.js", "tools/edge_limits.py", "tools/test_edge_limits.py", "tools/edge_limits_ref.js",  # (the limits a route reads, #1056)
                     "src/cityLists.js", "src/junction.js", "src/lineJunctions.js"),
      f"--checks {SEEDED} on every line, seeds 1-5, --compare; the tram or the autopilot: also test_traction, "

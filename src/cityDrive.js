@@ -794,7 +794,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     P.begin('game');
     if (page.pilot && !game.paused && !game.finished) page.pilot.step(game, h);
     // (our requests of the switches reach to the tram ahead, or to where we wait for one on another track)
-    if (trams) ride.lead = Math.min(trams.roomAhead(ride.route, ride.s, tram.v) ?? Infinity, trams.yieldAhead(ride.s) ?? Infinity);
+    if (trams) { ride.tramAhead = trams.roomAhead(ride.route, ride.s, tram.v) ?? Infinity; ride.lead = Math.min(ride.tramAhead, trams.yieldAhead(ride.s) ?? Infinity); }
     game.update(h, page.pilot ? page.pilot.input : controls.input);
     P.end();
     // (the current as the line game counts it: the drive, the switch button or the heating, src/rideGame.js contactCurrent)

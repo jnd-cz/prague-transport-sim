@@ -10,6 +10,10 @@
 // A switch is keyed by its trunk: an edge's end with two or more passes. A tram leaving by the trunk end faces it and
 // takes the leg it is set to; one arriving by a leg trails through it and pushes it over to that leg (a trailable
 // switch, as the network's are). A request sets it unless a tram stands over it.
+//
+// Where the page keeps the graph's clock (`tick`: the city's), a switch moving to another leg takes MOVE s, and a
+// tram may not pass its tip meanwhile (src/switchRadio.js, #1254); the line game's graph has no clock and none.
+import { MOVE } from './switchRadio.js';
 
 const MM = 1000;
 
@@ -26,7 +30,21 @@ export class Switch {
     this.over = 0;               // trams over its blades (a request waits until none is)
     this.requests = 0;           // requests that moved it
     this.lock = null;            // the tram's place whose route request holds it until that tram has passed (#35), or null
+    this.until = 0;              // the graph's clock when it lies still again (#1254)
   }
+
+  // whether a tram's place `by` may pass its receiver: no other tram's request holds it and none stands over it
+  // (D 1/2 § 29.14-16, src/switchRadio.js; `by` itself over it, round a loop, does not count)
+  freeFor(by) {
+    if (this.lock && this.lock !== by) return false;
+    if (this.over === 0) return true;
+    let mine = 0;
+    for (const h of by?.held ?? []) if (h[0] === this) mine++;
+    return this.over === mine;
+  }
+
+  // whether it lies still: not moving to another leg at the graph's clock
+  get still() { const g = this.graph; return !g.timed || this.until <= g.now || this.until - g.now > MOVE; }
 
   // set the switch to `leg` (an endKey of one of its legs) for a route: refused while a tram stands over it, or while
   // another tram's request holds it. `by` (a src/trackPlace.js place that locks, #35) holds it for that tram until it
@@ -37,6 +55,7 @@ export class Switch {
       if (this.over > 0 || (this.lock && this.lock !== by)) return false;
       this.set = leg;
       this.requests++;
+      this.until = this.graph.now + MOVE;
     }
     if (by && !this.lock) { this.lock = by; by.locks?.add(this); }
     return true;
@@ -48,6 +67,8 @@ export class TrackGraph {
   constructor(g) {
     if (g.format !== 1) throw new Error(`data/city.graph.json is of format ${g.format}, the page reads 1`);
     this.build = g.build;
+    this.now = 0;          // the clock (s) its switches move by, once the page keeps it (`tick`)
+    this.timed = false;
     const xy = g.nodes.xy;
     this.nodeX = new Float64Array(xy.length / 2);
     this.nodeY = new Float64Array(xy.length / 2);
@@ -74,9 +95,12 @@ export class TrackGraph {
 
   get edgeCount() { return this.a.length; }
 
+  // the clock the switches move by (the city's timetable clock: src/cityTrams.js, src/rideGame.js)
+  tick(now) { this.now = now; this.timed = true; }
+
   // every switch back in its first leg with nobody over it: a run starts on a graph of its own (the page keeps one
   // graph for its runs, and a seeded run must not find the last one's switches)
-  reset() { for (const sw of this.switches.values()) { sw.set = sw.legs[0]; sw.over = 0; sw.requests = 0; } }
+  reset() { for (const sw of this.switches.values()) { sw.set = sw.legs[0]; sw.over = 0; sw.requests = 0; sw.until = 0; } }
 
   // the node at an edge's end (an endKey)
   nodeAt(k) { return (k & 1) ? this.b[k >> 1] : this.a[k >> 1]; }

@@ -184,7 +184,7 @@ export class Hud {
   // the line's tracks and our route round (cx, cy), for the minimap to copy from
   tracksLayer(game, cx, cy) {
     const L = this.layer ??= { canvas: Object.assign(document.createElement('canvas'), { width: LAYER_W, height: LAYER_W }) };
-    Object.assign(L, { data: game.data, route: game.route, way: game.guide?.coarse ?? null, cx, cy });
+    Object.assign(L, { data: game.data, route: game.route, way: game.guide?.coarse ?? null, pick: game.preview?.coarse ?? null, cx, cy });
     const g = L.canvas.getContext('2d'), k = MAP_W / 2 / MAP_R, reach = LAYER_W / 2 / k;
     const tx = (x) => LAYER_W / 2 + (x - cx) * k, ty = (y) => LAYER_W / 2 - (y - cy) * k;
     let boxes = this.boxes.get(game.data.tracks);
@@ -218,6 +218,14 @@ export class Hud {
       g.lineWidth = 3;
       g.beginPath();
       L.way.forEach((p, i) => (i ? g.lineTo(tx(p[0]), ty(p[1])) : g.moveTo(tx(p[0]), ty(p[1]))));
+      g.stroke();
+    }
+    // (the way picked with the switch key on the radio, before its receiver sends it, #1254: src/rideGame.js _choose)
+    if (L.pick) {
+      g.strokeStyle = '#f2a900';
+      g.lineWidth = 4;
+      g.beginPath();
+      L.pick.forEach((p, i) => (i ? g.lineTo(tx(p[0]), ty(p[1])) : g.moveTo(tx(p[0]), ty(p[1]))));
       g.stroke();
     }
     return L;
@@ -279,7 +287,7 @@ export class Hud {
     const tx = (x) => W / 2 + (x - c.x) * k, ty = (y) => W / 2 - (y - c.y) * k;
     const seen = (x, y, m) => x > -m && x < W + m && y > -m && y < W + m;
     let L = this.layer;
-    if (!L || L.data !== game.data || L.route !== route || L.way !== (game.guide?.coarse ?? null) || Math.abs(c.x - L.cx) > LAYER_REACH || Math.abs(c.y - L.cy) > LAYER_REACH) L = this.tracksLayer(game, c.x, c.y);
+    if (!L || L.data !== game.data || L.route !== route || L.way !== (game.guide?.coarse ?? null) || L.pick !== (game.preview?.coarse ?? null) || Math.abs(c.x - L.cx) > LAYER_REACH || Math.abs(c.y - L.cy) > LAYER_REACH) L = this.tracksLayer(game, c.x, c.y);
     g.clearRect(0, 0, W, W);
     // (whole pixels: a copy between pixels would blur the tracks)
     g.drawImage(L.canvas, Math.round(LAYER_W / 2 + (c.x - L.cx) * k - W / 2), Math.round(LAYER_W / 2 - (c.y - L.cy) * k - W / 2), W, W, 0, 0, W, W);
