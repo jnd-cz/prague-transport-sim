@@ -129,6 +129,11 @@ class Page(unittest.TestCase):
             _, py = python_runs(PINNED, date)
             _, js, ms = self.page_runs("/raw/PID_GTFS.zip", date, facts)
             print(f"  {date}: {len(js)} runs, {sum(len(r['stitched']) for r in js)} stitches, in the worker {ms} ms")
+            # (#1299: the weekday is its feed's own, the Saturday stitched in pieces: provisional)
+            trips, *_ = V.load(PINNED, date)
+            guess = self.page.evaluate("""async ([runs, n]) => (await import('/src/runCards.js')).provisional({ runs, trips: { length: n } })""",
+                                       [js, sum(t.active for t in trips)])
+            self.assertEqual(guess["provisional"], date.weekday() == 5, guess)
             self.compare(str(date), py, js)
             self.assertLess(ms, LIMIT_MS)
 

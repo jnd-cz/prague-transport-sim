@@ -6,7 +6,7 @@
 // its own timetable's trips (`here`); the city's page none (src/cityMenu.js). The status line and the lists are set as
 // text (a file's own words).
 import { t, onLangChange } from './i18n.js';
-import { readRuns, pragueToday } from './runCards.js';
+import { readRuns, pragueToday, provisional } from './runCards.js';
 import { canKeep, keepTimetable, listTimetables, removeTimetable, dayTimetable, daysOf, archiveIndex, timetableBuffer,
   timetablePool, layoutsFor, newestFirst, newestStart } from './timetables.js';
 import { runEnds, forward } from './cityRun.js';
@@ -73,15 +73,16 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
       // (the marks of a day not wholly the newest timetable's own, #1201: older times, a borrowed run order; a pack's
       // day names the feed it came from and the order file it borrowed, both named by their first day)
       const lay = got.layout && (layouts.find((l) => l.name === got.layout)?.start ?? got.layout.slice(0, 8));
+      const guess = provisional(got); // (#1299: a day the feed files in pieces: its runs' joins mostly guessed)
       dayMarks = (archived ? t('data.gtfsArchived', { date: isoDay(got.source ?? pick.start) }) : '') +
-        (lay ? t('data.gtfsOrder', { date: isoDay(lay) }) : '');
+        (lay ? t('data.gtfsOrder', { date: isoDay(lay) }) : '') + (guess.provisional ? t('data.gtfsProvisional', { n: guess.guessed }) : '');
       day = got;
       dayRows = tripRows(got);
       endsOf = await cityEnds(got);
       fillPickLists();
       renderPick();
       const mine = onDay(got);
-      window.runCards = { date: got.date, from: pick.name ?? 'game', runs: got.runs, cards: mine?.cards ?? [], archived, layout: got.layout }; // (the console and tests)
+      window.runCards = { date: got.date, from: pick.name ?? 'game', runs: got.runs, cards: mine?.cards ?? [], archived, layout: got.layout, provisional: guess.provisional, guessed: guess.guessed }; // (the console and tests)
       const from = pick === gameTimetable ? t('data.gtfsGame') : span(pick), s = (got.ms / 1000).toFixed(1);
       gtfsMsg = mine ? ['data.gtfsDone', { date: got.date, from, runs: got.runs.length, found: mine.found, trips: mine.trips, s, marks: dayMarks }]
         : ['data.gtfsDay', { date: got.date, from, runs: got.runs.length, s, marks: dayMarks }];

@@ -77,7 +77,7 @@ import { CityTrams } from './cityTrams.js';
 import { CityJunctions } from './cityJunctions.js';
 import { CityLamps } from './cityLamps.js';
 import { runSeed } from './random.js';
-import { readRuns } from './runCards.js';
+import { readRuns, provisional } from './runCards.js';
 import { runRoute, tripAt, forward, startStop, runUrl } from './cityRun.js';
 import { listTimetables, dayTimetable, archiveIndex, timetableBuffer, layoutsFor } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
@@ -699,7 +699,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (game.tripEnd) {
       const e = game.tripEnd, tr = line?.trips?.[e.trip];
       game.tripEnd = null;
-      E.trip({ title: t('res.tripDone', { k: e.trip + 1, n: line.trips.length }), sub: tr ? `${tr.line} → ${tr.head || tr.to}` : '',
+      // (a run whose chain the day's timetable leaves to rule 2's guess: its next trip may not be the tram's, #1299)
+      const guessed = run?.run && dayCtx && provisional(dayCtx.day).provisional && (run.run.stitched?.length ?? run.run.stitches ?? 0) > 0;
+      E.trip({ title: t('res.tripDone', { k: e.trip + 1, n: line.trips.length }),
+        sub: (tr ? `${tr.line} → ${tr.head || tr.to}` : '') + (guessed && e.trip + 1 < line.trips.length ? ` · ${t('res.nextGuessed')}` : ''),
         score: e.score, total: game.score, log: e.log, penalties: e.penalties,
         buttons: [{ label: t('res.nextTrip'), on: () => E.trip(null) }, { label: t('pause.menu'), on: S.toMenu }] });
     } else if (E.tripShown && tram.v > 0.5) E.trip(null);
