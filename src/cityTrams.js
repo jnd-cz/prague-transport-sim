@@ -54,6 +54,7 @@
 import { TrackPlace } from './trackPlace.js';
 import { makeT3, placeConsist, setConsistLine } from './models.js';
 import { joined } from './cityRuns.js';
+import { PASS_NEAR } from './placementAlong.js';
 import { REQUEST } from './freeRide.js';
 import { EXCHANGE } from './cityJunctions.js';
 
@@ -472,7 +473,7 @@ export class CityTrams {
     const A = this._along(route), look = Math.min(SIGHT, (v * v) / (2 * BRAKE) + 25), W = this._wayP;
     W.R = route; W.s0 = s; W.n = 0;
     for (const [u, m] of this.near) {
-      if (this._sOn(A, m.R, m.place.s - m.place.length) !== null) continue;
+      if (this._sOn(A, m.R, m.place.s - m.place.length, s) !== null) continue;
       const d = this._fouled(route, s, look, m.pts || this._pts(m.R, m.place.s, m.place.length), W);
       if (d !== null && (room === null || d < room)) { room = d; this.aheadOf = u; }
     }
@@ -499,12 +500,17 @@ export class CityTrams {
     if (!a) {
       const on = new Map();
       R.pieces.forEach((p, k) => { const key = `${p.edge},${p.dir}`; if (!on.has(key)) on.set(key, []); on.get(key).push(k); });
-      a = { sOf: (e, m, d) => {
+      // (the first pass, or with `near` the pass nearest that within PASS_NEAR: src/placementAlong.js sOf)
+      a = { sOf: (e, m, d, near = null) => {
+        let best = null;
         for (const k of on.get(`${e},${d}`) || []) {
           const p = R.pieces[k];
-          if (Math.min(p.from, p.to) - 1e-6 <= m && m <= Math.max(p.from, p.to) + 1e-6) return p.s0 + (p.s1 - p.s0) * Math.abs(m - p.from) / (Math.abs(p.to - p.from) || 1);
+          if (!(Math.min(p.from, p.to) - 1e-6 <= m && m <= Math.max(p.from, p.to) + 1e-6)) continue;
+          const s = p.s0 + (p.s1 - p.s0) * Math.abs(m - p.from) / (Math.abs(p.to - p.from) || 1);
+          if (near === null) return s;
+          if (Math.abs(s - near) <= PASS_NEAR && (best === null || Math.abs(s - near) < Math.abs(best - near))) best = s;
         }
-        return null;
+        return best;
       } };
       this.alongs.set(R, a);
     }
@@ -512,9 +518,12 @@ export class CityTrams {
   }
 
   // route position s of route R, read along reader A's route: its s there, or null where A's route does not pass it
-  _sOn(A, R, s) {
+  // (`near`: a route s; the pass of A's route nearest it, where the route passes the place more than once: a run's
+  // trips over the same track, #1285. Without it the first pass: a tram on our track on trip 3 lay at trip 1's pass,
+  // behind us, and the autopilot drove through it)
+  _sOn(A, R, s, near = null) {
     const q = R.placeAt(Math.max(0, Math.min(R.length, s)), this._q); // (read at once: a kept object, #1284)
-    return q ? A.sOf(q.edge, q.off, q.dir) : null;
+    return q ? A.sOf(q.edge, q.off, q.dir, near) : null;
   }
 
   // Where the front of a tram whose tail is at `tail` on reader A's route lies there: its front's place on that route
@@ -524,7 +533,7 @@ export class CityTrams {
   // line 37's route)
   _front(A, R, s, l, tail) {
     if (tail === null) return null;
-    const f = this._sOn(A, R, s);
+    const f = this._sOn(A, R, s, tail);
     return f !== null && Math.abs(f - tail - l) < 3 ? f : tail + l;
   }
 
@@ -534,7 +543,7 @@ export class CityTrams {
     let gap = null;
     this.aheadOf = null; // (the vehicle that is: for the collision's message)
     for (const [u, m] of this.near) {
-      const tail = this._sOn(A, m.R, m.place.s - m.place.length);
+      const tail = this._sOn(A, m.R, m.place.s - m.place.length, s);
       if (tail === null) continue; // (one merging in is not on the track yet: roomAhead reads its body)
       const f = this._front(A, m.R, m.place.s, m.place.length, tail), b = tail;
       if (f <= s || b - s > SIGHT) continue;
