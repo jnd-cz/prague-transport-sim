@@ -7,7 +7,10 @@ graph: out of its depot, its trips, onto a terminus's resting track and on to it
 followed through a terminus into its next trip and one run's end into its depot's yard; every vehicle's place is sampled
 over its day for jumps; the waiting trams every 30 s for two standing on one another (#1161: none but a tram fresh out of
 its depot at the first stop, which does not queue yet), with what the resting rule decided (src/cityRuns.js restStats);
-the trams near the player drive on the graph's edges for a minute, as the timetable has them."""
+the trams near the player drive on the graph's edges for a minute, as the timetable has them. Over that minute every
+look's right of way through its grid (src/cityTrams.js _hits, #1284) is checked against each pair's every point against
+every other's, as before, and every check of a way against a body (_fouled with its kept way) against one making each
+point anew: the same answers."""
 import faulthandler
 import json
 import os
@@ -125,9 +128,51 @@ RUN = """async (speed) => {
     }
   }
   out.jumps = { samples, worst };
-  // the near ones driven on the edges for a minute where the player stands
+  // the near ones driven on the edges for a minute where the player stands; the right of way and the ways checked
+  // against bodies as before #1284 beside them
+  const { FOUL } = await import('/src/cityTrams.js');
+  const WAY_STEP = 2; // (src/cityTrams.js)
+  const ref = { looks: 0, pairs: 0, hits: 0, differ: 0, ex: [], fouled: 0, foul: 0, fouledDiffer: 0, fex: [] };
+  const hits = C._hits.bind(C), fouled = C._fouled.bind(C);
+  const hit = (p, arr) => arr.some((q) => Math.abs(q[0] - p[0]) < FOUL && Math.abs(q[1] - p[1]) < FOUL && Math.hypot(q[0] - p[0], q[1] - p[1]) < FOUL);
+  const firstOf = (way, ...sets) => way.findIndex((p) => sets.some((set) => hit(p, set)));
+  C._hits = (all) => {
+    const H = hits(all), N = H.N;
+    ref.looks++;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      if (i === j) continue;
+      const a = all[i], b = all[j], f = firstOf(a.way, b.pts, b.way), into = a.pts.some((q) => hit(q, b.way));
+      ref.pairs++;
+      if (f >= 0) ref.hits++;
+      if (f !== H.first[i * N + j] || into !== (H.into[i * N + j] === 1)) {
+        ref.differ++;
+        if (ref.ex.length < 3) ref.ex.push({ a: a.key, b: b.key, first: [f, H.first[i * N + j]], into: [into, H.into[i * N + j]] });
+      }
+    }
+    return H;
+  };
+  C._fouled = (R, s0, look, pts, W) => {
+    const d = fouled(R, s0, look, pts, W);
+    let e = null;
+    if (pts?.length) {
+      const f = C._xy(R, s0);
+      if (Math.min(...pts.map((q) => Math.hypot(q[0] - f[0], q[1] - f[1]))) <= look + FOUL) {
+        for (let dd = 0; dd <= look && e === null; dd += WAY_STEP) {
+          const p = dd ? C._xy(R, s0 + dd) : f;
+          if (pts.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < FOUL)) e = dd;
+        }
+      }
+    }
+    ref.fouled++;
+    if (e !== null) ref.foul++;
+    if (d !== e) { ref.fouledDiffer++; if (ref.fex.length < 3) ref.fex.push({ s0, look, kept: !!W, d, e }); }
+    return d;
+  };
   A.time = TIME0;
   A.step(0.05, 1200);
+  C._hits = hits;
+  C._fouled = fouled;
+  out.ref = ref;
   await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
   const near = [...C.near.entries()].map(([v, n]) => { const w = F.where(v, A.time); const p = n.model.children.length ? n.model.userData.cars[0].position : null;
     const r = C._at(n.R, n.place.s); return { run: `${v.line}/${v.run}`, kind: n.move.kind, why: n.why, late: n.late, behind: n.behind, off: w ? Math.abs(w.s - n.place.s) : null, wrong: n.place.log.wrong, passed: n.place.log.passed, rail: r[2], body: p ? p.y : null, inWorld: !!n.model.parent }; });
@@ -197,6 +242,11 @@ def main():
             check(x["inWorld"] and x["wrong"] == 0 and x["off"] is not None and (x["late"] < 60 if held else x["behind"] < 1 and x["off"] < 1), f"a near tram off its timetable place: {x}")
             check(x["body"] is None or abs(x["body"] - x["rail"]) < 2.5, f"a near tram's body at {x['body']} over a rail at {x['rail']}")
         check(n["redRuns"] == 0, f"{n['redRuns']} heads passed at stop by the near trams")
+        f = r["ref"]
+        print(f"the right of way's grid against every point: {f['looks']} looks, {f['pairs']} pairs, {f['hits']} near, {f['differ']} apart; "
+              f"a way against a body with its kept points: {f['fouled']} checks, {f['foul']} fouled, {f['fouledDiffer']} apart")
+        check(f["looks"] >= 100 and f["hits"] >= 1 and f["differ"] == 0, f"the right of way's grid against every point (#1284): {f}")
+        check(f["fouled"] >= 100 and f["fouledDiffer"] == 0, f"a way's kept points against made anew (#1284): {f}")
         check(n["controllers"] is None or n["controllers"] >= 1, "no junction's controller runs round the player")
         check("trams on the way" in r["panel"], f"the panel: {r['panel']!r}")
         check(not errors, f"page errors: {errors[:3]}")
