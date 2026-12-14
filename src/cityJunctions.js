@@ -23,6 +23,13 @@
 // - **Cars and walkers:** none drive or walk here yet (#1190 to #1193). Their groups stay in each program as #1096 has
 //   them: a car stage runs its share with nobody in it, and a walkers' group with a button is pressed about every
 //   BUTTON s from the controller's stream, as the line game's.
+// - **A controller of trams alone** (no group it gives way to: a head the build placed by a crossing or a junction whose
+//   cars and walkers the data has no group for; 141 controllers, 143 heads, and the on-demand one, #1309): src/junction.js would rest it on the
+//   trams' go for good. The line game runs such a signal on its own cycle, the cross street's red between (src/game.js
+//   _initSignals), so here it gets a cross group with no heads (`alone`): a car group that meets each tram group, and the
+//   program runs as at a junction of cars, the trams' stage on their call. The on-demand crossing (the placement's
+//   `demand`: no street or footway there) gets a walkers' group with a button instead: it rests on the trams' go, and
+//   a press about every BUTTON s runs the walkers' stage, as the line game's (src/game.js _runController).
 import { Junction, AMBER, PHASE_HOLD } from './junction.js';
 import { PlacementAlong, PASS_NEAR } from './placementAlong.js';
 import { PANTO_FROM_FRONT, T3 } from './tram.js';
@@ -33,6 +40,17 @@ export const REACH = 1100;  // m round the player a controller runs (past src/ci
 const AWAY = 1300;          // m at which it is forgotten
 const WARM = 75;            // s a controller runs before it is first read, a random share of it (its phase)
 const STOP_SEARCH = 30;     // m before a check-in a stop still counts as the stop before the junction (src/game.js)
+
+const ALONE_MEET = 5;       // m from a stop line to where the trams and the cross group (`alone`) meet, either way
+
+// A controller's record as its program runs it: one of trams alone given its cross group with no heads (above), the
+// on-demand crossing's a walkers' group with a button (`demand`); any other as it is
+export function alone(rec, demand = false) {
+  if (rec.conflicts.length || rec.sections?.length || !rec.groups.length || rec.groups.some((g) => g.kind !== 'tram')) return rec;
+  const id = `${rec.ctl}~${demand ? 'walk' : 'cross'}`;
+  const g = demand ? { id, kind: 'walk', button: true, heads: [] } : { id, kind: 'car', heads: [] };
+  return { ...rec, groups: [...rec.groups, g], conflicts: rec.groups.map((t) => [t.id, id, ALONE_MEET, ALONE_MEET]) };
+}
 
 // a string's 32-bit hash (FNV-1a): a controller's own stream from its id
 function hash(s) {
@@ -52,12 +70,14 @@ export class CityJunctions {
     this.recs = [];            // the records with a tram group: { rec, x, y } (where its tram heads' stop lines lie)
     this.heads = [];           // every tram head: { key, ctl, g, goDir, edge, off, dir, x, y } (its stop line's place)
     const placed = new Map(placement.signals.map((d) => [keyOf(d), d]));
+    this.demand = new Set();   // the controllers of an on-demand crossing's head (`alone`)
     for (const rec of file.junctions) {
       let n = 0, x = 0, y = 0;
       for (const g of rec.groups) if (g.kind === 'tram') for (const h of g.heads) {
         this.byHead.set(h, [rec, g.id]);
         const d = placed.get(h);
         if (!d) continue;
+        if (d.demand) this.demand.add(rec.ctl);
         const p = graph.pointAlong(d.at[0], 0, d.at[1]);
         x += p[0]; y += p[1]; n++;
         // (one head for two tracks side by side is drawn once, by the record it is shownBy: tools/city_placement.py
@@ -86,7 +106,7 @@ export class CityJunctions {
   // (a controller, its clock its own: it runs a random share of WARM s first, its phase when first read)
   _make(rec) {
     const rand = rng(this.seed ^ hash(rec.ctl));
-    const J = new Junction(rec, this.junction);
+    const J = new Junction(alone(rec, this.demand.has(rec.ctl)), this.junction);
     for (let t = rand() * WARM; t > 0; t -= 0.5) J.update(0.5);
     const c = { J, rand, born: ++this.epoch, since: new Map(), buttons: J.groups.filter((g) => g.button).map((g) => g.id),
       trams: J.groups.filter((g) => g.kind === 'tram').map((g) => g.id) };
