@@ -17,6 +17,8 @@ data/city.junctions.json or the city's tiles).
   and the run loses the line game's 300 points once.
 - **The rule** (line 37's route): the autopilot stands at a head at stop; driven past it by hand, the run loses the
   line game's 200 points once.
+- **A head just past a stop's sign** (line 37's route): the autopilot serves the stop at its sign, and the controller has
+  its call when the doors close.
 """
 import faulthandler
 import json
@@ -204,6 +206,39 @@ PUSH = """async () => {
 }"""
 
 
+# the heads hung just past a stop's sign (within the autopilot's 3 m before a head): where the tram served the stop, how
+# far short of the sign it stood, whether its first collector was past the group's check-in the route binds (`reach`;
+# a second contact at a trip's start, the build's before #1195, lies past it) and whether its call was registered when
+# it closed its doors
+SIGN = """async () => {
+  const { run } = await import('/tools/bench/city_signals.js');
+  const { PANTO_FROM_FRONT } = await import('/src/tram.js');
+  const A = window.ride, G = A.game, R = A.ride, J = A.junctions;
+  const ins = J.bind(R.route).points.filter((x) => x.kind === 'in');
+  const near = new Map();
+  for (const sig of G.signals) {
+    const st = G.stops.find((x) => x.target < sig.s && x.target > sig.s - 3);
+    if (st) near.set(sig, st);
+  }
+  const met = [];
+  let doors = G.doorState;
+  const step = A.step;
+  A.step = function (...a) {
+    const r = step.apply(this, a);
+    if (doors !== 'closed' && G.doorState === 'closed') {
+      for (const [sig, st] of near) if (st.served && Math.abs(R.s - st.target) < 4 && !met.some((m) => m.key === sig.key)) {
+        const inn = Math.max(...ins.filter((x) => x.sig === sig.jn).map((x) => x.s));
+        met.push({ key: sig.key, stop: st.name, short: +(st.target - R.s).toFixed(2), head: +(sig.s - R.s).toFixed(2),
+          reach: inn < R.s - PANTO_FROM_FRONT, called: J.called(sig.jn) });
+      }
+    }
+    doors = G.doorState;
+    return r;
+  };
+  try { const res = await run({}); return { done: res.done, heads: near.size, met }; } finally { A.step = step; }
+}"""
+
+
 @unittest.skipUnless(all((ROOT / "data" / f).exists() for f in NEEDS), "no data/city.junctions.json or the city's files (python -I tools/snapshot.py data-fetch)")
 class CitySignals(unittest.TestCase):
     @classmethod
@@ -298,6 +333,22 @@ class CitySignals(unittest.TestCase):
         self.assertGreater(r["stoodAt"], 2.5, "it stands past the stop point (3 m before the head)")
         self.assertEqual((r["passed"], r["penalty"], round(r["lost"])), (1, 200, 200))
         self.assertTrue(r["key"])
+
+    def test_3b_head_past_the_sign(self):
+        # (a head hung just past the platform's front: the tram serves the stop at its sign, not 3 m before the head, so
+        # its first collector is past the check-in contact 6 m before the sign and the controller has its call; 3 m before
+        # the head line 37's route stood 37 s at Nademlejnská and 26 s at Starý Hloubětín for the call by hand, #1195)
+        self.open("37")
+        r = self.page.evaluate(SIGN)
+        print(f"\n  line 37's route, heads within 3 m past a stop's sign: {r}", file=sys.stderr)
+        self.assertEqual(self.errors, [])
+        self.assertTrue(r["done"])
+        self.assertGreaterEqual(len(r["met"]), 2, "no head hung just past a served stop's sign on the route")
+        self.assertTrue(any(m["reach"] for m in r["met"]), "no such head whose check-in a tram at the sign has passed")
+        for m in r["met"]:
+            self.assertTrue(-0.3 < m["short"] < 1.5, f"not at the sign: {m}")
+            if m["reach"]:
+                self.assertTrue(m["called"], f"no call registered when the doors closed: {m}")
 
     def test_4_into_the_tram_ahead(self):
         self.open("23")

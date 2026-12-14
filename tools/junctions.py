@@ -34,7 +34,8 @@ head,
   standing with its front at the sign has its first collector (4.5 m behind the front) past it and its second, a car
   on, before it (the maintainer on #1195's PR, 2026-12-10, from a photo of Kobylisy: about 6 m; at the sign itself the
   first collector passed it only as the tram left, 277 contacts); on a free track FREE_IN m out, so that the go comes
-  before the tram must slow down;
+  before the tram must slow down. A route that begins past that point (a trip from the stop before) puts none: the
+  routes that run there do; only where none does, at its start;
 - a check-out (`out`) OUT_PAST m past the farthest point where the group's movement meets another (its rear has
   cleared it), OUT_MIN m past the stop line at least.
 Check-ins on one track within SAME m of each other are one, with every group that put one there (two heads at one
@@ -316,6 +317,12 @@ def contacts(groups, heads, routes, conf, sections=()):
             far[gid] = max(far[gid], m)
             entry.add(gid)
     raw = defaultdict(list)    # (kind, edge, dir) -> [(m, group)]
+    # (a route that begins past where its check-in lies, a trip from the stop before: (group, head) -> its starts. The
+    # contact is the other routes', which run there; clamped to its start, at the stop's sign, it was a second contact of
+    # the group that a tram standing at the stop had not reached and that called it again as it left: Starý Hloubětín,
+    # line 37's route on the city's page stood 26 s for the call by hand, #1195. Put at the start only where no route
+    # runs there)
+    starts, placed = defaultdict(list), set()
     for g in groups:
         if g["kind"] != "tram":
             continue
@@ -326,13 +333,23 @@ def contacts(groups, heads, routes, conf, sections=()):
                 if at is None:
                     continue
                 st = [s for _, s, *_ in r.get("stops", ()) if 0 < at - s <= BEFORE]
-                s_in = max(0.0, max(st) - IN_BACK) if st else max(0.0, at - FREE_IN)
+                s_in = max(st) - IN_BACK if st else at - FREE_IN
                 s_out = at + max(OUT_MIN, far[g["id"]] + OUT_PAST)
-                kinds = [("in", s_in), ("out", s_out)] + ([("enter", at + ENTER_PAST)] if g["id"] in entry else [])
+                kinds = [("out", s_out)] + ([("enter", at + ENTER_PAST)] if g["id"] in entry else [])
+                if s_in >= 0:
+                    kinds.append(("in", s_in))
+                    placed.add((g["id"], h["id"]))
+                else:
+                    starts[(g["id"], h["id"])].append(route_point(r, 0.0))
                 for kind, s in kinds:
                     p = route_point(r, s)
                     if p:
                         raw[(kind, p[0], p[2])].append((p[1], g["id"]))
+    for (gid, hid), ps in starts.items():
+        if (gid, hid) not in placed:
+            for p in ps:
+                if p:
+                    raw[("in", p[0], p[2])].append((p[1], gid))
     out = []
     for (kind, e, d), ms in sorted(raw.items()):
         ms.sort()
