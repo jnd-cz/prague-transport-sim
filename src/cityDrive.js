@@ -64,7 +64,7 @@
 // `&trams=0` leaves them out.
 import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT } from './tram.js';
-import { makeT3, placeConsist, poseT3, setConsistLine, setConsistDetail, makeStopSign, makeTramSignal, disposeModel, loadVehicle, vehicleAsked, CONTACT_WIRE, RAIL_TOP } from './models.js';
+import { makeT3, placeConsist, poseT3, setConsistLine, setConsistDetail, makeStopSign, makeTramSignal, disposeModel, loadVehicle, vehicleAsked, makePerson, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { soundsFor } from './vehicles.js';
 import { RideLists } from './rideLists.js';
 import { ruleShelter } from './platforms.js';
@@ -98,7 +98,7 @@ import { RideGuide } from './rideGuide.js';
 import { actionOf } from './keys.js';
 import { createCityOverlay } from './cityOverlay.js';
 import { t } from './i18n.js';
-import { Reporter, canvasShot, place, addFacts } from './report.js';
+import { Reporter, canvasShot, place, addFacts, noteError, failNote } from './report.js';
 import { RunEnd } from './runEnd.js';
 import { Autopilot } from './autopilot.js';
 import { WEATHER_LOOK } from './weather.js';
@@ -231,6 +231,26 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // the kept ride Continue begins, or null (none, or only a place kept before #1261)
   const keptRec = () => { try { const k = JSON.parse(localStorage.getItem(KEPT) || 'null'); return k && typeof k.url === 'string' ? k : null; } catch { return null; } };
   addEventListener('pagehide', keep);
+  // Leaving the page: the graphics memory goes back at once, and a page the browser kept for Back loads afresh rather
+  // than resuming without it; out of GPU memory (or the GPU reset), the browser drops the WebGL context: a card says so
+  // and offers a reload, not a frozen black screen (as the line game's, src/main.js, #350; on this page #1313)
+  let leaving = false;
+  addEventListener('pagehide', () => {
+    leaving = true;
+    try { renderer.dispose(); renderer.forceContextLoss(); } catch { /* (already lost) */ }
+  });
+  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    if (leaving) return; // (our own release above, not the browser's)
+    if (cur) cur.game.paused = true;
+    const card = $('resultsCard');
+    card.innerHTML = `<h1>${t('gl.lost')}</h1><p>${t('gl.lostWhy')}</p><button class="primary" id="glReload">${t('gl.reload')}</button>`;
+    $('results').classList.remove('hidden');
+    $('glReload').onclick = () => location.reload();
+    noteError('contextlost', 'WebGL context lost');
+    failNote('contextlost', card);
+  });
   // (the address's other switches, `trams`, `time`, `seed`, `controls`, `debug` …, go on with each ride from the menu)
   const address = new URLSearchParams(location.search);
   const switches = () => { const q = new URLSearchParams(address); for (const k of RIDE) q.delete(k); q.set('line', 'city'); return q; };
@@ -337,6 +357,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   };
   $('btnToMenu').addEventListener('click', toMenu);
   menu = initCityMenu({ load, audio, graph, lines, attribution, renderer, start: (url) => begin(url), kept: keptRec, resume, perfTest: () => S.perfTest.start() });
+  S.menu = menu; // (its automatic render scale, stepped by the rides' driving frames, #1313)
   // (for the page's tests and the console: the ride now, a ride begun as the menu begins one, the draws so far)
   window.cityPage = { get ride() { return cur; }, begin, resume, kept: keptRec, keep, menu, get draws() { return S.draws; } };
   // the ride the address asks for, else the menu over the place the last ride left (its tiles likely still in the
@@ -589,7 +610,8 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // (the trams' planning, src/edgeLimits.js loopsOn among it: 2.5 s of a blocked page on the Arc A770 PC, #1315)
   if (wantTrams && dayCtx && !S.first) await load.show(t('load.plan'));
   if (wantTrams && dayCtx) try { const one = new Tram(1).length, pair = new Tram(2).length; trams = timetableTrams(dayCtx, graph, ride, world, (cars) => (cars > 1 ? pair : one), run?.run,
-    { junctions, dealer, vehicle, player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom() }) }); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
+    { junctions, dealer, vehicle, player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom() }),
+      wire: (e, off) => (objects?.wireAt(e, off) ?? CONTACT_WIRE) - RAIL_TOP }); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
 
   // the way to the end stop (`&to`, #1146): the guide, or why there is none
   let guide = null;
@@ -920,6 +942,27 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   if (S.first) load.finish(); else load.wait(null);
   if (params.has('debug')) overlay.toggle();
 
+  // the driver out with the switch iron (src/rideGame.js _ironOut: out along the tram's side from its front door, at the
+  // points, back), as src/gameView.js _driver draws the line game's (#1313)
+  let driver = null;
+  function poseDriver() {
+    const a = game.action;
+    if (!a?.driver) { if (driver) { world.remove(driver); driver = null; } return; }
+    if (!driver) {
+      driver = makePerson(4);
+      driver.name = 'driver'; // (tools/test_free_ride.py)
+      driver.children[1].material.color.set(0xff7a1a); // (the torso: a high-visibility vest)
+      world.add(driver);
+    }
+    const el = a.total - a.t, back = a.total - a.walk;
+    let along, lat = -1.7, crouch = 1;
+    if (el < a.walk) along = a.door + (a.at - a.door) * (el / a.walk);
+    else if (el < back) { along = a.at; lat = -0.6; crouch = 0.7 + 0.08 * Math.sin(el * 5); }
+    else along = a.at - (a.at - a.door) * Math.min(1, (el - back) / a.walk);
+    const o = ride.offset(along, lat);
+    driver.position.set(o.x, o.z + 0.05, -o.y);
+    driver.scale.y = crouch;
+  }
   let then = performance.now(), owed = 0, clock = 0, hudTimer = 0, live = true, lastDraw = -Infinity, inMenu = null, keptAt = 0;
   // Where our tram is drawn (#1267; src/main.js drawnS, #722): between its place before the frame's last step (`sWas`, on
   // the route as it was made then) and after it, by the time owed since that step. A frame takes 0, 1 or 2 steps at a
@@ -1033,6 +1076,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     // (the heads' aspects, where a controller runs)
     // (a head of our route shows the way our route takes past it)
     if (junctions) for (const [key, m] of heads) { const o = game.sigs.get(key), sh = junctions.show(o ? o.jn : m.userData.head); m.userData.set(sh.aspect, sh); }
+    poseDriver();
     P.begin('camera');
     if (insp) page.inspect.update(dt);
     else poseCamera(camera, view, { model, s: ds, tram, route: ride, profile: ride, dt, t: clock });
@@ -1085,6 +1129,8 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (driving) {
       const log = test.log(S.perfLog);
       logged = log?.frame(now, ride.s, renderer.info.render, simmed) ? log : null;
+      // (the automatic render scale reads the same frames, but a performance test's: it measures at one scale, #1313)
+      if (!test.test) { const turn = S.menu?.autoScale(now); if (turn) S.rescale = turn; }
     }
     if (mirrorShown() && !insp) {
       const m0 = performance.now();
@@ -1099,7 +1145,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const api = { ride, tram, model, view, opened, lists, posts, trams, junctions, get heads() { return heads; }, switchLamps, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, overlay, paused: false,
     get time() { return time; }, set time(v) { time = v; game.clock = v; },
     get pilot() { return page.pilot; }, set pilot(v) { page.pilot = v; game.autopilot = !!v; },
-    step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); sWas = null; pose(); trams?.pose(); }, // (drawn where they stop)
+    step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); sWas = null; pose(); trams?.pose(); poseDriver(); }, // (drawn where they stop)
     skip, get fast() { return fast; } };
   // The ride ended (the next begins): its frames, the F8 overlay, the timetable's trams and our tram off the graph
   // (their requests of the switches let go: the switches stay as they lie), what it stood in the world
@@ -1113,6 +1159,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     ride.place.unlock();
     for (const sh of shelters.children) sh.dispose();
     world.remove(model, posts, shelters, headGroup);
+    if (driver) { world.remove(driver); driver = null; }
     if (switchLamps) world.remove(switchLamps.group);
     disposeModel(model);
     if (window.ride === api) window.ride = null;

@@ -23,6 +23,7 @@ import { runUrl } from './cityRun.js';
 import { RouteFile } from './routeFile.js';
 import { GFX, setting, setSetting, gfxQuery } from './gfx.js';
 import { REF_LINE } from './perfTest.js';
+import { AutoScale } from './autoscale.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -139,11 +140,14 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
     } catch (e) { console.warn('the vehicles not read', e); return []; }
   })();
   initPackages({ onChange: () => vehicleMenu?.refresh() });
-  // the drawing's scale (src/gfx.js) at once; no automatic one here yet (src/autoscale.js measures a line game's
-  // shift): "auto" draws at the full ratio. The antialiasing is the canvas's: a change loads the page again.
+  // the drawing's scale (src/gfx.js) at once; "auto" the automatic one's (src/autoscale.js, as the line game's: it steps
+  // down while the rides' driving frames are slow, the page's `autoScale`, #1313). The antialiasing is the canvas's: a
+  // change loads the page again.
+  const autoScale = new AutoScale();
+  GFX.auto = autoScale.log;
   const scale = () => {
     const s = setting('scale');
-    GFX.scale = GFX.fixed || s === 'auto' ? 1 : +s;
+    GFX.scale = GFX.fixed ? 1 : s === 'auto' ? autoScale.scale : +s;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, GFX.maxPixelRatio) * GFX.scale);
     dispatchEvent(new Event('resize'));
   };
@@ -177,6 +181,9 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   showStart();
   return {
     vehicles, // (the registry's vehicles, once read: [] where it was not)
+    // a driving frame at `now` (ms) to the automatic scale: a function to call at the next frame's start where it steps
+    // (a change of the canvas's size after a frame's draw showed that frame black, #705), else null
+    autoScale(now) { return setting('scale') === 'auto' && !GFX.fixed && autoScale.frame(now) !== null ? scale : null; },
     // the menu over the page (the ride behind it paused by the page); `why`: a ride that did not begin
     open(why = null) {
       window.menu.open();
