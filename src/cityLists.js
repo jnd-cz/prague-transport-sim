@@ -21,7 +21,9 @@
 // - switches (#1057): the facing switches' contacts, indicators and speed switches the city places, read along the
 //   route (data.citySwitches; src/game.js _initSwitches takes them by their fork). Data built before them: none. The
 //   city's stop points along the route (data.cityStopPoints), which the game's contact rule keeps clear of.
-// - the overhead line's spans along the route (data.citySupports) and the surveyed shelters (data.cityShelters, #1145).
+// - the overhead line's spans along the route (data.citySupports, #1145).
+// - the platforms of both directions (data.cityPlatforms: the stops the route and the back route pass, #1058;
+//   src/platformRules.js platformsOf).
 // ?lists=line keeps the line file's lists (to compare: the seeded runs of both).
 import { GraphRoute } from './graphRoute.js';
 import { PlacementAlong } from './placementAlong.js';
@@ -57,7 +59,7 @@ export function applyCityLists(data, placement) {
     if (c.signSrc) st.signSrc = c.signSrc;
     // (a platform end past the route's own is null: the line's ends stay)
     if (c.p0 != null && c.p1 != null) { st.p0 = Math.min(c.p0, c.p1); st.p1 = Math.max(c.p0, c.p1); }
-    // (its platform as the build measured it, #1058: src/platformRules.js stopOf and src/platforms.js buildStop read it)
+    // (its platform as the build measured it, #1058: src/platformRules.js stopOf reads it)
     if (c.band) st.city = c;
     out.stops.matched++;
   }
@@ -122,10 +124,10 @@ export function applyCityLists(data, placement) {
   if (placement.switches) data.citySwitches = along.switches(placement.switches);
   data.cityStopPoints = cityStops.map((c) => c.s);
   out.switches = data.citySwitches?.length ?? null;
-  // the overhead line's spans along the route and the surveyed shelters (#1145): the game hangs its signs from the spans
-  // and keeps a rule's shelter off a surveyed one (src/catenary.js, src/gameView.js); data built before them: none
+  // the overhead line's spans along the route (#1145): the game hangs its signs from the spans (src/catenary.js); data
+  // built before them: none
   if (placement.supports) data.citySupports = along.supports(placement.supports);
-  if (placement.shelters) data.cityShelters = placement.shelters;
+  data.cityPlatforms = { route: cityStops, back: back ? back.stops(placement.stops) : [] };
   // crossings
   const before = data.crossings.length;
   data.crossings = along.crossings(placement.crossings);

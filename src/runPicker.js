@@ -11,17 +11,17 @@
 // listed with its reason). Pure: src/main.js draws it.
 
 // the trips of a worker result ({ trips, runs, names, calls }) with their run: [{ i, id, line, from, dep, to, arr,
-// head, shape, group, run, digit, nth, of, night }]
+// head, shape, group, run, digit, nth, of, night, out (its vehicle's first trip: a run may begin in the depot, #1247) }]
 export function tripRows(got) {
   const runOf = new Map();
   for (const r of got.runs) {
     r.trips.forEach((id, k) => runOf.set(id, { r, k }));
-    for (const v of r.vehicles) for (const id of v.trips) runOf.get(id).digit = v.digit ?? r.digit;
+    for (const v of r.vehicles) v.trips.forEach((id, j) => Object.assign(runOf.get(id), { digit: v.digit ?? r.digit, out: j === 0 }));
   }
   return got.trips.map(([id, line, from, dep, to, arr, head, shape], i) => {
     const x = runOf.get(id);
     return { i, id, line, from, dep, to, arr, head, shape: shape || null, group: x?.r.group ?? line, run: x?.r.number ?? null,
-      digit: x?.digit ?? null, nth: x ? x.k + 1 : null, of: x?.r.trips.length ?? null, night: !!x?.r.night };
+      digit: x?.digit ?? null, nth: x ? x.k + 1 : null, of: x?.r.trips.length ?? null, night: !!x?.r.night, out: !!x?.out };
   });
 }
 

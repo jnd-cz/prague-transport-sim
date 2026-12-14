@@ -20,14 +20,22 @@ export function checkLimits(file, graphBuild) {
 
 // The limits along `pieces` ([{edge, dir, from, to, s0, s1}] or [[edge, dir, from, to, s0, s1]]) from s 0 to `length`:
 // `top` the car's highest speed (km/h); `gentle` the autopilot's milder curves alone (no trackwork).
-// Returns { step, values, restriction(s), at(s) } as src/route.js speedLimits did: `at` the lowest of the curves' and
-// posted speeds (`base`) and the trackwork's (`fine`) at the metre, `restriction` the trackwork's alone (NONE where none).
+// Returns { step, values, restriction(s), at(s), speedSwitches } as src/route.js speedLimits did: `at` the lowest of the
+// curves' and posted speeds (`base`) and the trackwork's (`fine`) at the metre, `restriction` the trackwork's alone (NONE
+// where none). `speedSwitches`: the speed switches' stretches on the route (the file's `speedSwitches`, #380), each
+// { number, trunk, leg, a, b, v, open } from route metre a to b: held at the facing switch's speed (`fine`, as any facing
+// switch) until the game sets `open`, while the switch signal shows the number, and then at `v` (src/game.js,
+// src/rideGame.js). `values` holds them shut.
 export function limitsAlong(file, pieces, length, { top = Infinity, gentle = false } = {}) {
   const n = Math.ceil(length) + 1;
   const base = new Float32Array(n).fill(NONE), fine = new Float32Array(n).fill(NONE);
   const B = gentle ? file.gentle : file.base;
   const P = pieces.map((p) => (Array.isArray(p) ? { edge: p[0], dir: p[1], from: p[2], to: p[3], s0: p[4], s1: p[5] } : p));
   const fill = (arr, m0, m1, v) => { for (let m = Math.max(0, m0); m <= Math.min(n - 1, m1); m++) if (v < arr[m]) arr[m] = v; };
+  // (the speed switches' stretches, by edge and side: the same stretch of `fine` to the decimetre, tools/edge_limits.py)
+  const fast = new Map(), speedSwitches = [], facing = file.facts?.facing ?? 15;
+  if (!gentle) for (const q of file.speedSwitches || []) fast.set(`${q.edge}:${q.dir}:${q.from}:${q.to}`, q);
+  let hold = null;
   for (const p of P) {
     if (Math.abs(p.to - p.from) < 1e-9 || p.s1 - p.s0 < 1e-9) continue;
     const k = (p.to - p.from) / (p.s1 - p.s0), side = p.dir > 0 ? 0 : 1;
@@ -39,7 +47,16 @@ export function limitsAlong(file, pieces, length, { top = Infinity, gentle = fal
     }
     if (gentle) continue;
     for (const [f, t, v] of file.fine[p.edge][side]) {
-      const a = sOf(f), b = sOf(t);
+      const a = sOf(f), b = sOf(t), q = v === facing && fast.size ? fast.get(`${p.edge}:${side}:${f}:${t}`) : null;
+      if (q) {
+        // (held apart: `at` applies it, open or shut; a metre's other trackwork stays in `fine`)
+        const m0 = Math.max(0, Math.floor(Math.min(a, b))), m1 = Math.min(n - 1, Math.floor(Math.max(a, b)));
+        if (m1 < m0) continue;
+        hold ||= new Int16Array(n).fill(-1);
+        for (let m = m0; m <= m1; m++) if (hold[m] < 0) hold[m] = speedSwitches.length;
+        speedSwitches.push({ number: q.number, trunk: q.trunk, leg: q.leg, a: m0, b: m1, v: q.v, open: false });
+        continue;
+      }
       fill(fine, Math.floor(Math.min(a, b)), Math.floor(Math.max(a, b)), v);
     }
   }
@@ -50,11 +67,14 @@ export function limitsAlong(file, pieces, length, { top = Infinity, gentle = fal
   const values = new Float32Array(Math.ceil(length / STEP) + 1).fill(NONE);
   for (let m = 0; m < n; m++) {
     const i = Math.floor(m / STEP);
-    if (i < values.length) values[i] = Math.min(values[i], base[m], fine[m]);
+    if (i < values.length) values[i] = Math.min(values[i], base[m], fine[m], hold && hold[m] >= 0 ? facing : NONE);
   }
   if (values.length > 1 && values[values.length - 1] === NONE) values[values.length - 1] = values[values.length - 2];
   const metre = (s) => Math.max(0, Math.min(n - 1, Math.floor(s)));
-  return { step: STEP, values, restriction: (s) => fine[metre(s)], at: (s) => { const m = metre(s); return Math.min(base[m], fine[m]); } };
+  // (a speed switch's stretch: its number while open, else the facing switch's speed)
+  const held = (m) => { const k = hold ? hold[m] : -1; if (k < 0) return NONE; const q = speedSwitches[k]; return q.open ? q.v : facing; };
+  return { step: STEP, values, speedSwitches, restriction: (s) => { const m = metre(s); return Math.min(fine[m], held(m)); },
+    at: (s) => { const m = metre(s); return Math.min(base[m], fine[m], held(m)); } };
 }
 
 // Diagnostic boards along a route (src/game.js, the city's src/cityTrackSigns.js): a curve's limit with no real sign (R 25

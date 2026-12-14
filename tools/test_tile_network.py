@@ -161,6 +161,14 @@ class Build(unittest.TestCase):
         S["stops"][0].update({"dir": 1, "p0": None, "p1": None, "point": [0, 70]})
         out, c, none = tn.stop_lanes(S, G, R, lanes, T, E0, N0)
         self.assertEqual(dict(out), {(0, 0): [["U1Z1P", 0, 3900, 6900, 250]]})
+        # (a lane that ends 0.6 m inside the area, and one that begins 2.3 m before its end, between the cuts every
+        # 2 m at 56 and 58 m: the first touches its corner, none; the second's span is its part inside)
+        S["stops"][0].update({"p0": [0, 40], "p1": [0, 60], "point": [0, 60]})
+        two = {"kinds": lanes["kinds"], "lanes": {"edge": [0, 0], "dir": [1, 1], "i": [0, 1], "kind": [0, 0],
+                                                  "off": [250, 250], "w": [300, 300], "from": [0, 5770], "to": [4060, 10000]}}
+        out, c, none = tn.stop_lanes(S, G, R, two, T, E0, N0)
+        self.assertEqual(dict(out), {(0, 0): [["U1Z1P", 1, 5770, 6000, 250]]})
+        self.assertEqual(c["lanes touching a stop's area under STOP_IN m: none"], 1)
 
     def test_every_platform_has_an_access(self):
         out, c = self.build()

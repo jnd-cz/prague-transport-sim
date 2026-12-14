@@ -5,26 +5,22 @@
 // has one anchor, as a line's world draws them (src/catenary.js), from the tile's own files alone:
 // - the track's pieces (tools/tile_tracks.py): [edge, points, sides, m] with x, y, z per point;
 // - the supports' records (tools/tile_features.py): `edge`, `span` (m along the edge), `side` (+1 left as the edge is
-//   drawn), `lat` (m off the track), `also` [[edge, span, side, lat], ...] for the further spans a support carries, `gz`;
-//   a catenary_node is an air node between a bridge's poles (#1174): no pole, the span from it, and its `ties`, the two
-//   points the wire that holds it runs to.
+//   drawn), `lat` (m off the track), `hz` (the height the span hangs from at the support, m), `also` [[edge, span, side,
+//   lat, hz], ...] for the further spans a support carries, `gz`; a catenary_node is an air node between a bridge's poles
+//   (#1174): no pole, the span from it, and its `ties`, the two points the wire that holds it runs to.
 // The wire hangs at the build's height where the tile's track points carry it (their `wire` value, tools/edge_wire.py,
-// #1059: lower under a structure and near one), at its normal height on data without it. Where a structure stands in
-// a span's or a pole's way over the track (the pieces' stretches under one, tools/tile_tracks.py: the build's test of
-// src/catenary.js) the wire hangs from it, and no span or pole is drawn there; on data without them, where the wire
-// runs LOW m or more under normal (which took every span on the wire's way back to normal too: 262 m round Slánská's
-// bridge, #1145). Not here: the zig-zag.
+// #1059: lower under a structure and near one), at its normal height on data without it. A span hangs from the heights
+// the build gives its anchors (tools/tile_features.py hangs, #1059: SPAN_OVER over the rail, a pair's highest over
+// several tracks, a pole on a slope's RISE over its foot); a span with none is not drawn: under a structure the wire
+// hangs from it, and a lone anchor too far off has no arm. Not here: the zig-zag.
 // A span whose track point lies in another tile is drawn there; one with an anchor in another tile shows its one
 // anchor's pole here and no arm.
 import * as THREE from 'three';
 import { CONTACT_WIRE } from './models.js';
 
-const SPAN_OVER = 6.74;   // m over the rails a span hangs from (src/catenary.js)
 const DELTA_RISE = 0.45, DELTA_HALF = 1.0;
-const ARM_MAX = 9;        // m: a single anchor farther than this from its track carries no arm
+const ARM_MAX = 9;        // m: an anchor farther from its track reaches it by no arm (tools/catenary.py ARM)
 const POLE_H = 7.4;       // m: the pole's mesh
-const LOW = 0.3;          // m under its normal height: the wire there hangs from a structure
-const RISE = 1.5;         // m: a pole on ground over its span's height carries the span this far over its foot (#1174)
 
 let shared = null;
 function materials() {
@@ -70,25 +66,20 @@ export function trackAt(byEdge, edge, m) {
   return null;
 }
 
-// The spans of the tile's supports: Map "edge:span" -> { edge, span, L, R } with an anchor { x, y, gz, wall, lat }
+// The spans of the tile's supports: Map "edge:span" -> { edge, span, L, R } with an anchor { x, y, gz, wall, lat, hz }
 export function spans(supports) {
   const out = new Map();
   for (const o of supports) {
-    for (const [edge, span, side, lat] of [[o.edge, o.span, o.side, o.lat], ...(o.also || [])]) {
+    for (const [edge, span, side, lat, hz] of [[o.edge, o.span, o.side, o.lat, o.hz], ...(o.also || [])]) {
       if (edge === undefined || span === undefined) continue;
       const key = `${edge}:${span}`;
       if (!out.has(key)) out.set(key, { edge, span, L: null, R: null });
-      out.get(key)[side > 0 ? 'L' : 'R'] = { x: o.x, y: o.y, gz: o.gz ?? null, wall: o.kind === 'wall_rosette', lat,
+      out.get(key)[side > 0 ? 'L' : 'R'] = { x: o.x, y: o.y, gz: o.gz ?? null, wall: o.kind === 'wall_rosette', lat, hz: hz ?? null,
         ...(o.kind === 'catenary_node' ? { air: true, ties: o.ties || [] } : {}) };
     }
   }
   return out;
 }
-
-// The height a span hangs from at a pole standing at `zg`: the span's own `top`, and on ground over it (a pole on a slope
-// or a wall's top above its track, #1174: the build keeps the surveyed pole where it stands) RISE over the pole's foot,
-// so that the span does not start inside the hill
-export const anchorZ = (top, zg) => Math.max(top, zg + RISE);
 
 // The tile's overhead line as meshes: `tracks` pieces(), `supports` the catenary_pole, wall_rosette and catenary_node
 // records
@@ -111,52 +102,42 @@ export function buildOverhead(tracks, supports) {
   for (const pc of tracks) { if (!byEdge.has(pc.edge)) byEdge.set(pc.edge, []); byEdge.get(pc.edge).push(pc); }
   let drawn = 0, arms = 0, elsewhere = 0, under = 0;
   // (a span over several tracks is recorded once a track, tools/catenary.py cross: one wire between its two anchors,
-  // at the highest of its tracks' span heights, each track's delta hung from it; it was a wire a track, a few cm apart,
-  // #1174)
-  const live = [], pairTop = new Map(), strung = new Set(), tied = new Set(), rosed = new Set();
+  // at the height the build gives them all, each track's delta hung from it; it was a wire a track, a few cm apart, #1174)
+  const strung = new Set(), tied = new Set(), rosed = new Set();
   for (const sp of spans(supports).values()) {
     const t = trackAt(byEdge, sp.edge, sp.span);
     if (!t) { elsewhere++; continue; }
-    if (t.roof ?? t.wire < CONTACT_WIRE - LOW) { under++; continue; } // (under a structure: the wire hangs from it)
-    const k = sp.L && sp.R ? [`${sp.L.x},${sp.L.y}`, `${sp.R.x},${sp.R.y}`].sort().join('|') : null, top = t.z + SPAN_OVER;
-    if (k) pairTop.set(k, Math.max(pairTop.get(k) ?? -Infinity, top));
-    live.push([sp, t, top, k]);
-  }
-  for (const [sp, t, own, pair] of live) {
-    const top = pair ? pairTop.get(pair) : own, zw = t.z + t.wire;
-    const hung = new Map(); // (each anchor's height: a pole's by anchorZ, a rosette's and an air node's the span's)
-    for (const a of [sp.L, sp.R]) {
-      if (!a) continue;
+    const anchors = [sp.L, sp.R].filter((a) => a && a.hz !== null);
+    if (!anchors.length) { under++; continue; } // (no span here: under a structure, or no arm reaches)
+    const pair = sp.L && sp.R ? [`${sp.L.x},${sp.L.y}`, `${sp.R.x},${sp.R.y}`].sort().join('|') : null, zw = t.z + t.wire;
+    for (const a of anchors) {
       if (a.wall) {
-        const k = `${a.x},${a.y},${top}`;
-        if (!rosed.has(k)) { rosed.add(k); roses.push([a.x, top, a.y]); }
-        hung.set(a, top);
+        const k = `${a.x},${a.y},${a.hz}`;
+        if (!rosed.has(k)) { rosed.add(k); roses.push([a.x, a.hz, a.y]); }
         continue;
       }
       if (a.air) {
         // (an air node: the wire that holds it, from the pole or node before it to the one after it, at the span's
         // height; once a node, however many spans it carries)
-        hung.set(a, top);
         const k = `${a.x},${a.y}`;
-        if (!tied.has(k)) { tied.add(k); for (const [x, y] of a.ties) wire.push(V(a.x, top, a.y), V(x, top, y)); }
+        if (!tied.has(k)) { tied.add(k); for (const [x, y] of a.ties) wire.push(V(a.x, a.hz, a.y), V(x, a.hz, y)); }
         continue;
       }
       // (a pole from its foot to 0.4 m over the span, however low it stands; one pole a place, the tallest asked of it)
-      const k = `${a.x},${a.y}`, zg = a.gz ?? t.z, z = anchorZ(top, zg);
-      hung.set(a, z);
-      poles.set(k, { x: a.x, y: a.y, zg, top: Math.max(poles.get(k)?.top ?? -Infinity, z + 0.4) });
+      const k = `${a.x},${a.y}`, zg = a.gz ?? t.z;
+      poles.set(k, { x: a.x, y: a.y, zg, top: Math.max(poles.get(k)?.top ?? -Infinity, a.hz + 0.4) });
     }
     let a = sp.L, b = sp.R;
     if (!a || !b) {
-      // a bracket arm from the one anchor to 0.8 m past the track, on the anchor's level
-      const one = a || b, side = a ? 1 : -1;
-      if (one.lat > ARM_MAX) continue;
-      const far = -side * 0.8;
-      a = one;
-      b = { x: t.x - t.hy * far, y: t.y + t.hx * far, end: true };
+      // a bracket arm from the one anchor to 0.8 m past the track, on the anchor's level; none from a far one, whose
+      // span's other anchor stands in another tile (the build gives a lone far anchor no height)
+      const side = a ? 1 : -1;
+      a = a || b;
+      if (a.lat > ARM_MAX) continue;
+      b = { x: t.x - t.hy * -side * 0.8, y: t.y + t.hx * -side * 0.8, end: true };
       arms++;
     }
-    const za = hung.get(a) ?? top, zb = b.end ? za - 0.25 : hung.get(b) ?? top;
+    const za = a.hz ?? b.hz, zb = b.end ? za - 0.25 : b.hz ?? za;
     if (!pair || !strung.has(pair)) { wire.push(V(a.x, za, a.y), V(b.x, zb, b.y)); if (pair) strung.add(pair); }
     // the delta under the span over this track: a hanger down to DELTA_RISE over the wire, two legs fore and aft
     const la = Math.hypot(t.x - a.x, t.y - a.y), lb = Math.hypot(t.x - b.x, t.y - b.y), u = la / ((la + lb) || 1);

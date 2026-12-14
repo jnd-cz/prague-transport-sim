@@ -17,6 +17,9 @@ by its two ends or one to four T3 cars; the timetable's point wrong, by the stop
 nearest OSM platform is not shown: it is often the other direction's. The maintainer's word on a stop in
 data/truth.json `stopPlaces` is on its card, with only the answers left (KNOWN); a stop it settles gets none.
 
+A stop with a platform bound that gives it no ends along its track (data/city.placement.json: no `p0`; the bound
+platform lies off its stop point) gets the same card, the bound platform's ends in blue (#1058).
+
 **The stop points** (city-stop-points.json, kind "stop point"): which point is where the front stops, by class:
 - `far`: the stop's point (the survey's sign, at Lazarská A the rule's) over stop_points.ASK m from its reference: a
   card each;
@@ -202,8 +205,9 @@ def point_mark(p):
     return {"x": x, "y": y, "label": label, "color": color}
 
 
-def platform_card(st, at, known):
-    """A card for a stop with no platform: its type and its platform (KNOWN: the maintainer's word on it)."""
+def platform_card(st, at, known, bound=None):
+    """A card for a stop with no platform: its type and its platform (KNOWN: the maintainer's word on it). `bound`: the
+    OSM platform bound to it that gives it no ends along its track (#1058): its two ends are shown, and the card says so."""
     word, opts = KNOWN.get(known.get("kind"), (None, EVERY)) if known else (None, EVERY)
     marks = [{"x": st["q"][0], "y": st["q"][1], "label": "the timetable's point", "color": GTFS_C}]
     if at["point"]:
@@ -214,6 +218,12 @@ def platform_card(st, at, known):
     if any(o in CARS for o in opts):
         marks.append({"x": front[0], "y": front[1], "label": "the front a street-level stretch counts back from", "color": FRONT_C})
     said = f" The maintainer: {word} ({known['source'].split(':')[0]})." if word else ""
+    why = "the timetable's stop has no OSM platform beside its track."
+    if bound:
+        a, b = max(((q, r) for q in bound["p"] for r in bound["p"]), key=lambda e: math.dist(e[0][:2], e[1][:2]))
+        marks += [{"x": q[0], "y": q[1], "label": "the OSM platform bound to it, an end", "color": OSM_C} for q in (a, b)]
+        why = (f"the OSM platform bound to it (way {bound.get('way')}, blue) does not lie along its stop point, so the stop "
+               f"has no platform ends along its track.")
     # (the question as the card's answers put it)
     ask = [text for have, text in ((PLATFORM2 in opts, "A platform OSM lacks: place its two ends."),
                                    (STREET2 in opts, "Street-level, its sign on the sidewalk: its two ends, or its length "
@@ -224,9 +234,9 @@ def platform_card(st, at, known):
             "options": opts, "place_options": {o: n for o, n in PLACES.items() if o in opts}, "front": rounded(front),
             # (a page before #967 reads one answer that places a point, `place_option`)
             **({"place_option": MISPLACED} if MISPLACED in opts else {}),
-            "info": f"{st['name']} {st['code']} ({st['id']}; lines {', '.join(st['lines'])}): the timetable's stop has no "
-                    f"OSM platform beside its track.{said} {'What kind of stop is it? ' if len(ask) > 1 else ''}"
-                    f"{' '.join(ask)} (The nearest OSM platform is not shown: it is often the other direction's.)"}
+            "info": f"{st['name']} {st['code']} ({st['id']}; lines {', '.join(st['lines'])}): {why}{said} "
+                    f"{'What kind of stop is it? ' if len(ask) > 1 else ''}{' '.join(ask)}"
+                    + ("" if bound else " (The nearest OSM platform is not shown: it is often the other direction's.)")}
 
 
 def point_card(st, at, cls, members):
@@ -320,8 +330,10 @@ def undrawn_cards(W, S, placement, truth):
     return out
 
 
-def cards(W, S, T, beside, truth, named):
-    """(the stops with no platform's cards, the stop points' cards, the stop points' classes)."""
+def cards(W, S, T, beside, truth, named, no_ends=()):
+    """(the stops with no platform's cards, the stop points' cards, the stop points' classes). `no_ends`: the IDs of
+    the stops whose record has no platform ends (data/city.placement.json, no `p0`): one with a platform bound gets a
+    card of the first set too (#1058: 4 on graph dc3f5662, Bílá Hora C, Královka G, Nádraží Braník D, Divoká Šárka C)."""
     places = {f["id"]: f for f in truth.get("stopPlaces", {}).get("stops", [])}
     given = {f["id"] for f in truth.get("cityPlatforms", {}).get("platforms", [])}
     signs = [f for f in truth.get("stopSigns", {}).get("signs", []) if f.get("id")]
@@ -337,6 +349,8 @@ def cards(W, S, T, beside, truth, named):
             elif (at := sources_at(st, W, T, beside, named)) is not None:
                 a.append(platform_card(st, at, places.get(st["id"])))
             continue
+        if st["id"] in no_ends and st["id"] not in given and (at := sources_at(st, W, T, beside, named)) is not None:
+            a.append(platform_card(st, at, places.get(st["id"]), W["platforms"][st["platform"]]))
         p = W["points"][st["point"]] if st.get("point") is not None else None
         cls = ("far" if "far" in st else "none" if p is None else p["src"] if p["src"] in ("osm", "rule")
                else "track" if not p.get("at") else None)
@@ -362,11 +376,12 @@ def write_sets(root=ROOT):
     W, S, T, beside = load(root)
     with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
         truth = json.load(f)
-    a, b, classes = cards(W, S, T, beside, truth, named_positions(Frame()))
     pp = os.path.join(root, "data", "city.placement.json")
     placement = json.load(open(pp, encoding="utf-8")) if os.path.exists(pp) else {}
     if placement.get("graph") not in (None, S["graph"]):
         sys.exit("data/city.placement.json is not of the graph's build: tools/city_placement.py first")
+    no_ends = {r["id"] for r in placement.get("stops", []) if "band" in r and r.get("p0") is None}
+    a, b, classes = cards(W, S, T, beside, truth, named_positions(Frame()), no_ends)
     u = undrawn_cards(W, S, placement, truth)
     for key, found, extra in (("platforms", a, {}), ("points", b, {"classes": classes}), ("undrawn", u, {})):
         path = os.path.join(root, "reports", "review", SETS[key])

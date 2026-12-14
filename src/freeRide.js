@@ -388,8 +388,12 @@ export class FreeRide {
       // (the way most in line is straight, those left of it left, the others right: src/rideGame.js's names; a second
       // way on one side, as a loop's two tracks both off to the left at Spojovací, is the far one there)
       const off = paths.map((q) => { const t = g.pointAlong(q.out >> 1, q.out & 1, LEG_LOOK), v = [t[0] - here[0], t[1] - here[1]]; return Math.abs(Math.atan2(h[0] * v[1] - h[1] * v[0], h[0] * v[0] + h[1] * v[1])); });
-      const k = off.indexOf(Math.min(...off));
-      paths.forEach((q, j) => { q.name = j < k - 1 ? 'farLeft' : j < k ? 'left' : j > k + 1 ? 'farRight' : j > k ? 'right' : 'straight'; });
+      let k = off.indexOf(Math.min(...off));
+      // (two ways out of a switch the maintainer answered how its lamp shows them, `lampShows`: named as the lamp names
+      // them, src/cityLamps.js _names: 'sides' left and right with no straight, 'other' the other one straight; #1252)
+      const shows = paths.length === 2 ? this.lampShows?.get(p.facing.trunk) : null;
+      if (shows === 'other') k = 1 - k;
+      paths.forEach((q, j) => { q.name = shows === 'sides' ? (j === 0 ? 'left' : 'right') : j < k - 1 ? 'farLeft' : j < k ? 'left' : j > k + 1 ? 'farRight' : j > k ? 'right' : 'straight'; });
       const at = paths.findIndex((q) => q.steps.every(([w, leg]) => w.set === leg));
       return { sw: p.facing, s: p.s1, dist: p.s1 - this.s, legs, set: legs.indexOf(p.facing.set), piece: i, paths, at, corner };
     }
