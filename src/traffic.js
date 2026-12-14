@@ -6,6 +6,7 @@
 // Only the rules and their state live here (#228): plain objects, no meshes. src/trafficView.js draws them: a car's
 // pose (c.pose), an AI tram's set (t.line, t.cars, t.dealt, t.alpha, its lamps' and doors' state), the walkers'
 // places (slot.x, y, z, hx, hy), the lights' aspects. Nothing here reads what is drawn.
+import { trackView } from './trackView.js';
 import { T3, COUPLING_GAP, CAR_PITCH } from './tram.js';
 import { placeUnit } from './articulated.js';
 import { junctionTurns } from './indicators.js';
@@ -415,11 +416,15 @@ export function tramBoxes(sFront, cars, at) {
 
 export class Traffic {
   constructor(data, route, ground, game, rand) {
-    this.route = route;
+    // our route and the opposite one as the rules read them (#1193): what lies by each is found on the track graph's
+    // edges by (edge, offset) and read in that route's s through its pieces (src/trackView.js), not by the route's
+    // drawn line; everything else (its drawn path, the heading) is the route's. A route with no graph route keeps its own.
+    const G = data.trackGraph, view = (r) => (G && r?.graphRoute ? trackView(G, () => r.graphRoute, r) : r);
+    this.route = view(route);
     this.ground = ground;
     this.game = game;
     this.rand = rand;
-    this.back = game.backRoute;
+    this.back = view(game.backRoute);
     // the menu's "Traffic" (TRAFFIC_LEVELS); a scene's game has none: Medium
     this.level = levelOf(game.opts?.traffic);
     this.carCap = this.level.carCap;
@@ -513,7 +518,7 @@ export class Traffic {
     // (on their right: the T3's doors; not at a platform no tram stops at, `unused`, #407)
     // (overlapping platforms of one stop, OSM and GTFS, are one stretch: two stop points in one platform
     // stopped the tram twice, Kobylisy 951 and 1012)
-    const backPl = (game.platforms || []).filter((p) => p.back && p.rt === this.back && p.side < 0 && !p.unused).map((p) => [p.s0, p.s1]).sort((a, b) => a[0] - b[0]);
+    const backPl = (game.platforms || []).filter((p) => p.back && p.rt === game.backRoute && p.side < 0 && !p.unused).map((p) => [p.s0, p.s1]).sort((a, b) => a[0] - b[0]);
     const runs = [];
     for (const [a, b] of backPl) if (runs.length && a < runs[runs.length - 1][1] + 10) runs[runs.length - 1][1] = Math.max(runs[runs.length - 1][1], b); else runs.push([a, b]);
     const ends = runs.map(([, b]) => b - 1);
@@ -527,10 +532,10 @@ export class Traffic {
       back: { turns: [], kerb: [], stops: [] },
     };
     if (this.back) {
-      const pl = (game.platforms || []).filter((q) => q.back && q.rt === this.back && q.side < 0 && !q.unused).sort((a, b) => a.s1 - b.s1);
+      const pl = (game.platforms || []).filter((q) => q.back && q.rt === game.backRoute && q.side < 0 && !q.unused).sort((a, b) => a.s1 - b.s1);
       Object.assign(this.lampWays.back, { kerb: pl.filter((q) => q.kerb != null).map((q) => q.s1 - 1), stops: pl.map((q) => ({ s: q.s1 - 1, name: q.name })) });
     }
-    const backNames = new Set((game.platforms || []).filter((p) => p.back && p.rt === this.back && p.side < 0 && !p.unused).map((p) => p.name));
+    const backNames = new Set((game.platforms || []).filter((p) => p.back && p.rt === game.backRoute && p.side < 0 && !p.unused).map((p) => p.name));
     this.noOppositeStop = this.back ? game.stops.filter((st) => !backNames.has(st.name)).map((st) => ({ stop: st.name, s: st.target })) : [];
     // a junction's stop line for oncoming trams (backCross − 6, in update) inside a platform: the point lay up to 1.7 m past
     // the line, and a tram pulling in as the signal turned red rolled over it to reach the point (line 37 s 4688, line 9
@@ -2653,10 +2658,12 @@ export class Traffic {
     const ours = this.game.tram;
     for (const [route, trams] of [[this.route, [ours, ...this.ahead]], [this.back, this.oncoming]]) {
       if (!route || !trams.length) continue;
-      const n = route.nearest(ahead.x, ahead.y, NEAR_TRAM);
+      // (within TRACK_CLEAR and a little: what is further does not count here, and the edges' lookup, src/trackView.js,
+      // searches no further, #1193)
+      const n = route.nearest(ahead.x, ahead.y, NEAR_TRAM, TRACK_CLEAR + 0.1);
       if (!n || n.d > TRACK_CLEAR) continue;
       const sA = n.s, dA = n.d; // (NEAR_TRAM is the next call's too)
-      const h = route.nearest(here.x, here.y, NEAR_TRAM);
+      const h = route.nearest(here.x, here.y, NEAR_TRAM, TRACK_CLEAR + 0.1);
       if (h && (h.d < RAILS || h.d < dA + 0.05)) continue;
       for (const t of trams) {
         if (!t || (t !== ours && (t.alpha ?? 1) < 0.3)) continue;
