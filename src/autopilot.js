@@ -168,6 +168,10 @@ export class Autopilot {
       const needStop = needed(st); // (src/stopRules.js: a request stop with nobody to board or alight is passed)
       if ((!st.served && needStop) || g.doorState !== 'closed') consider(st.target, true, 'stop');
     }
+    // (a run's rest on a terminus's track: it stands there until its vehicle's plan moves on to the first stop, as the
+    // timetable's trams do, not at the first stop from its arrival on, #1247, #1285 point 4; the city's page only)
+    const hold = g.restHold?.();
+    if (hold) consider(hold.s, true, 'rest');
     // a signal: when its GO starts blinking, stop if that is comfortable (~0.9 m/s2), else clear the
     // junction on it and keep going (the controller holds the phase for a committed tram); braking
     // for a blinking GO it could not stop for took it over the line on red (line 17 s 3158)

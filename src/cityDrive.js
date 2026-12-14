@@ -79,7 +79,7 @@ import { CityJunctions } from './cityJunctions.js';
 import { CityLamps } from './cityLamps.js';
 import { runSeed } from './random.js';
 import { readRuns, provisional } from './runCards.js';
-import { runRoute, tripAt, forward, startStop, runUrl } from './cityRun.js';
+import { runRoute, runOf, tripAt, forward, startStop, runUrl } from './cityRun.js';
 import { listTimetables, dayTimetable, archiveIndex, timetableBuffer, layoutsFor } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
 import { RideGame, OFF_ROUTE, COARSE } from './rideGame.js';
@@ -370,8 +370,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   if (tripId) {
     try {
       if (!dayCtx) throw new Error('no timetable read');
-      // (the turns as a one-ended car drives them: forward only)
-      run = runRoute(dayCtx.day, new Map(dayCtx.routes.routes.map((r) => [r.shape, r])), forward(Ways, graph, dayCtx.speeds.dir), tripId);
+      // (the turns by its vehicle's plan, as the timetable's trams have theirs, where that has no reversal; else as a
+      // one-ended car drives them: forward only, #1247)
+      const at = runOf(dayCtx.day, tripId), F = dayFleet(dayCtx), fv = at && F.vehicles.find((v) => v.trips[0].id === at.vehicle.trips[0]);
+      run = runRoute(dayCtx.day, new Map(dayCtx.routes.routes.map((r) => [r.shape, r])), forward(Ways, graph, dayCtx.speeds.dir), tripId, Infinity, fv ? F.plan(fv) : null);
       if (run.error) throw new Error(run.error);
       line = run.rec;
       first = startStop(run.rec, +q0.get('stop') || 0); // (`&stop=`: the call of the trip it begins at, the menu's, #1202)
@@ -1141,15 +1143,24 @@ async function readDay(load, graph, date) {
   return { routes, speeds, truth, depots, stops, day, rests, limits, ways: new Ways(graph, speeds.dir, places) };
 }
 
-// the day's vehicles over the graph (src/cityRuns.js), the near ones driven (src/cityTrams.js); `mine`: the player's
-// run (its vehicles are the player's tram, not among these)
-function timetableTrams({ routes, truth, day, rests, ways, limits }, graph, ride, world, length, mine = null, opts = {}) {
-  const others = mine ? { ...day, runs: day.runs.filter((r) => r !== mine) } : day;
+// the day's vehicles over the graph (src/cityRuns.js), planned once a day with the player's among them (#1247: its run
+// takes its vehicle's turns, and the others plan their tracks with it there)
+function dayFleet(ctx) {
+  if (ctx.fleet) return ctx.fleet;
+  const { routes, truth, day, rests, ways, limits } = ctx;
   // (the limits: the trams drive at the track's and wait at the stops for their departures, #1195)
-  const fleet = new Fleet(ways, routes.routes, others, { rests, single: truth.singleCars, limits });
+  const fleet = new Fleet(ways, routes.routes, day, { rests, single: truth.singleCars, limits });
   const t0 = performance.now(), w = fleet.restStats().all;
   console.log(`free ride: ${fleet.vehicles.length} vehicles of ${day.date}'s timetable (read in ${day.ms} ms, planned in ${Math.round(performance.now() - t0)} ms); ` +
     `${w.stands} waits on the termini's tracks: ${w.preferred} on their line's, ${w.moved} moved to another, ${w.held} held behind one leaving later ` +
     `(${Math.round(w.heldS / 60)} min), ${w.over} stopped short behind a queue past the track (${w.short} on another), ${w.plain} at the first stop`);
-  return new CityTrams(fleet, graph, (e, off) => ride._z(e, off), world, length, opts);
+  return (ctx.fleet = fleet);
+}
+
+// the near ones of the day's vehicles driven (src/cityTrams.js); `mine`: the player's run (its vehicles are the
+// player's tram, not among these)
+function timetableTrams(ctx, graph, ride, world, length, mine = null, opts = {}) {
+  const fleet = dayFleet(ctx), ids = new Set(mine ? mine.vehicles.map((v) => v.trips[0]) : []);
+  const skip = new Set(fleet.vehicles.filter((v) => ids.has(v.trips[0].id)));
+  return new CityTrams(fleet, graph, (e, off) => ride._z(e, off), world, length, { ...opts, skip });
 }

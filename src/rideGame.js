@@ -261,6 +261,22 @@ export class RideGame {
     return d > 1 ? d : Infinity;
   }
 
+  // Where a run's rest stands it on a terminus's track (#1247, #1285 point 4): its vehicle's plan (src/cityRun.js runRoute
+  // `turns`) stands it there and moves it on to the first stop at the last leg's time, `approach` s before the
+  // departure (data/city.rests.json); before, the autopilot drove on to the first stop at once and waited there.
+  // { s (the ride's), until (the clock) } for the autopilot, or null: no rest ahead, or its time come
+  restHold() {
+    const L = this.ride.line, turns = this.onRun ? L?.rec.turns : null;
+    if (!turns) return null;
+    for (const t of turns) {
+      if (!t.rest) continue;
+      const leg = t.rest.legs[t.rest.legs.length - 1], at = L.s0 + t.s + leg.s0;
+      if (at < this.tram.s - 1) continue; // (passed)
+      return this.clock < leg.t0 ? { s: at, until: leg.t0 } : null;
+    }
+    return null;
+  }
+
   // ------------------------------------------------------------------ a run's stops (#1184)
   // on a run's route still (src/freeRide.js `following`), or past its end (its last stop's sign) until the run ends
   get onRun() { return !!this.run && !this.ended && (this.ride.following || this.ride.left?.why === 'end'); }
