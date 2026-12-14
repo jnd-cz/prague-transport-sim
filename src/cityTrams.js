@@ -206,7 +206,7 @@ export class CityTrams {
         if (a === 'stop' && n.go === sig && (d > (n.v * n.v) / 2.2 + 0.5 || n.v < 0.3)) n.go = null;
         if (n.go === sig) { J.hold(sig); continue; }
         this._hold(d, 'signal', sig);
-        if (d < STAND && n.v < 0.1 && !w.standing) J.stand(sig, v, dt); // (not while it dwells at a stop there)
+        if (d < STAND && n.v < 0.1) J.stand(sig, v, dt); // (dwelling at a stop there too: the maintainer on #1296, 2026-12-14)
         break;
       }
     }

@@ -226,10 +226,12 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   first collector, 4.5 m behind the front, is past it while the tram stands (tools/junctions.py IN_BACK). It stands
   there only at the sign: 89 of the city's 598 tram heads stand less than 3 m past a stop's sign (hung at the
   platform's end), and the autopilot, stopping 3 m before a head at stop (0.8 m more short of its point), stood 1-2 m
-  short of the sign with its first collector 0.3-0.8 m before the contact. With no call lit the city's page waited for
-  the call by hand, 37 s at Nademlejnská on line 37's route; the line game's driver calls by hand with the doors open
-  too, and its `held.signal` leaves such a stand out (Checks, below). A tram stops at the sign of its next stop where that lies within the 3 m
-  (src/autopilot.js; src/cityTrams.js `_stopShort`, #1195). A route that begins at the stop (a trip from it) has its
+  short of the sign with its first collector 0.3-0.8 m before the contact. With no call lit the city's page, whose
+  driver called by hand only with the doors closed, waited 37 s at Nademlejnská on line 37's route; the line game's
+  `held.signal` leaves such a stand out (Checks, below). A tram stops at the sign of its next stop where that lies
+  within the 3 m (src/autopilot.js; src/cityTrams.js `_stopShort`, #1195). A driver standing at red with no call lit
+  calls by hand after 10 s, the doors open or not, on both pages ("doors open too", the maintainer on #1296,
+  2026-12-14; src/lineJunctions.js LOCK). A route that begins at the stop (a trip from it) has its
   check-in before its start: clamped to the start, it was a second contact of the group at the sign, the nearer of
   the two, which `bind` takes and no standing tram reaches (Starý Hloubětín, 26 s); such a route now puts none where
   another runs there (22 contacts of 20 controllers). The
