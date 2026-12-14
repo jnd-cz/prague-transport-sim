@@ -25,7 +25,7 @@ export class RideLists {
     const R = this.ride;
     if (this.made === R.made) return false;
     this.made = R.made;
-    const along = new PlacementAlong(R.route);
+    const along = new PlacementAlong(R.route, { passes: true }); // (a run's trips pass the same stops again, #1285)
     this.stops = along.stops(this.placement.stops).map((st) => ({ ...st, target: st.sign ?? st.s }));
     this.signals = along.signals(this.placement.signals);
     // the limits along the route, a metre each (under the car's top speed)

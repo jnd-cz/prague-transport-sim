@@ -119,7 +119,7 @@ export function createCityOverlay(scene, ctx) {
       n.signal++;
     }
     if (ctx.placement) {
-      const A = new PlacementAlong(ride.route);
+      const A = new PlacementAlong(ride.route, { passes: true });
       for (const r of A.roads(ctx.placement.roads)) { across(r.s - (r.half || 1.5), 'wide', 0xffffff, 0.15); n.conflict++; }
       for (const s of A.crossings(ctx.placement.crossings)) { across(s - 2, 'wide', 0xffffff, 0.15); n.conflict++; }
     }

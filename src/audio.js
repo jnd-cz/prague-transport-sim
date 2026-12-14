@@ -197,7 +197,7 @@ export function initAnnouncementMenu(getLang, onLangChange) {
   line.addEventListener('change', visibility);
 }
 
-function callsForRun(pack, line, stops, terminus) {
+export function callsForRun(pack, line, stops, terminus) {
   const verified = pack.lines[line];
   if (verified?.length === stops.length && verified.every((stop, i) =>
     stop.name === stops[i].name && stop.request === !!stops[i].request)) return verified.map(stop => stop.segments);
@@ -210,7 +210,8 @@ function callsForRun(pack, line, stops, terminus) {
     if (!name) return [];
     const segments = stop.request ? [name, 'request'] : [name];
     const next = stops[i + 1];
-    if (line === 'city' ? terminus != null && stop.id === terminus : !next) segments.push('terminus');
+    // (the city's: a run's trip's last stop, `last`, #1285; else the ride's end stop)
+    if (line === 'city' ? stop.last ?? (terminus != null && stop.id === terminus) : !next) segments.push('terminus');
     else if (next && clipFor(next)) {
       segments.push('next', clipFor(next));
       if (next.request) segments.push('next-request');
