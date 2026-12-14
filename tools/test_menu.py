@@ -27,7 +27,7 @@ SIZES = {"phone": ((390, 844), True), "desktop": ((1280, 720), False)}
 TABS = ["drive", "gameplay", "graphics", "audio", "vehicles", "controls", "data", "about"]
 # where the old card's controls went (the issue's table), and the buttons
 WHERE = {"drive": ["selLine", "selStop", "selTrip"],
-         "gameplay": ["optAssist", "optAuto", "optDeadman", "optAutoSwitch", "optObst", "optWeather", "optTemp"],
+         "gameplay": ["optAssist", "optAuto", "optDeadman", "optAutoSwitch", "optObst", "optTraffic", "optWeather", "optTemp"],
          "graphics": ["optScale", "optAA", "optPerf", "btnPerfTest", "btnPerfRef"],
          "audio": ["optVolume", "optMute", "optAnnouncementVoice", "optAnnouncementDistance", "optAnnouncementVolume"],
          "vehicles": ["optModel", "optFleet", "optLivery", "optSounds", "optCars", "pkgBody"],

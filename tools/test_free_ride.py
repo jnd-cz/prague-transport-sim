@@ -83,9 +83,10 @@ DRIVE = """async () => {
   const here = () => { const p = R.at(R.s); return { s: R.s, edge: R.place.edge, x: p[0], y: p[1], z: p[2], ground: lookup.height(p[0], p[1]) }; };
   const out = { opened: A.opened, objects0, start: here(), car: A.model.userData.cars[0].position.y };
   // (the overhead line at the build's wire height, src/tileOverhead.js: a made-up tile of one track along x at z 200
-  // whose points carry the wire, 4.2 m over the rails from x 20 on, and two spans, one where it is low)
+  // whose points carry the wire, 4.2 m over the rails from x 20 on, and two spans at the heights the build gives their
+  // anchors, tools/tile_features.py hangs: 206.74, none for the one under a structure)
   {
-    const { pieces, buildOverhead, trackAt, anchorZ } = await import('/src/tileOverhead.js');
+    const { pieces, buildOverhead, trackAt } = await import('/src/tileOverhead.js');
     const fields = ['x', 'y', 'z', 'tilt', 'lift', 'wire'], vals = [];
     for (let i = 0; i <= 20; i++) vals.push(i * 2, 0, 0, 0, 0, i < 10 ? 5.34 : 4.2);
     const header = { o: [0, 0, 200], pieces: [[7, 21, 0, 0]] };
@@ -93,25 +94,24 @@ DRIVE = """async () => {
     const five = [];
     for (let i = 0; i <= 20; i++) five.push(i * 2, 0, 0, 0, 0);
     const P5 = pieces(header, Float32Array.from(five));
-    const sup = [{ kind: 'catenary_pole', x: 6, y: 5, gz: 200, edge: 7, span: 6, side: 1, lat: 5 }, { kind: 'catenary_pole', x: 6, y: -5, gz: 200, edge: 7, span: 6, side: -1, lat: 5 },
-      { kind: 'catenary_pole', x: 30, y: 5, gz: 200, edge: 7, span: 30, side: 1, lat: 5 }, { kind: 'catenary_pole', x: 30, y: -5, gz: 200, edge: 7, span: 30, side: -1, lat: 5 }];
-    const o6 = buildOverhead(P6, sup), o5 = buildOverhead(P5, sup);
-    // (with the build's stretches under a structure, tools/tile_tracks.py: the low wire alone leaves no span out, the
-    // stretch does: 26-34 m holds the span at 30, the one at 6 under no structure)
-    const roofed = { o: [0, 0, 200], pieces: [[7, 21, 0, 0, [[26, 34]]]] }, bare = { o: [0, 0, 200], pieces: [[7, 21, 0, 0]] };
-    const oR = buildOverhead(pieces(roofed, Float32Array.from(vals), fields, true), sup), oB = buildOverhead(pieces(bare, Float32Array.from(vals), fields, true), sup);
+    const sup = [{ kind: 'catenary_pole', x: 6, y: 5, gz: 200, edge: 7, span: 6, side: 1, lat: 5, hz: 206.74 }, { kind: 'catenary_pole', x: 6, y: -5, gz: 200, edge: 7, span: 6, side: -1, lat: 5, hz: 206.74 },
+      { kind: 'catenary_pole', x: 30, y: 5, gz: 200, edge: 7, span: 30, side: 1, lat: 5, hz: 206.74 }, { kind: 'catenary_pole', x: 30, y: -5, gz: 200, edge: 7, span: 30, side: -1, lat: 5, hz: 206.74 }];
+    const roofedSup = sup.map((o) => (o.span === 30 ? { ...o, hz: null } : o)); // (the build: the span at 30 under a structure)
+    const o6 = buildOverhead(P6, roofedSup), o5 = buildOverhead(P5, sup);
     const ys = (o) => { const a = o.meshes.find((m) => m.isLineSegments).geometry.attributes.position, v = []; for (let i = 0; i < a.count; i++) v.push([a.getX(i), a.getY(i), a.getZ(i)]); return v; };
     const byE = new Map([[7, P6]]);
     out.overheadWire = { at6: trackAt(byE, 7, 6).wire, at30: trackAt(byE, 7, 30).wire, spans6: o6.spans, under6: o6.under, spans5: o5.spans, under5: o5.under,
       low: Math.min(...ys(o6).filter((v) => Math.abs(v[2]) < 1e-6 && v[0] >= 22).map((v) => v[1])), high: Math.min(...ys(o5).filter((v) => Math.abs(v[2]) < 1e-6).map((v) => v[1])),
-      poles6: o6.poles, poles5: o5.poles, roofed: [oR.spans, oR.under], bare: [oB.spans, oB.under] };
-    // (a pole on a slope 10 m over the rails, #1174: the span hangs from it 1.5 m over its foot, not from inside the hill)
-    const hill = buildOverhead(P5, [{ ...sup[0], gz: 210 }, sup[1]]);
-    out.overheadWire.hill = [anchorZ(206.74, 200), anchorZ(206.74, 210), Math.max(...ys(hill).filter((v) => v[0] === 6 && Math.abs(v[2] + 5) < 1e-6).map((v) => v[1]))];
+      poles6: o6.poles, poles5: o5.poles };
+    // (a pole on a slope 10 m over the rails, #1174: the build hangs the span from it 1.5 m over its foot; the wire runs
+    // from that height to the other pole's)
+    const hill = buildOverhead(P5, [{ ...sup[0], gz: 210, hz: 211.5 }, sup[1]]);
+    const end = (y) => Math.max(...ys(hill).filter((v) => v[0] === 6 && Math.abs(v[2] + y) < 1e-6).map((v) => v[1]));
+    out.overheadWire.hill = [end(5), end(-5)];
     // (air nodes at 18 m between the poles at 6 and 30, #1174: a span between them, no pole, each held by the wire from
     // the pole before it to the one after it)
-    const air = buildOverhead(P5, [...sup, { kind: 'catenary_node', x: 18, y: 3, gz: 200, edge: 7, span: 18, side: 1, lat: 3, ties: [[6, 5], [30, 5]] },
-      { kind: 'catenary_node', x: 18, y: -3, gz: 200, edge: 7, span: 18, side: -1, lat: 3, ties: [[6, -5], [30, -5]] }]);
+    const air = buildOverhead(P5, [...sup, { kind: 'catenary_node', x: 18, y: 3, gz: 200, edge: 7, span: 18, side: 1, lat: 3, hz: 206.74, ties: [[6, 5], [30, 5]] },
+      { kind: 'catenary_node', x: 18, y: -3, gz: 200, edge: 7, span: 18, side: -1, lat: 3, hz: 206.74, ties: [[6, -5], [30, -5]] }]);
     const seg = ys(air), tie = (x0, y0, x1, y1) => seg.some((v, i) => i % 2 === 0 && v[0] === x0 && v[2] === -y0 && seg[i + 1][0] === x1 && seg[i + 1][2] === -y1);
     out.overheadWire.air = { spans: air.spans, poles: air.poles, ties: [tie(18, 3, 6, 5), tie(18, 3, 30, 5), tie(18, -3, 6, -5), tie(18, -3, 30, -5)] };
     // (one span over two tracks 5 cm apart in height, recorded for each, #1174: one wire between its anchors, a delta
@@ -119,8 +119,8 @@ DRIVE = """async () => {
     const two = [];
     for (const [yy, zz] of [[0, 0], [-3, 0.05]]) for (let i = 0; i <= 20; i++) two.push(i * 2, yy, zz, 0, 0);
     const P2 = pieces({ o: [0, 0, 200], pieces: [[7, 21, 0, 0], [8, 21, 0, 0]] }, Float32Array.from(two));
-    const both = buildOverhead(P2, [{ kind: 'catenary_pole', x: 10, y: 5, gz: 200, edge: 7, span: 10, side: 1, lat: 5, also: [[8, 10, 1, 8]] },
-      { kind: 'catenary_pole', x: 10, y: -8, gz: 200, edge: 7, span: 10, side: -1, lat: 8, also: [[8, 10, -1, 5]] }]);
+    const both = buildOverhead(P2, [{ kind: 'catenary_pole', x: 10, y: 5, gz: 200, edge: 7, span: 10, side: 1, lat: 5, hz: 206.79, also: [[8, 10, 1, 8, 206.79]] },
+      { kind: 'catenary_pole', x: 10, y: -8, gz: 200, edge: 7, span: 10, side: -1, lat: 8, hz: 206.79, also: [[8, 10, -1, 5, 206.79]] }]);
     const sb = ys(both);
     out.overheadWire.both = { spans: both.spans, across: sb.filter((v, i) => i % 2 === 0 && v[0] === 10 && Math.abs(v[2] + 5) < 1e-6 && sb[i + 1][0] === 10 && Math.abs(sb[i + 1][2] - 8) < 1e-6).length };
   }
@@ -147,7 +147,8 @@ DRIVE = """async () => {
     await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
     let lo = Infinity, hi = 0;
     for (const v of L.limit) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-    out.lists = { stops: L.stops.length, names: L.stops.slice(0, 3).map((st) => st.name), signals: L.signals.filter((x) => !x.drop).length, heads: A.junctions ? A.heads.size : null, routeHeads: A.junctions ? L.signals.filter((x) => !x.drop && Math.abs(x.s - A.ride.s) < 450 && A.heads.has(x.key)).length : null, routeNear: L.signals.filter((x) => !x.drop && Math.abs(x.s - A.ride.s) < 450).length, posts: A.posts.children.length,
+    out.lists = { stops: L.stops.length, names: L.stops.slice(0, 3).map((st) => st.name), signals: L.signals.filter((x) => !x.drop).length, heads: A.junctions ? A.heads.size : null, routeHeads: A.junctions ? L.signals.filter((x) => !x.drop && Math.abs(x.s - A.ride.s) < 450 && A.heads.has(x.key)).length : null, routeNear: L.signals.filter((x) => !x.drop && Math.abs(x.s - A.ride.s) < 450).length, posts: A.posts.children.length, signed: L.stops.filter((st) => !st.pass && window.tileObjects?.signs?.has(st.id)).length,
+      tileSigns: !!window.tileObjects?.hasStopFurniture,
       ordered: L.stops.every((st, i) => !i || st.target >= L.stops[i - 1].target), start: L.limitAt(R.s), lo, hi,
       atSwitch: n1 ? L.limitAt(n1.s + 2) : null, facing: L.facts.facing, general: L.facts.general, floor: L.facts.smallRadius,
       next: L.nextStop(R.s)?.name ?? null, made: [L.made, R.made] };
@@ -368,9 +369,9 @@ def main():
         # data without it; the span where it is low left out with its poles, the other drawn)
         check(abs(w["at6"] - 5.34) < 1e-5 and abs(w["at30"] - 4.2) < 1e-5 and abs(w["low"] - 204.2) < 1e-4 and abs(w["high"] - 205.34) < 1e-4,
               f"the tiles' wire by its points' height: {w}")
-        check((w["spans6"], w["under6"], w["poles6"]) == (1, 1, 2) and (w["spans5"], w["under5"], w["poles5"]) == (2, 0, 4), f"the spans under a low wire: {w}")
-        check(w["roofed"] == [1, 1] and w["bare"] == [2, 0], f"with the build's stretches under a structure, those decide: {w['roofed']}, none {w['bare']}")
-        check(all(abs(a - b) < 1e-4 for a, b in zip(w["hill"], (206.74, 211.5, 211.5))), f"a span from a pole on a slope over its track hangs from the pole: {w['hill']}")
+        check((w["spans6"], w["under6"], w["poles6"]) == (1, 1, 2) and (w["spans5"], w["under5"], w["poles5"]) == (2, 0, 4),
+              f"a span the build gives no height (under a structure) left out with its poles: {w}")
+        check(all(abs(a - b) < 1e-4 for a, b in zip(w["hill"], (211.5, 206.74))), f"a span from a pole on a slope hangs at the build's height there: {w['hill']}")
         check(w["air"] == {"spans": 3, "poles": 4, "ties": [True] * 4}, f"a span between air nodes, no pole, each node held by its wire (#1174): {w['air']}")
         check(w["both"] == {"spans": 2, "across": 1}, f"one wire for a span over two tracks, a delta over each (#1174): {w['both']}")
         if r.get("objects0") and r["objects0"].get("zebraTiles"):
@@ -387,11 +388,14 @@ def main():
         li = r.get("lists")
         if li:
             check(li["stops"] >= 1 and li["ordered"] and li["next"], f"the stops along the route: {li['stops']}, in order {li['ordered']}, the next {li['next']}")
-            # (with the junctions read the heads are theirs, every track's within sight, apart from the posts, #1195)
+            # (with the junctions read the heads are theirs, every track's within sight, #1195; the stops' signs are the
+            # tiles', of every track: the route's stops in the held tiles have theirs, #1058)
             if li["heads"] is None:
-                check(li["posts"] == li["stops"] + li["signals"], f"{li['posts']} posts for {li['stops']} stops and {li['signals']} signals")
+                check(li["posts"] == li["signals"], f"{li['posts']} posts for {li['signals']} signals")
             else:
-                check(li["posts"] == li["stops"], f"{li['posts']} posts for {li['stops']} stops")
+                check(li["posts"] == 0, f"{li['posts']} posts with the junctions' heads read")
+            if li["tileSigns"]:
+                check(li["signed"] >= 1, f"no sign of the route's {li['stops']} stops in the held tiles")
                 check(li["routeHeads"] == li["routeNear"] and li["heads"] >= li["routeHeads"], f"{li['routeHeads']} of the route's {li['routeNear']} heads near stand, {li['heads']} heads in all")
             # (the build's limits, #1056: a posted speed may lie over the general one, up to the car's 65 km/h)
             check(li["floor"] <= li["lo"] and li["hi"] <= TOP and li["floor"] <= li["start"] <= TOP, f"the limits {li['lo']}-{li['hi']} km/h, {li['start']} at the start (the rules: {li['floor']}-{TOP})")

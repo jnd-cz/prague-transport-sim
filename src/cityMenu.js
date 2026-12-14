@@ -21,8 +21,7 @@ import { initRunPicker } from './runMenu.js';
 import { hm } from './runPicker.js';
 import { runUrl } from './cityRun.js';
 import { RouteFile } from './routeFile.js';
-import { GFX, setting, setSetting, gfxQuery } from './gfx.js';
-import { REF_LINE } from './perfTest.js';
+import { GFX, setting, setSetting } from './gfx.js';
 import { AutoScale } from './autoscale.js';
 
 const $ = (id) => document.getElementById(id);
@@ -45,8 +44,9 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   let run = null, freeLast = false;
   const fromSel = $('pickFrom'), fromBox = $('pickFromBox');
   const runPicked = () => {
-    const r = run.r, k = +fromSel.value || 0, c = run.calls[k], no = r.run != null ? `${r.group}/${r.run}` : r.line;
-    picked = { url: runUrl(r.id, run.date, k), label: t('menu.run', { run: no, line: r.line, time: hm(c ? c.at : r.dep), from: c ? c.name : r.from, to: r.to }) };
+    // (`depot`: the run begun in its depot's yard before its vehicle's first trip, #1247)
+    const r = run.r, depot = fromSel.value === 'depot', k = depot ? 0 : +fromSel.value || 0, c = run.calls[k], no = r.run != null ? `${r.group}/${r.run}` : r.line;
+    picked = { url: runUrl(r.id, run.date, k, depot), label: t('menu.run', { run: no, line: r.line, time: hm(c ? c.at : r.dep), from: depot ? t('menu.fromDepot') : c ? c.name : r.from, to: r.to }) };
     showStart();
   };
   fromSel.addEventListener('change', runPicked);
@@ -113,7 +113,7 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
       if (x.w.city) {
         freeLast = false;
         run = { r: x.r, date: picker.day.date, calls: picker.calls(x.r) };
-        fromSel.replaceChildren(...run.calls.map((c) => new Option(`${hm(c.at)} ${c.name}`, c.si)));
+        fromSel.replaceChildren(...(x.r.out ? [new Option(t('menu.fromDepot'), 'depot')] : []), ...run.calls.map((c) => new Option(`${hm(c.at)} ${c.name}`, c.si)));
         fromSel.value = String(x.r.si ?? 0); // (by a stop: the stop asked for)
         fromBox.hidden = !run.calls.length;
         runPicked();
@@ -168,7 +168,8 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   $('btnPerfTest').dataset.i18n = 'menu.perfCity'; // (a language changed sets it again)
   $('btnPerfTest').textContent = t('menu.perfCity');
   if (perfTest) $('btnPerfTest').addEventListener('click', () => { void perfTest(); });
-  $('btnPerfRef').addEventListener('click', () => { location.search = `?line=${REF_LINE}&reftest=city${gfxQuery}`; });
+  if (perfTest) $('btnPerfRef').addEventListener('click', () => { void perfTest(); }); // (the reference run is the city's, #1308)
+  $('btnPerfRef').hidden = !perfTest;
   // About: the city's files' credits, and which commit and data a deployed copy is (src/main.js's)
   $('attrib').textContent = attribution;
   if (!['localhost', '127.0.0.1'].includes(location.hostname)) fetch('version.json').then((r) => (r.ok ? r.json() : null)).then((v) => {

@@ -47,7 +47,7 @@ import { ChunkedGeometry, GROUND_SNOW, STREET_SNOW, addRibbon, addSide } from '.
 import { Features, VERSION as FEATURES_VERSION } from './features.js';
 import { buildStreetDetail } from './streets.js';
 import { buildFurniture } from './furniture.js';
-import { buildShelters } from './platforms.js';
+import { buildShelters, buildStopFurniture } from './platforms.js';
 import { buildOverhead, pieces, trackAt } from './tileOverhead.js';
 import { landmarkHaze } from './landmarks.js';
 import { cellKey } from './cityLandmarks.js';
@@ -196,6 +196,9 @@ export class TileObjects {
     // build has it, tools/tile_tracks.py)
     this.trackFields = index.layers.tracks?.fields || ['x', 'y', 'z', 'tilt', 'lift'];
     this.trackRoofs = !!index.layers.tracks?.roofs; // (the pieces' stretches under a structure: src/tileOverhead.js)
+    // (the stops' signs and rule's shelters in the platforms layer, tools/tile_platforms.py FURNITURE: the games stand none)
+    this.hasStopFurniture = index.layers.platforms?.furniture === 1 && this._wants('platforms');
+    this.signs = new Map(); // a stop's id -> its sign's model, of the tiles held
     this.hasTracks = !!index.layers.tracks; // (the rails are the tiles': src/cityMain.js makes none for the whole city)
     // (rails: glossy when wet, roughness set by the weather; src/world.js railMat)
     this.railMat = new THREE.MeshStandardMaterial({ color: 0xc4c7cc, metalness: 0.6, roughness: 0.4 });
@@ -204,7 +207,7 @@ export class TileObjects {
     this.wires = new Map(); // key -> the tile's track pieces by edge, with the wire's height (wireAt)
     this.busy = new Set();
     this.failed = new Map(); // key -> when to ask again (ms)
-    this.fetched = { tiles: 0, files: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, decks: 0, platforms: 0, spans: 0, poles: 0, ms: 0 };
+    this.fetched = { tiles: 0, files: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, decks: 0, platforms: 0, signs: 0, ruleShelters: 0, spans: 0, poles: 0, ms: 0 };
     // (a tunnel's vault and floor, and its portals' stone: src/structures.js buildRockTunnels' two)
     this.tunnelIn = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.tunnelOut = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wet: wetFactor('#8b8475', '#6b6559'), snow: GROUND_SNOW });
@@ -474,10 +477,19 @@ export class TileObjects {
   }
 
   // a tile's platform strips (tools/tile_platforms.py, #1058): triangles' corners x, y, z from the tile's origin, the
-  // tops' first (`runs`), then the kerbs' faces; a platform to the checks (tools/lint.js), as a line's own strip was
+  // tops' first (`runs`), then the kerbs' faces; a platform to the checks (tools/lint.js), as a line's own strip was.
+  // And its stops' signs and rule's shelters (src/platforms.js buildStopFurniture; this.signs: a stop's id -> its sign
+  // while its tile is held).
   _platforms({ header, at, end, buf }) {
+    const things = buildStopFurniture(header);
+    for (const m of things) {
+      m.userData.part = 'platforms';
+      if (m.userData.sign) { this.signs.set(m.userData.stop, m); const free = m.dispose; m.dispose = () => { if (this.signs.get(m.userData.stop) === m) this.signs.delete(m.userData.stop); free(); }; }
+    }
+    this.fetched.signs += header.signs?.length ?? 0;
+    this.fetched.ruleShelters += header.shelters?.length ?? 0;
     const A = new Float32Array(buf, at, (end - at) >> 2), [nt, nk] = header.runs, n = nt + nk, [ox, oy, oz] = header.o;
-    if (!n) return [];
+    if (!n) return things;
     const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), top = new THREE.Color(PLATFORM_TOP), kerb = new THREE.Color(PLATFORM_KERB);
     for (let i = 0; i < n; i++) {
       pos[i * 3] = A[i * 3]; pos[i * 3 + 1] = A[i * 3 + 2]; pos[i * 3 + 2] = -A[i * 3 + 1];
@@ -495,7 +507,7 @@ export class TileObjects {
     m.matrixAutoUpdate = false;
     Object.assign(m.userData, { part: 'platforms', own: true, surface: 'platform' });
     this.fetched.platforms += header.strips;
-    return [m];
+    return [m, ...things];
   }
 
   // a tile's rails: two heads `half` m either side of each piece's line on its top of rail, leaning by its tilt, with
