@@ -5,6 +5,36 @@ the version you play under its buttons (Version alpha-N …), and the game shows
 in brackets are the [repository's issues](https://github.com/jnd-cz/prague-transport-sim/issues). Česky: CHANGELOG.md.
 
 <!-- help -->
+## alpha-7 (draft)
+
+- **The whole network:** a free ride over all of Prague's tram network: start at any stop in either direction, an end
+  stop with the way to it, the switches set for your way (#1111, #1146, #1125), with the line game's cab, desk,
+  controls and sound (#1126).
+- **Any run of the day:** pick a trip by line, time or stop, and the tram drives its whole duty: out of the depot,
+  round the termini to its next trips and back (#985, #1184, #1185). The line game's rules hold: stops, signals,
+  overspeed and derailment, the penalty off the route and the way back onto it, skipping the wait before a departure
+  and the end screen (#1257, #1261). Back in the menu, Continue takes the ride up where it was left (#1263).
+- **The timetable's trams** run over the whole network: out of their depots, round the termini, waiting there where two
+  T3s pass clear, and giving way to each other at junctions (#35, #1162, #1272, #1284, #1285).
+- **Signals:** the tram signals show their junction's phases, and our tram and the others obey them (#33, #1068,
+  #1195); switches have their contacts and signs (#1057), and the switch lamps show the leg that is set (#1252).
+- **Cars** keep to their lanes, as the road paint read from the orthophoto lays them out, and move clear of a passing
+  tram (#556, #1190, #1191).
+- **The city in tiles:** ground, buildings, trees, tracks, the overhead line and its poles, stops with platforms and
+  shelters, street furniture and lamps all over Prague load as you drive; landmarks and the skyline in the distance
+  (#715, #31, #1058, #1078, #1089, #1094, #1122).
+- **Structures:** bridges with their track, road and sidewalks as one, the tunnels at Barrandov and in Třebenická,
+  catenary poles where the survey has them, on bridges too (#1018, #1152, #277, #1174).
+- **Passengers** board with no dead time at the doors and go to the doors that free up first (#944, #945).
+- **Stops:** the names on the stop signs in capitals, with the platform's letter (#674); Czech stop announcements for
+  the whole network (#894).
+- **The timetable** from the nightly archive on the host: the last month's days and the days ahead, the weekend run
+  numbers, a day with incomplete data marked (#1201, #1204, #1210, #1299).
+- **The menu** in tabs, and over the whole city (#896, #1202); touch keeps its drags and pinches (#1288).
+- **Vehicles:** the Advent tram and 4K liveries for the built-in T3 (#956).
+- **Performance:** a performance report straight from the game (pause, menu, a run's end), with where a frame's time
+  goes (#1225).
+
 ## alpha-6 (2026-11-29)
 
 - **Stops:** shelters from IPR's catalogue where the survey has them and in sidewalk recesses (instead of the old
