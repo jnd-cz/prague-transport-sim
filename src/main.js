@@ -586,7 +586,6 @@ async function start(extra = {}, o = menuOpts()) {
   Object.assign(lamps, { indicate: null, high: false, held: false, turns: junctionTurns(route, game.switches), kerb: game.stops.filter((st) => st.vienna).map((st) => st.target) });
   game.lamps = lamps; // (the console and tests: the junction turns and kerb stops found, the lamps' state)
   controls.reset();
-  window.game = game; // handy for debugging from the console
   window.run = run;
   window.hud = hud; // (its cost measured: tools/bench/hud.py)
   game.provenance = { files: built, fallbacks: () => fallbacks(built) }; // where each list came from (#10)
@@ -626,6 +625,9 @@ async function start(extra = {}, o = menuOpts()) {
   if (mirrorShown()) mirror.draw(performance.now(), true, poseOurMirror, tramModel);
   load.wait(null);
   $('menu').classList.add('hidden');
+  // (the console's and the benches' game once its shift shows: made before its programs compile and the tiles' objects
+  // come under the loading screen, #1315; a bench that took it at once sent its keys to a shift still behind the menu)
+  window.game = game;
   touch.sync();
   $('results').classList.add('hidden');
   hud.show(true);
