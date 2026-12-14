@@ -212,6 +212,20 @@ class TrafficScenes(unittest.TestCase):
         self.assertIsNotNone(on['tailPast'])
         self.assertGreaterEqual(on['clear'], 3)
 
+    def test_a_car_waits_behind_a_tram_at_a_stop_with_no_platform(self):
+        # (maintainer, #1260: in a lane beside the tram at a stop where boarders cross the road, Újezd, Dělnická,
+        # Vysočanská, cars stop behind the tram entering it and enter the stop's area once it moves again; ours and an
+        # AI tram)
+        for ai in (False, True):
+            with self.subTest(ai=ai):
+                off = self.play('stopBeside', fixOff=True, ai=ai)
+                self.clean(off)
+                self.assertLess(off['passed'], off['moved'])
+                on = self.play('stopBeside', ai=ai)
+                self.clean(on)
+                self.assertGreater(on['passed'], on['moved'])
+                self.assertLess(on['farthest'], 100)
+
     def test_a_car_passes_a_stopped_one_in_the_lane_beside_it(self):
         # (#1191: into the lane beside it where that is free, within the carriageway; before, it stood behind for good)
         off = self.play('passStopped', fixOff=True)

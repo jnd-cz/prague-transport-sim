@@ -15,6 +15,7 @@ import { Traffic, boxesApart, tramBoxes, MAX_WALKERS } from '../../src/traffic.j
 import { Route } from '../../src/route.js';
 import { T3 } from '../../src/tram.js';
 import { rng } from '../../src/random.js';
+import { RoadHeights } from '../../src/roadHeights.js';
 
 export const STEP = 1 / 30;
 
@@ -126,10 +127,10 @@ function cityNetwork(roads, N, local = [], shut = []) {
   return { R, C };
 }
 
-// the format the scenes are built in (useFormat: the test runs each in both, #1190); the scenes of roads of two lanes a way,
-// in the city's format only (#1191)
+// the format the scenes are built in (useFormat: the test runs each in both, #1190); the scenes of roads of two lanes a way
+// and of the tiles' stop lanes, in the city's format only (#1191)
 let FORMAT = 'city';
-export const CITY_ONLY = new Set(['passStopped', 'changeFaster']);
+export const CITY_ONLY = new Set(['passStopped', 'changeFaster', 'stopBeside']);
 export const useFormat = (f) => { FORMAT = f; };
 
 // A scene's traffic: { roads, walks, track (our tram's polyline), back (the opposite track's, its trams' way), tram: { s,
@@ -579,6 +580,44 @@ export const SCENES = {
     let past = null;
     return { T, t: 25, each: (T, clock) => { if (past === null && car.active && slow.active && T.carPoint(car).x > T.carPoint(slow).x + 6) past = r1(clock); },
       report: () => ({ past, changes: T.laneChanges || 0 }) };
+  },
+
+  // #1191 (maintainer, #1260): a stop with no platform at x 100-130 on our track (y 0, east), a one-way lane through it
+  // beside the tram, 3.2 m to its right (the tiles' stop lanes: [stop, lane, cm from, cm to, cm right of the track]). Our
+  // tram comes at 6 m/s from x 30, stops with its front at x 130, stands 15 s and moves off; a car on the lane comes at
+  // 10 m/s from x -60. It stops short of the stop's area behind the tram and enters once the tram moves again; `fixOff`:
+  // the rule switched off, it passes beside the standing tram. `ai`: an AI tram ahead of ours instead, driven by the
+  // traffic (its stop point the same, its dwell its own), ours standing far behind.
+  // Reports when the car's front passed the area's end, when the tram moved off, and the car's front's farthest x while
+  // the tram stood.
+  stopBeside({ fixOff = false, ai = false } = {}) {
+    const T = build({ roads: [{ p: [[-300, -3.2], [300, -3.2]], o: 1 }], track: [[-300, 0], [300, 0]], tram: { s: ai ? 0 : 330, v: ai ? 0 : 6 } });
+    if (fixOff) T.switchedOff = new Set(['stopHold']);
+    const lane = T.laneList.find((l) => l.ln === 0), at = (x) => T._mOf(lane, x - lane.path.at(0).x);
+    const H = new RoadHeights({ step: 10, roads: T.city.roads });
+    H.setStops('scene', [[1, 0, Math.round(at(100) * 100), Math.round(at(130) * 100), 320]], 'scene');
+    T.ground = { ...T.ground, roadHeights: H };
+    const g = T.game, st = { target: 430, i: 0, arrived: false, departClock: null };
+    g.stops = [st]; g.nextStop = 0;
+    let tr = g.tram;
+    if (ai) { g.limits = { at: () => 30, restriction: () => 99 }; tr = { ...T._newTram('x'), cars: 1, length: 15.1, alpha: 1, s: 330, v: 6, endS: null }; T.ahead.push(tr); }
+    const car = addCar(T, { road: 0, s: 240, v: 10, vNow: 10, id: 1 });
+    let last = 0, standAt = null, moved = null, passed = null, farthest = -Infinity;
+    return { T, t: 60, each: (T, clock) => {
+      const dt = clock - last; last = clock;
+      if (ai) {
+        if (standAt === null && tr.v < 0.05 && tr.s > 400) standAt = clock;
+        if (standAt !== null && moved === null && tr.v > 0.3) moved = r1(clock);
+      } else if (moved === null) {
+        tr.v = Math.min(6, Math.sqrt(2 * Math.max(0, 430 - tr.s)));
+        if (tr.v < 0.05 && standAt === null) { standAt = clock; st.arrived = true; }
+        if (standAt !== null && clock > standAt + 15) moved = st.departClock = r1(clock);
+        tr.s += tr.v * dt;
+      } else { tr.v = Math.min(8, tr.v + dt); tr.s += tr.v * dt; }
+      const p = car.active && T.carPoint(car), front = p ? p.x + car.half : null;
+      if (front !== null && passed === null && front > 131) passed = r1(clock);
+      if (front !== null && moved === null && standAt !== null) farthest = Math.max(farthest, r1(front));
+    }, report: () => ({ passed, moved, farthest, stood: standAt === null ? null : r1(standAt) }) };
   },
 
   // #1191 (line 22 s 8396, seed 5, Karmelitská): a one-way street north over our track (y 0) turning west onto a lane on

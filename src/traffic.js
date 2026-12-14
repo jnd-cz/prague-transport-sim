@@ -322,6 +322,12 @@ const ACROSS_CLEAR = 0.3, KERB_GAP = 0.15, ACROSS_TAPER = 6, ACROSS_LOOK = 8, AC
 // a car crossing a track wants its way past the band clear of a tram standing there this far past its rear: it halts about
 // 8 m short of what stands in its way (following(), the look ahead's 2.6 m), #1191
 const TRAM_ROOM = 11;
+// at a stop with no platform (Vienna-type: boarders cross the road), a lane beside the tram, its middle over STOP_PASS m
+// right of the track (the tiles' stop lanes, tools/tile_network.py PASS: a car on it would pass a standing tram), holds its
+// cars behind a tram that enters the stop, until the tram moves again (maintainer, #1260). It enters from STOP_ENTER m
+// before the stop's area, heading for a stop point by it (up to STOP_AREA m past its end: the front stops at the
+// platform's far end, or past it); a lane against the tram is not among them. #1191
+const STOP_PASS = 2.15, STOP_ENTER = 20, STOP_AREA = 40;
 const STOPPED = 3, FASTER = 3, FASTER_GAP = 30, CHANGE_ROOM = 25, CHANGE_AGAIN = 10, CHANGE_TAPER = 8, CHANGE_TIGHT = 2.5;
 // a car waiting to give way keeps its own box (its size, its heading along its way) WAIT_CLEAR m from the bodies that pass
 // over the place, as far as WAIT_BACK m farther back than the loop's spot; their middles WAIT_SWEEP m past the stretches
@@ -1468,12 +1474,14 @@ export class Traffic {
           if (a === 'amber' && c.lightGo !== lane && c.lightHold !== lane && front < (v * v) / 6 + v) c.lightGo = lane;
           if (a !== 'green' && c.lightGo !== lane && (front > -0.5 || c.lightHold === lane)) { lGap = Math.max(0, front) + 8; c.lightHold = lane; } // (following() halts 8 m short)
         }
-        const tLead = following(gap, vLead), tJunction = jStop === null ? Infinity : following(jStop, 0), tTram = following(xGap, 0), tLight = following(lGap, 0);
+        // (behind a tram entering a stop with no platform, on a lane beside it: _stopGap, #1191)
+        const sHold = this._stopGap(c), tStop = sHold ? following(sHold[0], 0) : Infinity;
+        const tLead = following(gap, vLead), tJunction = jStop === null ? Infinity : following(jStop, 0), tTram = Math.min(following(xGap, 0), tStop), tLight = following(lGap, 0);
         const vt = Math.min(c.v, tLead, tJunction, tTram, tLight, vCurve);
         // (what holds the car, for the stuck scene: the first of these that sets vt)
         const why = vt < 0.3 ? (tLead === vt ? 'lead' : tJunction === vt ? 'junction' : tTram === vt ? 'tram' : tLight === vt ? 'light' : vCurve === vt ? 'curve' : 'speed') : null;
-        plans.set(c, { vt, lead, why, waitFor: why === 'lead' ? gapFor : why === 'junction' ? jFor : why === 'tram' ? (keepClear ? kcFor : yieldAi || tram) : null,
-          change: c.change || xGap !== null || lGap !== null ? null : this._wantChange(c, lead0, gap0, live) });
+        plans.set(c, { vt, lead, why, waitFor: why === 'lead' ? gapFor : why === 'junction' ? jFor : why === 'tram' ? (tStop === vt ? sHold[1] : keepClear ? kcFor : yieldAi || tram) : null,
+          change: c.change || xGap !== null || lGap !== null || sHold !== null ? null : this._wantChange(c, lead0, gap0, live) });
       }
     }
     // then every car moves by its plan; its leader and what holds it are kept for the next step, which reads them for the
@@ -2052,6 +2060,78 @@ export class Traffic {
           if (boxes.some((b) => boxesApart(box, { ...b, l: BODY_L, w: BODY_W }) < SIDE_BY_SIDE)) return t;
         }
       }
+    }
+    return null;
+  }
+
+  // a stop with no platform on the car's way within 60 m whose area a tram holds (_stopHeld): [m for following() to halt
+  // with its front 1 m short of the area, the tram], or null. A car in the area already, or too close to stop short of
+  // it (as on amber), drives on; one held keeps to it until the tram lets it go, also if it crept past (c.stopHold). #1191
+  _stopGap(c) {
+    const H = this.ground.roadHeights;
+    if (!H || !H.stopLane || !H.stopLane.size || this.switchedOff?.has('stopHold')) return null;
+    if (H.stopLanesOf != null && this.city?.build != null && H.stopLanesOf !== this.city.build) {
+      if (!this._stopWarned) { this._stopWarned = true; console.warn(`the tiles' stop lanes are of lanes ${H.stopLanesOf}, data/city.lanes.json is ${this.city.build}`); }
+      return null;
+    }
+    const ways = c.conn ? [[c.conn.to, c.conn.path.length - c.s]] : [[c.lane, -c.s], [c.next, c.toEnd + (c.plan ? c.plan.path.length : 0)]];
+    for (const [lane, off] of ways) {
+      const recs = lane && H.stopLane.get(lane.ln);
+      if (!recs) continue;
+      for (const r of recs) {
+        const A = this._stopArea(r);
+        if (!A || A.lane !== lane) continue;
+        const front = off + A.lo - c.half - 1;
+        if (front > 60 || (front < -0.5 && c.stopHold !== r)) continue;
+        const t = this._stopHeld(A);
+        if (!t) continue;
+        const v = c.vNow ?? 0;
+        if (c.stopHold !== r && front < (v * v) / 6) continue;
+        c.stopHold = r;
+        return [Math.max(0, front) + 8, t];
+      }
+    }
+    c.stopHold = null;
+    return null;
+  }
+
+  // a stop record's area (src/roadHeights.js stopLane): its lane, the span on it (lo..hi, m along the lane), the track
+  // beside it going the lane's way and the span on that (a..b); null for a lane on the rails (STOP_PASS: its cars are
+  // behind the tram anyway), one this traffic does not hold, or one by no track of ours
+  _stopArea(r) {
+    const M = (this._stopAreas ||= new WeakMap());
+    if (M.has(r)) return M.get(r);
+    let A = null;
+    if (!this._byLn) { this._byLn = new Map(); for (const l of this.laneList || []) if (!this._byLn.has(l.ln)) this._byLn.set(l.ln, l); }
+    const lane = r[4] / 100 > STOP_PASS ? this._byLn.get(r[1]) : null;
+    if (lane && lane.sOf) {
+      const s0 = lane.sOf(r[2] / 100), s1 = lane.sOf(r[3] / 100);
+      const lo = Math.max(0, Math.min(s0, s1)), hi = Math.min(lane.path.length, Math.max(s0, s1)), p = lane.path.at(lo), q = lane.path.at(hi);
+      for (const rt of [this.route, this.back]) {
+        const a = rt && rt.nearest(p.x, p.y), b = rt && rt.nearest(q.x, q.y);
+        if (!a || !b || a.d > 12 || b.d > 12) continue;
+        const h = rt.at((a.s + b.s) / 2);
+        if (h.hx * p.hx + h.hy * p.hy < 0.7) continue;
+        A = { lane, lo, hi, rt, a: Math.min(a.s, b.s), b: Math.max(a.s, b.s) };
+        break;
+      }
+    }
+    M.set(r, A);
+    return A;
+  }
+
+  // the tram holding a stop's area (_stopArea), or null: one heading for its stop point by the area from STOP_ENTER m
+  // before it, or standing there, until it moves again (ours: departClock, set as it moves off served; an AI tram: its
+  // dwell over)
+  _stopHeld(A) {
+    const by = (x) => x >= A.a - 2 && x <= A.b + STOP_AREA, near = (front, x) => front > A.a - STOP_ENTER && front < x + 3;
+    if (A.rt === this.route) {
+      const tr = this.game.tram, st = this.game.stops?.[this.game.nextStop];
+      if (tr && st && st.departClock == null && by(st.target) && near(tr.s, st.target)) return tr;
+    }
+    for (const t of A.rt === this.route ? this.ahead : this.oncoming) {
+      if ((t.alpha ?? 1) < 0.3) continue;
+      if (t.dwell > 0 ? by(t.s) && t.s > A.a - 1 : t.stop?.why === 'stop' && by(t.stop.s) && near(t.s, t.stop.s)) return t;
     }
     return null;
   }
