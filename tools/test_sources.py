@@ -30,6 +30,46 @@ class Registry(unittest.TestCase):
                 self.assertIn(s.group, groups, sid)
                 self.assertIn(": ", s.attribution, sid)
 
+    def test_every_source_has_a_licence_and_every_snapshot_group_a_raw_verdict(self):
+        # #721: the licence table holds every source and group, so a new one cannot be published unweighed
+        for sid, s in S.SOURCES.items():
+            self.assertIn(s.licence, S.LICENCES, sid)
+            if sid.startswith("rule:") or sid == "truth":
+                self.assertEqual(s.licence, "project", sid)
+        self.assertEqual(set(S.RAW), {g["name"] for g in snapshot.SOURCES})
+        for g, (ok, why) in S.RAW.items():
+            self.assertIn(ok, (True, False, None), g)
+            self.assertTrue(why, g)
+        self.assertIs(S.RAW["reference"][0], False)   # (manuals and recordings: private reference only)
+        self.assertEqual(S.SOURCES["osm"].licence, "odbl-1.0")
+
+    def test_what_may_be_published(self):
+        provs = {"a.json": {"sources": {"osm": {}, "zps": {}}}, "b.json": None, "c.json": {"sources": {"zps": {}}}}
+        self.assertEqual(S.used(provs), {"osm": 1, "zps": 2})
+        self.assertEqual(S.unpublishable(provs), [])
+        provs["d.json"] = {"sources": {"ipr-scheme": {}, "gone": {}}}
+        self.assertEqual([s for s, _ in S.unpublishable(provs)], ["gone", "ipr-scheme"])
+        self.assertIn("waits for the maintainer's answer", dict(S.unpublishable(provs))["ipr-scheme"])
+
+    def test_the_notice_credits_every_holder(self):
+        text = S.notice({"a.json": {"sources": {"osm": {"date": "state 2026-11-04"}}}, "tiles/x.bin": None}, "alpha-7",
+                        {"snapshot": "2026-12-14a", "built_at_commit": "d22ab5b6", "files": {"a.json": {}, "tiles/x.bin": {}}})
+        self.assertIn("# Licences and attributions of the built data of alpha-7", text)
+        self.assertIn("2 files of `data/`", text)
+        self.assertIn("source snapshot 2026-12-14a, built at commit d22ab5b6", text)
+        for s in S.SOURCES.values():
+            if s.attribution:
+                self.assertIn(s.attribution.partition(": ")[2], text, s.title)
+        self.assertIn("| OpenStreetMap, Geofabrik extract | Map data: © OpenStreetMap contributors (ODbL) | "
+                      "[Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | state 2026-11-04 | 1 |",
+                      text)
+        self.assertIn("1 of the files carry no provenance of their own yet", text)
+        self.assertIn("ODbL 4.6.b", text)
+        table = S.licence_table()
+        self.assertIn("| `dtm-di` |", table)
+        self.assertIn("dtm-di: **ask**", table)
+        self.assertIn("built data may be published: **ask**", table)
+
     @unittest.skipUnless((RAW / 'dtm-di/provenance.json').exists(), 'fetch the snapshot: raw/dtm-di/')
     def test_snapshot_dates_resolve(self):
         for sid, s in S.SOURCES.items():
