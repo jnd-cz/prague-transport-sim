@@ -36,7 +36,9 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color: var(--ink);
     font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   #view { position: fixed; inset: 0; }
-  canvas#gl { display: block; width: 100%; height: 100%; }
+  /* (its drags and pinches are the game's: with the browser's own panning and zooming allowed, a finger's drag turned the
+     outside view a little, then the browser took it over with a pointercancel and a pinch zoomed the page, #1288) */
+  canvas#gl { display: block; width: 100%; height: 100%; touch-action: none; }
 
   /* the cab's frame: the ceiling band, and the posts, windows' ends and the front door where the eye sees them
      (src/cabframe.js, #246) */
@@ -267,6 +269,8 @@
 <div id="pausePanel">
   <button class="primary" id="btnResume" data-i18n="pause.resume"></button>
   <button id="btnSettings" data-i18n="pause.settings"></button>
+  <button id="btnPerfReport" data-i18n="pause.perf" hidden></button>
+  <button id="btnPerfTrace" data-i18n="pause.trace" hidden></button>
   <button id="btnToMenu" data-i18n="pause.menu"></button>
 </div>
 <div id="mirror" class="hidden"></div>
@@ -358,6 +362,8 @@
         <div class="btns">
           <button id="btnPerfTest" data-i18n="menu.perfTest" data-shift></button>
           <button id="btnPerfRef" data-i18n="menu.perfRef" data-shift></button>
+          <button id="btnPerfReportMenu" data-i18n="menu.perfReport" hidden></button>
+          <button id="btnPerfTraceMenu" data-i18n="menu.perfTrace" hidden></button>
         </div>
       </section>
       <section role="tabpanel" data-panel="audio" hidden>
