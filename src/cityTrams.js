@@ -38,6 +38,11 @@
 // at a stop with its whole length on the platform (data/city.placement.json's ends, its rear no more than 3 m short
 // of the start: src/stopRules.js stopZone) serves the stop from there: after EXCHANGE s, and not before its
 // departure, it goes on behind the first without stopping at the sign again.
+// **Behind a tram ahead** on its track (#1285 point 7, the user: "departing behind another too soon without gap, then
+// suddenly stopping"): standing, it starts once the one moving off is START_ROOM m clear; driving, it keeps the braking
+// distance to the GAP behind it at FOLLOW, with the one ahead's own to a stand at BRAKE counted in. Before, it started
+// with the one ahead, followed 2 m behind it and stopped as that one did: at Kotlářka 28 of 29 trams braked over
+// 1.0 m/s² held by the one ahead, up to 33.
 // A tram held up is behind its timetable: it has its own timetable time `tau` (the time the timetable has it where
 // it is), which stands while the tram is held. Late, it drives as any tram does, at the track's limits (the
 // timetable's driving, src/cityRuns.js runProfile), and makes the time up at the stops: where the timetable has it
@@ -87,6 +92,8 @@ const GIVE_UP = 20;       // s: a standing one due first is given way to no long
 const MOVING = 0.3;       // m/s: a tram going at least this moves
 const ME_BRAKE = 0.65;    // m/s²: ours' planned braking behind something that moves (src/autopilot.js DECEL): another
                           // waits for ours where it could not stop by it, up to FAR
+const FOLLOW = 0.65;      // m/s²: the braking a tram keeps in hand behind one ahead, as the autopilot's DECEL (#1285 point 7)
+const START_ROOM = 5;     // m clear of the one ahead moving off before one standing behind it starts (#1285 point 7)
 
 export class CityTrams {
   // `fleet`: src/cityRuns.js Fleet; `graph`: TrackGraph; `z(edge, off)`: the top of rail there; `world`: the scene's
@@ -111,7 +118,7 @@ export class CityTrams {
     this._wayD = way();          // (a tram's way ahead as _drive checks it against each body: _fouled)
     this._wayP = way();          // (the player's, roomAhead)
     this._grid = null;           // (the looks' points of bodies and ways by FOUL m cells: _hits)
-    this._held = { room: Infinity, why: null, by: null, lead: Infinity }; // (what holds up the tram _drive drives)
+    this._held = { room: Infinity, why: null, by: null, lead: Infinity, cap: Infinity, capBy: null }; // (what holds up the tram _drive drives)
     this.ways = new WeakMap();   // a move's way -> Map(the way before it -> [cut, the two joined]) (`_way`)
   }
 
@@ -194,7 +201,7 @@ export class CityTrams {
     // (the least room ahead, why and by what; `lead`: m to the tail of the nearest tram ahead, or to where it waits for
     // one on another track. In one kept object: as a closure's variables every step's numbers were boxed anew, #1284)
     const H = this._held;
-    H.room = Infinity; H.why = null; H.by = null; H.lead = Infinity;
+    H.room = Infinity; H.why = null; H.by = null; H.lead = Infinity; H.cap = Infinity; H.capBy = null;
     // the signals ahead
     if (J) {
       J.pass(v, n.R, s0, (a, b) => this._ready(n, a, b), v.cars ?? 1);
@@ -219,8 +226,8 @@ export class CityTrams {
     const look = Math.min(SIGHT, (n.v * n.v) / (2 * BRAKE) + 25), W = this._wayD;
     W.R = n.R; W.s0 = s0; W.n = 0;
     const key = this._key(v);
-    for (const [u, m] of this.near) if (m !== n) this._ahead(A, n.R, s0, look, W, m.R, m.place.s, m.place.length, this._key(u) < key, u, m.pts);
-    if (me) this._ahead(A, n.R, s0, look, W, me.route, me.s, me.length, true, 'us', me.pts);
+    for (const [u, m] of this.near) if (m !== n) this._ahead(A, n.R, s0, look, W, m.R, m.place.s, m.place.length, this._key(u) < key, u, m.pts, m.v, n.v);
+    if (me) this._ahead(A, n.R, s0, look, W, me.route, me.s, me.length, true, 'us', me.pts, me.v ?? 0, n.v);
     // (one it gives way to: before the stretch their ways share)
     // (its requests of the switches reach no further than where it waits: one that held the switch past its waiting
     // point for itself kept it from the tram it waited for, a resting tram of line 7 and line 12's on line 9's route,
@@ -236,6 +243,15 @@ export class CityTrams {
     // the step: no further than the room, braking to its end, its speed growing by START at most
     let go = Math.min(want, room, (n.v + START * dt) * dt);
     if (room < Infinity && room > 0.05) go = Math.min(go, Math.max(Math.sqrt(2 * BRAKE * room) * dt, 0.002));
+    // (behind a tram ahead, no faster than the braking distance it keeps: _ahead's cap)
+    if (H.cap * dt < go) { go = H.cap * dt; H.why = 'tram'; H.by = H.capBy; }
+    // (late, coming up on where its timetable has it slower than it goes: it brakes to that pace at BRAKE, not into it
+    // in a step. 9/43, held behind 7/16 past its departure 32 m short of its stop at Kotlářka, came onto the stop at
+    // 6.9 m/s, where the timetable was leaving it, and went 0.5 m/s the next step, #1285 point 7)
+    if (n.late > 0.5 && n.v > 0.5 && want < (n.v * n.v) / (2 * BRAKE) + n.v * dt) {
+      const w2 = this.fleet.where(v, tau1 + 0.5), vt = w2 && w2.R === w.R && w2.move === w.move ? Math.max(0, (w2.s - w.s) / 0.5) : 0;
+      go = Math.min(go, Math.max(Math.sqrt(vt * vt + 2 * BRAKE * Math.max(0, want - vt * dt)) * dt, vt * dt));
+    }
     const was = n.v;
     if (go > 0) n.place.advance(go);
     const moved = n.place.s - s0;
@@ -265,7 +281,8 @@ export class CityTrams {
 
   // (_drive's: another tram, its front at s on R and its length l, as it holds up the one at s0 on route NR, whose
   // reader is A, looking `look` m on its way W; `tie`: whether it is ahead where both fronts are level)
-  _ahead(A, NR, s0, look, W, R, s, l, tie, who, pts) {
+  // `vl`, `nv`: its speed and the speed of the one it holds up (#1285 point 7)
+  _ahead(A, NR, s0, look, W, R, s, l, tie, who, pts, vl = 0, nv = 0) {
     const H = this._held, tail = this._sOn(A, R, s - l), front = this._front(A, R, s, l, tail);
     if (tail === null) {
       // (not on its track with its whole length: on a track that merges into its way, crosses it or comes the other
@@ -278,6 +295,10 @@ export class CityTrams {
     if (f < s0 - 1e-6 || b - s0 > SIGHT || (Math.abs(f - s0) <= 1e-6 && !tie)) return;
     H.lead = Math.min(H.lead, Math.max(0, b - s0));
     this._hold(b - GAP - s0, 'tram', who);
+    // (behind it, a braking distance in hand at FOLLOW with the one ahead's own to a stand at BRAKE; standing behind one
+    // that moves off, it starts once that one is START_ROOM m clear, #1285 point 7)
+    const r = b - GAP - s0, c = nv < MOVING && vl > 0.05 && r < START_ROOM ? 0 : Math.sqrt(2 * FOLLOW * Math.max(0, r + (vl * vl) / (2 * BRAKE)));
+    if (c < H.cap) { H.cap = c; H.capBy = who; }
   }
 
   // The second tram at a stop: standing behind another with its whole length on the platform of its trip's next stop,
