@@ -7,7 +7,14 @@ A run of the pinned feed's first day (test_run_end's pick), with the timetable's
 trip's end, is driven on the autopilot until the tram stands where a wait may be skipped (the next trip's first stop).
 Then in the page's own frames, the player driving: the button offers the skip; T runs the clock faster under the
 autopilot; a control (N) gives the tram back at ×1, the autopilot off again; T again runs it to a minute before the
-departure, where the tram stands at its stop with the doors open, the player's again."""
+departure, the player's again: the tram stands at its stop with the doors open, or (#1247) on the terminus's resting
+track its vehicle's plan moves it on from now, told to pull up to the stop.
+
+Then on a terminus's resting track (#1247): line 1's run 1/5 (test_run_turns' TRIP), with the timetable's trams, is
+driven on the autopilot from its third trip into Výstaviště's loop until it stands on the track its vehicle's plan rests
+it on (src/rideGame.js restHold). The skip is offered there, T runs it under the autopilot, and it ends a minute before
+the next trip's departure, the plan's time to move it on (data/city.rests.json `approach`): the tram on the track, no
+hold left, told to pull up, the player's. The player then pulls up: the stop's doors open before the departure."""
 import faulthandler
 import json
 import os
@@ -23,6 +30,7 @@ import serve  # noqa: E402
 from test_run_end import NEEDS, PICK, Quiet  # noqa: E402
 
 STEP = 0.05
+REST_TRIP = "1_14506_260629"  # line 1's run 1/5, its third trip, into Výstaviště's loop (test_run_turns.py TRIP)
 
 # on the autopilot until a wait may be skipped (src/skipWait.js waitFor), or `max` steps
 FIND = """async (max) => {
@@ -37,12 +45,43 @@ FIND = """async (max) => {
   return st ? { i, stop: st.name, n: st.n, wait: st.sched - G.clock, gap: st.target - R.s, clock: G.clock } : { i, onRun: G.onRun };
 }""" % STEP
 
+# on the autopilot until the run's tram stands on its plan's resting track, or `max` steps
+REST = """async (max) => {
+  const A = window.ride, G = A.game, R = A.ride;
+  const { waitFor, SKIP_NEAR } = await import('/src/skipWait.js');
+  const { Autopilot } = await import('/src/autopilot.js');
+  A.paused = true;
+  if (!A.pilot) A.pilot = new Autopilot();
+  const on = () => { const h = G.restHold(); return h && h.kind === 'rest' && Math.abs(G.tram.v) < 0.05 && h.s - G.tram.s < SKIP_NEAR && G.clock < h.until - 30 ? h : null; };
+  let i = 0;
+  for (; i < max && G.onRun && !on(); i++) A.step(%s);
+  const h = on(), st = G.stops[G.nextStop];
+  return h ? { i, offered: !!waitFor(G, R), stop: st.name, wait: st.sched - G.clock, gap: st.target - R.s, until: h.until - G.clock, legs: R.line.rec.turns[0]?.rest?.legs.length } : { i, onRun: G.onRun };
+}""" % STEP
+
 STATE = """() => {
   const A = window.ride, G = A.game, st = G.stops[G.nextStop], b = document.getElementById('skipWait');
   return { clock: G.clock, time: A.time, fast: A.fast ? { pace: A.fast.pace } : null, pilot: !!A.pilot, button: b.hidden ? null : b.textContent,
     on: b.classList.contains('on'), left: st && st.sched != null ? st.sched - G.clock : null, stop: st && st.name, v: G.tram.v,
-    gap: st ? st.target - A.ride.s : null, doors: G.doorState, said: G.messages.map((m) => m.text) };
+    gap: st ? st.target - A.ride.s : null, doors: G.doorState, said: G.messages.map((m) => m.text), hold: G.restHold() };
 }"""
+
+
+# the tram on the resting track at the skip's end: no hold left, told to pull up
+def pulled(d):
+    return d["gap"] > 3 and d["doors"] == "closed" and not d["hold"] and any("pull up" in m for m in d["said"])
+
+
+# the player's pull-up from the track, driven here by the autopilot: until the doors are open at the stop
+PULL = """async () => {
+  const A = window.ride, G = A.game, R = A.ride;
+  const { Autopilot } = await import('/src/autopilot.js');
+  A.paused = true;
+  A.pilot = new Autopilot();
+  for (let i = 0; i < 2400 && G.doorState !== 'open'; i++) A.step(%s);
+  const st = G.stops[G.nextStop];
+  return { doors: G.doorState, gap: st.target - R.s, left: st.sched - G.clock };
+}""" % STEP
 
 
 def main_test(base):
@@ -101,9 +140,32 @@ def main_test(base):
         page.wait_for_function("() => !window.ride.fast", timeout=240000)
         d = page.evaluate(STATE)
         print(json.dumps({k: v for k, v in d.items() if k != "said"}, ensure_ascii=True))
-        check(d["left"] is not None and 50 < d["left"] <= 60.5 and abs(d["v"]) < 0.05 and abs(d["gap"]) < 3 and d["doors"] == "open"
-              and not d["pilot"] and any("A minute to" in m for m in d["said"]),
+        check(d["left"] is not None and 50 < d["left"] <= 60.5 and abs(d["v"]) < 0.05 and not d["pilot"] and any("A minute to" in m for m in d["said"])
+              and (abs(d["gap"]) < 3 and d["doors"] == "open" or pulled(d)),
               f"T again: ended {d['left']:.1f} s before the departure after {time.monotonic() - t1:.0f} s, at {d['stop']} ({d['gap']:+.1f} m), doors {d['doors']}, the player's")
+
+        # on a terminus's resting track (#1247)
+        page.goto(f"{base}/index.html?line=city&radio=0&trip={REST_TRIP}&day={pick['date']}")
+        page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun && window.ride.trams")
+        r = page.evaluate(REST, 200000)
+        print(json.dumps(r, ensure_ascii=True))
+        check(r.get("offered"), f"standing on the plan's resting track before {r.get('stop')}, {r.get('gap', 0):.0f} m from it, {r.get('wait', 0):.0f} s to its departure: offered")
+        if r.get("offered"):
+            page.evaluate("() => { window.ride.pilot = null; window.ride.paused = false; }")
+            page.wait_for_timeout(300)
+            e = page.evaluate(STATE)
+            check(e["button"] and e["button"].startswith("Skip the wait") and not e["fast"], f"the button there: {e['button']}")
+            page.keyboard.press("t")
+            t2 = time.monotonic()
+            page.wait_for_function("() => !window.ride.fast", timeout=300000)
+            f2 = page.evaluate(STATE)
+            print(json.dumps({k: v for k, v in f2.items() if k != "said"}, ensure_ascii=True))
+            check(f2["left"] is not None and 50 < f2["left"] <= 60.5 and abs(f2["v"]) < 0.05 and not f2["pilot"] and pulled(f2),
+                  f"T: ended {f2['left']:.1f} s before the departure after {time.monotonic() - t2:.0f} s, on the track {f2['gap']:.1f} m before {f2['stop']}, its hold {f2['hold']}, the player's: {f2['said'][-1:]}")
+            # the player pulls up (the autopilot as the player's hands) and opens the doors before the departure
+            g = page.evaluate(PULL)
+            print(json.dumps(g, ensure_ascii=True))
+            check(g["doors"] == "open" and abs(g["gap"]) < 3 and g["left"] > 0, f"pulled up to {f2['stop']} ({g['gap']:+.1f} m), doors {g['doors']}, {g['left']:.0f} s before the departure")
         browser.close()
     check(errors == [], f"page errors {errors[:3]}")
     return fails

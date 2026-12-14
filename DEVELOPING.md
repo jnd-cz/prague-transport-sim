@@ -870,6 +870,15 @@ python -P -E tools/headless.py --lines 9,17,22,23,37 --checks crossing
 `crossing` counts 20 m route sections where a drawn pedestrian surface is above a sampled rail head;
 it also reports missing rail samples and the independently mapped evidence for survey adjustments.
 
+**On the city's page** (#1308): `--lines city17` is line 17's route as a run of the timetable over the city's graph, and
+`--lines city` the five lines' routes, a matrix of its own beside the line game's (keyed `linecity17-…` in the
+baselines, the same judge and `--compare`). Its checks are those its page has: `u3` (our collisions with the
+timetable's trams, our heads passed at stop, two trams one inside another, conflicting groups open together),
+`redruns` (the timetable's trams past a head at stop), `stops`, `load10` and `load90`; the page has no cars, walkers
+or weather yet, so the rest are refused. A place a run reports (m along its route) is replayed on the page by the
+run's address with its seed: `?line=city&trip=…&day=…&seed=N&at=S` (or `&at=HH:MM:SS` of the game's clock), paused
+there in inspect mode (`tools/bench/city_run.js`).
+
 `--jobs N` runs N pages at once, each in its own browser process (default: half the cores, at most 8, and
 ~4 GB a page for line 17). The runs are seeded per page, so the counts are the same as one after another.
 The pages draw nothing (#411): a page takes ~2 cores instead of ~12, with the same counts. `--draw` draws
@@ -1191,8 +1200,10 @@ tiles' ground taken out; the wire's height from `data/city.wire.json`, `tools/ed
 4,343 crossings over 318 tiles, 2.2 MB, 65 s; a signalled crossing OSM maps as a node alone gets its way made across the
 nearest car road, as the page makes it: 180 of 1,281 such nodes). A stop's platform the survey does not draw is a
 tile's own strip (the `platforms` layer, `python -P -E tools/tile_platforms.py`, after the placement and the tiles'
-ground, #1058: the page's `platformStrip`, 0.18 m over the top of rail between the ends `data/city.placement.json`
-gives it, a platform to the checks; 3 strips over 2 tiles on a local build, 1 s).
+ground, #1058: 0.18 m over the top of rail between the ends `data/city.placement.json` gives it, a platform to the
+checks; 3 strips over 2 tiles on a local build), and the same layer holds every stop's sign and rule's shelter, each
+on the tiles' ground or the strip's top (634 and 190 over 229 tiles, 170 kB, 29 s): both games draw the stops'
+furniture from the tiles alone, for every track and direction.
 A tunnel through rock is a tile's own vault, floor and portal faces (the `tunnels` layer,
 `python -P -E tools/tile_tunnels.py`, #1059: under a hill the tiles' ground, one level a place, has nothing, and the
 rails hung in the open; a stretch OSM has in a tunnel with the ground 8 m or more over the rails, its width and floor
@@ -1221,8 +1232,9 @@ the file's `name` beside `stop`, 201 of the 298 shelters, from `data/city.stops.
 are in the files and not drawn yet. The overhead line is drawn over a tile's tracks from the same
 two files (`src/tileOverhead.js`): the contact wire 5.34 m over each piece of track, and the supports the build stood
 (`catenary_pole`, `wall_rosette`: `tools/catenary.py`) with each span's wire, its delta and a bracket arm where a span
-has one anchor, as a line's world draws them: at the build's wire height, no span where a structure stands in its way
-(the track pieces' stretches under one, `tools/tile_tracks.py`; 65 spans of 8,642, #1145). A rule's support within 1 m
+has one anchor, as a line's world draws them: at the build's wire height, each span from the height the build gives
+its anchors (`hz`, `tools/tile_features.py` `hangs`, #1059), none where a structure stands in its way (the track
+pieces' stretches under one, `tools/tile_tracks.py`; 65 spans of 8,642, #1145). A rule's support within 1 m
 of another (surveyed, placed or the rule's for another run) is that one, and a span is every track it passes
 (`tools/catenary.py` `fold`, `cross`, #1145). The line game on the tiles draws these and its
 street detail, furniture and shelters from the tiles too, and hangs its signs from the spans along its route in the

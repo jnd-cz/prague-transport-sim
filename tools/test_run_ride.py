@@ -70,7 +70,8 @@ DRIVE = """async (past) => {
   const A = window.ride, R = A.ride, T = A.tram, L = R.line;
   A.paused = true;
   const out = { opened: A.opened, time: A.time, following: R.following, at: R.s - L.s0, trips: L.rec.trips.length,
-    others: A.trams ? A.trams.fleet.vehicles.filter((v) => v.trips.some((t) => L.rec.trips[0].id === t.id)).length : null,
+    // (planned with the others since #1247, so that they plan their tracks with it there, but not driven among them)
+    others: A.trams ? A.trams.fleet.vehicles.filter((v) => v.trips.some((t) => L.rec.trips[0].id === t.id) && (!A.trams.skip?.has(v) || A.trams.near.has(v))).length : null,
     doors: A.game.doorState, served: !!A.game.stops[A.game.nextStop]?.served };
   // (a run begins with its doors open, #1202: closed before the drive)
   if (A.game.doorState !== 'closed') A.game.toggleDoors();
