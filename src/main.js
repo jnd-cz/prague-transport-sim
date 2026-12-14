@@ -10,6 +10,7 @@ import { fetchGround, fetchGroundTiles, GroundTiles, windowPoints } from './grou
 import { fetchFar } from './farGround.js';
 import { TileObjects } from './tileObjects.js';
 import { RoadHeights } from './roadHeights.js';
+import { NetworkFeed } from './networkFeed.js';
 import { Footways } from './footways.js';
 import { wireFromFile } from './wire.js';
 import { Landmarks } from './landmarks.js';
@@ -293,8 +294,10 @@ async function buildCity() {
     // (and the walkers walk its footways, src/footways.js, #1192; `?walkers=line`: the line's own walks)
     const foot = net && params.get('walkers') !== 'line' ? new Footways(net) : null;
     ground.footways = window.footways = foot;
-    const network = heights && { set: (key, layer) => { heights.set(key, layer); foot?.set(key, layer); } };
-    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers, lookup: groundTiles.lookup, rails: false, near: world.userData.near, network });
+    // (both from the tiles within reach of the tram, settled at fixed steps of a run, not as the scenery's files arrive:
+    // src/networkFeed.js; with them a seed's run walked otherwise each time, #1304)
+    ground.network = window.networkFeed = heights ? new NetworkFeed(groundFile.index, [heights, ...(foot ? [foot] : [])]) : null;
+    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers, lookup: groundTiles.lookup, rails: false, near: world.userData.near });
     objects.onMade = (key, ms, n) => P.event('objects', key, ms, n); // (the frame log's events, #1225)
     const setWeather = world.userData.setWeather;
     world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };
@@ -600,13 +603,9 @@ async function start(extra = {}, o = menuOpts()) {
   const at = route.at(tram.s);
   await groundTiles.settle(windowPoints([at.x, at.y], route, tram.s), groundTiles.reach(scene.fog.far),
     (done, total) => load.wait(t('load.ground'), done / total), scene.fog.far);
-  // (and the tiles' objects round the tram as far as the fog: their network layer is what the walkers walk, #1192. A
-  // run's first steps put them in on what had come by then, so that a seed's run walked them otherwise each time)
-  while (objects) {
-    objects.tick(performance.now(), [at.x, at.y], scene.fog.far);
-    if (objects.settled) break;
-    await new Promise((ok) => setTimeout(ok, 50));
-  }
+  // (and the tiles' network layers round the tram, what the walkers walk and the lanes stand on: src/networkFeed.js,
+  // #1192, #1304; a drive's checks settle them again at each chunk, tools/bench/u3.js)
+  if (ground.network) await ground.network.sync(at.x, at.y);
   load.wait(null);
   $('menu').classList.add('hidden');
   touch.sync();
@@ -864,6 +863,8 @@ function frame(now) {
   // window.headless: a dev tool steps the game itself (tools/traffic_lint.js); only draw
   if (game && !window.headless) {
     const inMenu = !$('menu').classList.contains('hidden');
+    // (the tiles' network layers round the tram as it goes, as they come: no check reads a frame's, src/networkFeed.js)
+    if (ground.network) { const q = route.at(tram.s); ground.network.frame(q.x, q.y); }
     const sounding = !inMenu && !game.paused && !game.finished && !(inspect.active && inspect.paused);
     audio.setActive(sounding, !inMenu && !game.paused && game.finished && !(inspect.active && inspect.paused));
     // (inspecting: several game steps per frame, or none while paused)
