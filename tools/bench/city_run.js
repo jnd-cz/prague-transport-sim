@@ -12,7 +12,7 @@
 //   the timetable's trams take their ways, not switches: `theirs` stays 0), stuck; and the city's own problems,
 //   `overlaps` (seconds two trams near stood or drove one inside another on one track, ours among them) and
 //   `conflictsOpen` (seconds two conflicting groups of one controller were open together). No cars or walkers on the
-//   city's page yet (#1292, #1192): u3's car counts are absent;
+//   city's page yet (cars #1190, walkers #1192): u3's car counts are absent;
 // - redruns: the timetable's trams passing a head at stop (`redRuns`, src/cityTrams.js redRuns; the line game's oncoming
 //   and ahead trams both), ours (`ourSignalPenalty`), stuck.
 // - load10, load90 (opts.load): the stops' watcher with the passengers held at that share of the capacity, as the line

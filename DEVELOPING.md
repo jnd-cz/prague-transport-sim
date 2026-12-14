@@ -870,6 +870,15 @@ python -P -E tools/headless.py --lines 9,17,22,23,37 --checks crossing
 `crossing` counts 20 m route sections where a drawn pedestrian surface is above a sampled rail head;
 it also reports missing rail samples and the independently mapped evidence for survey adjustments.
 
+**On the city's page** (#1308): `--lines city17` is line 17's route as a run of the timetable over the city's graph, and
+`--lines city` the five lines' routes, a matrix of its own beside the line game's (keyed `linecity17-…` in the
+baselines, the same judge and `--compare`). Its checks are those its page has: `u3` (our collisions with the
+timetable's trams, our heads passed at stop, two trams one inside another, conflicting groups open together),
+`redruns` (the timetable's trams past a head at stop), `stops`, `load10` and `load90`; the page has no cars, walkers
+or weather yet, so the rest are refused. A place a run reports (m along its route) is replayed on the page by the
+run's address with its seed: `?line=city&trip=…&day=…&seed=N&at=S` (or `&at=HH:MM:SS` of the game's clock), paused
+there in inspect mode (`tools/bench/city_run.js`).
+
 `--jobs N` runs N pages at once, each in its own browser process (default: half the cores, at most 8, and
 ~4 GB a page for line 17). The runs are seeded per page, so the counts are the same as one after another.
 The pages draw nothing (#411): a page takes ~2 cores instead of ~12, with the same counts. `--draw` draws
