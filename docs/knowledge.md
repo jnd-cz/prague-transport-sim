@@ -165,6 +165,14 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   worse, 78 % and 32 %: the carriageway runs on into car parks and cross streets. Many sides OSM tags `sidewalk=no`
   have OSM's own footway on them (an older way of tagging a sidewalk mapped apart): 9 % of the left sides' samples and
   15 % of the right's within 12 m, so such a footway, not the tag, says a sidewalk is mapped (COVER).
+- **A street's sidewalk the survey gives no place** (#1189's layer for #1192, `tools/tile_network.py` `stand_in_sides`,
+  data 2026-12-14): of the 6,319 km the walkers walk, 248 km are sidewalks on a street's line (`on` 1, 101 km tagged on
+  the street; 3, 147 km the survey's along it) with no survey sides, and the layer said neither which: their walkers
+  walked the street's line, in its car lanes. They now stand 1 m past the outer strip of their street's lanes (the
+  lanes file, the road edge of the same OSM way within 2 m of each station), both sides (OSM's side tags are not read):
+  239 km; 7.9 km have no road edge of their way with lanes, 1.0 km none within 2 m. The stand-in lies 2.9 / 4.2 /
+  6.0 m out (p10 / p50 / p90) where the survey gives 1.5 / 3.7 / 6.8 m. Each run says its `on` and whether its sides
+  are the survey's or a stand-in; a tile's layer grows 2-5 % (four tiles at Sídliště Řepy).
 - **Where the tram heads stand** (#1035, `tools/city_heads.py`, main's data and the maintainer's answers, 2026-12-06):
   the maintainer's 81 placed heads (#1068's set and #1035's) stand a median 5.5 m past the placement's `at` (where the
   tram stops) and 3.4 m out, on the tram's right but 2. In their words: "signal head on a traffic light pole, hung close
