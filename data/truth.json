@@ -21032,6 +21032,22 @@
     "source": "maintainer, PR #1221, 2026-12-11: a temporary stop, a stop sign on the bridge's existing sidewalk, no platform of its own; it goes with a timetable update"
    },
    {
+    "id": "U337Z12P",
+    "stop": "Lihovar",
+    "code": "D",
+    "kind": "ground",
+    "survey": "the ground under the bridge's approach (grass, road, an island, paving): the survey has neither the bridge's sidewalk nor its kerb",
+    "source": "maintainer, PR #1301, 2026-12-14: the stop on the bridge has no platform strip of its own; it is part of the bridge's sidewalk, shared with cyclists, behind a high kerb"
+   },
+   {
+    "id": "U337Z13P",
+    "stop": "Lihovar",
+    "code": "C",
+    "kind": "ground",
+    "survey": "the ground under the bridge's approach (grass, road, an island, paving): the survey has neither the bridge's sidewalk nor its kerb",
+    "source": "maintainer, PR #1301, 2026-12-14: the stop on the bridge has no platform strip of its own; it is part of the bridge's sidewalk, shared with cyclists, behind a high kerb"
+   },
+   {
     "id": "U144Z5P",
     "stop": "Starý Hloubětín",
     "code": "F",
