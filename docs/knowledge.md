@@ -3220,6 +3220,15 @@ Review these when realism matters; most move into the build in M2.
   switch, at most 10 m right of the way in and 40° off ahead from the eye with the front at the switch; 269 have none
   (200 of the 326 short at 8 m had their right supports further off: the rule's poles stand at the kerb) and hang
   from the wire over the rightmost way 8 m past. The lamp 8.0 m from its switch at the median (p90 19.6 m).
+  **Beside the track, never two in a place nor in a building** (the maintainer, 2026-12-14, on the alpha-7 pack:
+  "switch lamp overlapping and hanging directly overhead - put them on side, and make sure they're not placed inside
+  buildings"): on the pack's graph dc3f5662 the rule of above put 268 of 713 lamps over the track, 171 on a place
+  another lamp had (112 pairs: a pole two switches share, 145 of them) and 24 inside a building (20 on a wall's
+  rosette, which stands on the wall: IPR's LOD2 and OSM's outlines). Now a lamp keeps 1.5 m from every track's axis,
+  0.3 m out of both buildings' outlines and 0.8 m from every lamp hung before it (the switches in turn); where no
+  support serves it stands on a post of its own 2–3.5 m right of the outermost way 4–20 m past the switch: 356 on a
+  pole, 9 on a wall, 344 on a post (31 left of the ways: the right full, depots' fans mostly), none from the wire,
+  4 with no lamp (their track in a depot's hall); 20 stand within 1.5 m of a signal's pole (7 before), above its heads.
   **The way shown where the ways part to both sides** (`tools/switch_lamps_review.py`, `reports/review/switch-lamps.json`):
   48 of the 715 facing switches have two ways at least 3° off the way in on opposite sides (the smaller 3–9°); the
   maintainer's answers (left and right with no straight, the other way straight, or no lamp: worked by hand, as a

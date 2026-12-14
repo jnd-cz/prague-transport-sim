@@ -59,7 +59,7 @@ and every stop of the city's list whose stop point it passes, as the contact han
 the line 17 of Vozovna Kobylisy that passes U864Z4P without stopping too; and a contact of a
 switch following within FOLLOW m at least CONTACT_GAP m after the one before), so its sign too (src/gameView.js: a
 contact sign at the contact), the switch's indicator (`indicator`, INDICATOR_BACK m before it, where the line game hangs
-it) and the city's lamp of it (`lamp` [x, y, mount]: hang_lamps), and for a speed switch
+it) and the city's lamp of it (`lamp` [x, y, mount] beside the track, or null: hang_lamps), and for a speed switch
 of data/truth.json `speed-switches` whose OSM node lies within SPEED_SWITCH_NEAR m (`speed`: its `number`, speeds, and
 R01's elements: the number plate, the call signal, the entry signal at PLATE, CALL, ENTRY m before it, the switch
 signal at its frog, `frog` m past it where the other leg lies a gauge off), and where the route turns at it (`turn`:
@@ -174,9 +174,18 @@ LAMP_ANGLE = math.radians(40)       # off ahead from the eye at most, the front 
 EYE_BACK = 1.2                      # m the driver's eye sits behind the front (src/cab.js EYE.back)
 LAMP_CLEAR = 1.5                    # m from each way's axis a support stands at least (POLE_CLEAR)
 LAMP_RUN = 40.0                     # m of each way looked at
-LAMP_OVER = 8.0                     # m past the switch over its rightmost way, from the wire, where no support serves:
-                                    # the cab sees a lamp hung 6.15 m up 8 m ahead of the eye (src/models.js), so until
-                                    # the front reaches the switch (a post of its own would stand in the street)
+LAMP_OVER = 8.0                     # m past the switch a lamp's own post stands where no support serves: the cab sees
+                                    # a lamp 4.5 m up 8 m ahead of the eye (src/cityLamps.js ON_SUPPORT), so until the
+                                    # front reaches the switch; then nearer and further along, POST_PAST
+# (the maintainer, 2026-12-14, on the pack's lamps: "switch lamp overlapping and hanging directly overhead - put them on
+# side, and make sure they're not placed inside buildings")
+POST_PAST = (8.0, 6.0, 10.0, 4.0, 12.0, 14.0, 16.0, 18.0, 20.0)   # m past the switch a post of its own is tried, in turn
+POST_SIDE = (2.0, 2.5, 3.0, 3.5)    # m from the outermost way's axis it is tried at
+LAMP_GAP = 0.8                      # m between two lamps at least (a lamp's box: 0.62 m wide, src/models.js)
+LAMP_OFF = 0.25                     # m from a pole's axis to the tram its lamp hangs
+WALL_OUT = (0.25, 0.5, 0.75, 1.0, 1.25, 1.5)   # m from a wall's rosette towards the tram its lamp is tried at
+BLD_PAD = 0.3                       # m a lamp keeps from a building's outline (its box 0.3 m deep)
+LAMP_NEAR_BLD = 60.0                # m from a switch the buildings are read (LAMP_AHEAD + LAMP_SIDE + room)
 PLATE, CALL, ENTRY = 190.0, 160.0, 27.0   # m before a speed switch: its number plate, call signal, entry signal (R01)
 SPEED_SWITCH_NEAR = 15.0  # m from the fork a speed switch's OSM node lies (R07 9 m from line 9's, R09 on it)
 SWITCH_GAP = 3.0        # m: a facing switch this near the one before is the same place (src/graphRoute.js)
@@ -1666,12 +1675,53 @@ def turn_at(w, s):
     return ("left" if d > 0 else "right"), s1
 
 
-def hang_lamps(switches, net, g, supports, facts=()):
-    """Each facing switch's lamp (`lamp`: [x, y, mount]) where the maintainer has it (#1252): past the switch, on
-    the closest support right of all its ways (a pole 0, a wall's rosette 1) that the cab sees until its front reaches
-    the switch, LAMP_ANGLE off ahead at most from the eye EYE_BACK m behind the front; else from the wire (2) over its
-    rightmost way LAMP_OVER m past it. A switch of data/truth.json `switchLamps` (`facts`, its `places`) shows its ways as
-    the maintainer answered (`lampShows`: sides, other or none; tools/switch_lamps_review.py). Counts of each mount."""
+def lamp_buildings(points, root=ROOT, near=LAMP_NEAR_BLD):
+    """The buildings a switch's lamp may not stand in, within `near` m of `points` (the switches): STRtrees of IPR's
+    LOD2 model in plan (tools/street_profile.py lod2_plan: data/city.geo.json, .bld.bin) and of OSM's outlines (the
+    snapshot's extract; a roof, a building site and a part above the ground left out as tools/city_osm.py buildings
+    does). The tiles draw both."""
+    import osm_local
+    import street_profile
+    from geo import Frame
+    pts = np.asarray(points, float).reshape(-1, 2)
+    if not len(pts):
+        return []
+    box = (pts[:, 0].min() - near, pts[:, 1].min() - near, pts[:, 0].max() + near, pts[:, 1].max() + near)
+    out = [t for t in [street_profile.lod2_plan("city", root, box)] if t is not None]
+    ways = [w for w in osm_local.ways(lambda t: "building" in t and t["building"] not in ("roof", "construction", "no")
+                                      and not t.get("building:min_level") and not t.get("min_height"))
+            if len(w.get("geometry") or []) >= 3]
+    if not ways:
+        return out
+    n = np.cumsum([0] + [len(w["geometry"]) for w in ways])
+    x, y = Frame().xy([q["lat"] for w in ways for q in w["geometry"]], [q["lon"] for w in ways for q in w["geometry"]])
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    cells = {(int(cx), int(cy)) for cx, cy in np.floor(pts / near)}
+    keep = []
+    for i in range(len(ways)):
+        cx, cy = int(math.floor(x[n[i]] / near)), int(math.floor(y[n[i]] / near))
+        if any((cx + dx, cy + dy) in cells for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+            p = shapely.Polygon(np.column_stack([x[n[i]:n[i + 1]], y[n[i]:n[i + 1]]]))
+            if p.is_valid and p.area > 1.0:
+                keep.append(p)
+    if keep:
+        out.append(shapely.STRtree(keep))
+    return out
+
+
+def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None):
+    """Each facing switch's lamp (`lamp`: [x, y, mount], where its box hangs) beside the track, where the maintainer has
+    it (#1252: past the switch, the closest pole on the right the cab sees; 2026-12-14: "put them on side, and make sure
+    they're not placed inside buildings"): on the closest support right of all its ways (a pole 0, LAMP_OFF m from its
+    axis to the tram; a wall's rosette 1, out of the wall) that the cab sees until its front reaches the switch,
+    LAMP_ANGLE off ahead at most from the eye EYE_BACK m behind the front; else on a post of its own (3) POST_SIDE m right
+    of its rightmost way POST_PAST m past it; else such a post left of its leftmost way; else from the wire (2) over its
+    rightmost way LAMP_OVER m past it, or none (`lamp` None) where that lies in a building (a hall's track). A lamp
+    stands LAMP_CLEAR m from every track's axis at least, BLD_PAD m out of the `buildings` (STRtrees: lamp_buildings)
+    and LAMP_GAP m from every lamp hung before it: the switches in turn, so two switches never share a place. A switch
+    of data/truth.json `switchLamps` (`facts`, its `places`) shows its ways as the maintainer answered (`lampShows`:
+    sides, other or none; tools/switch_lamps_review.py). Counts of each mount; `log` names the switches left with no
+    place right of the track."""
     a, b = g["edges"]["a"], g["edges"]["b"]
     ends = defaultdict(list)
     for i in range(len(a)):
@@ -1679,6 +1729,7 @@ def hang_lamps(switches, net, g, supports, facts=()):
         ends[b[i]].append(i * 2 + 1)
     sp = np.array([[s[0], s[1], s[2]] for s in supports], dtype=float).reshape(-1, 3)
     n = Counter()
+    taken = []          # (the lamps hung so far)
     if facts:
         import geo
         import switch_lamps_review
@@ -1689,6 +1740,15 @@ def hang_lamps(switches, net, g, supports, facts=()):
         e, L = k >> 1, net.length[k >> 1]
         return net.cut(e, 0, min(L, d)) if k & 1 == 0 else net.cut(e, L, max(0.0, L - d))
 
+    def free(x, y, clear=LAMP_CLEAR):
+        """Clear of every track, every building and every lamp hung before."""
+        p = Point(x, y)
+        if len(net.tree.query(p, predicate="dwithin", distance=clear)):
+            return False
+        if any(len(t.query(p, predicate="dwithin", distance=BLD_PAD)) for t in buildings):
+            return False
+        return all(math.hypot(x - u, y - v) >= LAMP_GAP for u, v in taken)
+
     for rec in switches:
         t = rec["trunk"]
         node = (a if t & 1 == 0 else b)[t >> 1]
@@ -1696,6 +1756,7 @@ def hang_lamps(switches, net, g, supports, facts=()):
         (nx, ny), (px, py) = back[0], back[-1]
         hl = math.hypot(nx - px, ny - py) or 1e-9
         hx, hy = (nx - px) / hl, (ny - py) / hl
+        fx, fy = run(t, 15.0)[-1]       # (the point a lamp beside the track faces, src/cityLamps.js FACE_FROM)
         legs = []
         for k in ends[node]:
             if k == t:
@@ -1706,24 +1767,60 @@ def hang_lamps(switches, net, g, supports, facts=()):
         if not legs:
             continue
 
-        def right_of_all(x, y, legs=legs):
+        def side_of_all(x, y, sg, legs=legs):
+            """Right (sg 1) or left (-1) of every way."""
             for ln in legs:
-                if ln.distance(Point(x, y)) < LAMP_CLEAR:
-                    return False
                 m = ln.project(Point(x, y))
                 p0, p1 = ln.interpolate(max(0.0, m - 0.5)), ln.interpolate(min(ln.length, m + 0.5))
-                if (p1.x - p0.x) * (y - p0.y) - (p1.y - p0.y) * (x - p0.x) >= 0:   # (+ left of the way)
+                if sg * ((p1.x - p0.x) * (y - p0.y) - (p1.y - p0.y) * (x - p0.x)) >= 0:   # (+ left of the way)
                     return False
             return True
+
+        def seen(x, y, nx=nx, ny=ny, hx=hx, hy=hy):
+            vx, vy = x - nx, y - ny
+            al, lat = vx * hx + vy * hy, hx * vy - hy * vx
+            return al >= 0 and math.atan2(abs(lat), al + EYE_BACK) <= LAMP_ANGLE
+
         best = None
         if len(sp):
             vx, vy = sp[:, 0] - nx, sp[:, 1] - ny
             al, lat = vx * hx + vy * hy, hx * vy - hy * vx
             ok = (al >= 0) & (al <= LAMP_AHEAD) & (lat < 0) & (-lat <= LAMP_SIDE) & (np.arctan2(-lat, al + EYE_BACK) <= LAMP_ANGLE)
             for i in sorted(np.flatnonzero(ok), key=lambda i: al[i]):
-                if right_of_all(sp[i, 0], sp[i, 1]):
-                    best = [r2(sp[i, 0]), r2(sp[i, 1]), int(sp[i, 2])]
+                sx, sy, wall = sp[i, 0], sp[i, 1], int(sp[i, 2])
+                ux, uy = fx - sx, fy - sy
+                ul = math.hypot(ux, uy) or 1e-9
+                for o in (WALL_OUT if wall else (LAMP_OFF,)):
+                    x, y = sx + ux / ul * o, sy + uy / ul * o
+                    if side_of_all(x, y, 1) and free(x, y, LAMP_CLEAR if wall else LAMP_CLEAR - LAMP_OFF):
+                        best = [r2(x), r2(y), wall]
+                        break
+                if best:
                     break
+        for sg in (1, -1):
+            if best:
+                break
+            # (a post of its own beside the outermost way on that side)
+            for past in POST_PAST:
+                for off in POST_SIDE:
+                    far = None
+                    for ln in legs:
+                        p = ln.interpolate(min(ln.length, past))
+                        q = ln.interpolate(max(0.0, min(ln.length, past) - 0.5))
+                        dx, dy = p.x - q.x, p.y - q.y
+                        dl = math.hypot(dx, dy) or 1e-9
+                        x, y = p.x + sg * dy / dl * off, p.y - sg * dx / dl * off   # (right of the way for sg 1)
+                        lt = sg * (hx * (y - ny) - hy * (x - nx))
+                        if far is None or lt < far[2]:
+                            far = (x, y, lt)
+                    if side_of_all(far[0], far[1], sg) and seen(far[0], far[1]) and free(far[0], far[1]):
+                        best = [r2(far[0]), r2(far[1]), 3]
+                        break
+                if best:
+                    break
+            if best and sg < 0:
+                n["left"] += 1
+                log and log(f"  {rec['id']}: no place right of its ways, a post left of them at {best[:2]}")
         if best is None:
             # (from the wire over the rightmost way LAMP_OVER m past the switch)
             far = None
@@ -1733,12 +1830,21 @@ def hang_lamps(switches, net, g, supports, facts=()):
                 if far is None or lt < far[2]:
                     far = (p.x, p.y, lt)
             best = [r2(far[0]), r2(far[1]), 2]
+            if any(len(t.query(Point(*far[:2]), predicate="within")) for t in buildings):
+                # (a switch in a hall: its tracks inside a building's outline; a depot's switches are worked by hand,
+                # the maintainer, #1252)
+                rec["lamp"] = None
+                n["none"] += 1
+                log and log(f"  {rec['id']}: no place beside its ways, the track in a building: no lamp")
+                continue
+            log and log(f"  {rec['id']}: no place beside its ways, from the wire over the track at {best[:2]}")
+        taken.append(best[:2])
         rec["lamp"] = best
         f = facts and switch_lamps_review.fact_for(facts, frame, (nx, ny), (hx, hy))
         if f and f["shows"] != "rule":
             rec["lampShows"] = f["shows"]
             n["answered"] += 1
-        n[("pole", "wall", "wire")[best[2]]] += 1
+        n[("pole", "wall", "wire", "post")[best[2]]] += 1
     return n
 
 
@@ -2101,12 +2207,18 @@ def overhead(feats):
     return supports, shelters, by
 
 
-def write(res, g, dst=OUT, speeds=None, feats=None, log=print, lamps=()):
+def write(res, g, dst=OUT, speeds=None, feats=None, log=print, lamps=(), buildings=None):
+    """`buildings`: what the lamps keep out of (lamp_buildings; None: read here)."""
     supports, shelters, by = overhead(feats)
     if res.get("switches") and res.get("net"):
-        n = hang_lamps(res["switches"], res["net"], g, supports, lamps)
-        log(f"switch lamps: {n['pole']} on a pole, {n['wall']} on a wall, {n['wire']} from the wire over the track; "
-            f"{n['answered']} shown as the maintainer answered (data/truth.json switchLamps)")
+        if buildings is None:
+            xy = [res["net"].at(r["at"][0], r["at"][1]) for r in res["switches"]]
+            buildings = lamp_buildings(xy)
+        n = hang_lamps(res["switches"], res["net"], g, supports, lamps, buildings, log)
+        log(f"switch lamps: {n['pole']} on a pole, {n['wall']} on a wall, {n['post']} on a post of their own "
+            f"({n['left']} of them left of the ways: no place on the right), {n['wire']} from the wire over the track "
+            f"(no place beside it), {n['none']} with none (the track in a building); {n['answered']} shown as the "
+            f"maintainer answered (data/truth.json switchLamps)")
     out = {"format": FORMAT, "graph": g["build"], "signals": res["signals"], "stops": res["stops"],
            "switches": res.get("switches", []), "crossings": res["crossings"], "roads": res["roads"], "speeds": speeds or {},
            "supports": supports, "shelters": shelters}

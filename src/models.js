@@ -896,8 +896,9 @@ function arrowTexture(dir) {
   return arrowTextures[dir];
 }
 
-export function makeSwitchIndicator({ y = 6.15, hang = true } = {}) {
-  // hangs from the span wire: origin at track level, box at ~6.2 m; on a support (`hang` false) its box at `y` alone
+export function makeSwitchIndicator({ y = 6.15, hang = true, post = false } = {}) {
+  // hangs from the span wire: origin at track level, box at ~6.2 m; on a support (`hang` false) its box at `y` alone,
+  // on a post of its own (`post`) with the post from the ground behind it
   const g = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.48, 0.3), lambert(0x111111));
   box.position.y = y;
@@ -909,6 +910,11 @@ export function makeSwitchIndicator({ y = 6.15, hang = true } = {}) {
     const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.5, 0.04), lambert(0x333333));
     hanger.position.set(0, y + 0.45, 0);
     g.add(hanger);
+  }
+  if (post) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, y + 0.3, 8), lambert(0x6a6a6a));
+    pole.position.set(0, (y + 0.3) / 2, -0.22);
+    g.add(pole);
   }
   g.userData.set = (dir, blinkOff = false) => {
     const tex = arrowTexture(blinkOff ? 'off' : dir);

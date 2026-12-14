@@ -258,25 +258,44 @@ class Switches(unittest.TestCase):
 
 
 class Lamps(unittest.TestCase):
-    """The switch's lamp past it on the closest support right of its ways the cab sees (hang_lamps, #1252)."""
+    """The switch's lamp past it beside the track on the closest free support right of its ways the cab sees, else on a
+    post of its own; never two in one place nor in a building (hang_lamps, #1252)."""
 
-    def lamp(self, supports):
+    def lamp(self, supports, recs=None, buildings=()):
+        import shapely
         g = graph()
-        recs = [{"id": "switch:1", "trunk": 1}]
-        n = cp.hang_lamps(recs, cp.Net(g), g, [[x, y, k, []] for x, y, k in supports])
+        recs = recs or [{"id": "switch:1", "trunk": 1}]
+        bl = [shapely.STRtree([shapely.box(*b) for b in buildings])] if buildings else []
+        n = cp.hang_lamps(recs, cp.Net(g), g, [[x, y, k, []] for x, y, k in supports], buildings=bl)
         return recs[0]["lamp"], n
 
     def test_the_closest_pole_right_of_the_ways_the_cab_sees(self):
         # (the switch at (500, 0) from the west, the turn to the left: 1 m past, 3 m right is 54 degrees off the eye's
-        # way at the switch; one left of the ways; one 12 m off; the next pole 5 m past, 3 m right)
+        # way at the switch; one left of the ways; one 12 m off; the next pole 5 m past, 3 m right: the lamp a quarter
+        # metre off it towards the tram coming)
         lamp, n = self.lamp([(501, -3, 0), (504, 3, 0), (520, -12, 0), (510, -3.5, 1), (505, -3, 0)])
-        self.assertEqual(lamp, [505, -3, 0])
+        self.assertEqual(lamp, [504.75, -2.96, 0])
         self.assertEqual(n["pole"], 1)
-        self.assertEqual(self.lamp([(512, -4, 1)])[0], [512, -4, 1])   # (a wall's rosette)
+        self.assertEqual(self.lamp([(512, -4, 1)])[0], [511.75, -3.96, 1])   # (a wall's rosette)
 
-    def test_none_hangs_it_from_the_wire_over_the_rightmost_way(self):
+    def test_none_stands_it_on_a_post_of_its_own_right_of_the_track(self):
         lamp, n = self.lamp([(490, -3, 0)])   # (before the switch)
-        self.assertEqual((lamp, n["wire"]), ([500 + cp.LAMP_OVER, 0, 2], 1))
+        self.assertEqual((lamp, n["post"]), ([500 + cp.LAMP_OVER, -cp.POST_SIDE[0], 3], 1))
+
+    def test_two_switches_never_share_a_place(self):
+        recs = [{"id": "switch:1", "trunk": 1}, {"id": "switch:1b", "trunk": 1}]
+        self.lamp([(505, -3, 0)], recs)
+        self.assertEqual(recs[0]["lamp"][2], 0)
+        self.assertEqual(recs[1]["lamp"][2], 3)
+        self.assertGreaterEqual(((recs[0]["lamp"][0] - recs[1]["lamp"][0]) ** 2 + (recs[0]["lamp"][1] - recs[1]["lamp"][1]) ** 2) ** 0.5,
+                                cp.LAMP_GAP)
+
+    def test_none_in_a_building(self):
+        lamp, _ = self.lamp([(505, -3, 0)], buildings=[(503, -6, 507, -2.5)])   # (the pole in a wall)
+        self.assertEqual(lamp, [500 + cp.LAMP_OVER, -cp.POST_SIDE[0], 3])
+        # (the track in a hall: no lamp)
+        lamp, n = self.lamp([(505, -3, 0)], buildings=[(470, -30, 560, 30)])
+        self.assertEqual((lamp, n["none"]), (None, 1))
 
 
 class SignalWays(unittest.TestCase):
