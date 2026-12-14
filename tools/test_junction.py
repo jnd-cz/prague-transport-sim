@@ -153,14 +153,16 @@ def crossing_alone():
     return scene(heads, track, straight())
 
 
-def merge(routes=True):
+def merge(routes=True, parts=False):
     """Two tracks merging at (0, 0) into one going west: one from the south (its head tS 10 m before the switch, a stop
-    40 m before the head on its route), one from the east (tE, 10 m before it, a free track on its route)."""
+    40 m before the head on its route), one from the east (tE, 10 m before it, a free track on its route). parts: the
+    record with what it was made of, (record, track, roads, heads, routes)."""
     track = straight((0, 1, [(0, -200), (0, 0)]), (1, 2, [(0, 0), (-200, 0)]), (3, 1, [(200, 0), (0, 0)]))
     heads = [head("tram", "tS", [0, 190000, 1], [[1, 1]]), head("tram", "tE", [2, 190000, 1], [[1, 1]])]
     rs = [{"edges": [[0, 1, 0.0, 200.0], [1, 1, 0.0, 200.0]], "stops": [["U1Z1P", 150.0, 0]]},
           {"edges": [[2, 1, 0.0, 200.0], [1, 1, 0.0, 200.0]], "stops": []}]
-    return scene(heads, track, straight(), rs if routes else ())
+    rec = scene(heads, track, straight(), rs if routes else ())
+    return (rec, track, straight(), heads, rs) if parts else rec
 
 
 def interlaced():
@@ -238,6 +240,18 @@ class Paths(unittest.TestCase):
         self.assertGreaterEqual(out["at"][1] / 1000 + 10, jn.OUT_MIN)
         self.assertEqual(len(rec["contacts"]), 3)
         self.assertNotIn("contacts", merge(routes=False))
+
+    def test_a_route_from_the_stop_before(self):
+        # (a trip that begins at the stop sign 40 m before tS's head: its check-in, IN_BACK m before the sign, lies before
+        # its start. The route through puts it there; the trip puts none, so a tram standing at the sign has one contact
+        # behind its first collector and none before it. Only where no route runs there, it is at the trip's start)
+        _, track, roads, heads, (through, _) = merge(parts=True)
+        start = {"edges": [[0, 1, 150.0, 200.0], [1, 1, 0.0, 200.0]], "stops": [["U1Z1P", 0.0, 0]]}
+        def ins(rs):
+            return [c["at"] for c in scene(heads, track, roads, rs).get("contacts", ()) if c["kind"] == "in" and c["groups"] == ["tS"]]
+        self.assertEqual(ins([through, start]), [[0, round((150 - jn.IN_BACK) * 1000), 1]])
+        self.assertEqual(ins([start, through]), [[0, round((150 - jn.IN_BACK) * 1000), 1]])
+        self.assertEqual(ins([start]), [[0, 150000, 1]])
 
 
     def test_a_shared_section(self):
