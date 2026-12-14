@@ -101,9 +101,7 @@ def main():
             # not turn them off, the page keeps its address's `trams`)
             if errors:
                 fails.append(f"page errors: {errors[:3]}")
-            page.close()
-            page = browser.new_page(viewport={"width": 1280, "height": 720})
-            page.goto(f"{base}&from={FROM}&time=12:00", timeout=300000)
+            page.goto(f"{base}&from={FROM}&time=12:00", timeout=300000)  # (the same page: closing one hung the test)
             page.wait_for_function(READY + " && !!window.ride?.trams", timeout=300000)
             trip = page.evaluate("async () => (await import('/tools/bench/cityframe.js')).pickTrip('17', 12 * 3600)")
             if not trip:
