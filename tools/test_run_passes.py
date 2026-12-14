@@ -62,7 +62,7 @@ DRIVE = """async ([goal, dt, n, acc]) => {
     A.step(dt);
     steps++;
     const g = G.tramAheadGap();
-    if (g !== null && g < 60) { seen++; least = Math.min(least ?? Infinity, g); }
+    if (g !== null && g < 200) { seen++; least = Math.min(least ?? Infinity, g); }
     // (the truth by the ground, not by the code read: a body within 1.5 m of our way in the next 30 m, which the room
     // ahead must not lie beyond)
     if (steps % 4 === 0) {
@@ -146,7 +146,9 @@ def main_test(base):
         check(d["collisions"] == 0, f"trip 3 on the autopilot: {d['collisions']} collisions")
         check(d["passed"] == 0, f"trip 3 on the autopilot: {d['passed']} heads passed at stop {d['passedAt']}")
         check(d["unseen"] == 0, f"every tram body on its way within 30 m seen by the room ahead: missed on {d['unseen']} looks {d['missed']}")
-        check(d["seen"] > 0, f"a tram ahead seen within 60 m on {d['seen']} steps (least {d['least']} m)")
+        # (within SIGHT, as far as the room ahead looks: 60 m before #1285 point 8, after which one drive had no tram
+        # that near ahead)
+        check(d["seen"] > 0, f"a tram ahead seen within 200 m on {d['seen']} steps (least {d['least']} m)")
         browser.close()
     check(errors == [], f"page errors {errors[:3]}")
     return fails
