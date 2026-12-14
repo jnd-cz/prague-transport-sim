@@ -61,7 +61,8 @@ and every stop of the city's list whose stop point it passes, as the contact han
 the line 17 of Vozovna Kobylisy that passes U864Z4P without stopping too; and a contact of a
 switch following within FOLLOW m at least CONTACT_GAP m after the one before), so its sign too (src/gameView.js: a
 contact sign at the contact), the switch's indicator (`indicator`, INDICATOR_BACK m before it, where the line game hangs
-it) and the city's lamp of it (`lamp` [x, y, mount] beside the track, or null: hang_lamps), and for a speed switch
+it) and the city's lamp of it (`lamp` [x, y, mount] beside the track, or null: hang_lamps; `lampShows` how it shows
+its ways; `number` its number for the plate under it, OSM's ref: number_switches), and for a speed switch
 of data/truth.json `speed-switches` whose OSM node lies within SPEED_SWITCH_NEAR m (`speed`: its `number`, speeds, and
 R01's elements: the number plate, the call signal, the entry signal at PLATE, CALL, ENTRY m before it, the switch
 signal at its frog, `frog` m past it where the other leg lies a gauge off), and where the route turns at it (`turn`:
@@ -189,6 +190,10 @@ LAMP_SIGNAL = 30.0                  # m past a signal's conflict a switch's lamp
 # no straight (the maintainer, 2026-12-14: "the signals were right all along, that points to changing the switch aspect
 # rule to read the same way ahead like the signals already do")
 LAMP_AHEAD_LOOK, LAMP_AHEAD_SPAN = 30.0, 8.0
+# a switch's number, on a plate under its lamp (the maintainer, 2026-12-14, a photo of switch 663's): OSM's `ref` of the
+# switch node at its fork, the nearest within NUMBER_NEAR m, where every switch node within NUMBER_CLEAR m as near has
+# the same (a crossover's trailing switch lies a few metres off; one switch is often a node on both tracks' ways)
+NUMBER_NEAR, NUMBER_CLEAR = 4.0, 1.5
 LEG_LOOK = 14.0                     # m along a leg for where it leads (src/cityLamps.js LEG_LOOK)
 LAMP_GAP = 0.8                      # m between two lamps at least (a lamp's box: 0.62 m wide, src/models.js)
 LAMP_OFF = 0.25                     # m from a pole's axis to the tram its lamp hangs
@@ -1803,6 +1808,48 @@ def turn_at(w, s):
     return ("left" if d > 0 else "right"), s1
 
 
+def osm_switches():
+    """The snapshot's OSM switch nodes (railway=switch) in the city's frame: [(x, y, ref or None)]."""
+    import osm_local
+    from geo import Frame
+    F = Frame()
+    out = []
+    for n in osm_local.nodes(lambda t: t.get("railway") == "switch"):
+        x, y = F.xy(n["lat"], n["lon"])
+        out.append((float(x), float(y), (n.get("tags") or {}).get("ref")))
+    return out
+
+
+def number_switches(switches, net, nodes, log=None):
+    """Each facing switch's `number`: the `ref` of the OSM switch node at its fork (NUMBER_NEAR, NUMBER_CLEAR), where
+    it has one. Counts."""
+    n = Counter()
+    if not nodes:
+        return n
+    xy = np.array([(x, y) for x, y, _ in nodes], float)
+    for rec in switches:
+        x, y = net.at(*rec["at"])
+        d = np.hypot(xy[:, 0] - x, xy[:, 1] - y)
+        i0 = int(np.argmin(d))
+        if d[i0] > NUMBER_NEAR:
+            n["no OSM switch node at the fork"] += 1
+            continue
+        # (the nodes as near as the nearest within NUMBER_CLEAR m: a crossover's two, or one switch on both tracks'
+        # ways; their ref where they all have the same)
+        refs = {nodes[i][2] for i in np.flatnonzero(d <= min(d[i0] + NUMBER_CLEAR, NUMBER_NEAR))}
+        if len(refs) > 1:
+            n["OSM switch nodes alike near with other refs: none taken"] += 1
+            continue
+        ref = refs.pop()
+        if not ref:
+            n["its OSM node without a ref"] += 1
+            continue
+        # (as its plate reads it: OSM's "647.L" is the register's and the plate's 647L, "U 17" U17)
+        rec["number"] = str(ref).replace(".", "").replace(" ", "").strip()
+        n["numbered"] += 1
+    return n
+
+
 def lamp_buildings(points, root=ROOT, near=LAMP_NEAR_BLD):
     """The buildings a switch's lamp may not stand in, within `near` m of `points` (the switches): STRtrees of IPR's
     LOD2 model in plan (tools/street_profile.py lod2_plan: data/city.geo.json, .bld.bin) and of OSM's outlines (the
@@ -2338,10 +2385,13 @@ def overhead(feats):
     return supports, shelters, by
 
 
-def write(res, g, dst=OUT, speeds=None, feats=None, log=print, lamps=(), buildings=None):
-    """`buildings`: what the lamps keep out of (lamp_buildings; None: read here)."""
+def write(res, g, dst=OUT, speeds=None, feats=None, log=print, lamps=(), buildings=None, switch_nodes=None):
+    """`buildings`: what the lamps keep out of (lamp_buildings; None: read here); `switch_nodes`: OSM's switch nodes
+    (osm_switches; None: read here)."""
     supports, shelters, by = overhead(feats)
     if res.get("switches") and res.get("net"):
+        nn = number_switches(res["switches"], res["net"], osm_switches() if switch_nodes is None else switch_nodes)
+        log("switch numbers (OSM's ref at the fork, a plate under the lamp): " + ", ".join(f"{v} {k}" for k, v in nn.items()))
         if buildings is None:
             xy = [res["net"].at(r["at"][0], r["at"][1]) for r in res["switches"]]
             buildings = lamp_buildings(xy)

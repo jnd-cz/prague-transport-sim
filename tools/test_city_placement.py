@@ -314,6 +314,25 @@ class LampNames(unittest.TestCase):
         self.assertIsNone(cp.answered_lamp(lamps, net, 1))
 
 
+class Numbers(unittest.TestCase):
+    """A switch's number: OSM's ref of the switch node at its fork, where the nodes as near agree (#1252)."""
+
+    def test_the_fork_s_ref(self):
+        g = graph()
+        net = cp.Net(g)
+
+        def num(nodes):
+            recs = [{"id": "switch:1", "trunk": 1, "at": [0, 500.0]}]
+            n = cp.number_switches(recs, net, nodes)
+            return recs[0].get("number"), n
+        self.assertEqual(num([(500.5, 0.3, "663"), (520, 0, "664")])[0], "663")
+        self.assertEqual(num([(500.5, 0.3, "647.L")])[0], "647L")   # (as the plate and the register write it)
+        self.assertEqual(num([(500.5, 0.3, "663"), (501.0, -1.0, "663")])[0], "663")   # (one switch, two ways' nodes)
+        got, n = num([(500.5, 0.3, "663"), (501.0, -1.0, "664")])   # (a crossover's two: which is unclear)
+        self.assertEqual((got, n["OSM switch nodes alike near with other refs: none taken"]), (None, 1))
+        self.assertEqual(num([(507, 0, "663")])[1]["no OSM switch node at the fork"], 1)
+
+
 class SignalWays(unittest.TestCase):
     """A signal's way out, the opposite track's crossing and the distant signals (#1057; src/game.js _initSignals,
     _initDistantSignals)."""

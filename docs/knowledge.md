@@ -3254,6 +3254,13 @@ Review these when realism matters; most move into the build in M2.
   answers hold). Read 20 m on it gives 10 of the 32; 40 m adds switches and mends none. It shows 22 unanswered
   switches left and right too (at 14 m one way 0–3° off, the other 8–18°: T branches the first cards missed), so 54
   in all. The review set keeps a card only where the rule cannot tell or does not give the answer: 19 of 48.
+  **Its number** on a plate under the lamp (the maintainer, 2026-12-14, a photo of switch 663's; city_placement
+  number_switches): OSM's `ref` of the switch node at the fork, within 4 m, where the nodes within 1.5 m as near agree
+  (a crossover's trailing switch lies a few metres off; one switch is often a node on both tracks' ways), written as the
+  plate and the register write it (OSM's "647.L" is 647L). On dc3f5662: 206 of 715 numbered, 398 at an OSM node with
+  no `ref`, 92 with no OSM switch node within 4 m, 19 with other refs as near. The site's register of radio-controlled
+  switches (raw/reference/web/prazsketramvaje/2006041262.html, 307 rows) names 180 of the 206 numbers; the other 127
+  rows give a place and the way in ("Palackého náměstí od Výtoně"), L and P telling the two of a pair apart.
 - **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
   what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
   road edges. Measured on the city (main `27342369`, data 2026-12-09a; 54,379 edges, 307,261 stations, 3,044 km):

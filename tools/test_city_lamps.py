@@ -6,7 +6,7 @@ python -P -E tools/test_city_lamps.py [--shots DIR]
 The ride stands 70 m before a facing switch by Palackého náměstí (a corner of two switches, three ways out): every
 lamp within reach of the tram is drawn and none far off; the switch's lamp shows the leg it lies in, and another once
 the switch is thrown (Tab), after the middle dot for half a second; it blinks from the front 8 m before the switch,
-where the radio's receiver locks it. `--shots DIR`: the cab's view before and after the throw, 25 m before the switch.
+where the radio's receiver locks it; its number (data/city.placement.json `number`) on a plate under it. `--shots DIR`: the cab's view before and after the throw, 25 m before the switch.
 
 At Újezd (switch:1312, a branch the maintainer answered to show left and right with no straight, data/truth.json
 switchLamps) the ride's switch chip and Tab name the switch's two ways as its lamp shows them (src/freeRide.js
@@ -47,6 +47,9 @@ LAMPS = """async ([NEAR, AWAY]) => {
   const name = () => { const m = R.nextSwitch(400), single = m.paths.find((p) => p.steps[0][1] === m.sw.set && p.steps.length === 1);
     return single ? single.name : null; };
   out.before = { lamp: lamp(), single: name(), set: n.sw.set };
+  // (its number on a plate under it, where the placement has one)
+  const rec = L.recs.find((q) => q.rec.trunk === n.sw.trunk)?.rec, drawn = rec && L.drawn.get(rec.id);
+  out.number = { rec: rec?.number ?? null, plate: drawn?.mesh.userData.plate ?? null };
   // to 25 m before it, coasting
   while (R.nextSwitch(400).dist > 25) { A.tram.v = 8; A.step(0.05, 1); }
   A.tram.v = 0; A.step(0.05, 2);
@@ -173,6 +176,7 @@ def main():
             b = r["before"]
             check(b["lamp"] is not None and b["lamp"]["dir"] in ("left", "straight", "right"), f"the switch's lamp drawn and lit: {b}")
             check(b["single"] is None or b["single"] == b["lamp"]["dir"], f"the lamp shows the leg it lies in: {b}")
+            check(r["number"]["plate"] == r["number"]["rec"], f"the switch's number on a plate under its lamp: {r['number']}")
             t = r["throw"]
             check(t["thrown"] and t["moving"] == "undetermined", f"thrown, the lamp shows the middle dot: {t}")
             check(t["now"]["set"] != t["was"]["set"] and t["now"]["dir"] not in (t["was"]["dir"], "undetermined"), f"then the other leg: {t}")

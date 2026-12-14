@@ -4,7 +4,8 @@
 // the closest free support right of its ways, else from the wire beside it; null: none, the track in a hall or no
 // room; a file built before it: `indicator`, over the track before the switch as the line
 // game hangs its own, src/gameView.js), drawn within NEAR m of the tram and taken away past AWAY m as the tram heads are
-// (src/cityDrive.js lookHeads). A speed switch shows its own signal at its frog.
+// (src/cityDrive.js lookHeads). A speed switch shows its own signal at its frog. A switch's number (`number`, OSM's
+// ref) on a plate under its lamp, as on the street (src/models.js makeSwitchIndicator).
 //
 // What a lamp shows is the leg its switch lies in, named as the free ride names a switch's ways (src/freeRide.js
 // nextSwitch: the way most in line straight, the others left or right of it). A switch moving to another leg shows
@@ -81,7 +82,9 @@ export class CityLamps {
     }
     const z = this.z(ze, zm);
     if (!Number.isFinite(z)) return null;
-    const mesh = rec.speed ? makeSpeedSwitchSignal() : side ? makeSwitchIndicator({ y: ON_SUPPORT, hang: false }) : makeSwitchIndicator();
+    // (its number on a plate under it, where OSM has one: data/city.placement.json `number`)
+    const number = rec.number ?? null;
+    const mesh = rec.speed ? makeSpeedSwitchSignal() : side ? makeSwitchIndicator({ y: ON_SUPPORT, hang: false, number }) : makeSwitchIndicator({ number });
     // (its face to the tram; one of before hung over the track a little right of its middle: src/gameView.js)
     mesh.position.set(x - hy * lat, z, -(y + hx * lat));
     mesh.rotation.y = Math.atan2(-hx, hy);
