@@ -97,6 +97,7 @@ const ME_BRAKE = 0.65;    // m/s²: ours' planned braking behind something that 
                           // waits for ours where it could not stop by it, up to FAR
 const SLOWING = 0.2;      // m/s²: a tram slowing more than this shows its brake lamps (looks)
 const DOOR_CLOSE = 3;     // s before it leaves a stop its doors shut (looks)
+const AT_STOP = 2;        // m: a tram at most this far short of where its timetable has it stands at its stop (its doors)
 const DOOR_MOVE = 2;      // s its doors take to open or shut (as the line game's AI trams', src/traffic.js)
 const FOLLOW = 0.65;      // m/s²: the braking a tram keeps in hand behind one ahead, as the autopilot's DECEL (#1285 point 7)
 const START_ROOM = 5;     // m clear of the one ahead moving off before one standing behind it starts (#1285 point 7)
@@ -271,7 +272,8 @@ export class CityTrams {
     if (sw !== null && moved < go - 1e-6) H.why = 'switch';
     n.v = moved / dt;
     n.braking = n.v < 0.05 || n.v < was - SLOWING * dt; // (its brake lamps: standing, or slowing, looks)
-    n.doorU = Math.max(0, Math.min(1, (n.doorU ?? 0) + (this._open(n) ? dt : -dt) / DOOR_MOVE)); // (its doors, pose)
+    // (its doors, pose; shut at once if it moves off with them open: its simulation has no door interlock)
+    n.doorU = n.v > 0.3 ? 0 : Math.max(0, Math.min(1, (n.doorU ?? 0) + (this._open(n) ? dt : -dt) / DOOR_MOVE));
     n.tau = want > 1e-6 && moved < want - 1e-6 ? n.tau + (tau1 - n.tau) * moved / want : tau1;
     n.why = want > 0 && moved < want - 1e-9 ? H.why ?? 'start' : null;
     n.by = n.why === 'tram' || n.why === 'cross' || n.why === 'signal' ? H.by : null; // (the tram it stands behind or before: a vehicle, or 'us'; the signal)
@@ -778,15 +780,16 @@ export class CityTrams {
   // city's stops do not say which cross a car lane yet), its doors open at a stop of its trip until DOOR_CLOSE s before it
   // leaves (`open`: the caller eases them, as a set's doors move)
   looks(n) {
-    const braking = !!n.braking;
+    const braking = !!n.braking || n.v < 0.05; // (one not driven since it came near stands: _add)
     let turns = this.turns.get(n.R);
     if (!turns) this.turns.set(n.R, (turns = this._turns(n.R)));
     return { braking, indicate: indicating(turns, [], n.place.s, n.v, braking), open: this._open(n) };
   }
 
+  // (standing where its timetable has it at a stop: not held short of it behind another, n.behind)
   _open(n) {
     const t = this.t, u = n.stopUntil ?? null;
-    return n.v < 0.05 && u !== null && (u > t ? u - t > DOOR_CLOSE : (n.dwell || 0) < EXCHANGE - DOOR_CLOSE);
+    return n.v < 0.05 && u !== null && (n.behind ?? 0) < AT_STOP && (u > t ? u - t > DOOR_CLOSE : (n.dwell || 0) < EXCHANGE - DOOR_CLOSE);
   }
 
   // a way's junction turns (src/indicators.js junctionTurns over its facing switches, src/graphRoute.js)

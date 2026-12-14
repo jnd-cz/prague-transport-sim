@@ -68,8 +68,10 @@ LOOK = """async () => {
     car.updateMatrixWorld(true);
     const eye = car.localToWorld(new THREE.Vector3(-9, 2.2, 3)), at = car.localToWorld(new THREE.Vector3(0, 1.6, 4));
     const R = window.renderer, draw = R.render.bind(R);
+    window._render = R.render;
     R.render = (s, c) => { c.position.copy(eye); c.lookAt(at); c.updateMatrixWorld(); draw(s, c); };
     window.ride.paused = true;
+    window.ride.hud.show(false);
     return `${v.line}/${v.run}`;
   }
   return null;
@@ -128,7 +130,7 @@ def main():
                     page.wait_for_timeout(500)
                     page.screenshot(path=os.path.join(args.shots, "city-tram-dwelling.png"))
                     print(f"picture: {who} dwelling")
-                page.evaluate("() => { delete window.renderer.render; }")
+                page.evaluate("() => { window.renderer.render = window._render; }")
             auto = page.evaluate("async () => Array.isArray((await import('/src/gfx.js')).GFX.auto)")
             if not auto:
                 fails.append("the automatic render scale's log is not the page's (GFX.auto)")
