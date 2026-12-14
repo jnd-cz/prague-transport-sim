@@ -42,8 +42,9 @@ function pageFacts() {
     version: version || window.deployVersion || null, errors: errors.slice(), ...more };
 }
 
-// a note of any kind with the page's facts: its id, or null
-export function sendNote(rec) { return postFeedback({ note: '', ...rec, ...pageFacts(), t: Date.now() }); }
+// a note of any kind with the page's facts: its id, or null. What `rec` gives stands over the page's facts: a performance
+// report sends the summary the player saw (src/perfReport.js), not the log's of the moment it goes
+export function sendNote(rec) { return postFeedback({ note: '', ...pageFacts(), ...rec, t: Date.now() }); }
 
 // a note to feedback.php: its id, or null when nothing took it
 export async function postFeedback(rec) {
