@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""tools/headless.py on the city's page (#1308): python -P -E tools/test_headless.py
+
+Without a browser: the city's routes as jobs (`--lines city`, `city17`), the checks its page has and the ones it
+refuses, its judge, counts, places and tables beside the line game's. With one (Playwright; skipped without it or
+without the built data): line 17's route opened as a run on the city's page as tools/headless.py opens it, two
+minutes of it driven by tools/bench/city_run.js with the u3, redruns and stops watchers, the same seed giving the same
+counts in a page loaded again, and `&seed=&at=` replaying the run to a place along it, paused in inspect mode.
+"""
+import faulthandler
+import io
+import os
+from contextlib import redirect_stdout
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import headless  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+os.environ["TRAM_HEAVY_NOWAIT"] = "1"  # (main() here runs a mocked worker: no turn among the real heavy jobs)
+headless.TIMINGS = None  # (nor do their made-up times join this machine's run times)
+
+# (a city u3 result as tools/bench/city_run.js gives it)
+U3 = {"trip": "t1", "s": 5200, "km": 5.2, "minutes": 14.0, "done": True, "stuck": None, "hits": 1,
+      "collisions": [{"s": 812, "kmh": 9, "with": "17/3"}], "signalPenalty": 0, "collisionPenalty": 50, "signalEvents": [],
+      "overlaps": 2, "overlapAt": [{"s": 1500}, {"s": 1501}], "conflictsOpen": 0,
+      "switches": {"ours": {"passed": 12, "onRoute": 12, "wrong": 0}, "theirs": {"passed": 0, "onRoute": 0, "wrong": 0, "waits": 0}},
+      "cars": None}
+
+
+def setUpModule():
+    p = patch.object(headless.snapshot, "require_current_data")
+    p.start()
+    unittest.addModuleCleanup(p.stop)
+
+
+class Jobs(unittest.TestCase):
+    def main(self, *argv):
+        """headless.main() with these arguments, the worker mocked: (the jobs it planned, what it printed, its exit)."""
+        ran = []
+
+        def worker(jobs, *a, **k):
+            ran.extend(jobs)
+            return [(j, {"error": "mocked"}, 1, 0) for j in jobs]
+        out, tmp = io.StringIO(), tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        with patch.object(headless, "worker", worker), patch.object(headless, "serve", lambda port: (None, "http://x")), \
+                patch.object(sys, "argv", ["headless.py", "--jobs", "1", "--out", tmp.name, *argv]), \
+                redirect_stdout(out):
+            try:
+                headless.main()
+                code = 0
+            except SystemExit as e:
+                code = e.code
+        return ran, out.getvalue(), code
+
+    def test_city_is_the_five_routes(self):
+        ran, _, _ = self.main("--lines", "city", "--checks", "u3,stops", "--seeds", "1")
+        self.assertEqual(sorted({j[0] for j in ran}, key=headless.line_order), [f"city{r}" for r in headless.CITY_ROUTES])
+        self.assertEqual({j[1] for j in ran}, {"drive"})  # (one drive per route and seed, as the line game's)
+
+    def test_the_line_games_jobs_unchanged(self):
+        ran, _, _ = self.main("--lines", "17,city17", "--checks", "u3,redruns", "--seeds", "1,2")
+        self.assertEqual(sorted(ran), sorted([("17", "drive", 1), ("17", "drive", 2), ("city17", "drive", 1), ("city17", "drive", 2)]))
+
+    def test_what_the_city_has_not(self):
+        for check in ("traffic", "giveway", "rain", "lint"):
+            _, _, code = self.main("--lines", "city17", "--checks", f"u3,{check}")
+            self.assertIn(check, str(code))
+            self.assertIn("no cars, walkers or weather", str(code))
+        _, _, code = self.main("--lines", "cityx", "--checks", "u3")
+        self.assertIn("not a route on the city's page", str(code))
+
+
+class Calls(unittest.TestCase):
+    def test_the_bench_and_the_route(self):
+        js = headless.city_call("drive", "city22")
+        self.assertIn("B.open('22', SEED)", js)
+        self.assertIn("checks: ['u3', 'redruns', 'stops']", js)
+        self.assertIn("checks: ['stops'], load: 0.9", headless.city_call("load90", "city9"))
+        self.assertIn("checks: ['redruns']", headless.city_call("redruns", "city9"))
+
+    def test_a_drive_splits_as_the_line_games(self):
+        # (split() in main takes r[check] of a drive: the bench returns { u3, redruns, stops })
+        self.assertEqual(headless.merge_drives([("city17", c, 1) for c in ("u3", "redruns", "stops")]), [("city17", "drive", 1)])
+
+
+class Judge(unittest.TestCase):
+    def test_u3(self):
+        ok, text = headless.judge("u3", U3)
+        self.assertFalse(ok)
+        self.assertIn("1 collisions at 812", text)
+        self.assertIn("2 s of two trams one inside another at 1500, 1501", text)
+        self.assertIn("switches 12, wrong 0", text)
+        self.assertTrue(headless.judge("u3", {**U3, "hits": 0, "collisions": [], "overlaps": 0, "overlapAt": []})[0])
+        self.assertIn("not done at 5200 m", headless.judge("u3", {**U3, "done": False})[1])
+
+    def test_counts_and_places(self):
+        c = headless.counts("u3", U3)
+        self.assertEqual(c, {"stuck": None, "hits": 1, "signalPenalty": 0, "overlaps": 2, "conflictsOpen": 0, "done": 1,
+                             "switches": 12, "switchesWrong": 0})
+        self.assertEqual(headless.places("u3", U3)["overlaps"], [[None, None, 1500], [None, None, 1501]])
+        self.assertIn("overlaps", headless.HARD["u3"])
+        r = {"redRuns": 2, "aheadRedRuns": 0, "ourSignalPenalty": 0, "stuck": None, "km": 5.2, "minutes": 14, "warnPasses": None}
+        self.assertEqual(headless.counts("redruns", r)["redRuns"], 2)
+        self.assertIn("2 oncoming red runs", headless.judge("redruns", r)[1])
+
+    def test_tables_take_the_city_beside_the_lines(self):
+        base = {headless.key_of("17", "u3", 1): {"counts": {"hits": 0}}, headless.key_of("city17", "u3", 1): {"counts": {"hits": 0}}}
+        self.assertEqual(headless.key_of("city17", "u3", 1), "linecity17-u3-seed1")
+        rows = headless.compare_rows(base, {("city17", "u3", 1): {"hits": 1}, ("17", "u3", 1): {"hits": 0}})
+        self.assertTrue(rows[0].startswith("| 17 |") and rows[1].startswith("| city17 |"), rows)
+        self.assertIn("**worse**", rows[1])
+        rows = headless.place_rows({"linecity17-u3-seed1": {"hits": [[None, None, 100]]}},
+                                   {("city17", "u3", 1): {"hits": [[None, None, 900]]}, ("city17", "u3", 2): {"hits": [[None, None, 905]]}})
+        self.assertEqual(len(rows), 1)
+        self.assertIn("(s 900) ×2", rows[0])
+
+
+def page_case():
+    """Why the page case cannot run here, or None."""
+    try:
+        import playwright  # noqa: F401
+    except ImportError:
+        return "Playwright not installed"
+    if not (ROOT / "data" / "city.graph.json").exists() or not (ROOT / "data" / "line17.json").exists():
+        return "no built data in this checkout"
+    return None
+
+
+@unittest.skipIf(page_case(), page_case())
+class OnThePage(unittest.TestCase):
+    def test_a_run_counted_and_replayed(self):
+        from playwright.sync_api import sync_playwright
+        faulthandler.dump_traceback_later(900, exit=True)  # (~3x the case's ~4 min on the dev PC)
+        server, url = headless.serve(0)
+        try:
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(headless=True, args=headless.ARGS)
+                try:
+                    runs = []
+                    for _ in range(2):  # (the same seed in a page loaded again: the same counts)
+                        page, errors, load = headless.load_page(browser, url, "city17", 600)
+                        self.assertIsInstance(load, int, load)
+                        r = page.evaluate("""async () => {
+                          const B = await import('/tools/bench/city_run.js'), o = await B.open('17', 3);
+                          const r = await B.run({ seed: 3, checks: ['u3', 'redruns', 'stops'], secs: 120 });
+                          return { o, r, rel: window.ride.ride.s - window.ride.ride.line.s0, paused: window.ride.paused };
+                        }""")
+                        self.assertEqual(errors, [])
+                        runs.append(r)
+                        page.close()
+                    a, b = runs
+                    self.assertEqual(a["o"]["line"], "17")
+                    self.assertTrue(a["paused"])
+                    u3 = a["r"]["u3"]
+                    self.assertGreater(u3["s"], 50, u3)  # (two minutes from the first stop: it left it)
+                    self.assertIn("overlaps", u3)
+                    self.assertGreaterEqual(a["r"]["stops"]["stops"], 1, a["r"]["stops"])
+                    for k in ("u3", "redruns", "stops"):
+                        self.assertTrue(headless.judge(k, a["r"][k])[1])
+                        x, y = headless.counts(k, a["r"][k]), headless.counts(k, b["r"][k])
+                        self.assertEqual(x, y, k)
+                    self.assertEqual(a["rel"], b["rel"])
+                    # the run replayed by its address to a place along it: paused there, in inspect mode
+                    at = round(a["rel"] / 2)
+                    page = browser.new_page(viewport={"width": 960, "height": 540})
+                    page.goto(f"{url}/index.html?line=city&trip={a['o']['trip']}&day={a['o']['date']}&seed=3&at={at}", timeout=120_000)
+                    page.wait_for_function("() => document.title.startsWith('Replay: s') && !document.title.includes('(to')", timeout=600_000, polling=500)
+                    st = page.evaluate("() => ({ rel: window.ride.ride.s - window.ride.ride.line.s0, paused: window.ride.game.paused, "
+                                       "inspect: window.inspect.active, url: location.search })")
+                    self.assertTrue(at <= st["rel"] < at + 5, st)
+                    self.assertTrue(st["paused"] and st["inspect"], st)
+                    self.assertNotIn("trip=", st["url"])  # (a reload opens the menu, #1261)
+                    page.close()
+                finally:
+                    browser.close()
+        finally:
+            headless.stop_server(server)
+            faulthandler.cancel_dump_traceback_later()
+
+
+if __name__ == "__main__":
+    unittest.main()
