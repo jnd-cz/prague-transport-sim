@@ -3246,6 +3246,14 @@ Review these when realism matters; most move into the build in M2.
   that goes both ways, which turn hard soon past the fork); 20 of the 33 left-and-right and other-way switches have
   no signal on the way into them within 150 m. The ride's switch chip and Tab name an answered switch's two ways as
   its lamp does (src/freeRide.js nextSwitch, the placement's `lampShows`; tools/test_city_lamps.py at Újezd).
+  **The rule ahead** (the maintainer, 2026-12-14: "the signals were right all along, that points to changing the
+  switch aspect rule to read the same way ahead like the signals already do"; city_placement ways_ahead, sides_ahead):
+  a switch whose two ways turn over 0.45 rad to opposite sides 30 m on (each followed straight on through further
+  forks, its heading over the last 8 m) shows left and right. Against the answers on dc3f5662: all 32 left-and-right
+  records so, none of the 7 straight-as-marked; it differs on the 1 other-way answer and on 5 no-lamp ones (the
+  answers hold). Read 20 m on it gives 10 of the 32; 40 m adds switches and mends none. It shows 22 unanswered
+  switches left and right too (at 14 m one way 0–3° off, the other 8–18°: T branches the first cards missed), so 54
+  in all. The review set keeps a card only where the rule cannot tell or does not give the answer: 19 of 48.
 - **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
   what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
   road edges. Measured on the city (main `27342369`, data 2026-12-09a; 54,379 edges, 307,261 stations, 3,044 km):

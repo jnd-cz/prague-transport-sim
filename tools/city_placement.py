@@ -184,6 +184,11 @@ LAMP_RUN = 40.0                     # m of each way looked at
 WIRE_PAST = (8.0, 6.0, 10.0, 4.0, 12.0, 14.0, 16.0, 18.0, 20.0)
 WIRE_SIDE = (2.0, 2.5, 3.0, 1.5)    # m from the outermost way's axis it hangs beside the track, in turn
 LAMP_SIGNAL = 30.0                  # m past a signal's conflict a switch's lamp names its GO aspect's way (go_dir's)
+# m along each way out a switch's lamp reads where it leads, as a signal's GO aspect reads the route (go_dir: 30 m past
+# the conflict, its heading over 8 m, TURN rad): two ways turning over TURN to opposite sides show left and right with
+# no straight (the maintainer, 2026-12-14: "the signals were right all along, that points to changing the switch aspect
+# rule to read the same way ahead like the signals already do")
+LAMP_AHEAD_LOOK, LAMP_AHEAD_SPAN = 30.0, 8.0
 LEG_LOOK = 14.0                     # m along a leg for where it leads (src/cityLamps.js LEG_LOOK)
 LAMP_GAP = 0.8                      # m between two lamps at least (a lamp's box: 0.62 m wide, src/models.js)
 LAMP_OFF = 0.25                     # m from a pole's axis to the tram its lamp hangs
@@ -877,6 +882,57 @@ def lamp_names(net, trunk, legs, shows=None):
     if len(a) == 2 and shows == "other":
         j = 1 - j
     return {k: "straight" if i == j else "left" if a[i] > a[j] else "right" for i, k in enumerate(legs)}, (nx, ny), (hx, hy)
+
+
+def ways_ahead(net, passes, trunk, look=LAMP_AHEAD_LOOK, span=LAMP_AHEAD_SPAN):
+    """{leg: the rad its way turns off the way in, `look` m on (its heading over the last `span` m)}: each way followed
+    on through the nodes past the switch, straight on (the leg most in line) at a further fork."""
+    def pt(k, d):
+        e, L = k >> 1, net.length[k >> 1]
+        return net.at(e, min(L, d)) if k & 1 == 0 else net.at(e, max(0.0, L - d))
+
+    def along(pts, s):
+        acc = 0.0
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            ln = math.hypot(x1 - x0, y1 - y0)
+            if acc + ln >= s:
+                u = (s - acc) / (ln or 1e-9)
+                return x0 + (x1 - x0) * u, y0 + (y1 - y0) * u
+            acc += ln
+        return pts[-1]
+    (nx, ny), (bx, by) = pt(trunk, 0.0), pt(trunk, 5.0)
+    hl = math.hypot(nx - bx, ny - by) or 1e-9
+    hx, hy = (nx - bx) / hl, (ny - by) / hl
+    out = {}
+    for leg in passes.get(trunk, ()):
+        k, pts, d = leg, [pt(leg, 0.0)], 0.0
+        for _ in range(20):
+            e, L = k >> 1, net.length[k >> 1]
+            pts += (net.cut(e, 0, L) if k & 1 == 0 else net.cut(e, L, 0))[1:]
+            d += L
+            nxt = passes.get(k ^ 1, [])
+            if d >= look or not nxt:
+                break
+            if len(nxt) > 1:
+                ux, uy = pts[-1][0] - pts[-2][0], pts[-1][1] - pts[-2][1]
+
+                def dev(j, ux=ux, uy=uy, x=pts[-1]):
+                    a = pt(j, min(5.0, net.length[j >> 1]))
+                    vx, vy = a[0] - x[0], a[1] - x[1]
+                    return abs(math.atan2(ux * vy - uy * vx, ux * vx + uy * vy))
+                nxt = [min(nxt, key=dev)]
+            k = nxt[0]
+        (ax, ay), (cx, cy) = along(pts, look - span), along(pts, look)
+        vx, vy = cx - ax, cy - ay
+        out[leg] = math.atan2(hx * vy - hy * vx, hx * vx + hy * vy)
+    return out
+
+
+def sides_ahead(turns):
+    """Whether a switch's lamp shows left and right by its ways ahead (ways_ahead): two, turning over TURN to opposite
+    sides."""
+    v = list(turns.values())
+    return len(v) == 2 and max(v) > TURN and min(v) < -TURN
 
 
 def answered_lamp(lamps, net, trunk):
@@ -1792,8 +1848,9 @@ def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None):
     the track, BLD_PAD m out of the `buildings` (STRtrees: lamp_buildings) and LAMP_GAP m from every lamp hung before
     it: the switches in turn, so two switches never share a place. A switch
     of data/truth.json `switchLamps` (`facts`, its `places`) shows its ways as the maintainer answered (`lampShows`:
-    sides, other or none; tools/switch_lamps_review.py). Counts of each mount; `log` names the switches left with no
-    place right of the track."""
+    sides, other, rule or none; tools/switch_lamps_review.py); a switch with no answer whose two ways lead to opposite
+    sides ahead (ways_ahead, sides_ahead) shows left and right (`lampShows` sides). Counts of each mount; `log` names the
+    switches left with no place right of the track."""
     a, b = g["edges"]["a"], g["edges"]["b"]
     ends = defaultdict(list)
     for i in range(len(a)):
@@ -1802,6 +1859,7 @@ def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None):
     sp = np.array([[s[0], s[1], s[2]] for s in supports], dtype=float).reshape(-1, 3)
     n = Counter()
     taken = []          # (the lamps hung so far)
+    passes = passes_of(g)
     if facts:
         import geo
         import switch_lamps_review
@@ -1838,6 +1896,15 @@ def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None):
                 legs.append(shapely.LineString(q))
         if not legs:
             continue
+        # (how it shows its ways, a lamp hung or not, as the ride's chip reads it: the maintainer's answer, else left
+        # and right where its two ways lead to opposite sides ahead)
+        f = facts and switch_lamps_review.fact_for(facts, frame, (nx, ny), (hx, hy))
+        if f:
+            rec["lampShows"] = f["shows"]
+            n["answered"] += 1
+        elif sides_ahead(ways_ahead(net, passes, t)):
+            rec["lampShows"] = "sides"
+            n["sides ahead"] += 1
 
         def side_of_all(x, y, sg, legs=legs):
             """Right (sg 1) or left (-1) of every way."""
@@ -1904,10 +1971,6 @@ def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None):
             continue
         taken.append(best[:2])
         rec["lamp"] = best
-        f = facts and switch_lamps_review.fact_for(facts, frame, (nx, ny), (hx, hy))
-        if f and f["shows"] != "rule":
-            rec["lampShows"] = f["shows"]
-            n["answered"] += 1
         n[("pole", "wall", "wire")[best[2]]] += 1
     return n
 
@@ -2286,7 +2349,7 @@ def write(res, g, dst=OUT, speeds=None, feats=None, log=print, lamps=(), buildin
         log(f"switch lamps: {n['pole']} on a pole, {n['wall']} on a wall, {n['wire']} from the wire beside the track "
             f"({n['left']} of them left of the ways: no place on the right); none at {n['hall']} in a hall and "
             f"{n['none']} with no place beside the track; {n['answered']} shown as the maintainer answered "
-            f"(data/truth.json switchLamps)")
+            f"(data/truth.json switchLamps), {n['sides ahead']} left and right by where their ways lead {LAMP_AHEAD_LOOK:.0f} m on")
     out = {"format": FORMAT, "graph": g["build"], "signals": res["signals"], "stops": res["stops"],
            "switches": res.get("switches", []), "crossings": res["crossings"], "roads": res["roads"], "speeds": speeds or {},
            "supports": supports, "shelters": shelters}
