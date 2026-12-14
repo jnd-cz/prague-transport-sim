@@ -275,6 +275,7 @@ export class CityTrams {
     n.braking = n.v < 0.05 || n.v < was - SLOWING * dt; // (its brake lamps: standing, or slowing, looks)
     // (its doors, pose; shut at once if it moves off with them open: its simulation has no door interlock)
     n.doorU = n.v > 0.3 ? 0 : Math.max(0, Math.min(1, (n.doorU ?? 0) + (this._open(n) ? dt : -dt) / DOOR_MOVE));
+    if (n.doorU < 1e-6) n.doorU = 0; // (shut, not a step's rounding short of it)
     n.tau = want > 1e-6 && moved < want - 1e-6 ? n.tau + (tau1 - n.tau) * moved / want : tau1;
     n.why = want > 0 && moved < want - 1e-9 ? H.why ?? 'start' : null;
     n.by = n.why === 'tram' || n.why === 'cross' || n.why === 'signal' ? H.by : null; // (the tram it stands behind or before: a vehicle, or 'us'; the signal)

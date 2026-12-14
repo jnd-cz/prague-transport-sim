@@ -265,7 +265,7 @@ DRIVE = """async () => {
     A.step(0.05, Math.ceil((A.game.action?.walk ?? 0) / 0.05) + 10);
     const dr = window.world.getObjectByName('driver'), dp = dr && R.at(A.game.action.at);
     I.driver = dr ? Math.round(Math.hypot(dr.position.x - dp[0], -dr.position.z - dp[1]) * 10) / 10 : null;
-    A.step(0.05, Math.ceil((A.game.action?.total ?? 0) / 0.05) + 2);
+    A.step(0.05, Math.ceil((A.game.action?.t ?? 0) / 0.05) + 2); // (what is left of the walk)
     I.done = { action: !!A.game.action, thrown: R.thrown - thrown, set: at.sw.set !== was, door: A.game.doorState };
     I.driverGone = !window.world.getObjectByName('driver');
     A.step(0.05, 70);
