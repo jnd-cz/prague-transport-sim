@@ -165,6 +165,14 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   worse, 78 % and 32 %: the carriageway runs on into car parks and cross streets. Many sides OSM tags `sidewalk=no`
   have OSM's own footway on them (an older way of tagging a sidewalk mapped apart): 9 % of the left sides' samples and
   15 % of the right's within 12 m, so such a footway, not the tag, says a sidewalk is mapped (COVER).
+- **A street's sidewalk the survey gives no place** (#1189's layer for #1192, `tools/tile_network.py` `stand_in_sides`,
+  data 2026-12-14): of the 6,319 km the walkers walk, 248 km are sidewalks on a street's line (`on` 1, 101 km tagged on
+  the street; 3, 147 km the survey's along it) with no survey sides, and the layer said neither which: their walkers
+  walked the street's line, in its car lanes. They now stand 1 m past the outer strip of their street's lanes (the
+  lanes file, the road edge of the same OSM way within 2 m of each station), both sides (OSM's side tags are not read):
+  239 km; 7.9 km have no road edge of their way with lanes, 1.0 km none within 2 m. The stand-in lies 2.9 / 4.2 /
+  6.0 m out (p10 / p50 / p90) where the survey gives 1.5 / 3.7 / 6.8 m. Each run says its `on` and whether its sides
+  are the survey's or a stand-in; a tile's layer grows 2-5 % (four tiles at Sídliště Řepy).
 - **Where the tram heads stand** (#1035, `tools/city_heads.py`, main's data and the maintainer's answers, 2026-12-06):
   the maintainer's 81 placed heads (#1068's set and #1035's) stand a median 5.5 m past the placement's `at` (where the
   tram stops) and 3.4 m out, on the tram's right but 2. In their words: "signal head on a traffic light pole, hung close
@@ -226,10 +234,12 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   first collector, 4.5 m behind the front, is past it while the tram stands (tools/junctions.py IN_BACK). It stands
   there only at the sign: 89 of the city's 598 tram heads stand less than 3 m past a stop's sign (hung at the
   platform's end), and the autopilot, stopping 3 m before a head at stop (0.8 m more short of its point), stood 1-2 m
-  short of the sign with its first collector 0.3-0.8 m before the contact. With no call lit the city's page waited for
-  the call by hand, 37 s at Nademlejnská on line 37's route; the line game's driver calls by hand with the doors open
-  too, and its `held.signal` leaves such a stand out (Checks, below). A tram stops at the sign of its next stop where that lies within the 3 m
-  (src/autopilot.js; src/cityTrams.js `_stopShort`, #1195). A route that begins at the stop (a trip from it) has its
+  short of the sign with its first collector 0.3-0.8 m before the contact. With no call lit the city's page, whose
+  driver called by hand only with the doors closed, waited 37 s at Nademlejnská on line 37's route; the line game's
+  `held.signal` leaves such a stand out (Checks, below). A tram stops at the sign of its next stop where that lies
+  within the 3 m (src/autopilot.js; src/cityTrams.js `_stopShort`, #1195). A driver standing at red with no call lit
+  calls by hand after 10 s, the doors open or not, on both pages ("doors open too", the maintainer on #1296,
+  2026-12-14; src/lineJunctions.js LOCK). A route that begins at the stop (a trip from it) has its
   check-in before its start: clamped to the start, it was a second contact of the group at the sign, the nearer of
   the two, which `bind` takes and no standing tram reaches (Starý Hloubětín, 26 s); such a route now puts none where
   another runs there (22 contacts of 20 controllers). The
