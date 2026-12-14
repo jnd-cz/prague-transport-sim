@@ -7,12 +7,21 @@
 // Out: { id, date, runs, trips: [[trip id, line, first stop's name, departure s, last stop's name, arrival s,
 // headsign, shape id], ...] (the active ones), and with `calls` asked: names (the stops' names) and calls[i], trip i's
 // [name index, departure s, ...]; with `ids` too: stopIds (the stops' GTFS IDs) and callStops[i], trip i's stops as
-// indices into them (src/cityRuns.js matches them to a route's stops), ms } or { id, error }.
+// indices into them (src/cityRuns.js matches them to a route's stops), ms } or { id, error }. With `pack` ({ network,
+// timetable }: the host's timetable pack, src/timetablePack.js) in place of `buffer`: the same, for its day.
 import { readFeed, vehicleRuns, chooseLayout } from './gtfsRuns.js';
+import { readNetwork, readTimetable, packDay } from './timetablePack.js';
 
 self.onmessage = async ({ data }) => {
   const t0 = performance.now();
   try {
+    if (data.pack) { // (the host's timetable pack, #1210: its day as packed, the runs chained on the host)
+      const [net, tt] = await Promise.all([readNetwork(data.pack.network), readTimetable(data.pack.timetable)]);
+      const out = { id: data.id, ...packDay(net, tt, data.date || null, { calls: !!data.calls, ids: !!data.ids }) };
+      out.ms = Math.round(performance.now() - t0);
+      self.postMessage(out);
+      return;
+    }
     const feed = await readFeed(data.buffer, data.date || null, { orFirstDay: !!data.orFirstDay, stopTimes: !!data.calls });
     const lay = chooseLayout(feed.trips, data.layouts);
     const runs = vehicleRuns(feed, data.facts, lay ? { layout: lay.pieces } : {});

@@ -7,8 +7,8 @@
 // text (a file's own words).
 import { t, onLangChange } from './i18n.js';
 import { readRuns, pragueToday } from './runCards.js';
-import { canKeep, keepTimetable, listTimetables, removeTimetable, dayTimetable, daysOf, archiveVersions, timetableBuffer,
-  timetablePool, layoutsFor, newestFirst } from './timetables.js';
+import { canKeep, keepTimetable, listTimetables, removeTimetable, dayTimetable, daysOf, archiveIndex, timetableBuffer,
+  timetablePool, layoutsFor, newestFirst, newestStart } from './timetables.js';
 import { runEnds, forward } from './cityRun.js';
 import { Ways } from './cityRuns.js';
 import { tripRows, pickRows, whereDriven, stopNames, hm } from './runPicker.js';
@@ -56,24 +56,25 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
     }
   }
   // (the day the cards and the run picker show: today, or the one picked in the picker; `day`: its read)
-  let wantDay = null, day = null, dayRows = [], pickShown = [], keptNow = [], archive = null, dayMarks = '', depotTrack = null;
+  let wantDay = null, day = null, dayRows = [], pickShown = [], keptNow = [], archive = null, pack = null, dayMarks = '', depotTrack = null;
   async function applyCards() {
     const kept = keptNow = [...await listTimetables().catch(() => []), ...session];
-    archive ??= await archiveVersions(); // (the host's timetable archive, #1201: [] offline or without one)
+    if (!archive) ({ versions: archive, pack } = await archiveIndex()); // (the host's archive and pack, #1201, #1210)
     listGtfs(kept);
-    const { pick, date, archived } = dayTimetable(kept, gameTimetable, wantDay ?? pragueToday(), archive);
+    const { pick, date, archived } = dayTimetable(kept, gameTimetable, wantDay ?? pragueToday(), archive, pack);
     fillDays(timetablePool(kept, gameTimetable, archive), date);
     if (!pick) { day = null; onNone(); renderPick(); gtfsMsg = ['data.gtfsAbout', {}]; showGtfs(); return; }
     gtfsMsg = ['data.gtfsBusy', {}];
     showGtfs();
     try {
       const buffer = await timetableBuffer(pick, gameTimetable);
-      const layouts = date ? await layoutsFor(date, archive, kept) : [];
+      const layouts = date && !pick.pack ? await layoutsFor(date, archive, kept) : []; // (a pack's runs come chained)
       const got = await readRuns(buffer, { ...vehicleRuns, track: depotTrack }, date, { calls: true, layouts });
-      // (the marks of a day not wholly the newest timetable's own, #1201: older times, a borrowed run order)
-      const lay = got.layout && layouts.find((l) => l.name === got.layout);
-      dayMarks = (archived ? t('data.gtfsArchived', { date: isoDay(pick.start) }) : '') +
-        (lay ? t('data.gtfsOrder', { date: isoDay(lay.start) }) : '');
+      // (the marks of a day not wholly the newest timetable's own, #1201: older times, a borrowed run order; a pack's
+      // day names the feed it came from and the order file it borrowed, both named by their first day)
+      const lay = got.layout && (layouts.find((l) => l.name === got.layout)?.start ?? got.layout.slice(0, 8));
+      dayMarks = (archived ? t('data.gtfsArchived', { date: isoDay(got.source ?? pick.start) }) : '') +
+        (lay ? t('data.gtfsOrder', { date: isoDay(lay) }) : '');
       day = got;
       dayRows = tripRows(got);
       endsOf = await cityEnds(got);
@@ -93,9 +94,13 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
   function fillDays(all, date) {
     const sel = $('pickDay');
     sel.replaceChildren();
-    // (a day read from an older timetable than the newest known is marked as the archive's, #1201)
-    const newest = [...all].sort(newestFirst)[0];
-    for (const [d, tt] of daysOf(all)) sel.add(new Option(tt !== newest ? `${d} ${t('pick.archive')}` : d, d));
+    // (a day read from an older timetable than the newest known is marked as the archive's, #1201; a day of the host's
+    // pack, one before the newest feed's first, #1210)
+    const newest = [...all].sort(newestFirst)[0], first = newestStart([...all, ...(archive || [])]);
+    for (const [d, tt] of daysOf(pack ? [...all, pack] : all)) {
+      const ymd = d.replaceAll('-', ''), old = pack && pack.start <= ymd && ymd <= pack.end ? ymd < first : tt !== newest;
+      sel.add(new Option(old ? `${d} ${t('pick.archive')}` : d, d));
+    }
     sel.value = date ?? '';
   }
   function fillPickLists() {

@@ -222,6 +222,7 @@ def site(commit, reports=False, github=True, public=False):
     # the timetable archive (#1201): the host's scheduled task runs timetable.php, which writes timetables/ (not in
     # the manifest, so never deleted by a deploy); the page reads its files, its lock and download stay hidden
     out["timetable.php"] = os.path.join(ROOT, "tools", "timetable.php")
+    out["timetable_pack.php"] = os.path.join(ROOT, "tools", "timetable_pack.php")  # (its packer, #1210)
     out["timetables/.htaccess"] = TIMETABLES_HTACCESS
     out.update(hosted())
     if public:
