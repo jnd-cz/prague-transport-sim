@@ -750,6 +750,40 @@ of the 27 trams' 594 meshes 142 stay shown), and the mirror draws in every other
 slower than its 30 Hz (`src/mirror.js`). What is left is the trams' step (`src/cityTrams.js`): its right-of-way look,
 four times a second, takes about 26 ms at full speed with 27 trams near, 73 % of the step.
 
+**Where the time and the garbage go** (#1284): `tools/city_profile.py`, run through `tools/heavy.py --shared 9,2` (a
+skipped wait on main's page held 7.7 GB). It profiles a window of the city's reference drive (`--mode drive`) or of a
+skipped wait (`--mode fast`), with or without the timetable's trams. It uses Chromium's CPU profiler and its sampling
+heap profiler with the collected objects counted, and splits the time and the MB a second by function, by module and
+by the call under the frame. `--root` serves another checkout, so main and a branch run back to back with one tool;
+`--compare` sets two runs side by side. Each window also gives the frame's named parts, the clock's pace, and at its
+end the meshes shown and the game's time (a skipped wait reaches later times where it runs faster).
+
+The timetable's trams made 230 to 300 of the page's 300 MB of garbage a second and held a skipped wait to ×1 to 2
+of its ×20. Every check of a point allocated (`Math.hypot`'s arguments, `pointAlong`'s walk from the edge's end, new
+arrays for every body and way). Each pair's right of way tested every point against every other's. Every standing
+tram's running gear was solved, and its matrices made, every frame.
+
+After #1284 (Arc A770, 1280 × 720, 2026-12-13, main 140c6d3b and the branch back to back; the drive beside other
+heavy jobs, the skipped wait with fewer, main and the branch alternating twice, the same 5,200-5,600 meshes shown):
+
+| | the reference drive (31 trams near) | a skipped wait (30-33 near) |
+|---|---|---|
+| frames a second | 31-35 → 46-53 | 26-29 → 39-42 |
+| the clock's pace | | ×1.9-2.2 → ×10.5-12.2 |
+| the trams' step | 5.6-6.2 → 1.0-1.1 ms a frame | 3.4 → 0.5 ms a step |
+| their pose | 1.8 → 0.5-0.6 ms a frame | 1.5-1.8 → 0.4-0.5 ms a frame |
+| the main draw | 8.3-9.2 → 8.3-9.4 ms a frame | 5.5-6.7 → 5.8-6.6 |
+| allocated | 230-253 → 54-56 MB a second | 449-496 → 233-249, at 5 to 6 times the pace |
+
+A skipped wait's steps get 10 ms a frame (`src/skipWait.js`): at 0.5 ms a step that is about 20 steps, ×12 at 40
+frames a second.
+
+Without the trams the page makes 25 MB a second. What is left with them is mostly three.js's own, which grows with
+the frame rate. Of it, the 33 materials drawn both by the main pass and by the mirror's get their programs'
+parameters made again twice a frame (`getParameters`, about 0.45 ms a frame at 53 fps). In three.js r160 a render
+target always draws in linear colour and the canvas in sRGB, and the mirror sets its own fog; both are part of a
+program's key.
+
 ### What the fragments cost
 
 **What the fragments cost** (#705): a weak GPU is short of fragments, not of triangles or draw calls (the testers'

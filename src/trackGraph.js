@@ -59,6 +59,7 @@ export class TrackGraph {
     this.length = Float64Array.from(E.length, (v) => v / MM);
     this._xy = E.xy;
     this._pts = new Array(E.a.length);
+    this._cum = new Array(E.a.length); // (each edge's running lengths, made as first asked: pointAlong)
     // the passes: from an edge's end, the ends a tram may go on by
     this.passes = new Map();
     const P = g.passes, add = (x, y) => { const l = this.passes.get(x); if (l) l.push(y); else this.passes.set(x, [y]); };
@@ -97,20 +98,28 @@ export class TrackGraph {
     return (this._pts[i] = p);
   }
 
-  // the point `d` m along edge i from its end `end` (0: from a, 1: from b), clamped to the edge
-  pointAlong(i, end, d) {
+  // edge i's running lengths: m from its a to each of its points (a Float64Array, kept)
+  lengths(i) {
+    let c = this._cum[i];
+    if (c) return c;
     const p = this.points(i), n = p.length;
-    let left = Math.max(0, d);
-    for (let k = 0; k < n - 1; k++) {
-      const a = end ? p[n - 1 - k] : p[k], b = end ? p[n - 2 - k] : p[k + 1];
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (left <= l || k === n - 2) {
-        const t = l > 0 ? Math.min(1, left / l) : 0;
-        return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-      }
-      left -= l;
-    }
-    return end ? p[0] : p[n - 1];
+    c = new Float64Array(n);
+    for (let k = 1; k < n; k++) { const dx = p[k][0] - p[k - 1][0], dy = p[k][1] - p[k - 1][1]; c[k] = c[k - 1] + Math.sqrt(dx * dx + dy * dy); }
+    return (this._cum[i] = c);
+  }
+
+  // the point `d` m along edge i from its end `end` (0: from a, 1: from b), clamped to the edge, into `out` (none: a
+  // new [x, y]). Its segment by a binary search over the edge's running lengths, not a walk from its end with a
+  // Math.hypot a segment, whose every call allocated: the timetable's trams ask it thousands of times a step (#1284)
+  pointAlong(i, end, d, out = [0, 0]) {
+    const p = this.points(i), c = this.lengths(i), n = p.length;
+    if (n < 2) { out[0] = p[0][0]; out[1] = p[0][1]; return out; }
+    const L = c[n - 1], m = Math.min(L, Math.max(0, end ? L - Math.max(0, d) : d)); // (m from a)
+    let lo = 1, hi = n - 1; // (the first point at or past m: the segment's end)
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (c[mid] < m) lo = mid + 1; else hi = mid; }
+    const a = p[lo - 1], b = p[lo], l = c[lo] - c[lo - 1], t = l > 0 ? Math.min(1, Math.max(0, (m - c[lo - 1]) / l)) : 0;
+    out[0] = a[0] + (b[0] - a[0]) * t; out[1] = a[1] + (b[1] - a[1]) * t;
+    return out;
   }
 
   // distance from (x, y) to edge i's line
