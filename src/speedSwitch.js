@@ -8,7 +8,9 @@
 //   one (15 km/h, § 30.4) thrown as any other;
 // - the switch signal is dark until the front is in the track circuits (the entry sleeper signal, ENTRY_BACK m before
 //   the fork) and after the rear has left them (the frog); in them it shows the way set, blinking while locked, and the
-//   number (the way's speed, `speed-switches`) blinking with it where the switch was registered that way;
+//   number (the way's speed, `speed-switches`) blinking with it where the switch was registered that way. A way at the
+//   lockable switch's speed or under (R09's diverging, 15) shows none: with no number the switch is passed as a
+//   lockable one (D 1/2 § 30.6, § 46.4); the Simple controls show it, as a help (the maintainer, 2026-12-14);
 // - the limit over its stretch (src/edgeLimits.js `speedSwitches`) is the number while the switch lies in the way
 //   registered and the route takes it, else the facing switch's.
 // Not yet (#380, with traffic): the entry signal's horizontal bar for another tram in the circuits, the timetable's trams
@@ -19,6 +21,12 @@ export const CALL_BACK = 160;    // m: the call signal
 export const ENTRY_BACK = 27;    // m: the entry sleeper signal, where the track circuits begin
 export const CALL_TIME = 5;      // s the call signal shows the way registered (the website: "about 5 s")
 export const SELECT_REACH = 80;  // m before the receiver the selector is set for it (the radio switches' reach, src/game.js irc)
+export const LOCKABLE = 15;      // km/h over a lockable switch: the speed with no number shown (D 1/2 § 30.4, 30.6)
+
+// the number the switch signal shows for a way's speed v (null: none); `simple`: the Simple controls, which show it too
+export function shownNumber(v, simple = false) {
+  return v === null || v === undefined ? null : v > LOCKABLE || simple ? v : null;
+}
 
 // the leg ('straight' | 'diverging') a way ('left' | 'straight' | 'right') takes at a switch whose other leg lies to
 // `divSide`, or null where it has none that way

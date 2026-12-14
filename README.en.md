@@ -176,8 +176,10 @@ The dead-man pedal, when it is on in the menu, is `Shift` held.
   number plate, the call signal, the entry sleeper signal and the white LED arrow over the number. With automatic
   switches the tram registers itself as its front passes the number plate (the receiver): the switch is thrown and
   locked, the call signal lights the way for 5 s, and in the circuits the number under the arrow is the speed the
-  switch may then be passed at (R09 straight 30, R07 straight 50, diverging 35 km/h). Without registration the
-  number stays dark and the switch is passed like any other, at 15 km/h. The radio's selector by hand has no key yet.
+  switch may then be passed at (R09 straight 30, R07 straight 50, diverging 35 km/h; a way at 15 km/h shows no
+  number, the Simple controls show 15). Without registration the number stays dark and the switch is passed like any
+  other, at 15 km/h. In the city without automatic switches, Tab before the number plate sets the radio's selector
+  (the first press the way the route takes, each further press the next way).
 
 ### Signals
 

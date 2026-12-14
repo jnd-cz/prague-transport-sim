@@ -133,7 +133,7 @@ export class Hud {
         const need = sw.needSide ?? (sw.required === 'straight' ? 'straight' : sw.divSide);
         const cur = sw.curSide ?? (sw.pos === 'straight' ? 'straight' : sw.divSide);
         const ok = need === cur;
-        const auto = sw.auto ? t(game.opts.autoIrc ? 'chip.ircAuto' : 'chip.ircKeys') : '';
+        const auto = sw.sel ? t('chip.ircSel', { dir: t(`dirShort.${sw.sel}`) }) : sw.auto ? t(game.opts.autoIrc ? 'chip.ircAuto' : 'chip.ircKeys') : '';
         const fix = sw.auto || !sw.passedContact ? '' : t('chip.crowbar');
         chips.push(`<div class="chip ${ok ? 'ok' : 'bad'}">${t('chip.switch', { d: Math.round(sw.s - tram.s), need: t(`dir.${need}`), cur: t(`dir.${cur}`) })}${auto}${ok ? '' : fix}</div>`);
       }

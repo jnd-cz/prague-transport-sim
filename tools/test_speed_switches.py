@@ -14,7 +14,9 @@ which the tram may run at; not registered: the call stays dark, no number, and t
 
 On the city's page (`--city 17`, the default; `--city ''` none): the run of the line's first trip (tools/bench/city_signals.py
 picks it), no timetable's trams, driven by the autopilot with the radio (`radio=1`: registered at the receiver, the lamp's
-number, the limit the number) and without (not registered: 15 km/h).
+number, the limit the number), without it and Tab pressed once 60 m before the plate (the selector set to the way the
+run takes: registered so), and without either (not registered: 15 km/h). And the number shown for a way at the
+lockable switch's 15 km/h: none, but with the Simple controls (src/speedSwitch.js shownNumber, D 1/2 § 30.6).
 Skipped without data/city.limits.json `speedSwitches` (published data before #380).
 """
 import argparse
@@ -103,17 +105,21 @@ def drives(page, line, base):
 
 # a run on the city's page: to past the speed switch `trunk`'s stretch (the route's s begins anew where the ride's
 # route is made again: the stretch is found by the switch each step)
-CITY = r"""async ([trunk]) => {
+CITY = r"""async ([trunk, tab]) => {
   const A = window.ride, G = A.game, R = A.ride;
   A.paused = true;
   const { Autopilot } = await import('/src/autopilot.js');
   A.pilot = new Autopilot();
-  const out = { radio: !!G.opts.autoIrc, limits: [], speeds: [], numbers: [], reg: null, call: null, v: null, seen: false, end: null, steps: 0 };
+  const out = { radio: !!G.opts.autoIrc, tab, limits: [], speeds: [], numbers: [], reg: null, call: null, v: null, seen: false, end: null, steps: 0, sel: null };
   const h = 1 / 30;
+  let pressed = false;
   for (let k = 0; k < 30 * 3600; k++) {
     A.step(h);
     out.steps++;
     const L = G.lists, q = L && L.made === R.made ? (L.lim.speedSwitches || []).find((x) => x.trunk === trunk) : null;
+    // (Tab once, 60 m before the plate: src/cityDrive.js onTab)
+    const w = L && L.made === R.made ? L.switches.find((x) => x.speed && Math.abs(x.s - (q ? q.a + 4 : -1e9)) < 3) : null;
+    if (tab && !pressed && w && G._plate(w) - R.s < 60 && G._plate(w) - R.s > 0) { pressed = true; G.throwSwitch(); out.sel = G.fast.get(trunk)?.sel ?? null; }
     const st = G.fast.get(trunk);
     if (st?.leg != null && out.reg === null) { out.reg = st.leg; out.call = st.callUntil > G.clock ? st.call : null; out.v = st.v; out.regAt = +R.s.toFixed(1); }
     const n = G.speedNumbers().get(trunk);
@@ -140,7 +146,7 @@ def city_runs(page, base, line):
     if not trip:
         return f"no trip of line {name} from {first}"
     out = []
-    for radio in (1, 0):
+    for radio, tab in ((1, False), (0, True), (0, False)):
         page.goto(f"{base}/?line=city&trip={quote(trip[0])}&day={day['date']}&seed=1&trams=0&radio={radio}")
         page.wait_for_function("() => window.ride && window.ride.game", timeout=600000)
         # (the speed switch the run passes: the one whose stretch is on its route, by the placement's records)
@@ -148,19 +154,21 @@ def city_runs(page, base, line):
                               [r["trunk"] for r in sw])
         if trunk is None:
             return f"the run of trip {trip[0]} passes no speed switch's stretch"
-        out.append({"trip": trip[0], "trunk": trunk} | page.evaluate(CITY, [trunk]))
+        out.append({"trip": trip[0], "trunk": trunk} | page.evaluate(CITY, [trunk, tab]))
     return out
 
 
 def judge_city(line, runs):
     fails = []
     for r in runs:
-        name = f"city line {line} trunk {r['trunk']} radio {r['radio']}"
+        name = f"city line {line} trunk {r['trunk']} radio {r['radio']} tab {r['tab']}"
         if not r["seen"]:
             fails.append(f"{name}: never ran over the stretch ({r['end']}, {r['steps']} steps)")
             continue
         top, vmax = max(r["limits"]), max(r["speeds"])
-        if r["radio"]:
+        if r["tab"] and r["sel"] != "straight":
+            fails.append(f"{name}: Tab set the selector to {r['sel']}, not the way the run takes (straight)")
+        if r["radio"] or r["tab"]:
             if r["reg"] is None or not r["call"]:
                 fails.append(f"{name}: not registered at the receiver: leg {r['reg']}, call {r['call']}")
             if r["numbers"] != [r["v"]] or r["v"] != r.get("qv"):
@@ -246,6 +254,12 @@ def main():
                     "limit": [min(r["limits"]), max(r["limits"])] if r["limits"] else None,
                     "speed": max(r["speeds"]) if r["speeds"] else None} for r in runs]}
                 fails += judge(line, found, runs)
+            # (a way at the lockable switch's speed shows no number, but with the Simple controls)
+            page.goto(f"{base}/tools/bench/batch.html")
+            got = page.evaluate("async () => { const { shownNumber } = await import('/src/speedSwitch.js'); "
+                                "return [shownNumber(30), shownNumber(15), shownNumber(15, true), shownNumber(null, true)]; }")
+            if got != [30, None, 15, None]:
+                fails.append(f"shownNumber 30, 15, 15 simple, none: {got}, not [30, None, 15, None]")
             if args.city:
                 runs = city_runs(page, base, args.city)
                 if isinstance(runs, str):

@@ -169,8 +169,9 @@ Bdělostní pedál, je-li v menu zapnutý, je držený `Shift`.
   tabulku, výzvové návěstidlo, vjezdové pražcové návěstidlo a bílou LED šipku nad číslem. S automatickými výhybkami
   se tramvaj přihlásí sama, když čelo míjí číselnou tabulku (přijímač): výhybka se postaví a zamkne, výzvové
   návěstidlo na 5 s rozsvítí směr a v obvodu svítí pod šipkou číslo, rychlost, kterou se pak výhybka smí projet
-  (R09 rovně 30, R07 rovně 50, odbočkou 35 km/h). Bez přihlášení číslo nesvítí a výhybka se projíždí jako ostatní,
-  15 km/h. Ruční volič směru zatím nemá klávesu.
+  (R09 rovně 30, R07 rovně 50, odbočkou 35 km/h; směr za 15 km/h číslo nemá, s jednoduchým ovládáním ukáže 15).
+  Bez přihlášení číslo nesvítí a výhybka se projíždí jako ostatní, 15 km/h. Ve městě bez automatických výhybek
+  nastaví Tab před číselným označením volič rádia (první stisk směr, kudy vede trasa, další stisky další směry).
 
 ### Návěstidla
 

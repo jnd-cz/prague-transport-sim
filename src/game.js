@@ -12,7 +12,7 @@ import { DERAIL, FROG, derailRisk, stopPassPoints, withoutOwnPieces } from './sp
 import { limitsAlong, signsAlong } from './edgeLimits.js';
 import { toLatLon } from './geo.js';
 import { junctionTurns } from './indicators.js';
-import { CALL_TIME, ENTRY_BACK, PLATE_BACK, SELECT_REACH, legOf, switchSignal } from './speedSwitch.js';
+import { CALL_TIME, ENTRY_BACK, PLATE_BACK, SELECT_REACH, legOf, shownNumber, switchSignal } from './speedSwitch.js';
 import { t } from './i18n.js';
 import { stopZone, arrived, missed, departed, needed as neededStop } from './stopRules.js';
 
@@ -1610,7 +1610,7 @@ export class Game {
     if (!sw.registered && prevS < sw.plateAt && tram.s >= sw.plateAt) this._register(sw);
     const open = sw.reg !== null && sw.pos === sw.reg;
     for (const q of sw.fast || []) q.open = open && sw.reg === sw.required;
-    const v = open ? sw.speedSwitch[sw.reg] ?? null : null;
+    const v = open ? shownNumber(sw.speedSwitch[sw.reg], tram.eq.mode === 'arcade') : null;
     const inCircuit = tram.s >= sw.entryAt && tram.s - tram.length < sw.s + (sw.frog ?? FROG);
     const locked = inCircuit && tram.s > sw.s - 8;
     sw.shown = switchSignal(inCircuit, sw.pos === 'straight' ? 'straight' : sw.divSide, locked || open, blinkOff, v);
