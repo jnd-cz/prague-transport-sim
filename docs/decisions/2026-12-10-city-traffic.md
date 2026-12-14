@@ -152,8 +152,10 @@ Counted on the city (lanes from OSM's count; the division changes the lanes' num
 **A movement** is a path from its approach's stop line through the junction's own edges to an exit, as
 `tools/junctions.py` already takes it for the conflicts. The lane file writes each as connectors, lane to lane:
 straight on lane to lane, a turn from the lane on its side, OSM's `turn:lanes` where it is tagged (`street_graph.py`
-does not read it yet: the lane build's step counts them). A connector's curve is made by the page from the two
-lanes' ends, as today.
+does not read it yet: the lane build's step counts them). A connector's curve is the build's (changed 2026-12-11,
+#1188, on the maintainer's word: smooth curves from the entry lane to the exit lane over the whole junction): the lanes
+end at their junction's mouth, an edge inside a junction holds none, and the file gives each path's two handles
+(`tools/city_lanes.py`).
 
 **A lane's light is its approach's car head's group**, written in the lane file as the group's id:
 
@@ -262,7 +264,13 @@ need, from the tile's `network` layer and the placement record:
 3. **The crowd's place:** the platform's outline, walked freely (§3).
 4. **Where a stop has no platform** (the Vienna type, a stop in the street): the lanes between the track and the
    sidewalk at the stop (lane, m from, m to), so that cars wait while the doors are open, and the crossing a boarder
-   walks. Today the line's network holds this by the line's `s`.
+   walks. Today the line's network holds this by the line's `s`. Decided by the maintainer (PR #1260, 2026-12-13):
+   only the lanes going the tram's way wait, a lane against it does not ("keep waiting only the cars behind tram
+   where passengers get off at road level"). Where such a lane runs through the stop beside the tram ("Újezd,
+   Dělnická or Vysočanská from center have lane through the stop where cars could pass next to the tram"), its cars
+   "must stop behind tram entering the stop" and enter the stop's area "only once tram get moving again", or at the
+   earliest after its doors close. The tiles' layer gives each such lane its span and its place right of the track
+   (`stopLanes`, `tools/tile_network.py`); the rule is the traffic's (#1190).
 5. **The doors' places** come from the tram's (edge, offset) and its model, as now.
 
 The passenger piece starts once the walkers read the tiles (§8 step 6); its rules (who boards, the saloon) do not

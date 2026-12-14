@@ -35,6 +35,82 @@ ORDER = """async (name) => {
 }"""
 
 
+# a scene run on the build's own format of a line (data/lineN.network.json) and on the city's (data/city.roads.json,
+# data/city.lanes.json; #1190), every car in its lane's middle: the steps whose states (every car, walker and the tram,
+# to the mm) differ, the first of them, and whether the runs' results and the scene's report are the same
+# a street ending where it turns right (road 2) or goes straight on into a car park's aisle (road 1), and one whose only way
+# on is a driveway (road 4): the aisle and the driveway `local` in the lanes file, or the driveway not open to cars in the
+# roads file (`shut`)
+LOCAL = """async (shut) => {
+  const { build, laneOf, addCar, run } = window.S;
+  const T = build({ roads: [{ p: [[-100, 0], [0, 0]], o: 1 }, { p: [[0, 0], [60, 0]], o: 1 }, { p: [[0, 0], [0, -60]], o: 1 },
+    { p: [[-100, 40], [0, 40]], o: 1 }, { p: [[0, 40], [60, 40]], o: 1 }], local: shut ? [1] : [1, 4], shut: shut ? [4] : [], format: 'city' });
+  const lanes = T.laneList.map((l) => l.k), next = T.nextLanes(laneOf(T, 0)).map((l) => l.k);
+  const a = addCar(T, { road: 0, s: 40, id: 1 }), b = addCar(T, { road: 3, s: 40, id: 2 }), on = new Set();
+  let turned = null;
+  const r = run(T, { t: 20, each: (T) => { for (const c of T.cars) if (c.active && (c.lane?.k === 1 || c.lane?.k === 4 || c.conn?.to.k === 1 || c.conn?.to.k === 4)) on.add(c.id);
+    if (turned === null && a.lane?.k === 2) turned = 2; } });
+  return { lanes, next, on: [...on], a: turned, b: { active: b.active, road: b.lane?.k }, hits: r.hits.length, overlaps: r.overlaps.length };
+}"""
+
+# a lit main road (green) across an unlit one-way side street with a car every 2 s at 9 m/s: the main road's car comes
+# while the side street's stream already crosses (the record's §2: an unsignalled side entry gives way, #1190)
+GREEN = """async () => {
+  const { build, laneOf, addCar, run } = window.S;
+  const T = build({ roads: [{ p: [[-120, 0], [0, 0]], o: 1 }, { p: [[0, 0], [120, 0]], o: 1 }, { p: [[0, -80], [0, 0]], o: 1 },
+    { p: [[0, 0], [0, 80]], o: 1 }], format: 'city' });
+  laneOf(T, 0).light = { J: { aspect: () => 'green' }, group: 'main', back: 0, head: -1 };
+  const a = addCar(T, { road: 0, s: 20, vNow: 10, next: 1, id: 1 }), side = laneOf(T, 2);
+  let id = 100, last = -Infinity, entered = null;
+  const r = run(T, { t: 30, each: (T, clock) => {
+    if (clock - last >= 2 && !T.cars.some((c) => c.active && c.path === side.path && c.s < 14)) { last = clock; addCar(T, { road: 2, s: 2, vNow: 9, next: 3, id: id++ }); }
+    if (entered === null && (a.conn || a.lane?.k === 1)) entered = Math.round(clock * 10) / 10;
+  } });
+  return { entered, fed: id - 100, hits: r.hits.length, overlaps: r.overlaps.length };
+}"""
+
+# the lanes file's street lines laid on the carriageway and a way back through knots (#1223's `laid` and `k`; #1190): OSM's
+# line of edge 0 runs east along y 0, its laid line 2 m north, 3 m at its middle; edge 1 runs back west along y 6. Lane 0
+# lies 1.75 m right of edge 0, lane 1 right of edge 1 (y 7.75); the way back from lane 0's end to lane 1's start runs on
+# 10 m past it and half circles through (114, 4)
+LAID = """async () => {
+  const T = window.S.build({ roads: [{ p: [[-100, 0], [0, 0]], o: 1 }], format: 'city' });
+  const R = { format: 1, build: 't', nodes: { xy: [0, 0, 100000, 0, 100000, 6000, 0, 6000] },
+    edges: { a: [0, 2], b: [1, 3], way: [0, 1], length: [100000, 100000], level: [0, 0], car: [1, 1], xy: [[0, 0, 100000, 0], [100000, 6000, -100000, 0]] } };
+  const C = { format: 1, roads: 't', station: 10, kinds: ['drive'], laid: { edge: [0], p: [[0, 0, 200, 5000, 5000, 100, 5000, 5000, -100]] },
+    lanes: { edge: [0, 1], dir: [1, 1], i: [0, 0], kind: [0, 0], off: [175, 175], w: [300, 300], from: [0, 0], to: [10000, 10000] },
+    connectors: { a: [0], b: [1], c: [33, 0, 33, 0, 1], k: [[0, 11000, 25, 33, 0, 21, 0, 11400, 400, 0, 21, 0, 21, 11000, 775, -21, 0, -33, 0]] },
+    joins: { a: [], b: [], c: [] }, groups: [], group: [], stops: [], unlit: [], local: [] };
+  T._loadCityLanes(R, C, () => {}, null);
+  const a = T.cityLane[0][0], b = T.cityLane[1][0], conn = T.connector(a, b), mid = a.path.at(a.sOf(50));
+  const near = (x, y) => Math.min(...conn.path.p.map(([u, v]) => Math.hypot(u - x, v - y)));
+  return { ys: a.path.p.map(([, y]) => Math.round(y * 100) / 100), mid: [mid.x, mid.y],
+    b: b.path.p.map(([, y]) => y), knots: [near(110, 0.25), near(114, 4), near(110, 7.75)],
+    reach: Math.max(...conn.path.p.map(([x]) => x)), ends: [conn.path.p[0], conn.path.p[conn.path.p.length - 1]] };
+}"""
+
+SAME = """async ([name, args]) => {
+  const S = window.S;
+  const go = (fmt) => {
+    S.useFormat(fmt);
+    const sc = S.SCENES[name](args), states = [];
+    // (every car in its strip's middle: across it is #1191's, on the city's lanes only)
+    if (fmt === 'city') sc.T.switchedOff = new Set([...(sc.T.switchedOff || []), 'across']);
+    const r = S.run(sc.T, { t: sc.t, tram: sc.tram ?? null, each: (T, clock) => { if (sc.each) sc.each(T, clock); states.push(JSON.stringify(S.state(T))); } });
+    delete r.trace;
+    // (what each read: the city's lanes, every path the file's curve)
+    const T = sc.T, read = T.city ? `city ${T.laneList.filter((l) => l.outs).length} lanes, ${[...T.connectors.values()].filter(Boolean).length} curves` : 'line';
+    return { states, read, result: JSON.stringify({ ...r, ...sc.report() }) };
+  };
+  const A = go('line'), B = go('city');
+  S.useFormat('city');
+  let differ = 0, first = null;
+  for (let k = 0; k < Math.max(A.states.length, B.states.length); k++) if (A.states[k] !== B.states[k]) { differ++; first ??= k; }
+  return { steps: A.states.length, read: [A.read, B.read], differ, first, line: first === null ? null : A.states[first], city: first === null ? null : B.states[first],
+    same: A.result === B.result, results: [A.result, B.result] };
+}"""
+
+
 class TrafficScenes(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -63,6 +139,123 @@ class TrafficScenes(unittest.TestCase):
     def clean(self, r):
         self.assertEqual(r['hits'], [], 'a collision the rules reported')
         self.assertEqual(r['overlaps'], [], 'cars, walkers or the tram inside each other')
+
+    def test_every_scene_runs_on_the_citys_lanes_as_on_the_lines_network_step_for_step(self):
+        # (#1190, docs/decisions/2026-12-10-city-traffic.md §7: the scenes' roads written in the city's format, every car
+        # in its lane's middle, give the same run as on the build's own format of a line, step for step)
+        names = self.page.evaluate("() => Object.keys(window.S.SCENES).filter((n) => !window.S.CITY_ONLY.has(n))")
+        self.assertGreaterEqual(len(names), 17)
+        for name in names:
+            with self.subTest(name):
+                r = self.page.evaluate(SAME, [name, {}])
+                self.assertGreater(r['steps'], 100)
+                self.assertEqual(r['read'][0], 'line')
+                self.assertRegex(r['read'][1], r'^city [1-9]')
+                self.assertEqual(r['differ'], 0, f'from step {r["first"]}:\nline {r["line"]}\ncity {r["city"]}')
+                self.assertTrue(r['same'], r['results'])
+
+    def test_no_car_drives_a_lane_the_city_keeps_for_its_own_places(self):
+        # (#1190, the lanes file's `local`, #1188: a car park's aisle, a driveway; the traffic has no places to go to. And
+        # a road the roads file does not open to cars, `car` 0: the driveway here, as the line network's cars)
+        for shut in (False, True):
+            with self.subTest(shut=shut):
+                self.local(shut)
+
+    def local(self, shut):
+        r = self.page.evaluate(LOCAL, shut)
+        self.assertEqual(sorted(r['lanes']), [0, 2, 3])
+        self.assertEqual(r['next'], [2])
+        self.assertEqual(r['on'], [])
+        self.assertEqual(r['a'], 2)
+        self.assertEqual(r['b'], {'active': False, 'road': 3})
+        self.assertEqual((r['hits'], r['overlaps']), (0, 0))
+
+    def test_a_car_drives_the_laid_street_line_and_a_way_back_through_its_knots(self):
+        # (#1223's lanes file: a lane on its street's line laid on the carriageway, no longer on OSM's; a way back round an
+        # island's end through the build's knots, src/cityOverlay.js drawing it the same)
+        r = self.page.evaluate(LAID)
+        self.assertEqual(r['ys'], [0.25, 1.25, 0.25])   # (1.75 m right of the laid line, OSM's at y 0 would give -1.75)
+        # (a place 50 m along OSM's line is on the laid line's point there, 1.75 m square to its next segment)
+        self.assertLess(abs(r['mid'][0] - 49.965) + abs(r['mid'][1] - 1.25035), 0.0001, r['mid'])
+        self.assertEqual(set(r['b']), {7.75})            # (an edge without a laid line keeps OSM's)
+        self.assertLess(max(r['knots']), 0.001, 'the way back runs through its knots')
+        self.assertAlmostEqual(r['reach'], 114, places=6)
+        self.assertLess(abs(r['ends'][0][0] - 99.965), 0.001)
+        self.assertEqual(r['ends'][1], [100, 7.75])
+
+    def test_a_car_beside_the_track_keeps_clear_of_a_passing_body_where_its_strip_has_room(self):
+        # (#1191, the record's §1: a car moves across its strip; beside a track its side clear of a passing T3's body. Before,
+        # every car kept its strip's middle: a lane beside the tracks held it inside a passing tram's reach, #556's
+        # Karmelitská and Čechův most, and the tram waited for it)
+        off = self.play('besideTrack', fixOff=True)
+        self.clean(off)
+        self.assertIsNone(off['passed'], 'with the rule off the car stands in the reach and the tram behind it')
+        on = self.play('besideTrack')
+        self.clean(on)
+        self.assertEqual(on['at'], [91.8, -2.5])   # (0.4 m across: its strip's room, 1.5 - 0.95 - 0.15)
+        self.assertIsNotNone(on['passed'])
+        self.assertEqual(on['vMin'], 10)            # (the tram went by at speed)
+        narrow = self.play('besideTrack', w=250)    # (room for 0.15 m only: the tram waits, as the #602 turn-taking has it)
+        self.clean(narrow)
+        self.assertEqual(narrow['at'], [91.8, -2.25])
+        self.assertIsNone(narrow['passed'])
+
+    def test_a_car_waits_clear_of_our_band_where_a_tram_stands_over_its_way_past_it(self):
+        # (#1191, line 22 s 8396, seed 5, Karmelitská: a van turned onto the opposite rails behind an oncoming tram waiting
+        # at the gauntlet for ours, its tail in our band, and our tram stood behind it for good; main so on seed 2)
+        off = self.play('tramAcrossWay', fixOff=True)
+        self.clean(off)
+        self.assertIsNone(off['tailPast'])
+        self.assertEqual(off['clear'], 0)
+        on = self.play('tramAcrossWay')
+        self.clean(on)
+        self.assertIsNotNone(on['tailPast'])
+        self.assertGreaterEqual(on['clear'], 3)
+
+    def test_a_car_waits_behind_a_tram_at_a_stop_with_no_platform(self):
+        # (maintainer, #1260: in a lane beside the tram at a stop where boarders cross the road, Újezd, Dělnická,
+        # Vysočanská, cars stop behind the tram entering it and enter the stop's area once it moves again; ours and an
+        # AI tram)
+        for ai in (False, True):
+            with self.subTest(ai=ai):
+                off = self.play('stopBeside', fixOff=True, ai=ai)
+                self.clean(off)
+                self.assertLess(off['passed'], off['moved'])
+                on = self.play('stopBeside', ai=ai)
+                self.clean(on)
+                self.assertGreater(on['passed'], on['moved'])
+                self.assertLess(on['farthest'], 100)
+
+    def test_a_car_passes_a_stopped_one_in_the_lane_beside_it(self):
+        # (#1191: into the lane beside it where that is free, within the carriageway; before, it stood behind for good)
+        off = self.play('passStopped', fixOff=True)
+        self.clean(off)
+        self.assertIsNone(off['past'])
+        on = self.play('passStopped')
+        self.clean(on)
+        self.assertIsNotNone(on['past'])
+        self.assertEqual((on['changes'], on['sel']), (1, 1))
+
+    def test_a_car_overtakes_a_slow_one_where_the_lane_beside_it_is_free(self):
+        # (#1191: lane changes on streets of two lanes or more a way; it waits while the lane beside it is taken)
+        free = self.play('changeFaster')
+        self.clean(free)
+        self.assertIsNotNone(free['past'])
+        self.assertEqual(free['changes'], 1)
+        busy = self.play('changeFaster', busy=True)
+        self.clean(busy)
+        # (the car beside it at its speed keeps the lane taken: it follows the slow one until that car is by, then changes)
+        self.assertEqual(busy['changes'], 1)
+        self.assertGreater(busy['past'], free['past'] + 3)
+
+    def test_a_car_on_green_goes_before_an_unlit_side_streets_next_car(self):
+        # (#1190, the record's §2: an approach without a group is an unsignalled side entry and gives way; before, a car on
+        # green waited for the side street's cars as long as they came, line 22 s 8844, seed 3, our tram 455 s behind it)
+        r = self.page.evaluate(GREEN)
+        self.assertGreaterEqual(r['fed'], 10, r)
+        self.assertIsNotNone(r['entered'], r)
+        self.assertLess(r['entered'], 11.5, r)  # (12.6 before: it let the side street's next car go first)
+        self.assertEqual((r['hits'], r['overlaps']), (0, 0))
 
     def test_a_junction_without_signs_lets_every_car_through(self):
         r = self.play('junction')

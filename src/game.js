@@ -1718,6 +1718,9 @@ export class Game {
     const committed = dist > 0 && tram.v > 1 && dist - 3 < (tram.v * tram.v) / 1.8 + tram.v;
     if (committed || sig.aheadCommitted) J.hold(sig);
     if (dist > 0 && dist < STAND && tram.v < 0.1) J.stand(sig, 'us', dt);   // (by hand, when no call is lit)
+    // (cars on our track between us and the stop line, at a light of this junction: one queue, its controller serves
+    // them first, src/lineJunctions.js queue, #1190)
+    J.queue(sig.jn.J, sig.jn.g, tram.s, sig.s, this.carsOnTrack);
     if (sig.backCommitted) J.hold(sig, true);
     const prev = sig.state;
     sig.state = J.tram(sig);

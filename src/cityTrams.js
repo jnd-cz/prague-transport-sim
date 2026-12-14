@@ -25,10 +25,10 @@
 //   fixed order (ours before any), so no ring of them can wait for each other. Looked at every YIELD_EVERY s,
 //   WAY_LOOK m ahead of each. Before
 //   this rule a tram of line 20 and one of line 22 met head-on on Letenská and stood for good. Among the timetable's
-//   trams (the user, #1272): one moving is waited for only within GIVE_NEAR m of a merge or a crossing (head on, as on
-//   a single track, as before: else both go in and meet); one standing, itself held up, only where its timetable has
-//   it due before the waiting one (the later of the two) and no longer than GIVE_UP s of its standing, then the
-//   waiting one goes. Before, line 37's trams at Spojovací gave way at the merge to a line 30
+//   trams (the user, #1272): only one its timetable has due before the waiting one (the later of the two), moving or
+//   standing (#1274); one moving only within GIVE_NEAR m of a merge or a crossing (head on, as on a single track, as
+//   before: else both go in and meet); one standing, itself held up, no longer than GIVE_UP s of its standing, then
+//   the waiting one goes. Before, line 37's trams at Spojovací gave way at the merge to a line 30
 //   tram stuck behind the second switch for 19 min, nothing near them.
 // - **A switch** another tram holds, as before.
 // **The second tram at a stop** (D 1/2 § 27.6, the maintainer on #1195's PR, 2026-12-10): one standing behind another
@@ -402,11 +402,14 @@ export class CityTrams {
     // (else in one fixed order, ours before any: by their distances three trams at one junction each waited for the
     // next, lines 26, 8 and 24 on line 23's route, and stood for good. One far off does not hold up one nearer)
     if (a.me || b.me) return first2 && !((db + 1) * WAY_STEP > FAR && da < db) ? d : null;
-    // (two of the timetable's, the user, #1272: a moving one only near the stretch, in the order; a standing one,
-    // itself held up, only where it is due first, by its timetable (the later of the two, the order between equals),
-    // and only for GIVE_UP s of its standing: then this one goes, and the stretch is the first one's in it)
+    // (two of the timetable's, the user, #1272: only one due first, by its timetable (the later of the two, the order
+    // between equals); moving, only near the stretch; standing, itself held up, only for GIVE_UP s of its standing:
+    // then this one goes, and the stretch is the first one's in it. One order whether it moves or stands: with the
+    // line order for a moving one, two side by side behind a third at Výstaviště took turns, 12/5 waiting for 5/17
+    // standing, due first, 5/17 for 12/5 moving, first in the line order, #1274)
+    const la = a.late || 0, lb = b.late || 0, due = lb > la + 1 || (Math.abs(lb - la) <= 1 && first2);
+    if (!due) return null;
     if (b.v > MOVING) {
-      if (!first2) return null;
       // (head on, their ways against each other where they meet, as on a single track: the old reach, FAR, else both
       // go in and meet in it; at a merge or a crossing the one that waits goes in behind or across)
       const dir = (way, x) => { const k = Math.max(0, Math.min(x, way.length - 2)), q = way[Math.min(k + 1, way.length - 1)]; return [q[0] - way[k][0], q[1] - way[k][1]]; };
@@ -416,8 +419,7 @@ export class CityTrams {
       const w = dir(b.way, near), headOn = u[0] * w[0] + u[1] * w[1] < -0.5 * Math.sqrt((u[0] * u[0] + u[1] * u[1]) * (w[0] * w[0] + w[1] * w[1]));
       return (headOn ? !((db + 1) * WAY_STEP > FAR && da < db) : (db + 1) * WAY_STEP <= GIVE_NEAR) ? d : null;
     }
-    const la = a.late || 0, lb = b.late || 0, due = lb > la + 1 || (Math.abs(lb - la) <= 1 && first2);
-    return due && (b.stood || 0) < GIVE_UP ? d : null;
+    return (b.stood || 0) < GIVE_UP ? d : null;
   }
 
   // a route's point [x, y] at s (within its ends), into `out` (none: a new one)

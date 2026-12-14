@@ -5,8 +5,8 @@ city's tiles, data/city.routes.json, data/city.rests.json and data/tram.gtfs.zip
 
 The rule on two made-up trams whose ways cross 50 m ahead of the one asking (line 37), the other line 30's (before it
 in the order): a moving one is waited for only within GIVE_NEAR m of the crossing, and on a single track met head on
-as before, up to FAR m; a standing one held up itself only
-where it is due first (later on its timetable) and for GIVE_UP s of its standing; one merely standing never; one in the
+as before, up to FAR m; a standing one held up itself only for GIVE_UP s of its standing; either only where it is due
+first (later on its timetable; the line order between equals, #1274); one merely standing never; one in the
 way always. Then on the page with the checkout's data, the trams at Spojovací from 7:00 for 40 min: none gives way to a
 standing one longer than GIVE_UP s (and the step between two looks, YIELD_EVERY). With the resting tracks' fronts 15 m
 from their switch (main's data before #1274) line 30's 30/2 and line 31's 31/11 stand there each with its body in the
@@ -52,6 +52,7 @@ CASES = """async () => {
     standingDue: w({ D: 30, late: 100, stood: 5 }), standingDueLong: w({ D: 30, late: 100, stood: 25 }),
     standingNotDue: w({ D: 30, late: 0, stood: 5 }, { ...a, late: 50 }), merelyStanding: w({ D: 30, held: true, late: 100 }),
     inTheWay: w({ D: -1, late: 0, stood: 100 }), headOn80: single(80), headOn200: single(200),
+    movingNotDue: w({ D: 30, v: 5, late: 0 }, { ...a, late: 50 }), movingDue: w({ D: 30, v: 5, late: 100 }, { ...a, id: { line: '12', run: 5 } }),
   };
 }"""
 
@@ -100,6 +101,8 @@ def main_test(base):
         check(not yes("standingNotDue") and not yes("merelyStanding"), "a standing one due after it, or merely standing: not waited for")
         check(yes("inTheWay"), "one in its way: waited for, however long it stands")
         check(yes("headOn80") and not yes("headOn200"), "on a single track head on: one moving waited for 80 m off, as before (FAR), not 200 m")
+        check(yes("movingDue") and not yes("movingNotDue"), "a moving one in the same order as a standing one: due first waited for, after the line order's"
+              " 12/5; due after it not, before it in the line order (#1274)")
         w = page.evaluate("""async () => {
           const r = await (await fetch('/data/city.rests.json')).json(), p = r.places.find((x) => x.name === 'Spojovací');
           const q = window.ride.ride.graph.pointAlong(p.tracks[0].edge, 0, p.tracks[0].front);

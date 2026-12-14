@@ -62,6 +62,7 @@ export const ALL_RED = 1;      // s: the least red between two conflicting group
 export const PHASE_HOLD = 10;  // s: the most a stage is held for a committed tram (src/game.js)
 export const MIN_GREEN = { tram: 5, car: 8, walk: 6 };
 export const RETRIES = 2;     // greens offered again to a call with no check-out, before it is dropped
+export const FLUSH_HOLD = 30; // s the most a stage is held for the cars queued on a tram's track before it (flush)
 export const SETTLE = 3;      // s after an entry group's warning before a shared section's other entry group may go
 const ENTRY_MIN = 2;          // s an entry group's go lasts at least
 const ENTRY_GAP = 3;          // s after the last collector entered a shared section its entry group's go ends
@@ -134,6 +135,8 @@ export class Junction {
     this.requests = new Map(); // group id -> the clock it is ready from (checkout: its first waiting tram's)
     this.holds = new Map();    // group id -> the clock it last asked to be held
     this.held = 0;             // s the running stage was held
+    this.flushes = new Map();  // tram group id -> [the car group whose cars are queued on its track before it, the clock said]
+    this.flushHeld = 0;        // s the running stage was held for such cars
     this.stretched = new Map(); // tram group id -> s its last go's warning was held on
     this.green = new Set(this.stages[0].groups.filter((id) => !this._onDemand(id)));
     this.endedAt = new Map();  // group id -> the clock its last green ended (its amber, the tram's warning, began)
@@ -412,12 +415,26 @@ export class Junction {
     // (a committed tram of this stage holds it)
     const holding = st.trams.some((id) => this.green.has(id) && now - (this.holds.get(id) ?? -Infinity) < 0.5);
     if (holding && this.held < PHASE_HOLD && ran >= this.share[this.stage]) { this.held += dt; return; }
+    // (and the cars queued before a tram on its track, going in this stage, hold it while they go: flush)
+    const flushing = [...this.flushes.keys()].some((id) => { const f = this._flushOf(id, now); return f !== null && this.green.has(f) && st.groups.includes(f); });
+    if (flushing && this.flushHeld < FLUSH_HOLD && ran >= this.share[this.stage]) { this.flushHeld += dt; return; }
     if (now < this.until || this._startingFree()) return;
     // (a tram asking for another stage: cut this one once it had its minimum, timed so the change ends when the tram is
     // ready; else on in turn)
     let want = null;
+    // (cars queued on a tram's track before its stop line, at a light of this junction: their stage first, cut in as a
+    // tram's call is, and the tram's own call waits until they are gone: flush)
+    for (const id of this.flushes.keys()) {
+      const f = this._flushOf(id, now);
+      if (f === null || st.groups.includes(f) || ran < this._minGreen(st)) continue;
+      const both = this.stages.findIndex((s) => s.groups.includes(f) && s.groups.includes(id));
+      want = both >= 0 ? both : this.stages.findIndex((s) => s.groups.includes(f));
+      if (want >= 0) break;
+      want = null;
+    }
     for (const [id, ready] of this.requests) {
-      if (this.byId.get(id).kind !== 'tram' || st.groups.includes(id)) continue;
+      if (want !== null) break;
+      if (this.byId.get(id).kind !== 'tram' || st.groups.includes(id) || this._flushOf(id, now) !== null) continue;
       const k = this.stages.findIndex((s) => s.groups.includes(id));
       if (ran >= this._minGreen(st) && now + this._changeTime(k, now) >= ready) { want = k; break; }
     }
@@ -453,6 +470,24 @@ export class Junction {
       }
     }
     if (want !== null && want !== this.stage) this._begin(want, now);
+  }
+
+  // Tram group `id`'s way to its stop line is held by cars of car group `g` of this junction, queued on its track before
+  // it (the line game says so each step it is, for our tram, the AI trams and the oncoming ones: src/lineJunctions.js
+  // queue). One queue, the cars first: while it lasts, g's stage is asked for as a tram's call asks for its own, cut in
+  // once the running stage had its minimum, and held while they go (FLUSH_HOLD s at most), and the tram's own call does
+  // not cut to its stage. A tram held behind cars at its stop line called its own stage, in which those cars stand at
+  // red, and cut theirs to its minimum each cycle: line 22 stood 183 s behind five cars on its track in Karmelitská
+  // before Újezd (seed 4), and its green came and went unused (#1190, the user's answer to PR #1259's question 6)
+  flush(id, g) {
+    if (this.byId.get(id)?.kind === 'tram' && this.byId.get(g)?.kind === 'car') this.flushes.set(id, [g, this.clock]);
+  }
+
+  _flushOf(id, now) {
+    const f = this.flushes.get(id);
+    if (!f) return null;
+    if (now - f[1] > 0.5) { this.flushes.delete(id); return null; }
+    return f[0];
   }
 
   _begin(k, now) {
@@ -500,6 +535,7 @@ export class Junction {
       this.stageSince = now;
       this.until = now;
       this.held = 0;
+      this.flushHeld = 0;
       this.thru = 0;
       for (const id of this.stages[this.stage].groups) if (this.green.has(id)) this._served(id);
     }

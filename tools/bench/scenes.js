@@ -15,6 +15,7 @@ import { Traffic, boxesApart, tramBoxes, MAX_WALKERS } from '../../src/traffic.j
 import { Route } from '../../src/route.js';
 import { T3 } from '../../src/tram.js';
 import { rng } from '../../src/random.js';
+import { RoadHeights } from '../../src/roadHeights.js';
 
 export const STEP = 1 / 30;
 
@@ -51,11 +52,94 @@ function network(roads, walks) {
   return N;
 }
 
+// The same roads and lanes in the city's format (#1190): data/city.roads.json's edges (points in mm, each after the first
+// the difference from the one before; nodes where the roads' ends round to the same metre) and data/city.lanes.json's
+// lanes and paths (tools/city_lanes.py). A road is an edge whose points are its lanes' points (the old lanes': every 2 m
+// between its two trimmed ends) and its two ends; a lane is that edge's line moved across (1.75 m right of a two-way
+// road's line, on a one-way road's), from the first lane point to the last (`from`, `to` in cm along the edge, as
+// exactly as a float holds them); the paths are the old connectors (each lane to every other road's lane starting where
+// it ends, not back at more than 127 degrees, in the order the old ones were offered), each the old cubic: tangent to
+// both lanes, a third of the chord long (`c`, the handles in dm from the two ends, as exactly as a float holds them).
+// Every car keeps its lane's middle, so a scene runs as on the build's own format (tools/test_traffic_scenes.py).
+// `local`: the roads whose lanes the file marks a car's for its own places only (a driveway); `shut`: the roads the
+// roads file does not open to cars (`car` 0). A one-way road of `lanes` 2 (the city's format only, #1191) has its lane
+// 1.6 m left of its line and a second one 1.6 m right, number 1 from the driver's left, with no paths of its own.
+function cityNetwork(roads, N, local = [], shut = []) {
+  const nodes = new Map(), node = (p) => { const k = key(p); if (!nodes.has(k)) nodes.set(k, nodes.size); return nodes.get(k); };
+  const E = { a: [], b: [], way: [], length: [], xy: [], level: [], car: [] };
+  const Lf = { edge: [], dir: [], i: [], kind: [], off: [], w: [], from: [], to: [] }, only = [];
+  // (the old lanes' points, m from mm, as the traffic reads them)
+  const lanePts = N.lanes.map((l) => { const out = []; for (let i = 0; i < l.p.length; i += 2) out.push([l.p[i] / 1000, l.p[i + 1] / 1000]); return out; });
+  let li = 0;
+  roads.forEach((r, k) => {
+    const o = r.o ? 1 : 0, off = r.off ?? (o ? 0 : 1.75), R = new Route(r.p), L = R.length;
+    // (its points: its first lane's, through the road's own line: a two-way road's are moved back onto it)
+    const first = lanePts[li], d0 = N.lanes[li].dir;
+    const mid = first.map(([x, y], j) => {
+      if (!off) return [x, y];
+      const trim = Math.min(5, L * 0.2), n = first.length - 1, u = trim + ((L - 2 * trim) * j) / n, p = R.at(d0 > 0 ? u : L - u);
+      return [p.x, p.y];
+    });
+    const pts = [[r.p[0][0], r.p[0][1]], ...mid, [r.p[r.p.length - 1][0], r.p[r.p.length - 1][1]]];
+    const flat = [], abs = mm(pts);
+    for (let i = 0; i < abs.length; i += 2) flat.push(i ? abs[i] - abs[i - 2] : abs[i], i ? abs[i + 1] - abs[i - 1] : abs[i + 1]);
+    E.a.push(node(r.p[0])); E.b.push(node(r.p[r.p.length - 1])); E.way.push(k); E.xy.push(flat); E.level.push(0); E.car.push(shut.includes(k) ? 0 : 1);
+    // (the lane's ends along the edge, from the points as the traffic reads them)
+    const q = []; let x = 0, y = 0;
+    for (let i = 0; i < flat.length; i += 2) { x += flat[i]; y += flat[i + 1]; q.push([x / 1000, y / 1000]); }
+    const cum = [0];
+    for (let i = 1; i < q.length; i++) cum.push(cum[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
+    E.length.push(Math.round(cum[cum.length - 1] * 1000));
+    for (const d of o ? [1] : [1, -1]) {
+      Lf.edge.push(k); Lf.dir.push(d); Lf.i.push(0); Lf.kind.push(0); Lf.off.push(Math.round((r.lanes > 1 ? -1.6 : off) * 100) * d); Lf.w.push(r.w ?? 300);
+      Lf.from.push(cum[1] * 100); Lf.to.push(cum[cum.length - 2] * 100);
+      if (local.includes(k)) only.push([li, 'driveway']);
+      li++;
+    }
+  });
+  // the paths: as the old traffic offered them (src/traffic.js nextLanes on the build's format)
+  const ends = N.lanes.map((l, i) => {
+    const p = lanePts[i], n = p.length;
+    const head = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l2 = Math.hypot(dx, dy) || 1; return [dx / l2, dy / l2]; };
+    const a = p[n - 2], b = p[n - 1];
+    return { start: p[0], h0: head(p[0], p[1]), end: [a[0] + (b[0] - a[0]), a[1] + (b[1] - a[1])], h1: head(a, b),
+      from: key(roads[l.road].p[l.dir > 0 ? 0 : roads[l.road].p.length - 1]), to: key(roads[l.road].p[l.dir > 0 ? roads[l.road].p.length - 1 : 0]) };
+  });
+  const P = { a: [], b: [], c: [] };
+  N.lanes.forEach((la, i) => {
+    N.lanes.forEach((lb, j) => {
+      if (lb.road === la.road || ends[j].from !== ends[i].to) return;
+      if (ends[j].h0[0] * ends[i].h1[0] + ends[j].h0[1] * ends[i].h1[1] <= -0.6) return;
+      const A = ends[i].end, B = ends[j].start, d = Math.hypot(B[0] - A[0], B[1] - A[1]) / 3;
+      P.a.push(i); P.b.push(j);
+      P.c.push(ends[i].h1[0] * d * 10, ends[i].h1[1] * d * 10, -ends[j].h0[0] * d * 10, -ends[j].h0[1] * d * 10, (la.dir > 0 ? 1 : 0) | (lb.dir < 0 ? 2 : 0));
+    });
+  });
+  // (the second lanes, after every other: the paths above number the lanes as the line's network does)
+  roads.forEach((r, k) => {
+    if (!(r.o && r.lanes > 1)) return;
+    const j = Lf.edge.indexOf(k);
+    Lf.edge.push(k); Lf.dir.push(1); Lf.i.push(1); Lf.kind.push(0); Lf.off.push(160); Lf.w.push(r.w ?? 300); Lf.from.push(Lf.from[j]); Lf.to.push(Lf.to[j]);
+  });
+  const R = { format: 1, build: 'scene', edges: E, nodes: { xy: [...nodes.keys()].flatMap((k) => k.split(',').map((v) => +v * 1000)) } };
+  const C = { format: 1, roads: 'scene', station: 10, kinds: ['drive', 'bus', 'cycle', 'parking'], lanes: Lf, connectors: P, joins: { a: [], b: [], c: [] },
+    groups: [], group: [], stops: [], unlit: [], rails: [], crossings: [], over: [], local: only };
+  return { R, C };
+}
+
+// the format the scenes are built in (useFormat: the test runs each in both, #1190); the scenes of roads of two lanes a way
+// and of the tiles' stop lanes, in the city's format only (#1191)
+let FORMAT = 'city';
+export const CITY_ONLY = new Set(['passStopped', 'changeFaster', 'stopBeside']);
+export const useFormat = (f) => { FORMAT = f; };
+
 // A scene's traffic: { roads, walks, track (our tram's polyline), back (the opposite track's, its trams' way), tram: { s,
-// v }, seed, surface (the ground's height at x, y: 0 without) }. Returns the Traffic; its game stub is T.game (T.game.hits:
-// the collisions the rules report).
-export function build({ roads = [], walks = [], track = null, back = null, tram = null, seed = 1, surface = () => 0 } = {}) {
-  const N = network(roads, walks);
+// v }, seed, surface (the ground's height at x, y: 0 without), local (the city's format: roads whose lanes are a car's for
+// its own places only), shut (the city's format: roads not open to cars) }; `format`: the roads and lanes in the city's format
+// ('city', #1190) or the build's own of a line ('line', data/lineN.network.json). Returns the Traffic; its game stub is
+// T.game (T.game.hits: the collisions the rules report).
+export function build({ roads = [], walks = [], track = null, back = null, tram = null, seed = 1, surface = () => 0, local = [], shut = [], format = FORMAT } = {}) {
+  const N = network(roads, walks), city = format === 'city' ? cityNetwork(roads, N, local, shut) : null;
   const route = new Route(dense(track || [[-500, 9000], [500, 9000]], 1));
   const hits = [];
   const game = {
@@ -64,8 +148,9 @@ export function build({ roads = [], walks = [], track = null, back = null, tram 
     data: { line: 'scene', stops: [], switches: [] }, opts: { speedFacts: { past: [] } }, clock: 0, nextStop: 0, hits,
     _collision(what) { hits.push({ clock: this.clock, what }); },
   };
-  const ground = { surface, way: () => () => 0, profile: { height: () => 0, overBridge: () => false } };
-  const T = new Traffic({ line: 'scene', network: N, roads: N.roads, stops: [] }, route, ground, game, rng(seed));
+  const ground = { surface, way: () => () => 0, trackAt: () => 0, profile: { height: () => 0, overBridge: () => false } };
+  const T = new Traffic({ line: 'scene', network: N, roads: N.roads, stops: [], ...(city && { cityRoads: city.R, cityLanes: city.C, cityArea: null }) },
+    route, ground, game, rng(seed));
   T.index = new Map(); // (no spawning: the scene's cars and walkers only)
   T.spawnTimer = Infinity;
   T.backLimits = []; // (no tram comes on the opposite track: its speed limits, from the line's data, are not needed)
@@ -78,8 +163,8 @@ export const laneOf = (T, k, dir = 1) => T.laneList.find((l) => l.k === k && l.d
 
 // a car on road k's lane `dir`, s m along it, wanting v m/s (moving at vNow, else as the game spawns: at v); `next`: the
 // road it takes at the junction ahead (else the traffic chooses); `id`: its identity (type, size, boldness)
-export function addCar(T, { road, dir = 1, s, v = 10, vNow = null, next = null, id }) {
-  const lane = laneOf(T, road, dir);
+export function addCar(T, { road, dir = 1, sel = 0, s, v = 10, vNow = null, next = null, id }) {
+  const lane = sel ? T.laneList.find((l) => l.k === road && l.dir === dir && l.sel === sel) : laneOf(T, road, dir);
   const c = { model: 0, active: true, alpha: 1, kind: 'road', lane, road: lane.road, dir: lane.dir, conn: null, next: undefined, next2: undefined,
     next2From: null, lightGo: null, lightHold: null, lead: null, path: lane.path, s, v, vNow, coast: null, hitTram: false, stood: 0,
     z: undefined, seen: null, why: null };
@@ -113,7 +198,7 @@ function driveTram(T, dt, vMax) {
 function overlaps(T) {
   const g = T.game, out = [];
   const boxes = T.cars.filter((c) => c.active && c.alpha > 0.5 && c.path).map((c) => {
-    const p = c.path.at(c.s);
+    const p = T.carPoint(c); // (where it is across its strip, #1191)
     return { x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: c.half, w: c.halfW, who: `car${c.id}` };
   });
   for (const b of tramBoxes(g.tram.s, 1, (q) => { const p = T.route.at(q); return [p.x, p.y, 0, 0]; })) boxes.push({ x: b.x, y: b.y, hx: b.hx, hy: b.hy, l: 7.0, w: 1.25, who: 'tram' });
@@ -448,6 +533,119 @@ export const SCENES = {
       if (crossedAt === null && p && p.y + car.half < -1.5) crossedAt = r1(clock); // (its rear off our far rail)
       if (tailPast === null && tr.s - tr.length > 200 + 2.5) tailPast = r1(clock); // (route s 200: x 0)
     }, report: () => ({ crossedAt, tailPast }) };
+  },
+
+  // #1191: a one-way street east beside our track (y 0), its lane's middle 2.1 m right of the track's centre and `w` cm
+  // wide, red at its end (x 95); a car on it from x -60 at 8 m/s comes to stand at the light. Our tram comes east at 10 m/s
+  // from x -200. The car moves across its strip as it goes, its side clear of a passing body where the strip has room;
+  // `fixOff`: it keeps its strip's middle (as before #1191), 0.1 m inside the body's reach, and the tram stands behind it.
+  // Reports when the tram's front was past x 110, its least speed from x 60 to 110, and where the car stands.
+  besideTrack({ fixOff = false, w = 300 } = {}) {
+    const T = build({ roads: [{ p: [[-100, -2.1], [100, -2.1]], o: 1, w }, { p: [[100, -2.1], [200, -2.1]], o: 1, w }],
+      track: [[-300, 0], [300, 0]], tram: { s: 100, v: 10 } });
+    if (fixOff) T.switchedOff = new Set(['across']);
+    laneOf(T, 0).light = { J: { aspect: () => 'red' }, group: 'red', back: 0, head: -1 };
+    const car = addCar(T, { road: 0, dir: 1, s: 40, vNow: 8, id: 1 });
+    let passed = null, vMin = Infinity;
+    return { T, t: 40, tram: 10, each: (T, clock) => {
+      const tr = T.game.tram, x = tr.s - 300;
+      if (x > 60 && x < 110) vMin = Math.min(vMin, tr.v);
+      if (passed === null && x > 110) passed = r1(clock);
+    }, report: () => { const p = T.carPoint(car); return { passed, vMin: r1(vMin), d: r1(car.d ?? 0), at: [r1(p.x), Math.round(p.y * 100) / 100] }; } };
+  },
+
+  // #1191: a one-way street east of two lanes, a car standing broken down in the left one at x 0 (it wants to stand: why
+  // 'speed'); a car behind it from x -100 at 10 m/s. It changes to the right lane and passes, back in its own lane's
+  // place across; `fixOff`: lane changes switched off, it stands behind. Reports when it was past x 20, the lane changes,
+  // and its lane at the end.
+  passStopped({ fixOff = false } = {}) {
+    const T = build({ roads: [{ p: [[-200, 0], [200, 0]], o: 1, lanes: 2, w: 320 }], format: 'city' });
+    if (fixOff) T.switchedOff = new Set(['change']);
+    addCar(T, { road: 0, s: 195, v: 0, vNow: 0, id: 2 });
+    const car = addCar(T, { road: 0, s: 95, v: 10, vNow: 10, id: 1 });
+    let past = null;
+    return { T, t: 40, each: (T, clock) => { if (past === null && car.active && T.carPoint(car).x > 20) past = r1(clock); },
+      report: () => ({ past, changes: T.laneChanges || 0, sel: car.lane?.sel ?? null }) };
+  },
+
+  // #1191: a one-way street east of two lanes, a car at 4 m/s in the left one 40 m ahead of a car at 12 m/s; `busy`: a car
+  // in the right lane beside the fast one at its speed. The fast one changes to the right lane and goes by; with the lane
+  // beside it taken it follows the slow one until that car is by, then changes. Reports when the fast car was past the slow
+  // one, and the changes.
+  changeFaster({ busy = false } = {}) {
+    const T = build({ roads: [{ p: [[-300, 0], [300, 0]], o: 1, lanes: 2, w: 320 }], format: 'city' });
+    const slow = addCar(T, { road: 0, s: 145, v: 4, vNow: 4, id: 2 });
+    const car = addCar(T, { road: 0, s: 105, v: 12, vNow: 12, id: 1 });
+    if (busy) addCar(T, { road: 0, sel: 1, s: 103, v: 12, vNow: 12, id: 3 });
+    let past = null;
+    return { T, t: 25, each: (T, clock) => { if (past === null && car.active && slow.active && T.carPoint(car).x > T.carPoint(slow).x + 6) past = r1(clock); },
+      report: () => ({ past, changes: T.laneChanges || 0 }) };
+  },
+
+  // #1191 (maintainer, #1260): a stop with no platform at x 100-130 on our track (y 0, east), a one-way lane through it
+  // beside the tram, 3.2 m to its right (the tiles' stop lanes: [stop, lane, cm from, cm to, cm right of the track]). Our
+  // tram comes at 6 m/s from x 30, stops with its front at x 130, stands 15 s and moves off; a car on the lane comes at
+  // 10 m/s from x -60. It stops short of the stop's area behind the tram and enters once the tram moves again; `fixOff`:
+  // the rule switched off, it passes beside the standing tram. `ai`: an AI tram ahead of ours instead, driven by the
+  // traffic (its stop point the same, its dwell its own), ours standing far behind.
+  // Reports when the car's front passed the area's end, when the tram moved off, and the car's front's farthest x while
+  // the tram stood.
+  stopBeside({ fixOff = false, ai = false } = {}) {
+    const T = build({ roads: [{ p: [[-300, -3.2], [300, -3.2]], o: 1 }], track: [[-300, 0], [300, 0]], tram: { s: ai ? 0 : 330, v: ai ? 0 : 6 } });
+    if (fixOff) T.switchedOff = new Set(['stopHold']);
+    const lane = T.laneList.find((l) => l.ln === 0), at = (x) => T._mOf(lane, x - lane.path.at(0).x);
+    const H = new RoadHeights({ step: 10, roads: T.city.roads });
+    H.setStops('scene', [[1, 0, Math.round(at(100) * 100), Math.round(at(130) * 100), 320]], 'scene');
+    T.ground = { ...T.ground, roadHeights: H };
+    const g = T.game, st = { target: 430, i: 0, arrived: false, departClock: null };
+    g.stops = [st]; g.nextStop = 0;
+    let tr = g.tram;
+    if (ai) { g.limits = { at: () => 30, restriction: () => 99 }; tr = { ...T._newTram('x'), cars: 1, length: 15.1, alpha: 1, s: 330, v: 6, endS: null }; T.ahead.push(tr); }
+    const car = addCar(T, { road: 0, s: 240, v: 10, vNow: 10, id: 1 });
+    let last = 0, standAt = null, moved = null, passed = null, farthest = -Infinity;
+    return { T, t: 60, each: (T, clock) => {
+      const dt = clock - last; last = clock;
+      if (ai) {
+        if (standAt === null && tr.v < 0.05 && tr.s > 400) standAt = clock;
+        if (standAt !== null && moved === null && tr.v > 0.3) moved = r1(clock);
+      } else if (moved === null) {
+        tr.v = Math.min(6, Math.sqrt(2 * Math.max(0, 430 - tr.s)));
+        if (tr.v < 0.05 && standAt === null) { standAt = clock; st.arrived = true; }
+        if (standAt !== null && clock > standAt + 15) moved = st.departClock = r1(clock);
+        tr.s += tr.v * dt;
+      } else { tr.v = Math.min(8, tr.v + dt); tr.s += tr.v * dt; }
+      const p = car.active && T.carPoint(car), front = p ? p.x + car.half : null;
+      if (front !== null && passed === null && front > 131) passed = r1(clock);
+      if (front !== null && moved === null && standAt !== null) farthest = Math.max(farthest, r1(front));
+    }, report: () => ({ passed, moved, farthest, stood: standAt === null ? null : r1(standAt) }) };
+  },
+
+  // #1191 (line 22 s 8396, seed 5, Karmelitská): a one-way street north over our track (y 0) turning west onto a lane on
+  // the opposite rails (y 3.4); an oncoming tram (two cars, 30 m) stands on them at a no-passing section's entry granted
+  // to us, its rear at x -12. A car on the street comes at 8 m/s; our tram stands 50 m off and starts at 6 s; the section
+  // is theirs once its tail is past x 20. The car waits clear of our band until the tram has gone; `fixOff`: the rule
+  // switched off, it turns in behind the tram and stands with its tail in our band, our tram behind it. Reports when our
+  // tail was past, and the car's least clearance of our track's centre while it stood (its box).
+  tramAcrossWay({ fixOff = false } = {}) {
+    const T = build({ roads: [{ p: [[0, -60], [0, 3.4]], o: 1 }, { p: [[0, 3.4], [-300, 3.4]], o: 1 }],
+      track: [[-300, 0], [300, 0]], back: [[300, 3.4], [-300, 3.4]], tram: { s: 250, v: 0 } });
+    if (fixOff) T.switchedOff = new Set(['tramRoom']);
+    T.backLimits = { at: () => 30, restriction: () => 99 };
+    const G = { s0: 280, s1: 320, b0: 346.24, b1: 400, state: 'ours', entered: true, theirs: { requested: false, occupied: false }, sig: { s: 276, state: 'stop' } };
+    T.game.gauntlets = [G];
+    T.oncoming.push({ id: 32, line: 'x', cars: 2, alpha: 1, length: 30.24, s: 342.24, v: 0, dwell: 0, served: new Set(), endS: null });
+    const car = addCar(T, { road: 0, s: 25, v: 10, vNow: 8, next: 1, id: 1 });
+    let tailPast = null, clear = Infinity;
+    return { T, t: 60, tram: 10, each: (T, clock) => {
+      const tr = T.game.tram;
+      if (clock < 6) { tr.s = 250; tr.v = 0; }
+      if (tailPast === null && tr.s - tr.length > 320) { tailPast = r1(clock); G.state = 'theirs'; G.entered = false; }
+      const p = car.active && T.carPoint(car);
+      if (p && (car.vNow ?? 1) < 0.3) {
+        const ys = [-1, 1].flatMap((a) => [-1, 1].map((b) => p.y + a * car.half * p.hy + b * car.halfW * p.hx));
+        clear = Math.min(clear, Math.min(...ys) < 0 && Math.max(...ys) > 0 ? 0 : r1(Math.min(...ys.map(Math.abs))));
+      }
+    }, report: () => ({ tailPast, clear }) };
   },
 
   // A street our route takes out and back: east along y 0, round, west along y 3. A one-way street north over both at x 0,

@@ -71,9 +71,31 @@ NEAR = 250.0     # m: a loop's tracks lie this near the stops the line turns bet
 SIDE = 28.0      # m: a loop's tracks run side by side, each one's points this near each other track on average (6-19 m at
                  # the 14 loops of 2026-11-30, Slivenec's outer 23-29 m off the others; 29 m round Vozovna Motol's hall,
                  # 272 m by other streets)
-CLEAR = 15.0     # m: a waiting tram's front this far before the switch where its track meets another, and the track behind
-                 # it from this far past the one where it left: loop tracks 3 m apart on curves of 25-50 m radius part
-                 # 2.9 m (a T3 is 2.5 m wide) 12-17 m from the switch (x = sqrt(2 R y)); not measured on the ground
+CLEAR = 15.0     # m: a waiting tram's front at least this far before the switch where its track meets another, and the
+                 # track behind it from at least this far past the one where it left: loop tracks 3 m apart on curves of
+                 # 25-50 m radius part 2.9 m (a T3 is 2.5 m wide) 12-17 m from the switch (x = sqrt(2 R y)); not measured
+                 # on the ground. Where the graph's tracks part later, as far as they do (PART, #1272)
+# A waiting tram's front stands where two T3s pass clear, its track and every other one's (#1272: Sídliště Ďáblice's
+# fronts 15 m before their switch stood 2.13-2.21 m from the next track and held the trams on it; 39 of 86 under 2.3 m,
+# the page's src/cityTrams.js FOUL), and its room begins where it is so clear of the one it left. Clear is each T3's
+# half width (1.25 m) and what its body sweeps on its curve toward the other track: its ends swing out SWING / R on
+# the curve's outside, its middle between the bogies bulges INNER / R on the inside (the user, #1272: on a smaller
+# radius it needs more room; a railway's switch shows the spot, its námezník, a tram network seldom does), and
+# BETWEEN m between the two. On straight track PART m between the centre lines.
+# BETWEEN is calibrated on the loops (the user, #1272: every loop is built for trams side by side): where the 60 side-
+# by-side resting tracks run parallel, their spacing (the graph's, within 0.2 m of the surveyed DTMP tram axes) less
+# two bodies and their sweeps leaves 0.13 m at the least (Radošovická, 3.73 m apart on a 21 m curve), 0.32 m at Starý
+# Hloubětín, 0.37 m at Kubánské náměstí, 1.33 m the median; 0.5 m on straight track 3.0 m apart. 0.25 m a side (the
+# clearance to a fixed obstacle, src/tram.js tramClearance) left those two loops' inner tracks no point to stand at.
+# (The body's ends are taken square: a T3's are rounded, so two trams have somewhat more than BETWEEN.)
+BETWEEN = 0.1                      # m between two trams' swept outlines
+HALF = 1.25 + BETWEEN / 2          # m: half a T3 (2.5 m) and half the room between two
+SWING = (7.0 ** 2 - 3.2 ** 2) / 2  # m²: a 14 m body on bogies 6.4 m apart: its ends out by SWING / R (src/tram.js)
+INNER = 6.4 ** 2 / 8               # m²: its middle in by the bogies' chord's sagitta, INNER / R
+R_LEAST = 15.0                     # m: the least radius counted (src/tram.js tramClearance)
+CURVE_SPAN = 5.0                   # m each way of a point its curve is read over (the circle through three points)
+PART = 2 * HALF                    # m: the centre lines apart on straight track
+PART_LOOK = 60.0  # m from a switch the parting is looked for (a 1:6 switch's legs part 3 m some 18 m on)
 SINGLE, DOUBLE = 15.2, 30.4   # m: a T3 over its couplers (src/tram.js), and a pair
 QUEUE_GAP = 3.0  # m between two trams waiting one behind the other
 DAY = (7 * 3600, 19 * 3600)   # s: the hours a line's interval is measured over
@@ -409,16 +431,87 @@ def loop_tracks(lengths, passes, oneway, lines, pairs, plat=frozenset()):
     return out
 
 
-def track_room(lengths, x, d, head=None, behind=0.0):
-    """A loop track's front and room (m): CLEAR before its last edge's far end the way it runs, or the departing route's
-    first stop where that lies on it (head: its offset), and from CLEAR past its stretch's start (`behind`: the metres of
-    the stretch before the last edge)."""
-    L = lengths[x]
+def track_room(lengths, x, d, head=None, behind=0.0, out=CLEAR, into=CLEAR):
+    """A loop track's front and room (m): `out` (CLEAR, or where the track has parted from the others: parting) before
+    its last edge's far end the way it runs, or the departing route's first stop where that lies on it (head: its
+    offset), and from `into` past its stretch's start (`behind`: the metres of the stretch before the last edge)."""
+    L, out, into = lengths[x], max(CLEAR, out), max(CLEAR, into)
     if d > 0:
-        front = L - CLEAR if head is None else min(L - CLEAR, head)
-        return max(0.0, front), max(0.0, front + behind - CLEAR)
-    front = CLEAR if head is None else max(CLEAR, head)
-    return min(L, front), max(0.0, L - front + behind - CLEAR)
+        front = L - out if head is None else min(L - out, head)
+        return max(0.0, front), max(0.0, front + behind - into)
+    front = out if head is None else max(out, head)
+    return min(L, front), max(0.0, L - front + behind - into)
+
+
+def stretch_line(lines, stretch):
+    """A stretch [(edge, dir)] as one line the way it is run"""
+    from shapely.geometry import LineString
+    pts = []
+    for e, d in stretch:
+        cs = list(lines[e].coords)[:: 1 if d > 0 else -1]
+        pts += cs if not pts else cs[1:]
+    return LineString(pts)
+
+
+def curve(line, s):
+    """(radius, centre (x, y)) of a line's curve at s, by the circle through the points CURVE_SPAN m either way;
+    (inf, None) where it runs straight"""
+    L = line.length
+    (ax, ay), (bx, by), (cx, cy) = ((q.x, q.y) for q in (line.interpolate(min(L, max(0.0, x))) for x in (s - CURVE_SPAN, s, s + CURVE_SPAN)))
+    d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+    if abs(d) < 1e-6:
+        return math.inf, None
+    a2, b2, c2 = ax * ax + ay * ay, bx * bx + by * by, cx * cx + cy * cy
+    ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d
+    uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d
+    return math.hypot(bx - ux, by - uy), (ux, uy)
+
+
+def half_toward(line, s, p, q):
+    """m from a track's centre line at s (point p) to the edge of what a T3 there sweeps toward point q: HALF, and on a
+    curve its ends' swing where q lies outside it or its middle's bulge where q lies inside"""
+    R, c = curve(line, s)
+    if c is None:
+        return HALF
+    inside = math.hypot(q[0] - c[0], q[1] - c[1]) < math.hypot(p[0] - c[0], p[1] - c[1])
+    return HALF + (INNER if inside else SWING) / max(R_LEAST, R)
+
+
+def clear_of(line, s, other):
+    """(distance, the most two T3s there need) between a track at s and another track's line where nearest"""
+    p = line.interpolate(s)
+    t = other.project(p)
+    q = other.interpolate(t)
+    d = p.distance(q)
+    return d, half_toward(line, s, (p.x, p.y), (q.x, q.y)) + half_toward(other, t, (q.x, q.y), (p.x, p.y))
+
+
+UNPARTED = []   # (the stretches' ends parting found no swept clearance on: [(its last edge, at_end, m)], main() lists them)
+
+
+def parting(lines, stretch, at_end, step=0.5):
+    """m from the stretch's end (at_end) or start to where two T3s pass clear (clear_of) between it and every other
+    track (the lines not in it, within PART_LOOK m of that end). Where they never do so near (two tracks side by side
+    closer than they sweep: none on the graph of 2026-12-13), where the centre lines are PART apart, listed in UNPARTED;
+    PART_LOOK where not even that"""
+    from shapely.geometry import Point
+    line, own = stretch_line(lines, stretch), {e for e, _ in stretch}
+    L = line.length
+    end = Point(line.coords[-1] if at_end else line.coords[0])
+    far = PART + 2 * SWING / R_LEAST   # (beyond this from a track nothing on it can be in the way)
+    others = [x for i, x in enumerate(lines) if i not in own and x.distance(end) < PART_LOOK + far]
+    x, flat = 0.0, None
+    while x < min(PART_LOOK, L):
+        s = L - x if at_end else x
+        p = line.interpolate(s)
+        near = [o for o in others if o.distance(p) < far]
+        if all(clear_of(line, s, o)[0] >= clear_of(line, s, o)[1] for o in near):
+            return x
+        if flat is None and all(o.distance(p) >= PART for o in near):
+            flat = x
+        x += step
+    UNPARTED.append((stretch[-1][0], at_end, flat if flat is not None else min(PART_LOOK, L)))
+    return flat if flat is not None else min(PART_LOOK, L)
 
 
 def crossings_of(roads):
@@ -498,11 +591,17 @@ def s_of(stretch, lengths, e, off):
 def clear_of_crossings(q, lengths, cross):
     """A side-by-side track's front and room kept clear of the crossings over its stretch (`q["_stretch"]`): the first
     clear stretch from its front back that holds a pair (DOUBLE), its front at that stretch's end (Březiněveská's and
-    Depo Hostivař's trams wait short of the road, the maintainer, #1161)."""
+    Depo Hostivař's trams wait short of the road, the maintainer, #1161), and from where the track has parted from the
+    others at both ends (`q["_part"]`: parting's m before its end and past its start, #1272), on back over the stretch's
+    edges before its last where that one is shorter."""
     st = q["_stretch"]
+    out, into = (max(CLEAR, x) for x in q.get("_part") or (CLEAR, CLEAR))
     hi = s_of(st, lengths, q["edge"], q["front"])
-    span = free_span(blocks_along(st, lengths, cross), CLEAR, hi, DOUBLE)
-    if span is None or hi is None:
+    if hi is None:
+        return
+    hi = min(hi, sum(lengths[e] for e, _ in st) - out)
+    span = free_span(blocks_along(st, lengths, cross), into, hi, DOUBLE)
+    if span is None:
         return
     e, d, off = place_on(st, lengths, span[1])
     q.update(edge=e, dir=d, front=round(off, 2), room=round(span[1] - span[0], 1))
@@ -861,6 +960,7 @@ def build(root=ROOT, gtfs=None):
                 trs = [tr for tr in trs if not (len(tr) > 5 and tr[5] is not None and (tr[0], tr[1]) in firsts)]
                 for tr in trs:
                     e, d, name = tr[0], tr[1], tr[2]
+                    part = None   # (a side-by-side track's parting from the others, #1272)
                     i = next((j for j, q in enumerate(place["tracks"]) if q["edge"] == e and q["dir"] == d
                               and (name != PLATFORM or abs(q.get("stop", q["front"]) - tr[3]) <= 5.0)), None)
                     if i is None:
@@ -894,7 +994,9 @@ def build(root=ROOT, gtfs=None):
                                     front = want
                                     room -= abs(stop_at - front)
                         else:
-                            front, room = track_room(lengths, e, d, head[2] if head[0] == e and head[1] == d else None, tr[3])
+                            # (its front and room's start where its track has parted from the others, #1272)
+                            part = (parting(lines, tr[4], True), parting(lines, tr[4], False))
+                            front, room = track_room(lengths, e, d, head[2] if head[0] == e and head[1] == d else None, tr[3], *part)
                             length = tr[3] + lengths[e]
                             if len(tr) > 5 and tr[5] is not None and room < SINGLE:
                                 continue   # (off the platforms and too short for a car)
@@ -905,7 +1007,7 @@ def build(root=ROOT, gtfs=None):
                                                 # #1161: the tram held longer stays back, the one overtaking it at the stop)
                                                 **({"stub": True} if name == PLATFORM and not passes.get((e, 0 if d > 0 else 1)) else {}),
                                                 "length": round(length, 1), "name": name,
-                                                **({"_stretch": tr[4]} if len(tr) > 4 else {})})
+                                                **({"_stretch": tr[4], "_part": part} if len(tr) > 4 else {})})
                         i = len(place["tracks"]) - 1
                     elif name == PLATFORM and "stop" not in place["tracks"][i] and (tr[3] - place["tracks"][i]["front"]) * d < 0:
                         place["tracks"][i]["front"] = tr[3]   # (the rearmost of the first stops on one edge: none behind it)
@@ -915,6 +1017,7 @@ def build(root=ROOT, gtfs=None):
                         # where it arrived, Vozovna Pankrác's B; the room shrinks by as much)
                         q["room"] = round(max(0.0, q["room"] - abs(z[3] - q["front"])), 1)
                         q["front"] = round(z[3], 2)
+                        q["_part"] = None   # (where they arrive, not where the track parts)
                     if len(tr) > 5 and tr[5] is not None:
                         # (reached only off a platform of the timetable's: the trams would arrive or depart at another,
                         # as they may at a loop of three tracks, the maintainer, #1161; kept apart, with what it misses)
@@ -963,7 +1066,7 @@ def build(root=ROOT, gtfs=None):
                 calib.append((place["name"], ln, " or ".join(tracks[j]["name"] for j in fact[ln]),
                               tracks[rule_all[ln]]["name"] if ln in rule_all else None))
         out.append({"name": place["name"], **({"arrive": place["arrive"]} if "arrive" in place else {}),
-                    "tracks": [{k: v for k, v in q.items() if k != "_stretch"} for q in tracks], "turns": {k: sorted(v) for k, v in sorted(place["turns"].items())},
+                    "tracks": [{k: v for k, v in q.items() if not k.startswith("_")} for q in tracks], "turns": {k: sorted(v) for k, v in sorted(place["turns"].items())},
                     **({"off": {k: {str(i): m for i, m in sorted(v.items()) if i not in place["turns"].get(k, ())}
                                 for k, v in sorted(place["off"].items()) if v}} if any(place["off"].values()) else {}), "lines": per})
     return {"format": 1, "graph": g["build"], "approach": truth.get("loopTracks", {}).get("approach", 60),
@@ -988,6 +1091,9 @@ def main(argv=None):
         ls = ", ".join(f"{ln} {' or '.join(p['tracks'][i]['name'] for i in v.get('tracks', [v['track']]))} ({v['by']}, need {v['need']:.0f} m)" for ln, v in
                        sorted(p["lines"].items(), key=lambda kv: kv[0].zfill(3)))
         print(f"  {p['name']}{' < ' + p['arrive'] if 'arrive' in p else ''}: {tr}; {ls}")
+    if UNPARTED:
+        print("where two T3s on side-by-side tracks never pass clear by the graph (the front where the tracks are "
+              f"{PART} m apart):", ", ".join(f"edge {e} {'end' if a else 'start'} {x:.1f} m" for e, a, x in UNPARTED))
     print("calibration (the recorded facts against the rule alone):")
     for name, ln, f, r in calib:
         print(f"  {name} line {ln}: fact {f}, rule {r or '-'}{'  ok' if f == r else ''}")

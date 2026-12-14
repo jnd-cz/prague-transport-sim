@@ -9,6 +9,7 @@ import { groundStyles } from './groundDraw.js';
 import { fetchGround, fetchGroundTiles, GroundTiles, windowPoints } from './groundFile.js';
 import { fetchFar } from './farGround.js';
 import { TileObjects } from './tileObjects.js';
+import { RoadHeights } from './roadHeights.js';
 import { wireFromFile } from './wire.js';
 import { Landmarks } from './landmarks.js';
 import { fetchLandmarks } from './cityLandmarks.js';
@@ -62,7 +63,7 @@ import { CabFrame } from './cabframe.js';
 import { CAB_FOV, makeView, poseCamera, leadFront, poseMirror, previewSpot, previewCamera, lookMax } from './cameras.js';
 import { Controls, controlMode } from './input.js';
 import { Sky, FAR_MARGIN, fetchForecast, outdoorTemperature } from './weather.js';
-import { loadLine, CITY_TRACK_FILES } from './lineFiles.js';
+import { loadLine, CITY_TRACK_FILES, CITY_CAR_FILES } from './lineFiles.js';
 import { GraphRoute } from './graphRoute.js';
 import { People, PEOPLE_FILES, loadPeople } from './people.js';
 import { PassengerView } from './passengerView.js';
@@ -104,6 +105,7 @@ if (tileObjects) { load.prefetch('data/city.wire.json'); load.prefetch('data/cit
 if (tiled) load.prefetch('data/tiles.json');
 if (params.get('tracks') !== 'line') for (const n of CITY_TRACK_FILES) load.prefetch(`data/city.${n}.json`); // (the city's track, src/lineFiles.js)
 load.prefetch('data/city.graph.json'); // (the city's track graph the trams run on, src/lineFiles.js, #32)
+if (params.get('cars') !== 'line') for (const n of CITY_CAR_FILES) load.prefetch(`data/city.${n}.json`); // (the city's lanes the cars drive on, #1190)
 load.prefetch('data/city.routes.json'); // (the timetable's routes over it, src/routeFile.js)
 load.prefetch('data/tiles/far.bin'); // (the city's far ground, src/farGround.js, #715 stage D; data before it has none)
 load.prefetch('data/tiles/landmarks.bin'); // (the city's landmarks and silhouette, src/cityLandmarks.js; the same)
@@ -284,7 +286,10 @@ async function buildCity() {
   window.lineStart.spans = route.catenary?.length ?? 0; // (the spans the game hangs its signs from: tools/test_line_tile_objects.py)
   if (tileObjects) {
     const layers = ['buildings', 'trees', ...['zebras', 'decks'].filter((l) => fromTiles.has(l)), ...(placed ? ['features', 'tracks'] : [])];
-    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers, lookup: groundTiles.lookup, rails: false, near: world.userData.near });
+    // (the city's lanes stand on their edges' heights from the tiles' network layer, src/roadHeights.js, #1190)
+    const net = groundFile.index.layers.network, network = net ? new RoadHeights(net) : null;
+    ground.roadHeights = network;
+    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers, lookup: groundTiles.lookup, rails: false, near: world.userData.near, network });
     objects.onMade = (key, ms, n) => P.event('objects', key, ms, n); // (the frame log's events, #1225)
     const setWeather = world.userData.setWeather;
     world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };

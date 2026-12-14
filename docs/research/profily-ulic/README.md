@@ -19,7 +19,7 @@ we would divide ours into lanes, parking, cycle and tram space, for drawing and 
 | parking | TSK's sections (stall count, kind), OSM's parking areas and tags, and an estimate by § 25 | none. The survey's `parking` class is drawn and trimmed off the carriageway's edge (`_fitRoad` :375), and nothing parks on it. The game's parked cars are random obstacles beside the track (`src/game.js` :1010) |
 | road class | TSK's street sections (MK I–IV, motorway): the lane cap and the width warnings | OSM `highway` only |
 | cycle, bus | OSM `cycleway:*`, `busway`, `bus:lanes`, `psv:lanes` | not read (`tools/build_line.py` reads only `lanes`, `lanes:forward`, `lanes:backward`, `oneway`; :1143) |
-| markings | the orthophoto's lane lines, picked as a set whose gaps look like lanes | the pilot `tools/ortho_lanes.py` (one stretch, a report only, not in the build) |
+| markings | the orthophoto's lane lines, picked as a set whose gaps look like lanes | `tools/lane_marks.py` (#556): the lines along every read street, which `tools/carriageway.py` moves its lanes' edges onto |
 | checking | 100 random cuts per city judged on the orthophoto by people; A/B per rule or source ([evaluation/ZPRAVA.md](https://github.com/barasoukup/profily-ulic/blob/21aafe0/evaluation/ZPRAVA.md)) | `tools/lint.js` `lanes-realistic` and the street bot (`src/streetbot.js`) check lanes against the survey; nothing against the paint |
 
 **What it does not do: junctions.** It moves its cut out of them. Our cars need lanes into, through and out of
@@ -148,7 +148,7 @@ At each station it writes the carriageway's strips from kerb to kerb, in profily
    share of what is left, capped by TSK's class. The rest is a shoulder at the kerb, or at the outer edge of a
    divided road's carriageway.
 6. **The paint, later.** Where the orthophoto shows a full set of lane lines, the boundaries move onto them:
-   `tools/ortho_lanes.py` with profily-ulic's set selection (`m5`), calibrated on labelled stretches first (#309,
+   `tools/lane_marks.py` (#556; the pilot was `tools/ortho_lanes.py`) with profily-ulic's set selection (`m5`), calibrated on labelled stretches first (#309,
    #46). Against independent labels it found 76 % of the lines on IPR's summer 10 cm flight (89 % of them real)
    but 45 % on the spring leaf-off 5 cm one, for shadow. Our ortho source is IPR's leaf-off 2026 flight (`tools/sources.py` `ortho`), so the summer
    flight should be measured beside it.

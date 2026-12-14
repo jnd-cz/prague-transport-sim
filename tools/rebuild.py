@@ -36,7 +36,9 @@ structures under every edge (edge_structures: data/city.decks.json) and its cros
 data/city.crosslevel.json): both read the built top of rail; then the city's street surface (street_profile --city:
 data/city.streets.*, 2,580 squares of 300 m in a pool, what a tile's ground reads as a line's reads its own, #715
 stage C), and the contact wire's height over every edge, lower under a structure (edge_wire: data/city.wire.json,
-#1059). The city's steps run each when the steps whose files it reads have ended (WAITS, WAITS_AFTER: side by side
+#1059), and on the street surface the carriageway's division (carriageway: data/city.carriageway.json, #556) and the
+city's lanes and junction paths on it (city_lanes --areas: data/city.lanes.json, #1188). The city's steps run each
+when the steps whose files it reads have ended (WAITS, WAITS_AFTER: side by side
 where they read nothing of each other, #1157). Then per line:
 build_line first, then platforms (dtm names the shelters' stops from them, #617); then, side by side (each step
 reads only what those two wrote, and only the first group writes data/lineN.json, each writer whole and renamed):
@@ -345,7 +347,11 @@ CITY_AFTER = [(["deck_fit.py", "--city"], "city_deck_fit.log", "the city's decks
               (["edge_cross_level.py"], "edge_cross_level.log", "the cross level of every edge"),  # (the decks, the styles)
               (["street_profile.py", "--city", "--changed"], "city_street_profile.log", "the city's street surface"),  # (the heights, decks)
               # (the built top of rail, the bridge models, the posted clearances; #1059)
-              (["edge_wire.py"], "edge_wire.log", "the contact wire's height over every edge")]
+              (["edge_wire.py"], "edge_wire.log", "the contact wire's height over every edge"),
+              # (the roads, the street surface, the survey once the decks are fit, TSK's layers, the photo's paint; #556)
+              (["carriageway.py"], "city_carriageway.log", "the carriageway's division"),
+              # (the division, the roads, the heads' groups, the track; the junctions as areas with arms; #1188)
+              (["city_lanes.py", "--areas"], "city_lanes.log", "the city's lanes and junction paths")]
 
 
 # What each of the city's steps waits for, by its tool: the steps of its list whose files it reads (#1157). A step
@@ -381,6 +387,7 @@ WAITS_AFTER = {
     "deck_fit": (), "edge_limits": (), "edge_wire": ("deck_fit",),
     "edge_structures": ("deck_fit",), "edge_cross_level": ("deck_fit", "edge_structures"),
     "street_profile": ("deck_fit", "edge_structures", "edge_cross_level"),
+    "carriageway": ("deck_fit", "street_profile"), "city_lanes": ("carriageway",),
 }
 STEP_GB = 2.0   # (a step with no record of its peak: the city's steps hold 0.4 to 6 GB)
 
@@ -524,8 +531,9 @@ def heights(lines):
 
 # The city's step after the heights that takes the machine's memory by itself: its pool counts its workers by the
 # memory free at its start (street_profile.CITY_WORKER_GB: ten workers, 28.8 GB in batch N), so it runs once the lines'
-# ground has given its memory back; the others (a core and under 3 GB each) run beside the ground (#1157).
-ALONE = ("street_profile",)
+# ground has given its memory back; the others (a core and under 3 GB each) run beside the ground (#1157). What reads
+# the street surface follows it there: the carriageway's division (5 min, 2 GB) and the lanes on it (4 min, 4 GB).
+ALONE = ("street_profile", "carriageway", "city_lanes")
 
 
 def city_after(alone=False):
@@ -545,7 +553,7 @@ def city_after(alone=False):
     with open(os.path.join(ROOT, "reports", "rebuild", name), "w", encoding="utf-8") as f:
         f.write(summary(times))
     ran = [t_[0][:-3] for t_ in times if t_[6]]
-    what = "the city's street surface" if alone else "the city's structures, cross level, limits and wire"
+    what = "the city's street surface, division and lanes" if alone else "the city's structures, cross level, limits and wire"
     return f"{what}: done in {(time.time() - t) / 60:.1f} min, {ran_text(ran, len(times))}"
 
 
@@ -624,7 +632,8 @@ TILE_ZEBRAS = ["tile_zebras.py"]     # (the pedestrian crossings' paint per tile
 TILE_TUNNELS = ["tile_tunnels.py"]   # (the tunnels through rock per tile: the vault, the floor, the portals, #1059)
 TILE_DECKS = ["tile_decks.py"]       # (the survey's decks per tile: a bridge's surface over the ground, its slab, #1059)
 TILE_PLATFORMS = ["tile_platforms.py"]  # (the stops' platforms the survey does not draw, as strips per tile, #1058)
-TILE_NETWORK = ["tile_network.py"]   # (the footways, crossings, doors, platforms' accesses and roads' heights per tile, #1189)
+TILE_NETWORK = ["tile_network.py"]   # (the footways, crossings, doors, platforms' accesses, roads' heights and the lanes at
+                                     # crossings and Vienna-type stops per tile, #1189; it reads data/city.lanes.json)
 BRIDGE_WAYS = ["bridge_ways.py"]     # (the ways on bridges on the decks the tiles' models carry them at, #1145)
 # (the tiles' layers in the order they run: each a cached step (#1243), started from the index as the ground left it
 # (tools/tile_file.py ground_only) and reading what the ones before it wrote; bridge_ways reads tile_objects' models)

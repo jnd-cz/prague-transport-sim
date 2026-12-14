@@ -8,9 +8,11 @@ and the roads' heights and cross slope.
                                          # the tiles' network layer (data/tiles/TILE.objects.bin), its part of data/tiles.json
 
 **From** data/city.footways.json and data/city.roads.json (tools/street_graph.py), data/city.heads.json (the walkers'
-heads, tools/street_heads.py), data/city.platforms.json, the ground of the city's tiles (data/tiles/TILE.ground.bin, the
-highest triangle under a point as the page reads it: tools/tile_objects.py CityGround) and OSM's buildings and metro
-entrances from the snapshot's extract (raw/osm, for the doors).
+heads, tools/street_heads.py), data/city.platforms.json, data/city.lanes.json (tools/city_lanes.py, #1188), the
+placement record's stops (data/city.placement.json) on the track graph (data/city.graph.json), the ground of the
+city's tiles (data/tiles/TILE.ground.bin, the highest triangle under a point as the page reads it:
+tools/tile_objects.py CityGround) and OSM's buildings and metro entrances from the snapshot's extract (raw/osm, for
+the doors).
 
 **Only the largest component is walked** (§3: 97.8 % of the walked km): an edge of a smaller piece, or one closed to
 walkers (`walk` 0), is in no tile.
@@ -39,7 +41,7 @@ the mean of its stations' heights), `footways` (the footway build) and `roads` (
   (cm in the city frame; -1 where the crossing has no such place; `kind` and `control` indices into the index's
   `layers.network` `kinds` and `controls`; a `level` crossing's road place is its road node: road edge -1, road mm the
   node; groups indices into `groups`, the walkers' groups by their id (data/city.heads.json); button 1 where a head of
-  those groups has one);
+  those groups has one; then [lane, ...] the lanes it crosses, numbers of data/city.lanes.json, at its road place);
 - `groups` [id, ...] the walkers' groups the tile's crossings name;
 - `doors` [[edge, mm, x, y, ix, iy, metro]]: a building's door where its outline comes nearest the walked graph within
   DOOR_REACH m, the point on the edge (mm along it) and DOOR_IN m inside the building (cm), as tools/network.py
@@ -47,7 +49,16 @@ the mean of its stations' heights), `footways` (the footway build) and `roads` (
   the entrance's;
 - `accesses` [[platform, OSM way, edge, mm, d cm]]: per platform of data/city.platforms.json every walked edge within
   ACCESS_REACH m of its outline, at the edge's point nearest it (d its distance, 0 on or in it); a platform with none
-  that near takes its nearest walked edge (and the measure counts it).
+  that near takes its nearest walked edge (and the measure counts it);
+- `stopLanes` [[stop, lane, cm from, cm to, cm right of the track]]: per Vienna-type stop (the placement record's
+  `vienna`: boarders cross the road from the sidewalk, the decision record's §6.4) in the tile of its stop point, the
+  driving lanes going the tram's way between the track (ON_TRACK m left of its axis: cars on the rails) and the kerb
+  along the stop's platform, each with its span along its edge, the stop's area on it, and its middle's place right
+  of the track's axis there (`stop_lanes`). The maintainer, PR #1260, 2026-12-13: only these wait, a lane against the
+  tram does not; a car on a lane beside the tram (over PASS m right of the axis: Újezd, Dělnická, Vysočanská from
+  the centre) stops behind the tram that enters the stop and enters the area once the tram moves again (after its
+  doors close would do). The rule is the traffic's (#1190).
+The header names the lanes file it read (`lanes`, its `build`): the lanes' numbers are that file's.
 
 The payload, little-endian: every run's points x, y as Int32 mm from `o` (the footway build's own mm: a point two tiles
 share is the same in both), then, Int16, every run's stations' z (cm from
@@ -55,8 +66,7 @@ share is the same in both), then, Int16, every run's stations' z (cm from
 road station z (cm from `o`'s) and the cross slope left and right (‰, the rise away from the line).
 
 The lanes' own heights are a road edge's moved across (a lane is its edge's line moved sideways, §4): z + slope ×
-offset on the lane's side. The lanes a crossing crosses (lane, m) and the stops with no platform's lanes wait for
-data/city.lanes.json (#1188): a crossing names its road edge and mm now.
+offset on the lane's side.
 """
 import argparse
 import json
@@ -242,9 +252,13 @@ def roads(R, ground, T, E0, N0, log=print):
     return out, c
 
 
-def crossings(R, H, T, E0, N0):
+def crossings(R, H, T, E0, N0, lanes=None):
     """{tile: [crossing]} of the roads file's crossings, with their walkers' groups and buttons (data/city.heads.json:
-    a walkers' head names the crossings it leads over, 'r' a road's id and 't' a track's)."""
+    a walkers' head names the crossings it leads over, 'r' a road's id and 't' a track's) and the lanes they cross
+    (data/city.lanes.json `crossings`: [crossing, lane, cm along its edge], the crossing's road place)."""
+    over = defaultdict(list)
+    for c, ln, _ in (lanes or {}).get("crossings", ()):
+        over[c].append(ln)
     groups, button = defaultdict(set), set()
     for h in H["heads"]:
         if h["kind"] != "walk":
@@ -254,7 +268,7 @@ def crossings(R, H, T, E0, N0):
         if h.get("button"):
             button.add(h["group"])
     out, c = defaultdict(list), Counter()
-    for x in R["crossings"]:
+    for ci, x in enumerate(R["crossings"]):
         key = (math.floor((x["xy"][0] / 1000 + E0) / T), math.floor((x["xy"][1] / 1000 + N0) / T))
         road = x.get("road")
         re_, rm = (road[0], road[1]) if isinstance(road, list) else (-1, road if road is not None else -1)
@@ -262,13 +276,122 @@ def crossings(R, H, T, E0, N0):
         g = sorted(groups.get(("t" if x["kind"] == "tram" else "r") + str(x["id"]), ()))
         out[key].append({"id": x["id"], "kind": KINDS.index(x["kind"]), "control": CONTROLS.index(x["control"]),
                          "x": round(x["xy"][0] / 10), "y": round(x["xy"][1] / 10), "foot": x.get("foot", -1),
-                         "road": [re_, rm], "track": list(tr), "groups": g, "button": int(any(q in button for q in g))})
+                         "road": [re_, rm], "track": list(tr), "groups": g, "button": int(any(q in button for q in g)),
+                         "lanes": sorted(over.get(ci, ()))})
         c["crossings"] += 1
+        c["naming the lanes they cross"] += bool(over.get(ci))
         c["of a footway"] += "foot" in x
         c["signalled of a footway"] += "foot" in x and x["control"] == "signals"
         c["signalled of a footway with a walkers' group"] += "foot" in x and x["control"] == "signals" and bool(g)
         c["with a button"] += bool(g) and any(q in button for q in g)
     return out, c
+
+
+STOP_STEP = 2.0         # m between the places along a stop where its lanes are looked for
+ON_TRACK = 1.0          # m left of the track's axis a lane's middle may lie and be on the rails (cars behind the tram)
+SAME_WAY = 0.7          # the cosine over which a lane goes the tram's way
+NO_ENDS = (31.0, 1.0)   # m before its stop point: a stop with no platform's ends, the tram's length (city_placement vienna_of)
+PASS = 2.15             # m right of the track's axis over which a lane's car passes a standing tram: half the tram's
+                        # body (2.5 m) and half a car (city_lanes.CAR_HALF)
+
+
+def stop_lanes(S, G, R, lanes, T, E0, N0):
+    """{tile: [[stop, lane, cm from, cm to, cm right of the track]]}: per Vienna-type stop of the placement record
+    (`vienna`: the kerb's offset right of the track; boarders cross the road from the sidewalk, the record's §6.4) the
+    driving lanes going the tram's way whose middle lies between ON_TRACK m left of the track's axis and the kerb,
+    along the stop between its platform's ends (`p0`, `p1`; where the record has none, NO_ENDS m before its stop point
+    on its edge), each with its span along its edge (the edge's own metres, as the lanes file's) and its middle's
+    place right of the track's axis (the median along the stop): the stop's area, which a car enters only once the
+    tram moves again. In the tile of the stop's point. Counts, and the stops with none."""
+    import shapely
+    import city_lanes as cl
+    L, E, kinds = lanes["lanes"], R["edges"], lanes["kinds"]
+    laid_of = dict(zip(lanes["laid"]["edge"], lanes["laid"]["p"])) if lanes.get("laid") else {}
+    tp = [points(x) for x in G["edges"]["xy"]]
+
+    def metres(e, pt):
+        """A point's place along edge e, in the edge's own metres (a laid edge's line is not as long as OSM's)."""
+        p = np.asarray(P[e])
+        return float(np.interp(shapely.line_locate_point(shapely.LineString(p), pt), arc(p), cl.along(P[e])))
+
+    def on_track(place):
+        e, m = place
+        p = tp[e]
+        s = arc(p)
+        return np.array([np.interp(m, s, p[:, 0]), np.interp(m, s, p[:, 1])])
+    P, held = {}, {}
+
+    def frames(e, n):
+        if e not in held:
+            held[e] = cl.station_frame(P[e], n)
+        return held[e]
+    ids, geo, way = [], [], []
+    for ln in range(len(L["edge"])):
+        if kinds[L["kind"][ln]] not in ("drive", "bus") or not L["dir"][ln]:
+            continue
+        e = L["edge"][ln]
+        if e not in P:   # (an edge laid on its street's line: the lanes file's)
+            P[e] = cl.laid(laid_of[e]) if e in laid_of else cl.points(E["xy"][e])
+        q = cl.lane_span(L, ln, P, frames, L["from"][ln] / 100, L["to"][ln] / 100)
+        if len(q) < 2:
+            continue
+        ids.append(ln)
+        geo.append(shapely.LineString(q))
+        v = (q[-1] - q[0]) * L["dir"][ln]
+        way.append(v / (np.hypot(*v) or 1))
+    tree = shapely.STRtree(np.asarray(geo, dtype=object))
+    out, c, none, passing = defaultdict(list), Counter(), [], []
+    for st in S["stops"]:
+        if st.get("vienna") is None:
+            continue
+        c["Vienna-type stops"] += 1
+        p0, p1 = st.get("p0"), st.get("p1")
+        if not p0 or not p1:
+            e, m = st["point"]
+            d, n_e = st.get("dir") or 1, float(arc(tp[e])[-1])
+            p0, p1 = ([e, min(max(m - d * back, 0.0), n_e)] for back in NO_ENDS)
+            c["with no platform's ends: the tram's length before its point"] += 1
+        a, b = on_track(p0), on_track(p1)
+        d = b - a
+        n = float(np.hypot(*d))
+        if n < 1.0:
+            c["with no length"] += 1
+            continue
+        h = d / n
+        right = np.array([h[1], -h[0]])
+        span, across = {}, defaultdict(list)
+        for u in np.linspace(0.0, n, max(2, int(n / STOP_STEP) + 1)):
+            s = a + h * u
+            cut = shapely.LineString([s - right * ON_TRACK, s + right * float(st["vienna"])])
+            for j in tree.query(cut, predicate="intersects").tolist():
+                if float(way[j] @ h) < SAME_WAY:
+                    continue
+                ln = ids[j]
+                pt = geo[j].intersection(cut)
+                if pt.is_empty:
+                    continue
+                pt = pt if pt.geom_type == "Point" else pt.representative_point()
+                m = metres(L["edge"][ln], pt)
+                lo, hi = span.get(ln, (m, m))
+                span[ln] = (min(lo, m), max(hi, m))
+                across[ln].append(float((np.array([pt.x, pt.y]) - s) @ right))
+        x, y = on_track(st["point"])
+        key = (math.floor((x + E0) / T), math.floor((y + N0) / T))
+        beside = []
+        for ln, (lo, hi) in sorted(span.items()):
+            off = float(np.median(across[ln]))
+            out[key].append([st["id"], ln, round(lo * 100), round(hi * 100), round(off * 100)])
+            beside += [ln] * (off > PASS)
+        c["with a lane between the track and the kerb"] += bool(span)
+        c["lanes"] += len(span)
+        c["with a lane beside the tram (a car held behind the tram entering the stop)"] += bool(beside)
+        c["lanes beside the tram"] += len(beside)
+        if beside:
+            passing.append({"stop": st["id"], "name": st.get("name"), "at": [round(float(x), 1), round(float(y), 1)], "lanes": beside})
+        if not span:
+            none.append({"stop": st["id"], "name": st.get("name"), "at": [round(float(x), 1), round(float(y), 1)]})
+    c["stops with a lane beside the tram"] = passing
+    return out, c, none
 
 
 def walk_lines(F, walked):
@@ -383,7 +506,7 @@ def doors(rings, entrances, F, idx, lines, T, E0, N0):
     return out, c
 
 
-def network_file(name, graph, builds, box, runs, ways, xs, ds, acs):
+def network_file(name, graph, builds, box, runs, ways, xs, ds, acs, sls=()):
     """A tile's layer file (the module's docstring) and its count (runs)."""
     zs = [r["z"] for r in runs] + [w["z"] for w in ways]
     zz = np.concatenate(zs) if zs else np.zeros(0)
@@ -409,8 +532,8 @@ def network_file(name, graph, builds, box, runs, ways, xs, ds, acs):
               "runs": [[r["edge"], r["p0"], len(r["p"]), r["k0"], len(r["z"]), int(bool(r["side"]))] for r in runs],
               "ways": [[w["edge"], w["k0"], len(w["z"])] for w in ways],
               "crossings": [[x["id"], x["kind"], x["control"], x["x"], x["y"], x["foot"], *x["road"], *x["track"],
-                             [gi[g] for g in x["groups"]], x["button"]] for x in xs],
-              "groups": groups, "doors": ds, "accesses": acs,
+                             [gi[g] for g in x["groups"]], x["button"], x.get("lanes", [])] for x in xs],
+              "groups": groups, "doors": ds, "accesses": acs, "stopLanes": list(sls),
               "counts": [len(P), len(Z), len(SD) // 2, len(WZ) // 3]}
     payload = P.tobytes() + Z.tobytes() + np.asarray(SD, "<i2").tobytes() + WZ.tobytes()
     return tile_file.pack(header, payload)
@@ -430,8 +553,10 @@ def read(blob):
     return h, {"points": P, "z": Z, "sides": S, "ways": W}
 
 
-def build(F, R, H, P, ground, T, E0, N0, rings=(), entrances=(), only=None, log=print):
-    """{tile: (runs, ways, crossings, doors, accesses)} and the counts. `only`: the tiles (e, n) kept, None all."""
+def build(F, R, H, P, ground, T, E0, N0, rings=(), entrances=(), only=None, log=print, lanes=None, S=None, G=None):
+    """{tile: (runs, ways, crossings, doors, accesses, stop lanes)} and the counts. `only`: the tiles (e, n) kept, None
+    all; lanes: data/city.lanes.json, S: data/city.placement.json, G: data/city.graph.json (without them the crossings
+    name no lanes and the stops none)."""
     walked, share = largest(F)
     log(f"  the largest component: {int(walked.sum()):,} edges, {share:.1%} of the walked km")
     keep = (lambda k: True) if only is None else (lambda k: k in only)
@@ -449,14 +574,16 @@ def build(F, R, H, P, ground, T, E0, N0, rings=(), entrances=(), only=None, log=
         on = [int(bool((E["car"][e] or E["psv"][e]) and reaches(E["xy"][e]))) for e in range(len(E["a"]))]
         R = dict(R, edges=dict(E, car=on, psv=[0] * len(on)))
     ways, cr = roads(R, ground, T, E0, N0, log)
-    xs, cx = crossings(R, H, T, E0, N0)
+    xs, cx = crossings(R, H, T, E0, N0, lanes)
+    sls, cs, no_lanes = stop_lanes(S, G, R, lanes, T, E0, N0) if (lanes and S and G) else ({}, Counter(), [])
     idx, lines, tree = walk_lines(F, walked_all)
     acs, ca, far = accesses(P, F, idx, lines, tree, T, E0, N0)
     ds, cd = doors(rings, entrances, F, idx, lines, T, E0, N0) if (rings or entrances) else ({}, Counter())
-    keys = {k for d in (runs, ways, xs, ds, acs) for k in d if keep(k)}
-    out = {k: (runs.get(k, []), ways.get(k, []), xs.get(k, []), ds.get(k, []), acs.get(k, [])) for k in keys}
+    keys = {k for d in (runs, ways, xs, ds, acs, sls) for k in d if keep(k)}
+    out = {k: (runs.get(k, []), ways.get(k, []), xs.get(k, []), ds.get(k, []), acs.get(k, []), sls.get(k, [])) for k in keys}
     counts = {"largest component's share of the walked km": round(share, 4), "footways": dict(cf), "roads": dict(cr),
-              "crossings": dict(cx), "accesses": dict(ca), "platforms apart": far, "doors": dict(cd)}
+              "crossings": dict(cx), "accesses": dict(ca), "platforms apart": far, "doors": dict(cd),
+              "stops with no platform": dict(cs), "stops with no platform and no lane found": no_lanes}
     return out, counts
 
 
@@ -470,7 +597,7 @@ def write(out, graph, builds, index, root=ROOT, only=None):
         for t in entries.values():
             t.pop(LAYER, None)
     keep, sizes, outside = set(), [], Counter()
-    for (e, n), (runs, ways, xs, ds, acs) in sorted(out.items()):
+    for (e, n), (runs, ways, xs, ds, acs, sls) in sorted(out.items()):
         name = names.get((e, n))
         if name is None or "ground" not in entries[name]:
             outside["tiles"] += 1
@@ -478,8 +605,9 @@ def write(out, graph, builds, index, root=ROOT, only=None):
             outside["crossings"] += len(xs)
             outside["doors"] += len(ds)
             outside["accesses"] += len(acs)
+            outside["stop lanes"] += len(sls)
             continue
-        blob = network_file(name, graph, builds, tile_box(e, n), runs, ways, xs, ds, acs)
+        blob = network_file(name, graph, builds, tile_box(e, n), runs, ways, xs, ds, acs, sls)
         tile_file.put(name, LAYER, blob, root)
         keep.add(tile_file.name_of(name, LAYER))
         entries[name][LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": len(runs)}
@@ -532,6 +660,13 @@ def main(argv=None):
             sys.exit(f"data/{name} is of graph {d.get('graph')}, the tiles of {graph}: python -P -E tools/rebuild.py")
     if R.get("footways") not in (None, F["build"]):
         sys.exit(f"data/city.roads.json names footways {R.get('footways')}, data/city.footways.json is {F['build']}")
+    if not os.path.exists(os.path.join(ROOT, "data", "city.lanes.json")):
+        sys.exit("no data/city.lanes.json: the city's lanes first (python -P -E tools/city_lanes.py --areas)")
+    lanes, S, G = rd("city.lanes.json"), rd("city.placement.json"), rd("city.graph.json")
+    if lanes.get("roads") != R["build"]:
+        sys.exit(f"data/city.lanes.json is of roads {lanes.get('roads')}, data/city.roads.json is {R['build']}: tools/city_lanes.py first")
+    if S.get("graph") != graph:
+        sys.exit(f"data/city.placement.json is of graph {S.get('graph')}, the tiles of {graph}: python -P -E tools/rebuild.py")
     T, (E0, N0) = index["tile"], index["origin"]
     only = None
     if a.tiles:
@@ -540,8 +675,8 @@ def main(argv=None):
     rings, ents = ([], []) if a.no_doors else osm_doors(log=print)
     print(f"read in {time.time() - t0:.0f} s; {len(rings):,} buildings, {len(ents)} metro entrances")
     ground = tile_objects.CityGround(index)
-    out, counts = build(F, R, H, P, ground, T, E0, N0, rings, ents, only)
-    builds = {"footways": F["build"], "roads": R["build"]}
+    out, counts = build(F, R, H, P, ground, T, E0, N0, rings, ents, only, lanes=lanes, S=S, G=G)
+    builds = {"footways": F["build"], "roads": R["build"], "lanes": lanes.get("build")}
     res = write(out, graph, builds, index, only=only)
     sizes = res["sizes"]
     names = [t["name"] for t in index["tiles"] if LAYER in t and (only is None or (t["e"], t["n"]) in only)]
