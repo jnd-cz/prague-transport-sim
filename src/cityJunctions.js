@@ -21,15 +21,19 @@
 // - **By hand:** a tram standing at its stop line LOCK s with no call registered calls by hand (`stand`).
 // - **Holds:** a tram committed to the junction holds its group (`hold`).
 // - **Cars and walkers:** none drive or walk here yet (#1190 to #1193). Their groups stay in each program as #1096 has
-//   them: a car stage runs its share with nobody in it, and a walkers' group with a button is pressed about every
-//   BUTTON s from the controller's stream, as the line game's.
+//   them: a car stage runs its share with nobody in it, and at a walkers' group with a button a walker comes about every
+//   BUTTON s (the controller's stream, as the line game's presses), presses it and waits for the green (`walks`: each
+//   one's wait, by controller).
 // - **A controller of trams alone** (no group it gives way to: a head the build placed by a crossing or a junction whose
 //   cars and walkers the data has no group for; 141 controllers, 143 heads, and the on-demand one, #1309): src/junction.js would rest it on the
 //   trams' go for good. The line game runs such a signal on its own cycle, the cross street's red between (src/game.js
 //   _initSignals), so here it gets a cross group with no heads (`alone`): a car group that meets each tram group, and the
 //   program runs as at a junction of cars, the trams' stage on their call. The on-demand crossing (the placement's
-//   `demand`: no street or footway there) gets a walkers' group with a button instead: it rests on the trams' go, and
-//   a press about every BUTTON s runs the walkers' stage, as the line game's (src/game.js _runController).
+//   `demand`: no street or footway there) gets a walkers' group with a button instead: it rests on the trams' go, a
+//   walker coming presses the button and waits for the green, and the trams have priority: the walkers' stage comes in a
+//   gap between them only (`yields`, src/junction.js), and a tram's call ends it once it had its minimum (the user,
+//   2026-12-14, #1309: "the walkers can press the button when they want to cross and wait for the green signal.
+//   Controller would usually give priority to the trams"). `walks` keeps their waits and the trams' calls held by it.
 import { Junction, AMBER, PHASE_HOLD } from './junction.js';
 import { PlacementAlong, PASS_NEAR } from './placementAlong.js';
 import { PANTO_FROM_FRONT, T3 } from './tram.js';
@@ -48,7 +52,7 @@ const ALONE_MEET = 5;       // m from a stop line to where the trams and the cro
 export function alone(rec, demand = false) {
   if (rec.conflicts.length || rec.sections?.length || !rec.groups.length || rec.groups.some((g) => g.kind !== 'tram')) return rec;
   const id = `${rec.ctl}~${demand ? 'walk' : 'cross'}`;
-  const g = demand ? { id, kind: 'walk', button: true, heads: [] } : { id, kind: 'car', heads: [] };
+  const g = demand ? { id, kind: 'walk', button: true, yields: true, heads: [] } : { id, kind: 'car', heads: [] };
   return { ...rec, groups: [...rec.groups, g], conflicts: rec.groups.map((t) => [t.id, id, ALONE_MEET, ALONE_MEET]) };
 }
 
@@ -92,6 +96,10 @@ export class CityJunctions {
     this.seen = new Map();       // who (a name) -> its memory
     this.objs = new WeakMap();   // who (an object): the same, forgotten with it
     this.clock = 0;
+    // ctl -> its walkers at its buttons and its trams held by them: { waits: [s each walker waited for the green],
+    // waiting: [the clock each one still waiting came], held: s a tram's call waited through the walkers' stage, holds:
+    // how many calls did } (kept over the controller's remaking)
+    this.walks = new Map();
   }
 
   // the controllers within REACH m of (x, y) made, those past AWAY forgotten
@@ -109,7 +117,10 @@ export class CityJunctions {
     const J = new Junction(alone(rec, this.demand.has(rec.ctl)), this.junction);
     for (let t = rand() * WARM; t > 0; t -= 0.5) J.update(0.5);
     const c = { J, rand, born: ++this.epoch, since: new Map(), buttons: J.groups.filter((g) => g.button).map((g) => g.id),
-      trams: J.groups.filter((g) => g.kind === 'tram').map((g) => g.id) };
+      trams: J.groups.filter((g) => g.kind === 'tram').map((g) => g.id), yields: J.groups.filter((g) => g.yields).map((g) => g.id) };
+    if (c.buttons.length && !this.walks.has(rec.ctl)) this.walks.set(rec.ctl, { waits: [], waiting: [], held: 0, holds: 0, was: false });
+    c.walk = this.walks.get(rec.ctl) ?? null;
+    if (c.walk) c.walk.waiting.length = 0; // (those waiting when it was forgotten are not counted)
     for (const g of c.trams) if (J.aspect(g) === 'stop') c.since.set(g, this.clock - 60);
     this.ctl.set(rec.ctl, c);
     return c;
@@ -120,7 +131,17 @@ export class CityJunctions {
     this.clock += dt;
     for (const c of this.ctl.values()) {
       c.J.update(dt);
-      for (const id of c.buttons) if (c.rand() < dt / BUTTON) c.J.request(id);
+      const W = c.walk;
+      for (const id of c.buttons) {
+        if (c.rand() < dt / BUTTON) { c.J.request(id); W.waiting.push(this.clock); } // (a walker comes and presses)
+        if (W.waiting.length && c.J.aspect(id) === 'green') { for (const t of W.waiting) W.waits.push(this.clock - t); W.waiting.length = 0; }
+      }
+      // (a tram's call waiting through the walkers' stage of those that give way to the trams)
+      if (c.yields.length) {
+        const held = c.yields.some((id) => c.J.aspect(id) !== 'red') && c.trams.some((g) => c.J.called(g) && c.J.aspect(g) === 'stop');
+        if (held) { W.held += dt; if (!W.was) W.holds++; }
+        W.was = held;
+      }
       for (const g of c.trams) {
         if (c.J.aspect(g) !== 'stop') c.since.delete(g);
         else if (!c.since.has(g)) c.since.set(g, this.clock);

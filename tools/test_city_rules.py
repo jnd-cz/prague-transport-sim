@@ -4,7 +4,8 @@
 tiles, data/city.routes.json, data/city.junctions.json and data/tram.gtfs.zip).
 
 - A controller of trams alone: 141 of the city's 142 get a cross group with no heads, the on-demand crossing's a
-  walkers' button; such a program stands the trams at stop until they call, and the on-demand one rests on their go until a press.
+  walkers' button; such a program stands the trams at stop until they call, and the on-demand one rests on their go
+  until a walker presses, the trams first: a walker waits while a tram has called.
 - A run of the pinned feed's first day (test_run_end's pick), with the timetable's trams:
   - begun at its stop, the shift's start said;
   - "at the platform" at its stop, not 50 m before it;
@@ -61,7 +62,16 @@ ALONE = """async () => {
     if (pressed === null && D.aspect('t') === 'stop') pressed = (i + 1) * 0.5;
     else if (pressed !== null && D.aspect('t') === 'go') back = (i + 1) * 0.5;
   }
-  return { crossed, buttons, stop, go, dstop, pressed, back };
+  // (a tram called, then a walker presses: the walkers wait while it has its call, and go once it checked out)
+  const P = new Junction(alone(rec, true));
+  for (let i = 0; i < 60; i++) P.update(0.5);
+  P.request('t'); P.request('x~walk');
+  let tstop = 0;
+  for (let i = 0; i < 120; i++) { P.update(0.5); if (P.aspect('t') === 'stop') tstop += 0.5; }
+  P.leave('t');
+  let walked = null;
+  for (let i = 0; i < 120 && walked === null; i++) { P.update(0.5); if (P.aspect('x~walk') === 'green') walked = (i + 1) * 0.5; }
+  return { crossed, buttons, stop, go, dstop, pressed, back, tstop, walked };
 }"""
 
 # the run as begun: the shift's word, at its platform, the doors off it, a collision, the sand
@@ -148,6 +158,8 @@ def main_test(base):
         check(a["stop"] > 100 and a["go"] is not None and a["go"] <= 20, f"one of trams alone: at stop {a['stop']} s of 120 with nobody calling, at go {a['go']} s after its call")
         check(a["dstop"] == 0 and a["pressed"] is not None and a["back"] is not None,
               f"the on-demand one: at stop {a['dstop']} s of 120 untouched; a press stopped it after {a['pressed']} s, go again {a['back']} s after the press")
+        check(a["tstop"] == 0 and a["walked"] is not None and a["walked"] <= 10,
+              f"the trams first: a walker pressing while a tram has called waits (the tram at stop {a['tstop']} s of 60), green {a['walked']} s after the tram checked out (the user, 2026-12-14)")
 
         pick = page.evaluate(PICK)
         print(json.dumps(pick))
