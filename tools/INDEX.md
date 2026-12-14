@@ -210,7 +210,8 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `tile_tunnels.py` (-P -E): The trams' tunnels for the city's tiles: the tube, the floor and the portal faces (#1059, #31; by rule, #1… · DATA.md › Publishing
 - `tile_zebras.py` (-P -E): The pedestrian crossings' zebra paint cut to the city's 500 m tiles, each bar on the tiles' ground (#1059,… · DATA.md › Publishing
 - `timetable.php` (host): The timetable archive on the web host (#1201): tools/deploy.py uploads this as /timetable.php on… · DEVELOPING.md › Timetable archive
-- `timetable_pack.py` (-P -E): The timetable pack (#1210, docs/decisions/2026-12-10-timetable-pack.md): a GTFS feed as two files of integer columns,
+- `timetable_pack.php` (host): The timetable pack on the host (#1210, docs/decisions/2026-12-10-timetable-pack.md): a GTFS… · DEVELOPING.md › Timetable archive
+- `timetable_pack.py` (-P -E): The timetable pack (#1210, docs/decisions/2026-12-10-timetable-pack.md): a GTFS feed as two… · DEVELOPING.md › Timetable archive
 - `tools_index.py` (-P -E, browser): The tools' index (#913): tools/INDEX.md, one line per tool, and DEVELOPING.md's contents, both gener… · AGENTS.md › AGENTS
 - `track_beds.py` (-P -E): Every drawn track's bed width, each side, by its style and the survey (#547). · DEVELOPING.md › The city's steps
 - `track_bridges.py` (-P -E): Track on a Mosty 3D bridge: the structures OSM does not tag, for the track-height structure mask (#192).

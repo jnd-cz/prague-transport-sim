@@ -15,6 +15,8 @@
 //   <name>.order.json       the feed's release day as rule 1 cuts it (src/gtfsRuns.js pieces): lists of trip ids.
 //                           PID lays out run by run only the day type a feed is released on (#985): another day
 //                           borrows its run order from the order holding the most of its trips (#1201).
+//   network-<crc>.ttp, timetable-<first>-<days>-<crc>.ttp   the timetable pack (#1210, tools/timetable_pack.php): the
+//                           month's timetable of every mode with the trams' runs, merged each night; index.json's `pack`
 // Kept: the newest cut; the fewest further cuts that give every day of the last KEEP_DAYS days and later its own
 // timetable (the newest version's signature of that day); the orders of the last KEEP_DAYS days, of every kept cut,
 // and the newest one released on each day of the week. Only PHP's zlib and hash are used (no zip extension).
@@ -421,7 +423,7 @@ function prune($dir, $versions, $today) {
   return $out;
 }
 
-function add_and_prune($dir, $zip, $today, $meta, $source = null) {
+function add_and_prune($dir, $zip, $today, $meta, $source = null, $data = null) {
   if (!is_dir($dir) && !mkdir($dir, 0755, true)) fail("cannot make $dir");
   $lock = fopen("$dir/.lock", 'c');
   if (!$lock || !flock($lock, LOCK_EX)) fail('lock');
@@ -433,6 +435,9 @@ function add_and_prune($dir, $zip, $today, $meta, $source = null) {
   if ($old) $v['added'] = $old['added'];
   $versions[] = $v;
   $index['versions'] = prune($dir, $versions, $today);
+  // the timetable pack (#1210): the feed's days with the trams' runs, merged into the month's timetable
+  require_once __DIR__ . '/timetable_pack.php';
+  $index['pack'] = ttp_nightly($dir, $zip, $index['pack'] ?? null, $today, $data);
   if ($source !== null) $index['source'] = $source;
   $index['updated'] = date('c');
   write_json("$dir/index.json", $index);
@@ -475,7 +480,7 @@ function download($dir, $url, $source) {
 
 function main($argv) {
   $args = [];
-  $opts = ['dir' => __DIR__ . '/timetables', 'url' => URL_DEFAULT, 'today' => date('Y-m-d')];
+  $opts = ['dir' => __DIR__ . '/timetables', 'url' => URL_DEFAULT, 'today' => date('Y-m-d'), 'data' => __DIR__ . '/data'];
   for ($i = 1; $i < count($argv); $i++) {
     if (strncmp($argv[$i], '--', 2) === 0) $opts[substr($argv[$i], 2)] = $argv[++$i] ?? fail("{$argv[$i]} needs a value");
     else $args[] = $argv[$i];
@@ -486,7 +491,7 @@ function main($argv) {
     zip_write($cut['files'], $args[2]);
     echo cut_name($cut), "\n";
   } elseif ($cmd === 'add' && count($args) === 2) {
-    add_and_prune($opts['dir'], $args[1], $opts['today'], []);
+    add_and_prune($opts['dir'], $args[1], $opts['today'], [], null, $opts['data']);
   } elseif ($cmd === 'update' && count($args) === 1) {
     $index = read_index($opts['dir']);
     $got = download($opts['dir'], $opts['url'], $index['source'] ?? []);
@@ -498,12 +503,13 @@ function main($argv) {
       echo "unchanged (the same zip)\n";
       return;
     }
-    add_and_prune($opts['dir'], $zip, $opts['today'], ['released' => $src['lastModified']], $src);
+    add_and_prune($opts['dir'], $zip, $opts['today'], ['released' => $src['lastModified']], $src, $opts['data']);
     @unlink($zip);
   } else {
-    fwrite(STDERR, "usage: php timetable.php update|add FEED.zip|cut FEED.zip OUT.zip [--dir DIR] [--url URL] [--today YYYY-MM-DD]\n");
+    fwrite(STDERR, "usage: php timetable.php update|add FEED.zip|cut FEED.zip OUT.zip [--dir DIR] [--url URL] [--today YYYY-MM-DD] [--data DIR]\n");
     exit(2);
   }
 }
 
-main($argv);
+// (run as a script; tools/timetable_pack.php loads this file for its zip and CSV reading and runs nothing)
+if (isset($argv[0]) && realpath($argv[0]) === realpath(__FILE__)) main($argv);

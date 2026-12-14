@@ -323,7 +323,7 @@ class DeployTest(unittest.TestCase):
         for p in ("review.php", "reviews.html", "reviews/.htaccess", "reports/review/track-heights.json", "reports/review/index.json"):
             self.assertNotIn(p, on)
         for p in ("index.html", "feedback.php", "feedback/.htaccess", "submit.php", "submissions/.htaccess", "robots.txt", "version.json",
-                  "timetable.php", "timetables/.htaccess"):
+                  "timetable.php", "timetable_pack.php", "timetables/.htaccess"):
             self.assertIn(p, on)
         self.assertIn("X-Robots-Tag", open(os.path.join(self.server, ".htaccess")).read())
         # (#1027: framed only by the site's own pages, on the alpha and the test site; a meta tag cannot say it)

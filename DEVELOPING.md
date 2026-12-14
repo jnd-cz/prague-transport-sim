@@ -579,7 +579,12 @@ keeps the trams' part of each night's feed on the host, in `timetables/` beside 
 - `<start>-<end>-<crc>.zip`: the cut, the text `tools/tram_feed.py` and the page (`src/tramFeed.js`) make, and the
   name the page gives it, so a cut from the host and the same feed loaded by the player are one timetable;
 - `<name>.order.json`: rule 1's pieces of its release day (trip ids), from which another day borrows its run order;
-- `index.json`: each version kept, its days and each day's signature (its trips and their stop times).
+- `index.json`: each version kept, its days and each day's signature (its trips and their stop times);
+- `network-<crc>.ttp`, `timetable-<first>-<days>-<crc>.ttp` (named by `index.json`'s `pack`): the timetable pack
+  (#1210, [its format](docs/decisions/2026-12-10-timetable-pack.md)). Every mode's month, the last 31 days and the
+  feed's days ahead, with the trams' runs. `tools/timetable_pack.php` builds it after the cut and merges the night's
+  feed into the last night's; `tools/timetable_pack.py` is the reference it is held to. About 2.5 MB, 41 s, and PHP's
+  `memory_limit` at least 512M (it asks for 768M).
 
 Kept: the newest cut, the fewest others that give each day of the last 31 days and later its own timetable (a
 diversion, a timetable change or a holiday variant keeps its cut; a quiet fortnight keeps one), the orders of the

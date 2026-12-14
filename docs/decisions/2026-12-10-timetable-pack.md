@@ -177,17 +177,36 @@ and the shapes' own `shape_dist_traveled`. They come in as sections when the gam
 - **Round trip:** every day's trips and stop times come back exactly, and so does the network; the trams' runs come back as `tools/vehicle_runs.py` gives them (`tools/test_timetable_pack.py`).
 - **Python's times, as a scale only:** reading the 52 MB feed takes 55 s, packing 11 s, decoding 5.6 s. The page's decode was measured at about 0.26 s for 14 days (above).
 
-## Building it (the host, `tools/timetable.php`)
+## Building it (the host, `tools/timetable_pack.php`)
 
-Each night, after the download (#1201):
-1. **Stream the feed:** `stop_times.txt` and `shapes.txt` are grouped by trip and by shape (86,664 runs for 86,664 trips; 8,466 for 8,466 shapes), so the packer holds one trip and one shape at a time.
-2. **Network:** stops, routes and shapes into the network's tables. Shapes are cut into segments at their trips' stops; a segment met again is shared.
-3. **Trips:** each trip's stops and times become a sequence and a profile, looked up by their keys and added when new.
-4. **Run chains:** rules 1–4 of `tools/vehicle_runs.py`, with the run order borrowed from the saved release orders (#1201). Trams and every mode filed by vehicle; rail by its `block_id`.
-5. **Merging into the month:** read the last timetable file. Days before the feed's first keep what they had: each such day's own timetable, from the feed released on it. Days from the feed's first on take the new feed's trips and runs. A trip that is the same in both, by id, sequence, profile and start, keeps one row with its masks joined. Days older than the archive's window drop out.
-6. **Write:** the two files, their names from their crc. The network keeps its name when its contents did not change. Update `index.json`, then remove a file nothing names.
+Each night, after the download and the cut (#1201), `tools/timetable.php` runs the packer (`ttp_nightly`):
+1. **Stream the feed:** `stop_times.txt` and `shapes.txt` are grouped by trip and by shape (86,664 runs for 86,664
+   trips; 8,466 for 8,466 shapes). The packer keeps a trip's stop times as one packed string until its trips are read,
+   and cuts a shape into segments as its rows end.
+2. **Network:** stops, routes and shapes into the network's tables. Shapes are cut into segments at their trips'
+   stops; a segment met again is shared.
+3. **Trips:** each trip's stops and times become a sequence and a profile, kept by their contents (md5) and added
+   when new; a trip is a short list of numbers. The model holds every text once.
+4. **Run chains:** the trams' rules 1–4 as `src/gtfsRuns.js` runs them (the page's tangent plane for distances; the
+   reference runs `tools/vehicle_runs.py`, and `tools/test_gtfs_runs_js.py` holds the two alike), with the run order
+   borrowed from the archive's order files (#1201). The depots come from the site's `data/truth.json` and
+   `data/city.depots.json`; without them, no runs. Other modes: later.
+5. **Merging into the month:** the last night's timetable is read back. Its days from the window's start (today less 31
+   days) to the day before the new feed's first keep what they had: each such day's own timetable, from the feed
+   released on it. The new feed's days take its trips and runs.
+   - **Order:** the new feed's trips and chainings come first, then the old days', added into the same model.
+   - **Same trip:** a trip alike in both (every field, its stops and times) keeps one row with its days joined.
+   - **Shapes:** PID numbers a line's shapes anew in each feed (trip `9_30682_261012`: `L9V2` on 12-06, `L9V1` on 12-09), so an old shape takes the new feed's id of the same geometry. An id the new feed gives another geometry becomes `<id>~<crc32 of its geometry>`. Without this, 36,538 trips of the two feeds did not join and the timetable grew by 46 %.
+6. **Write:** the two files, named by their contents' crc; `index.json`'s `pack` names them, and the previous files
+   go. The network keeps its name while its contents stay.
 
-Expected cost: the parse is today's 16 s and 112 MB (the feed of 12-09); estimated 30–60 s in all. The packer's PR measures it.
+**Measured** (the build machine, PHP 8.4, every mode, feed of 12-09 merged into the night of 12-06's, with runs):
+- 41 s;
+- PHP's own memory at most 260 MB (the process ~440 MB), so the packer asks for `memory_limit` 768M;
+- the merged 17 days: network 1.62 MB, timetable 0.83 MB.
+
+The PHP writer gives the reference's bytes on the synthetic feeds, on their merge, and on two days of the pinned feed
+with the trams' runs (`tools/test_timetable_php.py`).
 
 ## Reading it
 

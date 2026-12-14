@@ -535,7 +535,7 @@ def _json(v):
 
 def _trip_id(tid):
     p = tid.split("_")
-    if len(p) == 3 and all(x.isdigit() and (x == "0" or not x.startswith("0")) for x in p):
+    if len(p) == 3 and all(x.isdigit() and (x == "0" or not x.startswith("0")) and len(x) <= 18 for x in p):
         return 1, int(p[0]), int(p[1]), int(p[2]), ""
     return 0, 0, 0, 0, tid
 
@@ -764,10 +764,32 @@ def decode_timetable(data, net):
 
 
 # ------------------------------------------------------------------ merging a night's feed into the month
+def shape_rename(old_net, net):
+    """{old shape id: its id in the merged network}: the new feed's id of the same geometry (the first in id order);
+    an id the new feed gives another geometry becomes `<id>~<crc32 of its geometry>`; else it stays."""
+    by_geo = {}
+    for sid in sorted(net["shapes"]):
+        by_geo.setdefault(tuple(net["shapes"][sid]), sid)
+    out = {}
+    for sid, segs in old_net["shapes"].items():
+        g = tuple(segs)
+        if g in by_geo:
+            if by_geo[g] != sid:
+                out[sid] = by_geo[g]
+        elif sid in net["shapes"]:
+            text = ";".join(",".join(f"{a},{o}" for a, o in seg) for seg in segs)
+            out[sid] = f"{sid.split('~')[0]}~{zlib.crc32(text.encode('ascii')):08x}"
+    return out
+
+
 def merge(old_net, old_tm, net, tm, today):
     """The month: the old timetable's days from the window's start (today less KEEP_DAYS) to the day before the new
     feed's first, then the new feed's days. A trip alike in both keeps one row with its days joined. The network: the
     new feed's, with what only the kept old trips use."""
+    # (PID numbers a line's shapes anew in each feed: an old shape is the new feed's of the same geometry)
+    rename = shape_rename(old_net, net)
+    old_net = {**old_net, "shapes": {rename.get(k, k): v for k, v in old_net["shapes"].items()}}
+    old_tm = {**old_tm, "trips": [{**t, "shape": rename.get(t["shape"], t["shape"])} for t in old_tm["trips"]]}
     start = min(max(today - dt.timedelta(days=KEEP_DAYS), old_tm["first"]), tm["first"])
     end = tm["first"] + dt.timedelta(days=tm["days"] - 1)
     n = (end - start).days + 1
@@ -785,7 +807,8 @@ def merge(old_net, old_tm, net, tm, today):
 
     def key(t):
         return json.dumps({k: v for k, v in t.items() if k != "days"}, sort_keys=True)
-    for src, first, upto in ((old_tm, old_tm["first"], tm["first"]), (tm, tm["first"], None)):
+    # (the new feed's trips and chainings first, then the old days': the host's writer adds the old into the new model)
+    for src, first, upto in ((tm, tm["first"], None), (old_tm, old_tm["first"], tm["first"])):
         for t in src["trips"]:
             m = shift(t["days"], first, upto)
             if m:
@@ -795,7 +818,7 @@ def merge(old_net, old_tm, net, tm, today):
                 else:
                     rows[k] = {**t, "days": m}
     chains = []
-    for src, first, upto in ((old_tm, old_tm["first"], tm["first"]), (tm, tm["first"], None)):
+    for src, first, upto in ((tm, tm["first"], None), (old_tm, old_tm["first"], tm["first"])):
         for c in src["runs"]:
             m = shift(c["days"], first, upto)
             if m:
