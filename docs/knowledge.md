@@ -3774,6 +3774,28 @@ Review these when realism matters; most move into the build in M2.
   Lehovec's and Sídliště Barrandov's turns) with 46 of 46 needed stops served, none early, 4-36 s after the
   timetable, 0 points lost. A contact in the wire counts the switch button's and the heating's current as the line
   game does: the autopilot passes a turn's contact on the button, which the ride did not count before.
+- **Walkers on the tiles' footways** (`src/footways.js`, `src/traffic.js` `_ringWalk`, `_groupRed`, #1192; the record of
+  #1140 §3): a walk is one run of the tiles' `network` layer, joined to the runs ending on the same point (the footway
+  build's mm) and, along one edge cut by a tile's edge, to its run in the neighbour tile at the point they share. On
+  line 9's first stop (Sídliště Řepy, 2026-12-14 data) the 21 tiles held 5,150 walks with 19,413 links; the walkers'
+  bench (`tools/bench/walkers.js`, 180 s at High) walked 344 m per U-turn against 340 on the line's walks, none left.
+  - *How many* (`_density`): the lane-km and footway km within 420 m, each index entry its 20 m or what is left of its
+    way (counted as one entry each, the footway km at Řepy read 38.6 km against the record's 27.4 at p90). Řepy: 5.5
+    lane-km and 27.1 km of footway, so 55 cars and 800 walkers at High; Újezd on line 22: 6.8 and 26.1.
+  - *A crossing's place is the footway node's within 6 mm*: the layer writes it in cm, the runs' points in mm; matched
+    exactly, 16 of 384 crossings found their walks, within 6 mm all of them (1,308 walks: the crossing's halves and the
+    street's own edges through the node).
+  - *A signalled crossing's kerb by its place* (`kerb`: half the lanes it crosses at 3.2 m each, at least two, and
+    0.8 m): the walkers wait at the kerb where their step ahead first comes within it. By the lanes, as on the line's
+    walks, no walker waited for a light from Újezd to Národní divadlo in 240 s: the city's lanes end at a junction's
+    mouth, where most signalled crossings lie, so no step came within 1.6 m of a lane's middle there. With it 6 walkers
+    stood for their red and 12 pressed a button in those 240 s.
+  - *Where the layer has no word yet*: a run's first point's metres along its edge (its stations' places) are its first
+    station's and half a station, so a sidewalk's offset can be read up to 1.5 m off along the street; a run with no
+    station's height is walked unseen (`under`: a bridge or a tunnel, the layer does not say which); a platform's walk
+    is one whose access lies at 0 cm. A sidewalk on a street's line (`on` 1, 3) with no survey sides was walked on the
+    street's line while the layer wrote no `on` (248 km of the 6,319 km walked); the layer gives it `on` and a stand-in
+    place since #1303 (see *A street's sidewalk the survey gives no place*), which a walk reads where it has them.
 - **Signals**: from OSM `traffic_signals` clusters near the route; never past the crossing they were
   made for (except along platforms, where the platform-head rules decide); two at one stop line are one.
   GO held for a tram in its dilemma zone (15 + v²/1.6 m). Distant signals where R < 110 m within 140 m.
