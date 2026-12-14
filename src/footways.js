@@ -31,6 +31,7 @@ const EVERY = 20;         // m between a walk's entries in the index
 const SIDE_IN = 0.3;      // m: a walker on a sidewalk keeps within this of the sidewalk's line, by its `side`
 const NODE = 0.006;       // m: a crossing's place (cm) is its footway node's (mm) within this
 const KERB_LANE = 3.2, KERB_EDGE = 0.8; // m: a lane's width, and the room from the outer lane's edge to the kerb
+const TRK_NEAR = 1.5;     // m: a walk whose line passes this near a crossing over the tracks is on it
 
 const key = (x, y) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
 const order = (a, b) => a.edge - b.edge || a.p0 - b.p0;
@@ -48,6 +49,7 @@ export class Footways {
     this.doorIdx = new Map(); // "i,j" (50 m) -> doors
     this.groups = new Map();  // a walkers' group id -> [crossing] (the traffic binds them to their controllers)
     this.crossAt = new Map(); // a crossing's place "x,y" (cm) -> the crossings held there
+    this.trkAt = new Map();   // "i,j" (CELL) -> the crossings over the tracks held there (a walk over one mid-way: _crossOf)
     this.version = 0;         // (one more at every tile set: the traffic's counts read it)
     this.counts = { tiles: 0, walks: 0, links: 0, doors: 0, crossings: 0, crossWalks: 0, plat: 0, under: 0, sides: 0 };
   }
@@ -105,8 +107,10 @@ export class Footways {
       const k = `${x},${y}`;
       if (!this.crossAt.has(k)) this.crossAt.set(k, []);
       this.crossAt.get(k).push(rec);
-      // (its place in cm, the walks' ends in mm: the ends within NODE of it, a tile's or its neighbour's)
-      for (const [w] of this._endsNear(rec.x, rec.y)) { this._crossOf(w); this.counts.crossWalks++; }
+      if (rec.trk) { const c = cellOf(rec.x, rec.y); if (!this.trkAt.has(c)) this.trkAt.set(c, []); this.trkAt.get(c).push(rec); }
+      // (its place in cm, the walks' ends in mm: the ends within NODE of it, a tile's or its neighbour's; over the tracks,
+      // the walks passing it too)
+      for (const w of this._walksAt(rec)) { this._crossOf(w); this.counts.crossWalks++; }
       for (const g of rec.groups) { if (!this.groups.has(g)) this.groups.set(g, []); this.groups.get(g).push(rec); }
       crossings.push(rec);
     }
@@ -126,15 +130,33 @@ export class Footways {
   // the walks of a cell's index ([walk, s]), for the traffic's spawning and counts
   cellAt(i, j) { return this.index.get(`${i},${j}`); }
 
-  // A walk's crossing: of those held at either of its ends (within NODE), one over the tracks first, then the lowest id,
-  // whichever tile brought it first (null: none)
+  // the walks a crossing is on: those ending at its place, and over the tracks those passing within TRK_NEAR of it
+  _walksAt(rec) {
+    const out = new Set(this._endsNear(rec.x, rec.y).map(([w]) => w));
+    if (rec.trk) {
+      const i0 = Math.floor(rec.x / CELL), j0 = Math.floor(rec.y / CELL);
+      for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {
+        for (const [w] of this.index.get(`${i},${j}`) || []) if (!out.has(w) && distTo(w.path, rec.x, rec.y) <= TRK_NEAR) out.add(w);
+      }
+    }
+    return out;
+  }
+
+  // A walk's crossing: of those held at either of its ends (within NODE), and of those over the tracks its line passes
+  // within TRK_NEAR of (a level crossing's place is its road's node, which a walk along the road passes mid-way: line 9
+  // at (524, -384), its walkers turned back before the rails both ways and left, 1-3 a run), one over the tracks first,
+  // then the lowest id, whichever tile brought it first (null: none)
   _crossOf(w) {
     let best = null;
+    const take = (rec) => { if (!best || (rec.trk && !best.trk) || (rec.trk === best.trk && rec.id < best.id)) best = rec; };
+    const cells = new Set(w.path.p.map(([x, y]) => cellOf(x, y)));
+    for (let s = 0; s < w.path.length; s += EVERY) { const q = w.path.at(s); cells.add(cellOf(q.x, q.y)); }
+    for (const c of cells) for (const rec of this.trkAt.get(c) || []) if (distTo(w.path, rec.x, rec.y) <= TRK_NEAR) take(rec);
     for (const p of [w.path.p[0], w.path.p[w.path.p.length - 1]]) {
       const X = Math.round(p[0] * 100), Y = Math.round(p[1] * 100);
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const rec of this.crossAt.get(`${X + i},${Y + j}`) || []) {
         if (Math.abs(rec.x - p[0]) > NODE || Math.abs(rec.y - p[1]) > NODE) continue;
-        if (!best || (rec.trk && !best.trk) || (rec.trk === best.trk && rec.id < best.id)) best = rec;
+        take(rec);
       }
     }
     w.cross = best;
@@ -220,7 +242,11 @@ export class Footways {
       }
       const k = `${Math.round(X.x * 100)},${Math.round(X.y * 100)}`, list = (this.crossAt.get(k) || []).filter((o) => o !== X);
       if (list.length) this.crossAt.set(k, list); else this.crossAt.delete(k);
-      for (const [w] of this._endsNear(X.x, X.y)) if (w.cross === X) this._crossOf(w); // (a neighbour's walk keeps another, if any)
+      if (X.trk) {
+        const c = cellOf(X.x, X.y), l2 = (this.trkAt.get(c) || []).filter((o) => o !== X);
+        if (l2.length) this.trkAt.set(c, l2); else this.trkAt.delete(c);
+      }
+      for (const w of this._walksAt(X)) if (w.cross === X) this._crossOf(w); // (a neighbour's walk keeps another, if any)
     }
   }
 
@@ -290,6 +316,20 @@ function insert(list, item, cmp) {
   let i = list.length;
   while (i > 0 && cmp(list[i - 1], item) > 0) i--;
   list.splice(i, 0, item);
+}
+
+const cellOf = (x, y) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
+
+// the distance from (x, y) to the polyline `path`
+function distTo(path, x, y) {
+  const P = path.p;
+  let best = Infinity;
+  for (let i = 0; i < P.length - 1; i++) {
+    const ax = P[i][0], ay = P[i][1], dx = P[i + 1][0] - ax, dy = P[i + 1][1] - ay, l2 = dx * dx + dy * dy || 1e-9;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+    best = Math.min(best, (ax + dx * t - x) ** 2 + (ay + dy * t - y) ** 2);
+  }
+  return Math.sqrt(best);
 }
 
 // the s of path's point nearest (x, y)

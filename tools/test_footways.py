@@ -63,6 +63,14 @@ CASES = """async () => {
   r.sameCells = JSON.stringify(cells(G)) === JSON.stringify(r.cells);
   const allG = [...G.byTile.values()].flatMap((T) => T.walks);
   r.sameCross = JSON.stringify(allG.filter((w) => w.cross).map((w) => `${key(w)}:${w.cross.id}`).sort()) === JSON.stringify(r.cross.map((x) => x.split(':').slice(0, 2).join(':')));
+  // a level crossing at its road's node (0, -10), which edge 3's walk passes mid-way; a tram one at (10, -20), edges 4 and 5's ends
+  const H = new Footways({ step: 3 });
+  H.set('A', A());
+  H.set('C', layer([], { crossings: [[90, 2, 3, 0, -1000, -1, -1, 5, 7, 500, [], 0, []], [91, 1, 3, 1000, -2000, -1, -1, -1, 7, 900, [], 0, []]] }));
+  const allH = [...H.byTile.values()].flatMap((T) => T.walks);
+  r.midway = allH.filter((w) => w.cross).map((w) => `${key(w)}:${w.cross.id}:${w.cross.kind}`).sort();
+  H.set('C', null);
+  r.midwayDropped = allH.filter((w) => w.cross).map(key);
   // B dropped: its walks gone, the links to them, its index entries; A's crossing stays on A's walks only
   const b1 = find('1@3');
   F.set('B', null);
@@ -124,6 +132,12 @@ class Footways(unittest.TestCase):
         """The crossing at (60, 0) is on the walks ending there, though B brought them: its group, its button, its kerb
         (three lanes at 3.2 m, halved, and 0.8 m)."""
         self.assertEqual(self.r["cross"], ["1@3:77:walk@r77:true:5.6", "2@0:77:walk@r77:true:5.6"])
+
+    def test_a_track_crossing_mid_way(self):
+        """A crossing over the tracks whose place a walk passes mid-way (a level crossing's road node) is on that walk;
+        one ending at a walk's end too (edge 4 starts at (0, -20), 91 at (10, -20) is its end); dropped with its tile."""
+        self.assertEqual(self.r["midway"], ["3@0:90:level", "4@0:91:tram", "5@0:91:tram"])
+        self.assertEqual(self.r["midwayDropped"], [])
 
     def test_door_platform_unseen(self):
         self.assertEqual(self.r["door"], [[10, 5, -10]])
