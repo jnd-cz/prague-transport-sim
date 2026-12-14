@@ -20,6 +20,9 @@ SCENE = r"""async () => {
   const arc = (r, a0, a1, n = 60) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; return [r * Math.cos(a), r * Math.sin(a)]; });
   // east along y = -20, round a 20 m curve about (0, 0), west along y = 20
   const curve = new Route([[-40, -20], [-20, -20], ...arc(20, -90, 90).slice(0, -1), [0, 20], [-20, 20], [-40, 20]]);
+  // a street a route takes out and back: east at y 0, round, west at y 3.5
+  const round = Array.from({ length: 9 }, (_, i) => [200 + 1.75 * Math.sin(Math.PI * (i + 1) / 10), 1.75 - 1.75 * Math.cos(Math.PI * (i + 1) / 10)]);
+  const twice = new Route([...Array.from({ length: 201 }, (_, i) => [i, 0]), ...round, ...Array.from({ length: 201 }, (_, i) => [200 - i, 3.5])]);
   const way = (pts) => [{ path: new Route(pts), off: 0, conn: false, hf: null }];
   const ways = {
     across: [straight, way([[50, -20], [50, 20]])],
@@ -29,11 +32,13 @@ SCENE = r"""async () => {
     ontoRails: [straight, way([[160, 8], [170, 0.3], [199, 0.3]])],
     cornerNear: [straight, way([[100, 12], [120, 2.65], [140, 12]])],
     curveOutside: [curve, way([...arc(27, -80, -62, 6), ...arc(22.4, -60, 60), ...arc(27, 62, 80, 6)])],
+    // on the outbound rails 1.0 m left of their centre, 2.5 m from the return track's, then off them to the right at 28°
+    besideOtherPass: [twice, way([[100, -8], [110, 1], [150, 1], [156, -2.2], [175, -12.3]])],
   };
   const out = {};
   for (const [name, [track, seq]] of Object.entries(ways)) {
     const ws = wayStretches(seq, [track]);
-    out[name] = ws.map((w) => { const r = w.kind ? null : reach(seq, w); return { kind: w.kind || (r.least < 0 ? 'reach' : 'clear'), least: r && Math.round(r.least * 100) / 100, minD: Math.round(w.minD * 100) / 100 }; });
+    out[name] = ws.map((w) => { const r = w.kind ? null : reach(seq, w); return { kind: w.kind || (r.least < 0 ? 'reach' : 'clear'), least: r && Math.round(r.least * 100) / 100, minD: Math.round(w.minD * 100) / 100, alt: !!w.alt, sx: Math.round(w.sxIn) }; });
   }
   return out;
 }"""
@@ -70,6 +75,25 @@ LOOP = r"""async () => {
     twice: read(traffic(twice, null), [[60, 15], [60, -15]]),
     // onto the eastward rails with the trams, 40 m on them, then left across the westward track of the same route
     twiceRails: read(traffic(twice, null), [[100, -8], [110, 0.3], [150, 0.3], [160, 8]]),
+    // on the eastward rails 1.0 m left of their centre, 2.5 m from the westward track's, then off them to the right at 28°:
+    // its rear corner swings into a body passing on the westward track, which is never the nearest part (#1292)
+    twiceBeside: read(traffic(twice, null), [[100, -8], [110, 1], [150, 1], [156, -2.2], [175, -12.3]]),
+    // the parts of the route near a point midway between its tracks, and beside one only
+    parts: [twice.passes(60, 1.75, 3.6), twice.passes(60, -2, 3.6)].map((ps) => ps.map((m) => [r(m.s), r(m.d)])),
+    // a car spawned s m along a lane, our tram's front at tram (#1292, _spawnXing)
+    spawn: Object.fromEntries([
+      // on our rails towards our trams, our tram on them 30 m off, or past
+      ['againstTramOn', [[100, 8], [90, 0.3], [10, 0.3]], 30, 40], ['againstTramPast', [[100, 8], [90, 0.3], [10, 0.3]], 30, 200],
+      // on them with our trams, the tram behind it
+      ['alongOn', [[100, 8], [110, 0.3], [199, 0.3]], 40, 100],
+      // 15 m of its front before a crossing of our track, our tram 50 m before it; 35 m before it
+      ['crossNear', [[50, -20], [50, 20]], 0, 0], ['crossFar', [[50, -40], [50, 20]], 0, 0],
+      // 15 m before it, our tram past it
+      ['crossPast', [[50, -20], [50, 20]], 0, 120],
+    ].map(([name, pts, s, at]) => {
+      const T = Object.assign(traffic(ours, null), { game: { tram: { s: at, length: 14, v: 10 } }, ahead: [], oncoming: [], nextLanes: () => [], connector: () => null });
+      return [name, T._spawnXing({ path: new Route(pts) }, s)];
+    })),
   };
 }"""
 
@@ -108,6 +132,10 @@ class GiveWay(unittest.TestCase):
         # (the same 2.4 m outside a 20 m curve: the body's ends swing out about 0.9 m over it)
         self.assertEqual(kinds['curveOutside'], ['reach'])
         self.assertLess(r['curveOutside'][0]['least'], -0.4)
+        # (on the outbound rails beside the return pass, then turned off them at 28°: the rear corner into a body on the
+        # return pass, a stretch of its own by that part of the route, which is never the nearest; line 9 s 1173, #1292)
+        self.assertEqual([(w['kind'], w['alt']) for w in r['besideOtherPass']], [('rails', False), ('reach', True)])
+        self.assertGreater(r['besideOtherPass'][1]['sx'], 245)
 
     def test_the_loop_places_by_the_way_along(self):
         faulthandler.dump_traceback_later(300, exit=True)
@@ -180,6 +208,24 @@ class GiveWay(unittest.TestCase):
         self.assertEqual(first[2:], [True, False])
         self.assertGreater(other[0], 240)
         self.assertEqual(other[2:], [False, True])
+        # (on one pass's rails beside the other pass, never the nearer: a place of its own by that part, the body's reach,
+        # its stretch of track by the westward pass beside x 110-156, s 205.5 + 200 - x; line 9 s 1173, seed 5, #1292)
+        rails = [w for w in r['twiceBeside'] if w['kind'] == 'rails']
+        other = [w for w in r['twiceBeside'] if w['kind'] != 'rails']
+        self.assertEqual(len(rails), 1)
+        self.assertEqual([(w['rt'], w['kind']) for w in other], [('ours', 'reach')])
+        self.assertGreater(other[0]['lo'], 245)
+        self.assertLess(other[0]['hi'], 300)
+        # (both parts midway between the tracks, 1.75 m off each; one beside the eastward track only)
+        both, one = r['parts']
+        self.assertEqual(sorted(round(s) for s, d in both), [60, 346])
+        self.assertTrue(all(abs(d - 1.75) <= 0.1 for s, d in both))
+        self.assertEqual(one, [[60, 2]])
+        # (no car spawned where it could not give way to a tram there or coming: on our rails towards our tram, or 15 m
+        # before a crossing with the tram 50 m before it; spawned with the tram past, on the rails with the trams, or far
+        # enough before the crossing to stop)
+        self.assertEqual(r['spawn'], {'againstTramOn': True, 'againstTramPast': False, 'alongOn': False, 'crossNear': True,
+                                      'crossFar': False, 'crossPast': False})
 
     def test_measured_not_judged(self):
         ok, line = judge('giveway', {'checks': {'waits': 3, 'waitInBody': {'count': 2, 'at': [], 'byRule': {'band': 2}},
