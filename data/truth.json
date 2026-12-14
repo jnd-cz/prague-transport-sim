@@ -51,7 +51,8 @@
   "trackPieces": "tools/track_styles.py (`exact`: laid as marked over every other section); tools/style_pieces.py (no card again)",
   "singleCars": "tools/loop_rests.py: the room a line's waiting trams take at a terminus (data/city.rests.json); src/cityDrive.js passes it to src/cityRuns.js: a waiting tram's length in the queue (#1161)",
   "stopPlatforms": "tools/city_placement.py (tools/stop_platform.py): what stands at a stop whose platform OSM draws and the survey does not: its strip laid, left out, or the stop Vienna-type; tools/city_stops_review.py: an answered stop gets no card; --import writes it (#1058)",
-  "tramHeadPlaces": "tools/city_placement.py approach_heads, placed_approaches: an approach's OSM signals replaced by the heads the maintainer clicked where they stand; tools/city_heads.py --approach-import writes it (#1234)"
+  "tramHeadPlaces": "tools/city_placement.py approach_heads, placed_approaches: an approach's OSM signals replaced by the heads the maintainer clicked where they stand; tools/city_heads.py --approach-import writes it (#1234)",
+  "switchLamps": "tools/city_placement.py hang_lamps: a switch's record `lampShows` (src/cityLamps.js draws its lamp so); tools/switch_lamps_review.py --import writes it"
  },
  "t3PhotoModel": [
   {
@@ -22346,6 +22347,443 @@
     "text": "Hartigova, the western arm of Ohrada's junction: towards the junction three lanes, one to the left, one straight on, one to the right; from it one wide unmarked lane, and the bus bay beside it (OSM's service way 1530947387). OSM's extract in the snapshot counts one lane each way.",
     "source": "maintainer, 2026-12-13 (#1223)",
     "quote": "There's bus bay, one wide unmarked lane for junction exit, then three entry lanes across the bus bay: one for left, one for straight, one for right direction."
+   }
+  ]
+ },
+ "switchLamps": {
+  "note": "How a facing switch's lamp shows its two ways where they part to both sides (#1252): `at` its fork (lat, lon), `heading` the way in (degrees, east 0, north 90; the fact holds within 3 m and 30 degrees), `shows`: `sides` left and right with no straight, `rule` the way most in line straight as the rule has it, `other` the other way straight, `none` no lamp (worked by hand). From the maintainer's review (tools/switch_lamps_review.py).",
+  "places": [
+   {
+    "at": [
+     50.092847,
+     14.331115
+    ],
+    "heading": 92.8,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.06752,
+     14.338011
+    ],
+    "heading": 88.0,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.06739,
+     14.341627
+    ],
+    "heading": 178.1,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.067661,
+     14.341958
+    ],
+    "heading": 85.6,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.096813,
+     14.350797
+    ],
+    "heading": -84.1,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.093341,
+     14.392121
+    ],
+    "heading": -94.4,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.09421,
+     14.392046
+    ],
+    "heading": 87.3,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.072971,
+     14.41357
+    ],
+    "heading": 0.7,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.061903,
+     14.40886
+    ],
+    "heading": -20.9,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.081193,
+     14.404886
+    ],
+    "heading": 174.4,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.090962,
+     14.409938
+    ],
+    "heading": 97.0,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.073251,
+     14.41446
+    ],
+    "heading": 176.0,
+    "shows": "other",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.058409,
+     14.419762
+    ],
+    "heading": 164.2,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.075874,
+     14.419603
+    ],
+    "heading": 163.1,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.079185,
+     14.419934
+    ],
+    "heading": 169.5,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.095189,
+     14.426781
+    ],
+    "heading": 90.7,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.063066,
+     14.442773
+    ],
+    "heading": 56.7,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.056937,
+     14.437047
+    ],
+    "heading": -162.9,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13: U04 switch"
+   },
+   {
+    "at": [
+     50.05651,
+     14.437381
+    ],
+    "heading": 175.5,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.104128,
+     14.431255
+    ],
+    "heading": -9.1,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.104292,
+     14.431761
+    ],
+    "heading": -143.4,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.099057,
+     14.437485
+    ],
+    "heading": 71.9,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.090854,
+     14.436769
+    ],
+    "heading": -70.5,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.067952,
+     14.458272
+    ],
+    "heading": 54.3,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.103234,
+     14.45031
+    ],
+    "heading": 175.7,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13: merging switch, no lamp"
+   },
+   {
+    "at": [
+     50.103267,
+     14.450326
+    ],
+    "heading": 173.5,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.132184,
+     14.451816
+    ],
+    "heading": -150.8,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.121539,
+     14.455648
+    ],
+    "heading": 126.4,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.132318,
+     14.453501
+    ],
+    "heading": 103.6,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.077948,
+     14.467698
+    ],
+    "heading": 69.8,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.090521,
+     14.475572
+    ],
+    "heading": -49.2,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13: merging switch, no lamp"
+   },
+   {
+    "at": [
+     50.09049,
+     14.475537
+    ],
+    "heading": -49.4,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.103852,
+     14.479411
+    ],
+    "heading": -71.7,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.090079,
+     14.476921
+    ],
+    "heading": -175.7,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.069905,
+     14.362786
+    ],
+    "heading": 166.5,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.076261,
+     14.488831
+    ],
+    "heading": -34.8,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.076261,
+     14.488831
+    ],
+    "heading": 145.1,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.101879,
+     14.505393
+    ],
+    "heading": 90.9,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.07268,
+     14.531094
+    ],
+    "heading": 107.4,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.072728,
+     14.531227
+    ],
+    "heading": 107.3,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.107239,
+     14.528855
+    ],
+    "heading": -153.0,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13: merging switch, no lamp"
+   },
+   {
+    "at": [
+     50.107317,
+     14.529027
+    ],
+    "heading": 27.2,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.108147,
+     14.529146
+    ],
+    "heading": -80.6,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.107722,
+     14.529809
+    ],
+    "heading": 127.4,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.10779,
+     14.529856
+    ],
+    "heading": 105.7,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.107699,
+     14.530151
+    ],
+    "heading": 75.3,
+    "shows": "none",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13"
+   },
+   {
+    "at": [
+     50.097802,
+     14.410374
+    ],
+    "heading": 91.5,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13: answered unsure, noted \"two cars for the same switch? it would be left and right, please confirm\" (one fork node of the graph reached by two ways in 2 degrees apart: edges 827 and 872, graph dc3f5662)"
+   },
+   {
+    "at": [
+     50.097802,
+     14.410374
+    ],
+    "heading": 89.9,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13: answered unsure, noted \"two cars for the same switch? it would be left and right, please confirm\" (one fork node of the graph reached by two ways in 2 degrees apart: edges 827 and 872, graph dc3f5662)"
    }
   ]
  }

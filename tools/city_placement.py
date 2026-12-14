@@ -23,7 +23,9 @@ edge's first node, -1 back. The page reads a list along any route by its edges (
 
 **Signals** (`signals`): one where walks find it on the same edge and direction within SAME m of each other (its `s0`);
 `id` OSM's first traffic signal of its junction, `dir` the way at `at`; `goDir` the way its GO aspect shows (src/game.js:
-the route's heading TURN rad or more left or right from 5 m before the conflict to 30 m past it, else straight),
+the route's heading TURN rad or more left or right from 5 m before the conflict to 30 m past it, else straight; where
+it is straight and the route takes one switch the maintainer answered how its lamp shows its ways, from the stop line
+to LAMP_SIGNAL m past the conflict, the way that switch's lamp names: signal_ways, lamp_names),
 `distant` true where a distant signal stands before it (src/game.js _initDistantSignals: where the tightest radius
 DISTANT_LOOK m before it is under DISTANT_R m, not within DISTANT_FIRST m of the walk's start, DISTANT_GAP m past the
 last one's main signal, nor with another signal within DISTANT_CLEAR m before it), DISTANT_BACK m before it along the
@@ -181,6 +183,8 @@ LAMP_RUN = 40.0                     # m of each way looked at
 # of the eye (src/models.js), so until the front reaches the switch; then nearer and further along
 WIRE_PAST = (8.0, 6.0, 10.0, 4.0, 12.0, 14.0, 16.0, 18.0, 20.0)
 WIRE_SIDE = (2.0, 2.5, 3.0, 1.5)    # m from the outermost way's axis it hangs beside the track, in turn
+LAMP_SIGNAL = 30.0                  # m past a signal's conflict a switch's lamp names its GO aspect's way (go_dir's)
+LEG_LOOK = 14.0                     # m along a leg for where it leads (src/cityLamps.js LEG_LOOK)
 LAMP_GAP = 0.8                      # m between two lamps at least (a lamp's box: 0.62 m wide, src/models.js)
 LAMP_OFF = 0.25                     # m from a pole's axis to the tram its lamp hangs
 WALL_OUT = (0.25, 0.5, 0.75, 1.0, 1.25, 1.5)   # m from a wall's rosette towards the tram its lamp is tried at
@@ -852,13 +856,81 @@ def back_cross(net, run, x, y, hx, hy, reach=BACK_REACH):
     return [[e, r2(m)] for _, e, m in sorted(found)] or None
 
 
-def signal_ways(w, net, placed, run):
-    """Per placed signal of the walk (by its index): its goDir, distant signal's s or None, and backCross."""
+def lamp_names(net, trunk, legs, shows=None):
+    """The switch's legs (ends) named as its lamp shows them (src/cityLamps.js _names): the leg most in line with the
+    way in LEG_LOOK m on straight, the others left or right of it; `shows` the maintainer's answer (sides: left and right
+    with no straight; other: the other of two legs straight). Also its fork and the way in's heading (unit)."""
+    def pt(k, d):
+        e, L = k >> 1, net.length[k >> 1]
+        return net.at(e, min(L, d)) if k & 1 == 0 else net.at(e, max(0.0, L - d))
+    (nx, ny), (bx, by) = pt(trunk, 0.0), pt(trunk, 3.0)
+    hl = math.hypot(nx - bx, ny - by) or 1e-9
+    hx, hy = (nx - bx) / hl, (ny - by) / hl
+    a = []
+    for k in legs:
+        px, py = pt(k, LEG_LOOK)
+        vx, vy = px - nx, py - ny
+        a.append(math.atan2(hx * vy - hy * vx, hx * vx + hy * vy))
+    if len(a) == 2 and shows == "sides":
+        return {k: "left" if a[i] > a[1 - i] else "right" for i, k in enumerate(legs)}, (nx, ny), (hx, hy)
+    j = min(range(len(a)), key=lambda i: abs(a[i]))
+    if len(a) == 2 and shows == "other":
+        j = 1 - j
+    return {k: "straight" if i == j else "left" if a[i] > a[j] else "right" for i, k in enumerate(legs)}, (nx, ny), (hx, hy)
+
+
+def answered_lamp(lamps, net, trunk):
+    """The maintainer's answer on how the lamp of the switch at end `trunk` shows its ways (sides, other, rule), or
+    None: `lamps` {"facts": [(x, y, hx, hy, shows)], "passes": passes_of}; the fact of its fork within
+    switch_lamps_review NEAR m, its way in within TURN degrees."""
+    import switch_lamps_review as slr
+    legs = lamps["passes"].get(trunk, ())
+    _, (nx, ny), (hx, hy) = lamp_names(net, trunk, legs)
+    for x, y, fx, fy, shows in lamps["facts"]:
+        if math.hypot(x - nx, y - ny) <= slr.NEAR and fx * hx + fy * hy >= math.cos(math.radians(slr.TURN)):
+            return shows if shows in ("sides", "other", "rule") else None
+    return None
+
+
+def lamp_facts(facts):
+    """data/truth.json switchLamps `places` as answered_lamp takes them."""
+    from geo import Frame
+    F, out = Frame(), []
+    for f in facts:
+        x, y = map(float, F.xy(*f["at"]))
+        h = math.radians(f["heading"])
+        out.append((x, y, math.cos(h), math.sin(h), f["shows"]))
+    return out
+
+
+def signal_ways(w, net, placed, run, lamps=None, said=None):
+    """Per placed signal of the walk (by its index): its goDir, distant signal's s or None, and backCross. `lamps`
+    (answered_lamp's): a straight goDir becomes the way the lamp names of the one switch the maintainer answered that
+    the walk takes from the signal's stop line to LAMP_SIGNAL m past its conflict (the maintainer, 2026-12-14: "Tram
+    signals should follow that too if possible"); `said` (a Counter) counts what each such signal got."""
     live = sorted((i for i, d in enumerate(placed) if not d.get("drop")), key=lambda i: placed[i]["s"])
+    fs = facing_on(w, lamps["passes"]) if lamps and lamps["facts"] else []
     out = {}
     for i, d in enumerate(placed):
         x, y, hx, hy = w.R.at(d["cross"])
-        out[i] = {"goDir": go_dir(w, d["cross"]), "distant": None, "backCross": back_cross(net, run, x, y, hx, hy)}
+        gd = go_dir(w, d["cross"])
+        if fs and not d.get("drop"):
+            got = [(trunk, leg, sh) for s, _, trunk, leg in fs if d["s"] <= s <= d["cross"] + LAMP_SIGNAL
+                   for sh in [answered_lamp(lamps, net, trunk)] if sh]
+            if len(got) == 1:
+                trunk, leg, sh = got[0]
+                name = lamp_names(net, trunk, lamps["passes"][trunk], sh)[0].get(leg)
+                if gd != "straight":
+                    said is not None and said.update(["the route turns: the rule's" if name == gd else
+                                                      f"the route turns {gd}, the lamp {name}: the rule's"])
+                elif name in ("left", "right"):
+                    gd = name
+                    said is not None and said.update([f"{name}, as the lamp ({sh})"])
+                else:
+                    said is not None and said.update([f"straight, as the lamp ({sh})"])
+            elif len(got) > 1:
+                said is not None and said.update(["several answered switches: the rule's"])
+        out[i] = {"goDir": gd, "distant": None, "backCross": back_cross(net, run, x, y, hx, hy)}
     last = -1e9
     for i in live:
         g = placed[i]["s"]
@@ -2094,13 +2166,15 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
     srv = survey(srv_areas, [net.at(p["edge"], p["m"]) for p in places if p])
     found, stop_found, extra_out, sw_found, cleared, gone_found = {}, {}, [], {}, [], []
     passes, sp = passes_of(g), d.get("speedSwitches") or []
+    # (the maintainer's answers on the switches' lamps, which the signals before them follow, #1252)
+    lamps, said_lamps = {"facts": lamp_facts(d.get("switchLamps") or ()), "passes": passes}, Counter()
     import geo
     apps = approach_heads(d.get("headPlaces") or (), net, geo.Frame().xy, run, passes)
     for wi, w in enumerate(walks + extra):
         gone = []
         placed, st, targets, C, raw, cross = place_walk(w, hits, ins, tree, stops, places, plats, flags, apps, passes, net,
                                                         cleared, gone)
-        recs, more = [], signal_ways(w, net, placed, run)
+        recs, more = [], signal_ways(w, net, placed, run, lamps, said_lamps)
         for i, sd in enumerate(placed):
             key, rec = signal_record(w, sd, st, more[i])
             if w.gives(key[0], key[1]):
@@ -2119,6 +2193,8 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
             if s["id"] not in stop_found or w.trips > stop_found[s["id"]][0]:
                 stop_found[s["id"]] = (w.trips, wi, s, t)
     log(f"placed along the walks ({time.time() - t0:.0f} s)")
+    log("signals before a switch the maintainer answered how its lamp shows (per walk): "
+        + (", ".join(f"{v} {k}" for k, v in sorted(said_lamps.items())) or "none"))
     mv = sorted(m for t, m in cleared if t and isinstance(m, float))
     log(f"stop lines moved back clear of the tracks they cross or join (clear_signals): {len(mv)} on the routes' walks "
         f"(median {mv[len(mv) // 2] if mv else 0} m, over 10 m {sum(m > 10 for m in mv)}, most {mv[-1] if mv else 0} m), "

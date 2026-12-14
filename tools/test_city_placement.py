@@ -298,6 +298,22 @@ class Lamps(unittest.TestCase):
         self.assertEqual((lamp, n["hall"]), (None, 1))
 
 
+class LampNames(unittest.TestCase):
+    """A switch's legs named as its lamp shows them, the maintainer's answer too; the signals before it follow (#1252)."""
+
+    def test_names_and_answers(self):
+        g = graph()
+        net = cp.Net(g)
+        # (the switch at (500, 0) from the west: edge 1 on east, edge 2 45 degrees left)
+        self.assertEqual(cp.lamp_names(net, 1, [2, 4])[0], {2: "straight", 4: "left"})
+        self.assertEqual(cp.lamp_names(net, 1, [2, 4], "sides")[0], {2: "right", 4: "left"})
+        self.assertEqual(cp.lamp_names(net, 1, [2, 4], "other")[0], {2: "right", 4: "straight"})
+        lamps = {"facts": [(500.5, 0.5, 1.0, 0.0, "sides")], "passes": {1: [2, 4]}}
+        self.assertEqual(cp.answered_lamp(lamps, net, 1), "sides")
+        lamps["facts"] = [(500.5, 0.5, -1.0, 0.0, "sides")]   # (the way in the other way)
+        self.assertIsNone(cp.answered_lamp(lamps, net, 1))
+
+
 class SignalWays(unittest.TestCase):
     """A signal's way out, the opposite track's crossing and the distant signals (#1057; src/game.js _initSignals,
     _initDistantSignals)."""

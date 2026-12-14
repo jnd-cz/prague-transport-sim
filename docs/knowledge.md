@@ -3235,6 +3235,16 @@ Review these when realism matters; most move into the build in M2.
   48 of the 715 facing switches have two ways at least 3° off the way in on opposite sides (the smaller 3–9°); the
   maintainer's answers (left and right with no straight, the other way straight, or no lamp: worked by hand, as a
   depot's fan often is) go to data/truth.json `switchLamps`, which hang_lamps writes as the record's `lampShows`.
+  The maintainer answered all 48 (2026-12-13): 29 left and right, 12 no lamp (3 of them noted as merging switches),
+  6 the rule's straight, 1 the other way; the two answered unsure were one fork reached by two ways in 2° apart, noted
+  "it would be left and right". A fact holds for every switch record of its fork (within 3 m, the way in within 30°):
+  on graph dc3f5662, 48 records, so 32 lamps show left and right, 1 the other way straight, 15 none. **The signals
+  before them** (the maintainer, 2026-12-14: "Tram signals should follow that too if possible"; city_placement
+  signal_ways): a straight GO aspect becomes the way the lamp names where the walk takes one answered switch from the
+  stop line to 30 m past the conflict. On dc3f5662 it changes no head: in all 281 walks' cases the route already turns
+  over 0.45 rad there and the rule shows the side the lamp names (the left-and-right forks are branches into a street
+  that goes both ways, which turn hard soon past the fork); 20 of the 33 left-and-right and other-way switches have
+  no signal on the way into them within 150 m.
 - **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
   what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
   road edges. Measured on the city (main `27342369`, data 2026-12-09a; 54,379 edges, 307,261 stations, 3,044 km):
