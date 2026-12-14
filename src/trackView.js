@@ -139,7 +139,8 @@ export function trackView(graph, routeOf, base = null) {
     Object.defineProperty(view, 'length', { get: () => routeOf()?.length ?? 0 });
   }
   view.graph = graph;
-  view.graphRoute = routeOf;
+  // (the route's graph route as the route's own readers take it: src/trackPlace.js and others read route.graphRoute)
+  Object.defineProperty(view, 'graphRoute', { get: routeOf });
   return view;
 }
 
