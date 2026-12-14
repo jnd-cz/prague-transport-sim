@@ -11,7 +11,7 @@ import { GFX } from './gfx.js';
 import { fetchGroundTiles, GroundTiles } from './groundFile.js';
 import { attachGround, groundStyles } from './groundDraw.js';
 import { fetchFar } from './farGround.js';
-import { fetchLandmarks } from './cityLandmarks.js';
+import { fetchLandmarks, LandmarkCopies, landmarkCorners } from './cityLandmarks.js';
 import { Landmarks } from './landmarks.js';
 import { cityTracks } from './cityTracks.js';
 import { TrackGraph } from './trackGraph.js';
@@ -25,6 +25,7 @@ import { frameParts as P, watchCompiles } from './perf.js';
 export const CITY = 'city'; // (the line's name in the address and the answers' store)
 const FIRST = 250; // m round the first view held before the page opens (tiles of 500 m: four at most)
 const FOG = [180, 950], FAR = 1.6;
+const NONE = []; // (no tile objects: every landmark's copy shown)
 
 // the ground as review mode reads it, from the tiles' lookups alone: a height where a tile is held, else the last
 // height read there (the camera stands on something while a tile comes)
@@ -103,10 +104,15 @@ export async function startCity(load, params, lines = []) {
   // (the rails: the tiles' own where the build has them, tools/tile_tracks.py; else every edge's made here)
   if (!objects?.hasTracks) world.add(buildCityRails(tracks, heights.step));
   console.log(`city review: ${tracks.length} edges drawn; ${tiles.tiles.size} tiles in the index`);
-  let landmarks = null;
+  let landmarks = null, copies = null;
   try {
     const lm = await fetchLandmarks(load);
     if (lm) landmarks = window.landmarks = new Landmarks(lm.pos, lm.nor, lm.col, [hemi, sun], lm.list, lm.geoms, lm.occluders);
+    // (and nearer than the far plane: their copies in the world, each hidden while a held tile draws its building, #1320)
+    if (lm?.file) {
+      copies = window.landmarkCopies = new LandmarkCopies(lm.file, world);
+      if (objects) objects.landmarkCorners = landmarkCorners(lm.file);
+    }
   } catch (e) { console.warn('the city\'s landmarks not read', e); }
   if (!params.has('review')) {
     window.world = world;
@@ -114,7 +120,7 @@ export async function startCity(load, params, lines = []) {
     await driveCity({ load, scene, camera, renderer, world, tiles, graph: new TrackGraph(graph), tracks, step: heights.step, objects, files: { graph, heights },
       lines, attribution: credits({ graph, tiles: file.index }), origin: file.layout.origin,
       // (their parts of a frame named for the frame-time log, src/perf.js, #1225)
-      draw: () => { P.begin('objects'); objects?.tick(); P.end(); },
+      draw: () => { P.begin('objects'); objects?.tick(); copies?.update(objects?.landmarksDrawn() ?? NONE, camera); P.end(); },
       sky: landmarks ? () => landmarks.render(renderer, scene, camera) : null });
     return;
   }
@@ -147,6 +153,7 @@ export async function startCity(load, params, lines = []) {
     review.update(dt);
     tiles.tick(now, camera, null, 0, scene.fog.far);
     objects?.tick(now);
+    copies?.update(objects?.landmarksDrawn() ?? NONE, camera);
     const ortho = review.views?.ortho;
     if (!landmarks || ortho) { renderer.render(scene, ortho || camera); return; }
     // (the sky and the landmarks past the far plane, the world over them without clearing its colour: src/main.js drawWorld)
