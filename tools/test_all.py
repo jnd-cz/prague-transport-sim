@@ -30,7 +30,7 @@ TOOLS = os.path.join(ROOT, "tools")
 SHARED = {"python": {"gb": 3, "cores": 2}, "functional": {"gb": 6, "cores": 2},
           "smoke": {"gb": 4, "cores": 2}}
 EXPECT = {"python": 540, "functional": 2700, "smoke": 60, "timings": 180}
-TIMINGS = {"test_idle.py", "test_perf.py"}
+TIMINGS = {"test_idle.py", "test_perf.py", "test_city_perf.py"}
 SMOKE = {"test_frame_rate.py": ["FrameRate.test_cars_drawn_between_the_steps_at_60_fps"], "test_free_ride.py": []}
 SMOKE_NEEDS = ("data/line37.json", "data/tiles.json", "data/city.routes.json", "data/city.placement.json")
 
@@ -58,6 +58,9 @@ NEEDS = {
     "test_skip_wait.py": "data/tram.gtfs.zip",
     "test_city_inspect.py": "data/tram.gtfs.zip",
     "test_city_frame_rate.py": "data/tram.gtfs.zip",
+    "test_city_perf.py": "data/tram.gtfs.zip",
+    "test_city_termini.py": "data/tram.gtfs.zip",
+    "test_city_give_way.py": "data/tram.gtfs.zip",
     "test_city_rest_clear.py": "data/tram.gtfs.zip",
     "test_city_signals.py": "data/city.junctions.json",
 }

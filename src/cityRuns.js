@@ -67,8 +67,8 @@ const head = (r) => { const e = r.edges[0]; return { edge: e[0], dir: e[1], off:
 const tail = (r) => { const e = r.edges[r.edges.length - 1]; return { edge: e[0], dir: e[1], off: e[3] }; };
 // a before b, compared element by element
 const before = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
-// route R from `s` on, then route C (which starts where R ends), as one route
-function joined(g, R, s, C) {
+// route R from `s` on, then route C (which starts where R ends), as one route (and src/cityTrams.js's way on, #1272)
+export function joined(g, R, s, C) {
   const i = R.index(s), p = R.pieces[i];
   const ps = [[p.edge, p.dir, p.from + (s - p.s0) * p.k, p.to], ...R.pieces.slice(i + 1).map((q) => [q.edge, q.dir, q.from, q.to])];
   for (const q of C.pieces) {
