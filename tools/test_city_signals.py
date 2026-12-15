@@ -201,7 +201,9 @@ PUSH = """async () => {
   const out = { atRed: r.atRed, stoodAt: nx ? nx.s - A.ride.s : null, before: G.signalsPassed.length, score: G.score };
   if (!r.atRed) return out;
   A.pilot = null;
-  for (let i = 0; i < 300 && A.ride.s < nx.s + 1; i++) { A.tram.v = 8; A.step(1 / 30); }
+  // (at 8 m/s, or under the limit where it is lower: the run loses the head's points alone, not a speeding's too; with
+  // the city's traffic the run reached a head under 15 km/h, #1193)
+  for (let i = 0; i < 300 && A.ride.s < nx.s + 1; i++) { A.tram.v = Math.min(8, G.currentLimit / 3.6 - 0.2); A.step(1 / 30); }
   return { ...out, passed: G.signalsPassed.length, penalty: G.penalties.signal ?? 0, lost: out.score - G.score, key: G.signalsPassed[0]?.key === nx.key };
 }"""
 

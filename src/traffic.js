@@ -402,6 +402,9 @@ const DECK_NEAR = 12, DECK_JOIN = 1, DECK_PAST = 10, DECK_EASE = 8;
 // things more than this apart in height are on different levels (a bridge and the road under it):
 // they never meet
 const LEVEL_APART = 2.5;
+// (m: the timetable trams' tracks a car looks at, theirs within this of it, _theirCrossings; and how far past a bridge's or
+// a tunnel's end on the track the track still counts as on it, tools/city_lanes.py's)
+const THEIRS_NEAR = 150, LEVEL_END = 2.0;
 
 // An AI tram's cars as boxes for the rules (#228): each car where the running gear puts it on the track (src/articulated.js
 // placeUnit, the front of car k at sFront - k CAR_PITCH; `at(s)` -> [x, y, track bed height, roll]), its middle, height
@@ -432,12 +435,13 @@ export class Traffic {
     this.carCap = this.level.carCap;
     this.walkerCap = this.level.walkerCap;
 
-    // distance to the nearest tram track centre (ours or the opposite direction)
-    this.trackDist = (x, y) => {
+    // distance to the nearest tram track centre (ours or the opposite direction; the ground's own where it has one: every
+    // track of the city's graph on its page, #1193, where a walker on a footway met the timetable trams' tracks unseen)
+    this.trackDist = ground.trackDist || ((x, y) => {
       let d = route.distance(x, y);
       if (this.back) d = Math.min(d, this.back.distance(x, y));
       return d;
-    };
+    });
     // The network the build made (tools/network.py, data/lineN.network.json, #658): the roads (OSM's ways split at their
     // junctions, smoothed, fitted to the survey's kerbs and medians, the tracks on them), their lanes, the footways (OSM's
     // and the sidewalks the survey shows beside the roads, linked across the streets), the doors, the signals bound to
@@ -507,9 +511,14 @@ export class Traffic {
 
     this.cars = [];
     this.walkers = [];
-    // (the trams of others than this traffic's, where the page has them, #1193: () -> [{ boxes (tramBoxes's), v }], the
-    // timetable's on the city's page, src/cityTraffic.js: bodies no car drives into, as the AI trams' are)
+    // (the trams of others than this traffic's, where the page has them, #1193: () -> [{ id, kind, boxes (tramBoxes's), v,
+    // stop: { why }, waitFor }], the timetable's on the city's page, src/cityTraffic.js: bodies no car drives into, as the
+    // AI trams' are, and waits the circles through a tram see, _tramCircles; this._othersNow: the last step's)
     this.others = null;
+    this._othersNow = [];
+    // (the track's bridges and tunnels by edge, data/city.structures.json, where the page has them: the level of a car's
+    // crossing of a timetable tram's track, _theirCrossings)
+    this.cityStruct = data.cityStructures || null;
     this.walkLoops = new Map(); // place "x,y" -> times a walker turned back there rather than round a loop (#496)
     this.walkLeaves = new Map(); // "why x,y" -> times a walker with nowhere to go left there (_leave, #366)
 
@@ -736,6 +745,7 @@ export class Traffic {
       const make = (dir) => {
         const path = new Path(dir > 0 ? pts : [...pts].reverse());
         path.hf = road.hf; // (what its cars stand on, for the level of the places on it: _trackCrossings)
+        path.lev = road.b ? 1 : road.t ? -1 : 0; // (its road's level by the file, for the timetable trams' crossings: _theirCrossings)
         const lane = { id: dir < 0 && d === 0 ? nL + ln : ln, ln, road, k: e, dir, sel: L.i[ln], w: L.w[ln], path, lo, hi,
           from: find(dir > 0 ? E.a[e] : E.b[e]), to: find(dir > 0 ? E.b[e] : E.a[e]), outs: [],
           // (m along it of a place m along its edge)
@@ -900,6 +910,7 @@ export class Traffic {
       c = { id: key, from: a, to: b, at: a.to, path: new Path(pts) };
     }
     if (c) {
+      c.path.levs = [a.path.lev, b.path.lev]; // (the levels it joins: _theirCrossings)
       // its surface: the two lanes' surfaces, blended along it (they meet at a bridge end)
       const ha = a.road.hf, hb = b.road.hf;
       c.hf = ha === hb || !(a.road.b || b.road.b || a.road.dk || b.road.dk) ? ha : (x, y) => {
@@ -1013,7 +1024,9 @@ export class Traffic {
   // leaves (#733). A walker waiting at a kerb is one of a circle as a car is (#1160); it is a car that leaves.
   // Counted: this.cyclesBroken, game.trafficCycles (the stuck report).
   _tramCircles(dt) {
-    const ours = this.game.tram, trams = [ours, ...this.ahead, ...this.oncoming].filter(Boolean);
+    // (and the timetable's trams on the city's page, #1193: a car crossing in front of two of them, each held by it, stood
+    // for a body 0.6 m into its way, and the trams behind both stood for good; Spojovací from 7:00, seed 5)
+    const ours = this.game.tram, trams = [ours, ...this.ahead, ...this.oncoming, ...this._othersNow].filter(Boolean);
     const cars = this.cars.filter((c) => c.kind === 'road' && c.active);
     // (the walkers waiting at a kerb are of the graph: a car across our track stood for a walker, who waited for a car
     // standing where its next step went, which waited for our tram, which waited for the first car; and a walker waiting
@@ -1344,7 +1357,7 @@ export class Traffic {
         // inside it, is one place with its entry there: a car turning into a lane along the track stood with its nose on
         // it, giving way at the second copy past the first's edge, and the tram hit it, line 17 s 9903, seed 1; at Újezd
         // a car waited "before" a connector already inside the band, its nose in the tram's body, #602)
-        const xs = this._wayCrossings(seq, 45, c);
+        const xs0 = this._wayCrossings(seq, 45, c), xs = this._othersNow.length ? this._theirCrossings(c, seq, xs0) : xs0;
         // the car ahead: on this path, else across the junction on the connector and the next lane
         let gap = null, vLead = 0, lead = null;
         for (const o of live) {
@@ -1386,7 +1399,7 @@ export class Traffic {
           // now: line 9 s 11848, seed 1, a car on a lane at grade across our track read 8.7 m above it 20 m before, the
           // surface there taking the magistrála's viaduct over it, and drove into our tram's side at 11 m/s, #602)
           const zw = x.zWay ?? c.z, sl = x.zWay !== null && x.zWay !== undefined ? x.sLevel : x.sOurs;
-          if (zw !== undefined && sl !== null && Math.abs(zw - this.ground.profile.height(sl)) > LEVEL_APART) continue;
+          if (!x.trams && zw !== undefined && sl !== null && Math.abs(zw - this.ground.profile.height(sl)) > LEVEL_APART) continue;
           const ours = x.rt === this.route, { dC, sx } = x, v = c.vNow ?? 0, front = dC - c.half;
           // where it waits: its front YIELD_GAP before the first track of the group, or before this one when already past that
           const gFront = x.g.dC - c.half, wait = gFront > 0 ? gFront : front;
@@ -1414,7 +1427,7 @@ export class Traffic {
           const zone = x.kind === 'cross' || x.against ? Math.max(TRACK_ZONE, x.dOut - x.dC) : TRACK_ZONE;
           const tCs = (Math.max(0, front) + TRACK_ZONE + 2 * c.half) / Math.max(v, 2.5);
           const tCw = (Math.max(0, front) + Math.max(TRACK_ZONE, x.dOut - x.dC) + 2 * c.half) / Math.max(v, 2.5);
-          for (const t of ours ? [tram, ...this.ahead] : this.oncoming) {
+          for (const t of x.trams ?? (ours ? [tram, ...this.ahead] : this.oncoming)) {
             if (!t || (t !== tram && (t.alpha ?? 0) < 0.3)) continue;
             for (const { lo, hi, along, against } of x.spans) {
               const onBody = hi > t.s - t.length - 2 && lo < t.s + 2;
@@ -1743,17 +1756,31 @@ export class Traffic {
   // lanes 30452-30456 on the rails of the route's return pass, s 27303, 2.0-2.6 m from the outbound pass's centre beside
   // it; the join 30454 > 30456 turns the car 28° and its rear corner swung 1.45 m into our tram passing there, unseen by
   // the car's rules, which read only the nearer pass, 26 km on along the route).
-  _trackCrossings(path) {
+  // With `theirs`, a route view of another tram's (a timetable tram's on the city's page, #1193): the places against that
+  // route alone, in its s, kept on the path by the view; their level is the caller's (_theirCrossings).
+  _trackCrossings(path, theirs = null) {
+    if (theirs) {
+      const m = (path._xingsOf ||= new WeakMap());
+      let got = m.get(theirs);
+      if (!got) m.set(theirs, (got = this._trackCrossingsOn(path, [theirs])));
+      return got;
+    }
     if (path._xings && path._xingsAt === (this.routeEpoch || 0)) return path._xings;
     path._xingsAt = this.routeEpoch || 0;
-    const out = [];
-    for (const rt of [this.route, this.back]) {
+    const out = this._trackCrossingsOn(path, [this.route, this.back]);
+    const P = this.ground.profile, under = (x) => x.sLevel !== null && P.overBridge(x.sLevel)
+      && !(path.hf && x.zAt && Math.abs(path.hf(x.zAt[0], x.zAt[1]) - P.height(x.sLevel)) <= LEVEL_APART);
+    return (path._xings = out.filter((x) => !under(x)));
+  }
+  _trackCrossingsOn(path, routes) {
+    const out = [], foreign = routes[0] !== this.route;
+    for (const rt of routes) {
       if (!rt) continue;
       // one metre of a stretch: n the part's nearest point to p (s along the path); a new stretch where none goes on
       // (pushed onto list)
       const step = (cur, n, p, s, last, list, alt) => {
         const q = rt.at(n.s), side = Math.sign(q.hx * (p.y - q.y) - q.hy * (p.x - q.x)) || 1;
-        const ours = () => { const o = rt === this.route ? n : this.route.nearest(p.x, p.y); return o && o.d < 10 ? o.s : null; };
+        const ours = () => { const o = rt === this.route || foreign ? n : this.route.nearest(p.x, p.y); return o && o.d < 10 ? o.s : null; };
         // (back in the band after SPLIT m and more out of it, near the track all the while: a place of its own, with its
         // own entry. Line 17 s 20609-20705, lane 1477 then the turn to 1651: on the rails with the trams, out beside them
         // for 50 m, and onto the rails again; taken as one place, held where it first turned in, a car past that turned
@@ -1804,9 +1831,39 @@ export class Traffic {
       const mine = out.filter((x) => x.rt === rt);
       for (const a of alts) if (!mine.some((x) => x.spans.some((o) => a.spans.some((q) => q.lo <= o.hi + PASS_APART && q.hi >= o.lo - PASS_APART)))) out.push(a);
     }
-    const P = this.ground.profile, under = (x) => x.sLevel !== null && P.overBridge(x.sLevel)
-      && !(path.hf && x.zAt && Math.abs(path.hf(x.zAt[0], x.zAt[1]) - P.height(x.sLevel)) <= LEVEL_APART);
-    return (path._xings = out.filter((x) => !under(x)));
+    return out;
+  }
+
+  // A car's places on its way (seq) against our route's (xs0, _wayCrossings) and the tracks of the timetable's trams within
+  // THEIRS_NEAR m of it (#1193: this._othersNow, the city's page), nearest first. Each of theirs carries its trams (x.trams),
+  // whom the car gives way to there as to ours: their body on it, or coming. Not where the way and the track are on two
+  // levels by the city's files: the road edge's level (data/city.roads.json, a connector's of either lane it joins) against
+  // the track's where the way comes to it, its edge's bridges and tunnels (data/city.structures.json) LEVEL_END m past
+  // their ends still on them, as tools/city_lanes.py lays the lanes on the rails and the user had the give-way bench read
+  // them (2026-12-15, #1355). Before, a car crossed in front of two of them, each stood for it, and it for their bodies.
+  _theirCrossings(c, seq, xs0) {
+    const by = this._theirTracks(this.carPoint(c, PA), THEIRS_NEAR);
+    if (!by.length) return xs0;
+    const S = this.cityStruct;
+    const trackLev = (R, s) => {
+      const q = S && R.placeAt?.(s);
+      if (!q) return 0;
+      for (const [runs, lev] of [[S.bridges[q.edge], 1], [S.tunnels[q.edge], -1]]) {
+        for (const [a, b] of runs || []) if (q.off >= a - LEVEL_END && q.off <= b + LEVEL_END) return lev;
+      }
+      return 0;
+    };
+    const out = [...xs0];
+    for (const [view, trams] of by) {
+      for (const x of this._wayCrossings(seq, 45, c, view)) {
+        const path = seq[x.k]?.[0], t = trackLev(trams[0].R, x.sx);
+        const apart = path?.levs ? path.levs[0] !== t && path.levs[1] !== t : path?.lev !== undefined && path.lev !== t;
+        if (apart) continue;
+        x.trams = trams;
+        out.push(x);
+      }
+    }
+    return out.sort((a, b) => a.dC - b.dC);
   }
 
   // How near a car on a stretch of a path gets to a T3's body passing there: the least separation of the car's box (every half
@@ -1870,10 +1927,11 @@ export class Traffic {
   // hit on the first, #602); against: the car goes along it towards the trams.
   // One place seen twice (a loop of the route) counts once; places with no room for a car between them are one group,
   // crossed as one (g: its first band and its end). Those within `ahead` m.
-  _wayCrossings(seq, ahead = 45, car = { half: REF_HALF, halfW: REF_HALFW }) {
+  // `rt`: another tram's route view (a timetable tram's on the city's page, #1193), its places against that alone
+  _wayCrossings(seq, ahead = 45, car = { half: REF_HALF, halfW: REF_HALFW }, rt = null) {
     const xs = [];
     seq.forEach(([path, off], k) => {
-      for (const st of this._trackCrossings(path)) {
+      for (const st of this._trackCrossings(path, rt)) {
         // (the stretch before on the same part: a nearest's goes on into the next path's nearest's, another part's into
         // the next path's stretch by that part, #1292)
         const prev = xs.findLast((o) => o.rt === st.rt && !!o.alt === !!st.alt && (!st.alt || Math.abs(o.sxNearOut - st.sx) < PASS_APART));
@@ -2148,7 +2206,8 @@ export class Traffic {
       if ((t.alpha ?? 0) < 0.3 || !t.boxes) continue;
       for (const b of t.boxes) this._box(out, b.x, b.y, b.z, b.hx, b.hy, 7.2, 1.3, b.hx * t.v, b.hy * t.v, 'tram', undefined, undefined, t);
     }
-    for (const t of this.others?.() || []) {
+    this._othersNow = this.others?.() || [];
+    for (const t of this._othersNow) {
       for (const b of t.boxes) this._box(out, b.x, b.y, b.z, b.hx, b.hy, 7.2, 1.3, b.hx * t.v, b.hy * t.v, 'tram', undefined, undefined, t);
     }
     for (const w of this.slots || []) {
@@ -2721,7 +2780,7 @@ export class Traffic {
   // (waiting only at the crossing's first edge, it walked into trams on a junction's further tracks: line 23 s 3630)
   _tramWait(w, ahead, here) {
     const ours = this.game.tram;
-    for (const [route, trams] of [[this.route, [ours, ...this.ahead]], [this.back, this.oncoming]]) {
+    for (const [route, trams] of [[this.route, [ours, ...this.ahead]], [this.back, this.oncoming], ...this._theirTracks(ahead, THEIRS_NEAR)]) {
       if (!route || !trams.length) continue;
       // (within TRACK_CLEAR and a little: what is further does not count here, and the edges' lookup, src/trackView.js,
       // searches no further, #1193)
@@ -2738,6 +2797,21 @@ export class Traffic {
       }
     }
     return false;
+  }
+
+  // the timetable trams' tracks within `near` m of p (#1193, the city's page: this._othersNow), as [view, trams] of each
+  // route view with the trams on it (one route's trams read their places in its s)
+  _theirTracks(p, near) {
+    if (!this._othersNow.length) return [];
+    const by = new Map();
+    for (const t of this._othersNow) {
+      if (!t.view || !t.boxes?.length) continue;
+      const b = t.boxes[0];
+      if (Math.abs(b.x - p.x) > near || Math.abs(b.y - p.y) > near) continue;
+      const list = by.get(t.view);
+      if (list) list.push(t); else by.set(t.view, [t]);
+    }
+    return [...by];
   }
 
   // _tramWait at each metre of the next 15 m of its walk (at(k): its place k m on; left: the metres left of its walk)

@@ -44,18 +44,20 @@ export const peopleModels = (load, scene) => (async () => {
 })();
 
 const REACH = 450; // m from the traffic's focus a timetable tram's body is one the cars see (past the traffic's reach)
+const PL = {}; // (a graph route's place, reused: GraphRoute.placeAt's `out`)
 
 // (the line's own network: none on the city's page, the city's files in its place)
 const NO_NETWORK = { roads: [], lanes: [], walks: [], doors: [], lights: [], lightSigs: [], heads: [], pedCross: [], pedHeads: [] };
 
-// The city's files the cars read (data/city.roads.json, lanes, heads), or null with a warning where the build has none or
-// they are of other builds
+// The city's files the cars read (data/city.roads.json, lanes, heads; and data/city.structures.json, the track's bridges
+// and tunnels, for the level of a car's crossing of a timetable tram's track), or null with a warning where the build has
+// none or they are of other builds
 export async function readCarFiles(load) {
-  const [r, l, h] = await Promise.all(CITY_CAR_FILES.map((n) => load.get(`data/city.${n}.json`)));
+  const [r, l, h, st] = await Promise.all([...CITY_CAR_FILES, 'structures'].map((n) => load.get(`data/city.${n}.json`)));
   if (!r.ok || !l.ok) { console.warn('city traffic: no data/city.roads.json or data/city.lanes.json (tools/city_lanes.py): no cars'); return null; }
-  const [roads, lanes, heads] = await Promise.all([r.json(), l.json(), h.ok ? h.json() : null]);
+  const [roads, lanes, heads, structures] = await Promise.all([r.json(), l.json(), h.ok ? h.json() : null, st.ok ? st.json() : null]);
   if (lanes.roads !== roads.build) { console.warn(`city traffic: data/city.lanes.json is of roads ${lanes.roads}, data/city.roads.json is ${roads.build}: no cars`); return null; }
-  return { roads, lanes, heads };
+  return { roads, lanes, heads, structures };
 }
 
 // The far ground's height at (x, y) (data/tiles/far.bin, src/farGround.js: every tile's coarse grid, `step` m apart),
@@ -228,6 +230,15 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
   const heights = net ? new RoadHeights(net) : null, foot = net ? new Footways(net) : null;
   const feed = net ? new NetworkFeed(index, [heights, ...(foot ? [foot] : [])]) : null;
   const ground = cityGround(tiles, ride, heights, foot, files.roads, files.lanes);
+  // (every track of the graph, for the walkers' distance to the nearest: one piece an edge, in a view of its own)
+  const all = { pieces: [] };
+  for (let e = 0, s = 0; e < graph.edgeCount; e++) {
+    const L = graph.length[e];
+    all.pieces.push({ edge: e, from: 0, to: L, k: 1, s0: s, s1: s + L, dir: 1 });
+    s += L + 10;
+  }
+  const tracks = trackView(graph, () => all);
+  ground.trackDist = (x, y) => tracks.nearest(x, y)?.d ?? Infinity;
   // our route: the ride's graph route, by the edges (its drawn point, heading and length the graph's)
   const route = trackView(graph, () => ride.route);
   route.distance = (x, y) => route.nearest(x, y)?.d ?? Infinity;
@@ -249,7 +260,7 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
     _collision: (what) => game.collision?.(what),
   };
   const data = { line: 'city', trackGraph: graph, network: NO_NETWORK, cityRoads: files.roads, cityLanes: files.lanes, cityHeads: files.heads,
-    cityArea: null, roads: [], stops: [] };
+    cityArea: null, cityStructures: files.structures || null, roads: [], stops: [] };
   const t0 = performance.now();
   const traffic = new Traffic(data, route, ground, G, rand);
   const view = new TrafficView(scene, traffic);
@@ -271,10 +282,23 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
         const R = viewOf(n.R), p = R.at(n.place.s);
         if (Math.abs(p.x - fx) > REACH || Math.abs(p.y - fy) > REACH) continue;
         let o = mine.get(v);
-        if (!o) mine.set(v, (o = { id: 900000 + ++ids, kind: 'tram', run: `${v.line}/${v.run}`, v: 0, s: 0, boxes: null, stop: { why: null } }));
-        o.v = n.v; o.s = n.place.s; o.stop.why = n.why;
-        o.boxes = tramBoxes(n.place.s, v.cars ?? 1, (q) => { const a = R.at(q); return [a.x, a.y, ground.trackAt(a.x, a.y), 0]; });
+        if (!o) mine.set(v, (o = { id: 900000 + ++ids, kind: 'tram', run: `${v.line}/${v.run}`, alpha: 1, cars: v.cars ?? 1, v: 0, s: 0, length: 0, boxes: null,
+          stop: { why: null }, by: null, waitFor: null, R: null, view: null }));
+        // (its route and its view: the cars give way to it at their crossings of its track as to ours, Traffic._theirCrossings)
+        o.v = n.v; o.s = n.place.s; o.length = n.place.length; o.stop.why = n.why; o.by = n.by; o.R = n.R; o.view = R;
+        // (at the track's own height, the ride's for that edge where it has it: at the ground's, a body on a bridge stood
+        // under it, and the cars on the rails there drove into a standing one from behind, its level another, #1193)
+        o.boxes = tramBoxes(n.place.s, v.cars ?? 1, (q) => {
+          const a = R.at(q), pl = n.R.placeAt(q, PL), z = pl ? ride._z(pl.edge, pl.off) : NaN;
+          return [a.x, a.y, Number.isFinite(z) ? z : ground.trackAt(a.x, a.y), 0];
+        });
         others.push(o);
+      }
+      // (whom each waits for, as the traffic's circles through a tram read it, Traffic._tramCircles: the car or the walker
+      // in its way, the timetable's tram it stands behind or gives way to, ours; a signal or a stop is no one)
+      for (const o of others) {
+        const b = o.by;
+        o.waitFor = !b ? null : b === 'us' ? game.tram : b.kind === 'road' || b.walk !== undefined ? b : mine.get(b) ?? null;
       }
       return others;
     };
