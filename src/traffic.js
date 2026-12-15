@@ -507,9 +507,11 @@ export class Traffic {
 
     this.cars = [];
     this.walkers = [];
-    // (the trams of others than this traffic's, where the page has them, #1193: () -> [{ boxes (tramBoxes's), v }], the
-    // timetable's on the city's page, src/cityTraffic.js: bodies no car drives into, as the AI trams' are)
+    // (the trams of others than this traffic's, where the page has them, #1193: () -> [{ id, kind, boxes (tramBoxes's), v,
+    // stop: { why }, waitFor }], the timetable's on the city's page, src/cityTraffic.js: bodies no car drives into, as the
+    // AI trams' are, and waits the circles through a tram see, _tramCircles; this._othersNow: the last step's)
     this.others = null;
+    this._othersNow = [];
     this.walkLoops = new Map(); // place "x,y" -> times a walker turned back there rather than round a loop (#496)
     this.walkLeaves = new Map(); // "why x,y" -> times a walker with nowhere to go left there (_leave, #366)
 
@@ -1013,7 +1015,9 @@ export class Traffic {
   // leaves (#733). A walker waiting at a kerb is one of a circle as a car is (#1160); it is a car that leaves.
   // Counted: this.cyclesBroken, game.trafficCycles (the stuck report).
   _tramCircles(dt) {
-    const ours = this.game.tram, trams = [ours, ...this.ahead, ...this.oncoming].filter(Boolean);
+    // (and the timetable's trams on the city's page, #1193: a car crossing in front of two of them, each held by it, stood
+    // for a body 0.6 m into its way, and the trams behind both stood for good; Spojovací from 7:00, seed 5)
+    const ours = this.game.tram, trams = [ours, ...this.ahead, ...this.oncoming, ...this._othersNow].filter(Boolean);
     const cars = this.cars.filter((c) => c.kind === 'road' && c.active);
     // (the walkers waiting at a kerb are of the graph: a car across our track stood for a walker, who waited for a car
     // standing where its next step went, which waited for our tram, which waited for the first car; and a walker waiting
@@ -2148,7 +2152,8 @@ export class Traffic {
       if ((t.alpha ?? 0) < 0.3 || !t.boxes) continue;
       for (const b of t.boxes) this._box(out, b.x, b.y, b.z, b.hx, b.hy, 7.2, 1.3, b.hx * t.v, b.hy * t.v, 'tram', undefined, undefined, t);
     }
-    for (const t of this.others?.() || []) {
+    this._othersNow = this.others?.() || [];
+    for (const t of this._othersNow) {
       for (const b of t.boxes) this._box(out, b.x, b.y, b.z, b.hx, b.hy, 7.2, 1.3, b.hx * t.v, b.hy * t.v, 'tram', undefined, undefined, t);
     }
     for (const w of this.slots || []) {

@@ -271,10 +271,16 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
         const R = viewOf(n.R), p = R.at(n.place.s);
         if (Math.abs(p.x - fx) > REACH || Math.abs(p.y - fy) > REACH) continue;
         let o = mine.get(v);
-        if (!o) mine.set(v, (o = { id: 900000 + ++ids, kind: 'tram', run: `${v.line}/${v.run}`, v: 0, s: 0, boxes: null, stop: { why: null } }));
-        o.v = n.v; o.s = n.place.s; o.stop.why = n.why;
+        if (!o) mine.set(v, (o = { id: 900000 + ++ids, kind: 'tram', run: `${v.line}/${v.run}`, v: 0, s: 0, boxes: null, stop: { why: null }, by: null, waitFor: null }));
+        o.v = n.v; o.s = n.place.s; o.stop.why = n.why; o.by = n.by;
         o.boxes = tramBoxes(n.place.s, v.cars ?? 1, (q) => { const a = R.at(q); return [a.x, a.y, ground.trackAt(a.x, a.y), 0]; });
         others.push(o);
+      }
+      // (whom each waits for, as the traffic's circles through a tram read it, Traffic._tramCircles: the car or the walker
+      // in its way, the timetable's tram it stands behind or gives way to, ours; a signal or a stop is no one)
+      for (const o of others) {
+        const b = o.by;
+        o.waitFor = !b ? null : b === 'us' ? game.tram : b.kind === 'road' || b.walk !== undefined ? b : mine.get(b) ?? null;
       }
       return others;
     };
