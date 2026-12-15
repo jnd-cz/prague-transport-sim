@@ -20,10 +20,12 @@
 //   one that leaves the game (`forget`) out.
 // - **By hand:** a tram standing at its stop line LOCK s with no call registered calls by hand (`stand`).
 // - **Holds:** a tram committed to the junction holds its group (`hold`).
-// - **Cars and walkers:** none drive or walk here yet (#1190 to #1193). Their groups stay in each program as #1096 has
-//   them: a car stage runs its share with nobody in it, and at a walkers' group with a button a walker comes about every
-//   BUTTON s (the controller's stream, as the line game's presses), presses it and waits for the green (`walks`: each
-//   one's wait, by controller).
+// - **Cars and walkers:** with no traffic on the ride, their groups stay in each program as #1096 has them: a car stage
+//   runs its share with nobody in it, and at a walkers' group with a button a walker comes about every BUTTON s (the
+//   controller's stream, as the line game's presses), presses it and waits for the green (`walks`: each one's wait, by
+//   controller). With the traffic (#1193, `traffic`), the cars' lights and the walkers' crossings read their groups here
+//   as the line game's do of src/lineJunctions.js (carGroups, walkGroup), the controllers with no tram group are made
+//   round the player too, and the traffic's walkers press the buttons.
 // - **A controller of trams alone** (no group it gives way to: a head the build placed by a crossing or a junction whose
 //   cars and walkers the data has no group for; 141 controllers, 143 heads, and the on-demand one, #1309): src/junction.js would rest it on the
 //   trams' go for good. The line game runs such a signal on its own cycle, the cross street's red between (src/game.js
@@ -68,6 +70,7 @@ export class CityJunctions {
   // `seed`: the run's; `junction`: src/junction.js Junction's options (the benches')
   constructor(file, placement, graph, seed = 12345, junction = {}) {
     this.junction = junction;
+    this.file = file;
     if (file.graph !== graph.build) throw new Error(`data/city.junctions.json is of graph build ${file.graph}, data/city.graph.json is ${graph.build}: tools/rebuild.py's city phase`);
     Object.assign(this, { placement, graph, seed });
     this.byHead = new Map();   // a tram head's id -> [its controller's record, its group]
@@ -100,6 +103,62 @@ export class CityJunctions {
     // waiting: [the clock each one still waiting came], held: s a tram's call waited through the walkers' stage, holds:
     // how many calls did } (kept over the controller's remaking)
     this.walks = new Map();
+    this.walkersPress = false; // (the traffic's walkers press the buttons: no random presses, step)
+  }
+
+  // The traffic's side (#1193): its lights on the city's lanes and its walkers' crossings (src/traffic.js _cityLights,
+  // _cityWalkLights, _groupRed) read their groups' controllers through carGroups and walkGroup. `heads`:
+  // data/city.heads.json, whose car and walkers' heads place the controllers with no tram group (where their heads
+  // stand), so that look() makes and forgets them round the player as it does the others. A group's controller is read
+  // through a stand-in (`_handle`): the controller while it runs, red while it does not (no car is driven or walker
+  // walked so far from the player, and the traffic reads every head of the city's).
+  traffic(heads) {
+    this.byCar = new Map();
+    this.byWalk = new Map();
+    for (const rec of this.file.junctions) for (const g of rec.groups) {
+      if (g.kind === 'car') this.byCar.set(g.id, rec);
+      else if (g.kind === 'walk') this.byWalk.set(g.id, rec);
+    }
+    const has = new Set(this.recs.map((r) => r.rec.ctl)), at = new Map();
+    for (const h of heads?.heads || []) {
+      const rec = h.pole && (this.byCar.get(h.group) || this.byWalk.get(h.group));
+      if (!rec || has.has(rec.ctl)) continue;
+      const a = at.get(rec) || [0, 0, 0];
+      a[0] += h.pole[0]; a[1] += h.pole[1]; a[2]++;
+      at.set(rec, a);
+    }
+    for (const [rec, [x, y, n]] of at) this.recs.push({ rec, x: x / n, y: y / n });
+    this.handles = new Map();
+    this.walkersPress = true;
+    return at.size;
+  }
+
+  // (a controller as the traffic holds it: its aspects and requests while it runs)
+  _handle(rec) {
+    let h = this.handles.get(rec.ctl);
+    if (h) return h;
+    const live = () => this.ctl.get(rec.ctl)?.J ?? null;
+    h = {
+      ctl: rec.ctl,
+      get J() { return live(); },
+      aspect: (g) => live()?.aspect(g) ?? 'red',
+      request: (g) => { live()?.request(g); },
+    };
+    this.handles.set(rec.ctl, h);
+    return h;
+  }
+
+  // the controllers of the car groups `ids` (src/lineJunctions.js carGroups): a Map group -> its stand-in
+  carGroups(ids) {
+    const out = new Map();
+    for (const id of ids) { const rec = this.byCar?.get(id); if (rec) out.set(id, this._handle(rec)); }
+    return out;
+  }
+
+  // the controller of walkers' group `id`, or null where no junction has it (src/lineJunctions.js walkGroup)
+  walkGroup(id) {
+    const rec = this.byWalk?.get(id);
+    return rec ? this._handle(rec) : null;
   }
 
   // the controllers within REACH m of (x, y) made, those past AWAY forgotten
@@ -133,7 +192,8 @@ export class CityJunctions {
       c.J.update(dt);
       const W = c.walk;
       for (const id of c.buttons) {
-        if (c.rand() < dt / BUTTON) { c.J.request(id); W.waiting.push(this.clock); } // (a walker comes and presses)
+        // (a walker comes and presses; with the traffic, its walkers do: the stream is drawn the same)
+        if (c.rand() < dt / BUTTON && !this.walkersPress) { c.J.request(id); W.waiting.push(this.clock); }
         if (W.waiting.length && c.J.aspect(id) === 'green') { for (const t of W.waiting) W.waits.push(this.clock - t); W.waiting.length = 0; }
       }
       // (a tram's call waiting through the walkers' stage of those that give way to the trams)

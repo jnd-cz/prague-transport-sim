@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The cars and the walkers on the city's page (#1193; docs/decisions/2026-12-10-city-traffic.md §5, §7, §8): the line
+// game's traffic (src/traffic.js) round our tram on the free ride and on a run, on the city's lanes (data/city.roads.json,
+// data/city.lanes.json, the car heads of data/city.heads.json) and the tiles' footways, the menu's level applied.
+//
+// - **Where:** every lane of the city is read at the ride's start (no line's reach to keep to: the ride goes anywhere);
+//   the cars and the walkers live round our tram's front, as on a line's route (Traffic.focus).
+// - **The track:** our route is the ride's graph route, made again at each switch thrown, read by the track graph's
+//   edges (src/trackView.js): the cars on our track and crossing it are found by (edge, offset) and read in the ride's s.
+//   There is no route of the opposite way (the city has none, the maintainer, 2026-12-05) and the traffic drives no trams
+//   of its own: the timetable's are src/cityTrams.js's. Their bodies are what no car drives into, as the line game's AI
+//   trams' (Traffic.others), and each of them stands behind a car on its own track going its way and before a car or a
+//   walker in its way across it (CityTrams.cars, Traffic.carsAlong and inWay: found by the tram's route's edges). The
+//   cars and walkers do not give way at their crossings to such a tram yet (the line game's places are along our route
+//   alone, #1193's next step).
+// - **The ground:** the tiles' heights under the cars and the walkers, the lanes' own from the tiles' network layer
+//   (src/roadHeights.js) and the walkers' footways (src/footways.js), both from the tiles within reach of the tram
+//   (src/networkFeed.js): the page's frame asks for them without waiting (`draw`), as the line page's; a check stepping
+//   the ride syncs the feed itself between its chunks of steps (feed.sync round traffic.focus(), as tools/bench/u3.js).
+// - **The lights:** the city's junction controllers round the player (src/cityJunctions.js `traffic`): the lanes' car
+//   groups and the footways' walkers' groups, the walkers pressing the buttons.
+// - **The game:** what the traffic reads of a line game's (src/game.js) is given here from the ride's (src/rideGame.js):
+//   our tram, the clock, the controllers; no stops, signals or platforms of the line's (its AI trams' and the opposite
+//   route's), which the city's traffic has none of.
+import { Traffic, tramBoxes } from './traffic.js';
+import { TrafficView } from './trafficView.js';
+import { trackView } from './trackView.js';
+import { RoadHeights } from './roadHeights.js';
+import { Footways } from './footways.js';
+import { NetworkFeed } from './networkFeed.js';
+import { CITY_CAR_FILES } from './lineFiles.js';
+import { Cars, CAR_FILES, loadCars } from './cars.js';
+import { People, PEOPLE_FILES, loadPeople } from './people.js';
+
+// The cars' and the walkers' models (the line game's, src/cars.js, src/people.js), made once a page and shared by its
+// rides: a promise of them, or of null where they are not read (the traffic's box cars and figures stay)
+export const carModels = (load, scene) => (async () => {
+  try { return new Cars(scene, await loadCars(await Promise.all(CAR_FILES.map((f) => load.get(f))))); }
+  catch (e) { console.warn('city traffic: the car models not loaded, the box cars stay', e); return null; }
+})();
+export const peopleModels = (load, scene) => (async () => {
+  try { return new People(scene, await loadPeople(await Promise.all(PEOPLE_FILES.map((f) => load.get(f))))); }
+  catch (e) { console.warn('city traffic: the figures not loaded, the box figures stay', e); return null; }
+})();
+
+const REACH = 450; // m from the traffic's focus a timetable tram's body is one the cars see (past the traffic's reach)
+
+// (the line's own network: none on the city's page, the city's files in its place)
+const NO_NETWORK = { roads: [], lanes: [], walks: [], doors: [], lights: [], lightSigs: [], heads: [], pedCross: [], pedHeads: [] };
+
+// The city's files the cars read (data/city.roads.json, lanes, heads), or null with a warning where the build has none or
+// they are of other builds
+export async function readCarFiles(load) {
+  const [r, l, h] = await Promise.all(CITY_CAR_FILES.map((n) => load.get(`data/city.${n}.json`)));
+  if (!r.ok || !l.ok) { console.warn('city traffic: no data/city.roads.json or data/city.lanes.json (tools/city_lanes.py): no cars'); return null; }
+  const [roads, lanes, heads] = await Promise.all([r.json(), l.json(), h.ok ? h.json() : null]);
+  if (lanes.roads !== roads.build) { console.warn(`city traffic: data/city.lanes.json is of roads ${lanes.roads}, data/city.roads.json is ${roads.build}: no cars`); return null; }
+  return { roads, lanes, heads };
+}
+
+// The far ground's height at (x, y) (data/tiles/far.bin, src/farGround.js: every tile's coarse grid, `step` m apart),
+// between its four nearest points that have one; null off the file's tiles or with none of the four
+export function farHeight(tiles, x, y) {
+  const F = tiles.far;
+  if (!F) return null;
+  const T = tiles.T, e = Math.floor((x + tiles.E0) / T), n = Math.floor((y + tiles.N0) / T), k = F.at.get(`${e},${n}`);
+  if (k === undefined) return null;
+  const N = F.n, u = (x - (e * T - tiles.E0)) / F.step, v = (y - (n * T - tiles.N0)) / F.step;
+  const i = Math.max(0, Math.min(N - 2, Math.floor(u))), j = Math.max(0, Math.min(N - 2, Math.floor(v))), fu = u - i, fv = v - j;
+  let z = 0, w = 0;
+  for (const [di, dj, wt] of [[0, 0, (1 - fu) * (1 - fv)], [1, 0, fu * (1 - fv)], [0, 1, (1 - fu) * fv], [1, 1, fu * fv]]) {
+    const c = F.z[k * N * N + (j + dj) * N + i + di];
+    if (c === F.none || wt <= 0) continue;
+    z += wt * (F.base[k] + c * F.unit); w += wt;
+  }
+  return w > 0 ? z / w : null;
+}
+
+// The ground as the traffic reads it on the city's page: the tiles' heights (`tiles`: src/groundFile.js GroundTiles)
+// where a tile is held, else the far ground's (farHeight), else the tram's own (the last read anywhere stood the lanes
+// along a run away from its start 170 m over their track, #1308's check), the lanes' and footways' layers, our route's
+// height by the ride
+function cityGround(tiles, ride, heights, foot) {
+  const lk = tiles.lookup;
+  const at = (x, y) => lk.height(x, y) ?? farHeight(tiles, x, y) ?? ride.height(ride.s);
+  return {
+    surface: (x, y) => at(x, y) + 0.12,
+    // (a bridge's or a tunnel's span: the tiles have no deck's height here yet, the cars on them stand on the ground's)
+    way: () => (x, y) => at(x, y) + 0.12,
+    later: (x, y, fn) => lk.g.later(x, y, fn),
+    trackAt: (x, y) => at(x, y),
+    dtm: null,
+    profile: { height: (s) => ride.height(s), overBridge: () => false },
+    roadHeights: heights,
+    footways: foot,
+  };
+}
+
+// The ride's traffic: `files` readCarFiles's; `index` data/tiles.json as read (its network layer); `game` the ride's
+// (src/rideGame.js); `junctions` src/cityJunctions.js's or null; `rand` the run's stream; `level` the menu's Traffic.
+// Returns { traffic, view, feed, step(h), draw(camera), dispose() }.
+export function cityTraffic({ scene, graph, ride, game, tiles, index, files, junctions, rand, level, dealer = null, trams = null }) {
+  const net = index?.layers?.network || null;
+  const heights = net ? new RoadHeights(net) : null, foot = net ? new Footways(net) : null;
+  const feed = net ? new NetworkFeed(index, [heights, ...(foot ? [foot] : [])]) : null;
+  const ground = cityGround(tiles, ride, heights, foot);
+  // our route: the ride's graph route, by the edges (its drawn point, heading and length the graph's)
+  const route = trackView(graph, () => ride.route);
+  route.distance = (x, y) => route.nearest(x, y)?.d ?? Infinity;
+  route.rollAt = () => 0;
+  const placed = junctions ? junctions.traffic(files.heads) : 0;
+  // what the traffic reads of a line game's, from the ride's
+  const G = {
+    get tram() { return game.tram; },
+    get clock() { return game.clock; },
+    data: { line: 'city', stops: [] },
+    line: '',
+    opts: { traffic: level, dealer, speedFacts: { general: 50 / 3.6 } },
+    junctions,
+    backRoute: null, stops: [], signals: [], switches: [], segments: [], platforms: [], gauntlets: [], nextStop: 0,
+    limits: null, aiSwitchLog: { waits: 0 },
+    carsOnTrack: [], carsCrossing: [],
+    keepClear: () => null,
+    // (a car driven into: the ride's collision with what it names, as with a tram ahead)
+    _collision: (what) => game.collision?.(what),
+  };
+  const data = { line: 'city', trackGraph: graph, network: NO_NETWORK, cityRoads: files.roads, cityLanes: files.lanes, cityHeads: files.heads,
+    cityArea: null, roads: [], stops: [] };
+  const t0 = performance.now();
+  const traffic = new Traffic(data, route, ground, G, rand);
+  const view = new TrafficView(scene, traffic);
+  // the timetable's trams (src/cityTrams.js) and the cars: each route read by its edges (one view a route), the trams
+  // within the traffic's reach of its focus
+  const views = new WeakMap(), viewOf = (R) => {
+    let v = views.get(R);
+    if (!v) views.set(R, (v = trackView(graph, () => R)));
+    return v;
+  };
+  if (trams) {
+    // (each the same object while it is near, as the traffic's agents are: what a car waits for, by a number of its own)
+    const others = [], mine = new WeakMap();
+    let ids = 0;
+    traffic.others = () => {
+      others.length = 0;
+      const [fx, fy] = traffic.focus();
+      for (const [v, n] of trams.near) {
+        const R = viewOf(n.R), p = R.at(n.place.s);
+        if (Math.abs(p.x - fx) > REACH || Math.abs(p.y - fy) > REACH) continue;
+        let o = mine.get(v);
+        if (!o) mine.set(v, (o = { id: 900000 + ++ids, kind: 'tram', run: `${v.line}/${v.run}`, v: 0, s: 0, boxes: null, stop: { why: null } }));
+        o.v = n.v; o.s = n.place.s; o.stop.why = n.why;
+        o.boxes = tramBoxes(n.place.s, v.cars ?? 1, (q) => { const a = R.at(q); return [a.x, a.y, ground.trackAt(a.x, a.y), 0]; });
+        others.push(o);
+      }
+      return others;
+    };
+    trams.cars = (R, s0, look) => {
+      const V = viewOf(R);
+      let best = traffic.inWay(V, s0, look);
+      for (const c of traffic.carsAlong(V, s0, look)) if (c.s > s0 && (!best || c.s - c.car.half < best.s - best.half)) best = { s: c.s, half: c.car.half, who: c.car, kind: 'car' };
+      return best;
+    };
+  }
+  console.log(`city traffic: ${traffic.laneList.length} lanes, ${traffic.heads.length} car heads, ${traffic.pedHeads.length} walkers' heads; ` +
+    `${placed} controllers of cars and walkers alone; level ${level}; ${Math.round(performance.now() - t0)} ms`);
+  // (what the cars' and the walkers' models read of a line game's view, src/gameView.js: its clock, no parked cars,
+  // crossings' cars, runners or obstacles of its own)
+  const gameView = { game: { get clock() { return game.clock; }, obstacles: [], signals: [], runners: [] }, crowd: null, driver: null, meshOf: () => null };
+  return {
+    traffic, view, feed, game: G, gameView, viewOf,
+    // one step: the traffic stepped round our tram's front; what it found on our track handed to the ride's game
+    step(h) {
+      traffic.update(h, traffic.focus());
+      game.carsOnTrack = G.carsOnTrack;
+      game.carsCrossing = G.carsCrossing || [];
+    },
+    // the page's frame: the tiles' layers round the tram asked for (as they come), the models posed for drawing (after
+    // the frame's last step)
+    draw(camera) {
+      const f = traffic.focus();
+      feed?.frame(f[0], f[1]);
+      view.sync(camera);
+    },
+    dispose() { view.dispose(); if (trams) trams.cars = null; },
+  };
+}

@@ -341,6 +341,7 @@ const REF_HALF = 2.2, REF_HALFW = 0.9;
 const SPLIT = 2 * REF_HALF + 2 * YIELD_GAP;
 // a car whose box comes nearer a passing body than this holds the tram up (side by side they would touch)
 const SIDE_BY_SIDE = 0.1;
+const WAY_CLEAR = 0.3; // m a walker keeps from a timetable tram's body for it to pass by (inWay, #1193; a car: SIDE_BY_SIDE)
 // #1191, a car's place across its strip (c.d, m right of its way's heading; the record's §1): beside a track it keeps its
 // side ACROSS_CLEAR clear of a passing T3's body where its strip has the room, its own side KERB_GAP inside the strip's
 // edge, and moves 1 m across over ACROSS_TAPER m along (none standing); it moves before it gets there, over the stretch it
@@ -506,6 +507,9 @@ export class Traffic {
 
     this.cars = [];
     this.walkers = [];
+    // (the trams of others than this traffic's, where the page has them, #1193: () -> [{ boxes (tramBoxes's), v }], the
+    // timetable's on the city's page, src/cityTraffic.js: bodies no car drives into, as the AI trams' are)
+    this.others = null;
     this.walkLoops = new Map(); // place "x,y" -> times a walker turned back there rather than round a loop (#496)
     this.walkLeaves = new Map(); // "why x,y" -> times a walker with nowhere to go left there (_leave, #366)
 
@@ -935,6 +939,7 @@ export class Traffic {
   update(dt, focus = this.focus()) {
     const tram = this.game.tram;
     const [cx, cy] = focus;
+    this._routeMade();
     this._carsOnTracks();
     this._updateRoadCars(dt, cx, cy);
     this._updateWalkers(dt, cx, cy);
@@ -944,6 +949,15 @@ export class Traffic {
     this._noteWaits(dt);
     this._tramCircles(dt);
     this._giveUp(cx, cy);
+  }
+
+  // (our route made again, the free ride's at each switch thrown, #1193: what was found along the one before, in its s,
+  // is found again along the new one: the paths' places, the bodies over them, the stop lanes' spans)
+  _routeMade() {
+    const gr = this.route.graphRoute ?? null;
+    if (gr === this._gr) return;
+    if (this._gr !== undefined) { this.routeEpoch = (this.routeEpoch || 0) + 1; this._bodies = null; this._waitBacks = null; this._stopAreas = null; }
+    this._gr = gr;
   }
 
   // Circles of cars waiting for each other (#560), one graph over what each car sees now, the car it followed and what
@@ -1727,7 +1741,8 @@ export class Traffic {
   // it; the join 30454 > 30456 turns the car 28° and its rear corner swung 1.45 m into our tram passing there, unseen by
   // the car's rules, which read only the nearer pass, 26 km on along the route).
   _trackCrossings(path) {
-    if (path._xings) return path._xings;
+    if (path._xings && path._xingsAt === (this.routeEpoch || 0)) return path._xings;
+    path._xingsAt = this.routeEpoch || 0;
     const out = [];
     for (const rt of [this.route, this.back]) {
       if (!rt) continue;
@@ -2130,11 +2145,57 @@ export class Traffic {
       if ((t.alpha ?? 0) < 0.3 || !t.boxes) continue;
       for (const b of t.boxes) this._box(out, b.x, b.y, b.z, b.hx, b.hy, 7.2, 1.3, b.hx * t.v, b.hy * t.v, 'tram', undefined, undefined, t);
     }
+    for (const t of this.others?.() || []) {
+      for (const b of t.boxes) this._box(out, b.x, b.y, b.z, b.hx, b.hy, 7.2, 1.3, b.hx * t.v, b.hy * t.v, 'tram', undefined, undefined, t);
+    }
     for (const w of this.slots || []) {
       if (w && w.alpha > 0.5 && w.x !== undefined) this._box(out, w.x, w.y, w.z, 1, 0, 0.4, 0.4, 0, 0, 'walker', undefined, w, undefined);
     }
     return out;
   }
+
+  // The cars on another tram's track (#1193: a timetable tram's route on the city's page, src/cityTrams.js), found as
+  // _carsOnTracks finds those on ours: [{ s, v, car }] along `rt` (a route view, src/trackView.js) from s0 to s0 + look,
+  // going its way
+  carsAlong(rt, s0, look) {
+    const out = [], p0 = rt.at(s0), r = look + 15;
+    for (const c of this.cars) {
+      if (!c.active || c.alpha < 0.5 || !c.path) continue;
+      const p = this.carPoint(c, PA);
+      if (Math.abs(p.x - p0.x) > r || Math.abs(p.y - p0.y) > r) continue;
+      const n = rt.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN);
+      if (!n || n.s < s0 || n.s > s0 + look) continue;
+      if (n.d < RAILS || (n.d < BODY_W + c.half + 1 && boxesApart({ x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: c.half, w: c.halfW }, bodyAt(rt, n.s)) < SIDE_BY_SIDE)) {
+        out.push({ s: n.s, v: c.vNow ?? 0, car: c });
+      }
+    }
+    return out;
+  }
+  // What stands in another tram's way ahead, across its track as well as along it (#1193: a timetable tram on the city's
+  // page, src/cityTrams.js): the nearest car whose box comes within SIDE_BY_SIDE of the tram's body there (as one on the
+  // track, _carsOnTracks), or walker within WAY_CLEAR of its swept width, between s0 and s0 + look along `rt` (a route view): { s, half (its half length along the track), who, kind }
+  // or null. The car or the walker does not yet give way to such a tram at its crossing: this is the tram's driver
+  // braking for what he sees in his way.
+  inWay(rt, s0, look) {
+    let best = null;
+    const p0 = rt.at(s0), r = look + 15;
+    const near = (x, y) => Math.abs(x - p0.x) <= r && Math.abs(y - p0.y) <= r;
+    for (const c of this.cars) {
+      if (!c.active || c.alpha < 0.5 || !c.path) continue;
+      const p = this.carPoint(c, PA);
+      if (!near(p.x, p.y)) continue;
+      const n = rt.nearest(p.x, p.y, null, BODY_W + c.half + 1);
+      if (!n || n.s <= s0 || n.s > s0 + look || (best && n.s >= best.s)) continue;
+      if (boxesApart({ x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: c.half, w: c.halfW }, bodyAt(rt, n.s)) < SIDE_BY_SIDE) best = { s: n.s, half: c.half, who: c, kind: 'car' };
+    }
+    for (const w of this.slots || []) {
+      if (!w || w.alpha < 0.5 || w.x === undefined || !near(w.x, w.y)) continue;
+      const n = rt.nearest(w.x, w.y, null, BODY_W + 1);
+      if (n && n.s > s0 && n.s <= s0 + look && n.d < BODY_W + WAY_CLEAR && (!best || n.s < best.s)) best = { s: n.s, half: 0.3, who: w, kind: 'walker' };
+    }
+    return best;
+  }
+
   _box(out, x, y, z, hx, hy, l, w, vx, vy, what, car, walker, tram) {
     const o = (this._boxes[this._nBoxes++] ||= {});
     o.x = x; o.y = y; o.z = z; o.hx = hx; o.hy = hy; o.l = l; o.w = w; o.vx = vx; o.vy = vy;

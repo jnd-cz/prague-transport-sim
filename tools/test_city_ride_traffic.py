@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The cars and the walkers on the city's page (#1193, src/cityTraffic.js): python -P -E tools/test_city_ride_traffic.py
+(tools/serve.py's handler on a free port; needs data/ with the city's tiles, lanes, heads, junctions and the day's
+timetable). A free ride on a street whose car lanes run on the rails, at 08:00 at Medium, stepped a minute: cars drive the city's lanes and
+walkers walk the tiles' footways round our tram, the lanes' lights are the city's controllers' (those with no tram
+group made round the player too, src/cityJunctions.js `traffic`), and nothing throws. Then a car stands on the track of
+a timetable tram ahead of it, going its way (held there by the test): the tram stands behind it, its hold `car`
+(src/cityTrams.js _drive, Traffic.carsAlong), and the traffic's cars see that tram's body (Traffic.others)."""
+import faulthandler
+import json
+import os
+import sys
+import threading
+
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
+
+# (a street whose car lanes run on the rails for 334 m, data/city.lanes.json `rails` on track edges 656 and 657, on the ways
+# of 41 and 44 of the timetable's routes: a timetable tram comes over such a lane within a minute or two)
+AT = (-861, -558)
+
+
+class Quiet(serve.NoCache):
+    def log_message(self, *args):
+        pass
+
+
+RUN = """async () => {
+  const wait = async (f) => { for (let i = 0; i < 600 && !f(); i++) await new Promise((ok) => setTimeout(ok, 100)); return f(); };
+  await wait(() => window.ride && window.ride.traffic && window.ride.trams);
+  const A = window.ride, X = A.traffic, T = X.traffic, C = A.trams, J = A.junctions;
+  A.paused = true;
+  const out = { lanes: T.laneList.length, lightLanes: T.lightLanes.length, carHeads: T.heads.length, walkHeads: T.pedHeads.length, samples: [] };
+  const sample = () => {
+    const cars = T.cars.filter((c) => c.active), w = (T.slots || []).filter(Boolean);
+    out.samples.push({ clock: Math.round(A.game.clock), cars: cars.length, moving: cars.filter((c) => (c.vNow ?? 0) > 1).length, walkers: w.length,
+      lit: cars.filter((c) => c.lane?.light).length, red: cars.filter((c) => c.why === 'light').length });
+  };
+  // (the tiles' footways and lanes' heights round the tram loaded before each 10 s: the page feeds them as they come,
+  // which a loop of steps never waits for)
+  const settle = async () => { const f = T.focus(); await X.feed.sync(f[0], f[1]); };
+  for (let k = 0; k < 6; k++) { await settle(); for (let i = 0; i < 300; i++) A.step(1 / 30); sample(); }
+  // (the controllers made round the player: those of cars and walkers alone among them)
+  const tramCtl = new Set(J.recs.filter((r) => r.rec.groups.some((g) => g.kind === 'tram')).map((r) => r.rec.ctl));
+  out.ctl = J.ctl.size; out.carCtl = [...J.ctl.keys()].filter((k) => !tramCtl.has(k)).length;
+  out.greenLanes = T.lightLanes.filter((l) => T.lightAspect(l.light) === 'green').length;
+  // a timetable tram, moving first, and a lane's stretch on the rails of its track (data/city.lanes.json `rails`) 25-150 m
+  // ahead of it going its way
+  const byLn = new Map();
+  for (const l of T.laneList) { if (!byLn.has(l.ln)) byLn.set(l.ln, []); byLn.get(l.ln).push(l); }
+  const find = () => {
+    let pick = null;
+    const near = [...C.near].sort((a, b) => b[1].v - a[1].v);
+    out.nearTrams = Math.max(out.nearTrams || 0, near.length);
+    for (const [v, n] of near) {
+      const R = X.viewOf(n.R), s0 = n.place.s, edges = new Set(n.R.pieces.map((p) => p.edge));
+      for (const [ln, c0, c1, te] of T.city.rails) {
+        if (!edges.has(te) || pick) continue;
+        out.railsOnWays = (out.railsOnWays || 0) + 1;
+        for (const lane of byLn.get(ln) || []) {
+          const a = lane.sOf(c0 / 100), b = lane.sOf(c1 / 100);
+          for (let s = Math.min(a, b) + 3; s < Math.max(a, b) - 3 && !pick; s += 2) {
+            const p = lane.path.at(s), m = R.nearestOnHeading(p.x, p.y, p.hx, p.hy, 0.7);
+            if (m && m.d < 1.6 && m.s > s0 + 25 && m.s < s0 + 200) pick = { v, n, lane, s, at: m.s };
+          }
+        }
+      }
+      if (pick) break;
+    }
+    return pick;
+  };
+  // (looked for every 5 s, two minutes at most: a tram due over such a stretch then)
+  let pick = find();
+  for (let k = 0; k < 24 && !pick; k++) { await settle(); for (let i = 0; i < 150; i++) A.step(1 / 30); pick = find(); }
+  if (!pick) return { ...out, pick: null };
+  // (a car as tools/bench/scenes.js addCar makes one, on that lane)
+  const L = pick.lane, c = { model: 0, active: true, alpha: 1, kind: 'road', lane: L, road: L.road, dir: L.dir, conn: null, next: undefined, next2: undefined,
+    next2From: null, lightGo: null, lightHold: null, lead: null, path: L.path, s: pick.s, v: 0, vNow: 0, coast: null, hitTram: false, stood: 0,
+    z: undefined, seen: null, why: null };
+  T._identify(c);
+  T.cars.push(c);
+  // (held where it stands: the test's, after each of the traffic's steps)
+  const update = T.update.bind(T);
+  T.update = (dt, f) => { update(dt, f); if (c.active) { c.s = pick.s; c.v = 0; c.vNow = 0; c.lane = pick.lane; c.path = pick.lane.path; c.conn = null; } };
+  const n = pick.n, run = `${pick.v.line}/${pick.v.run}`, whys = new Set();
+  let stoodBehind = null, seen = 0;
+  for (let i = 0; i < 30 * 120 && C.near.get(pick.v) === n; i++) {
+    if (i % 300 === 0) await settle();
+    A.step(1 / 30);
+    whys.add(n.why);
+    if (T._obstacles?.some((o) => o.what === 'tram' && o.tram?.run === run)) seen++;
+    const gap = pick.at - c.half - n.place.s;
+    if (n.v < 0.05 && n.why === 'car') { stoodBehind = { gap, by: n.by === c }; break; }
+  }
+  T.update = update;
+  c.active = false;
+  return { ...out, pick: { run: `${pick.v.line}/${pick.v.run}`, lane: pick.lane.ln, at: pick.at }, stoodBehind, whys: [...whys], seen };
+}"""
+
+
+def main():
+    faulthandler.dump_traceback_later(600, exit=True)
+    for f in ("tiles.json", "tram.gtfs.zip", "city.lanes.json", "city.roads.json", "city.heads.json", "city.junctions.json"):
+        if not os.path.exists(os.path.join(serve.ROOT, "data", f)):
+            print(f"no data/{f}: python -I tools/snapshot.py data-fetch (skipped)")
+            return 0
+    server = serve.Server(('127.0.0.1', 0), lambda *a, **k: Quiet(*a, directory=serve.ROOT, **k))
+    server.identity, server.rate, server.lan = None, 0, False
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    fails = []
+    try:
+        with sync_playwright() as p:
+            browser = gpu.launch(p)[0]
+            page = browser.new_context(viewport={"width": 1100, "height": 800}).new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&radio=0&at={AT[0]},{AT[1]}&time=08:00&traffic=medium", timeout=120000)
+            page.wait_for_function("() => window.ride", timeout=180000)
+            r = page.evaluate(RUN)
+            browser.close()
+
+        def check(ok, what):
+            if not ok:
+                fails.append(what)
+        print(json.dumps({k: v for k, v in r.items() if k != "samples"}))
+        for s in r["samples"]:
+            print("  ", json.dumps(s))
+        last = r["samples"][-1]
+        check(r["lanes"] > 40000, f"{r['lanes']} lanes read")
+        check(r["lightLanes"] > 1000 and r["carHeads"] > 1000 and r["walkHeads"] > 1000, f"lights: {r['lightLanes']} lanes, {r['carHeads']} car heads, {r['walkHeads']} walkers' heads")
+        check(last["cars"] >= 20 and last["moving"] >= 10, f"{last['cars']} cars, {last['moving']} moving after a minute")
+        check(last["walkers"] >= 100, f"{last['walkers']} walkers after a minute")
+        check(r["carCtl"] > 0, f"no controller of cars and walkers alone made round the player ({r['ctl']} made)")
+        check(r["greenLanes"] > 0, "no lane's light green")
+        check(r["pick"] is not None, "no timetable tram moving with a lane on its track ahead")
+        if r["pick"]:
+            sb = r["stoodBehind"]
+            check(sb is not None and sb["by"] and -0.5 < sb["gap"] < 8, f"tram {r['pick']['run']} did not stand behind the car on its track: {sb}, its holds {r['whys']}")
+            check(r["seen"] > 0, "the cars never saw the timetable tram's body")
+        check(not errors, f"page errors: {errors[:3]}")
+    finally:
+        server.shutdown()
+    for f in fails:
+        print("FAIL", f)
+    print("OK" if not fails else f"{len(fails)} failed")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
