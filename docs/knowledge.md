@@ -4024,15 +4024,15 @@ Review these when realism matters; most move into the build in M2.
 - **Vienna-type stops**: carriageway on the doors' side 2.2–3.4 m from the track along the stop (the
   tram bed is not a car lane); facts per stop and direction in `truth.json` `stopTypes`.
 - **A stop's platform for any track and direction** (#1058; `tools/stop_platform.py`, written by
-  `tools/city_placement.py` into each stop's record of `data/city.placement.json`): the page's rules
-  (`src/platformRules.js`, `src/platforms.js` `buildStop`) with their survey reads (`tools/network.py` `Stops`), run
-  along the stop's own track: the platform's widths, whether the survey draws it, the Vienna type, the band people
+  `tools/city_placement.py` into each stop's record of `data/city.placement.json`): what were the page's rules along
+  one line's route (`src/platformRules.js`, `src/platforms.js` `buildStop`, with their survey reads in
+  `tools/network.py` `Stops`; all three gone since the page reads the records, below), run along the stop's own track: the platform's widths, whether the survey draws it, the Vienna type, the band people
   stand in and the lanes they walk, the sign's pole and a rule's shelter. Measured on graph 5aebb959 (snapshot
   2026-12-09a), 634 stops: 40 Vienna-type, 585 with a platform of their own (14 of them the timetable's point's, no
   OSM platform bound), 9 where the survey alone draws one, no stand-in; the survey draws 602 of them and the page a
   strip at 23; the pole stands at the sign's at 623 and by the rule at 11; a rule's shelter stands at 190: only where
   OSM tags the stop's platform with one and no surveyed shelter stands near (maintainer, PR #1198, 2026-12-10; the
-  page's rule for our own stops stood one at every stop, which over the city gave 470, 267 of them where OSM tags none). Against the page's rules on the five lines' files (`stop_platform.py --check`), 164 of
+  page's rule for our own stops stood one at every stop, which over the city gave 470, 267 of them where OSM tags none). Against the page's rules on the five lines' files (`stop_platform.py --check`, while both stood), 164 of
   the 173 stops matched are the same to 1 cm and 1 m; the rest: the four lines' first stops whose route begins at
   them (below), three whose stop points the two builds place 1.4-2.8 m apart (#1026), Flora A (OSM draws it as two
   ways, 4.88 and 4.75 m out), and Královka, whose city stop point lies 20 and 57 m before its signs.
@@ -4061,6 +4061,38 @@ Review these when realism matters; most move into the build in M2.
   behind (`stop_behind`): 33 more stops have their platform's ends (583 → 616), and of the 7 that read as Vienna-type
   with the rule's fallback kerb of 6.0 m, five are none (Karlovo náměstí B, an island; Nádraží Holešovice, Náměstí
   Bratří Synků, Sídliště Ďáblice, Čechovo náměstí) and two have their kerb (Vysočanská 3.4, Vozovna Žižkov 4.8 m).
+  **The page reads the records and the tiles draw them, for both directions** (#1058, PR #1301): the tiles'
+  `platforms` layer holds, beside the strips, every stop's sign at its pole and its rule's shelter
+  (`tools/tile_platforms.py` `furniture`: 634 signs and 190 shelters over 229 tiles, 170 kB, on graph dc3f5662), and
+  both games draw them from it (`src/platforms.js` `buildStopFurniture`); the city's page stood signs at its own
+  route's stops only, the line game worked the opposite direction's out of its line file at each start.
+  `game.platforms` are the stops the route and the back route pass (`src/platformRules.js` `platformsOf`). On the
+  five lines all 174 stops keep their kerb, band and walk lanes; of the oncoming trams' 177 stop points 36 move
+  1.1-13.3 m, most of them on to 1 m before the stop's own sign where it stands past OSM's platform end (the
+  record's `p1`); Lazarská's two pieces of one platform are one stop point (lines 9, 23), Královka has one for line
+  23's trams back, and the unnamed platforms that are no stop (one on lines 9, 22, 23) are passed. A stop with no
+  platform's ends is 30 m back from 1 m past its sign for them (Staroměstská's sign on the bridge). **A sign stands on the tiles' ground**
+  where the survey draws the platform or the stop is Vienna-type: 801 of the 824 things, the ground a median 7 cm
+  under 0.18 m over the rail (the middle 90 %: -0.20 to +0.07 m), which is where the page stood them all; 16 on a
+  strip's top; 7 where the ground lies over 1 m off (a deck under or over the stop: Lihovar, Hlubočepy,
+  Staroměstská, Dědina, K Barrandovu) keep 0.18 m over the rail. **A surveyed shelter's model** (P.3, P.7, P.12, or
+  none for a footprint under 1 m long or 1 m wide or less) is the build's too (`tools/features.py` `shelter_model`,
+  the page's `shelterOf` rule run once).
+  **The maintainer's platforms** (`cityPlatforms`, #967's 12 answers, in since PR #1301): 12 of the 18 stops with no
+  platform's ends have them (628 of 634; left: Bílá Hora, Královka, Nádraží Braník, Divoká Šárka, Staroměstská's two).
+  A given platform of `type` "platform" is no Vienna-type stop whatever carriageway the survey has beside it
+  (`tools/city_placement.py`; Lihovar C and D read as ones, kerbs 4.9 and 5.3 m out, in a survey that still has the
+  ground under the bridge's approach there); one of type "street" says only that the stop has no platform strip of
+  its own, its kind stays the survey's (maintainer, PR #1301, 2026-12-14: "sidewalk level"; Líbeznická and Pražské
+  Jezulátko board from the sidewalk, 1.4 m right of the track in the survey). Lihovar C and D are part of the
+  bridge's sidewalk behind a high kerb, shared with cyclists, no strip (maintainer, PR #1301; facts of
+  `stopPlatforms`, `ground`). 39 Vienna-type stops, 3 strips then. A stop with a platform bound and no ends gets a
+  card of the "stops with no platform" set (`tools/city_stops_review.py`: Bílá Hora C, Divoká Šárka C, Královka G). **A platform is bound to the
+  edge it lies beside** where two edges' paths tie (a track's path runs on past its edge's ends,
+  `tools/city_platforms.py` `world`): the given platform at Ústřední dílny DP G, beside edge 2390 from its fourth
+  metre, went to the edge before it and its stop point to that edge's end, 37 m before the front the maintainer
+  gave; 104 of 689 platforms change their edge, the stops' records at three stops. A strip's far face goes down to
+  the tiles' ground only where that lies within 1 m under the rail (a stop on a deck the tiles' ground lies far under).
   A line's file has the same gap at its first stop (Levského, Bílá Hora, Spojovací, Sídliště Řepy: the page finds no
   platform there, the build does). A stop with no platform bound takes its Vienna type over the timetable's
   platform, as a line's does, in place of the 30 m before its stop point (5 stops' kerbs move: Staroměstská's two
