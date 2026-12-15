@@ -92,9 +92,13 @@ materials are this model's own.
 - **Spawn weights:** illustrative, not measured.
 - **Status:** A02, appearance accepted by the maintainer 2026-10-26; the final device review is open.
 - **Source:** "original parametric study assets prepared offline for this project". The recipe is `tools/prepare-traffic-assets.mjs` (Node with three r160).
-- **In the repo** since #250 (2026-11-23): the ten GLBs unchanged as `assets/cars/<type>-near.glb` and `-far.glb`, AGPL-3.0;
-  their sizes in `src/carTypes.js`, checked against the files by `tools/test_cartypes.py`. W above is over the mirrors;
-  over the tyres, which stand 6.5 cm out from the sills on every type, it is 1.89, 1.97, 1.97, 2.21 and 2.43 m.
+- **In the repo** (#250, #864): the ten class profiles based on that recipe live in `tools/car_models.js`.
+  `python -P -E tools/test_cars.py --bake` regenerates both levels in `assets/cars/` and their hashes using
+  the game's pinned three.js in Chromium. `python -I tools/test_cartypes.py` measures them against
+  `src/carTypes.js`. [Prague traffic](research/prague-traffic-2025.md) gives the dimensions and mix.
+- **Reference only** (#864): Karel's Rule the Rail `col-cars_pack02.zip` in the handoff has Fabia, Octavia,
+  120 and Stralis meshes (lights off/on) and a trailer. Its readme has no redistribution grant.
+  The lit meshes include headlight beams in their bounds. No mesh or texture from it is used.
 
 ### Pedestrians (`dist/traffic/assets/`)
 

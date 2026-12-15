@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The street vehicles as drawn (#250, #723): the five types' models (src/carTypes.js, assets/cars/) where the box cars
+// The street vehicles as drawn (#250, #723): the types' models (src/carTypes.js, assets/cars/) where the box cars
 // stand. As with the walkers' figures (src/people.js), the rules and the checks keep the box cars (src/models.js makeCar,
 // sized to their type by fitCar), posed by the steps and between them (src/between.js); before a draw this moves them
 // to a camera layer no camera draws and draws each type's models instanced at their poses. Every car in the camera's view
@@ -7,7 +7,7 @@
 // curve driven, its lamps lit by its state (the headlamps as daytime lights, the brake lamps while it slows or stands,
 // its indicators), its plates; the rest the far model, one primitive. A car's paint is its box car's colour, on the far
 // model too (its baked paint, the near model's colour, takes it); its fade is one value, a dissolve (no sorting).
-// Draw calls: per type the near body, lamps and plates and the far model, and the wheels of all types: 21 however many
+// Draw calls: per type the near body, lamps and plates and the far model, and the wheels of all types: at most 41 however many
 // cars (a box car drew 7: up to about 150, #723). ?boxcars keeps the box cars.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -94,9 +94,30 @@ function instanced(geo, mat, n, colours = false) {
   geo.setAttribute('instanceFade', new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1));
   const m = new THREE.InstancedMesh(geo, mat, n);
   m.count = 0;
+  m.visible = false;
   m.frustumCulled = false; // (its instances are anywhere: the geometry's bounds at the origin say nothing)
   if (colours) m.setColorAt(0, new THREE.Color()); // (creates the instance colours, which the shader needs from the start)
   return m;
+}
+
+// The ten types reserve space for a full queue each. Only upload occupied slots, even if several
+// syncs run between renders (three clears ranges after an upload).
+function upload(attr, n) {
+  attr.clearUpdateRanges();
+  attr.addUpdateRange(0, n * attr.itemSize);
+  attr.needsUpdate = true;
+}
+
+function publish(mesh) {
+  const n = mesh.count;
+  mesh.visible = n > 0;
+  if (!n) return;
+  upload(mesh.instanceMatrix, n);
+  if (mesh.instanceColor) upload(mesh.instanceColor, n);
+  const a = mesh.geometry.attributes;
+  upload(a.instanceFade, n);
+  if (a.instanceLamps) upload(a.instanceLamps, n);
+  if (a.instancePlate) upload(a.instancePlate, n);
 }
 
 // a type's models as instanced meshes: the near body (paint, glass, trim, alloy, cargo door), its lamps, its plates;
@@ -174,8 +195,8 @@ export class Cars {
       k.plates.geometry.setAttribute('instancePlate', new THREE.InstancedBufferAttribute(new Float32Array(NEAR_MAX * 2), 2));
       this.group.add(k.plates);
     }
-    // the wheels of all types: the hatchback's wheel at a radius of 1 m, each scaled to its type's radius (the five
-    // types' wheels are one mesh at their radii, 0.232 m wide)
+    // the wheels of all types: the hatchback's wheel at a radius of 1 m, each scaled to its type's radius (all
+    // types share the same tyre width)
     const w = meshesOf(assets[CAR_TYPES[0].id].near).find((m) => m.material.name === 'wheel_vertex');
     const wg = w.geometry.clone();
     wg.setAttribute('color', rgb(wg, w.material.color));
@@ -191,7 +212,7 @@ export class Cars {
     this.pool = [];
     this.sweep = 0;
     this.stats = { cars: 0, near: 0, far: 0 };
-    this._m = new THREE.Matrix4(); this._w = new THREE.Matrix4(); this._q = new THREE.Quaternion();
+    this._m = new THREE.Matrix4(); this._w = new THREE.Matrix4(); this._body = new THREE.Matrix4(); this._q = new THREE.Quaternion();
     this._p = new THREE.Vector3(); this._s = new THREE.Vector3(); this._e = new THREE.Euler(0, 0, 0, 'YXZ');
     this._c = new THREE.Color(); this._cam = new THREE.Vector3();
     this._f = new THREE.Frustum(); this._pv = new THREE.Matrix4(); this._sp = new THREE.Sphere();
@@ -290,9 +311,10 @@ export class Cars {
     const clock = t;
     for (const r of near) {
       this.near.add(r.key);
-      const k = this.types.get(r.type), i = k.body.count++;
+      const k = this.types.get(r.type.base || r.type), i = k.body.count++;
       k.lamps.count++; k.plates.count++;
-      k.body.setMatrixAt(i, r.m); k.lamps.setMatrixAt(i, r.m); k.plates.setMatrixAt(i, r.m);
+      const scale = r.type.scale || 1, body = this._bodyMatrix(r);
+      k.body.setMatrixAt(i, body); k.lamps.setMatrixAt(i, body); k.plates.setMatrixAt(i, body);
       k.body.setColorAt(i, r.paint || this._c.set(0x808080));
       for (const mesh of [k.body, k.lamps, k.plates]) mesh.geometry.attributes.instanceFade.setX(i, r.alpha);
       const on = r.signal !== null; // (the box car's indicator, blinking by the traffic's clock: src/trafficView.js)
@@ -312,7 +334,7 @@ export class Cars {
         // (steered about Y: a left turn, the yaw growing, turns the model's +X towards its left, -Z; the GLB's four wheels
         // are one mesh, unmirrored)
         if (w.front) this._w.premultiply(this._m.makeRotationY(r.s.steer));
-        this._w.premultiply(this._m.makeTranslation(w.p.x, w.p.y, w.p.z)).multiply(this._m.makeScale(rad, rad, 1));
+        this._w.premultiply(this._m.makeTranslation(w.p.x * scale, w.p.y * scale, w.p.z)).multiply(this._m.makeScale(rad, rad, 1));
         this.wheels.setMatrixAt(wheels, this._w.premultiply(r.m));
         this.wheels.geometry.attributes.instanceFade.setX(wheels, r.alpha);
         wheels++;
@@ -322,26 +344,25 @@ export class Cars {
     let far = 0;
     for (const r of this.recs) {
       if (keep.has(r.key)) continue;
-      const k = this.types.get(r.type);
+      const k = this.types.get(r.type.base || r.type);
       if (k.far.count >= FAR_MAX) continue;
       const i = k.far.count++;
-      k.far.setMatrixAt(i, r.m);
+      k.far.setMatrixAt(i, this._bodyMatrix(r));
       k.far.setColorAt(i, r.paint || this._c.set(0x808080));
       k.far.geometry.attributes.instanceFade.setX(i, r.alpha);
       far++;
     }
-    for (const k of [...this.types.values()]) {
-      for (const mesh of [k.body, k.lamps, k.plates, k.far]) {
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.geometry.attributes.instanceFade.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      }
-      k.lamps.geometry.attributes.instanceLamps.needsUpdate = true;
-      k.plates.geometry.attributes.instancePlate.needsUpdate = true;
+    for (const k of this.types.values()) {
+      publish(k.body); publish(k.lamps); publish(k.plates); publish(k.far);
     }
-    this.wheels.instanceMatrix.needsUpdate = true;
-    this.wheels.geometry.attributes.instanceFade.needsUpdate = true;
+    publish(this.wheels);
     Object.assign(this.stats, { cars: this.recs.length, near: near.length, mirror: near.filter((r) => r.mirror).length, far, clock });
+  }
+
+  // The GLB faces +X. Scale the body and axle positions, leaving the steering frame unscaled.
+  _bodyMatrix(r) {
+    const s = r.type.scale;
+    return s ? this._body.copy(r.m).scale(this._s.set(s, s, 1)) : r.m;
   }
 
   // a plate in the atlas's cell: white with the blue EU band, black characters

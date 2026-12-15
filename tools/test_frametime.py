@@ -35,6 +35,9 @@ def main():
     faulthandler.cancel_dump_traceback_later()
     fails = []
     hy, simple = rows
+    for row in [hy, simple, zoomed, switched]:
+        if not row["frameMedian"] <= row["frameP95"] <= row["frameP99"]:
+            fails.append(f"frame time percentiles out of order for {row['model']}")
     if simple["pixelRatio"] != 1 or simple["drawn"] != [1280, 720]:
         fails.append(f"the page's own pixel ratio: {simple['pixelRatio']}, {simple['drawn']} drawn")
     if zoomed["pixelRatio"] != 2 or zoomed["drawn"] != [2560, 1440] or zoomed["canvas"] != zoomed["drawn"]:

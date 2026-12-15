@@ -4,7 +4,7 @@
     python -I tools/test_cartypes.py
 
 For every type CAR_TYPES lists: its near and far GLB present with the size and SHA-256 assets/cars/LICENSE.txt
-states and a row in ASSETS.md; the near model's sizes as the table gives them (length, width over the tyres,
+states and a row in ASSETS.md; the near model's sizes as the table gives them (length, body width, tyres inside,
 over the mirrors, height, wheelbase, track, wheel radius; within 3 mm), standing on the ground, centred between
 its axles; its steering (steer_FL/FR at the front wheels' centres with the wheels under them, each wheel's
 geometry centred on its node, so a yaw turns it about its own vertical axis and a turn about Z rolls it); its lamps
@@ -174,8 +174,11 @@ def place(lo, hi, length):
 def check_near(t, m, need):
     pts = m.all()
     (x0, y0, z0), (x1, y1, z1) = box(pts)
-    low = [q for q in pts if q[1] < 0.9]  # (below the mirrors)
-    sizes = {"length": x1 - x0, "mirrors": z1 - z0, "height": y1 - y0, "width": 2 * max(abs(q[2]) for q in low)}
+    # Measure the body independently of wheels, mirrors and trim. On the two trucks the widest
+    # part is the cargo box, entirely above the cab's sills.
+    body = m.material("paint")
+    width = 2 * max((abs(q[2]) for q in body), default=0)
+    sizes = {"length": x1 - x0, "mirrors": z1 - z0, "height": y1 - y0, "width": width}
     for k, v in sizes.items():
         need(abs(v - t[k]) <= TOL, f"{k} {v:.3f} m, the table {t[k]}")
     need(abs(y0) <= TOL, f"the lowest point {y0:.3f} m, not on the ground")
@@ -195,6 +198,7 @@ def check_near(t, m, need):
         o, so = apply(m.W(wi), [0, 0, 0]), apply(m.W(si), [0, 0, 0])
         need(all(abs(o[a] - so[a]) <= 1e-4 for a in range(3)), f"steer_{w} not at wheel_{w}'s centre")
         lo, hi = box(m.under(wi))
+        need(max(abs(lo[2]), abs(hi[2])) <= width / 2 + 1e-5, f"wheel_{w} outside the body")
         c = [(lo[a] + hi[a]) / 2 for a in range(3)]
         need(all(abs(c[a] - o[a]) <= TOL for a in range(3)), f"wheel_{w}'s geometry not centred on its node")
         need(abs((hi[1] - lo[1]) / 2 - t["wheelRadius"]) <= TOL and abs(o[1] - t["wheelRadius"]) <= TOL,
@@ -225,6 +229,8 @@ def main():
     stats = []
     if not types:
         fails.append("src/carTypes.js: no CAR_TYPES")
+    if len(types) != 10 or abs(sum(t["weight"] for t in types) - 100) > 1e-6:
+        fails.append("expected ten classes with shares totalling 100%")
     for t in types:
         def need(ok, what, t=t):
             if not ok:
@@ -243,12 +249,14 @@ def main():
                 need(files[name] == (len(data), hashlib.sha256(data).hexdigest()), f"{name}: size or SHA-256 not as LICENSE.txt lists")
             need(any(f"assets/cars/{name}" in r or "assets/cars/" in r and "<type>" in r for r in rows), f"{name} has no row in ASSETS.md")
             m = Model(path)
-            tris = sum(m.j["accessors"][p["indices"]]["count"] // 3 for mesh in m.j["meshes"] for p in mesh["primitives"])
+            tris = sum(m.j["accessors"][p["indices"]]["count"] // 3
+                       for node in m.j["nodes"] if "mesh" in node for p in m.j["meshes"][node["mesh"]]["primitives"])
             stats.append((name, len(m.prims), tris))
             if level == "near":
                 near = check_near(t, m, need)
             else:
-                (x0, y0, _), (x1, y1, _) = box(m.all())
+                (x0, y0, z0), (x1, y1, z1) = box(m.all())
+                need(abs(z1 - z0 - t["width"]) <= TOL, f"far: width {z1 - z0:.3f}, the table {t['width']}")
                 need(len(m.prims) == 1, f"far: {len(m.prims)} primitives")
                 if near:
                     need(abs(x1 - x0 - near["length"]) <= 0.03 and abs(y1 - y0 - near["height"]) <= 0.03,
@@ -265,6 +273,13 @@ def main():
         check_near(types[0], m, lambda ok, what: ok or sample.append(what))
         if not any(s.startswith("headlamp at") for s in sample):
             fails.append(f"the lamp check missed headlamps moved to the rear: {sample}")
+        m = Model(os.path.join(CARS, f"{types[0]['id']}-near.glb"))
+        m.prims = [(i, mt, [[x, y, z * 1.1] for x, y, z in pts] if mt == "wheel_vertex" else pts)
+                   for i, mt, pts in m.prims]
+        sample = []
+        check_near(types[0], m, lambda ok, what: ok or sample.append(what))
+        if not any("outside the body" in s for s in sample):
+            fails.append(f"the width check missed wheels outside the body: {sample}")
     for name, prims, tris in stats:
         print(f"  {name:16} {prims:2} primitives {tris:5} triangles")
     for f in fails:
