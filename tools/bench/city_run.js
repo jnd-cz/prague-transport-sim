@@ -37,7 +37,6 @@
 import { stuckWatch } from './stuck.js';
 import { stopsWatch } from './stops.js';
 import { Autopilot } from '../../src/autopilot.js';
-import { tramBoxes } from '../../src/traffic.js';
 import { trafficWatch } from '../traffic_lint.js';
 
 export const WEATHERS = { autumn: 'leaves', rain: 'rain', winter: 'snow' }; // (a check's weather, as the menu names it)
@@ -70,8 +69,8 @@ function watchers(A, checks, R, load) {
 
 // The traffic's watcher (tools/traffic_lint.js) on the city's ride: the line game's fields it reads, from the ride's
 // (our front at the ride's s, the run's route as drawn, no signals of an opposite route, no climate); the timetable's
-// trams near as vehicles of its look, each car of a set where its route places it (src/traffic.js tramBoxes, as the cars
-// see them, src/cityTraffic.js `others`); the traffic's models posed after each step, as the line game's run does
+// trams near as vehicles of its look, each car of a set as its model stands; the traffic's models posed after each step,
+// as the line game's run does
 // (src/run.js stepTraffic), where the city's page poses them only in its frames
 function cityTrafficWatch(A) {
   const X = A.traffic;
@@ -83,16 +82,20 @@ function cityTrafficWatch(A) {
   }, ground: { profile: { height: (s) => ride.height(s) } } };
   const g = { route, signals: [], climate: null, tram: { get s() { return ride.s; }, get cars() { return A.tram.cars || 1; } },
     get nextStop() { return A.game.nextStop; } };
-  const ids = new WeakMap(), z = (x, y) => X.traffic.ground.trackAt(x, y);
+  // (each car of a set as its model stands, posed after every step, src/cityDrive.js api.step: at its track's height, as
+  // the line game's watcher reads the AI trams' models; a box at the ground's height under a track over a road's tunnel
+  // put a car in the tunnel inside it)
+  const ids = new WeakMap();
   let n = 0;
   const more = () => {
     const out = [];
     for (const [v, m] of A.trams?.near || []) {
       let id = ids.get(v);
       if (!id) ids.set(v, (id = `tt${++n}`));
-      const R = X.viewOf(m.R);
-      tramBoxes(m.place.s, v.cars ?? 1, (q) => { const p = R.at(q); return [p.x, p.y, z(p.x, p.y), 0]; }).forEach((b, k) =>
-        out.push({ id: `${id}/${k}`, group: id, kind: 'timetable tram', x: b.x, y: b.y, z: b.z, hx: b.hx, hy: b.hy, l: 7.0, w: 1.25 }));
+      (m.model?.userData.cars || []).forEach((c, k) => {
+        const p = c.position, ry = c.rotation.y;
+        out.push({ id: `${id}/${k}`, group: id, kind: 'timetable tram', x: p.x, y: -p.z, z: p.y, hx: Math.sin(ry), hy: -Math.cos(ry), l: 7.0, w: 1.25 });
+      });
     }
     return out;
   };
