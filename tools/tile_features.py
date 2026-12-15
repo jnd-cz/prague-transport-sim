@@ -51,6 +51,13 @@ for the name on its fascia (src/platforms.js buildShelters): a tile has no line'
 **Where a record goes:** to the tile its point lies in. Every kind goes, drawn yet or not, so that a kind the page
 learns to draw needs no build.
 
+**A bicycle parking's stands** (#720: the page spread them at each start, src/furniture.js): `stands`, each stand's x,
+y and the ground's height under it, [x, y, gz, ...] a record: (capacity + 1) // 2 of them (one without a capacity),
+STAND_GAP m apart side by side along its front, the row's middle at the record's point. On a slope each stands on its
+own ground; the page stood them all at the record's. A stand whose ground is more than STAND_STEP m from the
+record's keeps the record's height: there it reaches onto another level (a stairwell's edge by the railway bridge at
+Vyšehrad stood one 3.9 m up).
+
 **A tile's file** (tools/tile_file.py), beside its ground's: the header is a feature file of the tile's records
 (`version`, `groups`: each group's columns as data/city.features.json has them, cut to the tile, with `gz`); no payload.
 """
@@ -88,6 +95,33 @@ SPAN_OVER = 6.74   # m over the top of rail a span hangs from (src/catenary.js, 
 RISE = 1.5         # m over its foot a pole on ground over its span's height holds the span (#1174)
 ARM_MAX = 9.0      # m off its track: a lone anchor farther carries no bracket arm (tools/catenary.py ARM)
 LOW = 0.3          # m under its normal height: the wire there hangs from a structure (where the wire file has no roofs)
+STAND_GAP = 1.0    # m between a bicycle parking's stands, side by side (docs/research/osm2world/objects.md, idea 8)
+STAND_STEP = 0.3   # m: a stand whose ground is this far from its record's stands at the record's height (another level)
+
+
+def stands(g, z, zs, ground):
+    """A bicycle parking group's `stands` column (the module's text): its records' stands, [x, y, gz, ...] each, the
+    ground asked at each stand and moved as the record's height was from the ground's at its point (`z` the record's
+    heights, `zs` the ground's there: a record on a deck keeps its stands on it)."""
+    xy = np.asarray(g["xy"], float).reshape(-1, 2)
+    caps = g.get("capacity") or [None] * len(xy)
+    head = g.get("heading") or [0] * len(xy)
+    pts, own = [], []
+    for i, (x, y) in enumerate(xy.tolist()):
+        n = max(1, -(-(caps[i] or 2) // 2))
+        h = math.radians(head[i] or 0)
+        for k in range(n):
+            a = (k - (n - 1) / 2) * STAND_GAP   # (along the front: at right angles to the way it faces)
+            pts.append((x - a * math.cos(h), y + a * math.sin(h)))
+            own.append(i)
+    gz = ground(np.array([p[0] for p in pts]), np.array([p[1] for p in pts])) if pts else np.zeros(0)
+    out = [[] for _ in xy]
+    for (px, py), i, zg in zip(pts, own, gz.tolist()):
+        lift = z[i] - zs[i] if math.isfinite(z[i]) and math.isfinite(zs[i]) else 0.0
+        zr = z[i] if math.isfinite(z[i]) else None
+        zz = zg + lift if math.isfinite(zg) and (zr is None or abs(zg + lift - zr) <= STAND_STEP) else zr
+        out[i] += [round(px, 2), round(py, 2), None if zz is None else round(float(zz), 2)]
+    return out
 
 
 def columns(group):
@@ -331,6 +365,8 @@ def cut(features, ground, T, E0, N0, names=None, rail=None, log=None, decks=None
             z, on = stand(g, z, rail, log)
         else:
             z, on = on_decks(g, xy, z, decks, facts, log)
+        if g["kind"] == "bicycle_parking":
+            g["stands"] = stands(g, z, zs[at - n:at], ground)
         heights.append((z, on))
     hung, counts = hangs(groups, [z for z, _ in heights], drawn or rail, under)
     if log is not None:
