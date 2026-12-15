@@ -258,8 +258,10 @@ export async function giveway() {
   const A = window.ride;
   if (!A?.traffic) throw new Error('no traffic on this ride: no lanes to read');
   const { run: give } = await import('./giveway.js');
-  // (a way's level as the traffic's loop reads it, src/traffic.js: the lanes' heights where the tiles round the focus are
-  // held, else the far ground's, src/cityTraffic.js cityGround; the city's page has no deck or tunnel heights yet)
+  // (a way's level as the traffic's loop reads it, src/traffic.js: the lanes' heights where the tiles within 700 m of the
+  // run's start are held, src/networkFeed.js; past them the far ground's coarse grid, src/cityTraffic.js cityGround, metres
+  // off a street's own height on a hillside, where a drive reads the held tiles. So past the start a way is put on
+  // another level, or not, by the far grid: a picture of the rule, measured and not judged, as the line game's, #602)
   const r = give(A.traffic.traffic, { tram: { cars: A.tram.cars || 1 }, line: 'city' });
   return { ...r, routeKm: +(A.traffic.traffic.route.length / 1000).toFixed(2) };
 }
