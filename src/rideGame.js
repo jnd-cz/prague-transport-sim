@@ -1028,8 +1028,8 @@ export class RideGame {
     return true;
   }
 
-  // those on their way: one at its access is off the list; one held up past COME_LATE s, gone with its tile or leaving,
-  // comes in from the access at once (and the walker fades where it is)
+  // those on their way: one at its access is off the list; one whose walker is gone comes in from the access at once; one not
+  // there COME_LATE s after their time walks on as a walker.
   // One still on the footways while the tram stands at their stop runs where a walk to their door would not reach it RUN_IF s
   // before the departure time and a run would RUN_HOPE s after it (src/game.js _updateRunners: to the access, and from it
   // along the platform to the door nearest it)
