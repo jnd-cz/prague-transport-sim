@@ -59,7 +59,7 @@ COME = """async ([dt, i, due, max]) => {
   A.pilot = null;
   const runners0 = new Set(G.runners);
   st.nextCome = G.clock + due;
-  const out = { frames: [] };
+  const out = { frames: [], free: TR.slots ? TR.slots.filter((x) => !x).length : null, cap: TR.walkerCap, access: G.stopAccess.of(st).length };
   let walker = null, runner = null;
   for (let k = 0; k < max; k++) {
     A.step(dt, 10);
