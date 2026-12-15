@@ -1700,6 +1700,20 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     `ground_mesh.tube_ground` (square tubes; Vyšehrad keeps the rock tunnel's rules) the metres of track with ground
     inside a tube, read across the tram's width (`tile_tunnels.measure`): Barrandov east 135.4 -> 0, west 41.0 -> 0,
     Třebenická 16.6 -> 0 (five tiles built locally; Vyšehrad's 3.8 m as before).
+  - *Vyšehrad's mouths* (measured 2026-12-15 on data 2026-12-14a, tile e-1488_n-2092 built locally). The rock tunnel's
+    rules read a corridor, not a tube: the line page cuts its own hole in the hill there (`src/world.js` attachGround),
+    and the tiles have none, so the raster's cliff stood in both mouths. 3.8 m of track had ground under the vault,
+    and from the road at the south mouth the vault did not show at all. With the round tube under `tube_ground` too
+    (the hill over it, the approach at the rails, the mouth open): 0 m inside and 0 m over the rails within 30 m
+    outside. The survey reaches past a mouth into the hill: the road (area 4609) 3 m, the grass strip east of the
+    track (6894) 2 m. At its own heights, 13 m under the hill, that left a slot whose step stood in the vault's wall, a
+    green band inside the south mouth. Over the tube and beside it between the mouths the ground is now no lower than
+    the raster (`ground_mesh.beside_tubes`); in front of the mouths the corridor's rules hold as before (the road at the
+    rails, the north gate's strip). The rock's side of each mouth: the north one has the sidewalk at the rails for
+    1 m and the rock 7.5 m over the rails 2 m out; the south one the cliff from the cut's edge (1.0 m over the rails
+    0.5 m out, 3.6 m at 1 m). So a wing wall stands at the south mouth's east side (5 m long, falling with the cliff)
+    and none at the north. The real north gate (the place `vysehrad-tunnel-mouths`, Street View) has battlements and a
+    wing wall 6 m tall along the sidewalk: drawn from a fact, a later step.
   - *The overhead line.* The rule stood 44 poles inside Barrandov's two plans, on the street over them; in a tube it
     stands none now. Třebenická's 9 and Vyšehrad's 4 rosettes are the archive's, on the walls. At 5.34 m the wire ran
     over Třebenická's roof, where the street leaves 4.6 m; under a box it now hangs under the roof
