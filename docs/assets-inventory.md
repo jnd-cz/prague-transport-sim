@@ -96,27 +96,22 @@ materials are this model's own.
   `python -P -E tools/test_cars.py --bake` regenerates both levels in `assets/cars/` and their hashes using
   the game's pinned three.js in Chromium. `python -I tools/test_cartypes.py` measures them against
   `src/carTypes.js`. [Prague traffic](research/prague-traffic-2025.md) gives the dimensions and mix.
-- **External candidates, reviewed 2026-12-15** (#864). [Karel's site, Copyright](https://rtrmodels.weebly.com/)
-  permits editing, copying and reuse in other products when use is free to others. Karel asks for prior
-  contact for a financial release. Keep those terms with any conversion and record the source and credit in
-  [ASSETS.md](../ASSETS.md) before shipping. The site gives no AGPL relicensing permission.
-  No Rule the Rail assets ship with #864.
+- **Karel's vehicles, reviewed 2026-12-15** (#864). The [local study](../tools/rtr/README.md)
+  compares three Škodas with the generated fleet, puts them and five Karosa liveries in a local
+  game and shows ČD 810 + Bdtax 782 in two liveries. The [asset register](../ASSETS.md) records
+  the separate terms. The distribution leaves the study out.
+- The [colourable cars set 02](https://rtrmodels.weebly.com/others.html) matches the handoff ZIP by
+  SHA-256. It also contains a Stralis and trailer. Lit meshes contain beams, and the lit Octavia
+  names a missing PNG. The missing `005arnyaa.dds` is only a shadow on the selected vehicles.
 
-The [colourable cars set 02](https://rtrmodels.weebly.com/others.html) download matches the handoff's
-`col-cars_pack02.zip` (SHA-256 `ffc2bc8af428dfc10b519523bb1ca4fc534c55c0a66e0dbbc2bc277bd7694027`).
-It has Fabia, Octavia, Škoda 120 and Stralis meshes and a trailer. The lit variants include beams in their
-bounds. Start from the unlit versions for sizing and use the game's lamps. All nine meshes reference
-`005arnyaa.dds`, missing from this ZIP. The lit Octavia also names `col_cars.png` where the ZIP has a DDS.
-
-Other [street packs](https://rtrmodels.weebly.com/others.html) checked by DirectX mesh face count and
-texture filename. A matching filename does not establish texture rights.
+Other [street packs](https://rtrmodels.weebly.com/others.html), checked by DirectX mesh face count and
+texture filename. Prague suitability follows the maintainer's review (2026-12-15).
 
 | Candidate | Faces per mesh | Fit for Prague |
 |---|---:|---|
-| City and park lamps | 237, 419 | Both colourable. All referenced textures included. |
-| Bus stop and tram island | 374, 394 | All referenced textures included. Keep stop names, timetables and platform geometry driven by city data. |
-| Czech railway crossing signs and Z11 roadside post | 48–180, 32 | All referenced textures included. Use at mapped crossings and roads. |
-| Karosa C734 and C954e | 441, 546 | Five liveries across two buses. Both types reference the same absent DDS as the cars. |
+| City and park lamps | 237, 419 | Omitted. Consider grey variants only outside the centre. |
+| Bus stop and tram island | 374, 394 | Rejected for Prague. |
+| Czech railway crossing signs and Z11 roadside post | 48–180, 32 | Possible at mapped crossings and roads. |
 
 ### Pedestrians (`dist/traffic/assets/`)
 
