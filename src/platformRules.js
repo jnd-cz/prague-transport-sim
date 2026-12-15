@@ -39,10 +39,16 @@ export function platformsOf({ data, route, backRoute }) {
 // how our passengers walk (#249, stopWalk). A stop with no record (a terminus the route's pieces stop short of,
 // ?lists=line): the line file's stop type, the band BARE.
 export function stopOf({ stop, data }) {
-  const st = data.stops[stop.i], c = st.city;
-  stop.kerb = c ? c.vienna : st.vienna ?? null;
+  const st = data.stops[stop.i];
+  platformOf(stop, st.city ?? null, st.vienna ?? null);
+}
+
+// one stop's platform from the city's record of it (c: { vienna, band }, src/placementAlong.js stops; null: none, the stop's
+// own kerb or none): a run's stops on the city's page take theirs so (src/rideGame.js, #1203)
+export function platformOf(stop, c, kerb = null) {
+  stop.kerb = c ? c.vienna ?? null : kerb;
   stop.vienna = stop.kerb !== null;
-  stop.band = c ? c.band : stop.vienna ? [stop.kerb, stop.kerb + 2] : BARE;
+  stop.band = c?.band ? c.band : stop.vienna ? [stop.kerb, stop.kerb + 2] : BARE;
   stop.walk = stopWalk(stop);
 }
 
