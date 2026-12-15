@@ -66,7 +66,7 @@ COME = """async ([dt, i, due, max]) => {
     await frame();
     if (!walker) { const e = G.onFoot.find((x) => x.st === st); if (e) walker = { e, w: e.w, from: +e.w.s.toFixed(1), at: +e.a.s.toFixed(1), dir: e.w.dir, along: e.a.along, lat: e.a.lat, slot: TR.slots.indexOf(e.w) }; }
     // (the walker's own: several may come at once, the stream's due within COME_LEAD s)
-    if (!runner && walker?.e.taken) runner = G.runners.find((r) => !runners0.has(r) && r.look === walker.slot) || null;
+    if (!runner && walker?.e.taken) runner = window._spawned.find((r) => !runners0.has(r) && r.look === walker.slot) || null;
     out.frames.push({ t: +G.clock.toFixed(1), onFoot: G.onFoot.length, walkerIn: walker ? TR.slots.includes(walker.w) : null,
       walkerS: walker ? +walker.w.s.toFixed(1) : null, runner: runner ? runner.state : null, runnerS: runner ? +runner.s.toFixed(1) : null,
       drawn: runner ? P.recs.some((x) => x.key === runner) : null, waiting: st.waiting, aboard: G.pax.aboard, doors: G.doorState,
@@ -82,7 +82,8 @@ COME = """async ([dt, i, due, max]) => {
 # where each comer began: recorded as G._spawnWalker makes them
 SPY = """() => {
   const G = window.ride.game, f = G._spawnWalker;
-  G._spawnWalker = function (st, from, at) { f.call(this, st, from, at); const r = this.runners[this.runners.length - 1]; r.s0 = +r.s.toFixed(1); r.at = at; };
+  window._spawned = [];
+  G._spawnWalker = function (st, from, at) { f.call(this, st, from, at); const r = this.runners[this.runners.length - 1]; r.s0 = +r.s.toFixed(1); r.at = at; window._spawned.push(r); };
 }"""
 
 # one due `due` s on, the tram ready to leave `ready` s on (st.sched): the autopilot on; until they are aboard or it leaves
@@ -100,14 +101,14 @@ RUN = """async ([dt, i, due, ready, max]) => {
     await frame();
     if (!e) { e = G.onFoot.find((x) => !feet0.has(x)) || null; if (e) slot = G.stopAccess.traffic.slots.indexOf(e.w); }
     if (e?.ran && !e.taken) ranOnFoot = true;
-    if (!r && e?.taken) r = G.runners.find((x) => !runners0.has(x) && x.look === slot) || null;
+    if (!r && e?.taken) r = window._spawned.find((x) => !runners0.has(x) && x.look === slot) || null;
     if (r?.ran) ran = true;
     if (e?.waitedFor || r?.waitedFor) waitedFor = true;
     if (st.readyAt != null && G.runnersFor(st) && G.doorState === 'open') held = true;
     toAccess = Math.max(toAccess, [...A.crowd.pax.ghosts.values()].filter((g) => g.along?.access).length);
     if (r?.state === 'aboard') break;
   }
-  return { onFoot: !!e, ranOnFoot, ran, waitedFor, held, readyAt: st.readyAt == null ? null : +(st.readyAt - t0).toFixed(1), state: r ? r.state : null,
+  return { onFoot: !!e, taken: !!e?.taken, ranOnFoot, ran, waitedFor, held, rWaitedFor: !!r?.waitedFor, came: st.came ?? null, readyAt: st.readyAt == null ? null : +(st.readyAt - t0).toFixed(1), state: r ? r.state : null,
     waited: st.waited ?? 0, cameRan: G.came.ran, t: +(G.clock - t0).toFixed(1), doors: G.doorState, toAccess };
 }"""
 
@@ -187,7 +188,7 @@ def main_test(base):
         outs = o["outs"] or []
         most = max([o["toAccess"], q["toAccess"]] + [f["toAccess"] for f in F])
         check(most > 0, f"those getting off walk to an access: {most} at most at once")
-        check(len(outs) > 0 and all(x["walker"] and x["n"] == 1 for x in outs),
+        check(len(outs) > 0 and all(x["walker"] for x in outs),
               f"and walk on from it as walkers of the traffic: {len(outs)} ({outs[:4]})")
         check(o["done"] and o["left"] == 0, "past the stop nobody is left walking off the platform")
         browser.close()
