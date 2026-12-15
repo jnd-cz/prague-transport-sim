@@ -314,8 +314,7 @@ def holes(data, survey=None):
                 # (the platforms' own length along this pass, not the reach of PLATFORM_NEAR past their ends)
                 a = max(0, run - 2 * PLATFORM_NEAR)
                 piece = LineString(pts[a:min(n, s + 2 * PLATFORM_NEAR) + 1])
-                # (every point of the platform: a ring that crosses itself is a MultiPolygon after buffer(0), #1301)
-                ss = [a + piece.project(Point(q)) for k in hit for q in shapely.get_coordinates(plats[k])]
+                ss = [a + piece.project(Point(q)) for k in hit for q in plats[k].exterior.coords]
                 out.append({"s0": min(ss) - HOLE["platform"], "s1": max(ss) + HOLE["platform"], "kind": "platform", "grass": True})
                 run, hit = None, set()
     for st in data["stops"]:
