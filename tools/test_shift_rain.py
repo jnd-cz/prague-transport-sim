@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A line game's shift in rain starts (#1188, #1315): python -P -E tools/test_shift_rain.py [--line 23] [--seeds 1,2]
 
-tools/serve.py's handler on a free port, Chromium on the GPU (tools/gpu.py). Line 23 in rain, seeds 1 and 2, started as
-the seeded checks start a run (tools/bench/u3.js: window.startRun with the autopilot; drawing off, as tools/headless.py
-has it): the shift shows within START s, its game steps on for a few seconds, and the page throws nothing. In the second
-pack's compare both seeds stopped at the start: the shift's programs were awaited with renderer.compileAsync, whose
-poll in a timer threw on a material disposed meanwhile ("Cannot read properties of undefined (reading 'isReady')"),
-past the caller's try, and never settled (src/main.js compileAhead now).
+tools/serve.py's handler on a free port, Chromium on the GPU (tools/gpu.py). Line 23 in rain, seeds 1 and 2, driven as
+the seeded checks drive it (tools/bench/u3.js, its autopilot; drawing off, as tools/headless.py has it): the drive
+reaches AT m along the route within START s, and the page throws nothing. In the second pack's compare both seeds
+stopped at the start: the shift's programs were awaited with renderer.compileAsync, whose poll in a timer threw on a
+material disposed meanwhile ("Cannot read properties of undefined (reading 'isReady')"), past the caller's try, and
+never settled (src/main.js compileAhead now).
 """
 import argparse
 import faulthandler
@@ -21,19 +21,44 @@ import gpu  # noqa: E402
 import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-START = 120  # s: the shift shown by then
+START = 300  # s: the drive to AT done by then
+AT = 1500     # m along the route the drive goes
 
-RUN = """async ([seed, most]) => {
-  window.headless = true;
-  const t0 = performance.now();
-  const started = window.startRun({ seed, startStop: 0, trip: 40, weather: 'rain', obstacles: 'normal', temp: 'autumn', autopilot: true })
-    .then(() => 'ok', (e) => 'failed: ' + (e?.message || e));
-  const r = await Promise.race([started, new Promise((ok) => setTimeout(() => ok('timeout'), most * 1000))]);
-  const shown = document.getElementById('menu').classList.contains('hidden') && !!window.game;
-  const s0 = window.game ? window.game.clock : null;
-  await new Promise((ok) => setTimeout(ok, 3000));
-  return { r, ms: Math.round(performance.now() - t0), shown, weather: window.game?.opts?.weather ?? null,
-    stepped: window.game && s0 !== null ? +(window.game.clock - s0).toFixed(2) : null };
+RUN = """async ([seed, most, at]) => {
+  // (the seeded checks' own drive, tools/bench/u3.js, as the rain check runs it, to `at` m along the route)
+  const t0 = performance.now(), { run } = await import('/tools/bench/u3.js');
+  const done = run(seed, { weather: 'rain', stopAt: at }).then((r) => ({ ok: true, steps: r.steps, s: Math.round(window.game.tram.s) }),
+    (e) => ({ ok: false, why: String(e?.message || e) }));
+  const r = await Promise.race([done, new Promise((ok) => setTimeout(() => ok({ ok: false, why: 'timeout' }), most * 1000))]);
+  return { ...r, ms: Math.round(performance.now() - t0), shown: document.getElementById('menu').classList.contains('hidden'),
+    weather: window.game?.opts?.weather ?? null };
+}"""
+
+# a material disposed while the programs are awaited (its renderer properties empty: no program), for three's
+# compileAsync and for src/compileAhead.js: what each does, in at most 5 s
+HAZARD = """async () => {
+  const THREE = await import('three'), { compileAhead } = await import('/src/compileAhead.js'), R = window.renderer;
+  const scene = () => {
+    const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, 0.1, 100), mats = [];
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.MeshStandardMaterial({ color: 0x404040 + i });
+      m.customProgramCacheKey = () => `hazard-${i}-${performance.now()}`;
+      m.onBeforeCompile = (sh) => { sh.fragmentShader = `// ${i} ${performance.now()}
+` + sh.fragmentShader; };
+      s.add(new THREE.Mesh(new THREE.BoxGeometry(), m)); mats.push(m);
+    }
+    cam.position.set(0, 0, 5);
+    return { s, cam, victim: mats[3] };
+  };
+  const outcome = async (wait) => {
+    const { s, cam, victim } = scene(), get = R.properties.get;
+    R.properties.get = function (o) { return o === victim ? {} : get.call(this, o); };
+    try {
+      return await Promise.race([wait(s, cam).then(() => 'settled', (e) => 'rejected: ' + (e?.message || e)),
+        new Promise((ok) => setTimeout(() => ok('never settled in 5 s'), 5000))]);
+    } finally { R.properties.get = get; }
+  };
+  return { three: await outcome((s, c) => R.compileAsync(s, c)), ours: await outcome((s, c) => compileAhead(R, s, c)) };
 }"""
 
 
@@ -60,6 +85,19 @@ def main():
         with sync_playwright() as p:
             browser, name = gpu.launch(p)
             print(f"WebGL: {name}", flush=True)
+            # the hazard itself, on the line's page (its renderer): three's wait, ours
+            page = browser.new_page(viewport={"width": 1280, "height": 720})
+            errors = []
+            page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line={args.line}", timeout=300000)
+            page.wait_for_function("() => !!window.renderer", timeout=300000)
+            hz = page.evaluate(HAZARD)
+            page.wait_for_timeout(200)
+            print(f"a material disposed while awaited: three's compileAsync {hz['three']!r}, compileAhead {hz['ours']!r};"
+                  f" page errors {errors[:2]}", flush=True)
+            if hz["ours"] != "settled":
+                fails.append(f"compileAhead with a disposed material: {hz['ours']}")
+            page.close()
             for seed in (int(x) for x in args.seeds.split(",")):
                 page = browser.new_page(viewport={"width": 1280, "height": 720})
                 page.add_init_script("window.headlessDraw = false")
@@ -67,14 +105,12 @@ def main():
                 page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
                 page.goto(f"http://127.0.0.1:{server.server_port}/?line={args.line}", timeout=300000)
                 page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden') && !!window.startRun", timeout=300000)
-                r = page.evaluate(RUN, [seed, START])
+                r = page.evaluate(RUN, [seed, START, AT])
                 print(f"line {args.line} rain seed {seed}: {r}, page errors {errors[:2]}", flush=True)
-                if r["r"] != "ok" or not r["shown"]:
-                    fails.append(f"seed {seed}: the shift did not start ({r['r']}, shown {r['shown']}, {r['ms']} ms)")
+                if not r["ok"] or not r["shown"]:
+                    fails.append(f"seed {seed}: the drive did not reach {AT} m ({r.get('why')}, shown {r['shown']}, {r['ms']} ms)")
                 elif r["weather"] != "rain":
                     fails.append(f"seed {seed}: the shift's weather {r['weather']}")
-                elif not r["stepped"]:
-                    fails.append(f"seed {seed}: the game did not step after the start")
                 if errors:
                     fails.append(f"seed {seed}: page errors {errors[:3]}")
                 page.close()
@@ -83,7 +119,7 @@ def main():
         server.shutdown()
     if fails:
         sys.exit("; ".join(fails))
-    print(f"line {args.line} in rain: every seed's shift started and stepped, no page errors: pass")
+    print(f"line {args.line} in rain: every seed's drive reached {AT} m, no page errors: pass")
 
 
 if __name__ == "__main__":
