@@ -19,7 +19,7 @@ import { Tram } from './tram.js';
 import { fmtTime, fmtDev } from './game.js';
 import { Hud, showTrip } from './hud.js';
 import { TramAudio } from './audio.js';
-import { makeT3, placeConsist, poseT3, setConsistLine, loadVehicle, pickVehicle, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
+import { makeT3, placeConsist, poseT3, setConsistLine, loadVehicle, vehicleAsked, pickVehicle, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { loadRegistry, fileUrl, soundsFor } from './vehicles.js';
 import { VehicleMenu, fleetDealer, ourSet } from './vehicleMenu.js';
 import { Between } from './between.js';
@@ -541,7 +541,12 @@ window.startRun = async (opts = {}) => {
 
 // extra: Game options over the menu's (the performance test's lead to the departure); o: the run's options (menuOpts)
 async function start(extra = {}, o = menuOpts()) {
+  // the loading screen painted before the shift's making blocks the page (#1315): 0.5 s for another shift and 1.1 s for
+  // the first on the Arc A770 PC, with the menu standing frozen over it; the model's load named where it has files to read
+  const fresh = !vehicleAsked(o.vehicle) && !!vehicles.find((x) => x.id === o.vehicle)?.files?.length;
+  await load.show(t(fresh ? 'load.vehicle' : 'load.tram'));
   await useVehicle(o.vehicle);
+  if (fresh) await load.show(t('load.tram'));
   audio.start();
   await figureFont;   // after audio.start: the click's activation unlocks the audio
   // the sound pack picked for the vehicle (#528, #636), the built-in sounds where none is
@@ -584,7 +589,6 @@ async function start(extra = {}, o = menuOpts()) {
   Object.assign(lamps, { indicate: null, high: false, held: false, turns: junctionTurns(route, game.switches), kerb: game.stops.filter((st) => st.vienna).map((st) => st.target) });
   game.lamps = lamps; // (the console and tests: the junction turns and kerb stops found, the lamps' state)
   controls.reset();
-  window.game = game; // handy for debugging from the console
   window.run = run;
   window.hud = hud; // (its cost measured: tools/bench/hud.py)
   game.provenance = { files: built, fallbacks: () => fallbacks(built) }; // where each list came from (#10)
@@ -608,8 +612,20 @@ async function start(extra = {}, o = menuOpts()) {
   // (and the tiles' network layers round the tram, what the walkers walk and the lanes stand on: src/networkFeed.js,
   // #1192, #1304; a drive's checks settle them again at each chunk, tools/bench/u3.js)
   if (ground.network) await ground.network.sync(at.x, at.y);
+  // the shift's programs compiled and its first frame drawn behind the screen, the mirror's too (its own target compiles
+  // its own programs: 0.5 s): that frame took 0.86 s on the Arc A770 PC with the screen already closed, the picture
+  // frozen (#1315)
+  try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn('the shift\'s programs not compiled ahead', e); }
+  updateCamera(0, performance.now() / 1000);
+  drawWorld();
+  $('mirror').classList.remove('hidden');
+  await null; // (its box, kept by src/boxes.js, renewed by an observer: a microtask on)
+  if (mirrorShown()) mirror.draw(performance.now(), true, poseOurMirror, tramModel);
   load.wait(null);
   $('menu').classList.add('hidden');
+  // (the console's and the benches' game once its shift shows: made before its programs compile and the tiles' objects
+  // come under the loading screen, #1315; a bench that took it at once sent its keys to a shift still behind the menu)
+  window.game = game;
   touch.sync();
   $('results').classList.add('hidden');
   hud.show(true);

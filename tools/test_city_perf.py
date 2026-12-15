@@ -38,8 +38,10 @@ import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NEEDS = ["tiles.json", "city.graph.json", "city.routes.json", "city.placement.json", "tram.gtfs.zip"]
-# the parts a city frame names (src/cityDrive.js, src/cityMain.js); 'mirror' and 'desk' are not in every frame
-PARTS = {"ride", "game", "trams", "junctions", "pose", "trams pose", "camera", "cab", "sound", "tiles", "objects", "matrices", "draw", "other"}
+# the parts a city frame names (src/cityDrive.js, src/cityMain.js); 'mirror' and 'desk' are not in every frame, nor
+# 'landmarks' (data without the city's landmarks file)
+PARTS = {"ride", "game", "trams", "junctions", "pose", "trams pose", "camera", "cab", "sound", "weather", "tiles", "objects", "matrices", "draw",
+         "other"}
 
 
 class Quiet(serve.NoCache):
@@ -281,8 +283,8 @@ def main():
     held = sum(v["ms"] for v in rp.values())
     if not (PARTS - {"cab", "sound"} <= set(rp) and abs(held - (res.get("cpuMs") or 0)) <= 0.3):
         fails.append(f"the result's parts {sorted(rp)} (wants {sorted(PARTS)}) hold {held:.2f} ms of its {res.get('cpuMs')} ms")
-    if set(rp) - PARTS - {"mirror", "desk"}:
-        fails.append(f"parts no one named: {sorted(set(rp) - PARTS - {'mirror', 'desk'})}")
+    if set(rp) - PARTS - {"mirror", "desk", "landmarks"}:
+        fails.append(f"parts no one named: {sorted(set(rp) - PARTS - {'mirror', 'desk', 'landmarks'})}")
     if not (0 < (res.get("cpuSim") or 0) and 0 < (res.get("cpuDraw") or 0) and res["cpuSim"] + res["cpuDraw"] <= res.get("cpuMs", 0) + 0.2):
         fails.append(f"the page's own time {res.get('cpuMs')} ms does not hold its steps {res.get('cpuSim')} and draws {res.get('cpuDraw')}")
     half = res.get("half") or {}
