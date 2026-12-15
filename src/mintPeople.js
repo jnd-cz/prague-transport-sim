@@ -183,21 +183,19 @@ function grip(m, poles) {
   return true;
 }
 
-// A raised right hand can reach either longitudinal bar. Solve for a turn in place,
-// facing across the aisle, with the palm centred on the tube and clear of the ends.
+// Face across the aisle to keep the knuckles parallel to the tube. Turning obliquely
+// put the fingertips through it. Allow a lateral shift of up to 5 cm within the place.
 function overhead(m, bars, anchor) {
   if (!anchor || !bars?.length) return false;
   const e = m.elements, sx = Math.hypot(e[0], e[2]), sz = Math.hypot(e[8], e[10]);
-  const x = anchor[0] * sx, z = anchor[2] * sz, reach = Math.hypot(x, z);
+  const x = anchor[0] * sx, z = anchor[2] * sz;
   for (const bar of bars) {
-    const dz = bar.z - e[14];
-    if (Math.abs(bar.y - e[13] - anchor[1] * e[5]) > 0.015 || Math.abs(dz) > reach) continue;
-    const dx = -Math.sign(dz) * Math.sqrt(reach * reach - dz * dz);
-    if (e[12] + dx < bar.lo + 0.08 || e[12] + dx > bar.hi - 0.08) continue;
-    const angle = Math.atan2(dx, dz) - Math.atan2(x, z);
-    if (Math.abs(Math.cos(angle)) < 0.85) continue;
-    const px = e[12], py = e[13], pz = e[14], sy = e[5];
-    m.makeRotationY(angle).scale({ x: sx, y: sy, z: sz }).setPosition(px, py, pz);
+    const side = bar.z > e[14] ? 1 : -1;
+    const pz = bar.z - side * z, handX = e[12] + side * x;
+    if (Math.abs(pz - e[14]) > 0.05 || Math.abs(bar.y - e[13] - anchor[1] * e[5]) > 0.015) continue;
+    if (handX < bar.lo + 0.08 || handX > bar.hi - 0.08) continue;
+    const px = e[12], py = e[13], sy = e[5];
+    m.makeRotationY(side > 0 ? 0 : Math.PI).scale({ x: sx, y: sy, z: sz }).setPosition(px, py, pz);
     return true;
   }
   return false;

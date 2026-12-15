@@ -77,7 +77,7 @@
 +   w[k+'Hand']*=1-curl
     lr=leg*smooth(-.022,.022,s*x)
     w[k+'Hip']=lr*smooth(.22,.323,y)
-@@ -110,11 +117,23 @@
+@@ -110,11 +117,26 @@
     shoulder=position(arm)
     target=None
 -   if push:target=V(s*.185,1.015,.366)
@@ -85,7 +85,10 @@
 +   rail=pose=='Hold Rail' and s==-1
 +   if push:target=V(s*.164,1.029,.376)
 +   elif sit:target=V(s*[.155,.108,.135,.138][self.body],[.682,.603,.663,.665][self.body],.213)
-+   elif rail:target=V(-.257,1.865,.129) if self.body==2 else V(-.257,1.86,.119)
++   elif rail:
++    # Fit the different finger lengths around the same 32 mm horizontal tube.
++    y,z={0:(1.859,.123),2:(1.859,.141),3:(1.874,.132)}[self.body]
++    target=V(-.257,y,z)
     elif pose=='Hold Pole' and s==-1:target=V(-.275,j[arm][1]+.014,.343)
     if target is not None:
 -    rot[arm],rot[elbow]=ik(shoulder,shoulder+j[elbow]-j[arm],shoulder+j[hand]-j[arm],target,V(.44*s,-1,-.28))
@@ -106,7 +109,7 @@
 +    else:rot[hand]=align(j[hand]-j[elbow],V(.25,.33,1))
     else:
      swing=(.257*s*cos(turn) if walking else -.045)
-@@ -122,4 +141,6 @@
+@@ -122,4 +144,6 @@
      rot[elbow]=R(X,swing-.105)@R(Z,-s*.061)
      rot[hand]=rot[elbow]
 +   curl=[1.35,0,1.03,1.24][self.body] if rail else 1.18 if push else 0
@@ -217,3 +220,28 @@
 +    assert.ok([...g.buffers,...(g.images||[])].every(x=>!x.uri), 'External reference')
      console.log(asset.file, sum, 'triangles,',warnings.length,'tangent warnings')
    }
+--- a/tools/compare.mjs
++++ b/tools/compare.mjs
+@@ -20,2 +20,22 @@
+  }
+ }
++// The hybrid's Handles_70/71 run along car X. A centred anchor alone can
++// still hide fingers through the tube. Check the posed surface at saloon scale.
++for(const who of ['man','grey','bald']){
++ const {scene,animations,userData}=await read(who+'-street')
++ const mixer=new T.AnimationMixer(scene)
++ mixer.clipAction(animations.find(a=>a.name==='Hold Rail')).play()
++ mixer.setTime(0);scene.updateMatrixWorld(true)
++ const body=scene.getObjectByProperty('isSkinnedMesh',true)
++ const p=new T.Vector3(),[,y,z]=userData.rail
++ let nearest=Infinity,contacts=0
++ for(let i=0;i<body.geometry.attributes.position.count;i++){
++  body.getVertexPosition(i,p)
++  if(p.y<1.82||p.x>-.14)continue
++  const gap=Math.hypot(p.y-y,.88*(p.z-z))-.01583
++  nearest=Math.min(nearest,gap)
++  if(Math.abs(gap)<.005)contacts++
++ }
++ console.log(who,contacts,'hand vertices within 5 mm of rail, minimum gap',nearest)
++ if(contacts<5||nearest<-.005)throw Error('rail grip mismatch')
++}

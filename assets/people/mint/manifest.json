@@ -43,7 +43,7 @@
       ],
       "primitives": 1,
       "materials": 1,
-      "sha256": "fae87c35fc023395cf077a40088c5954fdcb1b8e3f69cb390675f44fe83f1884",
+      "sha256": "495c8b33c9355adce414180548e20976b6d9b02c1bdf667fc0ee816750c88c79",
       "bytes": 616752,
       "triangles": 5000,
       "vertices": 4922,
@@ -86,7 +86,7 @@
       ],
       "primitives": 1,
       "materials": 1,
-      "sha256": "b63a90abab51ca270e9601bbc1077e720a66cc582749ba94a746aa4b6eaf9449",
+      "sha256": "b73715ec67de2024c39018b05ed38978f52e730e6034521ef03b9b25d02db41f",
       "bytes": 650356,
       "triangles": 5000,
       "vertices": 4656,
@@ -156,7 +156,7 @@
     },
     {
       "file": "man-street.glb",
-      "sha256": "1ebc03d28b514df17c5f3807d7f03cb3aadb116c9ae617be5a218d8246a60adc",
+      "sha256": "10c25a2d926a3554665cfc6bb4ffe0c6ef2a26515d73c96f9c8bfad7ce8a638a",
       "bytes": 660444,
       "sources": [
         "man-in-winter-jacket.glb"

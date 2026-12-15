@@ -420,8 +420,8 @@ checks all four. Today the hybrid shows them; the classic model and the built-in
 The optional `passengers.grabPoles` and `passengers.overheadBars` list upright tubes and longitudinal
 overhead rails. Before merging the interior, the loader measures the tops of the uprights and the height,
 centre and usable span of each overhead bar. Standing Mint riders within 8.5 cm of the upright grip's
-reach turn to put their right hand on it. Otherwise a rig with a raised grip can turn in place to reach
-a bar at its hand height. The shorter rig keeps its arm down. Seated riders align the bottom of their
+reach turn to put their right hand on it. Otherwise a rig with a raised grip can shift up to 5 cm to
+face across the aisle and hold a bar at its hand height. The shorter rig keeps its arm down. Seated riders align the bottom of their
 pelvis with the simulation's cushion. The stroller stays with ambient walkers on the street.
 
 The [Mint manifest](../assets/people/mint/manifest.json) records the inputs, hashes, joint counts and
@@ -445,8 +445,9 @@ node ../tools/check.cjs models
 ```
 
 The simplifier checks every triangle inside the face mask against the input. The validator checks
-the nine GLBs in `inputs/models/` and compares the four rigid poses with their skinned clips. Copy
-only those models and their manifest to `assets/people/mint/` after review.
+the nine GLBs in `inputs/models/` and compares the four rigid poses with their skinned clips.
+The raised grips also check hand vertices against the hybrid's tube at saloon scale. Copy only
+the models and their manifest to `assets/people/mint/` after review.
 
 How a model comes to show them:
 
