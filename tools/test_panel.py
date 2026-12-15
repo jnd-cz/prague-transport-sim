@@ -31,14 +31,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # the V lamp at a request stop somebody gets off at: before the press, after it, once the doors opened; and with nobody
 # getting off
 REQUEST = """async () => {
-  const g = window.game, wait = () => new Promise((r) => setTimeout(r, 150));
+  // (the panel draws its lamps in a frame, src/main.js hud.update at most 30 a second: frames drawn, then up to 3 s for the
+  // lamp to show what is expected, not a fixed 150 ms, which slow frames outran with the GPU busy beside the test: V read dark
+  // after the request, all four 'off')
+  const g = window.game, frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+  const wait = async (want = 'off') => {
+    for (let k = 0; k < 3; k++) await frame();
+    for (const t0 = performance.now(); lamp() !== want && performance.now() - t0 < 3000;) await frame();
+  };
   const lamp = () => document.querySelector('#dash .full [data-l="V"]').getAttribute('class');
   const st = g.stops.find((s) => s.request && s.i > 0);
   if (!st) return { skip: 'no request stop' };
   const prev = g.stops[st.i - 1], frac = st.alightFrac, out = {}, was = [g.nextStop, g.tram.s];
   g.paused = true; g.tram.v = 0; g.tram.a = 0; g.nextStop = st.i; st.alightFrac = 0.2;
   g.tram.s = prev.target + 5; await wait(); out.before = lamp();
-  g.tram.s = st.target - 3; await wait(); out.after = lamp();
+  g.tram.s = st.target - 3; await wait('on g'); out.after = lamp();
   st.served = true; await wait(); out.served = lamp();
   st.served = false; st.alightFrac = 0; await wait(); out.nobody = lamp();
   st.alightFrac = frac;
