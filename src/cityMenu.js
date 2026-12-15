@@ -131,9 +131,10 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   // (the Vehicles tab: our tram's model and sounds, the packages installed; the next ride reads them, src/cityDrive.js)
   let vehicleMenu = null;
   const vehicles = (async () => {
-    try { await loadInstalled(); } catch (e) { console.warn('installed packages not read', e); }
     try {
+      // As on a line, check add-ons only once the vehicles they require are registered.
       const list = await loadRegistry((u) => load.get(u));
+      try { await loadInstalled(); } catch (e) { console.warn('installed packages not read', e); }
       vehicleMenu = new VehicleMenu(list, async () => {});
       return list;
     } catch (e) { console.warn('the vehicles not read', e); return []; }

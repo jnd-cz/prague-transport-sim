@@ -84,6 +84,25 @@ export async function contactors() {
   a.setActive(true); a.emit('lineContactor.open',{current:0});
   await new Promise(r=>setTimeout(r,100));
   need(a.master.gain.value === 0, 'minimum event gain defeated mute');
+  // The wheel drives both pitches. Compare at the same road speed and equal ammeter readings.
+  const motor = (current, slipping = false, vw = tram.v) => {
+    Object.assign(tram, { current, slipping, vw });
+    a.update(tram, 100, dt);
+    return a.pack.loops.motor.level;
+  };
+  const loop = () => ({ src: a.ctx.createBufferSource(), out: a.ctx.createGain(), refSpeed: 8 });
+  a.pack = { events: new Map(), loops: { motor: loop(), rolling: loop() } };
+  const drive = motor(300), brake = motor(-300), coast = motor(-TR37_SPEC.prepCurrent);
+  need(drive > brake && brake > coast && coast > 0, 'drive, brake and coast motor levels');
+  need(motor(-300, true, 0) === 0 && a.pack.loops.rolling.level > 0, 'locked wheels still singing or lost rolling bed');
+  // 36 km/h on new wheels gives 236 Hz at the mesh and 980 Hz at the slots (tram-equipment.md §11).
+  // Capture automation targets without waiting for the audio clock on the test machine.
+  const pitches = [], rates = {};
+  a.motorOsc = a.motorOsc.map(() => ({ frequency: { setTargetAtTime: hz => pitches.push(hz) } }));
+  for (const [name, l] of Object.entries(a.pack.loops)) l.src = { playbackRate: { setTargetAtTime: x => { rates[name] = x; } } };
+  motor(300, true, 10);
+  need(pitches.some(hz => Math.abs(hz - 236) < 1) && pitches.some(hz => Math.abs(hz - 980) < 1), 'mesh or armature pitch on slip');
+  need(rates.motor === 1.25 && rates.rolling === 1, 'pack pitch on slip');
   await a.ctx.close();
   return {failures, edges, captured, abrupt, gradual, protection, overCurrent:overOut.current, levels};
 }

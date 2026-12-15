@@ -333,7 +333,7 @@ In detail:
 - Sounds: only for a model with sound packs: the built-in sounds or a pack. The game ships one for the hybrid, its
   default, T2R 6004 – partial sounds: the bell, the door alert and the TR37 accelerator's contactors recorded in car
   T2R 6004; the other sounds stay built-in. The game remembers the choice for each model and plays it from the
-  next shift's start.
+  next shift's start. Installing one sound pack for the selected model selects it for the next ride.
 - Stop announcements: choose Aoede, Algieba, Sulafat or an available browser Czech voice and set its volume.
   Announcements play when the shift starts and then 100 m or 50 m before the stop sign, or on arrival.
   The game downloads the selected recorded voice as one file and prepares the upcoming clips locally. The driver

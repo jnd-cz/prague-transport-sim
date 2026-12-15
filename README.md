@@ -324,6 +324,7 @@ Podrobně:
 - Zvuky: jen u modelu, pro který jsou zvukové balíčky: vestavěné, nebo balíček. S hrou je dodaný jeden pro hybrid,
   u něj výchozí, T2R 6004 – částečné zvuky: zvonek, výstraha dveří a stykače zrychlovače TR37 nahrané ve voze T2R 6004;
   ostatní zvuky zůstávají vestavěné. Hra si volbu pamatuje pro každý model a hraje ji od začátku další směny.
+  Když pro zvolený model nainstalujete jeden zvukový balíček, hra ho pro příští jízdu rovnou vybere.
 - Hlášení zastávek: vyberte hlas Aoede, Algieba či Sulafat nebo dostupný český hlas prohlížeče a nastavte jeho
   hlasitost. Hlášení zazní na začátku směny a pak 100 m nebo 50 m před označníkem či po zastavení. Hra stáhne
   celý soubor vybraného hlasu a jednotlivé nahrávky z něj připravuje místně. Hlášení je slyšet i v kabině.
