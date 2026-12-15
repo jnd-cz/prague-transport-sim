@@ -411,6 +411,43 @@ class Surveyed(unittest.TestCase):
         self.assertEqual(len(air), 6)
         self.assertTrue(all(len(o["ties"]) == 2 for o in recs if o["kind"] == "catenary_node"))
 
+    def test_a_second_pole_on_a_side_half_an_interval_on_is_a_station_of_its_own(self):
+        # (#1332: two poles on the left 8 m apart; on the straight, 25 m spans, the farther from the tracks stands by; on a
+        # curve under 50 m, 12 m spans, each is a station, as the loop at Sidliste Dablice has them)
+        pts = sv((100, 8, False, "near"), (108, 9, False, "next"))
+        straight = C.Rule(line()).surveyed(pts)
+        self.assertEqual([sorted(a[4]["sid"] for a in sides.values()) for _, sides in straight], [["near"]])
+        curve = C.Rule(line(curv=int(1 / 40 / 1e-9))).surveyed(pts)
+        self.assertEqual([[a[4]["sid"] for a in sides.values()] for _, sides in curve], [["near"], ["next"]])
+
+    def test_a_pole_past_the_corridors_outer_track_carries(self):
+        # (#1332: a pole 25 m left of our track, 3 m past SURVEY_LAT: with a track 4 m left beside ours, its corridor,
+        # the pole is 21 m past that track and carries; alone on its track the run does not see it)
+        def two(y2):
+            d = line()
+            d["tracks"] = [{"p": [[0, 0], [200, 0]]}, {"p": [[0, y2], [200, y2]]}]
+            return d
+        pole = sv((100, 25, False, "far"))
+        self.assertEqual([[a[4]["sid"] for a in sides.values()] for _, sides in C.Rule(two(4)).surveyed(pole)], [["far"]])
+        self.assertEqual(C.Rule(two(-3)).surveyed(pole), [])
+        self.assertEqual(C.Rule(two(4)).corridor(100, 1), 4.0)
+        self.assertEqual(C.Rule(two(4)).corridor(100, -1), 0.0)
+
+    def test_a_loops_centre_pole_holds_a_radial_span_at_every_station_of_its_curve(self):
+        # (#1332: a track round a half circle of 30 m about (0, 0), anticlockwise, the centre pole on its left; it was
+        # seen at its one nearest point; now each station of the curve hangs its left side from it)
+        R, n = 30.0, 60
+        path = [[R * math.cos(-math.pi / 2 + math.pi * k / n), R * math.sin(-math.pi / 2 + math.pi * k / n)] for k in range(n + 1)]
+        d = {"path": path, "pathExt": {"before": [], "after": []}, "tracks": [{"p": path}], "roads": [], "buildings": [],
+             "spans": [], "curvature": {"unit": 1e-9, "path": [int(1 / R / 1e-9)] * 100}}
+        r = C.Rule(d)
+        self.assertTrue(r.centre(40, R) and not r.centre(40, -R) and not r.centre(40, 5) and r.centre(40, R + 5))
+        sup = r.supports(survey=sv((0, 0, False, "centre", "137 46")))
+        left = sorted({round(s) for s, side, a in sup if side == 1 and len(a) == 5 and a[4]["sid"] == "centre"})
+        stations = sorted({round(s) for s, _, _ in sup if s < r.route.length - 8})   # (the curve's read over 16 m: not at its end)
+        self.assertGreater(len(left), 4)
+        self.assertEqual(left, stations)        # (every station's left from the centre pole, none from the rule)
+
     def test_the_rule_fills_a_gap_between_surveyed_spans_evenly(self):
         r = C.Rule(line())
         self.assertEqual(r.fill([50.0, 80.0, 170.0]), [25.0, 102.5, 125.0, 147.5, 195.0])  # (30 m: none; 90 m: three)

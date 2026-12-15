@@ -62,6 +62,14 @@ PASS = 64.0  # m along a run: its own station beside one this far back or on is 
 TRACK_CLEAR = 2.3  # m from a track centre line: not a place for a pole
 FACADE_REACH = 5.5  # m past the kerb a facade carries the span on a rosette (at most 16 m off the route)
 SURVEY_LAT = 22.0  # m off the route: a surveyed support this near carries the run's spans (as far as the rule looks)
+CORRIDOR = 5.0     # m: tracks beside the route with no more than this between them are its corridor; a surveyed support
+                   # SURVEY_LAT past the corridor's outer track carries the run's spans too (`corridor`, #1332)
+CORRIDOR_MAX = 14.0  # m from the route: the corridor looked for no further
+CENTRE_R, CENTRE_PAST = 60.0, 6.0  # m: on a curve under CENTRE_R, a surveyed support on its inner side within CENTRE_PAST
+                                   # m of the radius is a loop's centre pole: it carries the run's spans, as the
+                                   # radial spans of a terminus' loop hang from it (Sídliště Ďáblice's 137 46, 28 m from
+                                   # the loop's outer track, #1332)
+CENTRE_ALONG = 4.0  # m along the track from a station's normal: a centre pole this near it holds that station's span
 SURVEY_PAIR = 12.0  # m along: surveyed supports this close on the two sides hang one span (a cross-span's ends,
                    # often staggered: of the surveyed supports alone on their side, 21 % had one across within 12 m and
                    # 52 % none within 60 m, 2026-12-05, #277)
@@ -303,6 +311,39 @@ class Rule:
             lat += 0.25
         return out
 
+    def centre(self, s, lat):
+        """Whether a support `lat` m off the route at s (+ left) stands at the centre of the curve there: on its inner
+        side, on a curve under CENTRE_R m, within CENTRE_PAST m of its radius (a pole on the inner side near the track
+        is a pole of the curve: 607 were taken so in the city, #1332)."""
+        t = self.route.turn(s)
+        if not t or (t > 0) != (lat > 0):
+            return False
+        r = 16.0 / abs(t)
+        return r < CENTRE_R and abs(abs(lat) - r) <= CENTRE_PAST
+
+    def centre_at(self, s, side):
+        """A loop's centre pole (`centres`, Rule.surveyed) as the anchor on one side at s: one within CENTRE_ALONG m of
+        the normal there and at the curve's centre (`centre`); None where none is."""
+        x, y, _, _ = self.route.at(s)
+        hx, hy = self.route.heading(s, 3)
+        for q in getattr(self, "centres", ()):
+            dx, dy = q[0] - x, q[1] - y
+            lat = dy * hx - dx * hy
+            if abs(dx * hx + dy * hy) <= CENTRE_ALONG and (lat > 0) == (side > 0) and self.centre(s, lat):
+                return (False, abs(lat), q[0], q[1], q[3])
+        return None
+
+    def corridor(self, s, side):
+        """m from the route to the outer track of its corridor on one side (+1 left, -1 right) at s: tracks no more than
+        CORRIDOR m apart from the route on, within CORRIDOR_MAX; 0 where none."""
+        last, lat = 0.0, 0.25
+        while lat <= CORRIDOR_MAX and lat - last <= CORRIDOR + 1.5:
+            x, y = self.offset(s, side * lat)
+            if lat - last >= 1.5 and self.track_dist(x, y) < 0.15:
+                last = lat
+            lat += 0.25
+        return last
+
     def interval(self, s):
         R = self.radius_at(s)
         return 12 if R < 50 else 18 if R < 100 else 25
@@ -330,23 +371,32 @@ class Rule:
 
     def surveyed(self, survey):
         """[(s, {side: (wall, lat, x, y, meta)})]: the surveyed supports along the route (`survey`, a Survey) as span
-        stations, the two sides' within SURVEY_PAIR m one station; on each side the one nearest the tracks."""
-        got = survey.along(self.route, SURVEY_LAT) if survey is not None else []
-        got = [g for g in got if abs(g[1]) >= SURVEY_CLEAR and 0.5 < g[0] < self.route.length - 0.5]
+        stations, the two sides' within SURVEY_PAIR m one station; on each side the one nearest the tracks. A second
+        one on a side more than half an interval along from the first is a station of its own: on a curve the span is
+        12 m, and SURVEY_PAIR took the next pole of the side for a pair's, so it stood by (Sídliště Ďáblice's loop, 137 31
+        and 137 36; 422 of DPP's poles and 860 rosettes stood by so in the city, #1332)."""
+        got = survey.along(self.route, CENTRE_R + CENTRE_PAST) if survey is not None else []
+        # (a loop's centre pole holds a radial span at every station of its curve, not at its nearest point alone: every
+        # pole as far as a centre may be, each station's normal tested, `centre_at`)
+        self.centres = [q for s, lat, q in got if not q[2] and abs(lat) > SURVEY_CLEAR]
+        got = [g for g in got if abs(g[1]) >= SURVEY_CLEAR and 0.5 < g[0] < self.route.length - 0.5
+               and (abs(g[1]) <= SURVEY_LAT or abs(g[1]) <= SURVEY_LAT + self.corridor(g[0], 1 if g[1] > 0 else -1)
+                    or self.centre(g[0], g[1]))]
         got.sort(key=lambda g: g[0])
         out = []
         for g in got:
             s, lat, (x, y, wall, meta) = g
             side = 1 if lat > 0 else -1
             a = (wall, abs(lat), x, y, meta)
-            if out and s - out[-1][2] <= SURVEY_PAIR:
+            if out and s - out[-1][2] <= SURVEY_PAIR and not (side in out[-1][3] and s - out[-1][3][side] > self.interval(s) / 2):
                 st = out[-1]   # (a second one on a side: the nearer the tracks carries, the other stands by)
                 if side not in st[1] or abs(lat) < st[1][side][1]:
                     st[1][side] = a
+                    st[3][side] = s
                     st[0].append(s)
                 continue
-            out.append([[s], {side: a}, s])
-        return [(sum(ss) / len(ss), sides) for ss, sides, _ in out]
+            out.append([[s], {side: a}, s, {side: s}])
+        return [(sum(ss) / len(ss), sides) for ss, sides, _, _ in out]
 
     def over_bridge(self, a, b):
         """Whether route positions a and b lie on one bridge."""
@@ -400,6 +450,11 @@ class Rule:
                 if not (L and R) and not a[0] and a[1] <= ARM:
                     out.append((s, 1 if L else -1, a))
                 continue
+            if not (L and R):   # (a loop's centre pole across: a radial span from it, #1332)
+                c = self.centre_at(s, -1 if L else 1)
+                if c:
+                    sides = {**sides, (-1 if L else 1): c}
+                    L, R = sides.get(1), sides.get(-1)
             if not (L and R):   # (a pole alone near the tracks carries a bracket arm; a rosette or a far pole a span)
                 a = L or R
                 if a[0] or a[1] > ARM:
@@ -439,14 +494,16 @@ class Rule:
             if keep and not keep(s):
                 continue
             L, R = self.anchor(s, 1), self.anchor(s, -1)
+            cl, cr = self.centre_at(s, 1), self.centre_at(s, -1)   # (a loop's centre pole: a radial span from it)
+            L, R = cl or L, cr or R
             if not L and not R:
                 continue
             if L and R:
                 tl = self.tracks_lat(s)
                 fl, fr = L[1] - max(tl), R[1] - (-min(tl))
-                if fl > 9 and fr < 5 and not R[0]:
+                if fl > 9 and fr < 5 and not R[0] and not cl:
                     L = None
-                elif fr > 9 and fl < 5 and not L[0]:
+                elif fr > 9 and fl < 5 and not L[0] and not cr:
                     R = None
             if not (L and R) and (L or R)[1] > 9:
                 continue  # (too far for a bracket arm)
