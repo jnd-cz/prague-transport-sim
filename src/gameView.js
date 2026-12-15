@@ -14,7 +14,7 @@ import {
 } from './models.js';
 import { tramClearance } from './tram.js';
 import { FROG } from './speedRules.js';
-import { buildPlatforms, buildStop, buildSurveyedShelters, place } from './platforms.js';
+import { buildSurveyedShelters, place } from './platforms.js';
 import { leafTexture } from './weather.js';
 import { CROWD_MAX, crowdPlaces } from './platformRules.js';
 
@@ -28,16 +28,10 @@ export class GameView {
     const g = game, route = g.route;
     this.objects = new THREE.Group();
     scene.add(this.objects);
-    // the platforms of both directions and the opposite stops' furniture; our stops' (platformGaps: the strips left out
-    // over a track)
-    this.platformGaps = [];
-    // (the surveyed shelters first: a rule's shelter near one gives way; this.shelters: what was placed and why, #889)
-    // (with the city's tiles drawing them, their places from the city's placement: data.cityShelters, #1145)
-    const surveyed = buildSurveyedShelters({ data: g.data, ground: route.ground, group: this.objects, log: this });
-    if (!g.data.features && g.data.cityShelters) surveyed.push(...g.data.cityShelters);
-    buildPlatforms({ data: g.data, route, platforms: g.platforms, group: this.objects, log: this, surveyed });
-    this.stopSigns = new Map(); // our stop -> its sign
-    for (const st of g.stops) this.stopSigns.set(st, buildStop({ stop: st, data: g.data, route, group: this.objects, log: this, surveyed }));
+    // The stops' platforms, signs and rule's shelters of both directions are the tiles' (src/tileObjects.js _platforms,
+    // tools/tile_platforms.py, #1058): this stands none. The surveyed shelters of a line's own feature layer
+    // (?objects=line; this.shelters: what was placed and why, #889).
+    buildSurveyedShelters({ data: g.data, ground: route.ground, group: this.objects, log: this });
     g.shelters = this.shelters; // (what was placed, rejected, guessed and stood by the rule: window.game.shelters)
     this.crowd = makeCrowd(120); // (the people waiting at the stop ahead and the one just passed: syncCrowd)
     this.objects.add(this.crowd);
@@ -215,10 +209,13 @@ export class GameView {
     place(obj, route, s, -2.6, 0, true);
   }
 
+  // (our stop's sign: the tile's, by the stop's id, while its tile is held)
+  _sign(o) { const id = this.game.data.stops[o.i]?.city?.id; return (id && window.tileObjects?.signs?.get(id)) || null; }
+
   // the head of a tram signal (or a gauntlet's: G.sig), an obstacle's, a runner's or a cross street's car's model, our
   // stop's sign: for the checks, the debug overlay and the people; null if none
   meshOf(o) {
-    return this.heads.get(o) || this.obstacles.get(o) || this.runners.get(o) || this.crossCars.get(o) || this.stopSigns.get(o) || null;
+    return this.heads.get(o) || this.obstacles.get(o) || this.runners.get(o) || this.crossCars.get(o) || this._sign(o) || null;
   }
 
   // after a step the page draws from

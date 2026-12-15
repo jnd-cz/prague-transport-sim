@@ -131,15 +131,14 @@ export function createDebugOverlay(scene) {
         if (!list.length) continue;
         const box = ph.r === undefined; // (a footprint or a box: its length across its front, its width along it)
         const shape = (box ? new THREE.BoxGeometry(1, 1, 1) : new THREE.CylinderGeometry(1, 1, 1, 6)).translate(0, 0.5, 0);
-        // (a shelter's footprint by what the page made of it, src/platforms.js shelterOf: drawn cyan, ambiguous orange,
-        // rejected red)
+        // (a shelter's footprint by what the page made of it, src/platforms.js shelterOf: drawn cyan, rejected red)
         const byShelter = kind === 'shelter';
         const mesh = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ color: byShelter ? 0xffffff : ph.color, transparent: box, opacity: box ? 0.6 : 1 }), list.length);
         list.forEach((o, i) => {
           q.setFromAxisAngle(up, o.heading === undefined ? 0 : yaw(o.heading));
           m.compose(new THREE.Vector3(o.x, surf(o.x, o.y), -o.y), q, box ? new THREE.Vector3(o.length ?? ph.l, ph.h, o.width ?? ph.w) : new THREE.Vector3(ph.r, ph.h, ph.r));
           mesh.setMatrixAt(i, m);
-          if (byShelter) { const k = shelterOf(o); mesh.setColorAt(i, new THREE.Color(k.reject ? 0xff3030 : k.ambiguous ? 0xff9a00 : ph.color)); }
+          if (byShelter) { const k = shelterOf(o); mesh.setColorAt(i, new THREE.Color(k.reject ? 0xff3030 : ph.color)); }
         });
         mesh.name = `placeholder:${kind}`;
         mesh.computeBoundingSphere();
