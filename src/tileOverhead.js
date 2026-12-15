@@ -22,14 +22,28 @@ const DELTA_RISE = 0.45, DELTA_HALF = 1.0;
 const ARM_MAX = 9;        // m: an anchor farther from its track reaches it by no arm (tools/catenary.py ARM)
 const ONE_LINE = 3 * Math.PI / 180;  // a pole's arms leaving within this of each other are one arm (tools/catenary.py one_arm)
 const POLE_H = 7.4;       // m: the pole's mesh
+// a support's style (tools/catenary.py styles, #1234): a pole that carries a span wire is the heavier one, a bracket's
+// pole (arm, centre) the lighter; a bracket arm a tube from the pole past its track, held by a stay from STAY_UP m higher
+// up the pole to STAY_AT of the arm's length (src/catenary.js draws a line's own as a wire)
+const LIGHT = new Set(['arm', 'centre']);
+const ARM_R = 0.045, STAY_R = 0.025, STAY_UP = 1.1, STAY_AT = 0.65;
 
 let shared = null;
 function materials() {
   return (shared ||= {
     wire: new THREE.LineBasicMaterial({ color: 0x222222 }),
     pole: new THREE.MeshLambertMaterial({ color: 0x4b5a4f }), poleGeo: new THREE.CylinderGeometry(0.12, 0.17, POLE_H, 6),
+    lightGeo: new THREE.CylinderGeometry(0.09, 0.13, POLE_H, 6),
+    tubeGeo: new THREE.CylinderGeometry(1, 1, 1, 5),
     rose: new THREE.MeshLambertMaterial({ color: 0x3a3a3a }), roseGeo: new THREE.CylinderGeometry(0.16, 0.16, 0.12, 8).rotateX(Math.PI / 2),
   });
+}
+
+// a tube's matrix: the unit tube (y from -0.5 to 0.5, radius 1) from a to b, each [x, z, y] (y north), r thick
+const UP = new THREE.Vector3(0, 1, 0);
+function tubeMatrix(m, a, b, r) {
+  const A = new THREE.Vector3(a[0], a[1], -a[2]), B = new THREE.Vector3(b[0], b[1], -b[2]), d = B.clone().sub(A), l = d.length() || 1e-3;
+  return m.compose(A.add(B).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(UP, d.divideScalar(l)), new THREE.Vector3(r, l, r));
 }
 
 // the tile's pieces as lines: [{ edge, m: [metres along the edge], p: [[x, y, z]], w: [the wire's height over the rail],
@@ -75,7 +89,7 @@ export function spans(supports) {
       if (edge === undefined || span === undefined) continue;
       const key = `${edge}:${span}`;
       if (!out.has(key)) out.set(key, { edge, span, L: null, R: null });
-      out.get(key)[side > 0 ? 'L' : 'R'] = { x: o.x, y: o.y, gz: o.gz ?? null, wall: o.kind === 'wall_rosette', lat, hz: hz ?? null,
+      out.get(key)[side > 0 ? 'L' : 'R'] = { x: o.x, y: o.y, gz: o.gz ?? null, wall: o.kind === 'wall_rosette', lat, hz: hz ?? null, style: o.style ?? null,
         ...(o.kind === 'catenary_node' ? { air: true, ties: o.ties || [] } : {}) };
     }
   }
@@ -126,7 +140,7 @@ export function buildOverhead(tracks, supports) {
       }
       // (a pole from its foot to 0.4 m over the span, however low it stands; one pole a place, the tallest asked of it)
       const k = `${a.x},${a.y}`, zg = a.gz ?? t.z;
-      poles.set(k, { x: a.x, y: a.y, zg, top: Math.max(poles.get(k)?.top ?? -Infinity, a.hz + 0.4) });
+      poles.set(k, { x: a.x, y: a.y, zg, top: Math.max(poles.get(k)?.top ?? -Infinity, a.hz + 0.4), light: LIGHT.has(a.style) });
     }
     let a = sp.L, b = sp.R;
     if (!a || !b) {
@@ -151,8 +165,10 @@ export function buildOverhead(tracks, supports) {
   }
   // a pole's bracket arms on one line are one arm (tools/catenary.py one_arm puts a nearer track's arm on the farther
   // one's line): from the pole to 0.8 m past its farthest track at the highest of their heights, each track's delta hung
-  // from it; it was an arm a track, each at its own height and ending past its own track, two arms seen (#1332)
-  for (const all of lone.values()) {
+  // from it; it was an arm a track, each at its own height and ending past its own track, two arms seen (#1332). The arm
+  // a tube with its stay (#1234); the pole up to the stay's top.
+  const tubes = [];
+  for (const [k, all] of lone.entries()) {
     const groups = [];
     for (const l of all) {
       const g = groups.find((g) => Math.abs(((l.th - g[0].th) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) <= ONE_LINE);
@@ -162,7 +178,10 @@ export function buildOverhead(tracks, supports) {
       const far = g.reduce((p, l) => (l.d > p.d ? l : p)), a = far.a, t = far.t, s = far.side;
       const za = Math.max(...g.map((l) => l.a.hz)), zb = za - 0.25;
       const bx = t.x - t.hy * -s * 0.8, by = t.y + t.hx * -s * 0.8, L = Math.hypot(bx - a.x, by - a.y) || 1;
-      wire.push(V(a.x, za, a.y), V(bx, zb, by));
+      tubes.push([[a.x, za, a.y], [bx, zb, by], ARM_R],
+        [[a.x, za + STAY_UP, a.y], [a.x + (bx - a.x) * STAY_AT, za + (zb - za) * STAY_AT, a.y + (by - a.y) * STAY_AT], STAY_R]);
+      const p = poles.get(k);
+      if (p) p.top = Math.max(p.top, za + STAY_UP + 0.2);
       arms++;
       for (const l of g) {
         const u = Math.min(1, l.d / L), zs = za + (zb - za) * u, tz = Math.min(l.zw + DELTA_RISE, (zs + l.zw) / 2), apex = V(l.t.x, tz, l.t.y);
@@ -179,9 +198,16 @@ export function buildOverhead(tracks, supports) {
     out.push(lines);
   }
   const m = new THREE.Matrix4();
-  if (poles.size) {
-    const mesh = new THREE.InstancedMesh(M.poleGeo, M.pole, poles.size);
-    [...poles.values()].forEach((p, i) => { const h = Math.max(3, p.top - p.zg); m.makeScale(1, h / POLE_H, 1).setPosition(p.x, p.zg + h / 2, -p.y); mesh.setMatrixAt(i, m); });
+  for (const light of [false, true]) {
+    const ps = [...poles.values()].filter((p) => p.light === light);
+    if (!ps.length) continue;
+    const mesh = new THREE.InstancedMesh(light ? M.lightGeo : M.poleGeo, M.pole, ps.length);
+    ps.forEach((p, i) => { const h = Math.max(3, p.top - p.zg); m.makeScale(1, h / POLE_H, 1).setPosition(p.x, p.zg + h / 2, -p.y); mesh.setMatrixAt(i, m); });
+    out.push(mesh);
+  }
+  if (tubes.length) {
+    const mesh = new THREE.InstancedMesh(M.tubeGeo, M.pole, tubes.length);
+    tubes.forEach(([a, b, r], i) => mesh.setMatrixAt(i, tubeMatrix(m, a, b, r)));
     out.push(mesh);
   }
   if (roses.length) {
@@ -191,5 +217,5 @@ export function buildOverhead(tracks, supports) {
   }
   // (each mesh's sphere over what it draws, so that a tile's overhead behind the camera is not drawn)
   for (const o of out) { o.userData.part = 'catenary'; if (o.isInstancedMesh) o.computeBoundingSphere(); else o.geometry.computeBoundingSphere(); }
-  return { meshes: out, spans: drawn, arms, poles: poles.size, rosettes: roses.length, elsewhere, under };
+  return { meshes: out, spans: drawn, arms, poles: poles.size, light: [...poles.values()].filter((p) => p.light).length, tubes: tubes.length, rosettes: roses.length, elsewhere, under };
 }
