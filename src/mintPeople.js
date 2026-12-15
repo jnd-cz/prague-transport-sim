@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Mint street rigs and rigid transit poses (#1342). One batch per body, pose and frame (the street or
+// Mint street rigs and rigid transit poses (#1342). One batch per body, mesh level, pose and frame (the street or
 // a car). The animation texture has one row of joint matrices per instance. Sampling the loops once
 // keeps mixers out of the frame loop and leaves room for the core's individual foot targets on stairs.
 import * as THREE from 'three';
@@ -207,6 +207,7 @@ export class MintPeople {
     this.max = max;
     this.batches = new Map();
     this.rigs = [];
+    this.simple = [];
     this.bodies = gltfs.map((g, i) => {
       const body = g.scene.getObjectByProperty('isMesh', true);
       if (i < SIT) this.rigs.push(rigOf(g, body, max));
@@ -214,6 +215,7 @@ export class MintPeople {
         // The rigid poses share vertex order and atlas with the street rig.
         const id = i < SIT ? i : (i - SIT) % 2;
         const street = gltfs[id].scene.getObjectByProperty('isMesh', true);
+        this.simple[i] = gltfs[id].simpleIndex;
         body.material.map = street.material.map;
         body.geometry.setAttribute('restPoint', street.geometry.attributes.position);
         clothes(body, BODIES[id], this.rigs[i]);
@@ -223,17 +225,18 @@ export class MintPeople {
   }
 
   begin() {
-    this.overhead = this.poles = this.seated = 0;
+    this.overhead = this.poles = this.seated = this.detailed = 0;
     for (const rig of this.rigs) rig.row = 0;
     for (const list of this.batches.values()) for (const b of list.values()) b.count = 0;
   }
 
-  batch(parent, id) {
+  batch(parent, id, simple = false) {
+    const key = simple ? id + FILES.length : id;
     let list = this.batches.get(parent);
     if (!list) this.batches.set(parent, list = new Map());
-    if (list.has(id)) return list.get(id);
+    if (list.has(key)) return list.get(key);
     const src = this.bodies[id], geo = new THREE.BufferGeometry();
-    geo.setIndex(src.geometry.index);
+    geo.setIndex(simple ? this.simple[id] : src.geometry.index);
     Object.assign(geo.attributes, src.geometry.attributes);
     const attr = (name, size) => geo.setAttribute(name,
       new THREE.InstancedBufferAttribute(new Float32Array(this.max * size), size).setUsage(THREE.DynamicDrawUsage));
@@ -247,11 +250,11 @@ export class MintPeople {
     if (id < SIT) geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.25);
     b.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     parent.add(b);
-    list.set(id, b);
+    list.set(key, b);
     return b;
   }
 
-  add(r, t, trousers, hair) {
+  add(r, t, trousers, hair, detail) {
     const p = r.pax, parent = r.parent || this.group;
     // Mix high and low bits. The shirt palette and paired seats both repeat on even indices.
     const seed = Math.imul(r.n ^ (r.n >>> 16), 0x85ebca6b);
@@ -274,7 +277,10 @@ export class MintPeople {
     if (pole) this.poles++;
     if (p?.seated) this.seated++;
     const kind = id >= 2 ? id : p?.seated ? id + SIT : pole ? id + POLE : id;
-    const b = this.batch(parent, kind), i = b.count++, attrs = b.geometry.attributes;
+    // Old cached GLBs have only the full index. Both levels share the pose texture.
+    detail = detail || !this.simple[kind];
+    if (detail) this.detailed++;
+    const b = this.batch(parent, kind, !detail), i = b.count++, attrs = b.geometry.attributes;
     b.setMatrixAt(i, tmp);
     attrs.coat.setXYZ(i, r.shirt.r, r.shirt.g, r.shirt.b);
     const accent = id === 1 ? HATS[(hash >>> 8) % HATS.length] : hair;
@@ -293,7 +299,7 @@ export class MintPeople {
       const stroller = this.batch(parent, STROLLER);
       stroller.setMatrixAt(stroller.count++, tmp.multiply(BAR));
     }
-    return { mint: true, level: 'full', motion, batch: b, index: i };
+    return { mint: true, level: 'full', detail, motion, batch: b, index: i };
   }
 
   finish(stats) {
@@ -311,7 +317,8 @@ export class MintPeople {
       if (a.coat) a.coat.needsUpdate = a.accent.needsUpdate = a.legs.needsUpdate = a.shoes.needsUpdate = true;
       if (a.poseRow) a.poseRow.needsUpdate = true;
     }
-    Object.assign(stats, { mint, batches, seated: this.seated, poles: this.poles, overhead: this.overhead, strollers });
+    Object.assign(stats, { mint, detailed: this.detailed, simplified: mint - this.detailed, batches,
+      seated: this.seated, poles: this.poles, overhead: this.overhead, strollers });
   }
 
   detach(model) {

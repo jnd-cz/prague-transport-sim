@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Pedestrians at three levels: instanced textured Mint people nearby (#1342), the lab's figures (#251) beyond,
+// Pedestrians at four levels: two instanced Mint meshes nearby (#1342), the lab's figures (#251) beyond,
 // the simplified one (no nose, ears or eyes) still animated further out, and one instanced batch of the
 // static far figure; each person keeps their shirt colour. Drawing only: it reads where the game and the
 // traffic put their people (the two box crowds' instance matrices, the runners', the obstacle
@@ -26,6 +26,9 @@ const CAR_FAR = 140; // a car's distant passengers at most, of each posture (105
 // change visibly at 1080 px and the game's 62 deg: the face and the head's shading. At 40 m it is 48 pixels
 // of a 42 px tall figure; #251.)
 const NEAR_MAX = 64, NEAR_IN = 80, NEAR_OUT = 88, KEEP = 5, FULL_IN = 40, FULL_OUT = 46;
+// At 62 degrees a 20 cm face is about 36 pixels tall at 5 m on a 1080p screen.
+// Keep the simpler Mint mesh in the small mirror and allow for zoom in the main view.
+const DETAIL_IN = 5, DETAIL_OUT = 6;
 // in view: the camera's frustum against a sphere round the figure (its bounds, BODY_R), VIEW_IN m larger to come in and
 // VIEW_OUT m to stay (as src/cars.js: the change happens off the screen's edge)
 const BODY_R = 1.45, VIEW_IN = 3, VIEW_OUT = 4;
@@ -107,7 +110,11 @@ export async function loadPeople(responses) {
   const loader = new GLTFLoader();
   const parse = async (r, i) => {
     if (!r?.ok) throw new Error(`${PEOPLE_FILES[i]} missing`);
-    return loader.parseAsync(await r.arrayBuffer(), '');
+    const g = await loader.parseAsync(await r.arrayBuffer(), '');
+    // The street GLBs contain a second index list, also used by their rigid poses.
+    const index = g.userData.simpleIndices;
+    if (index != null) g.simpleIndex = await g.parser.getDependency('accessor', index);
+    return g;
   };
   const [near, far, seated] = await Promise.all(responses.slice(0, 3).map(parse));
   let mint = null;
@@ -311,13 +318,15 @@ export class People {
       this.near.delete(k);
     }
     this.mint?.begin();
+    const zoom = camera.isPerspectiveCamera ? camera.projectionMatrix.elements[5] * Math.tan(31 * Math.PI / 180) : 1;
     let full = 0, mirrored = 0;
     for (const r of near) {
       let f = this.near.get(r.key);
       const close = r.mirror ? this.mint && r.d < 20 : r.raw < (f?.level === 'full' ? FULL_OUT : FULL_IN);
       if (this.mint && close) {
         if (f && !f.mint) this._release(f);
-        this.near.set(r.key, this.mint.add(r, t, TROUSERS[r.n % TROUSERS.length], hairOf(r.n)));
+        const detail = !r.mirror && r.raw < zoom * (f?.detail ? DETAIL_OUT : DETAIL_IN);
+        this.near.set(r.key, this.mint.add(r, t, TROUSERS[r.n % TROUSERS.length], hairOf(r.n), detail));
       } else {
         if (!f || f.mint) { f = this._figure(); this.near.set(r.key, f); }
         this._pose(f, r, t, close ? 'full' : 'middle');

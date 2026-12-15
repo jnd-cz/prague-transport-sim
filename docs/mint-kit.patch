@@ -8,14 +8,21 @@
   f=Path(names[i]+'.glb')
 --- a/tools/simplify.mjs
 +++ b/tools/simplify.mjs
-@@ -2,5 +2,5 @@
+@@ -2,5 +2,12 @@
  import {MeshoptSimplifier as M} from '../vendor/meshoptimizer/meshopt_simplifier.js'
  await M.ready
 -for(const [id,file,target] of [[4,'baby-stroller',3000],[1,'woman-in-casual-clothes',4200],[0,'man-in-winter-jacket',4200]]){
-+for(const [id,file,target] of [[3,'realistic-bald-man',4200],[2,'middle-aged-man',4200],[1,'woman-in-casual-clothes',4200],[0,'man-in-winter-jacket',4200]]){
++if(process.argv[2]==='simple'){
++ // Output another index list for the very same attributes and skin weights.
++ const [indices,points,attrs]=JSON.parse(fs.readFileSync(0,'utf8'))
++ const weights=[.012,.012,.012,.09,.09,...Array(9).fill(1.5)]
++ const [simple]=M.simplifyWithAttributes(new Uint32Array(indices),new Float32Array(points),3,
++  new Float32Array(attrs),weights.length,weights,null,2200*3,1,[])
++ console.log(JSON.stringify([...simple]))
++}else for(const [id,file,target] of [[3,'realistic-bald-man',4200],[2,'middle-aged-man',4200],[1,'woman-in-casual-clothes',4200],[0,'man-in-winter-jacket',4200]]){
   const b=fs.readFileSync(file+'.glb'),l=b.readUInt32LE(12),g=JSON.parse(b.toString('utf8',20,l+20)),d=b.slice(l+28)
   function attr(i){const a=g.accessors[i],v=g.bufferViews[a.bufferView];let p=(v.byteOffset||0)+(a.byteOffset||0)
-@@ -8,7 +8,49 @@
+@@ -8,7 +15,49 @@
   const [p,n,u,idx]=[0,1,2,3].map(attr),a=new Float32Array(p.length/3*5)
   for(let i=0;i<p.length/3;i++){a.set(n.subarray(i*3,i*3+3),5*i);a.set(u.subarray(i*2,i*2+2),5*i+3)}
 - for(const flags of [[],['Permissive']]){
@@ -174,13 +181,31 @@
 
 --- a/tools/make.py
 +++ b/tools/make.py
-@@ -28,4 +28,5 @@
+@@ -2,4 +2,17 @@
+ import struct
+ pack=lambda n:struct.pack('<I',n)
++def posed(r,ji,w,p,n,fixed):
++ shift,turn=r.sample(fixed,0)
++ m={};d={}
++ for k,j in r.j.items():
++  x,y,z,q=turn[k];a=V([0,-z,y],[z,0,-x],[-y,x,0])
++  local=I+2*q*a+2*a@a
++  parent=r.parents[k]
++  m[k]=m[parent]@local if parent else local
++  d[k]=(d[parent]+m[parent]@j if parent else j+shift)-m[k]@j
++ M=np.einsum('nk,nkij->nij',w,np.array(list(m.values()))[ji])
++ p=np.einsum('nij,nj->ni',M,p)+np.einsum('nk,nkj->nj',w,np.array(list(d.values()))[ji])
++ n=np.einsum('nij,nj->ni',M,n)
++ return p,n
+ class Model:
+  def __init__(self):
+@@ -28,4 +41,5 @@
    self.put('skins',dict(skeleton=0,joints=ids,inverseBindMatrices=self.attr(bind,'MAT4')))
    poses=['Push'] if joined else ['Idle','Walk','Sit','Hold Pole','Push']
 +  if not joined and not r.id:poses.append('Hold Rail')
    for name in poses:
     duration={'Idle':3.5,'Walk':1,'Push':1.06}.get(name,1)
-@@ -43,5 +44,8 @@
+@@ -43,5 +57,8 @@
      add(i,'rotation',q)
     self.put('animations',dict(name=name,channels=channels,samplers=samplers))
 -  self.g['extras']=dict(seatTop=[0,.45,.09],pole=[-.257,round(r.j['RArm'][1]+.045,3),.409],strollerOrigin=[0,0,.865])
@@ -190,7 +215,24 @@
 +  if not r.id:self.g['extras']['rail']=[-.235,1.902,.181]
   def add(self,id,low,joined=False,fixed=None):
    p,n,uv,t,img,g=read(id);p[:,1]-=p[:,1].min();p=p.astype(float)/p[:,1].max()
-@@ -74,10 +78,8 @@
+@@ -50,15 +67,5 @@
+    if not fixed:self.rig(r,joined)
+    else:
+-    shift,turn=r.sample(fixed,0)
+-    m={};d={}
+-    for k,j in r.j.items():
+-     x,y,z,q=turn[k];a=V([0,-z,y],[z,0,-x],[-y,x,0])
+-     local=I+2*q*a+2*a@a
+-     parent=r.parents[k]
+-     m[k]=m[parent]@local if parent else local
+-     d[k]=(d[parent]+m[parent]@j if parent else j+shift)-m[k]@j
+-    M=np.einsum('nk,nkij->nij',w,np.array(list(m.values()))[ji])
+-    p=np.einsum('nij,nj->ni',M,p)+np.einsum('nk,nkj->nj',w,np.array(list(d.values()))[ji])
+-    n=np.einsum('nij,nj->ni',M,n)
++    p,n=posed(r,ji,w,p,n,fixed)
+   else:p*=1.13
+   baked=low and id==4
+@@ -74,14 +81,23 @@
    for k,key in enumerate(['baseColorTexture','metallicRoughnessTexture','normalTexture']):
     target=material if k==2 else material['pbrMetallicRoughness']
 -   if low and k:
@@ -203,14 +245,29 @@
 +   # Use the original albedo on the street rig. The renderer shares it with both poses.
     target[key]['index']=self.put('textures',dict(source=self.put('images',dict(mimeType='image/jpeg',bufferView=self.view(b)))))
    if low:material['pbrMetallicRoughness'].update(metallicFactor=0,roughnessFactor=.88)
-@@ -89,4 +91,6 @@
+   material=self.put('materials',material)
+   mesh=self.put('meshes',dict(primitives=[dict(attributes=attrs,indices=self.attr(indices,typ=5123),material=material)]))
++  if low and id!=4 and not fixed:
++   # Folded limbs can move far from a good approximation of the rest mesh.
++   # Ask the same simplifier to preserve the seated and standing shapes too.
++   import subprocess
++   poses=['Sit','Hold Pole','Push' if r.id else 'Hold Rail']
++   points=[posed(r,ji,w,p,n,clip)[0] for clip in poses]
++   attrs=np.column_stack([n,uv,*points])
++   data=[indices.tolist(),p[use].ravel().tolist(),attrs[use].ravel().tolist()]
++   cmd=['node',str(Path(__file__).with_name('simplify.mjs')),'simple']
++   simple=json.loads(subprocess.check_output(cmd,input=json.dumps(data).encode()))
++   self.g['extras']['simpleIndices']=self.attr(simple,typ=5123)
+   node=dict(name=names[id],mesh=mesh)
+   if id!=4 and not fixed:node['skin']=0
+@@ -89,4 +105,6 @@
    self.g['scenes'][0]['nodes'].append(self.put('nodes',node))
   def save(self,name):
 +  for k in ['images','textures']:
 +   if not self.g[k]:del self.g[k]
    self.g['buffers']=[dict(byteLength=len(self.buf))]
    j=json.dumps(self.g,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
-@@ -94,12 +98,33 @@
+@@ -94,12 +112,34 @@
    Path('models/'+name+'.glb').write_bytes(b)
  Path('models').mkdir(exist_ok=True)
 -for id,key in [(1,'woman'),(0,'man'),(4,'stroller'),(1,'push')]:
@@ -247,7 +304,8 @@
 +          triangles=g['accessors'][prim['indices']]['count']//3,
 +          vertices=g['accessors'][prim['attributes']['POSITION']]['count'])
 + if g.get('skins'):
-+  a.update(joints=len(g['skins'][0]['joints']),anchors=g['extras'],
++  a.update(joints=len(g['skins'][0]['joints']),anchors={k:v for k,v in g['extras'].items() if k!='simpleIndices'},
++           simpleTriangles=g['accessors'][g['extras']['simpleIndices']]['count']//3,
 +           seconds={c['name']:round(g['accessors'][c['samplers'][0]['input']]['max'][0],3) for c in g['animations']})
 +(folder/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf8',newline='\n')
 --- a/tools/check.cjs
@@ -269,7 +327,19 @@
 +    assert.equal(digest(bytes), asset.sha256, asset.file+' has changed')
      const report = await validator.validateBytes(new Uint8Array(bytes), {maxIssues:2000})
      const errors = report.issues.messages.filter(i => i.severity === 0)
-@@ -35,5 +35,5 @@
+@@ -30,4 +30,11 @@
+     assert.equal(g.materials.length,asset.materials)
+     assert.equal(g.skins?.[0].joints.length || 0, asset.joints)
++    if (asset.joints) {
++      const simple = g.accessors[g.extras.simpleIndices]
++      assert.equal(simple.count, asset.simpleTriangles * 3)
++      assert.ok(asset.simpleTriangles > 0 && asset.simpleTriangles < sum / 2)
++      const start = 28 + bytes.readUInt32LE(12) + g.bufferViews[simple.bufferView].byteOffset
++      for (let i=0; i<simple.count; i++) assert.ok(bytes.readUInt16LE(start+2*i)<asset.vertices)
++    }
+     assert.deepEqual((g.animations||[]).map(a => a.name),Object.keys(asset.seconds))
+     for (const a of g.animations || []) {
+@@ -35,5 +42,5 @@
        assert.ok(Math.abs(t-asset.seconds[a.name])<1e-5,asset.file+' duration of '+a.name)
      }
 -    assert.ok([...g.buffers,...g.images].every(x=>!x.uri), 'External reference')

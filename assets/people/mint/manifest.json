@@ -43,8 +43,8 @@
       ],
       "primitives": 1,
       "materials": 1,
-      "sha256": "0520b7a9e7ef7a21cc629f381d7543f7726d6d1995f15f8d09ee2b4f87208500",
-      "bytes": 649440,
+      "sha256": "d7d43518de7546b4c55ba580d383e60c8ad5670d461625e73871513de7fc9594",
+      "bytes": 662780,
       "triangles": 5800,
       "vertices": 5355,
       "joints": 19,
@@ -70,6 +70,7 @@
           0.181
         ]
       },
+      "simpleTriangles": 2200,
       "seconds": {
         "Idle": 3.5,
         "Walk": 1.0,
@@ -86,8 +87,8 @@
       ],
       "primitives": 1,
       "materials": 1,
-      "sha256": "8f10955057248b0a0b522d6d5bfd52ca630f7f112526160abfb0aa37a06a1b21",
-      "bytes": 684208,
+      "sha256": "eaa0ada89b84a0810099fa32225c056b0b91af92307e62fc1e573f2cb0bbd2b9",
+      "bytes": 697548,
       "triangles": 5800,
       "vertices": 5112,
       "joints": 19,
@@ -113,6 +114,7 @@
           0.181
         ]
       },
+      "simpleTriangles": 2200,
       "seconds": {
         "Idle": 3.5,
         "Walk": 1.0,
@@ -156,8 +158,8 @@
     },
     {
       "file": "man-street.glb",
-      "sha256": "e71811abef785a9745df83366a8889901124186fc25beae4184627315fcb9191",
-      "bytes": 694428,
+      "sha256": "2db95af7817a48526a9f8b0f35fee719a3add679b23ac5749bb26206c487569f",
+      "bytes": 707768,
       "sources": [
         "man-in-winter-jacket.glb"
       ],
@@ -195,7 +197,8 @@
           1.902,
           0.181
         ]
-      }
+      },
+      "simpleTriangles": 2200
     },
     {
       "file": "stroller-street.glb",
@@ -245,8 +248,8 @@
     },
     {
       "file": "woman-street.glb",
-      "sha256": "240292f03e216d7b89be8012d62a3df09942c523dced2a4aa90280759db04965",
-      "bytes": 676972,
+      "sha256": "838891db0674770590d309fed09f97db5ea428dec2751ed791183e91282394fc",
+      "bytes": 690312,
       "sources": [
         "woman-in-casual-clothes.glb"
       ],
@@ -278,7 +281,8 @@
           0.427,
           0.035
         ]
-      }
+      },
+      "simpleTriangles": 2200
     }
   ]
 }

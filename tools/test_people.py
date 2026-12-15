@@ -102,8 +102,7 @@ SYNTHETIC = """async () => {
   const ren2 = new THREE.WebGLRenderer(); ren2.setSize(150, 190);
   ren2.info.reset(); ren2.render(scene, mirror); out.mirrorCalls = ren2.info.render.calls;
   ren2.dispose();
-  // Same crowd in the default renderer. Four street rigs, stroller and distant figures in six
-  // draws. The stroller moves with its walker, including when paused.
+  // Four street rigs with up to two draws per body, plus stroller and distant figures.
   const street = new THREE.Scene(), mint = new People(street, await load(PEOPLE_FILES));
   const draw = () => mint.sync(cam, { crowd, traffic: { slots } }, gameView);
   const pram = slots[3]; pram.walk = {};
@@ -123,13 +122,28 @@ SYNTHETIC = """async () => {
     return [batch.name, colour('accent'), colour('legs'), colour('shoes')].join('/');
   });
   const looks = outfits();
-  out.mint = { ...mint.stats, calls: gl.info.render.calls, push: mother.motion,
+  out.mint = { ...mint.stats, calls: gl.info.render.calls, tris: gl.info.render.triangles, push: mother.motion,
     looks: new Set(looks).size, bodies: new Set(looks.map((s) => s.split('/')[0])).size,
     offset: Math.max(...at.elements.map((x, i) => Math.abs(x - expected.elements[i]))),
     walking: [...mint.near.values()].filter((f) => f.motion === 'Walk').length };
   draw();
   out.mint.stable = JSON.stringify(looks) === JSON.stringify(outfits());
   out.mint.paused = rows.every((a, i) => a.every((x, j) => x === mint.mint.rigs[i].map.image.data[j]));
+  // Move only the camera. The two thresholds must use actual distance, not the
+  // five-metre ranking bonus for a returning actor. Zoom in from the same spot.
+  const approach = (distance, zoom = 1) => {
+    cam.position.x = 3.05 - distance;
+    cam.zoom = zoom; cam.updateProjectionMatrix(); draw();
+    const f = mint.near.get(pram);
+    return f.batch.geometry.index.count / 3;
+  };
+  out.mint.detailSteps = [approach(5.3), approach(7), approach(5.3), approach(4), approach(8), approach(8, 2)];
+  out.mint.same = JSON.stringify(looks) === JSON.stringify(outfits()) &&
+    rows.every((a, i) => a.every((x, j) => x === mint.mint.rigs[i].map.image.data[j]));
+  cam.zoom = 1; cam.updateProjectionMatrix();
+  cam.position.x = -100;
+  mint.sync(cam, { crowd, traffic: { slots } }, gameView, mirror);
+  out.mint.mirrorOnly = [mint.stats.detailed, mint.stats.simplified];
   cam.position.x = -48; draw();
   out.mint.beyond = mint.stats.mint;
   gl.dispose();
@@ -404,7 +418,11 @@ def main():
             page.goto(base + "/__people.html")
             r["synthetic"] = s = page.evaluate(SYNTHETIC)
             want = {
-                "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"], s["mint"]["calls"]) == (64, 63, 6),
+                "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"]) == (64, 63) and s["mint"]["calls"] <= 10,
+                "Mint mixed detail": 0 < s["mint"]["detailed"] < s["mint"]["simplified"] and 0 < s["mint"]["tris"] < 210000,
+                "Mint hand and face detail, hysteresis, zoom": s["mint"]["detailSteps"] == [5800, 2200, 2200, 5800, 2200, 5800],
+                "Mint stable pose and clothes": s["mint"]["same"],
+                "Mint mirror only": s["mint"]["mirrorOnly"][0] == 0 < s["mint"]["mirrorOnly"][1],
                 "Mint outfits": s["mint"]["bodies"] == 4 and s["mint"]["looks"] >= 40 and s["mint"]["stable"],
                 "Mint stroller": s["mint"]["push"] == "Push" and s["mint"]["strollers"] == 1 and s["mint"]["offset"] < 1e-5,
                 "Mint pause and LOD": s["mint"]["paused"] and s["mint"]["beyond"] == 0,

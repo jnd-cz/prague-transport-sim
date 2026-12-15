@@ -432,6 +432,14 @@ and pole poses reuse the matching street rig's UVs, vertex order and texture at 
 use the standing mesh even on a bent limb. The two additional bodies use animated batches for every
 pose. A slot keeps the same clothes when boarding.
 
+At the usual 62° field of view, nearby Mint figures switch to detailed hands and faces within
+5 m and keep them to 6 m. Zoom scales those distances. Beyond that and in mirror-only views,
+the street rigs and rigid poses use a 2,200-triangle index list from the street GLB. The two
+levels share vertices, clothing and pose data. The kit simplifies the standing mesh using
+the seated pose, pole grip and either the rail or stroller grip to preserve bent limbs.
+A batch that spans the transition takes two draws. The existing switch to animated lab figures
+at 40–46 m and the cap of 64 remain.
+
 To reproduce the assets, unpack the store's `handoff/Prague-Transit-Handoff.zip` outside the game.
 Put the two extra originals from Mint (`middle-aged-man.glb` and `realistic-bald-man.glb`) alongside
 the three kit inputs and check the five hashes against the manifest. In a fresh copy of the kit with
@@ -446,7 +454,7 @@ python -P -E -c "import sys; sys.path.insert(0, '../tools'); import make"
 node ../tools/check.cjs models
 ```
 
-The simplifier checks every triangle inside the face and hand masks against the input. The validator checks
+The simplifier checks every triangle inside the detailed face and hand masks against the input. The validator checks
 the nine GLBs in `inputs/models/` and compares the four rigid poses with their skinned clips.
 The validator checks for axial twist at the wrist across all clips and measures the hand
 vertices against the hybrid's vertical and overhead tubes at saloon scale. Copy only
