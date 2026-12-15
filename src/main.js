@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import * as THREE from 'three';
+import { compileAhead } from './compileAhead.js';
 import { Route } from './route.js';
 import { Terrain, Profile, makeGround, useGroundLookup, rockTunnels, bridgeModel, builtWays, DtmSurface, chainTunnels } from './terrain.js';
 import { buildWorld, uploadWorld, worldParts } from './world.js';
@@ -528,10 +529,10 @@ $('btnStart').addEventListener('click', () => { if (!freeMenu.on()) start(); els
 // a bench's shift (#226): the menu's options with the bench's over them (seed, trip, startStop, weather, temp, obstacles,
 // autopilot, ...), started as Start starts it; the run returned. The switches by their contacts unless the bench asks for
 // the radio (autoSwitch): the menu's default since #1202 (the user, 2026-12-11), the checks still drive the contacts
-// as main's baselines were driven; and at High traffic unless the bench or the address (`?traffic=low`) asks for another
-// (the decision record of #1140 §1: the seeded checks run at High, #1192)
+// as main's baselines were driven; and at Low traffic unless the bench or the address (`?traffic=high`) asks for another:
+// comparable to the line game's (maintainer, 2026-12-15; the decision record of #1140 §1, #1304)
 window.startRun = async (opts = {}) => {
-  const o = { ...menuOpts(), autoSwitch: false, traffic: params.get('traffic') || 'high', ...opts };
+  const o = { ...menuOpts(), autoSwitch: false, traffic: params.get('traffic') || 'low', ...opts };
   // (a trip past the timetable as the menu took it: its select had no such option and read as trip 0. The drives ask
   // for trip 40; line 23 has 19 trips, so its drives have always run trip 0, and still do)
   if (!(o.trip >= 0 && o.trip < data.timetable.length)) o.trip = 0;
@@ -615,7 +616,7 @@ async function start(extra = {}, o = menuOpts()) {
   // the shift's programs compiled and its first frame drawn behind the screen, the mirror's too (its own target compiles
   // its own programs: 0.5 s): that frame took 0.86 s on the Arc A770 PC with the screen already closed, the picture
   // frozen (#1315)
-  try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn('the shift\'s programs not compiled ahead', e); }
+  await compileAhead(renderer, scene, camera);
   updateCamera(0, performance.now() / 1000);
   drawWorld();
   $('mirror').classList.remove('hidden');

@@ -103,6 +103,7 @@ EVERY = """async () => {
     // (the switches faced up to the route's end, where it leaves it; on free 30 m past it)
     let wrong = null;
     for (let i = 0; i < 20000 && R.s < L.s1 + 30; i++) {
+      g.tick?.(g.now + 0.5); // (5 m a step at 10 m/s: a switch moving to its leg lies still again by the next, #1254)
       R.place.advance(5);
       if (R.following && R.place.blocked !== null) break;
       R.tend();
