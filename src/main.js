@@ -526,10 +526,10 @@ $('btnStart').addEventListener('click', () => { if (!freeMenu.on()) start(); els
 // a bench's shift (#226): the menu's options with the bench's over them (seed, trip, startStop, weather, temp, obstacles,
 // autopilot, ...), started as Start starts it; the run returned. The switches by their contacts unless the bench asks for
 // the radio (autoSwitch): the menu's default since #1202 (the user, 2026-12-11), the checks still drive the contacts
-// as main's baselines were driven; and at High traffic unless the bench or the address (`?traffic=low`) asks for another
-// (the decision record of #1140 §1: the seeded checks run at High, #1192)
+// as main's baselines were driven; and at Low traffic unless the bench or the address (`?traffic=high`) asks for another:
+// comparable to the line game's (maintainer, 2026-12-15; the decision record of #1140 §1, #1304)
 window.startRun = async (opts = {}) => {
-  const o = { ...menuOpts(), autoSwitch: false, traffic: params.get('traffic') || 'high', ...opts };
+  const o = { ...menuOpts(), autoSwitch: false, traffic: params.get('traffic') || 'low', ...opts };
   // (a trip past the timetable as the menu took it: its select had no such option and read as trip 0. The drives ask
   // for trip 40; line 23 has 19 trips, so its drives have always run trip 0, and still do)
   if (!(o.trip >= 0 && o.trip < data.timetable.length)) o.trip = 0;

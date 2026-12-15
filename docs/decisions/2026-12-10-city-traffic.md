@@ -105,7 +105,9 @@ Anděl. The walkers' reach grows from 260 m to the cars' 420 m, so their cap cov
 - The step's cost is the bench's, run at each level's caps (`--cars 30,100,200 --walkers 250,500,800`); High's is
   11 % of a step. What the levels cost to draw is not measured here: it is why there is a setting (#705; far figures
   instanced, #251), and the frame-time run of §8's step 7 sets the default.
-- The setting changes how many are put in, never a rule. The seeded checks run at High.
+- The setting changes how many are put in, never a rule. The seeded checks run at Low, comparable to the line game
+  (maintainer, 2026-12-15, #1304); High was their level until then, and its jams stay on #733 until #1338's tools show
+  their rules.
 - A stop's crowd does not follow it: passengers come from the timetable and the run (§6).
 - Later the densities may follow the place and the hour, with the setting a factor over them; not in alpha-7.
 
