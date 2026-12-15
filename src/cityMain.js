@@ -61,6 +61,7 @@ export async function startCity(load, params, lines = []) {
   scene.background = sky;
   scene.fog = new THREE.Fog(sky, FOG[0], FOG[1]);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.3, FOG[1] * FAR);
+  window.camera = camera; // (as the line game's: the page's tests, tools/test_cab_frame.py)
   const hemi = new THREE.HemisphereLight(0xdfe9f5, 0x6b6a5c, 1.6), sun = new THREE.DirectionalLight(0xfff1dc, 1.6);
   sun.position.set(-300, 500, 200);
   scene.add(hemi, sun);

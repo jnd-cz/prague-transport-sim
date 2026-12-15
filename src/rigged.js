@@ -19,6 +19,11 @@ import { liveriesFor } from './vehicles.js';
 
 const PLANE = CAR_PITCH / 2;    // the plane two coupled heads meet in, from the car centre
 const GLASS_FAR = 0.85;         // the glass's opacity on the lighter level (no saloon behind it)
+// its tint: the full level's windows show the saloon through glass at 18 %, the lighter level's showed half their
+// brightness (mean (61, 62, 62) against (113, 119, 122) on screen at 60 and 130 m, #705, 2026-12-15). At 4 they match,
+// (110, 112, 114) against (112, 119, 122) at 130 m, and the pixels that differ by more than 48 levels there went from 330
+// to 48 on a 1080p picture of a two-car set alone
+const GLASS_FAR_TINT = 4.0;
 // the turn about Y from the asset's forward onto the game's +Z
 const TURN = { '+Z': 0, '+X': -Math.PI / 2, '-Z': Math.PI, '-X': Math.PI / 2 };
 
@@ -269,6 +274,7 @@ export async function loadRigged(v, glbR, rigR, type, contact, slots = false) {
   // and their backs stay apart (their textures and visibility change), the glass is darker (no saloon)
   const glassFar = glass.clone();
   glassFar.opacity = GLASS_FAR; glassFar.userData = { opacity: GLASS_FAR, glass: true };
+  glassFar.color.setScalar(GLASS_FAR_TINT);
   const mixer = new THREE.AnimationMixer(template);
   const pose = [...(rig.doors || []).map((d) => [d.clip, 0]), [p.clip, p.clip ? collectorU(rig, contact) : 0]];
   for (const [name, u] of pose) {
@@ -559,6 +565,19 @@ export function setRiggedLevel(model, level) {
   for (const car of u.cars) { car.userData.rig.full.visible = level === 'full'; car.userData.rig.light.visible = level !== 'full'; }
 }
 export const FULL_IN = 50, FULL_OUT = 60; // m from the camera: AI trams' full level (the saloon through the windows)
+// The level by its size on screen (the city's timetable trams, src/models.js setConsistDetail): the full one while a metre
+// of it takes FULL_PX pixels or more, the lighter one under FULL_PX / 1.1 (between, as it was). 7 px is 134 m on a
+// canvas of 1080 lines at 60 degrees, 89 m at 720, 270 m on the 4K machine's 2085: 60 m was too close, the change
+// noticed (maintainer, 2026-12-14); from there on the two differ in under 0.1 % of a 1080p picture, nearly all of it
+// the windows (#705)
+export const FULL_PX = 7;
+export function riggedLevelFor(model, pxPerM) {
+  const u = model.userData;
+  const level = pxPerM >= FULL_PX ? 'full' : pxPerM < FULL_PX / 1.1 ? 'light' : u.level ?? 'full';
+  if (level === u.level) return false;
+  setRiggedLevel(model, level);
+  return true;
+}
 
 // ------------------------------------------------------------------------------------------ running
 // A car's running gear for src/consist.js (hangConsist places the cars): its bogies' and wheels' nodes, the coupler

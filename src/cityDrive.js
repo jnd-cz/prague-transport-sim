@@ -218,7 +218,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     onConnect: (id) => cur?.game.msg(t('msg.pad', { name: id.replace(/\s*\(.*$/, '') }), 'info', 4),
     onLook: (x) => { const m = lookMax(camera); view.lookTarget = -x * (x > 0 ? m.right : m.left); },
   });
-  const cabFrame = new CabFrame($('cabFrame'));
+  const cabFrame = window.cabFrame = new CabFrame($('cabFrame')); // (its drawings counted: tools/test_cab_frame.py)
   const mirror = new Mirror(renderer, scene, $('mirror'));
   // the sound starts with the player's first key or touch (a page may not sound before one)
   const wake = () => { audio.start(); audio.ctx?.resume?.(); removeEventListener('keydown', wake, true); removeEventListener('pointerdown', wake, true); };

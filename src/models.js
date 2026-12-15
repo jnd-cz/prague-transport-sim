@@ -2,7 +2,7 @@
 // Low-poly models built from primitives: cars, pedestrians, signals and signs; the T3 sets (the built-in car
 // in src/t3simple.js, rigged glTF vehicles as the hybrid in src/rigged.js, conflig's classic loaded here).
 import * as THREE from 'three';
-import { riggedReady, riggedIds, loadRigged, makeRiggedSet, setRiggedLine, poseRigged, forgetRigged } from './rigged.js';
+import { riggedReady, riggedIds, loadRigged, makeRiggedSet, setRiggedLine, poseRigged, forgetRigged, riggedLevelFor } from './rigged.js';
 import { localUrl } from './localFiles.js';
 import { makeSimpleSet, poseSimple, detailSimple, ROUTE_BOX, MIRROR_EYE } from './t3simple.js';
 import { vehicles, byId, fileUrl, variantOf, fleetNumbers, liveries, liveryVehicle, liveryUrl } from './vehicles.js';
@@ -621,6 +621,7 @@ export function poseT3(model, state) {
 // its levels, src/rigged.js setRiggedLevel; the still models are one mesh). `pxPerM`: the pixels a metre takes at the set.
 export function setConsistDetail(model, pxPerM) {
   if (model.userData.kind === 'simple') detailSimple(model, pxPerM);
+  else if (model.userData.rigged && riggedLevelFor(model, pxPerM)) model.userData.moved = true; // (#705: src/rigged.js FULL_PX)
 }
 
 const CAR_COLORS = [0x2f4f7f, 0xa0a4a8, 0x1c1c1c, 0xe8e8e8, 0x7a1f1f, 0x3d5c3a, 0xc8b47a, 0x5a6f80, 0xd8d2c0, 0x324a63];

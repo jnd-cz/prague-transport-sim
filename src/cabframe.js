@@ -10,6 +10,8 @@ import { rectOf } from './boxes.js';
 import { CAB } from './t3simple.js';
 
 const NEAR = 0.05;
+const KEY = 27; // (what a drawing depends on, CabFrame.draw: the eye's matrix 16, the projection 2, the canvas 2, the door,
+// the body's front, the ceiling band, the mirror's frame 4)
 const LEAN = 0.25, LEAN_TO = 1.3; // the eye leans towards the window it looks out of: 0.25 m a radian, up to 1.3 rad
 // The driver's eye, over the seat of the T3's general arrangement (drawingdatabase.com Tatra-T3-1.gif, its plan view at
 // 20 mm a pixel): the seat 0.32 m left of the centre line, its backrest 1.4 m and its front edge 1.0 m behind the nose,
@@ -108,9 +110,12 @@ export class CabFrame {
     this.fixed = members();
     this.posts = posts();
     this.doorAt = null;
+    this._k = new Float64Array(KEY);
     this.m = new THREE.Matrix4();
     this.v = new THREE.Vector3();
     this.w = this.h = 0;
+    this.was = new Float64Array(KEY); // (what the last drawing showed: draw)
+    this.draws = 0;                   // (the drawings made: tools/test_cab_frame.py)
   }
 
   // car: the lead car's object; front: its body's front in its frame (src/cameras.js leadFront); open: the doors (0..1);
@@ -120,13 +125,25 @@ export class CabFrame {
     const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
     if (W !== this.w || H !== this.h) { cv.width = this.w = W; cv.height = this.h = H; }
     const g = this.g;
-    g.clearRect(0, 0, W, H);
     camera.updateMatrixWorld();
     car.updateWorldMatrix(true, false);
     this.m.multiplyMatrices(camera.matrixWorldInverse, car.matrixWorld);
     this.P = camera.projectionMatrix;
     this.front = front;
     const o = Math.round(open * 40) / 40;
+    // (drawn again only when what it shows moved: the eye in the car, the projection, the canvas, the door, the ceiling
+    // band, the mirror's frame. Without the head's bob and sway, src/cameras.js, a standing or steadily running tram's
+    // frame stays as it was: its full-screen clear and fill cost 2.8 and 3.4 ms a frame on the tablet and the 4K
+    // machine, fb-20261214-201434-46bbfa64, fb-20261214-201653-d3c922f6)
+    const yb0 = this.roof ? rectOf(this.roof).bottom : 0, hb = hole ? rectOf(hole) : null, k = this._k;
+    k.set(this.m.elements, 0); k[16] = this.P.elements[0]; k[17] = this.P.elements[5]; k[18] = W; k[19] = H; k[20] = o;
+    k[21] = front; k[22] = yb0; k[23] = hb ? hb.left : -1; k[24] = hb ? hb.top : -1; k[25] = hb ? hb.width : -1; k[26] = hb ? hb.height : -1;
+    let same = true;
+    for (let i = 0; i < KEY && same; i++) same = Math.abs(k[i] - this.was[i]) <= (i < 16 ? 1e-5 : 1e-9);
+    if (same) return;
+    this.was.set(k);
+    this.draws++;
+    g.clearRect(0, 0, W, H);
     if (o !== this.doorAt) { this.doorAt = o; this.door = door(o); }
     for (const [poly, fill, edge] of [...this.fixed, ...this.door, ...this.posts]) {
       // into the camera's space, cut at the near plane (z < -NEAR is in front of the eye)
