@@ -2818,12 +2818,12 @@ export class Traffic {
 
   // (#1203) a walker set on the footways from outside the traffic's own spawning (a run's comers and those getting off,
   // src/rideGame.js): on `walk` at s going dir, faded in from `alpha`. `to`: { s, done(w, slot) } its way's end, a
-  // platform's access, where done takes it off (true) or it walks on as any (false). With no slot free, one bound for a stop
-  // takes the slot of the walker farthest from where it starts (not one bound for a stop). The walker, or null: none
+  // platform's access, where done takes it off (true) or it walks on as any (false). With no slot free it takes the slot of
+  // the walker farthest from where it starts (not one bound for a stop): the stop's own come first. The walker, or null
   walkerAt(walk, s, dir, to = null, alpha = 0) {
     if (!this.slots) this.slots = new Array(this.walkerCap).fill(null);
     let i = this.slots.indexOf(null);
-    if (i < 0 && to) {
+    if (i < 0) {
       const q = walk.path.at(s);
       let far = -1;
       this.slots.forEach((o, k) => { const d = o.to ? -1 : (o.x - q.x) ** 2 + (o.y - q.y) ** 2; if (d > far) { far = d; i = k; } });

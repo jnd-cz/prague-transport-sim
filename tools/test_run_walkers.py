@@ -65,7 +65,8 @@ COME = """async ([dt, i, due, max]) => {
     A.step(dt, 10);
     await frame();
     if (!walker) { const e = G.onFoot.find((x) => x.st === st); if (e) walker = { e, w: e.w, from: +e.w.s.toFixed(1), at: +e.a.s.toFixed(1), dir: e.w.dir, along: e.a.along, lat: e.a.lat, slot: TR.slots.indexOf(e.w) }; }
-    if (!runner) runner = G.runners.find((r) => !runners0.has(r)) || null;
+    // (the walker's own: several may come at once, the stream's due within COME_LEAD s)
+    if (!runner && walker?.e.taken) runner = G.runners.find((r) => !runners0.has(r) && r.look === walker.slot) || null;
     out.frames.push({ t: +G.clock.toFixed(1), onFoot: G.onFoot.length, walkerIn: walker ? TR.slots.includes(walker.w) : null,
       walkerS: walker ? +walker.w.s.toFixed(1) : null, runner: runner ? runner.state : null, runnerS: runner ? +runner.s.toFixed(1) : null,
       drawn: runner ? P.recs.some((x) => x.key === runner) : null, waiting: st.waiting, aboard: G.pax.aboard, doors: G.doorState,
@@ -91,15 +92,15 @@ RUN = """async ([dt, i, due, ready, max]) => {
   const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   A.pilot = new Autopilot();
   const runners0 = new Set(G.runners), feet0 = new Set(G.onFoot);
-  st.nextCome = G.clock + due; st.sched = G.clock + ready;
-  let e = null, r = null, waitedFor = false, held = false, ran = false, toAccess = 0, ranOnFoot = false;
+  st.nextCome = G.clock + due; st.sched = G.clock + ready; st.readyAt = null; // (ready to leave again at the new time)
+  let e = null, r = null, waitedFor = false, held = false, ran = false, toAccess = 0, ranOnFoot = false, slot = -1;
   const t0 = G.clock;
   for (let k = 0; k < max && st.departClock === null; k++) {
     A.step(dt, 10);
     await frame();
-    e = e || G.onFoot.find((x) => !feet0.has(x)) || null;
+    if (!e) { e = G.onFoot.find((x) => !feet0.has(x)) || null; if (e) slot = G.stopAccess.traffic.slots.indexOf(e.w); }
     if (e?.ran && !e.taken) ranOnFoot = true;
-    r = r || G.runners.find((x) => !runners0.has(x)) || null;
+    if (!r && e?.taken) r = G.runners.find((x) => !runners0.has(x) && x.look === slot) || null;
     if (r?.ran) ran = true;
     if (e?.waitedFor || r?.waitedFor) waitedFor = true;
     if (st.readyAt != null && G.runnersFor(st) && G.doorState === 'open') held = true;
