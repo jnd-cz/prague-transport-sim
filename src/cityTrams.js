@@ -100,9 +100,10 @@ export class CityTrams {
   // `fleet`: src/cityRuns.js Fleet; `graph`: TrackGraph; `z(edge, off)`: the top of rail there; `world`: the scene's
   // group the models go in; `length(cars)`: a tram's of that many cars (m); `junctions`: src/cityJunctions.js
   // CityJunctions or null (no signals then); `player`: () => { route, s, length } (its front on its route) or null;
-  // `dealer`: the ride's src/vehicles.js FleetDealer, ours dealt first, `vehicle` its vehicle's id (the trams' model)
-  constructor(fleet, graph, z, world, length, { junctions = null, player = null, dealer = null, vehicle = null } = {}) {
-    Object.assign(this, { fleet, graph, z, world, length, junctions, player, dealer, vehicle });
+  // `dealer`: the ride's src/vehicles.js FleetDealer, ours dealt first, `vehicle` its vehicle's id (the trams' model);
+  // `skip`: the fleet's vehicles that are the player's tram (its run's), planned with the others but not driven here
+  constructor(fleet, graph, z, world, length, { junctions = null, player = null, dealer = null, vehicle = null, skip = null } = {}) {
+    Object.assign(this, { fleet, graph, z, world, length, junctions, player, dealer, vehicle, skip });
     this.near = new Map();   // vehicle -> { place, R, move, model, tau, v, late, why, behind, go, stopFor }
     this.models = new Map(); // vehicle -> its model, kept while it is away
     this.looked = -Infinity;
@@ -139,7 +140,7 @@ export class CityTrams {
       const on = this.fleet.at(t);
       this.count = on.length;
       for (const v of on) {
-        if (this.near.has(v)) continue;
+        if (this.near.has(v) || this.skip?.has(v)) continue;
         const w = this.fleet.where(v, t);
         if (w && this._dist(w.R, w.s, x, y) < NEAR) this._add(v, w, t);
       }
