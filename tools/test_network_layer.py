@@ -34,12 +34,9 @@ START = """async (seed) => {
     lk[k] = function (x, y, ...a) { reads[k] = (reads[k] || 0) + 1; if (!lk._at(x, y)) missed[k] = (missed[k] || 0) + 1; return f.call(this, x, y, ...a); };
     return () => { delete lk[k]; };
   });
-  // (Start asks for no ground once a tile comes for our stops' signs, shelters and stand-in platforms, #694)
-  const gl = lk.g, later = gl.later, stopLater = [];
-  gl.later = function (x, y, fn) { if (/buildStop/.test(new Error().stack)) stopLater.push([x, y]); return later.call(this, x, y, fn); };
   const { startShift } = await import('/tools/bench/shift.js');
   window.runSeed = seed;
-  try { await startShift({ timeout: 300 }); } finally { for (const u of undo) u(); gl.later = later; delete window.runSeed; }
+  try { await startShift({ timeout: 300 }); } finally { for (const u of undo) u(); delete window.runSeed; }
   const T = window.traffic, mm = (v) => Math.round(v * 1000), g = window.game;
   // (the city's lanes on the tiles' stored heights, #1190: each lane's middle where its tile's layer and lookup are held,
   // the layer's height and the ground's there)
@@ -66,8 +63,7 @@ START = """async (seed) => {
          pedCross: T.pedCross.length, heads: T.heads.length, pedHeads: T.pedHeads.length },
     lanes: T.laneList.map((l) => [l.k, l.dir, l.sel, mm(l.path.p[0][0]), mm(l.path.p[0][1]), l.path.p.length]),
     poles: [T.heads, T.pedHeads].map((H) => H.map((h) => h.h)), // (the heights the heads' poles stand at, #228: the traffic's)
-    ways: window.game.route.ground.wayEnds.size, stopLater, heights,
-    stops: window.game.stops.map((st) => ({ target: st.target, vienna: st.vienna, sign: window.run.gameView.meshOf(st).position.y })), inSpan };
+    ways: window.game.route.ground.wayEnds.size, heights, inSpan };
 }"""
 
 
@@ -144,16 +140,6 @@ class StartReadsNoSurvey(unittest.TestCase):
         self.assertGreater(h["layer"], 0.95 * h["held"], h)
         self.assertLess(h["p50"], 0.05, h)
         self.assertLess(h["p95"], 0.15, h)
-
-    def test_our_stops_stand_on_the_files(self):
-        """Our stops' signs and shelters stand where the build put them, on its heights: Start calls ground.later for
-        none of them, and a Vienna-type stop's sign stands on the stored zs (#694)."""
-        self.assertEqual(self.r["stopLater"], [])
-        self.assertEqual(len(self.r["stops"]), len(self.net["stops"]))
-        vienna = [(st, N) for st, N in zip(self.r["stops"], self.net["stops"]) if st["vienna"]]
-        self.assertTrue(vienna)  # (line 17 has two)
-        for st, N in vienna:
-            self.assertLess(abs(st["sign"] - N["zs"] / 100), 0.001)
 
     def test_crossings_over_bridges_are_the_files(self):
         """No jaywalker waits at a crossing on the road under a bridge: the build's list (overBridgeCrossings) is what

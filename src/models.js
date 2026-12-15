@@ -734,9 +734,13 @@ export function makePedLights(heads) {
   const box = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 0.62, 0.2).translate(0, 2.3, 0.02), lambert(0x161616), n);
   const lamp = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.2, 0.2), new THREE.MeshBasicMaterial({ color: 0xffffff }), n * 2);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  heads.forEach((h, i) => {
+  // (a head whose height is not known yet, h null, stands hidden until place(i, h): the city's walkers' heads, placed as
+  // their tiles come, src/traffic.js _cityWalkLights, #1192)
+  const place = (i, hh) => {
+    const h = heads[i];
     q.setFromAxisAngle(up, h.face);
-    p.set(h.x, h.h, h.z);
+    p.set(h.x, hh ?? 0, h.z);
+    s.setScalar(hh === null || hh === undefined ? 0 : 1);
     m.compose(p, q, s);
     pole.setMatrixAt(i, m); box.setMatrixAt(i, m);
     for (let k = 0; k < 2; k++) {
@@ -744,7 +748,10 @@ export function makePedLights(heads) {
       m.compose(p.clone().add(off), q, s);
       lamp.setMatrixAt(i * 2 + k, m);
     }
-  });
+    for (const x of [pole, box, lamp]) x.instanceMatrix.needsUpdate = true;
+  };
+  heads.forEach((h, i) => place(i, h.h));
+  s.setScalar(1);
   group.add(pole, box, lamp);
   const LIT = [new THREE.Color(0xff2a1a), new THREE.Color(0x2bff6a)];
   const OFF = [new THREE.Color(0x2a0806), new THREE.Color(0x05220e)];
@@ -757,7 +764,7 @@ export function makePedLights(heads) {
     lamp.instanceColor.needsUpdate = true;
   };
   heads.forEach((_, i) => set(i, 'red'));
-  return { group, set, count: heads.length };
+  return { group, set, place, count: heads.length };
 }
 
 // Instanced people (one simple figure per instance, per-instance shirt colour).
@@ -896,8 +903,24 @@ function arrowTexture(dir) {
   return arrowTextures[dir];
 }
 
-export function makeSwitchIndicator({ y = 6.15, hang = true } = {}) {
-  // hangs from the span wire: origin at track level, box at ~6.2 m; on a support (`hang` false) its box at `y` alone
+// A switch's number plate under its lamp (#1252; the maintainer's photo of switch 663's): black characters on white,
+// each in a cell of its own, PLATE_CELL m wide (larger than the real one, ~0.08 m, to be read from the cab)
+const PLATE_CELL = 0.11, PLATE_H = 0.22;
+const plateTex = new Map();
+function numberPlateTexture(text) {
+  if (!plateTex.has(text)) plateTex.set(text, keptTexture(64 * text.length, 128, (c, w, h) => {
+    c.fillStyle = '#f2f2ee'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#8a8a8a'; c.lineWidth = 3;
+    for (let i = 0; i < text.length; i++) c.strokeRect(i * 64 + 1.5, 1.5, 61, h - 3);
+    c.fillStyle = '#141414'; c.font = 'bold 92px Arial Narrow, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let i = 0; i < text.length; i++) c.fillText(text[i], i * 64 + 32, h / 2 + 6, 58);
+  }));
+  return plateTex.get(text);
+}
+
+export function makeSwitchIndicator({ y = 6.15, hang = true, number = null } = {}) {
+  // hangs from the span wire: origin at track level, box at ~6.2 m; on a support (`hang` false) its box at `y` alone;
+  // `number`: the switch's, on a plate under the box
   const g = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.48, 0.3), lambert(0x111111));
   box.position.y = y;
@@ -909,6 +932,15 @@ export function makeSwitchIndicator({ y = 6.15, hang = true } = {}) {
     const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.5, 0.04), lambert(0x333333));
     hanger.position.set(0, y + 0.45, 0);
     g.add(hanger);
+  }
+  if (number) {
+    const text = String(number).slice(0, 8);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(PLATE_CELL * text.length, PLATE_H), new THREE.MeshLambertMaterial({ map: numberPlateTexture(text) }));
+    plate.position.set(0, y - 0.24 - 0.04 - PLATE_H / 2, 0.1);
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.06, 0.04), lambert(0x8a8a8a));
+    stem.position.set(0, y - 0.24 - 0.02, 0.1);
+    g.add(plate, stem);
+    g.userData.plate = text;
   }
   g.userData.set = (dir, blinkOff = false) => {
     const tex = arrowTexture(blinkOff ? 'off' : dir);

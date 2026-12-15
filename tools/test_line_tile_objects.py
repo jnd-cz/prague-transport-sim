@@ -111,7 +111,7 @@ def main():
     # tunnels, no rails: those stay the line's)
     with open(os.path.join(serve.ROOT, "data", "city.placement.json"), encoding="utf-8") as fh:
         placed = "supports" in json.load(fh)
-    more = [x for x in ("zebras", "decks") if x in index["layers"]] + (["features", "tracks"] if placed and "features" in index["layers"] else [])
+    more = [x for x in ("zebras", "decks", "platforms") if x in index["layers"]] + (["features", "tracks"] if placed and "features" in index["layers"] else [])
     check(r["settled"] and r["layers"] == ["buildings", "trees", *more], f"the tiles' buildings, trees and {more or 'no more'}, settled ({r['layers']})")
     t = r["times"]
     for layer, part in (("zebras", "zebras"), ("decks", "DTM streets")):
@@ -145,8 +145,9 @@ def main():
     check(want <= held and len(held) > len(drawn & has), f"and every tile to the fog's end round the camera: {len(held)} held, {len(drawn & has)} of them drawn in detail")
     print("     the world's parts, ms: " + ", ".join(f"{k} {v:.0f}" for k, v in r["times"].items() if isinstance(v, (int, float))), flush=True)
     f = r["fetched"]
-    # (the tracks' layer by the overhead line's spans over it: its rails are the line's own)
-    got = {x: f["spans" if x == "tracks" else x] for x in ("zebras", "decks", "features", "tracks")}
+    # (the tracks' layer by the overhead line's spans over it: its rails are the line's own; the platforms' by the stops'
+    # signs, every tile near a track has one, the strips are few, #1058)
+    got = {x: f[{"tracks": "spans", "platforms": "signs"}.get(x, x)] for x in ("zebras", "decks", "platforms", "features", "tracks")}
     check(f["buildings"] > 0 and f["trees"] > 0 and not f["tunnels"]
           and all(got[x] > 0 for x in more) and not any(v for x, v in got.items() if x not in more),
           f"buildings, trees and {more or 'no more'} fetched, no other layer: {f['buildings']} buildings, {f['trees']} plants, "
