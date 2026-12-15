@@ -234,10 +234,7 @@ export function reach(seq, w) {
   return { least, where };
 }
 
-// `levels`: whether a way on another level than the track (a tunnel, a bridge) is left out; false on the city's page,
-// whose ground holds no deck heights yet and the heights of the tiles round the traffic's focus only (src/cityTraffic.js
-// cityGround): every way counts there, a bridge's too (tools/bench/city_run.js giveway)
-export function run(traffic = window.run.traffic, game = window.run.game, { levels = true } = {}) {
+export function run(traffic = window.run.traffic, game = window.run.game) {
   const T = traffic, route = T.route, back = T.back, tracks = [route, back].filter(Boolean);
   const prof = T.ground.profile;
   const ourCars = game.tram.cars || 1, aiCars = game.line === '23' ? 1 : 2; // (traffic.js _newTram: two-car sets, 23 one)
@@ -247,7 +244,6 @@ export function run(traffic = window.run.traffic, game = window.run.game, { leve
   // (a way on another level than the track there: the road in a tunnel under it, on a bridge over it, the loop's level
   // test; and where our track passes over the road on a bridge)
   const apart = (piece, q) => {
-    if (!levels) return false;
     const s = ourS(q.x, q.y);
     if (s === null) return false;
     if (prof.overBridge && prof.overBridge(s)) return true;

@@ -27,8 +27,7 @@
 // The cars and the walkers are the ride's at Low (`&traffic=low`, as the line game's benches, src/main.js startRun);
 // between chunks of steps the tiles' network layers round the traffic's focus are settled (src/networkFeed.js sync,
 // as tools/bench/u3.js), so a seed's cars and walkers are alike each run.
-// giveway(): the line game's give-way bench (tools/bench/giveway.js) on the ride's lanes against our run's route, every
-// way taken at the track's level (no deck heights on the city's page yet: a lane over or under the track counts too).
+// giveway(): the line game's give-way bench (tools/bench/giveway.js) on the ride's lanes against our run's route.
 // open(route, seed) begins the run tools/headless.py drives for a line game's route (`city17`: line 17's), as
 // tools/bench/city_signals.py picks it: of the pinned feed's first day, the trip of that line from the line game's
 // first stop to its last leaving nearest 08:00 (a line with no such trip: of the trips from its first stop, the
@@ -259,10 +258,10 @@ export async function giveway() {
   const A = window.ride;
   if (!A?.traffic) throw new Error('no traffic on this ride: no lanes to read');
   const { run: give } = await import('./giveway.js');
-  // (every way at the track's level: the city's ground has no deck heights yet, and a lane's height is known only in the
-  // tiles round the traffic's focus)
-  const r = give(A.traffic.traffic, { tram: { cars: A.tram.cars || 1 }, line: 'city' }, { levels: false });
-  return { ...r, levels: false, routeKm: +(A.traffic.traffic.route.length / 1000).toFixed(2) };
+  // (a way's level as the traffic's loop reads it, src/traffic.js: the lanes' heights where the tiles round the focus are
+  // held, else the far ground's, src/cityTraffic.js cityGround; the city's page has no deck or tunnel heights yet)
+  const r = give(A.traffic.traffic, { tram: { cars: A.tram.cars || 1 }, line: 'city' });
+  return { ...r, routeKm: +(A.traffic.traffic.route.length / 1000).toFixed(2) };
 }
 
 // `&at=S` with a run's address and its seed (src/cityDrive.js): the run driven as run() drives it, to S m along its route,
