@@ -285,6 +285,8 @@ export function loadVehicle(v, get = fetchBody) {
   })());
   return loads.get(v.id);
 }
+// whether vehicle `id`'s load has begun (a ride's start names the model's load on its loading screen where not, #1315)
+export const vehicleAsked = (id) => loads.has(id);
 
 // A vehicle's template forgotten (an installed package removed, or refused by its check: src/packages.js)
 export function forgetVehicle(id) { loads.delete(id); gltfProtos.delete(id); forgetRigged(id); }
