@@ -42,7 +42,8 @@ import { PANTO_FROM_FRONT, ADHESION } from './tram.js';
 import { stopZone, arrived, missed, departed, needed } from './stopRules.js';
 import { EXCHANGE } from './cityJunctions.js';
 import { fmtDev } from './game.js';
-import { DERAIL, derailRisk, stopPassPoints } from './speedRules.js';
+import { DERAIL, FROG, derailRisk, stopPassPoints } from './speedRules.js';
+import { CALL_TIME, ENTRY_BACK, PLATE_BACK, SELECT_REACH, shownNumber } from './speedSwitch.js';
 
 const DOOR_OPEN_TIME = 2.0, DOOR_CLOSE_TIME = 3.0; // s (src/game.js)
 const IRON_REACH = 40;  // m ahead the driver walks to a switch with the iron (src/game.js crowbar)
@@ -112,6 +113,8 @@ export class RideGame {
     this.signals = []; // (the route's, made in sync)
     this.stops = [];
     this.switches = [];
+    // the speed switches met (src/speedSwitch.js, #380), by trunk: { sel, registered, leg, v, call, callUntil, number }
+    this.fast = new Map();
     this.nextStop = 0;
     this.stopsMade = 0; // (the stops are another list after each remake of the route: the panel's timetable)
     this.made = -1;
@@ -475,7 +478,80 @@ export class RideGame {
   muAt() { return this.muBase; }
   keepClear() { return null; } // (no cross street's cars yet to keep a junction clear for, #1190)
   runnersFor() { return false; }
-  irc() {}
+  // the radio's selector (src/game.js irc): set for the next speed switch whose receiver lies ahead within reach; the
+  // ride's other switches are thrown by their contacts, the switch iron or the radio (the menu's automatic switches)
+  irc(dir) {
+    const L = this.lists;
+    if (!L || L.made !== this.ride.made) return;
+    const w = L.switches.find((x) => x.speed && this._plate(x) - this.tram.s > 0 && this._plate(x) - this.tram.s < SELECT_REACH);
+    if (!w) return;
+    const st = this._fast(this.ride.route.pieces[w.pieces[0]].facing.trunk);
+    if (!st.registered) st.sel = dir;
+  }
+  _plate(w) { return w.speed.plate ?? w.s - PLATE_BACK; }
+  // Tab before the next switch's number plate, where it is a speed switch and the radio is the driver's: the selector
+  // set to the way the route takes there (a run's or the guide's leg, else the way the switch lies: a run's switches are
+  // asked for its legs only as the tram nears them), then on to the next way each press (src/speedSwitch.js); the switch
+  // is thrown that way as the front passes the plate. False where it is no such switch (Tab throws it then).
+  _select() {
+    const L = this.lists, R = this.ride;
+    if (this.opts.autoIrc || !L || L.made !== R.made) return false;
+    const n = R.nextSwitch(), w = n && L.switches.find((x) => x.speed && Math.abs(x.s - n.s) < 1);
+    if (!w || this.tram.s >= this._plate(w)) return false;
+    const st = this._fast(n.sw.trunk);
+    if (st.registered) return false;
+    const names = n.paths.map((q) => q.name), k = names.indexOf(st.sel);
+    const p = R.route.pieces[w.pieces[0]], want = this.guide?.need(p.exit) ?? p.leg;
+    const own = n.paths.findIndex((q) => q.steps[0][1] === want);
+    st.sel = k < 0 ? names[own >= 0 ? own : Math.max(0, n.at)] : names[(k + 1) % names.length];
+    this.audio.emit('switch.radio');
+    this.msg(t('msg.ircSel', { dir: t(`dirShort.${st.sel}`) }), 'info', 3);
+    return true;
+  }
+  _fast(trunk) {
+    let st = this.fast.get(trunk);
+    if (!st) this.fast.set(trunk, (st = { sel: null, registered: false, leg: null, v: null, call: null, callUntil: 0, number: null }));
+    return st;
+  }
+  // whether the graph's switch `sw` was registered, and so is locked by radio: its contact throws it no more
+  radioLocked(sw) { return !!sw && this.fast.get(sw.trunk)?.leg != null; }
+  // the speed switches' numbers shown now, by trunk (src/cityLamps.js update)
+  speedNumbers() {
+    const out = new Map();
+    for (const [trunk, st] of this.fast) if (st.number !== null) out.set(trunk, st.number);
+    return out;
+  }
+
+  // The speed switches along the route each step (src/speedSwitch.js; src/game.js _speedSwitchStep): registered as the
+  // front passes the receiver, the way the radio (the menu's automatic switches: the guide's leg, or the route's) or the
+  // selector gives, and thrown that way; the stretch of the limits open while the switch lies in the leg registered; the
+  // switch signal's number while the front is in the circuits. Forgotten once the rear is past its frog, or off the route.
+  _speedSwitches(prevS) {
+    const L = this.lists, R = this.ride;
+    if (!L || L.made !== R.made) return;
+    const P = R.route.pieces, s = this.tram.s, on = new Set();
+    for (const w of L.switches) {
+      if (!w.speed || s - this.tram.length > w.s + (w.speed.frog ?? FROG)) continue;
+      const p = P[w.pieces[0]], sw = p.facing, st = this._fast(sw.trunk), plate = this._plate(w);
+      on.add(sw.trunk);
+      if (!st.registered && prevS < plate && s >= plate) {
+        st.registered = true;
+        // (the way: the radio's, the guide's leg or else the route's; the selector's by its name)
+        const n = R.nextSwitch(w.s - s + 1), G = this.guide, want = G?.need(p.exit) ?? p.leg;
+        const k = n && n.sw === sw ? n.paths.findIndex((q) => (this.opts.autoIrc ? q.steps[0][1] === want : q.name === st.sel)) : -1;
+        const q = k >= 0 ? n.paths[k] : null;
+        if (q && (sw.set === q.steps[0][1] || R.throwNext(k, w.s - s + 1))) {
+          Object.assign(st, { leg: q.steps[0][1], v: q.name === 'straight' ? w.speed.straight : w.speed.diverging, call: q.name, callUntil: this.clock + CALL_TIME });
+          this.audio.emit('switch.radio');
+        }
+      }
+      const open = st.leg !== null && sw.set === st.leg;
+      st.open = open;
+      st.number = open && s >= (w.speed.entry ?? w.s - ENTRY_BACK) ? shownNumber(st.v, this.tram.eq.mode === 'arcade') : null;
+    }
+    for (const trunk of [...this.fast.keys()]) if (!on.has(trunk)) this.fast.delete(trunk);
+    for (const q of L.lim.speedSwitches || []) { const st = this.fast.get(q.trunk); q.open = !!st?.open && st.leg === q.leg; }
+  }
   _atStop(st) { return !!st.zone && this.tram.s >= st.zone[0] && this.tram.s <= st.zone[1]; }
 
   // the lowest limit under the tram, a metre each along its length (src/game.js limitUnder)
@@ -554,7 +630,9 @@ export class RideGame {
     const divSide = pos === 'diverging' ? name[at] : required === 'diverging' ? name[need] : name.find((x) => x !== 'straight') ?? 'left';
     // (its contact in the wire not passed yet: the chip offers no switch iron, the contact sets it)
     const c = this._contactOf(n.s);
-    return { s: n.s, pos, required, divSide, curSide: name[at], needSide: need < 0 ? name[at] : name[need], auto: !!this.opts.autoIrc,
+    // (a speed switch's selector, set before its plate: the chip shows it)
+    const sel = this.fast.get(n.sw.trunk)?.sel ?? null;
+    return { s: n.s, pos, required, divSide, curSide: name[at], needSide: need < 0 ? name[at] : name[need], auto: !!this.opts.autoIrc, sel,
       passedContact: !c, legs: n.paths.length, set: at, need, sideNeed: need < 0 ? null : name[need], corner: n.corner };
   }
 
@@ -673,6 +751,7 @@ export class RideGame {
   // ------------------------------------------------------------------ the switch ahead
   // thrown to its next way out (the ride's own key), or to way `to`: at once, as by radio, the corner's switches together
   throwSwitch(to = null) {
+    if (to === null && this._select()) return true;
     if (!this.ride.throwNext(to)) { this.audio.emit('warning'); this.msg(t('ride.noThrow'), 'warn', 2.5); return false; }
     this.audio.emit('switch.radio');
     this._thrown();
@@ -766,6 +845,7 @@ export class RideGame {
     if (this.run && this.made === R.made && this.stops.length && !this.onRun && this.stops[0].n !== undefined) this.made = -1;
     if (this.onRun && this.made === R.made) this._runStep();
     if (this.made === R.made) this._stepSignals(dt, prevS);
+    if (this.made === R.made) this._speedSwitches(prevS);
     this._next();
     if (this.made === R.made) this._announce();
     for (const m of this.messages) m.t += dt;

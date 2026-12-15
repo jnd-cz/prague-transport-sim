@@ -7,7 +7,6 @@ import * as THREE from 'three';
 import { makeCar, fitCar, makeCrowd, makeT3, placeConsist, poseT3, setNextStop, makeTrafficLights, makePedLights, disposeModel, setOpacity } from './models.js';
 import { setRiggedLevel, FULL_IN, FULL_OUT } from './rigged.js';
 import { indicating } from './indicators.js';
-import { MAX_WALKERS } from './traffic.js';
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3(), E = new THREE.Euler();
 const NONE = new THREE.Matrix4().makeScale(0, 0, 0); // (an empty walker slot)
@@ -20,7 +19,8 @@ export class TrafficView {
     scene.add(this.group);
     this.cars = new Map();  // car slot -> its model (a slot keeps its model: makeCar by slot.model)
     this.trams = new Map(); // AI tram -> its model (dropped once the tram is in neither list)
-    this.crowd = makeCrowd(MAX_WALKERS);
+    this.walkerSlots = traffic.walkerCap; // (the level's cap: every slot an instance, src/traffic.js TRAFFIC_LEVELS)
+    this.crowd = makeCrowd(this.walkerSlots);
     this.group.add(this.crowd);
     this.lights = makeTrafficLights(traffic.heads);
     this.group.add(this.lights.group);
@@ -44,6 +44,9 @@ export class TrafficView {
     for (const [i, L] of T.headLights || []) this.lights.set(i, T.lightAspect(L)); // (the city's heads by their groups, #1190)
     for (const i of T.headsPlaced?.splice(0) || []) this.lights.place(i, T.heads[i].h); // (and each on its tile's ground once it came)
     for (const x of T.pedCross) { const a = T.pedAspect(x); for (const i of x.heads) this.pedLights.set(i, a); }
+    // (the city's walkers' heads by their groups, and each on its tile's ground once it came, #1192)
+    for (const [i, g, J] of T.pedLights || []) this.pedLights.set(i, J.aspect(g) === 'green' ? 'green' : 'red');
+    for (const i of T.pedPlaced?.splice(0) || []) this.pedLights.place(i, T.pedHeads[i].h);
     this._walkers();
   }
 
@@ -126,16 +129,18 @@ export class TrafficView {
   // (the instances share one material)
   _walkers() {
     const slots = this.traffic.slots || [];
-    for (let i = 0; i < MAX_WALKERS; i++) {
+    let top = 0; // (drawn up to the last slot in use: High's 800 slots are mostly empty where the footways are few)
+    for (let i = 0; i < this.walkerSlots; i++) {
       const w = slots[i];
       if (!w || w.z === undefined) { this.crowd.setMatrixAt(i, NONE); continue; }
+      top = i + 1;
       P.set(w.x, w.z - (1 - w.alpha) * 1.8, -w.y);
       E.set(0, Math.atan2(w.hx, -w.hy), 0);
       Q.setFromEuler(E);
       M.compose(P, Q, ONE);
       this.crowd.setMatrixAt(i, M);
     }
-    this.crowd.count = MAX_WALKERS;
+    this.crowd.count = top;
     this.crowd.instanceMatrix.needsUpdate = true;
   }
 }

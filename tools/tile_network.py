@@ -386,6 +386,7 @@ STOP_STEP = 2.0         # m between the places along a stop where its lanes are 
 ON_TRACK = 1.0          # m left of the track's axis a lane's middle may lie and be on the rails (cars behind the tram)
 SAME_WAY = 0.7          # the cosine over which a lane goes the tram's way
 NO_ENDS = (31.0, 1.0)   # m before its stop point: a stop with no platform's ends, the tram's length (city_placement vienna_of)
+STOP_IN = 1.0           # m of a lane inside a stop's area at the least: less is a lane that touches its corner
 PASS = 2.15             # m right of the track's axis over which a lane's car passes a standing tram: half the tram's
                         # body (2.5 m) and half a car (city_lanes.CAR_HALF)
 
@@ -395,9 +396,12 @@ def stop_lanes(S, G, R, lanes, T, E0, N0):
     (`vienna`: the kerb's offset right of the track; boarders cross the road from the sidewalk, the record's §6.4) the
     driving lanes going the tram's way whose middle lies between ON_TRACK m left of the track's axis and the kerb,
     along the stop between its platform's ends (`p0`, `p1`; where the record has none, NO_ENDS m before its stop point
-    on its edge), each with its span along its edge (the edge's own metres, as the lanes file's) and its middle's
-    place right of the track's axis (the median along the stop): the stop's area, which a car enters only once the
-    tram moves again. In the tile of the stop's point. Counts, and the stops with none."""
+    on its edge): the stop's area, which a car enters only once the tram moves again. Each lane with its span along
+    its edge where its middle is inside the area (the edge's own metres, as the lanes file's), STOP_IN m of it at the
+    least, and its middle's place right of the track's axis (the median along the stop). Read every STOP_STEP m
+    across the stop, a lane that touched the area's corner had a record of no length (Letenské náměstí, Tusarova,
+    Vozovna Žižkov, Březiněveská: 0 to 1.7 m inside); by the area itself the span is the lane's part in it. In the
+    tile of the stop's point. Counts, and the stops with none."""
     import shapely
     import city_lanes as cl
     L, E, kinds = lanes["lanes"], R["edges"], lanes["kinds"]
@@ -454,22 +458,29 @@ def stop_lanes(S, G, R, lanes, T, E0, N0):
             continue
         h = d / n
         right = np.array([h[1], -h[0]])
+        kerb = float(st["vienna"])
+        area = shapely.Polygon([a - right * ON_TRACK, b - right * ON_TRACK, b + right * kerb, a + right * kerb])
         span, across = {}, defaultdict(list)
-        for u in np.linspace(0.0, n, max(2, int(n / STOP_STEP) + 1)):
-            s = a + h * u
-            cut = shapely.LineString([s - right * ON_TRACK, s + right * float(st["vienna"])])
-            for j in tree.query(cut, predicate="intersects").tolist():
-                if float(way[j] @ h) < SAME_WAY:
-                    continue
-                ln = ids[j]
-                pt = geo[j].intersection(cut)
-                if pt.is_empty:
-                    continue
-                pt = pt if pt.geom_type == "Point" else pt.representative_point()
-                m = metres(L["edge"][ln], pt)
-                lo, hi = span.get(ln, (m, m))
-                span[ln] = (min(lo, m), max(hi, m))
-                across[ln].append(float((np.array([pt.x, pt.y]) - s) @ right))
+        for j in tree.query(area, predicate="intersects").tolist():
+            if float(way[j] @ h) < SAME_WAY:
+                continue
+            inside = geo[j].intersection(area)
+            if inside.length < STOP_IN:
+                c["lanes touching a stop's area under STOP_IN m: none"] += 1
+                continue
+            ln = ids[j]
+            ends = shapely.get_coordinates(inside)
+            ms = [metres(L["edge"][ln], shapely.Point(q)) for q in ends]
+            span[ln] = (min(ms), max(ms))
+            for u in np.linspace(0.0, n, max(2, int(n / STOP_STEP) + 1)):
+                s = a + h * u
+                pt = inside.intersection(shapely.LineString([s - right * ON_TRACK, s + right * kerb]))
+                if not pt.is_empty:
+                    pt = pt if pt.geom_type == "Point" else pt.representative_point()
+                    across[ln].append(float((np.array([pt.x, pt.y]) - s) @ right))
+            if not across[ln]:   # (inside between two of the cuts: its middle's place there)
+                q = shapely.get_coordinates(inside.interpolate(0.5, normalized=True))[0]
+                across[ln].append(float((q - a) @ right))
         x, y = on_track(st["point"])
         key = (math.floor((x + E0) / T), math.floor((y + N0) / T))
         beside = []

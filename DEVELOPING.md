@@ -1191,8 +1191,10 @@ tiles' ground taken out; the wire's height from `data/city.wire.json`, `tools/ed
 4,343 crossings over 318 tiles, 2.2 MB, 65 s; a signalled crossing OSM maps as a node alone gets its way made across the
 nearest car road, as the page makes it: 180 of 1,281 such nodes). A stop's platform the survey does not draw is a
 tile's own strip (the `platforms` layer, `python -P -E tools/tile_platforms.py`, after the placement and the tiles'
-ground, #1058: the page's `platformStrip`, 0.18 m over the top of rail between the ends `data/city.placement.json`
-gives it, a platform to the checks; 3 strips over 2 tiles on a local build, 1 s).
+ground, #1058: 0.18 m over the top of rail between the ends `data/city.placement.json` gives it, a platform to the
+checks; 3 strips over 2 tiles on a local build), and the same layer holds every stop's sign and rule's shelter, each
+on the tiles' ground or the strip's top (634 and 190 over 229 tiles, 170 kB, 29 s): both games draw the stops'
+furniture from the tiles alone, for every track and direction.
 A tunnel through rock is a tile's own vault, floor and portal faces (the `tunnels` layer,
 `python -P -E tools/tile_tunnels.py`, #1059: under a hill the tiles' ground, one level a place, has nothing, and the
 rails hung in the open; a stretch OSM has in a tunnel with the ground 8 m or more over the rails, its width and floor
@@ -1502,10 +1504,14 @@ the pinned #291 and only proposes.
   turn themselves: `headless.py`, `rebuild.py`, `frametime.py`, `city_terrain.py`, `ground_mesh.py`;
   `build_line.py`, `dtm.py`, `line_heights.py`, `deck_fit.py`, `import_track_heights.py`, `street_profile.py` and
   `ground_partition.py` when run alone; `city_ground.py`; `ground_place.py` for several places or `--rings` (one place runs as it
-  is); `test_all.py` for the whole suite and timing checks (`tools/test_heavy.py` holds this list to the code). Anything else runs
+  is); `test_all.py` for the whole suite and for every run with a page test in it, `-k` too (`tools/test_heavy.py` holds this list to the code). Anything else runs
   through `heavy.py`.
 - Two kinds. A job alone (a timing, or one of unknown size: every tool that does not say otherwise, plain
-  `heavy.py`) waits for every job before it and every job running, and holds those after it. A shared job (a count
+  `heavy.py`) waits for every job before it and every job running, and holds those after it. Every page test is one
+  (#1336, the user: page tests failed or timed out beside a compare or a rebuild and passed alone, 2026-12-14/15:
+  test_panel, test_heavy, test_run_passes, test_perf, three of #1301's suite): `test_all.py` takes an exclusive turn for
+  each group with a browser test in it, whole or `-k`, and refuses one inside a shared job; run a page test by itself
+  through `heavy.py` without `--shared`. A shared job (a count
   run or a build: its result is the same beside another job, only later) declares its peak memory and its cores:
   `headless.py` 4 GB and 2 cores a page, `rebuild.py` 2.5 GB a line built side by side and half the cores,
   `ground_mesh.py` 21 GB and its threads, `city_terrain.py` 15 GB and its threads, `heavy.py --shared GB,CORES`
@@ -1532,7 +1538,10 @@ the pinned #291 and only proposes.
   `bash`'s runs are any work, so its stated time stands too). The full browser suite's functional phase
   (`test_all.py --browser` or `--functional`) retains the daytime exception
   (`baseline_store.DAY_KINDS`; the user, 2026-12-03, #1019: an exception for it before raising the limit
-  wholesale). While it waits it stands
+  wholesale), and so does a `-k NAME --browser` run (`--functional -k` states 2 min a page test, `test_all.PAGE_TEST`).
+  By day such a run, as every job alone, waits for every job running and queued before it: over the week to
+  2026-12-15 a job alone queued at a by-day moment found none running at 45 % of them and waited a median 0.9 min,
+  p90 60 min, at most 4 h 8 min, behind a rebuild most often (#1336, from `heavy.py --history`). While it waits it stands
   ahead of no other job, and the board shows it "held for the night". On the user's word it runs by day:
   `heavy.py --day`, or `TRAM_HEAVY_DAY=1` for a tool that takes its own turn; say so in the PR. A job already
   running at 07:00 runs on. With the machine left free by day the user may start the night early: `heavy.py --night`
@@ -1702,10 +1711,10 @@ go into a "Findings" section of the PR.
   `python -I tools/test_all.py --smoke` after `snapshot.py data-fetch`. It drives the line game on line 37 and
   the city game. Run the full matrix for changes to shared startup, loaders or data formats.
 - For the nightly matrix, fetch the built data and raw inputs pinned by the checkout and run
-  `python -I tools/test_all.py --browser`. It runs the functional group in a shared turn and the real-time
-  performance and idle checks in an exclusive turn. Run these groups on their own with `--functional` and
-  `--timings`. The functional group runs one file at a time with 6 GB and two cores reserved, calibrated on
-  the 5.31 GB browser pilot beside the tile build and city-signals check (#1233).
+  `python -I tools/test_all.py --browser`. It runs the functional group and the real-time performance and idle
+  checks each in an exclusive turn (the functional group in a shared one until #1336: its page tests failed beside
+  the compares). Run these groups on their own with `--functional` and `--timings`; one test with `-k NAME --browser`,
+  in a turn of its own too. The tests without a browser share the machine (`test_all.SHARED`).
 - Ground mesh and DI-network changes run their local test files with the pinned inputs to exercise the all-lines
   crack check and network-cache parity. The line placement and track-bed browser parity checks remain in the full
   run while their line-data paths are supported. Run them for changes to those paths.

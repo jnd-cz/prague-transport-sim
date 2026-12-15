@@ -42,7 +42,7 @@ export class RideLists {
     const built = along.switches(this.placement.switches || []);
     for (const w of this.switches) {
       const b = built.find((x) => Math.abs(x.s - w.s) < 1);
-      if (b) Object.assign(w, { contact: b.contact, indicator: b.indicator, turn: b.turn ?? null });
+      if (b) Object.assign(w, { contact: b.contact, indicator: b.indicator, turn: b.turn ?? null, speed: b.speed ?? null });
     }
     this.trackwork = R.route.trackwork(at);
     return true;
