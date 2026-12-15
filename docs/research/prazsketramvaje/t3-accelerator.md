@@ -643,11 +643,22 @@ confirms 7.43 for these cars [A].
   has this account from Boris (3413, 3414) and a different circuit described by Jenki (5423).
   In `tools/test_traction.py`, an empty car switched to neutral at full speed on a 30 ‰ descent
   accelerates from 80.6 to 82.1 km/h in six seconds. The accelerator stays at 99, motor current zero.
-  At a fixed 50 km/h for six seconds in neutral, the factory circuit
-  holds position 85 and recovers 53 A. Bypassing P1/Z1 in the test lets the pilot motor run down
-  to 2.5. Reconnection peaks at 779 A, near the solver ceiling of 780 A. This is a sensitivity
-  test. The discussion reports Prague rewiring and a jolt on an SU, without a verified diagram
-  identifying the modification on an individual car.
+  The Vehicles menu sets one circuit for the player's set. The factory SU circuit is the default.
+  The early T3 option models Jenki's account by omitting the P1/Z1 interlock in the B1/B2 feed [C].
+  The discussion reports Prague rewiring and a jolt on an SU. We have no verified drawing for a
+  specific rebuilt car, so a fleet number or body shape never selects a circuit.
+- **Reconnection current** (#640). At a fixed 50 km/h after six seconds in neutral the factory circuit
+  holds position 85 and recovers 53 A. The early option runs down to 2.5. Previously the brake solver
+  stopped at 2 × 390 A, the end of the TE 022 chart. Above the last point we now hold back-EMF per rpm
+  and torque per ampere constant [assumed saturation]. Solve the remaining voltage drop directly.
+  During a surge the pilot motor and the assumed 0.2 s current lag advance at most 5 ms at a time.
+  The 750 A maximum relay interrupts traction only. The cab meter still has its 600 A scale.
+  `tram.eq.peakBrakeA` records the simulated per-car peak since the shift started.
+  With early wiring the fixed-speed peak is about 1.71 kA. An empty car initially at 50 km/h on
+  level track coasts for six seconds, then slides on reconnection and peaks near 1.34 kA.
+  The city and line steps (1/60 and 1/30 s) agree within 1% at 30, 50 and 70 km/h in
+  `tools/test_traction.py`. These peaks are model estimates. We have no measured transient,
+  commutation limit or damage threshold.
 - The button **TLM** (*tlačítko průjezdu mycím strojem*, "washing plant") bridges SN and DBR [A]: LS
   and M1 close without line voltage. M1 releases the shoe brakes (BR1), so this is the circuit behind
   DP's procedure for a car stopped on a section insulator: unpark, press "Mycí stroj" with the drive

@@ -306,7 +306,10 @@ their route is not built yet. The other tabs hold the settings, kept on this dev
   line's, in the city a run of line 17 from Palackého náměstí), the Reference test and, during a ride, a report of how
   it runs.
 - **Audio:** the volume and mute (also `M`), the stop announcements.
-- **Vehicles and add-ons:** the tram model, fleet number, livery, sounds and set; the packages.
+- **Vehicles and add-ons** includes the tram model, fleet number, livery, sounds, set and packages.
+  **TR 37 wiring in neutral** applies to your whole set. With the default T3SU / SUCS wiring the
+  accelerator holds its position. With early T3 wiring it runs down and the tram can brake sharply
+  when you reselect a direction while moving. Choose the wiring independently of the model and fleet number.
 - **Controls:** Simple or Advanced, every key, the gamepad drawn with what each button does, the touch buttons.
 - **Data:** keep the settings on this device; the performance summary after a shift (ask, always or never);
   reset everything to the defaults (the language and the line stay); the timetable for the run cards: PID's zip

@@ -99,6 +99,7 @@ const N_FULL = [3280, 2610, 2170, 1945, 1775, 1670, 1570, 1430, 1320, 1235, 1165
 const T_FULL = [45, 72, 125, 168, 216, 267, 330, 466, 574, 680, 750];
 const N_WEAK = [6035, 4800, 4000, 3460, 3090, 2820, 2610, 2300, 2100, 1910, 1720];
 const T_WEAK = [22, 36, 62, 95, 133, 175, 216, 307, 406, 511, 550];
+const CHART = MI[MI.length - 1]; // A per motor, not a current limiter
 const RPM = (C.gear * 60) / (2 * Math.PI * C.wheelR); // motor rpm per m/s (202.7)
 
 function lin(x, xs, ys) {
@@ -111,6 +112,12 @@ function lin(x, xs, ys) {
 // the current from the iron's remanence (a self-excited loop's flux never quite starts from nothing)
 export function motor(Im, phi = 1) {
   const w = Math.min(1, ((1 - phi) / 0.5) * C.weakScale);
+  // Beyond the last TE 022 point, approximate saturated iron: hold flux (E/rpm) and torque
+  // per ampere at their chart-end values. Extending the last rpm slope would eventually divide by zero.
+  if (Im > CHART) {
+    const [rpm, torque] = motor(CHART, phi);
+    return [rpm * (300 - Im * C.rMotor) / (300 - CHART * C.rMotor), torque * Im / CHART];
+  }
   if (Im < MI[0]) {
     const f60 = (300 - MI[0] * C.rMotor) / (N_FULL[0] * (1 - w) + N_WEAK[0] * w);
     const f = C.remanence + ((f60 - C.remanence) * Im) / MI[0];
@@ -120,13 +127,19 @@ export function motor(Im, phi = 1) {
 }
 
 // back-EMF of one motor at current Im turning at n rpm: (300 V − I·R) × n / n300
-const emf = (Im, n, phi) => ((300 - Im * C.rMotor) * n) / motor(Im, phi)[0];
+function emf(Im, n, phi) {
+  const i = Math.min(Im, CHART);
+  return ((300 - i * C.rMotor) * n) / motor(i, phi)[0];
+}
 
 // one motor group's current with resistance R in the car's common lead (it carries both groups, 2·Im):
 // U = 2·Im·R + 2·(E + Im·Rm), solved by bisection (E grows with the current: one root)
 export function groupCurrent(U, v, R, phi) {
   const n = Math.abs(v) * RPM;
-  let lo = 0, hi = 600;
+  // Above the chart the EMF is independent of current, so solve the resistive part directly.
+  const saturated = (U / 2 - emf(CHART, n, phi)) / (R + C.rMotor);
+  if (saturated >= CHART) return saturated;
+  let lo = 0, hi = 600; // preserve the calibrated bisection grid below the chart end
   for (let i = 0; i < 22; i++) {
     const Im = (lo + hi) / 2;
     if (U - 2 * Im * R - 2 * (emf(Im, n, phi) + Im * C.rMotor) > 0) lo = Im; else hi = Im;
@@ -169,7 +182,9 @@ export function loopCurrent(v, p, phi) {
   const n = Math.abs(v) * RPM;
   if (n < 1) return 0;
   const R = C.rMotor + C.rLoop + brakeR(p);
-  let lo = 0, hi = 390;
+  const saturated = emf(CHART, n, phi) / R;
+  if (saturated >= CHART) return 2 * saturated;
+  let lo = 0, hi = CHART;
   for (let i = 0; i < 20; i++) {
     const Im = (lo + hi) / 2;
     if (emf(Im, n, phi) - Im * R > 0) lo = Im; else hi = Im;
@@ -181,7 +196,9 @@ export function loopCurrent(v, p, phi) {
 export function stepOf(angle, angles) { let s = 0; for (let i = 0; i < angles.length; i++) if (angle >= angles[i]) s = i + 1; return s; }
 
 export class TR37 {
-  constructor(cars = 1) {
+  constructor(cars = 1, wiring = 'su') {
+    this.wiring = wiring === 'early' ? 'early' : 'su';
+    this.peakBrakeA = 0;    // highest actual loop current per car this shift, including beyond the meter
     this.cars = cars;
     this.mainSwitch = 1;    // VŘ, already started on entering a shift
     this.control = true;    // Ř holds after releasing 2, drops at 0
@@ -232,8 +249,9 @@ export class TR37 {
     return true;
   }
   get stopContact() { return this.brakeAngle >= C.stopAngle; }
-  // With M1 out, P1 or Z1 must bridge 226 to 226a for B1/B2. B2 supplies the pilot motor.
-  get brakeContactors() { return this.control && this.direction !== 0 && !this.ls; }
+  // With M1 out, P1 or Z1 bridges 226 to 226a on the SU. The early wiring omits that
+  // interlock: B2 can still feed the pilot motor in neutral. PZ opens the motor loops on both.
+  get brakeContactors() { return this.control && !this.ls && (this.direction !== 0 || this.wiring === 'early'); }
   get brakeAngle() { return this.parked ? Math.max(this.pedal.brake, C.parkAngle) : this.pedal.brake; }
   get driveStep() { return stepOf(this.pedal.drive, C.driveAngles); }
   get brakeStep() { return stepOf(this.brakeAngle, C.brakeAngles); }
@@ -606,8 +624,10 @@ export class TR37 {
         this.p = Math.max(1, Math.min(99, this.p + this._relay(I, set, 1, dt)));
         if (this.p >= 97) this.p = 99;
       }
-      if (I > C.maxRelay) { this.mr = true; this._lineContactor(false, I); }
-      fDrive = tractive(Im, phi) * k * this.direction;
+      // MR interrupts the line here. A stalled motor's prospective current must not deliver
+      // a whole frame of torque after that trip. Keep the breaking current for the contactor sound.
+      if (I > C.maxRelay) { this.mr = true; this._lineContactor(false, I); I = 0; }
+      else fDrive = tractive(Im, phi) * k * this.direction;
     } else if (this.brakeContactors) {
       // the brake loops: the relay holds the preparation current coasting (its coil CP; T3SU-24 § 4.2) and the step's
       // current braking (§ 4.3) by turning the accelerator, down for more current, up for less. After drive it stands
@@ -615,9 +635,23 @@ export class TR37 {
       // and with the pedal already at step 5 LO drops meanwhile and the shoes come in at speed ([ckd03] p. 11).
       const bs = this.brakeStep, on = b >= C.brakeOff;
       const set = this.Iset = on && bs ? this._setting(C.brakeCurrent, bs) : C.prepCurrent;
-      const phi = loopField(this.p, !on), closed = this.coastT >= C.loopDelay, Ieq = closed && directed ? loopCurrent(speed, this.p, phi) : 0;
-      if (closed) this.p = Math.max(C.pMin, Math.min(99, this.p + this._relay(Ieq, set, -1, dt)));
-      this.Ib += (Ieq - this.Ib) * Math.min(1, dt / C.loopLag);
+      const closed = this.coastT >= C.loopDelay;
+      let phi = loopField(this.p, !on);
+      let Ieq = closed && directed ? loopCurrent(speed, this.p, phi) : 0;
+      // At low resistance a single pilot-motor step changes the surge considerably. Resolve it
+      // in ≤5 ms slices, keeping the ordinary calibrated step and the drive-only MR separate.
+      const surge = closed && directed && Math.max(Ieq, this.Ib) > 2 * CHART;
+      const steps = surge ? Math.max(1, Math.ceil(dt / 0.005)) : 1, h = dt / steps;
+      const gain = surge ? -Math.expm1(-h / C.loopLag) : Math.min(1, h / C.loopLag);
+      for (let j = 0; j < steps; j++) {
+        if (j) {
+          phi = loopField(this.p, !on);
+          Ieq = loopCurrent(speed, this.p, phi);
+        }
+        if (closed) this.p = Math.max(C.pMin, Math.min(99, this.p + this._relay(Ieq, set, -1, h)));
+        this.Ib = directed ? this.Ib + (Ieq - this.Ib) * gain : 0;
+        this.peakBrakeA = Math.max(this.peakBrakeA, this.Ib);
+      }
       I = -this.Ib;
       fElec = braking(this.Ib, phi) * k;
     } else {

@@ -297,7 +297,10 @@ v tomto zařízení:
 - **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu (na lince té linky, ve městě jízda
   linky 17 od Palackého náměstí), Referenční test a během jízdy hlášení o tom, jak běží.
 - **Zvuk:** hlasitost a ztlumení (i `M`), hlášení zastávek.
-- **Vozidla a doplňky:** model tramvaje, evidenční číslo, nátěr, zvuky a souprava; balíčky.
+- **Vozidla a doplňky** zahrnují model tramvaje, evidenční číslo, nátěr, zvuky, soupravu a balíčky.
+  Volba **Zapojení TR 37 při reverzu v nule** platí pro celou vaši soupravu. U výchozího T3SU / SUCS
+  zůstane zrychlovač na místě. U staršího T3 sjede k začátku a při opětovné volbě směru za jízdy
+  může vůz prudce zabrzdit. Zapojení volíte nezávisle na vzhledu a evidenčním čísle vozu.
 - **Ovládání:** Jednoduché nebo Pokročilé, všechny klávesy, gamepad nakreslený s tím, co které tlačítko dělá,
   dotyková tlačítka.
 - **Data:** uložit nastavení v tomto zařízení; souhrn výkonu po směně (zeptat se, vždy, nikdy); obnovit výchozí

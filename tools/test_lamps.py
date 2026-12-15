@@ -96,7 +96,7 @@ CAB = """async city => {
     else for (let i = 0; i < 3; i++) await new Promise(r => requestAnimationFrame(r));
     return [e.mainSwitch, e.control, e.direction, lit(m.userData.cars[0])];
   };
-  const out = {};
+  const out = { wiring: e.wiring };
   send('End'); send('j'); out.off = await read();
   send('Insert'); out.one = await read();
   send('Home'); send('Backspace'); out.start = await read();
@@ -156,6 +156,8 @@ def main():
             page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
             page.evaluate("document.getElementById('optAuto').checked = false")
             menu_ui.select(page, "#optModel", "t3simple")
+            r["defaultWiring"] = page.locator("#optWiring").input_value()
+            menu_ui.select(page, "#optWiring", "early")
             page.evaluate("document.getElementById('btnStart').click()")
             page.wait_for_function("() => window.game && window.tramModel && window.traffic && window.game.lamps", timeout=60000)
             page.wait_for_timeout(1500)
@@ -210,6 +212,7 @@ def main():
         if mode not in r:
             continue
         cab = r[mode]
+        want[f"{mode} saved TR 37 wiring reaches the tram"] = r["defaultWiring"] == "su" and cab["wiring"] == "early"
         want[f"{mode} control off, 1 alone, start, spring back, reverse, neutral and forward"] = (
             cab["off"] == [0, False, 1, ""] and cab["one"] == [1, False, 1, ""]
             and cab["start"] == [2, True, 1, "brake head"] and cab["reverse"] == [1, True, -1, "brake head rev"]

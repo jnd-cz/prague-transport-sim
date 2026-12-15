@@ -517,7 +517,7 @@ const picker = initRunPicker({
 // over these (window.startRun), as clicking Start with the menu set that way
 function menuOpts() {
   return {
-    vehicle: $('optModel').value, sounds: $('optSounds').value,
+    vehicle: $('optModel').value, sounds: $('optSounds').value, wiring: $('optWiring').value,
     cars: $('optCars').value === 'auto' ? lineCars : +$('optCars').value,
     controls: controlMode(), weather: $('optWeather').value, temp: $('optTemp').value,
     trip: +selTrip.value, startStop: +selStop.value,

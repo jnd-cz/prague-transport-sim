@@ -28,9 +28,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 RUN = """async () => {
   const { Tram } = await import('/src/tram.js');
-  const { TR37_SPEC: S } = await import('/src/tr37.js');
+  const { TR37_SPEC: S, loopCurrent, loopField, brakeR, motor, groupCurrent } = await import('/src/tr37.js');
   const dt = 0.02, out = {};
-  const fresh = () => { const t = new Tram(1); t.eq.mode = 'advanced'; t.eq.park(false); return t; };
+  const fresh = (wiring) => { const t = new Tram(1, wiring); t.eq.mode = 'advanced'; t.eq.park(false); return t; };
   const run = (t, sec, o = {}, each = null) => { for (let i = 0; i < sec / dt; i++) { t.update(dt, o); if (each && each(t) === false) break; } };
   // starts on each step
   out.steps = [];
@@ -69,21 +69,53 @@ RUN = """async () => {
   { const t = new Tram(1); t.eq.mode = 'advanced'; run(t, 10, { grade: 0.08 }); out.parkedV = +t.v.toFixed(3); }
   { const t = fresh(); t.eq.setStep(3); run(t, 3, { doorsOpen: true }); out.doorsV = +t.v.toFixed(3); }
   { const t = fresh(); t.eq.pedal.drive = 22; t.eq.pedal.brake = 2.5; run(t, 3); out.bothV = +t.v.toFixed(3); }
-  // #640, K-report 7–8 Feb 2019. Control experiment: bypass just P1/Z1 in the B1/B2 feed.
-  // PZ still opens the motor loops. Hold wheel speed at 50 km/h so that grade cannot mask the difference.
-  out.neutral = [false, true].map(bypass => {
-    const t = fresh(), eq = t.eq, v = 50 / 3.6;
-    if (bypass) Object.defineProperty(eq, 'brakeContactors', { get() { return this.control && !this.ls; } });
-    const spin = (sec) => { let peak = 0; for (let i = 0; i < sec / dt; i++) {
-      eq.update(dt, { v }); peak = Math.max(peak, eq.Ib);
-    } return peak; };
+  // #640, K-report 7–8 Feb 2019. Hold wheel speed at 50 km/h to isolate the two B1/B2 feeds.
+  const neutral = (wiring, h) => {
+    const eq = fresh(wiring).eq, v = 50 / 3.6;
+    const spin = (sec) => { for (let i = 0; i < Math.round(sec / h); i++) eq.update(h, { v }); };
     eq.p = 99; spin(6);
     const before = eq.p, prep = eq.Ib;
-    eq.direction = 0;
-    spin(6);
-    const open = eq.Ib, after = eq.p;
+    eq.direction = 0; eq.update(h, { v });
+    const open = eq.Ib;
+    spin(6 - h);
+    const after = eq.p;
     eq.direction = 1;
-    return { before, prep, open, after, peak: spin(2) };
+    const first = eq.update(h, { v });
+    spin(6 - h);
+    return { before, prep, open, after, first: -first.current, peak: eq.peakBrakeA, settled: eq.Ib, mr: eq.mr };
+  };
+  out.neutral = [neutral(undefined, dt), neutral('early', dt)];
+  out.peaks = [.002, .005, 1 / 60, 1 / 30, .04].map(h => neutral('early', h).peak);
+  // Same excursion with wheel and body dynamics. A braking surge draws no current from the line.
+  const reconnect = (wiring, kmh, h) => {
+    const t = fresh(wiring), e = t.eq;
+    t.v = kmh / 3.6; e.p = 85; e.shoe = e.shoeF = 0; e.direction = 0;
+    for (let i = 0; i < Math.round(6 / h); i++) t.update(h);
+    e.direction = 1;
+    let slide = false, draw = false;
+    for (let i = 0; i < Math.round(3 / h); i++) {
+      t.update(h); slide ||= t.slide; draw ||= t.drawing || e.mr;
+    }
+    return { speed: t.kmh, peak: e.peakBrakeA, slide, draw };
+  };
+  out.moving = ['su', 'early'].map(w => reconnect(w, 50, dt));
+  out.speeds = [30, 50, 70].map(kmh => [1 / 60, 1 / 30].map(h => reconnect('early', kmh, h)));
+  // A stalled drive with the resistors already cut out trips MR. No frame of unbounded thrust.
+  { const e = fresh().eq;
+    e.p = 99; e.ls = true; e.lsT = 1; e.pressTo(5);
+    let broken = 0; e.onLineContactor = x => { if (!x.closed) broken = x.current; };
+    const trip = e.update(dt, { v: 0 });
+    const held = e.mr && !e.ls;
+    e.pressTo(0); e.update(dt);
+    out.trip = [held, broken, trip.drive, trip.line, e.mr];
+  }
+  // An independent voltage balance at and beyond the TE 022 chart end, both field settings.
+  out.balance = [1, loopField(S.pMin, true)].map(phi => {
+    const R = S.rMotor + S.rLoop + brakeR(S.pMin), [rpm, torque] = motor(390, phi);
+    const rpmPerMps = S.gear * 60 / (2 * Math.PI * S.wheelR);
+    const at = 390 * R * rpm / (300 - 390 * S.rMotor) / rpmPerMps;
+    return { amps: [.999, 1, 1.001, 2, 4].map(f => loopCurrent(f * at, S.pMin, phi)),
+      torqueRatio: motor(780, phi)[1] / torque, stall: groupCurrent(600, 0, 0, phi) * S.rMotor };
   });
   { const t = fresh(), eq = t.eq;
     t.s = 100; eq.setMain(0); eq.pressTo(3); run(t, 60);
@@ -143,10 +175,29 @@ def main():
     free = r["free"]
     if not (free["kmh"] > r["top"] and free["p"] == r["topP"] and free["current"] == free["drive"] == 0):
         fails.append(f"neutral from full speed down 30 ‰: {free}")
-    factory, bypass = r["neutral"]
-    if not (factory["open"] == 0 and bypass["open"] < 0.01 and factory["before"] == factory["after"]
-            and 40 < factory["prep"] < 65 and abs(factory["peak"] - factory["prep"]) < 1 and bypass["after"] < 3 and bypass["peak"] > 3 * factory["peak"]):
+    factory, early = r["neutral"]
+    if not (factory["open"] == early["open"] == 0 and factory["before"] == factory["after"]
+            and 40 < factory["prep"] < 65 and abs(factory["peak"] - factory["prep"]) < 1 and early["after"] < 3
+            and 0 < early["first"] < 780 < early["peak"] and not early["mr"] and 40 < early["settled"] < 65):
         fails.append(f"neutral, B1/B2 feed: {r['neutral']}")
+    if not all(abs(peak / early["peak"] - 1) < .02 for peak in r["peaks"]):
+        fails.append(f"surge vs step size: {r['peaks']}")
+    su, old = r["moving"]
+    if not (0 < old["speed"] < su["speed"] and su["peak"] < 100 and old["peak"] > 780 and old["slide"] and not su["slide"]
+            and not su["draw"] and not old["draw"]):
+        fails.append(f"coast and reconnect: {r['moving']}")
+    prev = 0
+    for city, line in r["speeds"]:
+        if not (prev < city["peak"] and abs(line["peak"] / city["peak"] - 1) < .05 and abs(line["speed"] - city["speed"]) < 1):
+            fails.append(f"reconnection vs speed and page time step: {r['speeds']}")
+        prev = city["peak"]
+    if not (r["trip"][0] and r["trip"][1] > 1200 and r["trip"][2:] == [0, 0, False]):
+        fails.append(f"stalled drive, trip and release: {r['trip']}")
+    for case in r["balance"]:
+        a = case["amps"]
+        if not (775 < a[0] < 780 and all(abs(x - 780 * f) < .01 for x, f in zip(a[1:], [1, 1.001, 2, 4]))
+                and case["torqueRatio"] == 2 and abs(case["stall"] - 300) < .01):
+            fails.append(f"TE 022 chart boundary and saturation: {case}")
     if not (r["off"][0:2] == [0, 0] and r["off"][2] < 100 and r["off"][3:] == [2, 0]
             and r["one"] == [False, 0] and r["on"][:2] == [True, 1] and r["on"][2] > 1400 and r["on"][3:] == [0, False]):
         fails.append(f"main switch: {r['off']}, {r['one']}, {r['on']}")
@@ -159,7 +210,7 @@ def main():
         fails.append(f"page errors: {errors[:3]}")
     if fails:
         sys.exit("; ".join(fails))
-    print("traction: five starts, top speed, coasting, brake step 5 and the stop, LO at speed, holds and interlocks: pass")
+    print("traction: five starts, top speed, coasting, brake step 5, LO, interlocks, both wirings and surge currents: pass")
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):

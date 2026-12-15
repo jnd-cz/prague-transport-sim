@@ -74,9 +74,9 @@ export const PANTO_FROM_FRONT = 4.5; // the (first car's) pantograph, which work
                                      // (coupler 0.6 m + half body 7.0 m - 3.1 m ahead of the centre)
 
 export class Tram {
-  constructor(cars = 1) {
+  constructor(cars = 1, wiring) {
     this.cars = cars;
-    this.eq = new TR37(cars);
+    this.eq = new TR37(cars, wiring);
     this.place = null;     // its place on the track graph (src/trackPlace.js, #32), set by the game: `s` is its view
     this._s = 0;
     this.s = 0;            // front position along route (m)
