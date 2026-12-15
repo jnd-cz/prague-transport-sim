@@ -147,7 +147,7 @@ The dead-man pedal, when it is on in the menu, is `Shift` held.
   step for a moment; 1–5 and Shift+1–5 set a step that stays; *Advanced* moves the pedals themselves (a tap to the next
   step, held on at 20°/s; held keys stop at brake step 5) and R parks and unparks the brake pedal; after
   parking the shoes release fully only with the drive pedal. Space is the emergency stop in both; in Simple,
-  let go, the lever is on 0, and to brake on, hold S (▼) while letting go: then it is on brake step 5.
+  let go, the lever is on 0, and to brake on, hold S or the brake pedal while letting go: then it is on brake step 5.
 - An empty car accelerates at 0.6–1.8 m/s² by step, a full car more slowly; gravity on gradients (Chotkova
   ~7 %), curve resistance, rolling back when the brake is released on a hill, lateral comfort in curves.
 - Weather: dry / rain / autumn leaves sets wheel–rail adhesion. Too much power spins the wheels, too much
@@ -363,26 +363,24 @@ In detail:
 
 ### On a phone or tablet
 
-On-screen buttons, shown on a touch screen by default and switched by 🎮 in the menu (remembered per
-device; switched off, 🎮 brings them back during a shift too). They send the keyboard's keys:
+Touch controls start on by default on a touch screen. The 🎮 button in the menu remembers your choice
+on this device. When the controls are off, the button is also available during a shift.
 
-- the row above the dashboard (sideways, a column at the right): ▼ brake, 0 neutral, ▲ drive (held, as `S` / `W`), STOP (the emergency brake, held),
-  and the dead-man button when that option is on;
-- the left column: doors, bell, sand (held), look left / right (held), 🔍 zoom (held), view, mirror, pause;
-- Panel (where ⋯ was) opens the panel in tabs: side wall, panel, switches, wing and game. The controls are where
-  they are in the car: the indicators, hazard lights, headlights and light horn, the switch button, the heating and
-  its cut-out, sand. The Game tab has park (advanced controls), the switch iron, the flap, the mirror, the
-  autopilot, sound and ✉ feedback. A tap on the driver's panel opens it too.
+- Brake on the left (B1–B5), drive on the right (J1–J5). Press a step directly or slide along the pedal.
+  Step 1 is at the bottom. Lift to release. Braking cancels drive. Press the right pedal again to accelerate.
+  Hold STOP for emergency braking. In advanced controls, release the parking brake first.
+- The panel has doors, bell, indicators (left and right halves of the switch) and sand (hold).
+  Tap the step readout for neutral. Near a contact, hold Switch to draw current or, when the heating
+  draws current, hold Heat cut to disconnect it. In free ride, tap Route to choose the direction.
+- Drag on the windscreen to look sideways, up or down. Spread two fingers to zoom in.
+  Lift to face forward again. Tap the mirror to enlarge it or return it to its original size.
+- **Panel → Game** has the outside view, map, mirror, autopilot, sound, feedback and panel layout.
+  The centre of the real panel appears where it fits. The low panel leaves more room for the view.
+  The other tabs give access to the rest of the cab controls.
 
-On a small screen the driver's panel is a narrow strip (speedometer, ammeter, lamps, aids and pedals), the top bar is smaller and the minimap is hidden. A phone held sideways has the
-controller as a column at the right thumb (▲ at the top, STOP at the bottom), the other buttons in two columns at the
-left and the dashboard between them.
-
-**Full screen:** a phone asks once in the menu; with "Full screen", every shift starts in full screen, turned
-sideways where the browser allows it (Chrome on Android), elsewhere the game asks you to turn the phone. ⛶ in the
-menu, and in a shift on the pause panel (II), switches it any time; the back gesture leaves it until the next start or
-⛶. Safari on an iPhone doesn't allow a page full screen: the game says once to use Share ⬆ → Add to Home Screen, and
-started from that icon it runs full screen.
+**Full screen** works in either orientation. The game asks once in the menu. Use ⛶ there or on the
+pause panel (two vertical bars at the top left). In Safari on an iPhone, use Share → Add to Home Screen
+and start the game from that icon.
 
 ### With a gamepad
 

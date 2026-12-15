@@ -7,13 +7,13 @@
 //   tier, the well with the lamp strip and the buttons, the right block) and the right wing with the run's timetable.
 //   The head's turn (Q / E) slides it; the game's block (the pedals, the helper lamps) stays put. Tab folds it to the
 //   compact strip (remembered).
-// - Phone: a compact strip (the dial, the ammeter, the lamp strip, the helper lamps, the pedals) no taller than the
-//   dashboard was, and a sheet with the panel drawn at a size a thumb can hit, a tab per part of the cab.
+// - Touch: the centre of the desk reflows to keep the controls at thumb size. The sheet has the whole cab.
 // A control works by sending the game's key, as src/touch.js does (one control path in src/input.js); the controls the
 // game doesn't simulate yet are drawn and inert (#640).
 import { t, getLang, onLangChange } from './i18n.js';
 import { TR37_SPEC } from './tr37.js';
 import { fmtTime } from './game.js';
+import { touchLayout } from './touch.js';
 import { is } from './keys.js';
 
 const $ = (id) => document.getElementById(id);
@@ -293,7 +293,43 @@ const SECS = { wall: wallSec, console: consoleSec, panel: panelSec, wing: wingSe
 // (and the speed while the head is turned: the dial turns away with the band)
 const gameBlock = (cls, cw, ch) => `<div class="gm ${cls}" data-c="alamps"><canvas class="pedalcv" width="${cw}" height="${ch}" data-c="pedals"></canvas><div class="spd"><b>0</b> km/h</div>` +
   `<div class="alamps">${ALAMPS.map(([k, c]) => `<div class="alamp ${c}" data-a="${k}"></div>`).join('')}</div></div>`;
-// the compact strips: a phone in landscape (and the folded desktop), a phone in portrait
+// The central part of 6921, reflowed at touch size. Keep the same data-c / data-l hooks as the
+// full panel so that the lamps, knobs and instruments have just one source of state.
+// STOP uses the pedal (Space). The latching rescue switch (Backspace) stays on the full sheet.
+function touchDesk() {
+  const part = (id, kind, color, plate) => ctl(id, 0, 0, kind, { color, plate });
+  return `<div id="touchDesk">
+    <div class="surface"></div><div class="sill thin"></div>
+    <div class="speedo" data-c="speedo">${speedo(186)}<span class="digits"></span></div>
+    ${meter('amp', 0, 0, 42, 94, 10, false)}${meter('volt', 0, 0, 42, 94, 10, false)}
+    ${part('myci', 'btn', 'black', 'y')}
+    <button class="ctl stop" data-stop><span class="plate r">STOP</span><span class="bezel"><i class="cap red"></i></span></button>
+    <div class="slot"></div>
+    ${part('havar', 'rot', 'red')}${part('couv', 'rot', 'green', 'r')}${part('napeti', 'glow', '', 'y')}
+    ${lampStrip(0, 0, 512, 12)}
+    <div class="well">
+      ${part('svetl', 'tog', '', 'y')}${part('nevyst', 'btn', 'red')}${part('dvere1', 'rot')}${part('dvere2', 'rot')}
+      ${part('houk', 'btn', 'blue')}${part('zvonek', 'btn', 'green')}${part('smer', 'tog', '', 'y')}
+    </div>
+    <button class="glass command" data-neutral><b></b><small></small></button>
+    <button class="glass sand" data-sand></button>
+    <button class="glass more" data-more></button>
+  </div>`;
+}
+
+function touchLabels(desk, cs) {
+  const labels = cs ? { myci: 'Mycí<br>stroj', svetl: 'Světla', houk: 'Svět.<br>houk.', couv: 'Přep.<br>couvání', havar: 'Havar.<br>pojezd' }
+    : { myci: 'Wash', svetl: 'Beam', nevyst: 'Do not<br>exit', houk: 'Light<br>horn', smer: 'Turn', couv: 'Reverse', havar: 'Emerg.<br>drive' };
+  const names = cs ? ['Vlevo', 'Výstup', 'Dveře', 'Brzdy I', 'Brzdy II', 'Vlak', 'Zrychl.', 'Topení', 'Vpravo']
+    : ['Left', 'Exit', 'Doors', 'Brk I', 'Brk II', 'Train', 'Accel.', 'Heat', 'Right'];
+  for (const p of desk.querySelectorAll('[data-lab]')) if (labels[p.dataset.lab]) p.firstChild.innerHTML = labels[p.dataset.lab];
+  desk.querySelectorAll('[data-strip]').forEach((el, i) => { el.firstChild.textContent = names[i]; });
+  desk.querySelector('[data-sand]').textContent = t('tb.sand');
+  desk.querySelector('[data-more]').textContent = t('tb.panel');
+  desk.querySelector('[data-neutral]').setAttribute('aria-label', t('pad.neutral'));
+}
+
+// The folded desktop strip.
 function compactL() {
   return `<div class="surface"></div><div class="sill thin"></div>
     <div class="pedestal" style="left:4px;top:4px;width:80px;height:80px"></div>
@@ -303,15 +339,6 @@ function compactL() {
     <div class="alamps cmpl" style="left:132px;top:34px;width:270px;height:49px">${ALAMPS.map(([k, c]) => `<div class="alamp ${c}" data-a="${k}"></div>`).join('')}</div>
     <canvas class="pedalcv" width="32" height="78" style="left:408px;top:5px" data-c="pedals"></canvas>
     <div class="handle"><b>▲</b><span class="hl"></span></div>`;
-}
-function compactP() {
-  return `<div class="surface"></div><div class="sill thin"></div>
-    <div class="pedestal" style="left:2px;top:6px;width:102px;height:102px"></div>
-    <div class="speedo" data-c="speedo" style="left:6px;top:10px">${speedo(94)}</div>
-    ${meter('amp', 108, 6, 32, 100, 8, false)}
-    ${lampStrip(144, 6, 196, 6.8, false)}
-    <div class="alamps cmpl" style="left:144px;top:32px;width:196px;height:74px">${ALAMPS.map(([k, c]) => `<div class="alamp ${c}" data-a="${k}"></div>`).join('')}</div>
-    <canvas class="pedalcv" width="34" height="100" style="left:344px;top:6px" data-c="pedals"></canvas>`;
 }
 
 // The pedal bar (#221): one axis from the brake pedal's stop (bottom) to the drive pedal's (top), each pedal's steps as
@@ -373,6 +400,7 @@ export class Panel {
     this.bellT = 0;
     this.speedShown = 0;
     this.foldKey = true; // (Tab folds the panel; the free ride's Tab throws a switch, src/cityDrive.js)
+    this.preference = store('tram-desk') || 'auto';
     this.build();
     onLangChange(() => { this.relabel(); this.layout(); });
     // the controls drawn pressed while their key is (from the keyboard, the touch buttons or the panel itself)
@@ -393,15 +421,23 @@ export class Panel {
   build() {
     const sec = (k, html) => `<section class="sec ${k}" style="left:${px(SEC[k][0])};width:${px(SEC[k][1])}">${html}</section>`;
     this.dash.innerHTML = `<div class="pz full"><div class="band">${Object.keys(SEC).map((k) => sec(k, SECS[k]())).join('')}</div>${gameBlock('desk', 62, 208)}</div>
-      <div class="cmp cl">${compactL()}</div><div class="cmp cp">${compactP()}</div>`;
+      ${touchDesk()}<div class="cmp cl">${compactL()}</div>`;
     // the sheet: the panel's parts again, at a thumb's size
     const sheet = (this.sheet = document.createElement('div'));
     sheet.id = 'pSheet';
-    sheet.innerHTML = `<div class="tabs">${TABS.map(([k]) => `<button data-tab="${k}"></button>`).join('')}<button class="x" data-tab="close">✕</button></div>
+    sheet.innerHTML = `<div class="tabs"><div class="parts">${TABS.map(([k]) => `<button data-tab="${k}"></button>`).join('')}</div><button class="x" data-tab="close">✕</button></div>
       <div class="body">${TABS.map(([k, s, x0, x1]) => (s
         ? `<div class="pane" data-pane="${k}"><div class="slice" style="width:${px(x1 - x0)};height:${px(H)}"><section class="sec ${s}" style="left:${px(-x0)};width:${px(SEC[s][1])}">${SECS[s]()}</section></div></div>`
-        : `<div class="pane gamepane" data-pane="${k}">${[['o', 'tb.auto'], ['r', 'tb.park'], ['x', 'tb.iron'], ['f', 'tb.flap'], ['z', 'tb.mirror'], ['m', 'tb.mute'], ['F9', '✉']].map(([key, l]) => `<button data-key="${key}" data-l="${l}"></button>`).join('')}</div>`)).join('')}</div>`;
+        : `<div class="pane gamepane" data-pane="${k}">${[['v', 'tb.view'], ['o', 'tb.auto'], ['r', 'tb.park'], ['x', 'tb.iron'], ['f', 'tb.flap'], ['z', 'tb.mirror'], ['m', 'tb.mute'], ['F9', '✉']].map(([key, l]) => `<button data-key="${key}" data-l="${l}"></button>`).join('')}</div>`)).join('')}</div>`;
     document.body.appendChild(sheet);
+    const gamePane = sheet.querySelector('.gamepane');
+    gamePane.insertAdjacentHTML('beforeend', '<button data-map></button><button data-desk></button>');
+    gamePane.querySelector('[data-map]').onclick = () => { document.body.classList.toggle('touchMap'); this.openSheet(false); };
+    gamePane.querySelector('[data-desk]').onclick = () => {
+      this.preference = { auto: 'centre', centre: 'low', low: 'auto' }[this.preference] || 'auto';
+      store('tram-desk', this.preference);
+      this.relabel(); this.layout();
+    };
     // (the sheet's own info screen would be a second #info: the sheet has no console)
     this.tip = document.createElement('div');
     this.tip.id = 'pTip';
@@ -411,6 +447,8 @@ export class Panel {
     const all = (sel) => [...this.dash.querySelectorAll(sel), ...sheet.querySelectorAll(sel)];
     this.el = {
       ndl: all('.ndl'), lim: all('.lim'), odo: all('.odo'), amp: all('[data-m="amp"]'), volt: all('[data-m="volt"]'),
+      desk: $('touchDesk'), stop: this.dash.querySelector('[data-stop]'), sand: this.dash.querySelector('[data-sand]'),
+      digits: this.dash.querySelector('.digits'), step: this.dash.querySelector('.command b'), speed: this.dash.querySelector('.command small'),
       led: {}, ctl: {}, knob: {}, alamps: all('[data-a]'), pedals: all('.pedalcv'), band: this.dash.querySelector('.band'),
       pz: this.dash.querySelector('.pz'), gm: this.dash.querySelector('.gm.desk'), spd: this.dash.querySelector('.gm.desk .spd b'), tt: all('.tt'), ttLine: all('.ttLine'), ttEnd: all('.ttEnd'), warn: all('[data-warn]'),
     };
@@ -418,6 +456,7 @@ export class Panel {
     for (const id of Object.keys(C)) { this.el.ctl[id] = all(`[data-c="${id}"]`); this.el.knob[id] = all(`[data-k="${id}"]`); }
     this.state = {};
     this.ttKey = '';
+    this.dash.querySelector('[data-more]').onclick = () => { this.tab = 'game'; this.toggleSheet(); };
     this.wire(this.dash);
     this.wire(sheet);
     sheet.querySelector('.tabs').addEventListener('click', (e) => {
@@ -436,9 +475,27 @@ export class Panel {
   wire(root) {
     const send = (type, key) => window.dispatchEvent(new KeyboardEvent(type, { key, shiftKey: key === 'L', bubbles: true }));
     const down = new Map();
+    // Let the player scroll the sheet without firing a game action under their finger.
+    root.addEventListener('click', (e) => {
+      const k = e.target.closest('.gamepane [data-key]')?.dataset.key;
+      if (!k) return;
+      send('keydown', k); send('keyup', k);
+      if (k === 'v' || k === 'z') this.openSheet(false);
+    });
     root.addEventListener('pointerdown', (e) => {
-      const g = e.target.closest('.gamepane button');
-      if (g) { e.preventDefault(); send('keydown', g.dataset.key); send('keyup', g.dataset.key); return; }
+      const button = e.target.closest('[data-sand], [data-stop], [data-neutral]');
+      if (button) {
+        e.preventDefault();
+        const k = button.hasAttribute('data-sand') ? 'a' : button.hasAttribute('data-stop') ? ' ' : 'n';
+        if ([...down.values()].includes(k) || (k === 'n' && this.held[' '])) return;
+        send('keydown', k);
+        if (k === 'n') send('keyup', k);
+        else {
+          down.set(e.pointerId, k);
+          try { button.setPointerCapture(e.pointerId); } catch { /* synthetic press */ }
+        }
+        return;
+      }
       const el = e.target.closest('.ctl, .meter, .lstrip, .speedo, .crank, .terminal, .paper, .gm');
       if (!el || el.closest('.cmp')) return;
       const id = el.dataset.c;
@@ -473,6 +530,10 @@ export class Panel {
     const up = (e) => { const k = down.get(e.pointerId); if (k === undefined) return; down.delete(e.pointerId); send('keyup', k); };
     root.addEventListener('pointerup', up);
     root.addEventListener('pointercancel', up);
+    root.addEventListener('lostpointercapture', up);
+    const release = () => { for (const pointerId of down.keys()) up({ pointerId }); };
+    for (const event of ['blur', 'resize', 'pagehide']) window.addEventListener(event, release);
+    document.addEventListener('visibilitychange', release);
     root.addEventListener('contextmenu', (e) => e.preventDefault());
     // what a control is: on hovering it with a mouse
     root.addEventListener('pointerover', (e) => {
@@ -508,6 +569,9 @@ export class Panel {
     for (const p of all('[data-lab]')) p.innerHTML = `<span class="t">${lab(p.dataset.lab)}</span>`;
     for (const s of all('[data-strip]')) { const it = STRIP.find(([l]) => l === s.dataset.strip); s.firstElementChild.textContent = cs ? it[1] : it[2]; }
     for (const a of all('[data-a]')) { const s = document.createElement('span'); s.className = 't'; s.innerText = t(`lamp.${a.dataset.a}`); a.replaceChildren(s); }
+    touchLabels(this.el.desk, cs);
+    this.sheet.querySelector('[data-map]').textContent = t('tb.map');
+    this.sheet.querySelector('[data-desk]').textContent = t('tb.desk.' + this.preference);
     for (const w of this.el.warn) w.textContent = t('panel.terminus');
     for (const b of this.sheet.querySelectorAll('.tabs [data-tab]')) if (b.dataset.tab !== 'close') b.textContent = t(`panel.tab.${b.dataset.tab}`);
     for (const b of this.sheet.querySelectorAll('.gamepane [data-l]')) b.textContent = b.dataset.l.startsWith('tb.') ? t(b.dataset.l) : b.dataset.l;
@@ -575,17 +639,16 @@ export class Panel {
     this.layout();
   }
 
-  // the scale and the mode: the whole panel, or the compact strip (a phone, Tab, a small window)
+  // The full panel, the desktop strip (Tab or small window), or the adaptive touch panel.
   layout() {
     const b = document.body, W = innerWidth, Hh = innerHeight;
     const s = Math.min(Hh / 900, W / W0);
-    const small = matchMedia('(max-width: 760px), (max-height: 520px)').matches, touchSmall = b.classList.contains('touch') && small;
-    this.compactBy = touchSmall ? 'touch' : this.fold ? 'fold' : s < 0.55 ? 'small' : null;
-    const compact = !!this.compactBy, portrait = touchSmall && Hh > W;
+    const touch = b.classList.contains('touch');
+    this.compactBy = touch ? 'touch' : this.fold ? 'fold' : s < 0.55 ? 'small' : null;
+    const compact = !!this.compactBy;
     b.classList.toggle('pcompact', compact);
-    b.classList.toggle('pportrait', portrait);
     b.classList.toggle('pfold', this.compactBy === 'fold');
-    if (touchSmall) b.style.removeProperty('--dashH');
+    if (touch) touchLayout(this.preference);
     else b.style.setProperty('--dashH', px(Math.round((compact ? 88 * Math.max(0.8, s) : H * s))));
     this.s = s;
     for (const h of this.dash.querySelectorAll('.hl')) h.textContent = t(this.compactBy === 'fold' ? 'panel.unfold' : 'panel.open');
@@ -611,10 +674,9 @@ export class Panel {
       this.clear = gm.offsetWidth ? { band: dw / s / 2, gm: gm.offsetLeft - 12 } : null;
     } else {
       this.clear = null;
-      for (const c of this.dash.querySelectorAll('.cmp')) {
-        const w = c.classList.contains('cp') ? 380 : 600, h = c.classList.contains('cp') ? 112 : 88;
-        const k = Math.min(dw / w, dh / h);
-        c.style.transform = `translateX(-50%) scale(${k})`;
+      if (this.compactBy !== 'touch') {
+        const k = Math.min(dw / 600, dh / 88);
+        this.dash.querySelector('.cmp').style.transform = `translateX(-50%) scale(${k})`;
       }
     }
     this.fitted = false;
@@ -636,7 +698,8 @@ export class Panel {
     if (sl) {
       const tab = TABS.find(([x]) => x === k), w = tab[3] - tab[2], aw = pane.clientWidth, ah = pane.clientHeight;
       let s = Math.min(aw / w, ah / H);
-      if (s < 0.62) s = Math.min(0.62, ah / H); // (narrower: the part scrolls sideways)
+      if (this.compactBy === 'touch') s = Math.max(.9, s); // (scroll before a 50 px switch shrinks below thumb size)
+      else if (s < 0.62) s = Math.min(0.62, ah / H);
       sl.style.transform = `scale(${s})`;
       sl.style.marginRight = px(w * s - w);
       sl.style.marginBottom = px(H * s - H);
@@ -701,6 +764,19 @@ export class Panel {
       deadman: game.deadmanWarn && Math.floor(now / 250) % 2 };
     set('alamps', Object.values(help).map((v) => (v ? 1 : 0)).join(''), () => { for (const a of e.alamps) a.classList.toggle('on', !!help[a.dataset.a]); });
     if (eq.kind === 'pedals') for (const cv of e.pedals) if (cv.offsetParent) drawPedals(cv, eq, TR37_SPEC);
+    if (b.classList.contains('touch')) {
+      const n = eq.mode === 'arcade' ? eq.lever : tram.notch;
+      const parked = eq.parked && !eq.pedal.drive;
+      const step = n === -6 ? 'STOP' : parked ? 'P' : n < 0 ? 'B' + -n : n > 0 ? 'J' + n : '0';
+      set('touchStep', step, (v) => { e.step.textContent = v; });
+      set('touchKmh', Math.round(tram.kmh), (v) => { e.digits.textContent = v; e.speed.textContent = v + ' km/h'; });
+      e.stop.classList.toggle('down', !!h[' ']);
+      e.stop.classList.toggle('lit', !!tram.trackBrake);
+      e.sand.classList.toggle('lit', !!tram.sanding);
+      e.sand.classList.toggle('warn', !!opts.assist && !!help.slip);
+      e.desk.classList.toggle('fast', !!opts.assist && !!help.speed);
+      e.desk.classList.toggle('ready', !!opts.assist && !!ready && game.doorState === 'open');
+    }
     // the timetable on the right wing
     const key = `${game.nextStop}:${game.stopsMade ?? 0}:${getLang()}`; // (stopsMade: a free ride's stops are listed again with its route)
     if (key !== this.ttKey) {

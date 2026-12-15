@@ -62,7 +62,7 @@ export class Hud {
 
   show(on) {
     for (const id of ['dash', 'top', 'minimap', 'help']) $(id).classList.toggle('hidden', !on);
-    if (!on) this.panel.openSheet(false);
+    if (!on) { this.touch?.release(); this.panel.openSheet(false); }
   }
 
   update(game, opts) {
@@ -70,6 +70,8 @@ export class Hud {
     this.panel.update(game, opts);
     const st = game.stops[game.nextStop];
     const sw = game.nextSwitch();
+    const ct = opts.assist || this.touch?.on ? game.nextContact() : null;
+    this.touch?.update(game, sw, ct);
     const ready = st && game.doorwayClear(st) && game.clock >= st.sched - 5;
 
     // top bar
@@ -77,9 +79,14 @@ export class Hud {
       const d = Math.max(0, st.target - tram.s);
       put(e.nsName, 'textContent', st.name + (st.request ? ' ✋' : ''));
       const at = game.atPlatform && Math.abs(tram.v) < 0.1;
-      let sub = at ? t('hud.atPlatform') : `${d > 999 ? (d / 1000).toFixed(2) + ' km' : Math.round(d) + ' m'}`;
-      if (st.sched != null) sub += ` · ${t('hud.dep')} ${fmtTime(st.sched).slice(0, 5)}`; // (a ride with no timetable has none, src/rideGame.js)
-      if (st.served) sub += ` · ${st.waiting + st.alight > 0 ? t('hud.boarding', { up: st.waiting, down: st.alight }) : t('hud.boarded')}`;
+      const compact = this.touch?.on;
+      const subline = [];
+      if (!at) subline.push(d > 999 ? (d / 1000).toFixed(2) + ' km' : Math.round(d) + ' m');
+      else if (!compact || st.sched == null) subline.push(t('hud.atPlatform'));
+      if (st.sched != null) subline.push(`${t('hud.dep')} ${fmtTime(st.sched).slice(0, 5)}`); // (a ride with no timetable has none, src/rideGame.js)
+      if (st.served) subline.push(st.waiting + st.alight === 0 ? t('hud.boarded')
+        : compact ? `${st.waiting}↑ ${st.alight}↓` : t('hud.boarding', { up: st.waiting, down: st.alight }));
+      const sub = subline.join(' · ');
       put(e.nsSub, 'textContent', sub);
     } else if (!game.stops.length || game.nextStop >= game.stops.length) { // (no stop ahead: a free ride past its route's last)
       put(e.nsName, 'textContent', '–');
@@ -137,7 +144,6 @@ export class Hud {
         const fix = sw.auto || !sw.passedContact ? '' : t('chip.crowbar');
         chips.push(`<div class="chip ${ok ? 'ok' : 'bad'}">${t('chip.switch', { d: Math.round(sw.s - tram.s), need: t(`dir.${need}`), cur: t(`dir.${cur}`) })}${auto}${ok ? '' : fix}</div>`);
       }
-      const ct = game.nextContact();
       if (ct && ct.contact - tram.panto < 120) {
         const how = t(ct.required !== 'straight' ? 'chip.power' : game.heatingDraws() ? 'chip.coastCut' : 'chip.coast');
         const ok = game.contactCurrent() === (ct.required !== 'straight');

@@ -95,7 +95,7 @@ KNOBS = """async () => {
 # each meter's figures: how far past the plate (in the meter's own units) and whether on the unit letter; the compact
 # strips shown for it, the label font given or the page's
 METERS = """async (font) => {
-  const st = document.createElement('style'), cmp = [...document.querySelectorAll('#dash .cmp')], out = [];
+  const st = document.createElement('style'), cmp = [...document.querySelectorAll('#dash .cmp, #touchDesk')], out = [];
   if (font) st.textContent = `#dash, #pSheet, #pTip { --f-label: ${font} !important; }`;
   document.head.appendChild(st);
   for (const c of cmp) c.style.display = 'block';
@@ -103,7 +103,7 @@ METERS = """async (font) => {
   const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
   for (const m of document.querySelectorAll('#dash .meter')) {
     const pl = m.querySelector('.pl'), p = pl.getBoundingClientRect(), u = m.querySelector('.unit').getBoundingClientRect();
-    const k = p.width / pl.getBBox().width, where = m.closest('.cl') ? 'landscape' : m.closest('.cp') ? 'portrait' : 'panel';
+    const k = p.width / pl.getBBox().width, where = m.closest('.cl') ? 'folded' : m.closest('#touchDesk') ? 'touch' : 'panel';
     for (const t of m.querySelectorAll('.fig')) {
       const r = t.getBoundingClientRect(), off = Math.max(p.left - r.left, r.right - p.right, p.top - r.top, r.bottom - p.bottom, 0) / k;
       out.push({ m: `${m.dataset.c} ${where}`, fig: t.textContent, off: +off.toFixed(2), onUnit: overlap(r, u) });

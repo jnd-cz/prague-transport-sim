@@ -225,7 +225,7 @@ DRIVE = """async () => {
   // the touch buttons switched on: shown in the ride, and their bell rings it
   A.touch.set(true, false);
   await frames(2);
-  const tb = Q('#touch [data-k="b"]'), heard2 = A.audio.trace.length;
+  const tb = Q('#touchDesk [data-c="zvonek"]'), heard2 = A.audio.trace.length;
   K.touchShown = !!tb && getComputedStyle(Q('#touch')).display !== 'none';
   if (tb) { tb.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7 })); tb.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7 })); }
   K.touchBell = A.audio.trace.slice(heard2).map((x) => x.e);

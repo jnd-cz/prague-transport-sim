@@ -213,7 +213,8 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const skipBtn = new SkipButton(() => cur?.skip());
   addEventListener('pointerdown', (e) => { if (e.target.closest?.('#dash, #touch')) cur?.unskip('taken'); }, true);
   const controls = new Controls(page, { view, lamps, audio, camera, canvas: renderer.domElement, debugOverlay: { toggle: () => cur?.overlay.toggle() } });
-  const touch = new TouchControls({ deadman: () => !!cur?.game.opts.deadman, sheet: () => hud.panel.toggleSheet() });
+  const touch = new TouchControls({ deadman: () => !!cur?.game.opts.deadman, city: true });
+  hud.touch = touch;
   const pad = new Gamepad({
     onConnect: (id) => cur?.game.msg(t('msg.pad', { name: id.replace(/\s*\(.*$/, '') }), 'info', 4),
     onLook: (x) => { const m = lookMax(camera); view.lookTarget = -x * (x > 0 ? m.right : m.left); },

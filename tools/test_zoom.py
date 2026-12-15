@@ -3,7 +3,7 @@
 
 At 1920 x 1080: holding G narrows the cab camera to ZOOM's field and letting go brings back 62 degrees; from 75 m before a
 restriction board its figures (0.113 of 0.3 of the plate) are at least 8 px high zoomed; the outside view (V) keeps its
-field; the window losing focus lets the zoom go. On a phone (390 x 844, touch) the held 🔍 button does the same.
+field; the window losing focus lets the zoom go. On a phone (390 x 844, touch) pinching does the same.
 """
 import argparse
 import faulthandler
@@ -106,15 +106,15 @@ def main():
             page.keyboard.up("g")
             r["errors"] = errors[:3]
             ctx.close()
-            # the phone: the held 🔍 button
+            # The cab pinch on the glass reaches the same magnification as the held key.
             ctx, page, errors = shift(browser, port, args.line, (390, 844), True)
-            r["button"] = page.is_visible("#touch button[data-k='g']")
-            box = page.locator("#touch button[data-k='g']").bounding_box()
-            page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-            page.mouse.down()
+            cdp = ctx.new_cdp_session(page)
+            for kind, span in (("touchStart", 25), ("touchMove", 100)):
+                points = [{"x": 195 + sign * span, "y": 300, "id": i} for i, sign in enumerate((-1, 1))]
+                cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
             page.wait_for_function(near(ZOOMED), timeout=60000)
             r["touchZoomed"] = page.evaluate(FOV)
-            page.mouse.up()
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
             page.wait_for_function(near(CAB_FOV), timeout=60000)
             r["touchReleased"] = page.evaluate(FOV)
             r["phoneErrors"] = errors[:3]
@@ -131,8 +131,7 @@ def main():
     if not ok(r.get("afterBlur"), CAB_FOV): fails.append(f"a lost focus lets the zoom go: {r.get('afterBlur')}")
     if r.get("board") is None: fails.append("no restriction board past 300 m to measure on this line")
     elif not (r.get("figuresZoomed") or 0) >= 8: fails.append(f"zoomed, the figures 75 m ahead are 8 px or more: {r.get('figuresZoomed')} (plain {r.get('figuresPlain')})")
-    if not r.get("button"): fails.append("the phone shows the 🔍 button")
-    if not ok(r.get("touchZoomed"), ZOOMED) or not ok(r.get("touchReleased"), CAB_FOV): fails.append(f"the held button zooms and lets go: {r.get('touchZoomed')}, {r.get('touchReleased')}")
+    if not ok(r.get("touchZoomed"), ZOOMED) or not ok(r.get("touchReleased"), CAB_FOV): fails.append(f"the pinch zooms and lets go: {r.get('touchZoomed')}, {r.get('touchReleased')}")
     fails += [f"page error: {e}" for e in r.get("errors", []) + r.get("phoneErrors", [])]
     if fails:
         print("FAILED\n  " + "\n  ".join(fails))
