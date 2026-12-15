@@ -253,16 +253,34 @@ export async function open(route, seed, { at = 8 * 3600, weather = 'dry', traffi
 }
 
 // The line game's give-way bench (tools/bench/giveway.js, #602) on the ride's lanes against our run's route as it stands
-// at the run's start (seedless: what the lanes and the track are, not a drive)
+// at the run's start (seedless: what the lanes and the track are, not a drive). A way's level is the city's files', along
+// the whole route (the user, 2026-12-15, #1355): its road edge's (data/city.roads.json `level`: 1 a bridge, -1 a tunnel,
+// 0 the ground's; a connector's, of either lane it joins) against our track's where the way comes to it (its edge's
+// bridges and tunnels, data/city.structures.json, LEVEL_END m past their ends still on them), as tools/city_lanes.py
+// reads them for the lanes it lays on the rails. Not by the heights: past the tiles held round the run's start the page
+// has only the far ground's coarse grid.
+const LEVEL_END = 2.0; // (tools/city_lanes.py's)
 export async function giveway() {
   const A = window.ride;
   if (!A?.traffic) throw new Error('no traffic on this ride: no lanes to read');
-  const { run: give } = await import('./giveway.js');
-  // (a way's level as the traffic's loop reads it, src/traffic.js: the lanes' heights where the tiles within 700 m of the
-  // run's start are held, src/networkFeed.js; past them the far ground's coarse grid, src/cityTraffic.js cityGround, metres
-  // off a street's own height on a hillside, where a drive reads the held tiles. So past the start a way is put on
-  // another level, or not, by the far grid: a picture of the rule, measured and not judged, as the line game's, #602)
-  const r = give(A.traffic.traffic, { tram: { cars: A.tram.cars || 1 }, line: 'city' });
+  const [{ run: give }, roads, S] = await Promise.all([import('./giveway.js'), json('/data/city.roads.json'), json('/data/city.structures.json')]);
+  const roadLevel = roads.edges.level, route = A.ride.route;
+  const trackLevel = (s) => {
+    const p = route.placeAt(s);
+    if (!p) return 0;
+    for (const [runs, lev] of [[S.bridges[p.edge], 1], [S.tunnels[p.edge], -1]]) {
+      for (const [a, b] of runs || []) if (p.off >= a - LEVEL_END && p.off <= b + LEVEL_END) return lev;
+    }
+    return 0;
+  };
+  const levelOf = (lane) => (roadLevel ? roadLevel[lane.k] ?? 0 : 0);
+  const level = (piece, s) => {
+    const t = trackLevel(s);
+    if (piece.lane) return levelOf(piece.lane) !== t;
+    if (piece.cn) return levelOf(piece.cn.from) !== t && levelOf(piece.cn.to) !== t;
+    return false;
+  };
+  const r = give(A.traffic.traffic, { tram: { cars: A.tram.cars || 1 }, line: 'city' }, { level });
   return { ...r, routeKm: +(A.traffic.traffic.route.length / 1000).toFixed(2) };
 }
 

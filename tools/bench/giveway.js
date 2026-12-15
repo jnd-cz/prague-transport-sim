@@ -234,7 +234,10 @@ export function reach(seq, w) {
   return { least, where };
 }
 
-export function run(traffic = window.run.traffic, game = window.run.game) {
+// `level(piece, s)`: where the page knows the levels by its files rather than by heights (the city's page, #1308:
+// tools/bench/city_run.js giveway), whether a piece of a way (its `lane`, or its connector `cn`) lies on another level
+// than our track at route position s; without it, by the heights (the line game's)
+export function run(traffic = window.run.traffic, game = window.run.game, { level = null } = {}) {
   const T = traffic, route = T.route, back = T.back, tracks = [route, back].filter(Boolean);
   const prof = T.ground.profile;
   const ourCars = game.tram.cars || 1, aiCars = game.line === '23' ? 1 : 2; // (traffic.js _newTram: two-car sets, 23 one)
@@ -246,23 +249,24 @@ export function run(traffic = window.run.traffic, game = window.run.game) {
   const apart = (piece, q) => {
     const s = ourS(q.x, q.y);
     if (s === null) return false;
+    if (level) return level(piece, s);
     if (prof.overBridge && prof.overBridge(s)) return true;
     return !!piece.hf && Math.abs(piece.hf(q.x, q.y) - prof.height(s)) > LEVEL_APART;
   };
   const lanes = T.roads.flatMap((r) => r.lanes);
   const ways = [];
   for (const a of lanes) {
-    const A = { path: a.path, off: 0, conn: false, hf: a.road.hf };
+    const A = { path: a.path, off: 0, conn: false, hf: a.road.hf, lane: a };
     const nb = T.nextLanes(a);
     if (!nb.length) ways.push({ seq: [A], tag: `lane ${a.id}` });
     for (const b of nb) {
-      const cn = T.connector(a, b), B = { path: b.path, conn: false, hf: b.road.hf };
+      const cn = T.connector(a, b), B = { path: b.path, conn: false, hf: b.road.hf, lane: b };
       const seq = [A];
       let off = a.path.length;
       if (cn) {
-        seq.push({ path: cn.path, off, conn: true, hf: cn.hf });
+        seq.push({ path: cn.path, off, conn: true, hf: cn.hf, cn });
         // (a car already in the junction when the tram comes: its way starts on the connector)
-        ways.push({ seq: [{ path: cn.path, off: 0, conn: true, hf: cn.hf }, { ...B, off: cn.path.length }], tag: `in ${cn.id}`, inJunction: true });
+        ways.push({ seq: [{ path: cn.path, off: 0, conn: true, hf: cn.hf, cn }, { ...B, off: cn.path.length }], tag: `in ${cn.id}`, inJunction: true });
         off += cn.path.length;
       }
       seq.push({ ...B, off });
