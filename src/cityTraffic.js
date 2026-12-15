@@ -199,14 +199,17 @@ function railsHeights(R, C, trackZ) {
   };
 }
 
-// The ground as the traffic reads it on the city's page: the tiles' heights (`tiles`: src/groundFile.js GroundTiles)
-// where a tile is held, else the far ground's (farHeight), else the tram's own (the last read anywhere stood the lanes
-// along a run away from its start 170 m over their track, #1308's check), the lanes' and footways' layers, our route's
-// height by the ride
+// The ground as the traffic reads it on the city's page: the tiles' heights (`tiles`: src/groundFile.js GroundTiles) of
+// those the network feed holds round the traffic's focus (heldHeight, src/networkFeed.js), else the far ground's
+// (farHeight), else the tram's own (the last read anywhere stood the lanes along a run away from its start 170 m over
+// their track, #1308's check); the lanes' and footways' layers, our route's height by the ride. Not the tiles the camera
+// has loaded: a drawn page's cars stood on whatever ground it held by then, a check's on the far ground, and one seed's
+// runs parted (#1308's check, city17 by 7 km). The far grid alone was too coarse: walkers 1.1 m off the drawn ground at
+// p90, 3.5 m at p99 (Čechův most), against 0.13 and 0.14 on the tiles.
 function cityGround(tiles, ride, heights, foot, roads, lanes) {
-  const lk = tiles.lookup;
-  const at = (x, y) => lk.height(x, y) ?? farHeight(tiles, x, y) ?? ride.height(ride.s);
-  const way = spans(roads, at, (x, y) => lk.height(x, y));
+  const lk = tiles.lookup, held = (x, y) => (tiles.heldHeight ? tiles.heldHeight(x, y) : null);
+  const at = (x, y) => held(x, y) ?? farHeight(tiles, x, y) ?? ride.height(ride.s);
+  const way = spans(roads, at, held);
   return {
     surface: (x, y) => at(x, y) + 0.12,
     // (a bridge's or a tunnel's span, its chain's: spans; the traffic stands its cars 0.12 m over it, as the line game's
@@ -228,7 +231,7 @@ function cityGround(tiles, ride, heights, foot, roads, lanes) {
 export function cityTraffic({ scene, graph, ride, game, tiles, index, files, junctions, rand, level, dealer = null, trams = null }) {
   const net = index?.layers?.network || null;
   const heights = net ? new RoadHeights(net) : null, foot = net ? new Footways(net) : null;
-  const feed = net ? new NetworkFeed(index, [heights, ...(foot ? [foot] : [])]) : null;
+  const feed = net ? new NetworkFeed(index, [heights, ...(foot ? [foot] : [])], tiles.hold ? tiles : null) : null;
   const ground = cityGround(tiles, ride, heights, foot, files.roads, files.lanes);
   // (every track of the graph, for the walkers' distance to the nearest: one piece an edge, in a view of its own)
   const all = { pieces: [] };
