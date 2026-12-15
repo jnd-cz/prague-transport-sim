@@ -10,23 +10,20 @@
 // What a lamp shows is the leg its switch lies in, named as the free ride names a switch's ways (src/freeRide.js
 // nextSwitch: the way most in line straight, the others left or right of it). A switch moving to another leg shows
 // the middle dot for MOVE s first (the maintainer, #1252). It blinks while the switch is locked for a tram: from the
-// tram's front RECEIVER m before it, where the radio's receiver hears the tram (the maintainer, #1252: 6 to 10 m),
-// until its rear has left it. In the city a tram's route request holds the switch (src/trackGraph.js Switch.lock)
-// until its front passes; then the tram over it (`over`) holds it.
+// tram's front passing the switch's receiver until its rear has left the frog (src/switchRadio.js, #1254): a tram's
+// route request holds it (src/trackGraph.js Switch.lock) from the receiver on, and the tram over it (`over`) to its frog.
 
 import * as THREE from 'three';
 import { makeSwitchIndicator, makeSpeedSwitchSignal } from './models.js';
+import { MOVE } from './switchRadio.js';
 
 // m from the tram: a lamp drawn within NEAR, taken away past AWAY (its 0.62 m box is 3 px wide 200 m off at 1080p in
 // the cab's 62 degrees; a depot's throat holds 40 lamps within 300 m)
 const NEAR = 200, AWAY = 240;
 const LEG_LOOK = 14;            // m along a leg for where it leads (src/freeRide.js LEG_LOOK)
-const RECEIVER = 8;             // m before the switch the tram's front is when the receiver locks it
-const MOVE = 0.5;               // s a switch takes to move to another leg, its lamp showing the middle dot
 const ON_SUPPORT = 4.5;         // m over the track a lamp beside it hangs (the wire's: 6.15, src/models.js)
 const FACE_FROM = 15;           // m before the switch the point a lamp beside the track faces
 const BLINK = 2.5;              // phases a second of a locked lamp's blink (src/game.js)
-const HOLDER_PIECES = 12;       // the holder's route pieces looked through for the switch it holds
 
 // a lamp taken away: its own geometry and materials freed (the faces' textures are shared, src/models.js keptTexture)
 const drop = (mesh) => mesh.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
@@ -107,19 +104,8 @@ export class CityLamps {
     return new Map(sw.legs.map((leg, i) => [leg, i === k ? 'straight' : a[i] > a[k] ? 'left' : 'right']));
   }
 
-  // locked for a tram: one over it, or the tram whose request holds it with its front within RECEIVER m
-  _locked(l) {
-    const sw = l.sw;
-    if (sw.over > 0) return true;
-    const h = sw.lock;
-    if (!h || !h.route) return false;
-    const P = h.route.pieces;
-    for (let i = h.i, n = 0; i < P.length && n < HOLDER_PIECES; i++, n++) {
-      if (P[i].facing !== sw) continue;
-      return P[i].s1 - h.s < RECEIVER;
-    }
-    return false;
-  }
+  // locked for a tram: one over it, or one whose request holds it (from its receiver on)
+  _locked(l) { return l.sw.over > 0 || !!l.sw.lock; }
 
   // the lamps lit for their switches' legs at the game's clock: the middle dot for MOVE s once the switch has moved to
   // another leg, then that leg's, blinking while locked

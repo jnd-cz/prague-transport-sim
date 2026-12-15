@@ -12,6 +12,7 @@
 // (uint16, rows from the north; tools/tile_file.py).
 import * as THREE from 'three';
 import { FACADE_COLORS, ROOF_COLORS } from './buildings.js';
+import { landmarkHaze } from './landmarks.js';
 
 const MAGIC = 'TGTL', VERSION = 1;
 const CHUNK = 1000; // m: the squares the landmarks are drawn in
@@ -40,13 +41,14 @@ function hash(s) {
 }
 
 // The landmarks' meshes: a geometry a square, its triangles' corners (x, z, -y as the world's), flat normals and colours
-// (a roof's or the facade's, as src/buildings.js colours them)
-function landmarkGeometries(f) {
+// (a roof's or the facade's, as src/buildings.js colours them); `index`: each corner also carries its landmark's index
+// (`lmi`, for LandmarkCopies' flags)
+function landmarkGeometries(f, index = false) {
   const { head, v, t } = f, q = head.q, squares = new Map();
   let vo = 0, to = 0;
   for (let i = 0; i < head.ids.length; i++) {
     const key = `${Math.floor(head.c[2 * i] / CHUNK)},${Math.floor(head.c[2 * i + 1] / CHUNK)}`;
-    if (!squares.has(key)) squares.set(key, { pos: [], nor: [], col: [] });
+    if (!squares.has(key)) squares.set(key, { pos: [], nor: [], col: [], lmi: [] });
     const S = squares.get(key), ox = head.o[3 * i], oy = head.o[3 * i + 1], oz = head.o[3 * i + 2], r = hash(head.ids[i]);
     const facade = FACADE_COLORS[r % FACADE_COLORS.length], roofTile = ROOF_COLORS[(r >>> 8) % 3];
     const P = (k) => { const j = 3 * (vo + k); return [ox + v[j] * q, oy + v[j + 1] * q, oz + v[j + 2] * q]; };
@@ -59,7 +61,7 @@ function landmarkGeometries(f) {
       if (l < 1e-9) continue;
       nx /= l; ny /= l; nz /= l;
       const roof = Math.abs(nz) > 0.3, col = roof ? (Math.abs(nz) > 0.97 ? ROOF_FLAT : roofTile) : facade, m = roof ? 1 : WALL_MEAN;
-      for (const p of [a, b, c]) { S.pos.push(p[0], p[2], -p[1]); S.nor.push(nx, nz, -ny); S.col.push(col.r * m, col.g * m, col.b * m); }
+      for (const p of [a, b, c]) { S.pos.push(p[0], p[2], -p[1]); S.nor.push(nx, nz, -ny); S.col.push(col.r * m, col.g * m, col.b * m); S.lmi.push(i); }
     }
     vo += head.nv[i];
     to += head.nt[i];
@@ -69,8 +71,87 @@ function landmarkGeometries(f) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(S.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(S.nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(S.col, 3));
+    if (index) g.setAttribute('lmi', new THREE.Float32BufferAttribute(S.lmi, 1));
     return g;
   });
+}
+
+// The landmarks nearer than the far plane (#1320). The city's tiles draw a building only while its tile is in the
+// ground's window (WINDOW_NEAR, 400 m round the camera: src/groundFile.js), and not every landmark at all (the tiles'
+// buildings are those near the tracks: none of the castle's), while the pass past the far plane begins at 0.97 of it
+// (1.47 km). Between the two a landmark was drawn by nothing: St Vitus seen down Seifertova vanished from about 1.5 km
+// in. So the same untextured copies stand in the world too, in the landmarks' haze, a mesh a square as past the far
+// plane; a landmark's copy is hidden while a held tile draws its building (src/tileObjects.js: the tile's buildings
+// whose corners are a landmark's, in the same haze), by a flag per landmark that the vertex shader reads.
+export class LandmarkCopies {
+  // `f`: the file as read; `group`: the world's
+  constructor(f, group) {
+    const n = f.head.ids.length, w = 2 ** Math.ceil(Math.log2(Math.max(2, Math.sqrt(n))));
+    this.flags = new Uint8Array(w * w);
+    this.tex = new THREE.DataTexture(this.flags, w, w, THREE.RedFormat, THREE.UnsignedByteType);
+    this.tex.needsUpdate = true;
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    mat.customProgramCacheKey = () => 'landmark-near';
+    landmarkHaze(mat);
+    const haze = mat.onBeforeCompile, hidden = { uHidden: { value: this.tex }, uHiddenW: { value: w } };
+    mat.onBeforeCompile = (sh, r) => {
+      haze.call(mat, sh, r);
+      Object.assign(sh.uniforms, hidden);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float lmi;\nuniform sampler2D uHidden;\nuniform int uHiddenW;')
+        .replace('#include <project_vertex>', `#include <project_vertex>
+          { int i = int(lmi + 0.5); if (texelFetch(uHidden, ivec2(i % uHiddenW, i / uHiddenW), 0).r > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`);
+    };
+    this.meshes = landmarkGeometries(f, true).map((g) => {
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mat);
+      m.matrixAutoUpdate = false;
+      m.userData.landmarkCopy = true;
+      group.add(m);
+      return m;
+    });
+    this.shown = n;
+    this.seen = '';
+  }
+
+  // each frame: the copies of the landmarks a held tile draws hidden, the others shown (`drawn`: src/tileObjects.js
+  // TileObjects landmarksDrawn, the landmarks' indices); the flags sent to the GPU only when they change. With `camera`,
+  // only the squares that reach within its far plane are in the scene's walk: all 198 cost 0.7 to 1.0 ms a frame with
+  // the processor slowed four times (the culling of every square), of which about 10 draw
+  update(drawn, camera = null) {
+    if (camera) {
+      const c = camera.position, far = camera.far;
+      for (const m of this.meshes) { const s = m.geometry.boundingSphere; m.visible = s.center.distanceTo(c) - s.radius < far; }
+    }
+    const key = drawn.join(',');
+    if (key === this.seen) return;
+    this.seen = key;
+    this.flags.fill(0);
+    for (const i of drawn) this.flags[i] = 255;
+    this.shown = this.flags.length - drawn.length;
+    this.tex.needsUpdate = true;
+  }
+}
+
+// The plan places of every corner of the landmarks of the 3D buildings (b3d), a metre cell each (cellKey), to the
+// landmark's index: a tile's building whose corners all but a few lie in one landmark's is that landmark's
+// (src/tileObjects.js buildingArrays). By plan: the tiles sink a building's foot 2.5 m, the landmarks' file does not
+// (tools/tile_objects.py SINK)
+export const cellKey = (x, y) => Math.round(x) * 131072 + Math.round(y);
+export function landmarkCorners(f) {
+  const { head, v } = f, q = head.q, out = new Map();
+  let vo = 0;
+  for (let i = 0; i < head.ids.length; i++) {
+    if (head.ids[i].startsWith('b3d:')) {
+      const ox = head.o[3 * i], oy = head.o[3 * i + 1];
+      for (let k = 0; k < head.nv[i]; k++) {
+        const c = cellKey(ox + v[3 * (vo + k)] * q, oy + v[3 * (vo + k) + 1] * q);
+        if (!out.has(c)) out.set(c, i);
+      }
+    }
+    vo += head.nv[i];
+  }
+  return out;
 }
 
 // The silhouette's meshes: SIL_CHUNK x SIL_CHUNK cells each, a corner at each cell's middle, a cell of no terrain
@@ -113,6 +194,6 @@ export async function fetchLandmarks(load) {
   const r = await load.get('data/tiles/landmarks.bin');
   if (!r.ok) return null;
   const f = readLandmarks(await r.arrayBuffer()), h = f.head;
-  return { geoms: landmarkGeometries(f), occluders: silhouetteGeometries(f), base: h.ground, ids: h.ids,
+  return { geoms: landmarkGeometries(f), occluders: silhouetteGeometries(f), base: h.ground, ids: h.ids, file: f,
     list: h.ids.map((_, i) => [Math.round(h.c[2 * i]), Math.round(h.c[2 * i + 1]), Math.round(h.h[i]), Math.round(h.base[i])]) };
 }
