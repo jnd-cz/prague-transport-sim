@@ -322,6 +322,24 @@ class Fold(unittest.TestCase):
         self.assertEqual(C.one_arm(recs, pts), 1)
         self.assertEqual(recs[0]["also"], [[2, 5.01, -1, 6.319]])
 
+    def test_each_support_has_its_style_from_its_spans(self):
+        # (two tracks along y = 3 and y = -3; a centre pole at the origin with an arm over each; a side pole at (50, 6)
+        # with arms over both from one side; a pair at (100, +-6) with a wire over both; at (150, 6) a pole with a wire to
+        # (150, -6) and an arm to the track along y = 3 at x = 160; one at (200, 20) whose arm would reach 17 m; a rosette)
+        pts = [[(-50.0, 3.0), (250.0, 3.0)], [(-50.0, -3.0), (250.0, -3.0)]]
+        P = lambda i, x, y, sp, **k: {"id": i, "kind": "catenary_pole", "x": x, "y": y, "source": "rule:placement", **sp, **k}   # noqa: E731
+        recs = [P("centre", 0.0, 0.0, {"edge": 0, "span": 50.0, "side": -1, "lat": 3.0, "also": [[1, 50.0, 1, 3.0]]}),
+                P("side", 50.0, 6.0, {"edge": 0, "span": 100.0, "side": 1, "lat": 3.0, "also": [[1, 100.0, 1, 9.0]]}),
+                P("L", 100.0, 6.0, {"edge": 0, "span": 150.0, "side": 1, "lat": 3.0, "also": [[1, 150.0, 1, 9.0]]}),
+                P("R", 100.0, -6.0, {"edge": 0, "span": 150.0, "side": -1, "lat": 9.0, "also": [[1, 150.0, -1, 3.0]]}),
+                P("both", 150.0, 6.0, {"edge": 1, "span": 200.0, "side": 1, "lat": 9.0, "also": [[0, 210.0, 1, 3.0]]}),
+                P("far", 200.0, 20.0, {"edge": 0, "span": 250.0, "side": 1, "lat": 17.0}),
+                {"id": "w", "kind": "wall_rosette", "x": 150.0, "y": -6.0, "source": "dtmpoints", "edge": 1, "span": 200.0, "side": -1, "lat": 3.0}]
+        n = C.styles(recs, pts)
+        self.assertEqual({o["id"]: o["style"] for o in recs},
+                         {"centre": "centre", "side": "arm", "L": "span", "R": "span", "both": "span+arm", "far": "arm", "w": "wall"})
+        self.assertEqual(n, {"span": 2, "arm": 2, "centre": 1, "span+arm": 1, "wall": 1, "node": 0})
+
     def test_one_answers_two_poles_near_each_other_are_one(self):
         poles = [{"id": "c1", "x": 0.0, "y": 0.0}, {"id": "c1", "x": 2.0, "y": 0.0}, {"id": "c2", "x": 2.5, "y": 0.0},
                  {"id": "c1", "x": 40.0, "y": 0.0}]

@@ -987,7 +987,56 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), surv
     cross(out, pts)
     outer(out, pts)
     one_arm(out, pts)
+    styles(out, pts)
     return out
+
+
+STYLES = ('span', 'arm', 'centre', 'span+arm', 'wall', 'node')
+BOTH_WAYS = 90.0   # degrees: a pole's arms leaving farther apart than this reach over tracks on both its sides
+
+
+def styles(recs, pts, both=BOTH_WAYS):
+    """Each support's `style`, what the page draws it as (the maintainer, #1234, 2026-12-15), from the spans it carries
+    once one_arm has set them: `span` a pole with span wires only (each to a support across), `arm` a pole with bracket
+    arms to its tracks on one side, `centre` a pole with arms over tracks on both sides (farther apart than `both`
+    degrees), `span+arm` a pole with both, `wall` a rosette, `node` an air node. A span another support shares is a wire;
+    one alone, an arm, unless its track lies farther than ARM, where the page draws no arm. A pole with neither (all its
+    spans beyond an arm's reach) is `arm`, a bracket's pole. Returns the count of each."""
+    by = {}
+    for o in recs:
+        for e, m, _, _ in _spans(o):
+            by.setdefault((e, m), []).append(o)
+    n = dict.fromkeys(STYLES, 0)
+    lim = math.radians(both)
+    for o in recs:
+        if o['kind'] != 'catenary_pole':
+            o['style'] = 'wall' if o['kind'] == 'wall_rosette' else 'node'
+            n[o['style']] += 1
+            continue
+        wires, arms = 0, []
+        for e, m, _, lat in _spans(o):
+            if e is None or m is None:
+                continue
+            if any(q is not o for q in by.get((e, m), ())):
+                wires += 1
+            elif (lat or 0.0) <= ARM and len(pts[e]) > 1:
+                p = _at(pts[e], m)
+                arms.append(math.atan2(p[1] - o['y'], p[0] - o['x']))
+        apart = any(abs((a - b + math.pi) % (2 * math.pi) - math.pi) > lim for a in arms for b in arms)
+        o['style'] = ('span+arm' if arms else 'span') if wires else 'centre' if apart else 'arm'
+        n[o['style']] += 1
+    return n
+
+
+def _at(p, m):
+    """The point `m` m along the polyline `p`."""
+    for a, b in zip(p, p[1:]):
+        ln = math.hypot(b[0] - a[0], b[1] - a[1])
+        if m <= ln:
+            u = m / ln if ln else 0.0
+            return (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)
+        m -= ln
+    return p[-1]
 
 
 def one_arm(recs, pts, fan=FAN):
