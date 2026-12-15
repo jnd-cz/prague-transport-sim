@@ -82,7 +82,8 @@ const NEAR_BACK = 200, NEAR_ON = 60; // m: the route's nearest point looked for 
 const FRONT_ONLY = [{ Front: true }]; // (Dveře I: the first car's front door alone, src/game.js)
 const COME_HEADWAY = 600; // s: the gap between trams a stop's comers are spread over (src/game.js _comeTo; the line game's from its timetable)
 // (#1203 step 3) a comer on the city's footways is set on its way this many s before the stream has them at the access
-// (at most the access's walk's length away), and is given up on (in from the access at once) this many s after it
+// (at most the access's walk's length away); one not there this many s after it (held at a kerb, at a red light, turned
+// back) walks on as a walker, not to this tram
 const COME_LEAD = 25, COME_LATE = 30;
 const IRON_REACH = 40;  // m ahead the driver walks to a switch with the iron (src/game.js crowbar)
 export const COARSE = 10; // m between the points of our route on the minimap (and inspect's nearest, src/cityDrive.js)
@@ -595,9 +596,11 @@ export class RideGame {
   muAt() { return this.muBase; }
   keepClear() { return null; } // (no cross street's cars yet to keep a junction clear for, #1190)
   // (the autopilot waits while one runs for the tram: before it was ready to leave, or one it was ready to leave without;
-  // src/game.js) those running along the platform, and on the footways to it
+  // src/game.js) those running along the platform, and on the footways to it: those at most RUN_HOPE s once it is ready (one
+  // on the footways may be held at a kerb or a light; on the platform, a run makes it within RUN_HOPE by its choice)
   runnersFor(st) {
-    return Game.prototype.runnersFor.call(this, st) || this.onFoot.some((e) => e.st === st && e.ran && !e.taken && (st.readyAt == null || e.waitedFor));
+    return Game.prototype.runnersFor.call(this, st) || this.onFoot.some((e) => e.st === st && e.ran && !e.taken
+      && (st.readyAt == null || (e.waitedFor && this.clock <= st.readyAt + RUN_HOPE)));
   }
   // the radio's selector (src/game.js irc): set for the next speed switch whose receiver lies ahead within reach; the
   // ride's other switches are thrown by their contacts, the switch iron or the radio (the menu's automatic switches)
@@ -1041,10 +1044,14 @@ export class RideGame {
         const far = Math.abs(e.w.s - e.a.s) + Math.abs(this.doorS(car, door) - e.a.along);
         if (far / e.w.v > left + RUN_IF && far / e.vRun <= left + RUN_HOPE) { e.ran = true; e.w.v = e.vRun; this._ranFor(now); }
       }
-      if (this.clock < e.due + COME_LATE && !e.w.leave && !e.w.walk.gone && slots.includes(e.w)) return true;
-      e.w.to = null; e.w.leave = true;
       const st = e.st;
-      if (st.arrived && st.departClock === null && !st.done) this._spawnWalker(st, null, this._fromAccess(st, e.a, null));
+      // (its walker gone with its tile, or its slot given to another: in from the access at once, as the stream has them)
+      if (e.w.leave || e.w.walk.gone || !slots.includes(e.w)) {
+        if (st.arrived && st.departClock === null && !st.done) this._spawnWalker(st, null, this._fromAccess(st, e.a, null));
+        return false;
+      }
+      if (this.clock < e.due + COME_LATE) return true;
+      e.w.to = null; e.w.goal = e.w.walked + 100; // (not there in time: on as a walker)
       return false;
     });
   }
