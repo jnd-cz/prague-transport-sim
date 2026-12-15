@@ -5,13 +5,18 @@ python -P -E tools/test_city_lamps.py [--shots DIR]
 
 The ride stands 70 m before a facing switch by Palackého náměstí (a corner of two switches, three ways out): every
 lamp within reach of the tram is drawn and none far off; the switch's lamp shows the leg it lies in, and another once
-the switch is thrown (Tab), after the middle dot for half a second; it blinks from the front 8 m before the switch,
-where the radio's receiver locks it; its number (data/city.placement.json `number`) on a plate under it. `--shots DIR`: the cab's view before and after the throw, 25 m before the switch.
+the switch is thrown (Tab, the contacts' mode), after the middle dot for half a second; it blinks from the front 20 m
+before the switch, where the radio's receiver locks it, until the rear has left the frog (#1254); its number
+(data/city.placement.json `number`) on a plate under it. `--shots DIR`: the cab's view before and after the throw, 25 m
+before the switch. On the radio (`radio=1`) the switch key picks the corner's next way without throwing it, the
+minimap drawing it, and the radio sends it at the receiver (src/rideGame.js _choose, _radio).
 
 At Újezd (switch:1312, a branch the maintainer answered to show left and right with no straight, data/truth.json
 switchLamps) the ride's switch chip and Tab name the switch's two ways as its lamp shows them (src/freeRide.js
 nextSwitch, `lampShows`): left and right, none straight; where the page's data predates the answer, the test gives the
-switch the answer itself."""
+switch the answer itself. Two trams' places there (src/switchRadio.js, #1254): the first asks for the switch at its
+receiver and holds it, standing at the tip while it moves; a second stands before the receiver until the first's
+rear has left the frog."""
 import faulthandler
 import json
 import os
@@ -75,16 +80,20 @@ THROW = """async () => {
 
 PASS = """async () => {
   const A = window.ride, R = A.ride, { n, lamp } = window.lampTest;
-  // from the receiver on: locked (blinking), until the rear has left the switch
-  const runs = [];
-  for (let k = 0; k < 2000 && runs.length < 400; k++) {
+  // from the receiver on: locked (blinking), until the rear has left the switch's frog (#1254)
+  const runs = [], tip = n.s;
+  let lastLocked = null;
+  for (let k = 0; k < 2000 && runs.length < 600; k++) {
     A.tram.v = 5; A.step(0.05, 1);
     const l = lamp(), d = n.sw.over > 0 ? 0 : R.nextSwitch(400)?.sw === n.sw ? R.nextSwitch(400).dist : -1;
     runs.push([+d.toFixed(1), l ? l.locked : null]);
+    if (n.sw.lock || n.sw.over > 0) lastLocked = +(R.s - A.tram.length - tip).toFixed(1);
     if (d < 0 && n.sw.over === 0) break;
   }
   const firstLocked = runs.find((r) => r[1]);
-  return { firstLocked: firstLocked ? firstLocked[0] : null, lockedAtEnd: runs[runs.length - 1][1], steps: runs.length };
+  const { frogOf } = await import('./src/switchRadio.js');
+  return { firstLocked: firstLocked ? firstLocked[0] : null, lockedAtEnd: runs[runs.length - 1][1], steps: runs.length,
+    rearPastTip: lastLocked, frog: frogOf(n.sw.graph, n.sw) };
 }"""
 
 
@@ -120,6 +129,57 @@ SIDES = """async ([trunk]) => {
   A.step(0.05, 14);
   await frame();
   out.thrown = { cur: A.game.nextSwitch()?.curSide ?? null, shown: L.list().find((q) => q.trunk === trunk)?.dir ?? null };
+  return out;
+}"""
+
+# Two trams' places at the switch ahead (#1254, src/switchRadio.js): the first asks for it at its receiver and holds it;
+# a second behind must stand before the receiver until the first's rear has left the frog; the switch moving to the
+# first's leg holds that tram at the tip for MOVE s
+RADIO = """async () => {
+  const A = window.ride, R = A.ride, g = R.graph, n = R.nextSwitch(400);
+  const { TrackPlace } = await import('./src/trackPlace.js');
+  const { RECEIVER, MOVE, frogOf } = await import('./src/switchRadio.js');
+  R.place.unlock();
+  const sw = n.sw, tip = n.s, other = sw.legs.find((leg) => leg !== sw.set), out = { receiver: RECEIVER, tip: +tip.toFixed(2) };
+  const route = R.route, leg = route.pieces[n.piece].leg;
+  sw.set = other; // (lying against the way the first will ask for: it moves)
+  let now = 1000;
+  g.tick(now);
+  const a = new TrackPlace(route, tip - RECEIVER - 6, 15, true), b = new TrackPlace(route, tip - RECEIVER - 40, 15, true);
+  const ask = (p) => p.requestAhead(120, RECEIVER + 1, RECEIVER);
+  ask(a); out.beforeReceiver = { lock: sw.lock === a, set: sw.set === leg };
+  a.advance(6); ask(a); out.atReceiver = { lock: sw.lock === a, set: sw.set === leg, still: sw.still };
+  ask(b); out.behind = b.waitAt === null ? null : +(b.waitAt - (tip - RECEIVER)).toFixed(2);
+  a.advance(40); out.atTipMoving = +(a.s - tip).toFixed(2);
+  now += MOVE + 0.05; g.tick(now);
+  a.advance(1); out.onAfterMove = +(a.s - tip).toFixed(2);
+  const frog = frogOf(g, sw);
+  a.advance(frog + 15 - a.s + tip - 0.5); ask(b); out.rearShortOfFrog = { lock: sw.lock === a, wait: b.waitAt !== null };
+  a.advance(1); ask(b); out.rearPastFrog = { lock: sw.lock, over: sw.over, wait: b.waitAt };
+  b.advance(40.5); ask(b); out.secondHolds = sw.lock === b;
+  return out;
+}"""
+
+# On the radio (the menu's automatic switches, #1254): the switch key picks the corner's next way, not thrown, the minimap
+# drawing where it goes; the radio sends it as the front passes the receiver, and the corner is held for the tram
+CHOOSE = """async () => {
+  for (let i = 0; i < 300 && !window.ride; i++) await new Promise((ok) => setTimeout(ok, 200));
+  const A = window.ride, G = A.game, R = A.ride;
+  A.paused = true; A.step(0.05, 4);
+  const n = R.nextSwitch(400), set0 = n.sw.set, at0 = n.paths[n.at].name;
+  const ok = G.throwSwitch(), chosen = G.chosen, chip = G.nextSwitch();
+  const out = { dist: +n.dist.toFixed(1), ok, at0, picked: chosen?.name ?? null, thrownAtOnce: n.sw.set !== set0, chip: chip.sel, preview: G.preview?.coarse.length ?? 0 };
+  for (let k = 0; k < 4000; k++) {
+    A.tram.v = 6; A.step(0.05, 1);
+    const m = R.nextSwitch(400);
+    if (!m || m.sw !== n.sw) continue;
+    if (!out.before && m.dist <= RECV + 2.5) out.before = { dist: +m.dist.toFixed(1), at: m.paths[m.at].name, lock: !!n.sw.lock };
+    if (m.dist <= RECV - 0.5) {
+      out.after = { dist: +m.dist.toFixed(1), at: m.paths[m.at].name, lock: n.sw.lock === R.place, picked: G.chosen, preview: G.preview };
+      out.again = G.throwSwitch();
+      break;
+    }
+  }
   return out;
 }"""
 
@@ -166,9 +226,17 @@ def main():
             page2.goto(f"http://127.0.0.1:{server.server_port}/?line=city&radio=0&at={UJEZD[0]},{UJEZD[1]}&dir=-1&trams=0", timeout=120000)
             page2.wait_for_function("() => window.ride", timeout=120000)
             u = page2.evaluate(SIDES, [UJEZD_TRUNK])
+            rd = page2.evaluate(RADIO)
+            page3 = browser.new_context(viewport={"width": 1100, "height": 800}).new_page()
+            page3.on("pageerror", lambda e: errors.append(str(e)))
+            page3.goto(f"http://127.0.0.1:{server.server_port}/?line=city&radio=1&at={AT[0]},{AT[1]}&dir=1&trams=0", timeout=120000)
+            page3.wait_for_function("() => window.ride", timeout=120000)
+            ch = page3.evaluate(CHOOSE.replace("RECV", "20"))
             browser.close()
         print(json.dumps(r))
         print(json.dumps(u))
+        print(json.dumps(rd))
+        print(json.dumps(ch))
         check(r["recs"] > 600, f"the placement's facing switches with a lamp: {r['recs']}")
         check(r["drawn"] >= r["near"] > 0 and r["far"] == 0, f"the lamps drawn near the tram: {r['drawn']} drawn, {r['near']} within {NEAR} m, {r['far']} past {AWAY} m")
         check(r.get("next") is not None, "a facing switch ahead of the start")
@@ -180,8 +248,10 @@ def main():
             t = r["throw"]
             check(t["thrown"] and t["moving"] == "undetermined", f"thrown, the lamp shows the middle dot: {t}")
             check(t["now"]["set"] != t["was"]["set"] and t["now"]["dir"] not in (t["was"]["dir"], "undetermined"), f"then the other leg: {t}")
-            check(t["firstLocked"] is not None and 6 < t["firstLocked"] <= 8.5, f"locked (blinking) from the receiver on, 8 m before: {t}")
+            check(t["firstLocked"] is not None and 18.5 < t["firstLocked"] <= 21.5, f"locked (blinking) from the receiver on, 20 m before: {t}")
             check(t["lockedAtEnd"] is False or t["lockedAtEnd"] is None, f"let go once the tram has left the switch: {t}")
+            check(t["rearPastTip"] is not None and abs(t["rearPastTip"] - t["frog"]) < 0.6 and 5 <= t["frog"] <= 25,
+                  f"held until the rear has left the frog, {t['frog']} m past the tip: {t}")
         check(u.get("found") == UJEZD_TRUNK, f"switch:{UJEZD_TRUNK} ahead of the start at Újezd: {u}")
         if u.get("found") == UJEZD_TRUNK:
             names = dict((leg, nm) for leg, nm in (u["lamp"] or []))
@@ -190,6 +260,20 @@ def main():
             check(u["cur"] in ("left", "right") and u["cur"] == u["shown"], f"the switch chip says the side the lamp shows: {u}")
             t = u["thrown"]
             check(t["cur"] in ("left", "right") and t["cur"] != u["cur"] and t["cur"] == t["shown"], f"thrown: the other side on both: {u}")
+        check(rd["beforeReceiver"] == {"lock": False, "set": False}, f"before its receiver the switch is not asked for: {rd}")
+        check(rd["atReceiver"] == {"lock": True, "set": True, "still": False}, f"at the receiver: moved to the leg asked for and held: {rd}")
+        check(rd["behind"] == 0, f"a second tram stands before the receiver while the first holds the switch: {rd}")
+        check(rd["atTipMoving"] == 0 and rd["onAfterMove"] > 0.9, f"the first stands at the tip while the switch moves, then goes on: {rd}")
+        check(rd["rearShortOfFrog"] == {"lock": True, "wait": True}, f"held while the first's rear is short of the frog: {rd}")
+        check(rd["rearPastFrog"] == {"lock": None, "over": 0, "wait": None}, f"let go once its rear has left the frog: {rd}")
+        check(rd["secondHolds"], f"the second asks for it at its receiver then: {rd}")
+        check(ch["ok"] and ch["picked"] not in (None, ch["at0"]) and not ch["thrownAtOnce"], f"the switch key on the radio picks a way, the switch not thrown: {ch}")
+        check(ch["chip"] == ch["picked"] and ch["preview"] > 10, f"the chip says the way picked, the minimap draws it: {ch}")
+        b, a = ch.get("before") or {}, ch.get("after") or {}
+        check(b.get("at") == ch["at0"] and not b.get("lock"), f"before the receiver it lies as it lay, held for no one: {ch}")
+        check(a.get("at") == ch["picked"] and a.get("lock") and a.get("picked") is None and a.get("preview") is None,
+              f"at the receiver the radio sends the way picked and the corner is held for the tram: {dict(ch, after={**a, 'preview': bool(a.get('preview'))})}")
+        check(ch.get("again") is False, f"past the receiver the switch key changes nothing: {ch}")
         check(not errors, f"page errors: {errors[:3]}")
     finally:
         server.shutdown()
