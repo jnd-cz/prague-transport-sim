@@ -28,7 +28,8 @@ def graph(turn):
     `turn` = (degrees, degrees) off the way in (+ left)."""
     import math
     edges = [[(0, 0), (500, 0)]] + [[(500, 0), (500 + 50 * math.cos(math.radians(t)), 50 * math.sin(math.radians(t)))] for t in turn]
-    return {"build": BUILD, "edges": {"a": [0, 1, 1], "b": [1, 2, 3], "xy": [enc(e) for e in edges]}}
+    return {"build": BUILD, "edges": {"a": [0, 1, 1], "b": [1, 2, 3], "xy": [enc(e) for e in edges]},
+            "passes": [0, 1, 1, 0, 0, 1, 2, 0]}
 
 
 def cards(turn, facts=()):
@@ -46,6 +47,17 @@ class Cards(unittest.TestCase):
     def test_none_where_both_turn_one_way_or_one_runs_straight_on(self):
         self.assertEqual(cards((5, 12)), [])
         self.assertEqual(cards((1, -12)), [])
+
+    def test_none_where_the_ways_ahead_tell_left_and_right(self):
+        # (each way 45 degrees off 30 m on: the rule ahead shows left and right, as a signal reads the route)
+        self.assertEqual(cards((45, -45)), [])
+        g = graph((45, -45))
+        recs = [{"id": "switch:1", "trunk": 1}]
+        n = cp.hang_lamps(recs, cp.Net(g), g, [])
+        self.assertEqual((recs[0]["lampShows"], n["sides ahead"]), ("sides", 1))
+        # (an answer the rule does not give keeps its card: straight as marked where the rule shows left and right)
+        (c,) = cards((45, -45), [{"at": [0.5, 0.0], "heading": 0.0, "shows": "rule"}])
+        self.assertEqual(c["recorded"]["v"], S.RULE)
 
     def test_an_answer_is_a_fact_the_card_shows_and_the_placement_reads(self):
         (c,) = cards((5, -12))
