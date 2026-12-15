@@ -158,14 +158,30 @@ class NightlyTest(unittest.TestCase):
             self.assertEqual(self.at(hour, st), 0)
         self.assertEqual(self.runs, [], "outside NIGHT nothing runs")
         self.assertEqual(self.at(night[0], st), 1, "measured, not published")
-        self.assertEqual(len(self.runs), 1)
-        self.assertIn("--baseline", self.runs[0])
+        self.assertEqual(len(self.runs), 2)
+        self.assertTrue(all("--baseline" in r for r in self.runs))
         self.assertEqual(st["baseline_tried"], ["k1", "2026-11-11"])
         self.assertEqual(self.at(night[-1], st), 0)
-        self.assertEqual(len(self.runs), 1, "not again the same night")
+        self.assertEqual(len(self.runs), 2, "not again the same night")
         self.store["published"] = True
         self.assertEqual(self.at(night[0], st, day=12), 0)
-        self.assertEqual((len(self.runs), st["baseline"]), (1, "k1"), "published meanwhile: recorded, not measured")
+        self.assertEqual((len(self.runs), st["baseline"]), (2, "k1"), "published meanwhile: recorded, not measured")
+
+    def test_the_city_routes_first_kept_then_published_with_the_lines(self):
+        # (#1308: the city's routes measured and kept on this machine, the line games' run publishes both; a city run
+        # that fails does not stop the line games')
+        self.runs.clear()
+        exits = iter([1, 0])
+        with mock.patch.object(autodeploy, "run", lambda log, *cmd: self.runs.append(cmd) or next(exits)):
+            log = io.StringIO()
+            autodeploy.nightly(log, {}, now=datetime.datetime(2026, 11, 11, autodeploy.NIGHT[0]))
+        city, lines = self.runs
+        self.assertEqual(city[city.index("--lines") + 1], "city")
+        self.assertEqual(city[city.index("--checks") + 1], "u3,redruns,stops")
+        self.assertNotIn("--publish", city)
+        self.assertEqual(lines[lines.index("--lines") + 1], autodeploy.LINES)
+        self.assertIn("--publish", lines)
+        self.assertIn("the city's routes exit 1", log.getvalue())
 
     def test_waits_for_a_heavy_job(self):
         self.store["busy"] = ["headless.py (pid 1)"]
