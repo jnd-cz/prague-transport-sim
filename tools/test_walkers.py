@@ -30,6 +30,8 @@ FIXTURE = '''async () => {
     tr.trackDist = (x, y) => Math.min(100, ...tracks.map((ty) => Math.abs(y - ty)));
     tr.inLane = lane; tr.rand = () => 0.99; tr.ground = { surface: () => 0 };
     tr.walkLoops = new Map(); tr.walkLeaves = new Map();
+    // (the level's density asks for one walker: none more beside the made-up walk's, one where there is none, #1192)
+    tr._density = () => ({ cars: 0, walkers: 1 });
     tr._pedRed = () => red; tr._carComing = () => false; tr._ringDoor = () => null; tr._ringIndex = () => null;
     tr.walks = walk ? [walk] : [];
     tr.slots = new Array(90).fill(null);

@@ -364,7 +364,7 @@ class CitySignals(unittest.TestCase):
             self.skipTest("no tram stood ahead on our track on the whole run")
         self.assertTrue(r["touching"])
         self.assertGreater(r["least"], -0.5, "our tram inside the one ahead")
-        self.assertEqual((r["collisions"], round(r["lost"])), (1, 300))
+        self.assertEqual((r["collisions"], round(r["lost"])), (1, 400))  # (the line game's points for the tram ahead, #1309)
         self.assertLess(r["v"], 0.2)
 
     def test_5_the_shared_section(self):

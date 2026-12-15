@@ -76,6 +76,14 @@ export async function run(seed = 1, opts = {}) {
     coll(what, pts);
   };
   const h = 1 / 30;
+  // (between chunks the tiles' network layers round the tram are settled, what the walkers walk and the lanes stand on:
+  // a chunk's steps read the same tiles each run of a seed, src/networkFeed.js, #1304)
+  const next = (f) => {
+    const N = window.networkFeed;
+    if (!N) { setTimeout(f, 0); return; }
+    const q = game.route.at(game.tram.s);
+    N.sync(q.x, q.y).then(() => setTimeout(f, 0), (e) => { console.warn('the network feed', e); setTimeout(f, 0); });
+  };
   await new Promise((resolve) => {
     const tick = () => {
       for (let k = 0; k < chunk; k++) {
@@ -211,7 +219,7 @@ export async function run(seed = 1, opts = {}) {
       R.tramS = Math.round(game.tram.s);
       progress(`drive: ${Math.round(game.clock)} s, s ${R.tramS}, stop ${game.nextStop}`);
       if ((R.stuck = stuck()) !== null) { R.done = true; R.stuckScene = stuckScene(game, traffic, pilot); }
-      if (!R.done) setTimeout(tick, 0);
+      if (!R.done) next(tick);
       else resolve();
     };
     tick();

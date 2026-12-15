@@ -3212,8 +3212,8 @@ Review these when realism matters; most move into the build in M2.
   build e0fb3335, 31 of the 694 lamps name their legs otherwise read 4 m on (the legs nearly coincide for their first
   metres), and 46 two-leg switches have their legs on opposite sides 14 m on, each at least 3° off the way in (61 at
   2°, 35 at 4°): Y switches, where this rule shows one leg as straight. A lamp shows the middle dot for 0.5 s while
-  its switch moves to another leg, then blinks from its holder's front 8 m before the switch (the radio's receiver)
-  until no tram is over the switch (the maintainer, #1252). In the cab's view (62° high, pitched 2° down, the
+  its switch moves to another leg, then blinks while the switch is locked: from a tram's front at the radio's receiver
+  until its rear has left the frog (below, #1254; 8 m before the switch until no tram was over it, #1252). In the cab's view (62° high, pitched 2° down, the
   screen's top 7 % the roof) a lamp at 6.15 m leaves the view about 8 m ahead of the eye. **Where it hangs**
   (`tools/city_placement.py` hang_lamps; the maintainer, #1252: past the switch, on the closest pole on the right the
   cab sees): on graph build 0e9adf6d's 715 facing switches, 415 on a pole and 31 on a wall's rosette 0–30 m past the
@@ -3267,6 +3267,22 @@ Review these when realism matters; most move into the build in M2.
   OSM-numbered switches there, or two look-alike loop switches). With them 282 of 715 facing switches carry a number.
   The 51 are review cards where their place has unnumbered forks near it (tools/switch_numbers_review.py,
   reports/review/switch-numbers.json: 38 cards, each fork a letter with its way in drawn and named; 13 rows have none).
+- **Switches worked at the radio's receiver** (`src/switchRadio.js`, #1254; the maintainer on #1254, 2026-12-14): a
+  tram's front passing a facing switch's receiver, RECEIVER 20 m before its tip, asks for its way; the switch moves
+  (0.5 s, none where it lies so; a tram stands at the tip meanwhile) and is locked for that tram until its rear has
+  left the frog (where the legs lie a gauge apart, 5-25 m on; 11.5 m where none is found). A tram does not pass the
+  receiver while another holds the switch or stands over it, whichever way it lies (D 1/2 § 29.14-16): it stands
+  before it, and with its whole length on its next stop's platform serves the stop there (the maintainer: "the
+  following tram can still let passenger out and in while waiting"). A tram at a stop past the receiver holds the
+  switch while it stands. Where the receiver lands, on graph dc3f5662's 715 facing switches (#1254's comment): at
+  8/15/20/25/30 m a stop point lies between receiver and tip at 45/69/75/84/86 switches, another facing switch at
+  17/39/48/58/63 and a join at 15/47/59/80/101; at 20 m a tram waiting at the receiver stands 10-20 m short of its stop
+  point at 52 of the 75, its front along the platform at 73. Practice puts the receiver 25-35 m before
+  (data/truth.json `radio-switch-distances`). The site's register lists no contact in the wire at 297 of its 307
+  radio switches (207 never, 91 removed); the game's contacts (city_placement CONTACT_BACK 22 m, out of the stops'
+  and signals' standing zones) are the menu's other mode, which keeps its own way of setting a switch; the city's
+  trams use the receiver in both. On the radio the player's switch key picks the way out of the corner ahead (the
+  route's by default) until its receiver sends it, the minimap drawing the way picked (src/rideGame.js _choose).
 - **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
   what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
   road edges. Measured on the city (main `27342369`, data 2026-12-09a; 54,379 edges, 307,261 stations, 3,044 km):
@@ -3854,6 +3870,10 @@ Review these when realism matters; most move into the build in M2.
     is one whose access lies at 0 cm. A sidewalk on a street's line (`on` 1, 3) with no survey sides was walked on the
     street's line while the layer wrote no `on` (248 km of the 6,319 km walked); the layer gives it `on` and a stand-in
     place since #1303 (see *A street's sidewalk the survey gives no place*), which a walk reads where it has them.
+  - **The tiles they walk come at fixed steps** (`src/networkFeed.js`, #1304): the tiles within 700 m of the tram,
+    settled at the run's start and between a drive's chunks, also for the lanes' heights. Taken as the scenery's files
+    arrived, one seed's run differed from the next: line 22 seed 1 in autumn on the second pack was late 779 s, then
+    286 s, its walkers parting at 161-171 s. `tools/test_repeat.py` drives a seed twice and compares every 5 s.
 - **Signals**: from OSM `traffic_signals` clusters near the route; never past the crossing they were
   made for (except along platforms, where the platform-head rules decide); two at one stop line are one.
   GO held for a tram in its dilemma zone (15 + v²/1.6 m). Distant signals where R < 110 m within 140 m.
