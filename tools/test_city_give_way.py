@@ -59,6 +59,16 @@ CASES = """async () => {
     // (b ours, #1285 point 8: `room` its sigRoom, where it stands first)
     oursNear: give(a, us({ D: 30, v: 3 })), oursCreepingFar: give(a, us({ D: 80, v: 3 })), oursFastFar: give(a, us({ D: 80, v: 10 })),
     oursStopsFirst: give(a, us({ D: 30, v: 3, room: 20 })), oursStanding: give(a, us({ D: 30, v: 0 })),
+    // (one look after another, as the step's: b, due after a, waits; its lateness grows past a's while it does, and a
+    // still does not wait for it moving off; once their ways part and meet again, the order is the one then, #1285)
+    ...(() => {
+      T._order = new Map();
+      const look = (aa, bb) => { T._orderSeen = new Set(); const r = give(aa, bb); for (const k of T._order.keys()) if (!T._orderSeen.has(k)) T._order.delete(k); T._orderSeen = null; return r; };
+      const a50 = { ...a, late: 50 }, before = look(a50, b({ D: 30, v: 5, late: 0 })), kept = look(a50, b({ D: 30, v: 5, late: 60 }));
+      look({ ...a50, way: [] }, b({ D: 30, v: 5, late: 60 })); // (their ways part)
+      const anew = look(a50, b({ D: 30, v: 5, late: 60 }));
+      return { orderBefore: before, orderKept: kept, orderAnew: anew };
+    })(),
   };
 }"""
 
@@ -109,6 +119,8 @@ def main_test(base):
         check(yes("headOn80") and not yes("headOn200"), "on a single track head on: one moving waited for 80 m off, as before (FAR), not 200 m")
         check(yes("oursNear") and not yes("oursCreepingFar") and yes("oursFastFar"), "ours moving: waited for 30 m from the crossing; at 3 m/s not 80 m"
               " off (main: up to FAR, 120 m), at 10 m/s there (it could not stop for the other at 0.65 m/s²) (#1285 point 8)")
+        check(not yes("orderBefore") and not yes("orderKept") and yes("orderAnew"),
+              "two of the timetable's: the order kept while their ways meet, the one waiting growing later than the other; taken anew once they part")
         check(not yes("oursStopsFirst") and not yes("oursStanding"), "ours stopping at its next stop 20 m short of the crossing, or standing: not waited for")
         check(yes("movingDue") and not yes("movingNotDue"), "a moving one in the same order as a standing one: due first waited for, after the line order's"
               " 12/5; due after it not, before it in the line order (#1274)")

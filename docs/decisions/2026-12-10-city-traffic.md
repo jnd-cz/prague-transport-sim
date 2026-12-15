@@ -97,7 +97,7 @@ Anděl. The walkers' reach grows from 260 m to the cars' 420 m, so their cap cov
 
 | level of "Traffic" in the menu | cars a lane-km, cap | walkers a km of footway, cap | at the median stop | ms a step at the caps |
 |---|---|---|---|---|
-| Low | 2, 30 | 4, 90 | 25 cars, 90 walkers | 0.50 (at 250 walkers) |
+| Low | 2, 30 | 10, 250 | 25 cars, 225 walkers | 0.50 |
 | Medium (default) | 5, 100 | 20, 500 | 64 cars, 450 walkers | 1.53 |
 | High | 10, 200 | 30, 800 | 127 cars, 675 walkers | 3.59 |
 
@@ -105,12 +105,7 @@ Anděl. The walkers' reach grows from 260 m to the cars' 420 m, so their cap cov
 - The step's cost is the bench's, run at each level's caps (`--cars 30,100,200 --walkers 250,500,800`); High's is
   11 % of a step. What the levels cost to draw is not measured here: it is why there is a setting (#705; far figures
   instanced, #251), and the frame-time run of §8's step 7 sets the default.
-- The setting changes how many are put in, never a rule. The seeded checks run at Low, comparable to the line game
-  (maintainer, 2026-12-15, #1304); High was their level until then, and its jams stay on #733 until #1338's tools show
-  their rules. Low's walkers were 10 a km up to 250 until then: on line 9 (seeds 1-5, the second pack's data) 216 stood
-  round the tram against the line game's 90, walkerHit 90 a run against main's 43, and seed 2 stuck behind walkers
-  crossing at Mezi Hřbitovy. At 4 a km up to 90: 81 round the tram, walkerHit 32, chains headed by a walker 3 against
-  main's 9, none stuck.
+- The setting changes how many are put in, never a rule. The seeded checks run at High.
 - A stop's crowd does not follow it: passengers come from the timetable and the run (§6).
 - Later the densities may follow the place and the hour, with the setting a factor over them; not in alpha-7.
 

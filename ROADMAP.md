@@ -46,6 +46,26 @@ The order of work since batch N (maintainer, 2026-12-08; [#1147](https://github.
    last the road, lane and footway network ([#1140](https://github.com/jnd-cz/prague-transport-sim/issues/1140), [its design](docs/decisions/2026-12-10-city-traffic.md)): the carriageway's division for the city ([#556](https://github.com/jnd-cz/prague-transport-sim/issues/556)), the city's lanes ([#1188](https://github.com/jnd-cz/prague-transport-sim/issues/1188)), the tiles' network layer ([#1189](https://github.com/jnd-cz/prague-transport-sim/issues/1189)), then the traffic and the walkers on them ([#1190](https://github.com/jnd-cz/prague-transport-sim/issues/1190)-[#1193](https://github.com/jnd-cz/prague-transport-sim/issues/1193)) and the line's network retired ([#1194](https://github.com/jnd-cz/prague-transport-sim/issues/1194)).
 3. **The game's rules on a route over the graph**, last or beside 1 and 2 when a lane is free (they need no build step): the free ride in the menu with a start and an end stop ([#1146](https://github.com/jnd-cz/prague-transport-sim/issues/1146)); stops, the trip's times, signals, scoring and the autopilot on a graph route ([#32](https://github.com/jnd-cz/prague-transport-sim/issues/32), [#34](https://github.com/jnd-cz/prague-transport-sim/issues/34), [#722](https://github.com/jnd-cz/prague-transport-sim/issues/722)); the autopilot driving the free ride to its end stop, the line game's autopilot moved from the line files to the city's (#1146's step 4, maintainer 2026-12-08); cars, buses and walkers on the city's graphs, then passengers.
 
+**City mode parity: what the line game does that the city's page does not yet.** The line game retires once the city's page does everything it does; the gaps were read on 2026-12-14, the user's check (the pack 1188-alpha7-pack, acc3ef46). The checks come first, since the line game cannot go before its checks run on the city's page:
+
+- **The checks:** `tools/headless.py` driving the city's page, with replay, the street bot and the city's reference test ([#1308](https://github.com/jnd-cz/prague-transport-sim/issues/1308)).
+- **The rules on a run:**
+  - a collision's outcome, the sand, the desk at the platform, the messages, the autopilot's indicators ([#1309](https://github.com/jnd-cz/prague-transport-sim/issues/1309));
+  - the weather's grip and the climate ([#1310](https://github.com/jnd-cz/prague-transport-sim/issues/1310));
+  - obstacles, after the cars and walkers ([#1311](https://github.com/jnd-cz/prague-transport-sim/issues/1311));
+  - the speed switches ([#380](https://github.com/jnd-cz/prague-transport-sim/issues/380));
+  - the switches' locking ([#1252](https://github.com/jnd-cz/prague-transport-sim/issues/1252), [#1254](https://github.com/jnd-cz/prague-transport-sim/issues/1254));
+  - a run's end ([#1261](https://github.com/jnd-cz/prague-transport-sim/issues/1261)).
+- **Traffic and passengers:** cars and walkers ([#1190](https://github.com/jnd-cz/prague-transport-sim/issues/1190)-[#1193](https://github.com/jnd-cz/prague-transport-sim/issues/1193)); passengers ([#1203](https://github.com/jnd-cz/prague-transport-sim/issues/1203)).
+- **Drawn:**
+  - the weather and the menu's options ([#1312](https://github.com/jnd-cz/prague-transport-sim/issues/1312));
+  - the timetable's trams posed, the driver with the switch iron, the render scale, a lost context ([#1313](https://github.com/jnd-cz/prague-transport-sim/issues/1313));
+  - the track signs, distant signals, contact signs and the speed switches' elements ([#1314](https://github.com/jnd-cz/prague-transport-sim/issues/1314));
+  - our collector at the wire's height ([#71](https://github.com/jnd-cz/prague-transport-sim/issues/71));
+  - the stop signs round the player ([#1058](https://github.com/jnd-cz/prague-transport-sim/issues/1058));
+  - the loading screen at every wait ([#1315](https://github.com/jnd-cz/prague-transport-sim/issues/1315)).
+- **Supply:** the line voltage from the wire layer ([#1060](https://github.com/jnd-cz/prague-transport-sim/issues/1060)).
+
 **Where the data lives** (maintainer, 2026-12-08):
 
 - **A tile has two files** ([#1149](https://github.com/jnd-cz/prague-transport-sim/issues/1149)): the ground, the base everything stands on, refined by its batches; and the tile's objects and markers. A new layer joins the objects file.
