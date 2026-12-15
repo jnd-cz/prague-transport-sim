@@ -3600,6 +3600,21 @@ Review these when realism matters; most move into the build in M2.
     three lanes towards the junction where OSM counts one. Built in a box there (2026-12-14) the three lie on the
     photo's three; the lane from the junction lies 3.5 m too far towards the kerb, in the bus bay's strip: the
     division knows no bus bay (OSM tags `bus_bay` on 21 ways of the city; this one has none).
+  - *A bus bay is a strip at its kerb* (`carriageway.with_bays`, `bus_stops`, `stops_on_edges`, #1298; measured
+    2026-12-14 on the pack's data acc3ef46). Neither the survey nor TSK draws a bay (Ohrada's is plain road in both)
+    and OSM tags `bus_bay` on 21 ways, so the source is the timetable: the posts of the stops buses and trolleybuses
+    call at (16,060 in raw/PID_GTFS.zip), each on its nearest road edge at the kerb it stands by. A post alone does
+    not say bay: of 12 sampled stops with room beside lanes of 3.25 m, read on the orthophoto, the 7 where the
+    division had a shoulder were bays or kerbside stop areas and the 5 with a lane at the kerb were stops in the
+    lane. So a bay is laid only where the carriageway leaves BAY_ROOM 2.5 m beside its lanes at their widest (the
+    class's cap), BAY 3 m wide, the lanes keeping BAY_LANE 3.25 m, at the stations 30 m before the post and 10 m
+    past it the way its buses run. Over the city: 2,001 stations at a bus stop's kerb, 581 with a bay (5.8 km, 218
+    bays on 211 edges; shoulders 412.4 → 406.3 km); a seeded sample of 12 bays on the orthophoto: 7 on a marked bay
+    or stop area, 5 not told (shadow, a roof, no paint), none in a driven lane. At Ohrada's western arm the lane
+    from the junction lies 8.0 to 3.6 m left of the road's line (8 to 3.5 m on the photo; 11.4 to 8.3 m before).
+    The lanes on that division against the pack's: kinks 3,205 → 3,195, sharp turns the same, lanes off the road
+    104,321 → 104,323, opposite left turns in each other's way 334 → 332. A bay is a `parking` strip whose source is
+    `bus stop`: nobody drives on it, and nothing stops a bus there yet.
   - *Doubled lanes are counted where a car drives* (`city_lanes.realistic`, #1188; 2026-12-14). Of the 2,757
     stations counted as doubled (another edge's lane the same way within 2.2 m) 1,841 lay outside their lane's span
     (in a junction's mouth: no lane), 334 on two levels (a bridge over a street), 456 were two edges meeting at a
