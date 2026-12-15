@@ -106,7 +106,8 @@ things are done, and why a rule exists, is in the files it points to:
   that needs a page starts its own server on a free port.
 - **Tests:** Python CI, `python -I tools/test_all.py --smoke` for game changes, and the change's tier checks.
   Shared startup and data-format changes run the full matrix (`--browser`), as does the nightly run on pinned
-  data. A changed tool runs its `tools/test_<tool>.py`; a new tool gets one; a test that drives a page has a time limit.
+  data. A changed tool runs its `tools/test_<tool>.py`; a new tool gets one; a test that drives a page has a time limit
+  and runs alone: `test_all.py` gives each run with a page test an exclusive turn, `-k` too (#1336).
 - **Which checks a change needs:** `python -I tools/tiers.py` picks them from the diff (the table is in it); a
   change of two kinds runs both; `/regress` runs them. A world checkpoint (W1, W2 …) runs every check on every line.
 - **Heavy jobs take turns** (#516; DEVELOPING.md, Heavy jobs, lists the tools that take
