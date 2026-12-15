@@ -1552,8 +1552,14 @@ export class Game {
         sw.shown = { dir: sw.pos === 'straight' ? 'straight' : sw.divSide, off: sw.locked && blinkOff };
       }
       if (sw.speedSwitch) this._speedSwitchStep(sw, prevS, blinkOff);
-      if (sw.passed) continue;
-      if (!sw.passedContact && prevS - PANTO_FROM_FRONT < sw.contact && tram.panto >= sw.contact) {
+      // (on the graph the tram took the leg the switch lies in, or stood at its tip where that is not the route's: #32. A
+      // switch already passed still takes the reset when the place stands at its tip: the record's s lies a few cm before
+      // the graph's node, and at a creep the front passed it a step before the place reached the node, marked it passed
+      // with nothing wrong, and the tram stood blocked at the tip for good, the autopilot asking 3-4 m/s: line 22 s 16337,
+      // node 1375, seed 6 in autumn on the second pack, #733)
+      const blocked = tram.place && tram.place.blocked !== null && sw.pieces?.includes(tram.place.blocked);
+      if (sw.passed && !blocked) continue;
+      if (!sw.passed && !sw.passedContact && prevS - PANTO_FROM_FRONT < sw.contact && tram.panto >= sw.contact) {
         sw.passedContact = true;
         // (one registered at its receiver is locked by radio: the contact throws it no more)
         if (!sw.auto && !sw.reg) {
@@ -1562,8 +1568,6 @@ export class Game {
           this.audio.emit('switch.contact');
         }
       }
-      // (on the graph the tram took the leg the switch lies in, or stood at its tip where that is not the route's: #32)
-      const blocked = tram.place && tram.place.blocked !== null && sw.pieces?.includes(tram.place.blocked);
       if ((prevS < sw.s && tram.s >= sw.s) || blocked) {
         sw.passed = true;
         if (tram.place && sw.pieces ? blocked : sw.pos !== sw.required) {
