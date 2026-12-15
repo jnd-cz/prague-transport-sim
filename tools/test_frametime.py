@@ -14,7 +14,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from frametime import ROOT, fill, measure  # noqa: E402
+from frametime import ROOT, fill, measure, table  # noqa: E402
 
 
 def main():
@@ -35,6 +35,8 @@ def main():
     faulthandler.cancel_dump_traceback_later()
     fails = []
     hy, simple = rows
+    if f"{hy['frameP95']} / {hy['frameP99']} |" not in table(rows):
+        fails.append("the table left out p99")
     for row in [hy, simple, zoomed, switched]:
         if not row["frameMedian"] <= row["frameP95"] <= row["frameP99"]:
             fails.append(f"frame time percentiles out of order for {row['model']}")
