@@ -3854,6 +3854,10 @@ Review these when realism matters; most move into the build in M2.
     is one whose access lies at 0 cm. A sidewalk on a street's line (`on` 1, 3) with no survey sides was walked on the
     street's line while the layer wrote no `on` (248 km of the 6,319 km walked); the layer gives it `on` and a stand-in
     place since #1303 (see *A street's sidewalk the survey gives no place*), which a walk reads where it has them.
+  - **The tiles they walk come at fixed steps** (`src/networkFeed.js`, #1304): the tiles within 700 m of the tram,
+    settled at the run's start and between a drive's chunks, also for the lanes' heights. Taken as the scenery's files
+    arrived, one seed's run differed from the next: line 22 seed 1 in autumn on the second pack was late 779 s, then
+    286 s, its walkers parting at 161-171 s. `tools/test_repeat.py` drives a seed twice and compares every 5 s.
 - **Signals**: from OSM `traffic_signals` clusters near the route; never past the crossing they were
   made for (except along platforms, where the platform-head rules decide); two at one stop line are one.
   GO held for a tram in its dilemma zone (15 + v²/1.6 m). Distant signals where R < 110 m within 140 m.

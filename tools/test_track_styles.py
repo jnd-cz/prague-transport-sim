@@ -40,6 +40,16 @@ class Styles(unittest.TestCase):
         self.assertEqual(T.sections(DATA, {"trackStyles": [mark]}, None, track="back"), [])
         self.assertEqual(len(T.sections({**DATA, "line": "y"}, {"trackStyles": [mark]}, None, track="back")), 2)
 
+    def test_a_platform_whose_ring_crosses_itself_is_a_hole_over_its_whole_length(self):
+        # (OSM's ring passing one point twice: buffer(0) makes it a MultiPolygon, which has no exterior; the pack of
+        # 2026-12-14 stopped on it once #1301 put such a platform beside a track)
+        ring = [[90.0, 3.0], [100.0, 4.5], [110.0, 3.0], [110.0, 6.0], [100.0, 4.5], [90.0, 6.0]]
+        bow = {**DATA, "stops": [], "platforms": [{"p": ring}]}
+        got = [h for h in T.holes(bow) if h["kind"] == "platform"]
+        self.assertEqual(len(got), 1)
+        self.assertAlmostEqual(got[0]["s0"], 90.0 - T.HOLE["platform"])
+        self.assertAlmostEqual(got[0]["s1"], 110.0 + T.HOLE["platform"])
+
     def test_green_under_the_axis_for_20_m_is_grass_track(self):
         sv = T.Survey({"areas": [rect(100, 160, -5, 5, "green"), rect(200, 212, -5, 5, "green"), rect(0, 600, -20, 20, "road", 1)]})
         secs = T.sections(DATA, {"trackStyles": []}, sv)
