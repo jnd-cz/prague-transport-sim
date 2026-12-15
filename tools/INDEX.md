@@ -200,7 +200,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `ties.py` (-P -E): Ties broken by place (#812). An STRtree's hits come in the order of its traversal, not of its geometries, and
 - `tile_bridges.py` (-P -E): A bridge model cut for the city's tiles, in the build (#1059, #13, #71): the trams' space taken out… · DEVELOPING.md › Review mode
 - `tile_decks.py` (-P -E): The survey's decks per tile (#1059, #720): every area of level 1 or more of data/city.dtm.json (a bridge's · DATA.md › Publishing
-- `tile_features.py` (-P -E): The city's placed objects cut to its 500 m tiles, each with the height of the ground it stands on (#715 s… · DATA.md › Publishing
+- `tile_features.py` (-P -E): The city's placed objects cut to its 500 m tiles, each with the height of the ground it stands on… · DEVELOPING.md › Review mode
 - `tile_file.py` (-I): A tile's files and the tiles' index (#715 stage D, #31, #1149): what the page fetches as its window reaches a ti… · DATA.md › Publishing
 - `tile_keys.py` (-P -E): A key per tile of the city's ground (#715 C5): what a tile's build read, kept beside the tile, so… · DEVELOPING.md › The city's steps
 - `tile_network.py` (-P -E): The tiles' `network` layer (#1189, step 3 of #1140; docs/decisions/2026-12-10-city-traffic.md §3, §4, §6):… · DATA.md › Publishing
