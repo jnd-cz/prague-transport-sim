@@ -112,6 +112,23 @@ class Rules(unittest.TestCase):
         self.assertEqual(tr1, [[-4.0, f1[1], 30]])
         self.assertEqual(len(tr2), 1)
 
+    def test_a_speed_switch_lists_each_legs_stretch_with_its_speed(self):
+        # (#380) the same fork; its record in the placement as a speed switch, twice (a record each way it is walked)
+        G = graph([[(-30, 0), (0, 0)], [(0, 0), (40, 0)], [(0, 0)] + [(t, 0.012 * t * t) for t in range(2, 41, 2)]],
+                  passes=[[0, 1, 1, 0], [0, 1, 2, 0]])
+        faced = {}
+        fine, _ = EL.trackwork(G, FACTS, faced)
+        sp = {"number": "R99", "straight": 50, "diverging": 35}
+        place = {"switches": [{"trunk": 1, "speed": sp}, {"trunk": 1, "speed": sp}, {"trunk": 1}]}
+        fast = EL.speed_switches(G, place, faced, FACTS)
+        self.assertEqual([(x["number"], x["leg"], x["v"]) for x in fast], [("R99", 2, 50), ("R99", 4, 35)])
+        # (each the leg's own stretch in `fine`, kept there at the facing speed for a page that does not read the list)
+        for x in fast:
+            self.assertIn([x["from"], x["to"], 15], fine[x["edge"]][x["dir"]])
+        # a leg at the facing switch's speed or under is not listed
+        place["switches"][0]["speed"] = {**sp, "diverging": 15}
+        self.assertEqual([x["leg"] for x in EL.speed_switches(G, place, faced, FACTS)], [2])
+
 
 class Signs(unittest.TestCase):
     """The boards' rule (src/speedSigns.js planSigns until #1056: its cases from tools/test_speed_signs.py)."""

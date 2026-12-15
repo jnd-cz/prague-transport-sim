@@ -270,6 +270,64 @@ class Along(unittest.TestCase):
         self.assertEqual(C.more_lanes([0, 0], {1: 3}), [0, 0])      # (no count: the rules' own, both ways)
         self.assertEqual(C.more_lanes([2, 2], None), [2, 2])
 
+    def test_a_bus_stop_s_kerb_has_a_bay_where_the_carriageway_has_room(self):
+        none = ((0.0, None), (0.0, None))
+        bay = (3.0, C.BAY_SRC + 10)
+        # 19.3 m, one lane back and three ahead (Ohrada's western arm), a stop at each kerb: 3.3 m are left beside
+        # four lanes of 4 m, so each kerb has its bay and the lanes 3.3 m each
+        got = C.with_bays(none, {0, 1}, -11.4, 7.9, [], 0, [3, 1], 4.0)
+        self.assertEqual(got, (bay, bay))
+        res = C.divide(-11.4, 7.9, [], 0, [3, 1], 4.0, park=got)
+        self.assertEqual([(s[3], s[4]) for s in of(res, "parking")], [(-11.4, -8.4), (4.9, 7.9)])
+        self.assertEqual(len(of(res, "drive", 1)), 3)
+        self.assertTrue(all(abs((s[4] - s[3]) - 13.3 / 4) < 0.01 for s in of(res, "drive")))
+        self.assertEqual(C.SOURCES[C.src_of(got[0][1])], "bus stop")
+        # a stop at one kerb only: the other keeps what it has
+        self.assertEqual(C.with_bays(none, {1}, -11.4, 7.9, [], 0, [3, 1], 4.0), ((0.0, None), bay))
+        # two lanes on 9.5 m: 1.5 m are left beside them at their widest, the bus stops in its lane; nor on 6 m one way
+        self.assertEqual(C.with_bays(none, {1}, -4.75, 4.75, [], 0, [1, 1], 4.0), none)
+        self.assertEqual(C.with_bays(none, {0}, -3.0, 3.0, [], 1, [1, 0], 4.5), none)
+        # two lanes on 11 m: a bay of 3 m; with a stop at each kerb the second has 1.5 m left beside lanes of
+        # 3.25 m: no bay of that
+        self.assertEqual(C.with_bays(none, {1}, -5.5, 5.5, [], 0, [0, 0], 4.0), ((0.0, None), bay))
+        self.assertEqual(C.with_bays(none, {0, 1}, -5.5, 5.5, [], 0, [1, 1], 4.0), (bay, (0.0, None)))
+        # a kerb another source gives a strip keeps it, and its width counts against the other kerb's bay
+        tsk = (2.0, 1 + 10)
+        self.assertEqual(C.with_bays((tsk, (0.0, None)), {0, 1}, -6.5, 6.5, [], 0, [1, 1], 4.0), (tsk, bay))
+        self.assertEqual(C.with_bays((tsk, (0.0, None)), {1}, -6.0, 6.0, [], 0, [1, 1], 4.0), (tsk, (0.0, None)))
+        # the tram's space is not the lanes' room
+        self.assertEqual(C.with_bays(none, {1}, -6.5, 6.5, [0.0], 0, [1, 1], 4.0), none)   # (13 m less 3.5 m)
+        self.assertEqual(C.with_bays(none, {1}, -6.5, 6.5, [], 0, [1, 1], 4.0), ((0.0, None), bay))
+
+    def test_a_stop_s_post_on_its_road_edge_and_its_bay_s_reach(self):
+        # a street east along y = 0 (edge 5, both ways) and one north along x = 200 (edge 6, one way north)
+        P = {5: np.array([[0.0, 0.0], [100.0, 0.0]]), 6: np.array([[200.0, 0.0], [200.0, 100.0]])}
+        posts = np.array([[60.0, -7.0], [40.0, 6.0], [207.0, 50.0], [194.0, 50.0], [60.0, 300.0]])
+        got = C.stops_on_edges(posts, P, {5: 0, 6: 1})
+        # (right of a to b, the buses run east: 30 m before the post, 10 m past it; at the left kerb they run west)
+        self.assertEqual(sorted(got[5]), [(40.0, 0, -6.0, 30.0, 70.0), (60.0, 1, 7.0, 30.0, 70.0)])
+        # (a one-way street: both kerbs its way; the post far from any road is no edge's)
+        self.assertEqual(sorted(got[6]), [(50.0, 0, -6.0, 20.0, 60.0), (50.0, 1, 7.0, 20.0, 60.0)])
+        self.assertEqual(sum(len(v) for v in got.values()), 4)
+        self.assertEqual(dict(C.stops_on_edges(None, P, {5: 0, 6: 1})), {})
+
+    def test_the_timetable_s_bus_stops(self):
+        import zipfile
+
+        class Frame:
+            def xy(self, lat, lon):
+                return [v * 10 for v in lon], [v * 10 for v in lat]
+        with tempfile.TemporaryDirectory() as d:
+            z = os.path.join(d, "gtfs.zip")
+            with zipfile.ZipFile(z, "w") as f:
+                f.writestr("routes.txt", "route_id,route_type\nT,0\nB,3\nO,11\n")
+                f.writestr("trips.txt", "trip_id,route_id\nt1,T\nb1,B\no1,O\n")
+                f.writestr("stop_times.txt", "trip_id,stop_id\nt1,S1\nb1,S2\nb1,S3\no1,S3\no1,S4\n")
+                f.writestr("stops.txt", "stop_id,stop_lat,stop_lon\nS1,1,2\nS2,3,4\nS3,5,6\nS4,7,8\nS5,9,9\n")
+            got = C.bus_stops(Frame(), z)
+            self.assertEqual(got.tolist(), [[40.0, 30.0], [60.0, 50.0], [80.0, 70.0]])   # (the tram's stop and the unused one: no)
+            self.assertIsNone(C.bus_stops(Frame(), os.path.join(d, "none.zip")))
+
     def test_a_way_s_lanes_by_the_maintainer_s_word_over_osm_s_tags(self):
         import osm_local
         ways = [{"id": 1, "tags": {"highway": "secondary", "turn:lanes:forward": "left|through"}},
@@ -370,7 +428,8 @@ class Record(unittest.TestCase):
     def test_the_city_s_file_is_not_built_without_tsk_s_layers_or_the_paint(self):
         with tempfile.TemporaryDirectory() as root:
             miss = C.sources_missing(root)
-            self.assertEqual(len(miss), len(C.TSK_PARKING) + 2)
+            self.assertEqual(len(miss), len(C.TSK_PARKING) + 3)
+            self.assertIn("raw/PID_GTFS.zip", miss)
             self.assertIn("raw/lane-marks/marks.json.gz", miss)
             for p in miss:
                 os.makedirs(os.path.dirname(os.path.join(root, p)), exist_ok=True)

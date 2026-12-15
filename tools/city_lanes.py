@@ -1003,7 +1003,7 @@ def tram_way(ways, te, cos, sense):
     return not w or not sense or (1 if cos * sense > 0 else -1) in w
 
 
-def onto_rails(L, P, frames, track, station=10.0, ways=None, levels=None, counts=None):
+def onto_rails(L, P, frames, track, station=10.0, ways=None, levels=None, counts=None, beds=None):
     """A driving or bus lane on the rails lies on the track's own line (the maintainer, 2026-12-13, Zborovská: the
     track graph's line is precise and smooth, the division's stations 10 m apart and read from the kerbs): each station
     of it whose strip holds the axis of a track running its way (within 30 degrees) takes the nearest such track's
@@ -1017,7 +1017,10 @@ def onto_rails(L, P, frames, track, station=10.0, ways=None, levels=None, counts
     Where a lane's strip holds only a track running against it, station after station, and it does not cross that
     track (its stations before and after lie on one side, or it ends there), it takes the line of the track within
     PAIR beside that one whose trams run its way: the division had put it on the wrong track of the street's two (a
-    bus lane 300 m along a tram body, a street's second lane in its middle). A carriageway a track swings across
+    bus lane 300 m along a tram body, a street's second lane in its middle). Not a track on a bed of its own (`beds`:
+    the survey's tram areas, a callable telling whether a point lies on one): the lane stays where the division put it
+    (lane 24394 went 3-4 m across onto the separate bed of the track beside, line 23's lint at -2335, 508, #1188). A
+    carriageway a track swings across
     keeps its line: a car gives way there (`rails`). So does a lane any track crosses, whichever way its trams run:
     a run of stations up to CROSS_LEN long with the lane CROSSED or more off the track on its two sides CROSS_REACH
     before and after, and CROSS_FAR, is not drawn onto it (a siding curving out across a carriageway drew a lane's
@@ -1025,7 +1028,7 @@ def onto_rails(L, P, frames, track, station=10.0, ways=None, levels=None, counts
     takes these rules' counts.
     In place (a lane of one figure becomes one a station where it moves); returns the stations moved."""
     tl, tree = track
-    moved, paired, kept = 0, [0], [0]
+    moved, paired, kept, bedded = 0, [0], [0], [0]
     for ln in range(len(L["edge"])):
         if KINDS[L["kind"][ln]] not in ("drive", "bus"):
             continue
@@ -1085,6 +1088,9 @@ def onto_rails(L, P, frames, track, station=10.0, ways=None, levels=None, counts
                 j, k = wrong[r], ok[r]
                 to = beside(tl, tree, ways, te, q[j], u[j] * (1.0 if cos[j] * sense > 0 else -1.0),
                             levels and (levels[1], levels[0][e]))
+                if to is not None and beds is not None and beds(to):
+                    bedded[0] += 1
+                    continue
                 if to is not None:
                     new[k] = int(round(((to[0] - x[k]) * nx[k] + (to[1] - y[k]) * ny[k]) * 100))
                     moved += 1
@@ -1094,7 +1100,21 @@ def onto_rails(L, P, frames, track, station=10.0, ways=None, levels=None, counts
     if counts is not None:
         counts["lane stations along a track against them, put on the track beside running their way"] = paired[0]
         counts["lane stations a track crosses, left on their line"] = kept[0]
+        counts["lane stations against a track whose track beside lies on a bed of its own, left on their line"] = bedded[0]
     return moved
+
+
+def tram_beds():
+    """Whether a point lies on a tram bed of its own: the survey's level-0 areas of class `tram` (data/city.dtm.json;
+    a track in the carriageway lies in the road's area); None without the file."""
+    if not os.path.exists(os.path.join(ROOT, "data", "city.dtm.json")):
+        return None
+    import carriageway
+    polys, _ = carriageway.survey_areas({"tram"})
+    if not polys:
+        return None
+    tree = shapely.STRtree(polys)
+    return lambda p: len(tree.query(shapely.Point(p[0], p[1]), predicate="intersects")) > 0
 
 
 def station_runs(of, li):
@@ -1901,7 +1921,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     ways = track_ways(routes) if routes else None
     levels = (E["level"], structures) if structures and E.get("level") else None
     rail_counts = {}
-    on_track = onto_rails(L, P, frames, track, C["station"], ways, levels, rail_counts)
+    on_track = onto_rails(L, P, frames, track, C["station"], ways, levels, rail_counts, tram_beds())
     kinds = Counter(KINDS[k] for k in L["kind"])
     km = Counter()
     per = Counter()
