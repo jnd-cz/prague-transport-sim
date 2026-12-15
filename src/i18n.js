@@ -254,6 +254,7 @@ const DICT = {
     'chip.uphill': 'Uphill {g} ‰', 'chip.downhill': 'Downhill {g} ‰',
     // game messages
     'msg.shiftStart': 'Shift started at {stop}. Doors are open — depart at {time}.',
+    'msg.shiftStartDepot': 'Shift started in the depot {depot}. Pull out to {stop} — depart at {time}.',
     'msg.closeDoors': 'Close the doors before driving (D)',
     'msg.parked': 'Parking brake on: release it with R (gamepad: Y)',
     'msg.ircNone': 'IRC: no radio switch in range', 'msg.ircLocked': 'IRC: switch is locked', 'msg.ircNoBranch': 'IRC: the switch has no {dir} branch',
@@ -554,6 +555,7 @@ const DICT = {
     'chip.allAboard': 'Nastoupeno — zavřete dveře (D)', 'chip.atPlatform': 'U nástupiště — otevřete dveře (D)',
     'chip.uphill': 'Stoupání {g} ‰', 'chip.downhill': 'Klesání {g} ‰',
     'msg.shiftStart': 'Směna začíná na zastávce {stop}. Dveře jsou otevřené — odjezd v {time}.',
+    'msg.shiftStartDepot': 'Směna začíná ve vozovně {depot}. Vyjeďte na zastávku {stop} — odjezd v {time}.',
     'msg.closeDoors': 'Před jízdou zavřete dveře (D)',
     'msg.parked': 'Zabrzděno zajišťovací brzdou: odbrzděte klávesou R (ovladač: Y)',
     'msg.ircNone': 'IRC: v dosahu není rádiová výhybka', 'msg.ircLocked': 'IRC: výhybka je uzamčena', 'msg.ircNoBranch': 'IRC: výhybka nemá směr {dir}',
