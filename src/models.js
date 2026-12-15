@@ -734,9 +734,13 @@ export function makePedLights(heads) {
   const box = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 0.62, 0.2).translate(0, 2.3, 0.02), lambert(0x161616), n);
   const lamp = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.2, 0.2), new THREE.MeshBasicMaterial({ color: 0xffffff }), n * 2);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  heads.forEach((h, i) => {
+  // (a head whose height is not known yet, h null, stands hidden until place(i, h): the city's walkers' heads, placed as
+  // their tiles come, src/traffic.js _cityWalkLights, #1192)
+  const place = (i, hh) => {
+    const h = heads[i];
     q.setFromAxisAngle(up, h.face);
-    p.set(h.x, h.h, h.z);
+    p.set(h.x, hh ?? 0, h.z);
+    s.setScalar(hh === null || hh === undefined ? 0 : 1);
     m.compose(p, q, s);
     pole.setMatrixAt(i, m); box.setMatrixAt(i, m);
     for (let k = 0; k < 2; k++) {
@@ -744,7 +748,10 @@ export function makePedLights(heads) {
       m.compose(p.clone().add(off), q, s);
       lamp.setMatrixAt(i * 2 + k, m);
     }
-  });
+    for (const x of [pole, box, lamp]) x.instanceMatrix.needsUpdate = true;
+  };
+  heads.forEach((h, i) => place(i, h.h));
+  s.setScalar(1);
   group.add(pole, box, lamp);
   const LIT = [new THREE.Color(0xff2a1a), new THREE.Color(0x2bff6a)];
   const OFF = [new THREE.Color(0x2a0806), new THREE.Color(0x05220e)];
@@ -757,7 +764,7 @@ export function makePedLights(heads) {
     lamp.instanceColor.needsUpdate = true;
   };
   heads.forEach((_, i) => set(i, 'red'));
-  return { group, set, count: heads.length };
+  return { group, set, place, count: heads.length };
 }
 
 // Instanced people (one simple figure per instance, per-instance shirt colour).

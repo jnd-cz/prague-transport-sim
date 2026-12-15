@@ -248,15 +248,15 @@ export class Game {
     });
   }
 
-  // the platforms of both directions (src/platformRules.js; drawn with the opposite stops' furniture by src/gameView.js)
+  // the platforms of both directions (src/platformRules.js: the build's records; the tiles draw them)
   _buildPlatforms() {
     this.stopTypeDiffs = [];
     this.platforms = platformsOf({ data: this.data, route: this.route, backRoute: this.backRoute });
   }
 
-  // one of our stops' kind: vienna, standIn, shelterOuter (src/platformRules.js)
+  // one of our stops' kind: vienna, its band and walk lanes (src/platformRules.js)
   _buildStop(stop) {
-    stopOf({ stop, data: this.data, platforms: this.platforms });
+    stopOf({ stop, data: this.data });
   }
 
   _initSignals() {

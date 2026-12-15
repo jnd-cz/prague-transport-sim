@@ -10536,7 +10536,257 @@
  },
  "cityPlatforms": {
   "note": "Platforms OSM lacks, as the maintainer gave them in the review of the city's stops with no platform (tools/city_stops_review.py, #967); tools/city_platforms.py reads each as a platform of the world beside OSM's. By place: `ends` its two ends, or `front` (the point on the track the stretch counts back from) and `cars` T3s back along the track the way trams run (15.2 m a car, src/tram.js); x, y in the city frame (tools/geo.py). `type`: platform (raised), or street (boarding from the road, the sign on the sidewalk: stopTypes). `id`, `stop`, `code`: the timetable's stop it was asked for, a label (the platform is the world's); `feed`: that stop's timetable point then; `osm`: what OSM had there.",
-  "platforms": []
+  "platforms": [
+   {
+    "ends": [
+     [
+      -2374.04,
+      476.5
+     ],
+     [
+      -2392.98,
+      481.75
+     ]
+    ],
+    "type": "street",
+    "id": "U140Z3P",
+    "stop": "Hládkov",
+    "code": "C",
+    "feed": [
+     -2372.75,
+     476.18
+    ],
+    "osm": "no platform beside the stop's track",
+    "source": "maintainer, review reports/review/city-platforms.json, 2026-12-05 (#967): street-level, its sign on the sidewalk: place its two ends"
+   },
+   {
+    "front": [
+     -245.54,
+     -865.38
+    ],
+    "cars": 4,
+    "type": "street",
+    "id": "U997Z3P",
+    "stop": "Lazarská",
+    "code": "C",
+    "feed": [
+     -249.18,
+     -862.83
+    ],
+    "osm": "no platform beside the stop's track",
+    "source": "maintainer, review reports/review/city-platforms.json, 2026-12-05 (#967): street-level, 4 T3 cars back from the white mark"
+   },
+   {
+    "front": [
+     -219.8,
+     -794.54
+    ],
+    "cars": 4,
+    "type": "street",
+    "id": "U997Z4P",
+    "stop": "Lazarská",
+    "code": "D",
+    "feed": [
+     -217.05,
+     -795.29
+    ],
+    "osm": "no platform beside the stop's track",
+    "source": "maintainer, review reports/review/city-platforms.json, 2026-12-05 (#967): street-level, 4 T3 cars back from the white mark"
+   },
+   {
+    "ends": [
+     [
+      -1357.57,
+      -3977.69
+     ],
+     [
+      -1304.15,
+      -3984.57
+     ]
+    ],
+    "type": "platform",
+    "id": "U337Z13P",
+    "stop": "Lihovar",
+    "code": "C",
+    "feed": [
+     -1358.02,
+     -3976.94
+    ],
+    "osm": "no platform beside the stop's track",
+    "source": "maintainer, review reports/review/city-platforms.json, 2026-12-05 (#967): a platform OSM lacks: place its two ends"
+   },
+   {
+    "ends": [
+     [
+      -1304.91,
+      -3992.24
+     ],
+     [
+      -1359.25,
+      -3984.77
+     ]
+    ],
+    "type": "platform",
+    "id": "U337Z12P",
+    "stop": "Lihovar",
+    "code": "D",
+    "feed": [
+     -1314.66,
+     -3990.66
+    ],
+    "osm": "no platform beside the stop's track",
+    "source": "maintainer, review reports/review/city-platforms.json, 2026-12-05 (#967): a platform OSM lacks: place its two ends"
+   },
+   {
+    "ends": [
+     [
+      3051.32,
+      4230.39
+     ],
+     [
+      3043.3,
+      4263.95
+     ]
+    ],
+    "type": "street",
+    "id": "U333Z1P",
+    "stop": "Líbeznická",
+    "code": "A",
+    "feed": [
+     3050.6,
+     4230.18
+    ],
+    "osm": "no platform beside the stop's track",
+    "source": "maintainer, review reports/review/city-platforms.json, 2026-12-05 (#967): street-level, its sign on the sidewalk: place its two ends"
+   },
+   {
+    "ends": [
+     [
+      3051.67,
+      4265.91
+     ],
+     [
+      3059.26,
+      4231.8
+     ]
+    ],
+    "type": "street",
+    "id": "U333Z2P",
+    "stop": "Líbeznická",
+    "code": "B",
+    "feed": [
+     3053.47,
+     4265.37
+    ],
+    "osm": "no platform beside the stop's track",
+    "source": "maintainer, review reports/review/city-platforms.json, 2026-12-05 (#967): street-level, its sign on the sidewalk: place its two ends"
+   },
+   {
+    "ends": [
+     [
+      1071.9,
+      -2676.55
+     ],
+     [
+      1081.17,
+      -2611.38
+     ]
+    ],
+    "type": "street",
+    "id": "U482Z4P",
+    "stop": "Náměstí Bratří Synků",
+    "code": "D",
+    "feed": [
+     1072.92,
+     -2676.72
+    ],
+    "osm": "no platform beside the stop's track",
+    "source": "maintainer, review reports/review/city-platforms.json, 2026-12-05 (#967): street-level, its sign on the sidewalk: place its two ends"
+   },
+   {
+    "ends": [
+     [
+      2528.21,
+      -1667.7
+     ],
+     [
+      2573.08,
+      -1669.98
+     ]
+    ],
+    "type": "street",
+    "id": "U518Z1P",
+    "stop": "Orionka",
+    "code": "A",
+    "feed": [
+     2528.53,
+     -1667.05
+    ],
+    "osm": "no platform beside the stop's track",
+    "source": "maintainer, review reports/review/city-platforms.json, 2026-12-06 (#967): street-level, its sign on the sidewalk: place its two ends"
+   },
+   {
+    "ends": [
+     [
+      -1239.98,
+      -29.99
+     ],
+     [
+      -1240.22,
+      2.76
+     ]
+    ],
+    "type": "street",
+    "id": "U138Z1P",
+    "stop": "Pražské Jezulátko",
+    "code": "A",
+    "feed": [
+     -1241.65,
+     -21.18
+    ],
+    "osm": "no platform beside the stop's track",
+    "source": "maintainer, review reports/review/city-platforms.json, 2026-12-05 (#967): street-level, its sign on the sidewalk: place its two ends"
+   },
+   {
+    "ends": [
+     [
+      6140.45,
+      1871.98
+     ],
+     [
+      6174.25,
+      1884.35
+     ]
+    ],
+    "type": "street",
+    "id": "U474Z1P",
+    "stop": "Vysočanská",
+    "code": "A",
+    "feed": [
+     6130.93,
+     1868.9
+    ],
+    "osm": "no platform beside the stop's track",
+    "source": "maintainer, review reports/review/city-platforms.json, 2026-12-05 (#967): street-level, its sign on the sidewalk: place its two ends"
+   },
+   {
+    "front": [
+     7721.33,
+     -2483.4
+    ],
+    "cars": 2,
+    "type": "street",
+    "id": "U807Z7P",
+    "stop": "Ústřední dílny DP",
+    "code": "G",
+    "feed": [
+     7722.98,
+     -2484.9
+    ],
+    "osm": "no platform beside the stop's track",
+    "source": "maintainer, review reports/review/city-platforms.json, 2026-12-06 (#967): street-level, 2 T3 cars back from the white mark"
+   }
+  ]
  },
  "stopPlaces": {
   "note": "The timetable's tram stops as the maintainer knows them where the data cannot tell, by the timetable's stop ID (the service's key: docs/decisions/2026-12-01-world-and-service.md, decision 5). `misplaced`: the timetable's point is wrong and the stop stands at `at` (x, y in the city frame, tools/geo.py), where tools/city_platforms.py binds it; `not built`: no platform yet; `osm`: OSM's platform is misdrawn and corrected there; `new` (built, not in OSM yet), `street` (on the road, no platform) and `diversion` only say so on the stop's review card (tools/city_stops_review.py). `feed`: the timetable's point when the fact was recorded, so a timetable that moves the stop is told apart.",
@@ -10601,6 +10851,17 @@
     "source": "maintainer, #965 (2026-12-01), on the pictures of the places: Staroměstská A and B are the regular stops (lines 17 and 18); so G and H, of lines 17 and 93 here, are not (#967 takes them for a diversion's)"
    },
    {
+    "id": "U703Z8P",
+    "stop": "Staroměstská",
+    "code": "G",
+    "kind": "not built",
+    "feed": [
+     -487.41,
+     273.24
+    ],
+    "source": "maintainer, review reports/review/city-platforms.json, 2026-12-06 (#967): not built yet"
+   },
+   {
     "id": "U703Z7P",
     "stop": "Staroměstská",
     "code": "H",
@@ -10610,6 +10871,17 @@
      297.41
     ],
     "source": "maintainer, #965 (2026-12-01), on the pictures of the places: Staroměstská A and B are the regular stops (lines 17 and 18); so G and H, of lines 17 and 93 here, are not (#967 takes them for a diversion's)"
+   },
+   {
+    "id": "U703Z7P",
+    "stop": "Staroměstská",
+    "code": "H",
+    "kind": "not built",
+    "feed": [
+     -510.44,
+     297.41
+    ],
+    "source": "maintainer, review reports/review/city-platforms.json, 2026-12-06 (#967): not built yet"
    },
    {
     "id": "U807Z7P",
@@ -20760,6 +21032,22 @@
     "kind": "ground",
     "survey": "water under the bridge at level 0; the stop stands on the bridge",
     "source": "maintainer, PR #1221, 2026-12-11: a temporary stop, a stop sign on the bridge's existing sidewalk, no platform of its own; it goes with a timetable update"
+   },
+   {
+    "id": "U337Z12P",
+    "stop": "Lihovar",
+    "code": "D",
+    "kind": "ground",
+    "survey": "the ground under the bridge's approach (grass, road, an island, paving): the survey has neither the bridge's sidewalk nor its kerb",
+    "source": "maintainer, PR #1301, 2026-12-14: the stop on the bridge has no platform strip of its own; it is part of the bridge's sidewalk, shared with cyclists, behind a high kerb"
+   },
+   {
+    "id": "U337Z13P",
+    "stop": "Lihovar",
+    "code": "C",
+    "kind": "ground",
+    "survey": "the ground under the bridge's approach (grass, road, an island, paving): the survey has neither the bridge's sidewalk nor its kerb",
+    "source": "maintainer, PR #1301, 2026-12-14: the stop on the bridge has no platform strip of its own; it is part of the bridge's sidewalk, shared with cyclists, behind a high kerb"
    },
    {
     "id": "U144Z5P",

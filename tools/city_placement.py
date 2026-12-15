@@ -2341,6 +2341,7 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
     log(f"OSM signals the answers drop, kept as dropped records for the line's signals there (answered_signals): "
         f"{add_answered(signals, gone_found)} of {len(gone_found)} on the walks")
     out_stops, T, n_behind = [], track_paths.Tracks(g, run), 0
+    n_given = 0
     for sid, (_, wi, s, t) in sorted(stop_found.items()):
         w, pe = walks[wi], places[s["k"]]
         if t < BEHIND:
@@ -2352,12 +2353,21 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
         bound = stops[s["k"]].get("platform")
         P = platform_of(s, bound)
         said, vienna = (d.get("stopPlatforms") or {}).get(sid), vienna_of(w, srv, t, P)
+        # (a platform the maintainer gave, data/truth.json cityPlatforms, #967, of `type` "platform" is no Vienna-type
+        # stop whatever carriageway the survey has beside it: Lihovar C and D on the bridge's approach read as ones,
+        # their kerbs 4.9 and 5.3 m out in a survey of the ground under the bridge. A "street" one says only that the
+        # stop has no platform strip of its own (maintainer, PR #1301: "sidewalk level"), so its kind stays the
+        # survey's: Líbeznická and Pražské Jezulátko board from the sidewalk 1.4 m right of the track)
+        given = plats[bound].get("type") if bound is not None and plats[bound].get("given") else None
+        if given == "platform" and vienna is not None:
+            vienna, n_given = None, n_given + 1
         if said == "street" and vienna is None and stop_platform.own(P, t):
             vienna = stop_platform.kerb(w.R, srv, P["s0"], P["s1"])
         out_stops.append(stop_record(w, s, t, vienna, pe))
         out_stops[-1].update(stop_things(w, srv, s, t, out_stops[-1], P, plats[bound] if bound is not None else {},
                                          d.get("shelters") or (), said))
     log(f"stops whose walk begins at them, measured on the track continued behind: {n_behind}")
+    log(f"the maintainer's platforms of type platform that read as Vienna-type and are none: {n_given}")
     # (the switches once the stops are known: a contact keeps clear of every stop point a walk passes, its own or not)
     points = stop_points_by_edge(out_stops)
     # (and of the signals as they stand once merged, read along the walk as its route reads them (src/cityLists.js): one
