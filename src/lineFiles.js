@@ -5,7 +5,6 @@
 import { cityTracks } from './cityTracks.js';
 import { checkBuiltRoute } from './route.js';
 import { widenTramStreets } from './streets.js';
-import { readFeatures } from './features.js';
 import { setLine } from './i18n.js';
 import { crc32 } from './buildId.js';
 import { TrackGraph, checkGraph } from './trackGraph.js';
@@ -128,31 +127,15 @@ export async function loadLine(load, lineId, params) {
     } catch (e) { console.warn('the city\'s lanes not read', e); }
   }
   setLine(data.line);
-  // (`?ground=tiles&objects=tiles`, #1145: the buildings, the trees and the bridge models are the tiles', the wire
-  // under the bridges the build's, data/city.wire.json with its low points, and the ways on bridges on the decks the
-  // build found on the tiles' models, data/city.bridgeways.json; the line's Geoportál files are then not read. A build
-  // before the file held them reads the line's as before.)
-  if (params?.get('ground') === 'tiles' && params.get('objects') === 'tiles') {
-    try {
-      const w = await load.get('data/city.wire.json');
-      const file = w.ok ? await w.json() : null;
-      if (file?.low && file.roofs) data.wire = file;
-    } catch (e) { console.warn('the city\'s wire not read', e); }
-    try {
-      const b = await load.get('data/city.bridgeways.json');
-      if (b.ok) data.bridgeWays = await b.json();
-    } catch (e) { console.warn('the city\'s bridge ways not read', e); }
-  }
-  // optional Geoportál Praha import (tools/geoportal.py): LOD2 buildings, retaining walls, trees
-  if (!data.wire) try {
-    const geoRes = await load.get(`data/line${lineId}.geo.json`);
-    if (geoRes.ok) {
-      data.geo = await geoRes.json();
-      const bin = await load.get(`data/${data.geo.buildings.file}`);
-      if (bin.ok) data.geo.buildings.arr = new Int16Array(await bin.arrayBuffer());
-      built[`line${lineId}.geo.json`] = data.geo;
-    }
-  } catch (e) { console.warn('no Geoportál data', e); }
+  // (#1145: the buildings, the trees and the bridge models are the city's tiles'; the wire under the bridges the
+  // build's, data/city.wire.json with its low points, and the ways on bridges on the decks the build found on the
+  // tiles' models, data/city.bridgeways.json)
+  const w = await load.get('data/city.wire.json');
+  data.wire = w.ok ? await w.json() : null;
+  if (!data.wire?.low || !data.wire.roofs) throw new Error(`line ${lineId}: no data/city.wire.json with the low points under the bridges (tools/edge_wire.py, built before #1145)`);
+  const b = await load.get('data/city.bridgeways.json');
+  if (!b.ok) throw new Error(`line ${lineId}: no data/city.bridgeways.json (tools/bridge_ways.py), the ways on bridges`);
+  data.bridgeWays = await b.json();
   widenTramStreets(data); // street widths include the tram tracks running down the middle
   // optional surveyed streets (Prague DTM, tools/dtm.py) for the districts imported so far
   try {
@@ -164,18 +147,8 @@ export async function loadLine(load, lineId, params) {
     const r = await load.get(`data/line${lineId}.signals.json`);
     if (r.ok) { data.osmSignals = await r.json(); built[`line${lineId}.signals.json`] = data.osmSignals; }
   } catch { /* none for this line */ }
-  // the feature layer (#14, tools/features.py): the line's placed objects, each with its source's id, kind, place,
-  // heading and mount (the archive survey's covers, lamps, poles and signs; the surveyed shelter footprints). With the
-  // tiles' objects and the city's placement holding the overhead line's supports the tiles draw them, and the game reads
-  // the supports and the shelters from the placement (#1145): not read.
-  if (!(params?.get('ground') === 'tiles' && params.get('objects') === 'tiles' && data.citySupports)) try {
-    const r = await load.get(`data/line${lineId}.features.json`);
-    if (r.ok) {
-      const j = await r.json();
-      data.features = readFeatures(j);
-      if (data.features) built[`line${lineId}.features.json`] = j;
-    }
-  } catch { /* none for this line */ }
+  // (the placed objects are the tiles' feature layer, the overhead line's supports and the shelters the city's
+  // placement's, #1145)
   // the network the build made (tools/network.py, #658): the traffic's roads, lanes, footways and doors, the signals
   // bound to the lanes, what the platforms read of the survey, the heights of what Start places. Start builds none of it.
   {

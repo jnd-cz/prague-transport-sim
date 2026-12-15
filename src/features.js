@@ -75,9 +75,3 @@ export class Features {
     return out;
   }
 }
-
-// The parsed file as Features; null (and a warning) for a file of another version.
-export function readFeatures(file) {
-  if (file?.version !== VERSION) { console.warn(`features file version ${file?.version}, the page reads ${VERSION}: python -P -E tools/features.py`); return null; }
-  return new Features(file);
-}
