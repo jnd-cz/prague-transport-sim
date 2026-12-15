@@ -98,7 +98,17 @@ function cityTrafficWatch(A) {
     return out;
   };
   const w = trafficWatch(g, X.traffic, { view: X.view, more, dt: 1 / 30 });
-  return { before: w.before, after(m) { X.view.sync(null); w.after(m); }, result: w.result };
+  // (its places at our front's s along the run, as the other checks' and `&at=` read it: the route's s less the run's start)
+  const s0 = ride.line?.s0 ?? 0, rel = (s) => (s == null ? s : s - Math.round(s0));
+  const result = (...a) => {
+    const r = w.result(...a);
+    for (const c of Object.values(r.checks)) {
+      for (const p of c.places || []) p.s = rel(p.s);
+      for (const q of c.at || []) q[2] = rel(q[2]);
+    }
+    return r;
+  };
+  return { before: w.before, after(m) { X.view.sync(null); w.after(m); }, result };
 }
 
 // One second's look at the trams and the controllers (city_signals.js's): two trams one inside another, conflicting
