@@ -60,6 +60,7 @@ const STAND = 15;       // m before its stop line a tram standing counts as stan
 const SIGNAL_PENALTY = 200; // points for a head passed at stop (src/game.js)
 const SECTION_PENALTY = 300; // points for a shared section's entry head passed at stop (the line game's, src/game.js)
 const TRAM_PENALTY = 400; // points for running into the tram ahead (src/game.js _collision's 'obj.tramAhead')
+const CAR_PENALTY = 300;  // points for a car driven into (src/game.js _collision's default)
 const RECOVER = 10;      // s the tram is held after a collision, or once set back on the rails (the user, 2026-12-14, #1309)
 const END_SHORT = 1;    // m short of a run's pull-in's end the autopilot stands (#1247): the yard's track end
 const PULL_END = 5;     // m from it a tram standing has pulled in: the run's end
@@ -765,6 +766,18 @@ export class RideGame {
     this.touching = true;
     if (tram.v > 0) tram.v = 0;
     return true; // (held: the drive is cut while it touches)
+  }
+
+  // A car of the traffic driven into (src/cityTraffic.js, #1193: the traffic finds it, src/traffic.js _updateRoadCars):
+  // the tram stops and is held RECOVER s, with the line game's points on a run (src/game.js _collision's CAR_PENALTY)
+  collision(what) {
+    this.audio.emit('crash');
+    this.collisions = (this.collisions || 0) + 1;
+    this.holdTimer = RECOVER;
+    this.tram.v = 0;
+    this.tram.force = 0;
+    const text = t('msg.collision', { what });
+    if (this.onRun) this.penalty('collision', CAR_PENALTY, text); else this.msg(text, 'bad', 5);
   }
   doorwayClear() { return this.onRun; } // (no passengers yet: on a run the doorway is clear, #1183 question 1)
   // the front in the next stop's zone (src/game.js atPlatform): the desk's label and chip

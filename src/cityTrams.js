@@ -139,6 +139,10 @@ export class CityTrams {
     this._orderSeen = null;      // (the pairs whose ways meet in this look; null outside a look)
     this.turns = new WeakMap();  // a way -> its junction turns, for the indicators (looks)
     this._st = {};               // (the state pose hands each model)
+    // (the cars and walkers of the page's traffic where it has them, #1193, src/cityTraffic.js: (R, s0, look) -> the
+    // nearest one in the way of route R's tram between s0 and s0 + look: { s, half, who, kind ('car' or 'walker') }, or
+    // null)
+    this.cars = null;
   }
 
   // one step at timetable time t (s of the service day), the player's front at (x, y)
@@ -256,6 +260,10 @@ export class CityTrams {
     const key = this._key(v);
     for (const [u, m] of this.near) if (m !== n) this._ahead(A, n.R, s0, look, W, m.R, m.place.s, m.place.length, this._key(u) < key, u, m.pts, m.v, n.v);
     if (me) this._ahead(A, n.R, s0, look, W, me.route, me.s, me.length, true, 'us', me.pts, me.v ?? 0, n.v);
+    // (a car of the traffic on its track ahead, going its way, or a car or a walker in its way across it, #1193: it stands
+    // GAP m before it, as behind a tram)
+    const car = this.cars?.(n.R, s0, look);
+    if (car) this._hold(car.s - car.half - GAP - s0, car.kind, car.who);
     // (one it gives way to: before the stretch their ways share)
     // (its requests of the switches reach no further than where it waits: one that held the switch past its waiting
     // point for itself kept it from the tram it waited for, a resting tram of line 7 and line 12's on line 9's route,
@@ -303,7 +311,7 @@ export class CityTrams {
     if (n.doorU < 1e-6) n.doorU = 0; // (shut, not a step's rounding short of it)
     n.tau = want > 1e-6 && moved < want - 1e-6 ? n.tau + (tau1 - n.tau) * moved / want : tau1;
     n.why = want > 0 && moved < want - 1e-9 ? H.why ?? 'start' : null;
-    n.by = n.why === 'tram' || n.why === 'cross' || n.why === 'signal' ? H.by : null; // (the tram it stands behind or before: a vehicle, or 'us'; the signal)
+    n.by = n.why === 'tram' || n.why === 'cross' || n.why === 'signal' || n.why === 'car' || n.why === 'walker' ? H.by : null; // (the tram it stands behind or before: a vehicle, or 'us'; the signal; the traffic's car or walker, #1193)
     if (moved > 0) n.pts = this._pts(n.R, n.place.s, n.place.length, n.pts || []);
     this._serveBehind(n, dt);
     if (was < 0.05 && n.v >= 0.05) J?.ready(v);
