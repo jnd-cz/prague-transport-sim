@@ -422,7 +422,13 @@ overhead rails. Before merging the interior, the loader measures the tops of the
 centre and usable span of each overhead bar. Standing Mint riders within 8.5 cm of the upright grip's
 reach turn to put their right hand on it. Otherwise a rig with a raised grip can shift up to 5 cm to
 face across the aisle and hold a bar at its hand height. The shorter rig keeps its arm down. Seated riders align the bottom of their
-pelvis with the simulation's cushion. The stroller stays with ambient walkers on the street.
+pelvis with the simulation's cushion.
+
+The stroller and wheelchair use only ambient footway slots. The baby shares the stroller transform.
+Both wheelchair axles turn by distance travelled divided by radius. The chair stays visible beyond
+the animated slots using its simpler mesh. Neither role enters a stop queue. The current fleet has
+steps. A future low-floor vehicle needs a step-free door, a clear path and a space for each wheeled
+passenger before the boarding controller can assign one (maintainer, 2026-12-15).
 
 The [Mint manifest](../assets/people/mint/manifest.json) records the inputs, hashes, joint counts and
 pose anchors. All four street rigs retain the source face and hand regions and base texture.
@@ -441,8 +447,9 @@ A batch that spans the transition takes two draws. The existing switch to animat
 at 40–46 m and the cap of 64 remain.
 
 To reproduce the assets, unpack the store's `handoff/Prague-Transit-Handoff.zip` outside the game.
-Put the two extra originals from Mint (`middle-aged-man.glb` and `realistic-bald-man.glb`) alongside
-the three kit inputs and check the five hashes against the manifest. In a fresh copy of the kit with
+Put the four extra originals from Mint (`middle-aged-man.glb`, `realistic-bald-man.glb`,
+`baby-in-onesie.glb` and `person-in-wheelchair.glb`) alongside the three kit inputs.
+Check the seven hashes against the manifest. In a fresh copy of the kit with
 its own Python requirements and Node, apply [the asset recipe](mint-kit.patch) from the kit root.
 The recipe reuses the kit's baked stroller. No viewer or kit dependency ships with the game.
 
@@ -455,7 +462,7 @@ node ../tools/check.cjs models
 ```
 
 The simplifier checks every triangle inside the detailed face and hand masks against the input. The validator checks
-the nine GLBs in `inputs/models/` and compares the four rigid poses with their skinned clips.
+the eleven GLBs in `inputs/models/` and compares the four rigid poses with their skinned clips.
 The validator checks for axial twist at the wrist across all clips and measures the hand
 vertices against the hybrid's vertical and overhead tubes at saloon scale. Copy only
 the models and their manifest to `assets/people/mint/` after review.

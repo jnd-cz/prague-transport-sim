@@ -33,9 +33,36 @@
       "source": "https://mint.gg/free-3d-models/realistic-bald-man",
       "sha256": "7f676dad4ae3ad7977c0abc618577f9ecc709f4e05b0b3cf98e63f6b27ba8296",
       "bytes": 1488632
+    },
+    {
+      "file": "baby-in-onesie.glb",
+      "source": "https://mint.gg/free-3d-models/baby-in-onesie",
+      "sha256": "31ac84c9b9825b2fb9c1cf977755e9ebc827baa6e1a014ad02ebc419eb1bbe41",
+      "bytes": 2030976
+    },
+    {
+      "file": "person-in-wheelchair.glb",
+      "source": "https://mint.gg/free-3d-models/person-in-wheelchair",
+      "sha256": "c20436b1e814c65e5c880c5dc79aa0e5452de09874a324d7f4bcd4dbe542ab45",
+      "bytes": 1728808
     }
   ],
   "assets": [
+    {
+      "file": "baby-street.glb",
+      "sources": [
+        "baby-in-onesie.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 0,
+      "seconds": {},
+      "sha256": "496ac03414c9da29d666f618fda449f30d878d49aa3171be4c57aa57ca58d470",
+      "bytes": 526704,
+      "triangles": 1800,
+      "vertices": 2417,
+      "simpleTriangles": 500
+    },
     {
       "file": "bald-street.glb",
       "sources": [
@@ -43,11 +70,19 @@
       ],
       "primitives": 1,
       "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0,
+        "Push": 1.06,
+        "Hold Rail": 1.0
+      },
       "sha256": "d7d43518de7546b4c55ba580d383e60c8ad5670d461625e73871513de7fc9594",
       "bytes": 662780,
       "triangles": 5800,
       "vertices": 5355,
-      "joints": 19,
       "anchors": {
         "pole": [
           -0.257,
@@ -70,15 +105,7 @@
           0.181
         ]
       },
-      "simpleTriangles": 2200,
-      "seconds": {
-        "Idle": 3.5,
-        "Walk": 1.0,
-        "Sit": 1.0,
-        "Hold Pole": 1.0,
-        "Push": 1.06,
-        "Hold Rail": 1.0
-      }
+      "simpleTriangles": 2200
     },
     {
       "file": "grey-street.glb",
@@ -87,11 +114,19 @@
       ],
       "primitives": 1,
       "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0,
+        "Push": 1.06,
+        "Hold Rail": 1.0
+      },
       "sha256": "eaa0ada89b84a0810099fa32225c056b0b91af92307e62fc1e573f2cb0bbd2b9",
       "bytes": 697548,
       "triangles": 5800,
       "vertices": 5112,
-      "joints": 19,
       "anchors": {
         "pole": [
           -0.257,
@@ -114,15 +149,7 @@
           0.181
         ]
       },
-      "simpleTriangles": 2200,
-      "seconds": {
-        "Idle": 3.5,
-        "Walk": 1.0,
-        "Sit": 1.0,
-        "Hold Pole": 1.0,
-        "Push": 1.06,
-        "Hold Rail": 1.0
-      }
+      "simpleTriangles": 2200
     },
     {
       "file": "man-pole.glb",
@@ -213,6 +240,21 @@
       "materials": 1,
       "joints": 0,
       "seconds": {}
+    },
+    {
+      "file": "wheelchair-street.glb",
+      "sources": [
+        "person-in-wheelchair.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 0,
+      "seconds": {},
+      "sha256": "888928732e7999cb69d12088f2c7e732e8ae8758872755d09fc3571c7d78e868",
+      "bytes": 666596,
+      "triangles": 6507,
+      "vertices": 7609,
+      "simpleTriangles": 1811
     },
     {
       "file": "woman-pole.glb",

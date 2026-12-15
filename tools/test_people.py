@@ -102,7 +102,7 @@ SYNTHETIC = """async () => {
   const ren2 = new THREE.WebGLRenderer(); ren2.setSize(150, 190);
   ren2.info.reset(); ren2.render(scene, mirror); out.mirrorCalls = ren2.info.render.calls;
   ren2.dispose();
-  // Four street rigs with up to two draws per body, plus stroller and distant figures.
+  // Four street rigs with up to two draws per body, plus stroller, baby and distant figures.
   const street = new THREE.Scene(), mint = new People(street, await load(PEOPLE_FILES));
   const draw = () => mint.sync(cam, { crowd, traffic: { slots } }, gameView);
   const pram = slots[3]; pram.walk = {};
@@ -116,6 +116,8 @@ SYNTHETIC = """async () => {
   mother.batch.getMatrixAt(mother.index, expected);
   expected.multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.865));
   buggy.getMatrixAt(0, at);
+  const baby = mint.group.getObjectByName('mint-baby-street'), seat = new THREE.Matrix4();
+  baby.getMatrixAt(0, seat);
   const rows = mint.mint.rigs.map((rig) => rig.map.image.data.slice());
   const outfits = () => [...mint.near.values()].map(({ batch, index }) => {
     const colour = (key) => new THREE.Color().fromBufferAttribute(batch.geometry.attributes[key], index).getHex();
@@ -123,6 +125,7 @@ SYNTHETIC = """async () => {
   });
   const looks = outfits();
   out.mint = { ...mint.stats, calls: gl.info.render.calls, tris: gl.info.render.triangles, push: mother.motion,
+    babyFits: at.equals(seat),
     looks: new Set(looks).size, bodies: new Set(looks.map((s) => s.split('/')[0])).size,
     offset: Math.max(...at.elements.map((x, i) => Math.abs(x - expected.elements[i]))),
     walking: [...mint.near.values()].filter((f) => f.motion === 'Walk').length };
@@ -146,6 +149,30 @@ SYNTHETIC = """async () => {
   out.mint.mirrorOnly = [mint.stats.detailed, mint.stats.simplified];
   cam.position.x = -48; draw();
   out.mint.beyond = mint.stats.mint;
+  // Only free footway slots can take the wheeled roles. A stop crowd at the same
+  // indices must remain available to walk up the T3 steps.
+  const rider = slots[11]; rider.walk = {};
+  cam.position.x = 4; draw(); gl.render(street, cam);
+  const wheel = () => mint.near.get(rider).batch;
+  const dist = () => wheel().geometry.attributes.travel.getX(mint.near.get(rider).index);
+  const d0 = dist(), full = wheel().geometry.index.count;
+  const radii = new Set(wheel().geometry.attributes._axle.array.filter((_, i) => i % 2 === 0));
+  const separate = () => {
+    const g = wheel().geometry, a = g.attributes._axle, ix = g.index.array;
+    return ix.every((v, i) => a.getX(v) === a.getX(ix[i - i % 3]));
+  };
+  const hubs = separate();
+  row(1, 0.5, 1.05); game.clock += 0.5; draw();
+  const d1 = dist(); draw();
+  out.mint.rolling = radii.size === 3 && radii.has(0) && Math.abs(d1 - d0 - 0.5) < 1e-5 && dist() === d1;
+  cam.position.x = -8; draw();
+  out.mint.wheelLOD = [full / 3, wheel().geometry.index.count / 3];
+  out.mint.hubs = hubs && separate();
+  cam.position.x = -100; draw();
+  out.mint.wheelFar = mint.stats.distantChairs;
+  cam.position.x = 0;
+  mint.sync(cam, null, { ...gameView, crowd });
+  out.mint.atStop = [mint.stats.babies, mint.stats.strollers, mint.stats.chairs, mint.stats.mint];
   gl.dispose();
   return out;
 }"""
@@ -174,9 +201,10 @@ GAME = """async () => {
   let animated = 0;
   people.group.traverseVisible((o) => {
     if (o.isSkinnedMesh) animated++;
-    if (o.name.startsWith('mint-') && !o.name.includes('stroller')) animated += o.count;
+    if (o.name.startsWith('mint-') && !o.name.includes('stroller') && !o.name.includes('baby')) animated += o.count;
   });
   const stats = { ...people.stats };
+  animated -= stats.distantChairs;
   // (then the tram shown and the camera 7 m beside the first car's middle door, looking at it: its passengers near)
   const model = window.tramModel, node = model.userData.cars[0].userData.rig.full, cam = window.camera, V = cam.position.constructor;
   model.visible = true; node.updateMatrixWorld(true);
@@ -418,13 +446,18 @@ def main():
             page.goto(base + "/__people.html")
             r["synthetic"] = s = page.evaluate(SYNTHETIC)
             want = {
-                "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"]) == (64, 63) and s["mint"]["calls"] <= 10,
+                "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"]) == (64, 63) and s["mint"]["calls"] <= 11,
                 "Mint mixed detail": 0 < s["mint"]["detailed"] < s["mint"]["simplified"] and 0 < s["mint"]["tris"] < 210000,
                 "Mint hand and face detail, hysteresis, zoom": s["mint"]["detailSteps"] == [5800, 2200, 2200, 5800, 2200, 5800],
                 "Mint stable pose and clothes": s["mint"]["same"],
                 "Mint mirror only": s["mint"]["mirrorOnly"][0] == 0 < s["mint"]["mirrorOnly"][1],
                 "Mint outfits": s["mint"]["bodies"] == 4 and s["mint"]["looks"] >= 40 and s["mint"]["stable"],
                 "Mint stroller": s["mint"]["push"] == "Push" and s["mint"]["strollers"] == 1 and s["mint"]["offset"] < 1e-5,
+                "Mint baby follows seat": s["mint"]["babies"] == 1 and s["mint"]["babyFits"],
+                "Mint wheelchair rolls and pauses": s["mint"]["rolling"] and s["mint"]["wheelLOD"] == [6507, 1811],
+                "Mint wheels independent of forks": s["mint"]["hubs"],
+                "Mint distant wheelchair": s["mint"]["wheelFar"] == 1,
+                "Mint step boarding only on foot": s["mint"]["atStop"] == [0, 0, 0, 64],
                 "Mint pause and LOD": s["mint"]["paused"] and s["mint"]["beyond"] == 0,
                 "17 bones": s["bones"] == 17,
                 "the 8 clips": s["clips"] == sorted(["Walk", "Idle", "Run", "StairUp", "StairDown", "TramStepUp", "TramStepDown", "Sit"]),

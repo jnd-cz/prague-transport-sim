@@ -3,16 +3,22 @@
 @@ -2,4 +2,5 @@
  from pathlib import Path
  names={0:'man-in-winter-jacket',1:'woman-in-casual-clothes',4:'baby-stroller'}
-+names.update({2:'middle-aged-man',3:'realistic-bald-man'})
++names.update({2:'middle-aged-man',3:'realistic-bald-man',5:'baby-in-onesie',6:'person-in-wheelchair'})
  def read(i):
   f=Path(names[i]+'.glb')
 --- a/tools/simplify.mjs
 +++ b/tools/simplify.mjs
-@@ -2,5 +2,12 @@
+@@ -2,5 +2,18 @@
  import {MeshoptSimplifier as M} from '../vendor/meshoptimizer/meshopt_simplifier.js'
  await M.ready
 -for(const [id,file,target] of [[4,'baby-stroller',3000],[1,'woman-in-casual-clothes',4200],[0,'man-in-winter-jacket',4200]]){
-+if(process.argv[2]==='simple'){
++if(process.argv[2]==='prop'){
++ const [indices,points,attrs,lock]=JSON.parse(fs.readFileSync(0,'utf8'))
++ const weights=[.02,.02,.02,.12,.12,4,4]
++ const [result]=M.simplifyWithAttributes(new Uint32Array(indices),new Float32Array(points),3,
++  new Float32Array(attrs),weights.length,weights,new Uint8Array(lock),Number(process.argv[3])*3,1,Number(process.argv[3])<1700?['Permissive']:[])
++ console.log(JSON.stringify([...result]))
++}else if(process.argv[2]==='simple'){
 + // Output another index list for the very same attributes and skin weights.
 + const [indices,points,attrs]=JSON.parse(fs.readFileSync(0,'utf8'))
 + const weights=[.012,.012,.012,.09,.09,...Array(9).fill(1.5)]
@@ -22,7 +28,7 @@
 +}else for(const [id,file,target] of [[3,'realistic-bald-man',4200],[2,'middle-aged-man',4200],[1,'woman-in-casual-clothes',4200],[0,'man-in-winter-jacket',4200]]){
   const b=fs.readFileSync(file+'.glb'),l=b.readUInt32LE(12),g=JSON.parse(b.toString('utf8',20,l+20)),d=b.slice(l+28)
   function attr(i){const a=g.accessors[i],v=g.bufferViews[a.bufferView];let p=(v.byteOffset||0)+(a.byteOffset||0)
-@@ -8,7 +15,49 @@
+@@ -8,7 +21,49 @@
   const [p,n,u,idx]=[0,1,2,3].map(attr),a=new Float32Array(p.length/3*5)
   for(let i=0;i<p.length/3;i++){a.set(n.subarray(i*3,i*3+3),5*i);a.set(u.subarray(i*2,i*2+2),5*i+3)}
 - for(const flags of [[],['Permissive']]){
@@ -267,7 +273,7 @@
 +   if not self.g[k]:del self.g[k]
    self.g['buffers']=[dict(byteLength=len(self.buf))]
    j=json.dumps(self.g,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
-@@ -94,12 +112,34 @@
+@@ -94,12 +112,164 @@
    Path('models/'+name+'.glb').write_bytes(b)
  Path('models').mkdir(exist_ok=True)
 -for id,key in [(1,'woman'),(0,'man'),(4,'stroller'),(1,'push')]:
@@ -283,6 +289,135 @@
    obj=Model();obj.add(id,True,fixed=pose)
    obj.save(key+'-'+('seated' if pose=='Sit' else 'pole'))
 
++# Rolling props keep their source texture. Store the pivot of each tyre in its
++# own vertex so both axles and the stationary frame draw in one instance.
++import subprocess
++def rolling(id,key):
++ p,n,uv,t,img,g=read(id)
++ axle=np.zeros((len(p),2))
++ if id==5:
++  p[:,1]-=p[:,1].min()
++  p*=.374/p[:,1].max()
++  a=-.24
++  rot=V([1,0,0],[0,np.cos(a),-np.sin(a)],[0,np.sin(a),np.cos(a)])
++  p=p@rot.T+[0,.593,.106];n=n@rot.T
++  count=1800
++ else:
++  x,y,z=p.T
++  # The rear rims are two disconnected components, welded at UV seams.
++  _,rev=np.unique(p.round(5),axis=0,return_inverse=True)
++  rev=rev.ravel();tri=rev[t]
++  rear=np.zeros(rev.max()+1,bool)
++  rear[rev[z<-.65]]=True
++  while True:
++   before=rear.sum()
++   rear[tri[rear[tri].any(1)]]=True
++   if rear.sum()==before:break
++  rear=rear[rev]
++  front=(abs(x)>.341)&(y<-.69)&(z>.15)
++  # Cut at the caster hub. Keep the adjacent fork and axle stationary.
++  moving=front[t].all(1)
++  t=t.copy()
++  seam=np.intersect1d(t[moving],t[~moving])
++  remap=np.arange(len(p));remap[seam]=len(p)+np.arange(len(seam))
++  t[~moving]=remap[t[~moving]]
++  p,n,uv,axle,rear,front=[np.concatenate((a,a[seam])) for a in (p,n,uv,axle,rear,front)]
++  front[:]=False
++  front[t[moving]]=True
++  for mask,r,z0 in [(rear,.43,-.33),(front,.112,.305)]:
++   assert mask.sum()>500
++   # Correct the slightly elliptical source rims so they roll on flat ground.
++   for sign in (-1,1):
++    m=mask&(p[:,0]*sign>0)
++    q=p[m,1:];lo=q.min(0);hi=q.max(0)
++    p[m,1:]=(q-(hi+lo)/2)*(2*r/(hi-lo))+[r-.944,z0]
++    n[m,1:]*=(hi-lo)/(2*r)
++   axle[mask]=[r,z0]
++  p[:,1]+=.944
++  p*=.675;axle*=.675
++  # Round the caster tread without moving the hub.
++  spoke=p[front,1:]-axle[front]
++  d=np.linalg.norm(spoke,axis=1,keepdims=True)
++  spoke*=np.minimum(1,.0756/np.maximum(d,1e-8))
++  p[front,1:]=axle[front]+spoke
++  # The scanned tyres are oval and have no spokes. Rebuild them concentrically,
++  # with push rims that meet the hands, using the existing frame and hubs.
++  t=t[~rear[t].any(1)]
++  count=5500
++ n/=np.maximum(1e-8,np.linalg.norm(n,axis=1,keepdims=True))
++ attrs=np.column_stack([n,uv,axle])
++ def lower(tris,target):
++  lock=((p[:,1]>1.106)&(p[:,2]>.028)|((abs(p[:,0])>.307)&(p[:,1]>.558)&(p[:,1]<.681))) if id==6 and target==count else np.zeros(len(p),bool)
++  data=[tris.ravel().tolist(),p.ravel().tolist(),attrs.ravel().tolist(),lock.astype(int).tolist()]
++  cmd=['node',str(Path(__file__).with_name('simplify.mjs')),'prop',str(target)]
++  return np.array(json.loads(subprocess.check_output(cmd,input=json.dumps(data).encode())))
++ full=lower(t,count)
++ if id==5:simple=lower(full,500)
++ if id==6:
++  simple=lower(full,1450)
++  rim,normal,tex,pivot=[],[],[],[]
++  hi,lo=[],[]
++  # Sample the original atlas at solid tyre and shoe pixels for rubber and metal.
++  black=uv[np.where(rear)[0][0]]
++  silver=uv[np.argmax(p[:,2])]
++  def vertex(q,v,colour):
++   rim.append(q);normal.append(v);tex.append(colour);pivot.append([.29,-.223])
++  def strip(a,b,c,d,out):out.extend([a,b,c,a,c,d])
++  for sign in (-1,1):
++   centre=V(sign*.302,.29,-.223)
++   for radius,tube,dx,colour in [(.272,.018,0,black),(.244,.006,sign*.038,silver)]:
++    start=len(p)+len(rim)
++    segments,sides=(24,3) if dx else (32,4)
++    for i in range(segments):
++     radial=V(0,cos(2*i*pi/segments),sin(2*i*pi/segments))
++     for j in range(sides):
++      v=radial*cos(2*j*pi/sides)+X*sin(2*j*pi/sides)
++      vertex(centre+X*dx+radial*radius+v*tube,v,colour)
++    def at(i,j):return start+sides*(i%segments)+j%sides
++    for step,out in [(1,hi),(2,lo)]:
++     if dx and step==2:continue
++     for i in range(0,segments,step):
++      for j in range(sides):
++       strip(at(i,j),at(i+step,j),at(i+step,j+1),at(i,j+1),out)
++   for i in range(13):
++    a=i*pi/6
++    v=V(0,cos(a),sin(a))
++    hub=i==12
++    axis=X if hub else v
++    u=Y if hub else X
++    start=len(p)+len(rim)
++    for j in range(4):
++     w=u*cos(j*pi/2)+np.cross(axis,u)*sin(j*pi/2)
++     for d in ([-.04,.04] if hub else [0,.266]):
++      vertex(centre+axis*d+w*(.022 if hub else .0026),w,silver)
++    for step,out in [(1,hi),(2,lo)]:
++     if step==2 and i%2:continue
++     for j in range(4):
++      a=start+2*j;b=start+2*((j+1)%4)
++      strip(a,b,b+1,a+1,out)
++  p,n,uv,axle=[np.concatenate((a,b)) for a,b in [(p,rim),(n,normal),(uv,tex),(axle,pivot)]]
++  full=np.concatenate((full,hi));simple=np.concatenate((simple,lo))
++ use,idx=np.unique(full,return_inverse=True)
++ obj=Model()
++ fields=dict(POSITION=obj.attr(p[use],bounds=True),NORMAL=obj.attr(n[use]),TEXCOORD_0=obj.attr(uv[use]))
++ if id==6:
++  fields['_AXLE']=obj.attr(axle[use])
++ assert np.isin(simple,use).all()
++ if id==6:
++  for triangles in (full,simple):
++   assert not np.ptp(axle[triangles.reshape(-1,3)],axis=1).any(), 'triangle joins two axles'
++ obj.g['extras']=dict(simpleIndices=obj.attr(np.searchsorted(use,simple),typ=5123))
++ tex=g['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']
++ image=img[g['textures'][tex]['source']]
++ obj.put('images',dict(mimeType='image/jpeg',bufferView=obj.view(image)))
++ obj.put('textures',dict(source=0))
++ obj.put('materials',dict(pbrMetallicRoughness=dict(baseColorTexture=dict(index=0),metallicFactor=0,roughnessFactor=.86)))
++ obj.put('meshes',dict(primitives=[dict(attributes=fields,indices=obj.attr(idx.ravel(),typ=5123),material=0)]))
++ obj.g['scenes'][0]['nodes'].append(obj.put('nodes',dict(name=key,mesh=0)))
++ obj.save(key+'-street')
++for i,name in [(5,'baby'),(6,'wheelchair')]:rolling(i,name)
++
++
 +# Keep the handoff's baked stroller. Publish only the street rigs and rigid car poses.
 +import hashlib,shutil
 +folder=Path('models')
@@ -290,11 +425,11 @@
 +shutil.copyfile(source/'stroller-street.glb',folder/'stroller-street.glb')
 +manifest=json.loads((source/'manifest.json').read_text(encoding='utf8'))
 +manifest['assets']=[a for a in manifest['assets'] if (folder/a['file']).exists()]
-+for id,key in [(2,'grey'),(3,'bald')]:
++for id,key in [(2,'grey'),(3,'bald'),(5,'baby'),(6,'wheelchair')]:
 + name=names[id]
 + b=Path(name+'.glb').read_bytes()
 + manifest['sources'].append(dict(file=name+'.glb',source='https://mint.gg/free-3d-models/'+name,sha256=hashlib.sha256(b).hexdigest(),bytes=len(b)))
-+ manifest['assets'].append(dict(file=key+'-street.glb',sources=[name+'.glb'],primitives=1,materials=1))
++ manifest['assets'].append(dict(file=key+'-street.glb',sources=[name+'.glb'],primitives=1,materials=1,joints=0,seconds={}))
 +manifest['assets'].sort(key=lambda a:a['file'])
 +for a in manifest['assets']:
 + b=(folder/a['file']).read_bytes()
@@ -303,6 +438,7 @@
 + a.update(sha256=hashlib.sha256(b).hexdigest(),bytes=len(b),
 +          triangles=g['accessors'][prim['indices']]['count']//3,
 +          vertices=g['accessors'][prim['attributes']['POSITION']]['count'])
++ if not g.get('skins') and 'simpleIndices' in g.get('extras',{}):a.update(simpleTriangles=g['accessors'][g['extras']['simpleIndices']]['count']//3)
 + if g.get('skins'):
 +  a.update(joints=len(g['skins'][0]['joints']),anchors={k:v for k,v in g['extras'].items() if k!='simpleIndices'},
 +           simpleTriangles=g['accessors'][g['extras']['simpleIndices']]['count']//3,
@@ -319,7 +455,7 @@
  async function run() {
    const files = fs.readdirSync(folder).filter(f => f.endsWith('.glb')).sort()
 -  assert.equal(canonical.assets.length, 12)
-+  assert.equal(canonical.assets.length, 9)
++  assert.equal(canonical.assets.length, 11)
    assert.deepEqual(files, canonical.assets.map(a => a.file).sort(), 'Different set of GLBs')
    for (const asset of canonical.assets) {
      const bytes = fs.readFileSync(path.join(folder,asset.file))
@@ -330,7 +466,7 @@
 @@ -30,4 +30,11 @@
      assert.equal(g.materials.length,asset.materials)
      assert.equal(g.skins?.[0].joints.length || 0, asset.joints)
-+    if (asset.joints) {
++    if (asset.joints || asset.simpleTriangles) {
 +      const simple = g.accessors[g.extras.simpleIndices]
 +      assert.equal(simple.count, asset.simpleTriangles * 3)
 +      assert.ok(asset.simpleTriangles > 0 && asset.simpleTriangles < sum / 2)

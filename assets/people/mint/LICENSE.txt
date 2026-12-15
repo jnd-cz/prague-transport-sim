@@ -9,5 +9,7 @@ These original Mint downloads were checked on 15 December 2026. Each publisher p
 - [Baby Stroller](https://mint.gg/free-3d-models/baby-stroller)
 - [Middle Aged Man](https://mint.gg/free-3d-models/middle-aged-man)
 - [Realistic Bald Man](https://mint.gg/free-3d-models/realistic-bald-man)
+- [Baby in Onesie](https://mint.gg/free-3d-models/baby-in-onesie)
+- [Person in Wheelchair](https://mint.gg/free-3d-models/person-in-wheelchair)
 
-Changes include grounding, inferred scale, a 19-joint rig on the people, skin weights, generated loops, fixed poses, simplification preserving faces and hands and a replacement texture atlas on the simplified stroller. No rights to logos, trade marks or third-party likenesses are conveyed by CC0.
+Changes include grounding, inferred scale, a 19-joint rig on walking people, skin weights, generated loops, fixed poses, simplification preserving faces and hands, a replacement texture atlas on the simplified stroller, positioning the baby in its seat and rebuilding the rear wheels of the wheelchair. No rights to logos, trade marks or third-party likenesses are conveyed by CC0.

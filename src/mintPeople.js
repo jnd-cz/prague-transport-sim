@@ -9,7 +9,9 @@ const CAST = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3];
 // The two most common bodies also ship rigid poses. Less frequent riders share
 // their street batch for every pose, avoiding two extra draws per body per car.
 const SIT = BODIES.length, POLE = SIT + 2, STROLLER = POLE + 2;
-const FILES = [...BODIES.map((name) => name + '-street'), 'woman-seated', 'man-seated', 'woman-pole', 'man-pole', 'stroller-street'];
+const BABY = STROLLER + 1, CHAIR = BABY + 1;
+const FILES = [...BODIES.map((name) => name + '-street'), 'woman-seated', 'man-seated', 'woman-pole', 'man-pole',
+  'stroller-street', 'baby-street', 'wheelchair-street'];
 export const MINT_FILES = FILES.map((f) => 'assets/people/mint/' + f + '.glb');
 const FORWARD = new THREE.Matrix4().makeRotationY(Math.PI / 2); // +Z to the saloon's +X
 const BAR = new THREE.Matrix4().makeTranslation(0, 0, 0.865);
@@ -201,6 +203,20 @@ function overhead(m, bars, anchor) {
   return false;
 }
 
+// +Z is forward. Each moving vertex carries its wheel centre in YZ, with Y equal
+// to the rolling radius. Rotate around X. A zero radius leaves the frame alone.
+function wheels(material) {
+  material.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'attribute vec2 _axle; attribute float travel;\n' + sh.vertexShader
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+        float angle = _axle.x > 0.0 ? travel / _axle.x : 0.0;
+        mat2 roll = mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
+        objectNormal.yz = roll * objectNormal.yz;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        transformed.yz = _axle + roll * (position.yz - _axle);`);
+  };
+}
+
 export class MintPeople {
   constructor(group, gltfs, max) {
     this.group = group;
@@ -210,6 +226,8 @@ export class MintPeople {
     this.simple = [];
     this.bodies = gltfs.map((g, i) => {
       const body = g.scene.getObjectByProperty('isMesh', true);
+      if (i === BABY || i === CHAIR) this.simple[i] = g.simpleIndex;
+      if (i === CHAIR) wheels(body.material);
       if (i < SIT) this.rigs.push(rigOf(g, body, max));
       if (i < STROLLER) {
         // The rigid poses share vertex order and atlas with the street rig.
@@ -226,6 +244,7 @@ export class MintPeople {
 
   begin() {
     this.overhead = this.poles = this.seated = this.detailed = 0;
+    this.babies = this.chairs = this.distantChairs = 0;
     for (const rig of this.rigs) rig.row = 0;
     for (const list of this.batches.values()) for (const b of list.values()) b.count = 0;
   }
@@ -242,6 +261,7 @@ export class MintPeople {
       new THREE.InstancedBufferAttribute(new Float32Array(this.max * size), size).setUsage(THREE.DynamicDrawUsage));
     if (id < STROLLER) for (const name of ['coat', 'accent', 'legs', 'shoes']) attr(name, 3);
     if (id < SIT) attr('poseRow', 1);
+    if (id === CHAIR) attr('travel', 1);
     const b = new THREE.InstancedMesh(geo, src.material, this.max);
     b.name = 'mint-' + FILES[id];
     b.count = 0;
@@ -254,7 +274,20 @@ export class MintPeople {
     return b;
   }
 
+  chair(r, detail, distant = false) {
+    const b = this.batch(this.group, CHAIR, !detail);
+    if (b.count === this.max) return null;
+    const i = b.count++;
+    b.setMatrixAt(i, r.m);
+    b.geometry.attributes.travel.setX(i, r.s.dist);
+    if (distant) this.distantChairs++;
+    if (detail) this.detailed++;
+    this.chairs++;
+    return { mint: true, level: 'full', detail, motion: 'Roll', batch: b, index: i };
+  }
+
   add(r, t, trousers, hair, detail) {
+    if (r.chair) return this.chair(r, detail);
     const p = r.pax, parent = r.parent || this.group;
     // Mix high and low bits. The shirt palette and paired seats both repeat on even indices.
     const seed = Math.imul(r.n ^ (r.n >>> 16), 0x85ebca6b);
@@ -298,6 +331,9 @@ export class MintPeople {
     if (push) {
       const stroller = this.batch(parent, STROLLER);
       stroller.setMatrixAt(stroller.count++, tmp.multiply(BAR));
+      const baby = this.batch(parent, BABY, !detail);
+      baby.setMatrixAt(baby.count++, tmp);
+      this.babies++;
     }
     return { mint: true, level: 'full', detail, motion, batch: b, index: i };
   }
@@ -310,14 +346,17 @@ export class MintPeople {
       if (!b.visible) continue;
       batches++;
       if (id === STROLLER) strollers += b.count;
-      else mint += b.count;
+      else if (id % FILES.length !== BABY) mint += b.count;
       b.instanceMatrix.needsUpdate = true;
       b.computeBoundingSphere();
       const a = b.geometry.attributes;
       if (a.coat) a.coat.needsUpdate = a.accent.needsUpdate = a.legs.needsUpdate = a.shoes.needsUpdate = true;
       if (a.poseRow) a.poseRow.needsUpdate = true;
+      if (a.travel) a.travel.needsUpdate = true;
     }
+    mint -= this.distantChairs;
     Object.assign(stats, { mint, detailed: this.detailed, simplified: mint - this.detailed, batches,
+      babies: this.babies, chairs: this.chairs, distantChairs: this.distantChairs,
       seated: this.seated, poles: this.poles, overhead: this.overhead, strollers });
   }
 

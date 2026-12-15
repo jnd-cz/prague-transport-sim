@@ -239,10 +239,10 @@ export class People {
       const key = slot || `${tag}${gx},${gz}`, n = slot ? i : (Math.imul(gx, 73856093) ^ Math.imul(gz, 19349663)) >>> 0;
       const shirt = this._color(this.recs.length);
       if (crowd.instanceColor) crowd.getColorAt(i, shirt);
-      // A stable share of ambient footway walkers. A stop crowd slot can board, so never give
-      // it a stroller the path planner and the T3 steps cannot accommodate.
+      // Only ambient footway slots. Stop crowds can board the high-floor fleet.
       const stroller = !!slot?.walk && i % 23 === 3;
-      this.recs.push({ key, m, x: e[12], y: e[13], z: e[14], shirt, n, box: null, stroller });
+      const chair = !!this.mint && !!slot?.walk && i % 69 === 11;
+      this.recs.push({ key, m, x: e[12], y: e[13], z: e[14], shirt, n, box: null, stroller, chair });
     }
   }
 
@@ -285,7 +285,7 @@ export class People {
       s.x = r.x; s.z = r.z; s.t = t; s.seen = sweep;
       r.s = s;
       if (r.box) r.m.makeRotationY(s.heading).setPosition(r.x, r.y, r.z);
-      [r.w, r.h] = buildOf(r.n);
+      [r.w, r.h] = r.chair ? [1, 1] : buildOf(r.n);
       rescale(r.m, r.w, r.h);
     }
     for (const [k, s] of this.track) if (s.seen !== sweep) this.track.delete(k);
@@ -323,7 +323,7 @@ export class People {
     for (const r of near) {
       let f = this.near.get(r.key);
       const close = r.mirror ? this.mint && r.d < 20 : r.raw < (f?.level === 'full' ? FULL_OUT : FULL_IN);
-      if (this.mint && close) {
+      if (this.mint && (close || r.chair)) {
         if (f && !f.mint) this._release(f);
         const detail = !r.mirror && r.raw < zoom * (f?.detail ? DETAIL_OUT : DETAIL_IN);
         this.near.set(r.key, this.mint.add(r, t, TROUSERS[r.n % TROUSERS.length], hairOf(r.n), detail));
@@ -334,13 +334,14 @@ export class People {
       if (close) full++;
       if (r.mirror) mirrored++;
     }
-    this.mint?.finish(this.stats);
     let n = 0;
     // (our set's distant passengers on a car: its own batches, standing and seated, in its frame)
     const carFar = (passengers?.cars || []).map((node) => this._carFar(node));
     let onCars = 0;
     for (const r of this.recs) {
       if (keep.has(r.key)) continue;
+      // Keep the seated silhouette when the animated slots fill or the chair recedes.
+      if (r.chair && this.mint.chair(r, false, true)) continue;
       if (r.pax?.car >= 0 && r.parent) {
         const b = carFar[r.pax.car]?.[r.pax.seated ? 'seated' : 'standing'];
         if (b && b.count < CAR_FAR) { this._farAt(b, b.count++, r.local, r); onCars++; }
@@ -349,13 +350,15 @@ export class People {
       if (n >= FAR_MAX) continue;
       this._farAt(this.far, n++, r.m.multiply(TURN), r);
     }
+    this.mint?.finish(this.stats);
     this.far.count = n;
     for (const b of [this.far, ...carFar.flatMap((x) => [x.standing, x.seated])]) {
       b.instanceMatrix.needsUpdate = true;
       b.instanceColor.needsUpdate = true;
       b.geometry.attributes.instanceTrousers.needsUpdate = b.geometry.attributes.instanceHair.needsUpdate = true;
     }
-    Object.assign(this.stats, { near: near.length, full, middle: near.length - full, mirror: mirrored, far: n, onCars, people: this.recs.length });
+    const far = n + (this.stats.distantChairs || 0);
+    Object.assign(this.stats, { near: near.length, full, middle: near.length - full, mirror: mirrored, far, onCars, people: this.recs.length });
   }
 
   _release(f) {
