@@ -26,10 +26,12 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, "tools")
 
-# Measured on the development PC (#1233). The browser group runs one file at a time.
-SHARED = {"python": {"gb": 3, "cores": 2}, "functional": {"gb": 6, "cores": 2},
-          "smoke": {"gb": 4, "cores": 2}}
+# Measured on the development PC (#1233). The browser group runs one file at a time. A run with a page test in it takes
+# an exclusive turn, whole or `-k` (#1336, the user: page tests failed or timed out beside a compare or a rebuild, and
+# passed alone): only the tests without a browser share the machine.
+SHARED = {"python": {"gb": 3, "cores": 2}}
 EXPECT = {"python": 540, "functional": 2700, "smoke": 60, "timings": 180}
+PAGE_TEST = 120  # (s a page test is expected to take in a `-k` run's turn: most take 20-60 s, test_run_passes 200-300 s)
 TIMINGS = {"test_idle.py", "test_perf.py", "test_city_perf.py"}
 SMOKE = {"test_frame_rate.py": ["FrameRate.test_cars_drawn_between_the_steps_at_60_fps"], "test_free_ride.py": []}
 SMOKE_NEEDS = ("data/line37.json", "data/tiles.json", "data/city.routes.json", "data/city.placement.json")
@@ -152,17 +154,28 @@ def groups(rows, suite):
         yield "python", rows
 
 
-def turn(group, whole):
-    if not whole and group not in ("timings", "smoke"):
+def turn(group, whole, batch=None, pattern=None):
+    """The heavy turn a group's batch runs in. With a page test in it (a browser test; `batch` None: the whole group's),
+    alone (#1336), whole or `-k`; without one, the python group's shared turn when whole, none for a `-k` run. Inside
+    another job's turn: none of its own, and a page test refused where that turn is a shared one."""
+    pages = group != "python" and (batch is None or any(kind == "browser" for _, kind, _ in batch))
+    if not whole and not pages:
         return nullcontext()
     sys.path.insert(0, TOOLS)
     import heavy
     from baseline_store import HeavyJob, queued_turns
     if heavy.held():
         parent = int(os.environ[heavy.HELD])
-        if group == "timings" and any(j["pid"] == parent and j.get("share") for j in queued_turns()):
-            raise SystemExit("timings need an exclusive turn: run test_all.py --timings separately")
+        if pages and any(j["pid"] == parent and j.get("share") for j in queued_turns()):
+            raise SystemExit(f"{'timings' if group == 'timings' else 'page tests'} need an exclusive turn (#1336): run "
+                             f"test_all.py --{'timings' if group == 'timings' else 'browser'}{f' -k {pattern}' if pattern else ''} "
+                             "by itself, not inside a shared heavy job")
         return nullcontext()
+    if not whole:
+        # (a `-k` run's page tests: their own kind in the history, kind_of(argv); with --browser a kind of DAY_KINDS,
+        # by day whatever its time, as the full run's; by day it waits for every job running or queued before it)
+        n = sum(kind == "browser" for _, kind, _ in batch)
+        return HeavyJob(f"test_all -k {pattern} ({n} page test{'s' if n != 1 else ''})", expect=min(EXPECT[group], PAGE_TEST * len(batch)))
     # Keep the existing daytime exception for the full functional browser run (#1019).
     kind = {"python": "test_all.py", "functional": "test_all.py --browser --functional",
             "smoke": "test_all.py --smoke", "timings": "test_all.py --timings"}[group]
@@ -267,7 +280,7 @@ def main():
     for group, batch in selected:
         if not batch:
             continue
-        with turn(group, not a.pattern) as job:
+        with turn(group, not a.pattern, batch, a.pattern) as job:
             errors, omitted, wall = run(batch, group, a.timeout)
             if job:
                 job.rc = int(bool(errors))

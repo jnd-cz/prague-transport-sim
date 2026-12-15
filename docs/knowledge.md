@@ -3600,6 +3600,21 @@ Review these when realism matters; most move into the build in M2.
     three lanes towards the junction where OSM counts one. Built in a box there (2026-12-14) the three lie on the
     photo's three; the lane from the junction lies 3.5 m too far towards the kerb, in the bus bay's strip: the
     division knows no bus bay (OSM tags `bus_bay` on 21 ways of the city; this one has none).
+  - *A bus bay is a strip at its kerb* (`carriageway.with_bays`, `bus_stops`, `stops_on_edges`, #1298; measured
+    2026-12-14 on the pack's data acc3ef46). Neither the survey nor TSK draws a bay (Ohrada's is plain road in both)
+    and OSM tags `bus_bay` on 21 ways, so the source is the timetable: the posts of the stops buses and trolleybuses
+    call at (16,060 in raw/PID_GTFS.zip), each on its nearest road edge at the kerb it stands by. A post alone does
+    not say bay: of 12 sampled stops with room beside lanes of 3.25 m, read on the orthophoto, the 7 where the
+    division had a shoulder were bays or kerbside stop areas and the 5 with a lane at the kerb were stops in the
+    lane. So a bay is laid only where the carriageway leaves BAY_ROOM 2.5 m beside its lanes at their widest (the
+    class's cap), BAY 3 m wide, the lanes keeping BAY_LANE 3.25 m, at the stations 30 m before the post and 10 m
+    past it the way its buses run. Over the city: 2,001 stations at a bus stop's kerb, 581 with a bay (5.8 km, 218
+    bays on 211 edges; shoulders 412.4 → 406.3 km); a seeded sample of 12 bays on the orthophoto: 7 on a marked bay
+    or stop area, 5 not told (shadow, a roof, no paint), none in a driven lane. At Ohrada's western arm the lane
+    from the junction lies 8.0 to 3.6 m left of the road's line (8 to 3.5 m on the photo; 11.4 to 8.3 m before).
+    The lanes on that division against the pack's: kinks 3,205 → 3,195, sharp turns the same, lanes off the road
+    104,321 → 104,323, opposite left turns in each other's way 334 → 332. A bay is a `parking` strip whose source is
+    `bus stop`: nobody drives on it, and nothing stops a bus there yet.
   - *Doubled lanes are counted where a car drives* (`city_lanes.realistic`, #1188; 2026-12-14). Of the 2,757
     stations counted as doubled (another edge's lane the same way within 2.2 m) 1,841 lay outside their lane's span
     (in a junction's mouth: no lane), 334 on two levels (a bridge over a street), 456 were two edges meeting at a
@@ -3774,6 +3789,28 @@ Review these when realism matters; most move into the build in M2.
   Lehovec's and Sídliště Barrandov's turns) with 46 of 46 needed stops served, none early, 4-36 s after the
   timetable, 0 points lost. A contact in the wire counts the switch button's and the heating's current as the line
   game does: the autopilot passes a turn's contact on the button, which the ride did not count before.
+- **Walkers on the tiles' footways** (`src/footways.js`, `src/traffic.js` `_ringWalk`, `_groupRed`, #1192; the record of
+  #1140 §3): a walk is one run of the tiles' `network` layer, joined to the runs ending on the same point (the footway
+  build's mm) and, along one edge cut by a tile's edge, to its run in the neighbour tile at the point they share. On
+  line 9's first stop (Sídliště Řepy, 2026-12-14 data) the 21 tiles held 5,150 walks with 19,413 links; the walkers'
+  bench (`tools/bench/walkers.js`, 180 s at High) walked 344 m per U-turn against 340 on the line's walks, none left.
+  - *How many* (`_density`): the lane-km and footway km within 420 m, each index entry its 20 m or what is left of its
+    way (counted as one entry each, the footway km at Řepy read 38.6 km against the record's 27.4 at p90). Řepy: 5.5
+    lane-km and 27.1 km of footway, so 55 cars and 800 walkers at High; Újezd on line 22: 6.8 and 26.1.
+  - *A crossing's place is the footway node's within 6 mm*: the layer writes it in cm, the runs' points in mm; matched
+    exactly, 16 of 384 crossings found their walks, within 6 mm all of them (1,308 walks: the crossing's halves and the
+    street's own edges through the node).
+  - *A signalled crossing's kerb by its place* (`kerb`: half the lanes it crosses at 3.2 m each, at least two, and
+    0.8 m): the walkers wait at the kerb where their step ahead first comes within it. By the lanes, as on the line's
+    walks, no walker waited for a light from Újezd to Národní divadlo in 240 s: the city's lanes end at a junction's
+    mouth, where most signalled crossings lie, so no step came within 1.6 m of a lane's middle there. With it 6 walkers
+    stood for their red and 12 pressed a button in those 240 s.
+  - *Where the layer has no word yet*: a run's first point's metres along its edge (its stations' places) are its first
+    station's and half a station, so a sidewalk's offset can be read up to 1.5 m off along the street; a run with no
+    station's height is walked unseen (`under`: a bridge or a tunnel, the layer does not say which); a platform's walk
+    is one whose access lies at 0 cm. A sidewalk on a street's line (`on` 1, 3) with no survey sides was walked on the
+    street's line while the layer wrote no `on` (248 km of the 6,319 km walked); the layer gives it `on` and a stand-in
+    place since #1303 (see *A street's sidewalk the survey gives no place*), which a walk reads where it has them.
 - **Signals**: from OSM `traffic_signals` clusters near the route; never past the crossing they were
   made for (except along platforms, where the platform-head rules decide); two at one stop line are one.
   GO held for a tram in its dilemma zone (15 + v²/1.6 m). Distant signals where R < 110 m within 140 m.
@@ -4024,15 +4061,15 @@ Review these when realism matters; most move into the build in M2.
 - **Vienna-type stops**: carriageway on the doors' side 2.2–3.4 m from the track along the stop (the
   tram bed is not a car lane); facts per stop and direction in `truth.json` `stopTypes`.
 - **A stop's platform for any track and direction** (#1058; `tools/stop_platform.py`, written by
-  `tools/city_placement.py` into each stop's record of `data/city.placement.json`): the page's rules
-  (`src/platformRules.js`, `src/platforms.js` `buildStop`) with their survey reads (`tools/network.py` `Stops`), run
-  along the stop's own track: the platform's widths, whether the survey draws it, the Vienna type, the band people
+  `tools/city_placement.py` into each stop's record of `data/city.placement.json`): what were the page's rules along
+  one line's route (`src/platformRules.js`, `src/platforms.js` `buildStop`, with their survey reads in
+  `tools/network.py` `Stops`; all three gone since the page reads the records, below), run along the stop's own track: the platform's widths, whether the survey draws it, the Vienna type, the band people
   stand in and the lanes they walk, the sign's pole and a rule's shelter. Measured on graph 5aebb959 (snapshot
   2026-12-09a), 634 stops: 40 Vienna-type, 585 with a platform of their own (14 of them the timetable's point's, no
   OSM platform bound), 9 where the survey alone draws one, no stand-in; the survey draws 602 of them and the page a
   strip at 23; the pole stands at the sign's at 623 and by the rule at 11; a rule's shelter stands at 190: only where
   OSM tags the stop's platform with one and no surveyed shelter stands near (maintainer, PR #1198, 2026-12-10; the
-  page's rule for our own stops stood one at every stop, which over the city gave 470, 267 of them where OSM tags none). Against the page's rules on the five lines' files (`stop_platform.py --check`), 164 of
+  page's rule for our own stops stood one at every stop, which over the city gave 470, 267 of them where OSM tags none). Against the page's rules on the five lines' files (`stop_platform.py --check`, while both stood), 164 of
   the 173 stops matched are the same to 1 cm and 1 m; the rest: the four lines' first stops whose route begins at
   them (below), three whose stop points the two builds place 1.4-2.8 m apart (#1026), Flora A (OSM draws it as two
   ways, 4.88 and 4.75 m out), and Královka, whose city stop point lies 20 and 57 m before its signs.
@@ -4061,6 +4098,38 @@ Review these when realism matters; most move into the build in M2.
   behind (`stop_behind`): 33 more stops have their platform's ends (583 → 616), and of the 7 that read as Vienna-type
   with the rule's fallback kerb of 6.0 m, five are none (Karlovo náměstí B, an island; Nádraží Holešovice, Náměstí
   Bratří Synků, Sídliště Ďáblice, Čechovo náměstí) and two have their kerb (Vysočanská 3.4, Vozovna Žižkov 4.8 m).
+  **The page reads the records and the tiles draw them, for both directions** (#1058, PR #1301): the tiles'
+  `platforms` layer holds, beside the strips, every stop's sign at its pole and its rule's shelter
+  (`tools/tile_platforms.py` `furniture`: 634 signs and 190 shelters over 229 tiles, 170 kB, on graph dc3f5662), and
+  both games draw them from it (`src/platforms.js` `buildStopFurniture`); the city's page stood signs at its own
+  route's stops only, the line game worked the opposite direction's out of its line file at each start.
+  `game.platforms` are the stops the route and the back route pass (`src/platformRules.js` `platformsOf`). On the
+  five lines all 174 stops keep their kerb, band and walk lanes; of the oncoming trams' 177 stop points 36 move
+  1.1-13.3 m, most of them on to 1 m before the stop's own sign where it stands past OSM's platform end (the
+  record's `p1`); Lazarská's two pieces of one platform are one stop point (lines 9, 23), Královka has one for line
+  23's trams back, and the unnamed platforms that are no stop (one on lines 9, 22, 23) are passed. A stop with no
+  platform's ends is 30 m back from 1 m past its sign for them (Staroměstská's sign on the bridge). **A sign stands on the tiles' ground**
+  where the survey draws the platform or the stop is Vienna-type: 801 of the 824 things, the ground a median 7 cm
+  under 0.18 m over the rail (the middle 90 %: -0.20 to +0.07 m), which is where the page stood them all; 16 on a
+  strip's top; 7 where the ground lies over 1 m off (a deck under or over the stop: Lihovar, Hlubočepy,
+  Staroměstská, Dědina, K Barrandovu) keep 0.18 m over the rail. **A surveyed shelter's model** (P.3, P.7, P.12, or
+  none for a footprint under 1 m long or 1 m wide or less) is the build's too (`tools/features.py` `shelter_model`,
+  the page's `shelterOf` rule run once).
+  **The maintainer's platforms** (`cityPlatforms`, #967's 12 answers, in since PR #1301): 12 of the 18 stops with no
+  platform's ends have them (628 of 634; left: Bílá Hora, Královka, Nádraží Braník, Divoká Šárka, Staroměstská's two).
+  A given platform of `type` "platform" is no Vienna-type stop whatever carriageway the survey has beside it
+  (`tools/city_placement.py`; Lihovar C and D read as ones, kerbs 4.9 and 5.3 m out, in a survey that still has the
+  ground under the bridge's approach there); one of type "street" says only that the stop has no platform strip of
+  its own, its kind stays the survey's (maintainer, PR #1301, 2026-12-14: "sidewalk level"; Líbeznická and Pražské
+  Jezulátko board from the sidewalk, 1.4 m right of the track in the survey). Lihovar C and D are part of the
+  bridge's sidewalk behind a high kerb, shared with cyclists, no strip (maintainer, PR #1301; facts of
+  `stopPlatforms`, `ground`). 39 Vienna-type stops, 3 strips then. A stop with a platform bound and no ends gets a
+  card of the "stops with no platform" set (`tools/city_stops_review.py`: Bílá Hora C, Divoká Šárka C, Královka G). **A platform is bound to the
+  edge it lies beside** where two edges' paths tie (a track's path runs on past its edge's ends,
+  `tools/city_platforms.py` `world`): the given platform at Ústřední dílny DP G, beside edge 2390 from its fourth
+  metre, went to the edge before it and its stop point to that edge's end, 37 m before the front the maintainer
+  gave; 104 of 689 platforms change their edge, the stops' records at three stops. A strip's far face goes down to
+  the tiles' ground only where that lies within 1 m under the rail (a stop on a deck the tiles' ground lies far under).
   A line's file has the same gap at its first stop (Levského, Bílá Hora, Spojovací, Sídliště Řepy: the page finds no
   platform there, the build does). A stop with no platform bound takes its Vienna type over the timetable's
   platform, as a line's does, in place of the 30 m before its stop point (5 stops' kerbs move: Staroměstská's two
