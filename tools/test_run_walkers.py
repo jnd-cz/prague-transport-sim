@@ -9,6 +9,8 @@ where five or more wait and someone gets off. There:
 - one coming to the stop, set due a few seconds after the tram stands (st.nextCome), is a walker of the traffic on an
   access's walk going to it, comes off the footways there and walks in to a door as the line game's comer (its figure
   drawn), and boards (the autopilot taken off while it does, the doors left open);
+- one more coming due as the tram is ready to leave (st.sched moved to then) runs, on the footways and along the platform,
+  and the autopilot waits for them with the doors open: they board, waited for (WAITED_FOR points once the stop is done);
 - those getting off walk to the access nearest their door and on as walkers of the traffic, from where the access is."""
 import faulthandler
 import json
@@ -66,7 +68,8 @@ COME = """async ([dt, i, due, max]) => {
     if (!runner) runner = G.runners.find((r) => !runners0.has(r)) || null;
     out.frames.push({ t: +G.clock.toFixed(1), onFoot: G.onFoot.length, walkerIn: walker ? TR.slots.includes(walker.w) : null,
       walkerS: walker ? +walker.w.s.toFixed(1) : null, runner: runner ? runner.state : null, runnerS: runner ? +runner.s.toFixed(1) : null,
-      drawn: runner ? P.recs.some((x) => x.key === runner) : null, waiting: st.waiting, aboard: G.pax.aboard, doors: G.doorState });
+      drawn: runner ? P.recs.some((x) => x.key === runner) : null, waiting: st.waiting, aboard: G.pax.aboard, doors: G.doorState,
+      toAccess: [...A.crowd.pax.ghosts.values()].filter((g) => g.along?.access).length });
     if (runner?.state === 'aboard') break;
   }
   if (walker) out.walker = { from: walker.from, at: walker.at, dir: walker.dir, slot: walker.slot, taken: !!walker.e.taken };
@@ -79,6 +82,32 @@ COME = """async ([dt, i, due, max]) => {
 SPY = """() => {
   const G = window.ride.game, f = G._spawnWalker;
   G._spawnWalker = function (st, from, at) { f.call(this, st, from, at); const r = this.runners[this.runners.length - 1]; r.s0 = +r.s.toFixed(1); r.at = at; };
+}"""
+
+# one due `due` s on, the tram ready to leave `ready` s on (st.sched): the autopilot on; until they are aboard or it leaves
+RUN = """async ([dt, i, due, ready, max]) => {
+  const A = window.ride, G = A.game, T = G.tram, st = G.stops[i];
+  const { Autopilot } = await import('/src/autopilot.js');
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  A.pilot = new Autopilot();
+  const runners0 = new Set(G.runners), feet0 = new Set(G.onFoot);
+  st.nextCome = G.clock + due; st.sched = G.clock + ready;
+  let e = null, r = null, waitedFor = false, held = false, ran = false, toAccess = 0, ranOnFoot = false;
+  const t0 = G.clock;
+  for (let k = 0; k < max && st.departClock === null; k++) {
+    A.step(dt, 10);
+    await frame();
+    e = e || G.onFoot.find((x) => !feet0.has(x)) || null;
+    if (e?.ran && !e.taken) ranOnFoot = true;
+    r = r || G.runners.find((x) => !runners0.has(x)) || null;
+    if (r?.ran) ran = true;
+    if (e?.waitedFor || r?.waitedFor) waitedFor = true;
+    if (st.readyAt != null && G.runnersFor(st) && G.doorState === 'open') held = true;
+    toAccess = Math.max(toAccess, [...A.crowd.pax.ghosts.values()].filter((g) => g.along?.access).length);
+    if (r?.state === 'aboard') break;
+  }
+  return { onFoot: !!e, ranOnFoot, ran, waitedFor, held, readyAt: st.readyAt == null ? null : +(st.readyAt - t0).toFixed(1), state: r ? r.state : null,
+    waited: st.waited ?? 0, cameRan: G.came.ran, t: +(G.clock - t0).toFixed(1), doors: G.doorState, toAccess };
 }"""
 
 # on with the autopilot past the stop, those getting off walking to the accesses
@@ -94,7 +123,7 @@ ON = """async ([dt, i, max]) => {
     ghosts = Math.max(ghosts, C.pax.ghosts.size);
     toAccess = Math.max(toAccess, [...C.pax.ghosts.values()].filter((g) => g.along?.access).length);
   }
-  return { ghosts, toAccess, outs: window._outs, done: st.done, left: C.pax.ghosts.size };
+  return { ghosts, toAccess, outs: window._outs, done: st.done, left: C.pax.ghosts.size, waited: st.waited ?? 0 };
 }"""
 
 
@@ -145,10 +174,18 @@ def main_test(base):
         check(run is not None and run["look"] == w["slot"], "the same figure (the walker's look)")
         check(any(f["drawn"] for f in F), "drawn walking in (the page's People)")
         check(run is not None and run["state"] == "aboard", f"and boards: {run and run['state']}, aboard {F[-1]['aboard']}")
+        q = page.evaluate(RUN, [STEP, at["i"], 6, 1, 1200])
+        print(json.dumps(q, ensure_ascii=True))
+        check(q["onFoot"] and q["ranOnFoot"], "one due as the tram is ready to leave runs on the footways")
+        check(q["ran"] and q["state"] == "aboard", f"and along the platform, and boards: {q['state']}")
+        check(q["readyAt"] is not None and q["held"] and q["waitedFor"],
+              f"the autopilot ready to leave ({q['readyAt']} s) waits for them with the doors open")
         o = page.evaluate(ON, [STEP, at["i"], 2400])
         print(json.dumps(o, ensure_ascii=True))
+        check(o["waited"] >= 1, f"waited for at the stop: {o['waited']} (WAITED_FOR points each)")
         outs = o["outs"] or []
-        check(o["toAccess"] > 0, f"those getting off walk to an access: {o['toAccess']} at most at once of {o['ghosts']} walking off")
+        most = max([o["toAccess"], q["toAccess"]] + [f["toAccess"] for f in F])
+        check(most > 0, f"those getting off walk to an access: {most} at most at once")
         check(len(outs) > 0 and all(x["walker"] and x["n"] == 1 for x in outs),
               f"and walk on from it as walkers of the traffic: {len(outs)} ({outs[:4]})")
         check(o["done"] and o["left"] == 0, "past the stop nobody is left walking off the platform")

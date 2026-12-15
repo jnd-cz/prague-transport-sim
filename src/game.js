@@ -51,10 +51,10 @@ export const fmtDev = (d) => {
 // (#249) those walking in while the tram stands at a stop (src/game.js _updateRunners): their walk and their run (m/s, the base and
 // the drawn span); one runs once a walk would not reach the door RUN_IF s before the departure time but a run would RUN_HOPE s after
 // it; WAITED_FOR points each one running for the tram the driver waited for who got on
-const WALK_V = [1.2, 0.3], RUN_V = [3.4, 0.6], RUN_IF = 2, RUN_HOPE = 8, WAITED_FOR = 5;
+export const WALK_V = [1.2, 0.3], RUN_V = [3.4, 0.6], RUN_IF = 2, RUN_HOPE = 8, WAITED_FOR = 5;
 // (#942) one walking or running in joins their door from where they are once this near it along the platform (m) with the doors
 // passable, and goes on at their own pace: with nobody at the door straight to the step foot (src/passengers/boarding-state.js)
-const JOIN_D = 2.5;
+export const JOIN_D = 2.5;
 // (#945) the stop's crowd sets off for the doors as the tram rolls in: from COME_V m/s on, within COME_NEAR m of the sign,
 // to where its front will stand: the sign, or behind a tram standing in the way (standing REBIND_D m or more from there, a
 // driver stopping short, they pick their doors again on its arrival from where they stand); each at a pace by the way to
