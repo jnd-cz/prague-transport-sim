@@ -20,6 +20,7 @@ import { CONTACT_WIRE } from './models.js';
 
 const DELTA_RISE = 0.45, DELTA_HALF = 1.0;
 const ARM_MAX = 9;        // m: an anchor farther from its track reaches it by no arm (tools/catenary.py ARM)
+const ONE_LINE = 3 * Math.PI / 180;  // a pole's arms leaving within this of each other are one arm (tools/catenary.py one_arm)
 const POLE_H = 7.4;       // m: the pole's mesh
 
 let shared = null;
@@ -103,7 +104,7 @@ export function buildOverhead(tracks, supports) {
   let drawn = 0, arms = 0, elsewhere = 0, under = 0;
   // (a span over several tracks is recorded once a track, tools/catenary.py cross: one wire between its two anchors,
   // at the height the build gives them all, each track's delta hung from it; it was a wire a track, a few cm apart, #1174)
-  const strung = new Set(), tied = new Set(), rosed = new Set();
+  const strung = new Set(), tied = new Set(), rosed = new Set(), lone = new Map();
   for (const sp of spans(supports).values()) {
     const t = trackAt(byEdge, sp.edge, sp.span);
     if (!t) { elsewhere++; continue; }
@@ -129,15 +130,17 @@ export function buildOverhead(tracks, supports) {
     }
     let a = sp.L, b = sp.R;
     if (!a || !b) {
-      // a bracket arm from the one anchor to 0.8 m past the track, on the anchor's level; none from a far one, whose
-      // span's other anchor stands in another tile (the build gives a lone far anchor no height)
+      // a bracket arm, drawn below with the pole's others on its line; none from a far one, whose span's other anchor
+      // stands in another tile (the build gives a lone far anchor no height)
       const side = a ? 1 : -1;
       a = a || b;
       if (a.lat > ARM_MAX) continue;
-      b = { x: t.x - t.hy * -side * 0.8, y: t.y + t.hx * -side * 0.8, end: true };
-      arms++;
+      const k = `${a.x},${a.y}`;
+      if (!lone.has(k)) lone.set(k, []);
+      lone.get(k).push({ a, t, side, zw, th: Math.atan2(t.y - a.y, t.x - a.x), d: Math.hypot(t.x - a.x, t.y - a.y) });
+      continue;
     }
-    const za = a.hz ?? b.hz, zb = b.end ? za - 0.25 : b.hz ?? za;
+    const za = a.hz ?? b.hz, zb = b.hz ?? za;
     if (!pair || !strung.has(pair)) { wire.push(V(a.x, za, a.y), V(b.x, zb, b.y)); if (pair) strung.add(pair); }
     // the delta under the span over this track: a hanger down to DELTA_RISE over the wire, two legs fore and aft
     const la = Math.hypot(t.x - a.x, t.y - a.y), lb = Math.hypot(t.x - b.x, t.y - b.y), u = la / ((la + lb) || 1);
@@ -145,6 +148,29 @@ export function buildOverhead(tracks, supports) {
     wire.push(V(t.x, zs, t.y), apex);
     for (const k of [-1, 1]) wire.push(apex, V(t.x + k * DELTA_HALF * t.hx, zw, t.y + k * DELTA_HALF * t.hy));
     drawn++;
+  }
+  // a pole's bracket arms on one line are one arm (tools/catenary.py one_arm puts a nearer track's arm on the farther
+  // one's line): from the pole to 0.8 m past its farthest track at the highest of their heights, each track's delta hung
+  // from it; it was an arm a track, each at its own height and ending past its own track, two arms seen (#1332)
+  for (const all of lone.values()) {
+    const groups = [];
+    for (const l of all) {
+      const g = groups.find((g) => Math.abs(((l.th - g[0].th) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) <= ONE_LINE);
+      if (g) g.push(l); else groups.push([l]);
+    }
+    for (const g of groups) {
+      const far = g.reduce((p, l) => (l.d > p.d ? l : p)), a = far.a, t = far.t, s = far.side;
+      const za = Math.max(...g.map((l) => l.a.hz)), zb = za - 0.25;
+      const bx = t.x - t.hy * -s * 0.8, by = t.y + t.hx * -s * 0.8, L = Math.hypot(bx - a.x, by - a.y) || 1;
+      wire.push(V(a.x, za, a.y), V(bx, zb, by));
+      arms++;
+      for (const l of g) {
+        const u = Math.min(1, l.d / L), zs = za + (zb - za) * u, tz = Math.min(l.zw + DELTA_RISE, (zs + l.zw) / 2), apex = V(l.t.x, tz, l.t.y);
+        wire.push(V(l.t.x, zs, l.t.y), apex);
+        for (const k of [-1, 1]) wire.push(apex, V(l.t.x + k * DELTA_HALF * l.t.hx, l.zw, l.t.y + k * DELTA_HALF * l.t.hy));
+        drawn++;
+      }
+    }
   }
   const out = [];
   if (wire.length) {

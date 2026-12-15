@@ -448,6 +448,15 @@ class Surveyed(unittest.TestCase):
         self.assertGreater(len(left), 4)
         self.assertEqual(left, stations)        # (every station's left from the centre pole, none from the rule)
 
+    def test_where_the_rule_finds_no_place_the_archives_poles_hold_the_span(self):
+        # (#1332: a junction, no kerb in reach (a carriageway 40 m wide over the tracks): the rule stands nothing; the
+        # archive's two poles 3.5 m off the tracks, 3 m apart along, hang a span between them; one 12 m out stays unused)
+        wide = line(roads=[{"p": [[0, 0], [200, 0]], "w": 60}], length=60)
+        self.assertEqual(C.Rule(wide).supports(), [])
+        spare = sv((29, 3.5, False, "n"), (32, -6.5, False, "s"), (35, 12, False, "far"))
+        got = C.Rule(wide).supports(spare=spare)
+        self.assertEqual(sorted((round(s, 1), side, a[4]["sid"]) for s, side, a in got), [(30.5, -1, "s"), (30.5, 1, "n")])
+
     def test_the_rule_fills_a_gap_between_surveyed_spans_evenly(self):
         r = C.Rule(line())
         self.assertEqual(r.fill([50.0, 80.0, 170.0]), [25.0, 102.5, 125.0, 147.5, 195.0])  # (30 m: none; 90 m: three)
