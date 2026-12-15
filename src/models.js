@@ -285,6 +285,8 @@ export function loadVehicle(v, get = fetchBody) {
   })());
   return loads.get(v.id);
 }
+// whether vehicle `id`'s load has begun (a ride's start names the model's load on its loading screen where not, #1315)
+export const vehicleAsked = (id) => loads.has(id);
 
 // A vehicle's template forgotten (an installed package removed, or refused by its check: src/packages.js)
 export function forgetVehicle(id) { loads.delete(id); gltfProtos.delete(id); forgetRigged(id); }
@@ -903,8 +905,24 @@ function arrowTexture(dir) {
   return arrowTextures[dir];
 }
 
-export function makeSwitchIndicator({ y = 6.15, hang = true } = {}) {
-  // hangs from the span wire: origin at track level, box at ~6.2 m; on a support (`hang` false) its box at `y` alone
+// A switch's number plate under its lamp (#1252; the maintainer's photo of switch 663's): black characters on white,
+// each in a cell of its own, PLATE_CELL m wide (larger than the real one, ~0.08 m, to be read from the cab)
+const PLATE_CELL = 0.11, PLATE_H = 0.22;
+const plateTex = new Map();
+function numberPlateTexture(text) {
+  if (!plateTex.has(text)) plateTex.set(text, keptTexture(64 * text.length, 128, (c, w, h) => {
+    c.fillStyle = '#f2f2ee'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#8a8a8a'; c.lineWidth = 3;
+    for (let i = 0; i < text.length; i++) c.strokeRect(i * 64 + 1.5, 1.5, 61, h - 3);
+    c.fillStyle = '#141414'; c.font = 'bold 92px Arial Narrow, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let i = 0; i < text.length; i++) c.fillText(text[i], i * 64 + 32, h / 2 + 6, 58);
+  }));
+  return plateTex.get(text);
+}
+
+export function makeSwitchIndicator({ y = 6.15, hang = true, number = null } = {}) {
+  // hangs from the span wire: origin at track level, box at ~6.2 m; on a support (`hang` false) its box at `y` alone;
+  // `number`: the switch's, on a plate under the box
   const g = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.48, 0.3), lambert(0x111111));
   box.position.y = y;
@@ -916,6 +934,15 @@ export function makeSwitchIndicator({ y = 6.15, hang = true } = {}) {
     const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.5, 0.04), lambert(0x333333));
     hanger.position.set(0, y + 0.45, 0);
     g.add(hanger);
+  }
+  if (number) {
+    const text = String(number).slice(0, 8);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(PLATE_CELL * text.length, PLATE_H), new THREE.MeshLambertMaterial({ map: numberPlateTexture(text) }));
+    plate.position.set(0, y - 0.24 - 0.04 - PLATE_H / 2, 0.1);
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.06, 0.04), lambert(0x8a8a8a));
+    stem.position.set(0, y - 0.24 - 0.02, 0.1);
+    g.add(plate, stem);
+    g.userData.plate = text;
   }
   g.userData.set = (dir, blinkOff = false) => {
     const tex = arrowTexture(blinkOff ? 'off' : dir);
@@ -1018,7 +1045,8 @@ export function makeSwitchNumberPlate(number) {
   return signOnPole(tex, w, h, 2.6 + h / 2);
 }
 
-// the call signal on its own pole: the junctions' box, dark until a request is registered (registration: the later issue)
+// the call signal on its own pole: the junctions' box, dark until a request is registered; userData.set(lit) lights the
+// strip of the way registered ('left' | 'straight' | 'right'; 'none' dark: src/speedSwitch.js)
 export function makeCallSignal() {
   const g = new THREE.Group(), top = 3.6;
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, top + 0.25, 8), lambert(0xa9adb0));
@@ -1030,6 +1058,10 @@ export function makeCallSignal() {
   g.add(pole, box, face);
   g.userData.pole = pole;
   g.userData.boardTop = top + 0.21;
+  g.userData.set = (lit) => {
+    const tex = callTexture(lit || 'none');
+    if (face.material.map !== tex) { face.material.map = tex; face.material.needsUpdate = true; }
+  };
   return g;
 }
 
@@ -1049,21 +1081,26 @@ export function makeEntrySignal(state = 'go') {
 }
 
 // The switch signal: two boxes with cut corners on a pole bracket about 5 m up, the white LED dart above (the set way;
-// blinking while locked) and the number box below. The number stays dark here: without registration the switch is
-// passed as a lockable one, 15 km/h (D 1/2 § 30.4; registration and the number are the later issue). Same API as
-// makeSwitchIndicator: userData.set(dir, blinkOff).
+// blinking while locked; 'off' dark) and the number box below, lit with the speed where the switch was registered
+// (src/speedSwitch.js; without, it is passed as a lockable one, 15 km/h, D 1/2 § 30.4). As makeSwitchIndicator:
+// userData.set(dir, blinkOff, number), number null for a dark box.
 const dartTex = {};
 function dartTexture(dir) {
   return (dartTex[dir] ||= keptTexture(216, 150, (g, w, h) => drawLedPanel(g, dir === 'off' ? { kind: 'chevron', dark: true } : { kind: 'chevron', dir }, w, h)));
 }
 let numberDarkTex = null;
+const numberTex = {};
+function speedNumberTexture(v) {
+  return (numberTex[v] ||= keptTexture(216, 150, (c, w, h) => drawLedPanel(c, { kind: 'number', v }, w, h)));
+}
 export function makeSpeedSwitchSignal() {
   const g = new THREE.Group(), y = 5.0;
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, y + 0.5, 8), lambert(0xa9adb0));
   pole.position.y = (y + 0.5) / 2;
   const mat = new THREE.MeshBasicMaterial({ map: dartTexture('straight'), alphaTest: 0.5 });
   numberDarkTex ||= keptTexture(216, 150, (c, w, h) => drawLedPanel(c, { kind: 'number', dark: true }, w, h));
-  for (const [dy, m] of [[0.25, mat], [-0.25, new THREE.MeshBasicMaterial({ map: numberDarkTex, alphaTest: 0.5 })]]) {
+  const num = new THREE.MeshBasicMaterial({ map: numberDarkTex, alphaTest: 0.5 });
+  for (const [dy, m] of [[0.25, mat], [-0.25, num]]) {
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.4, 0.16), lambert(0x111111));
     box.position.set(0, y + dy, 0.12);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.42), m);
@@ -1073,9 +1110,10 @@ export function makeSpeedSwitchSignal() {
   g.add(pole);
   g.userData.pole = pole;
   g.userData.boardTop = y + 0.46;
-  g.userData.set = (dir, blinkOff = false) => {
-    const tex = dartTexture(blinkOff ? 'off' : dir);
+  g.userData.set = (dir, blinkOff = false, number = null) => {
+    const tex = dartTexture(blinkOff ? 'off' : dir), nt = number === null ? numberDarkTex : speedNumberTexture(number);
     if (mat.map !== tex) { mat.map = tex; mat.needsUpdate = true; }
+    if (num.map !== nt) { num.map = nt; num.needsUpdate = true; }
   };
   return g;
 }

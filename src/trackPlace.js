@@ -11,8 +11,14 @@
 // switches under the tram's body are held (a request waits until it has left them). Moving back retraces the route. A
 // repositioning (`seek`: the start, a reset after a wrong switch) goes along the route without the graph's switches.
 //
+// The radio (#1254, src/switchRadio.js), for a place that locks: its requests ask a switch for the route's leg as its
+// front passes the switch's receiver (`requestAhead`'s `lockWithin`), and a switch faced it holds until its rear has
+// left the switch's frog; ahead of the receiver it only looks: a switch another tram holds or stands over is where it
+// must wait, before the receiver (`waitAt`). At a switch still moving to its leg it stands at the tip.
+//
 // Past the route's ends (the run-in and run-out the line file draws beyond its termini, `pathExt`, which its route
 // pieces do not cover) the place has no edge: `edge` is null and `s` runs on.
+import { frogOf } from './switchRadio.js';
 
 export class TrackPlace {
   // `route`: GraphRoute; `s`: where it starts; `length`: the tram's (m), for the switches it holds; `locking`: its route
@@ -24,7 +30,8 @@ export class TrackPlace {
     this.locks = locking ? new Set() : null; // the switches its requests hold
     this.log = { passed: 0, onRoute: 0, wrong: 0 }; // facing switches driven over: in the leg the route asked for, not
     this.blocked = null;  // the route's piece (its index) ending at a switch set against it, while the tram stands at its tip
-    this.held = [];       // [switch, s of its node]: the switches under the tram
+    this.held = [];       // [switch, s of its node, m past it held]: the switches under the tram
+    this.waitAt = null;   // the route position before a switch's receiver it must stand at (requestAhead), or null
     this.seek(s);
   }
 
@@ -58,6 +65,7 @@ export class TrackPlace {
   advance(ds) {
     if (ds < 0) return this._back(-ds);
     const want = this._s + ds;
+    let still = true;
     const P = this.route.pieces, last = P.length - 1;
     while (ds > 0) {
       if (this.beyond < 0) { const t = Math.min(ds, -this.beyond); this.beyond += t; ds -= t; continue; }
@@ -75,18 +83,21 @@ export class TrackPlace {
           this.blocked = this.i;
           break;
         }
+        // (moving to its leg still: at its tip until it lies still, #1254)
+        if (!sw.still) { still = false; break; }
         this.log.passed++;
-        if (sw.lock === this) { sw.lock = null; this.locks.delete(sw); }
+        // (a place that locks holds it until its rear has left the frog: _release; else its request let go here)
+        if (sw.lock === this && !this.locks) sw.lock = null;
         this.log.onRoute++;
-        this._hold(sw, p.s1);
+        this._hold(sw, p.s1, this.locks ? frogOf(sw.graph, sw) : 0.5);
       }
-      if (p.trailing) { p.trailing.set = p.exit; this._hold(p.trailing, p.s1); }
+      if (p.trailing) { p.trailing.set = p.exit; this._hold(p.trailing, p.s1, 0.5); }
       this.blocked = null;
       this.i++;
       this.off = P[this.i].from;
     }
     this._sync();
-    if (this.blocked === null) this._s = want;
+    if (this.blocked === null && still) this._s = want;
     this._release();
     return this._s;
   }
@@ -112,15 +123,38 @@ export class TrackPlace {
     return this._s;
   }
 
-  // A route request: the route's leg asked of every switch it faces within `reach` m ahead. The route position of the
-  // first one that stays against it (a tram over it), or null.
-  requestAhead(reach) {
+  // A route request: the route's leg asked of every switch it faces within `reach` m ahead, those within `lockWithin`
+  // m (its receiver passed) and so held for it; of the ones further on, a switch another tram holds or stands over is
+  // where it must wait: `waitAt`, `receiver` m before its tip (#1254). The route position of the first one asked that
+  // stays against it (a tram over it, another's request), or null.
+  requestAhead(reach, lockWithin = Infinity, receiver = 0) {
+    const P = this.route.pieces, by = this.locks ? this : null;
+    this.waitAt = null;
+    if (this.beyond) return null;
+    for (let i = this.i; i < P.length - 1; i++) {
+      const p = P[i], d = p.s1 - this._s, sw = p.facing;
+      if (d > reach) break;
+      if (!sw) continue;
+      if (d > lockWithin) {
+        if (!sw.freeFor(by)) { this.waitAt = p.s1 - receiver; return null; }
+        continue;
+      }
+      // (at its receiver while another tram holds it or stands over it: it waits there, whichever way it lies; past it
+      // the front is in: it goes on)
+      if (receiver && d > receiver - 0.5 && !sw.freeFor(by)) { this.waitAt = p.s1 - receiver; return null; }
+      if (!sw.request(p.leg, by)) return p.s1;
+    }
+    return null;
+  }
+
+  // the route position of the first switch it faces between `from` and `to` m ahead, or null
+  facingAhead(from, to) {
     const P = this.route.pieces;
     if (this.beyond) return null;
     for (let i = this.i; i < P.length - 1; i++) {
-      const p = P[i];
-      if (p.s1 - this._s > reach) break;
-      if (p.facing && !p.facing.request(p.leg, this.locks ? this : null)) return p.s1;
+      const d = P[i].s1 - this._s;
+      if (d > to) break;
+      if (P[i].facing && d > from) return P[i].s1;
     }
     return null;
   }
@@ -133,7 +167,7 @@ export class TrackPlace {
     for (let i = this.i; i < P.length - 1; i++) {
       const p = P[i], d = p.s1 - this._s;
       if (d > within) break;
-      if (d > reach && p.facing?.lock === this) { p.facing.lock = null; this.locks.delete(p.facing); }
+      if (d > reach && p.facing?.lock === this && !this.held.some((h) => h[0] === p.facing)) { p.facing.lock = null; this.locks.delete(p.facing); }
     }
   }
 
@@ -144,14 +178,18 @@ export class TrackPlace {
     this.locks.clear();
   }
 
-  _hold(sw, at) { sw.over++; this.held.push([sw, at]); }
+  _hold(sw, at, past) { sw.over++; this.held.push([sw, at, past]); }
 
-  // let go of the switches the tram's rear has left (all of them: `all`)
+  // let go of the switches the tram's rear has left, `past` m beyond the node: a faced one's frog for a place that
+  // locks (its request's hold ends there too, #1254), else 0.5 m (all of them: `all`)
   _release(all = false) {
     if (!this.held.length) return;
-    this.held = this.held.filter(([sw, at]) => {
-      const keep = !all && this._s - this.length <= at + 0.5 && this._s >= at - 0.5;
-      if (!keep) sw.over--;
+    this.held = this.held.filter(([sw, at, past]) => {
+      const keep = !all && this._s - this.length <= at + past && this._s >= at - 0.5;
+      if (!keep) {
+        sw.over--;
+        if (sw.lock === this) { sw.lock = null; this.locks?.delete(sw); }
+      }
       return keep;
     });
   }

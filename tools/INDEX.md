@@ -191,6 +191,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `survey_ground_answers.py` (-I): The user's answers to the survey-ground review cards into data/truth.json surveyGround.places… · DEVELOPING.md › Review mode
 - `survey_street.py` (-P -E): The survey's street surface (#1018): what the street is fitted to, in place of IPR's raster.
 - `switch_lamps_review.py` (-P -E): The way a switch's lamp shows where its ways part to both sides (#1252), for the maintainer's review, answered into
+- `switch_numbers_review.py` (-P -E): Which fork a row of the site's switch register is, for the maintainer's review (#1252), answered into data/truth.json
 - `sysinfo.py` (-I): How many things to run at once: by cores and by free memory (the parallel tools cap themselves by it). · DEVELOPING.md › The single steps
 - `ti_review.py` (-P -E): What the public TI map service's supports really are, by sample (#277; the maintainer, 2026-12-05: "Newly found
 - `ti_scan.py` (-P -E): The public TI map service's supports kept while it is served (#277; the maintainer, 2026-12-04: the TI files are no
@@ -199,12 +200,12 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `ties.py` (-P -E): Ties broken by place (#812). An STRtree's hits come in the order of its traversal, not of its geometries, and
 - `tile_bridges.py` (-P -E): A bridge model cut for the city's tiles, in the build (#1059, #13, #71): the trams' space taken out… · DEVELOPING.md › Review mode
 - `tile_decks.py` (-P -E): The survey's decks per tile (#1059, #720): every area of level 1 or more of data/city.dtm.json (a bridge's · DATA.md › Publishing
-- `tile_features.py` (-P -E): The city's placed objects cut to its 500 m tiles, each with the height of the ground it stands on (#715 s… · DATA.md › Publishing
+- `tile_features.py` (-P -E): The city's placed objects cut to its 500 m tiles, each with the height of the ground it stands on… · DEVELOPING.md › Review mode
 - `tile_file.py` (-I): A tile's files and the tiles' index (#715 stage D, #31, #1149): what the page fetches as its window reaches a ti… · DATA.md › Publishing
 - `tile_keys.py` (-P -E): A key per tile of the city's ground (#715 C5): what a tile's build read, kept beside the tile, so… · DEVELOPING.md › The city's steps
 - `tile_network.py` (-P -E): The tiles' `network` layer (#1189, step 3 of #1140; docs/decisions/2026-12-10-city-traffic.md §3, §4, §6):… · DATA.md › Publishing
 - `tile_objects.py` (-P -E): The city's buildings, retaining walls and trees cut to its 500 m tiles, with their heights from the… · DEVELOPING.md › Review mode
-- `tile_platforms.py` (-P -E): The stops' platforms the survey does not draw, as raised strips cut to the city's 500 m tiles (#1058, #3… · DATA.md › Publishing
+- `tile_platforms.py` (-P -E): The stops' platforms the survey does not draw, as raised strips, and every stop's sign and rule's shelte… · DATA.md › Publishing
 - `tile_tracks.py` (-P -E): The city's tracks cut to its 500 m tiles, each point with its top of rail and the rails' lean from t… · DEVELOPING.md › Review mode
 - `tile_trees.py` (-P -E): The city's trees as they are drawn, decided in the build (#31, #715 stage D; the rules of src/trees.j… · DEVELOPING.md › Review mode
 - `tile_tunnels.py` (-P -E): The trams' tunnels for the city's tiles: the tube, the floor and the portal faces (#1059, #31; by rule, #1… · DATA.md › Publishing
@@ -254,6 +255,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `batch.html` (page): Bench Batch · DEVELOPING.md › Page checks and tests
 - `city_area.py` (-P -E): The city's lidar area by distance from its tram tracks (#276: to scale terrain_mesh.py's line 17 to Prague).
 - `city_lanes.py` (-P -E): The city's lane graph, measured before it is built (#1140 step 1, docs/decisions/2026-12-10-city-traffic.md): what
+- `city_run.js` (page): Dev check (not part of the game): a run of the timetable on the city's page driven by the autopilot… · DEVELOPING.md › Headless checks
 - `city_signals.js` (page): Dev check (not part of the game): a run of the timetable on the city's page driven by the autopilot through its
 - `city_signals.py` (-P -E, browser): The signals on the city's page, measured on runs over the line games' routes (#1195): for… · DEVELOPING.md › Review mode
 - `city_survey.py` (-P -E): The city's survey against each line's own (#715 step 4): data/city.dtm.json (tools/dtm.py --cit… · DEVELOPING.md › The city's steps

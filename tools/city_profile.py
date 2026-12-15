@@ -203,7 +203,7 @@ def measure(args):
                 at = ref["at"] - 900
                 hm = f"{int(at // 3600):02d}:{int(at % 3600 // 60):02d}"
                 page.evaluate("document.getElementById('optModel').value = 't3h'; window.runSeed = 1")
-                page.evaluate(f"() => window.cityPage.begin('?trip={ref['id']}&stop={ref['si']}&time={hm}{tail}')")
+                page.evaluate(f"() => window.cityPage.begin('?trip={ref['id']}&stop={ref['si']}&time={hm}{tail}').then(() => null)")
                 page.wait_for_function(f"() => window.cityPage.ride?.url?.includes('{ref['id']}') && document.getElementById('menu').classList.contains('hidden')",
                                        timeout=300000)
                 page.wait_for_timeout(4000)  # (the ride's start: its tiles and trams)

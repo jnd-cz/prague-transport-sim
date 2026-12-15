@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import * as THREE from 'three';
+import { compileAhead } from './compileAhead.js';
 import { Route } from './route.js';
 import { Terrain, Profile, makeGround, useGroundLookup, rockTunnels, bridgeModel, builtWays, DtmSurface, chainTunnels } from './terrain.js';
 import { buildWorld, uploadWorld, worldParts } from './world.js';
@@ -10,6 +11,7 @@ import { fetchGround, fetchGroundTiles, GroundTiles, windowPoints } from './grou
 import { fetchFar } from './farGround.js';
 import { TileObjects } from './tileObjects.js';
 import { RoadHeights } from './roadHeights.js';
+import { NetworkFeed } from './networkFeed.js';
 import { Footways } from './footways.js';
 import { wireFromFile } from './wire.js';
 import { Landmarks } from './landmarks.js';
@@ -18,7 +20,7 @@ import { Tram } from './tram.js';
 import { fmtTime, fmtDev } from './game.js';
 import { Hud, showTrip } from './hud.js';
 import { TramAudio } from './audio.js';
-import { makeT3, placeConsist, poseT3, setConsistLine, loadVehicle, pickVehicle, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
+import { makeT3, placeConsist, poseT3, setConsistLine, loadVehicle, vehicleAsked, pickVehicle, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { loadRegistry, fileUrl, soundsFor } from './vehicles.js';
 import { VehicleMenu, fleetDealer, ourSet } from './vehicleMenu.js';
 import { Between } from './between.js';
@@ -286,15 +288,19 @@ async function buildCity() {
   world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part), { tileObjects: fromTiles });
   window.lineStart.spans = route.catenary?.length ?? 0; // (the spans the game hangs its signs from: tools/test_line_tile_objects.py)
   if (tileObjects) {
-    const layers = ['buildings', 'trees', ...['zebras', 'decks'].filter((l) => fromTiles.has(l)), ...(placed ? ['features', 'tracks'] : [])];
+    // (the stops' platforms, signs and rule's shelters are the tiles' alone, #1058)
+    const layers = ['buildings', 'trees', ...['zebras', 'decks'].filter((l) => fromTiles.has(l)), ...(L.platforms ? ['platforms'] : []), ...(placed ? ['features', 'tracks'] : [])];
+    if (L.platforms?.furniture !== 1) console.warn('the tiles have no stop signs (built before #1058: python -P -E tools/tile_platforms.py): none is drawn');
     // (the city's lanes stand on their edges' heights from the tiles' network layer, src/roadHeights.js, #1190)
     const net = groundFile.index.layers.network, heights = net ? new RoadHeights(net) : null;
     ground.roadHeights = heights;
     // (and the walkers walk its footways, src/footways.js, #1192; `?walkers=line`: the line's own walks)
     const foot = net && params.get('walkers') !== 'line' ? new Footways(net) : null;
     ground.footways = window.footways = foot;
-    const network = heights && { set: (key, layer) => { heights.set(key, layer); foot?.set(key, layer); } };
-    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers, lookup: groundTiles.lookup, rails: false, near: world.userData.near, network });
+    // (both from the tiles within reach of the tram, settled at fixed steps of a run, not as the scenery's files arrive:
+    // src/networkFeed.js; with them a seed's run walked otherwise each time, #1304)
+    ground.network = window.networkFeed = heights ? new NetworkFeed(groundFile.index, [heights, ...(foot ? [foot] : [])]) : null;
+    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers, lookup: groundTiles.lookup, rails: false, near: world.userData.near });
     objects.onMade = (key, ms, n) => P.event('objects', key, ms, n); // (the frame log's events, #1225)
     const setWeather = world.userData.setWeather;
     world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };
@@ -523,10 +529,10 @@ $('btnStart').addEventListener('click', () => { if (!freeMenu.on()) start(); els
 // a bench's shift (#226): the menu's options with the bench's over them (seed, trip, startStop, weather, temp, obstacles,
 // autopilot, ...), started as Start starts it; the run returned. The switches by their contacts unless the bench asks for
 // the radio (autoSwitch): the menu's default since #1202 (the user, 2026-12-11), the checks still drive the contacts
-// as main's baselines were driven; and at High traffic unless the bench or the address (`?traffic=low`) asks for another
-// (the decision record of #1140 §1: the seeded checks run at High, #1192)
+// as main's baselines were driven; and at Low traffic unless the bench or the address (`?traffic=high`) asks for another:
+// comparable to the line game's (maintainer, 2026-12-15; the decision record of #1140 §1, #1304)
 window.startRun = async (opts = {}) => {
-  const o = { ...menuOpts(), autoSwitch: false, traffic: params.get('traffic') || 'high', ...opts };
+  const o = { ...menuOpts(), autoSwitch: false, traffic: params.get('traffic') || 'low', ...opts };
   // (a trip past the timetable as the menu took it: its select had no such option and read as trip 0. The drives ask
   // for trip 40; line 23 has 19 trips, so its drives have always run trip 0, and still do)
   if (!(o.trip >= 0 && o.trip < data.timetable.length)) o.trip = 0;
@@ -536,7 +542,12 @@ window.startRun = async (opts = {}) => {
 
 // extra: Game options over the menu's (the performance test's lead to the departure); o: the run's options (menuOpts)
 async function start(extra = {}, o = menuOpts()) {
+  // the loading screen painted before the shift's making blocks the page (#1315): 0.5 s for another shift and 1.1 s for
+  // the first on the Arc A770 PC, with the menu standing frozen over it; the model's load named where it has files to read
+  const fresh = !vehicleAsked(o.vehicle) && !!vehicles.find((x) => x.id === o.vehicle)?.files?.length;
+  await load.show(t(fresh ? 'load.vehicle' : 'load.tram'));
   await useVehicle(o.vehicle);
+  if (fresh) await load.show(t('load.tram'));
   audio.start();
   await figureFont;   // after audio.start: the click's activation unlocks the audio
   // the sound pack picked for the vehicle (#528, #636), the built-in sounds where none is
@@ -579,7 +590,6 @@ async function start(extra = {}, o = menuOpts()) {
   Object.assign(lamps, { indicate: null, high: false, held: false, turns: junctionTurns(route, game.switches), kerb: game.stops.filter((st) => st.vienna).map((st) => st.target) });
   game.lamps = lamps; // (the console and tests: the junction turns and kerb stops found, the lamps' state)
   controls.reset();
-  window.game = game; // handy for debugging from the console
   window.run = run;
   window.hud = hud; // (its cost measured: tools/bench/hud.py)
   game.provenance = { files: built, fallbacks: () => fallbacks(built) }; // where each list came from (#10)
@@ -600,15 +610,23 @@ async function start(extra = {}, o = menuOpts()) {
   const at = route.at(tram.s);
   await groundTiles.settle(windowPoints([at.x, at.y], route, tram.s), groundTiles.reach(scene.fog.far),
     (done, total) => load.wait(t('load.ground'), done / total), scene.fog.far);
-  // (and the tiles' objects round the tram as far as the fog: their network layer is what the walkers walk, #1192. A
-  // run's first steps put them in on what had come by then, so that a seed's run walked them otherwise each time)
-  while (objects) {
-    objects.tick(performance.now(), [at.x, at.y], scene.fog.far);
-    if (objects.settled) break;
-    await new Promise((ok) => setTimeout(ok, 50));
-  }
+  // (and the tiles' network layers round the tram, what the walkers walk and the lanes stand on: src/networkFeed.js,
+  // #1192, #1304; a drive's checks settle them again at each chunk, tools/bench/u3.js)
+  if (ground.network) await ground.network.sync(at.x, at.y);
+  // the shift's programs compiled and its first frame drawn behind the screen, the mirror's too (its own target compiles
+  // its own programs: 0.5 s): that frame took 0.86 s on the Arc A770 PC with the screen already closed, the picture
+  // frozen (#1315)
+  await compileAhead(renderer, scene, camera);
+  updateCamera(0, performance.now() / 1000);
+  drawWorld();
+  $('mirror').classList.remove('hidden');
+  await null; // (its box, kept by src/boxes.js, renewed by an observer: a microtask on)
+  if (mirrorShown()) mirror.draw(performance.now(), true, poseOurMirror, tramModel);
   load.wait(null);
   $('menu').classList.add('hidden');
+  // (the console's and the benches' game once its shift shows: made before its programs compile and the tiles' objects
+  // come under the loading screen, #1315; a bench that took it at once sent its keys to a shift still behind the menu)
+  window.game = game;
   touch.sync();
   $('results').classList.add('hidden');
   hud.show(true);
@@ -864,6 +882,8 @@ function frame(now) {
   // window.headless: a dev tool steps the game itself (tools/traffic_lint.js); only draw
   if (game && !window.headless) {
     const inMenu = !$('menu').classList.contains('hidden');
+    // (the tiles' network layers round the tram as it goes, as they come: no check reads a frame's, src/networkFeed.js)
+    if (ground.network) { const q = route.at(tram.s); ground.network.frame(q.x, q.y); }
     const sounding = !inMenu && !game.paused && !game.finished && !(inspect.active && inspect.paused);
     audio.setActive(sounding, !inMenu && !game.paused && game.finished && !(inspect.active && inspect.paused));
     // (inspecting: several game steps per frame, or none while paused)

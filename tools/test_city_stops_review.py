@@ -110,6 +110,20 @@ class Cards(unittest.TestCase):
             a, _, _ = R.cards(W, S, T, beside, {"stopPlaces": {"stops": [{"id": "N", "kind": kind, "source": "s"}]}}, named)
             self.assertEqual(a, [], kind)
 
+    def test_a_stop_whose_bound_platform_gives_it_no_ends(self):
+        # (#1058: the record has no platform ends; the first set's card, the bound platform's ends shown)
+        W, S, T, beside, named = city()
+        st = next(x for x in S["stops"] if x["platform"] is not None)
+        a0, _, _ = R.cards(W, S, T, beside, {}, named)
+        a, _, _ = R.cards(W, S, T, beside, {}, named, no_ends={st["id"]})
+        (card,) = [c for c in a if c["id"] == st["id"]]
+        self.assertEqual(len(a), len(a0) + 1)
+        self.assertEqual(card["kind"], R.KIND["platforms"])
+        self.assertEqual(sum(1 for m in card["marks"] if "bound to it" in m["label"]), 2)
+        self.assertIn("has no platform ends along its track", card["info"])
+        given = {"cityPlatforms": {"platforms": [{"id": st["id"]}]}}   # (a platform given since: no card)
+        self.assertEqual(len(R.cards(W, S, T, beside, given, named, no_ends={st["id"]})[0]), len(a0))
+
 
 class Answers(unittest.TestCase):
     def setUp(self):
