@@ -417,6 +417,11 @@ and an interior (maintainer, 2026-11-25): its doors move (`moves`), its rig name
 maintainer has accepted. `tools/test_vehicles.py`
 checks all four. Today the hybrid shows them; the classic model and the built-in one do not.
 
+The optional `passengers.grabPoles` lists the meshes of upright handrails. The loader measures their upper
+ends before merging the interior. Mint riders within 8.5 cm of the grip pose's reach turn to put their right
+hand on the tube. Other standing riders keep their hands free. Seat poses use the same cushion anchors
+as the simulation. The stroller stays with ambient walkers on the street.
+
 How a model comes to show them:
 
 1. **Its saloon, from its model:** `python -P -E tools/saloon.py --model assets/<id>/<model>.glb` runs the passenger lab's

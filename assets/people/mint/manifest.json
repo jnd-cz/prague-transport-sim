@@ -1,0 +1,180 @@
+{
+  "license": "CC0-1.0",
+  "units": "metres",
+  "up": "+Y",
+  "forward": "+Z",
+  "sources": [
+    {
+      "file": "baby-stroller.glb",
+      "source": "https://mint.gg/free-3d-models/baby-stroller",
+      "sha256": "a88f21dd42adf0c89b307a0e7194682a940321f6fce3c7aa06ee94a352617766",
+      "bytes": 1744520
+    },
+    {
+      "file": "man-in-winter-jacket.glb",
+      "source": "https://mint.gg/free-3d-models/man-in-winter-jacket",
+      "sha256": "0e70c02ddb9348d66639ef95b6d1bea4ec3df3f3afa2c112210f0b4aee354c5e",
+      "bytes": 1516728
+    },
+    {
+      "file": "woman-in-casual-clothes.glb",
+      "source": "https://mint.gg/free-3d-models/woman-in-casual-clothes",
+      "sha256": "81aadb23e9488b11f45644697c95b09cccfad418be7b507cc12ce645f6212457",
+      "bytes": 1565460
+    }
+  ],
+  "assets": [
+    {
+      "file": "man-pole.glb",
+      "sha256": "eaeba1cdcbdf450453a3e0c558b1182d63d153af965617618b2fb639003b07c4",
+      "bytes": 300232,
+      "sources": [
+        "man-in-winter-jacket.glb"
+      ],
+      "triangles": 4200,
+      "vertices": 4421,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 0,
+      "seconds": {},
+      "poseSource": "man-street.glb",
+      "poseClip": "Hold Pole"
+    },
+    {
+      "file": "man-seated.glb",
+      "sha256": "8c58b48db1df6ef38cbcdd60f5c9d2a3550fcbcac453c98677bcdd829ddf4174",
+      "bytes": 300228,
+      "sources": [
+        "man-in-winter-jacket.glb"
+      ],
+      "triangles": 4200,
+      "vertices": 4421,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 0,
+      "seconds": {},
+      "poseSource": "man-street.glb",
+      "poseClip": "Sit"
+    },
+    {
+      "file": "man-street.glb",
+      "sha256": "07670add524837b8efc08105d95a2c059d470d67f3ca0b1e01801104d975e33a",
+      "bytes": 428872,
+      "sources": [
+        "man-in-winter-jacket.glb"
+      ],
+      "triangles": 4200,
+      "vertices": 4421,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 15,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0,
+        "Push": 1.06
+      },
+      "anchors": {
+        "seatTop": [
+          0,
+          0.45,
+          0.09
+        ],
+        "pole": [
+          -0.257,
+          1.449,
+          0.409
+        ],
+        "strollerOrigin": [
+          0,
+          0,
+          0.865
+        ]
+      }
+    },
+    {
+      "file": "stroller-street.glb",
+      "sha256": "f51410b147ad51406d4aabd44b7fc8b12cd6c8967c0be4be2901005683c708a8",
+      "bytes": 659416,
+      "sources": [
+        "baby-stroller.glb"
+      ],
+      "triangles": 2998,
+      "vertices": 8994,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 0,
+      "seconds": {}
+    },
+    {
+      "file": "woman-pole.glb",
+      "sha256": "37f10c40fda098c83472d941a8aaedf53786a53eaf03d65a561c15657f5b3f32",
+      "bytes": 288112,
+      "sources": [
+        "woman-in-casual-clothes.glb"
+      ],
+      "triangles": 4200,
+      "vertices": 4193,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 0,
+      "seconds": {},
+      "poseSource": "woman-street.glb",
+      "poseClip": "Hold Pole"
+    },
+    {
+      "file": "woman-seated.glb",
+      "sha256": "420130071bbbdd1fe2b313faacab2ff47458b39409a4043d81bdacfab95ccb63",
+      "bytes": 288112,
+      "sources": [
+        "woman-in-casual-clothes.glb"
+      ],
+      "triangles": 4200,
+      "vertices": 4193,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 0,
+      "seconds": {},
+      "poseSource": "woman-street.glb",
+      "poseClip": "Sit"
+    },
+    {
+      "file": "woman-street.glb",
+      "sha256": "a8035677c6b8c7c11a5371988ea118a59629349fdd4ba08199a054e721accb67",
+      "bytes": 412212,
+      "sources": [
+        "woman-in-casual-clothes.glb"
+      ],
+      "triangles": 4200,
+      "vertices": 4193,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 15,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0,
+        "Push": 1.06
+      },
+      "anchors": {
+        "seatTop": [
+          0,
+          0.45,
+          0.09
+        ],
+        "pole": [
+          -0.257,
+          1.363,
+          0.409
+        ],
+        "strollerOrigin": [
+          0,
+          0,
+          0.865
+        ]
+      }
+    }
+  ]
+}

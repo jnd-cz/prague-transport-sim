@@ -120,7 +120,8 @@ export class PassengerView {
         r.x = e[12]; r.y = e[13]; r.z = e[14];
         const phase = motion === 'Walk' || motion === 'Run' ? ((a.distanceMetres ?? 0) + s.walked) / ((motion === 'Run' ? 2.15 : 16 / 15) * fit.x) : motion === 'Idle' ? t * 0.25 + (s.n % 97) * 0.13
           : motion === 'Sit' ? 0 : a.animationPhase ?? 0;
-        r.pax = { motion, phase, blend: a.poseBlend ?? null, legPose: on ? a.legPose ?? null : null, seated: motion === 'Sit' && !a.poseBlend, car: k };
+        r.pax = { motion, phase, blend: a.poseBlend ?? null, legPose: on ? a.legPose ?? null : null, seated: motion === 'Sit' && !a.poseBlend,
+          standing: a.stage === 'standing', fit: car.c.layout.fitProfile, car: k };
         recs.push(r);
       }
     });

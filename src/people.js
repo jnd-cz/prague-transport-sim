@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Pedestrians drawn with the asset lab's figures (#251) at three levels: the full figure near the camera,
+// Pedestrians at three levels: instanced textured Mint people nearby (#1342), the lab's figures (#251) beyond,
 // the simplified one (no nose, ears or eyes) still animated further out, and one instanced batch of the
-// static far figure beyond; each person with a hair colour and style of their own. Drawing only: it reads where the game and the
+// static far figure; each person keeps their shirt colour. Drawing only: it reads where the game and the
 // traffic put their people (the two box crowds' instance matrices, the runners', the obstacle
 // pedestrians' and the driver's box figures) and writes nothing back, so a seeded run counts the same
 // with or without it. The box figures stay in the scene on a camera layer nothing draws: their
 // `visible` is the game's (an obstacle pedestrian appears by it) and they come back with ?boxpeople.
-// An animated figure is one primitive, one draw call (its shirt, trousers and the rest were three before), and only
-// people in view are animated (the slots went by distance alone, to people behind the camera too): in the camera's view,
+// The middle figures cost one draw call each. Only people in view are animated: in the camera's view,
 // or in the right mirror's near the tram (people boarding, running for the doors: a driver's mirrors are
 // above all for seeing that boarding is done, maintainer, 2026-11-24).
 import * as THREE from 'three';
+import { MINT_FILES, MintPeople } from './mintPeople.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bindPose, middleBody, withStyle, styleOf, STYLES, SKIN_COLOR, HAT_COLOR } from './figures.js';
 
 // (#249 step 3: our set's passengers too, src/passengerView.js: on the car they are its node's children, the animated ones
 // with the lab's clips (Sit, TramStepUp, TramStepDown), the sitting down blended, the leg poses on the entry steps; the
 // distant ones in two batches a car, standing and seated, person-seated-far.glb)
-export const PEOPLE_FILES = ['assets/people/person-near.glb', 'assets/people/person-far.glb', 'assets/people/person-seated-far.glb'];
+export const PEOPLE_FILES = ['assets/people/person-near.glb', 'assets/people/person-far.glb', 'assets/people/person-seated-far.glb', ...MINT_FILES];
 const CAR_FAR = 140; // a car's distant passengers at most, of each posture (105 places, those walking in and out)
 
 // at most 64 animated figures, in within 80 m, out beyond 88 m; an animated one keeps its place against
@@ -31,7 +31,7 @@ const NEAR_MAX = 64, NEAR_IN = 80, NEAR_OUT = 88, KEEP = 5, FULL_IN = 40, FULL_O
 const BODY_R = 1.45, VIEW_IN = 3, VIEW_OUT = 4;
 // in the mirror's view (src/mirror.js: 30 degrees, a picture about 300 px tall, 30 times a second) within MIRROR_IN m of
 // its camera, kept to MIRROR_OUT: a figure at 50 m is about 20 px tall there, as one at 80 m on a 1080 px screen. Those
-// seen only there are the middle figure (the full one's face is a pixel or two in it)
+// seen only there use the middle figure except for Mint within 20 m (25 m for a retained actor).
 const MIRROR_IN = 50, MIRROR_OUT = 55;
 // one Walk cycle covers 16/15 m, one Run cycle 2.15 m (the lab's catalog.json); faster than RUN: running
 const STRIDE = { Walk: 16 / 15, Run: 2.15 }, RUN = 2.4, STILL = 0.25;
@@ -105,11 +105,17 @@ export async function loadPeople(responses) {
   const [{ GLTFLoader }, { clone }] = await Promise.all([
     import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js')]);
   const loader = new GLTFLoader();
-  const [near, far, seated] = await Promise.all(responses.map(async (r, i) => {
+  const parse = async (r, i) => {
     if (!r?.ok) throw new Error(`${PEOPLE_FILES[i]} missing`);
     return loader.parseAsync(await r.arrayBuffer(), '');
-  }));
-  return { near, far, seated, clone };
+  };
+  const [near, far, seated] = await Promise.all(responses.slice(0, 3).map(parse));
+  let mint = null;
+  if (responses.length > 3) {
+    try { mint = await Promise.all(MINT_FILES.map((_, i) => parse(responses[i + 3], i + 3))); }
+    catch (e) { console.warn('Mint figures unavailable, using the lab figures', e); }
+  }
+  return { near, far, seated, clone, mint };
 }
 
 // the far figure as one instanced mesh: the shirt, trousers and hair regions of its baked vertex colours
@@ -149,6 +155,7 @@ export class People {
     this.group = new THREE.Group();
     this.group.name = 'people';
     scene.add(this.group);
+    this.mint = assets.mint && new MintPeople(this.group, assets.mint, NEAR_MAX);
     this.far = farBatch(assets.far);
     this.group.add(this.far);
     // the levels' geometries, which the figures share: the full one from person-near.glb, the middle one
@@ -225,7 +232,10 @@ export class People {
       const key = slot || `${tag}${gx},${gz}`, n = slot ? i : (Math.imul(gx, 73856093) ^ Math.imul(gz, 19349663)) >>> 0;
       const shirt = this._color(this.recs.length);
       if (crowd.instanceColor) crowd.getColorAt(i, shirt);
-      this.recs.push({ key, m, x: e[12], y: e[13], z: e[14], shirt, n, box: null });
+      // A stable share of ambient footway walkers. A stop crowd slot can board, so never give
+      // it a stroller the path planner and the T3 steps cannot accommodate.
+      const stroller = !!slot?.walk && i % 23 === 3;
+      this.recs.push({ key, m, x: e[12], y: e[13], z: e[14], shirt, n, box: null, stroller });
     }
   }
 
@@ -297,19 +307,25 @@ export class People {
     const keep = new Set(near.map((r) => r.key));
     for (const [k, f] of this.near) {
       if (keep.has(k)) continue;
-      f.root.visible = false;
-      if (f.root.parent !== this.group) this.group.add(f.root); // (off a car: its model may go)
-      this.pool.push(f); this.near.delete(k);
+      if (!f.mint) this._release(f);
+      this.near.delete(k);
     }
+    this.mint?.begin();
     let full = 0, mirrored = 0;
     for (const r of near) {
       let f = this.near.get(r.key);
-      const level = !r.mirror && r.raw < (f?.level === 'full' ? FULL_OUT : FULL_IN) ? 'full' : 'middle';
-      if (!f) { f = this._figure(); this.near.set(r.key, f); }
-      this._pose(f, r, t, level);
-      if (level === 'full') full++;
+      const close = r.mirror ? this.mint && r.d < 20 : r.raw < (f?.level === 'full' ? FULL_OUT : FULL_IN);
+      if (this.mint && close) {
+        if (f && !f.mint) this._release(f);
+        this.near.set(r.key, this.mint.add(r, t));
+      } else {
+        if (!f || f.mint) { f = this._figure(); this.near.set(r.key, f); }
+        this._pose(f, r, t, close ? 'full' : 'middle');
+      }
+      if (close) full++;
       if (r.mirror) mirrored++;
     }
+    this.mint?.finish(this.stats);
     let n = 0;
     // (our set's distant passengers on a car: its own batches, standing and seated, in its frame)
     const carFar = (passengers?.cars || []).map((node) => this._carFar(node));
@@ -331,6 +347,12 @@ export class People {
       b.geometry.attributes.instanceTrousers.needsUpdate = b.geometry.attributes.instanceHair.needsUpdate = true;
     }
     Object.assign(this.stats, { near: near.length, full, middle: near.length - full, mirror: mirrored, far: n, onCars, people: this.recs.length });
+  }
+
+  _release(f) {
+    f.root.visible = false;
+    if (f.root.parent !== this.group) this.group.add(f.root); // (off a car: its model may go)
+    this.pool.push(f);
   }
 
   // one distant figure of a batch: its matrix, its shirt, trousers and hair
@@ -356,7 +378,9 @@ export class People {
 
   // the animated figures on a set's cars back to the people's group, before the set's model goes (src/main.js)
   detach(model) {
+    this.mint?.detach(model);
     for (const f of [...this.near.values(), ...this.pool]) {
+      if (f.mint) continue;
       let on = false;
       for (let o = f.root.parent; o; o = o.parent) if (o === model) { on = true; break; }
       if (on) this.group.add(f.root);

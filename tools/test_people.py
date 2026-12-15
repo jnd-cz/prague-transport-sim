@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The pedestrians' figures (#251): python -P -E tools/test_people.py [--line 17] [--synthetic]
 (its own server on a free port). Part 1, without world data: the figures (src/people.js, assets/people/)
-load with their skeleton and clips, and on a synthetic crowd of 100 walkers in a row the nearest ones
+load with their skeleton and clips. The lab fallback is checked separately from the Mint batches, and on a synthetic crowd of 100 walkers in a row the nearest ones
 become animated figures (at most 64, in within 80 m, out beyond 88 m; the full figure within 40 m, the
 simplified one further out, which must be the far figure's body unbaked), walk or run by their speed and
 keep the crowd's shirt colours, with hair colours and styles of their own; the rest go to the far batch and
-the box crowd is hidden. Each animated figure is one draw call, and only people in view are animated: with
+the box crowd is hidden. Each animated lab figure is one draw call, and only people in view are animated: with
 the camera turned away from the row, none; with the right mirror's camera looking along it, those within 50 m of
 the mirror, as the simplified figure, one draw call each in its picture. Part 2, in the game (needs data/lineN.json; skipped without): after a short autopilot drive the
 walkers and the stop crowd are drawn by figures, the box meshes are on the hidden layer, and ?boxpeople
@@ -41,8 +41,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SYNTHETIC = """async () => {
   const THREE = await import('three');
   const { People, PEOPLE_FILES, loadPeople } = await import('/src/people.js');
-  const res = await Promise.all(PEOPLE_FILES.map(async (f) => { const r = await fetch('/' + f); return { ok: r.ok, arrayBuffer: () => r.arrayBuffer() }; }));
-  const assets = await loadPeople(res);
+  const load = async (files) => loadPeople(await Promise.all(files.map((f) => fetch('/' + f))));
+  const assets = await load(PEOPLE_FILES.slice(0, 3));
   let bones = 0, tris = 0, farTris = 0;
   assets.near.scene.traverse((o) => { if (o.isSkinnedMesh) bones = Math.max(bones, o.skeleton.bones.length); if (o.isMesh) tris += o.geometry.index.count / 3; });
   assets.far.scene.traverse((o) => { if (o.isMesh) farTris += o.geometry.index.count / 3; });
@@ -102,6 +102,30 @@ SYNTHETIC = """async () => {
   const ren2 = new THREE.WebGLRenderer(); ren2.setSize(150, 190);
   ren2.info.reset(); ren2.render(scene, mirror); out.mirrorCalls = ren2.info.render.calls;
   ren2.dispose();
+  // Same crowd in the default renderer. Keep the 64 nearest, with the two street rigs, stroller
+  // and distant figures in four draws. The stroller moves with its walker, including when paused.
+  const street = new THREE.Scene(), mint = new People(street, await load(PEOPLE_FILES));
+  const draw = () => mint.sync(cam, { crowd, traffic: { slots } }, gameView);
+  const pram = slots[3]; pram.walk = {};
+  cam.rotation.set(0, -Math.PI / 2, 0);
+  row(1, 0.5); draw();
+  row(1, 0.5, 0.55); game.clock += 0.5; draw();
+  const gl = new THREE.WebGLRenderer(); gl.setSize(320, 180);
+  gl.render(street, cam);
+  const mother = mint.near.get(pram), buggy = mint.group.getObjectByName('mint-stroller-street');
+  const at = new THREE.Matrix4(), expected = new THREE.Matrix4();
+  mother.batch.getMatrixAt(mother.index, expected);
+  expected.multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.865));
+  buggy.getMatrixAt(0, at);
+  const rows = mint.mint.rigs.map((rig) => rig.map.image.data.slice());
+  out.mint = { ...mint.stats, calls: gl.info.render.calls, push: mother.motion,
+    offset: Math.max(...at.elements.map((x, i) => Math.abs(x - expected.elements[i]))),
+    walking: [...mint.near.values()].filter((f) => f.motion === 'Walk').length };
+  draw();
+  out.mint.paused = rows.every((a, i) => a.every((x, j) => x === mint.mint.rigs[i].map.image.data[j]));
+  cam.position.x = -48; draw();
+  out.mint.beyond = mint.stats.mint;
+  gl.dispose();
   return out;
 }"""
 
@@ -126,8 +150,11 @@ GAME = """async () => {
   if (!people) return { state };
   draw();
   const walkers = (traffic.slots || []).filter(Boolean).length;
-  let skinned = 0;
-  people.group.traverse((o) => { if (o.isSkinnedMesh && o.parent?.visible !== false && o.parent?.parent?.visible !== false) skinned++; });
+  let animated = 0;
+  people.group.traverseVisible((o) => {
+    if (o.isSkinnedMesh) animated++;
+    if (o.name.startsWith('mint-') && !o.name.includes('stroller')) animated += o.count;
+  });
   const stats = { ...people.stats };
   // (then the tram shown and the camera 7 m beside the first car's middle door, looking at it: its passengers near)
   const model = window.tramModel, node = model.userData.cars[0].userData.rig.full, cam = window.camera, V = cam.position.constructor;
@@ -138,14 +165,19 @@ GAME = """async () => {
   // the passengers drawn: every one the core has (the counted ones on the steps and outside only), those on a car on it
   const drawable = g.pax.cars.reduce((n, c) => n + [...c.c.actors.values()].filter((a) => !(a.counted && a.aboard && !a.legPose)).length, 0);
   const cars = new Set(pax.cars), onCar = pax.recs.filter((r) => r.parent).length;
-  let nearOnCar = 0, carSkinned = 0;
-  for (const f of people.near.values()) if (cars.has(f.root.parent)) nearOnCar++;
-  for (const c of pax.cars) c.traverse((o) => { if (o.isSkinnedMesh) carSkinned++; });
+  let nearOnCar = 0, carDrawn = 0, mintSeats = 0;
+  for (const f of people.near.values()) if (cars.has((f.batch || f.root).parent)) nearOnCar++;
+  for (const c of pax.cars) c.traverse((o) => {
+    if (o.isSkinnedMesh) carDrawn++;
+    if (o.name.startsWith('mint-')) carDrawn += o.count;
+    if (o.name.startsWith('mint-') && o.name.endsWith('-seated')) mintSeats += o.count;
+  });
+  const rails = node.userData.grabPoles?.length;
   const farOnCar = pax.cars.reduce((n, c) => n + (c.userData.paxFar ? c.userData.paxFar.standing.count + c.userData.paxFar.seated.count : 0), 0);
   const seated = pax.recs.filter((r) => r.pax.seated).length;
   const farSeated = pax.cars.reduce((n, c) => n + (c.userData.paxFar?.seated.count ?? 0), 0);
-  return { ...stats, walkers, skinned, stopCrowd: gv.crowd.count, hidden: [view.crowd.layers.mask, gv.crowd.layers.mask], state, start,
-    paxRecs: pax.recs.length, drawable, onCar, nearOnCar, farOnCar, carSkinned, seated, farSeated, paxCars: pax.cars.length, cars: g.pax.cars.length };
+  return { ...stats, walkers, animated, stopCrowd: gv.crowd.count, hidden: [view.crowd.layers.mask, gv.crowd.layers.mask], state, start,
+    mintSeats, rails, paxRecs: pax.recs.length, drawable, onCar, nearOnCar, farOnCar, carDrawn, seated, farSeated, paxCars: pax.cars.length, cars: g.pax.cars.length };
 }"""
 
 
@@ -286,6 +318,22 @@ SCENE = """async () => {
     waited: g.came.waited - waited, waitedStop: st.waited ?? 0,
     near: { ran: near.ran, waitedFor: !!near.waitedFor, boarded: !!actorOf(near) },
     far: { ran: far.ran, waitedFor: !!far.waitedFor, boarded: !!actorOf(far), state: far.state } };
+  // After the drive, put riders at every standing place and check the palm against the actual
+  // hybrid poles. Use the same camera and actor limit the game uses, so only some are in reach.
+  const T = await import('three'), node = model.userData.cars[0].userData.rig.full;
+  g.pax.cars[0].c.preload(0, 81);
+  place(); model.updateMatrixWorld(true);
+  const car = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(node.matrixWorld);
+  window.camera.position.copy(car(4, 2, 4));
+  window.camera.lookAt(car(4, 2, 0));
+  draw();
+  out.grip = [];
+  for (const f of people.near.values()) if (f.motion === 'Hold Pole' && f.batch.parent === node) {
+    const m = new T.Matrix4();
+    f.batch.getMatrixAt(f.index, m);
+    const hand = new T.Vector3(-0.257, 1.4, 0.409).applyMatrix4(m);
+    out.grip.push(Math.min(...node.userData.grabPoles.map((p) => Math.hypot(p.x - hand.x, p.z - hand.z))));
+  }
   return out;
 }"""
 
@@ -327,11 +375,15 @@ def main():
             page = browser.new_page(viewport={"width": 960, "height": 540})
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
+            page.on("console", lambda m: errors.append(m.text) if "Shader Error" in m.text else None)
             page.route(base + "/__people.html", lambda route: route.fulfill(
                 content_type="text/html", body=f"<!doctype html><html><head>{importmap()}</head><body></body></html>"))
             page.goto(base + "/__people.html")
             r["synthetic"] = s = page.evaluate(SYNTHETIC)
             want = {
+                "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"], s["mint"]["calls"]) == (64, 63, 4),
+                "Mint stroller": s["mint"]["push"] == "Push" and s["mint"]["strollers"] == 1 and s["mint"]["offset"] < 1e-5,
+                "Mint pause and LOD": s["mint"]["paused"] and s["mint"]["beyond"] == 0,
                 "17 bones": s["bones"] == 17,
                 "the 8 clips": s["clips"] == sorted(["Walk", "Idle", "Run", "StairUp", "StairDown", "TramStepUp", "TramStepDown", "Sit"]),
                 "4228 / 840 triangles": (s["tris"], s["farTris"]) == (4228, 840),
@@ -384,10 +436,11 @@ def main():
                     page.wait_for_function("() => window.game && window.traffic && window.camera", timeout=60000)
                     r["game"] = gm = page.evaluate(GAME)
                     want = {
+                        "Mint riders on the hybrid's seats, six grab poles": gm["mintSeats"] > 0 and gm.get("rails") == 6,
                         f"passengers: {gm['paxRecs']} drawn of {gm['drawable']}": gm["paxRecs"] >= gm["drawable"] > 0,
                         f"passengers: our {gm['paxCars']} cars": gm["paxCars"] == gm["cars"] > 0,
                         f"passengers on a car: {gm['nearOnCar']} animated + {gm['farOnCar']} distant of {gm['onCar']}":
-                            gm["nearOnCar"] > 0 and gm["nearOnCar"] + gm["farOnCar"] == gm["onCar"] and gm["carSkinned"] == gm["nearOnCar"],
+                            gm["nearOnCar"] > 0 and gm["nearOnCar"] + gm["farOnCar"] == gm["onCar"] and gm["carDrawn"] == gm["nearOnCar"],
                         f"passengers seated: {gm['seated']}, of them distant on the seated figure {gm['farSeated']}": gm["seated"] > 0 and gm["farSeated"] <= gm["seated"],
                         f"from the line's first stop: {gm['start']['aboard']} aboard at the start, alighting share {gm['start']['alightFrac']}":
                             gm["start"]["first"] and gm["start"]["aboard"] == 0 and gm["start"]["alightFrac"] == 0,
@@ -397,6 +450,8 @@ def main():
                     fails += [f"game: {k}" for k, ok in want.items() if not ok]
                     # (#249: those walking in and the runner, one figure each into the car; the late one not waited for)
                     r["scene"] = sc = page.evaluate(SCENE)
+                    if not sc["grip"] or max(sc["grip"]) > 0.001:
+                        fails.append(f"Mint hand anchor distances to the hybrid poles: {sc['grip']}")
                     lo, hi = sc["ends"]
                     for i, w in enumerate(sc["who"]):
                         name = f"{'runner' if w['ran'] else 'walker'} {i + 1} at {sc['stop']}"
@@ -459,8 +514,8 @@ def main():
                         fails.append(f"game: {gm['walkers']} walkers, {gm['people']} drawn as figures")
                     if gm["near"] == 0 or gm["near"] > 64:
                         fails.append(f"game: {gm['near']} near figures")
-                    if gm["skinned"] != gm["near"]:
-                        fails.append(f"game: {gm['skinned']} skinned meshes shown for {gm['near']} near figures (one each)")
+                    if gm["animated"] != gm["near"]:
+                        fails.append(f"game: {gm['animated']} animated or instanced figures shown for {gm['near']} near figures (one each)")
                     if gm["hidden"] != [2, 2]:
                         fails.append(f"game: the box crowds' layers {gm['hidden']}, should be the hidden one (2)")
             elif not args.synthetic:
@@ -474,7 +529,7 @@ def main():
     print(json.dumps(r))
     if fails:
         sys.exit("; ".join(fails))
-    print("pedestrian figures: load, near/far by distance (64, 80 / 88 m) and view, one draw call a figure, walk and run by "
+    print("pedestrian figures: load, near/far by distance (64, 80 / 88 m) and view, Mint batches and lab fallback, walk and run by "
           "speed, box figures hidden: pass")
 
 
