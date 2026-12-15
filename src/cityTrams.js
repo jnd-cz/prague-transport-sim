@@ -234,8 +234,10 @@ export class CityTrams {
         if (a === 'warn' && n.go !== sig && n.stopFor !== sig && n.v > 1) {
           if (d < (n.v * n.v) / 1.8 + n.v) n.go = sig; else n.stopFor = sig;
         }
-        // (red after all, its hold run out: it stops if braking still can, src/autopilot.js)
-        if (a === 'stop' && n.go === sig && (d > (n.v * n.v) / 2.2 + 0.5 || n.v < 0.3)) n.go = null;
+        // (red after all, its hold run out: it stops if braking still can, src/autopilot.js. Standing, it is committed to
+        // no go but one it sees: one that took the warning braking into its stop just before the head, and stood there
+        // dwelling, moved off on the warning and passed at stop; 5/10 on line 9 seed 2, 4.6 m before the head past Zborovská, #1309)
+        if (n.go === sig && (n.v < 0.3 ? a !== 'go' : a === 'stop' && d > (n.v * n.v) / 2.2 + 0.5)) n.go = null;
         if (n.go === sig) { J.hold(sig); continue; }
         this._hold(d, 'signal', sig);
         if (d < STAND && n.v < 0.1) J.stand(sig, v, dt); // (dwelling at a stop there too: the maintainer on #1296, 2026-12-14)

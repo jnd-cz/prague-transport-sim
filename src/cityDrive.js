@@ -104,6 +104,8 @@ import { Autopilot } from './autopilot.js';
 import { WEATHER_LOOK } from './weather.js';
 import { Inspect } from './inspect.js';
 import { SkipButton, waitFor, goesOn, mmss, FAST, BUDGET } from './skipWait.js';
+import { fmtTime } from './game.js';
+import { junctionTurns, indicating } from './indicators.js';
 import { PerfLog, machine, frameParts as P, GpuPasses } from './perf.js';
 import { CityPerfTest, PerfOverlay, offerPerf } from './perfTest.js';
 import { PerfReport } from './perfReport.js';
@@ -638,6 +640,13 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // (the game's clock is the timetable's the trams run by; on a run, its stops and the stop rules, #1184)
   const game = new RideGame({ ride, lists, tram, audio, lamps, tracks, guide, run, clock: time, opts: { assist, autoIrc: radio, deadman: $('optDeadman').checked }, junctions });
   if (run && resume?.kind === 'run' && resume.game) game.restore(resume.game, resume.same); // (a run continued: its points, its stops)
+  else if (run && game.onRun) { // (a run begun: the shift's start, as src/main.js says it; from the depot's yard, #1247, #1309)
+    const st = game.stops[game.nextStop], out = ride.line?.rec.pullOut;
+    if (st && st.sched != null) {
+      const time = fmtTime(st.sched).slice(0, 5);
+      game.msg(out && !st.arrived ? t('msg.shiftStartDepot', { depot: out.depot, stop: st.name, time }) : t('msg.shiftStart', { stop: st.name, time }), 'info', 7);
+    }
+  }
   // (the menu's "Autopilot from the start", as the line game's: on a run, the only ride the autopilot drives, #1312)
   if (run && $('optAuto').checked) { page.pilot = new Autopilot(); game.autopilot = true; }
   game.trams = trams;
@@ -696,10 +705,20 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // the frogs the axles sound over: the route's facing and trailing switches and its crossings (src/rideLists.js)
   const track = () => { if (lists) audio.setTrack({ switches: lists.switches, trailing: lists.trackwork.trailing, crossings: lists.trackwork.crossings }, FROG); };
   track();
+  // The autopilot's indicators (src/indicators.js, as the line game's, src/main.js; #1309): the junction turns along the
+  // route (each facing switch with the build's turn, else the route's own bend past it) and the stops where passengers
+  // cross a car lane (`vienna`), the run's own where it is on one
+  const blinks = () => {
+    const hd = { heading: (s, span) => { const h = ride.heading(s, span); return { hx: h[0], hy: h[1] }; } };
+    lamps.turns = lists ? junctionTurns(hd, lists.switches) : [];
+    const kerb = new Set((lists?.stops || []).filter((st) => st.vienna != null).map((st) => st.id));
+    lamps.kerb = game.stops.filter((st) => st.vienna != null || kerb.has(st.id)).map((st) => st.target);
+  };
+  blinks();
   // the route made again: its lists, the posts along it, the game's view of them and the frogs
   const remade = () => {
     if (lists?.refresh()) setPosts();
-    if (game.sync()) track();
+    if (game.sync()) { track(); blinks(); }
   };
 
   // the contact wire's height over the rail above our collector, as the held tiles' tracks carry it (lower under a
@@ -711,6 +730,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // our tram's model at `s` (where it is drawn: the frame's drawnS, below)
   const pose = (s = ride.s) => {
     placeConsist(model, s, (q) => ride.at(q));
+    if (page.pilot) lamps.indicate = indicating(lamps.turns, lamps.kerb, s, tram.v, tram.brake > 500); // (src/main.js placeTram)
     poseT3(model, { doors: game.otherDoorsOpenness, front: game.frontDoorOpenness, braking: tram.brake > 500, track: tram.trackMagnets,
       collector: wireOver(s) - RAIL_TOP, indicate: lamps.indicate, clock: game.clock, highBeam: lamps.high || lamps.held });
     // the indicators' relay ticks in the cab as they go on and off (src/main.js placeTram)
