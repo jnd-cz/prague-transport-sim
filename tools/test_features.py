@@ -65,6 +65,20 @@ class Shelters(unittest.TestCase):
         self.assertEqual((a["kind"], a["source"], a["stop"], b["stop"], a["length"], a["width"], a["z"]), ("shelter", "zps", "U110Z2P", None, 4.07, 1.43, 193.2))
 
 
+class ShelterModels(unittest.TestCase):
+    def test_a_footprints_model(self):
+        """IPR's catalogue by the footprint: the single P.3, the narrow P.12, the double P.7; too small: none."""
+        self.assertEqual([F.shelter_model(*lw) for lw in ((4.0, 1.9), (4.0, 1.5), (7.5, 1.9), (7.5, 1.5), (0.9, 1.9), (4.0, 1.0))],
+                         ['P.3', 'P.12', 'P.7', 'P.7', 'none', 'none'])
+
+    def test_a_facts_model_stays(self):
+        recs = [{'kind': 'shelter', 'length': 4.0, 'width': 1.9, 'variant': 'P.12'}, {'kind': 'shelter', 'length': 7.5, 'width': 1.5},
+                {'kind': 'shelter', 'length': 0.5, 'width': 0.5}, {'kind': 'bench'}]
+        n = F.shelter_models(recs)
+        self.assertEqual([r.get('variant') for r in recs], ['P.12', 'P.7', 'none', None])
+        self.assertEqual(n, {'P.12': 1, 'P.7': 1, 'narrow doubles': 1, 'none': 1})
+
+
 class File(unittest.TestCase):
     RAW = {"features": [point(1, 106200, 10, 1), point(2, 106300, 30, 1), point(3, 106300, 20, 900), point(4, 606561, 5, 5), point(5, 606560, 6, 6)]}
 

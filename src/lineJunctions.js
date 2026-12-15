@@ -21,8 +21,12 @@
 //   tram group (along) or that do (cross). Where the junction has no such group: along while no car group across goes,
 //   across while neither the signal's tram group nor the oncoming trams' goes or is about to (amber first).
 // - **Buttons:** a walkers' group with a button is pressed about every BUTTON s (the old on-demand crossing's two
-//   minutes), from the run's random stream.
+//   minutes), from the run's random stream; where the traffic's walkers cross by the groups (the tiles' footways,
+//   src/footways.js, #1192: `walkersPress`), by a walker reaching the crossing's end only.
+// - **Walkers' groups** (walkGroup): a crossing's group's controller is made as its tile comes, its start from a stream of
+//   its own, so the tiles' order of coming draws nothing from the run's.
 import { Junction, AMBER, PHASE_HOLD } from './junction.js';
+import { rng } from './random.js';
 import { PlacementAlong } from './placementAlong.js';
 import { PANTO_FROM_FRONT, T3 } from './tram.js';
 
@@ -50,6 +54,9 @@ export class LineJunctions {
     for (const rec of recs) for (const g of rec.groups) if (g.kind === 'tram') for (const h of g.heads) this.byHead.set(h, [rec, g.id]);
     this.byCar = new Map();     // a car group's id -> its junction's record (carGroups)
     for (const rec of recs) for (const g of rec.groups) if (g.kind === 'car') this.byCar.set(g.id, rec);
+    this.byWalk = new Map();    // a walkers' group's id -> its junction's record (walkGroup)
+    for (const rec of recs) for (const g of rec.groups) if (g.kind === 'walk') this.byWalk.set(g.id, rec);
+    this.walkersPress = false;  // (the traffic's walkers press the buttons: no random presses, step)
     const fwd = route.graphRoute ? new PlacementAlong(route.graphRoute) : null;
     const back = backRoute?.graphRoute ? new PlacementAlong(backRoute.graphRoute) : null;
     // (the back route's signals with a junction, by their stop line's s there)
@@ -87,11 +94,11 @@ export class LineJunctions {
   }
 
   // (a controller, made once: it runs a random share of WARM s first, its phase at the start; its clock its own)
-  _junction(rec) {
+  _junction(rec, rand = this.rand) {
     let J = this.ctl.get(rec.ctl);
     if (J) return J;
     J = new Junction(rec, { sections: false });   // (the line game's own block for a shared track, src/game.js _initGauntlets)
-    for (let t = this.rand() * WARM; t > 0; t -= 0.5) J.update(0.5);
+    for (let t = rand() * WARM; t > 0; t -= 0.5) J.update(0.5);
     this.ctl.set(rec.ctl, J);
     return J;
   }
@@ -123,10 +130,21 @@ export class LineJunctions {
     return out;
   }
 
-  // the controllers one step on; the buttons pressed
+  // The controller of walkers' group `id` (a crossing of the tiles' footways, src/footways.js, #1192), or null where no
+  // junction has it: made the first time, its start drawn from a stream of its controller's own (the tiles come in an
+  // order the run does not decide)
+  walkGroup(id) {
+    const rec = this.byWalk.get(id);
+    if (!rec) return null;
+    let h = 0x3303;
+    for (const ch of String(rec.ctl)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+    return this._junction(rec, rng(h));
+  }
+
+  // the controllers one step on; the buttons pressed (by the traffic's walkers where they press them)
   step(dt) {
     for (const J of this.ctl.values()) J.update(dt);
-    for (const [J, id] of this.buttons) if (this.rand() < dt / BUTTON) J.request(id);
+    if (!this.walkersPress) for (const [J, id] of this.buttons) if (this.rand() < dt / BUTTON) J.request(id);
   }
 
   // tram `who` of `cars` cars, its front at s (back: along the back route): the contacts its pantographs passed since the

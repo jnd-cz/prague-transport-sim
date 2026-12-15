@@ -1,21 +1,35 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The stops' platforms the survey does not draw, as raised strips cut to the city's 500 m tiles (#1058, #31).
+"""The stops' platforms the survey does not draw, as raised strips, and every stop's sign and rule's shelter, cut to
+the city's 500 m tiles (#1058, #31).
 
     python -P -E tools/tile_platforms.py    # the tiles' platforms layer (data/tiles/TILE.objects.bin), its part of data/tiles.json, the measure
 
-A line's world lays such a strip at every start along its own route (src/platforms.js platformStrip). Here the build
-lays it once for every stop of the city whose record has a `strip` (data/city.placement.json, tools/stop_platform.py:
-its ends along the track, `inner` and `outer` m right of it the way trams run): cross-sections about every STEP m, the
-top TOP m over the top of rail there (data/city.heights.json), a kerb face down to KERB_UNDER m under the rail on the
-track's side, down to the tiles' ground on the far side and at both ends. A cross-section with a point of the strip
-within CLEAR m of another track's line is left out with the pieces beside it (#581: a strip across a loop's tracks).
+**The strips.** The build lays one for every stop of the city whose record has a `strip` (data/city.placement.json,
+tools/stop_platform.py: its ends along the track, `inner` and `outer` m right of it the way trams run): cross-sections
+about every STEP m, the top TOP m over the top of rail there (data/city.heights.json), a kerb face down to KERB_UNDER m
+under the rail on the track's side, down to the tiles' ground on the far side and at both ends. A cross-section with a
+point of the strip within CLEAR m of another track's line is left out with the pieces beside it (#581: a strip across
+a loop's tracks). (A line's world laid such a strip at every start along its own route until the tiles had them.)
 
-**Where a strip goes:** to the tile its middle lies in, whole. One whose ends lie on two edges of the graph is left out
-and counted (none on graph 5aebb959).
+**The signs and the rule's shelters** (`furniture`): each stop's sign at its pole (the record's `post`: a place on the
+track and the metres left of it the way trams run) and its rule's shelter (`shelter`: the same, and its model), for
+every stop and direction: the page stands them from the tiles for whatever track the tram is on, in place of its own
+rules along one route (src/platforms.js buildStop and buildPlatforms until #1058). Each with its heading (the way
+trams run there, the chord over CHORD m either side, as the page's routes offset a point), the stop's name, its
+platform's letter and lines (data/city.stops.json) and whether it is a request stop.
+- **The height** each stands on: the tiles' ground at its place where the survey draws the stop's platform or the
+  stop is Vienna-type (the sidewalk), and that ground is within STAND_NEAR m of the strip's top there (a deck over
+  the stop, a hole in the ground: not it); else TOP m over the top of rail, the strip's top. (The page stood them TOP
+  over the rail everywhere but at a line's own Vienna-type stops.) One with neither height is left out and counted.
+
+**Where each goes:** a strip to the tile its middle lies in, whole; a sign or a shelter to the tile of its own point.
+A strip whose ends lie on two edges of the graph is left out and counted (none on graph 5aebb959).
 
 **A tile's file** (tools/tile_file.py), in its objects file: the header holds the origin `o` [x, y, z] (the tile's
-middle, the strips' mean height), `strips`, how many, and `runs` [the tops' vertices, the kerbs' vertices]; the payload
-Float32 x, y, z of each triangle's corners from `o`, the tops' triangles first, then the kerbs'.
+middle, the strips' mean height, else the signs'), `strips`, how many, and `runs` [the tops' vertices, the kerbs'
+vertices]; `signs` [{id (the stop's), x, y, z, h (the heading, radians from east), name, code, lines, request}] and
+`shelters` [{id, x, y, z, h, model, name}]; the payload Float32 x, y, z of each triangle's corners from `o`, the
+tops' triangles first, then the kerbs'. The index's layer entry says `furniture`: FURNITURE.
 """
 import argparse
 import json
@@ -36,6 +50,9 @@ TOP = 0.18          # m: the strip's top over the top of rail (src/platforms.js)
 KERB_UNDER = 0.06   # m under the top of rail the kerb's face on the track's side goes down to
 GROUND_UNDER = 0.05  # m: the far face goes this far into the ground, and stays this far under the top at least
 CLEAR = 0.8         # m: no cross-section with a point this near another track's line (src/platforms.js STRIP_CLEAR)
+FURNITURE = 1       # the signs' and shelters' records as the page reads them (src/tileObjects.js)
+CHORD = 3.0         # m either side: the chord a sign's heading is read over (src/route.js offset)
+STAND_NEAR = 1.0    # m: the ground a sign stands on is no further than this from the strip's top there
 
 
 def sections(m0, m1):
@@ -60,7 +77,12 @@ def strip(at, heading, rail, d, m0, m1, inner, outer, ground, clear):
             return None
         zt, (ix, iy), (ox, oy) = rail(m), off(inner), off(outer)
         top, zg = zt + TOP, ground(ox, oy)
-        zg = zt - KERB_UNDER if not math.isfinite(zg) else min(top - GROUND_UNDER, zg - GROUND_UNDER)
+        # (off the tiles, or the ground over STAND_NEAR m under the rail, a stop on a deck the tiles' ground lies far
+        # under, Lihovar's on the bridge's approach 9 m over it: the far face as the track's side, no wall down to it)
+        if not math.isfinite(zg) or zg < zt - STAND_NEAR:
+            zg = zt - KERB_UNDER
+        else:
+            zg = min(top - GROUND_UNDER, zg - GROUND_UNDER)
         return {"I": (ix, iy), "O": (ox, oy), "zi": zt - KERB_UNDER, "zg": zg, "top": top}
 
     tops, kerbs = [], []
@@ -119,16 +141,79 @@ def build(stops, net, rail_of, ground, other_tracks, T, E0, N0):
     return out, counts
 
 
-def platforms_file(name, graph, strips, box):
+def furniture(stops, platform_of, net, rail_of, ground, T, E0, N0):
+    """{(e, n): {"signs": [...], "shelters": [...]}} of every stop's sign and rule's shelter, and the counts.
+    `platform_of`: {stop id: its record of data/city.stops.json (code, lines)}; `net.at(e, m)`, `net.length[e]`;
+    `rail_of`, `ground`: as build()'s."""
+    out = {}
+    counts = {"signs": 0, "shelters": 0, "on the ground": 0, "on the top": 0, "ground too far": 0, "no height": 0,
+              "off": [], "far": []}   # (the ground's height over the strip's top where a thing stands on it; the ones too far)
+
+    def way(e, m, d):
+        a, b = net.at(e, max(0.0, m - CHORD)), net.at(e, min(net.length[e], m + CHORD))
+        ln = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+        return (b[0] - a[0]) / ln * d, (b[1] - a[1]) / ln * d
+
+    def stand(st, place, off, ahead):
+        """(x, y, z, heading) of a thing `off` m left of the track at `place` the way trams run, or None."""
+        e, m = place
+        hx, hy = way(e, m, st["dir"])
+        if e != st["point"][0] and hx * ahead[0] + hy * ahead[1] < 0:   # (the next edge, drawn the other way)
+            hx, hy = -hx, -hy
+        x0, y0 = net.at(e, m)
+        x, y = x0 - hy * off, y0 + hx * off
+        rail = rail_of(e)
+        top = rail(m) + TOP if rail is not None else None
+        zg = ground(x, y) if st.get("surveyed") or st.get("vienna") is not None else math.nan
+        if math.isfinite(zg) and (top is None or abs(zg - top) <= STAND_NEAR):
+            counts["on the ground"] += 1
+            if top is not None:
+                counts["off"].append(zg - top)
+            z = zg
+        elif top is not None:
+            counts["ground too far" if math.isfinite(zg) else "on the top"] += 1
+            if math.isfinite(zg):
+                counts["far"].append((st["name"], st["id"], round(zg - top, 2)))
+            z = top
+        else:
+            counts["no height"] += 1
+            return None
+        return round(x, 2), round(y, 2), round(z, 2), round(math.atan2(hy, hx), 4)
+
+    for st in stops:
+        if "post" not in st:
+            continue
+        ahead = way(st["point"][0], st["point"][1], st["dir"])
+        p = platform_of.get(st["id"]) or {}
+        for kind, rec in (("signs", st["post"]), ("shelters", st.get("shelter"))):
+            at = rec and stand(st, rec[0], rec[1], ahead)
+            if not at:
+                continue
+            x, y, z, h = at
+            d = {"id": st["id"], "x": x, "y": y, "z": z, "h": h, "name": st["name"]}
+            if kind == "signs":
+                d.update(code=p.get("code"), lines=p.get("lines") or [], request=bool(st.get("request")))
+            else:
+                d["model"] = rec[2]
+            counts[kind] += 1
+            out.setdefault((math.floor((x + E0) / T), math.floor((y + N0) / T)), {"signs": [], "shelters": []})[kind].append(d)
+    return out, counts
+
+
+def platforms_file(name, graph, strips, box, things=None):
     tops = np.array([t for s in strips for t in s[0]], dtype=float).reshape(-1, 3)
     kerbs = np.array([t for s in strips for t in s[1]], dtype=float).reshape(-1, 3)
-    o = [round((box[0] + box[2]) / 2, 3), round((box[1] + box[3]) / 2, 3), round(float(tops[:, 2].mean()), 2)]
-    header = {"tile": name, "layer": LAYER, "graph": graph, "o": o, "strips": len(strips), "runs": [len(tops), len(kerbs)]}
+    things = things or {"signs": [], "shelters": []}
+    zs = tops[:, 2] if len(tops) else np.array([t["z"] for k in ("signs", "shelters") for t in things[k]])
+    o = [round((box[0] + box[2]) / 2, 3), round((box[1] + box[3]) / 2, 3), round(float(zs.mean()), 2)]
+    header = {"tile": name, "layer": LAYER, "graph": graph, "o": o, "strips": len(strips), "runs": [len(tops), len(kerbs)],
+              "signs": things["signs"], "shelters": things["shelters"]}
     return tile_file.pack(header, (np.concatenate([tops, kerbs]) - np.asarray(o)).astype("<f4").tobytes())
 
 
-def write(out, graph, index, root=ROOT):
-    """The tiles' files and their part of data/tiles.json (the other layers' entries kept): [bytes a tile]."""
+def write(out, graph, index, root=ROOT, things=None):
+    """The tiles' files and their part of data/tiles.json (the other layers' entries kept): [bytes a tile]. `out`: the
+    tiles' strips; `things`: their signs and shelters (furniture)."""
     from atomic import replacing
     from geo import tile_box
     names = {(t["e"], t["n"]): t["name"] for t in index.get("tiles") or []}
@@ -136,21 +221,28 @@ def write(out, graph, index, root=ROOT):
     for t in entries.values():
         t.pop(LAYER, None)
     keep, sizes = set(), []
-    for (e, n), strips in sorted(out.items()):
+    things = things or {}
+    for e, n in sorted(set(out) | set(things)):
+        strips = out.get((e, n), [])
         name = names.get((e, n)) or f"e{e}_n{n}"
         box = tile_box(e, n)
         entry = entries.setdefault(name, {"name": name, "e": e, "n": n, "box": [round(v, 3) for v in box]})
-        blob = platforms_file(name, graph, strips, box)
+        blob = platforms_file(name, graph, strips, box, things.get((e, n)))
         tile_file.put(name, LAYER, blob, root)
         keep.add(tile_file.name_of(name, LAYER))
-        entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": len(strips)}
+        th = things.get((e, n)) or {"signs": [], "shelters": []}
+        entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": len(strips) + len(th["signs"]) + len(th["shelters"])}
         sizes.append(len(blob))
     tile_file.prune((LAYER,), keep, root, index.get("tiles") or [])    # (a tile with no strip now: its old file)
-    index.setdefault("layers", {})[LAYER] = {"top": TOP}
+    index.setdefault("layers", {})[LAYER] = {"top": TOP, "furniture": FURNITURE}
     import sources
     index["provenance"] = sources.stamp("tile_platforms.py", prev=index.get("provenance"), lists={
         "platforms": sources.single("stops", "osm", sum(len(s) for s in out.values()),
-                                    "strips of the stops' platforms the survey does not draw, between OSM's ends along the track")})
+                                    "strips of the stops' platforms the survey does not draw, between OSM's ends along the track"),
+        "signs": sources.single("stops", "gtfs", sum(len(t["signs"]) for t in things.values()),
+                                "the stops' signs at their poles, with the timetable's names, letters and lines"),
+        "shelters": sources.single("stops", "osm", sum(len(t["shelters"]) for t in things.values()),
+                                   "a rule's shelter where OSM tags a stop's platform with one and the survey has none")})
     index["attribution"] = sources.attribution(index["provenance"])
     index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
     tile_file.pack_objects(index, root)   # (the tiles' objects files, of every layer: #1149)
@@ -172,9 +264,10 @@ def main():
     if not index:
         sys.exit("no data/tiles.json: the city's ground tiles first (tools/city_ground.py --city --build --publish)")
     rd = lambda n: json.load(open(os.path.join(ROOT, "data", n), encoding="utf-8"))  # noqa: E731
-    graph, heights = rd("city.graph.json"), rd("city.heights.json")
+    graph, heights, cstops = rd("city.graph.json"), rd("city.heights.json"), rd("city.stops.json")
     plc = json.load(open(a.placement, encoding="utf-8"))
-    for name, d in (("data/tiles.json", index), ("data/city.heights.json", heights), (os.path.relpath(a.placement, ROOT), plc)):
+    for name, d in (("data/tiles.json", index), ("data/city.heights.json", heights), (os.path.relpath(a.placement, ROOT), plc),
+                    ("data/city.stops.json", cstops)):
         if d.get("graph") != graph["build"]:
             sys.exit(f"{name} is of graph {d.get('graph')}, the graph is {graph['build']}: python -P -E tools/rebuild.py")
     if not any("band" in s for s in plc["stops"]):
@@ -195,11 +288,21 @@ def main():
         return best
     ground = tile_objects.CityGround(index)
     T, (E0, N0) = index["tile"], index["origin"]
-    out, c = build(plc["stops"], net, rail_of, lambda x, y: float(ground(np.array([x]), np.array([y]))[0]), other_tracks, T, E0, N0)
-    sizes = write(out, graph["build"], index)
+    zg = lambda x, y: float(ground(np.array([x]), np.array([y]))[0])  # noqa: E731
+    out, c = build(plc["stops"], net, rail_of, zg, other_tracks, T, E0, N0)
+    things, f = furniture(plc["stops"], {s["id"]: s for s in cstops["stops"]}, net, rail_of, zg, T, E0, N0)
+    sizes = write(out, graph["build"], index, things=things)
     print(f"platforms: {c['strips']} stops with a platform the survey does not draw; {c['drawn']} strips over {len(out)} tiles, "
           f"{c['metres']:.0f} m ({c['left out, m']:.0f} m left out over other tracks; {c['two edges']} on two edges and "
           f"{c['no heights']} on an edge with no heights left out)")
+    print(f"  {f['signs']} signs and {f['shelters']} rule's shelters of {len(plc['stops'])} stops over {len(things)} tiles: "
+          f"{f['on the ground']} on the tiles' ground, {f['on the top']} on the strip's top (no surveyed platform or "
+          f"no ground there), {f['ground too far']} where the ground is over {STAND_NEAR} m from it, {f['no height']} with no height left out")
+    if f["off"]:
+        q = np.percentile(f["off"], [5, 50, 95])
+        print(f"  the ground under them over the strip's top: {q[1]:+.2f} m the median, {q[0]:+.2f} to {q[2]:+.2f} m the middle 90 %")
+    for name, sid, dz in f["far"]:
+        print(f"  ground too far: {name} ({sid}): {dz:+.2f} m")
     if sizes:
         print(f"  files: {sum(sizes) / 1e3:.1f} kB in all, {max(sizes) / 1e3:.1f} kB at most; {time.time() - t0:.1f} s")
     return 0
