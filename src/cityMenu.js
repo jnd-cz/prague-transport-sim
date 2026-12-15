@@ -21,8 +21,7 @@ import { initRunPicker } from './runMenu.js';
 import { hm } from './runPicker.js';
 import { runUrl } from './cityRun.js';
 import { RouteFile } from './routeFile.js';
-import { GFX, setting, setSetting, gfxQuery } from './gfx.js';
-import { REF_LINE } from './perfTest.js';
+import { GFX, setting, setSetting } from './gfx.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -162,7 +161,8 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   $('btnPerfTest').dataset.i18n = 'menu.perfCity'; // (a language changed sets it again)
   $('btnPerfTest').textContent = t('menu.perfCity');
   if (perfTest) $('btnPerfTest').addEventListener('click', () => { void perfTest(); });
-  $('btnPerfRef').addEventListener('click', () => { location.search = `?line=${REF_LINE}&reftest=city${gfxQuery}`; });
+  if (perfTest) $('btnPerfRef').addEventListener('click', () => { void perfTest(); }); // (the reference run is the city's, #1308)
+  $('btnPerfRef').hidden = !perfTest;
   // About: the city's files' credits, and which commit and data a deployed copy is (src/main.js's)
   $('attrib').textContent = attribution;
   if (!['localhost', '127.0.0.1'].includes(location.hostname)) fetch('version.json').then((r) => (r.ok ? r.json() : null)).then((v) => {

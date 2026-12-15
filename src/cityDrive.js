@@ -272,7 +272,8 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     day: () => { if (!S.days.has('')) { window.menu.back(); load.wait(t('load.tram')); } return S.day(''); },
     autopilot: () => { cur.api.pilot = new Autopilot(); },
     failed: (why) => { load.wait(null); menu.open(why); },
-    back: () => toMenu() });
+    // (opened from a line game's menu, `&reftest=` that line: its "Back to the menu" goes back to it, #1308)
+    back: () => { const from = address.get('reftest'); if (from && from !== 'city') location.search = `?line=${encodeURIComponent(from)}`; else toMenu(); } });
   window.perfTest = S.perfTest; // (tools/test_city_perf.py)
   let menu = null;
   // A ride begun: the one before stopped, the next made from its address part (`?line=city&from=…`, src/freeMenu.js
@@ -327,7 +328,11 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // the ride the address asks for, else the menu over the place the last ride left (its tiles likely still in the
   // browser's cache from then, the user, 2026-12-11; no timetable's trams: the menu opens sooner), else over the free
   // ride's kept start stop, else over a quiet one (QUIET)
-  if (RIDE.some((k) => k !== 'dir' && address.has(k))) { await begin(location.search); return; }
+  // (`&at=S` or `&at=HH:MM[:SS]` with a run's `&trip` and its `&seed`: the run as tools/headless.py drives it, to S m
+  // along its route or to that clock, then handed over paused in inspect mode, as the line game's ?seed=&at=, #1308)
+  const upto = address.has('trip') && /^(\d+(\.\d+)?|\d{1,2}:\d{2}(:\d{2})?)$/.test(address.get('at') || '') ? address.get('at') : null;
+  const replay = upto ? await import('../tools/bench/city_run.js') : null;
+  if (RIDE.some((k) => k !== 'dir' && address.has(k))) { await begin(location.search); replay?.replayTo(upto); return; }
   let kept = null;
   try { kept = JSON.parse(localStorage.getItem(KEPT) || 'null'); } catch { /* storage unavailable */ }
   const from = keptRide().from, way = kept?.dir === -1 ? -1 : 1;
@@ -337,6 +342,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
       : `?from=${encodeURIComponent(from || QUIET)}&trams=0`, { backdrop: true });
   cur.game.paused = true;
   menu.open();
+  if (address.has('reftest')) S.perfTest.start(); // (the reference run, opened from a line game's menu, #1308)
 }
 
 // A ride on the page (S: driveCity's), from its address part `q` (URLSearchParams, the header's): made, shown, its
@@ -919,6 +925,9 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const frame = (now) => {
     if (!live) return; // (the ride stopped: the next one's frames go on)
     requestAnimationFrame(frame);
+    // (a dev tool steps the ride itself, tools/bench/city_run.js: drawn once a second, none with headlessDraw false, as
+    // src/main.js; the frame steps nothing then, #1308)
+    if (window.headless && api.paused && (window.headlessDraw === false || now - lastDraw < 1000)) return;
     // (the page's own time in this frame, of it the steps and the draws, and its named parts: src/perf.js, #1225)
     const began = performance.now();
     let simMs = 0, drawMs = 0, simmed = 0, logged = null;
