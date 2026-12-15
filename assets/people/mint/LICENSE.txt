@@ -10,4 +10,4 @@ These original Mint downloads were checked on 15 December 2026. Each publisher p
 - [Middle Aged Man](https://mint.gg/free-3d-models/middle-aged-man)
 - [Realistic Bald Man](https://mint.gg/free-3d-models/realistic-bald-man)
 
-Changes include grounding, inferred scale, a 17-joint rig on the people, skin weights, generated loops, fixed poses, face-preserving simplification and a replacement texture atlas on the simplified stroller. No rights to logos, trade marks or third-party likenesses are conveyed by CC0.
+Changes include grounding, inferred scale, a 19-joint rig on the people, skin weights, generated loops, fixed poses, simplification preserving faces and hands and a replacement texture atlas on the simplified stroller. No rights to logos, trade marks or third-party likenesses are conveyed by CC0.

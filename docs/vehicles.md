@@ -425,7 +425,9 @@ face across the aisle and hold a bar at its hand height. The shorter rig keeps i
 pelvis with the simulation's cushion. The stroller stays with ambient walkers on the street.
 
 The [Mint manifest](../assets/people/mint/manifest.json) records the inputs, hashes, joint counts and
-pose anchors. All four street rigs retain the source face triangles and base texture. The rigid seats
+pose anchors. All four street rigs retain the source face and hand regions and base texture.
+A forearm joint on each side shares the turn with the elbow above the cuff. The wrist bends
+independently, keeping the palm rigid as the fingers curl. The rigid seats
 and pole poses reuse the matching street rig's UVs, vertex order and texture at runtime. Colour masks
 use the standing mesh even on a bent limb. The two additional bodies use animated batches for every
 pose. A slot keeps the same clothes when boarding.
@@ -444,9 +446,10 @@ python -P -E -c "import sys; sys.path.insert(0, '../tools'); import make"
 node ../tools/check.cjs models
 ```
 
-The simplifier checks every triangle inside the face mask against the input. The validator checks
+The simplifier checks every triangle inside the face and hand masks against the input. The validator checks
 the nine GLBs in `inputs/models/` and compares the four rigid poses with their skinned clips.
-The raised grips also check hand vertices against the hybrid's tube at saloon scale. Copy only
+The validator checks for axial twist at the wrist across all clips and measures the hand
+vertices against the hybrid's vertical and overhead tubes at saloon scale. Copy only
 the models and their manifest to `assets/people/mint/` after review.
 
 How a model comes to show them:

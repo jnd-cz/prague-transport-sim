@@ -43,11 +43,11 @@
       ],
       "primitives": 1,
       "materials": 1,
-      "sha256": "495c8b33c9355adce414180548e20976b6d9b02c1bdf667fc0ee816750c88c79",
-      "bytes": 616752,
-      "triangles": 5000,
-      "vertices": 4922,
-      "joints": 17,
+      "sha256": "0520b7a9e7ef7a21cc629f381d7543f7726d6d1995f15f8d09ee2b4f87208500",
+      "bytes": 649440,
+      "triangles": 5800,
+      "vertices": 5355,
+      "joints": 19,
       "anchors": {
         "pole": [
           -0.257,
@@ -86,11 +86,11 @@
       ],
       "primitives": 1,
       "materials": 1,
-      "sha256": "b73715ec67de2024c39018b05ed38978f52e730e6034521ef03b9b25d02db41f",
-      "bytes": 650356,
-      "triangles": 5000,
-      "vertices": 4656,
-      "joints": 17,
+      "sha256": "8f10955057248b0a0b522d6d5bfd52ca630f7f112526160abfb0aa37a06a1b21",
+      "bytes": 684208,
+      "triangles": 5800,
+      "vertices": 5112,
+      "joints": 19,
       "anchors": {
         "pole": [
           -0.257,
@@ -124,13 +124,13 @@
     },
     {
       "file": "man-pole.glb",
-      "sha256": "c9a51ad5971ee8e314bc86bd9593ec7d438ed8808b795379aa04411caff6bd74",
-      "bytes": 184592,
+      "sha256": "ed5b31d6ebf3ec42536bf276e55aa800242c3f5ee14d3526702e08bf4b25b9f2",
+      "bytes": 204048,
       "sources": [
         "man-in-winter-jacket.glb"
       ],
-      "triangles": 4800,
-      "vertices": 4832,
+      "triangles": 5600,
+      "vertices": 5290,
       "primitives": 1,
       "materials": 1,
       "joints": 0,
@@ -140,13 +140,13 @@
     },
     {
       "file": "man-seated.glb",
-      "sha256": "3e56e250a8b01cb7fe14fd090cf576fb6f012552758c60470f42ee4d8167bda6",
-      "bytes": 184592,
+      "sha256": "e9fcf90b10f928e573a28d688ce3e217561e9d842f0b4dae4e4a1101870dbe92",
+      "bytes": 204044,
       "sources": [
         "man-in-winter-jacket.glb"
       ],
-      "triangles": 4800,
-      "vertices": 4832,
+      "triangles": 5600,
+      "vertices": 5290,
       "primitives": 1,
       "materials": 1,
       "joints": 0,
@@ -156,16 +156,16 @@
     },
     {
       "file": "man-street.glb",
-      "sha256": "10c25a2d926a3554665cfc6bb4ffe0c6ef2a26515d73c96f9c8bfad7ce8a638a",
-      "bytes": 660444,
+      "sha256": "e71811abef785a9745df83366a8889901124186fc25beae4184627315fcb9191",
+      "bytes": 694428,
       "sources": [
         "man-in-winter-jacket.glb"
       ],
-      "triangles": 4800,
-      "vertices": 4832,
+      "triangles": 5600,
+      "vertices": 5290,
       "primitives": 1,
       "materials": 1,
-      "joints": 17,
+      "joints": 19,
       "seconds": {
         "Idle": 3.5,
         "Walk": 1.0,
@@ -213,13 +213,13 @@
     },
     {
       "file": "woman-pole.glb",
-      "sha256": "efccdb46b4960dba6b0d1d05dc81a615820f01df236397ea0013f4a6e1d2a876",
-      "bytes": 181984,
+      "sha256": "1b13c8f07772c15d85546cc98c94cfe490182f1184d4a0a0ed1b5282789cf7be",
+      "bytes": 204064,
       "sources": [
         "woman-in-casual-clothes.glb"
       ],
-      "triangles": 5000,
-      "vertices": 4713,
+      "triangles": 5800,
+      "vertices": 5253,
       "primitives": 1,
       "materials": 1,
       "joints": 0,
@@ -229,13 +229,13 @@
     },
     {
       "file": "woman-seated.glb",
-      "sha256": "0515a237d016072f769ef06245916e930dbb1a25a910463397ebcaedd8a5d9dc",
-      "bytes": 181984,
+      "sha256": "60faf154e5dced8ad8b82985b088d469a69e80ba3c025b6bc3c6375f3766f0d2",
+      "bytes": 204064,
       "sources": [
         "woman-in-casual-clothes.glb"
       ],
-      "triangles": 5000,
-      "vertices": 4713,
+      "triangles": 5800,
+      "vertices": 5253,
       "primitives": 1,
       "materials": 1,
       "joints": 0,
@@ -245,16 +245,16 @@
     },
     {
       "file": "woman-street.glb",
-      "sha256": "9d9fdd0e6103c74ba42b533c7d195618eb85aaf1cbad07897d7a4e21ef7d39a0",
-      "bytes": 639232,
+      "sha256": "240292f03e216d7b89be8012d62a3df09942c523dced2a4aa90280759db04965",
+      "bytes": 676972,
       "sources": [
         "woman-in-casual-clothes.glb"
       ],
-      "triangles": 5000,
-      "vertices": 4713,
+      "triangles": 5800,
+      "vertices": 5253,
       "primitives": 1,
       "materials": 1,
-      "joints": 17,
+      "joints": 19,
       "seconds": {
         "Idle": 3.5,
         "Walk": 1.0,
