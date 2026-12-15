@@ -21,66 +21,34 @@
       "source": "https://mint.gg/free-3d-models/woman-in-casual-clothes",
       "sha256": "81aadb23e9488b11f45644697c95b09cccfad418be7b507cc12ce645f6212457",
       "bytes": 1565460
+    },
+    {
+      "file": "middle-aged-man.glb",
+      "source": "https://mint.gg/free-3d-models/middle-aged-man",
+      "sha256": "15dabe5726d2a44f91f85c8f759bedc01a3130548470e0bab95ce6a217f3125b",
+      "bytes": 1590708
+    },
+    {
+      "file": "realistic-bald-man.glb",
+      "source": "https://mint.gg/free-3d-models/realistic-bald-man",
+      "sha256": "7f676dad4ae3ad7977c0abc618577f9ecc709f4e05b0b3cf98e63f6b27ba8296",
+      "bytes": 1488632
     }
   ],
   "assets": [
     {
-      "file": "man-pole.glb",
-      "sha256": "eaeba1cdcbdf450453a3e0c558b1182d63d153af965617618b2fb639003b07c4",
-      "bytes": 300232,
+      "file": "bald-street.glb",
       "sources": [
-        "man-in-winter-jacket.glb"
+        "realistic-bald-man.glb"
       ],
-      "triangles": 4200,
-      "vertices": 4421,
       "primitives": 1,
       "materials": 1,
-      "joints": 0,
-      "seconds": {},
-      "poseSource": "man-street.glb",
-      "poseClip": "Hold Pole"
-    },
-    {
-      "file": "man-seated.glb",
-      "sha256": "8c58b48db1df6ef38cbcdd60f5c9d2a3550fcbcac453c98677bcdd829ddf4174",
-      "bytes": 300228,
-      "sources": [
-        "man-in-winter-jacket.glb"
-      ],
-      "triangles": 4200,
-      "vertices": 4421,
-      "primitives": 1,
-      "materials": 1,
-      "joints": 0,
-      "seconds": {},
-      "poseSource": "man-street.glb",
-      "poseClip": "Sit"
-    },
-    {
-      "file": "man-street.glb",
-      "sha256": "07670add524837b8efc08105d95a2c059d470d67f3ca0b1e01801104d975e33a",
-      "bytes": 428872,
-      "sources": [
-        "man-in-winter-jacket.glb"
-      ],
-      "triangles": 4200,
-      "vertices": 4421,
-      "primitives": 1,
-      "materials": 1,
-      "joints": 15,
-      "seconds": {
-        "Idle": 3.5,
-        "Walk": 1.0,
-        "Sit": 1.0,
-        "Hold Pole": 1.0,
-        "Push": 1.06
-      },
+      "sha256": "fae87c35fc023395cf077a40088c5954fdcb1b8e3f69cb390675f44fe83f1884",
+      "bytes": 616752,
+      "triangles": 5000,
+      "vertices": 4922,
+      "joints": 17,
       "anchors": {
-        "seatTop": [
-          0,
-          0.45,
-          0.09
-        ],
         "pole": [
           -0.257,
           1.449,
@@ -90,6 +58,142 @@
           0,
           0,
           0.865
+        ],
+        "seatTop": [
+          0,
+          0.405,
+          0.035
+        ],
+        "rail": [
+          -0.235,
+          1.902,
+          0.181
+        ]
+      },
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0,
+        "Push": 1.06,
+        "Hold Rail": 1.0
+      }
+    },
+    {
+      "file": "grey-street.glb",
+      "sources": [
+        "middle-aged-man.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "sha256": "b63a90abab51ca270e9601bbc1077e720a66cc582749ba94a746aa4b6eaf9449",
+      "bytes": 650356,
+      "triangles": 5000,
+      "vertices": 4656,
+      "joints": 17,
+      "anchors": {
+        "pole": [
+          -0.257,
+          1.449,
+          0.409
+        ],
+        "strollerOrigin": [
+          0,
+          0,
+          0.865
+        ],
+        "seatTop": [
+          0,
+          0.41,
+          0.035
+        ],
+        "rail": [
+          -0.235,
+          1.902,
+          0.181
+        ]
+      },
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0,
+        "Push": 1.06,
+        "Hold Rail": 1.0
+      }
+    },
+    {
+      "file": "man-pole.glb",
+      "sha256": "c9a51ad5971ee8e314bc86bd9593ec7d438ed8808b795379aa04411caff6bd74",
+      "bytes": 184592,
+      "sources": [
+        "man-in-winter-jacket.glb"
+      ],
+      "triangles": 4800,
+      "vertices": 4832,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 0,
+      "seconds": {},
+      "poseSource": "man-street.glb",
+      "poseClip": "Hold Pole"
+    },
+    {
+      "file": "man-seated.glb",
+      "sha256": "3e56e250a8b01cb7fe14fd090cf576fb6f012552758c60470f42ee4d8167bda6",
+      "bytes": 184592,
+      "sources": [
+        "man-in-winter-jacket.glb"
+      ],
+      "triangles": 4800,
+      "vertices": 4832,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 0,
+      "seconds": {},
+      "poseSource": "man-street.glb",
+      "poseClip": "Sit"
+    },
+    {
+      "file": "man-street.glb",
+      "sha256": "1ebc03d28b514df17c5f3807d7f03cb3aadb116c9ae617be5a218d8246a60adc",
+      "bytes": 660444,
+      "sources": [
+        "man-in-winter-jacket.glb"
+      ],
+      "triangles": 4800,
+      "vertices": 4832,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 17,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0,
+        "Push": 1.06,
+        "Hold Rail": 1.0
+      },
+      "anchors": {
+        "pole": [
+          -0.257,
+          1.449,
+          0.409
+        ],
+        "strollerOrigin": [
+          0,
+          0,
+          0.865
+        ],
+        "seatTop": [
+          0,
+          0.419,
+          0.035
+        ],
+        "rail": [
+          -0.235,
+          1.902,
+          0.181
         ]
       }
     },
@@ -109,13 +213,13 @@
     },
     {
       "file": "woman-pole.glb",
-      "sha256": "37f10c40fda098c83472d941a8aaedf53786a53eaf03d65a561c15657f5b3f32",
-      "bytes": 288112,
+      "sha256": "efccdb46b4960dba6b0d1d05dc81a615820f01df236397ea0013f4a6e1d2a876",
+      "bytes": 181984,
       "sources": [
         "woman-in-casual-clothes.glb"
       ],
-      "triangles": 4200,
-      "vertices": 4193,
+      "triangles": 5000,
+      "vertices": 4713,
       "primitives": 1,
       "materials": 1,
       "joints": 0,
@@ -125,13 +229,13 @@
     },
     {
       "file": "woman-seated.glb",
-      "sha256": "420130071bbbdd1fe2b313faacab2ff47458b39409a4043d81bdacfab95ccb63",
-      "bytes": 288112,
+      "sha256": "0515a237d016072f769ef06245916e930dbb1a25a910463397ebcaedd8a5d9dc",
+      "bytes": 181984,
       "sources": [
         "woman-in-casual-clothes.glb"
       ],
-      "triangles": 4200,
-      "vertices": 4193,
+      "triangles": 5000,
+      "vertices": 4713,
       "primitives": 1,
       "materials": 1,
       "joints": 0,
@@ -141,16 +245,16 @@
     },
     {
       "file": "woman-street.glb",
-      "sha256": "a8035677c6b8c7c11a5371988ea118a59629349fdd4ba08199a054e721accb67",
-      "bytes": 412212,
+      "sha256": "9d9fdd0e6103c74ba42b533c7d195618eb85aaf1cbad07897d7a4e21ef7d39a0",
+      "bytes": 639232,
       "sources": [
         "woman-in-casual-clothes.glb"
       ],
-      "triangles": 4200,
-      "vertices": 4193,
+      "triangles": 5000,
+      "vertices": 4713,
       "primitives": 1,
       "materials": 1,
-      "joints": 15,
+      "joints": 17,
       "seconds": {
         "Idle": 3.5,
         "Walk": 1.0,
@@ -159,11 +263,6 @@
         "Push": 1.06
       },
       "anchors": {
-        "seatTop": [
-          0,
-          0.45,
-          0.09
-        ],
         "pole": [
           -0.257,
           1.363,
@@ -173,6 +272,11 @@
           0,
           0,
           0.865
+        ],
+        "seatTop": [
+          0,
+          0.427,
+          0.035
         ]
       }
     }

@@ -102,8 +102,8 @@ SYNTHETIC = """async () => {
   const ren2 = new THREE.WebGLRenderer(); ren2.setSize(150, 190);
   ren2.info.reset(); ren2.render(scene, mirror); out.mirrorCalls = ren2.info.render.calls;
   ren2.dispose();
-  // Same crowd in the default renderer. Keep the 64 nearest, with the two street rigs, stroller
-  // and distant figures in four draws. The stroller moves with its walker, including when paused.
+  // Same crowd in the default renderer. Four street rigs, stroller and distant figures in six
+  // draws. The stroller moves with its walker, including when paused.
   const street = new THREE.Scene(), mint = new People(street, await load(PEOPLE_FILES));
   const draw = () => mint.sync(cam, { crowd, traffic: { slots } }, gameView);
   const pram = slots[3]; pram.walk = {};
@@ -118,10 +118,17 @@ SYNTHETIC = """async () => {
   expected.multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.865));
   buggy.getMatrixAt(0, at);
   const rows = mint.mint.rigs.map((rig) => rig.map.image.data.slice());
+  const outfits = () => [...mint.near.values()].map(({ batch, index }) => {
+    const colour = (key) => new THREE.Color().fromBufferAttribute(batch.geometry.attributes[key], index).getHex();
+    return [batch.name, colour('accent'), colour('legs'), colour('shoes')].join('/');
+  });
+  const looks = outfits();
   out.mint = { ...mint.stats, calls: gl.info.render.calls, push: mother.motion,
+    looks: new Set(looks).size, bodies: new Set(looks.map((s) => s.split('/')[0])).size,
     offset: Math.max(...at.elements.map((x, i) => Math.abs(x - expected.elements[i]))),
     walking: [...mint.near.values()].filter((f) => f.motion === 'Walk').length };
   draw();
+  out.mint.stable = JSON.stringify(looks) === JSON.stringify(outfits());
   out.mint.paused = rows.every((a, i) => a.every((x, j) => x === mint.mint.rigs[i].map.image.data[j]));
   cam.position.x = -48; draw();
   out.mint.beyond = mint.stats.mint;
@@ -166,7 +173,17 @@ GAME = """async () => {
   const drawable = g.pax.cars.reduce((n, c) => n + [...c.c.actors.values()].filter((a) => !(a.counted && a.aboard && !a.legPose)).length, 0);
   const cars = new Set(pax.cars), onCar = pax.recs.filter((r) => r.parent).length;
   let nearOnCar = 0, carDrawn = 0, mintSeats = 0;
-  for (const f of people.near.values()) if (cars.has((f.batch || f.root).parent)) nearOnCar++;
+  for (const f of people.near.values()) if (cars.has((f.batch || f.root).parent)) {
+    nearOnCar++;
+    // The additional bodies sit in the street batch. Check the pelvis drop in their
+    // actual animation texture row as well as counting the two rigid seat exports.
+    if (f.motion === 'Sit' && f.batch?.geometry.attributes.poseRow) {
+      const rig = people.mint.rigs[people.mint.bodies.findIndex((b) => b.material === f.batch.material)];
+      const { data, width, height } = rig.map.image;
+      const row = Math.floor(f.batch.geometry.attributes.poseRow.getX(f.index) * height);
+      if (data[row * width * 4 + 13] < -0.3) mintSeats++;
+    }
+  }
   for (const c of pax.cars) c.traverse((o) => {
     if (o.isSkinnedMesh) carDrawn++;
     if (o.name.startsWith('mint-')) carDrawn += o.count;
@@ -327,10 +344,16 @@ SCENE = """async () => {
   window.camera.position.copy(car(4, 2, 4));
   window.camera.lookAt(car(4, 2, 0));
   draw();
-  out.grip = [];
-  for (const f of people.near.values()) if (f.motion === 'Hold Pole' && f.batch.parent === node) {
+  out.grip = []; out.overhead = [];
+  for (const f of people.near.values()) if (f.batch?.parent === node && ['Hold Pole', 'Hold Rail'].includes(f.motion)) {
     const m = new T.Matrix4();
     f.batch.getMatrixAt(f.index, m);
+    if (f.motion === 'Hold Rail') {
+      const hand = new T.Vector3(-0.235, 1.902, 0.181).applyMatrix4(m);
+      out.overhead.push(Math.min(...node.userData.overheadBars.map((b) =>
+        Math.hypot(Math.max(0, b.lo - hand.x, hand.x - b.hi), b.y - hand.y, b.z - hand.z))));
+      continue;
+    }
     const hand = new T.Vector3(-0.257, 1.4, 0.409).applyMatrix4(m);
     out.grip.push(Math.min(...node.userData.grabPoles.map((p) => Math.hypot(p.x - hand.x, p.z - hand.z))));
   }
@@ -381,7 +404,8 @@ def main():
             page.goto(base + "/__people.html")
             r["synthetic"] = s = page.evaluate(SYNTHETIC)
             want = {
-                "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"], s["mint"]["calls"]) == (64, 63, 4),
+                "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"], s["mint"]["calls"]) == (64, 63, 6),
+                "Mint outfits": s["mint"]["bodies"] == 4 and s["mint"]["looks"] >= 40 and s["mint"]["stable"],
                 "Mint stroller": s["mint"]["push"] == "Push" and s["mint"]["strollers"] == 1 and s["mint"]["offset"] < 1e-5,
                 "Mint pause and LOD": s["mint"]["paused"] and s["mint"]["beyond"] == 0,
                 "17 bones": s["bones"] == 17,
@@ -436,7 +460,8 @@ def main():
                     page.wait_for_function("() => window.game && window.traffic && window.camera", timeout=60000)
                     r["game"] = gm = page.evaluate(GAME)
                     want = {
-                        "Mint riders on the hybrid's seats, six grab poles": gm["mintSeats"] > 0 and gm.get("rails") == 6,
+                        "Mint riders on the hybrid's seats, six grab poles":
+                            gm["mintSeats"] == gm["seated"] > 0 and gm.get("rails") == 6,
                         f"passengers: {gm['paxRecs']} drawn of {gm['drawable']}": gm["paxRecs"] >= gm["drawable"] > 0,
                         f"passengers: our {gm['paxCars']} cars": gm["paxCars"] == gm["cars"] > 0,
                         f"passengers on a car: {gm['nearOnCar']} animated + {gm['farOnCar']} distant of {gm['onCar']}":
@@ -452,6 +477,8 @@ def main():
                     r["scene"] = sc = page.evaluate(SCENE)
                     if not sc["grip"] or max(sc["grip"]) > 0.001:
                         fails.append(f"Mint hand anchor distances to the hybrid poles: {sc['grip']}")
+                    if not sc["overhead"] or max(sc["overhead"]) > 0.001:
+                        fails.append(f"Mint hand anchor distances to the overhead bars: {sc['overhead']}")
                     lo, hi = sc["ends"]
                     for i, w in enumerate(sc["who"]):
                         name = f"{'runner' if w['ran'] else 'walker'} {i + 1} at {sc['stop']}"

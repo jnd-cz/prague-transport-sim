@@ -158,6 +158,15 @@ export async function loadRigged(v, glbR, rigR, type, contact, slots = false) {
       }
     }
   }
+  if (Array.isArray(v.passengers?.overheadBars)) {
+    const bars = template.userData.overheadBars = [];
+    for (const name of v.passengers.overheadBars) {
+      const o = top.getObjectByName(name);
+      if (!o?.isMesh) continue;
+      const bounds = box(o.geometry, rel(o, top)), { y, z } = bounds.getCenter(new THREE.Vector3());
+      bars.push({ lo: bounds.min.x, hi: bounds.max.x, y, z });
+    }
+  }
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, side: THREE.DoubleSide });
   // (one pass for both faces: three draws a double-sided transparent material twice, back then front, and
   // the 13 glass meshes of a hybrid car cost 0.9 ms a frame in tools/frametime.py's scene; dark glass at 18 %

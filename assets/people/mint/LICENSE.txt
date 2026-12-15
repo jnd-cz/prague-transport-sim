@@ -2,10 +2,12 @@
 
 ## Model assets
 
-These original Mint downloads were checked on 15 December 2026. Each publisher page marks the model as [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The three source files in the handoff kit’s inputs/ are unmodified. The adapted Mint models here are also offered under CC0. File checksums, source pages, clip names, anchors, sizes and counts are in [the manifest](manifest.json).
+These original Mint downloads were checked on 15 December 2026. Each publisher page marks the model as [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The adapted Mint models here are also offered under CC0. File checksums, source pages, clip names, anchors, sizes and counts are in [the manifest](manifest.json).
 
 - [Man in Winter Jacket](https://mint.gg/free-3d-models/man-in-winter-jacket)
 - [Woman in Casual Clothes](https://mint.gg/free-3d-models/woman-in-casual-clothes)
 - [Baby Stroller](https://mint.gg/free-3d-models/baby-stroller)
+- [Middle Aged Man](https://mint.gg/free-3d-models/middle-aged-man)
+- [Realistic Bald Man](https://mint.gg/free-3d-models/realistic-bald-man)
 
-Changes include grounding, inferred scale, a 15-joint rig on the people, skin weights, generated loops, fixed poses, simplification and a replacement texture atlas on the simplified stroller. No rights to logos, trade marks or third-party likenesses are conveyed by CC0.
+Changes include grounding, inferred scale, a 17-joint rig on the people, skin weights, generated loops, fixed poses, face-preserving simplification and a replacement texture atlas on the simplified stroller. No rights to logos, trade marks or third-party likenesses are conveyed by CC0.

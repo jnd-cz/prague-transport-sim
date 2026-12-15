@@ -1,0 +1,219 @@
+--- a/tools/data.py
++++ b/tools/data.py
+@@ -2,4 +2,5 @@
+ from pathlib import Path
+ names={0:'man-in-winter-jacket',1:'woman-in-casual-clothes',4:'baby-stroller'}
++names.update({2:'middle-aged-man',3:'realistic-bald-man'})
+ def read(i):
+  f=Path(names[i]+'.glb')
+--- a/tools/simplify.mjs
++++ b/tools/simplify.mjs
+@@ -2,5 +2,5 @@
+ import {MeshoptSimplifier as M} from '../vendor/meshoptimizer/meshopt_simplifier.js'
+ await M.ready
+-for(const [id,file,target] of [[4,'baby-stroller',3000],[1,'woman-in-casual-clothes',4200],[0,'man-in-winter-jacket',4200]]){
++for(const [id,file,target] of [[3,'realistic-bald-man',4200],[2,'middle-aged-man',4200],[1,'woman-in-casual-clothes',4200],[0,'man-in-winter-jacket',4200]]){
+  const b=fs.readFileSync(file+'.glb'),l=b.readUInt32LE(12),g=JSON.parse(b.toString('utf8',20,l+20)),d=b.slice(l+28)
+  function attr(i){const a=g.accessors[i],v=g.bufferViews[a.bufferView];let p=(v.byteOffset||0)+(a.byteOffset||0)
+@@ -8,7 +8,23 @@
+  const [p,n,u,idx]=[0,1,2,3].map(attr),a=new Float32Array(p.length/3*5)
+  for(let i=0;i<p.length/3;i++){a.set(n.subarray(i*3,i*3+3),5*i);a.set(u.subarray(i*2,i*2+2),5*i+3)}
+- for(const flags of [[],['Permissive']]){
+- const [out,e]=M.simplifyWithAttributes(new Uint32Array(idx),p,3,a,5,[.012,.012,.012,.09,.09],null,target*3,1,flags)
+- console.log(file,flags,out.length/3,e);fs.writeFileSync(id+(flags.length?'-low':'-mid')+'.bin',Buffer.from(out.buffer,out.byteOffset,out.byteLength))
++ // Keep the original nose, eyes, ears, lips and chin. Budget the additional detail
++ // separately so preserving faces doesn't cost the hands and silhouettes their shape.
++ const lock=new Uint8Array(p.length/3)
++ let lo=Infinity,hi=-Infinity
++ for(let i=1;i<p.length;i+=3){lo=Math.min(lo,p[i]);hi=Math.max(hi,p[i])}
++ for(let i=0;i<lock.length;i++){
++  const y=(p[3*i+1]-lo)/(hi-lo)
++  lock[i]=y>.85 && y<.975 && p[3*i+2]>.01*(hi-lo) && Math.abs(p[3*i])<.053*(hi-lo) ? 1 : 0
+  }
++ const budget=target+(id?800:600)
++ const [out,e]=M.simplifyWithAttributes(new Uint32Array(idx),p,3,a,5,[.012,.012,.012,.09,.09],lock,budget*3,1,[])
++ const protectedFaces=indices=>{
++  const faces=new Set()
++  for(let i=0;i<indices.length;i+=3)if(lock[indices[i]]&&lock[indices[i+1]]&&lock[indices[i+2]])faces.add(indices.slice(i,i+3).join(','))
++  return faces
++ }
++ const before=protectedFaces(idx),after=protectedFaces(out)
++ for(const f of before)if(!after.has(f))throw Error(file+' changed face '+f)
++ console.log(file,out.length/3,e,before.size,'protected triangles')
++ fs.writeFileSync(id+'-mid.bin',Buffer.from(out.buffer,out.byteOffset,out.byteLength))
+ }
+--- a/tools/rig.py
++++ b/tools/rig.py
+@@ -26,5 +26,5 @@
+ class Rig:
+  def __init__(self,id):
+-  self.id=id;self.h=1.69 if id else 1.8
++  self.body=id;self.id=id=id==1;self.h=1.69 if id else 1.8
+   self.j={};self.parents={}
+   def bone(name,parent,*v):self.j[name]=V(*v)*self.h;self.parents[name]=parent
+@@ -38,5 +38,8 @@
+    bone(k+'Arm','Chest',s*(.104 if id else .116),.78,-.026)
+    bone(k+'Elbow',k+'Arm',s*(.14 if id else .154),.632,-.023 if id else -.011)
+-   bone(k+'Hand',k+'Elbow',s*.167,.493,.002 if id else .021)
++   x=[.167,.167,.155,.18][self.body]
++   z=[.021,.002,.006,.006][self.body]
++   bone(k+'Hand',k+'Elbow',s*x,.493,z)
++   bone(k+'Fingers',k+'Hand',s*x,.451,z+(.014 if not id else 0))
+  def weights(self,p,t):
+   a=p/self.h;x,y,z=a.T
+@@ -45,5 +48,5 @@
+   _,rev=np.unique(np.round(p,5),axis=0,return_inverse=True)
+   rev=rev.ravel();pairs=np.concatenate([t[:,[0,1]],t[:,[1,2]],t[:,[2,0]]])
+-  h=.69 if self.id else .603
++  h=[.603,.69,.65,.68][self.body]
+   edges=rev[pairs[(y[pairs]<h).all(1)]]
+   mark=np.zeros(len(p),bool);mark[rev[(abs(x)>.15)&(y<.56)&(y>.44)]]=True
+@@ -62,4 +65,8 @@
+    w[k+'Hand']=ar*(1-smooth(.474,.513,y))
+    w[k+'Elbow']=ar-w[k+'Arm']-w[k+'Hand']
++   # Curl the fingers as a group, leaving the forward thumb on the wrist.
++   curl=(1-smooth(.438,.456,y))*(1-smooth(.013 if self.id else .048,.024 if self.id else .06,z))
++   w[k+'Fingers']=w[k+'Hand']*curl
++   w[k+'Hand']*=1-curl
+    lr=leg*smooth(-.022,.022,s*x)
+    w[k+'Hip']=lr*smooth(.22,.323,y)
+@@ -110,11 +117,23 @@
+    shoulder=position(arm)
+    target=None
+-   if push:target=V(s*.185,1.015,.366)
+-   elif sit:target=V(s*.143,.645,.24)
++   rail=pose=='Hold Rail' and s==-1
++   if push:target=V(s*.164,1.029,.376)
++   elif sit:target=V(s*[.155,.108,.135,.138][self.body],[.682,.603,.663,.665][self.body],.213)
++   elif rail:target=V(-.257,1.865,.129) if self.body==2 else V(-.257,1.86,.119)
+    elif pose=='Hold Pole' and s==-1:target=V(-.275,j[arm][1]+.014,.343)
+    if target is not None:
+-    rot[arm],rot[elbow]=ik(shoulder,shoulder+j[elbow]-j[arm],shoulder+j[hand]-j[arm],target,V(.44*s,-1,-.28))
+-    direct=V(0,-.17,1) if push else V(0,-.52,1) if sit else V(.25,.33,1)
+-    rot[hand]=align(j[hand]-j[elbow],direct)
++    hint=V(s,-.2,.25) if rail else V(.44*s,-1,-.28)
++    rot[arm],rot[elbow]=ik(shoulder,shoulder+j[elbow]-j[arm],shoulder+j[hand]-j[arm],target,hint)
++    if rail:
++     # Roll both segments out together to avoid a twist at the bent elbow.
++     for part,a,b in [(arm,arm,elbow),(elbow,elbow,hand)]:
++      v=j[b]-j[a];roll=R(Z,-pi)
++      rot[part]=align(roll@v,rot[part]@v)@roll
++    if push or sit or rail:
++     # Bind fingers point down, thumbs forward. Pronate both palms onto the
++     # lap or handle, and curl the distal fingers around the far side of the bar.
++     pitch=-1.05 if rail else .13 if push else .48
++     rot[hand]=R(X,pitch)@np.column_stack((s*Y,-Z,-s*X))
++    else:rot[hand]=align(j[hand]-j[elbow],V(.25,.33,1))
+    else:
+     swing=(.257*s*cos(turn) if walking else -.045)
+@@ -122,4 +141,6 @@
+     rot[elbow]=R(X,swing-.105)@R(Z,-s*.061)
+     rot[hand]=rot[elbow]
++   curl=[1.35,0,1.03,1.24][self.body] if rail else 1.18 if push else 0
++   rot[k+'Fingers']=R(X,curl)@rot[hand]
+   return shift,{n:quat((rot[self.parents[n]].T if self.parents[n] else I)@q) for n,q in rot.items()}
+
+--- a/tools/make.py
++++ b/tools/make.py
+@@ -28,4 +28,5 @@
+   self.put('skins',dict(skeleton=0,joints=ids,inverseBindMatrices=self.attr(bind,'MAT4')))
+   poses=['Push'] if joined else ['Idle','Walk','Sit','Hold Pole','Push']
++  if not joined and not r.id:poses.append('Hold Rail')
+   for name in poses:
+    duration={'Idle':3.5,'Walk':1,'Push':1.06}.get(name,1)
+@@ -43,5 +44,8 @@
+     add(i,'rotation',q)
+    self.put('animations',dict(name=name,channels=channels,samplers=samplers))
+-  self.g['extras']=dict(seatTop=[0,.45,.09],pole=[-.257,round(r.j['RArm'][1]+.045,3),.409],strollerOrigin=[0,0,.865])
++  self.g['extras']=dict(pole=[-.257,round(r.j['RArm'][1]+.045,3),.409],strollerOrigin=[0,0,.865])
++  # Bottom of the seated pelvis, excluding the legs in front of the cushion.
++  self.g['extras']['seatTop']=[0,[.419,.427,.410,.405][r.body],.035]
++  if not r.id:self.g['extras']['rail']=[-.235,1.902,.181]
+  def add(self,id,low,joined=False,fixed=None):
+   p,n,uv,t,img,g=read(id);p[:,1]-=p[:,1].min();p=p.astype(float)/p[:,1].max()
+@@ -74,10 +78,8 @@
+   for k,key in enumerate(['baseColorTexture','metallicRoughnessTexture','normalTexture']):
+    target=material if k==2 else material['pbrMetallicRoughness']
+-   if low and k:
++   if low and (k or fixed):
+     del target[key];continue
+    b=img[k]
+-   if low and not baked:
+-    im=Image.open(BytesIO(b)).convert('RGB');im.thumbnail((1024,1024),Image.Resampling.LANCZOS)
+-    temp=BytesIO();im.save(temp,format='JPEG',quality=90);b=temp.getvalue()
++   # Use the original albedo on the street rig. The renderer shares it with both poses.
+    target[key]['index']=self.put('textures',dict(source=self.put('images',dict(mimeType='image/jpeg',bufferView=self.view(b)))))
+   if low:material['pbrMetallicRoughness'].update(metallicFactor=0,roughnessFactor=.88)
+@@ -89,4 +91,6 @@
+   self.g['scenes'][0]['nodes'].append(self.put('nodes',node))
+  def save(self,name):
++  for k in ['images','textures']:
++   if not self.g[k]:del self.g[k]
+   self.g['buffers']=[dict(byteLength=len(self.buf))]
+   j=json.dumps(self.g,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
+@@ -94,12 +98,33 @@
+   Path('models/'+name+'.glb').write_bytes(b)
+ Path('models').mkdir(exist_ok=True)
+-for id,key in [(1,'woman'),(0,'man'),(4,'stroller'),(1,'push')]:
+- for low in [False,True]:
+-  obj=Model();obj.add(id,low,key=='push')
+-  if key=='push':obj.add(4,low,True)
+-  obj.save(key+('-street' if low else '-close'))
+-for id,key in [(1,'woman'),(0,'man')]:
++for id,key in [(1,'woman'),(0,'man'),(2,'grey'),(3,'bald')]:
++ obj=Model();obj.add(id,True);obj.save(key+'-street')
++ if id>=2:continue
+  for pose in ['Sit','Hold Pole']:
+   obj=Model();obj.add(id,True,fixed=pose)
+   obj.save(key+'-'+('seated' if pose=='Sit' else 'pole'))
+
++# Keep the handoff's baked stroller. Publish only the street rigs and rigid car poses.
++import hashlib,shutil
++folder=Path('models')
++source=Path(__file__).resolve().parents[1]/'assets'/'mint'
++shutil.copyfile(source/'stroller-street.glb',folder/'stroller-street.glb')
++manifest=json.loads((source/'manifest.json').read_text(encoding='utf8'))
++manifest['assets']=[a for a in manifest['assets'] if (folder/a['file']).exists()]
++for id,key in [(2,'grey'),(3,'bald')]:
++ name=names[id]
++ b=Path(name+'.glb').read_bytes()
++ manifest['sources'].append(dict(file=name+'.glb',source='https://mint.gg/free-3d-models/'+name,sha256=hashlib.sha256(b).hexdigest(),bytes=len(b)))
++ manifest['assets'].append(dict(file=key+'-street.glb',sources=[name+'.glb'],primitives=1,materials=1))
++manifest['assets'].sort(key=lambda a:a['file'])
++for a in manifest['assets']:
++ b=(folder/a['file']).read_bytes()
++ g=json.loads(b[20:20+int.from_bytes(b[12:16],'little')])
++ prim=g['meshes'][0]['primitives'][0]
++ a.update(sha256=hashlib.sha256(b).hexdigest(),bytes=len(b),
++          triangles=g['accessors'][prim['indices']]['count']//3,
++          vertices=g['accessors'][prim['attributes']['POSITION']]['count'])
++ if g.get('skins'):
++  a.update(joints=len(g['skins'][0]['joints']),anchors=g['extras'],
++           seconds={c['name']:round(g['accessors'][c['samplers'][0]['input']]['max'][0],3) for c in g['animations']})
++(folder/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf8',newline='\n')
+--- a/tools/check.cjs
++++ b/tools/check.cjs
+@@ -7,13 +7,13 @@
+ const {execFileSync} = require('node:child_process')
+ const folder = path.resolve(process.argv[2] || path.join(__dirname, '../assets/mint'))
+-const canonical = require('../assets/mint/manifest.json')
++const canonical = require(path.join(folder, 'manifest.json'))
+ const digest = data => crypto.createHash('sha256').update(data).digest('hex')
+ async function run() {
+   const files = fs.readdirSync(folder).filter(f => f.endsWith('.glb')).sort()
+-  assert.equal(canonical.assets.length, 12)
++  assert.equal(canonical.assets.length, 9)
+   assert.deepEqual(files, canonical.assets.map(a => a.file).sort(), 'Different set of GLBs')
+   for (const asset of canonical.assets) {
+     const bytes = fs.readFileSync(path.join(folder,asset.file))
+-    if (!process.argv[2]) assert.equal(digest(bytes), asset.sha256, asset.file+' has changed')
++    assert.equal(digest(bytes), asset.sha256, asset.file+' has changed')
+     const report = await validator.validateBytes(new Uint8Array(bytes), {maxIssues:2000})
+     const errors = report.issues.messages.filter(i => i.severity === 0)
+@@ -35,5 +35,5 @@
+       assert.ok(Math.abs(t-asset.seconds[a.name])<1e-5,asset.file+' duration of '+a.name)
+     }
+-    assert.ok([...g.buffers,...g.images].every(x=>!x.uri), 'External reference')
++    assert.ok([...g.buffers,...(g.images||[])].every(x=>!x.uri), 'External reference')
+     console.log(asset.file, sum, 'triangles,',warnings.length,'tangent warnings')
+   }

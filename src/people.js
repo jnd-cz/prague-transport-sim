@@ -317,7 +317,7 @@ export class People {
       const close = r.mirror ? this.mint && r.d < 20 : r.raw < (f?.level === 'full' ? FULL_OUT : FULL_IN);
       if (this.mint && close) {
         if (f && !f.mint) this._release(f);
-        this.near.set(r.key, this.mint.add(r, t));
+        this.near.set(r.key, this.mint.add(r, t, TROUSERS[r.n % TROUSERS.length], hairOf(r.n)));
       } else {
         if (!f || f.mint) { f = this._figure(); this.near.set(r.key, f); }
         this._pose(f, r, t, close ? 'full' : 'middle');

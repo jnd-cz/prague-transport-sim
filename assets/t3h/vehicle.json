@@ -28,6 +28,7 @@
   "passengers": {
     "saloon": "t3",
     "grabPoles": ["Handles_72", "Handles_73", "Handles_74", "Handles_75", "Handles_76", "Handles_77"],
+    "overheadBars": ["Handles_70", "Handles_71"],
     "accepted": "the user, 2026-11-25, #249: 24 seats and 81 standing places, 105 a car (PR #858), the floor behind the cab open (PR #859), drawn (PR #860)"
   },
   "slots": { "body": ["Red_Hull"], "band": ["Beige", "Beige_wbackface"] },

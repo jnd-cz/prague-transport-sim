@@ -417,10 +417,36 @@ and an interior (maintainer, 2026-11-25): its doors move (`moves`), its rig name
 maintainer has accepted. `tools/test_vehicles.py`
 checks all four. Today the hybrid shows them; the classic model and the built-in one do not.
 
-The optional `passengers.grabPoles` lists the meshes of upright handrails. The loader measures their upper
-ends before merging the interior. Mint riders within 8.5 cm of the grip pose's reach turn to put their right
-hand on the tube. Other standing riders keep their hands free. Seat poses use the same cushion anchors
-as the simulation. The stroller stays with ambient walkers on the street.
+The optional `passengers.grabPoles` and `passengers.overheadBars` list upright tubes and longitudinal
+overhead rails. Before merging the interior, the loader measures the tops of the uprights and the height,
+centre and usable span of each overhead bar. Standing Mint riders within 8.5 cm of the upright grip's
+reach turn to put their right hand on it. Otherwise a rig with a raised grip can turn in place to reach
+a bar at its hand height. The shorter rig keeps its arm down. Seated riders align the bottom of their
+pelvis with the simulation's cushion. The stroller stays with ambient walkers on the street.
+
+The [Mint manifest](../assets/people/mint/manifest.json) records the inputs, hashes, joint counts and
+pose anchors. All four street rigs retain the source face triangles and base texture. The rigid seats
+and pole poses reuse the matching street rig's UVs, vertex order and texture at runtime. Colour masks
+use the standing mesh even on a bent limb. The two additional bodies use animated batches for every
+pose. A slot keeps the same clothes when boarding.
+
+To reproduce the assets, unpack the store's `handoff/Prague-Transit-Handoff.zip` outside the game.
+Put the two extra originals from Mint (`middle-aged-man.glb` and `realistic-bald-man.glb`) alongside
+the three kit inputs and check the five hashes against the manifest. In a fresh copy of the kit with
+its own Python requirements and Node, apply [the asset recipe](mint-kit.patch) from the kit root.
+The recipe reuses the kit's baked stroller. No viewer or kit dependency ships with the game.
+
+```powershell
+git apply --no-index /path/to/transport-game/docs/mint-kit.patch
+Set-Location inputs
+node ../tools/simplify.mjs
+python -P -E -c "import sys; sys.path.insert(0, '../tools'); import make"
+node ../tools/check.cjs models
+```
+
+The simplifier checks every triangle inside the face mask against the input. The validator checks
+the nine GLBs in `inputs/models/` and compares the four rigid poses with their skinned clips. Copy
+only those models and their manifest to `assets/people/mint/` after review.
 
 How a model comes to show them:
 

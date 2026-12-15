@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Mint street rigs and rigid transit poses (#1342). One batch per body, pose and frame (the street or
-// a car). The animation texture has one row of 15 joint matrices per instance. Sampling the loops once
+// a car). The animation texture has one row of joint matrices per instance. Sampling the loops once
 // keeps mixers out of the frame loop and leaves room for the core's individual foot targets on stairs.
 import * as THREE from 'three';
 
-const FILES = ['woman-street', 'man-street', 'woman-seated', 'man-seated', 'woman-pole', 'man-pole', 'stroller-street'];
+const BODIES = ['woman', 'man', 'grey', 'bald'];
+const CAST = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3];
+// The two most common bodies also ship rigid poses. Less frequent riders share
+// their street batch for every pose, avoiding two extra draws per body per car.
+const SIT = BODIES.length, POLE = SIT + 2, STROLLER = POLE + 2;
+const FILES = [...BODIES.map((name) => name + '-street'), 'woman-seated', 'man-seated', 'woman-pole', 'man-pole', 'stroller-street'];
 export const MINT_FILES = FILES.map((f) => 'assets/people/mint/' + f + '.glb');
 const FORWARD = new THREE.Matrix4().makeRotationY(Math.PI / 2); // +Z to the saloon's +X
 const BAR = new THREE.Matrix4().makeTranslation(0, 0, 0.865);
 const tmp = new THREE.Matrix4();
 const HATS = [0x202c40, 0x54352e, 0x32463b, 0x713439, 0x29272b, 0x67636a].map((c) => new THREE.Color(c));
-const HAIR = [0x43251b, 0x261815, 0x704128, 0x846045, 0x37302d, 0x5c3022].map((c) => new THREE.Color(c));
+const SHOES = [0x342c28, 0x272935, 0x785038, 0x9f8465, 0x663333, 0x47535d].map((c) => new THREE.Color(c));
 
 function rigOf(gltf, body, max) {
   const root = gltf.scene, sk = body.skeleton, bone = (name) => root.getObjectByName(name);
@@ -23,7 +28,10 @@ function rigOf(gltf, body, max) {
   });
   const mixer = new THREE.AnimationMixer(root), clips = {};
   const sample = () => { root.updateMatrixWorld(true); sk.update(); return sk.boneMatrices; };
-  for (const [name, frames] of [['Idle', 12], ['Walk', 32], ['Run', 32], ['Push', 32], ['Sit', 1]]) {
+  const loops = [['Idle', 12], ['Walk', 32], ['Run', 32], ['Push', 32], ['Sit', 1], ['Hold Pole', 1]];
+  const rail = gltf.userData.rail;
+  if (rail) loops.push(['Hold Rail', 1]);
+  for (const [name, frames] of loops) {
     const clip = gltf.animations.find((c) => c.name === (name === 'Run' ? 'Walk' : name)), action = mixer.clipAction(clip).play();
     const rows = clips[name] = [];
     for (let i = 0; i < frames; i++) {
@@ -77,7 +85,7 @@ function rigOf(gltf, body, max) {
   const stride = sk.bones.length * 16;
   const data = new Float32Array(stride * max);
   const map = new THREE.DataTexture(data, stride / 4, max, THREE.RGBAFormat, THREE.FloatType);
-  return { map, row: 0, write(motion, phase, p) {
+  return { map, rail, seatTop: gltf.userData.seatTop, row: 0, write(motion, phase, p) {
     const row = this.row++, offset = stride * row;
     if (p?.legPose) data.set(stairs(p.legPose), offset);
     else {
@@ -103,14 +111,22 @@ mat4 joint(float j) {
               texture2D(poses, uv + 2. * dx), texture2D(poses, uv + 3. * dx));
 }`;
 
-// Keep the cloth weave, seams and shading. The colour key is different for the gold knit and red
-// jacket. Work in linear light after map_fragment and leave the rest of the atlas alone.
-function clothes(body, woman, rig) {
+// Colour keys and lightness relative to the original cloth, in linear light.
+const FABRIC = {
+  woman: { key: 'smoothstep(.10,.27,c.g-c.b)*smoothstep(.03,.12,c.r-c.g)', top: 'c.r*1.65', legs: 'c.g*10.', shoe: 'c.g*1.28' },
+  man: { key: 'smoothstep(.16,.36,c.r-3.*max(c.g,c.b))', top: 'c.r*1.65', legs: 'c.g*35.', shoe: 'c.g*14.' },
+  grey: { key: 'smoothstep(.002,.012,c.b-c.r)*(1.-smoothstep(.05,.13,c.g))', top: 'c.g*42.', legs: 'c.g*2.6', shoe: 'c.g*31.' },
+  bald: { key: 'smoothstep(.008,.04,c.g-c.r)', top: 'c.g*17.', legs: 'c.g*2.7', shoe: 'c.g*22.' },
+};
+function clothes(body, name, rig) {
+  const fabric = FABRIC[name], woman = name === 'woman', jeans = woman || name === 'man';
   const mat = body.material;
   mat.onBeforeCompile = (sh) => {
-    const varyings = 'varying vec3 vCoat; varying vec3 vAccent; varying float vHeight;\n';
-    sh.vertexShader = varyings + 'attribute vec3 coat; attribute vec3 accent;\n' + sh.vertexShader
-      .replace('#include <color_vertex>', '#include <color_vertex>\n vCoat = coat; vAccent = accent; vHeight = position.y;');
+    const varyings = 'varying vec3 vCoat, vAccent, vLegs, vShoes, vRest;\n';
+    sh.vertexShader = varyings + 'attribute vec3 coat, accent, legs, shoes, restPoint;\n' + sh.vertexShader
+      .replace('#include <color_vertex>', `#include <color_vertex>
+        vCoat = coat; vAccent = accent; vLegs = legs; vShoes = shoes;
+        vRest = restPoint / ${woman ? '1.69' : '1.8'};`);
     if (rig) {
       sh.uniforms.poses = { value: rig.map };
       sh.uniforms.column = { value: 1 / rig.map.image.width };
@@ -123,16 +139,25 @@ function clothes(body, woman, rig) {
     }
     sh.fragmentShader = varyings + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       vec3 c = diffuseColor.rgb;
-      float cloth = ${woman ? 'smoothstep(0.10, 0.27, c.g - c.b) * smoothstep(0.03, 0.12, c.r - c.g)'
-        : 'smoothstep(0.16, 0.36, c.r - 3.0 * max(c.g, c.b))'};
-      diffuseColor.rgb = mix(c, vCoat * c.r * 1.65, cloth);
+      float cloth = ${fabric.key};
+      float y = vRest.y;
+      diffuseColor.rgb = mix(c, vCoat * min(1.45, ${fabric.top}), cloth * (1. - smoothstep(.872, .886, y)));
+      // Use bind positions even on the rigid poses. A seated knee and a hanging hand can
+      // land at the same height as the jacket and jeans respectively.
+      if (y < .56 && abs(vRest.x) < .13) {
+        float legs = ${jeans ? 'smoothstep(.0, .018, c.b - c.r)' : 'smoothstep(.07, .20, c.g)'} * smoothstep(.045, .07, y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vLegs * (${fabric.legs}), legs);
+        float shoe = (1. - smoothstep(.06, .08, y)) * (1. - legs);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vShoes * min(2., ${fabric.shoe}), shoe);
+      }
       // Hair is the dark brown region above the shoulders. The cap is navy, like the trousers.
-      float detail = ${woman ? 'smoothstep(0.005, 0.021, c.r - c.b) * (1. - smoothstep(0.08, 0.16, c.r))'
-        : 'smoothstep(0.005, 0.023, c.b - c.r)'};
+      float detail = ${woman ? 'smoothstep(.005, .021, c.r - c.b) * (1. - smoothstep(.08, .16, c.r))'
+        : name === 'man' ? 'smoothstep(.005, .023, c.b - c.r)' : '0.'};
+      if (${woman ? 'true' : 'false'} && y > .85 && vRest.z > .024 && abs(vRest.x) < .04 && y < .94) detail = 0.;
       diffuseColor.rgb = mix(diffuseColor.rgb, vAccent * ${woman ? 'c.r * 20.' : 'c.b * 23.'},
-                             detail * smoothstep(0.92, 1.08, vHeight));`);
+                             detail * smoothstep(.67, .78, y));`);
   };
-  mat.customProgramCacheKey = () => 'mint-' + woman + '-' + !!rig;
+  mat.customProgramCacheKey = () => 'mint-' + name + '-' + !!rig;
 }
 
 function sitWeight(p) {
@@ -158,6 +183,26 @@ function grip(m, poles) {
   return true;
 }
 
+// A raised right hand can reach either longitudinal bar. Solve for a turn in place,
+// facing across the aisle, with the palm centred on the tube and clear of the ends.
+function overhead(m, bars, anchor) {
+  if (!anchor || !bars?.length) return false;
+  const e = m.elements, sx = Math.hypot(e[0], e[2]), sz = Math.hypot(e[8], e[10]);
+  const x = anchor[0] * sx, z = anchor[2] * sz, reach = Math.hypot(x, z);
+  for (const bar of bars) {
+    const dz = bar.z - e[14];
+    if (Math.abs(bar.y - e[13] - anchor[1] * e[5]) > 0.015 || Math.abs(dz) > reach) continue;
+    const dx = -Math.sign(dz) * Math.sqrt(reach * reach - dz * dz);
+    if (e[12] + dx < bar.lo + 0.08 || e[12] + dx > bar.hi - 0.08) continue;
+    const angle = Math.atan2(dx, dz) - Math.atan2(x, z);
+    if (Math.abs(Math.cos(angle)) < 0.85) continue;
+    const px = e[12], py = e[13], pz = e[14], sy = e[5];
+    m.makeRotationY(angle).scale({ x: sx, y: sy, z: sz }).setPosition(px, py, pz);
+    return true;
+  }
+  return false;
+}
+
 export class MintPeople {
   constructor(group, gltfs, max) {
     this.group = group;
@@ -166,17 +211,21 @@ export class MintPeople {
     this.rigs = [];
     this.bodies = gltfs.map((g, i) => {
       const body = g.scene.getObjectByProperty('isMesh', true);
-      if (i < 2) this.rigs.push(rigOf(g, body, max));
-      if (i < 6) {
-        // The rigid exports embed the same atlas. Only upload one per character.
-        if (i >= 2) body.material.map = gltfs[i % 2].scene.getObjectByProperty('isMesh', true).material.map;
-        clothes(body, i % 2 === 0, this.rigs[i]);
+      if (i < SIT) this.rigs.push(rigOf(g, body, max));
+      if (i < STROLLER) {
+        // The rigid poses share vertex order and atlas with the street rig.
+        const id = i < SIT ? i : (i - SIT) % 2;
+        const street = gltfs[id].scene.getObjectByProperty('isMesh', true);
+        body.material.map = street.material.map;
+        body.geometry.setAttribute('restPoint', street.geometry.attributes.position);
+        clothes(body, BODIES[id], this.rigs[i]);
       }
       return body;
     });
   }
 
   begin() {
+    this.overhead = this.poles = this.seated = 0;
     for (const rig of this.rigs) rig.row = 0;
     for (const list of this.batches.values()) for (const b of list.values()) b.count = 0;
   }
@@ -190,51 +239,60 @@ export class MintPeople {
     Object.assign(geo.attributes, src.geometry.attributes);
     const attr = (name, size) => geo.setAttribute(name,
       new THREE.InstancedBufferAttribute(new Float32Array(this.max * size), size).setUsage(THREE.DynamicDrawUsage));
-    if (id < 6) { attr('coat', 3); attr('accent', 3); }
-    if (id < 2) attr('poseRow', 1);
+    if (id < STROLLER) for (const name of ['coat', 'accent', 'legs', 'shoes']) attr(name, 3);
+    if (id < SIT) attr('poseRow', 1);
     const b = new THREE.InstancedMesh(geo, src.material, this.max);
     b.name = 'mint-' + FILES[id];
     b.count = 0;
     // Keep room for the swing of the limbs. People.sync keeps actors several metres outside the
     // picture for LOD stability, but a whole batch outside the actual view can skip the draw.
-    if (id < 2) geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.25);
+    if (id < SIT) geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.25);
     b.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     parent.add(b);
     list.set(id, b);
     return b;
   }
 
-  add(r, t) {
+  add(r, t, trousers, hair) {
     const p = r.pax, parent = r.parent || this.group;
     // Mix high and low bits. The shirt palette and paired seats both repeat on even indices.
-    const hash = Math.imul(r.n ^ (r.n >>> 16), 0x85ebca6b) >>> 0;
-    const push = r.stroller, id = push ? 0 : hash >>> 31;
+    const seed = Math.imul(r.n ^ (r.n >>> 16), 0x85ebca6b);
+    const hash = Math.imul(seed ^ (seed >>> 13), 0xc2b2ae35) >>> 0;
+    const push = r.stroller, id = push ? 0 : CAST[hash >>> 28];
     if (r.parent) tmp.multiplyMatrices(r.local, FORWARD);
     else tmp.copy(r.m);
     const sit = sitWeight(p);
     if (sit) {
       // The core positions the lab figure's seat reference. Align Mint's cushion to the same anchor.
-      const e = tmp.elements, offset = sit * (p.fit.backwardOffsetMetres / p.fit.scale.x - 0.09);
+      // The kit's 9 cm longitudinal reference put the coat through the curved T3 backrest.
+      const [, height, forward] = this.rigs[id].seatTop;
+      const e = tmp.elements, offset = sit * (p.fit.backwardOffsetMetres / p.fit.scale.x - forward);
       e[12] += offset * e[8]; e[14] += offset * e[10];
-      // The baked meshes touch a flat cushion at 419 / 427 mm, below the kit's nominal 450 mm.
-      // On the hybrid the cushion is 415 mm above the floor. Keep the shoes on the floor.
-      e[13] += sit * (p.fit.localSeatHeight - 0.42 * e[5]);
+      e[13] += sit * (p.fit.localSeatHeight - height * e[5]);
     }
     const pole = p?.standing && grip(tmp, parent.userData.grabPoles);
-    const kind = p?.seated ? id + 2 : pole ? id + 4 : id;
+    const rail = p?.standing && !pole && overhead(tmp, parent.userData.overheadBars, this.rigs[id].rail);
+    if (rail) this.overhead++;
+    if (pole) this.poles++;
+    if (p?.seated) this.seated++;
+    const kind = id >= 2 ? id : p?.seated ? id + SIT : pole ? id + POLE : id;
     const b = this.batch(parent, kind), i = b.count++, attrs = b.geometry.attributes;
     b.setMatrixAt(i, tmp);
     attrs.coat.setXYZ(i, r.shirt.r, r.shirt.g, r.shirt.b);
-    const palette = id ? HATS : HAIR, accent = palette[(hash >>> 8) % palette.length];
+    const accent = id === 1 ? HATS[(hash >>> 8) % HATS.length] : hair;
     attrs.accent.setXYZ(i, accent.r, accent.g, accent.b);
-    const motion = push ? 'Push' : pole ? 'Hold Pole' : p?.motion || (r.s.speed > 2.4 ? 'Run' : r.s.speed > 0.25 ? 'Walk' : 'Idle');
-    if (kind < 2) {
+    attrs.legs.setXYZ(i, trousers.r, trousers.g, trousers.b);
+    const shoe = SHOES[(hash >>> 17) % SHOES.length];
+    attrs.shoes.setXYZ(i, shoe.r, shoe.g, shoe.b);
+    const motion = push ? 'Push' : p?.seated ? 'Sit' : pole ? 'Hold Pole' : rail ? 'Hold Rail' : p?.motion ||
+      (r.s.speed > 2.4 ? 'Run' : r.s.speed > 0.25 ? 'Walk' : 'Idle');
+    if (kind < SIT) {
       const phase = motion === 'Idle' ? t / 3.5 + (r.n % 97) / 97
         : p ? p.phase : r.s.dist / ((push ? 1.06 : motion === 'Run' ? 2.15 : 16 / 15) * r.w);
       attrs.poseRow.setX(i, this.rigs[id].write(motion, phase, p));
     }
     if (push) {
-      const stroller = this.batch(parent, 6);
+      const stroller = this.batch(parent, STROLLER);
       stroller.setMatrixAt(stroller.count++, tmp.multiply(BAR));
     }
     return { mint: true, level: 'full', motion, batch: b, index: i };
@@ -242,22 +300,20 @@ export class MintPeople {
 
   finish(stats) {
     for (const rig of this.rigs) if (rig.row) rig.map.needsUpdate = true;
-    let mint = 0, batches = 0, seated = 0, poles = 0, strollers = 0;
+    let mint = 0, batches = 0, strollers = 0;
     for (const list of this.batches.values()) for (const [id, b] of list) {
       b.visible = b.count > 0;
       if (!b.visible) continue;
       batches++;
-      if (id < 6) mint += b.count;
-      if (id === 6) strollers += b.count;
-      else if (id >= 4) poles += b.count;
-      else if (id >= 2) seated += b.count;
+      if (id === STROLLER) strollers += b.count;
+      else mint += b.count;
       b.instanceMatrix.needsUpdate = true;
       b.computeBoundingSphere();
       const a = b.geometry.attributes;
-      if (a.coat) a.coat.needsUpdate = a.accent.needsUpdate = true;
+      if (a.coat) a.coat.needsUpdate = a.accent.needsUpdate = a.legs.needsUpdate = a.shoes.needsUpdate = true;
       if (a.poseRow) a.poseRow.needsUpdate = true;
     }
-    Object.assign(stats, { mint, batches, seated, poles, strollers });
+    Object.assign(stats, { mint, batches, seated: this.seated, poles: this.poles, overhead: this.overhead, strollers });
   }
 
   detach(model) {
