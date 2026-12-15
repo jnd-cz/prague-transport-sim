@@ -15,9 +15,11 @@ import { readNetwork } from './tileNetwork.js';
 export const REACH = 700; // m round the place: the traffic's reach (420 m) and what a drive's chunk moves the tram (13 s)
 
 export class NetworkFeed {
-  // `index`: data/tiles.json as read; `sinks`: [{ set(key, layer or null) }]
-  constructor(index, sinks) {
+  // `index`: data/tiles.json as read; `sinks`: [{ set(key, layer or null) }]; `ground`: the ground's tiles
+  // (src/groundFile.js GroundTiles) whose lookups the simulation reads, held round the same place (hold), or null
+  constructor(index, sinks, ground = null) {
     this.sinks = sinks;
+    this.ground = ground;
     this.tiles = new Map(index.tiles.filter((t) => t.network && t.objects).map((t) => [`${t.e},${t.n}`, t]));
     this.held = new Map();   // key -> layer: what the sinks have
     this.loaded = new Map(); // key -> layer: loaded, not handed yet or kept for a while
@@ -61,6 +63,7 @@ export class NetworkFeed {
         this.held.set(k, layer);
         if (layer) for (const s of this.sinks) s.set(k, layer);
       }
+      if (this.ground) await this.ground.hold([...this.ground.near([[x, y]], REACH)]);
       this.counts.syncs++;
     };
     // (one at a time, in the order asked: a frame's and a check's never interleave)
