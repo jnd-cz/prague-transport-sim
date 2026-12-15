@@ -68,21 +68,37 @@ class Jobs(unittest.TestCase):
         self.assertEqual(sorted(ran), sorted([("17", "drive", 1), ("17", "drive", 2), ("city17", "drive", 1), ("city17", "drive", 2)]))
 
     def test_what_the_city_has_not(self):
-        for check in ("traffic", "giveway", "rain", "lint"):
+        for check in ("canted", "crossing", "lanes", "surfaces"):
             _, _, code = self.main("--lines", "city17", "--checks", f"u3,{check}")
             self.assertIn(check, str(code))
-            self.assertIn("no cars, walkers or weather", str(code))
+            self.assertIn("they read the line game's own build", str(code))
         _, _, code = self.main("--lines", "cityx", "--checks", "u3")
         self.assertIn("not a route on the city's page", str(code))
+
+    def test_the_cars_and_walkers_checks(self):
+        ran, _, _ = self.main("--lines", "city17", "--checks", "u3,traffic,giveway,rain,lint", "--seeds", "1,2")
+        self.assertEqual(sorted(ran), sorted([("city17", "drive", 1), ("city17", "drive", 2), ("city17", "giveway", 0),
+                                              ("city17", "rain", 1), ("city17", "rain", 2), ("city17", "lint", 0)]))
 
 
 class Calls(unittest.TestCase):
     def test_the_bench_and_the_route(self):
         js = headless.city_call("drive", "city22")
-        self.assertIn("B.open('22', SEED)", js)
-        self.assertIn("checks: ['u3', 'redruns', 'stops']", js)
+        self.assertIn("B.open('22', SEED, { weather: 'dry' })", js)
+        self.assertIn("checks: ['u3', 'redruns', 'stops', ...(window.ride.traffic ? ['traffic'] : [])]", js)
         self.assertIn("checks: ['stops'], load: 0.9", headless.city_call("load90", "city9"))
         self.assertIn("checks: ['redruns']", headless.city_call("redruns", "city9"))
+        self.assertIn("checks: ['traffic'] }); const x = r.traffic;", headless.city_call("traffic", "city9"))
+
+    def test_the_weathers_and_the_seedless(self):
+        js = headless.city_call("winter", "city37")
+        self.assertIn("B.open('37', SEED, { weather: 'snow' })", js)
+        self.assertIn("checks: ['winter'] }); const x = r.winter;", js)
+        self.assertIn("weather: 'leaves'", headless.city_call("autumn", "city9"))
+        # (seedless: the run begun with seed 1, as the line game's giveway starts its run)
+        self.assertIn("B.open('17', 1, { weather: 'dry' });const x = await B.giveway();", headless.city_call("giveway", "city17"))
+        self.assertIn("/tools/bench/city_lint.js", headless.city_call("lint", "city17"))
+        self.assertNotIn("SEED", headless.city_call("lint", "city17"))
 
     def test_a_drive_splits_as_the_line_games(self):
         # (split() in main takes r[check] of a drive: the bench returns { u3, redruns, stops })

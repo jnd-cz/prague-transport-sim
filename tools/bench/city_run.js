@@ -11,12 +11,24 @@
 //   place), our heads passed at stop (`signalPenalty`, the game's points), the facing switches ours passed (`switches`;
 //   the timetable's trams take their ways, not switches: `theirs` stays 0), stuck; and the city's own problems,
 //   `overlaps` (seconds two trams near stood or drove one inside another on one track, ours among them) and
-//   `conflictsOpen` (seconds two conflicting groups of one controller were open together). No cars or walkers on the
-//   city's page yet (cars #1190, walkers #1192): u3's car counts are absent;
+//   `conflictsOpen` (seconds two conflicting groups of one controller were open together). A car driven into is one of
+//   the `hits` (`with: 'car'`); the line game's u3 car counts of its crossings (yields, bodyHits, inPath) are not
+//   counted here yet;
 // - redruns: the timetable's trams passing a head at stop (`redRuns`, src/cityTrams.js redRuns; the line game's oncoming
 //   and ahead trams both), ours (`ourSignalPenalty`), stuck.
 // - load10, load90 (opts.load): the stops' watcher with the passengers held at that share of the capacity, as the line
 //   game's (tools/bench/stops.js loadWatch).
+// - traffic: the line game's own watcher (tools/traffic_lint.js trafficWatch) on the ride's cars and walkers (#1193,
+//   src/cityTraffic.js: `window.ride.traffic`), the timetable's trams among the vehicles it looks at. The city has no
+//   opposite route and no climate: its oncoming trams' red runs are redruns', its heating knobs stay 0.
+// - autumn, rain, winter (opts.weather: the ride begun in leaves, rain or snow, open()): the stops' watcher with what
+//   the drive found (hits, signalPenalty), as the line game's (tools/bench/stops.js run, `full`). The grip on the
+//   city's page is dry in every weather until #1310: these measure the dry drive under that weather's look.
+// The cars and the walkers are the ride's at Low (`&traffic=low`, as the line game's benches, src/main.js startRun);
+// between chunks of steps the tiles' network layers round the traffic's focus are settled (src/networkFeed.js sync,
+// as tools/bench/u3.js), so a seed's cars and walkers are alike each run.
+// giveway(): the line game's give-way bench (tools/bench/giveway.js) on the ride's lanes against our run's route, every
+// way taken at the track's level (no deck heights on the city's page yet: a lane over or under the track counts too).
 // open(route, seed) begins the run tools/headless.py drives for a line game's route (`city17`: line 17's), as
 // tools/bench/city_signals.py picks it: of the pinned feed's first day, the trip of that line from the line game's
 // first stop to its last leaving nearest 08:00 (a line with no such trip: of the trips from its first stop, the
@@ -26,6 +38,10 @@
 import { stuckWatch } from './stuck.js';
 import { stopsWatch } from './stops.js';
 import { Autopilot } from '../../src/autopilot.js';
+import { tramBoxes } from '../../src/traffic.js';
+import { trafficWatch } from '../traffic_lint.js';
+
+export const WEATHERS = { autumn: 'leaves', rain: 'rain', winter: 'snow' }; // (a check's weather, as the menu names it)
 
 // The run's place along its route (m from its start, as the record's `s`)
 const relOf = (A) => A.ride.s - A.ride.line.s0;
@@ -39,13 +55,50 @@ function watchers(A, checks, R, load) {
     const hold = () => { A.tram.passengers = Math.round(load * A.tram.capacity); };
     out.load = { before: hold, after: hold, result: () => null };
   }
-  if (checks.includes('u3')) {
+  if (checks.includes('u3') || checks.some((c) => WEATHERS[c])) {
     let hits = G.collisions || 0;
     out.u3 = { before: () => null, after: () => {
-      if ((G.collisions || 0) > hits) { hits = G.collisions; R.hits.push({ s: Math.round(relOf(A)), kmh: Math.round(A.tram.v * 3.6), with: T?.aheadOf ? `${T.aheadOf.line}/${T.aheadOf.run}` : null }); }
+      if ((G.collisions || 0) > hits) {
+        hits = G.collisions;
+        R.hits.push({ s: Math.round(relOf(A)), kmh: Math.round(A.tram.v * 3.6), with: R.car ? 'car' : T?.aheadOf ? `${T.aheadOf.line}/${T.aheadOf.run}` : null, ...(R.car ? { what: R.car } : {}) });
+        R.car = null;
+      }
     }, result: () => null };
   }
+  if (checks.includes('traffic')) out.traffic = cityTrafficWatch(A);
   return out;
+}
+
+// The traffic's watcher (tools/traffic_lint.js) on the city's ride: the line game's fields it reads, from the ride's
+// (our front at the ride's s, the run's route as drawn, no signals of an opposite route, no climate); the timetable's
+// trams near as vehicles of its look, each car of a set where its route places it (src/traffic.js tramBoxes, as the cars
+// see them, src/cityTraffic.js `others`); the traffic's models posed after each step, as the line game's run does
+// (src/run.js stepTraffic), where the city's page poses them only in its frames
+function cityTrafficWatch(A) {
+  const X = A.traffic;
+  if (!X) throw new Error('no traffic on this ride (&traffic=off, &cars=0, or no data/city.lanes.json): no traffic check');
+  const ride = A.ride, at = (s) => { const q = ride.at(s); return { x: q[0], y: q[1] }; };
+  const route = { at, heading(s, d = 3) {
+    const a = at(s - d), b = at(s + d), l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { hx: (b.x - a.x) / l, hy: (b.y - a.y) / l };
+  }, ground: { profile: { height: (s) => ride.height(s) } } };
+  const g = { route, signals: [], climate: null, tram: { get s() { return ride.s; }, get cars() { return A.tram.cars || 1; } },
+    get nextStop() { return A.game.nextStop; } };
+  const ids = new WeakMap(), z = (x, y) => X.traffic.ground.trackAt(x, y);
+  let n = 0;
+  const more = () => {
+    const out = [];
+    for (const [v, m] of A.trams?.near || []) {
+      let id = ids.get(v);
+      if (!id) ids.set(v, (id = `tt${++n}`));
+      const R = X.viewOf(m.R);
+      tramBoxes(m.place.s, v.cars ?? 1, (q) => { const p = R.at(q); return [p.x, p.y, z(p.x, p.y), 0]; }).forEach((b, k) =>
+        out.push({ id: `${id}/${k}`, group: id, kind: 'timetable tram', x: b.x, y: b.y, z: b.z, hx: b.hx, hy: b.hy, l: 7.0, w: 1.25 }));
+    }
+    return out;
+  };
+  const w = trafficWatch(g, X.traffic, { view: X.view, more, dt: 1 / 30 });
+  return { before: w.before, after(m) { X.view.sync(null); w.after(m); }, result: w.result };
 }
 
 // One second's look at the trams and the controllers (city_signals.js's): two trams one inside another, conflicting
@@ -82,11 +135,21 @@ async function drive(A, { h, chunk, limit, until, each = () => {} }) {
         if (G.clock - lastSecond >= 1) { lastSecond = G.clock; each('second'); }
       }
       if (stuck() !== null) { stood = Math.round(relOf(A)); resolve(); return; }
-      setTimeout(tick, 0);
+      settled(A).then(() => setTimeout(tick, 0));
     };
-    tick();
+    settled(A).then(tick);
   });
   return stood;
+}
+
+// The tiles' network layers round the traffic's focus loaded (src/networkFeed.js sync), before a chunk of steps: what
+// the walkers walk and the lanes stand on is the same at each step of a seed's runs (as tools/bench/u3.js); at once
+// where the ride has no traffic
+function settled(A) {
+  const X = A.traffic;
+  if (!X?.feed) return Promise.resolve();
+  const [x, y] = X.traffic.focus();
+  return X.feed.sync(x, y).catch((e) => console.warn('the network feed', e));
 }
 
 // The run on the page driven through its first trip by the autopilot; per check asked its result, as the line game's.
@@ -99,21 +162,35 @@ export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], lo
   A.pilot = new Autopilot();
   G.pilot = A.pilot; // (for the watchers: what it stops for, tools/bench/stops.js)
   const tr0 = L.rec.trips[0], goal = L.s0 + tr0.s1 - 1, t0 = G.clock, wall = performance.now();
-  const R = { hits: [], overlaps: 0, overlapAt: [], conflictsOpen: 0 };
-  const W = watchers(A, checks, R, load), ws = Object.values(W);
-  let mem = [];
-  const stuck = await drive(A, { h, chunk, limit,
-    until: () => A.ride.s >= goal || !G.onRun || G.finished || G.clock - t0 >= secs,
-    each: (when) => {
-      if (when === 'before') mem = ws.map((w) => w.before());
-      else if (when === 'after') ws.forEach((w, i) => w.after(mem[i]));
-      else secondly(A, R);
-    } });
+  const R = { hits: [], overlaps: 0, overlapAt: [], conflictsOpen: 0, car: null };
+  const weather = checks.find((c) => WEATHERS[c]);
+  const W = watchers(A, weather ? [...checks, 'stops'] : checks, R, load), ws = Object.values(W);
+  // (a car driven into: the ride's collision with what the traffic names, src/rideGame.js collision, for u3's `with`)
+  const collision = G.collision;
+  if (collision) G.collision = (what) => { R.car = what; return collision.call(G, what); };
+  let mem = [], stuck;
+  try {
+    stuck = await drive(A, { h, chunk, limit,
+      until: () => A.ride.s >= goal || !G.onRun || G.finished || G.clock - t0 >= secs,
+      each: (when) => {
+        if (when === 'before') mem = ws.map((w) => w.before());
+        else if (when === 'after') ws.forEach((w, i) => w.after(mem[i]));
+        else secondly(A, R);
+      } });
+  } finally { if (collision) G.collision = collision; }
   const done = A.ride.s >= goal || G.finished, T = A.trams;
   const at = { trip: tr0.id, line: tr0.line, from: tr0.from, to: tr0.to, s: Math.round(relOf(A)), km: +((A.ride.s - L.s0) / 1000).toFixed(2),
     minutes: +((G.clock - t0) / 60).toFixed(1), done, wallS: Math.round((performance.now() - wall) / 1000), seed };
   const out = {};
   if (W.stops) out.stops = { ...W.stops.result(seed, stuck), ...at };
+  if (W.traffic) {
+    const r = W.traffic.result(seed, stuck, null);
+    r.stats.finished = stuck === null && done; // (a run cut short by `secs` did not get through either)
+    out.traffic = { ...r, ...at };
+  }
+  // (the weather's stress test: the stops' result with what the drive found, as tools/bench/stops.js run `full`)
+  if (weather) out[weather] = { ...out.stops, hits: R.hits.length, collisions: R.hits, signalPenalty: G.penalties.signal || 0,
+    signalEvents: G.signalsPassed.slice(0, 20), collisionPenalty: Math.round(G.penalties.collision || 0), weather: WEATHERS[weather] };
   if (W.u3) {
     const place = A.ride.place;
     out.u3 = { ...at, stuck, hits: R.hits.length, collisions: R.hits, signalPenalty: G.penalties.signal || 0, collisionPenalty: Math.round(G.penalties.collision || 0),
@@ -151,17 +228,31 @@ export function pick(trips, line, first, last, at = 8 * 3600) {
   return [mine.filter((t) => t[5] - t[3] >= longest - 60).reduce(near), false];
 }
 
-// The run over a line game's route begun on the page with the seed, paused for run(): { trip, line, whole, dep, date }
-export async function open(route, seed, { at = 8 * 3600 } = {}) {
+// The run over a line game's route begun on the page with the seed, paused for run(): { trip, line, whole, dep, date }.
+// `weather`: the menu's (dry, rain, leaves, snow); `traffic`: its level (low, medium, high, off), both in the run's
+// address over the menu's
+export async function open(route, seed, { at = 8 * 3600, weather = 'dry', traffic = 'low' } = {}) {
   const [day, L] = await Promise.all([dayTrips(), json(`/data/line${route}.json`)]);
   const [trip, whole] = pick(day.trips, String(L.line), L.stops[0].name, L.stops[L.stops.length - 1].name, at);
   if (!trip) throw new Error(`no trip of line ${L.line} from ${L.stops[0].name} the graph covers`);
   window.headless = true;
   window.runSeed = seed >>> 0;
-  const R = await window.cityPage.begin(`?trip=${encodeURIComponent(trip[0])}&day=${day.date}`);
+  const R = await window.cityPage.begin(`?trip=${encodeURIComponent(trip[0])}&day=${day.date}&weather=${weather}&traffic=${traffic}`);
   if (!R) throw new Error(`the run of trip ${trip[0]} not begun`);
   window.ride.paused = true; // (before the page's next frame: run() steps it)
-  return { trip: trip[0], line: String(L.line), whole, dep: trip[3], date: day.date };
+  return { trip: trip[0], line: String(L.line), whole, dep: trip[3], date: day.date, weather, traffic, cars: !!window.ride.traffic };
+}
+
+// The line game's give-way bench (tools/bench/giveway.js, #602) on the ride's lanes against our run's route as it stands
+// at the run's start (seedless: what the lanes and the track are, not a drive)
+export async function giveway() {
+  const A = window.ride;
+  if (!A?.traffic) throw new Error('no traffic on this ride: no lanes to read');
+  const { run: give } = await import('./giveway.js');
+  // (every way at the track's level: the city's ground has no deck heights yet, and a lane's height is known only in the
+  // tiles round the traffic's focus)
+  const r = give(A.traffic.traffic, { tram: { cars: A.tram.cars || 1 }, line: 'city' }, { levels: false });
+  return { ...r, levels: false, routeKm: +(A.traffic.traffic.route.length / 1000).toFixed(2) };
 }
 
 // `&at=S` with a run's address and its seed (src/cityDrive.js): the run driven as run() drives it, to S m along its route,

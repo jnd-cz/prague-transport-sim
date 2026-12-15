@@ -19,8 +19,11 @@ from the line game's first stop to its last leaving nearest 08:00, tools/bench/c
 five lines' routes. Its checks (CITY_CHECKS) are the drive's as the city's page has them: u3 (our collisions with the
 timetable's trams, our heads passed at stop, two trams one inside another, conflicting groups open together, the
 switches ours passed), redruns (the timetable's trams' heads passed at stop), stops and load10/load90 (the line game's
-watcher on the ride's game). Its page has no cars, walkers or weather yet, so no traffic, giveway, weathers or lints;
-its runs are keyed `linecity17-…` in the baselines, a matrix of their own beside the line game's.
+watcher on the ride's game), traffic (the line game's watcher on the ride's cars and walkers, #1193, at Low; the
+timetable's trams among the vehicles), giveway (the line game's bench on the city's lanes against the run's route),
+autumn, rain and winter (the stops' watcher in that weather; the grip there is dry until #1310) and lint (the line
+game's lints that read the track, tools/bench/city_lint.js). Its runs are keyed `linecity17-…` in the baselines, a
+matrix of their own beside the line game's.
 
 Each run gets a fresh page (`/?line=N&keepgeo`), waits for the loading screen to finish, imports the
 check and awaits it, exactly like tools/bench/batch.html. Results: one JSON per run in reports/headless/
@@ -143,10 +146,12 @@ CALLS = {
              "const { run } = await import('/tools/bench/lanes.js'); return await run();",
 }
 # The city's page (#1308): a line `cityN` is line N's route as a run over the city's graph (tools/bench/city_run.js
-# open, in a page loaded at `?line=city`); the checks its page has (no cars, walkers or weather there yet)
+# open, in a page loaded at `?line=city`), its cars and walkers at Low as the line game's benches; the checks its page
+# has (the lints of the line game's own build, of its world and its line file, are not the city's)
 CITY = "city"
 CITY_ROUTES = ("9", "17", "22", "23", "37")  # `--lines city`: the line games' routes
-CITY_CHECKS = ("u3", "redruns", "stops", "load10", "load90")
+CITY_CHECKS = ("u3", "redruns", "stops", "load10", "load90", "traffic", "giveway", "autumn", "rain", "winter", "lint")
+CITY_WEATHER = {"autumn": "leaves", "rain": "rain", "winter": "snow"}  # (city_run.js WEATHERS: the ride's weather)
 
 
 def is_city(line):
@@ -155,13 +160,21 @@ def is_city(line):
 
 def city_call(check, line):
     """The page-side call of a check on the city's page; `SEED` substituted as CALLS's."""
-    opts = {"drive": "checks: ['u3', 'redruns', 'stops']", "stops": "checks: ['stops']", "load10": "checks: ['stops'], load: 0.1",
-            "load90": "checks: ['stops'], load: 0.9"}.get(check, f"checks: ['{check}']")
+    route, weather = line[len(CITY):], CITY_WEATHER.get(check, "dry")
+    opened = f"const B = await import('/tools/bench/city_run.js'); const o = await B.open('{route}', SEED, {{ weather: '{weather}' }});"
+    if check == "giveway":  # (seedless: the lanes against the run's route, no drive)
+        return opened.replace("SEED", "1") + "const x = await B.giveway(); x.route = o; return x;"
+    if check == "lint":
+        return opened.replace("SEED", "1") + ("const { lint } = await import('/tools/bench/city_lint.js');"
+                                              "const x = await lint(); x.route = o; return x;")
+    # (the line game's drive watches the traffic too: here where the ride has it, a page without cars or walkers drives
+    # the rest)
+    opts = {"drive": "checks: ['u3', 'redruns', 'stops', ...(window.ride.traffic ? ['traffic'] : [])]", "stops": "checks: ['stops']",
+            "load10": "checks: ['stops'], load: 0.1", "load90": "checks: ['stops'], load: 0.9"}.get(check, f"checks: ['{check}']")
     take = {"drive": "r", "load10": "r.stops", "load90": "r.stops"}.get(check, f"r.{check}")
     # (each result with the run it drove: its trip, line, whether the whole route, its departure and day)
     each = "for (const v of Object.values(x)) v.route = o;" if check == "drive" else "x.route = o;"
-    return (f"const B = await import('/tools/bench/city_run.js'); const o = await B.open('{line[len(CITY):]}', SEED);"
-            f"const r = await B.run({{ seed: SEED, {opts} }}); const x = {take}; {each} return x;")
+    return opened + f"const r = await B.run({{ seed: SEED, {opts} }}); const x = {take}; {each} return x;"
 
 
 SEEDLESS = {"lint", "surfaces", "canted", "crossing", "spacing", "heights", "limits", "giveway", "lanes"}
@@ -1086,7 +1099,7 @@ def main():
         if is_city(x) and not x[len(CITY):].isdigit():
             raise SystemExit(f"not a route on the city's page: {x!r} (city17: line 17's route, city: the five)")
         if is_city(x) and (no := [c for c in checks if c not in CITY_CHECKS]):
-            raise SystemExit(f"{', '.join(no)}: not on the city's page yet, it has no cars, walkers or weather; "
+            raise SystemExit(f"{', '.join(no)}: not on the city's page: they read the line game's own build; "
                              f"its checks are {', '.join(CITY_CHECKS)} (#1308)")
     jobs = [(line, c, s) for line in names for c in checks
             for s in ([0] if c in SEEDLESS else seeds_of(a.seeds))]
