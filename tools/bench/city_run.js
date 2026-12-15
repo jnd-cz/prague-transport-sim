@@ -129,25 +129,31 @@ function secondly(A, R) {
 
 // Drive the ride now with the autopilot from where it stands, `h` s a step, until `until(A)` or the stuck watch; the
 // watchers stepped with it. Returns the stuck place (m along the run) or null.
+// (the feed loads nothing of its own meanwhile, src/networkFeed.js `auto`: a frame drawn between two chunks, once a
+// second where the page draws, as a replay from the address does, would hand the sinks tiles at another step than the
+// check's run, and its cars and walkers part from there)
 async function drive(A, { h, chunk, limit, until, each = () => {} }) {
-  const G = A.game;
+  const G = A.game, F = A.traffic?.feed, auto = F?.auto;
   const stuck = stuckWatch(G);
   let steps = 0, lastSecond = -Infinity, stood = null;
-  await new Promise((resolve) => {
-    const tick = () => {
-      for (let k = 0; k < chunk; k++) {
-        if (until(A) || steps >= limit) { resolve(); return; }
-        each('before');
-        A.step(h);
-        steps++;
-        each('after');
-        if (G.clock - lastSecond >= 1) { lastSecond = G.clock; each('second'); }
-      }
-      if (stuck() !== null) { stood = Math.round(relOf(A)); resolve(); return; }
-      settled(A).then(() => setTimeout(tick, 0));
-    };
-    settled(A).then(tick);
-  });
+  if (F) F.auto = false;
+  try {
+    await new Promise((resolve) => {
+      const tick = () => {
+        for (let k = 0; k < chunk; k++) {
+          if (until(A) || steps >= limit) { resolve(); return; }
+          each('before');
+          A.step(h);
+          steps++;
+          each('after');
+          if (G.clock - lastSecond >= 1) { lastSecond = G.clock; each('second'); }
+        }
+        if (stuck() !== null) { stood = Math.round(relOf(A)); resolve(); return; }
+        settled(A).then(() => setTimeout(tick, 0));
+      };
+      settled(A).then(tick);
+    });
+  } finally { if (F) F.auto = auto; }
   return stood;
 }
 
@@ -296,10 +302,17 @@ export async function replayTo(at, { h = 1 / 30, chunk = 600 } = {}) {
   // (S m along the route, or HH:MM[:SS] of the game's clock)
   const clock = mm === undefined ? null : hh * 3600 + mm * 60 + (ss || 0), m = clock === null ? +at : null;
   const there = () => (clock === null ? relOf(A) >= m : G.clock >= clock);
-  window.headless = true; // (the frames draw once a second meanwhile)
-  await drive(A, { h, chunk, limit: 1e6, until: () => there() || !G.onRun || G.finished, each: (when) => {
-    if (when === 'second') document.title = `Replay: s ${Math.round(relOf(A))}, ${clockOf(G.clock)} (to ${at})`;
-  } });
+  // (the frames draw nothing meanwhile, as in the check's run, tools/headless.py: a frame drawn loads the scenery's tiles
+  // round the camera, whose heights the cars read where they are held, src/cityTraffic.js cityGround, and the replay would
+  // part from the run it replays; city17 seed 1 between 3 and 7 km. Its progress in the page's title)
+  const drew = window.headlessDraw;
+  window.headless = true;
+  window.headlessDraw = false;
+  try {
+    await drive(A, { h, chunk, limit: 1e6, until: () => there() || !G.onRun || G.finished, each: (when) => {
+      if (when === 'second') document.title = `Replay: s ${Math.round(relOf(A))}, ${clockOf(G.clock)} (to ${at})`;
+    } });
+  } finally { window.headlessDraw = drew; }
   window.headless = false;
   document.title = `Replay: s ${Math.round(relOf(A))}, ${clockOf(G.clock)}`;
   A.paused = false;
