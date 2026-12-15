@@ -718,6 +718,9 @@ export class Traffic {
         road.hf = lv ? (x, y) => (span ||= this.ground.way(p, lv > 0, lv < 0))(x, y) + 0.12
           : H ? (x, y) => { const z = H.height(e, rp, x, y); if (z === z) { H.reads.layer++; return z; } H.reads.ground++; return this.ground.surface(x, y); }
           : (x, y) => this.ground.surface(x, y);
+        // (a lane on the rails on the track's height where the page gives it, ground.railsZ: the city's page, #1193)
+        const RZ = this.ground.railsZ;
+        if (RZ?.has(e)) { const f = road.hf; road.hf = (x, y) => { const z = RZ.height(e, x, y); return z === z ? z : f(x, y); }; }
         this.roadOf.set(e, road);
         this.roads.push(road);
         if (road.path.length >= 15) addIndex('r', this.roads.length - 1, road.path); // spawn only on real streets
