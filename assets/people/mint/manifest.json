@@ -63,8 +63,8 @@
       "materials": 1,
       "joints": 0,
       "seconds": {},
-      "sha256": "496ac03414c9da29d666f618fda449f30d878d49aa3171be4c57aa57ca58d470",
-      "bytes": 526704,
+      "sha256": "daa4a8f74b08ae4a80e1c6e43fe5cf76bef9a078401c4e464e8dff091a476b11",
+      "bytes": 139644,
       "triangles": 1800,
       "vertices": 2417,
       "simpleTriangles": 500
@@ -85,8 +85,8 @@
         "Push": 1.06,
         "Hold Rail": 1.0
       },
-      "sha256": "d7d43518de7546b4c55ba580d383e60c8ad5670d461625e73871513de7fc9594",
-      "bytes": 662780,
+      "sha256": "064a8df26a6bdc920c95a2c91bf1fb6cb5c45b23d996e51a96e15931e47ecbf9",
+      "bytes": 460440,
       "triangles": 5800,
       "vertices": 5355,
       "anchors": {
@@ -127,8 +127,8 @@
         "Sit": 1.0,
         "Hold Pole": 1.0
       },
-      "sha256": "fa66a866881157d0001024e6f8a2d1f29159a639232b8efaa12b785c1a72660c",
-      "bytes": 667476,
+      "sha256": "11d5cc840e17b2abd3af6736d02d3c4ae9b1dcaf435340999ad3641293bd1c37",
+      "bytes": 482752,
       "triangles": 5800,
       "vertices": 6011,
       "anchors": {
@@ -161,8 +161,8 @@
         "Push": 1.06,
         "Hold Rail": 1.0
       },
-      "sha256": "eaa0ada89b84a0810099fa32225c056b0b91af92307e62fc1e573f2cb0bbd2b9",
-      "bytes": 697548,
+      "sha256": "f98d2c9f524c5979109024c59fa350aa8d3ef53a77f119f7e8835cebbb96ffbf",
+      "bytes": 485104,
       "triangles": 5800,
       "vertices": 5112,
       "anchors": {
@@ -223,8 +223,8 @@
     },
     {
       "file": "man-street.glb",
-      "sha256": "2db95af7817a48526a9f8b0f35fee719a3add679b23ac5749bb26206c487569f",
-      "bytes": 707768,
+      "sha256": "d548793153fc198207b5f2e27f896070735545e92558c002d26a99573c6fb1db",
+      "bytes": 541792,
       "sources": [
         "man-in-winter-jacket.glb"
       ],
@@ -267,8 +267,8 @@
     },
     {
       "file": "stroller-street.glb",
-      "sha256": "f51410b147ad51406d4aabd44b7fc8b12cd6c8967c0be4be2901005683c708a8",
-      "bytes": 659416,
+      "sha256": "1b4172433304972fec39f26053347e496398f4854c8168f37e3ab0924c32235f",
+      "bytes": 353108,
       "sources": [
         "baby-stroller.glb"
       ],
@@ -288,8 +288,8 @@
       "materials": 1,
       "joints": 0,
       "seconds": {},
-      "sha256": "888928732e7999cb69d12088f2c7e732e8ae8758872755d09fc3571c7d78e868",
-      "bytes": 666596,
+      "sha256": "1ac2def887f031c0ec5c6ab5b223e426fd56ee197b437d363a1d4fd5114e7354",
+      "bytes": 452448,
       "triangles": 6507,
       "vertices": 7609,
       "simpleTriangles": 1811
@@ -328,8 +328,8 @@
     },
     {
       "file": "woman-street.glb",
-      "sha256": "838891db0674770590d309fed09f97db5ea428dec2751ed791183e91282394fc",
-      "bytes": 690312,
+      "sha256": "f5f335077d5b2400c7f0351cc2b2be17fc8fe3d5354ac9123ecd4654e76ae521",
+      "bytes": 471188,
       "sources": [
         "woman-in-casual-clothes.glb"
       ],

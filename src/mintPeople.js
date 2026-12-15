@@ -181,7 +181,7 @@ const FABRIC = {
   boy: { key: 'smoothstep(.2,.35,c.r-c.g)*(1.-smoothstep(.13,.21,c.b))', top: 'c.r*1.65', legs: 'c.g*27.', shoe: 'c.g*6.' },
   woman: { key: 'smoothstep(.10,.27,c.g-c.b)*smoothstep(.03,.12,c.r-c.g)', top: 'c.r*1.65', legs: 'c.g*10.', shoe: 'c.g*1.28' },
   man: { key: 'smoothstep(.16,.36,c.r-3.*max(c.g,c.b))', top: 'c.r*1.65', legs: 'c.g*35.', shoe: 'c.g*14.' },
-  grey: { key: 'smoothstep(.002,.012,c.b-c.r)*(1.-smoothstep(.05,.13,c.g))', top: 'c.g*42.', legs: 'c.g*2.6', shoe: 'c.g*31.' },
+  grey: { key: 'smoothstep(-.002,.008,c.b-c.r)*(1.-smoothstep(.05,.13,c.g))', top: 'c.g*42.', legs: 'c.g*2.6', shoe: 'c.g*31.' },
   bald: { key: 'smoothstep(.008,.04,c.g-c.r)', top: 'c.g*17.', legs: 'c.g*2.7', shoe: 'c.g*22.' },
 };
 function clothes(body, name, rig) {
@@ -207,7 +207,9 @@ function clothes(body, name, rig) {
       vec3 c = diffuseColor.rgb;
       float cloth = ${fabric.key};
       float y = vRest.y;
-      diffuseColor.rgb = mix(c, vCoat * min(1.45, ${fabric.top}), cloth * (1. - smoothstep(.872, .886, y)));
+      // The child's orange sweater shares a colour key with his lips.
+      diffuseColor.rgb = mix(c, vCoat * min(1.45, ${fabric.top}), cloth *
+        (1. - smoothstep(${name === 'boy' ? '.828, .847' : '.872, .886'}, y)));
       // Use bind positions even on the rigid poses. A seated knee and a hanging hand can
       // land at the same height as the jacket and jeans respectively.
       if (y < .56 && abs(vRest.x) < .13) {
@@ -220,8 +222,11 @@ function clothes(body, name, rig) {
       // Hair is the dark brown region above the shoulders. The cap is navy, like the trousers.
       float detail = ${woman ? 'smoothstep(.005, .021, c.r - c.b) * (1. - smoothstep(.08, .16, c.r))'
         : name === 'boy' ? 'smoothstep(.91,.935,y)*(1.-smoothstep(.08,.2,c.r))'
-        : name === 'man' ? 'smoothstep(.005, .023, c.b - c.r)' : '0.'};
-      if (${woman ? 'true' : 'false'} && y > .85 && vRest.z > .024 && abs(vRest.x) < .04 && y < .94) detail = 0.;
+        : name === 'man' ? 'max(smoothstep(.935,.955,y), smoothstep(.005,.023,c.b-c.r))' : '0.'};
+      if (${woman ? 'true' : 'false'}) {
+        float face = smoothstep(.012,.036,vRest.z) * (1. - smoothstep(.03,.055,abs(vRest.x)));
+        detail *= 1. - face * smoothstep(.82,.86,y) * (1. - smoothstep(.935,.96,y));
+      }
       diffuseColor.rgb = mix(diffuseColor.rgb, vAccent * ${woman ? 'c.r * 20.' : 'c.b * 23.'},
                              detail * smoothstep(.67, .78, y));`);
   };

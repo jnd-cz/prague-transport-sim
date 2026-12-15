@@ -325,7 +325,7 @@
 +   if not self.g[k]:del self.g[k]
    self.g['buffers']=[dict(byteLength=len(self.buf))]
    j=json.dumps(self.g,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
-@@ -94,12 +115,164 @@
+@@ -94,12 +115,205 @@
    Path('models/'+name+'.glb').write_bytes(b)
  Path('models').mkdir(exist_ok=True)
 -for id,key in [(1,'woman'),(0,'man'),(4,'stroller'),(1,'push')]:
@@ -475,6 +475,47 @@
 +folder=Path('models')
 +source=Path(__file__).resolve().parents[1]/'assets'/'mint'
 +shutil.copyfile(source/'stroller-street.glb',folder/'stroller-street.glb')
++# The renderer already shares each street texture with its rigid poses. Keep the
++# encoded image in the same GLB so each walker can be loaded independently.
++def webp(path,side,quality):
++ b=path.read_bytes()
++ size=int.from_bytes(b[12:16],'little')
++ g=json.loads(b[20:20+size])
++ assert len(g['images'])==len(g['textures'])==1 and g['textures'][0]=={'source':0}
++ assert 'extensionsUsed' not in g and 'extensionsRequired' not in g
++ image=g['images'][0]
++ v=g['bufferViews'][image['bufferView']]
++ data=b[28+size:]
++ start=v.get('byteOffset',0)
++ end=start+v['byteLength']
++ src=Image.open(BytesIO(data[start:end])).convert('RGB')
++ assert src.width==src.height and side<=src.width
++ if side<src.width:src=src.resize((side,side),Image.Resampling.LANCZOS)
++ out=BytesIO()
++ src.save(out,'WEBP',quality=quality,method=6)
++ encoded=out.getvalue()
++ # Replace the old buffer view, including its 4-byte alignment padding.
++ tail=(end+3)//4*4
++ delta=len(encoded)+(-len(encoded)%4)-(tail-start)
++ data=data[:start]+encoded+bytes(-len(encoded)%4)+data[tail:]
++ v['byteLength']=len(encoded)
++ for view in g['bufferViews']:
++  if view.get('byteOffset',0)>=tail:view['byteOffset']+=delta
++ image['mimeType']='image/webp'
++ ext='EXT_texture_webp'
++ g['extensionsUsed']=g['extensionsRequired']=[ext]
++ g['textures'][0]=dict(extensions={ext:dict(source=0)})
++ obj=Model()
++ obj.g=g;obj.buf=data
++ obj.save(path.stem)
++
++# Keep the native face and hand resolution on walkers. The winter jacket
++# model's eyes and cap need a higher quality setting in the close view.
++profiles=dict(stroller=(768,80),baby=(1024,86),wheelchair=(1536,85),man=(2048,87))
++for path in folder.glob('*-street.glb'):
++ webp(path,*profiles.get(path.stem.split('-')[0],(2048,82)))
++
++
 +manifest=json.loads((source/'manifest.json').read_text(encoding='utf8'))
 +manifest['assets']=[a for a in manifest['assets'] if (folder/a['file']).exists()]
 +for id,key in [(2,'grey'),(3,'bald'),(5,'baby'),(6,'wheelchair'),(7,'boy')]:
@@ -524,11 +565,17 @@
 +    }
      assert.deepEqual((g.animations||[]).map(a => a.name),Object.keys(asset.seconds))
      for (const a of g.animations || []) {
-@@ -35,5 +42,5 @@
+@@ -35,5 +42,11 @@
        assert.ok(Math.abs(t-asset.seconds[a.name])<1e-5,asset.file+' duration of '+a.name)
      }
 -    assert.ok([...g.buffers,...g.images].every(x=>!x.uri), 'External reference')
 +    assert.ok([...g.buffers,...(g.images||[])].every(x=>!x.uri), 'External reference')
++    if (asset.file.endsWith('-street.glb')) {
++      assert.deepEqual(g.extensionsRequired,['EXT_texture_webp'])
++      assert.equal(g.textures[0].extensions.EXT_texture_webp.source,0)
++      assert.equal(g.images.length,1)
++      assert.equal(g.images[0].mimeType,'image/webp')
++    } else assert.ok(!g.images, 'A rigid pose must share its street texture')
      console.log(asset.file, sum, 'triangles,',warnings.length,'tangent warnings')
    }
 --- a/tools/compare.mjs

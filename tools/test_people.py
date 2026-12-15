@@ -177,6 +177,13 @@ SYNTHETIC = """async () => {
   // paused. Check the texture, not just the requested motion.
   const cast = mint.mint, colour = new THREE.Color(), r = { n: 0, m: new THREE.Matrix4(), shirt: colour,
     pax: { motion: 'Walk', phase: 0.3 } };
+  // GLTFLoader can still return a mesh when its embedded image fails to decode.
+  // Check real browser textures and sharing with both sets of fixed poses.
+  const { MINT_FILES } = await import('/src/mintPeople.js');
+  const maps = new Map(MINT_FILES.map((path, i) => [path.split('/').pop(), cast.bodies[i].material.map]));
+  out.mint.textures = [...maps.values()].every((tex) => tex?.image?.width > 0 && tex.image.height > 0) &&
+    new Set(maps.values()).size === cast.rigs.length + 3 && ['man', 'woman'].every((name) =>
+      ['seated', 'pole'].every((pose) => maps.get(name + '-' + pose + '.glb') === maps.get(name + '-street.glb')));
   let actor;
   function frame(t, yaw, motion) {
     cast.begin();
@@ -488,6 +495,7 @@ def main():
                 "Mint mixed detail": 0 < s["mint"]["detailed"] < s["mint"]["simplified"] and 0 < s["mint"]["tris"] < 210000,
                 "Mint hand and face detail, hysteresis, zoom": s["mint"]["detailSteps"] == [5800, 2200, 2200, 5800, 2200, 5800],
                 "Mint stable pose and clothes": s["mint"]["same"],
+                "Mint textures decoded and shared": s["mint"]["textures"],
                 "Mint mirror only": s["mint"]["mirrorOnly"][0] == 0 < s["mint"]["mirrorOnly"][1],
                 "Mint outfits": s["mint"]["bodies"] == 5 and s["mint"]["looks"] >= 40 and s["mint"]["stable"],
                 "Mint stroller": s["mint"]["push"] == "Push" and s["mint"]["strollers"] == 1 and s["mint"]["offset"] < 1e-5,

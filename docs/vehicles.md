@@ -431,7 +431,7 @@ steps. A future low-floor vehicle needs a step-free door, a clear path and a spa
 passenger before the boarding controller can assign one (maintainer, 2026-12-15).
 
 The [Mint manifest](../assets/people/mint/manifest.json) records the inputs, hashes, joint counts and
-pose anchors. All five street rigs retain the source face and hand regions and base texture.
+pose anchors. All five street rigs retain the source face and hand regions and 2048² texture resolution.
 A forearm joint on each side shares the turn with the elbow above the cuff. The wrist bends
 independently, keeping the palm rigid as the fingers curl. The rigid seats
 and pole poses reuse the matching street rig's UVs, vertex order and texture at runtime. Colour masks
@@ -454,12 +454,21 @@ the seated pose, pole grip and either the rail or stroller grip to preserve bent
 A batch that spans the transition takes two draws. The existing switch to animated lab figures
 at 40–46 m and the cap of 64 remain.
 
+Each textured GLB embeds one WebP via `EXT_texture_webp`. The loader already handles it.
+The seated and pole meshes share their street texture. There are eight distinct images.
+One 4096 × 2048 test atlas saved 90 bytes over eight 1024² WebPs of equal quality
+before adding gutters. Different bodies still need separate batches. Keeping images
+separate lets the smaller roles use different resolutions and preserves independent caching.
+WebP reduces the transfer and decodes to ordinary GPU textures. At deploy's Brotli quality 11
+the twelve Mint GLBs went from 4,149,320 to 2,337,212 bytes. The three lab GLBs add 38,964 bytes.
+
 To reproduce the assets, unpack the store's `handoff/Prague-Transit-Handoff.zip` outside the game.
 Put the five extra originals from Mint (`middle-aged-man.glb`, `realistic-bald-man.glb`,
 `baby-in-onesie.glb`, `person-in-wheelchair.glb` and `realistic-boy.glb`) alongside the three kit inputs.
 Check the eight hashes against the manifest. In a fresh copy of the kit with
 its own Python requirements and Node, apply [the asset recipe](mint-kit.patch) from the kit root.
-The recipe reuses the kit's baked stroller. No viewer or kit dependency ships with the game.
+The recipe reuses the kit's baked stroller. Use Pillow with WebP support. The checked-in files
+were made with Pillow 13.0.0 and libwebp 1.6.0. No viewer or kit dependency ships with the game.
 
 ```powershell
 git apply --no-index /path/to/transport-game/docs/mint-kit.patch

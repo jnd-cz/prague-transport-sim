@@ -13,4 +13,4 @@ These original Mint downloads were checked on 15 December 2026. Each publisher p
 - [Person in Wheelchair](https://mint.gg/free-3d-models/person-in-wheelchair)
 - [Realistic Boy](https://mint.gg/free-3d-models/realistic-boy)
 
-Changes include grounding, inferred scale, a 19-joint rig on walking people, skin weights, generated loops, fixed poses, simplification preserving faces and hands, a replacement texture atlas on the simplified stroller, positioning the baby in its seat and rebuilding the rear wheels of the wheelchair. No rights to logos, trade marks or third-party likenesses are conveyed by CC0.
+Changes include grounding, inferred scale, a 19-joint rig on walking people, skin weights, generated loops, fixed poses, simplification preserving faces and hands, a replacement texture atlas on the simplified stroller, WebP texture compression, positioning the baby in its seat and rebuilding the rear wheels of the wheelchair. No rights to logos, trade marks or third-party likenesses are conveyed by CC0.
