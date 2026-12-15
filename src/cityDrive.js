@@ -66,6 +66,7 @@ import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT } from './tram.js';
 import { makeT3, placeConsist, poseT3, setConsistLine, setConsistDetail, makeTramSignal, disposeModel, loadVehicle, vehicleAsked, makePerson, pickVehicle, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RunCrowd } from './runCrowd.js';
+import { StopAccess } from './stopAccess.js';
 import { soundsFor } from './vehicles.js';
 import { RideLists } from './rideLists.js';
 import { speedFacts, FROG } from './speedRules.js';
@@ -665,6 +666,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       if (files) {
         traffic = cityTraffic({ scene: world, graph, ride, game, tiles, index: S.index, files, junctions, rand: rng(runSeed() ^ 0x1193), level, dealer, trams });
         page.traffic = traffic.traffic; // (F8's overlay: the line game's traffic markers)
+        if (game.pax) game.stopAccess = new StopAccess(traffic.traffic, game); // (a run's comers and alighters on the footways, #1203)
       }
     } catch (e) { console.warn('free ride: no traffic', e); traffic = null; }
   }

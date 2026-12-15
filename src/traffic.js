@@ -2816,6 +2816,20 @@ export class Traffic {
     return null;
   }
 
+  // (#1203) a walker set on the footways from outside the traffic's own spawning (a run's comers and those getting off,
+  // src/rideGame.js): on `walk` at s going dir, faded in from `alpha`. `to`: { s, done(w, slot) } its way's end, a
+  // platform's access, where done takes it off (true) or it walks on as any (false). The walker, or null: no free slot
+  walkerAt(walk, s, dir, to = null, alpha = 0) {
+    if (!this.slots) this.slots = new Array(this.walkerCap).fill(null);
+    const i = this.slots.indexOf(null);
+    if (i < 0) return null;
+    const w = { walk, s, dir, v: 1.1 + this.rand() * 0.5, side: walk.plat ? 0 : (this.rand() - 0.5) * 1.2, alpha, goal: 80 + this.rand() * 400,
+      walked: 0, to };
+    if (to) w.goal = Infinity; // (no door on the way: it goes to the stop)
+    this.slots[i] = w;
+    return w;
+  }
+
   // Pedestrians: each keeps its own instance slot (stable colour). Most come out of a building's door
   // (it hides them until they are out) and, after a walk of 80-480 m on the footway network, go into
   // one they pass; the rest appear on a footway far enough away to fade in unseen (parks, squares).
@@ -2939,7 +2953,7 @@ export class Traffic {
           // (in an underpass, or on a bridge's deck: under or over the tracks and the lanes, it walks on, #683)
           w.waitKerb = false; w.s += w.dir * w.v * dt; w.walked += w.v * dt;
         } else if ((dA = this.trackDist(ahead.x, ahead.y)) < TRACK_CLEAR && dA < (dH = this.trackDist(here.x, here.y)) - 0.05
-          && !this.inLane(here.x, here.y) && !w.walk.cross?.trk && !w.walk.plat) this._turnBack(w, here);
+          && !this.inLane(here.x, here.y) && !w.walk.cross?.trk && !w.walk.plat && !w.to) this._turnBack(w, here); // (one bound for a platform goes on to it)
         // (#683) on a crossing over the tracks, before each: it waits while a tram comes (once on its rails, it goes on)
         // At its edge for every track it crosses from there (the walk's next 15 m: not stopping between a junction's
         // tracks, 3.2 m apart); between two tracks only where off the rails of all (tracks apart).
@@ -2979,6 +2993,13 @@ export class Traffic {
             const lo = Math.min(s0, w.s), hi = Math.max(s0, w.s), d = w.walk.doors.find((o) => o.s >= lo && o.s <= hi);
             if (d) { w.s = d.s; w.door = { x: d.ix, y: d.iy, t: 0, out: false }; }
           }
+        }
+        // (#1203) at its way's end, a platform's access (walkerAt): off the footways into the stop's crowd, or on as any
+        if (w.to && !w.leave && (w.dir > 0 ? w.s >= w.to.s : w.s <= w.to.s)) {
+          const to = w.to;
+          w.to = null; w.s = to.s;
+          if (to.done(w, i)) { this.slots[i] = null; continue; }
+          w.goal = w.walked + 80 + this.rand() * 400;
         }
         // the backstop: one that keeps within STILL_R of a place for STILL_T while not waiting at a kerb is held by
         // something (a loop of walks, a turn) and leaves: a car on its way would wait for it for good, and the car's

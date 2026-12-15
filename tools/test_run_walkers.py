@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A run's stops and the city's walkers on the city's page (#1203 step 3; src/stopAccess.js, src/rideGame.js _comeOnFoot,
+walkerOut, src/traffic.js walkerAt): python -P -E tools/test_run_walkers.py (tools/serve.py's handler on a free port;
+needs data/ with the city's tiles and lanes, data/city.routes.json and data/tram.gtfs.zip).
+
+The run of test_run_passengers with the city's traffic, driven by the autopilot to the first stop of its first trip
+where five or more wait and someone gets off. There:
+- the stop's platform has its accesses (the tiles' network layer), on the platform's side of the track along it;
+- one coming to the stop, set due a few seconds after the tram stands (st.nextCome), is a walker of the traffic on an
+  access's walk going to it, comes off the footways there and walks in to a door as the line game's comer (its figure
+  drawn), and boards (the autopilot taken off while it does, the doors left open);
+- those getting off walk to the access nearest their door and on as walkers of the traffic, from where the access is."""
+import faulthandler
+import json
+import os
+import sys
+import threading
+
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
+from test_run_end import NEEDS, PICK, Quiet  # noqa: E402
+
+STEP = 0.05
+
+# to the first stop of the first trip where `min` or more wait and some get off, by the autopilot, until the tram stands
+# there with its doors open; those let out to the footways counted from then (G.walkerOut wrapped)
+TO = """async ([dt, min]) => {
+  const A = window.ride, G = A.game, T = G.tram;
+  const { Autopilot } = await import('/src/autopilot.js');
+  A.paused = true;
+  if (!A.pilot) A.pilot = new Autopilot();
+  const trip0 = G.stops[G.nextStop].trip, st = G.stops.find((s, k) => k > G.nextStop && s.trip === trip0 && s.waiting >= min && !s.request && s.alightFrac > 0.1);
+  if (!st) return null;
+  for (let i = 0; i < 200000 && st.target - T.s > 300; i++) A.step(dt);
+  // (the traffic's footways round the stop: the tiles' layers come as the page's frames ask for them)
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  for (let k = 0; k < 40; k++) { A.step(dt, 4); await frame(); }
+  for (let i = 0; i < 200000 && !(st.arrived && G.doorState === 'open'); i++) A.step(dt);
+  window._outs = [];
+  const out = G.walkerOut.bind(G);
+  G.walkerOut = (a) => { const T = G.stopAccess.traffic, n = T.slots.filter(Boolean).length; out(a);
+    const w = T.slots.find((x) => x && x.alpha === 1 && x.walked === 0 && x.walk === a.walk);
+    window._outs.push({ access: [+a.x.toFixed(1), +a.y.toFixed(1)], walker: !!w, n: T.slots.filter(Boolean).length - n }); };
+  const acc = G.stopAccess ? G.stopAccess.of(st) : null;
+  return { name: st.name, i: G.stops.indexOf(st), waiting: st.waiting, alight: st.alight, band: st.band, target: +st.target.toFixed(1),
+    zone: st.zone.map((v) => +v.toFixed(1)), ends: G.platformEnds(st).map((v) => +v.toFixed(1)), standing: +T.s.toFixed(1),
+    access: acc && acc.map((a) => ({ d: a.d, along: +a.along.toFixed(1), lat: +a.lat.toFixed(2), walk: +a.walk.path.length.toFixed(1), s: +a.s.toFixed(1) })) };
+}"""
+
+# one comer due in `due` s: the autopilot off so the doors stay open; stepped with the frames drawing until they are aboard
+COME = """async ([dt, i, due, max]) => {
+  const A = window.ride, G = A.game, T = G.tram, P = A.people, st = G.stops[i], TR = G.stopAccess.traffic;
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  A.pilot = null;
+  const runners0 = new Set(G.runners);
+  st.nextCome = G.clock + due;
+  const out = { frames: [] };
+  let walker = null, runner = null;
+  for (let k = 0; k < max; k++) {
+    A.step(dt, 10);
+    await frame();
+    if (!walker) { const e = G.onFoot.find((x) => x.st === st); if (e) walker = { e, w: e.w, from: +e.w.s.toFixed(1), at: +e.a.s.toFixed(1), dir: e.w.dir, along: e.a.along, lat: e.a.lat, slot: TR.slots.indexOf(e.w) }; }
+    if (!runner) runner = G.runners.find((r) => !runners0.has(r)) || null;
+    out.frames.push({ t: +G.clock.toFixed(1), onFoot: G.onFoot.length, walkerIn: walker ? TR.slots.includes(walker.w) : null,
+      walkerS: walker ? +walker.w.s.toFixed(1) : null, runner: runner ? runner.state : null, runnerS: runner ? +runner.s.toFixed(1) : null,
+      drawn: runner ? P.recs.some((x) => x.key === runner) : null, waiting: st.waiting, aboard: G.pax.aboard, doors: G.doorState });
+    if (runner?.state === 'aboard') break;
+  }
+  if (walker) out.walker = { from: walker.from, at: walker.at, dir: walker.dir, slot: walker.slot, taken: !!walker.e.taken };
+  if (runner) out.runner = { s0: runner.s0 ?? null, lat: +runner.lat.toFixed(2), look: runner.look, state: runner.state, along: +walker?.along.toFixed(1),
+    accLat: walker ? +walker.lat.toFixed(2) : null };
+  return out;
+}"""
+
+# where each comer began: recorded as G._spawnWalker makes them
+SPY = """() => {
+  const G = window.ride.game, f = G._spawnWalker;
+  G._spawnWalker = function (st, from, at) { f.call(this, st, from, at); const r = this.runners[this.runners.length - 1]; r.s0 = +r.s.toFixed(1); r.at = at; };
+}"""
+
+# on with the autopilot past the stop, those getting off walking to the accesses
+ON = """async ([dt, i, max]) => {
+  const A = window.ride, G = A.game, T = G.tram, C = A.crowd, st = G.stops[i];
+  const { Autopilot } = await import('/src/autopilot.js');
+  A.pilot = new Autopilot();
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  let ghosts = 0, toAccess = 0;
+  for (let k = 0; k < max && !(st.done && T.s - st.target > 80 && C.pax.ghosts.size === 0); k++) {
+    A.step(dt, 10);
+    await frame();
+    ghosts = Math.max(ghosts, C.pax.ghosts.size);
+    toAccess = Math.max(toAccess, [...C.pax.ghosts.values()].filter((g) => g.along?.access).length);
+  }
+  return { ghosts, toAccess, outs: window._outs, done: st.done, left: C.pax.ghosts.size };
+}"""
+
+
+def main_test(base):
+    errors, fails = [], []
+
+    def check(ok, what):
+        print(("ok   " if ok else "FAIL ") + what.encode("ascii", "replace").decode())
+        if not ok:
+            fails.append(what)
+
+    with sync_playwright() as p:
+        browser = gpu.launch(p)[0]
+        ctx = browser.new_context(viewport={"width": 1100, "height": 700}, locale="en-US")
+        ctx.add_init_script("try { localStorage.setItem('tram.lang', 'en'); } catch {}")
+        page = ctx.new_page()
+        page.set_default_timeout(1200000)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(f"{base}/index.html?line=city&trams=0")
+        page.wait_for_function("() => window.ride")
+        pick = page.evaluate(PICK)
+        assert pick, "no vehicle of two trips chained to its last"
+        page.goto(f"{base}/index.html?line=city&radio=0&trip={pick['first']}&day={pick['date']}&seed=3&traffic=medium")
+        page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun && window.ride.trams")
+        check(page.evaluate("() => !!(window.ride.traffic && window.ride.game.stopAccess && window.ride.people)"),
+              "a run with the city's traffic joins its stops and the walkers (game.stopAccess)")
+        page.evaluate(SPY)
+        at = page.evaluate(TO, [STEP, 5])
+        print(json.dumps(at, ensure_ascii=True))
+        assert at, "no stop of the first trip with five or more waiting and some getting off"
+        acc = at["access"] or []
+        lo, hi = at["ends"]
+        b0, b1 = at["band"]
+        check(len(acc) > 0, f"its platform has accesses: {len(acc)}")
+        check(all(lo - 8 <= a["along"] <= hi + 8 and b0 - 1 <= -a["lat"] <= b1 + 5 for a in acc),
+              f"along the platform ({lo}-{hi}) on its side within its band {at['band']} and 5 m: {[(a['along'], a['lat'], a['d']) for a in acc]}")
+        r = page.evaluate(COME, [STEP, at["i"], 4, 1200])
+        F = r["frames"]
+        for f in F[::10]:
+            print(json.dumps(f, ensure_ascii=True))
+        print(json.dumps({k: v for k, v in r.items() if k != "frames"}, ensure_ascii=True))
+        w, run = r.get("walker"), r.get("runner")
+        check(w is not None and w["slot"] >= 0, f"the one coming is a walker of the traffic first: {w}")
+        check(w is not None and w["taken"] and (w["from"] - w["at"]) * w["dir"] < 0,
+              "it walks along the access's walk to the access and comes off the footways there")
+        check(run is not None and run["s0"] is not None and abs(run["s0"] - run["along"]) < 0.2 and b0 - 0.01 <= -run["lat"] <= b1 + 0.01,
+              f"and walks in from the access (along {run and run['along']}, across {run and run['lat']} in the band) as the line game's comer: {run}")
+        check(run is not None and run["look"] == w["slot"], "the same figure (the walker's look)")
+        check(any(f["drawn"] for f in F), "drawn walking in (the page's People)")
+        check(run is not None and run["state"] == "aboard", f"and boards: {run and run['state']}, aboard {F[-1]['aboard']}")
+        o = page.evaluate(ON, [STEP, at["i"], 2400])
+        print(json.dumps(o, ensure_ascii=True))
+        outs = o["outs"] or []
+        check(o["toAccess"] > 0, f"those getting off walk to an access: {o['toAccess']} at most at once of {o['ghosts']} walking off")
+        check(len(outs) > 0 and all(x["walker"] and x["n"] == 1 for x in outs),
+              f"and walk on from it as walkers of the traffic: {len(outs)} ({outs[:4]})")
+        check(o["done"] and o["left"] == 0, "past the stop nobody is left walking off the platform")
+        browser.close()
+    check(errors == [], f"page errors {errors[:3]}")
+    return fails
+
+
+if __name__ == "__main__":
+    if not all(os.path.exists(os.path.join(serve.ROOT, "data", f)) for f in NEEDS + ["city.roads.json", "city.lanes.json"]):
+        print("skipped: needs " + ", ".join(NEEDS + ["city.roads.json", "city.lanes.json"]))
+        sys.exit(0)
+    faulthandler.dump_traceback_later(1500, exit=True)  # (a test that drives a page has a time limit)
+    server = serve.Server(("127.0.0.1", 0), lambda *a: Quiet(*a, directory=serve.ROOT))
+    server.identity, server.rate, server.lan = None, 0, False
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        fails = main_test(f"http://127.0.0.1:{server.server_port}")
+    finally:
+        server.shutdown()
+    print("a run's stops and the city's walkers:", "OK" if not fails else f"{len(fails)} failed")
+    sys.exit(1 if fails else 0)
