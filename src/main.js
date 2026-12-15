@@ -954,6 +954,7 @@ function frame(now) {
     P.end();
     P.begin('cars'); if (cars && game) cars.sync(camera, run.trafficView, run.gameView, mirrorCam); P.end();
     if (debugOverlay.on) debugOverlay.update(game, traffic); // (what holds each standing car, #560)
+    placeLive?.tick(); // (F8's place watch, Alt+click: tools/bench/placeWatch.js, #1338)
     // (window.headlessDraw false: what a draw does for the checks, the world matrices the lints read, without its
     // pixels; the software draw took 5-12 cores of a page once a second, #411)
     // (driving only: the menu, a pause and the results draw 4 frames a second, #149; its GPU times into the log this
@@ -1051,6 +1052,59 @@ async function replayTo(check, seed, { at = Infinity, t = Infinity } = {}) {
   g.msg(`Replay of ${check}, seed ${seed}: ${where}, after ${((performance.now() - t0) / 1000).toFixed(0)} s`, 'info', 10);
 }
 window.replayTo = replayTo; // (tools/test_repeat.py: the replay against the check's own run)
+
+// F8's place watch (#1338): with the overlay on, Alt+click on the ground watches the place within 60 m of it as the run
+// goes: every car, walker and tram there, each lane's queue and what heads it, the lights (tools/bench/placeWatch.js, the
+// same record and picture as tools/place_watch.py writes headless), the picture in a panel, renewed every 2 s; its
+// links save the record and the picture. Another Alt+click moves it; × ends it. It only reads: the run is as it was.
+let placeLive = null;
+canvas.addEventListener('click', async (e) => {
+  if (!e.altKey || !debugOverlay.on || !game) return;
+  e.preventDefault();
+  const r = canvas.getBoundingClientRect(), ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  // (the ray met with the ground's surface, from the tram's height on: the tiles' meshes keep no arrays to raycast once
+  // on the GPU, #710)
+  const surf = traffic?.ground?.surface, p = new THREE.Vector3(), down = Math.max(1e-3, -ray.ray.direction.y);
+  let h = game.profile.height(game.tram.s);
+  for (let k = 0; k < 6; k++) {
+    ray.ray.at(Math.max(0, (camera.position.y - h) / down), p);
+    const g = surf ? surf.call(traffic.ground, p.x, -p.z) : null;
+    if (!Number.isFinite(g)) break;
+    h = g;
+  }
+  const { placeWatch, lanesOf, drawSvg } = await import('../tools/bench/placeWatch.js');
+  placeLive?.end();
+  const x = Math.round(p.x * 10) / 10, y = Math.round(-p.z * 10) / 10, w = placeWatch({ x, y, r: 60 })(game, traffic);
+  const panel = document.createElement('div');
+  Object.assign(panel.style, { position: 'fixed', right: '8px', top: '8px', width: '820px', maxHeight: '92vh', overflow: 'auto', zIndex: 60,
+    background: '#fff', color: '#222', border: '1px solid #888', borderRadius: '6px', font: '12px system-ui, sans-serif', padding: '4px' });
+  const bar = document.createElement('div'), img = document.createElement('img'), close = document.createElement('button');
+  bar.textContent = `place watch ${x}, ${y} (60 m) `;
+  close.textContent = '×';
+  const save = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.textContent = name; return a; };
+  img.style.width = '100%';
+  panel.append(bar, img);
+  bar.append(close);
+  document.body.appendChild(panel);
+  let last = 0;
+  const title = () => `line ${game.data.line} seed ${game.runSeed}: ${x},${y} within 60 m`;
+  const draw = () => {
+    const rec = w.result(), ids = new Set();
+    for (const S of rec.samples) for (const c of S.cars) if (c[1] >= 0) ids.add(c[1]);
+    const out = { ...rec, lanes: lanesOf(traffic, ids) }, svg = drawSvg(out, title());
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    bar.querySelectorAll('a').forEach((a) => a.remove());
+    const stem = `place-line${game.data.line}-seed${game.runSeed}-${Math.round(x)}_${Math.round(y)}`;
+    bar.append(' ', save(stem + '.json', JSON.stringify(out), 'application/json'), ' ', save(stem + '.svg', svg, 'image/svg+xml'));
+  };
+  placeLive = {
+    tick() { w.after(); const now = performance.now(); if (now - last > 2000) { last = now; draw(); } },
+    end() { panel.remove(); placeLive = null; },
+  };
+  close.addEventListener('click', () => placeLive?.end());
+  window.placeLive = placeLive; // (the console and tools/test_place_watch.py)
+});
 
 // ------------------------------------------------------------------ performance overlay (src/perfTest.js)
 const perfOverlay = new PerfOverlay(renderer, canvas, () => scaleSet);

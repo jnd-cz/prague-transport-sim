@@ -141,6 +141,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `pack_street_furniture.py` (-P -E, browser): Audit and export the remaining street furniture from prague-street-assets-lab.
 - `place_files.py` (-I): Whose files a ground build reads (#715 step 4, stage C): a line's (data/lineN.<ext>) or the city's
 - `place_picture.py` (-P -E): A picture of a place for review (#715, #940): IPR Praha's orthophoto with th… · DEVELOPING.md › Which places a ground change runs
+- `place_watch.py` (-P -E, browser): One place watched over a seeded check's run, drawn as a picture (#1338): where a jam for… · DEVELOPING.md › Traffic scenes
 - `placement.py` (-P -E): Where the signals and the stop points stand, decided in the build instead of at every game start… · DEVELOPING.md › The city's steps
 - `platform_match.py` (-I): The rules tools/platforms.py builds the tram platforms by (#407): which OSM platforms are tram… · DEVELOPING.md › The city's steps
 - `platforms.py` (-P -E): Tram platforms of both directions along a built line, from the cached OSM platforms.
@@ -290,6 +291,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `object_container.html` (page): Object container bench
 - `object_container.py` (-P -E, browser): Tile container for a tile's objects: what the game has today, GLB with KHR_mesh_quantization, integer differences (#…
 - `paved_ipr.py` (-P -E): Paved track against IPR's ground, as built (#539). · DEVELOPING.md › Review mode
+- `placeWatch.js` (page): Dev helper (not part of the game): one place watched over a run (#1338). Every `every` s of the gam… · DEVELOPING.md › Traffic scenes
 - `placement_record.py` (-P -E): The placement record's numbers (#1150, docs/decisions/2026-12-09-placement-record.md): what stands where today,
 - `redruns.js` (page): Dev check (not part of the game): drive a whole line headless with the autopilot and count the
 - `scenes.js` (page): Traffic scenes (#566): small street networks built in code and driven on the traffic core (src/traffic.… · DEVELOPING.md › Traffic scenes

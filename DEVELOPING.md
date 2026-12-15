@@ -986,6 +986,17 @@ tram only where the scene has a track), at the game's step, in milliseconds each
 first, then on the lines: `S.play('name', args)` in a page that imports the module gives what a scene reports;
 `SCENES` holds them (a jam's scene with its fix switched off shows the jam).
 
+**Debugging traffic** (#1338): a jam is read from where it forms, not chased place by place.
+- **Replay:** each seeded check's run to a place or a time, paused there with the inspector on:
+  `?line=N&replay=CHECK&seed=S&at=<route s>` or `&t=<game s>` (`src/main.js` `replayTo`). The compare's report lists one
+  for each run newly stuck and each most repeated new place (*Replays*).
+- **Place watch:** every car, walker and tram within r m of a point over a run, with lane, metres before the lane's end,
+  speed, why it stands and its chain's head, and the lanes' lights (`tools/bench/placeWatch.js`). Headless:
+  `python -P -E tools/place_watch.py --line 9 --seed 1 --at=2529,-789 --from 12600 --to 13800 [--params traffic=high]`
+  writes `reports/place_watch/*.json` and `.svg`: a time-distance strip per lane, under it a bar of what heads its queue,
+  over it the lane's light. In the page: with F8 on, Alt+click on the ground watches that place live in a panel, which
+  saves the same record and picture.
+
 Mirror rendering cost (#79): `python -P -E tools/mirror_bench.py --line 17 --s 5064 --headed`.
 Keep its game window in front until it closes: the report records the graphics backend, focus,
 frame times and mirror geometry/update counts, alternating mirror off/on. Unfocused frame rates are
