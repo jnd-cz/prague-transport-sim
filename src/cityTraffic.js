@@ -76,23 +76,147 @@ export function farHeight(tiles, x, y) {
   return w > 0 ? z / w : null;
 }
 
+// The bridges' and the tunnels' spans of the city's roads (data/city.roads.json, its edges' `level`), as the line game's
+// (src/terrain.js way): a chain of the edges of one level's sign joined end to end, graded straight along its length
+// between its two ends, a tunnel's at its portals (the lowest ground within PORTAL m out of each mouth: the ground at a
+// mouth is the hill's face above it), a bridge's at its abutments. Before, every such lane stood on the ground's height:
+// in the road tunnel under Vyšehrad by Výtoň the rock's top, 19-22 m over the road (#1308's check). `at` the ground's
+// height, `held` the held tiles' alone (null where none is held): a span's ends are read again until held tiles answer
+// them (read from the far ground's coarse grid, half on the hill, the lanes by Výtoň stood 3 m over their track: #1308's
+// check). Returns way(line, isBridge, isTunnel) for the edge whose points `line` are.
+const PORTAL = 12;
+function spans(R, at, held) {
+  const E = R.edges, lv = E.level || [];
+  const pts = (e) => {
+    const f = E.xy[e], out = [];
+    let x = 0, y = 0;
+    for (let i = 0; i < f.length; i += 2) { x += f[i]; y += f[i + 1]; out.push([x / 1000, y / 1000]); }
+    return out;
+  };
+  const key = (p) => `${Math.round(p[0] * 100)},${Math.round(p[1] * 100)}`;
+  const byEnds = new Map(), atNode = new Map();
+  for (let e = 0; e < E.a.length; e++) {
+    if (!lv[e]) continue;
+    const P = pts(e);
+    byEnds.set(`${key(P[0])}|${key(P[P.length - 1])}`, e);
+    for (const n of [E.a[e], E.b[e]]) { if (!atNode.has(n)) atNode.set(n, []); atNode.get(n).push(e); }
+  }
+  const made = new Map(); // edge -> its chain's height function
+  const make = (e0) => {
+    const sign = Math.sign(lv[e0]), seen = new Set([e0]);
+    let line = pts(e0);
+    // (on from a node where exactly one other edge of the same sign meets it; its points turned to run on from there)
+    const grow = (node, prepend) => {
+      for (;;) {
+        const next = (atNode.get(node) || []).filter((o) => !seen.has(o) && Math.sign(lv[o]) === sign);
+        if (next.length !== 1) return;
+        const o = next[0], P = pts(o), fromA = E.a[o] === node, Q = fromA ? P : [...P].reverse();
+        seen.add(o);
+        line = prepend ? [...[...Q].reverse().slice(0, -1), ...line] : [...line, ...Q.slice(1)];
+        node = fromA ? E.b[o] : E.a[o];
+      }
+    };
+    grow(E.b[e0], false);
+    grow(E.a[e0], true);
+    const acc = [0];
+    for (let i = 1; i < line.length; i++) acc.push(acc[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+    const L = acc[acc.length - 1] || 1;
+    let sure = true; // (every height of the ends read from a held tile)
+    const read = (x, y) => { const z = held(x, y); if (z === null || z === undefined) { sure = false; return at(x, y); } return z; };
+    const end = (p, q) => {
+      if (sign > 0) return read(p[0], p[1]);
+      const dx = p[0] - q[0], dy = p[1] - q[1], l = Math.hypot(dx, dy) || 1;
+      let z = Infinity;
+      for (let d = 0; d <= PORTAL; d += 3) z = Math.min(z, read(p[0] + (dx / l) * d, p[1] + (dy / l) * d));
+      return z;
+    };
+    let ha = null, hb = null, kept = false; // (read when first asked, and again until held tiles gave them)
+    const fn = (x, y) => {
+      if (!kept) { sure = true; ha = end(line[0], line[1]); hb = end(line[line.length - 1], line[line.length - 2]); kept = sure; }
+      let best = Infinity, s = 0;
+      for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1], b = line[i], ex = b[0] - a[0], ey = b[1] - a[1], l2 = ex * ex + ey * ey || 1e-9;
+        const t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / l2));
+        const d = (a[0] + ex * t - x) ** 2 + (a[1] + ey * t - y) ** 2;
+        if (d < best) { best = d; s = acc[i - 1] + (acc[i] - acc[i - 1]) * t; }
+      }
+      return ha + ((hb - ha) * s) / L;
+    };
+    for (const e of seen) made.set(e, fn);
+    return fn;
+  };
+  return (line) => {
+    const e = byEnds.get(`${key(line[0])}|${key(line[line.length - 1])}`);
+    return e === undefined ? at : made.get(e) ?? make(e);
+  };
+}
+
+// The lanes on the rails (data/city.lanes.json `rails`: [lane, cm from, cm to along its road edge, track edge, mm from,
+// mm to]) stand on their track's height (`trackZ(edge, m)`: the ride's, src/freeRide.js _z): a car shares the rails'
+// level with the trams there, as in the tunnel through the rock at Výtoň (the maintainer, 2026-12-15: "Under Vyšehrad, the
+// tunnel lanes are shared between cars and trams"), where the ground at its mouths is the hill's face over the road
+// (#1308's check: the lanes there 3-7 m over the track). Returns { has(e), height(e, x, y) }: NaN off a stretch on the
+// rails (1 m past its ends at most) or where the track has no height.
+function railsHeights(R, C, trackZ) {
+  const E = R.edges, by = new Map();
+  for (const [ln, c0, c1, te, m0, m1] of C.rails || []) {
+    const e = C.lanes.edge[ln];
+    if (!by.has(e)) by.set(e, { line: null, acc: null, list: [] });
+    const r = by.get(e), lo = Math.min(c0, c1) / 100, hi = Math.max(c0, c1) / 100;
+    if (!r.list.some((x) => x[0] === lo && x[1] === hi && x[2] === te)) r.list.push([lo, hi, te, (c0 <= c1 ? m0 : m1) / 1000, (c0 <= c1 ? m1 : m0) / 1000]);
+  }
+  const lineOf = (r, e) => {
+    if (r.line) return;
+    const f = E.xy[e], P = [];
+    let x = 0, y = 0;
+    for (let i = 0; i < f.length; i += 2) { x += f[i]; y += f[i + 1]; P.push([x / 1000, y / 1000]); }
+    const acc = [0];
+    for (let i = 1; i < P.length; i++) acc.push(acc[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    r.line = P; r.acc = acc;
+  };
+  return {
+    has: (e) => by.has(e),
+    height(e, x, y) {
+      const r = by.get(e);
+      if (!r) return NaN;
+      lineOf(r, e);
+      const P = r.line, acc = r.acc;
+      let best = Infinity, m = 0;
+      for (let i = 1; i < P.length; i++) {
+        const a = P[i - 1], b = P[i], ex = b[0] - a[0], ey = b[1] - a[1], l2 = ex * ex + ey * ey || 1e-9;
+        const t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / l2)), d = (a[0] + ex * t - x) ** 2 + (a[1] + ey * t - y) ** 2;
+        if (d < best) { best = d; m = acc[i - 1] + (acc[i] - acc[i - 1]) * t; }
+      }
+      for (const [lo, hi, te, t0, t1] of r.list) {
+        if (m < lo - 1 || m > hi + 1) continue;
+        const u = hi > lo ? Math.max(0, Math.min(1, (m - lo) / (hi - lo))) : 0;
+        return trackZ(te, t0 + (t1 - t0) * u);
+      }
+      return NaN;
+    },
+  };
+}
+
 // The ground as the traffic reads it on the city's page: the tiles' heights (`tiles`: src/groundFile.js GroundTiles)
 // where a tile is held, else the far ground's (farHeight), else the tram's own (the last read anywhere stood the lanes
 // along a run away from its start 170 m over their track, #1308's check), the lanes' and footways' layers, our route's
 // height by the ride
-function cityGround(tiles, ride, heights, foot) {
+function cityGround(tiles, ride, heights, foot, roads, lanes) {
   const lk = tiles.lookup;
   const at = (x, y) => lk.height(x, y) ?? farHeight(tiles, x, y) ?? ride.height(ride.s);
+  const way = spans(roads, at, (x, y) => lk.height(x, y));
   return {
     surface: (x, y) => at(x, y) + 0.12,
-    // (a bridge's or a tunnel's span: the tiles have no deck's height here yet, the cars on them stand on the ground's)
-    way: () => (x, y) => at(x, y) + 0.12,
+    // (a bridge's or a tunnel's span, its chain's: spans; the traffic stands its cars 0.12 m over it, as the line game's
+    // over its ways)
+    way: (line) => way(line),
     later: (x, y, fn) => lk.g.later(x, y, fn),
     trackAt: (x, y) => at(x, y),
     dtm: null,
     profile: { height: (s) => ride.height(s), overBridge: () => false },
     roadHeights: heights,
     footways: foot,
+    railsZ: railsHeights(roads, lanes, (e, m) => ride._z(e, m)),
   };
 }
 
@@ -103,7 +227,7 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
   const net = index?.layers?.network || null;
   const heights = net ? new RoadHeights(net) : null, foot = net ? new Footways(net) : null;
   const feed = net ? new NetworkFeed(index, [heights, ...(foot ? [foot] : [])]) : null;
-  const ground = cityGround(tiles, ride, heights, foot);
+  const ground = cityGround(tiles, ride, heights, foot, files.roads, files.lanes);
   // our route: the ride's graph route, by the edges (its drawn point, heading and length the graph's)
   const route = trackView(graph, () => ride.route);
   route.distance = (x, y) => route.nearest(x, y)?.d ?? Infinity;
@@ -147,10 +271,16 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
         const R = viewOf(n.R), p = R.at(n.place.s);
         if (Math.abs(p.x - fx) > REACH || Math.abs(p.y - fy) > REACH) continue;
         let o = mine.get(v);
-        if (!o) mine.set(v, (o = { id: 900000 + ++ids, kind: 'tram', run: `${v.line}/${v.run}`, v: 0, s: 0, boxes: null, stop: { why: null } }));
-        o.v = n.v; o.s = n.place.s; o.stop.why = n.why;
+        if (!o) mine.set(v, (o = { id: 900000 + ++ids, kind: 'tram', run: `${v.line}/${v.run}`, v: 0, s: 0, boxes: null, stop: { why: null }, by: null, waitFor: null }));
+        o.v = n.v; o.s = n.place.s; o.stop.why = n.why; o.by = n.by;
         o.boxes = tramBoxes(n.place.s, v.cars ?? 1, (q) => { const a = R.at(q); return [a.x, a.y, ground.trackAt(a.x, a.y), 0]; });
         others.push(o);
+      }
+      // (whom each waits for, as the traffic's circles through a tram read it, Traffic._tramCircles: the car or the walker
+      // in its way, the timetable's tram it stands behind or gives way to, ours; a signal or a stop is no one)
+      for (const o of others) {
+        const b = o.by;
+        o.waitFor = !b ? null : b === 'us' ? game.tram : b.kind === 'road' || b.walk !== undefined ? b : mine.get(b) ?? null;
       }
       return others;
     };

@@ -47,8 +47,10 @@ RUN = """async () => {
   const tramCtl = new Set(J.recs.filter((r) => r.rec.groups.some((g) => g.kind === 'tram')).map((r) => r.rec.ctl));
   out.ctl = J.ctl.size; out.carCtl = [...J.ctl.keys()].filter((k) => !tramCtl.has(k)).length;
   out.greenLanes = T.lightLanes.filter((l) => T.lightAspect(l.light) === 'green').length;
-  // a timetable tram, moving first, and a lane's stretch on the rails of its track (data/city.lanes.json `rails`) 25-150 m
-  // ahead of it going its way
+  // a timetable tram, moving first, and a lane's stretch on the rails of its track (data/city.lanes.json `rails`) 25-200 m
+  // ahead of it going its way, within FAR m of the traffic's focus (src/traffic.js takes off a car past its REACH, 420 m:
+  // a car placed 9/34's way off was gone before the tram came)
+  const FAR = 300;
   const byLn = new Map();
   for (const l of T.laneList) { if (!byLn.has(l.ln)) byLn.set(l.ln, []); byLn.get(l.ln).push(l); }
   const find = () => {
@@ -63,7 +65,9 @@ RUN = """async () => {
         for (const lane of byLn.get(ln) || []) {
           const a = lane.sOf(c0 / 100), b = lane.sOf(c1 / 100);
           for (let s = Math.min(a, b) + 3; s < Math.max(a, b) - 3 && !pick; s += 2) {
-            const p = lane.path.at(s), m = R.nearestOnHeading(p.x, p.y, p.hx, p.hy, 0.7);
+            const p = lane.path.at(s), [fx, fy] = T.focus();
+            if (Math.hypot(p.x - fx, p.y - fy) > FAR) continue;
+            const m = R.nearestOnHeading(p.x, p.y, p.hx, p.hy, 0.7);
             if (m && m.d < 1.6 && m.s > s0 + 25 && m.s < s0 + 200) pick = { v, n, lane, s, at: m.s };
           }
         }
@@ -93,7 +97,8 @@ RUN = """async () => {
     whys.add(n.why);
     if (T._obstacles?.some((o) => o.what === 'tram' && o.tram?.run === run)) seen++;
     const gap = pick.at - c.half - n.place.s;
-    if (n.v < 0.05 && n.why === 'car') { stoodBehind = { gap, by: n.by === c }; break; }
+    // (behind the car placed: one of the traffic's on its track before it holds it on the way, as it should)
+    if (n.v < 0.05 && n.why === 'car' && n.by === c) { stoodBehind = { gap, by: true }; break; }
   }
   T.update = update;
   c.active = false;
@@ -117,7 +122,7 @@ def main():
             page = browser.new_context(viewport={"width": 1100, "height": 800}).new_page()
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&radio=0&at={AT[0]},{AT[1]}&time=08:00&traffic=medium", timeout=120000)
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&radio=0&seed=1&at={AT[0]},{AT[1]}&time=08:00&traffic=medium", timeout=120000)
             page.wait_for_function("() => window.ride", timeout=180000)
             r = page.evaluate(RUN)
             browser.close()
