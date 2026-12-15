@@ -1127,7 +1127,7 @@ export class Game {
     if (this.action || this.ironWait) return;
     const sw = this.switches.find((w) => !w.passed && w.s - this.tram.s > 0 && w.s - this.tram.s < 40);
     if (!sw) { this.msg(t('msg.noSwitch'), 'warn'); return; }
-    if (this.tram.v > 0.05) { this.msg(t('msg.stopFirst'), 'warn'); return; }
+    if (Math.abs(this.tram.v) > 0.05) { this.msg(t('msg.stopFirst'), 'warn'); return; }
     if (this.frontDoorOpenness >= 1) { this._ironOut(sw, false); return; }
     const auto = this.doorState === 'closed' || this.doorState === 'closing';
     if (auto) this._openDoors(true);
@@ -1332,7 +1332,7 @@ export class Game {
     // dead-man pedal
     let deadmanTrip = false;
     if (this.opts.deadman) {
-      const needs = tram.v > 0.5 || tram.notch > 0;
+      const needs = Math.abs(tram.v) > 0.5 || tram.notch > 0;
       if (input.deadman || !needs) this.deadmanTimer = 0;
       else {
         this.deadmanTimer += dt;
@@ -1752,7 +1752,7 @@ export class Game {
     const J = this.junctions, tram = this.tram, dist = sig.s - tram.s;
     const committed = dist > 0 && tram.v > 1 && dist - 3 < (tram.v * tram.v) / 1.8 + tram.v;
     if (committed || sig.aheadCommitted) J.hold(sig);
-    if (dist > 0 && dist < STAND && tram.v < 0.1) J.stand(sig, 'us', dt);   // (by hand, when no call is lit)
+    if (dist > 0 && dist < STAND && Math.abs(tram.v) < 0.1) J.stand(sig, 'us', dt);   // (by hand, when no call is lit)
     // (cars on our track between us and the stop line, at a light of this junction: one queue, its controller serves
     // them first, src/lineJunctions.js queue, #1190)
     J.queue(sig.jn.J, sig.jn.g, tram.s, sig.s, this.carsOnTrack);
@@ -1980,8 +1980,8 @@ export class Game {
     if (Math.abs(tram.v) < 0.1) this.emergencyFlag = false;
 
     // rolling back on a gradient (released the brake before applying power)
-    if (tram.v < -0.4 && !this.rollFlag) { this.rollFlag = true; this.penalty('rollback', 30, t('msg.rollback')); }
-    if (tram.v >= 0) this.rollFlag = false;
+    if (tram.v * (tram.eq.direction || 1) < -0.4 && !this.rollFlag) { this.rollFlag = true; this.penalty('rollback', 30, t('msg.rollback')); }
+    if (tram.v * (tram.eq.direction || 1) >= 0) this.rollFlag = false;
 
     // locked wheels slide and grind flats into the tyres
     if (tram.slideTime > 1.2 && tram.v > 3 && !this.flatFlag) { this.flatFlag = true; this.penalty('flats', 40, t('msg.flats')); }

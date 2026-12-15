@@ -376,12 +376,13 @@ python -I tools/export_t3h_rig.py --out assets/t3h/rig.json
   moves its rig's nodes, the built-in car's its instanced meshes.
 - **Its texts:** `setConsistLine(model, line, dest, run)` redraws the route plates, the destination and run
   cards (canvas textures, `src/models.js`), `setNextStop` a T3M's side display.
-- **Its state:** `poseT3(model, { doors, collector, braking, track, indicate, clock, highBeam })` (`src/models.js`):
+- **Its state:** `poseT3(model, { doors, collector, braking, track, indicate, clock, highBeam, tail, head, reverse })` (`src/models.js`):
   the doors 0–1, the collector's contact height over the rail (below its working range it lowers), the brake lamps,
   the track brakes' magnets, the indicators (`'left'`, `'right'`, `'hazard'` or none, blinking by `clock`:
   `src/lamps.js`), the high beams. A rigged vehicle takes all of it its rig names (`poseRigged`), the built-in car all but the doors and
-  the shoes (`poseSimple`). The headlights and tail lamps are lit whenever a tram is in service, a set's front on its
-  leading car only, the rear red lamps (tail and brake) on every car. Our driver works the indicators and high
+  the shoes (`poseSimple`). The built-in car and t3h share the lamp circuits in `src/lamps.js`.
+  On t3h the GLB's `brakes` are the tail and stop corners. Its `tailLamps` are the supplementary
+  stops, with a white reversing lens added between them at load. Our driver works the indicators and high
   beams with keys; the autopilot and AI trams indicate by themselves (`src/indicators.js`), and an AI T3M shows its
   next stop (`setNextStop`).
 - **AI trams** (`src/traffic.js`) fade in and out with `setOpacity`, per material: a material's own

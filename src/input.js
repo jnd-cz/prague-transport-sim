@@ -40,18 +40,44 @@ export class Controls {
       // dev inspect mode (src/inspect.js): its keys first
       if (inspect.active ? inspect.key(e) : act === 'inspect' && !e.repeat && (inspect.toggle(true), true)) return;
       if (act === 'autopilot' && !e.repeat) {
+        if (!P.pilot && (!tram.eq.control || tram.eq.rescueTrip || tram.eq.direction !== 1)) { game.msg(t('msg.autoForward'), 'warn'); return; }
         P.pilot = P.pilot ? null : new Autopilot();
         game.autopilot = !!P.pilot;
         if (!P.pilot) this.takeOver();
         game.msg(t(P.pilot ? 'msg.autoOn' : 'msg.autoOff'), 'info', 4);
         return;
       }
+      const main = { mainOff: 0, mainRun: 1, mainStart: 2 }[act];
+      const direction = { forward: 1, directionZero: 0, reverse: -1 }[act];
+      const cab = main !== undefined || direction !== undefined || act === 'rescue';
+      if (cab) {
+        e.preventDefault();
+        if (game.paused || e.repeat) return;
+      }
       // touching the controller or the doors takes over from the autopilot
-      if (P.pilot && (['drive', 'brake', 'emergency', 'neutral', 'doors', 'frontDoor', 'park'].includes(act) || /^Digit[0-5]$/.test(e.code))) {
+      if (P.pilot && (cab || ['drive', 'brake', 'emergency', 'neutral', 'doors', 'frontDoor', 'park'].includes(act) || /^Digit[0-5]$/.test(e.code))) {
         P.pilot = null;
         game.autopilot = false;
         this.takeOver();
         game.msg(t('msg.autoOff'), 'info', 4);
+      }
+      if (cab) {
+        const eq = tram.eq;
+        // Allow coasting in neutral and reselecting the same direction. Counter-current
+        // braking is outside this motor model, so stop before selecting the opposite way.
+        if (direction !== undefined && direction * tram.v < -0.05) { game.msg(t('msg.stopFirst'), 'warn'); return; }
+        if (act === 'rescue') {
+          if (!eq.tripRescue()) return;
+          game.ringBell();
+        } else if (main !== undefined) eq.setMain(main);
+        else eq.direction = direction;
+        if (!eq.control || !eq.direction || eq.rescueTrip) {
+          if (eq.lever > 0) eq.setLever(0);
+          if (eq.pedal.drive || eq.goal?.drive) eq.pressTo(0);
+          if (this.pedalKey?.dir > 0) this.pedalKey = null;
+        }
+        game.msg(t(!eq.control ? 'msg.mainOff' : eq.rescueTrip ? 'msg.rescue' : !eq.direction ? 'msg.directionZero' : eq.direction > 0 ? 'msg.forward' : 'msg.reverse'), 'info', 2);
+        return;
       }
       if (e.key === 'Shift') this.shiftHeld = true;
       if (act === 'sand') input.sand = true;
@@ -71,6 +97,10 @@ export class Controls {
       // (a gamepad's trigger, e.pad: the pedal on the step at once, src/gamepad.js)
       if (digit !== null && !e.repeat) this.setStep(e.shiftKey ? -digit : digit, e.pad);
       switch (act) {
+        case 'exterior':
+          lamps.night = !lamps.night;
+          game.msg(t(lamps.night ? 'msg.night' : 'msg.day'), 'info', 2);
+          break;
         case 'drive': this.control(+1, e.repeat); break;
         case 'brake': this.control(-1, e.repeat); break;
         case 'emergency': if (this.arcade()) tram.eq.emergency(true); else this.setStep(-6); break;
@@ -105,6 +135,7 @@ export class Controls {
     window.addEventListener('keyup', (e) => {
       if (e.key === 'Shift') this.shiftHeld = false;
       const au = actionOf(e.key);
+      if (au === 'mainStart') P.tram?.eq.releaseMain();
       if (au === 'sand') input.sand = false;
       if (au === 'cutout') input.cutout = false;
       if (au === 'switchBtn') input.switchBtn = false;
@@ -118,6 +149,7 @@ export class Controls {
       if (dir && this.pedalKey) this.pedalKey = null;
     });
     window.addEventListener('blur', () => {
+      P.tram?.eq.releaseMain();
       if (P.game && !P.game.finished && !P.pilot) { P.game.paused = true; audio.setActive(false); }
     }); // keep riding on autopilot
     orbitDrag(canvas, view.orbit, () => view.chase && P.game && !P.inspect.active && !window.freeCam);

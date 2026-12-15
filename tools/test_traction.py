@@ -48,7 +48,12 @@ RUN = """async () => {
     out.steps.push({ step: k, a: a && +a.toFixed(3), endRes: endRes && +endRes.toFixed(1), upS: tA && +tA.toFixed(2) });
   }
   // top speed
-  { const t = fresh(); t.eq.setStep(5); run(t, 240); out.top = +t.kmh.toFixed(1); out.topP = Math.round(t.eq.p); }
+  { const t = fresh(); t.eq.setStep(5); run(t, 240); out.top = +t.kmh.toFixed(1); out.topP = Math.round(t.eq.p);
+    // Dopravopat's original case: straight from full speed into neutral down a grade.
+    t.eq.pressTo(0); t.eq.direction = 0;
+    run(t, 6, { grade: -0.03 });
+    out.free = { kmh: t.kmh, p: t.eq.p, current: t.current, drive: t.drive };
+  }
   // coasting from 40 km/h
   { const t = fresh(); t.eq.setStep(3); run(t, 120, {}, (x) => x.kmh < 40); t.eq.setStep(0); run(t, 3); const v0 = t.v; run(t, 5); out.coast = +((v0 - t.v) / 5).toFixed(3); out.coastI = Math.round(t.current); }
   // brake step 5 after coasting: deceleration 40 → 10 km/h, then the stop
@@ -64,6 +69,37 @@ RUN = """async () => {
   { const t = new Tram(1); t.eq.mode = 'advanced'; run(t, 10, { grade: 0.08 }); out.parkedV = +t.v.toFixed(3); }
   { const t = fresh(); t.eq.setStep(3); run(t, 3, { doorsOpen: true }); out.doorsV = +t.v.toFixed(3); }
   { const t = fresh(); t.eq.pedal.drive = 22; t.eq.pedal.brake = 2.5; run(t, 3); out.bothV = +t.v.toFixed(3); }
+  // #640, K-report 7–8 Feb 2019. Control experiment: bypass just P1/Z1 in the B1/B2 feed.
+  // PZ still opens the motor loops. Hold wheel speed at 50 km/h so that grade cannot mask the difference.
+  out.neutral = [false, true].map(bypass => {
+    const t = fresh(), eq = t.eq, v = 50 / 3.6;
+    if (bypass) Object.defineProperty(eq, 'brakeContactors', { get() { return this.control && !this.ls; } });
+    const spin = (sec) => { let peak = 0; for (let i = 0; i < sec / dt; i++) {
+      eq.update(dt, { v }); peak = Math.max(peak, eq.Ib);
+    } return peak; };
+    eq.p = 99; spin(6);
+    const before = eq.p, prep = eq.Ib;
+    eq.direction = 0;
+    spin(6);
+    const open = eq.Ib, after = eq.p;
+    eq.direction = 1;
+    return { before, prep, open, after, peak: spin(2) };
+  });
+  { const t = fresh(), eq = t.eq;
+    t.s = 100; eq.setMain(0); eq.pressTo(3); run(t, 60);
+    out.off = [t.v, eq.mg.i, eq.mg.rpm, eq.shoe, eq.aux.dynamoA];
+    eq.setMain(1); run(t, 1); out.one = [eq.control, t.v];
+    eq.direction = 0; eq.setMain(2); eq.releaseMain(); run(t, 10);
+    out.on = [eq.control, eq.mainSwitch, eq.mg.rpm, t.v, eq.ls];
+    eq.direction = -1; run(t, 3); out.reverse = [t.s, t.v, t.drawing, t.kmh];
+    eq.pressTo(-5); run(t, 6); out.stop = [t.v, eq.shoe];
+  }
+  { const t = fresh(), eq = t.eq;
+    t.v = 50 / 3.6; eq.shoe = 0; eq.shoeF = 0; eq.direction = 0;
+    run(t, 6, { grade: -0.03 }); out.downhill = t.kmh;
+    eq.pressTo(-5); run(t, 1); out.mechanical = [eq.Ib, eq.shoe];
+    run(t, 1, { deadmanTrip: true }); out.rescue = [t.trackMagnets, eq.shoe];
+  }
   return out;
 }"""
 
@@ -104,6 +140,21 @@ def main():
         fails.append(f"drive straight to brake 5: shoes at {r['fastShoeKmh']} km/h, want at speed (LO dropped)")
     if r["parkedV"] != 0 or r["doorsV"] != 0 or r["bothV"] != 0:
         fails.append(f"held / interlocks: parked on 80 ‰ {r['parkedV']}, doors open {r['doorsV']}, both pedals {r['bothV']} m/s (want 0)")
+    free = r["free"]
+    if not (free["kmh"] > r["top"] and free["p"] == r["topP"] and free["current"] == free["drive"] == 0):
+        fails.append(f"neutral from full speed down 30 ‰: {free}")
+    factory, bypass = r["neutral"]
+    if not (factory["open"] == 0 and bypass["open"] < 0.01 and factory["before"] == factory["after"]
+            and 40 < factory["prep"] < 65 and abs(factory["peak"] - factory["prep"]) < 1 and bypass["after"] < 3 and bypass["peak"] > 3 * factory["peak"]):
+        fails.append(f"neutral, B1/B2 feed: {r['neutral']}")
+    if not (r["off"][0:2] == [0, 0] and r["off"][2] < 100 and r["off"][3:] == [2, 0]
+            and r["one"] == [False, 0] and r["on"][:2] == [True, 1] and r["on"][2] > 1400 and r["on"][3:] == [0, False]):
+        fails.append(f"main switch: {r['off']}, {r['one']}, {r['on']}")
+    s, v, drawing, kmh = r["reverse"]
+    if not (s < 99 and v < -1 and drawing and kmh > 3.6 and r["stop"] == [0, 2]):
+        fails.append(f"reverse: {r['reverse']}, stop {r['stop']}")
+    if not (r["downhill"] > 50 and r["mechanical"] == [0, 2] and r["rescue"] == [2, 2]):
+        fails.append("neutral downhill, mechanical or rescue brake")
     if errors:
         fails.append(f"page errors: {errors[:3]}")
     if fails:

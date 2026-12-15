@@ -102,8 +102,13 @@ SYNTHETIC = r"""async () => {
   // #436: the indicators' glows by side on both cars (in the blink's lit half, then its dark half), the brake lamps on
   // every car, the high beams' glow on the leading car
   const glows = (car, side) => car.userData.rig.signals[side].map((g) => g.visible);
+  const level = (car, fn) => {
+    const lp = car.userData.lamps, c = lp.geo.attributes.color.array;
+    return lp.byFn[fn].map(({ start }) => +(c[start * 3] / lp.lit[start * 3]).toFixed(2));
+  };
+  const rear = () => [a, b].map(c => ['corner', 'extra', 'rev'].flatMap(fn => level(c, fn)));
   models.poseT3(m, { braking: true, indicate: 'left', clock: 0.1 });
-  out.lamps = { left: [a, b].map((c) => [glows(c, 'left'), glows(c, 'right')]), brakes: [a, b].map((c) => c.userData.rig.brakes.map((g) => g.visible)) };
+  out.lamps = { left: [a, b].map((c) => [glows(c, 'left'), glows(c, 'right')]), brakes: rear() };
   // where the glows draw in the car (they were stored at scale 0, and copied with a NaN rotation never drew)
   m.updateMatrixWorld(true);
   const inCar = (g) => { const box = new THREE.Box3().setFromObject(g).applyMatrix4(a.matrixWorld.clone().invert()), c = box.getCenter(new THREE.Vector3()); return [c.x, c.y, c.z].map((v) => +v.toFixed(2)); };
@@ -114,10 +119,17 @@ SYNTHETIC = r"""async () => {
   out.lamps.beams = [a, b].map((c) => !!c.userData.beams?.visible);
   out.lamps.beamAt = a.userData.beams ? (a.userData.beams.geometry.computeBoundingBox(), [a.userData.beams.geometry.boundingBox.min.toArray(), a.userData.beams.geometry.boundingBox.max.toArray()]) : null;
   models.poseT3(m, { highBeam: false });
-  // the tail lamps added at load (the asset has none): on the rear panel, lit on every car
-  const tail = (c) => c.children.find((o) => o.name === 'R_tail');
-  out.lamps.tails = [a, b].map((c) => tail(c) && +tail(c).material.color.r.toFixed(3));
-  if (tail(a)) { const tb = new THREE.Box3().setFromBufferAttribute(tail(a).geometry.attributes.position); out.lamps.tailAt = [tb.min.toArray(), tb.max.toArray()].map((v) => v.map((x) => +x.toFixed(3))); }
+  out.lamps.tails = rear();
+  models.poseT3(m, { track: 1 }); out.lamps.rearOnly = rear();
+  models.poseT3(m, { track: 2, reverse: true }); out.lamps.all = rear();
+  models.poseT3(m, { track: 0, reverse: false, braking: false, tail: false }); out.lamps.day = rear();
+  models.poseT3(m, { tail: true });
+  const lp = a.userData.lamps, positions = lp.geo.attributes.position;
+  out.lamps.centres = ['corner', 'extra', 'rev'].flatMap(fn => lp.byFn[fn].map(({ start, count }) => {
+    const box = new THREE.Box3();
+    for (let i = start; i < start + count; i++) box.expandByPoint(new THREE.Vector3().fromBufferAttribute(positions, i));
+    return box.getCenter(new THREE.Vector3()).toArray();
+  }));
   // the cards
   models.setConsistLine(m, '9', 'Sídliště Řepy', '816');
   out.dest = [a, b].map((c) => c.userData.rig.plates.destAll.map((o) => o.visible));
@@ -140,6 +152,7 @@ SYNTHETIC = r"""async () => {
   // the lighter level
   rigged.setRiggedLevel(m, 'light');
   out.drawnLight = drawn(a);
+  out.lamps.far = shown(a.getObjectByName('R_lamps')) && shown(b.getObjectByName('R_lamps')) && rear();
   out.levels = [a.userData.rig.full.visible, a.userData.rig.light.visible];
   out.glass = proto.template.getObjectByName('R_glass').material.userData.opacity;
   return out;
@@ -235,11 +248,12 @@ def main():
                 # the left front, repeater and rear indicators, the left and right brake lamps in the rear corner units
                 f"the glows where the lamps are ({s['lamps']['glowAt']})": all(all(v == v for v in p) for p in s["lamps"]["glowAt"])
                 and [round(p[2]) for p in s["lamps"]["glowAt"]] == [7, 3, -7, -7, -7] and all(abs(abs(p[0]) - 0.95) < 0.05 for p in s["lamps"]["glowAt"][:1] + s["lamps"]["glowAt"][2:]),
-                f"the tail lamps on the rear panel ({s['lamps'].get('tailAt')}), lit on every car": s["lamps"]["tails"][0] == s["lamps"]["tails"][1] > 1
-                and s["lamps"]["tailAt"][0][2] < -6.9 and 0.85 < s["lamps"]["tailAt"][0][1] < 1.1
-                and abs(s["lamps"]["tailAt"][0][0] + 0.57) < 0.01,
-                # between the cars only the rear red lamps light up (maintainer, 2026-11-10)
-                "the brake lamps on every car": s["lamps"]["brakes"] == [[True, True], [True, True]],
+                "corners at ±0.95 m, supplementary pair and reverse centred behind":
+                all(abs(abs(x) - want) < 0.05 and z < -6.4 for (x, y, z), want in zip(s["lamps"]["centres"], [0.95, 0.95, 0, 0])),
+                "tail, stop, rear magnets, both magnets with reverse and day at both cars":
+                s["lamps"]["tails"] == s["lamps"]["far"] == [[0.75, 0.75, 0.2, 0.2]] * 2
+                and s["lamps"]["brakes"] == s["lamps"]["rearOnly"] == [[2, 2, 0.2, 0.2]] * 2
+                and s["lamps"]["all"] == [[2, 2, 2, 2]] * 2 and s["lamps"]["day"] == [[0.2] * 4] * 2,
                 "the high beams' glow on the leading car, at its headlights (7.0 m ahead, 1.2 m up)": s["lamps"]["beams"] == [True, False]
                 and s["lamps"]["beamAt"] and 6.9 < s["lamps"]["beamAt"][0][2] < 7.2 and 0.8 < s["lamps"]["beamAt"][0][1] < 1.3,
             }

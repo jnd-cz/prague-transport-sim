@@ -32,7 +32,7 @@ body.pcompact #dash .full, body:not(.pcompact) #dash .cmp, body:not(.pportrait) 
 .wallsurf::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 14px; background: linear-gradient(#202423, #4a504d); }
 .sideplate { position: absolute; border-radius: 6px; background: linear-gradient(#a4aaa7, #8c928f); box-shadow: inset 0 0 0 1px rgba(0,0,0,.25), 0 3px 6px rgba(0,0,0,.35); }
 .sideplate.dark { background: linear-gradient(#8e9491, #767c79); }
-.crank { position: absolute; cursor: help; }
+.crank { position: absolute; cursor: pointer; }
 .crank svg .fig2 { font: 700 11px var(--f-label); fill: #222; text-anchor: middle; }
 .ctl .pos { position: absolute; transform: translate(-50%, -50%); font: 600 .87em/1 var(--f-label); color: #1d1f1e; pointer-events: none; }
 

@@ -80,7 +80,7 @@ export class Tram {
     this.place = null;     // its place on the track graph (src/trackPlace.js, #32), set by the game: `s` is its view
     this._s = 0;
     this.s = 0;            // front position along route (m)
-    this.v = 0;            // m/s, negative when rolling back
+    this.v = 0;            // m/s, negative when reversing or rolling back
     this.a = 0;            // m/s2
     this.drive = 0;        // tractive force at the rail (N)
     this.brake = 0;        // wheel brake force (N)
@@ -111,7 +111,17 @@ export class Tram {
   // switch: the start, a reset); `_move` drives it on over the graph's switches
   get s() { return this.place ? this.place.s : this._s; }
   set s(v) { if (this.place) this.place.seek(v); else this._s = v; }
-  _move(ds) { if (this.place) this.place.advance(ds); else this._s += ds; }
+  _move(ds) {
+    if (this.place) this.place.advance(ds);
+    else this._s += ds;
+    if (this.s <= 0 && this.v < 0) { // the route has no track behind its origin
+      this.v = this.vw = 0;
+      this.slipping = false;
+    }
+  }
+
+  // Backing moves are limited to 10 km/h (D 1/2, D12-L2). A game limit, not a TR 37 governor.
+  _reverseLimit(v) { return Math.max(this.eq.direction === -1 ? -10 / 3.6 : -3, v); }
 
   get mass() { return T3.emptyMass * this.cars + this.passengers * T3.paxMass; }
   get inertia() { return this.mass + T3.rotMass * this.cars; } // what the forces accelerate
@@ -119,12 +129,12 @@ export class Tram {
   get capacity() { return T3.capacity * this.cars; }
   get crushCapacity() { return T3.crushCapacity * this.cars; }
   get panto() { return this.s - PANTO_FROM_FRONT; }
-  get kmh() { return this.v * 3.6; }
+  get kmh() { return Math.abs(this.v) * 3.6; }
   get notch() { return this.eq.notch; }
   // net applied force for gauges and sounds; drawing: traction current through the pantograph
-  get force() { return this.drive - this.brake; }
+  get force() { return Math.abs(this.drive) - this.brake; }
   set force(f) { this.drive = Math.max(0, f); this.brake = Math.max(0, -f); this.eq.drive = this.drive; }
-  get drawing() { return this.eq.drawing && this.drive > 500; }
+  get drawing() { return this.eq.drawing && Math.abs(this.drive) > 500; }
 
   // the peak adhesion coefficient over the axles: each axle's rail (muAt: leaf patches, ice), sand under
   // the first axle while sanding and under the following ones where sand was laid, then the speed's fall
@@ -209,11 +219,11 @@ export class Tram {
     this.v += acc * dt;
     // braking/friction cannot reverse the direction of travel by itself
     if (v0 !== 0 && Math.sign(this.v) !== Math.sign(v0) && Math.abs(fPush) <= fB + fResist) this.v = 0;
-    this.v = Math.max(-3, this.v);
+    this.v = this._reverseLimit(this.v);
     // gripping: the force the rail passes to the body (its share of the acceleration, against gravity and
     // resistance); more than the peak and the wheels break away (spinning under drive, sliding braked)
     const fRail = m * acc - fGrav + (this.v !== 0 ? Math.sign(this.v) * (fResist + fTrack) : 0);
-    if (Math.abs(fRail) > this.mu * N && (fD > 0 || speed > 0.3)) {
+    if (Math.abs(fRail) > this.mu * N && (fD !== 0 || speed > 0.3)) {
       this.v = v0; this.vw = v0; this.slipping = true;
       this._slipStep(dt, { fD, fB, fTrack, fResist, fGrav, N });
       this.a = (this.v - v0) / dt;
@@ -249,7 +259,7 @@ export class Tram {
       vw = vw !== 0 && Math.sign(vw1) !== Math.sign(vw) ? 0 : vw1; // (the brakes lock the wheels, not reverse them)
       v = v !== 0 && Math.sign(v1) !== Math.sign(v) && Math.abs(fD + fGrav) <= fB + fResist ? 0 : v1;
     }
-    this.v = Math.max(-3, v); this.vw = vw;
+    this.v = this._reverseLimit(v); this.vw = vw;
     this._move(Math.max(-this.s, this.v * dt));
     // gripping again: the creep back under the peak, and the force the wheels now need within it
     const dv = vw - v, xi = Math.abs(dv) / Math.max(Math.abs(v), 1.5);

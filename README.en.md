@@ -34,7 +34,7 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
   straight or right, every switch of that corner together; in a depot it sets the switch ahead alone, one at a time.
   The switch iron and the contacts in the wire work one switch too; with Automatic switches (the default) the radio
   sets the way to an end stop by itself and the contacts set none. Name an end stop as well and the menu shows the
-  way there (km and facing switches), or why there is none (a T3 has a cab at one end only, so it never reverses); in
+  way there (km and facing switches), or why there is none (the planner looks for a forward route); in
   the ride the way is drawn on the map in blue and, before each facing switch, the screen says which side to take and
   whether the switch lies so. Leave the way and a new one is found from where you are. The autopilot does not drive
   the free ride yet. The free ride's choice is kept on this device.
@@ -90,6 +90,10 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
 | `N` or `0` | both pedals released (coast) |
 | `1`–`5` | a drive step; with `Shift` a brake step |
 | `R` | park and unpark the brake pedal (advanced controls) |
+| `End` / `Insert` / `Home` | control switch 0 / 1 / 2. A shift starts with control on. After switching off, select 2 to start and release to return to 1. |
+| `Page Up` / `Delete` / `Page Down` | reverser forward / neutral / reverse. Neutral coasts without electric braking. Stop before changing to the opposite direction. Back along the route already travelled at up to 10 km/h. |
+| `Backspace` | cab rescue brake. Reset with position 2. |
+| `J` | exterior lights day / night. Night adds position and tail lamps. |
 | `A` | sand (held) |
 | `D` | doors (Dveře II: all of them) |
 | `U` | the front door by the driver alone (Dveře I) |
@@ -217,7 +221,7 @@ tram, dark glass is the game.
   TRAIN (red while the shoe brakes are on, TRAIN the second car's), ACCELERATOR (orange while its resistors are in),
   MIRROR HEATING.
 - **Controls** can be pressed with the mouse or a finger and send the game's key (with the assist option the key is
-  written on them). Those the game doesn't simulate yet (the washing plant, wipers, lighting, emergency drive and
+  written on them). Those the game doesn't simulate yet (the washing plant, wipers, interior lighting, emergency drive and
   others) are drawn and do nothing. Hovering the mouse over a control says what it does.
 - **The game's aids** in the glass on the right: the pedal column with the accelerator; with the assist option the
   helper lamps (overspeed, doors open, current through the contact, ready to depart, wheel slip, track brake, sand,
@@ -288,7 +292,7 @@ the run's route is said; thrown back before the tram gets there, nothing happens
 and the card offers the ways back: to the next stop, the shortest way on (the stops left out count as missed), back to
 the stop served before the switch, the run again, or its end; the way picked shows on the top bar, the minimap and the
 switch chips, and where the tram gets onto the route the run goes on. On a run the doors open while moving (100),
-rolling back (30), wheel flats from locked wheels (40) and the dead-man pedal, where the menu turns it on (50), cost
+rolling against the selected direction (30), wheel flats from locked wheels (40) and the dead-man pedal, where the menu turns it on (50), cost
 points too. Where the run's tram stands before a departure from a terminus (or another stop) more than a minute
 and a half off, a button under the top bar and the **T** key offer to skip the wait: time runs 20× faster, the autopilot
 drives (it pulls up as the trams ahead leave and stands at the stop with the doors open), and a minute before the
