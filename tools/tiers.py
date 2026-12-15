@@ -44,12 +44,13 @@ KINDS = [
                    "tools/test_gtfs_runs_js.py", "tools/vehicle_runs.py", "tools/test_vehicle_runs.py",
                    "tools/tram_feed.py", "tools/test_tram_feed.py", "src/runPicker.js", "src/runMenu.js", "tools/test_run_picker.py",
                    "tools/stop_depots.py", "tools/test_stop_depots.py", "src/cityRun.js", "tools/test_run_ride.py",
-                   "src/cityJunctions.js", "tools/test_city_signals.py", "tools/bench/shared_section.js", "tools/bench/shared_section.py"),  # (the city's signals, read on a run, #1195)
+                   "src/cityJunctions.js", "tools/test_city_signals.py", "tools/bench/shared_section.js", "tools/bench/shared_section.py",
+                   "src/cityTrackSigns.js", "tools/test_city_track_signs.py"),  # (the city's signals, read on a run, #1195; its track signs, #1314)
      # (the page module against the tool, #985)
      "tools/test_gtfs_runs_js.py (the page's runs and cut = the tools' on the pinned feed, the five lines' cards, the "
      "browser's store, the picker's order), tools/test_vehicle_runs.py, tools/test_tram_feed.py, tools/test_stop_depots.py and "
      "tools/test_run_picker.py (the picker in the game) and tools/test_run_ride.py (every vehicle chained over the graph, a run "
-     "driven on the city's page); the city's signals: tools/test_city_signals.py and tools/test_city_trams.py", "headless"),
+     "driven on the city's page); the city's signals: tools/test_city_signals.py and tools/test_city_trams.py; its track signs: tools/test_city_track_signs.py", "headless"),
     ("ground rule", ground_rules.TOOLS,  # (what a place's build runs, #865)
      "the tool's test; tools/ground_place.py --locality (the fixed set with one ring and two) and --rule on the "
      "changed rules' places (tools/ground_rules.py), before → after (a new case becomes a place in data/truth.json "
@@ -92,7 +93,9 @@ KINDS = [
                     "src/carTypes.js", "src/passengers", "src/passengers/*", "src/passengerView.js",
                     "src/trackGraph.js", "src/graphRoute.js", "src/trackPlace.js", "src/routeFile.js", "src/edgeLists.js", "src/placementAlong.js",
                     "src/edgeLimits.js", "tools/edge_limits.py", "tools/test_edge_limits.py", "tools/edge_limits_ref.js",  # (the limits a route reads, #1056)
-                    "src/cityLists.js", "src/junction.js", "src/lineJunctions.js"),
+                    "src/cityLists.js", "src/junction.js", "src/lineJunctions.js",
+                    "src/footways.js", "tools/test_footways.py",  # (the walkers' footways from the tiles, #1192)
+                    "src/networkFeed.js", "tools/test_repeat.py"),  # (the tiles' network layers at fixed steps; a seed repeats, #1304)
      f"--checks {SEEDED} on every line, seeds 1-5, --compare; the tram or the autopilot: also test_traction, "
      "test_electric, test_drives", "the geometry checks"),
     # (a file of tools/bench/ goes by the checks that load it, bench_checks(): one a seeded check loads is "simulation",

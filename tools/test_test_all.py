@@ -51,9 +51,60 @@ class Plan(unittest.TestCase):
         self.assertCountEqual(batches["functional"] + batches["timings"], rows)
         self.assertEqual({r[0] for r in batches["timings"]}, test_all.TIMINGS)
         with mock.patch.dict(os.environ, {"TRAM_HEAVY_HELD": ""}):
-            self.assertIsNone(test_all.turn("timings", whole=False).share)
-            self.assertEqual(test_all.turn("functional", whole=True).share, test_all.SHARED["functional"])
+            self.assertIsNone(test_all.turn("timings", whole=False, batch=batches["timings"], pattern="perf").share)
+            self.assertIsNone(test_all.turn("functional", whole=True).share)
         self.assertEqual({r[0] for _, b in test_all.groups(rows, "smoke") for r in b}, set(test_all.SMOKE))
+
+
+class Turns(unittest.TestCase):
+    """#1336: a run with a page test in it takes an exclusive turn, whole or `-k`; refused inside a shared job."""
+    PAGE, PLAIN = ("test_panel.py", "browser", []), ("test_geo.py", "-I", [])
+
+    def setUp(self):
+        p = mock.patch.dict(os.environ, {"TRAM_HEAVY_HELD": ""})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_every_page_test_runs_alone(self):
+        for group in ("functional", "smoke", "timings"):
+            for whole in (True, False):
+                job = test_all.turn(group, whole, [self.PAGE, self.PLAIN], "panel")
+                self.assertNotIsInstance(job, contextlib.nullcontext, (group, whole))
+                self.assertIsNone(job.share, (group, whole))
+        # (a `-k` run's: its tests' time, within the group's, and named by its pattern)
+        job = test_all.turn("functional", False, [self.PAGE, self.PAGE], "panel")
+        self.assertEqual(job.expect_s, 2 * test_all.PAGE_TEST)
+        self.assertEqual(job.what, "test_all -k panel (2 page tests)")
+        self.assertEqual(test_all.turn("functional", False, [self.PAGE] * 50, "t").expect_s, test_all.EXPECT["functional"])
+
+    def test_the_tests_without_a_browser_keep_their_turn(self):
+        self.assertEqual(test_all.turn("python", True, [self.PLAIN]).share, test_all.SHARED["python"])
+        for group in ("python", "functional"):
+            self.assertIsInstance(test_all.turn(group, False, [self.PLAIN], "geo"), contextlib.nullcontext, group)
+
+    def test_the_full_run_keeps_its_day_kind(self):
+        # (#1019: the full functional run runs by day whatever its time; a `-k NAME --browser` run is of that kind too)
+        import baseline_store
+        self.assertTrue(baseline_store.day_kind(test_all.turn("functional", True).kind))
+        self.assertTrue(baseline_store.day_kind(baseline_store.kind_of(["test_all.py", "--browser", "-k", "panel"])))
+
+    def test_inside_a_shared_job_page_tests_are_refused(self):
+        sys.path.insert(0, test_all.TOOLS)
+        import heavy
+        for share, refused in (({"gb": 4, "cores": 2}, True), (None, False)):
+            with mock.patch.object(heavy, "held", return_value=True), mock.patch.dict(os.environ, {heavy.HELD: "4242"}), \
+                    mock.patch("baseline_store.queued_turns", return_value=[{"pid": 4242, "share": share}]):
+                if refused:
+                    with self.assertRaises(SystemExit) as e:
+                        test_all.turn("functional", False, [self.PAGE], "panel")
+                    self.assertIn("page tests need an exclusive turn (#1336): run test_all.py --browser -k panel by itself", str(e.exception))
+                    with self.assertRaises(SystemExit) as e:
+                        test_all.turn("timings", True, [self.PAGE])
+                    self.assertIn("timings need an exclusive turn", str(e.exception))
+                else:
+                    self.assertIsInstance(test_all.turn("functional", True, [self.PAGE]), contextlib.nullcontext)
+                # (the tests without a browser run in the parent's turn, shared or not)
+                self.assertIsInstance(test_all.turn("python", True, [self.PLAIN]), contextlib.nullcontext)
 
     def test_the_full_matrix_runs_both_processes_and_combines_their_results(self):
         functional = SimpleNamespace(stdout=["6 passed, 1 failed, 2 skipped in 9 s\n"], wait=lambda: 1)

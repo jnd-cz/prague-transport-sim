@@ -804,8 +804,11 @@ export class RideGame {
     const n = this.ride.nextSwitch(IRON_REACH + 20);
     if (!n) return;
     const walk = (n.dist - 0.6 + 1.5) / 1.6, total = Math.max(9, 2 * walk + 2);
+    // (driver: out of the cab while the action lasts, from the front door to the points, drawn by src/cityDrive.js as
+    // src/gameView.js draws the line game's; route positions of the ride, #1313)
+    const s = this.ride.s;
     this.action = {
-      label: t('msg.crowbar'), t: total, total,
+      label: t('msg.crowbar'), t: total, total, walk, door: s - 1.5, at: s + n.dist - 0.6, driver: true,
       done: () => {
         if (this.ride.throwNext(null, IRON_REACH + 20, true)) { this.audio.emit('switch.iron'); this._thrown(); }
         if (auto && this.frontOnly && this.doorState === 'open') this._closeDoors();
