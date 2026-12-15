@@ -262,8 +262,13 @@ DRIVE = """async () => {
     I.door = [A.game.doorState, A.game.frontOnly];
     A.step(0.05, 50);
     I.out = { action: !!A.game.action, held: T.forcedStop, total: A.game.action?.total };
-    A.step(0.05, Math.ceil((A.game.action?.total ?? 0) / 0.05) + 2);
+    // (the driver drawn out with the iron, #1313: beside the tram, between its front door and the points)
+    A.step(0.05, Math.ceil((A.game.action?.walk ?? 0) / 0.05) + 10);
+    const dr = window.world.getObjectByName('driver'), dp = dr && R.at(A.game.action.at);
+    I.driver = dr ? Math.round(Math.hypot(dr.position.x - dp[0], -dr.position.z - dp[1]) * 10) / 10 : null;
+    A.step(0.05, Math.ceil((A.game.action?.t ?? 0) / 0.05) + 2); // (what is left of the walk)
     I.done = { action: !!A.game.action, thrown: R.thrown - thrown, set: at.sw.set !== was, door: A.game.doorState };
+    I.driverGone = !window.world.getObjectByName('driver');
     A.step(0.05, 70);
     I.shut = A.game.doorState;
     I.heard = A.audio.trace.some((x) => x.e === 'switch.iron');
@@ -439,6 +444,7 @@ def main():
         if i:
             check(0 < i["dist"] < 40 and abs(i["v"]) < 0.05, f"the tram not standing by the next switch: {i}")
             check(i["door"] == ["opening", True] and i["out"]["action"] and i["out"]["held"] and i["out"]["total"] >= 9, f"the switch iron's walk: {i}")
+            check(i["driver"] is not None and i["driver"] < 1.5 and i["driverGone"], f"the driver out with the iron: {i}")
             check(i["done"] == {"action": False, "thrown": 1, "set": True, "door": "closing"} and i["shut"] == "closed" and i["heard"], f"the switch iron's throw: {i}")
         else:
             print("(no third switch within 4 km: the switch iron not tried at one)")
