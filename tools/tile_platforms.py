@@ -252,6 +252,7 @@ def write(out, graph, index, root=ROOT, things=None):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # (stop names in the report; -E keeps cp1252 in a file)
     import shapely
     import city_placement as cp
     import tile_objects
