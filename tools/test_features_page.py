@@ -51,8 +51,8 @@ PAGE = """async () => {
   const want = {};
   for (const k of feats.kinds()) if (PLACEHOLDER[k]) want[k] = feats.count(k);
   const none = feats.kinds().filter((k) => !PLACEHOLDER[k] && !MODELLED[k] && !(k in (drawn.counts || {})));
-  // (the shelters: one IPR shelter of its variant on each footprint the page takes, standing on it and facing its way;
-  // none on a rejected one; a rule's P.3 where the survey has none, the prototype box gone, #889)
+  // (the shelters: one IPR shelter of the build's variant on each footprint it gives one, standing on it and facing its
+  // way; none on a rejected one; the prototype box gone, #889. The rule's shelters are the tiles', #1058)
   const lods = [];
   window.scene.traverse((o) => { if (o.isLOD && o.name.startsWith('shelter ')) lods.push(o); });
   const recs = feats.of('shelter'), taken = recs.filter((r) => !shelterOf(r).reject);
@@ -65,7 +65,7 @@ PAGE = """async () => {
   // (IPR's furniture: every bench, bin, bollard and bicycle parking of a kind a model stands for, drawn by src/furniture.js)
   const fg = window.world.children.find((o) => o.name === 'furniture');
   const furniture = fg ? Object.fromEntries(Object.entries(fg.userData.log).map(([k, v]) => [k, [v.drawn + v.without, feats.count(k)]])) : null;
-  const shelterCheck = { footprints: recs.length, taken: taken.length, onFoot: onFoot.length, onRejected: onRejected.length, all: lods.length, boxes };
+  const shelterCheck = { footprints: recs.length, models: recs.filter((r) => r.variant).length, taken: taken.length, onFoot: onFoot.length, onRejected: onRejected.length, all: lods.length, boxes };
   // (the catenary's supports: the spans the page hangs from them are the layer's, side by side)
   const spans = window.game.route.catenary || [], sup = [...feats.of('catenary_pole'), ...feats.of('wall_rosette')];
   const at = new Map(spans.map((c) => [c.s, c]));
@@ -113,7 +113,9 @@ def pages(context, url, line, fails):
     if not fu or any(a != b or b == 0 for a, b in fu.values()):
         fails.append(f"the furniture's records against the layer's, per kind: {fu}")
     sc = off["shelterCheck"]
-    if not (sc["footprints"] and sc["onFoot"] == sc["taken"] and sc["onRejected"] == 0 and sc["all"] > sc["taken"] and sc["boxes"] == 0):
+    if sc["footprints"] and sc["models"] < sc["footprints"] / 2:
+        print(f"line {line}'s feature file names no shelter's model (built before #1058: tools/features.py, or the next batch): the shelters not checked")
+    elif not (sc["footprints"] and sc["onFoot"] == sc["taken"] and sc["onRejected"] == 0 and sc["all"] == sc["taken"] and sc["boxes"] == 0):
         fails.append(f"the shelters against the layer's footprints: {sc}")
     c = off["catenary"]
     if not (c["supports"] > 500 and c["anchors"] == c["supports"] and c["off"] == 0):
