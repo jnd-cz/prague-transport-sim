@@ -431,12 +431,20 @@ steps. A future low-floor vehicle needs a step-free door, a clear path and a spa
 passenger before the boarding controller can assign one (maintainer, 2026-12-15).
 
 The [Mint manifest](../assets/people/mint/manifest.json) records the inputs, hashes, joint counts and
-pose anchors. All four street rigs retain the source face and hand regions and base texture.
+pose anchors. All five street rigs retain the source face and hand regions and base texture.
 A forearm joint on each side shares the turn with the elbow above the cuff. The wrist bends
 independently, keeping the palm rigid as the fingers curl. The rigid seats
 and pole poses reuse the matching street rig's UVs, vertex order and texture at runtime. Colour masks
-use the standing mesh even on a bent limb. The two additional bodies use animated batches for every
-pose. A slot keeps the same clothes when boarding.
+use the standing mesh even on a bent limb. The three additional bodies use animated batches for every
+pose. A slot keeps the same clothes when boarding. The boy is fitted to 1.38 m with a shorter
+stride and his own seat and upright grip anchors. He cannot reach the overhead bars.
+
+The renderer takes the shorter turn at up to 6 radians per second across the platform and car
+frames. A change of motion interpolates local joint rotations from the displayed pose for about
+0.2 s. The last stride shortens before the steps, where each foot follows the core's own target.
+Sitting and rising use the core's timing and 17 sampled poses with a forward lean midway.
+The pelvis follows the knee bend to keep the feet above the floor.
+Steady loops read baked matrices and settled rigid poses need no animation row.
 
 At the usual 62° field of view, nearby Mint figures switch to detailed hands and faces within
 5 m and keep them to 6 m. Zoom scales those distances. Beyond that and in mirror-only views,
@@ -447,9 +455,9 @@ A batch that spans the transition takes two draws. The existing switch to animat
 at 40–46 m and the cap of 64 remain.
 
 To reproduce the assets, unpack the store's `handoff/Prague-Transit-Handoff.zip` outside the game.
-Put the four extra originals from Mint (`middle-aged-man.glb`, `realistic-bald-man.glb`,
-`baby-in-onesie.glb` and `person-in-wheelchair.glb`) alongside the three kit inputs.
-Check the seven hashes against the manifest. In a fresh copy of the kit with
+Put the five extra originals from Mint (`middle-aged-man.glb`, `realistic-bald-man.glb`,
+`baby-in-onesie.glb`, `person-in-wheelchair.glb` and `realistic-boy.glb`) alongside the three kit inputs.
+Check the eight hashes against the manifest. In a fresh copy of the kit with
 its own Python requirements and Node, apply [the asset recipe](mint-kit.patch) from the kit root.
 The recipe reuses the kit's baked stroller. No viewer or kit dependency ships with the game.
 
@@ -462,7 +470,7 @@ node ../tools/check.cjs models
 ```
 
 The simplifier checks every triangle inside the detailed face and hand masks against the input. The validator checks
-the eleven GLBs in `inputs/models/` and compares the four rigid poses with their skinned clips.
+the twelve GLBs in `inputs/models/` and compares the four rigid poses with their skinned clips.
 The validator checks for axial twist at the wrist across all clips and measures the hand
 vertices against the hybrid's vertical and overhead tubes at saloon scale. Copy only
 the models and their manifest to `assets/people/mint/` after review.

@@ -173,6 +173,40 @@ SYNTHETIC = """async () => {
   cam.position.x = 0;
   mint.sync(cam, null, { ...gameView, crowd });
   out.mint.atStop = [mint.stats.babies, mint.stats.strollers, mint.stats.chairs, mint.stats.mint];
+  // A turn across ±pi, a second change during a fade and a repeat draw while
+  // paused. Check the texture, not just the requested motion.
+  const cast = mint.mint, colour = new THREE.Color(), r = { n: 0, m: new THREE.Matrix4(), shirt: colour,
+    pax: { motion: 'Walk', phase: 0.3 } };
+  let actor;
+  function frame(t, yaw, motion) {
+    cast.begin();
+    r.m.makeRotationY(yaw);
+    r.pax.motion = motion;
+    actor = cast.add(r, t, colour, colour, true, actor);
+    actor.batch.getMatrixAt(actor.index, at);
+    return cast.rigs[actor.id].map.image.data.slice(0, 19 * 16);
+  }
+  const walking = frame(0, 3, 'Walk'), changing = frame(0.02, -3, 'Idle');
+  const heading = Math.atan2(at.elements[8], at.elements[10]);
+  const paused = frame(0.02, -3, 'Idle'), interrupted = frame(0.02, -3, 'Run');
+  const gap = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+  const running = frame(0.24, -3, 'Run');
+  out.mint.blend = Math.abs(heading - 3.12) < 1e-5 && gap(walking, changing) > 0 &&
+    gap(changing, paused) === 0 && gap(changing, interrupted) < 1e-5 && gap(interrupted, running) > 0.1;
+  // Halfway down the thigh has rotated but the knee is still bent. A linear
+  // pelvis drop used to put the ankle 8 cm below its standing height.
+  const sk = cast.bodies[actor.id].skeleton, ankle = sk.bones.findIndex((b) => b.name === 'RAnkle');
+  const rest = new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[ankle].clone().invert());
+  r.pax.fit = { scale: { x: 0.88 }, backwardOffsetMetres: 0.045, localSeatHeight: 0.42 };
+  r.pax.blend = { from: 'Idle', to: 'Sit', weight: 0.5 };
+  const half = new THREE.Matrix4().fromArray(frame(0.7, 0, 'Sit'), 16 * ankle);
+  out.mint.seatDip = rest.y - rest.clone().applyMatrix4(half).applyMatrix4(at).y;
+  r.pax.blend = null;
+  r.n = 1;
+  frame(1, 0, 'Walk');
+  const { fitDistant } = await import('/src/mintPeople.js');
+  fitDistant(at, r);
+  out.mint.child = actor.batch.name === 'mint-boy-street' && Math.abs(at.elements[5] * 1.8 - 1.38) < 1e-5;
   gl.dispose();
   return out;
 }"""
@@ -223,7 +257,8 @@ GAME = """async () => {
       const rig = people.mint.rigs[people.mint.bodies.findIndex((b) => b.material === f.batch.material)];
       const { data, width, height } = rig.map.image;
       const row = Math.floor(f.batch.geometry.attributes.poseRow.getX(f.index) * height);
-      if (data[row * width * 4 + 13] < -0.3) mintSeats++;
+      const drop = f.batch.name === 'mint-boy-street' ? 0.2 : 0.3;
+      if (data[row * width * 4 + 13] < -drop) mintSeats++;
     }
   }
   for (const c of pax.cars) c.traverse((o) => {
@@ -396,7 +431,7 @@ SCENE = """async () => {
         Math.hypot(Math.max(0, b.lo - hand.x, hand.x - b.hi), b.y - hand.y, b.z - hand.z))));
       continue;
     }
-    const hand = new T.Vector3(-0.257, 1.4, 0.409).applyMatrix4(m);
+    const hand = new T.Vector3(...people.mint.rigs[f.id].pole).applyMatrix4(m);
     out.grip.push(Math.min(...node.userData.grabPoles.map((p) => Math.hypot(p.x - hand.x, p.z - hand.z))));
   }
   return out;
@@ -446,12 +481,15 @@ def main():
             page.goto(base + "/__people.html")
             r["synthetic"] = s = page.evaluate(SYNTHETIC)
             want = {
-                "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"]) == (64, 63) and s["mint"]["calls"] <= 11,
+                "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"]) == (64, 63) and s["mint"]["calls"] <= 13,
+                "Mint short turn and interrupted blend": s["mint"]["blend"],
+                "Mint ankle height halfway down": abs(s["mint"]["seatDip"]) < 0.01,
+                "Mint boy keeps his height": s["mint"]["child"],
                 "Mint mixed detail": 0 < s["mint"]["detailed"] < s["mint"]["simplified"] and 0 < s["mint"]["tris"] < 210000,
                 "Mint hand and face detail, hysteresis, zoom": s["mint"]["detailSteps"] == [5800, 2200, 2200, 5800, 2200, 5800],
                 "Mint stable pose and clothes": s["mint"]["same"],
                 "Mint mirror only": s["mint"]["mirrorOnly"][0] == 0 < s["mint"]["mirrorOnly"][1],
-                "Mint outfits": s["mint"]["bodies"] == 4 and s["mint"]["looks"] >= 40 and s["mint"]["stable"],
+                "Mint outfits": s["mint"]["bodies"] == 5 and s["mint"]["looks"] >= 40 and s["mint"]["stable"],
                 "Mint stroller": s["mint"]["push"] == "Push" and s["mint"]["strollers"] == 1 and s["mint"]["offset"] < 1e-5,
                 "Mint baby follows seat": s["mint"]["babies"] == 1 and s["mint"]["babyFits"],
                 "Mint wheelchair rolls and pauses": s["mint"]["rolling"] and s["mint"]["wheelLOD"] == [6507, 1811],

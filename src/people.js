@@ -10,7 +10,7 @@
 // or in the right mirror's near the tram (people boarding, running for the doors: a driver's mirrors are
 // above all for seeing that boarding is done, maintainer, 2026-11-24).
 import * as THREE from 'three';
-import { MINT_FILES, MintPeople } from './mintPeople.js';
+import { MINT_FILES, MintPeople, fitDistant } from './mintPeople.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bindPose, middleBody, withStyle, styleOf, STYLES, SKIN_COLOR, HAT_COLOR } from './figures.js';
 
@@ -163,6 +163,7 @@ export class People {
     this.group.name = 'people';
     scene.add(this.group);
     this.mint = assets.mint && new MintPeople(this.group, assets.mint, NEAR_MAX);
+    this._farPose = new THREE.Matrix4();
     this.far = farBatch(assets.far);
     this.group.add(this.far);
     // the levels' geometries, which the figures share: the full one from person-near.glb, the middle one
@@ -326,7 +327,7 @@ export class People {
       if (this.mint && (close || r.chair)) {
         if (f && !f.mint) this._release(f);
         const detail = !r.mirror && r.raw < zoom * (f?.detail ? DETAIL_OUT : DETAIL_IN);
-        this.near.set(r.key, this.mint.add(r, t, TROUSERS[r.n % TROUSERS.length], hairOf(r.n), detail));
+        this.near.set(r.key, this.mint.add(r, t, TROUSERS[r.n % TROUSERS.length], hairOf(r.n), detail, f?.mint ? f : null));
       } else {
         if (!f || f.mint) { f = this._figure(); this.near.set(r.key, f); }
         this._pose(f, r, t, close ? 'full' : 'middle');
@@ -369,6 +370,8 @@ export class People {
 
   // one distant figure of a batch: its matrix, its shirt, trousers and hair
   _farAt(b, i, m, r) {
+    if (this.mint && r.local === m) m = this._farPose.copy(m);
+    if (this.mint) fitDistant(m, r);
     b.setMatrixAt(i, m);
     b.setColorAt(i, r.shirt);
     const tr = TROUSERS[r.n % TROUSERS.length], h = hairFor(r.n, styleOf(r.n), true);
@@ -410,6 +413,7 @@ export class People {
     if (f.root.parent !== parent) parent.add(f.root);
     if (r.parent) f.root.matrix.copy(r.local);
     else f.root.matrix.multiplyMatrices(r.m, TURN);
+    if (this.mint) fitDistant(f.root.matrix, r);
     f.root.matrixWorldNeedsUpdate = true;
     if (f.ik) { for (const [b, p, q] of f.rest) { b.position.copy(p); b.quaternion.copy(q); } f.ik = false; }
     if (r.pax) this._posePassenger(f, r.pax);

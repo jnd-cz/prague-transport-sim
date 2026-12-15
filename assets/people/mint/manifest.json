@@ -45,6 +45,12 @@
       "source": "https://mint.gg/free-3d-models/person-in-wheelchair",
       "sha256": "c20436b1e814c65e5c880c5dc79aa0e5452de09874a324d7f4bcd4dbe542ab45",
       "bytes": 1728808
+    },
+    {
+      "file": "realistic-boy.glb",
+      "source": "https://mint.gg/free-3d-models/realistic-boy",
+      "sha256": "13cfadfcd88c36b3fee8b9b7a631f76b14c269a19c28f21b782c4a3ea7187b39",
+      "bytes": 1468884
     }
   ],
   "assets": [
@@ -103,6 +109,38 @@
           -0.235,
           1.902,
           0.181
+        ]
+      },
+      "simpleTriangles": 2200
+    },
+    {
+      "file": "boy-street.glb",
+      "sources": [
+        "realistic-boy.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0
+      },
+      "sha256": "fa66a866881157d0001024e6f8a2d1f29159a639232b8efaa12b785c1a72660c",
+      "bytes": 667476,
+      "triangles": 5800,
+      "vertices": 6011,
+      "anchors": {
+        "seatTop": [
+          0,
+          0.335,
+          0.035
+        ],
+        "pole": [
+          -0.185,
+          1.022,
+          0.323
         ]
       },
       "simpleTriangles": 2200
