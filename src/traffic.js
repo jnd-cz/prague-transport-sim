@@ -33,9 +33,10 @@ const FADE = 1.2;
 const CITY_REACH = 600;
 // How many (the maintainer, PR #1187; docs/decisions/2026-12-10-city-traffic.md §1): the menu's "Traffic" in three
 // levels, cars a lane-km within REACH of the focus and walkers a km of footway there, each up to its cap. The level
-// changes how many are put in, never a rule; the seeded checks run at High (src/main.js startRun).
+// changes how many are put in, never a rule; the seeded checks run at Low, its walkers as many as the line game's 90
+// (maintainer, 2026-12-15, #1304; src/main.js startRun).
 export const TRAFFIC_LEVELS = {
-  low: { cars: 2, carCap: 30, walkers: 10, walkerCap: 250 },
+  low: { cars: 2, carCap: 30, walkers: 4, walkerCap: 90 },
   medium: { cars: 5, carCap: 100, walkers: 20, walkerCap: 500 },
   high: { cars: 10, carCap: 200, walkers: 30, walkerCap: 800 },
 };
