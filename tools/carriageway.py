@@ -31,6 +31,11 @@ division and its numbers), on our data and along the street, not at one cut:
    ten sampled stations). On a car park's aisle (the edge's line runs through a parking area of the survey, or OSM
    tags the way service=parking_aisle) a lane is AISLE_LANE m at most and what is left beside the lanes is its
    stalls (`lot_parking`). A strip leaves MIN_LANE m to drive on.
+   **A bus bay** (`with_bays`, #1298): at the kerb where a stop of the timetable's buses has its post
+   (raw/PID_GTFS.zip, `bus_stops`; the stations BAY_BACK m before the post and BAY_ON past it, the way its buses
+   run) and no other source gives a strip, a strip BAY m wide whose source is `bus stop`, where the carriageway
+   leaves BAY_ROOM m beside its lanes at their widest: a stop in the lane has none. Neither the survey nor TSK draws
+   a bay (Ohrada's is plain road in both) and OSM tags `bus_bay` on 21 ways of the city.
 4. **The tram space**: each of the track graph's axes in the share, not on a separate bed, ± TRAM_HALF m (data/truth.json
    `carriageway.tramHalf`, the maintainer's word); spaces under MIN_LANE m apart are one. A two-way edge's directions
    part at its middle.
@@ -122,6 +127,12 @@ RIDE_ROUND = 3      # stations either way whose lanes say whether a station's ar
 SHOULDER = 1.0      # m: what is left beside the lanes is a shoulder from this (rules.md 7)
 CYCLE = 1.5         # m: a painted cycle lane (rules.md 3)
 PARK_MIN = 1.0      # m: a parking strip narrower than this in the carriageway is cars on the kerb: no strip
+BAY = 3.0           # m: a bus bay's strip at its kerb (a bus is 2.55 m wide; Ohrada's bay is 3.4 m on the photo)
+BAY_ROOM = 2.5      # m left beside the lanes at their widest: from this a bus stop's kerb has a bay
+BAY_LANE = 3.25     # m: the lane kept beside a bay
+BAY_BACK, BAY_ON = 30.0, 10.0   # m of bay before the stop's post (where the bus's front stands) and past it
+BAY_NEAR = 20.0     # m from a road edge's line: a stop's post further off is not that road's
+BAY_KERB = (-3.0, 6.0)   # m from the kerb outwards within which a stop's post is at that kerb
 PARK_TAG = {"parallel": 2.0, "diagonal": 4.0, "perpendicular": 5.0}   # m by OSM's orientation; untagged: parallel
 PARK_REACH = 0.75   # m: a parking polygon ending this near the kerb reaches it
 LAW_LANE = 3.0      # m a direction a parked car leaves free (§ 25 para. 3)
@@ -160,7 +171,8 @@ ARROWS_READ = False  # the reading's arrows are not used: tools/lane_marks.py's 
                      # sample of 12 stations on the photo, 2026-12-12: 2 of 10 were a symbol of paint, the rest pale
                      # cars, a lorry, hatching's bars, a lamp's light; 2 of a station's 3 arrows not found)
 KINDS = ("drive", "bus", "cycle", "parking", "shoulder", "tram", "median")
-SOURCES = ("survey", "tsk", "osm area", "osm tag", "estimate")
+SOURCES = ("survey", "tsk", "osm area", "osm tag", "estimate", "bus stop")
+BAY_SRC = SOURCES.index("bus stop")
 TRAM = ("none", "bed", "reserved", "shared")
 # a parking strip's orientation (its letter in the file); a strip's `extra` in the division is source + 10 * orientation
 ORIENT = ("unknown", "parallel", "angled", "perpendicular")
@@ -1112,11 +1124,12 @@ def survey_above():
 
 
 def sources_missing(root=None):
-    """The snapshot's files the city's file is built from that are not in raw/: TSK's layers and the paint's reading.
+    """The snapshot's files the city's file is built from that are not in raw/: TSK's layers, the paint's reading
+    and the timetable (the bus stops' posts).
     A build without them goes by the rules alone where they would speak, which a --box try may do and the city's
     file may not: it would be another division, under the same name (#1223, question 2: they come with its batch)."""
     root = root or ROOT
-    want = [f"raw/ipr-layers/{n}.json.gz" for n in (*TSK_PARKING, TSK_CLASS)] + ["raw/lane-marks/marks.json.gz"]
+    want = [f"raw/ipr-layers/{n}.json.gz" for n in (*TSK_PARKING, TSK_CLASS)] + ["raw/lane-marks/marks.json.gz", "raw/PID_GTFS.zip"]
     return [p for p in want if not os.path.exists(os.path.join(root, p))]
 
 
@@ -1363,8 +1376,11 @@ def read_inputs(log):
     if doc is not None:
         log(f"painted lines: {sum(len(v) for v in doc['ways'].values())} stations of {len(doc['ways'])} ways "
             f"({doc['flight']}, read on roads {doc['roads']})")
+    t0 = time.perf_counter()
+    posts = bus_stops(F)
+    log(f"bus stops: {len(posts) if posts is not None else 'no timetable'} posts in {time.perf_counter() - t0:.1f} s")
     return {"R": R, "G": G, "survey": (polys, cls), "tags": tags, "osm_areas": osm_areas, "tsk": tsk, "mk": mk,
-            "turns": turn_counts(),
+            "turns": turn_counts(), "bus_stops": posts,
             "surface": Surface(), "paint": Paint(doc) if doc is not None else None, "above": survey_above()}
 
 
@@ -1396,6 +1412,7 @@ def build(inp, box=None, log=print):
     n = len(st["e"])
     T["stations"] = time.perf_counter() - t0
     log(f"{len(where)} edges, {n} stations")
+    stops_at = stops_on_edges(inp.get("bus_stops"), P, E["oneway"])
     t0 = time.perf_counter()
     offs = np.arange(-ACROSS, ACROSS + 1e-9, STEP)
     M = np.zeros((n, len(offs)), dtype=np.uint8)
@@ -1519,6 +1536,14 @@ def build(inp, box=None, log=print):
                 (E["length"][e] / 1000 - along < JUNCTION_CLEAR and E["b"][e] in node_j)
             park, rows = parking(k, s, l, r, park_iv.get(k, ()), None if at_end else tag.get("park"), ow, base, trk,
                                  M[k], offs, bool(zone[k]), heur)
+            # (a bus stop's post at a kerb of this station: its bay, where the carriageway has the room)
+            at = {side for m, side, off, m0, m1 in stops_at.get(e, ())
+                  if m0 <= along <= m1 and s["kerb"][side] and BAY_KERB[0] <= abs(off) - abs(r if side else l) <= BAY_KERB[1]}
+            if at:
+                heur["stations at a bus stop's kerb"] += len(at)
+                was = park
+                park = with_bays(park, at, l, r, trk, ow, lanes, widest)
+                heur["of them with a bay"] += sum(a != b for a, b in zip(was, park))
             args[q] = dict(lo=l, hi=r, tracks=trk, oneway=ow, lanes=lanes,
                            widest=min(widest, AISLE_LANE) if s["lot"] or tag.get("aisle") else widest, park=park, cyc=cyc,
                            kerb=tuple(s["kerb"]), bed=s["bed"], inner=rows)
@@ -1764,6 +1789,76 @@ def parking(k, s, l, r, polys, tagged, oneway, cls, tracks, row, offs, zone, heu
         if not any(a - RAIL < t < b + RAIL for t in tracks):
             rows.append((a, b, c + 10 * o))
     return tuple(out), rows
+
+
+def bus_stops(F, path=None):
+    """The posts of the timetable's stops that buses or trolleybuses call at, as an array of (x, y) in the city's
+    frame (raw/PID_GTFS.zip: the routes of type 3 and 11, their trips' stops); None without the timetable."""
+    import csv
+    import io
+    import zipfile
+    path = path or os.path.join(ROOT, "raw", "PID_GTFS.zip")
+    if not os.path.exists(path):
+        return None
+    with zipfile.ZipFile(path) as z:
+        rd = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), encoding="utf-8-sig"))   # noqa: E731
+        routes = {r["route_id"] for r in rd("routes.txt") if r["route_type"] in ("3", "11")}
+        trips = {r["trip_id"] for r in rd("trips.txt") if r["route_id"] in routes}
+        called = {r["stop_id"] for r in rd("stop_times.txt") if r["trip_id"] in trips}
+        ll = [(float(r["stop_lat"]), float(r["stop_lon"])) for r in rd("stops.txt") if r["stop_id"] in called]
+    if not ll:
+        return np.zeros((0, 2))
+    x, y = F.xy([a for a, _ in ll], [b for _, b in ll])
+    return np.stack([np.asarray(x, float), np.asarray(y, float)], axis=1)
+
+
+def stops_on_edges(posts, P, oneway):
+    """Each post on its road edge: {edge: [(m along it, side 0 left or 1 right of a to b, m across from its line,
+    from m, to m along it)]}: the nearest edge's line within BAY_NEAR; the bay's reach along the edge is BAY_BACK
+    before the post and BAY_ON past it the way the buses at that kerb run (a to b at the right kerb, back at the
+    left; a one-way street's way at both)."""
+    out = defaultdict(list)
+    if posts is None or not len(posts) or not P:
+        return out
+    ids = list(P)
+    lines = np.array([shapely.LineString(P[e]) for e in ids], dtype=object)
+    tree = shapely.STRtree(lines)
+    pts = shapely.points(posts)
+    pi, li = tree.query(pts, predicate="dwithin", distance=BAY_NEAR)
+    best = {}
+    for p, i, d in zip(pi.tolist(), li.tolist(), shapely.distance(pts[pi], lines[li]).tolist()):
+        if p not in best or d < best[p][1]:
+            best[p] = (i, d)
+    for p, (i, _) in best.items():
+        e, line = ids[i], lines[i]
+        m = float(shapely.line_locate_point(line, pts[p]))
+        a, b = (shapely.get_coordinates(shapely.line_interpolate_point(line, v))[0] for v in (max(m - 1.0, 0.0), min(m + 1.0, line.length)))
+        u = (b - a) / (np.hypot(*(b - a)) or 1.0)
+        off = float((posts[p][0] - a[0]) * u[1] - (posts[p][1] - a[1]) * u[0])   # (to the right of a to b)
+        side = 1 if off > 0 else 0
+        way = oneway[e] or (1 if side else -1)
+        out[e].append((m, side, off, m - (BAY_BACK if way > 0 else BAY_ON), m + (BAY_ON if way > 0 else BAY_BACK)))
+    return out
+
+
+def with_bays(park, sides, l, r, tracks, oneway, lanes, widest):
+    """A station's kerb strips with a bus bay at the kerbs of `sides` (0 left, 1 right: a bus stop's post stands
+    there): where the carriageway leaves BAY_ROOM m beside its lanes at their widest, the strips other sources give
+    and the tram's space, a strip BAY m wide at each such kerb no other source has a strip at, as long as the lanes
+    keep BAY_LANE m each and the bay is BAY_ROOM wide. A bay is a kerb strip nobody drives on, its source `bus stop`
+    (a stop in the lane has no room: none)."""
+    n = max(1, lanes[0] or lanes[1]) if oneway else max(1, lanes[0]) + max(1, lanes[1])
+    tram = sum(b - a for a, b, _ in tram_spaces(tracks, l, r))
+    out = list(park)
+    if (r - l) - sum(w for w, _ in out) - tram - n * widest < BAY_ROOM:
+        return tuple(out)
+    for side in sorted(sides):
+        if out[side][0]:
+            continue
+        w = min(BAY, (r - l) - sum(w for w, _ in out) - tram - n * BAY_LANE)
+        if w >= BAY_ROOM:
+            out[side] = (w, BAY_SRC + 10)   # (parallel to the kerb)
+    return tuple(out)
 
 
 def bus_lane(s, bus, count, strips, taxi=()):

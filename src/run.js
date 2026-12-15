@@ -14,7 +14,7 @@ import { rng } from './random.js';
 
 // world: what the page loaded for its line { scene, data, route, ground, audio, saloon (the T3's, for the passengers) }; o: the run's options:
 //   seed (the run's seeded stream, src/random.js), cars, controls ('arcade' / 'advanced'), autopilot (it drives),
-//   trip, startStop, weather, obstacles, assist, deadman, autoSwitch, toutAt (the outdoor temperature by the clock),
+//   trip, startStop, weather, obstacles, traffic (low, medium, high), assist, deadman, autoSwitch, toutAt (the outdoor temperature by the clock),
 //   vehicle, dealer (the fleet's, its own stream from the seed), facts (the maintainer's facts the game reads: substations,
 //   speedFacts, signFacts), extra (Game options over these: the performance test's lead)
 export function createRun({ scene, data, route, ground, audio, saloon }, o) {
@@ -32,6 +32,7 @@ export function createRun({ scene, data, route, ground, audio, saloon }, o) {
     autoSwitch: o.autoSwitch,
     autoIrc: o.autoSwitch,
     obstacles: o.obstacles,
+    traffic: o.traffic, // (the menu's "Traffic": how many cars and walkers, src/traffic.js TRAFFIC_LEVELS)
     toutAt: o.toutAt,
     vehicle: o.vehicle,
     dealer: o.dealer,

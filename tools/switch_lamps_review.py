@@ -12,7 +12,15 @@ right), the lamp may show left and right with no straight one; the rule shows on
 "branching to streets which go both left and right can be displayed as such, no straight lamp sign there"; the fans
 of switches before a depot's hall often have no lamp, worked by hand).
 
-**A card** a facing switch of two ways parting to both sides (data/city.placement.json `switches`, the graph's ways),
+**The rule ahead** (the maintainer, 2026-12-14, the answers in: "the signals were right all along, that points to
+changing the switch aspect rule to read the same way ahead like the signals already do"): tools/city_placement.py
+hang_lamps shows left and right where the two ways turn over 0.45 rad to opposite sides 30 m on (ways_ahead,
+sides_ahead), as a signal's GO aspect reads the route. On graph dc3f5662 it gives all 32 switch records answered left
+and right so, and none of the 7 answered straight as marked.
+
+**A card** a facing switch of two ways parting to both sides (data/city.placement.json `switches`, the graph's ways)
+that the rule ahead does not show left and right (it cannot tell), or whose answer the rule does not give (no lamp,
+the other way straight, straight where the rule shows left and right): 19 of the 48 first cards, all answered;
 keyed by its fork's place (lat, lon to 1e-5) and the heading of the way in: its ways drawn 30 m on in the colour of
 the name the rule gives them, the way in grey. **The answers:** left and right (no straight); the way the rule names
 straight is (as marked); the other way is; no lamp (worked by hand); unsure. Each goes into `switchLamps` `places`,
@@ -98,13 +106,20 @@ def heading(h):
 
 
 def cards(switches, net, g, frame, facts=()):
-    """The cards: each facing switch whose two ways part to both sides."""
+    """The cards: each facing switch whose two ways part to both sides where the rule ahead cannot tell, or whose
+    answer it does not give (the module's docstring)."""
+    import city_placement as cp
+    passes = cp.passes_of(g)
     out = []
     for rec in switches:
         got = ways(net, g, rec)
         if not got or not parts(got[2]):
             continue
         (x, y), h, w = got
+        ahead = cp.sides_ahead(cp.ways_ahead(net, passes, rec["trunk"]))
+        f = fact_for(facts, frame, (x, y), h)
+        if ahead and (not f or f["shows"] == "sides"):
+            continue
         la, lo = frame.ll(x, y)
         st = next(v for v in w if v[0] == "straight")
         turn = next(v for v in w if v[0] != "straight")
@@ -123,7 +138,6 @@ def cards(switches, net, g, frame, facts=()):
                          f"{LEG_LOOK:.0f} m on. Where a branch goes both left and right, the lamp may show left and right "
                          f"with no straight. A fan before a depot's hall may have no lamp at all."),
                 "heading": heading(h), "at": [round(float(la), 6), round(float(lo), 6)]}
-        f = fact_for(facts, frame, (x, y), h)
         if f:
             card["recorded"] = {"v": next(k for k, v in SHOWS.items() if v == f["shows"]), "t": 0}
         out.append(card)
