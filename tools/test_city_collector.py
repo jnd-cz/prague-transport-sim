@@ -76,7 +76,7 @@ def main():
                 if abs(page.evaluate("([e, m]) => window.tileObjects.wireAt(e, m)", [low["edge"], low["m"]]) - low["w"]) > 0.01:
                     fails.append("wireAt does not give the tiles' height at the lowest point")
                 # a free ride begun there (`at`: the nearest edge's point), its front 4.5 m past it: the pantograph over it
-                page.evaluate("(u) => cityPage.begin(u)", f"?line=city&at={low['x']:.1f},{low['y']:.1f}&trams=0")
+                page.evaluate("(u) => cityPage.begin(u).then(() => null)", f"?line=city&at={low['x']:.1f},{low['y']:.1f}&trams=0")
                 page.wait_for_function(READY, timeout=300000)
                 page.wait_for_timeout(500)
                 got = page.evaluate(POSED)
