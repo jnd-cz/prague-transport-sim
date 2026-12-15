@@ -76,6 +76,7 @@ import { fleetDealer, ourSet } from './vehicleMenu.js';
 import { CityTrams } from './cityTrams.js';
 import { CityJunctions } from './cityJunctions.js';
 import { CityLamps } from './cityLamps.js';
+import { CityTrackSigns } from './cityTrackSigns.js';
 import { runSeed } from './random.js';
 import { readRuns, provisional } from './runCards.js';
 import { runRoute, runOf, tripAt, forward, startStop, runUrl } from './cityRun.js';
@@ -496,6 +497,11 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   if (switchLamps) world.add(switchLamps.group);
   // (the ride's switch chip and Tab name an answered switch's ways as its lamp shows them: src/freeRide.js nextSwitch)
   if (placement?.switches) ride.lampShows = new Map(placement.switches.filter((r) => r.lampShows).map((r) => [r.trunk, r.lampShows]));
+  // the track signs (#1314, src/cityTrackSigns.js): the boards, the switches' contact or radio signs, the speed switches'
+  // elements near the tram; the route's distant signals
+  const trackSigns = new CityTrackSigns(graph, { z: (e, m) => ride._z(e, m), limits: lists?.limits, switches: placement?.switches, radio,
+    supports: placement?.supports, speeds: load.get('data/city.speeds.json').then((r) => (r.ok ? r.json() : null)) });
+  world.add(trackSigns.group);
   const HEADS_NEAR = 500, HEADS_AWAY = 600;
   const lookHeads = (x, y) => {
     for (const h of junctions.heads) {
@@ -584,6 +590,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       lookedAt = time;
       const q = ride.at(ride.s);
       switchLamps?.look(q[0], q[1]);
+      trackSigns.look(q[0], q[1]);
       if (junctions) { junctions.look(q[0], q[1]); lookHeads(q[0], q[1]); }
     }
     if (junctions && h > 0) junctions.step(h);
@@ -641,6 +648,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (lamps.indicate && lit !== lamps.lit) audio.emit(lit ? 'indicator.tick' : 'indicator.tock');
     lamps.lit = lit;
     switchLamps?.update(game.clock, game.speedNumbers());
+    trackSigns.update(game, ride, lists, overlay.on);
   };
   // (#1261) a trip done: its card, until the tram moves off; the run's end or a derailment: the end screen, the ride
   // paused behind it and the autopilot let go. The run's end is shown once (Ride on free goes on without it); a derailed
@@ -1048,7 +1056,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   };
   // (for the page's test and the console: the ride, its tram, and steps of the simulation without the frames' clock)
   // (`paused`: the frames step nothing, a test steps; the player's pause is game.paused)
-  const api = { ride, tram, model, view, opened, lists, posts, trams, junctions, get heads() { return heads; }, switchLamps, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, overlay, paused: false,
+  const api = { ride, tram, model, view, opened, lists, posts, trams, junctions, get heads() { return heads; }, switchLamps, trackSigns, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, overlay, paused: false,
     get time() { return time; }, set time(v) { time = v; game.clock = v; },
     get pilot() { return page.pilot; }, set pilot(v) { page.pilot = v; game.autopilot = !!v; },
     step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); sWas = null; pose(); trams?.pose(); }, // (drawn where they stop)
@@ -1065,6 +1073,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     ride.place.unlock();
     world.remove(model, posts, headGroup);
     if (switchLamps) world.remove(switchLamps.group);
+    world.remove(trackSigns.group);
     disposeModel(model);
     if (window.ride === api) window.ride = null;
   };
