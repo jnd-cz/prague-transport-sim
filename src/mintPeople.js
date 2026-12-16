@@ -4,9 +4,10 @@
 // keeps mixers out of the frame loop and leaves room for the core's individual foot targets on stairs.
 import * as THREE from 'three';
 
-const BODIES = ['woman', 'man', 'grey', 'bald', 'boy'];
+const BODIES = ['woman', 'man', 'grey', 'knit', 'boy', 'white', 'tie', 'auburn', 'braid', 'bomber',
+  'rain', 'coat', 'cane', 'glasses'];
 const BOY = BODIES.indexOf('boy');
-const CAST = [0, 0, 0, 0, 0, BOY, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3];
+const CAST = [0, 5, 6, 7, 8, BOY, 1, 9, 10, 11, 2, 12, 13, 3, 1, 0];
 // Mix high and low bits. The shirt palette and paired seats both repeat on even indices.
 function look(n) {
   const seed = Math.imul(n ^ (n >>> 16), 0x85ebca6b);
@@ -62,6 +63,38 @@ function rigOf(gltf, body, max) {
   }
   const bake = () => ({ skin: sample().slice(), pose: read(new Float32Array(size)) });
   const chest = bone('Chest'), left = bone('LArm'), right = bone('RArm');
+  const tip = gltf.userData.tip;
+  // The shaft and grip are part of the right hand. Solve for the cuff from the
+  // ferrule, using the same two segment lengths and elbow hint as the authoring rig.
+  const plant = tip && (() => {
+    const elbow = bone('RElbow'), roll = bone('RRoll'), hand = bone('RHand'), fingers = bone('RFingers');
+    const upper = elbow.position.clone().normalize(), lower = roll.position.clone().normalize();
+    const a = elbow.position.length(), b = roll.position.length(), end = new THREE.Vector3(...tip);
+    const origin = new THREE.Vector3(), aim = origin.clone(), bend = origin.clone(), fore = origin.clone();
+    const parent = new THREE.Quaternion(), arm = parent.clone(), sleeve = parent.clone(), twist = parent.clone();
+    return (y, z) => {
+      right.getWorldPosition(origin);
+      chest.getWorldQuaternion(parent);
+      aim.set(-0.259, y, z).sub(end).sub(origin);
+      const d = THREE.MathUtils.clamp(aim.length(), Math.abs(a - b) + 0.002, a + b - 0.0003);
+      const u = (a * a + d * d - b * b) / (2 * d);
+      aim.normalize();
+      bend.set(-0.32, -0.15, -1);
+      bend.addScaledVector(aim, -bend.dot(aim)).setLength(Math.sqrt(Math.max(0, a * a - u * u))).addScaledVector(aim, u);
+      fore.copy(aim).multiplyScalar(d).sub(bend);
+      arm.setFromUnitVectors(upper, bend.normalize());
+      sleeve.setFromUnitVectors(lower, fore.normalize());
+      right.quaternion.copy(parent.invert()).multiply(arm);
+      elbow.quaternion.copy(arm.invert()).multiply(sleeve);
+      // Distribute twist along the sleeve and keep the shaft upright.
+      hand.quaternion.copy(sleeve.invert());
+      const angle = 2 * Math.atan2(lower.dot(sleeve), sleeve.w);
+      elbow.quaternion.multiply(twist.setFromAxisAngle(lower, 0.32 * angle));
+      roll.quaternion.setFromAxisAngle(lower, 0.68 * angle);
+      hand.quaternion.premultiply(twist.setFromAxisAngle(lower, -angle));
+      fingers.quaternion.identity();
+    };
+  })();
   const loops = [['Idle', 12], ['Walk', 32], ['Run', 32], ['Sit', 1], ['Hold Pole', 1]];
   if (gltf.animations.some((c) => c.name === 'Push')) loops.push(['Push', 32]);
   const rail = gltf.userData.rail;
@@ -72,7 +105,7 @@ function rigOf(gltf, body, max) {
     for (let i = 0; i < frames; i++) {
       mixer.setTime(clip.duration * i / frames);
       // Mint supplies a walk. Extend its stride and flex the elbows for the game's hurried runners.
-      if (name === 'Run') {
+      if (name === 'Run' && !tip) {
         for (const side of ['L', 'R']) {
           const hip = bone(side + 'Hip');
           hip.rotation.x *= 1.45;
@@ -100,6 +133,7 @@ function rigOf(gltf, body, max) {
     // The leg arcs below the floor if the pelvis descends linearly while the
     // thigh rotates. Follow the ankle, allowing dangling feet on shorter legs.
     hips.position.y += Math.max(0, legs[0].sole - ankle.getWorldPosition(foot).y);
+    if (plant) plant(0, 0.113 + (0.39 - 0.113) * i / 16);
     clips.lower.push(bake());
     hips.position.y = height;
     chest.rotation.x = lean;
@@ -132,7 +166,7 @@ function rigOf(gltf, body, max) {
   const stride = sk.bones.length * 16;
   const data = new Float32Array(stride * max);
   const map = new THREE.DataTexture(data, stride / 4, max, THREE.RGBAFormat, THREE.FloatType);
-  return { map, rail, pole: gltf.userData.pole, seatTop: gltf.userData.seatTop, row: 0, write(f, phase, p, rigid) {
+  return { map, rail, tip, pole: gltf.userData.pole, seatTop: gltf.userData.seatTop, row: 0, write(f, phase, p, rigid) {
     const frames = p?.blend ? clips.lower : clips[f.motion] || clips.Idle;
     const t = p?.blend ? sitWeight(p) * (frames.length - 1) : (phase - Math.floor(phase)) * frames.length;
     const i = Math.floor(t), w = t - i, a = frames[i], b = frames[(i + 1) % frames.length];
@@ -142,7 +176,8 @@ function rigOf(gltf, body, max) {
       else blend(f.from, f.a, f.b, f.w);
     }
     f.a = a.pose; f.b = b.pose; f.w = w;
-    f.live = !!p?.legPose || f.fade < 1;
+    const park = plant && p?.floor != null && (p.blend || p.seated);
+    f.live = !!p?.legPose || f.fade < 1 || !!park;
     if (rigid) return;
     const row = this.row++, offset = stride * row;
     if (f.live) {
@@ -151,10 +186,13 @@ function rigOf(gltf, body, max) {
         stairs(p.legPose);
         read(f.pose);
       } else blend(f.pose, a.pose, b.pose, w);
-      if (f.fade < 1) {
-        blend(f.pose, f.from, f.pose, f.fade);
-        apply(f.pose);
-      }
+      if (f.fade < 1) blend(f.pose, f.from, f.pose, f.fade);
+      if (f.fade < 1 || park) apply(f.pose);
+      // Re-solve after the fade and the cushion correction. Both can lift the tip.
+      if (park) plant((p.floor - tmp.elements[13]) / tmp.elements[5], 0.113 + 0.277 * sitWeight(p));
+      // The opposite foot carries the cane to each tread in either direction.
+      if (plant && p?.legPose) plant(p.legPose.feet[0].y - 0.107, p.legPose.feet[0].x + 0.035);
+      if (park || (plant && p?.legPose)) read(f.pose);
       data.set(sample(), offset);
     } else {
       for (let j = 0; j < stride; j++) data[offset + j] = a.skin[j] + w * (b.skin[j] - a.skin[j]);
@@ -182,17 +220,28 @@ const FABRIC = {
   woman: { key: 'smoothstep(.10,.27,c.g-c.b)*smoothstep(.03,.12,c.r-c.g)', top: 'c.r*1.65', legs: 'c.g*10.', shoe: 'c.g*1.28' },
   man: { key: 'smoothstep(.16,.36,c.r-3.*max(c.g,c.b))', top: 'c.r*1.65', legs: 'c.g*35.', shoe: 'c.g*14.' },
   grey: { key: 'smoothstep(-.002,.008,c.b-c.r)*(1.-smoothstep(.05,.13,c.g))', top: 'c.g*42.', legs: 'c.g*2.6', shoe: 'c.g*31.' },
-  bald: { key: 'smoothstep(.008,.04,c.g-c.r)', top: 'c.g*17.', legs: 'c.g*2.7', shoe: 'c.g*22.' },
+  knit: { key: 'smoothstep(.02,.07,c.r-3.*c.g)', top: 'c.r*8.', legs: 'c.g*39.', shoe: 'c.g*21.' },
+  white: { key: 'smoothstep(.35,.68,c.b)', top: 'c.g*1.25', legs: 'c.g*7.', shoe: 'c.g*1.2' },
+  tie: { key: 'smoothstep(.45,.78,c.b)', top: 'c.g*1.1', legs: 'c.g*15.', shoe: 'c.g*40.' },
+  auburn: { key: 'smoothstep(.005,.02,c.b-c.r)', top: 'c.g*54.', legs: 'c.g*2.5', shoe: 'c.g*20.' },
+  braid: { key: 'smoothstep(.035,.1,c.b-c.g)*smoothstep(.12,.34,c.r)', top: 'c.r*1.6', legs: 'c.g*3.', shoe: 'c.g*3.' },
+  bomber: { key: 'smoothstep(.04,.08,c.g)*(1.-smoothstep(.48,.65,c.g))*(1.-smoothstep(.01,.06,c.r-c.b))', top: 'c.g*2.6', legs: 'c.g*38.', shoe: 'c.g*50.' },
+  rain: { key: 'smoothstep(.005,.02,c.g-c.r)', top: 'c.g*19.', legs: 'c.g*50.', shoe: 'c.g*40.' },
+  coat: { key: '1.-smoothstep(.025,.055,abs(c.r-c.b))', top: 'c.g*11.', legs: 'c.g*85.', shoe: 'c.g*40.' },
+  cane: { key: 'smoothstep(.01,.04,c.g-c.b)*(1.-smoothstep(.16,.29,c.r))', top: 'c.g*14.', legs: 'c.g*3.', shoe: 'c.g*17.' },
+  glasses: { key: 'smoothstep(.004,.015,c.b-c.r)', top: 'c.b*32.', legs: 'c.g*18.', shoe: 'c.g*40.' },
 };
 function clothes(body, name, rig) {
   const fabric = FABRIC[name], woman = name === 'woman', jeans = woman || name === 'man';
+  const extra = BODIES.indexOf(name) >= 5 || name === 'knit';
+  const short = ['woman', 'white', 'auburn', 'braid', 'bomber', 'glasses'].includes(name);
   const mat = body.material;
   mat.onBeforeCompile = (sh) => {
     const varyings = 'varying vec3 vCoat, vAccent, vLegs, vShoes, vRest;\n';
     sh.vertexShader = varyings + 'attribute vec3 coat, accent, legs, shoes, restPoint;\n' + sh.vertexShader
       .replace('#include <color_vertex>', `#include <color_vertex>
         vCoat = coat; vAccent = accent; vLegs = legs; vShoes = shoes;
-        vRest = restPoint / ${woman ? '1.69' : name === 'boy' ? '1.38' : '1.8'};`);
+        vRest = restPoint / ${short ? '1.69' : name === 'boy' ? '1.38' : '1.8'};`);
     if (rig) {
       sh.uniforms.poses = { value: rig.map };
       sh.uniforms.column = { value: 1 / rig.map.image.width };
@@ -207,6 +256,10 @@ function clothes(body, name, rig) {
       vec3 c = diffuseColor.rgb;
       float cloth = ${fabric.key};
       float y = vRest.y;
+      ${extra ? name === 'coat' ? 'cloth *= smoothstep(.016,.039,c.g);' :
+        name === 'cane' ? 'cloth *= smoothstep(.46,.51,y)*(1.-smoothstep(.80,.84,y));' :
+        name === 'white' || name === 'tie' ? 'cloth *= smoothstep(.46,.52,y);' :
+        'cloth *= smoothstep(.40,.48,y);' : ''}
       // The child's orange sweater shares a colour key with his lips.
       diffuseColor.rgb = mix(c, vCoat * min(1.45, ${fabric.top}), cloth *
         (1. - smoothstep(${name === 'boy' ? '.828, .847' : '.872, .886'}, y)));
@@ -214,20 +267,23 @@ function clothes(body, name, rig) {
       // land at the same height as the jacket and jeans respectively.
       if (y < .56 && abs(vRest.x) < .13) {
         float legs = ${jeans ? 'smoothstep(.0, .018, c.b - c.r)' : name === 'boy' ?
-          '(1.-smoothstep(.06,.12,c.r))*(1.-smoothstep(.04,.1,c.b-c.r))' : 'smoothstep(.07, .20, c.g)'} * smoothstep(.045, .07, y);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vLegs * (${fabric.legs}), legs);
+          '(1.-smoothstep(.06,.12,c.r))*(1.-smoothstep(.04,.1,c.b-c.r))' : extra ?
+          (name === 'coat' ? '1.-smoothstep(.014,.028,c.g)' : '1.-cloth') : 'smoothstep(.07, .20, c.g)'} * smoothstep(.045, .07, y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vLegs * min(1.5, ${fabric.legs}), legs);
         float shoe = (1. - smoothstep(.06, .08, y)) * (1. - legs);
         diffuseColor.rgb = mix(diffuseColor.rgb, vShoes * min(2., ${fabric.shoe}), shoe);
       }
       // Hair is the dark brown region above the shoulders. The cap is navy, like the trousers.
       float detail = ${woman ? 'smoothstep(.005, .021, c.r - c.b) * (1. - smoothstep(.08, .16, c.r))'
         : name === 'boy' ? 'smoothstep(.91,.935,y)*(1.-smoothstep(.08,.2,c.r))'
-        : name === 'man' ? 'max(smoothstep(.935,.955,y), smoothstep(.005,.023,c.b-c.r))' : '0.'};
+        : name === 'man' ? 'max(smoothstep(.935,.955,y), smoothstep(.005,.023,c.b-c.r))'
+        : ['knit','tie','rain','coat','bomber','glasses'].includes(name) ?
+          'smoothstep(.855,.91,y)*(1.-smoothstep(.07,.17,c.r))*max(smoothstep(.925,.966,y),1.-smoothstep(-.003,.018,vRest.z))' : '0.'};
       if (${woman ? 'true' : 'false'}) {
         float face = smoothstep(.012,.036,vRest.z) * (1. - smoothstep(.03,.055,abs(vRest.x)));
         detail *= 1. - face * smoothstep(.82,.86,y) * (1. - smoothstep(.935,.96,y));
       }
-      diffuseColor.rgb = mix(diffuseColor.rgb, vAccent * ${woman ? 'c.r * 20.' : 'c.b * 23.'},
+      diffuseColor.rgb = mix(diffuseColor.rgb, vAccent * ${woman ? 'c.r * 20.' : extra ? 'min(1.25, c.r * 24.)' : 'c.b * 23.'},
                              detail * smoothstep(.67, .78, y));`);
   };
   mat.customProgramCacheKey = () => 'mint-' + name + '-' + !!rig;
@@ -420,6 +476,9 @@ export class MintPeople {
     const gathering = p?.entryYaw != null || (!p?.legPose && p?.motion?.startsWith('TramStep'));
     const motion = push ? 'Push' : p?.seated ? 'Sit' : pole ? 'Hold Pole' : rail ? 'Hold Rail' : gathering ? 'Idle' : p?.motion ||
       (r.s.speed > 2.4 ? 'Run' : r.s.speed > 0.25 ? 'Walk' : 'Idle');
+    // The reversible seat sequence already starts and ends at the neighbouring
+    // poses. A second transition would delay the joints relative to the root.
+    if (p?.blend && (f.motion === 'Idle' || f.motion === 'Sit')) f.motion = motion;
     transition(f, t, parent, motion, x, z, p?.entryYaw);
     const kind = id >= 2 || f.fade < 1 ? id : p?.seated ? id + SIT : pole ? id + POLE : id;
     // Old cached GLBs have only the full index. Both levels share the pose texture.
@@ -435,7 +494,11 @@ export class MintPeople {
     attrs.shoes.setXYZ(i, shoe.r, shoe.g, shoe.b);
     let phase = motion === 'Idle' ? t / 3.5 + (r.n % 97) / 97
       : p ? p.phase : r.s.dist / ((push ? 1.06 : motion === 'Run' ? 2.15 : 16 / 15) * r.w);
-    if (id === BOY) phase /= 0.75;
+    if (motion === 'Walk' || motion === 'Run') {
+      if (id === BOY) phase /= 0.75;
+      else if (rig.tip) phase *= (motion === 'Run' ? 2.15 : 16 / 15) / 0.672;
+      else if (id >= 5 || id === 3) phase /= BODIES[id] === 'coat' ? 0.675 : 0.84;
+    }
     const row = rig.write(f, phase, p, kind >= SIT);
     if (kind < SIT) attrs.poseRow.setX(i, row);
     if (push) {

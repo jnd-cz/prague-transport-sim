@@ -72,9 +72,30 @@ export class PassengerView {
         const r = { key: who || s.key || a.id, parent: null, local: null, m: new THREE.Matrix4(), x: 0, y: 0, z: 0, shirt: null, n: 0, shown: true, pax: null };
         // the car-local pose (the figure faces +X, as the saloon's frame; scaled to the saloon's fit, as the lab drew them)
         this._q.setFromAxisAngle(UP, a.heading ?? 0);
-        const local = new THREE.Matrix4().compose(this._p.set(a.x, a.y, a.z), this._q, this._s.set(fit.x, fit.y, fit.z));
+        this._p.set(a.x, a.y, a.z);
+        // The reservation trace keeps the rider over the cushion until upright, then
+        // moves to the aisle. Draw that sideways step during the rise, reversing the
+        // sit. Let the trace catch up as the rider turns, including early exits.
+        let blend = a.poseBlend ?? null;
+        const rising = a.stage === 'standing up';
+        const stepping = a.seatId && Math.abs(a.z) > 0.43 && (
+          (a.exiting && !a.placeReleased && a.stage === 'alighting') || (a.readyFrom?.seat && a.actionIndex === 1));
+        if (a.seatId && (rising || stepping)) {
+          const seat = car.c.layout.seats.find((s) => s.id === a.seatId);
+          // Exit reservations sample the pose at 20 Hz. The root height is already
+          // interpolated between samples with the same easing as the pose.
+          const start = seat.anchor.y - car.c.layout.fitProfile.localSeatHeight;
+          const lift = car.c.layout.floorY - start;
+          const weight = !rising ? 1 : Math.abs(lift) < 1e-5 ? blend?.weight ?? 0 :
+            THREE.MathUtils.clamp((a.y - start) / lift, 0, 1);
+          if (rising) blend = { from: 'Sit', to: 'Idle', weight };
+          this._p.x += weight * (seat.anchor.x + seat.forward.x * 0.23 - a.x);
+          this._p.z += weight * (Math.sign(seat.anchor.z) * Math.min(0.45, Math.abs(a.z)) - a.z);
+        }
+        const local = new THREE.Matrix4().compose(this._p, this._q, this._s.set(fit.x, fit.y, fit.z));
         // (#942: one the core moves faster than a walk, a runner to the steps, runs)
         let motion = a.motion === 'Walk' && (a.speedMps ?? 0) > RUN_V ? 'Run' : a.motion || 'Idle', heading = null, extra = 0;
+        if (stepping || rising) motion = 'Idle';
         if (on) {
           r.parent = node; r.local = local; r.shown = shown;
           r.m.multiplyMatrices(node.matrixWorld, local).multiply(TURN_BACK);
@@ -127,7 +148,8 @@ export class PassengerView {
           (action?.type === 'walk' && a.actions[a.actionIndex + 1]?.type === 'door' &&
            Math.hypot(action.x - a.x, action.z - a.z) < 0.2 * a.speedMps);
         const entryYaw = prepare ? (on ? 0 : level.yaw) + Math.PI : null;
-        r.pax = { motion, phase, entryYaw, blend: a.poseBlend ?? null, legPose: on ? a.legPose ?? null : null, seated: motion === 'Sit' && !a.poseBlend,
+        r.pax = { motion, phase, entryYaw, blend, legPose: on ? a.legPose ?? null : null, seated: motion === 'Sit' && !blend,
+          floor: car.c.layout.floorY,
           standing: a.stage === 'standing', fit: car.c.layout.fitProfile, car: k };
         recs.push(r);
       }

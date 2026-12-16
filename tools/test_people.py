@@ -106,7 +106,7 @@ SYNTHETIC = """async () => {
   const ren2 = new THREE.WebGLRenderer(); ren2.setSize(150, 190);
   ren2.info.reset(); ren2.render(scene, mirror); out.mirrorCalls = ren2.info.render.calls;
   ren2.dispose();
-  // Five street rigs with up to two draws per body, plus stroller, baby and distant figures.
+  // Two levels per street rig, plus stroller, baby and distant figures.
   const street = new THREE.Scene(), mint = new People(street, await loadPeople([lab, pack]));
   const draw = () => mint.sync(cam, { crowd, traffic: { slots } }, gameView);
   const pram = slots[3]; pram.walk = {};
@@ -220,6 +220,43 @@ SYNTHETIC = """async () => {
   const { fitDistant } = await import('/src/mintPeople.js');
   fitDistant(at, r);
   out.mint.child = actor.batch.name === 'mint-boy-street' && Math.abs(at.elements[5] * 1.8 - 1.38) < 1e-5;
+  // Exercise the same seat samples in both directions for every rig, including
+  // the change between fixed and animated batches. Read back the GPU rows.
+  const seen = new Set();
+  out.mint.reverse = 0;
+  for (r.n = 0; r.n < 128 && seen.size < cast.rigs.length; r.n++) {
+    actor = null;
+    r.pax.blend = null;
+    frame(0, 0, 'Idle');
+    if (seen.has(actor.id)) continue;
+    seen.add(actor.id);
+    const lower = (weight, up) => {
+      r.pax.blend = up ? { from: 'Sit', to: 'Idle', weight: 1 - weight } : { from: 'Idle', to: 'Sit', weight };
+      return frame(up ? 0.3 - weight * 0.1 : weight * 0.1, 0, up ? 'Idle' : 'Sit');
+    };
+    const down = Array.from({ length: 17 }, (_, i) => lower(i / 16, false));
+    for (let i = 16; i >= 0; i--) {
+      out.mint.reverse = Math.max(out.mint.reverse, gap(down[i], lower(i / 16, true)));
+    }
+    const rig = cast.rigs[actor.id];
+    if (!rig.tip) continue;
+    const sk = cast.bodies[actor.id].skeleton, hand = sk.bones.findIndex((b) => b.name === 'RHand');
+    const point = new THREE.Vector3(...rig.tip).applyMatrix4(sk.boneInverses[hand].clone().invert());
+    const check = (t, motion, y) => {
+      const m = new THREE.Matrix4().fromArray(frame(t, 0, motion), 16 * hand);
+      return Math.abs(point.clone().applyMatrix4(m).applyMatrix4(at).y - y);
+    };
+    r.pax.floor = 0;
+    r.pax.blend = { from: 'Idle', to: 'Sit', weight: 1 };
+    out.mint.cane = [rig.pole[0] > 0, check(1, 'Sit', 0)];
+    r.pax.blend = null;
+    for (const dy of [0.105, -0.105]) {
+      r.pax.legPose = { hipsHeight: 0.82, feet: [{ x: 0.16, y: 0.107 + dy }, { x: -0.16, y: 0.107 - dy }] };
+      out.mint.cane.push(check(dy > 0 ? 2 : 3, dy > 0 ? 'TramStepUp' : 'TramStepDown', dy));
+    }
+    delete r.pax.legPose; delete r.pax.floor;
+  }
+  out.mint.tested = seen.size;
   gl.dispose();
   return out;
 }"""
@@ -439,7 +476,7 @@ SCENE = """async () => {
     const m = new T.Matrix4();
     f.batch.getMatrixAt(f.index, m);
     if (f.motion === 'Hold Rail') {
-      const hand = new T.Vector3(-0.235, 1.902, 0.181).applyMatrix4(m);
+      const hand = new T.Vector3(...people.mint.rigs[f.id].rail).applyMatrix4(m);
       out.overhead.push(Math.min(...node.userData.overheadBars.map((b) =>
         Math.hypot(Math.max(0, b.lo - hand.x, hand.x - b.hi), b.y - hand.y, b.z - hand.z))));
       continue;
@@ -447,6 +484,30 @@ SCENE = """async () => {
     const hand = new T.Vector3(...people.mint.rigs[f.id].pole).applyMatrix4(m);
     out.grip.push(Math.min(...node.userData.grabPoles.map((p) => Math.hypot(p.x - hand.x, p.z - hand.z))));
   }
+  // Board through the measured middle steps, then leave the same seat. Compare
+  // the boy's drawn root at both upright endpoints, not just the joint angles.
+  const c = g.pax.cars[0].c;
+  c.preload(3, 0); c.enqueue(1, null, 'Middle'); draw();
+  const rider = [...c.actors.values()].find((a) => !a.aboard);
+  window.paxView.seen.get(rider.id).n = 1;
+  let approach, end, last, jump = 0, released = false;
+  for (let i = 0; i < 600; i++) {
+    c.update(dt); g.clock += dt;
+    if (rider.stage === 'seated' && !released) {
+      c.alight(1, { ids: new Set([rider.id]) }); released = true;
+    }
+    if (rider.stage === 'alighting') break;
+    if (!['aligning with place', 'standing up'].includes(rider.stage)) continue;
+    const pax = window.paxView.sync(g, model, gv);
+    const rec = pax.recs.find((r) => r.key === rider.id);
+    const pos = new T.Vector3().setFromMatrixPosition(rec.local);
+    if (rider.stage === 'aligning with place') approach = pos;
+    else {
+      if (last) jump = Math.max(jump, pos.distanceTo(last));
+      end = last = pos;
+    }
+  }
+  out.rise = approach && end ? [approach.distanceTo(end), jump] : null;
   return out;
 }"""
 
@@ -511,7 +572,9 @@ def main():
             page.goto(base + "/__people.html")
             r["synthetic"] = s = page.evaluate(SYNTHETIC)
             want = {
-                "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"]) == (64, 63) and s["mint"]["calls"] <= 13,
+                "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"]) == (64, 63) and s["mint"]["calls"] <= 24,
+                "Mint reversible seats": s["mint"]["tested"] == 14 and s["mint"]["reverse"] < 1e-5,
+                "Mint cane on floor and steps": s["mint"]["cane"][0] and max(s["mint"]["cane"][1:]) < 0.003,
                 "Mint short turn and interrupted blend": s["mint"]["blend"],
                 "Mint ankle height halfway down": abs(s["mint"]["seatDip"]) < 0.01,
                 "Mint boy keeps his height": s["mint"]["child"],
@@ -521,7 +584,7 @@ def main():
                 "Two packs, lab survives missing or corrupt Mint": s["mint"]["packs"],
                 "Mint textures decoded and shared": s["mint"]["textures"],
                 "Mint mirror only": s["mint"]["mirrorOnly"][0] == 0 < s["mint"]["mirrorOnly"][1],
-                "Mint outfits": s["mint"]["bodies"] == 5 and s["mint"]["looks"] >= 40 and s["mint"]["stable"],
+                "Mint outfits": s["mint"]["bodies"] == 14 and s["mint"]["looks"] >= 40 and s["mint"]["stable"],
                 "Mint stroller": s["mint"]["push"] == "Push" and s["mint"]["strollers"] == 1 and s["mint"]["offset"] < 1e-5,
                 "Mint baby follows seat": s["mint"]["babies"] == 1 and s["mint"]["babyFits"],
                 "Mint wheelchair rolls and pauses": s["mint"]["rolling"] and s["mint"]["wheelLOD"] == [6507, 1811],
@@ -602,6 +665,8 @@ def main():
                     fails += [f"game: {k}" for k, ok in want.items() if not ok]
                     # (#249: those walking in and the runner, one figure each into the car; the late one not waited for)
                     r["scene"] = sc = page.evaluate(SCENE)
+                    if not sc["rise"] or sc["rise"][0] > 0.001 or not 0 < sc["rise"][1] < 0.06:
+                        fails.append(f"Mint rise endpoint and largest step in metres {sc['rise']}")
                     if not sc["grip"] or max(sc["grip"]) > 0.001:
                         fails.append(f"Mint hand anchor distances to the hybrid poles: {sc['grip']}")
                     if not sc["overhead"] or max(sc["overhead"]) > 0.001:
