@@ -2946,8 +2946,11 @@ export class Traffic {
 
   // _tramWait at each metre of the next 15 m of its walk (at(k): its place k m on; left: the metres left of its walk)
   _tramWaitAll(w, here, at, left) {
+    // Press the button even with a tram there. The tram still blocks the crossing on red: hiding that wait
+    // between greens reset the 30 s circle through our tram and a car every time (city17 s 14968, #1193).
+    const red = this.foot && this._groupRed(w);
     for (let k = 1.5; k <= Math.min(15, left); k += 1) if (this._tramWait(w, at(k), here)) return true;
-    return false;
+    return !!red;
   }
 
   // (#1192) a walker's place k m on along its crossing over the tracks, on into the crossing's next piece past its walk's
@@ -3157,7 +3160,7 @@ export class Traffic {
         // tracks, 3.2 m apart); between two tracks only where off the rails of all (tracks apart).
         // (#1192: and at a signalled one of the tiles' footways, before the tracks, for its group's green)
         else if (w.walk.cross?.trk && dA < TRACK_CLEAR && (dH >= TRACK_CLEAR
-          ? (this.foot && this._groupRed(w)) || (this.foot ? this._tramWaitAll(w, here, (k) => this._onCrossing(w, k, pos), 15)
+          ? (this.foot ? this._tramWaitAll(w, here, (k) => this._onCrossing(w, k, pos), 15)
             : this._tramWaitAll(w, here, (k) => pos(w.s + w.dir * k), w.dir > 0 ? w.walk.path.length - w.s : w.s))
           : dH >= RAILS && this._tramWait(w, ahead, here))) w.waitKerb = true;
         // (#1192) at the kerb of a signalled crossing of the tiles' footways, its step ahead the first into the street (the

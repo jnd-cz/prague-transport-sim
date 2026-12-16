@@ -376,6 +376,36 @@ class TrafficScenes(unittest.TestCase):
         self.assertEqual(sorted(r['ring']['reasons']), ['car', 'car', 'lead', 'lead'])
         self.assertEqual(r['walking'], {'left': None, 'other': True, 'broken': 0, 'reasons': None})
 
+    def test_tram_at_a_crossing_still_holds_the_walker_on_red(self):
+        # City17 s 14968, seed 1. Our tram waited behind a car held by a walker waiting for our tram. Each red
+        # hid the last wait until the next green. No green lasted the 30 s needed to break the circle.
+        r = self.page.evaluate('''() => {
+          const { build, addWalker } = window.S;
+          return ['blocked', 'light only', 'clears'].map(mode => {
+            const T = build({ track: [[-100, 0], [100, 0]], tram: { s: mode === 'light only' ? 70 : 98 },
+              walks: [{ p: [[0, -7], [0, 9]] }] });
+            const w = addWalker(T, { walk: 0, s: 3 }), tram = T.game.tram;
+            const car = { id: 1, active: true, kind: 'road', vNow: 0, why: 'lead', waitFor: w };
+            T.cars = [car]; tram.waitFor = car; tram.why = 'car';
+            T.foot = { cellAt: () => [] };
+            w.walk.cross = { trk: true, groups: [1], button: true };
+            let requests = 0, green = false;
+            T.game.junctions = { walkGroup: () => ({ aspect: () => green ? 'green' : 'red', request: () => requests++ }) };
+            let moved = false, first = null;
+            for (let k = 0; k < 1200; k++) {
+              green = mode !== 'light only' && k >= 300 && k < 600;
+              if (mode === 'clears' && k === 720) tram.s = 150;
+              T.game.clock += 1 / 30;
+              T._updateWalkers(1 / 30, 0, 0);
+              T._tramCircles(1 / 30);
+              if (!car.active && first === null) first = Math.round(k / 30);
+              if (w.s !== 3) moved = true;
+            }
+            return [first, moved, requests, w.why];
+          });
+        }''')
+        self.assertEqual(r, [[30, False, 1, "tram"], [None, False, 1, "light"], [None, False, 1, "light"]])
+
     def test_a_car_on_the_opposite_track_waits_there_for_our_tram(self):
         # (#602: past the group's first band it went on over ours, stopping only for a tram's body there; our tram hit it,
         # 3 m deep)
