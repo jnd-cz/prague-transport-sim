@@ -205,9 +205,59 @@ class Shape(unittest.TestCase):
         stone = pts_of(tt.tunnel(p, g), tt.STONE)
         lo, hi = -tt.SIDE, 3.0 + tt.SIDE
         self.assertAlmostEqual(float(stone[:, 2].max()), 215.05)                     # (up to the ground over the vault)
-        self.assertGreater(float(stone[:, 1].max()), hi + tt.REACH - 2.1)            # (the hill's side: REACH m of face)
-        self.assertGreaterEqual(float(stone[:, 1].min()), lo - 1e-9)                 # (the river's side: none past the vault)
+        self.assertGreater(float(stone[:, 1].max()), hi + tt.HEAD_SIDE + tt.REACH - 2.1)   # (the hill's side: REACH m of face)
+        # (the river's side: none past the headwall's coping)
+        self.assertGreaterEqual(float(stone[:, 1].min()), lo - tt.HEAD_SIDE - tt.COPE_OVER - 1e-9)
         self.assertEqual(sorted(set(np.round(stone[:, 0], 3).tolist())), [0.0, 40.0])   # (at the two ends only)
+
+    def test_a_round_tubes_portal_is_a_headwall_with_its_arch_and_coping(self):
+        p = made(ground=hill(215.0))
+        runs = tt.tunnel(p, hill(215.0))
+        lo, hi = -tt.SIDE, 3.0 + tt.SIDE
+        head, arch, cope = (pts_of(runs, c) for c in (tt.ASHLAR, tt.ARCH, tt.COPING))
+        top = 200.0 + float(p.top[0]) + tt.HEAD_OVER
+        front = head[np.isclose(head[:, 0], -tt.HEAD_OUT)]                         # (out of the rock's face at x 0)
+        self.assertAlmostEqual(float(front[:, 1].min()), lo - tt.HEAD_SIDE)
+        self.assertAlmostEqual(float(front[:, 1].max()), hi + tt.HEAD_SIDE)
+        self.assertAlmostEqual(float(front[:, 2].max()), top)
+        self.assertTrue(np.isclose(head[:, 0], 40.0 + tt.HEAD_OUT).any())         # (and at the other end, out of x 40)
+        # (the arch's ring round the opening, its reveal back to the rock's face; the coping over the top, overhanging)
+        self.assertAlmostEqual(float(arch[:, 2].max()), 200.0 + float(p.top[0]) + tt.ARCH_RING, delta=0.05)
+        self.assertEqual(set(np.round(arch[:, 0], 3).tolist()) & {0.0, -tt.HEAD_OUT}, {0.0, -tt.HEAD_OUT})
+        self.assertAlmostEqual(float(cope[np.abs(cope[:, 0]) < 1.0][:, 2].max()), top + tt.COPE)
+        self.assertAlmostEqual(float(cope[np.abs(cope[:, 0]) < 1.0][:, 0].min()), -tt.HEAD_OUT - tt.COPE_OVER)
+        # (nothing of the headwall in the opening: the vault's mouth is open from the rails to its crown)
+        import shapely
+        hole = shapely.Polygon(tt.profile(p, 0))
+        for P in (head, arch):
+            T = P.reshape(-1, 3, 3)
+            c = T[np.isclose(T[:, :, 0], -tt.HEAD_OUT).all(1)].mean(1)          # (the triangles in the headwall's face)
+            self.assertFalse(shapely.contains_xy(hole, c[:, 1], c[:, 2] - 200.0).any())
+
+    def test_the_wing_walls_hold_the_hill_beside_the_cut_and_end_where_it_does(self):
+        def ground(xs, ys):
+            # (the hill north of the track for 5 m out of the start's mouth, all along the end's; the river's side low)
+            xs, ys = np.asarray(xs, float), np.asarray(ys, float)
+            return np.where(ys < -3.0, 199.0, np.where((xs > -5.0) | (xs > 20.0), 215.0, 200.2))
+        p = made(ground=hill(215.0))
+        runs = tt.tunnel(p, ground)
+        head = pts_of(runs, tt.ASHLAR)
+        hi = 3.0 + tt.SIDE + tt.WING_PAD
+        wing = head[np.isclose(head[:, 1], hi - 0.03)]                              # (the north wing's face, inside the cut)
+        start, end = wing[wing[:, 0] < 0], wing[wing[:, 0] > 40]
+        self.assertAlmostEqual(float(start[:, 0].max()), -tt.HEAD_OUT)              # (from the headwall's face)
+        self.assertGreater(float(start[:, 0].min()), -5.0 - tt.WING_STEP)           # (to where the hill beside ends)
+        self.assertAlmostEqual(float(end[:, 0].max()), 40.0 + tt.APPROACH, places=6)  # (all the cut's length)
+        self.assertAlmostEqual(float(start[:, 2].max()), 200.0 + float(p.top[0]) + tt.HEAD_OVER)  # (no higher than the headwall)
+        lo = -tt.SIDE - tt.WING_PAD
+        self.assertFalse(np.isclose(head[:, 1], lo + 0.03).any())                  # (the river's side: no wing wall)
+        self.assertEqual(len(tt.wing_lines(p)), 4)                                 # (each cut's two sides)
+        self.assertAlmostEqual(p.outline().area, p.whole(tt.VAULT_WALL).area)      # (the ground stands on the vault's walls too)
+        self.assertGreater(p.outline().area, p.whole().area)
+
+    def test_a_square_tube_has_no_headwall_nor_wings(self):
+        runs = tt.tunnel(made(ground=hill(207.0)), hill(207.0))
+        self.assertEqual([len(pts_of(runs, c)) for c in (tt.ASHLAR, tt.ARCH, tt.COPING)], [0, 0, 0])
 
     def test_a_square_tubes_portal_is_its_own_width_the_cutting_walls_are_the_grounds(self):
         p = made(ground=hill(207.0))
