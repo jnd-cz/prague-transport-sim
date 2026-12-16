@@ -2556,16 +2556,17 @@ export class Traffic {
       }
       if (!ok || (why === 'faster' && ahead < gap + 15)) continue;
       const pB = B.path.at(sB);
-      // A shared lane can look empty of cars while a timetable tram occupies it. Before pulling out, leave its
-      // body the same space ahead and behind as a car's. On city17 a car began passing beside 17/34 and then
-      // braked halfway across the strip, inside both cars of the tram in turn (#1193).
-      if (this._othersNow.some((t) => t.boxes.some((b) => {
+      // On the city's page leave a tram on the other lane the same room as a car. The lane can look empty
+      // of cars while our set or a timetable tram occupies it. On city17 two passing cars braked halfway
+      // across the strip, one inside both cars of 17/34 and one inside ours on Čechův most (#1193).
+      if (this.others && this._obstacles.some((b) => {
+        if (b.what !== 'tram' && b.what !== 'our tram') return false;
         if (c.z !== undefined && Math.abs(b.z - c.z) > LEVEL_APART) return false;
-        const along = (b.x - pB.x) * pB.hx + (b.y - pB.y) * pB.hy;
-        const room = along > 0 ? Math.max(6, v) : Math.max(6, t.v * 1.5 + (t.v - v) * 2);
-        if (Math.abs(along) > room + c.half + BODY_L + BODY_W) return false;
-        return boxesApart({ ...pB, l: c.half + room, w: c.halfW }, { ...b, l: BODY_L, w: BODY_W }) < SIDE_BY_SIDE;
-      }))) continue;
+        const along = (b.x - pB.x) * pB.hx + (b.y - pB.y) * pB.hy, speed = Math.hypot(b.vx, b.vy);
+        const room = along > 0 ? Math.max(6, v) : Math.max(6, speed * 1.5 + (speed - v) * 2);
+        if (Math.abs(along) > room + c.half + b.l + b.w) return false;
+        return boxesApart({ ...pB, l: c.half + room, w: c.halfW }, b) < SIDE_BY_SIDE;
+      })) continue;
       return { to: B, from: A, d: (pB.x - pA.x) * pA.hy - (pB.y - pA.y) * pA.hx, why };
     }
     return null;

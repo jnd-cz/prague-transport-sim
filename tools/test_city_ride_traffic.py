@@ -40,17 +40,16 @@ RUN = """async () => {
   const pass = { lane: A0, s: 20, toEnd: A0.path.length - 20, half: 2.2, halfW: 0.95, z: 200, vNow: 9, v: 9 };
   const B = A0.left, p = B.path.at(B.sOf(T._mOf(A0, pass.s)));
   const car = (d, z = 200) => ({ ...p, x: p.x + d * p.hx, y: p.y + d * p.hy, z });
-  const held = T._othersNow;
-  const changes = (boxes) => {
-    T._othersNow = boxes ? [{ v: 8, boxes }] : [];
-    return !!T._wantChange(pass, { vNow: 2 }, 18, []);
+  const entry = Object.create(T);
+  const changes = (boxes, what = 'tram') => {
+    entry._obstacles = boxes.map((b) => ({ ...b, vx: b.hx * 8, vy: b.hy * 8, what, l: 7.2, w: 1.3 }));
+    return !!entry._wantChange(pass, { vNow: 2 }, 18, []);
   };
-  out.passing = [changes(null), changes([car(5)]), changes([car(28), car(13)]), changes([car(-15)]),
-    changes([car(5, 210)]), changes([car(50)])];
+  out.passing = [changes([]), changes([car(5)]), changes([car(28), car(13)]), changes([car(-15)]),
+    changes([car(5, 210)]), changes([car(50)]), changes([car(5), car(-10)], 'our tram')];
   // A new car cannot be seen during its fade. Keep the standing body and the ground the tram reaches clear.
   // Isolate this from our own route's crossing test with a lane that has no other crossings.
   const path = { at: () => p, length: 60, hf: () => 200 };
-  const entry = Object.create(T);
   entry._wayCrossings = () => [];
   const blocked = (boxes, v) => {
     entry._othersNow = [{ v, boxes }];
@@ -58,7 +57,6 @@ RUN = """async () => {
   };
   out.spawn = [blocked([car(-14)], 8), blocked([car(15), car(0)], 0), blocked([car(-14)], 0),
     blocked([car(0, 210)], 8), blocked([car(15)], 8)];
-  T._othersNow = held;
   // A connector ending in two short lanes before the tram's tail (Kobylisy, city17). The standing tram is
   // visible through a forced exit, but the car makes no turn choice just for this look.
   const { Path } = await import('/src/traffic.js');
@@ -176,7 +174,7 @@ def main():
         last = r["samples"][-1]
         check(r["tail"] == [True, False, False, 3], f"tram beyond a short lane: {r['tail']}")
         check(r["spawn"] == [True, True, False, False, False], f"spawning on a tram's lane: {r['spawn']}")
-        check(r["passing"] == [True, False, False, False, True, True], f"passing into a tram's lane: {r['passing']}")
+        check(r["passing"] == [True, False, False, False, True, True, False], f"passing into a tram's lane: {r['passing']}")
         check(r["lanes"] > 40000, f"{r['lanes']} lanes read")
         check(r["lightLanes"] > 1000 and r["carHeads"] > 1000 and r["walkHeads"] > 1000, f"lights: {r['lightLanes']} lanes, {r['carHeads']} car heads, {r['walkHeads']} walkers' heads")
         check(last["cars"] >= 20 and last["moving"] >= 10, f"{last['cars']} cars, {last['moving']} moving after a minute")
