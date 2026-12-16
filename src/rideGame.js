@@ -44,9 +44,15 @@
 // game's consist (src/passengers/consist.js, the T3's saloon): those to alight get ready READY_DIST m out and get off on
 // arrival, the stop's crowd boards through the open doors (counted: no places on the platform yet, step 2), those coming
 // while the tram stands board after them, a full tram leaves the rest; the doorway clear lets the autopilot close
-// (doorwayClear), one point a passenger, 10 for each who could not get off, 15 for each the doors closed on. Not yet: the
-// crowd drawn and walking (step 2), the city's walkers to and from the stop (#1322: the drawn crowd and `come` stand in
-// for them), runners.
+// (doorwayClear), one point a passenger, 10 for each who could not get off, 15 for each the doors closed on. The crowd is
+// drawn (step 2, src/runCrowd.js). Those coming while the tram stands walk in to their door as the line game's comers
+// (src/game.js _spawnWalker: from the platform's ends); with the city's walkers (#1193, src/cityTraffic.js) each is a
+// walker of the traffic first, whose way ends at one of the platform's accesses when the stream has them come, and walks
+// on from there (step 3, src/stopAccess.js, _comeOnFoot); one getting off walks to the access nearest their door and on
+// as one of the city's walkers (walkerOut). One who would miss the tram at a walk but make it at a run runs, on the
+// footways or along the platform, and the driver ready to leave waits for those running, WAITED_FOR points each who got
+// on; those left behind wait for the next, no penalty (src/game.js _updateRunners, the user, #1203: at a platform from
+// where it joins the footways, at a stop on the sidewalk from either way along it).
 //
 // With an end stop (#1146, src/rideGuide.js `guide`) a facing switch's required leg is the way's, not the one it lies
 // in: the desk's chip says the side to take and whether the switch lies so, the minimap shows the way and each
@@ -59,7 +65,7 @@ import { crowdAt, demandAt } from './stopCrowd.js';
 import { rng } from './random.js';
 import { stopZone, arrived, missed, departed, needed } from './stopRules.js';
 import { EXCHANGE } from './cityJunctions.js';
-import { fmtDev, Game } from './game.js';
+import { fmtDev, Game, JOIN_D, RUN_HOPE, RUN_IF, RUN_V, WAITED_FOR } from './game.js';
 import { platformOf } from './platformRules.js';
 import { DERAIL, FROG, derailRisk, stopPassPoints } from './speedRules.js';
 import { CALL_TIME, ENTRY_BACK, PLATE_BACK, SELECT_REACH, shownNumber } from './speedSwitch.js';
@@ -74,12 +80,17 @@ const COME_V = 4.0, COME_NEAR = 60, REBIND_D = 4;
 const NEAR_BACK = 200, NEAR_ON = 60; // m: the route's nearest point looked for round our tram (route.nearest)
 const FRONT_ONLY = [{ Front: true }]; // (Dveře I: the first car's front door alone, src/game.js)
 const COME_HEADWAY = 600; // s: the gap between trams a stop's comers are spread over (src/game.js _comeTo; the line game's from its timetable)
+// (#1203 step 3) a comer on the city's footways is set on its way this many s before the stream has them at the access
+// (at most the access's walk's length away); one not there this many s after it (held at a kerb, at a red light, turned
+// back) walks on as a walker, not to this tram
+const COME_LEAD = 25, COME_LATE = 30;
 const IRON_REACH = 40;  // m ahead the driver walks to a switch with the iron (src/game.js crowbar)
 export const COARSE = 10; // m between the points of our route on the minimap (and inspect's nearest, src/cityDrive.js)
 const STAND = 15;       // m before its stop line a tram standing counts as standing at it (src/lineJunctions.js)
 const SIGNAL_PENALTY = 200; // points for a head passed at stop (src/game.js)
 const SECTION_PENALTY = 300; // points for a shared section's entry head passed at stop (the line game's, src/game.js)
 const TRAM_PENALTY = 400; // points for running into the tram ahead (src/game.js _collision's 'obj.tramAhead')
+const CAR_PENALTY = 300;  // points for a car driven into (src/game.js _collision's default)
 const RECOVER = 10;      // s the tram is held after a collision, or once set back on the rails (the user, 2026-12-14, #1309)
 const END_SHORT = 1;    // m short of a run's pull-in's end the autopilot stands (#1247): the yard's track end
 const PULL_END = 5;     // m from it a tram standing has pulled in: the run's end
@@ -104,7 +115,11 @@ export class RideGame {
     this.data = { line: 'city', tracks };
     // (what the autopilot reads besides, src/autopilot.js: nothing on the track, no runners)
     this.obstacles = [];
-    this.runners = []; // (the line game's comers on foot: none yet, those coming are counted in at the doors, _paxStep)
+    this.runners = []; // (those coming while the tram stands, walking in to their door: _paxStep, the line game's runners)
+    this.onFoot = [];  // (#1203 step 3: the city's walkers on their way to a stop's access, _comeOnFoot)
+    this.paxProblems = []; // (counts and places at each stop: the line game's check, tools/bench/stops.js)
+    this.came = { aboard: 0, left: 0, ran: 0, waited: 0 }; // (of those coming: boarded, left behind, ran, waited for and got on)
+    this.stopAccess = null; // (the run stops' accesses with the city's walkers, src/stopAccess.js: src/cityDrive.js sets it)
     this.carsOnTrack = [];
     this.line = '';
     this.profile = ride; // (its height(s))
@@ -379,7 +394,7 @@ export class RideGame {
     });
   }
 
-  // The stop rules at the run's next stop (src/game.js _updateStops without passengers): standing in its zone the tram
+  // The stop rules at the run's next stop (src/game.js _updateStops): standing in its zone the tram
   // has arrived; with the doors open there, served; moving off, departed; past the zone, the stop is done and scored.
   // A trip's last stop is done once served (the next trip's first stop may be the same platform), and its trip with it.
   _runStep(dt) {
@@ -417,12 +432,25 @@ export class RideGame {
     st.done = true;
     if (this.pax) { // (#1203: whoever still waits for this tram stays on the platform; those who could not get off, 10 each)
       this.pax.hold(false);
-      if (st.alightSet || st.crowdBound) st.waiting -= this.pax.abandon(st.n);
+      if (st.alightSet || st.crowdBound) {
+        // (one who walked or ran in and was still at the doors: back on the platform, where their door was, the same figure)
+        const back = [];
+        st.waiting -= this.pax.abandon(st.n, back);
+        for (const r of back) {
+          r.state = 'left';
+          this.runners.push(r);
+          this.came.aboard--; this.came.left++;
+          st.came[0]--; st.came[1]++;
+          if (r.waitedFor) { this.came.waited--; st.waited--; }
+        }
+      }
+      const bad = this.pax.check();
+      if (bad.length) { this.paxProblems.push({ stop: st.name, bad }); console.warn(`passengers at ${st.name}: ${bad.join('; ')}`); }
       if (st.served && st.alight > 0) this.penalty('leftBehind', st.alight * 10, t('msg.cantAlight', { n: st.alight }));
+      if (st.served && st.waited) this.bonus(WAITED_FOR * st.waited, t('msg.waitedFor', { n: st.waited })); // (_runnersStep)
     }
     if (!st.served) {
-      // (as the line game: a request stop nobody boards or leaves at is passed; no passengers ride here yet, so nobody
-      // does: their `waiting` and `alightFrac` will say, #1183 piece 4)
+      // (as the line game: a request stop nobody boards or leaves at is passed)
       const need = needed(st);
       this.log.push(need ? { name: st.name, trip: st.trip, missed: true } : { name: st.name, trip: st.trip, skipped: true });
       if (need) this.scored(missed(st.name));
@@ -570,7 +598,13 @@ export class RideGame {
     return v;
   }
   keepClear() { return null; } // (no cross street's cars yet to keep a junction clear for, #1190)
-  runnersFor() { return false; }
+  // (the autopilot waits while one runs for the tram: before it was ready to leave, or one it was ready to leave without;
+  // src/game.js) those running along the platform, and on the footways to it: those at most RUN_HOPE s once it is ready (one
+  // on the footways may be held at a kerb or a light; on the platform, a run makes it within RUN_HOPE by its choice)
+  runnersFor(st) {
+    return Game.prototype.runnersFor.call(this, st) || this.onFoot.some((e) => e.st === st && e.ran && !e.taken
+      && (st.readyAt == null || (e.waitedFor && this.clock <= st.readyAt + RUN_HOPE)));
+  }
   // the radio's selector (src/game.js irc): set for the next speed switch whose receiver lies ahead within reach; the
   // ride's other switches are thrown by their contacts, the switch iron or the radio (the menu's automatic switches)
   irc(dir) {
@@ -844,6 +878,18 @@ export class RideGame {
     if (tram.v > 0) tram.v = 0;
     return true; // (held: the drive is cut while it touches)
   }
+
+  // A car of the traffic driven into (src/cityTraffic.js, #1193: the traffic finds it, src/traffic.js _updateRoadCars):
+  // the tram stops and is held RECOVER s, with the line game's points on a run (src/game.js _collision's CAR_PENALTY)
+  collision(what) {
+    this.audio.emit('crash');
+    this.collisions = (this.collisions || 0) + 1;
+    this.holdTimer = RECOVER;
+    this.tram.v = 0;
+    this.tram.force = 0;
+    const text = t('msg.collision', { what });
+    if (this.onRun) this.penalty('collision', CAR_PENALTY, text); else this.msg(text, 'bad', 5);
+  }
   // (#942, #1203) the stop's exchange done as far as the doors are concerned: served, and the doorway clear (src/game.js)
   doorwayClear(st) {
     if (!this.onRun) return false;
@@ -940,12 +986,143 @@ export class RideGame {
       st.crowdFor = Math.max(tram.s, Math.min(st.zone[1], st.target));
       this._boardCrowd(st, st.crowdFor - tram.s);
     }
-    // (those coming while it stands at the stop, its departure not yet taken: in by the doors, counted)
-    if (st.arrived && at && st.departClock === null && this.clock >= (st.nextCome ?? Infinity)) {
-      st.waiting++;
-      this.pax.board(1, st.n);
-      st.nextCome = this.clock + this._comeGap(st);
+    // (those coming while it stands at the stop, its departure not yet taken: in to their door, from the platform's ends or,
+    // with the city's walkers, on the footways to an access first, COME_LEAD s ahead of their time)
+    if (st.arrived && at && st.departClock === null) {
+      const acc = this.stopAccess?.of(st);
+      while (this.clock >= (st.nextCome ?? Infinity) - (acc?.length ? COME_LEAD : 0)) {
+        if (acc?.length) this._comeOnFoot(st, acc); else this._spawnWalker(st);
+        st.nextCome += this._comeGap(st);
+      }
     }
+    this._onFootStep(st, at);
+    this._runnersStep(dt, st);
+  }
+
+  // (#1203 step 3) one coming to the stop on the city's footways: a walker of the traffic set on an access's walk, on the
+  // side with the more room, as far from it as they walk by their time (st.nextCome, at most the walk's length), going to
+  // it; there they walk on to their door as the line game's comer (_spawnWalker from the access: _arrived). With no walker's
+  // slot free, from the access at once
+  _comeOnFoot(st, accs) {
+    const a = accs[Math.floor(this.comeRand() * accs.length)], len = a.walk.path.length;
+    const dir = a.s >= len - a.s ? 1 : -1, room = Math.max(0, dir > 0 ? a.s : len - a.s), due = st.nextCome;
+    const e = { st, a, due, w: null, vRun: RUN_V[0] + this.comeRand() * RUN_V[1] }; // (its run's pace, should it run)
+    e.w = this.stopAccess.traffic.walkerAt(a.walk, a.s, dir, { s: a.s, done: (w, slot) => this._arrived(e, slot) });
+    if (!e.w) { this._spawnWalker(st, null, this._fromAccess(st, a, null)); return; }
+    e.w.s = a.s - dir * Math.min(room, e.w.v * Math.max(0, due - this.clock));
+    this.onFoot.push(e);
+  }
+
+  // the place a comer walks in from at an access: along the track its own, across it within the platform's band
+  _fromAccess(st, a, look) {
+    return { s: a.along, lat: -Math.max(st.band[0], Math.min(st.band[1], -a.lat)), look };
+  }
+
+  // a walker at its access (src/traffic.js walkerAt's done): on to their door while the tram stands, else on as a walker
+  _arrived(e, slot) {
+    e.taken = true;
+    const st = e.st;
+    if (!st.arrived || st.departClock !== null || st.done) return false;
+    this._spawnWalker(st, null, this._fromAccess(st, e.a, slot));
+    const r = this.runners[this.runners.length - 1];
+    if (e.ran) { r.ran = true; r.vRun = e.w.v; }
+    if (e.waitedFor) r.waitedFor = true;
+    return true;
+  }
+
+  // those on their way: one at its access is off the list; one whose walker is gone comes in from the access at once; one not
+  // there COME_LATE s after their time walks on as a walker.
+  // One still on the footways while the tram stands at their stop runs where a walk to their door would not reach it RUN_IF s
+  // before the departure time and a run would RUN_HOPE s after it (src/game.js _updateRunners: to the access, and from it
+  // along the platform to the door nearest it)
+  _onFootStep(now, at) {
+    if (!this.onFoot.length) return;
+    const slots = this.stopAccess?.traffic.slots || [];
+    const here = now && now.arrived && now.departClock === null && at && now.sched != null;
+    this.onFoot = this.onFoot.filter((e) => {
+      if (e.taken) return false;
+      if (here && e.st === now && !e.ran && slots.includes(e.w)) {
+        const left = Math.max(0, now.sched - this.clock), [car, door] = this.frontOnly ? [0, 'Front'] : this._nearestDoor(e.a.along);
+        const far = Math.abs(e.w.s - e.a.s) + Math.abs(this.doorS(car, door) - e.a.along);
+        if (far / e.w.v > left + RUN_IF && far / e.vRun <= left + RUN_HOPE) { e.ran = true; e.w.v = e.vRun; this._ranFor(now); }
+      }
+      const st = e.st;
+      // (its walker gone with its tile, or its slot given to another: in from the access at once, as the stream has them)
+      if (e.w.leave || e.w.walk.gone || !slots.includes(e.w)) {
+        if (st.arrived && st.departClock === null && !st.done) this._spawnWalker(st, null, this._fromAccess(st, e.a, null));
+        return false;
+      }
+      if (this.clock < e.due + COME_LATE) return true;
+      e.w.to = null; e.w.goal = e.w.walked + 100; // (not there in time: on as a walker)
+      return false;
+    });
+  }
+
+  // one more running for the tram at stop st: counted, and said (once in 5 s, src/game.js)
+  _ranFor(st) {
+    this.came.ran++;
+    if (this.clock - (st.runMsgAt ?? -Infinity) < 5) return;
+    st.runMsgAt = this.clock;
+    const n = this.runners.filter((x) => x.st === st && x.ran && x.state === 'walk').length + this.onFoot.filter((e) => e.st === st && e.ran && !e.taken).length;
+    this.msg(t('msg.runners', { n }), 'info');
+  }
+
+  // those walking in to their door (src/game.js _updateRunners, the line game's comers): along the platform to it while the
+  // tram stands, running where a walk would miss it, into its queue near it with the doors passable, left behind as the tram
+  // goes (walking on to where it was). The tram ready to leave (st.readyAt: its time come, nobody at the doors, the doors
+  // open), those running then are waited for (the autopilot: runnersFor), WAITED_FOR points each who gets on (_finishStop)
+  _runnersStep(dt, now) {
+    const tr = this.tram, here = now && now.arrived && now.departClock === null && this._atStop(now);
+    if (here && now.readyAt == null && now.sched != null && this.clock >= now.sched && now.waiting === 0 && now.alight === 0 && this.doorState === 'open') {
+      now.readyAt = this.clock;
+      for (const r of this.runners) if (r.st === now && r.ran && (r.state === 'walk' || r.state === 'door')) r.waitedFor = true;
+      for (const e of this.onFoot) if (e.st === now && e.ran && !e.taken) e.waitedFor = true;
+    }
+    if (!this.runners.length) return;
+    for (const r of this.runners) {
+      if (r.state === 'walk' || r.state === 'left') {
+        if (r.state === 'walk' && this._atStop(r.st)) r.target = this.doorS(r.car, r.door);
+        const d = r.target - r.s;
+        if (r.state === 'walk' && !r.ran && r.st === now && here && now.sched != null) {
+          const left = Math.max(0, now.sched - this.clock), far = Math.abs(d);
+          if (far / r.v > left + RUN_IF && far / r.vRun <= left + RUN_HOPE) { r.ran = true; this._ranFor(now); }
+        }
+        const step = (r.ran && r.state === 'walk' ? r.vRun : r.v) * dt;
+        r.s += Math.sign(d) * Math.min(Math.abs(d), step);
+        if (r.state === 'walk' && here && r.st === now && Math.abs(d) <= JOIN_D && this._doorPassable(r.car, r.door)) r.state = 'join';
+        else if (Math.abs(d) <= step && r.state === 'walk') r.state = 'door';
+      }
+      if (r.state === 'door' || r.state === 'walk' || r.state === 'join') {
+        if ((r.state === 'door' || r.state === 'join') && this._doorPassable(r.car, r.door) && this._atStop(r.st) && tr.v < 0.05) {
+          r.st.waiting++;
+          // (where they stand, in their car's frame: x along it from its middle, z right of it; at their own pace, a runner at their run)
+          const mid = tr.s - (tr.length / tr.cars) * (r.car + 0.5);
+          this.pax.board(1, r.st.n, { car: r.car, door: r.door, who: r, x: r.s - mid, z: -r.lat, approach: r.ran ? r.vRun : r.v });
+          r.state = 'aboard';
+          this.came.aboard++;
+          (r.st.came ||= [0, 0])[0]++;
+          if (r.waitedFor) { this.came.waited++; r.st.waited = (r.st.waited || 0) + 1; }
+        } else if (tr.s > r.st.zone[1] + 2 || (tr.v > 0.5 && this.doorState === 'closed')) {
+          r.state = 'left';
+          this.came.left++;
+          (r.st.came ||= [0, 0])[1]++;
+        }
+      }
+    }
+    this.runners = this.runners.filter((r) => !(r.state === 'aboard' || (r.state === 'left' && tr.s - r.s > 150)));
+  }
+
+  // (#1203 step 3, src/passengerView.js _ghost) the access of a run stop nearest s along the route, or null: none with the
+  // city's walkers
+  accessNear(st, s) { return this.stopAccess?.near(st, s) ?? null; }
+
+  // one getting off at an access (src/passengerView.js _walkOff): on as one of the city's walkers, away along its walk on
+  // the side with the more room, drawn at once
+  walkerOut(a) {
+    const T = this.stopAccess?.traffic;
+    if (!T || a.walk.gone) return;
+    const len = a.walk.path.length;
+    T.walkerAt(a.walk, a.s, a.s >= len - a.s ? -1 : 1, null, 1);
   }
 
   // the comers' rate at a stop the tram has come to (src/game.js _comeTo; the gap between trams COME_HEADWAY)
@@ -1076,7 +1253,7 @@ export class RideGame {
 
 // The stop's crowd to the doors and the doors along the track: the line game's own (src/game.js), on the run's route (its
 // `offset`), stops (`i` their place in the run's, the passengers' tag; `walk` and `band`: platformOf) and set (#1203)
-for (const k of ['_boardCrowd', '_rebindCrowd', '_pickDoors', 'doorS', '_nearestDoor', 'platformEnds']) RideGame.prototype[k] = Game.prototype[k];
+for (const k of ['_boardCrowd', '_rebindCrowd', '_pickDoors', 'doorS', '_nearestDoor', 'platformEnds', '_spawnWalker', '_doorPassable']) RideGame.prototype[k] = Game.prototype[k];
 
 // The rail under each axle, the heating controls and temperatures: the line game's rules on the ride's route.
 for (const k of ['_initAdhesion', 'muAt', '_initClimate', '_updateClimate', 'setHeating', 'heatingDraws']) RideGame.prototype[k] = Game.prototype[k];

@@ -26,6 +26,8 @@ const LEAVE = 3; // s an alighter walks on after the core lets them go, where th
 // step (across the car lane to the sidewalk at a Vienna-type stop nearly straight); m short of the platform's end where they go
 // (past it on a Vienna-type stop's sidewalk), m at least from where they start; s at most; rad/s
 const OFF_V = 1.3, OFF_SPREAD = 0.08, OFF_SIDE = 0.8, OFF_CROSS = 0.95, OFF_SHORT = 0.3, OFF_PAST = 2, OFF_MIN = 3, OFF_MAX = 90, TURN_V = 4;
+// (#1203) m before a platform's access on the city's page where one getting off turns from their lane to the access's place
+const ACCESS_TURN = 4;
 const SHIRTS = [0x8b2f2f, 0x2f4f8b, 0x3c6b3c, 0x666666, 0xc29a3a, 0x222222, 0x8a5a9a, 0xd0d0d0, 0x2a5c63, 0xa8523a]; // (the stop crowd's, src/models.js)
 const TURN_BACK = new THREE.Matrix4().makeRotationY(Math.PI / 2); // (src/people.js multiplies a record's matrix by its TURN)
 const UP = new THREE.Vector3(0, 1, 0);
@@ -185,12 +187,15 @@ export class PassengerView {
       return q.s > lo - 15 && q.s < hi + 15;
     });
     if (!st) return g;
-    const o = route.at(q.s), [lo, hi] = game.platformEnds(st), dir = hi - q.s < q.s - lo ? 1 : -1, w = st.walk;
-    const end = w.vienna ? (dir > 0 ? Math.max(hi + OFF_PAST, q.s + 2 * OFF_MIN) : Math.min(lo - OFF_PAST, q.s - 2 * OFF_MIN))
+    const o = route.at(q.s), [lo, hi] = game.platformEnds(st), w = st.walk;
+    // (#1203: on the city's page, to the platform's access nearest their door, where they walk on as one of the city's
+    // walkers, src/rideGame.js accessNear, walkerOut)
+    const acc = game.accessNear?.(st, q.s), dir = acc ? (acc.along >= q.s ? 1 : -1) : hi - q.s < q.s - lo ? 1 : -1;
+    const end = acc ? acc.along : w.vienna ? (dir > 0 ? Math.max(hi + OFF_PAST, q.s + 2 * OFF_MIN) : Math.min(lo - OFF_PAST, q.s - 2 * OFF_MIN))
       : dir > 0 ? Math.max(hi - OFF_SHORT, q.s + OFF_MIN) : Math.min(lo + OFF_SHORT, q.s - OFF_MIN);
     g.along = {
       s: q.s, lat: -o.hy * (g.p.x - o.x) + o.hx * (-g.p.z - o.y), dir, lane: -(w.lane + ((s.n % 5) - 2) * OFF_SPREAD),
-      end, dy: g.p.y - game.profile.height(q.s), side: w.vienna ? OFF_CROSS : OFF_SIDE,
+      end, dy: g.p.y - game.profile.height(q.s), side: w.vienna ? OFF_CROSS : OFF_SIDE, access: acc,
     };
     return g;
   }
@@ -205,8 +210,10 @@ export class PassengerView {
       g.p.x += Math.cos(g.yaw) * 1.2 * dt; g.p.z -= Math.sin(g.yaw) * 1.2 * dt; g.walked += 1.2 * dt;
       return true;
     }
-    if (t - g.t0 > OFF_MAX || (a.dir > 0 ? a.s >= a.end : a.s <= a.end)) return false;
+    if (a.dir > 0 ? a.s >= a.end : a.s <= a.end) { if (a.access) this.game.walkerOut(a.access); return false; }
+    if (t - g.t0 > OFF_MAX) return false;
     if (dt === 0) return true;
+    if (a.access && Math.abs(a.end - a.s) < ACCESS_TURN) a.lane = a.access.lat; // (off their lane to the access's place)
     const game = this.game, route = game.route, step = OFF_V * dt;
     // (to their lane from either side: the core lets them go 3.1 m right of the cars' middle, two steps out of the door)
     const side = Math.max(-step * a.side, Math.min(step * a.side, a.lat - a.lane)), ds = a.dir * Math.sqrt(step * step - side * side);

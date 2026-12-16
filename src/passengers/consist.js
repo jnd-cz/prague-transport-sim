@@ -146,6 +146,9 @@ export function createConsist(layout, { cars, crush, rand }) {
       return tally.start;
     },
     get aboard() { return set.reduce((n, car) => n + aboard(car), 0); },
+    // Crossings at the doors, counted separately even when one boards as another steps off (tools/bench/stops.js).
+    get boarded() { return tally.in; },
+    get alighted() { return tally.out; },
     // passengers still to alight (scheduled, not yet down the steps), and boarders of a stop's tag not yet up them
     get toAlight() { return set.reduce((n, car) => n + outgoing(car), 0); },
     waiting(tag) {

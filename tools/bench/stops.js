@@ -42,9 +42,40 @@ export function stopsWatch(game) {
       pulses: a.pulses, steps: a.changes, decel: +a.decel.toFixed(2), jerk: +a.jerk.toFixed(2), shoesAtSpeed: a.shoes, restarts: a.restarts, err: a.err, behind: a.behind, arr: Math.round(game.clock - st.sched) });
     a = null;
   };
+  // #1203: a call's actual crossings from the consist's counters. Keep the stop as of this step's start:
+  // the last passenger off can end the trip in this very step. A drive cut short has no final dwell.
+  // RideGame starts at its selected call without the line game's opts.startStop. Capture it before nextStop moves.
+  const first = game.stops[game.opts.startStop ?? game.nextStop];
+  const calls = new Map(), pax = game.pax;
+  let boarded = pax?.boarded, alighted = pax?.alighted, since = null, reason = null;
+  // The autopilot closes once the doorway is clear, the departure time has come and nobody runs for it.
+  // Charge overlapping waits to the exchange first. A hold with the doors shut counts against moving off.
+  const phase = (st) => {
+    if (!st.served) return 'opening';
+    if (game.doorState === 'closed') return game.pilot?.stopWhy || 'starting';
+    if (game.doorState === 'closing') return 'closing';
+    if (!game.doorwayClear(st)) return 'exchange';
+    if (!st.last && game.clock < st.sched) return 'timetable';
+    return game.runnersFor?.(st) ? 'runners' : 'closing';
+  };
   return {
-    before: () => null,
-    after: () => {
+    before: () => {
+      const st = game.stops[game.nextStop];
+      if (pax && st) {
+        if (!calls.has(st)) calls.set(st, { aboard: pax.aboard, waiting: st.waiting, frac: st.alightFrac, in: 0, out: 0, phases: {} });
+        reason = st.arrived && !st.done && st.departClock == null ? phase(st) : null;
+        since = game.clock;
+      }
+      return st;
+    },
+    after: (call) => {
+      if (pax && call) {
+        const c = calls.get(call);
+        c.in += pax.boarded - boarded; c.out += pax.alighted - alighted;
+        boarded = pax.boarded; alighted = pax.alighted;
+        if (reason) c.phases[reason] = (c.phases[reason] || 0) + (game.clock - since);
+        if (call.done && c.end == null) c.end = game.clock;
+      }
       const tr = game.tram, n = tr.notch, st = game.stops[game.nextStop];
       R.steps++;
       // (the passengers' exchange, #249: from the doors open at the stop to the last one across them)
@@ -160,6 +191,13 @@ export function stopsWatch(game) {
         comfort: Math.round(game.penalties.comfort || 0), overspeed: Math.round(game.penalties.speed || 0), late: Math.round(game.penalties.late || 0),
         // (the passengers, #249: the stops where their counts or places went wrong, game.paxProblems; the exchanges' seconds from the
         // doors open to the last one across, mean and longest)
+        paxStops: [...calls].map(([st, c]) => {
+          const end = st.departClock ?? c.end;
+          return { name: st.name, aboard: c.aboard, waiting: c.waiting, frac: c.frac, in: c.in, out: c.out, came: st.came ?? null, leftFull: st.leftFull || 0,
+            sched: st.sched, arrive: st.arriveClock ?? null, served: st.served, done: st.done,
+            phases: Object.fromEntries(Object.entries(c.phases).map(([k, v]) => [k, +v.toFixed(2)])),
+            dwell: end == null || st.arriveClock == null ? null : +(end - st.arriveClock).toFixed(1) };
+        }),
         paxProblems: (game.paxProblems || []).length, paxProblem: (game.paxProblems || [])[0] ?? null,
         // (those walking in while the tram stood at a stop, #249: boarded, left behind, ran for it, waited for and got on)
         cameAboard: game.came?.aboard ?? null, cameLeft: game.came?.left ?? null, cameRan: game.came?.ran ?? null, cameWaited: game.came?.waited ?? null,
@@ -172,7 +210,7 @@ export function stopsWatch(game) {
         // (the departures on time by D 1/2 § 16: from the first stop 0-59 s after the timetable's time, from the others 0-179 s; the
         // timetable has whole minutes only, #460. The terminus is left out)
         depOnTime: ((D) => (D.length ? +(D.filter((x) => x.dev >= 0 && x.dev < (x.first ? 60 : 180)).length / D.length).toFixed(2) : null))(
-          game.stops.filter((x, i) => i < game.stops.length - 1 && x.departClock != null && x.sched != null).map((x) => ({ dev: x.departClock - x.sched, first: x === game.stops[game.opts.startStop] }))),
+          game.stops.filter((x, i) => i < game.stops.length - 1 && x.departClock != null && x.sched != null).map((x) => ({ dev: x.departClock - x.sched, first: x === first }))),
         stretches: R.stretches.map((q, i) => ({ to: q.to, drive: q.drive, brake: q.brake, secs: Math.round((R.stretches[i + 1]?.t0 ?? game.clock) - (q.tMove ?? q.t0)), quick: q.quick == null ? null : Math.round(q.quick), hand: q.hand == null ? null : Math.round(q.hand), sched: q.sched == null ? null : Math.round(q.sched), tt: q.tt == null ? null : Math.round(q.tt),
           arr: q.st.arriveClock == null ? null : Math.round(q.st.arriveClock - q.st.sched), dep: q.st.departClock == null ? null : Math.round(q.st.departClock - q.st.sched), came: q.st.came ?? null, held:Object.fromEntries(Object.entries(q.held).map(([k, v]) => [k, Math.round(v)])) })) };
     },
