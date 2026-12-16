@@ -180,7 +180,16 @@ class OnThePage(unittest.TestCase):
                           const traffic = window.ride.traffic.traffic;
                           traffic.game.trafficCycles = [{ car: 42, cycle: 'test recovery' }];
                           const r = await B.run({ seed: 3, checks: ['u3', 'redruns', 'stops', 'traffic'], secs: 120 });
-                          return { o, r, rel: window.ride.ride.s - window.ride.ride.line.s0, paused: window.ride.paused };
+                          // City17 could reach the track cutoff with 50 people still aboard. Move the marker here
+                          // without taking another step. Completion follows the stop, even if the page took tripEnd.
+                          const A = window.ride, L = A.ride.line, last = A.game.stops.find((s) => s.last);
+                          const done = async () => (await B.run({ checks: ['u3'], limit: 0 })).u3.done;
+                          L.rec.trips[0].s1 = A.ride.s - L.s0;
+                          const rolling = await done();
+                          last.served = true;
+                          const unloading = await done();
+                          last.done = true;
+                          return { o, r, rel: A.ride.s - L.s0, paused: A.paused, terminal: [rolling, unloading, await done()] };
                         }""")
                         self.assertEqual(errors, [])
                         runs.append(r)
@@ -188,6 +197,7 @@ class OnThePage(unittest.TestCase):
                     a, b = runs
                     self.assertEqual(a["o"]["line"], "17")
                     self.assertTrue(a["paused"])
+                    self.assertEqual(a["terminal"], [False, False, True])
                     self.assertIn({"car": 42, "cycle": "test recovery"}, a["r"]["traffic"]["stats"]["recoveredCycles"])
                     u3 = a["r"]["u3"]
                     self.assertGreater(u3["s"], 50, u3)  # (two minutes from the first stop: it left it)

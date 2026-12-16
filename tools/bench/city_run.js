@@ -190,6 +190,14 @@ function prefetch(A) {
   if (X?.feed?.prefetch) X.feed.prefetch(...X.traffic.focus());
 }
 
+// The track can end while the tram is still braking, or short of the last door exchange. RideGame keeps
+// each stop's state across route updates. The page consumes tripEnd inside the same step that sets it.
+function terminus(G) {
+  const last = G.stops.find((st) => st.last && !st.skipped);
+  if (!last) throw new Error('no terminal call on this run');
+  return last;
+}
+
 // The run on the page driven through its first trip by the autopilot; per check asked its result, as the line game's.
 // `secs`: of the game's time at most (a run not done then says so, `done` false)
 export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], load = null, h = 1 / 30, chunk = 600, limit = 1e6, secs = Infinity } = {}) {
@@ -199,7 +207,7 @@ export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], lo
   A.paused = true;
   A.pilot = new Autopilot();
   G.pilot = A.pilot; // (for the watchers: what it stops for, tools/bench/stops.js)
-  const tr0 = L.rec.trips[0], goal = L.s0 + tr0.s1 - 1, t0 = G.clock, wall = performance.now();
+  const tr0 = L.rec.trips[0], last = terminus(G), t0 = G.clock, wall = performance.now();
   const R = { hits: [], overlaps: 0, overlapAt: [], conflictsOpen: 0, car: null };
   const weather = checks.find((c) => WEATHERS[c]);
   const W = watchers(A, weather ? [...checks, 'stops'] : checks, R, load), ws = Object.values(W);
@@ -209,14 +217,14 @@ export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], lo
   let mem = [], stuck;
   try {
     stuck = await drive(A, { h, chunk, limit,
-      until: () => A.ride.s >= goal || !G.onRun || G.finished || G.clock - t0 >= secs,
+      until: () => last.done || !G.onRun || G.finished || G.clock - t0 >= secs,
       each: (when) => {
         if (when === 'before') mem = ws.map((w) => w.before());
         else if (when === 'after') ws.forEach((w, i) => w.after(mem[i]));
         else secondly(A, R);
       } });
   } finally { if (collision) G.collision = collision; }
-  const done = A.ride.s >= goal || G.finished || G.ended?.why === 'end' || !!G.tripEnd, T = A.trams;
+  const done = last.done && last.served, T = A.trams;
   const at = { trip: tr0.id, line: tr0.line, from: tr0.from, to: tr0.to, s: Math.round(relOf(A)), km: +((A.ride.s - L.s0) / 1000).toFixed(2),
     minutes: +((G.clock - t0) / 60).toFixed(1), done, wallS: Math.round((performance.now() - wall) / 1000), seed };
   const out = {};
@@ -332,7 +340,7 @@ export async function replayTo(at, { h = 1 / 30, chunk = 600, watch = 0 } = {}) 
   // (the frames draw nothing meanwhile, as in the check's run, tools/headless.py: a frame drawn loads the scenery's tiles
   // round the camera, whose heights the cars read where they are held, src/cityTraffic.js cityGround, and the replay would
   // part from the run it replays; city17 seed 1 between 3 and 7 km. Its progress in the page's title)
-  const drew = window.headlessDraw, goal = L.s0 + L.rec.trips[0].s1 - 1;
+  const drew = window.headlessDraw, last = watch && terminus(G);
   let seen = false;
   const watching = () => {
     if (!watch || !(seen ||= there())) return false;
@@ -344,7 +352,7 @@ export async function replayTo(at, { h = 1 / 30, chunk = 600, watch = 0 } = {}) 
   window.watchedRun = watch ? { get watching() { return seen; }, stop: null } : null; // (stop: a test's end, tools/test_city_watch.py)
   try {
     await drive(A, { h, chunk, limit: 1e6,
-      until: () => (watch ? A.ride.s >= goal : there()) || !G.onRun || G.finished || (watch && window.watchedRun?.stop?.()),
+      until: () => (watch ? last.done : there()) || !G.onRun || G.finished || (watch && window.watchedRun?.stop?.()),
       pace: () => (watching() ? (G.paused ? 0 : watch) : null),
       each: (when) => {
         if (when === 'second') document.title = `${seen ? 'Watching' : 'Replay'}: s ${Math.round(relOf(A))}, ${clockOf(G.clock)}${seen ? '' : ` (to ${at})`}`;
