@@ -56,6 +56,10 @@ RUN = """async () => {
   bore.links[0].push({ walk: approach, s: 6 });
   portal.foot = { step: 3 };
   out.portal.push(portal._walkHeight({ walk: approach, s: 5 }, -1, 0), portal._walkHeight({ walk: bore, s: 1 }, 1, 0));
+  // The actual mouth on the same level: preserve the approach grade, even near a tunnel.
+  portal.ground.surface = (x) => x >= -2 && x <= 22 ? 100.5 : 100;
+  out.portal.push(portal.cityLane[0][0].path.hf(1, 0), portal._walkHeight({ walk: approach, s: 5 }, -1, 0));
+  portal.ground.surface = level;
   approach.links[1].length = 0;
   out.portal.push(portal._walkHeight({ walk: approach, s: 5 }, -1, 0));
   // The passing car on city17, seed 1 at s 12073 (#1193): lane beside a tram on the rails. Only the traffic on
@@ -196,7 +200,7 @@ def main():
         for s in r["samples"]:
             print("  ", json.dumps(s))
         last = r["samples"][-1]
-        check(r["portal"] == [100, 100, 107, 100, 100, 100, 107], f"surface at a tunnel mouth: {r['portal']}")
+        check(r["portal"] == [100, 100, 107, 100, 100, 100, 100.5, 100.5, 107], f"surface at a tunnel mouth: {r['portal']}")
         check(r["tail"] == [True, False, False, 3], f"tram beyond a short lane: {r['tail']}")
         check(r["spawn"] == [True, True, False, False, False], f"spawning on a tram's lane: {r['spawn']}")
         check(r["passing"] == [True, False, False, False, True, True, False], f"passing into a tram's lane: {r['passing']}")

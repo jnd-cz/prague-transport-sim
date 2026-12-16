@@ -804,8 +804,9 @@ export class Traffic {
       road.hf = (x, y) => {
         const z = surface(x, y);
         if ((x - u) ** 2 + (y - v) ** 2 > reach ** 2) return z;
-        const floor = tunnel.hf(x, y);
-        return z > floor + 0.1 ? floor : z;
+        // A genuine slope onto a tunnel stays as surveyed. A rock face is another level at the mouth.
+        const floor = tunnel.hf(u, v);
+        return z > floor + 0.1 && this.ground.surface(u, v) > floor + LEVEL_APART ? floor : z;
       };
       for (const lane of road.lanes) lane.path.hf = road.hf;
     }
@@ -3037,7 +3038,6 @@ export class Traffic {
         const fromEnd = walk.under ? link.s > 0 : end;
         const p = approach.path.at(fromEnd ? approach.path.length - step : step);
         const floor = this.ground.surface(p.x, p.y);
-        if (z > floor + LEVEL_APART) return floor;
         if (z > floor + 0.3) {
           const [u, v] = approach.path.p.at(fromEnd ? -1 : 0);
           if (this.ground.surface(u, v) > floor + LEVEL_APART) return floor;
