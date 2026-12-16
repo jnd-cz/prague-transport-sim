@@ -27,9 +27,16 @@ structure of its own, whatever stands over it:
 - **The floor:** the survey's underground areas, each at the axis's top of rail there: a road or the tram's area
   ROAD_UNDER m under it, so that the rails' heads stand out of it, a footway or a kerb KERB_OVER m over it; and under
   them a strip of the whole width 0.3 m under the rails, the floor of a tunnel with no survey.
-- **The portals:** at each end a face from the tube up to the ground over it (no lower than 0.6 m over the tube's top);
-  beside a round tube the rock's face up to REACH m either side as far as the ground stands over the rails there. A
-  square tube's sides are the cutting's walls, the ground's own (tools/ground_mesh.py leaves the mouth open in them).
+- **The portals:** at each end of a square tube a face from the tube up to the ground over it (no lower than 0.6 m
+  over the tube's top); its sides are the cutting's walls, the ground's own (tools/ground_mesh.py leaves the mouth open
+  in them). A round tube's portal (`portal`) is a headwall of dressed stone HEAD_OUT m out of the rock's face, HEAD_SIDE
+  m past the vault's walls and HEAD_OVER m over its crown, the arch ringed by ARCH_RING m of larger stones and the top
+  capped by a coping; over it the rock's face up to the hill, and beside it the rock's face up to REACH m either side as
+  far as the ground stands over the rails there. Before it the ground lies at the rails' (tools/ground_mesh.py: the
+  approach, a cut into the hill), and wing walls stand on the cut's sides (`wing_lines`), from the headwall out as far
+  as the ground beside stands WING_FROM m or more over the rails, their tops WING_OVER m over it, no higher than the
+  headwall's. Before, the rock's plain face stood at the mouth and the hill's ground closed it (#1145's picture of the
+  Vysehrad tunnel's south mouth).
 - **An opening** (`opened`): a box's mouth whose cutting ends in a wall round it, a U in plan (Barrandov's four: the
   maintainer, #1152), opens along that wall and not along a line across: inside it the roof, the floor and the walls
   give way to the cutting's, the ground lies at the rails' (the approach), and the portal's face stands on the wall from
@@ -95,6 +102,19 @@ DAYLIGHT, SHADES, DARK = 12.0, 10, 0.2   # m: the day falls to 1/e this far in; 
 VAULT, STONE = (0x5d, 0x5a, 0x52), (0x8b, 0x84, 0x75)
 BOXED, HEADWALL = (0x6c, 0x6a, 0x65), (0x9a, 0x97, 0x90)
 FLOOR = {"road": (0x55, 0x56, 0x5a), "other": (0xa3, 0x9d, 0x90)}
+HEAD_SIDE = 1.5     # m past the vault's walls the headwall reaches either side
+HEAD_OVER = 1.2     # m from the vault's crown to the headwall's top, under its coping
+HEAD_OUT = 0.4      # m the headwall stands out of the rock's face
+ARCH_RING = 0.6     # m: the arch's ring of stones round the opening
+COPE, COPE_OVER = 0.2, 0.1  # m: the coping's height, and how far it overhangs the wall under it
+WING_PAD = 0.5      # m past the tube's width: the cut before a mouth (Plan.approaches) and its wing walls' faces
+VAULT_WALL = WING_PAD  # m: a round tube's walls, the ground over them as over the vault (Plan.outline): the ground's step
+                       # to the hill beside stands behind the vault's wall, not in it (the green band, docs/knowledge.md)
+WING_T = 0.5        # m: a wing wall's thickness, into the hill
+WING_STEP = 1.0     # m along a wing wall between its posts
+WING_FROM = 0.5     # m over the rails: lower ground beside the cut needs no wall (tools/ground_mesh.py TUNNEL_OVER)
+WING_OVER = 0.3     # m: a wing wall's top over the ground it holds back
+ASHLAR, ARCH, COPING = (0x98, 0x8f, 0x7c), (0xae, 0xa4, 0x8b), (0x74, 0x6f, 0x66)  # (a sandstone a shade over the rock's)
 
 
 class Axis:
@@ -199,11 +219,11 @@ class Plan:
     def middle(self):
         return self.A.p[len(self.A.p) // 2]
 
-    def whole(self):
-        """The tube's outline in plan (a polygon), its openings in it."""
+    def whole(self, wall=0.0):
+        """The tube's outline in plan (a polygon), its openings in it; `wall` m wider either side."""
         import shapely
         A, n = self.A, len(self.A.p)
-        ring = [A.at(i, self.hi[i], 0)[:2] for i in range(n)] + [A.at(i, self.lo[i], 0)[:2] for i in reversed(range(n))]
+        ring = [A.at(i, self.hi[i] + wall, 0)[:2] for i in range(n)] + [A.at(i, self.lo[i] - wall, 0)[:2] for i in reversed(range(n))]
         p = shapely.Polygon(ring)
         return p if p.is_valid else p.buffer(0)
 
@@ -213,9 +233,15 @@ class Plan:
         q = [o for o in self.openings if o is not None]
         return shapely.union_all(q) if q else None
 
+    @property
+    def wall(self):
+        """m of masonry either side of the tube that the ground stands on: a round tube's vault (VAULT_WALL), a box's none
+        (its sides are the cutting's walls, or the street's ground right over them)."""
+        return VAULT_WALL if self.shape == "round" else 0.0
+
     def outline(self):
-        """The tube's outline in plan (a polygon), less its openings: where it has a roof."""
-        o, q = self.whole(), self.open_area()
+        """The tube's outline in plan (a polygon) with its walls, less its openings: where it has a roof."""
+        o, q = self.whole(self.wall), self.open_area()
         return o if q is None else o.difference(q)
 
     def mouths(self):
@@ -226,13 +252,13 @@ class Plan:
         for k, i in enumerate((0, len(self.A.p) - 1)):
             q = self.openings[k]
             if q is None:
-                out.append((self.A.at(i, self.lo[i], 0)[:2], self.A.at(i, self.hi[i], 0)[:2]))
+                out.append((self.A.at(i, self.lo[i] - self.wall, 0)[:2], self.A.at(i, self.hi[i] + self.wall, 0)[:2]))
                 continue
             edge = shapely.line_merge(q.boundary.intersection(self.whole().buffer(1e-6)))
             out += [tuple(g.coords) for g in shapely.get_parts(edge) if g.geom_type == "LineString" and g.length > 0.01]
         return out
 
-    def approaches(self, pad=0.5):
+    def approaches(self, pad=WING_PAD):
         """The ground before each mouth (polygons): its opening, or the tube's width APPROACH m long."""
         import shapely
         out = []
@@ -384,6 +410,17 @@ def mouth_frame(p, k):
     """Mouth k's frame: (ring, at(s, lat) -> (x, y)), s m into the tube from the mouth's ring, lat m left of the axis."""
     i, into = (0, 1.0) if k == 0 else (len(p.A.p) - 1, -1.0)
     return i, lambda s, lat: p.A.at(i, lat, 0.0, into * s)[:2]
+
+
+def wing_lines(p):
+    """A round tube's cut before each mouth, its two sides: [((x, y), (x, y))]. The ground steps there
+    (tools/ground_mesh.py tube_ground stands the cut's corners apart), the wing walls stand on them. (Its back is the
+    mouth's line, as wide as the tube with its walls: VAULT_WALL is WING_PAD.)"""
+    out = []
+    for i, sign in ((0, -1.0), (len(p.A.p) - 1, 1.0)):
+        for lat in (float(p.lo[i]) - WING_PAD, float(p.hi[i]) + WING_PAD):
+            out.append((p.A.at(i, lat, 0)[:2], p.A.at(i, lat, 0, sign * APPROACH)[:2]))
+    return out
 
 
 def opened(p, facts=(), walls=None):
@@ -612,6 +649,7 @@ def tunnel(p, ground):
         f = light(min((s[i] + s[i + 1]) / 2, s[-1] - (s[i] + s[i + 1]) / 2))
         return lit.setdefault((tuple(round(c * f) for c in colour), f), [])
     face = []
+    parts = {STONE: face}   # (a round tube's portal's parts by colour: portal)
     prof = [profile(p, i) for i in range(n)]
     floors = []
     for u in floor:
@@ -711,13 +749,14 @@ def tunnel(p, ground):
                 l0, l1 = (float((np.asarray(c) - base) @ left) for c in (g.coords[0], g.coords[-1]))
                 quad(face, A.at(i, l0, -0.3), A.at(i, l1, -0.3), A.at(i, l1, max(over(i, l1, sign), crown)), A.at(i, l0, max(over(i, l0, sign), crown)))
             continue
-        for (l0, h0), (l1, h1) in zip(prof[i], prof[i][1:]):
-            quad(face, A.at(i, l0, h0), A.at(i, l1, h1), A.at(i, l1, max(over(i, l1, sign), crown)), A.at(i, l0, max(over(i, l0, sign), crown)))
         if p.shape != "round":
+            for (l0, h0), (l1, h1) in zip(prof[i], prof[i][1:]):
+                quad(face, A.at(i, l0, h0), A.at(i, l1, h1), A.at(i, l1, max(over(i, l1, sign), crown)), A.at(i, l0, max(over(i, l0, sign), crown)))
             continue
-        # (the rock's face beside the vault, outwards as far as the ground stands over the rails)
-        for side, edge in ((-1, float(p.lo[i])), (1, float(p.hi[i]))):
-            lat, was = edge, max(over(i, edge, sign), crown)
+        top = portal(p, i, sign, prof[i], parts, lambda lat, i=i, sign=sign: over(i, lat, sign), ground)
+        # (the rock's face beside the headwall, outwards as far as the ground stands over the rails)
+        for side, edge in ((-1, float(p.lo[i]) - HEAD_SIDE), (1, float(p.hi[i]) + HEAD_SIDE)):
+            lat, was = edge, max(over(i, edge, sign), top)
             while abs(lat - edge) < REACH - 1e-9:
                 l1 = lat + side * 2
                 h1 = over(i, l1, sign)
@@ -726,7 +765,91 @@ def tunnel(p, ground):
                 quad(face, A.at(i, lat, -0.3), A.at(i, l1, -0.3), A.at(i, l1, h1), A.at(i, lat, was))
                 lat, was = l1, h1
     runs = [(c, 1, P) for (c, _), P in sorted(lit.items(), key=lambda q: -q[0][1]) if P] + [(stone, 0, face)]
+    runs += [(c, 0, parts.get(c) or []) for c in (ASHLAR, ARCH, COPING)]
     return [r for r in runs if r[2]]
+
+
+def portal(p, i, sign, prof, parts, over, ground):
+    """A round tube's portal at ring i (sign: -1 at its start, 1 at its end) into parts {colour: [points]}: the headwall
+    round the vault's mouth, the arch's ring, the coping, the rock's face over it up to the hill (over(lat): the ground's
+    height over the rails just inside the portal) and the wing walls before it. Its top over the rails (the coping's)."""
+    import shapely
+    A = p.A
+    wall, ring_, cope = (parts.setdefault(c, []) for c in (ASHLAR, ARCH, COPING))
+    face = parts.setdefault(STONE, [])
+    lo, hi = float(p.lo[i]), float(p.hi[i])
+    L0, L1, H = lo - HEAD_SIDE, hi + HEAD_SIDE, float(p.top[i]) + HEAD_OVER
+    out = sign * HEAD_OUT
+
+    def lay(dst, poly, along):
+        """A polygon in the portal's plane ((offset to the left, height over the rails)) `along` m out, its triangles."""
+        for part in shapely.get_parts(poly):
+            if part.geom_type != "Polygon" or part.area < 1e-4:
+                continue
+            for t in shapely.constrained_delaunay_triangles(part).geoms:
+                dst += [A.at(i, lt, h, along) for lt, h in list(t.exterior.coords)[:3]]
+    opening = shapely.Polygon(prof)
+    opening = opening if opening.is_valid else opening.buffer(0)
+    rect = shapely.box(L0, -0.3, L1, H)
+    arch = opening.buffer(ARCH_RING).intersection(rect)
+    lay(wall, rect.difference(arch), out)
+    lay(ring_, arch.difference(opening), out)
+    # (the vault's reveal from the headwall's face back to the rock's, the arch's stones; the headwall's two ends)
+    for (l0, h0), (l1, h1) in zip(prof, prof[1:]):
+        quad(ring_, A.at(i, l0, h0, out), A.at(i, l1, h1, out), A.at(i, l1, h1, 0.0), A.at(i, l0, h0, 0.0))
+    for lt in (L0, L1):
+        quad(wall, A.at(i, lt, -0.3, out), A.at(i, lt, H, out), A.at(i, lt, H, 0.0), A.at(i, lt, -0.3, 0.0))
+    # (the coping: a slab COPE m high over the headwall's top, overhanging its face and its ends)
+    c0, c1, f, top = L0 - COPE_OVER, L1 + COPE_OVER, out + sign * COPE_OVER, H + COPE
+    box(cope, A, i, (c0, c1), (f, 0.0), (H, top))
+    # (over the coping the rock's face, up to the hill just inside, every metre across)
+    n = max(1, math.ceil(c1 - c0))
+    lats = [c0 + (c1 - c0) * k / n for k in range(n + 1)]
+    ups = [max(over(lt), top) for lt in lats]
+    for (la, ua), (lb, ub) in zip(zip(lats, ups), zip(lats[1:], ups[1:])):
+        if max(ua, ub) > top + 0.01:
+            quad(face, A.at(i, la, top), A.at(i, lb, top), A.at(i, lb, ub), A.at(i, la, ua))
+    wings(p, i, sign, H, wall, cope, ground)
+    return top
+
+
+def box(dst, A, i, lats, alongs, heights):
+    """A box's faces at ring i (its two offsets across, its two distances along, its two heights), the bottom left out."""
+    (a0, a1), (b0, b1), (h0, h1) = lats, alongs, heights
+
+    def P(lt, al, h):
+        return A.at(i, lt, h, al)
+    quad(dst, P(a0, b0, h1), P(a1, b0, h1), P(a1, b1, h1), P(a0, b1, h1))
+    for al in (b0, b1):
+        quad(dst, P(a0, al, h0), P(a1, al, h0), P(a1, al, h1), P(a0, al, h1))
+    for lt in (a0, a1):
+        quad(dst, P(lt, b0, h0), P(lt, b1, h0), P(lt, b1, h1), P(lt, b0, h1))
+
+
+def wings(p, i, sign, most, wall, cope, ground):
+    """The wing walls on the cut's two sides before ring i's mouth (wing_lines), from the headwall's face out as far as
+    the ground beside stands WING_FROM m or more over the rails; each post's top WING_OVER m over that ground, no higher
+    than `most` (the headwall's, under its coping). Their faces stand a few cm inside the cut, in front of the ground's own step there."""
+    A = p.A
+    z0 = float(A.z[i])
+    n = max(1, math.ceil((APPROACH - HEAD_OUT) / WING_STEP - 1e-9))
+    for side, edge in ((-1.0, float(p.lo[i]) - WING_PAD), (1.0, float(p.hi[i]) + WING_PAD)):
+        inner, outer, beside = edge - side * 0.03, edge + side * WING_T, edge + side * (WING_T + 0.5)
+        posts = []
+        for k in range(n + 1):
+            al = sign * (HEAD_OUT + (APPROACH - HEAD_OUT) * k / n)
+            x, y, _ = A.at(i, beside, 0.0, al)
+            g = float(ground(np.array([x]), np.array([y]))[0]) - z0
+            if not math.isfinite(g) or g < WING_FROM:
+                break
+            posts.append((al, min(most, g + WING_OVER)))
+        if len(posts) < 2:
+            continue
+        for (a0, t0), (a1, t1) in zip(posts, posts[1:]):
+            quad(wall, A.at(i, inner, -0.3, a0), A.at(i, inner, -0.3, a1), A.at(i, inner, t1, a1), A.at(i, inner, t0, a0))
+            quad(cope, A.at(i, inner, t0, a0), A.at(i, inner, t1, a1), A.at(i, outer, t1, a1), A.at(i, outer, t0, a0))
+        a, t = posts[-1]
+        quad(wall, A.at(i, inner, -0.3, a), A.at(i, outer, -0.3, a), A.at(i, outer, t, a), A.at(i, inner, t, a))
 
 
 def tunnels_file(name, graph, tunnels, box, what=None):
