@@ -21,8 +21,8 @@ import { initRunPicker } from './runMenu.js';
 import { hm } from './runPicker.js';
 import { runUrl } from './cityRun.js';
 import { RouteFile } from './routeFile.js';
-import { GFX, setting, setSetting, gfxQuery } from './gfx.js';
-import { REF_LINE } from './perfTest.js';
+import { GFX, setting, setSetting } from './gfx.js';
+import { AutoScale } from './autoscale.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -44,8 +44,9 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   let run = null, freeLast = false;
   const fromSel = $('pickFrom'), fromBox = $('pickFromBox');
   const runPicked = () => {
-    const r = run.r, k = +fromSel.value || 0, c = run.calls[k], no = r.run != null ? `${r.group}/${r.run}` : r.line;
-    picked = { url: runUrl(r.id, run.date, k), label: t('menu.run', { run: no, line: r.line, time: hm(c ? c.at : r.dep), from: c ? c.name : r.from, to: r.to }) };
+    // (`depot`: the run begun in its depot's yard before its vehicle's first trip, #1247)
+    const r = run.r, depot = fromSel.value === 'depot', k = depot ? 0 : +fromSel.value || 0, c = run.calls[k], no = r.run != null ? `${r.group}/${r.run}` : r.line;
+    picked = { url: runUrl(r.id, run.date, k, depot), label: t('menu.run', { run: no, line: r.line, time: hm(c ? c.at : r.dep), from: depot ? t('menu.fromDepot') : c ? c.name : r.from, to: r.to }) };
     showStart();
   };
   fromSel.addEventListener('change', runPicked);
@@ -112,7 +113,7 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
       if (x.w.city) {
         freeLast = false;
         run = { r: x.r, date: picker.day.date, calls: picker.calls(x.r) };
-        fromSel.replaceChildren(...run.calls.map((c) => new Option(`${hm(c.at)} ${c.name}`, c.si)));
+        fromSel.replaceChildren(...(x.r.out ? [new Option(t('menu.fromDepot'), 'depot')] : []), ...run.calls.map((c) => new Option(`${hm(c.at)} ${c.name}`, c.si)));
         fromSel.value = String(x.r.si ?? 0); // (by a stop: the stop asked for)
         fromBox.hidden = !run.calls.length;
         runPicked();
@@ -140,11 +141,14 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
     } catch (e) { console.warn('the vehicles not read', e); return []; }
   })();
   initPackages({ onChange: () => vehicleMenu?.refresh() });
-  // the drawing's scale (src/gfx.js) at once; no automatic one here yet (src/autoscale.js measures a line game's
-  // shift): "auto" draws at the full ratio. The antialiasing is the canvas's: a change loads the page again.
+  // the drawing's scale (src/gfx.js) at once; "auto" the automatic one's (src/autoscale.js, as the line game's: it steps
+  // down while the rides' driving frames are slow, the page's `autoScale`, #1313). The antialiasing is the canvas's: a
+  // change loads the page again.
+  const autoScale = new AutoScale();
+  GFX.auto = autoScale.log;
   const scale = () => {
     const s = setting('scale');
-    GFX.scale = GFX.fixed || s === 'auto' ? 1 : +s;
+    GFX.scale = GFX.fixed ? 1 : s === 'auto' ? autoScale.scale : +s;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, GFX.maxPixelRatio) * GFX.scale);
     dispatchEvent(new Event('resize'));
   };
@@ -159,10 +163,14 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   });
   // (the performance test: the city's reference run, its label the city's)
   $('btnPerfTest').hidden = !perfTest;
+  // (the options the city's rides do not read yet, hidden here, #1312: the obstacles on the track, and the temperature,
+  // whose climate the city's game does not run, src/rideGame.js; the weather, the set and the autopilot are read)
+  for (const id of ['optObst', 'optTemp']) $(id).closest('label').hidden = true;
   $('btnPerfTest').dataset.i18n = 'menu.perfCity'; // (a language changed sets it again)
   $('btnPerfTest').textContent = t('menu.perfCity');
   if (perfTest) $('btnPerfTest').addEventListener('click', () => { void perfTest(); });
-  $('btnPerfRef').addEventListener('click', () => { location.search = `?line=${REF_LINE}&reftest=city${gfxQuery}`; });
+  if (perfTest) $('btnPerfRef').addEventListener('click', () => { void perfTest(); }); // (the reference run is the city's, #1308)
+  $('btnPerfRef').hidden = !perfTest;
   // About: the city's files' credits, and which commit and data a deployed copy is (src/main.js's)
   $('attrib').textContent = attribution;
   if (!['localhost', '127.0.0.1'].includes(location.hostname)) fetch('version.json').then((r) => (r.ok ? r.json() : null)).then((v) => {
@@ -175,6 +183,9 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   showStart();
   return {
     vehicles, // (the registry's vehicles, once read: [] where it was not)
+    // a driving frame at `now` (ms) to the automatic scale: a function to call at the next frame's start where it steps
+    // (a change of the canvas's size after a frame's draw showed that frame black, #705), else null
+    autoScale(now) { return setting('scale') === 'auto' && !GFX.fixed && autoScale.frame(now) !== null ? scale : null; },
     // the menu over the page (the ride behind it paused by the page); `why`: a ride that did not begin
     open(why = null) {
       window.menu.open();

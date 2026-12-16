@@ -19,7 +19,9 @@
 //   posts, boxes         the feature layer's records of kinds no model draws yet (src/features.js PLACEHOLDER, #14):
 //                        lamps yellow, poles grey, signals red, sign carriers blue, stop signs green, shelters cyan boxes;
 //                        OSM's benches brown boxes, waste baskets green, bicycle parking violet, bollards dark grey; a
-//                        shelter's footprint red where no shelter stands on it, orange where its variant is a guess
+//                        shelter's footprint red where no shelter stands on it. The records of the city's tiles held
+//                        when the overlay is built (src/tileObjects.js feats, #1145), each on the ground the build
+//                        found under it (`gz`)
 import * as THREE from 'three';
 import { PLACEHOLDER, yaw } from './features.js';
 import { shelterOf } from './platforms.js';
@@ -60,6 +62,14 @@ export function builtGeoJSON(game, traffic, view) {
     (traffic.heads || []).forEach((h, i) => feat(pt(h.x, -h.z), { id: `car_signal_head:${line}:${i}`, type: 'car_signal_head' }));
   }
   return { type: 'FeatureCollection', crs: { type: 'name', properties: { name: 'urn:ogc:def:crs:EPSG::5514' } }, properties: { line, build: `runtime ${new Date().toISOString().slice(0, 10)}`, origin: [e0, n0] }, features: out };
+}
+
+// the feature records of the city's tiles the page holds (src/tileObjects.js feats), read as one layer: kinds(), of(kind);
+// null where the page draws no tiles' objects
+function heldFeatures() {
+  const held = [...(window.tileObjects?.feats?.values() || [])];
+  if (!held.length) return null;
+  return { kinds: () => [...new Set(held.flatMap((f) => f.kinds()))], of: (kind) => held.flatMap((f) => f.of(kind)) };
 }
 
 export function createDebugOverlay(scene) {
@@ -125,21 +135,20 @@ export function createDebugOverlay(scene) {
       for (const k of findKerbs(game.data.dtm?.provenance)?.lowered?.stretches || []) add('dot', LOW[k.src] ?? 0xffffff, k.x, surf(k.x, k.y) + 0.8, -k.y);
       // the feature layer's kinds no model draws yet (#14): a placeholder per record, standing in the world (depth
       // tested, unlike the markers), one instanced mesh a kind
-      const feats = game.data.features, m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+      const feats = heldFeatures(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
       for (const kind of feats?.kinds() || []) {
         const ph = PLACEHOLDER[kind], list = ph ? feats.of(kind) : [];
         if (!list.length) continue;
         const box = ph.r === undefined; // (a footprint or a box: its length across its front, its width along it)
         const shape = (box ? new THREE.BoxGeometry(1, 1, 1) : new THREE.CylinderGeometry(1, 1, 1, 6)).translate(0, 0.5, 0);
-        // (a shelter's footprint by what the page made of it, src/platforms.js shelterOf: drawn cyan, ambiguous orange,
-        // rejected red)
+        // (a shelter's footprint by what the page made of it, src/platforms.js shelterOf: drawn cyan, rejected red)
         const byShelter = kind === 'shelter';
         const mesh = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ color: byShelter ? 0xffffff : ph.color, transparent: box, opacity: box ? 0.6 : 1 }), list.length);
         list.forEach((o, i) => {
           q.setFromAxisAngle(up, o.heading === undefined ? 0 : yaw(o.heading));
-          m.compose(new THREE.Vector3(o.x, surf(o.x, o.y), -o.y), q, box ? new THREE.Vector3(o.length ?? ph.l, ph.h, o.width ?? ph.w) : new THREE.Vector3(ph.r, ph.h, ph.r));
+          m.compose(new THREE.Vector3(o.x, o.gz ?? surf(o.x, o.y), -o.y), q, box ? new THREE.Vector3(o.length ?? ph.l, ph.h, o.width ?? ph.w) : new THREE.Vector3(ph.r, ph.h, ph.r));
           mesh.setMatrixAt(i, m);
-          if (byShelter) { const k = shelterOf(o); mesh.setColorAt(i, new THREE.Color(k.reject ? 0xff3030 : k.ambiguous ? 0xff9a00 : ph.color)); }
+          if (byShelter) { const k = shelterOf(o); mesh.setColorAt(i, new THREE.Color(k.reject ? 0xff3030 : ph.color)); }
         });
         mesh.name = `placeholder:${kind}`;
         mesh.computeBoundingSphere();

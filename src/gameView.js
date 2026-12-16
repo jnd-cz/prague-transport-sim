@@ -14,7 +14,7 @@ import {
 } from './models.js';
 import { tramClearance } from './tram.js';
 import { FROG } from './speedRules.js';
-import { buildPlatforms, buildStop, buildSurveyedShelters, place } from './platforms.js';
+import { place } from './platforms.js';
 import { leafTexture } from './weather.js';
 import { CROWD_MAX, crowdPlaces } from './platformRules.js';
 
@@ -28,17 +28,8 @@ export class GameView {
     const g = game, route = g.route;
     this.objects = new THREE.Group();
     scene.add(this.objects);
-    // the platforms of both directions and the opposite stops' furniture; our stops' (platformGaps: the strips left out
-    // over a track)
-    this.platformGaps = [];
-    // (the surveyed shelters first: a rule's shelter near one gives way; this.shelters: what was placed and why, #889)
-    // (with the city's tiles drawing them, their places from the city's placement: data.cityShelters, #1145)
-    const surveyed = buildSurveyedShelters({ data: g.data, ground: route.ground, group: this.objects, log: this });
-    if (!g.data.features && g.data.cityShelters) surveyed.push(...g.data.cityShelters);
-    buildPlatforms({ data: g.data, route, platforms: g.platforms, group: this.objects, log: this, surveyed });
-    this.stopSigns = new Map(); // our stop -> its sign
-    for (const st of g.stops) this.stopSigns.set(st, buildStop({ stop: st, data: g.data, route, group: this.objects, log: this, surveyed }));
-    g.shelters = this.shelters; // (what was placed, rejected, guessed and stood by the rule: window.game.shelters)
+    // The stops' platforms, signs and shelters of both directions are the tiles' (src/tileObjects.js _platforms,
+    // tools/tile_platforms.py, #1058; the surveyed ones their feature layer's, #1145): this stands none.
     this.crowd = makeCrowd(120); // (the people waiting at the stop ahead and the one just passed: syncCrowd)
     this.objects.add(this.crowd);
     // the tram signals' heads (sig -> head); a gauntlet's two (G.sig's, and theirs facing oncoming trams: G -> head)
@@ -80,6 +71,7 @@ export class GameView {
     // switch's at its frog, with its elements), the contact's marker on the wire
     this.signBoards = []; // { kind, s, at, ... }: each track sign, where the rule wants it (s) and where it stands (at)
     this.switches = new Map(); // switch -> { indicator, marker }
+    this.calls = new Map(); // speed switch -> its call signal
     for (const sw of g.switches) {
       const indicator = sw.speedSwitch ? makeSpeedSwitchSignal() : makeSwitchIndicator(), marker = makeContactMarker();
       marker.visible = !sw.auto;
@@ -151,15 +143,17 @@ export class GameView {
   }
 
   // A speed switch's elements at R01's distances (D 1/2 § 46; docs/decisions/2026-11-07-speed-switch-signals.md): the
-  // number plate 190 m before it, the call signal 160 m (dark: no registration yet), the entry sleeper signal 27 m (may
-  // enter), and the switch signal at the frog, in place of the red indicator. They and their limit stay as for any
-  // facing switch until registration is built (the later issue).
+  // number plate 190 m before it, the call signal 160 m (lit the way registered: src/speedSwitch.js), the entry sleeper
+  // signal 27 m (may enter: no other tram in the circuits yet, #380), and the switch signal at the frog, in place of the
+  // red indicator, with its number.
   _speedSwitch(sw, indicator) {
     const route = this.game.route, frog = sw.frog ?? FROG, add = (obj, s, how) => { if (s < 5) return; how(obj, s); this.objects.add(obj); };
     // (the build's places where it has them: sw.at, src/game.js _initSwitches; R01's distances where it has none)
     const at = (k, back) => sw.at?.[k] ?? sw.s - back;
     add(makeSwitchNumberPlate(sw.speedSwitch.number), at('plate', 190), (o, s) => this._mount(o, s, { movable: true }));
-    add(makeCallSignal(), at('call', 160), (o, s) => this._mount(o, s, { movable: true }));
+    const call = makeCallSignal();
+    add(call, at('call', 160), (o, s) => this._mount(o, s, { movable: true }));
+    this.calls.set(sw, call);
     add(makeEntrySignal('go'), at('entry', 27), (o, s) => place(o, route, s, -1.1, 0, true));
     this._mount(indicator, sw.s + frog);
     this.signBoards.push({ kind: 'speedSwitch', number: sw.speedSwitch.number, s: Math.round(sw.s) });
@@ -212,10 +206,13 @@ export class GameView {
     place(obj, route, s, -2.6, 0, true);
   }
 
+  // (our stop's sign: the tile's, by the stop's id, while its tile is held)
+  _sign(o) { const id = this.game.data.stops[o.i]?.city?.id; return (id && window.tileObjects?.signs?.get(id)) || null; }
+
   // the head of a tram signal (or a gauntlet's: G.sig), an obstacle's, a runner's or a cross street's car's model, our
   // stop's sign: for the checks, the debug overlay and the people; null if none
   meshOf(o) {
-    return this.heads.get(o) || this.obstacles.get(o) || this.runners.get(o) || this.crossCars.get(o) || this.stopSigns.get(o) || null;
+    return this.heads.get(o) || this.obstacles.get(o) || this.runners.get(o) || this.crossCars.get(o) || this._sign(o) || null;
   }
 
   // after a step the page draws from
@@ -224,7 +221,8 @@ export class GameView {
     for (const [sig, mesh] of this.heads) mesh.userData.set(sig.show.aspect, sig.show);
     for (const [G, mesh] of this.theirs) mesh.userData.set(G.their.aspect, G.their);
     for (const [d, mesh] of this.distants) mesh.userData.set(d.main.state === 'go' ? 'go' : 'stop', { goDir: 'straight' });
-    for (const [sw, { indicator }] of this.switches) indicator.userData.set(sw.shown.dir, sw.shown.off);
+    for (const [sw, { indicator }] of this.switches) indicator.userData.set(sw.shown.dir, sw.shown.off, sw.shown.number ?? null);
+    for (const [sw, call] of this.calls) call.userData.set(sw.callUntil > g.clock ? sw.call : 'none');
     for (const [ob, mesh] of this.obstacles) this._obstacle(ob, mesh);
     this._runners();
     this._crossCars();

@@ -43,7 +43,6 @@ where they read nothing of each other, #1157). Then per line:
 build_line first, then platforms (dtm names the shelters' stops from them, #617); then, side by side (each step
 reads only what those two wrote, and only the first group writes data/lineN.json, each writer whole and renamed):
   osm_speeds → cant → clearances → survey points (→ for line 17: OSM signals) → the OSM validation
-  geoportal
   dtm → zps_source (lines with surveyed streets, not those in dtm_packages.HOLD: the areas, then
     the source lines for review mode)
 then placement (the signals and the platforms placed, and the stop types from the survey's areas: after dtm, #701),
@@ -147,9 +146,8 @@ def writers(line):
 def after(line):
     """The steps after the groups, in order: placement (it reads the platforms and OSM's signals, and the survey for the
     stop types: beside dtm.py it read the previous build's survey, #701), then the track styles (they read the survey's
-    areas, and the heights read the styles: #479), then the feature layer (it reads the survey's shelter footprints
-    and the line's roads and paths, #14)."""
-    return [["placement.py", "--line", line], ["track_styles.py", "--line", line], ["features.py", "--line", line]]
+    areas, and the heights read the styles: #479). (No feature layer of the line's: the tiles' is the city's, #1145.)"""
+    return [["placement.py", "--line", line], ["track_styles.py", "--line", line]]
 
 
 def steps(line, say=True):
@@ -159,7 +157,7 @@ def steps(line, say=True):
     stop)."""
     w = writers(line)
     first = [["build_line.py", *BUILD.get(line, ["--line", line])], *[st for st in w if st[0] in BEFORE]]
-    groups = [[st for st in w if st[0] not in BEFORE], [["geoportal.py", "--line", line]]]
+    groups = [[st for st in w if st[0] not in BEFORE]]   # (no Geoportál of the line's: the build reads the city's, #1145)
     if line in HOLD:
         if say:
             print(f"line {line}: survey held, not built ({HOLD[line]}; tools/dtm_packages.py HOLD)", flush=True)
@@ -171,7 +169,7 @@ def steps(line, say=True):
 
 def names():
     """Every step's name (for --from)."""
-    out = {"build_line", "geoportal", "dtm", "zps_source", "ipr_pits", "line_heights", "line_structures", "cross_level", "street_profile"}
+    out = {"build_line", "dtm", "zps_source", "ipr_pits", "line_heights", "line_structures", "cross_level", "street_profile"}
     out |= {st[0][:-3] for st, _, _ in CITY + CITY_AFTER}
     out |= {st[0][:-3] for st in PACKERS}
     return out | {st[0][:-3] for st in writers("17") + after("17") + ground_steps("17")}
@@ -377,7 +375,8 @@ WAITS = {
     "edge_cant": ("city_platforms", "graph_routes", "ipr_track_scheme", "osm_speeds", "graph_structures"),
     "features": ("cant", "dtm", "city_platforms", "graph_structures"),
     "city_placement": ("dtm", "city_platforms", "graph_routes", "osm_speeds", "tram_feed", "features",
-                       "graph_structures"),   # (the bridges and tunnels: a street over or under the track, #1234)
+                       "graph_structures",    # (the bridges and tunnels: a street over or under the track, #1234)
+                       "geoportal"),          # (the buildings the switches' lamps keep out of, #1252)
     "city_heads": ("dtm", "features", "street_graph", "city_placement", "graph_routes"),
     "junctions": ("city_heads", "street_graph", "graph_routes"),
 }

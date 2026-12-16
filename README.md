@@ -166,8 +166,12 @@ Bdělostní pedál, je-li v menu zapnutý, je držený `Shift`.
 - Červené LED návěstidlo před každou výhybkou ukazuje postavení jazyků (šipka vlevo či vpravo, svislý pruh rovně)
   a bliká, když je výhybka uzamčená. Když to nevyjde, zastavte a použijte stavěcí klíč (X).
 - Rychlostní výhybky R07 (Kotlářka, linka 9) a R09 (Podolské nábřeží, linka 17) mají svá návěstidla: číselnou
-  tabulku, výzvové návěstidlo, vjezdové pražcové návěstidlo a bílou LED šipku nad číslem. Bez přihlášení číslo
-  nesvítí a výhybka se projíždí jako ostatní, 15 km/h.
+  tabulku, výzvové návěstidlo, vjezdové pražcové návěstidlo a bílou LED šipku nad číslem. S automatickými výhybkami
+  se tramvaj přihlásí sama, když čelo míjí číselnou tabulku (přijímač): výhybka se postaví a zamkne, výzvové
+  návěstidlo na 5 s rozsvítí směr a v obvodu svítí pod šipkou číslo, rychlost, kterou se pak výhybka smí projet
+  (R09 rovně 30, R07 rovně 50, odbočkou 35 km/h; směr za 15 km/h číslo nemá, s jednoduchým ovládáním ukáže 15).
+  Bez přihlášení číslo nesvítí a výhybka se projíždí jako ostatní, 15 km/h. Ve městě bez automatických výhybek
+  nastaví Tab před číselným označením volič rádia (první stisk směr, kudy vede trasa, další stisky další směry).
 
 ### Návěstidla
 
@@ -234,6 +238,10 @@ tmavé sklo je hra.
   křižovatky pokračují dál. Na křižovatkách dávají přednost, drží odstup, řadí se za tramvají na společné koleji
   a staví chodcům; tramvaje staví za auty na své koleji.
 - Chodci chodí po chodnících a mimo koleje. Vše se plynule objevuje a mizí.
+- Provoz (Hra v nabídce): slabý, střední nebo silný (zkušební); kolik aut a chodců je kolem tramvaje podle délky pruhů
+  a chodníků v okruhu 420 m: slabý 2 auta na km pruhu (nejvýš 30) a 4 chodci na km chodníku (nejvýš 90), jako ve hře
+  na lince, střední 5 (100) a 20 (500), silný 10 (200) a 30 (800). Silný je zkušební: ukáže, jak se provoz chová
+  v hustém městě, i se zácpami, které se ještě ladí.
 - Překážky: zaparkovaná auta zasahující do průjezdného průřezu (zazvoňte) a přecházející chodci.
 
 ### Město

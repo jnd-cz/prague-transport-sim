@@ -222,6 +222,16 @@ export class Loader {
     $('loadPct').textContent = `${Math.floor(f * 100)} %`;
   }
 
+  // the same, painted before the work that follows begins (#1315): a ride's or a shift's planning blocks the page for
+  // seconds, and the screen set just before it was never drawn, so the menu stood frozen over the old picture
+  // (two frames: the second's callback runs after the first is painted; a hidden tab paints none, and a slow machine's
+  // frame may take longer than nextFrame's 100 ms)
+  async show(label, f = 0) {
+    this.wait(label, f);
+    if (!this.el || document.hidden) return;
+    await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 1000); });
+  }
+
   fraction() {
     const files = [...this.files.values()].filter((d) => d.state !== 'missing' && d.state !== 'error');
     // a file whose size is not known yet counts as large as the average known one

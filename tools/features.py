@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The feature layer (#14): every placed object of a line as one record, data/lineN.features.json.
+"""The feature layer (#14): every placed object round the city's tracks as one record, data/city.features.json.
 
-    python -P -E tools/features.py --line 17                 # the line's file, from the snapshot and the built survey
+    python -P -E tools/features.py --line 17                 # a line's file, for a comparison: no build reads it (#1145)
     python -P -E tools/features.py --line 17 --geojson OUT   # the records as GeoJSON (EPSG:5514), for a review; no game input
     python -P -E tools/features.py --city                    # data/city.features.json: round every track of the graph (#973)
     python -P -E tools/features.py --city --check            # the written city file against each built line's
@@ -70,8 +70,9 @@ CELL = 20.0  # m: the street segments are looked up by their middle's cell, the 
 # (a group's columns beside id and xy, where any record has one; headingFrom is one value for the group where all its
 # headings came one way, else a column too)
 COLUMNS = ('heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'edge', 'span', 'side', 'lat', 'also',
-           'label', 'on', 'ids', 'ties')   # (a surveyed support's number, NB n or ÚD n; a light's support; the records it
-                                           # is, #277; an air node's two points its wire runs to, #1174)
+           'label', 'on', 'ids', 'ties', 'style')   # (a surveyed support's number, NB n or ÚD n; a light's support; the
+                                                    # records it is, #277; an air node's two points its wire runs to,
+                                                    # #1174; a support's style, tools/catenary.py styles, #1234)
 
 # OSM's nodes of the kinds the survey does not record (docs/research/osm2world/objects.md, idea 1): the kind of a node's
 # tags, None for the rest. Ways (a row of bollards, a guard rail) are not read yet.
@@ -382,6 +383,36 @@ def along_streets(recs, roads, kinds=STREET):
         if o['kind'] in kinds and (b := bearing(o['x'], o['y'])) is not None:
             o['heading'], o['headingFrom'] = b, 'street'
     return recs
+
+
+# A surveyed shelter's model of IPR's catalogue by its footprint (src/shelters.js; the page chose it at each start
+# until #1058): over SHELTER_DOUBLE m long a double (P.7, with closed sides and no citylight, as the single P.3);
+# narrower than SHELTER_NARROW, the mean of the catalogue's two depths (1.438 and 1.858 m), the narrow P.12 (no narrow
+# double in the catalogue: the P.7, counted). Under 1 m long, or a metre wide or less, it is no shelter: 'none'. A
+# fact's `variant` stays (data/truth.json `features`).
+SHELTER_NARROW, SHELTER_DOUBLE = (1.438 + 1.858) / 2, 6.0
+
+
+def shelter_model(length, width):
+    if length < 1 or width <= 1:
+        return 'none'
+    if length >= SHELTER_DOUBLE:
+        return 'P.7'
+    return 'P.12' if width < SHELTER_NARROW else 'P.3'
+
+
+def shelter_models(recs):
+    """Each shelter record's `variant` where no fact names it; {the model: how many, 'narrow doubles': n}."""
+    n = {}
+    for o in recs:
+        if o['kind'] != 'shelter':
+            continue
+        if not o.get('variant'):
+            o['variant'] = shelter_model(o['length'], o['width'])
+            if o['variant'] == 'P.7' and o['width'] < SHELTER_NARROW:
+                n['narrow doubles'] = n.get('narrow doubles', 0) + 1
+        n[o['variant']] = n.get(o['variant'], 0) + 1
+    return n
 
 
 def shelters(footprints, tracks):
@@ -741,6 +772,9 @@ def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(),
     shel += railing_modules(railings, (dtm or {}).get('areas', ()), [t['p'] for t in line.get('tracks', [])], ground)
     street = facing_ways(osm_points(osm, to_xy, inside or (lambda lat, lon: True)), line['roads'])
     recs, states = apply_facts(pts + shel + street + list(supports), facts, near_paths(paths))
+    models = shelter_models(recs)
+    if models:
+        print('  shelters by model: ' + ', '.join(f'{v} {k}' for k, v in sorted(models.items())))
     ids = [o['id'] for o in recs]
     if len(set(ids)) != len(ids):
         raise ValueError('two features with one id')
@@ -861,7 +895,7 @@ def city_supports(root, roads):
             decks = catenary.Decks.of(json.load(fh)['areas'])
     return catenary.city_records(files['graph'], files['curvature'], roads, city_osm.city_buildings(root, SUPPORT_REACH),
                                  files['structures']['bridges'], survey=survey, tubes=catenary.tube_runs(files['structures']),
-                                 decks=decks)
+                                 decks=decks, spare=catenary.Survey(catenary.archive_poles(root)) if survey else None)
 
 
 def check(city, line, inside=None):

@@ -9,9 +9,10 @@ import { Route } from './route.js';
 import { GraphRoute } from './graphRoute.js';
 import { TrackPlace } from './trackPlace.js';
 import { DERAIL, FROG, derailRisk, stopPassPoints, withoutOwnPieces } from './speedRules.js';
-import { limitsAlong, signsAlong } from './edgeLimits.js';
+import { diagnosticBoards, limitsAlong, signsAlong } from './edgeLimits.js';
 import { toLatLon } from './geo.js';
 import { junctionTurns } from './indicators.js';
+import { CALL_TIME, ENTRY_BACK, PLATE_BACK, SELECT_REACH, legOf, shownNumber, switchSignal } from './speedSwitch.js';
 import { t } from './i18n.js';
 import { stopZone, arrived, missed, departed, needed as neededStop } from './stopRules.js';
 
@@ -32,17 +33,9 @@ import { carTypeOf } from './carTypes.js';
 import { Feeding } from './electric.js';
 import { CROWD_MAX, crowdPlaces, platformsOf, stopOf } from './platformRules.js';
 
-// Passenger demand by time of day (weekday): morning and afternoon peaks, quiet nights.
-const DEMAND = [[0, 0.3], [5, 0.35], [6, 1.0], [7, 2.2], [8.5, 2.3], [9.5, 1.3], [11, 1.0], [14, 1.3],
-  [15.5, 2.0], [17.5, 2.0], [19, 1.1], [21, 0.7], [23, 0.4], [24, 0.3]];
-export function demandAt(sec) {
-  const h = ((sec / 3600) % 24 + 24) % 24;
-  for (let i = 1; i < DEMAND.length; i++) {
-    const [h1, v1] = DEMAND[i], [h0, v0] = DEMAND[i - 1];
-    if (h <= h1) return v0 + ((v1 - v0) * (h - h0)) / (h1 - h0);
-  }
-  return 0.3;
-}
+// Passenger demand by time of day and a stop's crowd: src/stopCrowd.js (one rule with a run on the city's page, #1203)
+import { demandAt, crowdAt } from './stopCrowd.js';
+export { demandAt };
 
 export const fmtTime = (sec) => {
   sec = ((Math.floor(sec) % 86400) + 86400) % 86400;
@@ -159,6 +152,7 @@ export class Game {
     // (the posted speeds without OSM's own 15 km/h pieces at trackwork, as the build has them: the signs read them)
     if (data.speed) route.speedInfo = { ...data.speed, osm: withoutOwnPieces(data.speed.osm, data.speed.step, this.switches, trackwork, facts) };
     this.limits = limitsAlong(LIM, route.graphRoute.pieces, route.length, { top });
+    this._bindSpeedSwitches();
     this.gentleLimits = limitsAlong(LIM, route.graphRoute.pieces, route.length, { top, gentle: true });
     const back = this.backRoute?.graphRoute;
     this.backLimits = back ? limitsAlong(LIM, back.pieces, this.backRoute.length, { top }) : null;
@@ -209,16 +203,11 @@ export class Game {
     const segs = this.segments;
     const oursAt = (i) => new Set(segs.filter((g, k) => g.from <= i && (segs[k + 1]?.from ?? Infinity) >= i).map((g) => g.line));
     this.stops = this.data.stops.map((s, i) => {
-      const central = i > n * 0.25 && i < n * 0.7 ? 1 : 0;
       const request = !!s.request;
-      const demand = demandAt(this.trip[i]); // peak hours bring crowds
-      let waiting = Math.floor(r() * (8 + central * 14) * demand);
-      if (request && r() < 0.55) waiting = 0;
-      const alightFrac = 0.08 + r() * 0.25 + central * 0.05;
-      // (the late runners' draws, kept so that the stream after them stays: they are drawn no more, those walking in who see the
-      // tram and can still catch it run, _updateRunners; #249)
-      if (r() < 0.35) r();
-      r();
+      // (the crowd: src/stopCrowd.js, its draws in the order they were here; those waiting for other lines only where other lines
+      // stop: the platform's day tram lines, tools/build_line.py, #249)
+      const others = s.lines ? s.lines.filter((l) => !oursAt(i).has(l)).length : null;
+      const { waiting, alightFrac, come, ambient } = crowdAt(r, i, n, { request, sched: this.trip[i], others });
       const stop = {
         i, name: s.name, request,
         // the front stops beside the stop sign (D 1/2 § 27.6; tools/build_line.py, #258)
@@ -228,18 +217,10 @@ export class Game {
         waiting, alightFrac, alight: 0,
         arrived: false, served: false, done: false, departClock: null,
       };
-      if (request && r() < 0.5) stop.alightFrac = 0;
-      // (#249: how many wait for us here on the mean at demand 1, the draw's above: those coming while we stand, _comeTo)
-      stop.come = i === n - 1 ? 0 : (4 + central * 7) * (request ? 0.45 : 1);
+      stop.come = come;
       this._stopZone(stop);
-      // those waiting for other lines (drawn only: src/gameView.js), who stay when we leave: only where other lines stop (the
-      // platform's day tram lines, tools/build_line.py; #249: none left waiting where our line alone
-      // stops), more with more lines and at busier times. Without the lines, two others.
-      // (one draw either way: the stream after it stays)
-      const others = s.lines ? s.lines.filter((l) => !oursAt(i).has(l)).length : 2, u = r();
-      stop.ambient = others === 0 ? 0 : request ? Math.floor(u * 2) : Math.floor(u * others * (3 + central * 3) * demand);
-      stop.otherLines = others;
-      if (i === n - 1) { stop.waiting = 0; stop.alightFrac = 1; }
+      stop.ambient = ambient;
+      stop.otherLines = others ?? 2;
       // the run continues as its next line here: those aboard may stay (#249), the stop's share alights as anywhere
       const change = this.segments.find((g) => g.from === i && g.from > 0);
       if (change) stop.lineChange = change.line;
@@ -248,15 +229,15 @@ export class Game {
     });
   }
 
-  // the platforms of both directions (src/platformRules.js; drawn with the opposite stops' furniture by src/gameView.js)
+  // the platforms of both directions (src/platformRules.js: the build's records; the tiles draw them)
   _buildPlatforms() {
     this.stopTypeDiffs = [];
     this.platforms = platformsOf({ data: this.data, route: this.route, backRoute: this.backRoute });
   }
 
-  // one of our stops' kind: vienna, standIn, shelterOuter (src/platformRules.js)
+  // one of our stops' kind: vienna, its band and walk lanes (src/platformRules.js)
   _buildStop(stop) {
-    stopOf({ stop, data: this.data, platforms: this.platforms });
+    stopOf({ stop, data: this.data });
   }
 
   _initSignals() {
@@ -792,9 +773,40 @@ export class Game {
       // Trailing switches are not in the data at all: the tram simply trails through them.
       sw.auto = !!d.irc || !!this.opts.autoSwitch;
       if (sw.auto && this.opts.autoIrc) sw.pos = required;
+      // a speed switch (src/speedSwitch.js): its receiver at the number plate, the circuits from the entry signal; `sel`
+      // the way the selector was set for it, `reg` the leg it was registered for, `call` the way its call signal shows
+      if (speedSwitch) {
+        Object.assign(sw, { plateAt: sw.at?.plate ?? d.s - PLATE_BACK, entryAt: sw.at?.entry ?? d.s - ENTRY_BACK,
+          sel: null, registered: false, reg: null, call: null, callUntil: 0 });
+      }
       this._showSwitch(sw);
       return sw;
     });
+  }
+
+  // each speed switch's stretches of the limits (src/edgeLimits.js `speedSwitches`: from TIP m before its fork), which
+  // _updateSwitches opens while the switch lies in the leg registered and the route takes it
+  _bindSpeedSwitches() {
+    const list = this.limits.speedSwitches || [];
+    for (const sw of this.switches) {
+      if (!sw.speedSwitch) continue;
+      Object.defineProperty(sw, 'fast', { value: list.filter((q) => Math.abs(q.a - (sw.s - 4)) < 3), enumerable: false });
+    }
+  }
+
+  // The front passes a speed switch's receiver: registered the way the selector (or the onboard computer) gives, the
+  // switch thrown that way and locked by radio, the call signal lit (src/speedSwitch.js); nothing without a way set
+  _register(sw) {
+    sw.registered = true;
+    const dir = this.opts.autoIrc ? (sw.required === 'straight' ? 'straight' : sw.divSide) : sw.sel;
+    const leg = legOf(dir, sw.divSide);
+    if (!leg) return;
+    sw.reg = leg;
+    sw.pos = leg;
+    this._showSwitch(sw);
+    sw.call = dir;
+    sw.callUntil = this.clock + CALL_TIME;
+    this.audio.emit('switch.radio');
   }
 
   // Overhead contact position: ~22 m before the switch, but never where a tram stands with
@@ -819,6 +831,9 @@ export class Game {
 
   // IRC direction buttons: set the next radio-controlled switch within 80 m
   irc(dir) {
+    // a speed switch's receiver ahead within reach: the selector is set for it (src/speedSwitch.js)
+    const sp = this.switches.find((w) => w.speedSwitch && !w.registered && w.plateAt - this.tram.s > 0 && w.plateAt - this.tram.s < SELECT_REACH);
+    if (sp) { sp.sel = dir; this.ircLast = dir; return; }
     // each press goes to the next radio switch ahead that the driver has not set yet
     const inRange = this.switches.filter((w) => w.auto && !w.passed && !w.locked && w.s - this.tram.s > 2 && w.s - this.tram.s < 80);
     const sw = inRange.find((w) => !w.ircSet) || inRange[inRange.length - 1];
@@ -849,35 +864,14 @@ export class Game {
     const posted = sp?.osm || [], pstep = sp?.step ?? 5;
     const plan = signsAlong(this.data.cityLimits.signs, route.graphRoute.pieces, { top });
     this.signPlan = plan;
-    // Diagnostic boards: a curve's limit with no real sign (R 25 m and more; kept for diagnosis until a more stable
-    // release, maintainer, 2026-11-08). Where the limit lies under both the posted
-    // speed and the restrictions for 25 m or more: the lowest at the start, 12 m before it, and the speed after it.
-    // They show only with the debug overlay (F8, src/debugOverlay.js; #389): in the
-    // old design they read as real signs, three to one against those. None within 20 m of a real sign, which stands there
-    // (src/gameView.js, where they are mounted).
-    this.diagSigns = [];
-    const lim = this.limits, step = lim.step, vals = lim.values;
-    const postedAt = (s) => Math.min(posted[Math.floor(s / pstep)] || 50, top);
-    const curveBin = (i) => vals[i] < Math.min(postedAt(i * step), lim.restriction(i * step + step / 2));
-    const near = (s) => plan.some((g) => g.kind === 'smallRadius' && Math.abs(g.s - s) < 40);
-    let last = -1e9;
-    for (let i = 1; i < vals.length; i++) {
-      if (!curveBin(i) || curveBin(i - 1)) continue;
-      let k = i, low = vals[i];
-      while (k < vals.length && curveBin(k)) low = Math.min(low, vals[k++]);
-      if ((k - i) * step < 25 || near(i * step)) { i = k; continue; }
-      for (const [s, v] of [[i * step - 12, low], [k * step, vals[Math.min(k, vals.length - 1)]]]) {
-        if (s - last < 35 || s < 20) continue;
-        last = s;
-        this.diagSigns.push({ s, v, movable: v > low ? 'after' : true });
-      }
-      i = k;
-    }
+    // the diagnostic boards (src/edgeLimits.js diagnosticBoards), shown with the debug overlay; src/gameView.js mounts
+    // them, none within 20 m of a real sign
+    this.diagSigns = diagnosticBoards(this.limits, (s) => Math.min(posted[Math.floor(s / pstep)] || 50, top), plan);
   }
 
   // what the switch's indicator shows: the way it is set (dir), steady (off: the blink's dark half while it is locked)
   _showSwitch(sw) {
-    sw.shown = { dir: sw.pos === 'straight' ? 'straight' : sw.divSide, off: false };
+    sw.shown = { dir: sw.pos === 'straight' ? 'straight' : sw.divSide, off: false, number: null };
   }
 
   _initObstacles() {
@@ -1536,17 +1530,23 @@ export class Game {
         sw.locked = (sw.auto ? tram.s > sw.s - 8 : tram.panto > sw.contact) && tram.s - tram.length < sw.s + 2;
         sw.shown = { dir: sw.pos === 'straight' ? 'straight' : sw.divSide, off: sw.locked && blinkOff };
       }
-      if (sw.passed) continue;
-      if (!sw.passedContact && prevS - PANTO_FROM_FRONT < sw.contact && tram.panto >= sw.contact) {
+      if (sw.speedSwitch) this._speedSwitchStep(sw, prevS, blinkOff);
+      // (on the graph the tram took the leg the switch lies in, or stood at its tip where that is not the route's: #32. A
+      // switch already passed still takes the reset when the place stands at its tip: the record's s lies a few cm before
+      // the graph's node, and at a creep the front passed it a step before the place reached the node, marked it passed
+      // with nothing wrong, and the tram stood blocked at the tip for good, the autopilot asking 3-4 m/s: line 22 s 16337,
+      // node 1375, seed 6 in autumn on the second pack, #733)
+      const blocked = tram.place && tram.place.blocked !== null && sw.pieces?.includes(tram.place.blocked);
+      if (sw.passed && !blocked) continue;
+      if (!sw.passed && !sw.passedContact && prevS - PANTO_FROM_FRONT < sw.contact && tram.panto >= sw.contact) {
         sw.passedContact = true;
-        if (!sw.auto) {
+        // (one registered at its receiver is locked by radio: the contact throws it no more)
+        if (!sw.auto && !sw.reg) {
           sw.pos = this.contactCurrent() ? 'diverging' : 'straight';
           this._showSwitch(sw);
           this.audio.emit('switch.contact');
         }
       }
-      // (on the graph the tram took the leg the switch lies in, or stood at its tip where that is not the route's: #32)
-      const blocked = tram.place && tram.place.blocked !== null && sw.pieces?.includes(tram.place.blocked);
       if ((prevS < sw.s && tram.s >= sw.s) || blocked) {
         sw.passed = true;
         if (tram.place && sw.pieces ? blocked : sw.pos !== sw.required) {
@@ -1562,6 +1562,20 @@ export class Game {
         }
       }
     }
+  }
+
+  // A speed switch each step (src/speedSwitch.js): registered as the front passes its receiver; its limit's stretches
+  // open while it lies in the leg registered, the route's; its switch signal dark outside the circuits, in them the way
+  // it lies and the number of the leg registered (sw.shown.number)
+  _speedSwitchStep(sw, prevS, blinkOff) {
+    const tram = this.tram;
+    if (!sw.registered && prevS < sw.plateAt && tram.s >= sw.plateAt) this._register(sw);
+    const open = sw.reg !== null && sw.pos === sw.reg;
+    for (const q of sw.fast || []) q.open = open && sw.reg === sw.required;
+    const v = open ? shownNumber(sw.speedSwitch[sw.reg], tram.eq.mode === 'arcade') : null;
+    const inCircuit = tram.s >= sw.entryAt && tram.s - tram.length < sw.s + (sw.frog ?? FROG);
+    const locked = inCircuit && tram.s > sw.s - 8;
+    sw.shown = switchSignal(inCircuit, sw.pos === 'straight' ? 'straight' : sw.divSide, locked || open, blinkOff, v);
   }
 
   // Does current flow through the pantograph as it passes an overhead contact? Traction power

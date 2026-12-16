@@ -10,7 +10,8 @@ Sources (CC BY 4.0, "data base © IPR Praha"):
 
 Usage:  python -P -E tools/geoportal.py --line 22 [--fetch] [--refresh]
         python -P -E tools/geoportal.py --city [--fetch]      # round every track of data/city.graph.json (#715)
-Needs data/lineN.json (from build_line.py). Writes data/lineN.geo.json + data/lineN.bld.bin.
+Needs data/lineN.json (from build_line.py). Writes data/lineN.geo.json + data/lineN.bld.bin, for a comparison: no build
+reads them (a line's heights, structures and ground read the city's, #1145).
 Reads the services' answers from the snapshot (raw/geoportal/lineN/, the feature services' raw/geoportal/cells/); an answer that is not there is an
 error unless --fetch downloads it (then publish a new snapshot with it before data-publish, #223).
 --refresh downloads every answer again.

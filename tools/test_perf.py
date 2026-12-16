@@ -9,7 +9,8 @@ tools/serve.py's handler on a free port, the notes in a temp folder, Chromium on
 - the pause panel's performance report (src/perfReport.js, #1225) once 10 s are logged: Send stores a perf note;
 - the menu's performance test (shortened to 8 s) drives, shows its result card, and Send stores a perftest note;
 - with every frame held to 68 ms, the game keeps real time: several 50 ms steps a frame (#609);
-- the reference test started on line 9 opens line 17, runs there with the detailed model, and goes back to line 9.
+- the reference test started on line 9 opens the city's reference run (line 17 from Palackého náměstí over the city's
+  graph, #1308), runs there with the detailed model, and goes back to line 9.
 --runs N: N full one-minute tests instead (headed, so the GPU draws as it does for a player), and the spread of
 their numbers: how comparable two runs on one machine are.
 --switch A,B: loads the lines in turn in one page as a player does (the menu's line choice: a navigation, with the
@@ -449,7 +450,7 @@ def main():
             page.evaluate(SLOW.replace("MS", "68"))
             slow = perf_test(page, 120000)
             page.evaluate("window.slowFrameMs = 0")
-            # the reference run from another line: line 17 with the detailed model, then back to the line left
+            # the reference run from another line: the city's, line 17 with the detailed model, then back to the line left (#1308)
             page.click("#ptMenu")
             # (the log alone: a first frame after a gap is not counted; two frames of 4 and 6 ms of the page's own)
             own = page.evaluate("""async () => {
@@ -722,8 +723,8 @@ def main():
         fails.append("no result card")
     if not test or test["perftest"].get("frames") != res.get("frames"):
         fails.append("Send stored no perftest note with the result")
-    if not (ref.get("reference") and str(ref.get("line")) == "17" and ref.get("model") == "t3h" and ref.get("frames", 0) > 10):
-        fails.append(f"the reference run is not line 17 with the detailed model: {ref}")
+    if not (ref.get("reference") and ref.get("city") and str(ref.get("line")) == "city" and ref.get("model") == "t3h" and ref.get("frames", 0) > 10):
+        fails.append(f"the reference run is not the city's with the detailed model: {ref}")
     if ref.get("stop") != "Palackého náměstí":
         fails.append(f"the reference run starts at {ref.get('stop')!r}, not Palackého náměstí")
     # (10 s before the departure, measured from 5 s on for 8 s: the tram leaves within the run)

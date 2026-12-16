@@ -65,6 +65,20 @@ class Shelters(unittest.TestCase):
         self.assertEqual((a["kind"], a["source"], a["stop"], b["stop"], a["length"], a["width"], a["z"]), ("shelter", "zps", "U110Z2P", None, 4.07, 1.43, 193.2))
 
 
+class ShelterModels(unittest.TestCase):
+    def test_a_footprints_model(self):
+        """IPR's catalogue by the footprint: the single P.3, the narrow P.12, the double P.7; too small: none."""
+        self.assertEqual([F.shelter_model(*lw) for lw in ((4.0, 1.9), (4.0, 1.5), (7.5, 1.9), (7.5, 1.5), (0.9, 1.9), (4.0, 1.0))],
+                         ['P.3', 'P.12', 'P.7', 'P.7', 'none', 'none'])
+
+    def test_a_facts_model_stays(self):
+        recs = [{'kind': 'shelter', 'length': 4.0, 'width': 1.9, 'variant': 'P.12'}, {'kind': 'shelter', 'length': 7.5, 'width': 1.5},
+                {'kind': 'shelter', 'length': 0.5, 'width': 0.5}, {'kind': 'bench'}]
+        n = F.shelter_models(recs)
+        self.assertEqual([r.get('variant') for r in recs], ['P.12', 'P.7', 'none', None])
+        self.assertEqual(n, {'P.12': 1, 'P.7': 1, 'narrow doubles': 1, 'none': 1})
+
+
 class File(unittest.TestCase):
     RAW = {"features": [point(1, 106200, 10, 1), point(2, 106300, 30, 1), point(3, 106300, 20, 900), point(4, 606561, 5, 5), point(5, 606560, 6, 6)]}
 
@@ -183,8 +197,12 @@ class Railings(unittest.TestCase):
 
 class Build(unittest.TestCase):
     def test_the_layer_is_built_after_the_survey_and_its_sources_are_the_chains(self):
+        # (the city's step, after its survey; a line has none of its own since #1145: the page reads the city's tiles)
+        city = [st[0] for st in rebuild.CITY]
+        self.assertIn(["features.py", "--city"], city)
+        self.assertLess(city.index(["dtm.py", "--city"]), city.index(["features.py", "--city"]))
         for line in ("9", "17", "22", "23", "37"):
-            self.assertEqual(rebuild.after(line)[-1], ["features.py", "--line", line])
+            self.assertNotIn("features.py", [st[0] for st in rebuild.after(line)])
             self.assertNotIn("dtm_points.py", [w[0] for w in rebuild.writers(line)])  # (it fetches; the layer is features.py's)
         self.assertEqual(sources.LAYERS["furniture"][:5], ("truth", "dtm-ti-wms", "dtmpoints", "zps", "osm"))
         self.assertEqual(sources.OVERRIDES["features"][0], ("features", "facts"))

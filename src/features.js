@@ -13,7 +13,7 @@
 // placeholder, a post or a box of its usual size, which the dev overlay shows (src/debugOverlay.js).
 
 export const VERSION = 1; // (the file's; tools/features.py)
-const COLUMNS = ['heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'span', 'side', 'lat', 'also', 'label', 'on', 'gz', 'edge', 'name', 'ties'];
+const COLUMNS = ['heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'span', 'side', 'lat', 'also', 'label', 'on', 'gz', 'edge', 'name', 'ties', 'hz', 'style', 'stands'];
 // kinds a module of their own draws from the layer (no placeholder): the catenary's supports, with the span each carries
 // (`span` its route position, `side` +1 left of the line's direction, `lat` m off the route)
 export const MODELLED = { catenary_pole: 'src/catenary.js', wall_rosette: 'src/catenary.js', catenary_node: 'src/tileOverhead.js' };
@@ -74,10 +74,4 @@ export class Features {
     for (const [kind, gs] of this.groups) for (const g of gs) (out[kind] ||= {})[g.source] = (out[kind][g.source] || 0) + g.id.length;
     return out;
   }
-}
-
-// The parsed file as Features; null (and a warning) for a file of another version.
-export function readFeatures(file) {
-  if (file?.version !== VERSION) { console.warn(`features file version ${file?.version}, the page reads ${VERSION}: python -P -E tools/features.py`); return null; }
-  return new Features(file);
 }

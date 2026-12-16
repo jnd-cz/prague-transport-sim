@@ -8,7 +8,7 @@
 // On a timetable's route (#1017, its first use: data/city.routes.json by lookup, tools/graph_routes.py) the ride starts
 // at the route's first stop and its route is the timetable's pieces, the track past their end as the switches lie. The
 // tram asks each switch it faces within REQUEST m for the route's leg (a route request, src/trackPlace.js requestAhead),
-// so it takes the timetabled way through every junction. It leaves the route where the player throws a switch against
+// so it takes the timetabled way through every junction, each switch asked as the front passes its receiver (#1254). It leaves the route where the player throws a switch against
 // it (Tab), and at the route's end: from there it rides free as without one (`left` says where and why). Off it by a
 // switch, it is on the route again (`rejoin`, #1261) where its own way meets the route ahead of where it left and goes on
 // with it for REJOIN m, as the switches lie: the switch thrown back before the tram reached it, or a way round to it.
@@ -25,6 +25,7 @@
 import { endKey } from './trackGraph.js';
 import { GraphRoute } from './graphRoute.js';
 import { TrackPlace } from './trackPlace.js';
+import { RECEIVER } from './switchRadio.js';
 
 export const AHEAD = 4000;   // m of route made ahead of the tram
 const MORE = 1500;           // m left ahead at which it is made longer
@@ -55,8 +56,9 @@ export function pickRoute(routes, key, direction = 0) {
 }
 
 // the pieces [[edge, dir, from, to], ...] from `off` m along `edge` (from its first node) going `dir` (+1: a to b),
-// through each node by the switch's leg or the only pass, until `max` m are made or the track ends
-export function walk(graph, edge, dir, off, max) {
+// through each node by the switch's leg or the only pass, until `max` m are made or the track ends; `pick`: a Map of
+// switches to the leg taken there instead (the radio's way picked, src/rideGame.js _previewOf)
+export function walk(graph, edge, dir, off, max, pick = null) {
   const out = [];
   let made = 0;
   for (;;) {
@@ -66,7 +68,7 @@ export function walk(graph, edge, dir, off, max) {
     if (made >= max) break;
     const k = endKey(edge, dir > 0 ? 1 : 0), next = graph.next(k);
     if (!next.length) break;
-    const sw = graph.switchAt(k), y = sw ? sw.set : next[0];
+    const sw = graph.switchAt(k), y = sw ? pick?.get(sw) ?? sw.set : next[0];
     edge = y >> 1;
     dir = (y & 1) ? -1 : 1;
     off = dir > 0 ? 0 : graph.length[edge];
@@ -168,7 +170,7 @@ export class FreeRide {
     this._make(pieces);
     const s = at !== null ? s0 + Math.max(0, Math.min(rec.length, at)) : (stops[from] ?? stops[0]).s;
     this.place = new TrackPlace(this.route, Math.max(length, s), length, true);
-    this.place.requestAhead(REQUEST); // (before the first step: a route's first switch may lie a few metres on)
+    this.ask(); // (before the first step: a route's first switch may lie a few metres on)
   }
 
   // on the timetable's route still
@@ -242,7 +244,7 @@ export class FreeRide {
       // ways, the route and the track past its end, it may lie on the other pass; the stop's own point then)
       const target = !m ? st.s : Math.abs(m.target - m.s) < STOP_MATCH ? m.target : m.s;
       if (target >= s - slack) out.push({ id: st.id, name: m?.name ?? st.name, target, request: !!m?.request, placed: !!m, n: st.n, dep: st.dep, trip: st.trip,
-        p0: m?.p0, p1: m?.p1 });
+        p0: m?.p0, p1: m?.p1, city: m?.band ? { vienna: m.vienna ?? null, band: m.band } : null });
     }
     return out;
   }
@@ -281,9 +283,22 @@ export class FreeRide {
     // made again as the switch lies)
     // (no further than the tram ahead, `lead` m on: src/cityTrams.js, a queued tram's requests)
     if (this.lead < REQUEST) this.place.unlockBeyond(this.lead, REQUEST);
-    if (this.place.requestAhead(Math.min(REQUEST, this.lead ?? Infinity)) !== null && !this.following) this.remake();
+    if (this.ask() !== null && !this.following) this.remake();
     if (this.place.blocked !== null) this.remake();
     else if (!this.ended && this.route.length - this.place.s < MORE) this.remake();
+  }
+
+  // the route's requests of the switches ahead (src/trackPlace.js requestAhead): held for the tram from their receivers
+  // on, RECEIVER m before them (#1254); `place.waitAt` where it must stand before one another tram holds, or (behind
+  // one of the timetable's trams on its track, `tramAhead` m to its tail: src/cityTrams.js) the first one past that
+  // tram, which takes it first
+  ask() {
+    const P = this.place, out = P.requestAhead(Math.min(REQUEST, this.lead ?? Infinity), RECEIVER + 1, RECEIVER);
+    if (P.waitAt === null && this.tramAhead < REQUEST) {
+      const at = P.facingAhead(this.tramAhead, REQUEST);
+      if (at !== null && at - RECEIVER > P.s - 0.5) P.waitAt = at - RECEIVER;
+    }
+    return out;
   }
 
   get s() { return this.place.s; }
@@ -388,8 +403,12 @@ export class FreeRide {
       // (the way most in line is straight, those left of it left, the others right: src/rideGame.js's names; a second
       // way on one side, as a loop's two tracks both off to the left at Spojovací, is the far one there)
       const off = paths.map((q) => { const t = g.pointAlong(q.out >> 1, q.out & 1, LEG_LOOK), v = [t[0] - here[0], t[1] - here[1]]; return Math.abs(Math.atan2(h[0] * v[1] - h[1] * v[0], h[0] * v[0] + h[1] * v[1])); });
-      const k = off.indexOf(Math.min(...off));
-      paths.forEach((q, j) => { q.name = j < k - 1 ? 'farLeft' : j < k ? 'left' : j > k + 1 ? 'farRight' : j > k ? 'right' : 'straight'; });
+      let k = off.indexOf(Math.min(...off));
+      // (two ways out of a switch the maintainer answered how its lamp shows them, `lampShows`: named as the lamp names
+      // them, src/cityLamps.js _names: 'sides' left and right with no straight, 'other' the other one straight; #1252)
+      const shows = paths.length === 2 ? this.lampShows?.get(p.facing.trunk) : null;
+      if (shows === 'other') k = 1 - k;
+      paths.forEach((q, j) => { q.name = shows === 'sides' ? (j === 0 ? 'left' : 'right') : j < k - 1 ? 'farLeft' : j < k ? 'left' : j > k + 1 ? 'farRight' : j > k ? 'right' : 'straight'; });
       const at = paths.findIndex((q) => q.steps.every(([w, leg]) => w.set === leg));
       return { sw: p.facing, s: p.s1, dist: p.s1 - this.s, legs, set: legs.indexOf(p.facing.set), piece: i, paths, at, corner };
     }
@@ -436,7 +455,9 @@ export class FreeRide {
     }
     // (all of the corner or none: a switch a tram stands over or another tram holds keeps the corner as it lies)
     if (steps.some(([w, leg]) => w.set !== leg && (w.over > 0 || (w.lock && w.lock !== this.place)))) return false;
-    for (const [w, leg] of steps) if (!w.request(leg, this.place)) return false;
+    // (held for the tram from its receiver on, as its route's requests are: thrown further off it is only set, #1254)
+    const by = n.dist <= RECEIVER + 2 || steps.some(([w]) => w.lock === this.place) ? this.place : null;
+    for (const [w, leg] of steps) if (!w.request(leg, by)) return false;
     if (this.following) {
       const P = this.route.pieces;
       for (const [w, leg] of steps) {

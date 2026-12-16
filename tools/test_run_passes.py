@@ -122,7 +122,9 @@ def main_test(base):
         page.evaluate("""([url, rel, clock, n3]) => {
           const stops = Array.from({ length: n3 }, (_, n) => [n, { arrived: false, served: false, departClock: null, done: true, skipped: true, dev: null }]);
           const game = { score: 0, penalties: {}, log: [], mark: {}, derailed: false, stops, doors: 'open' };
-          return window.cityPage.begin(url, { resume: { kind: 'run', same: true, rel, clock, url, game } });
+          // (the ride begun, not handed back: Playwright copied the whole ride's objects out of the page, 2 to 3 min while its
+          // clock ran on, 113 to 185 s of the timetable past the one asked: the trams met on the drive then hung on that, #1188)
+          return window.cityPage.begin(url, { resume: { kind: 'run', same: true, rel, clock, url, game } }).then(() => null);
         }""", [url, t3["rel"], t3["dep"] - 20, t3["n"]])
         page.wait_for_function(f"() => window.ride && window.ride.game && window.ride.ride.s > {t3['a'] - 50}")
         b1, b3 = page.evaluate(BOUND, [t1["a"], t1["b"]]), page.evaluate(BOUND, [t3["a"], t3["b"]])

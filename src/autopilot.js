@@ -168,6 +168,10 @@ export class Autopilot {
       const needStop = needed(st); // (src/stopRules.js: a request stop with nobody to board or alight is passed)
       if ((!st.served && needStop) || g.doorState !== 'closed') consider(st.target, true, 'stop');
     }
+    // (a run's rest on a terminus's track: it stands there until its vehicle's plan moves on to the first stop, as the
+    // timetable's trams do, not at the first stop from its arrival on, #1247, #1285 point 4; the city's page only)
+    const hold = g.restHold?.();
+    if (hold) consider(hold.s, true, 'rest');
     // a signal: when its GO starts blinking, stop if that is comfortable (~0.9 m/s2), else clear the
     // junction on it and keep going (the controller holds the phase for a committed tram); braking
     // for a blinking GO it could not stop for took it over the line on red (line 17 s 3158)
@@ -230,6 +234,9 @@ export class Autopilot {
       const clear = g.keepClear(tr.s, tr.s + gap); // (not into a junction the tram ahead has not cleared)
       if (clear !== null) consider(clear, false, 'junction');
     }
+    // a switch ahead another tram holds: before its receiver (D 1/2 § 29.14-16, #1254; src/trackPlace.js waitAt)
+    const held = g.switchWaitAt?.();
+    if (held != null && held > tr.s - 1) consider(held, false, 'switch');
     // a car on our track ahead (shared lane, queuing on the tracks): stop behind it
     for (const c of g.carsOnTrack || []) if (c.s > tr.s && c.s - tr.s < 120) consider(c.s - c.car.half - 0.3 - 5, false, 'car');
     // a car crossing our track ahead (turning across, U3), or committed to it (too close to stop): stop
@@ -371,6 +378,8 @@ export class Autopilot {
     // IRC: select the route direction for radio switches in range
     if (!g.opts.autoIrc) {
       for (const w of g.switches) {
+        // (a speed switch's selector before its receiver, as the driver: src/speedSwitch.js)
+        if (w.speedSwitch && !w.registered && !w.sel && w.plateAt - tr.s > 2 && w.plateAt - tr.s < 70) { g.irc(w.required === 'straight' ? 'straight' : w.divSide); break; }
         if (w.auto && !w.passed && !w.ircSet && w.s - tr.s > 2 && w.s - tr.s < 70) { g.irc(w.required === 'straight' ? 'straight' : w.divSide); break; }
       }
     }
