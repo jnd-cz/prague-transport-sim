@@ -41,6 +41,9 @@ export function buildRockTunnels(group, route, ground, rock, HW) {
     for (let k = 0; k < n; k++) {
       const s0 = a + ((b - a) * k) / n, s1 = a + ((b - a) * (k + 1)) / n, z0 = pr.height(s0), z1 = pr.height(s1);
       const c = cg._chunk(route.at(s0).x, route.at(s0).y), ci = inner._chunk(route.at(s0).x, route.at(s0).y);
+      // The underground survey can stop short of either portal. Close the vault between the feet of
+      // its walls, below the surveyed road and the track bed, as the city's tube does (tile_tunnels.py).
+      inner.quad(ci, P(s0, lo, z0 - 0.3), P(s0, hi, z0 - 0.3), P(s1, hi, z1 - 0.3), P(s1, lo, z1 - 0.3), vault);
       for (let i = 0; i < prof.length - 1; i++) {
         const [l0, h0] = prof[i], [l1, h1] = prof[i + 1];
         inner.quad(ci, P(s0, l0, z0 + h0), P(s1, l0, z1 + h0), P(s1, l1, z1 + h1), P(s0, l1, z0 + h1), vault);
