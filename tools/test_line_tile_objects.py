@@ -34,6 +34,21 @@ FEATS = """async () => {
 }"""
 SHOWN = """() => { const shown = {}; window.scene.traverse((o) => { if (o.isInstancedMesh && o.name.startsWith('placeholder:')) shown[o.name.slice(12)] = o.count; }); return shown; }"""
 
+# The classic page still draws its rock tunnels. The survey stops short of both mouths of this sloping one.
+TUNNEL = """async () => {
+  const { Group } = await import('three'), { Route } = await import('/src/route.js');
+  const { buildRockTunnels } = await import('/src/structures.js'), { DownRays } = await import('/tools/lint.js');
+  const group = new Group(), route = new Route([[0, 0], [20, 0]]), height = (s) => 100 + 0.04 * s;
+  const under = [{ c: 'road', ring: [[6, -2], [6, 6], [14, 6], [14, -2]] }];
+  buildRockTunnels(group, route, { profile: { height }, terrain: { height: () => 120 }, dtm: { under } }, [[4, 16]], 8.5);
+  const rays = new DownRays(group.children.filter((m) => m.userData.surface === 'support'));
+  const floor = (s, lat) => rays.cast(s, height(s) + 2.5, -lat, 9)[0]?.point.y;
+  return [[4.5, 0], [15.5, 5], [10, 0], [3, 0], [17, 0], [5, 7]].map(([s, lat]) => {
+    const z = floor(s, lat);
+    return z == null ? null : Math.round((z - height(s)) * 100);
+  });
+}"""
+
 STATE = """async () => {
   const O = window.tileObjects;
   const wait = async (f) => { for (let i = 0; i < 600 && !f(); i++) await new Promise((ok) => setTimeout(ok, 100)); return f(); };
@@ -103,6 +118,7 @@ def main():
             page.on("request", lambda q: fetched.append(q.url))
             page.goto(f"http://127.0.0.1:{server.server_port}/?line={line}&seed=1", timeout=120000)
             page.wait_for_function("() => window.world && window.worldTimes && window.tileObjects", timeout=240000)
+            floor = page.evaluate(TUNNEL)
             r = page.evaluate(STATE)
             page.wait_for_function("() => document.getElementById('loading')?.classList.contains('hidden')", timeout=240000)
             page.evaluate("async () => { window.headless = true; const { startShift } = await import('/tools/bench/shift.js'); await startShift(); }")
@@ -120,6 +136,7 @@ def main():
         print(("ok   " if ok else "FAIL ") + what)
         if not ok:
             fails.append(what)
+    check(floor == [-30, -30, 12, None, None, None], f"rock tunnel floor at the mouths, survey and outside, cm: {floor}")
     check(bool(want_ph) and shown_ph == want_ph, f"the overlay's placeholders, the held tiles' records: {shown_ph} of {want_ph}")
     held, drawn, want = set(r["held"]), set(r["drawn"]), set(r["want"])
     has = {f"{t['e']},{t['n']}" for t in index["tiles"] if t.get("buildings") or t.get("trees")}
