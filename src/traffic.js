@@ -1304,6 +1304,7 @@ export class Traffic {
   // junctions to cars on crossing connectors (the nearest first) and to the tram where the road
   // crosses its track, and roll on while fading out where the data ends.
   _updateRoadCars(dt, cx, cy) {
+    const obstacles = this._pathObstacles(); // refresh the timetable trams before choosing where a car appears
     const cars = this.cars.filter((c) => c.kind === 'road' && (c.active || c.alpha > 0));
     // (as many as the lane-km round the focus hold at the level's density, up to its cap; the more are missing, the more
     // often one is tried: High's 200 came in within a minute, not four. One draw a step, whether or not one is missing:
@@ -1352,7 +1353,6 @@ export class Traffic {
     const byId = (a, b) => a.id - b.id;
     cars.sort(byId);
     live.sort(byId);
-    const obstacles = this._pathObstacles();
     live.forEach((c) => {
       c.toEnd = c.conn ? 0 : c.path.length - c.s;
       // the next lane is chosen ahead of time, so the following distance can look across the junction
@@ -1936,6 +1936,19 @@ export class Traffic {
   // with our tram 30 m off at 45 km/h in the rain; it stopped there for it and was hit at 9 km/h (line 17 s 1165, seed 1,
   // #1292)
   _spawnXing(lane, s) {
+    // A tram cannot see a new car until it fades in. Leave its body and the ground it covers in that time
+    // clear, including the second car of a set. On city17 two cars appeared at lane starts, one just ahead of
+    // tram 1/9, the other inside 17/5, and both stopped there for the trams (#1193).
+    if (this._othersNow.length) {
+      const p = lane.path.at(s), z = lane.path.hf?.(p.x, p.y);
+      for (const t of this._othersNow) for (const b of t.boxes) {
+        if (z !== undefined && Math.abs(b.z - z) > LEVEL_APART) continue;
+        const d = t.v * FADE / 2;
+        if (Math.hypot(b.x - p.x, b.y - p.y) > 2 * d + BODY_L + BODY_W + REF_HALF + REF_HALFW) continue;
+        const swept = { ...b, x: b.x + d * b.hx, y: b.y + d * b.hy, l: BODY_L + d, w: BODY_W };
+        if (boxesApart({ ...p, l: REF_HALF, w: REF_HALFW }, swept) < SIDE_BY_SIDE) return true;
+      }
+    }
     const ways = [[[lane.path, -s, false]]], off = lane.path.length - s;
     if (off < SPAWN_STOP + REF_HALF) {
       for (const b of this.nextLanes(lane)) {
@@ -2057,10 +2070,16 @@ export class Traffic {
     const xs = this._wayCrossings(seq, 45, c);
     if (!xs.some((x) => x.against && x.dC > c.half && x.endsIn)) return xs;
     const [path, off] = seq[seq.length - 1];
-    let end = off + path.length;
+    const end = off + path.length;
     if (!xs.some((x) => x.against && x.dBandOut === end && x.dC > c.half)) return xs;
+    const more = this._forcedExits(c, seq, end + 45);
+    return more.length > seq.length ? this._wayCrossings(more, 45, c) : xs;
+  }
+
+  _forcedExits(c, seq, limit) {
+    const [path, off] = seq[seq.length - 1], more = seq.slice();
+    let end = off + path.length;
     let lane = [c.turnAhead?.to, c.next2, c.next].find((l) => l?.path === path);
-    const more = seq.slice(), limit = end + 45;
     while (lane && end < limit) {
       const outs = this.nextLanes(lane);
       if (outs.length !== 1) break;
@@ -2071,7 +2090,7 @@ export class Traffic {
       end += next.path.length;
       lane = next;
     }
-    return more.length > seq.length ? this._wayCrossings(more, 45, c) : xs;
+    return more;
   }
 
   // Whether a car past its group's first band goes on over a later place of it (x, of xs) instead of waiting before it:
@@ -2537,6 +2556,17 @@ export class Traffic {
       }
       if (!ok || (why === 'faster' && ahead < gap + 15)) continue;
       const pB = B.path.at(sB);
+      // On the city's page leave a tram on the other lane the same room as a car. The lane can look empty
+      // of cars while our set or a timetable tram occupies it. On city17 two passing cars braked halfway
+      // across the strip, one inside both cars of 17/34 and one inside ours on Čechův most (#1193).
+      if (this.others && this._obstacles.some((b) => {
+        if (b.what !== 'tram' && b.what !== 'our tram') return false;
+        if (c.z !== undefined && Math.abs(b.z - c.z) > LEVEL_APART) return false;
+        const along = (b.x - pB.x) * pB.hx + (b.y - pB.y) * pB.hy, speed = Math.hypot(b.vx, b.vy);
+        const room = along > 0 ? Math.max(6, v) : Math.max(6, speed * 1.5 + (speed - v) * 2);
+        if (Math.abs(along) > room + c.half + b.l + b.w) return false;
+        return boxesApart({ ...pB, l: c.half + room, w: c.halfW }, b) < SIDE_BY_SIDE;
+      })) continue;
       return { to: B, from: A, d: (pB.x - pA.x) * pA.hy - (pB.y - pA.y) * pA.hx, why };
     }
     return null;
@@ -2566,6 +2596,15 @@ export class Traffic {
     const near = obstacles.filter((o) => Math.abs(o.x - p0.x) < 50 && Math.abs(o.y - p0.y) < 50 && (o.x - p0.x) * p0.hx + (o.y - p0.y) * p0.hy > -1
       && !(o.z !== undefined && c.z !== undefined && Math.abs(o.z - c.z) > LEVEL_APART) && !(o.car && o.car.path === c.path && o.car.s < c.s));
     if (!near.length) return null;
+    // At Kobylisy two lanes, 1.66 and 0.71 m, ended the plan just before a standing tram. A car saw 17/5 only
+    // after the turn at 8.5 m/s and stopped inside its tail. Look for timetable trams along the only exit without
+    // making a turn choice or changing whom the car follows past the junction (#1193).
+    let planned = Infinity;
+    if (this._othersNow.length && near.some((o) => o.tram?.view)) {
+      const [path, off] = seq[seq.length - 1];
+      planned = off + path.length;
+      if (planned < 40) seq = this._forcedExits(c, seq, 40);
+    }
     for (let d = 2; d <= 40; d += 2) {
       let q = null;
       for (let k = 0; k < seq.length; k++) {
@@ -2577,7 +2616,7 @@ export class Traffic {
       const dq = c.change ? c.change.d : c.d;
       if (dq) { q.x += q.hy * dq; q.y -= q.hx * dq; }
       for (const o of near) {
-        if (o.car === c) continue;
+        if (o.car === c || (d > planned && !o.tram?.view)) continue;
         const dx = q.x - o.x, dy = q.y - o.y;
         // (a walker going along beside its path, clear of its body, on a footway, not a crossing: passed, as on a kerb.
         // #683: a sidewalk 1.3 m from an edge lane's centre, walkers streaming along it held a car for good, line 9
