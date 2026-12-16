@@ -40,7 +40,7 @@ TUNNEL = """async () => {
   const { buildRockTunnels } = await import('/src/structures.js'), { DownRays } = await import('/tools/lint.js');
   const group = new Group(), route = new Route([[0, 0], [20, 0]]), height = (s) => 100 + 0.04 * s;
   const under = [{ c: 'road', ring: [[6, -2], [6, 6], [14, 6], [14, -2]] }];
-  buildRockTunnels(group, route, { profile: { height }, terrain: { height: () => 120 }, dtm: { under } }, [[4, 16]], 8.5);
+  buildRockTunnels(group, route, { profile: { height, lift: () => 0 }, terrain: { height: () => 120 }, dtm: { under } }, [[4, 16]], 8.5);
   const rays = new DownRays(group.children.filter((m) => m.userData.surface === 'support'));
   const floor = (s, lat) => rays.cast(s, height(s) + 2.5, -lat, 9)[0]?.point.y;
   return [[4.5, 0], [15.5, 5], [10, 0], [3, 0], [17, 0], [5, 7]].map(([s, lat]) => {
@@ -136,7 +136,7 @@ def main():
         print(("ok   " if ok else "FAIL ") + what)
         if not ok:
             fails.append(what)
-    check(floor == [-30, -30, 12, None, None, None], f"rock tunnel floor at the mouths, survey and outside, cm: {floor}")
+    check(floor == [-5, -5, 12, None, None, None], f"rock tunnel floor at the mouths, survey and outside, cm: {floor}")
     check(bool(want_ph) and shown_ph == want_ph, f"the overlay's placeholders, the held tiles' records: {shown_ph} of {want_ph}")
     held, drawn, want = set(r["held"]), set(r["drawn"]), set(r["want"])
     has = {f"{t['e']},{t['n']}" for t in index["tiles"] if t.get("buildings") or t.get("trees")}
