@@ -244,7 +244,7 @@ export class FreeRide {
       // ways, the route and the track past its end, it may lie on the other pass; the stop's own point then)
       const target = !m ? st.s : Math.abs(m.target - m.s) < STOP_MATCH ? m.target : m.s;
       if (target >= s - slack) out.push({ id: st.id, name: m?.name ?? st.name, target, request: !!m?.request, placed: !!m, n: st.n, dep: st.dep, trip: st.trip,
-        p0: m?.p0, p1: m?.p1 });
+        p0: m?.p0, p1: m?.p1, city: m?.band ? { vienna: m.vienna ?? null, band: m.band } : null });
     }
     return out;
   }

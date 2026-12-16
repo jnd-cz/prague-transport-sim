@@ -123,6 +123,12 @@ DRIVE = """async () => {
       { kind: 'catenary_pole', x: 10, y: -8, gz: 200, edge: 7, span: 10, side: -1, lat: 8, hz: 206.79, also: [[8, 10, -1, 5, 206.79]] }]);
     const sb = ys(both);
     out.overheadWire.both = { spans: both.spans, across: sb.filter((v, i) => i % 2 === 0 && v[0] === 10 && Math.abs(v[2] + 5) < 1e-6 && sb[i + 1][0] === 10 && Math.abs(sb[i + 1][2] - 8) < 1e-6).length };
+    // (a bracket's pole by its style, #1234: the lighter pole, its arm a tube with a stay, the pole up to the stay; the
+    // span's poles of data without styles the heavier)
+    const br = buildOverhead(P5, [{ kind: 'catenary_pole', x: 10, y: 5, gz: 200, edge: 7, span: 10, side: 1, lat: 5, hz: 206.74, style: 'arm' }]);
+    const brPole = br.meshes.find((m) => m.isInstancedMesh && m.count === 1);
+    out.overheadWire.bracket = { arms: br.arms, tubes: br.tubes, light: br.light, poles: br.poles, heavy5: o5.light,
+      top: brPole ? 200 + brPole.instanceMatrix.array[5] * 7.4 : null };
   }
   // (driven as a driver drives, #1257: on the drive lever up to the limit under the tram and the lower one ahead, braking
   // for it in time, so never over a curve's or a switch's derailment margin; `top` km/h at most)
@@ -374,6 +380,9 @@ def main():
         check(all(abs(a - b) < 1e-4 for a, b in zip(w["hill"], (211.5, 206.74))), f"a span from a pole on a slope hangs at the build's height there: {w['hill']}")
         check(w["air"] == {"spans": 3, "poles": 4, "ties": [True] * 4}, f"a span between air nodes, no pole, each node held by its wire (#1174): {w['air']}")
         check(w["both"] == {"spans": 2, "across": 1}, f"one wire for a span over two tracks, a delta over each (#1174): {w['both']}")
+        b = w["bracket"]
+        check((b["arms"], b["tubes"], b["light"], b["poles"], b["heavy5"]) == (1, 2, 1, 1, 0) and abs(b["top"] - (206.74 + 1.1 + 0.2)) < 1e-3,
+              f"a bracket's pole by its style: the lighter pole, an arm and its stay, up to the stay's top (#1234): {b}")
         if r.get("objects0") and r["objects0"].get("zebraTiles"):
             # (the crossings' paint, where the tiles have it: a mesh for each held tile with bars, tools/tile_zebras.py)
             check(r["objects0"]["fetched"].get("zebras", 0) > 0 and "zebras" in r["objects0"]["parts"],

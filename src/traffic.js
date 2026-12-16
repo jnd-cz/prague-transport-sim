@@ -812,6 +812,27 @@ export class Traffic {
     return null;
   }
 
+  _singleLaneWait(c) {
+    const first = c.next, second = c.next2From === first && c.next2;
+    const here = first.twin && this._onTwin(first, c);
+    if (here) return here;
+    if (!second?.twin || (!first.twin && first.path.length >= 2 * c.half + 8)) return null;
+    const there = this._onTwin(second, c);
+    if (there) return there;
+    // At a short approach the car may already be committed by the time it sees the
+    // far section (6.7 m at 10 m/s). Only choose early if opposing traffic is there,
+    // and keep a turn onto a side street free.
+    if (first.twin || first.path.length >= 2 * c.half + 8) return null;
+    if (c.turnAhead?.from !== second) {
+      const outs = this.nextLanes(second);
+      if (!outs.some((o) => o.twin && this._onTwin(o, c))) return null;
+      const forced = outs.length === 1;
+      c.turnAhead = { from: second, to: forced ? outs[0] : this._chooseNext(second), forced };
+    }
+    const last = c.turnAhead.to;
+    return last?.twin && this._onTwin(last, c);
+  }
+
   // the city's path from lane a to lane b (its out { to, i, list }) as a connector's path, from p0 (a's end) to p1 (b's
   // start): the file's cubic by its two handles (dm from the two ends); a file without them, tangent to both lanes a third
   // of the chord long (the old connector's curve). A path with knots (a way back round an island's end): the cubic pieces
@@ -887,6 +908,26 @@ export class Traffic {
       if (score > bestScore) { best = b; bestScore = score; }
     }
     return best;
+  }
+
+  // Beyond the planned way, follow only forced continuations to a stop line. A junction can
+  // have several unlit pieces shorter than braking distance (line 17, seed 2, #367). Looking
+  // for a light must not draw a random turn. Stop at a fork or a path that makes no progress.
+  _lightAhead(lane, off, limit, car) {
+    while (off < limit) {
+      if (lane.light) {
+        const d = off + lane.path.length - lane.light.back;
+        return d < limit ? { lane, d } : null;
+      }
+      if (off + lane.path.length >= limit) break;
+      const outs = lane.outs || this.nextLanes(lane);
+      const next = car?.turnAhead?.from === lane ? car.turnAhead.to : outs.length === 1 ? (lane.outs ? outs[0].to : outs[0]) : null;
+      if (!next) break;
+      const d = off + lane.path.length + (this.connector(lane, next)?.path.length || 0);
+      if (d <= off) break;
+      off = d; lane = next;
+    }
+    return null;
   }
 
   // the connector from the end of lane a to the start of lane b (cubic Hermite with the lanes'
@@ -1286,7 +1327,10 @@ export class Traffic {
           // (and on the lane after a short unlit one: the city's lanes are cut at every node, #1190)
           const via = (a, d) => this.nextLanes(a).some((b) => {
             const e = d + a.path.length + (this.connector(a, b)?.path.length || 0);
-            return redAt(b, e) || (!b.light && b.path.length < 45 && e < 50 && this.nextLanes(b).some((b2) => redAt(b2, e + b.path.length + (this.connector(b, b2)?.path.length || 0))));
+            return redAt(b, e) || (!b.light && b.path.length < 45 && e < 50 && this.nextLanes(b).some((b2) => {
+              const light = this._lightAhead(b2, e + b.path.length + (this.connector(b, b2)?.path.length || 0), 50);
+              return light && this.lightAspect(light.lane.light) !== 'green';
+            }));
           });
           const redNear = redAt(lane, -s) || via(lane, -s);
           // (and at least 50 m from the focus itself, the tram's front: the ring's point picks an index cell, and a
@@ -1296,7 +1340,7 @@ export class Traffic {
           // (nor where it could not give way at a place on the tracks with a tram there or coming, _spawnXing)
           const c = redNear || close || cars.some((o) => o.active && o.path === lane.path && Math.abs(o.s - s) < 12) || (lane.twin && this._onTwin(lane, null))
             || this._spawnXing(lane, s) ? null : this._carSlot();
-          if (c) Object.assign(c, { id: undefined, active: true, kind: 'road', lane, road: r, dir: lane.dir, conn: null, next: undefined, next2: undefined, next2From: null, lightGo: null, lightHold: null, lead: null, path: lane.path, s, d: 0, change: null, changedAt: undefined, v: 7 + this.rand() * 6, vNow: null, coast: null, hitTram: false, z: undefined, seen: null, why: null, waitFor: null, stood: 0 });
+          if (c) Object.assign(c, { id: undefined, active: true, kind: 'road', lane, road: r, dir: lane.dir, conn: null, next: undefined, next2: undefined, next2From: null, turnAhead: null, lightGo: null, lightHold: null, lead: null, path: lane.path, s, d: 0, change: null, changedAt: undefined, v: 7 + this.rand() * 6, vNow: null, coast: null, hitTram: false, z: undefined, seen: null, why: null, waitFor: null, stood: 0 });
         }
       }
     }
@@ -1357,7 +1401,7 @@ export class Traffic {
         // inside it, is one place with its entry there: a car turning into a lane along the track stood with its nose on
         // it, giving way at the second copy past the first's edge, and the tram hit it, line 17 s 9903, seed 1; at Újezd
         // a car waited "before" a connector already inside the band, its nose in the tram's body, #602)
-        const xs0 = this._wayCrossings(seq, 45, c), xs = this._othersNow.length ? this._theirCrossings(c, seq, xs0) : xs0;
+        const xs0 = this._approachCrossings(c, seq), xs = this._othersNow.length ? this._theirCrossings(c, seq, xs0) : xs0;
         // the car ahead: on this path, else across the junction on the connector and the next lane
         let gap = null, vLead = 0, lead = null;
         for (const o of live) {
@@ -1542,8 +1586,10 @@ export class Traffic {
         // a lane used both ways (the city's, #1190: one lane between the kerbs of a narrow two-way street) is entered only
         // while nobody is on it, or onto it, the other way: the cars keep its middle, and two meeting there stood nose in
         // nose (passing each other on it is #1191's)
-        if (jStop === null && !c.conn && c.next?.twin && c.toEnd < look && c.toEnd > 1.5) {
-          const o = this._onTwin(c.next, c);
+        if (jStop === null && !c.conn && c.next && c.toEnd < look && c.toEnd > 1.5) {
+          // A single lane split at a side street is still one lane. Do not meet in the
+          // middle or wait on the junction before a short approach (Hercovka, #1188).
+          const o = this._singleLaneWait(c);
           if (o) { jStop = c.toEnd - 2; jFor = o; c.jBlock = o.id; }
         }
         // slow down for curves and turns ahead (braking at 3 m/s2), across the junction too
@@ -1579,11 +1625,11 @@ export class Traffic {
         // light may stand two lanes on; a car came off a 3.9 m lane onto a 5.4 m lit one at 6.1 m/s and went in on red,
         // line 17 seed 1, #1190)
         const mid = c.next;
-        if ((!L || (pastOwn && L === c.lane.light && !c.conn)) && mid && !mid.light && c.next2 && c.next2From === mid && c.next2.light) {
+        if ((!L || (pastOwn && L === c.lane.light && !c.conn)) && mid && !mid.light && c.next2 && c.next2From === mid) {
           const cn = this.connector(mid, c.next2);
-          const d = (c.conn ? c.conn.path.length - c.s : c.toEnd + (c.plan ? c.plan.path.length : 0)) + mid.path.length + (cn ? cn.path.length : 0)
-            + c.next2.path.length - c.next2.light.back;
-          if (d < 60) { L = c.next2.light; lane = c.next2; toLine = d; }
+          const off = (c.conn ? c.conn.path.length - c.s : c.toEnd + (c.plan ? c.plan.path.length : 0)) + mid.path.length + (cn ? cn.path.length : 0);
+          const light = this._lightAhead(c.next2, off, 60, c);
+          if (light) { lane = light.lane; L = lane.light; toLine = light.d; }
         }
         if (L) {
           const a = this.lightAspect(L), v = c.vNow ?? 0, front = toLine - c.half - 1;
@@ -2004,6 +2050,30 @@ export class Traffic {
     return out;
   }
 
+  // A turn against the trams can end the plan while still on the track. Follow forced
+  // exits to find the full stretch a tram would occupy (two 1 m lanes at Brusnice, #1188).
+  // Only extend the track test. The car follows the same leader and makes no new choice.
+  _approachCrossings(c, seq) {
+    const xs = this._wayCrossings(seq, 45, c);
+    if (!xs.some((x) => x.against && x.dC > c.half && x.endsIn)) return xs;
+    const [path, off] = seq[seq.length - 1];
+    let end = off + path.length;
+    if (!xs.some((x) => x.against && x.dBandOut === end && x.dC > c.half)) return xs;
+    let lane = [c.turnAhead?.to, c.next2, c.next].find((l) => l?.path === path);
+    const more = seq.slice(), limit = end + 45;
+    while (lane && end < limit) {
+      const outs = this.nextLanes(lane);
+      if (outs.length !== 1) break;
+      const next = outs[0], cn = this.connector(lane, next);
+      if (cn) { more.push([cn.path, end, true, cn]); end += cn.path.length; }
+      more.push([next.path, end]);
+      if (next.path.length <= 0) break;
+      end += next.path.length;
+      lane = next;
+    }
+    return more.length > seq.length ? this._wayCrossings(more, 45, c) : xs;
+  }
+
   // Whether a car past its group's first band goes on over a later place of it (x, of xs) instead of waiting before it:
   // only where waiting there would leave it standing in a place it is crossing or within a passing body's reach. One on a
   // lane along the rails with their trams waits there as cars queue on them anyway. (Line 17 s 2882, seed 4: a car on the
@@ -2123,12 +2193,33 @@ export class Traffic {
       seq.push([lane.path, off]);
     }
     if (lane && lane.path.length < 45) {
-      if (c.next2 === undefined || c.next2From !== lane) { c.next2 = this._chooseNext(lane); c.next2From = lane; }
+      if (c.next2 === undefined || c.next2From !== lane) {
+        c.next2 = c.turnAhead?.from === lane && !c.turnAhead.forced ? c.turnAhead.to : this._chooseNext(lane);
+        c.next2From = lane; c.turnAhead = null;
+      }
       if (c.next2) {
         const cn = this.connector(lane, c.next2);
         off += lane.path.length;
         if (cn) { seq.push([cn.path, off, true, cn]); off += cn.path.length; }
         seq.push([c.next2.path, off]);
+        // A short second lane can end on the first of a pair of tracks (line 37 seed 4, #1188).
+        // Plan through it while the car can wait before both. A car already on the tracks, one
+        // following the rails or one that sees both tracks needs no earlier turn decision.
+        const last = c.next2, end = off + last.path.length;
+        if (c.turnAhead?.from !== last && end < 45 && this.back && this._trackCrossings(last.path).some((x) => x.bOut === last.path.length)) {
+          const xs = this._wayCrossings(seq, 45, c);
+          if (xs.length === 1 && xs[0].kind === 'cross' && xs[0].dC > c.half && xs[0].dOut === end) {
+            const outs = this.nextLanes(last);
+            // A forced exit needs no early draw. Leave its normal choice in place on the next lane.
+            const forced = outs.length === 1;
+            if (outs.length) c.turnAhead = { from: last, to: forced ? outs[0] : this._chooseNext(last), forced };
+          }
+        }
+        if (c.turnAhead?.from === last) {
+          const exit = this.connector(last, c.turnAhead.to);
+          if (exit) seq.push([exit.path, end, true, exit]);
+          seq.push([c.turnAhead.to.path, end + (exit ? exit.path.length : 0)]);
+        }
       }
     }
     return seq;
@@ -2457,7 +2548,7 @@ export class Traffic {
     c.s = Math.max(0, Math.min(B.path.length, B.sOf(this._mOf(c.lane, c.s))));
     c.d -= d;
     c.lane = B; c.path = B.path; c.road = B.road; c.dir = B.dir;
-    c.next = undefined; c.next2 = undefined; c.next2From = null; c.plan = null; c.lightGo = null; c.lightHold = null;
+    c.next = undefined; c.next2 = undefined; c.next2From = null; c.turnAhead = null; c.plan = null; c.lightGo = null; c.lightHold = null;
     c.change = null; c.changedAt = this.game.clock;
     this.laneChanges = (this.laneChanges || 0) + 1;
   }
@@ -2991,6 +3082,7 @@ export class Traffic {
           if (pick) {
             w.trail = [...(w.trail || []).slice(-5), { walk: pick.walk, at: w.walked }];
             const nq = pick.walk.path.at(pick.s), len = pick.walk.path.length;
+            w.turnedBy = null;
             w.prev = w.walk; w.walk = pick.walk; w.s = pick.s; w.travel = H;
             w.dir = pick.s < 0.5 ? 1 : pick.s > len - 0.5 ? -1 : nq.hx * H.x + nq.hy * H.y >= 0 ? 1 : -1;
             // (its sideways offset is along the way's drawing direction: onto a way drawn the other way it
@@ -3011,6 +3103,10 @@ export class Traffic {
               const pc = pos(w.s), cx = here.x - pc.x, cy = here.y - pc.y;
               if (Math.hypot(cx, cy) > 0.05) { w.carry = [cx, cy]; w.carryAt = w.walked; }
             }
+          } else if (!links.length && w.turnedBy?.active && w.turnedBy.id === w.turnedById && w.turnedBy.kerbTurn) {
+            // Back at a blind end after turning away from a car still held by walkers. Do not send
+            // this walker back into its way again (line 37, seed 4, #1188: 9 m each way for 117 s).
+            this._leave(w, here, 'turns');
           } else this._turnBack(w, here); // a dead end: back
         } else if (w.walk.under || (w.walk.deck && !w.walk.cross)) {
           // (in an underpass, or on a bridge's deck: under or over the tracks and the lanes, it walks on, #683)
@@ -3043,7 +3139,7 @@ export class Traffic {
           // _obstacleAhead's first look, 2 m on, reaches back a half length and a walker's: from about its middle forward;
           // beside its back half, it waits)
           const P = cAt.pose, ex = here.x - P.x, ey = here.y - P.y;
-          if (cAt.seen?.walker === w || (ex * P.hx + ey * P.hy > -1 && Math.abs(-ex * P.hy + ey * P.hx) < cAt.halfW + 0.6)) this._turnBack(w, here);
+          if (cAt.seen?.walker === w || (ex * P.hx + ey * P.hy > -1 && Math.abs(-ex * P.hy + ey * P.hx) < cAt.halfW + 0.6)) this._turnBack(w, here, cAt);
           else { w.waitKerb = true; w.why = 'car'; w.waitFor = cAt; }
         }
         else {
@@ -3087,7 +3183,8 @@ export class Traffic {
   // track; turning there flipped it every frame, line 17 s 2918, #366) and leaves.
   // A turn frees the way back it came (the walk it left, its trail): on a link onto a crossing over a reserved track, the
   // track ahead turned it back to the link's start, where only the walk it came from led on.
-  _turnBack(w, here) {
+  _turnBack(w, here, car = null) {
+    w.turnedBy = car; w.turnedById = car?.id;
     if (w.turnedAt !== undefined && w.walked - w.turnedAt < TURN_ROOM) { this._leave(w, here, 'turns'); return; }
     w.turnedAt = w.walked; w.dir = -w.dir; w.waitKerb = false;
     w.travel = null; w.prev = null; w.trail = null;
