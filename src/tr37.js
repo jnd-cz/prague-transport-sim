@@ -423,10 +423,14 @@ export class TR37 {
     const pick = (f, force) => { for (let k = 1; k <= 5; k++) if (force(k) >= f) return k; return 5; };
     const F = (k) => this.brakeForce(k, v);
     let s;
-    // (the last 1 km/h on the partly applied shoes it is already on, where they hold it: the full shoes for that moment were a
-    // jolt of 1.5 m/s² just before the stand)
-    if (w.stand) s = v < 0.3 && now <= -3 && (w.aCoast ?? 0) > -0.3 ? now : Math.min(-3, -pick(-w.force, F));
-    else if (w.coast) s = 0;
+    // At a fixed point the plan can reach zero while the partly applied shoes are already
+    // enough to stop short. Stepping up to 5 then gave 1.59 m/s² at 1.4 km/h (#640).
+    // Allow 30 cm short of the point as for aNeed. Count the applied force and any downhill.
+    if (w.stand) {
+      const enough = w.fixed && v < 1 && this.shoe === 1 && !w.slide && w.stopDist > 0.3 &&
+        v * v < 2 * (w.stopDist - 0.3) * (this.shoeF / w.inertia + Math.min(0, w.aCoast));
+      s = now <= -3 && (enough || (v < 0.3 && (w.aCoast ?? 0) > -0.3)) ? now : Math.min(-3, -pick(-w.force, F));
+    } else if (w.coast) s = 0;
     else if (w.force > 0) s = pick(w.force, (k) => this.driveForce(k));
     else {
       // a brake step stays while it is about right: on the way in it would otherwise come and go, the force asked for
