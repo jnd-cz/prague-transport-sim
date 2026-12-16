@@ -400,9 +400,9 @@ export class RideGame {
   _runStep(dt) {
     const tram = this.tram, st = this.stops[this.nextStop];
     if (!st) { this._pulledIn(); return; }
-    if (st.done) return;
     const at = tram.s >= st.zone[0] && tram.s <= st.zone[1] && Math.abs(tram.v) < 0.05;
     if (this.pax) this._paxStep(dt, st, at);
+    if (st.done) return; // (at a terminus the last alighters keep walking while _next waits for the doors to close)
     if (at && !st.arrived) { st.arrived = true; st.arriveClock = this.clock; this.scored(arrived(tram.s - st.target)); if (this.pax) this._comeTo(st); }
     if (this.pax && st.arrived && !st.alightSet) { // (on arrival: those to alight, the nearest the doors; the crowd to the doors)
       st.alightSet = true;
@@ -421,7 +421,9 @@ export class RideGame {
       if (n) { this.msg(t('msg.full', { n }), 'warn', 5); st.leftFull = (st.leftFull || 0) + n; st.waiting -= n; }
     }
     if (st.served && st.departClock === null && tram.v > 0.3) { st.departClock = this.clock; this.junctions?.ready('us'); }
-    if ((st.last && st.served && this.doorState === 'open' && !(this.pax && st.alight > 0)) || tram.s > st.zone[1]) {
+    // The doors opened (served), but can already be closing when the last alighter steps off (#942).
+    // Waiting for them to be open again would miss the next trip's first stop at this very platform (#1203).
+    if ((st.last && st.served && !(this.pax && st.alight > 0)) || tram.s > st.zone[1]) {
       this._finishStop(st);
       this._next();
       if (st.last) this._tripDone(st);
