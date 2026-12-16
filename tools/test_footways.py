@@ -78,6 +78,23 @@ CASES = """async () => {
     cross: [...F.byTile.values()].flatMap((T) => T.walks).filter((w) => w.cross).map(key) };
   F.set('A', null);
   r.empty = [F.byTile.size, F.byEdge.size, F.ends.size, F.index.size, F.doorIdx.size, F.groups.size, F.crossAt.size];
+  // The run in D ends where A's does. Only D links to A, at D's start (30 m along A).
+  F.set('D', layer([run(1, e1.slice(3, 5), 3)]));
+  F.set('A', A());
+  r.before = links(F);
+  F.set('A', null);
+  r.alone = links(F);
+  F.set('A', A());
+  r.after = links(F);
+  // The neighbouring tile also includes point zero. A retained tile must not win a tie.
+  F = new Footways({ step: 3 });
+  const starts = () => [...F.index.values()].flat().filter(([w, s]) => w.edge === 1 && s === 0).map(([w]) => w.tile);
+  F.set('A', A());
+  F.set('C', layer([run(1, e1.slice(0, 2))]));
+  r.fresh = starts();
+  F.set('A', null);
+  F.set('A', A());
+  r.reused = starts();
   return r;
 }"""
 
@@ -156,6 +173,15 @@ class Footways(unittest.TestCase):
         self.assertEqual(d["cells"], 0)
         self.assertEqual(d["cross"], [])
         self.assertEqual(self.r["empty"], [0, 0, 0, 0, 0, 0, 0])
+
+    def test_one_way_link_dropped(self):
+        self.assertEqual(dict(self.r["before"])["1@3"], [["1@0:30"], []])
+        self.assertEqual(dict(self.r["alone"])["1@3"], [[], []])
+        self.assertEqual(self.r["after"], self.r["before"])
+
+    def test_overlapping_starts_after_restart(self):
+        self.assertEqual(self.r["fresh"], ["A", "C"])
+        self.assertEqual(self.r["reused"], self.r["fresh"])
 
     def test_no_page_errors(self):
         self.assertEqual(self.errors, [])
