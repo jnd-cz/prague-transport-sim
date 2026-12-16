@@ -500,8 +500,8 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // (a run's set is its own, by its line and the night, #1285 point 5; a free ride's the menu's Set where it names one,
   // else its route's as a run's, else one car, #1312)
   const set = $('optCars').value;
-  const cars = !run && set !== 'auto' ? +set : line ? carsOf(dayCtx?.truth?.singleCars ?? null, lineOf, !!run?.run?.night) : 1;
-  const tram = new Tram(cars, $('optWiring').value);
+  const carCount = !run && set !== 'auto' ? +set : line ? carsOf(dayCtx?.truth?.singleCars ?? null, lineOf, !!run?.run?.night) : 1;
+  const tram = new Tram(carCount, $('optWiring').value);
   // (a run from its depot, #1247: its front a tram's length into the way out of the yard, its whole body on it)
   if (line?.pullOut && start.at === null) start.at = tram.length + 1;
   const ride = new FreeRide(graph, tracks, step, { ...start, dir: way }, tram.length, drive, line, names);
