@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The driver's panel and the cab's frame (#246): python -P -E tools/test_panel.py [--line 17] (its own server on a free
 port, 1600 x 900). Checks:
+- the lower limit on all speedometers, its fade with distance and the arc down to it, with assistance on and off;
 - the lamp strip's V (výstup): dark before a passenger's stop request, lit from it until the doors open, dark at a
   request stop nobody gets off at (src/panel.js requested);
 - the heaters' knobs point at their position labels in every position (src/panel.js POS), the control switch's
@@ -53,6 +54,43 @@ REQUEST = """async () => {
   [g.nextStop, g.tram.s] = was; g.paused = false;
   return out;
 }"""
+# Render known approaches synchronously through the HUD. Leave the shift's position and speed alone.
+LIMITS = """() => {
+  const {game, hud} = window, g = Object.create(game), bad = [];
+  g.tram = Object.create(game.tram);
+  const dials = [...document.querySelectorAll('#dash .speedo')];
+  if (dials.length !== 3) bad.push('missing full, folded or touch dial');
+  const shown = hud.panel.speedShown;
+  for (const [limit, v, d, speed, assist, opacity, arc] of [
+    [50, 20, 150, 40, true, 0, 0], [50, 20, 105, 40, true, .5, 67.5],
+    [50, 20, 60, 40, true, 1, 67.5], [50, 30, 25, 30, true, 1, 0],
+    [50, 30, 5, 25, true, 1, 0], [30, 30, 0, 25, true, 0, 0],
+    [30, 50, 20, 25, true, 0, 0], [50, 20, 10, 40, false, 0, 0],
+    [50, 20, 10, 40, true, 1, 67.5], [50, null, 0, 40, true, 0, 0],
+  ]) {
+    Object.defineProperty(g, 'currentLimit', {value: limit, configurable: true});
+    g.nextLimitChange = () => v === null ? null : {v, d};
+    g.tram.v = speed / 3.6;
+    hud.panel.speedShown = speed;
+    hud.update(g, {...game.opts, assist});
+    const turn = s => 'rotate(' + (s * 3.375 - 135) + ')';
+    for (const dial of dials) {
+      const red = dial.querySelector('.lim'), yellow = dial.querySelector('.limAhead');
+      if (red.getAttribute('visibility') !== (assist ? 'visible' : 'hidden') ||
+          (assist && red.getAttribute('transform') !== turn(limit)) ||
+          Number(yellow.getAttribute('opacity')) !== opacity ||
+          (opacity && (yellow.getAttribute('transform') !== turn(v) ||
+            parseFloat(yellow.querySelector('circle').getAttribute('stroke-dasharray')) !== arc))) {
+        bad.push({limit, v, d, speed, assist});
+      }
+    }
+  }
+  hud.panel.speedShown = shown;
+  hud.update(game, game.opts);
+  return bad;
+}"""
+
+
 # Click the real marks, including the momentary 2 and the crank at the left wall.
 SWITCHES = """() => {
   const eq = window.game.tram.eq, out = [];
@@ -183,6 +221,7 @@ def main():
             page.click("#btnStart")
             page.wait_for_function("() => window.game && document.body.classList.contains('shift')", timeout=60000)
             page.mouse.move(8, 200)
+            r["limits"] = page.evaluate(LIMITS)
             r["request"] = page.evaluate(REQUEST)
             r["knobs"] = page.evaluate(KNOBS)
             r["switches"] = page.evaluate(SWITCHES)
@@ -200,6 +239,8 @@ def main():
     finally:
         server.shutdown()
     print(json.dumps(r))
+    if r["limits"]:
+        fails.append(f"speedometer limit marks or arc: {r['limits']}")
     q = r["request"]
     if "skip" not in q:
         if "on" in q["before"]:

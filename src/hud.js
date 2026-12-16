@@ -67,7 +67,11 @@ export class Hud {
 
   update(game, opts) {
     const tram = game.tram, e = this.el;
-    this.panel.update(game, opts);
+    // Both aids follow the same restriction, including when a later turn needs braking sooner.
+    const lim = game.currentLimit, nl = game.nextLimitChange();
+    const ahead = opts.assist && nl && nl.v < lim && nl.d > 0 && nl.d < 150
+      ? { v: nl.v, d: nl.d, opacity: Math.min(1, (150 - nl.d) / 90) } : null;
+    this.panel.update(game, opts, opts.assist ? lim : null, ahead);
     const st = game.stops[game.nextStop];
     const sw = game.nextSwitch();
     const ct = opts.assist || this.touch?.on ? game.nextContact() : null;
@@ -114,8 +118,6 @@ export class Hud {
     put(e.paxSub, 'textContent', pax > tram.capacity ? t('hud.crowded') : t('hud.pax') + (peak ? ` · ${t('hud.peak')}` : ''));
 
     // info screen
-    const lim = game.currentLimit;
-    const nl = game.nextLimitChange();
     const K = (k) => `<span class="k">${t(k)}</span>`;
     put(e.info, 'innerHTML', [
       game.line && game.stops.length ? `${K('info.line')} <span class="big">${game.line}</span> <span class="k">→</span> ${game.stops[game.stops.length - 1].name}` : null,
@@ -157,7 +159,7 @@ export class Hud {
           : t('chip.signal', { d, state: t(`sig.${sig.state}`) });
         chips.push(`<div class="chip ${sig.state === 'go' ? 'ok' : 'bad'}">${text}</div>`);
       }
-      if (nl && nl.d < 150) chips.push(`<div class="chip">${t('chip.limit', { v: nl.v, d: Math.round(nl.d) })}</div>`);
+      if (ahead) chips.push(`<div class="chip">${t('chip.limit', { v: ahead.v, d: Math.round(ahead.d) })}</div>`);
       const gap = game.tramAheadGap();
       if (gap !== null && gap < 150) chips.push(`<div class="chip ${gap < 25 ? 'bad' : ''}">${t('chip.tramAhead', { d: Math.max(0, Math.round(gap)) })}</div>`);
       if (st && st.request && st.target - tram.s < 300 && st.target - tram.s > 0) {

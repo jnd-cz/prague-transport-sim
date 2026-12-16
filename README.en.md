@@ -215,7 +215,8 @@ tram, dark glass is the game.
 
 - **Instruments:** the speedometer 0–80 km/h with the odometer, the ammeter 0–600 A (drive and brake alike), the
   battery voltmeter 0–40 V and the glow lamp NAPĚTÍ V TROLEJI (line voltage: a T3 has no line voltmeter). With the
-  assist option a red mark on the speedometer shows the speed limit.
+  assist option the red mark shows the current speed limit. A yellow mark shows a lower limit ahead.
+  It fades in from 150 m and reaches full brightness at 60 m. The yellow arc to the needle shows how much to slow down.
 - **Lamps** as on the car: the indicators (green), V (EXIT, green: a passenger pressed the stop request to get off
   at the next request stop; lit until the doors open), DOORS (green when **all are closed**), BRAKES I, BRAKES II and
   TRAIN (red while the shoe brakes are on, TRAIN the second car's), ACCELERATOR (orange while its resistors are in),

@@ -91,8 +91,8 @@ const C = {
   pisek: { cs: 'Pískování', en: 'Sand', sim: true, src: 'DPP textbook p. 6', q: true,
     en_: 'Sanding lever. Its place in the cab is a guess.', cs_: 'Páka pískování. Její místo v kabině je odhad.' },
   speedo: { cs: 'Rychloměr', en: 'Speedometer', sim: true, src: 'photo of 6921',
-    en_: 'Speedometer 0–80 km/h with the odometer. The red mark is the limit (assist).',
-    cs_: 'Rychloměr 0–80 km/h s počítadlem. Červená značka je omezení rychlosti (asistence).' },
+    en_: 'Speedometer 0–80 km/h with the odometer. With assistance, red shows the current limit. Yellow shows a lower limit ahead and how much to slow down.',
+    cs_: 'Rychloměr 0–80 km/h s počítadlem. S asistencí značí červená platný limit, žlutá nižší limit před vozem. Oblouk ukazuje, o kolik zpomalit.' },
   amp: { cs: 'Ampérmetr', en: 'Ammeter', sim: true, src: 'ckd02 items 47–48',
     en_: 'Ammeter 0–600 A, drive and brake alike.', cs_: 'Ampérmetr 0–600 A, pro jízdu i brzdu.' },
   volt: { cs: 'Voltmetr', en: 'Voltmeter', sim: true, src: 'ckd02 item 49',
@@ -192,7 +192,7 @@ function lampStrip(x, y, w, fs, labels = true) {
     STRIP.map(([l, c, e, shape]) => `<div class="it"><span class="lab" data-strip="${l}"><span class="t">${cs ? c : e}</span></span><span class="led">${LED[shape](l)}</span></div>`).join('') +
     '<span class="ed">ED – OPRAVNY</span></div>';
 }
-// 6921's speedometer: a black face, white figures 0-80, the odometer, the limit's red mark (assist)
+// 6921's speedometer with assist marks on the rim. Draw the current limit over the arc.
 function speedo(d) {
   let s = `<svg viewBox="-100 -100 200 200" width="${d}" height="${d}">`;
   s += '<circle r="98" fill="#0b0c0c" stroke="#2a2d2c" stroke-width="3"/><circle r="91" fill="#121414"/>';
@@ -204,6 +204,9 @@ function speedo(d) {
   }
   s += '<text x="0" y="32" class="kmh">km/h</text>';
   s += '<rect x="-29" y="42" width="58" height="16" rx="2" fill="#050505" stroke="#3a3d3c"/><text class="odo" x="0" y="54.5">000000</text>';
+  s += '<g class="limAhead" opacity="0" fill="#ffda25">' +
+    '<circle r="92" pathLength="360" transform="rotate(-90)" fill="none" stroke="#ffda25" stroke-width="6" stroke-dasharray="0 360"/>' +
+    '<path d="M-9,-95 H9 L0,-78 Z" stroke="#271c00" stroke-width="1.5"/></g>';
   s += '<path class="lim" d="M0,-99 L-7,-86 L7,-86 Z" fill="#ff3b30" stroke="#fff" stroke-width=".8" visibility="hidden"/>';
   return `${s}<path class="ndl" d="M-3.5,8 L0,-80 L3.5,8 Z" fill="#f6f4ea"/><circle r="9" fill="#2a2d2c" stroke="#555"/></svg>`;
 }
@@ -446,7 +449,8 @@ export class Panel {
     // the parts updated each time, both copies of each
     const all = (sel) => [...this.dash.querySelectorAll(sel), ...sheet.querySelectorAll(sel)];
     this.el = {
-      ndl: all('.ndl'), lim: all('.lim'), odo: all('.odo'), amp: all('[data-m="amp"]'), volt: all('[data-m="volt"]'),
+      ndl: all('.ndl'), lim: all('.lim'), ahead: all('.limAhead'), arc: all('.limAhead circle'),
+      odo: all('.odo'), amp: all('[data-m="amp"]'), volt: all('[data-m="volt"]'),
       desk: $('touchDesk'), stop: this.dash.querySelector('[data-stop]'), sand: this.dash.querySelector('[data-sand]'),
       digits: this.dash.querySelector('.digits'), step: this.dash.querySelector('.command b'), speed: this.dash.querySelector('.command small'),
       led: {}, ctl: {}, knob: {}, alamps: all('[data-a]'), pedals: all('.pedalcv'), band: this.dash.querySelector('.band'),
@@ -708,7 +712,7 @@ export class Panel {
   }
 
   // the state shown: called with the HUD (30 times a second)
-  update(game, opts) {
+  update(game, opts, lim, ahead) {
     const b = document.body;
     if (this.layoutKey !== this.modeKey()) this.layout();
     else if (this.resized) this.place(); // (the dashboard's size changed: a ResizeObserver says so, no layout read here, #706)
@@ -724,8 +728,14 @@ export class Panel {
     const ang = (v) => -225 + (v / 80) * 270 + 90;
     set('ndl', Math.round(this.speedShown * 10), () => { for (const n of e.ndl) n.setAttribute('transform', `rotate(${ang(this.speedShown).toFixed(1)})`); });
     set('spd', Math.round(tram.kmh), (v) => { e.spd.textContent = v; });
-    const lim = opts.assist ? game.currentLimit : null;
     set('lim', lim, (v) => { for (const n of e.lim) { n.setAttribute('visibility', v === null ? 'hidden' : 'visible'); if (v !== null) n.setAttribute('transform', `rotate(${ang(v)})`); } });
+    set('limitFade', ahead?.opacity ?? 0, (v) => { for (const n of e.ahead) n.setAttribute('opacity', v); });
+    if (ahead) {
+      set('limitAhead', ahead.v, (v) => { for (const n of e.ahead) n.setAttribute('transform', `rotate(${ang(v)})`); });
+      // One dash in degrees from the target up to the needle. The triangle remains at or below target speed.
+      const arc = Math.max(0, ang(Math.min(80, this.speedShown)) - ang(ahead.v));
+      set('limitArc', Math.round(arc * 10), (v) => { for (const n of e.arc) n.setAttribute('stroke-dasharray', `${v / 10} 360`); });
+    }
     // (6921's reading on the maintainer's photo, and the shift's kilometres on it)
     if (this.shift !== game) { this.shift = game; this.s0 = tram.s; this.ttKey = ''; }
     set('odo', Math.floor(405143 + Math.max(0, tram.s - this.s0) / 1000), (v) => { for (const n of e.odo) n.textContent = String(v).padStart(6, '0'); });
