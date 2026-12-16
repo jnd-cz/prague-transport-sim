@@ -446,8 +446,9 @@ Sitting and rising use the core's timing and 17 sampled poses with a forward lea
 The pelvis follows the knee bend to keep the feet above the floor. The exit trace reserves the seat
 while the passenger rises. The view moves to the boarding approach during the rise and turns there
 until the trace reaches the aisle. Both directions use the same poses. The seated hands rest on
-the thighs, except for the right hand on the cane. The grip and shaft move together. On steps the
-left foot gives the cane its tread and lift, and when seated the tip follows the saloon floor.
+the thighs, except for the right hand on the cane. The closed fist follows the forearm. Its unused
+finger joint becomes a pivot for the cane inside the palm. On steps the left foot gives the cane
+its tread and lift, and when seated the tip follows the saloon floor.
 Steady loops read baked matrices and settled rigid poses need no animation row.
 
 At the usual 62° field of view, nearby Mint figures switch to detailed hands and faces within
@@ -469,7 +470,7 @@ separate lets the smaller roles use different resolutions. WebP decodes to ordin
 The game prefetches two files under `assets/people/` (maintainer, #1342). Each is a stored ZIP of
 named GLBs. The `.bin` extension lets deploy compress the whole archive once. With Brotli quality 11
 the three lab figures in `fallback.bin` take 34,370 bytes and the 21 members of `mint/mint.bin`
-take 4,289,497 bytes. The lab figures also
+take 4,290,286 bytes. The lab figures also
 draw distant people and work alone if Mint is missing. The saloon tools hash the original
 `person-near.glb` member. To repack either set use Python's `zipfile.ZipFile` with
 `writestr(ZipInfo(path.name), path.read_bytes())` in sorted filename order.

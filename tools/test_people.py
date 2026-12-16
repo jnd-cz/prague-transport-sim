@@ -240,10 +240,17 @@ SYNTHETIC = """async () => {
     }
     const rig = cast.rigs[actor.id];
     if (!rig.tip) continue;
-    const sk = cast.bodies[actor.id].skeleton, hand = sk.bones.findIndex((b) => b.name === 'RHand');
-    const point = new THREE.Vector3(...rig.tip).applyMatrix4(sk.boneInverses[hand].clone().invert());
+    const sk = cast.bodies[actor.id].skeleton, joint = (name) => sk.bones.findIndex((b) => b.name === name);
+    const cane = joint('Cane'), hand = joint('RHand'), elbow = joint('RElbow');
+    const point = new THREE.Vector3(...rig.tip).applyMatrix4(sk.boneInverses[cane].clone().invert());
+    // Skin transforms for the fist and forearm must agree even at full elbow
+    // flexion. A planted tip alone didn't catch a sideways bend at the wrist.
+    const aligned = (row) => gap(row.slice(16 * hand, 16 * hand + 12), row.slice(16 * elbow, 16 * elbow + 12));
+    out.mint.wrist = Math.max(...down.map(aligned));
     const check = (t, motion, y) => {
-      const m = new THREE.Matrix4().fromArray(frame(t, 0, motion), 16 * hand);
+      const row = frame(t, 0, motion);
+      out.mint.wrist = Math.max(out.mint.wrist, aligned(row));
+      const m = new THREE.Matrix4().fromArray(row, 16 * cane);
       return Math.abs(point.clone().applyMatrix4(m).applyMatrix4(at).y - y);
     };
     r.pax.floor = 0;
@@ -575,6 +582,7 @@ def main():
                 "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"]) == (64, 63) and s["mint"]["calls"] <= 24,
                 "Mint reversible seats": s["mint"]["tested"] == 14 and s["mint"]["reverse"] < 1e-5,
                 "Mint cane on floor and steps": s["mint"]["cane"][0] and max(s["mint"]["cane"][1:]) < 0.003,
+                "Mint cane wrist follows the forearm": s["mint"]["wrist"] < 1e-5,
                 "Mint short turn and interrupted blend": s["mint"]["blend"],
                 "Mint ankle height halfway down": abs(s["mint"]["seatDip"]) < 0.01,
                 "Mint boy keeps his height": s["mint"]["child"],

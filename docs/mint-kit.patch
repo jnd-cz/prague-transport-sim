@@ -132,7 +132,7 @@
 +  self.j={};self.parents={};self.palm={}
    def bone(name,parent,*v):self.j[name]=V(*v)*self.h;self.parents[name]=parent
    bone('Pelvis',None,0,.524,-.009)
-@@ -38,14 +62,34 @@
+@@ -38,14 +62,38 @@
     bone(k+'Arm','Chest',s*(.104 if id else .116),.78,-.026)
     bone(k+'Elbow',k+'Arm',s*(.14 if id else .154),.632,-.023 if id else -.011)
 -   bone(k+'Hand',k+'Elbow',s*.167,.493,.002 if id else .021)
@@ -144,7 +144,11 @@
 +   wx,wy,wz=[(.171,.505,.020),(.168,.528,-.004),(.162,.523,.001),(.183,.516,.005)][self.body]
 +   bone(k+'Roll',k+'Elbow',s*wx,wy,wz)
 +   bone(k+'Hand',k+'Roll',s*wx,wy,wz)
-+   bone(k+'Fingers',k+'Hand',s*x,.451,z+(.014 if not id else 0))
++   if self.cane and s<0:
++    # This fist is closed in the source. Use its finger slot as a swivel
++    # inside the palm so that planting the shaft never bends the wrist.
++    bone('Cane','RHand',-.166,.472,.028)
++   else:bone(k+'Fingers',k+'Hand',s*x,.451,z+(.014 if not id else 0))
 +  if self.boy:
 +   # Lower shoulders and wider resting hands relative to stature.
 +   self.j['Head']=V(0,.808,-.008)*self.h
@@ -171,7 +175,7 @@
 +   mark[rev[np.argmax(np.where((y>.466)&(y<min(h-.006,.53)),sign*x,-1))]]=True
    for _ in range(120):
     start=mark.sum();i,j=edges.T;mark[j[mark[i]]]=True;mark[i[mark[j]]]=True
-@@ -53,13 +97,57 @@
+@@ -53,13 +101,59 @@
    arm=mark[rev].astype(float)
    if arm.mean()>.26:raise ValueError('connected')
 +  if self.cane:
@@ -181,6 +185,7 @@
 +   for sign,k in [(-1,'R'),(1,'L')]:
 +    self.j[k+'Hand'][1]=self.h*cuff
 +    for part,level in [('Elbow',min(h-.025,.632)),('Palm',.493),('Hand',cuff),('Fingers',.451),('Ankle',.058),('Knee',.275)]:
++     if part=='Fingers' and self.cane and sign<0:continue
 +     band=(abs(y-level)<.017)&(sign*x>0)
 +     if level>.4:band&=arm>0
 +     if sum(band)<5:continue
@@ -227,40 +232,46 @@
 +   # Curl the fingers as a group, leaving the forward thumb on the wrist.
 +   curl=(1-smooth(.438,.456,y))*(1-smooth(.013 if self.id else .048,.024 if self.id else .06,z))
 +   if self.boy:curl=(1-smooth(.414,.438,y))*(1-smooth(.016,.03,z))
-+   w[k+'Fingers']=w[k+'Hand']*curl
-+   w[k+'Hand']*=1-curl
++   if not (self.cane and s<0):
++    w[k+'Fingers']=w[k+'Hand']*curl
++    w[k+'Hand']*=1-curl
     lr=leg*smooth(-.022,.022,s*x)
     w[k+'Hip']=lr*smooth(.22,.323,y)
-@@ -67,5 +155,5 @@
+@@ -67,5 +161,5 @@
     w[k+'Knee']=lr-w[k+'Hip']-w[k+'Ankle']
    torso=1-arm-leg
 -  w['Head']=torso*smooth(.815,.887,y)
 +  w['Head']=torso*(smooth(.802,.845,y) if self.boy else smooth(.815,.887,y))
    w['Pelvis']=torso*(1-smooth(.545,.688,y))
    w['Chest']=torso-w['Head']-w['Pelvis']
-@@ -78,4 +166,7 @@
+@@ -78,4 +172,12 @@
      b=np.bincount(i,a[j],minlength=len(cnt))/np.maximum(total,1)
      data[:,k]=(.56*a+.44*b)[rev]
 +  if self.cane:
-+   hand=(arm>0)&(x<0)&(y<.472)
-+   data[hand]=0;data[hand,list(self.j).index('RHand')]=1
++   # The scan joins the shaft, crook and knuckles. Blend only where the
++   # handle enters the fist, keeping the exposed wood rigid across both LODs.
++   grip=(arm>0)&(x<0)&(y<.505)
++   _,height,front=p[grip].T
++   wood=np.maximum.reduce([1-smooth(.794,.823,height),1-smooth(-.046,-.009,front),smooth(.081,.102,front)])
++   data[grip]=0;data[grip,list(self.j).index('RHand')]=1-wood
++   data[grip,list(self.j).index('Cane')]=wood
    ind=np.argsort(-data,axis=1)[:,:4];vals=np.take_along_axis(data,ind,axis=1)
    return ind,vals/vals.sum(1,keepdims=True)
-@@ -89,5 +180,5 @@
+@@ -89,5 +191,5 @@
     rot['Head']=R(Y,.022*cos(turn))
    if sit:
 -   shift[1]=.542-j['LHip'][1]
 +   shift[1]=(.43 if self.boy else .542)-j['LHip'][1]
     rot['Chest']=R(X,.04)
    if pose=='Idle':rot['Chest']=R(X,.012*sin(turn))
-@@ -99,5 +190,5 @@
+@@ -99,5 +201,5 @@
     if sit or walking:
      if sit:
 -     end=V(s*.123,j[ankle][1],.432 if self.id else .47)
 +     end=V(s*.092,.155,.354) if self.boy else V(s*.123,j[ankle][1],.432 if self.id else .47)
      else:
       phase=(t+(.5 if s==-1 else 0))%1
-@@ -105,21 +196,67 @@
+@@ -105,21 +207,69 @@
       else:
        u=(phase-.54)/.46;travel=-.289*cos(pi*u);lift=.126*sin(pi*u)**1.4;toe=.42*sin(pi*u)**1.5*(1-u)
 -     end=V(s*.096,j[ankle][1]+lift,j[ankle][2]+travel)
@@ -278,14 +289,16 @@
 +   rail=pose=='Hold Rail' and s==-1
 +   pole=pose=='Hold Pole' and s==(1 if self.cane else -1)
 +   if self.cane and s<0:
-+    # Cane is fused to the right palm. The left arm is free to hold a pole.
++    # Solve shoulder to grip with a straight wrist. Only the cane pivots.
 +    # Plant for the first 58% of a stride, then lift with the opposite foot.
 +    u=max(0,(t-.58)/.42)
 +    slide=.195-.672*t+.672*(3*u*u-2*u*u*u) if walking else 0
 +    dest=V(-.259,.057*sin(pi*u)**2 if walking else 0,.39 if sit else slide+.113)
-+    rot[hand]=R(X,-slide*.86)
-+    wrist=dest+rot[hand]@(j[hand]-self.tip)
-+    rot[arm],rot[elbow]=ik(shoulder,shoulder+j[elbow]-j[arm],shoulder+j[hand]-j[arm],wrist,V(-.32,-.15,-1))
++    rot['Cane']=R(X,-slide*.86)
++    grip=dest+rot['Cane']@(j['Cane']-self.tip)
++    rot[arm],rot[elbow]=ik(shoulder,shoulder+j[elbow]-j[arm],shoulder+j['Cane']-j[arm],grip,V(-.32,-.15,-1))
++    rot[k+'Roll']=rot[hand]=rot[elbow]
++    continue
 +   elif push:target=V(s*.164,1.029,.376)
 +   elif sit:target=V(s*.093,.531,.164) if self.boy else V(s*.116,[.692,.611,.661][self.body],.213)
 +   elif rail:
@@ -367,7 +380,7 @@
 +  elif not joined and r.rail:poses.append('Hold Rail')
    for name in poses:
     duration={'Idle':3.5,'Walk':1,'Push':1.06}.get(name,1)
-@@ -43,5 +58,10 @@
+@@ -43,22 +58,22 @@
      add(i,'rotation',q)
     self.put('animations',dict(name=name,channels=channels,samplers=samplers))
 -  self.g['extras']=dict(seatTop=[0,.45,.09],pole=[-.257,round(r.j['RArm'][1]+.045,3),.409],strollerOrigin=[0,0,.865])
@@ -375,11 +388,17 @@
 +  y=1.022 if r.boy else round(r.j['RArm'][1]+.045,3)
 +  self.g['extras']=dict(pole=[x,y,z],seatTop=[0,seat,.035])
 +  if r.model==1:self.g['extras']['strollerOrigin']=[0,0,.865]
-+  if r.cane:self.g['extras']['tip']=(r.tip-r.j['RHand']).tolist()
++  if r.cane:self.g['extras']['tip']=(r.tip-r.j['Cane']).tolist()
 +  if bar:self.g['extras']['rail']=[-.235,*bar]
   def add(self,id,low,joined=False,fixed=None):
    p,n,uv,t,img,g=read(id);p[:,1]-=p[:,1].min();p=p.astype(float)/p[:,1].max()
-@@ -50,15 +70,5 @@
+   if id!=4:
+    r=Rig(id);p*=r.h;ji,w=r.weights(p,t)
++   if r.cane:
++    # Tuck the scan's thin 7 cm spur at the front of the handle into the grip.
++    x,y,z=p.T
++    spur=(x<-.235)&(y>.80)&(y<.88)&(z>.094)
++    z[spur]=.094+.006*np.tanh((z[spur]-.094)/.012)
     if not fixed:self.rig(r,joined)
     else:
 -    shift,turn=r.sample(fixed,0)
@@ -396,7 +415,7 @@
 +    p,n=posed(r,ji,w,p,n,fixed)
    else:p*=1.13
    baked=low and id==4
-@@ -74,14 +84,24 @@
+@@ -74,14 +89,24 @@
    for k,key in enumerate(['baseColorTexture','metallicRoughnessTexture','normalTexture']):
     target=material if k==2 else material['pbrMetallicRoughness']
 -   if low and k:
@@ -425,14 +444,14 @@
 +   self.g['extras']['simpleIndices']=self.attr(simple,typ=5123)
    node=dict(name=names[id],mesh=mesh)
    if id!=4 and not fixed:node['skin']=0
-@@ -89,4 +109,6 @@
+@@ -89,4 +114,6 @@
    self.g['scenes'][0]['nodes'].append(self.put('nodes',node))
   def save(self,name):
 +  for k in ['images','textures']:
 +   if not self.g[k]:del self.g[k]
    self.g['buffers']=[dict(byteLength=len(self.buf))]
    j=json.dumps(self.g,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
-@@ -94,12 +116,209 @@
+@@ -94,12 +121,209 @@
    Path('models/'+name+'.glb').write_bytes(b)
  Path('models').mkdir(exist_ok=True)
 -for id,key in [(1,'woman'),(0,'man'),(4,'stroller'),(1,'push')]:

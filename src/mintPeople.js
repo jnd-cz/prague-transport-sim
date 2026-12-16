@@ -63,15 +63,16 @@ function rigOf(gltf, body, max) {
   }
   const bake = () => ({ skin: sample().slice(), pose: read(new Float32Array(size)) });
   const chest = bone('Chest'), left = bone('LArm'), right = bone('RArm');
-  const tip = gltf.userData.tip;
-  // The shaft and grip are part of the right hand. Solve for the cuff from the
-  // ferrule, using the same two segment lengths and elbow hint as the authoring rig.
+  const cane = bone('Cane'), tip = cane && gltf.userData.tip;
+  // Solve shoulder to grip. The closed hand continues the forearm, so the
+  // second segment includes the offset from the cuff to the centre of the fist.
   const plant = tip && (() => {
-    const elbow = bone('RElbow'), roll = bone('RRoll'), hand = bone('RHand'), fingers = bone('RFingers');
-    const upper = elbow.position.clone().normalize(), lower = roll.position.clone().normalize();
-    const a = elbow.position.length(), b = roll.position.length(), end = new THREE.Vector3(...tip);
+    const elbow = bone('RElbow'), roll = bone('RRoll'), hand = bone('RHand');
+    const upper = elbow.position.clone().normalize(), lower = roll.position.clone().add(cane.position);
+    const a = elbow.position.length(), b = lower.length(), end = new THREE.Vector3(...tip);
+    lower.normalize();
     const origin = new THREE.Vector3(), aim = origin.clone(), bend = origin.clone(), fore = origin.clone();
-    const parent = new THREE.Quaternion(), arm = parent.clone(), sleeve = parent.clone(), twist = parent.clone();
+    const parent = new THREE.Quaternion(), arm = parent.clone(), sleeve = parent.clone();
     return (y, z) => {
       right.getWorldPosition(origin);
       chest.getWorldQuaternion(parent);
@@ -86,13 +87,10 @@ function rigOf(gltf, body, max) {
       sleeve.setFromUnitVectors(lower, fore.normalize());
       right.quaternion.copy(parent.invert()).multiply(arm);
       elbow.quaternion.copy(arm.invert()).multiply(sleeve);
-      // Distribute twist along the sleeve and keep the shaft upright.
-      hand.quaternion.copy(sleeve.invert());
-      const angle = 2 * Math.atan2(lower.dot(sleeve), sleeve.w);
-      elbow.quaternion.multiply(twist.setFromAxisAngle(lower, 0.32 * angle));
-      roll.quaternion.setFromAxisAngle(lower, 0.68 * angle);
-      hand.quaternion.premultiply(twist.setFromAxisAngle(lower, -angle));
-      fingers.quaternion.identity();
+      roll.quaternion.identity();
+      hand.quaternion.identity();
+      // Counter-rotate only the stick to keep its tip under the grip.
+      cane.quaternion.copy(sleeve).invert();
     };
   })();
   const loops = [['Idle', 12], ['Walk', 32], ['Run', 32], ['Sit', 1], ['Hold Pole', 1]];
