@@ -61,7 +61,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `dtm.py` (-P -E): Import the Prague Digital Technical Map (DTM, open part: ZPS) along a built line. · DEVELOPING.md › Review mode
 - `dtm_di.py` (-P -E): Acquire and report district DI set 7, without importing it into the world (#61). · DATA.md › Transport infrastructure (DI set 7)
 - `dtm_packages.py` (-P -E): One ZPS month per district: CURRENT's snapshot, otherwise the… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
-- `dtm_points.py` (-P -E) · DEVELOPING.md › The city's steps
+- `dtm_points.py` (-P -E)
 - `dtm_schema.py` (-I): Inspect and compare DTM download schemas without changing the sour… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
 - `dtmp_lines.py` (-P -E): The archived technical map's street lines at the city's bridges: road and pat… · DATA.md › Archived DTMP street lines at the bridges
 - `dtmp_tracks.py` (-P -E): Archived DTMP tram axes and height fallback assessment for the DI districts (#61). · DATA.md › Archived DTMP track heights
@@ -82,7 +82,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `export_t3h_rig.py` (-I): Export the hybrid T3 rig from a GLB, its base rig and explicit part roles (#471).
 - `fact_review.py` (-P -E): The facts a source now matches, for the maintainer's review before they retire (#670): · DATA.md › Publishing
 - `fact_status.py` (-I): The data/truth.json facts that override a source, by their state in the built data (#670). · DATA.md › Publishing
-- `features.py` (-P -E): The feature layer (#14): every placed object of a line as one record, data/lineN.features.json.
+- `features.py` (-P -E): The feature layer (#14): every placed object round the city's tracks as one record, data/city.features.json.
 - `feedback.php` (host): Player feedback on the web host (#350): tools/deploy.py uploads this as /feedback.php on every target. It… · DEVELOPING.md › Feedback
 - `feedback.py` (-I): Player feedback (#350): python -I tools/feedback.py [--site NAME] [--kind K] [--line N] [--all] [--open] [--p… · DEVELOPING.md › Feedback
 - `flicker.py` (-P -E, browser): Flicker in motion: the same drive drawn two ways, the pixels that flick counted in… · DEVELOPING.md › What the fragments cost

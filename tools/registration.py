@@ -169,7 +169,7 @@ def line_offset(test_segs, ref_segs, step=1.0):
 
 # ------------------------------------------------------------------ the tested layers
 def lod2_walls():
-    geo = json.load(open(os.path.join(ROOT, "data", f"line{LINE}.geo.json"), encoding="utf-8"))
+    geo = json.load(open(os.path.join(ROOT, "data", "city.geo.json"), encoding="utf-8"))
     tab = geo["buildings"]
     raw = open(os.path.join(ROOT, "data", tab["file"]), "rb").read()
     q, segs = tab["q"], []
@@ -197,8 +197,9 @@ def osm_buildings():
 
 
 def dtm_points(kinds):
-    """The archive survey's points of these kinds, from the line's feature layer (tools/features.py)."""
-    p = os.path.join(ROOT, "data", f"line{LINE}.features.json")
+    """The archive survey's points of these kinds, from the city's feature layer (tools/features.py --city; a line's own
+    went, #1145)."""
+    p = os.path.join(ROOT, "data", "city.features.json")
     if not os.path.exists(p):
         return np.zeros((0, 2))
     out = [xy for g in json.load(open(p, encoding="utf-8"))["groups"] if g["kind"] in kinds and g["source"] == "dtmpoints"
@@ -208,7 +209,7 @@ def dtm_points(kinds):
 
 def trees(kinds=(0, 1, 2, 3)):
     """Geoportál vegetation by kind (geoportal.py: 0-3 the tree register, 4 tree-row samples)."""
-    geo = json.load(open(os.path.join(ROOT, "data", f"line{LINE}.geo.json"), encoding="utf-8"))
+    geo = json.load(open(os.path.join(ROOT, "data", "city.geo.json"), encoding="utf-8"))
     return np.array([(t[0], t[1]) for t in geo.get("trees", []) if t[2] in kinds])
 
 

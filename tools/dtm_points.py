@@ -101,4 +101,4 @@ if '--refresh' in sys.argv or not os.path.exists(cache):
 
 raw = json.load(open(cache, encoding='utf-8'))
 print(f"line {line}: {len(raw['features'])} points fetched {raw['fetched']} in raw/dtmpoints/line{line}.json "
-      f"(tools/features.py builds data/line{line}.features.json from them)")
+      f"(tools/features.py --city builds data/city.features.json from them)")

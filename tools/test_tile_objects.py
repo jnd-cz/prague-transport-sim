@@ -6,7 +6,6 @@ block on OSM's apartments (a panel house, its foundation sunk), a church, a brid
 tile's edge; trees and a wall; their files and the index's entries in a temporary data folder."""
 import json
 import os
-import re
 import sys
 import tempfile
 import unittest
@@ -43,13 +42,10 @@ def bld(models, q=0.05):
 
 
 class Rules(unittest.TestCase):
-    def test_the_classes_are_the_pages(self):
-        # (the sets and buildingClass in src/buildings.js, read from it: the two must not part)
+    def test_the_classes(self):
+        # (the build's alone since #1145: the page draws each building in its tile's class and classifies none)
         with open(os.path.join(to.ROOT, "src", "buildings.js"), encoding="utf-8") as f:
-            js = f.read()
-        for name in ("CHURCH", "INDUSTRIAL", "OFFICE", "RESID"):
-            body = re.search(rf"const {name} = new Set\(\[(.*?)\]\);", js, re.S).group(1)
-            self.assertEqual(set(re.findall(r"'([^']+)'", body)), getattr(to, name), name)
+            self.assertNotIn("buildingClass", f.read())
         self.assertEqual(to.building_class("apartments", 0.9, 20, 300), "panel")
         self.assertEqual(to.building_class("yes", 0.95, 5, 700), "industrial")
         self.assertEqual(to.building_class("chapel", 0, 5, 10), "church")

@@ -34,6 +34,20 @@ its rails by the build (tools/zps_decks.py, #1106). Per area:
 - nothing where the tiles' ground already holds that surface (a street the ground keeps as the cover over a passage:
   a survey triangle within COVERED m of the deck).
 
+**A bridge's parapets** (#720; src/groundDraw.js flushDtm drew them along a line's own route at each start): the decks
+are level across their ways (tools/zps_decks.py, the maintainer, 2026-12-07), and where the fit laid a corner lower
+than the survey had it, the survey's height is still the area's `r0` (tools/deck_fit.py): on the Krejcárek viaduct the survey's tram strips run up to the parapet's top (the user,
+#549: "flat deck at track's level and model the parapet by what's left on top"). On a bridge span (data/city.structures.json
+`bridges`) that carries track alone (no carriageway of level 1 or more within FLAT_REACH m of the track along it), a
+tram strip's or walkway's (WALK) outline edge along a track, PARAPET_CLEAR to FLAT_REACH m from it, whose two corners
+the survey had PARAPET_MIN m or more over the deck, is the deck's edge under the parapet's top: a wall that high
+(PARAPET_H), PARAPET_T m thick towards the track, its outer face a metre further down (class `wall`). A side whose
+survey kept no top (its walkway flat out to the edge) gets one on its outermost edges, as high as the other parapets
+along that track (their median), else PARAPET_STD: the city's survey has none on its 17 track-only spans (Krejcárek's
+strips 0.3-0.5 m over the deck, where the line's data had 0.9-1.3 m; the Mosty 3D models flat there), and the
+maintainer: "yes, let's put them on and see how it looks" (2026-12-15, #720). On a span with a carriageway no parapet is drawn (Čechův most's sidewalks 0.66-0.73 m
+over the rails are a kerb over the road, the maintainer, #549).
+
 `Decks.levels` answers the decks under a point as tools/tile_objects.py CityGround.levels answers the ground: the
 bridge models' tops go under them (tools/tile_bridges.py under_ground).
 
@@ -74,6 +88,13 @@ CAP_WHOLE = {"tram"}   # (a tram strip is what a track runs on, never a kerb: la
 RING_STEP = 2.0      # m between an outline's points a height is read from (tools/zps_decks.py RING_STEP)
 NORMAL = 5.34        # m: the wire over the rails where the build's file has none lower
 REACH = 10.0         # m round an area: the areas and the tracks it reads (ENVELOPE + MESH, CAP_REACH and less)
+WALK = {"tram", "paved", "sidewalk"}   # (a bridge's areas laid at its track's level, and those its parapets stand on)
+FLAT_REACH = 8.0     # m of a track: a bridge's walkways that may carry its parapets (src/groundDraw.js flushDtm)
+PARAPET_MIN, PARAPET_H, PARAPET_T = 0.5, (0.6, 1.3), 0.3   # m: a parapet's top over the deck, its height, its thickness
+PARAPET_STD = 1.0    # m: a parapet's height where the survey has none (the maintainer, 2026-12-15, #720)
+PARAPET_CLEAR, PARAPET_BIN, PARAPET_OUTER = 2.5, 4.0, 0.6  # m: from the track; the stretch an outermost edge is found
+#                                                            in; how near the outermost an edge is one
+PARAPET_ALONG = 0.9  # an outline's edge this near the track's direction (cosine) is along it, not across the deck
 # (src/groundDraw.js DTM_COLORS)
 COLORS = {"road": "#55565a", "parking": "#5e5f63", "cycle": "#7d5a52", "tram": "#6c675d", "sidewalk": "#a39d90",
           "island": "#9b968a", "median": "#9b968a", "platform": "#b3ad9f", "paved": "#9b968b", "stairs": "#aaa59a",
@@ -138,7 +159,7 @@ class Decks:
     def __init__(self, areas, tracks=None):
         import shapely
         self.tracks, self.tops = tracks, {}
-        self.polys, self.cls, self.rings, self.dense, self.t, self.ids, self.tin = [], [], [], [], [], [], []
+        self.polys, self.cls, self.rings, self.dense, self.t, self.ids, self.tin, self.up = [], [], [], [], [], [], [], []
         for k, a in enumerate(areas):
             if (a.get("l") or 0) < 1 or len(a.get("r") or ()) < 3:
                 continue
@@ -156,10 +177,26 @@ class Decks:
             self.t.append(ROOF if a["c"] == "roof" else float(a.get("t") or SLAB))
             self.ids.append(k)
             self.tin.append(self._tin(a, rings))
+            self.up.append(self._up(a))
         self.tree = shapely.STRtree(self.polys) if self.polys else None
         for j, T in enumerate(self.tin):   # (a track's deck's corners at the level they are drawn at)
             if T is not None:
                 self.cap_all(T["v"], j)
+
+    @staticmethod
+    def _up(a):
+        """{(x, y): m} how far the survey had a corner over where the fit laid it (tools/deck_fit.py keeps the survey
+        build's rings as `r0`, `h0` where it changed them), the corners it lowered."""
+        if "r0" not in a:
+            return {}
+        now = {(round(q[0], 2), round(q[1], 2)): q[2] for r in [a["r"]] + list(a.get("h") or ()) for q in r}
+        out = {}
+        for r in [a["r0"]] + list(a.get("h0") or ()):
+            for q in r:
+                k = (round(q[0], 2), round(q[1], 2))
+                if k in now and q[2] is not None and now[k] is not None and q[2] - now[k] > 0:
+                    out[k] = round(q[2] - now[k], 2)
+        return out
 
     @staticmethod
     def _tin(a, rings):
@@ -290,6 +327,131 @@ class Decks:
         return self.cap_all(np.concatenate([P, z[:, None]], axis=1), j).reshape(-1, 3, 3)
 
 
+def nearest_track(tracks, x, y, r):
+    """(edge, distance, foot x, foot y, top of rail, the rails' lift over their bed, m along the edge, heading x, y)
+    of the nearest track within r m of a point, or None."""
+    best = None
+    for e, (d, i, t) in tracks.near(x, y, r).items():
+        if best is None or d < best[1]:
+            best = (e, d, i, t)
+    if best is None:
+        return None
+    e, d, i, t = best
+    E = tracks.E[e]
+    (ax, ay), (bx, by) = E["p"][i], E["p"][i + 1]
+    ln = math.hypot(bx - ax, by - ay) or 1e-9
+    lift = E["lift"][i] + (E["lift"][i + 1] - E["lift"][i]) * t if E.get("lift") else 0.0
+    m = E["m"][i] + (E["m"][i + 1] - E["m"][i]) * t if E.get("m") else None
+    return (e, d, ax + (bx - ax) * t, ay + (by - ay) * t, E["z"][i] + (E["z"][i + 1] - E["z"][i]) * t, lift, m,
+            (bx - ax) / ln, (by - ay) / ln)
+
+
+def on_bridges(decks, tracks, bridges):
+    """A bridge's walkways (the module's text): decks.laid {area: {(ring, corner): (how far the survey had it over the
+    deck, the span carries track alone)}} of each WALK area's outline corners within FLAT_REACH m of a track on a
+    bridge span. bridges: per edge [[from, to], ...] m along it. Returns the counts."""
+    import shapely
+    roads = [j for j in range(len(decks.polys)) if decks.cls[j] == "road"]
+    rtree = shapely.STRtree([decks.polys[j] for j in roads]) if roads else None
+    roaded, n = {}, {"flat spans": 0, "spans with a carriageway": 0, "corners on bridges": 0, "on a flat span": 0}
+    decks.laid = {}
+
+    def span(e, m):
+        for k, (a, b) in enumerate(bridges[e] if e < len(bridges) else ()):
+            if a <= m <= b:
+                key = (e, k)
+                if key not in roaded:
+                    E = tracks.E[e]
+                    pts = [p for p, mm in zip(E["p"], E["m"]) if a <= mm <= b]
+                    geom = shapely.LineString(pts) if len(pts) > 1 else shapely.Point(pts[0]) if pts else None
+                    roaded[key] = bool(geom is not None and rtree is not None
+                                       and len(rtree.query(geom, predicate="dwithin", distance=FLAT_REACH)))
+                    n["spans with a carriageway" if roaded[key] else "flat spans"] += 1
+                return not roaded[key]
+        return None
+
+    for j in range(len(decks.polys)):
+        if decks.cls[j] not in WALK:
+            continue
+        got = {}
+        for ri, ring in enumerate(decks.rings[j]):
+            for k in range(len(ring)):
+                x, y = float(ring[k, 0]), float(ring[k, 1])
+                t = nearest_track(tracks, x, y, FLAT_REACH)
+                flat = span(t[0], t[6]) if t is not None and t[6] is not None else None
+                if flat is None:
+                    continue   # (not on a bridge)
+                got[ri, k] = (decks.up[j].get((round(x, 2), round(y, 2)), 0.0), flat)
+                n["corners on bridges"] += 1
+                n["on a flat span"] += flat
+        if got:
+            decks.laid[j] = got
+    return n
+
+
+def parapets(decks, tracks):
+    """The parapets on the flat spans (the module's text): [(p, q, h, ix, iy)], p and q (x, y, z) the deck's edge
+    under it, (ix, iy) the way to the track; and the counts."""
+    edges, outer = [], {}
+    for j, L in getattr(decks, "laid", {}).items():
+        for ri, ring in enumerate(decks.rings[j]):
+            for k in range(len(ring)):
+                k2 = (k + 1) % len(ring)
+                if (ri, k) not in L or (ri, k2) not in L or not (L[ri, k][1] and L[ri, k2][1]):
+                    continue
+                p, q = ring[k], ring[k2]
+                mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
+                t = nearest_track(tracks, mx, my, FLAT_REACH)
+                if t is None or t[1] < PARAPET_CLEAR:
+                    continue
+                e, d, tx, ty, _, _, m, hx, hy = t
+                ex, ey = q[0] - p[0], q[1] - p[1]
+                el = math.hypot(ex, ey) or 1e-9
+                if abs(ex * hx + ey * hy) / el < PARAPET_ALONG:
+                    continue   # (across the deck: an area's end, not its edge)
+                lp, lq = ((v[1] - ty) * hx - (v[0] - tx) * hy for v in (p, q))
+                side = 1 if lp + lq > 0 else -1
+                bins = [(e, side, math.floor((m + (v[0] - tx) * hx + (v[1] - ty) * hy) / PARAPET_BIN)) for v in (p, q)]
+                for b, lv in zip(bins, (lp, lq)):
+                    outer[b] = max(outer.get(b, 0.0), abs(lv))
+                edges.append((p, q, L[ri, k][0], L[ri, k2][0], e, bins, (lp, lq), ((tx - mx) / d, (ty - my) / d)))
+    own = {}
+    for p, q, op, oq, e, _, _, _ in edges:
+        if op >= PARAPET_MIN and oq >= PARAPET_MIN:
+            own.setdefault(e, []).append(min(op, oq))
+    usual = {e: sorted(vs)[len(vs) // 2] for e, vs in own.items()}
+    out, n = [], {"parapets from the survey": 0, "parapets on the other side": 0, "parapets of the standard height": 0}
+    seen = set()
+    for p, q, op, oq, e, bins, ls, (ix, iy) in edges:
+        key = tuple(sorted(((round(float(p[0]), 1), round(float(p[1]), 1)), (round(float(q[0]), 1), round(float(q[1]), 1)))))
+        if key in seen:
+            continue   # (an edge two areas share: one wall)
+        seen.add(key)
+        mine = op >= PARAPET_MIN and oq >= PARAPET_MIN
+        edge = all(abs(lv) >= outer[b] - PARAPET_OUTER for b, lv in zip(bins, ls))
+        if not mine and not edge:
+            continue
+        u = usual.get(e)
+        h = max(PARAPET_H[0], min(PARAPET_H[1], min(op, oq) if mine else u if u is not None else PARAPET_STD))
+        out.append((tuple(map(float, p)), tuple(map(float, q)), h, ix, iy))
+        n["parapets from the survey" if mine else "parapets on the other side" if u is not None else "parapets of the standard height"] += 1
+    return out, n
+
+
+def parapet_tris(par):
+    """A parapet's triangles: its outer face from a metre under the deck's edge, its inner face PARAPET_T m towards
+    the track, its top (src/groundDraw.js buildParapets)."""
+    p, q, h, ix, iy = par
+
+    def P(v, k, dz):
+        return (v[0] + ix * PARAPET_T * k, v[1] + iy * PARAPET_T * k, v[2] + LIFT + dz)
+    out = []
+    for a, b, c, d in ((P(p, 0, -1), P(q, 0, -1), P(q, 0, h), P(p, 0, h)), (P(q, 1, 0), P(p, 1, 0), P(p, 1, h), P(q, 1, h)),
+                       (P(p, 0, h), P(q, 0, h), P(q, 1, h), P(p, 1, h))):
+        out += [[a, b, c], [a, c, d]]
+    return out
+
+
 def over_track(tracks, x, y, r):
     """[(top of rail, the wire's height over it)] of the tracks within r m of a point."""
     out = []
@@ -321,7 +483,7 @@ def keyed(decks, tracks, index, T, E0, N0):
     import layer_keys
     boxes = [box_of(decks, j) for j in range(len(decks.polys))]
     own = [layer_keys.hash_of({"c": decks.cls[j], "r": decks.rings[j], "t": decks.t[j],
-                               "tin": decks.tin[j]}) for j in range(len(boxes))]
+                               "tin": decks.tin[j], "up": sorted(decks.up[j].items())}) for j in range(len(boxes))]
     tree = shapely.STRtree([shapely.box(*b) for b in boxes]) if boxes else None
     E = sorted(tracks.E) if tracks is not None else []
     eh = [layer_keys.hash_of(tracks.E[e]) for e in E]
@@ -339,9 +501,10 @@ def keyed(decks, tracks, index, T, E0, N0):
     return {c: {"areas": layer_keys.hash_of(v), "ground": G.get(c), "graph": graph} for c, v in by.items()}
 
 
-def build(decks, tracks, ground, T, E0, N0, log=print, only=None):
+def build(decks, tracks, ground, T, E0, N0, log=print, only=None, walls=()):
     """{(e, n): {class: [corner, ...]}} of the decks' triangles by tile, and the counts. only: these tiles alone (the
-    areas that reach them built, the others' triangles left out), as a build of every tile has them."""
+    areas that reach them built, the others' triangles left out), as a build of every tile has them. walls: the
+    parapets (`parapets`), as `wall` triangles."""
     out = {}
     n = {"areas": 0, "top": 0, "in space": 0, "outline under another area": 0, "own": 0,
          "sides": 0, "sides in space": 0, "thinned": 0, "tin": sum(1 for t in decks.tin if t is not None)}
@@ -419,6 +582,9 @@ def build(decks, tracks, ground, T, E0, N0, log=print, only=None):
                     put([a0, b0, b], c)
                     put([a0, b, a], c)
                 n["sides"] += 1
+    for par in walls:
+        for tri in parapet_tris(par):
+            put(tri, "wall")
     if only is not None:
         out = {k: v for k, v in out.items() if k in only}
     return out, n
@@ -489,7 +655,7 @@ def city_tracks(root=ROOT):
         L = read("styles").get("lift") or {}
     except OSError:
         L = {}
-    edges, lifts = [], {}
+    edges, lifts, ms = [], {}, {}
     for e in range(len(graph["edges"]["a"])):
         z = tile_tracks.heights_of(heights["z"][e])
         pts = track_graph.edge_points(graph, e)
@@ -502,9 +668,12 @@ def city_tracks(root=ROOT):
         edges.append((e, [(p[0], p[1]) for p in P], [p[2] for p in P], wh))
         if lift:
             lifts[e] = [p[4] for p in P]
+        ms[e] = [p[5] for p in P]
     tracks = tile_bridges.Tracks(edges)
     for e, v in lifts.items():
         tracks.E[e]["lift"] = v
+    for e, v in ms.items():
+        tracks.E[e]["m"] = v   # (m along the edge at each point: a bridge's span, `lay`)
     return tracks
 
 
@@ -538,6 +707,12 @@ def main():
         print("no data/city.wire.json: the decks over a track keep their whole thickness (tools/edge_wire.py)")
     T, (E0, N0) = index["tile"], index["origin"]
     decks = Decks(areas, tracks)
+    walls, laid = [], {}
+    if tracks is not None:
+        with open(os.path.join(ROOT, "data", "city.structures.json"), encoding="utf-8") as f:
+            laid = on_bridges(decks, tracks, json.load(f)["bridges"])
+        walls, pn = parapets(decks, tracks)
+        laid.update(pn)
     deps = keyed(decks, tracks, index, T, E0, N0)
     taken = layer_keys.taken(tr) if tr else ()
     names = {(t["e"], t["n"]): t["name"] for t in index.get("tiles") or []}
@@ -552,7 +727,8 @@ def main():
             print(f"  and {len(stale) - 40} more")
         return 0
     only = {c for c in deps if names[c] in stale}
-    out, n = build(decks, tracks, tile_objects.CityGround(index), T, E0, N0, only=None if len(only) == len(deps) else only)
+    out, n = build(decks, tracks, tile_objects.CityGround(index), T, E0, N0, only=None if len(only) == len(deps) else only,
+                   walls=walls)
     at = {names[c]: c for c in deps}
     kept = {t: (at[t], e, b) for t, (e, b) in layer_keys.kept(K, dd, stale, LAYER).items()}
     sizes, built, blobs = write(out, graph, index, kept=kept)
@@ -563,6 +739,7 @@ def main():
     K.k["tiles"] = {t: v for t, v in K.k["tiles"].items() if t in keys}   # (a tile no area reaches now: no key)
     K.save()
     print(f"{len(only)} of {len(deps)} tiles built, {len(kept)} kept as they were")
+    print("  bridges' walkways and parapets: " + ", ".join(f"{k} {v}" for k, v in laid.items()))
     print(f"decks: {n['areas']} areas of level 1 or more, {n['top']} triangles on top ({n['outline under another area']} of a bridge's outline "
           f"under another area, {n['in space']} in the trams' space, {n['own']} the ground's own left out), "
           f"{n['sides']} sides ({n['sides in space']} pieces in the trams' space left out), {n['thinned']} areas thinned over a track, {n['tin']} tracks' decks in the build's triangles")

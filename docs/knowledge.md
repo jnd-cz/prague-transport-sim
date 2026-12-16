@@ -1645,7 +1645,7 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 - **Geoportál's retaining walls and the walls the page drew** (#765, measured 2026-11-19). The page drew two kinds of
   wall on top of the ground until #765. Invented ones (`corridorWalls`): where the 10 m terrain grid rose 1.5 m over
   the track 8-15 m beside it, a face 7 m from the track; 1-4 runs a line, 15-126 m, 21.5 m tall at the Vyšehrad
-  tunnel's mouths. And Geoportál's retaining walls (`data/lineN.geo.json`: a line and one height a wall, 5-9 a line,
+  tunnel's mouths. And Geoportál's retaining walls (`data/city.geo.json`: a line and one height a wall, 5-9 a line,
   593-1,641 m) as slabs. Against the survey: 54-75 % of Geoportál's length lies within 2 m of a survey wall line or
   wall area, and with the paved strips up to 1 m across 85-95 %: the survey has many a wall's face as a paved strip
   (under Letná, line 17 area 4166: 0.44 m across and 290 m long, its foot's line along the road and its top's behind
@@ -2353,7 +2353,7 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     step. Most of that (7-27 km a line) lies outside the survey's areas, on the terrain; inside them, 1.5-3.8 km a
     line has neither a survey wall stretch nor a wall area within 2 m. Not used yet: its position is to a metre or
     two and it has no heights.
-  - *Geoportál's retaining walls* (`lineN.geo.json` `walls`, with a height): 0.6-1.6 km a line. Not used by the
+  - *Geoportál's retaining walls* (`city.geo.json` `walls`, with a height): 0.6-1.6 km a line. Not used by the
     ground.
   - *A survey area's own outline* can hold a wall too: two points next to each other on it within 1 m and 1 m or more
     apart in height (`ground_mesh.climbs`). 27-97 sidewalks and 9-30 roads a line have one, and 91-291 paved and
@@ -2381,7 +2381,7 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 
 ### Placed objects: the feature layer (#14)
 
-- **One record per object** in `data/lineN.features.json` (`tools/features.py`, `src/features.js`): the fields and
+- **One record per object** in `data/city.features.json` (`tools/features.py --city`, `src/features.js`; the tiles' feature layer cuts it per tile): the fields and
   the reasons are in `docs/decisions/2026-11-28-feature-layer.md`.
 - **The archive survey's points** (`DTMP_CUR_TMISZNAK_B`, state 2024-06-30) carry an object number, kept as the id
   (`dtmp:<number>`): of 76,142 objects along lines 9, 17, 22, 23 and 37, 11,775 lie along more than one line and
