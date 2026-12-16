@@ -781,13 +781,38 @@ export class Traffic {
       const want = entering ? (atB ? -1 : 1) : (atB ? 1 : -1);
       return o.find((x) => x.dir === want) || null;
     };
+    const portals = new Map(), shared = new Set((C.rails || []).map(([ln]) => L.edge[ln]));
+    this.railPortals = [];
     this.cityPaths = { bad: 0 };
     for (const P of paths) {
       for (let i = 0; i < P.a.length; i++) {
         const f = flag(P, i), a = pick(P.a[i], !!(f & 1), false), b = pick(P.b[i], !!(f & 2), true);
         if (!a || !b) { if (this.cityLane[P.a[i]] && this.cityLane[P.b[i]]) this.cityPaths.bad++; continue; }
         a.outs.push({ to: b, i, list: P });
+        // At a shared tram and road tunnel, a through connection must stay at the trams' level.
+        // Exclude other tunnels and streets passing above the portal.
+        if (a.road.t !== b.road.t && !a.road.b && !b.road.b) {
+          const lane = a.road.t ? b : a, end = a.road.t ? !!(f & 2) : !!(f & 1);
+          const tunnel = a.road.t ? a.road : b.road;
+          if (shared.has(tunnel.k)) portals.set(2 * lane.k + Number(end), [lane.road, end, tunnel]);
+        }
       }
+    }
+    // A portal's last surface station can be on the rock above it (Vyšehrad, +7 m), as can the ground
+    // an axle past the station reads. Carry the tunnel's grade out where the approach jumps above it,
+    // within two stations of the mouth (one interval, with room for a lane's offset and the axles).
+    const reach = 2 * (H?.step || 3);
+    for (const [road, end, tunnel] of portals.values()) {
+      const [u, v] = road.path.p.at(end ? -1 : 0), surface = road.hf;
+      this.railPortals.push([u, v]);
+      road.hf = (x, y) => {
+        const z = surface(x, y);
+        if ((x - u) ** 2 + (y - v) ** 2 > reach ** 2) return z;
+        // A genuine slope onto a tunnel stays as surveyed. A rock face is another level at the mouth.
+        const floor = tunnel.hf(u, v);
+        return z > floor + 0.1 && this.ground.surface(u, v) > floor + LEVEL_APART ? floor : z;
+      };
+      for (const lane of road.lanes) lane.path.hf = road.hf;
     }
   }
 
@@ -3001,6 +3026,32 @@ export class Traffic {
     return null;
   }
 
+  // A walk into a tunnel fades over the mouth. The surface at both ends of that link can be
+  // the rock above it. Keep the walker at the approach's height one station back while fading.
+  _walkHeight(w, x, y) {
+    const walk = w.walk;
+    if (walk.hf) return walk.hf(x, y);
+    const z = this.ground.surface(x, y);
+    if (!this.foot || !walk.links || !this.railPortals?.length) return z;
+    const step = this.foot.step || 3;
+    for (let end = 0; end < 2; end++) {
+      if ((end ? walk.path.length - w.s : w.s) > step) continue;
+      for (const link of walk.links[end]) {
+        if (!!walk.under === !!link.walk.under) continue;
+        const approach = walk.under ? link.walk : walk;
+        const fromEnd = walk.under ? link.s > 0 : end;
+        // 'under' also marks stairs and bridges. Only the sidewalk alongside a shared portal
+        // (within the two stations used for its lanes) needs the same correction as the cars.
+        const [u, v] = approach.path.p.at(fromEnd ? -1 : 0);
+        if (!this.railPortals.some(([a, b]) => (a - u) ** 2 + (b - v) ** 2 <= (2 * step) ** 2)) continue;
+        const p = approach.path.at(fromEnd ? approach.path.length - step : step);
+        const floor = this.ground.surface(p.x, p.y);
+        if (z > floor + 0.3 && this.ground.surface(u, v) > floor + LEVEL_APART) return floor;
+      }
+    }
+    return z;
+  }
+
   // a random place on a walk at a distance between rMin and rMax from (cx, cy): [walk, s], or null (the tiles' footways
   // where the traffic reads them, src/footways.js; else the line's walks)
   _ringWalk(cx, cy, rMin, rMax) {
@@ -3214,7 +3265,7 @@ export class Traffic {
       // the ground height again only after 0.3 m (a lookup costs ~7 us; walkers go 1.1-1.6 m/s, so
       // most steps reuse it: the step it makes is a few mm on a sloping footway)
       if (w.zx === undefined || Math.abs(x - w.zx) + Math.abs(y - w.zy) > 0.3) {
-        w.z = w.walk.hf ? w.walk.hf(x, y) : this.ground.surface(x, y);
+        w.z = this._walkHeight(w, x, y);
         w.zx = x; w.zy = y;
       }
     }
