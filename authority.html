@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prague · Shared service</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ee;color:#192e34;font:15px/1.45 system-ui,sans-serif}
+header,section,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{padding:14px 22px;background:#142f38;color:white}header strong{letter-spacing:.08em}header b{font:600 19px monospace}
+header span:first-of-type{margin-right:auto}a{color:inherit}main{display:grid;grid-template-columns: minmax(0,1fr) 370px;height:calc(100dvh - 50px)}
+aside{padding:20px;overflow:auto}h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin:0 0 10px;color:#597079}
+article{border-bottom:1px solid #ccd4cf;padding-bottom:18px;margin-bottom:18px}button,input,select{font:inherit;border:1px solid #afbfbc;border-radius:6px;padding:8px 11px;background:white;color:inherit;max-width:100%}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:default}button:hover:enabled{border-color:#136760;background:#d7eae3}
+button.primary{background:#126b62;color:white;border-color:#126b62}button.primary:hover:enabled{background:#0d4f48}
+label{display:block;color:#546a6c;font-size:13px;margin:6px 0}input,select{width:100%;margin:3px 0}
+#map{position:relative;background:#e1e9e5;overflow:hidden}canvas{width:100%;height:100%;touch-action:none}
+iframe{border:0;position:absolute;inset:0;width:100%;height:100%;background:#142f38}
+#legend{position:absolute;bottom:15px;left:15px;background:#fffffff2;padding:10px 14px;border-radius:7px;box-shadow:0 1px 5px #17362d1a}
+#zooms{position:absolute;right:14px;top:14px;display:grid;gap:4px}#legend b{margin-right:12px;font-size:13px}
+#notice{color:#943918;font-weight:600}#live{font-size:13px;color:#546a6c}#journey,#info,#plan{white-space:pre-line;margin:10px 0}
+#info{font-variant-numeric:tabular-nums}#info:first-line{font-size:17px;font-weight:650}#nearby button{display:flex;gap:12px;width:100%;align-items:center;margin-bottom:4px;text-align:left}
+#nearby b{min-width:42px;text-align:center;border-radius:4px;background:#f0ede7;padding:2px 6px}
+[hidden]{display:none!important}.sub{color:#5d7375;font-size:13px}
+@media(max-width:780px){main{display:block;height:auto}#map{height:45dvh}header{font-size:12px;padding:10px 14px}aside{padding:14px}#legend{left:6px;bottom:5px;padding:6px}}
+</style>
+<header><strong>PRAHA</strong><span id="status">Connecting…</span><b id="time">--:--:--</b><span id="count"></span><a id="mode"></a></header>
+<main>
+<div id="map"><canvas aria-label="Live public transport map"></canvas>
+<div id="zooms"><button id="plus">+</button><button id="minus">−</button><button id="home">Centre</button></div>
+<div id="legend"><b style="color:#bb3339">● Tram</b><b style="color:#16578c">● Bus</b><b style="color:#22745a">● Metro</b><b>● Other</b><br><span class="sub">Drag to explore · Select a vehicle to follow</span></div></div>
+<aside>
+<div id="notice" role="status"></div>
+<article id="local" hidden><section><button id="pause">Pause</button><button id="fast">4×</button><button id="save">Save</button><button id="resume">Restore</button></section>
+<details id="files"><summary>Open a timetable</summary>
+<label>Choose the network and timetable .ttp files together<input id="pack" type="file" accept=".ttp" multiple></label></details></article>
+<article><h2>Vehicle</h2><div id="info">Select a service on the map or in the list below.</div>
+<div id="actions" hidden><section><button id="claim" class="primary">Drive at next stop</button><button id="unfollow">Stop following</button><button id="view">3D</button></section>
+<div id="cab" hidden><label>Brake ← Lever → Drive<input id="lever" type="range" min="-6" max="5" value="0" step="1"></label>
+<section><button id="coast">Coast</button><button id="brake">Brake</button><button id="depart" class="primary">Close &amp; depart</button></section></div>
+<div id="rider" hidden><select id="calls" aria-label="Alight at"></select><button id="board">Board</button></div>
+</div></article>
+<article><h2>Passenger journey</h2>
+<label>From<input id="from" list="stops" placeholder="Find a stop"></label>
+<label>To<input id="to" list="stops" placeholder="Destination"></label><datalist id="stops"></datalist>
+<section><button id="route">Find journey</button><button id="start" class="primary">Start here</button></section>
+<div id="plan"></div><div id="journey"></div><section id="walks"></section></article>
+<h2>In view</h2><input id="filter" placeholder="Filter by line or destination"><div id="live"></div><div id="nearby"></div>
+<p class="sub">PID open data · ROPID, CC BY 4.0<br>Experimental shared service</p>
+</aside>
+</main>
+<script type="module" src="./src/authority.js"></script>
+</html>

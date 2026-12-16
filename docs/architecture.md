@@ -92,6 +92,9 @@ Simulating a whole city at full detail won't be playable. Use three tiers with c
 
 ## 4. Separate the simulation core from rendering
 
+The [shared city prototype](decisions/2026-12-16-city-authority.md) runs one city in a Worker or Node.
+It has its own entry page. The following describes the existing game and the goals for both.
+
 Where it stands: a run is built from a plain options object and stepped by one loop (`src/run.js`
 `createRun`, `run.step`, #226), which the page and the benches share; the page steps it at a fixed
 1/30 s with the rest carried over, and the traffic lives round the tram, not the camera (#722). The

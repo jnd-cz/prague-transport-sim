@@ -30,6 +30,9 @@ def feed(path, start="20260105", end="20260111", tram_b_minute=10, extra=()):
     """A small feed: tram 1 A-B-C and back (shape S1, S2), bus 100 A-B-D (shape S3 shares A-B with S1), a metro trip
     with 5 s times; weekday and weekend services. `tram_b_minute`: the first tram's minute at B (a changed trip)."""
     files = {
+        "transfers.txt": ["from_stop_id,to_stop_id,transfer_type,min_transfer_time,from_trip_id,to_trip_id,max_waiting_time",
+                          "A,B,2,120,,,", "B,C,1,,1_1_260101,100_1_260101,600"],
+        "pathways.txt": ["from_stop_id,to_stop_id,is_bidirectional,traversal_time", "A,C,1,25"],
         "feed_info.txt": ["feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date",
                           f"T,https://example.org,cs,{start},{end}"],
         "agency.txt": ["agency_id,agency_name,agency_url,agency_timezone", "99,Dopravní podnik,https://dpp.cz,Europe/Prague"],
@@ -126,6 +129,8 @@ class Synthetic(unittest.TestCase):
         feed(src)
         net, tm, net2, tm2, names, _ = self.packed(src)
         self.assertEqual(net2, net)
+        self.assertEqual(tm2["transfers"], {"walk": [["A", "B", 120], ["A", "C", 25], ["C", "A", 25]],
+                                            "timed": [["B", "C", "1_1_260101", "100_1_260101", 600]]})
         self.assertEqual(tm2["days"], 7)
         for i in range(7):
             self.assertEqual(per_day(tm2, i), per_day(tm, i), f"day {i}")
