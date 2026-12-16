@@ -24,17 +24,26 @@ import serve  # noqa: E402
 TRIP, DAY, SEED = "17_39383_261007", "2026-10-21", 1  # (the city17 check's trip and day, #1308)
 S, SECS, PACE = 1500, 120, 12  # m along the run to begin watching; the game's s watched; times the game's pace
 
-# frames counted from the page's start (the page's own frames: what a watched drive draws)
-COUNT = "window._frames = 0; const _raf = window.requestAnimationFrame.bind(window); " \
-        "window.requestAnimationFrame = (f) => _raf((t) => { window._frames++; f(t); });"
+# Count frames from startup. After replayTo hands over, even a paused frame can start
+# a normal feed sync. Save the drive's count before that first frame draws (#1308).
+COUNT = r"""
+window._frames = 0;
+const _raf = window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame = (f) => _raf((t) => {
+  window._frames++;
+  if (window._replaySyncs == null && window.ride?.game?.paused && !window.headless && /^Replay: s \d+, [\d:]+$/.test(document.title))
+    window._replaySyncs = window.ride.traffic.feed.counts.syncs;
+  f(t);
+});
+"""
 
 # the state at the drive's end, once handed over (paused, the inspector on)
 STATE = """async () => {
   const wait = async (f, n = 3000) => { for (let i = 0; i < n && !f(); i++) await new Promise((ok) => setTimeout(ok, 100)); return f(); };
-  await wait(() => window.ride && window.ride.game && window.ride.game.paused && !window.headless && /^Replay: s \\d+, [\\d:]+$/.test(document.title));
+  if (!await wait(() => window._replaySyncs != null)) throw new Error('Replay did not hand over to the paused view');
   const A = window.ride, G = A.game, T = A.traffic.traffic, r3 = (v) => Math.round((v ?? 0) * 1000) / 1000;
   return {
-    title: document.title, clock: r3(G.clock), frames: window._frames, syncs: A.traffic.feed.counts.syncs,
+    title: document.title, clock: r3(G.clock), frames: window._frames, syncs: window._replaySyncs, afterDraw: A.traffic.feed.counts.syncs,
     tram: [r3(A.ride.s), r3(A.tram.v)],
     cars: T.cars.filter((c) => c.active).map((c) => [c.id, c.lane?.id ?? null, c.conn ? 'conn' : 'lane', r3(c.s), r3(c.vNow)]).sort((a, b) => a[0] - b[0]),
     walkers: (T.slots || []).map((w, i) => (w && w.x !== undefined ? [i, r3(w.x), r3(w.y)] : null)).filter(Boolean),
@@ -100,7 +109,7 @@ def main():
 
         w, c = out["watched"], out["check"]
         for k, v in out.items():
-            print(k, json.dumps({"title": v["title"], "clock": v["clock"], "frames": v["frames"], "syncs": v["syncs"], "tram": v["tram"],
+            print(k, json.dumps({"title": v["title"], "clock": v["clock"], "frames": v["frames"], "syncs": v["syncs"], "afterDraw": v["afterDraw"], "tram": v["tram"],
                                  "cars": len(v["cars"]), "walkers": len(v["walkers"]), "trams": len(v["trams"]), "errors": v["errors"][:3]}))
         print("watching from", json.dumps(end))
 
@@ -116,7 +125,7 @@ def main():
         drawn = w["frames"] - end["frames"]
         check(drawn >= SECS / PACE * 20, f"{drawn} frames drawn over {SECS} s of the game watched at {PACE}x")
         # (the check's syncs: one before each chunk of 600 steps, the same on both pages)
-        check(w["syncs"] == c["syncs"], f"syncs {w['syncs']} watched, {c['syncs']} the check's")
+        check(w["syncs"] == c["syncs"] > 0, f"syncs {w['syncs']} watched, {c['syncs']} the check's")
     finally:
         server.shutdown()
     if fails:
