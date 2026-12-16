@@ -43,5 +43,5 @@ run). `--against W1` names a checkpoint instead.
      report it, don't paper over it.
 5. **For the PR:** the table from `reports/headless/compare.md` (counts and places), the reasons, and for
    rebuilt data what changed per line. The baseline is not refreshed in the PR: the deploy PC measures
-   main's after the merge, at night, and publishes it (#157). A stuck run is opened with
-   `?line=N&seed=S&at=<its s>` (the traffic check's run, handed over paused).
+   main's after the merge, at night, and publishes it (#157). A stuck run or a new place is opened with the
+   address `compare.md` lists under *Replays* (`?line=N&replay=CHECK&seed=S&at=…`, handed over paused, #1338).

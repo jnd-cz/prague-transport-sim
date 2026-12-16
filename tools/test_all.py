@@ -67,6 +67,7 @@ NEEDS = {
     "test_city_perf.py": "data/tram.gtfs.zip",
     "test_city_termini.py": "data/tram.gtfs.zip",
     "test_city_give_way.py": "data/tram.gtfs.zip",
+    "test_city_watch.py": "data/tram.gtfs.zip",
     "test_city_rest_clear.py": "data/tram.gtfs.zip",
     "test_city_queue.py": "data/tram.gtfs.zip",
     "test_city_fleet.py": "data/tram.gtfs.zip",

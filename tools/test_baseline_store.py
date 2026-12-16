@@ -1156,11 +1156,13 @@ class Nightly(unittest.TestCase):
     def test_measures_with_two_pages_and_tries_once_a_night(self):
         st = {}
         self.assertEqual(self.night(st), 1)  # (the stub publishes nothing)
-        cmd = self.ran[0]
-        self.assertIn("--publish", cmd)
-        self.assertEqual(cmd[cmd.index("--jobs") + 1], "2")
+        # (the city's routes kept on this machine, then the line games' run publishing both: #1308)
+        city, lines = self.ran
+        self.assertNotIn("--publish", city)
+        self.assertIn("--publish", lines)
+        self.assertTrue(all(c[c.index("--jobs") + 1] == "2" for c in (city, lines)))
         self.night(st)
-        self.assertEqual(len([c for c in self.ran if "tools/headless.py" in c]), 1)
+        self.assertEqual(len([c for c in self.ran if "tools/headless.py" in c]), 2)
 
 
 if __name__ == "__main__":

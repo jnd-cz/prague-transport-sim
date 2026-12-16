@@ -102,6 +102,20 @@ class Cut(unittest.TestCase):
         self.assertEqual(east["manhole"]["gz"], [None])               # (off the tiles' ground)
         self.assertNotIn("clock", {g["kind"] for gs in out.values() for g in gs})   # (a group with no record)
 
+    def test_a_bicycle_parkings_stands_side_by_side_each_on_its_ground(self):
+        # (#720: six places, three stands 1 m apart along its front, facing north, at 499 m; no capacity: one stand. Past
+        # x 500 the ground 0.2 m higher: the east stand on it; 1 m higher, another level: at the record's height. A record
+        # 2 m over the ground keeps its stands 2 m over it)
+        f = {"version": 1, "groups": [{"kind": "bicycle_parking", "source": "osm", "mount": "ground", "id": ["p", "q"],
+                                       "xy": [499.0, 20.0, 30.0, 40.0], "heading": [0, 90], "capacity": [6, None]}]}
+        kerb = lambda xs, ys: np.where(np.asarray(xs) < 500, 200.0, 200.2)   # noqa: E731
+        g, = tf.cut(f, kerb, T, E0, N0)[(0, 0)]
+        self.assertEqual(g["stands"], [[500.0, 20.0, 200.2, 499.0, 20.0, 200.0, 498.0, 20.0, 200.0], [30.0, 40.0, 200.0]])
+        g, = tf.cut(f, ground, T, E0, N0)[(0, 0)]
+        self.assertEqual(g["stands"][0][2::3], [200.0, 200.0, 200.0])
+        lifted = tf.stands(f["groups"][0], np.array([202.0, 200.0]), np.array([200.0, 200.0]), kerb)
+        self.assertEqual(lifted[0][2::3], [202.2, 202.0, 202.0])
+
     def test_a_shelters_stop_is_named_beside_it(self):
         f = {"version": 1, "groups": [{"kind": "shelter", "source": "zps", "mount": "ground", "id": ["s", "t", "u"],
                                        "xy": [10.0, 20.0, 30.0, 40.0, 50.0, 60.0], "stop": ["U1Z1P", None, "U9Z9P"]}]}

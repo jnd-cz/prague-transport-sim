@@ -14,7 +14,9 @@ At night (NIGHT, local hours) it measures main's regression baseline once per ch
 checks depend on (tools/baseline_store.py: the game, the checks, the data manifest, truth.json), with 2 pages at
 once, and publishes it to the data store for `headless.py --compare` (#157). Not while another heavy
 job runs on this computer (headless.py, rebuild.py) or memory is short; a merge of docs or tools only
-costs nothing, and several merges in a day cost one run.
+costs nothing, and several merges in a day cost one run. The five lines' routes on the city's page (`--lines city`,
+#1308: the checks that page has, CITY_CHECKS) are measured first and kept on this machine, and the line games' run
+publishes them with its own: a city run that fails leaves main's baseline of the line games as it was.
 
 --install registers a Windows scheduled task (every MIN minutes, default 10, while you are logged
 on) that runs this with pythonw (no window); --uninstall removes it. Log and state:
@@ -37,6 +39,8 @@ RETRY = 3600  # s after a failed deploy of the same commit
 NIGHT = range(1, 5)  # local hours in which the nightly baseline may start
 # (stops rides on the u3 drive at no extra run, #708: a tram or autopilot change compares it with main's)
 LINES, CHECKS = "9,17,22,23,37", "u3,redruns,stops,traffic,lint,surfaces,canted,crossing,giveway"
+# (the routes as runs on the city's page, #1308: a matrix of their own, keyed linecity17-… in the same baseline)
+CITY, CITY_CHECKS = "city", "u3,redruns,stops"
 # (under pythonw a console child would open a window of its own on every run)
 QUIET = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
 
@@ -124,6 +128,12 @@ def nightly(log, st, now=None):
         print(f"{stamp} nightly baseline waits: not enough free memory for 2 pages", file=log)
         return 0
     print(f"{stamp} nightly baseline of {git('rev-parse', '--short', 'HEAD')} ({k[:12]})", file=log)
+    # (the city's routes kept on this machine first: headless.py --publish puts every run measured on these trees)
+    city = run(log, python(), "-P", "-E", "tools/headless.py", "--lines", CITY, "--checks", CITY_CHECKS,
+               "--baseline", "--jobs", "2", "--port", "0")
+    if city:
+        print(f"{stamp} nightly baseline: the city's routes exit {city} (a run over its thresholds or not finished): "
+              "what they stored goes with the line games' publish", file=log)
     code = run(log, python(), "-P", "-E", "tools/headless.py", "--lines", LINES, "--checks", CHECKS,
                "--baseline", "--publish", "--jobs", "2", "--port", "0")
     if baseline_store.published(k):

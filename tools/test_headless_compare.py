@@ -201,6 +201,33 @@ class Places(unittest.TestCase):
         self.assertEqual(headless.place_rows(stored, {(17, "lint", 0): {"railSupport": [[1, 2, 3]]}}), [])
 
 
+class Replays(unittest.TestCase):
+    """The compare's replay addresses (#1338): a run newly stuck and the most repeated new places, each with its seed."""
+
+    def test_new_places_name_their_first_seed(self):
+        stored = {"line22-traffic-seed1": {"walkerHit": [[0, 0, 10]]}}
+        found = {(22, "traffic", 2): {"walkerHit": [[500, 500, 300]]}, (22, "traffic", 3): {"walkerHit": [[501, 499, 301]]},
+                 (22, "traffic", 1): {"walkerHit": [[900, 900, 700]]}}
+        replays = []
+        headless.place_rows(stored, found, replays=replays)
+        self.assertEqual(replays, [(22, "traffic", 2, 300, "walkerHit at 500,500 (s 300) ×2")])  # (once only: not listed)
+        self.assertEqual(headless.replay_rows({}, {}, replays, "traffic=low"),
+                         ["- line 22 traffic seed 2, walkerHit at 500,500 (s 300) ×2: "
+                          "`index.html?line=22&replay=drive&seed=2&at=250&traffic=low`"])
+
+    def test_newly_stuck_runs_once_per_drive(self):
+        base = {"line9-u3-seed1": {"counts": {"stuck": None}}, "line9-u3-seed2": {"counts": {"stuck": 900}}}
+        results = {("9", "u3", 1): {"stuck": 13235}, ("9", "redruns", 1): {"stuck": 13235}, ("9", "u3", 2): {"stuck": 900},
+                   ("9", "autumn", 4): {"stuck": 30}, ("9", "lint", 0): {}}
+        self.assertEqual(headless.replay_rows(base, results, []),
+                         ["- line 9 autumn seed 4, stuck at s 30: `index.html?line=9&replay=autumn&seed=4&at=0`",
+                          "- line 9 redruns seed 1, stuck at s 13235: `index.html?line=9&replay=drive&seed=1&at=13185`"])
+
+    def test_no_replay_for_the_city_or_a_seedless_check(self):
+        self.assertIsNone(headless.replay_address("city17", "u3", 1, 100))
+        self.assertIsNone(headless.replay_address("9", "lint", 0, 100))
+
+
 class Player(unittest.TestCase):
     """--player (#710): the checks' world beside a player's, run by run."""
     U3 = {"stuck": None, "hits": 0, "signalPenalty": 0, "yielded": 4, "closeCuts": 1,
