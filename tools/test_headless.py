@@ -115,6 +115,19 @@ class Judge(unittest.TestCase):
         self.assertTrue(headless.judge("u3", {**U3, "hits": 0, "collisions": [], "overlaps": 0, "overlapAt": []})[0])
         self.assertIn("not done at 5200 m", headless.judge("u3", {**U3, "done": False})[1])
 
+    def test_short_city_drives_are_excluded_from_the_spread(self):
+        for check in ("redruns", *headless.STOPS_LIKE):
+            partial = {"done": False, "s": 1234}
+            ok, msg = headless.judge(check, partial)
+            self.assertFalse(ok)
+            self.assertIn("not done at 1234 m", msg)
+            self.assertTrue(headless.jammed(headless.counts(check, partial)))
+            self.assertFalse(headless.jammed(headless.counts(check, {"done": True})))
+            self.assertNotIn("done", headless.counts(check, {}))
+            self.assertIn("done", headless.HARD[check])
+        self.assertTrue(headless.jammed(headless.counts("u3", {**U3, "done": False})))
+        self.assertFalse(headless.judge("rain", {"requestedWeather": "rain", "weather": "dry"})[0])
+
     def test_counts_and_places(self):
         c = headless.counts("u3", U3)
         self.assertEqual(c, {"stuck": None, "hits": 1, "signalPenalty": 0, "overlaps": 2, "conflictsOpen": 0, "done": 1,
@@ -178,7 +191,8 @@ class OnThePage(unittest.TestCase):
                     self.assertIn("overlaps", u3)
                     self.assertGreaterEqual(a["r"]["stops"]["stops"], 1, a["r"]["stops"])
                     for k in ("u3", "redruns", "stops"):
-                        self.assertTrue(headless.judge(k, a["r"][k])[1])
+                        self.assertFalse(headless.judge(k, a["r"][k])[0])  # (stopped after 120 s)
+                        self.assertTrue(headless.jammed(headless.counts(k, a["r"][k])))
                         x, y = headless.counts(k, a["r"][k]), headless.counts(k, b["r"][k])
                         self.assertEqual(x, y, k)
                     self.assertEqual(a["rel"], b["rel"])

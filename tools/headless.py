@@ -199,6 +199,8 @@ def judge(check, r):
     if "error" in r:
         return False, r["error"][:300]
     bad = []
+    if r.get("done") is False and r.get("stuck") is None and check in ("u3", "redruns", *STOPS_LIKE):
+        bad.append(f"not done at {r.get('s')} m")
     if check == "u3":
         if (r.get("carsIntoJunctions") or {}).get("red"):
             bad.append(f"{r['carsIntoJunctions']['red']} red entries")
@@ -215,11 +217,9 @@ def judge(check, r):
             bad.append(f"{r['overlaps']} s of two trams one inside another at {', '.join(str(o['s']) for o in r.get('overlapAt') or [])}")
         if r.get("conflictsOpen"):
             bad.append(f"{r['conflictsOpen']} s of conflicting groups open together")
-        if r.get("done") is False and r.get("stuck") is None:
-            bad.append(f"not done at {r.get('s')} m")
         if (sw.get("theirs") or {}).get("wrong"):
             bad.append(f"{sw['theirs']['wrong']} switches against an AI tram's route")
-        if "overlaps" in r:  # (the city's page: no cars yet)
+        if "overlaps" in r:  # (the city's page)
             more = (f"{r.get('km')} km in {r.get('minutes')} min, collision penalty {r.get('collisionPenalty')}"
                     + (f", switches {sw['ours']['passed']}, wrong {sw['ours']['wrong']}" if sw else ""))
         else:
@@ -238,6 +238,8 @@ def judge(check, r):
         more = f"warn passes {r.get('warnPasses')}, holds {r.get('holds')}" if "overlaps" not in r and r.get("warnPasses") is not None else \
             f"{r.get('km')} km in {r.get('minutes')} min"
     elif check in STOPS_LIKE:
+        if check in WEATHER and r.get("requestedWeather") and r.get("weather") != r["requestedWeather"]:
+            bad.append(f"weather {r.get('weather')} instead of {r['requestedWeather']}")
         # (#351: once braking for a stop the autopilot does not go back to the drive pedal, unless what is in
         # front of it changed, such as a tram it follows)
         if r.get("stuck") is not None:
@@ -361,14 +363,14 @@ BAD = {"u3": {"stuck", "hits", "red", "signalPenalty", "bodyHits", "inPath", "in
        "winter": {"stuck", "hits", "signalPenalty", "flipsFree", "short", "over", "late", "lateStops", "slideSecs", "emergencies", "overspeed", "paxProblems"},
        "redruns": {"stuck", "redRuns", "aheadRedRuns", "ourSignalPenalty"}}
 # per seed: problems that must not appear on any seed (the rest are judged against the seed spread)
-HARD = {"u3": {"stuck", "hits", "red", "signalPenalty", "aiSwitchesWrong", "overlaps", "conflictsOpen"},
-        "stops": {"stuck", "flipsFree", "paxProblems"},
-        "load10": {"stuck", "flipsFree", "paxProblems"},
-        "load90": {"stuck", "flipsFree", "paxProblems"},
-        "autumn": {"stuck", "hits", "signalPenalty", "paxProblems"},
-        "rain": {"stuck", "hits", "signalPenalty", "paxProblems"},
-        "winter": {"stuck", "hits", "signalPenalty", "paxProblems"},
-        "redruns": {"stuck", "redRuns", "aheadRedRuns", "ourSignalPenalty"},
+HARD = {"u3": {"done", "stuck", "hits", "red", "signalPenalty", "aiSwitchesWrong", "overlaps", "conflictsOpen"},
+        "stops": {"done", "stuck", "flipsFree", "paxProblems"},
+        "load10": {"done", "stuck", "flipsFree", "paxProblems"},
+        "load90": {"done", "stuck", "flipsFree", "paxProblems"},
+        "autumn": {"done", "stuck", "hits", "signalPenalty", "paxProblems"},
+        "rain": {"done", "stuck", "hits", "signalPenalty", "paxProblems"},
+        "winter": {"done", "stuck", "hits", "signalPenalty", "paxProblems"},
+        "redruns": {"done", "stuck", "redRuns", "aheadRedRuns", "ourSignalPenalty"},
         "traffic": {"finished"}}
 SPREAD_SEEDS = "1-5"
 WEATHER = ("autumn", "rain", "winter")  # the stops bench in another weather, with what the drive itself found
@@ -379,7 +381,7 @@ def counts(check, r):
     """The key numbers of one run (what the baseline keeps)."""
     if "error" in r:
         return {"error": 1}
-    if check == "u3" and "overlaps" in r:  # (the city's page, #1308: no cars or walkers yet)
+    if check == "u3" and "overlaps" in r:  # (the city's page, #1308)
         sw = r.get("switches") or {"ours": {}}
         return {"stuck": None if r.get("stuck") is None else round(r["stuck"]), "hits": r.get("hits") or 0,
                 "signalPenalty": r.get("signalPenalty") or 0, "overlaps": r.get("overlaps") or 0,
@@ -398,11 +400,13 @@ def counts(check, r):
                 # request set; ours stood at against the route, the driver's contact passed the wrong way; the AI trams')
                 **({"switches": sw["ours"]["passed"] + sw["theirs"]["passed"], "switchesWrong": sw["ours"]["wrong"],
                     "aiSwitchesWrong": sw["theirs"]["wrong"], "aiSwitchWaits": sw["theirs"].get("waits", 0)} if (sw := r.get("switches")) else {})}
+    # Only the city drive reports done here. A run that lost its route must not enter the seed spread.
+    completion = {"done": int(bool(r["done"]))} if "done" in r else {}
     if check == "redruns":
-        return {k: r.get(k) for k in ("stuck", "redRuns", "avoidable", "aheadRedRuns", "ourSignalPenalty", "warnPasses", "holds")}
+        return completion | {k: r.get(k) for k in ("stuck", "redRuns", "avoidable", "aheadRedRuns", "ourSignalPenalty", "warnPasses", "holds")}
     if check in STOPS_LIKE:
         keep = ("hits", "signalPenalty", "slipSecs", "slideSecs", "slips", "slides", "slidesAtStops", "sandSecs", "sandLeft", "emergencies") if check in WEATHER else ("simSeconds",) if check.startswith("load") else ()
-        return {k: r.get(k) for k in keep + ("stuck", "flipsFree", "flipsShort", "flipsAhead", "flipsSignal", "flipsCar", "flipsContact", "restarts", "pulses", "shoesAtSpeed", "short", "over", "maxDecel", "maxJerk", "errP90", "comfort", "overspeed", "late", "devMean", "lateStops", "depOnTime", "paxProblems", "exchangeMean", "exchangeMax", "cameAboard", "cameLeft", "cameRan", "cameWaited", "presses", "pressesPerKm", "pressesPerStop", "pressesRolling", "brakeApplies", "coastStretches", "coastM", "driveM", "brakeM", "pedalChangesPerKm", "lineKWh", "wasteKWh", "brakeKWh")}
+        return completion | {k: r.get(k) for k in keep + ("stuck", "flipsFree", "flipsShort", "flipsAhead", "flipsSignal", "flipsCar", "flipsContact", "restarts", "pulses", "shoesAtSpeed", "short", "over", "maxDecel", "maxJerk", "errP90", "comfort", "overspeed", "late", "devMean", "lateStops", "depOnTime", "paxProblems", "exchangeMean", "exchangeMax", "cameAboard", "cameLeft", "cameRan", "cameWaited", "presses", "pressesPerKm", "pressesPerStop", "pressesRolling", "brakeApplies", "coastStretches", "coastM", "driveM", "brakeM", "pedalChangesPerKm", "lineKWh", "wasteKWh", "brakeKWh")}
     out = {k: v.get("count") if isinstance(v, dict) else v for k, v in (r.get("checks") or {}).items()
            if not isinstance(v, dict) or "count" in v}
     if check == "traffic":
@@ -608,7 +612,7 @@ def jammed(c):
     """A run that did not get through (stuck, unfinished, an error): its counts measure the jam, not the
     traffic (line 17 traffic seed 4 in #151's check: walkerHit 133 against 11-39 on the other seeds);
     it is reported per seed and left out of the spread."""
-    return bool(c.get("error")) or c.get("stuck") is not None or c.get("finished") == 0
+    return bool(c.get("error")) or c.get("stuck") is not None or c.get("finished") == 0 or c.get("done") == 0
 
 
 def compare_rows(base, results):
@@ -645,7 +649,9 @@ def compare_rows(base, results):
                 bv, cv = b.get(k), c.get(k)
                 if bv == cv:
                     continue
-                if k == "finished":
+                if k == "done" and bv is None and cv == 1:  # (earlier baselines did not count it)
+                    continue
+                if k in ("finished", "done"):
                     worse = not cv
                 elif k == "stuck":  # (a position: newly stuck is worse, stuck elsewhere is context)
                     worse = bv is None

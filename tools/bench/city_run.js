@@ -20,7 +20,7 @@
 //   game's (tools/bench/stops.js loadWatch).
 // - traffic: the line game's own watcher (tools/traffic_lint.js trafficWatch) on the ride's cars and walkers (#1193,
 //   src/cityTraffic.js: `window.ride.traffic`), the timetable's trams among the vehicles it looks at. The city has no
-//   opposite route and no climate: its oncoming trams' red runs are redruns', its heating knobs stay 0.
+//   opposite route: the timetable trams' red runs are counted by redruns.
 // - autumn, rain, winter (opts.weather: the ride begun in leaves, rain or snow, open()): the stops' watcher with what
 //   the drive found (hits, signalPenalty), as the line game's (tools/bench/stops.js run, `full`). The temperature is
 //   fixed at autumn on every drive so the cab's heating is independent of today's temperature in Prague.
@@ -68,7 +68,7 @@ function watchers(A, checks, R, load) {
 }
 
 // The traffic's watcher (tools/traffic_lint.js) on the city's ride: the line game's fields it reads, from the ride's
-// (our front at the ride's s, the run's route as drawn, no signals of an opposite route, no climate); the timetable's
+// (our front at the ride's s, the run's route as drawn, no signals of an opposite route); the timetable's
 // trams near as vehicles of its look, each car of a set as its model stands; the traffic's models posed after each step,
 // as the line game's run does
 // (src/run.js stepTraffic), where the city's page poses them only in its frames
@@ -80,7 +80,7 @@ function cityTrafficWatch(A) {
     const a = at(s - d), b = at(s + d), l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     return { hx: (b.x - a.x) / l, hy: (b.y - a.y) / l };
   }, ground: { profile: { height: (s) => ride.height(s) } } };
-  const g = { route, signals: [], climate: null, tram: { get s() { return ride.s; }, get cars() { return A.tram.cars || 1; } },
+  const g = { route, signals: [], climate: A.game.climate, tram: { get s() { return ride.s; }, get cars() { return A.tram.cars || 1; } },
     get nextStop() { return A.game.nextStop; } };
   // (each car of a set as its model stands, posed after every step, src/cityDrive.js api.step: at its track's height, as
   // the line game's watcher reads the AI trams' models; a box at the ground's height under a track over a road's tunnel
@@ -214,7 +214,7 @@ export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], lo
         else secondly(A, R);
       } });
   } finally { if (collision) G.collision = collision; }
-  const done = A.ride.s >= goal || G.finished, T = A.trams;
+  const done = A.ride.s >= goal || G.finished || G.ended?.why === 'end' || !!G.tripEnd, T = A.trams;
   const at = { trip: tr0.id, line: tr0.line, from: tr0.from, to: tr0.to, s: Math.round(relOf(A)), km: +((A.ride.s - L.s0) / 1000).toFixed(2),
     minutes: +((G.clock - t0) / 60).toFixed(1), done, wallS: Math.round((performance.now() - wall) / 1000), seed };
   const out = {};
@@ -226,7 +226,7 @@ export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], lo
   }
   // (the weather's stress test: the stops' result with what the drive found, as tools/bench/stops.js run `full`)
   if (weather) out[weather] = { ...out.stops, hits: R.hits.length, collisions: R.hits, signalPenalty: G.penalties.signal || 0,
-    signalEvents: G.signalsPassed.slice(0, 20), collisionPenalty: Math.round(G.penalties.collision || 0), weather: WEATHERS[weather] };
+    signalEvents: G.signalsPassed.slice(0, 20), collisionPenalty: Math.round(G.penalties.collision || 0), weather: G.weather, requestedWeather: WEATHERS[weather] };
   if (W.u3) {
     const place = A.ride.place;
     out.u3 = { ...at, stuck, hits: R.hits.length, collisions: R.hits, signalPenalty: G.penalties.signal || 0, collisionPenalty: Math.round(G.penalties.collision || 0),
