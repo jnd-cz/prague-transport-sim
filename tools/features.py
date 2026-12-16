@@ -894,7 +894,7 @@ def city_supports(root, roads):
             decks = catenary.Decks.of(json.load(fh)['areas'])
     return catenary.city_records(files['graph'], files['curvature'], roads, city_osm.city_buildings(root, SUPPORT_REACH),
                                  files['structures']['bridges'], survey=survey, tubes=catenary.tube_runs(files['structures']),
-                                 decks=decks)
+                                 decks=decks, spare=catenary.Survey(catenary.archive_poles(root)) if survey else None)
 
 
 def check(city, line, inside=None):
