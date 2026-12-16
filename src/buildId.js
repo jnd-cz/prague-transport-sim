@@ -9,7 +9,7 @@
 let table = null;
 
 // the CRC-32 of the bytes (zlib's, as tools/build_id.py computes it), 8 hex digits
-export function crc32(bytes) {
+export function crc32(bytes, previous = 0) {
   if (!table) {
     table = new Uint32Array(256);
     for (let n = 0; n < 256; n++) {
@@ -18,7 +18,7 @@ export function crc32(bytes) {
       table[n] = c;
     }
   }
-  let c = 0xffffffff;
+  let c = previous ^ 0xffffffff;
   for (let i = 0; i < bytes.length; i++) c = table[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
   return ((c ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0');
 }

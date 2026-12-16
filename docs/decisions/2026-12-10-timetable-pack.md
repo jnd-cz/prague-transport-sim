@@ -158,7 +158,13 @@ cut loses nothing.
 - **A run's trip index** is the trip with that id that runs on every day of the chaining.
 - **Profiles are stored whole.** Storing them as changes to their sequence's first saves 17 % of 0.13 MB, which does not pay for a second encoding.
 
-**What is left out of GTFS:** fares, transfers, pathways, levels, `route_stops`, `vehicle_*`, `route_sub_agencies`,
+The [shared city](2026-12-16-city-authority.md) adds an optional `transfers` section after `runs`.
+It holds UTF-8 JSON with two lists keyed by GTFS IDs. `walk` rows are
+`[fromStop, toStop, seconds]` for type 2 transfers and pathways (both directions when bidirectional).
+`timed` rows are `[fromStop, toStop, fromTrip, toTrip, maxWaitingSeconds]` for type 1 trip pairs.
+Merged packs keep the latest feed's table. Old packs read as two empty lists.
+
+**What is left out of GTFS:** fares, other transfer rules, pathway geometry, levels, `route_stops`, `vehicle_*`, `route_sub_agencies`,
 and the shapes' own `shape_dist_traveled`. They come in as sections when the game needs them.
 
 **Times are exact:** a profile's running times and dwells, in the mode's unit, sum back to every stop time of the GTFS.

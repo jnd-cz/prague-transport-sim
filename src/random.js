@@ -8,12 +8,15 @@
 // let it grow as a float, which loses precision after ~5 million draws: a long traffic run gets there).
 export function rng(seed) {
   let t = seed | 0;
-  return () => {
+  const draw = () => {
     t = (t + 0x6d2b79f5) | 0;
     let r = Math.imul(t ^ (t >>> 15), 1 | t);
     r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
     return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
   };
+  // A checkpoint resumes the stream after its last draw, even across a 32-bit wrap.
+  draw.state = () => t;
+  return draw;
 }
 
 // The seed of the next run: `?seed=N` in the address, else `window.runSeed` (set by the benches and

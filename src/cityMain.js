@@ -43,7 +43,7 @@ function cityGround(tiles) {
 }
 
 // `lines`: data/lines.json's (the menu's line games)
-export async function startCity(load, params, lines = []) {
+export async function startCity(load, params, lines = [], viewer = null) {
   const $ = (id) => document.getElementById(id);
   load.plan([['terrain', 300], ['world', 300]]);
   const file = await fetchGroundTiles(load, null);
@@ -115,6 +115,11 @@ export async function startCity(load, params, lines = []) {
       if (objects) objects.landmarkCorners = landmarkCorners(lm.file);
     }
   } catch (e) { console.warn('the city\'s landmarks not read', e); }
+  if (viewer) {
+    await viewer({ scene, camera, renderer, world, tiles, objects, graph: new TrackGraph(graph), tracks, step: heights.step,
+      draw(now) { objects?.tick(now); copies?.update(objects?.landmarksDrawn() ?? NONE, camera); } });
+    return;
+  }
   if (!params.has('review')) {
     window.world = world;
     // the weather (#1312): the sky, the light, the fog, the far plane (the line game's: the fog's end, src/weather.js

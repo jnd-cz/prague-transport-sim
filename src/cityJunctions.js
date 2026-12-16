@@ -104,11 +104,18 @@ export class CityJunctions {
 
   // the controllers within REACH m of (x, y) made, those past AWAY forgotten
   look(x, y) {
+    if (this.permanent) return;
     for (const r of this.recs) {
       const d = Math.hypot(r.x - x, r.y - y), has = this.ctl.has(r.rec.ctl);
       if (!has && d < REACH) this._make(r.rec);
       else if (has && d > AWAY) this.ctl.delete(r.rec.ctl);
     }
+  }
+
+  // The headless world has one lifetime for every controller, including road-only ones.
+  activateAll(file) {
+    this.permanent = true;
+    for (const rec of file.junctions) if (!this.ctl.has(rec.ctl)) this._make(rec);
   }
 
   // (a controller, its clock its own: it runs a random share of WARM s first, its phase when first read)
@@ -134,7 +141,10 @@ export class CityJunctions {
       const W = c.walk;
       for (const id of c.buttons) {
         if (c.rand() < dt / BUTTON) { c.J.request(id); W.waiting.push(this.clock); } // (a walker comes and presses)
-        if (W.waiting.length && c.J.aspect(id) === 'green') { for (const t of W.waiting) W.waits.push(this.clock - t); W.waiting.length = 0; }
+        if (W.waiting.length && c.J.aspect(id) === 'green') {
+          if (!this.permanent) for (const t of W.waiting) W.waits.push(this.clock - t);
+          W.waiting.length = 0;
+        }
       }
       // (a tram's call waiting through the walkers' stage of those that give way to the trams)
       if (c.yields.length) {

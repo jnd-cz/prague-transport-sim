@@ -442,6 +442,22 @@ function ttp_read_feed($zip, $first = null, $days = null) {
       'url' => (string)(col($r, $c, 'agency_url') ?? ''), 'timezone' => (string)(col($r, $c, 'agency_timezone') ?? '')];
   });
   $tm['tramOrder'] = $trams;
+  $walk = $timed = [];
+  if (isset($e['transfers.txt'])) each_row($e, 'transfers.txt', function ($r, $c) use (&$walk, &$timed) {
+    $a = col($r, $c, 'from_stop_id'); $b = col($r, $c, 'to_stop_id');
+    $type = col($r, $c, 'transfer_type');
+    if ($type === '1' && ($from = col($r, $c, 'from_trip_id')) && ($to = col($r, $c, 'to_trip_id')))
+      $timed[] = [$a, $b, $from, $to, (int)col($r, $c, 'max_waiting_time')];
+    elseif ($type === '2') $walk[] = [$a, $b, (int)col($r, $c, 'min_transfer_time')];
+  });
+  if (isset($e['pathways.txt'])) each_row($e, 'pathways.txt', function ($r, $c) use (&$walk) {
+    $a = col($r, $c, 'from_stop_id'); $b = col($r, $c, 'to_stop_id');
+    $s = col($r, $c, 'traversal_time');
+    $seconds = $s === '' || $s === null ? 60 : (int)$s;
+    $walk[] = [$a, $b, $seconds];
+    if (col($r, $c, 'is_bidirectional') === '1') $walk[] = [$b, $a, $seconds];
+  });
+  $tm['transfers'] = ['timed' => $timed, 'walk' => $walk];
   $tm['released'] = $f0;
   $tm['feed'] = $zip;
   return [$net, $tm];
@@ -689,7 +705,8 @@ function ttp_encode_timetable($tm, $net, $netCrc, $created) {
     'created' => $created, 'network' => $netCrc, 'units' => $u, 'sources' => $tm['sources'],
     'columns' => ttp_column_names(TTP_TIMETABLE)];
   return [['meta', ttp_json($meta)], ['strings', $sbytes], ['calendars', $calendars], ['sequences', $sequences],
-    ['profiles', $profiles], ['trips', $trips], ['runs', $runs]];
+    ['profiles', $profiles], ['trips', $trips], ['runs', $runs],
+    ['transfers', ttp_json($tm['transfers'] ?? ['walk' => [], 'timed' => []])]];
 }
 
 

@@ -230,7 +230,7 @@ export class Junction {
   // whether an entry group of a shared section must wait: a collector of the other is in it
   blocked(id) {
     const other = this.sect.get(id);
-    return other !== undefined && this.inside.get(other).length > 0;
+    return other !== undefined && (this.inside.get(other).length > 0 || this.occupied?.has(other));
   }
 
   // the tram `who` is gone from the game (out of reach): it is in no section

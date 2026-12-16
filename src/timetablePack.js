@@ -114,12 +114,18 @@ function columns(u8, spec, strings) {
 }
 
 // the network: its routes and stops (what a day needs; the shapes' geometry is not read)
-export async function readNetwork(buffer) {
+export async function readNetwork(buffer, { geometry = false, expected } = {}) {
   const { kind, sections, meta } = await readFile(buffer);
+  if (expected !== undefined) {
+    let crc = '00000000';
+    for (const data of sections.values()) crc = crc32(data, parseInt(crc, 16));
+    if (expected !== crc) throw Error('Timetable and network do not match');
+  }
   if (kind !== NETWORK) throw new Error('not a network pack');
   const strings = readStrings(sections.get('strings')), spec = COLUMNS[NETWORK];
   return { meta, routes: columns(sections.get('routes'), spec.routes, strings), stops: columns(sections.get('stops'), spec.stops, strings),
-    shapes: columns(sections.get('shapes'), spec.shapes, strings) };
+    shapes: columns(sections.get('shapes'), spec.shapes, strings),
+    ...(geometry ? { segments: columns(sections.get('segments'), spec.segments, strings) } : {}) };
 }
 
 export async function readTimetable(buffer) {
@@ -127,6 +133,7 @@ export async function readTimetable(buffer) {
   if (kind !== TIMETABLE) throw new Error('not a timetable pack');
   const strings = readStrings(sections.get('strings')), spec = COLUMNS[TIMETABLE], out = { meta };
   for (const name of Object.keys(spec)) out[name] = columns(sections.get(name), spec[name], strings);
+  if (sections.has('transfers')) out.transfers = JSON.parse(new TextDecoder().decode(sections.get('transfers')));
   return out;
 }
 
@@ -143,7 +150,7 @@ export function packDays(tt) {
 // A day of the pack as the timetable worker gives one from a GTFS zip: { date, runs, trips, layout } and, with `calls`,
 // names and calls; with `ids`, stopIds and callStops (src/gtfsRunsWorker.js). `date` (YYYY-MM-DD) outside the pack: its
 // first day. The trams only (mode 0), as the GTFS reading.
-export function packDay(net, tt, date, { calls = false, ids = false } = {}) {
+export function packDay(net, tt, date, { calls = false, ids = false, service = null } = {}) {
   const { meta } = tt;
   let di = date ? dayIndex(meta.first, date) : 0;
   if (!(di >= 0 && di < meta.days)) di = 0;
@@ -165,10 +172,10 @@ export function packDay(net, tt, date, { calls = false, ids = false } = {}) {
   for (let k = 0; k < tr.profile.length; k++) {
     if (!on(masks[tr.calendar[k]])) continue;
     const pi = tr.profile[k], si = pr.sequence[pi], route = q.route[si];
-    if (R.mode[route] !== 0) continue;
+    if (!service && R.mode[route] !== 0) continue;
     const u = units[String(R.mode[route])], n = q.stops[si], s0 = seqAt[si], rp = profAt[2 * pi], dp = profAt[2 * pi + 1];
     let t = tr.start[k] * u;
-    const cs = [];
+    const cs = [], times = service ? new Int32Array(n * 2) : null;
     let dep0 = 0, arrN = 0;
     for (let i = 0; i < n; i++) {
       if (i) t += pr.run[rp + i - 1] * u;
@@ -176,10 +183,16 @@ export function packDay(net, tt, date, { calls = false, ids = false } = {}) {
       t += pr.dwell[dp + i] * u;
       if (i === 0) dep0 = t;
       if (i === n - 1) arrN = arr;
-      cs.push(q.stop[s0 + i], t);
+      if (times) { times[2 * i] = arr; times[2 * i + 1] = t; }
+      else cs.push(q.stop[s0 + i], t);
     }
     const id = idOf(k), line = R.short[route];
     lineOf.set(id, line);
+    if (service) {
+      service({ id, line, route, mode: R.mode[route], shape: q.shape[si], sequence: si, start: s0, n, times,
+        block: tr.block[k], head: tr.headsign[k] });
+      continue;
+    }
     trips.push([id, line, S.name[cs[0]], dep0, S.name[cs[cs.length - 2]], arrN, tr.headsign[k],
       q.shape[si] >= 0 ? net.shapes.id[q.shape[si]] : '']);
     tripCalls.push(cs);

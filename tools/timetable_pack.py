@@ -389,6 +389,19 @@ def read_feed(path, first=None, days=None):
                 shape_pts[r["shape_id"]].append((int(r["shape_pt_sequence"]), _lattice(r["shape_pt_lat"]),
                                                  _lattice(r["shape_pt_lon"]), _fixed(r.get("shape_dist_traveled"), 6)))
         agencies = {r.get("agency_id", ""): r for r in _rows(z, "agency.txt")}
+        walk, timed = [], []
+        for r in _rows(z, "transfers.txt"):
+            pair = [r["from_stop_id"], r["to_stop_id"]]
+            if r.get("transfer_type") == "1" and r.get("from_trip_id") and r.get("to_trip_id"):
+                timed.append(pair + [r["from_trip_id"], r["to_trip_id"], _int(r.get("max_waiting_time"))])
+            elif r.get("transfer_type") == "2":
+                walk.append(pair + [_int(r.get("min_transfer_time"))])
+        for r in _rows(z, "pathways.txt"):
+            pair = [r["from_stop_id"], r["to_stop_id"]]
+            seconds = _int(r.get("traversal_time"), 60)
+            walk.append(pair + [seconds])
+            if r.get("is_bidirectional") == "1":
+                walk.append(pair[::-1] + [seconds])
     net = {
         "agencies": {a: {"name": r.get("agency_name", ""), "url": r.get("agency_url", ""),
                          "timezone": r.get("agency_timezone", "")} for a, r in agencies.items()
@@ -409,7 +422,8 @@ def read_feed(path, first=None, days=None):
         "shapes": {sid: cut_shape(sorted(v), cuts[sid]) for sid, v in shape_pts.items()},
     }
     sources = [{"name": os.path.basename(path), "released": f0, "first": ymd[0], "last": ymd[-1]}]
-    return net, {"first": first, "days": days, "trips": tt, "runs": [], "sources": sources}
+    return net, {"first": first, "days": days, "trips": tt, "runs": [], "sources": sources,
+                 "transfers": {"walk": walk, "timed": timed}}
 
 
 def cut_shape(pts, cuts):
@@ -639,7 +653,8 @@ def encode_timetable(tm, net, net_crc, created):
             "created": created, "network": net_crc, "units": {str(m): u for m, u in sorted(units.items())},
             "sources": tm["sources"], "columns": {k: [f"{n}:{e}" for n, e in v] for k, v in spec.items()}}
     return [("meta", _json(meta)), ("strings", sbytes), ("calendars", calendars), ("sequences", sequences),
-            ("profiles", profiles), ("trips", trips), ("runs", runs)]
+            ("profiles", profiles), ("trips", trips), ("runs", runs),
+            ("transfers", _json(tm.get("transfers", {"walk": [], "timed": []})))]
 
 
 def pack(net, tm, out_dir, created):
@@ -763,7 +778,7 @@ def decode_timetable(data, net):
             ri += 1
         chains.append({"days": cal[c_ix], "runs": runs_})
     return {"first": first, "days": meta["days"], "trips": trips, "runs": chains, "sources": meta["sources"],
-            "meta": meta}
+            "meta": meta, "transfers": json.loads(sec["transfers"]) if "transfers" in sec else {}}
 
 
 # ------------------------------------------------------------------ merging a night's feed into the month
@@ -847,7 +862,8 @@ def merge(old_net, old_tm, net, tm, today):
     mnet["stops"] = {k: v for k, v in mnet["stops"].items() if k in used["stops"] or
                      any(x["parent"] == k for x in mnet["stops"].values() if x)}
     sources = [s for s in old_tm["sources"] if not s.get("layout")] + tm["sources"]
-    return mnet, {"first": start, "days": n, "trips": trips, "runs": chains, "sources": sources}
+    return mnet, {"first": start, "days": n, "trips": trips, "runs": chains, "sources": sources,
+                  "transfers": tm.get("transfers", {"walk": [], "timed": []})}
 
 
 # ------------------------------------------------------------------ the command line
