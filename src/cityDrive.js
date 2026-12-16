@@ -1091,7 +1091,8 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (S.perfOverlay.on) S.perfOverlay.update(now);
     S.perfReport.sync(); // (its buttons once the log holds enough)
     S.perfStrip.update(now, overlay.on, S.perfLog);
-    const dt = Math.min(0.1, (now - then) / 1000);
+    // The first frame's timestamp can predate the ride's performance.now(). Inspect steps this span directly.
+    const dt = Math.max(0, Math.min(0.1, (now - then) / 1000));
     then = now;
     // (the menu over the ride: the desk, the cab's frame, the mirror and the touch buttons hidden, the world behind)
     const menuOn = !$('menu').classList.contains('hidden');
