@@ -435,9 +435,9 @@ export class Traffic {
     this.carCap = this.level.carCap;
     this.walkerCap = this.level.walkerCap;
 
-    // distance to the nearest tram track centre (ours or the opposite direction; the ground's own where it has one: every
-    // track of the city's graph on its page, #1193, where a walker on a footway met the timetable trams' tracks unseen)
-    this.trackDist = ground.trackDist || ((x, y) => {
+    // Walkers keep clear of the tracks trams run on: our route and its opposite on a line, every track on the
+    // city's page (#1193). ground.trackDist includes unused tracks drawn by world.js and changed a line's spawns.
+    this.trackDist = game.walkerTrackDist || ((x, y) => {
       let d = route.distance(x, y);
       if (this.back) d = Math.min(d, this.back.distance(x, y));
       return d;
@@ -2952,8 +2952,11 @@ export class Traffic {
 
   // _tramWait at each metre of the next 15 m of its walk (at(k): its place k m on; left: the metres left of its walk)
   _tramWaitAll(w, here, at, left) {
+    // Press the button even with a tram there. The tram still blocks the crossing on red: hiding that wait
+    // between greens reset the 30 s circle through our tram and a car every time (city17 s 14968, #1193).
+    const red = this.foot && this._groupRed(w);
     for (let k = 1.5; k <= Math.min(15, left); k += 1) if (this._tramWait(w, at(k), here)) return true;
-    return false;
+    return !!red;
   }
 
   // (#1192) a walker's place k m on along its crossing over the tracks, on into the crossing's next piece past its walk's
@@ -3185,7 +3188,7 @@ export class Traffic {
         // tracks, 3.2 m apart); between two tracks only where off the rails of all (tracks apart).
         // (#1192: and at a signalled one of the tiles' footways, before the tracks, for its group's green)
         else if (w.walk.cross?.trk && dA < TRACK_CLEAR && (dH >= TRACK_CLEAR
-          ? (this.foot && this._groupRed(w)) || (this.foot ? this._tramWaitAll(w, here, (k) => this._onCrossing(w, k, pos), 15)
+          ? (this.foot ? this._tramWaitAll(w, here, (k) => this._onCrossing(w, k, pos), 15)
             : this._tramWaitAll(w, here, (k) => pos(w.s + w.dir * k), w.dir > 0 ? w.walk.path.length - w.s : w.s))
           : dH >= RAILS && this._tramWait(w, ahead, here))) w.waitKerb = true;
         // (#1192) at the kerb of a signalled crossing of the tiles' footways, its step ahead the first into the street (the
