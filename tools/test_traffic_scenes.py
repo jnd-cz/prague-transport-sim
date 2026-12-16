@@ -418,6 +418,29 @@ class TrafficScenes(unittest.TestCase):
         self.assertGreater(r['a'], 20)
         self.assertGreater(r['b'], 10)
 
+    def test_car_sees_red_past_short_unlit_lanes(self):
+        # The 4 m pieces together are shorter than braking distance. The red must hold the car
+        # on approach and release it on green, including when its last choice is still a lane away.
+        r = self.page.evaluate('''() => {
+          const { build, addCar, laneOf, run } = window.S;
+          const T = build({roads: [[-60, 0], [0, 4], [4, 8], [8, 14], [14, 80]].map(([a,b]) => ({p:[[a,0],[b,0]],o:1})), format:'city'});
+          const lit = laneOf(T, 3), c = addCar(T, {road:0, s:28, v:12, vNow:12, id:1});
+          let aspect = 'red';
+          lit.light = {back:0, J:{aspect:()=>aspect}};
+          run(T, {t:16});
+          const gap = lit.path.at(lit.path.length).x - c.path.at(c.s).x - c.half;
+          const stopped = [c.vNow, gap, c.lightHold === lit];
+          aspect = 'green';
+          run(T, {t:5});
+          return [stopped,c.lane.k];
+        }''')
+        (speed, gap, held), after = r
+        self.assertLess(speed, 0.1)
+        self.assertGreater(gap, 0)
+        self.assertLess(gap, 1.5)
+        self.assertTrue(held)
+        self.assertEqual(after, 4)
+
     def test_walkers_round_a_ring_of_walks_no_longer_hold_a_car(self):
         # (#496: before #608 the walkers circled the ring for good and the car stood behind them)
         jam = self.play('walkerRing', fixOff=True, t=90)

@@ -872,6 +872,26 @@ export class Traffic {
     return best;
   }
 
+  // Beyond the planned way, follow only forced continuations to a stop line. A junction can
+  // have several unlit pieces shorter than braking distance (line 17, seed 2, #367). Looking
+  // for a light must not draw a random turn. Stop at a fork or a path that makes no progress.
+  _lightAhead(lane, off, limit) {
+    while (off < limit) {
+      if (lane.light) {
+        const d = off + lane.path.length - lane.light.back;
+        return d < limit ? { lane, d } : null;
+      }
+      if (off + lane.path.length >= limit) break;
+      const outs = lane.outs || this.nextLanes(lane);
+      const next = outs.length === 1 ? (lane.outs ? outs[0].to : outs[0]) : null;
+      if (!next) break;
+      const d = off + lane.path.length + (this.connector(lane, next)?.path.length || 0);
+      if (d <= off) break;
+      off = d; lane = next;
+    }
+    return null;
+  }
+
   // the connector from the end of lane a to the start of lane b (cubic Hermite with the lanes'
   // tangents; on the city's lanes the file's curve, #1190), or null where they already touch
   connector(a, b) {
@@ -1256,7 +1276,10 @@ export class Traffic {
           // (and on the lane after a short unlit one: the city's lanes are cut at every node, #1190)
           const via = (a, d) => this.nextLanes(a).some((b) => {
             const e = d + a.path.length + (this.connector(a, b)?.path.length || 0);
-            return redAt(b, e) || (!b.light && b.path.length < 45 && e < 50 && this.nextLanes(b).some((b2) => redAt(b2, e + b.path.length + (this.connector(b, b2)?.path.length || 0))));
+            return redAt(b, e) || (!b.light && b.path.length < 45 && e < 50 && this.nextLanes(b).some((b2) => {
+              const light = this._lightAhead(b2, e + b.path.length + (this.connector(b, b2)?.path.length || 0), 50);
+              return light && this.lightAspect(light.lane.light) !== 'green';
+            }));
           });
           const redNear = redAt(lane, -s) || via(lane, -s);
           // (and at least 50 m from the focus itself, the tram's front: the ring's point picks an index cell, and a
@@ -1549,11 +1572,11 @@ export class Traffic {
         // light may stand two lanes on; a car came off a 3.9 m lane onto a 5.4 m lit one at 6.1 m/s and went in on red,
         // line 17 seed 1, #1190)
         const mid = c.next;
-        if ((!L || (pastOwn && L === c.lane.light && !c.conn)) && mid && !mid.light && c.next2 && c.next2From === mid && c.next2.light) {
+        if ((!L || (pastOwn && L === c.lane.light && !c.conn)) && mid && !mid.light && c.next2 && c.next2From === mid) {
           const cn = this.connector(mid, c.next2);
-          const d = (c.conn ? c.conn.path.length - c.s : c.toEnd + (c.plan ? c.plan.path.length : 0)) + mid.path.length + (cn ? cn.path.length : 0)
-            + c.next2.path.length - c.next2.light.back;
-          if (d < 60) { L = c.next2.light; lane = c.next2; toLine = d; }
+          const off = (c.conn ? c.conn.path.length - c.s : c.toEnd + (c.plan ? c.plan.path.length : 0)) + mid.path.length + (cn ? cn.path.length : 0);
+          const light = this._lightAhead(c.next2, off, 60);
+          if (light) { lane = light.lane; L = lane.light; toLine = light.d; }
         }
         if (L) {
           const a = this.lightAspect(L), v = c.vNow ?? 0, front = toLine - c.half - 1;
