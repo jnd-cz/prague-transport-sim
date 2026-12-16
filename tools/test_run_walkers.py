@@ -176,7 +176,7 @@ STREET = """async (dt) => {
     if (G.doorState === 'open' && c.vNow < 0.1 && c.waitFor === G.tram && c.stopHold === r) stood += dt;
     if (front > 0) { entered = G.clock; break; }
   }
-  return { id: st.id, lane: lane.ln, stood, farthest, depart: st.departClock, entered, call: watch.result(3, null).paxStops[0] };
+  return { id: st.id, lane: lane.ln, stood, farthest, depart: st.departClock, entered, call: watch.result(1, null).paxStops[0] };
 }"""
 
 
@@ -244,7 +244,7 @@ def main_test(base):
         check(len(outs) > 0 and all(x["walker"] for x in outs),
               f"and walk on from it as walkers of the traffic: {len(outs)} ({outs[:4]})")
         check(o["done"] and o["left"] == 0, "past the stop nobody is left walking off the platform")
-        page.goto(f"{base}/index.html?line=city&radio=0&trams=0&trip={street['trip']}&day={street['date']}&stop={street['call']}&seed=3&traffic=medium")
+        page.goto(f"{base}/index.html?line=city&radio=0&trams=0&trip={street['trip']}&day={street['date']}&stop={street['call']}&seed=1&traffic=medium")
         page.wait_for_function("() => window.ride && window.ride.game.onRun && window.ride.traffic")
         s = page.evaluate(STREET, STEP)
         print(json.dumps(s, ensure_ascii=True))

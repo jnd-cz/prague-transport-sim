@@ -119,6 +119,7 @@ export class RideGame {
     this.obstacles = [];
     this.runners = []; // (those coming while the tram stands, walking in to their door: _paxStep, the line game's runners)
     this.onFoot = [];  // (#1203 step 3: the city's walkers on their way to a stop's access, _comeOnFoot)
+    this.paxProblems = []; // (counts and places at each stop: the line game's check, tools/bench/stops.js)
     this.came = { aboard: 0, left: 0, ran: 0, waited: 0 }; // (of those coming: boarded, left behind, ran, waited for and got on)
     this.stopAccess = null; // (the run stops' accesses with the city's walkers, src/stopAccess.js: src/cityDrive.js sets it)
     this.carsOnTrack = [];
@@ -391,7 +392,7 @@ export class RideGame {
     });
   }
 
-  // The stop rules at the run's next stop (src/game.js _updateStops without passengers): standing in its zone the tram
+  // The stop rules at the run's next stop (src/game.js _updateStops): standing in its zone the tram
   // has arrived; with the doors open there, served; moving off, departed; past the zone, the stop is done and scored.
   // A trip's last stop is done once served (the next trip's first stop may be the same platform), and its trip with it.
   _runStep(dt) {
@@ -441,12 +442,13 @@ export class RideGame {
           if (r.waitedFor) { this.came.waited--; st.waited--; }
         }
       }
+      const bad = this.pax.check();
+      if (bad.length) { this.paxProblems.push({ stop: st.name, bad }); console.warn(`passengers at ${st.name}: ${bad.join('; ')}`); }
       if (st.served && st.alight > 0) this.penalty('leftBehind', st.alight * 10, t('msg.cantAlight', { n: st.alight }));
       if (st.served && st.waited) this.bonus(WAITED_FOR * st.waited, t('msg.waitedFor', { n: st.waited })); // (_runnersStep)
     }
     if (!st.served) {
-      // (as the line game: a request stop nobody boards or leaves at is passed; no passengers ride here yet, so nobody
-      // does: their `waiting` and `alightFrac` will say, #1183 piece 4)
+      // (as the line game: a request stop nobody boards or leaves at is passed)
       const need = needed(st);
       this.log.push(need ? { name: st.name, trip: st.trip, missed: true } : { name: st.name, trip: st.trip, skipped: true });
       if (need) this.scored(missed(st.name));

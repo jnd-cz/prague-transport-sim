@@ -45,11 +45,25 @@ export function stopsWatch(game) {
   // #1203: a call's actual crossings from the consist's counters. Keep the stop as of this step's start:
   // the last passenger off can end the trip in this very step. A drive cut short has no final dwell.
   const calls = new Map(), pax = game.pax;
-  let boarded = pax?.boarded, alighted = pax?.alighted;
+  let boarded = pax?.boarded, alighted = pax?.alighted, since = null, reason = null;
+  // The autopilot closes once the doorway is clear, the departure time has come and nobody runs for it.
+  // Charge overlapping waits to the exchange first. A hold with the doors shut counts against moving off.
+  const phase = (st) => {
+    if (!st.served) return 'opening';
+    if (game.doorState === 'closed') return game.pilot?.stopWhy || 'starting';
+    if (game.doorState === 'closing') return 'closing';
+    if (!game.doorwayClear(st)) return 'exchange';
+    if (!st.last && game.clock < st.sched) return 'timetable';
+    return game.runnersFor?.(st) ? 'runners' : 'closing';
+  };
   return {
     before: () => {
       const st = game.stops[game.nextStop];
-      if (pax && st && !calls.has(st)) calls.set(st, { name: st.name, waiting: st.waiting, frac: st.alightFrac, in: 0, out: 0 });
+      if (pax && st) {
+        if (!calls.has(st)) calls.set(st, { aboard: pax.aboard, waiting: st.waiting, frac: st.alightFrac, in: 0, out: 0, phases: {} });
+        reason = st.arrived && !st.done && st.departClock == null ? phase(st) : null;
+        since = game.clock;
+      }
       return st;
     },
     after: (call) => {
@@ -57,6 +71,7 @@ export function stopsWatch(game) {
         const c = calls.get(call);
         c.in += pax.boarded - boarded; c.out += pax.alighted - alighted;
         boarded = pax.boarded; alighted = pax.alighted;
+        if (reason) c.phases[reason] = (c.phases[reason] || 0) + (game.clock - since);
         if (call.done && c.end == null) c.end = game.clock;
       }
       const tr = game.tram, n = tr.notch, st = game.stops[game.nextStop];
@@ -176,8 +191,9 @@ export function stopsWatch(game) {
         // doors open to the last one across, mean and longest)
         paxStops: [...calls].map(([st, c]) => {
           const end = st.departClock ?? c.end;
-          return { name: c.name, waiting: c.waiting, frac: c.frac, in: c.in, out: c.out, came: st.came ?? null,
+          return { name: st.name, aboard: c.aboard, waiting: c.waiting, frac: c.frac, in: c.in, out: c.out, came: st.came ?? null, leftFull: st.leftFull || 0,
             sched: st.sched, arrive: st.arriveClock ?? null, served: st.served, done: st.done,
+            phases: Object.fromEntries(Object.entries(c.phases).map(([k, v]) => [k, +v.toFixed(2)])),
             dwell: end == null || st.arriveClock == null ? null : +(end - st.arriveClock).toFixed(1) };
         }),
         paxProblems: (game.paxProblems || []).length, paxProblem: (game.paxProblems || [])[0] ?? null,
