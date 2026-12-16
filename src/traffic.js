@@ -3117,7 +3117,9 @@ export class Traffic {
         // (at its walk's end: within this step of it. Taken 1 m before it, it went on from the next walk's end at the node,
         // a 1 m hop in one frame at every join: the slides of #683's graph, whose walks meet only at their ends)
         const step = Math.max(0.05, w.v * dt);
-        const here = pos(w.s, WALK_HERE), end = w.s + w.dir * step < 0 || w.s + w.dir * step > w.walk.path.length;
+        // A platform access is on this walk, often at its very end. Take the last step to it below:
+        // following a link first would test its station on the next walk and lose the arrival (#1203).
+        const here = pos(w.s, WALK_HERE), end = !w.to && (w.s + w.dir * step < 0 || w.s + w.dir * step > w.walk.path.length);
         let dA, dH = Infinity, cAt = null, X;
         if (w.leave) { /* it stands while it fades */ } else if (end) {
           // the way it is going (kept across link walks: a link's own direction is sideways)
