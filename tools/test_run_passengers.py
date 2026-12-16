@@ -26,9 +26,9 @@ STEP = 0.05
 # on the autopilot over the run's first trip: each stop's crowd, those on and off through the doors and where, the dwell
 DRIVE = """async ([dt, max]) => {
   const A = window.ride, G = A.game, R = A.ride, T = G.tram;
+  A.paused = true;
   const { Autopilot } = await import('/src/autopilot.js');
   const { stopsWatch } = await import('/tools/bench/stops.js');
-  A.paused = true;
   const watch = stopsWatch(G);
   if (!A.pilot) A.pilot = new Autopilot();
   const stops = new Map(), away = { in: 0, out: 0 }, closedEarly = [];
@@ -65,7 +65,7 @@ DRIVE = """async ([dt, max]) => {
   const first = stopsWatch(timed);
   timed.nextStop = 3;
   const measured = watch.result(3, null);
-  return { calls: measured.paxStops, problems: measured.paxProblems, onTime: first.result(3, null).depOnTime,
+  return { calls: measured.paxStops, problems: G.paxProblems, onTime: first.result(3, null).depOnTime,
     steps: i, stops: [...stops.values()], away, closedEarly, desk, shown: getComputedStyle(document.getElementById('pax')).display,
     aboardEnd: G.pax.aboard, lastDone: !!last?.done, penalties: G.penalties, score: G.score };
 }"""
@@ -105,12 +105,12 @@ def main_test(base):
         boarded, alighted = sum(s["in"] for s in S), sum(s["out"] for s in S)
         check(len(S) >= 5 and r["lastDone"], f"the run's first trip driven to its last stop: {len(S)} stops")
         check(boarded > 0 and alighted > 0, f"through the doors: {boarded} on, {alighted} off over {len(S)} stops")
-        check(r["problems"] == 0, "passenger counts and places hold at every stop")
+        check(not r["problems"], f"passenger counts and places hold at every stop: {r['problems'][:1]}")
         check([(s["name"], s["in"], s["out"]) for s in r["calls"]] == [(s["name"], s["in"], s["out"]) for s in S],
               "the stops watcher agrees with the door crossings at every stop")
-        check(all(s["dwell"] is not None and abs(sum(s["phases"].values()) - s["dwell"]) < 0.1 for s in r["calls"] if s["served"]),
-              "every served stop's dwell is accounted for")
-        check(r["onTime"] == 0.5, "60 s late is on time only after the first departure")
+        dwell = [s for s in r["calls"] if s["served"] and (s["dwell"] is None or abs(sum(s["phases"].values()) - s["dwell"]) >= 0.1)]
+        check(not dwell, f"every served stop's dwell is accounted for: {dwell[:1]}")
+        check(r["onTime"] == 0.5, f"60 s late is on time only after the first departure: {r['onTime']}")
         check(r["away"] == {"in": 0, "out": 0}, f"no one on or off away from a stop: {r['away']}")
         check(all(s["in"] >= s["boarders"] for s in S if s["served"] and s.get("boarders") is not None),
               f"every stop served: its crowd all aboard (and comers): {[(s['name'], s.get('boarders'), s['in']) for s in S][:8]}")
@@ -145,5 +145,5 @@ if __name__ == "__main__":
         fails = main_test(f"http://127.0.0.1:{server.server_port}")
     finally:
         server.shutdown()
-    print("a run's passengers:", "OK" if not fails else f"{len(fails)} failed")
+    print("a run's passengers:", "OK" if not fails else json.dumps(fails))
     sys.exit(1 if fails else 0)
