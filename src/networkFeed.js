@@ -13,6 +13,7 @@ import { readObjects } from './tileObjects.js';
 import { readNetwork } from './tileNetwork.js';
 
 export const REACH = 700; // m round the place: the traffic's reach (420 m) and what a drive's chunk moves the tram (13 s)
+const AHEAD = 450; // m past REACH loaded ahead (prefetch): a chunk of a check's drive, 20 s, at 80 km/h and more
 
 export class NetworkFeed {
   // `index`: data/tiles.json as read; `sinks`: [{ set(key, layer or null) }]; `ground`: the ground's tiles
@@ -23,6 +24,7 @@ export class NetworkFeed {
     this.tiles = new Map(index.tiles.filter((t) => t.network && t.objects).map((t) => [`${t.e},${t.n}`, t]));
     this.held = new Map();   // key -> layer: what the sinks have
     this.loaded = new Map(); // key -> layer: loaded, not handed yet or kept for a while
+    this.pending = new Map(); // key -> its load under way (prefetch)
     this.auto = true;
     this.busy = 0;     // (syncs asked and not done)
     this.chain = null;
@@ -52,7 +54,7 @@ export class NetworkFeed {
   async sync(x, y) {
     const keys = this.want(x, y), go = async () => {
       const missing = keys.filter((k) => !this.held.has(k) && !this.loaded.has(k));
-      const got = await Promise.all(missing.map((k) => this._load(k)));
+      const got = await Promise.all(missing.map((k) => this.pending.get(k) ?? this._load(k)));
       missing.forEach((k, i) => this.loaded.set(k, got[i]));
       const keep = new Set(keys);
       for (const k of [...this.held.keys()].sort()) if (!keep.has(k)) { this.held.delete(k); for (const s of this.sinks) s.set(k, null); }
@@ -71,6 +73,24 @@ export class NetworkFeed {
     this.chain = p.catch(() => {});
     this.busy = (this.busy || 0) + 1;
     try { await p; } finally { this.busy--; }
+  }
+
+  // ahead of the next sync (a check's drive watched on the page, tools/bench/city_run.js replayTo): the tiles within
+  // REACH + AHEAD of (x, y) loaded and their ground lookups decoded, none handed over or held, so nothing the simulation
+  // reads changes; the sync then waits only for what is late. Once the place has moved 50 m
+  prefetch(x, y) {
+    if (this.pre && Math.hypot(x - this.pre[0], y - this.pre[1]) < 50) return;
+    this.pre = [x, y];
+    const want = new Set(this.want(x, y, REACH + AHEAD));
+    for (const k of [...this.loaded.keys()]) if (!want.has(k)) this.loaded.delete(k); // (behind: let go)
+    for (const k of want) {
+      if (this.held.has(k) || this.loaded.has(k) || this.pending.has(k)) continue;
+      const p = this._load(k);
+      this.pending.set(k, p);
+      p.then((l) => { if (!this.held.has(k)) this.loaded.set(k, l); }, (e) => console.warn('the network feed ahead', e)).finally(() => this.pending.delete(k));
+    }
+    const G = this.ground;
+    if (G) for (const k of G.near([[x, y]], REACH + AHEAD)) if (!G.lookups.has(k)) G._want(k, false);
   }
 
   // the page's frame: a sync round (x, y) started when none runs and the place has moved a tile's tenth (not awaited)

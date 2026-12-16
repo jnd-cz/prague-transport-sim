@@ -121,7 +121,7 @@ const KEPT = 'tram.cityPlace'; // (the last ride, `keep`: its place, and since #
 const SAVE_EVERY = 10; // s of a ride between its records (and as the tram leaves each stop)
 const OFF_LOOK = 12;   // a run's stops ahead looked at for the ways back to its route (#1261)
 const OFF_NEAR = 300;  // m: the shortest way on is the earliest stop within this of the least detour (#1261, measured there)
-const RIDE = ['from', 'to', 'trip', 'day', 'route', 'dir', 'at', 'place', 'stop', 'depot']; // an address's ride; its other switches go on with each ride
+const RIDE = ['from', 'to', 'trip', 'day', 'route', 'dir', 'at', 'place', 'stop', 'depot', 'watch']; // an address's ride; its other switches go on with each ride
 const IDLE_MS = 250;  // ms between the draws behind the menu or a pause (src/main.js's, #149)
 const LEAD = 20;      // s before its departure a run begins at its stop, the doors open (the user, 2026-12-11; the line game's 40)
 // The menu's first place on a device that kept none: a quiet one whose tiles load quickly (the user, 2026-12-11).
@@ -368,10 +368,13 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // browser's cache from then, the user, 2026-12-11; no timetable's trams: the menu opens sooner), else over the free
   // ride's kept start stop, else over a quiet one (QUIET)
   // (`&at=S` or `&at=HH:MM[:SS]` with a run's `&trip` and its `&seed`: the run as tools/headless.py drives it, to S m
-  // along its route or to that clock, then handed over paused in inspect mode, as the line game's ?seed=&at=, #1308)
-  const upto = address.has('trip') && /^(\d+(\.\d+)?|\d{1,2}:\d{2}(:\d{2})?)$/.test(address.get('at') || '') ? address.get('at') : null;
+  // along its route or to that clock, then handed over paused in inspect mode, as the line game's ?seed=&at=, #1308;
+  // `&watch=P` too: the check's drive going on from there, drawn, at P times the game's pace, `&watch` alone 1, without
+  // `&at` from the run's start: what the check saw, watched, #1193)
+  const watch = address.has('trip') && address.has('watch') ? Math.max(0.1, +address.get('watch') || 1) : 0;
+  const upto = address.has('trip') && /^(\d+(\.\d+)?|\d{1,2}:\d{2}(:\d{2})?)$/.test(address.get('at') || '') ? address.get('at') : watch ? '0' : null;
   const replay = upto ? await import('../tools/bench/city_run.js') : null;
-  if (RIDE.some((k) => k !== 'dir' && address.has(k))) { await begin(location.search); replay?.replayTo(upto); return; }
+  if (RIDE.some((k) => k !== 'dir' && address.has(k))) { await begin(location.search); replay?.replayTo(upto, { watch }); return; }
   let kept = null;
   try { kept = JSON.parse(localStorage.getItem(KEPT) || 'null'); } catch { /* storage unavailable */ }
   const from = keptRide().from, way = kept?.dir === -1 ? -1 : 1;
