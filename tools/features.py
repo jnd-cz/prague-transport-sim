@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The feature layer (#14): every placed object of a line as one record, data/lineN.features.json.
+"""The feature layer (#14): every placed object round the city's tracks as one record, data/city.features.json.
 
-    python -P -E tools/features.py --line 17                 # the line's file, from the snapshot and the built survey
+    python -P -E tools/features.py --line 17                 # a line's file, for a comparison: no build reads it (#1145)
     python -P -E tools/features.py --line 17 --geojson OUT   # the records as GeoJSON (EPSG:5514), for a review; no game input
     python -P -E tools/features.py --city                    # data/city.features.json: round every track of the graph (#973)
     python -P -E tools/features.py --city --check            # the written city file against each built line's

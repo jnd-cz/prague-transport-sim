@@ -1336,7 +1336,7 @@ def main(argv=None):
     line_id = (argv or sys.argv[1:] or ['17'])[0]
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     line = json.load(open(os.path.join(ROOT, 'data', f'line{line_id}.json'), encoding='utf-8'))
-    gp = os.path.join(ROOT, 'data', f'line{line_id}.geo.json')
+    gp = os.path.join(ROOT, 'data', 'city.geo.json')   # (the city's walls: a line's own file went, #1145)
     walls = json.load(open(gp, encoding='utf-8')).get('walls', []) if os.path.exists(gp) else []
     recs = records(line, walls)
     print(f"line {line_id}: {sum(o['kind'] == 'catenary_pole' for o in recs)} poles, {sum(o['kind'] == 'wall_rosette' for o in recs)} rosettes "

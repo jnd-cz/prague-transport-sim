@@ -19,9 +19,9 @@
 //   posts, boxes         the feature layer's records of kinds no model draws yet (src/features.js PLACEHOLDER, #14):
 //                        lamps yellow, poles grey, signals red, sign carriers blue, stop signs green, shelters cyan boxes;
 //                        OSM's benches brown boxes, waste baskets green, bicycle parking violet, bollards dark grey; a
-//                        shelter's footprint red where no shelter stands on it. The line's feature layer where the
-//                        page read it (?objects=line), else the records of the city's tiles held when the overlay is
-//                        built (src/tileObjects.js feats, #1145), each on the ground the build found under it (`gz`)
+//                        shelter's footprint red where no shelter stands on it. The records of the city's tiles held
+//                        when the overlay is built (src/tileObjects.js feats, #1145), each on the ground the build
+//                        found under it (`gz`)
 import * as THREE from 'three';
 import { PLACEHOLDER, yaw } from './features.js';
 import { shelterOf } from './platforms.js';
@@ -135,7 +135,7 @@ export function createDebugOverlay(scene) {
       for (const k of findKerbs(game.data.dtm?.provenance)?.lowered?.stretches || []) add('dot', LOW[k.src] ?? 0xffffff, k.x, surf(k.x, k.y) + 0.8, -k.y);
       // the feature layer's kinds no model draws yet (#14): a placeholder per record, standing in the world (depth
       // tested, unlike the markers), one instanced mesh a kind
-      const feats = game.data.features || heldFeatures(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+      const feats = heldFeatures(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
       for (const kind of feats?.kinds() || []) {
         const ph = PLACEHOLDER[kind], list = ph ? feats.of(kind) : [];
         if (!list.length) continue;
