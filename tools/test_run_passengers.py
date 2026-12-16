@@ -23,6 +23,17 @@ from test_run_end import NEEDS, PICK, Quiet  # noqa: E402
 
 STEP = 0.05
 
+# Begin and pause before the first frame, as tools/bench/city_run.js does. Otherwise by the time the test can
+# pause the ride a variable number of steps has run, changing the traffic, stops and even the switches taken.
+BEGIN = """async ({first, date}) => {
+  window.runSeed = 3;
+  await window.cityPage.begin(`?radio=0&trams=1&trip=${first}&day=${date}&temp=autumn&weather=dry&traffic=medium`);
+  const A = window.ride;
+  A.paused = true;
+  if (!A.ride.line || !A.game.onRun || !A.trams) throw new Error('no run with the timetable trams');
+  if (A.traffic?.feed) A.traffic.feed.auto = false;
+}"""
+
 # on the autopilot over the run's first trip: each stop's crowd, those on and off through the doors and where, the dwell
 DRIVE = """async ([dt, max]) => {
   const A = window.ride, G = A.game, R = A.ride, T = G.tram;
@@ -50,6 +61,8 @@ DRIVE = """async ([dt, max]) => {
     if (!st || st.trip !== trip0) break;
     if (!stops.has(st.n)) stops.set(st.n, { name: st.name, request: !!st.request, drawn: st.waiting, alightFrac: +st.alightFrac.toFixed(2), in: 0, out: 0, arrive: null, leave: null, aboard0: G.pax.aboard });
     const o = stops.get(st.n);
+    // Load the network at fixed 20 s intervals, as in the seeded drives.
+    if (A.traffic?.feed && i % Math.round(20 / dt) === 0) await A.traffic.feed.sync(...A.traffic.traffic.focus());
     const before = watch.before();
     A.step(dt);
     watch.after(before);
@@ -66,7 +79,7 @@ DRIVE = """async ([dt, max]) => {
   timed.nextStop = 3;
   const measured = watch.result(3, null);
   return { calls: measured.paxStops, problems: G.paxProblems, onTime: first.result(3, null).depOnTime,
-    steps: i, stops: [...stops.values()], away, closedEarly, desk, shown: getComputedStyle(document.getElementById('pax')).display,
+    steps: i, left: R.left, s: T.s, stops: [...stops.values()], away, closedEarly, desk, shown: getComputedStyle(document.getElementById('pax')).display,
     aboardEnd: G.pax.aboard, lastDone: !!last?.done, penalties: G.penalties, score: G.score };
 }"""
 
@@ -128,9 +141,7 @@ def main_test(base):
         pick = page.evaluate(PICK)
         print(json.dumps(pick))
         assert pick, "no vehicle of two trips chained to its last"
-        url = f"{base}/index.html?line=city&radio=0&trip={pick['first']}&day={pick['date']}&seed=3"
-        page.goto(url)
-        page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun && window.ride.trams")
+        page.evaluate(BEGIN, pick)
         transfer = page.evaluate(TRANSFER, STEP)
         check(transfer["onSteps"] > 0 and transfer["held"] and transfer["log"] == 1,
               f"the trip finishes once as the doors close, everyone off, held at its last stop: {transfer}")
@@ -143,7 +154,7 @@ def main_test(base):
         print(json.dumps({k: r[k] for k in ("steps", "away", "closedEarly", "desk", "shown", "aboardEnd", "lastDone", "penalties")}, ensure_ascii=True))
         S = [s for s in r["stops"] if s["leave"] is not None]
         boarded, alighted = sum(s["in"] for s in S), sum(s["out"] for s in S)
-        check(len(S) >= 5 and r["lastDone"], f"the run's first trip driven to its last stop: {len(S)} stops")
+        check(len(S) >= 5 and r["lastDone"], f"the run's first trip driven to its last stop: {len(S)} stops at {r['s']:.1f} m, left: {r['left']}")
         check(boarded > 0 and alighted > 0, f"through the doors: {boarded} on, {alighted} off over {len(S)} stops")
         check(not r["problems"], f"passenger counts and places hold at every stop: {r['problems'][:1]}")
         check([(s["name"], s["in"], s["out"]) for s in r["calls"]] == [(s["name"], s["in"], s["out"]) for s in S],
@@ -164,8 +175,7 @@ def main_test(base):
         check(r["aboardEnd"] == 0 and S[-1]["out"] == S[-1]["aboard0"], f"the trip's last stop: everybody off ({S[-1]['out']} of {S[-1]['aboard0']}), {r['aboardEnd']} left aboard")
         check("leftBehind" not in r["penalties"], f"no one left unable to get off or shut out: {r['penalties']}")
 
-        page.goto(url)
-        page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun && window.ride.trams")
+        page.evaluate(BEGIN, pick)
         c2 = page.evaluate(CROWDS)
         check(c1 == c2 and any(w > 0 for _, w, _ in c1), f"the same run begun again: the same crowds {c1[:6]}")
         browser.close()
