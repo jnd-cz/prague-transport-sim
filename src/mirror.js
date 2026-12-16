@@ -17,7 +17,10 @@ export class Mirror {
     this.camera = new THREE.PerspectiveCamera(30, 150 / 190, 0.3, FAR);
     // The scene's fog (180-950 m) is thin at 300 m: buildings would vanish at the far plane behind the tram.
     this.fog = new THREE.Fog(0xffffff, FAR * 0.4, FAR);
-    this.target = new THREE.WebGLRenderTarget(240, 304);
+    // The canvas smooths the quad's outline only. Its image needs multisampling on the target itself.
+    const aa = renderer.getContext().getContextAttributes()?.antialias;
+    const samples = aa ? Math.min(4, renderer.capabilities.maxSamples) : 0;
+    this.target = new THREE.WebGLRenderTarget(240, 304, { samples });
     this.scene = new THREE.Scene();
     this.view = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const g = new THREE.PlaneGeometry(2, 2), uv = g.attributes.uv;
