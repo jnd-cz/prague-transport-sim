@@ -26,19 +26,21 @@ class Frame:
         return x / 1000.0, y / 1000.0
 
 
-def cards(numbered=()):
+def cards(number=None, facts=(), speed=None, row="806"):
     g = graph()
     with tempfile.TemporaryDirectory() as tmp:
         p = Path(tmp) / "reg.html"
-        p.write_text("<table>" + ROW.format(n="806", place="Újezd od Národního divadla")
+        p.write_text("<table>" + ROW.format(n=row, place="Újezd od Národního divadla")
                      + ROW.format(n="999", place="Nikde od Nikam")
                      + ROW.replace('<td align="center">', '<td bgcolor="#ff0000" align="center">', 1).format(n="515", place="Újezd") + "</table>",
                      encoding="utf-8")
         rows = S.register(p)
-    sw = [{"id": "switch:1", "trunk": 1, "dir": 1, "at": [0, 500.0], **({"number": "806"} if "806" in numbered else {})}]
+    sw = [{"id": "switch:1", "trunk": 1, "dir": 1, "at": [0, 500.0]}]
+    if number or speed:
+        sw.append(dict(sw[0], id="switch:2", number=number, speed=speed))
     stops = [{"name": "Újezd", "q": [480.0, 5.0]}]
     streets = [("Vítězná", [[0.0, 3.0], [480.0, 3.0]])]
-    return rows, S.cards(rows, sw, cp.Net(g), g, Frame(), stops, streets, [{"n": "806", "reason": "a guess"}])
+    return rows, S.cards(rows, sw, cp.Net(g), g, Frame(), stops, streets, [{"n": "806", "reason": "a guess"}], facts)
 
 
 class Cards(unittest.TestCase):
@@ -51,7 +53,33 @@ class Cards(unittest.TestCase):
         self.assertIn("Vítězná", c["info"])     # (its way in named)
         self.assertIn("a guess", c["info"])
         self.assertEqual([r["n"] for r in none], ["999"])
-        self.assertEqual(cards({"806"})[1][0], [])   # (a number a fork carries: no card)
+        self.assertEqual(cards("806")[1][0], [])   # (a number a fork carries: no card)
+
+    def test_the_speed_switch_already_has_its_plate(self):
+        self.assertEqual(cards(speed={"number": "R07"}, row="R07")[1][0], [])
+
+    def test_a_shared_plate_covers_both_rows_only_when_built(self):
+        facts = [{"number": "806P/L", "rows": ["806P", "806L"]}]
+        for n in facts[0]["rows"]:
+            self.assertEqual(cards("806P/L", facts, row=n)[1][0], [])
+            self.assertEqual(len(cards(None, facts, row=n)[1][0]), 1)
+
+    def test_the_newest_answer_can_withdraw_a_pick(self):
+        _, (found, _) = cards()
+        c = found[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            for t, value in enumerate([c["options"][0], S.UNSURE]):
+                r = {"id": c["id"], "kind": S.KIND, "v": value, "t": t}
+                (Path(tmp) / f"{t}.json").write_text(json.dumps([r]), encoding="utf-8")
+            self.assertEqual(S.newest(tmp, {c["id"]: c}), {})
+
+    def test_two_rows_for_one_fork_need_reading_before_import(self):
+        _, (found, _) = cards()
+        c = found[0]
+        section = S.apply({}, c, c["options"][0], "", "today")
+        with self.assertRaisesRegex(ValueError, "same fork"):
+            S.apply(section, dict(c, number="R07"), c["options"][0], "", "today")
+        self.assertEqual(section["places"][0]["number"], "806")
 
     def test_an_answer_is_a_fact_the_build_reads(self):
         import geo

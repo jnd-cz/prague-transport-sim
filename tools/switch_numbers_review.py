@@ -5,13 +5,14 @@
     python -P -E tools/switch_numbers_review.py [--placement P] [--register R] [--hints H]   # reports/review/switch-numbers.json
     python -P -E tools/switch_numbers_review.py --import   # the answers (reports/reviews/*.json) into data/truth.json
 
-**Why:** a facing switch's number goes on a plate under its lamp (tools/city_placement.py number_switches): OSM's `ref`
-at its fork, else a `switchNumbers` fact. The register of radio-controlled switches on prazsketramvaje.cz
+**Why:** a facing switch's number goes on a plate under its lamp (tools/city_placement.py number_switches): a `switchNumbers`
+fact, else OSM's `ref` at its fork. The register of radio-controlled switches on prazsketramvaje.cz
 (raw/reference/web/prazsketramvaje/2006041262.html: number, place and way in, "647P Palackého náměstí od Výtoně") was
 matched to the forks by the stops and streets their ways pass (2026-12-14); the rows that did not match clearly are
 cards here (the maintainer: "Not sure if it should be made into review cards" ... "yes please").
 
-**A card** a live register row whose number no fork carries (`--placement`'s `number`, as the build wrote them), keyed
+**A card** a live register row no plate accounts for (`number`, `speed.number`, and the fact's `rows` where a
+plate serves two switches on one graph fork or the maintainer identified a replacement number), keyed
 by the number (`switchnumber:550`): the open (unnumbered) facing switches within NEAR m of the stops and streets named
 as its place, the nearest MAX_CANDS, each a letter, drawn with its way in (WAY_BACK m) and its ways out (WAY_ON m) in
 its colour, the stops and streets its way in passes named. `--hints`: a JSON list of {n, reason} shown as a first
@@ -121,13 +122,17 @@ def runs(net, passes, k, reach):
     return [tuple(map(float, ln.interpolate(min(ln.length, s)).coords[0])) for s in [i * 2.0 for i in range(int(min(reach, ln.length) / 2) + 1)]]
 
 
-def cards(rows, switches, net, g, frame, stops, streets, hints=None):
+def cards(rows, switches, net, g, frame, stops, streets, hints=None, facts=()):
     """The cards: each row whose place has open forks near it (and the rows with none, for the log)."""
     import numpy as np
     import shapely
     import city_placement as cp
     passes = cp.passes_of(g)
     have = {s.get("number") for s in switches if s.get("number")}
+    have.update(s["speed"]["number"] for s in switches if s.get("speed"))
+    for fact in facts:
+        if fact["number"] in have:
+            have.update(fact.get("rows", []))
     open_sw = [s for s in switches if not s.get("number") and not s.get("speed")]
     xy = np.array([net.at(*s["at"]) for s in open_sw], float).reshape(-1, 2)
     lines = [(nm, shapely.LineString(p)) for nm, p in streets if len(p) > 1]
@@ -213,8 +218,9 @@ def write_set(placement=None, reg_path=REGISTER, hints=None, root=ROOT):
     names = json.load(open(root / "data" / "city.names.json", encoding="utf-8"))
     stops = json.load(open(root / "data" / "city.stops.json", encoding="utf-8"))["stops"]
     hints = json.load(open(hints, encoding="utf-8")) if hints else None
+    facts = json.loads((root / "data" / "truth.json").read_text(encoding="utf-8"))["switchNumbers"]["places"]
     found, none = cards(register(reg_path), p["switches"], cp.Net(g), g, Frame(), stops,
-                        [(s["n"], s["p"]) for s in names["streets"]], hints)
+                        [(s["n"], s["p"]) for s in names["streets"]], hints, facts)
     from atomic import replacing
     with replacing(root / "reports" / "review" / SET, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"schema": 1, "issue": ISSUE, "line": LINE, "graph": g["build"], "answer_key": "id",
@@ -234,17 +240,21 @@ def newest(reviews, found):
         items = a.get("items", a) if isinstance(a, dict) else a
         for r in (items.values() if isinstance(items, dict) else items if isinstance(items, list) else ()):
             c = found.get(r.get("id")) if isinstance(r, dict) else None
-            if c and r.get("kind") == KIND and isinstance(r.get("v"), str) and r["v"][:1] in LETTERS and r["v"] != OFF:
+            if c and r.get("kind") == KIND and isinstance(r.get("v"), str):
                 if r["id"] not in out or r.get("t", 0) > out[r["id"]].get("t", 0):
                     out[r["id"]] = r
-    return out
+    # A later "unsure" or "not on our track" withdraws the earlier pick, even on another page.
+    return {i: r for i, r in out.items() if r["v"] in found[i]["options"] and r["v"] not in (OFF, UNSURE)}
 
 
 def apply(section, card, answer, note, day):
     """`switchNumbers` with a card's answer: the number's fact made or replaced."""
     k = next(c for c in card["cands"] if c["key"] == answer[:1])
     places = section.setdefault("places", [])
-    places[:] = [f for f in places if f["number"] != card["number"] and (f["at"] != k["at"] or f["heading"] != k["heading"])]
+    for f in places:
+        if f["number"] != card["number"] and f["at"] == k["at"] and f["heading"] == k["heading"]:
+            raise ValueError(f"{card['number']} and {f['number']} name the same fork {k['switch']}: check both notes")
+    places[:] = [f for f in places if f["number"] != card["number"]]
     places.append({"at": k["at"], "heading": k["heading"], "number": card["number"],
                    "source": f"user, review of switch numbers (reports/review/{SET}), {day}: \"{card['title']}\" is {k['switch']}"
                              + (f": {note}" if note else "")})
