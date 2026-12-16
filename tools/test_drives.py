@@ -132,9 +132,10 @@ RUN = """async (only) => {
     ...[62, 64, 66, 68, 70, 72].map((t) => ({ name: `car crossing just past the stop, uphill, at ${t} s`, stops: [20, 600], limit: 50, pax: 60, grade: uphill(0.02), crossing: { s: 603, from: t, to: t + 2 } })),
     // (the car gone, the brake it took comes off soon enough to reach the point: it rolled out 5 m short up 40 per mille, line 17 at Palackého náměstí)
     ...[58, 60, 62, 64, 66].map((t) => ({ name: `car crossing just past the stop, up 40 per mille, at ${t} s`, stops: [20, 600], limit: 50, pax: 60, grade: uphill(0.04), crossing: { s: 603, from: t, to: t + 1.5 } })),
-    // (on a city run, hold the live switch button until the pantograph is past the contact even if
+    // (on either page, hold the live switch button until the pantograph is past the contact even if
     // the drive pedal is requested again: at 19.7 km/h it was still braking on step 3 there, #1203)
     { name: 'city turn at a falling limit', onRun: true, stops: [20, 272], limits: [[0, 50], [195, 20]], grade: uphill(0.01), pax: 10, contact: 180 },
+    { name: 'line turn at a falling limit', onRun: false, stops: [20, 272], limits: [[0, 50], [195, 20]], grade: uphill(0.01), pax: 10, contact: 180 },
     // (a turn: current through the pantograph under the contact, without the drive pedal once braking for the stop)
     ...[[600, 25], [600, 40], [600, 55], [600, 150], [600, 400]].map(([s, d]) => ({ name: `turn under a contact ${d} m before the stop`, stops: [20, s], limit: 50, pax: 60, contact: s - d })),
     // (still at speed there, already braking: nothing but the drive pedal can draw the current)
