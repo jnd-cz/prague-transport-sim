@@ -79,7 +79,8 @@ Treat the caps as test scenarios until measured on the intended host.
 $tt = 'reports/service/timetable-20261021-2-91caa928.ttp'
 node server/checks.mjs $tt
 python -P -E server/test_city.py $tt
-python -I tools/heavy.py --expect 3m "shared city 32 drivers 96 observers" -- node server/checks.mjs $tt --bench 30 128
+python -I tools/heavy.py --expect 5m "shared city 32 drivers 96 observers" -- node server/checks.mjs $tt --bench 120 128
+python -I tools/heavy.py --expect 5m "morning peak" -- node server/checks.mjs $tt --bench 3600 1 --detail
 ```
 
 The benchmark includes command application, subscriptions and JSON state encoding. It excludes
@@ -87,10 +88,10 @@ socket I/O, initial metadata, persistence and client rendering. Use 1, 32 or 128
 `--cluster` for nearby drivers. For a service-only run use 0 peers. Report simulated seconds per
 wall second, p95/p99 and worst tick, CPU seconds per simulated second, sampled peak RSS and KiB/s per peer.
 
-On the development PC, the 30 simulated seconds from 07:00 with 32 drivers and 96 observers
-ran at 2.70× real time. Of 1,800 ticks, 4 exceeded 16.67 ms. The p95, p99 and worst were
-8.97, 10.81 and 37.11 ms. Peak sampled RSS was 822 MiB. CPU time was 0.43 core-seconds per
-simulated second and state traffic averaged 10.12 KiB/s per client (1.26 MiB/s combined).
+On the development PC, the 120 simulated seconds from 07:00 with 32 drivers and 96 observers
+ran at 2.62× real time. Of 7,200 ticks, 18 exceeded 16.67 ms. The p95, p99 and worst were
+9.18, 11.04 and 35.86 ms. Peak sampled RSS was 830 MiB. CPU time was 0.43 core-seconds per
+simulated second and state traffic averaged 10.29 KiB/s per client (1.29 MiB/s combined).
 Start testing with a dedicated core for the writer, a second for I/O and other work, and
 2 GiB for the server process. Measure again with real sockets and a longer pack before deployment.
 
@@ -100,6 +101,27 @@ overlapped on 30 edges. Queuing 32 starts left zero overlapping edges on the sam
 The headless check also covers the two clock changes, midnight, competing claims, capacity limits,
 shared aspects, a held section, a timed connection, a moving tram restored from a checkpoint and
 journal recovery. The browser check uses a free port, two real clients and a Worker.
+
+### Keeping a morning peak moving
+
+From 07:00 to 08:00, one scripted driver and the other duties on AI, seed 37. The first run
+found 222 duties stationary for at least five minutes outside boarding. Tracing each wait back
+to its leading vehicle showed that new synthetic cars could join ahead of a waiting tram.
+Once a tram approaches a shared interval, the existing queue drains and further demand stays
+outside the model behind it. Project the queue only within the surveyed shared interval, even
+when the car stop line lies on the next road. The next run found 46 prolonged waits.
+
+One trip could start just before a reserved switch, ahead of the reservation holder. The two
+blocked each other and the following trams. Admission now checks the nearby locks. The cab also
+steps its equipment while boarding and releases traction when the host holds it. The scripted
+driver coasts to reset a tripped relay before reapplying power.
+
+On the final run, 4,369 trips completed. None of the admitted trams met that five-minute
+threshold. Sampling occupied edge intervals once a second found no overlaps over 1 cm.
+Synthetic arrivals balanced against completed journeys, 95,442 aboard and 55,315 waiting.
+It ran at 24.57× real time with 862 MiB sampled peak RSS and a p99 tick of 3.78 ms.
+This check excludes off-scene admission waits and layovers. It cannot rule out conflicts
+between samples or on other timetables.
 
 ## Still open
 
@@ -112,6 +134,6 @@ journal recovery. The browser check uses a free port, two real clients and a Wor
 - Queue and pedestrian demand are synthetic. Individual road vehicles and pedestrians, walking from
   arbitrary street addresses and full GTFS routing rules remain open. The planner uses observed
   delay and can miss future holds. Synthetic passenger demand starts when the world starts.
-- The acceptance checks establish short-run consistency. Sustained congestion, multi-day memory,
-  poor networks, feed rollover and the full driving regression suite need separate evidence before
+- The acceptance checks cover one morning peak. Multi-day memory use,
+  poor networks, feed rollover and driving parity need separate evidence before
   switching the normal game's entry point.

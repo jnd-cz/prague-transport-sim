@@ -6,16 +6,20 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 
 from playwright.sync_api import expect, sync_playwright
 
 
 def main():
     root = Path(__file__).resolve().parents[1]
-    faulthandler.dump_traceback_later(120, exit=True)
     with tempfile.TemporaryDirectory() as state, sync_playwright() as pw:
         proc = subprocess.Popen(["node", "server/city.mjs", sys.argv[1], state, "0"], cwd=root,
                                 stdout=subprocess.PIPE, encoding="utf-8")
+        # Also stop the server if Chromium or the first readline stalls.
+        watchdog = threading.Timer(115, proc.terminate)
+        watchdog.start()
+        faulthandler.dump_traceback_later(120, exit=True)
         try:
             url = proc.stdout.readline().strip().split()[-1]
             print(url, flush=True)
@@ -84,10 +88,12 @@ def main():
             c.locator("#resume").click()
             expect(c.locator("#status")).to_have_text("Loading service…")
             expect(c.locator("#status")).to_have_text("Single player", timeout=20000)
+            expect(c.locator("#time")).to_have_text(old)
             assert not errors, errors
             print("Two shared clients and Worker save/restore OK")
             browser.close()
         finally:
+            watchdog.cancel()
             proc.terminate()
             proc.wait(timeout=10)
     faulthandler.cancel_dump_traceback_later()

@@ -38,7 +38,11 @@ if (process.argv[3] === '--bench') {
     if (tick % HZ === 0) {
       for (const actor of host.clients.keys()) {
         const v = world.active.get(world.players.get(actor)?.drive);
-        if (v?.doors && !v.wait) {
+        if (v?.tram?.eq.mr) {
+          host.input(actor, { type: 'command', kind: 'lever', value: 0, seq: seq++ });
+        } else if (v?.tram && !v.doors && v.tram.eq.lever === 0) {
+          host.input(actor, { type: 'command', kind: 'lever', value: 4, seq: seq++ });
+        } else if (v?.doors && !v.wait) {
           host.input(actor, { type: 'command', kind: 'depart', seq: seq++ });
           host.input(actor, { type: 'command', kind: 'lever', value: 4, seq: seq++ });
         } else if (tick % (4 * HZ) === 0) host.input(actor, { type: 'command', kind: 'heartbeat', seq: seq++ });
@@ -62,10 +66,41 @@ if (process.argv[3] === '--bench') {
         if (!standing.has(v.id)) standing.set(v.id, tick);
         if (tick - standing.get(v.id) >= 300 * HZ) stalled.add(v.id);
       }
-      for (const id of standing.keys()) if (!world.active.has(id)) standing.delete(id);
+      for (const id of standing.keys()) {
+        const v = world.active.get(id);
+        if (!v?.admitted || v.rest || !v.trip.route) standing.delete(id);
+      }
     }
   }
   const elapsed = performance.now() - start;
+  const causes = new Map(), tails = new Map();
+  for (const [id, since] of standing) {
+    if (world.tick - 7 * 3600 * HZ - since < 300 * HZ) continue;
+    const seen = new Set();
+    let node = world.active.get(id), why = 'ended';
+    while (node) {
+      if (seen.has(node.id)) { why = 'cycle/' + [...seen].slice([...seen].indexOf(node.id)).sort().join(','); break; }
+      seen.add(node.id);
+      why = node.blocker || 'free';
+      if (!/^(tram|lock)\//.test(why)) break;
+      node = world.active.get(why.slice(5));
+    }
+    const type = why.split('/')[0];
+    causes.set(type, (causes.get(type) || 0) + 1);
+    tails.set(why, (tails.get(why) || 0) + 1);
+  }
+  console.log('Still stopped', Object.fromEntries(causes), [...tails].sort((a, b) => b[1] - a[1]).slice(0, 8));
+  if (process.argv.includes('--detail')) {
+    for (const [why] of [...tails].sort((a, b) => b[1] - a[1]).slice(0, 8)) for (const v of world.trams) {
+      if (why !== v.blocker && !why.includes(v.id) && !(why === 'free' && !v.blocker && standing.has(v.id))) continue;
+      console.log(v.id, v.trip.line, v.s, v.trip.route.placeAt(v.s), v.blocker, v.signal, v.speed, v.limit, v.trip.metres[v.i + 1],
+        v.tram && { lever: v.tram.eq.lever, mr: v.tram.eq.mr });
+      if (v.blocker?.startsWith('road/')) for (const q of world.rail.road.shared.get(+v.blocker.slice(5))) {
+        const { g, J } = world.rail.road.lanes[q.i];
+        console.log(g, J.aspect(g), world.rail.road.counts[q.i], world.rail.road.approach[q.i]);
+      }
+    }
+  }
   const onboard = [...world.active.values()].reduce((n, v) => n + v.load, 0);
   const waiting = [...world.passengers.queues.values()].reduce((n, q) => n + q.waiting, 0);
   assert.equal(world.passengers.arrived, world.passengers.finished + waiting + onboard);
@@ -103,6 +138,16 @@ if (process.argv[3] === '--bench') {
   road.counts[lane] = 16;
   road.second(2);
   assert.equal(road.counts[lane], 15);
+  // A road stop on the following link must not project its position beyond the shared
+  // interval. A car that arrives after the tram queues behind it even on a long red.
+  const short = road.shared.get(495)[0];
+  assert(short.stop > short.b);
+  const piece = { edge: 495, from: short.u, k: -1, dir: -1, s0: 0, s1: 21 };
+  road.counts[short.i] = 4;
+  assert.equal(road.limit(piece, 0, [], Infinity), 0);
+  assert.equal(road.approach[short.i], 1);
+  for (let i = 1; i < 100; i += 2) road.second(i);
+  assert.equal(road.counts[short.i], 4);
   const v = w.trams.find((x) => x.doors && pickup(x.trip, x.i) && drop(x.trip, x.i + 1));
   assert(v);
   const actor = 'a', vehicle = v.id, stop = v.trip.stops[v.i], to = v.trip.stops[v.i + 1];
@@ -176,6 +221,18 @@ if (process.argv[3] === '--bench') {
   assert.throws(() => watch.join('overflow', () => {}), /City full/);
   for (let i = 0; i < 6; i++) watch.step();
   assert.equal(watch.world.trams.filter((t) => t.driver).length, 32);
+  // The new trip would otherwise materialise between a switch and its owner.
+  const first = [...day.trips.values()].find((t) => t.route?.pieces[0]?.edge === 1668 && t.route.pieces[0].s1 < 3);
+  const node = first.route.pieces[0].node;
+  assert(node != null);
+  const spawn = { id: 'joining', trip: first, admitted: false, s: 0, cars: 1, length: 15 };
+  w.rail.locks.clear();
+  w.rail.locks.set(node, { id: 'approaching' });
+  w.rail.prepare([spawn]);
+  assert.equal(spawn.admitted, false);
+  w.rail.locks.clear();
+  w.rail.prepare([spawn]);
+  assert.equal(spawn.admitted, true);
   const J = w.rail.sections[0], [a, b] = J.sect.keys();
   J.occupied.add(a);
   J.inside.get(a).push(['parked', J.clock - 241]);

@@ -54,6 +54,17 @@ export class CityRail {
     // only in free space. Existing bodies always have priority, even across a service-day change.
     for (const v of vehicles) {
       const r = v.trip.route;
+      if (!v.admitted) {
+        // A trip can begin just short of a switch. Starting between that switch and
+        // its approaching owner would block each with the other indefinitely.
+        let reserved = false;
+        for (let i = r.index(v.s); i < r.pieces.length; i++) {
+          const p = r.pieces[i];
+          if (p.s1 > v.s + 45) break;
+          if (this.locks.has(p.node)) { reserved = true; break; }
+        }
+        if (reserved) continue;
+      }
       const body = [];
       let blocked = false;
       for (let i = r.index(v.s); i >= 0; i--) {
@@ -82,6 +93,7 @@ export class CityRail {
   limits(v, dt) {
     const r = v.trip.route, s = v.s;
     let limit = Infinity;
+    v.blocker = null;
     v.signal = null;
     const signals = this.j.bind(r).signals;
     for (const sig of signals) {
@@ -93,18 +105,26 @@ export class CityRail {
       if (d < 15 && v.speed < 0.1) this.j.stand(sig, v.id, dt);
       if (aspect === 'stop' || (aspect === 'warn' && d >= v.speed ** 2 / 1.8)) {
         const stop = v.trip.metres[v.i + 1];
+        if (sig.s - 3 < limit) v.blocker = 'signal/' + sig.key;
         limit = Math.min(limit, Math.max(s, stop <= sig.s && stop >= sig.s - 3 ? stop : sig.s - 3));
       } else if (d < v.speed ** 2 / 1.8 + 1 && v.speed > 0) this.j.hold(sig);
     }
     for (let i = r.index(s); i < r.pieces.length; i++) {
       const p = r.pieces[i];
       if (p.s0 > Math.min(s + LOOK, limit)) break;
-      if (p.k && this.road.shared.has(p.edge)) limit = this.road.limit(p, s, signals, limit);
+      if (p.k && this.road.shared.has(p.edge)) {
+        const road = this.road.limit(p, s, signals, limit);
+        if (road < limit) v.blocker = 'road/' + p.edge;
+        limit = road;
+      }
       for (const b of this.edges.get(p.edge) || []) {
         if (b.id === v.id || !p.k) continue;
         const a = p.s0 + ((p.dir > 0 ? b.lo : b.hi) - p.from) / p.k;
         const z = p.s0 + ((p.dir > 0 ? b.hi : b.lo) - p.from) / p.k;
-        if (z >= s && a <= p.s1 && z >= p.s0) limit = Math.min(limit, Math.max(s, a - GAP));
+        if (z >= s && a <= p.s1 && z >= p.s0 && a - GAP < limit) {
+          v.blocker = 'tram/' + b.id;
+          limit = Math.max(s, a - GAP);
+        }
       }
       if (p.node == null || p.s1 < s || p.s1 > Math.min(s + 45, limit)) continue;
       if (!p.facing && !p.trailing && this.graph.nodeKind[p.node] !== 'crossing') continue;
@@ -117,7 +137,10 @@ export class CityRail {
         lock = { id: v.id, release: p.s1 + v.length + RELEASE, until };
         this.locks.set(p.node, lock);
       }
-      if (lock.id !== v.id || lock.until > this.j.clock) limit = Math.min(limit, Math.max(s, p.s1 - GAP));
+      if ((lock.id !== v.id || lock.until > this.j.clock) && p.s1 - GAP < limit) {
+        v.blocker = 'lock/' + lock.id;
+        limit = Math.max(s, p.s1 - GAP);
+      }
     }
     return limit;
   }
@@ -131,6 +154,7 @@ export class CityRail {
     trams.sort((a, b) => b.admitted - a.admitted || a.trip.first - b.trip.first || compare(a.id, b.id));
     this.prepare(trams);
     const present = trams.filter((v) => v.admitted);
+    this.road.approach.fill(0);
     for (const v of present) v.limit = this.limits(v, dt);
     return present;
   }

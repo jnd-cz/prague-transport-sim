@@ -16,6 +16,7 @@ export class CityRoad {
       return { ...groups.get(g), g };
     });
     this.counts = new Uint8Array(this.lanes.length);
+    this.approach = new Uint8Array(this.lanes.length);
     this.shared = new Map();
     for (const [lane, a, b, edge, u, v] of road.rails) {
       const i = index.get(lane), stop = stops.get(lane);
@@ -54,7 +55,9 @@ export class CityRoad {
     const rate = time % 86400 < 18000 ? 0.025 : 0.12;
     for (let i = 0; i < this.lanes.length; i++) {
       const { J, g } = this.lanes[i];
-      if (this.random() < rate && this.counts[i] < MAX) this.counts[i]++;
+      // Once a tram approaches, new cars can only join behind it. The bounded demand
+      // model ends at the edge of the approach. Inserting them ahead can starve the tram.
+      if (this.random() < rate && !this.approach[i] && this.counts[i] < MAX) this.counts[i]++;
       if (this.counts[i] && time % 2 === 0 && J.aspect(g) === 'green') this.counts[i]--;
     }
   }
@@ -63,11 +66,17 @@ export class CityRoad {
   limit(p, s, signals, limit) {
     for (const row of this.shared.get(p.edge) || []) {
       const n = this.counts[row.i];
-      if (!n || row.way !== p.dir) continue;
+      if (row.way !== p.dir) continue;
+      const at = (x) => p.s0 + (row.u + (x - row.a) * row.k - p.from) / p.k;
+      // The stop line can be on the next road. Never extrapolate the track projection
+      // past this interval (a short crossing can span a long stretch of curved track).
+      const front = at(Math.min(row.b, Math.max(row.a, row.stop)));
+      const back = at(Math.min(row.b, Math.max(row.a, row.stop - row.dir * MAX * SPACING)));
+      if (front > s && back < front && back <= Math.min(p.s1, s + 120)) this.approach[row.i] = 1;
+      if (!n) continue;
       const tail = row.stop - row.dir * n * SPACING;
       const from = Math.max(row.a, Math.min(tail, row.stop)), to = Math.min(row.b, Math.max(tail, row.stop));
       if (from >= to) continue;
-      const at = (x) => p.s0 + (row.u + (x - row.a) * row.k - p.from) / p.k;
       const a = at(row.dir > 0 ? from : to), b = at(row.dir > 0 ? to : from);
       if (a > p.s1 || b < p.s0 || b <= s || a > Math.min(limit, s + 120)) continue;
       const { ctl, J, g } = this.lanes[row.i];
@@ -78,6 +87,10 @@ export class CityRoad {
     return limit;
   }
 
-  save() { return { counts: this.counts, seed: this.random.state() }; }
-  restore(data) { this.counts = data.counts; this.random = rng(data.seed); }
+  save() { return { counts: this.counts, approach: this.approach, seed: this.random.state() }; }
+  restore(data) {
+    this.counts = data.counts;
+    this.approach.set(data.approach || []);
+    this.random = rng(data.seed);
+  }
 }

@@ -2,12 +2,13 @@
 // Transport-independent command boundary. The actor is assigned by the host, never by the message.
 import { itinerary, drop } from './cityPassengers.js';
 import { HZ } from './cityWorld.js';
+import { origin } from './cityService.js';
 
 export const PROTOCOL = 1;
-const commands = new Set(['claim', 'release', 'lever', 'depart', 'start', 'walk', 'board', 'alight', 'heartbeat']);
+const commands = new Set(['claim', 'release', 'lever', 'depart', 'start', 'watch', 'walk', 'board', 'alight', 'heartbeat']);
 const initial = { lon: 1442000, lat: 5008000, radius: 1100 };
 const fields = ['id', 'trip', 'line', 'mode', 'head', 'number', 'lat', 'lon', 'driver', 'reserved', 'drivable',
-  'tier', 'delay', 'load', 'capacity', 'doors', 'stop', 'next', 'index', 'speed', 's', 'lever', 'signal', 'wait', 'shape', 'cars'];
+  'tier', 'delay', 'load', 'capacity', 'doors', 'stop', 'next', 'index', 'speed', 's', 'lever', 'signal', 'wait', 'shape', 'cars', 'relay'];
 
 export function introduce(world) {
   const { stops, days, bases, version } = world.service;
@@ -20,7 +21,7 @@ export function introduce(world) {
     }
   }
   return { type: 'hello', protocol: PROTOCOL, fields, days, bases, version, lines: [...pairs.values()], heads: world.rail.j.heads,
-    poles: world.rail.road.heads,
+    poles: world.rail.road.heads, epoch: origin(days[0]),
     stops: stops.id.map((_, i) => [stops.name[i], stops.lon[i], stops.lat[i], stops.platform[i]]) };
 }
 

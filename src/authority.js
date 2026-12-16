@@ -4,7 +4,9 @@ const $ = (id) => document.getElementById(id);
 const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d');
 const local = new URLSearchParams(location.search).has('local');
 const colour = (mode) => ({ 0: '#bb3339', 1: '#22745a', 3: '#16578c', 11: '#16578c' })[mode] || '#39414d';
-const clock = (s) => new Date(Math.floor(s) * 1000).toISOString().slice(11, 19);
+const clockFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Prague', timeStyle: 'medium' });
+const dayFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Prague', dateStyle: 'medium' });
+const clock = (s) => clockFormat.format((hello.epoch + s) * 1000);
 let send, worker, seq = 0, hello, state, selected, rate = 1, saved, lastList = 0, notice = 0;
 let lon = 1442000, lat = 5008000, radius = 1100, drag, icons = [], frame = 0;
 const vehicles = new Map(), names = new Map(), bySerial = new Map(), signals = new Map();
@@ -19,7 +21,7 @@ function storage(write, point) {
       const db = request.result;
       const tx = db.transaction('saves', write ? 'readwrite' : 'readonly');
       const saves = tx.objectStore('saves');
-      const result = write ? saves.put(point, point.version) : saves.get(hello.version);
+      const result = write ? saves.put(point, point.version) : saves.get(point.version);
       tx.oncomplete = () => { db.close(); resolve(result.result); };
       tx.onabort = () => { db.close(); reject(tx.error); };
     };
@@ -53,7 +55,7 @@ function receive(msg) {
     hello = msg;
     if (local) {
       $('files').open = false;
-      storage(false).then((point) => {
+      storage(false, msg).then((point) => {
         if (hello !== msg || !point || saved) return;
         saved = point;
         $('resume').disabled = false;
@@ -65,6 +67,8 @@ function receive(msg) {
     subscribe();
     command('heartbeat');
   } else if (msg.type === 'state') {
+    if (!hello) return;
+    if (state?.player?.ride && !msg.player?.ride && msg.player?.stop != null) choose(null);
     if (msg.full) signals.clear();
     for (const [id, aspect] of msg.aspects) {
       if (aspect === null) signals.delete(id);
@@ -106,15 +110,19 @@ function receive(msg) {
     $('status').textContent = 'Could not load service';
     $('files').open = local;
     message(msg.message);
-  }
-  else if (msg.type === 'ack' && !msg.ok) message('Action unavailable. Check the vehicle and stop.');
+  } else if (msg.type === 'ack' && !msg.ok) message('Action unavailable. Check the vehicle and stop.');
 }
 
 function init(point) {
+  if (viewer) toggleView();
   hello = null;
   state = null;
   selected = null;
   vehicles.clear();
+  $('nearby').replaceChildren();
+  $('plan').textContent = '';
+  $('actions').hidden = true;
+  $('time').textContent = '--:--:--';
   $('status').textContent = 'Loading service…';
   if (local) {
     worker?.terminate();
@@ -165,6 +173,11 @@ $('unfollow').onclick = () => choose(null);
 $('board').onclick = () => state.player?.ride ? command('alight', { vehicle: focus() }) :
   command('board', { vehicle: selected, to: +$('calls').value });
 $('start').onclick = () => {
+  if (state?.player?.stop != null) {
+    choose(null);
+    command('watch');
+    return;
+  }
   const stop = stopAt('from');
   if (stop == null) return message('Select a departure stop.');
   choose(null);
@@ -188,6 +201,7 @@ function update() {
   const now = performance.now(), p = state.player || {}, v = vehicles.get(focus());
   if (now > notice) $('notice').textContent = '';
   $('time').textContent = clock(state.time);
+  $('time').title = dayFormat.format((hello.epoch + state.time) * 1000);
   $('count').textContent = state.total.toLocaleString() + ' vehicles';
   const station = hello.stops[p.stop];
   $('view').hidden = !v?.drivable;
@@ -200,6 +214,7 @@ function update() {
     '\n' + (v.doors ? 'At ' + label(v.stop) + ' · ' + Math.ceil(v.wait) + ' s' : 'Next  ' + label(v.next)) +
     '\n' + (v.speed * 3.6).toFixed(1) + ' km/h    ·    +' + v.delay + ' s    ·    ' + v.load + '/' + v.capacity +
     (v.signal ? '\nSignal  ' + v.signal.aspect.toUpperCase() + '   ' + Math.round(v.signal.distance) + ' m' : '') +
+    (p.drive && v.relay ? '\nTraction relay tripped. Coast before applying power.' : '') +
     (p.drive && !v.driver ? '\nHandover at next stop' : '') : 'Select a service on the map or in the list below.';
   $('info').dataset.vehicle = v?.id || '';
   $('info').dataset.stop = v ? key(v.stop) : '';
@@ -217,7 +232,8 @@ function update() {
   $('board').disabled = !v?.doors || !!p.walk || p.ready > state.time;
   $('journey').textContent = p.ride ? 'On board · Leave at ' + label(p.to) : p.walk ? 'Walking to ' + label(p.walk.stop) :
     station ? 'Waiting at ' + label(p.stop) : '';
-  $('start').disabled = !!(station || p.ride || p.drive || p.walk);
+  $('start').textContent = station ? 'Leave journey' : 'Start here';
+  $('start').disabled = !!(p.ride || p.drive || p.walk);
   if ($('calls').dataset.key !== v?.trip + '/' + v?.index) {
     $('calls').dataset.key = v?.trip + '/' + v?.index;
     $('calls').replaceChildren(...state.calls.map((i) => new Option(label(i), i)));

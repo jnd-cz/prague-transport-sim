@@ -250,6 +250,11 @@ class CityWorld {
       }
     }
     if (mine || p.walk) return false;
+    if (c.kind === 'watch' && !p.ride) {
+      p.stop = null;
+      p.ready = 0;
+      return true;
+    }
     if (c.kind === 'start' && !p.ride && p.stop == null && Number.isInteger(c.stop) && this.service.stops.id[c.stop]) {
       p.stop = c.stop;
       return true;
@@ -313,6 +318,13 @@ class CityWorld {
   move(v, dt) {
     const t = v.trip;
     if (v.doors) {
+      // The equipment still steps while boarding. Otherwise a forced stop can leave
+      // the line contactor closed at speed until the first tick of the next departure.
+      if (v.tram) {
+        v.tram.update(dt, { doorsOpen: true });
+        v.tram.s = v.s;
+        v.tram.v = v.tram.vw = 0;
+      }
       v.wait = Math.max(0, v.due - this.time);
       if (!v.wait && (!v.driver || v.i === t.n - 1)) this.depart(v);
       return;
@@ -321,6 +333,7 @@ class CityWorld {
     if (v.tram) {
       const tr = v.tram;
       tr.passengers = v.load;
+      tr.forcedStop = v.limit <= v.s + 0.01;
       tr.update(dt);
       v.speed = Math.max(0, tr.v);
       v.s = Math.max(v.s, Math.min(tr.s, end));
@@ -384,7 +397,7 @@ class CityWorld {
       shape: t.route ? t.shapeId : null, cars: v.cars,
       tier: v.tier, delay: Math.round(v.delay), load: v.load, capacity: v.capacity, doors: v.doors,
       stop: t.stops[i], next: t.stops[i + 1], index: i, speed, s: t.route ? v.s : null,
-      lever: v.tram?.eq.lever, signal: v.signal, wait: v.doors ? Math.max(0, v.due - this.time) : 0 };
+      lever: v.tram?.eq.lever, relay: !!v.tram?.eq.mr, signal: v.signal, wait: v.doors ? Math.max(0, v.due - this.time) : 0 };
   }
 
   snapshot({ actor, vehicle, stop, lon, lat, radius = 1500, all = false } = {}) {
