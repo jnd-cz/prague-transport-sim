@@ -146,7 +146,8 @@ The dead-man pedal, when it is on in the menu, is `Shift` held.
   let go, the lever is on 0, and to brake on, hold S (▼) while letting go: then it is on brake step 5.
 - An empty car accelerates at 0.6–1.8 m/s² by step, a full car more slowly; gravity on gradients (Chotkova
   ~7 %), curve resistance, rolling back when the brake is released on a hill, lateral comfort in curves.
-- Weather: dry / rain / autumn leaves sets wheel–rail adhesion. Too much power spins the wheels, too much
+- Rain and snow reduce wheel–rail adhesion. Watch for patches of crushed leaves in autumn and icy rails at
+  pedestrian crossings in winter. Too much power spins the wheels, too much
   brake locks them (flats). Hold A to sand; the emergency brake sands automatically and its magnetic track
   brakes don't depend on adhesion.
 - Speeds: 50 km/h unless the track's posted speed says otherwise, up to the T3's 65 km/h. Each curve allows

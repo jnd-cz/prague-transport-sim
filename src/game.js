@@ -94,13 +94,7 @@ export class Game {
     this.doorsMovingFlag = false;
     this.overspeedAcc = 0;
     this.comfortAcc = 0;
-    // climate (T3SUCS, DPP training manual): saloon seat heaters 0/1/2, cab fan heater (kalorifer)
-    // 0 off / 1 fan / 2 half / 3 full, flap for the accelerator resistors' waste heat; the outdoor
-    // temperature comes from the menu (real Prague weather, or a fixed season)
-    const tout = opts.toutAt ? opts.toutAt(this.clock) : 12;
-    const preheated = tout < 12;
-    this.climate = { saloon: preheated ? 2 : 0, cab: preheated ? 3 : 0, flap: preheated, tout,
-      tin: preheated ? 15 : tout + 1, tcab: preheated ? 17 : tout + 1, warned: 0 };
+    this._initClimate();
     this.deadmanHeld = false;
     this.deadmanTimer = 0;
     this.action = null; // { label, t, done }
@@ -905,20 +899,20 @@ export class Game {
   // leaves form short, very slippery patches (drawn as a dark leaf mash on and between the rails);
   // in snow, feet (and cars) pack snow and ice into the rails where they cross the track (the
   // pedestrian crossings, ±4 m: ~5 % of line 17; road junctions would be the next to add).
-  _initAdhesion() {
+  _initAdhesion(rand = this.rand) {
     this.muBase = ADHESION[this.weather] ?? ADHESION.dry;
     this.patches = [];
     this.icy = this.weather === 'snow' ? this.data.crossings.map((s) => [s - 4, s + 4]) : [];
     this.leafSmears = []; // { s, lat, turn, size }: the mash's smears, drawn by src/gameView.js
     if (this.weather !== 'leaves') return;
-    for (let s = 150 + this.rand() * 200; s < this.route.length - 50; s += 180 + this.rand() * 420) {
-      const len = 15 + this.rand() * 45;
+    for (let s = 150 + rand() * 200; s < this.route.length - 50; s += 180 + rand() * 420) {
+      const len = 15 + rand() * 45;
       this.patches.push([s, s + len]);
       // overlapping irregular smears, thickest in the middle of the patch
-      for (let k = s; k < s + len; k += 1.6 + this.rand() * 1.4) {
-        const turn = this.rand() * Math.PI * 2;
-        const size = (1.4 + this.rand() * 1.4) * (0.6 + 0.4 * Math.sin(Math.PI * (k - s) / len));
-        this.leafSmears.push({ s: k, lat: (this.rand() - 0.5) * 1.2, turn, size });
+      for (let k = s; k < s + len; k += 1.6 + rand() * 1.4) {
+        const turn = rand() * Math.PI * 2;
+        const size = (1.4 + rand() * 1.4) * (0.6 + 0.4 * Math.sin(Math.PI * (k - s) / len));
+        this.leafSmears.push({ s: k, lat: (rand() - 0.5) * 1.2, turn, size });
       }
     }
   }
@@ -1598,10 +1592,20 @@ export class Game {
     this.msg(t(key), 'info', 2.5);
   }
 
+  _initClimate() {
+    // climate (T3SUCS, DPP training manual): saloon seat heaters 0/1/2, cab fan heater (kalorifer)
+    // 0 off / 1 fan / 2 half / 3 full, flap for the accelerator resistors' waste heat; the outdoor
+    // temperature comes from the menu (real Prague weather, or a fixed season)
+    const tout = this.opts.toutAt ? this.opts.toutAt(this.clock) : 12;
+    const preheated = tout < 12;
+    this.climate = { saloon: preheated ? 2 : 0, cab: preheated ? 3 : 0, flap: preheated, tout,
+      tin: preheated ? 15 : tout + 1, tcab: preheated ? 17 : tout + 1, warned: 0 };
+  }
+
   // Indoor temperature of the saloon (per car; the set is heated alike from the first car) and
   // of the cab: heaters, waste heat of the resistors through the flap, passengers' body heat,
   // losses through the body and much larger ones while the doors are open.
-  _updateClimate(dt) {
+  _updateClimate(dt, scoring = true) {
     const c = this.climate, tram = this.tram, cars = tram.cars;
     if (this.opts.toutAt) c.tout = this.opts.toutAt(this.clock);
     const seat = [0, 3000, 10000][c.saloon] * cars;
@@ -1617,7 +1621,7 @@ export class Game {
     c.tcab += ((kal - 60 * (c.tcab - c.tout) - mix * (c.tcab - c.tin)) / 1.5e5) * dt;
     // passengers mind the cold below ~12 °C, and heat the driver caused (heating or the flap
     // on a warm day): above 27 °C and more than 4 K over the outside temperature
-    if (tram.passengers > 0) {
+    if (scoring && tram.passengers > 0) {
       const bad = Math.max(0, 12 - c.tin) + Math.max(0, c.tin - Math.max(27, c.tout + 4));
       if (bad > 0) {
         const pts = bad * 0.04 * dt * (0.5 + tram.passengers / 60);

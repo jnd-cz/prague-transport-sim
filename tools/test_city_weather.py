@@ -6,7 +6,9 @@ tools/serve.py's handler on a free port, Chromium on the GPU (tools/gpu.py). Che
   the sky's colour and the fog as src/weather.js SKY has them, the far plane at the fog's end (FAR_MARGIN), the rain or
   the snow shown alone in its weather, the materials' shared uniforms (wet, snow, autumn) as WEATHER_LOOK has them, the
   tiles' objects told; the frame's parts name the weather;
-- the menu: Obstacles and Temperature hidden (not read on the city's page), Weather, Set and Autopilot shown;
+- grip (#1310): brake from 45 km/h in the dry and in rain; a leaf patch stays when the route is made again;
+  ice at the placement's pedestrian crossings; the winter heating, the forecast, penalties with passengers aboard;
+- the menu: Obstacles hidden, Temperature, Weather, Set and Autopilot shown;
 - Set: a free ride begun with the menu's two cars has two; with "auto", one;
 - Autopilot from the start: a run begun with it checked is driven by the autopilot.
 --shots DIR: a picture of each weather there.
@@ -37,6 +39,52 @@ STATE = """async () => { const { WEATHER_UNIFORMS: U } = await import('/src/weat
   return { sky: '#' + s.background.getHexString(), fog: [s.fog.near, s.fog.far], far: W.camera.far, rain: W.rain.visible, snow: W.snow.visible,
     look: [U.uWet.value, U.uSnow.value, U.uAutumn.value], objects: window.tileObjects?.weather ?? null,
     logged: window.perfLog?.meta?.weather ?? null }; }"""
+
+
+# The free ride from the same platform, stopped at brake step 5 (no magnets or sand).
+BRAKE = """() => {
+  const G = window.ride.game, T = G.tram;
+  G.paused = false;
+  const s = 135;
+  T.s = s; T.v = 45 / 3.6;
+  T.eq.setLever(-5);
+  for (let i = 0; i < 600 && T.v > 0.05; i++) G.update(0.05);
+  G.paused = true;
+  return { distance: T.s - s, stopped: !G.derailed && Math.abs(T.v) <= 0.05, weather: G.weather, mu: G.muBase };
+}"""
+
+LEAVES = """() => {
+  const G = window.ride.game, [a, b] = G.patches[0];
+  G.ride.remake(); G.lists.refresh(); G.sync();
+  return a === G.patches[0][0] && b === G.patches[0][1] && G.muAt(a - 1) === 0.15 && G.muAt((a + b) / 2) === 0.06;
+}"""
+
+WINTER = """async () => {
+  const { PlacementAlong } = await import('/src/placementAlong.js');
+  const G = window.ride.game, c = G.climate;
+  const xs = new PlacementAlong(G.ride.route, { passes: true }).crossings(G.lists.placement.crossings);
+  const ice = xs.length && xs.length === G.icy.length && xs.every((s) => G.muAt(s) === 0.08 && G.muAt(s + 5) === 0.12);
+  const was = { ...c };
+  G.paused = false;
+  for (let i = 0; i < 2400; i++) G.update(0.05);
+  G.paused = true;
+  return { ice, crossings: xs.length, was, now: c };
+}"""
+
+PENALTY = """() => {
+  const G = window.ride.game;
+  G.paused = false;
+  G.doorState = 'closed';
+  function penalty(t) {
+    G.climate.tin = t;
+    const before = G.penalties.climate || 0;
+    G.update(0.05);
+    return (G.penalties.climate || 0) - before;
+  }
+  const empty = penalty(5);
+  G.tram.passengers = G.pax.load(20);
+  return { empty, cold: penalty(5), normal: penalty(20), hot: penalty(35) };
+}"""
 
 
 def began(page, url):
@@ -73,10 +121,13 @@ def main():
             browser, name = gpu.launch(p)
             print(f"WebGL: {name}", flush=True)
             page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.route("https://api.open-meteo.com/**", lambda route: route.fulfill(json={"hourly": {"temperature_2m": [19] * 48}}))
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"{base}&from={FROM}&time=12:00&trams=0", timeout=300000)
             page.wait_for_function(READY, timeout=300000)
+            brake = {}
+            page.evaluate("() => { document.getElementById('optTemp').value = 'winter'; }")
             for w, (sky, near, far) in SKY.items():
                 began(page, f"?line=city&from={FROM}&time=12:00&trams=0&weather={w}")
                 page.wait_for_function(READY, timeout=300000)
@@ -98,15 +149,35 @@ def main():
                 if args.shots:
                     page.screenshot(path=os.path.join(args.shots, f"city-weather-{w}.png"))
                     print("  picture", flush=True)
+                if w in ("dry", "rain"):
+                    brake[w] = page.evaluate(BRAKE)
+                elif w == "leaves" and not page.evaluate(LEAVES):
+                    fails.append("the leaf patch's grip or its place on the remade route")
+                elif w == "snow":
+                    cold = page.evaluate(WINTER)
+                    print(f"winter: {cold}", flush=True)
+                    was, now = cold["was"], cold["now"]
+                    if not cold["ice"] or not (-7 < was["tout"] < -4 and now["tout"] > was["tout"]
+                                               and now["tcab"] > was["tcab"] + 1 and now["tin"] > was["tin"]):
+                        fails.append(f"ice or winter heating: {cold}")
+            print(f"braking: {brake}", flush=True)
+            if (not all(m["weather"] == w and m["stopped"] for w, m in brake.items())
+                    or brake["rain"]["distance"] <= brake["dry"]["distance"] + 1):
+                fails.append(f"rain should lengthen the stop: {brake}")
             print("the menu", flush=True)
             # the menu: what is hidden, what is shown
             rows = page.evaluate("() => Object.fromEntries(['optObst', 'optTemp', 'optWeather', 'optCars', 'optAuto'].map((id) => [id, !document.getElementById(id).closest('label').hidden]))")
-            if rows != {"optObst": False, "optTemp": False, "optWeather": True, "optCars": True, "optAuto": True}:
+            if rows != {"optObst": False, "optTemp": True, "optWeather": True, "optCars": True, "optAuto": True}:
                 fails.append(f"the menu's rows shown: {rows}")
             # Set: two cars from the menu, then auto
+            page.evaluate("() => { window.runSeed = 1; }")
             for want, val in ((2, "2"), (1, "auto")):
                 page.evaluate("(v) => { document.getElementById('optCars').value = v; }", val)
-                began(page, f"?line=city&from={FROM}&time=12:00&trams=0")
+                fixed = "" if want == 2 else "&temp=summer"
+                began(page, f"?line=city&from={FROM}&time=12:00&trams=0{fixed}")
+                temp = page.evaluate("() => window.ride.game.climate.tout")
+                if abs(temp - (9.41 if want == 2 else 30.41)) > 0.1:
+                    fails.append(f"seeded noon ride {fixed or 'autumn'}: {temp} °C")
                 page.wait_for_function(READY, timeout=300000)
                 cars = page.evaluate("() => window.ride.tram.cars")
                 if cars != want:
@@ -121,20 +192,29 @@ def main():
             if not trip:
                 fails.append("no trip of line 17 near 12:00 to begin a run with")
             else:
-                page.evaluate("() => { document.getElementById('optAuto').checked = true; }")
+                page.evaluate("""() => {
+                  document.getElementById('optAuto').checked = true;
+                  document.getElementById('optWeather').value = 'rain';
+                }""")
                 began(page, f"?line=city&trip={trip['trip']}&day={trip['date']}")
                 page.wait_for_function(READY, timeout=300000)
                 pilot = page.evaluate("() => !!window.ride.pilot && window.ride.game.autopilot")
                 print(f"run {trip['trip']} begun with Autopilot from the start: driven by the autopilot {pilot}", flush=True)
                 if not pilot:
                     fails.append("a run begun with Autopilot from the start is not driven by the autopilot")
+                if not page.evaluate("() => window.ride.game.muBase === 0.17 && window.ride.game.climate.tout === 19"):
+                    fails.append("a run with the menu's rain and the forecast")
+                pen = page.evaluate(PENALTY)
+                print(f"climate penalties: {pen}", flush=True)
+                if pen["empty"] or pen["normal"] or not (pen["cold"] > 0 and pen["hot"] > 0):
+                    fails.append(f"passenger climate penalties: {pen}")
             browser.close()
     finally:
         server.shutdown()
     if fails:
         sys.exit("; ".join(fails))
     print("city weather: each weather drawn as the line game's (sky, fog, far plane, rain, snow, materials, the tiles' "
-          "objects); Obstacles and Temperature hidden; Set and Autopilot from the start read: pass")
+          "objects); grip, heating, climate penalties and menu options: pass")
 
 
 if __name__ == "__main__":
