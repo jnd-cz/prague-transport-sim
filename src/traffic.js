@@ -1169,7 +1169,7 @@ export class Traffic {
     const g = this.game, ours = g.tram, clock = g.clock;
     ours.waitFor = null; ours.why = null;
     if ((ours.v ?? 0) < STAND_V) {
-      let best = null;
+      let best = g.tramWait?.() ?? null;
       for (const o of [...(g.carsOnTrack || []), ...(g.carsCrossing || [])]) { const d = o.s - ours.s; if (d > -1 && d < 30 && (!best || d < best.d)) best = { d, a: o.car }; }
       for (const t of this.ahead) { const d = t.s - t.length - ours.s; if (d > -1 && d < 30 && (!best || d < best.d)) best = { d, a: t }; }
       // (and at a single track's red, for the oncoming tram on it or let onto it: a car facing our tram on the single
