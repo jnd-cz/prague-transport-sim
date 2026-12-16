@@ -176,21 +176,9 @@ export class CityTrams {
       for (const a of all) a.way = this._wayPts(a.R, a.s, a.n ? (a.n.wayPts ||= []) : (this._meWay ||= []));
       // (which points of theirs lie within FOUL of each other's, through a grid of FOUL m cells: each pair's every point
       // against every other's took 35 ms a second, 130 in a skipped wait, #1284)
-      const H = this._hits(all);
       this.meYield = null;
       this._orderSeen = new Set();
-      for (let i = 0; i < all.length; i++) {
-        const a = all[i];
-        let at = null, to = null;
-        for (let j = 0; j < all.length; j++) {
-          const b = all[j];
-          // (no point of a's way near b: nothing to settle, as a pair on one track has not)
-          if (j === i || H.first[i * H.N + j] < 0 || this._sameTrack(a, b)) continue;
-          const d = this._giveWay(a, b, H, i, j);
-          if (d !== null && (at === null || a.s + d < at)) { at = a.s + d; to = b.id; }
-        }
-        if (a.me) this.meYield = at === null ? null : { at, to }; else Object.assign(a.n, { yieldAt: at, yieldTo: to });
-      }
+      this._crossings(all, this._hits(all));
       // (a pair's order kept while their ways meet, forgotten once they part)
       for (const k of this._order.keys()) if (!this._orderSeen.has(k)) this._order.delete(k);
       this._orderSeen = null;
@@ -471,6 +459,42 @@ export class CityTrams {
       }
     }
     return G;
+  }
+
+  // The nearest crossing each tram must wait at. Keep the other tram's index for the
+  // three-way check below. On a second look only the one now giving way is skipped.
+  _waitFor(all, H, i, skip = -1) {
+    const a = all[i];
+    a.at = null; a.to = -1;
+    for (let j = 0; j < H.N; j++) {
+      if (j === i || j === skip || H.first[i * H.N + j] < 0 || this._sameTrack(a, all[j])) continue;
+      const d = this._giveWay(a, all[j], H, i, j);
+      if (d !== null && (a.at === null || a.s + d < a.at)) { a.at = a.s + d; a.to = j; }
+    }
+  }
+
+  _crossings(all, H) {
+    const { N, first, into } = H;
+    for (let i = 0; i < N; i++) this._waitFor(all, H, i);
+    // Újezd, city22 seed 2: B already across A's track and C across B's, but C
+    // waits for A. Standing behind B, A would span C's way too. While A can still
+    // stop clear of C, let C go first. Never overrule a body already in the way.
+    for (let i = 0; i < N; i++) {
+      const a = all[i], j = a.to;
+      if (j < 0 || !into[j * N + i]) continue;
+      const k = all[j].to;
+      if (k < 0 || all[k].to !== i || !into[k * N + j] || into[i * N + k]) continue;
+      const d = (first[i * N + k] + 1) * WAY_STEP;
+      if (!d || d >= a.at - a.s || a.at - a.s - d > a.length + GAP) continue;
+      if (d < GAP + a.v + a.v * a.v / (2 * ME_BRAKE)) continue;
+      a.at = a.s + d; a.to = k;
+      this._waitFor(all, H, k, i);
+    }
+    for (const a of all) {
+      const to = a.to < 0 ? null : all[a.to].id;
+      if (a.me) this.meYield = a.at === null ? null : { at: a.at, to };
+      else Object.assign(a.n, { yieldAt: a.at, yieldTo: to });
+    }
   }
 
   // m along a's way to where it waits for b (the first point of its way within FOUL m of b's body or way), or null:
