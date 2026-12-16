@@ -189,7 +189,13 @@ class OnThePage(unittest.TestCase):
                           last.served = true;
                           const unloading = await done();
                           last.done = true;
-                          return { o, r, rel: A.ride.s - L.s0, paused: A.paused, terminal: [rolling, unloading, await done()] };
+                          const terminal = [rolling, unloading, await done()];
+                          // A crossing car on city23 showed 0 km/h because the ride had already stopped us.
+                          last.done = false;
+                          A.game.collision = () => { A.game.collisions = 1; A.tram.v = 0; };
+                          A.step = () => { A.tram.v = 5; A.game.collision('crossing car'); };
+                          const crash = (await B.run({ checks: ['u3'], limit: 1 })).u3.collisions[0];
+                          return { o, r, rel: A.ride.s - L.s0, paused: A.paused, terminal, crash };
                         }""")
                         self.assertEqual(errors, [])
                         runs.append(r)
@@ -198,6 +204,8 @@ class OnThePage(unittest.TestCase):
                     self.assertEqual(a["o"]["line"], "17")
                     self.assertTrue(a["paused"])
                     self.assertEqual(a["terminal"], [False, False, True])
+                    self.assertEqual(a["crash"]["kmh"], 18)
+                    self.assertEqual(a["crash"]["what"], "crossing car")
                     self.assertIn({"car": 42, "cycle": "test recovery"}, a["r"]["traffic"]["stats"]["recoveredCycles"])
                     u3 = a["r"]["u3"]
                     self.assertGreater(u3["s"], 50, u3)  # (two minutes from the first stop: it left it)

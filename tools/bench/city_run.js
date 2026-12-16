@@ -55,10 +55,12 @@ function watchers(A, checks, R, load) {
   }
   if (checks.includes('u3') || checks.some((c) => WEATHERS[c])) {
     let hits = G.collisions || 0;
-    out.u3 = { before: () => null, after: () => {
+    // A collision sets v to zero in this step. For a car we have its exact instant, for
+    // a timetable tram the speed entering the step (the ride handles that one itself).
+    out.u3 = { before: () => A.tram.v, after: (v) => {
       if ((G.collisions || 0) > hits) {
         hits = G.collisions;
-        R.hits.push({ s: Math.round(relOf(A)), kmh: Math.round(A.tram.v * 3.6), with: R.car ? 'car' : T?.aheadOf ? `${T.aheadOf.line}/${T.aheadOf.run}` : null, ...(R.car ? { what: R.car } : {}) });
+        R.hits.push({ s: Math.round(relOf(A)), kmh: Math.round((R.car?.v ?? v) * 3.6), with: R.car ? 'car' : T?.aheadOf ? `${T.aheadOf.line}/${T.aheadOf.run}` : null, ...(R.car ? { what: R.car.what } : {}) });
         R.car = null;
       }
     }, result: () => null };
@@ -213,7 +215,7 @@ export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], lo
   const W = watchers(A, weather ? [...checks, 'stops'] : checks, R, load), ws = Object.values(W);
   // (a car driven into: the ride's collision with what the traffic names, src/rideGame.js collision, for u3's `with`)
   const collision = G.collision;
-  if (collision) G.collision = (what) => { R.car = what; return collision.call(G, what); };
+  if (collision) G.collision = (what) => { R.car = { what, v: A.tram.v }; return collision.call(G, what); };
   let mem = [], stuck;
   try {
     stuck = await drive(A, { h, chunk, limit,
