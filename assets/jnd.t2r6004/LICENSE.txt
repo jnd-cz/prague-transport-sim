@@ -1,12 +1,7 @@
 SPDX-License-Identifier: AGPL-3.0-or-later
 
-T2R 6004 recordings and synthesized bell and door-alert samples, Jenda / jnd-cz.
-This package is offered under the GNU Affero General Public License, version 3
-or any later version, as published by the Free Software Foundation.
-
-The identical WAV files were previously offered under CC0 1.0 in package 0.1.0.
-That offer remains available for those WAVs: https://creativecommons.org/publicdomain/zero/1.0/
-See provenance.json for credits and the original sample hashes.
+T2R 6004 Saloon. Recordings by Jan Tichavský (repository maintainer).
+The earlier CC0 offer applies only to the unchanged start-01 and start-02 WAV masters here.
 
                     GNU AFFERO GENERAL PUBLIC LICENSE
                        Version 3, 19 November 2007

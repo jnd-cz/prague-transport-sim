@@ -199,6 +199,9 @@ def sound_problems(p, vehicles, files_on_disk=None, own=False):
         need(all(isinstance(names.get(k), str) and names[k].strip() for k in ("cs", "en")), "names in cs and en")
         req = list((p.get("requires") or {}).keys())
         need(len(req) == 1 and req[0] in vehicles, f"requires {req}: wants one vehicle of assets/vehicles.json")
+        others = p.get("alsoFor", [])
+        need(isinstance(others, list) and all(isinstance(v, str) and v in vehicles for v in others)
+             and len(set(req + others)) == len(req + others), f"alsoFor {others}: wants distinct additional vehicle ids")
         lic = p.get("licence") or {}
         need(lic.get("spdx") in LICENCES, f"licence {lic.get('spdx')!r} is none of the redistributable ones")
         need(bool(lic.get("authors")) and bool(lic.get("sources")), "licence without authors or sources")
@@ -435,6 +438,8 @@ def main():
     sbase = {"schema": 1, "kind": "sounds", "id": "x", "requires": {"t3h": ">=1"}, "names": {"cs": "x", "en": "x"},
              "licence": {"spdx": "CC0-1.0", "authors": ["a"], "sources": ["b"]}, "files": [{"path": "a.wav"}, {"path": "b.ogg"}, {"path": "c.mp3"}, {"path": "d.ogg", "fallback": "c.mp3"}, {"path": "e.ogg", "fallback": "b.ogg"}, {"path": "f.ogg", "fallback": "a.wav"}]}
     ssamples = [
+        ({**sbase, "alsoFor": ["t9"]}, "alsoFor"),
+        ({**sbase, "alsoFor": ["t3h"]}, "alsoFor"),
         ({**sbase, "events": {"lineContactor.close": ["a.wav"], "lineContactor.open": "a.wav"}, "lineContactorRelease": {"minGain": 0.3}}, None),
         *[({**sbase, "lineContactorRelease": curve}, "lineContactorRelease:") for curve in
           ({"minGain": 0}, {"maxGain": 2}, {"minGain": 0.8, "maxGain": 0.2}, {"refCurrent": 0}, {"refCurrent": float("inf")}, False)],

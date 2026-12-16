@@ -779,25 +779,46 @@ export class TramAudio {
   async usePack(pack, url = pack?.url ?? ((p) => p)) {
     if (!this.ctx) this.start();
     // Installing an update replaces the manifest under the same id, even between rides on one page.
-    if ((this.pack?.id ?? null) === (pack?.id ?? null) && this.pack?.version === pack?.version) return;
+    if (pack && this.pack?.id === pack.id && this.pack?.version === pack.version) return;
+    // A later selection (including Built-in) supersedes a pending download.
+    const request = this.packRequest = {};
     for (const l of Object.values(this.pack?.loops || {})) { l.src.stop(); l.out.disconnect(); }
     this.pack = null;
     this.fellBack = [];
     for (const name of Object.keys(LOOPS)) this._synth(name, true);
     if (!pack) return;
-    const ctx = this.ctx, cache = new Map();
+    // Bound the number of simultaneous downloads and decodes on a cold start. Decode each
+    // file once, including shared variants. Keep all synth voices live until the pack is ready.
+    const ctx = this.ctx, buffers = new Map();
+    const shots = Object.entries(pack.events || {}), beds = Object.entries(pack.loops || {});
+    const files = new Set([...shots.flatMap(([, f]) => f), ...beds.map(([, l]) => l.file)]);
+    const paths = files.values();
     const get = (p) => fetch(url(p)).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b));
-    const decode = (p) => {
-      const fb = pack.fallback?.(p);
-      if (!cache.has(p)) cache.set(p, get(p).catch((e) => { if (!fb) throw e; this.fellBack.push(p); return get(fb); }));
-      return cache.get(p);
+    const load = async () => {
+      for (const p of paths) {
+        if (request !== this.packRequest) return;
+        try { buffers.set(p, await get(p)); }
+        catch (e) {
+          if (request !== this.packRequest) return;
+          const fb = pack.fallback?.(p);
+          if (!fb) throw e;
+          this.fellBack.push(p);
+          buffers.set(p, await get(fb));
+        }
+      }
     };
-    const events = new Map();
-    for (const [e, f] of Object.entries(pack.events || {})) events.set(e, await Promise.all([f].flat().map(decode)));
+    try { await Promise.all(Array.from({ length: Math.min(6, files.size) }, load)); }
+    catch (e) {
+      if (request !== this.packRequest) return;
+      this.packRequest = null;
+      throw e;
+    }
+    if (request !== this.packRequest) return;
+    const events = new Map(shots.map(([e, f]) => [e, [f].flat().map((p) => buffers.get(p))]));
     const loops = {};
-    for (const [name, l] of Object.entries(pack.loops || {})) {
+    for (const [name, l] of beds) {
       const src = ctx.createBufferSource(), out = ctx.createGain();
-      src.buffer = await decode(l.file);
+      src.buffer = buffers.get(l.file);
       src.loop = true;
       out.gain.value = 0;
       src.connect(out).connect(this.master);

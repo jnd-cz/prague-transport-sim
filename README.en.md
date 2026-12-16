@@ -339,10 +339,11 @@ In detail:
   like the others'. No number runs twice on the street, and no other set is dealt yours.
 - Livery: only for a model with liveries besides its own (none yet): its own, one of them, or "Any", dealt like the
   others'; the game remembers it for each model. Some of the other sets wear the liveries too.
-- Sounds: only for a model with sound packs: the built-in sounds or a pack. The game ships one for the hybrid, its
-  default, T2R 6004 – partial sounds: the bell, the door alert and the TR37 accelerator's contactors recorded in car
-  T2R 6004; the other sounds stay built-in. The game remembers the choice for each model and plays it from the
-  next shift's start. Installing one sound pack for the selected model selects it for the next ride.
+- All three T3 models default to **T2R 6004 · Saloon 1.4** under **Sounds**. Jan Tichavský recorded the doors
+  and contactors in car 6004 and the bell in car 6003. The drive sound is based on measurements in car 7290.
+  Choose **Built-in** for synthesis throughout. The game remembers the choice for each model and applies it
+  on the next ride. It uses the built-in sounds if the pack fails to load.
+  Installing one sound pack for the selected model selects it for the next ride.
 - Stop announcements: choose Aoede, Algieba, Sulafat or an available browser Czech voice and set its volume.
   Announcements play when the shift starts and then 100 m or 50 m before the stop sign, or on arrival.
   The game downloads the selected recorded voice as one file and prepares the upcoming clips locally. The driver

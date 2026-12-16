@@ -90,10 +90,9 @@ had before the packs). A pack is a vehicle manifest's `sounds` (its files among 
 `assets/<id>/` with a `sounds.json` (`kind` `sounds`, `requires` its vehicle, `names`, `licence`, `files`), listed under
 `sounds` in `assets/vehicles.json`, or a package. The menu's *Sounds* (#636) offers the packs for the chosen vehicle,
 shipped and installed, beside its own sounds (the built-in ones where it has none). The default is a shipped pack
-listed under `defaultSounds` in `assets/vehicles.json` where the vehicle has one (the hybrid's T2R 6004, the user,
-2026-12-11, #1202), else its own sounds; the pick is remembered per vehicle and plays from the next shift's start (on
-the city's page from the next ride's). The game ships one, for the hybrid (below);
-`tools/test_sounds.py` serves a sample pack of its own.
+listed under `defaultSounds` in `assets/vehicles.json` where the vehicle has one. The menu remembers the player's
+choice per vehicle, including an explicit choice of built-in synthesis. It takes effect on the next ride.
+Installing a ZIP with one compatible pack selects it for the current model.
 
 **The format.** A pack is a folder: its manifest (`sounds.json` in the repository, `package.json` as a package), the
 files it plays, their masters, and its notes. The manifest holds the fields every package has (*Packages*, below:
@@ -101,6 +100,7 @@ files it plays, their masters, and its notes. The manifest holds the fields ever
 
 | field | what |
 |---|---|
+| `alsoFor` | Optional list of additional model IDs for a shipped pack. Any listed model or the model in `requires` can use it independently. Installed packages still target only the vehicle in `requires`. |
 | `events` | event → a file, or a list of files (one picked at random each time); WAV, MP3, or Ogg Opus with an MP3 fallback (below) |
 | `loops` | loop → `{ "file", "refSpeed" (m/s, motor and rolling) or "refRpm" (mg), "gain" }`: the recording plays pitched by its parameter over the reference, as loud as the built-in loop's share of its loudest, times `gain` (default 1) |
 | `gain` | the pack's events' loudness (default 1); an event over a joint or a frog plays louder with speed |
@@ -157,14 +157,13 @@ pre-skip and end granule, and the MP3's LAME info frame (the encoder's delay and
 `loops`, or as the `.ogg` files' `master` on a later run):
 - Opus by Chromium's WebCodecs encoder (headless), at a variable bitrate of 64 kbit/s mono and 96 stereo (`--kbps`
   sets the mono one), 20 ms frames, complexity 10;
-- MP3 by LAME 3.100 at -V2, its variable-bitrate setting for transparent quality (the shipped pack's: 97 to
-  119 kbit/s mono, 200 to 207 stereo), through the `lameenc` module (`python -m pip install --user lameenc`). A
+- MP3 by LAME 3.100 at -V2, its variable-bitrate setting for transparent quality through the `lameenc` module (`python -m pip install --user lameenc`). A
   master that is an MP3 is its `.ogg`'s fallback itself.
 
 It decodes each file back in the browser and compares it with its master (the length, a shift over 1 ms, the loudness
 envelope, the peak), writes nothing while one fails, then names the `.ogg` files in `events` and `loops` and refreshes
-every file's size and hash; `--check` checks a folder without writing. The shipped pack's five sounds are 823 kB as
-WAV, 60 kB as Ogg Opus and 102 kB as MP3.
+every file's size and hash; `--check` checks a folder without writing. Saloon 1.4 has 31 WAV masters (4.70 MB),
+828 kB of Opus at `--kbps 128` and 502 kB of MP3.
 
 **Shipping it.** In the repository: a folder `assets/<id>/` with `sounds.json`, listed under `sounds` in
 `assets/vehicles.json`, its masters kept beside the files it plays (the game fetches only those), with a `README.txt`,
@@ -172,11 +171,11 @@ a `LICENSE.txt` and a `provenance.json` (where each recording came from, its has
 with the manifest named `package.json`, in a .zip (*Packages*, below). A package installs every file it lists, so it
 may leave its masters out (their entries too; the `master` keys may stay).
 
-The shipped AGPL-3.0-or-later pack `assets/jnd.t2r6004/` (#590, #636), *T2R 6004 – partial sounds* in the menu's
-*Sounds* while the hybrid is the model, supplies both trimmed startup variants, the first release, the medium bell
-and full door alert, in Ogg Opus with MP3 fallbacks. The other bell lengths and door-alert loop are retained as
-alternatives (WAV masters only); the loop awaits a warning start/stop lifecycle. See its `README.txt` for source
-provenance. Other events and loops retain built-in synthesis.
+[T2R 6004 · Saloon 1.4](../assets/jnd.t2r6004/README.txt) is the default for all three T3 models
+(maintainer, 2026-12-16). Its ID `jnd.t2r6004` carries over from the partial pack (#590, #636).
+The pedals and turn indicators use the original synthesized clicks. The game fetches up to six clips at
+once and reuses shared files. It starts the four loops only after all clips have decoded. If neither
+encoding works for a clip, the ride keeps the built-in synthesis.
 
 A pack naming an event or a loop the game does not have, a file it does not list, or a loop without its reference is
 left out with the name (`sound pack x left out: event gong: the game raises no such event`). The frogs: a facing
