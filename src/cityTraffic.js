@@ -241,7 +241,6 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
     s += L + 10;
   }
   const tracks = trackView(graph, () => all);
-  ground.trackDist = (x, y) => tracks.nearest(x, y)?.d ?? Infinity;
   // our route: the ride's graph route, by the edges (its drawn point, heading and length the graph's)
   const route = trackView(graph, () => ride.route);
   route.distance = (x, y) => route.nearest(x, y)?.d ?? Infinity;
@@ -251,6 +250,7 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
   const G = {
     get tram() { return game.tram; },
     get clock() { return game.clock; },
+    walkerTrackDist: (x, y) => tracks.nearest(x, y)?.d ?? Infinity,
     data: { line: 'city', stops: [] },
     line: '',
     opts: { traffic: level, dealer, speedFacts: { general: 50 / 3.6 } },
