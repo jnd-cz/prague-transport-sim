@@ -27,7 +27,7 @@ class BuildId(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root, True)
         os.makedirs(os.path.join(self.root, "data"))
         self.put("line9.json", {"line": "9", "signals": [1, 2], "provenance": {"lists": {}}})
-        for name in ("geo.json", "dtm.json", "features.json", "network.json", "ground.json"):  # (no signals.json: line 9 has none)
+        for name in ("dtm.json", "network.json", "ground.json"):  # (no signals.json: line 9 has none)
             self.put(f"line9.{name}", {"what": name, "příliš": "žluťoučký", "provenance": {"lists": {"x": {"tool": "t", "levels": [], "count": []}}}})
 
     def put(self, name, d):
@@ -46,7 +46,7 @@ class BuildId(unittest.TestCase):
 
     def test_stamp_puts_it_into_every_file_there_and_leaves_the_rest(self):
         want, done = build_id.stamp("9", self.root)
-        self.assertEqual(done, ["line9.geo.json", "line9.dtm.json", "line9.features.json", "line9.network.json", "line9.ground.json"])
+        self.assertEqual(done, ["line9.dtm.json", "line9.network.json", "line9.ground.json"])
         for f in done:
             d = self.get(f)
             self.assertEqual(d["provenance"], {"lists": {"x": {"tool": "t", "levels": [], "count": []}}, "build": want})
@@ -73,7 +73,7 @@ class BuildId(unittest.TestCase):
         want, off = build_id.check("9", self.root)
         self.assertNotEqual(want, old)
         self.assertEqual(set(off.values()), {old})
-        self.assertEqual(len(off), 5)
+        self.assertEqual(len(off), 3)
 
     def test_the_files_are_those_the_page_loads(self):
         """FILES and the page's `built` (the files it loaded, src/buildId.js checkBuild) name the same ones: the line's

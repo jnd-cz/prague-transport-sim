@@ -197,8 +197,12 @@ class Railings(unittest.TestCase):
 
 class Build(unittest.TestCase):
     def test_the_layer_is_built_after_the_survey_and_its_sources_are_the_chains(self):
+        # (the city's step, after its survey; a line has none of its own since #1145: the page reads the city's tiles)
+        city = [st[0] for st in rebuild.CITY]
+        self.assertIn(["features.py", "--city"], city)
+        self.assertLess(city.index(["dtm.py", "--city"]), city.index(["features.py", "--city"]))
         for line in ("9", "17", "22", "23", "37"):
-            self.assertEqual(rebuild.after(line)[-1], ["features.py", "--line", line])
+            self.assertNotIn("features.py", [st[0] for st in rebuild.after(line)])
             self.assertNotIn("dtm_points.py", [w[0] for w in rebuild.writers(line)])  # (it fetches; the layer is features.py's)
         self.assertEqual(sources.LAYERS["furniture"][:5], ("truth", "dtm-ti-wms", "dtmpoints", "zps", "osm"))
         self.assertEqual(sources.OVERRIDES["features"][0], ("features", "facts"))

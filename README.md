@@ -238,9 +238,10 @@ tmavé sklo je hra.
   křižovatky pokračují dál. Na křižovatkách dávají přednost, drží odstup, řadí se za tramvají na společné koleji
   a staví chodcům; tramvaje staví za auty na své koleji.
 - Chodci chodí po chodnících a mimo koleje. Vše se plynule objevuje a mizí.
-- Provoz (Hra v nabídce): slabý, střední nebo silný; kolik aut a chodců je kolem tramvaje podle délky pruhů a chodníků
-  v okruhu 420 m: slabý 2 auta na km pruhu (nejvýš 30) a 10 chodců na km chodníku (nejvýš 250), střední 5 (100) a
-  20 (500), silný 10 (200) a 30 (800).
+- Provoz (Hra v nabídce): slabý, střední nebo silný (zkušební); kolik aut a chodců je kolem tramvaje podle délky pruhů
+  a chodníků v okruhu 420 m: slabý 2 auta na km pruhu (nejvýš 30) a 4 chodci na km chodníku (nejvýš 90), jako ve hře
+  na lince, střední 5 (100) a 20 (500), silný 10 (200) a 30 (800). Silný je zkušební: ukáže, jak se provoz chová
+  v hustém městě, i se zácpami, které se ještě ladí.
 - Překážky: zaparkovaná auta zasahující do průjezdného průřezu (zazvoňte) a přecházející chodci.
 
 ### Město

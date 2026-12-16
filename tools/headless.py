@@ -439,13 +439,15 @@ def near(a, b):
     return a[2] is not None and b[2] is not None and abs(a[2] - b[2]) <= NEAR
 
 
-def place_rows(stored_places, found, limit=6):
+def place_rows(stored_places, found, limit=6, replays=None):
     """Markdown rows: per line, check and count, the places new on the branch (none of main's stored
     runs of any seed had one within NEAR) and the places gone (main had them, no branch run has),
-    most repeated first: 'x,y (s S) ×runs'."""
-    groups = {}
-    for (line, check, seed), p in found.items():
+    most repeated first: 'x,y (s S) ×runs'. replays, a list: the new places listed, each with the first seed that had
+    it, as (line, check, seed, s, what) for replay_rows."""
+    groups, seeds = {}, {}
+    for (line, check, seed), p in sorted(found.items(), key=lambda kv: kv[0][2]):
         groups.setdefault((line, check), []).append(p)
+        seeds.setdefault((line, check), []).append(seed)
     rows = []
     for (line, check), runs in sorted(groups.items(), key=lambda kv: (line_order(kv[0][0]), kv[0][1])):
         prefix = f"line{line}-{check}" + ("" if check in SEEDLESS else "-seed")
@@ -456,10 +458,10 @@ def place_rows(stored_places, found, limit=6):
             mine = [p.get(k, []) for p in runs]
             main = [p.get(k, []) for p in stored]
 
-            def lonely(lists, others):
-                out = []  # [place, how many runs]
+            def lonely(lists, others, tags=None):
+                out = []  # [place, how many runs, the first list's tag]
                 flat = [q for o in others for q in o]
-                for lst in lists:
+                for i, lst in enumerate(lists):
                     for q in lst:
                         if any(near(q, o) for o in flat):
                             continue
@@ -467,7 +469,7 @@ def place_rows(stored_places, found, limit=6):
                         if hit:
                             hit[1] += 1
                         else:
-                            out.append([q, 1])
+                            out.append([q, 1, tags[i] if tags else None])
                 return sorted(out, key=lambda x: -x[1])
 
             def fmt_places(ps):
@@ -475,16 +477,59 @@ def place_rows(stored_places, found, limit=6):
                 # listed; seedless checks list every place)
                 many = ps if check in SEEDLESS else [x for x in ps if x[1] > 1]
                 parts = [((f"{q[0]},{q[1]}" if q[0] is not None else "") + (f" (s {q[2]})" if q[2] is not None else "")
-                          + (f" ×{n}" if n > 1 else "")).strip() for q, n in many[:limit]]
+                          + (f" ×{n}" if n > 1 else "")).strip() for q, n, _ in many[:limit]]
                 if len(many) > limit:
                     parts.append(f"+{len(many) - limit}")
                 if len(ps) > len(many):
                     parts.append(f"{len(ps) - len(many)} once")
                 return f"{len(ps)}: " + "; ".join(parts) if parts else "0"
-            new, gone = lonely(mine, main), lonely(main, mine)
+            new, gone = lonely(mine, main, seeds[(line, check)]), lonely(main, mine)
             if new or gone:
                 rows.append(f"| {line} | {check} | {k} | {fmt_places(new)} | {fmt_places(gone)} |")
+            if replays is not None and check not in SEEDLESS:
+                for q, n, seed in new[:REPLAY_PLACES]:
+                    if q[2] is not None and (n > 1 or len(new) == 1):
+                        replays.append((line, check, seed, q[2], f"{k} at " + (f"{q[0]},{q[1]} " if q[0] is not None else "")
+                                        + f"(s {q[2]})" + (f" ×{n}" if n > 1 else "")))
     return rows
+
+
+REPLAY_PLACES = 3  # the new places a row's replays list, most repeated first
+REPLAY_BEFORE = 50  # m before a stuck run's place or a problem's the replay stops: the scene as it comes about
+# the check whose run a replay reruns (src/main.js replayTo): u3, redruns, stops and traffic are one drive
+REPLAY_CHECK = {"u3": "drive", "redruns": "drive", "stops": "drive", "traffic": "drive", "drive": "drive",
+                "autumn": "autumn", "rain": "rain", "winter": "winter", "load10": "load10", "load90": "load90"}
+
+
+def replay_address(line, check, seed, s, params=""):
+    """The line page's address that reruns a check's run of a seed to REPLAY_BEFORE m before s and hands it over paused
+    (src/main.js replayTo, #1338), with the run's page options (--params: its traffic level among them); None for a
+    check that has no such run (the seedless ones, the city's routes)."""
+    rc = REPLAY_CHECK.get(check)
+    if rc is None or is_city(line):
+        return None
+    extra = "&" + params.lstrip("&?") if params else ""
+    return f"index.html?line={line}&replay={rc}&seed={seed}&at={max(0, round(s) - REPLAY_BEFORE)}{extra}"
+
+
+def replay_rows(base, results, places, params=""):
+    """Markdown list: a replay address for each run newly stuck (main's run of the seed was not, or elsewhere) and for
+    the most repeated new places (place_rows' replays), to open in the page served from this checkout."""
+    out, seen = [], set()
+    for (line, check, seed), c in sorted(results.items(), key=lambda kv: (line_order(kv[0][0]), kv[0][1], kv[0][2])):
+        st = c.get("stuck") if isinstance(c, dict) else None
+        if st is None or ((base.get(key_of(line, check, seed)) or {}).get("counts") or {}).get("stuck") == st:
+            continue
+        url = replay_address(line, check, seed, st, params)
+        if url and url not in seen:
+            seen.add(url)
+            out.append(f"- line {line} {check} seed {seed}, stuck at s {st}: `{url}`")
+    for line, check, seed, s, what in places:
+        url = replay_address(line, check, seed, s, params)
+        if url and url not in seen:
+            seen.add(url)
+            out.append(f"- line {line} {check} seed {seed}, {what}: `{url}`")
+    return out
 
 
 git, trees = baseline_store.git, baseline_store.trees
@@ -1235,10 +1280,16 @@ def main():
                   "run --baseline on main first, or read the differences as main's changes plus yours")
         rows = ["| line | check | seeds | outside main's seed spread: mean [min–max] → now | moved inside it | per seed |",
                 "|---|---|---|---|---|---|", *compare_rows(base, results)]
-        prow = place_rows(stored_places, found)
+        replays = []
+        prow = place_rows(stored_places, found, replays=replays)
         if prow:
             rows += ["", f"Places new on the branch and gone from it (none of main's stored runs, or none of the branch's, within {NEAR} m):",
                      "", "| line | check | count | new | gone |", "|---|---|---|---|---|", *prow]
+        rrow = replay_rows(base, results, replays, a.params)
+        if rrow:
+            rows += ["", f"Replays: each address reruns the run to {REPLAY_BEFORE} m before the place and hands it over paused "
+                     "(the page served from this checkout, `python tools/serve.py 8742`, then http://localhost:8742/ and the address):",
+                     "", *rrow]
         print("\n" + "\n".join(rows))
         with open(os.path.join(a.out, "compare.md"), "w", encoding="utf-8") as f:
             f.write("\n".join(rows) + "\n")
