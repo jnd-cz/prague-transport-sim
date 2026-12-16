@@ -210,6 +210,51 @@ class Over_a_track(unittest.TestCase):
         self.assertEqual(td.Decks([b, c], rail).tin, [None, None])
 
 
+class Bridge(unittest.TestCase):
+    # (#720: track 0 north along x 20, its rails' top at 200 m, a bridge over its whole 60 m; right of it a walkway from
+    # x 24 to 27 at the deck's level whose outer corners the survey had 1.05 m higher (its `r0`), left of it one from x
+    # 13 to 16 the survey had level)
+    def decks(self, *more):
+        tr = track()
+        tr.E[0]["m"] = [0.0, 60.0]
+        right = area("paved", 24, 27, -20, 20)
+        right["r0"] = [[x, y, z + (1.05 if x > 25 else 0.0)] for x, y, z in right["r"]]   # (the survey's, before the fit)
+        left = area("paved", 13, 16, -20, 20)
+        d = td.Decks([right, left, *more], tr)
+        n = td.on_bridges(d, tr, [[[0.0, 60.0]]])
+        return d, tr, n
+
+    def test_a_track_alone_bridges_walkways_keep_their_heights(self):
+        d, _, n = self.decks()
+        self.assertEqual((n["flat spans"], n["corners on bridges"], n["on a flat span"]), (1, 8, 8))
+        self.assertTrue(np.allclose(d.rings[0][0][:, 2], 210.0))
+
+    def test_its_parapets_where_the_survey_had_a_top_and_on_the_side_without_one(self):
+        d, tr, _ = self.decks()
+        walls, n = td.parapets(d, tr)
+        self.assertEqual((n["parapets from the survey"], n["parapets on the other side"]), (1, 1))
+        got = sorted((round(p[0], 1), round(q[0], 1), round(h, 3), round(ix, 1)) for p, q, h, ix, _ in walls)
+        self.assertEqual(got, [(13.0, 13.0, 1.05, 1.0), (27.0, 27.0, 1.05, -1.0)])   # (at the outer edges, facing the track)
+        out, _ = td.build(d, tr, Ground(), 500.0, 250.0, 250.0, log=lambda *a: None, walls=walls)
+        wall = [v for t in out.values() for v in t.get("wall", [])]
+        self.assertEqual(len(wall), 2 * 6 * 3)
+        self.assertAlmostEqual(max(v[2] for v in wall), 210.0 + td.LIFT + 1.05, places=6)
+
+    def test_where_the_survey_has_no_top_the_outer_edges_take_the_standard_height(self):
+        tr = track()
+        tr.E[0]["m"] = [0.0, 60.0]
+        d = td.Decks([area("paved", 24, 27, -20, 20), area("paved", 13, 16, -20, 20)], tr)
+        td.on_bridges(d, tr, [[[0.0, 60.0]]])
+        walls, n = td.parapets(d, tr)
+        self.assertEqual(n["parapets of the standard height"], 2)
+        self.assertEqual(sorted((round(p[0], 1), h) for p, _, h, _, _ in walls), [(13.0, td.PARAPET_STD), (27.0, td.PARAPET_STD)])
+
+    def test_with_a_carriageway_no_parapet_stands(self):
+        d, tr, n = self.decks(area("road", 4, 12, -20, 20))
+        self.assertEqual((n["spans with a carriageway"], n["on a flat span"]), (1, 0))
+        self.assertEqual(td.parapets(d, tr)[0], [])
+
+
 class Levels_and_file(unittest.TestCase):
     def test_levels_answers_the_decks_under_a_point(self):
         d = td.Decks([area("deck", -2, 42, -8, 8), area("road", 0, 40, -4, 4, lambda x, y: 210.5), area("roof", 0, 40, -4, 4, lambda x, y: 230.0)])
