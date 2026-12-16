@@ -104,6 +104,20 @@ RUN = """async () => {
     return entry._obstacleAhead(approach, seq, [tail])?.tram === tram;
   };
   out.tail = [sees([on]), sees([on, a]), sees([]), seq.length];
+  // At Balabenka our tram sees a timetable tram in its way on another track. It in turn
+  // waits for a car that waits for our rear. Only a sustained stand breaks this circle.
+  const queue = Object.create(Object.getPrototypeOf(T)), us = { v: 0, s: 100 };
+  const last = { active: true, id: 8, kind: 'road', why: 'lead', waitFor: us, vNow: 0 };
+  const other = { kind: 'tram', id: 9, v: 0, stop: { why: 'car' }, waitFor: last };
+  Object.assign(queue, { cars: [last], ahead: [], oncoming: [], _othersNow: [other], game: { tram: us, clock: 0 } });
+  const tick = () => { queue.game.clock++; queue._noteWaits(1); queue._tramCircles(1); };
+  tick();
+  out.circle = [us.waitFor === null];
+  queue.game.tramWait = () => ({ a: other, d: 2 });
+  for (let j = 0; j < 30; j++) tick();
+  out.circle.push(us.waitFor === other, last.active);
+  tick(); tick();
+  out.circle.push(last.active, queue.cyclesBroken);
   const sample = () => {
     const cars = T.cars.filter((c) => c.active), w = (T.slots || []).filter(Boolean);
     out.samples.push({ clock: Math.round(A.game.clock), cars: cars.length, moving: cars.filter((c) => (c.vNow ?? 0) > 1).length, walkers: w.length,
@@ -205,6 +219,7 @@ def main():
             print("  ", json.dumps(s))
         last = r["samples"][-1]
         check(r["portal"] == [100, 100, 107, 100, 100, 100, 100.5, 100.5, 107, 107, 107], f"surface at a tunnel mouth: {r['portal']}")
+        check(r["circle"] == [True, True, True, False, 1], f"city tram wait circle: {r['circle']}")
         check(r["tail"] == [True, False, False, 3], f"tram beyond a short lane: {r['tail']}")
         check(r["spawn"] == [True, True, False, False, False], f"spawning on a tram's lane: {r['spawn']}")
         check(r["passing"] == [True, False, False, False, True, True, False], f"passing into a tram's lane: {r['passing']}")

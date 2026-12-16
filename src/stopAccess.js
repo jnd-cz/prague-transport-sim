@@ -9,6 +9,8 @@
 // platform's side of the track, up to its band's outer edge and ACCESS_REACH m on (the build's reach, the platform's own
 // outline); the stop record does not name its platform (data/city.placement.json), so the place is what joins them. Those
 // on the outline first (d 0), then the nearer. Read again as the tiles' footways change (Footways.version).
+import { RAILS } from './traffic.js';
+
 const MATCH_ALONG = 8;   // m past the platform's ends along the track
 const ACCESS_REACH = 5;  // m: the build's reach from a platform's outline (tools/tile_network.py ACCESS_REACH)
 const INSIDE = 1;        // m nearer the track than the band's inner edge (a platform's outline drawn to the kerb)
@@ -30,7 +32,11 @@ export class StopAccess {
     if (foot.version !== this.version) { this.version = foot.version; this.byStop.clear(); this.all = null; }
     let out = this.byStop.get(st);
     if (!out) { out = this._match(st, (this.all ??= foot.accesses())); this.byStop.set(st, out); }
-    return out;
+    // On a track crossing inside RAILS a walker goes on rather than waiting for the tram (#683).
+    // At Lazarská that sent alighters straight back through their tram. Keep the platform match cached,
+    // but check which crossings the actual set stands over each time (its length and stopping point vary).
+    const { s, length } = this.game.tram;
+    return out.filter((a) => !(a.walk.cross?.trk && -a.lat < RAILS && a.along >= s - length && a.along <= s));
   }
 
   // the stop's access nearest s along the route, or null

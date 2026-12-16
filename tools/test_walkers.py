@@ -76,6 +76,26 @@ class Walkers(unittest.TestCase):
     def run_js(self, body):
         return self.page.evaluate(f'() => {{ {body} }}')
 
+    def test_track_crossing_access_under_the_tram(self):
+        # A crossing starts at the platform edge, already inside the rails' waiting boundary. A tram
+        # standing over it blocks this handoff in both directions. Its place and length may change.
+        r = self.page.evaluate("""async () => {
+          const { StopAccess } = await import('/src/stopAccess.js');
+          const at = (x, y, trk = true) => ({ x, y, d: 0, walk: { cross: { trk } } });
+          const foot = { version: 1, accesses: () => [at(20, -1.47), at(35, -1.47), at(41, -1.47),
+            at(32, -2), at(29, -1.47, false)] };
+          const tram = { s: 40, length: 15 }, st = { band: [1.5, 4] };
+          const route = { offset: (x) => ({ x, y: 0, hx: 1, hy: 0 }) };
+          const access = new StopAccess({ foot }, { tram, route, platformEnds: () => [10, 40] });
+          const check = () => [access.of(st).map((a) => a.x), access.near(st, 35)?.x];
+          const one = check();
+          tram.length = 30;
+          const two = check();
+          tram.s = 34;
+          return [one, two, check()];
+        }""")
+        self.assertEqual(r, [[[20, 29, 32, 41], 32], [[29, 32, 41], 32], [[29, 32, 35, 41], 35]])
+
     def test_platform_access_before_following_a_link(self):
         # The last step runs past the walk's end. At either end, arrive on this walk, once (#1203).
         r = self.run_js('''

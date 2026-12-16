@@ -299,7 +299,8 @@ const CAR_ALIGN = 0.3;
 // (Before, a way coming in at 45° or less was taken for driving along the track and given way at nowhere: one crossed at
 // 41° through the tram, and others waited with their noses in its body; the maintainer's reports from Újezd and
 // Malovanka, #602, tools/bench/giveway.js)
-const BAND = 2.6, CROSSES = 0.3, RAILS = 1.6, RAILS_RUN = 12;
+const BAND = 2.6, CROSSES = 0.3, RAILS_RUN = 12;
+export const RAILS = 1.6;
 // a way's approach to a track: within NEAR of its centre. One that comes no nearer than BAND may still bring a car's
 // corner into the body (turned 26° to the track, its middle 2.57 m from the centre, 0.6 m into it; line 23 s 6532)
 const NEAR = 3.6;
@@ -1168,7 +1169,7 @@ export class Traffic {
     const g = this.game, ours = g.tram, clock = g.clock;
     ours.waitFor = null; ours.why = null;
     if ((ours.v ?? 0) < STAND_V) {
-      let best = null;
+      let best = g.tramWait?.() ?? null;
       for (const o of [...(g.carsOnTrack || []), ...(g.carsCrossing || [])]) { const d = o.s - ours.s; if (d > -1 && d < 30 && (!best || d < best.d)) best = { d, a: o.car }; }
       for (const t of this.ahead) { const d = t.s - t.length - ours.s; if (d > -1 && d < 30 && (!best || d < best.d)) best = { d, a: t }; }
       // (and at a single track's red, for the oncoming tram on it or let onto it: a car facing our tram on the single
