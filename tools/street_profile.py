@@ -1769,12 +1769,13 @@ class TrustedWalks:
 
 
 def lod2_plan(ln, root=ROOT, box=None):
-    """IPR's LOD2 buildings of a line in plan (data/lineN.geo.json `buildings`, .bld.bin: registration.py), bridges left
-    out: an STRtree of their triangles, or None. box (x0, y0, x1, y1): those reaching it alone (the city's file holds
-    2.6 million triangles: as polygons in a tree 0.5 GB and 3.6 s of every build's process, #715)."""
+    """IPR's LOD2 buildings in plan (data/city.geo.json `buildings`, .bld.bin: registration.py; a line's own file went,
+    #1145: ln names the caller's line only), bridges left out: an STRtree of their triangles, or None. box (x0, y0, x1,
+    y1): those reaching it alone (the city's file holds 2.6 million triangles: as polygons in a tree 0.5 GB and 3.6 s of
+    every build's process, #715)."""
     import shapely
     import place_files
-    p = place_files.data(root, ln, "geo.json")
+    p = place_files.data(root, place_files.CITY, "geo.json")
     if not os.path.exists(p):
         return None
     tab = json.load(open(p, encoding="utf-8")).get("buildings")

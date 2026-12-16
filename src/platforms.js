@@ -97,8 +97,8 @@ export function buildSurveyedShelters({ data, ground, group, log }) {
   }
   return out;
 }
-// A city tile's shelters (src/tileObjects.js): its feature records' (data.features), with no route, as a group; the
-// line's world draws the same records with buildSurveyedShelters. ground.at: for a record with neither height.
+// A city tile's shelters (src/tileObjects.js): its feature records' (data.features), with no route, as a group;
+// ground.at: for a record with neither height.
 export function buildShelters(data, ground, log = {}) {
   const group = new THREE.Group();
   buildSurveyedShelters({ data, ground, group, log });
