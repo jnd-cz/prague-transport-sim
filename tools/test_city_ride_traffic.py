@@ -41,7 +41,7 @@ RUN = """async () => {
     xy: [[-10000, 0, 10000, 0], [0, 0, 20000, 0], [20000, 0, 10000, 0], [0, -4000, 0, 8000]] } };
   const C0 = { roads: 'p', kinds: ['drive'], lanes: { edge: [0, 1, 2, 3], dir: [1, 1, 1, 1], kind: [0, 0, 0, 0],
     from: [0, 0, 0, 0], to: [1000, 2000, 1000, 800], i: [0, 0, 0, 0], w: [300, 300, 300, 300], off: [0, 0, 0, 0] },
-    joins: { a: [0, 1], b: [1, 2] } };
+    joins: { a: [0, 1], b: [1, 2] }, rails: [[1, 0, 2000, 7, 0, 20000]] };
   const level = (x) => x >= -2 && x <= 22 ? 107 : 100;
   const portal = Object.create(T);
   portal.ground = { surface: level, way: () => () => 99.88, roadHeights: { roads: 'p', step: 3, reads: { layer: 0, ground: 0 },
@@ -62,6 +62,11 @@ RUN = """async () => {
   portal.ground.surface = level;
   approach.links[1].length = 0;
   out.portal.push(portal._walkHeight({ walk: approach, s: 5 }, -1, 0));
+  // A road-only tunnel and an adjacent unheighted walk stay on their surveyed surface.
+  approach.links[1].push({ walk: bore, s: 0 });
+  portal.roads = [];
+  portal._loadCityLanes(R, { ...C0, rails: [] }, () => {});
+  out.portal.push(portal.cityLane[0][0].path.hf(1, 0), portal._walkHeight({ walk: approach, s: 5 }, -1, 0));
   // The passing car on city17, seed 1 at s 12073 (#1193): lane beside a tram on the rails. Only the traffic on
   // the lane being entered changes here. A timetable tram over the road or clear of the lane leaves it usable.
   const A0 = T.laneList.find((l) => l.left && !l.right && l.path.length > 70 && l.left.path.length > 70);
@@ -200,7 +205,7 @@ def main():
         for s in r["samples"]:
             print("  ", json.dumps(s))
         last = r["samples"][-1]
-        check(r["portal"] == [100, 100, 107, 100, 100, 100, 100.5, 100.5, 107], f"surface at a tunnel mouth: {r['portal']}")
+        check(r["portal"] == [100, 100, 107, 100, 100, 100, 100.5, 100.5, 107, 107, 107], f"surface at a tunnel mouth: {r['portal']}")
         check(r["tail"] == [True, False, False, 3], f"tram beyond a short lane: {r['tail']}")
         check(r["spawn"] == [True, True, False, False, False], f"spawning on a tram's lane: {r['spawn']}")
         check(r["passing"] == [True, False, False, False, True, True, False], f"passing into a tram's lane: {r['passing']}")

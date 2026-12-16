@@ -781,17 +781,20 @@ export class Traffic {
       const want = entering ? (atB ? -1 : 1) : (atB ? 1 : -1);
       return o.find((x) => x.dir === want) || null;
     };
-    const portals = new Map();
+    const portals = new Map(), shared = new Set((C.rails || []).map(([ln]) => L.edge[ln]));
+    this.railPortals = [];
     this.cityPaths = { bad: 0 };
     for (const P of paths) {
       for (let i = 0; i < P.a.length; i++) {
         const f = flag(P, i), a = pick(P.a[i], !!(f & 1), false), b = pick(P.b[i], !!(f & 2), true);
         if (!a || !b) { if (this.cityLane[P.a[i]] && this.cityLane[P.b[i]]) this.cityPaths.bad++; continue; }
         a.outs.push({ to: b, i, list: P });
-        // Only a through connection to a tunnel. A road crossing over it stays on the hill.
+        // At a shared tram and road tunnel, a through connection must stay at the trams' level.
+        // Exclude other tunnels and streets passing above the portal.
         if (a.road.t !== b.road.t && !a.road.b && !b.road.b) {
           const lane = a.road.t ? b : a, end = a.road.t ? !!(f & 2) : !!(f & 1);
-          portals.set(2 * lane.k + Number(end), [lane.road, end, a.road.t ? a.road : b.road]);
+          const tunnel = a.road.t ? a.road : b.road;
+          if (shared.has(tunnel.k)) portals.set(2 * lane.k + Number(end), [lane.road, end, tunnel]);
         }
       }
     }
@@ -801,6 +804,7 @@ export class Traffic {
     const reach = 2 * (H?.step || 3);
     for (const [road, end, tunnel] of portals.values()) {
       const [u, v] = road.path.p.at(end ? -1 : 0), surface = road.hf;
+      this.railPortals.push([u, v]);
       road.hf = (x, y) => {
         const z = surface(x, y);
         if ((x - u) ** 2 + (y - v) ** 2 > reach ** 2) return z;
@@ -3028,7 +3032,7 @@ export class Traffic {
     const walk = w.walk;
     if (walk.hf) return walk.hf(x, y);
     const z = this.ground.surface(x, y);
-    if (!this.foot || !walk.links) return z;
+    if (!this.foot || !walk.links || !this.railPortals?.length) return z;
     const step = this.foot.step || 3;
     for (let end = 0; end < 2; end++) {
       if ((end ? walk.path.length - w.s : w.s) > step) continue;
@@ -3036,12 +3040,13 @@ export class Traffic {
         if (!!walk.under === !!link.walk.under) continue;
         const approach = walk.under ? link.walk : walk;
         const fromEnd = walk.under ? link.s > 0 : end;
+        // 'under' also marks stairs and bridges. Only the sidewalk alongside a shared portal
+        // (within the two stations used for its lanes) needs the same correction as the cars.
+        const [u, v] = approach.path.p.at(fromEnd ? -1 : 0);
+        if (!this.railPortals.some(([a, b]) => (a - u) ** 2 + (b - v) ** 2 <= (2 * step) ** 2)) continue;
         const p = approach.path.at(fromEnd ? approach.path.length - step : step);
         const floor = this.ground.surface(p.x, p.y);
-        if (z > floor + 0.3) {
-          const [u, v] = approach.path.p.at(fromEnd ? -1 : 0);
-          if (this.ground.surface(u, v) > floor + LEVEL_APART) return floor;
-        }
+        if (z > floor + 0.3 && this.ground.surface(u, v) > floor + LEVEL_APART) return floor;
       }
     }
     return z;
