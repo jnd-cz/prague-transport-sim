@@ -34,6 +34,31 @@ RUN = """async () => {
   const A = window.ride, X = A.traffic, T = X.traffic, C = A.trams, J = A.junctions;
   A.paused = true;
   const out = { lanes: T.laneList.length, lightLanes: T.lightLanes.length, carHeads: T.heads.length, walkHeads: T.pedHeads.length, samples: [] };
+  // The passing car on city17, seed 1 at s 12073 (#1193): lane beside a tram on the rails. Only the traffic on
+  // the lane being entered changes here. A timetable tram over the road or clear of the lane leaves it usable.
+  const A0 = T.laneList.find((l) => l.left && !l.right && l.path.length > 70 && l.left.path.length > 70);
+  const pass = { lane: A0, s: 20, toEnd: A0.path.length - 20, half: 2.2, halfW: 0.95, z: 200, vNow: 9, v: 9 };
+  const B = A0.left, p = B.path.at(B.sOf(T._mOf(A0, pass.s)));
+  const car = (d, z = 200) => ({ ...p, x: p.x + d * p.hx, y: p.y + d * p.hy, z });
+  const held = T._othersNow;
+  const changes = (boxes) => {
+    T._othersNow = boxes ? [{ v: 8, boxes }] : [];
+    return !!T._wantChange(pass, { vNow: 2 }, 18, []);
+  };
+  out.passing = [changes(null), changes([car(5)]), changes([car(28), car(13)]), changes([car(-15)]),
+    changes([car(5, 210)]), changes([car(50)])];
+  // A new car cannot be seen during its fade. Keep the standing body and the ground the tram reaches clear.
+  // Isolate this from our own route's crossing test with a lane that has no other crossings.
+  const path = { at: () => p, length: 60, hf: () => 200 };
+  const entry = Object.create(T);
+  entry._wayCrossings = () => [];
+  const blocked = (boxes, v) => {
+    entry._othersNow = [{ v, boxes }];
+    return entry._spawnXing({ path }, 0);
+  };
+  out.spawn = [blocked([car(-14)], 8), blocked([car(15), car(0)], 0), blocked([car(-14)], 0),
+    blocked([car(0, 210)], 8), blocked([car(15)], 8)];
+  T._othersNow = held;
   const sample = () => {
     const cars = T.cars.filter((c) => c.active), w = (T.slots || []).filter(Boolean);
     out.samples.push({ clock: Math.round(A.game.clock), cars: cars.length, moving: cars.filter((c) => (c.vNow ?? 0) > 1).length, walkers: w.length,
@@ -134,6 +159,8 @@ def main():
         for s in r["samples"]:
             print("  ", json.dumps(s))
         last = r["samples"][-1]
+        check(r["spawn"] == [True, True, False, False, False], f"spawning on a tram's lane: {r['spawn']}")
+        check(r["passing"] == [True, False, False, False, True, True], f"passing into a tram's lane: {r['passing']}")
         check(r["lanes"] > 40000, f"{r['lanes']} lanes read")
         check(r["lightLanes"] > 1000 and r["carHeads"] > 1000 and r["walkHeads"] > 1000, f"lights: {r['lightLanes']} lanes, {r['carHeads']} car heads, {r['walkHeads']} walkers' heads")
         check(last["cars"] >= 20 and last["moving"] >= 10, f"{last['cars']} cars, {last['moving']} moving after a minute")

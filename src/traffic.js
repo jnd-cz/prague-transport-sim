@@ -1304,6 +1304,7 @@ export class Traffic {
   // junctions to cars on crossing connectors (the nearest first) and to the tram where the road
   // crosses its track, and roll on while fading out where the data ends.
   _updateRoadCars(dt, cx, cy) {
+    const obstacles = this._pathObstacles(); // refresh the timetable trams before choosing where a car appears
     const cars = this.cars.filter((c) => c.kind === 'road' && (c.active || c.alpha > 0));
     // (as many as the lane-km round the focus hold at the level's density, up to its cap; the more are missing, the more
     // often one is tried: High's 200 came in within a minute, not four. One draw a step, whether or not one is missing:
@@ -1352,7 +1353,6 @@ export class Traffic {
     const byId = (a, b) => a.id - b.id;
     cars.sort(byId);
     live.sort(byId);
-    const obstacles = this._pathObstacles();
     live.forEach((c) => {
       c.toEnd = c.conn ? 0 : c.path.length - c.s;
       // the next lane is chosen ahead of time, so the following distance can look across the junction
@@ -1936,6 +1936,19 @@ export class Traffic {
   // with our tram 30 m off at 45 km/h in the rain; it stopped there for it and was hit at 9 km/h (line 17 s 1165, seed 1,
   // #1292)
   _spawnXing(lane, s) {
+    // A tram cannot see a new car until it fades in. Leave its body and the ground it covers in that time
+    // clear, including the second car of a set. On city17 two cars appeared at lane starts, one just ahead of
+    // tram 1/9, the other inside 17/5, and both stopped there for the trams (#1193).
+    if (this._othersNow.length) {
+      const p = lane.path.at(s), z = lane.path.hf?.(p.x, p.y);
+      for (const t of this._othersNow) for (const b of t.boxes) {
+        if (z !== undefined && Math.abs(b.z - z) > LEVEL_APART) continue;
+        const d = t.v * FADE / 2;
+        if (Math.hypot(b.x - p.x, b.y - p.y) > 2 * d + BODY_L + BODY_W + REF_HALF + REF_HALFW) continue;
+        const swept = { ...b, x: b.x + d * b.hx, y: b.y + d * b.hy, l: BODY_L + d, w: BODY_W };
+        if (boxesApart({ ...p, l: REF_HALF, w: REF_HALFW }, swept) < SIDE_BY_SIDE) return true;
+      }
+    }
     const ways = [[[lane.path, -s, false]]], off = lane.path.length - s;
     if (off < SPAWN_STOP + REF_HALF) {
       for (const b of this.nextLanes(lane)) {
@@ -2537,6 +2550,16 @@ export class Traffic {
       }
       if (!ok || (why === 'faster' && ahead < gap + 15)) continue;
       const pB = B.path.at(sB);
+      // A shared lane can look empty of cars while a timetable tram occupies it. Before pulling out, leave its
+      // body the same space ahead and behind as a car's. On city17 a car began passing beside 17/34 and then
+      // braked halfway across the strip, inside both cars of the tram in turn (#1193).
+      if (this._othersNow.some((t) => t.boxes.some((b) => {
+        if (c.z !== undefined && Math.abs(b.z - c.z) > LEVEL_APART) return false;
+        const along = (b.x - pB.x) * pB.hx + (b.y - pB.y) * pB.hy;
+        const room = along > 0 ? Math.max(6, v) : Math.max(6, t.v * 1.5 + (t.v - v) * 2);
+        if (Math.abs(along) > room + c.half + BODY_L + BODY_W) return false;
+        return boxesApart({ ...pB, l: c.half + room, w: c.halfW }, { ...b, l: BODY_L, w: BODY_W }) < SIDE_BY_SIDE;
+      }))) continue;
       return { to: B, from: A, d: (pB.x - pA.x) * pA.hy - (pB.y - pA.y) * pA.hx, why };
     }
     return null;
