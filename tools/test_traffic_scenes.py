@@ -441,6 +441,22 @@ class TrafficScenes(unittest.TestCase):
         self.assertTrue(held)
         self.assertEqual(after, 4)
 
+    def test_walker_does_not_return_from_a_blind_end_to_the_car_it_holds(self):
+        r = self.page.evaluate('''() => {
+          const { build, addWalker } = window.S;
+          return ['held','moving','reused','exit'].map(mode=>{
+            const T=build({walks:[{p:[[0,0],[10,0]]},{p:[[0,0],[-10,0]]}]});
+            const w=addWalker(T,{walk:0,s:9,dir:1}), car={active:true,id:1,kerbTurn:mode!=='moving'};
+            T._turnBack(w,{x:9,y:0},car);
+            if (mode==='reused') car.id=2;
+            if (mode==='exit') w.walk.links[0].push({walk:T.walks[1],s:0});
+            w.s=0; w.walked=9;
+            T._updateWalkers(1/30,0,0);
+            return [!!w.leave,w.walk===T.walks[1]];
+          });
+        }''')
+        self.assertEqual(r, [[True, False], [False, False], [False, False], [False, True]])
+
     def test_walkers_round_a_ring_of_walks_no_longer_hold_a_car(self):
         # (#496: before #608 the walkers circled the ring for good and the car stood behind them)
         jam = self.play('walkerRing', fixOff=True, t=90)

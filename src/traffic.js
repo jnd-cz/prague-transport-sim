@@ -2876,6 +2876,7 @@ export class Traffic {
           if (pick) {
             w.trail = [...(w.trail || []).slice(-5), { walk: pick.walk, at: w.walked }];
             const nq = pick.walk.path.at(pick.s), len = pick.walk.path.length;
+            w.turnedBy = null;
             w.prev = w.walk; w.walk = pick.walk; w.s = pick.s; w.travel = H;
             w.dir = pick.s < 0.5 ? 1 : pick.s > len - 0.5 ? -1 : nq.hx * H.x + nq.hy * H.y >= 0 ? 1 : -1;
             // (its sideways offset is along the way's drawing direction: onto a way drawn the other way it
@@ -2896,6 +2897,10 @@ export class Traffic {
               const pc = pos(w.s), cx = here.x - pc.x, cy = here.y - pc.y;
               if (Math.hypot(cx, cy) > 0.05) { w.carry = [cx, cy]; w.carryAt = w.walked; }
             }
+          } else if (!links.length && w.turnedBy?.active && w.turnedBy.id === w.turnedById && w.turnedBy.kerbTurn) {
+            // Back at a blind end after turning away from a car still held by walkers. Do not send
+            // this walker back into its way again (line 37, seed 4, #1188: 9 m each way for 117 s).
+            this._leave(w, here, 'turns');
           } else this._turnBack(w, here); // a dead end: back
         } else if (w.walk.under || (w.walk.deck && !w.walk.cross)) {
           // (in an underpass, or on a bridge's deck: under or over the tracks and the lanes, it walks on, #683)
@@ -2928,7 +2933,7 @@ export class Traffic {
           // _obstacleAhead's first look, 2 m on, reaches back a half length and a walker's: from about its middle forward;
           // beside its back half, it waits)
           const P = cAt.pose, ex = here.x - P.x, ey = here.y - P.y;
-          if (cAt.seen?.walker === w || (ex * P.hx + ey * P.hy > -1 && Math.abs(-ex * P.hy + ey * P.hx) < cAt.halfW + 0.6)) this._turnBack(w, here);
+          if (cAt.seen?.walker === w || (ex * P.hx + ey * P.hy > -1 && Math.abs(-ex * P.hy + ey * P.hx) < cAt.halfW + 0.6)) this._turnBack(w, here, cAt);
           else { w.waitKerb = true; w.why = 'car'; w.waitFor = cAt; }
         }
         else {
@@ -2972,7 +2977,8 @@ export class Traffic {
   // track; turning there flipped it every frame, line 17 s 2918, #366) and leaves.
   // A turn frees the way back it came (the walk it left, its trail): on a link onto a crossing over a reserved track, the
   // track ahead turned it back to the link's start, where only the walk it came from led on.
-  _turnBack(w, here) {
+  _turnBack(w, here, car = null) {
+    w.turnedBy = car; w.turnedById = car?.id;
     if (w.turnedAt !== undefined && w.walked - w.turnedAt < TURN_ROOM) { this._leave(w, here, 'turns'); return; }
     w.turnedAt = w.walked; w.dir = -w.dir; w.waitKerb = false;
     w.travel = null; w.prev = null; w.trail = null;
