@@ -70,6 +70,41 @@ DRIVE = """async ([dt, max]) => {
     aboardEnd: G.pax.aboard, lastDone: !!last?.done, penalties: G.penalties, score: G.score };
 }"""
 
+# Same platform, two trips (#1203, 9 to 10 at Nákladové nádraží Žižkov). Close as soon as the leaves clear,
+# while the last people to alight are still on the steps. The driver opens again there for the next trip.
+TRANSFER = """async (dt) => {
+  const { createConsist } = await import('/src/passengers/consist.js');
+  const { RideGame } = await import('/src/rideGame.js');
+  const { rng } = await import('/src/random.js');
+  const { platformOf } = await import('/src/platformRules.js');
+  const { T3, COUPLING_GAP } = await import('/src/tram.js');
+  const last = { i: 0, n: 0, trip: 0, target: 100, zone: [95, 105], departClock: null, waiting: 0, last: true, alightFrac: 1 };
+  platformOf(last, null);
+  const first = { ...last, i: 1, n: 1, trip: 1, waiting: 7, last: false, alightFrac: 0 };
+  const G = Object.assign(Object.create(RideGame.prototype), {
+    tram: { s: 100, v: 0, cars: 2, length: 2 * T3.length + COUPLING_GAP }, ride: { following: true },
+    route: { at: (x) => ({ x, y: 0 }), offset: (x, y) => ({ x, y }) },
+    clock: 0, run: true, stops: [last, first], runStops: new Map([[0, last], [1, first]]), nextStop: 0,
+    doorState: 'open', onFoot: [], runners: [], serves: 0, score: 0, log: [], messages: [], penalties: {},
+    _mark: { score: 0, log: 0, penalties: {} }, paxProblems: [],
+  });
+  let out = 0;
+  G.pax = createConsist(window.ride.game.pax.cars[0].c.layout, { cars: 2, crush: T3.crushCapacity, rand: rng(547),
+    onDepart: () => out++ });
+  G.pax.load(31);
+  const step = () => { G.clock += dt; G._runStep(dt); G._next(); };
+  while (G.clock < 30 && !G.doorwayClear(last)) step();
+  const onSteps = last.alight;
+  G.doorState = 'closing';
+  for (let i = 0; i < 3 / dt; i++) step();
+  const held = G.nextStop === 0 && last.done && out === 31;
+  G.doorState = 'closed';
+  step();
+  if (G.nextStop === 1) G.doorState = 'open';
+  while (G.clock < 60 && first.waiting) step();
+  return { onSteps, held, boarded: G.pax.boarded, served: G.serves, log: G.log.length };
+}"""
+
 CROWDS = """() => window.ride.game.stops.slice(0, 12).map((s) => [s.n, s.waiting, +s.alightFrac.toFixed(3)])"""
 
 
@@ -96,6 +131,11 @@ def main_test(base):
         url = f"{base}/index.html?line=city&radio=0&trip={pick['first']}&day={pick['date']}&seed=3"
         page.goto(url)
         page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun && window.ride.trams")
+        transfer = page.evaluate(TRANSFER, STEP)
+        check(transfer["onSteps"] > 0 and transfer["held"] and transfer["log"] == 1,
+              f"the trip finishes once as the doors close, everyone off, held at its last stop: {transfer}")
+        check(transfer["served"] == 2 and transfer["boarded"] == 7,
+              f"the next trip boards at the same platform before moving off: {transfer}")
         c1 = page.evaluate(CROWDS)
         r = page.evaluate(DRIVE, [STEP, 120000])
         for s in r["stops"]:
