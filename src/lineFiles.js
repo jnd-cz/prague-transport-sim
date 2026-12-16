@@ -97,10 +97,10 @@ export async function loadLine(load, lineId, params) {
     if (lean) routeLean(data, lean.ca, lean.cl);
     // what stands on the track: the city's placement read along the route (data/city.placement.json,
     // tools/city_placement.py; src/cityLists.js, #32), in place of the line file's lists; ?lists=line keeps the line's
-    if (params.get('lists') !== 'line') {
-      const pl = await load.get('data/city.placement.json');
-      if (!pl.ok) throw new Error(`line ${lineId}: no data/city.placement.json (tools/city_placement.py), what stands on its track (?lists=line: the line file's)`);
-      const c = applyCityLists(data, await pl.json());
+    const pl = await load.get('data/city.placement.json');
+    if (!pl.ok) throw new Error(`line ${lineId}: no data/city.placement.json (tools/city_placement.py), including its overhead supports`);
+    const c = applyCityLists(data, await pl.json(), { supportsOnly: params.get('lists') === 'line' });
+    if (c) {
       console.log(`line ${lineId}: the city's lists: signals ${c.signals.matched} the line's (${c.signals.lineOnly.length} the line's alone: ${c.signals.lineOnly.map((x) => `s ${x.s} ${x.rule}`).join(', ') || 'none'}; ${c.signals.cityOnly.length} the city's alone, no car lanes), stops ${c.stops.matched} of ${data.stops.length}, crossings ${c.crossings.line} → ${c.crossings.city}`);
       // the junctions' controllers (data/city.junctions.json, tools/junctions.py; #33): a signal of one runs on its
       // program (src/lineJunctions.js); without the file, or ?junctions=0, every signal keeps its own fixed cycle
