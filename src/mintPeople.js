@@ -26,7 +26,7 @@ const SIT = BODIES.length, POLE = SIT + 2, STROLLER = POLE + 2;
 const BABY = STROLLER + 1, CHAIR = BABY + 1;
 const FILES = [...BODIES.map((name) => name + '-street'), 'woman-seated', 'man-seated', 'woman-pole', 'man-pole',
   'stroller-street', 'baby-street', 'wheelchair-street'];
-export const MINT_FILES = FILES.map((f) => 'assets/people/mint/' + f + '.glb');
+export const MINT_FILES = FILES.map((f) => f + '.glb');
 const FORWARD = new THREE.Matrix4().makeRotationY(Math.PI / 2); // +Z to the saloon's +X
 const BAR = new THREE.Matrix4().makeTranslation(0, 0, 0.865);
 const tmp = new THREE.Matrix4();

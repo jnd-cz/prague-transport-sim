@@ -325,7 +325,7 @@
 +   if not self.g[k]:del self.g[k]
    self.g['buffers']=[dict(byteLength=len(self.buf))]
    j=json.dumps(self.g,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
-@@ -94,12 +115,205 @@
+@@ -94,12 +115,209 @@
    Path('models/'+name+'.glb').write_bytes(b)
  Path('models').mkdir(exist_ok=True)
 -for id,key in [(1,'woman'),(0,'man'),(4,'stroller'),(1,'push')]:
@@ -476,7 +476,7 @@
 +source=Path(__file__).resolve().parents[1]/'assets'/'mint'
 +shutil.copyfile(source/'stroller-street.glb',folder/'stroller-street.glb')
 +# The renderer already shares each street texture with its rigid poses. Keep the
-+# encoded image in the same GLB so each walker can be loaded independently.
++# encoded image in the same GLB so the rig and its texture stay together.
 +def webp(path,side,quality):
 + b=path.read_bytes()
 + size=int.from_bytes(b[12:16],'little')
@@ -537,6 +537,10 @@
 +           simpleTriangles=g['accessors'][g['extras']['simpleIndices']]['count']//3,
 +           seconds={c['name']:round(g['accessors'][c['samplers'][0]['input']]['max'][0],3) for c in g['animations']})
 +(folder/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf8',newline='\n')
++from zipfile import ZipFile,ZipInfo
++with ZipFile(folder/'mint.bin','w') as pack:
++ for path in sorted(folder.glob('*.glb')):
++  pack.writestr(ZipInfo(path.name),path.read_bytes())
 --- a/tools/check.cjs
 +++ b/tools/check.cjs
 @@ -7,5 +7,5 @@

@@ -10,6 +10,7 @@
 // or in the right mirror's near the tram (people boarding, running for the doors: a driver's mirrors are
 // above all for seeing that boarding is done, maintainer, 2026-11-24).
 import * as THREE from 'three';
+import { readZip } from './packages.js';
 import { MINT_FILES, MintPeople, fitDistant } from './mintPeople.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bindPose, middleBody, withStyle, styleOf, STYLES, SKIN_COLOR, HAT_COLOR } from './figures.js';
@@ -17,7 +18,9 @@ import { bindPose, middleBody, withStyle, styleOf, STYLES, SKIN_COLOR, HAT_COLOR
 // (#249 step 3: our set's passengers too, src/passengerView.js: on the car they are its node's children, the animated ones
 // with the lab's clips (Sit, TramStepUp, TramStepDown), the sitting down blended, the leg poses on the entry steps; the
 // distant ones in two batches a car, standing and seated, person-seated-far.glb)
-export const PEOPLE_FILES = ['assets/people/person-near.glb', 'assets/people/person-far.glb', 'assets/people/person-seated-far.glb', ...MINT_FILES];
+// Stored ZIP members keep their GLB names. The host Brotli-compresses each .bin as a whole.
+export const PEOPLE_FILES = ['assets/people/fallback.bin', 'assets/people/mint/mint.bin'];
+const LAB_FILES = ['person-near.glb', 'person-far.glb', 'person-seated-far.glb'];
 const CAR_FAR = 140; // a car's distant passengers at most, of each posture (105 places, those walking in and out)
 
 // at most 64 animated figures, in within 80 m, out beyond 88 m; an animated one keeps its place against
@@ -108,18 +111,26 @@ export async function loadPeople(responses) {
   const [{ GLTFLoader }, { clone }] = await Promise.all([
     import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js')]);
   const loader = new GLTFLoader();
-  const parse = async (r, i) => {
+  const unpack = async (i, names) => {
+    const r = responses[i];
     if (!r?.ok) throw new Error(`${PEOPLE_FILES[i]} missing`);
-    const g = await loader.parseAsync(await r.arrayBuffer(), '');
-    // The street GLBs contain a second index list, also used by their rigid poses.
-    const index = g.userData.simpleIndices;
-    if (index != null) g.simpleIndex = await g.parser.getDependency('accessor', index);
-    return g;
+    const files = await readZip(await r.arrayBuffer());
+    for (const name of names) if (!files.has(name)) throw new Error(`${name} missing from ${PEOPLE_FILES[i]}`);
+    return Promise.all(names.map(async (name) => {
+      const g = await loader.parseAsync(files.get(name).buffer, '');
+      // The street GLBs contain a second index list, also used by their rigid poses.
+      const index = g.userData.simpleIndices;
+      if (index != null) g.simpleIndex = await g.parser.getDependency('accessor', index);
+      // GLTFLoader can return a mesh with a null map if its embedded WebP failed.
+      if (name.endsWith('-street.glb') && !g.scene.getObjectByProperty('isMesh', true)?.material.map)
+        throw new Error(`${name} texture missing`);
+      return g;
+    }));
   };
-  const [near, far, seated] = await Promise.all(responses.slice(0, 3).map(parse));
+  const [near, far, seated] = await unpack(0, LAB_FILES);
   let mint = null;
-  if (responses.length > 3) {
-    try { mint = await Promise.all(MINT_FILES.map((_, i) => parse(responses[i + 3], i + 3))); }
+  if (responses.length > 1) {
+    try { mint = await unpack(1, MINT_FILES); }
     catch (e) { console.warn('Mint figures unavailable, using the lab figures', e); }
   }
   return { near, far, seated, clone, mint };

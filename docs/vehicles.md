@@ -458,9 +458,15 @@ Each textured GLB embeds one WebP via `EXT_texture_webp`. The loader already han
 The seated and pole meshes share their street texture. There are eight distinct images.
 One 4096 × 2048 test atlas saved 90 bytes over eight 1024² WebPs of equal quality
 before adding gutters. Different bodies still need separate batches. Keeping images
-separate lets the smaller roles use different resolutions and preserves independent caching.
-WebP reduces the transfer and decodes to ordinary GPU textures. At deploy's Brotli quality 11
-the twelve Mint GLBs went from 4,149,320 to 2,337,212 bytes. The three lab GLBs add 38,964 bytes.
+separate lets the smaller roles use different resolutions. WebP decodes to ordinary GPU textures.
+
+The game prefetches two files under `assets/people/` (maintainer, #1342). Each is a stored ZIP of
+named GLBs. The `.bin` extension lets deploy compress the whole archive once. With Brotli quality 11
+the three lab figures in `fallback.bin` take 34,370 bytes and the twelve members of `mint/mint.bin`
+take 2,000,171 bytes, down from 2,376,176 bytes across 15 separate requests. The lab figures also
+draw distant people and work alone if Mint is missing. The saloon tools hash the original
+`person-near.glb` member. To repack either set use Python's `zipfile.ZipFile` with
+`writestr(ZipInfo(path.name), path.read_bytes())` in sorted filename order.
 
 To reproduce the assets, unpack the store's `handoff/Prague-Transit-Handoff.zip` outside the game.
 Put the five extra originals from Mint (`middle-aged-man.glb`, `realistic-bald-man.glb`,
@@ -482,7 +488,7 @@ The simplifier checks every triangle inside the detailed face and hand masks aga
 the twelve GLBs in `inputs/models/` and compares the four rigid poses with their skinned clips.
 The validator checks for axial twist at the wrist across all clips and measures the hand
 vertices against the hybrid's vertical and overhead tubes at saloon scale. Copy only
-the models and their manifest to `assets/people/mint/` after review.
+`mint.bin` and `manifest.json` from `inputs/models/` to `assets/people/mint/` after review.
 
 How a model comes to show them:
 

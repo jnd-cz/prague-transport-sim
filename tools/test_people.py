@@ -24,12 +24,14 @@ their door is waited for and gets on (the points for waiting), one 45 m off is n
 import argparse
 import faulthandler
 import functools
+import hashlib
 import http.server
 import json
 import os
 import re
 import sys
 import threading
+import zipfile
 
 from playwright.sync_api import sync_playwright
 
@@ -41,8 +43,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SYNTHETIC = """async () => {
   const THREE = await import('three');
   const { People, PEOPLE_FILES, loadPeople } = await import('/src/people.js');
-  const load = async (files) => loadPeople(await Promise.all(files.map((f) => fetch('/' + f))));
-  const assets = await load(PEOPLE_FILES.slice(0, 3));
+  const [lab, pack] = await Promise.all(PEOPLE_FILES.map((f) => fetch('/' + f)));
+  const assets = await loadPeople([lab.clone()]);
+  const missing = await loadPeople([lab.clone(), { ok: false }]);
+  const broken = await loadPeople([lab.clone(), new Response(new Uint8Array(24))]);
   let bones = 0, tris = 0, farTris = 0;
   assets.near.scene.traverse((o) => { if (o.isSkinnedMesh) bones = Math.max(bones, o.skeleton.bones.length); if (o.isMesh) tris += o.geometry.index.count / 3; });
   assets.far.scene.traverse((o) => { if (o.isMesh) farTris += o.geometry.index.count / 3; });
@@ -102,8 +106,8 @@ SYNTHETIC = """async () => {
   const ren2 = new THREE.WebGLRenderer(); ren2.setSize(150, 190);
   ren2.info.reset(); ren2.render(scene, mirror); out.mirrorCalls = ren2.info.render.calls;
   ren2.dispose();
-  // Four street rigs with up to two draws per body, plus stroller, baby and distant figures.
-  const street = new THREE.Scene(), mint = new People(street, await load(PEOPLE_FILES));
+  // Five street rigs with up to two draws per body, plus stroller, baby and distant figures.
+  const street = new THREE.Scene(), mint = new People(street, await loadPeople([lab, pack]));
   const draw = () => mint.sync(cam, { crowd, traffic: { slots } }, gameView);
   const pram = slots[3]; pram.walk = {};
   cam.rotation.set(0, -Math.PI / 2, 0);
@@ -180,7 +184,9 @@ SYNTHETIC = """async () => {
   // GLTFLoader can still return a mesh when its embedded image fails to decode.
   // Check real browser textures and sharing with both sets of fixed poses.
   const { MINT_FILES } = await import('/src/mintPeople.js');
-  const maps = new Map(MINT_FILES.map((path, i) => [path.split('/').pop(), cast.bodies[i].material.map]));
+  const maps = new Map(MINT_FILES.map((name, i) => [name, cast.bodies[i].material.map]));
+  out.mint.packs = PEOPLE_FILES.length === 2 && [assets, missing, broken].every((a) =>
+    !a.mint && a.near.animations.length && a.far.scene.children.length && a.seated.scene.children.length);
   out.mint.textures = [...maps.values()].every((tex) => tex?.image?.width > 0 && tex.image.height > 0) &&
     new Set(maps.values()).size === cast.rigs.length + 3 && ['man', 'woman'].every((name) =>
       ['seated', 'pole'].every((pose) => maps.get(name + '-' + pose + '.glb') === maps.get(name + '-street.glb')));
@@ -465,11 +471,28 @@ def importmap():
     return re.search(r'<script type="importmap">.*?</script>', html, re.S).group(0)
 
 
+def check_packs():
+    """Catch stale packed poses and stray kit files even when every requested model loads."""
+    folder = os.path.join(ROOT, "assets", "people")
+    with open(os.path.join(folder, "mint", "manifest.json"), encoding="utf-8") as f:
+        assets = json.load(f)["assets"]
+    with zipfile.ZipFile(os.path.join(folder, "mint", "mint.bin")) as pack:
+        if sorted(pack.namelist()) != sorted(a["file"] for a in assets):
+            sys.exit("Mint pack members differ from manifest.json")
+        for a in assets:
+            if hashlib.sha256(pack.read(a["file"])).hexdigest() != a["sha256"]:
+                sys.exit(f"Mint pack: {a['file']} differs from manifest.json")
+    with zipfile.ZipFile(os.path.join(folder, "fallback.bin")) as pack:
+        if sorted(pack.namelist()) != ["person-far.glb", "person-near.glb", "person-seated-far.glb"] or pack.testzip():
+            sys.exit("Expected the three lab GLBs in fallback.bin")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--line", default="17")
     ap.add_argument("--synthetic", action="store_true", help="part 1 only (no world data needed)")
     args = ap.parse_args()
+    check_packs()
     faulthandler.dump_traceback_later(900, exit=True)  # the whole test: page.evaluate has no time limit
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -495,6 +518,7 @@ def main():
                 "Mint mixed detail": 0 < s["mint"]["detailed"] < s["mint"]["simplified"] and 0 < s["mint"]["tris"] < 210000,
                 "Mint hand and face detail, hysteresis, zoom": s["mint"]["detailSteps"] == [5800, 2200, 2200, 5800, 2200, 5800],
                 "Mint stable pose and clothes": s["mint"]["same"],
+                "Two packs, lab survives missing or corrupt Mint": s["mint"]["packs"],
                 "Mint textures decoded and shared": s["mint"]["textures"],
                 "Mint mirror only": s["mint"]["mirrorOnly"][0] == 0 < s["mint"]["mirrorOnly"][1],
                 "Mint outfits": s["mint"]["bodies"] == 5 and s["mint"]["looks"] >= 40 and s["mint"]["stable"],
@@ -536,10 +560,16 @@ def main():
             }
             fails += [f"synthetic: {k}" for k, ok in want.items() if not ok]
             if data and not args.synthetic:
+                requests = []
+                page.on("request", lambda req: requests.append(req.url) if "/assets/people/" in req.url else None)
                 for mode in ("", "&boxpeople"):
+                    requests.clear()
                     # (one seed for both, so the two drives are the same run)
                     page.goto(f"{base}/?line={args.line}&seed=7{mode}", timeout=300000)
                     page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+                    expected = [] if mode else [base + "/assets/people/fallback.bin", base + "/assets/people/mint/mint.bin"]
+                    if sorted(requests) != expected:
+                        fails.append(f"people requests {mode}: {requests}")
                     # (the page steps no game of its own: both drives are the test's steps only)
                     page.evaluate("document.getElementById('optAuto').checked = false; window.headless = true")
                     if mode:
