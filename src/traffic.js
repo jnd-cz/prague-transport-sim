@@ -875,7 +875,7 @@ export class Traffic {
   // Beyond the planned way, follow only forced continuations to a stop line. A junction can
   // have several unlit pieces shorter than braking distance (line 17, seed 2, #367). Looking
   // for a light must not draw a random turn. Stop at a fork or a path that makes no progress.
-  _lightAhead(lane, off, limit) {
+  _lightAhead(lane, off, limit, car) {
     while (off < limit) {
       if (lane.light) {
         const d = off + lane.path.length - lane.light.back;
@@ -883,7 +883,7 @@ export class Traffic {
       }
       if (off + lane.path.length >= limit) break;
       const outs = lane.outs || this.nextLanes(lane);
-      const next = outs.length === 1 ? (lane.outs ? outs[0].to : outs[0]) : null;
+      const next = car?.turnAhead?.from === lane ? car.turnAhead.to : outs.length === 1 ? (lane.outs ? outs[0].to : outs[0]) : null;
       if (!next) break;
       const d = off + lane.path.length + (this.connector(lane, next)?.path.length || 0);
       if (d <= off) break;
@@ -1289,7 +1289,7 @@ export class Traffic {
           // (nor where it could not give way at a place on the tracks with a tram there or coming, _spawnXing)
           const c = redNear || close || cars.some((o) => o.active && o.path === lane.path && Math.abs(o.s - s) < 12) || (lane.twin && this._onTwin(lane, null))
             || this._spawnXing(lane, s) ? null : this._carSlot();
-          if (c) Object.assign(c, { id: undefined, active: true, kind: 'road', lane, road: r, dir: lane.dir, conn: null, next: undefined, next2: undefined, next2From: null, lightGo: null, lightHold: null, lead: null, path: lane.path, s, d: 0, change: null, changedAt: undefined, v: 7 + this.rand() * 6, vNow: null, coast: null, hitTram: false, z: undefined, seen: null, why: null, waitFor: null, stood: 0 });
+          if (c) Object.assign(c, { id: undefined, active: true, kind: 'road', lane, road: r, dir: lane.dir, conn: null, next: undefined, next2: undefined, next2From: null, turnAhead: null, lightGo: null, lightHold: null, lead: null, path: lane.path, s, d: 0, change: null, changedAt: undefined, v: 7 + this.rand() * 6, vNow: null, coast: null, hitTram: false, z: undefined, seen: null, why: null, waitFor: null, stood: 0 });
         }
       }
     }
@@ -1575,7 +1575,7 @@ export class Traffic {
         if ((!L || (pastOwn && L === c.lane.light && !c.conn)) && mid && !mid.light && c.next2 && c.next2From === mid) {
           const cn = this.connector(mid, c.next2);
           const off = (c.conn ? c.conn.path.length - c.s : c.toEnd + (c.plan ? c.plan.path.length : 0)) + mid.path.length + (cn ? cn.path.length : 0);
-          const light = this._lightAhead(c.next2, off, 60);
+          const light = this._lightAhead(c.next2, off, 60, c);
           if (light) { lane = light.lane; L = lane.light; toLine = light.d; }
         }
         if (L) {
@@ -2070,12 +2070,33 @@ export class Traffic {
       seq.push([lane.path, off]);
     }
     if (lane && lane.path.length < 45) {
-      if (c.next2 === undefined || c.next2From !== lane) { c.next2 = this._chooseNext(lane); c.next2From = lane; }
+      if (c.next2 === undefined || c.next2From !== lane) {
+        c.next2 = c.turnAhead?.from === lane && !c.turnAhead.forced ? c.turnAhead.to : this._chooseNext(lane);
+        c.next2From = lane; c.turnAhead = null;
+      }
       if (c.next2) {
         const cn = this.connector(lane, c.next2);
         off += lane.path.length;
         if (cn) { seq.push([cn.path, off, true, cn]); off += cn.path.length; }
         seq.push([c.next2.path, off]);
+        // A short second lane can end on the first of a pair of tracks (line 37 seed 4, #1188).
+        // Plan through it while the car can wait before both. A car already on the tracks, one
+        // following the rails or one that sees both tracks needs no earlier turn decision.
+        const last = c.next2, end = off + last.path.length;
+        if (c.turnAhead?.from !== last && end < 45 && this.back && this._trackCrossings(last.path).some((x) => x.bOut === last.path.length)) {
+          const xs = this._wayCrossings(seq, 45, c);
+          if (xs.length === 1 && xs[0].kind === 'cross' && xs[0].dC > c.half && xs[0].dOut === end) {
+            const outs = this.nextLanes(last);
+            // A forced exit needs no early draw. Leave its normal choice in place on the next lane.
+            const forced = outs.length === 1;
+            if (outs.length) c.turnAhead = { from: last, to: forced ? outs[0] : this._chooseNext(last), forced };
+          }
+        }
+        if (c.turnAhead?.from === last) {
+          const exit = this.connector(last, c.turnAhead.to);
+          if (exit) seq.push([exit.path, end, true, exit]);
+          seq.push([c.turnAhead.to.path, end + (exit ? exit.path.length : 0)]);
+        }
       }
     }
     return seq;
@@ -2357,7 +2378,7 @@ export class Traffic {
     c.s = Math.max(0, Math.min(B.path.length, B.sOf(this._mOf(c.lane, c.s))));
     c.d -= d;
     c.lane = B; c.path = B.path; c.road = B.road; c.dir = B.dir;
-    c.next = undefined; c.next2 = undefined; c.next2From = null; c.plan = null; c.lightGo = null; c.lightHold = null;
+    c.next = undefined; c.next2 = undefined; c.next2From = null; c.turnAhead = null; c.plan = null; c.lightGo = null; c.lightHold = null;
     c.change = null; c.changedAt = this.game.clock;
     this.laneChanges = (this.laneChanges || 0) + 1;
   }

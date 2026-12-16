@@ -441,6 +441,30 @@ class TrafficScenes(unittest.TestCase):
         self.assertTrue(held)
         self.assertEqual(after, 4)
 
+    def test_car_looks_through_both_tracks_and_keeps_its_choice(self):
+        # A fork on the opposite track. The first look must include the turn onto our track.
+        r = self.page.evaluate('''() => {
+          const { build, addCar, laneOf } = window.S;
+          return ['fork', 'forced', 'along'].map(mode => {
+            const roads = [[-60,-10], [-10,-4], [-4,0], [0,30]].map(([a,b]) => ({p:[[a,0],[b,0]],o:1}));
+            if (mode !== 'forced') roads.push({p:[[0,0],[0,35]],o:1});
+            const back = mode === 'along' ? [[-60,0],[30,0]] : [[-1,100],[-1,-100]];
+            const T = build({roads, track:[[4,-100],[4,100]], back, format:'city'});
+            const c = addCar(T, {road:0, s:35, vNow:12, id:1, next:1});
+            c.plan = T.connector(c.lane, c.next);
+            let draws = 0;
+            T._chooseNext = a => { draws++; return laneOf(T,a.k+1); };
+            const seq = T._seq(c), xs = T._wayCrossings(seq,45,c);
+            const ours = xs.find(x => x.rt === T.route);
+            T._seq(c);
+            const early = draws;
+            do { c.s = c.path.length + 0.01; T._advance(c); } while (c.conn);
+            T._seq(c);
+            return [!!ours && ours.g.dC < ours.dC, early, draws, c.next2?.k];
+          });
+        }''')
+        self.assertEqual(r, [[True, 2, 2, 3], [True, 1, 2, 3], [False, 1, 2, 3]])
+
     def test_walker_does_not_return_from_a_blind_end_to_the_car_it_holds(self):
         r = self.page.evaluate('''() => {
           const { build, addWalker } = window.S;
