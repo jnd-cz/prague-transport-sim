@@ -34,6 +34,39 @@ RUN = """async () => {
   const A = window.ride, X = A.traffic, T = X.traffic, C = A.trams, J = A.junctions;
   A.paused = true;
   const out = { lanes: T.laneList.length, lightLanes: T.lightLanes.length, carHeads: T.heads.length, walkHeads: T.pedHeads.length, samples: [] };
+  // A ground lane into a tunnel: the last 3 m station reads the rock over the portal, or the
+  // layer ends at the mouth and an axle past it reads the rock. An unrelated road stays above.
+  const { Path, carPose } = await import('/src/traffic.js');
+  const R = { build: 'p', edges: { a: [0, 1, 2, 4], b: [1, 2, 3, 5], level: [0, -1, 0, 0],
+    xy: [[-10000, 0, 10000, 0], [0, 0, 20000, 0], [20000, 0, 10000, 0], [0, -4000, 0, 8000]] } };
+  const C0 = { roads: 'p', kinds: ['drive'], lanes: { edge: [0, 1, 2, 3], dir: [1, 1, 1, 1], kind: [0, 0, 0, 0],
+    from: [0, 0, 0, 0], to: [1000, 2000, 1000, 800], i: [0, 0, 0, 0], w: [300, 300, 300, 300], off: [0, 0, 0, 0] },
+    joins: { a: [0, 1], b: [1, 2] }, rails: [[1, 0, 2000, 7, 0, 20000]] };
+  const level = (x) => x >= -2 && x <= 22 ? 107 : 100;
+  const portal = Object.create(T);
+  portal.ground = { surface: level, way: () => () => 99.88, roadHeights: { roads: 'p', step: 3, reads: { layer: 0, ground: 0 },
+    height: (e, p, x) => e === 0 ? (x > 0 ? NaN : 100) : level(x) } };
+  portal.roads = [];
+  portal._loadCityLanes(R, C0, () => {});
+  const z = (e, x) => carPose(portal.roadOf.get(e).hf, x, 0, 1, 0).z;
+  out.portal = [z(0, -1), z(2, 21), z(3, 0), portal.cityLane[2][0].path.hf(21, 0)];
+  const entryWalk = { path: new Path([[-6, 0], [0, 0]]), links: [[], []] };
+  const bore = { path: new Path([[0, 0], [20, 0]]), links: [[], []], under: true };
+  entryWalk.links[1].push({ walk: bore, s: 0 });
+  bore.links[0].push({ walk: entryWalk, s: 6 });
+  portal.foot = { step: 3 };
+  out.portal.push(portal._walkHeight({ walk: entryWalk, s: 5 }, -1, 0), portal._walkHeight({ walk: bore, s: 1 }, 1, 0));
+  // The actual mouth on the same level: preserve the approach grade, even near a tunnel.
+  portal.ground.surface = (x) => x >= -2 && x <= 22 ? 100.5 : 100;
+  out.portal.push(portal.cityLane[0][0].path.hf(1, 0), portal._walkHeight({ walk: entryWalk, s: 5 }, -1, 0));
+  portal.ground.surface = level;
+  entryWalk.links[1].length = 0;
+  out.portal.push(portal._walkHeight({ walk: entryWalk, s: 5 }, -1, 0));
+  // A road-only tunnel and an adjacent unheighted walk stay on their surveyed surface.
+  entryWalk.links[1].push({ walk: bore, s: 0 });
+  portal.roads = [];
+  portal._loadCityLanes(R, { ...C0, rails: [] }, () => {});
+  out.portal.push(portal.cityLane[0][0].path.hf(1, 0), portal._walkHeight({ walk: entryWalk, s: 5 }, -1, 0));
   // The passing car on city17, seed 1 at s 12073 (#1193): lane beside a tram on the rails. Only the traffic on
   // the lane being entered changes here. A timetable tram over the road or clear of the lane leaves it usable.
   const A0 = T.laneList.find((l) => l.left && !l.right && l.path.length > 70 && l.left.path.length > 70);
@@ -59,7 +92,6 @@ RUN = """async () => {
     blocked([car(0, 210)], 8), blocked([car(15)], 8)];
   // A connector ending in two short lanes before the tram's tail (Kobylisy, city17). The standing tram is
   // visible through a forced exit, but the car makes no turn choice just for this look.
-  const { Path } = await import('/src/traffic.js');
   const laneAt = (a, b) => ({ path: new Path([[a, 0], [b, 0]]) });
   const a = laneAt(0, 10), b = laneAt(10, 11.66), end = laneAt(11.66, 12.37), on = laneAt(12.37, 65);
   const approach = { ...pass, path: a.path, s: 0, next: b, next2: end };
@@ -172,6 +204,7 @@ def main():
         for s in r["samples"]:
             print("  ", json.dumps(s))
         last = r["samples"][-1]
+        check(r["portal"] == [100, 100, 107, 100, 100, 100, 100.5, 100.5, 107, 107, 107], f"surface at a tunnel mouth: {r['portal']}")
         check(r["tail"] == [True, False, False, 3], f"tram beyond a short lane: {r['tail']}")
         check(r["spawn"] == [True, True, False, False, False], f"spawning on a tram's lane: {r['spawn']}")
         check(r["passing"] == [True, False, False, False, True, True, False], f"passing into a tram's lane: {r['passing']}")
