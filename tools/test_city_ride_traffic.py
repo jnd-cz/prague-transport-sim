@@ -118,6 +118,37 @@ RUN = """async () => {
   out.circle.push(us.waitFor === other, last.active);
   tick(); tick();
   out.circle.push(last.active, queue.cyclesBroken);
+  // A enters last. Waiting just short of B would stop A across C's way. C
+  // must still respect D beyond that crossing, or A if it can no longer stop.
+  const triangle = (speed, gap, fourth) => {
+    const trams = Object.create(C);
+    trams._sameTrack = () => false;
+    trams._orderSeen = null;
+    const points = (x, y, dx, dy, n) => Array.from({ length: n }, (_, i) => [x + i * dx, y + i * dy]);
+    const tram = (id, pts, way) => ({ id, key: id, n: {}, pts, way, v: 1, s: 0, length: 30, sigRoom: Infinity });
+    const a = { ...tram('A', [[0, 0]], points(2, 0, 2, 0, 40)), me: true, v: speed };
+    const b = tram('B', points(38 + gap, 4, 0, -2, 5), points(38 + gap, 6, 0, 2, 10));
+    const c = tram('C', points(24, 10, 2, 0, 9 + gap / 2), points(24, 8, 0, -2, 10));
+    const all = [b, c, a];
+    if (fourth) all.push(tram('D', [[24, -8]], [[26, -8], [28, -8]]));
+    trams._crossings(all, trams._hits(all));
+    return [trams.meYield.to, trams.meYield.at, b.n.yieldTo, c.n.yieldTo];
+  };
+  out.triangle = [triangle(2, 0, false), triangle(2, 0, true), triangle(9, 0, false), triangle(2, 24, false)];
+  // The return trip runs beside the outbound one. A car already on the
+  // former turns against the latter. Keep the opposing pass's own entry.
+  const passes = (city, reverse) => {
+    const t = Object.create(Object.getPrototypeOf(T));
+    t.game = { data: { line: city ? 'city' : '23' } };
+    t.ground = { profile: { overBridge: () => false } };
+    const near = (x) => ({ d: x / 22, s: 1000 + x });
+    const far = (x) => ({ d: Math.abs(50 - x) / 7.5, s: reverse ? 200 - x : 200 + x });
+    t.route = { at: () => ({ x: 0, y: 1, hx: 1, hy: 0 }), nearest: (x) => near(x).d < far(x).d ? near(x) : far(x),
+      passes: (x, y, d) => [near(x), far(x)].filter((q) => q.d <= d) };
+    const seq = [[{ length: 60, at: (x) => ({ x, y: 0 }) }, -17]];
+    return t._wayCrossings(seq).map((x) => x.dC);
+  };
+  out.passes = [passes(true, true), passes(true, false), passes(false, true)];
   const sample = () => {
     const cars = T.cars.filter((c) => c.active), w = (T.slots || []).filter(Boolean);
     out.samples.push({ clock: Math.round(A.game.clock), cars: cars.length, moving: cars.filter((c) => (c.vNow ?? 0) > 1).length, walkers: w.length,
@@ -219,6 +250,9 @@ def main():
             print("  ", json.dumps(s))
         last = r["samples"][-1]
         check(r["portal"] == [100, 100, 107, 100, 100, 100, 100.5, 100.5, 107, 107, 107], f"surface at a tunnel mouth: {r['portal']}")
+        check(r["triangle"] == [["C", 22, "C", None], ["C", 22, "C", "D"], ["B", 36, "C", "A"], ["B", 60, "C", "A"]],
+              f"three tram crossings: {r['triangle']}")
+        check(r["passes"] == [[-17, 14], [-17], [-17]], f"crossing another pass of our route: {r['passes']}")
         check(r["circle"] == [True, True, True, False, 1], f"city tram wait circle: {r['circle']}")
         check(r["tail"] == [True, False, False, 3], f"tram beyond a short lane: {r['tail']}")
         check(r["spawn"] == [True, True, False, False, False], f"spawning on a tram's lane: {r['spawn']}")
