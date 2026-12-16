@@ -528,7 +528,9 @@ Variables: v (m/s), p (accelerator position 1–99, continuous), I (car current)
   R_damp and the start currents below with the wiring diagram's values.)
 - **Drive, p < 75**: 600 = I·(R_acc(p) + R_damp) + 2·(E + I_m·R_m). R_acc(p) [assumed]: linear,
   R_acc = 2.835 Ω × (77 − p)/76 [inferred, 8.1]. R_damp = 1.05 Ω, then 0.7, then 0 in the first
-  ≈0.2 s [A, 8.1]. Solve for I each tick (bisection on I_m).
+  ≈0.2 s [A, 8.1]. Within a TE 022 chart interval the rpm at 300 V is linear in motor
+  current. Multiplying the voltage balance by this rpm gives a quadratic. `motorCurrent` in
+  `src/tr37.js` finds the interval and takes the smaller root. Below 60 A it uses linear flux.
 - **Limiting relay**: if I < I_set·0.97 → p += 20·dt; if I > I_set·1.15 → p −= 20·dt; else hold
   (band [assumed]; the real relay chatters). Under this rule the current at standstill reaches its
   setting once p ≈ 7 (step 1) to ≈46 (step 5), after 0.3–2.3 s; with the dampers the very first
@@ -656,9 +658,12 @@ confirms 7.43 for these cars [A].
   `tram.eq.peakBrakeA` records the simulated per-car peak since the shift started.
   With early wiring the fixed-speed peak is about 1.71 kA. An empty car initially at 50 km/h on
   level track coasts for six seconds, then slides on reconnection and peaks near 1.34 kA.
-  The city and line steps (1/60 and 1/30 s) agree within 1% at 30, 50 and 70 km/h in
-  `tools/test_traction.py`. These peaks are model estimates. We have no measured transient,
-  commutation limit or damage threshold.
+  The city and line steps give the same peaks at 30, 50 and 70 km/h in `tools/test_traction.py`.
+  These peaks are model estimates. We have no measured transient, commutation limit or damage threshold.
+- **Handing over to the shoes** (#640). Each 1/30 s line tick advances the equipment and wheels
+  twice, at the city's 1/60 s step. A coarser step could miss the LO drop. After 16 s on drive 2
+  down 25 ‰ with 140 passengers in two cars, a direct change to brake 5 took 126.62 m to stop
+  on the line. Both pages now take 59.37 m in that test, against 59.84 m at 480 Hz.
 - The button **TLM** (*tlačítko průjezdu mycím strojem*, "washing plant") bridges SN and DBR [A]: LS
   and M1 close without line voltage. M1 releases the shoe brakes (BR1), so this is the circuit behind
   DP's procedure for a car stopped on a section insulator: unpark, press "Mycí stroj" with the drive

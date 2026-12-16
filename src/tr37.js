@@ -126,25 +126,33 @@ export function motor(Im, phi = 1) {
   return [lin(Im, MI, N_FULL) * (1 - w) + lin(Im, MI, N_WEAK) * w, lin(Im, MI, T_FULL) * (1 - w) + lin(Im, MI, T_WEAK) * w];
 }
 
-// back-EMF of one motor at current Im turning at n rpm: (300 V − I·R) × n / n300
-function emf(Im, n, phi) {
-  const i = Math.min(Im, CHART);
-  return ((300 - i * C.rMotor) * n) / motor(i, phi)[0];
+// Solve V − R·I + n·E(I) = 0 for one group. E is back-EMF per rpm and n is negative
+// in drive, positive in the brake loop. Below the chart E is linear, above it constant.
+// Within the chart locate the interval first. Its rpm at 300 V is linear in I, so
+// multiplying through by rpm leaves a quadratic in current above the lower knot.
+function motorCurrent(V, R, n, phi) {
+  const w = Math.min(1, (1 - phi) * 2 * C.weakScale), r = C.rMotor;
+  let lo = 0, hi = MI.length - 1;
+  let low = N_FULL[lo] * (1 - w) + N_WEAK[lo] * w, high = N_FULL[hi] * (1 - w) + N_WEAK[hi] * w;
+  const sat = (V + n * (300 - r * CHART) / high) / R;
+  if (sat >= CHART) return sat;
+  const f = (300 - r * MI[0]) / low;
+  if (V - R * MI[0] + n * f <= 0) return Math.max(0, (V + n * C.remanence) / (R - n * (f - C.remanence) / MI[0]));
+  while (hi - lo > 1) {
+    const j = (lo + hi) >> 1, i = MI[j], rpm = N_FULL[j] * (1 - w) + N_WEAK[j] * w;
+    if ((V - R * i) * rpm + n * (300 - r * i) > 0) { lo = j; low = rpm; }
+    else { hi = j; high = rpm; }
+  }
+  const i = MI[lo], slope = (high - low) / (MI[hi] - i);
+  const a = -R * slope, b = (V - R * i) * slope - R * low - n * r, c = (V - R * i) * low + n * (300 - r * i);
+  // Smaller root, rationalized to avoid cancellation near the lower knot.
+  const x = i + 2 * c / (Math.sqrt(Math.max(0, b * b - 4 * a * c)) - b);
+  return Math.max(i, Math.min(MI[hi], x));
 }
 
-// one motor group's current with resistance R in the car's common lead (it carries both groups, 2·Im):
-// U = 2·Im·R + 2·(E + Im·Rm), solved by bisection (E grows with the current: one root)
+// Two motors in series per group, both groups' currents through the common lead R.
 export function groupCurrent(U, v, R, phi) {
-  const n = Math.abs(v) * RPM;
-  // Above the chart the EMF is independent of current, so solve the resistive part directly.
-  const saturated = (U / 2 - emf(CHART, n, phi)) / (R + C.rMotor);
-  if (saturated >= CHART) return saturated;
-  let lo = 0, hi = 600; // preserve the calibrated bisection grid below the chart end
-  for (let i = 0; i < 22; i++) {
-    const Im = (lo + hi) / 2;
-    if (U - 2 * Im * R - 2 * (emf(Im, n, phi) + Im * C.rMotor) > 0) lo = Im; else hi = Im;
-  }
-  return (lo + hi) / 2;
+  return motorCurrent(U / 2, R + C.rMotor, -Math.abs(v) * RPM, phi);
 }
 
 // rail force of a car's four motors (N): traction at group current Im loses the gears' 3 %, the brake at
@@ -181,15 +189,7 @@ export const brakeR = (p) => (C.accBrake * (p - 1)) / 98;
 export function loopCurrent(v, p, phi) {
   const n = Math.abs(v) * RPM;
   if (n < 1) return 0;
-  const R = C.rMotor + C.rLoop + brakeR(p);
-  const saturated = emf(CHART, n, phi) / R;
-  if (saturated >= CHART) return 2 * saturated;
-  let lo = 0, hi = CHART;
-  for (let i = 0; i < 20; i++) {
-    const Im = (lo + hi) / 2;
-    if (emf(Im, n, phi) - Im * R > 0) lo = Im; else hi = Im;
-  }
-  return lo + hi; // (2 · the mid-point: two groups)
+  return 2 * motorCurrent(0, C.rMotor + C.rLoop + brakeR(p), n, phi);
 }
 
 // the step a pedal angle is on (0 below the first)
