@@ -204,10 +204,12 @@ function speedo(d) {
   }
   s += '<text x="0" y="32" class="kmh">km/h</text>';
   s += '<rect x="-29" y="42" width="58" height="16" rx="2" fill="#050505" stroke="#3a3d3c"/><text class="odo" x="0" y="54.5">000000</text>';
+  // Both triangles point inward to the ends of the white ticks at radius 88.
+  const mark = 'd="M-8,-98.5 H8 L0,-88 Z" stroke-linejoin="round" stroke-width="1"';
   s += '<g class="limAhead" opacity="0" fill="#ffda25">' +
-    '<circle r="92" pathLength="360" transform="rotate(-90)" fill="none" stroke="#ffda25" stroke-width="6" stroke-dasharray="0 360"/>' +
-    '<path d="M-9,-95 H9 L0,-78 Z" stroke="#271c00" stroke-width="1.5"/></g>';
-  s += '<path class="lim" d="M0,-99 L-7,-86 L7,-86 Z" fill="#ff3b30" stroke="#fff" stroke-width=".8" visibility="hidden"/>';
+    '<circle r="93" pathLength="360" transform="rotate(-90)" fill="none" stroke="#ffda25" stroke-width="5" stroke-dasharray="0 360"/>' +
+    `<path ${mark} stroke="#271c00"/></g>`;
+  s += `<path class="lim" ${mark} fill="#ff3b30" stroke="#fff" visibility="hidden"/>`;
   return `${s}<path class="ndl" d="M-3.5,8 L0,-80 L3.5,8 Z" fill="#f6f4ea"/><circle r="9" fill="#2a2d2c" stroke="#555"/></svg>`;
 }
 const crank = (w) => `<svg viewBox="0 0 120 110" width="${w}" height="${(w * 110) / 120}"><rect x="8" y="8" width="104" height="94" rx="6" fill="#d8dbd9" stroke="#555"/>` +

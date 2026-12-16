@@ -60,6 +60,16 @@ LIMITS = """() => {
   g.tram = Object.create(game.tram);
   const dials = [...document.querySelectorAll('#dash .speedo')];
   if (dials.length !== 3) bad.push('missing full, folded or touch dial');
+  // The white ticks end at radius 88. Both marks taper towards them from the rim.
+  for (const dial of dials.filter(d => d.offsetWidth)) { // hidden SVGs have no hit-test geometry
+    for (const mark of dial.querySelectorAll('.lim, .limAhead path')) {
+      const box = mark.getBBox();
+      if (box.y + box.height > -88 || !mark.isPointInFill(new DOMPoint(5, -97)) || mark.isPointInFill(new DOMPoint(5, -89)))
+        bad.push('limit mark reversed or covering ticks');
+    }
+    const arc = dial.querySelector('.limAhead circle');
+    if (arc.r.baseVal.value - Number(arc.getAttribute('stroke-width')) / 2 <= 88) bad.push('arc covers ticks');
+  }
   const shown = hud.panel.speedShown;
   for (const [limit, v, d, speed, assist, opacity, arc] of [
     [50, 20, 150, 40, true, 0, 0], [50, 20, 105, 40, true, .5, 67.5],
