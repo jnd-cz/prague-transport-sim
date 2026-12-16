@@ -5,7 +5,9 @@ src/tileObjects.js): python -P -E tools/test_line_tile_objects.py [LINE]
 The line (23, the shortest to load) is opened with the switch: the page builds no tree and of the buildings only the
 bridge models, the tiles' objects are held for the tiles the ground draws and for every tile to the fog's end round
 the camera, each tree of the held tiles' files is drawn once, and the trees take the weather (another colour in
-autumn, thinner in winter, their own again when dry)."""
+autumn, thinner in winter, their own again when dry). Then a shift starts and the dev overlay (F8) shows a placeholder
+for every record of the held tiles of each kind no model draws (src/debugOverlay.js, #1145: the line's feature layer is
+not read)."""
 import faulthandler
 import json
 import os
@@ -24,6 +26,14 @@ class Quiet(serve.NoCache):
     def log_message(self, *args):
         pass
 
+
+# the held tiles' records of each kind the overlay stands a placeholder for, and the placeholders it shows
+FEATS = """async () => {
+  const { PLACEHOLDER } = await import('/src/features.js'), want = {};
+  for (const f of window.tileObjects.feats.values()) for (const k of f.kinds()) if (PLACEHOLDER[k]) want[k] = (want[k] || 0) + f.of(k).length;
+  return want;
+}"""
+SHOWN = """() => { const shown = {}; window.scene.traverse((o) => { if (o.isInstancedMesh && o.name.startsWith('placeholder:')) shown[o.name.slice(12)] = o.count; }); return shown; }"""
 
 STATE = """async () => {
   const O = window.tileObjects;
@@ -96,6 +106,14 @@ def main():
             page.goto(f"http://127.0.0.1:{server.server_port}/?line={line}&seed=1&ground=tiles&objects=tiles", timeout=120000)
             page.wait_for_function("() => window.world && window.worldTimes && window.tileObjects", timeout=240000)
             r = page.evaluate(STATE)
+            page.wait_for_function("() => document.getElementById('loading')?.classList.contains('hidden')", timeout=240000)
+            page.evaluate("async () => { window.headless = true; const { startShift } = await import('/tools/bench/shift.js'); await startShift(); }")
+            page.wait_for_function("() => window.tileObjects.settled", timeout=120000)
+            page.wait_for_timeout(2000)   # (the shift's start drops the overlay, src/main.js debugOverlay.reset: a key before it is lost)
+            want_ph = page.evaluate(FEATS)
+            page.keyboard.press("F8")
+            page.wait_for_timeout(1500)
+            shown_ph = page.evaluate(SHOWN)
             browser.close()
     finally:
         server.shutdown()
@@ -104,6 +122,8 @@ def main():
         print(("ok   " if ok else "FAIL ") + what)
         if not ok:
             fails.append(what)
+    if want_ph or not r["layers"] or "features" in r["layers"]:
+        check(bool(want_ph) and shown_ph == want_ph, f"the overlay's placeholders, the held tiles' records: {shown_ph} of {want_ph}")
     held, drawn, want = set(r["held"]), set(r["drawn"]), set(r["want"])
     has = {f"{t['e']},{t['n']}" for t in index["tiles"] if t.get("buildings") or t.get("trees")}
     # (the zebras' paint and the survey's decks too where the build's index names their layers, batch N on; the placed
