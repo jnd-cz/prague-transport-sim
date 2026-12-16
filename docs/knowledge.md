@@ -3278,13 +3278,15 @@ Review these when realism matters; most move into the build in M2.
   and right-turning switch of a pair, L1/L2 or a trailing 1/2 their order along the way): matched to the forks by the
   stops and streets the way in passes and where the ways lead (Claude, 2026-12-14), 70 clear or likely, recorded in
   data/truth.json `switchNumbers` with each row's reason. With those 70 facts, 282 of 715 facing switch records
-  carried a number. The 2026-12-16 review (#1252) matched 34 of 35 answers on 38 cards. The 31 new place and
-  heading facts cover 34 records (506, 507 and 767 each have two approaches to one fork), taking the total to 310.
-  A fact takes precedence over OSM. Its optional `rows` tell tools/switch_numbers_review.py which register entries
-  share a plate. Palmovka and Tylovo náměstí each have one three-way fork for a pair of switches (544P/L and
-  723P/L). At Průběžná the maintainer's photo suggests R05 replaced 605. R07 and R09 already have their own
-  speed switch plates ahead of the fork. Three cards remain in reports/review/switch-numbers.json and 14 rows
-  have no open candidate. At Vozovna Strašnice the indicated left into the depot carries OSM ref 752. The register
+  carried a number. The 2026-12-16 review (#1252) matched 34 of 35 answers on 38 cards. Those answers and the two
+  Nádraží Hostivař corrections add 33 place and heading facts covering 36 records (506, 507 and 767 each have two approaches to one fork), taking the total to 310.
+  A fact takes precedence over OSM. At Palmovka (544P and 544L) and Tylovo náměstí (723P and 723L) one graph
+  fork represents two switches. Each lamp has its own plate with one letter (maintainer, 2026-12-16). The
+  placement records them as `number` and `secondNumber`. At Průběžná the maintainer's photo suggests R05
+  replaced 605. The fact's `rows` tells the review tool which entries this covers. R07 and R09 already have their own
+  speed switch plates ahead of the fork. Three cards remain in reports/review/switch-numbers.json and 12 rows
+  have no open candidate. At Nádraží Hostivař, 793P and 793L lead into the loop and 794 lies farther in
+  (maintainer, 2026-12-16). OSM has 739.P and 739.L on entry. At Vozovna Strašnice the indicated left into the depot carries OSM ref 752. The register
   also lists 576 for the same approach.
 - **Switches worked at the radio's receiver** (`src/switchRadio.js`, #1254; the maintainer on #1254, 2026-12-14): a
   tram's front passing a facing switch's receiver, RECEIVER 20 m before its tip, asks for its way; the switch moves

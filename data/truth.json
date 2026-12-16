@@ -23077,7 +23077,7 @@
   ]
  },
  "switchNumbers": {
-  "note": "A facing switch's number on the plate under its lamp (#1252), from the register or the maintainer's review. A fact takes precedence over OSM. `at` is the fork (lat, lon), `heading` the way in (degrees, east 0, north 90, within 3 m and 30 degrees), `number` the plate text. L/P are the left and right switches of a pair. Optional `rows` names the register entries covered by one plate, including a replacement.",
+  "note": "A facing switch's number on the plate under its lamp (#1252), from the register or the maintainer's review. A fact takes precedence over OSM. `at` is the fork (lat, lon), `heading` the way in (degrees, east 0, north 90, within 3 m and 30 degrees), `number` the plate text. L/P are the left and right switches of a pair. Each lamp has one plate. Where the graph combines both switches of a pair, `secondNumber` names the other lamp. Optional `rows` records a replacement in the register.",
   "places": [
    {
     "at": [
@@ -23778,12 +23778,9 @@
      14.472855
     ],
     "heading": -7.5,
-    "number": "544P/L",
-    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: both 544P and 544L answered A from Libeňský most, one three-way fork on the graph",
-    "rows": [
-     "544P",
-     "544L"
-    ]
+    "number": "544P",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: both 544P and 544L answered A from Libeňský most, one three-way fork on the graph; one plate per lamp with its own letter (maintainer, 2026-12-16)",
+    "secondNumber": "544L"
    },
    {
     "at": [
@@ -23872,12 +23869,9 @@
      14.432411
     ],
     "heading": 99.5,
-    "number": "723P/L",
-    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: from Bruselská left to I. P. Pavlova, one three-way fork on the graph (OSM 8568930327 ref 723.P and 4715158574 ref 723.L)",
-    "rows": [
-     "723P",
-     "723L"
-    ]
+    "number": "723P",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: from Bruselská left to I. P. Pavlova, one three-way fork on the graph (OSM 8568930327 ref 723.P and 4715158574 ref 723.L); one plate per lamp with its own letter (maintainer, 2026-12-16)",
+    "secondNumber": "723L"
    },
    {
     "at": [
@@ -23941,6 +23935,24 @@
     "heading": -111.9,
     "number": "780",
     "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: from Masarykovo nádraží towards Hlavní nádraží (OSM 4704898322 ref 718, register 718 is at Vypich)"
+   },
+   {
+    "at": [
+     50.053045,
+     14.53634
+    ],
+    "heading": 10.2,
+    "number": "793L",
+    "source": "maintainer, 2026-12-16, and prazsketramvaje.cz register 2006041262: Nádraží Hostivař do obratiště, right then left on entry before 794 in the loop. OSM node 1134833677 ref 739.L has the digits transposed (739 is at Olšanské hřbitovy)."
+   },
+   {
+    "at": [
+     50.053004,
+     14.536149
+    ],
+    "heading": 10.8,
+    "number": "793P",
+    "source": "maintainer, 2026-12-16, and prazsketramvaje.cz register 2006041262: Nádraží Hostivař do obratiště, right then left on entry before 794 in the loop. OSM node 1134833648 ref 739.P has the digits transposed (739 is at Olšanské hřbitovy)."
    },
    {
     "at": [

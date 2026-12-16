@@ -26,7 +26,7 @@ class Frame:
         return x / 1000.0, y / 1000.0
 
 
-def cards(number=None, facts=(), speed=None, row="806"):
+def cards(number=None, facts=(), speed=None, row="806", second=None):
     g = graph()
     with tempfile.TemporaryDirectory() as tmp:
         p = Path(tmp) / "reg.html"
@@ -37,7 +37,7 @@ def cards(number=None, facts=(), speed=None, row="806"):
         rows = S.register(p)
     sw = [{"id": "switch:1", "trunk": 1, "dir": 1, "at": [0, 500.0]}]
     if number or speed:
-        sw.append(dict(sw[0], id="switch:2", number=number, speed=speed))
+        sw.append(dict(sw[0], id="switch:2", number=number, secondNumber=second, speed=speed))
     stops = [{"name": "Újezd", "q": [480.0, 5.0]}]
     streets = [("Vítězná", [[0.0, 3.0], [480.0, 3.0]])]
     return rows, S.cards(rows, sw, cp.Net(g), g, Frame(), stops, streets, [{"n": "806", "reason": "a guess"}], facts)
@@ -58,11 +58,15 @@ class Cards(unittest.TestCase):
     def test_the_speed_switch_already_has_its_plate(self):
         self.assertEqual(cards(speed={"number": "R07"}, row="R07")[1][0], [])
 
-    def test_a_shared_plate_covers_both_rows_only_when_built(self):
-        facts = [{"number": "806P/L", "rows": ["806P", "806L"]}]
-        for n in facts[0]["rows"]:
-            self.assertEqual(cards("806P/L", facts, row=n)[1][0], [])
-            self.assertEqual(len(cards(None, facts, row=n)[1][0]), 1)
+    def test_the_second_lamp_covers_its_own_row(self):
+        for n in ("723P", "723L"):
+            self.assertEqual(cards("723P", second="723L", row=n)[1][0], [])
+        self.assertEqual(len(cards("723P", row="723L")[1][0]), 1)
+
+    def test_replacement_only_when_built(self):
+        facts = [{"number": "R05", "rows": ["R05", "605"]}]
+        self.assertEqual(cards("R05", facts, row="605")[1][0], [])
+        self.assertEqual(len(cards(None, facts, row="605")[1][0]), 1)
 
     def test_the_newest_answer_can_withdraw_a_pick(self):
         _, (found, _) = cards()

@@ -11,8 +11,8 @@ fact, else OSM's `ref` at its fork. The register of radio-controlled switches on
 matched to the forks by the stops and streets their ways pass (2026-12-14); the rows that did not match clearly are
 cards here (the maintainer: "Not sure if it should be made into review cards" ... "yes please").
 
-**A card** a live register row no plate accounts for (`number`, `speed.number`, and the fact's `rows` where a
-plate serves two switches on one graph fork or the maintainer identified a replacement number), keyed
+**A card** a live register row no plate accounts for (`number`, `secondNumber`, `speed.number`, and the fact's
+`rows` where the maintainer identified a replacement number), keyed
 by the number (`switchnumber:550`): the open (unnumbered) facing switches within NEAR m of the stops and streets named
 as its place, the nearest MAX_CANDS, each a letter, drawn with its way in (WAY_BACK m) and its ways out (WAY_ON m) in
 its colour, the stops and streets its way in passes named. `--hints`: a JSON list of {n, reason} shown as a first
@@ -128,7 +128,7 @@ def cards(rows, switches, net, g, frame, stops, streets, hints=None, facts=()):
     import shapely
     import city_placement as cp
     passes = cp.passes_of(g)
-    have = {s.get("number") for s in switches if s.get("number")}
+    have = {s[key] for s in switches for key in ("number", "secondNumber") if s.get(key)}
     have.update(s["speed"]["number"] for s in switches if s.get("speed"))
     for fact in facts:
         if fact["number"] in have:
