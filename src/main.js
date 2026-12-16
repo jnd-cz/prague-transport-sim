@@ -1007,26 +1007,36 @@ let review = null;
 if (params.has('review')) {
   review = new Review({ scene, camera, canvas, data, route, ground, world, url: params.get('review'), at: parseAt(params.get('at')), renderer });
   window.review = review;
-} else if (params.has('seed') && params.has('at')) replayTo(+params.get('seed'), +params.get('at'));
+} else if (params.has('seed') && (params.has('at') || params.has('t'))) {
+  replayTo(params.get('replay') || 'drive', +params.get('seed'), { at: +(params.get('at') ?? Infinity), t: +(params.get('t') ?? Infinity) });
+}
 else {
   $('menu').classList.remove('hidden');
   if (params.has('reftest') && String(data.line) === REF_LINE) perfTest.start(true); // (the reference run, opened from another line)
 }
 requestAnimationFrame(frame);
 
-// ?seed=N&at=S: the traffic check's run with that seed (tools/traffic_lint.js: the same settings and
-// seeded stream, the autopilot driving), stepped without drawing until our tram reaches s, then handed
-// over paused with the inspector on: a stuck scene or a reported moment of such a run, as it was (#157)
-async function replayTo(seed, at) {
-  const { trafficRun } = await import('../tools/traffic_lint.js');
+// ?replay=CHECK&seed=N&at=S (or &t=T, the run's game seconds): a seeded check's run (tools/headless.py CHECKS) with
+// that seed, stepped without drawing as the check steps it until our tram reaches s or the run's clock t, then handed
+// over paused with the inspector on: a stuck scene or a reported moment of such a run, as it was (#157, #1338). u3,
+// redruns, stops and traffic are one drive (`drive`, the default); the weathers and the loads the same drive with
+// theirs. Its level the run's: the address's ?traffic= as the check's page had it, else startRun's. Each check's
+// own watchers only read, so the drive is the check's (tools/test_repeat.py holds the replay to the check's state).
+const REPLAY_WEATHER = { autumn: 'leaves', rain: 'rain', winter: 'snow' }, REPLAY_LOAD = { load10: 0.1, load90: 0.9 };
+async function replayTo(check, seed, { at = Infinity, t = Infinity } = {}) {
+  const { run } = await import('../tools/bench/stops.js');
   const t0 = performance.now();
-  await trafficRun({ seed, stopAt: at, progress: (msg) => { document.title = msg; } });
-  document.title = `Replay: seed ${seed}, s ${Math.round(window.game.tram.s)}`;
+  try {
+    await run(seed, { weather: REPLAY_WEATHER[check], load: REPLAY_LOAD[check], stopAt: at, stopT: t, progress: (msg) => { document.title = msg; } });
+  } finally { window.headless = false; }
+  const g = window.game, where = `s ${Math.round(g.tram.s)}, ${Math.round(g.clock - window._u3.t0)} s in`;
+  document.title = `Replay: ${check}, seed ${seed}, ${where}`;
   inspect.toggle(true); // (it starts the game running: paused after it)
   inspect.paused = true;
-  window.game.paused = true;
-  window.game.msg(`Replay of the traffic check, seed ${seed}: s ${Math.round(window.game.tram.s)} after ${((performance.now() - t0) / 1000).toFixed(0)} s`, 'info', 10);
+  g.paused = true;
+  g.msg(`Replay of ${check}, seed ${seed}: ${where}, after ${((performance.now() - t0) / 1000).toFixed(0)} s`, 'info', 10);
 }
+window.replayTo = replayTo; // (tools/test_repeat.py: the replay against the check's own run)
 
 // ------------------------------------------------------------------ performance overlay (src/perfTest.js)
 const perfOverlay = new PerfOverlay(renderer, canvas, () => scaleSet);
