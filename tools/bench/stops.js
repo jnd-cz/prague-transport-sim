@@ -44,6 +44,8 @@ export function stopsWatch(game) {
   };
   // #1203: a call's actual crossings from the consist's counters. Keep the stop as of this step's start:
   // the last passenger off can end the trip in this very step. A drive cut short has no final dwell.
+  // RideGame starts at its selected call without the line game's opts.startStop. Capture it before nextStop moves.
+  const first = game.stops[game.opts.startStop ?? game.nextStop];
   const calls = new Map(), pax = game.pax;
   let boarded = pax?.boarded, alighted = pax?.alighted, since = null, reason = null;
   // The autopilot closes once the doorway is clear, the departure time has come and nobody runs for it.
@@ -208,7 +210,7 @@ export function stopsWatch(game) {
         // (the departures on time by D 1/2 § 16: from the first stop 0-59 s after the timetable's time, from the others 0-179 s; the
         // timetable has whole minutes only, #460. The terminus is left out)
         depOnTime: ((D) => (D.length ? +(D.filter((x) => x.dev >= 0 && x.dev < (x.first ? 60 : 180)).length / D.length).toFixed(2) : null))(
-          game.stops.filter((x, i) => i < game.stops.length - 1 && x.departClock != null && x.sched != null).map((x) => ({ dev: x.departClock - x.sched, first: x === game.stops[game.opts.startStop] }))),
+          game.stops.filter((x, i) => i < game.stops.length - 1 && x.departClock != null && x.sched != null).map((x) => ({ dev: x.departClock - x.sched, first: x === first }))),
         stretches: R.stretches.map((q, i) => ({ to: q.to, drive: q.drive, brake: q.brake, secs: Math.round((R.stretches[i + 1]?.t0 ?? game.clock) - (q.tMove ?? q.t0)), quick: q.quick == null ? null : Math.round(q.quick), hand: q.hand == null ? null : Math.round(q.hand), sched: q.sched == null ? null : Math.round(q.sched), tt: q.tt == null ? null : Math.round(q.tt),
           arr: q.st.arriveClock == null ? null : Math.round(q.st.arriveClock - q.st.sched), dep: q.st.departClock == null ? null : Math.round(q.st.departClock - q.st.sched), came: q.st.came ?? null, held:Object.fromEntries(Object.entries(q.held).map(([k, v]) => [k, Math.round(v)])) })) };
     },

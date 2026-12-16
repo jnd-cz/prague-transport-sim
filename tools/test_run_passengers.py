@@ -27,7 +27,9 @@ STEP = 0.05
 DRIVE = """async ([dt, max]) => {
   const A = window.ride, G = A.game, R = A.ride, T = G.tram;
   const { Autopilot } = await import('/src/autopilot.js');
+  const { stopsWatch } = await import('/tools/bench/stops.js');
   A.paused = true;
+  const watch = stopsWatch(G);
   if (!A.pilot) A.pilot = new Autopilot();
   const stops = new Map(), away = { in: 0, out: 0 }, closedEarly = [];
   const upd = G.pax.update.bind(G.pax);
@@ -48,7 +50,9 @@ DRIVE = """async ([dt, max]) => {
     if (!st || st.trip !== trip0) break;
     if (!stops.has(st.n)) stops.set(st.n, { name: st.name, request: !!st.request, drawn: st.waiting, alightFrac: +st.alightFrac.toFixed(2), in: 0, out: 0, arrive: null, leave: null, aboard0: G.pax.aboard });
     const o = stops.get(st.n);
+    const before = watch.before();
     A.step(dt);
+    watch.after(before);
     if (st.arrived && o.arrive === null) { o.arrive = G.clock; o.toAlight = st.alight; o.boarders = st.boarders; }
     if (doorsWere !== 'closing' && G.doorState === 'closing' && G._atStop(st) && !G.doorwayClear(st)) closedEarly.push(st.name);
     doorsWere = G.doorState;
@@ -56,7 +60,13 @@ DRIVE = """async ([dt, max]) => {
     if (G.pax.aboard > 0 && desk === null) { A.hud.update(G, G.opts); desk = [G.pax.aboard, document.querySelector('#pax .n').textContent]; } // (the desk as a frame draws it)
   }
   const last = G.stops.filter((x) => x.trip === trip0).pop();
-  return { steps: i, stops: [...stops.values()], away, closedEarly, desk, shown: getComputedStyle(document.getElementById('pax')).display,
+  // The city has no opts.startStop: 60 s late is outside the first departure's minute but within the next one's three.
+  const timed = { ...G, nextStop: 1, stops: [{}, { sched: 100, departClock: 160 }, { sched: 200, departClock: 260 }, {}] };
+  const first = stopsWatch(timed);
+  timed.nextStop = 3;
+  const measured = watch.result(3, null);
+  return { calls: measured.paxStops, problems: measured.paxProblems, onTime: first.result(3, null).depOnTime,
+    steps: i, stops: [...stops.values()], away, closedEarly, desk, shown: getComputedStyle(document.getElementById('pax')).display,
     aboardEnd: G.pax.aboard, lastDone: !!last?.done, penalties: G.penalties, score: G.score };
 }"""
 
@@ -95,6 +105,12 @@ def main_test(base):
         boarded, alighted = sum(s["in"] for s in S), sum(s["out"] for s in S)
         check(len(S) >= 5 and r["lastDone"], f"the run's first trip driven to its last stop: {len(S)} stops")
         check(boarded > 0 and alighted > 0, f"through the doors: {boarded} on, {alighted} off over {len(S)} stops")
+        check(r["problems"] == 0, "passenger counts and places hold at every stop")
+        check([(s["name"], s["in"], s["out"]) for s in r["calls"]] == [(s["name"], s["in"], s["out"]) for s in S],
+              "the stops watcher agrees with the door crossings at every stop")
+        check(all(s["dwell"] is not None and abs(sum(s["phases"].values()) - s["dwell"]) < 0.1 for s in r["calls"] if s["served"]),
+              "every served stop's dwell is accounted for")
+        check(r["onTime"] == 0.5, "60 s late is on time only after the first departure")
         check(r["away"] == {"in": 0, "out": 0}, f"no one on or off away from a stop: {r['away']}")
         check(all(s["in"] >= s["boarders"] for s in S if s["served"] and s.get("boarders") is not None),
               f"every stop served: its crowd all aboard (and comers): {[(s['name'], s.get('boarders'), s['in']) for s in S][:8]}")
