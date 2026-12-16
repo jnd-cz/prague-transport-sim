@@ -1876,6 +1876,9 @@ export class Traffic {
         if (n.d < RAILS) { cur.railsLen += s - last; if (cur.rsx === null) cur.rsx = n.s; }
         return cur;
       };
+      // A city run's route can include the return trip on the other track. Keep
+      // following a pass as it becomes the nearest, for the turn below.
+      const run = rt === this.route && this.game?.data?.line === 'city';
       const alts = [];
       let cur = null, last = 0, open = []; // (open: the other parts' stretches the last metre went on)
       for (let s = 0; ; s = Math.min(path.length, s + 1)) {
@@ -1884,8 +1887,11 @@ export class Traffic {
           cur = step(cur, n, p, s, last, out, false);
           const now = [];
           for (const m of rt.passes ? rt.passes(p.x, p.y, NEAR) : []) {
-            if (Math.abs(m.s - n.s) < PASS_APART) continue;
-            now.push(step(open.find((o) => Math.abs(m.s - o.sxOut) < PASS_APART) || null, m, p, s, last, alts, true));
+            const nearest = Math.abs(m.s - n.s) < PASS_APART;
+            if (nearest && !run) continue;
+            const prev = open.find((o) => Math.abs(m.s - o.sxOut) < PASS_APART);
+            if (nearest && !prev) continue;
+            now.push(step(prev || null, m, p, s, last, alts, true));
           }
           for (const o of open) if (!now.includes(o)) { o.sOut = s; o.endsIn = false; }
           open = now;
@@ -1900,7 +1906,15 @@ export class Traffic {
       // (a part the nearest's stretches take up too is theirs: a way over a street the route takes out and back has each
       // pass nearest in turn, and one stretch with a span on each, #602)
       const mine = out.filter((x) => x.rt === rt);
-      for (const a of alts) if (!mine.some((x) => x.spans.some((o) => a.spans.some((q) => q.lo <= o.hi + PASS_APART && q.hi >= o.lo - PASS_APART)))) out.push(a);
+      for (const a of alts) {
+        const same = mine.find((x) => x.spans.some((o) => a.spans.some((q) => q.lo <= o.hi + PASS_APART && q.hi >= o.lo - PASS_APART)));
+        // A car already on one pass still has to wait before turning against
+        // trams on another. At Lazarská (city23 seed 4) the first track began at
+        // metre 0 of a 93 m turn, the opposing one at 31. As one crossing, the
+        // car was committed to both from the first metre.
+        if (!same || (run && same.spans.length > 1 && same.bIn !== null && a.bIn > same.bIn
+          && Math.abs(a.bsx - same.bsx) >= PASS_APART && a.bsx - a.bsxOut > 2)) out.push(a);
+      }
     }
     return out;
   }
