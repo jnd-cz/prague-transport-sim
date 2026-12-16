@@ -305,6 +305,15 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
       }
       return others;
     };
+    // Our side of the same graph. A tram across our way can be waiting for a car held by
+    // our tail (Balabenka, city9 seed 3). Name the vehicle the ride gives way to, in the same
+    // objects as traffic.others, even when its front is behind ours on another track.
+    G.tramWait = () => {
+      const d = game.tramAheadGap();
+      if (d === null || d >= 30) return null;
+      const a = mine.get(trams.yieldAhead(game.tram.s) === d ? trams.meYield.to : trams.aheadOf);
+      return a && others.includes(a) ? { d, a } : null;
+    };
     trams.cars = (R, s0, look) => {
       const V = viewOf(R);
       let best = traffic.inWay(V, s0, look);
