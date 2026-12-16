@@ -376,6 +376,21 @@ class TrafficScenes(unittest.TestCase):
         self.assertEqual(sorted(r['ring']['reasons']), ['car', 'car', 'lead', 'lead'])
         self.assertEqual(r['walking'], {'left': None, 'other': True, 'broken': 0, 'reasons': None})
 
+    def test_walkers_avoid_live_tracks_only(self):
+        # A third track at y=10 is drawn in both games. Only on the city page do timetable trams run on it.
+        r = self.page.evaluate("""async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          const network = { roads: [], lanes: [], walks: [], doors: [], lights: [], lightSigs: [], heads: [], pedCross: [], pedHeads: [] };
+          const route = { distance: (x, y) => Math.abs(y) }, backRoute = { distance: (x, y) => Math.abs(y - 4) };
+          const trackDist = (x, y) => Math.min(route.distance(x, y), backRoute.distance(x, y), Math.abs(y - 10));
+          return [undefined, trackDist].map((walkerTrackDist) => {
+            const game = { stops: [], signals: [], backRoute, walkerTrackDist };
+            const T = new Traffic({ network, stops: [] }, route, { trackDist }, game, () => 0);
+            return [0, 4, 10].map((y) => T.trackDist(0, y));
+          });
+        }""")
+        self.assertEqual(r, [[0, 0, 6], [0, 0, 0]])
+
     def test_tram_at_a_crossing_still_holds_the_walker_on_red(self):
         # City17 s 14968, seed 1. Our tram waited behind a car held by a walker waiting for our tram. Each red
         # hid the last wait until the next green. No green lasted the 30 s needed to break the circle.

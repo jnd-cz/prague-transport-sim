@@ -435,9 +435,9 @@ export class Traffic {
     this.carCap = this.level.carCap;
     this.walkerCap = this.level.walkerCap;
 
-    // distance to the nearest tram track centre (ours or the opposite direction; the ground's own where it has one: every
-    // track of the city's graph on its page, #1193, where a walker on a footway met the timetable trams' tracks unseen)
-    this.trackDist = ground.trackDist || ((x, y) => {
+    // Walkers keep clear of the tracks trams run on: our route and its opposite on a line, every track on the
+    // city's page (#1193). ground.trackDist includes unused tracks drawn by world.js and changed a line's spawns.
+    this.trackDist = game.walkerTrackDist || ((x, y) => {
       let d = route.distance(x, y);
       if (this.back) d = Math.min(d, this.back.distance(x, y));
       return d;
