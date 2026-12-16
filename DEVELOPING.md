@@ -876,12 +876,12 @@ timetable's trams, our heads passed at stop, two trams one inside another, confl
 (#1193, at Low as the line game's benches): `traffic` (the line game's watcher, the timetable's trams among the
 vehicles it looks at; it rides on the drive), `giveway` (the line game's bench on the city's lanes against the run's
 route, as far as the ride's route reaches), `autumn`, `rain` and `winter` (the stops' watcher in that weather, with
-the same fixed summer temperature as the dry check) and `lint` (the lints that
+the same fixed autumn temperature as the dry check) and `lint` (the lints that
 read only the track, `tools/bench/city_lint.js`: radius, corners, joins, curves in steps, vertical curves). The
 rest read the line game's own build and are refused. Between chunks of steps the bench settles the tiles' network
 layers round the traffic's focus (`src/networkFeed.js` sync), so a seed's cars and walkers are alike each run. A
 place a run reports (m along its route) is replayed on the page by the run's address with its seed:
-`?line=city&trip=…&day=…&seed=N&traffic=low&temp=summer&at=S` (or `&at=HH:MM:SS` of the game's clock), paused there in inspect
+`?line=city&trip=…&day=…&seed=N&traffic=low&temp=autumn&at=S` (or `&at=HH:MM:SS` of the game's clock), paused there in inspect
 mode (`tools/bench/city_run.js`).
 
 `--jobs N` runs N pages at once, each in its own browser process (default: half the cores, at most 8, and

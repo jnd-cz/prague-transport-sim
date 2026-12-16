@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Dev check (not part of the game): a run of the timetable on the city's page driven by the autopilot through its first
 // trip, counted as the line game's drive counts its checks (#1308), so that tools/headless.py judges and compares both
-// alike. In a page opened on the run (`?line=city&trip=…&day=…&seed=N&temp=summer&radio=0`, with `window.headless = true` set before
+// alike. In a page opened on the run (`?line=city&trip=…&day=…&seed=N&temp=autumn&radio=0`, with `window.headless = true` set before
 // it loads, so the ride begins with its frames stepping nothing, src/cityDrive.js):
 //   const { run } = await import('/tools/bench/city_run.js'); await run({ seed: 1, checks: ['u3', 'redruns', 'stops'] })
 // One drive serves the checks asked, as the line game's (tools/bench/u3.js `also`), each read by its watcher:
@@ -23,7 +23,7 @@
 //   opposite route and no climate: its oncoming trams' red runs are redruns', its heating knobs stay 0.
 // - autumn, rain, winter (opts.weather: the ride begun in leaves, rain or snow, open()): the stops' watcher with what
 //   the drive found (hits, signalPenalty), as the line game's (tools/bench/stops.js run, `full`). The temperature is
-//   fixed at summer on every drive so the cab's heating is independent of today's temperature in Prague.
+//   fixed at autumn on every drive so the cab's heating is independent of today's temperature in Prague.
 // The cars and the walkers are the ride's at Low (`&traffic=low`, as the line game's benches, src/main.js startRun);
 // between chunks of steps the tiles' network layers round the traffic's focus are settled (src/networkFeed.js sync,
 // as tools/bench/u3.js), so a seed's cars and walkers are alike each run.
@@ -273,7 +273,7 @@ export async function open(route, seed, { at = 8 * 3600, weather = 'dry', traffi
   if (!trip) throw new Error(`no trip of line ${L.line} from ${L.stops[0].name} the graph covers`);
   window.headless = true;
   window.runSeed = seed >>> 0;
-  const R = await window.cityPage.begin(`?trip=${encodeURIComponent(trip[0])}&day=${day.date}&temp=summer&weather=${weather}&traffic=${traffic}`);
+  const R = await window.cityPage.begin(`?trip=${encodeURIComponent(trip[0])}&day=${day.date}&temp=autumn&weather=${weather}&traffic=${traffic}`);
   if (!R) throw new Error(`the run of trip ${trip[0]} not begun`);
   window.ride.paused = true; // (before the page's next frame: run() steps it)
   return { trip: trip[0], line: String(L.line), whole, dep: trip[3], date: day.date, weather, traffic, cars: !!window.ride.traffic };

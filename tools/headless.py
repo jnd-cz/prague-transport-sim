@@ -21,7 +21,7 @@ timetable's trams, our heads passed at stop, two trams one inside another, confl
 switches ours passed), redruns (the timetable's trams' heads passed at stop), stops and load10/load90 (the line game's
 watcher on the ride's game), traffic (the line game's watcher on the ride's cars and walkers, #1193, at Low; the
 timetable's trams among the vehicles), giveway (the line game's bench on the city's lanes against the run's route),
-autumn, rain and winter (the stops' watcher in that weather; temperature held at summer) and lint (the line
+autumn, rain and winter (the stops' watcher in that weather; temperature held at autumn) and lint (the line
 game's lints that read the track, tools/bench/city_lint.js). Its runs are keyed `linecity17-…` in the baselines, a
 matrix of their own beside the line game's.
 

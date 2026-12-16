@@ -185,7 +185,7 @@ class OnThePage(unittest.TestCase):
                     # the run replayed by its address to a place along it: paused there, in inspect mode
                     at = round(a["rel"] / 2)
                     page = browser.new_page(viewport={"width": 960, "height": 540})
-                    page.goto(f"{url}/index.html?line=city&trip={a['o']['trip']}&day={a['o']['date']}&seed=3&temp=summer&at={at}", timeout=120_000)
+                    page.goto(f"{url}/index.html?line=city&trip={a['o']['trip']}&day={a['o']['date']}&seed=3&temp=autumn&at={at}", timeout=120_000)
                     page.wait_for_function("() => document.title.startsWith('Replay: s') && !document.title.includes('(to')", timeout=600_000, polling=500)
                     st = page.evaluate("() => ({ rel: window.ride.ride.s - window.ride.ride.line.s0, paused: window.ride.game.paused, "
                                        "inspect: window.inspect.active, url: location.search })")
