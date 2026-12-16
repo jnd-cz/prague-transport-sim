@@ -357,7 +357,7 @@ class TrafficScenes(unittest.TestCase):
             const walker = () => ({ walk: {}, v: 1.2, waitKerb: !walking, why: 'car' });
             const a = car(1), b = car(2), w = walker(), w2 = walker();
             tram.waitFor = a; tram.why = 'car'; a.waitFor = w; w.waitFor = b; w2.waitFor = b; b.waitFor = tram;
-            T.game = { tram, clock: 0 }; T.ahead = []; T.oncoming = []; T.cars = [a, b]; T.slots = [null, w, w2];
+            T.game = { tram, clock: 0 }; T.ahead = []; T.oncoming = []; T._othersNow = []; T.cars = [a, b]; T.slots = [null, w, w2];
             let left = null;
             for (let k = 0; k < 400 && left === null; k++) {
               T.game.clock += 0.1;
