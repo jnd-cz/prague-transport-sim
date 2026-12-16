@@ -177,7 +177,9 @@ class OnThePage(unittest.TestCase):
                         self.assertIsInstance(load, int, load)
                         r = page.evaluate("""async () => {
                           const B = await import('/tools/bench/city_run.js'), o = await B.open('17', 3);
-                          const r = await B.run({ seed: 3, checks: ['u3', 'redruns', 'stops'], secs: 120 });
+                          const traffic = window.ride.traffic.traffic;
+                          traffic.game.trafficCycles = [{ car: 42, cycle: 'test recovery' }];
+                          const r = await B.run({ seed: 3, checks: ['u3', 'redruns', 'stops', 'traffic'], secs: 120 });
                           return { o, r, rel: window.ride.ride.s - window.ride.ride.line.s0, paused: window.ride.paused };
                         }""")
                         self.assertEqual(errors, [])
@@ -186,6 +188,7 @@ class OnThePage(unittest.TestCase):
                     a, b = runs
                     self.assertEqual(a["o"]["line"], "17")
                     self.assertTrue(a["paused"])
+                    self.assertIn({"car": 42, "cycle": "test recovery"}, a["r"]["traffic"]["stats"]["recoveredCycles"])
                     u3 = a["r"]["u3"]
                     self.assertGreater(u3["s"], 50, u3)  # (two minutes from the first stop: it left it)
                     self.assertIn("overlaps", u3)

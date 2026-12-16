@@ -81,7 +81,9 @@ function cityTrafficWatch(A) {
     return { hx: (b.x - a.x) / l, hy: (b.y - a.y) / l };
   }, ground: { profile: { height: (s) => ride.height(s) } } };
   const g = { route, signals: [], climate: A.game.climate, tram: { get s() { return ride.s; }, get cars() { return A.tram.cars || 1; } },
-    get nextStop() { return A.game.nextStop; } };
+    get nextStop() { return A.game.nextStop; },
+    // The traffic keeps the last 20 recoveries on its own game adapter, separate from the ride.
+    get trafficCycles() { return X.traffic.game.trafficCycles; } };
   // (each car of a set as its model stands, posed after every step, src/cityDrive.js api.step: at its track's height, as
   // the line game's watcher reads the AI trams' models; a box at the ground's height under a track over a road's tunnel
   // put a car in the tunnel inside it)
