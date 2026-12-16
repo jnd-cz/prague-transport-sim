@@ -30,7 +30,7 @@ from test_run_end import NEEDS, PICK, Quiet  # noqa: E402
 STEP = 0.05
 
 # to the first stop of the first trip where `min` or more wait and some get off, by the autopilot, until the tram stands
-# there with its doors open; those let out to the footways counted from then (G.walkerOut wrapped)
+# there with its doors open
 TO = """async ([dt, min]) => {
   const A = window.ride, G = A.game, T = G.tram;
   const { Autopilot } = await import('/src/autopilot.js');
@@ -43,21 +43,22 @@ TO = """async ([dt, min]) => {
   const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   for (let k = 0; k < 40; k++) { A.step(dt, 4); await frame(); }
   for (let i = 0; i < 200000 && !(st.arrived && G.doorState === 'open'); i++) A.step(dt);
-  window._outs = [];
-  const out = G.walkerOut.bind(G);
-  G.walkerOut = (a) => { const T = G.stopAccess.traffic, n = T.slots.filter(Boolean).length; out(a);
-    const w = T.slots.find((x) => x && x.alpha === 1 && x.walked === 0 && x.walk === a.walk);
-    window._outs.push({ access: [+a.x.toFixed(1), +a.y.toFixed(1)], walker: !!w, n: T.slots.filter(Boolean).length - n }); };
   const acc = G.stopAccess ? G.stopAccess.of(st) : null;
   return { name: st.name, i: G.stops.indexOf(st), waiting: st.waiting, alight: st.alight, band: st.band, target: +st.target.toFixed(1),
     zone: st.zone.map((v) => +v.toFixed(1)), ends: G.platformEnds(st).map((v) => +v.toFixed(1)), standing: +T.s.toFixed(1),
     access: acc && acc.map((a) => ({ d: a.d, along: +a.along.toFixed(1), lat: +a.lat.toFixed(2), walk: +a.walk.path.length.toFixed(1), s: +a.s.toFixed(1) })) };
 }"""
 
-# one comer due in `due` s: the autopilot off so the doors stay open; stepped with the frames drawing until they are aboard
+# Count alighters on the real ride only after PARITY (its clones need their own walkerOut and random streams).
+# One comer due in `due` s: the autopilot off so the doors stay open, with frames drawn until they are aboard.
 COME = """async ([dt, i, due, max]) => {
   const A = window.ride, G = A.game, T = G.tram, P = A.people, st = G.stops[i], TR = G.stopAccess.traffic;
   const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  window._outs = [];
+  const walkOut = G.walkerOut.bind(G);
+  G.walkerOut = (a) => { const T = G.stopAccess.traffic, n = T.slots.filter(Boolean).length; walkOut(a);
+    const w = T.slots.find((x) => x && x.alpha === 1 && x.walked === 0 && x.walk === a.walk);
+    window._outs.push({ access: [+a.x.toFixed(1), +a.y.toFixed(1)], walker: !!w, n: T.slots.filter(Boolean).length - n }); };
   A.pilot = null;
   const runners0 = new Set(G.runners);
   st.nextCome = G.clock + due;
@@ -126,10 +127,26 @@ RUN = """async ([dt, i, due, ready, max]) => {
   const A = window.ride, G = A.game, T = G.tram, st = G.stops[i];
   const { Autopilot } = await import('/src/autopilot.js');
   const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  // Let the earlier crowd board before making one runner the sole reason to hold the doors.
+  let toAccess = 0;
+  const count = () => { toAccess = Math.max(toAccess, [...A.crowd.pax.ghosts.values()].filter((g) => g.along?.access).length); };
+  st.nextCome = Infinity;
+  const busy = () => st.waiting || st.alight || G.onFoot.length || G.runners.some((r) => r.st === st && r.state !== 'left');
+  for (let k = 0; k < max && busy(); k++) {
+    A.step(dt, 5);
+    await frame();
+    count();
+  }
   A.pilot = new Autopilot();
   const runners0 = new Set(G.runners), feet0 = new Set(G.onFoot);
   st.nextCome = G.clock + due; st.sched = G.clock + ready; st.readyAt = null; // (ready to leave again at the new time)
-  let e = null, r = null, waitedFor = false, held = false, ran = false, toAccess = 0, ranOnFoot = false, slot = -1;
+  // Choose a real access with enough approach to still be running a second later, even on a short platform.
+  const a = G.stopAccess.of(st).find((a) => Math.max(a.s, a.walk.path.length - a.s) >= 10 &&
+    Math.abs(G.doorS(...G._nearestDoor(a.along)) - a.along) < 10);
+  if (!a) throw new Error('no access with 10 m of approach close to a door');
+  G._comeOnFoot(st, [a]);
+  st.nextCome = Infinity;
+  let e = null, r = null, waitedFor = false, held = false, ran = false, ranOnFoot = false, slot = -1;
   const t0 = G.clock;
   for (let k = 0; k < max && st.departClock === null; k++) {
     A.step(dt, 10);
@@ -140,7 +157,7 @@ RUN = """async ([dt, i, due, ready, max]) => {
     if (r?.ran) ran = true;
     if (e?.waitedFor || r?.waitedFor) waitedFor = true;
     if (st.readyAt != null && G.runnersFor(st) && G.doorState === 'open') held = true;
-    toAccess = Math.max(toAccess, [...A.crowd.pax.ghosts.values()].filter((g) => g.along?.access).length);
+    count();
     if (r?.state === 'aboard') break;
   }
   return { onFoot: !!e, taken: !!e?.taken, ranOnFoot, ran, waitedFor, held, rWaitedFor: !!r?.waitedFor, came: st.came ?? null, readyAt: st.readyAt == null ? null : +(st.readyAt - t0).toFixed(1), state: r ? r.state : null,
