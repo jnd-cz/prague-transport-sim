@@ -2070,10 +2070,16 @@ export class Traffic {
     const xs = this._wayCrossings(seq, 45, c);
     if (!xs.some((x) => x.against && x.dC > c.half && x.endsIn)) return xs;
     const [path, off] = seq[seq.length - 1];
-    let end = off + path.length;
+    const end = off + path.length;
     if (!xs.some((x) => x.against && x.dBandOut === end && x.dC > c.half)) return xs;
+    const more = this._forcedExits(c, seq, end + 45);
+    return more.length > seq.length ? this._wayCrossings(more, 45, c) : xs;
+  }
+
+  _forcedExits(c, seq, limit) {
+    const [path, off] = seq[seq.length - 1], more = seq.slice();
+    let end = off + path.length;
     let lane = [c.turnAhead?.to, c.next2, c.next].find((l) => l?.path === path);
-    const more = seq.slice(), limit = end + 45;
     while (lane && end < limit) {
       const outs = this.nextLanes(lane);
       if (outs.length !== 1) break;
@@ -2084,7 +2090,7 @@ export class Traffic {
       end += next.path.length;
       lane = next;
     }
-    return more.length > seq.length ? this._wayCrossings(more, 45, c) : xs;
+    return more;
   }
 
   // Whether a car past its group's first band goes on over a later place of it (x, of xs) instead of waiting before it:
@@ -2589,6 +2595,15 @@ export class Traffic {
     const near = obstacles.filter((o) => Math.abs(o.x - p0.x) < 50 && Math.abs(o.y - p0.y) < 50 && (o.x - p0.x) * p0.hx + (o.y - p0.y) * p0.hy > -1
       && !(o.z !== undefined && c.z !== undefined && Math.abs(o.z - c.z) > LEVEL_APART) && !(o.car && o.car.path === c.path && o.car.s < c.s));
     if (!near.length) return null;
+    // At Kobylisy two lanes, 1.66 and 0.71 m, ended the plan just before a standing tram. A car saw 17/5 only
+    // after the turn at 8.5 m/s and stopped inside its tail. Look for timetable trams along the only exit without
+    // making a turn choice or changing whom the car follows past the junction (#1193).
+    let planned = Infinity;
+    if (this._othersNow.length && near.some((o) => o.tram?.view)) {
+      const [path, off] = seq[seq.length - 1];
+      planned = off + path.length;
+      if (planned < 40) seq = this._forcedExits(c, seq, 40);
+    }
     for (let d = 2; d <= 40; d += 2) {
       let q = null;
       for (let k = 0; k < seq.length; k++) {
@@ -2600,7 +2615,7 @@ export class Traffic {
       const dq = c.change ? c.change.d : c.d;
       if (dq) { q.x += q.hy * dq; q.y -= q.hx * dq; }
       for (const o of near) {
-        if (o.car === c) continue;
+        if (o.car === c || (d > planned && !o.tram?.view)) continue;
         const dx = q.x - o.x, dy = q.y - o.y;
         // (a walker going along beside its path, clear of its body, on a footway, not a crossing: passed, as on a kerb.
         // #683: a sidewalk 1.3 m from an edge lane's centre, walkers streaming along it held a car for good, line 9

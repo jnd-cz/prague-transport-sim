@@ -59,6 +59,21 @@ RUN = """async () => {
   out.spawn = [blocked([car(-14)], 8), blocked([car(15), car(0)], 0), blocked([car(-14)], 0),
     blocked([car(0, 210)], 8), blocked([car(15)], 8)];
   T._othersNow = held;
+  // A connector ending in two short lanes before the tram's tail (Kobylisy, city17). The standing tram is
+  // visible through a forced exit, but the car makes no turn choice just for this look.
+  const { Path } = await import('/src/traffic.js');
+  const laneAt = (a, b) => ({ path: new Path([[a, 0], [b, 0]]) });
+  const a = laneAt(0, 10), b = laneAt(10, 11.66), end = laneAt(11.66, 12.37), on = laneAt(12.37, 65);
+  const approach = { ...pass, path: a.path, s: 0, next: b, next2: end };
+  const seq = [[a.path, 0], [b.path, 10], [end.path, 11.66]];
+  const tram = { view: {} }, tail = { x: 27, y: 0, z: 200, hx: 1, hy: 0, l: 7.2, w: 1.3, vx: 0, vy: 0, tram };
+  const sees = (exits) => {
+    entry._othersNow = [tram];
+    entry.nextLanes = (l) => l === end ? exits : [];
+    entry.connector = () => null;
+    return entry._obstacleAhead(approach, seq, [tail])?.tram === tram;
+  };
+  out.tail = [sees([on]), sees([on, a]), sees([]), seq.length];
   const sample = () => {
     const cars = T.cars.filter((c) => c.active), w = (T.slots || []).filter(Boolean);
     out.samples.push({ clock: Math.round(A.game.clock), cars: cars.length, moving: cars.filter((c) => (c.vNow ?? 0) > 1).length, walkers: w.length,
@@ -159,6 +174,7 @@ def main():
         for s in r["samples"]:
             print("  ", json.dumps(s))
         last = r["samples"][-1]
+        check(r["tail"] == [True, False, False, 3], f"tram beyond a short lane: {r['tail']}")
         check(r["spawn"] == [True, True, False, False, False], f"spawning on a tram's lane: {r['spawn']}")
         check(r["passing"] == [True, False, False, False, True, True], f"passing into a tram's lane: {r['passing']}")
         check(r["lanes"] > 40000, f"{r['lanes']} lanes read")
