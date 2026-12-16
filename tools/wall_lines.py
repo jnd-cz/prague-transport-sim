@@ -487,13 +487,13 @@ def off_survey(lines, survey, near=GEO_NEAR):
 
 
 def geoportal_lines(ln, root=ROOT, box=None, survey=()):
-    """Geoportál's retaining walls of line ln (data/lineN.geo.json `walls`: a line in plan and a height over its foot,
-    tools/geoportal.py) as wall lines without heights of their points: ([(n, 3)] with z NaN, [each one's height over
+    """Geoportál's retaining walls in `box` (data/city.geo.json `walls`: a line in plan and a height over its foot,
+    tools/geoportal.py --city; a line's own file went, #1145: ln names the caller's line only) as wall lines without heights of their points: ([(n, 3)] with z NaN, [each one's height over
     its foot]), their runs off the survey's own walls (off_survey). 54-75 % of their length lies within GEO_NEAR of a survey wall line or wall area, the same wall a
     second time; of the rest 107-679 m a line step by STEP or more (line 17 (145, 806): 215 m, up to 4.4 m), walls the
     survey lacks. The page drew every one as a slab on the ground (src/structures.js buildWalls, until #765)."""
     import place_files
-    path = place_files.data(root, ln, "geo.json")
+    path = place_files.data(root, place_files.CITY, "geo.json")
     if not os.path.exists(path):
         return [], []
     with open(path, encoding="utf-8") as f:
