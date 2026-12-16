@@ -741,8 +741,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const blinks = () => {
     const hd = { heading: (s, span) => { const h = ride.heading(s, span); return { hx: h[0], hy: h[1] }; } };
     lamps.turns = lists ? junctionTurns(hd, lists.switches) : [];
-    const kerb = new Set((lists?.stops || []).filter((st) => st.vienna != null).map((st) => st.id));
-    lamps.kerb = game.stops.filter((st) => st.vienna != null || kerb.has(st.id)).map((st) => st.target);
+    // A placement has the kerb offset or null. A run's platformOf turns that into true or false.
+    const street = (st) => st.vienna === true || Number.isFinite(st.vienna);
+    const kerb = new Set((lists?.stops || []).filter(street).map((st) => st.id));
+    lamps.kerb = game.stops.filter((st) => street(st) || kerb.has(st.id)).map((st) => st.target);
   };
   blinks();
   // the route made again: its lists, the posts along it, the game's view of them and the frogs
