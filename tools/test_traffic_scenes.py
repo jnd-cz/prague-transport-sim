@@ -418,6 +418,78 @@ class TrafficScenes(unittest.TestCase):
         self.assertGreater(r['a'], 20)
         self.assertGreater(r['b'], 10)
 
+    def test_car_does_not_enter_a_split_single_lane_against_traffic(self):
+        # The other driver is on the far section. The near one has nowhere to pass.
+        r = self.page.evaluate('''() => {
+          const { build, addCar, laneOf, run } = window.S;
+          return [true, false].map(shared => {
+            const roads = [[-80,0], [0,30], [30,180]].map(([a,b]) => ({p:[[a,0],[b,0]],off:0}));
+            const T = build({roads, format:'city'});
+            for (const i of shared ? [1,2] : [2]) {
+              const a = laneOf(T,i), b = laneOf(T,i,-1);
+              a.twin = b; b.twin = a;
+            }
+            const c = addCar(T, {road:0, s:46, v:9, vNow:9, id:1});
+            const other = addCar(T, {road:2, dir:-1, s:10, v:0, vNow:0, id:2});
+            run(T, {t:7});
+            const held = [c.lane.k, !!c.conn, c.waitFor === other];
+            other.active = false;
+            run(T, {t:10});
+            return [held,c.lane.k];
+          });
+        }''')
+        self.assertEqual(r[0], [[0, False, True], 2])
+        self.assertEqual(r[1][0][0], 1)
+
+    def test_short_approach_to_a_split_lane_keeps_a_side_exit_open(self):
+        # The far section is occupied. Decide before the short approach and keep that
+        # decision, including for the driver who turns off before the occupied section.
+        r = self.page.evaluate('''() => {
+          const { build, addCar, laneOf } = window.S;
+          return [3,4].map(exit => {
+            const roads = [[-80,-10], [-10,0], [0,30], [30,180]].map(([a,b]) => ({p:[[a,0],[b,0]],off:0}));
+            roads.push({p:[[30,0],[30,50]],o:1});
+            const T = build({roads, format:'city'});
+            for (const i of [2,3]) {
+              const a = laneOf(T,i), b = laneOf(T,i,-1);
+              a.twin = b; b.twin = a;
+            }
+            const c = addCar(T, {road:0, s:49, vNow:10, next:1, id:1});
+            const o = addCar(T, {road:3, dir:-1, s:50, vNow:5, id:2});
+            let draws = 0;
+            T._chooseNext = a => { draws++; return laneOf(T,a.k === 1 ? 2 : exit); };
+            T._seq(c);
+            const held = T._singleLaneWait(c) === o;
+            T._singleLaneWait(c);
+            do { c.s = c.path.length + 0.01; T._advance(c); } while (c.conn);
+            T._seq(c);
+            return [held, draws, c.next2.k];
+          });
+        }''')
+        self.assertEqual(r, [[True, 2, 3], [False, 2, 4]])
+
+    def test_car_sees_tram_on_forced_exit_beyond_short_lanes(self):
+        # A tram stands beyond the normal plan. The car would meet it head-on after
+        # crossing the first track. It must still be able to go when that exit clears.
+        r = self.page.evaluate('''() => {
+          const { build, addCar, run } = window.S;
+          const roads = [[-90,-10], [-10,-4], [-4,5], [5,7], [7,85]].map(([a,b]) => ({p:[[a,0],[b,0]],o:1}));
+          const T = build({roads, track:[[100,0],[0,0],[0,80]], back:[[-7,-100],[-7,100]],
+            tram:{s:78,v:0}, format:'city'});
+          const c = addCar(T, {road:0, s:40, v:9, vNow:9, id:1});
+          const a = run(T, {t:10});
+          const held = [c.vNow, c.path.at(c.s).x + c.half, c.waitFor === T.game.tram];
+          T.game.tram.s = 150;
+          const b = run(T, {t:12});
+          return [held,c.lane.k,a.overlaps,b.overlaps];
+        }''')
+        (speed, front, waits), after, first, last = r
+        self.assertLess(speed, 0.3)
+        self.assertLess(front, -7)
+        self.assertTrue(waits)
+        self.assertEqual(after, 4)
+        self.assertEqual(first + last, [])
+
     def test_car_sees_red_past_short_unlit_lanes(self):
         # The 4 m pieces together are shorter than braking distance. The red must hold the car
         # on approach and release it on green, including when its last choice is still a lane away.

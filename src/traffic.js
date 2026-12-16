@@ -795,6 +795,27 @@ export class Traffic {
     return null;
   }
 
+  _singleLaneWait(c) {
+    const first = c.next, second = c.next2From === first && c.next2;
+    const here = first.twin && this._onTwin(first, c);
+    if (here) return here;
+    if (!second?.twin || (!first.twin && first.path.length >= 2 * c.half + 8)) return null;
+    const there = this._onTwin(second, c);
+    if (there) return there;
+    // At a short approach the car may already be committed by the time it sees the
+    // far section (6.7 m at 10 m/s). Only choose early if opposing traffic is there,
+    // and keep a turn onto a side street free.
+    if (first.twin || first.path.length >= 2 * c.half + 8) return null;
+    if (c.turnAhead?.from !== second) {
+      const outs = this.nextLanes(second);
+      if (!outs.some((o) => o.twin && this._onTwin(o, c))) return null;
+      const forced = outs.length === 1;
+      c.turnAhead = { from: second, to: forced ? outs[0] : this._chooseNext(second), forced };
+    }
+    const last = c.turnAhead.to;
+    return last?.twin && this._onTwin(last, c);
+  }
+
   // the city's path from lane a to lane b (its out { to, i, list }) as a connector's path, from p0 (a's end) to p1 (b's
   // start): the file's cubic by its two handles (dm from the two ends); a file without them, tangent to both lanes a third
   // of the chord long (the old connector's curve). A path with knots (a way back round an island's end): the cubic pieces
@@ -1350,7 +1371,7 @@ export class Traffic {
         // inside it, is one place with its entry there: a car turning into a lane along the track stood with its nose on
         // it, giving way at the second copy past the first's edge, and the tram hit it, line 17 s 9903, seed 1; at Újezd
         // a car waited "before" a connector already inside the band, its nose in the tram's body, #602)
-        const xs = this._wayCrossings(seq, 45, c);
+        const xs = this._approachCrossings(c, seq);
         // the car ahead: on this path, else across the junction on the connector and the next lane
         let gap = null, vLead = 0, lead = null;
         for (const o of live) {
@@ -1535,8 +1556,10 @@ export class Traffic {
         // a lane used both ways (the city's, #1190: one lane between the kerbs of a narrow two-way street) is entered only
         // while nobody is on it, or onto it, the other way: the cars keep its middle, and two meeting there stood nose in
         // nose (passing each other on it is #1191's)
-        if (jStop === null && !c.conn && c.next?.twin && c.toEnd < look && c.toEnd > 1.5) {
-          const o = this._onTwin(c.next, c);
+        if (jStop === null && !c.conn && c.next && c.toEnd < look && c.toEnd > 1.5) {
+          // A single lane split at a side street is still one lane. Do not meet in the
+          // middle or wait on the junction before a short approach (Hercovka, #1188).
+          const o = this._singleLaneWait(c);
           if (o) { jStop = c.toEnd - 2; jFor = o; c.jBlock = o.id; }
         }
         // slow down for curves and turns ahead (braking at 3 m/s2), across the junction too
@@ -1949,6 +1972,30 @@ export class Traffic {
       out[i].g = g;
     }
     return out;
+  }
+
+  // A turn against the trams can end the plan while still on the track. Follow forced
+  // exits to find the full stretch a tram would occupy (two 1 m lanes at Brusnice, #1188).
+  // Only extend the track test. The car follows the same leader and makes no new choice.
+  _approachCrossings(c, seq) {
+    const xs = this._wayCrossings(seq, 45, c);
+    if (!xs.some((x) => x.against && x.dC > c.half && x.endsIn)) return xs;
+    const [path, off] = seq[seq.length - 1];
+    let end = off + path.length;
+    if (!xs.some((x) => x.against && x.dBandOut === end && x.dC > c.half)) return xs;
+    let lane = [c.turnAhead?.to, c.next2, c.next].find((l) => l?.path === path);
+    const more = seq.slice(), limit = end + 45;
+    while (lane && end < limit) {
+      const outs = this.nextLanes(lane);
+      if (outs.length !== 1) break;
+      const next = outs[0], cn = this.connector(lane, next);
+      if (cn) { more.push([cn.path, end, true, cn]); end += cn.path.length; }
+      more.push([next.path, end]);
+      if (next.path.length <= 0) break;
+      end += next.path.length;
+      lane = next;
+    }
+    return more.length > seq.length ? this._wayCrossings(more, 45, c) : xs;
   }
 
   // Whether a car past its group's first band goes on over a later place of it (x, of xs) instead of waiting before it:
