@@ -11,7 +11,9 @@ where five or more wait and someone gets off. There:
   drawn), and boards (the autopilot taken off while it does, the doors left open);
 - one more coming due as the tram is ready to leave (st.sched moved to then) runs, on the footways and along the platform,
   and the autopilot waits for them with the doors open: they board, waited for (WAITED_FOR points once the stop is done);
-- those getting off walk to the access nearest their door and on as walkers of the traffic, from where the access is."""
+- those getting off walk to the access nearest their door and on as walkers of the traffic, from where the access is.
+At Lipanská (a street stop), with the doors open, people getting off and boarding, a car on the lane between the track
+and the kerb stands behind the stop until the tram pulls away (#1203 step 4)."""
 import faulthandler
 import json
 import os
@@ -129,6 +131,55 @@ ON = """async ([dt, i, max]) => {
 }"""
 
 
+# Lipanská in the direction with a car lane between the track and the kerb: the morning trip of 9 nearest 08:00
+STREET_TRIP = """async () => {
+  const { readRuns } = await import('/src/runCards.js');
+  const j = async (u) => (await fetch(u)).json();
+  const [routes, depots, truth] = await Promise.all([j('/data/city.routes.json'), j('/data/city.depots.json'), j('/data/truth.json')]);
+  const day = await readRuns(await (await fetch('/data/tram.gtfs.zip')).arrayBuffer(), { ...truth.vehicleRuns, track: depots.stops }, null, { calls: true, ids: true });
+  const covered = new Set(routes.routes.filter((r) => r.status === 'covered').map((r) => r.shape));
+  const sid = day.stopIds.indexOf('U339Z1P');
+  const trips = day.trips.map((t, i) => ({ t, call: day.callStops[i].indexOf(sid) }))
+    .filter(({ t, call }) => String(t[1]) === '9' && covered.has(t[7]) && call > 0);
+  const x = trips.sort((a, b) => Math.abs(a.t[3] - 28800) - Math.abs(b.t[3] - 28800))[0];
+  return x && { trip: x.t[0], call: x.call, date: day.date };
+}"""
+
+# A car alone coming at 5 m/s, 12 m short of the stop's area. The tram begins with doors open; the pilot closes them
+# and drives on. Read the car's front against the tile's lane span, independently of the traffic's stop area.
+STREET = """async (dt) => {
+  const A = window.ride, G = A.game, X = A.traffic, T = X.traffic, st = G.stops[G.nextStop];
+  A.paused = true;
+  await X.feed.sync(...T.focus());
+  const { Autopilot } = await import('/src/autopilot.js');
+  const { stopsWatch } = await import('/tools/bench/stops.js');
+  const watch = stopsWatch(G);
+  const r = [...T.ground.roadHeights.stopLane.values()].flat().find((a) => a[0] === st.id && a[4] > 215);
+  if (!r) return { error: 'no street lane', id: st.id };
+  const lane = T.laneList.find((l) => l.ln === r[1]), lo = Math.min(lane.sOf(r[2] / 100), lane.sOf(r[3] / 100));
+  if (lo < 13) return { error: 'short approach', lo, id: st.id };
+  T.cars.length = 0;
+  T.level = { ...T.level, cars: 0 };
+  const c = { model: 0, active: true, alpha: 1, kind: 'road', lane, road: lane.road, dir: lane.dir, conn: null,
+    path: lane.path, v: 10, vNow: 5, hitTram: false, stood: 0 };
+  T._identify(c);
+  c.s = lo - 12 - c.half;
+  T.cars.push(c);
+  A.pilot = new Autopilot();
+  let stood = 0, farthest = -Infinity, entered = null;
+  for (let i = 0; i < 90 / dt && c.active; i++) {
+    const before = watch.before();
+    A.step(dt);
+    watch.after(before);
+    const front = c.s + c.half - lo;
+    if (st.departClock == null) farthest = Math.max(farthest, front);
+    if (G.doorState === 'open' && c.vNow < 0.1 && c.waitFor === G.tram && c.stopHold === r) stood += dt;
+    if (front > 0) { entered = G.clock; break; }
+  }
+  return { id: st.id, lane: lane.ln, stood, farthest, depart: st.departClock, entered, call: watch.result(3, null).paxStops[0] };
+}"""
+
+
 def main_test(base):
     errors, fails = [], []
 
@@ -146,6 +197,8 @@ def main_test(base):
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(f"{base}/index.html?line=city&trams=0")
         page.wait_for_function("() => window.ride")
+        street = page.evaluate(STREET_TRIP)
+        assert street, "no morning trip of line 9 at Lipanská"
         pick = page.evaluate(PICK)
         assert pick, "no vehicle of two trips chained to its last"
         page.goto(f"{base}/index.html?line=city&radio=0&trip={pick['first']}&day={pick['date']}&seed=3&traffic=medium")
@@ -191,6 +244,14 @@ def main_test(base):
         check(len(outs) > 0 and all(x["walker"] for x in outs),
               f"and walk on from it as walkers of the traffic: {len(outs)} ({outs[:4]})")
         check(o["done"] and o["left"] == 0, "past the stop nobody is left walking off the platform")
+        page.goto(f"{base}/index.html?line=city&radio=0&trams=0&trip={street['trip']}&day={street['date']}&stop={street['call']}&seed=3&traffic=medium")
+        page.wait_for_function("() => window.ride && window.ride.game.onRun && window.ride.traffic")
+        s = page.evaluate(STREET, STEP)
+        print(json.dumps(s, ensure_ascii=True))
+        assert "error" not in s, s
+        check(s["id"] == "U339Z1P" and s["call"]["in"] > 0 and s["call"]["out"] > 0, "passengers on and off at the street stop")
+        check(s["stood"] > 1 and -2 < s["farthest"] <= 0, "the car waits behind the stop while the doors are open")
+        check(s["depart"] is not None and s["entered"] is not None and s["entered"] > s["depart"], "it enters once the tram pulls away")
         browser.close()
     check(errors == [], f"page errors {errors[:3]}")
     return fails

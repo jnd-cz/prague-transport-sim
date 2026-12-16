@@ -42,9 +42,23 @@ export function stopsWatch(game) {
       pulses: a.pulses, steps: a.changes, decel: +a.decel.toFixed(2), jerk: +a.jerk.toFixed(2), shoesAtSpeed: a.shoes, restarts: a.restarts, err: a.err, behind: a.behind, arr: Math.round(game.clock - st.sched) });
     a = null;
   };
+  // #1203: a call's actual crossings from the consist's counters. Keep the stop as of this step's start:
+  // the last passenger off can end the trip in this very step. A drive cut short has no final dwell.
+  const calls = new Map(), pax = game.pax;
+  let boarded = pax?.boarded, alighted = pax?.alighted;
   return {
-    before: () => null,
-    after: () => {
+    before: () => {
+      const st = game.stops[game.nextStop];
+      if (pax && st && !calls.has(st)) calls.set(st, { name: st.name, waiting: st.waiting, frac: st.alightFrac, in: 0, out: 0 });
+      return st;
+    },
+    after: (call) => {
+      if (pax && call) {
+        const c = calls.get(call);
+        c.in += pax.boarded - boarded; c.out += pax.alighted - alighted;
+        boarded = pax.boarded; alighted = pax.alighted;
+        if (call.done && c.end == null) c.end = game.clock;
+      }
       const tr = game.tram, n = tr.notch, st = game.stops[game.nextStop];
       R.steps++;
       // (the passengers' exchange, #249: from the doors open at the stop to the last one across them)
@@ -160,6 +174,12 @@ export function stopsWatch(game) {
         comfort: Math.round(game.penalties.comfort || 0), overspeed: Math.round(game.penalties.speed || 0), late: Math.round(game.penalties.late || 0),
         // (the passengers, #249: the stops where their counts or places went wrong, game.paxProblems; the exchanges' seconds from the
         // doors open to the last one across, mean and longest)
+        paxStops: [...calls].map(([st, c]) => {
+          const end = st.departClock ?? c.end;
+          return { name: c.name, waiting: c.waiting, frac: c.frac, in: c.in, out: c.out, came: st.came ?? null,
+            sched: st.sched, arrive: st.arriveClock ?? null, served: st.served, done: st.done,
+            dwell: end == null || st.arriveClock == null ? null : +(end - st.arriveClock).toFixed(1) };
+        }),
         paxProblems: (game.paxProblems || []).length, paxProblem: (game.paxProblems || [])[0] ?? null,
         // (those walking in while the tram stood at a stop, #249: boarded, left behind, ran for it, waited for and got on)
         cameAboard: game.came?.aboard ?? null, cameLeft: game.came?.left ?? null, cameRan: game.came?.ran ?? null, cameWaited: game.came?.waited ?? null,

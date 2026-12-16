@@ -251,6 +251,12 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
   const G = {
     get tram() { return game.tram; },
     get clock() { return game.clock; },
+    // (#1203: the street stop the run is serving, in the ride's metres. The same edge may come round again on
+    // another trip: use the next call's own platform, not the nearest projection onto the whole run.)
+    stopStart(id) {
+      const st = game.onRun && game.stops[game.nextStop];
+      return st && st.id === id && st.departClock == null ? game.platformEnds(st)[0] : null;
+    },
     data: { line: 'city', stops: [] },
     line: '',
     opts: { traffic: level, dealer, speedFacts: { general: 50 / 3.6 } },

@@ -2470,7 +2470,9 @@ export class Traffic {
     if (lane && lane.sOf) {
       const s0 = lane.sOf(r[2] / 100), s1 = lane.sOf(r[3] / 100);
       const lo = Math.max(0, Math.min(s0, s1)), hi = Math.min(lane.path.length, Math.max(s0, s1)), p = lane.path.at(lo), q = lane.path.at(hi);
-      for (const rt of [this.route, this.back]) {
+      // (on a run the tile and the call have the same stop id; the line game needs the track to identify it)
+      if (this.game.stopStart) A = { lane, lo, hi, id: r[0] };
+      else for (const rt of [this.route, this.back]) {
         const a = rt && rt.nearest(p.x, p.y), b = rt && rt.nearest(q.x, q.y);
         if (!a || !b || a.d > 12 || b.d > 12) continue;
         const h = rt.at((a.s + b.s) / 2);
@@ -2487,6 +2489,10 @@ export class Traffic {
   // before it, or standing there, until it moves again (ours: departClock, set as it moves off served; an AI tram: its
   // dwell over)
   _stopHeld(A) {
+    if (this.game.stopStart) {
+      const start = this.game.stopStart(A.id), tr = this.game.tram;
+      return start != null && tr.s > start - STOP_ENTER ? tr : null;
+    }
     const by = (x) => x >= A.a - 2 && x <= A.b + STOP_AREA, near = (front, x) => front > A.a - STOP_ENTER && front < x + 3;
     if (A.rt === this.route) {
       const tr = this.game.tram, st = this.game.stops?.[this.game.nextStop];
