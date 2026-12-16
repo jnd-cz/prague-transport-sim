@@ -51,8 +51,8 @@ const RESEAT_TRIES = 3; // ways looked for a look and a car (saloon-navigation.j
 const ASIDE = { rows: [1.9, 2.5, 3.1], first: 0.95, step: 0.6, cap: 1.95, front: 2.0, approach: 1.3 };
 
 // layout: the saloon; cars; crush: a car's declared capacity (src/tram.js T3.crushCapacity); rand: the game's seeded stream for the
-// passengers (src/random.js)
-export function createConsist(layout, { cars, crush, rand }) {
+// passengers (src/random.js); onDepart(car, actor): the core has finished their walk out of the doorway
+export function createConsist(layout, { cars, crush, rand, onDepart = null }) {
   const shown = layout.seats.length + layout.standing.places.length, extra = Math.max(0, crush - shown);
   const set = [], platform = [], crossings = [];
   const tally = { start: 0, in: 0, out: 0 };
@@ -75,6 +75,7 @@ export function createConsist(layout, { cars, crush, rand }) {
       onEvent: (type, a) => {
         if (type === 'board-door-clear') { tally.in++; crossings.push({ dir: 'in', tag: a.tag, car: k, lane: a.channel }); }
         else if (type === 'exit-door-clear') { tally.out++; crossings.push({ dir: 'out', car: k, lane: a.channel }); }
+        else if (type === 'departed') onDepart?.(k, a);
         else if (type === 'counted') { car.flight--; car.counted++; }
       },
     });

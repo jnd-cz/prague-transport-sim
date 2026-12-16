@@ -29,7 +29,7 @@ FIXTURE = '''async () => {
     const tr = Object.create(Traffic.prototype);
     tr.trackDist = (x, y) => Math.min(100, ...tracks.map((ty) => Math.abs(y - ty)));
     tr.inLane = lane; tr.rand = () => 0.99; tr.ground = { surface: () => 0 };
-    tr.walkLoops = new Map(); tr.walkLeaves = new Map();
+    tr.walkLoops = new Map(); tr.walkLeaves = new Map(); tr._othersNow = [];
     // (the level's density asks for one walker: none more beside the made-up walk's, one where there is none, #1192)
     tr._density = () => ({ cars: 0, walkers: 1 });
     tr._pedRed = () => red; tr._carComing = () => false; tr._ringDoor = () => null; tr._ringIndex = () => null;
@@ -75,6 +75,21 @@ class Walkers(unittest.TestCase):
 
     def run_js(self, body):
         return self.page.evaluate(f'() => {{ {body} }}')
+
+    def test_platform_access_before_following_a_link(self):
+        # The last step runs past the walk's end. At either end, arrive on this walk, once (#1203).
+        r = self.run_js('''
+          return [-1, 1].map((dir) => {
+            const tr = fixture(), a = walk(0, 0, 1, 0, 10), at = dir > 0 ? 10 : 0;
+            a.links[dir > 0 ? 1 : 0].push({ walk: walk(at, 0, dir, 0, 20), s: 0 });
+            const hits = [];
+            tr.walkerAt(a, at - dir * 0.12, dir, { s: at, done(w, slot) {
+              hits.push([w.walk === a, w.s, slot]); return true;
+            } });
+            const before = run(tr, 2 / 30), after = run(tr, 2 / 30);
+            return [before.gone, after.gone, hits];
+          });''')
+        self.assertEqual(r, [[False, True, [[True, 0, 0]]], [False, True, [[True, 10, 0]]]])
 
     def test_between_two_tracks_it_leaves(self):
         # a crossing over two tracks 3.2 m apart, the walker midway: each way leads onto a track

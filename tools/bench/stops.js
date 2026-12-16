@@ -62,7 +62,12 @@ export function stopsWatch(game) {
     before: () => {
       const st = game.stops[game.nextStop];
       if (pax && st) {
-        if (!calls.has(st)) calls.set(st, { aboard: pax.aboard, waiting: st.waiting, frac: st.alightFrac, in: 0, out: 0, phases: {} });
+        if (!calls.has(st)) {
+          // A watcher attached to a live page may miss the first frames at the starting stop.
+          const phases = {};
+          if (st.arriveClock != null && game.clock > st.arriveClock) phases.beforeWatch = game.clock - st.arriveClock;
+          calls.set(st, { aboard: pax.aboard, waiting: st.waiting, frac: st.alightFrac, in: 0, out: 0, phases });
+        }
         reason = st.arrived && !st.done && st.departClock == null ? phase(st) : null;
         since = game.clock;
       }

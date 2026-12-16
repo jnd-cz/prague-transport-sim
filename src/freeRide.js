@@ -24,6 +24,7 @@
 // points (the graph's) and its top of rail every `step` m from its first node (data/city.heights.json).
 import { endKey } from './trackGraph.js';
 import { GraphRoute } from './graphRoute.js';
+import { PASS_NEAR } from './placementAlong.js';
 import { TrackPlace } from './trackPlace.js';
 import { RECEIVER } from './switchRadio.js';
 
@@ -243,8 +244,12 @@ export class FreeRide {
       // (a stop's sign is read on either pass of its edge, src/placementAlong.js sEither: where the ride passes it both
       // ways, the route and the track past its end, it may lie on the other pass; the stop's own point then)
       const target = !m ? st.s : Math.abs(m.target - m.s) < STOP_MATCH ? m.target : m.s;
+      // Both ends on this pass or the ordinary stop without ends. A null start reads as metre zero in
+      // the zone and access arithmetic; an end found on the next pass can be kilometres away (#1203).
+      const ends = m?.p0 != null && m.p1 != null &&
+        Math.max(Math.abs(m.p0 - target), Math.abs(m.p1 - target)) <= PASS_NEAR;
       if (target >= s - slack) out.push({ id: st.id, name: m?.name ?? st.name, target, request: !!m?.request, placed: !!m, n: st.n, dep: st.dep, trip: st.trip,
-        p0: m?.p0, p1: m?.p1, city: m?.band ? { vienna: m.vienna ?? null, band: m.band } : null });
+        p0: ends ? m.p0 : undefined, p1: ends ? m.p1 : undefined, city: m?.band ? { vienna: m.vienna ?? null, band: m.band } : null });
     }
     return out;
   }

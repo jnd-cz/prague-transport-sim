@@ -81,6 +81,39 @@ COME = """async ([dt, i, due, max]) => {
   return out;
 }"""
 
+# The same ten people leave the same tram at the stop just reached, first with no frames, then
+# with the passenger view synced at 10 Hz. The step, access and traffic random stream must match.
+PARITY = """async ([dt, i]) => {
+  const A = window.ride, base = A.game;
+  const { createConsist } = await import('/src/passengers/consist.js');
+  const { PassengerView } = await import('/src/passengerView.js');
+  const { rng } = await import('/src/random.js');
+  const once = (draw) => {
+    const G = Object.create(base), T = Object.create(base.stopAccess.traffic), view = new PassengerView();
+    const out = [];
+    T.slots = new Array(16).fill(null); T.rand = rng(19);
+    G.stopAccess = { traffic: T, near: (s, at) => base.stopAccess.near(base.stops[i], at) };
+    G.walkingOff = new Set();
+    G.pax = createConsist(base.pax.cars[0].c.layout, { cars: G.tram.cars, crush: 150, rand: rng(17),
+      onDepart: (k, a) => G._alighter(k, a) });
+    G.pax.load(10); G.pax.alight(10);
+    let visible = 0;
+    G.walkerOut = (a) => { out.push([G.clock, a.walk.edge, a.s]); base.walkerOut.call(G, a); };
+    for (let n = 0; n < 60 / dt; n++) {
+      G.clock += dt;
+      G._walkOffStep(dt);
+      G.pax.update(dt, true);
+      if (draw && n % 2 === 0) {
+        view.sync(G, A.model, A.crowd);
+        visible = Math.max(visible, [...view.ghosts.values()].filter((g) => g.along?.access).length);
+      }
+    }
+    return { state: { out, next: T.rand(), walkers: T.slots.filter(Boolean).length }, visible, left: view.ghosts.size };
+  };
+  return [once(false), once(true)];
+}"""
+
+
 # where each comer began: recorded as G._spawnWalker makes them
 SPY = """() => {
   const G = window.ride.game, f = G._spawnWalker;
@@ -215,6 +248,10 @@ def main_test(base):
         check(len(acc) > 0, f"its platform has accesses: {len(acc)}")
         check(all(lo - 8 <= a["along"] <= hi + 8 and b0 - 1 <= -a["lat"] <= b1 + 5 for a in acc),
               f"along the platform ({lo}-{hi}) on its side within its band {at['band']} and 5 m: {[(a['along'], a['lat'], a['d']) for a in acc]}")
+        hidden, drawn = page.evaluate(PARITY, [STEP, at["i"]])
+        check(hidden["state"] == drawn["state"], f"identical handoffs and stream with or without drawing: {hidden}, {drawn}")
+        check(len(drawn["state"]["out"]) == drawn["state"]["walkers"] == 10 and drawn["visible"] > 0 and not drawn["left"],
+              "each alighter becomes a walker once, walks drawn to an access and gone afterwards")
         r = page.evaluate(COME, [STEP, at["i"], 4, 1200])
         F = r["frames"]
         for f in F[::10]:

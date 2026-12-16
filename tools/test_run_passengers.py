@@ -26,9 +26,9 @@ STEP = 0.05
 # on the autopilot over the run's first trip: each stop's crowd, those on and off through the doors and where, the dwell
 DRIVE = """async ([dt, max]) => {
   const A = window.ride, G = A.game, R = A.ride, T = G.tram;
+  A.paused = true;
   const { Autopilot } = await import('/src/autopilot.js');
   const { stopsWatch } = await import('/tools/bench/stops.js');
-  A.paused = true;
   const watch = stopsWatch(G);
   if (!A.pilot) A.pilot = new Autopilot();
   const stops = new Map(), away = { in: 0, out: 0 }, closedEarly = [];
@@ -65,9 +65,44 @@ DRIVE = """async ([dt, max]) => {
   const first = stopsWatch(timed);
   timed.nextStop = 3;
   const measured = watch.result(3, null);
-  return { calls: measured.paxStops, problems: measured.paxProblems, onTime: first.result(3, null).depOnTime,
+  return { calls: measured.paxStops, problems: G.paxProblems, onTime: first.result(3, null).depOnTime,
     steps: i, stops: [...stops.values()], away, closedEarly, desk, shown: getComputedStyle(document.getElementById('pax')).display,
     aboardEnd: G.pax.aboard, lastDone: !!last?.done, penalties: G.penalties, score: G.score };
+}"""
+
+# Same platform, two trips (#1203, 9 to 10 at Nákladové nádraží Žižkov). Close as soon as the leaves clear,
+# while the last people to alight are still on the steps. The driver opens again there for the next trip.
+TRANSFER = """async (dt) => {
+  const { createConsist } = await import('/src/passengers/consist.js');
+  const { RideGame } = await import('/src/rideGame.js');
+  const { rng } = await import('/src/random.js');
+  const { platformOf } = await import('/src/platformRules.js');
+  const { T3, COUPLING_GAP } = await import('/src/tram.js');
+  const last = { i: 0, n: 0, trip: 0, target: 100, zone: [95, 105], departClock: null, waiting: 0, last: true, alightFrac: 1 };
+  platformOf(last, null);
+  const first = { ...last, i: 1, n: 1, trip: 1, waiting: 7, last: false, alightFrac: 0 };
+  const G = Object.assign(Object.create(RideGame.prototype), {
+    tram: { s: 100, v: 0, cars: 2, length: 2 * T3.length + COUPLING_GAP }, ride: { following: true },
+    route: { at: (x) => ({ x, y: 0 }), offset: (x, y) => ({ x, y }) },
+    clock: 0, run: true, stops: [last, first], runStops: new Map([[0, last], [1, first]]), nextStop: 0,
+    doorState: 'open', onFoot: [], runners: [], serves: 0, score: 0, log: [], messages: [], penalties: {},
+    _mark: { score: 0, log: 0, penalties: {} }, paxProblems: [],
+  });
+  let out = 0;
+  G.pax = createConsist(window.ride.game.pax.cars[0].c.layout, { cars: 2, crush: T3.crushCapacity, rand: rng(547),
+    onDepart: () => out++ });
+  G.pax.load(31);
+  const step = () => { G.clock += dt; G._runStep(dt); G._next(); };
+  while (G.clock < 30 && !G.doorwayClear(last)) step();
+  const onSteps = last.alight;
+  G.doorState = 'closing';
+  for (let i = 0; i < 3 / dt; i++) step();
+  const held = G.nextStop === 0 && last.done && out === 31;
+  G.doorState = 'closed';
+  step();
+  if (G.nextStop === 1) G.doorState = 'open';
+  while (G.clock < 60 && first.waiting) step();
+  return { onSteps, held, boarded: G.pax.boarded, served: G.serves, log: G.log.length };
 }"""
 
 CROWDS = """() => window.ride.game.stops.slice(0, 12).map((s) => [s.n, s.waiting, +s.alightFrac.toFixed(3)])"""
@@ -96,6 +131,11 @@ def main_test(base):
         url = f"{base}/index.html?line=city&radio=0&trip={pick['first']}&day={pick['date']}&seed=3"
         page.goto(url)
         page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun && window.ride.trams")
+        transfer = page.evaluate(TRANSFER, STEP)
+        check(transfer["onSteps"] > 0 and transfer["held"] and transfer["log"] == 1,
+              f"the trip finishes once as the doors close, everyone off, held at its last stop: {transfer}")
+        check(transfer["served"] == 2 and transfer["boarded"] == 7,
+              f"the next trip boards at the same platform before moving off: {transfer}")
         c1 = page.evaluate(CROWDS)
         r = page.evaluate(DRIVE, [STEP, 120000])
         for s in r["stops"]:
@@ -105,12 +145,12 @@ def main_test(base):
         boarded, alighted = sum(s["in"] for s in S), sum(s["out"] for s in S)
         check(len(S) >= 5 and r["lastDone"], f"the run's first trip driven to its last stop: {len(S)} stops")
         check(boarded > 0 and alighted > 0, f"through the doors: {boarded} on, {alighted} off over {len(S)} stops")
-        check(r["problems"] == 0, "passenger counts and places hold at every stop")
+        check(not r["problems"], f"passenger counts and places hold at every stop: {r['problems'][:1]}")
         check([(s["name"], s["in"], s["out"]) for s in r["calls"]] == [(s["name"], s["in"], s["out"]) for s in S],
               "the stops watcher agrees with the door crossings at every stop")
-        check(all(s["dwell"] is not None and abs(sum(s["phases"].values()) - s["dwell"]) < 0.1 for s in r["calls"] if s["served"]),
-              "every served stop's dwell is accounted for")
-        check(r["onTime"] == 0.5, "60 s late is on time only after the first departure")
+        dwell = [s for s in r["calls"] if s["served"] and (s["dwell"] is None or abs(sum(s["phases"].values()) - s["dwell"]) >= 0.1)]
+        check(not dwell, f"every served stop's dwell is accounted for: {dwell[:1]}")
+        check(r["onTime"] == 0.5, f"60 s late is on time only after the first departure: {r['onTime']}")
         check(r["away"] == {"in": 0, "out": 0}, f"no one on or off away from a stop: {r['away']}")
         check(all(s["in"] >= s["boarders"] for s in S if s["served"] and s.get("boarders") is not None),
               f"every stop served: its crowd all aboard (and comers): {[(s['name'], s.get('boarders'), s['in']) for s in S][:8]}")
@@ -145,5 +185,5 @@ if __name__ == "__main__":
         fails = main_test(f"http://127.0.0.1:{server.server_port}")
     finally:
         server.shutdown()
-    print("a run's passengers:", "OK" if not fails else f"{len(fails)} failed")
+    print("a run's passengers:", "OK" if not fails else json.dumps(fails))
     sys.exit(1 if fails else 0)

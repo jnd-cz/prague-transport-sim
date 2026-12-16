@@ -66,7 +66,7 @@ import { rng } from './random.js';
 import { stopZone, arrived, missed, departed, needed } from './stopRules.js';
 import { EXCHANGE } from './cityJunctions.js';
 import { fmtDev, Game, JOIN_D, RUN_HOPE, RUN_IF, RUN_V, WAITED_FOR } from './game.js';
-import { platformOf } from './platformRules.js';
+import { platformOf, walkOff, walkOffStep } from './platformRules.js';
 import { DERAIL, FROG, derailRisk, stopPassPoints } from './speedRules.js';
 import { CALL_TIME, ENTRY_BACK, PLATE_BACK, SELECT_REACH, shownNumber } from './speedSwitch.js';
 import { RECEIVER } from './switchRadio.js';
@@ -104,7 +104,9 @@ export class RideGame {
     Object.assign(this, { ride, lists, tram, audio, lamps, guide, run, junctions });
     // (a run's passengers, #1203: the consist on the T3's saloon, its own stream as the line game's; none off a run)
     this.seed = seed;
-    this.pax = run && saloon ? createConsist(saloon, { cars: tram.cars, crush: T3.crushCapacity, rand: rng(seed ^ 0x2490) }) : null;
+    this.pax = run && saloon ? createConsist(saloon, { cars: tram.cars, crush: T3.crushCapacity, rand: rng(seed ^ 0x2490),
+      onDepart: (k, a) => this._alighter(k, a) }) : null;
+    this.walkingOff = new Set();
     this.comeRand = rng(seed ^ 0x249c);
     this._paxS = null;
     this.trams = null;         // src/cityTrams.js CityTrams, set by the page: the trams ahead on our track
@@ -400,9 +402,9 @@ export class RideGame {
   _runStep(dt) {
     const tram = this.tram, st = this.stops[this.nextStop];
     if (!st) { this._pulledIn(); return; }
-    if (st.done) return;
     const at = tram.s >= st.zone[0] && tram.s <= st.zone[1] && Math.abs(tram.v) < 0.05;
     if (this.pax) this._paxStep(dt, st, at);
+    if (st.done) return; // (at a terminus the last alighters keep walking while _next waits for the doors to close)
     if (at && !st.arrived) { st.arrived = true; st.arriveClock = this.clock; this.scored(arrived(tram.s - st.target)); if (this.pax) this._comeTo(st); }
     if (this.pax && st.arrived && !st.alightSet) { // (on arrival: those to alight, the nearest the doors; the crowd to the doors)
       st.alightSet = true;
@@ -421,7 +423,9 @@ export class RideGame {
       if (n) { this.msg(t('msg.full', { n }), 'warn', 5); st.leftFull = (st.leftFull || 0) + n; st.waiting -= n; }
     }
     if (st.served && st.departClock === null && tram.v > 0.3) { st.departClock = this.clock; this.junctions?.ready('us'); }
-    if ((st.last && st.served && this.doorState === 'open' && !(this.pax && st.alight > 0)) || tram.s > st.zone[1]) {
+    // The doors opened (served), but can already be closing when the last alighter steps off (#942).
+    // Waiting for them to be open again would miss the next trip's first stop at this very platform (#1203).
+    if ((st.last && st.served && !(this.pax && st.alight > 0)) || tram.s > st.zone[1]) {
       this._finishStop(st);
       this._next();
       if (st.last) this._tripDone(st);
@@ -1112,11 +1116,30 @@ export class RideGame {
     this.runners = this.runners.filter((r) => !(r.state === 'aboard' || (r.state === 'left' && tr.s - r.s > 150)));
   }
 
-  // (#1203 step 3, src/passengerView.js _ghost) the access of a run stop nearest s along the route, or null: none with the
-  // city's walkers
-  accessNear(st, s) { return this.stopAccess?.near(st, s) ?? null; }
+  // Two steps out from the door, the core lets this alighter go. The walk to the access belongs to
+  // the simulation: walkerOut uses the traffic's random stream, even on a run with no drawing (#1203).
+  // The drawing keeps the actor's walkOff to follow the same walk, through its last step.
+  _alighter(k, a) {
+    if (!this.stopAccess) return;
+    const now = this.stops[this.nextStop], st = now?.arrived ? now : this.stops[this.nextStop - 1];
+    if (!st?.arrived) return;
+    const s = this.tram.s - this.tram.length / this.tram.cars * (k + 0.5) + a.x, access = this.stopAccess.near(st, s);
+    if (!access) return;
+    a.walkOff = walkOff(st, s, -a.z, a.index, access.along >= s ? 1 : -1, access.along, access);
+    this.walkingOff.add(a.walkOff);
+  }
 
-  // one getting off at an access (src/passengerView.js _walkOff): on as one of the city's walkers, away along its walk on
+  _walkOffStep(dt) {
+    for (const a of this.walkingOff) {
+      walkOffStep(a, dt);
+      if (a.dir > 0 ? a.s < a.end : a.s > a.end) continue;
+      this.walkingOff.delete(a);
+      a.done = true;
+      this.walkerOut(a.access);
+    }
+  }
+
+  // one getting off at an access: on as one of the city's walkers, away along its walk on
   // the side with the more room, drawn at once
   walkerOut(a) {
     const T = this.stopAccess?.traffic;
@@ -1188,6 +1211,7 @@ export class RideGame {
     this.input = input; // (what is held: the contact's current reads it)
     const tram = this.tram, R = this.ride;
     this.clock += dt;
+    if (this.walkingOff.size) this._walkOffStep(dt);
     R.graph.tick?.(this.clock); // (the switches move by the timetable's clock, #1254)
     if (this.action) {
       this.action.t -= dt;
