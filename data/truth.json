@@ -23073,6 +23073,24 @@
     "heading": 89.9,
     "shows": "sides",
     "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13: answered unsure, noted \"two cars for the same switch? it would be left and right, please confirm\" (one fork node of the graph reached by two ways in 2 degrees apart: edges 827 and 872, graph dc3f5662)"
+   },
+   {
+    "at": [
+     50.103519,
+     14.472719
+    ],
+    "heading": -7.4,
+    "shows": "none",
+    "source": "maintainer, 2026-12-16: Palmovka (dolní), trailing switch on the track towards Libeňský most opposite 544P and 544L. No lamp for the reverse approach."
+   },
+   {
+    "at": [
+     50.10352,
+     14.472915
+    ],
+    "heading": -7.5,
+    "shows": "none",
+    "source": "maintainer, 2026-12-16: Palmovka (dolní), trailing switch on the track towards Libeňský most opposite 544P and 544L. No lamp for the reverse approach."
    }
   ]
  },
