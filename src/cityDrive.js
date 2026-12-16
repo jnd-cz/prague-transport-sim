@@ -638,7 +638,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   Object.assign(lamps, { indicate: null, high: false, held: false, lit: false, turns: [], kerb: [] });
   page.pilot = null;
   // (the game's clock is the timetable's the trams run by; on a run, its stops and the stop rules, #1184)
-  const game = new RideGame({ ride, lists, tram, audio, lamps, tracks, guide, run, clock: time, opts: { assist, autoIrc: radio, deadman: $('optDeadman').checked }, junctions });
+  // (a run's passengers, #1203: the T3's saloon they use, src/main.js SALOON; loaded once)
+  const saloon = run ? (S.saloon ??= await (await load.get('assets/passengers/t3-saloon.json')).json()) : null;
+  const game = new RideGame({ ride, lists, tram, audio, lamps, tracks, guide, run, clock: time, opts: { assist, autoIrc: radio, deadman: $('optDeadman').checked }, junctions,
+    saloon, seed: runSeed() });
   if (run && resume?.kind === 'run' && resume.game) game.restore(resume.game, resume.same); // (a run continued: its points, its stops)
   else if (run && game.onRun) { // (a run begun: the shift's start, as src/main.js says it; from the depot's yard, #1247, #1309)
     const st = game.stops[game.nextStop], out = ride.line?.rec.pullOut;
@@ -910,8 +913,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (game.log.length !== logged) { logged = game.log.length; S.keep(); } // (the ride kept as the tram leaves each stop)
     ending();
   };
-  // the game's panels round the ride: the desk, the top bar (no line number, passengers or points), the minimap, the mirror
-  for (const id of ['line', 'pax']) $(id).style.display = 'none';
+  // the game's panels round the ride: the desk, the top bar (no line number; passengers and points on a run, #1203), the
+  // minimap, the mirror
+  $('line').style.display = 'none';
+  $('pax').style.display = run ? '' : 'none';
   $('score').style.display = run ? '' : 'none'; // (a run's points shown)
   // The top bar as the line game's (src/main.js showLine): on a timetable's route its line, beside it the direction and
   // the run, and the tram's boards with them; on a run the trip's (in a terminus's turn the next one's); free, none, but
