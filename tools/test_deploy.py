@@ -5,6 +5,7 @@ import ftplib
 import io
 import json
 import os
+from pathlib import Path
 import shutil
 import subprocess
 import sys
@@ -21,6 +22,7 @@ import reviews  # noqa: E402
 
 SOME = ["index.html", "src/main.js", "src/route.js", "data/MANIFEST.json"]
 BUILD_REVIEW_INDEX = review_sets.build
+TIMETABLE_INPUTS = deploy.TIMETABLE_INPUTS
 
 
 class FakeFtp:
@@ -85,10 +87,14 @@ class DeployTest(unittest.TestCase):
         json.dump({"host": "ftp.example", "user": "u", "dir": "/httpdocs"}, open(cfg, "w"))
         # (the checkout's data as its manifest names it: a branch's unpublished rebuild stopped 9-11 of these, #891;
         # test_data_that_differs_from_its_manifest_stops_a_deploy holds the refusal)
-        self.patches = [mock.patch.object(deploy, "CONFIG", cfg), mock.patch.object(deploy, "files", lambda: iter(SOME)),
+        # The small SOME site omits the timetable inputs. Their tests stage both from local fixtures.
+        # patch.dict on the real Windows environment drops empty GIT_CONFIG_VALUE_n keys on restore.
+        env = dict(os.environ, TRAM_DEPLOY_PASSWORD="x", TRAM_DEPLOYS=os.path.join(self.tmp, "deploys"))
+        self.patches = [mock.patch.object(deploy, "TIMETABLE_INPUTS", {}),
+                        mock.patch.object(deploy, "CONFIG", cfg), mock.patch.object(deploy, "files", lambda: iter(SOME)),
                         mock.patch.object(deploy, "data_matches", lambda: True),
                         # (each target's last deploy is recorded for the overview, #1142: not in the machine's folder)
-                        mock.patch.dict(os.environ, {"TRAM_DEPLOY_PASSWORD": "x", "TRAM_DEPLOYS": os.path.join(self.tmp, "deploys")})]
+                        mock.patch.object(os, "environ", env)]
         for p in self.patches:
             p.start()
         # The index has its own tests. Fake-FTP cases use a stable, local index file.
@@ -99,6 +105,7 @@ class DeployTest(unittest.TestCase):
             p.stop()
         shutil.rmtree(self.tmp)
 
+    @mock.patch.object(deploy, "tag", lambda commit: "")  # the untagged fixture also runs on a release
     def test_a_deploy_records_itself_for_the_overview(self):
         self.run_deploy("--dry-run")
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "deploys")))
@@ -177,6 +184,80 @@ class DeployTest(unittest.TestCase):
         h = open(os.path.join(self.server, ".htaccess")).read()
         self.assertIn(f"AddEncoding br {deploy.PACKED_SUFFIX}", h)
         self.assertIn(f"RewriteRule ^(.*)$ $1{deploy.PACKED_SUFFIX} [L]", h)
+
+    def with_timetable(self):
+        # The test suite also runs in a data-free clone. Replace the packer's input files there.
+        self.enterContext(mock.patch.object(deploy, "TIMETABLE_INPUTS", TIMETABLE_INPUTS))
+        from test_vehicle_runs import FACTS
+        raw = {"data/truth.json": json.dumps({"vehicleRuns": FACTS}).encode(),
+               "data/city.depots.json": b'{"stops":{"U1":"A"}}'}
+        pack = deploy.pack
+
+        def packed(rels):
+            return {**pack(rels), **{p + ".brotli": brotli.compress(b, quality=1) for p, b in raw.items()}}
+
+        self.enterContext(mock.patch.object(deploy, "pack", packed))
+        return raw
+
+    def test_php_inputs_follow_the_browser_copies_and_keep_the_archive(self):
+        raw = self.with_timetable()
+        root = Path(self.server)
+        self.run_deploy()
+        index = root / "timetables/index.json"
+        index.write_bytes(b'{"versions":[]}')
+        for rel, value in raw.items():
+            self.assertEqual((root / rel).read_bytes(), value)
+            self.assertEqual(brotli.decompress((root / (rel + ".brotli")).read_bytes()), value)
+        # Alpha-7 had manual plain copies outside the deployment manifest.
+        manifest = root / deploy.MANIFEST
+        saved = json.loads(manifest.read_bytes())
+        for rel in raw:
+            del saved[rel]
+            (root / rel).write_bytes(b"stale")
+        manifest.write_text(json.dumps(saved), encoding="utf-8")
+        self.run_deploy()
+        for rel, value in raw.items():
+            self.assertEqual((root / rel).read_bytes(), value)
+            self.assertEqual(json.loads(manifest.read_bytes())[rel], deploy.digest(value))
+        up, gone = self.run_deploy()
+        self.assertEqual([p for p in up if p.startswith("data/")], [])
+        self.assertEqual(gone, [])
+        for rel in raw:
+            raw[rel] += b"\n"
+            up, gone = self.run_deploy()
+            self.assertCountEqual([p for p in up if p.startswith("data/")], [rel + ".part", rel + ".brotli.part"])
+            self.assertEqual((root / rel).read_bytes(), raw[rel])
+            self.assertEqual(brotli.decompress((root / (rel + ".brotli")).read_bytes()), raw[rel])
+        self.assertEqual(index.read_bytes(), b'{"versions":[]}')
+
+    def test_missing_or_unusable_php_input_stops_before_upload(self):
+        raw = self.with_timetable()
+        for rel, field in TIMETABLE_INPUTS.items():
+            good = raw.pop(rel)
+            with self.assertRaisesRegex(SystemExit, rel):
+                self.run_deploy()
+            raw[rel] = b"{}"
+            with self.assertRaisesRegex(SystemExit, field):
+                self.run_deploy()
+            raw[rel] = good
+        self.assertEqual(os.listdir(self.server), [])
+
+    @unittest.skipUnless(shutil.which("php"), "PHP required to run the deployed timetable job")
+    def test_staged_timetable_packs_tram_runs(self):
+        import timetable_pack
+        from test_timetable_php import feed
+        self.with_timetable()
+        self.run_deploy()
+        src = Path(self.tmp) / "feed.zip"
+        feed(src, "20260105", "20260111")
+        job = subprocess.run(["php", "timetable.php", "add", str(src), "--today", "2026-01-05"],
+                             cwd=self.server, capture_output=True, text=True, timeout=60)
+        self.assertEqual(job.returncode, 0, job.stdout + job.stderr)
+        archive = Path(self.server) / "timetables"
+        pack = json.loads((archive / "index.json").read_bytes())["pack"]
+        network = timetable_pack.decode_network((archive / pack["network"]).read_bytes())
+        tt = timetable_pack.decode_timetable((archive / pack["timetable"]).read_bytes(), network)
+        self.assertTrue(any(c["runs"] for c in tt["runs"]))
 
     def test_a_site_with_plain_data_loses_it_after_the_compressed_copy_is_up(self):
         self.run_deploy()
