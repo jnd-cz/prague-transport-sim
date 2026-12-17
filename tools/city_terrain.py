@@ -1081,6 +1081,27 @@ def cached(box=None):
 
 
 # ---------------------------------------------------------------- the run
+def terrain_inputs(ipr, win, Z, lev, segs, origin, threads, overlap, secs):
+    """The track lattice and raster classification are independent until smoothing. Share the thread budget."""
+    def lattice(n):
+        t = time.perf_counter()
+        dl = distances(segs, Z.shape, origin, threads=n)
+        secs["distances"] = time.perf_counter() - t
+        return dl
+
+    def raster():
+        t = time.perf_counter()
+        kinds = read_ipr(ipr, win, Z, lev)
+        secs["read"] = time.perf_counter() - t
+        return kinds
+
+    if overlap and threads > 1:
+        with ThreadPoolExecutor(1) as pool:
+            reading = pool.submit(raster)
+            return lattice(threads - 1), reading.result()
+    return lattice(threads), raster()
+
+
 def main(argv):
     arg = lambda k, d: type(d)(argv[argv.index(k) + 1]) if k in argv else d  # noqa: E731
     box = tuple(float(v) for v in arg("--box", "").split(",")) if "--box" in argv else None
@@ -1131,15 +1152,11 @@ def main(argv):
         tmp = os.path.join(cache_root(), f"tmp-{os.getpid()}")
         os.makedirs(tmp, exist_ok=True)
         try:
-            t0 = time.perf_counter()
-            dl = distances(segs, shape, origin, threads=threads)
-            secs["distances"] = time.perf_counter() - t0
-            print(f"distances on {dl.size / 1e6:.1f} M lattice points in {secs['distances']:.0f} s", flush=True)
-            t0 = time.perf_counter()
             Z = np.memmap(os.path.join(tmp, "z.f32"), np.float32, "w+", shape=shape)
             lev = np.zeros(shape, np.uint8)
-            kinds = read_ipr(ipr, win, Z, lev)
-            secs["read"] = time.perf_counter() - t0
+            overlap = os.environ.get("TRAM_CITY_OVERLAP") == "1"
+            dl, kinds = terrain_inputs(ipr, win, Z, lev, segs, origin, threads, overlap, secs)
+            print(f"distances on {dl.size / 1e6:.1f} M lattice points in {secs['distances']:.0f} s", flush=True)
             print(f"IPR read in {secs['read']:.0f} s: " + ", ".join(f"{KINDS[v]} {kinds[v]:,}" for v in range(4))
                   + f"; peak {peak_gb():.1f} GB", flush=True)
             t0 = time.perf_counter()

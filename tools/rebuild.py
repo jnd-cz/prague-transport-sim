@@ -459,7 +459,13 @@ def last_gb(label):
     """A step's peak memory in its last recorded run (STEP_GB without one), for by_need."""
     def gb(st):
         recs = CACHE.records(CACHE.name(label, st[0], st[1:]))
-        return float(recs[0].get("peak_gb") or STEP_GB) if recs else STEP_GB
+        peak = float(recs[0].get("peak_gb") or STEP_GB) if recs else STEP_GB
+        # On Linux a step's record gives the largest process. Count the new workers and the parent together.
+        if label == "city" and st[0] in ("edge_styles.py", "edge_cross_level.py", "graph_routes.py"):
+            jobs = min(int(os.environ.get("TRAM_CITY_JOBS", "1")), max(1, (os.cpu_count() or 2) // 2))
+            if jobs > 1:
+                peak = max(peak, (jobs + 1) * (1.0 if st[0] == "graph_routes.py" else 3.5))
+        return peak
     return gb
 
 
@@ -536,16 +542,33 @@ def heights(lines):
 ALONE = ("street_profile", "carriageway", "city_lanes")
 
 
-def city_after(alone=False):
+def city_after(alone=False, overlap=False):
     """The city's steps that read the top of rail (CITY_AFTER), after the lines' heights, each when what it reads
     stands (WAITS_AFTER): the decks' fit, the structures and the cross level in a chain, the limits and the wire
     beside them: main() runs these beside the lines' ground, which reads none of their files. alone: the street
     surface (ALONE), after both."""
     t = time.time()
     sts = [x for x in CITY_AFTER if (x[0][0][:-3] in ALONE) == alone]
-    times, fail = by_need(sts, WAITS_AFTER,
-                          lambda st, log: run_step("city", st, os.path.join(ROOT, "reports", "rebuild", log), phase="heights"),
-                          gb=last_gb("city"), room=room_gb(),
+    waits, gb, room, reserve = WAITS_AFTER, last_gb("city"), room_gb(), 0.0
+    if overlap:
+        # Ground and carriageway both read the street surface. Only the network packer needs the lanes.
+        reserve = max(7.0, 1.25 * max(gb(st) for st, _, _ in sts if st[0] in ("carriageway.py", "city_lanes.py")))
+        sts.append((CITY_TILES, "city_tiles.log", "the city's ground"))
+        waits = {**waits, "city_ground": ("street_profile",)}
+
+    def run(st, log):
+        if st == CITY_TILES:
+            return city_ground(reserve)
+        return run_step("city", st, os.path.join(ROOT, "reports", "rebuild", log), phase="heights")
+
+    def need(st):
+        if st == CITY_TILES:
+            return 14.0
+        if overlap and st[0] in ("carriageway.py", "city_lanes.py"):
+            return reserve
+        return gb(st)
+
+    times, fail = by_need(sts, waits, run, gb=need, room=room,
                           ended=[x[0][0][:-3] for x in CITY_AFTER if x[0][0][:-3] not in ALONE] if alone else ())
     if fail:
         return f"{fail[2]}: FAILED, see reports/rebuild/{fail[1]}"
@@ -554,6 +577,8 @@ def city_after(alone=False):
         f.write(summary(times))
     ran = [t_[0][:-3] for t_ in times if t_[6]]
     what = "the city's street surface, division and lanes" if alone else "the city's structures, cross level, limits and wire"
+    if overlap:
+        what += " and ground"
     return f"{what}: done in {(time.time() - t) / 60:.1f} min, {ran_text(ran, len(times))}"
 
 
@@ -651,14 +676,29 @@ def after_lines(built):
     with ThreadPoolExecutor(2) as ex:   # (threads only wait on the step processes)
         a, g = ex.submit(city_after), ex.submit(ground, built)
         out += [a.result(), g.result()]
+    batch = sorted(built) == sorted(ALL_LINES) and not any("FAILED" in r for r in out)
+    overlap = batch and os.environ.get("TRAM_CITY_OVERLAP") == "1" and (room_gb() or 0) >= 25
     if "FAILED" not in out[-2]:
-        out.insert(-1, city_after(alone=True))   # (the ground's summary stays last of the three, as it ran last before)
-    if not any("FAILED" in r for r in out) and sorted(built) == sorted(ALL_LINES):   # (a batch's: one line's run builds none)
-        out.append(city_tiles())
+        out.insert(-1, city_after(alone=True, overlap=overlap))
+    if batch and not any("FAILED" in r for r in out):
+        out.append(city_tiles(ground_ready=overlap))
     return out
 
 
-def city_tiles():
+def city_ground(reserve=0.0):
+    """Run the self-scheduling ground builder inside the rebuild's heavy turn."""
+    log = os.path.join(ROOT, "reports", "rebuild", "city_tiles.log")
+    t = time.time()
+    st = CITY_TILES + (["--reserve-gb", str(reserve)] if reserve else [])
+    timeline("city", st, t, None, "start")
+    with open(log, "w", encoding="utf-8") as f:
+        r = subprocess.run([*PY, os.path.join(ROOT, "tools", st[0]), *st[1:]], cwd=ROOT, stdout=f,
+                           stderr=subprocess.STDOUT, env=step_env("ground"))
+    timeline("city", st, t, None, r.returncode)
+    return st[0], round(time.time() - t), r.returncode, "tile keys", None, None, True
+
+
+def city_tiles(ground_ready=False):
     """The city's tiles as the page fetches them (#715 stage D): city_ground.py builds the tiles whose key changed
     (tools/tile_keys.py; every tile where reports/city-ground holds none) and publishes every tile's ground,
     data/tiles/TILE.ground.bin, with data/tiles.json. After the lines' ground, which built the city mesh it reads. Not
@@ -668,14 +708,8 @@ def city_tiles():
     reaches and every one after it, as each reads the index the one before it wrote (#1243: 14 min of a rebuild with
     nothing changed, the buildings' 588 s of them, ran on every run)."""
     import tile_file
-    log = os.path.join(ROOT, "reports", "rebuild", "city_tiles.log")
     t = time.time()
-    timeline("city", CITY_TILES, t, None, "start")
-    with open(log, "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", CITY_TILES[0]), *CITY_TILES[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", CITY_TILES, t, None, r.returncode)   # (no tracer: seconds only)
-    if r.returncode:
+    if not ground_ready and city_ground()[2]:
         return "the city's tiles: FAILED, see reports/rebuild/city_tiles.log"
     index = tile_file.load_index(ROOT)
     if index is None:

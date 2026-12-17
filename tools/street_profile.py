@@ -2230,8 +2230,8 @@ CITY_ROUND = 100.0  # m round a square: the city's survey areas its build reads 
 _CITY = {}
 # (a worker of the city's build: 1.3 GB with the city's survey read, 2.8 GB steady and 4.0 at the most over six dense
 # squares (build_square clears each square's context), 2026-12-03. Counted at 1 GB each, twelve workers took the
-# machine's 64 GB in 4 minutes and the heavy job's watch ended them. The squares go to a pool CITY_TASKS a worker at
-# a time: a line of progress a batch, and what a worker still gathers goes with it. Counted at 5 GB, nine workers
+# machine's 64 GB in 4 minutes and the heavy job's watch ended them. Each worker retires after CITY_TASKS squares
+# with a street or twice that many in total. Counted at 5 GB, nine workers
 # held 28.5 GB at the most on 2026-12-09, 3.2 GB each with the parent; the whole city's roof tree, 0.5 GB a square, is
 # no longer built (TrustedWalks, #1175): at 3.5 GB twelve fit where 45 GB are free)
 CITY_WORKER_GB, CITY_TASKS = 3.5, 25
@@ -2280,7 +2280,7 @@ def city_inputs(box=None, root=ROOT):
     if box is not None:
         m = CITY_ROUND
         keep = (b[:, 0] <= box[1][0] + m) & (b[:, 2] >= box[0][0] - m) & (b[:, 1] <= box[1][1] + m) & (b[:, 3] >= box[0][1] - m)
-        dtm = {**dtm, "areas": [a for a, k in zip(dtm["areas"], keep) if k]}
+        dtm = {**dtm, "areas": [dtm["areas"][i] for i in np.flatnonzero(keep)]}
     return dtm, _CITY["strings"]
 
 
@@ -2790,6 +2790,49 @@ def squares(L, cell=300.0, root=ROOT):
                   if A.intersects(shapely.box(i * cell, j * cell, (i + 1) * cell, (j + 1) * cell)))
 
 
+def city_squares(todo, cell, jobs, start):
+    """Keep one task in flight per worker. Recycle each independently, preserving the original square order.
+    A separate executor per worker also propagates initializer and worker failures to the build."""
+    import multiprocessing
+    from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+    results = [None] * len(todo)
+    remaining = iter(enumerate(todo))
+    running = {}
+    pools = set()
+
+    def submit(pool=None, tasks=0, streets=0):
+        item = next(remaining, None)
+        if pool and (item is None or streets >= CITY_TASKS or tasks >= 2 * CITY_TASKS):
+            pool.shutdown()
+            pools.remove(pool)
+            pool = None
+        if item is None:
+            return
+        if pool is None:
+            pool = ProcessPoolExecutor(1, initializer=_wide_init, initargs=(CITY,), mp_context=multiprocessing.get_context("spawn"))
+            pools.add(pool)
+            tasks = streets = 0
+        i, ij = item
+        running[pool.submit(city_square, CITY, cell, ij)] = (i, pool, tasks, streets)
+
+    try:
+        for _ in range(min(jobs, len(todo))):
+            submit()
+        done = 0
+        while running:
+            for f in wait(running, return_when=FIRST_COMPLETED).done:
+                i, pool, tasks, streets = running.pop(f)
+                results[i] = f.result()
+                done += 1
+                if done % (jobs * CITY_TASKS) == 0 or done == len(todo):
+                    print(f"  {done} of {len(todo)} squares, {time.time() - start:.0f} s", flush=True)
+                submit(pool, tasks + 1, streets + (results[i][0] is not None))
+    finally:
+        for pool in pools:
+            pool.shutdown()
+    return results
+
+
 def build(ln, cell=300.0, jobs=None, root=ROOT, changed=False):
     """data/lineN.streets.bin and .json (data/city.streets.* for CITY, in the same squares: a line's square and the
     city's cover the same ground): the generated street surface (#512) of every square of `cell` m reaching the
@@ -2836,17 +2879,15 @@ def build(ln, cell=300.0, jobs=None, root=ROOT, changed=False):
                 keys["tiles"][square_name(*ij)] = t
                 keys["reads"][t["reads"]] = old[0]["reads"][t["reads"]]
     jobs = jobs or sysinfo.workers(CITY_WORKER_GB if city else 1.0, most=os.cpu_count() or 4)
-    work = city_square if city else build_square
-    if jobs > 1 and todo:
-        results, per = [], jobs * CITY_TASKS if city else len(todo)
-        for k in range(0, len(todo), per):
-            part = todo[k:k + per]
-            ex = sysinfo.pool(min(jobs, len(part)), _wide_init, ln)
-            results += list(ex.map(work, [ln] * len(part), [cell] * len(part), part))
-            ex.shutdown()
-            if city:
-                print(f"  {min(k + per, len(todo))} of {len(todo)} squares, {time.time() - t0:.0f} s", flush=True)
+    if not todo:
+        results = []
+    elif jobs > 1 and city:
+        results = city_squares(todo, cell, jobs, t0)
+    elif jobs > 1:
+        with sysinfo.pool(min(jobs, len(todo)), _wide_init, ln) as ex:
+            results = list(ex.map(build_square, [ln] * len(todo), [cell] * len(todo), todo))
     else:
+        work = city_square if city else build_square
         _wide_init(ln)
         results = [work(ln, cell, ij) for ij in todo]
     if city:

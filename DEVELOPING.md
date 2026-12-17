@@ -161,6 +161,23 @@ in its record (`run_step(declared=...)`). The ground declares the city mesh it r
 key; where the mesh of the current inputs is not there, `rebuild.py` runs `tools/city_terrain.py` first (#702).
 `reports/rebuild/ground.summary.log` names the mesh.
 
+The city ground builder (#1381) keeps spatial digests under `reports/city-ground/`. With the same grid, input
+files and code, it reuses those digests and checks each block's other reads. A changed input triggers the
+spatial calculation again so an edit can invalidate just the nearby tiles. Publication compares the packed
+ground files with the built tiles and verifies the far terrain digest before reusing it. Worktrees share block
+timings and peak memory estimates under `TRAMDATA_CACHE/city-ground/` for scheduling only.
+
+Two experimental settings allow timing city builds on the same snapshot. Leave them unset for the usual
+worker limits. Changing them does not invalidate a step's cached output. Check the timeline for skips.
+
+- `TRAM_CITY_JOBS=2` requests up to two workers each for route matching, track styles and cross level.
+  Their individual commands also accept `--jobs`. Each tool caps the count by available memory and CPU.
+  The street builder has its own `--jobs` setting and recycles workers independently.
+- `TRAM_CITY_OVERLAP=1` lets the terrain build read the height raster while computing track distances.
+  For a batch with at least 25 GB in the scheduler's budget it also lets city ground run beside the
+  carriageway and lanes after the street surface. The block scheduler leaves a core and at least 7 GB
+  for those steps. Layer packing starts when both finish successfully.
+
 ### The single steps
 
 The single steps:

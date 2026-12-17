@@ -217,6 +217,26 @@ class Smooth(unittest.TestCase):
 
 
 class Key(unittest.TestCase):
+    def test_raster_and_lattice_agree_when_overlapped(self):
+        from unittest import mock
+        segs = np.array([[0., 0., 1., 1.], [10., 4., 25., 0.]])
+
+        def read(ipr, win, z, lev):
+            z[:] = 1.5
+            lev[:] = 3
+            return [z.size]
+
+        def run(overlap):
+            z, lev = np.zeros((40, 30)), np.zeros((40, 30), np.uint8)
+            secs = {}
+            dl, kinds = ct.terrain_inputs(None, None, z, lev, segs, (0, 0), 3, overlap, secs)
+            self.assertEqual(set(secs), {"distances", "read"})
+            return dl, kinds, z, lev
+
+        with mock.patch.object(ct, "read_ipr", read):
+            for a, b in zip(run(False), run(True)):
+                np.testing.assert_array_equal(a, b)
+
     def test_the_key_follows_the_raster_tracks_floor_and_tolerance(self):
         segs = tracks()
         base = dict(raster="a" * 64, tiles={"1_2.tif": "b" * 64}, grids={}, tracks=segs, osm="c" * 16, code="d")

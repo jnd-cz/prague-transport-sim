@@ -728,6 +728,37 @@ class CityChanged(unittest.TestCase):
     """The city's street file keeps each square's key; with `changed` only the squares whose key differs are built,
     the others keep their blocks as written (#715)."""
 
+    def test_workers_recycle_individually_and_return_squares_in_source_order(self):
+        import time
+        from concurrent.futures import Future
+        from unittest import mock
+        pools = []
+
+        class Worker:
+            def __init__(self, *args, **kwargs):
+                pools.append(self)
+                self.tasks, self.closed = [], False
+
+            def submit(self, work, ln, cell, ij):
+                self.tasks.append(ij)
+                f = Future()
+                if ij == "failed":
+                    f.set_exception(RuntimeError("bad square"))
+                else:
+                    f.set_result((ij, {}))
+                return f
+
+            def shutdown(self):
+                self.closed = True
+
+        with mock.patch("concurrent.futures.ProcessPoolExecutor", Worker), mock.patch.object(sp, "CITY_TASKS", 2):
+            todo = [(i, 0) for i in range(9)]
+            self.assertEqual([r for r, _ in sp.city_squares(todo, 300, 2, time.time())], todo)
+            self.assertTrue(all(w.closed and 1 <= len(w.tasks) <= 2 for w in pools))
+            with self.assertRaisesRegex(RuntimeError, "bad square"):
+                sp.city_squares(["failed", (2, 0)], 300, 2, time.time())
+            self.assertTrue(all(w.closed for w in pools))
+
     def test_only_the_squares_whose_key_changed_are_built(self):
         import json
         import tempfile
