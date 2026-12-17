@@ -106,8 +106,9 @@ def decode_buildings(geo, blob):
     for ch in geo["chunks"]:
         o = np.asarray(ch["o"], float)
         v = ch["v"]
+        kinds = ch.get("k") or [0] * len(ch["b"])
         for i, count in enumerate(ch["b"]):
-            out.append((arr[v:v + count] + o, (ch.get("k") or [0] * len(ch["b"]))[i]))
+            out.append((arr[v:v + count] + o, kinds[i]))
             v += count
     return out
 
@@ -464,6 +465,20 @@ class CityGround:
         return z
 
 
+def passage_points(tree, xs, ys):
+    """Test a model's bounding box before querying every face. Most buildings are clear of all tracks."""
+    import shapely
+    hit = np.zeros(len(xs), bool)
+    if not len(xs):
+        return hit
+    box = shapely.box(xs.min(), ys.min(), xs.max(), ys.max())
+    if not tree.query(box, predicate="dwithin", distance=PASSAGE_NEAR).size:
+        return hit
+    pts = shapely.points(np.column_stack([xs, ys]))
+    hit[tree.query(pts, predicate="dwithin", distance=PASSAGE_NEAR)[0]] = True
+    return hit
+
+
 def city_inputs(root=ROOT, log=print):
     """(geo, blob, ground, near_track, kind_at, the index) of the city."""
     import shapely
@@ -482,10 +497,7 @@ def city_inputs(root=ROOT, log=print):
     ttree = shapely.STRtree(tracks)
 
     def near_track(xs, ys):
-        pts = shapely.points(np.column_stack([xs, ys]))
-        hit = np.zeros(len(pts), bool)
-        hit[np.unique(ttree.query(pts, predicate="dwithin", distance=PASSAGE_NEAR)[0])] = True
-        return hit
+        return passage_points(ttree, xs, ys)
     t0 = time.time()
     fps = city_osm.city_buildings(root)
     polys = [shapely.Polygon(b["p"]) for b in fps]

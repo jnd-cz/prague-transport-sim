@@ -2334,15 +2334,20 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
     lamps, said_lamps = {"facts": lamp_facts(d.get("switchLamps") or ()), "passes": passes}, Counter()
     import geo
     apps = approach_heads(d.get("headPlaces") or (), net, geo.Frame().xy, run, passes)
+    walk_time, signal_time = 0.0, 0.0
     for wi, w in enumerate(walks + extra):
         gone = []
+        start = time.perf_counter()
         placed, st, targets, C, raw, cross = place_walk(w, hits, ins, tree, stops, places, plats, flags, apps, passes, net,
                                                         cleared, gone)
+        split = time.perf_counter()
+        walk_time += split - start
         recs, more = [], signal_ways(w, net, placed, run, lamps, said_lamps)
         for i, sd in enumerate(placed):
             key, rec = signal_record(w, sd, st, more[i])
             if w.gives(key[0], key[1]):
                 recs.append((key, rec))
+        signal_time += time.perf_counter() - split
         if wi >= len(walks):
             extra_out.append({"walk": w, "signals": placed, "records": recs, "stops": st, "targets": targets, "C": C,
                               "raw": raw, "cross": cross})
@@ -2356,7 +2361,8 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
                 continue
             if s["id"] not in stop_found or w.trips > stop_found[s["id"]][0]:
                 stop_found[s["id"]] = (w.trips, wi, s, t)
-    log(f"placed along the walks ({time.time() - t0:.0f} s)")
+    log(f"placed along the walks ({time.time() - t0:.0f} s), of which positioning took {walk_time:.1f} s "
+        f"and signal decisions {signal_time:.1f} s")
     log("signals before a switch the maintainer answered how its lamp shows (per walk): "
         + (", ".join(f"{v} {k}" for k, v in sorted(said_lamps.items())) or "none"))
     mv = sorted(m for t, m in cleared if t and isinstance(m, float))

@@ -2020,9 +2020,14 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
             sq = np.asarray([(int(i), int(j)) in surface.sq for i, j in zip(np.floor(ends_[:, 0] / surface.cell), np.floor(ends_[:, 1] / surface.cell))], dtype=bool)
             on = (sq & ((cells & 1) > 0)).reshape(-1, 2).all(axis=1)
             judged = {pt[0]: bool(o) for pt, o in zip(parts, on)}
+    start = time.perf_counter()
     scaled, first, kept = fit(parts, lines, own, L, st, surface, track, judged)
+    fitted = time.perf_counter()
     lefts = apart([pt for pt in parts if pt[0] < len(pairs)], lines, scaled, kept, own, L, st, surface, track)
+    separated = time.perf_counter()
     knots, u_counts = u_turns([pt for pt in parts if pt[0] < len(pairs)], lines, own, L, st, surface, track)
+    log(f"junction paths fitted in {fitted - start:.1f} s, left turns separated in {separated - fitted:.1f} s, "
+        f"U-turns in {time.perf_counter() - separated:.1f} s")
     for c, p0, t0_, p1, t1, k0, k1, kind in parts:
         k0, k1 = k0 * scaled.get(c, (1.0, 1.0))[0], k1 * scaled.get(c, (1.0, 1.0))[1]
         handles[c] = [int(round(t0_[0] * k0 * 10)), int(round(t0_[1] * k0 * 10)), int(round(-t1[0] * k1 * 10)), int(round(-t1[1] * k1 * 10)),

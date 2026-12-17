@@ -42,6 +42,15 @@ def bld(models, q=0.05):
 
 
 class Rules(unittest.TestCase):
+    def test_building_box_culls_only_points_clear_of_every_track(self):
+        import shapely
+        tree = shapely.STRtree([shapely.LineString([(-50, 0), (50, 0)]), shapely.LineString([(0, 0), (0, 5)])])
+        for xy in ([(0, 0)], [(-20, 25), (30, -25)], [(-5, 0), (6, to.PASSAGE_NEAR), (7, 9)], [(99, 99), (100, 100)]):
+            xs, ys = np.asarray(xy).T
+            want = np.zeros(len(xy), bool)
+            want[tree.query(shapely.points(xy), predicate="dwithin", distance=to.PASSAGE_NEAR)[0]] = True
+            np.testing.assert_array_equal(to.passage_points(tree, xs, ys), want)
+
     def test_the_classes(self):
         # (the build's alone since #1145: the page draws each building in its tile's class and classifies none)
         with open(os.path.join(to.ROOT, "src", "buildings.js"), encoding="utf-8") as f:

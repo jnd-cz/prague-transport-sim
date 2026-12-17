@@ -19,6 +19,7 @@ import json
 import math
 import os
 import sys
+import time
 from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -185,6 +186,7 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     def read_lines(keep):
         """The 3D lines' heights (zkey, zgrid) and the walls (wall_lines), of the lines keep() lets through (gpkg.features)."""
         for package in packages:
+            started = time.perf_counter()
             kr = package.kr
             print(f"district: {package.district}, month {package.date}")
             for t, info in gpkg.layers(kr).items():
@@ -206,6 +208,8 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
                             if z:
                                 zkey[(round(x, 2), round(y, 2))].add((z, lvl))
                                 zgrid[(int(x // 5), int(y // 5))].append((x, y, z, lvl))
+            if place is not None:
+                print(f"  boundary lines of {package.district} in {time.perf_counter() - started:.2f} s")
 
     def candidates(x, y, level):
         """Possible heights of a polygon vertex: the 3D line vertices at the same position, else
@@ -408,6 +412,7 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     found = []
     corridor = gpkg.near(cells, 40, (F.E0, F.N0))
     for package in packages:
+        started = time.perf_counter()
         opl = package.opl
         for t in gpkg.layers(opl):
             try:
@@ -433,9 +438,12 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
                         continue
                     seen_areas.add(same)
                     found.append((cls, level, rings))
+        if place is not None:
+            print(f"  areas of {package.district} in {time.perf_counter() - started:.2f} s")
     read_lines(gpkg.near_boxes([(min(p[0] for p in r), min(p[1] for p in r), max(p[0] for p in r), max(p[1] for p in r))
                                 for _, _, rings in found for r in rings if r], 5))
     footings = []
+    started = time.perf_counter()
     for cls, level, rings in found:
         outer = rings[0]
         if cls == FOOTING:  # (its outline's heights as a wall's: its top and its foot by design)
@@ -452,6 +460,9 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
         if holes:
             a["h"] = holes
         areas.append(a)
+
+    if place is not None:
+        print(f"heights along the outlines in {time.perf_counter() - started:.2f} s")
 
     # the medians: a tram reservation mapped twice stays tram, the others are grass or paved (tools/zps_medians.py, #555);
     # before anything keys the areas by index
