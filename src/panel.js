@@ -55,7 +55,7 @@ const C = {
     en_: 'Headlights: dipped / high beam.', cs_: 'Světlomety: tlumená / dálková.' },
   smer: { cs: 'Směr', en: 'Indicators', sim: true, src: 'ckd02 item 65',
     en_: 'Indicators left / right: press its side.', cs_: 'Směrová světla vlevo / vpravo: stiskněte stranu.' },
-  vypinac: { cs: 'Vypínač<br>řízení', en: 'Control<br>switch', sim: false, src: 'ckd03 B3',
+  vypinac: { cs: 'Vypínač<br>řízení', en: 'Control<br>switch', sim: true, src: 'ckd03 B3',
     en_: 'Control switch 0–1–2: 2 starts the motor-generator and springs back to 1.',
     cs_: 'Vypínač řízení 0–1–2: poloha 2 spustí motorgenerátor a vrátí se do 1.' },
   funkce: { cs: 'Funkce ČB', en: 'Shoe brake<br>release', sim: false, src: 'DPP textbook p. 19',
@@ -64,7 +64,7 @@ const C = {
     en_: 'The buzzer between coupled cars; it also sounds by itself with no line voltage.',
     cs_: 'Bzučák mezi spřaženými vozy; sám zazní i bez napětí v troleji.' },
   sterace: { cs: 'Stěrače', en: 'Wipers', sim: false, src: 'schema VS', en_: 'Wipers.', cs_: 'Stěrače.' },
-  osvetl: { cs: 'Osvětlení', en: 'Lights', sim: false, src: 'DPP textbook p. 7',
+  osvetl: { cs: 'Osvětlení', en: 'Lights', sim: true, src: 'DPP textbook p. 7',
     en_: 'Outside lights, day / night.', cs_: 'Vnější osvětlení, den / noc.' },
   vyhybka: { cs: 'Výhybka', en: 'Switch', sim: true, src: 'ckd24 § 8.2',
     en_: 'Switch button: current through the overhead contact with the accelerator at 30 or under.',
@@ -78,9 +78,9 @@ const C = {
     en_: 'Saloon fluorescent lighting, half the tubes switchable.', cs_: 'Zářivkové osvětlení salonu, polovina trubic vypínatelná.' },
   prepos: { cs: 'Přepínač<br>osvětlení', en: 'Lighting<br>polarity', sim: false, src: 'ckd24 § 6.4; DPP p. 7',
     en_: 'Polarity of the fluorescent tubes: turned at every terminus.', cs_: 'Polarita zářivek: přepíná se na každé konečné.' },
-  revers: { cs: 'Směrový přepínač', en: 'Reverser', sim: false, src: 'DPP textbook p. 4',
-    en_: 'Reverser, set with the universal crank: forward / 0 / reverse. The game drives forward only.',
-    cs_: 'Směrový přepínač, ovládaný univerzální klikou: vpřed / 0 / vzad. Hra jezdí jen vpřed.' },
+  revers: { cs: 'Směrový přepínač', en: 'Reverser', sim: true, src: 'DPP textbook p. 4',
+    en_: 'Reverser, set with the universal crank: forward / 0 / reverse. Stop before changing to the opposite direction.',
+    cs_: 'Směrový přepínač, ovládaný univerzální klikou: vpřed / 0 / vzad. Před změnou na opačný směr zastavte.' },
   kalor: { cs: 'Kalorifer', en: 'Cab heater', sim: true, src: 'ckd03 item 13; DPP p. 8',
     en_: 'Cab heater: 0 off, 1 fan, 2 half, 3 full (also the windscreen).', cs_: 'Kalorifer: 0 vypnuto, 1 ventilátor, 2 poloviční, 3 plný (i čelní sklo).' },
   salon: { cs: 'Topení', en: 'Saloon<br>heating', sim: true, src: 'ckd24 § 6.2', q: true,
@@ -111,8 +111,9 @@ const C = {
     en_: "The run's timetable, the next stop marked.", cs_: 'Jízdní řád pořadí, příští zastávka vyznačena.' },
 };
 // the game's key for a control (shown on it with the assist option); held: the key is held while the control is
-const KEYS = { bezp: ['Space', ' ', true], nevyst: ['D', 'd'], dvere1: ['U', 'u'], dvere2: ['D', 'd'], houk: ['L', 'l', true], zvonek: ['B', 'b'],
+const KEYS = { bezp: ['⌫', 'Backspace', true], nevyst: ['D', 'd'], dvere1: ['U', 'u'], dvere2: ['D', 'd'], houk: ['L', 'l', true], zvonek: ['B', 'b'],
   svetl: ['⇧L', 'L'], smer: [', .'], vyhybka: ['Y', 'y', true], vystr: ['/', '/'], kalor: ['K', 'k'], salon: ['H', 'h'],
+  revers: ['PgUp / Del / PgDn'], vypinac: ['End / Ins / Home'], osvetl: ['J', 'j'],
   vyptop: ['C', 'c', true], pisek: ['A', 'a', true] };
 // the lamp strip, left to right (6921's "ED – OPRAVNY" plate): [lamp, cs, en, the LED's shape]. V is the stop request,
 // labelled as some cars have it, the first brake lamp too, Brzdy I as Brzdy II (maintainer, 2026-11-17 and 2026-11-26)
@@ -208,13 +209,13 @@ function speedo(d) {
 }
 const crank = (w) => `<svg viewBox="0 0 120 110" width="${w}" height="${(w * 110) / 120}"><rect x="8" y="8" width="104" height="94" rx="6" fill="#d8dbd9" stroke="#555"/>` +
   '<text x="60" y="22" class="fig2">VPŘED</text><text x="22" y="62" class="fig2">0</text><text x="60" y="99" class="fig2">VZAD</text>' +
-  '<circle cx="60" cy="58" r="15" fill="#2a2d2c"/><rect x="56" y="32" width="8" height="28" rx="3" fill="#1a1c1b"/><circle cx="60" cy="33" r="5.5" fill="#3a3e3c"/></svg>';
+  '<circle cx="60" cy="58" r="15" fill="#2a2d2c"/><g data-k="revers"><rect x="56" y="32" width="8" height="28" rx="3" fill="#1a1c1b"/><circle cx="60" cy="33" r="5.5" fill="#3a3e3c"/></g></svg>';
 // A rotary switch's positions: the label and the knob's angle there (degrees from 3 o'clock, clockwise as CSS turns it),
 // the labels round the knob where its pointer stops, not at another angle (maintainer, 2026-11-17). Those without labels
 // on the car stand as on the maintainer's photos of 6921 (2026-11-18): up off and right on (OFF, ON), as its door switches show: DVEŘE II up with the doors closed, DVEŘE I turned right with
 // the front door open and the doors' lamp dark. OSVĚTLENÍ, the outside lights, at DAY, 45° left (DPP textbook, the T3R.P
-// pages: "zapnuté vnější osvětlení na „den“ - to je vlevo"; the photos, taken in the evening, have it 45° right; the game
-// has no night yet); the saloon's fluorescent lighting at the left, "předvolba" (ibid.). The cams: VYPÍNAČ ŘÍZENÍ's marks
+// pages: "zapnuté vnější osvětlení na „den“ - to je vlevo"; the photos, taken in the evening, have it 45° right,
+// the service setting used here); the saloon's fluorescent lighting at the left, "předvolba" (ibid.). The cams: VYPÍNAČ ŘÍZENÍ's marks
 // 0 up, 1 at 45°, 2 right, its handle at 1; PŘEPÍNAČ OSVĚTLENÍ's marks don't show on the photo, its handle stands
 // diagonal as there.
 const POS = { kalor: [['0', 135], ['1', 105], ['2', 75], ['3', 45]], salon: [['0', 135], ['½', 90], ['1', 45]] };
@@ -441,6 +442,19 @@ export class Panel {
       const el = e.target.closest('.ctl, .meter, .lstrip, .speedo, .crank, .terminal, .paper, .gm');
       if (!el || el.closest('.cmp')) return;
       const id = el.dataset.c;
+      if (id === 'vypinac' || id === 'revers') {
+        e.preventDefault();
+        const rect = el.querySelector(id === 'vypinac' ? '.cam' : 'svg').getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width, y = (e.clientY - rect.top) / rect.height;
+        const key = id === 'revers' ? (y < 0.35 ? 'PageUp' : y > 0.67 ? 'PageDown' : 'Delete')
+          : x < 0.66 && y < 0.38 ? 'End' : x > 0.64 && y > 0.34 ? 'Home' : 'Insert';
+        send('keydown', key);
+        if (key === 'Home') {
+          down.set(e.pointerId, key);
+          try { el.setPointerCapture(e.pointerId); } catch { /* (gone) */ }
+        } else send('keyup', key);
+        return;
+      }
       if (id === 'smer') {
         const r = el.getBoundingClientRect(), k = e.clientX < r.left + r.width / 2 ? ',' : '.';
         e.preventDefault(); send('keydown', k); send('keyup', k); return;
@@ -656,20 +670,20 @@ export class Panel {
     set('amp', amp, (v) => { for (const p of e.amp) p.style.transform = `translateY(${-(v / 400) * p.dataset.r}px)`; });
     set('volt', volt, (v) => { for (const p of e.volt) p.style.transform = `translateY(${-(v / 400) * p.dataset.r}px)`; });
     // the lamp strip (ckd24 § 7.2-7.7)
-    const st = game.stops[game.nextStop], blink = !!lamps.lit, ind = lamps.indicate, shoe = !!eq.lamps?.shoe;
+    const st = game.stops[game.nextStop], blink = !!lamps.lit, ind = lamps.indicate, shoe = eq.control && !!eq.lamps?.shoe;
     const led = (l, on, cls) => set(`led${l}`, on ? cls : '', (v) => { for (const n of e.led[l]) n.setAttribute('class', v ? `on ${v}` : 'off'); });
     led('L', (ind === 'left' || ind === 'hazard') && blink, 'g');
     led('R', (ind === 'right' || ind === 'hazard') && blink, 'g');
-    led('V', requested(game, st, tram.s), 'g');
-    led('D', game.doorState === 'closed', 'g');
+    led('V', eq.control && requested(game, st, tram.s), 'g');
+    led('D', eq.control && game.doorState === 'closed', 'g');
     led('B1', shoe, 'r'); led('B2', shoe, 'r'); led('BV', shoe && tram.cars > 1, 'r');
-    led('Z', !!eq.lamps?.acc, 'o');
+    led('Z', eq.control && !!eq.lamps?.acc, 'o');
     led('T', false, 'a');
     // the controls
     const cl = (id, cls, on) => set(`${id}.${cls}`, !!on, (v) => { for (const n of e.ctl[id]) n.classList.toggle(cls, v); });
     const knob = (id, a) => set(`${id}.k`, a, (v) => { for (const n of e.knob[id]) n.style.setProperty('--a', `${v}deg`); });
     const h = this.held;
-    cl('bezp', 'down', h[' ']); cl('houk', 'down', lamps.held); cl('vyhybka', 'down', h.y); cl('vyptop', 'down', h.c);
+    cl('bezp', 'down', h.backspace || eq.rescueTrip); cl('houk', 'down', lamps.held); cl('vyhybka', 'down', h.y); cl('vyptop', 'down', h.c);
     cl('zvonek', 'down', now - this.bellT < 300); cl('nevyst', 'down', game.doorState === 'closing'); cl('nevyst', 'lit', game.doorState === 'closing');
     cl('napeti', 'lit', tram.voltage > 200); cl('vystr', 'lit', ind === 'hazard' && blink);
     const opened = game.doorState === 'open' || game.doorState === 'opening';
@@ -677,7 +691,8 @@ export class Panel {
     knob('kalor', POS.kalor[game.climate.cab][1]); knob('salon', POS.salon[game.climate.saloon][1]);
     knob('svetl', lamps.high ? -26 : 26); knob('smer', ind === 'left' ? -28 : ind === 'right' ? 28 : 0);
     knob('pisek', h.a || tram.sanding ? -30 : 20); knob('vystr', ind === 'hazard' ? ON : OFF);
-    knob('vypinac', CAM[1]); knob('prepos', CAM[1]); knob('osvetl', DAY); knob('sterace', OFF); knob('nouz', OFF); knob('topzrc', OFF);
+    set('revers', eq.direction, (d) => { for (const n of e.knob.revers) n.setAttribute('transform', `rotate(${(d - 1) * 90} 60 58)`); });
+    knob('vypinac', CAM[eq.mainSwitch]); knob('prepos', CAM[1]); knob('osvetl', lamps.night ? -45 : DAY); knob('sterace', OFF); knob('nouz', OFF); knob('topzrc', OFF);
     knob('havar', OFF); knob('couv', OFF); knob('zarivky', PRESEL);
     // the helper lamps (the game's)
     const ready = st && game.doorwayClear(st) && game.clock >= st.sched - 5;

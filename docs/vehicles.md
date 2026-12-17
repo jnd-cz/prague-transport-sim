@@ -15,7 +15,7 @@ a model that does not load falls back to the first loaded one in that list.
 | model | where | made of | licence | moves |
 |---|---|---|---|---|
 | detailed, animated (the default) | `assets/t3h/`, the rigged loader `src/rigged.js` | a glTF (`.glb`) and `rig.json` naming its moving parts | CC BY-NC 4.0 | doors, collector, bogies, wheels, couplers, track-brake shoes, brake lamps, indicators, high beams; a lighter level for AI trams far away |
-| detailed, classic | `src/models.js` (`loadDetailedT3`), `assets/t3/` | a glTF, one texture; loaded when picked | CC BY-NC 4.0 | none |
+| detailed, classic | `src/models.js` (`loadDetailedT3`), `assets/t3/` | a glTF, one texture; loaded when picked | CC BY-NC 4.0 | headlights, indicators, position, tail, stop and reversing lamps |
 | simple (built in) | `src/t3simple.js` | code: shapes measured on the T3's drawings and the maintainer's photos, the livery painted on a canvas | AGPL-3.0 | bogies, wheels, couplers, collector; the lamps by state (brake lamps, indicators, high beams) |
 
 `makeT3({ line, cars, vehicle, dest, run, variant })` in `src/models.js` builds a set as the vehicle with that id. Our tram is made in `src/main.js`, AI trams in `src/traffic.js`.
@@ -376,12 +376,15 @@ python -I tools/export_t3h_rig.py --out assets/t3h/rig.json
   moves its rig's nodes, the built-in car's its instanced meshes.
 - **Its texts:** `setConsistLine(model, line, dest, run)` redraws the route plates, the destination and run
   cards (canvas textures, `src/models.js`), `setNextStop` a T3M's side display.
-- **Its state:** `poseT3(model, { doors, collector, braking, track, indicate, clock, highBeam })` (`src/models.js`):
+- **Its state:** `poseT3(model, { doors, collector, braking, track, indicate, clock, highBeam, tail, head, reverse })` (`src/models.js`):
   the doors 0–1, the collector's contact height over the rail (below its working range it lowers), the brake lamps,
   the track brakes' magnets, the indicators (`'left'`, `'right'`, `'hazard'` or none, blinking by `clock`:
   `src/lamps.js`), the high beams. A rigged vehicle takes all of it its rig names (`poseRigged`), the built-in car all but the doors and
-  the shoes (`poseSimple`). The headlights and tail lamps are lit whenever a tram is in service, a set's front on its
-  leading car only, the rear red lamps (tail and brake) on every car. Our driver works the indicators and high
+  the shoes (`poseSimple`). All three menu models share the circuits in `src/lamps.js`.
+  The classic car uses the existing corner lenses. The loader adds the supplementary red pair
+  and white reversing lamp to its rear panel, following the layout of the built-in T3.
+  On t3h the GLB's `brakes` are the tail and stop corners. Its `tailLamps` are the supplementary
+  stops, with a white reversing lens added between them at load. Our driver works the indicators and high
   beams with keys; the autopilot and AI trams indicate by themselves (`src/indicators.js`), and an AI T3M shows its
   next stop (`setNextStop`).
 - **AI trams** (`src/traffic.js`) fade in and out with `setOpacity`, per material: a material's own

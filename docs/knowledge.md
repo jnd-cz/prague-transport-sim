@@ -3202,16 +3202,17 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   displays: the route on the front in the rounded box, and inside the right side's second window the route with the
   destination and the next stop. AI sets take each type as often as its range is long, roughly its share in service:
   60, 30 and 10 %.
-- **A T3's lamps in service** (maintainer, #436): trams run dipped beams by default, off only when the car is switched
-  off; high beams are flashed as warnings or used at night on dark stretches of a line. So the dipped
-  headlights and the tail lamps are on by day too. The rear: the corner units' lower red lamps are the brake lamps, the
-  rear panel's two red lamps the tail lamps, the white one between them the reversing lamp. The indicators: turning at a
-  junction, and stopping at a street-level stop across a car lane, at such a stop the right ones from braking into it
-  until it pulls away. Between coupled cars only the rear red lamps light up (the maintainer's photo of 8088 coupled
-  behind another): the game lights a set's front on its leading car only, the rear red lamps on every car, and
-  blinks the indicators on every car, 1.5 times a second (`src/lamps.js`). The hybrid's glows (indicators, brake lamps)
-  are stored at scale 0 in its asset: copied by its matrix decomposed they had a NaN rotation and never drew. Its
-  asset has no tail lamps: they are added at load, 2 cm over its bumper (found by rays from behind), 0.47 m out.
+- **A T3's lamps in service** (#436, #640). The shift starts with dipped beams and tails even by
+  day (maintainer, #436). The day setting removes position and tail lighting. The corner reds below
+  the indicators brighten at BK10, including with the brake pedal parked, or through K2. The inner
+  reds follow K1 on wire 268, so they stay dark at the rear-only track brake stage and light with
+  both bogies or rescue. The white centre follows reverse selection. See ČKD 1-38-370444 F,
+  T-50413 §7.5 and DPP pp. 4–7 in [the cab notes](research/prazsketramvaje/t3-cab.md).
+  The player and autopilot use the contacts. Other trams approximate ordinary braking from motion.
+  The leading car shows the front lights, every car the red rear lights and indicators (maintainer,
+  #436). Indicators blink at 1.5 Hz, including right at a street-level stop across a car lane
+  from braking until departure. The hybrid's indicator and brake glows are stored at scale zero.
+  Copying them by decomposing their matrices gave NaN rotations.
 
 ## Heuristics that stand in for missing data
 

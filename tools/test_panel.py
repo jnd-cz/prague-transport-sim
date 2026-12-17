@@ -53,6 +53,24 @@ REQUEST = """async () => {
   [g.nextStop, g.tram.s] = was; g.paused = false;
   return out;
 }"""
+# Click the real marks, including the momentary 2 and the crank at the left wall.
+SWITCHES = """() => {
+  const eq = window.game.tram.eq, out = [];
+  const press = (selector, index, hold = false) => {
+    const target = document.querySelectorAll('#dash .full ' + selector)[index];
+    const rect = target.getBoundingClientRect();
+    const event = type => target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7,
+      clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
+    event('pointerdown');
+    out.push([eq.mainSwitch, eq.control, eq.direction, window.game.lamps.night]);
+    event('pointerup');
+    if (hold) out.push([eq.mainSwitch, eq.control, eq.direction, window.game.lamps.night]);
+  };
+  for (const i of [0, 1, 2]) press('[data-c="vypinac"] .marks b', i, i === 2);
+  for (const i of [1, 2, 0]) press('.crank text', i);
+  for (let i = 0; i < 2; i++) press('[data-c="osvetl"]', 0);
+  return out;
+}"""
 # each heater position: the knob's angle against the direction from its middle to the position's label; the control
 # switch: its handle against its mark 1
 KNOBS = """async () => {
@@ -167,6 +185,7 @@ def main():
             page.mouse.move(8, 200)
             r["request"] = page.evaluate(REQUEST)
             r["knobs"] = page.evaluate(KNOBS)
+            r["switches"] = page.evaluate(SWITCHES)
             r["meters"] = {font or "page": page.evaluate(METERS, font) for font in ("", "Arial, sans-serif")}
             page.keyboard.down("q")
             page.wait_for_timeout(2500)
@@ -189,6 +208,9 @@ def main():
             fails.append(f"V dark after the stop request: {q}")
         if "on" in q["served"] or "on" in q["nobody"]:
             fails.append(f"V lit once the doors opened or with nobody getting off: {q}")
+    if r["switches"] != [[0, False, 1, True], [1, False, 1, True], [2, True, 1, True], [1, True, 1, True],
+                         [1, True, 0, True], [1, True, -1, True], [1, True, 1, True], [1, True, 1, False], [1, True, 1, True]]:
+        fails.append(f"main switch, crank or lights: {r['switches']}")
     for k in r["knobs"]:
         d = (k["knob"] - k["toLabel"] + 180) % 360 - 180
         if abs(d) > 6:

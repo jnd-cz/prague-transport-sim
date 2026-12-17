@@ -8,7 +8,8 @@ import { makeSimpleSet, poseSimple, detailSimple, ROUTE_BOX, MIRROR_EYE } from '
 import { vehicles, byId, fileUrl, variantOf, fleetNumbers, liveries, liveryVehicle, liveryUrl } from './vehicles.js';
 import { hangConsist, poseSection } from './consist.js';
 import { placeUnit } from './articulated.js';
-import { signalsAt } from './lamps.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { signalsAt, updateLights, lightsForCar, mergeLamps, carLamps, setLamps, beamsMesh } from './lamps.js';
 import { CAR_PITCH, VEHICLE_TYPES } from './tram.js';
 import { drawCallSignal, drawSwitchSignal } from './ledPanels.js';
 import { drawSign, drawLedPanel, drawNumberPlate, shownSize, SIGN_SCALE } from './speedSigns.js';
@@ -442,6 +443,7 @@ export async function loadDetailedT3(url, files = {}) {
   const body = new THREE.Box3();
   for (const m of proto.children) if (m.name.startsWith('body')) body.union(m.geometry.boundingBox);
   proto.userData = { bogie, panto: (pb.min.z + pb.max.z) / 2, bodyFront: body.max.z, boxes: paintedBoxes(proto), cards: glassCards(proto) };
+  proto.userData.lamps = classicLamps(proto);
   const mat = proto.children[0].material;
   mat.metalness = 0; mat.roughness = 0.75;
   // (not the material: each set clones it, and a clone copies userData)
@@ -498,10 +500,10 @@ const CARDS = [
   ['run', -0.75, 1.75, 0.15, 0.1, 1],
   ['rear', 0, 1.75, 0.34, 0.3, -1],
 ];
-function glassCards(proto) {
+function glassCards(proto, cards = CARDS) {
   proto.updateMatrixWorld(true);
   const ray = new THREE.Raycaster(), out = {};
-  for (const [name, x, y0, w, h, end] of CARDS) {
+  for (const [name, x, y0, w, h, end] of cards) {
     const y = y0 + h / 2;
     ray.set(new THREE.Vector3(x, y, end * 20), new THREE.Vector3(0, 0, -end));
     const hit = ray.intersectObjects(proto.children, false)[0];
@@ -514,6 +516,45 @@ function glassCards(proto) {
   }
   return out;
 }
+// Classic 6938 has two copies of lights_low (opposite winding). Use one for the
+// lenses only, leaving the backing plates and the original texture in place.
+const CLASSIC_HEADS = [-0.549, 0.521].map(x => [x, 1.121, 7.002]);
+function classicLamps(proto) {
+  const lamps = [], fns = [];
+  const add = (fn, g, color) => {
+    const part = g.index ? g.toNonIndexed() : g;
+    part.deleteAttribute('normal'); part.deleteAttribute('uv');
+    const c = new THREE.Color(color), attr = new THREE.BufferAttribute(new Float32Array(part.attributes.position.count * 3), 3);
+    for (let i = 0; i < attr.count; i++) attr.setXYZ(i, c.r, c.g, c.b);
+    lamps.push(part.setAttribute('color', attr));
+    fns.push(fn);
+  };
+  const src = proto.children.find(m => m.name.startsWith('lights_low')).geometry;
+  const p = (src.index ? src.toNonIndexed() : src).attributes.position;
+  const lenses = new Map();
+  for (let i = 0; i < p.count; i += 3) {
+    const x = p.getX(i), z = p.getZ(i), y = p.getY(i);
+    // The lenses stop 10 mm inside the backing plate at top and bottom.
+    const bottom = y > 2 ? 2.21 : y > 1.17 ? 1.18 : 1.03, top = y > 2 ? 2.37 : y > 1.17 ? 1.31 : 1.16;
+    if ([i, i + 1, i + 2].some(j => p.getY(j) < bottom || p.getY(j) > top)) continue;
+    const fn = y > 1.17 ? (x > 0 ? 'indL' : 'indR') : z > 0 ? 'pos' : 'corner';
+    const key = fn + Math.sign(x);
+    if (!lenses.has(key)) lenses.set(key, { fn, points: [] });
+    for (let j = i; j < i + 3; j++) lenses.get(key).points.push(p.getX(j), p.getY(j), p.getZ(j));
+  }
+  for (const { fn, points } of lenses.values()) {
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    add(fn, g, fn === 'corner' ? '#d8261a' : fn === 'pos' ? '#f2efe4' : '#ff9a22');
+  }
+  // The asset lacks the inner cluster. Fit it to the curved rear like the route cards.
+  const rear = glassCards(proto, [['left', 0.47, 0.915, 0.2, 0.07, -1], ['right', -0.47, 0.915, 0.2, 0.07, -1],
+    ['white', 0, 0.923, 0.16, 0.055, -1]]);
+  for (const b of [rear.left, rear.right]) add('extra', boxQuad(b), '#d8261a');
+  add('rev', boxQuad(rear.white), '#f4f4ee');
+  for (const head of CLASSIC_HEADS) add('head', new THREE.CircleGeometry(0.073, 20).translate(...head), '#f2ecd6');
+  return mergeLamps(lamps, fns, mergeGeometries);
+}
+
 function bary(a, u, v) {
   const d = (a[1][1] - a[2][1]) * (a[0][0] - a[2][0]) + (a[2][0] - a[1][0]) * (a[0][1] - a[2][1]);
   if (Math.abs(d) < 1e-12) return null;
@@ -539,7 +580,12 @@ function makeDetailedSet(root, proto, line, cars, dest, run) {
   root.userData.bogie = proto.userData.bogie;
   root.userData.bodyFront = proto.userData.bodyFront;
   root.userData.cars = [];
-  const { boxes = [], cards = {} } = proto.userData;
+  const { boxes = [], cards = {}, lamps } = proto.userData;
+  if (lamps) {
+    root.userData.lampState = {};
+    mats.lamps = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  }
   for (let k = 0; k < cars; k++) {
     const car = new THREE.Group();
     car.rotation.order = 'YXZ';
@@ -555,6 +601,12 @@ function makeDetailedSet(root, proto, line, cars, dest, run) {
       if (cards.run) car.add(new THREE.Mesh(boxQuad(cards.run), mats.runMat));
     }
     if (k === cars - 1 && cards.rear) car.add(new THREE.Mesh(boxQuad(cards.rear), mats.rearMat));
+    if (lamps) {
+      const lp = car.userData.lamps = carLamps(lamps);
+      car.add(new THREE.Mesh(lp.geo, mats.lamps));
+      setLamps(lp, lightsForCar(k, root.userData.lampState));
+      if (!k) car.add(car.userData.beams = beamsMesh(CLASSIC_HEADS));
+    }
     root.add(car);
     root.userData.cars.push(car);
   }
@@ -608,13 +660,19 @@ export function placeConsist(model, sFront, at) {
 // A set's mechanisms from the game's state, whichever model (each acts only on what changes): the doors (0..1),
 // the collector's contact height, the track brakes' magnets (a rigged vehicle's: src/rigged.js poseRigged); the brake lamps
 // (`braking`), the indicators (`indicate`: 'left', 'right', 'hazard' or none, blinking by `clock` in s), the high
-// beams (`highBeam`) on both it and the built-in car (src/t3simple.js poseSimple); the classic model has none.
+// beams (`highBeam`) on it, the built-in car (src/t3simple.js poseSimple) and the classic.
 export function poseT3(model, state) {
   const k = model.userData.kind;
-  if (k !== 'rigged' && k !== 'simple') return;
+  if (k !== 'rigged' && k !== 'simple' && k !== 'classic') return;
   const s = 'indicate' in state ? { ...state, signals: signalsAt(state.indicate, state.clock ?? 0) } : state;
   if (k === 'rigged') poseRigged(model, s);
-  else poseSimple(model, s);
+  else if (k === 'simple') poseSimple(model, s);
+  else {
+    const { cars, lampState } = model.userData;
+    updateLights(lampState, s);
+    cars.forEach((car, i) => setLamps(car.userData.lamps, lightsForCar(i, lampState)));
+    if (s.highBeam !== undefined) cars[0].userData.beams.visible = s.highBeam;
+  }
 }
 
 // A set's small parts drawn by their size on screen (the built-in car's: src/t3simple.js detailSimple; the hybrid has

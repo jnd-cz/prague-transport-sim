@@ -272,7 +272,7 @@ export class RideGame {
       if (committed) J.hold(sig.jn);
       // (by hand after 10 s at red, src/lineJunctions.js LOCK, the doors open or not, as the line game's driver,
       // src/game.js _runJunction: "doors open too", the maintainer on #1296, 2026-12-14)
-      if (dist > 0 && dist < STAND && tram.v < 0.1) J.stand(sig.jn, 'us', dt);
+      if (dist > 0 && dist < STAND && Math.abs(tram.v) < 0.1) J.stand(sig.jn, 'us', dt);
       sig.show = J.show(sig.jn);
       sig.state = sig.show.aspect;
       sig.timer = sig.state === 'warn' ? J.warnLeft(sig.jn) : sig.state === 'stop' ? J.toGo(sig.jn) : Infinity;
@@ -526,8 +526,8 @@ export class RideGame {
     if (this.doorState !== 'closed' && Math.abs(tram.v) > 0.4) {
       if (!this.doorsMovingFlag) { this.doorsMovingFlag = true; pen('doors', 100, t('msg.doorsMoving')); }
     } else if (Math.abs(tram.v) < 0.1) this.doorsMovingFlag = false;
-    if (tram.v < -0.4 && !this.rollFlag) { this.rollFlag = true; pen('rollback', 30, t('msg.rollback')); }
-    if (tram.v >= 0) this.rollFlag = false;
+    if (tram.v * (tram.eq.direction || 1) < -0.4 && !this.rollFlag) { this.rollFlag = true; pen('rollback', 30, t('msg.rollback')); }
+    if (tram.v * (tram.eq.direction || 1) >= 0) this.rollFlag = false;
     if (tram.slideTime > 1.2 && tram.v > 3 && !this.flatFlag) { this.flatFlag = true; pen('flats', 40, t('msg.flats')); }
     if (!tram.slide) this.flatFlag = false;
     if (tram.slip && !this.slipWarned) { this.slipWarned = true; this.msg(t('msg.wheelspin'), 'warn'); }
@@ -1181,7 +1181,7 @@ export class RideGame {
     if (this.action || this.ironWait) return;
     const n = this.ride.nextSwitch(IRON_REACH);
     if (!n || n.dist <= 0) { this.msg(t('msg.noSwitch'), 'warn'); return; }
-    if (this.tram.v > 0.05) { this.msg(t('msg.stopFirst'), 'warn'); return; }
+    if (Math.abs(this.tram.v) > 0.05) { this.msg(t('msg.stopFirst'), 'warn'); return; }
     if (this.frontDoorOpenness >= 1) { this._ironOut(false); return; }
     const auto = this.doorState === 'closed' || this.doorState === 'closing';
     if (auto) this._openDoors(true);
@@ -1227,7 +1227,7 @@ export class RideGame {
     // (the warning sounds from 0.2 s), 50 points on a run
     let deadmanTrip = false;
     if (this.opts.deadman) {
-      if (input.deadman || !(tram.v > 0.5 || tram.notch > 0)) this.deadmanTimer = 0;
+      if (input.deadman || !(Math.abs(tram.v) > 0.5 || tram.notch > 0)) this.deadmanTimer = 0;
       else {
         this.deadmanTimer += dt;
         if (this.deadmanTimer > 0.2 && Math.floor(this.deadmanTimer * 4) !== Math.floor((this.deadmanTimer - dt) * 4)) this.audio.emit('warning');

@@ -34,7 +34,7 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
   vlevo, rovně nebo vpravo, všechny výhybky toho rohu najednou; v depu přestaví jen výhybku před vozem, jednu po
   druhé. Stavěcí klíč a kontakty v troleji přestavují po jedné výhybce; s automatickými výhybkami (výchozí) staví
   cestu k cílové zastávce rádio samo a kontakty nestaví nic. Zadáte-li i cílovou zastávku, menu ukáže cestu
-  (km a výhybky proti hrotu), nebo proč žádná nevede (T3 má stanoviště jen na jednom konci, takže nikdy necouvá); za
+  (km a výhybky proti hrotu), nebo proč žádná nevede (plánovač hledá cestu vpřed); za
   jízdy je cesta modře na mapě a před každou výhybkou proti hrotu obrazovka řekne, kam jet a zda výhybka tak leží.
   Sjedete-li z cesty, najde se nová z místa, kde jste. Autopilot volnou jízdu zatím neřídí. Volba volné jízdy zůstává
   uložená v tomto zařízení.
@@ -87,6 +87,10 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
 | `N` nebo `0` | obě šlapky volné (výběh) |
 | `1`–`5` | jízdní stupeň; se `Shift` brzdný |
 | `R` | zabrzdit a odbrzdit zajišťovací brzdu (pokročilé ovládání) |
+| `End` / `Insert` / `Home` | vypínač řízení 0 / 1 / 2. Směna začíná se zapnutým řízením. Po vypnutí nastartujte přes 2, po uvolnění se přepínač vrátí na 1. |
+| `Page Up` / `Delete` / `Page Down` | směrová klika vpřed / 0 / vzad. V nule vůz jede výběhem bez dynamické brzdy. Před změnou na opačný směr zastavte. Vzad lze jet po projeté trase do 10 km/h. |
+| `Backspace` | záchranná brzda na panelu. Obnovte řízení polohou 2. |
+| `J` | vnější osvětlení den / noc. V poloze noc svítí i obrysová a koncová světla. |
 | `A` | pískování (držet) |
 | `D` | dveře (Dveře II: všechny) |
 | `U` | jen přední dveře u řidiče (Dveře I) |
@@ -210,7 +214,7 @@ tmavé sklo je hra.
   BRZDY I, BRZDY II a VLAK (červené při zabrzděných čelisťových brzdách, VLAK u druhého vozu), ZRYCHLOVAČ
   (oranžová, dokud jsou zařazeny odpory), TOPENÍ ZRCÁTKA.
 - **Ovladače** jdou stisknout myší nebo prstem a pošlou klávesu hry (s asistencí je na nich napsaná). Ty, které
-  hra zatím neumí (mycí stroj, stěrače, osvětlení, havarijní pojezd a další), jsou nakreslené a nic nedělají.
+  hra zatím neumí (mycí stroj, stěrače, vnitřní osvětlení, havarijní pojezd a další), jsou nakreslené a nic nedělají.
   Najetí myší na ovladač řekne, co dělá.
 - **Pomůcky hry** ve skle vpravo: sloupec šlapek se zrychlovačem; s asistencí pomocné kontrolky (rychlost,
   otevřené dveře, proud kontaktem, odjezd, skluz, kolejnicová brzda, písek, bdělost); při pohledu z okna rychlost.
@@ -281,7 +285,7 @@ nebo Zpět do menu. Výhybku přehozenou proti trase pořadí hra ohlásí; pře
 nestane. Projetá je **sjetí z trasy** (−150) a karta nabídne cestu zpět: do další zastávky, nejkratší cestu dál (vynechané
 zastávky se počítají jako projeté), zpět do zastávky obsloužené před výhybkou, pořadí znovu, nebo jeho konec; vybranou
 cestu ukazuje horní lišta, minimapa a štítky výhybek, a kde tramvaj na trasu najede, pořadí pokračuje. Body na pořadí
-stojí i jízda s otevřenými dveřmi (100), couvání (30), ploché body z zablokovaných kol (40) a bdělostní pedál, je-li v menu
+stojí i jízda s otevřenými dveřmi (100), samovolný pohyb proti zvolenému směru (30), ploché body z zablokovaných kol (40) a bdělostní pedál, je-li v menu
 zapnutý (50). Stojí-li tramvaj na pořadí před odjezdem z konečné (nebo z jiné zastávky) déle než minutu a půl,
 nabídne tlačítko pod horní lištou a klávesa **T** čekání přeskočit: čas běží 20× rychleji, řídí autopilot (popojíždí za
 odjíždějícími tramvajemi a zastaví v zastávce s otevřenými dveřmi) a minutu před odjezdem vrátí tramvaj řidiči.
@@ -295,7 +299,10 @@ v tomto zařízení:
 - **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu (na lince té linky, ve městě jízda
   linky 17 od Palackého náměstí), Referenční test a během jízdy hlášení o tom, jak běží.
 - **Zvuk:** hlasitost a ztlumení (i `M`), hlášení zastávek.
-- **Vozidla a doplňky:** model tramvaje, evidenční číslo, nátěr, zvuky a souprava; balíčky.
+- **Vozidla a doplňky** zahrnují model tramvaje, evidenční číslo, nátěr, zvuky, soupravu a balíčky.
+  Volba **Zapojení TR 37 při reverzu v nule** platí pro celou vaši soupravu. U výchozího T3SU / SUCS
+  zůstane zrychlovač na místě. U staršího T3 sjede k začátku a při opětovné volbě směru za jízdy
+  může vůz prudce zabrzdit. Zapojení volíte nezávisle na vzhledu a evidenčním čísle vozu.
 - **Ovládání:** Jednoduché nebo Pokročilé, všechny klávesy, gamepad nakreslený s tím, co které tlačítko dělá,
   dotyková tlačítka.
 - **Data:** uložit nastavení v tomto zařízení; souhrn výkonu po směně (zeptat se, vždy, nikdy); obnovit výchozí

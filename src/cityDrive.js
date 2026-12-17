@@ -93,7 +93,7 @@ import { TouchControls } from './touch.js';
 import { Gamepad } from './gamepad.js';
 import { CabFrame } from './cabframe.js';
 import { Mirror } from './mirror.js';
-import { signalsAt } from './lamps.js';
+import { signalsAt, tramLights } from './lamps.js';
 import { initCityMenu } from './cityMenu.js';
 import { keptRide } from './freeMenu.js';
 import { cityPlatforms, PlayerWays } from './ridePlan.js';
@@ -507,7 +507,8 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // (a run's set is its own, by its line and the night, #1285 point 5; a free ride's the menu's Set where it names one,
   // else its route's as a run's, else one car, #1312)
   const set = $('optCars').value;
-  const tram = new Tram(!run && set !== 'auto' ? +set : line ? carsOf(dayCtx?.truth?.singleCars ?? null, lineOf, !!run?.run?.night) : 1);
+  const carCount = !run && set !== 'auto' ? +set : line ? carsOf(dayCtx?.truth?.singleCars ?? null, lineOf, !!run?.run?.night) : 1;
+  const tram = new Tram(carCount, $('optWiring').value);
   // (a run from its depot, #1247: its front a tram's length into the way out of the yard, its whole body on it)
   if (line?.pullOut && start.at === null) start.at = tram.length + 1;
   const ride = new FreeRide(graph, tracks, step, { ...start, dir: way }, tram.length, drive, line, names);
@@ -642,7 +643,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
 
   // ---------------------------------------------------------------- the game's cab round the ride (#1123)
   // (the page's sound, lamps, desk and controls: driveCity's; the lamps off for the new tram, no autopilot yet)
-  Object.assign(lamps, { indicate: null, high: false, held: false, lit: false, turns: [], kerb: [] });
+  Object.assign(lamps, { indicate: null, night: true, high: false, held: false, lit: false, turns: [], kerb: [] });
   page.pilot = null;
   // (the game's clock is the timetable's the trams run by; on a run, its stops and the stop rules, #1184)
   const sky0 = q.get('weather') || $('optWeather').value, look = WEATHER_LOOK[sky0] ? sky0 : 'dry';
@@ -766,9 +767,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // our tram's model at `s` (where it is drawn: the frame's drawnS, below)
   const pose = (s = ride.s) => {
     placeConsist(model, s, (q) => ride.at(q));
-    if (page.pilot) lamps.indicate = indicating(lamps.turns, lamps.kerb, s, tram.v, tram.brake > 500); // (src/main.js placeTram)
-    poseT3(model, { doors: game.otherDoorsOpenness, front: game.frontDoorOpenness, braking: tram.brake > 500, track: tram.trackMagnets,
-      collector: wireOver(s) - RAIL_TOP, indicate: lamps.indicate, clock: game.clock, highBeam: lamps.high || lamps.held });
+    const lights = tramLights(tram, lamps);
+    if (page.pilot) lamps.indicate = indicating(lamps.turns, lamps.kerb, s, tram.v, lights.braking); // (src/main.js placeTram)
+    poseT3(model, { doors: game.otherDoorsOpenness, front: game.frontDoorOpenness, ...lights,
+      collector: wireOver(s) - RAIL_TOP, indicate: lamps.indicate, clock: game.clock });
     // the indicators' relay ticks in the cab as they go on and off (src/main.js placeTram)
     const sig = signalsAt(lamps.indicate, game.clock), lit = sig.left || sig.right;
     if (lamps.indicate && lit !== lamps.lit) audio.emit(lit ? 'indicator.tick' : 'indicator.tock');

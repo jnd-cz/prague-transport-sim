@@ -14,7 +14,7 @@
 // rail, the couplers from its pin to the coupling plane) is done here for any rig that names those parts.
 import * as THREE from 'three';
 import { CAR_PITCH } from './tram.js';
-import { beamsMesh } from './lamps.js';
+import { beamsMesh, updateLights, lightsForCar, carLamps, setLamps, mergeLamps } from './lamps.js';
 import { liveriesFor } from './vehicles.js';
 
 const PLANE = CAR_PITCH / 2;    // the plane two coupled heads meet in, from the car centre
@@ -110,7 +110,7 @@ export async function loadRigged(v, glbR, rigR, type, contact, slots = false) {
   const saloonMats = new Set(rig.saloon?.materials || []);
   const within = rig.saloon?.within ? new THREE.Box3(new THREE.Vector3(...rig.saloon.within[0]), new THREE.Vector3(...rig.saloon.within[1])) : null;
   const under = (o, a) => { for (let q = o.parent; q; q = q.parent) if (q === a) return true; return false; };
-  // the tail lamps' glows: the model's own (#525), lit on every car
+  // The rig's tailLamps nodes (#525). On t3h these are physically the inner supplementary stops.
   const tailNames = new Set(Array.isArray(rig.tailLamps) ? rig.tailLamps : []), tailGlows = [];
 
   // the template: every node that is not a plain mesh (keeping the asset's hierarchy and transforms, so
@@ -315,6 +315,29 @@ export async function loadRigged(v, glbR, rigR, type, contact, slots = false) {
     tails.userData.shared = true;
   }
   const proto = { template, light, rig, clips: gl.animations, bogie: type.bogies / 2, axle, bogies, ax, sg, turn: TURN[fwd] ?? 0, stats, heads, tails };
+  if (v.id === 't3h') {
+    // The GLB calls the stop-only pair Tail_* and the dual-filament corners Brake_*.
+    // One colour mesh on both detail levels, including the missing white lens between the reds.
+    const parts = [], functions = [];
+    const add = (fn, g, M, color) => {
+      const part = painted(g, M, new THREE.Color(color));
+      part.deleteAttribute('normal');
+      parts.push(part);
+      functions.push(fn);
+    };
+    for (const name of rig.brakes) {
+      const b = template.getObjectByName(name);
+      add('corner', b.geometry, turn.clone().multiply(b.matrixWorld), '#d8261a');
+    }
+    add('extra', tails, new THREE.Matrix4(), '#d8261a');
+    add('rev', new THREE.BoxGeometry(0.16, 0.06, 0.018), new THREE.Matrix4().makeTranslation(0, 0.995, -7.065), '#f4f4ee');
+    for (const [x, y, z] of heads) add('head', new THREE.CircleGeometry(0.08, 20), new THREE.Matrix4().makeTranslation(x, y, z + 0.008), '#f2ecd6');
+    for (const side of ['left', 'right']) {
+      const lens = src.getObjectByName('Lamp_' + side + '_Front_Auxiliary_Textured');
+      add('pos', lens.geometry, turn.clone().multiply(rel(lens, top)), '#f2efe4');
+    }
+    proto.lamps = mergeLamps(parts, functions, mergeGeometries);
+  }
   if (slots) { slotted.set(v.id, proto); return proto; }
   protos.set(v.id, proto);
   // the slotted template too where the vehicle has liveries (a second parse of the same files)
@@ -428,7 +451,7 @@ export function makeRiggedSet(id, root, line, cars, dest, run, collector, fleet 
   const proto = (look?.bySlot.size && slotted.get(id)) || protos.get(id), { template, rig, clips } = proto;
   const own = new Map();
   const mat = (m) => { let c = own.get(m); if (!c) { c = m.clone(); own.set(m, c); } return c; };
-  Object.assign(root.userData, { rigged: true, proto, cars: [], bogie: proto.bogie, mats: { body: true }, line, dest, run, level: 'full' });
+  Object.assign(root.userData, { rigged: true, proto, cars: [], lampState: {}, bogie: proto.bogie, mats: { body: true }, line, dest, run, level: 'full' });
   const info = rig.infoPlates || {}, styles = rig.routeStyles || {};
   for (let k = 0; k < cars; k++) {
     const car = new THREE.Group();
@@ -470,13 +493,17 @@ export function makeRiggedSet(id, root, line, cars, dest, run, collector, fleet 
     const cr = car.userData.rig;
     for (const b of cr.bogies) b.node?.traverse((o) => { if (o.name === 'R_shoe') b.shoes.push(o); });
     car.userData.gear = gear(cr, proto);
-    // the high beams' glow over the leading car's headlights (src/lamps.js); the tail lamps on every car ("in
-    // between cars only the rear red lights light up"; at twice their colour, as the built-in car's)
     if (k === 0 && proto.heads.length) { car.userData.beams = beamsMesh(proto.heads); car.add(car.userData.beams); }
-    if (proto.tails) {
-      const tail = new THREE.Mesh(proto.tails, new THREE.MeshBasicMaterial({ color: new THREE.Color('#d8261a').multiplyScalar(2), toneMapped: false }));
-      tail.name = 'R_tail';
-      car.add(tail);
+    if (proto.lamps) {
+      const lamps = car.userData.lamps = carLamps(proto.lamps);
+      const mesh = new THREE.Mesh(lamps.geo, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+      mesh.name = 'R_lamps';
+      car.add(mesh);
+    } else if (proto.tails) {
+      cr.tail = new THREE.Mesh(proto.tails, new THREE.MeshBasicMaterial({ color: new THREE.Color('#d8261a').multiplyScalar(2), toneMapped: false }));
+      cr.tail.name = 'R_tail';
+      car.add(cr.tail);
     }
     // the cards: the route plates on every car (the front one shows on the leading car, the rear one on the
     // last), the destination and run number in the leading car only
@@ -521,8 +548,10 @@ export function setRiggedLine(model, line, dest = model.userData.dest, run = mod
 // The mechanisms from the game's state, each only when it changes: doors (0 closed .. 1 open; `front`: the first car's front
 // door, if apart from them: Dveře I, #249), the collector's contact height over the rail, the brake lamps, the track-brake
 // magnets (0 off, 1 the rear bogies', 2 all), the indicators' sides lit now (`signals`: { left, right }), the high beams.
-export function poseRigged(model, { doors, front, collector, braking, track, signals, highBeam } = {}) {
-  const { rig } = model.userData.proto;
+export function poseRigged(model, state = {}) {
+  const { doors, front, collector, braking, track, signals, highBeam } = state;
+  const { rig } = model.userData.proto, st = model.userData.lampState;
+  updateLights(st, state);
   model.userData.cars.forEach((car, k) => {
     const r = car.userData.rig;
     let scrub = false;
@@ -539,7 +568,11 @@ export function poseRigged(model, { doors, front, collector, braking, track, sig
       scrub = true;
     }
     if (scrub) r.mixer.update(0);
-    if (braking !== undefined && braking !== r.braking) { r.braking = braking; for (const b of r.brakes) b.visible = braking; }
+    if (car.userData.lamps) setLamps(car.userData.lamps, lightsForCar(k, st));
+    else {
+      if (r.tail) r.tail.visible = st.tail !== false;
+      if (braking !== undefined && braking !== r.braking) { r.braking = braking; for (const b of r.brakes) b.visible = braking; }
+    }
     if (signals !== undefined) for (const s of ['left', 'right']) if (!!signals[s] !== r.lit[s]) { r.lit[s] = !!signals[s]; for (const g of r.signals[s]) g.visible = r.lit[s]; }
     if (highBeam !== undefined && car.userData.beams) car.userData.beams.visible = !!highBeam;
     if (track !== undefined && track !== r.track) {
