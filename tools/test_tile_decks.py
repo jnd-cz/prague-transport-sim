@@ -55,6 +55,18 @@ def track(z=200.0, wire=5.34):
 
 
 class Top(unittest.TestCase):
+    def test_indexed_heights_match_full_search_at_edges_and_outside(self):
+        deck = td.Decks([area("road", 0, 40, 0, 10, trk=True, tri=[0, 1, 2, 2, 3, 0])])
+        tin = deck.tin[0]
+        tin["v"][:, 2] = [1., 2., 4., 7.]
+        tin["i"] = np.tile(tin["i"], (40, 1))
+        pts = np.random.default_rng(42).uniform([-1, -1], [41, 11], (300, 2))
+        pts[:3] = [(0, 0), (20, 5), (40, 10)]
+        expected = np.concatenate([deck.lin(0, q) for q in np.array_split(pts, 6)])
+        self.assertNotIn("boxes", tin)
+        np.testing.assert_array_equal(deck.lin(0, pts), expected)
+        self.assertIn("boxes", tin)
+
     def test_a_top_is_cut_to_five_metres_at_its_outlines_heights(self):
         slope = lambda x, y: 210.0 + 0.02 * x  # noqa: E731
         d = td.Decks([area("road", 0, 40, -4, 4, slope)])

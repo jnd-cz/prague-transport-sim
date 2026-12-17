@@ -246,22 +246,48 @@ class Decks:
     def lin(self, j, xy):
         """Heights at xy (n, 2) on a track's deck j, linear in the triangle that holds each point (the nearest one a
         hair off its edge)."""
+        import shapely
         T = self.tin[j]
-        A, B, C = (T["v"][T["i"][:, k]] for k in range(3))
-        d = (B[:, 1] - C[:, 1]) * (A[:, 0] - C[:, 0]) + (C[:, 0] - B[:, 0]) * (A[:, 1] - C[:, 1])
-        ok = np.abs(d) > 1e-12
-        A, B, C, d = A[ok], B[ok], C[ok], d[ok]
+        if "planes" not in T:
+            A, B, C = (T["v"][T["i"][:, k]] for k in range(3))
+            d = (B[:, 1] - C[:, 1]) * (A[:, 0] - C[:, 0]) + (C[:, 0] - B[:, 0]) * (A[:, 1] - C[:, 1])
+            ok = np.abs(d) > 1e-12
+            T["planes"] = A[ok], B[ok], C[ok], d[ok]
+        A, B, C, d = T["planes"]
         xy = np.asarray(xy, float).reshape(-1, 2)
         out = np.empty(len(xy))
-        for a in range(0, len(xy), 2048):
-            q = xy[a:a + 2048]
-            w0 = ((B[:, 1] - C[:, 1])[None] * (q[:, 0, None] - C[None, :, 0]) + (C[:, 0] - B[:, 0])[None] * (q[:, 1, None] - C[None, :, 1])) / d[None]
-            w1 = ((C[:, 1] - A[:, 1])[None] * (q[:, 0, None] - C[None, :, 0]) + (A[:, 0] - C[:, 0])[None] * (q[:, 1, None] - C[None, :, 1])) / d[None]
-            w2 = 1 - w0 - w1
-            k = np.argmax(np.minimum(np.minimum(w0, w1), w2), axis=1)     # (inside: every weight 0 or more)
-            r = np.arange(len(q))
-            u, v = np.clip(w0[r, k], -0.2, 1.2), np.clip(w1[r, k], -0.2, 1.2)
-            out[a:a + 2048] = u * A[k, 2] + v * B[k, 2] + (1 - u - v) * C[k, 2]
+
+        def weights(q, k):
+            dx, dy = q[..., 0] - C[k, 0], q[..., 1] - C[k, 1]
+            u = ((B[k, 1] - C[k, 1]) * dx + (C[k, 0] - B[k, 0]) * dy) / d[k]
+            v = ((C[k, 1] - A[k, 1]) * dx + (A[k, 0] - C[k, 0]) * dy) / d[k]
+            return np.minimum(np.minimum(u, v), 1 - u - v), u, v
+
+        def heights(k, u, v):
+            u, v = np.clip(u, -0.2, 1.2), np.clip(v, -0.2, 1.2)
+            return u * A[k, 2] + v * B[k, 2] + (1 - u - v) * C[k, 2]
+
+        todo = np.arange(len(xy))
+        if len(d) >= 64 and len(xy) * len(d) >= 8192:
+            # Only a triangle whose box contains q can have a positive minimum weight. Keep the original
+            # triangle order for ties. Points on or outside the boundary still search the whole deck.
+            if "boxes" not in T:
+                lo, hi = np.minimum.reduce([A, B, C]), np.maximum.reduce([A, B, C])
+                T["boxes"] = shapely.STRtree(shapely.box(lo[:, 0], lo[:, 1], hi[:, 0], hi[:, 1]))
+            i, k = T["boxes"].query(shapely.points(xy))
+            score, u, v = weights(xy[i], k)
+            order = np.lexsort((k, -score, i))
+            first = order[np.unique(i[order], return_index=True)[1]]
+            hit = first[score[first] > 1e-10]
+            out[i[hit]] = heights(k[hit], u[hit], v[hit])
+            todo = np.setdiff1d(todo, i[hit], assume_unique=True)
+        chunk = max(1, min(2048, 1_000_000 // len(d))) if len(d) else 2048
+        for a in range(0, len(todo), chunk):
+            ids = todo[a:a + chunk]
+            score, u, v = weights(xy[ids, None], slice(None))
+            k = np.argmax(score, axis=1)
+            r = np.arange(len(ids))
+            out[ids] = heights(k, u[r, k], v[r, k])
         return out
 
     def hits(self, xs, ys, skip=("roof",)):

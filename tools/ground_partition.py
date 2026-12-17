@@ -966,7 +966,8 @@ def partition(ln, mesh=None, threads=8, windows=(), geometry=False, within=None)
     plots = plot_pieces(L, box, [q["g"] for q in survey] + [q["g"] for q in beds], ipr, F)
     P = shapely.union_all([q["g"] for q in plots]) if plots else shapely.Polygon()
     lap("plots")
-    terrain = polygonal(box.difference(shapely.union_all([S, B, P])))
+    cover = shapely.union_all([S, B, P])
+    terrain = polygonal(box.difference(cover))
     lap("terrain area")
     strips = thin_strips(terrain, plots)
     lap("strips")
@@ -979,12 +980,17 @@ def partition(ln, mesh=None, threads=8, windows=(), geometry=False, within=None)
     # of a pond drawn as two areas, its level 58 cm off the ring's, tile e-1488_n-2092, #715. A line's own box as it was)
     W = osm_water(box.buffer(WATER_FAR, join_style="mitre") if within is not None else box, F)
     cuts = water_cuts(W, F) if not W.is_empty else []
-    Wp = polygonal(cut_by(W, box).difference(shapely.union_all([S, B, P]))) if not W.is_empty else Polygon()
+    if strips["area"] and not W.is_empty:
+        cover = shapely.union_all([S, B, P])
+    Wp = polygonal(cut_by(W, box).difference(cover)) if not W.is_empty else Polygon()
     water = [{"g": g} for g in shapely.get_parts(Wp) if g.geom_type == "Polygon" and g.area > SLIVER]
     lap("water")
     for qs in (survey, beds, plots, water):
         on_the_grid(qs)
-    S, B, P, Wp = (shapely.union_all([q["g"] for q in qs], grid_size=GRID) if qs else Polygon() for qs in (survey, beds, plots, water))
+    def on_grid_union(qs):
+        return shapely.union_all([q["g"] for q in qs], grid_size=GRID) if qs else Polygon()
+    with ThreadPoolExecutor(min(threads, 4)) as pool:
+        S, B, P, Wp = pool.map(on_grid_union, (survey, beds, plots, water))
     B0 = polygonal(on_grid(B0))
     lap("on the grid")
     cover = shapely.union_all([S, B, P, Wp], grid_size=GRID)

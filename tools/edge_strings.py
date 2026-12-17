@@ -133,26 +133,28 @@ class Strings:
                 with np.load(path) as data:
                     self._raw[k] = tuple(data.values())
                 return self._raw[k]
-        from edge_cross_level import beside, opposite
+        from edge_cross_level import beside_many, chords, opposite
         T, seq = self.T, self.seqs[k]
         n = int(sum(T.length[e] for e, _ in seq) / STEP) + 1
         p, t, zr, lf, cands = np.zeros((n, 2)), np.zeros((n, 2)), np.full(n, np.nan), np.zeros(n), []
         i, s0 = 0, 0.0
         for e, d in seq:
             line, length = T.lines[e], T.length[e]
-            while i < n and i * STEP <= s0 + length + 1e-9:
-                u = min(max(i * STEP - s0, 0.0), length)
-                at = u if d > 0 else length - u
-                q = line.interpolate(at)
-                a, b = line.interpolate(max(0.0, at - 0.5)), line.interpolate(min(length, at + 0.5))
-                m = math.hypot(b.x - a.x, b.y - a.y) or 1e-9
-                ux, uy = d * (b.x - a.x) / m, d * (b.y - a.y) / m
-                p[i], t[i] = (q.x, q.y), (ux, uy)
+            end = min(n, math.floor((s0 + length + 1e-9) / STEP) + 1)
+            u = np.clip(np.arange(i, end) * STEP - s0, 0.0, length)
+            ts = u if d > 0 else length - u
+            points, vectors = chords(line, ts, length, 0.5)
+            stations = []
+            for at, (x, y), (dx, dy) in zip(ts.tolist(), points.tolist(), vectors.tolist()):
+                m = math.hypot(dx, dy) or 1e-9
+                ux, uy = d * dx / m, d * dy / m
+                p[i], t[i] = (x, y), (ux, uy)
                 z = self.height(e, at)
                 zr[i] = np.nan if z is None else z
                 lf[i] = self._lift(e, at)
-                cands.append(beside(self, {e}, q.x, q.y, ux, uy))
+                stations.append((x, y, ux, uy))
                 i += 1
+            cands.extend(beside_many(self, {e}, stations))
             s0 += length
         off, zb = opposite(cands)
         off += [None] * (n - len(off))

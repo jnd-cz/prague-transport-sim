@@ -23,6 +23,24 @@ RIM = 12  # cells: the most a kept triangle reaches past the ground's edge
 TOLF = lambda d: ct.tol(d, 0.05, 20.0, 0.6)  # noqa: E731 (grows within the raster: 5 cm up to 20 m, 0.6 m from 240 m)
 
 
+class Bands(unittest.TestCase):
+    def test_repeated_rows_match_individual_points_exactly(self):
+        a = np.random.default_rng(59).random((9, 8), dtype=np.float32)
+        r, c = np.array([5, 0, 5, 6, 8, 24]), np.arange(21)
+        y, x = np.broadcast_arrays(r[:, None], c[None, :])
+        def axis(v, n):
+            f = np.clip((v + 0.5) / 3 - 0.5, 0, n - 1)
+            lo = np.minimum(f.astype(int), max(n - 2, 0))
+            return lo, np.minimum(lo + 1, n - 1), (f - lo).astype(np.float32)
+
+        for g in (a, a[:1], a[:, :1]):
+            i, ii, tx = axis(x, g.shape[1])
+            j, jj, ty = axis(y, g.shape[0])
+            ref = (g[j, i] * (1 - tx) + g[j, ii] * tx) * (1 - ty) + (g[jj, i] * (1 - tx) + g[jj, ii] * tx) * ty
+            np.testing.assert_array_equal(ct.at_blocks(g, 3, r, c), ref)
+        np.testing.assert_array_equal(ct.at_lattice(a, r[:, None], c[None, :], lat=4), ct.at_lattice(a, y, x, lat=4))
+
+
 class Frame:
     E0 = N0 = 0.0  # (S-JTSK is the city frame here)
 

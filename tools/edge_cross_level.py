@@ -112,26 +112,47 @@ def beside(city, on, x, y, ux, uy):
     """The tracks beside a point of a path heading (ux, uy): [(offset, top of rail, how parallel)] of the other tracks
     (not of `on`) ACROSS_MIN-ACROSS_MAX m to its side and parallel within ANGLE, left > 0 (tools/line_heights.py
     `across`, which has the line's opposite route for it)."""
-    T, out = city.T, []
-    p = shapely.Point(x, y)
-    for e in T.near([(x, y)], ACROSS_MAX):
-        if e in on:
+    return beside_many(city, on, [(x, y, ux, uy)])[0]
+
+
+def chords(lines, ts, lengths, radius=1.0):
+    """Points and chord vectors at many distances, using the same GEOS interpolation as a single station."""
+    def xy(s):
+        return shapely.get_coordinates(shapely.line_interpolate_point(lines, s))
+    return xy(ts), xy(np.minimum(lengths, ts + radius)) - xy(np.maximum(0.0, ts - radius))
+
+
+def beside_many(city, on, stations):
+    """One spatial query per path. Preserve the edge order at each station for opposite()'s tie breaks."""
+    out = [[] for _ in stations]
+    if not stations:
+        return out
+    tree = city.T.tree
+    pts = shapely.points([s[:2] for s in stations])
+    i, edges = tree.query(pts, predicate="dwithin", distance=ACROSS_MAX)
+    keep = np.lexsort((edges, i))
+    keep = keep[~np.isin(edges[keep], list(on))]
+    if not len(keep):
+        return out
+    i, edges = i[keep], edges[keep]
+    lines = tree.geometries[edges]
+    lengths = shapely.length(lines)
+    ts = shapely.line_locate_point(lines, pts[i])
+    qs, tangents = chords(lines, ts, lengths)
+    distances = shapely.distance(pts[i], shapely.points(qs))
+    for j, e, t, length, (qx, qy), (dx, dy), dist in zip(i.tolist(), edges.tolist(), ts.tolist(), lengths.tolist(),
+                                                          qs.tolist(), tangents.tolist(), distances.tolist()):
+        x, y, ux, uy = stations[j]
+        lat = (qy - y) * ux - (qx - x) * uy
+        cos = abs(ux * dx + uy * dy) / (math.hypot(dx, dy) or 1)
+        if not ACROSS_MIN <= abs(lat) <= ACROSS_MAX or dist > ACROSS_MAX or cos < math.cos(math.radians(ANGLE)):
             continue
-        line = T.lines[e]
-        t = line.project(p)
-        q = line.interpolate(t)
-        a, b = line.interpolate(max(0.0, t - 1)), line.interpolate(min(line.length, t + 1))
-        n = math.hypot(b.x - a.x, b.y - a.y) or 1
-        lat = (q.y - y) * ux - (q.x - x) * uy
+        # A nearby endpoint behind or ahead of us cannot stand in for the next edge's height.
+        if (t <= 1e-6 or t >= length - 1e-6) and abs((qx - x) * ux + (qy - y) * uy) > PAST:
+            continue
         z = city.height(e, t)
-        cos = abs(ux * (b.x - a.x) + uy * (b.y - a.y)) / n
-        if not ACROSS_MIN <= abs(lat) <= ACROSS_MAX or p.distance(q) > ACROSS_MAX or z is None or cos < math.cos(math.radians(ANGLE)):
-            continue
-        # (an edge that ended before this point is not beside it: its end is the nearest of it, behind or ahead, and
-        # its end's height stood in for the next edge's some metres on: 86 mm on a 3.6 % grade, line 23 at s 3,454)
-        if (t <= 1e-6 or t >= line.length - 1e-6) and abs((q.x - x) * ux + (q.y - y) * uy) > PAST:
-            continue
-        out.append((round(lat, 2), round(z, 3), cos))
+        if z is not None:
+            out[j].append((round(lat, 2), round(z, 3), cos))
     return out
 
 
@@ -167,13 +188,13 @@ def as_line(city, e):
     length = pieces[-1][5]
     along = edge_lists.Along(pieces)
     n = math.ceil(length / city.step) + 1
-    zs, cands = [], []
+    zs, stations = [], []
     for k in range(n):
         s = min(k * city.step, length)
         hit = along.at(s)
         zs.append(city.height(hit[0], hit[1]) if hit else None)
-        cands.append(beside(city, on, *rt.at(s)))
-    off, zb = opposite(cands)
+        stations.append(rt.at(s))
+    off, zb = opposite(beside_many(city, on, stations))
     curv = []
     for k in range(int(length) + 1):
         hit = along.at(min(float(k), length))
@@ -333,18 +354,18 @@ def surface(city, levels, step=CL.STEP):
     px, py, pz, pc, pu, pv = [], [], [], [], [], []
     for e, line in enumerate(T.lines):
         L = T.length[e]
-        for t in np.arange(0.0, L + 1e-9, city.step):
-            z = city.height(e, float(t))
+        ts = np.arange(0.0, L + 1e-9, city.step)
+        qs, vectors = chords(line, ts, L)
+        for t, (x, y), (dx, dy) in zip(ts.tolist(), qs.tolist(), vectors.tolist()):
+            z = city.height(e, t)
             if z is not None:
-                q = line.interpolate(float(t))
-                a, b = line.interpolate(max(0.0, t - 1)), line.interpolate(min(L, t + 1))
-                m = math.hypot(b.x - a.x, b.y - a.y) or 1
-                px.append(q.x)
-                py.append(q.y)
+                m = math.hypot(dx, dy) or 1
+                px.append(x)
+                py.append(y)
                 pz.append(z)
-                pc.append(level_at(levels[e], float(t), step, L))
-                pu.append((b.x - a.x) / m)
-                pv.append((b.y - a.y) / m)
+                pc.append(level_at(levels[e], t, step, L))
+                pu.append(dx / m)
+                pv.append(dy / m)
     if not px:
         return list(levels), 0.0
     px, py, pz, pc, pu, pv = (np.array(x) for x in (px, py, pz, pc, pu, pv))
@@ -358,17 +379,15 @@ def surface(city, levels, step=CL.STEP):
         spans = [(a - CL.NEAR_SPAN, b + CL.NEAR_SPAN) for a, b in (city.spans[e] if city.spans else ())]
         v = np.array([level_at(levels[e], float(t), step, L) for t in ts])
         got = False
-        for k, t in enumerate(ts):
+        qs, vectors = chords(line, ts, L)
+        for k, (t, (x, y), (dx, dy)) in enumerate(zip(ts, qs.tolist(), vectors.tolist())):
             z0 = city.height(e, float(t))
             if z0 is None or any(a <= t <= b for a, b in open_bed + spans):
                 continue
-            q = line.interpolate(float(t))
-            a, b = line.interpolate(max(0.0, t - 1)), line.interpolate(min(L, t + 1))
-            dx, dy = b.x - a.x, b.y - a.y
             m = math.hypot(dx, dy) or 1
             dx, dy = dx / m, dy / m
-            idx = np.array(tree.query_ball_point((q.x, q.y), REACH))
-            ox, oy, oz = px[idx] - q.x, py[idx] - q.y, pz[idx]
+            idx = np.array(tree.query_ball_point((x, y), REACH))
+            ox, oy, oz = px[idx] - x, py[idx] - y, pz[idx]
             d = np.hypot(ox, oy)
             keep = np.abs(oz - z0) <= STEP0 + FALL * d
             ox, oy, oz, d, idx = ox[keep], oy[keep], oz[keep], d[keep], idx[keep]

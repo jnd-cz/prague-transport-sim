@@ -26,6 +26,14 @@ def city():
 
 
 class Beside(unittest.TestCase):
+    def test_batch_keeps_gaps_and_orders_ties_by_edge_at_each_station(self):
+        c = city()
+        stations = [(x, 0., 1., 0.) for x in (350., 1000., 200., 100., 350.)]
+        got = X.beside_many(c, {0}, stations)
+        self.assertEqual([[o for o, _, _ in row] for row in got], [[4., 2.5], [], [4., 4.], [4.], [4., 2.5]])
+        self.assertEqual(got, [X.beside(c, {0}, *s) for s in stations])
+        self.assertEqual(X.beside_many(c, set(), []), [])
+
     def test_the_opposite_track_with_its_offset_and_height(self):
         self.assertEqual(X.beside(city(), {0}, 100.0, 0.0, 1.0, 0.0), [(4.0, 101.0, 1.0)])
         # heading the other way it lies to the right
