@@ -18,6 +18,7 @@ below) is skipped and says what it needs. Exit code 1 when a test fails.
 """
 import argparse
 import ast
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import nullcontext
 from functools import cache
 import os
@@ -215,18 +216,60 @@ def skip_notice(out):
                  if re.search(r"\bskipped=[1-9]|\((?:part \d+ )?skipped[): ]|^\s*skip(?:ped)?\s*:", line, re.I)), "")
 
 
-def run(rows, group, timeout, journal, quick=False):
+# Only overlap suites whose fixture files and subprocesses are independent. In particular,
+# test_baseline_store and test_heavy exercise the queue and stay serial (#1385).
+INDEPENDENT = ("test_ground_mesh.py", "test_rebuild.py", "test_line_heights.py", "test_deploy.py")
+
+
+def lanes(rows, group, jobs):
+    """Two workers only for measured Python files. Drain both before starting any other file."""
+    if jobs == 2 and group in ("python", "functional"):
+        paired = [r for r in rows if r[1] != "browser" and r[0] in INDEPENDENT]
+        if len(paired) > 1:
+            yield sorted(paired, key=lambda r: INDEPENDENT.index(r[0])), 2
+            rows = [r for r in rows if r not in paired]
+    if rows:
+        yield rows, 1
+
+
+def worker_count(job, rows, group, jobs):
+    # A nested invocation does not own its parent's reservation.
+    if not job or not any(width == 2 for _, width in lanes(rows, group, jobs)):
+        return 1
+    from sysinfo import available_gb
+    room = job.room()
+    if (available_gb() or 0) < 8 or room["gb"] < 6 or room["cores"] < 2:
+        print("Keeping one Python worker: need two cores and 6 GB beyond the reserve")
+        return 1
+    job.claim(gb=6, cores=2)
+    print("Two Python workers for independent suites", flush=True)
+    return 2
+
+
+def collect(p, timeout):
+    try:
+        out, _ = p.communicate(timeout=timeout)
+        return p.returncode, out
+    except subprocess.TimeoutExpired:
+        kill_tree(p)
+        out, _ = p.communicate()
+        return "timeout", (out or "") + f"\n(timed out after {timeout} s)"
+
+
+def run(rows, group, timeout, journal, quick=False, jobs=1):
     failed, skipped, t0 = [], [], time.monotonic()
-    for t, kind, _ext in rows:
+
+    def start(row):
+        t, kind, _ext = row
         if kind == "browser" and group == "python":
             skipped.append((t, "browser test (--browser)"))
             journal.update(t, "omitted", reason=skipped[-1][1])
-            continue
+            return None
         need = NEEDS.get(t)
         if need and not os.path.exists(os.path.join(ROOT, need)):
             skipped.append((t, f"needs {need} (python -I tools/snapshot.py {'fetch' if need.startswith('raw/') else 'data-fetch'})"))
             journal.update(t, "skipped", reason=skipped[-1][1])
-            continue
+            return None
         t1 = time.monotonic()
         args = test_args(t, group, quick)
         command = [sys.executable, *flags(kind), os.path.join(TOOLS, t), *args]
@@ -238,18 +281,11 @@ def run(rows, group, timeout, journal, quick=False):
                              env={**os.environ, "TRAM_HEAVY_NOWAIT": "1"},
                              start_new_session=os.name != "nt",
                              creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
-        try:
-            out, _ = p.communicate(timeout=timeout)
-            code = p.returncode
-        except subprocess.TimeoutExpired:
-            kill_tree(p)
-            out, _ = p.communicate()
-            code, out = "timeout", (out or "") + f"\n(timed out after {timeout} s)"
-        except KeyboardInterrupt:
-            kill_tree(p)
-            p.communicate()
-            journal.update(t, "interrupted", seconds=time.monotonic() - t1)
-            raise
+        return t, kind, t1, command, p
+
+    def report(info, outcome):
+        t, kind, t1, command, _ = info
+        code, out = outcome
         ok = code == 0
         status = "passed" if ok else "timeout" if code == "timeout" or "Timeout (" in out else "failed"
         if not ok and re.search(r"net::ERR_CONNECTION_REFUSED|ConnectionAbortedError|TargetClosedError", out):
@@ -260,12 +296,46 @@ def run(rows, group, timeout, journal, quick=False):
         if ok and notice and "skipped=" not in notice:
             skipped.append((t, notice))
             journal.update(t, "skipped")
-            continue
+            return
         print(f"{'ok  ' if ok else 'FAIL'} {t:40} {kind:8} {time.monotonic() - t1:6.1f} s  {summary(out)}", flush=True)
         if not ok:
             failed.append(t)
             print("     reproduce:", subprocess.list2cmdline(command))
             print("\n".join("     " + ln for ln in out.strip().splitlines()[-25:]), flush=True)
+
+    for batch, width in lanes(rows, group, jobs):
+        # The main thread owns every child and the atomic journal. Only pipe reads and timeouts overlap.
+        if width == 1:
+            for row in batch:
+                if info := start(row):
+                    try:
+                        report(info, collect(info[-1], timeout))
+                    except KeyboardInterrupt:
+                        kill_tree(info[-1])
+                        info[-1].communicate()
+                        journal.update(info[0], "interrupted")
+                        raise
+            continue
+        active = {}
+        with ThreadPoolExecutor(width) as pool:
+            try:
+                pending = iter(batch)
+                while True:
+                    while len(active) < width and (row := next(pending, None)):
+                        if info := start(row):
+                            active[pool.submit(collect, info[-1], timeout)] = info
+                    if not active:
+                        break
+                    done, _ = wait(active, timeout=1, return_when=FIRST_COMPLETED)
+                    for future in done:
+                        outcome = future.result()
+                        report(active.pop(future), outcome)
+            except BaseException:
+                for t, _, _, _, p in active.values():
+                    if p.poll() is None:
+                        kill_tree(p)
+                    journal.update(t, "interrupted")
+                raise
     return failed, skipped, time.monotonic() - t0
 
 
@@ -273,13 +343,15 @@ def totals(passed, failed, skipped, elapsed):
     return f"{passed} passed, {failed} failed, {skipped} skipped in {elapsed:.0f} s"
 
 
-def full_browser(timeout, recovery=None):
+def full_browser(timeout, recovery=None, jobs=1):
     """Each queue turn gets its own PID, watchdog, and process-tree resource record."""
     counts = [0, 0, 0, 0]
     missing = []
     rc = 0
     for group in ("functional", "timings"):
         command = [sys.executable, "-I", __file__, f"--{group}", "--timeout", str(timeout)]
+        if jobs == 2 and group == "functional":
+            command.extend(["--jobs", "2"])
         if recovery:
             command.append("--" + recovery)
         completed = None
@@ -318,6 +390,8 @@ def main(argv=None):
         modes.add_argument(f"--{mode}", const=mode, action="store_const", dest="suite", help=help_text)
     ap.set_defaults(suite="python")
     ap.add_argument("-k", dest="patterns", action="append", default=[], help="filename substring, repeat for a union")
+    ap.add_argument("--jobs", type=int, choices=(1, 2), default=1,
+                    help="allow two independent Python tests at once when resources permit (default 1)")
     ap.add_argument("--list", action="store_true", help="show the plan and stop")
     ap.add_argument("--base", default="origin/main", help="diff base for --quick")
     ap.add_argument("--timeout", type=int, default=900, help="seconds per test (default 900)")
@@ -336,7 +410,7 @@ def main(argv=None):
             print(f"{seconds:7.1f} s  {name} {' '.join(args)}")
         return 0
     if a.suite == "browser" and not a.patterns and not a.list:
-        return full_browser(a.timeout, a.recovery)
+        return full_browser(a.timeout, a.recovery, a.jobs)
     only = SMOKE if a.suite == "smoke" else TIMINGS if a.suite == "timings" else None
     quick = a.suite == "quick"
     if quick:
@@ -412,7 +486,8 @@ def main(argv=None):
         wait = time.monotonic()
         pattern = ",".join(a.patterns) or ("quick" if quick else "failed")
         whole = not (a.patterns or partial or quick) or (quick and group == "python")
-        with turn(group, whole, batch, pattern) as job:
+        parallel = a.jobs == 2 and any(width == 2 for _, width in lanes(batch, group, a.jobs))
+        with turn(group, whole or parallel, batch, pattern) as job:
             journal.data["queue"][group] = round(time.monotonic() - wait, 3)
             journal.check_checkout()
             # Verify Chromium only inside its exclusive turn. Never warm up a timing check.
@@ -432,7 +507,9 @@ def main(argv=None):
                     passed += 1
                 else:
                     fresh.append(row)
-            errors, omitted, wall = run(fresh, group, a.timeout, journal, quick)
+            width = worker_count(job, fresh, group, a.jobs)
+            journal.data.setdefault("workers", {})[group] = width
+            errors, omitted, wall = run(fresh, group, a.timeout, journal, quick, width)
             journal.check_checkout()
             if job:
                 job.rc = int(bool(errors))
