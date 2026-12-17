@@ -6,6 +6,7 @@
     python -P -E tools/city_tiles.py --reach 400  # at another reach
     python -P -E tools/city_tiles.py --list       # every tile: its name, its metres of track, the lines listing it
     python -P -E tools/city_tiles.py --districts  # the survey districts the network's tiles need, held or not
+    python -P -E tools/city_tiles.py --pid-plan --reach 250  # estimate extending the current world to PID routes
 
 A tile belongs to the city's world when its square lies within REACH of any edge of the graph: the lines' ground
 reaches as far today (tools/ground_partition.py CORRIDOR, a line's route and drawn tracks), so the city's world covers
@@ -51,6 +52,119 @@ def tiles(lines, reach=REACH):
     hit = np.unique(tree.query(boxes, predicate="dwithin", distance=reach)[0]) if reach > 0 else \
         np.unique(tree.query(boxes, predicate="intersects")[0])
     return [cells[int(k)] for k in hit]
+
+
+def pid_segments(path, frame):
+    """Undirected segments of the shapes used by trips in the pinned PID feed, across all modes.
+    Index a coordinate once, even when hundreds of trip variants follow the same street."""
+    import csv
+    import io
+    import zipfile
+    from array import array
+
+    def rows(name):
+        with archive.open(name) as f, io.TextIOWrapper(f, encoding="utf-8-sig", newline="") as stream:
+            yield from csv.DictReader(stream)
+
+    with zipfile.ZipFile(path) as archive:
+        used = {r["shape_id"] for r in rows("trips.txt") if r.get("shape_id")}
+        shapes = {sid: array("q") for sid in used}
+        points = {}
+        for r in rows("shapes.txt"):
+            seq = shapes.get(r["shape_id"])
+            if seq is None:
+                continue
+            point = float(r["shape_pt_lat"]), float(r["shape_pt_lon"])
+            seq.append(int(r["shape_pt_sequence"]))
+            seq.append(points.setdefault(point, len(points)))
+    segments = set()
+    for seq in shapes.values():
+        ids = np.frombuffer(seq, dtype=np.int64).reshape(-1, 2)
+        p = ids[np.argsort(ids[:, 0], kind="stable"), 1].tolist()
+        segments.update((a, b) if a < b else (b, a) for a, b in zip(p, p[1:]) if a != b)
+    if not segments:
+        raise ValueError("no usable shapes for PID trips")
+    xy = np.column_stack(frame.xy(*np.asarray(list(points)).T))
+    return shapely.linestrings(xy[np.asarray(list(segments))])
+
+
+def pid_distances(segments, city):
+    """Prague tiles and their minimum distance in metres to a PID route inside Prague.
+    Clip the routes first so regional services beyond the boundary cannot extend the plan."""
+    shapely.prepare(city)
+    lines = segments[shapely.intersects(city, segments)]
+    crossing = ~shapely.covers(city, lines)
+    lines[crossing] = shapely.intersection(lines[crossing], city)
+    if not len(lines):
+        raise ValueError("no PID routes in the city")
+    cells = tiles([city], 0)
+    boxes = shapely.box(*np.array([geo.tile_box(*cell) for cell in cells]).T)
+    pairs, distances = shapely.STRtree(lines).query_nearest(boxes, all_matches=False, return_distance=True)
+    return {cells[i]: float(d) for i, d in zip(pairs[0], distances)}
+
+
+def pid_plan(current, distances, reach):
+    """Cumulative expansion tiers. Each tile is assigned once, keeping the whole existing footprint."""
+    covered = set(current)
+    for stage, limit in (("current", -1), ("on PID routes", 0), (f"within {reach:g} m", reach), ("whole city", np.inf)):
+        added = {cell for cell, d in distances.items() if d <= limit} - covered
+        covered.update(added)
+        yield stage, added, covered.copy()
+
+
+def pid_batches(current, distances, reach):
+    """For an eventual full-city build, visit each block once, prioritizing missing route tiles.
+    Within each tier, take the blocks contributing the most tiles of that tier first."""
+    import city_ground
+    by_cell = {cell: rank for rank, (_, added, _) in enumerate(pid_plan(current, distances, reach)) for cell in added}
+    batches = []
+    for key, cells in city_ground.blocks_of(by_cell).items():
+        counts = tuple(sum(by_cell[c] == rank for c in cells) for rank in (1, 2, 3))
+        batches.append((counts, key, cells))
+    return sorted(batches, key=lambda row: (tuple(-n for n in row[0]), row[1]))
+
+
+def block_districts(batches, districts):
+    """Names of survey districts touching each planned ground box, including its working margin."""
+    import city_ground
+    names = sorted(districts)
+    tree = shapely.STRtree([districts[name] for name in names])
+    return {key: sorted(names[i] for i in tree.query(shapely.box(*city_ground.block_box(cells)), predicate="intersects"))
+            for _, key, cells in batches}
+
+
+def survey_pairs(root, codes):
+    """Keep the other districts in the report even if a snapshot was only partly fetched."""
+    import dtm_packages
+    try:
+        return {p.district for p in dtm_packages.select_packages(root)}
+    except FileNotFoundError:
+        have = set()
+        for code in codes:
+            try:
+                dtm_packages.select_packages(root, districts=[code])
+            except FileNotFoundError:
+                continue
+            have.add(code)
+        return have
+
+
+def pid_districts(batches, parts, root=ROOT):
+    """Report source gaps separately from the geometry plan. An available district needs a complete OPL/KR pair."""
+    import osm_local
+    codes = {r["tags"]["name"]: r["tags"]["ref:cobe"] for r in osm_local.relations(
+        lambda t: t.get("admin_level") == "9" and "ref:cobe" in t and t.get("name", "").startswith("Praha"))}
+    districts = {name: g for kind, name, g in parts if kind == "district" and name in codes}
+    if len(codes) != 57 or districts.keys() != codes.keys():
+        raise ValueError("the PID plan needs the boundaries and codes of all 57 Prague districts")
+    have = survey_pairs(root, codes.values())
+    needs = block_districts(batches, districts)
+    missing = {key: [name for name in names if codes[name] not in have] for key, names in needs.items()}
+    print(f"Survey packages: {sum(c in have for c in codes.values())} of {len(codes)} districts, "
+          f"{sum(not m for m in missing.values())} of {len(batches)} planned blocks fully supplied")
+    for i, (_, key, _) in enumerate(batches, 1):
+        if missing[key]:
+            print(f"  {i} {key} missing " + ", ".join(f"{name} ({codes[name]})" for name in missing[key]))
 
 
 def ring(cells, k=1):
@@ -110,12 +224,37 @@ def survey_districts():
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--reach", type=float, default=REACH)
+    ap.add_argument("--pid-plan", action="store_true", help="plan PID coverage inside Prague without building or publishing")
     ap.add_argument("--list", action="store_true", help="every tile with its metres of track and the lines listing it")
     ap.add_argument("--districts", action="store_true", help="the survey districts needed, held or not (reads OSM: a minute)")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     with open(track_graph.OUT, encoding="utf-8") as f:
         g = json.load(f)
+    if args.pid_plan:
+        import city_ground
+        import city_terrain
+        if not 0 <= args.reach < float("inf"):
+            ap.error("--reach must be finite and nonnegative")
+        frame = geo.Frame()
+        city, parts = city_terrain.boundaries(frame)
+        segments = pid_segments(os.path.join(ROOT, "raw", "PID_GTFS.zip"), frame)
+        distances = pid_distances(segments, city)
+        current = tiles(edges(g))
+        print(f"Prague touches {len(distances)} tiles, {len(set(current) - distances.keys())} existing tiles outside")
+        for stage, added, covered in pid_plan(current, distances, args.reach):
+            blocks = city_ground.blocks_of(covered)
+            print(f"{stage}: {len(covered)} tiles in {len(blocks)} blocks, "
+                  f"adding {len(added)} tiles in {len(city_ground.blocks_of(added))} blocks")
+        batches = pid_batches(current, distances, args.reach)
+        print(f"Full expansion in {len(batches)} distinct blocks, {sum(c[0] > 0 for c, _, _ in batches)} containing new route tiles")
+        if args.list:
+            print("Block (route, buffer, infill) and all new tiles in build order")
+            for counts, key, cells in batches:
+                print(f"  {key} {counts}: " + " ".join(geo.tile_name(*c) for c in cells))
+        if args.districts:
+            pid_districts(batches, parts)
+        return 0
     r = report(g, args.reach)
     print(f"the track graph: {r['edges']} edges, {r['km']:.1f} km")
     print(f"tiles within {r['reach']:.0f} m of a track: {r['tiles']} ({r['tiles'] * (geo.TILE / 1000) ** 2:.0f} km2); "

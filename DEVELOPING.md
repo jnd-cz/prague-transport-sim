@@ -171,7 +171,20 @@ City streets default to six workers on the eight-thread build machine. Smaller m
 three quarters of the logical CPUs, with at least one worker. Available memory can lower the count
 (`street_profile.CITY_WORKER_GB`). Set `street_profile.py --city --jobs N` to override it. The workers share
 track samples in a temporary directory for the duration of one build. Each square still resolves its
-own track pairs, and replacement workers can reuse the samples.
+own track pairs, and replacement workers can reuse the samples. For more than one wave of squares,
+one process indexes the survey and resolves tunnels, then exits. Each worker reads the survey within
+the square's margin. The preparation step contributes its dependencies to the squares' cache keys.
+
+To size a larger world without changing the build or the published tiles, run
+`python -P -E tools/city_tiles.py --pid-plan --reach 250` with the pinned PID feed and OSM extract.
+The existing tram footprint stays fixed. The planner clips all trip shapes to Prague, counts each
+500 m tile once and reports cumulative coverage on the routes, within the requested distance in
+metres and across the city. Distances are from a tile's square to the nearest route segment.
+The counts include entire boundary tiles and make no claim about survey availability.
+For a full expansion, add `--list` to group all missing tiles into one visit per ground block,
+starting with blocks that cover the most missing route tiles. Add `--districts` to check the local
+survey package pairs against each block's working box, margin included. This is a planning aid. Expanding
+the live footprint also requires the same selection in street generation, ground slices and tile keys.
 
 Two experimental settings allow timing city builds on the same snapshot. Leave them unset for the usual
 worker limits. Changing them does not invalidate a step's cached output. Check the timeline for skips.
