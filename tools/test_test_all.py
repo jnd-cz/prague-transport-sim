@@ -45,6 +45,23 @@ class Plan(unittest.TestCase):
                 self.assertEqual(test_all.plan(None), [("test_a.py", "-I", []), ("test_b.py", "-I", [])])
                 self.assertEqual(read.call_count, 6)
 
+    def test_script_and_unittest_skip_notices(self):
+        for text in ("OK (skipped=1)", "(skipped: no data)", "tile (skipped)", "(part 2 skipped: no data)"):
+            self.assertEqual(test_all.skip_notice(text), text)
+        self.assertFalse(test_all.skip_notice("OK\n0 skipped in 4 s"))
+
+    def test_patterns_take_the_union_once_and_pages_exclude_timings(self):
+        rows = test_all.plan(["test_people.py", "people.py", "test_heavy.py", "test_perf.py"])
+        names = [name for name, *_ in rows]
+        self.assertEqual(names.count("test_people.py"), 1)
+        self.assertIn("test_heavy.py", names)
+        self.assertIn("test_perf.py", names)
+        pages = dict(test_all.groups(rows, "pages"))["functional"]
+        self.assertIn("test_people.py", [r[0] for r in pages])
+        self.assertTrue(all(kind == "browser" and t not in test_all.TIMINGS for t, kind, _ in pages))
+        self.assertEqual(test_all.test_args("test_people.py", "functional", True), ["--synthetic"])
+        self.assertEqual(test_all.test_args("test_people.py", "functional", False), [])
+
     def test_full_keeps_each_file_and_timings_are_exclusive(self):
         rows = [("test_one.py", "-I", [])] + [(t, "browser", []) for t in sorted(test_all.TIMINGS | test_all.SMOKE.keys())]
         batches = dict(test_all.groups(rows, "browser"))

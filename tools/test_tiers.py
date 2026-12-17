@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
@@ -12,6 +13,61 @@ sys.path.insert(0, TOOLS)
 import tiers  # noqa: E402
 
 BUILD = {"tools/rebuild.py", "tools/build_line.py", "tools/track_styles.py", "tools/ground_mesh.py"}
+
+
+class QuickPlan(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(mock.patch.object(tiers, "world_tools", return_value=BUILD | {"tools/street_graph.py"}))
+
+    def test_docs_and_tools_are_exact_and_do_not_launch_a_game(self):
+        self.assertEqual(tiers.quick_plan(["README.en.md"])["tests"], ["test_readme.py"])
+        q = tiers.quick_plan(["tools/deploy.py", "tools/test_deploy.py", "tools/snapshot.py", "tools/sources.py"])
+        self.assertFalse(q["smoke"] or q["full"])
+        self.assertEqual(q["tests"], sorted(set(q["tests"])))
+        self.assertTrue({"test_sources.py", "test_deploy.py", "test_data_release.py", "test_snapshot_fetch.py"}
+                        <= set(q["tests"]))
+        self.assertEqual(q["remaining"], ["python -I tools/test_all.py"])
+        self.assertIn("test_test_all.py", tiers.quick_plan(["tools/test_all.py"])["tests"])
+
+    def test_shared_changes_add_a_full_run_without_replacing_focused_checks(self):
+        for p in ["src/boot.js", "src/groundWorker.js", "src/timetablePack.js", "tools/tile_file.py",
+                  "src/unclassified.js", "tools/unclassified.py", "unclassified.txt"]:
+            q = tiers.quick_plan([p, r"src\mirror.js"])
+            self.assertTrue(q["full"] and q["smoke"], p)
+            self.assertIn("test_mirror.py", q["tests"])
+            self.assertIn("python -I tools/test_all.py --browser", q["remaining"])
+            self.assertIn(p, " ".join(q["reasons"]))
+        q = tiers.quick_plan(["src/cityLandmarks.js", "src/mirror.js", "src/tileObjects.js"])
+        self.assertTrue({"test_landmarks.py", "test_mirror.py", "test_tile_objects.py"} <= set(q["tests"]))
+        self.assertIn("--player", " ".join(q["remaining"]))
+
+    def test_ride_and_signal_changes_keep_each_tier_and_seed(self):
+        q = tiers.quick_plan(["src/cityJunctions.js", "src/people.js", "src/cityRun.js", "src/mintPeople.js",
+                              "src/passengers/boarding-state.js", "src/input.js", "src/tr37.js"])
+        self.assertTrue(q["smoke"])
+        self.assertFalse(q["full"])
+        for name in ("city_signals", "people", "consist", "run_walkers", "run_ride", "run_picker",
+                     "touch", "gamepad", "traction", "electric", "drives"):
+            self.assertIn("test_" + name + ".py", q["tests"])
+        self.assertIn("--seeds 1-5 --compare", " ".join(q["remaining"]))
+        self.assertIn("tools/frametime.py", " ".join(q["remaining"]))
+        self.assertNotIn("-k test_traction", " ".join(q["remaining"]))
+
+    def test_ground_and_world_proof_survives_selection(self):
+        with mock.patch.object(tiers.ground_rules, "diff", return_value=["ground_mesh.wall_face"]):
+            q = tiers.quick_plan(["tools/ground_mesh.py", "tools/tile_tunnels.py", "tools/street_graph.py",
+                                  "tools/switch_numbers_review.py", "src/cityLamps.js"])
+        for name in ("ground_mesh", "tile_tunnels", "street_graph", "switch_numbers_review", "city_lamps"):
+            self.assertIn("test_" + name + ".py", q["tests"])
+        for proof in ("--locality", "--rule walls", "--checks " + tiers.STATIC):
+            self.assertIn(proof, " ".join(q["remaining"]))
+
+    def test_strict_diff_never_reports_a_missing_base_as_an_empty_plan(self):
+        with mock.patch.object(tiers.subprocess, "run", return_value=mock.Mock(returncode=1, stderr="no base")):
+            with self.assertRaisesRegex(ValueError, "no base"):
+                tiers.changed("missing", strict=True)
+        with mock.patch.object(tiers, "git", side_effect=["old.json\0new file.json\0", "", "nový.txt\0"]):
+            self.assertEqual(tiers.changed("base", strict=True), ["new file.json", "nový.txt", "old.json"])
 
 
 class Rows(unittest.TestCase):
@@ -82,7 +138,7 @@ class Rows(unittest.TestCase):
         c = "\n".join(tiers.commands(tiers.kinds(["src/tram.js"], BUILD)))
         self.assertIn("--checks u3,redruns,stops,traffic,lint,giveway --seeds 1-5 --compare", c)
         self.assertIn("--checks u3 --seeds 1 --player", "\n".join(tiers.commands(tiers.kinds(["src/groundWorker.js"], BUILD))))
-        self.assertIn("-k test_traction", c)
+        self.assertIn("-k test_traction --browser", c)
         c = "\n".join(tiers.commands(tiers.kinds(["tools/tiers.py", "tools/test_tiers.py"], BUILD)))
         self.assertIn("python -I tools/test_all.py -k test_tiers", c)
         self.assertEqual(c.count("-k test_tiers"), 1)

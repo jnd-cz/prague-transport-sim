@@ -236,16 +236,17 @@ def tests_of(paths, root=ROOT):
     return out
 
 
-def commands(found, base="origin/main", root=ROOT, ground=None):
+def commands(found, base="origin/main", root=ROOT, ground=None, selected=None):
     """The commands for the kinds found, in the order to run them. ground: what the ground tools changed
-    ([module.name]; None: read from the diff against base)."""
+    ([module.name]; None: read from the diff against base). selected: --quick already scheduled those tests and
+    accounts for Python CI or the full matrix itself."""
     every, out = ",".join(lines(root)), []
     tests = tests_of([p for ps in found.values() for p in ps], root)
-    # (-k: one name a run; a page test only with --browser, test_all skips it otherwise, #891)
+    # Avoid traversing a test's imports twice if --quick already scheduled it.
     out += [f"python -I tools/test_all.py -k {t[:-3]}" + (" --browser" if test_all.kind_of(t) == "browser" else "")
-            for t in tests]
-    if "review" in found:
-        out.append("python -P -E tools/test_review.py")
+            for t in tests if selected is None or t not in selected]
+    if "review" in found and (selected is None or "test_review.py" not in selected):
+        out.append("python -I tools/test_all.py -k test_review.py --browser")
     if "ground rule" in found:
         out += ground_commands(found["ground rule"], base, root, ground)
     if "world" in found:
@@ -268,10 +269,11 @@ def commands(found, base="origin/main", root=ROOT, ground=None):
     if "simulation" in found:
         out.append(f"python -P -E tools/headless.py --lines {every} --checks {SEEDED} --seeds 1-5 --compare")
         if any(p in TRAM for p in found["simulation"]):
-            out += [f"python -I tools/test_all.py -k {t}" for t in ("test_traction", "test_electric", "test_drives")]
+            out += [f"python -I tools/test_all.py -k {t} --browser" for t in ("test_traction", "test_electric", "test_drives")
+                    if selected is None or t + ".py" not in selected]
     if "drawing" in found:
         out.append("python -P -E tools/shot.py ... --ref origin/main  # main vs branch; python -P -E tools/frametime.py")
-    if "tool" in found or "world" in found or "ground rule" in found:
+    if selected is None and ("tool" in found or "world" in found or "ground rule" in found):
         out.append("python -I tools/test_all.py  # the whole suite, before the PR is ready")
     return out
 
@@ -291,17 +293,80 @@ def ground_commands(paths, base, root=ROOT, names=None):
     return out
 
 
-def git(*args, root=ROOT):
+# The first check for a change (#1385). A tool or game module with its own test gets it by name.
+# These are the other direct consumers, not a second list of tiers. The full proof stays in commands().
+FOCUS = [
+    (("README*.md", "DEVELOPING.md"), ("readme",)),
+    (("tools/INDEX.md", "DEVELOPING.md"), ("tools_index",)),
+    (("tools/deploy.py", "tools/data_release.py"), ("deploy", "data_release")),
+    (("tools/timetable*.php", "src/timetablePack.js"), ("timetable_php", "timetable_pack")),
+    (("tools/snapshot.py",), ("snapshot_*", "data_release")),
+    (("src/mintPeople.js", "src/passengerView.js", "src/people.js", "src/passengers/*", "assets/*mint*"),
+     ("people", "consist", "run_walkers")),
+    (("src/cityJunctions.js", "src/junction.js", "src/lineJunctions.js"), ("city_signals",)),
+    (("src/cityRun.js", "src/runPicker.js", "src/runMenu.js"), ("run_picker", "run_ride")),
+    (("src/cityLandmarks.js",), ("landmarks",)),
+    (("src/traffic.js", "src/cityTraffic.js"), ("traffic_scenes",)),
+    (("src/input.js", "src/keys.js"), ("touch", "gamepad")),
+    (TRAM, ("traction", "electric", "drives")),
+]
+
+# The loading tier also selects a player-vs-bench drive. Shared entry points and formats
+# need the full matrix even if their other checks are entirely synthetic.
+SHARED = {"index.html", "src/boot.js", "src/main.js", "src/cityMain.js", "src/compileAhead.js",
+          "src/lineFiles.js", "src/routeFile.js", "src/tileObjects.js", "src/tileNetwork.js",
+          "src/timetablePack.js", "src/packageRules.json", "tools/tile_file.py", "tools/tile_files.py",
+          "tools/timetable_pack.php", "tools/timetable_pack.py", "tools/placement_record.py"}
+
+
+def quick_plan(paths, base="origin/main", root=ROOT):
+    """Focused tests for test_all.py --quick, and the wider evidence still required after they pass."""
+    paths = sorted({p.replace("\\", "/") for p in paths})
+    build = world_tools(root) if any(p.startswith("tools/") and p.endswith(".py") for p in paths) else set()
+    found = kinds(paths, build)
+    available = {t for t in os.listdir(os.path.join(root, "tools")) if re.fullmatch(r"test_\w+\.py", t)
+                 and t != "test_all.py"}
+    tests, reasons = set(), []
+    broad = set(found.get("unplaced", [])) | set(found.get("loading", [])) | SHARED.intersection(paths)
+    for path in paths:
+        selected = set(tests_of([path], root))
+        if path.startswith("src/") and path.endswith(".js"):
+            stem = re.sub(r"(?<!^)([A-Z])", r"_\1", os.path.basename(path)[:-3]).lower()
+            selected |= {f"test_{stem}.py"} & available
+        for patterns, names in FOCUS:
+            if any(fnmatch.fnmatch(path, pat) for pat in patterns):
+                selected.update(t for name in names for t in fnmatch.filter(available, f"test_{name}.py"))
+        if selected:
+            tests.update(selected)
+            reasons.append(f"{path} -> {', '.join(sorted(selected))}")
+        elif path in found.get("tool", []):
+            broad.add(path)  # a tool with no identifiable checks
+    smoke = any(p.startswith(("src/", "assets/")) or p in ("index.html", "app.webmanifest") for p in paths)
+    if smoke:
+        reasons.append("Game change -> line and city smoke drives")
+    if broad:
+        reasons.append("Shared startup, loading, format or unmapped change -> full matrix: " + ", ".join(sorted(broad)))
+    # Keep locality checks, comparisons and player drives. A full matrix covers all test files.
+    remaining = commands(found, base, root, selected=available if broad else tests)
+    if found and set(found) != {"docs"}:
+        remaining.insert(0, "python -I tools/test_all.py --browser" if broad else "python -I tools/test_all.py")
+    return dict(tests=sorted(tests), smoke=smoke, full=bool(broad), reasons=reasons, remaining=remaining)
+
+
+def git(*args, root=ROOT, strict=False):
     r = subprocess.run(["git", *args], cwd=root, capture_output=True, encoding="utf-8")
+    if strict and r.returncode:
+        raise ValueError(f"git {args[0]} failed: {r.stderr.strip()}")
     return r.stdout if r.returncode == 0 else ""
 
 
-def changed(base, root=ROOT):
+def changed(base, root=ROOT, strict=False):
     """The branch's files against base (merge base), with the uncommitted and untracked ones."""
-    out = set(git("diff", "--name-only", f"{base}...HEAD", root=root).split())
-    out |= set(git("diff", "--name-only", "HEAD", root=root).split())
-    out |= set(git("ls-files", "--others", "--exclude-standard", root=root).split())
-    return sorted(out)
+    def files(*args):
+        return set(git(*args, root=root, strict=strict).split("\0")) - {""}
+    out = files("diff", "--name-only", "--no-renames", "-z", f"{base}...HEAD", "--")
+    out |= files("diff", "--name-only", "--no-renames", "-z", "HEAD", "--")
+    return sorted(out | files("ls-files", "-z", "--others", "--exclude-standard"))
 
 
 def report(paths, base="origin/main", root=ROOT, build=None):

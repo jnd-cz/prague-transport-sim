@@ -21,6 +21,15 @@ class Launch(unittest.TestCase):
         cls.pw.stop()
         faulthandler.cancel_dump_traceback_later()
 
+    def test_runner_sees_the_same_browser_and_renderer(self):
+        import check_runs
+        browser, name = gpu.launch(self.pw, quiet=True)
+        try:
+            expected = [browser.version, name]
+        finally:
+            browser.close()
+        self.assertEqual(check_runs.browser_identity(), expected)
+
     def test_software_is_swiftshader(self):
         browser, name = gpu.launch(self.pw, gpu=False)
         browser.close()

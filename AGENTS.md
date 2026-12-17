@@ -104,6 +104,8 @@ things are done, and why a rule exists, is in the files it points to:
   (DEVELOPING.md lists them). Multi-line scripts go into a file, not a shell heredoc.
 - **Ports:** dev server `python tools/serve.py 8742` (Claude; Codex 8743); never use or stop 8740. A tool or test
   that needs a page starts its own server on a free port.
+- **First checks:** `python -I tools/test_all.py --quick` selects from the diff and lists the required wider proof.
+- **Recovery:** repeat the same suite with `--resume` for verified passes. `--failed` is partial. A skip proves nothing.
 - **Tests:** Python CI, `python -I tools/test_all.py --smoke` for game changes, and the change's tier checks.
   Shared startup and data-format changes run the full matrix (`--browser`), as does the nightly run on pinned
   data. A changed tool runs its `tools/test_<tool>.py`; a new tool gets one; a test that drives a page has a time limit
@@ -129,8 +131,8 @@ things are done, and why a rule exists, is in the files it points to:
   or penalty run and every seedless move needs a reason tied to the change.
 - A measurement worth repeating becomes a check (`tools/bench/`, a `headless.py --checks` entry). Scratch output
   goes to `reports/` or outside the checkout.
-- **Gotchas** (each cost a session time): `test_all.py -k` takes one pattern (a second `-k` replaces the first: loop
-  over them); `test_all.py --list` says how each test runs (`-I`, `-P -E`, browser); a worktree started without
+- **Gotchas** (each cost a session time): `test_all.py -k` takes one substring per flag (repeat for a union, #1385).
+  `test_all.py --list` says how each test runs (`-I`, `-P -E`, browser); a worktree started without
   `--fetch-raw` skips the tests that read `raw/` silently, as `(skipped=N)`; `board.py` is imported by `rebuild.py`,
   whose step keys follow what it imports, so `board.py` imports any other tool inside the function that needs it;
   sftp batches take paths relative to the checkout (`snapshot.Store`), so a tool copies through a temporary folder
