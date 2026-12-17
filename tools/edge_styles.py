@@ -146,12 +146,22 @@ def as_line(city, e):
 
 def edge_sections(city, e, opens=True):
     """Edge e's style sections: [[from, to, style, source], ...] in metres from its first node, by from."""
-    data, (s0, s1), dr = as_line(city, e)
+    return path_sections(city, [e], opens)[0]
+
+
+def path_sections(city, edges, opens=True):
+    """Lay the whole directed path once. Each requested edge reads its own stretch, in its own direction."""
+    data, _, _ = as_line(city, edges[0])
     found = ()
     if opens:
         import open_track
         found = open_track.found(data)
     secs = TS.sections(data, city.truth, city.survey, found, scheme=city.scheme)
+    spans = {x: (s0, s1, d) for x, d, _, _, s0, s1 in data["route"]["path"]}
+    return [clip_sections(secs, *spans[e]) for e in edges]
+
+
+def clip_sections(secs, s0, s1, dr):
     out = []
     for x in secs:
         a, b = max(x["s0"], s0), min(x["s1"], s1)
@@ -160,6 +170,50 @@ def edge_sections(city, e, opens=True):
         lo, hi = (a - s0, b - s0) if dr > 0 else (s1 - b, s1 - a)
         out.append([round(lo, 1), round(hi, 1), x["style"], x["source"]])
     return sorted(out)
+
+
+def path_groups(tracks, todo):
+    """Edges with identical directed surroundings, longer paths first to keep the last workers busy."""
+    groups = {}
+    for e in todo:
+        groups.setdefault(tuple(tracks.chain(e)[0]), []).append(e)
+    return [groups[p] for p in sorted(groups, key=lambda p: -sum(tracks.length[e] for e, _ in p))]
+
+
+def _start_paths(factory, calculate):
+    global _city, _calculate
+    _city, _calculate = factory(), calculate
+
+
+def _path(edges):
+    return _calculate(_city, edges)
+
+
+def fill_paths(city, todo, values, calculate, jobs, start):
+    """Scatter path results back into graph order before the shared lift or junction pass."""
+    import time
+    from concurrent.futures import ProcessPoolExecutor
+    import sysinfo
+    groups = path_groups(city.T, todo)
+    if not groups:
+        return
+    n = min(len(groups), sysinfo.workers(3.5, most=jobs))
+    print(f"  {len(groups)} directed paths, {n} workers", flush=True)
+
+    def collect(results):
+        done = 0
+        for edges, rows in zip(groups, results, strict=True):
+            for e, row in zip(edges, rows, strict=True):
+                values[e] = row
+            if done // 200 < (done + len(edges)) // 200:
+                print(f"  {done + len(edges)} edges, {time.time() - start:.0f} s", flush=True)
+            done += len(edges)
+
+    if n == 1:
+        collect(calculate(city, edges) for edges in groups)
+    else:
+        with ProcessPoolExecutor(n, initializer=_start_paths, initargs=(type(city), calculate)) as pool:
+            collect(pool.map(_path, groups))
 
 
 def lifts_of(city, styles):
@@ -246,6 +300,7 @@ def check(styles, line, mine, step=1.0):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--jobs", type=int, default=os.environ.get("TRAM_CITY_JOBS", "1"), help="maximum workers for independent directed paths")
     ap.add_argument("--check", action="store_true", help="compare with each built line's styles along its route; write nothing")
     ap.add_argument("--lines", help="with --check: these lines only, and only the edges their routes run")
     ap.add_argument("--list", type=int, default=0, help="with --check: the N longest runs that differ, per line")
@@ -276,10 +331,7 @@ def main():
         if doc["graph"] != city.build:
             sys.exit(f"{os.path.relpath(OUT, ROOT)} is of graph {doc['graph']}, the graph is {city.build}: lay the styles first")
         styles, todo = doc["styles"], ()
-    for k, e in enumerate(todo):
-        styles[e] = edge_sections(city, e)
-        if (k + 1) % 200 == 0:
-            print(f"  {k + 1} edges, {time.time() - t0:.0f} s", flush=True)
+    fill_paths(city, todo, styles, path_sections, args.jobs, t0)
     lifts = lifts_of(city, styles)
     by, src = {}, {}
     for secs in styles:

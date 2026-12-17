@@ -218,6 +218,11 @@ def edge_cross_level(city, e, built=None):
     return out if any(out) else None
 
 
+def path_levels(city, edges):
+    built = {}
+    return [edge_cross_level(city, e, built) for e in edges]
+
+
 def level_at(v, t, step=CL.STEP, length=None):
     """An edge's cross level (0.01 mm, every STEP m, the last sample at its end `length`) at t metres from its first
     node, in metres."""
@@ -461,6 +466,7 @@ def runs(levels, line, key="path", length=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--jobs", type=int, default=os.environ.get("TRAM_CITY_JOBS", "1"), help="maximum workers for independent directed paths")
     ap.add_argument("--written", action="store_true", help="the values data/city.crosslevel.json has as read, not worked out again (joined again)")
     ap.add_argument("--list", type=int, default=0, help="with --check: each line's N largest differing stretches")
     ap.add_argument("--check", action="store_true", help="compare with each built line's crossLevel along its route; write nothing")
@@ -492,11 +498,7 @@ def main():
         if doc["graph"] != city.build:
             sys.exit(f"{os.path.relpath(OUT, ROOT)} is of graph {doc['graph']}, the graph is {city.build}: write it first")
         levels, todo = doc.get("asRead") or doc["crossLevel"], ()
-    built = {}
-    for k, e in enumerate(todo):
-        levels[e] = edge_cross_level(city, e, built)
-        if (k + 1) % 200 == 0:
-            print(f"  {k + 1} edges, {time.time() - t0:.0f} s", flush=True)
+    edge_styles.fill_paths(city, todo, levels, path_levels, args.jobs, t0)
     read, length = levels, city.T.length
     levels, common = surface(city, read)
     print(f"one surface where {TRACKS} and more tracks lie together: {common / 1000:.1f} km of track take its fall; {time.time() - t0:.0f} s", flush=True)

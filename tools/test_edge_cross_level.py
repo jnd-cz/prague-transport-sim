@@ -98,11 +98,14 @@ class Paths(unittest.TestCase):
             T, sample, truth = None, None, None
         try:
             built = {}
-            first, second = X.edge_cross_level(Town, 0, built), X.edge_cross_level(Town, 1, built)
+            first, second = X.path_levels(Town, [0, 1])
+            self.assertEqual(len(calls), 1)
+            X.edge_cross_level(Town, 0, built)
+            X.edge_cross_level(Town, 1, built)
             alone = X.edge_cross_level(Town, 1)
         finally:
             X.edge_styles.chain, X.as_line, X.CL.survey_tris, X.CL.build = saved
-        self.assertEqual(len(calls), 2)          # (once for the two edges, once for the call without the store)
+        self.assertEqual(len(calls), 3)
         self.assertEqual(len(built), 1)
         self.assertEqual(first[:3], [0, 100, 200])
         self.assertEqual(second[:2], [-1000, -900])   # (from its own first node, the path's end: the other sign)
