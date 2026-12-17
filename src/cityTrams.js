@@ -486,7 +486,9 @@ export class CityTrams {
       if (k < 0 || all[k].to !== i || !into[k * N + j] || into[i * N + k]) continue;
       const d = (first[i * N + k] + 1) * WAY_STEP;
       if (!d || d >= a.at - a.s || a.at - a.s - d > a.length + GAP) continue;
-      if (d < GAP + a.v + a.v * a.v / (2 * ME_BRAKE)) continue;
+      // Check room to start yielding, not to keep yielding. At Na Poříčí (city23 rain)
+      // 26/9 took its way back from 24/16 as it reached braking distance, trapping both and 8/4.
+      if ((a.me || a.n.yieldTo !== all[k].id) && d < GAP + a.v + a.v * a.v / (2 * ME_BRAKE)) continue;
       a.at = a.s + d; a.to = k;
       this._waitFor(all, H, k, i);
     }
