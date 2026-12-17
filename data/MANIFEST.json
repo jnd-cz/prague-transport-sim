@@ -1,8 +1,8 @@
 {
  "snapshot": "2026-12-14a",
- "built_at_commit": "c2a8fa40",
- "published": "2026-12-16 11:36",
- "note": "Alpha-7 pack 3 (#1188), rebuilt ground on 9, 17, 22 and 23",
+ "built_at_commit": "51989f8a",
+ "published": "2026-12-16 13:16",
+ "note": "Alpha-7 pack 4 (#1188, #1363), Vysehrad portals and ground in e-1488_n-2092, all other tiles and lines retained",
  "files": {
   "city.beds.json": {
    "size": 1900688,
@@ -358,7 +358,7 @@
   },
   "tiles.json": {
    "size": 407789,
-   "sha256": "061f3be6b5ba3d3c1fa9eb0693bd12cc11466d8a5c4005f289f83291ad69a275"
+   "sha256": "af7eca34cd2db05a4f5fa6288134086e4083262b7906bbd01c20aaa065bf76d0"
   },
   "tiles/e-1465_n-2083.ground.bin": {
    "size": 3812,
@@ -4345,12 +4345,12 @@
    "sha256": "f6b5848983bdd317df4987a603d1bad64a80009ffeec003908758bb7f22777e3"
   },
   "tiles/e-1488_n-2092.ground.bin": {
-   "size": 206892,
-   "sha256": "89811af3c83f2152a759e48428fe8d33a6fe33a39de993603030fa95ea8afa1f"
+   "size": 211214,
+   "sha256": "d4db38ed32666e7076c9413b701719f215125d6dccff204a8150620680e86b5c"
   },
   "tiles/e-1488_n-2092.objects.bin": {
-   "size": 146608,
-   "sha256": "3ab03da2f5dd1400653a40816ca797969eafeb6f3c28aceb38a3fccf7f13e8c8"
+   "size": 156960,
+   "sha256": "85e493a098cdde8ac03fb8a7c35bb1287a53f6d40f170283ddd2b8927053c9f1"
   },
   "tiles/e-1488_n-2093.ground.bin": {
    "size": 94846,
@@ -7286,7 +7286,7 @@
   },
   "tiles/far.bin": {
    "size": 2359592,
-   "sha256": "0a37d362d542bc5a18904820296b152fc43ad153c824e264f3ace6633a01f239"
+   "sha256": "c8f564d984562a0b275ca20cc31025402942f074467abef1cc78d24cfe6340cc"
   },
   "tiles/landmarks.bin": {
    "size": 2447452,
