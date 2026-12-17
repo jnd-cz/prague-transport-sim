@@ -95,7 +95,7 @@ export class Controls {
       // number keys: a drive step, with Shift a brake step, 0 both pedals released
       const digit = /^Digit[0-5]$/.test(e.code) ? +e.code.slice(5) : null;
       // (a gamepad's trigger, e.pad: the pedal on the step at once, src/gamepad.js)
-      if (digit !== null && !e.repeat) this.setStep(e.shiftKey ? -digit : digit, e.pad);
+      if (digit !== null && !e.repeat) this.setStep(e.shiftKey ? -digit : digit, e.pad || e.pedal);
       switch (act) {
         case 'exterior':
           lamps.night = !lamps.night;
@@ -133,6 +133,8 @@ export class Controls {
     // a held key whose keyup never comes (the window lost focus) lets the view go back, and the lever
     window.addEventListener('blur', () => { view.zoomTarget = 1; if (P.game && P.tram.eq.held) P.tram.eq.press(0); });
     window.addEventListener('keyup', (e) => {
+      // The finger can lift while paused, or after the game has returned to its menu.
+      if (e.pedal && P.game && !P.pilot && this.command() !== -6) this.setStep(0, true);
       if (e.key === 'Shift') this.shiftHeld = false;
       const au = actionOf(e.key);
       if (au === 'mainStart') P.tram?.eq.releaseMain();
@@ -142,7 +144,7 @@ export class Controls {
       if (au === 'lookLeft' || au === 'lookRight') view.lookTarget = 0;
       if (au === 'zoom') view.zoomTarget = 1;
       if (au === 'lights') lamps.held = false;
-      // (the emergency stop let go: brake step 5; in Simple controls 0 as after N, or brake step 5 while S / ▼ is held)
+      // (the emergency stop let go: brake step 5; in Simple controls 0 as after N, or brake step 5 while S is held)
       if (au === 'emergency' && this.command() === -6) { if (this.arcade()) P.tram.eq.emergency(false); else this.setStep(-5); }
       const dir = { drive: 1, brake: -1 }[au];
       if (dir && P.game && this.arcade() && P.tram.eq.held === dir) P.tram.eq.press(0); // (let go: back to 0, #837)
@@ -152,7 +154,7 @@ export class Controls {
       P.tram?.eq.releaseMain();
       if (P.game && !P.game.finished && !P.pilot) { P.game.paused = true; audio.setActive(false); }
     }); // keep riding on autopilot
-    orbitDrag(canvas, view.orbit, () => view.chase && P.game && !P.inspect.active && !window.freeCam);
+    cameraDrag(canvas, view, camera, () => P.game && !P.inspect.active && !window.freeCam);
   }
 
   arcade() { return this.page.tram.eq.mode === 'arcade'; }
@@ -205,32 +207,57 @@ export class Controls {
   }
 }
 
-// The outside view's orbit turned on the canvas while on(): a drag turns and tilts it, two fingers or the wheel zoom, a
-// double click brings it back behind the tram (src/cameras.js)
-function orbitDrag(canvas, orbit, on) {
-  const ptr = new Map();
-  let pinch = null;
-  canvas.addEventListener('pointerdown', (e) => { if (!on()) return; ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); pinch = null; });
+// Only fingers starting on the glass count. A thumb holding a pedal never starts a pinch.
+// The cab springs back when the last finger lifts. Outside, keep the orbit until a double tap.
+function cameraDrag(canvas, view, camera, active) {
+  const ptr = new Map(), orbit = view.orbit;
+  const on = () => active() && (view.chase || document.body.classList.contains('touch'));
+  let pinch = null, outside;
+  const reset = () => {
+    if (ptr.size && !outside) { view.lookTarget = view.tiltTarget = 0; view.zoomTarget = 1; }
+    ptr.clear();
+    pinch = null;
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!on() || ptr.size >= 2) return;
+    outside = view.chase;
+    ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    canvas.setPointerCapture(e.pointerId);
+    if (ptr.size === 2) {
+      const [a, b] = ptr.values();
+      pinch = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
   canvas.addEventListener('pointermove', (e) => {
     const p = ptr.get(e.pointerId);
-    if (!p || !on()) return;
-    if (ptr.size >= 2) {
-      const [a, b] = [...ptr.values()], d0 = Math.hypot(b.x - a.x, b.y - a.y);
-      p.x = e.clientX; p.y = e.clientY;
-      const d1 = Math.hypot(b.x - a.x, b.y - a.y);
-      if (pinch !== null && d1 > 0) orbit.k = Math.max(0.3, Math.min(4, orbit.k * (d0 / d1)));
-      pinch = d1;
+    if (!p) return;
+    if (!on() || outside !== view.chase) { reset(); return; }
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (ptr.size === 2) {
+      const [a, b] = ptr.values(), d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d && pinch) {
+        if (outside) orbit.k = Math.max(.3, Math.min(4, orbit.k * pinch / d));
+        else view.zoomTarget = Math.min(ZOOM, Math.max(1, view.zoomTarget * d / pinch));
+      }
+      pinch = d;
+    } else if (outside) {
+      orbit.yaw -= dx * .006;
+      orbit.pitch = Math.max(.03 - ORBIT_EL, Math.min(1.45 - ORBIT_EL, orbit.pitch + dy * .004));
     } else {
-      orbit.yaw -= (e.clientX - p.x) * 0.006;
-      orbit.pitch = Math.max(0.03 - ORBIT_EL, Math.min(1.45 - ORBIT_EL, orbit.pitch + (e.clientY - p.y) * 0.004));
-      p.x = e.clientX; p.y = e.clientY;
+      const m = lookMax(camera);
+      view.lookTarget = Math.min(m.left, Math.max(-m.right, view.lookTarget + dx / (innerWidth * .28 * view.zoom)));
+      view.tiltTarget = Math.max(-.55, Math.min(.55, view.tiltTarget + dy / (innerHeight * .55 * view.zoom)));
     }
-    orbit.drag = 0.3;
+    if (outside) orbit.drag = .3;
   });
-  const up = (e) => { ptr.delete(e.pointerId); pinch = null; };
-  canvas.addEventListener('pointerup', up);
-  canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('wheel', (e) => { if (!on()) return; e.preventDefault(); orbit.k = Math.max(0.3, Math.min(4, orbit.k * Math.exp(e.deltaY * 0.001))); orbit.drag = 0.3; }, { passive: false });
-  canvas.addEventListener('dblclick', () => { if (on()) Object.assign(orbit, { yaw: 0, pitch: 0, k: 1 }); });
-  canvas.addEventListener('contextmenu', (e) => { if (on()) e.preventDefault(); });
+  const up = (e) => {
+    if (!ptr.has(e.pointerId)) return;
+    if (ptr.size === 1) reset(); else ptr.delete(e.pointerId);
+  };
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, up);
+  for (const event of ['blur', 'resize', 'pagehide']) window.addEventListener(event, reset);
+  canvas.addEventListener('wheel', (e) => { if (!active() || !view.chase) return; e.preventDefault(); orbit.k = Math.max(0.3, Math.min(4, orbit.k * Math.exp(e.deltaY * 0.001))); orbit.drag = 0.3; }, { passive: false });
+  canvas.addEventListener('dblclick', () => { if (active() && view.chase) Object.assign(orbit, { yaw: 0, pitch: 0, k: 1 }); });
+  canvas.addEventListener('contextmenu', (e) => { if (active() && view.chase) e.preventDefault(); });
 }

@@ -141,7 +141,7 @@ Bdělostní pedál, je-li v menu zapnutý, je držený `Shift`.
   dá stupeň jen na chvilku; 1–5 a Shift+1–5 nastaví stupeň, který zůstane; *Pokročilé* ovládá přímo šlapky (ťuknutí o stupeň, držením dál rychlostí
   20°/s; držené klávesy se zastaví na brzdném stupni 5) a R zabrzdí a odbrzdí zajišťovací brzdu; po
   zabrzdění se čelisti plně uvolní až jízdní šlapkou. Mezerník je v obou nouzová brzda; v jednoduchém je
-  puštěný páka na nule, a kdo chce brzdit dál, drží při puštění S (▼): pak je na brzdném stupni 5.
+  puštěný páka na nule, a kdo chce brzdit dál, drží při puštění S nebo brzdový pedál: pak je na brzdném stupni 5.
 - Prázdný vůz zrychluje podle stupně 0,6–1,8 m/s², plný pomaleji; gravitace na sklonech (Chotkova ~7 %),
   odpor v obloucích, couvání po uvolnění brzdy v kopci, boční pohodlí v obloucích.
 - Za deště a sněhu klesá adheze kola a kolejnice. Zvlášť kluzká jsou místa s rozježděným listím na podzim
@@ -208,7 +208,8 @@ tmavé sklo je hra.
 
 - **Přístroje:** rychloměr 0–80 km/h s počítadlem, ampérmetr 0–600 A (jízda i brzda), voltmetr baterie 0–40 V
   a doutnavka NAPĚTÍ V TROLEJI (T3 nemá voltmetr trakčního napětí). S asistencí ukazuje červená značka na
-  rychloměru nejvyšší dovolenou rychlost.
+  rychloměru nejvyšší dovolenou rychlost. Žlutá značka upozorňuje na nižší limit před vozem.
+  Od 150 m postupně zesiluje a od 60 m svítí naplno. Žlutý oblouk k ručičce ukazuje, o kolik ještě zpomalit.
 - **Kontrolky** jako na voze: směrovky (zelené), V (VÝSTUP, zelená: cestující zmáčkl znamení řidiči, aby
   vystoupil v příští zastávce na znamení; svítí do otevření dveří), DVEŘE (zelená, když jsou **všechny zavřené**),
   BRZDY I, BRZDY II a VLAK (červené při zabrzděných čelisťových brzdách, VLAK u druhého vozu), ZRYCHLOVAČ
@@ -354,25 +355,24 @@ Podrobně:
 
 ### Na telefonu nebo tabletu
 
-Tlačítka na obrazovce, na dotykové obrazovce zobrazená automaticky, přepínaná 🎮 v menu (pamatuje si je
-zařízení; vypnutá je 🎮 vrátí i za jízdy). Posílají klávesy klávesnice:
+Dotykové ovládání se zapne samo. Tlačítko 🎮 v menu volbu uloží pro toto zařízení a při vypnutém
+ovládání ho najdete i za jízdy.
 
-- řada nad panelem řidiče (na šířku sloupec vpravo): ▼ brzda, 0 neutrál, ▲ jízda (držet, jako `S` / `W`), STOP (nouzová brzda, držet) a tlačítko
-  bdělosti, je-li ta volba zapnutá;
-- levý sloupec: dveře, zvonec, písek (držet), pohled vlevo / vpravo (držet), 🔍 přiblížení (držet), pohled, zrcátko, pauza;
-- Pult (kde bývalo ⋯) otevře pult v záložkách bočnice, pult, spínače, křídlo a hra. Ovladače jsou tam, kde jsou na
-  voze: směrovky, výstražná světla, světlomety a světelná houkačka, výhybka, topení a jeho odpojení, písek. V záložce
-  Hra je zajišťovací brzda (pokročilé ovládání), stavěcí klíč, klapka, zrcátko, autopilot, zvuk a ✉ zpětná vazba.
-  Otevře ho i klepnutí na panel řidiče.
+- Vlevo je brzda B1–B5, vpravo jízda J1–J5. Přiložte prst rovnou na stupeň nebo po pedálu posouvejte
+  prst. Dole je první stupeň. Zvednutím prstu pedál pustíte. Brzda zruší jízdu, pro další rozjezd se
+  znovu dotkněte pravého pedálu. Pro nouzové brzdění držte STOP. V pokročilém řízení nejdřív odjistěte brzdu.
+- Na pultu jsou dveře, zvonec, směrovky (levá a pravá polovina přepínače) a písek (držet).
+  Klepnutím na údaj o stupni vrátíte řízení na nulu. U kontaktu se objeví tlačítko Výhybka,
+  při odběru topení i jeho odpojení. Obojí se drží. Ve volné jízdě volíte směr tlačítkem Směr.
+- Tažením po čelním skle se rozhlédnete i nahoru a dolů, roztažením dvou prstů přiblížíte pohled.
+  Po puštění se výhled vrátí dopředu. Klepnutím na zrcátko ho zvětšíte nebo zmenšíte.
+- **Pult → Hra** nabízí pohled zvenku, mapu, zrcátko, autopilota, zvuk, zpětnou vazbu a volbu
+  rozložení pultu. Střed skutečného pultu se zobrazí, kde se vejde. Nízký pult nechá víc místa
+  pro výhled. Další záložky zpřístupní ostatní ovladače v kabině.
 
-Na malé obrazovce je panel řidiče úzký pruh (rychloměr, ampérmetr, kontrolky, pomůcky a šlapky), horní lišta je menší a mapka je skrytá. Telefon na šířku má ovládač jako
-sloupec u pravého palce (▲ nahoře, STOP dole), ostatní tlačítka ve dvou sloupcích vlevo a panel řidiče mezi nimi.
-
-**Celá obrazovka:** telefon se jednou zeptá v menu; s „Celá obrazovka“ se každá směna spustí na celé obrazovce,
-otočená na šířku, kde to prohlížeč dovolí (Chrome na Androidu), jinde hra ukáže, ať telefon otočíte. ⛶ v menu
-a ve směně na panelu pauzy (II) ji kdykoli zapne nebo vypne; gesto zpět ji opustí do příštího startu nebo ⛶. Safari na
-iPhonu celou obrazovku stránce nedovolí: hra jednou poradí Sdílet ⬆ → Přidat na plochu a spuštěná z ikony na ploše běží
-na celé obrazovce.
+**Celá obrazovka** funguje na výšku i na šířku. Hra se zeptá v menu při prvním spuštění.
+Tlačítko ⛶ najdete v menu i v pauze (dvě svislé čárky vlevo nahoře). Na iPhonu v Safari použijte
+Sdílet → Přidat na plochu a hru spouštějte z této ikony.
 
 ### S herním ovladačem
 

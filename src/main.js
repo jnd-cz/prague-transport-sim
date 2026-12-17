@@ -428,7 +428,8 @@ initHelp();
 initPackages({ onChange: () => vehicleMenu.refresh() });
 onLangChange(() => { legacyLines.label = t('menu.legacyLines'); menuTexts(); vehicleMenu.refresh(); const v = selTrip.value; fillTrips(); selTrip.value = v; touch.labels(); });
 // on-screen controls on a phone or tablet (src/touch.js): buttons that send the keys
-const touch = new TouchControls({ deadman: () => game?.opts.deadman, sheet: () => hud.panel.toggleSheet() });
+const touch = new TouchControls({ deadman: () => game?.opts.deadman });
+hud.touch = touch;
 // a gamepad (src/gamepad.js): its buttons and triggers send the keys too
 const pad = new Gamepad({
   onConnect: (id) => game?.msg(t('msg.pad', { name: id.replace(/\s*\(.*$/, '') }), 'info', 4),
