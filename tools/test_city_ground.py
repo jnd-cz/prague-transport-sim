@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -215,6 +216,45 @@ class TheSummary(unittest.TestCase):
             self.assertEqual(c[(2, 1)][0], cg.BLOCK_S[0] + 4 * cg.BLOCK_S[1])
             self.assertEqual(cg.block_costs(todo, 3, d, gb=6.0)[(2, 1)][1], 6.0)
 
+    def test_full_block_estimates_survive_a_partial_build_in_another_checkout(self):
+        import tempfile
+        todo = [((1, 1), [(3, 5), (4, 5)])]
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, TRAMDATA_CACHE=d):
+            report = {"block": [1, 1], "run": [3], "asked": [geo.tile_name(*t) for t in todo[0][1]], "seconds": 88, "peak GB": 4}
+            cg.remember_costs([report], 3)
+            cg.remember_costs([{**report, "asked": report["asked"][:1], "seconds": 9}], 3)
+            self.assertEqual(cg.block_costs(todo, 3, d)[(1, 1)], (88, 4 * 1.15 + 0.3))
+            self.assertNotEqual(cg.block_costs([((1, 1), [(5, 5)])], 3, d)[(1, 1)][0], 88)
+            with open(cg.cost_file(3), "w") as f:
+                f.write("truncated")
+            self.assertNotEqual(cg.block_costs(todo, 3, d)[(1, 1)][0], 88)
+
+    def test_unchanged_spatial_digests_and_changes_to_sources_grid_or_cache(self):
+        import tempfile
+        import tile_keys
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(cg, "ROOT", d):
+            osm = Path(d, "osm")
+            osm.write_bytes(b"extract")
+            a, b = geo.tile_name(3, 5), geo.tile_name(4, 5)
+            with mock.patch.object(city_tile, "osm_cache", return_value=str(osm)), \
+                    mock.patch.object(tile_keys, "places", side_effect=lambda cells, **kw: {geo.tile_name(*t): {} for t in cells}) as make:
+                cg.cached_places([a], d, d)
+                self.assertEqual(cg.cached_places([a], d, d), {a: {}})
+                self.assertEqual(make.call_count, 1)
+                for source in [osm, Path(d, "mesh.npz"), Path(d, "data", "city.streets.bin"), Path(d, "tools", "boxed.py")]:
+                    source.parent.mkdir(exist_ok=True)
+                    source.write_bytes(b"new")
+                    cg.cached_places([a], d, d)
+                self.assertEqual(make.call_count, 5)
+                self.assertEqual(cg.cached_places([b], d, d), {b: {}})
+                path = Path(d, "places.json")
+                saved = json.loads(path.read_text())
+                saved["places"][b]["areas"] = "broken"
+                path.write_text(json.dumps(saved))
+                self.assertEqual(cg.cached_places([b], d, d), {b: {}})
+                self.assertEqual(make.call_count, 7)
+
     def test_a_meshs_digest_does_not_go_by_the_order_of_its_triangles_or_vertices(self):
         V = np.array([[0, 0, 5], [1000, 0, 5], [0, 1000, 7], [1000, 1000, 9]], np.int64)
         F = np.array([[0, 1, 2], [1, 3, 2]])
@@ -315,6 +355,32 @@ class TheSummary(unittest.TestCase):
                 V, by = gm.decode(payload, lay)
                 self.assertEqual((len(V), sum(len(f) for f in by.values())), (3, 1))
             self.assertEqual(total, size)
+
+    def test_repeat_publication_checks_files_and_reuses_far_ground(self):
+        import tempfile
+        from pathlib import Path
+        import tile_file
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(cg, "far_file", wraps=cg.far_file) as build:
+            out, root = self.built(d)
+            names = [geo.tile_name(3, 5), geo.tile_name(4, 5)]
+            cg.publish(names, out, root)
+            a, b = [Path(tile_file.path(t, "ground", root)) for t in names]
+            far, index = Path(root, "data/tiles/far.bin"), Path(root, "data/tiles.json")
+            expected = {p: p.read_bytes() for p in (a, b, far, index)}
+            for p in expected:
+                os.utime(p, (100, 100))
+            cg.publish(names, out, root)
+            self.assertEqual(build.call_count, 1)
+            self.assertTrue(all(p.stat().st_mtime == 100 for p in expected))
+            a.unlink()
+            b.write_bytes(b"bad")
+            far.write_bytes(b"bad")
+            index.write_bytes(b"bad")
+            cg.publish(names, out, root)
+            self.assertEqual(build.call_count, 2)
+            self.assertEqual({p: p.read_bytes() for p in expected}, expected)
+            cg.publish(names[:1], out, root)
+            self.assertEqual(build.call_count, 3)
 
     def test_the_far_grid_takes_the_highest_flat_triangle_at_each_point(self):
         # (src/groundWorker.js coarse: walls and upright triangles left out, a point on an edge in, NaN off the ground)
