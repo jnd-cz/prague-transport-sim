@@ -72,6 +72,21 @@ class Route:
         """(s, d): the nearest 4 m sample refined onto the chords to its neighbours (src/route.js nearest); (None, inf)
         beyond the game's reach (its 40 m grid, neighbouring cells)."""
         i = int(self.tree.query_nearest(Point(x, y), all_matches=False)[0])
+        return self._refine(x, y, i)
+
+    def nearest_many(self, points, reach):
+        """As nearest in input order for points within reach. More distant points may return (None, inf).
+        A refinement moves at most one 4 m sample interval, even at a bend or a route end."""
+        if not len(points):
+            return []
+        result = [(None, math.inf)] * len(points)
+        pairs = self.tree.query_nearest(shapely.points(points), all_matches=False, max_distance=reach + 4.0)
+        for j, i in zip(*pairs):
+            x, y = points[j]
+            result[j] = self._refine(x, y, int(i))
+        return result
+
+    def _refine(self, x, y, i):
         q = self.samples[i]
         d = math.hypot(q[0] - x, q[1] - y)
         if abs(math.floor(q[0] / 40) - math.floor(x / 40)) > 1 or abs(math.floor(q[1] / 40) - math.floor(y / 40)) > 1:
@@ -178,11 +193,7 @@ def point_conflicts(R, crossings, osm_tram, stops):
     """The conflicts of the crossings (s along the route) and of OSM's tram signals ([(x, y)] or None), the tail of
     `route_conflicts` (tools/city_placement.py takes the streets' part from the edges, the rest from here): a
     crossing along a platform is the platform's own walkway where OSM has signals there and no tram signal near it."""
-    tram = []
-    for x, y in osm_tram or ():
-        s, d = R.nearest(x, y)
-        if d < 4:
-            tram.append(s)
+    tram = [s for s, d in R.nearest_many(osm_tram or (), 4) if d < 4]
 
     def in_platform(s):
         return osm_tram is not None and any(st.get('p0') is not None and st['p0'] + 2 < s < st['p1'] - 0.5 for st in stops) \

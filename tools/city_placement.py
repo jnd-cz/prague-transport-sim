@@ -642,9 +642,9 @@ def walk_points(w, points, tree, aside=None, lenient=None):
     near = sorted(set(int(i) for i in tree.query(shapely.points(w.R.samples), predicate="dwithin",
                                                    distance=pl.SIGNAL_REACH)[1])) if len(points) else []
     sig, cross, keep = [], [], set()
-    for i in near:
+    positions = w.R.nearest_many([(points[i]["x"], points[i]["y"]) for i in near], pl.SIGNAL_REACH)
+    for i, (s, d) in zip(near, positions):
         p = points[i]
-        s, d = w.R.nearest(p["x"], p["y"])
         if s is None or d >= p["reach"]:
             continue
         if p["kind"] == "signal":
