@@ -1768,6 +1768,21 @@ go into a "Findings" section of the PR.
   `python -I tools/tiers.py` for the checks selected by the diff. Game changes also run
   `python -I tools/test_all.py --smoke` after `snapshot.py data-fetch`. It drives the line game on line 37 and
   the city game. Run the full matrix for changes to shared startup, loaders or data formats.
+- For the first checks (#1385), `python -I tools/test_all.py --quick --list` explains the diff against
+  `origin/main` (or `--base BRANCH`), focused files, missing inputs and wider checks. Omit `--list` to run the
+  selection. It includes the smoke drives for game changes. The quick people check uses the synthetic scene.
+  Run its full ride for integration. Unknown changes require the full matrix. Retain the five-seed comparisons
+  for simulation changes. For a release, verify one unchanged candidate on pinned inputs, then rehearse the
+  deploy, restore and live checks. A partial selection cannot sign off a release.
+- `python -I tools/test_all.py --pages` takes just the functional page tests. Repeated filters take a union,
+  e.g. `--browser -k test_people.py -k test_consist.py`. A test without a browser runs in the default Python
+  suite and again in a fresh `--functional` or `--browser`. Use `--pages` after Python when the timings are separate.
+- Run reports in `reports/check-runs/` record the selection, flags, input identity, queue wait, duration, skips and
+  failed output per file. `--slowest 20` lists recent costs. Repeat the same mode and filters with `--failed`
+  for a partial diagnostic or `--resume` to complete the selection. Only exact, verified passes qualify. A changed
+  checkout, data or raw files, arguments or runtime invalidate reuse. Timings and files with skipped cases rerun.
+  `--fresh` is the default. Review infrastructure failures and repeat after fixing the cause. The last report
+  retains the failure and child command. For any new test, add its focused selection and keep its full coverage.
 - For the nightly matrix, fetch the built data and raw inputs pinned by the checkout and run
   `python -I tools/test_all.py --browser`. It runs the functional group and the real-time performance and idle
   checks each in an exclusive turn (the functional group in a shared one until #1336: its page tests failed beside

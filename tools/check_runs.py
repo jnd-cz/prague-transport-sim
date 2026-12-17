@@ -1,0 +1,179 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Local test_all.py results and exact-input recovery (#1385). One atomic journal per invocation."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import time
+
+from atomic import replacing
+
+SCHEMA = 1
+ROOT = Path(__file__).resolve().parents[1]
+FOLDER = ROOT / "reports" / "check-runs"
+
+
+def browser_identity():
+    """Ask the same Playwright installation as the page tests, inside their exclusive turn."""
+    try:
+        cmd = [sys.executable, "-P", "-E", "-X", "utf8", "tools/gpu.py", "--identity"]
+        out = subprocess.check_output(cmd, cwd=ROOT, text=True, timeout=30)
+        return json.loads(out.strip().splitlines()[-1])
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError) as exc:
+        print(f"Browser reuse disabled: {exc}", flush=True)
+        return None
+
+
+def inventory(root):
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=root, stderr=subprocess.PIPE)
+
+    names = {os.fsdecode(p) for p in git("ls-files", "-co", "--exclude-standard", "-z").split(b"\0") if p}
+    for folder in ("data", "raw"):
+        names.update(p.relative_to(root).as_posix() for p in (root / folder).rglob("*") if p.is_file())
+    names = sorted(names)
+    stamp = hashlib.sha256(git("rev-parse", "HEAD"))
+    for name in names:
+        stamp.update(os.fsencode(name) + b"\0")
+        try:
+            st = (root / name).stat()
+            stamp.update(str((st.st_size, st.st_mtime_ns, st.st_ino)).encode())
+        except FileNotFoundError:
+            stamp.update(b"missing")
+    return names, stamp.hexdigest()
+
+
+def inputs(root=ROOT, timeout=900):
+    """Fingerprint actual source and data bytes, including dirty and untracked files. Fail closed outside Git."""
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=root, stderr=subprocess.PIPE)
+
+    info = {"timeout": timeout, "platform": platform.platform(), "python": sys.version, "executable": sys.executable,
+            "php": shutil.which("php"), "git": shutil.which("git"), "path": os.environ.get("PATH", "")}
+    try:
+        for exe in ("php", "git"):
+            if info[exe]:
+                info[exe + "_mtime"] = Path(info[exe]).stat().st_mtime_ns
+        info["commit"] = git("rev-parse", "HEAD").decode().strip()
+        names, info["stamp"] = inventory(root)
+        info["packages"] = subprocess.check_output(
+            [sys.executable, "-P", "-E", "-c",
+             "import importlib.metadata as m; print(sorted((str(d.name),d.version) for d in m.distributions()))"],
+            text=True, timeout=30).strip()
+        h = hashlib.sha256()
+        for name in names:
+            path = root / name
+            h.update(os.fsencode(name) + b"\0")
+            if not path.exists():
+                h.update(b"missing")
+                continue
+            with path.open("rb") as f:
+                h.update(hashlib.file_digest(f, "sha256").digest())
+        info["tree"] = h.hexdigest()
+        # A local digest instead of putting environment values or user paths in reports.
+        info["environment"] = hashlib.sha256(json.dumps(sorted(
+            (k, v) for k, v in os.environ.items() if k.startswith(("TRAM_", "PLAYWRIGHT_", "GIT_CONFIG_"))
+            and not k.startswith("TRAM_HEAVY_"))).encode()).hexdigest()
+        key = hashlib.sha256(json.dumps(info, sort_keys=True).encode()).hexdigest()
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"Result reuse disabled: cannot verify inputs ({exc})", flush=True)
+        key = None
+    info.pop("path")
+    return key, info
+
+
+def history(folder=FOLDER):
+    for path in sorted(folder.glob("*.json"), reverse=True):
+        try:
+            item = json.loads(path.read_bytes())
+            if (isinstance(item, dict) and item.get("schema") == SCHEMA and item.get("id") == path.stem
+                    and isinstance(item.get("tests"), dict)
+                    and all(isinstance(t, dict) and isinstance(t.get("args"), list)
+                            and all(isinstance(arg, str) for arg in t["args"]) for t in item["tests"].values())):
+                yield item
+            else:
+                yield {}  # never fall through an invalid newer record to an old success
+        except (ValueError, OSError):
+            yield {}
+
+
+def durations(folder=FOLDER):
+    latest = {}
+    for run in history(folder):
+        for name, result in run.get("tests", {}).items():
+            if result.get("status") in ("passed", "failed", "timeout") and isinstance(result.get("seconds"), (int, float)):
+                latest.setdefault((name, tuple(result.get("args", []))), result["seconds"])
+    return latest
+
+
+def failures(scope, folder=FOLDER):
+    for run in history(folder):
+        if not run:
+            break
+        if run.get("scope") == scope and not run.get("partial"):
+            return {name for name, t in run["tests"].items() if t.get("status") in
+                    ("failed", "timeout", "running", "interrupted", "infrastructure")}
+    raise ValueError("no prior run for this selection. Repeat the original mode and filters with --failed")
+
+
+def reusable(key, cases, folder=FOLDER, *, ignore=None, pages=(), browser=None):
+    """Only the newest observation per exact invocation counts, even when it failed."""
+    if not key:
+        return {}
+    left = set(cases)
+    keep = {}
+    for run in history(folder):
+        if not run or not left:
+            break
+        if run.get("key") != key or run.get("id") == ignore:
+            continue
+        for name in left.intersection(run["tests"]):
+            t = run["tests"][name]
+            if t.get("args") != cases[name] or t.get("status") == "omitted":
+                continue
+            left.remove(name)
+            if name in pages and (not browser or browser != t.get("browser")):
+                continue
+            if t.get("status") == "passed" and t.get("exit") == 0 and not t.get("skips", True):
+                keep[name] = run["id"]
+    return keep
+
+
+class Journal:
+    def __init__(self, scope, cases, key, info, partial=False, folder=FOLDER):
+        folder.mkdir(parents=True, exist_ok=True)
+        uid = f"{time.time_ns()}-{os.getpid()}"
+        self.path = folder / (uid + ".json")
+        self.data = dict(schema=SCHEMA, id=uid, scope=scope, key=key, inputs=info, partial=partial,
+                         complete=False, queue={}, tests={name: dict(status="pending", args=args)
+                                                          for name, args in cases.items()})
+        self.save()
+
+    def save(self):
+        with replacing(self.path, "w", encoding="utf-8") as f:
+            json.dump(self.data, f, ensure_ascii=False)
+
+    def update(self, name, status, **fields):
+        self.data["tests"][name].update(status=status, **fields)
+        self.save()
+
+    def check_checkout(self):
+        if not self.data["key"]:
+            return
+        try:
+            if inventory(ROOT)[1] == self.data["inputs"]["stamp"]:
+                return
+        except (OSError, subprocess.SubprocessError):
+            pass
+        self.data["key"] = None
+        self.save()
+        raise SystemExit("INCOMPLETE: inputs changed during this run. Recheck the diff and run again.")
+
+    def finish(self):
+        self.data["complete"] = all(r["status"] not in ("pending", "running", "interrupted")
+                                    for r in self.data["tests"].values())
+        self.save()
