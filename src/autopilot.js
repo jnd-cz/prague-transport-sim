@@ -244,8 +244,10 @@ export class Autopilot {
     // stop before the junction was hit as we pulled away, line 17 s 16851)
     for (const c of g.carsCrossing || []) {
       if (c.s <= tr.s) continue;
-      consider(c.s - 6, false, 'car');
-      if (c.s - tr.s < 60 && tr.v > 1) hazard = true;
+      // A crossing car coming towards us still has the rest of its crossing to cover.
+      const s = c.near > tr.s ? Math.min(c.near, c.s) : c.s;
+      consider(s - 6, false, 'car');
+      if (s - tr.s < 60 && tr.v > 1) hazard = true;
     }
     // Towards a stop or a signal the plan is one curve to the point, without a crawl at its end: the pedal changes then
     // come only from the deceleration still needed (aNeed), and once braking for it the drive pedal stays off (#351:

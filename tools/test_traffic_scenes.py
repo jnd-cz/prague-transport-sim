@@ -299,6 +299,25 @@ class TrafficScenes(unittest.TestCase):
         self.assertLess(r['stood']['clock'], 25)  # (before the queue ahead moves)
         self.assertIsNotNone(r['past'])
 
+    def test_only_a_long_crossing_towards_us_reports_a_nearer_end_for_braking(self):
+        r = self.page.evaluate('''() => {
+          const { build, addCar, STEP } = window.S;
+          return [50, -50, 0].map((dx) => {
+            const p = [[100 + dx, 20], [100 - dx, -20]];
+            const T = build({ roads: [{ p, o: 1 }], track: [[0, 0], [200, 0]], tram: { s: 70, v: 0 }, format: 'city' });
+            addCar(T, { road: 0, s: Math.hypot(dx, 20) - 10, vNow: 9, id: 1 });
+            T.update(STEP, [0, 0]);
+            const { s, near } = T.game.carsCrossing[0];
+            return { s, near };
+          });
+        }''')
+        # The two ends must straddle the centre, with the car itself still at the far end.
+        self.assertGreater(r[0]["s"], 100)
+        self.assertLess(r[0]["near"], 100)
+        self.assertGreater(r[0]["s"] - r[0]["near"], 5.2)
+        self.assertIsNone(r[1]["near"])
+        self.assertIsNone(r[2]["near"])
+
     def test_a_car_turning_across_the_track_waits_for_the_tram(self):
         r = self.play('turnAcrossTrack')
         self.clean(r)

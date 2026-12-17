@@ -289,6 +289,9 @@ function turnOf(conn) {
 // middle; 2.2 m for every car before #250); TRACK_ZONE = how far into the crossing a car is on the tram's way (the 2.6 m
 // band each side of the track centre, ~5.2 m across); a car's front stops YIELD_GAP m before it
 const TRACK_ZONE = 5.2, YIELD_GAP = 1.5;
+// A car crossing obliquely towards us can enter at the far end of a long stretch of track (16 m at
+// Pohořelec, line 22). Plan for the near end of this pass, keeping s where the car is for the hit test.
+const crossingNear = (x, part) => x.kind === 'cross' && part?.against && part.hi - part.lo > TRACK_ZONE ? part.lo : null;
 // a car on the track holds up the tram when its heading is within 72° of the track's (cos 0.3): one
 // still turning onto it counts (#100; at 60°, cos 0.5, it did not until it had straightened out)
 const CAR_ALIGN = 0.3;
@@ -1579,15 +1582,15 @@ export class Traffic {
               const sp = n && x.spans.find((o) => n.s >= o.slo - S_JUMP && n.s <= o.shi + S_JUMP);
               if (n && n.d < BAND + c.half && sp) { s = Math.max(sp.slo, Math.min(sp.shi, n.s)); at = sp; }
             }
-            crossing.push({ s, onTrack: front <= 0, car: c });
             at ||= x.spans.find((o) => sx >= o.slo - S_JUMP && sx <= o.shi + S_JUMP);
+            crossing.push({ s, near: crossingNear(x, at), onTrack: front <= 0, car: c });
             for (const o of x.spans) {
               if (o === at) continue;
               const f = o.wa - c.half; // (its front to that part; its rear past it once o.wb + c.half < 0)
               if (!((f <= 0 && o.wb + c.half >= 0) || (f > 0 && f < 8 && v > 1))) continue;
               // (the part's s where the car's middle is along it: where it comes on before it, where it leaves past it)
               const k = o.wb > o.wa ? Math.max(0, Math.min(1, -o.wa / (o.wb - o.wa))) : 0;
-              crossing.push({ s: o.sIn + (o.sOut - o.sIn) * k, onTrack: f <= 0, car: c });
+              crossing.push({ s: o.sIn + (o.sOut - o.sIn) * k, near: crossingNear(x, o), onTrack: f <= 0, car: c });
             }
           }
         }
