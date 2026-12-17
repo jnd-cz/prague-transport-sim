@@ -343,7 +343,7 @@ def password(cfg):
 
 
 INDEX = "reports/review/index.json"
-# a branch's worktree has no deploy.local.json: --review-set reads the deploy checkout's (tools/autodeploy.py's)
+# A worktree without deploy.local.json can use the deploy checkout for --review-set and --tag.
 DEPLOY_CHECKOUT_CONFIG = os.path.join(os.path.dirname(ROOT), "tg-deploy", "deploy.local.json")
 
 
@@ -766,7 +766,9 @@ def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
     args = ap.parse_args(argv)
     if (args.yes or args.no_data) and not args.tag:
         raise SystemExit("--yes and --no-data go with --tag")
-    config = CONFIG if os.path.exists(CONFIG) or args.review_set is None else DEPLOY_CHECKOUT_CONFIG
+    config = CONFIG
+    if not os.path.exists(config) and (args.review_set is not None or (args.tag and not args.pull)):
+        config = DEPLOY_CHECKOUT_CONFIG
     if not os.path.exists(config):
         raise SystemExit(f"no {os.path.basename(CONFIG)}: see the usage at the top of tools/deploy.py")
     with open(config, encoding="utf-8") as fh:

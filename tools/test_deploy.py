@@ -746,6 +746,18 @@ class TagRelease(unittest.TestCase):
                          "deploy" if "deploy.py" in s else s)
         return names
 
+    def test_tag_reads_the_deploy_checkouts_config(self):
+        # A release checkout beside tg-deploy has no config of its own.
+        with mock.patch.object(deploy, "DEPLOY_CHECKOUT_CONFIG", deploy.CONFIG), \
+                mock.patch.object(deploy, "CONFIG", os.path.join(self.tmp, "runner", "deploy.local.json")), \
+                mock.patch.object(deploy, "release") as release:
+            deploy.main(["--target", "alpha", "--tag", self.T])
+            args, conf = release.call_args.args
+            self.assertEqual(args.tag, self.T)
+            self.assertEqual(deploy.target(conf, args.target)["url"], "https://sim.example/")
+            with self.assertRaisesRegex(SystemExit, "no deploy.local.json"):
+                deploy.main(["--target", "alpha", "--dry-run"])
+
     def test_a_release_in_one_command(self):
         self.release()
         self.assertEqual(self.steps(), ["worktree add", "data-fetch", "release build", "dry run", "deploy", "release upload",

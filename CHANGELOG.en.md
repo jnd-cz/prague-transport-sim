@@ -5,7 +5,7 @@ the version you play under its buttons (Version alpha-N …), and the game shows
 in brackets are the [repository's issues](https://github.com/jnd-cz/prague-transport-sim/issues). Česky: CHANGELOG.md.
 
 <!-- help -->
-## alpha-7 (draft)
+## alpha-7 (2026-12-17)
 
 - **Free ride across Prague.** Choose any stop and direction. Set a destination to see the route and let the game
   set the switches for you. The original five lines are still in the menu (#1111, #1146, #1125, #1126, #1183).

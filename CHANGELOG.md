@@ -5,7 +5,7 @@ menu pod tlačítky (Verze alpha-N …), hra ukazuje tento seznam pod tlačítke
 úkoly v [repozitáři](https://github.com/jnd-cz/prague-transport-sim/issues). English: CHANGELOG.en.md.
 
 <!-- help -->
-## alpha-7 (koncept)
+## alpha-7 (17. 12. 2026)
 
 - **Volná jízda po celé Praze.** Vyberte si zastávku a směr. Když zadáte cíl, hra ukáže cestu a může za vás
   stavět výhybky. V nabídce zůstává i pět původních linek (#1111, #1146, #1125, #1126, #1183).
