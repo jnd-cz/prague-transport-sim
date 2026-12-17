@@ -11,9 +11,8 @@
 // and on a run the stops' rules and what the autopilot reads (below), the dead-man pedal (the menu's option), the doors
 // open while moving, rolling back and locked wheels (_driveRules: the line game's points on a run, words off it), a
 // collision's outcome, the sand box refilled at a trip's end, "at the platform" and the doors opened off it (#1309).
-// Not here:
-// passengers, the climate's temperatures (the switches turn and load the line, nothing warms), obstacles; off a run, a
-// timetable and points.
+// Grip and heating are the line game's, including its climate penalty on a run with passengers (#1310).
+// Not here: obstacles; off a run, a timetable and points.
 //
 // The route's tram signals (#1195) are heads of the city's junctions (src/cityJunctions.js `junctions`): each shows
 // its group of its junction's program, our pantographs call it and check out, and the rules are the line game's
@@ -60,7 +59,7 @@
 // switch's state, and the contact in the wire ahead says to draw current or coast for the way's leg (src/cityDrive.js
 // works the switch at it as the pantograph passes).
 import { t } from './i18n.js';
-import { PANTO_FROM_FRONT, ADHESION, CAR_PITCH, T3 } from './tram.js';
+import { PANTO_FROM_FRONT, CAR_PITCH, T3 } from './tram.js';
 import { createConsist, READY_DIST } from './passengers/consist.js';
 import { crowdAt, demandAt } from './stopCrowd.js';
 import { rng } from './random.js';
@@ -100,7 +99,7 @@ export const OFF_ROUTE = 150; // points for leaving a run's route by a switch (t
 export class RideGame {
   // ride: FreeRide; lists: RideLists or null (the data has no placement: no stops, the general speed nowhere);
   // tram: Tram; audio: TramAudio; lamps: the page's (src/input.js); tracks: the city's track records (the minimap's);
-  // opts: { assist }; junctions: src/cityJunctions.js CityJunctions or null (no signal then)
+  // opts: { assist, weather, toutAt }; junctions: src/cityJunctions.js CityJunctions or null (no signal then)
   constructor({ ride, lists, tram, audio, lamps, tracks, guide = null, run = null, clock = null, opts = {}, junctions = null, saloon = null, seed = 12345 }) {
     Object.assign(this, { ride, lists, tram, audio, lamps, guide, run, junctions });
     // (a run's passengers, #1203: the consist on the T3's saloon, its own stream as the line game's; none off a run)
@@ -116,8 +115,7 @@ export class RideGame {
     this.runStops = new Map(); // a run's stop states by their index in the route's stops (kept over the route's remakes)
     this.opts = { assist: true, deadman: false, autoIrc: false, ...opts };
     this.data = { line: 'city', tracks };
-    // (what the autopilot reads besides, src/autopilot.js: the rail dry all along, nothing on the track, no runners)
-    this.muBase = ADHESION.dry;
+    // (what the autopilot reads besides, src/autopilot.js: nothing on the track, no runners)
     this.obstacles = [];
     this.runners = []; // (those coming while the tram stands, walking in to their door: _paxStep, the line game's runners)
     this.onFoot = [];  // (#1203 step 3: the city's walkers on their way to a stop's access, _comeOnFoot)
@@ -151,8 +149,8 @@ export class RideGame {
     this.frontAhead = false;
     this.ironWait = null;
     this.action = null;
-    this.climate = { saloon: 0, cab: 0, flap: false, tout: 12, tin: 13, tcab: 13 };
-    this.weather = 'dry';
+    this._initClimate();
+    this.weather = opts.weather || 'dry';
     this.overspeed = false;
     this.overspeedWarned = false;
     this.derailT = 0;          // s on end over a curve's or a switch's margin (src/speedRules.js derailRisk)
@@ -232,6 +230,10 @@ export class RideGame {
         return d0 < Infinity ? { s: s0, d: d0 } : null;
       },
     };
+    // A longer route or another way at a switch: place the ice anew, and replay the seed so the leaves on
+    // the part kept stay put. Its own stream, independent of the passengers and the signals.
+    this.data.crossings = L?.crossings ?? [];
+    this._initAdhesion(rng(this.seed ^ 0x1310));
     this._next();
     this._planAnnouncements();
     return true;
@@ -591,7 +593,7 @@ export class RideGame {
   }
 
   // the limits along the route as the autopilot reads them (src/game.js limits, gentleLimits), the lowest of `lim`
-  // under the tram (limitUnder), the grip at s (muAt: dry all along, no patches yet)
+  // under the tram (limitUnder), the grip at s (muAt)
   get limits() { return this.lists?.lim ?? null; }
   get gentleLimits() { return this.lists?.gentle ?? null; }
   limitUnder(lim) {
@@ -599,7 +601,6 @@ export class RideGame {
     for (let s = this.tram.s - this.tram.length; s <= this.tram.s + 0.1; s += 1) v = Math.min(v, lim.at(s));
     return v;
   }
-  muAt() { return this.muBase; }
   keepClear() { return null; } // (no cross street's cars yet to keep a junction clear for, #1190)
   // (the autopilot waits while one runs for the tram: before it was ready to leave, or one it was ready to leave without;
   // src/game.js) those running along the platform, and on the footways to it: those at most RUN_HOPE s once it is ready (one
@@ -854,7 +855,6 @@ export class RideGame {
     const inp = this.input || {};
     return this.tram.drawing || (!!inp.switchBtn && this.tram.eq.buttonLive) || (this.heatingDraws() && !inp.cutout);
   }
-  heatingDraws() { return this.climate.saloon > 0 || this.climate.cab > 1; }
   // m from our front to the tail of the nearest of the timetable's trams ahead on our track, or null (src/game.js)
   // (or to where one on a merging or crossing track is in our way)
   // (and where we give way to one whose way shares a stretch with ours: src/cityTrams.js, right of way)
@@ -1158,16 +1158,6 @@ export class RideGame {
 
   ringBell() { this.audio.emit('bell'); }
 
-  setHeating(which) {
-    const c = this.climate;
-    if (which === 'saloon') c.saloon = (c.saloon + 1) % 3;
-    if (which === 'cab') c.cab = (c.cab + 1) % 4;
-    if (which === 'flap') c.flap = !c.flap;
-    this.audio.emit('heating');
-    const key = { saloon: `msg.heatSaloon${c.saloon}`, cab: `msg.heatCab${c.cab}`, flap: c.flap ? 'msg.flapOpen' : 'msg.flapClosed' }[which];
-    this.msg(t(key), 'info', 2.5);
-  }
-
   // ------------------------------------------------------------------ the switch ahead
   // thrown to its next way out (the ride's own key), or to way `to`: at once, as by radio, the corner's switches together
   throwSwitch(to = null) {
@@ -1247,7 +1237,9 @@ export class RideGame {
       if (!deadmanTrip) this.deadmanTripped = false;
     }
     this.deadmanWarn = this.deadmanTimer > 0.2;
-    tram.update(dt, { deadmanTrip, grade: R.grade(tram.s - tram.length / 2), radius, sandKey: !!input.sand, doorsOpen: this.doorState !== 'closed' });
+    tram.update(dt, { deadmanTrip, grade: R.grade(tram.s - tram.length / 2), radius,
+      mu: (s) => this.muAt(s), weather: this.weather, sandKey: !!input.sand, doorsOpen: this.doorState !== 'closed' });
+    this._updateClimate(dt, this.onRun);
     // held at the track's end
     if (tram.s >= R.end - 0.5 && tram.v > 0) {
       tram.v = 0;
@@ -1286,3 +1278,6 @@ export class RideGame {
 // The stop's crowd to the doors and the doors along the track: the line game's own (src/game.js), on the run's route (its
 // `offset`), stops (`i` their place in the run's, the passengers' tag; `walk` and `band`: platformOf) and set (#1203)
 for (const k of ['_boardCrowd', '_rebindCrowd', '_pickDoors', 'doorS', '_nearestDoor', 'platformEnds', '_spawnWalker', '_doorPassable']) RideGame.prototype[k] = Game.prototype[k];
+
+// The rail under each axle, the heating controls and temperatures: the line game's rules on the ride's route.
+for (const k of ['_initAdhesion', 'muAt', '_initClimate', '_updateClimate', 'setHeating', 'heatingDraws']) RideGame.prototype[k] = Game.prototype[k];

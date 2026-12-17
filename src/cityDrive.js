@@ -104,7 +104,7 @@ import { t } from './i18n.js';
 import { Reporter, canvasShot, place, addFacts, noteError, failNote } from './report.js';
 import { RunEnd } from './runEnd.js';
 import { Autopilot } from './autopilot.js';
-import { WEATHER_LOOK } from './weather.js';
+import { WEATHER_LOOK, fetchForecast, outdoorTemperature } from './weather.js';
 import { Inspect } from './inspect.js';
 import { SkipButton, waitFor, goesOn, mmss, FAST, BUDGET } from './skipWait.js';
 import { fmtTime } from './game.js';
@@ -256,6 +256,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     noteError('contextlost', 'WebGL context lost');
     failNote('contextlost', card);
   });
+  fetchForecast(); // the outdoor temperature by the timetable clock (src/weather.js)
   // (the address's other switches, `trams`, `time`, `seed`, `controls`, `debug` …, go on with each ride from the menu)
   const address = new URLSearchParams(location.search);
   const switches = () => { const q = new URLSearchParams(address); for (const k of RIDE) q.delete(k); q.set('line', 'city'); return q; };
@@ -644,10 +645,15 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   Object.assign(lamps, { indicate: null, high: false, held: false, lit: false, turns: [], kerb: [] });
   page.pilot = null;
   // (the game's clock is the timetable's the trams run by; on a run, its stops and the stop rules, #1184)
+  const sky0 = q.get('weather') || $('optWeather').value, look = WEATHER_LOOK[sky0] ? sky0 : 'dry';
+  // A seeded check and its replay use the same fixed autumn day as the line game's checks (tools/bench/u3.js):
+  // the heater draws current at contacts, so today's forecast could change a drive.
+  const bench = window.headless || Number.isFinite(window.runSeed) || (q.has('seed') && q.has('at'));
+  const toutAt = outdoorTemperature(q.get('temp') || (bench ? 'autumn' : $('optTemp').value));
   // (a run's passengers, #1203: the T3's saloon they use, src/main.js SALOON; loaded once)
   const saloon = run ? (S.saloon ??= await (await load.get('assets/passengers/t3-saloon.json')).json()) : null;
-  const game = new RideGame({ ride, lists, tram, audio, lamps, tracks, guide, run, clock: time, opts: { assist, autoIrc: radio, deadman: $('optDeadman').checked }, junctions,
-    saloon, seed: runSeed() });
+  const game = new RideGame({ ride, lists, tram, audio, lamps, tracks, guide, run, clock: time, junctions, saloon, seed: runSeed(),
+    opts: { assist, autoIrc: radio, deadman: $('optDeadman').checked, weather: look, toutAt } });
   if (run && resume?.kind === 'run' && resume.game) game.restore(resume.game, resume.same); // (a run continued: its points, its stops)
   else if (run && game.onRun) { // (a run begun: the shift's start, as src/main.js says it; from the depot's yard, #1247, #1309)
     const st = game.stops[game.nextStop], out = ride.line?.rec.pullOut;
@@ -681,9 +687,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // (a run's stop crowds and passengers drawn, #1203 step 2: src/runCrowd.js)
   const crowd = run && people ? new RunCrowd(world, game) : null;
   // the menu's weather drawn (the address's `weather` over it): the sky, the light, the fog and the far plane, the rain or
-  // the snow, the materials' wet, snow and autumn, the trees and the fallen leaves (src/weather.js Sky, as the line game's;
-  // its grip is the simulation's, #1312's sibling)
-  const sky0 = q.get('weather') || $('optWeather').value, look = WEATHER_LOOK[sky0] ? sky0 : 'dry';
+  // the snow, the materials' wet, snow and autumn, the trees and the fallen leaves (src/weather.js Sky)
   weather?.apply(look, world);
   gameRef.game = game;
   // the junctions near the tram made (looked for twice a second), then stepped with the simulation
