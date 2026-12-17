@@ -177,7 +177,7 @@ class NightlyTest(unittest.TestCase):
             autodeploy.nightly(log, {}, now=datetime.datetime(2026, 11, 11, autodeploy.NIGHT[0]))
         city, lines = self.runs
         self.assertEqual(city[city.index("--lines") + 1], "city")
-        self.assertEqual(city[city.index("--checks") + 1], "u3,redruns,stops")
+        self.assertEqual(city[city.index("--checks") + 1], "u3,redruns,stops,traffic,lint,giveway")
         self.assertNotIn("--publish", city)
         self.assertEqual(lines[lines.index("--lines") + 1], autodeploy.LINES)
         self.assertIn("--publish", lines)

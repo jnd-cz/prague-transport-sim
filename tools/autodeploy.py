@@ -40,7 +40,7 @@ NIGHT = range(1, 5)  # local hours in which the nightly baseline may start
 # (stops rides on the u3 drive at no extra run, #708: a tram or autopilot change compares it with main's)
 LINES, CHECKS = "9,17,22,23,37", "u3,redruns,stops,traffic,lint,surfaces,canted,crossing,giveway"
 # (the routes as runs on the city's page, #1308: a matrix of their own, keyed linecity17-… in the same baseline)
-CITY, CITY_CHECKS = "city", "u3,redruns,stops"
+CITY, CITY_CHECKS = "city", "u3,redruns,stops,traffic,lint,giveway"
 # (under pythonw a console child would open a window of its own on every run)
 QUIET = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
 
