@@ -785,6 +785,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const unskip = (why = null) => {
     if (!fast) return;
     const had = fast.pilot;
+    owed = Math.min(owed, STEP);
     fast = null;
     if (!had && page.pilot) { page.pilot = null; game.autopilot = false; controls.takeOver(); }
     // (ended on a terminus's resting track: the plan moves it on now, the player pulls up to the stop, #1247)
@@ -1113,11 +1114,14 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       const t0 = performance.now(), c0 = clock;
       owed += dt * (fast ? FAST : 1);
       P.begin('ride'); // (the steps' own work round the game's, the trams' and the junctions')
-      while (owed >= STEP) {
+      // During a skip use the 50 ms ticks of test_run_end. The scene
+      // draws once per batch. A control ends the batch before ordinary driving resumes.
+      const h = fast ? 3 * STEP : STEP;
+      while (owed >= h) {
         sWas = ride.s; madeWas = ride.made;
-        stepOnce(STEP); owed -= STEP; clock += STEP;
+        stepOnce(h); owed -= h; clock += h;
         if (!fast) continue;
-        if (!goesOn(game, fast.n)) { unskip(game.onRun && !game.ended && !game.derailed ? 'done' : null); owed = Math.min(owed, STEP); }
+        if (!goesOn(game, fast.n)) unskip(game.onRun && !game.ended && !game.derailed ? 'done' : null);
         else if (performance.now() - t0 > BUDGET) { owed = 0; break; }
       }
       P.end();

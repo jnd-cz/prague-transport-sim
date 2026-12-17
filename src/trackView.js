@@ -106,7 +106,7 @@ export function trackView(graph, routeOf, base = null) {
     return out;
   };
   // Route.nearestOnHeading: the nearest point of the route whose heading is within acos(minAlign) of (hx, hy)
-  view.nearestOnHeading = (x, y, hx, hy, minAlign = 0.5) => {
+  view.nearestOnHeading = (x, y, hx, hy, minAlign = 0.5, reach = REACH) => {
     const best = (n) => {
       let b = -1;
       for (let i = 0; i < n; i++) {
@@ -115,8 +115,8 @@ export function trackView(graph, routeOf, base = null) {
       }
       return b;
     };
-    let b = best(scan(x, y, FIRST));
-    if (b < 0) b = best(scan(x, y, REACH));
+    let b = best(scan(x, y, Math.min(FIRST, reach)));
+    if (b < 0 && reach > FIRST) b = best(scan(x, y, reach));
     return b < 0 ? null : { d: H[b * 4], s: H[b * 4 + 1] };
   };
   // without a drawn route: its point and heading at s (Route.at), and its length, from the graph
