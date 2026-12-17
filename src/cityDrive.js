@@ -66,6 +66,7 @@ import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT } from './tram.js';
 import { makeT3, placeConsist, poseT3, setConsistLine, setConsistDetail, makeTramSignal, disposeModel, loadVehicle, vehicleAsked, makePerson, pickVehicle, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RunCrowd } from './runCrowd.js';
+import { StopAccess } from './stopAccess.js';
 import { soundsFor } from './vehicles.js';
 import { RideLists } from './rideLists.js';
 import { speedFacts, FROG } from './speedRules.js';
@@ -668,13 +669,16 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       if (files) {
         traffic = cityTraffic({ scene: world, graph, ride, game, tiles, index: S.index, files, junctions, rand: rng(runSeed() ^ 0x1193), level, dealer, trams });
         page.traffic = traffic.traffic; // (F8's overlay: the line game's traffic markers)
+        if (game.pax) game.stopAccess = new StopAccess(traffic.traffic, game); // (a run's comers and alighters on the footways, #1203)
       }
     } catch (e) { console.warn('free ride: no traffic', e); traffic = null; }
   }
-  // (their models, once a page: `&boxcars`, `&boxpeople` keep the traffic's boxes)
-  // The walkers and a run's stop crowds and passengers share one People, drawn in one sync (#1203).
-  const [cars, people] = await Promise.all([!traffic || q.has('boxcars') ? null : (S.cars ??= carModels(load, world)),
-    !(traffic || run) || q.has('boxpeople') ? null : (S.people ??= peopleModels(load, world))]);
+  // (their models, once a page: `&boxcars`, `&boxpeople` keep the traffic's boxes. The page's one People draws the
+  // traffic's walkers and a run's stop crowds and passengers, #1203: made for whichever the ride has; ?boxpeople: none,
+  // the walkers' boxes and no crowd drawn)
+  const [cars, people] = await Promise.all([traffic && !q.has('boxcars') ? (S.cars ??= carModels(load, world)) : null,
+    (traffic || run) && !q.has('boxpeople') ? (S.people ??= peopleModels(load, world)) : null]);
+  // (a run's stop crowds and passengers drawn, #1203 step 2: src/runCrowd.js)
   const crowd = run && people ? new RunCrowd(world, game) : null;
   // the menu's weather drawn (the address's `weather` over it): the sky, the light, the fog and the far plane, the rain or
   // the snow, the materials' wet, snow and autumn, the trees and the fallen leaves (src/weather.js Sky, as the line game's;
@@ -737,8 +741,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const blinks = () => {
     const hd = { heading: (s, span) => { const h = ride.heading(s, span); return { hx: h[0], hy: h[1] }; } };
     lamps.turns = lists ? junctionTurns(hd, lists.switches) : [];
-    const kerb = new Set((lists?.stops || []).filter((st) => st.vienna != null).map((st) => st.id));
-    lamps.kerb = game.stops.filter((st) => st.vienna != null || kerb.has(st.id)).map((st) => st.target);
+    // A placement has the kerb offset or null. A run's platformOf turns that into true or false.
+    const street = (st) => st.vienna === true || Number.isFinite(st.vienna);
+    const kerb = new Set((lists?.stops || []).filter(street).map((st) => st.id));
+    lamps.kerb = game.stops.filter((st) => street(st) || kerb.has(st.id)).map((st) => st.target);
   };
   blinks();
   // the route made again: its lists, the posts along it, the game's view of them and the frogs
@@ -1088,7 +1094,8 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (S.perfOverlay.on) S.perfOverlay.update(now);
     S.perfReport.sync(); // (its buttons once the log holds enough)
     S.perfStrip.update(now, overlay.on, S.perfLog);
-    const dt = Math.min(0.1, (now - then) / 1000);
+    // The first frame's timestamp can predate the ride's performance.now(). Inspect steps this span directly.
+    const dt = Math.max(0, Math.min(0.1, (now - then) / 1000));
     then = now;
     // (the menu over the ride: the desk, the cab's frame, the mirror and the touch buttons hidden, the world behind)
     const menuOn = !$('menu').classList.contains('hidden');
@@ -1169,10 +1176,12 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       P.end();
     }
     P.begin('weather'); weather?.update(dt, now / 1000); P.end();
-    // (the stop crowds and our set's passengers: src/runCrowd.js, src/people.js; those on the cars hidden with it in the cab view)
+    // (the traffic's walkers, the stop crowds and our set's passengers in one sync: src/people.js, src/runCrowd.js; those
+    // on the cars hidden with it in the cab view. Without a run the traffic's stand-in game gives the models the clock)
     if (people) {
       P.begin('people');
-      people.sync(camera, traffic?.view, crowd || traffic?.gameView, null, crowd?.sync(model, !!pickVehicle(model.userData.vehicle)?.passengers));
+      const pax = crowd ? crowd.sync(model, !!pickVehicle(model.userData.vehicle)?.passengers) : undefined;
+      people.sync(camera, traffic?.view ?? null, crowd ?? traffic?.gameView ?? null, null, pax);
       P.end();
     }
     P.begin('sound'); audio.update(tram, game.currentLimit, dt); P.end();
@@ -1236,9 +1245,9 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     cars?.sync(camera, null, null);
     ride.place._release(true);
     ride.place.unlock();
-    if (crowd) people.detach(model);
-    people?.sync(camera, null, null); // (the figures off our cars and the walkers gone)
-    crowd?.dispose();
+    // (the figures off our cars, the walkers and the crowds gone with the ride)
+    if (crowd) { people.detach(model); crowd.dispose(); }
+    people?.sync(camera, null, null);
     world.remove(model, posts, headGroup);
     if (driver) { world.remove(driver); driver = null; }
     if (switchLamps) world.remove(switchLamps.group);

@@ -302,7 +302,8 @@ const CAR_ALIGN = 0.3;
 // (Before, a way coming in at 45° or less was taken for driving along the track and given way at nowhere: one crossed at
 // 41° through the tram, and others waited with their noses in its body; the maintainer's reports from Újezd and
 // Malovanka, #602, tools/bench/giveway.js)
-const BAND = 2.6, CROSSES = 0.3, RAILS = 1.6, RAILS_RUN = 12;
+const BAND = 2.6, CROSSES = 0.3, RAILS_RUN = 12;
+export const RAILS = 1.6;
 // a way's approach to a track: within NEAR of its centre. One that comes no nearer than BAND may still bring a car's
 // corner into the body (turned 26° to the track, its middle 2.57 m from the centre, 0.6 m into it; line 23 s 6532)
 const NEAR = 3.6;
@@ -2535,7 +2536,9 @@ export class Traffic {
     if (lane && lane.sOf) {
       const s0 = lane.sOf(r[2] / 100), s1 = lane.sOf(r[3] / 100);
       const lo = Math.max(0, Math.min(s0, s1)), hi = Math.min(lane.path.length, Math.max(s0, s1)), p = lane.path.at(lo), q = lane.path.at(hi);
-      for (const rt of [this.route, this.back]) {
+      // (on a run the tile and the call have the same stop id; the line game needs the track to identify it)
+      if (this.game.stopStart) A = { lane, lo, hi, id: r[0] };
+      else for (const rt of [this.route, this.back]) {
         const a = rt && rt.nearest(p.x, p.y), b = rt && rt.nearest(q.x, q.y);
         if (!a || !b || a.d > 12 || b.d > 12) continue;
         const h = rt.at((a.s + b.s) / 2);
@@ -2552,6 +2555,10 @@ export class Traffic {
   // before it, or standing there, until it moves again (ours: departClock, set as it moves off served; an AI tram: its
   // dwell over)
   _stopHeld(A) {
+    if (this.game.stopStart) {
+      const start = this.game.stopStart(A.id), tr = this.game.tram;
+      return start != null && tr.s > start - STOP_ENTER ? tr : null;
+    }
     const by = (x) => x >= A.a - 2 && x <= A.b + STOP_AREA, near = (front, x) => front > A.a - STOP_ENTER && front < x + 3;
     if (A.rt === this.route) {
       const tr = this.game.tram, st = this.game.stops?.[this.game.nextStop];
@@ -3098,6 +3105,26 @@ export class Traffic {
     return null;
   }
 
+  // (#1203) a walker set on the footways from outside the traffic's own spawning (a run's comers and those getting off,
+  // src/rideGame.js): on `walk` at s going dir, faded in from `alpha`. `to`: { s, done(w, slot) } its way's end, a
+  // platform's access, where done takes it off (true) or it walks on as any (false). With no slot free it takes the slot of
+  // the walker farthest from where it starts (not one bound for a stop): the stop's own come first. The walker, or null
+  walkerAt(walk, s, dir, to = null, alpha = 0) {
+    if (!this.slots) this.slots = new Array(this.walkerCap).fill(null);
+    let i = this.slots.indexOf(null);
+    if (i < 0) {
+      const q = walk.path.at(s);
+      let far = -1;
+      this.slots.forEach((o, k) => { const d = o.to ? -1 : (o.x - q.x) ** 2 + (o.y - q.y) ** 2; if (d > far) { far = d; i = k; } });
+    }
+    if (i < 0) return null;
+    const w = { walk, s, dir, v: 1.1 + this.rand() * 0.5, side: walk.plat ? 0 : (this.rand() - 0.5) * 1.2, alpha, goal: 80 + this.rand() * 400,
+      walked: 0, to };
+    if (to) w.goal = Infinity; // (no door on the way: it goes to the stop)
+    this.slots[i] = w;
+    return w;
+  }
+
   // Pedestrians: each keeps its own instance slot (stable colour). Most come out of a building's door
   // (it hides them until they are out) and, after a walk of 80-480 m on the footway network, go into
   // one they pass; the rest appear on a footway far enough away to fade in unseen (parks, squares).
@@ -3166,7 +3193,9 @@ export class Traffic {
         // (at its walk's end: within this step of it. Taken 1 m before it, it went on from the next walk's end at the node,
         // a 1 m hop in one frame at every join: the slides of #683's graph, whose walks meet only at their ends)
         const step = Math.max(0.05, w.v * dt);
-        const here = pos(w.s, WALK_HERE), end = w.s + w.dir * step < 0 || w.s + w.dir * step > w.walk.path.length;
+        // A platform access is on this walk, often at its very end. Take the last step to it below:
+        // following a link first would test its station on the next walk and lose the arrival (#1203).
+        const here = pos(w.s, WALK_HERE), end = !w.to && (w.s + w.dir * step < 0 || w.s + w.dir * step > w.walk.path.length);
         let dA, dH = Infinity, cAt = null, X;
         if (w.leave) { /* it stands while it fades */ } else if (end) {
           // the way it is going (kept across link walks: a link's own direction is sideways)
@@ -3226,7 +3255,7 @@ export class Traffic {
           // (in an underpass, or on a bridge's deck: under or over the tracks and the lanes, it walks on, #683)
           w.waitKerb = false; w.s += w.dir * w.v * dt; w.walked += w.v * dt;
         } else if ((dA = this.trackDist(ahead.x, ahead.y)) < TRACK_CLEAR && dA < (dH = this.trackDist(here.x, here.y)) - 0.05
-          && !this.inLane(here.x, here.y) && !w.walk.cross?.trk && !w.walk.plat) this._turnBack(w, here);
+          && !this.inLane(here.x, here.y) && !w.walk.cross?.trk && !w.walk.plat && !w.to) this._turnBack(w, here); // (one bound for a platform goes on to it)
         // (#683) on a crossing over the tracks, before each: it waits while a tram comes (once on its rails, it goes on)
         // At its edge for every track it crosses from there (the walk's next 15 m: not stopping between a junction's
         // tracks, 3.2 m apart); between two tracks only where off the rails of all (tracks apart).
@@ -3266,6 +3295,13 @@ export class Traffic {
             const lo = Math.min(s0, w.s), hi = Math.max(s0, w.s), d = w.walk.doors.find((o) => o.s >= lo && o.s <= hi);
             if (d) { w.s = d.s; w.door = { x: d.ix, y: d.iy, t: 0, out: false }; }
           }
+        }
+        // (#1203) at its way's end, a platform's access (walkerAt): off the footways into the stop's crowd, or on as any
+        if (w.to && !w.leave && (w.dir > 0 ? w.s >= w.to.s : w.s <= w.to.s)) {
+          const to = w.to;
+          w.to = null; w.s = to.s;
+          if (to.done(w, i)) { this.slots[i] = null; continue; }
+          w.goal = w.walked + 80 + this.rand() * 400;
         }
         // the backstop: one that keeps within STILL_R of a place for STILL_T while not waiting at a kerb is held by
         // something (a loop of walks, a turn) and leaves: a car on its way would wait for it for good, and the car's

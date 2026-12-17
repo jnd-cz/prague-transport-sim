@@ -51,10 +51,10 @@ export const fmtDev = (d) => {
 // (#249) those walking in while the tram stands at a stop (src/game.js _updateRunners): their walk and their run (m/s, the base and
 // the drawn span); one runs once a walk would not reach the door RUN_IF s before the departure time but a run would RUN_HOPE s after
 // it; WAITED_FOR points each one running for the tram the driver waited for who got on
-const WALK_V = [1.2, 0.3], RUN_V = [3.4, 0.6], RUN_IF = 2, RUN_HOPE = 8, WAITED_FOR = 5;
+export const WALK_V = [1.2, 0.3], RUN_V = [3.4, 0.6], RUN_IF = 2, RUN_HOPE = 8, WAITED_FOR = 5;
 // (#942) one walking or running in joins their door from where they are once this near it along the platform (m) with the doors
 // passable, and goes on at their own pace: with nobody at the door straight to the step foot (src/passengers/boarding-state.js)
-const JOIN_D = 2.5;
+export const JOIN_D = 2.5;
 // (#945) the stop's crowd sets off for the doors as the tram rolls in: from COME_V m/s on, within COME_NEAR m of the sign,
 // to where its front will stand: the sign, or behind a tram standing in the way (standing REBIND_D m or more from there, a
 // driver stopping short, they pick their doors again on its arrival from where they stand); each at a pace by the way to
@@ -1172,13 +1172,14 @@ export class Game {
   // those off walk too; #942, before along the edge through the first waiting row). With the doors passable they join its queue from
   // where they are, JOIN_D before it (_updateRunners). Each with a look of their own (look: src/people.js's person number; model: the
   // box figure's shirt), kept into the tram (the passenger core's boarder is `who` them, src/passengerView.js). (from: 'back' or
-  // 'front' for the tests, tools/test_people.py; drawn the same)
-  _spawnWalker(st, from = null) {
+  // 'front' for the tests, tools/test_people.py; drawn the same). at: { s, lat, look } where they come from instead, a
+  // platform's access on the city's page (src/rideGame.js _comeOnFoot, #1203; look: the walker's, null its own); the same draws
+  _spawnWalker(st, from = null, at = null) {
     const r = this.comeRand, [lo, hi] = this.platformEnds(st), u = r();
-    const s = (from ? from === 'back' : u < 0.5) ? lo - 1 : hi + 1;
+    const s = at ? at.s : (from ? from === 'back' : u < 0.5) ? lo - 1 : hi + 1;
     const [car, door] = this.frontOnly ? [0, 'Front'] : this._nearestDoor(s);
-    const look = (r() * 4294967296) >>> 0;
-    this.runners.push({ walk: true, st, car, door, look, model: look % 10, s, lat: -(st.walk.lane - 0.2 + r() * 0.4), v: WALK_V[0] + r() * WALK_V[1],
+    const drawn = (r() * 4294967296) >>> 0, look = at?.look ?? drawn, lane = -(st.walk.lane - 0.2 + r() * 0.4);
+    this.runners.push({ walk: true, st, car, door, look, model: look % 10, s, lat: at ? at.lat : lane, v: WALK_V[0] + r() * WALK_V[1],
       vRun: RUN_V[0] + r() * RUN_V[1], ran: false, target: this.doorS(car, door), state: 'walk' });
   }
 

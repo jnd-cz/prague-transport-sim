@@ -99,10 +99,27 @@ def main_test(base):
         d = page.evaluate(STATE)
         check(not d["active"] and d["panel"] == "none" and d["dash"] != "none", f"I: left, the desk back ({d['dash']})")
 
-        # ?inspect on the run's address: begun in it
+        # ?inspect starts stepping immediately. A frame's timestamp can predate the ride's start.
+        # Give its first inspect frame timestamp zero and record the actual span sent to Inspect.
+        page.add_init_script("""(() => {
+          if (!new URLSearchParams(location.search).has('inspect')) return;
+          const raf = window.requestAnimationFrame.bind(window);
+          window.requestAnimationFrame = (fn) => raf((now) => {
+            const I = window.inspect;
+            if (!I?.active || window.firstInspect) return fn(now);
+            const steps = I.steps;
+            I.steps = (dt) => {
+              window.firstInspect = { dt, clock: window.ride.game.clock };
+              return steps.call(I, dt);
+            };
+            try { fn(0); } finally { I.steps = steps; }
+          });
+        })();""")
         page.goto(run + "&inspect")
         page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun")
-        page.wait_for_timeout(500)
+        page.wait_for_function("() => window.firstInspect && window.ride.game.clock > window.firstInspect.clock", timeout=30000)
+        first = page.evaluate("() => window.firstInspect")
+        check(first["dt"] == 0, f"?inspect: stale first frame steps zero seconds, then time advances: {first}")
         e = page.evaluate(STATE)
         check(e["active"] and e["pilot"] and e["panel"] == "block", f"?inspect: begun in it, the autopilot on: {e['active']}, {e['pilot']}")
 

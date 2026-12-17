@@ -481,7 +481,9 @@ export class Autopilot {
     // (coasting in to a point, over what the drive may reach: holding a limit it pressed step 1 against a slight climb 105 m before
     // Kubánské náměstí, between braking for the limit and braking for the stop, line 22 seeds 2 and 3)
     const coastingIn = fixedAt !== null && tr.v > vtDrive + 0.3;
-    this.input.switchBtn = button;
+    // Keep a live button held through the turn's contact. A request to drive can precede
+    // traction current by several steps. Releasing it then threw the switch before Sídliště Petřiny (#1203).
+    this.input.switchBtn = button || !!(this.input.switchBtn && wantPower === true && tr.eq.buttonLive);
     // slippery rail: sand pulling away where it decides something, and braking on a slide (the equipment eases off a step): on every slip
     // and slide the box, then 90 s for a shift, was dry half way along, and then a leaf patch on 50 ‰ could not be left at all
     // (a moment longer than the slip it stops: sand flickering on and off is no use). Pulling away, only where slipping wheels
