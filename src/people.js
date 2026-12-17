@@ -5,7 +5,7 @@
 // pedestrians' and the driver's box figures) and writes nothing back, so a seeded run counts the same
 // with or without it. The box figures stay in the scene on a camera layer nothing draws: their
 // `visible` is the game's (an obstacle pedestrian appears by it) and they come back with ?boxpeople.
-// The middle figures cost one draw call each. Only people in view are animated: in the camera's view,
+// Only people in view are animated: in the camera's view,
 // or in the right mirror's near the tram (people boarding, running for the doors: a driver's mirrors are
 // above all for seeing that boarding is done, maintainer, 2026-11-24).
 import * as THREE from 'three';
@@ -30,9 +30,9 @@ const CAR_FAR = 140; // a car's distant passengers at most, of each posture (105
 // change visibly at 1080 px and the game's 62 deg: the face and the head's shading. At 40 m it is 48 pixels
 // of a 42 px tall figure; #251.)
 const NEAR_MAX = 64, NEAR_IN = 80, NEAR_OUT = 88, KEEP = 5, FULL_IN = 40, FULL_OUT = 46;
-// At 62 degrees a 20 cm face is about 36 pixels tall at 5 m on a 1080p screen.
+// At 62 degrees a 20 cm face is about 18 pixels tall at 10 m on a 1080p screen.
 // Keep the simpler Mint mesh in the small mirror and allow for zoom in the main view.
-const DETAIL_IN = 5, DETAIL_OUT = 6;
+const DETAIL_IN = 10, DETAIL_OUT = 12;
 // in view: the camera's frustum against a sphere round the figure (its bounds, BODY_R), VIEW_IN m larger to come in and
 // VIEW_OUT m to stay (as src/cars.js: the change happens off the screen's edge)
 const BODY_R = 1.45, VIEW_IN = 3, VIEW_OUT = 4;
@@ -175,7 +175,19 @@ export class People {
     this.group = new THREE.Group();
     this.group.name = 'people';
     scene.add(this.group);
-    this.mint = assets.mint && new MintPeople(this.group, assets.mint, NEAR_MAX);
+    this.mint = assets.mint && new MintPeople(this.group, assets.mint);
+    this.near = new Map(); // key -> figure
+    this.pool = [];
+    this.track = new Map(); // key -> { x, z, dist, speed, heading, t, seen }
+    this.recs = [];
+    this.mats = []; // reused matrices and colours, one per record
+    this.colors = [];
+    this.cam = new THREE.Vector3();
+    this._f = new THREE.Frustum(); this._pv = new THREE.Matrix4(); this._sp = new THREE.Sphere();
+    this._mf = new THREE.Frustum(); this.mcam = new THREE.Vector3();
+    this.sweep = 0;
+    this.stats = { near: 0, far: 0, people: 0, figures: 0 };
+    if (this.mint) return;
     this.far = farBatch(assets.far);
     this.group.add(this.far);
     // the levels' geometries, which the figures share: the full one from person-near.glb, the middle one
@@ -193,17 +205,6 @@ export class People {
     this.bodies = Object.fromEntries(Object.entries(this.levels).map(([k, l]) =>
       [k, Object.fromEntries(STYLES.map((st) => [st, oneBody(l.shirt, l.trousers, l.citizen_detail[st])]))]));
     this.clips = Object.fromEntries(assets.near.animations.map((c) => [c.name, c]));
-    this.near = new Map(); // key -> figure
-    this.pool = [];
-    this.track = new Map(); // key -> { x, z, dist, speed, heading, t, seen }
-    this.recs = [];
-    this.mats = []; // reused matrices and colours, one per record
-    this.colors = [];
-    this.cam = new THREE.Vector3();
-    this._f = new THREE.Frustum(); this._pv = new THREE.Matrix4(); this._sp = new THREE.Sphere();
-    this._mf = new THREE.Frustum(); this.mcam = new THREE.Vector3();
-    this.sweep = 0;
-    this.stats = { near: 0, far: 0, people: 0, figures: 0 };
   }
 
   _figure() {
@@ -250,7 +251,7 @@ export class People {
       // drops out of range: keyed, and their hair and trousers chosen, by where they stand)
       const { key, n } = slot ? slot.person || { key: slot, n: i } : crowdPerson(e[12], e[14]);
       const shirt = this._color(this.recs.length);
-      if (crowd.instanceColor) crowd.getColorAt(i, shirt);
+      if (!this.mint && crowd.instanceColor) crowd.getColorAt(i, shirt);
       // Only ambient footway slots. Stop crowds can board the high-floor fleet.
       const stroller = !slot?.person && !!slot?.walk && i % 23 === 3;
       const chair = !!this.mint && !slot?.person && !!slot?.walk && i % 69 === 11;
@@ -303,8 +304,7 @@ export class People {
     for (const [k, s] of this.track) if (s.seen !== sweep) this.track.delete(k);
     // (our set's passengers: their pose is the passenger core's, src/passengerView.js; those on a car hidden with it)
     if (passengers) for (const r of passengers.recs) this.recs.push(r);
-    // the nearest ones in view (a near one keeps its place): animated figures; the rest: the far batch. In the camera's
-    // view, or else in the mirror's (by their distance to its camera)
+    // Test the same world positions in the two views, including passengers local to a hidden car.
     const c = camera.getWorldPosition(this.cam);
     camera.updateMatrixWorld();
     this._f.setFromProjectionMatrix(this._pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -327,7 +327,7 @@ export class People {
     const keep = new Set(near.map((r) => r.key));
     for (const [k, f] of this.near) {
       if (keep.has(k)) continue;
-      if (!f.mint) this._release(f);
+      this._release(f);
       this.near.delete(k);
     }
     let full = 0, mirrored = 0;

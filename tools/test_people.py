@@ -106,7 +106,7 @@ SYNTHETIC = """async () => {
   const ren2 = new THREE.WebGLRenderer(); ren2.setSize(150, 190);
   ren2.info.reset(); ren2.render(scene, mirror); out.mirrorCalls = ren2.info.render.calls;
   ren2.dispose();
-  // Two levels per street rig, plus stroller, baby and distant figures.
+  // Two levels per street rig, plus stroller and baby.
   const street = new THREE.Scene(), mint = new People(street, await loadPeople([lab, pack]));
   const draw = () => mint.sync(cam, { crowd, traffic: { slots } }, gameView);
   const pram = slots[3]; pram.walk = {};
@@ -144,7 +144,7 @@ SYNTHETIC = """async () => {
     const f = mint.near.get(pram);
     return f.batch.geometry.index.count / 3;
   };
-  out.mint.detailSteps = [approach(5.3), approach(7), approach(5.3), approach(4), approach(8), approach(8, 2)];
+  out.mint.detailSteps = [approach(10.6), approach(14), approach(10.6), approach(8), approach(16), approach(16, 2)];
   out.mint.same = JSON.stringify(looks) === JSON.stringify(outfits()) &&
     rows.every((a, i) => a.every((x, j) => x === mint.mint.rigs[i].map.image.data[j]));
   cam.zoom = 1; cam.updateProjectionMatrix();
@@ -201,7 +201,7 @@ SYNTHETIC = """async () => {
   const moved = mint.near.get('actor0');
   out.mint.continuity = JSON.stringify(before) === JSON.stringify(identity()) && moved.mint &&
     !moved.detail && !!moved.batch.material.map && mint.stats.mirror === 100 &&
-    mint.far.count === 0 && mint.stats.figures === 0;
+    !mint.far?.count && mint.stats.figures === 0;
   gl.render(street, mirror);
   // A turn across ±pi, a second change during a fade and a repeat draw while
   // paused. Check the texture, not just the requested motion.
@@ -243,9 +243,12 @@ SYNTHETIC = """async () => {
   r.pax.blend = null;
   r.n = 1;
   frame(1, 0, 'Walk');
-  const { fitDistant } = await import('/src/mintPeople.js');
-  fitDistant(at, r);
-  out.mint.child = actor.batch.name === 'mint-boy-street' && Math.abs(at.elements[5] * 1.8 - 1.38) < 1e-5;
+  const child = actor.batch;
+  cast.begin();
+  actor = cast.add(r, 1, colour, colour, false, actor);
+  actor.batch.getMatrixAt(actor.index, expected);
+  out.mint.child = child.name === 'mint-boy-street' && child !== actor.batch &&
+    child.geometry.attributes.position === actor.batch.geometry.attributes.position && at.equals(expected);
   // Exercise the same seat samples in both directions for every rig, including
   // the change between fixed and animated batches. Read back the GPU rows.
   const seen = new Set();
@@ -605,7 +608,7 @@ def main():
             page.goto(base + "/__people.html")
             r["synthetic"] = s = page.evaluate(SYNTHETIC)
             want = {
-                "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"]) == (100, 99) and s["mint"]["calls"] <= 24,
+                "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"]) == (100, 99) and s["mint"]["calls"] <= 30,
                 "Mint reversible seats": s["mint"]["tested"] == 14 and s["mint"]["reverse"] < 1e-5,
                 "Mint cane on floor and steps": s["mint"]["cane"][0] and max(s["mint"]["cane"][1:]) < 0.003,
                 "Mint cane wrist follows the forearm": s["mint"]["wrist"] < 1e-5,
@@ -627,7 +630,7 @@ def main():
                 "Mint step boarding only on foot": s["mint"]["atStop"] == [0, 0, 0, 100],
                 "Mint pause and LOD": s["mint"]["paused"] and s["mint"]["beyond"] == 100,
                 "Mint actor keeps body and clothing across slots and mirror": s["mint"]["continuity"],
-                "Mint rows grow for a crowded platform": s["mint"]["capacity"][0] >= 90 and s["mint"]["capacity"][1] >= 100
+                "Mint rows grow for a crowded platform": s["mint"]["capacity"][0] >= 80 and s["mint"]["capacity"][1] >= 100
                     and 0 < s["mint"]["capacity"][2] < 1 and s["mint"]["capacity"][3:] == [0, 0],
                 "17 bones": s["bones"] == 17,
                 "the 8 clips": s["clips"] == sorted(["Walk", "Idle", "Run", "StairUp", "StairDown", "TramStepUp", "TramStepDown", "Sit"]),

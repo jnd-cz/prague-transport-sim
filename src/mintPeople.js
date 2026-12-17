@@ -14,13 +14,6 @@ function look(n) {
   return Math.imul(seed ^ (seed >>> 13), 0xc2b2ae35) >>> 0;
 }
 
-// Keep the child's stature on the shared lab meshes too, with the cushion as pivot when seated.
-export function fitDistant(m, r) {
-  if (r.stroller || r.chair || CAST[look(r.n) >>> 28] !== BOY) return;
-  const scale = 1.38 / 1.8;
-  if (r.pax?.fit) m.elements[13] += (1 - scale) * sitWeight(r.pax) * r.pax.fit.localSeatHeight;
-  m.scale({ x: scale, y: scale, z: scale });
-}
 // The two most common bodies also ship rigid poses. Less frequent riders share
 // their street batch for every pose, avoiding two extra draws per body per car.
 const SIT = BODIES.length, POLE = SIT + 2, STROLLER = POLE + 2;
@@ -164,15 +157,14 @@ function rigOf(gltf, body, max) {
   const stride = sk.bones.length * 16;
   let data = new Float32Array(stride * max);
   const map = new THREE.DataTexture(data, stride / 4, max, THREE.RGBAFormat, THREE.FloatType);
-  return { map, rail, tip, pole: gltf.userData.pole, seatTop: gltf.userData.seatTop, row: 0,
-    reserve(count) {
-      if (count <= max) return;
-      max = THREE.MathUtils.ceilPowerOfTwo(count);
-      map.dispose();
-      data = new Float32Array(stride * max);
-      map.image = { data, width: stride / 4, height: max };
-    },
-    write(f, phase, p, rigid) {
+  function reserve(count) {
+    if (count <= max) return;
+    max = THREE.MathUtils.ceilPowerOfTwo(count);
+    map.dispose();
+    data = new Float32Array(stride * max);
+    map.image = { data, width: stride / 4, height: max };
+  }
+  return { map, rail, tip, pole: gltf.userData.pole, seatTop: gltf.userData.seatTop, row: 0, reserve, write(f, phase, p, rigid) {
     const frames = p?.blend ? clips.lower : clips[f.motion] || clips.Idle;
     const t = p?.blend ? sitWeight(p) * (frames.length - 1) : (phase - Math.floor(phase)) * frames.length;
     const i = Math.floor(t), w = t - i, a = frames[i], b = frames[(i + 1) % frames.length];
@@ -385,7 +377,7 @@ function transition(f, t, parent, motion, x, z, entryYaw) {
 }
 
 export class MintPeople {
-  constructor(group, gltfs, max) {
+  constructor(group, gltfs, max = 16) {
     this.group = group;
     this.capacity = new Array(FILES.length).fill(max);
     this.counts = new Array(FILES.length).fill(0);
@@ -426,7 +418,7 @@ export class MintPeople {
       if (i < 2) this.capacity[SIT + i] = this.capacity[POLE + i] = this.capacity[i];
     }
     this.overhead = this.poles = this.seated = this.detailed = 0;
-    this.babies = this.chairs = this.distantChairs = 0;
+    this.babies = this.chairs = 0;
     for (const rig of this.rigs) rig.row = 0;
     for (const list of this.batches.values()) for (const b of list.values()) b.count = 0;
   }
@@ -462,12 +454,11 @@ export class MintPeople {
     return b;
   }
 
-  chair(r, detail, distant = false) {
+  chair(r, detail) {
     const b = this.batch(this.group, CHAIR, !detail);
     const i = b.count++;
     b.setMatrixAt(i, r.m);
     b.geometry.attributes.travel.setX(i, r.s.dist);
-    if (distant) this.distantChairs++;
     if (detail) this.detailed++;
     this.chairs++;
     return { mint: true, level: 'full', detail, motion: 'Roll', batch: b, index: i };
@@ -554,9 +545,8 @@ export class MintPeople {
       if (a.poseRow) a.poseRow.needsUpdate = true;
       if (a.travel) a.travel.needsUpdate = true;
     }
-    mint -= this.distantChairs;
     Object.assign(stats, { mint, detailed: this.detailed, simplified: mint - this.detailed, batches,
-      babies: this.babies, chairs: this.chairs, distantChairs: this.distantChairs,
+      babies: this.babies, chairs: this.chairs,
       seated: this.seated, poles: this.poles, overhead: this.overhead, strollers });
   }
 
