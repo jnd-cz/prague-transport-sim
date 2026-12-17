@@ -724,7 +724,7 @@ export function fitCar(car, type) {
   car.userData.type = type; // (src/cars.js draws the type's model where it stands)
 }
 
-const SHIRTS = [0x8b2f2f, 0x2f4f8b, 0x3c6b3c, 0x666666, 0xc29a3a, 0x222222, 0x8a5a9a, 0xd0d0d0, 0x2a5c63, 0xa8523a];
+export const SHIRTS = [0x8b2f2f, 0x2f4f8b, 0x3c6b3c, 0x666666, 0xc29a3a, 0x222222, 0x8a5a9a, 0xd0d0d0, 0x2a5c63, 0xa8523a];
 export function makePerson(seed = 0) {
   const g = new THREE.Group();
   const legs = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.85, 0.22), lambert(0x2a2f3a));

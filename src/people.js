@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Pedestrians at four levels: two instanced Mint meshes nearby (#1342), the lab's figures (#251) beyond,
-// the simplified one (no nose, ears or eyes) still animated further out, and one instanced batch of the
-// static far figure; each person keeps their shirt colour. Drawing only: it reads where the game and the
+// Two textured levels of each Mint actor. The earlier lab figures are a fallback
+// only when the Mint pack could not load. Drawing only: it reads where the game and the
 // traffic put their people (the two box crowds' instance matrices, the runners', the obstacle
 // pedestrians' and the driver's box figures) and writes nothing back, so a seeded run counts the same
 // with or without it. The box figures stay in the scene on a camera layer nothing draws: their
@@ -11,7 +10,9 @@
 // above all for seeing that boarding is done, maintainer, 2026-11-24).
 import * as THREE from 'three';
 import { readZip } from './packages.js';
-import { MINT_FILES, MintPeople, fitDistant } from './mintPeople.js';
+import { MINT_FILES, MintPeople } from './mintPeople.js';
+import { crowdPerson } from './platformRules.js';
+import { SHIRTS } from './models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bindPose, middleBody, withStyle, styleOf, STYLES, SKIN_COLOR, HAT_COLOR } from './figures.js';
 
@@ -23,7 +24,7 @@ export const PEOPLE_FILES = ['assets/people/fallback.bin', 'assets/people/mint/m
 const LAB_FILES = ['person-near.glb', 'person-far.glb', 'person-seated-far.glb'];
 const CAR_FAR = 140; // a car's distant passengers at most, of each posture (105 places, those walking in and out)
 
-// at most 64 animated figures, in within 80 m, out beyond 88 m; an animated one keeps its place against
+// Lab fallback only. At most 64 animated figures, in within 80 m, out beyond 88 m; an animated one keeps its place against
 // a newcomer up to 5 m closer (the handoff's values, which the maintainer tried on line 17); of them the full
 // figure within 40 m, out beyond 46 m. (The lab switched at 21 m, where 13 % of the figure's 1,222 pixels
 // change visibly at 1080 px and the game's 62 deg: the face and the head's shading. At 40 m it is 48 pixels
@@ -37,13 +38,14 @@ const DETAIL_IN = 5, DETAIL_OUT = 6;
 const BODY_R = 1.45, VIEW_IN = 3, VIEW_OUT = 4;
 // in the mirror's view (src/mirror.js: 30 degrees, a picture about 300 px tall, 30 times a second) within MIRROR_IN m of
 // its camera, kept to MIRROR_OUT: a figure at 50 m is about 20 px tall there, as one at 80 m on a 1080 px screen. Those
-// seen only there use the middle figure except for Mint within 20 m (25 m for a retained actor).
+// limits apply only to the fallback. Mint uses the mirror frustum through its far plane.
 const MIRROR_IN = 50, MIRROR_OUT = 55;
 // one Walk cycle covers 16/15 m, one Run cycle 2.15 m (the lab's catalog.json); faster than RUN: running
 const STRIDE = { Walk: 16 / 15, Run: 2.15 }, RUN = 2.4, STILL = 0.25;
 const FAR_MAX = 320;
 const HIDDEN = 1; // the camera layer of the box figures: no camera draws it
 const TURN = new THREE.Matrix4().makeRotationY(-Math.PI / 2); // the figures face +X, the game's models +Z
+const COATS = SHIRTS.map((c) => new THREE.Color(c));
 const TROUSERS = [0x303e50, 0x393532, 0x48515b, 0x2b2b2b, 0x4a4036, 0x1f2a3a].map((c) => new THREE.Color(c));
 // the far figure's baked shirt and trouser colours (person-far.glb), replaced per instance
 const FAR_SHIRT = new THREE.Color(0x416c79), FAR_TROUSERS = new THREE.Color(0x2b3446);
@@ -58,7 +60,7 @@ const hairFor = (n, style, far) => style === 'bald' ? SKIN_COLOR : far && style 
 // each person's build: height 0.88-1.05 of the figure's 1.845 m (1.62-1.94 m), width 0.92-1.08; it
 // replaces the stop crowd's own height scale (0.85-1.15 of the box figure)
 const unit = (n, k) => (Math.imul(n + k, 0x85ebca6b) >>> 0) / 4294967296;
-const buildOf = (n) => [0.92 + 0.16 * unit(n, 11), 0.88 + 0.17 * unit(n, 3)];
+export const buildOf = (n) => [0.92 + 0.16 * unit(n, 11), 0.88 + 0.17 * unit(n, 3)];
 function rescale(m, w, h) { // (keeps the rotation and the position)
   const e = m.elements;
   for (const [c, k] of [[0, w], [4, h], [8, w]]) {
@@ -174,7 +176,6 @@ export class People {
     this.group.name = 'people';
     scene.add(this.group);
     this.mint = assets.mint && new MintPeople(this.group, assets.mint, NEAR_MAX);
-    this._farPose = new THREE.Matrix4();
     this.far = farBatch(assets.far);
     this.group.add(this.far);
     // the levels' geometries, which the figures share: the full one from person-near.glb, the middle one
@@ -235,7 +236,7 @@ export class People {
   _color(n) { return this.colors[n] || (this.colors[n] = new THREE.Color()); }
 
   // a box crowd (one InstancedMesh); slots: the walkers' records by instance (empty slots: null)
-  _crowd(crowd, slots, tag) {
+  _crowd(crowd, slots) {
     if (!crowd) return;
     crowd.layers.set(HIDDEN);
     for (let i = 0; i < crowd.count; i++) {
@@ -247,13 +248,12 @@ export class People {
       if (e[0] === 0 && e[5] === 0 && e[10] === 0) continue; // (an empty slot: scale 0)
       // (the stop crowd's people are drawn in order of their stops, so their index shifts when a stop
       // drops out of range: keyed, and their hair and trousers chosen, by where they stand)
-      const gx = Math.round(e[12] * 10), gz = Math.round(e[14] * 10);
-      const key = slot || `${tag}${gx},${gz}`, n = slot ? i : (Math.imul(gx, 73856093) ^ Math.imul(gz, 19349663)) >>> 0;
+      const { key, n } = slot ? slot.person || { key: slot, n: i } : crowdPerson(e[12], e[14]);
       const shirt = this._color(this.recs.length);
       if (crowd.instanceColor) crowd.getColorAt(i, shirt);
       // Only ambient footway slots. Stop crowds can board the high-floor fleet.
-      const stroller = !!slot?.walk && i % 23 === 3;
-      const chair = !!this.mint && !!slot?.walk && i % 69 === 11;
+      const stroller = !slot?.person && !!slot?.walk && i % 23 === 3;
+      const chair = !!this.mint && !slot?.person && !!slot?.walk && i % 69 === 11;
       this.recs.push({ key, m, x: e[12], y: e[13], z: e[14], shirt, n, box: null, stroller, chair });
     }
   }
@@ -271,12 +271,12 @@ export class People {
   // passengers: our set's, src/passengerView.js sync's { recs, cars }
   sync(camera, trafficView, gameView, mirror = null, passengers = null) {
     this.recs.length = 0;
-    if (trafficView) this._crowd(trafficView.crowd, trafficView.traffic.slots || [], 'w');
+    if (trafficView) this._crowd(trafficView.crowd, trafficView.traffic.slots || []);
     const game = gameView?.game;
     if (game) {
-      this._crowd(gameView.crowd, null, 's');
+      this._crowd(gameView.crowd, null);
       // (a runner or a walker by their own look, kept as their passenger's, src/passengerView.js)
-      game.runners.forEach((r, k) => this._box(gameView.meshOf(r), r, r.look ?? 1000 + k));
+      game.runners.forEach((r, k) => this._box(gameView.meshOf(r), r.person?.key ?? r, r.person?.n ?? r.look ?? 1000 + k));
       game.obstacles.forEach((o, k) => { if (o.type === 'pedestrian') this._box(gameView.meshOf(o), o, 2000 + k); });
       if (gameView.driver) this._box(gameView.driver, game.action, 3000);
     }
@@ -310,6 +310,7 @@ export class People {
     this._f.setFromProjectionMatrix(this._pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const mc = mirror && mirror.getWorldPosition(this.mcam);
     if (mirror) { mirror.updateMatrixWorld(); this._mf.setFromProjectionMatrix(this._pv.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)); }
+    if (this.mint) return this._textured(camera, c, mc, t, sweep);
     for (const r of this.recs) {
       const was = this.near.has(r.key);
       r.raw = Math.hypot(r.x - c.x, r.y - c.y, r.z - c.z); r.d = r.raw - (was ? KEEP : 0);
@@ -329,20 +330,12 @@ export class People {
       if (!f.mint) this._release(f);
       this.near.delete(k);
     }
-    this.mint?.begin();
-    const zoom = camera.isPerspectiveCamera ? camera.projectionMatrix.elements[5] * Math.tan(31 * Math.PI / 180) : 1;
     let full = 0, mirrored = 0;
     for (const r of near) {
       let f = this.near.get(r.key);
-      const close = r.mirror ? this.mint && r.d < 20 : r.raw < (f?.level === 'full' ? FULL_OUT : FULL_IN);
-      if (this.mint && (close || r.chair)) {
-        if (f && !f.mint) this._release(f);
-        const detail = !r.mirror && r.raw < zoom * (f?.detail ? DETAIL_OUT : DETAIL_IN);
-        this.near.set(r.key, this.mint.add(r, t, TROUSERS[r.n % TROUSERS.length], hairOf(r.n), detail, f?.mint ? f : null));
-      } else {
-        if (!f || f.mint) { f = this._figure(); this.near.set(r.key, f); }
-        this._pose(f, r, t, close ? 'full' : 'middle');
-      }
+      const close = !r.mirror && r.raw < (f?.level === 'full' ? FULL_OUT : FULL_IN);
+      if (!f) { f = this._figure(); this.near.set(r.key, f); }
+      this._pose(f, r, t, close ? 'full' : 'middle');
       if (close) full++;
       if (r.mirror) mirrored++;
     }
@@ -352,8 +345,6 @@ export class People {
     let onCars = 0;
     for (const r of this.recs) {
       if (keep.has(r.key)) continue;
-      // Keep the seated silhouette when the animated slots fill or the chair recedes.
-      if (r.chair && this.mint.chair(r, false, true)) continue;
       if (r.pax?.car >= 0 && r.parent) {
         const b = carFar[r.pax.car]?.[r.pax.seated ? 'seated' : 'standing'];
         if (b && b.count < CAR_FAR) { this._farAt(b, b.count++, r.local, r); onCars++; }
@@ -362,15 +353,52 @@ export class People {
       if (n >= FAR_MAX) continue;
       this._farAt(this.far, n++, r.m.multiply(TURN), r);
     }
-    this.mint?.finish(this.stats);
     this.far.count = n;
     for (const b of [this.far, ...carFar.flatMap((x) => [x.standing, x.seated])]) {
       b.instanceMatrix.needsUpdate = true;
       b.instanceColor.needsUpdate = true;
       b.geometry.attributes.instanceTrousers.needsUpdate = b.geometry.attributes.instanceHair.needsUpdate = true;
     }
-    const far = n + (this.stats.distantChairs || 0);
+    const far = n;
     Object.assign(this.stats, { near: near.length, full, middle: near.length - full, mirror: mirrored, far, onCars, people: this.recs.length });
+  }
+
+  // Render the union of the two views once. The lower index uses the very same
+  // texture, skeleton and gait, including beyond the old 64-actor pool (#1382).
+  _textured(camera, c, mc, t, sweep) {
+    const zoom = camera.isPerspectiveCamera ? camera.projectionMatrix.elements[5] * Math.tan(31 * Math.PI / 180) : 1;
+    let mirrored = 0, onCars = 0;
+    const visible = this._visible ??= [];
+    visible.length = 0;
+    for (const r of this.recs) {
+      const old = this.near.get(r.key);
+      this._sp.center.set(r.x, r.y + 0.9, r.z);
+      this._sp.radius = BODY_R + (old ? VIEW_OUT : VIEW_IN);
+      const main = r.shown !== false && this._f.intersectsSphere(this._sp);
+      r.mirror = !main && !!mc && this._mf.intersectsSphere(this._sp);
+      r.view = main || r.mirror;
+      if (!r.view) continue;
+      const settled = r.pax?.seated || r.pax?.standing;
+      const range = (old?.detail ? DETAIL_OUT : DETAIL_IN) * zoom * (settled ? 0.55 : 1);
+      r.detail = main && this._sp.center.distanceToSquared(c) < range * range;
+      // The box crowd's colour follows its instance index, which changes when
+      // another stop leaves view. The actor owns the clothes across all handoffs.
+      r.shirt = COATS[r.n % COATS.length];
+      visible.push(r);
+    }
+    this.mint.begin(visible);
+    for (const r of visible) {
+      const old = this.near.get(r.key);
+      const f = this.mint.add(r, t, TROUSERS[r.n % TROUSERS.length], hairOf(r.n), r.detail, old);
+      f.seen = sweep;
+      this.near.set(r.key, f);
+      if (r.mirror) mirrored++;
+      if (r.parent) onCars++;
+    }
+    for (const [k, f] of this.near) if (f.seen !== sweep) this.near.delete(k);
+    this.mint.finish(this.stats);
+    Object.assign(this.stats, { near: visible.length, full: this.stats.detailed, middle: this.stats.simplified,
+      mirror: mirrored, far: 0, onCars, people: this.recs.length, culled: this.recs.length - visible.length });
   }
 
   _release(f) {
@@ -381,8 +409,6 @@ export class People {
 
   // one distant figure of a batch: its matrix, its shirt, trousers and hair
   _farAt(b, i, m, r) {
-    if (this.mint && r.local === m) m = this._farPose.copy(m);
-    if (this.mint) fitDistant(m, r);
     b.setMatrixAt(i, m);
     b.setColorAt(i, r.shirt);
     const tr = TROUSERS[r.n % TROUSERS.length], h = hairFor(r.n, styleOf(r.n), true);
@@ -424,7 +450,6 @@ export class People {
     if (f.root.parent !== parent) parent.add(f.root);
     if (r.parent) f.root.matrix.copy(r.local);
     else f.root.matrix.multiplyMatrices(r.m, TURN);
-    if (this.mint) fitDistant(f.root.matrix, r);
     f.root.matrixWorldNeedsUpdate = true;
     if (f.ik) { for (const [b, p, q] of f.rest) { b.position.copy(p); b.quaternion.copy(q); } f.ik = false; }
     if (r.pax) this._posePassenger(f, r.pax);

@@ -162,9 +162,17 @@ function rigOf(gltf, body, max) {
     });
   }
   const stride = sk.bones.length * 16;
-  const data = new Float32Array(stride * max);
+  let data = new Float32Array(stride * max);
   const map = new THREE.DataTexture(data, stride / 4, max, THREE.RGBAFormat, THREE.FloatType);
-  return { map, rail, tip, pole: gltf.userData.pole, seatTop: gltf.userData.seatTop, row: 0, write(f, phase, p, rigid) {
+  return { map, rail, tip, pole: gltf.userData.pole, seatTop: gltf.userData.seatTop, row: 0,
+    reserve(count) {
+      if (count <= max) return;
+      max = THREE.MathUtils.ceilPowerOfTwo(count);
+      map.dispose();
+      data = new Float32Array(stride * max);
+      map.image = { data, width: stride / 4, height: max };
+    },
+    write(f, phase, p, rigid) {
     const frames = p?.blend ? clips.lower : clips[f.motion] || clips.Idle;
     const t = p?.blend ? sitWeight(p) * (frames.length - 1) : (phase - Math.floor(phase)) * frames.length;
     const i = Math.floor(t), w = t - i, a = frames[i], b = frames[(i + 1) % frames.length];
@@ -379,7 +387,8 @@ function transition(f, t, parent, motion, x, z, entryYaw) {
 export class MintPeople {
   constructor(group, gltfs, max) {
     this.group = group;
-    this.max = max;
+    this.capacity = new Array(FILES.length).fill(max);
+    this.counts = new Array(FILES.length).fill(0);
     this.batches = new Map();
     this.rigs = [];
     this.simple = [];
@@ -401,7 +410,21 @@ export class MintPeople {
     });
   }
 
-  begin() {
+  begin(visible = []) {
+    // Reserve by body before writing the first row. Growing midway would change
+    // the normalized texture coordinates of actors already in the batch.
+    const counts = this.counts.fill(0);
+    for (const r of visible) {
+      const id = r.chair ? CHAIR : r.stroller ? 0 : CAST[look(r.n) >>> 28];
+      counts[id]++;
+      if (r.stroller) { counts[STROLLER]++; counts[BABY]++; }
+    }
+    for (let i = 0; i < counts.length; i++) {
+      if (counts[i] <= this.capacity[i]) continue;
+      this.capacity[i] = THREE.MathUtils.ceilPowerOfTwo(counts[i]);
+      this.rigs[i]?.reserve(counts[i]);
+      if (i < 2) this.capacity[SIT + i] = this.capacity[POLE + i] = this.capacity[i];
+    }
     this.overhead = this.poles = this.seated = this.detailed = 0;
     this.babies = this.chairs = this.distantChairs = 0;
     for (const rig of this.rigs) rig.row = 0;
@@ -412,16 +435,22 @@ export class MintPeople {
     const key = simple ? id + FILES.length : id;
     let list = this.batches.get(parent);
     if (!list) this.batches.set(parent, list = new Map());
-    if (list.has(key)) return list.get(key);
+    const max = this.capacity[id], old = list.get(key);
+    if (old) {
+      if (old.instanceMatrix.count >= max) return old;
+      parent.remove(old);
+      old.dispose();
+      old.geometry.dispose();
+    }
     const src = this.bodies[id], geo = new THREE.BufferGeometry();
     geo.setIndex(simple ? this.simple[id] : src.geometry.index);
     Object.assign(geo.attributes, src.geometry.attributes);
     const attr = (name, size) => geo.setAttribute(name,
-      new THREE.InstancedBufferAttribute(new Float32Array(this.max * size), size).setUsage(THREE.DynamicDrawUsage));
+      new THREE.InstancedBufferAttribute(new Float32Array(max * size), size).setUsage(THREE.DynamicDrawUsage));
     if (id < STROLLER) for (const name of ['coat', 'accent', 'legs', 'shoes']) attr(name, 3);
     if (id < SIT) attr('poseRow', 1);
     if (id === CHAIR) attr('travel', 1);
-    const b = new THREE.InstancedMesh(geo, src.material, this.max);
+    const b = new THREE.InstancedMesh(geo, src.material, max);
     b.name = 'mint-' + FILES[id];
     b.count = 0;
     // Keep room for the swing of the limbs. People.sync keeps actors several metres outside the
@@ -435,7 +464,6 @@ export class MintPeople {
 
   chair(r, detail, distant = false) {
     const b = this.batch(this.group, CHAIR, !detail);
-    if (b.count === this.max) return null;
     const i = b.count++;
     b.setMatrixAt(i, r.m);
     b.geometry.attributes.travel.setX(i, r.s.dist);
