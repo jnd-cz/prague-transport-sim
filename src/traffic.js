@@ -3109,7 +3109,7 @@ export class Traffic {
   // src/rideGame.js): on `walk` at s going dir, faded in from `alpha`. `to`: { s, done(w, slot) } its way's end, a
   // platform's access, where done takes it off (true) or it walks on as any (false). With no slot free it takes the slot of
   // the walker farthest from where it starts (not one bound for a stop): the stop's own come first. The walker, or null
-  walkerAt(walk, s, dir, to = null, alpha = 0) {
+  walkerAt(walk, s, dir, to = null, alpha = 0, person = null) {
     if (!this.slots) this.slots = new Array(this.walkerCap).fill(null);
     let i = this.slots.indexOf(null);
     if (i < 0) {
@@ -3120,6 +3120,13 @@ export class Traffic {
     if (i < 0) return null;
     const w = { walk, s, dir, v: 1.1 + this.rand() * 0.5, side: walk.plat ? 0 : (this.rand() - 0.5) * 1.2, alpha, goal: 80 + this.rand() * 400,
       walked: 0, to };
+    // A rider's appearance and identity travel with them, independently of the pool slot. A
+    // slot can be reused by the next arrival while its previous walker is still in the saloon.
+    if (to && !person) {
+      this.arrivals = (this.arrivals ?? 0) + 1;
+      person = { key: `w${this.arrivals}`, n: Math.imul(this.arrivals, 0x9e3779b1) >>> 0 };
+    }
+    w.person = person;
     if (to) w.goal = Infinity; // (no door on the way: it goes to the stop)
     this.slots[i] = w;
     return w;
