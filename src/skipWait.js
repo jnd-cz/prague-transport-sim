@@ -15,7 +15,8 @@ export const FAST = 20;       // times the clock's own pace while a wait is skip
 export const SKIP_TO = 60;    // s before the departure the skip ends at
 export const SKIP_MIN = 30;   // s: a wait shorter than this past SKIP_TO is not offered
 export const SKIP_NEAR = 300; // m from the tram's front to the stop's stopping point
-export const BUDGET = 10;     // ms of a frame the steps beyond its own may take
+// With city cars and walkers, 10 ms left a skipped wait at 3× on the test run (#1193).
+export const BUDGET = 35;     // ms of a frame the steps beyond its own may take
 
 // The run's stop a wait may be skipped for, or null: its next stop, with a departure, the tram standing
 export function waitFor(game, ride) {

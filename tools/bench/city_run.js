@@ -67,26 +67,60 @@ function secondly(A, R) {
 
 // Drive the ride now with the autopilot from where it stands, `h` s a step, until `until(A)` or the stuck watch; the
 // watchers stepped with it. Returns the stuck place (m along the run) or null.
-async function drive(A, { h, chunk, limit, until, each = () => {} }) {
-  const G = A.game;
+// (the feed loads nothing of its own meanwhile, src/networkFeed.js `auto`: a frame drawn between two chunks, once a
+// second where the page draws, as a replay from the address does, would hand the sinks tiles at another step than the
+// check's run, and its cars and walkers part from there)
+// `pace()`: null, the steps one after another as fast as they go (a check); else the game's seconds a second of the
+// wall's (0: none), the steps then spread over the page's frames, each drawn, the chunks and their syncs the same
+// (watched, replayTo `watch`: a seed's run as its check drives it, at a pace to look at, #1193). The feed then loads the
+// next chunk's tiles ahead (prefetch) without handing them over: a sync waits only where they are late.
+async function drive(A, { h, chunk, limit, until, each = () => {}, pace = () => null }) {
+  const G = A.game, F = A.traffic?.feed, auto = F?.auto;
   const stuck = stuckWatch(G);
-  let steps = 0, lastSecond = -Infinity, stood = null;
-  await new Promise((resolve) => {
-    const tick = () => {
-      for (let k = 0; k < chunk; k++) {
-        if (until(A) || steps >= limit) { resolve(); return; }
-        each('before');
-        A.step(h);
-        steps++;
-        each('after');
-        if (G.clock - lastSecond >= 1) { lastSecond = G.clock; each('second'); }
+  let steps = 0, lastSecond = -Infinity, stood = null, owed = 0, last = null;
+  const one = () => {
+    each('before');
+    A.step(h);
+    steps++;
+    each('after');
+    if (G.clock - lastSecond >= 1) { lastSecond = G.clock; each('second'); }
+  };
+  const frame = () => new Promise((r) => requestAnimationFrame(r));
+  if (F) F.auto = false;
+  try {
+    await settled(A);
+    for (;;) {
+      for (let k = 0; k < chunk;) {
+        if (until(A) || steps >= limit) return stood;
+        const r = pace();
+        if (r === null) { one(); k++; last = null; continue; }
+        // (watched: the steps the frame's time owes at the pace, the chunk's end not passed; a second's worth at most)
+        const t = await frame();
+        owed = last === null ? 0 : Math.min(owed + ((t - last) / 1000) * r / h, r / h);
+        last = t;
+        while (owed >= 1 && k < chunk && !until(A) && steps < limit) { one(); k++; owed--; }
+        if (k < chunk) prefetch(A);
       }
-      if (stuck() !== null) { stood = Math.round(relOf(A)); resolve(); return; }
-      setTimeout(tick, 0);
-    };
-    tick();
-  });
-  return stood;
+      if (stuck() !== null) { stood = Math.round(relOf(A)); return stood; }
+      await settled(A);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  } finally { if (F) F.auto = auto; }
+}
+
+// The tiles' network layers round the traffic's focus loaded (src/networkFeed.js sync), before a chunk of steps: what
+// the walkers walk and the lanes stand on is the same at each step of a seed's runs (as tools/bench/u3.js); at once
+// where the ride has no traffic
+function settled(A) {
+  const X = A.traffic;
+  if (!X?.feed) return Promise.resolve();
+  const [x, y] = X.traffic.focus();
+  return X.feed.sync(x, y).catch((e) => console.warn('the network feed', e));
+}
+// (watched: the tiles of the next sync loaded ahead round the focus now, handed over only by it)
+function prefetch(A) {
+  const X = A.traffic;
+  if (X?.feed?.prefetch) X.feed.prefetch(...X.traffic.focus());
 }
 
 // The run on the page driven through its first trip by the autopilot; per check asked its result, as the line game's.
@@ -165,8 +199,12 @@ export async function open(route, seed, { at = 8 * 3600 } = {}) {
 }
 
 // `&at=S` with a run's address and its seed (src/cityDrive.js): the run driven as run() drives it, to S m along its route,
-// then handed over paused with the inspector on, as the line game's ?seed=&at= (src/main.js replayTo)
-export async function replayTo(at, { h = 1 / 30, chunk = 600 } = {}) {
+// then handed over paused with the inspector on, as the line game's ?seed=&at= (src/main.js replayTo).
+// `watch` (`&watch=P`, the user, 2026-12-15, #1193): not handed over at S; the check's drive goes on from there to the
+// trip's end, drawn, P times the game's own pace (`&watch` alone: 1; without `&at`: from the run's start). One drive to
+// S and past it: the steps, the chunks and their syncs are the check's, so what is seen is what the check saw. The
+// player's pause (P, the menu) holds it; the end, or the stuck watch, hands the ride over paused as at S.
+export async function replayTo(at, { h = 1 / 30, chunk = 600, watch = 0 } = {}) {
   const A = window.ride, G = A?.game, L = A?.ride.line;
   if (!L || !G.onRun) { console.warn('replay: no run on this page'); return; }
   A.paused = true;
@@ -176,10 +214,27 @@ export async function replayTo(at, { h = 1 / 30, chunk = 600 } = {}) {
   // (S m along the route, or HH:MM[:SS] of the game's clock)
   const clock = mm === undefined ? null : hh * 3600 + mm * 60 + (ss || 0), m = clock === null ? +at : null;
   const there = () => (clock === null ? relOf(A) >= m : G.clock >= clock);
-  window.headless = true; // (the frames draw once a second meanwhile)
-  await drive(A, { h, chunk, limit: 1e6, until: () => there() || !G.onRun || G.finished, each: (when) => {
-    if (when === 'second') document.title = `Replay: s ${Math.round(relOf(A))}, ${clockOf(G.clock)} (to ${at})`;
-  } });
+  // (the frames draw nothing meanwhile, as in the check's run, tools/headless.py: a frame drawn loads the scenery's tiles
+  // round the camera, whose heights the cars read where they are held, src/cityTraffic.js cityGround, and the replay would
+  // part from the run it replays; city17 seed 1 between 3 and 7 km. Its progress in the page's title)
+  const drew = window.headlessDraw, goal = L.s0 + L.rec.trips[0].s1 - 1;
+  let seen = false;
+  const watching = () => {
+    if (!watch || !(seen ||= there())) return false;
+    if (window.headless) { window.headless = false; window.headlessDraw = drew; G.msg(`Watching the check's drive, seed ${new URLSearchParams(location.search).get('seed')}, from s ${Math.round(relOf(A))}`, 'info', 6); }
+    return true;
+  };
+  window.headless = true;
+  window.headlessDraw = false;
+  window.watchedRun = watch ? { get watching() { return seen; }, stop: null } : null; // (stop: a test's end, tools/test_city_watch.py)
+  try {
+    await drive(A, { h, chunk, limit: 1e6,
+      until: () => (watch ? A.ride.s >= goal : there()) || !G.onRun || G.finished || (watch && window.watchedRun?.stop?.()),
+      pace: () => (watching() ? (G.paused ? 0 : watch) : null),
+      each: (when) => {
+        if (when === 'second') document.title = `${seen ? 'Watching' : 'Replay'}: s ${Math.round(relOf(A))}, ${clockOf(G.clock)}${seen ? '' : ` (to ${at})`}`;
+      } });
+  } finally { window.headlessDraw = drew; }
   window.headless = false;
   document.title = `Replay: s ${Math.round(relOf(A))}, ${clockOf(G.clock)}`;
   A.paused = false;

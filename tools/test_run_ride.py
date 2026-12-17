@@ -169,8 +169,10 @@ def main_test(base):
                                                   ("penalty", "late", 80)], r["departed"]
         assert pts(r["missed"]) == ("penalty", "missed", 150)
         assert r["zone"] == [[80, 112], [97, 109], [80, 112]], r["zone"]
-        # the run again, on the autopilot through two turns (#1184)
-        page.goto(f"{base}/index.html?line=city&radio=0&trip={b['trip']}&day={b['date']}&trams=0")
+        # the run again, on the autopilot through two turns (#1184), the timetable kept on a free track: without the
+        # timetable's trams and the cars (#1193: on Smíchov a car on our rails queued at a red held it 69 s, the trip's stops
+        # 121-198 s late; what the traffic costs a run is the seeded checks', tools/bench/city_run.js)
+        page.goto(f"{base}/index.html?line=city&radio=0&trip={b['trip']}&day={b['date']}&trams=0&cars=0")
         page.wait_for_function("() => window.ride && window.ride.ride.line")
         a = page.evaluate(AUTO, 2)
         print(json.dumps({k: v for k, v in a.items() if k != "log"}, ensure_ascii=True))
