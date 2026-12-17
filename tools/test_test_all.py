@@ -106,6 +106,15 @@ class Turns(unittest.TestCase):
                 # (the tests without a browser run in the parent's turn, shared or not)
                 self.assertIsInstance(test_all.turn("python", True, [self.PLAIN]), contextlib.nullcontext)
 
+    def test_killed_functional_phase_cannot_leave_a_passing_total(self):
+        for rc in (0, 86):
+            stopped = SimpleNamespace(stdout=["partial output\n"], wait=lambda rc=rc: rc)
+            timing = SimpleNamespace(stdout=["2 passed, 0 failed, 0 skipped in 3 s\n"], wait=lambda: 0)
+            phases = [contextlib.nullcontext(stopped), contextlib.nullcontext(timing)]
+            with mock.patch.object(test_all.subprocess, "Popen", side_effect=phases), contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertNotEqual(test_all.full_browser(25), 0)
+            self.assertTrue(out.getvalue().splitlines()[-1].startswith("INCOMPLETE: missing functional"))
+
     def test_the_full_matrix_runs_both_processes_and_combines_their_results(self):
         functional = SimpleNamespace(stdout=["6 passed, 1 failed, 2 skipped in 9 s\n"], wait=lambda: 1)
         timing = SimpleNamespace(stdout=["2 passed, 0 failed, 0 skipped in 3 s\n"], wait=lambda: 0)

@@ -42,6 +42,7 @@ import json
 import os
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -391,6 +392,10 @@ class Release:
                                      "https://github.com/jnd-cz/prague-transport-sim/releases") from e
                 last = f"HTTP {e.code}"
             except OSError as e:
+                reason = e.reason if isinstance(e, urllib.error.URLError) else e
+                if isinstance(reason, ssl.SSLCertVerificationError):
+                    raise SystemExit(f"{url}: certificate verification failed ({reason}). "
+                                     "Check the system clock and the trusted CA certificates available to Python.") from e
                 last = str(e)
         raise SystemExit(f"{url}: {last} ({TRIES} tries)")
 

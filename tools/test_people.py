@@ -139,10 +139,13 @@ SYNTHETIC = """async () => {
   out.mint.paused = rows.every((a, i) => a.every((x, j) => x === mint.mint.rigs[i].map.image.data[j]));
   // Move only the camera. The two thresholds must use actual distance, not the
   // five-metre ranking bonus for a returning actor. Zoom in from the same spot.
+  const shirtMap = mother.batch.material.map;
+  out.mint.detailViews = [];
   const approach = (distance, zoom = 1) => {
     cam.position.x = 3.05 - distance;
     cam.zoom = zoom; cam.updateProjectionMatrix(); draw();
     const f = mint.near.get(pram);
+    out.mint.detailViews.push([f.detail, !!shirtMap && f.batch.material.map === shirtMap]);
     return f.batch.geometry.index.count / 3;
   };
   out.mint.detailSteps = [approach(10.6), approach(14), approach(10.6), approach(8), approach(16), approach(16, 2)];
@@ -160,6 +163,7 @@ SYNTHETIC = """async () => {
   const rider = slots[11]; rider.walk = {};
   cam.position.x = 4; draw(); gl.render(street, cam);
   const wheel = () => mint.near.get(rider).batch;
+  const wheelMap = wheel().material.map;
   const dist = () => wheel().geometry.attributes.travel.getX(mint.near.get(rider).index);
   const d0 = dist(), full = wheel().geometry.index.count;
   const radii = new Set(wheel().geometry.attributes._axle.array.filter((_, i) => i % 2 === 0));
@@ -173,9 +177,11 @@ SYNTHETIC = """async () => {
   out.mint.rolling = radii.size === 3 && radii.has(0) && Math.abs(d1 - d0 - 0.5) < 1e-5 && dist() === d1;
   cam.position.x = -8; draw();
   out.mint.wheelLOD = [full / 3, wheel().geometry.index.count / 3];
+  out.mint.wheelTexture = !!wheelMap && wheel().material.map === wheelMap;
   out.mint.hubs = hubs && separate();
   cam.position.x = -100; draw();
   out.mint.wheelFar = wheel().geometry.index.count / 3;
+  out.mint.wheelTexture &&= wheel().material.map === wheelMap;
   cam.position.x = 0;
   mint.sync(cam, null, { ...gameView, crowd });
   out.mint.atStop = [mint.stats.babies, mint.stats.strollers, mint.stats.chairs, mint.stats.mint];
@@ -559,6 +565,17 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def log_request(self, code="-", size="-"):
+        if isinstance(code, int) and code >= 400:
+            print(f"{self.server.phase}: HTTP {code} {getattr(self, 'path', '?')}", file=sys.stderr, flush=True)
+
+    def handle(self):
+        try:
+            super().handle()
+        except Exception as exc:
+            print(f"{self.server.phase}: server {getattr(self, 'path', '?')}: {exc!r}", file=sys.stderr, flush=True)
+            raise
+
 
 def doors_open(cars, front_only):
     """The drawn doors ("Front:1.00 ..." a car, its clips' share of their way): all open, or the first car's front door alone."""
@@ -599,6 +616,22 @@ def main():
     check_packs()
     faulthandler.dump_traceback_later(900, exit=True)  # the whole test: page.evaluate has no time limit
     server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    errors = []
+
+    # A stuck evaluate() can end in faulthandler's hard exit. Flush the last
+    # phase and any connection failures immediately, before that can happen.
+    def phase(name):
+        server.phase = name
+        print(f"people: {name}", file=sys.stderr, flush=True)
+
+    def page_error(error):
+        errors.append(str(error))
+        print(f"{server.phase}: page error: {error}", file=sys.stderr, flush=True)
+
+    def request_failed(req):
+        print(f"{server.phase}: {req.method} {req.url}: {req.failure}", file=sys.stderr, flush=True)
+
+    phase("synthetic")
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     data = os.path.exists(os.path.join(ROOT, "data", f"line{args.line}.json"))
@@ -607,13 +640,17 @@ def main():
         with sync_playwright() as p:
             browser = gpu.launch(p)[0]
             page = browser.new_page(viewport={"width": 960, "height": 540})
-            errors = []
-            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.on("pageerror", page_error)
+            page.on("requestfailed", request_failed)
             page.on("console", lambda m: errors.append(m.text) if "Shader Error" in m.text else None)
             page.route(base + "/__people.html", lambda route: route.fulfill(
                 content_type="text/html", body=f"<!doctype html><html><head>{importmap()}</head><body></body></html>"))
             page.goto(base + "/__people.html")
             r["synthetic"] = s = page.evaluate(SYNTHETIC)
+            # Compare behavior alongside the mesh snapshots during the #1385
+            # pilot. At 10.6 m the level depends on the direction of approach.
+            detailed, simple, *steps = s["mint"]["detailSteps"]
+            chair, reduced = s["mint"]["wheelLOD"]
             want = {
                 "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"]) == (100, 99) and s["mint"]["calls"] <= 30,
                 "Mint reversible seats": s["mint"]["tested"] == 14 and s["mint"]["reverse"] < 1e-5,
@@ -624,6 +661,10 @@ def main():
                 "Mint boy keeps his height": s["mint"]["child"],
                 "Mint mixed detail": 0 < s["mint"]["detailed"] < s["mint"]["simplified"] and 0 < s["mint"]["tris"] < 330000,
                 "Mint hand and face detail, hysteresis, zoom": s["mint"]["detailSteps"] == [5800, 2200, 2200, 5800, 2200, 5800],
+                "Mint keeps the texture through hysteresis and zoom":
+                    s["mint"]["detailViews"] == [[detail, True] for detail in (True, False, False, True, False, True)],
+                "Mint reduces geometry and restores it on approach and zoom":
+                    0 < simple < detailed and steps == [simple, detailed, simple, detailed],
                 "Mint stable pose and clothes": s["mint"]["same"],
                 "Two packs, lab survives missing or corrupt Mint": s["mint"]["packs"],
                 "Mint textures decoded and shared": s["mint"]["textures"],
@@ -634,6 +675,8 @@ def main():
                 "Mint wheelchair rolls and pauses": s["mint"]["rolling"] and s["mint"]["wheelLOD"] == [6507, 1811],
                 "Mint wheels independent of forks": s["mint"]["hubs"],
                 "Mint distant wheelchair": s["mint"]["wheelFar"] == 1811,
+                "Mint wheelchair retains reduced textured geometry at distance":
+                    s["mint"]["wheelTexture"] and 0 < s["mint"]["wheelFar"] == reduced < chair,
                 "Mint step boarding only on foot": s["mint"]["atStop"] == [0, 0, 0, 100],
                 "Mint pause and LOD": s["mint"]["paused"] and s["mint"]["beyond"] == 100,
                 "A hidden passenger no longer stands on the platform": s["mint"]["claimed"],
@@ -676,8 +719,11 @@ def main():
                 for mode in ("", "&boxpeople"):
                     requests.clear()
                     # (one seed for both, so the two drives are the same run)
-                    page.goto(f"{base}/?line={args.line}&seed=7{mode}", timeout=300000)
+                    route = f"?line={args.line}&seed=7{mode}"
+                    phase(f"{route} menu")
+                    page.goto(f"{base}/{route}", timeout=300000)
                     page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+                    phase(f"{route} start")
                     expected = [] if mode else [base + "/assets/people/fallback.bin", base + "/assets/people/mint/mint.bin"]
                     if sorted(requests) != expected:
                         fails.append(f"people requests {mode}: {requests}")
@@ -689,6 +735,7 @@ def main():
                             fails.append("?boxpeople: the figures loaded anyway")
                         page.click("#btnStart")
                         page.wait_for_function("() => window.game && window.traffic && window.camera", timeout=60000)
+                        phase(f"{route} drive")
                         box = page.evaluate(GAME)["state"]
                         if box != r["game"]["state"]:
                             diff = [k for k in box if box[k] != r["game"]["state"].get(k)]
@@ -696,6 +743,7 @@ def main():
                         continue
                     page.click("#btnStart")
                     page.wait_for_function("() => window.game && window.traffic && window.camera", timeout=60000)
+                    phase(f"{route} drive")
                     r["game"] = gm = page.evaluate(GAME)
                     want = {
                         "One record per passenger after switching from cab to exterior": gm["unique"],
@@ -713,6 +761,7 @@ def main():
                     }
                     fails += [f"game: {k}" for k, ok in want.items() if not ok]
                     # (#249: those walking in and the runner, one figure each into the car; the late one not waited for)
+                    phase(f"{route} boarding")
                     r["scene"] = sc = page.evaluate(SCENE)
                     if not sc["rise"] or sc["rise"][0] > 0.001 or not 0 < sc["rise"][1] < 0.06:
                         fails.append(f"Mint rise endpoint and largest step in metres {sc['rise']}")
