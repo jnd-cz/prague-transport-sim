@@ -85,6 +85,13 @@ export function walkOffStep(a, dt) {
   return step;
 }
 
+// A crowd instance can change slots when the previous platform falls out of view. Identify the
+// person by their place as drawn (the instance matrix holds single-precision coordinates).
+export function crowdPerson(x, z) {
+  const gx = Math.round(Math.fround(x) * 10), gz = Math.round(Math.fround(z) * 10);
+  return { key: `s${gx},${gz}`, n: (Math.imul(gx, 73856093) ^ Math.imul(gz, 19349663)) >>> 0 };
+}
+
 // The people waiting at one of our stops, each where they stand: the first `count` of the stop's own stream (they stand where
 // they stood), 2-26 m behind the stop point, across its band (#249: 0.9 m in from a platform's inner edge, 0.4 m past a
 // Vienna-type stop's kerb, 1.6 m deep at most and 0.3 m short of the outer edge; it was 2.4-4 m right of the track at every
