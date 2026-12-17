@@ -170,7 +170,9 @@ if __name__ == "__main__":
         print("skipped: needs " + ", ".join(NEEDS))
         sys.exit(0)
     sys.stdout.reconfigure(line_buffering=True)
-    faulthandler.dump_traceback_later(2400, exit=True)  # (a test that drives a page has a time limit: continuing a run takes ~4 min)
+    # (a test that drives a page has a time limit: the whole test took 199-292 s in the queue's history of 2026-12-14,
+    # Continue 3-4 s of it on a quiet machine and the autopilot's drive of trip 3 most of the rest; ~3x the longest)
+    faulthandler.dump_traceback_later(900, exit=True)
     server = serve.Server(("127.0.0.1", 0), lambda *a: Quiet(*a, directory=args.root))
     server.identity, server.rate, server.lan = None, 0, False
     threading.Thread(target=server.serve_forever, daemon=True).start()

@@ -297,8 +297,58 @@ class DeployTest(unittest.TestCase):
         json.dump({**cfg, "targets": {"alpha": self.ALPHA}}, open(deploy.CONFIG, "w"))
         some = [*SOME, "reviews.html", "reports/review/track-heights.json"]
         with mock.patch.object(deploy, "files", lambda: iter(some)), mock.patch.object(deploy, "tag", lambda c: tags), \
-                mock.patch.object(deploy, "checks", lambda dirty, public=False: deploy.git("rev-parse", "HEAD")):
+                mock.patch.object(deploy, "checks", lambda dirty, public=False: deploy.git("rev-parse", "HEAD")), \
+                mock.patch.object(deploy, "unchecked", lambda commit: list(self.unchecked_says)):
             return self.run_deploy_target("alpha", *args)
+
+    unchecked_says = ()  # (what GitHub's check runs say against the commit: nothing, they passed)
+
+    def test_public_target_only_from_a_commit_whose_check_runs_passed(self):
+        # #721: an alpha whose CI failed or still runs is no release; a dry run says so and goes on
+        self.unchecked_says = ["tools: failure"]
+        with self.assertRaises(SystemExit) as e:
+            self.alpha()
+        self.assertIn("no passed check run: tools: failure", str(e.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.server, "version.json")))
+        out = io.StringIO()
+        with mock.patch("sys.stdout", out):
+            self.alpha("--dry-run")
+        self.assertIn("has no passed check run (tools: failure): a deploy would stop here", out.getvalue())
+        self.unchecked_says = []
+        self.alpha()
+        self.assertTrue(os.path.exists(os.path.join(self.server, "version.json")))
+
+    def test_check_runs(self):
+        def api(runs):
+            return lambda path: {"check_runs": runs}
+        ok = {"name": "tools", "status": "completed", "conclusion": "success"}
+        self.assertEqual(deploy.unchecked("abc", api([ok])), [])
+        self.assertEqual(deploy.unchecked("abc", api([ok, {"name": "names-its-issue", "status": "completed", "conclusion": "skipped"}])), [])
+        self.assertEqual(deploy.unchecked("abc", api([])), ["no check run 'tools'"])
+        self.assertEqual(deploy.unchecked("abc", api([{**ok, "conclusion": "failure"}])), ["tools: failure"])
+        self.assertEqual(deploy.unchecked("abc", api([{**ok, "status": "in_progress", "conclusion": None}])), ["tools is in_progress"])
+        self.assertEqual(deploy.unchecked("abc", api([ok, {"name": "other", "status": "completed", "conclusion": "cancelled"}])),
+                         ["other: cancelled"])
+        asked = []
+        deploy.unchecked("f00", lambda path: asked.append(path) or {"check_runs": [ok]})
+        self.assertEqual(asked, ["repos/jnd-cz/prague-transport-sim/commits/f00/check-runs?per_page=100"])
+
+    def test_a_draft_section_is_no_release(self):
+        root = os.path.join(self.tmp, "drafts")
+        os.makedirs(root)
+        for name, head in (("CHANGELOG.md", "## alpha-7 (koncept)"), ("CHANGELOG.en.md", "## alpha-7 (draft)")):
+            open(os.path.join(root, name), "w", encoding="utf-8").write(f"# x\n\n<!-- help -->\n{head}\n\n- y\n\n## alpha-6 (29. 11. 2026)\n")
+        self.assertEqual(deploy.unlisted("alpha-7", root), ["CHANGELOG.md", "CHANGELOG.en.md"])
+        self.assertEqual(deploy.unlisted("alpha-6", root), [])
+        dated = {"CHANGELOG.md": "## alpha-7 (15. 12. 2026)\n", "CHANGELOG.en.md": "## alpha-7 (2026-12-15)\n"}
+        self.assertEqual(deploy.unlisted("alpha-7", read=dated.get), [])
+
+    def test_every_site_has_the_licences_of_its_data(self):
+        site = deploy.site(deploy.git("rev-parse", "HEAD"), github=False)
+        text = site["data/LICENCES.md"].decode("utf-8")
+        self.assertIn("Open Database License (ODbL) 1.0", text)
+        self.assertIn("datový podklad © IPR Praha", text)
+        self.assertIn("data/LICENCES.md", deploy.site(deploy.git("rev-parse", "HEAD"), github=False, public=True))
 
     def run_deploy_target(self, name, *args):
         self.ftp = FakeFtp(self.server)
@@ -626,6 +676,152 @@ class SiteFiles(unittest.TestCase):
             for f in ("line17.json", "line17.streets.bin", "line17.streets.json", "line17.ground.bin", "line17.ground.json"):
                 open(os.path.join(root, "data", f), "w").close()
             self.assertEqual(sorted(make_dist.files(root)), ["data/line17.ground.bin", "data/line17.ground.json", "data/line17.json"])
+
+
+class Done:
+    def __init__(self, code=0):
+        self.returncode = code
+
+
+class TagRelease(unittest.TestCase):
+    """--tag: an alpha released in one command (#721), git, GitHub and the steps faked."""
+    T, C = "alpha-7", "c0ffee" * 6 + "abcd"
+    OK = {"name": "tools", "status": "completed", "conclusion": "success"}
+    LOGS = {"CHANGELOG.md": "## alpha-7 (15. 12. 2026)\n", "CHANGELOG.en.md": "## alpha-7 (2026-12-15)\n"}
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        cfg = os.path.join(self.tmp, "deploy.local.json")
+        json.dump({"host": "ftp.example", "user": "u", "targets": {"alpha": {"user": "a", "url": "https://sim.example/", "public": True}}},
+                  open(cfg, "w"))
+        self.wt = os.path.join(self.tmp, f"tg-{self.T}")
+        self.tags, self.remote, self.runs, self.logs, self.ran = {self.T: self.C}, {self.T: self.C}, [self.OK], dict(self.LOGS), []
+        for p in (mock.patch.object(deploy, "CONFIG", cfg), mock.patch.object(deploy, "git", self.git),
+                  mock.patch.object(deploy, "git_show", lambda c, n: self.logs.get(n, "") if c == self.C else ""),
+                  mock.patch.object(deploy, "worktree_for", lambda t: self.wt),
+                  mock.patch.object(deploy, "checkout_state", lambda wt: self.state)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def git(self, *a):
+        if a[:2] == ("tag", "-l"):
+            return a[2] if a[2] in self.tags else ""
+        if a[:3] == ("rev-parse", "--verify", "--quiet"):
+            return self.tags[a[3].split("^")[0]]
+        if a[0] == "ls-remote":
+            return "\n".join(f"{c}\trefs/tags/{t}" for t, c in self.remote.items())
+        if a[:2] == ("worktree", "add"):
+            os.makedirs(a[3])
+            self.ran.append(["git", *a])
+            return ""
+        raise AssertionError(a)
+
+    def step(self, cmd, cwd=None, **kw):
+        self.ran.append(cmd)
+        if cmd[:3] == ["git", "worktree", "remove"]:
+            shutil.rmtree(cmd[-1])
+        return Done(self.fails if any(self.failing in c for c in cmd) else 0)
+
+    fails, failing, state = 1, "nothing fails", (C, False)   # (a checkout of the tag already there: clean, at it)
+
+    def release(self, *args, answer="y", tty=True):
+        a = deploy.argparse.Namespace(tag=self.T, target="alpha", yes="--yes" in args, no_data="--no-data" in args)
+        stdin = mock.Mock(isatty=lambda: tty)
+        with mock.patch.object(deploy.sys, "stdin", stdin), mock.patch("sys.stdout", io.StringIO()) as out:
+            try:
+                deploy.release(a, json.load(open(deploy.CONFIG)), run=self.step, api=lambda path: {"check_runs": self.runs},
+                               ask=lambda q: answer)
+            finally:
+                self.out = out.getvalue()
+
+    def steps(self):
+        """What ran, by name."""
+        names = []
+        for c in self.ran:
+            s = " ".join(c)
+            names.append("worktree add" if "worktree add" in s else "worktree remove" if "worktree remove" in s else
+                         "data-fetch" if "snapshot.py data-fetch" in s else "release build" if "data_release.py build" in s else
+                         "release upload" if "data_release.py upload" in s else "dry run" if "--dry-run" in s else
+                         "deploy" if "deploy.py" in s else s)
+        return names
+
+    def test_tag_reads_the_deploy_checkouts_config(self):
+        # A release checkout beside tg-deploy has no config of its own.
+        with mock.patch.object(deploy, "DEPLOY_CHECKOUT_CONFIG", deploy.CONFIG), \
+                mock.patch.object(deploy, "CONFIG", os.path.join(self.tmp, "runner", "deploy.local.json")), \
+                mock.patch.object(deploy, "release") as release:
+            deploy.main(["--target", "alpha", "--tag", self.T])
+            args, conf = release.call_args.args
+            self.assertEqual(args.tag, self.T)
+            self.assertEqual(deploy.target(conf, args.target)["url"], "https://sim.example/")
+            with self.assertRaisesRegex(SystemExit, "no deploy.local.json"):
+                deploy.main(["--target", "alpha", "--dry-run"])
+
+    def test_a_release_in_one_command(self):
+        self.release()
+        self.assertEqual(self.steps(), ["worktree add", "data-fetch", "release build", "dry run", "deploy", "release upload",
+                                        "worktree remove"])
+        dep = next(c for c in self.ran if "deploy.py" in " ".join(c) and "--dry-run" not in c)
+        self.assertEqual(dep[-3:], ["tools/deploy.py", "--target", "alpha"])   # (the tag's own deploy.py, the normal deploy)
+        build = next(c for c in self.ran if "build" in c)
+        self.assertEqual(build[-4:], ["--root", self.wt, "--tag", self.T])
+        self.assertFalse(os.path.exists(self.wt))
+        self.assertIn("alpha-7 released", self.out)
+
+    def test_without_the_data_release(self):
+        self.release("--no-data")
+        self.assertEqual(self.steps(), ["worktree add", "data-fetch", "dry run", "deploy", "worktree remove"])
+
+    def test_it_asks_and_a_no_stops_after_the_dry_run(self):
+        with self.assertRaises(SystemExit) as e:
+            self.release(answer="n")
+        self.assertEqual(str(e.exception), "not deployed")
+        self.assertEqual(self.steps()[-1], "dry run")
+        self.ran = []
+        with self.assertRaises(SystemExit) as e:   # (nobody to ask: --yes says it; the checkout at the tag is reused)
+            self.release(tty=False)
+        self.assertIn("with --yes", str(e.exception))
+        self.assertEqual(self.steps(), ["data-fetch", "release build", "dry run"])
+        self.ran = []
+        self.release("--yes", tty=False)
+        self.assertIn("deploy", self.steps())
+
+    def test_a_step_that_fails_stops_it_and_keeps_the_checkout(self):
+        self.failing = "data_release.py"
+        with self.assertRaises(SystemExit) as e:
+            self.release()
+        self.assertIn("the data release, built failed", str(e.exception))
+        self.assertNotIn("deploy", self.steps())
+        self.assertTrue(os.path.exists(self.wt))
+
+    def test_refusals_before_anything_runs(self):
+        cases = [("tags", {}, "no tag alpha-7 here"), ("remote", {}, "is not on GitHub"),
+                 ("remote", {self.T: "beef" * 10}, "is not on GitHub"),
+                 ("runs", [], "no passed check run: no check run 'tools'"),
+                 ("runs", [{**self.OK, "conclusion": "failure"}], "no passed check run: tools: failure"),
+                 ("logs", {"CHANGELOG.md": "## alpha-7 (koncept)\n", "CHANGELOG.en.md": self.LOGS["CHANGELOG.en.md"]},
+                  "or a draft ('(koncept)', '(draft)'), in CHANGELOG.md")]
+        for attr, value, said in cases:
+            with self.subTest(said):
+                saved = getattr(self, attr)
+                setattr(self, attr, value)
+                try:
+                    with self.assertRaises(SystemExit) as e:
+                        self.release()
+                    self.assertIn(said, str(e.exception))
+                    self.assertEqual(self.ran, [])
+                finally:
+                    setattr(self, attr, saved)
+
+    def test_a_checkout_there_at_another_commit_is_not_taken(self):
+        os.makedirs(self.wt)
+        for state in (("deadbeef" * 5, False), (self.C, True)):
+            self.state = state
+            with self.assertRaises(SystemExit) as e:
+                self.release()
+            self.assertIn("not clean at alpha-7", str(e.exception))
+            self.assertEqual(self.ran, [])
 
 
 if __name__ == "__main__":

@@ -47,6 +47,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `covers.py` (-P -E): The street over a passage the survey has under it (#783). Read by tools/ground_mesh.py and tools/street_profile.py;
 - `cross_level.py` (-P -E): Cross level of street track from the road's crossfall (#538): the rails of a track in a sloping… · DEVELOPING.md › The single steps
 - `data_reference.py` (-I): Read-only published data and temporary git references for shot.py and datadiff.py (#158).
+- `data_release.py` (-I): The built data of an alpha tag as a public release, downloadable without a login (#721): · DATA.md › Public data releases
 - `datadiff.py` (-I): Compare working data with published cache blobs, per class and place (#158). · DEVELOPING.md › Compare a view or rebuilt data
 - `deck_drive.py` (-P -E): The city's car roads and tram tracks driven over the survey's decks every metre, the deck read as the page reads it
 - `deck_fit.py` (-P -E): The survey's decks laid to their ways, after the rails are solved (#1018): one… · DATA.md › Archived DTMP street lines at the bridges

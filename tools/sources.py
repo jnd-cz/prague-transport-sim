@@ -13,7 +13,12 @@ array for lists of bare coordinates); a list from one level has no per-feature f
 which. Rules (no data behind them) are sources
 too (`rule:…`), so a heuristic's output is never mistaken for data.
 
-Stdlib only (tools run with -I). `python -I tools/sources.py` prints the table with the snapshot's dates.
+The licences (#721): each source names its licence (LICENCES: what a published build owes it, and whether built data
+from it may be published), and RAW says per snapshot group whether its raw files may be made public. `notice()` writes
+the LICENCES.md that goes with the built data (a data release, tools/data_release.py; the site's data/, tools/deploy.py).
+
+Stdlib only (tools run with -I). `python -I tools/sources.py` prints the table with the snapshot's dates, `--licences`
+the licence table (Markdown).
 """
 from dataclasses import dataclass
 import json
@@ -40,6 +45,73 @@ class Source:
     date_kind: str  # state (the whole dataset as of), capture (observation years), fetched (no stated date),
     # records (no date of its own: each record says when and where it was said, data/truth.json's `source`)
     datum: str = ""  # height sources: what their heights are
+    licence: str = "cc-by-4.0"  # LICENCES' key
+
+
+@dataclass(frozen=True)
+class Licence:
+    title: str
+    url: str
+    owes: str  # what the published built data owes it (#721; ODbL 1.0 and CC BY 4.0 cited by their sections)
+    built: bool | None  # built data from it may be published: True, False, or None while it waits for the maintainer
+
+
+# The licences of the sources and what a published build owes each (#721; docs/decisions/2026-12-14-public-data-release.md).
+LICENCES = {
+    "odbl-1.0": Licence(
+        "Open Database License 1.0", "https://opendatacommons.org/licenses/odbl/1-0/",
+        "the whole built data under the ODbL (4.4.a): OSM's features are joined, clipped and replaced feature by feature "
+        "with the other sources', a Derivative Database, not one kept apart beside them (1.0's Collective Database; the "
+        "OSMF's Collective Database Guideline); the licence's address and OSM's notice with the data, and in a file where "
+        "users look (4.2.b-d: LICENCES.md in the release and in the site's data/); the game's view, a Produced Work, says "
+        "that its data comes from OSM under the ODbL (4.3: the credits line); the whole derived data offered free over the "
+        "internet to whoever plays the game (4.6.a: the data release of each alpha tag, 4.4.c); no terms or measures that "
+        "restrict it (4.7)", True),
+    "cc-by-4.0": Licence(
+        "Creative Commons Attribution 4.0 International", "https://creativecommons.org/licenses/by/4.0/",
+        "the holder's credit as they ask for it, the licence's address and that the data was changed (3.a.1), in "
+        "LICENCES.md and the game's credits line; a database holding a substantial part of it is adapted material (4.b), "
+        "and the ODbL over the whole must leave recipients able to give the credit (3.a.4): it does, its notices are kept "
+        "intact (ODbL 4.2.c) and it leaves the contents' own rights to them (ODbL 2.4); nothing added restricts it (2.a.5.C)",
+        True),
+    "cc-by": Licence(
+        "Creative Commons Attribution, no version stated (read as 4.0: IPR's rules for providing data, I.8, name CC BY 4.0)",
+        "https://creativecommons.org/licenses/by/4.0/", "as CC BY 4.0", True),
+    "unstated": Licence(
+        "no licence stated", "",
+        "as IPR's other data, its credit (maintainer, #721, 2026-12-14): the built data holds only facts read off the "
+        "publication (the class of each stretch of track), not the publication, and the review checks and improves them",
+        True),
+    "private": Licence("for private reference only, no licence cleared", "", "nothing: no built file holds it", False),
+    "project": Licence(
+        "the project's own: the maintainer's facts (data/truth.json, in the repository) and the tools' rules",
+        "https://github.com/jnd-cz/prague-transport-sim", "nothing beyond the built data's own licence", True),
+}
+
+# Whether a snapshot group's raw files may be made public as they are (#721): True, False, or None where an answer is
+# needed first, and why. Nothing of raw/ is published: a data release holds the built data only.
+RAW = {
+    "osm": (True, "ODbL: the extract conveyed with OSM's notice and the licence (4.2)"),
+    "gtfs": (True, "CC BY 4.0 open data, with PID's credit"),
+    "dtm": (True, "CC BY 4.0 open data, served without a login"),
+    "dtm-di": (None, "served without a login under IPR's rules I.8 (CC BY 4.0), but its catalogue record says "
+                     "openData=false: ask IPR before sharing the packages (docs/decisions/2026-10-27-track-source.md)"),
+    "geoportal": (True, "CC BY 4.0 open data"),
+    "dem": (True, "ČÚZK's open data, CC BY 4.0"),
+    "ipr-dtm": (True, "CC BY 4.0 open data"),
+    "ipr-dsm": (True, "CC BY (no version stated) open data"),
+    "ipr-layers": (True, "CC BY, as each layer's portal item states"),
+    "dtmpoints": (True, "CC BY 4.0, IPR's rules I.8"),
+    "dtm-ti-wms": (True, "the answers and drawings of a public map viewing service, CC BY 4.0 by IPR's rules I.8"),
+    "dtmp-tracks": (True, "CC BY 4.0, IPR's rules I.8"),
+    "dtmp-lines": (True, "CC BY 4.0, IPR's rules I.8"),
+    "ortho": (True, "CC BY 4.0 open data"),
+    "ortho-tiles": (True, "CC BY 4.0 open data (2.1 GB; kept in the store on the maintainer's word, 2026-12-11)"),
+    "lane-marks": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "proj": (True, "CC BY 4.0, ČÚZK, through PROJ-data"),
+    "reference": (False, "manuals, theses, papers, drawings and recordings kept for private reference, no licence "
+                         "cleared (raw/reference/SOURCES.md)"),
+}
 
 
 IPR = "datový podklad © IPR Praha (CC BY 4.0)"
@@ -53,7 +125,8 @@ SOURCES = {
     # the surface: the terrain with what stands on it (buildings, decks, trees), read where the terrain has nothing (#1052)
     "ipr-dsm": Source("IPR Praha digital surface model, 1 m raster (photogrammetric)", "ipr-dsm",
                       "Surface: datový podklad © IPR Praha (CC BY)", "aerial images of spring 2026 (DSM2026), file of 2026-11-25",
-                      "capture", "Baltic 1977 height, as the file's GeoKeys state (S-JTSK / Krovak East North + Baltic 1977 height)"),
+                      "capture", "Baltic 1977 height, as the file's GeoKeys state (S-JTSK / Krovak East North + Baltic 1977 height)",
+                      licence="cc-by"),
     "coarse": Source("the line's 10 m grid of DMR 5G (build_line.py)", "dem", "Terrain: ČÚZK DMR 5G (CC BY 4.0)",
                      "as dmr5g", "capture", "Bpv"),
     # surveyed streets, tracks, points
@@ -86,30 +159,33 @@ SOURCES = {
                           "capture"),
     # what each track is laid in, read off a published drawing: the class per stretch is kept, not the drawing (#1112)
     "ipr-scheme": Source("IPR Praha, Standardy tramvajových tratí: the network scheme of track surfaces (pp. 18-19)", "reference",
-                         "Track surfaces: IPR Praha, Standardy tramvajových tratí", "the network at 2025-12-31", "state"),
+                         "Track surfaces: IPR Praha, Standardy tramvajových tratí", "the network at 2025-12-31", "state",
+                         licence="unstated"),
     # TSK's open data on IPR's portal (tools/ipr_layers.py, #556)
     "tsk-parking": Source("TSK Praha, parking sections of the paid zones and reserved stalls", "ipr-layers",
-                          "Parking: TSK hl. m. Prahy, Geoportál Praha (CC BY)", "fetched 2026-12-10", "fetched"),
+                          "Parking: TSK hl. m. Prahy, Geoportál Praha (CC BY)", "fetched 2026-12-10", "fetched", licence="cc-by"),
     "tsk-streets": Source("TSK Praha, street sections with their road class", "ipr-layers",
-                          "Road classes: TSK hl. m. Prahy, Geoportál Praha (CC BY)", "fetched 2026-12-10", "fetched"),
+                          "Road classes: TSK hl. m. Prahy, Geoportál Praha (CC BY)", "fetched 2026-12-10", "fetched", licence="cc-by"),
     # the paint: lane lines read off the orthophoto, the reading kept and not the photo (tools/lane_marks.py, #556)
     "paint": Source("painted lines along the streets, read from IPR Praha's leaf-off orthophoto (tools/lane_marks.py)",
                     "lane-marks", f"Road paint (orthophoto): {IPR}",
                     "flown 7 and 8 April 2026, 7 cm a pixel; read 2026-12", "capture"),
     # open data
-    "osm": Source("OpenStreetMap, Geofabrik extract", "osm", "Map data: © OpenStreetMap contributors (ODbL)", "@osm", "state"),
+    "osm": Source("OpenStreetMap, Geofabrik extract", "osm", "Map data: © OpenStreetMap contributors (ODbL)", "@osm", "state",
+                  licence="odbl-1.0"),
     "gtfs": Source("PID GTFS timetable", "gtfs", "Timetable: PID GTFS, data.pid.cz (CC BY 4.0)", "@gtfs", "state"),
     # rules: what a heuristic decided where no source says (knowledge.md, "Heuristics …")
-    "rule:assumed": Source("a default value (no data)", None, "", "", ""),
+    "rule:assumed": Source("a default value (no data)", None, "", "", "", licence="project"),
     "rule:parking": Source("parallel parking where the carriageway leaves § 25's widths (tools/carriageway.py estimate)",
-                           None, "", "", ""),
-    "rule:placement": Source("placement rules (spacing, offsets from tracks and kerbs)", None, "", "", ""),
-    "rule:curvature": Source("limits from track curvature and switches", None, "", "", ""),
-    "truth": Source("the user's answers and facts (data/truth.json, each with its quote)", None, "", "", "records"),
+                           None, "", "", "", licence="project"),
+    "rule:placement": Source("placement rules (spacing, offsets from tracks and kerbs)", None, "", "", "", licence="project"),
+    "rule:curvature": Source("limits from track curvature and switches", None, "", "", "", licence="project"),
+    "truth": Source("the user's answers and facts (data/truth.json, each with its quote)", None, "", "", "records",
+                    licence="project"),
     "rule:curve": Source("the vertical profile's curve across a held stretch up to 60 m (tools/line_heights.py)", None,
-                         "", "", ""),
+                         "", "", "", licence="project"),
     "rule:surface": Source("the surveyed surface or terrain under the track plus its style's offset (in the game)",
-                           None, "", "", ""),
+                           None, "", "", "", licence="project"),
 }
 
 # Each layer's sources, preferred first. Levels not built yet stay in the chain: a file's counts show
@@ -304,8 +380,119 @@ def attribution(*provs):
     return " ".join(f"{', '.join(w)}: {h}." for h, w in by.items())
 
 
+# ---------------------------------------------------------------- the licences of published built data (#721)
+REPO_URL = "https://github.com/jnd-cz/prague-transport-sim"
+YES = {True: "yes", False: "no", None: "ask"}
+
+
+def used(provs):
+    """{source id: how many of the files name it} from {file: its provenance or None}."""
+    out = {}
+    for p in provs.values():
+        for s in (p or {}).get("sources", {}):
+            out[s] = out.get(s, 0) + 1
+    return out
+
+
+def unpublishable(provs):
+    """[(source id, why)] for the sources the files name whose built data may not be published (yet)."""
+    out = []
+    for s in sorted(used(provs)):
+        if s not in SOURCES:
+            out.append((s, "not in tools/sources.py (a file of an older build?)"))
+        elif (b := LICENCES[SOURCES[s].licence].built) is not True:
+            out.append((s, f"{LICENCES[SOURCES[s].licence].title}: "
+                           + ("waits for the maintainer's answer (#721)" if b is None else "may not be published")))
+    return out
+
+
+def _cell(t):
+    return t.replace("|", "\\|").replace("\n", " ")
+
+
+def notice(provs, tag=None, manifest=None):
+    """The LICENCES.md that goes with the built data (ODbL 4.2: with it and where users look for it): its licence, the
+    credits of every source the build may use, which of them the files' provenance names, and how the data was changed.
+    `provs`: {file: provenance or None} of the files (an empty one: no counts); `manifest`: data/MANIFEST.json's."""
+    man = manifest or {}
+    n = len(man.get("files", provs))
+    counts = used(provs)
+    dates = {}
+    for p in provs.values():
+        for s, v in (p or {}).get("sources", {}).items():
+            dates.setdefault(s, v.get("date", ""))
+    what = f"{n} files of `data/`, as `data/MANIFEST.json` names them" if n else "the files of `data/`"
+    if man.get("snapshot"):
+        what += f" (source snapshot {man['snapshot']}, built at commit {man.get('built_at_commit', '?')})"
+    out = [f"# Licences and attributions of the built data{' of ' + tag if tag else ''}", "",
+           f"The built game data of the Tatra T3 tram game in Prague ({REPO_URL}{'/releases/tag/' + tag if tag else ''}): "
+           f"{what}. The project's tools (AGPL-3.0-or-later, in the repository at that commit) built it from the pinned "
+           "source snapshot.", "",
+           "## Licence", "",
+           f"This database is made available under the Open Database License (ODbL) 1.0: {LICENCES['odbl-1.0'].url}. It "
+           "contains information from OpenStreetMap (https://www.openstreetmap.org/copyright), © OpenStreetMap "
+           "contributors, which is made available here under the ODbL.", "",
+           "Contents from the other sources below keep their own licence and credit (ODbL 2.4): whoever uses or shares "
+           "them gives that credit, links the licence and says that the data was changed (CC BY 4.0, 3.a.1). The "
+           "project's own facts and rules come under this database's licence.", "",
+           "## Credits", ""]
+    by = {}
+    for s in SOURCES.values():
+        what_, _, holder = s.attribution.partition(": ")
+        if holder and LICENCES[s.licence].built is not False and what_ not in by.setdefault(holder, []):
+            by[holder].append(what_)
+    out += [f"- {', '.join(w)}: {h}." for h, w in by.items()]
+    out += ["", "## Sources", "", "| source | credit | licence | date of the data | files naming it |", "|---|---|---|---|---|"]
+    for sid, s in SOURCES.items():
+        if not s.attribution or LICENCES[s.licence].built is False:
+            continue
+        lic = LICENCES[s.licence]
+        date = dates.get(sid) or ("" if s.date.startswith("@") else s.date)
+        out.append(f"| {_cell(s.title)} | {_cell(s.attribution)} | "
+                   f"{f'[{_cell(lic.title)}]({lic.url})' if lic.url else _cell(lic.title)} | {_cell(date)} | "
+                   f"{counts.get(sid, 0) if provs else ''} |")
+    bare = sorted(f for f, p in provs.items() if not (p or {}).get("sources"))
+    out += ["", "## Changes", "",
+            "Every source was changed: converted to the game's frame, joined, fitted, clipped, simplified and checked "
+            "against the others by the tools at the commit above, which are the method of every change (ODbL 4.6.b). A "
+            "built file's `provenance` names, per list, the tool that wrote it and how many of its features came from "
+            "each source."]
+    if provs and bare:
+        out += ["", f"{len(bare)} of the files carry no provenance of their own yet ({REPO_URL}/issues/716): the "
+                    "tiles' files and " + ", ".join(f"`{f}`" for f in bare if not f.startswith("tiles/"))
+                + ". They are built from the same sources."]
+    return "\n".join(out) + "\n"
+
+
+def licence_table():
+    """The licence table (Markdown): per source its licence and whether its raw snapshot may be public, then what the
+    built data owes each licence."""
+    out = ["| source | what | credit | licence | raw snapshot (group): may be public |", "|---|---|---|---|---|"]
+    named = set()
+    for sid, s in SOURCES.items():
+        if not s.group and sid != "truth":
+            continue
+        raw = RAW.get(s.group) if s.group else None
+        named.add(s.group)
+        out.append(f"| `{sid}` | {_cell(s.title)} | {_cell(s.attribution.partition(': ')[2] or '-')} | "
+                   f"{_cell(LICENCES[s.licence].title)} | "
+                   + (f"{s.group}: **{YES[raw[0]]}**, {_cell(raw[1])}" if raw else "in git" if not s.group else "?") + " |")
+    rest = [g for g in RAW if g not in named]
+    if rest:
+        out += ["", "Snapshot groups no source of the build names:", "", "| group | raw may be public |", "|---|---|"]
+        out += [f"| {g} | **{YES[RAW[g][0]]}**, {_cell(RAW[g][1])} |" for g in rest]
+    out += ["", "What the built data owes each licence:", ""]
+    for key, lic in LICENCES.items():
+        out.append(f"- **{lic.title}**{f' ({lic.url})' if lic.url else ''}: built data may be published: "
+                   f"**{YES[lic.built]}**. Owes: {lic.owes}.")
+    return "\n".join(out) + "\n"
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    if "--licences" in sys.argv:
+        print(licence_table(), end="")
+        raise SystemExit(0)
     for layer, chain in LAYERS.items():
         print(f"{layer:11} " + " -> ".join(chain))
     print()

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Upload the game to the web host over FTPS (#131): python -P -E tools/deploy.py [--target NAME] [--dry-run] [--reports]
+    python -P -E tools/deploy.py --target alpha --tag alpha-N [--yes] [--no-data]   # a release in one command (#721)
     python -P -E tools/deploy.py --pull [--target NAME]   # only fetch review verdicts, feedback notes, submissions
     python -P -E tools/deploy.py --review-set [FILE ...]  # a branch's review sets onto the test site (#1076)
 
@@ -15,8 +16,14 @@ The test site's access protection is the web host's (Plesk: Password-Protected D
 the URL is checked to answer 401 without a login.
 A "public" target (the closed alpha, #350) has no login: no review tools go up (review.php, reviews.html, overview.html,
 reports/review/), search engines are asked not to index it, it is deployed only from a tagged commit (the
-version testers name) whose tag has its section in CHANGELOG.md and CHANGELOG.en.md (#931), and after a deploy the
-URL is checked to serve the page and none of the review tools.
+version testers name) whose tag has its section in CHANGELOG.md and CHANGELOG.en.md (#931; a section dated
+"(koncept)" or "(draft)" does not count) and whose GitHub check runs all passed (#721: `tools`, the tests workflow's job,
+among them), and after a deploy the URL is checked to serve the page and none of the review tools.
+--tag X is the release in one command (#721, `release`): the tag pushed, its check runs passed, its changelog sections,
+then in a checkout of the tag beside this one (../tg-X): the config copied, the tag's data fetched, its data release
+built (tools/data_release.py), a dry run, a yes asked (--yes: none), the deploy, the data release uploaded onto GitHub's
+release of the tag (--no-data: neither), and the checkout removed.
+Every target gets data/LICENCES.md, the licence and the credits of the data it serves (ODbL 4.2; sources.notice).
 Player feedback (src/report.js): tools/feedback.php goes up as feedback.php on every target and stores notes in
 feedback/ (no direct access); --pull moves them into <feedback>/<target>/ (tools/feedback.py DEST, beside the data cache; it lists them)
 and then syncs that folder with the data store's feedback/, for every machine (feedback.sync, #911).
@@ -176,18 +183,55 @@ def tag(commit):
 
 
 CHANGELOGS = ("CHANGELOG.md", "CHANGELOG.en.md")  # (what changed in each release, for its testers; the menu shows it, #931)
+DRAFT = ("(koncept)", "(draft)")  # (a section's date while the release is written: not yet one to deploy, #721)
 
 
-def unlisted(tags, root=ROOT):
-    """The changelogs with no section (`## <tag> (date)`) for any of the commit's tags."""
+def unlisted(tags, root=ROOT, read=None):
+    """The changelogs with no section (`## <tag> (date)`) for any of the commit's tags, a draft's not counted.
+    `read(name)`: a changelog's text (default: the file in root)."""
     want = {t.strip() for t in tags.split(",") if t.strip()}
     out = []
     for name in CHANGELOGS:
-        path = os.path.join(root, name)
-        text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
-        if not want & {line[3:].split(" ")[0] for line in text.splitlines() if line.startswith("## ")}:
+        if read:
+            text = read(name)
+        else:
+            path = os.path.join(root, name)
+            text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+        heads = [line[3:].split(" ", 1) for line in text.splitlines() if line.startswith("## ")]
+        if not want & {h[0] for h in heads if (h[1:] or [""])[0].strip() not in DRAFT}:
             out.append(name)
     return out
+
+
+# GitHub's check runs on a commit (#721): a public target takes a commit whose runs all passed, among them NEEDED: the
+# tests workflow's job (.github/workflows/tests.yml), which every push to main runs
+REPO = "jnd-cz/prague-transport-sim"
+NEEDED = ("tools",)
+PASSED = ("success", "neutral", "skipped")
+
+
+def gh_api(path):
+    """GitHub's answer to an API path, through gh (signed in); stops when it cannot be read."""
+    try:
+        r = subprocess.run(["gh", "api", path], cwd=ROOT, capture_output=True, encoding="utf-8")
+    except FileNotFoundError as e:
+        raise SystemExit("gh is not installed: the commit's check runs cannot be read") from e
+    if r.returncode:
+        raise SystemExit(f"GitHub's check runs not read ({(r.stderr or '').strip()[:300]})")
+    return json.loads(r.stdout)
+
+
+def unchecked(commit, api=gh_api):
+    """What keeps the commit from counting as checked: [] when GitHub's latest check runs on it all passed and NEEDED
+    are among them."""
+    runs = api(f"repos/{REPO}/commits/{commit}/check-runs?per_page=100").get("check_runs", [])
+    bad = [f"no check run {n!r}" for n in NEEDED if n not in {r.get("name") for r in runs}]
+    for r in runs:
+        if r.get("status") != "completed":
+            bad.append(f"{r.get('name')} is {r.get('status')}")
+        elif r.get("conclusion") not in PASSED:
+            bad.append(f"{r.get('name')}: {r.get('conclusion')}")
+    return bad
 
 
 def site(commit, reports=False, github=True, public=False):
@@ -224,6 +268,9 @@ def site(commit, reports=False, github=True, public=False):
     out["timetable.php"] = os.path.join(ROOT, "tools", "timetable.php")
     out["timetable_pack.php"] = os.path.join(ROOT, "tools", "timetable_pack.php")  # (its packer, #1210)
     out["timetables/.htaccess"] = TIMETABLES_HTACCESS
+    # the licence and the credits that go with the data the site serves (ODbL 4.2, #721; tools/sources.py notice)
+    import sources
+    out["data/LICENCES.md"] = sources.notice({}, tag(commit) or None, man).encode("utf-8")
     out.update(hosted())
     if public:
         out["robots.txt"] = ROBOTS
@@ -296,7 +343,7 @@ def password(cfg):
 
 
 INDEX = "reports/review/index.json"
-# a branch's worktree has no deploy.local.json: --review-set reads the deploy checkout's (tools/autodeploy.py's)
+# A worktree without deploy.local.json can use the deploy checkout for --review-set and --tag.
 DEPLOY_CHECKOUT_CONFIG = os.path.join(os.path.dirname(ROOT), "tg-deploy", "deploy.local.json")
 
 
@@ -624,6 +671,83 @@ def protected(url):
     return status(url, "version.json")
 
 
+def worktree_for(t):
+    """The release's own checkout: ../tg-<tag> beside this one (autodeploy moves ../tg-deploy under a long upload)."""
+    return os.path.join(os.path.dirname(ROOT), f"tg-{t}")
+
+
+def checkout_state(wt):
+    """A checkout's HEAD ('' when it is none) and whether it has changes to tracked files."""
+    def g(*a):
+        return subprocess.run(["git", *a], cwd=wt, capture_output=True, encoding="utf-8").stdout.strip()
+    return g("rev-parse", "HEAD"), bool(g("status", "--porcelain", "--untracked-files=no"))
+
+
+def release(args, conf, run=subprocess.run, api=gh_api, ask=input):
+    """--tag: an alpha released in one command (#721). The tag pushed, GitHub's check runs on its commit passed and its
+    changelog sections written, then in a checkout of the tag beside this one (made, or reused at that commit): the
+    config, `snapshot.py data-fetch`, a dry run, the deploy after a yes, the data release (tools/data_release.py build and
+    upload), and the checkout removed. Each step runs the tag's own tools but the data release, which is this
+    checkout's (a tag older than #721 has none). Stops at the first step that fails; the checkout is then kept."""
+    t, cfg = args.tag, target(conf, args.target)
+    commit = git("rev-parse", "--verify", "--quiet", f"{t}^{{commit}}") if git("tag", "-l", t) else ""
+    if not commit:
+        raise SystemExit(f"no tag {t} here: git fetch --tags, or tag the release's commit (DEVELOPING.md, The closed alpha)")
+    try:
+        remote = git("ls-remote", "origin", f"refs/tags/{t}", f"refs/tags/{t}^{{}}").split("\n")
+    except subprocess.CalledProcessError as e:
+        raise SystemExit(f"origin not reached: {(e.stderr or '').strip()[:300]}") from e
+    if commit not in {line.split("\t")[0] for line in remote if line}:
+        raise SystemExit(f"{t} is not on GitHub at {commit[:7]}: git push origin {t}")
+    if bad := unchecked(commit, api):
+        raise SystemExit(f"{t} ({commit[:7]}) has no passed check run: {'; '.join(bad)} "
+                         f"(https://github.com/{REPO}/commit/{commit}/checks)")
+    if cfg.get("public") and (missing := unlisted(t, read=lambda n: git_show(commit, n))):
+        raise SystemExit(f"{t} has no section, or a draft {DRAFT}, in {', '.join(missing)} at {commit[:7]}: write what "
+                         "changed for its testers and tag that commit (#931)")
+    wt = worktree_for(t)
+    if os.path.exists(wt):
+        here, dirty = checkout_state(wt)
+        if here != commit or dirty:
+            raise SystemExit(f"{wt} is there at {here[:7] or '?'}{' with changes' if dirty else ''}, not clean at {t}: "
+                             f"remove it (git worktree remove --force {wt})")
+    else:
+        git("worktree", "add", "--detach", wt, commit)
+    src = CONFIG if os.path.exists(CONFIG) else DEPLOY_CHECKOUT_CONFIG
+    with open(src, "rb") as a, open(os.path.join(wt, os.path.basename(CONFIG)), "wb") as b:
+        b.write(a.read())
+    py, dr = sys.executable, os.path.join(ROOT, "tools", "data_release.py")
+
+    def step(what, *cmd, cwd=wt):
+        print(f"--- {what}", flush=True)
+        if run(list(cmd), cwd=cwd).returncode:
+            raise SystemExit(f"{what} failed; {wt} is kept: run the step again there, or this command again")
+
+    step("the tag's data", py, "-I", "tools/snapshot.py", "data-fetch")
+    if not args.no_data:
+        step("the data release, built", py, "-I", dr, "build", "--root", wt, "--tag", t)
+    step("dry run", py, "-P", "-E", "tools/deploy.py", "--target", cfg["name"], "--dry-run")
+    what = f"{t} to {cfg.get('url') or cfg['name']}" + ("" if args.no_data else f", its data onto GitHub's release {t}")
+    if not args.yes:
+        if not (sys.stdin and sys.stdin.isatty()):
+            raise SystemExit(f"the dry run is above; deploy {what} with --yes")
+        if ask(f"Deploy {what}? [y/N] ").strip().lower() not in ("y", "yes"):
+            raise SystemExit("not deployed")
+    step("deploy", py, "-P", "-E", "tools/deploy.py", "--target", cfg["name"])
+    if not args.no_data:
+        step("the data release, uploaded", py, "-I", dr, "upload", "--root", wt, "--tag", t)
+    if run(["git", "worktree", "remove", "--force", wt], cwd=ROOT).returncode:
+        print(f"note: {wt} not removed (a file in use?): git worktree remove --force {wt}")
+    print(f"{t} released. Open {cfg.get('url') or 'the site'}: the menu's version line names {t}, What's new opens, "
+          "the console shows no errors.")
+
+
+def git_show(commit, path):
+    """A file's text at a commit, '' when it has none."""
+    r = subprocess.run(["git", "show", f"{commit}:{path}"], cwd=ROOT, capture_output=True, encoding="utf-8")
+    return r.stdout if r.returncode == 0 else ""
+
+
 def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
     if hasattr(sys.stdout, "reconfigure"):  # (a Czech note in a report broke the print on cp1252 consoles, #258)
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -636,8 +760,15 @@ def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
                     help="only fetch the review verdicts and the feedback notes (every target unless --target)")
     ap.add_argument("--review-set", nargs="*", metavar="FILE",
                     help="only these review sets (default: the ones this branch changed) onto the test site, into its index")
+    ap.add_argument("--tag", help="release this tag in one command, from a checkout of it beside this one (#721)")
+    ap.add_argument("--yes", action="store_true", help="with --tag: deploy after the dry run without asking")
+    ap.add_argument("--no-data", action="store_true", help="with --tag: no data release on GitHub")
     args = ap.parse_args(argv)
-    config = CONFIG if os.path.exists(CONFIG) or args.review_set is None else DEPLOY_CHECKOUT_CONFIG
+    if (args.yes or args.no_data) and not args.tag:
+        raise SystemExit("--yes and --no-data go with --tag")
+    config = CONFIG
+    if not os.path.exists(config) and (args.review_set is not None or (args.tag and not args.pull)):
+        config = DEPLOY_CHECKOUT_CONFIG
     if not os.path.exists(config):
         raise SystemExit(f"no {os.path.basename(CONFIG)}: see the usage at the top of tools/deploy.py")
     with open(config, encoding="utf-8") as fh:
@@ -661,6 +792,10 @@ def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
         if failed:
             raise SystemExit(1)
         return
+    if args.tag:
+        if args.dirty or args.reports or args.dry_run:
+            raise SystemExit("--tag deploys the tag's commit as it is: its own dry run comes first, and it asks")
+        return release(args, conf)
     cfg = target(conf, args.target)
     public = bool(cfg.get("public"))
     if public and args.reports:
@@ -670,8 +805,20 @@ def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
         raise SystemExit(f"{commit[:7]} has no tag: a public target gets only a tagged commit "
                          "(git tag alpha-N, git push origin alpha-N), the version its testers name")
     if public and tag(commit) and unlisted(tag(commit)) and not args.dry_run:
-        raise SystemExit(f"{tag(commit)} has no section in {', '.join(unlisted(tag(commit)))}: write what changed for "
-                         "its testers first (`## alpha-N (date)`, both languages, #931)")
+        raise SystemExit(f"{tag(commit)} has no section, or a draft {DRAFT}, in {', '.join(unlisted(tag(commit)))}: "
+                         "write what changed for its testers first (`## alpha-N (date)`, both languages, #931)")
+    if public:  # (#721: a commit whose check runs did not all pass is no release)
+        try:
+            bad = unchecked(commit)
+        except SystemExit as e:  # (GitHub not reached: a dry run says so and goes on)
+            if not args.dry_run:
+                raise
+            bad = [str(e)]
+        if bad:
+            if not args.dry_run:
+                raise SystemExit(f"{commit[:7]} has no passed check run: {'; '.join(bad)} "
+                                 f"(https://github.com/{REPO}/commit/{commit}/checks)")
+            print(f"note: {commit[:7]} has no passed check run ({'; '.join(bad)}): a deploy would stop here")
     local = site(commit, args.reports, public=public)
     hashes = {r: digest(v) for r, v in local.items()}
     ftp = Host(connect, cfg, password(cfg))
