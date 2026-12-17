@@ -59,8 +59,9 @@ class Plan(unittest.TestCase):
         pages = dict(test_all.groups(rows, "pages"))["functional"]
         self.assertIn("test_people.py", [r[0] for r in pages])
         self.assertTrue(all(kind == "browser" and t not in test_all.TIMINGS for t, kind, _ in pages))
-        self.assertEqual(test_all.test_args("test_people.py", "functional", True), ["--synthetic"])
-        self.assertEqual(test_all.test_args("test_people.py", "functional", False), [])
+        for name, group in (("test_people.py", "functional"), ("test_ground_mesh.py", "python")):
+            self.assertEqual(test_all.test_args(name, group, True), ["--synthetic"])
+            self.assertEqual(test_all.test_args(name, group, False), [])
 
     def test_full_keeps_each_file_and_timings_are_exclusive(self):
         rows = [("test_one.py", "-I", [])] + [(t, "browser", []) for t in sorted(test_all.TIMINGS | test_all.SMOKE.keys())]

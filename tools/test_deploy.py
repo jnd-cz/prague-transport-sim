@@ -2,6 +2,7 @@
 """tools/deploy.py against a fake FTP server in a temp folder: python -P -E tools/test_deploy.py"""
 import base64
 import ftplib
+from functools import cache
 import io
 import json
 import os
@@ -79,6 +80,24 @@ class FakeFtp:
 
 
 class DeployTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # All these uploads read the same checkout (#1385). Share its Git metadata and compressed manifest,
+        # never a fake host, the mutable timetable inputs, or the Git repository of test_git_reads_utf8.
+        root, git, pack = deploy.ROOT, deploy.git, deploy.pack
+        metadata, compressed = cache(git), cache(pack)
+
+        def read_git(*args):
+            return metadata(*args) if deploy.ROOT == root else git(*args)
+
+        def packed(rels):
+            if deploy.ROOT == root and rels == ["data/MANIFEST.json"]:
+                return compressed(tuple(rels)).copy()
+            return pack(rels)
+
+        cls.enterClassContext(mock.patch.object(deploy, "git", read_git))
+        cls.enterClassContext(mock.patch.object(deploy, "pack", packed))
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.server = os.path.join(self.tmp, "httpdocs")

@@ -4,6 +4,7 @@ on every line with data/lineN.ground.*: no T-junction and no crack (every edge u
 border) (#508).
 
     python -P -E tools/test_ground_mesh.py
+    python -P -E tools/test_ground_mesh.py --synthetic   # short edit loop, without the built-line audit
 """
 import json
 import os
@@ -2090,4 +2091,11 @@ class Tubes(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    # Keep every fixture in the edit loop. The ordinary suite still checks every built line (#1385).
+    if "--synthetic" in sys.argv:
+        sys.argv.remove("--synthetic")
+        fixtures = [name for name, cls in globals().items()
+                    if isinstance(cls, type) and issubclass(cls, unittest.TestCase) and cls is not Built]
+        unittest.main(defaultTest=fixtures)
+    else:
+        unittest.main()

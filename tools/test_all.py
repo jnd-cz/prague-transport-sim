@@ -199,10 +199,14 @@ def turn(group, whole, batch=None, pattern=None):
     return HeavyJob(f"test_all {group}", share=SHARED.get(group), expect=EXPECT[group], kind=kind)
 
 
+# These short modes are followed by the full test when proving the change (#1385).
+SYNTHETIC = {"test_people.py", "test_ground_mesh.py"}
+
+
 def test_args(name, group, quick):
     if group == "smoke":
         return SMOKE[name]
-    return ["--synthetic"] if quick and name == "test_people.py" else []
+    return ["--synthetic"] if quick and name in SYNTHETIC else []
 
 
 def skip_notice(out):
@@ -349,6 +353,7 @@ def main(argv=None):
         for why in choice["reasons"]:
             print(why)
         remaining = list(choice["remaining"])
+        # The required Python suite already includes the full ground mesh audit.
         if "test_people.py" in only and not choice["full"]:
             remaining.append("python -I tools/test_all.py --browser -k test_people.py")
         for cmd in remaining:
