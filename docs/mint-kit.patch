@@ -1,0 +1,800 @@
+--- a/tools/data.py
++++ b/tools/data.py
+@@ -2,4 +2,9 @@
+ from pathlib import Path
+ names={0:'man-in-winter-jacket',1:'woman-in-casual-clothes',4:'baby-stroller'}
++names.update({2:'middle-aged-man',5:'baby-in-onesie',6:'person-in-wheelchair',7:'realistic-boy'})
++names.update({3: 'realistic-man', 8: 'young-woman-in-white-t-shirt', 9: 'man-in-shirt-and-tie', 10: 'realistic-woman', 11: 'realistic-young-indian-woman', 12: 'realistic-female-character', 13: 'man-in-raincoat', 14: 'man-in-winter-coat', 15: 'elderly-man-character', 16: 'woman-wearing-glasses'})
++# Sleeve separation and wrist height as fractions of stature.
++sleeves={3: (0.641, 0.507), 8: (0.668, 0.509), 9: (0.671, 0.525), 10: (0.669, 0.516), 11: (0.611, 0.504), 12: (0.682, 0.528), 13: (0.557, 0.497), 14: (0.589, 0.497), 15: (0.605, 0.503), 16: (0.526, 0.497)}
++roles=[(3, 'knit'), (8, 'white'), (9, 'tie'), (10, 'auburn'), (11, 'braid'), (12, 'bomber'), (13, 'rain'), (14, 'coat'), (15, 'cane'), (16, 'glasses')]
+ def read(i):
+  f=Path(names[i]+'.glb')
+--- a/tools/simplify.mjs
++++ b/tools/simplify.mjs
+@@ -2,5 +2,27 @@
+ import {MeshoptSimplifier as M} from '../vendor/meshoptimizer/meshopt_simplifier.js'
+ await M.ready
+-for(const [id,file,target] of [[4,'baby-stroller',3000],[1,'woman-in-casual-clothes',4200],[0,'man-in-winter-jacket',4200]]){
++if(process.argv[2]==='prop'){
++ const [indices,points,attrs,lock]=JSON.parse(fs.readFileSync(0,'utf8'))
++ const weights=[.02,.02,.02,.12,.12,4,4]
++ const [result]=M.simplifyWithAttributes(new Uint32Array(indices),new Float32Array(points),3,
++  new Float32Array(attrs),weights.length,weights,new Uint8Array(lock),Number(process.argv[3])*3,1,Number(process.argv[3])<1700?['Permissive']:[])
++ console.log(JSON.stringify([...result]))
++}else if(process.argv[2]==='simple'){
++ // Output another index list for the very same attributes and skin weights.
++ const [indices,points,attrs]=JSON.parse(fs.readFileSync(0,'utf8'))
++ const weights=[.012,.012,.012,.09,.09,...Array(9).fill(1.5)]
++ const [simple]=M.simplifyWithAttributes(new Uint32Array(indices),new Float32Array(points),3,
++  new Float32Array(attrs),weights.length,weights,null,2200*3,1,[])
++ console.log(JSON.stringify([...simple]))
++}else for(const [id,file,target] of [[7,'realistic-boy',4200],[3,'realistic-man',4200],
++ [8,'young-woman-in-white-t-shirt',4200],
++ [9,'man-in-shirt-and-tie',4200],
++ [10,'realistic-woman',4200],
++ [11,'realistic-young-indian-woman',4200],
++ [12,'realistic-female-character',4200],
++ [13,'man-in-raincoat',4200],
++ [14,'man-in-winter-coat',4200],
++ [15,'elderly-man-character',4200],
++ [16,'woman-wearing-glasses',4200],[2,'middle-aged-man',4200],[1,'woman-in-casual-clothes',4200],[0,'man-in-winter-jacket',4200]]){
+  const b=fs.readFileSync(file+'.glb'),l=b.readUInt32LE(12),g=JSON.parse(b.toString('utf8',20,l+20)),d=b.slice(l+28)
+  function attr(i){const a=g.accessors[i],v=g.bufferViews[a.bufferView];let p=(v.byteOffset||0)+(a.byteOffset||0)
+@@ -8,7 +30,50 @@
+  const [p,n,u,idx]=[0,1,2,3].map(attr),a=new Float32Array(p.length/3*5)
+  for(let i=0;i<p.length/3;i++){a.set(n.subarray(i*3,i*3+3),5*i);a.set(u.subarray(i*2,i*2+2),5*i+3)}
+- for(const flags of [[],['Permissive']]){
+- const [out,e]=M.simplifyWithAttributes(new Uint32Array(idx),p,3,a,5,[.012,.012,.012,.09,.09],null,target*3,1,flags)
+- console.log(file,flags,out.length/3,e);fs.writeFileSync(id+(flags.length?'-low':'-mid')+'.bin',Buffer.from(out.buffer,out.byteOffset,out.byteLength))
++ // Weld UV seams for connectivity only. Trace the free forearms below the
++ // elbow so the lock follows even thumbs tucked against the trousers.
++ const lock=new Uint8Array(p.length/3)
++ let lo=Infinity,hi=-Infinity
++ for(let i=1;i<p.length;i+=3){lo=Math.min(lo,p[i]);hi=Math.max(hi,p[i])}
++ for(let i=0;i<lock.length;i++){
++  const y=(p[3*i+1]-lo)/(hi-lo)
++  lock[i]=y>(id===7?.825:.85) && y<.975 && p[3*i+2]>.01*(hi-lo) && Math.abs(p[3*i])<(id===7?.068:.053)*(hi-lo) ? 1 : 0
+  }
++ const cuff=id===7?.494:[0.505, 0.528, 0.523, 0.507, 0, 0, 0, 0, 0.509, 0.525, 0.516, 0.504, 0.528, 0.497, 0.497, 0.503, 0.497][id]
++ const y=i=>(p[3*i+1]-lo)/(hi-lo)
++ const cut=id===16?.526:id===13?.557:.57
++ const groups=new Map(),parent=Int32Array.from(lock,(_,i)=>i)
++ const root=i=>parent[i]===i?i:(parent[i]=root(parent[i]))
++ for(let i=0;i<lock.length;i++){
++  if(y(i)>cut)continue
++  const key=p.subarray(3*i,3*i+3).join(',')
++  if(groups.has(key))parent[i]=groups.get(key)
++  else groups.set(key,i)
++ }
++ for(let i=0;i<idx.length;i++){
++  const j=idx[i],k=idx[i%3===2?i-2:i+1]
++  if(y(j)<cut&&y(k)<cut)parent[root(j)]=root(k)
++ }
++ const hands=new Set()
++ for(const side of [-1,1]){
++  let outer=-Infinity,seed
++  for(let i=0;i<lock.length;i++)if(y(i)>.46&&y(i)<.54&&side*p[3*i]>outer){
++   outer=side*p[3*i];seed=i
++  }
++  hands.add(root(seed))
++ }
++ for(let i=0;i<lock.length;i++)if(y(i)<cuff+.008&&(id!==15||y(i)>.4)&&hands.has(root(i)))lock[i]=2
++ const budget=target+(id?800:600)+800
++ const [out,e]=M.simplifyWithAttributes(new Uint32Array(idx),p,3,a,5,[.012,.012,.012,.09,.09],lock.map(x=>x?1:0),budget*3,1,[])
++ const protectedFaces=(indices,region)=>{
++  const faces=new Set()
++  for(let i=0;i<indices.length;i+=3)if(lock[indices[i]]===region&&lock[indices[i+1]]===region&&lock[indices[i+2]]===region)faces.add(indices.slice(i,i+3).join(','))
++  return faces
++ }
++ for(const region of [1,2]){
++  const before=protectedFaces(idx,region),after=protectedFaces(out,region)
++  if(!before.size)throw Error(file+' empty mask')
++  for(const f of before)if(!after.has(f))throw Error(file+' changed triangle '+f)
++  console.log(file,out.length/3,e,before.size,region===1?'face':'hands')
++ }
++ fs.writeFileSync(id+'-mid.bin',Buffer.from(out.buffer,out.byteOffset,out.byteLength))
+ }
+--- a/tools/rig.py
++++ b/tools/rig.py
+@@ -24,8 +24,32 @@
+ def smooth(a,b,v):
+  t=np.clip((v-a)/(b-a),0,1);return t*t*(3-2*t)
++# Measured on the skinned mesh: cushion, R/L palm offsets, pole XZ, overhead YZ (m), palm pitch (rad).
++fit={
++ 0:[0.4188, [-0.0158, -0.0226], [-0.235, 0.413], [1.902, 0.211], [0.54, 0.44]],
++ 1:[0.4298, [-0.0011, 0.0008], [-0.257, 0.409], None, [0.24, 0.24]],
++ 2:[0.4107, [-0.017, -0.0169], [-0.239, 0.423], [1.902, 0.181], [0.34, 0.34]],
++ 3:[0.4026, [0.0202, 0.0306], [-0.233, 0.417], [1.902, 0.191], [0.44, 0.54]],
++ 7:[0.3348, [-0.0044, -0.004], [-0.183, 0.325], None, [0.44, 0.44]],
++ 8:[0.4229, [0.0105, 0.012], [-0.221, 0.407], None, [0.54, 0.54]],
++ 9:[0.4226, [0.0166, 0.0174], [-0.239, 0.421], [1.902, 0.189], [0.54, 0.54]],
++ 10:[0.4401, [0.0095, 0.0087], [-0.227, 0.405], None, [0.44, 0.44]],
++ 11:[0.3631, [0.0097, 0.013], [-0.223, 0.409], None, [0.54, 0.54]],
++ 12:[0.4262, [-0.012, -0.0122], [-0.241, 0.393], None, [0.54, 0.54]],
++ 13:[0.3622, [0.0201, 0.0206], [-0.241, 0.415], [1.902, 0.191], [0.34, 0.34]],
++ 14:[0.3793, [0.0832, 0.1022], [-0.251, 0.425], [1.902, 0.191], [0.34, 0.44]],
++ 15:[0.3785, [0, 0.0092], [0.207, 0.437], None, [0, 0.34]],
++ 16:[0.4185, [0.03, 0.0187], [-0.239, 0.399], None, [0.54, 0.44]],
++}
+ class Rig:
+  def __init__(self,id):
+-  self.id=id;self.h=1.69 if id else 1.8
+-  self.j={};self.parents={}
++  self.model=id
++  self.boy=id==7
++  self.cane=id==15
++  self.rail=id in (0,2,3,9,13,14)
++  if id in sleeves:id=1 if id in (8,10,11,12,16) else 2
++  if self.boy:id=2
++  self.body=id;self.id=id=id==1;self.h=1.69 if id else 1.8
++  if self.boy:self.h=1.38
++  self.j={};self.parents={};self.palm={}
+   def bone(name,parent,*v):self.j[name]=V(*v)*self.h;self.parents[name]=parent
+   bone('Pelvis',None,0,.524,-.009)
+@@ -38,14 +62,38 @@
+    bone(k+'Arm','Chest',s*(.104 if id else .116),.78,-.026)
+    bone(k+'Elbow',k+'Arm',s*(.14 if id else .154),.632,-.023 if id else -.011)
+-   bone(k+'Hand',k+'Elbow',s*.167,.493,.002 if id else .021)
++   x=[.167,.167,.155,.18][self.body]
++   z=[.021,.002,.006,.006][self.body]
++   # Locate the wrist at the narrow cuff. Keep the old palm landmark as the
++   # contact target so a longer hand needn't reach further to grip a bar.
++   self.palm[k]=V(s*x,.493,z)*self.h
++   wx,wy,wz=[(.171,.505,.020),(.168,.528,-.004),(.162,.523,.001),(.183,.516,.005)][self.body]
++   bone(k+'Roll',k+'Elbow',s*wx,wy,wz)
++   bone(k+'Hand',k+'Roll',s*wx,wy,wz)
++   if self.cane and s<0:
++    # This fist is closed in the source. Use its finger slot as a swivel
++    # inside the palm so that planting the shaft never bends the wrist.
++    bone('Cane','RHand',-.166,.472,.028)
++   else:bone(k+'Fingers',k+'Hand',s*x,.451,z+(.014 if not id else 0))
++  if self.boy:
++   # Lower shoulders and wider resting hands relative to stature.
++   self.j['Head']=V(0,.808,-.008)*self.h
++   for s,k in [(-1,'R'),(1,'L')]:
++    self.palm[k]=V(s*.211,.453,.005)*self.h
++    for part,x,y,z in [('Hip',.052,.477,-.009),('Knee',.062,.253,-.017),('Ankle',.072,.053,-.031),
++                       ('Arm',.10,.745,-.029),('Elbow',.151,.605,-.020),('Roll',.2,.494,.001),
++                       ('Hand',.2,.494,.001),('Fingers',.216,.424,.008)]:
++     self.j[k+part]=V(s*x,y,z)*self.h
+  def weights(self,p,t):
+   a=p/self.h;x,y,z=a.T
+   w={n:np.zeros(len(p)) for n in self.j}
+   # Separate the sleeve and torso using connectivity below the armpit.
+-  _,rev=np.unique(np.round(p,5),axis=0,return_inverse=True)
++  points,rev=np.unique(np.round(p,5),axis=0,return_inverse=True)
+   rev=rev.ravel();pairs=np.concatenate([t[:,[0,1]],t[:,[1,2]],t[:,[2,0]]])
+-  h=.69 if self.id else .603
++  h=.62 if self.boy else [.603,.69,.65,.68][self.body]
++  if self.model in sleeves:h,cuff=sleeves[self.model]
+   edges=rev[pairs[(y[pairs]<h).all(1)]]
+-  mark=np.zeros(len(p),bool);mark[rev[(abs(x)>.15)&(y<.56)&(y>.44)]]=True
++  mark=np.zeros(len(p),bool)
++  for sign in (-1,1):
++   mark[rev[np.argmax(np.where((y>.466)&(y<min(h-.006,.53)),sign*x,-1))]]=True
+   for _ in range(120):
+    start=mark.sum();i,j=edges.T;mark[j[mark[i]]]=True;mark[i[mark[j]]]=True
+@@ -53,13 +101,59 @@
+   arm=mark[rev].astype(float)
+   if arm.mean()>.26:raise ValueError('connected')
++  if self.cane:
++   self.tip=p[(arm>0)&(x<0)&(y<.009)].mean(0);self.tip[1]=0
++  if self.model in sleeves:
++   # Locate the joints on the free sleeves and shoes, before reducing geometry.
++   for sign,k in [(-1,'R'),(1,'L')]:
++    self.j[k+'Hand'][1]=self.h*cuff
++    for part,level in [('Elbow',min(h-.025,.632)),('Palm',.493),('Hand',cuff),('Fingers',.451),('Ankle',.058),('Knee',.275)]:
++     if part=='Fingers' and self.cane and sign<0:continue
++     band=(abs(y-level)<.017)&(sign*x>0)
++     if level>.4:band&=arm>0
++     if sum(band)<5:continue
++     centre=(np.quantile(a[band],.1,axis=0)+np.quantile(a[band],.9,axis=0))/2
++     joint=self.palm[k] if part=='Palm' else self.j[k+part]
++     joint[0]=centre[0]*self.h
++     if level>.4:joint[2]=centre[2]*self.h
++    self.j[k+'Roll']=self.j[k+'Hand'].copy()
+   border=np.interp(y,[h,.80,.85],[.085 if self.id else .112,.092 if self.id else .098,.13])
+   band=np.interp(y,[h,.73,.81],[.012,.025,.048])
++  if self.boy:border=np.interp(y,[h,.746,.81],[.108,.087,.11])
+   arm=np.where(y<h,arm,smooth(border-band,border+band,abs(x))*(1-smooth(.777,.853,y)))
++  if self.model in (3,8,9,10,11,12):
++   # Smoothly widen from free sleeves into the shoulders.
++   ref=np.median([abs(self.j[k+'Elbow'][0])/self.h for k in ['L','R']])
++   border=np.interp(y,[h-.02,.77,.85],[ref-.023,.098,.127])
++   band=np.interp(y,[h-.08,.73,.81],[.013,.037,.048])
++   mask=smooth(border-band,border+band,abs(x))*(1-smooth(.777,.853,y))
++   arm=mark[rev]+(mask-mark[rev])*smooth(h-.087,h,y)
++  if self.model in (13,14,16):
++   # Carry the sleeve boundary upward along connected triangles. A plane
++   # through the waist can otherwise drag the side of the shirt into the arm.
++   i,j=np.vstack([rev[pairs],rev[pairs[:,::-1]]]).T
++   wgt=1/np.maximum(np.linalg.norm(points[i]-points[j],axis=1),.005)
++   denom=np.maximum(np.bincount(i,wgt,minlength=len(points)),1)
++   a0=np.bincount(rev,arm)/np.bincount(rev)
++   seam=(points[:,1]/self.h>h-.005)&(points[:,1]/self.h<.689)
++   for iteration in range(28):
++    a0[seam]=np.bincount(i,wgt*a0[j],minlength=len(points))[seam]/denom[seam]
++   arm=a0[rev]
+   leg=(1-arm)*(1-smooth(.437,.563,y))
+   for s,k in [(-1,'R'),(1,'L')]:
+    f=smooth(-.034,.034,x*s);ar=arm*f
+    w[k+'Arm']=ar*smooth(.595,.668,y)
+-   w[k+'Hand']=ar*(1-smooth(.474,.513,y))
+-   w[k+'Elbow']=ar-w[k+'Arm']-w[k+'Hand']
++   wrist=self.j[k+'Hand'][1]/self.h
++   forearm=ar-w[k+'Arm']
++   # A linear ramp along the sleeve avoids concentrating the turn at its centre.
++   rolled=forearm*np.clip((.632-y)/(.632-wrist-.003),0,1)
++   w[k+'Elbow']=forearm-rolled
++   w[k+'Hand']=rolled*(1-smooth(wrist-.009,wrist+.026,y))
++   w[k+'Roll']=rolled-w[k+'Hand']
++   # Curl the fingers as a group, leaving the forward thumb on the wrist.
++   curl=(1-smooth(.438,.456,y))*(1-smooth(.013 if self.id else .048,.024 if self.id else .06,z))
++   if self.boy:curl=(1-smooth(.414,.438,y))*(1-smooth(.016,.03,z))
++   if not (self.cane and s<0):
++    w[k+'Fingers']=w[k+'Hand']*curl
++    w[k+'Hand']*=1-curl
+    lr=leg*smooth(-.022,.022,s*x)
+    w[k+'Hip']=lr*smooth(.22,.323,y)
+@@ -67,5 +161,5 @@
+    w[k+'Knee']=lr-w[k+'Hip']-w[k+'Ankle']
+   torso=1-arm-leg
+-  w['Head']=torso*smooth(.815,.887,y)
++  w['Head']=torso*(smooth(.802,.845,y) if self.boy else smooth(.815,.887,y))
+   w['Pelvis']=torso*(1-smooth(.545,.688,y))
+   w['Chest']=torso-w['Head']-w['Pelvis']
+@@ -78,4 +172,12 @@
+     b=np.bincount(i,a[j],minlength=len(cnt))/np.maximum(total,1)
+     data[:,k]=(.56*a+.44*b)[rev]
++  if self.cane:
++   # The scan joins the shaft, crook and knuckles. Blend only where the
++   # handle enters the fist, keeping the exposed wood rigid across both LODs.
++   grip=(arm>0)&(x<0)&(y<.505)
++   _,height,front=p[grip].T
++   wood=np.maximum.reduce([1-smooth(.794,.823,height),1-smooth(-.046,-.009,front),smooth(.081,.102,front)])
++   data[grip]=0;data[grip,list(self.j).index('RHand')]=1-wood
++   data[grip,list(self.j).index('Cane')]=wood
+   ind=np.argsort(-data,axis=1)[:,:4];vals=np.take_along_axis(data,ind,axis=1)
+   return ind,vals/vals.sum(1,keepdims=True)
+@@ -89,5 +191,5 @@
+    rot['Head']=R(Y,.022*cos(turn))
+   if sit:
+-   shift[1]=.542-j['LHip'][1]
++   shift[1]=(.43 if self.boy else .542)-j['LHip'][1]
+    rot['Chest']=R(X,.04)
+   if pose=='Idle':rot['Chest']=R(X,.012*sin(turn))
+@@ -99,5 +201,5 @@
+    if sit or walking:
+     if sit:
+-     end=V(s*.123,j[ankle][1],.432 if self.id else .47)
++     end=V(s*.092,.155,.354) if self.boy else V(s*.123,j[ankle][1],.432 if self.id else .47)
+     else:
+      phase=(t+(.5 if s==-1 else 0))%1
+@@ -105,21 +207,69 @@
+      else:
+       u=(phase-.54)/.46;travel=-.289*cos(pi*u);lift=.126*sin(pi*u)**1.4;toe=.42*sin(pi*u)**1.5*(1-u)
+-     end=V(s*.096,j[ankle][1]+lift,j[ankle][2]+travel)
++     if self.boy:travel*=.75;lift*=.75
++     stride=.628 if self.cane else .675 if self.model==14 else .84 if self.model in sleeves else 1
++     travel*=stride;lift*=stride
++     end=V(s*(.078 if self.boy else .096),j[ankle][1]+lift,j[ankle][2]+travel)
+      rot[ankle]=R(X,toe)
+     a=position(hip);rot[hip],rot[knee]=ik(a,a+j[knee]-j[hip],a+j[ankle]-j[hip],end,V(s*.075,0,1))
+    shoulder=position(arm)
+    target=None
+-   if push:target=V(s*.185,1.015,.366)
+-   elif sit:target=V(s*.143,.645,.24)
+-   elif pose=='Hold Pole' and s==-1:target=V(-.275,j[arm][1]+.014,.343)
++   rail=pose=='Hold Rail' and s==-1
++   pole=pose=='Hold Pole' and s==(1 if self.cane else -1)
++   if self.cane and s<0:
++    # Solve shoulder to grip with a straight wrist. Only the cane pivots.
++    # Plant for the first 58% of a stride, then lift with the opposite foot.
++    u=max(0,(t-.58)/.42)
++    slide=.195-.672*t+.672*(3*u*u-2*u*u*u) if walking else 0
++    dest=V(-.259,.057*sin(pi*u)**2 if walking else 0,.39 if sit else slide+.113)
++    rot['Cane']=R(X,-slide*.86)
++    grip=dest+rot['Cane']@(j['Cane']-self.tip)
++    rot[arm],rot[elbow]=ik(shoulder,shoulder+j[elbow]-j[arm],shoulder+j['Cane']-j[arm],grip,V(-.32,-.15,-1))
++    rot[k+'Roll']=rot[hand]=rot[elbow]
++    continue
++   elif push:target=V(s*.164,1.029,.376)
++   elif sit:target=V(s*.093,.531,.164) if self.boy else V(s*.116,[.692,.611,.661][self.body],.213)
++   elif rail:
++    # Fit the different finger lengths around the same 32 mm horizontal tube.
++    y,z,tilt,bend={0:(1.852,.118,-1.05,.75),2:(1.869,.113,-1.30,1.25),3:(1.867,.124,-.75,.85)}[self.body]
++    target=V(-.257,y,z)
++   elif pole:
++    x,z=[(-.308,.335),(-.294,.345),(-.310,.351),(-.296,.351)][self.body]
++    target=V(-.22,1.022,.287) if self.boy else V(x,j[arm][1]+.014,z)
++    target[0]=s*abs(target[0])
++   if sit and target is not None:
++    target[1]+=fit[self.model][1][s>0]
+    if target is not None:
+-    rot[arm],rot[elbow]=ik(shoulder,shoulder+j[elbow]-j[arm],shoulder+j[hand]-j[arm],target,V(.44*s,-1,-.28))
+-    direct=V(0,-.17,1) if push else V(0,-.52,1) if sit else V(.25,.33,1)
+-    rot[hand]=align(j[hand]-j[elbow],direct)
+-   else:
++    hint=V(s,-.2,.25) if rail else V(.44*s,-1,-.28)
++    if push or sit or rail:
++     # Bind fingers point down, thumbs forward. Pronate both palms onto the
++     # lap or handle, and curl the distal fingers around the far side of the bar.
++     pitch=tilt if rail else .13 if push else fit[self.model][4][s>0]
++     rot[hand]=R(X,pitch)@np.column_stack((s*Y,-Z,-s*X))
++    else:rot[hand]=align(self.palm[k]-j[elbow],V(-s*.12,.22,1))
++    wrist=target+rot[hand]@(j[hand]-self.palm[k])
++    rot[arm],rot[elbow]=ik(shoulder,shoulder+j[elbow]-j[arm],shoulder+j[hand]-j[arm],wrist,hint)
++    if rail:
++     # Roll both segments out together to avoid a twist at the bent elbow.
++     for part,a,b in [(arm,arm,elbow),(elbow,elbow,hand)]:
++      v=j[b]-j[a];roll=R(Z,-pi)
++      rot[part]=align(roll@v,rot[part]@v)@roll
++   elif not (self.cane and s<0):
+     swing=(.257*s*cos(turn) if walking else -.045)
+-    rot[arm]=R(X,swing)@R(Z,-s*(.14 if self.id else .067))
+-    rot[elbow]=R(X,swing-.105)@R(Z,-s*.061)
++    rot[arm]=R(X,swing)@R(Z,-s*(.205 if self.boy else .14 if self.id else .067))
++    rot[elbow]=R(X,swing-.105)@R(Z,-s*(.156 if self.boy else .061))
+     rot[hand]=rot[elbow]
++   # Split axial forearm rotation from wrist flexion. Project the relative
++   # quaternion onto the forearm axis so the roll doesn't move the palm.
++   axis=unit(j[hand]-j[elbow])
++   q=quat(rot[elbow].T@rot[hand])
++   angle=2*np.arctan2(q[:3]@axis,q[3])
++   rot[k+'Roll']=rot[elbow]@R(axis,angle)
++   # Share the turn with the elbow to avoid pinching the sleeve halfway.
++   rot[elbow]=rot[elbow]@R(axis,.32*angle)
++   curl=bend if rail else 1.18 if push else 0
++   rot[k+'Fingers']=R(X,curl)@rot[hand]
++   if pole:
++    rot[k+'Fingers']=R(Y,-s*(.95 if self.id else .70))@rot[hand]
+   return shift,{n:quat((rot[self.parents[n]].T if self.parents[n] else I)@q) for n,q in rot.items()}
+
+--- a/tools/make.py
++++ b/tools/make.py
+@@ -2,4 +2,17 @@
+ import struct
+ pack=lambda n:struct.pack('<I',n)
++def posed(r,ji,w,p,n,fixed):
++ shift,turn=r.sample(fixed,0)
++ m={};d={}
++ for k,j in r.j.items():
++  x,y,z,q=turn[k];a=V([0,-z,y],[z,0,-x],[-y,x,0])
++  local=I+2*q*a+2*a@a
++  parent=r.parents[k]
++  m[k]=m[parent]@local if parent else local
++  d[k]=(d[parent]+m[parent]@j if parent else j+shift)-m[k]@j
++ M=np.einsum('nk,nkij->nij',w,np.array(list(m.values()))[ji])
++ p=np.einsum('nij,nj->ni',M,p)+np.einsum('nk,nkj->nj',w,np.array(list(d.values()))[ji])
++ n=np.einsum('nij,nj->ni',M,n)
++ return p,n
+ class Model:
+  def __init__(self):
+@@ -27,5 +40,7 @@
+   self.g['scenes'][0]['nodes'].append(0)
+   self.put('skins',dict(skeleton=0,joints=ids,inverseBindMatrices=self.attr(bind,'MAT4')))
+-  poses=['Push'] if joined else ['Idle','Walk','Sit','Hold Pole','Push']
++  poses=['Push'] if joined else ['Idle','Walk','Sit','Hold Pole']
++  if r.model==1 and not joined:poses.append('Push')
++  elif not joined and r.rail:poses.append('Hold Rail')
+   for name in poses:
+    duration={'Idle':3.5,'Walk':1,'Push':1.06}.get(name,1)
+@@ -43,22 +58,22 @@
+     add(i,'rotation',q)
+    self.put('animations',dict(name=name,channels=channels,samplers=samplers))
+-  self.g['extras']=dict(seatTop=[0,.45,.09],pole=[-.257,round(r.j['RArm'][1]+.045,3),.409],strollerOrigin=[0,0,.865])
++  seat,_,(x,z),bar,_=fit[r.model]
++  y=1.022 if r.boy else round(r.j['RArm'][1]+.045,3)
++  self.g['extras']=dict(pole=[x,y,z],seatTop=[0,seat,.035])
++  if r.model==1:self.g['extras']['strollerOrigin']=[0,0,.865]
++  if r.cane:self.g['extras']['tip']=(r.tip-r.j['Cane']).tolist()
++  if bar:self.g['extras']['rail']=[-.235,*bar]
+  def add(self,id,low,joined=False,fixed=None):
+   p,n,uv,t,img,g=read(id);p[:,1]-=p[:,1].min();p=p.astype(float)/p[:,1].max()
+   if id!=4:
+    r=Rig(id);p*=r.h;ji,w=r.weights(p,t)
++   if r.cane:
++    # Tuck the scan's thin 7 cm spur at the front of the handle into the grip.
++    x,y,z=p.T
++    spur=(x<-.235)&(y>.80)&(y<.88)&(z>.094)
++    z[spur]=.094+.006*np.tanh((z[spur]-.094)/.012)
+    if not fixed:self.rig(r,joined)
+    else:
+-    shift,turn=r.sample(fixed,0)
+-    m={};d={}
+-    for k,j in r.j.items():
+-     x,y,z,q=turn[k];a=V([0,-z,y],[z,0,-x],[-y,x,0])
+-     local=I+2*q*a+2*a@a
+-     parent=r.parents[k]
+-     m[k]=m[parent]@local if parent else local
+-     d[k]=(d[parent]+m[parent]@j if parent else j+shift)-m[k]@j
+-    M=np.einsum('nk,nkij->nij',w,np.array(list(m.values()))[ji])
+-    p=np.einsum('nij,nj->ni',M,p)+np.einsum('nk,nkj->nj',w,np.array(list(d.values()))[ji])
+-    n=np.einsum('nij,nj->ni',M,n)
++    p,n=posed(r,ji,w,p,n,fixed)
+   else:p*=1.13
+   baked=low and id==4
+@@ -74,14 +89,24 @@
+   for k,key in enumerate(['baseColorTexture','metallicRoughnessTexture','normalTexture']):
+    target=material if k==2 else material['pbrMetallicRoughness']
+-   if low and k:
++   if low and (k or fixed):
+     del target[key];continue
+    b=img[k]
+-   if low and not baked:
+-    im=Image.open(BytesIO(b)).convert('RGB');im.thumbnail((1024,1024),Image.Resampling.LANCZOS)
+-    temp=BytesIO();im.save(temp,format='JPEG',quality=90);b=temp.getvalue()
++   # Use the original albedo on the street rig. The renderer shares it with both poses.
+    target[key]['index']=self.put('textures',dict(source=self.put('images',dict(mimeType='image/jpeg',bufferView=self.view(b)))))
+   if low:material['pbrMetallicRoughness'].update(metallicFactor=0,roughnessFactor=.88)
+   material=self.put('materials',material)
+   mesh=self.put('meshes',dict(primitives=[dict(attributes=attrs,indices=self.attr(indices,typ=5123),material=material)]))
++  if low and id!=4 and not fixed:
++   # Folded limbs can move far from a good approximation of the rest mesh.
++   # Ask the same simplifier to preserve the seated and standing shapes too.
++   import subprocess
++   poses=['Sit','Hold Pole','Push' if r.id else 'Hold Rail']
++   if not r.rail and r.model!=1:poses[2]='Walk'
++   points=[posed(r,ji,w,p,n,clip)[0] for clip in poses]
++   attrs=np.column_stack([n,uv,*points])
++   data=[indices.tolist(),p[use].ravel().tolist(),attrs[use].ravel().tolist()]
++   cmd=['node',str(Path(__file__).with_name('simplify.mjs')),'simple']
++   simple=json.loads(subprocess.check_output(cmd,input=json.dumps(data).encode()))
++   self.g['extras']['simpleIndices']=self.attr(simple,typ=5123)
+   node=dict(name=names[id],mesh=mesh)
+   if id!=4 and not fixed:node['skin']=0
+@@ -89,4 +114,6 @@
+   self.g['scenes'][0]['nodes'].append(self.put('nodes',node))
+  def save(self,name):
++  for k in ['images','textures']:
++   if not self.g[k]:del self.g[k]
+   self.g['buffers']=[dict(byteLength=len(self.buf))]
+   j=json.dumps(self.g,separators=(',',':')).encode();j+=b' '*(-len(j)%4)
+@@ -94,12 +121,209 @@
+   Path('models/'+name+'.glb').write_bytes(b)
+ Path('models').mkdir(exist_ok=True)
+-for id,key in [(1,'woman'),(0,'man'),(4,'stroller'),(1,'push')]:
+- for low in [False,True]:
+-  obj=Model();obj.add(id,low,key=='push')
+-  if key=='push':obj.add(4,low,True)
+-  obj.save(key+('-street' if low else '-close'))
+-for id,key in [(1,'woman'),(0,'man')]:
++for id,key in [(1,'woman'),(0,'man'),(2,'grey'),(7,'boy'),*roles]:
++ obj=Model();obj.add(id,True);obj.save(key+'-street')
++ if id>=2:continue
+  for pose in ['Sit','Hold Pole']:
+   obj=Model();obj.add(id,True,fixed=pose)
+   obj.save(key+'-'+('seated' if pose=='Sit' else 'pole'))
+
++# Rolling props keep their source texture. Store the pivot of each tyre in its
++# own vertex so both axles and the stationary frame draw in one instance.
++import subprocess
++def rolling(id,key):
++ p,n,uv,t,img,g=read(id)
++ axle=np.zeros((len(p),2))
++ if id==5:
++  p[:,1]-=p[:,1].min()
++  p*=.374/p[:,1].max()
++  a=-.24
++  rot=V([1,0,0],[0,np.cos(a),-np.sin(a)],[0,np.sin(a),np.cos(a)])
++  p=p@rot.T+[0,.593,.106];n=n@rot.T
++  count=1800
++ else:
++  x,y,z=p.T
++  # The rear rims are two disconnected components, welded at UV seams.
++  _,rev=np.unique(p.round(5),axis=0,return_inverse=True)
++  rev=rev.ravel();tri=rev[t]
++  rear=np.zeros(rev.max()+1,bool)
++  rear[rev[z<-.65]]=True
++  while True:
++   before=rear.sum()
++   rear[tri[rear[tri].any(1)]]=True
++   if rear.sum()==before:break
++  rear=rear[rev]
++  front=(abs(x)>.341)&(y<-.69)&(z>.15)
++  # Cut at the caster hub. Keep the adjacent fork and axle stationary.
++  moving=front[t].all(1)
++  t=t.copy()
++  seam=np.intersect1d(t[moving],t[~moving])
++  remap=np.arange(len(p));remap[seam]=len(p)+np.arange(len(seam))
++  t[~moving]=remap[t[~moving]]
++  p,n,uv,axle,rear,front=[np.concatenate((a,a[seam])) for a in (p,n,uv,axle,rear,front)]
++  front[:]=False
++  front[t[moving]]=True
++  for mask,r,z0 in [(rear,.43,-.33),(front,.112,.305)]:
++   assert mask.sum()>500
++   # Correct the slightly elliptical source rims so they roll on flat ground.
++   for sign in (-1,1):
++    m=mask&(p[:,0]*sign>0)
++    q=p[m,1:];lo=q.min(0);hi=q.max(0)
++    p[m,1:]=(q-(hi+lo)/2)*(2*r/(hi-lo))+[r-.944,z0]
++    n[m,1:]*=(hi-lo)/(2*r)
++   axle[mask]=[r,z0]
++  p[:,1]+=.944
++  p*=.675;axle*=.675
++  # Round the caster tread without moving the hub.
++  spoke=p[front,1:]-axle[front]
++  d=np.linalg.norm(spoke,axis=1,keepdims=True)
++  spoke*=np.minimum(1,.0756/np.maximum(d,1e-8))
++  p[front,1:]=axle[front]+spoke
++  # The scanned tyres are oval and have no spokes. Rebuild them concentrically,
++  # with push rims that meet the hands, using the existing frame and hubs.
++  t=t[~rear[t].any(1)]
++  count=5500
++ n/=np.maximum(1e-8,np.linalg.norm(n,axis=1,keepdims=True))
++ attrs=np.column_stack([n,uv,axle])
++ def lower(tris,target):
++  lock=((p[:,1]>1.106)&(p[:,2]>.028)|((abs(p[:,0])>.307)&(p[:,1]>.558)&(p[:,1]<.681))) if id==6 and target==count else np.zeros(len(p),bool)
++  data=[tris.ravel().tolist(),p.ravel().tolist(),attrs.ravel().tolist(),lock.astype(int).tolist()]
++  cmd=['node',str(Path(__file__).with_name('simplify.mjs')),'prop',str(target)]
++  return np.array(json.loads(subprocess.check_output(cmd,input=json.dumps(data).encode())))
++ full=lower(t,count)
++ if id==5:simple=lower(full,500)
++ if id==6:
++  simple=lower(full,1450)
++  rim,normal,tex,pivot=[],[],[],[]
++  hi,lo=[],[]
++  # Sample the original atlas at solid tyre and shoe pixels for rubber and metal.
++  black=uv[np.where(rear)[0][0]]
++  silver=uv[np.argmax(p[:,2])]
++  def vertex(q,v,colour):
++   rim.append(q);normal.append(v);tex.append(colour);pivot.append([.29,-.223])
++  def strip(a,b,c,d,out):out.extend([a,b,c,a,c,d])
++  for sign in (-1,1):
++   centre=V(sign*.302,.29,-.223)
++   for radius,tube,dx,colour in [(.272,.018,0,black),(.244,.006,sign*.038,silver)]:
++    start=len(p)+len(rim)
++    segments,sides=(24,3) if dx else (32,4)
++    for i in range(segments):
++     radial=V(0,cos(2*i*pi/segments),sin(2*i*pi/segments))
++     for j in range(sides):
++      v=radial*cos(2*j*pi/sides)+X*sin(2*j*pi/sides)
++      vertex(centre+X*dx+radial*radius+v*tube,v,colour)
++    def at(i,j):return start+sides*(i%segments)+j%sides
++    for step,out in [(1,hi),(2,lo)]:
++     if dx and step==2:continue
++     for i in range(0,segments,step):
++      for j in range(sides):
++       strip(at(i,j),at(i+step,j),at(i+step,j+1),at(i,j+1),out)
++   for i in range(13):
++    a=i*pi/6
++    v=V(0,cos(a),sin(a))
++    hub=i==12
++    axis=X if hub else v
++    u=Y if hub else X
++    start=len(p)+len(rim)
++    for j in range(4):
++     w=u*cos(j*pi/2)+np.cross(axis,u)*sin(j*pi/2)
++     for d in ([-.04,.04] if hub else [0,.266]):
++      vertex(centre+axis*d+w*(.022 if hub else .0026),w,silver)
++    for step,out in [(1,hi),(2,lo)]:
++     if step==2 and i%2:continue
++     for j in range(4):
++      a=start+2*j;b=start+2*((j+1)%4)
++      strip(a,b,b+1,a+1,out)
++  p,n,uv,axle=[np.concatenate((a,b)) for a,b in [(p,rim),(n,normal),(uv,tex),(axle,pivot)]]
++  full=np.concatenate((full,hi));simple=np.concatenate((simple,lo))
++ use,idx=np.unique(full,return_inverse=True)
++ obj=Model()
++ fields=dict(POSITION=obj.attr(p[use],bounds=True),NORMAL=obj.attr(n[use]),TEXCOORD_0=obj.attr(uv[use]))
++ if id==6:
++  fields['_AXLE']=obj.attr(axle[use])
++ assert np.isin(simple,use).all()
++ if id==6:
++  for triangles in (full,simple):
++   assert not np.ptp(axle[triangles.reshape(-1,3)],axis=1).any(), 'triangle joins two axles'
++ obj.g['extras']=dict(simpleIndices=obj.attr(np.searchsorted(use,simple),typ=5123))
++ tex=g['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']
++ image=img[g['textures'][tex]['source']]
++ obj.put('images',dict(mimeType='image/jpeg',bufferView=obj.view(image)))
++ obj.put('textures',dict(source=0))
++ obj.put('materials',dict(pbrMetallicRoughness=dict(baseColorTexture=dict(index=0),metallicFactor=0,roughnessFactor=.86)))
++ obj.put('meshes',dict(primitives=[dict(attributes=fields,indices=obj.attr(idx.ravel(),typ=5123),material=0)]))
++ obj.g['scenes'][0]['nodes'].append(obj.put('nodes',dict(name=key,mesh=0)))
++ obj.save(key+'-street')
++for i,name in [(5,'baby'),(6,'wheelchair')]:rolling(i,name)
++
++
++# Keep the handoff's baked stroller. Publish only the street rigs and rigid car poses.
++import hashlib,shutil
++folder=Path('models')
++source=Path(__file__).resolve().parents[1]/'assets'/'mint'
++shutil.copyfile(source/'stroller-street.glb',folder/'stroller-street.glb')
++# The renderer already shares each street texture with its rigid poses. Keep the
++# encoded image in the same GLB so the rig and its texture stay together.
++def webp(path,side,quality):
++ b=path.read_bytes()
++ size=int.from_bytes(b[12:16],'little')
++ g=json.loads(b[20:20+size])
++ assert len(g['images'])==len(g['textures'])==1 and g['textures'][0]=={'source':0}
++ assert 'extensionsUsed' not in g and 'extensionsRequired' not in g
++ image=g['images'][0]
++ v=g['bufferViews'][image['bufferView']]
++ data=b[28+size:]
++ start=v.get('byteOffset',0)
++ end=start+v['byteLength']
++ src=Image.open(BytesIO(data[start:end])).convert('RGB')
++ assert src.width==src.height and side<=src.width
++ if side<src.width:src=src.resize((side,side),Image.Resampling.LANCZOS)
++ out=BytesIO()
++ src.save(out,'WEBP',quality=quality,method=6)
++ encoded=out.getvalue()
++ # Replace the old buffer view, including its 4-byte alignment padding.
++ tail=(end+3)//4*4
++ delta=len(encoded)+(-len(encoded)%4)-(tail-start)
++ data=data[:start]+encoded+bytes(-len(encoded)%4)+data[tail:]
++ v['byteLength']=len(encoded)
++ for view in g['bufferViews']:
++  if view.get('byteOffset',0)>=tail:view['byteOffset']+=delta
++ image['mimeType']='image/webp'
++ ext='EXT_texture_webp'
++ g['extensionsUsed']=g['extensionsRequired']=[ext]
++ g['textures'][0]=dict(extensions={ext:dict(source=0)})
++ obj=Model()
++ obj.g=g;obj.buf=data
++ obj.save(path.stem)
++
++# Reduce texture residency as the cast grows. The winter jacket
++# model's eyes and cap need a higher quality setting in the close view.
++profiles=dict(stroller=(768,80),baby=(1024,86),wheelchair=(1536,85),man=(2048,87))
++for path in folder.glob('*-street.glb'):
++ webp(path,*profiles.get(path.stem.split('-')[0],(1536,85)))
++
++
++manifest=json.loads((source/'manifest.json').read_text(encoding='utf8'))
++manifest['assets']=[a for a in manifest['assets'] if (folder/a['file']).exists()]
++for id,key in [(2,'grey'),*roles,(5,'baby'),(6,'wheelchair'),(7,'boy')]:
++ name=names[id]
++ b=Path(name+'.glb').read_bytes()
++ manifest['sources'].append(dict(file=name+'.glb',source='https://mint.gg/free-3d-models/'+name,sha256=hashlib.sha256(b).hexdigest(),bytes=len(b)))
++ manifest['assets'].append(dict(file=key+'-street.glb',sources=[name+'.glb'],primitives=1,materials=1,joints=0,seconds={}))
++manifest['assets'].sort(key=lambda a:a['file'])
++for a in manifest['assets']:
++ b=(folder/a['file']).read_bytes()
++ g=json.loads(b[20:20+int.from_bytes(b[12:16],'little')])
++ prim=g['meshes'][0]['primitives'][0]
++ a.update(sha256=hashlib.sha256(b).hexdigest(),bytes=len(b),
++          triangles=g['accessors'][prim['indices']]['count']//3,
++          vertices=g['accessors'][prim['attributes']['POSITION']]['count'])
++ if not g.get('skins') and 'simpleIndices' in g.get('extras',{}):a.update(simpleTriangles=g['accessors'][g['extras']['simpleIndices']]['count']//3)
++ if g.get('skins'):
++  a.update(joints=len(g['skins'][0]['joints']),anchors={k:v for k,v in g['extras'].items() if k!='simpleIndices'},
++           simpleTriangles=g['accessors'][g['extras']['simpleIndices']]['count']//3,
++           seconds={c['name']:round(g['accessors'][c['samplers'][0]['input']]['max'][0],3) for c in g['animations']})
++(folder/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf8',newline='\n')
++from zipfile import ZipFile,ZipInfo
++with ZipFile(folder/'mint.bin','w') as pack:
++ for path in sorted(folder.glob('*.glb')):
++  pack.writestr(ZipInfo(path.name),path.read_bytes())
+--- a/tools/check.cjs
++++ b/tools/check.cjs
+@@ -7,13 +7,13 @@
+ const {execFileSync} = require('node:child_process')
+ const folder = path.resolve(process.argv[2] || path.join(__dirname, '../assets/mint'))
+-const canonical = require('../assets/mint/manifest.json')
++const canonical = require(path.join(folder, 'manifest.json'))
+ const digest = data => crypto.createHash('sha256').update(data).digest('hex')
+ async function run() {
+   const files = fs.readdirSync(folder).filter(f => f.endsWith('.glb')).sort()
+-  assert.equal(canonical.assets.length, 12)
++  assert.equal(canonical.assets.length, 21)
+   assert.deepEqual(files, canonical.assets.map(a => a.file).sort(), 'Different set of GLBs')
+   for (const asset of canonical.assets) {
+     const bytes = fs.readFileSync(path.join(folder,asset.file))
+-    if (!process.argv[2]) assert.equal(digest(bytes), asset.sha256, asset.file+' has changed')
++    assert.equal(digest(bytes), asset.sha256, asset.file+' has changed')
+     const report = await validator.validateBytes(new Uint8Array(bytes), {maxIssues:2000})
+     const errors = report.issues.messages.filter(i => i.severity === 0)
+@@ -30,4 +30,11 @@
+     assert.equal(g.materials.length,asset.materials)
+     assert.equal(g.skins?.[0].joints.length || 0, asset.joints)
++    if (asset.joints || asset.simpleTriangles) {
++      const simple = g.accessors[g.extras.simpleIndices]
++      assert.equal(simple.count, asset.simpleTriangles * 3)
++      assert.ok(asset.simpleTriangles > 0 && asset.simpleTriangles < sum / 2)
++      const start = 28 + bytes.readUInt32LE(12) + g.bufferViews[simple.bufferView].byteOffset
++      for (let i=0; i<simple.count; i++) assert.ok(bytes.readUInt16LE(start+2*i)<asset.vertices)
++    }
+     assert.deepEqual((g.animations||[]).map(a => a.name),Object.keys(asset.seconds))
+     for (const a of g.animations || []) {
+@@ -35,5 +42,11 @@
+       assert.ok(Math.abs(t-asset.seconds[a.name])<1e-5,asset.file+' duration of '+a.name)
+     }
+-    assert.ok([...g.buffers,...g.images].every(x=>!x.uri), 'External reference')
++    assert.ok([...g.buffers,...(g.images||[])].every(x=>!x.uri), 'External reference')
++    if (asset.file.endsWith('-street.glb')) {
++      assert.deepEqual(g.extensionsRequired,['EXT_texture_webp'])
++      assert.equal(g.textures[0].extensions.EXT_texture_webp.source,0)
++      assert.equal(g.images.length,1)
++      assert.equal(g.images[0].mimeType,'image/webp')
++    } else assert.ok(!g.images, 'A rigid pose must share its street texture')
+     console.log(asset.file, sum, 'triangles,',warnings.length,'tangent warnings')
+   }
+--- a/tools/compare.mjs
++++ b/tools/compare.mjs
+@@ -20,2 +20,84 @@
+  }
+ }
++// The wrist bends but pronation belongs to the forearm. Check the twist
++// component of every wrist key, including both hands throughout Push.
++for(const who of ['man','woman','grey','boy','knit', 'white', 'tie', 'auburn', 'braid', 'bomber', 'rain', 'coat', 'cane', 'glasses']){
++ const {scene,animations,userData}=await read(who+'-street')
++ for(const side of ['L','R']){
++  const hand=scene.getObjectByName(side+'Hand')
++  if(hand.parent.name!==side+'Roll'||hand.position.length()>1e-5)throw Error('wrist pivot')
++  const axis=hand.parent.position.clone().normalize()
++  for(const clip of animations){
++   const track=clip.tracks.find(t=>t.name===hand.name+'.quaternion')
++   const q=new T.Quaternion()
++   for(let i=0;i<track.values.length;i+=4){
++    q.fromArray(track.values,i)
++    if(Math.abs(q.x*axis.x+q.y*axis.y+q.z*axis.z)>.001)throw Error(who+' twists palm in '+clip.name)
++   }
++  }
++ }
++ const mixer=new T.AnimationMixer(scene)
++ mixer.clipAction(animations.find(a=>a.name==='Hold Pole')).play()
++ mixer.setTime(0);scene.updateMatrixWorld(true)
++ const body=scene.getObjectByProperty('isSkinnedMesh',true)
++ const p=new T.Vector3(),[x,,z]=userData.pole
++ let nearest=Infinity,contacts=0
++ for(let i=0;i<body.geometry.attributes.position.count;i++){
++  body.getVertexPosition(i,p)
++  if(who==='boy'?p.y<.94||p.z<.24:p.y<1.18||p.z<.28)continue
++  const gap=Math.hypot(.84*(p.x-x),.88*(p.z-z))-.01583
++  nearest=Math.min(nearest,gap)
++  if(Math.abs(gap)<.005)contacts++
++ }
++ console.log(who,contacts,'hand vertices within 5 mm of upright, minimum gap',nearest)
++ if(contacts<5||nearest<-.005)throw Error('upright grip mismatch')
++ const {position,skinIndex}=body.geometry.attributes,idx=body.geometry.index.array
++ const bones=body.skeleton.bones
++ const v=Array.from({length:position.count},(_,i)=>new T.Vector3())
++ const group=v.map((_,i)=>bones[skinIndex.getX(i)].name)
++
++ mixer.stopAllAction();mixer.clipAction(animations.find(a=>a.name==='Sit')).play()
++ mixer.setTime(0);scene.updateMatrixWorld(true)
++ v.forEach((p,j)=>body.getVertexPosition(j,p))
++ // Test free palms over the actual triangles, excluding the hand holding the cane.
++    for(const k of ['L','R']){
++      if(k==='R'&&userData.tip)continue
++      const legs=[],hits=[]
++      const hand=v.filter((_,i)=>group[i]===k+'Hand'||group[i]===k+'Fingers')
++      for(let i=0;i<idx.length;i+=3){
++        const face=[idx[i],idx[i+1],idx[i+2]]
++        if(face.every(j=>group[j]===k+'Hip'||group[j]===k+'Knee'))legs.push(face.map(j=>v[j]))
++      }
++      const ray=new T.Ray(new T.Vector3(),new T.Vector3(0,-1,0)),hit=new T.Vector3()
++      for(const p of hand){
++        ray.origin.set(p.x,1.3,p.z)
++        let h=0
++        for(const [a,b,c] of legs)if(ray.intersectTriangle(a,b,c,false,hit))h=Math.max(h,hit.y)
++        if(h>.35)hits.push((p.y-h)*1000)
++      }
++      hits.sort((a,b)=>a-b)
++
++      console.log(who,k,hits.length,'vertices over lap, closest (mm)',hits[0])
++      if(hits.length<100 || hits[0]<-2 || hits[0]>4)throw Error(who+' hand off lap')
++    }
++}
++// The hybrid's Handles_70/71 run along car X. A centred anchor alone can
++// still hide fingers through the tube. Check the posed surface at saloon scale.
++for(const who of ['man','grey','knit','tie','rain','coat']){
++ const {scene,animations,userData}=await read(who+'-street')
++ const mixer=new T.AnimationMixer(scene)
++ mixer.clipAction(animations.find(a=>a.name==='Hold Rail')).play()
++ mixer.setTime(0);scene.updateMatrixWorld(true)
++ const body=scene.getObjectByProperty('isSkinnedMesh',true)
++ const p=new T.Vector3(),[,y,z]=userData.rail
++ let nearest=Infinity,contacts=0
++ for(let i=0;i<body.geometry.attributes.position.count;i++){
++  body.getVertexPosition(i,p)
++  if(p.y<1.82||p.x>-.14)continue
++  const gap=Math.hypot(p.y-y,.88*(p.z-z))-.01583
++  nearest=Math.min(nearest,gap)
++  if(Math.abs(gap)<.005)contacts++
++ }
++ console.log(who,contacts,'hand vertices within 5 mm of rail, minimum gap',nearest)
++ if(contacts<5||nearest<-.005)throw Error('rail grip mismatch')
++}

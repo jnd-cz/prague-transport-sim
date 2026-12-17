@@ -419,6 +419,86 @@ and an interior (maintainer, 2026-11-25): its doors move (`moves`), its rig name
 maintainer has accepted. `tools/test_vehicles.py`
 checks all four. Today the hybrid shows them; the classic model and the built-in one do not.
 
+The optional `passengers.grabPoles` and `passengers.overheadBars` list upright tubes and longitudinal
+overhead rails. Before merging the interior, the loader measures the tops of the uprights and the height,
+centre and usable span of each overhead bar. Standing Mint riders within 8.5 cm of the upright grip's
+reach turn to grip it with the right hand, or the left for the man carrying a cane. Otherwise a rig with a raised grip can shift up to 5 cm to
+face across the aisle and hold a bar at its hand height. Six tall rigs can reach the overhead bars. Seated riders align the bottom of their
+pelvis with the simulation's cushion.
+
+The stroller and wheelchair use only ambient footway slots. The baby shares the stroller transform.
+Both wheelchair axles turn by distance travelled divided by radius. The chair stays visible beyond
+the animated slots using its simpler mesh. Neither role enters a stop queue. The current fleet has
+steps. A future low-floor vehicle needs a step-free door, a clear path and a space for each wheeled
+passenger before the boarding controller can assign one (maintainer, 2026-12-15).
+
+The [Mint manifest](../assets/people/mint/manifest.json) records the inputs, hashes, joint counts and
+pose anchors. All 14 walking rigs retain the source face and hand regions on their detailed meshes.
+A forearm joint on each side shares the turn with the elbow above the cuff. The wrist bends
+independently, keeping the palm rigid as the fingers curl. The rigid seats
+and pole poses reuse the matching street rig's UVs, vertex order and texture at runtime. Colour masks
+use the standing mesh even on a bent limb. The other twelve bodies use animated batches for every
+pose. A slot keeps the same clothes when boarding. The boy is fitted to 1.38 m with a shorter
+stride and his own seat and upright grip anchors. He cannot reach the overhead bars.
+
+The renderer takes the shorter turn at up to 6 radians per second across the platform and car
+frames. A change of motion interpolates local joint rotations from the displayed pose for about
+0.2 s. The last stride shortens before the steps, where each foot follows the core's own target.
+Sitting and rising use the core's timing and 17 sampled poses with a forward lean midway.
+The pelvis follows the knee bend to keep the feet above the floor. The exit trace reserves the seat
+while the passenger rises. The view moves to the boarding approach during the rise and turns there
+until the trace reaches the aisle. Both directions use the same poses. The seated hands rest on
+the thighs, except for the right hand on the cane. The closed fist follows the forearm. Its unused
+finger joint becomes a pivot for the cane inside the palm. On steps the left foot gives the cane
+its tread and lift, and when seated the tip follows the saloon floor.
+Steady loops read baked matrices and settled rigid poses need no animation row.
+
+At the usual 62° field of view, nearby Mint figures switch to detailed hands and faces within
+5 m and keep them to 6 m. Zoom scales those distances. Beyond that and in mirror-only views,
+the street rigs and rigid poses use a 2,200-triangle index list from the street GLB. The two
+levels share vertices, clothing and pose data. The kit simplifies the standing mesh using
+the seated pose, pole grip and a rail grip, stroller grip or stride to preserve bent limbs.
+A batch that spans the transition takes two draws. The existing switch to animated lab figures
+at 40–46 m and the cap of 64 remain.
+
+Each textured GLB embeds one WebP via `EXT_texture_webp`. The loader already handles it.
+The seated and pole meshes share their street texture. There are 17 distinct images.
+Thirteen walkers use 1536² WebP at quality 85. The winter jacket keeps 2048² at quality 87.
+Including the three smaller roles the maps occupy about 198 MiB as RGBA8 with mipmaps.
+One 4096 × 2048 test atlas saved 90 bytes over eight 1024² WebPs of equal quality
+before adding gutters. Different bodies still need separate batches. Keeping images
+separate lets the smaller roles use different resolutions. WebP decodes to ordinary GPU textures.
+
+The game prefetches two files under `assets/people/` (maintainer, #1342). Each is a stored ZIP of
+named GLBs. The `.bin` extension lets deploy compress the whole archive once. With Brotli quality 11
+the three lab figures in `fallback.bin` take 34,370 bytes and the 21 members of `mint/mint.bin`
+take 4,290,286 bytes. The lab figures also
+draw distant people and work alone if Mint is missing. The saloon tools hash the original
+`person-near.glb` member. To repack either set use Python's `zipfile.ZipFile` with
+`writestr(ZipInfo(path.name), path.read_bytes())` in sorted filename order.
+
+To reproduce the assets, unpack the store's `handoff/Prague-Transit-Handoff.zip` outside the game.
+Place the 14 additional Mint originals listed in the manifest alongside the three kit inputs.
+Check all 17 source hashes against the manifest. In a fresh copy of the kit with
+its own Python requirements and Node, apply [the asset recipe](mint-kit.patch) from the kit root.
+The recipe reuses the kit's baked stroller. Use Pillow with WebP support. The checked-in files
+were made with Pillow 13.0.0 and libwebp 1.6.0. No viewer or kit dependency ships with the game.
+
+```powershell
+git apply --no-index /path/to/transport-game/docs/mint-kit.patch
+Set-Location inputs
+node ../tools/simplify.mjs
+python -P -E -c "import sys; sys.path.insert(0, '../tools'); import make"
+node ../tools/check.cjs models
+```
+
+The simplifier checks every triangle inside the detailed face and hand masks against the input. The validator checks
+the 21 GLBs in `inputs/models/` and compares the four rigid poses with their skinned clips.
+The validator checks for axial twist at the wrist across all clips and measures the hand
+vertices against the hybrid's vertical and overhead tubes at saloon scale. It also checks the
+clearance of each free hand against the posed thigh triangles. Copy only
+`mint.bin` and `manifest.json` from `inputs/models/` to `assets/people/mint/` after review.
+
 How a model comes to show them:
 
 1. **Its saloon, from its model:** `python -P -E tools/saloon.py --model assets/<id>/<model>.glb` runs the passenger lab's
