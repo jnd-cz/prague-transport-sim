@@ -27,6 +27,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `carriageway.py` (-P -E): The carriageway's division for the city (#556; step 1 of docs/decisions/2026-12-10-city-traffic.… · DATA.md › IPR's planning layers
 - `catenary.py` (-P -E): Where the overhead line's supports stand, by the game's rule, in the build (#14): its poles and wall ro… · DEVELOPING.md › Review mode
 - `check_runs.py` (-I): Local test_all.py results and exact-input recovery (#1385). One atomic journal per invocation.
+- `city_checkpoint.py` (-P -E, browser): Read back a five-route city checkpoint and check each result against stored counts and pl… · DEVELOPING.md › Baselines
 - `city_ground.py` (-P -E): A tile's ground built from the city's files, and the same over many tiles (#715 stage C5): · DATA.md › Publishing
 - `city_heads.py` (-P -E): The city's signal heads where they stand (#1035): the tram heads, each tied to the crossings it guards and to the
 - `city_landmarks.py` (-P -E): The city's landmarks (#715 stage D, step 4): #610's rule over the whole city's 3D buildings (raw/geoport… · DATA.md › Publishing

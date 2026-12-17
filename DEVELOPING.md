@@ -936,6 +936,12 @@ uses an already-running server.
 
 ### Baselines
 
+For a complete five-route city run, `python -P -E tools/city_checkpoint.py reports/RUN` checks the local
+files against the expected checks and seeds. Add `--checkpoint NAME --candidate COMMIT` to verify the stored
+revision, measured inputs, counts and locations against that candidate. This is read-only. Exit 1 means
+a complete run with failed checks, 2 means incomplete or inconsistent evidence. A local-only check does
+not verify the measured revision.
+
 For interruption recovery (#1385) use `--resume` from the first invocation of `tools/headless.py` and give the
 candidate a separate `--out` directory. Repeat the command to run the missing and failed drives. Verified local
 passes keep their original result files. Replaced evidence goes under `previous/` in that directory. Counts,
