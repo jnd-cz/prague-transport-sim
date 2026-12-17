@@ -80,7 +80,7 @@ def inputs(root=ROOT, timeout=900, *, uncached=False):
         info["tree"] = h.hexdigest()
         # A local digest instead of putting environment values or user paths in reports.
         info["environment"] = hashlib.sha256(json.dumps(sorted(
-            (k, v) for k, v in os.environ.items() if k.startswith(("TRAM_", "PLAYWRIGHT_", "GIT_CONFIG_"))
+            (k, v) for k, v in os.environ.items() if (k == "TEST_LINES" or k.startswith(("TRAM_", "PLAYWRIGHT_", "GIT_CONFIG_")))
             and not k.startswith("TRAM_HEAVY_"))).encode()).hexdigest()
         key = hashlib.sha256(json.dumps(info, sort_keys=True).encode()).hexdigest()
     except (OSError, subprocess.SubprocessError) as exc:

@@ -63,6 +63,13 @@ class Plan(unittest.TestCase):
             self.assertEqual(test_all.test_args(name, group, True), ["--synthetic"])
             self.assertEqual(test_all.test_args(name, group, False), [])
 
+    def test_ground_comparison_opts_in_to_the_page_in_functional_turns(self):
+        name = "test_ground_at.py"
+        self.assertEqual(test_all.kind_of(name), "browser")
+        for quick in (False, True):
+            self.assertEqual(test_all.test_args(name, "functional", quick), ["--browser"])
+            self.assertEqual(test_all.test_args(name, "python", quick), [])
+
     def test_each_short_page_check_has_distinct_full_coverage(self):
         for name in ("test_run_passengers.py", "test_touch.py", "test_city_signals.py"):
             focused = test_all.test_args(name, "functional", True)
@@ -100,6 +107,9 @@ class Turns(unittest.TestCase):
         job = test_all.turn("functional", False, [self.PAGE, self.PAGE], "panel")
         self.assertEqual(job.expect_s, 2 * test_all.PAGE_TEST)
         self.assertEqual(job.what, "test_all -k panel (2 page tests)")
+        ground = ("test_ground_at.py", "browser", [])
+        self.assertEqual(test_all.turn("functional", False, [ground, self.PAGE], "ground").expect_s,
+                         300 + test_all.PAGE_TEST)
         self.assertEqual(test_all.turn("functional", False, [self.PAGE] * 50, "t").expect_s, test_all.EXPECT["functional"])
 
     def test_the_tests_without_a_browser_keep_their_turn(self):
