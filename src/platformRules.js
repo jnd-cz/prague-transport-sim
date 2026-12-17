@@ -1,86 +1,54 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Where the tram platforms are and what kind each of our stops is (#419, #228): the rules' part of the platforms, as
-// plain objects. The OSM platforms of both directions where the build placed them (tools/placement.py `place_platform`:
-// the path, s0, s1, side, far and `ours`); whether the survey draws each (data/lineN.network.json `platforms`, `stops`,
-// tools/network.py Stops). src/platforms.js draws them (buildPlatforms, buildStop) from what these return.
+// Where the tram platforms are and what kind each of our stops is (#419, #228, #1058): the rules' part of the
+// platforms, as plain objects, read from the build's stop records (data/city.placement.json `stops`,
+// tools/stop_platform.py: each stop's platform along its own track, for any route and direction; src/cityLists.js
+// reads them along the line's route and its back route). The tiles draw them (src/tileObjects.js _platforms).
 import { rng } from './random.js';
 
 // the most people of one stop's crowd that stand there (src/gameView.js draws them; above it they are counted only)
 export const CROWD_MAX = 55;
+// m right of the track: the band at a stop with no record of the city's (tools/stop_platform.py BARE)
+const BARE = [1.5, 3.9];
+// m: the stretch a stop with no platform's ends takes along its track (two T3 cars)
+const NO_ENDS = 30;
 
-// An OSM platform's strip across its track: from 1.5 m off its centre out to its width (an OSM line usually runs along
-// its middle, 2-3.5 m wide unless tagged: it reached over the car lane at Trojská, 5.1 m; an area gives its outer edge)
-function across(pl) {
-  const inner = 1.5, far = pl.far;
-  return { inner, outer: pl.area ? Math.min(inner + 6, Math.max(inner + 2, far)) : inner + (pl.w || Math.max(2.4, Math.min(3.5, pl.gtfs ? far + 1 - inner : 2 * far - 2 * inner))) };
-}
-
-// The platforms of both directions: game.platforms ({ rt, back, s0, s1, side, inner, outer, ours, kerb, surveyed, zo,
-// ... }: src/traffic.js reads it; zo, the street's surface at the outer kerb of each of the strip's cross-sections in cm,
-// for the drawing). The stop type (Vienna: the kerb's offset) is the build's (tools/placement.py vienna).
+// The platforms of both directions: game.platforms ({ rt, back, s0, s1, side, inner, outer, name, id, kerb, surveyed }:
+// src/traffic.js reads where the oncoming trams stop, tools/lint.js the lanes through them). Each stop the route or the
+// back route passes its own way, by its platform's ends along it; always on the right, the doors' side. A stop with no
+// platform's ends (a sign on a sidewalk with no platform: Staroměstská on Mánesův most; ends past the route's own end:
+// Sídliště Modřany for line 17's trams back) is NO_ENDS m back from 1 m past its stop point, so that a tram's front
+// stops at the sign (src/traffic.js: 1 m before the end); not one the route begins at. kerb: a Vienna-type stop's kerb, m right of the track.
 export function platformsOf({ data, route, backRoute }) {
-  const net = new Map((data.network?.platforms || []).map((r) => [r.i, r]));
-  const platforms = [], also = [];
-  for (const [i, pl] of (data.platforms || []).entries()) {
-    if (!('path' in pl)) throw new Error(`line ${data.line} data has platforms without their placement: built before #419, rebuild it (tools/rebuild.py)`);
-    if (!pl.path) continue;
-    const rt = pl.path === 'back' ? backRoute : route;
+  const P = data.cityPlatforms, out = [];
+  if (!P) return out; // (?lists=line: the line's own lists, no platforms)
+  for (const [list, rt] of [[P.route, route], [P.back, backRoute]]) {
     if (!rt) continue;
-    const { s0, s1, side } = pl, { inner, outer } = across(pl);
-    const ours = pl.ours ? { s0: pl.ours[0], s1: pl.ours[1] } : null;
-    const N = net.get(i);
-    if (!N) throw new Error(`line ${data.line}: platform ${pl.name} is not in the network (python -P -E tools/network.py --lines ${data.line})`);
-    const plat = { rt, back: rt !== route, s0, s1, side, inner, outer, name: pl.name, code: pl.code, lines: pl.lines, stop: pl.stop, shelter: pl.shelter, ours, twin: !!pl.twin, unused: !!pl.unused, zs: N.zs / 100, zh: N.zh / 100, zo: N.zo };
-    platforms.push(plat);
-    if (pl.also) also.push([plat, pl.also]);
-    // (a Vienna-type stop on the doors' side: no platform on the road, the sidewalk is the platform)
-    plat.kerb = side < 0 ? pl.vienna ?? null : null;
-    if (plat.kerb !== null) { plat.inner = plat.kerb; plat.outer = plat.kerb + 2; plat.surveyed = true; continue; }
-    plat.surveyed = N.surveyed; // (its middle a platform, island or sidewalk of the survey)
+    for (const c of list) {
+      const ends = c.p0 != null && c.p1 != null, at = c.sign ?? c.s;
+      // (a later pass of a stop met before; one the route begins at, its platform behind the route's first metre)
+      if (c.pass || (!ends && at < NO_ENDS)) continue;
+      out.push({ rt, back: rt !== route, s0: ends ? Math.min(c.p0, c.p1) : Math.max(0, at + 1 - NO_ENDS), s1: ends ? Math.max(c.p0, c.p1) : at + 1, side: -1, inner: c.inner ?? BARE[0], outer: c.outer ?? BARE[1],
+        name: c.name, id: c.id, kerb: c.vienna ?? null, surveyed: !!c.surveyed });
+    }
   }
-  // A platform both paths tie on (they run over its track the same way: line 9 from Řepy to Motol) serves both: the
-  // other path gets it along its own s, not drawn again and without a sign of its own, its kerb and survey the drawn
-  // one's (#419: platforms belong to the track, docs/architecture.md)
-  for (const [plat, list] of also) for (const a of list) {
-    const art = a.path === 'back' ? backRoute : route;
-    if (art) platforms.push({ ...plat, rt: art, back: art !== route, s0: a.s0, s1: a.s1, side: a.side, ours: null, twin: true, shared: true });
-  }
-  return platforms;
+  return out;
 }
 
-// One of our stops' kind, once from its stop point (src/game.js _stopZone, #694): stop.vienna (boarding from the
-// sidewalk: stop.kerb its offset), stop.standIn (no platform of OSM's or the survey's there: a stand-in strip is drawn)
-// and stop.shelterOuter (the shelter's outer edge where OSM has its platform, else null; the survey's where it draws
-// the platform: OSM's island at Palackého náměstí is 6.2 m out, the survey's 4.5 m, and the shelter stood on the road);
-// stop.band and stop.walk: where people stand there and how our passengers walk (#249, stopWalk).
-export function stopOf({ stop, data, platforms }) {
-  const N = data.network.stops[stop.i], c = data.stops[stop.i].city;
-  // The build's (tools/stop_platform.py, #1058: these rules along the stop's own track, for any route and direction;
-  // src/cityLists.js gives a line's stop its city record). The rules below are for a line's own lists (?lists=line)
-  // and data built before it. (A stand-in's strip stands on the line's heights, data/lineN.network.json zo.)
-  if (c) {
-    stop.kerb = c.vienna;
-    stop.vienna = stop.kerb !== null;
-    stop.standIn = !!c.standIn && !!N.zo;
-    stop.shelterOuter = c.shelterOuter ?? null;
-    stop.band = c.band;
-    stop.walk = stopWalk(stop);
-    return;
-  }
-  // our platform: the OSM one (built with both directions' platforms) where it covers the stop zone, also one the
-  // back path took that the route passes on its doors' side (`ours`), else none (a stand-in on the right: T3 doors are
-  // on the right side only)
-  const osm = platforms.find((p) => !p.back && p.side < 0 && p.s0 < stop.target - 8 && p.s1 > stop.target - 20)
-    || platforms.find((p) => p.back && p.ours && p.ours.s0 < stop.target - 8 && p.ours.s1 > stop.target - 20);
-  stop.kerb = osm ? osm.kerb : data.stops[stop.i].vienna ?? null;
+// One of our stops' kind, once from its record (src/cityLists.js gives a line's stop its city record, `city`):
+// stop.vienna (boarding from the sidewalk: stop.kerb its offset); stop.band and stop.walk: where people stand there and
+// how our passengers walk (#249, stopWalk). A stop with no record (a terminus the route's pieces stop short of,
+// ?lists=line): the line file's stop type, the band BARE.
+export function stopOf({ stop, data }) {
+  const st = data.stops[stop.i];
+  platformOf(stop, st.city ?? null, st.vienna ?? null);
+}
+
+// one stop's platform from the city's record of it (c: { vienna, band }, src/placementAlong.js stops; null: none, the stop's
+// own kerb or none): a run's stops on the city's page take theirs so (src/rideGame.js, #1203)
+export function platformOf(stop, c, kerb = null) {
+  stop.kerb = c ? c.vienna ?? null : kerb;
   stop.vienna = stop.kerb !== null;
-  stop.standIn = N.stand;
-  stop.shelterOuter = osm ? N.outer / 100 : null;
-  // (#249) where people stand at the stop, m right of the track: our OSM platform from its inner edge to its outer one where the
-  // survey ends it (the shelter's, N.outer); a Vienna-type stop's sidewalk, 2 m from its kerb; a stand-in strip's 1.5-4.1 m; else
-  // (the survey's platform, no OSM one) 1.5 m and the narrowest OSM width, 2.4 m
-  stop.band = stop.vienna ? [stop.kerb, stop.kerb + 2] : osm ? [osm.inner, N.outer != null ? N.outer / 100 : osm.outer]
-    : stop.standIn ? [1.5, 4.1] : [1.5, 3.9];
+  stop.band = c?.band ? c.band : stop.vienna ? [stop.kerb, stop.kerb + 2] : BARE;
   stop.walk = stopWalk(stop);
 }
 

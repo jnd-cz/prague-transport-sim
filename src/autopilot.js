@@ -168,6 +168,10 @@ export class Autopilot {
       const needStop = needed(st); // (src/stopRules.js: a request stop with nobody to board or alight is passed)
       if ((!st.served && needStop) || g.doorState !== 'closed') consider(st.target, true, 'stop');
     }
+    // (a run's rest on a terminus's track: it stands there until its vehicle's plan moves on to the first stop, as the
+    // timetable's trams do, not at the first stop from its arrival on, #1247, #1285 point 4; the city's page only)
+    const hold = g.restHold?.();
+    if (hold) consider(hold.s, true, 'rest');
     // a signal: when its GO starts blinking, stop if that is comfortable (~0.9 m/s2), else clear the
     // junction on it and keep going (the controller holds the phase for a committed tram); braking
     // for a blinking GO it could not stop for took it over the line on red (line 17 s 3158)
@@ -176,7 +180,13 @@ export class Autopilot {
     const sig = g.signals.find((x) => x.s > tr.s);
     if (this.stopFor && (this.stopFor !== sig || sig.state === 'go')) this.stopFor = null;
     if (sig && sig.state !== 'go') {
-      const d = sig.s - 3 - tr.s;
+      // (3 m before its head; where the next stop's sign lies within those 3 m, the head hung just past the platform's
+      // front, at the sign: the driver stops at the stop there, served or not, the head's stop line still ahead. 3 m before
+      // such a head the tram stood up to 2 m short of the sign, its first collector short of the junction's check-in
+      // contact 6 m before the sign (tools/junctions.py IN_BACK), so no call was lit; the city's page, whose driver calls
+      // by hand only with the doors closed, stood 37 s for it at Nademlejnská on line 37's route, a request stop, #1195)
+      const at = st && st.target < sig.s && st.target > sig.s - 3 ? st.target : sig.s - 3;
+      const d = at - tr.s;
       // (only a moving tram: one standing at the stop point stays; it went on red from there, s 14178.) Decided once, at the
       // first sight of the blinking, and a stop stays a stop while service braking (1.15 m/s²) still makes it: the test, met
       // again on the way down, turned a tram braking for it into one going through 82 m out at 41 km/h, which then slowed for
@@ -197,7 +207,7 @@ export class Autopilot {
       // (a tram that stopped anyway, for the passengers at a stop whose stop point is the signal's, has
       // nothing to clear: it drove off on red after the doors closed, Čechův most s 14907, seed 4)
       if (this.goThrough === sig && tr.v < 0.3) this.goThrough = null;
-      if (this.goThrough !== sig) consider(sig.s - 3, true, 'signal');
+      if (this.goThrough !== sig) consider(at, true, 'signal');
     }
     // (and a red one after it within sight: two signals 53 m apart, the second came into view only past the first, at 12.7 m/s
     // with 44 m left, and the tram crossed it on red at 6.9 m/s, line 17 seed 4 s 19808; the driver sees both)
@@ -224,6 +234,9 @@ export class Autopilot {
       const clear = g.keepClear(tr.s, tr.s + gap); // (not into a junction the tram ahead has not cleared)
       if (clear !== null) consider(clear, false, 'junction');
     }
+    // a switch ahead another tram holds: before its receiver (D 1/2 § 29.14-16, #1254; src/trackPlace.js waitAt)
+    const held = g.switchWaitAt?.();
+    if (held != null && held > tr.s - 1) consider(held, false, 'switch');
     // a car on our track ahead (shared lane, queuing on the tracks): stop behind it
     for (const c of g.carsOnTrack || []) if (c.s > tr.s && c.s - tr.s < 120) consider(c.s - c.car.half - 0.3 - 5, false, 'car');
     // a car crossing our track ahead (turning across, U3), or committed to it (too close to stop): stop
@@ -365,6 +378,8 @@ export class Autopilot {
     // IRC: select the route direction for radio switches in range
     if (!g.opts.autoIrc) {
       for (const w of g.switches) {
+        // (a speed switch's selector before its receiver, as the driver: src/speedSwitch.js)
+        if (w.speedSwitch && !w.registered && !w.sel && w.plateAt - tr.s > 2 && w.plateAt - tr.s < 70) { g.irc(w.required === 'straight' ? 'straight' : w.divSide); break; }
         if (w.auto && !w.passed && !w.ircSet && w.s - tr.s > 2 && w.s - tr.s < 70) { g.irc(w.required === 'straight' ? 'straight' : w.divSide); break; }
       }
     }

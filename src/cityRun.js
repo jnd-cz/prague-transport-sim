@@ -45,20 +45,51 @@ export function runOf(day, id) {
 // dead end, nor in a depot's yard: no yards given). `graph`: TrackGraph; `dir`: data/city.speeds.json `dir`
 export const forward = (Ways, graph, dir) => new Ways(graph, dir, [], { deadEnds: false });
 
+// The plan's way between trip `a`'s move and trip `b`'s in a vehicle's moves (src/cityRuns.js Fleet `plan`): the one
+// route it drives from a's end onto its resting track or round its loop to b's start, with the rest's move where it has
+// one ({ R, rest }); null where the plan has a reversal there (a dead end's track, more than one route) or no such trips
+function planWay(plan, a, b) {
+  const i = plan.findIndex((m) => m.kind === 'trip' && m.trip.id === a), j = plan.findIndex((m) => m.kind === 'trip' && m.trip.id === b);
+  if (i < 0 || j !== i + 2 && j !== i + 1) return null;
+  if (j === i + 1) return { R: null, rest: null }; // (it leaves from where it arrived: no turn)
+  const m = plan[i + 1];
+  return m.segs.length === 1 ? { R: m.segs[0], rest: m.kind === 'rest' ? m : null } : null;
+}
+
+// route R's pieces on from the place [edge, dir, from, to]'s end lies on it ([[edge, dir, from, to], ...]) and where on
+// R that is, or null where R does not pass it
+function onFrom(R, z) {
+  for (const [i, p] of R.pieces.entries()) {
+    if (p.edge !== z[0] || p.dir !== z[1] || z[3] < Math.min(p.from, p.to) - 0.5 || z[3] > Math.max(p.from, p.to) + 0.5) continue;
+    const s = p.s0 + Math.abs(z[3] - p.from);
+    return { s, pieces: [[p.edge, p.dir, z[3], p.to], ...R.pieces.slice(i + 1).map((q) => [q.edge, q.dir, q.from, q.to])] };
+  }
+  return null;
+}
+
 // The route the player drives from trip `id` on: { rec, run, vehicle, trips, why, endAt } or { error }. `day`: the
 // worker's answer (trips [[id, line, first, dep, last, arr, head, shape], ...]); `byShape`: Map(shape -> route of
 // data/city.routes.json); `ways`: `forward` (null: the first trip alone); `max`: the most trips chained. `endAt`: the
-// stop where the chain ends at a turn with no way forward, else null.
+// stop where the chain ends at a turn with no way forward, else null. `plan`: the vehicle's moves as the timetable's
+// trams are planned (src/cityRuns.js Fleet, #1247): each turn takes the plan's way onto its resting track, where that
+// has no reversal; else the shortest way forward. The record's `turns` say which, one a turn: { after (the trip's index
+// in `trips`), how ('plan' | 'forward'), place, track (a rest's), s (where on the record its way begins), rest (its
+// move) }. With the plan, a chain that reaches the vehicle's last trip goes on into its depot's yard by the plan's
+// pull-in, to the hall track's end the way reaches or where it reverses (the record's `pullIn`: { s0, depot, reverses }).
+// `depot` (with the plan, the vehicle's first trip): the run begins in its depot's yard, on the plan's pull-out from
+// where it leaves the hall track (or reverses) to the first trip's start, at the plan's time: the first departure worked
+// back over the way at the yard's speed, as the timetable's tram leaves (the record's `pullOut`: { s1 (where the first
+// trip begins), depot, t0, reverses }).
 const byId = new WeakMap(); // a day's trips and their indices by their id, made once a day
-export function runRoute(day, byShape, ways, id, max = Infinity) {
+export function runRoute(day, byShape, ways, id, max = Infinity, plan = null, { depot = false } = {}) {
   if (!byId.has(day)) byId.set(day, { trip: new Map(day.trips.map((t) => [t[0], t])), index: new Map(day.trips.map((t, i) => [t[0], i])) });
   const { trip, index } = byId.get(day);
   const t0 = trip.get(id);
   if (!t0) return { error: `no trip ${id} in the timetable of ${day.date}` };
   const at = runOf(day, id);
   const ids = at ? at.vehicle.trips.slice(at.k) : [id];
-  const edges = [], stops = [], trips = [];
-  let length = 0, why = null, endAt = null;
+  const edges = [], stops = [], trips = [], turns = [];
+  let length = 0, why = null, endAt = null, pullOut = null;
   const add = (pieces) => {
     for (const p of pieces) {
       const q = p.slice(0, 4), z = edges[edges.length - 1];
@@ -68,6 +99,13 @@ export function runRoute(day, byShape, ways, id, max = Infinity) {
       length += Math.abs(q[3] - q[2]);
     }
   };
+  // (its pull-out, #1247: the plan's last way out of the yard, past any reversal there, where it ends at the first trip's start)
+  const outs = depot && plan && at?.k === 0 ? plan.filter((m) => m.kind === 'out') : [], R0 = outs.length ? outs[outs.length - 1].segs[0] : null;
+  const r0 = byShape.get(t0[7]), e0 = r0?.edges[0], z0 = R0?.pieces[R0.pieces.length - 1];
+  if (z0 && e0 && z0.edge === e0[0] && z0.dir === e0[1] && Math.abs(z0.to - e0[2]) < 1) {
+    add(R0.pieces.map((q) => [q.edge, q.dir, q.from, q.to]));
+    pullOut = { s1: length, depot: at.vehicle.depot, t0: outs[outs.length - 1].t0, reverses: outs.length > 1 };
+  }
   for (const [k, tid] of ids.entries()) {
     const t = trip.get(tid), r = t && byShape.get(t[7]);
     if (!r || r.status !== 'covered') {
@@ -76,15 +114,25 @@ export function runRoute(day, byShape, ways, id, max = Infinity) {
       break;
     }
     if (k >= max) { why = `the first ${max} trips`; break; }
-    if (k) { // (the turn from the last trip's end to this one's start)
+    if (k) { // (the turn from the last trip's end to this one's start: the plan's, else the shortest forward)
       const z = edges[edges.length - 1], e0 = r.edges[0];
-      const segs = ways ? ways.find({ edge: z[0], dir: z[1], off: z[3] }, { edge: e0[0], dir: e0[1], off: e0[2] }) : null;
-      if (!segs || segs.length !== 1) {
-        endAt = trips[trips.length - 1].to;
-        why = `the track ends at ${endAt}: no way forward from trip ${ids[k - 1]}'s end to trip ${tid}'s start`;
-        break;
+      const pw = plan && planWay(plan, ids[k - 1], tid), on = pw?.R ? onFrom(pw.R, z) : null, last = on?.pieces[on.pieces.length - 1];
+      const turn = { after: trips.length - 1, how: 'forward', place: pw?.rest?.place ?? null, track: pw?.rest?.track ?? null, s: length, rest: null };
+      if (pw && !pw.R && z[0] === e0[0] && z[1] === e0[1] && Math.abs(z[3] - e0[2]) < 1) turn.how = 'plan';
+      else if (on && last[0] === e0[0] && last[1] === e0[1] && Math.abs(last[3] - e0[2]) < 1) {
+        // (its rest's places along the plan's route: the record's own from where that route begins)
+        Object.assign(turn, { how: 'plan', s: length - on.s, rest: pw.rest });
+        add(on.pieces);
+      } else {
+        const segs = ways ? ways.find({ edge: z[0], dir: z[1], off: z[3] }, { edge: e0[0], dir: e0[1], off: e0[2] }) : null;
+        if (!segs || segs.length !== 1) {
+          endAt = trips[trips.length - 1].to;
+          why = `the track ends at ${endAt}: no way forward from trip ${ids[k - 1]}'s end to trip ${tid}'s start`;
+          break;
+        }
+        add(segs[0]);
       }
-      add(segs[0]);
+      turns.push(turn);
     }
     const s0 = length;
     add(r.edges);
@@ -94,10 +142,20 @@ export function runRoute(day, byShape, ways, id, max = Infinity) {
     r.stops.forEach(([sid, s, aside = null], q) => stops.push([sid, s0 + s, aside, calls.get(q)?.[0] ?? null, trips.length, calls.get(q)?.[1] ?? null]));
     trips.push({ id: tid, line: t[1], from: t[2], dep: t[3], to: t[4], arr: t[5], head: t[6], shape: t[7], s0, s1: length });
   }
-  if (!why && at) why = 'the vehicle\'s last trip';
+  let pullIn = null;
+  if (!why && at) {
+    why = 'the vehicle\'s last trip';
+    // (its pull-in, #1247: the plan's way into its depot's yard on from the last trip's end, up to a reversal there)
+    const inn = plan ? plan.filter((m) => m.kind === 'in') : [], on = inn.length ? onFrom(inn[0].segs[0], edges[edges.length - 1]) : null;
+    if (on) {
+      pullIn = { s0: length, depot: at.vehicle.depotIn || at.vehicle.depot, reverses: inn.length > 1 };
+      add(on.pieces);
+      why = `into depot ${pullIn.depot}`;
+    }
+  }
   const run = at?.run ?? null;
   const rec = { shape: run ? `run ${run.group}/${run.number}` : `trip ${id}`, route: t0[1], direction: 0, status: 'covered',
-    length, edges, stops, trips };
+    length, edges, stops, trips, turns, pullIn, pullOut };
   return { rec, run, vehicle: at?.vehicle ?? null, trips, why, endAt };
 }
 
@@ -124,7 +182,8 @@ export function tripAt(rec, s) {
   return out;
 }
 
-// the run's address on the city's page: the trip and its day; `stop`, the call of the trip it begins at (the first: none)
-export const runUrl = (id, date, stop = 0) => `?line=city&trip=${encodeURIComponent(id)}${date ? `&day=${date}` : ''}${stop > 0 ? `&stop=${stop}` : ''}`;
+// the run's address on the city's page: the trip and its day; `stop`, the call of the trip it begins at (the first: none);
+// `depot`: from its depot's yard, the vehicle's first trip (#1247)
+export const runUrl = (id, date, stop = 0, depot = false) => `?line=city&trip=${encodeURIComponent(id)}${date ? `&day=${date}` : ''}${stop > 0 ? `&stop=${stop}` : ''}${depot ? '&depot=1' : ''}`;
 // the route stop of record `rec` a run begins at: the first of its first trip whose call is `call` or after it, else 0
 export const startStop = (rec, call) => (call > 0 ? Math.max(0, rec.stops.findIndex((x) => x[4] === 0 && x[5] != null && x[5] >= call)) : 0);

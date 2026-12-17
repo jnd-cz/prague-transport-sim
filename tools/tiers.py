@@ -36,7 +36,7 @@ KINDS = [
     ("docs", ("*.md", "docs/*", ".claude/*", ".github/*", "LICENSE", "ruff.toml", "CLAUDE.md"),
      "nothing; the PR says so", "all"),
     ("review", ("src/review.js", "src/reviewFindings.js", "src/reviewIndex.js", "src/verdicts.js", "src/reviewView.js",
-                "src/trackHeightProfile.js", "src/cardChart.js", "src/cityMain.js", "src/cityDrive.js", "src/cityLamps.js", "tools/test_city_lamps.py", "src/cityOverlay.js", "src/rideGame.js", "src/runEnd.js", "tools/test_run_end.py", "tools/test_city_continue.py", "tools/test_off_route.py", "src/skipWait.js", "tools/test_skip_wait.py", "tools/test_city_inspect.py", "tools/test_city_frame_rate.py", "tools/test_city_termini.py", "tools/test_city_give_way.py", "tools/test_city_rest_clear.py", "tools/test_run_passes.py", "tools/test_run_termini.py", "src/placementAlong.js", "src/rideLists.js", "src/tileObjects.js", "src/tileNetwork.js", "src/tileOverhead.js", "tools/tile_zebras.py", "tools/tile_platforms.py", "tools/test_tile_zebras.py", "tools/tile_tunnels.py", "tools/test_tile_tunnels.py", "tools/tile_decks.py", "tools/test_tile_decks.py", "src/cityRails.js", "src/rideLists.js", "tools/tile_tracks.py", "tools/test_tile_tracks.py", "tools/edge_drive.py", "tools/test_edge_drive.py", "tools/tile_trees.py", "tools/test_tile_trees.py", "tools/tile_features.py", "tools/test_tile_features.py", "src/freeRide.js", "tools/test_free_ride.py", "tools/test_ride_speed.py", "src/freeMenu.js", "src/ridePlan.js", "src/rideGuide.js", "tools/test_free_menu.py", "src/cityMenu.js", "tools/test_city_menu.py", "src/cityRuns.js", "src/cityTrams.js", "tools/loop_rests.py", "tools/test_loop_rests.py", "src/pano.js", "pano.html", "reviews.html", "reports/review/*", "tools/test_review.py", "tools/test_review_view.py", "tools/test_review_city.py",
+                "src/trackHeightProfile.js", "src/cardChart.js", "src/cityMain.js", "src/cityDrive.js", "src/cityLamps.js", "tools/test_city_lamps.py", "src/cityOverlay.js", "src/rideGame.js", "src/runEnd.js", "tools/test_run_end.py", "tools/test_city_continue.py", "tools/test_off_route.py", "src/skipWait.js", "tools/test_skip_wait.py", "tools/test_city_rules.py", "tools/test_run_passengers.py", "src/stopCrowd.js", "tools/test_run_crowd.py", "src/runCrowd.js", "tools/test_city_inspect.py", "tools/test_city_frame_rate.py", "tools/test_city_termini.py", "tools/test_city_give_way.py", "tools/test_city_rest_clear.py", "tools/test_city_queue.py", "tools/test_city_fleet.py", "tools/test_run_turns.py", "tools/test_run_depot.py", "tools/test_run_passes.py", "tools/test_run_termini.py", "src/placementAlong.js", "src/rideLists.js", "src/tileObjects.js", "src/tileNetwork.js", "src/tileOverhead.js", "tools/tile_zebras.py", "tools/tile_platforms.py", "tools/test_tile_zebras.py", "tools/tile_tunnels.py", "tools/test_tile_tunnels.py", "tools/tile_decks.py", "tools/test_tile_decks.py", "src/cityRails.js", "src/rideLists.js", "tools/tile_tracks.py", "tools/test_tile_tracks.py", "tools/edge_drive.py", "tools/test_edge_drive.py", "tools/tile_trees.py", "tools/test_tile_trees.py", "tools/tile_features.py", "tools/test_tile_features.py", "src/freeRide.js", "tools/test_free_ride.py", "tools/test_ride_speed.py", "src/freeMenu.js", "src/ridePlan.js", "src/rideGuide.js", "tools/test_free_menu.py", "src/cityMenu.js", "tools/test_city_menu.py", "src/cityRuns.js", "src/cityTrams.js", "tools/loop_rests.py", "tools/test_loop_rests.py", "src/pano.js", "pano.html", "reviews.html", "reports/review/*", "tools/test_review.py", "tools/test_review_view.py", "tools/test_review_city.py",
                 "src/overview.js", "overview.html", "tools/test_overview_page.py"),  # (the overview counts like reviews.html, #826)
      "tools/test_review.py, tools/test_review_view.py, tools/test_review_city.py and tools/test_overview_page.py (phone and desktop sizes); "
      "the city's switch lamps: tools/test_city_lamps.py; the ride's speed rules: tools/test_ride_speed.py", "headless"),
@@ -44,12 +44,13 @@ KINDS = [
                    "tools/test_gtfs_runs_js.py", "tools/vehicle_runs.py", "tools/test_vehicle_runs.py",
                    "tools/tram_feed.py", "tools/test_tram_feed.py", "src/runPicker.js", "src/runMenu.js", "tools/test_run_picker.py",
                    "tools/stop_depots.py", "tools/test_stop_depots.py", "src/cityRun.js", "tools/test_run_ride.py",
-                   "src/cityJunctions.js", "tools/test_city_signals.py", "tools/bench/shared_section.js", "tools/bench/shared_section.py"),  # (the city's signals, read on a run, #1195)
+                   "src/cityJunctions.js", "tools/test_city_signals.py", "tools/bench/shared_section.js", "tools/bench/shared_section.py",
+                   "src/cityTrackSigns.js", "tools/test_city_track_signs.py"),  # (the city's signals, read on a run, #1195; its track signs, #1314)
      # (the page module against the tool, #985)
      "tools/test_gtfs_runs_js.py (the page's runs and cut = the tools' on the pinned feed, the five lines' cards, the "
      "browser's store, the picker's order), tools/test_vehicle_runs.py, tools/test_tram_feed.py, tools/test_stop_depots.py and "
      "tools/test_run_picker.py (the picker in the game) and tools/test_run_ride.py (every vehicle chained over the graph, a run "
-     "driven on the city's page); the city's signals: tools/test_city_signals.py and tools/test_city_trams.py", "headless"),
+     "driven on the city's page); the city's signals: tools/test_city_signals.py and tools/test_city_trams.py; its track signs: tools/test_city_track_signs.py", "headless"),
     ("ground rule", ground_rules.TOOLS,  # (what a place's build runs, #865)
      "the tool's test; tools/ground_place.py --locality (the fixed set with one ring and two) and --rule on the "
      "changed rules' places (tools/ground_rules.py), before → after (a new case becomes a place in data/truth.json "
@@ -64,7 +65,7 @@ KINDS = [
                         "src/features.js", "src/heights.js", "src/platforms.js", "src/pedestrianCrossings.js", "src/structures.js",
                         "src/gameView.js", "src/platformRules.js", "tools/lint.js"),
      f"--checks {DRAWN} on every line; every seedless move needs a reason", "seeded checks"),
-    ("drawing", ("src/models.js", "src/buildings.js", "src/furniture.js", "src/trees.js", "src/lamps.js", "src/figures.js", "src/rigged.js",
+    ("drawing", ("src/models.js", "src/buildings.js", "src/furniture.js", "src/lamps.js", "src/figures.js", "src/rigged.js",
                  "src/vehicles.js", "src/t3simple.js", "src/t3photo.js", "src/cabframe.js", "src/mirror.js", "src/weather.js",
                  "src/landmarks.js", "src/ledPanels.js", "src/indicators.js", "src/boxes.js", "src/nearbatch.js",
                  "src/benches.js", "src/shelters.js",
@@ -74,7 +75,7 @@ KINDS = [
                  "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js", "src/loading.js", "src/hud.js",
                  "src/panel.js", "src/panel.css", "src/help.js", "src/i18n.js", "src/touch.js", "src/gamepad.js",
                  "src/localFiles.js", "src/packagesMenu.js", "src/menu.js", "src/keys.js", "src/report.js", "src/debugOverlay.js", "src/inspect.js",
-                 "src/provenance.js", "src/buildId.js", "src/main.js", "src/boot.js", "src/announceMenu.js", "src/cameras.js", "src/input.js", "src/perfTest.js", "src/perfReport.js", "src/perfStrip.js",
+                 "src/provenance.js", "src/buildId.js", "src/main.js", "src/compileAhead.js", "src/boot.js", "src/announceMenu.js", "src/cameras.js", "src/input.js", "src/perfTest.js", "src/perfReport.js", "src/perfStrip.js",
                  "src/vehicleMenu.js", "src/lineFiles.js", "index.html", "app.webmanifest", "assets/*",
                  "src/trafficView.js", "src/cars.js", "src/carTypes.js", "src/passengerView.js", "tools/frametime.py", "tools/shot.py"),
      "screenshots main vs branch (tools/shot.py), tools/frametime.py; for a load cut, the world after load compared "
@@ -84,15 +85,17 @@ KINDS = [
                  "src/loading.js", "src/localFiles.js"),
      "a smoke drive per line as a player loads it beside the checks' world (--checks u3 --seeds 1 --player): the same "
      "counts, or each move with its heights from the 10 m grid (#710)", ""),
-    ("simulation", ("src/traffic.js", "src/roadHeights.js", "src/waits.js", "src/autopilot.js", "src/tram.js", "src/tr37.js", "src/electric.js",
-                    "src/game.js", "src/stopRules.js", "src/people.js", "src/streetbot.js", "src/route.js", "src/speedRules.js",
-                    "src/consist.js", "src/articulated.js", "src/random.js", "src/geo.js", "src/main.js", "src/run.js",
+    ("simulation", ("src/traffic.js", "src/trackView.js", "src/roadHeights.js", "src/waits.js", "src/autopilot.js", "src/tram.js", "src/tr37.js", "src/electric.js",
+                    "src/game.js", "src/stopRules.js", "src/people.js", "src/streetbot.js", "src/route.js", "src/speedRules.js", "src/speedSwitch.js",
+                    "src/consist.js", "src/articulated.js", "src/random.js", "src/geo.js", "src/main.js", "src/compileAhead.js", "src/run.js",
                     "src/input.js", "src/vehicleMenu.js", "src/lineFiles.js", "src/weather.js",
                     "tools/traffic_lint.js", "tools/autopilot.js", "src/trafficView.js", "src/platformRules.js",
                     "src/carTypes.js", "src/passengers", "src/passengers/*", "src/passengerView.js",
-                    "src/trackGraph.js", "src/graphRoute.js", "src/trackPlace.js", "src/routeFile.js", "src/edgeLists.js", "src/placementAlong.js",
+                    "src/trackGraph.js", "src/graphRoute.js", "src/trackPlace.js", "src/switchRadio.js", "src/routeFile.js", "src/edgeLists.js", "src/placementAlong.js",
                     "src/edgeLimits.js", "tools/edge_limits.py", "tools/test_edge_limits.py", "tools/edge_limits_ref.js",  # (the limits a route reads, #1056)
-                    "src/cityLists.js", "src/junction.js", "src/lineJunctions.js"),
+                    "src/cityLists.js", "src/junction.js", "src/lineJunctions.js",
+                    "src/footways.js", "tools/test_footways.py",  # (the walkers' footways from the tiles, #1192)
+                    "src/networkFeed.js", "tools/test_repeat.py"),  # (the tiles' network layers at fixed steps; a seed repeats, #1304)
      f"--checks {SEEDED} on every line, seeds 1-5, --compare; the tram or the autopilot: also test_traction, "
      "test_electric, test_drives", "the geometry checks"),
     # (a file of tools/bench/ goes by the checks that load it, bench_checks(): one a seeded check loads is "simulation",

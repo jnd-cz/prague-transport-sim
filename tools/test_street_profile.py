@@ -864,9 +864,9 @@ class Roofs(unittest.TestCase):
             at += len(v)
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "data"))
-            with open(os.path.join(d, "data", "line9.geo.json"), "w", encoding="utf-8") as f:
-                json.dump({"buildings": {"file": "line9.bld.bin", "q": q, "chunks": chunks}}, f)
-            with open(os.path.join(d, "data", "line9.bld.bin"), "wb") as f:
+            with open(os.path.join(d, "data", "city.geo.json"), "w", encoding="utf-8") as f:
+                json.dump({"buildings": {"file": "city.bld.bin", "q": q, "chunks": chunks}}, f)
+            with open(os.path.join(d, "data", "city.bld.bin"), "wb") as f:
                 f.write(raw)
             whole = sp.lod2_plan("9", d)
             self.assertEqual(len(whole.geometries), 3)
@@ -894,9 +894,9 @@ class Roofs(unittest.TestCase):
         walk = {"c": "sidewalk", "l": 0, "r": [[0, 0, 200.0], [10, 0, 200.0], [10, 4, 200.0], [0, 4, 200.0]]}
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "data"))
-            with open(os.path.join(d, "data", "line9.geo.json"), "w", encoding="utf-8") as f:
-                json.dump({"buildings": {"file": "line9.bld.bin", "q": q, "chunks": chunks}}, f)
-            with open(os.path.join(d, "data", "line9.bld.bin"), "wb") as f:
+            with open(os.path.join(d, "data", "city.geo.json"), "w", encoding="utf-8") as f:
+                json.dump({"buildings": {"file": "city.bld.bin", "q": q, "chunks": chunks}}, f)
+            with open(os.path.join(d, "data", "city.bld.bin"), "wb") as f:
                 f.write(raw)
             t = sp.TrustedWalks({"areas": [walk]}, [], lidar, "9", d)
             self.assertEqual(len(t.roofs.geometries), 1)

@@ -22,9 +22,19 @@ STAND m over the ground under the support, the support stands on the track's str
 and its `on` says so (`track`; `ground` where it stands on the ground; a tile's group has the column where one of its
 records stands off the ground). A support whose rail is more than STAND m *under*
 the ground there keeps the ground's height and is counted (110 on batch N's data, 75 of them surveyed: a pole on a
-slope or a wall's top above its track, or by a track under a structure, where no pole is drawn); the page hangs the
-span from such a pole (src/tileOverhead.js anchorZ). A wall rosette hangs at its
-span's height (src/tileOverhead.js), so its `gz` is the ground's.
+slope or a wall's top above its track, or by a track under a structure, where no pole is drawn). A wall rosette hangs
+at its span's height, so its `gz` is the ground's.
+
+**The height each span hangs from** (`hangs`, #1059: the page worked it out per tile at each start, src/tileOverhead.js
+before #1055's sweep): `hz`, a support's anchor height for the span it carries (m above sea level), and each `also`
+entry's fifth value for its own: a span hangs SPAN_OVER m over its track's top of rail as the tiles draw it
+(`drawn_rails`); a span whose two anchors carry
+spans over several tracks hangs at the highest of them (one wire between the anchors, #1174); a pole on ground over
+that height holds it RISE m over its foot (a pole on a slope or a wall's top above its track, #1174); a wall rosette and
+an air node hold it at the span's height. None where no span hangs there: the track is under a structure at the span
+(the wire file's `roofs`, tools/edge_wire.py: the wire hangs from the structure; where the file has none, a wire LOW m
+or more under normal), the track has no height, or a lone anchor stands more than ARM_MAX m off its track (no bracket
+arm reaches). The build sees every tile at once, so a span whose anchors lie in two tiles hangs at one height.
 
 **A point on a deck** (#1174): the survey's points (covers, inlets, lights, poles, signs) carry no level, and a point
 inside a deck's outline (the survey's areas of level 1 or more, as the page reads them: tools/zps_decks.py PageDecks)
@@ -40,6 +50,13 @@ for the name on its fascia (src/platforms.js buildShelters): a tile has no line'
 
 **Where a record goes:** to the tile its point lies in. Every kind goes, drawn yet or not, so that a kind the page
 learns to draw needs no build.
+
+**A bicycle parking's stands** (#720: the page spread them at each start, src/furniture.js): `stands`, each stand's x,
+y and the ground's height under it, [x, y, gz, ...] a record: (capacity + 1) // 2 of them (one without a capacity),
+STAND_GAP m apart side by side along its front, the row's middle at the record's point. On a slope each stands on its
+own ground; the page stood them all at the record's. A stand whose ground is more than STAND_STEP m from the
+record's keeps the record's height: there it reaches onto another level (a stairwell's edge by the railway bridge at
+Vyšehrad stood one 3.9 m up).
 
 **A tile's file** (tools/tile_file.py), beside its ground's: the header is a feature file of the tile's records
 (`version`, `groups`: each group's columns as data/city.features.json has them, cut to the tile, with `gz`); no payload.
@@ -73,6 +90,38 @@ GROUPS = {   # a kind's group, for the decisions on decks and the review set's c
 }
 # (their own rules, a wall's, the air's)
 NOT_ON_DECKS = ("catenary_pole", "wall_rosette", "catenary_node", "light_on_building", "signal_on_building")
+HANGS = ("catenary_pole", "wall_rosette", "catenary_node")   # the kinds a span hangs from (`hangs`)
+SPAN_OVER = 6.74   # m over the top of rail a span hangs from (src/catenary.js, a line's world)
+RISE = 1.5         # m over its foot a pole on ground over its span's height holds the span (#1174)
+ARM_MAX = 9.0      # m off its track: a lone anchor farther carries no bracket arm (tools/catenary.py ARM)
+LOW = 0.3          # m under its normal height: the wire there hangs from a structure (where the wire file has no roofs)
+STAND_GAP = 1.0    # m between a bicycle parking's stands, side by side (docs/research/osm2world/objects.md, idea 8)
+STAND_STEP = 0.3   # m: a stand whose ground is this far from its record's stands at the record's height (another level)
+
+
+def stands(g, z, zs, ground):
+    """A bicycle parking group's `stands` column (the module's text): its records' stands, [x, y, gz, ...] each, the
+    ground asked at each stand and moved as the record's height was from the ground's at its point (`z` the record's
+    heights, `zs` the ground's there: a record on a deck keeps its stands on it)."""
+    xy = np.asarray(g["xy"], float).reshape(-1, 2)
+    caps = g.get("capacity") or [None] * len(xy)
+    head = g.get("heading") or [0] * len(xy)
+    pts, own = [], []
+    for i, (x, y) in enumerate(xy.tolist()):
+        n = max(1, -(-(caps[i] or 2) // 2))
+        h = math.radians(head[i] or 0)
+        for k in range(n):
+            a = (k - (n - 1) / 2) * STAND_GAP   # (along the front: at right angles to the way it faces)
+            pts.append((x - a * math.cos(h), y + a * math.sin(h)))
+            own.append(i)
+    gz = ground(np.array([p[0] for p in pts]), np.array([p[1] for p in pts])) if pts else np.zeros(0)
+    out = [[] for _ in xy]
+    for (px, py), i, zg in zip(pts, own, gz.tolist()):
+        lift = z[i] - zs[i] if math.isfinite(z[i]) and math.isfinite(zs[i]) else 0.0
+        zr = z[i] if math.isfinite(z[i]) else None
+        zz = zg + lift if math.isfinite(zg) and (zr is None or abs(zg + lift - zr) <= STAND_STEP) else zr
+        out[i] += [round(px, 2), round(py, 2), None if zz is None else round(float(zz), 2)]
+    return out
 
 
 def columns(group):
@@ -111,6 +160,29 @@ def rails(heights):
     return rail
 
 
+def drawn_rails(heights, graph):
+    """rail(edge, m) as the tiles' tracks draw it (tools/tile_tracks.py edge_points: the heights at the edge's own
+    points, straight between them), None where the edge has none: a span hangs over the rail as drawn (the heights
+    every 2 m hold steps a track point's line passes over: 0.35 m on edge 2536, whose span hung 0.34 m off the drawn
+    rail)."""
+    import tile_tracks
+    import track_graph
+    edges = {}
+
+    def rail(e, m):
+        if e is None or m is None or not 0 <= int(e) < len(heights["z"]):
+            return None
+        e = int(e)
+        if e not in edges:
+            z, pts = tile_tracks.heights_of(heights["z"][e]), track_graph.edge_points(graph, e)
+            P = tile_tracks.edge_points(pts, z, heights["step"], [], None) if z and len(pts) > 1 else None
+            edges[e] = (np.array([p[5] for p in P]), np.array([p[2] for p in P])) if P else None
+        if edges[e] is None:
+            return None
+        return float(np.interp(m, *edges[e]))
+    return rail
+
+
 def stand(g, z, rail, log=None):
     """A support group's heights where it stands on its track's structure (STAND, FOOT): (heights, its `on` column).
     `log`: a Counter of the decisions by source ("track", "over": more than STAND m under the ground there, kept)."""
@@ -127,6 +199,85 @@ def stand(g, z, rail, log=None):
         elif log is not None and z[i] - r > STAND:
             log["over", g.get("source")] += 1
     return z, on
+
+
+def hangs(groups, zs, rail, under):
+    """The height each support's span hangs from (SPAN_OVER, RISE, ARM_MAX; the module's text): {group index: (`hz`
+    column, `also` column with each entry's fifth value)} for the groups of HANGS. `zs`: each group's heights (its `gz`
+    as the tiles get it); `rail`: rails(); `under(edge, m)`: whether the track there is under a structure."""
+    anchors = defaultdict(list)   # (edge, span) -> [(group, record, entry: -1 its own span, else its `also` index, side, lat)]
+    for gi, g in enumerate(groups):
+        if g["kind"] not in HANGS:
+            continue
+        n_ = len(g["id"])
+        side, lat = g.get("side") or [None] * n_, g.get("lat") or [None] * n_
+        for i in range(n_):
+            e, s = (g.get("edge") or [None] * n_)[i], (g.get("span") or [None] * n_)[i]
+            if e is not None and s is not None and side[i] is not None:
+                anchors[e, s].append((gi, i, -1, side[i], lat[i] or 0.0))
+            for k, (ae, asp, aside, alat, *_) in enumerate((g.get("also") or [None] * n_)[i] or []):
+                anchors[ae, asp].append((gi, i, k, aside, alat))
+    xy = lambda gi, i: (round(groups[gi]["xy"][2 * i], 2), round(groups[gi]["xy"][2 * i + 1], 2))   # noqa: E731
+    top, pair, n = {}, {}, Counter()
+    for (e, s), a in anchors.items():
+        r = rail(e, s) if rail else None
+        if r is None:
+            n["spans with no track's height"] += 1
+            continue
+        if under is not None and under(e, s):
+            n["spans under a structure (the wire hangs from it)"] += 1
+            continue
+        sides = {1 if x[3] > 0 else -1: x for x in a}   # (as the page took them: the last on each side)
+        if len(sides) == 1 and next(iter(sides.values()))[4] > ARM_MAX:
+            n["lone anchors too far for an arm"] += 1
+            continue
+        top[e, s] = r + SPAN_OVER
+        if len(sides) == 2:
+            pair[e, s] = tuple(sorted(xy(x[0], x[1]) for x in sides.values()))
+    highest = defaultdict(lambda: -math.inf)
+    for k, p in pair.items():
+        highest[p] = max(highest[p], top[k])
+    hz = {gi: [None] * len(g["id"]) for gi, g in enumerate(groups) if g["kind"] in HANGS}
+    also = {gi: [[list(v[:4]) + [None] for v in (x or [])] if x else x for x in (g.get("also") or [None] * len(g["id"]))]
+            for gi, g in enumerate(groups) if g["kind"] in HANGS}
+    for k, a in anchors.items():
+        if k not in top:
+            continue
+        t = highest[pair[k]] if k in pair else top[k]
+        n["spans over several tracks at their highest"] += k in pair and highest[pair[k]] > top[k] + 1e-6
+        for gi, i, j, _, _ in a:
+            z = zs[gi][i]
+            h = t if groups[gi]["kind"] != "catenary_pole" or not math.isfinite(z) else max(t, z + RISE)
+            n["poles over their span, held RISE over the foot"] += groups[gi]["kind"] == "catenary_pole" and h > t
+            if j < 0:
+                hz[gi][i] = round(h, 2)
+            else:
+                also[gi][i][j][4] = round(h, 2)
+        n["spans"] += 1
+    return {gi: (hz[gi], also[gi]) for gi in hz}, n
+
+
+def under_of(graph, wire):
+    """under(edge, m): whether the track there is under a structure, by the wire file's `roofs` (tools/tile_tracks.py
+    roof_runs), or where it has none its wire LOW m or more under normal; None without the files."""
+    if graph is None or wire is None:
+        return None
+    import tile_tracks
+    import track_graph
+    roofs = {(round(x, 1), round(y, 1)) for x, y in wire["roofs"]} if "roofs" in wire else None
+    runs = {}
+
+    def under(e, m):
+        e = int(e)
+        if roofs is None:
+            h = wire["h"].get(str(e))
+            return bool(h) and tile_tracks.along(h, wire["step"], wire["unit"], m) < wire["normal"] - LOW
+        if e not in runs:
+            pts = track_graph.edge_points(graph, e)
+            length = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:]))
+            runs[e] = tile_tracks.roof_runs(pts, int(length / wire["step"]) + 2, wire["step"], roofs) if len(pts) > 1 else []
+        return any(a <= m <= b for a, b in runs[e])
+    return under
 
 
 class Decks:
@@ -191,18 +342,19 @@ def on_decks(g, xy, z, decks, facts=None, log=None):
     return z, on
 
 
-def cut(features, ground, T, E0, N0, names=None, rail=None, log=None, decks=None, facts=None):
+def cut(features, ground, T, E0, N0, names=None, rail=None, log=None, decks=None, facts=None, under=None, drawn=None):
     """{(e, n): [groups]}: each group's records by the tile of their point, in the group's order, with `gz`, and a
     group with a `stop` column its stops' `name` from `names` ({id: name}). `rail`: rails(), so that a support stands
-    on its track's structure where the track is over the ground (stand(); `log` its decisions); `decks`: Decks, so that
-    a point lies on a deck where it should (on_decks(), `facts` the answers, `log` the decisions too)."""
+    on its track's structure where the track is over the ground (stand(); `log` its decisions), and the height its span
+    hangs from (hangs(), over `drawn`'s rail, drawn_rails(), else `rail`'s; `under` its stretches under a structure); `decks`: Decks, so that a point lies on a deck where
+    it should (on_decks(), `facts` the answers, `log` the decisions too)."""
     out = defaultdict(list)
     # (the ground under every record asked once, tile by tile: a group at a time it read each tile's ground again for
     # each of the 35 groups, 407 s for the city)
     groups = [g for g in features["groups"] if len(g["id"])]
     every = np.concatenate([np.asarray(g["xy"], float).reshape(-1, 2) for g in groups]) if groups else np.zeros((0, 2))
     zs = ground(every[:, 0], every[:, 1])
-    at = 0
+    at, heights = 0, []
     for g in groups:
         n = len(g["id"])
         xy = np.asarray(g["xy"], float).reshape(-1, 2)
@@ -213,6 +365,17 @@ def cut(features, ground, T, E0, N0, names=None, rail=None, log=None, decks=None
             z, on = stand(g, z, rail, log)
         else:
             z, on = on_decks(g, xy, z, decks, facts, log)
+        if g["kind"] == "bicycle_parking":
+            g["stands"] = stands(g, z, zs[at - n:at], ground)
+        heights.append((z, on))
+    hung, counts = hangs(groups, [z for z, _ in heights], drawn or rail, under)
+    if log is not None:
+        for k, v in counts.items():
+            log["hang", k] += v
+    for gi, (g, (z, on)) in enumerate(zip(groups, heights)):
+        if gi in hung:
+            g = {**g, "hz": hung[gi][0], **({"also": hung[gi][1]} if "also" in g else {})}
+        xy = np.asarray(g["xy"], float).reshape(-1, 2)
         ke = np.floor((xy[:, 0] + E0) / T).astype(int)
         kn = np.floor((xy[:, 1] + N0) / T).astype(int)
         cols = columns(g)
@@ -265,6 +428,15 @@ def write(out, graph, version, index, root=ROOT):
     return sizes
 
 
+def _load(name, root=ROOT):
+    """data/NAME as read, None where it is not there."""
+    path = os.path.join(root, "data", name)
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.parse_args()
@@ -289,7 +461,10 @@ def main():
     with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
         facts = {x["id"]: x["on"] for x in json.load(f).get("deckPoints", {}).get("facts", []) if x.get("on")}
     log = Counter()
-    out = cut(features, CityGround(index), T, E0, N0, names, rails(heights), log, decks, facts)
+    graph = _load("city.graph.json")
+    wire = _load("city.wire.json")
+    out = cut(features, CityGround(index), T, E0, N0, names, rails(heights), log, decks, facts, under_of(graph, wire),
+              drawn_rails(heights, graph) if graph else None)
     sizes = write(out, index.get("graph"), features["version"], index)
     kinds = Counter()
     off = Counter()
@@ -310,6 +485,8 @@ def main():
                            (("ground", "street"), "under a deck over a surveyed street, until the review set's rule (asked)")):
         by = {k[2]: c for k, c in log.items() if len(k) == 3 and k[:2] == (to, why)}
         print(f"  points: {sum(by.values())} {say} ({', '.join(f'{k} {c}' for k, c in sorted(by.items(), key=lambda kv: -kv[1])) or 'none'})")
+    hang = {k[1]: c for k, c in log.items() if len(k) == 2 and k[0] == "hang"}
+    print(f"  spans: {hang.get('spans', 0)} hung ({', '.join(f'{k} {c}' for k, c in sorted(hang.items()) if k != 'spans') or 'none left out'})")
     stops = [v for gs in out.values() for g in gs if "name" in g for v in zip(g["stop"], g["name"])]
     print(f"  stops named: {sum(1 for s, n in stops if n)} of the {sum(1 for s, _ in stops if s)} records with a stop "
           f"({len(names)} stops in data/city.stops.json)")

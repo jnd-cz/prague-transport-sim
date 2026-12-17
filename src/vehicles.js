@@ -281,6 +281,13 @@ export class FleetDealer {
     return { type: null, numbers: Array(cars).fill(null) };   // (no set of that length or type at all)
   }
   give(numbers) { for (const n of numbers || []) if (this.out.get(n)) this.out.set(n, this.out.get(n) - 1); }
+  // numbers dealt before, taken again where none of them is out: true; else false and nothing taken (a tram come back
+  // into sight keeps its numbers unless another has been dealt them meanwhile: the city page, #1285 point 6)
+  again(numbers) {
+    if (!this.f || !numbers?.length || numbers.some((n) => n == null || this.out.get(n))) return false;
+    for (const n of numbers) this._take(n);
+    return true;
+  }
   // the next number of type t in the deck after `from` that runs in no listed set and is not in `has`
   _next(t, has, free, from = this.at) {
     const L = this.deck.length;

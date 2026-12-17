@@ -61,6 +61,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SNAPDIR = os.path.join(ROOT, "snapshots")
 DATA_MANIFEST = os.path.join(ROOT, "data", "MANIFEST.json")
 DATA_KEEP = {"truth.json", "MANIFEST.json"}  # in git, not in the store
+# built files no build writes any more, left in data/ by earlier ones: not published, removed by data-fetch (the line's
+# Geoportál and feature files, its own world's: the city's tiles draw it, #1145)
+RETIRED = re.compile(r"line\d+\.(geo\.json|bld\.bin|features\.json)")
 DATA_NOTICE = "LICENCES.md"  # the licences and credits that go with data/ (#721): written with it, in no manifest
 
 # The input groups of a snapshot: which files, where they come from, how to refresh them.
@@ -905,9 +908,9 @@ DATA_DIRS = ("tiles",)   # data/'s folders of built files, listed as "tiles/NAME
 
 
 def data_names(d):
-    """The built files of data folder `d` (the manifest's names): its files but DATA_KEEP and DATA_NOTICE, and those of
-    its DATA_DIRS."""
-    out = [f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f)) and f not in DATA_KEEP and f != DATA_NOTICE]
+    """The built files of data folder `d` and its DATA_DIRS, excluding DATA_KEEP, DATA_NOTICE and RETIRED."""
+    out = [f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f))
+           and f not in DATA_KEEP and f != DATA_NOTICE and not RETIRED.fullmatch(f)]
     for sub in DATA_DIRS:
         s = os.path.join(d, sub)
         out += [f"{sub}/{f}" for f in os.listdir(s) if os.path.isfile(os.path.join(s, f))] if os.path.isdir(s) else []
@@ -995,6 +998,11 @@ def data_fetch(store, cache=None):
             os.remove(os.path.join(d, f))
         if old:
             print(f"data/{sub}: {len(old)} files the build does not name removed ({old[0]}{', …' if len(old) > 1 else ''})")
+    gone = [f for f in os.listdir(os.path.join(ROOT, "data")) if RETIRED.fullmatch(f) and f not in man["files"]]
+    for f in gone:
+        os.remove(os.path.join(ROOT, "data", f))
+    if gone:
+        print(f"data: {len(gone)} files no build writes removed ({gone[0]}{', …' if len(gone) > 1 else ''})")
 
 
 def verify(store, sid, base="main"):

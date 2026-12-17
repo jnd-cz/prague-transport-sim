@@ -266,9 +266,13 @@ export class Junction {
     return (this.requests.get(id) ?? Infinity) <= now + 1e-9;
   }
 
-  // whether stage k has anyone for it: a stage of none but groups on demand waits for one of them to ask
+  // whether stage k has anyone for it: a stage of none but groups on demand waits for one of them to ask. One of none but
+  // groups that give way to the trams (`yields`: the city's on-demand crossing's walkers, src/cityJunctions.js alone,
+  // #1309) waits too while a tram has called: its walkers wait for a gap between the trams
   _wanted(k) {
-    return this.stages[k].groups.some((id) => !this._onDemand(id) || this._asks(id));
+    const gs = this.stages[k].groups;
+    if (gs.every((id) => this.byId.get(id).yields) && this.groups.some((g) => g.kind === 'tram' && this.called(g.id))) return false;
+    return gs.some((id) => !this._onDemand(id) || this._asks(id));
   }
 
   // a tram's call (ready: the clock it can go from, its departure at the stop before; now where omitted) or a walker's

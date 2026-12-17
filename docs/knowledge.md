@@ -165,6 +165,14 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   worse, 78 % and 32 %: the carriageway runs on into car parks and cross streets. Many sides OSM tags `sidewalk=no`
   have OSM's own footway on them (an older way of tagging a sidewalk mapped apart): 9 % of the left sides' samples and
   15 % of the right's within 12 m, so such a footway, not the tag, says a sidewalk is mapped (COVER).
+- **A street's sidewalk the survey gives no place** (#1189's layer for #1192, `tools/tile_network.py` `stand_in_sides`,
+  data 2026-12-14): of the 6,319 km the walkers walk, 248 km are sidewalks on a street's line (`on` 1, 101 km tagged on
+  the street; 3, 147 km the survey's along it) with no survey sides, and the layer said neither which: their walkers
+  walked the street's line, in its car lanes. They now stand 1 m past the outer strip of their street's lanes (the
+  lanes file, the road edge of the same OSM way within 2 m of each station), both sides (OSM's side tags are not read):
+  239 km; 7.9 km have no road edge of their way with lanes, 1.0 km none within 2 m. The stand-in lies 2.9 / 4.2 /
+  6.0 m out (p10 / p50 / p90) where the survey gives 1.5 / 3.7 / 6.8 m. Each run says its `on` and whether its sides
+  are the survey's or a stand-in; a tile's layer grows 2-5 % (four tiles at Sídliště Řepy).
 - **Where the tram heads stand** (#1035, `tools/city_heads.py`, main's data and the maintainer's answers, 2026-12-06):
   the maintainer's 81 placed heads (#1068's set and #1035's) stand a median 5.5 m past the placement's `at` (where the
   tram stops) and 3.4 m out, on the tram's right but 2. In their words: "signal head on a traffic light pole, hung close
@@ -223,7 +231,18 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   break), a few double springs, infrared (STOD 1) or inductive sensors. A 2×T3 checks in and out twice; at a stop the
   check-in is at the stop sign, so its second collector checks in only as it leaves (Kobylisy, the maintainer). The
   contact hangs about 6 m before the sign (the maintainer on #1195's PR, 2026-12-10, from a photo of Kobylisy), so the
-  first collector, 4.5 m behind the front, is past it while the tram stands (tools/junctions.py IN_BACK). The
+  first collector, 4.5 m behind the front, is past it while the tram stands (tools/junctions.py IN_BACK). It stands
+  there only at the sign: 89 of the city's 598 tram heads stand less than 3 m past a stop's sign (hung at the
+  platform's end), and the autopilot, stopping 3 m before a head at stop (0.8 m more short of its point), stood 1-2 m
+  short of the sign with its first collector 0.3-0.8 m before the contact. With no call lit the city's page, whose
+  driver called by hand only with the doors closed, waited 37 s at Nademlejnská on line 37's route; the line game's
+  `held.signal` leaves such a stand out (Checks, below). A tram stops at the sign of its next stop where that lies
+  within the 3 m (src/autopilot.js; src/cityTrams.js `_stopShort`, #1195). A driver standing at red with no call lit
+  calls by hand after 10 s, the doors open or not, on both pages ("doors open too", the maintainer on #1296,
+  2026-12-14; src/lineJunctions.js LOCK). A route that begins at the stop (a trip from it) has its
+  check-in before its start: clamped to the start, it was a second contact of the group at the sign, the nearer of
+  the two, which `bind` takes and no standing tram reaches (Starý Hloubětín, 26 s); such a route now puts none where
+  another runs there (22 contacts of 20 controllers). The
   tram's way is told by the electric switch's setting (EOV outputs: the call goes to the direction the switch is
   locked for, or the lock itself is the check-in) or by a remote radio in the track that hears the tram's switch
   signal earlier (Národní divadlo, 200 m out, since 2011). Track circuits at three junctions of the Barrandov line;
@@ -1626,7 +1645,7 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 - **Geoportál's retaining walls and the walls the page drew** (#765, measured 2026-11-19). The page drew two kinds of
   wall on top of the ground until #765. Invented ones (`corridorWalls`): where the 10 m terrain grid rose 1.5 m over
   the track 8-15 m beside it, a face 7 m from the track; 1-4 runs a line, 15-126 m, 21.5 m tall at the Vyšehrad
-  tunnel's mouths. And Geoportál's retaining walls (`data/lineN.geo.json`: a line and one height a wall, 5-9 a line,
+  tunnel's mouths. And Geoportál's retaining walls (`data/city.geo.json`: a line and one height a wall, 5-9 a line,
   593-1,641 m) as slabs. Against the survey: 54-75 % of Geoportál's length lies within 2 m of a survey wall line or
   wall area, and with the paved strips up to 1 m across 85-95 %: the survey has many a wall's face as a paved strip
   (under Letná, line 17 area 4166: 0.44 m across and 290 m long, its foot's line along the road and its top's behind
@@ -1681,6 +1700,20 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     `ground_mesh.tube_ground` (square tubes; Vyšehrad keeps the rock tunnel's rules) the metres of track with ground
     inside a tube, read across the tram's width (`tile_tunnels.measure`): Barrandov east 135.4 -> 0, west 41.0 -> 0,
     Třebenická 16.6 -> 0 (five tiles built locally; Vyšehrad's 3.8 m as before).
+  - *Vyšehrad's mouths* (measured 2026-12-15 on data 2026-12-14a, tile e-1488_n-2092 built locally). The rock tunnel's
+    rules read a corridor, not a tube: the line page cuts its own hole in the hill there (`src/world.js` attachGround),
+    and the tiles have none, so the raster's cliff stood in both mouths. 3.8 m of track had ground under the vault,
+    and from the road at the south mouth the vault did not show at all. With the round tube under `tube_ground` too
+    (the hill over it, the approach at the rails, the mouth open): 0 m inside and 0 m over the rails within 30 m
+    outside. The survey reaches past a mouth into the hill: the road (area 4609) 3 m, the grass strip east of the
+    track (6894) 2 m. At its own heights, 13 m under the hill, that left a slot whose step stood in the vault's wall, a
+    green band inside the south mouth. Over the tube and beside it between the mouths the ground is now no lower than
+    the raster (`ground_mesh.beside_tubes`); in front of the mouths the corridor's rules hold as before (the road at the
+    rails, the north gate's strip). The rock's side of each mouth: the north one has the sidewalk at the rails for
+    1 m and the rock 7.5 m over the rails 2 m out; the south one the cliff from the cut's edge (1.0 m over the rails
+    0.5 m out, 3.6 m at 1 m). So a wing wall stands at the south mouth's east side (5 m long, falling with the cliff)
+    and none at the north. The real north gate (the place `vysehrad-tunnel-mouths`, Street View) has battlements and a
+    wing wall 6 m tall along the sidewalk: drawn from a fact, a later step.
   - *The overhead line.* The rule stood 44 poles inside Barrandov's two plans, on the street over them; in a tube it
     stands none now. Třebenická's 9 and Vyšehrad's 4 rosettes are the archive's, on the walls. At 5.34 m the wire ran
     over Třebenická's roof, where the street leaves 4.6 m; under a box it now hangs under the roof
@@ -2334,7 +2367,7 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     step. Most of that (7-27 km a line) lies outside the survey's areas, on the terrain; inside them, 1.5-3.8 km a
     line has neither a survey wall stretch nor a wall area within 2 m. Not used yet: its position is to a metre or
     two and it has no heights.
-  - *Geoportál's retaining walls* (`lineN.geo.json` `walls`, with a height): 0.6-1.6 km a line. Not used by the
+  - *Geoportál's retaining walls* (`city.geo.json` `walls`, with a height): 0.6-1.6 km a line. Not used by the
     ground.
   - *A survey area's own outline* can hold a wall too: two points next to each other on it within 1 m and 1 m or more
     apart in height (`ground_mesh.climbs`). 27-97 sidewalks and 9-30 roads a line have one, and 91-291 paved and
@@ -2362,7 +2395,7 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 
 ### Placed objects: the feature layer (#14)
 
-- **One record per object** in `data/lineN.features.json` (`tools/features.py`, `src/features.js`): the fields and
+- **One record per object** in `data/city.features.json` (`tools/features.py --city`, `src/features.js`; the tiles' feature layer cuts it per tile): the fields and
   the reasons are in `docs/decisions/2026-11-28-feature-layer.md`.
 - **The archive survey's points** (`DTMP_CUR_TMISZNAK_B`, state 2024-06-30) carry an object number, kept as the id
   (`dtmp:<number>`): of 76,142 objects along lines 9, 17, 22, 23 and 37, 11,775 lie along more than one line and
@@ -3193,18 +3226,77 @@ Review these when realism matters; most move into the build in M2.
   build e0fb3335, 31 of the 694 lamps name their legs otherwise read 4 m on (the legs nearly coincide for their first
   metres), and 46 two-leg switches have their legs on opposite sides 14 m on, each at least 3° off the way in (61 at
   2°, 35 at 4°): Y switches, where this rule shows one leg as straight. A lamp shows the middle dot for 0.5 s while
-  its switch moves to another leg, then blinks from its holder's front 8 m before the switch (the radio's receiver)
-  until no tram is over the switch (the maintainer, #1252). In the cab's view (62° high, pitched 2° down, the
+  its switch moves to another leg, then blinks while the switch is locked: from a tram's front at the radio's receiver
+  until its rear has left the frog (below, #1254; 8 m before the switch until no tram was over it, #1252). In the cab's view (62° high, pitched 2° down, the
   screen's top 7 % the roof) a lamp at 6.15 m leaves the view about 8 m ahead of the eye. **Where it hangs**
   (`tools/city_placement.py` hang_lamps; the maintainer, #1252: past the switch, on the closest pole on the right the
   cab sees): on graph build 0e9adf6d's 715 facing switches, 415 on a pole and 31 on a wall's rosette 0–30 m past the
   switch, at most 10 m right of the way in and 40° off ahead from the eye with the front at the switch; 269 have none
   (200 of the 326 short at 8 m had their right supports further off: the rule's poles stand at the kerb) and hang
   from the wire over the rightmost way 8 m past. The lamp 8.0 m from its switch at the median (p90 19.6 m).
+  **Beside the track, never two in a place nor in a building** (the maintainer, 2026-12-14, on the alpha-7 pack:
+  "switch lamp overlapping and hanging directly overhead - put them on side, and make sure they're not placed inside
+  buildings"): on the pack's graph dc3f5662 the rule of above put 268 of 713 lamps over the track, 171 on a place
+  another lamp had (112 pairs: a pole two switches share, 145 of them) and 24 inside a building (20 on a wall's
+  rosette, which stands on the wall: IPR's LOD2 and OSM's outlines). Now a lamp keeps 1.5 m from every track's axis,
+  0.3 m out of both buildings' outlines and 0.8 m from every lamp hung before it (the switches in turn); where no
+  support serves it hangs from the wire 2–3 m (1.5 m last) right of the outermost way 4–20 m past the switch, never
+  over the track and on no post of its own (the maintainer, 2026-12-14: "put the lamps on existing pole or hang it
+  from a wire after a switch, just not directly overhead"): 356 on a pole, 9 on a wall, 343 from the wire beside the
+  track (median 2.0 m from the nearest axis, none under 1.5 m; 13 left of the ways: the right full, depots' fans
+  mostly), 5 with no lamp (their track in a depot's hall).
   **The way shown where the ways part to both sides** (`tools/switch_lamps_review.py`, `reports/review/switch-lamps.json`):
   48 of the 715 facing switches have two ways at least 3° off the way in on opposite sides (the smaller 3–9°); the
   maintainer's answers (left and right with no straight, the other way straight, or no lamp: worked by hand, as a
   depot's fan often is) go to data/truth.json `switchLamps`, which hang_lamps writes as the record's `lampShows`.
+  The maintainer answered all 48 (2026-12-13): 29 left and right, 12 no lamp (3 of them noted as merging switches),
+  6 the rule's straight, 1 the other way; the two answered unsure were one fork reached by two ways in 2° apart, noted
+  "it would be left and right". A fact holds for every switch record of its fork (within 3 m, the way in within 30°):
+  on graph dc3f5662, 48 records, so 32 lamps show left and right, 1 the other way straight, 15 none. **The signals
+  before them** (the maintainer, 2026-12-14: "Tram signals should follow that too if possible"; city_placement
+  signal_ways): a straight GO aspect becomes the way the lamp names where the walk takes one answered switch from the
+  stop line to 30 m past the conflict. On dc3f5662 it changes no head: in all 281 walks' cases the route already turns
+  over 0.45 rad there and the rule shows the side the lamp names (the left-and-right forks are branches into a street
+  that goes both ways, which turn hard soon past the fork); 20 of the 33 left-and-right and other-way switches have
+  no signal on the way into them within 150 m. The ride's switch chip and Tab name an answered switch's two ways as
+  its lamp does (src/freeRide.js nextSwitch, the placement's `lampShows`; tools/test_city_lamps.py at Újezd).
+  **The rule ahead** (the maintainer, 2026-12-14: "the signals were right all along, that points to changing the
+  switch aspect rule to read the same way ahead like the signals already do"; city_placement ways_ahead, sides_ahead):
+  a switch whose two ways turn over 0.45 rad to opposite sides 30 m on (each followed straight on through further
+  forks, its heading over the last 8 m) shows left and right. Against the answers on dc3f5662: all 32 left-and-right
+  records so, none of the 7 straight-as-marked; it differs on the 1 other-way answer and on 5 no-lamp ones (the
+  answers hold). Read 20 m on it gives 10 of the 32; 40 m adds switches and mends none. It shows 22 unanswered
+  switches left and right too (at 14 m one way 0–3° off, the other 8–18°: T branches the first cards missed), so 54
+  in all. The review set keeps a card only where the rule cannot tell or does not give the answer: 19 of 48.
+  **Its number** on a plate under the lamp (the maintainer, 2026-12-14, a photo of switch 663's; city_placement
+  number_switches): OSM's `ref` of the switch node at the fork, within 4 m, where the nodes within 1.5 m as near agree
+  (a crossover's trailing switch lies a few metres off; one switch is often a node on both tracks' ways), written as the
+  plate and the register write it (OSM's "647.L" is 647L). On dc3f5662: 206 of 715 numbered, 398 at an OSM node with
+  no `ref`, 92 with no OSM switch node within 4 m, 19 with other refs as near. The site's register of radio-controlled
+  switches (raw/reference/web/prazsketramvaje/2006041262.html, 307 rows; 7 marked cancelled, 13 new) names 180 of the
+  206 numbers. Its other 121 live rows give a place and the way in ("Palackého náměstí od Výtoně"; L and P the left-
+  and right-turning switch of a pair, L1/L2 or a trailing 1/2 their order along the way): matched to the forks by the
+  stops and streets the way in passes and where the ways lead (Claude, 2026-12-14), 70 clear or likely, recorded in
+  data/truth.json `switchNumbers` with each row's reason; 51 left unnumbered (the place not on our track, only
+  OSM-numbered switches there, or two look-alike loop switches). With them 282 of 715 facing switches carry a number.
+  The 51 are review cards where their place has unnumbered forks near it (tools/switch_numbers_review.py,
+  reports/review/switch-numbers.json: 38 cards, each fork a letter with its way in drawn and named; 13 rows have none).
+- **Switches worked at the radio's receiver** (`src/switchRadio.js`, #1254; the maintainer on #1254, 2026-12-14): a
+  tram's front passing a facing switch's receiver, RECEIVER 20 m before its tip, asks for its way; the switch moves
+  (0.5 s, none where it lies so; a tram stands at the tip meanwhile) and is locked for that tram until its rear has
+  left the frog (where the legs lie a gauge apart, 5-25 m on; 11.5 m where none is found). A tram does not pass the
+  receiver while another holds the switch or stands over it, whichever way it lies (D 1/2 § 29.14-16): it stands
+  before it, and with its whole length on its next stop's platform serves the stop there (the maintainer: "the
+  following tram can still let passenger out and in while waiting"). A tram at a stop past the receiver holds the
+  switch while it stands. Where the receiver lands, on graph dc3f5662's 715 facing switches (#1254's comment): at
+  8/15/20/25/30 m a stop point lies between receiver and tip at 45/69/75/84/86 switches, another facing switch at
+  17/39/48/58/63 and a join at 15/47/59/80/101; at 20 m a tram waiting at the receiver stands 10-20 m short of its stop
+  point at 52 of the 75, its front along the platform at 73. Practice puts the receiver 25-35 m before
+  (data/truth.json `radio-switch-distances`). The site's register lists no contact in the wire at 297 of its 307
+  radio switches (207 never, 91 removed); the game's contacts (city_placement CONTACT_BACK 22 m, out of the stops'
+  and signals' standing zones) are the menu's other mode, which keeps its own way of setting a switch; the city's
+  trams use the receiver in both. On the radio the player's switch key picks the way out of the corner ahead (the
+  route's by default) until its receiver sends it, the minimap drawing the way picked (src/rideGame.js _choose).
 - **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
   what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
   road edges. Measured on the city (main `27342369`, data 2026-12-09a; 54,379 edges, 307,261 stations, 3,044 km):
@@ -3548,6 +3640,66 @@ Review these when realism matters; most move into the build in M2.
   - *A path keeps a car's width off a kerb* (`faults`: the path and CAR_HALF 0.9 m either side; the user, Smíchovské
     nádraží: the bus bay's exit, its middle on the road all along, ran 0.3 m off the kerb). Paths seen on a fault by
     the first curve 6,092 → 9,212, refitted clear 3,914 of the new ones; 5,298 left on a fault.
+  - *A lane lies on a track only where its trams run the lane's way* (`city_lanes.onto_rails`, `on_rails`, #1188;
+    measured 2026-12-14 on main's data 407bed3d). The track graph has no running direction; the timetable's routes
+    give it per edge (`track_ways`, data/city.routes.json), and the structures file the track's level
+    (`track_level`). The snap onto the rails took the nearer of a street's two tracks whichever way it ran, and a
+    road in a tunnel counted as on the track above it: of 1,159 stretches of lane on the rails 85 (1.77 km) lay
+    against the track's trams, 33 of them (0.83 km) on another level (the tunnel under Letná, 296 m), and a car on
+    one met a tram head on (line 17 in rain, Modřany). Four rules, in the order they were measured: a track against
+    the lane draws none, and a road on another level is not on the rails (85 → 32 stretches, 0.31 km); a lane the
+    division put along the wrong track of the two takes the line of the one within PAIR 4.5 m running its way,
+    also where that one only reaches its strip's edge (133 stations; a bus lane 350 m along a tram body, now on its
+    track all along); a lane a track crosses keeps its line, whichever way the trams run (319 stations; its sides
+    CROSS_REACH 15 m and CROSS_FAR 40 m before and after tell a crossing from a lane weaving about a track). Now 22
+    stretches, 142 m, none over 13 m: 14 are carriageways a track swings across (97 m, a car gives way there), 7 a
+    lane's last metres at its node (32 m), 1 a 13 m stretch with no track beside it (lane 64969). Lane stations
+    drawn onto a track 7,628 → 7,058, kinks 3,392 → 3,196, lanes doubled on one strip 2,732 → 2,757 (a lane moved
+    onto the track where a bus lane already lay). 87 stretches (1.31 km) lie on a track no route runs: left as they
+    were.
+  - *A lane coming onto a track ends clear of a tram's body* (`city_lanes.clear_of_track`, #1188; 2026-12-14). A
+    driven lane 5 to 30 degrees off a track's direction whose end lies within CLEAR 2.3 m of its axis (a tram's half
+    width 1.25 m and a car's 0.9 m) is ended back along itself where its middle is that far, no more than ROOM 12 m
+    and leaving JOIN_SPAN of lane: 75 lanes. Lane 61798 (line 17, (-733, -2560)) came to the rails at 15 degrees and
+    ended 1.5 m from the axis, the path on 3.8 m long; a car moving on that path touched our tram (0.19 m, seed 5).
+    It now ends 5 m earlier, the path on 9 m long. The cars wait 1.5 m before the place their way comes within 2.6 m
+    of a track's centre (`src/traffic.js` BAND, YIELD_GAP; the cars' session, 2026-12-14): with the lane's end clear
+    that place is on the lane. 1,034 driven lanes ended within 2.3 m of an axis off the rails: 399 under 5 degrees
+    (on the rails in all but the record), 227 at 5 to 30 (170 after: 105 end under 1.25 m, which no 12 m clears, 71
+    are under 3 m long), 408 over 30 degrees (crossings: a stop line's place, not this rule's).
+  - *A way's lanes by the maintainer's word* (`carriageway.lane_facts`, data/truth.json `roadLanes`, #1188): OSM's
+    own keys over the way's tags, read by the division (`turn_counts`: the lanes each way) and the lanes
+    (`city_lanes.turn_tags`: each lane's turns). The first fact is Ohrada's western arm (Hartigova, way 1249721530):
+    three lanes towards the junction where OSM counts one. Built in a box there (2026-12-14) the three lie on the
+    photo's three; the lane from the junction lies 3.5 m too far towards the kerb, in the bus bay's strip: the
+    division knows no bus bay (OSM tags `bus_bay` on 21 ways of the city; this one has none).
+  - *A bus bay is a strip at its kerb* (`carriageway.with_bays`, `bus_stops`, `stops_on_edges`, #1298; measured
+    2026-12-14 on the pack's data acc3ef46). Neither the survey nor TSK draws a bay (Ohrada's is plain road in both)
+    and OSM tags `bus_bay` on 21 ways, so the source is the timetable: the posts of the stops buses and trolleybuses
+    call at (16,060 in raw/PID_GTFS.zip), each on its nearest road edge at the kerb it stands by. A post alone does
+    not say bay: of 12 sampled stops with room beside lanes of 3.25 m, read on the orthophoto, the 7 where the
+    division had a shoulder were bays or kerbside stop areas and the 5 with a lane at the kerb were stops in the
+    lane. So a bay is laid only where the carriageway leaves BAY_ROOM 2.5 m beside its lanes at their widest (the
+    class's cap), BAY 3 m wide, the lanes keeping BAY_LANE 3.25 m, at the stations 30 m before the post and 10 m
+    past it the way its buses run. Over the city: 2,001 stations at a bus stop's kerb, 581 with a bay (5.8 km, 218
+    bays on 211 edges; shoulders 412.4 → 406.3 km); a seeded sample of 12 bays on the orthophoto: 7 on a marked bay
+    or stop area, 5 not told (shadow, a roof, no paint), none in a driven lane. At Ohrada's western arm the lane
+    from the junction lies 8.0 to 3.6 m left of the road's line (8 to 3.5 m on the photo; 11.4 to 8.3 m before).
+    The lanes on that division against the pack's: kinks 3,205 → 3,195, sharp turns the same, lanes off the road
+    104,321 → 104,323, opposite left turns in each other's way 334 → 332. A bay is a `parking` strip whose source is
+    `bus stop`: nobody drives on it, and nothing stops a bus there yet.
+  - *Doubled lanes are counted where a car drives* (`city_lanes.realistic`, #1188; 2026-12-14). Of the 2,757
+    stations counted as doubled (another edge's lane the same way within 2.2 m) 1,841 lay outside their lane's span
+    (in a junction's mouth: no lane), 334 on two levels (a bridge over a street), 456 were two edges meeting at a
+    node (a fork, a merge), and 126 edges apart: 82 on the rails (OSM draws a tram track buses may use as its own
+    `highway=service` way beside the street's, and both ways' lanes take the track's line), 44 two ways side by
+    side. The check counts the stations within their spans on one level (580), and those of edges apart by
+    themselves (108).
+  - *Why opposite left turns stay in each other's way* (`city_lanes.apart`, `left_why`, #1188; 2026-12-14): of the
+    333 pairs no curves parted, 94 cross by their ends (the lines from end to end cross: turns of a staggered or
+    compound junction that lead across each other, which no curve parts), 198 are parted only by curves more on a
+    fault (a kerb, an island, another lane), sharper than R_MIN or turning two ways (kept: what fits the junction),
+    39 by no curve of the handles tried, 2 only by coming nearer another opposite left turn.
 - **Cars on the city's lanes** (`src/traffic.js` `_loadCityLanes`, `_cityLights`, #1190; the record's §8 step 4;
   measured 2026-12-13 on the lanes built with `--areas` on the batch's data 0e9adf6d):
   - *A lane is drawn as the build draws it* (`laneSpan`, the JS of `city_lanes.lane_span`): its edge's points between
@@ -3590,6 +3742,16 @@ Review these when realism matters; most move into the build in M2.
     giving way, three of them up to 1.96 m into our tram on #1191's runs. A lane on the rails up onto Most Legií (line 22
     s 9512) is on the bridge with the track and stays. The give-way check's waits in a passing body went 3 → 0 on line
     17 (the two inside that junction among them).
+  - *Every pass of the route beside a car* (#1292; `_trackCrossings`, `Route.passes`): a route takes some streets out
+    and back, so a car's way can lie by two of its passes at once, one on each track. The nearest point alone saw only
+    the nearer: on line 9 (seed 5, s 1173) a car on the rails of the return pass (s 27303), 2.0–2.6 m from the outbound
+    pass's centre, turned 28° at the join 30454 > 30456 and its rear corner swung 1.45 m into our tram passing there.
+    Each other pass within NEAR is now a stretch of its own, a place where no stretch by the nearer pass takes up that
+    pass too (a way across such a street keeps its one place, with a span on each pass).
+  - *Where a car is put in* (#1292; `_spawnXing`): not in a place on the tracks, nor with its front within 20 m of one
+    (what it needs to stop from 13 m/s), while a tram's body is on it or a tram is within 120 m before it. A car on the
+    rails with their trams may be. On line 17 in the rain (seed 1, s 1165) a car came in at 7.9 m/s 3.2 m inside a lane
+    laid on our rails towards our trams (the lanes file's, #1223), 30 m before our tram, which hit it at 9 km/h.
   - *Across the strip* (#1191, the record's §1; `src/traffic.js` `carPoint`, `_across`, `_acrossWant`): a car's place is
     its lane's line moved `c.d` m across. Beside a track along its lane (our route's or the opposite one's, within 4.5 m
     and 26 degrees) it keeps its side ACROSS_CLEAR 0.3 m clear of a passing T3's body, as far as its strip lets it (its
@@ -3700,6 +3862,32 @@ Review these when realism matters; most move into the build in M2.
   Lehovec's and Sídliště Barrandov's turns) with 46 of 46 needed stops served, none early, 4-36 s after the
   timetable, 0 points lost. A contact in the wire counts the switch button's and the heating's current as the line
   game does: the autopilot passes a turn's contact on the button, which the ride did not count before.
+- **Walkers on the tiles' footways** (`src/footways.js`, `src/traffic.js` `_ringWalk`, `_groupRed`, #1192; the record of
+  #1140 §3): a walk is one run of the tiles' `network` layer, joined to the runs ending on the same point (the footway
+  build's mm) and, along one edge cut by a tile's edge, to its run in the neighbour tile at the point they share. On
+  line 9's first stop (Sídliště Řepy, 2026-12-14 data) the 21 tiles held 5,150 walks with 19,413 links; the walkers'
+  bench (`tools/bench/walkers.js`, 180 s at High) walked 344 m per U-turn against 340 on the line's walks, none left.
+  - *How many* (`_density`): the lane-km and footway km within 420 m, each index entry its 20 m or what is left of its
+    way (counted as one entry each, the footway km at Řepy read 38.6 km against the record's 27.4 at p90). Řepy: 5.5
+    lane-km and 27.1 km of footway, so 55 cars and 800 walkers at High; Újezd on line 22: 6.8 and 26.1.
+  - *A crossing's place is the footway node's within 6 mm*: the layer writes it in cm, the runs' points in mm; matched
+    exactly, 16 of 384 crossings found their walks, within 6 mm all of them (1,308 walks: the crossing's halves and the
+    street's own edges through the node).
+  - *A signalled crossing's kerb by its place* (`kerb`: half the lanes it crosses at 3.2 m each, at least two, and
+    0.8 m): the walkers wait at the kerb where their step ahead first comes within it. By the lanes, as on the line's
+    walks, no walker waited for a light from Újezd to Národní divadlo in 240 s: the city's lanes end at a junction's
+    mouth, where most signalled crossings lie, so no step came within 1.6 m of a lane's middle there. With it 6 walkers
+    stood for their red and 12 pressed a button in those 240 s.
+  - *Where the layer has no word yet*: a run's first point's metres along its edge (its stations' places) are its first
+    station's and half a station, so a sidewalk's offset can be read up to 1.5 m off along the street; a run with no
+    station's height is walked unseen (`under`: a bridge or a tunnel, the layer does not say which); a platform's walk
+    is one whose access lies at 0 cm. A sidewalk on a street's line (`on` 1, 3) with no survey sides was walked on the
+    street's line while the layer wrote no `on` (248 km of the 6,319 km walked); the layer gives it `on` and a stand-in
+    place since #1303 (see *A street's sidewalk the survey gives no place*), which a walk reads where it has them.
+  - **The tiles they walk come at fixed steps** (`src/networkFeed.js`, #1304): the tiles within 700 m of the tram,
+    settled at the run's start and between a drive's chunks, also for the lanes' heights. Taken as the scenery's files
+    arrived, one seed's run differed from the next: line 22 seed 1 in autumn on the second pack was late 779 s, then
+    286 s, its walkers parting at 161-171 s. `tools/test_repeat.py` drives a seed twice and compares every 5 s.
 - **Signals**: from OSM `traffic_signals` clusters near the route; never past the crossing they were
   made for (except along platforms, where the platform-head rules decide); two at one stop line are one.
   GO held for a tram in its dilemma zone (15 + v²/1.6 m). Distant signals where R < 110 m within 140 m.
@@ -3785,8 +3973,8 @@ Review these when realism matters; most move into the build in M2.
   surveyed, 10 facts; 144 of them on the two tracks of the Barrandov line's viaducts): they now stand on their track's
   structure, their foot 0.5 m under the rail. 110 stand more than 2 m over their rail (75 surveyed): the ground rises
   from the track to them by 2–10 m, on a slope or a wall's top above the track, or the track runs under a structure
-  (no pole drawn there). They keep the ground's height; the page hangs the span 1.5 m over such a pole's foot
-  (`src/tileOverhead.js` `anchorZ`), where it started inside the hill. They stay so (maintainer, #1174, 2026-12-11).
+  (no pole drawn there). They keep the ground's height; the build hangs the span 1.5 m over such a pole's foot
+  (`tools/tile_features.py` `hangs`, the record's `hz`; the page's `anchorZ` before #1059), where it started inside the hill. They stay so (maintainer, #1174, 2026-12-11).
   In the data of 2026-12-10 they are 103 (77 DPP's, 24 by the rule, 2 facts), each named by its nearest stop: Čechův
   most 19 (2.2–5.8 m over the rail), Michelská 13, Nábřeží Kapitána Jaroše 11 (to 7.9 m), Chotkovy sady 10 (to
   8.9 m), Malostranská 6, Královský letohrádek 5, K Barrandovu 5 (the rule's, 8.2–8.8 m), by Dlouhá třída 5,
@@ -3950,15 +4138,15 @@ Review these when realism matters; most move into the build in M2.
 - **Vienna-type stops**: carriageway on the doors' side 2.2–3.4 m from the track along the stop (the
   tram bed is not a car lane); facts per stop and direction in `truth.json` `stopTypes`.
 - **A stop's platform for any track and direction** (#1058; `tools/stop_platform.py`, written by
-  `tools/city_placement.py` into each stop's record of `data/city.placement.json`): the page's rules
-  (`src/platformRules.js`, `src/platforms.js` `buildStop`) with their survey reads (`tools/network.py` `Stops`), run
-  along the stop's own track: the platform's widths, whether the survey draws it, the Vienna type, the band people
+  `tools/city_placement.py` into each stop's record of `data/city.placement.json`): what were the page's rules along
+  one line's route (`src/platformRules.js`, `src/platforms.js` `buildStop`, with their survey reads in
+  `tools/network.py` `Stops`; all three gone since the page reads the records, below), run along the stop's own track: the platform's widths, whether the survey draws it, the Vienna type, the band people
   stand in and the lanes they walk, the sign's pole and a rule's shelter. Measured on graph 5aebb959 (snapshot
   2026-12-09a), 634 stops: 40 Vienna-type, 585 with a platform of their own (14 of them the timetable's point's, no
   OSM platform bound), 9 where the survey alone draws one, no stand-in; the survey draws 602 of them and the page a
   strip at 23; the pole stands at the sign's at 623 and by the rule at 11; a rule's shelter stands at 190: only where
   OSM tags the stop's platform with one and no surveyed shelter stands near (maintainer, PR #1198, 2026-12-10; the
-  page's rule for our own stops stood one at every stop, which over the city gave 470, 267 of them where OSM tags none). Against the page's rules on the five lines' files (`stop_platform.py --check`), 164 of
+  page's rule for our own stops stood one at every stop, which over the city gave 470, 267 of them where OSM tags none). Against the page's rules on the five lines' files (`stop_platform.py --check`, while both stood), 164 of
   the 173 stops matched are the same to 1 cm and 1 m; the rest: the four lines' first stops whose route begins at
   them (below), three whose stop points the two builds place 1.4-2.8 m apart (#1026), Flora A (OSM draws it as two
   ways, 4.88 and 4.75 m out), and Královka, whose city stop point lies 20 and 57 m before its signs.
@@ -3987,6 +4175,38 @@ Review these when realism matters; most move into the build in M2.
   behind (`stop_behind`): 33 more stops have their platform's ends (583 → 616), and of the 7 that read as Vienna-type
   with the rule's fallback kerb of 6.0 m, five are none (Karlovo náměstí B, an island; Nádraží Holešovice, Náměstí
   Bratří Synků, Sídliště Ďáblice, Čechovo náměstí) and two have their kerb (Vysočanská 3.4, Vozovna Žižkov 4.8 m).
+  **The page reads the records and the tiles draw them, for both directions** (#1058, PR #1301): the tiles'
+  `platforms` layer holds, beside the strips, every stop's sign at its pole and its rule's shelter
+  (`tools/tile_platforms.py` `furniture`: 634 signs and 190 shelters over 229 tiles, 170 kB, on graph dc3f5662), and
+  both games draw them from it (`src/platforms.js` `buildStopFurniture`); the city's page stood signs at its own
+  route's stops only, the line game worked the opposite direction's out of its line file at each start.
+  `game.platforms` are the stops the route and the back route pass (`src/platformRules.js` `platformsOf`). On the
+  five lines all 174 stops keep their kerb, band and walk lanes; of the oncoming trams' 177 stop points 36 move
+  1.1-13.3 m, most of them on to 1 m before the stop's own sign where it stands past OSM's platform end (the
+  record's `p1`); Lazarská's two pieces of one platform are one stop point (lines 9, 23), Královka has one for line
+  23's trams back, and the unnamed platforms that are no stop (one on lines 9, 22, 23) are passed. A stop with no
+  platform's ends is 30 m back from 1 m past its sign for them (Staroměstská's sign on the bridge). **A sign stands on the tiles' ground**
+  where the survey draws the platform or the stop is Vienna-type: 801 of the 824 things, the ground a median 7 cm
+  under 0.18 m over the rail (the middle 90 %: -0.20 to +0.07 m), which is where the page stood them all; 16 on a
+  strip's top; 7 where the ground lies over 1 m off (a deck under or over the stop: Lihovar, Hlubočepy,
+  Staroměstská, Dědina, K Barrandovu) keep 0.18 m over the rail. **A surveyed shelter's model** (P.3, P.7, P.12, or
+  none for a footprint under 1 m long or 1 m wide or less) is the build's too (`tools/features.py` `shelter_model`,
+  the page's `shelterOf` rule run once).
+  **The maintainer's platforms** (`cityPlatforms`, #967's 12 answers, in since PR #1301): 12 of the 18 stops with no
+  platform's ends have them (628 of 634; left: Bílá Hora, Královka, Nádraží Braník, Divoká Šárka, Staroměstská's two).
+  A given platform of `type` "platform" is no Vienna-type stop whatever carriageway the survey has beside it
+  (`tools/city_placement.py`; Lihovar C and D read as ones, kerbs 4.9 and 5.3 m out, in a survey that still has the
+  ground under the bridge's approach there); one of type "street" says only that the stop has no platform strip of
+  its own, its kind stays the survey's (maintainer, PR #1301, 2026-12-14: "sidewalk level"; Líbeznická and Pražské
+  Jezulátko board from the sidewalk, 1.4 m right of the track in the survey). Lihovar C and D are part of the
+  bridge's sidewalk behind a high kerb, shared with cyclists, no strip (maintainer, PR #1301; facts of
+  `stopPlatforms`, `ground`). 39 Vienna-type stops, 3 strips then. A stop with a platform bound and no ends gets a
+  card of the "stops with no platform" set (`tools/city_stops_review.py`: Bílá Hora C, Divoká Šárka C, Královka G). **A platform is bound to the
+  edge it lies beside** where two edges' paths tie (a track's path runs on past its edge's ends,
+  `tools/city_platforms.py` `world`): the given platform at Ústřední dílny DP G, beside edge 2390 from its fourth
+  metre, went to the edge before it and its stop point to that edge's end, 37 m before the front the maintainer
+  gave; 104 of 689 platforms change their edge, the stops' records at three stops. A strip's far face goes down to
+  the tiles' ground only where that lies within 1 m under the rail (a stop on a deck the tiles' ground lies far under).
   A line's file has the same gap at its first stop (Levského, Bílá Hora, Spojovací, Sídliště Řepy: the page finds no
   platform there, the build does). A stop with no platform bound takes its Vienna type over the timetable's
   platform, as a line's does, in place of the 30 m before its stop point (5 stops' kerbs move: Staroměstská's two
@@ -4068,6 +4288,11 @@ Review these when realism matters; most move into the build in M2.
 - `lint({ traffic: true })` / `tools/traffic_lint.js`: slide, jump, overlap, walker hits, red runs;
   averages seeds 22, 7, 1234; a run that does not finish is a jam (follow `car.seen.car`).
 - `tools/bench/`: u3 (signals, junctions, collisions), redruns, walkers, heads; `batch.html` runs them.
+- **`held.signal` counts from moving off** (`--checks stops`, tools/bench/stops.js): a stretch begins when the stop
+  before it is served and its time held only once the tram has moved, so a stand at a head hung just past the stop's
+  sign, before the tram moves off, is not in it. On line 37's route 7 of 17 heads stand so. The city's page's bench
+  counted those stands too (`heldAll` now, tools/bench/city_signals.js): line 37's 146 s against the line game's 17
+  (#1197) was 18 s against 21 counted alike (main 407bed3d, seeds 1-5, #1195).
 - `--checks stops` counts the drive pedal's presses from 0 (*našlápnutí*), those made rolling (over 1 m/s), the brake's applies
   and coasting of 20 m or more; `--checks autumn` is the same drive on wet leaves (0.15, patches 0.06) with slip, slide (seconds, episodes, and slides
   begun within 30 m of a stop: `slidesAtStops`, #265), sand and the emergency brake, `rain` in rain (0.17 ± 0.02) and `winter` in snow (ice, 0.08, ±4 m at the pedestrian crossings). A press from a stand is one per stand for any driver; the rolling ones tell pulsing from driving and

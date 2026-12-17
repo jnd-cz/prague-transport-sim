@@ -34,8 +34,12 @@ fell outside.
 **A tile's file** (tools/tile_file.py), a section of its objects file. The header: `o` [x, y, z] (the tile's middle and
 the mean of its stations' heights), `footways` (the footway build) and `roads` (the roads' build) it was cut from, and
 
-- `runs` [[edge, first point, points, first station, stations, sides 0/1]] (the footway build's edge numbers; a point's
-  and a station's number along its edge from its `a`);
+- `runs` [[edge, first point, points, first station, stations, sides, on]] (the footway build's edge numbers; a point's
+  and a station's number along its edge from its `a`; sides 0 none, 1 the survey's, 2 a stand-in; `on` the edge's: 0
+  its own way, 1 a sidewalk tagged on the street, 2 the street's carriageway, 3 the survey's sidewalk along a street,
+  tools/street_graph.py). **A stand-in** (`stand_in_sides`, #1192): a street's sidewalk (`on` 1 or 3) the survey gives
+  no sides stands STAND_OUT m past the outer strip of its street's lanes (data/city.lanes.json, the road edge of its
+  OSM way nearest each station), both sides: else the walkers walked the street's line, in the car lanes;
 - `roads` is the build; `ways` [[road edge, first station, stations]] the road edges' runs;
 - `crossings` [[id, kind, control, x, y, foot node, road edge, road mm, track edge, track mm, [group, ...], button]]
   (cm in the city frame; -1 where the crossing has no such place; `kind` and `control` indices into the index's
@@ -93,6 +97,8 @@ DOOR_OUTLINE = 3.0      # m between the outline's points tried
 DOOR_WALK = 2.0         # m between the edge's points tried
 DOOR_IN = 1.5           # m into the building towards its middle
 ENTRANCE_REACH = 15.0   # m: a metro entrance is a door on the nearest walked edge this near (tools/network.py)
+STAND_OUT = 1.0         # m past the outer strip's edge a sidewalk the survey does not give stands (`stand_in_sides`)
+STAND_NEAR = 2.0        # m: a road edge of the same way this near a station is the street the sidewalk is tagged on
 KINDS = ("road", "tram", "level")
 CONTROLS = ("signals", "zebra", "none", "unknown")
 
@@ -181,9 +187,96 @@ def z_cm(z):
     return np.where(np.isfinite(z), np.round(z * 100), np.nan)
 
 
-def footways(F, walked, ground, T, E0, N0, log=print):
-    """{tile: [run]} of the walked edges, a run {edge, p0, p (m), k0, z (m, NaN none), side [[l, r]] or None}; counts."""
+def strip_edges(lanes):
+    """{road edge: (left, right)} m: how far left and right of the edge's line (a to b) the outer strip of its lanes
+    (data/city.lanes.json, every kind: driving, bus, cycle, parking) reaches, by its stations' offsets and widths (one
+    figure or one a station, null where the lane is not)."""
+    L = lanes["lanes"]
+    out = {}
+    for e, off, w in zip(L["edge"], L["off"], L["w"]):
+        n = max(len(off) if isinstance(off, list) else 1, len(w) if isinstance(w, list) else 1)
+        offs = off if isinstance(off, list) else [off] * n
+        ws = w if isinstance(w, list) else [w] * n
+        pairs = [(o, ww) for o, ww in zip(offs, ws) if o is not None and ww is not None]
+        if not pairs:
+            continue
+        lo, hi = min(o - ww / 2 for o, ww in pairs) / 100, max(o + ww / 2 for o, ww in pairs) / 100
+        a, b = out.get(e, (0.0, 0.0))
+        out[e] = (max(a, -lo), max(b, hi))
+    return out
+
+
+def near_on(q, p):
+    """(distance, heading) of polyline p's point nearest each of the points q: arrays (n,), (n, 2)."""
+    a, d = p[:-1], np.diff(p, axis=0)
+    ln2 = np.maximum((d ** 2).sum(1), 1e-12)
+    t = np.clip((((q[:, None, :] - a[None]) * d[None]).sum(2)) / ln2[None], 0, 1)
+    x = a[None] + t[..., None] * d[None]
+    dist = np.hypot(*(q[:, None, :] - x).transpose(2, 0, 1))
+    k = dist.argmin(1)
+    h = d[k] / np.sqrt(ln2[k])[:, None]
+    return dist[np.arange(len(q)), k], h
+
+
+def stand_in_sides(F, R, lanes, walked, log=print):
+    """{footway edge: [[left cm ...], [right cm ...]]} at its stations, for a street's sidewalk (`on` 1 tagged on it, 3
+    the survey's along it) the survey gives no sides: STAND_OUT m past the outer strip of the lanes of the road edge of
+    the same way nearest each station (within STAND_NEAR m), each side of it; 0 where none is (the walker on the line).
+    A stand-in (#1192): OSM's side tags are not read, so both sides get one. Counts by km."""
+    E, RE = F["edges"], R["edges"]
+    c = Counter()
+    if not lanes or "way" not in E or "way" not in RE:
+        return {}, c
+    reach = strip_edges(lanes)
+    by_way = defaultdict(list)
+    for e, wy in enumerate(RE["way"]):
+        if e in reach:
+            by_way[wy].append(e)
+    rp = {}
+    out = {}
+    for i in np.nonzero(walked)[0].tolist():
+        if E["on"][i] not in (1, 3) or E["side"][i]:
+            continue
+        km = E["length"][i] / 1e6
+        c[f"km of sidewalks (on {E['on'][i]}) with no survey sides"] += km
+        cand = by_way.get(E["way"][i], [])
+        if not cand:
+            c["km with no road edge of their way with lanes"] += km
+            continue
+        p = points(E["xy"][i])
+        s = arc(p)
+        st = stations(s[-1])
+        q, h = at(p, s, st)
+        best = np.full(len(st), np.inf)
+        left, right = np.zeros(len(st)), np.zeros(len(st))
+        for e in cand:
+            if e not in rp:
+                rp[e] = points(RE["xy"][e])
+            d, rh = near_on(q, rp[e])
+            same = (rh * h).sum(1) >= 0          # (the sidewalk's way and the road's: left and right swap where not)
+            a, b = reach[e]
+            take = (d < best) & (d <= STAND_NEAR)
+            best = np.where(take, d, best)
+            left = np.where(take, np.where(same, a, b) + STAND_OUT, left)
+            right = np.where(take, np.where(same, b, a) + STAND_OUT, right)
+        if not np.isfinite(best).any():
+            c["km with no road edge of their way within STAND_NEAR"] += km
+            continue
+        out[i] = [np.round(left * 100).astype(int).tolist(), np.round(right * 100).astype(int).tolist()]
+        c["km given a stand-in"] += km
+    for k in c:
+        c[k] = round(c[k], 1)
+    log(f"  sidewalks with no survey sides: {dict(c)}")
+    return out, c
+
+
+def footways(F, walked, ground, T, E0, N0, log=print, stand=None):
+    """{tile: [run]} of the walked edges, a run {edge, p0, p (m), k0, z (m, NaN none), side [[l, r]] or None, on (the
+    edge's `on`), stand (its sides are `stand`'s stand-in)}; counts. `stand`: {edge: sides} for the street's sidewalks
+    the survey gives none (`stand_in_sides`)."""
     E = F["edges"]
+    on = E.get("on") or [0] * len(E["a"])
+    stand = stand or {}
     out, c = defaultdict(list), Counter()
     jobs = []
     for i in np.nonzero(walked)[0].tolist():
@@ -205,11 +298,13 @@ def footways(F, walked, ground, T, E0, N0, log=print):
             c["stations on a bridge or in a tunnel"] += len(st)
         c["stations"] += len(st)
         c["stations off the ground"] += int((~np.isfinite(z)).sum()) - (len(st) if E["level"][i] else 0)
-        side = E["side"][i]
+        side, std = E["side"][i], False
+        if not side and i in stand:
+            side, std = stand[i], True
         for key, lo, hi in cut(p, tile_keys(p, T, E0, N0)):
             k0, n = run_stations(s, lo, hi, st)
             sd = [[side[0][k], side[1][k]] for k in range(k0, k0 + n)] if side else None
-            out[key].append({"edge": i, "p0": lo, "p": p[lo:hi], "k0": k0, "z": z[k0:k0 + n], "side": sd})
+            out[key].append({"edge": i, "p0": lo, "p": p[lo:hi], "k0": k0, "z": z[k0:k0 + n], "side": sd, "on": on[i], "stand": std})
             c["runs"] += 1
     c["edges"] = len(jobs)
     return out, c
@@ -291,6 +386,7 @@ STOP_STEP = 2.0         # m between the places along a stop where its lanes are 
 ON_TRACK = 1.0          # m left of the track's axis a lane's middle may lie and be on the rails (cars behind the tram)
 SAME_WAY = 0.7          # the cosine over which a lane goes the tram's way
 NO_ENDS = (31.0, 1.0)   # m before its stop point: a stop with no platform's ends, the tram's length (city_placement vienna_of)
+STOP_IN = 1.0           # m of a lane inside a stop's area at the least: less is a lane that touches its corner
 PASS = 2.15             # m right of the track's axis over which a lane's car passes a standing tram: half the tram's
                         # body (2.5 m) and half a car (city_lanes.CAR_HALF)
 
@@ -300,9 +396,12 @@ def stop_lanes(S, G, R, lanes, T, E0, N0):
     (`vienna`: the kerb's offset right of the track; boarders cross the road from the sidewalk, the record's §6.4) the
     driving lanes going the tram's way whose middle lies between ON_TRACK m left of the track's axis and the kerb,
     along the stop between its platform's ends (`p0`, `p1`; where the record has none, NO_ENDS m before its stop point
-    on its edge), each with its span along its edge (the edge's own metres, as the lanes file's) and its middle's
-    place right of the track's axis (the median along the stop): the stop's area, which a car enters only once the
-    tram moves again. In the tile of the stop's point. Counts, and the stops with none."""
+    on its edge): the stop's area, which a car enters only once the tram moves again. Each lane with its span along
+    its edge where its middle is inside the area (the edge's own metres, as the lanes file's), STOP_IN m of it at the
+    least, and its middle's place right of the track's axis (the median along the stop). Read every STOP_STEP m
+    across the stop, a lane that touched the area's corner had a record of no length (Letenské náměstí, Tusarova,
+    Vozovna Žižkov, Březiněveská: 0 to 1.7 m inside); by the area itself the span is the lane's part in it. In the
+    tile of the stop's point. Counts, and the stops with none."""
     import shapely
     import city_lanes as cl
     L, E, kinds = lanes["lanes"], R["edges"], lanes["kinds"]
@@ -359,22 +458,29 @@ def stop_lanes(S, G, R, lanes, T, E0, N0):
             continue
         h = d / n
         right = np.array([h[1], -h[0]])
+        kerb = float(st["vienna"])
+        area = shapely.Polygon([a - right * ON_TRACK, b - right * ON_TRACK, b + right * kerb, a + right * kerb])
         span, across = {}, defaultdict(list)
-        for u in np.linspace(0.0, n, max(2, int(n / STOP_STEP) + 1)):
-            s = a + h * u
-            cut = shapely.LineString([s - right * ON_TRACK, s + right * float(st["vienna"])])
-            for j in tree.query(cut, predicate="intersects").tolist():
-                if float(way[j] @ h) < SAME_WAY:
-                    continue
-                ln = ids[j]
-                pt = geo[j].intersection(cut)
-                if pt.is_empty:
-                    continue
-                pt = pt if pt.geom_type == "Point" else pt.representative_point()
-                m = metres(L["edge"][ln], pt)
-                lo, hi = span.get(ln, (m, m))
-                span[ln] = (min(lo, m), max(hi, m))
-                across[ln].append(float((np.array([pt.x, pt.y]) - s) @ right))
+        for j in tree.query(area, predicate="intersects").tolist():
+            if float(way[j] @ h) < SAME_WAY:
+                continue
+            inside = geo[j].intersection(area)
+            if inside.length < STOP_IN:
+                c["lanes touching a stop's area under STOP_IN m: none"] += 1
+                continue
+            ln = ids[j]
+            ends = shapely.get_coordinates(inside)
+            ms = [metres(L["edge"][ln], shapely.Point(q)) for q in ends]
+            span[ln] = (min(ms), max(ms))
+            for u in np.linspace(0.0, n, max(2, int(n / STOP_STEP) + 1)):
+                s = a + h * u
+                pt = inside.intersection(shapely.LineString([s - right * ON_TRACK, s + right * kerb]))
+                if not pt.is_empty:
+                    pt = pt if pt.geom_type == "Point" else pt.representative_point()
+                    across[ln].append(float((np.array([pt.x, pt.y]) - s) @ right))
+            if not across[ln]:   # (inside between two of the cuts: its middle's place there)
+                q = shapely.get_coordinates(inside.interpolate(0.5, normalized=True))[0]
+                across[ln].append(float((q - a) @ right))
         x, y = on_track(st["point"])
         key = (math.floor((x + E0) / T), math.floor((y + N0) / T))
         beside = []
@@ -529,7 +635,8 @@ def network_file(name, graph, builds, box, runs, ways, xs, ds, acs, sls=()):
     groups = sorted({g for x in xs for g in x["groups"]})
     gi = {g: i for i, g in enumerate(groups)}
     header = {"tile": name, "layer": LAYER, "graph": graph, **builds, "o": o,
-              "runs": [[r["edge"], r["p0"], len(r["p"]), r["k0"], len(r["z"]), int(bool(r["side"]))] for r in runs],
+              "runs": [[r["edge"], r["p0"], len(r["p"]), r["k0"], len(r["z"]), (2 if r.get("stand") else 1) if r["side"] else 0,
+                        r.get("on", 0)] for r in runs],
               "ways": [[w["edge"], w["k0"], len(w["z"])] for w in ways],
               "crossings": [[x["id"], x["kind"], x["control"], x["x"], x["y"], x["foot"], *x["road"], *x["track"],
                              [gi[g] for g in x["groups"]], x["button"], x.get("lanes", [])] for x in xs],
@@ -568,7 +675,9 @@ def build(F, R, H, P, ground, T, E0, N0, rings=(), entrances=(), only=None, log=
         walked = walked.copy()
         for i in np.nonzero(walked)[0].tolist():
             walked[i] = reaches(F["edges"]["xy"][i])
-    runs, cf = footways(F, walked, ground, T, E0, N0, log)
+    stand, cst = stand_in_sides(F, R, lanes, walked, log)
+    runs, cf = footways(F, walked, ground, T, E0, N0, log, stand)
+    cf.update({f"stand-in: {k}": v for k, v in cst.items()})
     if only is not None:
         E = R["edges"]
         on = [int(bool((E["car"][e] or E["psv"][e]) and reaches(E["xy"][e]))) for e in range(len(E["a"]))]
