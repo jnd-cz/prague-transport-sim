@@ -728,6 +728,26 @@ class CityChanged(unittest.TestCase):
     """The city's street file keeps each square's key; with `changed` only the squares whose key differs are built,
     the others keep their blocks as written (#715)."""
 
+    def test_worker_survey_is_the_same_slice_including_the_margin(self):
+        import tempfile
+        import boxed
+        from unittest import mock
+        def area(x):
+            return {"c": "road", "l": 0, "r": [[x, 1], [x + 1, 1], [x, 2]]}
+        dtm = {"graph": "g", "areas": [area(300 + sp.CITY_ROUND), area(301 + sp.CITY_ROUND), area(0)]}
+        bounds = np.array([boxed.ring_box(a) for a in dtm["areas"]])
+        square = ((0, 0), (300, 300))
+        with tempfile.TemporaryDirectory() as root, mock.patch.dict(sp._CITY, clear=True):
+            sp._CITY.update(root=root, dtm=dtm, bounds=bounds, strings=None)
+            full = sp.city_inputs(square, root)
+            cut = os.path.join(root, "survey")
+            boxed.cut("unused", "areas", boxed.ring_box, cut, data=dtm)
+            sp._CITY.clear()
+            sp._CITY.update(root=root, cut=cut, streets=bounds, strings=None)
+            self.assertTrue(sp.city_streets_reach(square, root))
+            self.assertEqual(full, sp.city_inputs(square, root))
+            self.assertEqual(len(full[0]["areas"]), 2)
+
     def test_workers_recycle_individually_and_return_squares_in_source_order(self):
         import time
         from concurrent.futures import Future
@@ -739,13 +759,21 @@ class CityChanged(unittest.TestCase):
                 pools.append(self)
                 self.tasks, self.closed = [], False
 
-            def submit(self, work, ln, cell, ij):
-                self.tasks.append(ij)
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                self.shutdown()
+
+            def submit(self, work, *args):
+                self.tasks.append(args[-1])
                 f = Future()
-                if ij == "failed":
+                if work is sp._street_survey:
+                    f.set_result(({}, {"modules": {"tubes": "hash"}}))
+                elif args[-1] == "failed":
                     f.set_exception(RuntimeError("bad square"))
                 else:
-                    f.set_result((ij, {}))
+                    f.set_result((args[-1], {"modules": {"worker": "hash"}}))
                 return f
 
             def shutdown(self):
@@ -753,7 +781,9 @@ class CityChanged(unittest.TestCase):
 
         with mock.patch("concurrent.futures.ProcessPoolExecutor", Worker), mock.patch.object(sp, "CITY_TASKS", 2):
             todo = [(i, 0) for i in range(9)]
-            self.assertEqual([r for r, _ in sp.city_squares(todo, 300, 2, time.time())], todo)
+            results = sp.city_squares(todo, 300, 2, time.time())
+            self.assertEqual([r for r, _ in results], todo)
+            self.assertEqual(results[0][1]["modules"], {"tubes": "hash", "worker": "hash"})
             self.assertTrue(all(w.closed and 1 <= len(w.tasks) <= 2 for w in pools))
             with self.assertRaisesRegex(RuntimeError, "bad square"):
                 sp.city_squares(["failed", (2, 0)], 300, 2, time.time())

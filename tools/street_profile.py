@@ -2267,6 +2267,13 @@ def city_inputs(box=None, root=ROOT):
     city in a line's place (#715 step 4, stage C). The files are read once a process. The whole survey as one context
     took 214 s and 20 GB at its peak (69,079 areas against line 37's 5,618 in 10 s and 1 GB), and a square on it 56 s
     against 18: a square reads its own surroundings."""
+    if _CITY.get("root") == root and _CITY.get("cut"):
+        import boxed
+        import place_files
+        m = CITY_ROUND
+        bounds = (box[0][0] - m, box[0][1] - m, box[1][0] + m, box[1][1] + m) if box is not None else None
+        head, areas = boxed.read(place_files.data(root, CITY, "dtm.json"), "areas", boxed.ring_box, bounds, dst=_CITY["cut"])
+        return {**head, "areas": [a for _, a in areas]}, _CITY["strings"]
     if _CITY.get("root") != root:
         import edge_strings
         import place_files
@@ -2274,7 +2281,7 @@ def city_inputs(box=None, root=ROOT):
             dtm = json.load(fh)
         b = np.array([[min(q[0] for q in a["r"]), min(q[1] for q in a["r"]), max(q[0] for q in a["r"]), max(q[1] for q in a["r"])]
                       for a in dtm["areas"]], float).reshape(-1, 4)
-        _CITY.update(root=root, dtm=dtm, bounds=b, streets=b[street_rows(dtm["areas"])],
+        _CITY.update(root=root, cut=None, dtm=dtm, bounds=b, streets=b[street_rows(dtm["areas"])],
                      strings=edge_strings.Strings.load(root), tubes=city_tubes(root, dtm))
     dtm, b = _CITY["dtm"], _CITY["bounds"]
     if box is not None:
@@ -2297,7 +2304,8 @@ def city_streets_reach(box, root=ROOT):
     """Whether a level-0 area of STREET_CLASSES in the city's survey reaches the square `box` ((x0, y0), (x1, y1)) by
     its bounds. A square none reaches holds no street, so build_square leaves it before its context: 1,335 of the
     city's 2,580 squares, each 0.6-3 s for nothing (#1175)."""
-    city_inputs(root=root)
+    if _CITY.get("root") != root:
+        city_inputs(root=root)
     b = _CITY["streets"]
     return bool(((b[:, 0] <= box[1][0]) & (b[:, 2] >= box[0][0]) & (b[:, 1] <= box[1][1]) & (b[:, 3] >= box[0][1])).any())
 
@@ -2458,7 +2466,7 @@ def triangles(z, mask, tol):
 _WIDE = {}  # (a pool worker's line: its context, loaded once)
 
 
-def _wide_init(ln, sample_dir=None):
+def _wide_init(ln, sample_dir=None, survey=None):
     if str(ln) == CITY:   # (a context per square: city_inputs, the files read once here)
         if os.environ.get(KEYS_ENV) == "1" and "tracer" not in _WIDE:
             # (what the worker reads, traced as a rebuild step's: the squares' keys, city_square)
@@ -2467,7 +2475,12 @@ def _wide_init(ln, sample_dir=None):
             t = stepcache._Tracer(ROOT, os.path.join(tempfile.gettempdir(), f"streets-{os.getpid()}.trace"))
             t.install()
             _WIDE["tracer"] = t
-        _, strings = city_inputs()
+        if survey is None:
+            _, strings = city_inputs()
+        else:
+            import edge_strings
+            strings = edge_strings.Strings.load()
+            _CITY.update(root=ROOT, strings=strings, **survey)
         strings.sample_dir = sample_dir
         _WIDE["ln"], _WIDE["ctx"] = ln, None
         return
@@ -2791,14 +2804,37 @@ def squares(L, cell=300.0, root=ROOT):
                   if A.intersects(shapely.box(i * cell, j * cell, (i + 1) * cell, (j + 1) * cell)))
 
 
+def _street_survey(folder):
+    """Prepare a private spatial index once. The process holding the full survey exits before workers start."""
+    import boxed
+    import place_files
+    import tile_keys
+    _wide_init(CITY)
+    cut = os.path.join(folder, "survey")
+    boxed.cut(place_files.data(ROOT, CITY, "dtm.json"), "areas", boxed.ring_box, cut, data=_CITY["dtm"])
+    reads = tile_keys.reads_live(_WIDE["tracer"]) if "tracer" in _WIDE else None
+    return dict(cut=cut, streets=_CITY["streets"], tubes=_CITY["tubes"]), reads
+
+
 def city_squares(todo, cell, jobs, start):
     """Share track samples only among workers using this build's graph, heights and styles."""
+    import multiprocessing
     import tempfile
+    from concurrent.futures import ProcessPoolExecutor
+    import tile_keys
     with tempfile.TemporaryDirectory(prefix="city-streets-") as samples:
-        return _city_squares(todo, cell, jobs, start, samples)
+        survey, reads = None, None
+        if len(todo) > jobs:   # a small edit can finish before the index pays for itself
+            with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as prep:
+                survey, reads = prep.submit(_street_survey, samples).result()
+        results = _city_squares(todo, cell, jobs, start, samples, survey)
+        if reads is not None:
+            # build() merges every worker's dependencies into one record for all rebuilt squares.
+            results[0] = results[0][0], tile_keys.merged_reads([reads, results[0][1]])
+        return results
 
 
-def _city_squares(todo, cell, jobs, start, samples):
+def _city_squares(todo, cell, jobs, start, samples, survey):
     """Keep one task in flight per worker. Recycle each independently, preserving the original square order.
     A separate executor per worker also propagates initializer and worker failures to the build."""
     import multiprocessing
@@ -2817,7 +2853,7 @@ def _city_squares(todo, cell, jobs, start, samples):
         if item is None:
             return
         if pool is None:
-            pool = ProcessPoolExecutor(1, initializer=_wide_init, initargs=(CITY, samples),
+            pool = ProcessPoolExecutor(1, initializer=_wide_init, initargs=(CITY, samples, survey),
                                        mp_context=multiprocessing.get_context("spawn"))
             pools.add(pool)
             tasks = streets = 0
