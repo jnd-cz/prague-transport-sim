@@ -122,6 +122,14 @@ class AnnouncementPlayback(unittest.TestCase):
             page.evaluate("stops => audio.announcements.prepareRun('17', stops, stops.length - 1)", self.stops)
             page.wait_for_function("() => spoken.length === 4")
             self.assertTrue(page.evaluate("spoken.at(-1).text.endsWith('Konečná zastávka, prosíme, vystupte.')"))
+            page.evaluate("""() => {
+                const name = 'Nákladové nádraží Žižkov';
+                audio.announcements.prepareRide([{id: 'U469Z1P', name}, {id: 'U469Z3P', name}], 0);
+                audio.announcements.announce(0);
+            }""")
+            page.wait_for_function("() => spoken.length === 5")
+            self.assertEqual(page.evaluate("spoken.at(-1).text"),
+                             "Nákladové nádraží Žižkov. Příští zastávka... Nákladové nádraží Žižkov v Olšanské ulici.")
             self.assertEqual(requests, [])
             page.evaluate("setVoices([{name: 'English', lang: 'en-GB'}])")
             self.assertEqual(option.count(), 0)
@@ -201,6 +209,25 @@ class AnnouncementPlayback(unittest.TestCase):
             }""")
             page.wait_for_function("() => audio.announcements.source")
             self.assertEqual(requests, ["aoede.opus.pack", "aoede.mp3.pack"])
+
+    def test_platform_clips_on_diversions(self):
+        with self.fixture_page() as page:
+            page.goto(self.url + "/assets/announcements/manifest.json")
+            result = page.evaluate("""async () => {
+                const {callsForRun} = await import('/src/audio.js');
+                const pack = await (await fetch('/assets/announcements/manifest.json')).json();
+                const name = 'Nákladové nádraží Žižkov';
+                const stops = ['U469Z1P', 'U469Z2P', 'U469Z3P', 'U469Z4P', 'unknown'].map(id => ({id, name}));
+                const calls = callsForRun(pack, 'city', stops);
+                const diverted = pack.lines['9'].map(s => s.name === name ? {...s, id: 'U469Z1P'} : s);
+                return [calls.map(c => c[0]), calls.slice(0,-1).map(c => c[2]),
+                        callsForRun(pack, '9', diverted)[29][0]];
+            }""")
+            pack = json.loads((OUTPUT / "manifest.json").read_text(encoding="utf-8"))
+            base = pack["names"]["Nákladové nádraží Žižkov"]
+            variant = pack["platformClips"]["U469Z3P"]
+            expected = [base, base, variant, variant, base]
+            self.assertEqual(result, [expected, expected[1:], base])
 
     def test_city_ride_replans_from_the_whole_pack(self):
         requests = []

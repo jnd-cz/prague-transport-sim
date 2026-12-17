@@ -13,6 +13,7 @@
   "contactorSound": "reference: user listening observations for src/audio.js and src/tr37.js, #590",
   "stops": "tools/lint.js stopFacts scores the stop detector (src/game.js _vienna); tools/announcements.py reads directional roadway stops",
   "announcementPronunciations": "tools/announcements.py writes the spoken form for recordings and browser synthesis",
+  "announcementPlatforms": "tools/announcements.py selects spoken variants by PID platform ID",
   "stopTypes": "reference: what the types in stops mean",
   "postedSpeeds": "tools/osm_speeds.py: a way's posted speed over its OSM maxspeed, keyed by the OSM way id (`osm` is what the way tagged when the fact was recorded, #612)",
   "rules": "reference: signal-not-in-platform is checked by tools/lint.js signalsInPlatforms, consist-coupled by consistAtStops; the facts themselves are not read",
@@ -328,7 +329,32 @@
    "source": "user 2026-11-09 (session on #22)"
   }
  ],
+ "announcementPlatforms": {
+  "Nákladové nádraží Žižkov": [
+   {
+    "ids": ["U469Z3P", "U469Z4P"],
+    "spoken": "Nákladové nádraží Žižkov v Olšanské ulici",
+    "source": "Olšanská platforms C and D, PID GTFS stops.txt and route_stops.txt (maintainer, #894)"
+   }
+  ]
+ },
  "announcementPronunciations": {
+  "K Barrandovu": {
+   "spoken": "k Barrandovu",
+   "source": "lowercase preposition (maintainer, #894)"
+  },
+  "Koh-i-noor": {
+   "spoken": "Kohynor",
+   "source": "maintainer, #894"
+  },
+  "Ústřední dílny DP": {
+   "spoken": "Ústřední dílny dopravního podniku",
+   "source": "maintainer, #894"
+  },
+  "Slavia - Nádraží Eden": {
+   "spoken": "Slávia, nádraží Eden",
+   "source": "maintainer, #894"
+  },
   "Strossmayerovo náměstí": {
    "spoken": "Štrosmajerovo náměstí",
    "quote": "custom pronunciation \"Štrosmajerovo náměstí\"",

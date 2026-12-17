@@ -259,6 +259,34 @@ def extend_catalogue(lines, segments, city, placement, routes, timetable, source
     return stops, aliases
 
 
+def platform_clips(lines, segments, names, facts):
+    """Keep the ordinary name available even when only the variant is in service."""
+    overrides = {}
+    for name, variants in facts.items():
+        for variant in variants:
+            spoken = variant["spoken"]
+            key = stop_key(spoken)
+            if name not in names or key in segments:
+                raise ValueError(f"Unknown stop or duplicate platform recording: {name}, {spoken}")
+            segments[key] = {"text": name + ".", "spoken": spoken + "."}
+            for platform in variant["ids"]:
+                if platform in overrides:
+                    raise ValueError(f"Duplicate announcement platform: {platform}")
+                overrides[platform] = key
+    for calls in lines.values():
+        for i, call in enumerate(calls):
+            key = overrides.get(call["id"])
+            if key is None:
+                continue
+            if segments[key]["text"] != call["name"] + ".":
+                raise ValueError(f"Platform name changed: {call['id']}")
+            call["segments"][0] = key
+            if i:
+                previous = calls[i - 1]["segments"]
+                previous[previous.index("next") + 1] = key
+    return overrides
+
+
 def pcm_master(cache, voice, text):
     request = json.dumps([voice, RATE, MASTER_ENCODING, text], ensure_ascii=False).encode()
     return cache / voice.lower() / (hashlib.sha256(request).hexdigest() + ".wav")
@@ -323,17 +351,19 @@ def main():
                  for kind in ("stops", "placement", "routes")]
     names, aliases = extend_catalogue(lines, segments, *city_data, data_dir / "tram.gtfs.zip",
                                      source, truth["announcementPronunciations"])
+    overrides = platform_clips(lines, segments, names, truth["announcementPlatforms"])
     manifest = {
         "voices": list(VOICES), "speakingRate": RATE, "masterEncoding": MASTER_ENCODING,
         "source": {"snapshot": snapshot, "gtfsSha256": source_hash, "inventory": source,
                    "timetable": "https://pid.cz/en/opendata/",
                    "roadway": "data/truth.json stops (maintainer, 2026-10-23 and 2026-11-28)",
-                   "pronunciations": "data/truth.json announcementPronunciations (maintainer, 2026-11-28)"},
+                   "pronunciations": "data/truth.json announcementPronunciations and announcementPlatforms (#894)"},
         "synthesis": "Google Cloud Czech Chirp 3 HD",
         "outputTerms": "https://cloud.google.com/text-to-speech/docs/basics",
         "lines": lines,
         "names": names,
         "platformNames": aliases,
+        "platformClips": overrides,
         "segments": segments,
     }
     chars = sum(len(segment.get("spoken", segment["text"])) for segment in segments.values())
@@ -363,7 +393,7 @@ def main():
             print(f"Pilot clips: {directory}", flush=True)
             return
         # Preserve the shared phrases first, followed by the stable stop-name order.
-        manifest["segments"] = {key: segments[key] for key in (*PHRASES, *names.values())}
+        manifest["segments"] = {key: segments[key] for key in (*PHRASES, *names.values(), *overrides.values())}
         write_packs(manifest, OUTPUT, [
             (voice, voice.lower(), lambda key, codec, v=voice: encode(args.ffmpeg, jobs[v, key][0], codec))
             for voice in VOICES

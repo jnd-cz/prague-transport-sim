@@ -6,7 +6,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from announcements import CODECS, OUTPUT, PHRASES, ROOT, VOICES, announcement_plan, stop_key  # noqa: E402
+from announcements import CODECS, OUTPUT, PHRASES, ROOT, VOICES, announcement_plan, platform_clips, stop_key  # noqa: E402
 
 
 class AnnouncementPack(unittest.TestCase):
@@ -39,6 +39,19 @@ class AnnouncementPack(unittest.TestCase):
         self.assertIn("road", entries[1]["segments"])
         self.assertEqual(clips["road"]["text"], "Výstup do vozovky.")
 
+    def test_platform_variant_keeps_the_default(self):
+        pattern = [("a", set(), False), ("b", set(), True), ("c", set(), False)]
+        calls, clips = announcement_plan(["Stop"] * 3, pattern, [], {})
+        base = stop_key("Stop")
+        facts = {"Stop": [{"ids": ["b", "d"], "spoken": "Stop on Main Street"}]}
+        overrides = platform_clips({"test": calls}, clips, {"Stop": base}, facts)
+        key = overrides["b"]
+        self.assertEqual(overrides["d"], key)
+        self.assertEqual(calls[0]["segments"], [base, "next", key, "next-request"])
+        self.assertEqual(calls[1]["segments"], [key, "request", "next", base])
+        self.assertEqual(calls[2]["segments"], [base, "terminus"])
+        self.assertEqual(clips[base], {"text": "Stop."})
+
     def test_compiled_assets(self):
         pack = json.loads((OUTPUT / "manifest.json").read_text(encoding="utf-8"))
         lines = pack["lines"]
@@ -60,7 +73,15 @@ class AnnouncementPack(unittest.TestCase):
         self.assertEqual(by_name["U Libušského potoka"]["segments"][1], "request")
         self.assertEqual(lines["9"][29]["name"], "Nákladové nádraží Žižkov")
         self.assertIn("next", lines["9"][29]["segments"])
-        used, names = set(), {}
+        variant = pack["platformClips"]["U469Z4P"]
+        self.assertEqual(pack["platformClips"], {"U469Z3P": variant, "U469Z4P": variant})
+        self.assertEqual(pack["segments"][variant]["spoken"], "Nákladové nádraží Žižkov v Olšanské ulici.")
+        self.assertEqual(lines["9"][28]["segments"][-1], variant)
+        self.assertEqual(lines["9"][29]["segments"][0], variant)
+        truth = json.loads((ROOT / "data/truth.json").read_text(encoding="utf-8"))
+        for name, fact in truth["announcementPronunciations"].items():
+            self.assertEqual(pack["segments"][pack["names"][name]]["spoken"], fact["spoken"] + ".")
+        used, names = set(), set()
         for number, stops in lines.items():
             self.assertEqual(stops[-1]["segments"][-1], "terminus")
             path = ROOT / f"data/line{number}.json"
@@ -70,14 +91,15 @@ class AnnouncementPack(unittest.TestCase):
                                  [(s["name"], s["request"]) for s in line["stops"]])
             for stop in stops:
                 key = stop["segments"][0]
-                self.assertEqual(names.setdefault(stop["name"], key), key)
+                names.add(stop["name"])
+                self.assertEqual(pack["platformClips"].get(stop["id"], pack["names"][stop["name"]]), key)
                 used.update(stop["segments"])
         inventory = pack["source"]["inventory"]
         self.assertTrue(set(inventory["names"]) <= pack["names"].keys())
-        self.assertTrue(names.keys() <= pack["names"].keys())
+        self.assertTrue(names <= pack["names"].keys())
         self.assertEqual(pack["names"], {name: stop_key(name) for name in pack["names"]})
         self.assertTrue(used <= set(pack["segments"]))
-        self.assertEqual(set(pack["segments"]), set(pack["names"].values()) | PHRASES.keys())
+        self.assertEqual(set(pack["segments"]), set(pack["names"].values()) | PHRASES.keys() | {variant})
         platforms = dict(pack["platformNames"])
         for kind in ("stops", "placement"):
             path = ROOT / f"data/city.{kind}.json"
