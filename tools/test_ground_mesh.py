@@ -224,6 +224,28 @@ class TileBorders(unittest.TestCase):
 
 
 class Lattice(unittest.TestCase):
+    def test_rail_candidates_match_whole_lines_at_vertices_and_close_parallel_tracks(self):
+        rails = np.array([shapely.LineString([(0, 0, 1), (10, 10, 2), (20, 0, 3), (0, 0, 4)]),
+                          shapely.LineString([(0, 0.001, 3), (20, 0.001, 4)])])
+        points = shapely.points([(10, 10), (10, 0.0005), (10, -gm.RAIL_NEAR), (10, -gm.RAIL_NEAR - 1e-9),
+                                 (0, 0), (1, 8), (20, 0), (1, 1), (2, 1.999)])
+        expected = shapely.STRtree(rails).query(points, predicate="dwithin", distance=gm.RAIL_NEAR)
+        self.assertEqual(sorted(zip(*gm.rail_hits(rails, points))), sorted(zip(*expected)))
+
+    def test_chunks_preserve_line_order_shared_endpoints_and_precision(self):
+        ring = shapely.set_precision(shapely.box(0, 0, 4, 3), 0.001)
+        long = shapely.LineString([(i, i * i) for i in range(8)])
+        short = shapely.LineString([(3, 5), (4, 6)])
+        lines = [shapely.Point(2, 1), ring, shapely.MultiLineString([short, long]), short]
+        expected = []
+        for line in (ring.boundary, short, long, short):
+            c = shapely.get_coordinates(line)
+            expected.extend(shapely.LineString(c[i:i + 4]) for i in range(0, len(c) - 1, 3))
+        got = gm.chunks(lines, most=4)
+        self.assertEqual(list(got), expected)
+        self.assertTrue(np.all(shapely.get_precision(got) == 0))
+        self.assertEqual(len(gm.chunks([])), 0)
+
     def test_lines_on_the_tiles_grid_clipped_to_the_area(self):
         # (two pieces side by side get lines at the same x: their faces' corners meet on the shared edge; the grid is
         # S-JTSK's, as the tiles' (#30): x = 1 is E -742,805, y = 4 is N -1,043,020)

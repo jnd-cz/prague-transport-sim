@@ -343,8 +343,10 @@ def ring_samples(g, out=PLOT_OUT, step=PLOT_STEP):
     """Points along the outside of a footprint, `out` m out, every `step` m."""
     e = g.buffer(out, join_style="mitre", mitre_limit=2.0).exterior if g.geom_type == "Polygon" else \
         max(shapely.get_parts(g), key=lambda q: q.area).buffer(out, join_style="mitre", mitre_limit=2.0).exterior
-    n = max(4, int(e.length / step))
-    return np.array([e.interpolate(k * e.length / n).coords[0] for k in range(n)])
+    length = e.length
+    n = max(4, int(length / step))
+    # Keep k * length / n in that order. A sample on a raster cell boundary must stay on the same side.
+    return shapely.get_coordinates(shapely.line_interpolate_point(e, np.arange(n) * length / n))
 
 
 def plot_height(g, ipr, F, rule=PLOT_RULE):
