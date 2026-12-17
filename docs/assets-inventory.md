@@ -92,9 +92,26 @@ materials are this model's own.
 - **Spawn weights:** illustrative, not measured.
 - **Status:** A02, appearance accepted by the maintainer 2026-10-26; the final device review is open.
 - **Source:** "original parametric study assets prepared offline for this project". The recipe is `tools/prepare-traffic-assets.mjs` (Node with three r160).
-- **In the repo** since #250 (2026-11-23): the ten GLBs unchanged as `assets/cars/<type>-near.glb` and `-far.glb`, AGPL-3.0;
-  their sizes in `src/carTypes.js`, checked against the files by `tools/test_cartypes.py`. W above is over the mirrors;
-  over the tyres, which stand 6.5 cm out from the sills on every type, it is 1.89, 1.97, 1.97, 2.21 and 2.43 m.
+- **In the repo** (#250, #864): the ten class profiles based on that recipe live in `tools/car_models.js`.
+  `python -P -E tools/test_cars.py --bake` regenerates both levels in `assets/cars/` and their hashes using
+  the game's pinned three.js in Chromium. `python -I tools/test_cartypes.py` measures them against
+  `src/carTypes.js`. [Prague traffic](research/prague-traffic-2025.md) gives the dimensions and mix.
+- **Karel's vehicles, reviewed 2026-12-15** (#864). The [local study](../tools/rtr/README.md)
+  compares three Škodas with the generated fleet, puts them and five Karosa liveries in a local
+  game and shows ČD 810 + Bdtax 782 in two liveries. The [asset register](../ASSETS.md) records
+  the separate terms. The distribution leaves the study out.
+- The [colourable cars set 02](https://rtrmodels.weebly.com/others.html) matches the handoff ZIP by
+  SHA-256. It also contains a Stralis and trailer. Lit meshes contain beams, and the lit Octavia
+  names a missing PNG. The missing `005arnyaa.dds` is only a shadow on the selected vehicles.
+
+Other [street packs](https://rtrmodels.weebly.com/others.html), checked by DirectX mesh face count and
+texture filename. Prague suitability follows the maintainer's review (2026-12-15).
+
+| Candidate | Faces per mesh | Fit for Prague |
+|---|---:|---|
+| City and park lamps | 237, 419 | Omitted. Consider grey variants only outside the centre. |
+| Bus stop and tram island | 374, 394 | Rejected for Prague. |
+| Czech railway crossing signs and Z11 roadside post | 48–180, 32 | Possible at mapped crossings and roads. |
 
 ### Pedestrians (`dist/traffic/assets/`)
 

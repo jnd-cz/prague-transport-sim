@@ -128,7 +128,7 @@ export async function run({ model = 't3h', frames = 600, warm = 120, ai = AI, fo
   return {
     cpuScoreBefore: before, cpuScore: cpuScore(),
     model, kind: window.tramModel.userData.kind, fov: +window.camera.fov.toFixed(2), frames: gaps.length,
-    frameMedian: ms(median(gaps)), frameP95: ms(pct(gaps, 0.95)), fps: +(1000 / median(gaps)).toFixed(1), frameMean: +mean(gaps).toFixed(3),
+    frameMedian: ms(median(gaps)), frameP95: ms(pct(gaps, 0.95)), frameP99: ms(pct(gaps, 0.99)), fps: +(1000 / median(gaps)).toFixed(1), frameMean: +mean(gaps).toFixed(3),
     // (the frames the page's frame-time log counted meanwhile: 0 with ?gfx=nolog; the page's own time a frame, its
     // frame callbacks', mean and median)
     logged: (window.perfLog?.n ?? 0) - n0, ownMean: own.length ? +mean(own).toFixed(3) : null, ownMedian: own.length ? ms(median(own)) : null,

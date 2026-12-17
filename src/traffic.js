@@ -1243,7 +1243,7 @@ export class Traffic {
     // one driver in eight crosses the tram's track with a small margin (from the id, not this.rand:
     // the seeded traffic runs stay comparable)
     c.bold = ((c.id * 2654435761) >>> 0) % 8 === 0;
-    // its type (#250), from the id too: its half length and half width (over the tyres) in every rule
+    // its type (#250), from the id too: its half length and half body width in every rule
     c.type = carTypeOf(c.id);
     c.half = c.type.length / 2;
     c.halfW = c.type.width / 2;

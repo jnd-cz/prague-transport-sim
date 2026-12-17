@@ -658,7 +658,7 @@ export function makeCar(seed = 0) {
   };
   return g; // facing +Z
 }
-// the box car stretched to a car type's size (src/carTypes.js: its length, width over the tyres, height), the size the
+// the box car stretched to a car type's size (src/carTypes.js: its length, body width, height), the size the
 // traffic rules give it (#250; the box car is 4.3 × 1.8 × 1.58 m)
 export function fitCar(car, type) {
   if (!type) return;

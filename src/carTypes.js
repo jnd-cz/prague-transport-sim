@@ -1,26 +1,41 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The street vehicles' types (#250): five car, van and truck types from the project's asset lab, each a near model
-// (wheels, steering, lamps, plates) and a far one (one primitive), assets/cars/<id>-near.glb and -far.glb. Their sizes
-// are the models' (tools/test_cartypes.py measures them from the GLBs): in metres, `length` bumper to bumper, `width`
-// over the tyres (the widest part below the mirrors: the tyres stand 6.5 cm out from the sills on every type),
-// `mirrors` over the mirrors, `height` to the roof, `wheelbase` and `track` between the wheel centres, `wheelRadius`.
-// A car's position is its middle (the models' origin: on the ground, midway between the axles).
-// `weight`: its share of the cars spawned, the lab's illustrative defaults ("not measured Prague proportions").
+// Class centres in metres (#864, docs/research/prague-traffic-2025.md §§1–3). Length bumper to bumper, body
+// width without mirrors (tyres inside), height to the roof, wheelbase and track between wheel centres. Ground
+// origin midway between axles. tools/test_cartypes.py measures the near and far models against this table.
+// TSK Ročenka 2025 §2.3 counts trucks above 3.5 t at 1.4% on the central cordon. The car/van split is an
+// estimate. Divide the unmodelled motorcycles and coaches (2.6 points in #864) among the five passenger classes.
 export const CAR_TYPES = [
-  { id: 'compact', weight: 42, length: 4.430, width: 1.893, mirrors: 2.150, height: 1.478, wheelbase: 2.64, track: 1.66, wheelRadius: 0.315 },
-  { id: 'sedan', weight: 25, length: 4.850, width: 1.973, mirrors: 2.230, height: 1.469, wheelbase: 2.82, track: 1.74, wheelRadius: 0.325 },
-  { id: 'estate', weight: 20, length: 4.930, width: 1.973, mirrors: 2.230, height: 1.518, wheelbase: 2.82, track: 1.74, wheelRadius: 0.325 },
-  { id: 'van', weight: 10, length: 5.430, width: 2.213, mirrors: 2.470, height: 2.268, wheelbase: 3.20, track: 1.98, wheelRadius: 0.36 },
-  { id: 'box', weight: 3, length: 6.438, width: 2.433, mirrors: 2.690, height: 2.850, wheelbase: 3.70, track: 2.20, wheelRadius: 0.39 },
+  { id: 'compact', weight: 15.5, length: 4.30, width: 1.79, mirrors: 2.03, height: 1.46, wheelbase: 2.63, track: 1.54, wheelRadius: 0.315 },
+  { id: 'sedan', weight: 14.5, length: 4.70, width: 1.82, mirrors: 2.02, height: 1.46, wheelbase: 2.69, track: 1.54, wheelRadius: 0.325 },
+  { id: 'estate', weight: 14.5, length: 4.70, width: 1.82, mirrors: 2.02, height: 1.48, wheelbase: 2.69, track: 1.54, wheelRadius: 0.325 },
+  { id: 'small', weight: 13.5, length: 3.95, width: 1.72, mirrors: 1.92, height: 1.47, wheelbase: 2.50, track: 1.47, wheelRadius: 0.295 },
+  { id: 'suv', weight: 23.6, length: 4.45, width: 1.84, mirrors: 2.08, height: 1.61, wheelbase: 2.68, track: 1.58, wheelRadius: 0.35 },
+  { id: 'mpv', weight: 6, length: 4.55, width: 1.85, mirrors: 2.10, height: 1.82, wheelbase: 2.80, track: 1.56, wheelRadius: 0.33 },
+  { id: 'van', weight: 5.5, length: 5.20, width: 1.97, mirrors: 2.28, height: 1.97, wheelbase: 3.20, track: 1.70, wheelRadius: 0.35 },
+  { id: 'largeVan', weight: 3.5, length: 5.95, width: 2.05, mirrors: 2.48, height: 2.55, wheelbase: 3.70, track: 1.78, wheelRadius: 0.365 },
+  { id: 'box', weight: 2, length: 7.00, width: 2.25, mirrors: 2.55, height: 3.25, wheelbase: 4.10, track: 1.75, wheelRadius: 0.39 },
+  { id: 'truck', weight: 1.4, length: 8.50, width: 2.55, mirrors: 2.90, height: 3.60, wheelbase: 4.50, track: 2.00, wheelRadius: 0.45 },
 ];
 
 export const carFiles = (t) => ({ near: `assets/cars/${t.id}-near.glb`, far: `assets/cars/${t.id}-far.glb` });
+
+// A crossover to a family SUV on the same chassis width. Five equally likely sizes, cached so that
+// traffic's clearance tables see a finite set. The same scale along X and Y keeps even the far wheels round.
+const suv = CAR_TYPES.find((t) => t.id === 'suv');
+const sizes = [4.23, 4.38, 4.54, 4.63, 4.71].map((length) => {
+  const scale = length / suv.length;
+  return { ...suv, base: suv, scale, length, height: suv.height * scale,
+    wheelbase: suv.wheelbase * scale, wheelRadius: suv.wheelRadius * scale };
+});
 
 const TOTAL = CAR_TYPES.reduce((s, t) => s + t.weight, 0);
 // the type for a draw u in [0, 1) (from the run's seeded random, src/random.js), by the weights
 export function pickCarType(u) {
   let w = u * TOTAL;
-  for (const t of CAR_TYPES) if ((w -= t.weight) < 0) return t;
+  for (const t of CAR_TYPES) {
+    if (w < t.weight) return t === suv ? sizes[Math.floor(w / t.weight * sizes.length)] : t;
+    w -= t.weight;
+  }
   return CAR_TYPES[CAR_TYPES.length - 1];
 }
 
