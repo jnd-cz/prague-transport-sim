@@ -7,32 +7,37 @@ menu pod tlačítky (Verze alpha-N …), hra ukazuje tento seznam pod tlačítke
 <!-- help -->
 ## alpha-7 (koncept)
 
-- **Celá síť:** volná jízda po celé tramvajové síti Prahy: start na kterékoli zastávce a ve kterémkoli směru, cíl a
-  navigace k němu, výhybky se staví podle cesty (#1111, #1146, #1125), s kabinou, pultem, ovládáním a zvukem jako na
-  lince (#1126).
-- **Kterýkoli kurz dne:** spoj se vybírá podle linky, času nebo zastávky a vůz jede celý svůj oběh: z vozovny, přes
-  konečné na další spoje a zpět (#985, #1184, #1185). Platí pravidla jako na lince: zastávky, návěstidla, překročení
-  rychlosti a vykolejení, trest za jízdu mimo trasu i cesta zpět na ni, přeskočení čekání před odjezdem a závěrečná
-  obrazovka (#1257, #1261). Po návratu do menu jde rozjetou jízdu navázat tam, kde skončila (#1263).
-- **Tramvaje podle jízdního řádu** jezdí po celé síti: vyjíždějí z vozoven, objíždějí konečné, čekají na nich tak, aby
-  se dvě T3 minuly, a dávají si přednost na křižovatkách (#35, #1162, #1272, #1284, #1285).
-- **Návěstidla:** tramvajová návěstidla ukazují fáze svých křižovatek a naše i ostatní tramvaje je dodržují (#33,
-  #1068, #1195); výhybky mají kontakty a značky (#1057) a výhybková návěstidla svítí podle postavené větve (#1252).
-- **Auta** jezdí v jízdních pruzích podle vodorovného značení přečteného z ortofota a uhýbají z dosahu projíždějící
-  tramvaje (#556, #1190, #1191).
-- **Město po dlaždicích:** terén, budovy, stromy, koleje, trolej se stožáry, zastávky s nástupišti a přístřešky,
-  pouliční vybavení a lampy v celé Praze se načítají podle toho, kudy jedete; v dálce panorama a dominanty (#715, #31,
-  #1058, #1078, #1089, #1094, #1122).
-- **Stavby:** mosty s kolejí, vozovkou a chodníky v jednom celku, tunely na Barrandově a v Třebenické, trakční stožáry
-  podle zaměření i na mostech (#1018, #1152, #277, #1174).
-- **Cestující** nastupují bez hluchých chvil u dveří a jdou k těm, které se uvolní nejdřív (#944, #945).
-- **Zastávky:** názvy na označnících velkými písmeny a písmeno nástupiště (#674); česká hlášení zastávek pro celou síť
-  (#894).
-- **Jízdní řád** z nočního archivu na serveru: dny posledního měsíce i dny dopředu, čísla kurzů o víkendech, den
-  s neúplnými daty je označený (#1201, #1204, #1210, #1299).
-- **Menu** v záložkách a nad celým městem (#896, #1202); dotyk neztrácí tahy ani roztažení prsty (#1288).
-- **Vozy:** adventní tramvaj a nátěry ve 4K pro vestavěnou T3 (#956).
-- **Výkon:** hlášení o výkonu přímo ze hry (pauza, menu, konec jízdy) s rozpisem, kam jde čas snímku (#1225).
+- **Volná jízda po celé Praze.** Vyberte si zastávku a směr. Když zadáte cíl, hra ukáže cestu a může za vás
+  stavět výhybky. V nabídce zůstává i pět původních linek (#1111, #1146, #1125, #1126, #1183).
+- **Jízda podle jízdního řádu.** Najděte spoj podle linky, času nebo zastávky. Můžete odjet celý kurz od výjezdu
+  z vozovny až po zatažení. Čekání před odjezdem lze zkrátit a přerušenou jízdu obnovit z menu. Upozornění na
+  ukončení jízdy v zastávce Libuš se týká jen spojů, které tam končí (#985, #1184, #1185, #1257, #1261, #1263, #1382).
+- **Provoz kolem tramvaje.** Ostatní tramvaje jezdí podle jízdního řádu a dávají si přednost na křižovatkách.
+  Auta se řadí do pruhů a chodci používají chodníky a přechody. Výchozí provoz je střední. Silný je zkušební
+  a mohou při něm vznikat zácpy (#35, #1190, #1191, #1192, #1193, #1284, #1285).
+- **Chodci a cestující** mají nové animované postavy s texturami. Cestou z chodníku až do vozu si zachovají
+  vzhled i oblečení. Vybírají si volné dveře a před výstupem se k nim otočí. Nástup uvidíte i ve zpětném zrcátku
+  (#944, #945, #1203, #1342, #1382).
+- **Návěstidla a výhybky.** Tramvaje se řídí signály na křižovatkách. Na Palackého náměstí ukazuje návěstidlo
+  za nástupištěm volno rovně nebo vpravo. Přibyla čísla výhybek a každé návěstidlo z dvojice P a L má vlastní
+  tabulku (#33, #1057, #1068, #1195, #1252, #1382).
+- **Počasí a topení.** Na celé síti počítejte s delší brzdnou dráhou za deště, na spadaném listí a na náledí.
+  Topení ovlivňuje teplotu na stanovišti i v salonu. Za zimu nebo horko v salonu můžete ztratit body (#1310).
+- **Řízení T3.** Na všech třech modelech fungují brzdová světla a směrová klika. Po zastavení můžete po projeté
+  trase couvat rychlostí až 10 km/h (#640).
+- **Na telefonu a tabletu** ovládáte brzdu vlevo a jízdu vpravo. Stupeň zvolíte dotykem nebo tahem po pedálu.
+  Podržením STOP nouzově brzdíte. Klepnutím na zrcátko ho zvětšíte (#661, #1288).
+- **Zvuk a vzhled vozů.** Všechny tři T3 mají ve výchozím nastavení zvuk ze salonu T2R 6004 s nahrávkami dveří
+  a stykačů. Zvonek pochází z vozu 6003. Přibyla adventní tramvaj a nátěry ve 4K pro vestavěnou T3 (#50, #956).
+- **Město** se načítá postupně za jízdy. Přibyly mosty s chodníky, trakční stožáry podle zaměření a tunely
+  na Barrandově, v Třebenické a pod Vyšehradem. Fasády už nepřekrývají jednobarevné stěny a nastavení vyhlazování
+  platí i pro zrcátko (#715, #1018, #1078, #1152, #1174, #1378).
+- **Zastávky** mají na označníku název velkými písmeny a písmeno nástupiště. České hlášení funguje na celé síti
+  (#674, #894).
+- **Jízdní řády** z nočního archivu pokrývají poslední měsíc i dny dopředu. Najdete v nich čísla víkendových
+  kurzů a upozornění na neúplná data (#1201, #1204, #1210, #1299).
+- **Menu** má záložky a otevřete ho kdekoli ve městě. Hlášení o výkonu s rozpisem času na snímek můžete odeslat
+  z menu, při pauze i po skončení jízdy (#896, #1202, #1225).
 
 ## alpha-6 (29. 11. 2026)
 

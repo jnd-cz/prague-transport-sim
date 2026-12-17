@@ -7,33 +7,38 @@ in brackets are the [repository's issues](https://github.com/jnd-cz/prague-trans
 <!-- help -->
 ## alpha-7 (draft)
 
-- **The whole network:** a free ride over all of Prague's tram network: start at any stop in either direction, an end
-  stop with the way to it, the switches set for your way (#1111, #1146, #1125), with the line game's cab, desk,
-  controls and sound (#1126).
-- **Any run of the day:** pick a trip by line, time or stop, and the tram drives its whole duty: out of the depot,
-  round the termini to its next trips and back (#985, #1184, #1185). The line game's rules hold: stops, signals,
-  overspeed and derailment, the penalty off the route and the way back onto it, skipping the wait before a departure
-  and the end screen (#1257, #1261). Back in the menu, Continue takes the ride up where it was left (#1263).
-- **The timetable's trams** run over the whole network: out of their depots, round the termini, waiting there where two
-  T3s pass clear, and giving way to each other at junctions (#35, #1162, #1272, #1284, #1285).
-- **Signals:** the tram signals show their junction's phases, and our tram and the others obey them (#33, #1068,
-  #1195); switches have their contacts and signs (#1057), and the switch lamps show the leg that is set (#1252).
-- **Cars** keep to their lanes, as the road paint read from the orthophoto lays them out, and move clear of a passing
-  tram (#556, #1190, #1191).
-- **The city in tiles:** ground, buildings, trees, tracks, the overhead line and its poles, stops with platforms and
-  shelters, street furniture and lamps all over Prague load as you drive; landmarks and the skyline in the distance
-  (#715, #31, #1058, #1078, #1089, #1094, #1122).
-- **Structures:** bridges with their track, road and sidewalks as one, the tunnels at Barrandov and in Třebenická,
-  catenary poles where the survey has them, on bridges too (#1018, #1152, #277, #1174).
-- **Passengers** board with no dead time at the doors and go to the doors that free up first (#944, #945).
-- **Stops:** the names on the stop signs in capitals, with the platform's letter (#674); Czech stop announcements for
-  the whole network (#894).
-- **The timetable** from the nightly archive on the host: the last month's days and the days ahead, the weekend run
-  numbers, a day with incomplete data marked (#1201, #1204, #1210, #1299).
-- **The menu** in tabs, and over the whole city (#896, #1202); touch keeps its drags and pinches (#1288).
-- **Vehicles:** the Advent tram and 4K liveries for the built-in T3 (#956).
-- **Performance:** a performance report straight from the game (pause, menu, a run's end), with where a frame's time
-  goes (#1225).
+- **Free ride across Prague.** Choose any stop and direction. Set a destination to see the route and let the game
+  set the switches for you. The original five lines are still in the menu (#1111, #1146, #1125, #1126, #1183).
+- **Drive a scheduled run.** Find a trip by line, time or stop. You can drive the whole duty from leaving the depot
+  to returning there, skip the wait before departure and resume a ride from the menu. Only trips that end at Libuš
+  show the warning about finishing there (#985, #1184, #1185, #1257, #1261, #1263, #1382).
+- **Traffic around your tram.** Other trams follow the timetable and yield to one another at junctions. Cars follow
+  lanes and pedestrians use pavements and crossings. Traffic defaults to Medium. High is experimental and can cause
+  traffic jams (#35, #1190, #1191, #1192, #1193, #1284, #1285).
+- **Pedestrians and passengers** have new textured, animated models. They keep the same appearance and clothes from
+  the pavement to the tram, choose available doors and turn towards the exit before getting off. You can also watch
+  them boarding in the mirror (#944, #945, #1203, #1342, #1382).
+- **Signals and switches.** Trams obey the junction signals. At Palackého náměstí the signal beyond the platform
+  lets you go straight or turn right. More switches have numbers, and each lamp in a P and L pair has its own plate
+  (#33, #1057, #1068, #1195, #1252, #1382).
+- **Weather and heating.** Allow more braking distance in rain, on fallen leaves and on ice across the network.
+  Heating affects the temperature in the cab and saloon. You can lose points if passengers get too cold or too hot
+  (#1310).
+- **Driving the T3.** All three models have working brake lights and a reverser. After stopping you can back up along
+  the route you just travelled at up to 10 km/h (#640).
+- **On a phone or tablet**, brake on the left and drive on the right. Tap a step or slide along the pedal to select
+  it. Hold STOP for emergency braking. Tap the mirror to enlarge it (#661, #1288).
+- **Tram sounds and liveries.** All three T3s default to the T2R 6004 Saloon pack with recorded doors and contactors.
+  The bell comes from car 6003. The built-in T3 gains an Advent tram and 4K liveries (#50, #956).
+- **The city** loads as you drive. Look for bridges with pavements, surveyed overhead poles and the tunnels at
+  Barrandov, in Třebenická and under Vyšehrad. Plain walls no longer flicker over building façades. The mirror now
+  follows your antialiasing setting (#715, #1018, #1078, #1152, #1174, #1378).
+- **Stops** have names in capitals and a platform letter on the stop sign. Czech announcements cover the whole
+  network (#674, #894).
+- **Timetables** from the nightly archive cover the past month and upcoming days. They include weekend run numbers
+  and flag days with incomplete data (#1201, #1204, #1210, #1299).
+- **The tabbed menu** opens anywhere in the city. Send a performance report with a breakdown of frame time from
+  the menu, while paused or at the end of a ride (#896, #1202, #1225).
 
 ## alpha-6 (2026-11-29)
 
