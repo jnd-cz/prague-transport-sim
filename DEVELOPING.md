@@ -936,6 +936,14 @@ uses an already-running server.
 
 ### Baselines
 
+For interruption recovery (#1385) use `--resume` from the first invocation of `tools/headless.py` and give the
+candidate a separate `--out` directory. Repeat the command to run the missing and failed drives. Verified local
+passes keep their original result files. Replaced evidence goes under `previous/` in that directory. Counts,
+places and comparison are reconstructed for the current request. The runner checks source and data identity,
+browser and renderer, page options and result integrity.
+Checks on a shared drive stay together, as do the two views of a player comparison. A changed input, missing
+file or browser error means a new measurement. Custom servers cannot resume. Omit the flag for a fresh run.
+
 Regression checks compare a run with main's stored baseline (#89, #156, #282; `/regress` picks the lines and checks):
 
 ```bash

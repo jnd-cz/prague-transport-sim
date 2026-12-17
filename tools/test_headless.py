@@ -39,13 +39,13 @@ def setUpModule():
 
 
 class Jobs(unittest.TestCase):
-    def main(self, *argv):
+    def main(self, *argv, result=None):
         """headless.main() with these arguments, the worker mocked: (the jobs it planned, what it printed, its exit)."""
         ran = []
 
         def worker(jobs, *a, **k):
             ran.extend(jobs)
-            return [(j, {"error": "mocked"}, 1, 0) for j in jobs]
+            return [(j, result or {"error": "mocked"}, 1, 0) for j in jobs]
         out, tmp = io.StringIO(), tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         with patch.object(headless, "worker", worker), patch.object(headless, "serve", lambda port: (None, "http://x")), \
@@ -57,6 +57,76 @@ class Jobs(unittest.TestCase):
             except SystemExit as e:
                 code = e.code
         return ran, out.getvalue(), code
+
+    def test_resume_reuses_only_verified_units(self):
+        import check_runs
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        good = dict(U3, hits=0, overlaps=0, collisionPenalty=0)
+        self.enterContext(patch.object(headless, "resume_identity", return_value=(["key"], "same")))
+        self.enterContext(patch.object(check_runs, "inventory", return_value=([], "same")))
+        args = ("--lines", "city17", "--checks", "u3", "--seeds", "1,2", "--resume", "--out", str(directory))
+        ran, _, code = self.main(*args, result=good)
+        self.assertEqual((len(ran), code), (2, 0))
+        one, two = [directory / f"linecity17-u3-seed{s}.json" for s in (1, 2)]
+        before = one.read_bytes()
+        ran, text, code = self.main(*args, result=good)
+        self.assertEqual((ran, code), ([], 0))
+        self.assertIn("2/2 verified results reused", text)
+        self.assertEqual(one.read_bytes(), before)
+        with patch.object(headless, "data_matches", return_value=[]), \
+                patch.object(headless, "trees", return_value={}), \
+                patch.object(headless, "choose_baseline", return_value=({}, {}, [])):
+            self.assertEqual(self.main(*args, "--compare", result=good)[0], [])
+            self.assertIn("2/2 verified results reused", (directory / "compare.md").read_text(encoding="utf-8"))
+        two.write_text("{", encoding="utf-8")
+        ran, _, code = self.main(*args, result=U3)
+        self.assertEqual((ran, code), ([("city17", "u3", 2)], 1))
+        failure = two.read_bytes()
+        ran, _, code = self.main(*args, result=good)
+        self.assertIn(failure, [p.read_bytes() for p in directory.glob(f"previous/*/{two.name}")])
+        self.assertEqual((ran, code), ([("city17", "u3", 2)], 0))
+        one.write_bytes(before.replace(b'"hits": 0', b'"hits": 9'))
+        self.assertEqual(self.main(*args, result=good)[0], [("city17", "u3", 1)])
+        with patch.object(headless, "resume_identity", return_value=(["other"], "same")):
+            self.assertEqual(len(self.main(*args, result=good)[0]), 2)
+
+    def test_a_partial_drive_and_a_missing_player_page_rerun_together(self):
+        jobs = [("city17", "u3", 1), ("city17", "redruns", 1), ("city17", "rain", 1)]
+
+        def read(folder, job, tag, identity):
+            return None if job == jobs[1] and tag == "-player" else (1, {"done": True})
+        with patch.object(headless, "read_pass", read):
+            left, saved = headless.recover(jobs, ".", "key", True, False)
+            self.assertEqual(left, jobs[:2])
+            self.assertEqual(set(saved), {(jobs[2], ""), (jobs[2], "-player")})
+            self.assertEqual(headless.recover(jobs, ".", "key", True, True)[0], [jobs[1]])
+            self.assertEqual(headless.recover(jobs, ".", "key", False, False)[0], [])
+
+        with patch.object(headless, "read_pass", side_effect=[(1, {}), (2, {})]):
+            self.assertEqual(headless.recover(jobs[:2], ".", "key", False, False), (jobs[:2], {}))
+
+    def test_changed_inputs_block_comparison(self):
+        import check_runs
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with patch.object(headless, "resume_identity", return_value=(["key"], "before")), \
+                patch.object(check_runs, "inventory", return_value=([], "after")), \
+                patch.object(headless, "data_matches", return_value=[]):
+            _, _, code = self.main("--lines", "city17", "--checks", "u3", "--seeds", "1",
+                                   "--out", str(directory), "--resume", "--compare")
+        self.assertIn("INCOMPLETE", code)
+        self.assertFalse((directory / "compare.md").exists())
+
+    def test_baseline_reads_one_tree_for_all_seeds(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(headless, "BASELINE", str(folder / "base.json")))
+        self.enterContext(patch.object(headless, "PLACES", str(folder / "places.json")))
+        self.enterContext(patch.object(headless.baseline_store, "dirty", return_value=[]))
+        self.enterContext(patch.object(headless, "data_matches", return_value=[]))
+        trees = self.enterContext(patch.object(headless, "trees", return_value={"src": "123"}))
+        good = dict(U3, hits=0, overlaps=0, collisionPenalty=0)
+        ran, _, code = self.main("--lines", "city17", "--checks", "u3", "--seeds", "1,2", "--baseline", result=good)
+        self.assertEqual((len(ran), code), (2, 0))
+        trees.assert_called_once()
 
     def test_city_is_the_five_routes(self):
         ran, _, _ = self.main("--lines", "city", "--checks", "u3,stops", "--seeds", "1")
