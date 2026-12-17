@@ -246,6 +246,8 @@ def judge(check, r):
             bad.append(f"stuck at {round(r['stuck'])}")
         if r.get("flipsFree"):
             bad.append(f"{r['flipsFree']} brake-to-drive flips with nothing in front")
+        if r.get("missedStops"):
+            bad.append(f"missed {len(r['missedStops'])} required stops (first: {r['missedStops'][0]})")
         if r.get("paxProblems"):  # (#249: the passengers' counts or places gone wrong at a stop, src/passengers/consist.js check)
             bad.append(f"passengers wrong at {r['paxProblems']} stops (first: {r.get('paxProblem')})")
         if r.get("over"):
@@ -375,6 +377,8 @@ HARD = {"u3": {"done", "stuck", "hits", "red", "signalPenalty", "aiSwitchesWrong
 SPREAD_SEEDS = "1-5"
 WEATHER = ("autumn", "rain", "winter")  # the stops bench in another weather, with what the drive itself found
 STOPS_LIKE = ("stops", *WEATHER, "load10", "load90")  # the stops bench and its variants
+for _check in STOPS_LIKE:
+    HARD[_check].add("missedStops")
 
 
 def counts(check, r):
@@ -405,6 +409,8 @@ def counts(check, r):
     if check == "redruns":
         return completion | {k: r.get(k) for k in ("stuck", "redRuns", "avoidable", "aheadRedRuns", "ourSignalPenalty", "warnPasses", "holds")}
     if check in STOPS_LIKE:
+        if "missedStops" in r:
+            completion["missedStops"] = len(r["missedStops"])
         keep = ("hits", "signalPenalty", "slipSecs", "slideSecs", "slips", "slides", "slidesAtStops", "sandSecs", "sandLeft", "emergencies") if check in WEATHER else ("simSeconds",) if check.startswith("load") else ()
         return completion | {k: r.get(k) for k in keep + ("stuck", "flipsFree", "flipsShort", "flipsAhead", "flipsSignal", "flipsCar", "flipsContact", "restarts", "pulses", "shoesAtSpeed", "short", "over", "maxDecel", "maxJerk", "errP90", "comfort", "overspeed", "late", "devMean", "lateStops", "depOnTime", "paxProblems", "exchangeMean", "exchangeMax", "cameAboard", "cameLeft", "cameRan", "cameWaited", "presses", "pressesPerKm", "pressesPerStop", "pressesRolling", "brakeApplies", "coastStretches", "coastM", "driveM", "brakeM", "pedalChangesPerKm", "lineKWh", "wasteKWh", "brakeKWh")}
     out = {k: v.get("count") if isinstance(v, dict) else v for k, v in (r.get("checks") or {}).items()
@@ -648,6 +654,8 @@ def compare_rows(base, results):
             for k in sorted(HARD.get(check, set()) | {"error"}):
                 bv, cv = b.get(k), c.get(k)
                 if bv == cv:
+                    continue
+                if k == "missedStops" and bv is None and cv == 0:  # older baselines did not count missed calls
                     continue
                 if k == "done" and bv is None and cv == 1:  # (earlier baselines did not count it)
                     continue

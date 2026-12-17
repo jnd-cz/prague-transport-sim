@@ -148,8 +148,11 @@ export function stopsWatch(game) {
       const S = R.stops, sum = (k) => S.reduce((t, x) => t + x[k], 0), max = (k) => S.reduce((t, x) => Math.max(t, x[k]), 0);
       const own = S.filter((x) => !x.behind);
       const by = (c) => R.flips.filter((f) => f.cause === c).length, errs = own.map((x) => Math.abs(x.err)).sort((p, q) => p - q);
+      // A missed call never stands in the zone, so the braking samples alone cannot see it.
+      // The game's log distinguishes it from a request stop nobody needed.
+      const missedStops = (game.log || []).filter((x) => x.missed).map((x) => x.name);
       const devs = (game.log || []).map((x) => x.dev).filter((x) => x !== undefined && x !== null);
-      return { seed, stuck: stuck ?? null, stops: S.length, flipsFree: by('free'), flipsShort: by('short'), flipsAhead: by('ahead'), flipsSignal: by('signal'), flipsCar: by('car'), flipsContact: by('contact'),
+      return { seed, stuck: stuck ?? null, missedStops, stops: S.length, flipsFree: by('free'), flipsShort: by('short'), flipsAhead: by('ahead'), flipsSignal: by('signal'), flipsCar: by('car'), flipsContact: by('contact'),
         restarts: sum('restarts'), pulses: sum('pulses'), shoesAtSpeed: sum('shoesAtSpeed'), maxDecel: +max('decel').toFixed(2), maxJerk: +max('jerk').toFixed(2),
         errP90: errs.length ? errs[Math.floor(errs.length * 0.9)] : null, errMax: errs.length ? errs[errs.length - 1] : null, short: own.filter((x) => x.err > 3).length, over: own.filter((x) => x.err < -3).length, behindTram: S.filter((x) => x.behind === 'tram').length, behindCar: S.filter((x) => x.behind === 'car').length,
         pedalChangesPerKm: +(R.changes / Math.max(1, game.tram.s / 1000)).toFixed(1), driveShare: +(R.driveSteps / Math.max(1, R.steps)).toFixed(3), simSeconds: Math.round(game.clock - (R.clock0 ?? 0)),

@@ -115,6 +115,16 @@ class Judge(unittest.TestCase):
         self.assertTrue(headless.judge("u3", {**U3, "hits": 0, "collisions": [], "overlaps": 0, "overlapAt": []})[0])
         self.assertIn("not done at 5200 m", headless.judge("u3", {**U3, "done": False})[1])
 
+    def test_a_missed_call_fails_even_without_a_braking_sample(self):
+        for check in headless.STOPS_LIKE:
+            missed = {"missedStops": ["Krymská"]}
+            ok, msg = headless.judge(check, missed)
+            self.assertFalse(ok)
+            self.assertIn("Krymská", msg)
+            self.assertEqual(headless.counts(check, missed)["missedStops"], 1)
+            self.assertIn("missedStops", headless.HARD[check])
+            self.assertTrue(headless.judge(check, {"missedStops": []})[0])
+
     def test_short_city_drives_are_excluded_from_the_spread(self):
         for check in ("redruns", *headless.STOPS_LIKE):
             partial = {"done": False, "s": 1234}
@@ -195,7 +205,10 @@ class OnThePage(unittest.TestCase):
                           A.game.collision = () => { A.game.collisions = 1; A.tram.v = 0; };
                           A.step = () => { A.tram.v = 5; A.game.collision('crossing car'); };
                           const crash = (await B.run({ checks: ['u3'], limit: 1 })).u3.collisions[0];
-                          return { o, r, rel: A.ride.s - L.s0, paused: A.paused, terminal, crash };
+                          const { stopsWatch } = await import('/tools/bench/stops.js');
+                          A.game.log = [{ name: 'Request', skipped: true }, { name: 'Krymská', missed: true }];
+                          const missed = stopsWatch(A.game).result(3, null).missedStops;
+                          return { o, r, missed, rel: A.ride.s - L.s0, paused: A.paused, terminal, crash };
                         }""")
                         self.assertEqual(errors, [])
                         runs.append(r)
@@ -204,6 +217,8 @@ class OnThePage(unittest.TestCase):
                     self.assertEqual(a["o"]["line"], "17")
                     self.assertTrue(a["paused"])
                     self.assertEqual(a["terminal"], [False, False, True])
+                    self.assertEqual(a["missed"], ["Krymská"])
+                    self.assertEqual(a["r"]["stops"]["missedStops"], [])
                     self.assertEqual(a["crash"]["kmh"], 18)
                     self.assertEqual(a["crash"]["what"], "crossing car")
                     self.assertIn({"car": 42, "cycle": "test recovery"}, a["r"]["traffic"]["stats"]["recoveredCycles"])
