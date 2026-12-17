@@ -256,7 +256,7 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
       const st = game.onRun && game.stops[game.nextStop];
       return st && st.id === id && st.departClock == null ? game.platformEnds(st)[0] : null;
     },
-    walkerTrackDist: (x, y) => tracks.nearest(x, y)?.d ?? Infinity,
+    walkerTrackDist: (x, y, reach) => tracks.nearest(x, y, null, reach)?.d ?? Infinity,
     data: { line: 'city', stops: [] },
     line: '',
     opts: { traffic: level, dealer, speedFacts: { general: 50 / 3.6 } },

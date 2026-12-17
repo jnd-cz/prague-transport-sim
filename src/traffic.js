@@ -438,7 +438,9 @@ export class Traffic {
 
     // Walkers keep clear of the tracks trams run on: our route and its opposite on a line, every track on the
     // city's page (#1193). ground.trackDist includes unused tracks drawn by world.js and changed a line's spawns.
-    this.trackDist = game.walkerTrackDist || ((x, y) => {
+    // Only distances within TRACK_CLEAR affect a step, plus 5 cm to compare the
+    // point ahead with the one here. Avoid searching the whole 40 m for far walkers.
+    this.trackDist = game.walkerTrackDist ? (x, y) => game.walkerTrackDist(x, y, TRACK_CLEAR + 0.1) : ((x, y) => {
       let d = route.distance(x, y);
       if (this.back) d = Math.min(d, this.back.distance(x, y));
       return d;
@@ -1750,7 +1752,9 @@ export class Traffic {
       if (!c.active || c.alpha < 0.5 || !c.path) continue;
       const p = this.carPoint(c, PA);
       // only cars going the tram's way hold it up (one facing it waits for the tram instead)
-      const n = this.route.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN);
+      // A more distant car cannot meet the box in on(). Where there is a back route,
+      // keep the full search: a level mismatch here also skips the opposite track.
+      const n = this.route.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN, this.back ? undefined : BODY_W + c.half + 1);
       // (a car on the road under our bridge, or on a bridge over the track, is not on it)
       if (n && c.z !== undefined && Math.abs(c.z - this.ground.profile.height(n.s)) > LEVEL_APART) continue;
       if (on(this.route, n, p, c)) ours.push({ s: n.s, v: c.vNow ?? 0, car: c });
@@ -2375,7 +2379,7 @@ export class Traffic {
       if (!c.active || c.alpha < 0.5 || !c.path) continue;
       const p = this.carPoint(c, PA);
       if (Math.abs(p.x - p0.x) > r || Math.abs(p.y - p0.y) > r) continue;
-      const n = rt.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN);
+      const n = rt.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN, BODY_W + c.half + 1);
       if (!n || n.s < s0 || n.s > s0 + look) continue;
       if (n.d < RAILS || (n.d < BODY_W + c.half + 1 && boxesApart({ x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: c.half, w: c.halfW }, bodyAt(rt, n.s)) < SIDE_BY_SIDE)) {
         out.push({ s: n.s, v: c.vNow ?? 0, car: c });

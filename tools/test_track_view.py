@@ -42,6 +42,7 @@ CASES = """async () => {
   const out = { d: 0, s: 0 };
   r.into = V.nearest(50, 2, out) === out;
   r.short = r2(V.nearest(97, 20, null, 2.9));
+  r.reach = [[3, 2.9], [2.9, 2.9], [9, 8], [9, 9]].map(([d, r]) => r2(V.nearestOnHeading(50, d, 1, 0, 0.5, r)));
   r.heading = [V.nearestOnHeading(50, 2, 1, 0), V.nearestOnHeading(50, 2, -1, 0)].map(r2);
   r.at = [V.at(150), V.at(50)].map((p) => [p.x, p.y, p.hx, p.hy].map((v) => Math.round(v * 100) / 100));
   r.length = V.length;
@@ -99,6 +100,7 @@ class TrackView(unittest.TestCase):
     def test_reach(self):
         """Within the reach given: a point 3 m off finds nothing within 2.9 m."""
         self.assertIsNone(self.r["short"])
+        self.assertEqual(self.r["reach"], [None, [2.9, 50], None, [9, 50]])
 
     def test_heading(self):
         """Along the route's way only: A runs east on edge 0."""

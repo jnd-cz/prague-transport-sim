@@ -41,7 +41,7 @@ NEEDS = ["tiles.json", "city.graph.json", "city.routes.json", "city.placement.js
 # the parts a city frame names (src/cityDrive.js, src/cityMain.js); 'mirror' and 'desk' are not in every frame, nor
 # 'landmarks' (data without the city's landmarks file)
 PARTS = {"ride", "game", "trams", "junctions", "pose", "trams pose", "camera", "cab", "sound", "weather", "tiles", "objects", "matrices", "draw",
-         "other"}
+         "traffic", "traffic pose", "cars", "people", "other"}
 
 
 class Quiet(serve.NoCache):
@@ -281,8 +281,12 @@ def main():
         fails.append(f"the test measured no drive: {res.get('frames')} frames, {res.get('driven')} m, game rate {res.get('gameRate')}")
     rp = res.get("parts") or {}
     held = sum(v["ms"] for v in rp.values())
-    if not (PARTS - {"cab", "sound"} <= set(rp) and abs(held - (res.get("cpuMs") or 0)) <= 0.3):
-        fails.append(f"the result's parts {sorted(rp)} (wants {sorted(PARTS)}) hold {held:.2f} ms of its {res.get('cpuMs')} ms")
+    # The reference ride uses the menu's traffic level. Only a build without road data has no cars (#1193).
+    needed = PARTS - {"cab", "sound"}
+    if not all(os.path.isfile(os.path.join(ROOT, "data", f"city.{name}.json")) for name in ("roads", "lanes")):
+        needed -= {"traffic", "traffic pose", "cars"}
+    if not (needed <= set(rp) and abs(held - (res.get("cpuMs") or 0)) <= 0.3):
+        fails.append(f"the result's parts {sorted(rp)} (wants {sorted(needed)}) hold {held:.2f} ms of its {res.get('cpuMs')} ms")
     if set(rp) - PARTS - {"mirror", "desk", "landmarks"}:
         fails.append(f"parts no one named: {sorted(set(rp) - PARTS - {'mirror', 'desk', 'landmarks'})}")
     if not (0 < (res.get("cpuSim") or 0) and 0 < (res.get("cpuDraw") or 0) and res["cpuSim"] + res["cpuDraw"] <= res.get("cpuMs", 0) + 0.2):
