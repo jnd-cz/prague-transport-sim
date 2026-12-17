@@ -333,6 +333,11 @@
    "spoken": "Štrosmajerovo náměstí",
    "quote": "custom pronunciation \"Štrosmajerovo náměstí\"",
    "source": "user, #894 playtest on 2026-11-28"
+  },
+  "Urxova": {
+   "spoken": "Urksova",
+   "quote": "Urxova should be pronounced Urksova",
+   "source": "maintainer, #894 playtest on 2026-12-17"
   }
  },
  "rules": [
