@@ -1770,9 +1770,9 @@ go into a "Findings" section of the PR.
   the city game. Run the full matrix for changes to shared startup, loaders or data formats.
 - For the first checks (#1385), `python -I tools/test_all.py --quick --list` explains the diff against
   `origin/main` (or `--base BRANCH`), focused files, missing inputs and wider checks. Omit `--list` to run the
-  selection. It includes the smoke drives for game changes. The quick people check uses the synthetic scene.
-  Run its full ride for integration. Unknown changes require the full matrix. Retain the five-seed comparisons
-  for simulation changes. For a release, verify one unchanged candidate on pinned inputs, then rehearse the
+  selection. It includes the smoke drives for game changes. The quick people and ground mesh checks use synthetic
+  fixtures. The full people ride and the all-line ground audit have separate result keys from these short runs.
+  Unknown changes require the full matrix. Retain the five-seed comparisons for simulation changes. For a release, verify one unchanged candidate on pinned inputs, then rehearse the
   deploy, restore and live checks. A partial selection cannot sign off a release.
 - `python -I tools/test_all.py --pages` takes just the functional page tests. Repeated filters take a union,
   e.g. `--browser -k test_people.py -k test_consist.py`. A test without a browser runs in the default Python

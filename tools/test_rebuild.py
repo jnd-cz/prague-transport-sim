@@ -78,7 +78,32 @@ if __name__ == "__main__":
 '''
 
 
-class StepCacheTest(unittest.TestCase):
+class InitialBuild(unittest.TestCase):
+    """Run each fixture's identical cold build once. Give each edit its own files and step records (#1385)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.initial = None
+
+    def first_build(self, run):
+        # Only for a pristine checkout. Tests that change the inputs or cache before building still run cold.
+        folders = ("data", "reports/rebuild/cache")
+        if self.initial is None:
+            result = run()
+            seed = tempfile.mkdtemp(prefix="test_rebuild_seed_")
+            self.addClassCleanup(shutil.rmtree, seed, True)
+            for d in folders:
+                shutil.copytree(os.path.join(self.root, d), os.path.join(seed, d))
+            type(self).initial = seed, result
+            return result
+        seed, result = self.initial
+        for d in folders:
+            shutil.copytree(os.path.join(seed, d), os.path.join(self.root, d), dirs_exist_ok=True)
+        rebuild.CACHE = stepcache.Cache(self.root)
+        return result
+
+
+class StepCacheTest(InitialBuild):
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix="test_rebuild_")
         self.addCleanup(shutil.rmtree, self.root, True)
@@ -159,7 +184,7 @@ class StepCacheTest(unittest.TestCase):
         self.assertEqual(self.build(), [0, 0])
 
     def test_changed_import_reruns(self):
-        self.build()
+        self.first_build(self.build)
         self.write("tools/helper.py", "K = 22\n")  # (another size: Python's bytecode cache goes by size and second)
         self.assertEqual(self.build(), [0, 0])
         self.assertEqual(self.data()["k"], 22)
@@ -206,30 +231,30 @@ class StepCacheTest(unittest.TestCase):
         self.assertEqual(self.build(), ["skip", "skip"])
 
     def test_same_output_stops_there(self):
-        self.build()
+        self.first_build(self.build)
         self.write("tools/helper.py", "K = 1  # (a comment)\n")
         self.assertEqual(self.build(), [0, "skip"])  # (a's output is the same: b reads what it read)
 
     def test_changed_step_reads_what_it_read(self):
-        self.build()
+        self.first_build(self.build)
         self.write("tools/b.py", B.replace("B_ADD", "10"))
         self.assertEqual(self.build(), ["skip", 0])
         self.assertEqual(self.data()["b"], 10)  # (b read a's output, put back, not its own of the last run)
 
     def test_changed_input_reruns(self):
-        self.build()
+        self.first_build(self.build)
         self.write("raw/in.txt", "two")
         self.assertEqual(self.build(), [0, 0])
         self.assertEqual(self.data()["src"], "two")
 
     def test_new_probed_file_reruns(self):
-        self.build()
+        self.first_build(self.build)
         self.write("raw/extra.txt", "")
         self.assertEqual(self.build(), [0, 0])
         self.assertTrue(self.data()["extra"])
 
     def test_new_file_in_listed_folder_reruns(self):
-        self.build()
+        self.first_build(self.build)
         self.write("raw/cells/2.bin", "2")
         self.assertEqual(self.build(), [0, 0])
         self.assertEqual(self.data()["cells"], ["1.bin", "2.bin"])
@@ -241,7 +266,7 @@ class StepCacheTest(unittest.TestCase):
     def test_a_record_from_before_947_holds_beside_a_new_tool(self):
         """A record made before #947 holds a listing of its tool's folder (a distribution's lookup): a new file there
         is no reason to run it again; a record made since, listing tools/ itself, is held to it."""
-        self.build()
+        self.first_build(self.build)
         name = rebuild.CACHE.name("line9", "a.py", ["--line", "9"])
         rec = rebuild.CACHE.records(name)[0]
         self.assertEqual(rec["listed"], stepcache.LISTED)
@@ -253,14 +278,14 @@ class StepCacheTest(unittest.TestCase):
         self.assertEqual(rebuild.CACHE.why({**old, "listings": {"raw/cells": "another"}}, env=env), "the files in raw/cells/")
 
     def test_lost_output_put_back(self):
-        self.build()
+        self.first_build(self.build)
         first = self.data()
         os.remove(os.path.join(self.root, "data", "x.json"))
         self.assertEqual(self.build(), ["skip", "skip"])
         self.assertEqual(self.data(), first)
 
     def test_from_and_force(self):
-        self.build()
+        self.first_build(self.build)
         rebuild.FORCE.add("b")
         self.assertEqual(self.build(), ["skip", 0])
         self.assertEqual(self.data()["b"], 1)
@@ -269,7 +294,7 @@ class StepCacheTest(unittest.TestCase):
         self.assertEqual(self.build(), [0, 0])
 
     def test_record_names_what_was_read(self):
-        self.build()
+        self.first_build(self.build)
         name = rebuild.CACHE.name("line9", "a.py", ["--line", "9"])
         rec = rebuild.CACHE.records(name)[0]
         self.assertEqual(set(rec["modules"]), {"tools/a.py", "tools/helper.py", "tools/atomic.py"})
@@ -299,7 +324,7 @@ class StepCacheTest(unittest.TestCase):
 
     def test_blas_threads_in_the_key(self):
         """numpy's BLAS threads change results in their last bits: another number runs the step again."""
-        self.build()
+        self.first_build(self.build)
         with mock.patch.dict(rebuild.BLAS, {"line": "3"}):
             self.assertEqual(self.build(), [0, 0])
         self.assertEqual(self.build(), ["skip", "skip"])  # (the record of each number kept)
@@ -570,7 +595,7 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "network": ([L, "data/line9.ground.json", "data/line9.dtm.json"], "data/line9.network.json", True)}
 
 
-class ChainTest(unittest.TestCase):
+class ChainTest(InitialBuild):
     """A line's whole chain (rebuild, heights, ground) with made-up steps and the real build_id.py: a second rebuild with
     nothing changed runs no step, though build_id rewrote the files the steps before it wrote (#702)."""
 
@@ -608,7 +633,7 @@ class ChainTest(unittest.TestCase):
         return {f: open(os.path.join(d, f), "rb").read() for f in sorted(os.listdir(d))}
 
     def test_a_second_rebuild_runs_no_step(self):
-        first = self.chain()
+        first = self.first_build(self.chain)
         self.assertTrue(all("FAILED" not in r and "skipped" not in r for r in first), first)
         want, off = build_id.check("9", self.root)
         self.assertEqual(off, {})
@@ -623,7 +648,7 @@ class ChainTest(unittest.TestCase):
         self.assertEqual(build_id.check("9", self.root), (want, {}))
 
     def test_the_ground_runs_on_another_city_mesh_and_the_network_after_it_only_if_it_changed(self):
-        self.chain()
+        self.first_build(self.chain)
         self.mesh = "k2"
         r = self.chain()
         self.assertTrue(r[-1].endswith("ran ground_mesh; 2 skipped"), r)  # (the same ground: the network and the ID stand)
@@ -638,7 +663,7 @@ class ChainTest(unittest.TestCase):
         self.assertEqual(build_id.check("9", self.root)[1], {})
 
     def test_a_line_file_changed_stamps_every_file_again(self):
-        self.chain()
+        self.first_build(self.chain)
         old = build_id.line_id("9", self.root)
         self.write("raw/in.txt", "two")
         self.assertTrue(all("FAILED" not in r for r in self.chain()))
@@ -678,7 +703,7 @@ os.replace(p + ".part", p)
 """
 
 
-class TilesTest(unittest.TestCase):
+class TilesTest(InitialBuild):
     """The city's tiles (city_tiles): the ground, not a cached step, publishes data/tiles.json with the layers' entries
     of the last run kept; the layers' steps after it are cached steps (#1243). Made-up steps: each layer's reads the
     index and adds its entry from its raw file and what the entry holds so far."""
@@ -721,7 +746,7 @@ class TilesTest(unittest.TestCase):
         return said, index
 
     def test_nothing_changed_skips_every_layer_and_a_change_runs_from_its_layer_on_once(self):
-        said, first = self.run_tiles()
+        said, first = self.first_build(self.run_tiles)
         self.assertIn("ran " + ", ".join(self.layers), said)
         self.assertEqual(sorted(k for k in first["tiles"][0] if k not in ("name", "ground")), sorted(self.layers))
         said, again = self.run_tiles()
@@ -740,7 +765,7 @@ class TilesTest(unittest.TestCase):
         self.assertEqual(after, changed)
 
     def test_the_ground_changed_runs_every_layer(self):
-        self.run_tiles()
+        self.first_build(self.run_tiles)
         self.write("raw/ground.txt", "h")
         said, _ = self.run_tiles()
         self.assertIn("ran " + ", ".join(self.layers), said)
