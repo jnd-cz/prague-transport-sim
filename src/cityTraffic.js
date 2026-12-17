@@ -250,7 +250,7 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
   const G = {
     get tram() { return game.tram; },
     get clock() { return game.clock; },
-    walkerTrackDist: (x, y) => tracks.nearest(x, y)?.d ?? Infinity,
+    walkerTrackDist: (x, y, reach) => tracks.nearest(x, y, null, reach)?.d ?? Infinity,
     data: { line: 'city', stops: [] },
     line: '',
     opts: { traffic: level, dealer, speedFacts: { general: 50 / 3.6 } },

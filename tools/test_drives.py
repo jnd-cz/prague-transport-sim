@@ -65,6 +65,7 @@ RUN = """async (only) => {
       for (const x of g.signals) for (const [t, state] of x.states) if (T >= t) x.state = state;
       if (ahead) { for (const [t, v] of ahead.moves) if (T >= t) ahead.v = v; ahead.s += ahead.v * h; }
       if (o.crossing) g.carsCrossing = T >= (o.crossing.from ?? 0) && T <= (o.crossing.to ?? Infinity) ? [o.crossing] : [];
+      if (o.crossing?.near != null && g.carsCrossing.length) R.clearance = o.crossing.near - tr.s;
       const plan = pilot.step(g, h) || {};
       tr.update(h, { grade: g.profile.grade(tr.s), doorsOpen: g.doorState !== 'closed', mu: muAt, weather: o.weather ?? (o.leaves ? 'leaves' : 'dry'), sandKey: !!pilot.input.sand });
       if (tr.slip) R.slipSecs += h;
@@ -150,6 +151,8 @@ RUN = """async (only) => {
     // on every slip; with it empty a patch on 50 per mille can never be left (three runs stuck for good on lines 9 and 17)
     { name: 'leaves, level', stops: [20, 700], limit: 50, pax: 60, mu: 0.15, leaves: true },
     // snow: the rail at 0.12, packed snow and ice at the pedestrian crossings 0.08 (src/game.js; #265)
+    // Pohořelec, line 22: a car commits at the far end while we pull away. Wait clear until it has crossed.
+    { name: 'snow, car crossing towards us', stops: [20, 200], mu: 0.12, weather: 'snow', leaves: true, crossing: { s: 56, near: 40, to: 40 } },
     { name: 'snow, level', stops: [20, 700], limit: 50, pax: 60, mu: 0.12, weather: 'snow', patches: [[300, 308], [690, 698]], patchMu: 0.08, leaves: true },
     { name: 'snow, down 40 per mille', stops: [20, 700], limit: 50, pax: 60, mu: 0.12, weather: 'snow', grade: uphill(-0.04), patches: [[690, 698]], patchMu: 0.08, leaves: true },
     { name: 'snow, up 40 per mille', stops: [20, 500], limit: 30, pax: 100, mu: 0.12, weather: 'snow', grade: uphill(0.04), leaves: true },
@@ -203,6 +206,8 @@ def checks(r):
         # (the comfort penalty starts at 1.5 m/s², src/game.js; up 80 ‰ the climb alone slows the tram at 0.78, and the shoes coming in
         # at 4 km/h for a stop 20 m from the start blip it to 1.56 for a quarter of a second)
         want(r["maxDecel"] <= (2.5 if "green turns red" in name else 1.8 if "just past" in name else 1.6 if "up 80" in name else 1.5), f"decelerated at {r['maxDecel']} m/s²")
+    if name == "snow, car crossing towards us":
+        want(r["clearance"] > 3, f"entered the crossing before the car had cleared it: {r['clearance']:.2f} m left")
     if "contact" in r:
         want(r["contact"]["drawn"], f"no current under the contact: {r['contact']}")
     if name in TIMES:
