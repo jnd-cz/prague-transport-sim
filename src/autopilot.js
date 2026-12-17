@@ -510,7 +510,11 @@ export class Autopilot {
     // sanded, it crept 3 m over it, line 9 seed 1 in autumn; a patch sanded holds 2.5 times as much)
     const railA = (sanded) => 9.81 * (sanded ? sandedMu(g.muAt(tr.s)) : g.muAt(tr.s)) * muSpeed(tr.v) + 9.81 * gradeHere;
     const needStop = fixed && stopAt !== null && tr.v > 0.8 ? (tr.v * tr.v) / (2 * Math.max(0.5, stopAt - tr.s)) : 0;
-    this.railSand = mu < 0.2 && needStop > Math.max(0.3, 1.1 * railA(false)) && tr.sand > 0;
+    // On a leaf patch while braking for a point, even the last 0.1 m/s² can exceed
+    // the grip left after a descent. Sand as the front reaches it so the rear axles
+    // also have sand when the shoes apply (Krymská, line 22, autumn seeds 2 and 5).
+    const sandFloor = onCurve && tr.notch < 0 && g.muAt(tr.s) < 0.07 ? 0 : 0.3;
+    this.railSand = mu < 0.2 && needStop > Math.max(sandFloor, 1.1 * railA(false)) && tr.sand > 0;
     // (a leaf patch the driver sees, on slippery rail: at speed off the drive pedal until the tram is over it, as a careful driver eases off
     // and tries again with less power (#265); pulling away or up a climb, where that would stall it, the drive stays on and it sands as
     // the first axle crosses (drivers sand while accelerating only where getting moving would be hard). Unsanded on the drive pedal any step spins on a patch's 0.06, and each spin is the pedal off and a press again:

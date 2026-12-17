@@ -154,6 +154,10 @@ RUN = """async (only) => {
     { name: 'snow, down 40 per mille', stops: [20, 700], limit: 50, pax: 60, mu: 0.12, weather: 'snow', grade: uphill(-0.04), patches: [[690, 698]], patchMu: 0.08, leaves: true },
     { name: 'snow, up 40 per mille', stops: [20, 500], limit: 30, pax: 100, mu: 0.12, weather: 'snow', grade: uphill(0.04), leaves: true },
     { name: 'leaves, up 50 per mille', stops: [20, 500], limit: 30, pax: 60, mu: 0.15, grade: uphill(0.05), leaves: true },
+    // Krymská, autumn seeds 2 and 5: on a descent the shoes locked the wheels on
+    // unsanded rail at 3 km/h. The patch can end before the sign while the rear car is still on it.
+    ...[[38, 350, 403], [46, 333, 391]].map(([pax, a, b]) => ({ name: `leaves, down 50 per mille, patch to ${b} m`,
+      stops: [20, 400], grade: (s) => s < 290 ? 0 : s < 330 ? -0.067 : -0.05, limit: 50, pax, mu: 0.15, patches: [[a, b]], leaves: true })),
     { name: 'leaves, a patch before the stop', stops: [20, 600], limit: 50, pax: 60, mu: 0.15, patches: [[520, 590]], leaves: true },
     { name: 'leaves, a patch at a red signal', stops: [20, 900], limit: 50, pax: 60, mu: 0.15, patches: [[440, 500]], signals: [{ s: 500, states: [[0, 'stop'], [100, 'go']] }], leaves: true },
     { name: 'leaves, standing on a patch up 50 per mille', stops: [20, 60, 500], limit: 30, pax: 60, mu: 0.15, grade: uphill(0.05), patches: [[40, 90]], leaves: true },
