@@ -135,6 +135,9 @@ class Check(unittest.TestCase):
         import shapely
         crown = shapely.Point(31.0, 1.0).buffer(zd.CROWN)
         surface = zd.Surface(Dsm(), Id(), cover=crown, ground=ground)
+        import zps_ground
+        indexed = zd.Surface(Dsm(), Id(), cover=zps_ground.Covers([crown]), ground=ground)
+        np.testing.assert_array_equal(indexed.mask([31., 50.], [1., 1.]), surface.mask([31., 50.], [1., 1.]))
         ramp = square(0, 0, 10, [DECK - 0.2, DECK - 0.2, DECK - 0.2, GROUND])
         treed = square(30, 0, 10, [GROUND, DECK - 0.2, DECK - 0.2, DECK - 0.2])  # (its first corner under the crown)
         roofed = square(60, 0, 10, GROUND + 3.0)  # (a paved yard under a roof: no corner on the surface)

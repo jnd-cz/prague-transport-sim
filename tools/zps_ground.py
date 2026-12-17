@@ -66,7 +66,8 @@ def inner_points(xy):
     """A point INNER m inside the polygon from each vertex, along the bisector of its two edges, and whether it is
     inside (a narrow piece keeps the vertex itself). xy: (n, 2), the ring without its closing point."""
     xy = np.asarray(xy, float)
-    poly = shapely.Polygon(xy).buffer(0)
+    # Keep buffer(0)'s ring order as well as its repair of invalid outlines. judge() uses the returned polygon.
+    poly = shapely.buffer(shapely.polygons(xy), 0)
     a = xy - np.roll(xy, 1, axis=0)
     b = np.roll(xy, -1, axis=0) - xy
     a /= np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-9)
@@ -75,22 +76,31 @@ def inner_points(xy):
     nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-9)
     out, inside = xy.copy(), np.zeros(len(xy), bool)
     for sgn in (1, -1):
+        if inside.all():
+            break
         q = xy + sgn * INNER * nrm
         ok = ~inside & shapely.contains_xy(poly, q[:, 0], q[:, 1])
         out[ok], inside[ok] = q[ok], True
     return out, inside, poly
 
 
-def osm_covers(ways, frame):
+def osm_covers(ways, frame, buildings=None):
     """OSM buildings, bridges, tunnels and covered ways (osm_local.ways results) as polygons in the city frame."""
     out = []
     for w in ways:
         g, t = w["geometry"], w["tags"]
         if len(g) < 2:
             continue
+        # A building in the wider search is often the same cover just projected in the narrower one.
+        key = w.get("id") if buildings is not None and "building" in t else None
+        if key is not None and key in buildings:
+            out.append(buildings[key])
+            continue
         xy = np.column_stack(frame.xy([q["lat"] for q in g], [q["lon"] for q in g]))
         if ("building" in t or t.get("man_made") == "bridge" or is_changing(t)) and len(xy) >= 4 and (xy[0] == xy[-1]).all():
-            out.append(shapely.Polygon(xy).buffer(0))
+            out.append(shapely.buffer(shapely.polygons(xy), 0))
+            if key is not None:
+                buildings[key] = out[-1]
         elif "highway" in t or "railway" in t or "waterway" in t:
             half = 4.0
             if t.get("bridge", "no") != "no":
@@ -253,15 +263,18 @@ def facts_to_areas(areas, facts, frame, hits=None):
         return {}
     ground = [(i, a) for i, a in enumerate(areas) if a["l"] == 0 and a["c"] not in NOT_GROUND and len(a["r"]) >= 3]
     polys = [with_holes(a) for _, a in ground]
-    outer = [shapely.Polygon(np.asarray(a["r"])[:, :2]).buffer(0) for _, a in ground]
+    trees = [shapely.STRtree(polys)]
     out = {}
     for k, f in enumerate(facts):
         x, y = frame.xy(f["lat"], f["lon"])
         p = shapely.Point(float(np.ravel(x)[0]), float(np.ravel(y)[0]))
         # (then the outlines alone: cards before 2026-11-10's last build took their point from the outline, and one,
         # an island in the water on line 9, fell into a hole of its own area)
-        for shapes in (polys, outer):
-            hit = [j for j in shapely.STRtree(shapes).query(p, predicate="intersects") if f.get("c") in (None, ground[j][1]["c"])]
+        for layer in (0, 1):
+            if layer == len(trees):
+                trees.append(shapely.STRtree([with_holes({"r": a["r"]}) if a.get("h") else poly
+                                             for (_, a), poly in zip(ground, polys)]))
+            hit = [j for j in trees[layer].query(p, predicate="intersects") if f.get("c") in (None, ground[j][1]["c"])]
             if hit:
                 j = min(hit, key=lambda j: abs(polys[j].area - f.get("m2", 0)))
                 out[ground[j][0]] = f["verdict"]
@@ -273,7 +286,9 @@ def facts_to_areas(areas, facts, frame, hits=None):
 
 def with_holes(a):
     """An area's polygon with its holes."""
-    return shapely.Polygon(np.asarray(a["r"])[:, :2], [np.asarray(h)[:, :2] for h in a.get("h", []) if len(h) >= 3]).buffer(0)
+    outer = np.asarray(a["r"], float)[:, :2]
+    holes = [np.asarray(h, float)[:, :2] for h in a.get("h", []) if len(h) >= 3]
+    return shapely.buffer(shapely.Polygon(outer, holes) if holes else shapely.polygons(outer), 0)
 
 
 def judge(areas, ground, older, cover, rails, frame, facts=(), changing=None, rule=None, buildings=None, states=None):

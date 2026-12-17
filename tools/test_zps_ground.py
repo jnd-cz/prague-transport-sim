@@ -222,6 +222,19 @@ class Rails(unittest.TestCase):
 
 
 class CoversAsUnion(unittest.TestCase):
+    def test_buildings_in_two_searches_keep_order_and_share_geometry(self):
+        from unittest import mock
+        frame = mock.Mock()
+        frame.xy.side_effect = lambda lat, lon: (lon, lat)
+        ways = [{"id": i, "tags": {"building": "yes"},
+                 "geometry": [{"lat": y, "lon": x + i} for x, y in ((0, 0), (0, 1), (2, 1), (0, 0))]} for i in range(3)]
+        cache = {}
+        narrow = zg.osm_covers(ways[1:], frame, cache)
+        wide = zg.osm_covers(ways, frame, cache)
+        self.assertEqual(frame.xy.call_count, 3)
+        self.assertIs(wide[1], narrow[0])
+        self.assertEqual(wide, zg.osm_covers(ways, frame))
+
     """zps_ground.Covers answers as the union of its polygons would (#517)."""
 
     def test_points_and_lines_as_the_union(self):

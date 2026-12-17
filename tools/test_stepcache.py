@@ -22,6 +22,18 @@ import stepcache  # noqa: E402
 THREADS, SAVES = 8, 40
 
 
+class Reads(unittest.TestCase):
+    def test_kept_squares_retain_worker_dependencies_in_the_step(self):
+        with tempfile.TemporaryDirectory() as root:
+            t = stepcache._Tracer(root, "unused")
+            with mock.patch.object(stepcache, "_TRACERS", [t]):
+                stepcache.reused_reads({"inputs": {"new.raw": None}, "modules": {"worker.py": "x"},
+                                        "packages": {"numpy": "1"}, "listings": {"layers": None}}, root)
+            self.assertEqual(t.inputs, {"new.raw": None, "worker.py": None})
+            self.assertEqual(t.reused_packages, {"numpy"})
+            self.assertEqual(t.lists, {"layers": None})
+
+
 def run(fns):
     """fns in threads started together; the errors they raised."""
     errors, go = [], threading.Barrier(len(fns))

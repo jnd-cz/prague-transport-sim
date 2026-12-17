@@ -89,9 +89,17 @@ def city_place(root=ROOT):
     # the city's steps, and their keys held those files, so a second rebuild ran them again, #1208)
     from shapely.geometry import MultiLineString
     tracks = MultiLineString([np.asarray(track_graph.edge_points(g, i), float)[:, :2] for i in range(len(g["edges"]["a"]))])
-    need = [d["code"] for d in districts((), CORRIDOR, network=True, paths={"graph": tracks})]
+    import city_tiles
+    import geo
+    import shapely
+    boxes = [geo.tile_box(*c) for c in city_tiles.extra(root)]
+    extra = None
+    if boxes:
+        from city_ground import BLOCK_MARGIN
+        extra = shapely.union_all([shapely.box(*b).buffer(BLOCK_MARGIN, join_style="mitre") for b in boxes])
+    need = [d["code"] for d in districts((), CORRIDOR, network=True, paths={"graph": tracks}, extra=extra)]
     # (the roads: the decks invented under them and aligned along them, tools/zps_decks.py, as a line's, #1018)
-    return {"line": CITY, "graph": g["build"], "path": pts, "green": city_osm.city_green(root),
+    return {"line": CITY, "graph": g["build"], "path": pts, "green": city_osm.city_green(root), "extra": boxes,
             "roads": city_osm.city_roads(root)[1],
             "platforms": plats, "districts": [c for c in need if c in have],
             "missing": [c for c in need if c not in have]}
@@ -151,6 +159,14 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
 
     # corridor test on a 40 m grid of route points (ours and the opposite direction)
     cells = set()
+    extra = []
+    if line.get("extra") and place is not None:
+        from city_ground import BLOCK_MARGIN
+        for x0, y0, x1, y1 in line["extra"]:
+            x0, y0, x1, y1 = x0 - BLOCK_MARGIN, y0 - BLOCK_MARGIN, x1 + BLOCK_MARGIN, y1 + BLOCK_MARGIN
+            extra.extend([(x0, y0), (x1, y1)])
+            cells.update((i, j) for i in range(math.floor(x0 / 40), math.floor(x1 / 40) + 1)
+                         for j in range(math.floor(y0 / 40), math.floor(y1 / 40) + 1))
     for p in line["path"] + line.get("pathBack", []):
         for dx in (-2, -1, 0, 1, 2):
             for dy in (-2, -1, 0, 1, 2):
@@ -478,10 +494,12 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     try:
         import osm_local
         if osm_local.available():
-            _pts = line["path"] + line.get("pathBack", [])
-            _osm_cover = zps_ground.osm_covers(osm_local.ways(zps_ground.is_cover, bbox=F.bbox(_pts, 150)), F)
+            _pts = line["path"] + line.get("pathBack", []) + extra
+            buildings = {} if place is not None else None
+            _osm_cover = zps_ground.osm_covers(osm_local.ways(zps_ground.is_cover, bbox=F.bbox(_pts, 150)), F, buildings)
             _changing = zps_ground.osm_covers(osm_local.ways(zps_ground.is_changing, bbox=F.bbox(_pts, 150)), F)
-            _buildings = zps_ground.osm_covers(osm_local.ways(lambda t: "building" in t, bbox=F.bbox(_pts, 220)), F)
+            _buildings = zps_ground.osm_covers(osm_local.ways(lambda t: "building" in t, bbox=F.bbox(_pts, 220)), F, buildings)
+            del buildings
             _under_ways = osm_local.ways(zps_decks.is_under, bbox=F.bbox(_pts, 150))
     except ImportError:
         pass
@@ -550,7 +568,8 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
             _roofs = [shapely.Polygon(np.asarray(a["r"], float)[:, :2]).buffer(0) for a in areas
                       if a["c"] == "roof" and len(a["r"]) >= 3]
             _crowns = tree_crowns(root, F, _box)
-            _surface = zps_decks.Surface(_dsm, F, cover=shapely.union_all(list(_buildings) + _roofs + _crowns),
+            mask = list(_buildings) + _roofs + _crowns
+            _surface = zps_decks.Surface(_dsm, F, cover=zps_ground.Covers(mask) if place is not None else shapely.union_all(mask),
                                          ground=_city_ground)
             print(f"decks: the surface model under {len(_crowns)} tree crowns, {len(_buildings)} buildings and "
                   f"{len(_roofs)} roofs masked")
@@ -612,7 +631,7 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
             return other or t.get("tunnel", "no") != "no" or t.get("bridge", "no") != "no" or t.get("covered", "no") != "no"
 
         if osm_local.available():
-            pts = line["path"] + line.get("pathBack", [])
+            pts = line["path"] + line.get("pathBack", []) + extra
             for w in osm_local.ways(_structure, bbox=F.bbox(pts, 100)):
                 if len(w["geometry"]) > 1:
                     kerb_structures.append(LineString(np.column_stack(F.xy([g["lat"] for g in w["geometry"]], [g["lon"] for g in w["geometry"]]))))

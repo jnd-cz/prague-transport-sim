@@ -32,6 +32,24 @@ import track_graph  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REACH = 1200.0  # m from a track (tools/ground_partition.py CORRIDOR; test_city_tiles holds the two to each other)
+COVERAGE = "reports/city-coverage.json"  # optional local expansion, expressed in the tiles' own coordinates
+
+
+def extra(root=ROOT):
+    """Sorted additional ground cells for a local expansion. The tram tiles always remain in the world."""
+    try:
+        with open(os.path.join(root, COVERAGE), encoding="utf-8") as f:
+            cells = json.load(f)
+    except FileNotFoundError:
+        return []
+    if not isinstance(cells, list) or not all(isinstance(c, list) and len(c) == 2 and
+                                             all(type(i) is int for i in c) for c in cells):
+        raise ValueError(f"{COVERAGE} must contain a list of [e, n] tile pairs")
+    return sorted(set(map(tuple, cells)))
+
+
+def footprint(lines, root=ROOT):
+    return sorted(set(tiles(lines)).union(extra(root)))
 
 
 def edges(g):

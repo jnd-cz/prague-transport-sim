@@ -2487,10 +2487,22 @@ def _wide_init(ln, sample_dir=None, survey=None):
     _WIDE["ln"], _WIDE["ctx"] = ln, context(ln)
 
 
+def compressed(r):
+    """Pack each finished square in its worker. Only the small zlib block needs to wait for publication."""
+    import zlib
+    if r is None or isinstance(r, dict):
+        return r
+    ij, base, mr, mw, q, nr, nw, scale = r
+    d = np.diff(q.astype(np.int32), prepend=0).astype(np.int16)
+    blob = zlib.compress(mr.tobytes() + mw.tobytes() + d.tobytes(), 9)
+    return {"i": ij[0], "j": ij[1], "base": base, "scale": scale, "bytes": len(blob),
+            "road": nr, "sidewalk": nw, "blob": blob}
+
+
 def city_square(ln, cell, ij):
     """build_square of the city's build, with what its worker has read until then (tools/tile_keys.py reads_live;
     None untraced)."""
-    r = build_square(ln, cell, ij)
+    r = compressed(build_square(ln, cell, ij))
     t = _WIDE.get("tracer")
     if t is None:
         return r, None
@@ -2788,7 +2800,7 @@ def city_area(root=ROOT):
     import geo
     with open(os.path.join(root, "data", "city.graph.json"), encoding="utf-8") as f:
         g = json.load(f)
-    return shapely.union_all([shapely.box(*geo.tile_box(e, n)) for e, n in city_tiles.tiles(city_tiles.edges(g))])
+    return shapely.union_all([shapely.box(*geo.tile_box(e, n)) for e, n in city_tiles.footprint(city_tiles.edges(g), root)])
 
 
 def squares(L, cell=300.0, root=ROOT):
@@ -2923,6 +2935,9 @@ def build(ln, cell=300.0, jobs=None, root=ROOT, changed=False):
                 t = old[0]["tiles"][square_name(*ij)]
                 keys["tiles"][square_name(*ij)] = t
                 keys["reads"][t["reads"]] = old[0]["reads"][t["reads"]]
+            import stepcache
+            for reads in keys["reads"].values():
+                stepcache.reused_reads(reads, root)
     if not jobs:
         jobs = (sysinfo.workers(CITY_WORKER_GB, most=6, cores=sysinfo.city_street_cores()) if city
                 else sysinfo.workers(1.0, most=os.cpu_count() or 4))
@@ -2946,30 +2961,19 @@ def build(ln, cell=300.0, jobs=None, root=ROOT, changed=False):
             for ij in todo:
                 keys["tiles"][square_name(*ij)] = {"places": now[square_name(*ij)], "reads": h}
         results = [built[ij] if ij in built else kept.get(ij) for ij in sq]
-    import zlib
     parts, meta_sq, off, n_road, n_walk = [], [], 0, 0, 0
-    for r in results:
+    for r in map(compressed, results):
         if r is None:
             continue
-        if isinstance(r, dict):   # (a square kept as written: its block as it was)
-            blob, m = r["blob"], {k: v for k, v in r.items() if k != "blob"}
-            parts.append(blob)
-            meta_sq.append({**m, "offset": off})
-            off += len(blob)
-            n_road, n_walk = n_road + m["road"], n_walk + m["sidewalk"]
-            continue
-        ij, base, mr, mw, q, nr, nw, scale = r
-        # (each height as the difference to the one before it: a smooth surface's are small, and deflated a fifth of
-        # the heights' size on line 37, 1.9 against 9.3 MB; the data store keeps files as they are)
-        d = np.diff(q.astype(np.int32), prepend=0).astype(np.int16)
-        blob = zlib.compress(mr.tobytes() + mw.tobytes() + d.tobytes(), 9)
+        blob, m = r["blob"], {k: v for k, v in r.items() if k != "blob"}
         parts.append(blob)
-        meta_sq.append({"i": ij[0], "j": ij[1], "base": base, "scale": scale, "offset": off, "bytes": len(blob),
-                        "road": nr, "sidewalk": nw})
+        meta_sq.append({"i": m["i"], "j": m["j"], "base": m["base"], "scale": m["scale"], "offset": off,
+                        "bytes": len(blob), "road": m["road"], "sidewalk": m["sidewalk"]})
         off += len(blob)
-        n_road, n_walk = n_road + nr, n_walk + nw
+        n_road, n_walk = n_road + m["road"], n_walk + m["sidewalk"]
+    buf = b"".join(parts)
     with replacing(place_files.data(root, ln, "streets.bin"), "wb") as fh:
-        fh.write(b"".join(parts))
+        fh.write(buf)
     side = int(round(cell / SW_CELL))
     meta = {"cell": cell, "grid": SW_CELL, "side": side, "squares": meta_sq,
             "layout": "per square a zlib block of `bytes` at `offset`: road mask bits, sidewalk mask bits (side x side, "
@@ -2982,11 +2986,16 @@ def build(ln, cell=300.0, jobs=None, root=ROOT, changed=False):
         "heights": sources.entry("terrain", [n_road + n_walk, 0, 0], "cells (profiles fitted to IPR)")})
     meta["attribution"] = sources.attribution(meta["provenance"])
     if keys is not None:
+        import hashlib
+        for m, blob in zip(meta_sq, parts):
+            keys["tiles"][square_name(m["i"], m["j"])]["blob"] = hashlib.sha256(blob).hexdigest()
         meta["keys"] = keys
     if SURVEY:
         meta["survey"] = survey_log(ln, root)
     with replacing(place_files.data(root, ln, "streets.json"), "w") as fh:
         json.dump(meta, fh, separators=(",", ":"))
+    if city and (cache := square_cache(root)):
+        save_squares(cache, meta, buf)
     print(f"wrote {os.path.relpath(place_files.data(root, ln, 'streets.bin'), root).replace(os.sep, '/')} ({off / 1e6:.1f} MB): "
           f"{len(meta_sq)} squares of {len(sq)}, road {n_road}, sidewalk {n_walk} cells, {time.time() - t0:.0f} s")
     return meta
@@ -3019,24 +3028,66 @@ def survey_log(ln, root=ROOT):
     return out
 
 
+def square_cache(root):
+    cache = os.environ.get("TRAMDATA_CACHE")
+    if cache and root == ROOT:
+        return os.path.join(cache, "city-streets", "squares.bin")
+
+
+def save_squares(path, meta, buf):
+    """Keep the last complete generation across worktrees. Never pair a new index with an older payload."""
+    import hashlib
+    from atomic import replacing
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    head = json.dumps({k: meta[k] for k in ("cell", "keys", "squares")}, separators=(",", ":")).encode() + b"\n"
+    with replacing(path, "wb") as f:
+        f.write(hashlib.sha256(head + buf).digest())
+        f.write(head)
+        f.write(buf)
+
+
 def old_squares(root=ROOT, cell=300.0):
-    """The city's written street file for build(changed): (its keys, {(i, j): the square's entry with its "blob"}), or
-    None where there is none, or none with keys of this format and cell."""
+    """The last city build's square keys and compressed blocks. All keys still pass through tile_keys.stale."""
+    import hashlib
     import place_files
     import tile_keys
+    path = square_cache(root)
     try:
-        with open(place_files.data(root, CITY, "streets.json"), encoding="utf-8") as f:
-            meta = json.load(f)
-        with open(place_files.data(root, CITY, "streets.bin"), "rb") as f:
-            buf = f.read()
+        if not path:
+            raise FileNotFoundError
+        with open(path, "rb") as f:
+            digest, head, buf = f.read(32), f.readline(), f.read()
+        if hashlib.sha256(head + buf).digest() != digest:
+            raise ValueError("damaged street cache")
+        meta = json.loads(head)
     except (OSError, ValueError):
+        try:
+            with open(place_files.data(root, CITY, "streets.json"), encoding="utf-8") as f:
+                meta = json.load(f)
+            with open(place_files.data(root, CITY, "streets.bin"), "rb") as f:
+                buf = f.read()
+        except (OSError, ValueError):
+            return None
+        # The local pair may have been interrupted between replacements. Validate each block against its key.
+        path = None
+    try:
+        k = meta["keys"]
+        if k["format"] != tile_keys.FORMAT or meta["cell"] != cell:
+            return None
+        sq = {}
+        for m in meta["squares"]:
+            blob = buf[m["offset"]:m["offset"] + m["bytes"]]
+            ij = m["i"], m["j"]
+            if not path and k["tiles"][square_name(*ij)].get("blob") != hashlib.sha256(blob).hexdigest():
+                k["tiles"].pop(square_name(*ij))
+                continue
+            sq[ij] = {**{x: v for x, v in m.items() if x != "offset"}, "blob": blob}
+        if not path:
+            present = {square_name(*ij) for ij in sq}
+            k["tiles"] = {name: v for name, v in k["tiles"].items() if "blob" not in v or name in present}
+        return k, sq
+    except (KeyError, TypeError, AttributeError):
         return None
-    k = meta.get("keys")
-    if not k or k.get("format") != tile_keys.FORMAT or meta.get("cell") != cell:
-        return None
-    sq = {(m["i"], m["j"]): {**{x: v for x, v in m.items() if x != "offset"}, "blob": buf[m["offset"]:m["offset"] + m["bytes"]]}
-          for m in meta["squares"]}
-    return k, sq
 
 
 def read_streets(ln, root=ROOT, box=None):

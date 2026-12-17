@@ -311,6 +311,17 @@ _BUSY = threading.local()
 _TRACERS = []
 
 
+def reused_reads(reads, root):
+    """Keep inputs of reused street squares in the enclosing step even when no worker reads them this time."""
+    for t in _TRACERS:
+        if t.on and t.root == os.path.abspath(root):
+            t.reused_packages.update(reads.get("packages", {}))
+            for name in (*reads.get("modules", {}), *reads.get("inputs", {})):
+                t.seen(os.path.join(root, name))
+            for name in reads.get("listings", {}):
+                t.seen(os.path.join(root, name), "list")
+
+
 class _Tracer:
     """What one process reads and writes under root, from its install() on; its multiprocessing children run under a
     tracer of their own (`child` below) and leave their part beside the step's record, merged at the end."""
@@ -319,6 +330,7 @@ class _Tracer:
         self.root, self.record = os.path.abspath(root), record
         self.hashes = Hashes(self.root, os.path.join(cache_dir(self.root), "hashes.json"))
         self.inputs, self.lists, self.written, self.removed, self.moved = {}, {}, set(), set(), set()
+        self.reused_packages = set()
         self.lock, self.busy, self.on, self.osmium, self.parts = threading.RLock(), _BUSY, True, False, []
         # (each sectioned file read: how often opened for reading and parsed, its texts as opened, the keys read, read whole)
         self.sec = {}
@@ -505,7 +517,7 @@ class _Tracer:
     def found(self):
         """What this process read and wrote, its children's merged in: (modules, packages, the merged sets)."""
         self.on = False
-        modules, pkgs = set(), set()
+        modules, pkgs = set(), self.reused_packages.copy()
         me = os.path.normcase(os.path.abspath(__file__))
         for name, m in list(sys.modules.items()):
             f = getattr(m, "__file__", None)

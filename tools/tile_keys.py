@@ -55,7 +55,7 @@ EDGE_FILES = ("city.heights.json", "city.styles.json", "city.beds.json", "city.d
               "city.crosslevel.json", "city.cant.json", "city.speeds.json")
 OTHER_FILES = ("city.dtm.json", "city.zps.json", "city.platforms.json", "city.streets.json", "city.geo.json", "ipr.fills.json")
 BINARY = ("city.streets.bin", "city.bld.bin")
-PLACED = tuple(f"data/{n}" for n in ("city.graph.json", *EDGE_FILES, *OTHER_FILES, *BINARY))
+PLACED = tuple(f"data/{n}" for n in ("city.graph.json", *EDGE_FILES, *OTHER_FILES, *BINARY)) + ("reports/city-coverage.json",)
 PLACED_UNDER = ("raw/osm/city-osm/",)   # (the OSM layers' file where no TRAMDATA_CACHE holds it: tools/city_tile.py osm_cache)
 # (read by the block's process, of no ground: the snapshot's name, which tools/city_ground.py build_block notes in a
 # tile's record as what it was built from)
@@ -214,8 +214,11 @@ def load(root=ROOT, mesh=None, osm=True, leave=()):
     no input of themselves: with them their keys never held, the file's squares being others after each build, #1208)."""
     import city_terrain
     import city_tile
+    import city_tiles
     import osm_local
     data = {}
+    if extra := city_tiles.extra(root):
+        data["extra tiles"] = extra
     for name in ("city.graph.json", *EDGE_FILES, *OTHER_FILES):
         p = os.path.join(root, "data", name)
         if os.path.exists(p) and name not in leave:
@@ -351,6 +354,7 @@ def places_of(data, cells, reach=REACH, size=None, origin=None, name=None):
         _add_mesh(S, V, F, o, reach)
     city = city_tile.City(ROOT)
     city._kept["city.graph.json"] = g
+    city._kept["ground"] = dict.fromkeys(data.get("extra tiles", ()), True)
     for i, c in enumerate(S.cells):
         x0, y0, x1, y1 = S.box(c)
         S.s["ground"][i, :2] = h128(sorted(map(tuple, city.ground((x0 - reach, y0 - reach, x1 + reach, y1 + reach)))))
@@ -447,8 +451,8 @@ class _Stretches:
         if part.is_empty:
             return None
         L = line.length
-        ss = [line.project(shapely.Point(c)) for c in shapely.get_coordinates(part)]
-        a, b = min(ss), max(ss)
+        ss = shapely.line_locate_point(line, shapely.points(shapely.get_coordinates(part)))
+        a, b = float(ss.min()), float(ss.max())
         if self.zs is not None and self.zs[i]:
             z, st = self.zs[i], self.zstep
             ia, ib = min(len(z) - 1, int(a // st)), min(len(z) - 1, int(math.ceil(b / st)))

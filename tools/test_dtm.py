@@ -147,6 +147,14 @@ class Build(unittest.TestCase):
         self.assertIn("no set written for the city", log.getvalue())
         self.assertFalse((self.root / "reports/review").exists())      # (the lines' review sets stay the lines')
 
+    def test_extra_city_coverage_reads_a_street_away_from_the_rails(self):
+        self.package({ROAD: ("POLYGON", [(square(1000), None)])}, {ROAD_LINES: ("LINESTRING", [(square(1000), 200.4)])})
+        place = {"line": dtm.CITY, "graph": "abc", "path": [[0, 0], [20, 0]], "green": [], "platforms": [],
+                 "districts": [DISTRICT], "extra": [(990, 0, 1490, 500)]}
+        with redirect_stdout(io.StringIO()):
+            city = dtm.build(dtm.CITY, root=str(self.root), place=place)
+        self.assertEqual([(a["c"], a["l"]) for a in city["areas"]], [("road", 0)])
+
     def test_a_footing_is_no_area_and_kept_only_at_a_deck(self):
         # (#996: the footings' layer, zps_layers.FOOTING, makes no area; with no deck near, no footing is kept)
         src = self.package({ROAD: ("POLYGON", [(square(0), None)]), "Stavba#010000018303_Test": ("POLYGON", [(square(10), None)])},

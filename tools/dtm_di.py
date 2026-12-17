@@ -67,7 +67,7 @@ def sha(path):
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
-def districts(lines=LINES, buffer=0.0, network=False, paths=None):
+def districts(lines=LINES, buffer=0.0, network=False, paths=None, extra=None):
     """Intersect complete line segments (including pathBack), not sampled points or bounding boxes;
     with a buffer, the corridor around them (the ZPS street survey's, dtm_packages.CORRIDOR). With network, also
     every district OSM's tram ways cross by over a metre (DI's: Praha 15's and Štěrboholy's depots and yards,
@@ -89,6 +89,9 @@ def districts(lines=LINES, buffer=0.0, network=False, paths=None):
             paths[line] = unary_union([LineString([p[:2] for p in data[key]])
                                        for key in ('path', 'pathBack') if data.get(key)])
     areas = {line: path.buffer(buffer) if buffer else path for line, path in paths.items()}
+    if extra is not None:
+        # A boundary tile can straddle Prague. Only actual rail paths must be wholly covered below.
+        areas["extra tiles"] = extra
     tram = None
     if network:
         from osm_local import ways as osm_ways

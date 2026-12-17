@@ -827,6 +827,17 @@ class CityChanged(unittest.TestCase):
             places[(1, 0)]["edges"] = "b"
             third, blob3, meta3 = run(root, places)
             got, _ = sp.read_streets(sp.CITY, root=root)
+            cache = os.path.join(root, "squares.bin")
+            with mock.patch.object(sp, "square_cache", return_value=cache):
+                sp.save_squares(cache, meta3, blob3)
+                with open(os.path.join(root, "data", "city.streets.bin"), "wb") as f:
+                    f.write(b"bad")
+                self.assertEqual(run(root, places)[:2], ([], blob3))  # restored without the local file
+                with open(cache, "wb") as f:
+                    f.write(b"truncated")
+                with open(os.path.join(root, "data", "city.streets.bin"), "r+b") as f:
+                    f.write(bytes([blob3[0] ^ 1]))
+                self.assertEqual(run(root, places)[0], [(0, 0)])  # repair only the damaged block
         self.assertEqual(first, [(0, 0), (1, 0), (2, 0)])
         self.assertEqual((again, blob2), ([], blob1))          # (nothing changed: nothing built, the file as it was)
         self.assertEqual(third, [(1, 0)])                       # (one square's records changed: that one built)

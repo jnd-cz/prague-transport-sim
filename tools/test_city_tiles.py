@@ -21,6 +21,20 @@ def track(*pts):
 
 
 class Tiles(unittest.TestCase):
+    def test_expansion_keeps_current_cells_and_deduplicates(self):
+        lines = [track((0, 0), (100, 0))]
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(C.footprint(lines, root), C.tiles(lines))
+            os.makedirs(os.path.join(root, "reports"))
+            path = os.path.join(root, C.COVERAGE)
+            with open(path, "w") as f:
+                json.dump([[E0, N0], [E0 + 8, N0], [E0 + 8, N0]], f)
+            self.assertEqual(C.footprint(lines, root), sorted(C.tiles(lines) + [(E0 + 8, N0)]))
+            with open(path, "w") as f:
+                json.dump([[True, 1]], f)
+            with self.assertRaises(ValueError):
+                C.extra(root)
+
     def test_used_shapes_in_sequence_share_segments_in_both_directions(self):
         import zipfile
         with tempfile.TemporaryDirectory() as root:

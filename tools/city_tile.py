@@ -112,9 +112,17 @@ class City:
         _ = self.lines
         (e0, e1), (n0, n1) = geo.tile_index([box[0], box[2]], [box[1], box[3]])
         cells = [(e, n) for e in range(int(e0), int(e1) + 1) for n in range(int(n0), int(n1) + 1)]
-        sq = np.asarray([shapely.box(*geo.tile_box(e, n)) for e, n in cells], dtype=object)
-        hit = np.unique(self._kept["tree"].query(sq, predicate="dwithin", distance=city_tiles.REACH)[0])
-        return [list(cells[int(k)]) for k in hit]
+        if "ground" not in self._kept:
+            self._kept["ground"] = dict.fromkeys(city_tiles.extra(self.root), True)
+        ground = self._kept["ground"]
+        missing = [c for c in cells if c not in ground]
+        if missing:
+            sq = shapely.box(*np.array([geo.tile_box(*c) for c in missing]).T)
+            hit = self._kept["tree"].query(sq, predicate="dwithin", distance=city_tiles.REACH)[0]
+            ground.update(dict.fromkeys(missing, False))
+            for k in np.unique(hit):
+                ground[missing[k]] = True
+        return [list(c) for c in cells if ground[c]]
 
 
 def runs(v):
@@ -294,7 +302,9 @@ def osm_cache(city):
         code = hashlib.sha256(f.read()).hexdigest()[:8]
     cache = os.environ.get("TRAMDATA_CACHE")
     d = os.path.join(cache, "city-osm") if cache else os.path.join(osm_local.DIR, "city-osm")
-    return os.path.join(d, f"{osm_local.base_id()}-{city.graph['build']}-{code}.pickle")
+    extra = city_tiles.extra(city.root)
+    suffix = "-" + hashlib.sha256(json.dumps(extra).encode()).hexdigest()[:16] if extra else ""
+    return os.path.join(d, f"{osm_local.base_id()}-{city.graph['build']}-{code}{suffix}.pickle")
 
 
 def osm_layers(city, cache=True):

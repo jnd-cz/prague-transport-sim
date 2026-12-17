@@ -319,7 +319,7 @@ def city_tiles_all():
     """The names of the city's tiles: those within the network's reach (tools/city_tiles.py), sorted."""
     import city_tile
     import city_tiles
-    return [tile_name(e, n) for e, n in sorted(city_tiles.tiles(city_tile.City(ROOT).lines))]
+    return [tile_name(e, n) for e, n in city_tiles.footprint(city_tile.City(ROOT).lines, ROOT)]
 
 
 def blocks_of(tiles, n=BLOCK):
