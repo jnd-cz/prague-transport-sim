@@ -61,6 +61,12 @@ def deploys_dir(root):
     return os.path.join(root, "reports", "deploys")
 
 
+def city_path_jobs():
+    """Budget for concurrent route and path steps at the start of a rebuild, before their own memory checks."""
+    free = available_gb() or 0
+    return max(1, min((os.cpu_count() or 2) // 2, 4 if free >= 46 else 3 if free >= 28 else 2 if free >= 20 else 1))
+
+
 def city_street_cores():
     """Six workers on the eight-thread build machine. Leave a quarter of smaller machines free."""
     return max(1, min(6, (os.cpu_count() or 2) * 3 // 4))

@@ -37,6 +37,12 @@ class Pool(unittest.TestCase):
         self.assertGreaterEqual(sysinfo.workers(1.0, most=3), 1)
         self.assertLessEqual(sysinfo.workers(1.0, most=3), 3)
 
+    def test_route_and_path_budget_leaves_room_for_the_other_city_steps(self):
+        from unittest import mock
+        for cpus, free, expected in ((8, 31, 3), (8, 58, 4), (4, 64, 2), (8, 12, 1), (8, None, 1)):
+            with mock.patch.object(os, "cpu_count", return_value=cpus), mock.patch.object(sysinfo, "available_gb", return_value=free):
+                self.assertEqual(sysinfo.city_path_jobs(), expected)
+
     def test_city_street_workers_respect_memory_and_other_pools_keep_half_the_cores(self):
         from unittest import mock
         for cpus, free, expected in ((8, 31, 6), (8, 16, 4), (4, 64, 3), (1, 2, 1)):

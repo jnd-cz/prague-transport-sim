@@ -836,6 +836,10 @@ def main():
         print(__doc__)
         sys.exit(0 if sys.argv[1:] in (["-h"], ["--help"]) else 2)
     lines, par, force = got
+    # Fix the same limits for the scheduler and its children. The children can still shrink to available RAM.
+    from sysinfo import city_path_jobs
+    os.environ.setdefault("TRAM_CITY_JOBS", str(city_path_jobs()))
+    os.environ.setdefault("TRAM_CITY_OVERLAP", "1" if (room_gb() or 0) >= 25 else "0")
     FORCE.update(force)
     CACHE = CACHE or stepcache.Cache(ROOT, stepcache.machine_dir())
     global TIMELINE
