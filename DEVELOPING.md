@@ -560,6 +560,12 @@ A release (#931, #721), on the maintainer's word:
    the same command again goes on from there (a deploy sends only what is not up yet).
 4. Open the site: the menu's version line names the tag, What's new opens, no errors in the console; the release's
    page lists `data-alpha-N.zip`, `MANIFEST.json`, `LICENCES.md` and `release.json`.
+   For a read-only check, run `python -I tools/heavy.py --expect 10m "release check" -- python -P -E tools/release_probe.py alpha-N --restore --site https://sim.8b.cz/`.
+   The tag must be present locally. Without optional flags it checks the public release metadata and file list.
+   `--restore` verifies the archives and files in an empty temporary folder without the cache. `--site` checks
+   the live version, attribution, news headings in both languages and 14 days from today in Prague. A separate
+   clean-machine restore and smoke test remain necessary for #721. If Python cannot build the certificate chain
+   on Windows, `--windows-trust` uses the system curl with native HTTPS verification for the downloads.
 
 ### Feedback
 
