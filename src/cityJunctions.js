@@ -40,6 +40,7 @@ import { Junction, AMBER, PHASE_HOLD } from './junction.js';
 import { PlacementAlong, PASS_NEAR } from './placementAlong.js';
 import { PANTO_FROM_FRONT, T3 } from './tram.js';
 import { rng } from './random.js';
+import { endKey } from './trackGraph.js';
 import { CALL, CLEAR, BUTTON, LOCK, EXCHANGE } from './lineJunctions.js';
 
 export const REACH = 1100;  // m round the player a controller runs (past src/cityTrams.js LEAVE: every tram driven is in it)
@@ -93,6 +94,7 @@ export class CityJunctions {
       }
       if (n) this.recs.push({ rec, x: x / n, y: y / n });
     }
+    this._sharedHeads(placed);
     this.ctl = new Map();        // ctl -> { J, born, rand, since: Map(group -> the clock its stop began), buttons }
     this.epoch = 0;              // counts the controllers made: a tram's memory knows which it has met
     this.routes = new WeakMap(); // a route -> { along, signals, points }
@@ -104,6 +106,63 @@ export class CityJunctions {
     // how many calls did } (kept over the controller's remaking)
     this.walks = new Map();
     this.walkersPress = false; // (the traffic's walkers press the buttons: no random presses, step)
+  }
+
+  // Palackého náměstí from Výtoň (maintainer, #1382): two successive heads. Past the platform
+  // a surveyed head and a generated one on the two legs of a fork describe one face. They
+  // share a check-in and show conflicting movements. Keep both groups for the driving rules.
+  _sharedHeads(placed) {
+    const { graph, heads } = this, hide = new Set();
+    const entry = (h) => endKey(h.edge, h.dir > 0 ? 0 : 1);
+    for (const turn of heads) {
+      const d = placed.get(turn.key);
+      if (!d.approach || !d.pole || turn.goDir === 'straight') continue;
+      const [rec] = this.byHead.get(turn.key);
+      for (const trunk of graph.passes.get(entry(turn)) || []) {
+        const sw = graph.switches.get(trunk);
+        if (sw?.legs.length !== 2) continue;
+        const leg = sw.legs.find((l) => l !== entry(turn));
+        const h = heads.find((x) => x.ctl === turn.ctl && entry(x) === leg && x.goDir === 'straight');
+        if (!h || placed.get(h.key).pole) continue;
+        if (!rec.conflicts.some(([a, b]) => (a === h.g && b === turn.g) || (a === turn.g && b === h.g))) continue;
+        if (!rec.contacts?.some((c) => c.kind === 'in' && c.groups.includes(h.g) && c.groups.includes(turn.g))) continue;
+        h.turn = turn; h.pole = d.pole;
+        hide.add(turn);
+        // The platform signal lets a tram turn the other way or continue to this fork.
+        for (const first of heads) {
+          if (placed.get(first.key).approach !== d.approach) continue;
+          const before = graph.switches.get(entry(first) ^ 1);
+          if (before?.legs.length === 2 && before.legs.includes(trunk ^ 1)) {
+            first.pole = placed.get(first.key).pole;
+            first.fork = { trunk: before.trunk, through: trunk ^ 1, side: turn.goDir === 'right' ? 'left' : 'right' };
+          }
+        }
+      }
+    }
+    this.heads = heads.filter((h) => !hide.has(h));
+  }
+
+  // The physical face may show go for the other movement while ours is at stop. The
+  // autopilot and the driver's penalty still read show() for their own movement alone.
+  face(h, game) {
+    const { turn, fork } = h;
+    if (turn && (this.aspect(turn) !== 'stop' ||
+        (this.aspect(h) === 'stop' && this.called(turn) && (!this.called(h) || this.toGo(turn) < this.toGo(h))))) return this.show(turn);
+    // RideGame.sigs is keyed by head AND pass. Only the current route's passes
+    // count, and only the nearest one's direction where the run returns here.
+    if (this._passesOf !== game.signals) {
+      this._passesOf = game.signals;
+      this._passes = new Map();
+      for (const s of game.signals) {
+        if (!this._passes.has(s.key)) this._passes.set(s.key, []);
+        this._passes.get(s.key).push(s);
+      }
+    }
+    const s = game.tram.s, passes = this._passes.get(h.key);
+    const own = passes?.reduce((a, b) => Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a);
+    const sh = this.show(own?.jn ?? h);
+    if (fork) sh.goDir = this.graph.switches.get(fork.trunk).set === fork.through ? 'straight' : fork.side;
+    return sh;
   }
 
   // The traffic's side (#1193): its lights on the city's lanes and its walkers' crossings (src/traffic.js _cityLights,
