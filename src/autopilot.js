@@ -244,8 +244,9 @@ export class Autopilot {
     // stop before the junction was hit as we pulled away, line 17 s 16851)
     for (const c of g.carsCrossing || []) {
       if (c.s <= tr.s) continue;
-      // A crossing car coming towards us still has the rest of its crossing to cover.
-      const s = c.near > tr.s ? Math.min(c.near, c.s) : c.s;
+      // On slippery rail allow for a car crossing towards us to reach the near end
+      // before we can stop. On dry rail keep tracking the car as it moves.
+      const s = mu < 0.2 && c.near > tr.s ? Math.min(c.near, c.s) : c.s;
       consider(s - 6, false, 'car');
       if (s - tr.s < 60 && tr.v > 1) hazard = true;
     }
