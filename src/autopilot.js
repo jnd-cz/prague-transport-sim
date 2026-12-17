@@ -244,8 +244,11 @@ export class Autopilot {
     // stop before the junction was hit as we pulled away, line 17 s 16851)
     for (const c of g.carsCrossing || []) {
       if (c.s <= tr.s) continue;
-      consider(c.s - 6, false, 'car');
-      if (c.s - tr.s < 60 && tr.v > 1) hazard = true;
+      // On slippery rail allow for a car crossing towards us to reach the near end
+      // before we can stop. On dry rail keep tracking the car as it moves.
+      const s = mu < 0.2 && c.near > tr.s ? Math.min(c.near, c.s) : c.s;
+      consider(s - 6, false, 'car');
+      if (s - tr.s < 60 && tr.v > 1) hazard = true;
     }
     // Towards a stop or a signal the plan is one curve to the point, without a crawl at its end: the pedal changes then
     // come only from the deceleration still needed (aNeed), and once braking for it the drive pedal stays off (#351:
@@ -478,7 +481,9 @@ export class Autopilot {
     // (coasting in to a point, over what the drive may reach: holding a limit it pressed step 1 against a slight climb 105 m before
     // Kubánské náměstí, between braking for the limit and braking for the stop, line 22 seeds 2 and 3)
     const coastingIn = fixedAt !== null && tr.v > vtDrive + 0.3;
-    this.input.switchBtn = button;
+    // Keep a live button held through the turn's contact. A request to drive can precede
+    // traction current by several steps. Releasing it then threw the switch before Sídliště Petřiny (#1203).
+    this.input.switchBtn = button || !!(this.input.switchBtn && wantPower === true && tr.eq.buttonLive);
     // slippery rail: sand pulling away where it decides something, and braking on a slide (the equipment eases off a step): on every slip
     // and slide the box, then 90 s for a shift, was dry half way along, and then a leaf patch on 50 ‰ could not be left at all
     // (a moment longer than the slip it stops: sand flickering on and off is no use). Pulling away, only where slipping wheels
@@ -510,7 +515,11 @@ export class Autopilot {
     // sanded, it crept 3 m over it, line 9 seed 1 in autumn; a patch sanded holds 2.5 times as much)
     const railA = (sanded) => 9.81 * (sanded ? sandedMu(g.muAt(tr.s)) : g.muAt(tr.s)) * muSpeed(tr.v) + 9.81 * gradeHere;
     const needStop = fixed && stopAt !== null && tr.v > 0.8 ? (tr.v * tr.v) / (2 * Math.max(0.5, stopAt - tr.s)) : 0;
-    this.railSand = mu < 0.2 && needStop > Math.max(0.3, 1.1 * railA(false)) && tr.sand > 0;
+    // On a leaf patch while braking for a point, even the last 0.1 m/s² can exceed
+    // the grip left after a descent. Sand as the front reaches it so the rear axles
+    // also have sand when the shoes apply (Krymská, line 22, autumn seeds 2 and 5).
+    const sandFloor = onCurve && tr.notch < 0 && g.muAt(tr.s) < 0.07 ? 0 : 0.3;
+    this.railSand = mu < 0.2 && needStop > Math.max(sandFloor, 1.1 * railA(false)) && tr.sand > 0;
     // (a leaf patch the driver sees, on slippery rail: at speed off the drive pedal until the tram is over it, as a careful driver eases off
     // and tries again with less power (#265); pulling away or up a climb, where that would stall it, the drive stays on and it sands as
     // the first axle crosses (drivers sand while accelerating only where getting moving would be hard). Unsanded on the drive pedal any step spins on a patch's 0.06, and each spin is the pedal off and a press again:

@@ -114,12 +114,15 @@ export class Footways {
       for (const g of rec.groups) { if (!this.groups.has(g)) this.groups.set(g, []); this.groups.get(g).push(rec); }
       crossings.push(rec);
     }
-    // on a platform: a walk of an edge the platform's outline holds (its access at distance 0)
-    for (const [, , edge, , d] of net.accesses || []) {
+    // on a platform: a walk of an edge the platform's outline holds (its access at distance 0); every access kept, the
+    // ways onto the platforms for a run's stops (#1203: src/stopAccess.js)
+    const accesses = [];
+    for (const [platform, , edge, mm, d] of net.accesses || []) {
+      accesses.push({ platform, edge, m: mm / 1000, d: d / 100, tile: tileKey });
       if (d !== 0) continue;
       for (const w of this.byEdge.get(edge) || []) if (w.tile === tileKey && !w.plat) { w.plat = true; this.counts.plat++; }
     }
-    this.byTile.set(tileKey, { walks, doors, crossings });
+    this.byTile.set(tileKey, { walks, doors, crossings, accesses });
     this.counts.tiles++;
     this.counts.walks += walks.length;
     this.counts.doors += doors.length;
@@ -129,6 +132,28 @@ export class Footways {
 
   // the walks of a cell's index ([walk, s]), for the traffic's spawning and counts
   cellAt(i, j) { return this.index.get(`${i},${j}`); }
+
+  // (#1203) the platforms' accesses held, where a walk of their edge holding them is held too: { platform (data/
+  // city.platforms.json's index), edge, m (along it), d (m from the platform's outline), tile, walk, s (on the walk), x, y }.
+  // A run starts at its first point's edge vertex, its m along the edge `at0` within half a station (src/footways.js set):
+  // the access's place on it within that
+  accesses() {
+    const out = [];
+    for (const T of this.byTile.values()) {
+      for (const a of T.accesses || []) {
+        let walk = null;
+        for (const w of this.byEdge.get(a.edge) || []) {
+          const s = a.m - w.at0;
+          if (s < -0.5 || s > w.path.length + 0.5) continue;
+          if (!walk || w.tile === a.tile) walk = w;
+        }
+        if (!walk || walk.under) continue;
+        const s = Math.max(0, Math.min(walk.path.length, a.m - walk.at0)), q = walk.path.at(s);
+        out.push({ ...a, walk, s, x: q.x, y: q.y });
+      }
+    }
+    return out;
+  }
 
   // the walks a crossing is on: those ending at its place, and over the tracks those passing within TRK_NEAR of it
   _walksAt(rec) {

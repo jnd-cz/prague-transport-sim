@@ -86,7 +86,7 @@ export function readObjects(buf) {
 // texture metres { w, h }. `cut`: the bridge models (`k` 1) are cut for the tiles by the build (tools/tile_bridges.py:
 // the trams' space out of them, their tops under the ground), and are drawn as they are, in concrete with the roofs;
 // without it they are left out, as the page cuts them along a route only (src/buildings.js). `lm`: the landmarks'
-// corners by plan to each one's index (src/cityLandmarks.js landmarkCorners): a building with LANDMARK_SHARE of its
+// corners by plan to all their buildings (src/cityLandmarks.js landmarkCorners): a building with LANDMARK_SHARE of its
 // corners in one landmark's is that landmark's, its walls and roofs apart in `lm` ({ walls, roof }) to take the
 // landmarks' haze, the landmarks' indices in `found` (#1320).
 export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = null) {
@@ -96,9 +96,21 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
   const landmarkOf = (v0, count) => {
     if (!lm || ![0, 1, 2].some((k) => k < count && lm.has(cell(v0 + k)))) return -1;
     const votes = new Map();
-    for (let i = v0; i < v0 + count; i++) { const l = lm.get(cell(i)); if (l !== undefined) votes.set(l, (votes.get(l) || 0) + 1); }
+    let top = -Infinity;
+    for (let i = v0; i < v0 + count; i++) {
+      top = Math.max(top, xyz[i * 3 + 2]);
+      const owners = lm.get(cell(i));
+      if (owners) for (const l of owners) votes.set(l, (votes.get(l) || 0) + 1);
+    }
+    // A low annex can share most of its corners with a tower. The tiles sink the foot, but
+    // both files keep the roof (allow for rounding the model and the tile separately).
+    top = header.o[2] + top * q;
     let best = -1, n = 0;
-    for (const [l, k] of votes) if (k > n) { best = l; n = k; }
+    for (const [l, k] of votes) {
+      if (Math.abs(l.top - top) > 2 * q) continue;
+      if (k > n) { best = l.index; n = k; }
+      else if (k === n) best = -1;
+    }
     return n >= LANDMARK_SHARE * count ? best : -1;
   };
   let v = 0, drawn = 0, bridges = 0, landmarks = 0;

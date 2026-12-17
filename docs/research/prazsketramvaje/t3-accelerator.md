@@ -164,9 +164,8 @@ book: the positions are not fixed (*нефиксированные*), i.e. no de
   ([ucebnice] via [t3.md](t3.md)) [B].
 - Emergency brake (*nouzová brzda*) = pedal pressed at once to its end: electric + track brakes,
   shoe brakes join at the end ([ckd03] p. 7) [A].
-- Contacts BK1 (closed from the station position to the end) and BK10 (closed from ≈2° to the end)
-  exist; their purpose is not described in the pages read (probably signalling, e.g. brake lights)
-  [inferred].
+- BK1 covers the station position through full stroke. BK10 closes just off rest and lights the ordinary
+  stop lamps through VŘ7. K2 bypasses BK10 ([ckd24] §7.5, 1-38-370444 F, wires 343–362).
 - Wording differences: [ckd24] p. 15 says LO is held only by its current coil "from the 3rd brake step";
   the HG 14 program (BK8 open from ≈20°) and [rubook] ("BK8 (0–4)") say from step 5; the forum says
   "near the 5th step, close to the parked position" ([mf1]). Step 5: the wiring diagram's program
@@ -529,7 +528,9 @@ Variables: v (m/s), p (accelerator position 1–99, continuous), I (car current)
   R_damp and the start currents below with the wiring diagram's values.)
 - **Drive, p < 75**: 600 = I·(R_acc(p) + R_damp) + 2·(E + I_m·R_m). R_acc(p) [assumed]: linear,
   R_acc = 2.835 Ω × (77 − p)/76 [inferred, 8.1]. R_damp = 1.05 Ω, then 0.7, then 0 in the first
-  ≈0.2 s [A, 8.1]. Solve for I each tick (bisection on I_m).
+  ≈0.2 s [A, 8.1]. Within a TE 022 chart interval the rpm at 300 V is linear in motor
+  current. Multiplying the voltage balance by this rpm gives a quadratic. `motorCurrent` in
+  `src/tr37.js` finds the interval and takes the smaller root. Below 60 A it uses linear flux.
 - **Limiting relay**: if I < I_set·0.97 → p += 20·dt; if I > I_set·1.15 → p −= 20·dt; else hold
   (band [assumed]; the real relay chatters). Under this rule the current at standstill reaches its
   setting once p ≈ 7 (step 1) to ≈46 (step 5), after 0.3–2.3 s; with the dampers the very first
@@ -637,6 +638,32 @@ confirms 7.43 for these cars [A].
   → SN → DBR → B2 rest contact → MR → LS, with the safety relay RB in the return [A]. **M1** via P1 or
   Z1 (a direction chosen); **M2** via ZR2 (75–99); **F2** in coasting via R1's rest contact (behind
   BK2), in drive via ZR3 (95–99) and M2; **F1** via ZR6 (85–99) [A].
+- **Neutral on the move** (#640). On 1-38-370444 F, M1 at rest feeds wire 226. Parallel P1 and Z1
+  contacts feed 226a and B1/B2. With PZ in 0 both open in normal operation. B2 loses the pilot motor
+  circuit and the accelerator holds position. The direction contactors also open the motor loops.
+  [K-report, 7–8 February 2019](https://www.k-report.net/diskuse/archiv2019/48/4424-archiv-1.html)
+  has this account from Boris (3413, 3414) and a different circuit described by Jenki (5423).
+  In `tools/test_traction.py`, an empty car switched to neutral at full speed on a 30 ‰ descent
+  accelerates from 80.6 to 82.1 km/h in six seconds. The accelerator stays at 99, motor current zero.
+  The Vehicles menu sets one circuit for the player's set. The factory SU circuit is the default.
+  The early T3 option models Jenki's account by omitting the P1/Z1 interlock in the B1/B2 feed [C].
+  The discussion reports Prague rewiring and a jolt on an SU. We have no verified drawing for a
+  specific rebuilt car, so a fleet number or body shape never selects a circuit.
+- **Reconnection current** (#640). At a fixed 50 km/h after six seconds in neutral the factory circuit
+  holds position 85 and recovers 53 A. The early option runs down to 2.5. Previously the brake solver
+  stopped at 2 × 390 A, the end of the TE 022 chart. Above the last point we now hold back-EMF per rpm
+  and torque per ampere constant [assumed saturation]. Solve the remaining voltage drop directly.
+  During a surge the pilot motor and the assumed 0.2 s current lag advance at most 5 ms at a time.
+  The 750 A maximum relay interrupts traction only. The cab meter still has its 600 A scale.
+  `tram.eq.peakBrakeA` records the simulated per-car peak since the shift started.
+  With early wiring the fixed-speed peak is about 1.71 kA. An empty car initially at 50 km/h on
+  level track coasts for six seconds, then slides on reconnection and peaks near 1.34 kA.
+  The city and line steps give the same peaks at 30, 50 and 70 km/h in `tools/test_traction.py`.
+  These peaks are model estimates. We have no measured transient, commutation limit or damage threshold.
+- **Handing over to the shoes** (#640). Each 1/30 s line tick advances the equipment and wheels
+  twice, at the city's 1/60 s step. A coarser step could miss the LO drop. After 16 s on drive 2
+  down 25 ‰ with 140 passengers in two cars, a direct change to brake 5 took 126.62 m to stop
+  on the line. Both pages now take 59.37 m in that test, against 59.84 m at 480 Hz.
 - The button **TLM** (*tlačítko průjezdu mycím strojem*, "washing plant") bridges SN and DBR [A]: LS
   and M1 close without line voltage. M1 releases the shoe brakes (BR1), so this is the circuit behind
   DP's procedure for a car stopped on a section insulator: unpark, press "Mycí stroj" with the drive
@@ -691,7 +718,7 @@ confirms 7.43 for these cars [A].
 | BK7, then BK6 | the last part of the stroke | track brakes K2, then K1 |
 | BK8 | 0 to between steps 4 and 5 | LO's voltage coil: **LO hand-over from step 5** (answers open question 4) |
 | BK9 | 0 to between steps 2 and 3 | BR1 hold |
-| BK10 | just off 0 to the end | (not traced) |
+| BK10 | just off 0 to the end | ordinary stop lamps, bypassed by K2 |
 | ZR1 | 1–80 | accelerator lamp |
 | ZR2 | 75–99 | M2 |
 | ZR4 / ZR6 / ZR5 / ZR3 | 80 / 85 / 90 / 95–99 | field stages F4 / F1 / F3 / F2 |

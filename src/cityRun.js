@@ -159,16 +159,15 @@ export function runRoute(day, byShape, ways, id, max = Infinity, plan = null, { 
   return { rec, run, vehicle: at?.vehicle ?? null, trips, why, endAt };
 }
 
-// Where each trip's run ends for the player (the menu's warning): Map(trip id -> the stop's name) for the trips whose
-// chain (runRoute from them on) ends at a turn with no way forward. Each vehicle is chained from its first trip, and
-// again from the trip after each such end.
+// The menu's warning: Map(trip id -> the stop's name) for just the trip that reaches a turn with no way forward.
+// Earlier trips of its chain may even leave that same stop (#1382). Chain again from the trip after each such end.
 export function runEnds(day, byShape, ways) {
   const out = new Map();
   for (const run of day.runs) for (const v of run.vehicles) {
     for (let k = 0; k < v.trips.length;) {
       const x = runRoute(day, byShape, ways, v.trips[k]);
       if (x.error) { k++; continue; }
-      if (x.endAt) for (const t of x.trips) out.set(t.id, x.endAt);
+      if (x.endAt) out.set(x.trips.at(-1).id, x.endAt);
       k += x.trips.length;
     }
   }

@@ -25,7 +25,7 @@ export const ORBIT_EL = 0.3;
 // right mirror shown; the cab's load transfer, eased; the cab view's magnification, eased towards the target (G held:
 // ZOOM); the outside view's orbit
 export function makeView() {
-  return { chase: false, look: 0, lookTarget: 0, mirrorOn: true, camAcc: 0, zoom: 1, zoomTarget: 1,
+  return { chase: false, look: 0, lookTarget: 0, tilt: 0, tiltTarget: 0, mirrorOn: true, camAcc: 0, zoom: 1, zoomTarget: 1,
     orbit: { yaw: 0, pitch: 0, k: 1, drag: 0 } };
 }
 
@@ -64,6 +64,7 @@ export function poseCamera(camera, view, { model, s, tram, route, profile, dt, t
   const yaw = Math.atan2(fwd.x, -fwd.z); // the lead car's heading (route frame: atan2 of east, north)
   const bob = Math.sin(t * 9) * 0.012 * Math.min(1, Math.abs(tram.v) / 8);
   view.look += (view.lookTarget - view.look) * Math.min(1, dt * 6);
+  view.tilt += (view.tiltTarget - view.tilt) * Math.min(1, dt * 9);
   // the cab pitches with the track (bogie-to-bogie slope) plus a little load transfer
   const slope = Math.atan2(profile.height(s - 3.2) - profile.height(s - 10.8), 7.6);
   // load transfer follows the acceleration smoothly (it drops to 0 in one frame when the tram
@@ -76,7 +77,7 @@ export function poseCamera(camera, view, { model, s, tram, route, profile, dt, t
   camera.rotation.set(0, 0, 0);
   camera.rotation.order = 'YXZ';
   camera.rotation.y = -yaw + view.look;
-  camera.rotation.x = pitch;
+  camera.rotation.x = pitch + view.tilt;
   // sway, and the lean into a canted curve
   camera.rotation.z = Math.sin(t * 1.3) * 0.002 * Math.min(1, tram.v / 8) + route.rollAt(s - 3);
 }

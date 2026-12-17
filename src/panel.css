@@ -13,7 +13,7 @@
 #dash .pz { position: absolute; left: 0; bottom: 0; height: 240px; transform-origin: 0 100%; }
 #dash .band { position: absolute; top: 0; bottom: 0; width: 0; will-change: transform; }
 .sec { position: absolute; top: 0; height: 240px; }
-body.pcompact #dash .full, body:not(.pcompact) #dash .cmp, body:not(.pportrait) #dash .cp, body.pportrait #dash .cl { display: none; }
+body.pcompact #dash .full, body:not(.pcompact) #dash .cmp { display: none; }
 #dash .ctl, #dash .gm, #dash .cmp, #dash .meter, #dash .lstrip, #dash .speedo, #dash .crank, #dash .terminal, #dash .paper, #pSheet { pointer-events: auto; }
 
 /* the car's surfaces */
@@ -32,7 +32,7 @@ body.pcompact #dash .full, body:not(.pcompact) #dash .cmp, body:not(.pportrait) 
 .wallsurf::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 14px; background: linear-gradient(#202423, #4a504d); }
 .sideplate { position: absolute; border-radius: 6px; background: linear-gradient(#a4aaa7, #8c928f); box-shadow: inset 0 0 0 1px rgba(0,0,0,.25), 0 3px 6px rgba(0,0,0,.35); }
 .sideplate.dark { background: linear-gradient(#8e9491, #767c79); }
-.crank { position: absolute; cursor: help; }
+.crank { position: absolute; cursor: pointer; }
 .crank svg .fig2 { font: 700 11px var(--f-label); fill: #222; text-anchor: middle; }
 .ctl .pos { position: absolute; transform: translate(-50%, -50%); font: 600 .87em/1 var(--f-label); color: #1d1f1e; pointer-events: none; }
 
@@ -160,10 +160,9 @@ body:not(.passist) .alamp:not([data-a="deadman"]), body:not(.passist):not(.pdead
 .paper tr.done td { color: #8a877c; text-decoration: line-through; text-decoration-color: #b8b2a0; }
 .warnplate { position: absolute; background: var(--sticker); color: #1d1d1d; font: 600 10px/1.15 var(--f-label); text-transform: uppercase; padding: 4px 6px; border-radius: 2px; text-align: center; }
 
-/* the compact strips */
+/* the folded desktop strip */
 #dash .cmp { position: absolute; left: 50%; bottom: 0; transform-origin: 50% 100%; overflow: hidden; border-radius: 10px 10px 0 0; cursor: pointer; }
 #dash .cl { width: 600px; height: 88px; }
-#dash .cp { width: 380px; height: 112px; }
 #dash .cmp .surface { border-radius: 10px 10px 0 0; }
 #dash .cmp .alamps { position: absolute; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); gap: 3px; }
 #dash .cmp .alamp { font-size: 7px; }
@@ -176,9 +175,8 @@ body:not(.passist) .alamp:not([data-a="deadman"]), body:not(.passist):not(.pdead
 #pSheet { position: fixed; left: 0; right: 0; bottom: var(--dashH); z-index: 7; height: min(250px, calc(100vh - var(--dashH) - 40px)); display: none; flex-direction: column;
   background: rgba(16,21,18,.95); border: 1px solid var(--glass-edge); border-bottom: 0; border-radius: 14px 14px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,.5); }
 body.shift #pSheet.open { display: flex; }
-body.touch.pportrait #pSheet { bottom: calc(var(--dashH) + 72px); height: min(330px, calc(100vh - var(--dashH) - 200px)); }
-@media (orientation: landscape) and (max-height: 520px) { body.touch #pSheet { left: var(--padL); right: var(--padR); } }
 #pSheet .tabs { display: flex; align-items: center; gap: 5px; padding: 6px 8px 4px; overflow-x: auto; flex: none; }
+#pSheet .tabs .parts { display: flex; gap: 5px; overflow-x: auto; }
 #pSheet .tabs button { font: 600 13px/1 system-ui, sans-serif; color: #e9e4d4; background: #26302a; border: 1px solid #3a463f; border-radius: 16px; padding: 7px 11px; white-space: nowrap; touch-action: manipulation; }
 #pSheet .tabs button[aria-pressed="true"] { background: #e9e4d4; color: #121614; border-color: #e9e4d4; }
 #pSheet .tabs .x { margin-left: auto; padding: 7px 10px; }
@@ -199,3 +197,161 @@ body.touch.pportrait #pSheet { bottom: calc(var(--dashH) + 72px); height: min(33
 #pTip .pill { font: 600 11px/1.5 system-ui, sans-serif; border-radius: 9px; padding: 0 7px; }
 #pTip .pill.sim { background: #cfeed2; color: #13501d; } #pTip .pill.no { background: #e6e1d2; color: #5c5848; } #pTip .pill.aid { background: #d4e6fb; color: #123d6b; }
 @media (prefers-reduced-motion: reduce) { .ctl .knob, .meter .ptr, .ctl .tog .lever, .ctl .cam .handle, .speedo .ndl { transition: none; } }
+
+/* #661. The mobile centre shares the desktop desk's SVG instruments, switches and lamps.
+   Give the entire plate to its switch and at least 44 px to each half of Směr. */
+#touchDesk, body.touch #dash .cmp, body.touch #dash .full, body:not(.touch) #pSheet [data-map], body:not(.touch) #pSheet [data-desk] { display: none; }
+body.touch #dash { left: var(--safeL); right: var(--safeR); bottom: var(--safeB); background: var(--paint); pointer-events: auto; }
+body.touch #touchDesk { display: grid; position: relative; margin: auto; max-width: 1120px; height: 100%; gap: 4px 6px; padding: 7px 6px 4px;
+  grid-template-columns: var(--dial) repeat(2, 1fr) var(--meterW) .45fr var(--meterW) repeat(3, 1fr) var(--keysW);
+  grid-template-rows: 40% 34px 1fr;
+  grid-template-areas: "speed myci stop amp slot volt havar couv napeti keys"
+                       "speed lamps lamps lamps lamps lamps lamps lamps lamps keys"
+                       "speed lower lower lower lower lower lower lower lower keys"; }
+#touchDesk .surface { border-radius: 0; }
+#touchDesk .speedo { grid-area: speed; align-self: center; border-radius: 50%; background: #525955; padding: 3px; box-shadow: 0 3px 6px #0007; }
+#touchDesk .speedo svg { width: 100%; height: auto; }
+#touchDesk .speedo .fig { font-size: 19px; }
+#touchDesk .digits { display: none; }
+#touchDesk.fast .speedo { background: #f3422d; }
+#touchDesk .meter { inset: auto !important; height: 100% !important; width: 100% !important; }
+#touchDesk [data-c=amp] { grid-area: amp; }
+#touchDesk [data-c=volt] { grid-area: volt; }
+#touchDesk [data-c=myci] { grid-area: myci; }
+#touchDesk .slot { grid-area: slot; height: 70%; align-self: center; }
+#touchDesk [data-c=havar] { grid-area: havar; }
+#touchDesk [data-c=couv] { grid-area: couv; }
+#touchDesk [data-c=napeti] { grid-area: napeti; }
+#touchDesk .stop { grid-area: stop; appearance: none; background: transparent; padding: 0; border: 0; }
+#touchDesk .well { grid-area: lower; display: flex; padding: 0 5px 3px; gap: 4px; border-radius: 6px; }
+#touchDesk .well:after { content: ''; position: absolute; inset: auto 0 -3px; height: 4px; border-radius: 4px; background: linear-gradient(#e2e5e3,#b8bdba 45%,#8e9390); }
+#touchDesk .ctl, #touchDesk .well, #touchDesk .speedo, #touchDesk .meter, #touchDesk .slot, #touchDesk .lstrip {
+  position: relative; min-width: 0; min-height: 0; }
+#touchDesk .ctl { inset: auto !important; flex: 1; width: auto; height: auto; font-size: var(--knob); justify-content: center; }
+#touchDesk .plate { font: 700 var(--letters)/1 'Arial Narrow',Arial,sans-serif; padding: 0 1px; height: 26px; max-width: 98px; }
+#touchDesk .bezel { width: 2.48em; height: 2.48em; margin-top: -1px; }
+#touchDesk .stop .bezel { font-size: 115%; }
+#touchDesk .ctl.tog .tog { font-size: 86%; margin: 8px 0 2px; }
+#touchDesk .ctl.tog .plate { height: 17px; margin: 0; }
+#touchDesk [data-c=smer] { flex: 1.65; min-width: 90px; }
+#touchDesk [data-c=smer] .plate { width: 78px; }
+#touchDesk [data-c=smer]::before, #touchDesk [data-c=smer]::after { position: absolute; top: 43%; transform: translateY(-50%); color: #17201c; font-size: 18px; }
+#touchDesk [data-c=smer]::before { content: '◀'; left: 3px; }
+#touchDesk [data-c=smer]::after { content: '▶'; right: 3px; }
+#touchDesk .lstrip { grid-area: lamps; inset: auto !important; width: 100% !important; font-size: 11px !important; align-items: center; gap: 2px; padding: 2px 6px; }
+#touchDesk .lstrip .lab { font: 600 10px/1.2 'Arial Narrow',Arial,sans-serif; letter-spacing: 0; height: 12px; }
+#touchDesk .lstrip .ed { display: none; }
+#touchDesk .lstrip .off { fill: #616763; }
+#touchDesk .lstrip .led, #touchDesk .lstrip svg { height: 15px; }
+#touchDesk.ready [data-c=dvere2] .plate { background: #a4efab; }
+#touchDesk .glass { grid-area: keys; position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center;
+  font: 700 12px/1.1 system-ui; color: #f5f2e7; text-transform: uppercase; border: 1px solid #091310; padding: 1px; gap: 3px; border-radius: 6px;
+  background: linear-gradient(#27312e,#121c19); touch-action: none; box-shadow: 0 1px #fff7; min-width: 0; min-height: 44px; height: calc((100% - 10px) / 3); }
+#touchDesk .glass:active, #touchDesk .glass.lit { background: #8dcaff; color: #14201b; }
+#touchDesk .glass.warn { background: #922116; }
+#touchDesk .command { align-self: start; }
+#touchDesk .command b { font: 700 18px monospace; color: var(--green); }
+#touchDesk .command small { font-size: 12px; text-transform: none; }
+#touchDesk .sand { align-self: center; }
+#touchDesk .sand::before { content: ''; width: 18px; height: 6px; background: #0b100f; box-shadow: 0 1px #68726e; border-radius: 2px; }
+#touchDesk .more { align-self: end; }
+#touchDesk .more::before { content: '•••'; font-size: 15px; line-height: .8; }
+body.touch:not([data-desk=centre]) #touchDesk :is(.slot,[data-c=myci],[data-c=havar],[data-c=couv],[data-c=napeti],.lab,.odo,.kmh,.command small) { display: none; }
+body.noVolt #touchDesk [data-c=volt], body.noLights #touchDesk [data-c=svetl], body.noFlash #touchDesk [data-c=houk] { display: none; }
+body.touch:not([data-desk=centre]) #touchDesk .digits { display: block; position: absolute; bottom: 11%; left: 50%; transform: translateX(-50%); background: #101413; color: white; font: 700 14px/1 monospace; }
+body.touch:not([data-desk=centre]) #touchDesk .speedo .fig { font-size: 21px; }
+body.touch:not([data-desk=centre]) #touchDesk .speedo .fig:nth-of-type(even) { display: none; }
+body.touch:not([data-desk=centre]) #touchDesk .plate:not(.y) { height: 24px; }
+body.touch[data-desk=low] #touchDesk { grid-template-columns: var(--dial) var(--meterW) var(--meterW) var(--keysW) minmax(0,1fr) var(--keysW);
+  grid-template-rows: 24px 1fr; grid-template-areas: "speed amp volt stop lamps keys" "speed amp volt stop lower keys"; }
+body.touch[data-desk=low].noVolt #touchDesk { grid-template-columns: var(--dial) var(--meterW) var(--keysW) minmax(0,1fr) var(--keysW);
+  grid-template-areas: "speed amp stop lamps keys" "speed amp stop lower keys"; }
+body[data-desk=low] #touchDesk .sand, body[data-desk=low] #touchDesk .more { height: calc(50% - 2px); }
+body[data-desk=low] #touchDesk .sand { align-self: start; }
+body[data-desk=low] #touchDesk .stop { align-self: start; height: calc(100% - 46px); }
+body[data-desk=low] #touchDesk .stop .plate { height: 19px; }
+body[data-desk=low] #touchDesk .stop .bezel { font-size: 12px; }
+body[data-desk=low] #touchDesk .command { grid-area: stop; align-self: end; height: 44px; }
+body.touch[data-desk=narrow] #touchDesk { padding: 7px 5px 4px; gap: 3px 4px; grid-template-columns: var(--dial) var(--meterW) repeat(3, minmax(0,1fr));
+  grid-template-rows: 1fr 22px 60px; grid-template-areas: "speed amp stop sand more" "speed amp lamps lamps lamps" "lower lower lower lower lower"; }
+body[data-desk=narrow] #touchDesk .sand { grid-area: sand; height: 100%; }
+body[data-desk=narrow] #touchDesk .more { grid-area: more; height: 100%; }
+body[data-desk=narrow] #touchDesk .command { grid-area: speed; height: 100%; background: transparent; box-shadow: none; border: 0; align-items: end; justify-content: end; }
+body[data-desk=narrow] #touchDesk .command b { background: #101413; border-radius: 3px; font-size: 13px; padding: 2px; }
+body[data-desk=narrow] #touchDesk .lstrip { padding: 1px 5px; gap: 0; }
+body[data-desk=narrow] #touchDesk .lstrip svg { height: 12px; }
+body.touch.flatDesk #dash { left: calc(var(--safeL) + var(--side)); right: calc(var(--safeR) + var(--side)); }
+/* On a very short and narrow screen Doors II already gives the warning before closing. */
+body.tightDesk #touchDesk [data-c=nevyst] { display: none; }
+
+/* The same clearances place the HUD, mirror and pedals. */
+body.touch { --safeL: env(safe-area-inset-left, 0px); --safeR: env(safe-area-inset-right, 0px);
+  --safeT: env(safe-area-inset-top, 0px); --safeB: env(safe-area-inset-bottom, 0px);
+  --edge: calc(var(--pad) + 22px); --floor: calc(var(--dashH) + var(--safeB) + 10px); }
+#touch button { pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; padding: 3px 8px; border: 1px solid #fff4; border-radius: 8px;
+  min-height: 44px; min-width: 44px; color: #fff; background: #16201ef2; font: 700 13px/1 system-ui; }
+#touch button[hidden] { display: none; }
+#touch button.down, #touch button.lit { background: #83d798; color: #15241b; }
+#touch button.warn { background: #ac291a; }
+#touch .pause { position: absolute; top: calc(var(--safeT) + 10px); left: calc(var(--safeL) + var(--left)); width: 46px; height: 46px; }
+#touch .pause:before { content: ''; display: block; border-inline: 5px solid currentColor; width: 6px; height: 19px; margin: auto; }
+#touch .context { position: absolute; bottom: var(--floor); left: calc(var(--safeL) + var(--edge)); right: calc(var(--safeR) + var(--edge));
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+#touch .pedal { position: absolute; bottom: var(--floor); width: var(--pad); display: flex; flex-direction: column-reverse; border-radius: 13px;
+  overflow: hidden; box-shadow: 0 0 0 2px #151717,0 1px 0 3px #8f9490,0 4px 7px #0008; }
+#touch .B { left: calc(var(--safeL) + 12px); --lit: #ffc16a; }
+#touch .J { right: calc(var(--safeR) + 12px); --lit: #91ebaa; }
+body.flatDesk #touch .pedal { bottom: calc(var(--safeB) + 10px); }
+body.flatDesk #touch .context { right: calc(var(--safeR) + var(--right) + var(--mirror) + 6px); }
+body.shortKeys #touch .context { flex-wrap: nowrap; gap: 3px; }
+body.shortKeys #touch .context button { padding: 2px; font-size: 11px; overflow-wrap: anywhere; }
+body.tightDesk #touch .context [data-k=c] { display: none; }
+#touch .pedal button { position: relative; display: grid; place-items: center; height: var(--step); border-radius: 0; border: 0;
+  font: 700 clamp(16px,2vw,20px)/1 system-ui; color: #f1eee4;
+  background: linear-gradient(90deg,#090b0b,#fff2 4px,transparent 6px,transparent calc(100% - 6px),#090909),
+    repeating-linear-gradient(#17191a 0 1px,#484a49 2px,#333636 3px,#232625 5px,#141515 6px,#111 7px);
+  box-shadow: inset 0 1px #7779,inset 0 -2px #0e0e0e; }
+#touch .pedal button:before { content: ''; position: absolute; height: 55%; width: 3px; border-radius: 3px; background: var(--lit); }
+#touch .B button:before { left: 5px; }
+#touch .J button:before { right: 5px; }
+#touch .pedal span { background: #191b1be8; border-radius: 5px; padding: 4px 3px; }
+#touch .pedal .down { box-shadow: inset 0 0 0 2px var(--lit), inset 0 0 20px #0009; }
+#touch .down span { background: var(--lit); color: #15221e; }
+body.touch #mirror { top: calc(var(--safeT) + 10px); right: calc(var(--safeR) + var(--right)); bottom: auto; height: auto; width: var(--mirror); pointer-events: auto; touch-action: manipulation; }
+body.touch #mirror.large { width: min(36vw,30vh,220px); top: calc(var(--safeT) + 64px); right: calc(var(--safeR) + var(--edge)); }
+body.touch #help, body.touch:not(.touchMap) #minimap { display: none; }
+body.touch #minimap { left: calc(var(--safeL) + var(--edge)); right: auto; top: calc(var(--safeT) + 68px); width: min(36vw,32vh,220px); height: auto; }
+body.touch #top { left: calc(var(--safeL) + var(--left) + 54px); width: var(--head); max-width: none; transform: none; justify-content: center;
+  top: calc(var(--safeT) + 9px); gap: 4px; white-space: nowrap; flex-wrap: nowrap; }
+body.touch #top > div { padding: 5px 8px; min-width: 0; overflow: hidden; }
+body.touch #top > div > div { text-overflow: ellipsis; overflow: hidden; }
+body.touch #top #line, body.touch #top #clock, body.touch #top #score { flex: none; }
+body.touch #line { font-size: 19px; }
+body.touch #nextstop .name, body.touch #trip .dir, body.touch #clock, body.touch #score, body.touch #pax { font-size: 15px; }
+body.touch #trip { display: block; max-width: 25%; }
+body.touch #pax { width: 112px; flex: none; }
+body.touch #clock .dev { font-size: 11px; max-width: 112px; }
+body.touch:not([data-hud=full]) #trip, body.touch:is([data-hud=stop],[data-hud=clock],[data-hud=mid]) #pax,
+body.touch:is([data-hud=stop],[data-hud=clock]) #score, body.touch[data-hud=stop] #clock { display: none; }
+/* The mirror image is in the scene beneath the CSS roof. Keep the whole picture clear. */
+body.touch #cab .roof { height: 10px; }
+body.touch #notices { position: fixed; top: calc(var(--safeT) + 69px); pointer-events: none;
+  left: calc(var(--safeL) + var(--left) + 54px); width: var(--head); }
+body.touch #assist, body.touch #msgs { position: static; transform: none; max-width: 100%; gap: 4px; }
+body.touch #assist .chip { font-size: 12px; padding: 3px 7px; }
+body.touch #msgs { margin-top: 5px; font-size: 13px; }
+body.touch #perf { top: calc(var(--safeT) + 66px); left: calc(var(--safeL) + var(--edge)); font-size: 10px; max-width: 34vw; overflow: hidden; }
+body.touch #rideBox { bottom: calc(var(--floor) + 52px); left: 50%; transform: translateX(-50%); max-width: calc(var(--head) - 30px); }
+body.touch #pausePanel { z-index: 8; max-width: calc(100vw - 2 * var(--edge) - 12px); top: 50%; transform: translate(-50%, -50%); max-height: 70vh; overflow-y: auto; }
+body.touch #pSheet { bottom: calc(var(--dashH) + var(--safeB)); height: min(340px, calc(100vh - var(--dashH) - var(--safeB) - var(--safeT) - 60px));
+  left: calc(var(--safeL) + var(--edge)); right: calc(var(--safeR) + var(--edge)); }
+body.touch #pSheet .tabs button { min-width: 44px; min-height: 44px; padding-inline: 8px; flex: none; }
+body.touch #pSheet .pane { overflow-y: auto; }
+body.flatDesk #pSheet .tabs { padding-block: 0 2px; }
+body.flatDesk #pSheet .gamepane { padding: 0; }
+body.flatDesk #pSheet .gamepane button { min-height: 44px; }
+body.flatDesk #pSheet .body { margin-bottom: 0; }
+@media (orientation: portrait) and (min-height: 700px) {
+  body.touch #pSheet { bottom: calc(var(--floor) + var(--stripH) + 6px); left: var(--safeL); right: var(--safeR);
+    height: min(340px, calc(100vh - var(--floor) - var(--stripH) - var(--safeT) - 66px)); }
+}

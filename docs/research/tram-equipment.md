@@ -675,7 +675,12 @@ The held equipment recordings are the door-fault file and a T6A5 chopper-tone im
 
   The T3's hypoid mesh at 6.57·v Hz (394 Hz at 60 km/h) falls in that gear band [D]. Gear and motor noise grow with
   torque. Drive runs at 220–480 A, braking at 140–250 A until step 5, so braking at the same speed is quieter [D].
-  A recording's spectrum against the table above tells mesh from motor.
+  In the 7 November 2026 recording of T3SUCS 7290, two bands track speed at about 25.3 and 105 Hz per m/s.
+  Their ratio fits the pinion and armature slots (29/7). Both run about 7% above the table for new wheels.
+  For five 2 m/s bands from 4 to 14 m/s, the mean of the median peaks near the higher tone in 200 ms windows
+  was 6 dB higher accelerating than at steady speed. Braking gave a similar rise. GPS and acceleration
+  distinguish changes in speed, not pedal positions. The attribution is tentative. The quieter brake in
+  the game is a listening adjustment (maintainer, 2026-12-14).
 - **The rebuilt cars** (Caletka's talk slides, `other/caletka-2007-tramvajove-vozy-ng.pdf`) [S]:
   - the T3M buzzes: its TV1 chopper at 25–400 Hz;
   - the T3R.P whistles: TV Progress analogue (8211–8321) more and all the time, digital (8322–8599) loudly only when

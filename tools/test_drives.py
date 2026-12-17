@@ -39,7 +39,7 @@ RUN = """async (only) => {
     const stops = (o.stops || []).map((s, i) => ({ name: 'S' + i, target: s, served: false, waiting: 0, alight: 0, alightFrac: 0, request: false, sched: 0, zone: [s - 2.5, s + 3] }));
     const ahead = o.ahead ? { ...o.ahead, v: 0 } : null;
     const g = {
-      tram: tr, clock: 0, stops, nextStop: 0, doorState: 'closed', muBase: o.mu ?? 0.3, muAt, obstacles: [], carsOnTrack: [], carsCrossing: [], switches: [], opts: { autoIrc: true },
+      tram: tr, onRun: !!o.onRun, clock: 0, stops, nextStop: 0, doorState: 'closed', muBase: o.mu ?? 0.3, muAt, obstacles: [], carsOnTrack: [], carsCrossing: [], switches: [], opts: { autoIrc: true },
       climate: { tout: 15, tin: 20, tcab: 20, saloon: 0, cab: 0, flap: false },
       profile: { grade: (s) => (o.grade ? o.grade(s) : 0) },
       signals: (o.signals || []).map((x) => ({ s: x.s, cross: x.s + 15, state: 'go', states: x.states })),
@@ -65,6 +65,7 @@ RUN = """async (only) => {
       for (const x of g.signals) for (const [t, state] of x.states) if (T >= t) x.state = state;
       if (ahead) { for (const [t, v] of ahead.moves) if (T >= t) ahead.v = v; ahead.s += ahead.v * h; }
       if (o.crossing) g.carsCrossing = T >= (o.crossing.from ?? 0) && T <= (o.crossing.to ?? Infinity) ? [o.crossing] : [];
+      if (o.crossing?.near != null && g.carsCrossing.length) R.clearance = o.crossing.near - tr.s;
       const plan = pilot.step(g, h) || {};
       tr.update(h, { grade: g.profile.grade(tr.s), doorsOpen: g.doorState !== 'closed', mu: muAt, weather: o.weather ?? (o.leaves ? 'leaves' : 'dry'), sandKey: !!pilot.input.sand });
       if (tr.slip) R.slipSecs += h;
@@ -132,6 +133,10 @@ RUN = """async (only) => {
     ...[62, 64, 66, 68, 70, 72].map((t) => ({ name: `car crossing just past the stop, uphill, at ${t} s`, stops: [20, 600], limit: 50, pax: 60, grade: uphill(0.02), crossing: { s: 603, from: t, to: t + 2 } })),
     // (the car gone, the brake it took comes off soon enough to reach the point: it rolled out 5 m short up 40 per mille, line 17 at Palackého náměstí)
     ...[58, 60, 62, 64, 66].map((t) => ({ name: `car crossing just past the stop, up 40 per mille, at ${t} s`, stops: [20, 600], limit: 50, pax: 60, grade: uphill(0.04), crossing: { s: 603, from: t, to: t + 1.5 } })),
+    // (on either page, hold the live switch button until the pantograph is past the contact even if
+    // the drive pedal is requested again: at 19.7 km/h it was still braking on step 3 there, #1203)
+    { name: 'city turn at a falling limit', onRun: true, stops: [20, 272], limits: [[0, 50], [195, 20]], grade: uphill(0.01), pax: 10, contact: 180 },
+    { name: 'line turn at a falling limit', onRun: false, stops: [20, 272], limits: [[0, 50], [195, 20]], grade: uphill(0.01), pax: 10, contact: 180 },
     // (a turn: current through the pantograph under the contact, without the drive pedal once braking for the stop)
     ...[[600, 25], [600, 40], [600, 55], [600, 150], [600, 400]].map(([s, d]) => ({ name: `turn under a contact ${d} m before the stop`, stops: [20, s], limit: 50, pax: 60, contact: s - d })),
     // (still at speed there, already braking: nothing but the drive pedal can draw the current)
@@ -150,10 +155,16 @@ RUN = """async (only) => {
     // on every slip; with it empty a patch on 50 per mille can never be left (three runs stuck for good on lines 9 and 17)
     { name: 'leaves, level', stops: [20, 700], limit: 50, pax: 60, mu: 0.15, leaves: true },
     // snow: the rail at 0.12, packed snow and ice at the pedestrian crossings 0.08 (src/game.js; #265)
+    // Pohořelec, line 22: a car commits at the far end while we pull away. Wait clear until it has crossed.
+    { name: 'snow, car crossing towards us', stops: [20, 200], mu: 0.12, weather: 'snow', leaves: true, crossing: { s: 56, near: 40, to: 40 } },
     { name: 'snow, level', stops: [20, 700], limit: 50, pax: 60, mu: 0.12, weather: 'snow', patches: [[300, 308], [690, 698]], patchMu: 0.08, leaves: true },
     { name: 'snow, down 40 per mille', stops: [20, 700], limit: 50, pax: 60, mu: 0.12, weather: 'snow', grade: uphill(-0.04), patches: [[690, 698]], patchMu: 0.08, leaves: true },
     { name: 'snow, up 40 per mille', stops: [20, 500], limit: 30, pax: 100, mu: 0.12, weather: 'snow', grade: uphill(0.04), leaves: true },
     { name: 'leaves, up 50 per mille', stops: [20, 500], limit: 30, pax: 60, mu: 0.15, grade: uphill(0.05), leaves: true },
+    // Krymská, autumn seeds 2 and 5: on a descent the shoes locked the wheels on
+    // unsanded rail at 3 km/h. The patch can end before the sign while the rear car is still on it.
+    ...[[38, 350, 403], [46, 333, 391]].map(([pax, a, b]) => ({ name: `leaves, down 50 per mille, patch to ${b} m`,
+      stops: [20, 400], grade: (s) => s < 290 ? 0 : s < 330 ? -0.067 : -0.05, limit: 50, pax, mu: 0.15, patches: [[a, b]], leaves: true })),
     { name: 'leaves, a patch before the stop', stops: [20, 600], limit: 50, pax: 60, mu: 0.15, patches: [[520, 590]], leaves: true },
     { name: 'leaves, a patch at a red signal', stops: [20, 900], limit: 50, pax: 60, mu: 0.15, patches: [[440, 500]], signals: [{ s: 500, states: [[0, 'stop'], [100, 'go']] }], leaves: true },
     { name: 'leaves, standing on a patch up 50 per mille', stops: [20, 60, 500], limit: 30, pax: 60, mu: 0.15, grade: uphill(0.05), patches: [[40, 90]], leaves: true },
@@ -203,6 +214,8 @@ def checks(r):
         # (the comfort penalty starts at 1.5 m/s², src/game.js; up 80 ‰ the climb alone slows the tram at 0.78, and the shoes coming in
         # at 4 km/h for a stop 20 m from the start blip it to 1.56 for a quarter of a second)
         want(r["maxDecel"] <= (2.5 if "green turns red" in name else 1.8 if "just past" in name else 1.6 if "up 80" in name else 1.5), f"decelerated at {r['maxDecel']} m/s²")
+    if name == "snow, car crossing towards us":
+        want(r["clearance"] > 3, f"entered the crossing before the car had cleared it: {r['clearance']:.2f} m left")
     if "contact" in r:
         want(r["contact"]["drawn"], f"no current under the contact: {r['contact']}")
     if name in TIMES:

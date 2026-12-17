@@ -15,7 +15,7 @@ Volba *Model tramvaje* v menu vybírá jeden ze tří, uvedených v `assets/vehi
 | model | kde | z čeho | licence | co se hýbe |
 |---|---|---|---|---|
 | podrobný, pohyblivý (výchozí) | `assets/t3h/`, loader `src/rigged.js` | glTF (`.glb`) a `rig.json` s názvy pohyblivých dílů | CC BY-NC 4.0 | dveře, sběrač, podvozky, kola, spřáhla, čelisti kolejnicových brzd, brzdová světla, směrovky, dálková světla; lehčí úroveň pro vzdálené cizí tramvaje |
-| podrobný, klasický | `src/models.js` (`loadDetailedT3`), `assets/t3/` | glTF s jednou texturou; stáhne se při výběru | CC BY-NC 4.0 | nic |
+| podrobný, klasický | `src/models.js` (`loadDetailedT3`), `assets/t3/` | glTF s jednou texturou; stáhne se při výběru | CC BY-NC 4.0 | světlomety, směrovky, obrysová, koncová, brzdová a couvací světla |
 | jednoduchý (vestavěný) | `src/t3simple.js` | kód: tvary změřené na výkresech T3 a na fotkách správce projektu, nátěr malovaný na plátno | AGPL-3.0 | podvozky, kola, spřáhla, sběrač; světla podle stavu (brzdová, směrovky, dálková) |
 
 `makeT3({ line, cars, vehicle, dest, run, variant })` v `src/models.js` postaví soupravu jako vozidlo s tímto id. Naši tramvaj vytváří `src/main.js`, cizí tramvaje `src/traffic.js`.
@@ -172,12 +172,13 @@ python -I tools/export_t3h_rig.py --out assets/t3h/rig.json
   sítěmi.
 - **Nápisy:** `setConsistLine(model, line, dest, run)` překreslí tabule s číslem linky, směrovou ceduli
   a pořadí (textury z plátna, `src/models.js`), `setNextStop` boční panel T3M.
-- **Stav:** `poseT3(model, { doors, collector, braking, track, indicate, clock, highBeam })` (`src/models.js`):
+- **Stav:** `poseT3(model, { doors, collector, braking, track, indicate, clock, highBeam, tail, head, reverse })` (`src/models.js`):
   dveře 0–1, výška trolejového drátu nad kolejnicí pro sběrač (pod jeho pracovním rozsahem se stáhne), brzdová
   světla, magnety kolejnicových brzd, směrovky (`'left'`, `'right'`, `'hazard'` nebo nic, blikají podle `clock`:
   `src/lamps.js`), dálková světla. Vozidlo s rigem bere vše, co rig jmenuje (`poseRigged`), vestavěný vše kromě dveří a čelistí
-  (`poseSimple`). Světlomety a koncová světla svítí, kdykoli je tramvaj v provozu, čelo soupravy jen na prvním voze,
-  červená světla zádi (koncová a brzdová) na každém voze. Náš řidič ovládá směrovky a dálková světla klávesami;
+  (`poseSimple`). Všechny tři modely v nabídce sdílejí obvody světel v `src/lamps.js`. Klasický vůz používá původní
+  rohové svítilny. Při načtení dostane na zadní čelo dvě přídavná brzdová světla a mezi ně bílé couvací světlo
+  podle vestavěného modelu. Náš řidič ovládá směrovky a dálková světla klávesami,
   autopilot a cizí tramvaje dávají směrovky samy (`src/indicators.js`) a cizí T3M ukazuje další zastávku
   (`setNextStop`).
 - **Cizí tramvaje** (`src/traffic.js`) se objevují a mizí přes `setOpacity`, po materiálech: vlastní

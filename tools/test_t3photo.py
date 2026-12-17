@@ -195,7 +195,7 @@ CHECK = """async () => {
     return frontMaterials.includes(first?.object);
   }));
   checks.frontWaistMatchesVariant = hit([.25, 1.61, 8], [0, 0, -1], [shell, redShell])?.object === (early ? shell : redShell);
-  checks.rearMarkerMatchesVariant = hit([0, 1.04, -8], [0, 0, 1], [m])?.object.material.name === (early ? 'Prague_red_enamel' : 'Ivory_enamel');
+  checks.rearMarkerMatchesVariant = hit([0, 1.04, -8], [0, 0, 1], [m])?.object.material.name === (early ? 'Prague_red_enamel' : 'T3_light_rev');
   const routePlate = m.getObjectByName('Route_plate'), routeBounds = new THREE.Box3().setFromObject(routePlate);
   checks.routePlateFollowsBrow = routeBounds.min.y > 2.65 && routeBounds.max.y < 3.02 && routePlate.rotation.x < -.08 && routePlate.rotation.x > -.25;
   const frontCoupler = m.getObjectByName('Coupler_front');
@@ -266,6 +266,22 @@ CHECK = """async () => {
   checks.glbVehicleIdentity = names.includes('Tatra_T3_' + variant) && importedSaloon.referenceCar === variant
     && JSON.stringify(importedSaloon.passengerSeats) === JSON.stringify(seats);
   bindPhotoT3(gltf.scene);
+  const shipped = (await new GLTFLoader().loadAsync('/assets/t3photo/tatra-t3-' + variant + '.glb')).scene;
+  bindPhotoT3(shipped);
+  for (const [kind, car] of Object.entries({ studio: m, exported: gltf.scene, shipped })) {
+    const lights = car.rig.lights, level = fn => lights[fn]?.[0].emissiveIntensity;
+    const cases = [
+      [{ tail: false }, 0, 0, 0], [{}, .35, 0, 0], [{ braking: true }, 2, 0, 0],
+      [{ track: 1 }, 2, 0, 0], [{ track: 2 }, 2, 2, 0], [{ reverse: true }, .35, 0, 2],
+    ];
+    checks[kind + 'Lights'] = cases.every(([pose, corner, extra, rev]) => {
+      s.pose(car, pose);
+      return level('corner') === corner && level('extra') === (early ? undefined : extra)
+        && level('rev') === (early ? undefined : rev)
+        && !car.getObjectByName('Exterior_details_Tail_lens').material.emissiveIntensity;
+    });
+    s.pose(car);
+  }
   s.pose(gltf.scene, { doors: [1, .5, 0], pantograph: .3, wipers: 1 });
   checks.importedRigMoves = near(Math.abs(gltf.scene.rig.doors[0].pairs[0].outer.rotation.y), T3_PHOTO.doorMaxAngle)
     && near(gltf.scene.rig.wipers[0].rotation.z, -.63) && near(gltf.scene.rig.wipers[1].rotation.z, .63)

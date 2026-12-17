@@ -8,8 +8,8 @@ Needs the line's data (python -I tools/snapshot.py data-fetch); skips without it
 in the page (a 14 m box in the T3's dimensions with a red block on its nose, a GLB facing +X) and served beside the
 repository's vehicles with its vehicle.json and a line in assets/vehicles.json, as a folder in assets/ would be;
 so is tools/test_rigged.py's rigged sample (#467), and a broken manifest (no names). Checks: the menu lists the index's vehicles in order with their names
-in both languages and leaves the broken one out; the Sounds row offers the hybrid its shipped pack beside the
-built-in sounds (the default), keeps the pick over a reload and the shift plays it (#636), and is hidden for the others; picking each starts a shift with it (the right model, its cars, no
+in both languages and leaves the broken one out; each shipped T3 starts with Saloon by default,
+offers the built-in sounds and remembers the choice per model. The sample vehicles have no Sounds row; picking each starts a shift with it (the right model, its cars, no
 page errors), AI trams use it, it credits itself; the sample stands facing +Z with its nose forward and its wheels'
 plane on the rails. The manifests themselves: tools/test_vehicles.py.
 """
@@ -59,7 +59,7 @@ PICK = r"""async (id) => {
     await new Promise((r) => setTimeout(r, 200));
   }
   const m = window.tramModel, u = m?.userData || {};
-  const out = { vehicle: u.vehicle, kind: u.kind, cars: u.cars?.length, attrib: $('attrib').textContent,
+  const out = { vehicle: u.vehicle, kind: u.kind, cars: u.cars?.length, attrib: $('attrib').textContent, audioCredit: $('soundCredit').textContent,
     sounds: window.game?.audio?.pack?.id ?? null, fellBack: window.game?.audio?.fellBack ?? [] };
   if (u.kind === 'gltf') {
     // in the car's own axes: the nose forward (+Z), the body's floor of the box on the rail plane's side
@@ -155,13 +155,18 @@ def main():
                     r["menu"]["cs"] = menu()
                     page.evaluate("import('/src/i18n.js').then((m) => m.setLang('en'))")
                     r["brokenWarned"] = any("vehicle broken left out" in w for w in warns)
-                # the sounds the vehicle offers; the hybrid's shipped pack by default (assets/vehicles.json defaultSounds,
+                # the sounds the vehicle offers; the T3s' shared pack by default (assets/vehicles.json defaultSounds,
                 # #1202), the built-in ones picked and kept over a reload, the pack picked again and played
-                page.evaluate("(id) => { const s = document.getElementById('optModel'); s.value = id; s.dispatchEvent(new Event('change')); }", vid)
+                select_model = "(id) => { const s = document.getElementById('optModel'); s.value = id; s.dispatchEvent(new Event('change')); }"
+                page.evaluate(select_model, vid)
                 sounds = page.evaluate(SOUNDS)
                 if vid == "t3h":
                     pick = "(v) => { const s = document.getElementById('optSounds'); s.value = v; s.dispatchEvent(new Event('change')); }"
                     page.evaluate(pick, "")
+                    page.evaluate(select_model, "t3simple")
+                    if page.evaluate(SOUNDS)["value"] != "jnd.t2r6004":
+                        fails.append("choosing synthesis for t3h also changed t3simple")
+                    page.evaluate(select_model, "t3h")
                     page.reload(timeout=300000)
                     page.wait_for_function(MENU, timeout=300000)
                     sounds["afterReload"] = page.evaluate(SOUNDS)["value"]
@@ -193,13 +198,15 @@ def main():
         if credit and credit not in g["attrib"]:
             fails.append(f"{vid}: its credit is not in the credits")
         sp = g["menuSounds"]
-        if vid == "t3h":
+        if vid in ("t3h", "t3", "t3simple"):
             pack = json.load(open(os.path.join(ROOT, "assets", "jnd.t2r6004", "sounds.json"), encoding="utf-8"))
             want = [["", "Built-in"], ["jnd.t2r6004", pack["names"]["en"]]]
-            if sp["hidden"] or sp["options"] != want or sp["value"] != "jnd.t2r6004" or sp.get("afterReload") != "":
-                fails.append(f"t3h: the Sounds row {sp}, wants {want} with the pack by default and the built-in sounds' pick kept over a reload")
+            if sp["hidden"] or sp["options"] != want or sp["value"] != "jnd.t2r6004" or (vid == "t3h" and sp.get("afterReload") != ""):
+                fails.append(f"{vid}: the Sounds row {sp}, wants {want} with Saloon by default and the saved choice after reload")
+            if "Jan Tichavský" not in g["audioCredit"]:
+                fails.append(f"{vid}: missing original recording credit in About")
             if g["sounds"] != "jnd.t2r6004" or g["fellBack"]:
-                fails.append(f"t3h: the shift sounds with {g['sounds']} (fell back: {g['fellBack']}), wants the picked jnd.t2r6004 in Ogg")
+                fails.append(f"{vid}: the shift sounds with {g['sounds']} (fell back: {g['fellBack']}), wants the picked jnd.t2r6004 in Ogg")
         elif not sp["hidden"] or g["sounds"] is not None:
             fails.append(f"{vid}: the Sounds row {sp} and the pack {g['sounds']}, wants no row and the built-in sounds")
         if g["ai"] and set(g["ai"]) != {vid}:

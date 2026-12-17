@@ -236,16 +236,20 @@ MEASURE = r"""async () => {
     const lp = car.userData.lamps, C = lp.geo.attributes.color.array;
     let x = 0, y = 0;
     for (const r of lp.byFn[fn]) for (let i = r.start * 3; i < (r.start + r.count) * 3; i++) { x += C[i]; y += lp.lit[i]; }
-    return x / y > 0.9;
+    const level = x / y;
+    return level < 0.4 ? '' : fn !== 'corner' ? fn : level > 1 ? 'brake' : 'tail';
   };
-  const fns = ['head', 'pos', 'tail', 'brake', 'rev', 'indL', 'indR'];
-  const lampsOf = () => [a, b].map((car) => fns.filter((f) => litOf(car, f)).join(' '));
+  const fns = ['head', 'pos', 'corner', 'extra', 'rev', 'indL', 'indR'];
+  const lampsOf = () => [a, b].map((car) => fns.map((f) => litOf(car, f)).filter(Boolean).join(' '));
   const beams = () => [a, b].map((car) => !!car.children.find((o) => o.name === 'beams')?.visible);
   out.lampState = { rest: lampsOf() };
   models.poseT3(m, { braking: true, indicate: 'left', clock: 0.1 }); out.lampState.left = lampsOf();
   models.poseT3(m, { indicate: 'left', clock: 0.5 }); out.lampState.leftDark = lampsOf();
   models.poseT3(m, { braking: false, indicate: 'hazard', clock: 0.1 }); out.lampState.hazard = lampsOf();
   models.poseT3(m, { indicate: null, clock: 0, highBeam: true }); out.lampState.off = lampsOf(); out.lampState.beams = beams();
+  models.poseT3(m, { track: 1 }); out.lampState.rearOnly = lampsOf();
+  models.poseT3(m, { control: false }); out.lampState.noControl = lampsOf();
+  models.poseT3(m, { control: true, track: 0 });
   models.poseT3(m, { highBeam: false }); out.lampState.beamsOff = beams();
   // the autopilot's and the AI trams' indicators (src/indicators.js) on a made-up route: straight to 100 m, a 90 deg
   // turn to the left of 20 m radius, straight on; a switch on the straight at 30 m (no turn) and one at 100 m (the
@@ -318,6 +322,8 @@ SHOTS = r"""async ({ kinds }) => {
     bogie: persp([-5, 0.9, 3.4], [0, 0.45, 3.2], 32), display: persp([-6.5, 2.0, 1.2], [-1.25, 2.0, 3.2], 34),
     coupler: persp([-1.9, 1.0, 9.6], [0, 0.6, 7.0], 30), top,
     litFront: persp([-4.5, 1.7, 15], [0, 1.3, 7], 22), litRear: persp([4.5, 1.7, -15], [0, 1.2, -7], 22),
+    tail: persp([0, 1.15, -12], [0, 1.05, -7], 17), stop: persp([0, 1.15, -12], [0, 1.05, -7], 17),
+    rescue: persp([0, 1.15, -12], [0, 1.05, -7], 17), reverse: persp([0, 1.15, -12], [0, 1.05, -7], 17),
     curve: persp([-5.5, 1.3, 0.6], [0.3, 0.6, 0], 40), gear, lowered: persp([-12, 4.6, 3.1], [0, 3.5, 3.1], 30),
   };
   const out = {};
@@ -331,6 +337,7 @@ SHOTS = r"""async ({ kinds }) => {
       if (m.userData.rigged) (await import('/src/rigged.js')).poseRigged(m, { doors: 0, braking: false, track: 0 });
       if (view === 'lowered') models.poseT3?.(m, { collector: 0 }); // (main has none)
       // the lamps lit (#436): the high beams and the left indicators in front, braking with the left indicators behind
+      if (['stop', 'rescue', 'reverse'].includes(view)) models.poseT3(m, { braking: true, track: view === 'rescue' ? 2 : 0, reverse: view === 'reverse' });
       if (view === 'litFront' || view === 'litRear') models.poseT3?.(m, { braking: view === 'litRear', indicate: 'left', clock: 0.1, highBeam: view === 'litFront' });
       models.setNextStop(m, 'Palmovka');
       scene.add(m);
@@ -410,8 +417,10 @@ def judge(r):
         # lamps (the rear corners) while braking, the indicators on every car blinking 1.5 times a second, the reversing
         # lamp off, the high beams' glow on the leading car
         "the lamps in service: the front's on the leading car, the tail lamps on every car": r["lampState"]["rest"] == ["head pos tail", "tail"],
-        "braking with the left indicators: the brake lamps and the left indicators on every car": r["lampState"]["left"] == ["head pos tail brake indL", "tail brake indL"],
-        "the indicators' dark half": r["lampState"]["leftDark"] == ["head pos tail brake", "tail brake"],
+        "braking with the left indicators: the brake lamps and the left indicators on every car": r["lampState"]["left"] == ["head pos brake indL", "brake indL"],
+        "the indicators' dark half": r["lampState"]["leftDark"] == ["head pos brake", "brake"],
+        "K2 bypasses BK10 while control is on": r["lampState"]["rearOnly"] == ["head pos brake", "brake"]
+        and r["lampState"]["noControl"] == r["lampState"]["rest"],
         "the hazard lights: both sides": r["lampState"]["hazard"] == ["head pos tail indL indR", "tail indL indR"],
         # indicators when turning at a junction and when stopping at a street-level stop across a car lane (maintainer,
         # 2026-11-10), at such a stop the right ones from braking to the start; at a turn from 50 m before the switch

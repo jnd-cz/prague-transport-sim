@@ -26,7 +26,7 @@ import { Between } from './between.js';
 import { Autopilot } from './autopilot.js';
 import { createRun } from './run.js';
 import { junctionTurns, indicating } from './indicators.js';
-import { signalsAt } from './lamps.js';
+import { signalsAt, tramLights } from './lamps.js';
 import { Inspect } from './inspect.js';
 import { Review, parseAt } from './review.js';
 import { CITY, startCity } from './cityMain.js';
@@ -105,7 +105,7 @@ if (params.get('cars') !== 'line') for (const n of CITY_CAR_FILES) load.prefetch
 load.prefetch('data/city.routes.json'); // (the timetable's routes over it, src/routeFile.js)
 load.prefetch('data/tiles/far.bin'); // (the city's far ground, src/farGround.js, #715 stage D; data before it has none)
 load.prefetch('data/tiles/landmarks.bin'); // (the city's landmarks and silhouette, src/cityLandmarks.js; the same)
-if (params.get('lists') !== 'line') load.prefetch('data/city.placement.json'); // (what stands on the track, src/cityLists.js)
+load.prefetch('data/city.placement.json'); // (the wire's supports even with ?lists=line, src/cityLists.js)
 if (params.get('lists') !== 'line' && params.get('junctions') !== '0') load.prefetch('data/city.junctions.json'); // (the junctions' controllers, src/lineJunctions.js)
 // the tram models (assets/vehicles.json, #455): the ones loaded at start downloaded with the line
 const vehicles = await loadRegistry((u) => load.get(u));
@@ -428,7 +428,8 @@ initHelp();
 initPackages({ onChange: () => vehicleMenu.refresh() });
 onLangChange(() => { legacyLines.label = t('menu.legacyLines'); menuTexts(); vehicleMenu.refresh(); const v = selTrip.value; fillTrips(); selTrip.value = v; touch.labels(); });
 // on-screen controls on a phone or tablet (src/touch.js): buttons that send the keys
-const touch = new TouchControls({ deadman: () => game?.opts.deadman, sheet: () => hud.panel.toggleSheet() });
+const touch = new TouchControls({ deadman: () => game?.opts.deadman });
+hud.touch = touch;
 // a gamepad (src/gamepad.js): its buttons and triggers send the keys too
 const pad = new Gamepad({
   onConnect: (id) => game?.msg(t('msg.pad', { name: id.replace(/\s*\(.*$/, '') }), 'info', 4),
@@ -503,7 +504,7 @@ const picker = initRunPicker({
 // over these (window.startRun), as clicking Start with the menu set that way
 function menuOpts() {
   return {
-    vehicle: $('optModel').value, sounds: $('optSounds').value,
+    vehicle: $('optModel').value, sounds: $('optSounds').value, wiring: $('optWiring').value,
     cars: $('optCars').value === 'auto' ? lineCars : +$('optCars').value,
     controls: controlMode(), weather: $('optWeather').value, temp: $('optTemp').value,
     trip: +selTrip.value, startStop: +selStop.value,
@@ -573,7 +574,7 @@ async function start(extra = {}, o = menuOpts()) {
   showLine(game.line);
   game.onLineChange = showLine;
   debugOverlay.reset();
-  Object.assign(lamps, { indicate: null, high: false, held: false, turns: junctionTurns(route, game.switches), kerb: game.stops.filter((st) => st.vienna).map((st) => st.target) });
+  Object.assign(lamps, { indicate: null, night: true, high: false, held: false, turns: junctionTurns(route, game.switches), kerb: game.stops.filter((st) => st.vienna).map((st) => st.target) });
   game.lamps = lamps; // (the console and tests: the junction turns and kerb stops found, the lamps' state)
   controls.reset();
   window.run = run;
@@ -734,10 +735,10 @@ function placeTram(s) {
   if (!game) return;
   // the doors, the brake lamps and the track-brake shoes from the game; the collector on the wire (over the first car,
   // lower under a structure: ground.wire, src/wire.js, #71); the indicators and the high beams
-  const braking = tram.brake > 500, clock = game.clock;
-  if (pilot) lamps.indicate = indicating(lamps.turns, lamps.kerb, tram.s, tram.v, braking);
-  poseT3(tramModel, { doors: game.otherDoorsOpenness, front: game.frontDoorOpenness, braking, track: tram.trackMagnets, collector: wireOverCar(tramModel) - RAIL_TOP,
-    indicate: lamps.indicate, clock, highBeam: lamps.high || lamps.held });
+  const lights = tramLights(tram, lamps), clock = game.clock;
+  if (pilot) lamps.indicate = indicating(lamps.turns, lamps.kerb, tram.s, tram.v, lights.braking);
+  poseT3(tramModel, { doors: game.otherDoorsOpenness, front: game.frontDoorOpenness, ...lights, collector: wireOverCar(tramModel) - RAIL_TOP,
+    indicate: lamps.indicate, clock });
   // the indicators' relay ticks in the cab as they go on and off
   const sig = signalsAt(lamps.indicate, clock), lit = sig.left || sig.right;
   if (lamps.indicate && lit !== lamps.lit) audio.emit(lit ? 'indicator.tick' : 'indicator.tock');

@@ -257,6 +257,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `batch.html` (page): Bench Batch · DEVELOPING.md › Page checks and tests
 - `city_area.py` (-P -E): The city's lidar area by distance from its tram tracks (#276: to scale terrain_mesh.py's line 17 to Prague).
 - `city_lanes.py` (-P -E): The city's lane graph, measured before it is built (#1140 step 1, docs/decisions/2026-12-10-city-traffic.md): what
+- `city_lint.js` (page): Dev check (not part of the game): the line game's lints that read only the track (tools/lint.js), o… · DEVELOPING.md › Headless checks
 - `city_run.js` (page): Dev check (not part of the game): a run of the timetable on the city's page driven by the autopilot… · DEVELOPING.md › Headless checks
 - `city_signals.js` (page): Dev check (not part of the game): a run of the timetable on the city's page driven by the autopilot through its
 - `city_signals.py` (-P -E, browser): The signals on the city's page, measured on runs over the line games' routes (#1195): for… · DEVELOPING.md › Review mode

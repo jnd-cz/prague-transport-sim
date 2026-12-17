@@ -62,6 +62,12 @@ CHAIN = """async () => {
   const ends = runEnds(day, byShape, ways);
   out.ends = {};
   for (const at of ends.values()) out.ends[at] = (out.ends[at] || 0) + 1;
+  // The same vehicle from Libuš and back: the last trip alone should warn when picked (#1382).
+  for (const [id, line, from] of day.trips) {
+    if (line !== '17' || from !== 'Libuš') continue;
+    const x = runRoute(day, byShape, ways, id);
+    if (x.endAt === from && x.trips.length > 1) { out.stub = [id, x.trips.at(-1).id]; break; }
+  }
   return out;
 }"""
 
@@ -144,6 +150,15 @@ def main_test(base):
         assert got["unbuilt"] == [], got["unbuilt"][:5]
         assert all(any(w.startswith(k) for k in KINDS) for w in got["whys"]), got["whys"]
         assert got["full"] >= 0.9 * got["vehicles"], f"{got['full']} of {got['vehicles']} chained to their last trip"
+        # Both rides still reach the stub. Only the trip into it gets the warning at startup.
+        for trip in got["stub"]:
+            opened = page.evaluate("""async url => {
+              await window.cityPage.begin(url);
+              const { game, opened } = window.ride;
+              return { run: opened.run, warned: game.messages.some(m => m.text.includes('Your run ends at Libuš')) };
+            }""", f"?line=city&trip={trip}&day={got['date']}&trams=0&cars=0")
+            assert opened["run"]["trip"] == trip and opened["run"]["endAt"] == "Libuš", opened
+            assert opened["warned"] == (trip == got["stub"][-1]), opened
         b = got["best"]
         page.goto(f"{base}/index.html?line=city&radio=0&trip={b['trip']}&day={b['date']}")
         page.wait_for_function("() => window.ride && window.ride.ride.line")
@@ -169,8 +184,10 @@ def main_test(base):
                                                   ("penalty", "late", 80)], r["departed"]
         assert pts(r["missed"]) == ("penalty", "missed", 150)
         assert r["zone"] == [[80, 112], [97, 109], [80, 112]], r["zone"]
-        # the run again, on the autopilot through two turns (#1184)
-        page.goto(f"{base}/index.html?line=city&radio=0&trip={b['trip']}&day={b['date']}&trams=0")
+        # the run again, on the autopilot through two turns (#1184), the timetable kept on a free track: without the
+        # timetable's trams and the cars (#1193: on Smíchov a car on our rails queued at a red held it 69 s, the trip's stops
+        # 121-198 s late; what the traffic costs a run is the seeded checks', tools/bench/city_run.js)
+        page.goto(f"{base}/index.html?line=city&radio=0&trip={b['trip']}&day={b['date']}&trams=0&cars=0")
         page.wait_for_function("() => window.ride && window.ride.ride.line")
         a = page.evaluate(AUTO, 2)
         print(json.dumps({k: v for k, v in a.items() if k != "log"}, ensure_ascii=True))

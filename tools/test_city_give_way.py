@@ -9,7 +9,7 @@ as before, up to FAR m; a standing one held up itself only for GIVE_UP s of its 
 first (later on its timetable; the line order between equals, #1274); one merely standing never; one in the
 way always. Ours (#1285 point 8), first in the order: moving, within GIVE_NEAR, or where it could not stop for the other
 at its planned braking; not where it stops first (its run's next stop, a head at stop: its sigRoom), nor standing.
-Then on the page with the checkout's data, the trams at Spojovací from 7:00 for 40 min: none gives way to a
+Then on the page with the checkout's data, the trams at Spojovací from 7:00 for 40 min (the traffic's seed 5): none gives way to a
 standing one longer than GIVE_UP s (and the step between two looks, YIELD_EVERY). With the resting tracks' fronts 15 m
 from their switch (main's data before #1274) line 30's 30/2 and line 31's 31/11 stand there each with its body in the
 other's way, which no right of way undoes; line 37's 37/1 gave way to 30/2 at the merge for 19 min, nothing near it."""
@@ -128,7 +128,10 @@ def main_test(base):
           const r = await (await fetch('/data/city.rests.json')).json(), p = r.places.find((x) => x.name === 'Spojovací');
           const q = window.ride.ride.graph.pointAlong(p.tracks[0].edge, 0, p.tracks[0].front);
           return { x: q[0], y: q[1] }; }""")
-        page.goto(f"{base}/index.html?line=city&radio=0&at={w['x']:.1f},{w['y']:.1f}")
+        # (the page's traffic seeded, #1193: unseeded, its cars differed each load; at seed 5 a car crossing in front of 31/9
+        # and 37/5, each held by it, stood for a body 0.6 m into its way, the trams behind both for good, 31/1 giving way
+        # to 37/4 for 638 s, until the circles through a tram took in the timetable's trams)
+        page.goto(f"{base}/index.html?line=city&radio=0&seed=5&at={w['x']:.1f},{w['y']:.1f}")
         page.wait_for_function("() => window.ride && window.ride.trams")
         ys = page.evaluate(YIELDS, [7 * 3600, 2400, 0.2])
         print(json.dumps(ys))

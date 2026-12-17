@@ -170,6 +170,53 @@ BUMP = """async () => {
   return { found: true, gap, least, touching: !!G.touching, v: A.tram.v, collisions: (G.collisions || 0) - before, lost: (G.penalties.collision || 0) - pen };
 }"""
 
+# At Palackého náměstí in the line 17 performance ride, read the rendered lenses while
+# the approach's two controllers cycle. The other direction's green is still our stop.
+PALACKEHO = """async () => {
+  await window.perfTest.start();
+  const A = window.ride, J = A.junctions;
+  A.paused = true;
+  const frame = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  await frame();
+  const platform = '6657426215@761+', straight = '5577007947@788+', right = '6657441838@789+';
+  const first = A.heads.get(platform), next = A.heads.get(straight);
+  const out = { keys: [platform, straight, right].filter((k) => A.heads.has(k)), platform: {}, next: {} };
+  if (!first || !next || !J.byHead.has(right)) return out;
+  const [rec, g] = J.byHead.get(right), ctl = rec.ctl, turn = { ctl, g };
+  const sw = A.ride.graph.switches.get(1523), main = A.game.signals.find((s) => s.key === straight).jn;
+  const lit = (o) => o.children.filter((m) => m.geometry?.type === 'CircleGeometry' && m.material.color.getHex() === 0xfffdf0)
+    .map((m) => m.position.x < 0 ? 'L' : m.position.x > 0 ? 'R' : m.position.y < 3.8 ? 'B' : 'M').join('');
+  // A run can return to the same face on a different leg. Read its nearest pass,
+  // then forget that direction when the route changes (RideGame.sigs keeps old passes).
+  const h = J.heads.find((x) => x.key === '6657441838@720+');
+  const ride = { tram: { s: 90 }, signals: [h.goDir, 'left'].map((goDir, i) =>
+    ({ key: h.key, s: 100 + i * 500, jn: { ...h, goDir } })) };
+  out.passes = [J.face(h, ride).goDir];
+  ride.tram.s = 580;
+  out.passes.push(J.face(h, ride).goDir);
+  ride.signals = [];
+  out.passes.push(J.face(h, ride).goDir);
+  out.poles = [first, next].map((m) => [m.position.x, -m.position.z]);
+  for (let i = 0; i < 1800; i++) {
+    // The paused ride has not stepped a pantograph over the platform contact.
+    if (!out.platform.left) J.stand(first.userData.head, 'us', 0.1);
+    J.step(0.1);
+    if (!out.platform.left && J.aspect(first.userData.head) === 'go') {
+      for (const [dir, leg] of [['left', 1543], ['straight', 1572]]) {
+        sw.set = leg;
+        await frame();
+        out.platform[dir] = lit(first);
+      }
+    }
+    const a = J.show(main).aspect, b = J.show(turn).aspect;
+    if (a !== 'stop' && b !== 'stop') out.both = true;
+    if (a === 'warn' || b === 'warn') continue;
+    const dir = a === 'go' ? 'straight' : b === 'go' ? 'right' : 'stop';
+    if (!(dir in out.next)) { await frame(); out.next[dir] = lit(next); }
+  }
+  return out;
+}"""
+
 # the heads along the route lit (their lamps' colour, src/models.js makeTramSignal), after the frame drew them
 HEADS = """async () => {
   await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
@@ -177,12 +224,11 @@ HEADS = """async () => {
   let lit = 0, ours = 0, other = 0;
   const q = A.ride.at(A.ride.s), want = A.junctions.heads.filter((h) => Math.hypot(h.x - q[0], h.y - q[1]) < 450);
   for (const [key, m] of A.heads) {
-    if (A.game.sigs.has(key)) ours++; else other++;
+    if (A.game.signals.some((s) => s.key === key)) ours++; else other++;
     let n = 0;
     m.traverse((x) => { if (x.geometry?.type === 'CircleGeometry' && x.material.color.getHex() === 0xfffdf0) n++; });
     // (the end of go blinks: dark for half a second)
-    const o = A.game.sigs.get(key);
-    if (n || A.junctions.show(o ? o.jn : m.userData.head).blink) lit++;
+    if (n || A.junctions.face(m.userData.head, A.game).blink) lit++;
   }
   return { heads: A.heads.size, ours, other, lit, missing: want.filter((h) => !A.heads.has(h.key)).length, within450: want.length };
 }"""
@@ -201,7 +247,9 @@ PUSH = """async () => {
   const out = { atRed: r.atRed, stoodAt: nx ? nx.s - A.ride.s : null, before: G.signalsPassed.length, score: G.score };
   if (!r.atRed) return out;
   A.pilot = null;
-  for (let i = 0; i < 300 && A.ride.s < nx.s + 1; i++) { A.tram.v = 8; A.step(1 / 30); }
+  // (at 8 m/s, or under the limit where it is lower: the run loses the head's points alone, not a speeding's too; with
+  // the city's traffic the run reached a head under 15 km/h, #1193)
+  for (let i = 0; i < 300 && A.ride.s < nx.s + 1; i++) { A.tram.v = Math.min(8, G.currentLimit / 3.6 - 0.2); A.step(1 / 30); }
   return { ...out, passed: G.signalsPassed.length, penalty: G.penalties.signal ?? 0, lost: out.score - G.score, key: G.signalsPassed[0]?.key === nx.key };
 }"""
 
@@ -298,6 +346,19 @@ class CitySignals(unittest.TestCase):
         self.assertIsNone(w["firstFar"], "it waits for one far off")
         self.assertTrue(w["committed"] is not None and 12 <= w["committed"] <= 20, f"the first waits for one too near to stop: {w}")
         self.assertTrue(w["inIt"] is not None and 12 <= w["inIt"] <= 20, f"one on the crossing: {w}")
+
+    def test_1b_reference_heads(self):
+        self.page.goto(self.url + "/?line=city")
+        self.page.wait_for_function("() => window.perfTest && window.cityPage?.ride")
+        r = self.page.evaluate(PALACKEHO)
+        print(f"\n  Palackého náměstí on 17: {r}", file=sys.stderr)
+        self.assertEqual(self.errors, [])
+        self.assertEqual(r["keys"], ["6657426215@761+", "5577007947@788+"])
+        self.assertEqual(r["poles"], [[-736.68, -1565.84], [-730.9, -1510.21]])
+        self.assertFalse(r.get("both"))
+        self.assertEqual(r["passes"], ["straight", "left", "straight"])
+        self.assertEqual(r["platform"], {"left": "LB", "straight": "MB"})
+        self.assertEqual(r["next"], {"straight": "MB", "right": "RB", "stop": "LR"})
 
     def test_2_run_among_the_trams(self):
         self.open("23")

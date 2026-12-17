@@ -2,6 +2,7 @@
 // Original T3 geometry, metres, rail plane y=0, forward +z, doors on -x.
 // Dimensioned drawing and photo references: assets/t3photo/README.md (#437).
 import * as THREE from 'three';
+import { lightsForCar } from './lamps.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const T3_PHOTO = Object.freeze({ length: 14, width: 2.5, roof: 3.06,
@@ -858,14 +859,69 @@ export function makePhotoT3({ variant = '6892', fleet = variant, line = '23',
   }
   // Keep live object references out of userData: GLTFExporter serializes that object.
   root.rig = rig;
+  rig.lights = photoLights(root);
   posePhotoT3(root);
   return root;
 }
 
+// The studio and the two published GLBs batch by paint. Split just the exterior lens triangles
+// by circuit on binding, leaving the red reflectors and the amber door lamps on their own paint.
+// Name each new material so a fresh studio export can be rebound without splitting it again.
+function photoLights(root) {
+  const lamps = {}, detail = root.getObjectByName('Exterior_details');
+  const bind = (mesh, fn) => {
+    const mat = mesh.material = mesh.material.clone();
+    mat.name = 'T3_light_' + fn;
+    mat.emissive.set(fn === 'corner' || fn === 'extra' ? '#fa1612' : fn.startsWith('ind') ? '#ff890a' : '#fff3da');
+    (lamps[fn] ||= []).push(mat);
+  };
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    if (o.material.name.startsWith('T3_light_')) bind(o, o.material.name.slice(9));
+    else if (o.name.startsWith('Tatra_T3_') && o.material.name === 'Headlight_lens') bind(o, 'head');
+    else if (o.name.startsWith('Side_indicator_') && o.material.name === 'Indicator_lens') bind(o, o.name.includes('left') ? 'indL' : 'indR');
+  });
+  if (lamps.corner) return lamps;
+  const early = !!root.getObjectByName('Tatra_T3_6312');
+  for (const mesh of [...detail.children]) {
+    if (!mesh.isMesh) continue;
+    const name = mesh.material.name;
+    if (name === 'Headlight_lens') { bind(mesh, 'pos'); continue; }
+    if (!['Tail_lens', 'Ivory_enamel', 'Indicator_lens'].includes(name)) continue;
+    const geo = mesh.geometry, p = geo.attributes.position, indices = geo.index.array, groups = {};
+    for (let i = 0; i < indices.length; i += 3) {
+      const j = indices[i], x = p.getX(j), y = p.getY(j), z = p.getZ(j);
+      let fn = 'paint';
+      // 6312 has only the combined ovals. Show both red commands on the visible red section
+      // until a lamp test identifies the individual chambers (Ivanov §47, fig.107).
+      if (name === 'Tail_lens' && y > .85) fn = early || Math.abs(x) > .8 ? 'corner' : 'extra';
+      if (name === 'Ivory_enamel' && !early && z < -6.98 && Math.abs(x) < .11 && Math.abs(y - 1.04) < .05) fn = 'rev';
+      if (name === 'Indicator_lens') fn = x > 0 ? 'indL' : 'indR';
+      (groups[fn] ||= []).push(indices[i], indices[i + 1], indices[i + 2]);
+    }
+    for (const [fn, index] of Object.entries(groups)) {
+      if (fn === 'paint') continue;
+      const part = new THREE.Mesh(geo.clone().setIndex(index), mesh.material);
+      part.name = 'Exterior_' + fn;
+      bind(part, fn);
+      detail.add(part);
+    }
+    if (groups.paint) {
+      geo.setIndex(groups.paint);
+      if (name === 'Tail_lens') mesh.material.emissiveIntensity = 0;
+    } else { detail.remove(mesh); geo.dispose(); }
+  }
+  return lamps;
+}
+
 /** Absolute poses, so repeated calls never accumulate drift. Angles are radians. */
 export function posePhotoT3(root, { doors = [0, 0, 0], bogies = [0, 0], wheelAngle = 0,
-  pantograph = .68, wipers = 0, rearWiper = 0, couplers = [0, 0] } = {}) {
-  const r = root.rig;
+  pantograph = .68, wipers = 0, rearWiper = 0, couplers = [0, 0], ...state } = {}) {
+  const r = root.rig, lights = lightsForCar(0, state);
+  for (const [fn, materials] of Object.entries(r.lights)) {
+    const level = lights[fn];
+    for (const m of materials) m.emissiveIntensity = !level ? 0 : fn === 'corner' && level === 1 ? .35 : fn === 'head' && !state.highBeam ? .55 : 2;
+  }
   r.doors.forEach((d, i) => d.pairs.forEach(({ outer, inner, sign }) => {
     const a = clamp(Array.isArray(doors) ? doors[i] ?? 0 : doors) * T3_PHOTO.doorMaxAngle;
     outer.rotation.y = -sign * a; inner.rotation.y = sign * 2 * a;
@@ -900,6 +956,7 @@ export function photoT3Stats(root) {
 export function bindPhotoT3(root) {
   const need = name => { const o = root.getObjectByName(name); if (!o) throw new Error(`Missing T3 rig node: ${name}`); return o; };
   root.rig = {
+    lights: photoLights(root),
     doors: [1, 2, 3].map(i => ({ node: need(`Door_${i}`), pairs: [-1, 1].map(sign => {
       const prefix = `Door_${i}_${sign < 0 ? 'rear' : 'front'}`;
       return { outer: need(prefix + '_outer'), inner: need(prefix + '_inner'), sign };

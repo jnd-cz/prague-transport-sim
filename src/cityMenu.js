@@ -132,9 +132,10 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   // (the Vehicles tab: our tram's model and sounds, the packages installed; the next ride reads them, src/cityDrive.js)
   let vehicleMenu = null;
   const vehicles = (async () => {
-    try { await loadInstalled(); } catch (e) { console.warn('installed packages not read', e); }
     try {
+      // As on a line, check add-ons only once the vehicles they require are registered.
       const list = await loadRegistry((u) => load.get(u));
+      try { await loadInstalled(); } catch (e) { console.warn('installed packages not read', e); }
       vehicleMenu = new VehicleMenu(list, async () => {});
       return list;
     } catch (e) { console.warn('the vehicles not read', e); return []; }
@@ -162,9 +163,7 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   });
   // (the performance test: the city's reference run, its label the city's)
   $('btnPerfTest').hidden = !perfTest;
-  // (the options the city's rides do not read yet, hidden here, #1312: the obstacles on the track, and the temperature,
-  // whose climate the city's game does not run, src/rideGame.js; the weather, the set and the autopilot are read)
-  for (const id of ['optObst', 'optTemp']) $(id).closest('label').hidden = true;
+  $('optObst').closest('label').hidden = true; // (obstacles on the track are still the line game's)
   $('btnPerfTest').dataset.i18n = 'menu.perfCity'; // (a language changed sets it again)
   $('btnPerfTest').textContent = t('menu.perfCity');
   if (perfTest) $('btnPerfTest').addEventListener('click', () => { void perfTest(); });

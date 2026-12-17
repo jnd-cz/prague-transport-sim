@@ -7,13 +7,13 @@
 //   tier, the well with the lamp strip and the buttons, the right block) and the right wing with the run's timetable.
 //   The head's turn (Q / E) slides it; the game's block (the pedals, the helper lamps) stays put. Tab folds it to the
 //   compact strip (remembered).
-// - Phone: a compact strip (the dial, the ammeter, the lamp strip, the helper lamps, the pedals) no taller than the
-//   dashboard was, and a sheet with the panel drawn at a size a thumb can hit, a tab per part of the cab.
+// - Touch: the centre of the desk reflows to keep the controls at thumb size. The sheet has the whole cab.
 // A control works by sending the game's key, as src/touch.js does (one control path in src/input.js); the controls the
 // game doesn't simulate yet are drawn and inert (#640).
 import { t, getLang, onLangChange } from './i18n.js';
 import { TR37_SPEC } from './tr37.js';
 import { fmtTime } from './game.js';
+import { touchLayout } from './touch.js';
 import { is } from './keys.js';
 
 const $ = (id) => document.getElementById(id);
@@ -55,7 +55,7 @@ const C = {
     en_: 'Headlights: dipped / high beam.', cs_: 'Světlomety: tlumená / dálková.' },
   smer: { cs: 'Směr', en: 'Indicators', sim: true, src: 'ckd02 item 65',
     en_: 'Indicators left / right: press its side.', cs_: 'Směrová světla vlevo / vpravo: stiskněte stranu.' },
-  vypinac: { cs: 'Vypínač<br>řízení', en: 'Control<br>switch', sim: false, src: 'ckd03 B3',
+  vypinac: { cs: 'Vypínač<br>řízení', en: 'Control<br>switch', sim: true, src: 'ckd03 B3',
     en_: 'Control switch 0–1–2: 2 starts the motor-generator and springs back to 1.',
     cs_: 'Vypínač řízení 0–1–2: poloha 2 spustí motorgenerátor a vrátí se do 1.' },
   funkce: { cs: 'Funkce ČB', en: 'Shoe brake<br>release', sim: false, src: 'DPP textbook p. 19',
@@ -64,7 +64,7 @@ const C = {
     en_: 'The buzzer between coupled cars; it also sounds by itself with no line voltage.',
     cs_: 'Bzučák mezi spřaženými vozy; sám zazní i bez napětí v troleji.' },
   sterace: { cs: 'Stěrače', en: 'Wipers', sim: false, src: 'schema VS', en_: 'Wipers.', cs_: 'Stěrače.' },
-  osvetl: { cs: 'Osvětlení', en: 'Lights', sim: false, src: 'DPP textbook p. 7',
+  osvetl: { cs: 'Osvětlení', en: 'Lights', sim: true, src: 'DPP textbook p. 7',
     en_: 'Outside lights, day / night.', cs_: 'Vnější osvětlení, den / noc.' },
   vyhybka: { cs: 'Výhybka', en: 'Switch', sim: true, src: 'ckd24 § 8.2',
     en_: 'Switch button: current through the overhead contact with the accelerator at 30 or under.',
@@ -78,9 +78,9 @@ const C = {
     en_: 'Saloon fluorescent lighting, half the tubes switchable.', cs_: 'Zářivkové osvětlení salonu, polovina trubic vypínatelná.' },
   prepos: { cs: 'Přepínač<br>osvětlení', en: 'Lighting<br>polarity', sim: false, src: 'ckd24 § 6.4; DPP p. 7',
     en_: 'Polarity of the fluorescent tubes: turned at every terminus.', cs_: 'Polarita zářivek: přepíná se na každé konečné.' },
-  revers: { cs: 'Směrový přepínač', en: 'Reverser', sim: false, src: 'DPP textbook p. 4',
-    en_: 'Reverser, set with the universal crank: forward / 0 / reverse. The game drives forward only.',
-    cs_: 'Směrový přepínač, ovládaný univerzální klikou: vpřed / 0 / vzad. Hra jezdí jen vpřed.' },
+  revers: { cs: 'Směrový přepínač', en: 'Reverser', sim: true, src: 'DPP textbook p. 4',
+    en_: 'Reverser, set with the universal crank: forward / 0 / reverse. Stop before changing to the opposite direction.',
+    cs_: 'Směrový přepínač, ovládaný univerzální klikou: vpřed / 0 / vzad. Před změnou na opačný směr zastavte.' },
   kalor: { cs: 'Kalorifer', en: 'Cab heater', sim: true, src: 'ckd03 item 13; DPP p. 8',
     en_: 'Cab heater: 0 off, 1 fan, 2 half, 3 full (also the windscreen).', cs_: 'Kalorifer: 0 vypnuto, 1 ventilátor, 2 poloviční, 3 plný (i čelní sklo).' },
   salon: { cs: 'Topení', en: 'Saloon<br>heating', sim: true, src: 'ckd24 § 6.2', q: true,
@@ -91,8 +91,8 @@ const C = {
   pisek: { cs: 'Pískování', en: 'Sand', sim: true, src: 'DPP textbook p. 6', q: true,
     en_: 'Sanding lever. Its place in the cab is a guess.', cs_: 'Páka pískování. Její místo v kabině je odhad.' },
   speedo: { cs: 'Rychloměr', en: 'Speedometer', sim: true, src: 'photo of 6921',
-    en_: 'Speedometer 0–80 km/h with the odometer. The red mark is the limit (assist).',
-    cs_: 'Rychloměr 0–80 km/h s počítadlem. Červená značka je omezení rychlosti (asistence).' },
+    en_: 'Speedometer 0–80 km/h with the odometer. With assistance, red shows the current limit. Yellow shows a lower limit ahead and how much to slow down.',
+    cs_: 'Rychloměr 0–80 km/h s počítadlem. S asistencí značí červená platný limit, žlutá nižší limit před vozem. Oblouk ukazuje, o kolik zpomalit.' },
   amp: { cs: 'Ampérmetr', en: 'Ammeter', sim: true, src: 'ckd02 items 47–48',
     en_: 'Ammeter 0–600 A, drive and brake alike.', cs_: 'Ampérmetr 0–600 A, pro jízdu i brzdu.' },
   volt: { cs: 'Voltmetr', en: 'Voltmeter', sim: true, src: 'ckd02 item 49',
@@ -111,8 +111,9 @@ const C = {
     en_: "The run's timetable, the next stop marked.", cs_: 'Jízdní řád pořadí, příští zastávka vyznačena.' },
 };
 // the game's key for a control (shown on it with the assist option); held: the key is held while the control is
-const KEYS = { bezp: ['Space', ' ', true], nevyst: ['D', 'd'], dvere1: ['U', 'u'], dvere2: ['D', 'd'], houk: ['L', 'l', true], zvonek: ['B', 'b'],
+const KEYS = { bezp: ['⌫', 'Backspace', true], nevyst: ['D', 'd'], dvere1: ['U', 'u'], dvere2: ['D', 'd'], houk: ['L', 'l', true], zvonek: ['B', 'b'],
   svetl: ['⇧L', 'L'], smer: [', .'], vyhybka: ['Y', 'y', true], vystr: ['/', '/'], kalor: ['K', 'k'], salon: ['H', 'h'],
+  revers: ['PgUp / Del / PgDn'], vypinac: ['End / Ins / Home'], osvetl: ['J', 'j'],
   vyptop: ['C', 'c', true], pisek: ['A', 'a', true] };
 // the lamp strip, left to right (6921's "ED – OPRAVNY" plate): [lamp, cs, en, the LED's shape]. V is the stop request,
 // labelled as some cars have it, the first brake lamp too, Brzdy I as Brzdy II (maintainer, 2026-11-17 and 2026-11-26)
@@ -191,7 +192,7 @@ function lampStrip(x, y, w, fs, labels = true) {
     STRIP.map(([l, c, e, shape]) => `<div class="it"><span class="lab" data-strip="${l}"><span class="t">${cs ? c : e}</span></span><span class="led">${LED[shape](l)}</span></div>`).join('') +
     '<span class="ed">ED – OPRAVNY</span></div>';
 }
-// 6921's speedometer: a black face, white figures 0-80, the odometer, the limit's red mark (assist)
+// 6921's speedometer with assist marks on the rim. Draw the current limit over the arc.
 function speedo(d) {
   let s = `<svg viewBox="-100 -100 200 200" width="${d}" height="${d}">`;
   s += '<circle r="98" fill="#0b0c0c" stroke="#2a2d2c" stroke-width="3"/><circle r="91" fill="#121414"/>';
@@ -203,18 +204,23 @@ function speedo(d) {
   }
   s += '<text x="0" y="32" class="kmh">km/h</text>';
   s += '<rect x="-29" y="42" width="58" height="16" rx="2" fill="#050505" stroke="#3a3d3c"/><text class="odo" x="0" y="54.5">000000</text>';
-  s += '<path class="lim" d="M0,-99 L-7,-86 L7,-86 Z" fill="#ff3b30" stroke="#fff" stroke-width=".8" visibility="hidden"/>';
+  // Both triangles point inward to the ends of the white ticks at radius 88.
+  const mark = 'd="M-8,-98.5 H8 L0,-88 Z" stroke-linejoin="round" stroke-width="1"';
+  s += '<g class="limAhead" opacity="0" fill="#ffda25">' +
+    '<circle r="93" pathLength="360" transform="rotate(-90)" fill="none" stroke="#ffda25" stroke-width="5" stroke-dasharray="0 360"/>' +
+    `<path ${mark} stroke="#271c00"/></g>`;
+  s += `<path class="lim" ${mark} fill="#ff3b30" stroke="#fff" visibility="hidden"/>`;
   return `${s}<path class="ndl" d="M-3.5,8 L0,-80 L3.5,8 Z" fill="#f6f4ea"/><circle r="9" fill="#2a2d2c" stroke="#555"/></svg>`;
 }
 const crank = (w) => `<svg viewBox="0 0 120 110" width="${w}" height="${(w * 110) / 120}"><rect x="8" y="8" width="104" height="94" rx="6" fill="#d8dbd9" stroke="#555"/>` +
   '<text x="60" y="22" class="fig2">VPŘED</text><text x="22" y="62" class="fig2">0</text><text x="60" y="99" class="fig2">VZAD</text>' +
-  '<circle cx="60" cy="58" r="15" fill="#2a2d2c"/><rect x="56" y="32" width="8" height="28" rx="3" fill="#1a1c1b"/><circle cx="60" cy="33" r="5.5" fill="#3a3e3c"/></svg>';
+  '<circle cx="60" cy="58" r="15" fill="#2a2d2c"/><g data-k="revers"><rect x="56" y="32" width="8" height="28" rx="3" fill="#1a1c1b"/><circle cx="60" cy="33" r="5.5" fill="#3a3e3c"/></g></svg>';
 // A rotary switch's positions: the label and the knob's angle there (degrees from 3 o'clock, clockwise as CSS turns it),
 // the labels round the knob where its pointer stops, not at another angle (maintainer, 2026-11-17). Those without labels
 // on the car stand as on the maintainer's photos of 6921 (2026-11-18): up off and right on (OFF, ON), as its door switches show: DVEŘE II up with the doors closed, DVEŘE I turned right with
 // the front door open and the doors' lamp dark. OSVĚTLENÍ, the outside lights, at DAY, 45° left (DPP textbook, the T3R.P
-// pages: "zapnuté vnější osvětlení na „den“ - to je vlevo"; the photos, taken in the evening, have it 45° right; the game
-// has no night yet); the saloon's fluorescent lighting at the left, "předvolba" (ibid.). The cams: VYPÍNAČ ŘÍZENÍ's marks
+// pages: "zapnuté vnější osvětlení na „den“ - to je vlevo"; the photos, taken in the evening, have it 45° right,
+// the service setting used here); the saloon's fluorescent lighting at the left, "předvolba" (ibid.). The cams: VYPÍNAČ ŘÍZENÍ's marks
 // 0 up, 1 at 45°, 2 right, its handle at 1; PŘEPÍNAČ OSVĚTLENÍ's marks don't show on the photo, its handle stands
 // diagonal as there.
 const POS = { kalor: [['0', 135], ['1', 105], ['2', 75], ['3', 45]], salon: [['0', 135], ['½', 90], ['1', 45]] };
@@ -292,7 +298,43 @@ const SECS = { wall: wallSec, console: consoleSec, panel: panelSec, wing: wingSe
 // (and the speed while the head is turned: the dial turns away with the band)
 const gameBlock = (cls, cw, ch) => `<div class="gm ${cls}" data-c="alamps"><canvas class="pedalcv" width="${cw}" height="${ch}" data-c="pedals"></canvas><div class="spd"><b>0</b> km/h</div>` +
   `<div class="alamps">${ALAMPS.map(([k, c]) => `<div class="alamp ${c}" data-a="${k}"></div>`).join('')}</div></div>`;
-// the compact strips: a phone in landscape (and the folded desktop), a phone in portrait
+// The central part of 6921, reflowed at touch size. Keep the same data-c / data-l hooks as the
+// full panel so that the lamps, knobs and instruments have just one source of state.
+// STOP uses the pedal (Space). The latching rescue switch (Backspace) stays on the full sheet.
+function touchDesk() {
+  const part = (id, kind, color, plate) => ctl(id, 0, 0, kind, { color, plate });
+  return `<div id="touchDesk">
+    <div class="surface"></div><div class="sill thin"></div>
+    <div class="speedo" data-c="speedo">${speedo(186)}<span class="digits"></span></div>
+    ${meter('amp', 0, 0, 42, 94, 10, false)}${meter('volt', 0, 0, 42, 94, 10, false)}
+    ${part('myci', 'btn', 'black', 'y')}
+    <button class="ctl stop" data-stop><span class="plate r">STOP</span><span class="bezel"><i class="cap red"></i></span></button>
+    <div class="slot"></div>
+    ${part('havar', 'rot', 'red')}${part('couv', 'rot', 'green', 'r')}${part('napeti', 'glow', '', 'y')}
+    ${lampStrip(0, 0, 512, 12)}
+    <div class="well">
+      ${part('svetl', 'tog', '', 'y')}${part('nevyst', 'btn', 'red')}${part('dvere1', 'rot')}${part('dvere2', 'rot')}
+      ${part('houk', 'btn', 'blue')}${part('zvonek', 'btn', 'green')}${part('smer', 'tog', '', 'y')}
+    </div>
+    <button class="glass command" data-neutral><b></b><small></small></button>
+    <button class="glass sand" data-sand></button>
+    <button class="glass more" data-more></button>
+  </div>`;
+}
+
+function touchLabels(desk, cs) {
+  const labels = cs ? { myci: 'Mycí<br>stroj', svetl: 'Světla', houk: 'Svět.<br>houk.', couv: 'Přep.<br>couvání', havar: 'Havar.<br>pojezd' }
+    : { myci: 'Wash', svetl: 'Beam', nevyst: 'Do not<br>exit', houk: 'Light<br>horn', smer: 'Turn', couv: 'Reverse', havar: 'Emerg.<br>drive' };
+  const names = cs ? ['Vlevo', 'Výstup', 'Dveře', 'Brzdy I', 'Brzdy II', 'Vlak', 'Zrychl.', 'Topení', 'Vpravo']
+    : ['Left', 'Exit', 'Doors', 'Brk I', 'Brk II', 'Train', 'Accel.', 'Heat', 'Right'];
+  for (const p of desk.querySelectorAll('[data-lab]')) if (labels[p.dataset.lab]) p.firstChild.innerHTML = labels[p.dataset.lab];
+  desk.querySelectorAll('[data-strip]').forEach((el, i) => { el.firstChild.textContent = names[i]; });
+  desk.querySelector('[data-sand]').textContent = t('tb.sand');
+  desk.querySelector('[data-more]').textContent = t('tb.panel');
+  desk.querySelector('[data-neutral]').setAttribute('aria-label', t('pad.neutral'));
+}
+
+// The folded desktop strip.
 function compactL() {
   return `<div class="surface"></div><div class="sill thin"></div>
     <div class="pedestal" style="left:4px;top:4px;width:80px;height:80px"></div>
@@ -302,15 +344,6 @@ function compactL() {
     <div class="alamps cmpl" style="left:132px;top:34px;width:270px;height:49px">${ALAMPS.map(([k, c]) => `<div class="alamp ${c}" data-a="${k}"></div>`).join('')}</div>
     <canvas class="pedalcv" width="32" height="78" style="left:408px;top:5px" data-c="pedals"></canvas>
     <div class="handle"><b>▲</b><span class="hl"></span></div>`;
-}
-function compactP() {
-  return `<div class="surface"></div><div class="sill thin"></div>
-    <div class="pedestal" style="left:2px;top:6px;width:102px;height:102px"></div>
-    <div class="speedo" data-c="speedo" style="left:6px;top:10px">${speedo(94)}</div>
-    ${meter('amp', 108, 6, 32, 100, 8, false)}
-    ${lampStrip(144, 6, 196, 6.8, false)}
-    <div class="alamps cmpl" style="left:144px;top:32px;width:196px;height:74px">${ALAMPS.map(([k, c]) => `<div class="alamp ${c}" data-a="${k}"></div>`).join('')}</div>
-    <canvas class="pedalcv" width="34" height="100" style="left:344px;top:6px" data-c="pedals"></canvas>`;
 }
 
 // The pedal bar (#221): one axis from the brake pedal's stop (bottom) to the drive pedal's (top), each pedal's steps as
@@ -372,6 +405,7 @@ export class Panel {
     this.bellT = 0;
     this.speedShown = 0;
     this.foldKey = true; // (Tab folds the panel; the free ride's Tab throws a switch, src/cityDrive.js)
+    this.preference = store('tram-desk') || 'auto';
     this.build();
     onLangChange(() => { this.relabel(); this.layout(); });
     // the controls drawn pressed while their key is (from the keyboard, the touch buttons or the panel itself)
@@ -392,15 +426,23 @@ export class Panel {
   build() {
     const sec = (k, html) => `<section class="sec ${k}" style="left:${px(SEC[k][0])};width:${px(SEC[k][1])}">${html}</section>`;
     this.dash.innerHTML = `<div class="pz full"><div class="band">${Object.keys(SEC).map((k) => sec(k, SECS[k]())).join('')}</div>${gameBlock('desk', 62, 208)}</div>
-      <div class="cmp cl">${compactL()}</div><div class="cmp cp">${compactP()}</div>`;
+      ${touchDesk()}<div class="cmp cl">${compactL()}</div>`;
     // the sheet: the panel's parts again, at a thumb's size
     const sheet = (this.sheet = document.createElement('div'));
     sheet.id = 'pSheet';
-    sheet.innerHTML = `<div class="tabs">${TABS.map(([k]) => `<button data-tab="${k}"></button>`).join('')}<button class="x" data-tab="close">✕</button></div>
+    sheet.innerHTML = `<div class="tabs"><div class="parts">${TABS.map(([k]) => `<button data-tab="${k}"></button>`).join('')}</div><button class="x" data-tab="close">✕</button></div>
       <div class="body">${TABS.map(([k, s, x0, x1]) => (s
         ? `<div class="pane" data-pane="${k}"><div class="slice" style="width:${px(x1 - x0)};height:${px(H)}"><section class="sec ${s}" style="left:${px(-x0)};width:${px(SEC[s][1])}">${SECS[s]()}</section></div></div>`
-        : `<div class="pane gamepane" data-pane="${k}">${[['o', 'tb.auto'], ['r', 'tb.park'], ['x', 'tb.iron'], ['f', 'tb.flap'], ['z', 'tb.mirror'], ['m', 'tb.mute'], ['F9', '✉']].map(([key, l]) => `<button data-key="${key}" data-l="${l}"></button>`).join('')}</div>`)).join('')}</div>`;
+        : `<div class="pane gamepane" data-pane="${k}">${[['v', 'tb.view'], ['o', 'tb.auto'], ['r', 'tb.park'], ['x', 'tb.iron'], ['f', 'tb.flap'], ['z', 'tb.mirror'], ['m', 'tb.mute'], ['F9', '✉']].map(([key, l]) => `<button data-key="${key}" data-l="${l}"></button>`).join('')}</div>`)).join('')}</div>`;
     document.body.appendChild(sheet);
+    const gamePane = sheet.querySelector('.gamepane');
+    gamePane.insertAdjacentHTML('beforeend', '<button data-map></button><button data-desk></button>');
+    gamePane.querySelector('[data-map]').onclick = () => { document.body.classList.toggle('touchMap'); this.openSheet(false); };
+    gamePane.querySelector('[data-desk]').onclick = () => {
+      this.preference = { auto: 'centre', centre: 'low', low: 'auto' }[this.preference] || 'auto';
+      store('tram-desk', this.preference);
+      this.relabel(); this.layout();
+    };
     // (the sheet's own info screen would be a second #info: the sheet has no console)
     this.tip = document.createElement('div');
     this.tip.id = 'pTip';
@@ -409,7 +451,10 @@ export class Panel {
     // the parts updated each time, both copies of each
     const all = (sel) => [...this.dash.querySelectorAll(sel), ...sheet.querySelectorAll(sel)];
     this.el = {
-      ndl: all('.ndl'), lim: all('.lim'), odo: all('.odo'), amp: all('[data-m="amp"]'), volt: all('[data-m="volt"]'),
+      ndl: all('.ndl'), lim: all('.lim'), ahead: all('.limAhead'), arc: all('.limAhead circle'),
+      odo: all('.odo'), amp: all('[data-m="amp"]'), volt: all('[data-m="volt"]'),
+      desk: $('touchDesk'), stop: this.dash.querySelector('[data-stop]'), sand: this.dash.querySelector('[data-sand]'),
+      digits: this.dash.querySelector('.digits'), step: this.dash.querySelector('.command b'), speed: this.dash.querySelector('.command small'),
       led: {}, ctl: {}, knob: {}, alamps: all('[data-a]'), pedals: all('.pedalcv'), band: this.dash.querySelector('.band'),
       pz: this.dash.querySelector('.pz'), gm: this.dash.querySelector('.gm.desk'), spd: this.dash.querySelector('.gm.desk .spd b'), tt: all('.tt'), ttLine: all('.ttLine'), ttEnd: all('.ttEnd'), warn: all('[data-warn]'),
     };
@@ -417,6 +462,7 @@ export class Panel {
     for (const id of Object.keys(C)) { this.el.ctl[id] = all(`[data-c="${id}"]`); this.el.knob[id] = all(`[data-k="${id}"]`); }
     this.state = {};
     this.ttKey = '';
+    this.dash.querySelector('[data-more]').onclick = () => { this.tab = 'game'; this.toggleSheet(); };
     this.wire(this.dash);
     this.wire(sheet);
     sheet.querySelector('.tabs').addEventListener('click', (e) => {
@@ -435,12 +481,43 @@ export class Panel {
   wire(root) {
     const send = (type, key) => window.dispatchEvent(new KeyboardEvent(type, { key, shiftKey: key === 'L', bubbles: true }));
     const down = new Map();
+    // Let the player scroll the sheet without firing a game action under their finger.
+    root.addEventListener('click', (e) => {
+      const k = e.target.closest('.gamepane [data-key]')?.dataset.key;
+      if (!k) return;
+      send('keydown', k); send('keyup', k);
+      if (k === 'v' || k === 'z') this.openSheet(false);
+    });
     root.addEventListener('pointerdown', (e) => {
-      const g = e.target.closest('.gamepane button');
-      if (g) { e.preventDefault(); send('keydown', g.dataset.key); send('keyup', g.dataset.key); return; }
+      const button = e.target.closest('[data-sand], [data-stop], [data-neutral]');
+      if (button) {
+        e.preventDefault();
+        const k = button.hasAttribute('data-sand') ? 'a' : button.hasAttribute('data-stop') ? ' ' : 'n';
+        if ([...down.values()].includes(k) || (k === 'n' && this.held[' '])) return;
+        send('keydown', k);
+        if (k === 'n') send('keyup', k);
+        else {
+          down.set(e.pointerId, k);
+          try { button.setPointerCapture(e.pointerId); } catch { /* synthetic press */ }
+        }
+        return;
+      }
       const el = e.target.closest('.ctl, .meter, .lstrip, .speedo, .crank, .terminal, .paper, .gm');
       if (!el || el.closest('.cmp')) return;
       const id = el.dataset.c;
+      if (id === 'vypinac' || id === 'revers') {
+        e.preventDefault();
+        const rect = el.querySelector(id === 'vypinac' ? '.cam' : 'svg').getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width, y = (e.clientY - rect.top) / rect.height;
+        const key = id === 'revers' ? (y < 0.35 ? 'PageUp' : y > 0.67 ? 'PageDown' : 'Delete')
+          : x < 0.66 && y < 0.38 ? 'End' : x > 0.64 && y > 0.34 ? 'Home' : 'Insert';
+        send('keydown', key);
+        if (key === 'Home') {
+          down.set(e.pointerId, key);
+          try { el.setPointerCapture(e.pointerId); } catch { /* (gone) */ }
+        } else send('keyup', key);
+        return;
+      }
       if (id === 'smer') {
         const r = el.getBoundingClientRect(), k = e.clientX < r.left + r.width / 2 ? ',' : '.';
         e.preventDefault(); send('keydown', k); send('keyup', k); return;
@@ -459,6 +536,10 @@ export class Panel {
     const up = (e) => { const k = down.get(e.pointerId); if (k === undefined) return; down.delete(e.pointerId); send('keyup', k); };
     root.addEventListener('pointerup', up);
     root.addEventListener('pointercancel', up);
+    root.addEventListener('lostpointercapture', up);
+    const release = () => { for (const pointerId of down.keys()) up({ pointerId }); };
+    for (const event of ['blur', 'resize', 'pagehide']) window.addEventListener(event, release);
+    document.addEventListener('visibilitychange', release);
     root.addEventListener('contextmenu', (e) => e.preventDefault());
     // what a control is: on hovering it with a mouse
     root.addEventListener('pointerover', (e) => {
@@ -494,6 +575,9 @@ export class Panel {
     for (const p of all('[data-lab]')) p.innerHTML = `<span class="t">${lab(p.dataset.lab)}</span>`;
     for (const s of all('[data-strip]')) { const it = STRIP.find(([l]) => l === s.dataset.strip); s.firstElementChild.textContent = cs ? it[1] : it[2]; }
     for (const a of all('[data-a]')) { const s = document.createElement('span'); s.className = 't'; s.innerText = t(`lamp.${a.dataset.a}`); a.replaceChildren(s); }
+    touchLabels(this.el.desk, cs);
+    this.sheet.querySelector('[data-map]').textContent = t('tb.map');
+    this.sheet.querySelector('[data-desk]').textContent = t('tb.desk.' + this.preference);
     for (const w of this.el.warn) w.textContent = t('panel.terminus');
     for (const b of this.sheet.querySelectorAll('.tabs [data-tab]')) if (b.dataset.tab !== 'close') b.textContent = t(`panel.tab.${b.dataset.tab}`);
     for (const b of this.sheet.querySelectorAll('.gamepane [data-l]')) b.textContent = b.dataset.l.startsWith('tb.') ? t(b.dataset.l) : b.dataset.l;
@@ -561,17 +645,16 @@ export class Panel {
     this.layout();
   }
 
-  // the scale and the mode: the whole panel, or the compact strip (a phone, Tab, a small window)
+  // The full panel, the desktop strip (Tab or small window), or the adaptive touch panel.
   layout() {
     const b = document.body, W = innerWidth, Hh = innerHeight;
     const s = Math.min(Hh / 900, W / W0);
-    const small = matchMedia('(max-width: 760px), (max-height: 520px)').matches, touchSmall = b.classList.contains('touch') && small;
-    this.compactBy = touchSmall ? 'touch' : this.fold ? 'fold' : s < 0.55 ? 'small' : null;
-    const compact = !!this.compactBy, portrait = touchSmall && Hh > W;
+    const touch = b.classList.contains('touch');
+    this.compactBy = touch ? 'touch' : this.fold ? 'fold' : s < 0.55 ? 'small' : null;
+    const compact = !!this.compactBy;
     b.classList.toggle('pcompact', compact);
-    b.classList.toggle('pportrait', portrait);
     b.classList.toggle('pfold', this.compactBy === 'fold');
-    if (touchSmall) b.style.removeProperty('--dashH');
+    if (touch) touchLayout(this.preference);
     else b.style.setProperty('--dashH', px(Math.round((compact ? 88 * Math.max(0.8, s) : H * s))));
     this.s = s;
     for (const h of this.dash.querySelectorAll('.hl')) h.textContent = t(this.compactBy === 'fold' ? 'panel.unfold' : 'panel.open');
@@ -597,10 +680,9 @@ export class Panel {
       this.clear = gm.offsetWidth ? { band: dw / s / 2, gm: gm.offsetLeft - 12 } : null;
     } else {
       this.clear = null;
-      for (const c of this.dash.querySelectorAll('.cmp')) {
-        const w = c.classList.contains('cp') ? 380 : 600, h = c.classList.contains('cp') ? 112 : 88;
-        const k = Math.min(dw / w, dh / h);
-        c.style.transform = `translateX(-50%) scale(${k})`;
+      if (this.compactBy !== 'touch') {
+        const k = Math.min(dw / 600, dh / 88);
+        this.dash.querySelector('.cmp').style.transform = `translateX(-50%) scale(${k})`;
       }
     }
     this.fitted = false;
@@ -622,7 +704,8 @@ export class Panel {
     if (sl) {
       const tab = TABS.find(([x]) => x === k), w = tab[3] - tab[2], aw = pane.clientWidth, ah = pane.clientHeight;
       let s = Math.min(aw / w, ah / H);
-      if (s < 0.62) s = Math.min(0.62, ah / H); // (narrower: the part scrolls sideways)
+      if (this.compactBy === 'touch') s = Math.max(.9, s); // (scroll before a 50 px switch shrinks below thumb size)
+      else if (s < 0.62) s = Math.min(0.62, ah / H);
       sl.style.transform = `scale(${s})`;
       sl.style.marginRight = px(w * s - w);
       sl.style.marginBottom = px(H * s - H);
@@ -631,7 +714,7 @@ export class Panel {
   }
 
   // the state shown: called with the HUD (30 times a second)
-  update(game, opts) {
+  update(game, opts, lim, ahead) {
     const b = document.body;
     if (this.layoutKey !== this.modeKey()) this.layout();
     else if (this.resized) this.place(); // (the dashboard's size changed: a ResizeObserver says so, no layout read here, #706)
@@ -647,8 +730,14 @@ export class Panel {
     const ang = (v) => -225 + (v / 80) * 270 + 90;
     set('ndl', Math.round(this.speedShown * 10), () => { for (const n of e.ndl) n.setAttribute('transform', `rotate(${ang(this.speedShown).toFixed(1)})`); });
     set('spd', Math.round(tram.kmh), (v) => { e.spd.textContent = v; });
-    const lim = opts.assist ? game.currentLimit : null;
     set('lim', lim, (v) => { for (const n of e.lim) { n.setAttribute('visibility', v === null ? 'hidden' : 'visible'); if (v !== null) n.setAttribute('transform', `rotate(${ang(v)})`); } });
+    set('limitFade', ahead?.opacity ?? 0, (v) => { for (const n of e.ahead) n.setAttribute('opacity', v); });
+    if (ahead) {
+      set('limitAhead', ahead.v, (v) => { for (const n of e.ahead) n.setAttribute('transform', `rotate(${ang(v)})`); });
+      // One dash in degrees from the target up to the needle. The triangle remains at or below target speed.
+      const arc = Math.max(0, ang(Math.min(80, this.speedShown)) - ang(ahead.v));
+      set('limitArc', Math.round(arc * 10), (v) => { for (const n of e.arc) n.setAttribute('stroke-dasharray', `${v / 10} 360`); });
+    }
     // (6921's reading on the maintainer's photo, and the shift's kilometres on it)
     if (this.shift !== game) { this.shift = game; this.s0 = tram.s; this.ttKey = ''; }
     set('odo', Math.floor(405143 + Math.max(0, tram.s - this.s0) / 1000), (v) => { for (const n of e.odo) n.textContent = String(v).padStart(6, '0'); });
@@ -656,20 +745,20 @@ export class Panel {
     set('amp', amp, (v) => { for (const p of e.amp) p.style.transform = `translateY(${-(v / 400) * p.dataset.r}px)`; });
     set('volt', volt, (v) => { for (const p of e.volt) p.style.transform = `translateY(${-(v / 400) * p.dataset.r}px)`; });
     // the lamp strip (ckd24 § 7.2-7.7)
-    const st = game.stops[game.nextStop], blink = !!lamps.lit, ind = lamps.indicate, shoe = !!eq.lamps?.shoe;
+    const st = game.stops[game.nextStop], blink = !!lamps.lit, ind = lamps.indicate, shoe = eq.control && !!eq.lamps?.shoe;
     const led = (l, on, cls) => set(`led${l}`, on ? cls : '', (v) => { for (const n of e.led[l]) n.setAttribute('class', v ? `on ${v}` : 'off'); });
     led('L', (ind === 'left' || ind === 'hazard') && blink, 'g');
     led('R', (ind === 'right' || ind === 'hazard') && blink, 'g');
-    led('V', requested(game, st, tram.s), 'g');
-    led('D', game.doorState === 'closed', 'g');
+    led('V', eq.control && requested(game, st, tram.s), 'g');
+    led('D', eq.control && game.doorState === 'closed', 'g');
     led('B1', shoe, 'r'); led('B2', shoe, 'r'); led('BV', shoe && tram.cars > 1, 'r');
-    led('Z', !!eq.lamps?.acc, 'o');
+    led('Z', eq.control && !!eq.lamps?.acc, 'o');
     led('T', false, 'a');
     // the controls
     const cl = (id, cls, on) => set(`${id}.${cls}`, !!on, (v) => { for (const n of e.ctl[id]) n.classList.toggle(cls, v); });
     const knob = (id, a) => set(`${id}.k`, a, (v) => { for (const n of e.knob[id]) n.style.setProperty('--a', `${v}deg`); });
     const h = this.held;
-    cl('bezp', 'down', h[' ']); cl('houk', 'down', lamps.held); cl('vyhybka', 'down', h.y); cl('vyptop', 'down', h.c);
+    cl('bezp', 'down', h.backspace || eq.rescueTrip); cl('houk', 'down', lamps.held); cl('vyhybka', 'down', h.y); cl('vyptop', 'down', h.c);
     cl('zvonek', 'down', now - this.bellT < 300); cl('nevyst', 'down', game.doorState === 'closing'); cl('nevyst', 'lit', game.doorState === 'closing');
     cl('napeti', 'lit', tram.voltage > 200); cl('vystr', 'lit', ind === 'hazard' && blink);
     const opened = game.doorState === 'open' || game.doorState === 'opening';
@@ -677,7 +766,8 @@ export class Panel {
     knob('kalor', POS.kalor[game.climate.cab][1]); knob('salon', POS.salon[game.climate.saloon][1]);
     knob('svetl', lamps.high ? -26 : 26); knob('smer', ind === 'left' ? -28 : ind === 'right' ? 28 : 0);
     knob('pisek', h.a || tram.sanding ? -30 : 20); knob('vystr', ind === 'hazard' ? ON : OFF);
-    knob('vypinac', CAM[1]); knob('prepos', CAM[1]); knob('osvetl', DAY); knob('sterace', OFF); knob('nouz', OFF); knob('topzrc', OFF);
+    set('revers', eq.direction, (d) => { for (const n of e.knob.revers) n.setAttribute('transform', `rotate(${(d - 1) * 90} 60 58)`); });
+    knob('vypinac', CAM[eq.mainSwitch]); knob('prepos', CAM[1]); knob('osvetl', lamps.night ? -45 : DAY); knob('sterace', OFF); knob('nouz', OFF); knob('topzrc', OFF);
     knob('havar', OFF); knob('couv', OFF); knob('zarivky', PRESEL);
     // the helper lamps (the game's)
     const ready = st && game.doorwayClear(st) && game.clock >= st.sched - 5;
@@ -686,6 +776,19 @@ export class Panel {
       deadman: game.deadmanWarn && Math.floor(now / 250) % 2 };
     set('alamps', Object.values(help).map((v) => (v ? 1 : 0)).join(''), () => { for (const a of e.alamps) a.classList.toggle('on', !!help[a.dataset.a]); });
     if (eq.kind === 'pedals') for (const cv of e.pedals) if (cv.offsetParent) drawPedals(cv, eq, TR37_SPEC);
+    if (b.classList.contains('touch')) {
+      const n = eq.mode === 'arcade' ? eq.lever : tram.notch;
+      const parked = eq.parked && !eq.pedal.drive;
+      const step = n === -6 ? 'STOP' : parked ? 'P' : n < 0 ? 'B' + -n : n > 0 ? 'J' + n : '0';
+      set('touchStep', step, (v) => { e.step.textContent = v; });
+      set('touchKmh', Math.round(tram.kmh), (v) => { e.digits.textContent = v; e.speed.textContent = v + ' km/h'; });
+      e.stop.classList.toggle('down', !!h[' ']);
+      e.stop.classList.toggle('lit', !!tram.trackBrake);
+      e.sand.classList.toggle('lit', !!tram.sanding);
+      e.sand.classList.toggle('warn', !!opts.assist && !!help.slip);
+      e.desk.classList.toggle('fast', !!opts.assist && !!help.speed);
+      e.desk.classList.toggle('ready', !!opts.assist && !!ready && game.doorState === 'open');
+    }
     // the timetable on the right wing
     const key = `${game.nextStop}:${game.stopsMade ?? 0}:${getLang()}`; // (stopsMade: a free ride's stops are listed again with its route)
     if (key !== this.ttKey) {

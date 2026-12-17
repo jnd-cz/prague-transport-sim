@@ -34,7 +34,7 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
   vlevo, rovně nebo vpravo, všechny výhybky toho rohu najednou; v depu přestaví jen výhybku před vozem, jednu po
   druhé. Stavěcí klíč a kontakty v troleji přestavují po jedné výhybce; s automatickými výhybkami (výchozí) staví
   cestu k cílové zastávce rádio samo a kontakty nestaví nic. Zadáte-li i cílovou zastávku, menu ukáže cestu
-  (km a výhybky proti hrotu), nebo proč žádná nevede (T3 má stanoviště jen na jednom konci, takže nikdy necouvá); za
+  (km a výhybky proti hrotu), nebo proč žádná nevede (plánovač hledá cestu vpřed); za
   jízdy je cesta modře na mapě a před každou výhybkou proti hrotu obrazovka řekne, kam jet a zda výhybka tak leží.
   Sjedete-li z cesty, najde se nová z místa, kde jste. Autopilot volnou jízdu zatím neřídí. Volba volné jízdy zůstává
   uložená v tomto zařízení.
@@ -87,6 +87,10 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
 | `N` nebo `0` | obě šlapky volné (výběh) |
 | `1`–`5` | jízdní stupeň; se `Shift` brzdný |
 | `R` | zabrzdit a odbrzdit zajišťovací brzdu (pokročilé ovládání) |
+| `End` / `Insert` / `Home` | vypínač řízení 0 / 1 / 2. Směna začíná se zapnutým řízením. Po vypnutí nastartujte přes 2, po uvolnění se přepínač vrátí na 1. |
+| `Page Up` / `Delete` / `Page Down` | směrová klika vpřed / 0 / vzad. V nule vůz jede výběhem bez dynamické brzdy. Před změnou na opačný směr zastavte. Vzad lze jet po projeté trase do 10 km/h. |
+| `Backspace` | záchranná brzda na panelu. Obnovte řízení polohou 2. |
+| `J` | vnější osvětlení den / noc. V poloze noc svítí i obrysová a koncová světla. |
 | `A` | pískování (držet) |
 | `D` | dveře (Dveře II: všechny) |
 | `U` | jen přední dveře u řidiče (Dveře I) |
@@ -137,10 +141,11 @@ Bdělostní pedál, je-li v menu zapnutý, je držený `Shift`.
   dá stupeň jen na chvilku; 1–5 a Shift+1–5 nastaví stupeň, který zůstane; *Pokročilé* ovládá přímo šlapky (ťuknutí o stupeň, držením dál rychlostí
   20°/s; držené klávesy se zastaví na brzdném stupni 5) a R zabrzdí a odbrzdí zajišťovací brzdu; po
   zabrzdění se čelisti plně uvolní až jízdní šlapkou. Mezerník je v obou nouzová brzda; v jednoduchém je
-  puštěný páka na nule, a kdo chce brzdit dál, drží při puštění S (▼): pak je na brzdném stupni 5.
+  puštěný páka na nule, a kdo chce brzdit dál, drží při puštění S nebo brzdový pedál: pak je na brzdném stupni 5.
 - Prázdný vůz zrychluje podle stupně 0,6–1,8 m/s², plný pomaleji; gravitace na sklonech (Chotkova ~7 %),
   odpor v obloucích, couvání po uvolnění brzdy v kopci, boční pohodlí v obloucích.
-- Počasí: sucho / déšť / podzimní listí určuje adhezi kola a kolejnice. Příliš velký proud protočí kola,
+- Za deště a sněhu klesá adheze kola a kolejnice. Zvlášť kluzká jsou místa s rozježděným listím na podzim
+  a namrzlé přechody pro chodce v zimě. Příliš velký proud protočí kola,
   příliš silná brzda je zablokuje (ploché body). Pískujte držením A; nouzová brzda pískuje sama a její
   magnetické kolejnicové brzdy na adhezi nezávisí.
 - Rychlosti: 50 km/h, pokud traťová rychlost neříká jinak, nejvýše 65 km/h tramvaje T3. Každý oblouk dovolí √(a·R)
@@ -203,13 +208,14 @@ tmavé sklo je hra.
 
 - **Přístroje:** rychloměr 0–80 km/h s počítadlem, ampérmetr 0–600 A (jízda i brzda), voltmetr baterie 0–40 V
   a doutnavka NAPĚTÍ V TROLEJI (T3 nemá voltmetr trakčního napětí). S asistencí ukazuje červená značka na
-  rychloměru nejvyšší dovolenou rychlost.
+  rychloměru nejvyšší dovolenou rychlost. Žlutá značka upozorňuje na nižší limit před vozem.
+  Od 150 m postupně zesiluje a od 60 m svítí naplno. Žlutý oblouk k ručičce ukazuje, o kolik ještě zpomalit.
 - **Kontrolky** jako na voze: směrovky (zelené), V (VÝSTUP, zelená: cestující zmáčkl znamení řidiči, aby
   vystoupil v příští zastávce na znamení; svítí do otevření dveří), DVEŘE (zelená, když jsou **všechny zavřené**),
   BRZDY I, BRZDY II a VLAK (červené při zabrzděných čelisťových brzdách, VLAK u druhého vozu), ZRYCHLOVAČ
   (oranžová, dokud jsou zařazeny odpory), TOPENÍ ZRCÁTKA.
 - **Ovladače** jdou stisknout myší nebo prstem a pošlou klávesu hry (s asistencí je na nich napsaná). Ty, které
-  hra zatím neumí (mycí stroj, stěrače, osvětlení, havarijní pojezd a další), jsou nakreslené a nic nedělají.
+  hra zatím neumí (mycí stroj, stěrače, vnitřní osvětlení, havarijní pojezd a další), jsou nakreslené a nic nedělají.
   Najetí myší na ovladač řekne, co dělá.
 - **Pomůcky hry** ve skle vpravo: sloupec šlapek se zrychlovačem; s asistencí pomocné kontrolky (rychlost,
   otevřené dveře, proud kontaktem, odjezd, skluz, kolejnicová brzda, písek, bdělost); při pohledu z okna rychlost.
@@ -280,7 +286,7 @@ nebo Zpět do menu. Výhybku přehozenou proti trase pořadí hra ohlásí; pře
 nestane. Projetá je **sjetí z trasy** (−150) a karta nabídne cestu zpět: do další zastávky, nejkratší cestu dál (vynechané
 zastávky se počítají jako projeté), zpět do zastávky obsloužené před výhybkou, pořadí znovu, nebo jeho konec; vybranou
 cestu ukazuje horní lišta, minimapa a štítky výhybek, a kde tramvaj na trasu najede, pořadí pokračuje. Body na pořadí
-stojí i jízda s otevřenými dveřmi (100), couvání (30), ploché body z zablokovaných kol (40) a bdělostní pedál, je-li v menu
+stojí i jízda s otevřenými dveřmi (100), samovolný pohyb proti zvolenému směru (30), ploché body z zablokovaných kol (40) a bdělostní pedál, je-li v menu
 zapnutý (50). Stojí-li tramvaj na pořadí před odjezdem z konečné (nebo z jiné zastávky) déle než minutu a půl,
 nabídne tlačítko pod horní lištou a klávesa **T** čekání přeskočit: čas běží 20× rychleji, řídí autopilot (popojíždí za
 odjíždějícími tramvajemi a zastaví v zastávce s otevřenými dveřmi) a minutu před odjezdem vrátí tramvaj řidiči.
@@ -294,7 +300,10 @@ v tomto zařízení:
 - **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu (na lince té linky, ve městě jízda
   linky 17 od Palackého náměstí), Referenční test a během jízdy hlášení o tom, jak běží.
 - **Zvuk:** hlasitost a ztlumení (i `M`), hlášení zastávek.
-- **Vozidla a doplňky:** model tramvaje, evidenční číslo, nátěr, zvuky a souprava; balíčky.
+- **Vozidla a doplňky** zahrnují model tramvaje, evidenční číslo, nátěr, zvuky, soupravu a balíčky.
+  Volba **Zapojení TR 37 při reverzu v nule** platí pro celou vaši soupravu. U výchozího T3SU / SUCS
+  zůstane zrychlovač na místě. U staršího T3 sjede k začátku a při opětovné volbě směru za jízdy
+  může vůz prudce zabrzdit. Zapojení volíte nezávisle na vzhledu a evidenčním čísle vozu.
 - **Ovládání:** Jednoduché nebo Pokročilé, všechny klávesy, gamepad nakreslený s tím, co které tlačítko dělá,
   dotyková tlačítka.
 - **Data:** uložit nastavení v tomto zařízení; souhrn výkonu po směně (zeptat se, vždy, nikdy); obnovit výchozí
@@ -329,9 +338,11 @@ Podrobně:
   souprava.
 - Nátěr: jen u modelu, který má kromě původního i jiné nátěry (zatím žádný): původní, některý z nich, nebo
   „Libovolný“, přidělený jako ostatním; hra si volbu pamatuje pro každý model. Nátěry nosí i část cizích souprav.
-- Zvuky: jen u modelu, pro který jsou zvukové balíčky: vestavěné, nebo balíček. S hrou je dodaný jeden pro hybrid,
-  u něj výchozí, T2R 6004 – částečné zvuky: zvonek, výstraha dveří a stykače zrychlovače TR37 nahrané ve voze T2R 6004;
-  ostatní zvuky zůstávají vestavěné. Hra si volbu pamatuje pro každý model a hraje ji od začátku další směny.
+- V nabídce **Zvuky** mají všechny tři modely T3 jako výchozí **T2R 6004 · zvuk ze salonu 1.4**.
+  Jan Tichavský nahrál dveře a stykače ve voze 6004 a zvonek ve voze 6003. Zvuk pohonu vychází z měření ve voze 7290.
+  Pro čistě syntetický zvuk zvolte **Vestavěné**. Hra si volbu pamatuje pro každý model zvlášť a použije ji
+  od příští jízdy. Když se balíček nenačte, hra použije vestavěné zvuky.
+  Když pro zvolený model nainstalujete jeden zvukový balíček, hra ho pro příští jízdu rovnou vybere.
 - Hlášení zastávek: vyberte hlas Aoede, Algieba či Sulafat nebo dostupný český hlas prohlížeče a nastavte jeho
   hlasitost. Hlášení zazní na začátku směny a pak 100 m nebo 50 m před označníkem či po zastavení. Hra stáhne
   celý soubor vybraného hlasu a jednotlivé nahrávky z něj připravuje místně. Hlášení je slyšet i v kabině.
@@ -346,25 +357,24 @@ Podrobně:
 
 ### Na telefonu nebo tabletu
 
-Tlačítka na obrazovce, na dotykové obrazovce zobrazená automaticky, přepínaná 🎮 v menu (pamatuje si je
-zařízení; vypnutá je 🎮 vrátí i za jízdy). Posílají klávesy klávesnice:
+Dotykové ovládání se zapne samo. Tlačítko 🎮 v menu volbu uloží pro toto zařízení a při vypnutém
+ovládání ho najdete i za jízdy.
 
-- řada nad panelem řidiče (na šířku sloupec vpravo): ▼ brzda, 0 neutrál, ▲ jízda (držet, jako `S` / `W`), STOP (nouzová brzda, držet) a tlačítko
-  bdělosti, je-li ta volba zapnutá;
-- levý sloupec: dveře, zvonec, písek (držet), pohled vlevo / vpravo (držet), 🔍 přiblížení (držet), pohled, zrcátko, pauza;
-- Pult (kde bývalo ⋯) otevře pult v záložkách bočnice, pult, spínače, křídlo a hra. Ovladače jsou tam, kde jsou na
-  voze: směrovky, výstražná světla, světlomety a světelná houkačka, výhybka, topení a jeho odpojení, písek. V záložce
-  Hra je zajišťovací brzda (pokročilé ovládání), stavěcí klíč, klapka, zrcátko, autopilot, zvuk a ✉ zpětná vazba.
-  Otevře ho i klepnutí na panel řidiče.
+- Vlevo je brzda B1–B5, vpravo jízda J1–J5. Přiložte prst rovnou na stupeň nebo po pedálu posouvejte
+  prst. Dole je první stupeň. Zvednutím prstu pedál pustíte. Brzda zruší jízdu, pro další rozjezd se
+  znovu dotkněte pravého pedálu. Pro nouzové brzdění držte STOP. V pokročilém řízení nejdřív odjistěte brzdu.
+- Na pultu jsou dveře, zvonec, směrovky (levá a pravá polovina přepínače) a písek (držet).
+  Klepnutím na údaj o stupni vrátíte řízení na nulu. U kontaktu se objeví tlačítko Výhybka,
+  při odběru topení i jeho odpojení. Obojí se drží. Ve volné jízdě volíte směr tlačítkem Směr.
+- Tažením po čelním skle se rozhlédnete i nahoru a dolů, roztažením dvou prstů přiblížíte pohled.
+  Po puštění se výhled vrátí dopředu. Klepnutím na zrcátko ho zvětšíte nebo zmenšíte.
+- **Pult → Hra** nabízí pohled zvenku, mapu, zrcátko, autopilota, zvuk, zpětnou vazbu a volbu
+  rozložení pultu. Střed skutečného pultu se zobrazí, kde se vejde. Nízký pult nechá víc místa
+  pro výhled. Další záložky zpřístupní ostatní ovladače v kabině.
 
-Na malé obrazovce je panel řidiče úzký pruh (rychloměr, ampérmetr, kontrolky, pomůcky a šlapky), horní lišta je menší a mapka je skrytá. Telefon na šířku má ovládač jako
-sloupec u pravého palce (▲ nahoře, STOP dole), ostatní tlačítka ve dvou sloupcích vlevo a panel řidiče mezi nimi.
-
-**Celá obrazovka:** telefon se jednou zeptá v menu; s „Celá obrazovka“ se každá směna spustí na celé obrazovce,
-otočená na šířku, kde to prohlížeč dovolí (Chrome na Androidu), jinde hra ukáže, ať telefon otočíte. ⛶ v menu
-a ve směně na panelu pauzy (II) ji kdykoli zapne nebo vypne; gesto zpět ji opustí do příštího startu nebo ⛶. Safari na
-iPhonu celou obrazovku stránce nedovolí: hra jednou poradí Sdílet ⬆ → Přidat na plochu a spuštěná z ikony na ploše běží
-na celé obrazovce.
+**Celá obrazovka** funguje na výšku i na šířku. Hra se zeptá v menu při prvním spuštění.
+Tlačítko ⛶ najdete v menu i v pauze (dvě svislé čárky vlevo nahoře). Na iPhonu v Safari použijte
+Sdílet → Přidat na plochu a hru spouštějte z této ikony.
 
 ### S herním ovladačem
 

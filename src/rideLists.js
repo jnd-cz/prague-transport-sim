@@ -28,6 +28,7 @@ export class RideLists {
     const along = new PlacementAlong(R.route, { passes: true }); // (a run's trips pass the same stops again, #1285)
     this.stops = along.stops(this.placement.stops).map((st) => ({ ...st, target: st.sign ?? st.s }));
     this.signals = along.signals(this.placement.signals);
+    this.crossings = along.crossings(this.placement.crossings || []); // pedestrian crossings, where the rails ice over
     // the limits along the route, a metre each (under the car's top speed)
     this.lim = limitsAlong(this.limits, R.route.pieces, R.route.length, { top: T3.vMax * 3.6 });
     // (and as a driver with time in hand takes them: the autopilot's, src/game.js gentleLimits)

@@ -13,12 +13,12 @@ import { Autopilot } from './autopilot.js';
 import { rng } from './random.js';
 
 // world: what the page loaded for its line { scene, data, route, ground, audio, saloon (the T3's, for the passengers) }; o: the run's options:
-//   seed (the run's seeded stream, src/random.js), cars, controls ('arcade' / 'advanced'), autopilot (it drives),
+//   seed (the run's seeded stream, src/random.js), cars, wiring ('su' / 'early'), controls ('arcade' / 'advanced'), autopilot (it drives),
 //   trip, startStop, weather, obstacles, traffic (low, medium, high), assist, deadman, autoSwitch, toutAt (the outdoor temperature by the clock),
 //   vehicle, dealer (the fleet's, its own stream from the seed), facts (the maintainer's facts the game reads: substations,
 //   speedFacts, signFacts), extra (Game options over these: the performance test's lead)
 export function createRun({ scene, data, route, ground, audio, saloon }, o) {
-  const tram = new Tram(o.cars);
+  const tram = new Tram(o.cars, o.wiring);
   tram.eq.mode = o.controls;
   // one seeded stream for the whole run (rules and traffic), apart from Math.random
   const random = rng(o.seed);

@@ -44,7 +44,9 @@ TRIPS = """() => {
 BOUND = """([a, b]) => {
   const A = window.ride, G = A.game, in_ = (s) => s >= a && s <= b;
   const lists = G.lists, stops = G.stops.filter((x) => in_(x.target));
-  return { signals: G.signals.filter((x) => in_(x.s)).length, keys: G.signals.filter((x) => in_(x.s)).map((x) => x.key).sort(),
+  const first = stops[0];
+  const span = first?.p0 != null && first.p1 != null ? [first.p0 - first.target, first.p1 - first.target] : null;
+  return { span, signals: G.signals.filter((x) => in_(x.s)).length, keys: G.signals.filter((x) => in_(x.s)).map((x) => x.key).sort(),
     stops: stops.length, platforms: stops.filter((x) => x.p0 != null && x.p1 != null).length,
     switches: lists.switches.filter((w) => in_(w.s)).length, contacts: lists.switches.filter((w) => in_(w.s) && w.contact != null).length };
 }"""
@@ -133,6 +135,10 @@ def main_test(base):
               f"trip 3's stretch has trip 1's signals bound: {b3['signals']} of {b1['signals']}")
         check(b3["stops"] == b1["stops"] and b3["platforms"] == b1["platforms"],
               f"trip 3's stops with their platforms: {b3['platforms']} of {b3['stops']} (trip 1: {b1['platforms']} of {b1['stops']})")
+        # Trip 1 comes in on a different leg. Its first platform must still be local, not 22 km ahead.
+        check(b1["span"] and b3["span"] and -200 <= b1["span"][0] < 0 <= b1["span"][1] <= 200
+              and all(abs(x - y) < 1e-6 for x, y in zip(b1["span"], b3["span"])),
+              f"first platform relative to its stop point on trips 1 and 3: {b1['span']}, {b3['span']}")
         check(b3["contacts"] == b1["contacts"], f"trip 3's facing switches with their contacts: {b3['contacts']} of {b3['switches']} (trip 1: {b1['contacts']} of {b1['switches']})")
         d = {"seen": 0, "least": None, "steps": 0, "since": None, "unseen": 0, "missed": []}
         while d["steps"] < 120000:

@@ -32,6 +32,7 @@ export const TR37_SPEC = {
   parkAngle: 27,
   trackAngles: [37, 39.5],   // the rear bogie's magnets, then both bogies' at the stop
   driveHold: 1.5,            // JK2 / R2 hold the line contactor down to here (the pre-step, [ckd24] p. 8)
+  stopAngle: 1.5,           // BK10 closes just off rest, before step 1 (HG14 cam chart p. 6, estimated)
   brakeOff: 2,               // BK2 opens: no drive
   loAngle: 20.5,             // BK8 opens between brake steps 4 and 5: LO held by the brake current alone
   br1Angle: 9.5,             // BK9 opens between brake steps 2 and 3
@@ -98,6 +99,7 @@ const N_FULL = [3280, 2610, 2170, 1945, 1775, 1670, 1570, 1430, 1320, 1235, 1165
 const T_FULL = [45, 72, 125, 168, 216, 267, 330, 466, 574, 680, 750];
 const N_WEAK = [6035, 4800, 4000, 3460, 3090, 2820, 2610, 2300, 2100, 1910, 1720];
 const T_WEAK = [22, 36, 62, 95, 133, 175, 216, 307, 406, 511, 550];
+const CHART = MI[MI.length - 1]; // A per motor, not a current limiter
 const RPM = (C.gear * 60) / (2 * Math.PI * C.wheelR); // motor rpm per m/s (202.7)
 
 function lin(x, xs, ys) {
@@ -110,6 +112,12 @@ function lin(x, xs, ys) {
 // the current from the iron's remanence (a self-excited loop's flux never quite starts from nothing)
 export function motor(Im, phi = 1) {
   const w = Math.min(1, ((1 - phi) / 0.5) * C.weakScale);
+  // Beyond the last TE 022 point, approximate saturated iron: hold flux (E/rpm) and torque
+  // per ampere at their chart-end values. Extending the last rpm slope would eventually divide by zero.
+  if (Im > CHART) {
+    const [rpm, torque] = motor(CHART, phi);
+    return [rpm * (300 - Im * C.rMotor) / (300 - CHART * C.rMotor), torque * Im / CHART];
+  }
   if (Im < MI[0]) {
     const f60 = (300 - MI[0] * C.rMotor) / (N_FULL[0] * (1 - w) + N_WEAK[0] * w);
     const f = C.remanence + ((f60 - C.remanence) * Im) / MI[0];
@@ -118,19 +126,33 @@ export function motor(Im, phi = 1) {
   return [lin(Im, MI, N_FULL) * (1 - w) + lin(Im, MI, N_WEAK) * w, lin(Im, MI, T_FULL) * (1 - w) + lin(Im, MI, T_WEAK) * w];
 }
 
-// back-EMF of one motor at current Im turning at n rpm: (300 V − I·R) × n / n300
-const emf = (Im, n, phi) => ((300 - Im * C.rMotor) * n) / motor(Im, phi)[0];
-
-// one motor group's current with resistance R in the car's common lead (it carries both groups, 2·Im):
-// U = 2·Im·R + 2·(E + Im·Rm), solved by bisection (E grows with the current: one root)
-export function groupCurrent(U, v, R, phi) {
-  const n = Math.abs(v) * RPM;
-  let lo = 0, hi = 600;
-  for (let i = 0; i < 22; i++) {
-    const Im = (lo + hi) / 2;
-    if (U - 2 * Im * R - 2 * (emf(Im, n, phi) + Im * C.rMotor) > 0) lo = Im; else hi = Im;
+// Solve V − R·I + n·E(I) = 0 for one group. E is back-EMF per rpm and n is negative
+// in drive, positive in the brake loop. Below the chart E is linear, above it constant.
+// Within the chart locate the interval first. Its rpm at 300 V is linear in I, so
+// multiplying through by rpm leaves a quadratic in current above the lower knot.
+function motorCurrent(V, R, n, phi) {
+  const w = Math.min(1, (1 - phi) * 2 * C.weakScale), r = C.rMotor;
+  let lo = 0, hi = MI.length - 1;
+  let low = N_FULL[lo] * (1 - w) + N_WEAK[lo] * w, high = N_FULL[hi] * (1 - w) + N_WEAK[hi] * w;
+  const sat = (V + n * (300 - r * CHART) / high) / R;
+  if (sat >= CHART) return sat;
+  const f = (300 - r * MI[0]) / low;
+  if (V - R * MI[0] + n * f <= 0) return Math.max(0, (V + n * C.remanence) / (R - n * (f - C.remanence) / MI[0]));
+  while (hi - lo > 1) {
+    const j = (lo + hi) >> 1, i = MI[j], rpm = N_FULL[j] * (1 - w) + N_WEAK[j] * w;
+    if ((V - R * i) * rpm + n * (300 - r * i) > 0) { lo = j; low = rpm; }
+    else { hi = j; high = rpm; }
   }
-  return (lo + hi) / 2;
+  const i = MI[lo], slope = (high - low) / (MI[hi] - i);
+  const a = -R * slope, b = (V - R * i) * slope - R * low - n * r, c = (V - R * i) * low + n * (300 - r * i);
+  // Smaller root, rationalized to avoid cancellation near the lower knot.
+  const x = i + 2 * c / (Math.sqrt(Math.max(0, b * b - 4 * a * c)) - b);
+  return Math.max(i, Math.min(MI[hi], x));
+}
+
+// Two motors in series per group, both groups' currents through the common lead R.
+export function groupCurrent(U, v, R, phi) {
+  return motorCurrent(U / 2, R + C.rMotor, -Math.abs(v) * RPM, phi);
 }
 
 // rail force of a car's four motors (N): traction at group current Im loses the gears' 3 %, the brake at
@@ -167,21 +189,21 @@ export const brakeR = (p) => (C.accBrake * (p - 1)) / 98;
 export function loopCurrent(v, p, phi) {
   const n = Math.abs(v) * RPM;
   if (n < 1) return 0;
-  const R = C.rMotor + C.rLoop + brakeR(p);
-  let lo = 0, hi = 390;
-  for (let i = 0; i < 20; i++) {
-    const Im = (lo + hi) / 2;
-    if (emf(Im, n, phi) - Im * R > 0) lo = Im; else hi = Im;
-  }
-  return lo + hi; // (2 · the mid-point: two groups)
+  return 2 * motorCurrent(0, C.rMotor + C.rLoop + brakeR(p), n, phi);
 }
 
 // the step a pedal angle is on (0 below the first)
 export function stepOf(angle, angles) { let s = 0; for (let i = 0; i < angles.length; i++) if (angle >= angles[i]) s = i + 1; return s; }
 
 export class TR37 {
-  constructor(cars = 1) {
+  constructor(cars = 1, wiring = 'su') {
+    this.wiring = wiring === 'early' ? 'early' : 'su';
+    this.peakBrakeA = 0;    // highest actual loop current per car this shift, including beyond the meter
     this.cars = cars;
+    this.mainSwitch = 1;    // VŘ, already started on entering a shift
+    this.control = true;    // Ř holds after releasing 2, drops at 0
+    this.rescueTrip = false; // RB dropped by the cab button, reset only at 2
+    this.direction = 1;     // PZ, +1 forward / 0 neutral / −1 reverse
     this.kind = 'pedals';  // which controls and HUD (src/hud.js pedal bar)
     this.mode = 'arcade';  // 'arcade': the lever and the helper; 'advanced': the pedals as they are
     this.lever = 0;        // arcade: −5…+5 steps, −6 the emergency stop
@@ -213,6 +235,23 @@ export class TR37 {
     this.auto = { hold: 0, step: 0 };
   }
 
+  // ČKD T-50172 B3 and 1-38-370444 F. 1 alone cannot pick up Ř after switch-off.
+  setMain(position) {
+    this.mainSwitch = position;
+    if (position === 2) { this.control = true; this.rescueTrip = false; }
+    if (position === 0) this.control = false;
+  }
+  releaseMain() { if (this.mainSwitch === 2) this.setMain(1); }
+  tripRescue() {
+    // At 2 VŘ2 bridges the cab button (DPP pp. 4–5). The pedal still works.
+    if (!this.control || this.mainSwitch !== 1 || this.rescueTrip) return false;
+    this.rescueTrip = true;
+    return true;
+  }
+  get stopContact() { return this.brakeAngle >= C.stopAngle; }
+  // With M1 out, P1 or Z1 bridges 226 to 226a on the SU. The early wiring omits that
+  // interlock: B2 can still feed the pilot motor in neutral. PZ opens the motor loops on both.
+  get brakeContactors() { return this.control && !this.ls && (this.direction !== 0 || this.wiring === 'early'); }
   get brakeAngle() { return this.parked ? Math.max(this.pedal.brake, C.parkAngle) : this.pedal.brake; }
   get driveStep() { return stepOf(this.pedal.drive, C.driveAngles); }
   get brakeStep() { return stepOf(this.brakeAngle, C.brakeAngles); }
@@ -222,7 +261,7 @@ export class TR37 {
   get lamps() { return { acc: this.p < 80 && (this.brakeAngle < C.br1Angle || this.p >= 3), shoe: this.shoe > 0 }; }
   get drawing() { return this.ls; } // traction current through the pantograph
   // the switch button: drive off and the accelerator at 1–30 (M1's rest contact and ZR9, § 8.2)
-  get buttonLive() { return !this.ls && this.p <= 30; }
+  get buttonLive() { return this.control && !this.ls && this.p <= 30; }
   // a step's force standing to the end of the resistors (N), for the autopilot's choice
   driveForce(step) { return tractive(C.driveCurrent[step - 1] / 2, 1) * this.cars; }
   // … and what it gives at speed v: its current while the accelerator can hold it (the resistances, then the field weakened as far
@@ -384,10 +423,14 @@ export class TR37 {
     const pick = (f, force) => { for (let k = 1; k <= 5; k++) if (force(k) >= f) return k; return 5; };
     const F = (k) => this.brakeForce(k, v);
     let s;
-    // (the last 1 km/h on the partly applied shoes it is already on, where they hold it: the full shoes for that moment were a
-    // jolt of 1.5 m/s² just before the stand)
-    if (w.stand) s = v < 0.3 && now <= -3 && (w.aCoast ?? 0) > -0.3 ? now : Math.min(-3, -pick(-w.force, F));
-    else if (w.coast) s = 0;
+    // At a fixed point the plan can reach zero while the partly applied shoes are already
+    // enough to stop short. Stepping up to 5 then gave 1.59 m/s² at 1.4 km/h (#640).
+    // Allow 30 cm short of the point as for aNeed. Count the applied force and any downhill.
+    if (w.stand) {
+      const enough = w.fixed && v < 1 && this.shoe === 1 && !w.slide && w.stopDist > 0.3 &&
+        v * v < 2 * (w.stopDist - 0.3) * (this.shoeF / w.inertia + Math.min(0, w.aCoast));
+      s = now <= -3 && (enough || (v < 0.3 && (w.aCoast ?? 0) > -0.3)) ? now : Math.min(-3, -pick(-w.force, F));
+    } else if (w.coast) s = 0;
     else if (w.force > 0) s = pick(w.force, (k) => this.driveForce(k));
     else {
       // a brake step stays while it is about right: on the way in it would otherwise come and go, the force asked for
@@ -550,7 +593,9 @@ export class TR37 {
   // (magnet pairs), current (A, the ammeter, negative braking), line (A drawn from the line, all cars),
   // dissipated (W in the resistors) }
   update(dt, { v = 0, voltage = C.lineVoltage, doorsOpen = false, rescue = false, forcedStop = false } = {}) {
-    if (this.mode === 'arcade') { this._lever(dt, doorsOpen); this._arcade(doorsOpen, v); }
+    rescue ||= this.rescueTrip;
+    const directed = this.control && this.direction !== 0;
+    if (this.mode === 'arcade') { this._lever(dt, doorsOpen || !directed); this._arcade(doorsOpen || !directed, v); }
     this._foot(dt);
     const k = this.cars, speed = Math.abs(v);
     const b = this.brakeAngle, d = this.pedal.drive;
@@ -559,8 +604,8 @@ export class TR37 {
     // the line contactor LS: brake pedal at 0 (BK2), drive ≥ step 1 (JK1, then R2 holds it down to the
     // pre-step), doors closed (DBR), the maximum relay not tripped, the safety relay RB up
     if (this.mr && d < C.driveHold) this.mr = false;
-    this.sn = this.mg.i > 2;
-    const allowed = b < C.brakeOff && !doorsOpen && !this.mr && !rescue && !forcedStop && this.sn;
+    this.sn = this.control && this.mg.i > 2;
+    const allowed = directed && b < C.brakeOff && !doorsOpen && !this.mr && !rescue && !forcedStop && this.sn;
     if (!this.ls && allowed && this.driveStep >= 1) { this._lineContactor(true); this.lsT = 0; this.relT = -1; this.Ib = 0; }
     else if (this.ls) {
       if (!allowed) this._lineContactor(false);
@@ -583,20 +628,38 @@ export class TR37 {
         this.p = Math.max(1, Math.min(99, this.p + this._relay(I, set, 1, dt)));
         if (this.p >= 97) this.p = 99;
       }
-      if (I > C.maxRelay) { this.mr = true; this._lineContactor(false, I); }
-      fDrive = tractive(Im, phi) * k;
-    } else {
+      // MR interrupts the line here. A stalled motor's prospective current must not deliver
+      // a whole frame of torque after that trip. Keep the breaking current for the contactor sound.
+      if (I > C.maxRelay) { this.mr = true; this._lineContactor(false, I); I = 0; }
+      else fDrive = tractive(Im, phi) * k * this.direction;
+    } else if (this.brakeContactors) {
       // the brake loops: the relay holds the preparation current coasting (its coil CP; T3SU-24 § 4.2) and the step's
       // current braking (§ 4.3) by turning the accelerator, down for more current, up for less. After drive it stands
       // far above what the loops need, and they do not excite until it is back: the 2–3 s of coasting ČKD asks for,
       // and with the pedal already at step 5 LO drops meanwhile and the shoes come in at speed ([ckd03] p. 11).
       const bs = this.brakeStep, on = b >= C.brakeOff;
       const set = this.Iset = on && bs ? this._setting(C.brakeCurrent, bs) : C.prepCurrent;
-      const phi = loopField(this.p, !on), closed = this.coastT >= C.loopDelay, Ieq = closed ? loopCurrent(speed, this.p, phi) : 0;
-      if (closed) this.p = Math.max(C.pMin, Math.min(99, this.p + this._relay(Ieq, set, -1, dt)));
-      this.Ib += (Ieq - this.Ib) * Math.min(1, dt / C.loopLag);
+      const closed = this.coastT >= C.loopDelay;
+      let phi = loopField(this.p, !on);
+      let Ieq = closed && directed ? loopCurrent(speed, this.p, phi) : 0;
+      // At low resistance a single pilot-motor step changes the surge considerably. Resolve it
+      // in ≤5 ms slices, keeping the ordinary calibrated step and the drive-only MR separate.
+      const surge = closed && directed && Math.max(Ieq, this.Ib) > 2 * CHART;
+      const steps = surge ? Math.max(1, Math.ceil(dt / 0.005)) : 1, h = dt / steps;
+      const gain = surge ? -Math.expm1(-h / C.loopLag) : Math.min(1, h / C.loopLag);
+      for (let j = 0; j < steps; j++) {
+        if (j) {
+          phi = loopField(this.p, !on);
+          Ieq = loopCurrent(speed, this.p, phi);
+        }
+        if (closed) this.p = Math.max(C.pMin, Math.min(99, this.p + this._relay(Ieq, set, -1, h)));
+        this.Ib = directed ? this.Ib + (Ieq - this.Ib) * gain : 0;
+        this.peakBrakeA = Math.max(this.peakBrakeA, this.Ib);
+      }
       I = -this.Ib;
       fElec = braking(this.Ib, phi) * k;
+    } else {
+      this.Ib = this.Iset = 0;
     }
 
     // LO: its voltage coil (BK8) holds it up to brake step 4; from step 5 (and parked) only the brake
@@ -605,7 +668,7 @@ export class TR37 {
     if (b >= C.loAngle && !this.ls && this.Ib < C.loCurrent) this.loT += dt; else this.loT = 0;
     if (this.loT > C.loDelay) this.lo = false;
     if (b < C.brakeOff) this.lo = true;
-    if (rescue || !this.lo) this.shoe = 2;
+    if (!this.control || rescue || !this.lo) this.shoe = 2;
     else if (this.ls) this.shoe = 0;
     else if (this.shoe === 2) this.shoe = 1;
     if (!this.ls && b >= C.br1Angle && this.p < 3) this.shoe = Math.max(this.shoe, 1); // (ZR10, closed at 3–99: T3SU-24 p. 14)
@@ -616,17 +679,18 @@ export class TR37 {
     this.shoeF += Math.max(-60000 * k * dt, Math.min(((C.shoeForce[this.shoe] * k) / 0.3) * dt, shoeT - this.shoeF));
 
     // the tractive force builds with the motors' inductance (≈0.15 s)
+    if (!directed) this.drive = 0;
     this.drive += (fDrive - this.drive) * Math.min(1, dt / 0.15);
-    const track = rescue || b >= C.trackAngles[1] ? 2 : b >= C.trackAngles[0] ? 1 : 0;
+    const track = (this.control && rescue) || b >= C.trackAngles[1] ? 2 : b >= C.trackAngles[0] ? 1 : 0;
 
     // the 24 V side: the shoe brakes' four release magnets, 2.7 Ω each, in full through BR1 and through RČ partly (T3SU-05 p. 3),
     // are ≈38 A of a running car; control and lamps 8 A, the power contactors 3 A more [assumed: with the charge that
     // comes to the dynamo's 50 A, T3SU-15 p. 3]; the track brakes' magnets, 0.632 Ω
     const U = this.aux.U;
     const magnets = this.shoe === 0 ? (4 * U) / 2.7 : this.shoe === 1 ? (4 * U) / (2.7 * 3.3) : 0;
-    const demand = 8 + (this.ls ? 3 : 0) + magnets + (track * 2 * U) / 0.632;
+    const demand = (this.control ? 8 : 0) + (this.ls ? 3 : 0) + magnets + (track * 2 * U) / 0.632;
     this.aux.update(dt, this.mg.rpm, demand);
-    this.mg.update(dt, voltage, this.aux.U * this.aux.dynamoA);
+    this.mg.update(dt, this.control ? voltage : 0, this.aux.U * this.aux.dynamoA);
 
     this.tractionCurrent = this.ls ? Math.max(0, I) : 0;
 

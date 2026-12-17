@@ -17,7 +17,19 @@ export function initPackages({ onChange }) {
   const body = document.getElementById('pkgBody'), tab = document.getElementById('btnVehicles');
   let last = [], busy = false;
   const sub = { report: [], msg: null, busy: false, contact: '', note: '', host: false, licence: false, url: '' };
-  const changed = () => { onChange(); render(); };
+  const sounds = document.getElementById('optSounds');
+  const changed = () => {
+    onChange();
+    // Select a single compatible sound pack, including a ZIP replacing an unselected older version.
+    // The Update button on a different pack should leave the driver's choice alone.
+    const choices = last.filter((r) => r.ok && [...sounds.options].some((o) => o.value === r.id));
+    const pick = choices.length === 1 && choices[0];
+    if (pick && (pick.replaced === null || state.get(pick.id)?.source === 'file')) {
+      sounds.value = pick.id;
+      sounds.dispatchEvent(new Event('change'));
+    }
+    render();
+  };
   const run = async (f) => {
     if (busy) return;
     busy = true; render();
@@ -67,6 +79,7 @@ export function initPackages({ onChange }) {
     go.onclick = () => url.value && run(() => installUrl(url.value.trim()));
     const report = last.map((r) => el('div', { className: r.ok ? 'pkgOk' : 'pkgProblem' },
       `${r.ok ? '✓' : '✕'} ${name({ names: r.names, id: r.id })}: ${r.ok ? t(r.replaced ? 'pkg.updated' : 'pkg.installed', { v: r.replaced }) : t('pkg.refused')}`,
+      r.ok && r.id === sounds.value ? el('div', { textContent: t('pkg.nextSounds') }) : null,
       ...[...(r.problems || []), ...(r.warnings || [])].map((p) => el('div', { className: 'dim', textContent: p }))));
     body.replaceChildren(...[
       el('h3', { textContent: t('pkg.title') }),

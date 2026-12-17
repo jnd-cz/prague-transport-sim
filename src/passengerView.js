@@ -14,6 +14,10 @@
 // platform and on to its nearer end, and goes (at a Vienna-type stop across the car lane, and along the sidewalk: src/platformRules.js
 // stopWalk). With the front door alone open (Dveře I), one sent there from the other car is the same figure on.
 import * as THREE from 'three';
+import { walkOff, walkOffStep } from './platformRules.js';
+import { passengerPerson } from './passengers/consist.js';
+import { buildOf } from './people.js';
+import { SHIRTS } from './models.js';
 
 // m/s from the crowd's place, or where a runner stopped, to the queue (only drawn: the core has them queued already): the offset
 // closed in about EASE_T s, at least EASE and at most RUSH (a hurried run, those far from their door once the tram stands; the
@@ -21,12 +25,9 @@ import * as THREE from 'three';
 // their way to the steps faster if need be, up to SPRINT (_due); at a run from RUN_V
 const EASE = 1.3, EASE_T = 1.2, RUSH = 3.4, SPRINT = 5, RUN_V = 2.2;
 const LEAVE = 3; // s an alighter walks on after the core lets them go, where the platform is not known
-// the alighters' walk once the core lets them go, two steps out of their door (src/passengers/exit-flow.js GAME_PACE out): m/s;
-// to the stop's lane (src/platformRules.js stopWalk), each a little either side of it (m), towards it at most this share of the
-// step (across the car lane to the sidewalk at a Vienna-type stop nearly straight); m short of the platform's end where they go
-// (past it on a Vienna-type stop's sidewalk), m at least from where they start; s at most; rad/s
-const OFF_V = 1.3, OFF_SPREAD = 0.08, OFF_SIDE = 0.8, OFF_CROSS = 0.95, OFF_SHORT = 0.3, OFF_PAST = 2, OFF_MIN = 3, OFF_MAX = 90, TURN_V = 4;
-const SHIRTS = [0x8b2f2f, 0x2f4f8b, 0x3c6b3c, 0x666666, 0xc29a3a, 0x222222, 0x8a5a9a, 0xd0d0d0, 0x2a5c63, 0xa8523a]; // (the stop crowd's, src/models.js)
+// Alighters without a footway: m short of the platform's end where they go (past it on a Vienna-type
+// stop's sidewalk), m at least from where they start; s at most; turning speed (rad/s)
+const OFF_SHORT = 0.3, OFF_PAST = 2, OFF_MIN = 3, OFF_MAX = 90, TURN_V = 4;
 const TURN_BACK = new THREE.Matrix4().makeRotationY(Math.PI / 2); // (src/people.js multiplies a record's matrix by its TURN)
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -57,6 +58,7 @@ export class PassengerView {
     const t = game.clock, shown = model.visible, st = game.stops[game.nextStop];
     const fit = game.pax.cars[0].c.layout.fitProfile.scale, edge = game.pax.cars[0].c.layout.doors[0].platformEdgeZ ?? 1.33;
     const alive = new Set();
+    let changed = false;
     game.pax.cars.forEach((car, k) => {
       const node = cars[k], level = this._level(node);
       for (const a of car.c.actors.values()) {
@@ -67,14 +69,47 @@ export class PassengerView {
         let s = this.seen.get(a.id);
         // (one sent from another car to the front door alone, Dveře I: the same figure on, consist.js gather's `from`)
         if (!s && a.from && this.seen.has(a.from)) { s = this.seen.get(a.from); this.seen.delete(a.from); this.seen.set(a.id, s); }
-        if (!s) { s = { spot: null, off: null, walked: 0, last: null, n: null, shirt: null }; this.seen.set(a.id, s); }
-        const who = a.who || null; // (a runner's or a walker's figure goes on: their record's key)
-        const r = { key: who || s.key || a.id, parent: null, local: null, m: new THREE.Matrix4(), x: 0, y: 0, z: 0, shirt: null, n: 0, shown: true, pax: null };
+        if (!s) {
+          const { key, n } = passengerPerson(k, a), [w, h] = buildOf(n);
+          s = { spot: null, off: null, walked: 0, last: null, key, n, w, h, shirt: null };
+          this.seen.set(a.id, s);
+        }
+        const who = a.who || null;
+        const r = { key: s.key, parent: null, local: null, m: new THREE.Matrix4(), x: 0, y: 0, z: 0, shirt: null, n: 0, shown: true, pax: null };
         // the car-local pose (the figure faces +X, as the saloon's frame; scaled to the saloon's fit, as the lab drew them)
-        this._q.setFromAxisAngle(UP, a.heading ?? 0);
-        const local = new THREE.Matrix4().compose(this._p.set(a.x, a.y, a.z), this._q, this._s.set(fit.x, fit.y, fit.z));
+        // Face the chosen door while waiting to get off, including those already by it. Keep the
+        // reserved standing footprint unchanged. A seated or moving rider still follows the core.
+        // A reserved exit starts with a rise frame even for someone already standing, held there
+        // until their door opens. A rider coming from a seat still has a seat id during the last turn.
+        const queue = !a.seatId && (a.stage === 'exit queue' || (a.exiting && a.stage === 'standing up'));
+        const ready = (a.toAlight && a.stage === 'standing') || (a.readyPlace && a.stage === 'aligning with place');
+        const door = (queue || ready) && car.c.layout.doors.find((d) =>
+          d.id === (queue ? a.doorId : a.doorBufferId ?? a.readyDoorId ?? a.doorId));
+        this._q.setFromAxisAngle(UP, door ? Math.atan2(a.z - edge, door.x - a.x) : a.heading ?? 0);
+        this._p.set(a.x, a.y, a.z);
+        // The reservation trace keeps the rider over the cushion until upright, then
+        // moves to the aisle. Draw that sideways step during the rise, reversing the
+        // sit. Let the trace catch up as the rider turns, including early exits.
+        let blend = a.poseBlend ?? null;
+        const rising = a.stage === 'standing up';
+        const stepping = a.seatId && Math.abs(a.z) > 0.43 && (
+          (a.exiting && !a.placeReleased && a.stage === 'alighting') || (a.readyFrom?.seat && a.actionIndex === 1));
+        if (a.seatId && (rising || stepping)) {
+          const seat = car.c.layout.seats.find((s) => s.id === a.seatId);
+          // Exit reservations sample the pose at 20 Hz. The root height is already
+          // interpolated between samples with the same easing as the pose.
+          const start = seat.anchor.y - car.c.layout.fitProfile.localSeatHeight;
+          const lift = car.c.layout.floorY - start;
+          const weight = !rising ? 1 : Math.abs(lift) < 1e-5 ? blend?.weight ?? 0 :
+            THREE.MathUtils.clamp((a.y - start) / lift, 0, 1);
+          if (rising) blend = { from: 'Sit', to: 'Idle', weight };
+          this._p.x += weight * (seat.anchor.x + seat.forward.x * 0.23 - a.x);
+          this._p.z += weight * (Math.sign(seat.anchor.z) * Math.min(0.45, Math.abs(a.z)) - a.z);
+        }
+        const local = new THREE.Matrix4().compose(this._p, this._q, this._s.set(fit.x, fit.y, fit.z));
         // (#942: one the core moves faster than a walk, a runner to the steps, runs)
         let motion = a.motion === 'Walk' && (a.speedMps ?? 0) > RUN_V ? 'Run' : a.motion || 'Idle', heading = null, extra = 0;
+        if (stepping || rising) motion = 'Idle';
         if (on) {
           r.parent = node; r.local = local; r.shown = shown;
           r.m.multiplyMatrices(node.matrixWorld, local).multiply(TURN_BACK);
@@ -86,6 +121,7 @@ export class PassengerView {
           else if (!s.last && a.tag === st?.i && !a.runner && !a.aboard) {
             if (a.spot != null) this._ownSpot(s, st, gameView, a.spot);
             else this._fromSpot(s, st, gameView, p);
+            if (s.spot) changed = true;
           }
           if (s.off) {
             // (one already on their way to the steps: the offset closed by the time they get there, running if need be)
@@ -102,16 +138,18 @@ export class PassengerView {
           }
           const yaw = heading ?? level.yaw + (a.heading ?? 0); // (the world's, as an object's rotation about the up)
           this._q.setFromAxisAngle(UP, yaw);
-          r.m.compose(p, this._q, this._s.set(fit.x, fit.y, fit.z)).multiply(TURN_BACK);
-          s.lastOut = { p: p.clone(), yaw, egress: a.outsideAt != null };
+          // Use the walker's build in the crowd and ease into the measured saloon fit over
+          // the gap between the first queue row and the edge, before the first step.
+          const u = THREE.MathUtils.smoothstep(a.z, edge, edge + 0.55);
+          this._s.lerp(this._ex.set(s.w, s.h, s.w), u);
+          r.m.compose(p, this._q, this._s).multiply(TURN_BACK);
+          s.lastOut = { p: p.clone(), yaw, egress: a.outsideAt != null ? a : null };
         }
         s.walked += extra;
         s.t = t;
         s.last = true;
-        s.key = r.key;
         if (a.aboard) s.boarded = true;
-        if (s.n === null) {
-          s.n = who ? who.look : s.spot ? s.spot.n : (Math.imul(k + 1, 0x9e3779b1) ^ Math.imul(a.index, 0x85ebca6b)) >>> 0;
+        if (!s.shirt) {
           // (a runner's shirt their box figure's, src/models.js makePerson: by its model)
           s.shirt = who ? new THREE.Color(SHIRTS[who.model % SHIRTS.length]) : s.spot ? s.spot.shirt : new THREE.Color(SHIRTS[s.n % SHIRTS.length]);
         }
@@ -120,7 +158,16 @@ export class PassengerView {
         r.x = e[12]; r.y = e[13]; r.z = e[14];
         const phase = motion === 'Walk' || motion === 'Run' ? ((a.distanceMetres ?? 0) + s.walked) / ((motion === 'Run' ? 2.15 : 16 / 15) * fit.x) : motion === 'Idle' ? t * 0.25 + (s.n % 97) * 0.13
           : motion === 'Sit' ? 0 : a.animationPhase ?? 0;
-        r.pax = { motion, phase, blend: a.poseBlend ?? null, legPose: on ? a.legPose ?? null : null, seated: motion === 'Sit' && !a.poseBlend, car: k };
+        // Gather both feet in the last fifth of a second before the door. The
+        // core owns the path, the queue spacing and both targets on the steps.
+        const action = a.actions?.[a.actionIndex];
+        const prepare = action?.type === 'door' || (action?.type === 'stairs' && !a.legPose) ||
+          (action?.type === 'walk' && a.actions[a.actionIndex + 1]?.type === 'door' &&
+           Math.hypot(action.x - a.x, action.z - a.z) < 0.2 * a.speedMps);
+        const entryYaw = prepare ? (on ? 0 : level.yaw) + Math.PI : null;
+        r.pax = { motion, phase, entryYaw, blend, legPose: on ? a.legPose ?? null : null, seated: motion === 'Sit' && !blend,
+          floor: car.c.layout.floorY,
+          standing: a.stage === 'standing' && !door, fit: car.c.layout.fitProfile, car: k };
         recs.push(r);
       }
     });
@@ -129,15 +176,18 @@ export class PassengerView {
       if (alive.has(id)) continue;
       if (s.lastOut?.egress && !this.ghosts.has(id)) this.ghosts.set(id, this._ghost(s, t));
       // (a boarder the doors closed on, or for whom there was no room: back to their place in the crowd)
-      else if (s.spot && !s.boarded) this.used.get(s.spot.stop)?.delete(s.spot.i);
+      else if (s.spot && !s.boarded && this.used.get(s.spot.stop)?.delete(s.spot.i)) changed = true;
       this.seen.delete(id);
     }
+    // The box crowd was synced before us. Clear the places just taken in this same frame,
+    // otherwise one key draws both a bystander and a passenger until the next frame.
+    if (changed) gameView?.syncCrowd?.(true);
     for (const [id, g] of this.ghosts) {
       if (t < g.t0 || !this._walkOff(g, t)) { this.ghosts.delete(id); continue; }
       this._q.setFromAxisAngle(UP, g.yaw);
-      const r = { key: g.key ?? id, parent: null, local: null, m: new THREE.Matrix4().compose(g.p, this._q, this._s.set(fit.x, fit.y, fit.z)).multiply(TURN_BACK),
+      const r = { key: g.key ?? id, parent: null, local: null, m: new THREE.Matrix4().compose(g.p, this._q, this._s.set(g.w, g.h, g.w)).multiply(TURN_BACK),
         x: g.p.x, y: g.p.y, z: g.p.z, shirt: g.shirt, n: g.n, shown: true,
-        pax: { motion: 'Walk', phase: g.walked / ((16 / 15) * fit.x), blend: null, legPose: null, seated: false, car: -1 } };
+        pax: { motion: 'Walk', phase: g.walked / ((16 / 15) * g.w), blend: null, legPose: null, seated: false, car: -1 } };
       recs.push(r);
     }
     return { recs, cars };
@@ -175,8 +225,16 @@ export class PassengerView {
   // (the maintainer, 2026-11-29: "they should keep walking within the platform or sidewalk area"); without the stop near, on the
   // way they faced for a few seconds
   _ghost(s, t) {
-    const g = { key: s.key, p: s.lastOut.p, yaw: s.lastOut.yaw, n: s.n, shirt: s.shirt, t0: t, t, walked: s.walked, along: null };
-    const game = this.game, route = game.route, q = route.nearest(g.p.x, -g.p.z);
+    const g = { key: s.key, p: s.lastOut.p, yaw: s.lastOut.yaw, n: s.n, w: s.w, h: s.h, shirt: s.shirt, t0: t, t, walked: s.walked, along: null };
+    const game = this.game, route = game.route;
+    // At a footway the simulation walks this person to the access and hands them to traffic (#1203).
+    if (s.lastOut.egress.walkOff) {
+      g.along = s.lastOut.egress.walkOff;
+      g.before = g.walked;
+      g.dy = g.p.y - game.profile.height(g.along.s);
+      return g;
+    }
+    const q = route.nearest(g.p.x, -g.p.z);
     if (!q || q.d > 8) return g;
     // (the stop ahead, or the one just left: one let go after the tram has gone on)
     const st = [game.stops[game.nextStop], game.stops[game.nextStop - 1]].find((x) => {
@@ -185,13 +243,12 @@ export class PassengerView {
       return q.s > lo - 15 && q.s < hi + 15;
     });
     if (!st) return g;
-    const o = route.at(q.s), [lo, hi] = game.platformEnds(st), dir = hi - q.s < q.s - lo ? 1 : -1, w = st.walk;
+    const o = route.at(q.s), [lo, hi] = game.platformEnds(st), w = st.walk;
+    const dir = hi - q.s < q.s - lo ? 1 : -1;
     const end = w.vienna ? (dir > 0 ? Math.max(hi + OFF_PAST, q.s + 2 * OFF_MIN) : Math.min(lo - OFF_PAST, q.s - 2 * OFF_MIN))
       : dir > 0 ? Math.max(hi - OFF_SHORT, q.s + OFF_MIN) : Math.min(lo + OFF_SHORT, q.s - OFF_MIN);
-    g.along = {
-      s: q.s, lat: -o.hy * (g.p.x - o.x) + o.hx * (-g.p.z - o.y), dir, lane: -(w.lane + ((s.n % 5) - 2) * OFF_SPREAD),
-      end, dy: g.p.y - game.profile.height(q.s), side: w.vienna ? OFF_CROSS : OFF_SIDE,
-    };
+    g.along = walkOff(st, q.s, -o.hy * (g.p.x - o.x) + o.hx * (-g.p.z - o.y), s.n, dir, end);
+    g.dy = g.p.y - game.profile.height(q.s);
     return g;
   }
 
@@ -205,15 +262,13 @@ export class PassengerView {
       g.p.x += Math.cos(g.yaw) * 1.2 * dt; g.p.z -= Math.sin(g.yaw) * 1.2 * dt; g.walked += 1.2 * dt;
       return true;
     }
-    if (t - g.t0 > OFF_MAX || (a.dir > 0 ? a.s >= a.end : a.s <= a.end)) return false;
+    if (a.access ? a.done : t - g.t0 > OFF_MAX || (a.dir > 0 ? a.s >= a.end : a.s <= a.end)) return false;
     if (dt === 0) return true;
-    const game = this.game, route = game.route, step = OFF_V * dt;
-    // (to their lane from either side: the core lets them go 3.1 m right of the cars' middle, two steps out of the door)
-    const side = Math.max(-step * a.side, Math.min(step * a.side, a.lat - a.lane)), ds = a.dir * Math.sqrt(step * step - side * side);
-    const h = route.heading(a.s, 3);
-    a.lat -= side; a.s += ds; g.walked += step;
-    const o = route.offset(a.s, a.lat);
-    g.p.set(o.x, game.profile.height(a.s) + a.dy, -o.y);
+    const game = this.game, route = game.route, h = route.heading(a.s, 3);
+    if (a.access) g.walked = g.before + a.walked;
+    else g.walked += walkOffStep(a, dt);
+    const ds = a.ds, side = a.across, o = route.offset(a.s, a.lat);
+    g.p.set(o.x, game.profile.height(a.s) + g.dy, -o.y);
     // (the way: ds along the track, side to its right; a yaw as the world's rotation about the up, x = cos, -z = sin)
     const wx = ds * h.hx + side * h.hy, wy = ds * h.hy - side * h.hx;
     let d = Math.atan2(wy, wx) - g.yaw;

@@ -3,7 +3,7 @@
 
 Usage: python -P -E tools/test_contactor_pack.py [--against origin/main]
 Own free-port server, no world data needed. The pack is listed in assets/vehicles.json and the game loads it; the
-hybrid sounds with it only when it is picked (the default: the built-in sounds). All its Ogg Opus files, their MP3
+three T3 models share the pack and keep synthesized pedals and indicators. All its Ogg Opus files, their MP3
 fallbacks and the WAV masters decode; its events play by the pack; where the browser cannot decode the Ogg files
 (served broken here), each event plays its MP3 fallback, as long as the Ogg. Its zip offered as a package is refused (the id is the game's own). --against compares
 20,000 deterministic equipment steps.
@@ -32,7 +32,12 @@ CHECK = """async () => {
   await V.loadRegistry();
   const t3h = V.byId.get('t3h'), manifest = V.soundPacks.get('jnd.t2r6004');
   if (!manifest) throw Error('the shipped pack is not loaded: ' + [...V.soundPacks.keys()]);
-  const out = { offered: V.soundPacksFor(t3h).map((p) => p.id), byDefault: V.soundsFor(t3h)?.id ?? null };
+  const out = {};
+  for (const id of ['t3h', 't3', 't3simple']) {
+    const v = V.byId.get(id);
+    if (!v || !V.soundPacksFor(v).includes(manifest) || V.soundsFor(v, '') || !V.defaultSounds.has(manifest.id))
+      throw Error('missing default or built-in choice for ' + id);
+  }
   const {TramAudio} = await import('/src/audio.js');
   const play = async (url) => {
     const a = new TramAudio();
@@ -40,7 +45,9 @@ CHECK = """async () => {
     const pack = V.soundsFor(t3h, 'jnd.t2r6004');
     await a.usePack(pack, url ? (f) => url(f, pack) : undefined);
     a.trace = [];
-    for (const e of ['bell','door.buzzer','lineContactor.close','lineContactor.open','door.open']) a.emit(e,{current:240});
+    for (const e of ['bell','door.buzzer','lineContactor.close','lineContactor.open','door.open',
+                     'notch.up','notch.down','indicator.tick','indicator.tock']) a.emit(e,{current:240});
+    if (Object.keys(a.pack.loops).length !== 4) throw Error('missing loop');
     const r = { trace: a.trace.map((x) => x.by), fellBack: a.fellBack, events: Object.fromEntries([...a.pack.events].map(([e, b]) => [e, b.map((x) => +x.duration.toFixed(3))])) };
     const decoded = [];
     for (const f of manifest.files.filter((f) => ['wav', 'ogg', 'mp3'].includes(f.path.split('.').pop()))) {
@@ -54,6 +61,19 @@ CHECK = """async () => {
   // a browser without Opus: the Ogg files answer bytes it cannot decode
   out.asked = [];
   out.fallback = await play((f, pack) => { out.asked.push(f); return f.endsWith('.ogg') ? '/__undecodable.ogg' : pack.url(f); });
+  // Both encodings of the last loop fail. Even the loops that loaded first must keep their synth.
+  const a = new TramAudio(), pack = V.soundsFor(t3h, manifest.id);
+  const last = pack.loops.flange.file;
+  let failed = false;
+  try { await a.usePack(pack, f => f === last || f === pack.fallback(last) ? '/__undecodable.ogg' : pack.url(f)); }
+  catch { failed = true; }
+  if (!failed || a.pack || [a.motorOut, a.rollOut, a.mgOut, a.squealOut].some(node => node.gain.value !== 1))
+    throw Error('a broken pack left part of the synth muted');
+  const pending = a.usePack(pack);
+  await a.usePack(null);
+  await pending;
+  if (a.pack) throw Error('switching to synthesis lost to a pending download');
+  await a.ctx.close();
   out.refused = (await P.installUrl('/test-pack.zip'))[0];
   return out;
 }"""
@@ -108,13 +128,14 @@ def main():
             page.goto(f'http://127.0.0.1:{server.server_port}/check.html')
             page.route('**/__undecodable.ogg',lambda r:r.fulfill(body=b'OggS' + bytes(200),content_type='audio/ogg'))
             result = page.evaluate(CHECK)
-            assert result['offered'] == ['jnd.t2r6004'] and result['byDefault'] is None, result
-            oggs = sum(f.endswith('.ogg') for f in json.load(open(folder/'sounds.json',encoding='utf-8'))['events'].values() for f in ([f] if isinstance(f,str) else f))
+            manifest = json.loads((folder/'sounds.json').read_text(encoding='utf-8'))
+            oggs = {f['path'] for f in manifest['files'] if f['path'].endswith('.ogg')}
+            assert len(oggs) == 31
             for how in ('ogg', 'fallback'):
                 r = result[how]
-                assert r['trace'] == ['pack']*4+['built-in'], (how, r['trace'])
-                assert len(r['decoded']) == 18, (how, r['decoded'])
-            assert result['ogg']['fellBack'] == [] and len(result['fallback']['fellBack']) == 5 == oggs, result
+                assert r['trace'] == ['pack']*5+['built-in']*4, (how, r['trace'])
+                assert len(r['decoded']) == 3 * len(oggs), (how, r['decoded'])
+            assert result['ogg']['fellBack'] == [] and sorted(result['fallback']['fellBack']) == sorted(oggs), result
             fetched = sorted(f for f in result['asked'] if not f.endswith('.ogg'))
             assert fetched == sorted(f[:-4] + '.mp3' for f in result['fallback']['fellBack']), result['asked']
             assert result['ogg']['events'] == result['fallback']['events'], (result['ogg']['events'], result['fallback']['events'])

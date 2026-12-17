@@ -3202,16 +3202,17 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   displays: the route on the front in the rounded box, and inside the right side's second window the route with the
   destination and the next stop. AI sets take each type as often as its range is long, roughly its share in service:
   60, 30 and 10 %.
-- **A T3's lamps in service** (maintainer, #436): trams run dipped beams by default, off only when the car is switched
-  off; high beams are flashed as warnings or used at night on dark stretches of a line. So the dipped
-  headlights and the tail lamps are on by day too. The rear: the corner units' lower red lamps are the brake lamps, the
-  rear panel's two red lamps the tail lamps, the white one between them the reversing lamp. The indicators: turning at a
-  junction, and stopping at a street-level stop across a car lane, at such a stop the right ones from braking into it
-  until it pulls away. Between coupled cars only the rear red lamps light up (the maintainer's photo of 8088 coupled
-  behind another): the game lights a set's front on its leading car only, the rear red lamps on every car, and
-  blinks the indicators on every car, 1.5 times a second (`src/lamps.js`). The hybrid's glows (indicators, brake lamps)
-  are stored at scale 0 in its asset: copied by its matrix decomposed they had a NaN rotation and never drew. Its
-  asset has no tail lamps: they are added at load, 2 cm over its bumper (found by rays from behind), 0.47 m out.
+- **A T3's lamps in service** (#436, #640). The shift starts with dipped beams and tails even by
+  day (maintainer, #436). The day setting removes position and tail lighting. The corner reds below
+  the indicators brighten at BK10, including with the brake pedal parked, or through K2. The inner
+  reds follow K1 on wire 268, so they stay dark at the rear-only track brake stage and light with
+  both bogies or rescue. The white centre follows reverse selection. See ČKD 1-38-370444 F,
+  T-50413 §7.5 and DPP pp. 4–7 in [the cab notes](research/prazsketramvaje/t3-cab.md).
+  The player and autopilot use the contacts. Other trams approximate ordinary braking from motion.
+  The leading car shows the front lights, every car the red rear lights and indicators (maintainer,
+  #436). Indicators blink at 1.5 Hz, including right at a street-level stop across a car lane
+  from braking until departure. The hybrid's indicator and brake glows are stored at scale zero.
+  Copying them by decomposing their matrices gave NaN rotations.
 
 ## Heuristics that stand in for missing data
 
@@ -3277,10 +3278,17 @@ Review these when realism matters; most move into the build in M2.
   206 numbers. Its other 121 live rows give a place and the way in ("Palackého náměstí od Výtoně"; L and P the left-
   and right-turning switch of a pair, L1/L2 or a trailing 1/2 their order along the way): matched to the forks by the
   stops and streets the way in passes and where the ways lead (Claude, 2026-12-14), 70 clear or likely, recorded in
-  data/truth.json `switchNumbers` with each row's reason; 51 left unnumbered (the place not on our track, only
-  OSM-numbered switches there, or two look-alike loop switches). With them 282 of 715 facing switches carry a number.
-  The 51 are review cards where their place has unnumbered forks near it (tools/switch_numbers_review.py,
-  reports/review/switch-numbers.json: 38 cards, each fork a letter with its way in drawn and named; 13 rows have none).
+  data/truth.json `switchNumbers` with each row's reason. With those 70 facts, 282 of 715 facing switch records
+  carried a number. The 2026-12-16 review (#1252) matched 34 of 35 answers on 38 cards. Those answers and the two
+  Nádraží Hostivař corrections add 33 place and heading facts covering 36 records (506, 507 and 767 each have two approaches to one fork), taking the total to 310.
+  A fact takes precedence over OSM. At Palmovka (544P and 544L) and Tylovo náměstí (723P and 723L) one graph
+  fork represents two switches. Each lamp has its own plate with one letter (maintainer, 2026-12-16). The
+  placement records them as `number` and `secondNumber`. At Průběžná the maintainer's photo suggests R05
+  replaced 605. The fact's `rows` tells the review tool which entries this covers. R07 and R09 already have their own
+  speed switch plates ahead of the fork. Three cards remain in reports/review/switch-numbers.json and 12 rows
+  have no open candidate. At Nádraží Hostivař, 793P and 793L lead into the loop and 794 lies farther in
+  (maintainer, 2026-12-16). OSM has 739.P and 739.L on entry. At Vozovna Strašnice the indicated left into the depot carries OSM ref 752. The register
+  also lists 576 for the same approach.
 - **Switches worked at the radio's receiver** (`src/switchRadio.js`, #1254; the maintainer on #1254, 2026-12-14): a
   tram's front passing a facing switch's receiver, RECEIVER 20 m before its tip, asks for its way; the switch moves
   (0.5 s, none where it lies so; a tram stands at the tip meanwhile) and is locked for that tram until its rear has
@@ -3853,8 +3861,9 @@ Review these when realism matters; most move into the build in M2.
   chosen: the player's tram is alone on its turn). On 2026-10-21's feed: 571 vehicle stretches, every first trip on the
   graph, 542 chained to their last trip (6,848 of 7,286 trips); 29 end where the track ends for two-way trams, Libuš
   (line 17, 17×) and Pankrác (19, 12×): real single-track ends (maintainer, 2026-12-10, #1185). There the player is
-  warned (the menu's ⚠ on 447 trips, the ride at its start and 800 m before): a one-ended car has no way back and
-  driving in reverse is not implemented. The city's other trams reverse there as a stand-in (`Ways` `deadEnds`), and
+  warned 800 m before the end. Only a trip reaching that end gets the menu's ⚠ and a warning at startup (#1382,
+  122 trips to Libuš and 101 to Pankrác). A one-ended car has no way back and driving in reverse is not implemented.
+  The city's other trams reverse there as a stand-in (`Ways` `deadEnds`), and
   the shortest way with reversals also turned at Vysočanská (31, 13×), where the forward way round its loop is longer.
   A run is driven by the line game's stop rules (`src/stopRules.js`, #1184): each stop's departure is the feed's call
   matched to the route's stop in order (`callsOn`, as the other trams' times); a trip's last stop is not timed; with

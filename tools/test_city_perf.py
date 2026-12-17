@@ -41,7 +41,7 @@ NEEDS = ["tiles.json", "city.graph.json", "city.routes.json", "city.placement.js
 # the parts a city frame names (src/cityDrive.js, src/cityMain.js); 'mirror' and 'desk' are not in every frame, nor
 # 'landmarks' (data without the city's landmarks file)
 PARTS = {"ride", "game", "trams", "junctions", "pose", "trams pose", "camera", "cab", "sound", "weather", "tiles", "objects", "matrices", "draw",
-         "other"}
+         "traffic", "traffic pose", "cars", "people", "other"}
 
 
 class Quiet(serve.NoCache):
@@ -58,10 +58,37 @@ def open_menu(page, url, short):
 
 
 def city_test(page, timeout=300000):
-    page.evaluate("delete window.perfTestResult")
+    # Include boarding before departure, which the frame timer deliberately excludes.
+    # Sample the live batches in the page, without adding work to players' frames.
+    page.evaluate("""() => {
+      delete window.perfTestResult;
+      const rows = window.riderSamples = [];
+      let frame = 0;
+      function sample() {
+        if (window.perfTestResult) return;
+        requestAnimationFrame(sample);
+        const ride = window.ride, p = ride?.people;
+        if (++frame % 12 || !p || !ride.game.onRun || !window.perfTest.test) return;
+        const { mint, detailed, simplified, mirror, near, far } = p.stats;
+        let steps = 0, missing = 0;
+        for (const r of p.recs) {
+          if (!r.pax?.legPose || !r.mirror) continue;
+          steps++;
+          const f = p.near.get(r.key);
+          if (!f?.mint || !f.batch.material.map || !f.batch.geometry.attributes.poseRow) missing++;
+        }
+        rows.push({ mint, detailed, simplified, mirror, steps, missing, legacy: near + far - (mint || 0) });
+      }
+      sample();
+    }""")
     menu_ui.click(page, "#btnPerfTest")
     page.wait_for_function("() => window.perfTestResult", timeout=timeout)
-    return page.evaluate("window.perfTestResult")
+    result, rows = page.evaluate("[window.perfTestResult, window.riderSamples]")
+    if rows:
+        result["riders"] = {key: [round(statistics.mean(row[key] for row in rows), 1), max(row[key] for row in rows)]
+                            for key in rows[0]}
+    return result
+
 
 
 def line(r):
@@ -93,6 +120,7 @@ def runs(p, url, n, cpu, headless, vsync, out):
         got.append(r)
         print(f"run {i + 1}: {line(r)}", flush=True)
         print(f"  parts ms (p90): {parts_line(r)}", flush=True)
+        print(f"  riders mean/peak including boarding: {r.get('riders')}", flush=True)
         page.close()
     browser.close()
     for k in ("fps", "cpuMs", "cpuScore"):
@@ -140,6 +168,9 @@ def main():
             open_menu(page, url, 8000)
             label = page.text_content("#btnPerfTest")
             res = city_test(page)
+            riders = res.get("riders", {})
+            if not (riders and riders["steps"][1] > 0 and riders["missing"][1] == riders["legacy"][1] == 0):
+                fails.append(f"textured passengers on the steps in the mirror: {riders}")
             card = page.text_content("#resultsCard")
             page.click("#ptSend")
             page.wait_for_function("() => document.getElementById('ptSend').textContent.includes('Sent')", timeout=20000)
@@ -281,8 +312,12 @@ def main():
         fails.append(f"the test measured no drive: {res.get('frames')} frames, {res.get('driven')} m, game rate {res.get('gameRate')}")
     rp = res.get("parts") or {}
     held = sum(v["ms"] for v in rp.values())
-    if not (PARTS - {"cab", "sound"} <= set(rp) and abs(held - (res.get("cpuMs") or 0)) <= 0.3):
-        fails.append(f"the result's parts {sorted(rp)} (wants {sorted(PARTS)}) hold {held:.2f} ms of its {res.get('cpuMs')} ms")
+    # The reference ride uses the menu's traffic level. Only a build without road data has no cars (#1193).
+    needed = PARTS - {"cab", "sound"}
+    if not all(os.path.isfile(os.path.join(ROOT, "data", f"city.{name}.json")) for name in ("roads", "lanes")):
+        needed -= {"traffic", "traffic pose", "cars"}
+    if not (needed <= set(rp) and abs(held - (res.get("cpuMs") or 0)) <= 0.3):
+        fails.append(f"the result's parts {sorted(rp)} (wants {sorted(needed)}) hold {held:.2f} ms of its {res.get('cpuMs')} ms")
     if set(rp) - PARTS - {"mirror", "desk", "landmarks"}:
         fails.append(f"parts no one named: {sorted(set(rp) - PARTS - {'mirror', 'desk', 'landmarks'})}")
     if not (0 < (res.get("cpuSim") or 0) and 0 < (res.get("cpuDraw") or 0) and res["cpuSim"] + res["cpuDraw"] <= res.get("cpuMs", 0) + 0.2):

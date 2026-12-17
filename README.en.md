@@ -34,7 +34,7 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
   straight or right, every switch of that corner together; in a depot it sets the switch ahead alone, one at a time.
   The switch iron and the contacts in the wire work one switch too; with Automatic switches (the default) the radio
   sets the way to an end stop by itself and the contacts set none. Name an end stop as well and the menu shows the
-  way there (km and facing switches), or why there is none (a T3 has a cab at one end only, so it never reverses); in
+  way there (km and facing switches), or why there is none (the planner looks for a forward route); in
   the ride the way is drawn on the map in blue and, before each facing switch, the screen says which side to take and
   whether the switch lies so. Leave the way and a new one is found from where you are. The autopilot does not drive
   the free ride yet. The free ride's choice is kept on this device.
@@ -90,6 +90,10 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
 | `N` or `0` | both pedals released (coast) |
 | `1`–`5` | a drive step; with `Shift` a brake step |
 | `R` | park and unpark the brake pedal (advanced controls) |
+| `End` / `Insert` / `Home` | control switch 0 / 1 / 2. A shift starts with control on. After switching off, select 2 to start and release to return to 1. |
+| `Page Up` / `Delete` / `Page Down` | reverser forward / neutral / reverse. Neutral coasts without electric braking. Stop before changing to the opposite direction. Back along the route already travelled at up to 10 km/h. |
+| `Backspace` | cab rescue brake. Reset with position 2. |
+| `J` | exterior lights day / night. Night adds position and tail lamps. |
 | `A` | sand (held) |
 | `D` | doors (Dveře II: all of them) |
 | `U` | the front door by the driver alone (Dveře I) |
@@ -143,10 +147,11 @@ The dead-man pedal, when it is on in the menu, is `Shift` held.
   step for a moment; 1–5 and Shift+1–5 set a step that stays; *Advanced* moves the pedals themselves (a tap to the next
   step, held on at 20°/s; held keys stop at brake step 5) and R parks and unparks the brake pedal; after
   parking the shoes release fully only with the drive pedal. Space is the emergency stop in both; in Simple,
-  let go, the lever is on 0, and to brake on, hold S (▼) while letting go: then it is on brake step 5.
+  let go, the lever is on 0, and to brake on, hold S or the brake pedal while letting go: then it is on brake step 5.
 - An empty car accelerates at 0.6–1.8 m/s² by step, a full car more slowly; gravity on gradients (Chotkova
   ~7 %), curve resistance, rolling back when the brake is released on a hill, lateral comfort in curves.
-- Weather: dry / rain / autumn leaves sets wheel–rail adhesion. Too much power spins the wheels, too much
+- Rain and snow reduce wheel–rail adhesion. Watch for patches of crushed leaves in autumn and icy rails at
+  pedestrian crossings in winter. Too much power spins the wheels, too much
   brake locks them (flats). Hold A to sand; the emergency brake sands automatically and its magnetic track
   brakes don't depend on adhesion.
 - Speeds: 50 km/h unless the track's posted speed says otherwise, up to the T3's 65 km/h. Each curve allows
@@ -211,13 +216,14 @@ tram, dark glass is the game.
 
 - **Instruments:** the speedometer 0–80 km/h with the odometer, the ammeter 0–600 A (drive and brake alike), the
   battery voltmeter 0–40 V and the glow lamp NAPĚTÍ V TROLEJI (line voltage: a T3 has no line voltmeter). With the
-  assist option a red mark on the speedometer shows the speed limit.
+  assist option the red mark shows the current speed limit. A yellow mark shows a lower limit ahead.
+  It fades in from 150 m and reaches full brightness at 60 m. The yellow arc to the needle shows how much to slow down.
 - **Lamps** as on the car: the indicators (green), V (EXIT, green: a passenger pressed the stop request to get off
   at the next request stop; lit until the doors open), DOORS (green when **all are closed**), BRAKES I, BRAKES II and
   TRAIN (red while the shoe brakes are on, TRAIN the second car's), ACCELERATOR (orange while its resistors are in),
   MIRROR HEATING.
 - **Controls** can be pressed with the mouse or a finger and send the game's key (with the assist option the key is
-  written on them). Those the game doesn't simulate yet (the washing plant, wipers, lighting, emergency drive and
+  written on them). Those the game doesn't simulate yet (the washing plant, wipers, interior lighting, emergency drive and
   others) are drawn and do nothing. Hovering the mouse over a control says what it does.
 - **The game's aids** in the glass on the right: the pedal column with the accelerator; with the assist option the
   helper lamps (overspeed, doors open, current through the contact, ready to depart, wheel slip, track brake, sand,
@@ -289,7 +295,7 @@ the run's route is said; thrown back before the tram gets there, nothing happens
 and the card offers the ways back: to the next stop, the shortest way on (the stops left out count as missed), back to
 the stop served before the switch, the run again, or its end; the way picked shows on the top bar, the minimap and the
 switch chips, and where the tram gets onto the route the run goes on. On a run the doors open while moving (100),
-rolling back (30), wheel flats from locked wheels (40) and the dead-man pedal, where the menu turns it on (50), cost
+rolling against the selected direction (30), wheel flats from locked wheels (40) and the dead-man pedal, where the menu turns it on (50), cost
 points too. Where the run's tram stands before a departure from a terminus (or another stop) more than a minute
 and a half off, a button under the top bar and the **T** key offer to skip the wait: time runs 20× faster, the autopilot
 drives (it pulls up as the trams ahead leave and stands at the stop with the doors open), and a minute before the
@@ -303,7 +309,10 @@ their route is not built yet. The other tabs hold the settings, kept on this dev
   line's, in the city a run of line 17 from Palackého náměstí), the Reference test and, during a ride, a report of how
   it runs.
 - **Audio:** the volume and mute (also `M`), the stop announcements.
-- **Vehicles and add-ons:** the tram model, fleet number, livery, sounds and set; the packages.
+- **Vehicles and add-ons** includes the tram model, fleet number, livery, sounds, set and packages.
+  **TR 37 wiring in neutral** applies to your whole set. With the default T3SU / SUCS wiring the
+  accelerator holds its position. With early T3 wiring it runs down and the tram can brake sharply
+  when you reselect a direction while moving. Choose the wiring independently of the model and fleet number.
 - **Controls:** Simple or Advanced, every key, the gamepad drawn with what each button does, the touch buttons.
 - **Data:** keep the settings on this device; the performance summary after a shift (ask, always or never);
   reset everything to the defaults (the language and the line stay); the timetable for the run cards: PID's zip
@@ -339,10 +348,11 @@ In detail:
   like the others'. No number runs twice on the street, and no other set is dealt yours.
 - Livery: only for a model with liveries besides its own (none yet): its own, one of them, or "Any", dealt like the
   others'; the game remembers it for each model. Some of the other sets wear the liveries too.
-- Sounds: only for a model with sound packs: the built-in sounds or a pack. The game ships one for the hybrid, its
-  default, T2R 6004 – partial sounds: the bell, the door alert and the TR37 accelerator's contactors recorded in car
-  T2R 6004; the other sounds stay built-in. The game remembers the choice for each model and plays it from the
-  next shift's start.
+- All three T3 models default to **T2R 6004 · Saloon 1.4** under **Sounds**. Jan Tichavský recorded the doors
+  and contactors in car 6004 and the bell in car 6003. The drive sound is based on measurements in car 7290.
+  Choose **Built-in** for synthesis throughout. The game remembers the choice for each model and applies it
+  on the next ride. It uses the built-in sounds if the pack fails to load.
+  Installing one sound pack for the selected model selects it for the next ride.
 - Stop announcements: choose Aoede, Algieba, Sulafat or an available browser Czech voice and set its volume.
   Announcements play when the shift starts and then 100 m or 50 m before the stop sign, or on arrival.
   The game downloads the selected recorded voice as one file and prepares the upcoming clips locally. The driver
@@ -357,26 +367,24 @@ In detail:
 
 ### On a phone or tablet
 
-On-screen buttons, shown on a touch screen by default and switched by 🎮 in the menu (remembered per
-device; switched off, 🎮 brings them back during a shift too). They send the keyboard's keys:
+Touch controls start on by default on a touch screen. The 🎮 button in the menu remembers your choice
+on this device. When the controls are off, the button is also available during a shift.
 
-- the row above the dashboard (sideways, a column at the right): ▼ brake, 0 neutral, ▲ drive (held, as `S` / `W`), STOP (the emergency brake, held),
-  and the dead-man button when that option is on;
-- the left column: doors, bell, sand (held), look left / right (held), 🔍 zoom (held), view, mirror, pause;
-- Panel (where ⋯ was) opens the panel in tabs: side wall, panel, switches, wing and game. The controls are where
-  they are in the car: the indicators, hazard lights, headlights and light horn, the switch button, the heating and
-  its cut-out, sand. The Game tab has park (advanced controls), the switch iron, the flap, the mirror, the
-  autopilot, sound and ✉ feedback. A tap on the driver's panel opens it too.
+- Brake on the left (B1–B5), drive on the right (J1–J5). Press a step directly or slide along the pedal.
+  Step 1 is at the bottom. Lift to release. Braking cancels drive. Press the right pedal again to accelerate.
+  Hold STOP for emergency braking. In advanced controls, release the parking brake first.
+- The panel has doors, bell, indicators (left and right halves of the switch) and sand (hold).
+  Tap the step readout for neutral. Near a contact, hold Switch to draw current or, when the heating
+  draws current, hold Heat cut to disconnect it. In free ride, tap Route to choose the direction.
+- Drag on the windscreen to look sideways, up or down. Spread two fingers to zoom in.
+  Lift to face forward again. Tap the mirror to enlarge it or return it to its original size.
+- **Panel → Game** has the outside view, map, mirror, autopilot, sound, feedback and panel layout.
+  The centre of the real panel appears where it fits. The low panel leaves more room for the view.
+  The other tabs give access to the rest of the cab controls.
 
-On a small screen the driver's panel is a narrow strip (speedometer, ammeter, lamps, aids and pedals), the top bar is smaller and the minimap is hidden. A phone held sideways has the
-controller as a column at the right thumb (▲ at the top, STOP at the bottom), the other buttons in two columns at the
-left and the dashboard between them.
-
-**Full screen:** a phone asks once in the menu; with "Full screen", every shift starts in full screen, turned
-sideways where the browser allows it (Chrome on Android), elsewhere the game asks you to turn the phone. ⛶ in the
-menu, and in a shift on the pause panel (II), switches it any time; the back gesture leaves it until the next start or
-⛶. Safari on an iPhone doesn't allow a page full screen: the game says once to use Share ⬆ → Add to Home Screen, and
-started from that icon it runs full screen.
+**Full screen** works in either orientation. The game asks once in the menu. Use ⛶ there or on the
+pause panel (two vertical bars at the top left). In Safari on an iPhone, use Share → Add to Home Screen
+and start the game from that icon.
 
 ### With a gamepad
 

@@ -52,7 +52,12 @@ export async function contactors() {
   }
   const over = prepare(), overLog = []; over.onLineContactor = x => overLog.push(x); over.p = 99;
   const overOut = step(over, 1, {v:0,voltage:1000});
-  need(over.mr && overLog.length === 1 && overLog[0].current === overOut.current && overOut.current > TR37_SPEC.maxRelay, 'maximum-relay trip current');
+  // At rest on notch 99 only the motor resistances remain. Two parallel groups of two
+  // series motors draw U / rMotor just before the relay opens. Only the sound keeps it.
+  const trip = overLog[0]?.current;
+  need(over.mr && overLog.length === 1 && !overLog[0].closed && trip > TR37_SPEC.maxRelay &&
+    Math.abs(trip - 1000 / TR37_SPEC.rMotor) < 1e-6, 'maximum-relay breaking current');
+  need(!over.ls && overOut.current === 0 && overOut.line === 0 && over.tractionCurrent === 0, 'traction current after trip');
   const instant = fresh(), instantLog = []; step(instant, 100); instant.p = 99;
   instant.onLineContactor = x => instantLog.push(x); instant.pressTo(5); step(instant, 1, {v:0,voltage:2000});
   need(instantLog.length === 2 && instantLog[0].closed && !instantLog[1].closed, 'same-substep close/open lost');
@@ -84,6 +89,25 @@ export async function contactors() {
   a.setActive(true); a.emit('lineContactor.open',{current:0});
   await new Promise(r=>setTimeout(r,100));
   need(a.master.gain.value === 0, 'minimum event gain defeated mute');
+  // The wheel drives both pitches. Compare at the same road speed and equal ammeter readings.
+  const motor = (current, slipping = false, vw = tram.v) => {
+    Object.assign(tram, { current, slipping, vw });
+    a.update(tram, 100, dt);
+    return a.pack.loops.motor.level;
+  };
+  const loop = () => ({ src: a.ctx.createBufferSource(), out: a.ctx.createGain(), refSpeed: 8 });
+  a.pack = { events: new Map(), loops: { motor: loop(), rolling: loop() } };
+  const drive = motor(300), brake = motor(-300), coast = motor(-TR37_SPEC.prepCurrent);
+  need(drive > brake && brake > coast && coast > 0, 'drive, brake and coast motor levels');
+  need(motor(-300, true, 0) === 0 && a.pack.loops.rolling.level > 0, 'locked wheels still singing or lost rolling bed');
+  // 36 km/h on new wheels gives 236 Hz at the mesh and 980 Hz at the slots (tram-equipment.md §11).
+  // Capture automation targets without waiting for the audio clock on the test machine.
+  const pitches = [], rates = {};
+  a.motorOsc = a.motorOsc.map(() => ({ frequency: { setTargetAtTime: hz => pitches.push(hz) } }));
+  for (const [name, l] of Object.entries(a.pack.loops)) l.src = { playbackRate: { setTargetAtTime: x => { rates[name] = x; } } };
+  motor(300, true, 10);
+  need(pitches.some(hz => Math.abs(hz - 236) < 1) && pitches.some(hz => Math.abs(hz - 980) < 1), 'mesh or armature pitch on slip');
+  need(rates.motor === 1.25 && rates.rolling === 1, 'pack pitch on slip');
   await a.ctx.close();
-  return {failures, edges, captured, abrupt, gradual, protection, overCurrent:overOut.current, levels};
+  return {failures, edges, captured, abrupt, gradual, protection, overCurrent:trip, afterTrip:overOut.current, levels};
 }

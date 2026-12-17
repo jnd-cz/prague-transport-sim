@@ -30,7 +30,7 @@ WHERE = {"drive": ["selLine", "selStop", "selTrip"],
          "gameplay": ["optAssist", "optAuto", "optDeadman", "optAutoSwitch", "optObst", "optTraffic", "optWeather", "optTemp"],
          "graphics": ["optScale", "optAA", "optPerf", "btnPerfTest", "btnPerfRef"],
          "audio": ["optVolume", "optMute", "optAnnouncementVoice", "optAnnouncementDistance", "optAnnouncementVolume"],
-         "vehicles": ["optModel", "optFleet", "optLivery", "optSounds", "optCars", "pkgBody"],
+         "vehicles": ["optModel", "optFleet", "optLivery", "optSounds", "optCars", "optWiring", "pkgBody"],
          "controls": ["optControls", "keyList", "padView"],
          "data": ["optKeep", "optPerfSend", "btnReset"],
          "about": ["attrib", "btnNews"]}
