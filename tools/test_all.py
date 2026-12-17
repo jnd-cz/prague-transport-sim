@@ -201,13 +201,19 @@ def turn(group, whole, batch=None, pattern=None):
 
 
 # These short modes are followed by the full test when proving the change (#1385).
-SYNTHETIC = {"test_people.py", "test_ground_mesh.py"}
+FOCUSED = {
+    "test_people.py": ["--synthetic"],
+    "test_ground_mesh.py": ["--synthetic"],
+    "test_run_passengers.py": ["--transfer"],
+    "test_city_signals.py": ["CitySignals.test_1_module", "CitySignals.test_1b_reference_heads"],
+    "test_touch.py": ["--phone"],
+}
 
 
 def test_args(name, group, quick):
     if group == "smoke":
         return SMOKE[name]
-    return ["--synthetic"] if quick and name in SYNTHETIC else []
+    return FOCUSED.get(name, []) if quick else []
 
 
 def skip_notice(out):
@@ -434,8 +440,10 @@ def main(argv=None):
             print(why)
         remaining = list(choice["remaining"])
         # The required Python suite already includes the full ground mesh audit.
-        if "test_people.py" in only and not choice["full"]:
-            remaining.append("python -I tools/test_all.py --browser -k test_people.py")
+        if not choice["full"]:
+            full_pages = sorted(only.intersection(FOCUSED) - {"test_ground_mesh.py"})
+            if full_pages:
+                remaining.append("python -I tools/test_all.py --browser" + "".join(f" -k {t}" for t in full_pages))
         for cmd in remaining:
             print("Still required:", cmd)
     rows = plan(a.patterns, only)

@@ -46,7 +46,7 @@ class QuickPlan(unittest.TestCase):
                               "src/passengers/boarding-state.js", "src/input.js", "src/tr37.js"])
         self.assertTrue(q["smoke"])
         self.assertFalse(q["full"])
-        for name in ("city_signals", "people", "consist", "run_walkers", "run_ride", "run_picker",
+        for name in ("city_signals", "people", "consist", "run_walkers", "run_passengers", "run_ride", "run_picker",
                      "touch", "gamepad", "traction", "electric", "drives"):
             self.assertIn("test_" + name + ".py", q["tests"])
         self.assertIn("--seeds 1-5 --compare", " ".join(q["remaining"]))
