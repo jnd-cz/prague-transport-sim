@@ -56,9 +56,12 @@ COME = """async ([dt, i, due, max]) => {
   const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   window._outs = [];
   const walkOut = G.walkerOut.bind(G);
-  G.walkerOut = (a) => { const T = G.stopAccess.traffic, n = T.slots.filter(Boolean).length; walkOut(a);
-    const w = T.slots.find((x) => x && x.alpha === 1 && x.walked === 0 && x.walk === a.walk);
-    window._outs.push({ access: [+a.x.toFixed(1), +a.y.toFixed(1)], walker: !!w, n: T.slots.filter(Boolean).length - n }); };
+  G.walkerOut = (a, person) => {
+    const w = walkOut(a, person);
+    window._outs.push({ access: [+a.x.toFixed(1), +a.y.toFixed(1)], walker: !!w && TR.slots.includes(w) &&
+      w.alpha === 1 && w.walked === 0 && w.walk === a.walk && !!person && w.person === person });
+    return w;
+  };
   A.pilot = null;
   const runners0 = new Set(G.runners);
   st.nextCome = G.clock + due;
@@ -69,14 +72,16 @@ COME = """async ([dt, i, due, max]) => {
     await frame();
     if (!walker) { const e = G.onFoot.find((x) => x.st === st); if (e) walker = { e, w: e.w, from: +e.w.s.toFixed(1), at: +e.a.s.toFixed(1), dir: e.w.dir, along: e.a.along, lat: e.a.lat, slot: TR.slots.indexOf(e.w) }; }
     // (the walker's own: several may come at once, the stream's due within COME_LEAD s)
-    if (!runner && walker?.e.taken) runner = window._spawned.find((r) => !runners0.has(r) && r.look === walker.slot) || null;
+    if (!runner && walker?.e.taken) runner = window._spawned.find((r) => !runners0.has(r) && r.person === walker.w.person) || null;
+    const person = walker?.w.person, records = person ? P.recs.filter((x) => x.key === person.key) : [];
     out.frames.push({ t: +G.clock.toFixed(1), onFoot: G.onFoot.length, walkerIn: walker ? TR.slots.includes(walker.w) : null,
       walkerS: walker ? +walker.w.s.toFixed(1) : null, runner: runner ? runner.state : null, runnerS: runner ? +runner.s.toFixed(1) : null,
-      drawn: runner ? P.recs.some((x) => x.key === runner) : null, waiting: st.waiting, aboard: G.pax.aboard, doors: G.doorState,
+      drawn: records.length === 1 && records[0].n === person.n && !records[0].chair && !records[0].stroller,
+      rider: !!records[0]?.pax, waiting: st.waiting, aboard: G.pax.aboard, doors: G.doorState,
       toAccess: [...A.crowd.pax.ghosts.values()].filter((g) => g.along?.access).length });
     if (runner?.state === 'aboard') break;
   }
-  if (walker) out.walker = { from: walker.from, at: walker.at, dir: walker.dir, slot: walker.slot, taken: !!walker.e.taken };
+  if (walker) out.walker = { from: walker.from, at: walker.at, dir: walker.dir, slot: walker.slot, look: walker.w.person?.n, taken: !!walker.e.taken };
   if (runner) out.runner = { s0: runner.s0 ?? null, lat: +runner.lat.toFixed(2), look: runner.look, state: runner.state, along: +walker?.along.toFixed(1),
     accLat: walker ? +walker.lat.toFixed(2) : null };
   return out;
@@ -99,17 +104,20 @@ PARITY = """async ([dt, i]) => {
       onDepart: (k, a) => G._alighter(k, a) });
     G.pax.load(10); G.pax.alight(10);
     let visible = 0;
-    G.walkerOut = (a) => { out.push([G.clock, a.walk.edge, a.s]); base.walkerOut.call(G, a); };
+    const aboard = new Map(), platform = new Map();
+    G.walkerOut = (a, person) => { out.push([G.clock, a.walk.edge, a.s, person.key, person.n]); return base.walkerOut.call(G, a, person); };
     for (let n = 0; n < 60 / dt; n++) {
       G.clock += dt;
       G._walkOffStep(dt);
       G.pax.update(dt, true);
       if (draw && n % 2 === 0) {
-        view.sync(G, A.model, A.crowd);
+        for (const r of view.sync(G, A.model, A.crowd).recs) (r.parent ? aboard : platform).set(r.key, r.n);
         visible = Math.max(visible, [...view.ghosts.values()].filter((g) => g.along?.access).length);
       }
     }
-    return { state: { out, next: T.rand(), walkers: T.slots.filter(Boolean).length }, visible, left: view.ghosts.size };
+    const walkers = T.slots.filter(Boolean);
+    const same = new Set(walkers.filter(({ person: p }) => p && aboard.get(p.key) === p.n && platform.get(p.key) === p.n).map((w) => w.person.key));
+    return { state: { out, next: T.rand(), walkers: walkers.length }, same: same.size, visible, left: view.ghosts.size };
   };
   return [once(false), once(true)];
 }"""
@@ -146,14 +154,14 @@ RUN = """async ([dt, i, due, ready, max]) => {
   if (!a) throw new Error('no access with 10 m of approach close to a door');
   G._comeOnFoot(st, [a]);
   st.nextCome = Infinity;
-  let e = null, r = null, waitedFor = false, held = false, ran = false, ranOnFoot = false, slot = -1;
+  let e = null, r = null, waitedFor = false, held = false, ran = false, ranOnFoot = false;
   const t0 = G.clock;
   for (let k = 0; k < max && st.departClock === null; k++) {
     A.step(dt, 10);
     await frame();
-    if (!e) { e = G.onFoot.find((x) => !feet0.has(x)) || null; if (e) slot = G.stopAccess.traffic.slots.indexOf(e.w); }
+    if (!e) e = G.onFoot.find((x) => !feet0.has(x)) || null;
     if (e?.ran && !e.taken) ranOnFoot = true;
-    if (!r && e?.taken) r = window._spawned.find((x) => !runners0.has(x) && x.look === slot) || null;
+    if (!r && e?.taken) r = window._spawned.find((x) => !runners0.has(x) && x.person === e.w.person) || null;
     if (r?.ran) ran = true;
     if (e?.waitedFor || r?.waitedFor) waitedFor = true;
     if (st.readyAt != null && G.runnersFor(st) && G.doorState === 'open') held = true;
@@ -269,6 +277,7 @@ def main_test(base):
         check(hidden["state"] == drawn["state"], f"identical handoffs and stream with or without drawing: {hidden}, {drawn}")
         check(len(drawn["state"]["out"]) == drawn["state"]["walkers"] == 10 and drawn["visible"] > 0 and not drawn["left"],
               "each alighter becomes a walker once, walks drawn to an access and gone afterwards")
+        check(drawn["same"] == 10, "ten distinct figures keep their identities from the saloon to the platform and back onto footways")
         r = page.evaluate(COME, [STEP, at["i"], 4, 1200])
         F = r["frames"]
         for f in F[::10]:
@@ -280,8 +289,9 @@ def main_test(base):
               "it walks along the access's walk to the access and comes off the footways there")
         check(run is not None and run["s0"] is not None and abs(run["s0"] - run["along"]) < 0.2 and b0 - 0.01 <= -run["lat"] <= b1 + 0.01,
               f"and walks in from the access (along {run and run['along']}, across {run and run['lat']} in the band) as the line game's comer: {run}")
-        check(run is not None and run["look"] == w["slot"], "the same figure (the walker's look)")
-        check(any(f["drawn"] for f in F), "drawn walking in (the page's People)")
+        check(run is not None and run["look"] == w["look"], "the same figure (the walker's look)")
+        check(any(f["walkerIn"] and f["drawn"] for f in F) and any(f["runner"] and f["drawn"] for f in F)
+              and any(f["rider"] and f["drawn"] for f in F), "one figure drawn on foot, walking in and boarding (the page's People)")
         check(run is not None and run["state"] == "aboard", f"and boards: {run and run['state']}, aboard {F[-1]['aboard']}")
         q = page.evaluate(RUN, [STEP, at["i"], 6, 1, 1200])
         print(json.dumps(q, ensure_ascii=True))

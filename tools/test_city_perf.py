@@ -58,10 +58,37 @@ def open_menu(page, url, short):
 
 
 def city_test(page, timeout=300000):
-    page.evaluate("delete window.perfTestResult")
+    # Include boarding before departure, which the frame timer deliberately excludes.
+    # Sample the live batches in the page, without adding work to players' frames.
+    page.evaluate("""() => {
+      delete window.perfTestResult;
+      const rows = window.riderSamples = [];
+      let frame = 0;
+      function sample() {
+        if (window.perfTestResult) return;
+        requestAnimationFrame(sample);
+        const ride = window.ride, p = ride?.people;
+        if (++frame % 12 || !p || !ride.game.onRun || !window.perfTest.test) return;
+        const { mint, detailed, simplified, mirror, near, far } = p.stats;
+        let steps = 0, missing = 0;
+        for (const r of p.recs) {
+          if (!r.pax?.legPose || !r.mirror) continue;
+          steps++;
+          const f = p.near.get(r.key);
+          if (!f?.mint || !f.batch.material.map || !f.batch.geometry.attributes.poseRow) missing++;
+        }
+        rows.push({ mint, detailed, simplified, mirror, steps, missing, legacy: near + far - (mint || 0) });
+      }
+      sample();
+    }""")
     menu_ui.click(page, "#btnPerfTest")
     page.wait_for_function("() => window.perfTestResult", timeout=timeout)
-    return page.evaluate("window.perfTestResult")
+    result, rows = page.evaluate("[window.perfTestResult, window.riderSamples]")
+    if rows:
+        result["riders"] = {key: [round(statistics.mean(row[key] for row in rows), 1), max(row[key] for row in rows)]
+                            for key in rows[0]}
+    return result
+
 
 
 def line(r):
@@ -93,6 +120,7 @@ def runs(p, url, n, cpu, headless, vsync, out):
         got.append(r)
         print(f"run {i + 1}: {line(r)}", flush=True)
         print(f"  parts ms (p90): {parts_line(r)}", flush=True)
+        print(f"  riders mean/peak including boarding: {r.get('riders')}", flush=True)
         page.close()
     browser.close()
     for k in ("fps", "cpuMs", "cpuScore"):
@@ -140,6 +168,9 @@ def main():
             open_menu(page, url, 8000)
             label = page.text_content("#btnPerfTest")
             res = city_test(page)
+            riders = res.get("riders", {})
+            if not (riders and riders["steps"][1] > 0 and riders["missing"][1] == riders["legacy"][1] == 0):
+                fails.append(f"textured passengers on the steps in the mirror: {riders}")
             card = page.text_content("#resultsCard")
             page.click("#ptSend")
             page.wait_for_function("() => document.getElementById('ptSend').textContent.includes('Sent')", timeout=20000)

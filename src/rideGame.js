@@ -60,7 +60,7 @@
 // works the switch at it as the pantograph passes).
 import { t } from './i18n.js';
 import { PANTO_FROM_FRONT, CAR_PITCH, T3 } from './tram.js';
-import { createConsist, READY_DIST } from './passengers/consist.js';
+import { createConsist, passengerPerson, READY_DIST } from './passengers/consist.js';
 import { crowdAt, demandAt } from './stopCrowd.js';
 import { rng } from './random.js';
 import { stopZone, arrived, missed, departed, needed } from './stopRules.js';
@@ -1011,23 +1011,23 @@ export class RideGame {
     const a = accs[Math.floor(this.comeRand() * accs.length)], len = a.walk.path.length;
     const dir = a.s >= len - a.s ? 1 : -1, room = Math.max(0, dir > 0 ? a.s : len - a.s), due = st.nextCome;
     const e = { st, a, due, w: null, vRun: RUN_V[0] + this.comeRand() * RUN_V[1] }; // (its run's pace, should it run)
-    e.w = this.stopAccess.traffic.walkerAt(a.walk, a.s, dir, { s: a.s, done: (w, slot) => this._arrived(e, slot) });
+    e.w = this.stopAccess.traffic.walkerAt(a.walk, a.s, dir, { s: a.s, done: () => this._arrived(e) });
     if (!e.w) { this._spawnWalker(st, null, this._fromAccess(st, a, null)); return; }
     e.w.s = a.s - dir * Math.min(room, e.w.v * Math.max(0, due - this.clock));
     this.onFoot.push(e);
   }
 
   // the place a comer walks in from at an access: along the track its own, across it within the platform's band
-  _fromAccess(st, a, look) {
-    return { s: a.along, lat: -Math.max(st.band[0], Math.min(st.band[1], -a.lat)), look };
+  _fromAccess(st, a, person) {
+    return { s: a.along, lat: -Math.max(st.band[0], Math.min(st.band[1], -a.lat)), person };
   }
 
   // a walker at its access (src/traffic.js walkerAt's done): on to their door while the tram stands, else on as a walker
-  _arrived(e, slot) {
+  _arrived(e) {
     e.taken = true;
     const st = e.st;
     if (!st.arrived || st.departClock !== null || st.done) return false;
-    this._spawnWalker(st, null, this._fromAccess(st, e.a, slot));
+    this._spawnWalker(st, null, this._fromAccess(st, e.a, e.w.person));
     const r = this.runners[this.runners.length - 1];
     if (e.ran) { r.ran = true; r.vRun = e.w.v; }
     if (e.waitedFor) r.waitedFor = true;
@@ -1053,7 +1053,7 @@ export class RideGame {
       const st = e.st;
       // (its walker gone with its tile, or its slot given to another: in from the access at once, as the stream has them)
       if (e.w.leave || e.w.walk.gone || !slots.includes(e.w)) {
-        if (st.arrived && st.departClock === null && !st.done) this._spawnWalker(st, null, this._fromAccess(st, e.a, null));
+        if (st.arrived && st.departClock === null && !st.done) this._spawnWalker(st, null, this._fromAccess(st, e.a, e.w.person));
         return false;
       }
       if (this.clock < e.due + COME_LATE) return true;
@@ -1126,6 +1126,7 @@ export class RideGame {
     const s = this.tram.s - this.tram.length / this.tram.cars * (k + 0.5) + a.x, access = this.stopAccess.near(st, s);
     if (!access) return;
     a.walkOff = walkOff(st, s, -a.z, a.index, access.along >= s ? 1 : -1, access.along, access);
+    a.walkOff.person = passengerPerson(k, a);
     this.walkingOff.add(a.walkOff);
   }
 
@@ -1135,17 +1136,17 @@ export class RideGame {
       if (a.dir > 0 ? a.s < a.end : a.s > a.end) continue;
       this.walkingOff.delete(a);
       a.done = true;
-      this.walkerOut(a.access);
+      this.walkerOut(a.access, a.person);
     }
   }
 
   // one getting off at an access: on as one of the city's walkers, away along its walk on
   // the side with the more room, drawn at once
-  walkerOut(a) {
+  walkerOut(a, person) {
     const T = this.stopAccess?.traffic;
     if (!T || a.walk.gone) return;
     const len = a.walk.path.length;
-    T.walkerAt(a.walk, a.s, a.s >= len - a.s ? -1 : 1, null, 1);
+    return T.walkerAt(a.walk, a.s, a.s >= len - a.s ? -1 : 1, null, 1, person);
   }
 
   // the comers' rate at a stop the tram has come to (src/game.js _comeTo; the gap between trams COME_HEADWAY)

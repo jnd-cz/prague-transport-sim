@@ -36,6 +36,7 @@ import zipfile
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
+import serve  # noqa: E402
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -106,7 +107,7 @@ SYNTHETIC = """async () => {
   const ren2 = new THREE.WebGLRenderer(); ren2.setSize(150, 190);
   ren2.info.reset(); ren2.render(scene, mirror); out.mirrorCalls = ren2.info.render.calls;
   ren2.dispose();
-  // Two levels per street rig, plus stroller, baby and distant figures.
+  // Two levels per street rig, plus stroller and baby.
   const street = new THREE.Scene(), mint = new People(street, await loadPeople([lab, pack]));
   const draw = () => mint.sync(cam, { crowd, traffic: { slots } }, gameView);
   const pram = slots[3]; pram.walk = {};
@@ -144,13 +145,14 @@ SYNTHETIC = """async () => {
     const f = mint.near.get(pram);
     return f.batch.geometry.index.count / 3;
   };
-  out.mint.detailSteps = [approach(5.3), approach(7), approach(5.3), approach(4), approach(8), approach(8, 2)];
+  out.mint.detailSteps = [approach(10.6), approach(14), approach(10.6), approach(8), approach(16), approach(16, 2)];
   out.mint.same = JSON.stringify(looks) === JSON.stringify(outfits()) &&
     rows.every((a, i) => a.every((x, j) => x === mint.mint.rigs[i].map.image.data[j]));
   cam.zoom = 1; cam.updateProjectionMatrix();
-  cam.position.x = -100;
+  cam.position.x = -100; cam.rotation.y = Math.PI / 2;
   mint.sync(cam, { crowd, traffic: { slots } }, gameView, mirror);
   out.mint.mirrorOnly = [mint.stats.detailed, mint.stats.simplified];
+  cam.rotation.y = -Math.PI / 2;
   cam.position.x = -48; draw();
   out.mint.beyond = mint.stats.mint;
   // Only free footway slots can take the wheeled roles. A stop crowd at the same
@@ -173,10 +175,40 @@ SYNTHETIC = """async () => {
   out.mint.wheelLOD = [full / 3, wheel().geometry.index.count / 3];
   out.mint.hubs = hubs && separate();
   cam.position.x = -100; draw();
-  out.mint.wheelFar = mint.stats.distantChairs;
+  out.mint.wheelFar = wheel().geometry.index.count / 3;
   cam.position.x = 0;
   mint.sync(cam, null, { ...gameView, crowd });
   out.mint.atStop = [mint.stats.babies, mint.stats.strollers, mint.stats.chairs, mint.stats.mint];
+  // A camera cut can miss the whole queue. An actor already inside the
+  // hidden car must not also stand in their former crowd slot.
+  const spot = mint.recs[0], inside = { ...spot, shown: false, m: spot.m.clone() };
+  mint.sync(cam, null, { ...gameView, crowd }, null, { recs: [inside] });
+  out.mint.claimed = mint.recs.length === 100 && !mint.near.has(spot.key) && mint.stats.mint === 99;
+  // One build, one outfit and the same pose as a walker changes instance
+  // slots and is seen only in the mirror. Include a row larger than the
+  // original 64 slots with everyone using one street rig.
+  const peopleByKey = slots.map((_, i) => ({ key: 'actor' + i, n: 37 }));
+  slots.forEach((s, i) => { s.person = peopleByKey[i]; s.walk = {}; });
+  row(1, 0.5); draw();
+  const identity = () => {
+    const f = mint.near.get('actor0'), a = f.batch.geometry.attributes;
+    return [f.batch.name, ...['coat', 'legs', 'accent', 'shoes'].map((k) =>
+      new THREE.Color().fromBufferAttribute(a[k], f.index).getHex())];
+  };
+  const before = identity();
+  const last = mint.near.get('actor99');
+  out.mint.capacity = [last.batch.count, last.batch.instanceMatrix.count,
+    last.batch.geometry.attributes.poseRow.getX(last.index), mint.stats.strollers, mint.stats.chairs];
+  gl.render(street, cam);
+  slots[0].person = peopleByKey[99]; slots[99].person = peopleByKey[0];
+  crowd.setColorAt(99, new THREE.Color(0x00ff00));
+  cam.rotation.y = Math.PI / 2; cam.position.x = -20;
+  mint.sync(cam, { crowd, traffic: { slots } }, gameView, mirror);
+  const moved = mint.near.get('actor0');
+  out.mint.continuity = JSON.stringify(before) === JSON.stringify(identity()) && moved.mint &&
+    !moved.detail && !!moved.batch.material.map && mint.stats.mirror === 100 &&
+    !mint.far?.count && mint.stats.figures === 0;
+  gl.render(street, mirror);
   // A turn across ±pi, a second change during a fade and a repeat draw while
   // paused. Check the texture, not just the requested motion.
   const cast = mint.mint, colour = new THREE.Color(), r = { n: 0, m: new THREE.Matrix4(), shirt: colour,
@@ -217,9 +249,12 @@ SYNTHETIC = """async () => {
   r.pax.blend = null;
   r.n = 1;
   frame(1, 0, 'Walk');
-  const { fitDistant } = await import('/src/mintPeople.js');
-  fitDistant(at, r);
-  out.mint.child = actor.batch.name === 'mint-boy-street' && Math.abs(at.elements[5] * 1.8 - 1.38) < 1e-5;
+  const child = actor.batch;
+  cast.begin();
+  actor = cast.add(r, 1, colour, colour, false, actor);
+  actor.batch.getMatrixAt(actor.index, expected);
+  out.mint.child = child.name === 'mint-boy-street' && child !== actor.batch &&
+    child.geometry.attributes.position === actor.batch.geometry.attributes.position && at.equals(expected);
   // Exercise the same seat samples in both directions for every rig, including
   // the change between fixed and animated batches. Read back the GPU rows.
   const seen = new Set();
@@ -295,7 +330,7 @@ GAME = """async () => {
     if (o.name.startsWith('mint-') && !o.name.includes('stroller') && !o.name.includes('baby')) animated += o.count;
   });
   const stats = { ...people.stats };
-  animated -= stats.distantChairs;
+  const streetCount = people.recs.filter((r) => !r.parent && r.view).length;
   // (then the tram shown and the camera 7 m beside the first car's middle door, looking at it: its passengers near)
   const model = window.tramModel, node = model.userData.cars[0].userData.rig.full, cam = window.camera, V = cam.position.constructor;
   model.visible = true; node.updateMatrixWorld(true);
@@ -304,14 +339,15 @@ GAME = """async () => {
   people.sync(cam, view, gv, null, pax);
   // the passengers drawn: every one the core has (the counted ones on the steps and outside only), those on a car on it
   const drawable = g.pax.cars.reduce((n, c) => n + [...c.c.actors.values()].filter((a) => !(a.counted && a.aboard && !a.legPose)).length, 0);
-  const cars = new Set(pax.cars), onCar = pax.recs.filter((r) => r.parent).length;
+  const unique = new Set(people.recs.map((r) => r.key)).size === people.recs.length;
+  const cars = new Set(pax.cars), onCar = pax.recs.filter((r) => r.parent && r.view).length;
   let nearOnCar = 0, carDrawn = 0, mintSeats = 0;
   for (const f of people.near.values()) if (cars.has((f.batch || f.root).parent)) {
     nearOnCar++;
     // The additional bodies sit in the street batch. Check the pelvis drop in their
     // actual animation texture row as well as counting the two rigid seat exports.
     if (f.motion === 'Sit' && f.batch?.geometry.attributes.poseRow) {
-      const rig = people.mint.rigs[people.mint.bodies.findIndex((b) => b.material === f.batch.material)];
+      const rig = people.mint.rigs[f.id];
       const { data, width, height } = rig.map.image;
       const row = Math.floor(f.batch.geometry.attributes.poseRow.getX(f.index) * height);
       const drop = f.batch.name === 'mint-boy-street' ? 0.2 : 0.3;
@@ -325,10 +361,10 @@ GAME = """async () => {
   });
   const rails = node.userData.grabPoles?.length;
   const farOnCar = pax.cars.reduce((n, c) => n + (c.userData.paxFar ? c.userData.paxFar.standing.count + c.userData.paxFar.seated.count : 0), 0);
-  const seated = pax.recs.filter((r) => r.pax.seated).length;
+  const seated = pax.recs.filter((r) => r.view && r.pax.seated).length;
   const farSeated = pax.cars.reduce((n, c) => n + (c.userData.paxFar?.seated.count ?? 0), 0);
-  return { ...stats, walkers, animated, stopCrowd: gv.crowd.count, hidden: [view.crowd.layers.mask, gv.crowd.layers.mask], state, start,
-    mintSeats, rails, paxRecs: pax.recs.length, drawable, onCar, nearOnCar, farOnCar, carDrawn, seated, farSeated, paxCars: pax.cars.length, cars: g.pax.cars.length };
+  return { ...stats, walkers, animated, streetCount, stopCrowd: gv.crowd.count, hidden: [view.crowd.layers.mask, gv.crowd.layers.mask], state, start,
+    unique, mintSeats, rails, paxRecs: pax.recs.length, drawable, onCar, nearOnCar, farOnCar, carDrawn, seated, farSeated, paxCars: pax.cars.length, cars: g.pax.cars.length };
 }"""
 
 
@@ -430,7 +466,7 @@ SCENE = """async () => {
   g.switches.pop();
   g.pax.board(6, st.i); st.waiting += 6;
   for (let t = 0; t < 2; t += dt) { g.update(dt, hold); traffic.update(dt); draw(); }
-  const keys = g.pax.cars.flatMap((c, k) => c.c.outside((a) => a.tag === st.i).map((a) => ({ key: a.who || a.id, car: k })));
+  const keys = g.pax.cars.flatMap((c, k) => c.c.outside((a) => a.tag === st.i).map((a) => ({ key: a.person?.key ?? a.who ?? a.id, car: k })));
   const tr2 = keys.map(() => []), in1 = car1();
   g.toggleFrontDoor();
   g._spawnWalker(st, 'back');
@@ -562,7 +598,7 @@ def main():
     args = ap.parse_args()
     check_packs()
     faulthandler.dump_traceback_later(900, exit=True)  # the whole test: page.evaluate has no time limit
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     data = os.path.exists(os.path.join(ROOT, "data", f"line{args.line}.json"))
@@ -579,14 +615,14 @@ def main():
             page.goto(base + "/__people.html")
             r["synthetic"] = s = page.evaluate(SYNTHETIC)
             want = {
-                "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"]) == (64, 63) and s["mint"]["calls"] <= 24,
+                "Mint street batches": (s["mint"]["mint"], s["mint"]["walking"]) == (100, 99) and s["mint"]["calls"] <= 30,
                 "Mint reversible seats": s["mint"]["tested"] == 14 and s["mint"]["reverse"] < 1e-5,
                 "Mint cane on floor and steps": s["mint"]["cane"][0] and max(s["mint"]["cane"][1:]) < 0.003,
                 "Mint cane wrist follows the forearm": s["mint"]["wrist"] < 1e-5,
                 "Mint short turn and interrupted blend": s["mint"]["blend"],
                 "Mint ankle height halfway down": abs(s["mint"]["seatDip"]) < 0.01,
                 "Mint boy keeps his height": s["mint"]["child"],
-                "Mint mixed detail": 0 < s["mint"]["detailed"] < s["mint"]["simplified"] and 0 < s["mint"]["tris"] < 210000,
+                "Mint mixed detail": 0 < s["mint"]["detailed"] < s["mint"]["simplified"] and 0 < s["mint"]["tris"] < 330000,
                 "Mint hand and face detail, hysteresis, zoom": s["mint"]["detailSteps"] == [5800, 2200, 2200, 5800, 2200, 5800],
                 "Mint stable pose and clothes": s["mint"]["same"],
                 "Two packs, lab survives missing or corrupt Mint": s["mint"]["packs"],
@@ -597,9 +633,13 @@ def main():
                 "Mint baby follows seat": s["mint"]["babies"] == 1 and s["mint"]["babyFits"],
                 "Mint wheelchair rolls and pauses": s["mint"]["rolling"] and s["mint"]["wheelLOD"] == [6507, 1811],
                 "Mint wheels independent of forks": s["mint"]["hubs"],
-                "Mint distant wheelchair": s["mint"]["wheelFar"] == 1,
-                "Mint step boarding only on foot": s["mint"]["atStop"] == [0, 0, 0, 64],
-                "Mint pause and LOD": s["mint"]["paused"] and s["mint"]["beyond"] == 0,
+                "Mint distant wheelchair": s["mint"]["wheelFar"] == 1811,
+                "Mint step boarding only on foot": s["mint"]["atStop"] == [0, 0, 0, 100],
+                "Mint pause and LOD": s["mint"]["paused"] and s["mint"]["beyond"] == 100,
+                "A hidden passenger no longer stands on the platform": s["mint"]["claimed"],
+                "Mint actor keeps body and clothing across slots and mirror": s["mint"]["continuity"],
+                "Mint rows grow for a crowded platform": s["mint"]["capacity"][0] >= 80 and s["mint"]["capacity"][1] >= 100
+                    and 0 < s["mint"]["capacity"][2] < 1 and s["mint"]["capacity"][3:] == [0, 0],
                 "17 bones": s["bones"] == 17,
                 "the 8 clips": s["clips"] == sorted(["Walk", "Idle", "Run", "StairUp", "StairDown", "TramStepUp", "TramStepDown", "Sit"]),
                 "4228 / 840 triangles": (s["tris"], s["farTris"]) == (4228, 840),
@@ -658,6 +698,7 @@ def main():
                     page.wait_for_function("() => window.game && window.traffic && window.camera", timeout=60000)
                     r["game"] = gm = page.evaluate(GAME)
                     want = {
+                        "One record per passenger after switching from cab to exterior": gm["unique"],
                         "Mint riders on the hybrid's seats, six grab poles":
                             gm["mintSeats"] == gm["seated"] > 0 and gm.get("rails") == 6,
                         f"passengers: {gm['paxRecs']} drawn of {gm['drawable']}": gm["paxRecs"] >= gm["drawable"] > 0,
@@ -739,10 +780,10 @@ def main():
                     fails += [f"scene: {k}" for k, ok in want.items() if not ok]
                     if gm["people"] < gm["walkers"] or gm["walkers"] == 0:
                         fails.append(f"game: {gm['walkers']} walkers, {gm['people']} drawn as figures")
-                    if gm["near"] == 0 or gm["near"] > 64:
+                    if gm["near"] == 0 or gm["near"] != gm["mint"] or gm["far"] != 0:
                         fails.append(f"game: {gm['near']} near figures")
-                    if gm["animated"] != gm["near"]:
-                        fails.append(f"game: {gm['animated']} animated or instanced figures shown for {gm['near']} near figures (one each)")
+                    if gm["animated"] != gm["streetCount"]:
+                        fails.append(f"game: {gm['animated']} animated or instanced figures shown for {gm['streetCount']} street figures (one each)")
                     if gm["hidden"] != [2, 2]:
                         fails.append(f"game: the box crowds' layers {gm['hidden']}, should be the hidden one (2)")
             elif not args.synthetic:

@@ -16,7 +16,7 @@ import { tramClearance } from './tram.js';
 import { FROG } from './speedRules.js';
 import { place } from './platforms.js';
 import { leafTexture } from './weather.js';
-import { CROWD_MAX, crowdPlaces } from './platformRules.js';
+import { CROWD_MAX, crowdPerson, crowdPlaces } from './platformRules.js';
 
 // the signs that release a limit (an end, a Rychlostník): moved past a platform, not before it (_mount)
 const RELEASE = new Set(['end', 'higher', 'climbEnd', 'descentEnd', 'zoneEnd']);
@@ -323,12 +323,12 @@ export class GameView {
   // their counts change: up to 120 matrices, each with a new Euler, were made every drawn frame before (#723)
   // (#249: once the tram is at the stop its waiting people are the passengers' (src/passengers/consist.js); those who
   // went to the doors left their places empty, src/passengerView.js `usedSpots`, and those still waiting stand on)
-  syncCrowd() {
+  syncCrowd(changed = false) {
     const g = this.game, prev = g.stops[g.nextStop - 1], st = g.stops[g.nextStop];
     const shown = (stop) => !!stop && Math.abs(stop.target - g.tram.s) <= 450;
     const usedP = shown(prev) ? this.usedSpots?.(prev) : null, usedS = shown(st) ? this.usedSpots?.(st) : null;
     const k0 = g.nextStop, k1 = shown(prev) ? prev.ambient : -1, k2 = shown(st) ? this._crowdCount(st) : -1, K = this._crowdKey;
-    if (K && K[0] === k0 && K[1] === k1 && K[2] === k2 && K[3] === (usedP?.size ?? 0) && K[4] === (usedS?.size ?? 0)) return;
+    if (!changed && K && K[0] === k0 && K[1] === k1 && K[2] === k2 && K[3] === (usedP?.size ?? 0) && K[4] === (usedS?.size ?? 0)) return;
     this._crowdKey = [k0, k1, k2, usedP?.size ?? 0, usedS?.size ?? 0];
     const m = (this._cm ||= new THREE.Matrix4()), none = (this._c0 ||= new THREE.Matrix4().makeScale(0, 0, 0));
     let n = 0;
@@ -379,9 +379,8 @@ export class GameView {
     const before = prev && st === g.stops[g.nextStop] && Math.abs(prev.target - g.tram.s) <= 450 ? Math.min(prev.ambient, CROWD_MAX) : 0;
     const c = new THREE.Color(), list = [];
     this._stand(st, count, (k, p) => {
-      const gx = Math.round(p.x * 10), gz = Math.round(p.z * 10);
       if (before + k < 120) this.crowd.getColorAt(before + k, c);
-      list.push({ x: p.x, y: p.y, z: p.z, n: (Math.imul(gx, 73856093) ^ Math.imul(gz, 19349663)) >>> 0, shirt: c.clone() });
+      list.push({ x: p.x, y: p.y, z: p.z, ...crowdPerson(p.x, p.z), shirt: c.clone() });
     });
     this._spots = { stop: st, list };
     return list;

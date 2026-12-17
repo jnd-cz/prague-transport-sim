@@ -576,7 +576,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       const a = graph.pointAlong(h.edge, 0, Math.max(0, h.off - 1)), b = graph.pointAlong(h.edge, 0, h.off + 1);
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, hx = (b[0] - a[0]) / l * h.dir, hy = (b[1] - a[1]) / l * h.dir;
       const o = makeTramSignal(), lat = -2.4;
-      o.position.set(h.x - hy * lat, ride._z(h.edge, h.off), -(h.y + hx * lat));
+      o.position.set(h.pole?.[0] ?? h.x - hy * lat, ride._z(h.edge, h.off), -(h.pole?.[1] ?? h.y + hx * lat));
       o.rotation.y = Math.atan2(-hx, hy);
       o.userData.head = h;
       headGroup.add(o);
@@ -982,8 +982,8 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (line) setConsistLine(model, line, dir, run?.run && digit != null ? `${digit}${String(run.run.number).padStart(2, '0')}` : undefined);
   };
   $('help').textContent = `${t('help')} · ${t('ride.keys')}`;
-  // (a run ending at a track's end for two-way trams: the player told at the start, and again 800 m before it)
-  if (run?.endAt) game.msg(t('run.stubEnd', { at: esc(run.endAt) }), 'warn', 12);
+  // (warn at startup only if the selected trip itself reaches the track's end, as in the picker, #1382)
+  if (run?.endAt && run.trips.length === 1) game.msg(t('run.stubEnd', { at: esc(run.endAt) }), 'warn', 12);
   hud.show(true);
   $('mirror').classList.remove('hidden');
   document.body.classList.add('shift');
@@ -1159,7 +1159,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     }
     // (the heads' aspects, where a controller runs)
     // (a head of our route shows the way our route takes past it)
-    if (junctions) for (const [key, m] of heads) { const o = game.sigs.get(key), sh = junctions.show(o ? o.jn : m.userData.head); m.userData.set(sh.aspect, sh); }
+    if (junctions) for (const m of heads.values()) { const sh = junctions.face(m.userData.head, game); m.userData.set(sh.aspect, sh); }
     poseDriver();
     P.begin('camera');
     if (insp) page.inspect.update(dt);
@@ -1188,7 +1188,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (people) {
       P.begin('people');
       const pax = crowd ? crowd.sync(model, !!pickVehicle(model.userData.vehicle)?.passengers) : undefined;
-      people.sync(camera, traffic?.view ?? null, crowd ?? traffic?.gameView ?? null, null, pax);
+      // Pose the second view before culling. The cab hides the car here, but the
+      // mirror draws it again, including people climbing its steps (#1382).
+      const rear = mirrorShown() && !insp ? (poseOurMirror(mirror.camera), mirror.camera) : null;
+      people.sync(camera, traffic?.view ?? null, crowd ?? traffic?.gameView ?? null, rear, pax);
       P.end();
     }
     P.begin('sound'); audio.update(tram, game.currentLimit, dt); P.end();

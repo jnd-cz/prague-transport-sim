@@ -31,7 +31,7 @@ import { EXCHANGE, LineJunctions, STAND } from './lineJunctions.js';
 import { createConsist, READY_DIST } from './passengers/consist.js';
 import { carTypeOf } from './carTypes.js';
 import { Feeding } from './electric.js';
-import { CROWD_MAX, crowdPlaces, platformsOf, stopOf } from './platformRules.js';
+import { CROWD_MAX, crowdPerson, crowdPlaces, platformsOf, stopOf } from './platformRules.js';
 
 // Passenger demand by time of day and a stop's crowd: src/stopCrowd.js (one rule with a run on the city's page, #1203)
 import { demandAt, crowdAt } from './stopCrowd.js';
@@ -1166,14 +1166,14 @@ export class Game {
   // those off walk too; #942, before along the edge through the first waiting row). With the doors passable they join its queue from
   // where they are, JOIN_D before it (_updateRunners). Each with a look of their own (look: src/people.js's person number; model: the
   // box figure's shirt), kept into the tram (the passenger core's boarder is `who` them, src/passengerView.js). (from: 'back' or
-  // 'front' for the tests, tools/test_people.py; drawn the same). at: { s, lat, look } where they come from instead, a
-  // platform's access on the city's page (src/rideGame.js _comeOnFoot, #1203; look: the walker's, null its own); the same draws
+  // 'front' for the tests, tools/test_people.py; drawn the same). at: { s, lat, person } where they come from instead, a
+  // platform's access on the city's page (src/rideGame.js _comeOnFoot, #1203; person: the walker's, null its own); the same draws
   _spawnWalker(st, from = null, at = null) {
     const r = this.comeRand, [lo, hi] = this.platformEnds(st), u = r();
     const s = at ? at.s : (from ? from === 'back' : u < 0.5) ? lo - 1 : hi + 1;
     const [car, door] = this.frontOnly ? [0, 'Front'] : this._nearestDoor(s);
-    const drawn = (r() * 4294967296) >>> 0, look = at?.look ?? drawn, lane = -(st.walk.lane - 0.2 + r() * 0.4);
-    this.runners.push({ walk: true, st, car, door, look, model: look % 10, s, lat: at ? at.lat : lane, v: WALK_V[0] + r() * WALK_V[1],
+    const drawn = (r() * 4294967296) >>> 0, look = at?.person?.n ?? drawn, lane = -(st.walk.lane - 0.2 + r() * 0.4);
+    this.runners.push({ walk: true, st, car, door, person: at?.person, look, model: look % 10, s, lat: at ? at.lat : lane, v: WALK_V[0] + r() * WALK_V[1],
       vRun: RUN_V[0] + r() * RUN_V[1], ran: false, target: this.doorS(car, door), state: 'walk' });
   }
 
@@ -1198,7 +1198,7 @@ export class Game {
     }
     for (const { p, j, d, walk } of order) {
       const f = frames[d.k], w = this.route.offset(p.along, p.lat), dx = w.x - f.ox, dy = w.y - f.oy;
-      this.pax.board(1, st.i, { car: d.k, door: d.id, soft: true, x: dx * f.ux + dy * f.uy + ahead, z: dx * f.uy - dy * f.ux, spot: j, pitch, approach: comePace(walk) });
+      this.pax.board(1, st.i, { car: d.k, door: d.id, soft: true, x: dx * f.ux + dy * f.uy + ahead, z: dx * f.uy - dy * f.ux, spot: j, person: crowdPerson(w.x, -w.y), pitch, approach: comePace(walk) });
     }
     if (st.waiting > places.length) this.pax.board(st.waiting - places.length, st.i);
   }
@@ -1227,8 +1227,8 @@ export class Game {
     const tr = this.tram, pitch = tr.length / tr.cars, doors = [];
     for (let k = 0; k < tr.cars; k++) for (const d of this.pax.cars[0].c.layout.doors) doors.push({ k, id: d.id, s: d.x - pitch * k, free: 0 });
     const taken = this.pax.takeWaiting(st.i).map((p) => ({ ...p, along: p.x - pitch * p.car }));
-    for (const { d, walk, car, x, z, spot, id } of this._pickDoors(taken, doors)) {
-      this.pax.board(1, st.i, { car: d.k, door: d.id, soft: true, x: x + (car - d.k) * pitch, z, spot, pitch, approach: comePace(walk), from: id });
+    for (const { d, walk, car, x, z, spot, person, id } of this._pickDoors(taken, doors)) {
+      this.pax.board(1, st.i, { car: d.k, door: d.id, soft: true, x: x + (car - d.k) * pitch, z, spot, person, pitch, approach: comePace(walk), from: id });
     }
   }
 
