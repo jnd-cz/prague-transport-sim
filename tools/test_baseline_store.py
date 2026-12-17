@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,12 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import autodeploy  # noqa: E402
 import baseline_store  # noqa: E402
+
+
+def environment(extra=None):
+    # Restoring a patch.dict of the process environment on Windows drops empty
+    # GIT_CONFIG_VALUE_n entries. Subsequent git commands then fail with 128.
+    return mock.patch.object(os, "environ", {**os.environ, **(extra or {})})
 
 
 class Store(unittest.TestCase):
@@ -106,7 +113,7 @@ class Checkpoints(unittest.TestCase):
             baseline_store.publish_checkpoint("../W1", "k", {}, {}, "c")
 
     def test_kept_accumulates_by_key_on_this_machine(self):
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"TRAMDATA_CACHE": d}):
+        with tempfile.TemporaryDirectory() as d, environment({"TRAMDATA_CACHE": d}):
             self.assertEqual(baseline_store.kept("k"), ({}, {}))
             baseline_store.keep("k", {"a": 1}, {"a": 2})
             baseline_store.keep("k", {"b": 3}, {})
@@ -187,7 +194,7 @@ class DayAndNight(unittest.TestCase):
         return time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, h, m, 0, 0, 0, -1))
 
     def job(self, **kw):
-        with mock.patch.dict(os.environ):
+        with environment():
             os.environ.pop(baseline_store.DAY, None)
             return baseline_store.HeavyJob("j", wait=False, kind="a kind never run", **kw)
 
@@ -208,7 +215,7 @@ class DayAndNight(unittest.TestCase):
         self.assertEqual(self.job(expect=1500).night_hold(noon, []), "")  # (the suite with the page tests: 24 min)
         self.assertEqual(self.job(expect=2400).night_hold(late, []), "")
         self.assertEqual(self.job(expect=2400, day=True).night_hold(noon, []), "")
-        with mock.patch.dict(os.environ, {baseline_store.DAY: "1"}):
+        with environment({baseline_store.DAY: "1"}):
             self.assertTrue(baseline_store.HeavyJob("j", wait=False).day)  # (TRAM_HEAVY_DAY=1: the maintainer's word)
 
     def test_the_short_ones_first_but_not_before_one_waiting_two_hours(self):
@@ -331,7 +338,7 @@ class DayAndNight(unittest.TestCase):
         out, nights = io.StringIO(), iter([False, False, True])
         with tempfile.TemporaryDirectory() as d, mock.patch.object(baseline_store, "LOCKS", d), \
                 mock.patch.object(baseline_store, "night", lambda t=None: next(nights, True)), \
-                mock.patch.multiple(baseline_store.HeavyJob, POLL=0.01, WATCH=False), mock.patch.dict(os.environ):
+                mock.patch.multiple(baseline_store.HeavyJob, POLL=0.01, WATCH=False), environment():
             for k in (baseline_store.DAY, baseline_store.HELD, "TRAM_HEAVY_NOWAIT"):
                 os.environ.pop(k, None)
             with baseline_store.HeavyJob("long", out=out, expect=2400) as j:
@@ -406,7 +413,7 @@ class Messages(unittest.TestCase):
 
     def test_the_suite_with_the_page_tests_runs_by_day_another_kind_as_long_is_held(self):
         def job(kind, expect=None):
-            with mock.patch.dict(os.environ):
+            with environment():
                 os.environ.pop(baseline_store.DAY, None)
                 return baseline_store.HeavyJob("j", wait=False, kind=kind, expect=expect)
         self.assertEqual(job("test_all.py --browser", 2460).night_hold(self.noon, []), "")
@@ -477,7 +484,7 @@ class Queue(unittest.TestCase):
         self.env.pop("TRAM_HEAVY_NOWAIT", None)
         # (the order of the turns, not the hour: a job of unknown time is not held for the night here, #851)
         self.env[baseline_store.DAY] = "1"
-        day = mock.patch.dict(os.environ, {baseline_store.DAY: "1"})
+        day = environment({baseline_store.DAY: "1"})
         day.start()
         self.addCleanup(day.stop)
         self.kids = []
@@ -860,9 +867,10 @@ class Queue(unittest.TestCase):
         self.assertEqual(baseline_store.describe(j, j["since"] - 1), "headless in transport-game-268, running 0 min" + old)
 
     def test_a_job_that_watches_itself_is_given_twice_the_idle_time(self):
-        other = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(60)"])
-        self.addCleanup(lambda: (other.kill(), other.wait()))
-        time.sleep(0.5)  # (its start's CPU spent)
+        other = subprocess.Popen([sys.executable, "-I", "-c", "import time; print('ready', flush=True); time.sleep(60)"],
+                                 stdout=subprocess.PIPE, text=True)
+        self.addCleanup(lambda: (other.kill(), other.wait(), other.stdout.close()))
+        self.assertEqual(other.stdout.readline().strip(), "ready")  # (its start's CPU spent)
         me = baseline_store.HeavyJob("me", wait=False)
         for watch, ends in ((False, 600.0), (True, 1200.0)):
             ahead, marks = [{"pid": other.pid, "state": "running", "watch": watch, "what": "x", "root": "r", "since": 0}], {}
@@ -1077,36 +1085,40 @@ class Watch(unittest.TestCase):
 
 class Inputs(unittest.TestCase):
     """The maintainer's facts are measured like the code: truth.json alone changes a baseline's key (#126)."""
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.root = self.tmp.name
+    @classmethod
+    def setUpClass(cls):
+        # All three tests start from the same commit. Only the edit needs a writable copy.
+        cls.fixture = cls.enterClassContext(tempfile.TemporaryDirectory())
         for p, text in (("src/main.js", "1"), ("data/MANIFEST.json", "{}"), ("data/truth.json", '{"a": 1}')):
-            os.makedirs(os.path.join(self.root, os.path.dirname(p)), exist_ok=True)
-            self.write(p, text)
-        self.commit()
+            os.makedirs(os.path.join(cls.fixture, os.path.dirname(p)), exist_ok=True)
+            cls.write(cls.fixture, p, text)
+        subprocess.run(["git", "init", "-q"], cwd=cls.fixture, check=True)
+        cls.commit(cls.fixture)
+        cls.before = baseline_store.trees("HEAD", root=cls.fixture)
 
-    def write(self, p, text):
-        with open(os.path.join(self.root, p), "w", encoding="utf-8") as f:
+    @staticmethod
+    def write(root, p, text):
+        with open(os.path.join(root, p), "w", encoding="utf-8") as f:
             f.write(text)
 
-    def commit(self):
-        for cmd in (["init", "-q"], ["add", "-A"],
-                    ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"]):
-            subprocess.run(["git", *cmd], cwd=self.root, check=True, capture_output=True)
+    @staticmethod
+    def commit(root):
+        for cmd in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"]):
+            subprocess.run(["git", *cmd], cwd=root, check=True)
 
     def test_a_truth_edit_is_dirty_and_then_a_new_key(self):
-        before = baseline_store.trees("HEAD", root=self.root)
-        self.assertEqual(baseline_store.dirty(root=self.root), "")
-        self.write("data/truth.json", '{"a": 2}')
-        self.assertIn("data/truth.json", baseline_store.dirty(root=self.root))  # (--baseline stops before any job)
-        self.commit()
-        after = baseline_store.trees("HEAD", root=self.root)
-        self.assertEqual(before["src"], after["src"])
-        self.assertNotEqual(baseline_store.key(before), baseline_store.key(after))
+        root = self.enterContext(tempfile.TemporaryDirectory())
+        shutil.copytree(self.fixture, root, dirs_exist_ok=True)
+        self.assertEqual(baseline_store.dirty(root=root), "")
+        self.write(root, "data/truth.json", '{"a": 2}')
+        self.assertIn("data/truth.json", baseline_store.dirty(root=root))  # (--baseline stops before any job)
+        self.commit(root)
+        after = baseline_store.trees("HEAD", root=root)
+        self.assertEqual(self.before["src"], after["src"])
+        self.assertNotEqual(baseline_store.key(self.before), baseline_store.key(after))
 
     def test_a_baseline_from_before_truth_was_measured_is_stale(self):
-        now = baseline_store.trees("HEAD", root=self.root)
+        now = self.before
         old = {k: v for k, v in now.items() if k != "data/truth.json"}  # (measured_on of a run stored before #126)
         self.assertNotEqual(old, now)
 

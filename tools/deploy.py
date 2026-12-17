@@ -35,7 +35,8 @@ DEST, which reviews them). Accepted packs the project hosts (assets/catalogue.js
 <submissions>/hosted/; a deploy refuses when one is missing there.
 
 What goes up: tools/make_dist.py's files, plus version.json (commit, data snapshot, date) and an
-.htaccess (brotli, revalidation). The data heavy packs go up only compressed, as <name>.brotli (#275): the
+.htaccess (brotli, revalidation). The data heavy packs go up as <name>.brotli (#275), with plain copies
+of the two JSON files that timetable_pack.php reads from disk (#1385). The
 .htaccess hands that file to every request for <name>, and the rest stays plain, for the host to compress on the
 fly. The server keeps .deploy-manifest.json (path -> sha256, of what is on the server): only
 changed files are uploaded (each to a .part name, then renamed), files no longer in the site are
@@ -79,10 +80,11 @@ from make_dist import ROOT, files  # noqa: E402
 
 CONFIG = os.path.join(ROOT, "deploy.local.json")
 MANIFEST = ".deploy-manifest.json"
-# the data heavy packs, kept on the host only compressed, to the smallest size (#275; docs/knowledge.md, The test host)
+# the data heavy packs, served compressed, to the smallest size (#275; docs/knowledge.md, The test host)
 PACKED_DIRS, PACKED_TYPES = ("data/", "assets/"), (".json", ".bin", ".glb", ".gltf")
 PACKED_SUFFIX = ".brotli"  # (not .br: the host's Apache takes that for the Breton language)
-HTACCESS = """# tools/deploy.py: the data and models exist here only as <name>.brotli, and every request for <name> gets that file;
+TIMETABLE_INPUTS = {"data/truth.json": "vehicleRuns", "data/city.depots.json": "stops"}
+HTACCESS = """# tools/deploy.py: every request for <name> gets <name>.brotli where present, including PHP's two JSON inputs;
 # the files keep their names between deploys, so revalidate; the pages are framed only by the site's own (a page's
 # meta tag cannot say frame-ancestors, #1027; the rest of its Content-Security-Policy is in the page, #713)
 <IfModule mod_mime.c>
@@ -247,6 +249,15 @@ def site(commit, reports=False, github=True, public=False):
             and not (public and r.startswith(REVIEW_TOOLS))]
     out = {rel: os.path.join(ROOT, rel) for rel in rels if not packed(rel)}
     out.update(pack([rel for rel in rels if packed(rel)]))
+    # PHP reads these on disk, outside Apache's rewrite. Derive both copies from the same read.
+    for rel, field in TIMETABLE_INPUTS.items():
+        compressed = out.get(rel + PACKED_SUFFIX)
+        if not compressed:
+            raise SystemExit(f"deploy: missing timetable input {rel}")
+        raw = brotli.decompress(compressed)
+        if not json.loads(raw).get(field):
+            raise SystemExit(f"deploy: {rel} has no {field} for timetable.php")
+        out[rel] = raw
     if reports:
         d = os.path.join(ROOT, "reports", "headless")
         for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:

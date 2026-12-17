@@ -6,6 +6,9 @@
     python -I tools/test_all.py --browser        # full matrix, with a separate turn for timings
     python -I tools/test_all.py --functional     # full matrix except timings
     python -I tools/test_all.py --timings        # only checks that measure real time
+    python -I tools/test_all.py --pages          # functional browser checks only
+    python -I tools/test_all.py --quick --list   # the current diff and remaining coverage
+    python -I tools/test_all.py --resume         # repeat a scope, reusing verified passes
     python -I tools/test_all.py -k track --list  # only names containing "track"; show the plan
 
 Each test runs with `-I` when everything it imports is in the standard library or in tools/, else with
@@ -18,6 +21,7 @@ import ast
 from contextlib import nullcontext
 from functools import cache
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -25,6 +29,8 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, "tools")
+sys.path.insert(0, TOOLS)
+import check_runs  # noqa: E402
 
 # Measured on the development PC (#1233). The browser group runs one file at a time. A run with a page test in it takes
 # an exclusive turn, whole or `-k` (#1336, the user: page tests failed or timed out beside a compare or a rebuild, and
@@ -82,7 +88,7 @@ NEEDS = {
 
 def imports(path):
     """Top-level module names a file imports."""
-    tree = ast.parse(open(path, encoding="utf-8").read(), path)
+    tree = ast.parse(Path(path).read_text(encoding="utf-8"), path)
     out = set()
     for n in ast.walk(tree):
         if isinstance(n, ast.Import):
@@ -111,16 +117,17 @@ def third_party(test, read_imports=imports):
 def kind_of(test, ext=None):
     """How a test runs: "browser" (it starts one), "-P -E" (it needs the user site packages) or "-I"."""
     ext = third_party(test) if ext is None else ext
-    launches = re.search(r"sync_playwright|chromium\.launch", open(os.path.join(TOOLS, test), encoding="utf-8").read())
+    launches = re.search(r"sync_playwright|chromium\.launch", Path(TOOLS, test).read_text(encoding="utf-8"))
     return "browser" if launches else "-P -E" if ext else "-I"
 
 
 def plan(pattern, only=None):
+    patterns = [pattern] if isinstance(pattern, str) else pattern
     tests = sorted(f for f in os.listdir(TOOLS) if re.fullmatch(r"test_\w+\.py", f) and f != "test_all.py")
     read_imports = cache(imports)
     rows = []
     for t in tests:
-        if (pattern and pattern not in t) or (only is not None and t not in only):
+        if (patterns and not any(p in t for p in patterns)) or (only is not None and t not in only):
             continue
         ext = third_party(t, read_imports)
         rows.append((t, kind_of(t, ext), sorted(ext)))
@@ -152,6 +159,8 @@ def summary(out):
 
 def groups(rows, suite):
     """Partition a full run into separate queue turns. The list view retains discovery order."""
+    if suite == "pages":
+        yield "functional", [r for r in rows if r[1] == "browser" and r[0] not in TIMINGS]
     if suite in ("functional", "browser"):
         yield "functional", [r for r in rows if r[0] not in TIMINGS]
     if suite in ("timings", "browser"):
@@ -190,20 +199,40 @@ def turn(group, whole, batch=None, pattern=None):
     return HeavyJob(f"test_all {group}", share=SHARED.get(group), expect=EXPECT[group], kind=kind)
 
 
-def run(rows, group, timeout):
+# These short modes are followed by the full test when proving the change (#1385).
+SYNTHETIC = {"test_people.py", "test_ground_mesh.py"}
+
+
+def test_args(name, group, quick):
+    if group == "smoke":
+        return SMOKE[name]
+    return ["--synthetic"] if quick and name in SYNTHETIC else []
+
+
+def skip_notice(out):
+    """Some page scripts print their own skips instead of unittest's skipped=N."""
+    return next((line.strip()[:500] for line in out.splitlines()
+                 if re.search(r"\bskipped=[1-9]|\((?:part \d+ )?skipped[): ]|^\s*skip(?:ped)?\s*:", line, re.I)), "")
+
+
+def run(rows, group, timeout, journal, quick=False):
     failed, skipped, t0 = [], [], time.monotonic()
     for t, kind, _ext in rows:
         if kind == "browser" and group == "python":
             skipped.append((t, "browser test (--browser)"))
+            journal.update(t, "omitted", reason=skipped[-1][1])
             continue
         need = NEEDS.get(t)
         if need and not os.path.exists(os.path.join(ROOT, need)):
             skipped.append((t, f"needs {need} (python -I tools/snapshot.py {'fetch' if need.startswith('raw/') else 'data-fetch'})"))
+            journal.update(t, "skipped", reason=skipped[-1][1])
             continue
         t1 = time.monotonic()
-        args = SMOKE[t] if group == "smoke" else []
+        args = test_args(t, group, quick)
+        command = [sys.executable, *flags(kind), os.path.join(TOOLS, t), *args]
+        journal.update(t, "running", command=command, group=group, timeout=timeout)
         # (its own process group: on a timeout the servers and browsers it started go with it)
-        p = subprocess.Popen([sys.executable, *flags(kind), os.path.join(TOOLS, t), *args], cwd=ROOT, stdout=subprocess.PIPE,
+        p = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
                              # (a test that runs a heavy tool's main does not queue behind the real jobs, #280)
                              env={**os.environ, "TRAM_HEAVY_NOWAIT": "1"},
@@ -216,10 +245,26 @@ def run(rows, group, timeout):
             kill_tree(p)
             out, _ = p.communicate()
             code, out = "timeout", (out or "") + f"\n(timed out after {timeout} s)"
+        except KeyboardInterrupt:
+            kill_tree(p)
+            p.communicate()
+            journal.update(t, "interrupted", seconds=time.monotonic() - t1)
+            raise
         ok = code == 0
+        status = "passed" if ok else "timeout" if code == "timeout" or "Timeout (" in out else "failed"
+        if not ok and re.search(r"net::ERR_CONNECTION_REFUSED|ConnectionAbortedError|TargetClosedError", out):
+            status = "infrastructure"
+        notice = skip_notice(out)
+        journal.update(t, status, seconds=round(time.monotonic() - t1, 3), exit=code, summary=summary(out),
+                       skips=bool(notice), reason=notice, output="" if ok else out)
+        if ok and notice and "skipped=" not in notice:
+            skipped.append((t, notice))
+            journal.update(t, "skipped")
+            continue
         print(f"{'ok  ' if ok else 'FAIL'} {t:40} {kind:8} {time.monotonic() - t1:6.1f} s  {summary(out)}", flush=True)
         if not ok:
             failed.append(t)
+            print("     reproduce:", subprocess.list2cmdline(command))
             print("\n".join("     " + ln for ln in out.strip().splitlines()[-25:]), flush=True)
     return failed, skipped, time.monotonic() - t0
 
@@ -228,12 +273,15 @@ def totals(passed, failed, skipped, elapsed):
     return f"{passed} passed, {failed} failed, {skipped} skipped in {elapsed:.0f} s"
 
 
-def full_browser(timeout):
+def full_browser(timeout, recovery=None):
     """Each queue turn gets its own PID, watchdog, and process-tree resource record."""
     counts = [0, 0, 0, 0]
+    missing = []
     rc = 0
     for group in ("functional", "timings"):
         command = [sys.executable, "-I", __file__, f"--{group}", "--timeout", str(timeout)]
+        if recovery:
+            command.append("--" + recovery)
         completed = None
         with subprocess.Popen(command, stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace") as child:
             for line in child.stdout:
@@ -244,60 +292,161 @@ def full_browser(timeout):
             phase_rc = child.wait()
             rc = rc or phase_rc
         if completed is None:
+            missing.append(group)
             print(f"{group} ended without a summary", flush=True)
             rc = rc or 1
         else:
             counts = [n + m for n, m in zip(counts, completed)]
-    print(totals(*counts))
+    if recovery == "failed":
+        print("PARTIAL: previously failed or interrupted files only")
+    if missing:
+        print(f"INCOMPLETE: missing {', '.join(missing)}. Completed phases only: {totals(*counts)}")
+    else:
+        print(totals(*counts))
     return rc
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     modes = ap.add_mutually_exclusive_group()
     for mode, help_text in (("browser", "run the entire matrix in separate functional and timing turns"),
                             ("functional", "run the entire matrix except timings"),
+                            ("pages", "only functional page tests"),
+                            ("quick", "first checks for this diff, with remaining proof listed"),
                             ("smoke", "start and drive the line and city games"),
                             ("timings", "run only timing-sensitive browser checks")):
         modes.add_argument(f"--{mode}", const=mode, action="store_const", dest="suite", help=help_text)
     ap.set_defaults(suite="python")
-    ap.add_argument("-k", dest="pattern", help="only tests whose file name contains this")
-    ap.add_argument("--list", action="store_true", help="show what would run, how, and stop")
+    ap.add_argument("-k", dest="patterns", action="append", default=[], help="filename substring, repeat for a union")
+    ap.add_argument("--list", action="store_true", help="show the plan and stop")
+    ap.add_argument("--base", default="origin/main", help="diff base for --quick")
     ap.add_argument("--timeout", type=int, default=900, help="seconds per test (default 900)")
-    a = ap.parse_args()
-    # (a failed test's last lines go out as they are: a Czech letter on a cp1252 pipe ended the old runner)
+    ap.add_argument("--slowest", type=int, metavar="N", help="show the N slowest recent test files")
+    recovery = ap.add_mutually_exclusive_group()
+    for mode, help_text in (("resume", "reuse exact passes with verified inputs"),
+                            ("fresh", "force fresh execution (default)"),
+                            ("failed", "partial rerun of previous failures in this scope")):
+        recovery.add_argument(f"--{mode}", dest="recovery", action="store_const", const=mode, help=help_text)
+    a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    if a.suite == "browser" and not a.pattern and not a.list:
-        return full_browser(a.timeout)
-    only = SMOKE if a.suite == "smoke" else TIMINGS if a.suite == "timings" else None
-    rows = plan(a.pattern, only)
-    selected = list(groups(rows, a.suite))
-    if a.list:
-        names = {t for _, batch in selected for t, _, _ in batch}
-        for t, kind, ext in rows:
-            if t not in names:
-                continue
-            need = NEEDS.get(t)
-            print(f"{t:40} {kind:8} {', '.join(ext) or '-'}{f'  (needs {need})' if need else ''}")
+    if a.slowest is not None:
+        if a.slowest <= 0:
+            ap.error("--slowest needs a positive count")
+        for (name, args), seconds in sorted(check_runs.durations().items(), key=lambda x: -x[1])[:a.slowest]:
+            print(f"{seconds:7.1f} s  {name} {' '.join(args)}")
         return 0
-    if a.suite == "smoke":
+    if a.suite == "browser" and not a.patterns and not a.list:
+        return full_browser(a.timeout, a.recovery)
+    only = SMOKE if a.suite == "smoke" else TIMINGS if a.suite == "timings" else None
+    quick = a.suite == "quick"
+    if quick:
+        import tiers
+        if a.patterns:
+            ap.error("--quick selects its own files. Use -k with a suite instead")
+        try:
+            choice = tiers.quick_plan(tiers.changed(a.base, strict=True), base=a.base)
+        except ValueError as exc:
+            ap.error(str(exc))
+        only = set(choice["tests"])
+        if choice["smoke"]:
+            only.update(SMOKE)
+        for why in choice["reasons"]:
+            print(why)
+        remaining = list(choice["remaining"])
+        # The required Python suite already includes the full ground mesh audit.
+        if "test_people.py" in only and not choice["full"]:
+            remaining.append("python -I tools/test_all.py --browser -k test_people.py")
+        for cmd in remaining:
+            print("Still required:", cmd)
+    rows = plan(a.patterns, only)
+    if a.patterns:
+        for pattern in a.patterns:
+            if not any(pattern in name for name, *_ in rows):
+                ap.error(f"no test matched {pattern!r}")
+    if quick:
+        # Smoke before deeper checks. A file selected in full already covers its smoke case.
+        smoke = [r for r in rows if r[0] not in choice["tests"]]
+        focused = [r for r in rows if r[0] in choice["tests"]]
+        selected = [("smoke", smoke), ("python", [r for r in focused if r[1] != "browser"]),
+                    ("functional", [r for r in focused if r[1] == "browser" and r[0] not in TIMINGS]),
+                    ("timings", [r for r in focused if r[0] in TIMINGS])]
+    else:
+        selected = list(groups(rows, a.suite))
+    scope = [a.suite, sorted(set(a.patterns)), a.base if quick else None]
+    partial = a.recovery == "failed"
+    if partial:
+        try:
+            retry = check_runs.failures(scope)
+        except ValueError as exc:
+            ap.error(str(exc))
+        print("PARTIAL: previously failed or interrupted files only")
+        selected = [(g, [r for r in batch if r[0] in retry]) for g, batch in selected]
+    cases = {name: [*flags(kind), *test_args(name, group, quick)] for group, batch in selected for name, kind, _ in batch}
+    if a.list or quick:
+        times = check_runs.durations()
+        known = [times[(name, tuple(args))] for name, args in cases.items() if (name, tuple(args)) in times]
+        print(f"Recorded test time {sum(known):.1f} s for {len(known)}/{len(cases)} files, excludes queue wait")
+    if a.list:
+        for group, batch in selected:
+            for t, kind, ext in batch:
+                need = NEEDS.get(t)
+                print(f"{t:40} {kind:8} {', '.join(ext) or '-'}{'  (needs ' + need + ')' if need else ''}",
+                      *test_args(t, group, quick))
+        return 0
+    if not cases:
+        print("No selected tests. No verification performed.")
+        if partial:
+            print(totals(0, 0, 0, 0))
+        return 0
+    if any(group == "smoke" and batch for group, batch in selected):
         missing = [file for file in SMOKE_NEEDS if not os.path.isfile(os.path.join(ROOT, file))]
         if missing:
             ap.error(f"smoke needs {', '.join(missing)} (python -I tools/snapshot.py data-fetch)")
+    key, info = check_runs.inputs(timeout=a.timeout)
+    journal = check_runs.Journal(scope, cases, key, info, partial)
+    print(f"Test report: {journal.path}", flush=True)
     passed, failed, skipped, elapsed = 0, [], [], 0.0
     for group, batch in selected:
         if not batch:
             continue
-        with turn(group, not a.pattern, batch, a.pattern) as job:
-            errors, omitted, wall = run(batch, group, a.timeout)
+        wait = time.monotonic()
+        pattern = ",".join(a.patterns) or ("quick" if quick else "failed")
+        whole = not (a.patterns or partial or quick) or (quick and group == "python")
+        with turn(group, whole, batch, pattern) as job:
+            journal.data["queue"][group] = round(time.monotonic() - wait, 3)
+            journal.check_checkout()
+            # Verify Chromium only inside its exclusive turn. Never warm up a timing check.
+            pages = {name for name, kind, _ in batch if kind == "browser" and group not in ("python", "timings")}
+            browser = check_runs.browser_identity() if pages else None
+            reuse = {}
+            if a.recovery == "resume":
+                reuse = check_runs.reusable(key, cases, ignore=journal.data["id"], pages=pages, browser=browser)
+            fresh = []
+            for row in batch:
+                name, kind, _ = row
+                if name in pages:
+                    journal.data["tests"][name]["browser"] = browser
+                if name in reuse and name not in TIMINGS and (kind != "browser" or name in pages):
+                    print(f"reuse {name} from {reuse[name]}")
+                    journal.update(name, "passed", source=reuse[name], exit=0, skips=False)
+                    passed += 1
+                else:
+                    fresh.append(row)
+            errors, omitted, wall = run(fresh, group, a.timeout, journal, quick)
+            journal.check_checkout()
             if job:
                 job.rc = int(bool(errors))
-        passed += len(batch) - len(errors) - len(omitted)
+        passed += len(fresh) - len(errors) - len(omitted)
         failed.extend(errors)
         skipped.extend(omitted)
         elapsed += wall
     for t, why in skipped:
         print(f"skip {t:40} {why}")
+    journal.finish()
+    incomplete = [name for name, result in journal.data["tests"].items()
+                  if result.get("status") == "passed" and result.get("skips")]
+    if incomplete:
+        print("Files containing skipped cases (no reuse): " + ", ".join(incomplete))
     print(totals(passed, len(failed), len(skipped), elapsed))
     return 1 if failed else 0
 

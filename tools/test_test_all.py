@@ -45,6 +45,24 @@ class Plan(unittest.TestCase):
                 self.assertEqual(test_all.plan(None), [("test_a.py", "-I", []), ("test_b.py", "-I", [])])
                 self.assertEqual(read.call_count, 6)
 
+    def test_script_and_unittest_skip_notices(self):
+        for text in ("OK (skipped=1)", "(skipped: no data)", "tile (skipped)", "(part 2 skipped: no data)"):
+            self.assertEqual(test_all.skip_notice(text), text)
+        self.assertFalse(test_all.skip_notice("OK\n0 skipped in 4 s"))
+
+    def test_patterns_take_the_union_once_and_pages_exclude_timings(self):
+        rows = test_all.plan(["test_people.py", "people.py", "test_heavy.py", "test_perf.py"])
+        names = [name for name, *_ in rows]
+        self.assertEqual(names.count("test_people.py"), 1)
+        self.assertIn("test_heavy.py", names)
+        self.assertIn("test_perf.py", names)
+        pages = dict(test_all.groups(rows, "pages"))["functional"]
+        self.assertIn("test_people.py", [r[0] for r in pages])
+        self.assertTrue(all(kind == "browser" and t not in test_all.TIMINGS for t, kind, _ in pages))
+        for name, group in (("test_people.py", "functional"), ("test_ground_mesh.py", "python")):
+            self.assertEqual(test_all.test_args(name, group, True), ["--synthetic"])
+            self.assertEqual(test_all.test_args(name, group, False), [])
+
     def test_full_keeps_each_file_and_timings_are_exclusive(self):
         rows = [("test_one.py", "-I", [])] + [(t, "browser", []) for t in sorted(test_all.TIMINGS | test_all.SMOKE.keys())]
         batches = dict(test_all.groups(rows, "browser"))
@@ -105,6 +123,15 @@ class Turns(unittest.TestCase):
                     self.assertIsInstance(test_all.turn("functional", True, [self.PAGE]), contextlib.nullcontext)
                 # (the tests without a browser run in the parent's turn, shared or not)
                 self.assertIsInstance(test_all.turn("python", True, [self.PLAIN]), contextlib.nullcontext)
+
+    def test_killed_functional_phase_cannot_leave_a_passing_total(self):
+        for rc in (0, 86):
+            stopped = SimpleNamespace(stdout=["partial output\n"], wait=lambda rc=rc: rc)
+            timing = SimpleNamespace(stdout=["2 passed, 0 failed, 0 skipped in 3 s\n"], wait=lambda: 0)
+            phases = [contextlib.nullcontext(stopped), contextlib.nullcontext(timing)]
+            with mock.patch.object(test_all.subprocess, "Popen", side_effect=phases), contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertNotEqual(test_all.full_browser(25), 0)
+            self.assertTrue(out.getvalue().splitlines()[-1].startswith("INCOMPLETE: missing functional"))
 
     def test_the_full_matrix_runs_both_processes_and_combines_their_results(self):
         functional = SimpleNamespace(stdout=["6 passed, 1 failed, 2 skipped in 9 s\n"], wait=lambda: 1)

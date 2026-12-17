@@ -513,7 +513,7 @@ The data payload uses the files listed in the manifest and the checked-in data s
 The uploader verifies the listed files and skips older generated files left in the deploy checkout (#917).
 - only the changed files go up (the server keeps `.deploy-manifest.json`), and removed ones are deleted;
 - a connection the host drops (the alpha's did after ~130 files, #861) is opened again and the step tried again, up to 4 times; the manifest goes up every 20 files too, so a deploy that stops is resumed by the next run, not started over;
-- the data heavy packs (`.json`, `.bin`, `.glb`, `.gltf` in `data/` and `assets/`) go up only compressed, as `<name>.brotli` at quality 11 (#275), and the `.htaccess` hands that file to every request for `<name>`. The rest stays plain, for the host to compress on the fly. The site was 114.6 MB plain and is 31.5 MB this way. Browsers accept brotli only over HTTPS, so the host must redirect HTTP (Plesk: Permanent SEO-safe 301 redirect from HTTP to HTTPS). Without it Chromium refuses the files (`ERR_CONTENT_DECODING_FAILED`), a browser that hands the page the raw bytes shows the bar at 5 % with every file ticked, and the loading screen says to open the page over https (#371);
+- the data heavy packs (`.json`, `.bin`, `.glb`, `.gltf` in `data/` and `assets/`) go up as `<name>.brotli` at quality 11 (#275), and the `.htaccess` hands that file to every request for `<name>`. The deploy manifest also tracks plain copies of the two files in `deploy.TIMETABLE_INPUTS` because the PHP timetable job reads local files (#1385). The rest stays plain for the host to compress on the fly. The site was 114.6 MB plain and is 31.5 MB this way. Browsers accept brotli only over HTTPS, so the host must redirect HTTP (Plesk: Permanent SEO-safe 301 redirect from HTTP to HTTPS). Without it Chromium refuses the files (`ERR_CONTENT_DECODING_FAILED`), a browser that hands the page the raw bytes shows the bar at 5 % with every file ticked, and the loading screen says to open the page over https (#371);
 - it adds `version.json`, shown in the menu's credits, and that `.htaccess`;
 - `--dry-run` lists the changes, `--reports` adds `reports/headless/*.json` for review mode, and a rollback is a deploy from the older commit.
 
@@ -935,6 +935,14 @@ or stopping the existing listener; use `--port 0` to allocate a free port atomic
 uses an already-running server.
 
 ### Baselines
+
+For interruption recovery (#1385) use `--resume` from the first invocation of `tools/headless.py` and give the
+candidate a separate `--out` directory. Repeat the command to run the missing and failed drives. Verified local
+passes keep their original result files. Replaced evidence goes under `previous/` in that directory. Counts,
+places and comparison are reconstructed for the current request. The runner checks source and data identity,
+browser and renderer, page options and result integrity.
+Checks on a shared drive stay together, as do the two views of a player comparison. A changed input, missing
+file or browser error means a new measurement. Custom servers cannot resume. Omit the flag for a fresh run.
 
 Regression checks compare a run with main's stored baseline (#89, #156, #282; `/regress` picks the lines and checks):
 
@@ -1768,6 +1776,21 @@ go into a "Findings" section of the PR.
   `python -I tools/tiers.py` for the checks selected by the diff. Game changes also run
   `python -I tools/test_all.py --smoke` after `snapshot.py data-fetch`. It drives the line game on line 37 and
   the city game. Run the full matrix for changes to shared startup, loaders or data formats.
+- For the first checks (#1385), `python -I tools/test_all.py --quick --list` explains the diff against
+  `origin/main` (or `--base BRANCH`), focused files, missing inputs and wider checks. Omit `--list` to run the
+  selection. It includes the smoke drives for game changes. The quick people and ground mesh checks use synthetic
+  fixtures. The full people ride and the all-line ground audit have separate result keys from these short runs.
+  Unknown changes require the full matrix. Retain the five-seed comparisons for simulation changes. For a release, verify one unchanged candidate on pinned inputs, then rehearse the
+  deploy, restore and live checks. A partial selection cannot sign off a release.
+- `python -I tools/test_all.py --pages` takes just the functional page tests. Repeated filters take a union,
+  e.g. `--browser -k test_people.py -k test_consist.py`. A test without a browser runs in the default Python
+  suite and again in a fresh `--functional` or `--browser`. Use `--pages` after Python when the timings are separate.
+- Run reports in `reports/check-runs/` record the selection, flags, input identity, queue wait, duration, skips and
+  failed output per file. `--slowest 20` lists recent costs. Repeat the same mode and filters with `--failed`
+  for a partial diagnostic or `--resume` to complete the selection. Only exact, verified passes qualify. A changed
+  checkout, data or raw files, arguments or runtime invalidate reuse. Timings and files with skipped cases rerun.
+  `--fresh` is the default. Review infrastructure failures and repeat after fixing the cause. The last report
+  retains the failure and child command. For any new test, add its focused selection and keep its full coverage.
 - For the nightly matrix, fetch the built data and raw inputs pinned by the checkout and run
   `python -I tools/test_all.py --browser`. It runs the functional group and the real-time performance and idle
   checks each in an exclusive turn (the functional group in a shared one until #1336: its page tests failed beside
