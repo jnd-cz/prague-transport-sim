@@ -46,7 +46,15 @@ export class CityLamps {
       // (mount: 0 a pole, 1 a wall, 2 the wire past the switch, beside the track; -1 the wire over the track before it,
       // a file of before)
       const p = rec.lamp ?? graph.pointAlong(rec.indicator[0], 0, rec.indicator[1]);
-      this.recs.push({ rec, sw, x: p[0], y: p[1], at, mount: rec.lamp ? rec.lamp[2] : -1 });
+      // A three-way fork can represent two switches. They share the route and lock, but
+      // each has its own support, face and single-letter plate (maintainer, #1252).
+      const pair = rec.secondLamp && rec.secondNumber;
+      this.recs.push({ rec, sw, x: p[0], y: p[1], at, mount: rec.lamp ? rec.lamp[2] : -1, turn: pair ? 'right' : null });
+      if (pair) {
+        const [x, y, mount] = rec.secondLamp;
+        const left = { ...rec, id: rec.id + ':L', lamp: rec.secondLamp, number: rec.secondNumber };
+        this.recs.push({ rec: left, sw, x, y, at, mount, turn: 'left' });
+      }
     }
   }
 
@@ -69,6 +77,8 @@ export class CityLamps {
     const side = !rec.speed && (r.mount === 0 || r.mount === 1);
     if (!rec.speed && r.mount >= 0) [hx, hy] = unit(r.x - b[0], r.y - b[1]);
     const names = this._names(sw, rec.lampShows);
+    // P diverts right and L diverts left. For the other turn this switch stays straight.
+    if (r.turn) for (const [leg, name] of names) if (name !== r.turn) names.set(leg, 'straight');
     let x = r.x, y = r.y, ze = rec.at[0], zm = rec.at[1], lat = r.mount === -1 ? -0.4 : 0;
     if (r.mount === -1) [ze, zm] = rec.indicator;
     if (rec.speed) {
@@ -113,7 +123,10 @@ export class CityLamps {
   update(clock, numbers = null) {
     const off = Math.floor(clock * BLINK) % 2 === 1;
     for (const l of this.drawn.values()) {
-      if (l.sw.set !== l.leg) { l.leg = l.sw.set; l.moving = clock + MOVE; }
+      if (l.sw.set !== l.leg) {
+        if (l.names.get(l.sw.set) !== l.names.get(l.leg)) l.moving = clock + MOVE;
+        l.leg = l.sw.set;
+      }
       if (l.moving && clock >= l.moving) l.moving = 0;
       const locked = this._locked(l), dir = l.moving ? 'undetermined' : l.names.get(l.leg) ?? 'straight';
       l.shown = { dir, locked };

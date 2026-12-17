@@ -62,7 +62,8 @@ the line 17 of Vozovna Kobylisy that passes U864Z4P without stopping too; and a 
 switch following within FOLLOW m at least CONTACT_GAP m after the one before), so its sign too (src/gameView.js: a
 contact sign at the contact), the switch's indicator (`indicator`, INDICATOR_BACK m before it, where the line game hangs
 it) and the city's lamp of it (`lamp` [x, y, mount] beside the track, or null: hang_lamps; `lampShows` how it shows
-its ways; `number` its number for the plate under it, OSM's ref: number_switches), and for a speed switch
+its ways; `number` on its plate and, where one graph fork represents two numbered switches, `secondNumber` on
+the second lamp's plate (`secondLamp` [x, y, mount]): number_switches), and for a speed switch
 of data/truth.json `speed-switches` whose OSM node lies within SPEED_SWITCH_NEAR m (`speed`: its `number`, speeds, and
 R01's elements: the number plate, the call signal, the entry signal at PLATE, CALL, ENTRY m before it, the switch
 signal at its frog, `frog` m past it where the other leg lies a gauge off), and where the route turns at it (`turn`:
@@ -1837,9 +1838,9 @@ def osm_switches():
 
 
 def number_switches(switches, net, nodes, log=None, facts=()):
-    """Each facing switch's `number`: the `ref` of the OSM switch node at its fork (NUMBER_NEAR, NUMBER_CLEAR), where
-    it has one; else data/truth.json `switchNumbers` (`facts`: the register's rows matched to their forks by place and
-    way in, the fork within switch_lamps_review NEAR m, its way in within TURN degrees). Counts."""
+    """A facing switch's plate numbers from data/truth.json `switchNumbers` (`facts`: within switch_lamps_review
+    NEAR m and TURN degrees of the fork and way in), else the OSM node's `ref` (NUMBER_NEAR, NUMBER_CLEAR).
+    Only a fact can give a second lamp its own number on a shared graph fork. Counts."""
     n = Counter()
     if facts:
         import switch_lamps_review as slr
@@ -1853,6 +1854,8 @@ def number_switches(switches, net, nodes, log=None, facts=()):
             f = slr.fact_for(facts, frame, (x, y), (hx, hy))
             if f:
                 rec["number"] = f["number"]
+                if f.get("secondNumber"):
+                    rec["secondNumber"] = f["secondNumber"]
                 n["from the register (data/truth.json switchNumbers)"] += 1
     if not nodes:
         return n
@@ -2015,9 +2018,7 @@ def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None):
                         break
                 if best:
                     break
-        for sg in (1, -1):
-            if best:
-                break
+        def wire(sg, legs=legs, side_of_all=side_of_all, seen=seen, hx=hx, hy=hy, nx=nx, ny=ny):
             # (from the wire beside the outermost way on that side)
             for past in WIRE_PAST:
                 for off in WIRE_SIDE:
@@ -2032,11 +2033,14 @@ def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None):
                         if far is None or lt < far[2]:
                             far = (x, y, lt)
                     if side_of_all(far[0], far[1], sg) and seen(far[0], far[1]) and free(far[0], far[1]):
-                        best = [r2(far[0]), r2(far[1]), 2]
-                        break
-                if best:
-                    break
-            if best and sg < 0:
+                        return [r2(far[0]), r2(far[1]), 2]
+            return None
+
+        if best is None:
+            best = wire(1)
+        if best is None:
+            best = wire(-1)
+            if best:
                 n["left"] += 1
                 log and log(f"  {rec['id']}: no place right of its ways, from the wire left of them at {best[:2]}")
         if best is None:
@@ -2051,6 +2055,22 @@ def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None):
         taken.append(best[:2])
         rec["lamp"] = best
         n[("pole", "wall", "wire")[best[2]]] += 1
+        if rec.get("secondNumber"):
+            # A combined P then L fork still has two lamps (maintainer, 2026-12-16). Keep L left of the ways.
+            other = wire(-1)
+            if other is None and best[2] == 2:
+                # A parallel track can leave no room on the left. Keep L at the clear wire point and move P
+                # farther right along that span, checking its sight line and clearance again.
+                x, y = r2(best[0] + hy), r2(best[1] - hx)
+                if side_of_all(x, y, 1) and seen(x, y) and free(x, y):
+                    other, rec["lamp"] = best, [x, y, 2]
+            rec["secondLamp"] = other
+            if other:
+                taken.append(rec["lamp"][:2] if other is best else other[:2])
+                n["wire"] += 1
+                n["paired"] += 1
+            else:
+                log and log(f"  {rec['id']}: no clear place left of its ways for {rec['secondNumber']}")
     return n
 
 
@@ -2442,7 +2462,7 @@ def write(res, g, dst=OUT, speeds=None, feats=None, log=print, lamps=(), buildin
             buildings = lamp_buildings(xy)
         n = hang_lamps(res["switches"], res["net"], g, supports, lamps, buildings, log)
         log(f"switch lamps: {n['pole']} on a pole, {n['wall']} on a wall, {n['wire']} from the wire beside the track "
-            f"({n['left']} of them left of the ways: no place on the right); none at {n['hall']} in a hall and "
+            f"({n['left']} left for lack of room on the right, {n['paired']} paired); none at {n['hall']} in a hall and "
             f"{n['none']} with no place beside the track; {n['answered']} shown as the maintainer answered "
             f"(data/truth.json switchLamps), {n['sides ahead']} left and right by where their ways lead {LAMP_AHEAD_LOOK:.0f} m on")
     out = {"format": FORMAT, "graph": g["build"], "signals": res["signals"], "stops": res["stops"],

@@ -105,7 +105,7 @@ if (params.get('cars') !== 'line') for (const n of CITY_CAR_FILES) load.prefetch
 load.prefetch('data/city.routes.json'); // (the timetable's routes over it, src/routeFile.js)
 load.prefetch('data/tiles/far.bin'); // (the city's far ground, src/farGround.js, #715 stage D; data before it has none)
 load.prefetch('data/tiles/landmarks.bin'); // (the city's landmarks and silhouette, src/cityLandmarks.js; the same)
-if (params.get('lists') !== 'line') load.prefetch('data/city.placement.json'); // (what stands on the track, src/cityLists.js)
+load.prefetch('data/city.placement.json'); // (the wire's supports even with ?lists=line, src/cityLists.js)
 if (params.get('lists') !== 'line' && params.get('junctions') !== '0') load.prefetch('data/city.junctions.json'); // (the junctions' controllers, src/lineJunctions.js)
 // the tram models (assets/vehicles.json, #455): the ones loaded at start downloaded with the line
 const vehicles = await loadRegistry((u) => load.get(u));

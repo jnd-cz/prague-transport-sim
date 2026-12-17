@@ -282,6 +282,27 @@ class Lamps(unittest.TestCase):
         lamp, n = self.lamp([(490, -3, 0)])   # (before the switch)
         self.assertEqual((lamp, n["wire"]), ([500 + cp.WIRE_PAST[0], -cp.WIRE_SIDE[0], 2], 1))
 
+    def test_a_paired_fork_hangs_its_second_lamp_clear_on_the_left(self):
+        import shapely
+        g = graph()
+        g["edges"]["xy"][2] = enc([(500, 0), (600, 20)])
+        g["edges"]["a"].append(1)
+        g["edges"]["b"].append(7)
+        g["edges"]["xy"].append(enc([(500, 0), (600, -20)]))
+        net = cp.Net(g)
+        s = {"id": "switch:1", "trunk": 1, "number": "544P", "secondNumber": "544L"}
+        n = cp.hang_lamps([s], net, g, [])
+        self.assertEqual((n["wire"], n["paired"]), (2, 1))
+        self.assertLess(s["lamp"][1], 0)
+        self.assertGreater(s["secondLamp"][1], 0)
+        for k in ("lamp", "secondLamp"):
+            self.assertFalse(len(net.tree.query(shapely.Point(*s[k][:2]), predicate="dwithin", distance=cp.LAMP_CLEAR)))
+        bl = [shapely.STRtree([shapely.box(500, 0, 530, 20)])]
+        cp.hang_lamps([s], net, g, [], buildings=bl)
+        self.assertLess(s["lamp"][1], s["secondLamp"][1])
+        self.assertLess(s["secondLamp"][1], 0)
+        self.assertGreaterEqual(s["secondLamp"][1] - s["lamp"][1], cp.LAMP_GAP)
+
     def test_two_switches_never_share_a_place(self):
         recs = [{"id": "switch:1", "trunk": 1}, {"id": "switch:1b", "trunk": 1}]
         self.lamp([(505, -3, 0)], recs)
@@ -331,6 +352,17 @@ class Numbers(unittest.TestCase):
         got, n = num([(500.5, 0.3, "663"), (501.0, -1.0, "664")])   # (a crossover's two: which is unclear)
         self.assertEqual((got, n["OSM switch nodes alike near with other refs: none taken"]), (None, 1))
         self.assertEqual(num([(507, 0, "663")])[1]["no OSM switch node at the fork"], 1)
+
+    def test_separate_plates_on_one_fork_only_where_confirmed(self):
+        from unittest.mock import patch
+        a, b = {"at": [0, 500.0]}, {"at": [0, 100.0]}
+        facts = [{"at": [500, 0], "heading": 0, "number": "723P", "secondNumber": "723L"}]
+        with patch("geo.Frame") as frame:
+            frame.return_value.xy.side_effect = lambda x, y: (x, y)
+            cp.number_switches([a, b], cp.Net(graph()), [(500, 0, "723.P"), (100, 0, "531.P")], facts=facts)
+        self.assertEqual((a["number"], a["secondNumber"]), ("723P", "723L"))
+        self.assertEqual(b["number"], "531P")
+        self.assertNotIn("secondNumber", b)
 
     def test_the_register_where_osm_has_none(self):
         import geo

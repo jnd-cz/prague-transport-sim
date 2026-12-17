@@ -33,12 +33,14 @@ class GameAgrees(unittest.TestCase):
                     page = b.new_page()
                     page.goto(f"{url}/?line={line}&lists=line", wait_until='load')
                     page.wait_for_function("() => document.getElementById('loading')?.classList.contains('hidden')", timeout=180000)
-                    diffs = page.evaluate("""async () => { window.headless = true;
+                    r = page.evaluate("""async () => { window.headless = true;
                         const { startShift } = await import('/tools/bench/shift.js'); const g = await startShift();
-                        return g.placementDiffs; }""")
+                        return { diffs: g.placementDiffs, supports: g.data.citySupports?.length, cityLists: !!g.data.cityLists }; }""")
                     page.close()
                     with self.subTest(line=line):
-                        self.assertEqual(diffs, [])
+                        self.assertGreater(r['supports'], 0)
+                        self.assertFalse(r['cityLists'])
+                        self.assertEqual(r['diffs'], [])
                 b.close()
         finally:
             headless.stop_server(server)
