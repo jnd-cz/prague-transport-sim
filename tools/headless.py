@@ -2,6 +2,7 @@
 """Headless checks from the command line (issue #2): the in-page benches and lints in headless Chromium.
 
     python -P -E tools/headless.py --lines 17,23 --checks u3,redruns --seeds 1-3
+    python -P -E tools/headless.py --lines city17 --checks u3,stops --seeds 1-5 --out reports/city17 --resume
     python -P -E tools/headless.py --lines 23 --checks traffic --seeds 22,7,1234
     python -P -E tools/headless.py --lines 17 --checks lint            # static lints (no seed)
     python -P -E tools/headless.py --lines 9,17,22,23,37 --checks u3,lint --jobs 4   # 4 pages at once
@@ -78,11 +79,13 @@ it, the move is listed as noise. Problems that must stay at zero (stuck, collisi
 signal penalties, a traffic run that does not finish) are compared per seed as before.
 """
 import argparse
+import hashlib
 import json
 import multiprocessing
 import os
 import queue
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -97,6 +100,7 @@ from sysinfo import workers  # noqa: E402
 import gpu  # noqa: E402
 import baseline_store  # noqa: E402
 import snapshot  # noqa: E402
+from atomic import replacing  # noqa: E402
 from baseline_store import MEASURED, HeavyJob  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -560,7 +564,6 @@ git, trees = baseline_store.git, baseline_store.trees
 
 def data_matches(lines):
     """Whether data/ holds the manifest's files for these lines (a hand-copied file would mix builds)."""
-    import hashlib
     man = json.load(open(os.path.join(ROOT, "data", "MANIFEST.json"), encoding="utf-8"))["files"]
     bad = []
     # (the city's routes read the city's files and their line's, for its stops)
@@ -1091,6 +1094,63 @@ def choose_baseline(base, stored_places, results, main_rev, want, measure=True, 
     return base, stored_places, sorted(j for j in missing(base) - left if j in base)
 
 
+def resume_identity(a, page_opts):
+    """Fingerprint the local game and the actual headless browser, inside the job's queue turn."""
+    import check_runs
+    key, info = check_runs.inputs(timeout=a.timeout)
+    if not key:
+        raise SystemExit("--resume needs verifiable local inputs")
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=not a.headed, args=GPU_ARGS if a.gpu else ARGS)
+        try:
+            render = gpu.renderer(browser)
+            if not render:
+                raise SystemExit("--resume needs an identifiable WebGL renderer")
+            options = [page_opts, a.headed, a.separate, a.player, a.batch, a.checks]
+            return [key, options, browser.version, render], info["stamp"]
+        finally:
+            browser.close()
+
+
+def receipt(identity, record):
+    """The result and the exact invocation it came from. A partial write or edited file misses."""
+    payload = json.dumps([identity, record], ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def read_pass(folder, job, tag, identity):
+    path = os.path.join(folder, key_of(*job) + tag + ".json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            saved = json.load(f)
+        stamp = saved.pop("resume")
+        if stamp != receipt([identity, tag], saved) or (saved["line"], saved["check"], saved["seed"]) != job:
+            return None
+        r = saved["result"]
+        if not saved["ok"] or r.get("error") or r.get("pageErrors") or not judge(job[1], r)[0]:
+            return None
+        return saved["run"], r
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+        return None
+
+
+def recover(jobs, folder, identity, player, separate):
+    """Keep the original drive together, including its streamed counterpart in a player comparison."""
+    units = {}
+    for job in jobs:
+        line, check, seed = job
+        unit = (line, "drive", seed) if not separate and check in DRIVE else job
+        units.setdefault(unit, []).append(job)
+    saved = {}
+    for group in units.values():
+        hits = {(job, tag): read_pass(folder, job, tag, identity)
+                for job in group for tag in (("", "-player") if player else ("",))}
+        # An interrupted rewrite can leave two individually valid halves from different attempts.
+        if all(hits.values()) and len({hit[0] for hit in hits.values()}) == 1:
+            saved.update({key: hit[1] for key, hit in hits.items()})
+    return [j for j in jobs if (j, "") not in saved], saved
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--lines", default="17", help="the line games' (17), or a route as a run on the city's page (city17; "
@@ -1114,6 +1174,8 @@ def main():
     ap.add_argument("--viewport", default="960x540", help="the pages' size, WxH (the software draw costs by the pixel)")
     ap.add_argument("--gpu", action="store_true", help="WebGL on the machine's GPU (ANGLE D3D11) instead of SwiftShader")
     ap.add_argument("--out", default=os.path.join(ROOT, "reports", "headless"))
+    ap.add_argument("--resume", action="store_true",
+                    help="write recovery metadata and reuse matching successful runs in --out (local server only)")
     ap.add_argument("--baseline", action="store_true",
                     help="store these runs' counts as the baseline (reports/baseline/headless.json)")
     ap.add_argument("--compare", action="store_true", help="compare these runs with the baseline (main's published one when the local one is older)")
@@ -1128,6 +1190,8 @@ def main():
     ap.add_argument("--no-measure-base", action="store_true",
                     help="with --compare: do not measure seedless runs at the merge base when it has no baseline")
     a = ap.parse_args()
+    if a.resume and a.url:
+        ap.error("--resume requires the checkout's own server")
     a.seeds = a.seeds or (SPREAD_SEEDS if a.baseline or a.compare else "1-3")
     if a.checkpoint and not (a.baseline and a.publish):
         ap.error("--checkpoint needs --baseline --publish")
@@ -1177,6 +1241,8 @@ def main():
     failed, t0 = 0, time.time()
 
     timed, loads = {}, {}
+    identity = None
+    run = time.time_ns()
 
     def report(i, job, r, secs, load=0, tag=""):
         nonlocal failed
@@ -1188,10 +1254,19 @@ def main():
         else:
             results[job] = counts(check, r)
             found[job] = places(check, r)
-        name = f"line{line}-{check}" + ("" if check in SEEDLESS else f"-seed{seed}") + tag + ".json"
-        with open(os.path.join(a.out, name), "w", encoding="utf-8") as f:
-            json.dump({"line": line, "check": check, "seed": seed, "seconds": secs, "load": load, "ok": ok,
-                       "time": time.strftime("%Y-%m-%dT%H:%M:%S"), "result": r}, f, ensure_ascii=False, indent=1)
+        name = key_of(*job) + tag + ".json"
+        record = {"line": line, "check": check, "seed": seed, "seconds": secs, "load": load, "ok": ok,
+                  "time": time.strftime("%Y-%m-%dT%H:%M:%S"), "result": r}
+        path = os.path.join(a.out, name)
+        if identity:
+            record["run"] = run
+            record["resume"] = receipt([identity, tag], record)
+            if os.path.isfile(path):  # Keep the original evidence when a drive has to run again.
+                previous = os.path.join(a.out, "previous", str(run))
+                os.makedirs(previous, exist_ok=True)
+                shutil.copyfile(path, os.path.join(previous, name))
+        with replacing(path, "w", encoding="utf-8") as f:
+            json.dump(record, f, ensure_ascii=False, indent=1)
         print(f"[{i}/{total}] line {line} {check}" + ("" if check in SEEDLESS else f" seed {seed}") + (" as a player" if tag else "")
               + f" … {'pass' if ok else 'FAIL'} ({secs} s) {text}", flush=True)
 
@@ -1230,16 +1305,31 @@ def main():
             room = heavy.room()
             a.jobs = max(1, min(workers(PAGE_GB, most=PAGES), int(room["gb"] // PAGE_GB), room["cores"] // PAGE_CORES))
         os.makedirs(a.out, exist_ok=True)
+        reused = 0
+        if a.resume:
+            import check_runs
+            identity, stamp = resume_identity(a, page_opts)
+            jobs, saved = recover(jobs, a.out, identity, a.player, a.separate)
+            for (job, tag), r in saved.items():
+                if tag:
+                    streamed[job] = r
+                else:
+                    results[job] = counts(job[1], r)
+                    found[job] = places(job[1], r)
+                print("reuse", key_of(*job) + tag, flush=True)
+            reused = len(saved)
+            print(f"{reused}/{total} verified results reused", flush=True)
         # (u3, redruns and stops of a line and seed: one drive; then batches of one line's runs, each in one page)
         runs = list(jobs) if a.separate else merge_drives(jobs)
         t = load_timings() if TIMINGS else {"runs": {}, "loads": {}}
         batches, dur, secs = run_time(runs, a.jobs, t, a.batch and max(1, a.batch), a.player)
         pages = min(a.jobs, len(batches))  # (what the queue keeps for this run: the pages it opens, #728)
-        heavy.claim(gb=PAGE_GB * pages, cores=PAGE_CORES * pages)
-        heavy.expect(secs)  # (its watch's time, #815)
+        if pages:
+            heavy.claim(gb=PAGE_GB * pages, cores=PAGE_CORES * pages)
+            heavy.expect(secs)  # (its watch's time, #815)
         print(f"{len(runs)} runs in {len(batches)} batches on {min(a.jobs, len(batches))} pages, longest first; "
               f"expected {finish(dur, a.jobs):.0f} s from {len(t['runs'])} timed runs", flush=True)
-        i = 0
+        i = reused
 
         def go(opts, tag=""):
             """Every batch in pages of these options; each result reported as it comes."""
@@ -1273,6 +1363,10 @@ def main():
             # (as a player's page: the tiles held round the camera and the route ahead only, the geometry dropped once on
             # the GPU, drawn once a second, #710)
             go({**page_opts, "keepgeo": False, "draw": True}, "-player")
+        if set(results) != asked or (a.player and set(streamed) != asked):
+            raise SystemExit("INCOMPLETE: missing headless results, no comparison or baseline written")
+        if a.resume and check_runs.inventory(check_runs.ROOT)[1] != stamp:
+            raise SystemExit("INCOMPLETE: checkout changed during headless run, verify inputs before resuming")
     finally:
         heavy.__exit__()
         if server:
@@ -1307,6 +1401,10 @@ def main():
                   "run --baseline on main first, or read the differences as main's changes plus yours")
         rows = ["| line | check | seeds | outside main's seed spread: mean [min–max] → now | moved inside it | per seed |",
                 "|---|---|---|---|---|---|", *compare_rows(base, results)]
+        if a.resume:
+            target = a.against or f"main {main_rev[:7]}"
+            rows[:0] = [f"Compared with {target} ({receipt(base, stored_places)[:16]}). "
+                        f"{reused}/{total} verified results reused. Inputs {receipt(identity, None)[:16]}.", ""]
         replays = []
         prow = place_rows(stored_places, found, replays=replays)
         if prow:
@@ -1322,8 +1420,9 @@ def main():
             f.write("\n".join(rows) + "\n")
     if a.baseline:
         rev = git("rev-parse", "HEAD")
+        measured = trees(rev)
         for job, c in results.items():
-            base[key_of(*job)] = {"counts": c, "measured_on": trees(rev), "commit": rev[:7],
+            base[key_of(*job)] = {"counts": c, "measured_on": measured, "commit": rev[:7],
                                   "time": time.strftime("%Y-%m-%d %H:%M")}
         os.makedirs(os.path.dirname(BASELINE), exist_ok=True)
         with open(BASELINE, "w", encoding="utf-8") as f:
@@ -1335,14 +1434,13 @@ def main():
             f.write("{\n" + ",\n".join(rows) + "\n}\n")
         print(f"baseline: {len(results)} runs stored in {os.path.relpath(BASELINE, ROOT)}")
         if a.publish:
-            t = trees(rev)
-            mine = {k: v for k, v in base.items() if v.get("measured_on") == t}
+            mine = {k: v for k, v in base.items() if v.get("measured_on") == measured}
             where = {k: v for k, v in stored.items() if k in mine}
             if not a.checkpoint or baseline_store.WORLD.match(a.checkpoint):
-                baseline_store.publish(baseline_store.key(t), mine, where)
-                print(f"published as baselines/{baseline_store.key(t)}.json ({len(mine)} runs of {rev[:7]})")
+                baseline_store.publish(baseline_store.key(measured), mine, where)
+                print(f"published as baselines/{baseline_store.key(measured)}.json ({len(mine)} runs of {rev[:7]})")
             if a.checkpoint:
-                baseline_store.publish_checkpoint(a.checkpoint, baseline_store.key(t), mine, where, rev[:7])
+                baseline_store.publish_checkpoint(a.checkpoint, baseline_store.key(measured), mine, where, rev[:7])
                 print(f"published as checkpoint {a.checkpoint} ({len(mine)} runs of {rev[:7]})")
     sys.exit(1 if failed else 0)
 
