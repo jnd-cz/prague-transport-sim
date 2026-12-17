@@ -36,6 +36,7 @@ import zipfile
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
+import serve  # noqa: E402
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -178,6 +179,11 @@ SYNTHETIC = """async () => {
   cam.position.x = 0;
   mint.sync(cam, null, { ...gameView, crowd });
   out.mint.atStop = [mint.stats.babies, mint.stats.strollers, mint.stats.chairs, mint.stats.mint];
+  // A camera cut can miss the whole queue. An actor already inside the
+  // hidden car must not also stand in their former crowd slot.
+  const spot = mint.recs[0], inside = { ...spot, shown: false, m: spot.m.clone() };
+  mint.sync(cam, null, { ...gameView, crowd }, null, { recs: [inside] });
+  out.mint.claimed = mint.recs.length === 100 && !mint.near.has(spot.key) && mint.stats.mint === 99;
   // One build, one outfit and the same pose as a walker changes instance
   // slots and is seen only in the mirror. Include a row larger than the
   // original 64 slots with everyone using one street rig.
@@ -333,6 +339,7 @@ GAME = """async () => {
   people.sync(cam, view, gv, null, pax);
   // the passengers drawn: every one the core has (the counted ones on the steps and outside only), those on a car on it
   const drawable = g.pax.cars.reduce((n, c) => n + [...c.c.actors.values()].filter((a) => !(a.counted && a.aboard && !a.legPose)).length, 0);
+  const unique = new Set(people.recs.map((r) => r.key)).size === people.recs.length;
   const cars = new Set(pax.cars), onCar = pax.recs.filter((r) => r.parent && r.view).length;
   let nearOnCar = 0, carDrawn = 0, mintSeats = 0;
   for (const f of people.near.values()) if (cars.has((f.batch || f.root).parent)) {
@@ -340,7 +347,7 @@ GAME = """async () => {
     // The additional bodies sit in the street batch. Check the pelvis drop in their
     // actual animation texture row as well as counting the two rigid seat exports.
     if (f.motion === 'Sit' && f.batch?.geometry.attributes.poseRow) {
-      const rig = people.mint.rigs[people.mint.bodies.findIndex((b) => b.material === f.batch.material)];
+      const rig = people.mint.rigs[f.id];
       const { data, width, height } = rig.map.image;
       const row = Math.floor(f.batch.geometry.attributes.poseRow.getX(f.index) * height);
       const drop = f.batch.name === 'mint-boy-street' ? 0.2 : 0.3;
@@ -357,7 +364,7 @@ GAME = """async () => {
   const seated = pax.recs.filter((r) => r.view && r.pax.seated).length;
   const farSeated = pax.cars.reduce((n, c) => n + (c.userData.paxFar?.seated.count ?? 0), 0);
   return { ...stats, walkers, animated, streetCount, stopCrowd: gv.crowd.count, hidden: [view.crowd.layers.mask, gv.crowd.layers.mask], state, start,
-    mintSeats, rails, paxRecs: pax.recs.length, drawable, onCar, nearOnCar, farOnCar, carDrawn, seated, farSeated, paxCars: pax.cars.length, cars: g.pax.cars.length };
+    unique, mintSeats, rails, paxRecs: pax.recs.length, drawable, onCar, nearOnCar, farOnCar, carDrawn, seated, farSeated, paxCars: pax.cars.length, cars: g.pax.cars.length };
 }"""
 
 
@@ -591,7 +598,7 @@ def main():
     args = ap.parse_args()
     check_packs()
     faulthandler.dump_traceback_later(900, exit=True)  # the whole test: page.evaluate has no time limit
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     data = os.path.exists(os.path.join(ROOT, "data", f"line{args.line}.json"))
@@ -629,6 +636,7 @@ def main():
                 "Mint distant wheelchair": s["mint"]["wheelFar"] == 1811,
                 "Mint step boarding only on foot": s["mint"]["atStop"] == [0, 0, 0, 100],
                 "Mint pause and LOD": s["mint"]["paused"] and s["mint"]["beyond"] == 100,
+                "A hidden passenger no longer stands on the platform": s["mint"]["claimed"],
                 "Mint actor keeps body and clothing across slots and mirror": s["mint"]["continuity"],
                 "Mint rows grow for a crowded platform": s["mint"]["capacity"][0] >= 80 and s["mint"]["capacity"][1] >= 100
                     and 0 < s["mint"]["capacity"][2] < 1 and s["mint"]["capacity"][3:] == [0, 0],
@@ -690,6 +698,7 @@ def main():
                     page.wait_for_function("() => window.game && window.traffic && window.camera", timeout=60000)
                     r["game"] = gm = page.evaluate(GAME)
                     want = {
+                        "One record per passenger after switching from cab to exterior": gm["unique"],
                         "Mint riders on the hybrid's seats, six grab poles":
                             gm["mintSeats"] == gm["seated"] > 0 and gm.get("rails") == 6,
                         f"passengers: {gm['paxRecs']} drawn of {gm['drawable']}": gm["paxRecs"] >= gm["drawable"] > 0,

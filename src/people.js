@@ -237,7 +237,7 @@ export class People {
   _color(n) { return this.colors[n] || (this.colors[n] = new THREE.Color()); }
 
   // a box crowd (one InstancedMesh); slots: the walkers' records by instance (empty slots: null)
-  _crowd(crowd, slots) {
+  _crowd(crowd, slots, boarded = null) {
     if (!crowd) return;
     crowd.layers.set(HIDDEN);
     for (let i = 0; i < crowd.count; i++) {
@@ -250,6 +250,7 @@ export class People {
       // (the stop crowd's people are drawn in order of their stops, so their index shifts when a stop
       // drops out of range: keyed, and their hair and trousers chosen, by where they stand)
       const { key, n } = slot ? slot.person || { key: slot, n: i } : crowdPerson(e[12], e[14]);
+      if (boarded?.has(key)) continue;
       const shirt = this._color(this.recs.length);
       if (!this.mint && crowd.instanceColor) crowd.getColorAt(i, shirt);
       // Only ambient footway slots. Stop crowds can board the high-floor fleet.
@@ -275,7 +276,12 @@ export class People {
     if (trafficView) this._crowd(trafficView.crowd, trafficView.traffic.slots || []);
     const game = gameView?.game;
     if (game) {
-      this._crowd(gameView.crowd, null);
+      // A low frame rate can skip the walk from the crowd to the doors.
+      // The passenger record owns the identity even when the car is hidden.
+      const boarded = this._boarded ??= new Set();
+      boarded.clear();
+      if (gameView.crowd?.count && passengers) for (const r of passengers.recs) boarded.add(r.key);
+      this._crowd(gameView.crowd, null, boarded);
       // (a runner or a walker by their own look, kept as their passenger's, src/passengerView.js)
       game.runners.forEach((r, k) => this._box(gameView.meshOf(r), r.person?.key ?? r, r.person?.n ?? r.look ?? 1000 + k));
       game.obstacles.forEach((o, k) => { if (o.type === 'pedestrian') this._box(gameView.meshOf(o), o, 2000 + k); });
