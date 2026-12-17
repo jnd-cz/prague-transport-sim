@@ -246,10 +246,26 @@ export class FreeRide {
       const target = !m ? st.s : Math.abs(m.target - m.s) < STOP_MATCH ? m.target : m.s;
       // Both ends on this pass or the ordinary stop without ends. A null start reads as metre zero in
       // the zone and access arithmetic; an end found on the next pass can be kilometres away (#1203).
-      const ends = m?.p0 != null && m.p1 != null &&
-        Math.max(Math.abs(m.p0 - target), Math.abs(m.p1 - target)) <= PASS_NEAR;
+      const local = (x) => x != null && Math.abs(x - target) <= PASS_NEAR;
+      let p0 = m?.p0, p1 = m?.p1;
+      // The first trip can enter the platform by another leg (Sídliště Petřiny, #1285).
+      // A later pass of that stop has both ends. Transfer only their offsets from the same
+      // directed stop point, and only if the end we did read here agrees.
+      if (m && !m.pass && local(p0) !== local(p1)) {
+        const here = this.route.pieces[this.route.index(m.s)];
+        for (const q of lists.stops) {
+          if (!q.pass || q.id !== m.id || q.p0 == null || q.p1 == null) continue;
+          const there = this.route.pieces[this.route.index(q.s)];
+          if (there.edge !== here.edge || there.dir !== here.dir) continue;
+          const a = m.s + (q.p0 - q.s), b = m.s + (q.p1 - q.s);
+          if (!local(a) || !local(b) || a < 0 || b <= a || b > this.route.length) continue;
+          if (Math.abs(local(p0) ? p0 - a : p1 - b) > 1e-6) continue;
+          p0 = a; p1 = b; break;
+        }
+      }
+      const ends = local(p0) && local(p1);
       if (target >= s - slack) out.push({ id: st.id, name: m?.name ?? st.name, target, request: !!m?.request, placed: !!m, n: st.n, dep: st.dep, trip: st.trip,
-        p0: ends ? m.p0 : undefined, p1: ends ? m.p1 : undefined, city: m?.band ? { vienna: m.vienna ?? null, band: m.band } : null });
+        p0: ends ? p0 : undefined, p1: ends ? p1 : undefined, city: m?.band ? { vienna: m.vienna ?? null, band: m.band } : null });
     }
     return out;
   }

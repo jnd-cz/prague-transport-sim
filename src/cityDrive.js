@@ -745,8 +745,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const blinks = () => {
     const hd = { heading: (s, span) => { const h = ride.heading(s, span); return { hx: h[0], hy: h[1] }; } };
     lamps.turns = lists ? junctionTurns(hd, lists.switches) : [];
-    const kerb = new Set((lists?.stops || []).filter((st) => st.vienna != null).map((st) => st.id));
-    lamps.kerb = game.stops.filter((st) => st.vienna != null || kerb.has(st.id)).map((st) => st.target);
+    // A placement has the kerb offset or null. A run's platformOf turns that into true or false.
+    const street = (st) => st.vienna === true || Number.isFinite(st.vienna);
+    const kerb = new Set((lists?.stops || []).filter(street).map((st) => st.id));
+    lamps.kerb = game.stops.filter((st) => street(st) || kerb.has(st.id)).map((st) => st.target);
   };
   blinks();
   // the route made again: its lists, the posts along it, the game's view of them and the frogs
@@ -793,6 +795,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const unskip = (why = null) => {
     if (!fast) return;
     const had = fast.pilot;
+    owed = Math.min(owed, STEP);
     fast = null;
     if (!had && page.pilot) { page.pilot = null; game.autopilot = false; controls.takeOver(); }
     // (ended on a terminus's resting track: the plan moves it on now, the player pulls up to the stop, #1247)
@@ -1095,7 +1098,8 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (S.perfOverlay.on) S.perfOverlay.update(now);
     S.perfReport.sync(); // (its buttons once the log holds enough)
     S.perfStrip.update(now, overlay.on, S.perfLog);
-    const dt = Math.min(0.1, (now - then) / 1000);
+    // The first frame's timestamp can predate the ride's performance.now(). Inspect steps this span directly.
+    const dt = Math.max(0, Math.min(0.1, (now - then) / 1000));
     then = now;
     // (the menu over the ride: the desk, the cab's frame, the mirror and the touch buttons hidden, the world behind)
     const menuOn = !$('menu').classList.contains('hidden');
@@ -1121,11 +1125,14 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       const t0 = performance.now(), c0 = clock;
       owed += dt * (fast ? FAST : 1);
       P.begin('ride'); // (the steps' own work round the game's, the trams' and the junctions')
-      while (owed >= STEP) {
+      // During a skip use the 50 ms ticks of test_run_end. The scene
+      // draws once per batch. A control ends the batch before ordinary driving resumes.
+      const h = fast ? 3 * STEP : STEP;
+      while (owed >= h) {
         sWas = ride.s; madeWas = ride.made;
-        stepOnce(STEP); owed -= STEP; clock += STEP;
+        stepOnce(h); owed -= h; clock += h;
         if (!fast) continue;
-        if (!goesOn(game, fast.n)) { unskip(game.onRun && !game.ended && !game.derailed ? 'done' : null); owed = Math.min(owed, STEP); }
+        if (!goesOn(game, fast.n)) unskip(game.onRun && !game.ended && !game.derailed ? 'done' : null);
         else if (performance.now() - t0 > BUDGET) { owed = 0; break; }
       }
       P.end();

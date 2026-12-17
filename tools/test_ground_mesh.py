@@ -2012,12 +2012,56 @@ class Tubes(unittest.TestCase):
         self.assertEqual(gm.off_tubes(L, runs, [self.p]), [(0.0, 40.0, 1)])
         self.assertEqual(gm.off_tubes(L, runs, []), runs)
 
-    def test_the_ground_agrees_with_the_square_ones(self):
+    def test_the_ground_agrees_with_the_square_ones_and_the_round(self):
         self.assertEqual(self.plan.shape, "square")
         self.assertEqual(gm.tubes_of({"tubes": [self.plan]}), [self.plan])
         self.tt.shaped(self.plan, lambda xs, ys: np.full(len(np.asarray(xs)), 220.0))
-        self.assertEqual(gm.tubes_of({"tubes": [self.plan]}), [])          # (round: the rock tunnel's rules)
+        self.assertEqual(self.plan.shape, "round")
+        self.assertEqual(gm.tubes_of({"tubes": [self.plan]}), [self.plan])
         self.assertEqual(gm.tubes_of({}), [])
+
+    def test_a_round_tubes_runs_keep_the_rock_tunnels_rules_round_it(self):
+        L = {"tracks": [{"p": [[0, 0], [40, 0]], "tunnels": [[0, 40]]}]}
+        runs = gm.runs_of(L, "tunnels")
+        rock = self.tt.shaped(self.tt.plan([(1, 0.0, 40.0, [(0.0, 0.0), (40.0, 0.0)], [200.0, 200.0])]),
+                              lambda xs, ys: np.full(len(np.asarray(xs)), 220.0))
+        self.assertEqual(gm.off_tubes(L, runs, [rock]), runs)
+
+    def test_beside_a_round_tube_between_its_mouths_is_the_hills(self):
+        p = self.tt.shaped(self.tt.plan([(1, 0.0, 40.0, [(0.0, 0.0), (40.0, 0.0)], [200.0, 200.0])]),
+                           lambda xs, ys: np.full(len(np.asarray(xs)), 220.0))
+        g = gm.beside_tubes([p])
+        # (beside it between the mouths; not in it, not before a mouth, not past the reach)
+        side = float(p.hi[0]) + 1.0
+        self.assertEqual(shapely.contains_xy(g, [20.0, 20.0, -2.0, 20.0], [side, 0.0, side, side + gm.BESIDE_REACH + 1.0]).tolist(),
+                         [True, False, False, False])
+        self.assertIsNone(gm.beside_tubes([self.p]))                    # (a square tube's sides are the cutting's)
+
+    def test_over_and_beside_a_round_tube_the_ground_is_no_lower_than_the_hill(self):
+        # (a grass strip reaching 2 m into the hill beside the vault, at 201 m; one over the vault at 201 m; one before
+        # the mouth: the hill's 220 m over and beside, the rails' before)
+        p = self.tt.shaped(self.tt.plan([(1, 0.0, 40.0, [(0.0, 0.0), (40.0, 0.0)], [200.0, 200.0])]),
+                           lambda xs, ys: np.full(len(np.asarray(xs)), 220.0))
+        y = float(p.hi[0]) + 2.0
+        cx = np.array([1.0, 2.0, 1.5, 1.0, 2.0, 1.5, -2.0, -3.0, -2.5])
+        cy = np.array([y, y, y + 1.0, 0.0, 0.5, -0.5, 0.0, 0.5, -0.5])
+        hill = lambda xs, ys: np.full(len(np.asarray(xs)), 220.0)
+        z = gm.tube_ground([p], cx, cy, np.full(9, 201.0), hill)[0]
+        self.assertEqual(z.tolist(), [220.0] * 6 + [200.0] * 3)
+        self.assertEqual(gm.tube_ground([p], cx, cy, np.full(9, 201.0))[0][:3].tolist(), [201.0] * 3)   # (no hill given: as it was)
+
+    def test_before_a_round_tubes_mouth_the_cuts_sides_stand_apart(self):
+        # (a hill 20 m over the rails: before the start's mouth a face of the cut on its side line, one in the middle of
+        # it, and one over the vault on the mouth's line)
+        p = self.tt.shaped(self.tt.plan([(1, 0.0, 40.0, [(0.0, 0.0), (40.0, 0.0)], [200.0, 200.0])]),
+                           lambda xs, ys: np.full(len(np.asarray(xs)), 220.0))
+        side = float(p.hi[0]) + self.tt.WING_PAD
+        cx = np.array([-2.0, -3.0, -2.5, -4.0, -5.0, -4.5, 0.0, 2.0, 1.0], float)
+        cy = np.array([side, side - 1.0, side - 0.5, -0.5, 0.5, 0.0, 0.0, 0.5, -0.5], float)
+        z, up, down, apart = gm.tube_ground([p], cx, cy, np.full(9, 220.0))
+        self.assertEqual(z[:6].tolist(), [200.0] * 6)                    # (the cut lies at the rails')
+        self.assertEqual(z[6:].tolist(), [220.0] * 3)                    # (the hill over the vault stays)
+        self.assertEqual(apart.tolist(), [True, False, False, False, False, False, True, False, False])
 
     def test_a_mouth_stands_open_in_the_steps_walls(self):
         # (a step along x = 0 from y = -10 to 10, the tube's mouth -2.2..2.2 of it: its wall's faces there are left out)

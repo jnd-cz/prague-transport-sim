@@ -121,6 +121,11 @@ BLINK = """async (secs) => {
   const { Autopilot } = await import('/src/autopilot.js');
   A.paused = true;
   if (!A.pilot) A.pilot = new Autopilot();
+  // Compare the actual calls to the city's stop records, before the platforms are turned into flags.
+  const street = new Set(G.lists.placement.stops.filter((x) => Number.isFinite(x.vienna)).map((x) => x.id));
+  const expected = G.stops.filter((st) => street.has(st.id)).map((st) => st.target);
+  const exact = L.kerb.length === expected.length && expected.every((s, i) => L.kerb[i] === s);
+  const calls = { street: expected.length, platform: G.stops.length - expected.length, exact };
   const shown = { left: 0, right: 0 }, at = [];
   let last = null;
   for (let t = 0; t < secs && G.onRun; t += %s) {
@@ -130,7 +135,7 @@ BLINK = """async (secs) => {
     if (v && v !== last) at.push({ side: v, s: +R.s.toFixed(0), turn: L.turns.some((x) => R.s >= x.s0 && R.s <= x.s1), kerb: L.kerb.some((k) => Math.abs(k - R.s) < 70) });
     last = v;
   }
-  return { turns: L.turns.length, kerb: L.kerb.length, shown, at: at.slice(0, 8), s: R.s };
+  return { turns: L.turns.length, kerb: L.kerb.length, calls, shown, at: at.slice(0, 8), s: R.s };
 }""" % (STEP, STEP, STEP)
 
 
@@ -183,6 +188,9 @@ def main_test(base):
         page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun && window.ride.trams")
         b = page.evaluate(BLINK, 900)
         print(json.dumps(b, ensure_ascii=True))
+        calls = b["calls"]
+        check(calls["street"] > 0 and calls["platform"] > 0 and calls["exact"],
+              f"kerb indicators only at the street stops: {b['kerb']} targets for {calls}")
         turned = [x for x in b["at"] if x["turn"]]
         check(b["turns"] > 0 and b["shown"]["left"] + b["shown"]["right"] > 0 and turned,
               f"the autopilot's indicators: {b['turns']} turns and {b['kerb']} kerb stops on the route, shown {b['shown']} s, at turns {turned[:3]}")

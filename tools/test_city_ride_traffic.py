@@ -120,7 +120,7 @@ RUN = """async () => {
   out.circle.push(last.active, queue.cyclesBroken);
   // A enters last. Waiting just short of B would stop A across C's way. C
   // must still respect D beyond that crossing, or A if it can no longer stop.
-  const triangle = (speed, gap, fourth) => {
+  const triangle = (speed, gap, fourth, repeat = false) => {
     const trams = Object.create(C);
     trams._sameTrack = () => false;
     trams._orderSeen = null;
@@ -131,10 +131,20 @@ RUN = """async () => {
     const c = tram('C', points(24, 10, 2, 0, 9 + gap / 2), points(24, 8, 0, -2, 10));
     const all = [b, c, a];
     if (fourth) all.push(tram('D', [[24, -8]], [[26, -8], [28, -8]]));
-    trams._crossings(all, trams._hits(all));
+    const hits = trams._hits(all);
+    if (repeat) {
+      // Na Poříčí, city23 rain. A timetable tram already yielding to C reaches
+      // its braking distance. The next look must not give A its way back.
+      a.me = false;
+      trams._crossings(all, hits);
+      a.v = 6;
+      trams._crossings(all, hits);
+      return [a.n.yieldTo, a.n.yieldAt, b.n.yieldTo, c.n.yieldTo];
+    }
+    trams._crossings(all, hits);
     return [trams.meYield.to, trams.meYield.at, b.n.yieldTo, c.n.yieldTo];
   };
-  out.triangle = [triangle(2, 0, false), triangle(2, 0, true), triangle(9, 0, false), triangle(2, 24, false)];
+  out.triangle = [triangle(2, 0, false), triangle(2, 0, true), triangle(9, 0, false), triangle(2, 24, false), triangle(2, 0, false, true)];
   // The return trip runs beside the outbound one. A car already on the
   // former turns against the latter. Keep the opposing pass's own entry.
   const passes = (city, reverse) => {
@@ -250,7 +260,7 @@ def main():
             print("  ", json.dumps(s))
         last = r["samples"][-1]
         check(r["portal"] == [100, 100, 107, 100, 100, 100, 100.5, 100.5, 107, 107, 107], f"surface at a tunnel mouth: {r['portal']}")
-        check(r["triangle"] == [["C", 22, "C", None], ["C", 22, "C", "D"], ["B", 36, "C", "A"], ["B", 60, "C", "A"]],
+        check(r["triangle"] == [["C", 22, "C", None], ["C", 22, "C", "D"], ["B", 36, "C", "A"], ["B", 60, "C", "A"], ["C", 22, "C", None]],
               f"three tram crossings: {r['triangle']}")
         check(r["passes"] == [[-17, 14], [-17], [-17]], f"crossing another pass of our route: {r['passes']}")
         check(r["circle"] == [True, True, True, False, 1], f"city tram wait circle: {r['circle']}")

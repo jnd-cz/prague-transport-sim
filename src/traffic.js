@@ -289,6 +289,9 @@ function turnOf(conn) {
 // middle; 2.2 m for every car before #250); TRACK_ZONE = how far into the crossing a car is on the tram's way (the 2.6 m
 // band each side of the track centre, ~5.2 m across); a car's front stops YIELD_GAP m before it
 const TRACK_ZONE = 5.2, YIELD_GAP = 1.5;
+// A car crossing obliquely towards us can enter at the far end of a long stretch of track (16 m at
+// Pohořelec, line 22). Plan for the near end of this pass, keeping s where the car is for the hit test.
+const crossingNear = (x, part) => x.kind === 'cross' && part?.against && part.hi - part.lo > TRACK_ZONE ? part.lo : null;
 // a car on the track holds up the tram when its heading is within 72° of the track's (cos 0.3): one
 // still turning onto it counts (#100; at 60°, cos 0.5, it did not until it had straightened out)
 const CAR_ALIGN = 0.3;
@@ -438,7 +441,9 @@ export class Traffic {
 
     // Walkers keep clear of the tracks trams run on: our route and its opposite on a line, every track on the
     // city's page (#1193). ground.trackDist includes unused tracks drawn by world.js and changed a line's spawns.
-    this.trackDist = game.walkerTrackDist || ((x, y) => {
+    // Only distances within TRACK_CLEAR affect a step, plus 5 cm to compare the
+    // point ahead with the one here. Avoid searching the whole 40 m for far walkers.
+    this.trackDist = game.walkerTrackDist ? (x, y) => game.walkerTrackDist(x, y, TRACK_CLEAR + 0.1) : ((x, y) => {
       let d = route.distance(x, y);
       if (this.back) d = Math.min(d, this.back.distance(x, y));
       return d;
@@ -1578,15 +1583,15 @@ export class Traffic {
               const sp = n && x.spans.find((o) => n.s >= o.slo - S_JUMP && n.s <= o.shi + S_JUMP);
               if (n && n.d < BAND + c.half && sp) { s = Math.max(sp.slo, Math.min(sp.shi, n.s)); at = sp; }
             }
-            crossing.push({ s, onTrack: front <= 0, car: c });
             at ||= x.spans.find((o) => sx >= o.slo - S_JUMP && sx <= o.shi + S_JUMP);
+            crossing.push({ s, near: crossingNear(x, at), onTrack: front <= 0, car: c });
             for (const o of x.spans) {
               if (o === at) continue;
               const f = o.wa - c.half; // (its front to that part; its rear past it once o.wb + c.half < 0)
               if (!((f <= 0 && o.wb + c.half >= 0) || (f > 0 && f < 8 && v > 1))) continue;
               // (the part's s where the car's middle is along it: where it comes on before it, where it leaves past it)
               const k = o.wb > o.wa ? Math.max(0, Math.min(1, -o.wa / (o.wb - o.wa))) : 0;
-              crossing.push({ s: o.sIn + (o.sOut - o.sIn) * k, onTrack: f <= 0, car: c });
+              crossing.push({ s: o.sIn + (o.sOut - o.sIn) * k, near: crossingNear(x, o), onTrack: f <= 0, car: c });
             }
           }
         }
@@ -1750,7 +1755,9 @@ export class Traffic {
       if (!c.active || c.alpha < 0.5 || !c.path) continue;
       const p = this.carPoint(c, PA);
       // only cars going the tram's way hold it up (one facing it waits for the tram instead)
-      const n = this.route.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN);
+      // A more distant car cannot meet the box in on(). Where there is a back route,
+      // keep the full search: a level mismatch here also skips the opposite track.
+      const n = this.route.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN, this.back ? undefined : BODY_W + c.half + 1);
       // (a car on the road under our bridge, or on a bridge over the track, is not on it)
       if (n && c.z !== undefined && Math.abs(c.z - this.ground.profile.height(n.s)) > LEVEL_APART) continue;
       if (on(this.route, n, p, c)) ours.push({ s: n.s, v: c.vNow ?? 0, car: c });
@@ -2375,7 +2382,7 @@ export class Traffic {
       if (!c.active || c.alpha < 0.5 || !c.path) continue;
       const p = this.carPoint(c, PA);
       if (Math.abs(p.x - p0.x) > r || Math.abs(p.y - p0.y) > r) continue;
-      const n = rt.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN);
+      const n = rt.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN, BODY_W + c.half + 1);
       if (!n || n.s < s0 || n.s > s0 + look) continue;
       if (n.d < RAILS || (n.d < BODY_W + c.half + 1 && boxesApart({ x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: c.half, w: c.halfW }, bodyAt(rt, n.s)) < SIDE_BY_SIDE)) {
         out.push({ s: n.s, v: c.vNow ?? 0, car: c });
