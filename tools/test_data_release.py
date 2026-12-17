@@ -13,12 +13,14 @@ import io
 import json
 import os
 from pathlib import Path
+import ssl
 import subprocess
 import sys
 import tempfile
 import threading
 import unittest
 from unittest import mock
+import urllib.error
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -42,6 +44,29 @@ def git(root, *a):
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
+
+
+class Download(unittest.TestCase):
+    def test_certificate_failure_stops_immediately(self):
+        release = snapshot.Release("https://example.invalid/", TAG)
+        cert = ssl.SSLCertVerificationError(1, "unable to get issuer certificate")
+        for error in (cert, urllib.error.URLError(cert)):
+            with self.subTest(error=error), mock.patch("urllib.request.urlopen", side_effect=error) as get, \
+                    mock.patch("time.sleep") as wait, self.assertRaises(SystemExit) as exc:
+                release.get("release.json")
+            get.assert_called_once()
+            wait.assert_not_called()
+            self.assertIn("unable to get issuer certificate", str(exc.exception))
+            self.assertIn("trusted CA certificates", str(exc.exception))
+
+    def test_a_dropped_connection_is_still_retried(self):
+        release = snapshot.Release("https://example.invalid/", TAG)
+        replies = [urllib.error.URLError(ConnectionResetError()), io.BytesIO(b"ok")]
+        with mock.patch("urllib.request.urlopen", side_effect=replies) as get, mock.patch("time.sleep") as wait, \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(release.get("release.json"), b"ok")
+        self.assertEqual(get.call_count, 2)
+        wait.assert_called_once_with(snapshot.PAUSE)
 
 
 class Release(unittest.TestCase):

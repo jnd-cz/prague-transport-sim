@@ -231,6 +231,7 @@ def totals(passed, failed, skipped, elapsed):
 def full_browser(timeout):
     """Each queue turn gets its own PID, watchdog, and process-tree resource record."""
     counts = [0, 0, 0, 0]
+    missing = []
     rc = 0
     for group in ("functional", "timings"):
         command = [sys.executable, "-I", __file__, f"--{group}", "--timeout", str(timeout)]
@@ -244,11 +245,15 @@ def full_browser(timeout):
             phase_rc = child.wait()
             rc = rc or phase_rc
         if completed is None:
+            missing.append(group)
             print(f"{group} ended without a summary", flush=True)
             rc = rc or 1
         else:
             counts = [n + m for n, m in zip(counts, completed)]
-    print(totals(*counts))
+    if missing:
+        print(f"INCOMPLETE: missing {', '.join(missing)}. Completed phases only: {totals(*counts)}")
+    else:
+        print(totals(*counts))
     return rc
 
 
