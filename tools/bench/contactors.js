@@ -52,7 +52,12 @@ export async function contactors() {
   }
   const over = prepare(), overLog = []; over.onLineContactor = x => overLog.push(x); over.p = 99;
   const overOut = step(over, 1, {v:0,voltage:1000});
-  need(over.mr && overLog.length === 1 && overLog[0].current === overOut.current && overOut.current > TR37_SPEC.maxRelay, 'maximum-relay trip current');
+  // At rest on notch 99 only the motor resistances remain. Two parallel groups of two
+  // series motors draw U / rMotor just before the relay opens. Only the sound keeps it.
+  const trip = overLog[0]?.current;
+  need(over.mr && overLog.length === 1 && !overLog[0].closed && trip > TR37_SPEC.maxRelay &&
+    Math.abs(trip - 1000 / TR37_SPEC.rMotor) < 1e-6, 'maximum-relay breaking current');
+  need(!over.ls && overOut.current === 0 && overOut.line === 0 && over.tractionCurrent === 0, 'traction current after trip');
   const instant = fresh(), instantLog = []; step(instant, 100); instant.p = 99;
   instant.onLineContactor = x => instantLog.push(x); instant.pressTo(5); step(instant, 1, {v:0,voltage:2000});
   need(instantLog.length === 2 && instantLog[0].closed && !instantLog[1].closed, 'same-substep close/open lost');
@@ -85,5 +90,5 @@ export async function contactors() {
   await new Promise(r=>setTimeout(r,100));
   need(a.master.gain.value === 0, 'minimum event gain defeated mute');
   await a.ctx.close();
-  return {failures, edges, captured, abrupt, gradual, protection, overCurrent:overOut.current, levels};
+  return {failures, edges, captured, abrupt, gradual, protection, overCurrent:trip, afterTrip:overOut.current, levels};
 }

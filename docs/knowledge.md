@@ -1645,7 +1645,7 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 - **Geoportál's retaining walls and the walls the page drew** (#765, measured 2026-11-19). The page drew two kinds of
   wall on top of the ground until #765. Invented ones (`corridorWalls`): where the 10 m terrain grid rose 1.5 m over
   the track 8-15 m beside it, a face 7 m from the track; 1-4 runs a line, 15-126 m, 21.5 m tall at the Vyšehrad
-  tunnel's mouths. And Geoportál's retaining walls (`data/lineN.geo.json`: a line and one height a wall, 5-9 a line,
+  tunnel's mouths. And Geoportál's retaining walls (`data/city.geo.json`: a line and one height a wall, 5-9 a line,
   593-1,641 m) as slabs. Against the survey: 54-75 % of Geoportál's length lies within 2 m of a survey wall line or
   wall area, and with the paved strips up to 1 m across 85-95 %: the survey has many a wall's face as a paved strip
   (under Letná, line 17 area 4166: 0.44 m across and 290 m long, its foot's line along the road and its top's behind
@@ -1700,6 +1700,20 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     `ground_mesh.tube_ground` (square tubes; Vyšehrad keeps the rock tunnel's rules) the metres of track with ground
     inside a tube, read across the tram's width (`tile_tunnels.measure`): Barrandov east 135.4 -> 0, west 41.0 -> 0,
     Třebenická 16.6 -> 0 (five tiles built locally; Vyšehrad's 3.8 m as before).
+  - *Vyšehrad's mouths* (measured 2026-12-15 on data 2026-12-14a, tile e-1488_n-2092 built locally). The rock tunnel's
+    rules read a corridor, not a tube: the line page cuts its own hole in the hill there (`src/world.js` attachGround),
+    and the tiles have none, so the raster's cliff stood in both mouths. 3.8 m of track had ground under the vault,
+    and from the road at the south mouth the vault did not show at all. With the round tube under `tube_ground` too
+    (the hill over it, the approach at the rails, the mouth open): 0 m inside and 0 m over the rails within 30 m
+    outside. The survey reaches past a mouth into the hill: the road (area 4609) 3 m, the grass strip east of the
+    track (6894) 2 m. At its own heights, 13 m under the hill, that left a slot whose step stood in the vault's wall, a
+    green band inside the south mouth. Over the tube and beside it between the mouths the ground is now no lower than
+    the raster (`ground_mesh.beside_tubes`); in front of the mouths the corridor's rules hold as before (the road at the
+    rails, the north gate's strip). The rock's side of each mouth: the north one has the sidewalk at the rails for
+    1 m and the rock 7.5 m over the rails 2 m out; the south one the cliff from the cut's edge (1.0 m over the rails
+    0.5 m out, 3.6 m at 1 m). So a wing wall stands at the south mouth's east side (5 m long, falling with the cliff)
+    and none at the north. The real north gate (the place `vysehrad-tunnel-mouths`, Street View) has battlements and a
+    wing wall 6 m tall along the sidewalk: drawn from a fact, a later step.
   - *The overhead line.* The rule stood 44 poles inside Barrandov's two plans, on the street over them; in a tube it
     stands none now. Třebenická's 9 and Vyšehrad's 4 rosettes are the archive's, on the walls. At 5.34 m the wire ran
     over Třebenická's roof, where the street leaves 4.6 m; under a box it now hangs under the roof
@@ -2353,7 +2367,7 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     step. Most of that (7-27 km a line) lies outside the survey's areas, on the terrain; inside them, 1.5-3.8 km a
     line has neither a survey wall stretch nor a wall area within 2 m. Not used yet: its position is to a metre or
     two and it has no heights.
-  - *Geoportál's retaining walls* (`lineN.geo.json` `walls`, with a height): 0.6-1.6 km a line. Not used by the
+  - *Geoportál's retaining walls* (`city.geo.json` `walls`, with a height): 0.6-1.6 km a line. Not used by the
     ground.
   - *A survey area's own outline* can hold a wall too: two points next to each other on it within 1 m and 1 m or more
     apart in height (`ground_mesh.climbs`). 27-97 sidewalks and 9-30 roads a line have one, and 91-291 paved and
@@ -2381,7 +2395,7 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 
 ### Placed objects: the feature layer (#14)
 
-- **One record per object** in `data/lineN.features.json` (`tools/features.py`, `src/features.js`): the fields and
+- **One record per object** in `data/city.features.json` (`tools/features.py --city`, `src/features.js`; the tiles' feature layer cuts it per tile): the fields and
   the reasons are in `docs/decisions/2026-11-28-feature-layer.md`.
 - **The archive survey's points** (`DTMP_CUR_TMISZNAK_B`, state 2024-06-30) carry an object number, kept as the id
   (`dtmp:<number>`): of 76,142 objects along lines 9, 17, 22, 23 and 37, 11,775 lie along more than one line and
@@ -3264,10 +3278,17 @@ Review these when realism matters; most move into the build in M2.
   206 numbers. Its other 121 live rows give a place and the way in ("Palackého náměstí od Výtoně"; L and P the left-
   and right-turning switch of a pair, L1/L2 or a trailing 1/2 their order along the way): matched to the forks by the
   stops and streets the way in passes and where the ways lead (Claude, 2026-12-14), 70 clear or likely, recorded in
-  data/truth.json `switchNumbers` with each row's reason; 51 left unnumbered (the place not on our track, only
-  OSM-numbered switches there, or two look-alike loop switches). With them 282 of 715 facing switches carry a number.
-  The 51 are review cards where their place has unnumbered forks near it (tools/switch_numbers_review.py,
-  reports/review/switch-numbers.json: 38 cards, each fork a letter with its way in drawn and named; 13 rows have none).
+  data/truth.json `switchNumbers` with each row's reason. With those 70 facts, 282 of 715 facing switch records
+  carried a number. The 2026-12-16 review (#1252) matched 34 of 35 answers on 38 cards. Those answers and the two
+  Nádraží Hostivař corrections add 33 place and heading facts covering 36 records (506, 507 and 767 each have two approaches to one fork), taking the total to 310.
+  A fact takes precedence over OSM. At Palmovka (544P and 544L) and Tylovo náměstí (723P and 723L) one graph
+  fork represents two switches. Each lamp has its own plate with one letter (maintainer, 2026-12-16). The
+  placement records them as `number` and `secondNumber`. At Průběžná the maintainer's photo suggests R05
+  replaced 605. The fact's `rows` tells the review tool which entries this covers. R07 and R09 already have their own
+  speed switch plates ahead of the fork. Three cards remain in reports/review/switch-numbers.json and 12 rows
+  have no open candidate. At Nádraží Hostivař, 793P and 793L lead into the loop and 794 lies farther in
+  (maintainer, 2026-12-16). OSM has 739.P and 739.L on entry. At Vozovna Strašnice the indicated left into the depot carries OSM ref 752. The register
+  also lists 576 for the same approach.
 - **Switches worked at the radio's receiver** (`src/switchRadio.js`, #1254; the maintainer on #1254, 2026-12-14): a
   tram's front passing a facing switch's receiver, RECEIVER 20 m before its tip, asks for its way; the switch moves
   (0.5 s, none where it lies so; a tram stands at the tip meanwhile) and is locked for that tram until its rear has

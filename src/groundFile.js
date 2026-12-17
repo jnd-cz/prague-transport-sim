@@ -27,17 +27,8 @@ export const WINDOW_EVERY = 250; // ms: the window looked at this often
 export const RETRY_FIRST = 1000; // ms: a tile that failed is asked for again after this, doubling up to RETRY_MAX (#711)
 export const RETRY_MAX = 60000;
 
-// The file: every line has it, the page builds no ground of its own (#510). Missing, the line does not load.
-export async function fetchGround(load, lineId) {
-  const [jr, br] = await Promise.all([load.get(`data/line${lineId}.ground.json`), load.get(`data/line${lineId}.ground.bin`)]);
-  if (!jr.ok || !br.ok) throw new Error(`line ${lineId}: no ground file (data/line${lineId}.ground.*, tools/ground_mesh.py): ${jr.status} / ${br.status}`);
-  const layout = await jr.json();
-  if (!layout.tiles) throw new Error(`line ${lineId}: the ground file has no tiles (built before #30): python -P -E tools/ground_mesh.py --line ${lineId}`);
-  return { layout, buffer: await br.arrayBuffer() };
-}
-
-// The same ground from the city's tile files (data/tiles/NAME.ground.bin, tools/tile_file.py, #715 stage D step 2;
-// `?ground=tiles`): no file is fetched whole, each tile's when it is asked for. The tiles are the line's own
+// The ground from the city's tile files (data/tiles/NAME.ground.bin, tools/tile_file.py, #715 stage D step 2; the
+// line's own ground file went, #1145): no file is fetched whole, each tile's when it is asked for. The tiles are the line's own
 // (data/lineN.ground.json lists them: the world is still placed on every one at load, until its layers carry their
 // heights from the build), their files the city's: a city tile holds every line's tracks and the survey whole. The
 // classes' draw and area names are the index's (data/tiles.json), over every tile.
@@ -283,6 +274,21 @@ export class GroundTiles {
       throw new Error(`ground tile ${k} (${this.failed.size} failed): ${f.error}`);
     }
   }
+  // The simulation's tiles (src/networkFeed.js sync, #1193): their lookups decoded and kept whatever the window drops, the
+  // set taken once all are in. heldHeight reads only those: what the city's cars and walkers stand on at a step then depends
+  // on where the feed was synced, not on what the camera had loaded (a drawn page's run and a check's of one seed parted,
+  // city17 by 7 km, #1308's check)
+  async hold(keys) {
+    const want = new Set(keys.filter((k) => this.tiles.has(k)));
+    await Promise.all([...want].map((k) => (this.lookups.has(k) ? null : this._want(k, false))));
+    this.pinned = want;
+  }
+  heldHeight(x, y) {
+    const k = this.keyAt(x, y);
+    if (!this.pinned?.has(k)) return null;
+    const lk = this.lookups.get(k);
+    return lk ? lk.height(x, y) : null;
+  }
   // fn() now where (x, y)'s tile holds its lookup, else once it comes (the window reaches it); where the file has no tile
   // there, now (the 10 m grid answers). What Start places off the track settles on the drawn ground this way, without
   // reading a lookup past the window (#658)
@@ -331,7 +337,7 @@ export class GroundTiles {
         const c = this.coarse.get(k);
         if (c && c.isObject3D) c.visible = true;
       }
-      for (const k of this.lookups.keys()) if (!hold.has(k) && !this.busy.has(k)) this.lookups.delete(k);
+      for (const k of this.lookups.keys()) if (!hold.has(k) && !this.busy.has(k) && !this.pinned?.has(k)) this.lookups.delete(k);
       // (a tile's file is kept a tile farther: the window's tiles read their neighbours' for the normals on their border)
       if (this.files.size) { const keep = this.near(points, r + WINDOW_KEEP + this.T); for (const k of this.files.keys()) if (!keep.has(k) && !this.busy.has(k)) this.files.delete(k); }
     }

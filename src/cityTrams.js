@@ -139,6 +139,10 @@ export class CityTrams {
     this._orderSeen = null;      // (the pairs whose ways meet in this look; null outside a look)
     this.turns = new WeakMap();  // a way -> its junction turns, for the indicators (looks)
     this._st = {};               // (the state pose hands each model)
+    // (the cars and walkers of the page's traffic where it has them, #1193, src/cityTraffic.js: (R, s0, look) -> the
+    // nearest one in the way of route R's tram between s0 and s0 + look: { s, half, who, kind ('car' or 'walker') }, or
+    // null)
+    this.cars = null;
   }
 
   // one step at timetable time t (s of the service day), the player's front at (x, y)
@@ -172,21 +176,9 @@ export class CityTrams {
       for (const a of all) a.way = this._wayPts(a.R, a.s, a.n ? (a.n.wayPts ||= []) : (this._meWay ||= []));
       // (which points of theirs lie within FOUL of each other's, through a grid of FOUL m cells: each pair's every point
       // against every other's took 35 ms a second, 130 in a skipped wait, #1284)
-      const H = this._hits(all);
       this.meYield = null;
       this._orderSeen = new Set();
-      for (let i = 0; i < all.length; i++) {
-        const a = all[i];
-        let at = null, to = null;
-        for (let j = 0; j < all.length; j++) {
-          const b = all[j];
-          // (no point of a's way near b: nothing to settle, as a pair on one track has not)
-          if (j === i || H.first[i * H.N + j] < 0 || this._sameTrack(a, b)) continue;
-          const d = this._giveWay(a, b, H, i, j);
-          if (d !== null && (at === null || a.s + d < at)) { at = a.s + d; to = b.id; }
-        }
-        if (a.me) this.meYield = at === null ? null : { at, to }; else Object.assign(a.n, { yieldAt: at, yieldTo: to });
-      }
+      this._crossings(all, this._hits(all));
       // (a pair's order kept while their ways meet, forgotten once they part)
       for (const k of this._order.keys()) if (!this._orderSeen.has(k)) this._order.delete(k);
       this._orderSeen = null;
@@ -256,6 +248,10 @@ export class CityTrams {
     const key = this._key(v);
     for (const [u, m] of this.near) if (m !== n) this._ahead(A, n.R, s0, look, W, m.R, m.place.s, m.place.length, this._key(u) < key, u, m.pts, m.v, n.v);
     if (me) this._ahead(A, n.R, s0, look, W, me.route, me.s, me.length, true, 'us', me.pts, me.v ?? 0, n.v);
+    // (a car of the traffic on its track ahead, going its way, or a car or a walker in its way across it, #1193: it stands
+    // GAP m before it, as behind a tram)
+    const car = this.cars?.(n.R, s0, look);
+    if (car) this._hold(car.s - car.half - GAP - s0, car.kind, car.who);
     // (one it gives way to: before the stretch their ways share)
     // (its requests of the switches reach no further than where it waits: one that held the switch past its waiting
     // point for itself kept it from the tram it waited for, a resting tram of line 7 and line 12's on line 9's route,
@@ -303,7 +299,7 @@ export class CityTrams {
     if (n.doorU < 1e-6) n.doorU = 0; // (shut, not a step's rounding short of it)
     n.tau = want > 1e-6 && moved < want - 1e-6 ? n.tau + (tau1 - n.tau) * moved / want : tau1;
     n.why = want > 0 && moved < want - 1e-9 ? H.why ?? 'start' : null;
-    n.by = n.why === 'tram' || n.why === 'cross' || n.why === 'signal' ? H.by : null; // (the tram it stands behind or before: a vehicle, or 'us'; the signal)
+    n.by = n.why === 'tram' || n.why === 'cross' || n.why === 'signal' || n.why === 'car' || n.why === 'walker' ? H.by : null; // (the tram it stands behind or before: a vehicle, or 'us'; the signal; the traffic's car or walker, #1193)
     if (moved > 0) n.pts = this._pts(n.R, n.place.s, n.place.length, n.pts || []);
     this._serveBehind(n, dt);
     if (was < 0.05 && n.v >= 0.05) J?.ready(v);
@@ -463,6 +459,44 @@ export class CityTrams {
       }
     }
     return G;
+  }
+
+  // The nearest crossing each tram must wait at. Keep the other tram's index for the
+  // three-way check below. On a second look only the one now giving way is skipped.
+  _waitFor(all, H, i, skip = -1) {
+    const a = all[i];
+    a.at = null; a.to = -1;
+    for (let j = 0; j < H.N; j++) {
+      if (j === i || j === skip || H.first[i * H.N + j] < 0 || this._sameTrack(a, all[j])) continue;
+      const d = this._giveWay(a, all[j], H, i, j);
+      if (d !== null && (a.at === null || a.s + d < a.at)) { a.at = a.s + d; a.to = j; }
+    }
+  }
+
+  _crossings(all, H) {
+    const { N, first, into } = H;
+    for (let i = 0; i < N; i++) this._waitFor(all, H, i);
+    // Újezd, city22 seed 2: B already across A's track and C across B's, but C
+    // waits for A. Standing behind B, A would span C's way too. While A can still
+    // stop clear of C, let C go first. Never overrule a body already in the way.
+    for (let i = 0; i < N; i++) {
+      const a = all[i], j = a.to;
+      if (j < 0 || !into[j * N + i]) continue;
+      const k = all[j].to;
+      if (k < 0 || all[k].to !== i || !into[k * N + j] || into[i * N + k]) continue;
+      const d = (first[i * N + k] + 1) * WAY_STEP;
+      if (!d || d >= a.at - a.s || a.at - a.s - d > a.length + GAP) continue;
+      // Check room to start yielding, not to keep yielding. At Na Poříčí (city23 rain)
+      // 26/9 took its way back from 24/16 as it reached braking distance, trapping both and 8/4.
+      if ((a.me || a.n.yieldTo !== all[k].id) && d < GAP + a.v + a.v * a.v / (2 * ME_BRAKE)) continue;
+      a.at = a.s + d; a.to = k;
+      this._waitFor(all, H, k, i);
+    }
+    for (const a of all) {
+      const to = a.to < 0 ? null : all[a.to].id;
+      if (a.me) this.meYield = a.at === null ? null : { at: a.at, to };
+      else Object.assign(a.n, { yieldAt: a.at, yieldTo: to });
+    }
   }
 
   // m along a's way to where it waits for b (the first point of its way within FOUL m of b's body or way), or null:

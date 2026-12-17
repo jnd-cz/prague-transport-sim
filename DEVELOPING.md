@@ -267,11 +267,9 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `clearances` | `lineN.json` | roads passing under the route with their OSM `maxheight` (the profile keeps the track over them); the clearances posted for the ways along the tracks (`headroom`, `tools/headroom.py`: the page lifts a bridge model's underside to them, #71) |
 | `osm_signals` | `lineN.signals.json` | line 17 only, until the placement rules (#22): OSM traffic signals |
 | `osm_validate` | `lineN.validate.json` | every line: a check of the line against OSM |
-| `geoportal` | `lineN.geo.json`, `lineN.bld.bin` | 110 m either side of the route: IPR LOD2 buildings and Mosty 3D bridges (I3S), retaining walls with heights, the city tree register (`--trees-only`); without it the game extrudes OSM footprints |
 | `dtm` → `zps_source` | `lineN.dtm.json`, `lineN.zps.json` | the surveyed streets (DTM ZPS), their ground level judged against IPR (`tools/zps_ground.py`, #446), their decks checked against Mosty 3D and the raised rails, flat over the ways under them, thinner by `maxheight` (`tools/zps_decks.py`, #445), railway yards, lawns and paved yards on IPR's ground marked to take the lidar inside and the passages' plugged portals on IPR's floor (`tools/zps_inside.py`, #444), with their kerbs put back (`tools/kerbs.py`, #21), then the survey's own lines for review mode; the districts per line are `DTM` in `tools/dtm_packages.py`, lines held from it are `HOLD` |
 | `placement` | `lineN.json`, `lineN.built.geojson` | where each signal stands and where the front stops beside a hung one, by the game's rules with the rule that decided (`signals`; `signalsRaw` as `build_line` found them), where each platform is drawn, and the stop types from the survey's areas (`vienna`: so after `dtm`, #701). The compiled world for review (docs/architecture.md §10.4). The game logs where its own rules disagree (`game.placementDiffs`, #22). From here on a line with surveyed streets needs its `lineN.dtm.json`: a step that reads it and finds none stops `rebuild.py` (`tools/step_inputs.py`) |
 | `track_styles` | `lineN.json` | the track styles (`styles`: the maintainer's marks, prazsketramvaje.cz's grassed-track list, answered review cards, the survey's grass; cut at platforms and crossings, #479, #503) and the rails' height over the bed every 2 m (`lift`, blended inside each section, #480) |
-| `features` | `lineN.features.json` | the feature layer (#14): every placed object as a record with its source's id, kind, place, heading and mount; now the archive survey's points (raw answers fetched by `dtm_points.py --refresh`) and the surveyed shelter footprints (`docs/decisions/2026-11-28-feature-layer.md`; `--geojson OUT` writes them for a review) |
 | `line_heights` (all lines once) | `lineN.json`, `city.heights.json` | the top of rail every 2 m along the path, the opposite path and every drawn track (`heights`, `heightSource`, a track's `zs`, #197); where no source has one, the surface plus the lift (`surface`, #480): no sample is left without a height, else the build fails; the city's edges the same way (filled from the surface, their ends joined where they meet: `write_graph_heights`, #715), so who draws an edge reads only the file |
 | `deck_fit` (a line after the heights; `--city` once, first of the city's steps after them) | `lineN.dtm.json`, `city.dtm.json` (in place) | the survey's decks laid to their ways once the rails are solved (#1018): a track's deck at its rails, a road flush beside it too, a road bridge extruded from its ends, a track on a structure with no deck given one (`inv` 2); an area it changes keeps the survey's rings as `r0` / `h0`, which the rails' staging reads (`track_decks.survey_areas`), so the step run again writes the same (line 9: 23 s; the city 3 min, 2.6 GB) |
 | `line_structures` | `lineN.json` | the spans the route runs on a bridge, those with a deck the track lies on, and the roads under it with their clearance (`spans`, `realDecks`, `underpasses`, #480) |
@@ -874,10 +872,17 @@ it also reports missing rail samples and the independently mapped evidence for s
 `--lines city` the five lines' routes, a matrix of its own beside the line game's (keyed `linecity17-…` in the
 baselines, the same judge and `--compare`). Its checks are those its page has: `u3` (our collisions with the
 timetable's trams, our heads passed at stop, two trams one inside another, conflicting groups open together),
-`redruns` (the timetable's trams past a head at stop), `stops`, `load10` and `load90`; the page has no cars, walkers
-or weather yet, so the rest are refused. A place a run reports (m along its route) is replayed on the page by the
-run's address with its seed: `?line=city&trip=…&day=…&seed=N&at=S` (or `&at=HH:MM:SS` of the game's clock), paused
-there in inspect mode (`tools/bench/city_run.js`).
+`redruns` (the timetable's trams past a head at stop), `stops`, `load10` and `load90`; and of its cars and walkers
+(#1193, at Low as the line game's benches): `traffic` (the line game's watcher, the timetable's trams among the
+vehicles it looks at; it rides on the drive), `giveway` (the line game's bench on the city's lanes against the run's
+route, as far as the ride's route reaches), `autumn`, `rain` and `winter` (the stops' watcher in that weather, with
+the same fixed autumn temperature as the dry check) and `lint` (the lints that
+read only the track, `tools/bench/city_lint.js`: radius, corners, joins, curves in steps, vertical curves). The
+rest read the line game's own build and are refused. Between chunks of steps the bench settles the tiles' network
+layers round the traffic's focus (`src/networkFeed.js` sync), so a seed's cars and walkers are alike each run. A
+place a run reports (m along its route) is replayed on the page by the run's address with its seed:
+`?line=city&trip=…&day=…&seed=N&traffic=low&temp=autumn&at=S` (or `&at=HH:MM:SS` of the game's clock), paused there in inspect
+mode (`tools/bench/city_run.js`).
 
 `--jobs N` runs N pages at once, each in its own browser process (default: half the cores, at most 8, and
 ~4 GB a page for line 17). The runs are seeded per page, so the counts are the same as one after another.
@@ -985,6 +990,17 @@ walkers built in code and driven on the real `Traffic` without the world (a flat
 tram only where the scene has a track), at the game's step, in milliseconds each. A rule's case is shown on a scene
 first, then on the lines: `S.play('name', args)` in a page that imports the module gives what a scene reports;
 `SCENES` holds them (a jam's scene with its fix switched off shows the jam).
+
+**Debugging traffic** (#1338): a jam is read from where it forms, not chased place by place.
+- **Replay:** each seeded check's run to a place or a time, paused there with the inspector on:
+  `?line=N&replay=CHECK&seed=S&at=<route s>` or `&t=<game s>` (`src/main.js` `replayTo`). The compare's report lists one
+  for each run newly stuck and each most repeated new place (*Replays*).
+- **Place watch:** every car, walker and tram within r m of a point over a run, with lane, metres before the lane's end,
+  speed, why it stands and its chain's head, and the lanes' lights (`tools/bench/placeWatch.js`). Headless:
+  `python -P -E tools/place_watch.py --line 9 --seed 1 --at=2529,-789 --from 12600 --to 13800 [--params traffic=high]`
+  writes `reports/place_watch/*.json` and `.svg`: a time-distance strip per lane, under it a bar of what heads its queue,
+  over it the lane's light. In the page: with F8 on, Alt+click on the ground watches that place live in a panel, which
+  saves the same record and picture.
 
 Mirror rendering cost (#79): `python -P -E tools/mirror_bench.py --line 17 --s 5064 --headed`.
 Keep its game window in front until it closes: the report records the graphics backend, focus,
@@ -1184,11 +1200,12 @@ batch L's data; the model holds a crown as a spike and reads most trees too low,
 of the register's 76,601 plants stand). OSM's woods are filled by the build too (`tile_trees.wood_trees`, #1145: a
 tree per 90 m2, 400 a wood at most, each at its own place on a grid over the city's frame; the register has none
 there), and IPR's solid that is a stop's surveyed shelter is left out (`tile_objects.surrogate`, the rule of
-`src/buildings.js`, #889). **A line's world on the tiles' objects** (#1145), the default since #1145 (the user,
-2026-12-09; `?ground=line` the line's own world as built at the start before, `?objects=line` the line's own objects
-on the tiles' ground, which the checks compare): a line's page draws the buildings and the trees from the tiles, for every tile to the fog's end round the camera (the ground's detail
-window is 400 m; what stands on a tile needs none of its ground), and `buildWorld` then builds only the bridge models
-and no tree; the tiles' trees take the weather as the line's (`TileObjects.setWeather`);
+`src/buildings.js`, #889). **A line's world is the tiles'** (#1145; the default since 2026-12-09, the user; the line's
+own world, `?ground=line` and `?objects=line`, went 2026-12-15, the maintainer, and with it the line build's
+`geoportal --line` and `features --line` steps, `data/lineN.geo.json`, `.bld.bin` and `.features.json`: the line's
+heights, structures and ground read the city's `city.geo.json` and `.bld.bin`): a line's page draws the buildings and
+the trees from the tiles, for every tile to the fog's end round the camera (the ground's detail window is 400 m; what
+stands on a tile needs none of its ground), and `buildWorld` builds none of them; the tiles' trees take the weather as the line's (`TileObjects.setWeather`);
 `tools/test_line_tile_objects.py` holds it. The bridge models are cut for the tiles by the build
 (`tools/tile_bridges.py`, in `tile_objects.py`, #1059: the trams' space of every track clipped out of a model, its
 underside lifted to the clearance, the vehicles' space over a deck's carriageway and what of its top lies in the
@@ -1238,9 +1255,8 @@ pieces' stretches under one, `tools/tile_tracks.py`; 65 spans of 8,642, #1145). 
 of another (surveyed, placed or the rule's for another run) is that one, and a span is every track it passes
 (`tools/catenary.py` `fold`, `cross`, #1145). The line game on the tiles draws these and its
 street detail, furniture and shelters from the tiles too, and hangs its signs from the spans along its route in the
-city's placement (`supports`), not reading its `lineN.features.json`. The wire as a layer of the network is #1060.
-**A line's track from the city** (#715 stage D), the default since that PR (`?tracks=line` the line file's own tracks,
-which `?ground=line` keeps): the line's page draws every edge of the city's track graph in the tiles its own tracks lie
+city's placement (`supports`); a line has no feature layer of its own. The wire as a layer of the network is #1060.
+**A line's track from the city** (#715 stage D), the default since that PR (`?tracks=line` the line file's own tracks): the line's page draws every edge of the city's track graph in the tiles its own tracks lie
 in (`src/cityTracks.js`), on the heights, beds, styles and lean of the city's per-edge files the tiles' ground was built
 with (`data/city.heights.json`, `.beds`, `.styles`, `.crosslevel`, `.cant`), and the tram leans as those rails do: the
 route's cant and cross level are the edges' read along its pieces (`src/lineFiles.js` `routeLean`), not the line
@@ -1740,8 +1756,11 @@ go into a "Findings" section of the PR.
 
 **Dev switches:** `?line=N`, `?inspect`, `?review` (findings on the map), `?bot`, `?keepgeo`, `?notunnels`,
 `?boxpeople` (the box figures instead of the pedestrian models, #251), `?boxcars` (the box cars instead of the street vehicles' models, #250), `?profile=<name>` (a trial height profile
-from `reports/review/profiles/`, to drive and compare, #358), `?seed=N&at=S` (the traffic check's run of seed N,
-replayed up to route s and handed over paused: a stuck scene as it was, #157).
+from `reports/review/profiles/`, to drive and compare, #358), `?replay=CHECK&seed=N&at=S` or `&t=T` (a seeded check's
+run of seed N replayed up to route s or the run's game second t and handed over paused: a stuck scene as it was, #157,
+#1338; CHECK `drive`, the default, is u3, redruns, stops and traffic, else `autumn`, `rain`, `winter`, `load10`,
+`load90`; with the run's `&traffic=` where its page had one). The compare's report lists such an address for each run
+newly stuck and the most repeated new places (`tools/headless.py` `replay_rows`).
 
 ### Where some rules came from
 

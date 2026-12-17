@@ -657,7 +657,7 @@ export function cantedRailVisibility(g, world) {
 // Vertical curves of the track profile: the radius of every crest and sag over 20 m (change of
 // grade per metre), flagged under 500 m (R_MIN: data/truth.json `vertical-radius-street`, 1000 m preferred), and
 // grades over 9 %.
-function verticalCurves(g, R_MIN) {
+export function verticalCurves(g, R_MIN) {
   const pr = g.route.ground.profile, L = g.route.length, bad = new Map();
   let n = 0, minR = Infinity;
   for (let s = 10; s < L - 10; s += 2) {
@@ -703,7 +703,7 @@ function circleRadius(a, b, c) {
   const area2 = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
   return area2 > 1e-9 ? Math.min(1e6, (ab * bc * ca) / (2 * area2)) : 1e6;
 }
-function trackRadius(g, MIN_RADIUS, EXCEPTION_RADIUS) {
+export function trackRadius(g, MIN_RADIUS, EXCEPTION_RADIUS) {
   const d = g.data, lines = [['our', d.path], ['opposite', d.pathBack], ...(d.tracks || []).map((t) => [t.src || 'osm', t.p])];
   const bad = new Map(), near = new Map(), kinds = {}, nearKinds = {};
   let n = 0, minR = Infinity;
@@ -785,7 +785,7 @@ const JOIN_REACH = 2.0;
 // leaves out 2.5 m at each end and reads a corner over its 5 m window as a gentle bend: a branch held tangent at a switch
 // turned 4.5° in its first metre (line 9 s 15958) and neither saw it.
 const CORNER = 1.5, CORNER_NEXT = 1.0, CORNER_SEG = 1.5;
-function trackCorners(g) {
+export function trackCorners(g) {
   const d = g.data, lines = [['our', d.path], ['opposite', d.pathBack], ...(d.tracks || []).map((t) => [t.src || 'osm', t.smooth || t.p])];
   const bad = [], kinds = {};
   let n = 0;
@@ -813,7 +813,7 @@ function trackCorners(g) {
   return c;
 }
 
-function trackJoins(g) {
+export function trackJoins(g) {
   const ends = [];
   for (const t of g.data.tracks || []) {
     const p = t.smooth || t.p;
@@ -1123,6 +1123,35 @@ function deckClip(g, world) {
   return check('bridge-model-clear-of-deck', n, [...bad.values()]);
 }
 
+// Tile parapets share the survey's wall class. The cap is two triangles (p,q,q' and p,q',p') sharing
+// a diagonal, with a horizontal edge PARAPET_T wide at each end (tools/tile_decks.py parapet_tris).
+// A surveyed wall may have one such edge too. Match the pair in world mm: a tile boundary can split it.
+function parapetCaps(meshes) {
+  const edges = new Map(), caps = new Map();
+  for (const m of meshes) {
+    if (m.userData.part !== 'decks') continue;
+    const pos = m.geometry.attributes.position; // (unindexed, local metres, src/tileObjects.js)
+    const point = (i) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+    const key = (v) => v.toArray().map((x) => Math.round(x * 1000)).join(',');
+    const faces = new Set();
+    caps.set(m, faces);
+    for (const [lo, hi, kind] of m.userData.surfaceRanges || []) {
+      if (kind !== 'wall') continue;
+      for (let f = lo; f < hi; f++) {
+        const a = point(3 * f), b = point(3 * f + 1), c = point(3 * f + 2);
+        for (const first of [true, false]) {
+          const end = first ? b : a;
+          if (end.y !== c.y || Math.abs(end.distanceTo(c) - 0.3) > 0.001) continue;
+          const k = key(a) + '/' + key(first ? c : b), other = edges.get(k);
+          if (other && first !== other.first) { faces.add(f); other.faces.add(other.f); }
+          else edges.set(k, { faces, f, first });
+        }
+      }
+    }
+  }
+  return (h) => caps.get(h.object)?.has(h.faceIndex);
+}
+
 // Our bridges' decks as drawn (#549): every 2 m inside each span of our route, every metre across the deck (4 m past
 // both tracks), cast down from over the rails. Two ways the deck is broken: the ground under it (the terrain, the
 // level-0 survey, the OSM roads) above its underside (the bed less UNDER_DECK m) more than 8 m inside the span, and the
@@ -1136,6 +1165,9 @@ export function groundUnderDecks(g, world) {
   const meshes = [];
   world.traverse((m) => { if (m.isMesh && ['ground', 'terrain', 'dtm', 'road'].includes(m.userData.surface)) meshes.push(m); });
   const rays = new DownRays(meshes), levelOf = (h) => (h.object.userData.surface === 'dtm' ? surveyOf(h)?.[1] ?? 0 : 0);
+  // (DownRays has updated the meshes' world matrices. The line's own parapets have no survey area.)
+  const cap = parapetCaps(meshes);
+  const parapet = (h) => h.object.userData.surface === 'dtm' && (!surveyOf(h) || cap(h));
   const bad = new Map(), spans = [], tris = { ground: new Set(), deck: new Set() };
   let n = 0;
   for (const [a, b] of pr.bridges) {
@@ -1160,9 +1192,7 @@ export function groundUnderDecks(g, world) {
         const hits = rays.cast(p.x, zt + 3, -p.y, 60);
         n++; span.samples++;
         const kind = (h) => (h.object.userData.surface === 'dtm' ? `survey ${surveyOf(h)?.[0] ?? '?'}` : h.object.userData.surface);
-        // (faces of the survey's meshes that are no surveyed area, the parapets src/groundDraw.js draws on a flat deck, are neither)
-        const ours = (h) => h.object.userData.surface === 'dtm' && !surveyOf(h);
-        const deck = hits.find((h) => !ours(h) && levelOf(h) > 0), ground = hits.find((h) => !ours(h) && levelOf(h) === 0);
+        const deck = hits.find((h) => !parapet(h) && levelOf(h) > 0), ground = hits.find((h) => !parapet(h) && levelOf(h) === 0);
         if (deck && deck.point.y - zt > OVER_RAILS) count('deck', deck, deck.point.y - zt, s, l, p, kind(deck));
         // (the ground meets the deck at the abutments: counted more than 8 m inside the deck, as Profile.overBridge; a ramp's
         // end on the span is an abutment too, the deck beginning there, #594: line 17 s 4136, 7372, 14730, line 37 s 3036)
@@ -1269,10 +1299,10 @@ function stopFacts(g, truth) {
 }
 
 // data/truth.json, read once by the checks that score against its facts or take their limits from it (#224)
-async function loadTruth() {
+export async function loadTruth() {
   try { return await (await fetch('/data/truth.json', { cache: 'no-store' })).json(); } catch { return null; }
 }
-function geometryFact(truth, id) {
+export function geometryFact(truth, id) {
   const f = truth?.trackGeometry?.facts?.find((x) => x.id === id);
   if (!f) throw new Error(`data/truth.json trackGeometry ${id} is missing`);
   return f.value;

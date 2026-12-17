@@ -23073,11 +23073,29 @@
     "heading": 89.9,
     "shows": "sides",
     "source": "user, review of switch lamps (reports/review/switch-lamps.json), 2026-12-13: answered unsure, noted \"two cars for the same switch? it would be left and right, please confirm\" (one fork node of the graph reached by two ways in 2 degrees apart: edges 827 and 872, graph dc3f5662)"
+   },
+   {
+    "at": [
+     50.103519,
+     14.472719
+    ],
+    "heading": -7.4,
+    "shows": "none",
+    "source": "maintainer, 2026-12-16: Palmovka (dolní), trailing switch on the track towards Libeňský most opposite 544P and 544L. No lamp for the reverse approach."
+   },
+   {
+    "at": [
+     50.10352,
+     14.472915
+    ],
+    "heading": -7.5,
+    "shows": "none",
+    "source": "maintainer, 2026-12-16: Palmovka (dolní), trailing switch on the track towards Libeňský most opposite 544P and 544L. No lamp for the reverse approach."
    }
   ]
  },
  "switchNumbers": {
-  "note": "A facing switch's number where OSM gives none at its fork (#1252): the site's register of radio-controlled switches matched to the fork by place and way in. `at` the fork (lat, lon), `heading` the way in (degrees, east 0, north 90; the fact holds within 3 m and 30 degrees), `number` as its plate reads it (L/P the left- and right-turning switch of a pair).",
+  "note": "A facing switch's number on the plate under its lamp (#1252), from the register or the maintainer's review. A fact takes precedence over OSM. `at` is the fork (lat, lon), `heading` the way in (degrees, east 0, north 90, within 3 m and 30 degrees), `number` the plate text. L/P are the left and right switches of a pair. Each lamp has one plate. Where the graph combines both switches of a pair, `secondNumber` names the other lamp. Optional `rows` records a replacement in the register.",
   "places": [
    {
     "at": [
@@ -23708,6 +23726,309 @@
     "heading": 42.0,
     "number": "R08",
     "source": "register of radio-controlled switches, prazsketramvaje.cz 2006041262 (raw/reference/web/prazsketramvaje/2006041262.html), row \"Lihovar od Hlubočep\"; matched to its fork by place and way in (Claude, 2026-12-14, likely): at Lihovar, way in along Na Zlíchově from Zlíchovský tunel/Zlíchov (Hlubočep); straight north, right to Strakonická/new bridge"
+   },
+   {
+    "at": [
+     50.062871,
+     14.408757
+    ],
+    "heading": -162.2,
+    "number": "506",
+    "source": "maintainer, #1252 switch-numbers review 506, option D: 506 Smíchovské nádraží v obratišti"
+   },
+   {
+    "at": [
+     50.061903,
+     14.40886
+    ],
+    "heading": -21.4,
+    "number": "507",
+    "source": "maintainer, #1252 switch-numbers review 507, option B: 507 Smíchovské nádraží z obratiště"
+   },
+   {
+    "at": [
+     50.057166,
+     14.438676
+    ],
+    "heading": 173.5,
+    "number": "517L1",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: first left off the main approach from Soudní before all Vozovna Pankrác platforms"
+   },
+   {
+    "at": [
+     50.057163,
+     14.43847
+    ],
+    "heading": 173.6,
+    "number": "517L2",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: second left on that approach, 14.7 m past the first, still before all platforms"
+   },
+   {
+    "at": [
+     50.09893,
+     14.43284
+    ],
+    "heading": -24.2,
+    "number": "529L",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: first fork from Sparta via Kamenická, left towards Veletržní before 529P (OSM 4680424473 ref 529.L lies closer to the second fork)"
+   },
+   {
+    "at": [
+     50.098919,
+     14.432902
+    ],
+    "heading": -24.2,
+    "number": "529P",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: right immediately after 529L from Sparta via Kamenická, western edge of the junction (OSM nearest 4680424473 ref 529.L, then 4680424472 ref 529.P)"
+   },
+   {
+    "at": [
+     50.099073,
+     14.433249
+    ],
+    "heading": -98.9,
+    "number": "531L",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: second fork at the north edge from Veletržní, left into Antonínská (OSM 13158758404 ref 530.L duplicates the approach from Vltavská)"
+   },
+   {
+    "at": [
+     50.10349,
+     14.472855
+    ],
+    "heading": -7.5,
+    "number": "544P",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: both 544P and 544L answered A from Libeňský most, one three-way fork on the graph; one plate per lamp with its own letter (maintainer, 2026-12-16)",
+    "secondNumber": "544L"
+   },
+   {
+    "at": [
+     50.103267,
+     14.450326
+    ],
+    "heading": 173.5,
+    "number": "550",
+    "source": "maintainer, #1252 switch-numbers review 550, option A: 550 Dělnická od Libeňského mostu"
+   },
+   {
+    "at": [
+     50.10173,
+     14.4735
+    ],
+    "heading": -103.1,
+    "number": "619P",
+    "source": "maintainer, #1252 switch-numbers review 619P, option D: 619P Palmovka (horní) od Zenklovy"
+   },
+   {
+    "at": [
+     50.101209,
+     14.473414
+    ],
+    "heading": 57.5,
+    "number": "621",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: first upper Palmovka junction from Krejcárek (OSM 4142343611 ref 621 beside unnumbered 4142343612)"
+   },
+   {
+    "at": [
+     50.091527,
+     14.474628
+    ],
+    "heading": 6.2,
+    "number": "629",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: from Ohrada at the Vozovna Žižkov junction into Na Vápence (OSM 4579534231 ref 632 at 4.8 m, register 632 names the loop entrance farther east)"
+   },
+   {
+    "at": [
+     50.091716,
+     14.476272
+    ],
+    "heading": 1.2,
+    "number": "632",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: after Vozovna Žižkov into the block loop via Loudova"
+   },
+   {
+    "at": [
+     50.09081,
+     14.476705
+    ],
+    "heading": -156.4,
+    "number": "650",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: the fork within the loop on Loudova, 126 m along the turn from 632"
+   },
+   {
+    "at": [
+     50.126161,
+     14.457116
+    ],
+    "heading": -78.4,
+    "number": "659",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: from the depot at Březiněveská towards Kobylisy"
+   },
+   {
+    "at": [
+     50.044781,
+     14.412718
+    ],
+    "heading": 62.3,
+    "number": "692",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: from Přístaviště the first right off the through track into the Dvorce loop"
+   },
+   {
+    "at": [
+     50.100516,
+     14.394517
+    ],
+    "heading": -3.5,
+    "number": "706",
+    "source": "maintainer, #1252 switch-numbers review 706, option A: 706 Vítězné náměstí od Červeného Vrchu"
+   },
+   {
+    "at": [
+     50.075109,
+     14.432411
+    ],
+    "heading": 99.5,
+    "number": "723P",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: from Bruselská left to I. P. Pavlova, one three-way fork on the graph (OSM 8568930327 ref 723.P and 4715158574 ref 723.L); one plate per lamp with its own letter (maintainer, 2026-12-16)",
+    "secondNumber": "723L"
+   },
+   {
+    "at": [
+     50.0908,
+     14.437729
+    ],
+    "heading": 16.2,
+    "number": "727",
+    "source": "maintainer, #1252 switch-numbers review 727, option A: 727 Obratiště Těšnov od Bílé labutě"
+   },
+   {
+    "at": [
+     50.054025,
+     14.437122
+    ],
+    "heading": -63.1,
+    "number": "755",
+    "source": "maintainer, #1252 switch-numbers review 755, option B: 755 Na Veselí od Nuselské"
+   },
+   {
+    "at": [
+     50.05404,
+     14.437805
+    ],
+    "heading": -147.4,
+    "number": "756",
+    "source": "maintainer, #1252 switch-numbers review 756, option A: 756 Na Veselí od vozovny Pankrác"
+   },
+   {
+    "at": [
+     50.085894,
+     14.43431
+    ],
+    "heading": -105.6,
+    "number": "762",
+    "source": "maintainer, #1252 switch-numbers review 762, option A: 762 Hlavní nádraží v obratišti"
+   },
+   {
+    "at": [
+     50.077042,
+     14.516632
+    ],
+    "heading": -170.5,
+    "number": "766",
+    "source": "maintainer, #1252 switch-numbers review 766, option C: 766 Depo Hostivař v obratišti 1"
+   },
+   {
+    "at": [
+     50.076881,
+     14.516282
+    ],
+    "heading": -142.5,
+    "number": "767",
+    "source": "maintainer, #1252 switch-numbers review 767, option B: 767 Depo Hostivař v obratišti 2"
+   },
+   {
+    "at": [
+     50.086033,
+     14.431843
+    ],
+    "heading": -111.9,
+    "number": "780",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: from Masarykovo nádraží towards Hlavní nádraží (OSM 4704898322 ref 718, register 718 is at Vypich)"
+   },
+   {
+    "at": [
+     50.053045,
+     14.53634
+    ],
+    "heading": 10.2,
+    "number": "793L",
+    "source": "maintainer, 2026-12-16, and prazsketramvaje.cz register 2006041262: Nádraží Hostivař do obratiště, right then left on entry before 794 in the loop. OSM node 1134833677 ref 739.L has the digits transposed (739 is at Olšanské hřbitovy)."
+   },
+   {
+    "at": [
+     50.053004,
+     14.536149
+    ],
+    "heading": 10.8,
+    "number": "793P",
+    "source": "maintainer, 2026-12-16, and prazsketramvaje.cz register 2006041262: Nádraží Hostivař do obratiště, right then left on entry before 794 in the loop. OSM node 1134833648 ref 739.P has the digits transposed (739 is at Olšanské hřbitovy)."
+   },
+   {
+    "at": [
+     50.093131,
+     14.392601
+    ],
+    "heading": -178.0,
+    "number": "804",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: before Brusnice from Pražský hrad (OSM 3791255814 ref 510, register new 804)"
+   },
+   {
+    "at": [
+     50.079375,
+     14.419576
+    ],
+    "heading": -101.5,
+    "number": "807",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: from Národní třída into Lazarská (OSM 4704961774 ref 679, register cancelled 679 and new 807)"
+   },
+   {
+    "at": [
+     50.050548,
+     14.482041
+    ],
+    "heading": -87.3,
+    "number": "811",
+    "source": "maintainer, #1252 switch-numbers review 811, option A: 811 Spořilov v obratišti"
+   },
+   {
+    "at": [
+     50.070802,
+     14.434106
+    ],
+    "heading": 87.0,
+    "number": "814",
+    "source": "maintainer, #1252 switch-numbers review 814, option A: 814 Zvonařka"
+   },
+   {
+    "at": [
+     50.094301,
+     14.390784
+    ],
+    "heading": -166.3,
+    "number": "R02",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: first turnout into the depot from Prašný most"
+   },
+   {
+    "at": [
+     50.071843,
+     14.487593
+    ],
+    "heading": -171.6,
+    "number": "R05",
+    "source": "maintainer, #1252 switch-numbers review and prazsketramvaje.cz register 2006041262: R05 and 605 both answered A, the white lamp in the street photo appears to read R05 in place of 605",
+    "rows": [
+     "R05",
+     "605"
+    ]
    }
   ]
  }

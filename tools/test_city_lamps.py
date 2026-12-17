@@ -63,6 +63,35 @@ LAMPS = """async ([NEAR, AWAY]) => {
   return out;
 }"""
 
+# Two physical indicators on one graph fork. Use a separate drawing so a throw cannot affect the ride.
+PAIRS = """async () => {
+  const { CityLamps } = await import('/src/cityLamps.js');
+  const graph = window.ride.switchLamps.graph, records = (await (await fetch('/data/city.placement.json')).json()).switches;
+  return [[3609, '544'], [2082, '723']].map(([trunk, base]) => {
+    const source = records.find(r => r.trunk === trunk);
+    // Allow the test to run against data predating these plates.
+    const rec = source.secondLamp || source.secondNumber ? source : { ...source, number: base + 'P',
+      secondNumber: base + 'L', secondLamp: [source.lamp[0] + 1, source.lamp[1], 2] };
+    const L = new CityLamps([rec], graph, {z: () => 230}), sw = graph.switchAt(trunk);
+    const original = sw.set, names = L._names(sw), leg = dir => sw.legs.find(k => names.get(k) === dir);
+    const result = {base, built: !!source.secondLamp};
+    try {
+      sw.set = leg('straight');
+      L.look(rec.lamp[0], rec.lamp[1]);
+      const state = t => { L.update(t); return L.list().map(l => l.dir); };
+      result.plates = [...L.drawn.values()].map(l => l.mesh.userData.plate);
+      result.anchors = [...L.drawn.values()].every(l => l.mesh.position.x === l.rec.lamp[0] && -l.mesh.position.z === l.rec.lamp[1]);
+      result.straight = state(0);
+      sw.set = leg('right'); result.moving = state(1); result.right = state(2);
+      sw.set = leg('left'); state(3); result.left = state(4);
+      L.look(rec.lamp[0]+500, rec.lamp[1]);
+      result.remaining = L.group.children.length;
+    } finally { sw.set = original; }
+    return result;
+  });
+}"""
+
+
 THROW = """async () => {
   const A = window.ride, R = A.ride, L = A.switchLamps, n = R.nextSwitch(400);
   const lamp = () => L.list().find((l) => l.trunk === n.sw.trunk);
@@ -213,6 +242,13 @@ def main():
             page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&radio=0&at={AT[0]},{AT[1]}&dir=1&trams=0", timeout=120000)
             page.wait_for_function("() => window.ride", timeout=120000)
             r = page.evaluate(LAMPS, [NEAR, AWAY])
+            for pair in page.evaluate(PAIRS):
+                print("paired lamps", pair)
+                check(pair["plates"] == [pair["base"] + side for side in "PL"], f"one plate on each lamp: {pair}")
+                check(pair["anchors"] and pair["remaining"] == 0, f"both lamp mounts and their release: {pair}")
+                check(pair["straight"] == ["straight", "straight"] and pair["moving"] == ["undetermined", "straight"]
+                      and pair["right"] == ["right", "straight"] and pair["left"] == ["straight", "left"],
+                      f"each lamp shows only its own turn: {pair}")
             if shots:
                 os.makedirs(shots, exist_ok=True)
                 page.screenshot(path=os.path.join(shots, "lamp-before.png"))

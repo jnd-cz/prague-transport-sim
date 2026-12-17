@@ -31,7 +31,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SYNTHETIC = r"""async () => {
   const THREE = await import('three');
   const rigged = await import('/src/rigged.js');
-  const { T3 } = await import('/src/tram.js');
+  const { T3, Tram } = await import('/src/tram.js');
+  const { tramLights } = await import('/src/lamps.js');
   const models = await import('/src/models.js');
   // (its files from its manifest; the registry gives the sets their fleet numbers)
   const vehicles = await import('/src/vehicles.js');
@@ -155,6 +156,31 @@ SYNTHETIC = r"""async () => {
   out.lamps.far = shown(a.getObjectByName('R_lamps')) && shown(b.getObjectByName('R_lamps')) && rear();
   out.levels = [a.userData.rig.full.visible, a.userData.rig.light.visible];
   out.glass = proto.template.getObjectByName('R_glass').material.userData.opacity;
+
+  // The other detailed model, classic 6938, has no rig. Check the actual per-car
+  // colours, including partial poses, and that a second set gets its own colours.
+  await models.loadDetailedT3('/assets/t3/t3.gltf');
+  const classic = () => models.makeT3({ line: '17', cars: 2, vehicle: 't3' });
+  const train = classic(), other = classic();
+  const read = set => set.userData.cars.map(car => ['corner', 'extra', 'rev'].flatMap(fn => level(car, fn)));
+  const pose = s => { models.poseT3(train, s); return read(train); };
+  out.classic = { kind: train.userData.kind, tail: read(train), day: pose({ tail: false }),
+    stop: pose({ braking: true }), first: pose({ braking: false, track: 1 }), both: pose({ track: 2 }),
+    reverse: pose({ reverse: true, track: 0 }), partial: pose({ doors: 1 }), other: read(other) };
+  // Drive the same two-car circuits through each menu model, with the head on
+  // the leading car only. Compare the rendered colour ratios, not the pose flags.
+  const simple = models.makeT3({ line: '17', cars: 2, vehicle: 't3simple' });
+  out.circuits = [simple, train, m].map(set => {
+    const t = new Tram(2);
+    t.eq.mode = 'advanced'; t.eq.park(false);
+    const states = [[0, 1], [2, 1], [38, 1], [40, 1], [0, -1], [0, 0]].map(([brake, direction]) => {
+      t.eq.pedal.brake = brake; t.eq.direction = direction; t.update(1 / 60);
+      models.poseT3(set, tramLights(t, { night: false, high: false, held: false }));
+      return set.userData.cars.map(car => ['head', 'corner', 'extra', 'rev'].map(fn => level(car, fn)[0]));
+    });
+    return { kind: set.userData.kind, states };
+  });
+  models.disposeModel(simple); models.disposeModel(train); models.disposeModel(other);
   return out;
 }"""
 
@@ -254,6 +280,18 @@ def main():
                 s["lamps"]["tails"] == s["lamps"]["far"] == [[0.75, 0.75, 0.2, 0.2]] * 2
                 and s["lamps"]["brakes"] == s["lamps"]["rearOnly"] == [[2, 2, 0.2, 0.2]] * 2
                 and s["lamps"]["all"] == [[2, 2, 2, 2]] * 2 and s["lamps"]["day"] == [[0.2] * 4] * 2,
+                "the three menu models react to BK10, K2, K1 and the reverser on both cars": (
+                    [x["kind"] for x in s["circuits"]] == ["simple", "classic", "rigged"]
+                    and all(x["states"] == [[[head, *tail] for head in (2, .2)]
+                                            for tail in ([.2, .2, .2], [2, .2, .2], [2, .2, .2], [2, 2, .2], [.2, .2, 2], [.2, .2, .2])]
+                            for x in s["circuits"])),
+                "classic 6938 corner tails and stops, supplementary pair and reversing light on both cars": (
+                    s["classic"]["kind"] == "classic"
+                    and s["classic"]["tail"] == s["classic"]["other"] == [[.75, .75, .2, .2, .2]] * 2
+                    and s["classic"]["day"] == [[.2] * 5] * 2
+                    and s["classic"]["stop"] == s["classic"]["first"] == [[2, 2, .2, .2, .2]] * 2
+                    and s["classic"]["both"] == [[2, 2, 2, 2, .2]] * 2
+                    and s["classic"]["reverse"] == s["classic"]["partial"] == [[.2, .2, .2, .2, 2]] * 2),
                 "the high beams' glow on the leading car, at its headlights (7.0 m ahead, 1.2 m up)": s["lamps"]["beams"] == [True, False]
                 and s["lamps"]["beamAt"] and 6.9 < s["lamps"]["beamAt"][0][2] < 7.2 and 0.8 < s["lamps"]["beamAt"][0][1] < 1.3,
             }

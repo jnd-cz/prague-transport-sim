@@ -33,17 +33,9 @@ import { carTypeOf } from './carTypes.js';
 import { Feeding } from './electric.js';
 import { CROWD_MAX, crowdPlaces, platformsOf, stopOf } from './platformRules.js';
 
-// Passenger demand by time of day (weekday): morning and afternoon peaks, quiet nights.
-const DEMAND = [[0, 0.3], [5, 0.35], [6, 1.0], [7, 2.2], [8.5, 2.3], [9.5, 1.3], [11, 1.0], [14, 1.3],
-  [15.5, 2.0], [17.5, 2.0], [19, 1.1], [21, 0.7], [23, 0.4], [24, 0.3]];
-export function demandAt(sec) {
-  const h = ((sec / 3600) % 24 + 24) % 24;
-  for (let i = 1; i < DEMAND.length; i++) {
-    const [h1, v1] = DEMAND[i], [h0, v0] = DEMAND[i - 1];
-    if (h <= h1) return v0 + ((v1 - v0) * (h - h0)) / (h1 - h0);
-  }
-  return 0.3;
-}
+// Passenger demand by time of day and a stop's crowd: src/stopCrowd.js (one rule with a run on the city's page, #1203)
+import { demandAt, crowdAt } from './stopCrowd.js';
+export { demandAt };
 
 export const fmtTime = (sec) => {
   sec = ((Math.floor(sec) % 86400) + 86400) % 86400;
@@ -59,10 +51,10 @@ export const fmtDev = (d) => {
 // (#249) those walking in while the tram stands at a stop (src/game.js _updateRunners): their walk and their run (m/s, the base and
 // the drawn span); one runs once a walk would not reach the door RUN_IF s before the departure time but a run would RUN_HOPE s after
 // it; WAITED_FOR points each one running for the tram the driver waited for who got on
-const WALK_V = [1.2, 0.3], RUN_V = [3.4, 0.6], RUN_IF = 2, RUN_HOPE = 8, WAITED_FOR = 5;
+export const WALK_V = [1.2, 0.3], RUN_V = [3.4, 0.6], RUN_IF = 2, RUN_HOPE = 8, WAITED_FOR = 5;
 // (#942) one walking or running in joins their door from where they are once this near it along the platform (m) with the doors
 // passable, and goes on at their own pace: with nobody at the door straight to the step foot (src/passengers/boarding-state.js)
-const JOIN_D = 2.5;
+export const JOIN_D = 2.5;
 // (#945) the stop's crowd sets off for the doors as the tram rolls in: from COME_V m/s on, within COME_NEAR m of the sign,
 // to where its front will stand: the sign, or behind a tram standing in the way (standing REBIND_D m or more from there, a
 // driver stopping short, they pick their doors again on its arrival from where they stand); each at a pace by the way to
@@ -102,13 +94,7 @@ export class Game {
     this.doorsMovingFlag = false;
     this.overspeedAcc = 0;
     this.comfortAcc = 0;
-    // climate (T3SUCS, DPP training manual): saloon seat heaters 0/1/2, cab fan heater (kalorifer)
-    // 0 off / 1 fan / 2 half / 3 full, flap for the accelerator resistors' waste heat; the outdoor
-    // temperature comes from the menu (real Prague weather, or a fixed season)
-    const tout = opts.toutAt ? opts.toutAt(this.clock) : 12;
-    const preheated = tout < 12;
-    this.climate = { saloon: preheated ? 2 : 0, cab: preheated ? 3 : 0, flap: preheated, tout,
-      tin: preheated ? 15 : tout + 1, tcab: preheated ? 17 : tout + 1, warned: 0 };
+    this._initClimate();
     this.deadmanHeld = false;
     this.deadmanTimer = 0;
     this.action = null; // { label, t, done }
@@ -211,16 +197,11 @@ export class Game {
     const segs = this.segments;
     const oursAt = (i) => new Set(segs.filter((g, k) => g.from <= i && (segs[k + 1]?.from ?? Infinity) >= i).map((g) => g.line));
     this.stops = this.data.stops.map((s, i) => {
-      const central = i > n * 0.25 && i < n * 0.7 ? 1 : 0;
       const request = !!s.request;
-      const demand = demandAt(this.trip[i]); // peak hours bring crowds
-      let waiting = Math.floor(r() * (8 + central * 14) * demand);
-      if (request && r() < 0.55) waiting = 0;
-      const alightFrac = 0.08 + r() * 0.25 + central * 0.05;
-      // (the late runners' draws, kept so that the stream after them stays: they are drawn no more, those walking in who see the
-      // tram and can still catch it run, _updateRunners; #249)
-      if (r() < 0.35) r();
-      r();
+      // (the crowd: src/stopCrowd.js, its draws in the order they were here; those waiting for other lines only where other lines
+      // stop: the platform's day tram lines, tools/build_line.py, #249)
+      const others = s.lines ? s.lines.filter((l) => !oursAt(i).has(l)).length : null;
+      const { waiting, alightFrac, come, ambient } = crowdAt(r, i, n, { request, sched: this.trip[i], others });
       const stop = {
         i, name: s.name, request,
         // the front stops beside the stop sign (D 1/2 § 27.6; tools/build_line.py, #258)
@@ -230,18 +211,10 @@ export class Game {
         waiting, alightFrac, alight: 0,
         arrived: false, served: false, done: false, departClock: null,
       };
-      if (request && r() < 0.5) stop.alightFrac = 0;
-      // (#249: how many wait for us here on the mean at demand 1, the draw's above: those coming while we stand, _comeTo)
-      stop.come = i === n - 1 ? 0 : (4 + central * 7) * (request ? 0.45 : 1);
+      stop.come = come;
       this._stopZone(stop);
-      // those waiting for other lines (drawn only: src/gameView.js), who stay when we leave: only where other lines stop (the
-      // platform's day tram lines, tools/build_line.py; #249: none left waiting where our line alone
-      // stops), more with more lines and at busier times. Without the lines, two others.
-      // (one draw either way: the stream after it stays)
-      const others = s.lines ? s.lines.filter((l) => !oursAt(i).has(l)).length : 2, u = r();
-      stop.ambient = others === 0 ? 0 : request ? Math.floor(u * 2) : Math.floor(u * others * (3 + central * 3) * demand);
-      stop.otherLines = others;
-      if (i === n - 1) { stop.waiting = 0; stop.alightFrac = 1; }
+      stop.ambient = ambient;
+      stop.otherLines = others ?? 2;
       // the run continues as its next line here: those aboard may stay (#249), the stop's share alights as anywhere
       const change = this.segments.find((g) => g.from === i && g.from > 0);
       if (change) stop.lineChange = change.line;
@@ -926,20 +899,20 @@ export class Game {
   // leaves form short, very slippery patches (drawn as a dark leaf mash on and between the rails);
   // in snow, feet (and cars) pack snow and ice into the rails where they cross the track (the
   // pedestrian crossings, ±4 m: ~5 % of line 17; road junctions would be the next to add).
-  _initAdhesion() {
+  _initAdhesion(rand = this.rand) {
     this.muBase = ADHESION[this.weather] ?? ADHESION.dry;
     this.patches = [];
     this.icy = this.weather === 'snow' ? this.data.crossings.map((s) => [s - 4, s + 4]) : [];
     this.leafSmears = []; // { s, lat, turn, size }: the mash's smears, drawn by src/gameView.js
     if (this.weather !== 'leaves') return;
-    for (let s = 150 + this.rand() * 200; s < this.route.length - 50; s += 180 + this.rand() * 420) {
-      const len = 15 + this.rand() * 45;
+    for (let s = 150 + rand() * 200; s < this.route.length - 50; s += 180 + rand() * 420) {
+      const len = 15 + rand() * 45;
       this.patches.push([s, s + len]);
       // overlapping irregular smears, thickest in the middle of the patch
-      for (let k = s; k < s + len; k += 1.6 + this.rand() * 1.4) {
-        const turn = this.rand() * Math.PI * 2;
-        const size = (1.4 + this.rand() * 1.4) * (0.6 + 0.4 * Math.sin(Math.PI * (k - s) / len));
-        this.leafSmears.push({ s: k, lat: (this.rand() - 0.5) * 1.2, turn, size });
+      for (let k = s; k < s + len; k += 1.6 + rand() * 1.4) {
+        const turn = rand() * Math.PI * 2;
+        const size = (1.4 + rand() * 1.4) * (0.6 + 0.4 * Math.sin(Math.PI * (k - s) / len));
+        this.leafSmears.push({ s: k, lat: (rand() - 0.5) * 1.2, turn, size });
       }
     }
   }
@@ -1193,13 +1166,14 @@ export class Game {
   // those off walk too; #942, before along the edge through the first waiting row). With the doors passable they join its queue from
   // where they are, JOIN_D before it (_updateRunners). Each with a look of their own (look: src/people.js's person number; model: the
   // box figure's shirt), kept into the tram (the passenger core's boarder is `who` them, src/passengerView.js). (from: 'back' or
-  // 'front' for the tests, tools/test_people.py; drawn the same)
-  _spawnWalker(st, from = null) {
+  // 'front' for the tests, tools/test_people.py; drawn the same). at: { s, lat, look } where they come from instead, a
+  // platform's access on the city's page (src/rideGame.js _comeOnFoot, #1203; look: the walker's, null its own); the same draws
+  _spawnWalker(st, from = null, at = null) {
     const r = this.comeRand, [lo, hi] = this.platformEnds(st), u = r();
-    const s = (from ? from === 'back' : u < 0.5) ? lo - 1 : hi + 1;
+    const s = at ? at.s : (from ? from === 'back' : u < 0.5) ? lo - 1 : hi + 1;
     const [car, door] = this.frontOnly ? [0, 'Front'] : this._nearestDoor(s);
-    const look = (r() * 4294967296) >>> 0;
-    this.runners.push({ walk: true, st, car, door, look, model: look % 10, s, lat: -(st.walk.lane - 0.2 + r() * 0.4), v: WALK_V[0] + r() * WALK_V[1],
+    const drawn = (r() * 4294967296) >>> 0, look = at?.look ?? drawn, lane = -(st.walk.lane - 0.2 + r() * 0.4);
+    this.runners.push({ walk: true, st, car, door, look, model: look % 10, s, lat: at ? at.lat : lane, v: WALK_V[0] + r() * WALK_V[1],
       vRun: RUN_V[0] + r() * RUN_V[1], ran: false, target: this.doorS(car, door), state: 'walk' });
   }
 
@@ -1619,10 +1593,20 @@ export class Game {
     this.msg(t(key), 'info', 2.5);
   }
 
+  _initClimate() {
+    // climate (T3SUCS, DPP training manual): saloon seat heaters 0/1/2, cab fan heater (kalorifer)
+    // 0 off / 1 fan / 2 half / 3 full, flap for the accelerator resistors' waste heat; the outdoor
+    // temperature comes from the menu (real Prague weather, or a fixed season)
+    const tout = this.opts.toutAt ? this.opts.toutAt(this.clock) : 12;
+    const preheated = tout < 12;
+    this.climate = { saloon: preheated ? 2 : 0, cab: preheated ? 3 : 0, flap: preheated, tout,
+      tin: preheated ? 15 : tout + 1, tcab: preheated ? 17 : tout + 1, warned: 0 };
+  }
+
   // Indoor temperature of the saloon (per car; the set is heated alike from the first car) and
   // of the cab: heaters, waste heat of the resistors through the flap, passengers' body heat,
   // losses through the body and much larger ones while the doors are open.
-  _updateClimate(dt) {
+  _updateClimate(dt, scoring = true) {
     const c = this.climate, tram = this.tram, cars = tram.cars;
     if (this.opts.toutAt) c.tout = this.opts.toutAt(this.clock);
     const seat = [0, 3000, 10000][c.saloon] * cars;
@@ -1638,7 +1622,7 @@ export class Game {
     c.tcab += ((kal - 60 * (c.tcab - c.tout) - mix * (c.tcab - c.tin)) / 1.5e5) * dt;
     // passengers mind the cold below ~12 °C, and heat the driver caused (heating or the flap
     // on a warm day): above 27 °C and more than 4 K over the outside temperature
-    if (tram.passengers > 0) {
+    if (scoring && tram.passengers > 0) {
       const bad = Math.max(0, 12 - c.tin) + Math.max(0, c.tin - Math.max(27, c.tout + 4));
       if (bad > 0) {
         const pts = bad * 0.04 * dt * (0.5 + tram.passengers / 60);

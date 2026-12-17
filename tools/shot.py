@@ -22,6 +22,9 @@ python -P -E tools/shot.py --line 17 --s 18149 --view review --drawn            
                                                                    # side, as a labelled grid (#1020)
     python -P -E tools/shot.py --line 37 --s 0 --view review --at 5959,688 --cams "110,8,20;290,8,20" --jpg
     python -P -E tools/shot.py --line 37 --s 0 --view review --at 5959,688 --out docs/reviews/1020/liben.jpg
+    python -P -E tools/shot.py --line city --view review --at=-725.3,-2598.9 --cams "355,6,28" --plain
+                                                                   # the city's tiles (src/cityMain.js), the window
+                                                                   # round the camera alone: every tile is too many
                                                                    # one picture of at most 200 KB for docs/reviews/
 
 Writes individual PNGs, a labelled side-by-side PNG, and camera/data hashes to reports/shots/; with several cameras
@@ -304,7 +307,10 @@ def capture(browser, root, line, s, view, output, timeout, pose=None, target=Non
                 # hold where the camera was before it (#689)
                 page.evaluate('() => { for (const s of window.nearBatches?.sets ?? []) s.dirty = true; }')
                 count = page.evaluate('window.drawCount')
-                page.wait_for_function('n => window.drawCount > n', arg=count, timeout=remaining())
+                if count is None:  # (the city's page counts no draws: it draws every frame, src/cityMain.js)
+                    page.evaluate('() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))')
+                else:
+                    page.wait_for_function('n => window.drawCount > n', arg=count, timeout=remaining())
                 page.screenshot(path=str(dst), timeout=remaining())
                 # what of them the picture holds: per set its range, drawn and kept instances, and how far its fill is from
                 # the camera (0: filled round it)
@@ -437,9 +443,15 @@ def numbers(text, n, m=None):
     return v
 
 
+def line_arg(v):
+    """--line: a line's number, or `city`."""
+    return v if v == 'city' else int(v)
+
+
 def main(argv=None, root=ROOT):
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--line', type=int, help='the line (with --place, the place\'s)')
+    ap.add_argument('--line', type=line_arg, help='the line (with --place, the place\'s), or `city`: the city\'s tiles in a '
+                    'review view with --at (src/cityMain.js, #1152)')
     ap.add_argument('--s', type=float, help='the route position (not needed by a review view with --at or --place)')
     ap.add_argument('--view', choices=('cab', 'chase', 'review'), default='cab')
     ap.add_argument('--ref', help='reference directory or git revision, drawn at the same cameras (none unless given; '
@@ -557,7 +569,9 @@ def main(argv=None, root=ROOT):
     if a.s is None and not (a.view == 'review' and at):
         ap.error('--s, or a review view with --at or --place')
     s = 0.0 if a.s is None else a.s
-    if a.line <= 0 or not math.isfinite(s) or s < 0 or not math.isfinite(a.timeout) or a.timeout <= 0:
+    if a.line == 'city' and not (a.view == 'review' and at):
+        ap.error('--line city: the city\'s page has no route, only its review view with --at')
+    if (a.line != 'city' and a.line <= 0) or not math.isfinite(s) or s < 0 or not math.isfinite(a.timeout) or a.timeout <= 0:
         ap.error('s must be finite and nonnegative; timeout must be finite and positive')
     if cams is None and a.view == 'review' and at:  # (the camera is known before the page: it goes into the name)
         if frm:
@@ -605,7 +619,7 @@ def main(argv=None, root=ROOT):
                 main_picture = currents[0]
                 if a.ref:
                     refs = [work / f'{n}-reference.png' for n in names]
-                    with checkout(root, reference_rev or a.ref, a.cache, a.line) as other:
+                    with checkout(root, reference_rev or a.ref, a.cache, None if a.line == 'city' else a.line) as other:
                         theirs = capture(browser, other, a.line, s, a.view, refs[0], a.timeout, target=nows[0]['target_xy'],
                                          dist=a.dist, pitch=a.pitch, picks=picks, plain=a.ref_plain, weather=a.weather,
                                          drawn=a.drawn, page_view=page_view,

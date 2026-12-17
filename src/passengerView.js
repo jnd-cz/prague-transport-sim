@@ -14,6 +14,7 @@
 // platform and on to its nearer end, and goes (at a Vienna-type stop across the car lane, and along the sidewalk: src/platformRules.js
 // stopWalk). With the front door alone open (Dveře I), one sent there from the other car is the same figure on.
 import * as THREE from 'three';
+import { walkOff, walkOffStep } from './platformRules.js';
 
 // m/s from the crowd's place, or where a runner stopped, to the queue (only drawn: the core has them queued already): the offset
 // closed in about EASE_T s, at least EASE and at most RUSH (a hurried run, those far from their door once the tram stands; the
@@ -21,11 +22,9 @@ import * as THREE from 'three';
 // their way to the steps faster if need be, up to SPRINT (_due); at a run from RUN_V
 const EASE = 1.3, EASE_T = 1.2, RUSH = 3.4, SPRINT = 5, RUN_V = 2.2;
 const LEAVE = 3; // s an alighter walks on after the core lets them go, where the platform is not known
-// the alighters' walk once the core lets them go, two steps out of their door (src/passengers/exit-flow.js GAME_PACE out): m/s;
-// to the stop's lane (src/platformRules.js stopWalk), each a little either side of it (m), towards it at most this share of the
-// step (across the car lane to the sidewalk at a Vienna-type stop nearly straight); m short of the platform's end where they go
-// (past it on a Vienna-type stop's sidewalk), m at least from where they start; s at most; rad/s
-const OFF_V = 1.3, OFF_SPREAD = 0.08, OFF_SIDE = 0.8, OFF_CROSS = 0.95, OFF_SHORT = 0.3, OFF_PAST = 2, OFF_MIN = 3, OFF_MAX = 90, TURN_V = 4;
+// Alighters without a footway: m short of the platform's end where they go (past it on a Vienna-type
+// stop's sidewalk), m at least from where they start; s at most; turning speed (rad/s)
+const OFF_SHORT = 0.3, OFF_PAST = 2, OFF_MIN = 3, OFF_MAX = 90, TURN_V = 4;
 const SHIRTS = [0x8b2f2f, 0x2f4f8b, 0x3c6b3c, 0x666666, 0xc29a3a, 0x222222, 0x8a5a9a, 0xd0d0d0, 0x2a5c63, 0xa8523a]; // (the stop crowd's, src/models.js)
 const TURN_BACK = new THREE.Matrix4().makeRotationY(Math.PI / 2); // (src/people.js multiplies a record's matrix by its TURN)
 const UP = new THREE.Vector3(0, 1, 0);
@@ -103,7 +102,7 @@ export class PassengerView {
           const yaw = heading ?? level.yaw + (a.heading ?? 0); // (the world's, as an object's rotation about the up)
           this._q.setFromAxisAngle(UP, yaw);
           r.m.compose(p, this._q, this._s.set(fit.x, fit.y, fit.z)).multiply(TURN_BACK);
-          s.lastOut = { p: p.clone(), yaw, egress: a.outsideAt != null };
+          s.lastOut = { p: p.clone(), yaw, egress: a.outsideAt != null ? a : null };
         }
         s.walked += extra;
         s.t = t;
@@ -176,7 +175,15 @@ export class PassengerView {
   // way they faced for a few seconds
   _ghost(s, t) {
     const g = { key: s.key, p: s.lastOut.p, yaw: s.lastOut.yaw, n: s.n, shirt: s.shirt, t0: t, t, walked: s.walked, along: null };
-    const game = this.game, route = game.route, q = route.nearest(g.p.x, -g.p.z);
+    const game = this.game, route = game.route;
+    // At a footway the simulation walks this person to the access and hands them to traffic (#1203).
+    if (s.lastOut.egress.walkOff) {
+      g.along = s.lastOut.egress.walkOff;
+      g.before = g.walked;
+      g.dy = g.p.y - game.profile.height(g.along.s);
+      return g;
+    }
+    const q = route.nearest(g.p.x, -g.p.z);
     if (!q || q.d > 8) return g;
     // (the stop ahead, or the one just left: one let go after the tram has gone on)
     const st = [game.stops[game.nextStop], game.stops[game.nextStop - 1]].find((x) => {
@@ -185,13 +192,12 @@ export class PassengerView {
       return q.s > lo - 15 && q.s < hi + 15;
     });
     if (!st) return g;
-    const o = route.at(q.s), [lo, hi] = game.platformEnds(st), dir = hi - q.s < q.s - lo ? 1 : -1, w = st.walk;
+    const o = route.at(q.s), [lo, hi] = game.platformEnds(st), w = st.walk;
+    const dir = hi - q.s < q.s - lo ? 1 : -1;
     const end = w.vienna ? (dir > 0 ? Math.max(hi + OFF_PAST, q.s + 2 * OFF_MIN) : Math.min(lo - OFF_PAST, q.s - 2 * OFF_MIN))
       : dir > 0 ? Math.max(hi - OFF_SHORT, q.s + OFF_MIN) : Math.min(lo + OFF_SHORT, q.s - OFF_MIN);
-    g.along = {
-      s: q.s, lat: -o.hy * (g.p.x - o.x) + o.hx * (-g.p.z - o.y), dir, lane: -(w.lane + ((s.n % 5) - 2) * OFF_SPREAD),
-      end, dy: g.p.y - game.profile.height(q.s), side: w.vienna ? OFF_CROSS : OFF_SIDE,
-    };
+    g.along = walkOff(st, q.s, -o.hy * (g.p.x - o.x) + o.hx * (-g.p.z - o.y), s.n, dir, end);
+    g.dy = g.p.y - game.profile.height(q.s);
     return g;
   }
 
@@ -205,15 +211,13 @@ export class PassengerView {
       g.p.x += Math.cos(g.yaw) * 1.2 * dt; g.p.z -= Math.sin(g.yaw) * 1.2 * dt; g.walked += 1.2 * dt;
       return true;
     }
-    if (t - g.t0 > OFF_MAX || (a.dir > 0 ? a.s >= a.end : a.s <= a.end)) return false;
+    if (a.access ? a.done : t - g.t0 > OFF_MAX || (a.dir > 0 ? a.s >= a.end : a.s <= a.end)) return false;
     if (dt === 0) return true;
-    const game = this.game, route = game.route, step = OFF_V * dt;
-    // (to their lane from either side: the core lets them go 3.1 m right of the cars' middle, two steps out of the door)
-    const side = Math.max(-step * a.side, Math.min(step * a.side, a.lat - a.lane)), ds = a.dir * Math.sqrt(step * step - side * side);
-    const h = route.heading(a.s, 3);
-    a.lat -= side; a.s += ds; g.walked += step;
-    const o = route.offset(a.s, a.lat);
-    g.p.set(o.x, game.profile.height(a.s) + a.dy, -o.y);
+    const game = this.game, route = game.route, h = route.heading(a.s, 3);
+    if (a.access) g.walked = g.before + a.walked;
+    else g.walked += walkOffStep(a, dt);
+    const ds = a.ds, side = a.across, o = route.offset(a.s, a.lat);
+    g.p.set(o.x, game.profile.height(a.s) + g.dy, -o.y);
     // (the way: ds along the track, side to its right; a yaw as the world's rotation about the up, x = cos, -z = sin)
     const wx = ds * h.hx + side * h.hy, wy = ds * h.hy - side * h.hx;
     let d = Math.atan2(wy, wx) - g.yaw;

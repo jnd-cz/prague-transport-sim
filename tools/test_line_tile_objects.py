@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A line's world with its buildings and trees from the city's tiles (#1145; src/main.js `?ground=tiles&objects=tiles`,
-src/tileObjects.js): python -P -E tools/test_line_tile_objects.py [LINE]
-(tools/serve.py's handler on a free port; needs data/ with the line and the city's tiles' buildings and trees).
-The line (23, the shortest to load) is opened with the switch: the page builds no tree and of the buildings only the
-bridge models, the tiles' objects are held for the tiles the ground draws and for every tile to the fog's end round
-the camera, each tree of the held tiles' files is drawn once, and the trees take the weather (another colour in
-autumn, thinner in winter, their own again when dry)."""
+"""A line's world from the city's tiles (#1145; src/main.js, src/tileObjects.js): python -P -E tools/test_line_tile_objects.py [LINE]
+(tools/serve.py's handler on a free port; needs data/ with the line and the city's tiles' layers).
+The line (23, the shortest to load): the page builds no building, tree, zebra or deck of its own and reads no line
+Geoportál or feature file (the line's own world went, maintainer, 2026-12-15), the tiles' objects are held for the
+tiles the ground draws and for every tile to the fog's end round the camera, each tree of the held tiles' files is
+drawn once, and the trees take the weather (another colour in autumn, thinner in winter, their own again when dry).
+Then a shift starts and the dev overlay (F8) shows a placeholder for every record of the held tiles of each kind no
+model draws (src/debugOverlay.js)."""
 import faulthandler
 import json
 import os
@@ -24,6 +25,29 @@ class Quiet(serve.NoCache):
     def log_message(self, *args):
         pass
 
+
+# the held tiles' records of each kind the overlay stands a placeholder for, and the placeholders it shows
+FEATS = """async () => {
+  const { PLACEHOLDER } = await import('/src/features.js'), want = {};
+  for (const f of window.tileObjects.feats.values()) for (const k of f.kinds()) if (PLACEHOLDER[k]) want[k] = (want[k] || 0) + f.of(k).length;
+  return want;
+}"""
+SHOWN = """() => { const shown = {}; window.scene.traverse((o) => { if (o.isInstancedMesh && o.name.startsWith('placeholder:')) shown[o.name.slice(12)] = o.count; }); return shown; }"""
+
+# The classic page still draws its rock tunnels. The survey stops short of both mouths of this sloping one.
+TUNNEL = """async () => {
+  const { Group } = await import('three'), { Route } = await import('/src/route.js');
+  const { buildRockTunnels } = await import('/src/structures.js'), { DownRays } = await import('/tools/lint.js');
+  const group = new Group(), route = new Route([[0, 0], [20, 0]]), height = (s) => 100 + 0.04 * s;
+  const under = [{ c: 'road', ring: [[6, -2], [6, 6], [14, 6], [14, -2]] }];
+  buildRockTunnels(group, route, { profile: { height, lift: () => 0 }, terrain: { height: () => 120 }, dtm: { under } }, [[4, 16]], 8.5);
+  const rays = new DownRays(group.children.filter((m) => m.userData.surface === 'support'));
+  const floor = (s, lat) => rays.cast(s, height(s) + 2.5, -lat, 9)[0]?.point.y;
+  return [[4.5, 0], [15.5, 5], [10, 0], [3, 0], [17, 0], [5, 7]].map(([s, lat]) => {
+    const z = floor(s, lat);
+    return z == null ? null : Math.round((z - height(s)) * 100);
+  });
+}"""
 
 STATE = """async () => {
   const O = window.tileObjects;
@@ -55,8 +79,7 @@ STATE = """async () => {
   for (const ms of O.held.values()) for (const m of ms) if (m.userData.part === 'decks') { decks[0]++; if (m.userData.surface === 'dtm') decks[1]++; }
   for (const ms of O.held.values()) for (const m of ms) if (m.userData.litter) litHidden.push(m.visible);
   return { settled: O.settled, held: [...O.held.keys()], drawn: [...window.groundTiles.drawn.keys()], want: [...(O.want || [])],
-    wireFromFile: !!window.lineStart?.wireFromFile, geo: !!window.lineStart?.geo, builtWays: !!window.lineStart?.builtWays,
-    lineFeatures: !!window.lineStart?.features, spans: window.lineStart?.spans ?? 0,
+    wireFromFile: !!window.lineStart?.wireFromFile, builtWays: !!window.lineStart?.builtWays, spans: window.lineStart?.spans ?? 0,
     tileFeatures: O.fetched.features, tilePoles: O.fetched.poles, tileSpans: O.fetched.spans,
     railsDrawn: [...O.held.values()].flat().filter((m) => m.userData.part === 'rail').length,
     layers: O.layers && [...O.layers], fetched: O.fetched, times: window.worldTimes, lineBuildings, lineTrees, treeLog: !!window.world.userData.treeLog,
@@ -93,9 +116,18 @@ def main():
             page = browser.new_context(viewport={"width": 900, "height": 600}).new_page()
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on("request", lambda q: fetched.append(q.url))
-            page.goto(f"http://127.0.0.1:{server.server_port}/?line={line}&seed=1&ground=tiles&objects=tiles", timeout=120000)
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line={line}&seed=1", timeout=120000)
             page.wait_for_function("() => window.world && window.worldTimes && window.tileObjects", timeout=240000)
+            floor = page.evaluate(TUNNEL)
             r = page.evaluate(STATE)
+            page.wait_for_function("() => document.getElementById('loading')?.classList.contains('hidden')", timeout=240000)
+            page.evaluate("async () => { window.headless = true; const { startShift } = await import('/tools/bench/shift.js'); await startShift(); }")
+            page.wait_for_function("() => window.tileObjects.settled", timeout=120000)
+            page.wait_for_timeout(2000)   # (the shift's start drops the overlay, src/main.js debugOverlay.reset: a key before it is lost)
+            want_ph = page.evaluate(FEATS)
+            page.keyboard.press("F8")
+            page.wait_for_timeout(1500)
+            shown_ph = page.evaluate(SHOWN)
             browser.close()
     finally:
         server.shutdown()
@@ -104,43 +136,28 @@ def main():
         print(("ok   " if ok else "FAIL ") + what)
         if not ok:
             fails.append(what)
+    check(floor == [-5, -5, 12, None, None, None], f"rock tunnel floor at the mouths, survey and outside, cm: {floor}")
+    check(bool(want_ph) and shown_ph == want_ph, f"the overlay's placeholders, the held tiles' records: {shown_ph} of {want_ph}")
     held, drawn, want = set(r["held"]), set(r["drawn"]), set(r["want"])
     has = {f"{t['e']},{t['n']}" for t in index["tiles"] if t.get("buildings") or t.get("trees")}
-    # (the zebras' paint and the survey's decks too where the build's index names their layers, batch N on; the placed
-    # objects and the overhead line over the tracks' layer where the city's placement has the supports, #1145; no
-    # tunnels, no rails: those stay the line's)
-    with open(os.path.join(serve.ROOT, "data", "city.placement.json"), encoding="utf-8") as fh:
-        placed = "supports" in json.load(fh)
-    more = [x for x in ("zebras", "decks", "platforms") if x in index["layers"]] + (["features", "tracks"] if placed and "features" in index["layers"] else [])
-    check(r["settled"] and r["layers"] == ["buildings", "trees", *more], f"the tiles' buildings, trees and {more or 'no more'}, settled ({r['layers']})")
+    # (no tunnels, no rails: those stay the line's)
+    more = ["zebras", "decks", "platforms", "features", "tracks"]
+    check(r["settled"] and r["layers"] == ["buildings", "trees", *more], f"the tiles' buildings, trees and {more}, settled ({r['layers']})")
     t = r["times"]
-    for layer, part in (("zebras", "zebras"), ("decks", "DTM streets")):
-        if layer in more:
-            # (the decks' part held the wire's scan under the bridge models too, 107 ms on line 23, until the wire was
-            # the city's file's: with the decks built here the part took 614 ms, batch N's data, 2026-12-08)
-            wired = r["wireFromFile"]
-            check(t[part] < (250 if layer == "decks" and not wired else 80 if layer == "decks" else 20),
-                  f"the page builds no {layer} of its own: '{part}' {t[part]:.0f} ms")
-    with open(os.path.join(serve.ROOT, "data", "city.wire.json"), encoding="utf-8") as fh:
-        wire_file = json.load(fh)
-    if "low" in wire_file:   # (a build with the wire's low points, #1145: the line's Geoportál files are not read)
-        check(r["wireFromFile"] and not r["geo"], f"the wire is the build's file's and the line's geo.json is not read: {r['wireFromFile']}, {r['geo']}")
-        check(not [u for u in fetched if u.endswith((".geo.json", ".bld.bin"))], f"nor fetched: {[u for u in fetched if u.endswith(('.geo.json', '.bld.bin'))]}")
-    if "features" in more:
-        check(not r["lineFeatures"] and not [u for u in fetched if u.endswith(".features.json")],
-              "the line's feature layer is not read: the tiles draw the placed objects and the overhead line")
-        check(r["tileFeatures"] > 0 and r["tilePoles"] > 0 and r["tileSpans"] > 0,
-              f"the tiles' placed objects ({r['tileFeatures']}), poles ({r['tilePoles']}) and spans ({r['tileSpans']})")
-        check(r["railsDrawn"] == 0, f"no rails of the tiles' ({r['railsDrawn']} meshes): the line's own")
-        check(r["spans"] > 0, f"the spans the game hangs its signs from, from the city's supports: {r['spans']}")
-    if os.path.exists(os.path.join(serve.ROOT, "data", "city.bridgeways.json")):
-        # (the ways on bridges on the decks the build found on the tiles' models, tools/bridge_ways.py, #1145)
-        check(r["builtWays"], "the ways on bridges take the build's decks (data/city.bridgeways.json)")
-    if index["layers"].get("buildings", {}).get("bridges") == 1:
-        check(t["buildings"] < 50 and r["lineBuildings"] == 0, f"nor a bridge model: 'buildings' {t['buildings']:.0f} ms, {r['lineBuildings']} meshes")
-    if "decks" in more:   # (what carries the rails on a bridge, to the checks: tools/lint.js railSupport)
-        check(r["decks"][0] > 0 and r["decks"][0] == r["decks"][1], f"the tiles' decks are surveyed surfaces to the checks: {r['decks'][1]} of {r['decks'][0]} meshes marked")
-    check(r["times"]["trees"] == 0 and not r["treeLog"] and r["lineTrees"] == 0, f"the page builds no tree ({r['times']['trees']} ms, {r['lineTrees']} of its own meshes)")
+    own = [k for k in ("zebras", "buildings", "trees") if k in t]
+    check(not own and t["DTM streets"] < 80, f"the page builds no buildings, trees, zebras or decks of its own: parts {own}, 'DTM streets' {t['DTM streets']:.0f} ms")
+    lines = [u for u in fetched if u.endswith((".geo.json", ".bld.bin", ".features.json", ".ground.bin")) and "/tiles/" not in u]
+    check(r["wireFromFile"] and not lines, f"the wire is the build's file's and no line Geoportál, feature or ground file is fetched: {r['wireFromFile']}, {lines}")
+    check(r["tileFeatures"] > 0 and r["tilePoles"] > 0 and r["tileSpans"] > 0,
+          f"the tiles' placed objects ({r['tileFeatures']}), poles ({r['tilePoles']}) and spans ({r['tileSpans']})")
+    check(r["railsDrawn"] == 0, f"no rails of the tiles' ({r['railsDrawn']} meshes): the line's own")
+    check(r["spans"] > 0, f"the spans the game hangs its signs from, from the city's supports: {r['spans']}")
+    # (the ways on bridges on the decks the build found on the tiles' models, tools/bridge_ways.py)
+    check(r["builtWays"], "the ways on bridges take the build's decks (data/city.bridgeways.json)")
+    check(r["lineBuildings"] == 0, f"nor a bridge model: {r['lineBuildings']} meshes")
+    # (what carries the rails on a bridge, to the checks: tools/lint.js railSupport)
+    check(r["decks"][0] > 0 and r["decks"][0] == r["decks"][1], f"the tiles' decks are surveyed surfaces to the checks: {r['decks'][1]} of {r['decks'][0]} meshes marked")
+    check(not r["treeLog"] and r["lineTrees"] == 0, f"the page builds no tree ({r['lineTrees']} of its own meshes)")
     check((drawn & has) <= held, f"every tile the ground draws has its objects: missing {sorted((drawn & has) - held)[:4]}")
     check(want <= held and len(held) > len(drawn & has), f"and every tile to the fog's end round the camera: {len(held)} held, {len(drawn & has)} of them drawn in detail")
     print("     the world's parts, ms: " + ", ".join(f"{k} {v:.0f}" for k, v in r["times"].items() if isinstance(v, (int, float))), flush=True)
@@ -149,8 +166,8 @@ def main():
     # signs, every tile near a track has one, the strips are few, #1058)
     got = {x: f[{"tracks": "spans", "platforms": "signs"}.get(x, x)] for x in ("zebras", "decks", "platforms", "features", "tracks")}
     check(f["buildings"] > 0 and f["trees"] > 0 and not f["tunnels"]
-          and all(got[x] > 0 for x in more) and not any(v for x, v in got.items() if x not in more),
-          f"buildings, trees and {more or 'no more'} fetched, no other layer: {f['buildings']} buildings, {f['trees']} plants, "
+          and all(got[x] > 0 for x in more),
+          f"buildings, trees and {more} fetched, no other layer: {f['buildings']} buildings, {f['trees']} plants, "
           f"{f['zebras']} zebra bars, {f['decks']} deck triangles, {f['features']} placed objects, {f['spans']} spans in {f['tiles']} tiles")
     recs = tile_trees(serve.ROOT, index, held)
     # (a crown's place is a 32-bit float's: each within 5 cm of a record no other crown took)

@@ -109,6 +109,34 @@ RUN = """async () => {
     e.pressTo(0); e.update(dt);
     out.trip = [held, broken, trip.drive, trip.line, e.mr];
   }
+  // Recover a known current from the chart's voltage balance, including both sides
+  // of each knot. One group in drive, both groups on the brake ammeter.
+  out.maxError = 0;
+  for (const phi of [1, .83, .55]) for (const knot of [1, 60, 80, 100, 125, 150, 175, 200, 250, 300, 350, 390, 600]) {
+    for (const i of [knot - .001, knot, knot + .001]) {
+      const rpm = S.gear * 60 / (2 * Math.PI * S.wheelR);
+      const emf = (300 - i * S.rMotor) * rpm / motor(i, phi)[0];
+      const U = 2 * (i * (S.rMotor + .25) + emf * 8);
+      const v = i * (S.rMotor + S.rLoop + brakeR(15)) / emf;
+      out.maxError = Math.max(out.maxError, Math.abs(groupCurrent(U, 8, .25, phi) - i), Math.abs(loopCurrent(v, 15, phi) - 2 * i));
+    }
+  }
+  // With 30 Hz outer ticks this downhill change used to miss LO and take 126.62 m.
+  // Reference the same model at 480 Hz, no controller or timetable in the loop.
+  out.handover = [30, 60, 480].map(hz => {
+    const t = new Tram(2), ctx = { grade: -.025 };
+    t.passengers = 140; t.supply = { u0: 630, r: .07 };
+    t.eq.mode = 'advanced'; t.eq.park(false); t.eq.setStep(2);
+    for (let j = 0; j < 16 * hz; j++) t.update(1 / hz, ctx);
+    const start = t.s;
+    t.eq.setStep(-5);
+    let shoe = null;
+    for (let j = 0; j < 30 * hz && t.v > 0; j++) {
+      t.update(1 / hz, ctx);
+      if (shoe === null && t.eq.shoe === 2) shoe = (j + 1) / hz;
+    }
+    return { hz, shoe, distance: t.s - start, speed: t.v };
+  });
   // An independent voltage balance at and beyond the TE 022 chart end, both field settings.
   out.balance = [1, loopField(S.pMin, true)].map(phi => {
     const R = S.rMotor + S.rLoop + brakeR(S.pMin), [rpm, torque] = motor(390, phi);
@@ -193,6 +221,13 @@ def main():
         prev = city["peak"]
     if not (r["trip"][0] and r["trip"][1] > 1200 and r["trip"][2:] == [0, 0, False]):
         fails.append(f"stalled drive, trip and release: {r['trip']}")
+    if r["maxError"] is None or r["maxError"] > 1e-6:
+        fails.append(f"TE 022 chart inversion error {r['maxError']} A")
+    line, city, fine = r["handover"]
+    if not (59 < fine["distance"] < 61 and abs(line["distance"] - city["distance"]) < .001
+            and all(x["speed"] == 0 and x["shoe"] and x["shoe"] < 2 and abs(x["distance"] - fine["distance"]) < 1
+                    for x in r["handover"])):
+        fails.append(f"direct change to brake on descent, LO and stopping distance: {r['handover']}")
     for case in r["balance"]:
         a = case["amps"]
         if not (775 < a[0] < 780 and all(abs(x - 780 * f) < .01 for x, f in zip(a[1:], [1, 1.001, 2, 4]))

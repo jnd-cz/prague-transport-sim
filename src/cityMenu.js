@@ -162,9 +162,7 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   });
   // (the performance test: the city's reference run, its label the city's)
   $('btnPerfTest').hidden = !perfTest;
-  // (the options the city's rides do not read yet, hidden here, #1312: the obstacles on the track, and the temperature,
-  // whose climate the city's game does not run, src/rideGame.js; the weather, the set and the autopilot are read)
-  for (const id of ['optObst', 'optTemp']) $(id).closest('label').hidden = true;
+  $('optObst').closest('label').hidden = true; // (obstacles on the track are still the line game's)
   $('btnPerfTest').dataset.i18n = 'menu.perfCity'; // (a language changed sets it again)
   $('btnPerfTest').textContent = t('menu.perfCity');
   if (perfTest) $('btnPerfTest').addEventListener('click', () => { void perfTest(); });

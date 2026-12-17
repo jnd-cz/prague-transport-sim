@@ -154,8 +154,15 @@ export class Tram {
     return (sum / n) * muSpeed(this.v);
   }
 
+  // A 30 Hz line tick can miss the LO threshold during a direct change to braking.
+  // Advance equipment, wheels and body together on the city's 60 Hz clock or finer.
+  update(dt, ctx = {}) {
+    const steps = Math.max(1, Math.ceil(dt * 60));
+    for (let i = 0; i < steps; i++) this._step(dt / steps, ctx);
+  }
+
   // mu: a number, or the rail's grip along the route (s → μ); weather: the creep curve's fall
-  update(dt, { deadmanTrip = false, grade = 0, radius = 1e6, mu = ADHESION.dry, weather = 'dry', sandKey = false, doorsOpen = false } = {}) {
+  _step(dt, { deadmanTrip = false, grade = 0, radius = 1e6, mu = ADHESION.dry, weather = 'dry', sandKey = false, doorsOpen = false }) {
     const m = this.mass, k = this.cars, speed = Math.abs(this.v);
     this.grade = grade;
     this.time = (this.time || 0) + dt; // (simulation time: the same drive gives the same result)

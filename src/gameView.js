@@ -14,7 +14,7 @@ import {
 } from './models.js';
 import { tramClearance } from './tram.js';
 import { FROG } from './speedRules.js';
-import { buildSurveyedShelters, place } from './platforms.js';
+import { place } from './platforms.js';
 import { leafTexture } from './weather.js';
 import { CROWD_MAX, crowdPlaces } from './platformRules.js';
 
@@ -28,11 +28,8 @@ export class GameView {
     const g = game, route = g.route;
     this.objects = new THREE.Group();
     scene.add(this.objects);
-    // The stops' platforms, signs and rule's shelters of both directions are the tiles' (src/tileObjects.js _platforms,
-    // tools/tile_platforms.py, #1058): this stands none. The surveyed shelters of a line's own feature layer
-    // (?objects=line; this.shelters: what was placed and why, #889).
-    buildSurveyedShelters({ data: g.data, ground: route.ground, group: this.objects, log: this });
-    g.shelters = this.shelters; // (what was placed, rejected, guessed and stood by the rule: window.game.shelters)
+    // The stops' platforms, signs and shelters of both directions are the tiles' (src/tileObjects.js _platforms,
+    // tools/tile_platforms.py, #1058; the surveyed ones their feature layer's, #1145): this stands none.
     this.crowd = makeCrowd(120); // (the people waiting at the stop ahead and the one just passed: syncCrowd)
     this.objects.add(this.crowd);
     // the tram signals' heads (sig -> head); a gauntlet's two (G.sig's, and theirs facing oncoming trams: G -> head)

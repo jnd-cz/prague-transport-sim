@@ -247,9 +247,9 @@ def bed_pieces(L, box, ipr, F, log=None):
         spans, decks, struct, zroute, deck_area = _deck_context(path, L, hp, (L.get("heights") or {}).get("step"))
     n_route = 0
     # (a track in a tunnel of its own has no bed on the ground: the tube's floor is its tunnel's, the ground over it the
-    # street's. The lidar slopes into a mouth over some metres, and by it the bed reached as far into the tube: raised
-    # with the ground there (ground_mesh.tube_ground) it stood in the mouth as a slab across the track, #1152)
-    tubes = [p.outline() for p in L.get("tubes") or [] if p.shape == "square"]
+    # street's or the hill's. The lidar slopes into a mouth over some metres, and by it the bed reached as far into the
+    # tube: raised with the ground there (ground_mesh.tube_ground) it stood in the mouth as a slab across the track, #1152)
+    tubes = [p.outline() for p in L.get("tubes") or []]
     tube_area = shapely.union_all(tubes) if tubes else None
     outs, n_ground, n_struct = [], 0, 0
     confusion = {"structure, on a span or in a tunnel": 0, "structure, elsewhere": 0, "ground, on a span or in a tunnel": 0,

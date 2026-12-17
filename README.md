@@ -144,7 +144,8 @@ Bdělostní pedál, je-li v menu zapnutý, je držený `Shift`.
   puštěný páka na nule, a kdo chce brzdit dál, drží při puštění S nebo brzdový pedál: pak je na brzdném stupni 5.
 - Prázdný vůz zrychluje podle stupně 0,6–1,8 m/s², plný pomaleji; gravitace na sklonech (Chotkova ~7 %),
   odpor v obloucích, couvání po uvolnění brzdy v kopci, boční pohodlí v obloucích.
-- Počasí: sucho / déšť / podzimní listí určuje adhezi kola a kolejnice. Příliš velký proud protočí kola,
+- Za deště a sněhu klesá adheze kola a kolejnice. Zvlášť kluzká jsou místa s rozježděným listím na podzim
+  a namrzlé přechody pro chodce v zimě. Příliš velký proud protočí kola,
   příliš silná brzda je zablokuje (ploché body). Pískujte držením A; nouzová brzda pískuje sama a její
   magnetické kolejnicové brzdy na adhezi nezávisí.
 - Rychlosti: 50 km/h, pokud traťová rychlost neříká jinak, nejvýše 65 km/h tramvaje T3. Každý oblouk dovolí √(a·R)
@@ -243,9 +244,10 @@ tmavé sklo je hra.
   křižovatky pokračují dál. Na křižovatkách dávají přednost, drží odstup, řadí se za tramvají na společné koleji
   a staví chodcům; tramvaje staví za auty na své koleji.
 - Chodci chodí po chodnících a mimo koleje. Vše se plynule objevuje a mizí.
-- Provoz (Hra v nabídce): slabý, střední nebo silný; kolik aut a chodců je kolem tramvaje podle délky pruhů a chodníků
-  v okruhu 420 m: slabý 2 auta na km pruhu (nejvýš 30) a 10 chodců na km chodníku (nejvýš 250), střední 5 (100) a
-  20 (500), silný 10 (200) a 30 (800).
+- Provoz (Hra v nabídce): slabý, střední nebo silný (zkušební); kolik aut a chodců je kolem tramvaje podle délky pruhů
+  a chodníků v okruhu 420 m: slabý 2 auta na km pruhu (nejvýš 30) a 4 chodci na km chodníku (nejvýš 90), jako ve hře
+  na lince, střední 5 (100) a 20 (500), silný 10 (200) a 30 (800). Silný je zkušební: ukáže, jak se provoz chová
+  v hustém městě, i se zácpami, které se ještě ladí.
 - Překážky: zaparkovaná auta zasahující do průjezdného průřezu (zazvoňte) a přecházející chodci.
 
 ### Město
