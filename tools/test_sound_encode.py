@@ -233,8 +233,9 @@ class Shipped(unittest.TestCase):
         log = []
         self.assertEqual(se.run(folder, check=True, log=log.append), [], log)
         size = {k: sum(os.path.getsize(os.path.join(folder, f)) for f in os.listdir(folder) if f.endswith(k)) for k in (".ogg", ".mp3")}
-        self.assertLess(size[".ogg"], 80_000)
-        self.assertLess(size[".mp3"], 150_000)
+        # Saloon 1.4 has 31 clips including four long loops (828 kB Opus, 502 kB MP3).
+        self.assertLess(size[".ogg"], 850_000)
+        self.assertLess(size[".mp3"], 520_000)
 
     def test_shipped_pack_in_firefox(self):
         folder = os.path.join(ROOT, "assets", "jnd.t2r6004")
@@ -258,7 +259,7 @@ class Shipped(unittest.TestCase):
                     self.assertLessEqual(abs(c["file"] - c["master"]), 1, (name, c))
         finally:
             b.__exit__(None, None, None)
-        self.assertEqual(len(oggs), 5)
+        self.assertEqual(len(oggs), 31)
 
 
 if __name__ == "__main__":

@@ -2,103 +2,91 @@
   "schema": 1,
   "kind": "sounds",
   "id": "jnd.t2r6004",
-  "version": "0.2.0",
+  "version": "1.4.0",
   "game": ">=1.3 <2",
   "requires": {
     "t3h": ">=1"
   },
   "names": {
-    "cs": "T2R 6004 – částečné zvuky",
-    "en": "T2R 6004 – partial sounds"
+    "cs": "T2R 6004 · zvuk ze salonu 1.4",
+    "en": "T2R 6004 · Saloon 1.4"
   },
   "description": {
-    "cs": "Zvonek, výstraha dveří a stykače TR37 z vozu T2R 6004. Ostatní zvuky zůstávají vestavěné.",
-    "en": "Bell, door warning and TR37 contactors from T2R 6004. Other sounds remain built-in."
+    "cs": "Zvuky z vozů T2R 6004 a 6003, syntéza pohonu podle vozu T3 7290.",
+    "en": "Recorded inside T2R 6004 and 6003, with a synthesized drive based on T3 7290."
   },
   "files": [
     {
-      "path": "bell_long.wav",
-      "bytes": 176444,
-      "sha256": "6873f8102d5433fc6c977a76f3147481a6ffda41037db5f54efe93a415b16fe4"
+      "path": "generator.wav",
+      "bytes": 793844,
+      "sha256": "aaf598a9b01d8221679a244ddc09897d594e8b524a24bd7958077b028137c1bb"
     },
     {
-      "path": "bell_medium.wav",
-      "bytes": 101472,
-      "sha256": "2547a2ed7082ac9c421afee4413cb1962e128d46a8a28cf2392adaa2ba3a7609"
+      "path": "generator.ogg",
+      "bytes": 146286,
+      "sha256": "0938b7946b932f0ad8e2878f551170f0288c3d70e242c83fc5fe477694bea2d7",
+      "fallback": "generator.mp3",
+      "master": "generator.wav"
     },
     {
-      "path": "bell_medium.ogg",
-      "bytes": 9779,
-      "sha256": "38747804715cdb808dd8035743007fdbd133e5f085929613973fc054aea33e95",
-      "fallback": "bell_medium.mp3",
-      "master": "bell_medium.wav"
+      "path": "generator.mp3",
+      "bytes": 100084,
+      "sha256": "c6b2bdf5e4d8569a2eb948db589b099cf4751764e19e7035cb29393c90ae45e1",
+      "master": "generator.wav"
     },
     {
-      "path": "bell_medium.mp3",
-      "bytes": 17052,
-      "sha256": "59f8bebb6b78c1d1c41a29e1bc7b0e55f73bcffe65c07b528cd86fd087b22700",
-      "master": "bell_medium.wav"
+      "path": "rail-bed.wav",
+      "bytes": 882044,
+      "sha256": "b8b31e85cdf46bac52c202032464c85b289686da8ccb7b4c57c72d3a09d99663"
     },
     {
-      "path": "bell_short.wav",
-      "bytes": 83834,
-      "sha256": "699ce5a31791e70891db7583e8d4acc46139c4adec47ce2b6f10b39a26c8c4bb"
+      "path": "rail-bed.ogg",
+      "bytes": 162458,
+      "sha256": "6587a30252793f79c0a6fcbcbad6eecf1d39ba7b8dd978783a9659e565b9e7cc",
+      "fallback": "rail-bed.mp3",
+      "master": "rail-bed.wav"
     },
     {
-      "path": "door_alert.wav",
-      "bytes": 282284,
-      "sha256": "de9c765c6dbf4d843b938bbf5c07571f550252eeb146da6ff19bab38ef117cc5"
+      "path": "rail-bed.mp3",
+      "bytes": 110678,
+      "sha256": "0c7bf5df674be4244eafd45fd658e780dc5c4a38a3632bc779d88c5c43201835",
+      "master": "rail-bed.wav"
     },
     {
-      "path": "door_alert.ogg",
-      "bytes": 26414,
-      "sha256": "f50e2aa2c02187de2e7aa49aac34a08e485c0b5ead0212d8ad0fabcbeda76fdd",
-      "fallback": "door_alert.mp3",
-      "master": "door_alert.wav"
+      "path": "flange.wav",
+      "bytes": 617444,
+      "sha256": "56fde5b9414e36802a20a95eddf777e24ecf1b6549401d717280989d18df21f9"
     },
     {
-      "path": "door_alert.mp3",
-      "bytes": 38917,
-      "sha256": "f4bedd386d0940198ab3910c78edccd06a74668250cb376d19cbe4cdb0601002",
-      "master": "door_alert.wav"
+      "path": "flange.ogg",
+      "bytes": 114071,
+      "sha256": "f03c991066fe315698f5431767945f52f11088e9ddd7ce4b9ea47b11c520309c",
+      "fallback": "flange.mp3",
+      "master": "flange.wav"
     },
     {
-      "path": "door_alert_loop.wav",
-      "bytes": 176482,
-      "sha256": "15889ba7cbe1735807e160216d8f49e2bbadb4cbaa47d2342ff6797527e92f53"
+      "path": "flange.mp3",
+      "bytes": 46315,
+      "sha256": "9aecc50da05995678a04748a9d6e4fa4132bb196b710439ce884cd7f8f6b82f7",
+      "master": "flange.wav"
     },
     {
-      "path": "LICENSE.txt",
-      "bytes": 35037,
-      "sha256": "be6a053c06ef519e8506f27243f5dd39265f89d1527828867383c98b8669ee68"
+      "path": "fold-open.wav",
+      "bytes": 175068,
+      "sha256": "1d06b2db7cb77a228172683da9d8397552c38600b8dd8a55091e5e9bd2fe8f3f"
     },
     {
-      "path": "provenance.json",
-      "bytes": 5583,
-      "sha256": "5bb747961d9b495f76b20f4f45d30a6b771ebf69e2665a0bde3f179fdcceb99b"
+      "path": "fold-open.ogg",
+      "bytes": 32774,
+      "sha256": "76c5b7bd80fdcae366afac5f7727adaab4693badd9cd66359ee89ab8d932832e",
+      "fallback": "fold-open.mp3",
+      "master": "fold-open.wav"
     },
     {
-      "path": "README.txt",
-      "bytes": 1405,
-      "sha256": "5c70982df3de5ac74266ace926780247209126fa92b757dd33f39de148d1fa88"
-    },
-    {
-      "path": "release-01.wav",
-      "bytes": 84716,
-      "sha256": "0f0afc4139788c587becaf7d2b6cf6c565881543ba8d7f6285d926690beac647"
-    },
-    {
-      "path": "release-01.ogg",
-      "bytes": 6365,
-      "sha256": "1a1503f7551293d395ca5a1692b0e716f7fd9de1bb4bf0c82ae953b361c43aac",
-      "fallback": "release-01.mp3",
-      "master": "release-01.wav"
-    },
-    {
-      "path": "release-01.mp3",
-      "bytes": 12394,
-      "sha256": "e8381d033d2a39ec2e701795ff34414934354fe247aa0ffd0359d0bc2ab9a953",
-      "master": "release-01.wav"
+      "path": "fold-open.mp3",
+      "bytes": 24181,
+      "sha256": "a98b40bee036c012ef8304ccb241a3996c872109a08c2bb2a460f536386c8c21",
+      "master": "fold-open.wav"
     },
     {
       "path": "start-01.wav",
@@ -107,8 +95,8 @@
     },
     {
       "path": "start-01.ogg",
-      "bytes": 9003,
-      "sha256": "a8ece33fc0aae67732008b931603a530aebca9e69804947788bfd391519e8153",
+      "bytes": 17810,
+      "sha256": "d7234e8b645d8b960aa34e75f4b59aaf9a1481107a8dbc35dd7fc37ac33fb540",
       "fallback": "start-01.mp3",
       "master": "start-01.wav"
     },
@@ -125,8 +113,8 @@
     },
     {
       "path": "start-02.ogg",
-      "bytes": 8329,
-      "sha256": "e18be8b7dba86cc661b34ae680dd6a5d019ae9cf5e7c4bb1f1c7d497b1366f34",
+      "bytes": 16429,
+      "sha256": "6e897489bdb6b7216828420234dd5bc3a8c2c7af98fa64ca5816bfdf9d1a15c3",
       "fallback": "start-02.mp3",
       "master": "start-02.wav"
     },
@@ -135,33 +123,554 @@
       "bytes": 16803,
       "sha256": "858efa2953e1c52949e4bb82a7ccc4a95fc3b10cd7ce446a6fc5e76c17a8f01a",
       "master": "start-02.wav"
+    },
+    {
+      "path": "release-02.wav",
+      "bytes": 37970,
+      "sha256": "a9685b21bde8531bd2259f268bd7d1a983237df4b1d727509e09964334cb5865"
+    },
+    {
+      "path": "release-02.ogg",
+      "bytes": 7597,
+      "sha256": "1ab62d9039fb69c86dd8e0d786cc97a5d331d1e6078ff8a14e47acdbbd0cdb0d",
+      "fallback": "release-02.mp3",
+      "master": "release-02.wav"
+    },
+    {
+      "path": "release-02.mp3",
+      "bytes": 6155,
+      "sha256": "63cdb6e4687f1dccd6c74a1cc77670ef53d393c5b79047fa6a3b658ed686ef05",
+      "master": "release-02.wav"
+    },
+    {
+      "path": "release-03.wav",
+      "bytes": 37970,
+      "sha256": "05e645ccf339e1a2672b63d50cc73cf37d56d987bac8436da911db7b4d8ed779"
+    },
+    {
+      "path": "release-03.ogg",
+      "bytes": 7450,
+      "sha256": "ddce98cadc742738cc9230ee5608e59ddc52aa555124ae387db7b994365a641c",
+      "fallback": "release-03.mp3",
+      "master": "release-03.wav"
+    },
+    {
+      "path": "release-03.mp3",
+      "bytes": 6051,
+      "sha256": "6c4b7aa509a8679f085d3e3370e6b413a776284dde2a5ce19bef4ecfec972cb1",
+      "master": "release-03.wav"
+    },
+    {
+      "path": "brake-drop.wav",
+      "bytes": 33120,
+      "sha256": "5180c5f8d40c5c0032f91b511b56d005bb06007c6ad8f111c729e7ad205fc3ce"
+    },
+    {
+      "path": "brake-drop.ogg",
+      "bytes": 6914,
+      "sha256": "aa469c5a8291555faf1a546fa2ff0b029a8254824462d8d0d43b30c5f6498043",
+      "fallback": "brake-drop.mp3",
+      "master": "brake-drop.wav"
+    },
+    {
+      "path": "brake-drop.mp3",
+      "bytes": 5425,
+      "sha256": "1ffe52804388bdd3de8dc8864aa14afe9017ebcd276875ed4dd57bc92f0dd0ca",
+      "master": "brake-drop.wav"
+    },
+    {
+      "path": "brake-lift.wav",
+      "bytes": 26504,
+      "sha256": "7e5e46cfb85c1fa5b2d640a42241f545ef463450829187305a5759bf88de6405"
+    },
+    {
+      "path": "brake-lift.ogg",
+      "bytes": 5631,
+      "sha256": "e34e30d0bc2d9493d029e6849cb2d6aef24afe2d9026ffd7cef53137da1ec1cb",
+      "fallback": "brake-lift.mp3",
+      "master": "brake-lift.wav"
+    },
+    {
+      "path": "brake-lift.mp3",
+      "bytes": 4799,
+      "sha256": "62baaf7e9fc694264cfe87a5181348ed78437f15d224c2a41cdf2457352b4813",
+      "master": "brake-lift.wav"
+    },
+    {
+      "path": "relay-b.wav",
+      "bytes": 17242,
+      "sha256": "ed4da7ed0ceab94a6e4da33f33e1eb3867bc9c0bfdc66adf61b10fbf50021bc9"
+    },
+    {
+      "path": "relay-b.ogg",
+      "bytes": 4063,
+      "sha256": "a0a70faec341c91b14b1dbdc1669dfeebe1931e1a16fdfd8a29ba4b1dc66b33d",
+      "fallback": "relay-b.mp3",
+      "master": "relay-b.wav"
+    },
+    {
+      "path": "relay-b.mp3",
+      "bytes": 3338,
+      "sha256": "a399f8a896773d1d22f5ea9e2c2b4a4bd19bb55ec2381909b2857206a5d120d5",
+      "master": "relay-b.wav"
+    },
+    {
+      "path": "heat.wav",
+      "bytes": 15038,
+      "sha256": "91d8b4b0919f24a6df551f06656e4fd56bbab59ad55f3234d115e9358d5311aa"
+    },
+    {
+      "path": "heat.ogg",
+      "bytes": 3414,
+      "sha256": "6a1eb29a24500c7153682e60443e15ede30b61e022261824edfca8aa2756b474",
+      "fallback": "heat.mp3",
+      "master": "heat.wav"
+    },
+    {
+      "path": "heat.mp3",
+      "bytes": 3129,
+      "sha256": "fe3bbe55f961d9da765f396ffc8652d7fba2925d13ba444e9b42c677e3cfc945",
+      "master": "heat.wav"
+    },
+    {
+      "path": "radio.wav",
+      "bytes": 15038,
+      "sha256": "a2ec54a74a888d00a2fc28bfb7dd262d1d5fbd175922e29225b65f4c05a7d7c6"
+    },
+    {
+      "path": "radio.ogg",
+      "bytes": 3415,
+      "sha256": "c4f51665778b5c19fb1d6affddd6a8261ebb8288147fc02f95f2ea1b0a84d2e2",
+      "fallback": "radio.mp3",
+      "master": "radio.wav"
+    },
+    {
+      "path": "radio.mp3",
+      "bytes": 2685,
+      "sha256": "8b2892c1ffc25d2a635c6326311d65f7f5e216d44ea63cfe4fd8214c7b0d4efd",
+      "master": "radio.wav"
+    },
+    {
+      "path": "wire.wav",
+      "bytes": 15038,
+      "sha256": "cf7675b05a80d0dac2fd6cb14f14082f4fa791d0452486504ef08604a0c55242"
+    },
+    {
+      "path": "wire.ogg",
+      "bytes": 3414,
+      "sha256": "0a6e136826b61e2e5d70a925511fe95847eec17f9f2f247fc770e43e8ea79169",
+      "fallback": "wire.mp3",
+      "master": "wire.wav"
+    },
+    {
+      "path": "wire.mp3",
+      "bytes": 3181,
+      "sha256": "0744f609c5784d16eea8040d67a468447aced2e1e19650f12c1e55165d25824e",
+      "master": "wire.wav"
+    },
+    {
+      "path": "iron.wav",
+      "bytes": 39734,
+      "sha256": "dfc897415c30e509c9e0f4d662fe9279441e6b376663438aefeabaceac36d5b2"
+    },
+    {
+      "path": "iron.ogg",
+      "bytes": 7911,
+      "sha256": "2be9bead105492618b3862f284a2de988ba40a9f20115f014d340832e3af03d8",
+      "fallback": "iron.mp3",
+      "master": "iron.wav"
+    },
+    {
+      "path": "iron.mp3",
+      "bytes": 5240,
+      "sha256": "24259ba9a2e186a2b27095248682f164052ac781092fae78f111fd4cba15a919",
+      "master": "iron.wav"
+    },
+    {
+      "path": "warning.wav",
+      "bytes": 14156,
+      "sha256": "6ae242a54ff36b4e67a3bce48e63f131a560836f1c7df2d9c7c9996b44bc8773"
+    },
+    {
+      "path": "warning.ogg",
+      "bytes": 3418,
+      "sha256": "64ccb7713849f03d1cdf8dc97cef21956d1a6ad9281e43058371218f137aee11",
+      "fallback": "warning.mp3",
+      "master": "warning.wav"
+    },
+    {
+      "path": "warning.mp3",
+      "bytes": 1901,
+      "sha256": "84851339aa80f3c15562ecc82d7db45334b0bc57f8e63c67181d1523cb97fe96",
+      "master": "warning.wav"
+    },
+    {
+      "path": "impact.wav",
+      "bytes": 145574,
+      "sha256": "d25065cb65f602478136f7cbb677d4bac08c673275306dbaaa8e2dc6f60bbd2c"
+    },
+    {
+      "path": "impact.ogg",
+      "bytes": 26872,
+      "sha256": "1f33b3c652b3036cae48fe974fe8182023f54c3b38fa4974eefebe3366af67db",
+      "fallback": "impact.mp3",
+      "master": "impact.wav"
+    },
+    {
+      "path": "impact.mp3",
+      "bytes": 20343,
+      "sha256": "e359dfe7330b4d127f6421fd681b1a5b5f03462a25d7fe6182b026d356f6f746",
+      "master": "impact.wav"
+    },
+    {
+      "path": "release-01.wav",
+      "bytes": 27034,
+      "sha256": "808ac45675dd3bd5ee8fa38d1303ad3bd359ccc31de3c1d6d1bae51fb508a298"
+    },
+    {
+      "path": "release-01.ogg",
+      "bytes": 5536,
+      "sha256": "06981ee0ef1127ad9756f636a3d278006e162d227e45913049bf97df896b36c6",
+      "fallback": "release-01.mp3",
+      "master": "release-01.wav"
+    },
+    {
+      "path": "release-01.mp3",
+      "bytes": 4591,
+      "sha256": "ec6e1bf892b0b8165f6f9febf4b8ed38240e4b997c4025080d39553b1983925c",
+      "master": "release-01.wav"
+    },
+    {
+      "path": "relay.wav",
+      "bytes": 14510,
+      "sha256": "c7a8046854ab0560d40de34c19fbc2a7119e035403a12f3f9ba825ff84915a9c"
+    },
+    {
+      "path": "relay.ogg",
+      "bytes": 3415,
+      "sha256": "77d4e307c9e9a04ecce772947fcefeccb57f480ea0067ac4608e713c2ba47017",
+      "fallback": "relay.mp3",
+      "master": "relay.wav"
+    },
+    {
+      "path": "relay.mp3",
+      "bytes": 2973,
+      "sha256": "e869a03f028e707313917865be6a50e2ccda891ef7a323cbaa4f990bd68f9256",
+      "master": "relay.wav"
+    },
+    {
+      "path": "fold-close.wav",
+      "bytes": 264644,
+      "sha256": "ba94fbebd43f0ed92aaffcf048f964481abc400273ede0ece9df7e7d8276c88f"
+    },
+    {
+      "path": "fold-close.ogg",
+      "bytes": 25689,
+      "sha256": "f0334d8589fa2de2e5688556fd2288b5be56f37259f0f46fe0d2963a5d4344d5",
+      "fallback": "fold-close.mp3",
+      "master": "fold-close.wav"
+    },
+    {
+      "path": "fold-close.mp3",
+      "bytes": 23900,
+      "sha256": "1bb54e82f060fe179a9f7a0ba8b9a3799f23eb6828ac84b6d075ef1be57e1d91",
+      "master": "fold-close.wav"
+    },
+    {
+      "path": "bell.wav",
+      "bytes": 66194,
+      "sha256": "969420b099dd82273f369b1c8748427e37eb37e82b304402ff448aeadb0f40c5"
+    },
+    {
+      "path": "bell.ogg",
+      "bytes": 12753,
+      "sha256": "84b46dcbd29eb71c302df65b264f37bf4df2b0b3b0f58bdfa2adb39344087fdc",
+      "fallback": "bell.mp3",
+      "master": "bell.wav"
+    },
+    {
+      "path": "bell.mp3",
+      "bytes": 9701,
+      "sha256": "e7835dea95473b39ea2ffdbf60d454dcb9b43b2e01a3752eeffa755bd191ed66",
+      "master": "bell.wav"
+    },
+    {
+      "path": "bell-b.wav",
+      "bytes": 63988,
+      "sha256": "500748e159f8389221f3a13f4a2e89c2152d98325cbb6252de2820396aadfa5e"
+    },
+    {
+      "path": "bell-b.ogg",
+      "bytes": 12458,
+      "sha256": "76cb6b9b656293cd0c126bd65c64a18e201d3203f6a409c05ba653ff627f0bc1",
+      "fallback": "bell-b.mp3",
+      "master": "bell-b.wav"
+    },
+    {
+      "path": "bell-b.mp3",
+      "bytes": 9858,
+      "sha256": "515cce08d46a10df8ad3122f6cf1f13370aebdc870d9bee731d7cca7f69c3442",
+      "master": "bell-b.wav"
+    },
+    {
+      "path": "door-signal.wav",
+      "bytes": 264578,
+      "sha256": "3c2b7830a76849be11e6e376f1597e3ea10eac2d7d6d4e7815c9d73966b80833"
+    },
+    {
+      "path": "door-signal.ogg",
+      "bytes": 49369,
+      "sha256": "90d168e8513e62d99005af9ee09275832fe881f1a7362cbb2db03778ee9df45f",
+      "fallback": "door-signal.mp3",
+      "master": "door-signal.wav"
+    },
+    {
+      "path": "door-signal.mp3",
+      "bytes": 22051,
+      "sha256": "2cf3dc3df44ea31ffca3e87f682971b7008db3defcdc8211ebf0a8600a9cd522",
+      "master": "door-signal.wav"
+    },
+    {
+      "path": "traction.wav",
+      "bytes": 705644,
+      "sha256": "a505ffea27d05c2ee55cb5440e22e1f33441faf4bddbb553b6878a00d3402837"
+    },
+    {
+      "path": "traction.ogg",
+      "bytes": 130117,
+      "sha256": "cfb7c7ae7995722ba83377406d43c8092e036b1d4f29263528c55254ead44a28",
+      "fallback": "traction.mp3",
+      "master": "traction.wav"
+    },
+    {
+      "path": "traction.mp3",
+      "bytes": 38613,
+      "sha256": "7b393a614a46790787538d7f0161cfdd9426270d8d2aef18d9eee1252b8ba4bf",
+      "master": "traction.wav"
+    },
+    {
+      "path": "joint.wav",
+      "bytes": 9216,
+      "sha256": "37c5bc43d540c38db367ba787eea85bb11a40e6c6bd0a99b23a9a5a9fb1bbf07"
+    },
+    {
+      "path": "joint.ogg",
+      "bytes": 2360,
+      "sha256": "3b9c14933ba6c0568d4e2fb1e2720b00ef130a1d1d525cf30108c2f9d9c984f0",
+      "fallback": "joint.mp3",
+      "master": "joint.wav"
+    },
+    {
+      "path": "joint.mp3",
+      "bytes": 1589,
+      "sha256": "17920bb8c6013d571f06ac55aa1d27aedfce99b1e3b7dc58fa1f57e80429eb6e",
+      "master": "joint.wav"
+    },
+    {
+      "path": "joint-b.wav",
+      "bytes": 10100,
+      "sha256": "08c8c8b6bf37b1a5e374af1e3f633dc528cd9529c4fcf9dc5bfa847cc5039c1d"
+    },
+    {
+      "path": "joint-b.ogg",
+      "bytes": 2771,
+      "sha256": "6583b4e20104e89032e235aa7743a4735d0c5a3fa5b8f24110536ad4ce4458b5",
+      "fallback": "joint-b.mp3",
+      "master": "joint-b.wav"
+    },
+    {
+      "path": "joint-b.mp3",
+      "bytes": 1667,
+      "sha256": "35d797c425afeb541abcb361b0baf01351606ad5510b6f6dfdf3ccab1187307d",
+      "master": "joint-b.wav"
+    },
+    {
+      "path": "joint-c.wav",
+      "bytes": 11244,
+      "sha256": "4c1081268cac5e98d193b41e90976116701531e8ccf65e6a37c8497f52bb3e27"
+    },
+    {
+      "path": "joint-c.ogg",
+      "bytes": 2659,
+      "sha256": "24f06811c8f2e6db695436b35d82f43e3fda05eace89e144aa526542f872bac4",
+      "fallback": "joint-c.mp3",
+      "master": "joint-c.wav"
+    },
+    {
+      "path": "joint-c.mp3",
+      "bytes": 1641,
+      "sha256": "d21f62bf5319859c722d9c14f0f870117267d4399bbbc738961e784570473197",
+      "master": "joint-c.wav"
+    },
+    {
+      "path": "frog.wav",
+      "bytes": 11952,
+      "sha256": "e44f9f728a9b6cbf0aa94503dbd09f6256f1a206da7f93e427259fb26e909f05"
+    },
+    {
+      "path": "frog.ogg",
+      "bytes": 3091,
+      "sha256": "0e2437e57d736a63e81b13ee96607016b7daa3a91b7bbf1c091d3269eea8ae38",
+      "fallback": "frog.mp3",
+      "master": "frog.wav"
+    },
+    {
+      "path": "frog.mp3",
+      "bytes": 2136,
+      "sha256": "9dcf43db9e9a105714c0f69d95b71a5ef5e7eac507d4f2763c2597a7eed72243",
+      "master": "frog.wav"
+    },
+    {
+      "path": "frog-b.wav",
+      "bytes": 12392,
+      "sha256": "c0521b62c10549cd331805454f4ec28673da79fe9cc9e2b70f456e0e9c0e1760"
+    },
+    {
+      "path": "frog-b.ogg",
+      "bytes": 2976,
+      "sha256": "6f571fb98fd180da0154883ac4e12486c080133791a29321f2f4b42111c670ac",
+      "fallback": "frog-b.mp3",
+      "master": "frog-b.wav"
+    },
+    {
+      "path": "frog-b.mp3",
+      "bytes": 2005,
+      "sha256": "6c725839b973d8817b5ae95997a2a44d75be939ab519d6f62cdfef4c99962032",
+      "master": "frog-b.wav"
+    },
+    {
+      "path": "diamond.wav",
+      "bytes": 9482,
+      "sha256": "8ea8ace3aa3a9242d9ee2a831badd5eb16f8655db28a431799d6c08ea8d1358e"
+    },
+    {
+      "path": "diamond.ogg",
+      "bytes": 2400,
+      "sha256": "213a603e05a58b3dac8269a4edd572e8b90af745209213514a4c6a62a5cbd35a",
+      "fallback": "diamond.mp3",
+      "master": "diamond.wav"
+    },
+    {
+      "path": "diamond.mp3",
+      "bytes": 1850,
+      "sha256": "a7e833aaa93b7a1360cbb0bff20ccf10a756fc3624589621ad9124884a9f9307",
+      "master": "diamond.wav"
+    },
+    {
+      "path": "diamond-b.wav",
+      "bytes": 8600,
+      "sha256": "0856d22ee950492a751c579d2f8949e8cebf2421d442105a66f79efe1c417b85"
+    },
+    {
+      "path": "diamond-b.ogg",
+      "bytes": 2450,
+      "sha256": "72aa93c5333d6ca1992d892d12ba811b32545cecfca63903bd5d4d5adcc629bc",
+      "fallback": "diamond-b.mp3",
+      "master": "diamond-b.wav"
+    },
+    {
+      "path": "diamond-b.mp3",
+      "bytes": 1616,
+      "sha256": "47e5ef6e33fcb5b96b40e07e08a9c0a7163a3f583184e92b5276e6a2594dcbed",
+      "master": "diamond-b.wav"
+    },
+    {
+      "path": "README.txt",
+      "bytes": 1240,
+      "sha256": "6e8d2a9258e41914471a7e24f83cae489203d2f8e8a520e8afb3fa65ff6de194"
+    },
+    {
+      "path": "provenance.json",
+      "bytes": 8876,
+      "sha256": "76a8fa842ecc35707227ba6d2215622477a5786851776733515666bf836ec3b7"
+    },
+    {
+      "path": "LICENSE.txt",
+      "bytes": 34731,
+      "sha256": "1f741cb75b3f6e570f1f9d0907c02b461640e7d1a7b490219a39647cbbcb195a"
     }
   ],
   "events": {
-    "bell": "bell_medium.ogg",
-    "door.buzzer": "door_alert.ogg",
+    "door.open": "fold-open.ogg",
+    "door.close": "fold-close.ogg",
+    "door.buzzer": "door-signal.ogg",
+    "bell": [
+      "bell.ogg",
+      "bell-b.ogg"
+    ],
+    "joint": [
+      "joint.ogg",
+      "joint-b.ogg",
+      "joint-c.ogg"
+    ],
+    "points": [
+      "frog.ogg",
+      "frog-b.ogg"
+    ],
+    "crossing": [
+      "diamond.ogg",
+      "diamond-b.ogg"
+    ],
+    "lineContactor": "start-01.ogg",
     "lineContactor.close": [
       "start-01.ogg",
       "start-02.ogg"
     ],
-    "lineContactor.open": "release-01.ogg"
+    "lineContactor.open": [
+      "release-01.ogg",
+      "release-02.ogg",
+      "release-03.ogg"
+    ],
+    "contactor": [
+      "relay.ogg",
+      "relay-b.ogg"
+    ],
+    "trackBrake.on": "brake-drop.ogg",
+    "trackBrake.off": "brake-lift.ogg",
+    "switch.radio": "radio.ogg",
+    "switch.contact": "wire.ogg",
+    "switch.iron": "iron.ogg",
+    "heating": "heat.ogg",
+    "warning": "warning.ogg",
+    "crash": "impact.ogg"
   },
-  "loops": {},
+  "loops": {
+    "motor": {
+      "file": "traction.ogg",
+      "refSpeed": 10
+    },
+    "rolling": {
+      "file": "rail-bed.ogg",
+      "refSpeed": 10
+    },
+    "mg": {
+      "file": "generator.ogg",
+      "refRpm": 2000
+    },
+    "flange": {
+      "file": "flange.ogg"
+    }
+  },
   "licence": {
     "spdx": "AGPL-3.0-or-later",
     "commercial": true,
     "authors": [
-      "Jenda / jnd-cz"
+      "Jan Tichavský"
     ],
     "sources": [
-      "https://github.com/jnd-cz/prague-transport-sim/issues/590",
-      "User recordings and synthesis attachments; provenance.json"
+      "Jan Tichavský, Prague line 23, 7 and 11 November 2026. T2R 6004 and 6003, T3 7290 spectrum.",
+      "https://github.com/jnd-cz/prague-transport-sim/issues/590"
     ],
-    "credit": "T2R 6004 recording and synthesized bell/door warning: Jenda / jnd-cz (AGPL-3.0-or-later)"
+    "credit": "Original tram recordings by Jan Tichavský (repository maintainer), AGPL-3.0-or-later.",
+    "file": "LICENSE.txt"
   },
   "lineContactorRelease": {
     "minGain": 0.25,
     "maxGain": 1,
     "refCurrent": 480
-  }
+  },
+  "alsoFor": [
+    "t3",
+    "t3simple"
+  ]
 }

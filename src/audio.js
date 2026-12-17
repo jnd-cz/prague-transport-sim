@@ -5,6 +5,7 @@
 // synthesised here: traction motor whine, rolling noise, rail joints, the frogs, flange squeal, the T3 bell, door
 // buzzer and the clicks of the controller, the contactors and the relays.
 import { T3, CAR_PITCH } from './tram.js';
+import { TR37_SPEC } from './tr37.js';
 import { AnnouncementPacks } from './announcementPacks.js';
 
 // A pack's `gain` and a loop's, held to 0..PACK_GAIN_MAX whatever the pack says (src/packageRules.json sound.maxGain:
@@ -57,6 +58,11 @@ export const PARAMS = {
 };
 // a loop's built-in loudness at its loudest (the synthesis below): a pack's recording plays at its share of it
 const LOOP_MAX = { motor: 0.145, rolling: 0.4, flange: 0.07, mg: 0.05 };
+
+// T3 hypoid mesh and TE 022 armature slots (docs/research/tram-equipment.md §§8, 11).
+// Per shaft turn: the 7-tooth pinion, its second harmonic and the 29 slots. Levels are listening settings.
+const SHAFT_HZ = TR37_SPEC.gear / (2 * Math.PI * TR37_SPEC.wheelR);
+const MOTOR_TONES = [[2, 0.32], [7, 0.48], [7.03, 0.14], [14, 0.10], [29, 0.095]];
 // Listening settings, not measured physical constants (#590). The master still controls mute and pause.
 export function lineContactorReleaseLevel(current, config) {
   const { minGain = 0.25, maxGain = 1, refCurrent = 480 } = config ?? {};
@@ -530,20 +536,19 @@ export class TramAudio {
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
 
-    // traction motors: two detuned saws + gear harmonic through a lowpass
+    // The small spread of the mesh voices stands in for four wheelsets of slightly different wear.
     this.motorGain = ctx.createGain();
     this.motorGain.gain.value = 0;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 1400;
-    lp.Q.value = 2;
+    lp.Q.value = 0.7;
     this.motorFilter = lp;
-    this.motorOsc = [0, 1, 2].map((i) => {
+    this.motorOsc = MOTOR_TONES.map(([, level]) => {
       const o = ctx.createOscillator();
-      o.type = i === 2 ? 'sine' : 'sawtooth';
-      o.frequency.value = 50;
+      o.frequency.value = 0;
       const g = ctx.createGain();
-      g.gain.value = i === 2 ? 0.6 : 0.35;
+      g.gain.value = level;
       o.connect(g).connect(lp);
       o.start();
       return o;
@@ -675,14 +680,16 @@ export class TramAudio {
     for (const edge of edges) this.emit(edge.closed ? 'lineContactor.close' : 'lineContactor.open', { current: edge.current });
     const t = this.ctx.currentTime;
     const v = Math.abs(tram.v);
-    const load = Math.min(1, Math.abs(tram.current) / 450);
-    // motor/gear frequency rises with wheel speed; spinning wheels race ahead of the tram
-    const base = 38 + v * 24 + (tram.slip ? 90 + 40 * Math.sin(t * 9) : 0);
-    this.motorOsc[0].frequency.setTargetAtTime(base, t, 0.05);
-    this.motorOsc[1].frequency.setTargetAtTime(base * 1.505, t, 0.05);
-    this.motorOsc[2].frequency.setTargetAtTime(base * 4.02, t, 0.05);
-    this.motorFilter.frequency.setTargetAtTime(500 + v * 90 + load * 900, t, 0.1);
-    const motor = v > 0.2 || tram.force > 100 ? 0.015 + load * 0.11 + Math.min(v / 18, 1) * 0.02 : 0;
+    // The rotating parts follow the rim on slip or slide. The rolling bed follows travel.
+    const rim = tram.slipping ? Math.abs(tram.vw) : v;
+    const shaft = rim * SHAFT_HZ;
+    for (let i = 0; i < MOTOR_TONES.length; i++) this.motorOsc[i].frequency.setTargetAtTime(shaft * MOTOR_TONES[i][0], t, 0.05);
+    // Coasting still carries the preparation current. The electric brake sings more softly than drive
+    // (maintainer, 2026-12-14). Keep a little mesh at speed even without current, none at standstill.
+    const amps = tram.current < 0 ? Math.max(0, -tram.current - TR37_SPEC.prepCurrent) * 0.85 : tram.current;
+    const load = Math.min(1, amps / 450);
+    this.motorFilter.frequency.setTargetAtTime(380 + rim * 35 + load * 950, t, 0.1);
+    const motor = Math.min(1, rim / 2) * (0.012 + load * 0.121 + Math.min(rim / 18, 1) * 0.012);
     this.motorGain.gain.setTargetAtTime(motor, t, 0.08);
     this.rollFilter.frequency.setTargetAtTime(180 + v * 28, t, 0.1);
     this.rollGain.gain.setTargetAtTime(Math.min(0.32, v * 0.022), t, 0.1);
@@ -710,7 +717,7 @@ export class TramAudio {
     }
     Object.assign(this.params, { speed: v, motorCurrent: Math.abs(tram.current), curveRadius: curvatureLimit, mgRpm: eq.mg?.rpm ?? 0,
       slide: tram.slide ? 1 : 0, trackBrake: tram.trackBrake ? 1 : 0 });
-    this._loops(t, { motor, rolling: tram.trackBrake ? 0.4 : Math.min(0.32, v * 0.022), flange: squeal, mg: eq.mg ? 0.05 * Math.min(1, eq.mg.rpm / 60 / 25) : 0.05 });
+    this._loops(t, { motor, rolling: tram.trackBrake ? 0.4 : Math.min(0.32, v * 0.022), flange: squeal, mg: eq.mg ? 0.05 * Math.min(1, eq.mg.rpm / 60 / 25) : 0.05 }, rim);
 
     // rail joints every 18 m: a bogie "ta-dum"
     const joint = Math.floor(tram.s / 18);
@@ -771,25 +778,47 @@ export class TramAudio {
   // #636) plays as its fallback, the pack's MP3 of it (fallback(path)); this.fellBack lists those.
   async usePack(pack, url = pack?.url ?? ((p) => p)) {
     if (!this.ctx) this.start();
-    if ((this.pack?.id ?? null) === (pack?.id ?? null)) return;
+    // Installing an update replaces the manifest under the same id, even between rides on one page.
+    if (pack && this.pack?.id === pack.id && this.pack?.version === pack.version) return;
+    // A later selection (including Built-in) supersedes a pending download.
+    const request = this.packRequest = {};
     for (const l of Object.values(this.pack?.loops || {})) { l.src.stop(); l.out.disconnect(); }
     this.pack = null;
     this.fellBack = [];
     for (const name of Object.keys(LOOPS)) this._synth(name, true);
     if (!pack) return;
-    const ctx = this.ctx, cache = new Map();
+    // Bound the number of simultaneous downloads and decodes on a cold start. Decode each
+    // file once, including shared variants. Keep all synth voices live until the pack is ready.
+    const ctx = this.ctx, buffers = new Map();
+    const shots = Object.entries(pack.events || {}), beds = Object.entries(pack.loops || {});
+    const files = new Set([...shots.flatMap(([, f]) => f), ...beds.map(([, l]) => l.file)]);
+    const paths = files.values();
     const get = (p) => fetch(url(p)).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b));
-    const decode = (p) => {
-      const fb = pack.fallback?.(p);
-      if (!cache.has(p)) cache.set(p, get(p).catch((e) => { if (!fb) throw e; this.fellBack.push(p); return get(fb); }));
-      return cache.get(p);
+    const load = async () => {
+      for (const p of paths) {
+        if (request !== this.packRequest) return;
+        try { buffers.set(p, await get(p)); }
+        catch (e) {
+          if (request !== this.packRequest) return;
+          const fb = pack.fallback?.(p);
+          if (!fb) throw e;
+          this.fellBack.push(p);
+          buffers.set(p, await get(fb));
+        }
+      }
     };
-    const events = new Map();
-    for (const [e, f] of Object.entries(pack.events || {})) events.set(e, await Promise.all([f].flat().map(decode)));
+    try { await Promise.all(Array.from({ length: Math.min(6, files.size) }, load)); }
+    catch (e) {
+      if (request !== this.packRequest) return;
+      this.packRequest = null;
+      throw e;
+    }
+    if (request !== this.packRequest) return;
+    const events = new Map(shots.map(([e, f]) => [e, [f].flat().map((p) => buffers.get(p))]));
     const loops = {};
-    for (const [name, l] of Object.entries(pack.loops || {})) {
+    for (const [name, l] of beds) {
       const src = ctx.createBufferSource(), out = ctx.createGain();
-      src.buffer = await decode(l.file);
+      src.buffer = buffers.get(l.file);
       src.loop = true;
       out.gain.value = 0;
       src.connect(out).connect(this.master);
@@ -797,7 +826,7 @@ export class TramAudio {
       loops[name] = { ...l, gain: packGain(l.gain), src, out };
       this._synth(name, false);
     }
-    this.pack = { id: pack.id, gain: packGain(pack.gain), lineContactorRelease: pack.lineContactorRelease, events, loops };
+    this.pack = { id: pack.id, version: pack.version, gain: packGain(pack.gain), lineContactorRelease: pack.lineContactorRelease, events, loops };
   }
 
   // a built-in loop's voices on or off (a pack's recording plays in its place)
@@ -808,10 +837,10 @@ export class TramAudio {
 
   // the pack's loops: their loudness the built-in one's share of its loudest, their pitch their parameter over its
   // reference
-  _loops(t, level) {
+  _loops(t, level, rim) {
     const P = this.params;
     for (const [name, l] of Object.entries(this.pack?.loops || {})) {
-      const rate = name === 'mg' ? P.mgRpm / (l.refRpm || 1800) : name === 'flange' ? 1 : P.speed / (l.refSpeed || 10);
+      const rate = name === 'mg' ? P.mgRpm / (l.refRpm || 1800) : name === 'flange' ? 1 : (name === 'motor' ? rim : P.speed) / (l.refSpeed || 10);
       l.src.playbackRate.setTargetAtTime(Math.max(0.05, rate), t, 0.05);
       l.level = (level[name] / LOOP_MAX[name]) * (l.gain ?? 1);
       l.out.gain.setTargetAtTime(l.level, t, 0.08);

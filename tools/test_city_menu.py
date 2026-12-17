@@ -56,7 +56,7 @@ STATE = """() => { const $ = (id) => document.getElementById(id), R = window.rid
 DEFAULTS = """() => { const $ = (id) => document.getElementById(id), R = window.ride, credit = R.model.userData.vehicle;
   return { radio: $('optAutoSwitch').checked, irc: !!R.game.opts.autoIrc, model: $('optModel').value, vehicle: R.model.userData.vehicle,
     kind: R.model.userData.kind ?? null, sounds: $('optSounds').value, pack: R.audio.pack?.id ?? null,
-    credit: !!credit && $('attrib').textContent.includes('SimonStrikesBack') }; }"""
+    credit: !!credit && $('attrib').textContent.includes('SimonStrikesBack') && $('soundCredit').textContent.includes('Jan Tichavský') }; }"""
 # the run picker's defaults (#1202): its order and day (today where a timetable covers it); the row picked and the one
 # leaving next by the device's clock among the city's (the shortest wait, past 24:00 round to the morning); the start
 # stop field

@@ -446,6 +446,29 @@ def main():
             }""", wm["id"])
             need(private[0] and all(any("local ZIP" in p for p in problems) for problems in private[1:]),
                  f"personal livery after reload, for submission, and by URL: {private}")
+            # A pack for a shipped model: auto-selected, kept on the city page and updated in place.
+            menu_ui.select(page, "#optModel", "t3h")
+            sid = "sample.hybrid-sounds"
+            for version, seconds in (("1.0.0", 0.25), ("1.1.0", 0.5)):
+                if version == "1.1.0":
+                    menu_ui.select(page, "#optSounds", "jnd.t2r6004")
+                files = {"bell.wav": tone(seconds)}
+                m = manifest("sounds", sid, files, requires={"t3h": ">=1"}, events={"bell": "bell.wav"})
+                m["version"] = version
+                rep = put(page, "sounds.zip", zipped([("", m, files)]))
+                need("next ride" in rep[0] and page.input_value("#optSounds") == sid, f"selection after install {version}: {rep}")
+                duration = page.evaluate("""async () => {
+                  const V = await import('/src/vehicles.js'), { TramAudio } = await import('/src/audio.js');
+                  const audio = window.testAudio ??= new TramAudio();
+                  await audio.usePack(V.soundsFor(V.byId.get('t3h'), document.getElementById('optSounds').value));
+                  return audio.pack.events.get('bell')[0].duration;
+                }""")
+                need(abs(duration - seconds) < 0.001, f"version {version} plays {duration} s")
+            if os.path.exists(os.path.join(ROOT, "data", "tiles.json")):
+                page.goto(f"{base}/?line=city&at=4673.84,-1830.48&trams=0", timeout=120000)
+                page.wait_for_function("() => window.ride", timeout=120000)
+                played = page.evaluate("[document.getElementById('optSounds').value, window.ride.audio.pack?.id]")
+                need(played == [sid, sid], f"installed pack after city reload: {played}")
             need(not errors, f"page errors {errors}")
             ctx.close()
             browser.close()
