@@ -547,6 +547,8 @@ def city_after(alone=False, overlap=False):
     stands (WAITS_AFTER): the decks' fit, the structures and the cross level in a chain, the limits and the wire
     beside them: main() runs these beside the lines' ground, which reads none of their files. alone: the street
     surface (ALONE), after both."""
+    import contextlib
+    import tempfile
     t = time.time()
     sts = [x for x in CITY_AFTER if (x[0][0][:-3] in ALONE) == alone]
     waits, gb, room, reserve = WAITS_AFTER, last_gb("city"), room_gb(), 0.0
@@ -558,8 +560,12 @@ def city_after(alone=False, overlap=False):
 
     def run(st, log):
         if st == CITY_TILES:
-            return city_ground(reserve)
-        return run_step("city", st, os.path.join(ROOT, "reports", "rebuild", log), phase="heights")
+            return city_ground(reserve, release)
+        result = run_step("city", st, os.path.join(ROOT, "reports", "rebuild", log), phase="heights")
+        if release and st[0] == "city_lanes.py" and result[2] in (0, "skip"):
+            with open(release, "x"):
+                pass
+        return result
 
     def need(st):
         if st == CITY_TILES:
@@ -568,8 +574,11 @@ def city_after(alone=False, overlap=False):
             return reserve
         return gb(st)
 
-    times, fail = by_need(sts, waits, run, gb=need, room=room,
-                          ended=[x[0][0][:-3] for x in CITY_AFTER if x[0][0][:-3] not in ALONE] if alone else ())
+    # A fresh path per run also covers lanes restored before ground has finished computing tile keys.
+    with tempfile.TemporaryDirectory(prefix="city-overlap-") if overlap else contextlib.nullcontext() as folder:
+        release = os.path.join(folder, "lanes-done") if folder else None
+        times, fail = by_need(sts, waits, run, gb=need, room=room,
+                              ended=[x[0][0][:-3] for x in CITY_AFTER if x[0][0][:-3] not in ALONE] if alone else ())
     if fail:
         return f"{fail[2]}: FAILED, see reports/rebuild/{fail[1]}"
     name = "city_streets.summary.log" if alone else "city_after.summary.log"
@@ -685,11 +694,13 @@ def after_lines(built):
     return out
 
 
-def city_ground(reserve=0.0):
+def city_ground(reserve=0.0, release=None):
     """Run the self-scheduling ground builder inside the rebuild's heavy turn."""
     log = os.path.join(ROOT, "reports", "rebuild", "city_tiles.log")
     t = time.time()
     st = CITY_TILES + (["--reserve-gb", str(reserve)] if reserve else [])
+    if release:
+        st += ["--release-file", release]
     timeline("city", st, t, None, "start")
     with open(log, "w", encoding="utf-8") as f:
         r = subprocess.run([*PY, os.path.join(ROOT, "tools", st[0]), *st[1:]], cwd=ROOT, stdout=f,
@@ -876,8 +887,8 @@ if __name__ == "__main__":
     # (waits its turn among the heavy jobs, and the nightly baseline for it; a build: beside counts and other builds
     # while 2.5 GB a line built side by side, a line's ground (one at a time) and half the cores fit, #728, #702)
     # (the lines' ground side by side, as many as memory holds now: what ground() will take, #1157)
-    from sysinfo import workers
+    from sysinfo import city_street_cores, workers
     with HeavyJob("rebuild", share={"gb": max(2.5 * (len(lines) if par else 1), PEAK_GB, GROUND_GB * workers(GROUND_GB, most=len(lines))),
-                                    "cores": max(1, (os.cpu_count() or 2) // 2)},
+                                    "cores": max(city_street_cores(), (os.cpu_count() or 2) // 2)},
                   expect=secs):
         main()

@@ -66,6 +66,19 @@ class Centre(unittest.TestCase):
         self.assertTrue(np.allclose((*c[k], half[k], zc[k]), (58.0, 0.0, 0.0, 200.0 - 0.17)))
         self.assertTrue(np.isnan(g[k]))
 
+    def test_workers_share_complete_raw_samples_for_this_build(self):
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as folder:
+            first, second = self.pair(), self.pair()
+            first.sample_dir = second.sample_dir = folder
+            expected = first.raw(0)
+            with mock.patch.object(second, "height", side_effect=AssertionError("resampled")):
+                actual = second.raw(0)
+            self.assertEqual(len(expected), len(actual))
+            for a, b in zip(expected, actual):
+                np.testing.assert_array_equal(a, b)
+
     def test_the_other_tracks_reading_of_the_pair_is_left_out(self):
         S = self.pair()
         self.assertEqual(S.centre(1), [])   # (every sample of it lies beside the first)

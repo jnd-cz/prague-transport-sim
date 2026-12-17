@@ -97,12 +97,24 @@ def build_step(msg):
     return next((name for key, name in BUILD_STEPS if key in msg), None)
 
 
+def worker_peak_gb():
+    """Peak of this worker since exec. Linux ru_maxrss can include the parent's memory before exec."""
+    if sys.platform == "linux":
+        try:
+            with open("/proc/self/status", encoding="ascii", errors="replace") as f:
+                for line in f:
+                    if line.startswith("VmHWM:"):
+                        return int(line.split()[1]) / 2**20
+        except (OSError, ValueError, IndexError):
+            pass
+    from city_terrain import peak_gb
+    return peak_gb()
+
+
 class Steps:
     """What a run took step by step: rows of {what, s, peak GB}, each counted from the end of the one before."""
 
-    def __init__(self, clock=time.time, peak=None):
-        if peak is None:
-            from city_terrain import peak_gb as peak
+    def __init__(self, clock=time.time, peak=worker_peak_gb):
         self.clock, self.peak, self.rows = clock, peak, []
         self.t = clock()
 
@@ -528,6 +540,19 @@ def block_costs(todo, block, gdir, gb=None):
     return out
 
 
+def block_limits(room, jobs, peaks, reserve=0.0):
+    """Worker count and GB for descending block peaks. Even the largest block can run alone."""
+    n = max(1, min(jobs, int(room["cores"]) - int(reserve > 0)))
+    return n, max(peaks[0], min(float(room["gb"]) - reserve, sum(peaks[:n])))
+
+
+def released_limits(initial, current, jobs, peaks, held):
+    """Reclaim at most the initial turn. Free memory now excludes the running blocks' measured footprint."""
+    room = {"cores": min(initial["cores"], current["cores"]),
+            "gb": min(initial["gb"], current["gb"] + max(0, held))}
+    return block_limits(room, jobs, peaks)
+
+
 def build_blocks(tiles, a, out=None):
     """The tiles' blocks built in one shared turn of the heavy jobs, each in a process of its own, the longest first,
     up to a.jobs at once and while their expected peaks (block_costs) fit in the GB the turn holds: (the blocks'
@@ -537,7 +562,7 @@ def build_blocks(tiles, a, out=None):
     import city_tile
     import stepcache
     import tile_keys
-    from baseline_store import HeavyJob
+    from baseline_store import HeavyJob, usage
     out = out or sys.stdout
     gdir = a.out or GROUND_DIR
     now, why = plan(tiles, gdir, a.mesh)
@@ -562,17 +587,28 @@ def build_blocks(tiles, a, out=None):
     reps, failed = [], []
     with heavy:
         room = heavy.room()
-        n = max(1, min(n, int(room["cores"]) - int(a.reserve_gb > 0)))
         gbs = sorted((c[1] for c in cost.values()), reverse=True)
-        budget = max(most, min(float(room["gb"]) - a.reserve_gb, sum(gbs[:n])))
+        release = a.release_file if a.reserve_gb else None
+        reserve = 0 if release and os.path.isfile(release) else a.reserve_gb
+        capacity = block_limits(room, n, gbs)[0] if release and reserve else None
+        n, budget = block_limits(room, n, gbs, reserve)
+        before = usage(os.getpid()) if capacity else None
         heavy.claim(gb=budget, cores=n)
         heavy.expect(total / n + max(c[0] for c in cost.values()))
         print(f"{len(todo)} blocks, up to {n} at once within {budget:.0f} GB", file=out, flush=True)
         t0, done = time.time(), 0
         import queue
         got_q, running, left = queue.Queue(), {}, list(todo)
-        with multiprocessing.get_context("spawn").Pool(n, maxtasksperchild=1) as pool:
+        with multiprocessing.get_context("spawn").Pool(capacity or n, maxtasksperchild=1) as pool:
             while left or running:
+                # A block can take several minutes. Fill the freed slots even if none has finished.
+                if capacity and left and os.path.isfile(release):
+                    used = usage(os.getpid())
+                    held = used[1] - before[1] if before and used else 0
+                    n, budget = released_limits(room, heavy.room(), capacity, gbs, held)
+                    heavy.claim(gb=budget, cores=n)
+                    print(f"lanes done, up to {n} blocks at once within {budget:.1f} GB", file=out, flush=True)
+                    capacity = None
                 for item in list(left):   # (the longest that fits; one alone whatever it holds)
                     g = cost[item[0]][1]
                     if len(running) >= n:
@@ -583,7 +619,10 @@ def build_blocks(tiles, a, out=None):
                     running[f"{item[0][0]}_{item[0][1]}"] = g
                     pool.apply_async(one_block, ((item[0], item[1], kw),), callback=got_q.put,
                                      error_callback=lambda e, k=item[0]: got_q.put((f"{k[0]}_{k[1]}", False, repr(e))))
-                name, ok, text = got_q.get()
+                try:
+                    name, ok, text = got_q.get(timeout=1 if capacity and left else None)
+                except queue.Empty:
+                    continue
                 running.pop(name, None)
                 done += 1
                 lines = text.strip().splitlines()
@@ -1229,6 +1268,7 @@ def main(argv=None):
     ap.add_argument("--out", help="--build: the folder of the built tiles (reports/city-ground)")
     ap.add_argument("--block-gb", type=float, help="--build: every block's process counted at this GB (else its own peak of the last run, block_costs)")
     ap.add_argument("--reserve-gb", type=float, default=0.0, help="leave this memory and one core for concurrent lane generation")
+    ap.add_argument("--release-file", help="return the reservation to the block pool once this file exists")
     ap.add_argument("--plan", action="store_true", help="build nothing: the tiles whose key differs from the one written "
                     "when they were built (tools/tile_keys.py), why, and their blocks")
     ap.add_argument("--changed", action="store_true", help="--build: only the tiles whose key differs (--plan); "

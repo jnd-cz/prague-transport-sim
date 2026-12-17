@@ -2458,7 +2458,7 @@ def triangles(z, mask, tol):
 _WIDE = {}  # (a pool worker's line: its context, loaded once)
 
 
-def _wide_init(ln):
+def _wide_init(ln, sample_dir=None):
     if str(ln) == CITY:   # (a context per square: city_inputs, the files read once here)
         if os.environ.get(KEYS_ENV) == "1" and "tracer" not in _WIDE:
             # (what the worker reads, traced as a rebuild step's: the squares' keys, city_square)
@@ -2467,7 +2467,8 @@ def _wide_init(ln):
             t = stepcache._Tracer(ROOT, os.path.join(tempfile.gettempdir(), f"streets-{os.getpid()}.trace"))
             t.install()
             _WIDE["tracer"] = t
-        city_inputs()
+        _, strings = city_inputs()
+        strings.sample_dir = sample_dir
         _WIDE["ln"], _WIDE["ctx"] = ln, None
         return
     _WIDE["ln"], _WIDE["ctx"] = ln, context(ln)
@@ -2791,6 +2792,13 @@ def squares(L, cell=300.0, root=ROOT):
 
 
 def city_squares(todo, cell, jobs, start):
+    """Share track samples only among workers using this build's graph, heights and styles."""
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="city-streets-") as samples:
+        return _city_squares(todo, cell, jobs, start, samples)
+
+
+def _city_squares(todo, cell, jobs, start, samples):
     """Keep one task in flight per worker. Recycle each independently, preserving the original square order.
     A separate executor per worker also propagates initializer and worker failures to the build."""
     import multiprocessing
@@ -2809,7 +2817,8 @@ def city_squares(todo, cell, jobs, start):
         if item is None:
             return
         if pool is None:
-            pool = ProcessPoolExecutor(1, initializer=_wide_init, initargs=(CITY,), mp_context=multiprocessing.get_context("spawn"))
+            pool = ProcessPoolExecutor(1, initializer=_wide_init, initargs=(CITY, samples),
+                                       mp_context=multiprocessing.get_context("spawn"))
             pools.add(pool)
             tasks = streets = 0
         i, ij = item
@@ -2878,7 +2887,9 @@ def build(ln, cell=300.0, jobs=None, root=ROOT, changed=False):
                 t = old[0]["tiles"][square_name(*ij)]
                 keys["tiles"][square_name(*ij)] = t
                 keys["reads"][t["reads"]] = old[0]["reads"][t["reads"]]
-    jobs = jobs or sysinfo.workers(CITY_WORKER_GB if city else 1.0, most=os.cpu_count() or 4)
+    if not jobs:
+        jobs = (sysinfo.workers(CITY_WORKER_GB, most=6, cores=sysinfo.city_street_cores()) if city
+                else sysinfo.workers(1.0, most=os.cpu_count() or 4))
     if not todo:
         results = []
     elif jobs > 1 and city:

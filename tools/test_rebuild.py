@@ -720,11 +720,12 @@ class TilesTest(unittest.TestCase):
 
     def test_ground_and_lanes_share_only_the_time_after_the_street_surface(self):
         ready, started = threading.Event(), threading.Barrier(2, timeout=5)
-        done = []
+        done, releases = [], []
 
         def finish(name):
             done.append(name)
-            return name, 1, 0, "", None, None, True
+            code = lane_exit if name == "city_lanes.py" else 0
+            return name, 1, code, "", None, None, code != "skip"
 
         def step(label, st, *args, **kwargs):
             if st[0] == "street_profile.py":
@@ -735,10 +736,17 @@ class TilesTest(unittest.TestCase):
                 self.assertIn("carriageway.py", done)
             return finish(st[0])
 
-        def ground(reserve):
+        def ground(reserve, release):
+            releases.append(release)
             self.assertTrue(ready.is_set())
             self.assertGreaterEqual(reserve, 7.0)
+            self.assertFalse(os.path.exists(release))
             started.wait()
+            deadline = time.monotonic() + 5
+            while not os.path.exists(release) and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertTrue(os.path.exists(release))
+            self.assertIn("city_lanes.py", done)
             return finish("city_ground.py")
 
         def pack(ground_ready):
@@ -753,7 +761,12 @@ class TilesTest(unittest.TestCase):
                 mock.patch.object(rebuild, "city_ground", ground), mock.patch.object(rebuild, "city_tiles", pack), \
                 mock.patch.object(rebuild, "CITY_AFTER", [x for x in rebuild.CITY_AFTER if x[0][0][:-3] in rebuild.ALONE]), \
                 mock.patch.object(rebuild, "WAITS_AFTER", {**rebuild.WAITS_AFTER, "street_profile": (), "carriageway": ("street_profile",)}):
-            self.assertEqual(rebuild.after_lines(rebuild.ALL_LINES)[-1], "packed")
+            for lane_exit in (0, "skip"):
+                done.clear()
+                ready.clear()
+                self.assertEqual(rebuild.after_lines(rebuild.ALL_LINES)[-1], "packed")
+                self.assertFalse(os.path.exists(releases[-1]))
+            self.assertNotEqual(*releases)
 
     def run_tiles(self):
         """(what city_tiles said, the index it left)."""

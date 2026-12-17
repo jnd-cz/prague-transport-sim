@@ -58,6 +58,11 @@ def report(tile, seconds, gb, lines=None, margins=None):
 
 
 class TheBuildsSteps(unittest.TestCase):
+    def test_linux_worker_peak_starts_at_exec(self):
+        with mock.patch.object(sys, "platform", "linux"), mock.patch("builtins.open", mock.mock_open(
+                read_data="Name: python\nVmHWM: 1572864 kB\nVmRSS: 512 kB\n")):
+            self.assertEqual(cg.worker_peak_gb(), 1.5)
+
     def test_each_line_of_the_log_names_its_step(self):
         got = [cg.build_step(m) for m in LOG]
         self.assertEqual(got, ["partition", "beds", "covers", None, "abutments and walls", "lines noded", "faces", "owners",
@@ -92,6 +97,15 @@ class TheBox(unittest.TestCase):
 
 
 class TheOrder(unittest.TestCase):
+    def test_return_the_lane_budget_within_the_turn_and_free_memory(self):
+        peaks = [8, 6, 6, 5, 5, 4, 4, 4]
+        room = {"gb": 21, "cores": 8}
+        self.assertEqual(cg.block_limits(room, 8, peaks, 7), (7, 14))
+        self.assertEqual(cg.released_limits(room, {"gb": 10, "cores": 8}, 8, peaks, 12), (8, 21))
+        self.assertEqual(cg.released_limits(room, {"gb": 6, "cores": 5}, 8, peaks, 10), (5, 16))
+        self.assertEqual(cg.block_limits(room, 2, peaks, 7), (2, 14))
+        self.assertEqual(cg.block_limits({"gb": 3, "cores": 1}, 8, peaks, 7), (1, 8))
+
     def test_every_eighth_tile_goes_first(self):
         tiles = list(range(20))
         got = cg.order(tiles)

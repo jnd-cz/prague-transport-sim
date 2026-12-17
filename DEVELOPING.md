@@ -167,16 +167,22 @@ spatial calculation again so an edit can invalidate just the nearby tiles. Publi
 ground files with the built tiles and verifies the far terrain digest before reusing it. Worktrees share block
 timings and peak memory estimates under `TRAMDATA_CACHE/city-ground/` for scheduling only.
 
+City streets default to six workers on the eight-thread build machine. Smaller machines use at most
+three quarters of the logical CPUs, with at least one worker. Available memory can lower the count
+(`street_profile.CITY_WORKER_GB`). Set `street_profile.py --city --jobs N` to override it. The workers share
+track samples in a temporary directory for the duration of one build. Each square still resolves its
+own track pairs, and replacement workers can reuse the samples.
+
 Two experimental settings allow timing city builds on the same snapshot. Leave them unset for the usual
 worker limits. Changing them does not invalidate a step's cached output. Check the timeline for skips.
 
 - `TRAM_CITY_JOBS=2` requests up to two workers each for route matching, track styles and cross level.
   Their individual commands also accept `--jobs`. Each tool caps the count by available memory and CPU.
-  The street builder has its own `--jobs` setting and recycles workers independently.
 - `TRAM_CITY_OVERLAP=1` lets the terrain build read the height raster while computing track distances.
   For a batch with at least 25 GB in the scheduler's budget it also lets city ground run beside the
   carriageway and lanes after the street surface. The block scheduler leaves a core and at least 7 GB
-  for those steps. Layer packing starts when both finish successfully.
+  for those steps. When lanes finish or are restored from cache, the scheduler checks free memory
+  and releases that reservation within the original job limits. Layer packing waits for both branches.
 
 ### The single steps
 

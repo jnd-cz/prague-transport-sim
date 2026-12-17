@@ -87,6 +87,7 @@ class Strings:
         self.seqs = strings(self.T)
         self.of = {e: k for k, seq in enumerate(self.seqs) for e, _ in seq}
         self._raw, self._all = {}, None
+        self.sample_dir = None   # optional directory private to one city street build
 
     @classmethod
     def load(cls, root=ROOT):
@@ -124,6 +125,14 @@ class Strings:
         that track's top of rail)."""
         if k in self._raw:
             return self._raw[k]
+        # A long string can reach many squares, including squares handed to replacement workers.
+        # Only the samples are independent of the square. runs() still decides which pairs to keep.
+        if self.sample_dir:
+            path = os.path.join(self.sample_dir, f"{k}.npz")
+            if os.path.isfile(path):
+                with np.load(path) as data:
+                    self._raw[k] = tuple(data.values())
+                return self._raw[k]
         from edge_cross_level import beside, opposite
         T, seq = self.T, self.seqs[k]
         n = int(sum(T.length[e] for e, _ in seq) / STEP) + 1
@@ -150,6 +159,15 @@ class Strings:
         zb += [None] * (n - len(zb))
         self._raw[k] = (p, t, zr, lf, np.array([np.nan if v is None else v for v in off], float),
                         np.array([np.nan if v is None else v for v in zb], float))
+        if self.sample_dir and not os.path.isfile(path):
+            from atomic import replacing
+            # Two workers may finish the same string together. Publish only complete arrays.
+            try:
+                with replacing(path, "wb") as f:
+                    np.savez(f, *self._raw[k])
+            except PermissionError:   # Windows: another worker already opened the winner's file
+                if not os.path.isfile(path):
+                    raise
         return self._raw[k]
 
     def runs(self, ks):
