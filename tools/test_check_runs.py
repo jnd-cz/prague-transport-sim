@@ -69,6 +69,29 @@ class Recovery(unittest.TestCase):
             run.check_checkout()
         self.assertEqual(runs.reusable("same", self.cases, self.root), {})
 
+    def test_uncached_results_block_older_passes_even_on_failure(self):
+        names = list(self.cases)[:3]
+        first = self.record()
+        for name in names:
+            first.update(name, "passed", exit=0, skips=False)
+        second = runs.Journal(self.scope, {n: self.cases[n] for n in names[:2]}, None,
+                              {"stamp": "before", "uncached": True}, folder=self.root)
+        second.update(names[0], "passed", exit=0, skips=False)
+        second.update(names[1], "failed", exit=1)
+        self.assertEqual(runs.reusable("same", self.cases, self.root), {names[2]: first.data["id"]})
+        with mock.patch.object(runs, "inventory", return_value=([], "after")), self.assertRaisesRegex(SystemExit, "INCOMPLETE"):
+            second.check_checkout()
+
+    def test_uncached_scan_never_hashes_or_issues_a_key(self):
+        with mock.patch.object(runs, "inventory", return_value=(["file"], "stamp")), \
+                mock.patch.object(runs.subprocess, "check_output", side_effect=[b"commit", "[]"]), \
+                mock.patch.object(runs.hashlib, "file_digest", side_effect=AssertionError):
+            key, info = runs.inputs(self.root, uncached=True)
+        self.assertIsNone(key)
+        self.assertEqual(info["stamp"], "stamp")
+        self.assertTrue(info["uncached"])
+        self.assertNotIn("path", info)
+
     def test_corrupt_record_disables_reuse(self):
         self.record().update("test_0.py", "passed", exit=0, skips=False)
         latest = self.record()

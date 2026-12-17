@@ -379,6 +379,7 @@ def full_browser(timeout, recovery=None, jobs=1):
 
 
 def main(argv=None):
+    started = time.monotonic()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     modes = ap.add_mutually_exclusive_group()
     for mode, help_text in (("browser", "run the entire matrix in separate functional and timing turns"),
@@ -401,7 +402,12 @@ def main(argv=None):
                             ("fresh", "force fresh execution (default)"),
                             ("failed", "partial rerun of previous failures in this scope")):
         recovery.add_argument(f"--{mode}", dest="recovery", action="store_const", const=mode, help=help_text)
+    recovery.add_argument("--no-cache", dest="recovery", action="store_const", const="uncached",
+                          help="with --quick, run without hashing inputs or reusing results in either direction")
     a = ap.parse_args(argv)
+    uncached = a.recovery == "uncached"
+    if uncached and a.suite != "quick":
+        ap.error("--no-cache requires --quick")
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.slowest is not None:
         if a.slowest <= 0:
@@ -476,8 +482,16 @@ def main(argv=None):
         missing = [file for file in SMOKE_NEEDS if not os.path.isfile(os.path.join(ROOT, file))]
         if missing:
             ap.error(f"smoke needs {', '.join(missing)} (python -I tools/snapshot.py data-fetch)")
-    key, info = check_runs.inputs(timeout=a.timeout)
+    scan = time.monotonic()
+    if uncached:
+        print("Edit only: no input byte hashes. These results cannot be reused.", flush=True)
+    else:
+        print("Fingerprinting checkout, built data and raw inputs…", flush=True)
+    key, info = check_runs.inputs(timeout=a.timeout, uncached=uncached)
+    ready = time.monotonic()
     journal = check_runs.Journal(scope, cases, key, info, partial)
+    journal.data["setup"] = {"selection": round(scan - started, 3), "inputs": round(ready - scan, 3)}
+    print(f"Selection {scan - started:.1f} s, inputs {ready - scan:.1f} s", flush=True)
     print(f"Test report: {journal.path}", flush=True)
     passed, failed, skipped, elapsed = 0, [], [], 0.0
     for group, batch in selected:
@@ -492,7 +506,7 @@ def main(argv=None):
             journal.check_checkout()
             # Verify Chromium only inside its exclusive turn. Never warm up a timing check.
             pages = {name for name, kind, _ in batch if kind == "browser" and group not in ("python", "timings")}
-            browser = check_runs.browser_identity() if pages else None
+            browser = check_runs.browser_identity() if pages and not uncached else None
             reuse = {}
             if a.recovery == "resume":
                 reuse = check_runs.reusable(key, cases, ignore=journal.data["id"], pages=pages, browser=browser)
@@ -519,7 +533,10 @@ def main(argv=None):
         elapsed += wall
     for t, why in skipped:
         print(f"skip {t:40} {why}")
+    wall = time.monotonic() - started
+    journal.data["wall"] = round(wall, 3)
     journal.finish()
+    print(f"Elapsed {wall:.1f} s including setup and {sum(journal.data['queue'].values()):.1f} s in queue")
     incomplete = [name for name, result in journal.data["tests"].items()
                   if result.get("status") == "passed" and result.get("skips")]
     if incomplete:
