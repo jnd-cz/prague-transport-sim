@@ -295,11 +295,11 @@ RECOVER = """async ({ trunk, leg }) => {
   if (!Number.isFinite(end)) throw new Error('No first stub');
   R.place.advance(end - R.s - 2);
   const here = R.at(R.s);
-  const [sw] = R.shunt.triangle.legs[0];
+  const [points] = R.shunt.triangle.legs[0];
   const held = {};
-  sw.lock = held; step();
-  if (R.shunt.backing || sw.lock !== held) throw new Error('Ignored another tram holding the points');
-  sw.lock = null;
+  points.lock = held; step();
+  if (R.shunt.backing || points.lock !== held) throw new Error('Ignored another tram holding the points');
+  points.lock = null;
   for (let i=0; i<40; i++) step();
   const same = Math.hypot(...R.at(R.s).slice(0,2).map((x,i) => x-here[i])) < 0.01;
   if (!R.shunt?.backing) throw new Error('Not backing ' + JSON.stringify(R.shunt?.phase));
