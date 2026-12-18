@@ -144,5 +144,77 @@ class Turns(unittest.TestCase):
                          [["--functional", "--timeout", "25"], ["--timings", "--timeout", "25"]])
 
 
+class Independent(unittest.TestCase):
+    def setUp(self):
+        self.rows = [(name, "-P -E", []) for name in test_all.INDEPENDENT]
+
+    def test_only_known_python_suites_can_overlap(self):
+        rows = [("test_heavy.py", "-I", []), *self.rows, Turns.PAGE, ("test_baseline_store.py", "-I", [])]
+        for group in ("python", "functional"):
+            self.assertEqual(list(test_all.lanes(rows, group, 1)), [(rows, 1)])
+            pair, serial = test_all.lanes(rows, group, 2)
+            self.assertEqual(pair, (self.rows, 2))
+            self.assertEqual(serial, ([rows[0], *rows[-2:]], 1))
+        for group in ("smoke", "timings"):
+            self.assertEqual(list(test_all.lanes(rows, group, 2)), [(rows, 1)])
+
+    def test_memory_cores_and_reservation_bound_the_pair(self):
+        job = mock.Mock()
+        self.assertEqual(test_all.worker_count(None, self.rows, "python", 2), 1)
+        for free, room, cores in ((None, 8, 2), (7, 8, 2), (8, 5, 2), (8, 6, 1), (8, 6, 2)):
+            job.room.return_value = {"gb": room, "cores": cores}
+            with mock.patch("sysinfo.available_gb", return_value=free), contextlib.redirect_stdout(io.StringIO()):
+                count = test_all.worker_count(job, self.rows, "python", 2)
+            self.assertEqual(count, 2 if (free, room, cores) == (8, 6, 2) else 1)
+        job.claim.assert_called_once_with(gb=6, cores=2)
+
+    def test_pair_keeps_both_results_and_the_journal_on_one_thread(self):
+        import threading
+        rendezvous = threading.Barrier(2, timeout=5)
+        first, second = mock.Mock(returncode=1), mock.Mock(returncode=0)
+
+        def collect(timeout):
+            rendezvous.wait()
+            return "Ran 1 test\nOK\n", None
+
+        first.communicate.side_effect = second.communicate.side_effect = collect
+        main = threading.get_ident()
+        journal = mock.Mock()
+        journal.update.side_effect = lambda *a, **k: self.assertEqual(threading.get_ident(), main)
+        with mock.patch.object(test_all.subprocess, "Popen", side_effect=[first, second]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            failed, skipped, _ = test_all.run(self.rows[:2], "python", 10, journal, jobs=2)
+        self.assertEqual((failed, skipped), ([self.rows[0][0]], []))
+        self.assertCountEqual([c.args[1] for c in journal.update.call_args_list], ["running", "running", "failed", "passed"])
+
+    def test_timeout_keeps_the_other_file_and_original_output(self):
+        slow, fast = mock.Mock(), mock.Mock(returncode=0)
+        slow.communicate.side_effect = [subprocess.TimeoutExpired("test", 1), ("at step 3", None)]
+        fast.communicate.return_value = ("OK", None)
+        journal = mock.Mock()
+        with mock.patch.object(test_all.subprocess, "Popen", side_effect=[slow, fast]), \
+                mock.patch.object(test_all, "kill_tree") as stop, contextlib.redirect_stdout(io.StringIO()):
+            failed, _, _ = test_all.run(self.rows[:2], "python", 1, journal, jobs=2)
+        stop.assert_called_once_with(slow)
+        self.assertEqual(failed, [self.rows[0][0]])
+        result = next(c.kwargs for c in journal.update.call_args_list if c.args[1] == "timeout")
+        self.assertIn("at step 3", result["output"])
+
+
+    def test_interruption_stops_both_children(self):
+        children = [mock.Mock(), mock.Mock()]
+        for child in children:
+            child.poll.return_value = None
+            child.communicate.return_value = ("", None)
+        journal = mock.Mock()
+        with mock.patch.object(test_all.subprocess, "Popen", side_effect=children), \
+                mock.patch.object(test_all, "wait", side_effect=KeyboardInterrupt), \
+                mock.patch.object(test_all, "kill_tree") as stop:
+            with self.assertRaises(KeyboardInterrupt):
+                test_all.run(self.rows[:2], "python", 10, journal, jobs=2)
+        self.assertEqual(stop.call_args_list, [mock.call(child) for child in children])
+        self.assertEqual([c.args[1] for c in journal.update.call_args_list].count("interrupted"), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
