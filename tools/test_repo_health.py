@@ -3,6 +3,7 @@
 their change since the last pass: python -I tools/test_repo_health.py"""
 import datetime
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -29,6 +30,20 @@ class KnownFailures(unittest.TestCase):
         md = ("## Known failures (not caused by your change)\n\n| check | line | symptom | issue |\n|---|---|---|---|\n"
               "| page load | lines without them | 404s | (expected) |\n| crossing | 17 | 1 obstruction | #146 |\n\n## Code style\n| a | #9 |\n")
         self.assertEqual(H.known_failures(md), [("crossing / 17", 146)])
+
+    def test_rows_with_a_linked_issue_under_the_file_s_title(self):
+        md = ("# Known failures\n\nText.\n\n| check | line | symptom | issue |\n|---|---|---|---|\n"
+              "| stops | 9 seed 2 | short, before #1291 | [#756](https://github.com/o/r/issues/756) |\n"
+              "| crossing | 17 | see #1403 | plain text |\n\n## Optional sidecars\n| a | [#9](x) |\n")
+        self.assertEqual(H.known_failures(md), [("stops / 9 seed 2", 756)])
+
+    def test_this_checkout_s_table_is_read(self):
+        # (#1404 moved the table out of AGENTS.md and linked its issues: the report then listed no row, and said nothing)
+        with open(os.path.join(H.ROOT, H.KNOWN), encoding="utf-8") as f:
+            text = f.read()
+        table = text.split("\n## ")[0]
+        rows = [ln for ln in table.splitlines() if ln.startswith("|") and not re.match(r"\|\s*(check|-)", ln)]
+        self.assertEqual(len(H.known_failures(text)), len(rows), "every row of the table ends in its issue's number")
 
 
 class Sizes(unittest.TestCase):

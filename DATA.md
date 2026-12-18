@@ -194,7 +194,7 @@ by hand in a PR that quotes it.
 Derived files in `raw/` (the OSM answers `build_line.py` caches in `raw/lineN/`, unpacked `.gpkg`) are
 not part of a snapshot; they are recomputed from it (each OSM answer is keyed by the extract, its query
 and the code of `tools/osm_local.py` and `tools/geo.py`, and recomputed when any of them changes). So are the
-extract's index beside the machine cache (`TRAMDATA_CACHE/osm-index/<extract>-<code>/`, DEVELOPING.md), DI's and the
+extract's index beside the machine cache (`TRAMDATA_CACHE/osm-index/<extract>-<code>/`, [world build](docs/world-build.md)), DI's and the
 archive's parsed tracks and DI's network (`TRAMDATA_CACHE/kept/`, keyed by the sources' provenance hashes and the code
 that reads them; `tools/dtmp_tracks.py` `kept`) and the rebuild's step records with the outputs they name
 (`TRAMDATA_CACHE/stepcache/`; `reports/rebuild/cache/` of the checkout without a machine cache).
@@ -213,7 +213,7 @@ Each alpha tag's built data is public, without a login (#721): GitHub's release 
 by the manifest's hash, through the machine cache where there is one; `--from URL` reads a copy of the release's files
 elsewhere). `tools/data_release.py build` makes the release in a checkout of the tag (`reports/data-release/alpha-N/`),
 `upload` puts it on GitHub's release with `gh`; `tools/deploy.py --target alpha --tag alpha-N` runs both with the
-alpha's deploy (DEVELOPING.md, The closed alpha).
+alpha's [deployment](docs/deployment.md#the-closed-alpha).
 
 **What goes out** ([the decision](docs/decisions/2026-12-14-public-data-release.md)): the built data, as a whole under
 the ODbL 1.0, its contents from the CC BY sources keeping their credits. `python -I tools/sources.py --licences` prints

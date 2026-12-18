@@ -28,7 +28,8 @@ import fact_status  # noqa: E402
 import review_sets  # noqa: E402
 
 MARK = "repo-health"  # the hidden block: <!-- repo-health {...} -->
-IDLE = 48 * 3600  # s: a draft idle this long is closed or parked (AGENTS.md, Merge windows)
+IDLE = 48 * 3600  # s: a draft idle this long is closed or parked (AGENTS.md, Branches and review)
+KNOWN = "docs/known-failures.md"  # the known-failures table (in AGENTS.md before #1404)
 SOON = 7  # days: a dated issue is listed when its date comes within this
 # "before 10 Nov 2026", "after 2026-11-18", "until 18 Nov 2026, 23:59": a date an issue waits for
 MONTHS = {m: i + 1 for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"])}
@@ -76,16 +77,18 @@ def due(text, today):
     return sorted(set(out), key=lambda x: x[1])
 
 
-def known_failures(agents_md):
-    """The issues named in AGENTS.md's known-failures table: [(row text, issue number)]."""
+def known_failures(text):
+    """The issues named in the known-failures table (KNOWN): [(row text, issue number)]. The table stands under a
+    'Known failures' heading of the first or second level, to the next ##; a row's last cell is its issue, plain
+    (#756) or as a link ([#756](https://…))."""
     rows, inside = [], False
-    for line in agents_md.splitlines():
-        if line.startswith("## Known failures"):
+    for line in text.splitlines():
+        if re.match(r"##? Known failures", line):
             inside = True
             continue
         if inside and line.startswith("## "):
             break
-        if inside and line.startswith("|") and (m := re.search(r"#(\d+)\s*\|\s*$", line)):
+        if inside and line.startswith("|") and (m := re.search(r"#(\d+)(?:\]\([^)\s]*\))?\s*\|\s*$", line)):
             rows.append((line.split("|")[1].strip() + " / " + line.split("|")[2].strip(), int(m.group(1))))
     return rows
 
@@ -170,7 +173,7 @@ def collect(root=ROOT, now=None):
     stale_wt = [os.path.basename(r["worktree"]) for r in rs if r["worktree"] and "stale" in r["flags"] and not {"gone", "missing"} & set(r["flags"])]
     finished = {p["headRefName"] for p in prs_all or [] if p.get("state") in ("MERGED", "CLOSED")} - {p["headRefName"] for p in prs_open or []}
     leftover_branches = finished_on_remote(board.git("ls-remote", "--heads", "origin", cwd=root), finished)
-    with open(os.path.join(root, "AGENTS.md"), encoding="utf-8") as f:
+    with open(os.path.join(root, KNOWN), encoding="utf-8") as f:
         kf = known_failures(f.read())
     kf_closed = [(row, n) for row, n in kf if n not in by_n]
     dated = []
