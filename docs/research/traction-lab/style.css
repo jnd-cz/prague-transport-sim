@@ -163,3 +163,54 @@ th:first-child,td:first-child{text-align:left}
 .peak{display:flex;align-items:center;gap:14px;margin-bottom:12px}
 .peak b{font:600 1.35rem monospace;color:#075b50;white-space:nowrap}
 #tune .readings .heading{flex-wrap:wrap;height:auto;min-height:36px;gap:4px}
+
+/* Space for Czech labels and units at narrow widths. */
+.heading,.state{height:auto;min-height:36px;gap:8px;flex-wrap:wrap}
+.state{min-height:20px}
+#status,.comparisons .heading span{text-align:right}
+#rates span{font-size:.8rem}
+.scope div{flex-wrap:wrap;gap:4px 10px}
+.scope small{white-space:nowrap}
+.meters>div{padding:0 9%}
+@media(min-width:761px) and (max-width:1090px){
+  .meters>div{padding:0 5%}
+  .meters .scope{padding:0 5%}
+  .meters span{letter-spacing:.03em}
+  .comparisons .heading{align-content:center;min-height:48px}
+}
+@media(max-width:760px){
+  h1{line-height:1.04}
+  .brand svg,#audio{flex-shrink:0}
+  .meters>div{padding:0 5%}
+  .meters>div:not(.scope) span{display:flex;align-items:end;min-height:2.4em}
+  .meters>div:not(.scope){align-self:end}
+  .commands button{min-width:0}
+  .heading{min-height:30px}
+}
+@media(max-width:500px){
+  h1{max-width:9em}
+  #rates{display:grid;grid-template-columns:repeat(2,1fr)}
+  #rates>div{padding:8px 4px}
+  #rates b{margin-top:4px}
+  #setpoint{font-size:.85rem}
+  .state{gap:4px}
+  .mix .heading{gap:5px}
+  .comparisons table{font-size:.83rem}
+  .comparisons th,.comparisons td{padding:9px 2px}
+  .peak{flex-wrap:wrap;gap:6px 12px}
+}
+@media(max-width:380px){
+  h1{font-size:1rem}
+  .brand svg{display:none}
+  #audio{padding:0 7px}
+  .panel{padding:13px}
+  .commands{gap:5px}
+  .commands button{font-size:.91rem;padding:0 4px}
+  .runButtons{gap:3px}
+  #run,#reset{font-size:.8rem}
+  .meters strong{font-size:1.46rem}
+  .bench{gap:5px}
+  .bench input[type=range]{min-width:35px}
+  .legend{font-size:.79rem;gap:5px}
+  .comparisons table,.comparisons th{font-size:.78rem}
+}

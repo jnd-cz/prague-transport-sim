@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 const el = id => document.getElementById(id);
+const decimal = (n, digits) => (digits === undefined ? String(n) : n.toFixed(digits)).replace('.', ',');
 let car = new Drive(), sound, enabled = false, started = false, command = 0;
 const preferences = {kt8d5:1,t6b5:1};
 let elapsed = null;
@@ -8,9 +9,9 @@ function audioState(on) {
   enabled = on;
   mix.on = on;
   el('audio').setAttribute('aria-pressed',String(on));
-  el('audio').querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+  el('audio').querySelector('span').textContent = on ? 'Vypnout zvuk' : 'Zapnout zvuk';
   el('audio').querySelector('use').setAttribute('href',on ? '#volume' : '#mute');
-  el('status').textContent = on ? 'Audio active' : 'Muted';
+  el('status').textContent = on ? 'Zvuk zapnutý' : 'Ztlumeno';
 }
 async function toggleSound() {
   started = true;
@@ -21,13 +22,13 @@ async function toggleSound() {
     sound.update(car,mix);
   } catch (error) {
     audioState(false);
-    el('status').textContent = 'Audio unavailable';
+    el('status').textContent = 'Zvuk není dostupný';
     console.error(error);
   }
 }
 function endRun() {
   elapsed = null;
-  el('run').textContent = 'Test run';
+  el('run').textContent = 'Zkušební jízda';
   el('run').setAttribute('aria-pressed','false');
 }
 function setCommand(value, automatic = false) {
@@ -38,9 +39,9 @@ function setCommand(value, automatic = false) {
 }
 function runningGear() {
   mix.shared = el('shared').checked;
-  const label = car.tv3 && !mix.shared ? 'Two-stage gears & wheels' : 'T3 motor & wheels';
+  const label = car.tv3 && !mix.shared ? 'Dvoustupňová převodovka a kola' : 'Motory a kola T3';
   el('wheelLabel').textContent = label;
-  el('wheel').setAttribute('aria-label', label+' volume');
+  el('wheel').setAttribute('aria-label', 'Hlasitost – '+label);
 }
 el('shared').onchange = runningGear;
 function setBlend(percent) {
@@ -48,9 +49,9 @@ function setBlend(percent) {
   el('blend').value = percent;
   preferences[car.type] = slider('blend') / 100;
   car.setBlend(preferences[car.type]);
-  const label = percent === 0 ? 'Sample 2' : percent === 100 ? 'Sample 3' : (100-percent)+'% / '+percent+'%';
+  const label = percent === 0 ? 'Vzorek 2' : percent === 100 ? 'Vzorek 3' : (100-percent)+' % / '+percent+' %';
   el('blendLabel').value = label;
-  el('blend').setAttribute('aria-valuetext', percent+'% Sample 3');
+  el('blend').setAttribute('aria-valuetext', 'Podíl vzorku 3 je '+percent+' %');
   el('sample2').setAttribute('aria-pressed', percent === 0);
   el('sample3').setAttribute('aria-pressed', percent === 100);
 }
@@ -60,8 +61,8 @@ el('sample3').onclick = () => setBlend(100);
 function applyLoop() {
   const mh = slider('loop');
   if (!car.tv3) car.loopMH = mh;
-  el('loopValue').value = mh+' mH';
-  el('loop').setAttribute('aria-valuetext',mh+' millihenries');
+  el('loopValue').value = decimal(mh)+' mH';
+  el('loop').setAttribute('aria-valuetext',decimal(mh)+' mH');
   el('original').setAttribute('aria-pressed',mh === 9);
   el('lower').setAttribute('aria-pressed',mh === 18);
   el('predicted').textContent = Math.round(Math.min(400,150000/(mh*36)))+' Hz';
@@ -81,15 +82,15 @@ function select(type) {
   el('voices').hidden = !car.tv3;
   el('rates').replaceChildren(...car.bogies.map((_,j) => {
     const box = document.createElement('div');
-    box.innerHTML = '<span>Bogie '+(j+1)+'</span><b>0.0</b>';
+    box.innerHTML = '<span>Podvozek '+(j+1)+'</span><b>0,0</b>';
     return box;
   }));
   if (car.tv3) setBlend(Math.round(100*preferences[type]));
   runningGear();
   for (const id of Object.keys(cars)) el(id).setAttribute('aria-pressed',String(id === type));
   const {equipment, groups, motor, name} = car.spec;
-  el('spec').textContent = equipment+'  /  '+groups+' bogies  /  '+(2*groups)+' × '+motor;
-  el('scene').setAttribute('aria-label','Tatra '+name+' on a tramway');
+  el('spec').textContent = equipment+'  /  '+groups+' podvozky  /  '+(2*groups)+' × '+motor;
+  el('scene').setAttribute('aria-label','Tramvaj Tatra '+name+' v pražské ulici');
   const max = car.tv3 ? 7 : 100;
   el('demand').min = -max;
   el('demand').max = max;
@@ -113,7 +114,7 @@ el('run').onclick = () => {
   if (!enabled) toggleSound();
   elapsed = 0;
   setCommand(1,true);
-  el('run').textContent = 'Stop run';
+  el('run').textContent = 'Ukončit jízdu';
   el('run').setAttribute('aria-pressed','true');
 };
 el('power').onclick = () => setCommand(1);
@@ -124,7 +125,7 @@ for (const [id, key] of [['elec','chopper'],['wheel','mechanical']]) {
   const input = el(id);
   input.oninput = () => {
     mix[key] = input.valueAsNumber / 100;
-    el(id+'Out').value = input.value+'%';
+    el(id+'Out').value = input.value+' %';
     input.style.setProperty('--p',input.value+'%');
   };
   input.oninput();
@@ -155,23 +156,23 @@ function plot(m) {
   ctx2.stroke();
 }
 function render() {
-  const mode = car.brake ? (car.v ? 'Braking' : 'Held') : command ?
-    (car.shunts ? 'J2 shunt · '+car.shunts+'/'+car.groups : 'Power') : (car.v ? 'Coasting' : 'Stopped');
-  let value = !command ? 'Neutral' : car.tv3 ? 'Step '+car.step+' / 7' : Math.round(Math.abs(command)*100)+'%';
+  const mode = car.brake ? (car.v ? 'Brzdění' : 'Zabrzděno') : command ?
+    (car.shunts ? 'Sepnuto J2 · '+car.shunts+'/'+car.groups : 'Jízda') : (car.v ? 'Výběh' : 'V klidu');
+  let value = !command ? 'Nulová poloha' : car.tv3 ? 'Stupeň '+car.step+' / 7' : Math.round(Math.abs(command)*100)+' %';
   if (car.type === 't6b5' && car.step) {
     const angles = car.brake ? car.spec.brakeAngles : car.spec.driveAngles;
-    value += ' · ≈'+angles[car.step]+'°';
+    value += ' · ≈'+decimal(angles[car.step])+'°';
   }
   if(el('mode').textContent !== mode) el('mode').textContent = mode;
   el('setpoint').textContent = value;
   el('demand').setAttribute('aria-valuetext', mode+' '+value);
-  el('speed').textContent = (3.6 * car.v).toFixed(1);
+  el('speed').textContent = decimal(3.6 * car.v,1);
   el('amps').textContent = Math.round(car.i);
   el('hz').textContent = Math.round(car.hz);
-  el('duty').textContent = Math.round(car.duty*100)+'% duty';
+  el('duty').textContent = 'Střída '+Math.round(car.duty*100)+' %';
   car.bogies.forEach((b,j) => {
     const display = el('rates').children[j].lastChild;
-    const value = Math.min(400,b.hz*car.detune[j]).toFixed(1);
+    const value = decimal(Math.min(400,b.hz*car.detune[j]),1);
     if (display.textContent !== value) display.textContent = value;
   });
   drawScene(car);
@@ -195,12 +196,12 @@ slider('benchSpeed');
 function showGears() {
   const speed = slider('roadSpeed');
   el('gearSpeed').value = speed+' km/h';
-  el('useSpeed').textContent = 'Listen at '+speed+' km/h';
+  el('useSpeed').textContent = 'Poslechnout při '+speed+' km/h';
   el('gearData').replaceChildren(...Object.entries(cars).map(([id,spec]) => {
     const row = document.createElement('tr');
     const {shaft, mesh} = gearTones(speed/3.6, spec.gear);
     if (car.type === id) row.className = 'selected';
-    for (const value of [spec.name,spec.gear.toFixed(2),Math.round(shaft*60),mesh.map(Math.round).join(' / ')]) {
+    for (const value of [spec.name,decimal(spec.gear,2),Math.round(shaft*60),mesh.map(Math.round).join(' / ')]) {
       row.insertCell().textContent = value;
     }
     return row;
@@ -238,7 +239,7 @@ function compareMotors() {
     plot += line('M'+rpms.map((n,i)=>x(i)+' '+y(n)).join('L'),color,3);
     plot += circle(x(position),y(rpm),7,'#fff')+circle(x(position),y(rpm),5,color);
     const row = document.createElement('tr');
-    for (const value of [name,Math.round(rpm),Math.round(torque)+' Nm',(rpm*torque*Math.PI/30000).toFixed(1)+' kW']) {
+    for (const value of [name,Math.round(rpm),Math.round(torque)+' N·m',decimal(rpm*torque*Math.PI/30000,1)+' kW']) {
       row.insertCell().textContent = value;
     }
     return row;
