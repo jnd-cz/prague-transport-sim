@@ -908,8 +908,9 @@ export class Traffic {
 
   // whether (x, y) lies in a car lane (within 1.6 m of a lane's centre line)
   inLane(x, y) {
-    const cx = Math.floor(x / 4), cy = Math.floor(y / 4);
-    for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++) {
+    // Only the 4 m cells touched by the 1.6 m search on each side.
+    const xmax = Math.floor((x + 1.6) / 4), ymin = Math.floor((y - 1.6) / 4), ymax = Math.floor((y + 1.6) / 4);
+    for (let i = Math.floor((x - 1.6) / 4); i <= xmax; i++) for (let j = ymin; j <= ymax; j++) {
       const cell = this.laneGrid.get(i * 100003 + j);
       if (!cell) continue;
       for (let k = 0; k < cell.length; k++) { const q = cell[k]; if (Math.abs(q[0] - x) < 1.6 && Math.abs(q[1] - y) < 1.6 && Math.hypot(q[0] - x, q[1] - y) < 1.6) return true; }
@@ -2373,46 +2374,45 @@ export class Traffic {
     return out;
   }
 
-  // The cars on another tram's track (#1193: a timetable tram's route on the city's page, src/cityTrams.js), found as
-  // _carsOnTracks finds those on ours: [{ s, v, car }] along `rt` (a route view, src/trackView.js) from s0 to s0 + look,
-  // going its way
-  carsAlong(rt, s0, look) {
-    const out = [], p0 = rt.at(s0), r = look + 15;
+  // Timetable trams all see the same traffic between updates. Project the live cars once, in
+  // fleet order (ties), keeping the boxes private to this traffic instance (#705).
+  tramCars() {
+    const boxes = this._tramCars ||= [];
+    let i = 0;
     for (const c of this.cars) {
       if (!c.active || c.alpha < 0.5 || !c.path) continue;
-      const p = this.carPoint(c, PA);
+      const p = this.carPoint(c, boxes[i] ||= {});
+      p.car = c; p.l = c.half; p.w = c.halfW;
+      i++;
+    }
+    boxes.length = i;
+    return boxes;
+  }
+
+  // What stands in another tram's way (#1193). Across its track the nearest centre wins
+  // (cars before walkers). A car along the track can beat that only with a strictly nearer
+  // rear. Keep these decisions separate even though the two searches now share one pass.
+  inWay(rt, s0, look, cars = this.tramCars()) {
+    let best = null, along = null;
+    const p0 = rt.at(s0), r = look + 15;
+    for (const p of cars) {
       if (Math.abs(p.x - p0.x) > r || Math.abs(p.y - p0.y) > r) continue;
-      const n = rt.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN, BODY_W + c.half + 1);
-      if (!n || n.s < s0 || n.s > s0 + look) continue;
-      if (n.d < RAILS || (n.d < BODY_W + c.half + 1 && boxesApart({ x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: c.half, w: c.halfW }, bodyAt(rt, n.s)) < SIDE_BY_SIDE)) {
-        out.push({ s: n.s, v: c.vNow ?? 0, car: c });
+      const c = p.car, width = BODY_W + c.half + 1;
+      const n = rt.nearest(p.x, p.y, null, width);
+      if (n && n.s > s0 && n.s <= s0 + look && (!best || n.s < best.s)
+        && boxesApart(p, bodyAt(rt, n.s)) < SIDE_BY_SIDE) best = { s: n.s, half: c.half, who: c, kind: 'car' };
+      const a = rt.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN, width);
+      if (a && a.s > s0 && a.s <= s0 + look && (!along || a.s - c.half < along.s - along.half)
+        && (a.d < RAILS || (a.d < width && boxesApart(p, bodyAt(rt, a.s)) < SIDE_BY_SIDE))) {
+        along = { s: a.s, half: c.half, who: c, kind: 'car' };
       }
     }
-    return out;
-  }
-  // What stands in another tram's way ahead, across its track as well as along it (#1193: a timetable tram on the city's
-  // page, src/cityTrams.js): the nearest car whose box comes within SIDE_BY_SIDE of the tram's body there (as one on the
-  // track, _carsOnTracks), or walker within WAY_CLEAR of its swept width, between s0 and s0 + look along `rt` (a route view): { s, half (its half length along the track), who, kind }
-  // or null. The car or the walker does not yet give way to such a tram at its crossing: this is the tram's driver
-  // braking for what he sees in his way.
-  inWay(rt, s0, look) {
-    let best = null;
-    const p0 = rt.at(s0), r = look + 15;
-    const near = (x, y) => Math.abs(x - p0.x) <= r && Math.abs(y - p0.y) <= r;
-    for (const c of this.cars) {
-      if (!c.active || c.alpha < 0.5 || !c.path) continue;
-      const p = this.carPoint(c, PA);
-      if (!near(p.x, p.y)) continue;
-      const n = rt.nearest(p.x, p.y, null, BODY_W + c.half + 1);
-      if (!n || n.s <= s0 || n.s > s0 + look || (best && n.s >= best.s)) continue;
-      if (boxesApart({ x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: c.half, w: c.halfW }, bodyAt(rt, n.s)) < SIDE_BY_SIDE) best = { s: n.s, half: c.half, who: c, kind: 'car' };
-    }
     for (const w of this.slots || []) {
-      if (!w || w.alpha < 0.5 || w.x === undefined || !near(w.x, w.y)) continue;
+      if (!w || w.alpha < 0.5 || w.x === undefined || Math.abs(w.x - p0.x) > r || Math.abs(w.y - p0.y) > r) continue;
       const n = rt.nearest(w.x, w.y, null, BODY_W + 1);
       if (n && n.s > s0 && n.s <= s0 + look && n.d < BODY_W + WAY_CLEAR && (!best || n.s < best.s)) best = { s: n.s, half: 0.3, who: w, kind: 'walker' };
     }
-    return best;
+    return along && (!best || along.s - along.half < best.s - best.half) ? along : best;
   }
 
   _box(out, x, y, z, hx, hy, l, w, vx, vy, what, car, walker, tram) {
@@ -2646,8 +2646,14 @@ export class Traffic {
     // (nor a car behind it on its own path, however near: one 0.95 m behind on the same lane, the two inside each other
     // after a merge, was in its way here and it in that one's; the circle let the one behind go, which the one ahead on
     // its own path still held, and our tram stood behind the two for good, line 17 s 18762, seed 13, #602)
-    const near = obstacles.filter((o) => Math.abs(o.x - p0.x) < 50 && Math.abs(o.y - p0.y) < 50 && (o.x - p0.x) * p0.hx + (o.y - p0.y) * p0.hy > -1
-      && !(o.z !== undefined && c.z !== undefined && Math.abs(o.z - c.z) > LEVEL_APART) && !(o.car && o.car.path === c.path && o.car.s < c.s));
+    const near = this._nearObstacles ||= [];
+    near.length = 0;
+    for (const o of obstacles) {
+      const dx = o.x - p0.x, dy = o.y - p0.y;
+      if (Math.abs(dx) < 50 && Math.abs(dy) < 50 && dx * p0.hx + dy * p0.hy > -1
+        && !(o.z !== undefined && c.z !== undefined && Math.abs(o.z - c.z) > LEVEL_APART)
+        && !(o.car && o.car.path === c.path && o.car.s < c.s)) near.push(o);
+    }
     if (!near.length) return null;
     // At Kobylisy two lanes, 1.66 and 0.71 m, ended the plan just before a standing tram. A car saw 17/5 only
     // after the turn at 8.5 m/s and stopped inside its tail. Look for timetable trams along the only exit without
@@ -3203,7 +3209,7 @@ export class Traffic {
         // A platform access is on this walk, often at its very end. Take the last step to it below:
         // following a link first would test its station on the next walk and lose the arrival (#1203).
         const here = pos(w.s, WALK_HERE), end = !w.to && (w.s + w.dir * step < 0 || w.s + w.dir * step > w.walk.path.length);
-        let dA, dH = Infinity, cAt = null, X;
+        let dA, dH = Infinity, cAt = null, X, laneAhead;
         if (w.leave) { /* it stands while it fades */ } else if (end) {
           // the way it is going (kept across link walks: a link's own direction is sideways)
           const H = w.walk.link && w.travel ? w.travel : { x: here.p.hx * w.dir, y: here.p.hy * w.dir };
@@ -3280,11 +3286,11 @@ export class Traffic {
           && this._kerbWait(w, ahead, here)) w.waitKerb = true;
         // (B9) at the kerb, about to step into a car lane: wait while a car is coming (it would reach the
         // spot within 4 s); once in the lane, go on (cars stop for walkers on their path)
-        else if (!this.inLane(here.x, here.y) && this.inLane(ahead.x, ahead.y) && this._kerbWait(w, ahead, here)) w.waitKerb = true; // (D2: and for its red)
+        else if ((laneAhead = this.inLane(ahead.x, ahead.y)) && !this.inLane(here.x, here.y) && this._kerbWait(w, ahead, here)) w.waitKerb = true; // (D2: and for its red)
         // (#683) a car standing where its next step goes (queued over the crossing): it waits, at the kerb or halfway;
         // from a car that stands for it it steps back (the car saw it ahead, the walker the car: neither went, a jam
         // behind the car, line 23 s 4709, seed 1; walking on, it walked into the car's front)
-        else if (this.inLane(ahead.x, ahead.y) && (cAt = this._carAt(ahead.x, ahead.y)) && !this._carAt(here.x, here.y)) {
+        else if (laneAhead && (cAt = this._carAt(ahead.x, ahead.y)) && !this._carAt(here.x, here.y)) {
           // (where the car sees it and stands for it: at once, or the two wait for each other a moment, a circle of waits.
           // _obstacleAhead's first look, 2 m on, reaches back a half length and a walker's: from about its middle forward;
           // beside its back half, it waits)
