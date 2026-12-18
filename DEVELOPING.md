@@ -1796,8 +1796,10 @@ go into a "Findings" section of the PR.
   failed output per file. `--slowest 20` lists recent costs. Repeat the same mode and filters with `--failed`
   for a partial diagnostic or `--resume` to complete the selection. Only exact, verified passes qualify. A changed
   checkout, data or raw files, arguments or runtime invalidate reuse. Timings and files with skipped cases rerun.
-  `--fresh` is the default. Review infrastructure failures and repeat after fixing the cause. The last report
-  retains the failure and child command. For any new test, add its focused selection and keep its full coverage.
+  The OSM extract's checksum memo can appear during a run. Reuse requires its ID to match the actual
+  extract bytes whenever the memo is present. `--fresh` is the default. Review infrastructure failures and
+  repeat after fixing the cause. The last report retains the failure and child command. For any new test,
+  add its focused selection and keep its full coverage.
 - For the nightly matrix, fetch the built data and raw inputs pinned by the checkout and run
   `python -I tools/test_all.py --browser`. It runs the functional group and the real-time performance and idle
   checks each in an exclusive turn (the functional group in a shared one until #1336: its page tests failed beside

@@ -37,7 +37,8 @@ import check_runs  # noqa: E402
 # an exclusive turn, whole or `-k` (#1336, the user: page tests failed or timed out beside a compare or a rebuild, and
 # passed alone): only the tests without a browser share the machine.
 SHARED = {"python": {"gb": 3, "cores": 2}}
-EXPECT = {"python": 540, "functional": 2700, "smoke": 60, "timings": 180}
+# The last three pinned functional runs took 5,426–6,410 s and timings about 300 s (#1385).
+EXPECT = {"python": 540, "functional": 5400, "smoke": 60, "timings": 300}
 PAGE_TEST = 120  # (s a page test is expected to take in a `-k` run's turn: most take 20-60 s, test_run_passes 200-300 s)
 TIMINGS = {"test_idle.py", "test_perf.py", "test_city_perf.py"}
 SMOKE = {"test_frame_rate.py": ["FrameRate.test_cars_drawn_between_the_steps_at_60_fps"], "test_free_ride.py": []}
