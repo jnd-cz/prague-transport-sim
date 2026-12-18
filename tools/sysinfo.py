@@ -61,10 +61,21 @@ def deploys_dir(root):
     return os.path.join(root, "reports", "deploys")
 
 
-def workers(gb_each, most=4):
-    """At most half the cores, `most`, and what free memory holds at `gb_each` GB apiece (keeping 2 GB
+def city_path_jobs():
+    """Budget for concurrent route and path steps at the start of a rebuild, before their own memory checks."""
+    free = available_gb() or 0
+    return max(1, min((os.cpu_count() or 2) // 2, 4 if free >= 46 else 3 if free >= 28 else 2 if free >= 20 else 1))
+
+
+def city_street_cores():
+    """Six workers on the eight-thread build machine. Leave a quarter of smaller machines free."""
+    return max(1, min(6, (os.cpu_count() or 2) * 3 // 4))
+
+
+def workers(gb_each, most=4, *, cores=None):
+    """At most `cores` (default half), `most`, and what free memory holds at `gb_each` GB apiece (keeping 2 GB
     for the rest of the machine); at least 1."""
-    n = min(most, max(1, (os.cpu_count() or 2) // 2))
+    n = min(most, cores if cores is not None else (os.cpu_count() or 2) // 2)
     free = available_gb()
     if free is not None:
         n = min(n, int((free - 2) // gb_each))

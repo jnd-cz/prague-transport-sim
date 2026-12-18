@@ -43,7 +43,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `city_stops_review.py` (-P -E): The city's stops with no platform, and the stop points no source settles, for review (#96… · DEVELOPING.md › The city's steps
 - `city_terrain.py` (-P -E): The whole city's terrain as one greedy mesh of IPR's 1 m raster, 10 cm at the track (#428, #27… · DEVELOPING.md › The city terrain
 - `city_tile.py` (-P -E): A tile's slice of the city in a line's shape (#715 step 4, stage C): what the ground build reads… · DEVELOPING.md › The city's steps
-- `city_tiles.py` (-P -E): The city's tiles (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §3): every 500 m til… · DEVELOPING.md › The city's steps
+- `city_tiles.py` (-P -E): The city's tiles (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §3): every 500 m tile… · DEVELOPING.md › The step cache
 - `cityframe.py` (-P -E, browser): Where a frame's time goes on the city's page (?line=city; tools/bench/cityframe… · DEVELOPING.md › Where a frame's time goes
 - `clearances.py` (-P -E): Clearances of the roads passing under our route, from OSM `maxheight` (user idea, 2026-10-23).
 - `covers.py` (-P -E): The street over a passage the survey has under it (#783). Read by tools/ground_mesh.py and tools/street_profile.py;
@@ -186,7 +186,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `street_graph.py` (-P -E): The city's road and footway graphs beside its track graph (#16; the maintainer's direction of 2026-12-04: built
 - `street_heads.py` (-P -E): The car and walkers' heads where they stand, and every head's controller (#1035 step 2, for #3… · DEVELOPING.md › The city's steps
 - `street_lay.py` (-P -E): The street's line laid on its carriageway (#556, #1188; the maintainer, 2026-12-13: OSM's line fitted on the road
-- `street_profile.py` (-P -E): Street profiles: the carriageways' heights along their centrelines fitted as the track's are, grad… · DEVELOPING.md › Heavy jobs
+- `street_profile.py` (-P -E): Street profiles: the carriageways' heights along their centrelines fitted as the track's are,… · DEVELOPING.md › The step cache
 - `style_pieces.py` (-P -E): The track between two style borders, piece by piece, for the maintainer to confirm or to pin exactl… · DEVELOPING.md › Review mode
 - `submission_check.py` (-P -E, browser): A submitted package checked as the game checks it, and pictured (#580): tools/submissions.py --check ID.
 - `submissions.py` (-P -E): Vehicle packages their authors submitted through the game's website (#580): · DEVELOPING.md › Package submissions

@@ -35,12 +35,15 @@ def folder(path):
     return os.path.join(cache, "boxed", f"{os.path.basename(path)}-{k}")
 
 
-def cut(path, key, bbox_of, dst):
+def cut(path, key, bbox_of, dst, *, data=None):
     """`path`'s list `key` cut into dst: rec.bin (each record's JSON text), off.npy (where each starts, and the end),
     box.npy ((n, 4): x0, y0, x1, y1 of each, NaN for a record with no place), head.json (the file's other keys). Written
     to a folder of this process's and renamed: a reader sees the whole cut or none."""
-    with open(path, encoding="utf-8") as f:
-        d = json.load(f)
+    if data is None:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    else:
+        d = dict(data)   # the street build has just read this file to classify the areas and tunnels
     recs = d.pop(key)
     tmp = f"{dst}.{os.getpid()}.part"
     os.makedirs(tmp, exist_ok=True)

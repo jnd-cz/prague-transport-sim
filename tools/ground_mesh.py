@@ -1074,12 +1074,14 @@ class SurveySurface:
                                 [[tuple(q) for q in h] for h in a.get("h", []) if len(h) >= 3 and all(p[2] is not None for p in h)])
             if not g.is_valid:
                 g = shapely.make_valid(g)
-            for t in shapely.get_parts(shapely.constrained_delaunay_triangles(g)):
-                c = shapely.get_coordinates(t, include_z=True)[:3]
-                if np.isfinite(c).all():
-                    self.tris.append(c)
-                    self.area.append(i)
-        self.tris = np.asarray(self.tris, float).reshape(-1, 3, 3)
+            # Each triangle is a closed four-point ring. Keep its three corners in GEOS order.
+            xyz = shapely.get_coordinates(shapely.constrained_delaunay_triangles(g), include_z=True)
+            tris = xyz.reshape(-1, 4, 3)[:, :3]
+            tris = tris[np.isfinite(tris).all(axis=(1, 2))]
+            if len(tris):
+                self.tris.append(tris)
+                self.area.extend([i] * len(tris))
+        self.tris = np.concatenate(self.tris) if self.tris else np.empty((0, 3, 3))
         self.area = np.asarray(self.area, int)
         self.polys = shapely.polygons(self.tris[:, [0, 1, 2, 0], :2]) if len(self.tris) else None
         self.tree = shapely.STRtree(self.polys) if len(self.tris) else None
@@ -1104,7 +1106,8 @@ class SurveySurface:
             # Bělohorská's tracks (line 22, area 3968: 2.7 m across, its north edge 44 m between two points at 300.35
             # and 298.20 m) had the edge's lattice points at 300.35, 299.50, 299.25, 297.95 and 297.95 m, the first
             # 1.2 m over the street and the last two 0.6-0.8 m under it, #548)
-            k = np.flatnonzero(self.area == area)
+            # Triangles were appended in area order. Avoid scanning the whole block for each outline.
+            k = np.arange(self.area.searchsorted(area), self.area.searchsorted(area, side="right"))
             if len(k):
                 pts = shapely.points(x[miss], y[miss])
                 qi, j = ties.nearest(shapely.STRtree(self.polys[k]), ties.by_place(self.polys[k]), pts)
@@ -1195,7 +1198,7 @@ def lattice(g, step=None):
     segs = [((x, y0 - 1), (x, y1 + 1)) for x in xs.tolist()] + [((x0 - 1, y), (x1 + 1, y)) for y in ys.tolist()]
     if not segs:
         return None
-    return on_um(shapely.intersection(shapely.MultiLineString(segs), g))
+    return on_um(shapely.intersection(shapely.multilinestrings(segs), g))
 
 
 LATTICE_FINE = 1.0  # m: a lattice cell its surface bends in is cut to this
@@ -1243,7 +1246,7 @@ def bends(g, at, step=None, fine=LATTICE_FINE, tol=LATTICE_BEND):
             segs.append(((cx, cy + k * fine), (cx + step, cy + k * fine)))
     if not segs:
         return None
-    return on_um(shapely.intersection(shapely.MultiLineString(segs), g))
+    return on_um(shapely.intersection(shapely.multilinestrings(segs), g))
 
 
 BED_OVER = 2.0  # m: a survey area this far under the bed over it in plan is under a structure, not on the bed (#761; the
@@ -2814,17 +2817,28 @@ def cut_back(line, others):
 def chunks(lines, most=64):
     """The lines as LineStrings of at most `most` vertices: a ring around a big piece (the beds' outline, a survey area)
     has a box as big as the piece, and every square's query found it."""
-    out = []
-    for g in shapely.get_parts(np.asarray(lines, dtype=object)):
-        if g.geom_type == "Polygon":
-            g = g.boundary
-        for q in shapely.get_parts(g):
-            c = shapely.get_coordinates(q)
-            if len(c) < 2:
-                continue
-            for i in range(0, len(c) - 1, most - 1):
-                out.append(shapely.LineString(c[i:i + most]))
-    return np.asarray(out, dtype=object)
+    parts = shapely.get_parts(np.asarray(lines, dtype=object))
+    polygons = shapely.get_type_id(parts) == shapely.GeometryType.POLYGON
+    parts[polygons] = shapely.boundary(parts[polygons])
+    parts = shapely.get_parts(parts)
+    parts = parts[shapely.get_num_coordinates(parts) >= 2]
+    if not len(parts):
+        return parts
+    # Most parts are short lattice lines. Rebuild them together from xy to drop any precision model,
+    # keeping the original order for noding. Only long lines need overlapping slices.
+    size = shapely.get_num_coordinates(parts)
+    count = 1 + (size - 2) // (most - 1)
+    start = np.cumsum(count) - count
+    out = np.empty(count.sum(), object)
+    short = size <= most
+    if short.any():
+        xy, index = shapely.get_coordinates(parts[short], return_index=True)
+        out[start[short]] = shapely.linestrings(xy, indices=index)
+    for k in np.flatnonzero(~short):
+        c = shapely.get_coordinates(parts[k])
+        for j, i in enumerate(range(0, len(c) - 1, most - 1)):
+            out[start[k] + j] = shapely.LineString(c[i:i + most])
+    return out
 
 
 def tile_faces(rect, lines_tree, lines, kept_tree, kept_tris):
@@ -3213,16 +3227,16 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     ti_, _ = lines_tree.query(polys, predicate="dwithin", distance=1e-6)
     touch[ti_] = True
     kept_whole = cand[~touch]
-    more = []  # (one concatenation: an append per triangle copies the whole array each time)
-    for t in cand[touch].tolist():
-        g = shapely.Polygon(tri_xy[t])
-        more.append(g.boundary)
-        owners.append(("terrain", t, g))
-    lines = np.concatenate([lines, np.array(more, dtype=object)]) if more else lines
+    # The query already built every candidate polygon. Keep the same triangle and owner order.
+    if touch.any():
+        more = polys[touch]
+        lines = np.concatenate([lines, shapely.boundary(more)])
+        owners.extend(("terrain", t, g) for t, g in zip(cand[touch].tolist(), more))
+        del more
     lines_tree = shapely.STRtree(lines)
     own_geoms = np.asarray([o[2] for o in owners], dtype=object)
     own_tree = shapely.STRtree(own_geoms)
-    kept_polys = shapely.polygons(np.concatenate([tri_xy[kept_whole], tri_xy[kept_whole][:, :1]], 1)) if len(kept_whole) else None
+    kept_polys = polys[~touch] if len(kept_whole) else None
     kept_tree = shapely.STRtree(kept_polys) if kept_polys is not None else None
 
     log(f"  {len(lines):,} lines, {int(touch.sum()):,} whole triangles noded with them, {n_bent} street and lidar pieces "
@@ -3273,7 +3287,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     # Held to the build's end they were what grew a block's memory past its corners', #715)
     n_faces = len(faces)
     owners = [o[:2] for o in owners]
-    del tris, faces, inner, lines, lines_tree, own_tree, own_geoms, kept_polys, kept_tree, polys, tri_xy, more
+    del tris, faces, inner, lines, lines_tree, own_tree, own_geoms, kept_polys, kept_tree, polys, tri_xy
 
     # per triangle corner: its class, its own height, its weld priority
     fcls = np.array([owners[o][0] for o in owner])
@@ -3320,7 +3334,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     # the model's buildings carry their own walls down to their own base, #632); the pad's height where the mesh has none
     m = corner_cls == "plot"
     zp = np.array([pieces["plot"][owners[o][1]]["z"] for o in owner[corner_face[m]]], float)
-    zg = city_at(G, cx[m], cy[m])
+    zg = under_at(cx[m], cy[m])
     zc[m] = np.fmax(np.where(np.isfinite(zg), zg, zp), cover.at(cx[m], cy[m]))
     prio[m], kind[m] = 4.0, "plot"
     # survey
@@ -3400,7 +3414,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     on_lidar &= ~on_terrace
     n_cover = 0
     if on_lidar.any():
-        zg = city_at(G, cx[m][on_lidar], cy[m][on_lidar])
+        zg = under_at(cx[m][on_lidar], cy[m][on_lidar])
         zo = cover.at(cx[m][on_lidar], cy[m][on_lidar])
         with np.errstate(invalid="ignore"):
             n_cover = int((zo > zg).sum())
@@ -3924,6 +3938,22 @@ def axes(beds):
             if len(rows) > 1 and not beds.tracks[k].get("b")]
 
 
+def rail_hits(lines, pts):
+    """Point and rail indexes within RAIL_NEAR. Index short segments so a long diagonal track's box
+    doesn't send every ground corner in a block through a distance test against the entire track."""
+    xy, parent = shapely.get_coordinates(lines, return_index=True)
+    starts = np.flatnonzero(parent[:-1] == parent[1:])
+    a, b = xy[starts], xy[starts + 1]
+    pad = RAIL_NEAR + 1e-8   # round the candidate boxes outwards, then apply the original distance test
+    boxes = shapely.box(*(np.minimum(a, b) - pad).T, *(np.maximum(a, b) + pad).T)
+    pi, segment = shapely.STRtree(boxes).query(pts)
+    # A vertex can hit both adjacent segments. Project once against the original 3D rail, including
+    # its original choice of foot at bends and on tracks that come back beside themselves.
+    pi, li = np.divmod(np.unique(pi * len(lines) + parent[starts[segment]]), len(lines))
+    near = shapely.dwithin(pts[pi], lines[li], RAIL_NEAR)
+    return pi[near], li[near]
+
+
 def on_rails(cx, cy, beds, outline):
     """Per point on a rail of a track on the ground (within RAIL_NEAR, off bridges): (the rail's height there, between
     its rows as the page draws the bed's edge, the lowest where rails meet; the lowest bed's surface at that rail point),
@@ -3939,7 +3969,7 @@ def on_rails(cx, cy, beds, outline):
         return zr, zl
     ux, uy, inv = mm_points(cx, cy)
     pts = shapely.points(ux, uy)
-    pi, li = shapely.STRtree(lines).query(pts, predicate="dwithin", distance=RAIL_NEAR)
+    pi, li = rail_hits(lines, pts)
     if not len(pi):
         return zr, zl
     foot = shapely.line_interpolate_point(lines[li], shapely.line_locate_point(lines[li], pts[pi]))

@@ -106,8 +106,9 @@ def decode_buildings(geo, blob):
     for ch in geo["chunks"]:
         o = np.asarray(ch["o"], float)
         v = ch["v"]
+        kinds = ch.get("k") or [0] * len(ch["b"])
         for i, count in enumerate(ch["b"]):
-            out.append((arr[v:v + count] + o, (ch.get("k") or [0] * len(ch["b"]))[i]))
+            out.append((arr[v:v + count] + o, kinds[i]))
             v += count
     return out
 
@@ -464,6 +465,49 @@ class CityGround:
         return z
 
 
+def passage_points(tree, xs, ys):
+    """Test a model's bounding box before querying every face. Most buildings are clear of all tracks."""
+    import shapely
+    hit = np.zeros(len(xs), bool)
+    if not len(xs):
+        return hit
+    box = shapely.box(xs.min(), ys.min(), xs.max(), ys.max())
+    if not tree.query(box, predicate="dwithin", distance=PASSAGE_NEAR).size:
+        return hit
+    pts = shapely.points(np.column_stack([xs, ys]))
+    hit[tree.query(pts, predicate="dwithin", distance=PASSAGE_NEAR)[0]] = True
+    return hit
+
+
+def building_kinds(rail, extra=(), log=print):
+    """Keep the original rail footprint index intact. Adding distant ways to an STRtree can reverse the
+    order of hits for overlapping footprints and give an untouched building another class (#1381)."""
+    import shapely
+
+    def index(records):
+        pairs = [(r, shapely.Polygon(r["p"])) for r in records]
+        valid = [(r, p) for r, p in pairs if p.is_valid and not p.is_empty]
+        return [r for r, _ in valid], shapely.STRtree([p for _, p in valid])
+
+    start = time.time()
+    core, tree = index(rail)
+    added, outer = index(extra)
+    log(f"OSM's building footprints: {len(core) + len(added)} ({time.time() - start:.0f} s to index)")
+
+    def kind_at(x, y):
+        point = shapely.Point(x, y)
+        hits = tree.query(point, predicate="within")
+        if len(hits):
+            return core[hits[0]].get("k") or "yes"
+        if added:
+            hits = outer.query(point, predicate="within")
+            if len(hits):
+                # Extra areas can grow in any order. Resolve ties by the stable OSM way id.
+                return min((added[i] for i in hits), key=lambda r: r["id"]).get("k") or "yes"
+        return "yes"
+    return kind_at
+
+
 def city_inputs(root=ROOT, log=print):
     """(geo, blob, ground, near_track, kind_at, the index) of the city."""
     import shapely
@@ -482,21 +526,20 @@ def city_inputs(root=ROOT, log=print):
     ttree = shapely.STRtree(tracks)
 
     def near_track(xs, ys):
-        pts = shapely.points(np.column_stack([xs, ys]))
-        hit = np.zeros(len(pts), bool)
-        hit[np.unique(ttree.query(pts, predicate="dwithin", distance=PASSAGE_NEAR)[0])] = True
-        return hit
-    t0 = time.time()
-    fps = city_osm.city_buildings(root)
-    polys = [shapely.Polygon(b["p"]) for b in fps]
-    ok = [i for i, p in enumerate(polys) if p.is_valid and not p.is_empty]
-    ftree = shapely.STRtree([polys[i] for i in ok])
-    log(f"OSM's building footprints: {len(ok)} ({time.time() - t0:.0f} s)")
-
-    def kind_at(x, y):
-        for j in ftree.query(shapely.Point(x, y), predicate="within").tolist():
-            return fps[ok[j]].get("k") or "yes"
-        return "yes"
+        return passage_points(ttree, xs, ys)
+    import city_tiles
+    rail = city_osm.city_buildings(root)
+    extra = []
+    if city_tiles.extra(root):
+        from geo import Frame
+        import osm_local
+        all_ways = rail
+        reach = city_osm.BUILDING_REACH
+        rail = city_osm.cached_layer("buildings", [g, reach],
+                                     lambda: city_osm.buildings(osm_local.ways(lambda t: "building" in t), Frame().xy, tracks, reach))
+        existing = {r["id"] for r in rail}
+        extra = [r for r in all_ways if r["id"] not in existing]
+    kind_at = building_kinds(rail, extra, log)
     return geo, blob, CityGround(index, root), near_track, kind_at, index, g["build"]
 
 

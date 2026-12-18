@@ -174,6 +174,14 @@ class Beds(unittest.TestCase):
 
 
 class Plots(unittest.TestCase):
+    def test_ring_sample_positions_are_the_original_distances_in_order(self):
+        footprint = shapely.Polygon([(0, 0), (3.4, 1), (12, 8), (1, 4)])
+        ring = footprint.buffer(0.7, join_style="mitre", mitre_limit=2.0).exterior
+        for n in (4, 97):
+            expected = [ring.interpolate(k * ring.length / n).coords[0] for k in range(n)]
+            actual = gp.ring_samples(footprint, out=0.7, step=ring.length / (n + 0.5))
+            np.testing.assert_array_equal(actual, expected)
+
     def test_height_is_the_median_around_the_footprint(self):
         g = shapely.box(0, 0, 10, 10)
         z = gp.plot_height(g, Ipr(lambda x, y: x), Frame())

@@ -42,6 +42,15 @@ class Breaks(unittest.TestCase):
 class OnNetwork(unittest.TestCase):
     """A route over the graph read back as pieces over DI's network (#715 step 2: a line's build takes its route so)."""
 
+    def test_shape_matching_preserves_timetable_order_and_direction(self):
+        from unittest import mock
+        with mock.patch.object(R, "network_on_graph", return_value=("net", {"x": (0, True)})), \
+                mock.patch.object(R, "one_way_match", return_value="match") as direction, \
+                mock.patch.object(R, "route_of", side_effect=lambda net, ids, xy, matcher: xy):
+            got = list(R.match_shapes({}, [1], ["later", "earlier"], 1))
+            self.assertEqual([result for result, _ in got], ["later", "earlier"])
+            direction.assert_called_once_with({"x": -1})
+
     def graph(self):
         from shapely.geometry import LineString
         from types import SimpleNamespace

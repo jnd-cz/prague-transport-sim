@@ -897,9 +897,35 @@ def cut_edges(edges, lo, hi):
     return out
 
 
+def _route_init(g, directions):
+    global _network, _to_graph, _matcher
+    _network, _to_graph = network_on_graph(g)
+    _matcher = one_way_match({e: (-directions[i] if flip else directions[i]) for e, (i, flip) in _to_graph.items()})
+
+
+def _match_shape(xy):
+    start = time.monotonic()
+    result = route_of(_network, _to_graph, xy, _matcher)
+    return result, time.monotonic() - start
+
+
+def match_shapes(g, directions, shapes, jobs):
+    """Match independent shapes in timetable order. Repairs and terminal decisions stay in the parent."""
+    import sysinfo
+    from concurrent.futures import ProcessPoolExecutor
+    n = min(len(shapes), sysinfo.workers(1.0, most=jobs))
+    if n <= 1:
+        _route_init(g, directions)
+        yield from map(_match_shape, shapes)
+    else:
+        with ProcessPoolExecutor(n, initializer=_route_init, initargs=(g, directions)) as pool:
+            yield from pool.map(_match_shape, shapes)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--jobs", type=int, default=os.environ.get("TRAM_CITY_JOBS", "1"), help="maximum workers matching shapes")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     from shapely.geometry import LineString, Point
@@ -911,12 +937,10 @@ def main():
     g = json.load(open(graph, encoding="utf-8"))
     t0 = time.time()
     shapes, pts, stops = gtfs()
-    net, to_graph = network_on_graph(g)
     # (the way trams run on each edge, data/city.speeds.json, in the network's own direction of each edge)
     sp = json.load(open(os.path.join(ROOT, "data", "city.speeds.json"), encoding="utf-8"))
     if sp["graph"] != g["build"]:
         sys.exit("data/city.speeds.json is of another graph: tools/osm_speeds.py --graph first")
-    matcher = one_way_match({e: (-sp["dir"][i] if flip else sp["dir"][i]) for e, (i, flip) in to_graph.items()})
     print(f"{len(shapes)} shapes of {len({s['route_id'] for s in shapes.values()})} tram routes; the network on the graph "
           f"{g['build']} ({time.time() - t0:.0f} s)", flush=True)
     passes = passes_of(g)
@@ -957,13 +981,16 @@ def main():
     if args.limit:
         order = order[:args.limit]
     out = []
-    for k, sid in enumerate(order):
-        sh = shapes[sid]
+    paths = []
+    for sid in order:
         xs, ys = F.xy([p[0] for p in pts[sid]], [p[1] for p in pts[sid]])
         xy = [(float(x), float(y)) for x, y in zip(xs, ys)]
-        xy = [p for i, p in enumerate(xy) if not i or math.dist(p, xy[i - 1]) > 0.5]
+        paths.append([p for i, p in enumerate(xy) if not i or math.dist(p, xy[i - 1]) > 0.5])
+    matched = match_shapes(g, sp["dir"], paths, args.jobs)
+    for k, (sid, xy, (result, elapsed)) in enumerate(zip(order, paths, matched, strict=True)):
+        sh = shapes[sid]
         t1 = time.time()
-        edges, off, line, length = route_of(net, to_graph, xy, matcher)
+        edges, off, line, length = result
         edges, mended = repair(edges, LineString(xy), glines, lengths, passes, sp["dir"])
         ends_at = [F.xy(*stops[sh["stops"][k]]) if sh["stops"] and sh["stops"][k] in stops else None for k in (0, -1)]
         moved = anchor_ends(edges, *[(float(q[0]), float(q[1])) if q is not None else None for q in ends_at], glines, lengths,
@@ -1004,7 +1031,7 @@ def main():
                     "status": (f"no track for {gap[2]:.0f} m at ({gap[0]:.0f}, {gap[1]:.0f})" if gap and gap[2] >= GAP
                                else f"no connection at ({q.x:.0f}, {q.y:.0f})" if cut else "covered")})
         print(f"[{k + 1}/{len(order)}] {sh['route']} dir {sh['direction']} {sid} ({sh['trips']} trips): {len(edges)} edges, "
-              f"{length / 1000:.2f} km, off {off_m:.0f} m, {time.time() - t1:.1f} s", flush=True)
+              f"{length / 1000:.2f} km, off {off_m:.0f} m, {elapsed + time.time() - t1:.1f} s", flush=True)
     names = stop_names()
     xs = {k: F.xy(*v) for k, v in stops.items()}
     ends(out, names, lengths, passes, sp["dir"], depots=depot_edges(g, osm_yards()),

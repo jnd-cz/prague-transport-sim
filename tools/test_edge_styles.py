@@ -29,6 +29,18 @@ def city(roads=(), nodes=(), platforms=(), points=(), bridges=None, truth=None):
 
 
 class AsLine(unittest.TestCase):
+    def test_shared_directed_path_is_laid_once_even_for_reversed_edges(self):
+        import time
+        from unittest import mock
+        c = city()
+        todo = [2, 0, 1, 4]
+        want = [E.edge_sections(c, e, opens=False) if e in todo else None for e in range(5)]
+        got = [None] * 5
+        with mock.patch.object(E.TS, "sections", wraps=E.TS.sections) as lay:
+            E.fill_paths(c, todo, got, lambda town, group: E.path_sections(town, group, False), 1, time.time())
+            self.assertEqual(lay.call_count, 2)
+        self.assertEqual(got, want)
+
     def test_an_edges_path_as_a_lines_route(self):
         pts, pieces, own, dr = E.chain(city().T, 1)
         self.assertEqual((pts[0], pts[-1], own, dr), ([0.0, 0.0], [600.0, 0.0], (200.0, 300.0), 1))

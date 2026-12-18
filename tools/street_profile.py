@@ -2230,8 +2230,8 @@ CITY_ROUND = 100.0  # m round a square: the city's survey areas its build reads 
 _CITY = {}
 # (a worker of the city's build: 1.3 GB with the city's survey read, 2.8 GB steady and 4.0 at the most over six dense
 # squares (build_square clears each square's context), 2026-12-03. Counted at 1 GB each, twelve workers took the
-# machine's 64 GB in 4 minutes and the heavy job's watch ended them. The squares go to a pool CITY_TASKS a worker at
-# a time: a line of progress a batch, and what a worker still gathers goes with it. Counted at 5 GB, nine workers
+# machine's 64 GB in 4 minutes and the heavy job's watch ended them. Each worker retires after CITY_TASKS squares
+# with a street or twice that many in total. Counted at 5 GB, nine workers
 # held 28.5 GB at the most on 2026-12-09, 3.2 GB each with the parent; the whole city's roof tree, 0.5 GB a square, is
 # no longer built (TrustedWalks, #1175): at 3.5 GB twelve fit where 45 GB are free)
 CITY_WORKER_GB, CITY_TASKS = 3.5, 25
@@ -2267,6 +2267,13 @@ def city_inputs(box=None, root=ROOT):
     city in a line's place (#715 step 4, stage C). The files are read once a process. The whole survey as one context
     took 214 s and 20 GB at its peak (69,079 areas against line 37's 5,618 in 10 s and 1 GB), and a square on it 56 s
     against 18: a square reads its own surroundings."""
+    if _CITY.get("root") == root and _CITY.get("cut"):
+        import boxed
+        import place_files
+        m = CITY_ROUND
+        bounds = (box[0][0] - m, box[0][1] - m, box[1][0] + m, box[1][1] + m) if box is not None else None
+        head, areas = boxed.read(place_files.data(root, CITY, "dtm.json"), "areas", boxed.ring_box, bounds, dst=_CITY["cut"])
+        return {**head, "areas": [a for _, a in areas]}, _CITY["strings"]
     if _CITY.get("root") != root:
         import edge_strings
         import place_files
@@ -2274,13 +2281,13 @@ def city_inputs(box=None, root=ROOT):
             dtm = json.load(fh)
         b = np.array([[min(q[0] for q in a["r"]), min(q[1] for q in a["r"]), max(q[0] for q in a["r"]), max(q[1] for q in a["r"])]
                       for a in dtm["areas"]], float).reshape(-1, 4)
-        _CITY.update(root=root, dtm=dtm, bounds=b, streets=b[street_rows(dtm["areas"])],
+        _CITY.update(root=root, cut=None, dtm=dtm, bounds=b, streets=b[street_rows(dtm["areas"])],
                      strings=edge_strings.Strings.load(root), tubes=city_tubes(root, dtm))
     dtm, b = _CITY["dtm"], _CITY["bounds"]
     if box is not None:
         m = CITY_ROUND
         keep = (b[:, 0] <= box[1][0] + m) & (b[:, 2] >= box[0][0] - m) & (b[:, 1] <= box[1][1] + m) & (b[:, 3] >= box[0][1] - m)
-        dtm = {**dtm, "areas": [a for a, k in zip(dtm["areas"], keep) if k]}
+        dtm = {**dtm, "areas": [dtm["areas"][i] for i in np.flatnonzero(keep)]}
     return dtm, _CITY["strings"]
 
 
@@ -2297,7 +2304,8 @@ def city_streets_reach(box, root=ROOT):
     """Whether a level-0 area of STREET_CLASSES in the city's survey reaches the square `box` ((x0, y0), (x1, y1)) by
     its bounds. A square none reaches holds no street, so build_square leaves it before its context: 1,335 of the
     city's 2,580 squares, each 0.6-3 s for nothing (#1175)."""
-    city_inputs(root=root)
+    if _CITY.get("root") != root:
+        city_inputs(root=root)
     b = _CITY["streets"]
     return bool(((b[:, 0] <= box[1][0]) & (b[:, 2] >= box[0][0]) & (b[:, 1] <= box[1][1]) & (b[:, 3] >= box[0][1])).any())
 
@@ -2458,7 +2466,7 @@ def triangles(z, mask, tol):
 _WIDE = {}  # (a pool worker's line: its context, loaded once)
 
 
-def _wide_init(ln):
+def _wide_init(ln, sample_dir=None, survey=None):
     if str(ln) == CITY:   # (a context per square: city_inputs, the files read once here)
         if os.environ.get(KEYS_ENV) == "1" and "tracer" not in _WIDE:
             # (what the worker reads, traced as a rebuild step's: the squares' keys, city_square)
@@ -2467,16 +2475,34 @@ def _wide_init(ln):
             t = stepcache._Tracer(ROOT, os.path.join(tempfile.gettempdir(), f"streets-{os.getpid()}.trace"))
             t.install()
             _WIDE["tracer"] = t
-        city_inputs()
+        if survey is None:
+            _, strings = city_inputs()
+        else:
+            import edge_strings
+            strings = edge_strings.Strings.load()
+            _CITY.update(root=ROOT, strings=strings, **survey)
+        strings.sample_dir = sample_dir
         _WIDE["ln"], _WIDE["ctx"] = ln, None
         return
     _WIDE["ln"], _WIDE["ctx"] = ln, context(ln)
 
 
+def compressed(r):
+    """Pack each finished square in its worker. Only the small zlib block needs to wait for publication."""
+    import zlib
+    if r is None or isinstance(r, dict):
+        return r
+    ij, base, mr, mw, q, nr, nw, scale = r
+    d = np.diff(q.astype(np.int32), prepend=0).astype(np.int16)
+    blob = zlib.compress(mr.tobytes() + mw.tobytes() + d.tobytes(), 9)
+    return {"i": ij[0], "j": ij[1], "base": base, "scale": scale, "bytes": len(blob),
+            "road": nr, "sidewalk": nw, "blob": blob}
+
+
 def city_square(ln, cell, ij):
     """build_square of the city's build, with what its worker has read until then (tools/tile_keys.py reads_live;
     None untraced)."""
-    r = build_square(ln, cell, ij)
+    r = compressed(build_square(ln, cell, ij))
     t = _WIDE.get("tracer")
     if t is None:
         return r, None
@@ -2774,7 +2800,7 @@ def city_area(root=ROOT):
     import geo
     with open(os.path.join(root, "data", "city.graph.json"), encoding="utf-8") as f:
         g = json.load(f)
-    return shapely.union_all([shapely.box(*geo.tile_box(e, n)) for e, n in city_tiles.tiles(city_tiles.edges(g))])
+    return shapely.union_all([shapely.box(*geo.tile_box(e, n)) for e, n in city_tiles.footprint(city_tiles.edges(g), root)])
 
 
 def squares(L, cell=300.0, root=ROOT):
@@ -2788,6 +2814,80 @@ def squares(L, cell=300.0, root=ROOT):
     return sorted((i, j) for i in range(int(math.floor(x0 / cell)), int(math.floor(x1 / cell)) + 1)
                   for j in range(int(math.floor(y0 / cell)), int(math.floor(y1 / cell)) + 1)
                   if A.intersects(shapely.box(i * cell, j * cell, (i + 1) * cell, (j + 1) * cell)))
+
+
+def _street_survey(folder):
+    """Prepare a private spatial index once. The process holding the full survey exits before workers start."""
+    import boxed
+    import place_files
+    import tile_keys
+    _wide_init(CITY)
+    cut = os.path.join(folder, "survey")
+    boxed.cut(place_files.data(ROOT, CITY, "dtm.json"), "areas", boxed.ring_box, cut, data=_CITY["dtm"])
+    reads = tile_keys.reads_live(_WIDE["tracer"]) if "tracer" in _WIDE else None
+    return dict(cut=cut, streets=_CITY["streets"], tubes=_CITY["tubes"]), reads
+
+
+def city_squares(todo, cell, jobs, start):
+    """Share track samples only among workers using this build's graph, heights and styles."""
+    import multiprocessing
+    import tempfile
+    from concurrent.futures import ProcessPoolExecutor
+    import tile_keys
+    with tempfile.TemporaryDirectory(prefix="city-streets-") as samples:
+        survey, reads = None, None
+        if len(todo) > jobs:   # a small edit can finish before the index pays for itself
+            with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as prep:
+                survey, reads = prep.submit(_street_survey, samples).result()
+        results = _city_squares(todo, cell, jobs, start, samples, survey)
+        if reads is not None:
+            # build() merges every worker's dependencies into one record for all rebuilt squares.
+            results[0] = results[0][0], tile_keys.merged_reads([reads, results[0][1]])
+        return results
+
+
+def _city_squares(todo, cell, jobs, start, samples, survey):
+    """Keep one task in flight per worker. Recycle each independently, preserving the original square order.
+    A separate executor per worker also propagates initializer and worker failures to the build."""
+    import multiprocessing
+    from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+    results = [None] * len(todo)
+    remaining = iter(enumerate(todo))
+    running = {}
+    pools = set()
+
+    def submit(pool=None, tasks=0, streets=0):
+        item = next(remaining, None)
+        if pool and (item is None or streets >= CITY_TASKS or tasks >= 2 * CITY_TASKS):
+            pool.shutdown()
+            pools.remove(pool)
+            pool = None
+        if item is None:
+            return
+        if pool is None:
+            pool = ProcessPoolExecutor(1, initializer=_wide_init, initargs=(CITY, samples, survey),
+                                       mp_context=multiprocessing.get_context("spawn"))
+            pools.add(pool)
+            tasks = streets = 0
+        i, ij = item
+        running[pool.submit(city_square, CITY, cell, ij)] = (i, pool, tasks, streets)
+
+    try:
+        for _ in range(min(jobs, len(todo))):
+            submit()
+        done = 0
+        while running:
+            for f in wait(running, return_when=FIRST_COMPLETED).done:
+                i, pool, tasks, streets = running.pop(f)
+                results[i] = f.result()
+                done += 1
+                if done % (jobs * CITY_TASKS) == 0 or done == len(todo):
+                    print(f"  {done} of {len(todo)} squares, {time.time() - start:.0f} s", flush=True)
+                submit(pool, tasks + 1, streets + (results[i][0] is not None))
+    finally:
+        for pool in pools:
+            pool.shutdown()
+    return results
 
 
 def build(ln, cell=300.0, jobs=None, root=ROOT, changed=False):
@@ -2835,18 +2935,21 @@ def build(ln, cell=300.0, jobs=None, root=ROOT, changed=False):
                 t = old[0]["tiles"][square_name(*ij)]
                 keys["tiles"][square_name(*ij)] = t
                 keys["reads"][t["reads"]] = old[0]["reads"][t["reads"]]
-    jobs = jobs or sysinfo.workers(CITY_WORKER_GB if city else 1.0, most=os.cpu_count() or 4)
-    work = city_square if city else build_square
-    if jobs > 1 and todo:
-        results, per = [], jobs * CITY_TASKS if city else len(todo)
-        for k in range(0, len(todo), per):
-            part = todo[k:k + per]
-            ex = sysinfo.pool(min(jobs, len(part)), _wide_init, ln)
-            results += list(ex.map(work, [ln] * len(part), [cell] * len(part), part))
-            ex.shutdown()
-            if city:
-                print(f"  {min(k + per, len(todo))} of {len(todo)} squares, {time.time() - t0:.0f} s", flush=True)
+            import stepcache
+            for reads in keys["reads"].values():
+                stepcache.reused_reads(reads, root)
+    if not jobs:
+        jobs = (sysinfo.workers(CITY_WORKER_GB, most=6, cores=sysinfo.city_street_cores()) if city
+                else sysinfo.workers(1.0, most=os.cpu_count() or 4))
+    if not todo:
+        results = []
+    elif jobs > 1 and city:
+        results = city_squares(todo, cell, jobs, t0)
+    elif jobs > 1:
+        with sysinfo.pool(min(jobs, len(todo)), _wide_init, ln) as ex:
+            results = list(ex.map(build_square, [ln] * len(todo), [cell] * len(todo), todo))
     else:
+        work = city_square if city else build_square
         _wide_init(ln)
         results = [work(ln, cell, ij) for ij in todo]
     if city:
@@ -2858,30 +2961,19 @@ def build(ln, cell=300.0, jobs=None, root=ROOT, changed=False):
             for ij in todo:
                 keys["tiles"][square_name(*ij)] = {"places": now[square_name(*ij)], "reads": h}
         results = [built[ij] if ij in built else kept.get(ij) for ij in sq]
-    import zlib
     parts, meta_sq, off, n_road, n_walk = [], [], 0, 0, 0
-    for r in results:
+    for r in map(compressed, results):
         if r is None:
             continue
-        if isinstance(r, dict):   # (a square kept as written: its block as it was)
-            blob, m = r["blob"], {k: v for k, v in r.items() if k != "blob"}
-            parts.append(blob)
-            meta_sq.append({**m, "offset": off})
-            off += len(blob)
-            n_road, n_walk = n_road + m["road"], n_walk + m["sidewalk"]
-            continue
-        ij, base, mr, mw, q, nr, nw, scale = r
-        # (each height as the difference to the one before it: a smooth surface's are small, and deflated a fifth of
-        # the heights' size on line 37, 1.9 against 9.3 MB; the data store keeps files as they are)
-        d = np.diff(q.astype(np.int32), prepend=0).astype(np.int16)
-        blob = zlib.compress(mr.tobytes() + mw.tobytes() + d.tobytes(), 9)
+        blob, m = r["blob"], {k: v for k, v in r.items() if k != "blob"}
         parts.append(blob)
-        meta_sq.append({"i": ij[0], "j": ij[1], "base": base, "scale": scale, "offset": off, "bytes": len(blob),
-                        "road": nr, "sidewalk": nw})
+        meta_sq.append({"i": m["i"], "j": m["j"], "base": m["base"], "scale": m["scale"], "offset": off,
+                        "bytes": len(blob), "road": m["road"], "sidewalk": m["sidewalk"]})
         off += len(blob)
-        n_road, n_walk = n_road + nr, n_walk + nw
+        n_road, n_walk = n_road + m["road"], n_walk + m["sidewalk"]
+    buf = b"".join(parts)
     with replacing(place_files.data(root, ln, "streets.bin"), "wb") as fh:
-        fh.write(b"".join(parts))
+        fh.write(buf)
     side = int(round(cell / SW_CELL))
     meta = {"cell": cell, "grid": SW_CELL, "side": side, "squares": meta_sq,
             "layout": "per square a zlib block of `bytes` at `offset`: road mask bits, sidewalk mask bits (side x side, "
@@ -2894,11 +2986,16 @@ def build(ln, cell=300.0, jobs=None, root=ROOT, changed=False):
         "heights": sources.entry("terrain", [n_road + n_walk, 0, 0], "cells (profiles fitted to IPR)")})
     meta["attribution"] = sources.attribution(meta["provenance"])
     if keys is not None:
+        import hashlib
+        for m, blob in zip(meta_sq, parts):
+            keys["tiles"][square_name(m["i"], m["j"])]["blob"] = hashlib.sha256(blob).hexdigest()
         meta["keys"] = keys
     if SURVEY:
         meta["survey"] = survey_log(ln, root)
     with replacing(place_files.data(root, ln, "streets.json"), "w") as fh:
         json.dump(meta, fh, separators=(",", ":"))
+    if city and (cache := square_cache(root)):
+        save_squares(cache, meta, buf)
     print(f"wrote {os.path.relpath(place_files.data(root, ln, 'streets.bin'), root).replace(os.sep, '/')} ({off / 1e6:.1f} MB): "
           f"{len(meta_sq)} squares of {len(sq)}, road {n_road}, sidewalk {n_walk} cells, {time.time() - t0:.0f} s")
     return meta
@@ -2931,24 +3028,66 @@ def survey_log(ln, root=ROOT):
     return out
 
 
+def square_cache(root):
+    cache = os.environ.get("TRAMDATA_CACHE")
+    if cache and root == ROOT:
+        return os.path.join(cache, "city-streets", "squares.bin")
+
+
+def save_squares(path, meta, buf):
+    """Keep the last complete generation across worktrees. Never pair a new index with an older payload."""
+    import hashlib
+    from atomic import replacing
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    head = json.dumps({k: meta[k] for k in ("cell", "keys", "squares")}, separators=(",", ":")).encode() + b"\n"
+    with replacing(path, "wb") as f:
+        f.write(hashlib.sha256(head + buf).digest())
+        f.write(head)
+        f.write(buf)
+
+
 def old_squares(root=ROOT, cell=300.0):
-    """The city's written street file for build(changed): (its keys, {(i, j): the square's entry with its "blob"}), or
-    None where there is none, or none with keys of this format and cell."""
+    """The last city build's square keys and compressed blocks. All keys still pass through tile_keys.stale."""
+    import hashlib
     import place_files
     import tile_keys
+    path = square_cache(root)
     try:
-        with open(place_files.data(root, CITY, "streets.json"), encoding="utf-8") as f:
-            meta = json.load(f)
-        with open(place_files.data(root, CITY, "streets.bin"), "rb") as f:
-            buf = f.read()
+        if not path:
+            raise FileNotFoundError
+        with open(path, "rb") as f:
+            digest, head, buf = f.read(32), f.readline(), f.read()
+        if hashlib.sha256(head + buf).digest() != digest:
+            raise ValueError("damaged street cache")
+        meta = json.loads(head)
     except (OSError, ValueError):
+        try:
+            with open(place_files.data(root, CITY, "streets.json"), encoding="utf-8") as f:
+                meta = json.load(f)
+            with open(place_files.data(root, CITY, "streets.bin"), "rb") as f:
+                buf = f.read()
+        except (OSError, ValueError):
+            return None
+        # The local pair may have been interrupted between replacements. Validate each block against its key.
+        path = None
+    try:
+        k = meta["keys"]
+        if k["format"] != tile_keys.FORMAT or meta["cell"] != cell:
+            return None
+        sq = {}
+        for m in meta["squares"]:
+            blob = buf[m["offset"]:m["offset"] + m["bytes"]]
+            ij = m["i"], m["j"]
+            if not path and k["tiles"][square_name(*ij)].get("blob") != hashlib.sha256(blob).hexdigest():
+                k["tiles"].pop(square_name(*ij))
+                continue
+            sq[ij] = {**{x: v for x, v in m.items() if x != "offset"}, "blob": blob}
+        if not path:
+            present = {square_name(*ij) for ij in sq}
+            k["tiles"] = {name: v for name, v in k["tiles"].items() if "blob" not in v or name in present}
+        return k, sq
+    except (KeyError, TypeError, AttributeError):
         return None
-    k = meta.get("keys")
-    if not k or k.get("format") != tile_keys.FORMAT or meta.get("cell") != cell:
-        return None
-    sq = {(m["i"], m["j"]): {**{x: v for x, v in m.items() if x != "offset"}, "blob": buf[m["offset"]:m["offset"] + m["bytes"]]}
-          for m in meta["squares"]}
-    return k, sq
 
 
 def read_streets(ln, root=ROOT, box=None):

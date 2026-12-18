@@ -30,6 +30,22 @@ def division(R, half=350):
 
 
 class Areas(unittest.TestCase):
+    def test_rounds_reuse_only_unchanged_arms_and_fit_links_afresh(self):
+        from unittest import mock
+        cache = {}
+
+        def build(ns, minor):
+            return [{"t": 3, "links": [{"t": 5 if 7 in minor else 4}]}], set()
+
+        with mock.patch.object(ja, "arms_of", side_effect=build) as called:
+            a, _ = ja.round_arms(cache, [1], {7, 8})
+            a[0]["t"] = a[0]["links"][0]["t"] = 0
+            self.assertEqual(ja.round_arms(cache, [1], {7}), build([1], {7}))
+            self.assertEqual(called.call_count, 1)
+            self.assertEqual(ja.round_arms(cache, [1], set()), build([1], set()))
+            ja.round_arms(cache, [1, 2], set())
+            self.assertEqual(called.call_count, 3)
+
     def dual(self):
         # a dual carriageway west to east (eastbound on y = 0, westbound on y = 20) crossed by a two-way street on
         # x = 0: edge 5 is the link across the median

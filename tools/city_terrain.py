@@ -180,9 +180,15 @@ def at_blocks(g, b, rows, cols):
         return i0, np.minimum(i0 + 1, n - 1), (f - i0).astype(np.float32)
     j0, j1, ty = axis(np.asarray(rows, np.float64), g.shape[0])
     i0, i1, tx = axis(np.asarray(cols, np.float64), g.shape[1])
-    g = g.astype(np.float32)
-    ty, tx = ty[:, None], tx[None, :]
-    return (g[j0][:, i0] * (1 - tx) + g[j0][:, i1] * tx) * (1 - ty) + (g[j1][:, i0] * (1 - tx) + g[j1][:, i1] * tx) * ty
+    return grid_band(g, j0, j1, ty, i0, i1, tx)
+
+
+def grid_band(g, j0, j1, ty, i0, i1, tx):
+    """Interpolate along each distinct source row once. Keep the two axes' arithmetic in the original order."""
+    rows, inv = np.unique(np.concatenate((j0, j1)), return_inverse=True)
+    a = g[rows].astype(np.float32, copy=False)
+    along = a[:, i0] * (1 - tx) + a[:, i1] * tx
+    return along[inv[:len(j0)]] * (1 - ty[:, None]) + along[inv[len(j0):]] * ty[:, None]
 
 
 def at_points(g, b, rows, cols):
@@ -200,6 +206,8 @@ def at_lattice(dl, rows, cols, lat=LAT):
     fj, fi = np.asarray(rows, np.float32) / lat, np.asarray(cols, np.float32) / lat
     j, i = fj.astype(np.int64), fi.astype(np.int64)
     tj, ti = fj - j, fi - i
+    if dl.dtype == np.float32 and j.ndim == i.ndim == 2 and j.shape[1] == i.shape[0] == 1:
+        return grid_band(dl, j[:, 0], j[:, 0] + 1, tj[:, 0], i[0], i[0] + 1, ti[0])
     return (dl[j, i] * (1 - ti) + dl[j, i + 1] * ti) * (1 - tj) + (dl[j + 1, i] * (1 - ti) + dl[j + 1, i + 1] * ti) * tj
 
 
@@ -226,7 +234,7 @@ def smooth(Z, lev, dl, sigma=None, near=None, band=256):
         num = gaussian_filter(np.where(g, z, 0.0), sigma, mode="nearest")
         den = gaussian_filter(g.astype(np.float64), sigma, mode="nearest")
         k = slice(r0 - a0, r1 - a0)
-        R, C = np.meshgrid(np.arange(r0, r1), cols, indexing="ij")
+        R, C = np.arange(r0, r1)[:, None], cols[None, :]
         wgt = np.clip((at_lattice(dl, R, C) - near[0]) / (near[1] - near[0]), 0.0, 1.0)
         on = g[k] & (wgt > 0)
         with np.errstate(invalid="ignore", divide="ignore"):
@@ -1081,6 +1089,27 @@ def cached(box=None):
 
 
 # ---------------------------------------------------------------- the run
+def terrain_inputs(ipr, win, Z, lev, segs, origin, threads, overlap, secs):
+    """The track lattice and raster classification are independent until smoothing. Share the thread budget."""
+    def lattice(n):
+        t = time.perf_counter()
+        dl = distances(segs, Z.shape, origin, threads=n)
+        secs["distances"] = time.perf_counter() - t
+        return dl
+
+    def raster():
+        t = time.perf_counter()
+        kinds = read_ipr(ipr, win, Z, lev)
+        secs["read"] = time.perf_counter() - t
+        return kinds
+
+    if overlap and threads > 1:
+        with ThreadPoolExecutor(1) as pool:
+            reading = pool.submit(raster)
+            return lattice(threads - 1), reading.result()
+    return lattice(threads), raster()
+
+
 def main(argv):
     arg = lambda k, d: type(d)(argv[argv.index(k) + 1]) if k in argv else d  # noqa: E731
     box = tuple(float(v) for v in arg("--box", "").split(",")) if "--box" in argv else None
@@ -1131,15 +1160,11 @@ def main(argv):
         tmp = os.path.join(cache_root(), f"tmp-{os.getpid()}")
         os.makedirs(tmp, exist_ok=True)
         try:
-            t0 = time.perf_counter()
-            dl = distances(segs, shape, origin, threads=threads)
-            secs["distances"] = time.perf_counter() - t0
-            print(f"distances on {dl.size / 1e6:.1f} M lattice points in {secs['distances']:.0f} s", flush=True)
-            t0 = time.perf_counter()
             Z = np.memmap(os.path.join(tmp, "z.f32"), np.float32, "w+", shape=shape)
             lev = np.zeros(shape, np.uint8)
-            kinds = read_ipr(ipr, win, Z, lev)
-            secs["read"] = time.perf_counter() - t0
+            overlap = os.environ.get("TRAM_CITY_OVERLAP") == "1"
+            dl, kinds = terrain_inputs(ipr, win, Z, lev, segs, origin, threads, overlap, secs)
+            print(f"distances on {dl.size / 1e6:.1f} M lattice points in {secs['distances']:.0f} s", flush=True)
             print(f"IPR read in {secs['read']:.0f} s: " + ", ".join(f"{KINDS[v]} {kinds[v]:,}" for v in range(4))
                   + f"; peak {peak_gb():.1f} GB", flush=True)
             t0 = time.perf_counter()

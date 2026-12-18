@@ -19,6 +19,7 @@ import json
 import math
 import os
 import sys
+import time
 from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -88,9 +89,17 @@ def city_place(root=ROOT):
     # the city's steps, and their keys held those files, so a second rebuild ran them again, #1208)
     from shapely.geometry import MultiLineString
     tracks = MultiLineString([np.asarray(track_graph.edge_points(g, i), float)[:, :2] for i in range(len(g["edges"]["a"]))])
-    need = [d["code"] for d in districts((), CORRIDOR, network=True, paths={"graph": tracks})]
+    import city_tiles
+    import geo
+    import shapely
+    boxes = [geo.tile_box(*c) for c in city_tiles.extra(root)]
+    extra = None
+    if boxes:
+        from city_ground import BLOCK_MARGIN
+        extra = shapely.union_all([shapely.box(*b).buffer(BLOCK_MARGIN, join_style="mitre") for b in boxes])
+    need = [d["code"] for d in districts((), CORRIDOR, network=True, paths={"graph": tracks}, extra=extra)]
     # (the roads: the decks invented under them and aligned along them, tools/zps_decks.py, as a line's, #1018)
-    return {"line": CITY, "graph": g["build"], "path": pts, "green": city_osm.city_green(root),
+    return {"line": CITY, "graph": g["build"], "path": pts, "green": city_osm.city_green(root), "extra": boxes,
             "roads": city_osm.city_roads(root)[1],
             "platforms": plats, "districts": [c for c in need if c in have],
             "missing": [c for c in need if c not in have]}
@@ -150,6 +159,14 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
 
     # corridor test on a 40 m grid of route points (ours and the opposite direction)
     cells = set()
+    extra = []
+    if line.get("extra") and place is not None:
+        from city_ground import BLOCK_MARGIN
+        for x0, y0, x1, y1 in line["extra"]:
+            x0, y0, x1, y1 = x0 - BLOCK_MARGIN, y0 - BLOCK_MARGIN, x1 + BLOCK_MARGIN, y1 + BLOCK_MARGIN
+            extra.extend([(x0, y0), (x1, y1)])
+            cells.update((i, j) for i in range(math.floor(x0 / 40), math.floor(x1 / 40) + 1)
+                         for j in range(math.floor(y0 / 40), math.floor(y1 / 40) + 1))
     for p in line["path"] + line.get("pathBack", []):
         for dx in (-2, -1, 0, 1, 2):
             for dy in (-2, -1, 0, 1, 2):
@@ -185,6 +202,7 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     def read_lines(keep):
         """The 3D lines' heights (zkey, zgrid) and the walls (wall_lines), of the lines keep() lets through (gpkg.features)."""
         for package in packages:
+            started = time.perf_counter()
             kr = package.kr
             print(f"district: {package.district}, month {package.date}")
             for t, info in gpkg.layers(kr).items():
@@ -206,6 +224,8 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
                             if z:
                                 zkey[(round(x, 2), round(y, 2))].add((z, lvl))
                                 zgrid[(int(x // 5), int(y // 5))].append((x, y, z, lvl))
+            if place is not None:
+                print(f"  boundary lines of {package.district} in {time.perf_counter() - started:.2f} s")
 
     def candidates(x, y, level):
         """Possible heights of a polygon vertex: the 3D line vertices at the same position, else
@@ -408,6 +428,7 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     found = []
     corridor = gpkg.near(cells, 40, (F.E0, F.N0))
     for package in packages:
+        started = time.perf_counter()
         opl = package.opl
         for t in gpkg.layers(opl):
             try:
@@ -433,9 +454,12 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
                         continue
                     seen_areas.add(same)
                     found.append((cls, level, rings))
+        if place is not None:
+            print(f"  areas of {package.district} in {time.perf_counter() - started:.2f} s")
     read_lines(gpkg.near_boxes([(min(p[0] for p in r), min(p[1] for p in r), max(p[0] for p in r), max(p[1] for p in r))
                                 for _, _, rings in found for r in rings if r], 5))
     footings = []
+    started = time.perf_counter()
     for cls, level, rings in found:
         outer = rings[0]
         if cls == FOOTING:  # (its outline's heights as a wall's: its top and its foot by design)
@@ -453,6 +477,9 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
             a["h"] = holes
         areas.append(a)
 
+    if place is not None:
+        print(f"heights along the outlines in {time.perf_counter() - started:.2f} s")
+
     # the medians: a tram reservation mapped twice stays tram, the others are grass or paved (tools/zps_medians.py, #555);
     # before anything keys the areas by index
     import zps_medians  # noqa: E402
@@ -467,10 +494,12 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     try:
         import osm_local
         if osm_local.available():
-            _pts = line["path"] + line.get("pathBack", [])
-            _osm_cover = zps_ground.osm_covers(osm_local.ways(zps_ground.is_cover, bbox=F.bbox(_pts, 150)), F)
+            _pts = line["path"] + line.get("pathBack", []) + extra
+            buildings = {} if place is not None else None
+            _osm_cover = zps_ground.osm_covers(osm_local.ways(zps_ground.is_cover, bbox=F.bbox(_pts, 150)), F, buildings)
             _changing = zps_ground.osm_covers(osm_local.ways(zps_ground.is_changing, bbox=F.bbox(_pts, 150)), F)
-            _buildings = zps_ground.osm_covers(osm_local.ways(lambda t: "building" in t, bbox=F.bbox(_pts, 220)), F)
+            _buildings = zps_ground.osm_covers(osm_local.ways(lambda t: "building" in t, bbox=F.bbox(_pts, 220)), F, buildings)
+            del buildings
             _under_ways = osm_local.ways(zps_decks.is_under, bbox=F.bbox(_pts, 150))
     except ImportError:
         pass
@@ -539,7 +568,8 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
             _roofs = [shapely.Polygon(np.asarray(a["r"], float)[:, :2]).buffer(0) for a in areas
                       if a["c"] == "roof" and len(a["r"]) >= 3]
             _crowns = tree_crowns(root, F, _box)
-            _surface = zps_decks.Surface(_dsm, F, cover=shapely.union_all(list(_buildings) + _roofs + _crowns),
+            mask = list(_buildings) + _roofs + _crowns
+            _surface = zps_decks.Surface(_dsm, F, cover=zps_ground.Covers(mask) if place is not None else shapely.union_all(mask),
                                          ground=_city_ground)
             print(f"decks: the surface model under {len(_crowns)} tree crowns, {len(_buildings)} buildings and "
                   f"{len(_roofs)} roofs masked")
@@ -601,7 +631,7 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
             return other or t.get("tunnel", "no") != "no" or t.get("bridge", "no") != "no" or t.get("covered", "no") != "no"
 
         if osm_local.available():
-            pts = line["path"] + line.get("pathBack", [])
+            pts = line["path"] + line.get("pathBack", []) + extra
             for w in osm_local.ways(_structure, bbox=F.bbox(pts, 100)):
                 if len(w["geometry"]) > 1:
                     kerb_structures.append(LineString(np.column_stack(F.xy([g["lat"] for g in w["geometry"]], [g["lon"] for g in w["geometry"]]))))

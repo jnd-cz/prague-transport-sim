@@ -185,6 +185,66 @@ in its record (`run_step(declared=...)`). The ground declares the city mesh it r
 key; where the mesh of the current inputs is not there, `rebuild.py` runs `tools/city_terrain.py` first (#702).
 `reports/rebuild/ground.summary.log` names the mesh.
 
+The city ground builder (#1381) keeps spatial digests under `reports/city-ground/`. With the same grid, input
+files and code, it reuses those digests and checks each block's other reads. A changed input triggers the
+spatial calculation again so an edit can invalidate just the nearby tiles. Publication compares the packed
+ground files with the built tiles and verifies the far terrain digest before reusing it. Worktrees share block
+timings and peak memory estimates under `TRAMDATA_CACHE/city-ground/` for scheduling only.
+
+A successful batch records the street pair and tile index hashes in `reports/rebuild/outputs.json`.
+When one goes missing, an ordinary full rebuild restores it from the step store if the bytes match
+and any remaining street file belongs to the same pair. This keeps unrelated directory listings
+stable while the normal input and tile checks still run. Forced and partial builds skip this recovery.
+
+City streets default to six workers on the eight-thread build machine. Smaller machines use at most
+three quarters of the logical CPUs, with at least one worker. Available memory can lower the count
+(`street_profile.CITY_WORKER_GB`). Set `street_profile.py --city --jobs N` to override it. The workers share
+track samples in a temporary directory for the duration of one build. Each square still resolves its
+own track pairs, and replacement workers can reuse the samples. For more than one wave of squares,
+one process indexes the survey and resolves tunnels, then exits. Each worker reads the survey within
+the square's margin. The preparation step contributes its dependencies to the squares' cache keys.
+Workers compress their squares before returning them. `--changed` checks the last complete generation
+in `TRAMDATA_CACHE/city-streets/` against the current spatial keys and traced reads, even in a fresh
+worktree. With no valid shared copy it checks the local compressed blocks individually. OSM area queries
+share layers under `city-osm/` and survey readers share geometry bounds under `gpkg-bounds/`, keyed by
+geometry in row order. Attributes and the choice of rows always come from the current district and search area.
+
+To size a larger world without changing the build or the published tiles, run
+`python -P -E tools/city_tiles.py --pid-plan --reach 250` with the pinned PID feed and OSM extract.
+The existing tram footprint stays fixed. The planner clips all trip shapes to Prague, counts each
+500 m tile once and reports cumulative coverage on the routes, within the requested distance in
+metres and across the city. Distances are from a tile's square to the nearest route segment.
+The counts include entire boundary tiles and make no claim about survey availability.
+For a full expansion, add `--list` to group all missing tiles into one visit per ground block,
+starting with blocks that cover the most missing route tiles. Add `--districts` to check the local
+survey package pairs against each block's working box, margin included.
+
+For local expansion experiments, `reports/city-coverage.json` can hold an array of extra tile coordinates
+such as `[[-1500,-2095],[-1499,-2095]]`. The selection adds to the tram tiles. City survey and OSM area
+queries, street squares, ground slices and tile keys read it. Ground keys include the neighboring tiles in
+reach. Removing the file restores the tram footprint. This changes neither rails nor timetable.
+Check source coverage, scenery, seams and route data before publishing an expanded world.
+
+An expansion can add objects just outside the ground tiles. Compare the entries with `ground`
+when counting terrain coverage. The first object packer removes objects that later layers supply.
+Rebuild records those removals even on the first run with a new tile, so replay sees the same
+directory at every step. Layer keys track nearby ground and source features, leaving the listing
+used to clean the output folder out of individual tile keys. Buildings keep the original tram
+area's footprint lookup. For overlaps outside it, the smallest OSM way ID wins.
+
+The rebuild chooses the following settings at startup unless overridden. Changing them leaves cached
+outputs valid. Check the timeline for skips.
+
+- `TRAM_CITY_JOBS` caps each of route matching, track styles and cross level. With 20, 28 or 46 GB
+  available the rebuild requests two, three or four respectively, otherwise one, capped at half the threads.
+  Their individual commands also accept `--jobs`. Each tool caps the count by available memory and CPU.
+- `TRAM_CITY_OVERLAP=1` lets the terrain build read the height raster while computing track distances.
+  The rebuild enables this with at least 25 GB in the scheduler's budget. Set it to 0 to disable both overlaps.
+  For a batch with at least 25 GB in the scheduler's budget it also lets city ground run beside the
+  carriageway and lanes after the street surface. The block scheduler leaves a core and at least 7 GB
+  for those steps. When lanes finish or are restored from cache, the scheduler checks free memory
+  and releases that reservation within the original job limits. Layer packing waits for both branches.
+
 ### The single steps
 
 The single steps:

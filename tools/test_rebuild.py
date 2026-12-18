@@ -143,6 +143,45 @@ class StepCacheTest(InitialBuild):
         self.assertIsNone(fail, open(os.path.join(self.root, "reports", "rebuild", f"line9.{fail[:-3]}.log")).read() if fail else "")
         return [t[2] for t in times]
 
+    def recovery_store(self):
+        cache = rebuild.CACHE
+        for r in rebuild.RECOVERY:
+            self.write(r, r)
+            cache.put(r, cache.hashes.state(r))
+        rebuild.remember_outputs(cache)
+        return cache
+
+    def test_missing_outputs_return_before_listing_data(self):
+        cache = self.recovery_store()
+        before = stepcache.listing(self.root, "data")
+        for r in rebuild.RECOVERY:
+            os.remove(os.path.join(self.root, r))
+        self.assertEqual(rebuild.recover_outputs(cache), list(rebuild.RECOVERY))
+        self.assertEqual(stepcache.listing(self.root, "data"), before)
+        self.assertEqual(rebuild.recover_outputs(cache), [])
+
+    def test_recovery_keeps_newer_files_and_never_mixes_street_pairs(self):
+        cache = self.recovery_store()
+        self.write("data/city.streets.json", "other build")
+        os.remove(os.path.join(self.root, "data/city.streets.bin"))
+        os.remove(os.path.join(self.root, "data/tiles.json"))
+        self.assertEqual(rebuild.recover_outputs(cache), ["data/tiles.json"])
+        self.assertFalse(os.path.exists(os.path.join(self.root, "data/city.streets.bin")))
+        with open(os.path.join(self.root, "data/city.streets.json"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "other build")
+
+    def test_bad_store_missing_blob_or_bad_record_is_a_miss(self):
+        cache = self.recovery_store()
+        with open(cache.blob(cache.hashes.state(rebuild.STREETS[1])), "wb") as f:
+            f.write(b"broken")
+        os.remove(cache.blob(cache.hashes.state("data/tiles.json")))
+        for r in rebuild.RECOVERY:
+            os.remove(os.path.join(self.root, r))
+        self.assertEqual(rebuild.recover_outputs(cache), [])
+        for record in ("bad", "[]", '{"data/tiles.json":"../bad"}'):
+            self.write("reports/rebuild/outputs.json", record)
+            self.assertEqual(rebuild.recover_outputs(cache), [])
+
     def test_unchanged_skips(self):
         self.assertEqual(self.build(), [0, 0])
         first = self.data()
@@ -737,6 +776,62 @@ class TilesTest(InitialBuild):
             f.write(text)
         os.replace(p + ".part", p)
 
+    def test_city_path_memory_budget_includes_the_parent(self):
+        with mock.patch.dict(os.environ, TRAM_CITY_JOBS="2"), mock.patch.object(os, "cpu_count", return_value=8):
+            estimate = rebuild.last_gb("city")
+            self.assertEqual(estimate(["edge_styles.py"]), 10.5)
+            self.assertEqual(estimate(["graph_routes.py"]), 3.0)
+
+    def test_ground_and_lanes_share_only_the_time_after_the_street_surface(self):
+        ready, started = threading.Event(), threading.Barrier(2, timeout=5)
+        done, releases = [], []
+
+        def finish(name):
+            done.append(name)
+            code = lane_exit if name == "city_lanes.py" else 0
+            return name, 1, code, "", None, None, code != "skip"
+
+        def step(label, st, *args, **kwargs):
+            if st[0] == "street_profile.py":
+                ready.set()
+            elif st[0] == "carriageway.py":
+                started.wait()
+            else:
+                self.assertIn("carriageway.py", done)
+            return finish(st[0])
+
+        def ground(reserve, release):
+            releases.append(release)
+            self.assertTrue(ready.is_set())
+            self.assertGreaterEqual(reserve, 7.0)
+            self.assertFalse(os.path.exists(release))
+            started.wait()
+            deadline = time.monotonic() + 5
+            while not os.path.exists(release) and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertTrue(os.path.exists(release))
+            self.assertIn("city_lanes.py", done)
+            return finish("city_ground.py")
+
+        def pack(ground_ready):
+            self.assertTrue(ground_ready)
+            self.assertIn("city_lanes.py", done)
+            self.assertIn("city_ground.py", done)
+            return "packed"
+
+        with mock.patch.dict(os.environ, TRAM_CITY_OVERLAP="1"), mock.patch.object(os, "cpu_count", return_value=8), \
+                mock.patch.object(rebuild, "room_gb", return_value=26), mock.patch.object(rebuild, "run_step", step), \
+                mock.patch.object(rebuild, "heights", return_value="ready"), mock.patch.object(rebuild, "ground", return_value="ready"), \
+                mock.patch.object(rebuild, "city_ground", ground), mock.patch.object(rebuild, "city_tiles", pack), \
+                mock.patch.object(rebuild, "CITY_AFTER", [x for x in rebuild.CITY_AFTER if x[0][0][:-3] in rebuild.ALONE]), \
+                mock.patch.object(rebuild, "WAITS_AFTER", {**rebuild.WAITS_AFTER, "street_profile": (), "carriageway": ("street_profile",)}):
+            for lane_exit in (0, "skip"):
+                done.clear()
+                ready.clear()
+                self.assertEqual(rebuild.after_lines(rebuild.ALL_LINES)[-1], "packed")
+                self.assertFalse(os.path.exists(releases[-1]))
+            self.assertNotEqual(*releases)
+
     def run_tiles(self):
         """(what city_tiles said, the index it left)."""
         said = rebuild.city_tiles()
@@ -763,6 +858,25 @@ class TilesTest(InitialBuild):
         said, after = self.run_tiles()
         self.assertIn(f"all {len(self.layers)} steps skipped", said)
         self.assertEqual(after, changed)
+
+    def test_first_objects_added_by_a_later_layer_do_not_repeat_the_first_packer(self):
+        os.makedirs(os.path.join(self.root, "data", "tiles"))
+        path = "data/tiles/new.objects.bin"
+        self.write("tools/tile_objects.py", PACKER_STUB.replace("LAYER", "tile_objects") +
+                   "for name in os.listdir('data/tiles'):\n"
+                   "    if name.endswith('.objects.bin'):\n"
+                   "        os.remove(os.path.join('data/tiles', name))\n")
+        self.write("tools/tile_decks.py", PACKER_STUB.replace("LAYER", "tile_decks") +
+                   f"with open('{path}', 'wb') as f:\n"
+                   "    f.write(b'new')\n")
+        self.run_tiles()
+        said, _ = self.run_tiles()
+        self.assertIn(f"all {len(self.layers)} steps skipped", said)
+        with open(os.path.join(self.root, path), "rb") as f:
+            self.assertEqual(f.read(), b"new")
+        self.write("data/tiles/unrelated.bin", "new input")
+        said, _ = self.run_tiles()
+        self.assertIn("ran tile_objects", said)
 
     def test_the_ground_changed_runs_every_layer(self):
         self.first_build(self.run_tiles)
