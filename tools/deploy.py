@@ -28,7 +28,7 @@ Player feedback (src/report.js): tools/feedback.php goes up as feedback.php on e
 feedback/ (no direct access); --pull moves them into <feedback>/<target>/ (tools/feedback.py DEST, beside the data cache; it lists them)
 and then syncs that folder with the data store's feedback/, for every machine (feedback.sync, #911).
 The timetable archive (#1201): tools/timetable.php goes up as timetable.php on every target; the host's scheduled task
-runs it each night and it keeps PID's tram timetables in timetables/ (DEVELOPING.md, Timetable archive).
+runs it each night and it keeps PID's tram timetables in timetables/ (docs/deployment.md, Timetable archive).
 Vehicle packages submitted from the Vehicles... page (#580): tools/submit.php goes up as submit.php on every target and
 stores them in submissions/ (no direct access); --pull moves them into <submissions>/<target>/ (tools/submissions.py
 DEST, which reviews them). Accepted packs the project hosts (assets/catalogue.json's urls hosted/<name>) go up from
@@ -703,7 +703,7 @@ def release(args, conf, run=subprocess.run, api=gh_api, ask=input):
     t, cfg = args.tag, target(conf, args.target)
     commit = git("rev-parse", "--verify", "--quiet", f"{t}^{{commit}}") if git("tag", "-l", t) else ""
     if not commit:
-        raise SystemExit(f"no tag {t} here: git fetch --tags, or tag the release's commit (DEVELOPING.md, The closed alpha)")
+        raise SystemExit(f"no tag {t} here: git fetch --tags, or tag the release's commit (docs/deployment.md, The closed alpha)")
     try:
         remote = git("ls-remote", "origin", f"refs/tags/{t}", f"refs/tags/{t}^{{}}").split("\n")
     except subprocess.CalledProcessError as e:

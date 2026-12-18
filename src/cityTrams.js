@@ -65,7 +65,8 @@
 // Not yet: a reversal is a jump to the other end of the tram's way (a bidirectional tram's cab, a backing move).
 import { TrackPlace } from './trackPlace.js';
 import { RECEIVER } from './switchRadio.js';
-import { makeT3, placeConsist, poseT3, setConsistLine, disposeModel } from './models.js';
+import { makeT3, placeConsist, poseT3, setConsistLine, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
+import { matchRiggedInterior, setRiggedLevel } from './rigged.js';
 import { PANTO_FROM_FRONT } from './tram.js';
 import { joined } from './cityRuns.js';
 import { PASS_NEAR } from './placementAlong.js';
@@ -106,6 +107,25 @@ const AT_STOP = 2;        // m: a tram at most this far short of where its timet
 const DOOR_MOVE = 2;      // s its doors take to open or shut (as the line game's AI trams', src/traffic.js)
 const FOLLOW = 0.65;      // m/s²: the braking a tram keeps in hand behind one ahead, as the autopilot's DECEL (#1285 point 7)
 const START_ROOM = 5;     // m clear of the one ahead moving off before one standing behind it starts (#1285 point 7)
+
+// Called after pose, on the city's other hybrid T3s only. At 4K a 10 cm part is one pixel at
+// about 180 m. Keep the full rig while the doors or turn signals matter, or the merged collector
+// would visibly miss its wire. The two thresholds keep a set at the boundary from flickering.
+export function timetableDetail(n, pxPerM) {
+  const m = n.model, d = m.userData;
+  if (!d.rigged) return;
+  const was = d.level === 'light';
+  const error = n.collector == null ? 0 : Math.abs(n.collector - (CONTACT_WIRE - RAIL_TOP)) * pxPerM;
+  const light = pxPerM < (was ? 12 : 10) && error < (was ? 1.2 : 1) &&
+    !n.doorU && !n.indicating && !(n.stopUntil != null && n.v < 0.05);
+  if (light === was) return;
+  if (light && !(d.matchedInterior ??= matchRiggedInterior(m))) return;
+  setRiggedLevel(m, light ? 'light' : 'full');
+  // The merged level skipped the bogies, wheels and couplers. A zoom can bring them back
+  // on a stationary tram whose placement would otherwise stay cached.
+  if (!light) placeConsist(m, n.posed, n.at);
+  d.moved = true;
+}
 
 export class CityTrams {
   // `fleet`: src/cityRuns.js Fleet; `graph`: TrackGraph; `z(edge, off)`: the top of rail there; `world`: the scene's
@@ -904,10 +924,11 @@ export class CityTrams {
           n.collector = p ? this.wire(p.edge, p.off) : null;
         }
       }
-      if (!(d.kind === 'simple' || (d.rigged && d.level !== 'light'))) continue;
+      if (!(d.kind === 'simple' || d.rigged)) continue;
       // (posed only when what it shows changes: most stand with their lamps as they were; the indicators' blink as
       // src/models.js poseT3 has it, without its object a call)
       const L = this.looks(n), sig = signalsAt(L.indicate, (this.t ?? 0) + 0.17 * ((v.run | 0) % 4));
+      n.indicating = !!L.indicate; // keep the full model through the dark half of a blink too
       const doors = d.rigged ? n.doorU ?? 0 : 0, coll = d.rigged ? n.collector ?? null : null;
       const key = (L.braking ? 1 : 0) + (sig.left ? 2 : 0) + (sig.right ? 4 : 0);
       if (key === n.lookKey && doors === n.posedDoors && coll === n.posedColl) continue;

@@ -18,17 +18,17 @@ starts from the new baseline anyway.
    - the work in flight: PRs, issues per lane, half-done issues, parked, waiting for the user;
    - review sets whose issue is closed;
    - leftover worktrees and branches;
-   - known failures whose issue is closed;
+   - known failures whose issue is closed ([the table](known-failures.md));
    - dated issues;
    - CI times;
    - the data/truth.json facts over a source that a source now matches, that changed or moved, or that are retired
      but still stated (`tools/fact_status.py`, #670).
 2. Turn what it shows into proposals, one line each, which someone can act on:
-   - a draft idle over 48 h: close it, or label it `parked` with what is left (AGENTS.md, Merge windows);
+   - a draft idle over 48 h: close it, or label it `parked` with what is left (AGENTS.md, Branches and review);
    - ready PRs: the list for the merge window;
    - a half-done issue: does it still hold only its own points? Split or close it;
    - issues without a lane; a lane over its session limit (the board);
-   - a review set whose issue is closed while findings wait: delete it (`reviews.html` has the counts; AGENTS.md),
+   - a review set whose issue is closed while findings wait: delete it (`reviews.html` has the counts; [review findings files](review.md#review-findings-files)),
      unless a build reads it (`tools/review_sets.py` `READ_BY`);
    - a worktree of finished work, a remote branch of a merged or closed PR: delete it, after a look at its
      untracked files (they go to `worktree-leftovers/` beside the checkouts);

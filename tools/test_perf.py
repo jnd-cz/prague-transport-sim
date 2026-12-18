@@ -460,6 +460,19 @@ def main():
               const s = l.summary();
               return { first, frames: s.frames, cpuMs: s.cpuMs, cpuP90: s.cpuP90 };
             }""")
+            pacing = page.evaluate("""async () => {
+              const { PerfLog } = await import('/src/perf.js'), l = new PerfLog();
+              l.frame(1000, 0, null, 0, 900);
+              l.frame(1020, 1, null, .02, 1000);
+              l.frame(1270, 2, null, .1, 1020); // long but consecutive
+              l.frame(3000, 3, null, 0, 2980); // paused in between
+              l.frame(3030, 4, null, .03, 3000);
+              l.mirror(true, 4); l.mirror(false, .5); l.mirror(true, 6);
+              const s = l.summary(false);
+              l.reset(); l.frame(4000, 5, null, 0); l.frame(4020, 6, null, .02);
+              const clean = l.summary(false);
+              return [s.frames, s.pacing, s.mirror, !!clean.pacing, !!clean.mirror];
+            }""")
             # (the frame's named parts, #1225: a part inside another taken off the outer one; the frames a part did
             # not run in counted as 0; ten frames, `b` in one of them)
             parts = page.evaluate("""async () => {
@@ -717,6 +730,9 @@ def main():
         fails.append(f"the test's named parts {sorted(rp)} (wants {sorted(want)}) hold {held:.2f} ms of its {res.get('cpuMs')} ms")
     if own != {"first": False, "frames": 2, "cpuMs": 5, "cpuP90": 6}:
         fails.append(f"the log's own time of two frames of 4 and 6 ms: {own}")
+    if pacing != [2, {"frames": 3, "fps": 10, "gameRate": 0.5, "over33": 1, "gaps250": 1, "maxMs": 250},
+                  {"fresh": 2, "cached": 1, "freshMs": 5, "cachedMs": 0.5}, False, False]:
+        fails.append(f"city stalls, pause and mirror: {pacing}")
     if not (res.get("frames", 0) > 10 and res.get("fps", 0) > 0 and res.get("test")):
         fails.append(f"the test measured nothing: {res}")
     if "Performance test" not in (card or "") or "Frames per second" not in card:

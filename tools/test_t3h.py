@@ -156,6 +156,30 @@ SYNTHETIC = r"""async () => {
   out.lamps.far = shown(a.getObjectByName('R_lamps')) && shown(b.getObjectByName('R_lamps')) && rear();
   out.levels = [a.userData.rig.full.visible, a.userData.rig.light.visible];
   out.glass = proto.template.getObjectByName('R_glass').material.userData.opacity;
+  // #705: a separate city set, with the line game's lighter level above left alone.
+  const { timetableDetail } = await import('/src/cityTrams.js');
+  const city = models.makeT3({ line: '17', cars: 2, vehicle: 't3h' }), data = city.userData;
+  const near = { model: city, posed: 100, at: s => [s, 0, 0, 0], v: 4 };
+  models.placeConsist(city, near.posed, near.at);
+  const levelAt = px => { timetableDetail(near, px); return data.level; };
+  out.cityLevels = [levelAt(11), levelAt(9), levelAt(11)];
+  out.cityMatched = data.cars.every(car => {
+    const { full, light } = car.userData.rig;
+    return light.getObjectByName('R_in')?.geometry === full.getObjectByName('R_in')?.geometry &&
+      light.children.some(o => o.material === full.getObjectByName('R_glass')?.material);
+  });
+  const placed = data.placed;
+  data.moved = false;
+  out.cityLevels.push(levelAt(12));
+  out.cityPosed = data.moved && data.placed !== placed;
+  for (const field of ['doorU', 'indicating', 'collector']) {
+    out.cityLevels.push(levelAt(8));
+    near[field] = field === 'collector' ? 6 : 1;
+    out.cityLevels.push(levelAt(8));
+    delete near[field];
+  }
+  out.cityAlone = !a.userData.rig.light.getObjectByName('R_in') && data.cars.every(car =>
+    car.userData.rig.light.children.filter(o => o.name === 'R_in').length === 1);
 
   // The other detailed model, classic 6938, has no rig. Check the actual per-car
   // colours, including partial poses, and that a second set gets its own colours.
@@ -241,6 +265,9 @@ def main():
                 "a hybrid set": s["hybrid"],
                 "draw calls per car: full <= 70, lighter <= 16": s["drawnFull"] <= 70 and s["drawnLight"] <= 16,
                 "the levels swap": s["levels"] == [False, True],
+                "city detail matches the glass and saloon only on its own cars": s["cityMatched"] and s["cityAlone"],
+                "city detail returns with fresh running gear at zoom, doors, signal or wire": (
+                    s["cityPosed"] and s["cityLevels"] == ["full", "light", "light", "full"] + ["light", "full"] * 3),
                 "straight: the first car's centre 7.6 m behind the front": abs(st["c1"] - 92.4) < 1e-3,
                 "straight: the second car 15.04 m behind": abs(st["c1"] - st["c2"] - 15.04) < 1e-3,
                 "straight: the link 2.54 m, the couplers straight": abs(st["link"] - 2.54) < 1e-3 and abs(st["rear"]) < 0.01 and abs(st["front"]) < 0.01,

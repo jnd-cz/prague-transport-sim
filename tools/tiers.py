@@ -296,8 +296,9 @@ def ground_commands(paths, base, root=ROOT, names=None):
 # The first check for a change (#1385). A tool or game module with its own test gets it by name.
 # These are the other direct consumers, not a second list of tiers. The full proof stays in commands().
 FOCUS = [
-    (("README*.md", "DEVELOPING.md"), ("readme",)),
-    (("tools/INDEX.md", "DEVELOPING.md"), ("tools_index",)),
+    (("README*.md", "AGENTS.md", "DEVELOPING.md", "docs/*.md"), ("readme",)),
+    (("tools/INDEX.md", "AGENTS.md", "DEVELOPING.md", "DATA.md", "docs/*.md"), ("tools_index",)),
+    (("docs/heavy-jobs.md",), ("heavy",)),
     (("tools/deploy.py", "tools/data_release.py"), ("deploy", "data_release")),
     (("tools/timetable*.php", "src/timetablePack.js"), ("timetable_php", "timetable_pack")),
     (("tools/snapshot.py",), ("snapshot_*", "data_release")),

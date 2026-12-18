@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The tools' index (#913): python -I tools/test_tools_index.py
 
-tools/INDEX.md and DEVELOPING.md's contents are what tools/tools_index.py makes of this checkout (regenerate with
+The index and guide contents must match the output of tools/tools_index.py (regenerate with
 `python -I tools/tools_index.py`), and a fake checkout shows how a tool is read: how it runs, its line, its section.
 """
 import os
@@ -107,6 +107,14 @@ class IndexTest(unittest.TestCase):
         self.assertEqual(ti.stale(self.root), ["tools/INDEX.md"])
         write(self.root, "DEVELOPING.md", dev + "\n### Later\n\nText.\n")
         self.assertIn("DEVELOPING.md", ti.stale(self.root))
+
+    def test_reference_sections_and_contents(self):
+        guide = "docs/testing.md"
+        write(self.root, guide, "# Testing\n\n## Contents\n\n## PHP fixtures\n\n`tools/submit.php`\n")
+        self.assertIn("docs/testing.md › PHP fixtures", self.line("submit.php"))
+        generated = ti.wanted(self.root)[os.path.join(self.root, guide)]
+        self.assertIn("[PHP fixtures](#php-fixtures)", generated)
+        self.assertEqual(ti.contents(generated), generated)
 
     def test_this_checkout_is_up_to_date(self):
         self.assertEqual(ti.stale(), [], "python -I tools/tools_index.py writes them")

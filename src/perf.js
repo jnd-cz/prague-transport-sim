@@ -407,6 +407,8 @@ export class PerfLog {
     this.slowAt = new Map(); // route bin -> frames over 33 ms
     this.calls = { sum: 0, max: 0 }; this.tris = { sum: 0, max: 0 };
     this.last = 0;
+    this.pacing = { n: 0, ms: 0, sim: 0, slow: 0, gaps: 0, max: 0 };
+    this.rear = { fresh: 0, cached: 0, freshMs: 0, cachedMs: 0 };
     this.s0 = null; this.first = { n: 0, slow: 0 }; // (the frames of the first FIRST m from where the log starts)
     this.tileFails = 0;
     // (#1225 step 2) the hitches: their count, the time they took over the median in all (ms), the longest, and the
@@ -489,9 +491,18 @@ export class PerfLog {
 
   // one drawn frame while driving: now (ms), the tram's route position, the renderer's counts, the game time it
   // stepped (s; several steps when the frame took over 50 ms, #609). True when the frame was counted.
-  frame(now, s, info, sim = null) {
+  frame(now, s, info, sim = null, previous = null) {
     if (GFX.nolog) return false; // (?gfx=nolog: the log off, src/gfx.js)
     const dt = now - this.last, skip = this.gpu.skip > 0 && this.gpu.skip-- > 0; // (after a draw waited for: step 6)
+    // The city's previous animation timestamp distinguishes consecutive driving frames from
+    // a return from pause. Keep long stalls here even though the historical histogram drops them.
+    if (previous === this.last && previous > 0 && dt > 0 && !skip && !document.hidden) {
+      const p = this.pacing;
+      p.n++; p.ms += dt; p.sim += sim * 1000;
+      if (dt > 33.4) p.slow++;
+      if (dt >= GAP) p.gaps++;
+      p.max = Math.max(p.max, dt);
+    }
     this.last = now;
     if (!(dt > 0 && dt < GAP) || document.hidden || skip) { this.prev.own = null; return false; }
     this.hist[Math.min(BINS - 1, Math.round(dt))]++;
@@ -527,6 +538,13 @@ export class PerfLog {
       this.tris.sum += info.triangles; this.tris.max = Math.max(this.tris.max, info.triangles);
     }
     return true;
+  }
+
+  // Both paths include presenting the texture. Only a refresh also submits the rear view.
+  mirror(drew, ms) {
+    const r = this.rear;
+    if (drew) { r.fresh++; r.freshMs += ms; }
+    else { r.cached++; r.cachedMs += ms; }
   }
 
   // a counted frame's own time (ms), at its end, and of it the game's steps and the draws' calls (the scene made
@@ -673,8 +691,13 @@ export class PerfLog {
     const worst = [...this.slowAt].sort((a, b) => b[1] - a[1]).slice(0, 5)
       .map(([k, c]) => ({ s: k * STRETCH, slow: c }));
     const mem = performance.memory;
+    const p = this.pacing, r = this.rear, mean = (sum, n) => n ? Math.round(100 * sum / n) / 100 : null;
     return {
       ...this.meta, frames: this.n, seconds: Math.round(this.sum / 100) / 10, fps: Math.round((this.n * 10000) / this.sum) / 10,
+      ...(p.n ? { pacing: { frames: p.n, fps: mean(1000 * p.n, p.ms), gameRate: Math.round(1000 * p.sim / p.ms) / 1000,
+        over33: p.slow, gaps250: p.gaps, maxMs: Math.round(p.max * 10) / 10 } } : {}),
+      ...(r.fresh || r.cached ? { mirror: { fresh: r.fresh, cached: r.cached,
+        freshMs: mean(r.freshMs, r.fresh), cachedMs: mean(r.cachedMs, r.cached) } } : {}),
       ms: { p50: this.pct(0.5), p90: this.pct(0.9), p99: this.pct(0.99) },
       // (the page's own time a frame: its mean and the time 9 frames in 10 stay within, ms)
       ...(this.own.n ? { cpuMs: Math.round((this.own.sum / this.own.n) * 10) / 10, cpuP90: this.pct(0.9, this.own.hist, this.own.n),

@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -93,6 +94,52 @@ class Recovery(unittest.TestCase):
         self.assertEqual(info["stamp"], "stamp")
         self.assertTrue(info["uncached"])
         self.assertNotIn("path", info)
+
+    def test_php_probe_errors_disable_reuse_without_exposing_output(self):
+        for result in (subprocess.CompletedProcess([], 1, b"", b"private"),
+                       subprocess.CompletedProcess([], 0, b"x" * 64, b""),
+                       subprocess.CompletedProcess([], 0, b"a" * 64, b"warning"),
+                       subprocess.TimeoutExpired("php", 10)):
+            with self.subTest(result=result), mock.patch.object(runs, "inventory", return_value=([], "stamp")), \
+                    mock.patch.object(runs.subprocess, "check_output", side_effect=[b"commit", "[]"]), \
+                    mock.patch.object(runs.shutil, "which", return_value=sys.executable), \
+                    mock.patch.object(runs.subprocess, "run", side_effect=[result]), mock.patch("builtins.print") as log:
+                key, info = runs.inputs(self.root)
+                self.assertIsNone(key)
+                self.assertNotIn("private", str(info) + str(log.call_args))
+
+    def test_php_runtime_changes_while_waiting_invalidate_the_run(self):
+        run = self.record()
+        run.data["inputs"].update(stamp="same", php_runtime="old")
+        with mock.patch.object(runs, "php_identity", return_value="new"), \
+                mock.patch.object(runs, "inventory", return_value=([], "same")), self.assertRaisesRegex(SystemExit, "INCOMPLETE"):
+            run.check_checkout()
+        self.assertIsNone(json.loads(run.path.read_bytes())["key"])
+
+    @unittest.skipUnless(shutil.which("php"), "PHP required to verify loaded and scanned INI files")
+    def test_php_ini_bytes_and_effective_settings_change_the_key(self):
+        main = self.root / "php.ini"
+        extra = self.root / "extra"
+        extra.mkdir()
+        scanned = extra / "10-test.ini"
+        main.write_text("; main A\n")
+        scanned.write_text('default_charset = "${TRAMTEST_CHARSET}"\n')
+        with mock.patch.dict(os.environ, PHPRC=str(main), PHP_INI_SCAN_DIR=str(extra), TRAMTEST_CHARSET="UTF-8"), \
+                mock.patch.object(runs, "inventory", return_value=([], "same")), \
+                mock.patch.object(runs.subprocess, "check_output", side_effect=lambda *a, **kw: b"head" if not kw.get("text") else "[]"):
+            def key():
+                value, info = runs.inputs(self.root)
+                self.assertIsNotNone(value)
+                self.assertNotIn("UTF-8", info["php_runtime"])
+                return value
+            original = key()
+            self.assertEqual(original, key())
+            main.write_text("; main B\n")
+            changed = key()
+            scanned.write_text(scanned.read_text() + "; comment\n")
+            other = key()
+            os.environ["TRAMTEST_CHARSET"] = "ISO-8859-1"
+            self.assertEqual(len({original, changed, other, key()}), 4)
 
     def test_corrupt_record_disables_reuse(self):
         self.record().update("test_0.py", "passed", exit=0, skips=False)

@@ -318,14 +318,17 @@ class Tools(unittest.TestCase):
         for name in ("build_line.py", "dtm.py", "line_heights.py", "import_track_heights.py", "test_all.py"):
             self.assertTrue(queuing(TOOLS / name), name)
 
-    def test_developing_md_names_every_tool_that_takes_its_turn(self):
-        text = (ROOT / "DEVELOPING.md").read_text(encoding="utf-8")  # (moved from AGENTS.md, #727)
-        rule = re.search(r"\*\*Heavy jobs\*\* \(.*?\n- (.*?)\n- ", text, re.S).group(1)
-        tools = [p.name for p in sorted(TOOLS.glob("*.py")) if not p.name.startswith("test_")
-                 and p.name not in ("baseline_store.py", "heavy.py") and queuing(p)]
+    def test_documented_self_queuing_tools_match_the_code(self):
+        guide = (ROOT / "docs" / "heavy-jobs.md").read_text(encoding="utf-8")
+        start, end = "<!-- self-queuing tools -->", "<!-- end self-queuing tools -->"
+        for marker in (start, end):
+            self.assertEqual(guide.count(marker), 1, marker)
+        section = guide.split(start)[1].split(end)[0]
+        listed = set(re.findall(r"`(\w+\.py)`", section))
+        tools = {p.name for p in TOOLS.glob("*.py") if not p.name.startswith("test_")
+                 and p.name not in ("baseline_store.py", "heavy.py") and queuing(p)}
         self.assertIn("rebuild.py", tools)
-        for name in tools:
-            self.assertIn(f"`{name}`", rule, f"{name} takes its turn: DEVELOPING.md's heavy jobs paragraph names it")
+        self.assertEqual(listed, tools | {"test_all.py"})
 
 
 def git_cmd(paths):
