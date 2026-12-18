@@ -65,7 +65,8 @@ class Stale(unittest.TestCase):
         self.write("line9.json", b"old 9")
         self.write("line17.json", b"17")
         self.write("line22.json", b"22")
-        with patch.dict(os.environ, {"TRAM_STALE_DATA": "1"}), patch("sys.stderr") as err:
+        # Keep the next fixture's Git configuration intact, including empty Windows values (#1385).
+        with patch.object(os, "environ", dict(os.environ, TRAM_STALE_DATA="1")), patch("sys.stderr") as err:
             snapshot.require_current_data(self.root)
         self.assertIn("line9.json", "".join(c.args[0] for c in err.write.call_args_list))
 
