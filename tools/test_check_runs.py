@@ -122,6 +122,10 @@ class Recovery(unittest.TestCase):
                 return value
             keys = [key()]
             self.assertEqual(key(), keys[0])
+            with mock.patch.object(runs.os, "environ", dict(runs.os.environ, TEST_LINES="37")):
+                single = key()
+            with mock.patch.object(runs.os, "environ", dict(runs.os.environ, TEST_LINES="37,17")):
+                self.assertNotEqual(single, key())
             for name in ("tool.py", "untracked.py", "data/MANIFEST.json", "raw/source"):
                 f = root / name
                 f.parent.mkdir(exist_ok=True)

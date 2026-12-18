@@ -194,7 +194,9 @@ def turn(group, whole, batch=None, pattern=None):
         # (a `-k` run's page tests: their own kind in the history, kind_of(argv); with --browser a kind of DAY_KINDS,
         # by day whatever its time, as the full run's; by day it waits for every job running or queued before it)
         n = sum(kind == "browser" for _, kind, _ in batch)
-        return HeavyJob(f"test_all -k {pattern} ({n} page test{'s' if n != 1 else ''})", expect=min(EXPECT[group], PAGE_TEST * len(batch)))
+        # The ground comparison loads all five lines in one file (266 s on the city tiles, #1385).
+        seconds = sum(300 if name == "test_ground_at.py" else PAGE_TEST for name, _, _ in batch)
+        return HeavyJob(f"test_all -k {pattern} ({n} page test{'s' if n != 1 else ''})", expect=min(EXPECT[group], seconds))
     # Keep the existing daytime exception for the full functional browser run (#1019).
     kind = {"python": "test_all.py", "functional": "test_all.py --browser --functional",
             "smoke": "test_all.py --smoke", "timings": "test_all.py --timings"}[group]
@@ -214,6 +216,9 @@ FOCUSED = {
 def test_args(name, group, quick):
     if group == "smoke":
         return SMOKE[name]
+    # This file's CLI runs only its synthetic rules unless asked to load the page (#1385).
+    if group == "functional" and name == "test_ground_at.py":
+        return ["--browser"]
     return FOCUSED.get(name, []) if quick else []
 
 
