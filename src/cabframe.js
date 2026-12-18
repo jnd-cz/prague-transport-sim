@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The cab's frame in the cab view (#246): the T3's windscreen posts, the pillars where the windscreen's wrap ends, the cab
 // window on the left up to the cab's rear wall and the front door on the right, drawn where the driver's eye sees them.
-// They turn with the head (Q / E), the zoom (G) and the cab's pitch and sway, so the view ends where the car's windows
+// They turn with the head (Q / E), the zoom (G) and the cab's pitch, so the view ends where the car's windows
 // end, the real pillars kept and the door in view on the right (maintainer, 2026-11-17). The geometry is the T3 model's (src/t3simple.js CAB); the ceiling band over it stays the screen's
 // (index.html #cab .roof) and is the top of every opening. A 2D canvas under the panel: a few polygons, each clipped at
 // the eye's near plane.
@@ -109,6 +109,9 @@ export class CabFrame {
     this.posts = posts();
     this.doorAt = null;
     this.m = new THREE.Matrix4();
+    this.painted = new THREE.Matrix4();
+    this.projection = new THREE.Matrix4();
+    this.last = null;
     this.v = new THREE.Vector3();
     this.w = this.h = 0;
   }
@@ -119,14 +122,24 @@ export class CabFrame {
     const cv = this.cv, dpr = Math.min(2, window.devicePixelRatio || 1);
     const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
     if (W !== this.w || H !== this.h) { cv.width = this.w = W; cv.height = this.h = H; }
-    const g = this.g;
-    g.clearRect(0, 0, W, H);
     camera.updateMatrixWorld();
     car.updateWorldMatrix(true, false);
     this.m.multiplyMatrices(camera.matrixWorldInverse, car.matrixWorld);
     this.P = camera.projectionMatrix;
     this.front = front;
     const o = Math.round(open * 40) / 40;
+    // At rest and in steady running the eye stays in the car. Reuse the canvas until the relative
+    // pose or a cutout changes (#705). Compare to the last paint so small movements accumulate.
+    const yb = this.roof ? rectOf(this.roof).bottom * dpr : 0, b = hole ? rectOf(hole) : null;
+    const last = this.last;
+    if (last && last.W === W && last.H === H && last.dpr === dpr && last.front === front &&
+        o === this.doorAt && last.yb === yb && last.b === b && this.projection.equals(this.P) &&
+        this.m.elements.every((v, i) => Math.abs(v - this.painted.elements[i]) < 1e-7)) return;
+    this.last = { W, H, dpr, front, yb, b };
+    this.painted.copy(this.m);
+    this.projection.copy(this.P);
+    const g = this.g;
+    g.clearRect(0, 0, W, H);
     if (o !== this.doorAt) { this.doorAt = o; this.door = door(o); }
     for (const [poly, fill, edge] of [...this.fixed, ...this.door, ...this.posts]) {
       // into the camera's space, cut at the near plane (z < -NEAR is in front of the eye)
@@ -143,14 +156,10 @@ export class CabFrame {
       g.fill();
       if (edge) { g.strokeStyle = edge; g.lineWidth = 1.5 * dpr; g.stroke(); }
     }
-    const yb = this.roof ? rectOf(this.roof).bottom * dpr : 0; // (the boxes kept between the changes that move them, #706)
     if (yb > 0) for (const c of CORNERS) this.corner(...c, yb, dpr);
     // the mirror's picture stays on top of the frame and everything but the menu (maintainer, 2026-11-17; index.html
     // #mirror is over the rest)
-    if (hole) {
-      const b = rectOf(hole);
-      if (b.width > 12 && b.height > 12) g.clearRect((b.left + 6) * dpr, (b.top + 6) * dpr, (b.width - 12) * dpr, (b.height - 12) * dpr);
-    }
+    if (b && b.width > 12 && b.height > 12) g.clearRect((b.left + 6) * dpr, (b.top + 6) * dpr, (b.width - 12) * dpr, (b.height - 12) * dpr);
   }
 
   // a point in the camera's space on the canvas
