@@ -47,7 +47,7 @@ def inventory(root):
     return names, stamp.hexdigest()
 
 
-def inputs(root=ROOT, timeout=900):
+def inputs(root=ROOT, timeout=900, *, uncached=False):
     """Fingerprint actual source and data bytes, including dirty and untracked files. Fail closed outside Git."""
     def git(*args):
         return subprocess.check_output(["git", *args], cwd=root, stderr=subprocess.PIPE)
@@ -64,6 +64,10 @@ def inputs(root=ROOT, timeout=900):
             [sys.executable, "-P", "-E", "-c",
              "import importlib.metadata as m; print(sorted((str(d.name),d.version) for d in m.distributions()))"],
             text=True, timeout=30).strip()
+        if uncached:
+            # The edit loop still detects changes during a run. A stat stamp is never a reuse key.
+            info.pop("path")
+            return None, dict(info, uncached=True)
         h = hashlib.sha256()
         for name in names:
             path = root / name
@@ -129,7 +133,14 @@ def reusable(key, cases, folder=FOLDER, *, ignore=None, pages=(), browser=None):
     for run in history(folder):
         if not run or not left:
             break
-        if run.get("key") != key or run.get("id") == ignore:
+        if run.get("id") == ignore:
+            continue
+        if not run.get("key"):
+            # Never revive an older success over a newer unverified observation, even after an interruption.
+            left.difference_update(name for name, result in run["tests"].items()
+                                   if result.get("status") != "omitted" and result.get("args") == cases.get(name))
+            continue
+        if run.get("key") != key:
             continue
         for name in left.intersection(run["tests"]):
             t = run["tests"][name]
@@ -162,7 +173,7 @@ class Journal:
         self.save()
 
     def check_checkout(self):
-        if not self.data["key"]:
+        if not self.data["key"] and not self.data["inputs"].get("uncached"):
             return
         try:
             if inventory(ROOT)[1] == self.data["inputs"]["stamp"]:

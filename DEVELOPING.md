@@ -1782,6 +1782,10 @@ go into a "Findings" section of the PR.
   fixtures. The full people ride and the all-line ground audit have separate result keys from these short runs.
   Unknown changes require the full matrix. Retain the five-seed comparisons for simulation changes. For a release, verify one unchanged candidate on pinned inputs, then rehearse the
   deploy, restore and live checks. A partial selection cannot sign off a release.
+- For a short edit loop with large pinned inputs, `python -I tools/test_all.py --quick --no-cache` runs the
+  same selection without reading every input byte first. It checks file metadata for changes while running.
+  The results cannot be reused and supersede earlier passes of the same tests. Use ordinary verified runs
+  for integration. Reports separate selection, input checks, queue wait and overall elapsed time.
 - `python -I tools/test_all.py --jobs 2` overlaps only the independent Python files in `test_all.INDEPENDENT`.
   It keeps one worker by default, inside another job, or without two cores and 6 GB beyond the reserve.
   Queue tests, page tests and timings stay serial. The report records the worker count for each group.
