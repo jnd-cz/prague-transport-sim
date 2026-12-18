@@ -52,8 +52,10 @@ starts the night early until 07:00. Use `--night off` to end it early.
 
 ## Monitor and recover
 
-Launch the tool or wrapper directly as a monitored background command. Never detach or launch a bare shell
-script as the background program. Use a wrapper for a chain. Record the native exit status. In PowerShell
+Launch the tool or wrapper directly as a monitored background command. Never detach (`Start-Process`, `start`,
+`nohup … &`): the job ends as orphaned (#815). Never launch a bare shell script as the background program:
+a stop leaves its shells and python running, while stopping `heavy.py` or the tool stops everything it started.
+Use a wrapper for a chain. Record the native exit status. In PowerShell
 capture `$LASTEXITCODE` immediately and exit with it. In Bash preserve `$?` before printing it.
 
 Run this companion in another monitored session and restart after each line while the job remains active.

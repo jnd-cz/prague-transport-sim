@@ -12,7 +12,7 @@ The simulator uses plain ES modules and Three.js. Serve the checkout directly.
 | Inspect a location or collect decisions | [Review](docs/review.md) |
 | Measure a slow page or frame | [Performance](docs/performance.md) · [Frame profiling](docs/performance.md#where-a-frames-time-goes) |
 | Ship a version or maintain the test site | [Deployment](docs/deployment.md) · [The closed alpha](docs/deployment.md#the-closed-alpha) · [Timetable archive](docs/deployment.md#timetable-archive) |
-| Understand the design and plan | [Roadmap](ROADMAP.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions/) · [Data quirks](docs/knowledge.md) |
+| Understand the design and plan | [Roadmap](ROADMAP.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions/) · [Data quirks](docs/knowledge.md) · [Where the rules came from](docs/working-rules.md) |
 | Check player documentation | [Czech](README.md) · [English](README.en.md) |
 
 ## Contents
@@ -63,10 +63,10 @@ Building the world requires the private raw snapshot.
 ### Run locally
 
 ```bash
-python tools/serve.py 8743
+python tools/serve.py 8742
 ```
 
-Open [localhost](http://localhost:8743/) for Codex. Claude uses 8742. Leave 8740 alone.
+Open [localhost](http://localhost:8742/). Claude uses 8742, Codex 8743. Leave 8740 alone.
 A tool driving a page must start its own server on a free port.
 For browser tests install the dependencies in DATA.md and the matching Chromium build.
 
@@ -81,10 +81,11 @@ python -I tools/test_all.py --smoke
 ```bash
 python -I tools/board.py
 gh issue view N --comments
-python -I tools/session.py start N --agent codex
+python -I tools/session.py start N
 ```
 
-Replace N with the issue number. Run the board before creating a worktree. Check file clashes,
+Replace N with the issue number. Codex adds `--agent codex`: the label defaults to `agent:claude`.
+Run the board before creating a worktree. Check file clashes,
 dependencies, lane capacity, the rebuild owner and jobs in progress. Switch to the worktree the tool prints.
 For existing work, `git worktree list` and `git branch --list "N-*"` locate earlier sessions.
 `session.py start` refuses an existing issue branch or worktree.
@@ -212,12 +213,17 @@ See [encoding and announcement packs](docs/deployment.md#sound-packs-files) for 
 
 Keep shared rules in [AGENTS.md](AGENTS.md) and each procedure in its task reference. Link to the tool
 that defines a threshold or selection. Keep the Czech and English player guides in sync.
+The game's Help shows what stands between `<!-- help -->` and `<!-- /help -->` in them (`src/help.js`),
+which renders only the Markdown those files use.
 Add new developer references to `tools/tools_index.py` so tool lookup and link checks cover them.
+A new or changed rule gets its row in [where the rules came from](docs/working-rules.md).
+Housekeeping reads the [known failures](docs/known-failures.md) table (`tools/repo_health.py`): keep its
+last column an issue number.
 
 ```bash
 python -I tools/tools_index.py
 python -I tools/tools_index.py --check
-python -I tools/test_all.py -k test_readme -k test_tools_index -k test_heavy -k test_tiers
+python -I tools/test_all.py -k test_readme -k test_tools_index -k test_heavy -k test_tiers -k test_repo_health
 ```
 
 ## Troubleshooting

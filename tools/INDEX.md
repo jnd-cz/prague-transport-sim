@@ -109,7 +109,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `gtfs_runs.py` (-I): Pair GTFS trips only when their vehicle block proves the continuation.
 - `headless.py` (-P -E, browser): Headless checks from the command line (issue #2): the in-page benches and lints in headl… · docs/testing.md › Headless checks
 - `headroom.py` (-P -E): The clearance posted for the ways our tracks run on or beside (#71): OSM's car roads and tra… · docs/world-build.md › The city's steps
-- `heavy.py` (-I): Heavy jobs take turns (#280, #536): a command, or a tool run alone, waits for the machine's othe… · docs/heavy-jobs.md › Choose a queue turn
+- `heavy.py` (-I): Heavy jobs take turns (#280, #536): a command, or a tool run alone, waits for the machine's othe… · docs/heavy-jobs.md › Monitor and recover
 - `height_answers.py` (-P -E): The maintainer's answers on the track heights and the rules that apply them before the solve (tools/line_heights.py, #418).
 - `import_track_heights.py` (-P -E): Stage guarded DI/archive height proposals for #20; never rewrites game geometr… · docs/heavy-jobs.md › Choose a queue turn
 - `ipr_dsm.py` (-P -E): IPR Praha's 1 m surface model: the terrain with what stands on it (buildings, bridge decks, green cover),… · DATA.md › IPR 1 m surface
@@ -149,12 +149,12 @@ what it says of itself, and the section of the developer guides that tells more.
 - `platform_match.py` (-I): The rules tools/platforms.py builds the tram platforms by (#407): which OSM platforms are… · docs/world-build.md › Tiles and survey
 - `platforms.py` (-P -E): Tram platforms of both directions along a built line, from the cached OSM platforms.
 - `pole_review.py` (-P -E): The track no support of the overhead line is known along, for review (#277): a card a windo… · docs/review.md › Stops and placement
-- `pr_text.py` (-I): A pull request names its issue (AGENTS.md, Branch, PR, merge; #727): its title ends with `(#N)` and its text says
+- `pr_text.py` (-I): A pull request names its issue (AGENTS.md, Branches and review; #727): its title ends with `(#N)` and i… · AGENTS.md › Branches and review
 - `profile_check.py` (-P -E, browser): Where a check's time goes (#205): one run of a headless.py check in headless Chromium under the CPU profiler.
 - `rebuild.py` (-P -E): Rebuild lines from the snapshot: every build step, one log per step. · docs/world-build.md › The whole chain
 - `registration.py` (-P -E): Layer registration check (#8): how far each built layer sits from the survey, as an offset per layer.
 - `release_probe.py` (-P -E, browser): Read-only checks of public release metadata, clean data restore and bilingual m… · docs/deployment.md › The closed alpha
-- `repo_health.py` (-I): The repository's health, for the weekly housekeeping pass (#290, docs/housekeeping.md): sizes, work in
+- `repo_health.py` (-I): The repository's health, for the weekly housekeeping pass (#290, docs/housekeeping.md): sizes,… · DEVELOPING.md › Maintain the guides
 - `review.php` (host): Review verdicts on the web host (#136): tools/deploy.py uploads this as /review.php, behind the site's · docs/review.md › Answers
 - `review_rule.py` (-I): Review sets by rule and sample (#729): a set sorts its findings into classes, each with the… · docs/review.md › Review findings files
 - `review_sets.py` (-I): The review directory's index (#288): every review set in reports/review/, the issue that wait… · docs/review.md › The review directory

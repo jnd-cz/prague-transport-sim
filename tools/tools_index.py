@@ -23,7 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, "tools")
 INDEX = os.path.join(TOOLS, "INDEX.md")
 REFERENCES = ("docs/testing.md", "docs/heavy-jobs.md", "docs/world-build.md", "docs/review.md",
-              "docs/deployment.md", "docs/performance.md", "docs/known-failures.md")
+              "docs/deployment.md", "docs/performance.md", "docs/known-failures.md", "docs/working-rules.md")
 DOCS = ("AGENTS.md", "DEVELOPING.md", "DATA.md", *REFERENCES)
 WIDTH = 160  # (a line's most characters)
 KINDS = {"tools": (".py", ".js", ".php"), "tools/bench": (".py", ".js", ".html")}
