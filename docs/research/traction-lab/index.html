@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tatra Sound Lab · TV1 and TV3</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 5q7 7 0 14"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z M16 9l6 6m0-6-6 6"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v1"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1.1 7M4 4v6h6"/></symbol>
+</svg>
+<header>
+  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#db3828"/><path d="M6 20h5l3-10 5 20 5-24 3 19 3-10 2 5h3" stroke="white" fill="none" stroke-width="2.6" stroke-linejoin="round"/></svg><h1>Tatra Sound Lab</h1></div>
+  <button id="about" aria-label="Model notes"><svg><use href="#info"/></svg>Model notes</button>
+  <button id="audio" aria-pressed="false"><svg><use href="#mute"/></svg><span>Sound off</span></button>
+</header>
+<main>
+<section class="instrument" aria-label="Tram and telemetry">
+  <div class="landscape">
+    <div class="top">
+      <div class="switch" role="group" aria-label="Tram type">
+        <button id="tv1" aria-pressed="true">TV1 <span>T3M</span></button>
+        <button id="tv3" aria-pressed="false">TV3 <span>KT8D5</span></button>
+      </div>
+      <span class="spec" id="spec">600 V DC &nbsp; / &nbsp; 2 bogies &nbsp; / &nbsp; 4 × TE 022</span>
+    </div>
+    <svg id="scene" viewBox="0 0 1100 256" role="img" aria-label="Tatra tram on a Prague street"></svg>
+  </div>
+  <div class="meters">
+    <div><span>Speed</span><strong id="speed">0.0</strong> km/h</div>
+    <div><span>Bogie current</span><strong id="amps">0</strong> A</div>
+    <div><span>Chopper rate</span><strong id="hz">0</strong> Hz</div>
+    <div class="scope">
+      <div><span>Current ripple</span><small id="duty">0% duty</small></div>
+      <canvas id="wave" aria-label="Estimated current ripple for one motor pair over 20 milliseconds"></canvas>
+    </div>
+  </div>
+</section>
+<section class="panels">
+  <div class="panel">
+    <div class="heading"><h2>Drive control</h2><button id="reset"><svg><use href="#undo"/></svg>Reset</button></div>
+    <div class="lever">
+      <div class="state"><span id="mode" role="status">Stopped</span><span id="setpoint">Neutral</span></div>
+      <input id="demand" type="range" min="-100" max="100" step="1" value="0" aria-label="Brake to power">
+    </div>
+    <div class="commands">
+      <button id="brake">Brake <kbd>S</kbd></button>
+      <button id="coast">Coast <kbd>Space</kbd></button>
+      <button id="power">Power <kbd>W</kbd></button>
+    </div>
+    <p>Drag for finer control. Each setting holds until you change it.</p>
+  </div>
+  <div class="panel mix">
+    <div class="heading"><h2>Audio mix</h2><span id="status">Power starts audio</span></div>
+    <label>Thyristor choppers <output id="elecOut" for="elec">80%</output>
+      <input id="elec" type="range" value="80" aria-label="Thyristor chopper volume">
+    </label>
+    <label><span id="wheelLabel">T3 motor &amp; wheels</span> <output id="wheelOut" for="wheel">65%</output>
+      <input id="wheel" type="range" value="65" aria-label="T3 mechanical volume">
+    </label>
+    <p id="tip">Switch trams at speed to compare the two controllers.</p>
+    <label id="gearOption" hidden><input type="checkbox" id="ktBox"> Use KT8 gearbox estimate</label>
+  </div>
+</section>
+<footer>Prague · Experimental synthesis <span>Estimated frequencies and timbre</span></footer>
+</main>
+<dialog id="notes">
+  <div class="heading"><h2>Model notes</h2><form method="dialog"><button>Close</button></form></div>
+  <p>Press Power, then Coast and Brake. Try a full start in each car. Lower the motor mix to hear the switching alone. The switches preserve speed and pedal demand, with a fresh current ramp. Reset returns to rest.</p>
+  <h3>TV1 · Prague T3M</h3>
+  <p>Two independent choppers feed four TE 022 motors. The nearly continuous pedal model uses half the car ammeter range per bogie. Listen for a rising buzz that levels off near 400 Hz and falls away as conduction becomes continuous.</p>
+  <h3>TV3 · Original KT8D5</h3>
+  <p>Four choppers and seven pedal positions. At steps 3–7 the field shunt can bring back the tone after its first sweep. The PE15 controller can switch up to 400 Hz. Its 2 kHz trigger pulses serve a different purpose.</p>
+  <h3>What you hear</h3>
+  <p>The trace shows 20 ms of estimated current ripple. Its changing slope controls the buzz. The pitch can vanish under power. Turn-off pulses excite a short ringing tone. Braking switches in a resistor and fades into a simulated friction stop.</p>
+  <p>Both models use the game's T3 motor, gear and rolling sounds for comparison. On TV3, try the optional two-stage gearbox estimate to hear different gear tones. Inductance, field strength, TV1 thresholds and sound levels are estimates. No tram recordings are played.</p>
+  <p><a href="../tv1-tv3.md" id="report" download>Research report (Markdown)</a> · <a href="https://github.com/jnd-cz/prague-transport-sim/pulls?q=1420" target="_blank" rel="noopener">Source &amp; review</a> · AGPL-3.0-or-later</p>
+</dialog>
+<script src="model.js"></script>
+<script src="sound.js"></script>
+<script src="scene.js"></script>
+<script src="ui.js"></script>
+</body></html>
