@@ -1302,13 +1302,15 @@ of a wide place needs its own). The first seven, of 2026-12-07, are in.
 its time from asked to drawn). On the city's tiles (the review and the ride) the buildings and trees are the
 tiles' own (the `buildings` and `trees` layers, `tools/tile_objects.py`), and the rails are made
 from the tile's tracks (the `tracks` layer, `python -P -E tools/tile_tracks.py`, after the tiles' ground in a batch:
-every edge's points cut to the tiles, each with its top of rail, its lean and its lift over the bed; 346 km in 3,154
-pieces over 291 tiles, 2.7 MB, under a second), fetched when the ground's
+every edge's points, and more where the profile bends, cut to the tiles, each with its top of rail, its lean and its
+lift over the bed; 365 km in 3,374 pieces over 291 tiles, 153,533 points, 3.8 MB, 6 s on main's data of 2026-12-14), fetched when the ground's
 window draws a tile and dropped with it (`src/tileObjects.js`; `window.tileObjects.fetched` counts them; `&bare`
 leaves them out). Each rail is drawn as a strip with the rail's profile across it (`src/railStrip.js`, #1407): a grooved
 rail where it lies in its bed, a plain head with its sides where it stands over the bed. Whether the track can be seen,
-`python -P -E tools/track_cover.py`: rails under the tiles' ground, and the track by its style and the area its bed lies
-in (half a minute). Their heights are the build's, and so is which trees stand and each one's crown
+`python -P -E tools/track_cover.py`: the drawn rails under the tiles' ground, and the track by its style and the area
+its bed lies in (under a minute). The page draws a rail straight between the layer's points, so `tile_tracks.edge_points` adds a point
+wherever the profile bends away from that line by more than 2 mm (#1407: the graph's points alone left 12,052 rail
+samples under their own bed). Their heights are the build's, and so is which trees stand and each one's crown
 (`tools/tile_trees.py`, in `tile_objects.py`: the rules a line's world applies at load, `src/trees.js`; a tree is 10
 to 15 m tall by its place, taller where IPR's surface model reads more over the ground: 12,687 of 53,362 trees on
 batch L's data; the model holds a crown as a spike and reads most trees too low, so it does not lower one; 59,245

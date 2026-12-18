@@ -8,6 +8,7 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tile_tracks as tt  # noqa: E402
 import track_cover as tc  # noqa: E402
 
 
@@ -50,8 +51,14 @@ FILES = {"heights": {"step": 2.0, "z": [[round(TOR * 1000)] * 51]},
          "cant": {"step": 2.0, "unit": 1e-5, "cant": [None]}}
 
 
-def run(rules, edges=((0, 0), (100, 0))):
-    return tc.measure(graph([list(edges)]), FILES["heights"], FILES["styles"], FILES["crosslevel"], FILES["cant"], Ground(rules))
+def piece(xs, zs, tilt=0.0, m0=0.0):
+    """One drawn piece of edge 0 along y = 0, as tools/tile_tracks.py writes it."""
+    return (0, m0, np.array(xs, float), np.zeros(len(xs)), np.array(zs, float), np.full(len(xs), tilt))
+
+
+def run(rules, pieces=None, edges=((0, 0), (100, 0)), heights=None, cant=None):
+    return tc.measure(graph([list(edges)]), heights or FILES["heights"], FILES["styles"], FILES["crosslevel"],
+                      cant or FILES["cant"], Ground(rules), pieces or [piece([0, 100], [TOR, TOR])])
 
 
 BED = (lambda x, y: abs(y) <= 1.7, lambda x, y: TOR - 0.006, "bed", "road")
@@ -86,15 +93,15 @@ class Measure(unittest.TestCase):
     def test_rails_over_their_bed_are_not_buried_and_the_bed_is_counted_by_style_and_area(self):
         r = run([BED, ROAD])
         self.assertEqual(r["buried"], [])
-        self.assertEqual(r["samples"], 100)
+        self.assertEqual(r["samples"], 200)    # (every metre, both rails)
         self.assertEqual(r["bed"], {("embedded", "road"): 60.0, ("ballast", "road"): 40.0})
 
     def test_a_road_over_the_left_rail_buries_it_there_alone(self):
         over = (lambda x, y: 20 <= x <= 24 and 0.5 <= y <= 1.0, lambda x, y: TOR + 0.04, "survey", "road")
         r = run([BED, ROAD, over])
-        self.assertEqual([(b["s"], b["rail"], b["over"], b["kind"], b["style"]) for b in r["buried"]],
-                         [(20.5, "left", 0.028, "survey", "embedded"), (22.5, "left", 0.028, "survey", "embedded")])
-        self.assertEqual(tc.places(r["buried"]), [(0, 20.5, 22.5, 2, 0.028, 20.5, 0.0)])
+        self.assertEqual([(b["s"], b["rail"], b["over"], b["kind"], b["style"], b["cause"]) for b in r["buried"]],
+                         [(m, "left", 0.028, "survey", "embedded", "ground") for m in (20.5, 21.5, 22.5, 23.5)])
+        self.assertEqual(tc.places(r["buried"]), [(0, 20.5, 23.5, 4, 0.028, 20.5, 0.7)])
 
     def test_a_bridge_over_the_track_buries_nothing_and_a_track_on_a_deck_has_no_bed(self):
         bridge = (lambda x, y: 40 <= x <= 50, lambda x, y: TOR + 6, "survey", "road")
@@ -107,9 +114,31 @@ class Measure(unittest.TestCase):
         # (a cant of 0.1 m: the left rail 0.048 m lower, the right one higher; a road level with the top of rail)
         cant = {"step": 2.0, "unit": 1e-5, "cant": [[10000] * 51]}
         flat = (lambda x, y: True, lambda x, y: TOR, "survey", "road")
-        r = tc.measure(graph([[(0, 0), (10, 0)]]), FILES["heights"], FILES["styles"], FILES["crosslevel"], cant, Ground([flat]))
+        r = run([flat], [piece([0, 10], [TOR, TOR], -0.048)], [(0, 0), (10, 0)], cant=cant)
         self.assertEqual({b["rail"] for b in r["buried"]}, {"left"})
         self.assertAlmostEqual(r["buried"][0]["over"], 0.048 - 0.012, places=3)
+
+    def test_rails_drawn_straight_over_a_crest_lie_under_their_bed_and_the_layers_points_keep_them_on_it(self):
+        # (#1407, Plzeňská by Bertramka: the graph's points 26 m apart where the profile bends; the bed on the profile)
+        z = [TOR - 0.0001 * (2 * k - 50) ** 2 for k in range(51)]
+        heights = {"step": 2.0, "z": [[round(v * 1000) for v in z]]}
+        bed = (lambda x, y: True, lambda x, y: float(np.interp(x, np.arange(51) * 2.0, z)) - 0.006, "bed", "road")
+        r = run([bed], [piece([0, 100], [z[0], z[-1]])], heights=heights)
+        self.assertGreater(len(r["buried"]), 100)
+        self.assertEqual({b["cause"] for b in r["buried"]}, {"chord"})
+        P = tt.edge_points([(0, 0), (100, 0)], z, 2.0, [], None)
+        r = run([bed], [piece([p[0] for p in P], [p[2] for p in P])], heights=heights)
+        self.assertEqual(r["buried"], [])
+
+    def test_a_buried_rail_by_another_track_is_a_junctions(self):
+        over = (lambda x, y: 20 <= x <= 21 and 0.5 <= y <= 1.0, lambda x, y: TOR + 0.04, "bed", "road")
+        r = run([over], edges=((0, 0), (100, 0)))
+        self.assertEqual([b["junction"] for b in r["buried"]], [False])
+        g = graph([[(0, 0), (100, 0)], [(0, 2), (100, 2)]])
+        two = tc.measure(g, {"step": 2.0, "z": FILES["heights"]["z"] * 2}, {"styles": FILES["styles"]["styles"] * 2},
+                         {**FILES["crosslevel"], "crossLevel": [None, None]}, {**FILES["cant"], "cant": [None, None]},
+                         Ground([over]), [piece([0, 100], [TOR, TOR])])
+        self.assertEqual([b["junction"] for b in two["buried"]], [True])
 
 
 class Table(unittest.TestCase):
