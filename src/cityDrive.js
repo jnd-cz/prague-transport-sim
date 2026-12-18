@@ -1153,10 +1153,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     P.begin('pose'); pose(ds); P.end();
     model.visible = view.chase || insp; // (the cab view draws its frame, not the car round the eye)
     P.begin('trams pose'); trams?.pose(between()); P.end();
-    if (traffic) {
-      P.begin('traffic pose'); traffic.draw(camera); P.end();
-      P.begin('cars'); cars?.sync(camera, traffic.view, traffic.gameView); P.end();
-    }
+    if (traffic) { P.begin('traffic pose'); traffic.draw(camera); P.end(); }
     // (the heads' aspects, where a controller runs)
     // (a head of our route shows the way our route takes past it)
     if (junctions) for (const m of heads.values()) { const sh = junctions.face(m.userData.head, game); m.userData.set(sh.aspect, sh); }
@@ -1164,7 +1161,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     P.begin('camera');
     if (insp) page.inspect.update(dt);
     else poseCamera(camera, view, { model, s: ds, tram, route: ride, profile: ride, dt, t: clock });
+    // Cars beside the doors and people on the steps need the same two views for detail and culling.
+    const rear = mirrorShown() && !insp ? (poseOurMirror(mirror.camera), mirror.camera) : null;
     P.end();
+    if (traffic) { P.begin('cars'); cars?.sync(camera, traffic.view, traffic.gameView, rear); P.end(); }
     // (the timetable's trams' small parts by their size on screen, the set's nearer end: src/t3simple.js detailSimple, #705)
     if (trams) {
       P.begin('trams pose');
@@ -1188,9 +1188,6 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (people) {
       P.begin('people');
       const pax = crowd ? crowd.sync(model, !!pickVehicle(model.userData.vehicle)?.passengers) : undefined;
-      // Pose the second view before culling. The cab hides the car here, but the
-      // mirror draws it again, including people climbing its steps (#1382).
-      const rear = mirrorShown() && !insp ? (poseOurMirror(mirror.camera), mirror.camera) : null;
       people.sync(camera, traffic?.view ?? null, crowd ?? traffic?.gameView ?? null, rear, pax);
       P.end();
     }

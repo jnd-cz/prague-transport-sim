@@ -34,6 +34,19 @@ RUN = """async () => {
   const A = window.ride, X = A.traffic, T = X.traffic, C = A.trams, J = A.junctions;
   A.paused = true;
   const out = { lanes: T.laneList.length, lightLanes: T.lightLanes.length, carHeads: T.heads.length, walkHeads: T.pedHeads.length, samples: [] };
+  // The actual city frame must give both views to the near-car selector (#908).
+  const { Cars } = await import('/src/cars.js'), sync = Cars.prototype.sync, mirrorOn = A.view.mirrorOn;
+  out.rear = [];
+  Cars.prototype.sync = function(camera, traffic, game, rear) {
+    if (traffic === X.view) out.rear.push(rear === A.mirror.camera ? 'rear' : rear === null ? 'none' : 'missing');
+    return sync.call(this, camera, traffic, game, rear);
+  };
+  try {
+    for (const shown of [true, false]) {
+      A.view.mirrorOn = shown;
+      await new Promise(requestAnimationFrame);
+    }
+  } finally { Cars.prototype.sync = sync; A.view.mirrorOn = mirrorOn; }
   // A ground lane into a tunnel: the last 3 m station reads the rock over the portal, or the
   // layer ends at the mouth and an axle past it reads the rock. An unrelated road stays above.
   const { Path, carPose } = await import('/src/traffic.js');
@@ -259,6 +272,7 @@ def main():
         for s in r["samples"]:
             print("  ", json.dumps(s))
         last = r["samples"][-1]
+        check(r.get("rear") == ["rear", "none"], f"car detail selection with the mirror on and off: {r.get('rear')}")
         check(r["portal"] == [100, 100, 107, 100, 100, 100, 100.5, 100.5, 107, 107, 107], f"surface at a tunnel mouth: {r['portal']}")
         check(r["triangle"] == [["C", 22, "C", None], ["C", 22, "C", "D"], ["B", 36, "C", "A"], ["B", 60, "C", "A"], ["C", 22, "C", None]],
               f"three tram crossings: {r['triangle']}")
