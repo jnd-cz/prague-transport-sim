@@ -145,8 +145,9 @@ last 31 days and of each kept cut, and the newest order released on each day of 
 are used (no zip or curl extension); the cut of a whole feed takes ~16 s and ~110 MB.
 
 **The host's scheduled task** (Plesk: Websites & Domains → Scheduled Tasks → Add Task, once per target): *Run a PHP
-script*, the script `httpdocs/timetable.php` with the arguments `update`, daily at 04:47 (and again at 06:47, which
-finds the zip unchanged unless PID published late); notify on errors. By hand: `php timetable.php update` (a zip on
+script*, the script `httpdocs/timetable.php` with the arguments `update`, daily at 04:25 (PID's zip is stamped
+~04:10) and again at 05:20, which finds the zip unchanged unless PID published late (the host's tasks since
+2026-12-17; the first scheduled run, 12-18 04:25, took 40 s); notify on errors. By hand: `php timetable.php update` (a zip on
 disk: `add FEED.zip`; `--today YYYY-MM-DD` for the archive's window, `--dir`, `--url`, `--data` for the site's data
 the runs read). `--dry-run` works on a copy of the archive (the download taken even when unchanged): it prints what
 it would add, remove and change, the time and the peak memory by step, and leaves the archive as it was.
