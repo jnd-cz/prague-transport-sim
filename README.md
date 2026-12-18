@@ -109,7 +109,7 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
 | `V` | pohled ze stanoviště řidiče nebo zvenku |
 | `O` | autopilot zapnout a vypnout |
 | `T` | město, pořadí: přeskočit čekání před odjezdem (jede autopilot, do minuty před odjezdem) |
-| `F2` | mapa celé trasy včetně navazujících jízd (také klepnutím na minimapu). Jízda se pozastaví. Mapu zavřete klávesou `F2` nebo `Esc`. Minimapa ukazuje fialově posledních 200 m a červeně až 1 200 m před tramvají. |
+| `F2` | mapa aktuálního spoje od konečné ke konečné (také klepnutím na minimapu). Jízda se pozastaví. Mapu zavřete klávesou `F2` nebo `Esc`. Minimapa ukazuje fialově posledních 200 m a červeně až 1 200 m před tramvají. |
 | `M` | zvuk zapnout a vypnout |
 | `P` / `Esc` | pauza |
 | `F9` | napsat nám (zpětná vazba) |

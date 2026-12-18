@@ -64,6 +64,27 @@ function path(graph, pieces, start = 0, off = null, left = Infinity) {
   return points;
 }
 
+// The last passenger stop stays current until the doors close. On a detour, keep the trip where we left it.
+function mapTrip(game) {
+  const line = game.ride?.line, trips = line?.rec.trips;
+  if (game.ended || !trips?.length) return null;
+  const next = game.stops[game.nextStop];
+  if (game.onRun && next?.trip != null) return next.trip;
+  const s = game.off?.rel ?? game.tram.s - line.s0;
+  const i = trips.findIndex((tr) => s <= tr.s1);
+  return i < 0 ? trips.length - 1 : i;
+}
+
+// Chaining can join the turn and the passenger trip into one edge. Clip both ends in graph metres.
+function tripPath(ride, index) {
+  const { rec, at } = ride.line;
+  if (index === null) return path(ride.graph, rec.edges);
+  const { s0, s1 } = rec.trips[index];
+  const i = at.findLastIndex((s) => s <= s0);
+  const [, dir, from] = rec.edges[i];
+  return path(ride.graph, rec.edges, i, from + dir * (s0 - at[i]), s1 - s0);
+}
+
 function stroke(g, tx, ty, points, colour, width) {
   if (!points.length) return;
   g.strokeStyle = colour;
@@ -131,11 +152,14 @@ export class Hud {
     const title = document.createElement('strong'), close = document.createElement('button'), canvas = document.createElement('canvas');
     title.textContent = t('k.map');
     map.setAttribute('aria-label', title.textContent);
-    const stop = game.stops[game.nextStop], trips = game.ride?.line?.rec.trips;
-    if (stop) {
+    const stop = game.stops[game.nextStop], index = mapTrip(game);
+    if (index !== null || stop) {
       const detail = document.createElement('span');
-      const trip = game.onRun && trips?.[stop.trip];
-      detail.textContent = trip ? `${trip.line} · ${t('pick.nth', { nth: stop.trip + 1, of: trips.length })} · ${stop.name}` : stop.name;
+      if (index !== null) {
+        const trips = game.ride.line.rec.trips, trip = trips[index];
+        detail.textContent = `${trip.line} · ${t('pick.nth', { nth: index + 1, of: trips.length })} · ${trip.from} → ${trip.to}`;
+        if (game.onRun && stop) detail.textContent += ' · ' + stop.name;
+      } else detail.textContent = stop.name;
       title.append(detail);
     }
     close.textContent = t('help.close') + ' · ' + keyName(KEYS.routeMap[0]);
@@ -146,7 +170,7 @@ export class Hud {
     this.wasPaused = game.paused;
     game.paused = true;
     map.showModal();
-    this.mapSize = new ResizeObserver(() => this.drawOverview(game, canvas));
+    this.mapSize = new ResizeObserver(() => this.drawOverview(game, canvas, index));
     this.mapSize.observe(canvas);
     return true;
   }
@@ -370,10 +394,10 @@ export class Hud {
     return labels;
   }
 
-  // Fit every trip, even after leaving the scheduled route. The ride itself includes an unscheduled continuation.
-  drawOverview(game, canvas) {
+  // Fit the current trip from terminus to terminus, keeping the tram visible even off route.
+  drawOverview(game, canvas, index = mapTrip(game)) {
     const ride = game.ride, line = game.ended ? null : ride?.line, route = game.route, c = route.at(game.tram.s);
-    const way = line ? path(ride.graph, line.rec.edges) : game.guide?.coarse ?? section(game, 0, route.length);
+    const way = line ? tripPath(ride, index) : game.guide?.coarse ?? section(game, 0, route.length);
     let x0 = c.x, y0 = c.y, x1 = c.x, y1 = c.y;
     for (const [x, y] of way) {
       x0 = Math.min(x0, x); x1 = Math.max(x1, x);
@@ -396,6 +420,7 @@ export class Hud {
     if (line) {
       const shown = new Set();
       for (const st of line.stops) {
+        if (index !== null && st.trip !== index) continue;
         const active = game.onRun && st.n === next?.n;
         if (!active && shown.has(st.id)) continue;
         shown.add(st.id);

@@ -216,10 +216,33 @@ class Menu(unittest.TestCase):
           canvas.style.cssText = 'width:600px;height:400px';
           document.body.append(canvas);
           hud.drawOverview({ ride: { graph, line }, tram: game.tram, route: game.route, data: { tracks: [] }, stops: [] }, canvas);
+          const whole = [...seen];
+          // Three trips, with the turn and both termini inside the same two directed edges.
+          line.s0 = 30;
+          line.at = [0, 4000];
+          line.rec.trips = [{ s0: 0, s1: 900 }, { s0: 1000, s1: 4200 }, { s0: 4300, s1: 4500 }];
+          line.stops = [900, 1000, 4200, 4300].map((s, n) =>
+            ({ s: s + line.s0, n, trip: [0, 1, 1, 2][n], id: n, name: String(n) }));
+          const calls = [];
+          const ride = { graph, line, recPlace(s) { calls.push(s); return null; } };
+          const draw = (nextStop, off = null) => {
+            seen.clear();
+            calls.length = 0;
+            hud.drawOverview({ ride, onRun: !off, off, tram: { s: off ? 8000 : 930 }, route: game.route,
+              data: { tracks: [] }, stops: line.stops, nextStop }, canvas);
+            return [[...seen], [...calls]];
+          };
+          const result = [whole, draw(0), draw(1), draw(2), draw(3), draw(0, { rel: 3600 })];
           canvas.remove();
-          return [...seen];
+          return result;
         }""")
-        self.assertEqual(edges, [[7, [0, 4000]], [9, [501, 1]]])
+        self.assertEqual(edges[0], [[7, [0, 4000]], [9, [501, 1]]])
+        self.assertEqual(edges[1], [[[7, [0, 900]]], [900]], "still serving the first trip's last stop")
+        middle = [[[7, [1000, 4000]], [9, [501, 301]]], [1000, 4200]]
+        self.assertEqual(edges[2], middle, "the next trip from its first stop, excluding the turn")
+        self.assertEqual(edges[3], middle, "the whole trip remains visible approaching its last stop")
+        self.assertEqual(edges[4], [[[9, [201, 1]]], [4300]])
+        self.assertEqual(edges[5], middle, "a detour keeps the planned trip at the wrong switch")
         page.keyboard.press("F2")
         page.wait_for_function("() => document.querySelector('#routeMap canvas')?.width > 800", timeout=5000)
         self.assertTrue(page.evaluate("game.paused"))
