@@ -175,7 +175,7 @@ The two lab ratios change shaft speed by less than 1%. A much larger pitch diffe
 
 ## The listening experiment
 
-Open [traction-lab/index.html](traction-lab/index.html). Press **Power** for about ten seconds, **Coast** for two and **Brake** through the stop. Reset before trying the next car. W, Space and S select those commands. The lever holds a partial request. To hear the switches alone, set the lower audio slider to zero. Switch car mid-run to keep speed, with the closest available pedal command and a fresh current ramp. A stationary car is silent here. An actual tram still runs auxiliaries.
+Open [traction-lab/index.html](traction-lab/index.html). Choose **Test run** for a repeatable comparison. It starts from rest, powers for ten seconds, coasts for two and brakes to a stop. A manual command takes over. Reset before trying the next car. W, Space and S select those commands. The lever holds a partial request. To hear the switches alone, set the lower audio slider to zero. Switch car mid-run to keep speed, with the closest available pedal command and a fresh current ramp. A stationary car is silent here. An actual tram still runs auxiliaries.
 
 Choose **Listen at 25 km/h** in Gear tones for coasting at constant speed. Switch cars, then press Power to add the electrical sound. Fixed speed holds the road speed through drive and braking. Reset releases it. The Motor curves slider is independent of the drive controls.
 
@@ -189,7 +189,7 @@ The [1986 UB26P manual](https://yadi.sk/i/PDY3AvvXMiaFZQ) is held as `ckd/t3msu-
 | Pedals | Tanygin pp. 14, 35, 56, UB26P pp. 21–24 | Seven drive requests per bogie, 65, 100, 135, 170, 205, 240 and 275 A. Displayed angles approximate step entry to about 1.5°. |
 | Current | UB26P pp. 7, 21–24, 1982 manual pp. 4–6 | Start at 40 A in drive and brake, rise at 250 A/s, decrease immediately. Brake request is drive × 0.855, limited to 235 A per bogie. |
 | Switching | UB26P pp. 19, 182, 374–377 | 600 V, 60 µH, 60 µF, 4.5 Ω, variable rate up to 400 Hz. Use about 48 A peak-to-peak for both modes as a working estimate from the faint scan on p. 182. |
-| Field | UB26P pp. 21–23, Tanygin p. 66 | From step 3, each bogie can latch J2 near continuous conduction. Assume ±1% back EMF spread, 100 ms qualification and a 60 ms field time constant. |
+| Field | UB26P pp. 21–23, Tanygin p. 66 | From step 3, each bogie can latch J2 near continuous conduction. Assume ±1% back EMF spread in Sample 2, 100 ms qualification and a 60 ms field time constant. |
 | Low-speed braking | Tanygin pp. 25–26 | LO releases around 120 A near 4 km/h in the full-stop description. Blend electric braking out from 5 to 3 km/h. Model partial discs on steps 3–5 and full discs on 6–7 with estimated decelerations of 0.55 and 1.34 m/s². |
 
 The model omits the detailed relay circuit, parking latch and track brakes. It borrows the KT8D5 estimates for effective loop inductance and minimum off time. The 3 mH smoothing reactor alone cannot determine the inductance of a complete motor circuit. The 48 A assumption matters audibly. At half duty and 10.6 mH, changing it to 40 A would move the calculated drive peak from 295 to 354 Hz. The relative pitches of the two TV3 cars therefore remain a testable hypothesis. Neither model enforces continuous thermal limits.
@@ -225,11 +225,37 @@ With T1 on in braking, the generator builds current. With T1 off, the resistor t
 
 The T3 full-field rpm curve and common running sound come from [src/tr37.js](../../src/tr37.js) and [src/audio.js](../../src/audio.js) in the game. Compare [the acoustic research](tram-equipment.md#11-what-the-game-can-use-first) and [the sound change](https://github.com/jnd-cz/prague-transport-sim/commit/a7a107ec7f5c94845d6523bc7ed8720981e94199). Both TV3 cars use the TE 023 chart below. Braking retains the earlier approximation scaled at 175 A to the TE 023 nameplate. Full-duty current is solved against the available voltage. Force follows the motor pair's back EMF per unit speed times current, with a drive efficiency of 94%. Drag in m/s² is 0.035 + 0.0009 v² for v in m/s. On Prague T3M and KT8D5 a blended friction stop replaces electric braking between 2.35 and 0.7 m/s. This convenience omits the detailed two-stage interlocks and protection logic.
 
-At half duty the estimated TV1 rate before limiting is 463 Hz. It is clipped into the 25–400 Hz range while switching. T6B5 peaks at 295 Hz and KT8D5 at 354 Hz in drive with these parameters. A 20% increase in L_loop reduces the unconstrained rate by about 17%. The model limits TV3 to 400 Hz and allows at least 330 µs of off time. It does not enforce thermal continuous-duty ratings. Brake sweeps can also reach the ceiling. The [T3M 8080 pickup description](https://www.youtube.com/watch?v=Yr-_eJywHCs) suggests a different ceiling near 435 Hz. That report merits checking with synchronized measurements.
+At half duty the estimated TV1 rate before limiting is 463 Hz. It is clipped into the 25–400 Hz range while switching. With Sample 2, T6B5 bogie 1 peaks at 295 Hz and KT8D5 at 354 Hz in drive. A 20% increase in L_loop reduces the unconstrained rate by about 17%. The model limits TV3 to 400 Hz and allows at least 330 µs of off time. It does not enforce thermal continuous-duty ratings. Brake sweeps can also reach the ceiling. The [T3M 8080 pickup description](https://www.youtube.com/watch?v=Yr-_eJywHCs) suggests a different ceiling near 435 Hz. That report merits checking with synchronized measurements.
 
-[sound.js](traction-lab/sound.js) runs the switching kernel at the browser sample rate. Each bogie has its own phase and a small frequency offset (−0.7% to +1.1%) to allow beating. Each turn-off excites a damped oscillator with a 0.58 ms decay. The mix adds a weaker turn-on transient, current ripple and its squared component as a proxy for magnetic force. Levels, damping and detuning are listening choices. Current, duty, rate and the trace follow bogie 1 before detuning. The drive panel counts the engaged J2 contactors. Mechanical sound uses the mean current across bogies.
+[sound.js](traction-lab/sound.js) runs the switching kernel at the browser sample rate. Each bogie has its own phase. TV1 and TV3 Sample 2 also use small frequency offsets (−0.7% to +1.1%) for beating. Each turn-off excites a damped oscillator with a 0.58 ms decay. The mix adds a weaker turn-on transient, current ripple and its squared component as a proxy for magnetic force. Levels, damping and detuning are listening choices. Current, duty, rate and the trace follow bogie 1 before detuning. The drive panel counts the engaged J2 contactors. Mechanical sound uses the mean current across bogies.
 
 The T3 mechanical layer reproduces the game's 2, 7, 7.03, 14 and 29 shaft orders, load-dependent low-pass filter and rolling-noise band. Brake load gets the game's 0.85 weight. None of the cars draws the classic accelerator's coasting preparation current. Choose *Use T3 running sound on all cars* for a common mechanical background. By default both TV3 cars use the two-stage approximation from [tram-equipment.md §11](tram-equipment.md#11-what-the-game-can-use-first). Its spur and bevel meshes rise by about 16.7 and 4.93 Hz per km/h. The assumed 18/34 and 10/39 tooth counts remain unconfirmed for a particular car. This estimate keeps the T3 gain envelope and rolling bed. Both versions omit the auxiliary converter, motor-generator, rail impacts, curve squeal and interior acoustics. No original recordings or manual scans are distributed with the lab.
+
+### TV3 bogie sound controls
+
+[ČKD GC23P, p. 15](https://k5.sh.cvut.cz/~oskar/KT8D5/casti/KT8D5-24-28-Zkusebni.specifikace.GC23P.pdf#page=15) gives each motor group its own current regulator. The [ZROH test, p. 4](https://k5.sh.cvut.cz/~oskar/KT8D5/casti/KT8D5-24-09-Jednotka.ZROH-1.pdf#page=4) specifies tolerances on comparator readings. The [current transducer, p. 3](https://k5.sh.cvut.cz/~oskar/KT8D5/casti/KT8D5-31-Cidlo.proudu.GA19.pdf#page=3) has a stated accuracy of ±1.5% of its 400 A nominal current. A common offset can move both thresholds together without changing their separation. These tests establish plausible sources of variation, while the actual distribution of current band widths is unknown.
+
+- **Sample 2** reproduces the earlier lab. KT8D5 has back EMF factors 1.005, 0.985, 1.015 and 0.995. The respective pitch multipliers are 1, 0.993, 1.004 and 1.011. T6B5 uses 1.01 and 0.99 for back EMF and the first two pitch multipliers.
+- **Sample 3** is the initial TV3 selection in the page. Motors are matched and pitch multipliers are unity. The full current band on each KT8D5 bogie is multiplied by 1.003, 0.990, 1.010 and 0.997. The two T6B5 factors are 1.010 and 0.990. The same factors apply to the respective brake bands. At the 400 Hz ceiling some tones can coincide.
+- **Intermediate settings** interpolate all three sets of factors before calculating the sound. The controller state and oscillator phases carry through. All wheels stay at 700 mm. The small displays give the per-bogie frequency targets including pitch offsets, before smoothing.
+
+At 10.5 km/h under full power with J2 open, Sample 3 has KT8D5 rates around 352.7, 357.3, 350.3 and 354.8 Hz. Identical motor characteristics make the transition to full conduction more synchronous. In a 5 ms simulation of the test run, all four choppers were simultaneously at zero switching rate between 22 and 27 km/h for 0 ms on Sample 2, 20 ms at the midpoint and 70 ms on Sample 3. Current and mechanical sound continue through this interval. At both endpoints the isolated acceleration samples matched the earlier fixed-speed-profile experiment sample for sample at 48 kHz. The new free-running test has a different speed history. Its braking extension is a prediction.
+
+A future T6A5 profile can use this two-channel controller approach with the appropriate regulator calibration and Prague 7.43 hypoid gearing. The T6B5 entry covers the Soviet export car.
+
+### Testing lower TV1 pitches
+
+In [DP kontakt, October 2016, pp. 18–19](https://www.dpp.cz/data/leaflets/documents/2020-04-17-12-06-13_10-Rijen.pdf#page=19), Drahomír Šťastný recalls the large reactors and the 400 Hz capability of the early thyristors. This supports a hardware limit. It leaves open how long production cars spent near that limit and which harmonics reached the saloon. The lab's 9 mH assumption puts the calculated drive rate at the ceiling for about 2.13 seconds of the 10-second test start. That sustained high pitch is a consequence of the assumed parameters.
+
+The pitch slider changes the effective motor-loop inductance in the ripple calculation for acceleration and braking. Keep the 36 A drive band, 46 A brake band and 25–400 Hz limits fixed. The duty and mean current calculation is unchanged.
+
+| Trial loop inductance | Peak drive | Peak brake |
+|---|---:|---:|
+| 9 mH, original | 400 Hz | 400 Hz |
+| 14 mH | 298 Hz | 297 Hz |
+| 18 mH, lower | 231 Hz | 231 Hz |
+
+These are synthetic comparisons under the same pedal sequence. The switching law constrains the product of inductance and current band. Even a measured frequency alone cannot determine both. Check a verified TV1 recording for a moving fundamental and its harmonics through drive, coast and braking. A gear tone can persist in coast. A lower audible tone may also reflect mechanical amplification. The held 8088 rides contain GPS data only.
 
 ### Why the KT8D5 went quiet near 25 km/h
 
@@ -250,13 +276,13 @@ The model interpolates the two curves at 25 A intervals from 100 to 300 A and ap
 | Identical bogies | 70 ms | 150 ms |
 | ±0.5% | 45 ms | 120 ms |
 | ±1% | 15 ms | 85 ms |
-| ±1.5% (lab default) | 0 ms | 55 ms |
+| ±1.5% (Sample 2) | 0 ms | 55 ms |
 
-The four factors are evenly spaced across the chosen range to approximate differences in motor characteristics and wheel wear. With the default spread, bogie 1's largest change was 24 Hz per 5 ms in that window. Individual groups still reach full conduction, and a dip remains audible. The table shows why the duration of a gap on a real KT8D5 cannot be inferred from the regulator drawing alone.
+The four factors are evenly spaced across the chosen range to approximate differences in motor characteristics and wheel wear. With the Sample 2 spread, bogie 1's largest change was 24 Hz per 5 ms in that window. Individual groups still reach full conduction, and a dip remains audible. The table shows why the duration of a gap on a real KT8D5 cannot be inferred from the regulator drawing alone.
 
 ### Reproducible checks and open questions
 
-In 5 ms model steps on level track, full drive from rest for 10 s followed by 2 s coasting and full braking gave these **simulated** values.
+Using Sample 2 for TV3 and the original TV1 setting, in 5 ms model steps on level track, full drive from rest for 10 s followed by 2 s coasting and full braking gave these **simulated** values.
 
 | Model | First continuous conduction | Renewed chopping | Speed at 10 s | Speed after coasting | Peak drive rate |
 |---|---|---|---:|---:|---:|

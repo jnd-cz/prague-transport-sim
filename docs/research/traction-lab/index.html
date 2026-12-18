@@ -44,7 +44,7 @@
 </section>
 <section class="panels">
   <div class="panel">
-    <div class="heading"><h2>Drive control</h2><button id="reset"><svg><use href="#undo"/></svg>Reset</button></div>
+    <div class="heading"><h2>Drive control</h2><div class="runButtons"><button id="run">Test run</button><button id="reset"><svg><use href="#undo"/></svg>Reset</button></div></div>
     <div class="lever">
       <div class="state"><span id="mode" role="status">Stopped</span><span id="setpoint">Neutral</span></div>
       <input id="demand" type="range" min="-100" max="100" step="1" value="0" aria-label="Brake to power">
@@ -69,6 +69,37 @@
       <input id="wheel" type="range" value="65" aria-label="T3 mechanical volume">
     </label>
     <label class="tick" id="gearOption"><input type="checkbox" id="shared"> Use T3 running sound on all cars</label>
+  </div>
+</section>
+<section class="panel voices" id="tune" aria-label="TV1 frequency experiment">
+  <div>
+    <div class="heading"><h2>TV1 pitch experiment</h2><output id="loopValue" for="loop"></output></div>
+    <div class="blendRow">
+      <button id="original">Original</button>
+      <input id="loop" type="range" min="9" max="25" step=".5" value="9" aria-label="Assumed TV1 motor loop inductance in millihenries">
+      <button id="lower">Lower</button>
+    </div>
+    <p>Increase the assumed motor loop inductance to slow the current ripple. These settings are listening experiments.</p>
+  </div>
+  <div class="readings">
+    <div class="heading"><h2>Peak drive rate</h2><span>Model estimate</span></div>
+    <div class="peak"><b id="predicted"></b><span>at 600 V and 50% duty</span></div>
+    <p>The published 25–400 Hz range leaves the actual sweep open. The original model uses 9 mH.</p>
+  </div>
+</section>
+<section class="panel voices" id="voices" aria-label="TV3 bogie comparison" hidden>
+  <div>
+    <div class="heading"><h2>TV3 bogie sound</h2><output id="blendLabel" for="blend"></output></div>
+    <div class="blendRow">
+      <button id="sample2">Sample 2</button>
+      <input id="blend" type="range" min="0" max="100" step="1" value="100" aria-label="Blend from Sample 2 to Sample 3">
+      <button id="sample3">Sample 3</button>
+    </div>
+    <p>Sample 2 varies motor response and pitch. Sample 3 varies the current thresholds. Both use equal wheel diameters.</p>
+  </div>
+  <div class="readings">
+    <div class="heading"><h2>Bogie frequencies</h2><span>Hz</span></div>
+    <div id="rates"></div>
   </div>
 </section>
 <section class="panels comparisons" aria-label="Engineering comparison">
@@ -99,8 +130,12 @@
 <dialog id="notes">
   <div class="heading"><h2>Model notes</h2><form method="dialog"><button>Close</button></form></div>
   <p>Press Power, then Coast and Brake. Try a full start in each car. Lower the motor mix to hear the switching alone. Switching preserves speed and selects the nearest pedal step with a fresh current ramp. Fixed speed holds the tram at the slider setting even while braking. Moving that slider engages the hold. Reset returns to rest and clears it.</p>
+  <h3>Repeat a test run</h3>
+  <p>Test run starts from rest, applies full power for 10 seconds, coasts for 2 seconds and brakes to a stop. A manual command takes over. To hear only the choppers, turn the running sound down to zero.</p>
+  <h3>TV3 bogie comparison</h3>
+  <p>Sample 2 combines a small motor back EMF spread with fixed pitch offsets. Sample 3 uses matched motors and up to 1% variation in the width of the current band on each bogie, including braking. The slider interpolates those parameters. Each car keeps its setting through resets. These spreads are experiments. The bogie readings include pitch offsets before audio smoothing. The main meters follow bogie 1.</p>
   <h3>TV1 · Prague T3M</h3>
-  <p>Two independent choppers feed four TE 022 motors. The nearly continuous pedal model uses half the car ammeter range per bogie. Listen for a rising buzz that levels off near 400 Hz and falls away as conduction becomes continuous.</p>
+  <p>Two independent choppers feed four TE 022 motors. The TV1 pitch control changes the effective inductance used for both power and braking. Original selects 9 mH and Lower selects 18 mH. Neither is a measured component value. The nearly continuous pedal model uses half the car ammeter range per bogie. At the original setting, listen for a rising buzz that levels off near 400 Hz and falls away as conduction becomes continuous.</p>
   <h3>TV3 · T6B5 (Soviet Т-3М)</h3>
   <p>Tanygin’s book describes this single car. Its UB26P equipment drives two pairs of TE 023 motors. Seven drive steps range from 65 to 275 A per bogie. Current starts at 40 A and rises at about 250 A/s. The angles shown are approximate step thresholds from the book. Use full brake for a disc-assisted stop near 4 km/h. The estimated 48 A ripple band sets the pitch. It is hard to read in the factory scan.</p>
   <h3>TV3 · Original KT8D5</h3>

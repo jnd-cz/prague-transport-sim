@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 const el = id => document.getElementById(id);
 let car = new Drive(), sound, enabled = false, started = false, command = 0;
+const preferences = {kt8d5:1,t6b5:1};
+let elapsed = null;
 const mix = {chopper:.8, mechanical:.65, on:false};
 function audioState(on) {
   enabled = on;
@@ -23,7 +25,13 @@ async function toggleSound() {
     console.error(error);
   }
 }
-function setCommand(value) {
+function endRun() {
+  elapsed = null;
+  el('run').textContent = 'Test run';
+  el('run').setAttribute('aria-pressed','false');
+}
+function setCommand(value, automatic = false) {
+  if (!automatic && elapsed !== null) endRun();
   if (value && !started) toggleSound();
   command = value;
   el('demand').value = Math.round(command * (car.tv3 ? 7 : 100));
@@ -35,6 +43,32 @@ function runningGear() {
   el('wheel').setAttribute('aria-label', label+' volume');
 }
 el('shared').onchange = runningGear;
+function setBlend(percent) {
+  if (!car.tv3) return;
+  el('blend').value = percent;
+  preferences[car.type] = slider('blend') / 100;
+  car.setBlend(preferences[car.type]);
+  const label = percent === 0 ? 'Sample 2' : percent === 100 ? 'Sample 3' : (100-percent)+'% / '+percent+'%';
+  el('blendLabel').value = label;
+  el('blend').setAttribute('aria-valuetext', percent+'% Sample 3');
+  el('sample2').setAttribute('aria-pressed', percent === 0);
+  el('sample3').setAttribute('aria-pressed', percent === 100);
+}
+el('blend').oninput = e => setBlend(e.target.valueAsNumber);
+el('sample2').onclick = () => setBlend(0);
+el('sample3').onclick = () => setBlend(100);
+function applyLoop() {
+  const mh = slider('loop');
+  if (!car.tv3) car.loopMH = mh;
+  el('loopValue').value = mh+' mH';
+  el('loop').setAttribute('aria-valuetext',mh+' millihenries');
+  el('original').setAttribute('aria-pressed',mh === 9);
+  el('lower').setAttribute('aria-pressed',mh === 18);
+  el('predicted').textContent = Math.round(Math.min(400,150000/(mh*36)))+' Hz';
+}
+el('loop').oninput = applyLoop;
+el('original').onclick = () => { el('loop').value = 9; applyLoop(); };
+el('lower').onclick = () => { el('loop').value = 18; applyLoop(); };
 function select(type) {
   if (!Object.hasOwn(cars,type)) return;
   const previous = car;
@@ -42,6 +76,15 @@ function select(type) {
     car = new Drive(type, previous.v);
     car.s = previous.s;
   }
+  el('tune').hidden = car.tv3;
+  if (!car.tv3) applyLoop();
+  el('voices').hidden = !car.tv3;
+  el('rates').replaceChildren(...car.bogies.map((_,j) => {
+    const box = document.createElement('div');
+    box.innerHTML = '<span>Bogie '+(j+1)+'</span><b>0.0</b>';
+    return box;
+  }));
+  if (car.tv3) setBlend(Math.round(100*preferences[type]));
   runningGear();
   for (const id of Object.keys(cars)) el(id).setAttribute('aria-pressed',String(id === type));
   const {equipment, groups, motor, name} = car.spec;
@@ -56,7 +99,23 @@ function select(type) {
 for (const type of Object.keys(cars)) el(type).onclick = () => select(type);
 el('audio').onclick = toggleSound;
 el('about').onclick = () => el('notes').showModal();
-el('reset').onclick = () => { car = new Drive(car.type); setCommand(0); el('lock').checked = false; };
+function reset() {
+  car = new Drive(car.type,0,car.blend);
+  if (!car.tv3) applyLoop();
+  setCommand(0);
+  el('lock').checked = false;
+}
+el('reset').onclick = reset;
+el('run').onclick = () => {
+  const running = elapsed !== null;
+  reset();
+  if (running) return;
+  if (!enabled) toggleSound();
+  elapsed = 0;
+  setCommand(1,true);
+  el('run').textContent = 'Stop run';
+  el('run').setAttribute('aria-pressed','true');
+};
 el('power').onclick = () => setCommand(1);
 el('coast').onclick = () => setCommand(0);
 el('brake').onclick = () => setCommand(-1);
@@ -110,6 +169,11 @@ function render() {
   el('amps').textContent = Math.round(car.i);
   el('hz').textContent = Math.round(car.hz);
   el('duty').textContent = Math.round(car.duty*100)+'% duty';
+  car.bogies.forEach((b,j) => {
+    const display = el('rates').children[j].lastChild;
+    const value = Math.min(400,b.hz*car.detune[j]).toFixed(1);
+    if (display.textContent !== value) display.textContent = value;
+  });
   drawScene(car);
   plot(car);
 }
@@ -120,6 +184,7 @@ function slider(id) {
   return x;
 }
 function bench() {
+  if (elapsed !== null) setCommand(0);
   el('benchValue').value = slider('benchSpeed')+' km/h';
   el('lock').checked = true;
   if (!started) toggleSound();
@@ -192,6 +257,12 @@ function frame(now) {
   while (dt > 0) {
     const slice = Math.min(dt,.005);
     car.update(slice,command,el('lock').checked ? el('benchSpeed').valueAsNumber / 3.6 : null);
+    if (elapsed !== null) {
+      elapsed += slice;
+      if (elapsed >= 12 && command !== -1) setCommand(-1,true);
+      else if (elapsed >= 10 && command === 1) setCommand(0,true);
+      if (elapsed >= 12 && !car.v) setCommand(0);
+    }
     dt -= slice;
   }
   if (sound) sound.update(car,mix);

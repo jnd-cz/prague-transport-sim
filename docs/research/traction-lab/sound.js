@@ -93,8 +93,8 @@ class Sound {
     smooth(this.motor.gain, Math.min(1,speed/2) * (.012 + load*.121 + Math.min(speed/18,1)*.012), .08);
     smooth(this.bp.frequency, 180 + speed*28, .1);
     smooth(this.roll.gain, Math.min(.32, speed*.022), .1);
-    const {tv3, hz, duty, i, groups, traction} = m;
-    if (this.node) this.node.port.postMessage({tv3, hz, duty, i, groups, traction});
+    const {tv3, hz, duty, i, groups, bogies, detune} = m;
+    if (this.node) this.node.port.postMessage({tv3, hz, duty, i, groups, bogies, detune});
     else this.synth?.set(m);
   }
 }

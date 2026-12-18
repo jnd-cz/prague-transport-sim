@@ -9,13 +9,13 @@ const cars = {
   t6b5: {
     name:'T6B5', motor:'TE 023', equipment:'UB26P', mass:21900, groups:2, gear:7.36,
     steps:[0,65,100,135,170,205,240,275], start:40, brakeStart:40, driveBand:48, brakeBand:48,
-    brakeLimit:235, spread:[1.01,.99], maxSpeed:65,
+    brakeLimit:235, spread:[1.01,.99], width:[1.01,.99], maxSpeed:65,
     driveAngles:[0,3,8,12.5,16,20,25,29], brakeAngles:[0,3,6,9,12,15.5,18.5,21.5],
   },
   kt8d5: {
     name:'KT8D5', motor:'TE 023', equipment:'UA22P', mass:43000, groups:4, gear:7.36,
     steps:[0,60,105,150,195,240,285,330], start:60, brakeStart:0, driveBand:40, brakeBand:54,
-    brakeLimit:225, spread:[1.005,.985,1.015,.995],
+    brakeLimit:225, spread:[1.005,.985,1.015,.995], width:[1.003,.99,1.01,.997],
   },
 };
 // Nominal shaft speed and estimated mesh tones for 700 mm wheels.
@@ -78,8 +78,7 @@ function lineCurrent(target, voltage) {
 }
 
 class Bogie {
-  constructor(factor) {
-    this.factor = factor;
+  constructor() {
     this.reset();
   }
   reset() {
@@ -109,13 +108,26 @@ class Bogie {
 }
 
 class Drive {
-  constructor(type = 't3m', v = 0) {
+  constructor(type = 't3m', v = 0, blend = 0) {
     this.type = type;
+    this.loopMH = 9; // Experimental TV1 motor-loop inductance, not the turn-off choke.
     this.spec = cars[type];
     this.tv3 = !!this.spec.steps;
-    this.bogies = (this.spec.spread ?? []).map(f => new Bogie(f));
+    this.bogies = (this.spec.spread ?? []).map(() => new Bogie());
+    this.setBlend(blend);
     Object.assign(this, {v, s: 0, ramp: 0, sign: 0});
     this.update(0, 0);
+  }
+  // Sample 2 varies EMF and playback pitch. Sample 3 varies the physical
+  // current comparator band instead. Keep controller state when moving the slider.
+  setBlend(value) {
+    this.blend = this.tv3 ? limit(value) : 0;
+    this.detune = [1,.993,1.004,1.011].map(x => x + this.blend*(1-x));
+    this.bogies.forEach((b,j) => {
+      const {spread,width} = this.spec;
+      b.factor = spread[j] + this.blend*(1-spread[j]);
+      b.width = 1 + this.blend*(width[j]-1);
+    });
   }
   update(dt, demand, fixedSpeed = null) {
     if (fixedSpeed !== null) this.v = fixedSpeed;
@@ -141,7 +153,7 @@ class Drive {
 
     let i = this.ramp, duty = 0, force = 0, volts = 0;
     if (this.traction) {
-      for (const bogie of this.traction) force += bogie.drive(dt, v, i, step, band);
+      for (const bogie of this.traction) force += bogie.drive(dt, v, i, step, band * bogie.width);
       // The scope and numeric meters describe the first bogie throughout.
       ({ i, duty } = this.traction[0]);
     } else if (sign === 1) {
@@ -164,9 +176,17 @@ class Drive {
     }
     let hz;
     if (this.traction) hz = this.traction[0].hz;
-    else if (tv3) hz = rateTV3(duty, i, volts, band);
+    else if (tv3) {
+      // Common brake request, independent instantaneous current comparators.
+      for (const b of this.bogies) {
+        b.duty = duty;
+        b.i = i;
+        b.hz = rateTV3(duty, i, volts, band * b.width);
+      }
+      hz = this.bogies[0].hz;
+    }
     else {
-      const ideal = volts * duty * (1 - duty) / (.009 * band);
+      const ideal = volts * duty * (1 - duty) / (this.loopMH / 1000 * band);
       hz = ideal && i > 5 ? Math.min(400, Math.max(25, ideal)) : 0;
     }
     this.shunts = this.bogies.filter(b => b.shunt).length;
@@ -174,7 +194,8 @@ class Drive {
     const acceleration = force / this.mass - .035 - .0009 * v * v;
     this.v = fixedSpeed ?? limit(v + dt * acceleration, (spec.maxSpeed ?? 70) / 3.6);
     this.s += (v + this.v) / 2 * dt;
-    Object.assign(this, {duty, hz, i, step, band, groups, request, brake});
+    this.band = band * (this.bogies[0]?.width ?? 1);
+    Object.assign(this, {duty, hz, i, step, groups, request, brake});
   }
   get mass() { return this.spec.mass; }
 }
@@ -200,6 +221,7 @@ class Choppers {
     this.set({tv3:false, duty:0, hz:0, i:0});
   }
   set(m) {
+    if (m.detune) this.spread = m.detune;
     const c = m.tv3 ? 60e-6 : 90e-6;
     const angle = 1 / (this.rate * Math.sqrt(60e-6 * c));
     const decay = Math.exp(-1 / (this.rate * .00058));
@@ -207,7 +229,7 @@ class Choppers {
     this.sin = decay * Math.sin(angle);
     // Copy inputs so the fallback and worklet observe the same snapshots.
     this.goal = Array.from({length:4}, (_,b) => {
-      const {hz, duty, i} = m.traction?.[b] ?? m;
+      const {hz, duty, i} = m.bogies?.[b] ?? m;
       this.level[b] = b < m.groups && hz ? Math.min(1, i/120) * Math.min(1, hz/55)
         * Math.sqrt(4*duty*(1-duty)) * .21 / Math.sqrt(m.groups) : 0;
       return {hz, duty};
