@@ -310,7 +310,7 @@ them (maintainer, 2026-11-15). The page checks the package as an install does, k
 `dryCheck`), and sends only one that passes, with the check's report, to the host's `submit.php`
 (`tools/submit.php`: 10 an hour from everyone together and 3 of them from one sender, whose address the host keeps an hour
 only as a hash with its own salt, #713; 64 MB each, 2 GB kept until a pull; only the file types of
-`src/packageRules.json`; no IP address stored). The review (DEVELOPING.md, Deploy) adds an accepted one to the list.
+`src/packageRules.json`; no IP address stored). The review ([package submissions](deployment.md#package-submissions)) adds an accepted one to the list.
 A GitHub issue with the same facts stays a way in.
 
 `tools/test_packages.py` installs a sample bundle and broken packages in headless Chromium (docs at its top);
@@ -525,7 +525,7 @@ its own saloon for the simulation.
    A non-commercial model cannot ship in a commercial release; the built-in one can.
 2. **The file:** glTF or GLB in metres, the origin and axes as above or adapted at load. Keep it lean: the
    hybrid is 2.9 MB and 44,000 triangles a car, and several AI sets are in view at once. The deploy compresses
-   `.glb` and `.gltf` (DEVELOPING.md, *Deploy*).
+   `.glb` and `.gltf` ([deployment](deployment.md#to-a-web-host)).
 3. **The moving parts** (tier 2 and 3): separate, named nodes and clips listed in its rig (*The rig*, above). A
    model drawn in code instead gives each car a `gear` for
    `src/consist.js`, as `src/t3simple.js` does with instanced meshes (a car of it draws 8 meshes besides its
