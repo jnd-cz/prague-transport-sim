@@ -167,6 +167,11 @@ spatial calculation again so an edit can invalidate just the nearby tiles. Publi
 ground files with the built tiles and verifies the far terrain digest before reusing it. Worktrees share block
 timings and peak memory estimates under `TRAMDATA_CACHE/city-ground/` for scheduling only.
 
+A successful batch records the street pair and tile index hashes in `reports/rebuild/outputs.json`.
+When one goes missing, an ordinary full rebuild restores it from the step store if the bytes match
+and any remaining street file belongs to the same pair. This keeps unrelated directory listings
+stable while the normal input and tile checks still run. Forced and partial builds skip this recovery.
+
 City streets default to six workers on the eight-thread build machine. Smaller machines use at most
 three quarters of the logical CPUs, with at least one worker. Available memory can lower the count
 (`street_profile.CITY_WORKER_GB`). Set `street_profile.py --city --jobs N` to override it. The workers share

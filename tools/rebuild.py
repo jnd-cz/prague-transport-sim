@@ -87,6 +87,8 @@ validation.md; reports/rebuild/timeline.jsonl, a line per step as it ends (where
 start, seconds, CPU seconds, peak GB, exit or "skip"), from which the run's critical path and idle cores are read
 (#1041). After it: python -I tools/snapshot.py data-publish.
 """
+import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -210,7 +212,6 @@ def timeline(label, st, t, rec, code):
     by side the overview reads what runs now from the starts no end answers (#1157)."""
     if TIMELINE is None:
         return
-    import json
     row = {"where": label, "step": st[0][:-3], "args": st[1:], "start": round(t, 1), "secs": round(time.time() - t, 1),
            "cpu": rec.get("cpu") if rec else None, "peak_gb": rec.get("peak_gb") if rec else None, "exit": code}
     if code == "start":
@@ -828,6 +829,52 @@ def args(argv):
     return lines or list(ALL_LINES), par, force
 
 
+STREETS = ("data/city.streets.json", "data/city.streets.bin")
+RECOVERY = (*STREETS, "data/tiles.json")
+
+
+def remember_outputs(cache):
+    """Keep the last complete batch's output hashes in this checkout. The step store already holds the bytes."""
+    from atomic import replacing
+    with replacing(os.path.join(cache.root, "reports", "rebuild", "outputs.json"), "w", encoding="utf-8") as f:
+        json.dump({r: cache.hashes.state(r) for r in RECOVERY}, f)
+
+
+def verified_blob(cache, h):
+    if not isinstance(h, str) or len(h) != 64 or any(c not in "0123456789abcdef" for c in h):
+        return False
+    with open(cache.blob(h), "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest() == h
+
+
+def recover_outputs(cache):
+    """Restore missing products before ipr_pits and line_heights list data/ (#1381). Both use line*.json
+    matches, but the tracer sees the entire directory. Every step still checks its inputs as usual."""
+    missing = {r for r in RECOVERY if not os.path.lexists(os.path.join(cache.root, r))}
+    if not missing:
+        return []
+    try:
+        with open(os.path.join(cache.root, "reports", "rebuild", "outputs.json"), encoding="utf-8") as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        return []
+    if not isinstance(saved, dict):
+        return []
+    restored = []
+    for group in (STREETS, ("data/tiles.json",)):
+        needed = [r for r in group if r in missing]
+        if not needed or any(cache.hashes.state(r) != saved.get(r) for r in group if r not in missing):
+            continue
+        # Never combine two street builds or trust a stale, damaged or pruned store entry.
+        try:
+            if all(verified_blob(cache, saved.get(r)) for r in needed):
+                cache.restore({"outputs": {r: saved[r] for r in needed}})
+                restored.extend(needed)
+        except OSError:
+            continue  # The regular build repairs a cache miss.
+    return restored
+
+
 def main():
     global CACHE
     got = args(sys.argv[1:])
@@ -846,6 +893,9 @@ def main():
     os.makedirs(os.path.join(ROOT, "reports", "rebuild"), exist_ok=True)
     TIMELINE = open(os.path.join(ROOT, "reports", "rebuild", "timeline.jsonl"), "w", encoding="utf-8", newline="\n")
     t0 = time.time()
+    batch = sorted(lines) == sorted(ALL_LINES)
+    if batch and not force and (restored := recover_outputs(CACHE)):
+        print("restored before checking inputs:", ", ".join(restored), flush=True)
     first = city()
     if "FAILED" in first:
         print(first)
@@ -863,6 +913,8 @@ def main():
     results.insert(0, first)
     if built:
         results += after_lines(built)
+    if batch and not any("FAILED" in r for r in results):
+        remember_outputs(CACHE)
     CACHE.hashes.save()
     n, size = CACHE.prune()
     print("\n".join(results))

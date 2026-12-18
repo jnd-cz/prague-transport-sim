@@ -118,6 +118,45 @@ class StepCacheTest(unittest.TestCase):
         self.assertIsNone(fail, open(os.path.join(self.root, "reports", "rebuild", f"line9.{fail[:-3]}.log")).read() if fail else "")
         return [t[2] for t in times]
 
+    def recovery_store(self):
+        cache = rebuild.CACHE
+        for r in rebuild.RECOVERY:
+            self.write(r, r)
+            cache.put(r, cache.hashes.state(r))
+        rebuild.remember_outputs(cache)
+        return cache
+
+    def test_missing_outputs_return_before_listing_data(self):
+        cache = self.recovery_store()
+        before = stepcache.listing(self.root, "data")
+        for r in rebuild.RECOVERY:
+            os.remove(os.path.join(self.root, r))
+        self.assertEqual(rebuild.recover_outputs(cache), list(rebuild.RECOVERY))
+        self.assertEqual(stepcache.listing(self.root, "data"), before)
+        self.assertEqual(rebuild.recover_outputs(cache), [])
+
+    def test_recovery_keeps_newer_files_and_never_mixes_street_pairs(self):
+        cache = self.recovery_store()
+        self.write("data/city.streets.json", "other build")
+        os.remove(os.path.join(self.root, "data/city.streets.bin"))
+        os.remove(os.path.join(self.root, "data/tiles.json"))
+        self.assertEqual(rebuild.recover_outputs(cache), ["data/tiles.json"])
+        self.assertFalse(os.path.exists(os.path.join(self.root, "data/city.streets.bin")))
+        with open(os.path.join(self.root, "data/city.streets.json"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "other build")
+
+    def test_bad_store_missing_blob_or_bad_record_is_a_miss(self):
+        cache = self.recovery_store()
+        with open(cache.blob(cache.hashes.state(rebuild.STREETS[1])), "wb") as f:
+            f.write(b"broken")
+        os.remove(cache.blob(cache.hashes.state("data/tiles.json")))
+        for r in rebuild.RECOVERY:
+            os.remove(os.path.join(self.root, r))
+        self.assertEqual(rebuild.recover_outputs(cache), [])
+        for record in ("bad", "[]", '{"data/tiles.json":"../bad"}'):
+            self.write("reports/rebuild/outputs.json", record)
+            self.assertEqual(rebuild.recover_outputs(cache), [])
+
     def test_unchanged_skips(self):
         self.assertEqual(self.build(), [0, 0])
         first = self.data()
