@@ -314,6 +314,10 @@ class CitySignals(unittest.TestCase):
     def open(self, line, trams=True):
         trip, whole = bench.open_run(self.page, self.url, self.day, line, 1, AT, trams=trams)
         self.assertTrue(trip, whole)
+        self.assertEqual(self.page.evaluate("""() => {
+          const A = window.ride;
+          return [A.paused, A.game.onRun, !!A.trams, A.traffic?.feed?.auto];
+        }"""), [True, True, trams, False])
 
     def test_1_module(self):
         self.open("37")

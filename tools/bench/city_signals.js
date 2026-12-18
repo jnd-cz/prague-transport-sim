@@ -89,19 +89,23 @@ export async function run({ h = 1 / 30, chunk = 600, limit = 400000, secs = Infi
     res.controllers = Math.max(res.controllers, J.ctl.size);
     if (T) for (const n of T.near.values()) if (n.served) { res.servedBehind += n.served; n.served = 0; }
   };
-  await new Promise((resolve) => {
-    const tick = () => {
+  // Deliver network tiles at the same steps on every run, independent of how often the page draws.
+  const X = A.traffic, auto = X?.feed?.auto;
+  if (X?.feed) X.feed.auto = false;
+  try {
+    drive: while (steps < limit) {
+      if (X?.feed) await X.feed.sync(...X.traffic.focus());
       for (let k = 0; k < chunk && steps < limit; k++) {
-        if (R.s >= goal || !G.onRun || G.finished) { res.done = R.s >= goal || G.finished; resolve(); return; }
-        if (G.clock - t0 >= secs || (untilRed && res.atRed)) { resolve(); return; }
+        if (R.s >= goal || !G.onRun || G.finished) { res.done = R.s >= goal || G.finished; break drive; }
+        if (G.clock - t0 >= secs || (untilRed && res.atRed)) break drive;
         one();
       }
-      if (steps >= limit) { resolve(); return; }
-      setTimeout(tick, 0);
-    };
-    tick();
-  });
-  J.stand = hand;
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  } finally {
+    if (X?.feed) X.feed.auto = auto;
+    J.stand = hand;
+  }
   const stops = G.stops.filter((x) => x.done && x.trip === 0);
   res.km = +((R.s - s0) / 1000).toFixed(2);
   res.minutes = +((G.clock - t0) / 60).toFixed(1);
