@@ -12,6 +12,8 @@ import time
 
 from atomic import replacing
 
+# osm_local.base_id writes this memo on first use, including during tests (#1208).
+OSM = "raw/osm/praha.osm.pbf"
 SCHEMA = 1
 ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / "reports" / "check-runs"
@@ -35,6 +37,8 @@ def inventory(root):
     names = {os.fsdecode(p) for p in git("ls-files", "-co", "--exclude-standard", "-z").split(b"\0") if p}
     for folder in ("data", "raw"):
         names.update(p.relative_to(root).as_posix() for p in (root / folder).rglob("*") if p.is_file())
+    if OSM in names:
+        names.discard(OSM + ".sha256")
     names = sorted(names)
     stamp = hashlib.sha256(git("rev-parse", "HEAD"))
     for name in names:
@@ -45,6 +49,18 @@ def inventory(root):
         except FileNotFoundError:
             stamp.update(b"missing")
     return names, stamp.hexdigest()
+
+
+def check_memo(root, info):
+    """The memo may come and go, but may never supply a different extract ID for reuse."""
+    if "osm_id" not in info:
+        return
+    try:
+        memo = (root / (OSM + ".sha256")).read_bytes().strip()
+    except FileNotFoundError:
+        return
+    if memo != info["osm_id"].encode():
+        raise OSError(f"{OSM}.sha256 does not match the extract")
 
 
 def inputs(root=ROOT, timeout=900, *, uncached=False):
@@ -76,7 +92,12 @@ def inputs(root=ROOT, timeout=900, *, uncached=False):
                 h.update(b"missing")
                 continue
             with path.open("rb") as f:
-                h.update(hashlib.file_digest(f, "sha256").digest())
+                digest = hashlib.file_digest(f, "sha256")
+            h.update(digest.digest())
+            if name == OSM:
+                st = path.stat()
+                info["osm_id"] = f"{st.st_size}:{int(st.st_mtime)} {digest.hexdigest()[:16]}"
+                check_memo(root, info)
         info["tree"] = h.hexdigest()
         # A local digest instead of putting environment values or user paths in reports.
         info["environment"] = hashlib.sha256(json.dumps(sorted(
@@ -176,6 +197,7 @@ class Journal:
         if not self.data["key"] and not self.data["inputs"].get("uncached"):
             return
         try:
+            check_memo(ROOT, self.data["inputs"])
             if inventory(ROOT)[1] == self.data["inputs"]["stamp"]:
                 return
         except (OSError, subprocess.SubprocessError):
