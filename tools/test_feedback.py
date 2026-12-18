@@ -158,6 +158,14 @@ class NoteTest(unittest.TestCase):
                                     ("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": ref(40, 2, 0)})])
         self.assertRegex(rows[1], r"^Intel Arc A770\s+Firefox\s+city ref\s+alpha-7\s+1\s+30\s", "\n".join(rows))
         self.assertRegex(rows[2], r"^Intel Arc A770\s+Firefox\s+reference\s+alpha-7\s+1\s+40\s", "\n".join(rows))
+        measured = {**city, "pacing": {"frames": 500, "over33": 4, "gaps250": 1, "maxMs": 300, "fps": 29.5, "gameRate": 0.98},
+                    "mirror": {"fresh": 250, "freshMs": 4, "cached": 250, "cachedMs": 0.2}}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
+                                               "perftest": {**measured, "traffic": level}}) for level in ("low", "high")])
+        self.assertIn("    traffic high", rows)
+        self.assertIn("    traffic low", rows)
+        self.assertIn("    driving with stalls: 29.5 fps, pace 0.98, over 33.4 ms 4/500, at least 250 ms 1, max 300 ms", rows)
+        self.assertIn("    mirror ms: fresh 4 (250), cached 0.2 (250)", rows)
         # (a run's hitches under its row: the count and the longest records with where and what, #1225 step 2)
         rec = {"t": 41312, "ms": 182.4, "med": 17, "own": 160.2, "s": 1212, "at": [-700, -1100], "tile": "1446,1077",
                "parts": {"draw": 120.1, "trams": 30.2}, "made": {"programs": 2}, "events": [{"kind": "tile", "id": "1446,1078", "ms": 12.1, "at": 3}]}
