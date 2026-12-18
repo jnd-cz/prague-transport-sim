@@ -834,6 +834,25 @@ class TilesTest(unittest.TestCase):
         self.assertIn(f"all {len(self.layers)} steps skipped", said)
         self.assertEqual(after, changed)
 
+    def test_first_objects_added_by_a_later_layer_do_not_repeat_the_first_packer(self):
+        os.makedirs(os.path.join(self.root, "data", "tiles"))
+        path = "data/tiles/new.objects.bin"
+        self.write("tools/tile_objects.py", PACKER_STUB.replace("LAYER", "tile_objects") +
+                   "for name in os.listdir('data/tiles'):\n"
+                   "    if name.endswith('.objects.bin'):\n"
+                   "        os.remove(os.path.join('data/tiles', name))\n")
+        self.write("tools/tile_decks.py", PACKER_STUB.replace("LAYER", "tile_decks") +
+                   f"with open('{path}', 'wb') as f:\n"
+                   "    f.write(b'new')\n")
+        self.run_tiles()
+        said, _ = self.run_tiles()
+        self.assertIn(f"all {len(self.layers)} steps skipped", said)
+        with open(os.path.join(self.root, path), "rb") as f:
+            self.assertEqual(f.read(), b"new")
+        self.write("data/tiles/unrelated.bin", "new input")
+        said, _ = self.run_tiles()
+        self.assertIn("ran tile_objects", said)
+
     def test_the_ground_changed_runs_every_layer(self):
         self.run_tiles()
         self.write("raw/ground.txt", "h")

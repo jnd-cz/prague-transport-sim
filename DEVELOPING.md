@@ -201,6 +201,13 @@ queries, street squares, ground slices and tile keys read it. Ground keys includ
 reach. Removing the file restores the tram footprint. This changes neither rails nor timetable.
 Check source coverage, scenery, seams and route data before publishing an expanded world.
 
+An expansion can add objects just outside the ground tiles. Compare the entries with `ground`
+when counting terrain coverage. The first object packer removes objects that later layers supply.
+Rebuild records those removals even on the first run with a new tile, so replay sees the same
+directory at every step. Layer keys track nearby ground and source features, leaving the listing
+used to clean the output folder out of individual tile keys. Buildings keep the original tram
+area's footprint lookup. For overlaps outside it, the smallest OSM way ID wins.
+
 The rebuild chooses the following settings at startup unless overridden. Changing them leaves cached
 outputs valid. Check the timeline for skips.
 

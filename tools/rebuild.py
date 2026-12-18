@@ -710,6 +710,21 @@ def city_ground(reserve=0.0, release=None):
     return st[0], round(time.time() - t), r.returncode, "tile keys", None, None, True
 
 
+def note_later_objects(times):
+    """The first packer leaves only its own objects files. A tile getting its first objects in a later layer
+    was absent then, so no removal was traced. Record that absence for replay, just like pack_objects removing
+    an old tile. Otherwise new tiles change the directory listing and rerun tile_objects on the next build."""
+    _, _, _, _, key, first, _ = times[0]
+    if not first or "data/tiles" not in first["listings"]:
+        return
+    later = {r for t in times[1:] if t[5] for r, h in t[5]["outputs"].items()
+             if h and r.startswith("data/tiles/") and r.endswith(".objects.bin")}
+    missing = later - first["outputs"].keys() - first["inputs"].keys()
+    if missing:
+        first["outputs"].update(dict.fromkeys(sorted(missing)))
+        CACHE.amend(key, first)
+
+
 def city_tiles(ground_ready=False):
     """The city's tiles as the page fetches them (#715 stage D): city_ground.py builds the tiles whose key changed
     (tools/tile_keys.py; every tile where reports/city-ground holds none) and publishes every tile's ground,
@@ -732,6 +747,7 @@ def city_tiles(ground_ready=False):
         times.append(run_step("city", st, os.path.join(ROOT, "reports", "rebuild", f"{st[0][:-3]}.log"), phase="ground"))
         if times[-1][2] not in (0, "skip"):
             return f"the city's tiles: {st[0][:-3]} FAILED, see reports/rebuild/{st[0][:-3]}.log"
+    note_later_objects(times)
     with open(os.path.join(ROOT, "reports", "rebuild", "city_tiles.summary.log"), "w", encoding="utf-8") as f:
         f.write(summary(times))
     ran = [x[0][:-3] for x in times if x[6]]

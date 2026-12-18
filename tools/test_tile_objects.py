@@ -42,6 +42,19 @@ def bld(models, q=0.05):
 
 
 class Rules(unittest.TestCase):
+    def test_expanding_the_index_preserves_overlapping_footprints_and_breaks_new_ties_by_way(self):
+        square = [(0, 0), (1, 0), (1, 1), (0, 1)]
+        rail = [{"id": 7, "k": "retail", "p": square}, {"id": 8, "k": "yes", "p": square}]
+        outer = [{"id": 3, "k": "office", "p": square},
+                 {"id": 2, "k": "garage", "p": [(x + 2, y) for x, y in square]},
+                 {"id": 1, "k": "church", "p": [(x + 2, y) for x, y in square]}]
+        original = to.building_kinds(rail, log=lambda _: None)
+        for extra in (outer, outer[::-1]):
+            kind = to.building_kinds(rail, extra, log=lambda _: None)
+            self.assertEqual(original(0.5, 0.5), kind(0.5, 0.5))
+            self.assertEqual(kind(2.5, 0.5), "church")
+            self.assertEqual(kind(4, 4), "yes")
+
     def test_building_box_culls_only_points_clear_of_every_track(self):
         import shapely
         tree = shapely.STRtree([shapely.LineString([(-50, 0), (50, 0)]), shapely.LineString([(0, 0), (0, 5)])])
