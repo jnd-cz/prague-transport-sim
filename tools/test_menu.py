@@ -171,6 +171,76 @@ class Menu(unittest.TestCase):
         page.wait_for_function("(was) => game.doorState !== was", arg=was, timeout=5000)
         self.assertEqual(page.errors, [])
 
+    def test_route_maps(self):
+        page = self.open()
+        page.click("#tabControls")
+        self.assertIn("F2", page.locator("#keyList kbd").all_text_contents())
+        page.keyboard.press("F2")
+        self.assertEqual(page.locator("#routeMap").count(), 0)
+        page.click("#tabDrive")
+        page.select_option("#selTrip", index=0)
+        page.click("#btnStart")
+        page.wait_for_function("() => window.hud?.game && !document.body.classList.contains('loading')", timeout=120000)
+        # A later trip comes back inside the map. Every sample is on screen, even the ones beyond both cutoffs.
+        r = page.evaluate("""() => {
+          const s = 300.5, samples = [], marks = [], h = window.hud;
+          const at = (m) => {
+            samples.push(m - s);
+            return { x: Math.min(m - s, 450), y: Math.min(500, Math.max(0, m - s - 450)) };
+          };
+          const route = { length: 3000, at, heading: () => ({ hx: 1, hy: 0 }) };
+          const calls = [-201, -200, 1200, 1201, 2000].map((d) => ({ s: s + d, target: s + d, name: String(d) }));
+          const place = h.place;
+          h.place = function(r, o, m) { marks.push(m - s); return place.call(this, r, o, m); };
+          try {
+            h.drawMinimap({ route, tram: { s }, data: { tracks: [] }, stops: calls, nextStop: 2, signals: calls, switches: calls });
+            const pixel = (d) => [...h.mini.getImageData(220 + Math.round(220 * d / 700), 220, 1, 1).data];
+            return { from: Math.min(...samples), to: Math.max(...samples), marks, behind: pixel(-120), ahead: pixel(120),
+                     labels: h.labels.map((x) => x.name) };
+          } finally { h.place = place; }
+        }""")
+        self.assertEqual((r["from"], r["to"]), (-200, 1200))
+        self.assertEqual(r["marks"], [-200, 1200] * 3)
+        self.assertCountEqual(r["labels"], ["-200", "1200"])
+        self.assertEqual(r["behind"], [188, 147, 239, 255], "violet trail, distinct from switch indications")
+        self.assertEqual(r["ahead"], [163, 36, 29, 255])
+        # Even off route the overview follows both planned legs, including the second in reverse edge order.
+        edges = page.evaluate("""() => {
+          const seen = new Map(), canvas = document.createElement('canvas');
+          const line = { stops: [], rec: { edges: [[7, 1, 0, 4000], [9, -1, 501, 1]] } };
+          const graph = { pointAlong(e, _, m) {
+            if (!seen.has(e)) seen.set(e, [m]);
+            seen.get(e)[1] = m;
+            return e === 7 ? [m, 0] : [4000, 501 - m];
+          }};
+          canvas.style.cssText = 'width:600px;height:400px';
+          document.body.append(canvas);
+          hud.drawOverview({ ride: { graph, line }, tram: game.tram, route: game.route, data: { tracks: [] }, stops: [] }, canvas);
+          canvas.remove();
+          return [...seen];
+        }""")
+        self.assertEqual(edges, [[7, [0, 4000]], [9, [501, 1]]])
+        page.keyboard.press("F2")
+        page.wait_for_function("() => document.querySelector('#routeMap canvas')?.width > 800", timeout=5000)
+        self.assertTrue(page.evaluate("game.paused"))
+        page.keyboard.press("p")
+        self.assertTrue(page.evaluate("game.paused"), "driving keys stop at the map")
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_function("() => document.querySelector('#routeMap canvas').width < 390", timeout=5000)
+        page.keyboard.press("Escape")
+        self.assertFalse(page.evaluate("game.paused"))
+        page.keyboard.press("p")
+        page.keyboard.press("F2")
+        self.assertTrue(page.is_visible("#routeMap"))
+        page.keyboard.press("F2")
+        self.assertTrue(page.evaluate("game.paused"), "already paused before opening")
+        page.keyboard.press("p")
+        page.set_viewport_size({"width": 1280, "height": 720})
+        page.click("#minimap", timeout=5000)
+        page.click("#routeMap button", timeout=5000)
+        self.assertFalse(page.evaluate("game.paused"))
+        self.assertEqual(page.errors, [])
+
     def test_settings_over_a_paused_shift(self):
         page = self.open()
         page.select_option("#selTrip", index=0)

@@ -5,6 +5,7 @@ import { fmtTime, fmtDev, demandAt } from './game.js';
 import { t } from './i18n.js';
 import { Panel } from './panel.js';
 import { rectOf } from './boxes.js';
+import { is, KEYS, keyName } from './keys.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -33,9 +34,57 @@ function put(node, prop, v) {
   if (STYLE.has(prop)) node.style[prop] = v; else node[prop] = v;
 }
 
-// The minimap: 440 px for 700 m from the centre to an edge. The line's tracks and our route are drawn to a canvas of
-// their own, twice the minimap's side, round where the tram was; an update copies its part. It is drawn again once
-// the tram has gone LAYER_REACH from its centre (line 17: 356 tracks of 23,213 points were stroked 30 times a second).
+const BEHIND = 200, AHEAD = 1200, STEP = 10;
+const TRAIL = '#bc93ef', ROUTE = '#a3241d', GUIDE = '#5fb4ff', PICK = '#f2a900';
+
+// Distances along the ride, including across trip boundaries. A later pass on the same street can be hours away.
+function section(game, from, to) {
+  const points = [];
+  if (from >= to) return points;
+  const add = (s) => {
+    if (game.ride) points.push(game.ride.at(s));
+    else { const p = game.route.at(s); points.push([p.x, p.y]); }
+  };
+  add(from);
+  for (let s = (Math.floor(from / STEP) + 1) * STEP; s < to; s += STEP) add(s);
+  add(to);
+  return points;
+}
+
+// The timetable and free-ride guidance both use directed pieces [edge, direction, from, to] in graph metres.
+function path(graph, pieces, start = 0, off = null, left = Infinity) {
+  const points = [];
+  for (let i = start; i < pieces.length && left > 0; i++) {
+    const [e, d, a, b] = pieces[i], from = i === start ? off ?? a : a;
+    const length = Math.min(left, Math.abs(b - from));
+    for (let m = 0; m < length; m += STEP) points.push(graph.pointAlong(e, 0, from + d * m));
+    points.push(graph.pointAlong(e, 0, from + d * length));
+    left -= length;
+  }
+  return points;
+}
+
+function stroke(g, tx, ty, points, colour, width) {
+  if (!points.length) return;
+  g.strokeStyle = colour;
+  g.lineWidth = width;
+  g.beginPath();
+  for (const p of points) g.lineTo(tx(p[0]), ty(p[1]));
+  g.stroke();
+}
+
+function arrow(g, x, y, h) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(Math.atan2(h.hx, h.hy));
+  g.fillStyle = GUIDE;
+  g.beginPath();
+  g.moveTo(0, -14); g.lineTo(9, 10); g.lineTo(-9, 10); g.closePath();
+  g.fill();
+  g.restore();
+}
+
+// Cache only the rails. The two highlights move with the tram inside the same 700 m radius.
 const MAP_W = 440, MAP_R = 700, LAYER_W = 2 * MAP_W, LAYER_REACH = 0.9 * MAP_R;
 // The stops' names (the user, 2026-12-10): one label per stop name, the stops of one name within GROUP_M m of each other
 // (a stop's platforms on both sides, the run's stop met again on its way back) sharing it; each label placed beside its
@@ -54,18 +103,71 @@ export class Hud {
       scoreText: score.firstChild, scoreSub: score.querySelector('.sub'), pax, paxN: pax.querySelector('.n'), paxBar: pax.querySelector('.bar i'),
       paxSub: pax.querySelector('.sub'), info: $('info'), assist: $('assist'), msgs: $('msgs'), action: $('action'),
     };
-    this.layer = null; // the minimap's tracks: { canvas, data, route, cx, cy }
+    this.layer = null; // the minimap's tracks: { canvas, data, cx, cy }
     this.boxes = new WeakMap(); // a line's tracks -> their boxes (x0, y0, x1, y1 each)
-    this.places = new WeakMap(); // a signal, a switch or a stop -> where it stands, { x, y, s, len }
+    this.places = new WeakMap(); // a signal, a switch or a stop -> where it stands on the current route
     this.widths = new Map(); // a stop's name -> its label's width (px)
+    this.mini.canvas.addEventListener('click', () => this.openMap());
+    window.addEventListener('keydown', (e) => {
+      const toggle = is(e.key, 'routeMap');
+      if (this.map?.open) {
+        e.stopImmediatePropagation(); // leave keyup alone so held controls release
+        if (toggle || e.key === 'Escape') {
+          e.preventDefault();
+          if (!e.repeat) this.closeMap();
+        }
+      } else if (toggle && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        if (this.openMap()) e.preventDefault();
+      }
+    }, true);
+  }
+
+  openMap() {
+    const game = this.game;
+    if (!game || game.finished || this.mini.canvas.classList.contains('hidden') || !$('menu').classList.contains('hidden')
+        || !$('results').classList.contains('hidden') || $('rpBox')?.classList.contains('show')) return false;
+    const map = this.map = document.createElement('dialog');
+    map.id = 'routeMap';
+    const title = document.createElement('strong'), close = document.createElement('button'), canvas = document.createElement('canvas');
+    title.textContent = t('k.map');
+    map.setAttribute('aria-label', title.textContent);
+    const stop = game.stops[game.nextStop], trips = game.ride?.line?.rec.trips;
+    if (stop) {
+      const detail = document.createElement('span');
+      const trip = game.onRun && trips?.[stop.trip];
+      detail.textContent = trip ? `${trip.line} · ${t('pick.nth', { nth: stop.trip + 1, of: trips.length })} · ${stop.name}` : stop.name;
+      title.append(detail);
+    }
+    close.textContent = t('help.close') + ' · ' + keyName(KEYS.routeMap[0]);
+    close.onclick = () => this.closeMap();
+    map.oncancel = (e) => { e.preventDefault(); this.closeMap(); };
+    map.append(title, close, canvas);
+    document.body.append(map);
+    this.wasPaused = game.paused;
+    game.paused = true;
+    map.showModal();
+    this.mapSize = new ResizeObserver(() => this.drawOverview(game, canvas));
+    this.mapSize.observe(canvas);
+    return true;
+  }
+
+  closeMap() {
+    if (!this.map?.open) return;
+    this.mapSize.disconnect();
+    this.map.close();
+    this.map.remove();
+    this.map = null;
+    this.game.paused = this.wasPaused;
   }
 
   show(on) {
     for (const id of ['dash', 'top', 'minimap', 'help']) $(id).classList.toggle('hidden', !on);
-    if (!on) { this.touch?.release(); this.panel.openSheet(false); }
+    if (!on) { this.closeMap(); this.game = null; this.touch?.release(); this.panel.openSheet(false); }
   }
 
   update(game, opts) {
+    if (this.game !== game) { this.closeMap(); this.game = game; }
+    put(this.mini.canvas, 'title', t('k.map') + ' · ' + keyName(KEYS.routeMap[0]));
     const tram = game.tram, e = this.el;
     // Both aids follow the same restriction, including when a later turn needs braking sooner.
     const lim = game.currentLimit, nl = game.nextLimitChange();
@@ -189,10 +291,10 @@ export class Hud {
     this.drawMinimap(game);
   }
 
-  // the line's tracks and our route round (cx, cy), for the minimap to copy from
+  // the tracks round (cx, cy), for the minimap to copy from
   tracksLayer(game, cx, cy) {
     const L = this.layer ??= { canvas: Object.assign(document.createElement('canvas'), { width: LAYER_W, height: LAYER_W }) };
-    Object.assign(L, { data: game.data, route: game.route, way: game.guide?.coarse ?? null, pick: game.preview?.coarse ?? null, cx, cy });
+    Object.assign(L, { data: game.data, cx, cy });
     const g = L.canvas.getContext('2d'), k = MAP_W / 2 / MAP_R, reach = LAYER_W / 2 / k;
     const tx = (x) => LAYER_W / 2 + (x - cx) * k, ty = (y) => LAYER_W / 2 - (y - cy) * k;
     let boxes = this.boxes.get(game.data.tracks);
@@ -207,61 +309,39 @@ export class Hud {
     }
     g.clearRect(0, 0, LAYER_W, LAYER_W);
     g.lineCap = g.lineJoin = 'round';
-    g.strokeStyle = '#46524a';
-    g.lineWidth = 3;
     game.data.tracks.forEach((tr, i) => {
       if (boxes[4 * i] > cx + reach || boxes[4 * i + 2] < cx - reach || boxes[4 * i + 1] > cy + reach || boxes[4 * i + 3] < cy - reach) return;
-      g.beginPath();
-      tr.p.forEach((p, j) => (j ? g.lineTo(tx(p[0]), ty(p[1])) : g.moveTo(tx(p[0]), ty(p[1]))));
-      g.stroke();
+      stroke(g, tx, ty, tr.p, '#46524a', 3);
     });
-    g.strokeStyle = '#a3241d';
-    g.lineWidth = 6;
-    g.beginPath();
-    game.route.coarse.forEach((p, i) => (i ? g.lineTo(tx(p[0]), ty(p[1])) : g.moveTo(tx(p[0]), ty(p[1]))));
-    g.stroke();
-    // (a free ride's way to its end stop over it, src/rideGuide.js)
-    if (L.way) {
-      g.strokeStyle = '#5fb4ff';
-      g.lineWidth = 3;
-      g.beginPath();
-      L.way.forEach((p, i) => (i ? g.lineTo(tx(p[0]), ty(p[1])) : g.moveTo(tx(p[0]), ty(p[1]))));
-      g.stroke();
-    }
-    // (the way picked with the switch key on the radio, before its receiver sends it, #1254: src/rideGame.js _choose)
-    if (L.pick) {
-      g.strokeStyle = '#f2a900';
-      g.lineWidth = 4;
-      g.beginPath();
-      L.pick.forEach((p, i) => (i ? g.lineTo(tx(p[0]), ty(p[1])) : g.moveTo(tx(p[0]), ty(p[1]))));
-      g.stroke();
-    }
     return L;
   }
 
-  // where a signal, a switch or a stop stands (it does not move: found once; again where its s moved, or where it lay
-  // past the end of the route made then: a run's stops are kept over the ride's remakes, src/rideGame.js)
+  // A run keeps its stops across changes to the route (#1261).
   place(route, o, s) {
+    if (route !== this.placedRoute) {
+      this.placedRoute = route;
+      this.places = new WeakMap();
+    }
     let p = this.places.get(o);
-    if (!p || p.s !== s || (p.len < s && route.length > p.len)) {
+    if (!p || p.s !== s) {
       const q = route.at(s);
-      this.places.set(o, p = { x: q.x, y: q.y, s, len: route.length ?? Infinity });
+      this.places.set(o, p = { x: q.x, y: q.y, s });
     }
     return p;
   }
 
   // the stops' labels, one per group of `groups` ({ name, xs, ys (its dots, px), next }), none over another, a dot of
   // another group (`dots`) or the tram (GROUP_M above)
-  _labels(g, groups, dots, W) {
-    const t0 = W / 2 - 14, taken = [{ x0: t0, y0: t0, x1: t0 + 28, y1: t0 + 28 }]; // (the tram's arrow)
+  _labels(g, groups, dots, W, height, cx, cy) {
+    const taken = [{ x0: cx - 14, y0: cy - 14, x1: cx + 14, y1: cy + 14 }]; // (the tram's arrow)
     const hit = (r, a) => r.x0 < a.x1 && a.x0 < r.x1 && r.y0 < a.y1 && a.y0 < r.y1;
     for (const G of groups) {
       G.x0 = Math.min(...G.xs) - 7; G.x1 = Math.max(...G.xs) + 7; G.y0 = Math.min(...G.ys) - 7; G.y1 = Math.max(...G.ys) + 7;
-      G.d = Math.hypot((G.x0 + G.x1) / 2 - W / 2, (G.y0 + G.y1) / 2 - W / 2);
+      G.d = Math.hypot((G.x0 + G.x1) / 2 - cx, (G.y0 + G.y1) / 2 - cy);
     }
     groups.sort((a, b) => b.next - a.next || a.d - b.d);
     g.textBaseline = 'top';
-    this.labels = []; // (the labels drawn: { name, x0, y0, x1, y1 }, for the page's test)
+    const labels = []; // (the labels drawn: { name, x0, y0, x1, y1 }, for the page's test)
     for (const G of groups) {
       let w = this.widths.get(G.name);
       if (w === undefined) this.widths.set(G.name, w = g.measureText(G.name).width);
@@ -273,17 +353,81 @@ export class Hud {
         const r = { x0: x - P, y0: y - P, x1: x + w + P, y1: y + H + P };
         return !taken.some((a) => hit(r, a)) && !dots.some((d) => !own(d) && hit(r, d)) ? r : null;
       };
-      const inMap = ([x, y]) => x >= 0 && y >= 0 && x + w <= W && y + H <= W;
+      const inMap = ([x, y]) => x >= 0 && y >= 0 && x + w <= W && y + H <= height;
       let best = null;
-      if (!G.xs.some((x, i) => x >= 0 && x <= W && G.ys[i] >= 0 && G.ys[i] <= W)) continue; // (a stop off the map: its dot only)
+      if (!G.xs.some((x, i) => x >= 0 && x <= W && G.ys[i] >= 0 && G.ys[i] <= height)) continue; // (a stop off the map: its dot only)
       for (const c of at.filter(inMap)) { const r = free(c[0], c[1]); if (r) { best = { c, r }; break; } }
       if (!best) continue;
       taken.push(best.r);
-      this.labels.push({ name: G.name, ...best.r });
+      labels.push({ name: G.name, ...best.r });
       g.fillStyle = G.next ? 'rgba(255,210,74,.95)' : 'rgba(255,255,255,.85)';
+      g.strokeStyle = '#15201be6';
+      g.lineWidth = 3;
+      g.strokeText(G.name, best.c[0], best.c[1]);
       g.fillText(G.name, best.c[0], best.c[1]);
     }
     g.textBaseline = 'alphabetic';
+    return labels;
+  }
+
+  // Fit every trip, even after leaving the scheduled route. The ride itself includes an unscheduled continuation.
+  drawOverview(game, canvas) {
+    const ride = game.ride, line = game.ended ? null : ride?.line, route = game.route, c = route.at(game.tram.s);
+    const way = line ? path(ride.graph, line.rec.edges) : game.guide?.coarse ?? section(game, 0, route.length);
+    let x0 = c.x, y0 = c.y, x1 = c.x, y1 = c.y;
+    for (const [x, y] of way) {
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    const scale = 0.75, W = canvas.clientWidth / scale, H = canvas.clientHeight / scale;
+    if (!W || !H) return;
+    const px = scale * Math.min(2, devicePixelRatio);
+    canvas.width = Math.round(W * px);
+    canvas.height = Math.round(H * px);
+    const g = canvas.getContext('2d');
+    g.scale(px, px);
+    g.lineCap = g.lineJoin = 'round';
+    const k = Math.min((W - 84) / Math.max(1, x1 - x0), (H - 84) / Math.max(1, y1 - y0));
+    const tx = (x) => W / 2 + (x - (x0 + x1) / 2) * k, ty = (y) => H / 2 - (y - (y0 + y1) / 2) * k;
+    for (const track of game.data.tracks) stroke(g, tx, ty, track.p, '#394840', 2);
+    stroke(g, tx, ty, way, game.guide?.coarse && !line ? GUIDE : '#ee6253', 5);
+
+    const next = game.stops[game.nextStop], stops = [];
+    if (line) {
+      const shown = new Set();
+      for (const st of line.stops) {
+        const active = game.onRun && st.n === next?.n;
+        if (!active && shown.has(st.id)) continue;
+        shown.add(st.id);
+        const p = ride.recPlace(st.s - line.s0);
+        const [x, y] = p ? ride.graph.pointAlong(p.edge, 0, p.off) : way.at(-1);
+        stops.push({ name: st.name, x, y, next: active });
+      }
+    } else {
+      for (const st of game.stops) stops.push({ ...this.place(route, st, st.target), name: st.name, next: st === next });
+    }
+    this.drawStops(g, stops, tx, ty, W, H, tx(c.x), ty(c.y), 4);
+    arrow(g, tx(c.x), ty(c.y), route.heading(game.tram.s));
+  }
+
+  drawStops(g, stops, tx, ty, W, H, cx, cy, r) {
+    g.font = '600 20px system-ui';
+    const groups = [], dots = [];
+    // The next stop stays on top even when the return platform is only a pixel away.
+    stops.sort((a, b) => a.next - b.next);
+    for (const p of stops) {
+      const x = tx(p.x), y = ty(p.y);
+      if (x < -50 || x > W + 50 || y < -50 || y > H + 50) continue;
+      g.fillStyle = p.next ? '#ffd24a' : '#fff';
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+      let G = groups.find((q) => q.name === p.name && Math.hypot(q.mx - p.x, q.my - p.y) < GROUP_M);
+      if (!G) groups.push(G = { name: p.name, mx: p.x, my: p.y, xs: [], ys: [], next: false });
+      G.xs.push(x); G.ys.push(y); G.next ||= p.next;
+      dots.push({ g: G, x0: x - r, y0: y - r, x1: x + r, y1: y + r });
+    }
+    return this._labels(g, groups, dots, W, H, cx, cy);
   }
 
   drawMinimap(game) {
@@ -295,18 +439,32 @@ export class Hud {
     const tx = (x) => W / 2 + (x - c.x) * k, ty = (y) => W / 2 - (y - c.y) * k;
     const seen = (x, y, m) => x > -m && x < W + m && y > -m && y < W + m;
     let L = this.layer;
-    if (!L || L.data !== game.data || L.route !== route || L.way !== (game.guide?.coarse ?? null) || L.pick !== (game.preview?.coarse ?? null) || Math.abs(c.x - L.cx) > LAYER_REACH || Math.abs(c.y - L.cy) > LAYER_REACH) L = this.tracksLayer(game, c.x, c.y);
+    if (!L || L.data !== game.data || Math.abs(c.x - L.cx) > LAYER_REACH || Math.abs(c.y - L.cy) > LAYER_REACH) L = this.tracksLayer(game, c.x, c.y);
     g.clearRect(0, 0, W, W);
     // (whole pixels: a copy between pixels would blur the tracks)
     g.drawImage(L.canvas, Math.round(LAYER_W / 2 + (c.x - L.cx) * k - W / 2), Math.round(LAYER_W / 2 - (c.y - L.cy) * k - W / 2), W, W, 0, 0, W, W);
     g.lineCap = g.lineJoin = 'round';
+    const s = tram.s, line = game.onRun || game.ride?.following ? game.ride.line : null;
+    const lo = Math.max(0, line?.s0 ?? 0, s - BEHIND), hi = Math.min(route.length, line?.s1 ?? Infinity, s + AHEAD);
+    stroke(g, tx, ty, section(game, lo, Math.min(s, hi)), TRAIL, 5);
+    stroke(g, tx, ty, section(game, Math.max(s, lo), hi), ROUTE, 6);
+    const guide = game.guide;
+    L.way = guide?.coarse ?? null;
+    if (guide?.way && !guide.arrived) {
+      stroke(g, tx, ty, path(game.ride.graph, guide.way.pieces, guide.k, guide.here().off, AHEAD), GUIDE, 3);
+    }
+    // The radio's selected exit is a separate, short preview (#1254).
+    L.pick = game.preview?.coarse ?? null;
+    if (L.pick) stroke(g, tx, ty, L.pick, PICK, 4);
     for (const sig of game.signals) {
+      if (sig.s < lo || sig.s > hi) continue;
       const p = this.place(route, sig, sig.s), x = tx(p.x), y = ty(p.y);
       if (!seen(x, y, 5)) continue;
       g.fillStyle = sig.state === 'go' ? '#6fe07a' : sig.state === 'warn' ? '#ffb43a' : '#ff4b3e';
       g.fillRect(x - 5, y - 5, 10, 10);
     }
     for (const sw of game.switches) {
+      if (sw.s < lo || sw.s > hi) continue;
       const p = this.place(route, sw, sw.s), x = tx(p.x), y = ty(p.y);
       if (!seen(x, y, 10)) continue;
       g.strokeStyle = sw.pos === sw.required ? '#6fe07a' : '#ffb43a';
@@ -315,33 +473,13 @@ export class Hud {
       g.arc(x, y, 7, 0, Math.PI * 2);
       g.stroke();
     }
-    g.font = '600 20px system-ui';
-    // (the dots, each stop's; the labels, one per stop name near: GROUP_M above)
-    const groups = [], dots = [];
+    const stops = [];
     for (const st of game.stops) {
+      if (st.target < lo || st.target > hi) continue;
       const p = this.place(route, st, st.target);
-      const x = tx(p.x), y = ty(p.y);
-      if (x < -50 || x > W + 50 || y < -50 || y > W + 50) continue;
-      const next = st.i === game.nextStop;
-      g.fillStyle = next ? '#ffd24a' : '#fff';
-      g.beginPath();
-      g.arc(x, y, 7, 0, Math.PI * 2);
-      g.fill();
-      let G = groups.find((q) => q.name === st.name && Math.hypot(q.mx - p.x, q.my - p.y) < GROUP_M);
-      if (!G) groups.push(G = { name: st.name, mx: p.x, my: p.y, xs: [], ys: [], next: false });
-      G.xs.push(x); G.ys.push(y); G.next ||= next;
-      dots.push({ g: G, x0: x - 7, y0: y - 7, x1: x + 7, y1: y + 7 });
+      stops.push({ x: p.x, y: p.y, name: st.name, next: st === game.stops[game.nextStop] });
     }
-    this._labels(g, groups, dots, W);
-    // tram
-    const h = route.heading(tram.s);
-    g.save();
-    g.translate(W / 2, W / 2);
-    g.rotate(Math.atan2(h.hx, h.hy));
-    g.fillStyle = '#5fb4ff';
-    g.beginPath();
-    g.moveTo(0, -14); g.lineTo(9, 10); g.lineTo(-9, 10); g.closePath();
-    g.fill();
-    g.restore();
+    this.labels = this.drawStops(g, stops, tx, ty, W, W, W / 2, W / 2, 7);
+    arrow(g, W / 2, W / 2, route.heading(s));
   }
 }

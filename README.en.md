@@ -112,6 +112,7 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
 | `V` | cab or outside view |
 | `O` | autopilot on and off |
 | `T` | the city, a run: skip a wait before a departure (the autopilot drives, to a minute before it) |
+| `F2` | Pause and show the full route, including chained trips. You can also tap the minimap. Close with `F2` or `Esc`. The minimap shows the last 200 m in violet and up to 1,200 m ahead in red. |
 | `M` | sound on and off |
 | `P` / `Esc` | pause |
 | `F9` | write to us (feedback) |
