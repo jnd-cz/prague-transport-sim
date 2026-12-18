@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Exact-input recovery cases for test_all.py (#1385)."""
+import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -130,6 +132,29 @@ class Recovery(unittest.TestCase):
                 f.write_bytes(b"two")
                 keys.append(key())
             self.assertEqual(len(set(keys)), len(keys))
+
+            # First read of a freshly fetched extract creates the memo inside the run.
+            extract = root / runs.OSM
+            extract.parent.mkdir()
+            extract.write_bytes(b"map")
+            first, inputs = runs.inputs(root)
+            self.assertIsNotNone(first)
+            st = extract.stat()
+            memo = extract.with_suffix(".pbf.sha256")
+            prefix = f"{st.st_size}:{int(st.st_mtime)} "
+            memo.write_text(prefix + hashlib.sha256(b"map").hexdigest()[:16] + "\n")
+            self.assertEqual(key(), first)
+            with tempfile.TemporaryDirectory() as folder, mock.patch.object(runs, "ROOT", root):
+                run = runs.Journal(self.scope, self.cases, first, inputs, folder=Path(folder))
+                run.check_checkout()
+                memo.write_text(prefix + "0000000000000000")
+                self.assertIsNone(runs.inputs(root)[0])
+                with self.assertRaisesRegex(SystemExit, "INCOMPLETE"):
+                    run.check_checkout()
+            memo.unlink()
+            extract.write_bytes(b"new")
+            os.utime(extract, ns=(st.st_atime_ns, st.st_mtime_ns))
+            self.assertNotEqual(first, key())
 
 
 if __name__ == "__main__":
