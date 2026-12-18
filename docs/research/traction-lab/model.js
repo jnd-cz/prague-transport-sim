@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // See ../tv1-tv3.md for the source and uncertainty of each parameter.
-// A flat track, SI units, equal mean currents in all bogies. Commands are -1..1.
+// A flat track, SI units, independent TV3 traction groups. Commands are -1..1.
 const limit = (x, hi = 1) => Math.min(hi, Math.max(0, x));
 const steps = [0, 60, 105, 150, 195, 240, 285, 330];
 const gears = 7.43 / 0.35; // T3 shaft radians per metre
@@ -10,7 +10,7 @@ const motors = [
   [3280, 2610, 2170, 1945, 1775, 1670, 1570, 1430, 1320, 1235],
 ];
 function flux(i, tv3) {
-  // Motor pair back EMF per m/s. Scale the TE 022 curve to TE 023's 175 A nameplate.
+  // TV1 and braking. Keep the TE 023 nameplate approximation for braking only.
   const [amps, rpm] = motors;
   let j = 1;
   while (j < amps.length - 1 && i > amps[j]) j++;
@@ -19,9 +19,78 @@ function flux(i, tv3) {
     * limit(i / 60) * (tv3 ? 1670/1720 : 1);
 }
 
+// KT8D5 ch. 03, drawing 1-40-500280. Approximate 300 V rpm at 100 A
+// and every 25 A thereafter. 55% refers to field current, not magnetic flux.
+const te023 = [
+  [2340, 2040, 1880, 1720, 1610, 1530, 1460, 1400, 1340],
+  [3910, 3200, 2770, 2510, 2310, 2160, 2040, 1940, 1840],
+];
+function motorPair(i, weak, factor) {
+  // Assume J2 ultimately diverts ~45% of current around both 0.0285 Ω fields.
+  const resistance = .225 - weak * .45 * 2 * .0285;
+  const x = limit((i - 100) / 25, 8);
+  const j = Math.min(7, Math.floor(x));
+  const rpm = curve => curve[j] + (x-j) * (curve[j+1] - curve[j]);
+  const full = (600 - .225 * i) / rpm(te023[0]);
+  const reduced = (600 - (.225 - .45 * .057) * i) / rpm(te023[1]);
+  // Below the chart use a linear low-current flux approximation.
+  const emf = (full + weak * (reduced-full)) * limit(i / 100) * factor
+    * (7.36 / .35) * 30 / Math.PI;
+  return {emf, resistance};
+}
+
+function rateTV3(duty, i, volts, band) {
+  if (i <= 5) return 0;
+  return Math.min(400, (1-duty)/.00033, volts*duty*(1-duty)/(.0106*band));
+}
+
+// With the switch continuously on, solve for current at the available line voltage.
+function lineCurrent(target, voltage) {
+  let lo = 0, hi = target;
+  for (let k = 0; k < 14; k++) {
+    const mid = (lo + hi) / 2;
+    if (voltage(mid) > 600) hi = mid;
+    else lo = mid;
+  }
+  return lo;
+}
+
+class Bogie {
+  constructor(factor) {
+    this.factor = factor;
+    this.reset();
+  }
+  reset() {
+    this.shunt = false;
+    this.delay = this.weak = 0;
+  }
+  drive(dt, v, target, step) {
+    // ZLOS-1 watches its own RIA or RIB signal. Close only near full
+    // conduction, latch until drive releases. The net response time is estimated.
+    const voltage = a => {
+      const pair = motorPair(a, this.weak, this.factor);
+      return pair.emf * v + pair.resistance * a;
+    };
+    if (!this.shunt) {
+      const d = limit(voltage(target) / 600);
+      const nearOn = d > .95 && rateTV3(d, target, 600, 40) < 8;
+      this.delay = step >= 3 && nearOn ? this.delay + dt : 0;
+      this.shunt = this.delay >= .100;
+    }
+    // Field and inductive shunt currents redistribute over time after J2 closes.
+    if (this.shunt) this.weak += (1 - this.weak) * -Math.expm1(-dt / .060);
+    this.duty = limit(voltage(target) / 600);
+    this.i = this.duty === 1 ? lineCurrent(target, voltage) : target;
+    this.hz = rateTV3(this.duty, this.i, 600, 40);
+    return .94 * this.i * motorPair(this.i, this.weak, this.factor).emf;
+  }
+}
+
 class Drive {
   constructor(tv3 = false, v = 0) {
-    Object.assign(this, {tv3, v, s: 0, ramp: 0, sign: 0, shunt: false, delay: 0});
+    // Illustrative variation in motor EMF and effective wheel radius.
+    this.bogies = tv3 ? [1.005, .985, 1.015, .995].map(f => new Bogie(f)) : [];
+    Object.assign(this, {tv3, v, s: 0, ramp: 0, sign: 0});
     this.update(0, 0);
   }
   update(dt, demand) {
@@ -41,31 +110,19 @@ class Drive {
     }
     const target = Math.min(request, tv3 ? (brake ? 225 : 300) : 260);
     this.ramp = Math.min(target, this.ramp + dt * (tv3 ? 250 : 310));
-    if (!tv3 || sign !== 1) {
-      this.shunt = false;
-      this.delay = 0;
-    }
+    this.traction = tv3 && sign === 1 ? this.bogies : null;
+    if (sign !== 1) for (const bogie of this.bogies) bogie.reset();
 
-    // One armature loop. In traction the switch inserts the line, in braking it bypasses R.
     let i = this.ramp, duty = 0, force = 0, volts = 0;
-    if (sign === 1) {
-      const field = tv3 ? (this.shunt ? .68 : 1) : .85;
-      const need = a => flux(a, tv3) * field * v + resistance * a;
+    if (this.traction) {
+      for (const bogie of this.traction) force += bogie.drive(dt, v, i, step);
+      // The scope and numeric meters describe the first bogie throughout.
+      ({ i, duty } = this.traction[0]);
+    } else if (sign === 1) {
+      const field = .85;
+      const need = a => flux(a, false) * field * v + resistance * a;
       duty = limit(need(i) / 600);
-      if (step < 3) this.delay = 0;
-      if (tv3 && step >= 3 && !this.shunt) {
-        this.delay = duty > .998 ? this.delay + dt : 0;
-        if (this.delay > .12) this.shunt = true;
-      }
-      if (duty === 1) {
-        let lo = 0, hi = i;
-        for (let k = 0; k < 14; k++) {
-          const mid = (lo + hi) / 2;
-          if (need(mid) > 600) hi = mid;
-          else lo = mid;
-        }
-        i = lo;
-      }
+      if (duty === 1) i = lineCurrent(i, need);
       volts = 600;
       force = .94 * groups * i * flux(i, tv3) * field;
     } else if (brake) {
@@ -78,11 +135,15 @@ class Drive {
       force = -groups * i * emf / Math.max(.1, v) - this.mass * shoes;
     }
     const band = tv3 ? (brake ? 54 : 40) : (brake ? 46 : 36);
-    const inductance = tv3 ? .0106 : .009;
-    const ideal = volts * duty * (1 - duty) / (inductance * band);
-    // PE15 restart inhibit. A minimum off interval bounds the cycle rate near full duty.
-    const maxRate = tv3 ? Math.min(400, (1 - duty) / .00033) : 400;
-    const hz = ideal && i > 5 ? Math.min(maxRate, Math.max(tv3 ? 0 : 25, ideal)) : 0;
+    let hz;
+    if (this.traction) hz = this.traction[0].hz;
+    else if (tv3) hz = rateTV3(duty, i, volts, band);
+    else {
+      const ideal = volts * duty * (1 - duty) / (.009 * band);
+      hz = ideal && i > 5 ? Math.min(400, Math.max(25, ideal)) : 0;
+    }
+    this.shunts = this.bogies.filter(b => b.shunt).length;
+    this.meanCurrent = this.traction ? this.traction.reduce((sum,b) => sum + b.i, 0) / 4 : i;
     const acceleration = force / this.mass - .035 - .0009 * v * v;
     this.v = limit(v + dt * acceleration, 70 / 3.6);
     this.s += (v + this.v) / 2 * dt;
@@ -106,7 +167,9 @@ class Choppers {
     this.ring = [0, 0, 0, 0];
     this.quad = [0, 0, 0, 0];
     this.gains = [0, 0, 0, 0];
-    this.duty = this.hz = 0;
+    this.duty = [0, 0, 0, 0];
+    this.hz = [0, 0, 0, 0];
+    this.level = [0, 0, 0, 0];
     this.set({tv3:false, duty:0, hz:0, i:0});
   }
   set(m) {
@@ -115,22 +178,26 @@ class Choppers {
     const decay = Math.exp(-1 / (this.rate * .00058));
     this.cos = decay * Math.cos(angle);
     this.sin = decay * Math.sin(angle);
-    this.goal = m;
+    // Copy inputs so the fallback and worklet observe the same snapshots.
+    this.goal = Array.from({length:4}, (_,b) => {
+      const {hz, duty, i} = m.traction?.[b] ?? m;
+      this.level[b] = b < m.groups && hz ? Math.min(1, i/120) * Math.min(1, hz/55)
+        * Math.sqrt(4*duty*(1-duty)) * .21 / Math.sqrt(m.groups) : 0;
+      return {hz, duty};
+    });
   }
   fill(out) {
-    const m = this.goal;
-    const gain = m.hz ? Math.min(1, m.i/120) * Math.min(1, m.hz/55)
-      * Math.sqrt(4*m.duty*(1-m.duty)) * .21 / Math.sqrt(m.groups) : 0;
     const glide = 1 / (.009 * this.rate);
     for (let n = 0; n < out.length; n++) {
-      this.hz += (m.hz - this.hz) * glide;
-      this.duty += (m.duty - this.duty) * glide;
       let y = 0;
       for (let b = 0; b < 4; b++) {
-        const g = this.gains[b] += ((b < m.groups ? gain : 0) - this.gains[b]) * glide;
+        const target = this.goal[b];
+        const hz = this.hz[b] += (target.hz - this.hz[b]) * glide;
+        const d = this.duty[b] += (target.duty - this.duty[b]) * glide;
+        const g = this.gains[b] += (this.level[b] - this.gains[b]) * glide;
         if (g < .000001) continue;
-        const p = this.p[b], d = this.duty;
-        const next = p + Math.min(400, this.hz * this.spread[b]) / this.rate;
+        const p = this.p[b];
+        const next = p + Math.min(400, hz * this.spread[b]) / this.rate;
         this.p[b] = next % 1;
         // A damped commutation transient at turn-off, plus a weaker opposite edge.
         const impulse = p < d && next >= d ? 1 : next >= 1 ? -.22 : 0;

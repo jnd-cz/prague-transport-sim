@@ -83,7 +83,7 @@ class Sound {
     smooth(this.master.gain, mix.on ? .82 : 0);
     smooth(this.mech.gain, mix.mechanical);
     smooth(this.chip.gain, mix.chopper);
-    const load = Math.min(1, 2 * m.i * (m.brake ? .85 : 1) / 450);
+    const load = Math.min(1, 2 * m.meanCurrent * (m.brake ? .85 : 1) / 450);
     const speed = m.v, shaft = speed * gears / (2*Math.PI);
     // Estimated 18/34 spur, 10/39 bevel. Keep the same gain envelope for comparison.
     const kmh = speed * 3.6;
@@ -93,8 +93,8 @@ class Sound {
     smooth(this.motor.gain, Math.min(1,speed/2) * (.012 + load*.121 + Math.min(speed/18,1)*.012), .08);
     smooth(this.bp.frequency, 180 + speed*28, .1);
     smooth(this.roll.gain, Math.min(.32, speed*.022), .1);
-    const {tv3, hz, duty, i, groups} = m;
-    if (this.node) this.node.port.postMessage({tv3, hz, duty, i, groups});
+    const {tv3, hz, duty, i, groups, traction} = m;
+    if (this.node) this.node.port.postMessage({tv3, hz, duty, i, groups, traction});
     else this.synth?.set(m);
   }
 }

@@ -96,7 +96,7 @@ function plot(m) {
 }
 function render() {
   const mode = car.brake ? (car.v ? 'Braking' : 'Held') : command ?
-    (car.shunt ? 'Power · J2 shunt' : 'Power') : (car.v ? 'Coasting' : 'Stopped');
+    (car.shunts ? 'J2 shunt · '+car.shunts+'/4' : 'Power') : (car.v ? 'Coasting' : 'Stopped');
   const value = !command ? 'Neutral' : car.tv3 ? 'Step '+car.step+' / 7' : Math.round(Math.abs(command)*100)+'%';
   if(el('mode').textContent !== mode) el('mode').textContent = mode;
   el('setpoint').textContent = value;
