@@ -88,12 +88,14 @@ export class CityJunctions {
         if (d.demand) this.demand.add(rec.ctl);
         const p = graph.pointAlong(d.at[0], 0, d.at[1]);
         x += p[0]; y += p[1]; n++;
-        // (one head for two tracks side by side is drawn once, by the record it is shownBy: tools/city_placement.py
-        // mark_approaches, the maintainer's answers, #1234)
+        // (one head for two tracks side by side, or one signal's two records drawn in one place, is drawn once, by the
+        // record it is shownBy: tools/city_placement.py mark_approaches, the maintainer's answers, #1234; one_place, #1399)
         if (!d.drop && !d.shownBy) this.heads.push({ key: h, ctl: rec.ctl, g: g.id, goDir: d.goDir || 'straight', edge: d.at[0], off: d.at[1], dir: d.dir, x: p[0], y: p[1] });
       }
       if (n) this.recs.push({ rec, x: x / n, y: y / n });
     }
+    // a head not drawn -> the head drawn for it (face: a tram whose route passes it sees its aspect on that one)
+    this.drawnBy = new Map(placement.signals.filter((d) => d.shownBy && !d.drop).map((d) => [keyOf(d), d.shownBy]));
     this._sharedHeads(placed);
     this.ctl = new Map();        // ctl -> { J, born, rand, since: Map(group -> the clock its stop began), buttons }
     this.epoch = 0;              // counts the controllers made: a tram's memory knows which it has met
@@ -154,8 +156,9 @@ export class CityJunctions {
       this._passesOf = game.signals;
       this._passes = new Map();
       for (const s of game.signals) {
-        if (!this._passes.has(s.key)) this._passes.set(s.key, []);
-        this._passes.get(s.key).push(s);
+        const k = this.drawnBy.get(s.key) ?? s.key;
+        if (!this._passes.has(k)) this._passes.set(k, []);
+        this._passes.get(k).push(s);
       }
     }
     const s = game.tram.s, passes = this._passes.get(h.key);

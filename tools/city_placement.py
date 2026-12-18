@@ -137,6 +137,8 @@ SWITCH_BEFORE = 1.7  # m before the fork that head's stop line stands: the media
                      # standing within 4 m before a facing switch (0.2-3.7 m, 2026-12-12)
 TRUNK_NEAR = 15.0    # m before a fork: a head on the switch's trunk this near is its approach's head
 SAME_AT = 1.0        # m: two heads on one edge and way this near stand at one stop line
+DRAWN_RIGHT = 2.4    # m right of its stop line the city page draws a tram head with no pole (src/cityDrive.js lookHeads)
+ONE_PLACE = 1.0      # m: heads the page draws this near, facing within 45°, are drawn once (one_place)
 # the maintainer's heads of an approach (data/truth.json tramHeadPlaces, tools/city_heads.py --approach-review, #1234)
 PLACED_REACH = 8.0   # m from the track a head the maintainer clicked stands, on its right
 POLE_TRACKS = 4.0    # m past the track nearest a kept head's pole the tracks it stands for lie (fact_here): a double
@@ -1282,7 +1284,9 @@ def one_head(signals, g, net):
     The one kept: the trunk's, where it has one; else the one of the most walks, its stop line moved SWITCH_BEFORE m
     before the fork (`rule` beforeSwitch). Each other becomes one of its `ways` by the leg it stood on (its fields that
     differ: its junction, the way its GO aspect shows; the stop line is the one kept), its own `leg` ways after it with
-    it; `merged` lists the heads it was. Heads further past (Ohrada from Krejcárek: 21.6 and 23.3 m, the branch to
+    it; `merged` lists the heads it was. A signal alone on the legs whose own ways leave by another leg of the fork
+    (its routes go both ways) moves before the fork the same way, its ways as they were but for a stop line of their own
+    past the fork, which becomes the moved one (#1399). Heads further past (Ohrada from Krejcárek: 21.6 and 23.3 m, the branch to
     Ohrada crossing the opposite track early, the straight one standing at the junction's edge: the maintainer,
     2026-12-12) stay. Returns (signals, counts)."""
     passes, L, n = passes_of(g), net.length, Counter()
@@ -1341,6 +1345,20 @@ def one_head(signals, g, net):
     for t, ls in sorted(legs.items()):
         tr = sorted(trunks.get(t, ()), key=lambda q: q[1])
         if len({leg for _, leg, _ in ls}) < 2 and not tr:
+            # (a signal alone on the fork's legs whose own routes leave by another of them: one head before the fork,
+            # its way by the other leg kept, as the joined heads' (Olšanské náměstí toward Flora: 0.3 m past the fork on
+            # the straight leg, its right turn's way on the trunk; the maintainer, #1399: the head shows straight and
+            # right); none to join
+            for i, leg, _ in ls:
+                r = signals[i]
+                if any(w.get("leg") in passes.get(t, ()) and w["leg"] != leg for w in r.get("ways", ())):
+                    te = t // 2
+                    r["at"] = [te, r2(max(0.0, L[te] - SWITCH_BEFORE) if t % 2 else min(L[te], SWITCH_BEFORE))]
+                    r["dir"], r["rule"] = (1 if t % 2 else -1), "beforeSwitch"
+                    for w in r.get("ways", ()):    # (a way's own stop line past the fork is the moved one's)
+                        if "at" in w and w["at"][0] != te:
+                            del w["at"]
+                    n["heads past a switch moved before it, their routes by its other leg"] += 1
             continue
         if tr:
             base, others = signals[tr[0][0]], ls
@@ -1377,6 +1395,29 @@ def one_head(signals, g, net):
             n["heads at one stop line joined"] += 1
             v.remove(other)
     return [r for i, r in enumerate(signals) if i not in gone], n
+
+
+def one_place(signals, net):
+    """Tram heads the city page draws within ONE_PLACE m of each other, facing within 45°, are drawn once (#1399, "never
+    two models in one place": OSM node 4415534262 at Flora from Olšanské náměstí, its records on the two legs of a fork
+    43.5 m past it, where they cross, drawn 0.13 m apart; and near Flora the other way, OSM's 12200022794 moved before
+    its switch by one_head onto the head the maintainer placed for both tracks side by side). The record of the most
+    walks is drawn, the others `shownBy` its key; each still stops its own route's trams, and the drawn one shows them
+    its aspect (src/cityJunctions.js face). Where: DRAWN_RIGHT m right of the stop line, or the pole the maintainer
+    clicked. How many."""
+    n, spots = 0, []
+    for r in sorted((r for r in signals if not r.get("drop") and not r.get("shownBy")),
+                    key=lambda r: (-(r.get("walks") or 0), head_key(r))):
+        x, y = net.at(*r["at"])
+        hx, hy = (v * r["dir"] for v in net.heading(*r["at"]))
+        p = r["pole"] if r.get("approach") and r.get("pole") else (x + hy * DRAWN_RIGHT, y - hx * DRAWN_RIGHT)
+        keep = next((k for k, q, kx, ky in spots if math.dist(p, q) <= ONE_PLACE and hx * kx + hy * ky > 0.7), None)
+        if keep is None:
+            spots.append((r, p, hx, hy))
+        else:
+            r["shownBy"] = head_key(keep)
+            n += 1
+    return n
 
 
 def stop_before(net, passes, e, m, d, back, depth=0):
@@ -2380,6 +2421,7 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
         + (", ".join(f"{a['id']} {a['stuck']}" for a in apps if a["stuck"]) or "-"))
     signals, n1 = one_head(signals, g, net)
     log(f"one head an approach: {dict(n1)}")
+    log(f"tram heads drawn in one place, drawn once (one_place): {one_place(signals, net)}")
     log(f"OSM signals the answers drop, kept as dropped records for the line's signals there (answered_signals): "
         f"{add_answered(signals, gone_found)} of {len(gone_found)} on the walks")
     out_stops, T, n_behind = [], track_paths.Tracks(g, run), 0
