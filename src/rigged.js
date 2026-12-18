@@ -611,7 +611,20 @@ export function poseRigged(model, state = {}) {
   });
 }
 
-// The level a set is drawn at: 'full', or 'light' (no saloon, doors shut, everything merged; for AI trams
+// For the city's hybrid T3 trial (#705), the merged doors still show the same saloon through
+// the same glass. Share the full level's geometry and materials, leaving the line game's sets alone.
+export function matchRiggedInterior(model) {
+  for (const car of model.userData.cars) {
+    const { full, light } = car.userData.rig;
+    const saloon = full.getObjectByName('R_in'), glass = full.getObjectByName('R_glass');
+    if (!saloon || !glass) return false;
+    if (!light.getObjectByName('R_in')) light.add(saloon.clone());
+    for (const m of light.children) if (m.material?.userData.glass) m.material = glass.material;
+  }
+  return true;
+}
+
+// The level a set is drawn at: 'full', or 'light' (normally no saloon, doors shut, everything merged; for AI trams
 // beyond FULL_OUT). A set at its lighter level is posed as at its full one, which shows again at once.
 export function setRiggedLevel(model, level) {
   const u = model.userData;

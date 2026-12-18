@@ -63,7 +63,7 @@
 // and back in; the ones near the player on its edges (src/cityTrams.js). `&time=HH:MM` sets the clock (08:00 without),
 // `&trams=0` leaves them out.
 import * as THREE from 'three';
-import { Tram, PANTO_FROM_FRONT } from './tram.js';
+import { Tram, PANTO_FROM_FRONT, CAR_PITCH } from './tram.js';
 import { makeT3, placeConsist, poseT3, setConsistLine, setConsistDetail, makeTramSignal, disposeModel, loadVehicle, vehicleAsked, makePerson, pickVehicle, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RunCrowd } from './runCrowd.js';
 import { StopAccess } from './stopAccess.js';
@@ -75,7 +75,7 @@ import { makeView, poseCamera, poseMirror, leadFront, lookMax } from './cameras.
 import { FreeRide, depotEdges, nearestEdge, pickRoute } from './freeRide.js';
 import { Ways, Fleet, carsOf } from './cityRuns.js';
 import { fleetDealer, ourSet } from './vehicleMenu.js';
-import { CityTrams } from './cityTrams.js';
+import { CityTrams, timetableDetail } from './cityTrams.js';
 import { CityJunctions } from './cityJunctions.js';
 import { CityLamps } from './cityLamps.js';
 import { CityTrackSigns } from './cityTrackSigns.js';
@@ -1170,9 +1170,14 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (trams) {
       P.begin('trams pose');
       const k = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)), c = camera.position;
+      const trial = GFX.tramDetail && trams.vehicle === 't3h';
+      // In the cab the cameras are a few metres apart. Protect both with the larger pixel scale.
+      const rearK = trial && mirrorShown() && !insp ? mirror.target.height / (2 * Math.tan(mirror.camera.fov * Math.PI / 360)) : 0;
       for (const n of trams.near.values()) {
         const cars = n.model.userData.cars, a = cars[0].position, b = cars[cars.length - 1].position;
-        setConsistDetail(n.model, k / Math.max(1, Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z))));
+        const distance = Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z));
+        if (trial && n.model.userData.rigged) timetableDetail(n, Math.max(k, rearK) / Math.max(1, distance - CAR_PITCH / 2));
+        else setConsistDetail(n.model, k / Math.max(1, distance));
       }
       P.end();
     }
