@@ -79,6 +79,17 @@ STATE = """() => {
 }"""
 
 
+def begin_paused(page, trip, date, *, stop=0, radio=False):
+    """Begin with timetable trams on an open city page. Freeze before its first driving frame (#1385)."""
+    page.evaluate("""async url => {
+      window.runSeed = 1;
+      if (!await window.cityPage.begin(url)) throw Error('test trip did not start');
+      const A = window.ride;
+      A.paused = true;
+      if (!A.game.onRun || !A.trams) throw Error('missing run or timetable trams');
+    }""", f"?trams=1&temp=autumn&weather=dry&day={date}&trip={trip}&stop={stop}&radio={int(radio)}")
+
+
 def run_page(page, base, trip, date, call):
     page.goto(f"{base}/index.html?line=city&radio=0&trams=0&trip={trip}&day={date}&stop={call}")
     page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun")

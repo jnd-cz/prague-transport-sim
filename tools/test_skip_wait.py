@@ -27,7 +27,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
-from test_run_end import NEEDS, PICK, Quiet  # noqa: E402
+from test_run_end import NEEDS, PICK, Quiet, begin_paused  # noqa: E402
 
 STEP = 0.05
 REST_TRIP = "1_14506_260629"  # line 1's run 1/5, its third trip, into Výstaviště's loop (test_run_turns.py TRIP)
@@ -112,17 +112,7 @@ def main_test(base):
         print(json.dumps(pick))
         assert pick, "no vehicle of two trips chained to its last"
 
-        def begin(trip):
-            # Keep the first measured step independent of navigation time and the forecast.
-            page.evaluate("""async url => {
-              window.runSeed = 1;
-              if (!await window.cityPage.begin(url)) throw Error('wait test trip did not start');
-              const A = window.ride;
-              A.paused = true;
-              if (!A.game.onRun || !A.trams) throw Error('missing run or timetable trams');
-            }""", f"?trams=1&temp=autumn&weather=dry&day={pick['date']}&trip={trip}")
-
-        begin(f"{pick['first']}&stop={pick['firstCall']}")
+        begin_paused(page, pick["first"], pick["date"], stop=pick["firstCall"], radio=True)
         f = page.evaluate(FIND, 60000)
         print(json.dumps(f, ensure_ascii=True))
         check("stop" in f, f"a wait to skip found on the run after {f['i'] * STEP:.0f} s: {f.get('stop')}, {f.get('wait', 0):.0f} s to its departure")
@@ -168,7 +158,7 @@ def main_test(base):
               f"T again: ended {d['left']:.1f} s before the departure after {time.monotonic() - t1:.0f} s, at {d['stop']} ({d['gap']:+.1f} m), doors {d['doors']}, the player's")
 
         # on a terminus's resting track (#1247)
-        begin(f"{REST_TRIP}&radio=0")
+        begin_paused(page, REST_TRIP, pick["date"])
         r = page.evaluate(REST, 200000)
         print(json.dumps(r, ensure_ascii=True))
         check(r.get("offered"), f"standing on the plan's resting track before {r.get('stop')}, {r.get('gap', 0):.0f} m from it, {r.get('wait', 0):.0f} s to its departure: offered")
