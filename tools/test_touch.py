@@ -144,9 +144,55 @@ def shift(browser, port, line, vp, mobile, before=None, script=None, dpr=1):
     return ctx, page, errors
 
 
+def phone_failures(r):
+    """Same checks on the first phone in isolation and across all sizes in a full run."""
+    fails = []
+    if not r["buttons"]:
+        fails.append("no on-screen controls on a phone")
+    if not r["switchHeld"]:
+        fails.append("the held switch button vanished as the contact passed")
+    if r["doors"] != "closed" or r["notch"] != 3 or r["kmh"] <= 1:
+        fails.append(f"the buttons did not drive the tram (doors {r['doors']}, J3 held 1.2 s: lever {r['notch']}, {r['kmh']} km/h)")
+    if r["tap"] != [1, 0] or r["back"] != 0:
+        fails.append(f"the sprung lever: touched and lifted {r['tap']} (want [1, 0]), let go {r['back']} (want 0)")
+    if r["key"][0] != -1 or not -5 <= r["key"][1] <= -3 or r["key"][2] != 0:
+        fails.append(f"S held, its repeat, 1.2 s on, let go: lever {r['key']} (want -1, -3 to -5, 0)")
+    if r["held"] != -6 or r["released"] != 0:
+        fails.append(f"emergency brake held {r['held']}, released {r['released']} (want -6, 0)")
+    if r["stopBrake"] != [-6, -5, 0]:
+        fails.append(f"Space and S held, Space let go, S let go: lever {r['stopBrake']} (want [-6, -5, 0])")
+    if r["stopPedal"] != [-5, 0]:
+        fails.append(f"STOP released with brake pedal held, then lifted: {r['stopPedal']} (want [-5, 0])")
+    if r["orbit"] < 5:
+        fails.append("a drag does not turn the outside view")
+    if r["phoneErrors"]:
+        fails.append(f"page errors: {r['phoneErrors']}")
+    if not r["asked"] or r["noFull"] != [False, "0"]:
+        fails.append(f"full screen: a phone not asked, or 'Not now' still went full screen ({r['noFull']})")
+    if r["pedals"] != [4, -2, 0, 0]:
+        fails.append(f"brake priority, release, cancellation: {r['pedals']}")
+    if min(r["look"]) < .1:
+        fails.append(f"two-axis cab drag: {r['look']}")
+    if max(map(abs, r["forward"])) > .08:
+        fails.append(f"cab still turned after release: {r['forward']}")
+    if r["mirrorTap"][0] <= r["mirrorTap"][1]:
+        fails.append(f"tap to enlarge and restore the mirror: {r['mirrorTap']}")
+    for size, bad in r["layout"].items():
+        if bad:
+            fails.append(f"layout {size}: {'; '.join(bad)}")
+    for size, bad in r["pause"].items():
+        if bad:
+            fails.append(f"pause panel at {size}: {'; '.join(bad)}")
+    pf = r["pauseFs"]
+    if not (pf["label"].startswith("⛶") and pf["in"] and pf["out"] and pf["leave"] != pf["label"]):
+        fails.append(f"⛶ on the pause panel did not enter and leave full screen, or its label stays: {pf}")
+    return fails
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--line", default="17")
+    ap.add_argument("--phone", action="store_true", help="only the first phone drive, including pedals, cab and pause")
     args = ap.parse_args()
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -289,6 +335,14 @@ def main():
             r["pauseFs"] = fs
             r["phoneErrors"] = errors[:3]
             ctx.close()
+            if args.phone:
+                browser.close()
+                print(json.dumps(r))
+                fails = phone_failures(r)
+                if fails:
+                    sys.exit("; ".join(fails))
+                print("touch: phone drive, pedals, view and pause passed")
+                return
             # landscape: the question's yes, full screen again on a start after leaving it, the layout at two sizes
             def yes(page):
                 r["askedL"] = page.is_visible("#fsAsk")
@@ -396,24 +450,7 @@ def main():
     finally:
         server.shutdown()
     print(json.dumps(r))
-    if not r["buttons"]:
-        fails.append("no on-screen controls on a phone")
-    if not r["switchHeld"]:
-        fails.append("the held switch button vanished as the contact passed")
-    if r["doors"] != "closed" or r["notch"] != 3 or r["kmh"] <= 1:
-        fails.append(f"the buttons did not drive the tram (doors {r['doors']}, J3 held 1.2 s: lever {r['notch']}, {r['kmh']} km/h)")
-    if r["tap"] != [1, 0] or r["back"] != 0:
-        fails.append(f"the sprung lever: touched and lifted {r['tap']} (want [1, 0]), let go {r['back']} (want 0)")
-    if r["key"][0] != -1 or not -5 <= r["key"][1] <= -3 or r["key"][2] != 0:
-        fails.append(f"S held, its repeat, 1.2 s on, let go: lever {r['key']} (want -1, -3 to -5, 0)")
-    if r["held"] != -6 or r["released"] != 0:
-        fails.append(f"emergency brake held {r['held']}, released {r['released']} (want -6, 0)")
-    if r["stopBrake"] != [-6, -5, 0]:
-        fails.append(f"Space and S held, Space let go, S let go: lever {r['stopBrake']} (want [-6, -5, 0])")
-    if r["stopPedal"] != [-5, 0]:
-        fails.append(f"STOP released with brake pedal held, then lifted: {r['stopPedal']} (want [-5, 0])")
-    if r["orbit"] < 5:
-        fails.append("a drag does not turn the outside view")
+    fails.extend(phone_failures(r))
     tb = r["tablet"]
     d, pi = tb["drag"], tb["pinch"]
     if d["cancel"] or d["move"] < 30 or d["first"] < 1 or d["last"] < 1:
@@ -421,31 +458,16 @@ def main():
                      f"stopped turning (m moved in its halves: {d['first']}, {d['last']}): {tb}")
     if pi["cancel"] or pi["move"] < 60 or pi["first"] + pi["last"] < 1 or tb["zoom"] != 1 or tb["errors"]:
         fails.append(f"a pinch on a tablet: the browser took it, the page zoomed or the view did not: {tb}")
-    if r["phoneErrors"]:
-        fails.append(f"page errors: {r['phoneErrors']}")
     if any(r["deskButtons"]):
         fails.append("on-screen controls shown on a desktop")
     if r["deskCoarse"] != {"menu": [False, False], "afterFull": False, "shift": False, "errors": []}:
         fails.append(f"a desktop reporting a coarse pointer without touch: controls shown, or changed by ⛶ (#675): {r['deskCoarse']}")
     if r["deskStored"] != {"marked": True, "shift": True, "errors": []}:
         fails.append(f"a desktop with the controls switched on: not shown, or the menu's 🎮 does not say so: {r['deskStored']}")
-    if not r["asked"] or r["noFull"] != [False, "0"]:
-        fails.append(f"full screen: a phone not asked, or 'Not now' still went full screen ({r['noFull']})")
     if not r["askedL"] or not r["fullAgain"]:
         fails.append("full screen: 'Full screen' or the next start after leaving it did not enter it")
     if any(r["deskAsked"]):
         fails.append("full screen asked on a desktop")
-    if r["pedals"] != [4, -2, 0, 0]:
-        fails.append(f"brake priority, release, cancellation: {r['pedals']}")
-    if min(r["look"]) < .1:
-        fails.append(f"two-axis cab drag: {r['look']}")
-    if max(map(abs, r["forward"])) > .08:
-        fails.append(f"cab still turned after release: {r['forward']}")
-    if r["mirrorTap"][0] <= r["mirrorTap"][1]:
-        fails.append(f"tap to enlarge and restore the mirror: {r['mirrorTap']}")
-    for size, bad in r["layout"].items():
-        if bad:
-            fails.append(f"layout {size}: {'; '.join(bad)}")
     wb = r["wayBack"]
     if wb != {"off": True, "toggle": True, "factsOff": False, "back": True, "factsOn": True, "errors": []}:
         fails.append(f"controls switched off on a phone: no way back in the shift, or the note's facts miss it: {wb}")
@@ -459,12 +481,6 @@ def main():
     m = r["manifest"]
     if m["display"] != "fullscreen" or m["orientation"] != "any" or any(st != 200 or "image/png" not in (ct or "") for st, ct in m["icons"]):
         fails.append(f"the web manifest or its icons: {m}")
-    for size, bad in r["pause"].items():
-        if bad:
-            fails.append(f"pause panel at {size}: {'; '.join(bad)}")
-    pf = r["pauseFs"]
-    if not (pf["label"].startswith("⛶") and pf["in"] and pf["out"] and pf["leave"] != pf["label"]):
-        fails.append(f"⛶ on the pause panel did not enter and leave full screen, or its label stays: {pf}")
     if r["landscapeErrors"]:
         fails.append(f"page errors in landscape: {r['landscapeErrors']}")
     (w0, h0), (w1, h1) = r["mirror"].values()

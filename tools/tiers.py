@@ -303,6 +303,7 @@ FOCUS = [
     (("tools/snapshot.py",), ("snapshot_*", "data_release")),
     (("src/mintPeople.js", "src/passengerView.js", "src/people.js", "src/passengers/*", "assets/*mint*"),
      ("people", "consist", "run_walkers")),
+    (("src/passengers/*", "src/stopCrowd.js", "src/runCrowd.js"), ("run_passengers",)),
     (("src/cityJunctions.js", "src/junction.js", "src/lineJunctions.js"), ("city_signals",)),
     (("src/cityRun.js", "src/runPicker.js", "src/runMenu.js"), ("run_picker", "run_ride")),
     (("src/cityLandmarks.js",), ("landmarks",)),

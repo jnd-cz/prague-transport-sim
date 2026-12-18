@@ -63,6 +63,13 @@ class Plan(unittest.TestCase):
             self.assertEqual(test_all.test_args(name, group, True), ["--synthetic"])
             self.assertEqual(test_all.test_args(name, group, False), [])
 
+    def test_each_short_page_check_has_distinct_full_coverage(self):
+        for name in ("test_run_passengers.py", "test_touch.py", "test_city_signals.py"):
+            focused = test_all.test_args(name, "functional", True)
+            self.assertTrue(focused)
+            self.assertEqual(test_all.test_args(name, "functional", False), [])
+            self.assertEqual(test_all.kind_of(name), "browser")
+
     def test_full_keeps_each_file_and_timings_are_exclusive(self):
         rows = [("test_one.py", "-I", [])] + [(t, "browser", []) for t in sorted(test_all.TIMINGS | test_all.SMOKE.keys())]
         batches = dict(test_all.groups(rows, "browser"))

@@ -1779,7 +1779,9 @@ go into a "Findings" section of the PR.
 - For the first checks (#1385), `python -I tools/test_all.py --quick --list` explains the diff against
   `origin/main` (or `--base BRANCH`), focused files, missing inputs and wider checks. Omit `--list` to run the
   selection. It includes the smoke drives for game changes. The quick people and ground mesh checks use synthetic
-  fixtures. The full people ride and the all-line ground audit have separate result keys from these short runs.
+  fixtures. Quick page checks cover a boarding transfer, signal controllers and reference heads, and a phone
+  drive. The full rides, device matrix and all-line ground audit have separate result keys. The printed
+  follow-up commands include every affected full page test.
   Unknown changes require the full matrix. Retain the five-seed comparisons for simulation changes. For a release, verify one unchanged candidate on pinned inputs, then rehearse the
   deploy, restore and live checks. A partial selection cannot sign off a release.
 - For a short edit loop with large pinned inputs, `python -I tools/test_all.py --quick --no-cache` runs the
