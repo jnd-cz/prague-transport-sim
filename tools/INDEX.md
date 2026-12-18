@@ -222,6 +222,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `track_beds.py` (-P -E): Every drawn track's bed width, each side, by its style and the survey (#547). · docs/world-build.md › The city's steps
 - `track_bridges.py` (-P -E): Track on a Mosty 3D bridge: the structures OSM does not tag, for the track-height structure mask (#192).
 - `track_context.py` (-P -E): Track construction evidence for height checks; a default panel drawing is not survey proof.
+- `track_cover.py` (-P -E): Whether the city's track can be seen (#1407): its rails as the page draws them over the tiles'… · docs/world-build.md › Tile layers
 - `track_curve.py` (-P -E): The drawn track in plan as smooth curves through the surveyed points, continuous in direction at every node (#204).
 - `track_decks.py` (-P -E): Level-aware ZPS surface checks and deck fallback; offsets come only from truth facts.
 - `track_graph.py` (-P -E): The city's track graph as a built file (#715 step 1; docs/decisions/2026-11-29-city-data-model.md §1, §2, §6).

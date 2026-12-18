@@ -162,7 +162,7 @@ def rails(heights):
 
 def drawn_rails(heights, graph):
     """rail(edge, m) as the tiles' tracks draw it (tools/tile_tracks.py edge_points: the heights at the edge's own
-    points, straight between them), None where the edge has none: a span hangs over the rail as drawn (the heights
+    points and where the profile bends between them, #1407, straight between those), None where the edge has none: a span hangs over the rail as drawn (the heights
     every 2 m hold steps a track point's line passes over: 0.35 m on edge 2536, whose span hung 0.34 m off the drawn
     rail)."""
     import tile_tracks

@@ -450,7 +450,7 @@ The ground and object files cover the same 500 m grid. See `tools/tile_objects.p
 | Layer | Source and placement |
 |---|---|
 | Buildings and trees | `tools/tile_objects.py` fits building and bridge geometry. `tools/tile_trees.py` decides tree placement and crowns at build time |
-| Tracks and overhead | `tools/tile_tracks.py` clips track samples to tiles. `src/tileOverhead.js` draws spans from track and feature data |
+| Tracks and overhead | `tools/tile_tracks.py` clips track samples to tiles, with a point wherever the profile bends more than 2 mm from the straight line the page draws (#1407: without them 12,052 rail samples lay under their own bed). `src/railStrip.js` draws each rail as a strip with the rail's profile: grooved in its bed, a head with its sides over it. `python -P -E tools/track_cover.py` measures the drawn rails under the ground and the track by style and area. `src/tileOverhead.js` draws spans from track and feature data |
 | Crossings | `tools/tile_zebras.py` places painted bars on the ground |
 | Platforms | `tools/tile_platforms.py` places strips, signs and shelters from the survey and placement records |
 | Tunnels and bridges | `tools/tile_tunnels.py` supplies vaults and portals. `tools/tile_decks.py` supplies raised surfaces. `tools/bridge_ways.py` handles ways on bridges without survey decks |
