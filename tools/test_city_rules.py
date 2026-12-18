@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
 from test_run_depot import TRIP as DEPOT_TRIP  # noqa: E402
-from test_run_end import NEEDS, PICK, Quiet  # noqa: E402
+from test_run_end import NEEDS, PICK, Quiet, begin_paused  # noqa: E402
 
 STEP = 0.05
 
@@ -135,7 +135,7 @@ BLINK = """async (secs) => {
     if (v && v !== last) at.push({ side: v, s: +R.s.toFixed(0), turn: L.turns.some((x) => R.s >= x.s0 && R.s <= x.s1), kerb: L.kerb.some((k) => Math.abs(k - R.s) < 70) });
     last = v;
   }
-  return { turns: L.turns.length, kerb: L.kerb.length, calls, shown, at: at.slice(0, 8), s: R.s };
+  return { turns: L.turns.length, kerb: L.kerb.length, calls, shown, at, s: R.s };
 }""" % (STEP, STEP, STEP)
 
 
@@ -184,14 +184,14 @@ def main_test(base):
         check(9.9 <= r["rerailed"] <= 10.2, f"set back on the rails after a derailment: held {r['rerailed']} s to recover")
         check(r["sand"] == 1, f"the sand box after a trip's end: {r['sand']} (was 0.2)")
 
-        page.goto(f"{base}/index.html?line=city&radio=0&trip={pick['first']}&day={pick['date']}")
-        page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun && window.ride.trams")
+        begin_paused(page, pick["first"], pick["date"])
         b = page.evaluate(BLINK, 900)
-        print(json.dumps(b, ensure_ascii=True))
         calls = b["calls"]
         check(calls["street"] > 0 and calls["platform"] > 0 and calls["exact"],
               f"kerb indicators only at the street stops: {b['kerb']} targets for {calls}")
+        # Repeated braking at a kerb can fill the first eight events before the first turn.
         turned = [x for x in b["at"] if x["turn"]]
+        print(json.dumps(dict(b, events=len(b["at"]), at=b["at"][:8]), ensure_ascii=True))
         check(b["turns"] > 0 and b["shown"]["left"] + b["shown"]["right"] > 0 and turned,
               f"the autopilot's indicators: {b['turns']} turns and {b['kerb']} kerb stops on the route, shown {b['shown']} s, at turns {turned[:3]}")
 
