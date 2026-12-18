@@ -63,6 +63,7 @@ from cant import CANT_MAX  # noqa: E402
 import cross_level as CL  # noqa: E402
 import edge_lists  # noqa: E402
 import edge_styles  # noqa: E402
+import city_cache  # noqa: E402
 from line_heights import ACROSS_MAX, ACROSS_MIN, ANGLE  # noqa: E402
 import sources  # noqa: E402
 
@@ -242,6 +243,60 @@ def edge_cross_level(city, e, built=None):
 def path_levels(city, edges):
     built = {}
     return [edge_cross_level(city, e, built) for e in edges]
+
+
+def path_store(folder, root=ROOT):
+    """Keep global geometry and height dependencies conservative. Only the survey and the OSM
+    queries depend on optional tile coverage. Key those by the ordered hits on the path."""
+    import geo
+    import ipr_dtm
+    files = [os.path.join(root, "data", "city." + n + ".json") for n in
+             ("graph", "speeds", "structures", "platforms", "heights", "curvature", "styles", "decks")]
+    files.extend([os.path.join(root, "data", "truth.json"), ipr_dtm.TIF, os.path.join(geo.GRID_DIR, geo.GRID)])
+    shared = [city_cache.file_hash(p) for p in files]
+    shared += [city_cache.file_hash(ipr_dtm.FILLS) if os.path.exists(ipr_dtm.FILLS) else None,
+               geo.pyproj.__version__, geo.pyproj.proj_version_str, ipr_dtm.PILLOW_LZW,
+               getattr(getattr(ipr_dtm, "Image", None), "__version__", None)]
+    return city_cache.Store(folder, ("edge_cross_level", "cross_level", "edge_styles", "line_heights",
+                                     "di_network", "di_tracks", "edge_lists", "track_paths", "track_graph", "route",
+                                     "track_profile", "track_beds", "height_answers", "edge_lift", "placement",
+                                     "geo", "ipr_dtm", "ipr_pits", "sources", "cant", "platform_match", "track_curve"), shared)
+
+
+def path_keys(city, groups, store):
+    areas, roads, nodes = ([city_cache.digest(row) for row in rows] for rows in
+                           (city.areas, city.roads, city.nodes))
+
+    def hits(tree, hashes, box):
+        if tree is None:
+            return []
+        return [hashes[int(k)] for k in sorted(tree.query(box, predicate="intersects"))]
+
+    for edges in groups:
+        line = shapely.LineString(edge_styles.chain(city.T, edges[0])[0])
+        box = line.buffer(edge_styles.NEAR)
+        yield store.key(edges, hits(city.area_tree, areas, line.buffer(NEAR)),
+                        hits(city.road_tree, roads, box), hits(city.node_tree, nodes, box))
+
+
+def fill_levels(city, todo, levels, jobs, start, store=None):
+    """Cache only the path values before the common surface and node joins."""
+    if store is None:
+        edge_styles.fill_paths(city, todo, levels, path_levels, jobs, start)
+        return
+    groups = edge_styles.path_groups(city.T, todo)
+    missing = []
+    for edges, key in zip(groups, path_keys(city, groups, store), strict=True):
+        body = store.get(key)
+        if body is None:
+            missing.append((edges, key))
+        else:
+            for e, v in zip(edges, json.loads(body), strict=True):
+                levels[e] = v
+    print(f"  cross level: reused {len(groups) - len(missing)} of {len(groups)} paths", flush=True)
+    edge_styles.fill_paths(city, [e for edges, _ in missing for e in edges], levels, path_levels, jobs, start)
+    for edges, key in missing:
+        store.put(key, json.dumps([levels[e] for e in edges], separators=(",", ":")).encode())
 
 
 def level_at(v, t, step=CL.STEP, length=None):
@@ -517,7 +572,8 @@ def main():
         if doc["graph"] != city.build:
             sys.exit(f"{os.path.relpath(OUT, ROOT)} is of graph {doc['graph']}, the graph is {city.build}: write it first")
         levels, todo = doc.get("asRead") or doc["crossLevel"], ()
-    edge_styles.fill_paths(city, todo, levels, path_levels, args.jobs, t0)
+    folder = city_cache.directory("cross-level") if not (args.check or args.written) else None
+    fill_levels(city, todo, levels, args.jobs, t0, path_store(folder) if folder else None)
     read, length = levels, city.T.length
     levels, common = surface(city, read)
     print(f"one surface where {TRACKS} and more tracks lie together: {common / 1000:.1f} km of track take its fall; {time.time() - t0:.0f} s", flush=True)

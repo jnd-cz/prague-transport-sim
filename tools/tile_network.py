@@ -62,7 +62,9 @@ the mean of its stations' heights), `footways` (the footway build) and `roads` (
   tram does not; a car on a lane beside the tram (over PASS m right of the axis: Újezd, Dělnická, Vysočanská from
   the centre) stops behind the tram that enters the stop and enters the area once the tram moves again (after its
   doors close would do). The rule is the traffic's (#1190).
-The header names the lanes file it read (`lanes`, its `build`): the lanes' numbers are that file's.
+The tile's `laneKey` identifies its ordered lane records. Crossing and stop lane numbers are local slots.
+The index entry's `laneIds` maps slots to the current city lane numbers and `lanes` names their build.
+Older headers with `lanes` already use city numbers. Renumbering elsewhere now changes only the index.
 
 The payload, little-endian: every run's points x, y as Int32 mm from `o` (the footway build's own mm: a point two tiles
 share is the same in both), then, Int16, every run's stations' z (cm from
@@ -73,6 +75,7 @@ The lanes' own heights are a road edge's moved across (a lane is its edge's line
 offset on the lane's side.
 """
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -84,6 +87,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 import tile_file  # noqa: E402
+import city_cache  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYER = "network"
@@ -660,6 +664,55 @@ def read(blob):
     return h, {"points": P, "z": Z, "sides": S, "ways": W}
 
 
+class GroundSamples:
+    """Cache per source tile. A run can extend past its tile and road slopes sample either side."""
+
+    def __init__(self, folder, T, E0, N0):
+        self.store = city_cache.Store(folder, ("tile_network", "tile_objects", "tile_file", "network"), [T, E0, N0])
+        self.files = {}
+        self.used = self.total = 0
+
+    def __call__(self, tile, path, x, y, calculate):
+        if path not in self.files:
+            self.files[path] = city_cache.file_hash(path)
+        key = self.store.key(tile, self.files[path], hashlib.sha256(x).hexdigest(), hashlib.sha256(y).hexdigest())
+        self.total += len(x)
+        body = self.store.get(key)
+        if body is not None and len(body) == 8 * len(x):
+            self.used += len(x)
+            return np.frombuffer(body, dtype="<f8")
+        z = calculate()
+        self.store.put(key, np.asarray(z, dtype="<f8").tobytes())
+        return z
+
+
+def city_doors(F, idx, lines, T, E0, N0, log):
+    """The walked graph and OSM extract determine doors independently of lanes and ground coverage."""
+    import geo
+    import osm_local
+    import scipy
+    folder = city_cache.directory("network-doors")
+    store = None
+    if folder and osm_local.available():
+        import stepcache
+        packages = stepcache.versions(["osmium"])
+        store = city_cache.Store(folder, ("tile_network", "city_osm", "geo", "osm_local"),
+                                 [T, E0, N0, scipy.__version__, geo.pyproj.__version__, geo.pyproj.proj_version_str, packages])
+        key = store.key(city_cache.file_hash(osm_local.PRAHA), city_cache.file_hash(os.path.join(geo.GRID_DIR, geo.GRID)),
+                        city_cache.digest(F))
+        body = store.get(key)
+        if body is not None:
+            stepcache.reused_reads({"packages": packages}, ROOT)
+            rows, counts = json.loads(body)
+            log(f"  reused doors in {len(rows)} tiles")
+            return {tuple(k): v for k, v in rows}, Counter(counts)
+    rings, entrances = osm_doors(log=log)
+    result, counts = doors(rings, entrances, F, idx, lines, T, E0, N0) if rings or entrances else ({}, Counter())
+    if store:
+        store.put(key, json.dumps([list(result.items()), counts], separators=(",", ":")).encode())
+    return result, counts
+
+
 def build(F, R, H, P, ground, T, E0, N0, rings=(), entrances=(), only=None, log=print, lanes=None, S=None, G=None):
     """{tile: (runs, ways, crossings, doors, accesses, stop lanes)} and the counts. `only`: the tiles (e, n) kept, None
     all; lanes: data/city.lanes.json, S: data/city.placement.json, G: data/city.graph.json (without them the crossings
@@ -687,7 +740,10 @@ def build(F, R, H, P, ground, T, E0, N0, rings=(), entrances=(), only=None, log=
     sls, cs, no_lanes = stop_lanes(S, G, R, lanes, T, E0, N0) if (lanes and S and G) else ({}, Counter(), [])
     idx, lines, tree = walk_lines(F, walked_all)
     acs, ca, far = accesses(P, F, idx, lines, tree, T, E0, N0)
-    ds, cd = doors(rings, entrances, F, idx, lines, T, E0, N0) if (rings or entrances) else ({}, Counter())
+    if rings is None:
+        ds, cd = city_doors(F, idx, lines, T, E0, N0, log)
+    else:
+        ds, cd = doors(rings, entrances, F, idx, lines, T, E0, N0) if (rings or entrances) else ({}, Counter())
     keys = {k for d in (runs, ways, xs, ds, acs, sls) for k in d if keep(k)}
     out = {k: (runs.get(k, []), ways.get(k, []), xs.get(k, []), ds.get(k, []), acs.get(k, []), sls.get(k, [])) for k in keys}
     counts = {"largest component's share of the walked km": round(share, 4), "footways": dict(cf), "roads": dict(cr),
@@ -696,12 +752,45 @@ def build(F, R, H, P, ground, T, E0, N0, rings=(), entrances=(), only=None, log=
     return out, counts
 
 
-def write(out, graph, builds, index, root=ROOT, only=None):
+class LaneRefs:
+    """Local slots in order of use. Two strips on one edge can have the same kind, direction and i."""
+
+    def __init__(self, lanes):
+        self.lanes = lanes["lanes"]
+        self.rules = [lanes["roads"], lanes["station"], lanes["kinds"], self.lanes["smooth"]]
+        self.taxi = set(self.lanes["taxi"])
+        self.ordinal = []
+        seen = Counter()
+        for e in self.lanes["edge"]:
+            self.ordinal.append(seen[e])
+            seen[e] += 1
+
+    def record(self, i):
+        if not 0 <= i < len(self.ordinal):
+            raise ValueError(f"unknown lane {i}")
+        return [self.ordinal[i], *[self.lanes[k][i] for k in ("edge", "dir", "i", "kind", "off", "w", "from", "to")],
+                self.lanes["on"].get(str(i)), i in self.taxi]
+
+    def local(self, xs, sls):
+        slots = {}
+
+        def slot(i):
+            return slots.setdefault(i, len(slots))
+
+        crossings = [dict(x, lanes=[slot(i) for i in x.get("lanes", [])]) for x in xs]
+        stops = [[s, slot(i), *rest] for s, i, *rest in sls]
+        key = city_cache.digest([self.rules, [self.record(i) for i in slots]])[:32]
+        return crossings, stops, {"laneKey": key, "laneIds": list(slots)}
+
+
+def write(out, graph, builds, index, root=ROOT, only=None, refs=None):
     """The tiles' files and their part of data/tiles.json (the other layers' entries kept): {bytes a tile, outside}."""
     from atomic import replacing
     from geo import tile_box
     names = {(t["e"], t["n"]): t["name"] for t in index.get("tiles") or []}
     entries = {t["name"]: t for t in index.get("tiles") or []}
+    if only is not None and refs and index.get("layers", {}).get(LAYER, {}).get("lanes") not in (None, builds["lanes"]):
+        raise ValueError("the lanes changed: rebuild the full network before selecting tiles")
     if only is None:
         for t in entries.values():
             t.pop(LAYER, None)
@@ -716,10 +805,15 @@ def write(out, graph, builds, index, root=ROOT, only=None):
             outside["accesses"] += len(acs)
             outside["stop lanes"] += len(sls)
             continue
-        blob = network_file(name, graph, builds, tile_box(e, n), runs, ways, xs, ds, acs, sls)
+        mapping, header = {}, builds
+        if refs:
+            xs, sls, mapping = refs.local(xs, sls)
+            mapping["lanes"] = builds["lanes"]
+            header = {"footways": builds["footways"], "roads": builds["roads"], "laneKey": mapping["laneKey"]}
+        blob = network_file(name, graph, header, tile_box(e, n), runs, ways, xs, ds, acs, sls)
         tile_file.put(name, LAYER, blob, root)
         keep.add(tile_file.name_of(name, LAYER))
-        entries[name][LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": len(runs)}
+        entries[name][LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": len(runs), **mapping}
         sizes.append(len(blob))
     if only is None:
         tile_file.prune((LAYER,), keep, root, list(entries.values()))
@@ -737,12 +831,30 @@ def write(out, graph, builds, index, root=ROOT, only=None):
 
 
 def brotli_sizes(names, root=ROOT):
+    """Keep the quality-11 size for each distinct layer, independent of lane numbering."""
     import brotli
+    quality = 11
+    folder = city_cache.directory("network-brotli")
+    store = city_cache.Store(folder, ("tile_network",), [brotli.__version__, quality]) if folder else None
+    reused = 0
     out = []
     for n in names:
         b = tile_file.blob(n, LAYER, root)
-        if b is not None:
-            out.append(len(brotli.compress(b, quality=11)))
+        if b is None:
+            continue
+        if store:
+            key = store.key(hashlib.sha256(b).hexdigest())
+            body = store.get(key)
+            if body is not None and len(body) == 8:
+                out.append(int.from_bytes(body, "little"))
+                reused += 1
+                continue
+        size = len(brotli.compress(b, quality=quality))
+        out.append(size)
+        if store:
+            store.put(key, size.to_bytes(8, "little"))
+    if store:
+        print(f"  reused {reused} of {len(out)} network Brotli sizes")
     return out
 
 
@@ -781,12 +893,15 @@ def main(argv=None):
     if a.tiles:
         by = {t["name"]: (t["e"], t["n"]) for t in index["tiles"]}
         only = {by[n] for n in a.tiles.split(",")}
-    rings, ents = ([], []) if a.no_doors else osm_doors(log=print)
-    print(f"read in {time.time() - t0:.0f} s; {len(rings):,} buildings, {len(ents)} metro entrances")
-    ground = tile_objects.CityGround(index)
-    out, counts = build(F, R, H, P, ground, T, E0, N0, rings, ents, only, lanes=lanes, S=S, G=G)
+    print(f"read in {time.time() - t0:.0f} s")
+    folder = city_cache.directory("network-ground")
+    samples = GroundSamples(folder, T, E0, N0) if folder else None
+    ground = tile_objects.CityGround(index, samples=samples)
+    out, counts = build(F, R, H, P, ground, T, E0, N0, [] if a.no_doors else None, only=only, lanes=lanes, S=S, G=G)
+    if samples:
+        print(f"  reused {samples.used:,} of {samples.total:,} network ground samples")
     builds = {"footways": F["build"], "roads": R["build"], "lanes": lanes.get("build")}
-    res = write(out, graph, builds, index, only=only)
+    res = write(out, graph, builds, index, only=only, refs=LaneRefs(lanes))
     sizes = res["sizes"]
     names = [t["name"] for t in index["tiles"] if LAYER in t and (only is None or (t["e"], t["n"]) in only)]
     br = brotli_sizes(names)

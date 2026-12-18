@@ -167,14 +167,18 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
             extra.extend([(x0, y0), (x1, y1)])
             cells.update((i, j) for i in range(math.floor(x0 / 40), math.floor(x1 / 40) + 1)
                          for j in range(math.floor(y0 / 40), math.floor(y1 / 40) + 1))
+    rail_cells = set()
     for p in line["path"] + line.get("pathBack", []):
         for dx in (-2, -1, 0, 1, 2):
             for dy in (-2, -1, 0, 1, 2):
-                cells.add((int(p[0] // 40) + dx, int(p[1] // 40) + dy))
+                rail_cells.add((int(p[0] // 40) + dx, int(p[1] // 40) + dy))
+    cells.update(rail_cells)
 
 
-    def in_corridor(q):
-        return (int(q[0] // 40), int(q[1] // 40)) in cells
+    def reaches(loc, grid):
+        def inside(q):
+            return (int(q[0] // 40), int(q[1] // 40)) in grid
+        return any(map(inside, loc[::max(1, len(loc) // 50)])) or any(map(inside, loc))
 
 
     def walk(geom):
@@ -445,7 +449,7 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
                 for rings in walk(f["geom"]):
                     outer = rings[0]
                     loc = [local(x, y) for x, y, *_ in outer]
-                    if not any(in_corridor(q) for q in loc[:: max(1, len(loc) // 50)]) and not any(in_corridor(q) for q in loc):
+                    if not reaches(loc, cells):
                         continue
                     level = f.get("UrovenUmisteniObjektuZPS") or 0
                     same = (cls, level, tuple((p[0], p[1]) for p in outer))
@@ -453,14 +457,14 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
                         n_copies += 1
                         continue
                     seen_areas.add(same)
-                    found.append((cls, level, rings))
+                    found.append((cls, level, rings, bool(extra) and not reaches(loc, rail_cells)))
         if place is not None:
             print(f"  areas of {package.district} in {time.perf_counter() - started:.2f} s")
     read_lines(gpkg.near_boxes([(min(p[0] for p in r), min(p[1] for p in r), max(p[0] for p in r), max(p[1] for p in r))
-                                for _, _, rings in found for r in rings if r], 5))
+                                for _, _, rings, _ in found for r in rings if r], 5))
     footings = []
     started = time.perf_counter()
-    for cls, level, rings in found:
+    for cls, level, rings, added in found:
         outer = rings[0]
         if cls == FOOTING:  # (its outline's heights as a wall's: its top and its foot by design)
             r0, miss = ring(outer, level, "wall") if level == 0 else ([], 0)
@@ -472,6 +476,8 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
             dropped += 1
             continue  # mostly unknown heights: would be a flat sheet at a guessed level
         a = {"c": cls, "l": level, "r": r0}
+        if added:
+            a["_extra"] = True  # keep through median removal and deck splits, consumed before kerbs
         holes = [ring(h, level, cls)[0] for h in rings[1:] if len(h) > 3]
         if holes:
             a["h"] = holes
@@ -647,9 +653,10 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
         print("kerbs: no OSM structures read (no extract, or no pyosmium): only the survey says what is on another level")
     _truth = os.path.join(root, "data", "truth.json")
     kerb_facts = json.load(open(_truth, encoding="utf-8")).get("kerbFacts", {}).get("places", []) if os.path.exists(_truth) else []
+    added_areas = {i for i, a in enumerate(areas) if a.pop("_extra", False)}
     kerb_report = kerbs.apply(areas, lambda x, y: _ipr.sample(x + F.E0, y + F.N0),
                               kerbs.surroundings(areas, kerbs.lines(wall_lines), kerb_structures), kerb_facts, kerb_low,
-                              kerb_crossings, kerb_nodes)
+                              kerb_crossings, kerb_nodes, added_areas=added_areas)
     print("kerbs:", kerb_report["areas"], f"platform steps {kerb_report['platformSteps']}",
           f"{len(kerb_report['review'])} areas where the terrain disagrees",
           f"({sum('osmKerb' in e for e in kerb_report['review'])} with an OSM lowered or flush kerb);",
