@@ -1928,7 +1928,7 @@ def lamp_buildings(points, root=ROOT, near=LAMP_NEAR_BLD):
     return out
 
 
-def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None):
+def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None, routed=None):
     """Each facing switch's lamp (`lamp`: [x, y, mount], where its box hangs) beside the track, where the maintainer has
     it (#1252: past the switch, the closest pole on the right the cab sees; 2026-12-14: "put them on side, and make sure
     they're not placed inside buildings"): on the closest support right of all its ways (a pole 0, LAMP_OFF m from its
@@ -2080,7 +2080,7 @@ def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None):
                 n["paired"] += 1
             else:
                 log and log(f"  {rec['id']}: no clear place left of its ways for {rec['secondNumber']}")
-    n.update(lamps_beside(switches, net, g, buildings, log))
+    n.update(lamps_beside(switches, net, g, buildings, log, routed))
     return n
 
 
@@ -2099,7 +2099,7 @@ def face_point(net, passes, t, d=FACE_FROM):
     return tuple(net.at(k >> 1, 0.0) if k & 1 == 0 else net.at(k >> 1, net.length[k >> 1]))
 
 
-def lamps_beside(switches, net, g, buildings=(), log=None):
+def lamps_beside(switches, net, g, buildings=(), log=None, routed=None):
     """Lamps of close switches hung side by side (the maintainer, 2026-12-18: "place them side by side when it makes
     sense for nearby switches so they don't get hidden one behind another", 685P and 685L). Every lamp gets the point
     it faces, `lampFaces` (face_point). A facing switch whose next facing switch lies on one of its legs within
@@ -2113,7 +2113,10 @@ def lamps_beside(switches, net, g, buildings=(), log=None):
     - both turning one way (L1 then L2), or one of no side: the second's lamp LAMP_PAIR m beside the first's, farther
       from the track, on its mount (the switch met first nearer the track: the maintainer, 2026-12-18).
     The lamp moved off a pole's or a wall's place holds on by an arm to the one it hangs beside (`lampArm`: where
-    the arm meets it). A pair with no free place beside stays as it was, logged. Counts: beside, its kinds, no room."""
+    the arm meets it). A pair with no free place beside stays as it was, logged. Only the timetable's track: both
+    switches' ways in on `routed` (the edges the timetable's routes run on; None: every track). A depot's switches are
+    mostly thrown by hand and stay as hang_lamps hangs them (the maintainer, 2026-12-18: "they don't need to be grouped
+    together"). Counts: beside, its kinds, no room, off the timetable's track."""
     a, b = g["edges"]["a"], g["edges"]["b"]
     ends = defaultdict(list)
     for i in range(len(a)):
@@ -2211,6 +2214,9 @@ def lamps_beside(switches, net, g, buildings=(), log=None):
                     or net.length[k >> 1] > LAMP_PAIR_NEAR):
                 continue
             if max(covered(r1, r1["lamp"], s2["lamp"]), covered(r1, s2["lamp"], r1["lamp"])) <= LAMP_HIDE:
+                continue
+            if routed is not None and not (r1["trunk"] >> 1 in routed and k >> 1 in routed):
+                n["beside: off the routes"] += 1
                 continue
             _, nx, ny, hx, hy = frame(r1)
             ux, uy = -hy, hx                                   # (left of the way in)
@@ -2666,6 +2672,9 @@ def write(res, g, dst=OUT, speeds=None, feats=None, log=print, lamps=(), buildin
     """`buildings`: what the lamps keep out of (lamp_buildings; None: read here); `switch_nodes`: OSM's switch nodes
     (osm_switches; None: read here)."""
     supports, shelters, by = overhead(feats)
+    # (the edges the timetable's routes run on, as the page's src/freeRide.js depotEdges reads them: the lamps of close
+    # switches side by side there only, lamps_beside)
+    routed = {pc[0] for w in res.get("walks") or [] if getattr(w, "route", None) for pc in w.pieces} or None
     if res.get("switches") and res.get("net"):
         nn = number_switches(res["switches"], res["net"], osm_switches() if switch_nodes is None else switch_nodes,
                              facts=numbers)
@@ -2673,14 +2682,15 @@ def write(res, g, dst=OUT, speeds=None, feats=None, log=print, lamps=(), buildin
         if buildings is None:
             xy = [res["net"].at(r["at"][0], r["at"][1]) for r in res["switches"]]
             buildings = lamp_buildings(xy)
-        n = hang_lamps(res["switches"], res["net"], g, supports, lamps, buildings, log)
+        n = hang_lamps(res["switches"], res["net"], g, supports, lamps, buildings, log, routed)
         log(f"switch lamps: {n['pole']} on a pole, {n['wall']} on a wall, {n['wire']} from the wire beside the track "
             f"({n['left']} left for lack of room on the right, {n['paired']} paired); none at {n['hall']} in a hall and "
             f"{n['none']} with no place beside the track; {n['answered']} shown as the maintainer answered "
             f"(data/truth.json switchLamps), {n['sides ahead']} left and right by where their ways lead {LAMP_AHEAD_LOOK:.0f} m on; "
             f"close switches' lamps side by side: {n['beside']} ({n['beside: right and left']} right and left, "
             f"{n['beside: right and left, on the right']} both right, L nearer the track, {n['beside: one side']} on one side), "
-            f"{n['beside: no room']} hiding one another with no free place beside")
+            f"{n['beside: no room']} hiding one another with no free place beside, "
+            f"{n['beside: off the routes']} off the timetable's track left as they are")
     out = {"format": FORMAT, "graph": g["build"], "signals": res["signals"], "stops": res["stops"],
            "switches": res.get("switches", []), "crossings": res["crossings"], "roads": res["roads"], "speeds": speeds or {},
            "supports": supports, "shelters": shelters}

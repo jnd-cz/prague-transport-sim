@@ -303,10 +303,10 @@ class Lamps(unittest.TestCase):
         self.assertLess(s["secondLamp"][1], 0)
         self.assertGreaterEqual(s["secondLamp"][1] - s["lamp"][1], cp.LAMP_GAP)
 
-    def close_pair(self, second_turn, lamps=None, other_track=None):
+    def close_pair(self, second_turn, lamps=None, other_track=None, routed=None):
         """Two facing switches 5 m apart from the west: the first at (500, 0) turns right, the second at (505, 0) turns
         `second_turn` (1 left, -1 right). Their records with their lamps as hung (`lamps` given: as these stand, then
-        only lamps_beside), the net, the graph, the counts."""
+        only lamps_beside, `routed` its edges the timetable takes), the net, the graph, the counts."""
         g = graph()
         g["edges"]["a"], g["edges"]["b"] = [0, 1, 1, 2, 2], [1, 2, 3, 4, 5]
         g["edges"]["xy"] = [enc(e) for e in ([(0, 0), (500, 0)], [(500, 0), (505, 0)], [(500, 0), (600, -10)],
@@ -321,7 +321,7 @@ class Lamps(unittest.TestCase):
         if lamps:
             for r, lamp in zip(recs, lamps):
                 r["lamp"] = lamp
-            return recs[0], recs[1], net, g, cp.lamps_beside(recs, net, g)
+            return recs[0], recs[1], net, g, cp.lamps_beside(recs, net, g, routed=routed)
         n = cp.hang_lamps(recs, net, g, [])
         return recs[0], recs[1], net, g, n
 
@@ -338,6 +338,17 @@ class Lamps(unittest.TestCase):
         self.assertEqual(second["lampFaces"], first["lampFaces"])
         for r in (first, second):
             self.assertFalse(len(net.tree.query(shapely.Point(*r["lamp"][:2]), predicate="dwithin", distance=cp.LAMP_CLEAR)))
+
+    def test_close_switches_off_the_timetables_track_stay_as_they_hang(self):
+        # (a depot's fan: its switches mostly thrown by hand, the maintainer, 2026-12-18; the second's way in, edge 1,
+        # no route's)
+        first, second, net, g, n = self.close_pair(1, [[507.65, -2.57, 2], [510.2, -3.0, 2]], routed={0, 2})
+        self.assertEqual(n["beside"], 0)
+        self.assertEqual(n["beside: off the routes"], 1)
+        self.assertEqual((first["lamp"], second["lamp"]), ([507.65, -2.57, 2], [510.2, -3.0, 2]))
+        # (both ways in on the timetable's track: side by side)
+        first, second, net, g, n = self.close_pair(1, [[507.65, -2.57, 2], [510.2, -3.0, 2]], routed={0, 1, 3})
+        self.assertEqual(n["beside"], 1)
 
     def test_with_no_room_left_of_the_ways_l_takes_ps_place_and_p_hangs_farther_right(self):
         # (685P and 685L: the other way's track 3 m left leaves no clear place there)

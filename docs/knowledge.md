@@ -3249,15 +3249,20 @@ Review these when realism matters; most move into the build in M2.
   **Close switches' lamps side by side** (`lamps_beside`; the maintainer, 2026-12-18: "place them side by side when
   it makes sense for nearby switches so they don't get hidden one behind another", 685P and 685L at Národní
   divadlo): two forks 4.16 m apart are two switch records, each hanging its lamp right of its ways, so 685L's hung
-  2.55 m from 685P's, 0.23–0.30° apart as the tram comes and two thirds behind it at 30 m. On graph dc3f5662, of 254
-  pairs whose next facing switch lies on a leg within 20 m, one lamp covered more than 75 % of the other's box from
-  15–60 m back at 14 (more than 25 % at 22). Now a pair within 15 m whose lamps cover a quarter of one hangs side by
-  side at the place of the lamp that stays, both facing the first fork's way in (`lampFaces`, 15 m back over a short
-  trunk; the page took the trunk alone, so 685L's faced 685P's fork): a P and an L on either side of the ways, or,
-  where a parallel track leaves no room on the left (the other way's track 3 m off, as at 685), L at P's place and P
-  1 m farther right; two turning one way 1 m apart, the switch met first nearer the track (the maintainer,
-  2026-12-18). 46 lamps of 41 pairs moved (9 on either side, 5 both right, 27 one side); 8 pairs found no free place
-  beside. Over 75 % covered: 2 pairs; over 25 %: 7 (3 of them 15.9–19.1 m apart, past the rule's 15 m).
+  2.55 m from 685P's, 0.23–0.30° apart as the tram comes and two thirds behind it at 30 m. Only on the timetable's
+  track: a depot's switches are mostly thrown by hand and need no grouping (the maintainer, 2026-12-18), so both
+  switches' ways in must be edges the timetable's routes run on (data/city.routes.json, as src/freeRide.js
+  depotEdges reads them). On graph dc3f5662 19 such pairs have the next facing switch on a leg within 20 m; one lamp
+  covered more than 75 % of the other's box from 15–60 m back at 8 of them (more than 25 % at 9). Now a pair within
+  15 m whose lamps cover a quarter of one hangs side by side at the place of the lamp that stays, both facing the
+  first fork's way in (`lampFaces`, 15 m back over a short trunk; the page took the trunk alone, so 685L's faced
+  685P's fork): a P and an L on either side of the ways, or, where a parallel track leaves no room on the left (the
+  other way's track 3 m off, as at 685), L at P's place and P 1 m farther right; two turning one way 1 m apart, the
+  switch met first nearer the track (the maintainer, 2026-12-18). A lamp moved off a pole's place holds on by an arm
+  to the other (`lampArm`). 12 lamps of 9 pairs moved (5 on either side, 3 both right, 1 one side; 2 on an arm), none
+  left without room; covered more than 25 %: none. 48 pairs off the timetable's track stay as hang_lamps hangs them.
+  The measure is in plan, from the trunk's own edge: three depot pairs 15.9–19.1 m apart it counted (Střešovice,
+  Motol, Hloubětín) were 25–108 px apart in the cab's view at 30–50 m.
   **The way shown where the ways part to both sides** (`tools/switch_lamps_review.py`, `reports/review/switch-lamps.json`):
   48 of the 715 facing switches have two ways at least 3° off the way in on opposite sides (the smaller 3–9°); the
   maintainer's answers (left and right with no straight, the other way straight, or no lamp: worked by hand, as a
