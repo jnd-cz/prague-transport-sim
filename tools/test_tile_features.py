@@ -70,12 +70,14 @@ class Hangs(unittest.TestCase):
         self.assertEqual(n["spans over several tracks at their highest"], 1)
 
     def test_a_span_hangs_over_the_rail_as_the_tiles_draw_it(self):
-        # (an edge of two points 10 m apart along x; its heights every 2 m step 0.35 m down at 6 m: the drawn rail runs
-        # straight from 200 to 199.65 over the step, the samples hold it)
+        # (an edge of two points 10 m apart along x; its heights every 2 m step 0.35 m down at 6 m. The tracks layer
+        # has a point where the profile bends (tools/tile_tracks.py edge_points, #1407), so the drawn rail takes the
+        # step from 4 m to 6 m as the samples do; with the edge's two points alone it ran straight, 199.79 at 6 m)
         graph = {"edges": {"xy": [[0, 0, 10000, 0]]}}
         heights = {"step": 2.0, "z": [[200000, 200000, 200000, 199650, 199650, 199650]]}
         drawn, samples = tf.drawn_rails(heights, graph), tf.rails(heights)
-        self.assertAlmostEqual(drawn(0, 6.0), 199.79, places=2)
+        self.assertAlmostEqual(drawn(0, 6.0), 199.65, places=2)
+        self.assertAlmostEqual(drawn(0, 5.0), 199.825, places=3)
         self.assertAlmostEqual(samples(0, 6.0), 199.65, places=2)
         self.assertIsNone(drawn(5, 1.0))
 

@@ -44,14 +44,18 @@ export class Mirror {
     if (resized || this.last === null || active && due && !again) {
       pose(this.camera);
       const visibility = this.hidden.map(o => o.visible), vis = model.visible;
-      const target = R.getRenderTarget(), fog = this.source.fog;
+      const target = R.getRenderTarget(), fog = this.source.fog, auto = this.source.matrixWorldAutoUpdate;
       try {
         for (const o of this.hidden) o.visible = false;
         model.visible = true;
         if (fog) { this.fog.color.copy(fog.color); this.source.fog = this.fog; }
         R.setRenderTarget(this.target);
+        // Both games draw the world first, including the matrices of the hidden player car.
+        // Visibility and fog change here, but only the separate rear camera needs a new pose.
+        this.source.matrixWorldAutoUpdate = false;
         R.render(this.source, this.camera);
       } finally {
+        this.source.matrixWorldAutoUpdate = auto;
         R.setRenderTarget(target);
         this.source.fog = fog;
         model.visible = vis;

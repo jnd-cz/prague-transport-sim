@@ -311,11 +311,19 @@ def main():
     if not (res.get("frames", 0) > 10 and res.get("driven", 0) > 5 and 0.97 <= (res.get("gameRate") or 0) <= 1.01):
         fails.append(f"the test measured no drive: {res.get('frames')} frames, {res.get('driven')} m, game rate {res.get('gameRate')}")
     rp = res.get("parts") or {}
+    pacing, rear = res.get("pacing") or {}, res.get("mirror") or {}
+    if not (pacing.get("frames", 0) > 10 and pacing.get("fps", 0) > 0 and pacing.get("maxMs", 0) > 0
+            and pacing["frames"] >= pacing.get("over33", -1) >= pacing.get("gaps250", -1) >= 0):
+        fails.append(f"the reference drive has no continuous intervals: {pacing}")
+    if "mirror" in rp and not (rear.get("fresh", 0) > 0 and rear.get("freshMs") is not None):
+        fails.append(f"no refreshed mirror measured: {rear}")
     held = sum(v["ms"] for v in rp.values())
     # The reference ride uses the menu's traffic level. Only a build without road data has no cars (#1193).
     needed = PARTS - {"cab", "sound"}
     if not all(os.path.isfile(os.path.join(ROOT, "data", f"city.{name}.json")) for name in ("roads", "lanes")):
         needed -= {"traffic", "traffic pose", "cars"}
+    if res.get("traffic") not in (("low", "medium", "high") if "traffic" in needed else ("off",)):
+        fails.append(f"the reference drive's traffic level: {res.get('traffic')}")
     if not (needed <= set(rp) and abs(held - (res.get("cpuMs") or 0)) <= 0.3):
         fails.append(f"the result's parts {sorted(rp)} (wants {sorted(needed)}) hold {held:.2f} ms of its {res.get('cpuMs')} ms")
     if set(rp) - PARTS - {"mirror", "desk", "landmarks"}:

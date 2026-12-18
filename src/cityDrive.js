@@ -63,7 +63,7 @@
 // and back in; the ones near the player on its edges (src/cityTrams.js). `&time=HH:MM` sets the clock (08:00 without),
 // `&trams=0` leaves them out.
 import * as THREE from 'three';
-import { Tram, PANTO_FROM_FRONT } from './tram.js';
+import { Tram, PANTO_FROM_FRONT, CAR_PITCH } from './tram.js';
 import { makeT3, placeConsist, poseT3, setConsistLine, setConsistDetail, makeTramSignal, disposeModel, loadVehicle, vehicleAsked, makePerson, pickVehicle, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RunCrowd } from './runCrowd.js';
 import { StopAccess } from './stopAccess.js';
@@ -75,7 +75,7 @@ import { makeView, poseCamera, poseMirror, leadFront, lookMax } from './cameras.
 import { FreeRide, depotEdges, nearestEdge, pickRoute } from './freeRide.js';
 import { Ways, Fleet, carsOf } from './cityRuns.js';
 import { fleetDealer, ourSet } from './vehicleMenu.js';
-import { CityTrams } from './cityTrams.js';
+import { CityTrams, timetableDetail } from './cityTrams.js';
 import { CityJunctions } from './cityJunctions.js';
 import { CityLamps } from './cityLamps.js';
 import { CityTrackSigns } from './cityTrackSigns.js';
@@ -276,6 +276,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // menu's FPS overlay (src/perfTest.js PerfOverlay)
   const perfLog = new PerfLog();
   window.perfLog = perfLog;
+  document.addEventListener('visibilitychange', () => { perfLog.last = 0; }); // no driving interval across a hidden tab
   tiles.onFail = () => perfLog.tileFailed(); // (a ground tile that failed to decode, asked again later: #711)
   // (a hitch's record, #1225 step 2: the renderer's counts, the tram's place and tile, the tiles and objects made)
   perfLog.watch(renderer, () => { if (!cur) return null; const [x, y] = cur.ride.at(cur.ride.s); return { x, y, tile: tiles.keyAt(x, y) }; },
@@ -993,7 +994,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   // (the frame-time log from here: what the ride drives, for the summary a note carries, #1225; the tiles of its start
   // counted with their ways, step 4)
   S.perfLog.reset({ line: 'city', weather: look, model: model.userData.vehicle ?? null, run: tripId ?? null, route: line ? line.shape : null, from: platform?.id ?? null,
-    trams: !!trams, controls: mode });
+    trams: !!trams, traffic: traffic ? level : 'off', controls: mode });
   // (a ride after the first: the ground round its start streamed in while the loading screen counts it, as Start's in
   // the line game, src/main.js)
   await tiles.settle([[x0, y0]], FIRST, S.first ? null : (done, total) => load.wait(t('load.ground'), done / total), scene.fog.far);
@@ -1102,7 +1103,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     S.perfReport.sync(); // (its buttons once the log holds enough)
     S.perfStrip.update(now, overlay.on, S.perfLog);
     // The first frame's timestamp can predate the ride's performance.now(). Inspect steps this span directly.
-    const dt = Math.max(0, Math.min(0.1, (now - then) / 1000));
+    const previous = then, dt = Math.max(0, Math.min(0.1, (now - then) / 1000));
     then = now;
     // (the menu over the ride: the desk, the cab's frame, the mirror and the touch buttons hidden, the world behind)
     const menuOn = !$('menu').classList.contains('hidden');
@@ -1153,10 +1154,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     P.begin('pose'); pose(ds); P.end();
     model.visible = view.chase || insp; // (the cab view draws its frame, not the car round the eye)
     P.begin('trams pose'); trams?.pose(between()); P.end();
-    if (traffic) {
-      P.begin('traffic pose'); traffic.draw(camera); P.end();
-      P.begin('cars'); cars?.sync(camera, traffic.view, traffic.gameView); P.end();
-    }
+    if (traffic) { P.begin('traffic pose'); traffic.draw(camera); P.end(); }
     // (the heads' aspects, where a controller runs)
     // (a head of our route shows the way our route takes past it)
     if (junctions) for (const m of heads.values()) { const sh = junctions.face(m.userData.head, game); m.userData.set(sh.aspect, sh); }
@@ -1164,14 +1162,22 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     P.begin('camera');
     if (insp) page.inspect.update(dt);
     else poseCamera(camera, view, { model, s: ds, tram, route: ride, profile: ride, dt, t: clock });
+    // Cars beside the doors and people on the steps need the same two views for detail and culling.
+    const rear = mirrorShown() && !insp ? (poseOurMirror(mirror.camera), mirror.camera) : null;
     P.end();
+    if (traffic) { P.begin('cars'); cars?.sync(camera, traffic.view, traffic.gameView, rear); P.end(); }
     // (the timetable's trams' small parts by their size on screen, the set's nearer end: src/t3simple.js detailSimple, #705)
     if (trams) {
       P.begin('trams pose');
       const k = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)), c = camera.position;
+      const trial = GFX.tramDetail && trams.vehicle === 't3h';
+      // In the cab the cameras are a few metres apart. Protect both with the larger pixel scale.
+      const rearK = trial && mirrorShown() && !insp ? mirror.target.height / (2 * Math.tan(mirror.camera.fov * Math.PI / 360)) : 0;
       for (const n of trams.near.values()) {
         const cars = n.model.userData.cars, a = cars[0].position, b = cars[cars.length - 1].position;
-        setConsistDetail(n.model, k / Math.max(1, Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z))));
+        const distance = Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z));
+        if (trial && n.model.userData.rigged) timetableDetail(n, Math.max(k, rearK) / Math.max(1, distance - CAR_PITCH / 2));
+        else setConsistDetail(n.model, k / Math.max(1, distance));
       }
       P.end();
     }
@@ -1188,9 +1194,6 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (people) {
       P.begin('people');
       const pax = crowd ? crowd.sync(model, !!pickVehicle(model.userData.vehicle)?.passengers) : undefined;
-      // Pose the second view before culling. The cab hides the car here, but the
-      // mirror draws it again, including people climbing its steps (#1382).
-      const rear = mirrorShown() && !insp ? (poseOurMirror(mirror.camera), mirror.camera) : null;
       people.sync(camera, traffic?.view ?? null, crowd ?? traffic?.gameView ?? null, rear, pax);
       P.end();
     }
@@ -1223,14 +1226,16 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     drawMs = performance.now() - from;
     if (driving) {
       const log = test.log(S.perfLog);
-      logged = log?.frame(now, ride.s, renderer.info.render, simmed) ? log : null;
+      logged = log?.frame(now, ride.s, renderer.info.render, simmed, previous) ? log : null;
       // (the automatic render scale reads the same frames, but a performance test's: it measures at one scale, #1313)
       if (!test.test) { const turn = S.menu?.autoScale(now); if (turn) S.rescale = turn; }
     }
     if (mirrorShown() && !insp) {
       const m0 = performance.now();
       P.begin('mirror'); S.gpu.pass('mirror'); mirror.draw(now, !game.paused, poseOurMirror, model); S.gpu.end(mirror.drew); P.end();
-      drawMs += performance.now() - m0;
+      const ms = performance.now() - m0;
+      drawMs += ms;
+      logged?.mirror(mirror.drew, ms);
     }
     if (test.test) test.step(now);
     if (logged) logged.spent(performance.now() - began, simMs, drawMs, P);

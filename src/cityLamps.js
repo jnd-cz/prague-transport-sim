@@ -71,8 +71,10 @@ export class CityLamps {
 
   _make(r) {
     const g = this.graph, { rec, sw } = r, t = sw.trunk;
-    // the way the trams come to the switch; a lamp beside the track faces a point FACE_FROM m before it
-    const b = g.pointAlong(t >> 1, t & 1, FACE_FROM);
+    // the way the trams come to the switch; a lamp beside the track faces a point FACE_FROM m before it, back over a
+    // short trunk the build's (`lampFaces`: tools/city_placement.py face_point; a lamp hung beside another faces the
+    // first switch's way in, #1252)
+    const b = rec.lampFaces ?? g.pointAlong(t >> 1, t & 1, FACE_FROM);
     let [hx, hy] = unit(r.at[0] - b[0], r.at[1] - b[1]);
     const side = !rec.speed && (r.mount === 0 || r.mount === 1);
     if (!rec.speed && r.mount >= 0) [hx, hy] = unit(r.x - b[0], r.y - b[1]);
@@ -95,6 +97,16 @@ export class CityLamps {
     // (its face to the tram; one of before hung over the track a little right of its middle: src/gameView.js)
     mesh.position.set(x - hy * lat, z, -(y + hx * lat));
     mesh.rotation.y = Math.atan2(-hx, hy);
+    if (side && rec.lampArm) {
+      // (hung beside another lamp off its support's place: an arm over its box to that lamp, `lampArm` where it
+      // meets it, tools/city_placement.py lamps_beside; in the mesh's own frame)
+      const f = mesh.rotation.y, dx = rec.lampArm[0] - x, dy = rec.lampArm[1] - y;
+      const lx = dx * Math.cos(f) + dy * Math.sin(f), lz = dx * Math.sin(f) - dy * Math.cos(f), len = Math.hypot(lx, lz);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.05), new THREE.MeshLambertMaterial({ color: 0x333333 }));
+      arm.position.set(lx / 2, ON_SUPPORT + 0.27, lz / 2);
+      arm.rotation.y = Math.atan2(-lz, lx);
+      mesh.add(arm);
+    }
     mesh.userData.lamp = rec.id;
     return { rec, sw, mesh, names, leg: sw.set, moving: 0, shown: null };
   }
