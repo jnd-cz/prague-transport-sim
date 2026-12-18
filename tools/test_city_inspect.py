@@ -12,7 +12,6 @@ import json
 import os
 import sys
 import threading
-import time
 
 from playwright.sync_api import sync_playwright
 
@@ -40,10 +39,25 @@ def main_test(base):
         if not ok:
             fails.append(what)
 
-    def clock_over(page, secs):
-        a, t0 = page.evaluate("() => window.ride.game.clock"), time.monotonic()
-        page.wait_for_timeout(int(secs * 1000))
-        return (page.evaluate("() => window.ride.game.clock") - a) / (time.monotonic() - t0)
+    def clock_over(page, secs, speed):
+        # Sample both clocks at the same frame boundaries. Keep the real-time speed check even
+        # when cityDrive.js caps a long frame at 100 ms. Report that lost time separately.
+        sample = page.evaluate("""async ms => {
+          const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+          const game = window.ride.game, start = await frame(), clock = game.clock;
+          let last = start, frames = 0, longest = 0, lost = 0;
+          while (last - start < ms) {
+            const now = await frame(), gap = now - last;
+            longest = Math.max(longest, gap);
+            lost += Math.max(0, gap - 100);
+            last = now;
+            frames++;
+          }
+          return { elapsed: last - start, sim: game.clock - clock, frames, longest, lost };
+        }""", secs * 1000)
+        expected = speed * (sample["elapsed"] - sample["lost"]) / 1000
+        check(abs(sample["sim"] - expected) < 0.001, f"{speed}x clock over the frame steps: {sample}")
+        return sample["sim"] * 1000 / sample["elapsed"]
 
     with sync_playwright() as p:
         browser = gpu.launch(p)[0]
@@ -73,12 +87,12 @@ def main_test(base):
               f"the orbit camera by the tram: s {a['cam'] and a['cam']['s']:.0f} (the tram {a['tram']:.0f}), {a['cam'] and a['cam']['d']:.0f} m off the track")
 
         # time: 4x, + 8x, Space paused
-        r4 = clock_over(page, 2)
+        r4 = clock_over(page, 2, 4)
         page.keyboard.press("+")
-        r8 = clock_over(page, 2)
+        r8 = clock_over(page, 2, 8)
         check(3 < r4 < 5 and 6 < r8 < 10, f"time at 4x: {r4:.1f}x; after +: {r8:.1f}x")
         page.keyboard.press(" ")
-        r0 = clock_over(page, 1)
+        r0 = clock_over(page, 1, 0)
         check(page.evaluate("() => window.inspect.paused") and r0 == 0, f"Space: paused ({r0:.2f}x)")
 
         # C: fly; PgDn: the camera by the next stop ahead of it
@@ -130,7 +144,7 @@ def main_test(base):
         page.keyboard.press("i")
         page.wait_for_timeout(300)
         f = page.evaluate(STATE)
-        rf = clock_over(page, 1.5)
+        rf = clock_over(page, 1.5, 4)
         check(f["active"] and not f["pilot"] and f["cam"] is not None and 3 < rf < 5,
               f"a free ride: inspecting without the autopilot, time {rf:.1f}x, the camera {f['cam'] and round(f['cam']['d'])} m off the track")
         browser.close()
