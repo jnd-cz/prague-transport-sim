@@ -285,7 +285,13 @@ výsledky: Jet dál volně (po vykolejení Zpět na koleje, body za vykolejení 
 nebo Zpět do menu. Výhybku přehozenou proti trase pořadí hra ohlásí; přehozenou zpět, než k ní tramvaj dojede, se nic
 nestane. Projetá je **sjetí z trasy** (−150) a karta nabídne cestu zpět: do další zastávky, nejkratší cestu dál (vynechané
 zastávky se počítají jako projeté), zpět do zastávky obsloužené před výhybkou, pořadí znovu, nebo jeho konec; vybranou
-cestu ukazuje horní lišta, minimapa a štítky výhybek, a kde tramvaj na trasu najede, pořadí pokračuje. Body na pořadí
+cestu ukazuje horní lišta, minimapa a štítky výhybek, a kde tramvaj na trasu najede, pořadí pokračuje.
+Na konečné můžete zvolit jiné nabízené nástupiště pro výstup či nástup. Po zastavení a otevření dveří se srážka
+sníží ze 150 na **30 bodů**. Objížďky nad 10 km najdete za kratšími možnostmi. Kde není cesta vpřed, můžete
+vycouvat před výhybku. Na trojúhelníku jeďte nejdřív celým vlakem za výhybku, podle pokynů zacouvejte na druhou
+kusou kolej a pokračujte vpřed. Před změnou směru vždy zastavte (Page Down vzad, Page Up vpřed).
+
+Body na pořadí
 stojí i jízda s otevřenými dveřmi (100), samovolný pohyb proti zvolenému směru (30), ploché body z zablokovaných kol (40) a bdělostní pedál, je-li v menu
 zapnutý (50). Stojí-li tramvaj na pořadí před odjezdem z konečné (nebo z jiné zastávky) déle než minutu a půl,
 nabídne tlačítko pod horní lištou a klávesa **T** čekání přeskočit: čas běží 20× rychleji, řídí autopilot (popojíždí za
