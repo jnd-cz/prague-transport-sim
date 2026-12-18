@@ -1305,7 +1305,10 @@ from the tile's tracks (the `tracks` layer, `python -P -E tools/tile_tracks.py`,
 every edge's points cut to the tiles, each with its top of rail, its lean and its lift over the bed; 346 km in 3,154
 pieces over 291 tiles, 2.7 MB, under a second), fetched when the ground's
 window draws a tile and dropped with it (`src/tileObjects.js`; `window.tileObjects.fetched` counts them; `&bare`
-leaves them out). Their heights are the build's, and so is which trees stand and each one's crown
+leaves them out). Each rail is drawn as a strip with the rail's profile across it (`src/railStrip.js`, #1407): a grooved
+rail where it lies in its bed, a plain head with its sides where it stands over the bed. Whether the track can be seen,
+`python -P -E tools/track_cover.py`: rails under the tiles' ground, and the track by its style and the area its bed lies
+in (half a minute). Their heights are the build's, and so is which trees stand and each one's crown
 (`tools/tile_trees.py`, in `tile_objects.py`: the rules a line's world applies at load, `src/trees.js`; a tree is 10
 to 15 m tall by its place, taller where IPR's surface model reads more over the ground: 12,687 of 53,362 trees on
 batch L's data; the model holds a crown as a spike and reads most trees too low, so it does not lower one; 59,245

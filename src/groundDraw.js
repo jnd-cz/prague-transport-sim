@@ -195,7 +195,9 @@ const TERRAIN_HEX = { '': '#8d8c80', grass: '#6f8a4e', wood: '#566f3c', water: '
 // (the terrain's land class, src/weather.js landCls: grass and woods turn in autumn and do not darken in the wet,
 // water takes no snow; the worker hands it on per vertex, #707)
 const TERRAIN_LAND = { '': 0, grass: 1, wood: 2, water: 3 };
-export const STYLE_BED_HEX = { grass: '#5d7c3a', ballast: '#6e6457', panels: '#a3a097', embedded: '#55565a', setts: '#7a7268' };
+// (embedded: the mastic asphalt between the rails of IPR's tram standard, #8c9193 measured on its photo, not the road's
+// #55565a, which hid the track in a street: docs/research/ipr-katalog/surface-textures.md, #1407)
+export const STYLE_BED_HEX = { grass: '#5d7c3a', ballast: '#6e6457', panels: '#a3a097', embedded: '#8c9193', setts: '#7a7268' };
 const KERB_SIDE = '#8e8a82', BED_HEX = '#77736a';
 export const GROUND_GROUPS = ['terrain', 'street', 'other', 'green', 'water', 'bed'];
 const RAISED_DRAW = new Set(['sidewalk', 'island', 'median', 'platform']);

@@ -166,8 +166,9 @@ is 6.50–6.80 m between the band's 25 cm kerbs (OP3), radius kerbs at its corne
   grass, open = ballast) without panels, which the element table keeps for bridges and heavy bus loads. The default
   describes today's network, which IPR does not, so it stays for surveyed track; it is wrong for new-built track.
 - **Colours** (`src/groundDraw.js` `STYLE_BED_HEX`). Our setts `#7a7268` are grey-brown; IPR's are granite, in rows
-  across the rails. Our grass is one green; IPR prefers sedum, whose colour changes through the year. Embedded
-  `#55565a` fits mastic asphalt.
+  across the rails. Our grass is one green; IPR prefers sedum, whose colour changes through the year. Embedded is
+  `#8c9193` since #1407: IPR's mastic asphalt between the rails (surface-textures.md). Until then it was the road's
+  `#55565a`, and the track could not be told from the street.
 - **Bed half widths** (`tools/track_beds.py` `WIDTH`, the survey's medians, 2026-11-13), in m:
 
   | style | ours | IPR |

@@ -12,7 +12,8 @@ import { STYLE_BED_HEX, attachGround, capDecks, flushDtm } from './groundDraw.js
 import { buildRoads } from './streets.js';
 import { buildBridges, buildRoadPortals, buildRockTunnels, buildTrackSupport, fitDtmToMouths,
   roadPortalMouths } from './structures.js';
-import { ChunkedGeometry, GROUND_SNOW, SegmentIndex, W, addRibbon, addSide, densify, flatMat, polyLength } from './worldMesh.js';
+import { ChunkedGeometry, GROUND_SNOW, SegmentIndex, W, densify, flatMat, polyLength } from './worldMesh.js';
+import { addRail, railStripMaterial } from './railStrip.js';
 
 const TRACK_REACH = 6; // m from a drawn track within which ground.trackAt is its own height (terrain.js trackAt's reach)
 
@@ -371,9 +372,10 @@ export async function buildWorld(scene, data, route, ground, onPart = null) {
       return t.styles?.find(([a, b]) => s >= a && s <= b)?.[2] ?? 'panels';
     });
   };
-  // (rails: glossy when wet, roughness set by the weather; trams keep them clear of snow)
-  const railMat = new THREE.MeshStandardMaterial({ color: 0xc4c7cc, metalness: 0.6, roughness: 0.4 });
-  const railCg = new ChunkedGeometry(railMat);
+  // (rails: their strip's profile from src/railStrip.js; glossy when wet, roughness set by the weather; trams keep them
+  // clear of snow)
+  const railMat = railStripMaterial();
+  const railCg = new ChunkedGeometry(railMat, { uv: true });
   // (src/heights.js: t.z is the top of rail; the bed lies the track style's offset under it, the
   // rail heads stand just over it, and where the bed is well below, the rails get their sides)
   const keepTrackRanges = /[?&](keepgeo|bot)\b/.test(location.search);
@@ -393,9 +395,7 @@ export async function buildWorld(scene, data, route, ground, onPart = null) {
     if (!pre || t.b) addBed(bedCg, rows, (i) => cols[i]);
     else addBed(bedCg, rows, (i) => cols[i], (i) => fileBed(rows[i]) && fileBed(rows[i + 1]));
     for (const side of [1, -1]) {
-      const zr = t.z.map((z, i) => z + side * tilt[i]);
-      addRibbon(railCg, t.smooth, 0.1, zr, RAIL_HEAD, null, side * 0.72);
-      if (lift.some((v) => v > 0.03)) for (const face of [-0.05, 0.05]) addSide(railCg, t.smooth, side * 0.72 + face, zr.map((z) => z + RAIL_HEAD), zBed.map((z, i) => z + tilt[i] * (side + face / 0.72)));
+      addRail(railCg, t.smooth, side, 0.72, t.z.map((z, i) => z + side * tilt[i] + RAIL_HEAD), lift, (i, face) => zBed[i] + tilt[i] * (side + face / 0.72));
     }
     if (bc) (bc.trackRanges ||= []).push([bedStart, bc.pos.length / 9, trackId]);
     if (rc) (rc.trackRanges ||= []).push([railStart, rc.pos.length / 9, trackId]);

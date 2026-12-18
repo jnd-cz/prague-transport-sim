@@ -30,7 +30,7 @@ consent wall, and its licence page answered 404 that day.
 
 **Photos:** TSK-p010-3 (P008 compacted asphalt), TSK-p010-20 (P037 mastic; the same photo stands for P009 low-noise),
 TT-p016-0 (mastic between the rails); street views TT-p014-3 (Spálená), TT-p024-0 (Jana Želivského), TT-p030-0 (Rašínovo
-nábřeží). **Defined by:** P008 dense and dark, mean **#55585a** (our `road` and `embedded` #55565a); P037 mastic 4 cm
+nábřeží). **Defined by:** P008 dense and dark, mean **#55585a** (our `road` #55565a, and `embedded` until #1407); P037 mastic 4 cm
 (2 × 4 cm where cars drive), grey with dark specks, mean **#8d9293** in the table and **#8c9193** between the rails.
 
 | set | source, licence | size | match |
@@ -42,7 +42,7 @@ nábřeží). **Defined by:** P008 dense and dark, mean **#55585a** (our `road` 
 | asphalt_02 | Poly Haven, CC0 | 3.0 m | coarse grey with sealed cracks: old roads; too worn for track |
 
 **Recommendation:** found, as detail under our class colour: Asphalt023L for mastic (track, stops, cycle strips),
-Asphalt033 or clean_asphalt for roads. Move `embedded` toward #8c9193 after a picture check; roads stay #55585a.
+Asphalt033 or clean_asphalt for roads. Move `embedded` toward #8c9193 after a picture check; roads stay #55585a. (Done in #1407: `embedded` is #8c9193.)
 
 ## 2. Granite large setts ("Prague normal", 16C)
 
