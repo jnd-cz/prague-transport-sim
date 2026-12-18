@@ -8,6 +8,7 @@ first trip: at each stop the crowd drawn for it boards through the open doors an
 going through the doors (no one boards or alights away from a stop), the autopilot leaving only once the doorway is
 clear, the desk showing the count; a request stop nobody waits at and nobody leaves at is passed and not penalised; the
 trip's last stop: everybody off. The same run begun again: the same crowds (the stops' own streams)."""
+import argparse
 import faulthandler
 import json
 import os
@@ -121,7 +122,7 @@ TRANSFER = """async (dt) => {
 CROWDS = """() => window.ride.game.stops.slice(0, 12).map((s) => [s.n, s.waiting, +s.alightFrac.toFixed(3)])"""
 
 
-def main_test(base):
+def main_test(base, transfer_only=False):
     errors, fails = [], []
 
     def check(ok, what):
@@ -147,6 +148,10 @@ def main_test(base):
               f"the trip finishes once as the doors close, everyone off, held at its last stop: {transfer}")
         check(transfer["served"] == 2 and transfer["boarded"] == 7,
               f"the next trip boards at the same platform before moving off: {transfer}")
+        if transfer_only:
+            browser.close()
+            check(errors == [], f"page errors {errors[:3]}")
+            return fails
         c1 = page.evaluate(CROWDS)
         r = page.evaluate(DRIVE, [STEP, 120000])
         for s in r["stops"]:
@@ -184,6 +189,9 @@ def main_test(base):
 
 
 if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--transfer", action="store_true", help="only check alighting and boarding across consecutive trips")
+    args = ap.parse_args()
     if not all(os.path.exists(os.path.join(serve.ROOT, "data", f)) for f in NEEDS):
         print("skipped: needs " + ", ".join(NEEDS))
         sys.exit(0)
@@ -192,7 +200,7 @@ if __name__ == "__main__":
     server.identity, server.rate, server.lan = None, 0, False
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        fails = main_test(f"http://127.0.0.1:{server.server_port}")
+        fails = main_test(f"http://127.0.0.1:{server.server_port}", args.transfer)
     finally:
         server.shutdown()
     print("a run's passengers:", "OK" if not fails else json.dumps(fails))

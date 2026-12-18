@@ -18,6 +18,7 @@ below) is skipped and says what it needs. Exit code 1 when a test fails.
 """
 import argparse
 import ast
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import nullcontext
 from functools import cache
 import os
@@ -36,7 +37,8 @@ import check_runs  # noqa: E402
 # an exclusive turn, whole or `-k` (#1336, the user: page tests failed or timed out beside a compare or a rebuild, and
 # passed alone): only the tests without a browser share the machine.
 SHARED = {"python": {"gb": 3, "cores": 2}}
-EXPECT = {"python": 540, "functional": 2700, "smoke": 60, "timings": 180}
+# The last three pinned functional runs took 5,426–6,410 s and timings about 300 s (#1385).
+EXPECT = {"python": 540, "functional": 5400, "smoke": 60, "timings": 300}
 PAGE_TEST = 120  # (s a page test is expected to take in a `-k` run's turn: most take 20-60 s, test_run_passes 200-300 s)
 TIMINGS = {"test_idle.py", "test_perf.py", "test_city_perf.py"}
 SMOKE = {"test_frame_rate.py": ["FrameRate.test_cars_drawn_between_the_steps_at_60_fps"], "test_free_ride.py": []}
@@ -192,7 +194,9 @@ def turn(group, whole, batch=None, pattern=None):
         # (a `-k` run's page tests: their own kind in the history, kind_of(argv); with --browser a kind of DAY_KINDS,
         # by day whatever its time, as the full run's; by day it waits for every job running or queued before it)
         n = sum(kind == "browser" for _, kind, _ in batch)
-        return HeavyJob(f"test_all -k {pattern} ({n} page test{'s' if n != 1 else ''})", expect=min(EXPECT[group], PAGE_TEST * len(batch)))
+        # The ground comparison loads all five lines in one file (266 s on the city tiles, #1385).
+        seconds = sum(300 if name == "test_ground_at.py" else PAGE_TEST for name, _, _ in batch)
+        return HeavyJob(f"test_all -k {pattern} ({n} page test{'s' if n != 1 else ''})", expect=min(EXPECT[group], seconds))
     # Keep the existing daytime exception for the full functional browser run (#1019).
     kind = {"python": "test_all.py", "functional": "test_all.py --browser --functional",
             "smoke": "test_all.py --smoke", "timings": "test_all.py --timings"}[group]
@@ -200,13 +204,22 @@ def turn(group, whole, batch=None, pattern=None):
 
 
 # These short modes are followed by the full test when proving the change (#1385).
-SYNTHETIC = {"test_people.py", "test_ground_mesh.py"}
+FOCUSED = {
+    "test_people.py": ["--synthetic"],
+    "test_ground_mesh.py": ["--synthetic"],
+    "test_run_passengers.py": ["--transfer"],
+    "test_city_signals.py": ["CitySignals.test_1_module", "CitySignals.test_1b_reference_heads"],
+    "test_touch.py": ["--phone"],
+}
 
 
 def test_args(name, group, quick):
     if group == "smoke":
         return SMOKE[name]
-    return ["--synthetic"] if quick and name in SYNTHETIC else []
+    # This file's CLI runs only its synthetic rules unless asked to load the page (#1385).
+    if group == "functional" and name == "test_ground_at.py":
+        return ["--browser"]
+    return FOCUSED.get(name, []) if quick else []
 
 
 def skip_notice(out):
@@ -215,18 +228,60 @@ def skip_notice(out):
                  if re.search(r"\bskipped=[1-9]|\((?:part \d+ )?skipped[): ]|^\s*skip(?:ped)?\s*:", line, re.I)), "")
 
 
-def run(rows, group, timeout, journal, quick=False):
+# Only overlap suites whose fixture files and subprocesses are independent. In particular,
+# test_baseline_store and test_heavy exercise the queue and stay serial (#1385).
+INDEPENDENT = ("test_ground_mesh.py", "test_rebuild.py", "test_line_heights.py", "test_deploy.py")
+
+
+def lanes(rows, group, jobs):
+    """Two workers only for measured Python files. Drain both before starting any other file."""
+    if jobs == 2 and group in ("python", "functional"):
+        paired = [r for r in rows if r[1] != "browser" and r[0] in INDEPENDENT]
+        if len(paired) > 1:
+            yield sorted(paired, key=lambda r: INDEPENDENT.index(r[0])), 2
+            rows = [r for r in rows if r not in paired]
+    if rows:
+        yield rows, 1
+
+
+def worker_count(job, rows, group, jobs):
+    # A nested invocation does not own its parent's reservation.
+    if not job or not any(width == 2 for _, width in lanes(rows, group, jobs)):
+        return 1
+    from sysinfo import available_gb
+    room = job.room()
+    if (available_gb() or 0) < 8 or room["gb"] < 6 or room["cores"] < 2:
+        print("Keeping one Python worker: need two cores and 6 GB beyond the reserve")
+        return 1
+    job.claim(gb=6, cores=2)
+    print("Two Python workers for independent suites", flush=True)
+    return 2
+
+
+def collect(p, timeout):
+    try:
+        out, _ = p.communicate(timeout=timeout)
+        return p.returncode, out
+    except subprocess.TimeoutExpired:
+        kill_tree(p)
+        out, _ = p.communicate()
+        return "timeout", (out or "") + f"\n(timed out after {timeout} s)"
+
+
+def run(rows, group, timeout, journal, quick=False, jobs=1):
     failed, skipped, t0 = [], [], time.monotonic()
-    for t, kind, _ext in rows:
+
+    def start(row):
+        t, kind, _ext = row
         if kind == "browser" and group == "python":
             skipped.append((t, "browser test (--browser)"))
             journal.update(t, "omitted", reason=skipped[-1][1])
-            continue
+            return None
         need = NEEDS.get(t)
         if need and not os.path.exists(os.path.join(ROOT, need)):
             skipped.append((t, f"needs {need} (python -I tools/snapshot.py {'fetch' if need.startswith('raw/') else 'data-fetch'})"))
             journal.update(t, "skipped", reason=skipped[-1][1])
-            continue
+            return None
         t1 = time.monotonic()
         args = test_args(t, group, quick)
         command = [sys.executable, *flags(kind), os.path.join(TOOLS, t), *args]
@@ -238,18 +293,11 @@ def run(rows, group, timeout, journal, quick=False):
                              env={**os.environ, "TRAM_HEAVY_NOWAIT": "1"},
                              start_new_session=os.name != "nt",
                              creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
-        try:
-            out, _ = p.communicate(timeout=timeout)
-            code = p.returncode
-        except subprocess.TimeoutExpired:
-            kill_tree(p)
-            out, _ = p.communicate()
-            code, out = "timeout", (out or "") + f"\n(timed out after {timeout} s)"
-        except KeyboardInterrupt:
-            kill_tree(p)
-            p.communicate()
-            journal.update(t, "interrupted", seconds=time.monotonic() - t1)
-            raise
+        return t, kind, t1, command, p
+
+    def report(info, outcome):
+        t, kind, t1, command, _ = info
+        code, out = outcome
         ok = code == 0
         status = "passed" if ok else "timeout" if code == "timeout" or "Timeout (" in out else "failed"
         if not ok and re.search(r"net::ERR_CONNECTION_REFUSED|ConnectionAbortedError|TargetClosedError", out):
@@ -260,12 +308,46 @@ def run(rows, group, timeout, journal, quick=False):
         if ok and notice and "skipped=" not in notice:
             skipped.append((t, notice))
             journal.update(t, "skipped")
-            continue
+            return
         print(f"{'ok  ' if ok else 'FAIL'} {t:40} {kind:8} {time.monotonic() - t1:6.1f} s  {summary(out)}", flush=True)
         if not ok:
             failed.append(t)
             print("     reproduce:", subprocess.list2cmdline(command))
             print("\n".join("     " + ln for ln in out.strip().splitlines()[-25:]), flush=True)
+
+    for batch, width in lanes(rows, group, jobs):
+        # The main thread owns every child and the atomic journal. Only pipe reads and timeouts overlap.
+        if width == 1:
+            for row in batch:
+                if info := start(row):
+                    try:
+                        report(info, collect(info[-1], timeout))
+                    except KeyboardInterrupt:
+                        kill_tree(info[-1])
+                        info[-1].communicate()
+                        journal.update(info[0], "interrupted")
+                        raise
+            continue
+        active = {}
+        with ThreadPoolExecutor(width) as pool:
+            try:
+                pending = iter(batch)
+                while True:
+                    while len(active) < width and (row := next(pending, None)):
+                        if info := start(row):
+                            active[pool.submit(collect, info[-1], timeout)] = info
+                    if not active:
+                        break
+                    done, _ = wait(active, timeout=1, return_when=FIRST_COMPLETED)
+                    for future in done:
+                        outcome = future.result()
+                        report(active.pop(future), outcome)
+            except BaseException:
+                for t, _, _, _, p in active.values():
+                    if p.poll() is None:
+                        kill_tree(p)
+                    journal.update(t, "interrupted")
+                raise
     return failed, skipped, time.monotonic() - t0
 
 
@@ -273,13 +355,15 @@ def totals(passed, failed, skipped, elapsed):
     return f"{passed} passed, {failed} failed, {skipped} skipped in {elapsed:.0f} s"
 
 
-def full_browser(timeout, recovery=None):
+def full_browser(timeout, recovery=None, jobs=1):
     """Each queue turn gets its own PID, watchdog, and process-tree resource record."""
     counts = [0, 0, 0, 0]
     missing = []
     rc = 0
     for group in ("functional", "timings"):
         command = [sys.executable, "-I", __file__, f"--{group}", "--timeout", str(timeout)]
+        if jobs == 2 and group == "functional":
+            command.extend(["--jobs", "2"])
         if recovery:
             command.append("--" + recovery)
         completed = None
@@ -307,6 +391,7 @@ def full_browser(timeout, recovery=None):
 
 
 def main(argv=None):
+    started = time.monotonic()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     modes = ap.add_mutually_exclusive_group()
     for mode, help_text in (("browser", "run the entire matrix in separate functional and timing turns"),
@@ -318,6 +403,8 @@ def main(argv=None):
         modes.add_argument(f"--{mode}", const=mode, action="store_const", dest="suite", help=help_text)
     ap.set_defaults(suite="python")
     ap.add_argument("-k", dest="patterns", action="append", default=[], help="filename substring, repeat for a union")
+    ap.add_argument("--jobs", type=int, choices=(1, 2), default=1,
+                    help="allow two independent Python tests at once when resources permit (default 1)")
     ap.add_argument("--list", action="store_true", help="show the plan and stop")
     ap.add_argument("--base", default="origin/main", help="diff base for --quick")
     ap.add_argument("--timeout", type=int, default=900, help="seconds per test (default 900)")
@@ -327,7 +414,12 @@ def main(argv=None):
                             ("fresh", "force fresh execution (default)"),
                             ("failed", "partial rerun of previous failures in this scope")):
         recovery.add_argument(f"--{mode}", dest="recovery", action="store_const", const=mode, help=help_text)
+    recovery.add_argument("--no-cache", dest="recovery", action="store_const", const="uncached",
+                          help="with --quick, run without hashing inputs or reusing results in either direction")
     a = ap.parse_args(argv)
+    uncached = a.recovery == "uncached"
+    if uncached and a.suite != "quick":
+        ap.error("--no-cache requires --quick")
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.slowest is not None:
         if a.slowest <= 0:
@@ -336,7 +428,7 @@ def main(argv=None):
             print(f"{seconds:7.1f} s  {name} {' '.join(args)}")
         return 0
     if a.suite == "browser" and not a.patterns and not a.list:
-        return full_browser(a.timeout, a.recovery)
+        return full_browser(a.timeout, a.recovery, a.jobs)
     only = SMOKE if a.suite == "smoke" else TIMINGS if a.suite == "timings" else None
     quick = a.suite == "quick"
     if quick:
@@ -354,8 +446,10 @@ def main(argv=None):
             print(why)
         remaining = list(choice["remaining"])
         # The required Python suite already includes the full ground mesh audit.
-        if "test_people.py" in only and not choice["full"]:
-            remaining.append("python -I tools/test_all.py --browser -k test_people.py")
+        if not choice["full"]:
+            full_pages = sorted(only.intersection(FOCUSED) - {"test_ground_mesh.py"})
+            if full_pages:
+                remaining.append("python -I tools/test_all.py --browser" + "".join(f" -k {t}" for t in full_pages))
         for cmd in remaining:
             print("Still required:", cmd)
     rows = plan(a.patterns, only)
@@ -402,8 +496,16 @@ def main(argv=None):
         missing = [file for file in SMOKE_NEEDS if not os.path.isfile(os.path.join(ROOT, file))]
         if missing:
             ap.error(f"smoke needs {', '.join(missing)} (python -I tools/snapshot.py data-fetch)")
-    key, info = check_runs.inputs(timeout=a.timeout)
+    scan = time.monotonic()
+    if uncached:
+        print("Edit only: no input byte hashes. These results cannot be reused.", flush=True)
+    else:
+        print("Fingerprinting checkout, built data and raw inputs…", flush=True)
+    key, info = check_runs.inputs(timeout=a.timeout, uncached=uncached)
+    ready = time.monotonic()
     journal = check_runs.Journal(scope, cases, key, info, partial)
+    journal.data["setup"] = {"selection": round(scan - started, 3), "inputs": round(ready - scan, 3)}
+    print(f"Selection {scan - started:.1f} s, inputs {ready - scan:.1f} s", flush=True)
     print(f"Test report: {journal.path}", flush=True)
     passed, failed, skipped, elapsed = 0, [], [], 0.0
     for group, batch in selected:
@@ -412,12 +514,13 @@ def main(argv=None):
         wait = time.monotonic()
         pattern = ",".join(a.patterns) or ("quick" if quick else "failed")
         whole = not (a.patterns or partial or quick) or (quick and group == "python")
-        with turn(group, whole, batch, pattern) as job:
+        parallel = a.jobs == 2 and any(width == 2 for _, width in lanes(batch, group, a.jobs))
+        with turn(group, whole or parallel, batch, pattern) as job:
             journal.data["queue"][group] = round(time.monotonic() - wait, 3)
             journal.check_checkout()
             # Verify Chromium only inside its exclusive turn. Never warm up a timing check.
             pages = {name for name, kind, _ in batch if kind == "browser" and group not in ("python", "timings")}
-            browser = check_runs.browser_identity() if pages else None
+            browser = check_runs.browser_identity() if pages and not uncached else None
             reuse = {}
             if a.recovery == "resume":
                 reuse = check_runs.reusable(key, cases, ignore=journal.data["id"], pages=pages, browser=browser)
@@ -432,7 +535,9 @@ def main(argv=None):
                     passed += 1
                 else:
                     fresh.append(row)
-            errors, omitted, wall = run(fresh, group, a.timeout, journal, quick)
+            width = worker_count(job, fresh, group, a.jobs)
+            journal.data.setdefault("workers", {})[group] = width
+            errors, omitted, wall = run(fresh, group, a.timeout, journal, quick, width)
             journal.check_checkout()
             if job:
                 job.rc = int(bool(errors))
@@ -442,7 +547,10 @@ def main(argv=None):
         elapsed += wall
     for t, why in skipped:
         print(f"skip {t:40} {why}")
+    wall = time.monotonic() - started
+    journal.data["wall"] = round(wall, 3)
     journal.finish()
+    print(f"Elapsed {wall:.1f} s including setup and {sum(journal.data['queue'].values()):.1f} s in queue")
     incomplete = [name for name, result in journal.data["tests"].items()
                   if result.get("status") == "passed" and result.get("skips")]
     if incomplete:

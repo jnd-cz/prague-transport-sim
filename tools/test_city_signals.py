@@ -3,6 +3,7 @@
 pinned feed's day opened as the menu opens it and driven by tools/bench/city_signals.js (skipped without
 data/city.junctions.json or the city's tiles).
     python -P -E tools/test_city_signals.py (own free-port server).
+    python -P -E tools/test_city_signals.py CitySignals.test_1_module CitySignals.test_1b_reference_heads
 
 - **The module, without the ride** (in the page for its graph): controllers of one seed made in another order show the
   same aspects second by second, another seed's do not; two timetable routes through one junction call two groups of
@@ -313,6 +314,10 @@ class CitySignals(unittest.TestCase):
     def open(self, line, trams=True):
         trip, whole = bench.open_run(self.page, self.url, self.day, line, 1, AT, trams=trams)
         self.assertTrue(trip, whole)
+        self.assertEqual(self.page.evaluate("""() => {
+          const A = window.ride;
+          return [A.paused, A.game.onRun, !!A.trams, A.traffic?.feed?.auto];
+        }"""), [True, True, trams, False])
 
     def test_1_module(self):
         self.open("37")

@@ -12,6 +12,8 @@ import time
 
 from atomic import replacing
 
+# osm_local.base_id writes this memo on first use, including during tests (#1208).
+OSM = "raw/osm/praha.osm.pbf"
 SCHEMA = 1
 ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / "reports" / "check-runs"
@@ -35,6 +37,8 @@ def inventory(root):
     names = {os.fsdecode(p) for p in git("ls-files", "-co", "--exclude-standard", "-z").split(b"\0") if p}
     for folder in ("data", "raw"):
         names.update(p.relative_to(root).as_posix() for p in (root / folder).rglob("*") if p.is_file())
+    if OSM in names:
+        names.discard(OSM + ".sha256")
     names = sorted(names)
     stamp = hashlib.sha256(git("rev-parse", "HEAD"))
     for name in names:
@@ -47,7 +51,19 @@ def inventory(root):
     return names, stamp.hexdigest()
 
 
-def inputs(root=ROOT, timeout=900):
+def check_memo(root, info):
+    """The memo may come and go, but may never supply a different extract ID for reuse."""
+    if "osm_id" not in info:
+        return
+    try:
+        memo = (root / (OSM + ".sha256")).read_bytes().strip()
+    except FileNotFoundError:
+        return
+    if memo != info["osm_id"].encode():
+        raise OSError(f"{OSM}.sha256 does not match the extract")
+
+
+def inputs(root=ROOT, timeout=900, *, uncached=False):
     """Fingerprint actual source and data bytes, including dirty and untracked files. Fail closed outside Git."""
     def git(*args):
         return subprocess.check_output(["git", *args], cwd=root, stderr=subprocess.PIPE)
@@ -64,6 +80,10 @@ def inputs(root=ROOT, timeout=900):
             [sys.executable, "-P", "-E", "-c",
              "import importlib.metadata as m; print(sorted((str(d.name),d.version) for d in m.distributions()))"],
             text=True, timeout=30).strip()
+        if uncached:
+            # The edit loop still detects changes during a run. A stat stamp is never a reuse key.
+            info.pop("path")
+            return None, dict(info, uncached=True)
         h = hashlib.sha256()
         for name in names:
             path = root / name
@@ -72,11 +92,16 @@ def inputs(root=ROOT, timeout=900):
                 h.update(b"missing")
                 continue
             with path.open("rb") as f:
-                h.update(hashlib.file_digest(f, "sha256").digest())
+                digest = hashlib.file_digest(f, "sha256")
+            h.update(digest.digest())
+            if name == OSM:
+                st = path.stat()
+                info["osm_id"] = f"{st.st_size}:{int(st.st_mtime)} {digest.hexdigest()[:16]}"
+                check_memo(root, info)
         info["tree"] = h.hexdigest()
         # A local digest instead of putting environment values or user paths in reports.
         info["environment"] = hashlib.sha256(json.dumps(sorted(
-            (k, v) for k, v in os.environ.items() if k.startswith(("TRAM_", "PLAYWRIGHT_", "GIT_CONFIG_"))
+            (k, v) for k, v in os.environ.items() if (k == "TEST_LINES" or k.startswith(("TRAM_", "PLAYWRIGHT_", "GIT_CONFIG_")))
             and not k.startswith("TRAM_HEAVY_"))).encode()).hexdigest()
         key = hashlib.sha256(json.dumps(info, sort_keys=True).encode()).hexdigest()
     except (OSError, subprocess.SubprocessError) as exc:
@@ -129,7 +154,14 @@ def reusable(key, cases, folder=FOLDER, *, ignore=None, pages=(), browser=None):
     for run in history(folder):
         if not run or not left:
             break
-        if run.get("key") != key or run.get("id") == ignore:
+        if run.get("id") == ignore:
+            continue
+        if not run.get("key"):
+            # Never revive an older success over a newer unverified observation, even after an interruption.
+            left.difference_update(name for name, result in run["tests"].items()
+                                   if result.get("status") != "omitted" and result.get("args") == cases.get(name))
+            continue
+        if run.get("key") != key:
             continue
         for name in left.intersection(run["tests"]):
             t = run["tests"][name]
@@ -162,9 +194,10 @@ class Journal:
         self.save()
 
     def check_checkout(self):
-        if not self.data["key"]:
+        if not self.data["key"] and not self.data["inputs"].get("uncached"):
             return
         try:
+            check_memo(ROOT, self.data["inputs"])
             if inventory(ROOT)[1] == self.data["inputs"]["stamp"]:
                 return
         except (OSError, subprocess.SubprocessError):

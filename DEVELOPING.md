@@ -1791,9 +1791,18 @@ go into a "Findings" section of the PR.
 - For the first checks (#1385), `python -I tools/test_all.py --quick --list` explains the diff against
   `origin/main` (or `--base BRANCH`), focused files, missing inputs and wider checks. Omit `--list` to run the
   selection. It includes the smoke drives for game changes. The quick people and ground mesh checks use synthetic
-  fixtures. The full people ride and the all-line ground audit have separate result keys from these short runs.
+  fixtures. Quick page checks cover a boarding transfer, signal controllers and reference heads, and a phone
+  drive. The full rides, device matrix and all-line ground audit have separate result keys. The printed
+  follow-up commands include every affected full page test.
   Unknown changes require the full matrix. Retain the five-seed comparisons for simulation changes. For a release, verify one unchanged candidate on pinned inputs, then rehearse the
   deploy, restore and live checks. A partial selection cannot sign off a release.
+- For a short edit loop with large pinned inputs, `python -I tools/test_all.py --quick --no-cache` runs the
+  same selection without reading every input byte first. It checks file metadata for changes while running.
+  The results cannot be reused and supersede earlier passes of the same tests. Use ordinary verified runs
+  for integration. Reports separate selection, input checks, queue wait and overall elapsed time.
+- `python -I tools/test_all.py --jobs 2` overlaps only the independent Python files in `test_all.INDEPENDENT`.
+  It keeps one worker by default, inside another job, or without two cores and 6 GB beyond the reserve.
+  Queue tests, page tests and timings stay serial. The report records the worker count for each group.
 - `python -I tools/test_all.py --pages` takes just the functional page tests. Repeated filters take a union,
   e.g. `--browser -k test_people.py -k test_consist.py`. A test without a browser runs in the default Python
   suite and again in a fresh `--functional` or `--browser`. Use `--pages` after Python when the timings are separate.
@@ -1801,8 +1810,10 @@ go into a "Findings" section of the PR.
   failed output per file. `--slowest 20` lists recent costs. Repeat the same mode and filters with `--failed`
   for a partial diagnostic or `--resume` to complete the selection. Only exact, verified passes qualify. A changed
   checkout, data or raw files, arguments or runtime invalidate reuse. Timings and files with skipped cases rerun.
-  `--fresh` is the default. Review infrastructure failures and repeat after fixing the cause. The last report
-  retains the failure and child command. For any new test, add its focused selection and keep its full coverage.
+  The OSM extract's checksum memo can appear during a run. Reuse requires its ID to match the actual
+  extract bytes whenever the memo is present. `--fresh` is the default. Review infrastructure failures and
+  repeat after fixing the cause. The last report retains the failure and child command. For any new test,
+  add its focused selection and keep its full coverage.
 - For the nightly matrix, fetch the built data and raw inputs pinned by the checkout and run
   `python -I tools/test_all.py --browser`. It runs the functional group and the real-time performance and idle
   checks each in an exclusive turn (the functional group in a shared one until #1336: its page tests failed beside

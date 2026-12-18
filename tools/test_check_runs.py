@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Exact-input recovery cases for test_all.py (#1385)."""
+import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -69,6 +71,29 @@ class Recovery(unittest.TestCase):
             run.check_checkout()
         self.assertEqual(runs.reusable("same", self.cases, self.root), {})
 
+    def test_uncached_results_block_older_passes_even_on_failure(self):
+        names = list(self.cases)[:3]
+        first = self.record()
+        for name in names:
+            first.update(name, "passed", exit=0, skips=False)
+        second = runs.Journal(self.scope, {n: self.cases[n] for n in names[:2]}, None,
+                              {"stamp": "before", "uncached": True}, folder=self.root)
+        second.update(names[0], "passed", exit=0, skips=False)
+        second.update(names[1], "failed", exit=1)
+        self.assertEqual(runs.reusable("same", self.cases, self.root), {names[2]: first.data["id"]})
+        with mock.patch.object(runs, "inventory", return_value=([], "after")), self.assertRaisesRegex(SystemExit, "INCOMPLETE"):
+            second.check_checkout()
+
+    def test_uncached_scan_never_hashes_or_issues_a_key(self):
+        with mock.patch.object(runs, "inventory", return_value=(["file"], "stamp")), \
+                mock.patch.object(runs.subprocess, "check_output", side_effect=[b"commit", "[]"]), \
+                mock.patch.object(runs.hashlib, "file_digest", side_effect=AssertionError):
+            key, info = runs.inputs(self.root, uncached=True)
+        self.assertIsNone(key)
+        self.assertEqual(info["stamp"], "stamp")
+        self.assertTrue(info["uncached"])
+        self.assertNotIn("path", info)
+
     def test_corrupt_record_disables_reuse(self):
         self.record().update("test_0.py", "passed", exit=0, skips=False)
         latest = self.record()
@@ -97,12 +122,39 @@ class Recovery(unittest.TestCase):
                 return value
             keys = [key()]
             self.assertEqual(key(), keys[0])
+            with mock.patch.object(runs.os, "environ", dict(runs.os.environ, TEST_LINES="37")):
+                single = key()
+            with mock.patch.object(runs.os, "environ", dict(runs.os.environ, TEST_LINES="37,17")):
+                self.assertNotEqual(single, key())
             for name in ("tool.py", "untracked.py", "data/MANIFEST.json", "raw/source"):
                 f = root / name
                 f.parent.mkdir(exist_ok=True)
                 f.write_bytes(b"two")
                 keys.append(key())
             self.assertEqual(len(set(keys)), len(keys))
+
+            # First read of a freshly fetched extract creates the memo inside the run.
+            extract = root / runs.OSM
+            extract.parent.mkdir()
+            extract.write_bytes(b"map")
+            first, inputs = runs.inputs(root)
+            self.assertIsNotNone(first)
+            st = extract.stat()
+            memo = extract.with_suffix(".pbf.sha256")
+            prefix = f"{st.st_size}:{int(st.st_mtime)} "
+            memo.write_text(prefix + hashlib.sha256(b"map").hexdigest()[:16] + "\n")
+            self.assertEqual(key(), first)
+            with tempfile.TemporaryDirectory() as folder, mock.patch.object(runs, "ROOT", root):
+                run = runs.Journal(self.scope, self.cases, first, inputs, folder=Path(folder))
+                run.check_checkout()
+                memo.write_text(prefix + "0000000000000000")
+                self.assertIsNone(runs.inputs(root)[0])
+                with self.assertRaisesRegex(SystemExit, "INCOMPLETE"):
+                    run.check_checkout()
+            memo.unlink()
+            extract.write_bytes(b"new")
+            os.utime(extract, ns=(st.st_atime_ns, st.st_mtime_ns))
+            self.assertNotEqual(first, key())
 
 
 if __name__ == "__main__":
