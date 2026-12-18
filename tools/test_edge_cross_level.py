@@ -2,6 +2,7 @@
 """The cross level of every edge (tools/edge_cross_level.py, #715): python -P -E tools/test_edge_cross_level.py"""
 import os
 import sys
+import tempfile
 import types
 import unittest
 
@@ -23,6 +24,21 @@ def city():
     c = types.SimpleNamespace(T=T, step=2.0, z=[[round(100000 + 10 * (x0[e] + 2 * k)) for k in range(n[e])] for e in range(4)])
     c.height = lambda e, t: X.City.height(c, e, t)
     return c
+
+
+class LocalPaths(unittest.TestCase):
+    def test_only_the_path_reaching_a_survey_edit_changes_key(self):
+        c = city()
+        c.nodes, c.roads, c.node_tree, c.road_tree = [], [], None, None
+        c.areas = [{"l": 0, "r": [[0, -29, 1], [1, -29, 1], [0, -28, 1]]}]
+        c.area_tree = X.shapely.STRtree([X.shapely.Polygon(c.areas[0]["r"])])
+        with tempfile.TemporaryDirectory() as d:
+            store = X.city_cache.Store(d, (), [])
+            before = list(X.path_keys(c, [[0], [3]], store))
+            c.areas[0]["r"][0][2] = 2
+            after = list(X.path_keys(c, [[0], [3]], store))
+            self.assertNotEqual(before[0], after[0])
+            self.assertEqual(before[1], after[1])
 
 
 class Beside(unittest.TestCase):

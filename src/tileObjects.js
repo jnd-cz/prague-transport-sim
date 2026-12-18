@@ -198,6 +198,7 @@ export class TileObjects {
     group.add(this.group);
     this.tiles = tiles;
     this.graph = index.graph;
+    this.networkIndex = index.layers.network;
     this.classes = index.layers.buildings?.classes || [];
     this.bridgesCut = index.layers.buildings?.bridges === 1; // (tools/tile_bridges.py: the models as the tiles draw them)
     this.at = new Map(index.tiles.filter((t) => t.objects && (LAYERS.some((l) => t[l] && this._wants(l)) || (network && t.network))).map((t) => [`${t.e},${t.n}`, t]));
@@ -374,7 +375,7 @@ export class TileObjects {
   async _load(key) {
     const t = this.at.get(key), out = [], ask = performance.now();
     const file = await this._file(t), read = performance.now();
-    if (this.network && file.layers.includes('network')) this.network.set(key, readNetwork(file.layer('network')));
+    if (this.network && file.layers.includes('network')) this.network.set(key, readNetwork(file.layer('network'), t, this.networkIndex));
     const [b, tr, rails, ft, zb, tn, dk, pf] = LAYERS.map((layer) => (this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? file.layer(layer) : null));
     // (the furniture's models come with the first tile that has any)
     const placed = ft ? await this._features(ft.header) : [];
