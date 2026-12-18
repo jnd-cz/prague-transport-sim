@@ -40,15 +40,20 @@ TO = """async ([dt, min, before]) => {
 ON = """async ([dt, per, i, max]) => {
   const A = window.ride, G = A.game, T = G.tram, C = A.crowd, P = A.people, st = G.stops[i];
   const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  const out = [], places = C.crowdSpots(st).length;
+  // A passenger keeps the platform key when boarding. The same frame can show two stops (#1385).
+  const spots = C.crowdSpots(st), here = new Set(spots.map(p => p.key)), out = [], places = spots.length;
   // (where a figure is across the track: m left of it, negative right, src/route.js offset)
   const lat = (x, z) => { const s = st.target - 10, p = G.route.at(s), h = G.route.heading(s); return -(x - p.x) * h.hy + (-z - p.y) * h.hx; };
   for (let k = 0; k < max && !(st.done && st.departClock !== null && T.s - st.target > 60); k++) {
     for (let n = 0; n < per / dt; n++) A.step(dt);
     await frame();
-    const crowd = P.recs.filter((r) => typeof r.key === 'string' && r.key.startsWith('s'));
     const pax = P.recs.filter((r) => r.pax);
+    const waiting = P.recs.filter(r => !r.pax && typeof r.key === 'string' && r.key.startsWith('s'));
+    const crowd = waiting.filter(r => here.has(r.key));
+    const riding = pax.filter(r => typeof r.key === 'string' && r.key.startsWith('s'));
+    const both = crowd.filter(r => pax.some(p => p.key === r.key));
     out.push({ t: +G.clock.toFixed(1), s: +T.s.toFixed(1), v: +T.v.toFixed(2), doors: G.doorState, arrived: st.arrived, done: st.done,
+      otherStops: waiting.length - crowd.length, passengerKeys: riding.length, both: both.map(r => r.key),
       crowd: crowd.length, crowdLat: crowd.map((r) => +lat(r.x, r.z).toFixed(2)),
       onCar: pax.filter((r) => r.parent).length, onPlatform: pax.filter((r) => !r.parent).length,
       walking: pax.filter((r) => !r.parent && (r.pax.motion === 'Walk' || r.pax.motion === 'Run')).length,
@@ -99,7 +104,11 @@ def main_test(base):
         off = max((f["alight"] or 0) for f in F if f["arrived"])
         check(off > 0 and any(f["ghosts"] > 0 for f in F), f"those getting off ({off}) walk off: {max(f['ghosts'] for f in F)} at most at once")
         last = F[-1]
-        check(last["done"] and last["crowd"] < before[0]["crowd"], f"past the stop: its crowd gone from the platform ({last['crowd']} figures, those for other lines)")
+        duplicate = next((f for f in F if f["both"]), None)
+        check(duplicate is None, f"nobody drawn in a waiting spot and as a passenger: {duplicate}")
+        check(last["done"] and last["crowd"] < before[0]["crowd"] and last["crowd"] <= r["places"] - last["used"],
+              f"past the stop: at most the unclaimed spots still occupied ({last['crowd']} here, "
+              f"{last['otherStops']} at other stops, {last['passengerKeys']} passenger keys)")
         check(last["onCar"] > 0 and last["onPlatform"] == 0, f"those aboard ride on the cars ({last['onCar']}), none left on the platform ({last['onPlatform']})")
         browser.close()
     check(errors == [], f"page errors {errors[:3]}")
