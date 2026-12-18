@@ -25,8 +25,13 @@ and reuse existing recordings by matching the `key` column. A renamed stop gets 
 | `spoken` | The words to record, including pronunciation overrides where available. |
 | `file` | Where the recording belongs, relative to the authoring directory. You can change this path. |
 
-Use UTF-8 when saving the CSV. Different platforms share one recording when their names are
-identical. For example, the catalogue shows *Strossmayerovo náměstí* while its spoken field is
+Use UTF-8 when saving the CSV. Platforms normally share a recording by stop name. Keep rows
+with identical display names and different keys. For example, platforms C and D at *Nákladové
+nádraží Žižkov* use the extra row ending in *v Olšanské ulici* for both current and next stops.
+The builder preserves the GTFS platform IDs in `platformClips`. To add a variant, edit
+`announcementPlatforms` in `data/truth.json`, regenerate the catalogue and export a fresh template.
+For a pronunciation shared across platforms, use `announcementPronunciations`.
+For example, the catalogue shows *Strossmayerovo náměstí* while its spoken field is
 *Štrosmajerovo náměstí*. Read each row on its own. The game joins the clips into complete announcements.
 Record `Příští zastávka...` as an open cue and leave a brief margin around the speech so the quiet
 consonants are intact. The browser voice has its own punctuation rules.

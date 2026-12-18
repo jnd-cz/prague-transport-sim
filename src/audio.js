@@ -206,11 +206,12 @@ export function initAnnouncementMenu(getLang, onLangChange) {
 export function callsForRun(pack, line, stops, terminus) {
   const verified = pack.lines[line];
   if (verified?.length === stops.length && verified.every((stop, i) =>
-    stop.name === stops[i].name && stop.request === !!stops[i].request)) return verified.map(stop => stop.segments);
+    stop.name === stops[i].name && stop.request === !!stops[i].request &&
+    (stops[i].id == null || stops[i].id === stop.id))) return verified.map(stop => stop.segments);
   // A changed itinerary can reuse known names. Directional notes require a verified platform sequence.
   const names = pack.names ? new Map(Object.entries(pack.names)) :
     new Map(Object.values(pack.lines).flatMap(calls => calls.map(stop => [stop.name, stop.segments[0]])));
-  const clipFor = stop => names.get(stop.name) ?? names.get(pack.platformNames?.[stop.id]);
+  const clipFor = stop => pack.platformClips?.[stop.id] ?? names.get(stop.name) ?? names.get(pack.platformNames?.[stop.id]);
   return stops.map((stop, i) => {
     const name = clipFor(stop);
     if (!name) return [];
