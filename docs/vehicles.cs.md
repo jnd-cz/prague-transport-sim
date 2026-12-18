@@ -238,7 +238,7 @@ přinese svůj vlastní salon.
    Model s licencí NC nesmí do komerčního vydání; vestavěný smí.
 2. **Soubor:** glTF nebo GLB v metrech, počátek a osy jako výše, nebo upravené při načtení. Ať je lehký:
    podrobný model má 2,9 MB a 44 000 trojúhelníků na vůz a cizích souprav je na očích několik naráz. Nasazení
-   soubory `.glb` a `.gltf` komprimuje (DEVELOPING.md, *Deploy*).
+   soubory `.glb` a `.gltf` komprimuje ([nasazení](deployment.md#to-a-web-host)).
 3. **Pohyblivé díly** (úroveň 2 a 3): samostatné pojmenované uzly a animace, vyjmenované v rigu (výše). Model
    kreslený kódem dá místo toho každému vozu `gear` pro
    `src/consist.js`, jako to dělá `src/t3simple.js` s instancovanými sítěmi (jeho vůz kreslí 8 sítí mimo

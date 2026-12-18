@@ -23,7 +23,7 @@ run). `--against W1` names a checkpoint instead.
    drive only has to reach the last stop unstuck (its counts are not compared). A change of the loaders (the
    `loading` row) loads each line as a player does beside the checks' world (`--player`, #710): its table in
    reports/headless/player.md, every move explained by its heights from the 10 m grid or a failure.
-3. **Run** in the background. Heavy jobs take turns (AGENTS.md): the run waits its turn and says whom it
+3. **Run** in the background. Heavy jobs take turns (docs/heavy-jobs.md): the run waits its turn and says whom it
    waits for, so start it and let it wait rather than starting a second one beside it. Every check on
    every line takes 27 minutes with 4 pages at once (#205), the geometry checks a few minutes a line.
    `python -P -E tools/headless.py --lines <lines> --checks <the tier's checks> --compare`
@@ -34,7 +34,8 @@ run). `--against W1` names a checkpoint instead.
      changes plus the branch's.
    - A note that seeded runs compare with a checkpoint, "not with main" (measuring at the merge base was left out
      or gave nothing): read no move from them; run it again so that it measures there, and say so in the PR.
-   - Known failures in AGENTS.md (its table) are not regressions.
+   - Known failures (the table in docs/known-failures.md) are not regressions: the same check, place, seed and
+     conditions, not a nearby symptom.
    - The table lists, per line and check: counts whose mean left main's seed spread (**worse** /
      better), counts that moved inside it (noise: no reason needed), and per-seed hard failures
      (stuck, unfinished, penalties). Seedless checks (lint, surfaces) list every move.

@@ -63,6 +63,38 @@ def check_memo(root, info):
         raise OSError(f"{OSM}.sha256 does not match the extract")
 
 
+# Only a digest crosses the process boundary. INI values can contain local paths and secrets.
+PHP_PROBE = r"""
+$files = [];
+if ($main = php_ini_loaded_file()) $files[] = $main;
+if ($scan = php_ini_scanned_files()) {
+    foreach (explode(",\n", trim($scan)) as $path) $files[] = $path;
+}
+$hashes = [];
+foreach (array_merge([PHP_BINARY], $files) as $path) {
+    $digest = hash_file('sha256', $path);
+    if ($digest === false) exit(1);
+    $hashes[] = [$path, $digest];
+}
+$modules = [];
+foreach (get_loaded_extensions() as $name) $modules[$name] = phpversion($name);
+$ini = ini_get_all(null, false);
+if ($ini === false) exit(1);
+echo hash('sha256', serialize([PHP_VERSION, $hashes, $modules, get_loaded_extensions(true), $ini]));
+"""
+
+
+def php_identity(exe):
+    """Fingerprint the CLI that runs the host-side fixtures, including external INI files."""
+    if not exe:
+        return None
+    probe = subprocess.run([exe, "-r", PHP_PROBE], capture_output=True, timeout=10)
+    if (probe.returncode or probe.stderr or len(probe.stdout) != 64
+            or any(c not in b"0123456789abcdef" for c in probe.stdout)):
+        raise OSError("PHP runtime probe failed")
+    return probe.stdout.decode("ascii")
+
+
 def inputs(root=ROOT, timeout=900, *, uncached=False):
     """Fingerprint actual source and data bytes, including dirty and untracked files. Fail closed outside Git."""
     def git(*args):
@@ -84,6 +116,7 @@ def inputs(root=ROOT, timeout=900, *, uncached=False):
             # The edit loop still detects changes during a run. A stat stamp is never a reuse key.
             info.pop("path")
             return None, dict(info, uncached=True)
+        info["php_runtime"] = php_identity(info["php"])
         h = hashlib.sha256()
         for name in names:
             path = root / name
@@ -197,8 +230,11 @@ class Journal:
         if not self.data["key"] and not self.data["inputs"].get("uncached"):
             return
         try:
-            check_memo(ROOT, self.data["inputs"])
-            if inventory(ROOT)[1] == self.data["inputs"]["stamp"]:
+            info = self.data["inputs"]
+            check_memo(ROOT, info)
+            if "php_runtime" in info and php_identity(shutil.which("php")) != info["php_runtime"]:
+                raise OSError("PHP runtime changed")
+            if inventory(ROOT)[1] == info["stamp"]:
                 return
         except (OSError, subprocess.SubprocessError):
             pass

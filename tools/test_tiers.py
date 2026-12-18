@@ -21,6 +21,9 @@ class QuickPlan(unittest.TestCase):
 
     def test_docs_and_tools_are_exact_and_do_not_launch_a_game(self):
         self.assertEqual(tiers.quick_plan(["README.en.md"])["tests"], ["test_readme.py"])
+        docs = tiers.quick_plan(["docs/heavy-jobs.md"])
+        self.assertEqual(docs["tests"], ["test_heavy.py", "test_readme.py", "test_tools_index.py"])
+        self.assertFalse(docs["smoke"] or docs["full"] or docs["remaining"])
         q = tiers.quick_plan(["tools/deploy.py", "tools/test_deploy.py", "tools/snapshot.py", "tools/sources.py"])
         self.assertFalse(q["smoke"] or q["full"])
         self.assertEqual(q["tests"], sorted(set(q["tests"])))

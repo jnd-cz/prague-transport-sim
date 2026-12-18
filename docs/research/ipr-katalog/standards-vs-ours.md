@@ -38,8 +38,8 @@ height from the survey.
 | # | dimension | the standard | ours | verdict |
 |---|---|---|---|---|
 | 1 | Track gauge | 1.435 m; the drawings' rails 143.5 cm apart (TT p. 76; DR p. 76) | drawn rails 0.72 m either side of the axis, 1.44 m apart: `const GAUGE_HALF = 0.72;` `src/world.js:25`, drawn at `src/world.js:373`; the same in `tools/track_beds.py:39`, `tools/bed_surface.py:31`, `tools/ground_partition.py:65`. The frog rule has `GAUGE = 1.435` (`src/graphRoute.js:22`, `tools/di_network.py:1724`), the wheel sound ±0.7175 (`src/audio.js:69`), the cross-level tool `GAUGE = 1.5` (`tools/cross_level.py:84`, "as the page's lean") | differs by +0.005 m as drawn (three values in the code: 1.435, 1.44, 1.5) |
-| 2 | A rail's strip in the paving (head and groove) | ≈ 11.75 cm left unpaved per rail (DR p. 78, from the labels' remainder) | a flat ribbon 0.1 m wide: `addRibbon(railCg, t.smooth, 0.1, zr, RAIL_HEAD, null, side * 0.72);` `src/world.js:373` | differs by −0.018 m |
-| 3 | Rail type and groove | not covered by IPR (TT, "Not covered"); `data/truth.json:707` `rails-and-bed`: NT1 grooved rail, 49E1 on other sections (a thesis, Plzeňská) | a flat ribbon, one for every track, no groove (`src/world.js:373`) | not drawn |
+| 2 | A rail's strip in the paving (head and groove) | ≈ 11.75 cm left unpaved per rail (DR p. 78, from the labels' remainder) | since #1407 a strip per rail (`src/railStrip.js`): head 55 mm, groove 40 mm and lip 22.5 mm, 11.75 cm, with a 12.5 mm seal either side | agrees |
+| 3 | Rail type and groove | not covered by IPR (TT, "Not covered"); `data/truth.json:707` `rails-and-bed`: NT1 grooved rail, 49E1 on other sections (a thesis, Plzeňská) | since #1407 a grooved rail where the rails lie in their bed (embedded, setts, panels), a plain 70 mm head with its sides on grass and ballast (`src/railStrip.js`) | drawn |
 | 4 | Track spacing, axis to axis, on a straight | 3.50 m; 4.00 m with a pole between (TT pp. 24–42, 76; KN-6110, the tram belt) | DI's geometry: plain double track lies 2.75–3.5 m apart (`tools/di_network.py:85`, comment of `ZONE = 2.7`) | from data |
 | 5 | Track spacing widened in curves | not given (TT: curves not covered; ČSN 28 0318 named only) | DI's geometry | from data |
 | 6 | A tram street's OSM ribbon, the room per track | 3.50 m a track (TT pp. 24–42) | `r.w += 3.2 * r.tram;` `src/streets.js:29` (double track tested at ±1.6 m, `src/streets.js:24`); only where the survey has no street | differs by −0.3 m a track |
@@ -134,7 +134,7 @@ and every platform of a place the survey does not cover.
 8. **Row 8–11: the bed's edge where the survey has no area of the track's style.** Embedded and setts 5 cm wider (30 cm behind thresholds); grass and ballast would follow the type of band, which the code does not know. The band of the bed's colour beside the rails changes width.
 9. **Row 65, 64: gutter grates.** Each would turn by 90° to lie along the kerb, and be 0.592 × 0.392 m (or 0.50 m square outside the reservation and zones). Seen only at walking speed near the track.
 10. **Row 59: wall rosettes.** An upright cast plate about 0.31 × 0.16 m instead of a round disc.
-11. **Row 2: the rails.** Each ribbon 1.8 cm wider, if the groove is to read as part of it.
+11. **Row 2: the rails.** Done in #1407: the groove reads as part of each rail's strip.
 12. **Row 44: kerbs at crossings, against IPR's sheets only.** Flush (0 cm) instead of 0.02 m; ČSN's 0.02 m is what the fact cites, so nothing changes unless IPR's sheets are to win.
 13. **Row 1: the gauge.** 5 mm in the drawing, not visible. The three constants (1.435, 0.72 × 2, 1.5) are worth one name; `tools/cross_level.py:84`'s 1.5 turns a tilt into a cross-level (`c = np.clip(-sm * GAUGE, …)`, `:246`): read with 1.435 the same tilt gives 4.3 % less. Its comment says rail centres, which 1.5 m may well be; the fix session decides which is meant.
 
@@ -213,7 +213,7 @@ What the standards would give each feature when it is made.
 | A bracket arm's reach | `ARM = 9.0` | `tools/catenary.py:54` |
 | Panels' bed half width | `"panels": 1.9` (the survey's median; IPR has no panel band) | `tools/track_beds.py:50` |
 | Rail over a grass track | `"metres": 0.04` ("design value: high grass variant") | `data/truth.json:565` |
-| The drawn rail's colour and the bed's old width | `color: 0xc4c7cc`; `BED = 2.7` | `src/world.js:351`; `tools/track_styles.py:83` |
+| The drawn rail head's colour and the bed's old width | `'#c4c7cc'`; `BED = 2.7` | `src/railStrip.js`; `tools/track_styles.py:83` |
 | Road widths by OSM class | `ROAD_WIDTH = {'motorway': 16, 'trunk': 14, 'primary': 12, 'secondary': 10, 'tertiary': 8, … 'residential': 6.5, … 'service': 4, 'pedestrian': 6, 'footway': 2.5}` | `tools/placement.py:456`, `tools/city_osm.py:35` |
 | Width per OSM lane | `* 3.2` (IPR draws 3.00 m lanes; ČSN's lane widths are not in the notes) | `tools/placement.py:472`, `tools/city_osm.py:96` |
 | A zebra's bars | 0.5 m on, 0.5 m off: `if (acc % 1.0 > 0.5 || acc < 0.4) continue;` | `src/streets.js:120` |
