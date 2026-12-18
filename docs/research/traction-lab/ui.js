@@ -29,33 +29,34 @@ function setCommand(value) {
   el('demand').value = Math.round(command * (car.tv3 ? 7 : 100));
 }
 function runningGear() {
-  mix.ktBox = car.tv3 && el('ktBox').checked;
-  el('gearOption').hidden = !car.tv3;
-  el('tip').hidden = car.tv3;
-  const label = mix.ktBox ? 'KT8 motor & wheels' : 'T3 motor & wheels';
+  mix.shared = el('shared').checked;
+  const label = car.tv3 && !mix.shared ? 'Two-stage gears & wheels' : 'T3 motor & wheels';
   el('wheelLabel').textContent = label;
   el('wheel').setAttribute('aria-label', label+' volume');
 }
-el('ktBox').onchange = runningGear;
-function select(tv3) {
-  if (tv3 === car.tv3) return;
-  const s = car.s;
-  car = new Drive(tv3,car.v);
-  car.s = s;
+el('shared').onchange = runningGear;
+function select(type) {
+  if (!Object.hasOwn(cars,type)) return;
+  const previous = car;
+  if (type !== previous.type) {
+    car = new Drive(type, previous.v);
+    car.s = previous.s;
+  }
   runningGear();
-  el('tv1').setAttribute('aria-pressed',String(!tv3));
-  el('tv3').setAttribute('aria-pressed',String(tv3));
-  el('spec').textContent = tv3 ? '600 V DC  /  4 bogies  /  8 × TE 023' : '600 V DC  /  2 bogies  /  4 × TE 022';
-  const max = tv3 ? 7 : 100;
+  for (const id of Object.keys(cars)) el(id).setAttribute('aria-pressed',String(id === type));
+  const {equipment, groups, motor, name} = car.spec;
+  el('spec').textContent = equipment+'  /  '+groups+' bogies  /  '+(2*groups)+' × '+motor;
+  el('scene').setAttribute('aria-label','Tatra '+name+' on a tramway');
+  const max = car.tv3 ? 7 : 100;
   el('demand').min = -max;
   el('demand').max = max;
-  setCommand(tv3 && command ? Math.sign(command) * Math.max(1,Math.round(Math.abs(command)*7))/7 : command);
+  setCommand(car.tv3 && command ? Math.sign(command) * Math.max(1,Math.round(Math.abs(command)*7))/7 : command);
+  showGears();
 }
-el('tv1').onclick = () => select(false);
-el('tv3').onclick = () => select(true);
+for (const type of Object.keys(cars)) el(type).onclick = () => select(type);
 el('audio').onclick = toggleSound;
 el('about').onclick = () => el('notes').showModal();
-el('reset').onclick = () => { car = new Drive(car.tv3); setCommand(0); };
+el('reset').onclick = () => { car = new Drive(car.type); setCommand(0); el('lock').checked = false; };
 el('power').onclick = () => setCommand(1);
 el('coast').onclick = () => setCommand(0);
 el('brake').onclick = () => setCommand(-1);
@@ -73,7 +74,7 @@ document.addEventListener('keydown',e => {
   if (el('notes').open || e.ctrlKey || e.metaKey || e.altKey) return;
   const value = {KeyW:1, KeyS:-1, Space:0}[e.code];
   if (value === undefined) return;
-  if (e.code === 'Space' && e.target.matches('button:focus-visible, #ktBox') && !e.target.closest('.commands')) return;
+  if (e.code === 'Space' && e.target.matches('button:focus-visible, input[type=checkbox]') && !e.target.closest('.commands')) return;
   e.preventDefault();
   setCommand(value);
 });
@@ -96,8 +97,12 @@ function plot(m) {
 }
 function render() {
   const mode = car.brake ? (car.v ? 'Braking' : 'Held') : command ?
-    (car.shunts ? 'J2 shunt · '+car.shunts+'/4' : 'Power') : (car.v ? 'Coasting' : 'Stopped');
-  const value = !command ? 'Neutral' : car.tv3 ? 'Step '+car.step+' / 7' : Math.round(Math.abs(command)*100)+'%';
+    (car.shunts ? 'J2 shunt · '+car.shunts+'/'+car.groups : 'Power') : (car.v ? 'Coasting' : 'Stopped');
+  let value = !command ? 'Neutral' : car.tv3 ? 'Step '+car.step+' / 7' : Math.round(Math.abs(command)*100)+'%';
+  if (car.type === 't6b5' && car.step) {
+    const angles = car.brake ? car.spec.brakeAngles : car.spec.driveAngles;
+    value += ' · ≈'+angles[car.step]+'°';
+  }
   if(el('mode').textContent !== mode) el('mode').textContent = mode;
   el('setpoint').textContent = value;
   el('demand').setAttribute('aria-valuetext', mode+' '+value);
@@ -108,13 +113,85 @@ function render() {
   drawScene(car);
   plot(car);
 }
+function slider(id) {
+  const input = el(id);
+  const x = input.valueAsNumber;
+  input.style.setProperty('--p',100*(x-input.min)/(input.max-input.min)+'%');
+  return x;
+}
+function bench() {
+  el('benchValue').value = slider('benchSpeed')+' km/h';
+  el('lock').checked = true;
+  if (!started) toggleSound();
+}
+el('benchSpeed').oninput = bench;
+el('lock').onchange = () => { if (el('lock').checked) bench(); };
+slider('benchSpeed');
+function showGears() {
+  const speed = slider('roadSpeed');
+  el('gearSpeed').value = speed+' km/h';
+  el('useSpeed').textContent = 'Listen at '+speed+' km/h';
+  el('gearData').replaceChildren(...Object.entries(cars).map(([id,spec]) => {
+    const row = document.createElement('tr');
+    const {shaft, mesh} = gearTones(speed/3.6, spec.gear);
+    if (car.type === id) row.className = 'selected';
+    for (const value of [spec.name,spec.gear.toFixed(2),Math.round(shaft*60),mesh.map(Math.round).join(' / ')]) {
+      row.insertCell().textContent = value;
+    }
+    return row;
+  }));
+}
+el('roadSpeed').oninput = showGears;
+el('useSpeed').onclick = () => {
+  el('benchSpeed').value = el('roadSpeed').value;
+  setCommand(0);
+  el('shared').checked = false;
+  runningGear();
+  bench();
+  if (!enabled) toggleSound();
+  window.scrollTo({top:0,behavior:'smooth'});
+};
+
+// Full-field chart readings at 100–250 A in 25 A increments.
+const chartData = [
+  ['TE 022 J', [2170,1945,1775,1670,1570,1500,1430], [125,173,224,277,332,387,445], '#c43827'],
+  ['TE 023', te023[0].slice(0,7), [109,157,208,257,309,363,413], '#10776a'],
+];
+function compareMotors() {
+  const amps = slider('compareI');
+  el('amperes').value = amps+' A';
+  const position = (amps-100)/25;
+  const j = Math.min(5,Math.floor(position));
+  const read = series => series[j]+(series[j+1]-series[j])*(position-j);
+  const x = i => 49+68*i, y = rpm => 130-(rpm-1300)*.10;
+  const ticks = [1400,1700,2000,2300];
+  let plot = ticks.map(r => line('M49 '+y(r)+'h408','#dae2e6') + label(1,y(r)+5,r,15,'#566874')).join('');
+  plot += repeat(7,i => label(x(i)-13,153,100+25*i,15,'#566874'));
+  plot += line('M'+x(position)+' 13V131','#536675',1.5);
+  el('curvesData').replaceChildren(...chartData.map(([name,rpms,torques,color]) => {
+    const rpm = read(rpms), torque = read(torques);
+    plot += line('M'+rpms.map((n,i)=>x(i)+' '+y(n)).join('L'),color,3);
+    plot += circle(x(position),y(rpm),7,'#fff')+circle(x(position),y(rpm),5,color);
+    const row = document.createElement('tr');
+    for (const value of [name,Math.round(rpm),Math.round(torque)+' Nm',(rpm*torque*Math.PI/30000).toFixed(1)+' kW']) {
+      row.insertCell().textContent = value;
+    }
+    return row;
+  }));
+  el('curves').innerHTML = plot;
+}
+el('compareI').oninput = compareMotors;
+compareMotors();
+const initial = location.hash.slice(1);
+select(Object.hasOwn(cars,initial) ? initial : 't3m');
+window.addEventListener('hashchange', () => select(location.hash.slice(1)));
 let last = performance.now();
 function frame(now) {
   let dt = limit((now-last)/1000,.1);
   last = now;
   while (dt > 0) {
     const slice = Math.min(dt,.005);
-    car.update(slice,command);
+    car.update(slice,command,el('lock').checked ? el('benchSpeed').valueAsNumber / 3.6 : null);
     dt -= slice;
   }
   if (sound) sound.update(car,mix);

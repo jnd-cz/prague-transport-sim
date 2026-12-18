@@ -62,6 +62,27 @@ function t3() {
     +rect(-2,120,17,5,ink,2)+rect(525,120,17,5,ink,2)
     +rect(-8,132,22,4,ink)+rect(528,132,20,4,ink);
 }
+// ČKD VT6B5 side elevation. 15.3 m body, 7.5 m pivots, 1.9 m wheelbase.
+function t6() {
+  const doors = [29,230,499].map(x =>
+    group(x,0,`<g transform="scale(1.34 1)">${door(0,false)}</g>`)).join('');
+  return under(588) + bogie(150) + bogie(438) + panto(430) + box(162,100)
+    +path('M4 94 L11 48 Q13 42 23 42 H564 Q572 42 575 50 L584 94 Z','#7a8991')
+    +path('M3 96 L11 52 H574 L585 96 Z',cream)
+    +path('M3 95 H585 V114 L578 129 H10 L3 114Z',red)
+    +rect(4,110,580,4,cream)+rect(11,126,566,5,'#982e28')
+    +path('M5 92 L13 56 H25 V92Z M561 56 H572 L580 92 H561Z',ink)
+    +path('M8 89 L15 59 H22 V89Z M564 59 H570 L577 89 H564Z',glass)
+    +[96,161,296,362,428].map(x=>windowPane(x,60,false)).join('')
+    +doors+rect(508,44,37,8,ink)+label(520,51,'5',8,cream)
+    +rect(103,59,38,10,ink)+label(118,67,'5',9,cream)
+    +label(174,107,'T6B5',10,cream)+label(457,107,'T6B5',10,cream)
+    +repeat(15,j=>rect(308+3*j,98,1.7,10,'#962d2b'))
+    +line('M570 68 l17 -3 v13',ink,2)+rect(585,74,5,8,ink,1)
+    +rect(578,98,8,6,'#ffe098',2)+rect(3,98,6,7,'#852424',1)
+    +rect(-2,117,30,6,ink,1)+rect(559,117,30,6,ink,1)
+    +rect(-10,132,34,5,ink)+rect(562,132,36,5,ink);
+}
 function kt8() {
   const end = under(315)+rect(12,40,303,10,'#75818a',2)
     +path('M0 94 L15 50 H315 V98 H0Z',cream)
@@ -113,14 +134,16 @@ art.innerHTML = `<defs>
  ${rect(-600,250,2400,6,'#748089')}
  <ellipse cx="550" cy="234" rx="363" ry="6" fill="#192d3e" opacity=".24"/>
  <g id="car1">${group(247.6,68,t3(),1.12)}</g>
+ <g id="car6" style="display:none">${group(220.72,68,t6(),1.12)}</g>
  <g id="car3" style="display:none">${group(98.7,96,kt8(),.93333)}</g>`;
 function drawScene(m) {
   const portrait = innerWidth < 680;
-  const w = portrait ? (m.tv3 ? 960 : 680) : 1100;
+  const w = portrait ? (m.type === "kt8d5" ? 960 : 710) : 1100;
   art.setAttribute('viewBox', [550-w/2,0,w,256].join(' '));
   for (const [id,rate,period] of [['towns',5,2160],['masts',31,720],['track',36,32]]) {
     document.getElementById(id).setAttribute('transform','translate('+ (-(m.s*rate)%period) +' 0)');
   }
-  document.getElementById('car1').style.display = m.tv3 ? 'none' : '';
-  document.getElementById('car3').style.display = m.tv3 ? '' : 'none';
+  document.getElementById('car1').style.display = m.type === 't3m' ? '' : 'none';
+  document.getElementById('car6').style.display = m.type === 't6b5' ? '' : 'none';
+  document.getElementById('car3').style.display = m.type === 'kt8d5' ? '' : 'none';
 }

@@ -2,7 +2,29 @@
 // See ../tv1-tv3.md for the source and uncertainty of each parameter.
 // A flat track, SI units, independent TV3 traction groups. Commands are -1..1.
 const limit = (x, hi = 1) => Math.min(hi, Math.max(0, x));
-const steps = [0, 60, 105, 150, 195, 240, 285, 330];
+// Tanygin pp. 14, 25, 56 and ČKD UB26P pp. 7, 21–24, 182, 377.
+// Mass includes illustrative passengers. The UB26P ripple is an approximate common band.
+const cars = {
+  t3m: {name:'T3M', motor:'TE 022', equipment:'TV1', mass:20100, groups:2, gear:7.43},
+  t6b5: {
+    name:'T6B5', motor:'TE 023', equipment:'UB26P', mass:21900, groups:2, gear:7.36,
+    steps:[0,65,100,135,170,205,240,275], start:40, brakeStart:40, driveBand:48, brakeBand:48,
+    brakeLimit:235, spread:[1.01,.99], maxSpeed:65,
+    driveAngles:[0,3,8,12.5,16,20,25,29], brakeAngles:[0,3,6,9,12,15.5,18.5,21.5],
+  },
+  kt8d5: {
+    name:'KT8D5', motor:'TE 023', equipment:'UA22P', mass:43000, groups:4, gear:7.36,
+    steps:[0,60,105,150,195,240,285,330], start:60, brakeStart:0, driveBand:40, brakeBand:54,
+    brakeLimit:225, spread:[1.005,.985,1.015,.995],
+  },
+};
+// Nominal shaft speed and estimated mesh tones for 700 mm wheels.
+// The 18/34 and 10/39 tooth counts are proxies from the two-stage T3SU.
+function gearTones(speed, ratio) {
+  const wheel = speed / (Math.PI * .7);
+  const shaft = wheel * ratio;
+  return {shaft, mesh:ratio === 7.43 ? [shaft * 7] : [shaft * 18, wheel * 39]};
+}
 const gears = 7.43 / 0.35; // T3 shaft radians per metre
 const motors = [
   // TE 022 full-field chart, src/tr37.js
@@ -64,7 +86,7 @@ class Bogie {
     this.shunt = false;
     this.delay = this.weak = 0;
   }
-  drive(dt, v, target, step) {
+  drive(dt, v, target, step, band) {
     // ZLOS-1 watches its own RIA or RIB signal. Close only near full
     // conduction, latch until drive releases. The net response time is estimated.
     const voltage = a => {
@@ -73,7 +95,7 @@ class Bogie {
     };
     if (!this.shunt) {
       const d = limit(voltage(target) / 600);
-      const nearOn = d > .95 && rateTV3(d, target, 600, 40) < 8;
+      const nearOn = d > .95 && rateTV3(d, target, 600, band) < 8;
       this.delay = step >= 3 && nearOn ? this.delay + dt : 0;
       this.shunt = this.delay >= .100;
     }
@@ -81,41 +103,45 @@ class Bogie {
     if (this.shunt) this.weak += (1 - this.weak) * -Math.expm1(-dt / .060);
     this.duty = limit(voltage(target) / 600);
     this.i = this.duty === 1 ? lineCurrent(target, voltage) : target;
-    this.hz = rateTV3(this.duty, this.i, 600, 40);
+    this.hz = rateTV3(this.duty, this.i, 600, band);
     return .94 * this.i * motorPair(this.i, this.weak, this.factor).emf;
   }
 }
 
 class Drive {
-  constructor(tv3 = false, v = 0) {
-    // Illustrative variation in motor EMF and effective wheel radius.
-    this.bogies = tv3 ? [1.005, .985, 1.015, .995].map(f => new Bogie(f)) : [];
-    Object.assign(this, {tv3, v, s: 0, ramp: 0, sign: 0});
+  constructor(type = 't3m', v = 0) {
+    this.type = type;
+    this.spec = cars[type];
+    this.tv3 = !!this.spec.steps;
+    this.bogies = (this.spec.spread ?? []).map(f => new Bogie(f));
+    Object.assign(this, {v, s: 0, ramp: 0, sign: 0});
     this.update(0, 0);
   }
-  update(dt, demand) {
-    const {tv3, v} = this;
+  update(dt, demand, fixedSpeed = null) {
+    if (fixedSpeed !== null) this.v = fixedSpeed;
+    const {tv3, v, spec} = this;
     const pedal = Math.abs(demand);
     const step = pedal ? Math.max(1, Math.round(pedal * 7)) : 0;
     const sign = Math.sign(demand);
     const brake = sign < 0;
-    const groups = tv3 ? 4 : 2;
+    const {groups, steps} = spec;
+    const band = tv3 ? (brake ? spec.brakeBand : spec.driveBand) : (brake ? 46 : 36);
     const resistance = tv3 ? .225 : .22;
     const resistor = tv3 ? 4.5 : 4.25;
     const request = tv3 ? steps[step] * (brake ? .855 : 1)
       : !sign ? 0 : brake ? 40 + pedal * 140 : 50 + pedal * 210;
     if (this.sign !== sign) {
-      this.ramp = tv3 && !brake && sign ? 60 : 0;
+      this.ramp = tv3 && sign ? (brake ? spec.brakeStart : spec.start) : 0;
       this.sign = sign;
     }
-    const target = Math.min(request, tv3 ? (brake ? 225 : 300) : 260);
+    const target = Math.min(request, tv3 ? (brake ? spec.brakeLimit : 300) : 260);
     this.ramp = Math.min(target, this.ramp + dt * (tv3 ? 250 : 310));
     this.traction = tv3 && sign === 1 ? this.bogies : null;
     if (sign !== 1) for (const bogie of this.bogies) bogie.reset();
 
     let i = this.ramp, duty = 0, force = 0, volts = 0;
     if (this.traction) {
-      for (const bogie of this.traction) force += bogie.drive(dt, v, i, step);
+      for (const bogie of this.traction) force += bogie.drive(dt, v, i, step, band);
       // The scope and numeric meters describe the first bogie throughout.
       ({ i, duty } = this.traction[0]);
     } else if (sign === 1) {
@@ -126,15 +152,16 @@ class Drive {
       volts = 600;
       force = .94 * groups * i * flux(i, tv3) * field;
     } else if (brake) {
-      const fade = limit((v - .7) / 1.65);
+      // T6B5 has about 4 km/h electric-to-disc handover. Blend around it.
+      const ub = this.type === 't6b5';
+      const fade = ub ? limit((v * 3.6 - 3) / 2) : limit((v - .7) / 1.65);
       i *= fade;
       volts = i * resistor;
       const emf = Math.min(flux(i, tv3) * v, volts * .98 + resistance * i);
       duty = i ? limit(1 - (emf - resistance * i) / volts) : 0;
-      const shoes = (1 - fade) * (.22 + pedal * 1.12);
+      const shoes = (1 - fade) * (ub ? (step < 3 ? 0 : step < 6 ? .55 : 1.34) : .22 + pedal * 1.12);
       force = -groups * i * emf / Math.max(.1, v) - this.mass * shoes;
     }
-    const band = tv3 ? (brake ? 54 : 40) : (brake ? 46 : 36);
     let hz;
     if (this.traction) hz = this.traction[0].hz;
     else if (tv3) hz = rateTV3(duty, i, volts, band);
@@ -143,13 +170,13 @@ class Drive {
       hz = ideal && i > 5 ? Math.min(400, Math.max(25, ideal)) : 0;
     }
     this.shunts = this.bogies.filter(b => b.shunt).length;
-    this.meanCurrent = this.traction ? this.traction.reduce((sum,b) => sum + b.i, 0) / 4 : i;
+    this.meanCurrent = this.traction ? this.traction.reduce((sum,b) => sum + b.i, 0) / groups : i;
     const acceleration = force / this.mass - .035 - .0009 * v * v;
-    this.v = limit(v + dt * acceleration, 70 / 3.6);
+    this.v = fixedSpeed ?? limit(v + dt * acceleration, (spec.maxSpeed ?? 70) / 3.6);
     this.s += (v + this.v) / 2 * dt;
     Object.assign(this, {duty, hz, i, step, band, groups, request, brake});
   }
-  get mass() { return this.tv3 ? 43000 : 20100; }
+  get mass() { return this.spec.mass; }
 }
 
 // Unit ripple for a linear inductor current, from lower threshold to upper and back.

@@ -305,7 +305,8 @@ notes in the session's `t6b5_ub26p_manual.md`; DjVu pages) [S]:
 - **Braking.** The electric brake works to about 4 km/h; below it the mechanical brake applies by itself on brake steps
   3–7, its stage 2 only on 6–7; step 7 is the pedal's latched parking position; two further steps put on the rear, then
   the front track brakes, the second with the bell.
-- **Chopper** (p19, p377): current held within a band of about 48 A "at a variable frequency up to 400 Hz"; at most
+- **Chopper** (pp. 19, 182, 374–377). PE20A/B uses variable frequency up to 400 Hz. The lab estimates a full band
+  of about 48 A from the faint p. 182, with separate drive and brake thresholds still unconfirmed. Ratings are at most
   200 Hz continuously in drive, 100 Hz in braking. Turn-off thyristor T2 with a 60 µH choke and a 60 µF capacitor; a 1
   mH, 600 µF line filter; a 3 mH smoothing reactor per motor circuit.
 - **Static converter 2-UKSBR-DB**, as the KT8D5's: 400 Hz ± 20 % (p115, checked on the page), noise class N75, no fan.
@@ -361,10 +362,11 @@ none of the T3M (TV1) gaps above. Against the UB26P notes it adds [S unless mark
 - It gives the chopper frequency as "20–20000 Hz" (p. 13), legible but surely a typing error; keep the UB26P
   manual's 400 Hz.
 
-TE 023: 45 kW, 300 V, 175 A (https://imhd.sk/ba/vehicle-type-description/23/CKD-Tatra-T6); 45 kW at 3,910 min⁻¹ in Magdeburg's T6A2
-sheet `raw/reference/operators/mvb-typenblatt-t6a2.pdf` [S]. Gear ratio: the T6B5's 1:7.36 (UB26P p7); the T6A5's
-type table says 7.43 hypoid (tram-equipment.md § 8.2); the KT8D5's part 03 or the maintenance part 32 may give its own
-[?].
+ČKD ch. 03 pp. 2–3 gives TE 023 full-field 45 kW at 1,720 rpm, 300 V and 175 A. At 55% field the sheet
+gives 24 kW at 3,910 rpm and 100 A. Keep these separate from the T6A2 fleet sheet's 45 kW at 3,910 rpm.
+UB26P p. 7 and the original KT8D5 UA22P ch. 02 p. 6 use 7.36. Prague's T6A5 has a 7.43 hypoid gear.
+See [motor curves and gearing](tv1-tv3.md#motor-and-gearing-comparison) and
+[the T6B5 in the lab](tv1-tv3.md#the-t6b5-in-the-lab) for the three-car comparison.
 
 ## 5. IGBT choppers: TV Progress (T3R.P, T3R.PV, T3R.PLF, KT8D5R.N2P)
 

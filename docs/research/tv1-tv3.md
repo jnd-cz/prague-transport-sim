@@ -2,7 +2,9 @@
 
 [Open the sound lab](traction-lab/index.html) locally in a modern browser. [Tram research index](tram-types.md#4-thyristor-choppers-tv1-t3m-and-tv3-kt8d5-t6a5) · [Issue 1420](https://github.com/jnd-cz/prague-transport-sim/issues/1420) · 18 December 2026
 
-**The two cars share a control principle.** Describing the KT8D5 as a slight modification understates the changes. The single most useful comparison is the TV1 bogie drawing against UA22P sheet 2. Compare the conducting and freewheel paths first, then the turn-off circuit. The gate electronics and pedal mapping need separate evidence.
+**The Barnaul book describes the export T6B5, called Т-3М in the USSR.** It shares TV3 with the KT8D5. Prague’s T3M uses TV1. All three regulate current independently by bogie. See the [motor and gearing comparison](#motor-and-gearing-comparison) and the [T6B5 simulation](#the-t6b5-in-the-lab).
+
+Describing the KT8D5 as a slight modification understates the changes. The single most useful comparison is the TV1 bogie drawing against UA22P sheet 2. Compare the conducting and freewheel paths first, then the turn-off circuit. The gate electronics and pedal mapping need separate evidence.
 
 ## How TV1 became TV3
 
@@ -53,7 +55,7 @@ Compare [Krupička, Fig. 4, p. 18](https://dspace5.zcu.cz/bitstream/11025/27560/
 
 **TV3 evidence.** ČKD [ch. 02, pp. 2–9](https://k5.sh.cvut.cz/~oskar/KT8D5/casti/KT8D5-02-Funkce.a.obsluha.el.vyzbroje.UA22P.pdf#page=5), [ch. 25, pp. 1–4](https://k5.sh.cvut.cz/~oskar/KT8D5/casti/KT8D5-25-Pulzni.menic.PE15A-B.pdf#page=1), [ch. 24-28, pp. 14–19](https://k5.sh.cvut.cz/~oskar/KT8D5/casti/KT8D5-24-28-Zkusebni.specifikace.GC23P.pdf#page=14) and [GC23P block diagram](https://k5.sh.cvut.cz/~oskar/KT8D5/schemata/GC23PA_blokove_schema_regulatoru.pdf#page=1). Krupička, [pp. 26–28](https://dspace5.zcu.cz/bitstream/11025/27560/1/BP_Krupicka.pdf#page=26), distinguishes the Prague installation from regenerative variants.
 
-## Why the two cars can sound different
+## Why the Prague T3M and KT8D5 can sound different
 
 Both designs reach roughly 400 Hz in the published specifications. The sound depends on how quickly the current rises and falls, when the field connection changes, and which parts of the car vibrate.
 
@@ -135,9 +137,62 @@ Within `ckd-kt8d5/` see `schemata/UA22P_napajeni_podvozku.pdf`, `schemata/UA22P_
 - [ZROH-1, ch. 24-09, pp. 2–4](https://k5.sh.cvut.cz/~oskar/KT8D5/casti/KT8D5-24-09-Jednotka.ZROH-1.pdf#page=2) shows ±0.40 and ±0.54 V thresholds. Ch. 24-28 gives the corresponding ±20 and ±27 A. The average-current PI loop and the instantaneous switching comparator play separate roles. The model approximates the resulting limit cycle, omitting PI transients and capacitor charge history.
 - [TE 023, ch. 03, pp. 2–3](https://k5.sh.cvut.cz/~oskar/KT8D5/casti/KT8D5-03-Trakcni.motor.TE023.pdf#page=2) gives 300 V, 175 A, 1,720 rpm at full field and 100 A, 3,910 rpm at 55% field. At 20 °C the armature, auxiliary and main field resistances are 0.0580, 0.0260 and 0.0285 Ω. Summing and doubling gives a cold full-field pair near 0.225 Ω.
 
+## Motor and gearing comparison
+
+ČKD describes two four-pole DC series motors, each rated at 300 V. One chopper feeds a series pair on each bogie. The comparison uses the TE 022 J documented for the T3 family as the reference for Prague's T3M. Suffixes matter when identifying a particular car or replacement motor.
+
+| Per motor | [TE 022 J, part 04, pp. 1–2](https://k5.sh.cvut.cz/~oskar/T3SU/T3SU-04-Trakcni.motor.TE.022.pdf#page=2) | [TE 023, part 03, pp. 1–3](https://k5.sh.cvut.cz/~oskar/KT8D5/casti/KT8D5-03-Trakcni.motor.TE023.pdf#page=2) |
+|---|---:|---:|
+| Full-field output | 40 kW | 45 kW |
+| Rated current | 150 A | 175 A |
+| Rated speed | 1,750 rpm | 1,720 rpm |
+| Torque calculated from those ratings | 218 N·m | 250 N·m |
+| Maximum speed | 4,200 rpm | 4,350 rpm |
+| Mass | 320 kg | 287 kg |
+| Cooling | Forced air, 7.5 m³/min | Self-ventilated, shaft fan |
+
+The TE 023 delivers 12.5% more rated power at 25 A higher current and weighs 33 kg less. Rated shaft torque follows 9,550 × kW / rpm. The TE 023 sheet also gives a second continuous operating point at 55% field current, 24 kW at 100 A and 3,910 rpm. The TE 022 J sheet specifies 55% weakening, but its plotted weak-field curve is labelled 50%. The lab compares the full-field curves.
+
+**At the same current**, the TE 023 runs somewhat faster with less torque. At 150 A and 300 V the curves give roughly 1,780 rpm and 224 N·m for the TE 022 versus 1,880 rpm and 208 N·m for the TE 023. At 200 A the corresponding estimates are 1,570 rpm and 332 N·m versus 1,610 rpm and 309 N·m. The lab interpolates readings from [TE 022 drawing 4-40-500171, p. 14](https://k5.sh.cvut.cz/~oskar/T3SU/T3SU-04-Trakcni.motor.TE.022.pdf#page=14) and [TE 023 drawing 1-40-500280, p. 13](https://k5.sh.cvut.cz/~oskar/KT8D5/casti/KT8D5-03-Trakcni.motor.TE023.pdf#page=13). The chart calculator multiplies torque by angular speed. Reading and rounding the curves separately gives slight differences from the nameplates. These are comparison points at a fixed terminal voltage. Actual voltage varies with chopper duty.
+
+### Gearing and the sound on coast
+
+For wheel diameter d in metres, road speed v in m/s and reduction G, wheel revolutions per second are v / (π d). Motor rpm are 60 G times that value. Multiply a gear's revolutions per second by its tooth count to get the mesh frequency. At **25 km/h on 700 mm wheels** the wheel turns about 189.5 rpm.
+
+| Vehicle or application | Reduction | Motor rpm at 25 km/h | Mechanical interpretation |
+|---|---:|---:|---|
+| Prague T3 and T3M | 7.43 | 1,408 | Single hypoid pair, 7 and 52 teeth, about 164 Hz |
+| T6B5 (UB26P p. 7) | 7.36 | 1,395 | Two-stage estimate, about 418 and 123 Hz |
+| Original KT8D5 ([UA22P ch. 02 p. 6](https://k5.sh.cvut.cz/~oskar/KT8D5/casti/KT8D5-02-Funkce.a.obsluha.el.vyzbroje.UA22P.pdf#page=6)) | 7.36 | 1,395 | Same two-stage estimate |
+| Prague T6A5 | 7.43 | 1,408 | Hypoid despite TV3 and TE 023 variants |
+| T2 and flat-route Soviet T3SU | 7.36 | 1,395 | Spur and bevel stages |
+| K2 performance curves | 8.77 | 1,662 | Greater multiplication of motor torque at the wheel |
+| Hill-route Soviet T3SU | 9.36 | 1,773 | About 27% more wheel torque than 7.36 at equal motor torque and losses |
+
+See [gearbox sources and variants](tram-equipment.md#82-gearing). The last four rows use the same wheel diameter for comparison. The T3SU flat-route tooth counts give (34/18) × (39/10) ≈ 7.367. They supply the lab's **provisional** TV3 mesh orders of 18 times shaft speed and 39 times wheel speed. The two TV3 manuals establish the nominal ratio. Their exact tooth counts remain open. The KT8D5.RN2P table corroborates the two-stage layout on the rebuild.
+
+The two lab ratios change shaft speed by less than 1%. A much larger pitch difference can come from the number of teeth entering contact per revolution. The gear tones follow road speed even on coast. The electrical pulse rate follows current and duty and can vanish when the main thyristor stays on. A shaft-mounted fan can add a speed-dependent sound on TE 023. The lab omits a separate fan tone.
+
 ## The listening experiment
 
-Open [traction-lab/index.html](traction-lab/index.html). Press **Power** for about ten seconds, **Coast** for two and **Brake** through the stop. Reset before trying the other car. W, Space and S select those commands. The lever holds a partial request. To hear the switches alone, set *T3 motor & wheels* to zero. Switch car mid-run to keep speed, with the closest available pedal command and a fresh current ramp. A stationary car is silent here. An actual tram still runs auxiliaries.
+Open [traction-lab/index.html](traction-lab/index.html). Press **Power** for about ten seconds, **Coast** for two and **Brake** through the stop. Reset before trying the next car. W, Space and S select those commands. The lever holds a partial request. To hear the switches alone, set the lower audio slider to zero. Switch car mid-run to keep speed, with the closest available pedal command and a fresh current ramp. A stationary car is silent here. An actual tram still runs auxiliaries.
+
+Choose **Listen at 25 km/h** in Gear tones for coasting at constant speed. Switch cars, then press Power to add the electrical sound. Fixed speed holds the road speed through drive and braking. Reset releases it. The Motor curves slider is independent of the drive controls.
+
+### The T6B5 in the lab
+
+The [1986 UB26P manual](https://yadi.sk/i/PDY3AvvXMiaFZQ) is held as `ckd/t3msu-ub26p-1986-ru.djvu`. Page numbers here count DjVu images. Compare the [1982 manual, pp. 4–6](https://disk.yandex.ru/i/PO-5dM_7K2sLYA) with the supplied Tanygin PDF. The single car uses two PE20A/B choppers, one per pair of TE 023 motors. The KT8D5 uses four PE15A/B units.
+
+| Feature | Evidence | Simulation choice |
+|---|---|---|
+| Vehicle | UB26P p. 7, [ČKD catalogue pp. 13–14](https://www.mhd-ostrava.cz/soubory/tramvajeckdpraha89/tramvajeckdpraha89.pdf#page=13) | 18.9 t empty plus an illustrative 3 t load, 65 km/h cap |
+| Pedals | Tanygin pp. 14, 35, 56, UB26P pp. 21–24 | Seven drive requests per bogie, 65, 100, 135, 170, 205, 240 and 275 A. Displayed angles approximate step entry to about 1.5°. |
+| Current | UB26P pp. 7, 21–24, 1982 manual pp. 4–6 | Start at 40 A in drive and brake, rise at 250 A/s, decrease immediately. Brake request is drive × 0.855, limited to 235 A per bogie. |
+| Switching | UB26P pp. 19, 182, 374–377 | 600 V, 60 µH, 60 µF, 4.5 Ω, variable rate up to 400 Hz. Use about 48 A peak-to-peak for both modes as a working estimate from the faint scan on p. 182. |
+| Field | UB26P pp. 21–23, Tanygin p. 66 | From step 3, each bogie can latch J2 near continuous conduction. Assume ±1% back EMF spread, 100 ms qualification and a 60 ms field time constant. |
+| Low-speed braking | Tanygin pp. 25–26 | LO releases around 120 A near 4 km/h in the full-stop description. Blend electric braking out from 5 to 3 km/h. Model partial discs on steps 3–5 and full discs on 6–7 with estimated decelerations of 0.55 and 1.34 m/s². |
+
+The model omits the detailed relay circuit, parking latch and track brakes. It borrows the KT8D5 estimates for effective loop inductance and minimum off time. The 3 mH smoothing reactor alone cannot determine the inductance of a complete motor circuit. The 48 A assumption matters audibly. At half duty and 10.6 mH, changing it to 40 A would move the calculated drive peak from 295 to 354 Hz. The relative pitches of the two TV3 cars therefore remain a testable hypothesis. Neither model enforces continuous thermal limits.
 
 ### From current to sound
 
@@ -154,13 +209,13 @@ With T1 on in braking, the generator builds current. With T1 off, the resistor t
 
 **Two inductances matter.** L_loop sets the rise and fall of motor current. L1 is a much smaller part in the turn-off circuit. With 60 µH and 60 µF, the ideal TV3 LC frequency is about 2.65 kHz. Assuming the same L1 with 90 µF gives 2.17 kHz for TV1. The latter is a sensitivity example. Neither calculation measures a mechanical resonance. Changing the assumed TV1 L1 by a factor of two moves the ringing frequency by a factor of √2 in the opposite direction.
 
-### Parameters exposed for future calibration
+### Prague T3M and KT8D5 calibration
 
 | Quantity | T3M / TV1 | KT8D5 / TV3 | Evidence and simplification |
 |---|---|---|---|
 | Drive request | 50–260 A | Seven requests above, clipped at 300 A | TV1 equal split and linear interpolation. TV3 upper bound chosen from PE15 |
 | Brake request | 40–180 A | Drive table × 0.855, clipped at 225 A | Per bogie, simple low-speed fade |
-| Rise | 310 A/s from zero | 250 A/s from 60 A in drive | TV1 assumed. TV3 brake starts at zero in this model |
+| Rise | 310 A/s from zero | 250 A/s from 60 A in drive | TV1 assumed. KT8D5 brake starts at zero in this model |
 | Pair resistance | 0.22 Ω | 0.225 Ω before J2 | T3 game estimate vs TE 023 cold winding sum. After J2 the estimated pair resistance tends to 0.199 Ω |
 | Effective loop L | 9 mH | 10.6 mH | Listening estimates chosen for an audible plateau and a curved sweep within the published envelopes |
 | Full band, drive / brake | 36 / 46 A | 40 / 54 A | TV1 assumed. TV3 from GC23P |
@@ -168,13 +223,13 @@ With T1 on in braking, the generator builds current. With T1 off, the resistor t
 | Series pair / wheel | 7.43 gearing | 7.36 gearing | Assumed 350 mm wheel radius for both |
 | Effective mass | 20.1 t | 43 t | Illustrative loading on level track, 70 km/h cap |
 
-The T3 full-field rpm curve and common running sound come from [src/tr37.js](../../src/tr37.js) and [src/audio.js](../../src/audio.js) in the game. Compare [the acoustic research](tram-equipment.md#11-what-the-game-can-use-first) and [the sound change](https://github.com/jnd-cz/prague-transport-sim/commit/a7a107ec7f5c94845d6523bc7ed8720981e94199). KT8D5 traction uses the TE 023 chart below. Braking retains the earlier approximation scaled at 175 A to the TE 023 nameplate. Full-duty current is solved against the available voltage. Force follows the motor pair's back EMF per unit speed times current, with a drive efficiency of 94%. Drag in m/s² is 0.035 + 0.0009 v² for v in m/s. A blended friction stop replaces electric braking between 2.35 and 0.7 m/s. This convenience omits the detailed two-stage interlocks and protection logic.
+The T3 full-field rpm curve and common running sound come from [src/tr37.js](../../src/tr37.js) and [src/audio.js](../../src/audio.js) in the game. Compare [the acoustic research](tram-equipment.md#11-what-the-game-can-use-first) and [the sound change](https://github.com/jnd-cz/prague-transport-sim/commit/a7a107ec7f5c94845d6523bc7ed8720981e94199). Both TV3 cars use the TE 023 chart below. Braking retains the earlier approximation scaled at 175 A to the TE 023 nameplate. Full-duty current is solved against the available voltage. Force follows the motor pair's back EMF per unit speed times current, with a drive efficiency of 94%. Drag in m/s² is 0.035 + 0.0009 v² for v in m/s. On Prague T3M and KT8D5 a blended friction stop replaces electric braking between 2.35 and 0.7 m/s. This convenience omits the detailed two-stage interlocks and protection logic.
 
-At half duty the estimated TV1 rate before limiting is 463 Hz. It is clipped into the 25–400 Hz range while switching. TV3 peaks at 354 Hz in drive with these parameters. A 20% increase in L_loop reduces the unconstrained rate by about 17%. The model limits TV3 to 400 Hz and allows at least 330 µs of off time. It does not enforce thermal continuous-duty ratings. Brake sweeps can also reach the ceiling. The [T3M 8080 pickup description](https://www.youtube.com/watch?v=Yr-_eJywHCs) suggests a different ceiling near 435 Hz. That report merits checking with synchronized measurements.
+At half duty the estimated TV1 rate before limiting is 463 Hz. It is clipped into the 25–400 Hz range while switching. T6B5 peaks at 295 Hz and KT8D5 at 354 Hz in drive with these parameters. A 20% increase in L_loop reduces the unconstrained rate by about 17%. The model limits TV3 to 400 Hz and allows at least 330 µs of off time. It does not enforce thermal continuous-duty ratings. Brake sweeps can also reach the ceiling. The [T3M 8080 pickup description](https://www.youtube.com/watch?v=Yr-_eJywHCs) suggests a different ceiling near 435 Hz. That report merits checking with synchronized measurements.
 
 [sound.js](traction-lab/sound.js) runs the switching kernel at the browser sample rate. Each bogie has its own phase and a small frequency offset (−0.7% to +1.1%) to allow beating. Each turn-off excites a damped oscillator with a 0.58 ms decay. The mix adds a weaker turn-on transient, current ripple and its squared component as a proxy for magnetic force. Levels, damping and detuning are listening choices. Current, duty, rate and the trace follow bogie 1 before detuning. The drive panel counts the engaged J2 contactors. Mechanical sound uses the mean current across bogies.
 
-The mechanical layer reproduces the game's 2, 7, 7.03, 14 and 29 shaft orders, load-dependent low-pass filter and rolling-noise band. Brake load gets the game's 0.85 weight. Neither chopper car draws the classic accelerator's coasting preparation current. The shared T3 layer isolates electrical differences. On TV3, select *Use KT8 gearbox estimate* to replace the T3 orders with the two-stage approximation from [tram-equipment.md §11](tram-equipment.md#11-what-the-game-can-use-first). Its spur and bevel meshes rise by about 16.7 and 4.93 Hz per km/h. The assumed 18/34 and 10/39 tooth counts remain unconfirmed for a particular car. The option keeps the T3 gain envelope and rolling bed. Both versions omit the auxiliary converter, motor-generator, rail impacts, curve squeal and interior acoustics. No original recordings or manual scans are distributed with the lab.
+The T3 mechanical layer reproduces the game's 2, 7, 7.03, 14 and 29 shaft orders, load-dependent low-pass filter and rolling-noise band. Brake load gets the game's 0.85 weight. None of the cars draws the classic accelerator's coasting preparation current. Choose *Use T3 running sound on all cars* for a common mechanical background. By default both TV3 cars use the two-stage approximation from [tram-equipment.md §11](tram-equipment.md#11-what-the-game-can-use-first). Its spur and bevel meshes rise by about 16.7 and 4.93 Hz per km/h. The assumed 18/34 and 10/39 tooth counts remain unconfirmed for a particular car. This estimate keeps the T3 gain envelope and rolling bed. Both versions omit the auxiliary converter, motor-generator, rail impacts, curve squeal and interior acoustics. No original recordings or manual scans are distributed with the lab.
 
 ### Why the KT8D5 went quiet near 25 km/h
 
@@ -205,9 +260,10 @@ In 5 ms model steps on level track, full drive from rest for 10 s followed by 2 
 
 | Model | First continuous conduction | Renewed chopping | Speed at 10 s | Speed after coasting | Peak drive rate |
 |---|---|---|---:|---:|---:|
-| TV1 | 5.74 s, 29.4 km/h | None | 41.0 km/h | 39.9 km/h | 400 Hz |
-| TV3, bogie 1 | 3.73 s, 23.9 km/h | 3.81 s, about 24 Hz initially | 46.0 km/h | 44.7 km/h | 354 Hz |
+| T3M TV1 | 5.74 s, 29.4 km/h | None | 41.0 km/h | 39.9 km/h | 400 Hz |
+| T6B5 TV3, bogie 1 | 4.40 s, 24.9 km/h | 4.47 s, about 6 Hz initially | 44.4 km/h | 43.2 km/h | 295 Hz |
+| KT8D5 TV3, bogie 1 | 3.73 s, 23.9 km/h | 3.81 s, about 24 Hz initially | 46.0 km/h | 44.7 km/h | 354 Hz |
 
-Both reached zero current and speed by 30 s. In a separate Chromium check, hold v at 4 m/s, request 65% (step 5 on TV3), mute mechanics and sample 16,384 points after settling. The strongest Hann-windowed FFT bins were about 398 and 345 Hz respectively, against nominal 400 and 344 Hz. Small differences follow from bin spacing and bogie spread. This checks audio rendering only.
+All three reached zero current and speed by 30 s. In a separate Chromium check for Prague T3M and KT8D5, hold v at 4 m/s, request 65% (step 5 on TV3), mute mechanics and sample 16,384 points after settling. The strongest Hann-windowed FFT bins were about 398 and 345 Hz respectively, against nominal 400 and 344 Hz. Small differences follow from bin spacing and bogie spread. This checks audio rendering only.
 
 For validation, record known unmodified cars through a complete start, coast and stop with speed, pedal position and ammeter in sync. Compare frequency against duty or speed, then the timing of the second sweep and the spacing between bogie peaks. A stationary segment identifies auxiliaries. Coasting identifies speed-related gear orders. A magnetic pickup and a saloon microphone measure different transfer paths. Fit the switching law first, then the transfer to audible sound. Until that is done the lab illustrates a plausible mechanism and the degree of resemblance to a particular tram remains unknown.
