@@ -86,7 +86,11 @@ def main_test(base):
         check(a["cam"] is not None and a["cam"]["d"] < 80 and abs(a["cam"]["s"] - a["tram"]) < 120,
               f"the orbit camera by the tram: s {a['cam'] and a['cam']['s']:.0f} (the tram {a['tram']:.0f}), {a['cam'] and a['cam']['d']:.0f} m off the track")
 
-        # time: 4x, + 8x, Space paused
+        # Measure entry separately. The first exterior view can stall for hundreds of ms
+        # while the driver clock caps each step. Check its integration too, then measure
+        # both running speeds over their own full two seconds, without retries.
+        entry = clock_over(page, 2, 4)
+        print(f"Inspect entry at 4x: {entry:.2f}x")
         r4 = clock_over(page, 2, 4)
         page.keyboard.press("+")
         r8 = clock_over(page, 2, 8)
