@@ -142,7 +142,7 @@ export async function readFeed(buffer, date = null, { orFirstDay = false, stopTi
   await eachRow(entries, 'trips.txt', (r, c) => {
     const route = r[c.route_id];
     if (!tram.has(route)) return;
-    const t = { id: r[c.trip_id], line: tram.get(route), service: r[c.service_id], block: c.block_id !== undefined ? r[c.block_id] ?? '' : '',
+    const t = { id: r[c.trip_id], line: tram.get(route), route, dir: c.direction_id !== undefined ? +r[c.direction_id] || 0 : 0, service: r[c.service_id], block: c.block_id !== undefined ? r[c.block_id] ?? '' : '',
       head: c.trip_headsign !== undefined ? r[c.trip_headsign] : '', shape: c.shape_id !== undefined ? r[c.shape_id] : '', night: night.has(route), active: active.has(r[c.service_id]), release: released.has(r[c.service_id]), dep: null, arr: null, first: null, last: null, op0: 1, op1: 1, rows: 0, lo: 0, hi: 0 };
     trips.push(t);
     byId.set(t.id, t);
@@ -175,6 +175,42 @@ export async function readFeed(buffer, date = null, { orFirstDay = false, stopTi
   });
   return { date, trips, stops };
 }
+
+// The day's tram shapes, for their routes over the city's track graph (#1017, src/dayRoutes.js): { shapes: [{ shape,
+// route (the line), route_id, direction, trips (the day's on it), pullIn, pullOut (their shares ending in a pull-in,
+// starting in a pull-out: tools/graph_routes.py's), ll: Float64Array [lat, lon, ...] }] of the active trips' shapes,
+// places: { stop ID: [lat, lon] } and stopNames: { stop ID: name } of the trams' stops }
+export async function dayShapes(buffer, feed) {
+  const by = new Map();
+  for (const t of feed.trips) {
+    if (!t.active || !t.shape) continue;
+    let s = by.get(t.shape);
+    if (!s) by.set(t.shape, (s = { shape: t.shape, route: t.line, route_id: t.route, direction: t.dir, trips: 0, pullIn: 0, pullOut: 0, pts: [] }));
+    s.trips++;
+    if (t.op1 === 8) s.pullIn++;
+    if (t.op0 === 7) s.pullOut++;
+  }
+  await eachRow(zipEntries(buffer), 'shapes.txt', (r, c) => {
+    const s = by.get(r[c.shape_id]);
+    if (s) s.pts.push([+r[c.shape_pt_sequence], +r[c.shape_pt_lat], +r[c.shape_pt_lon]]);
+  });
+  return { shapes: [...by.values()].map(shapeOut), ...stopPlaces(feed.stops) };
+}
+
+// (a shape of the day as dayShapes gives it, its points in their order)
+export function shapeOut(s) {
+  s.pts.sort((a, b) => a[0] - b[0]);
+  const ll = new Float64Array(2 * s.pts.length);
+  s.pts.forEach((p, k) => { ll[2 * k] = p[1]; ll[2 * k + 1] = p[2]; });
+  const share = (n) => Number((n / s.trips).toFixed(2)); // (as Python rounds them: the exact binary value)
+  return { shape: s.shape, route: s.route, route_id: s.route_id, direction: s.direction, trips: s.trips, pullIn: share(s.pullIn),
+    pullOut: share(s.pullOut), ll };
+}
+const stopPlaces = (stops) => {
+  const places = {}, stopNames = {};
+  for (const [id, s] of stops) { places[id] = [s.lat, s.lon]; stopNames[id] = s.name; }
+  return { places, stopNames };
+};
 
 // ------------------------------------------------------------------ the rule (tools/vehicle_runs.py, rules 1-4)
 function makeDepots(facts, stops) {

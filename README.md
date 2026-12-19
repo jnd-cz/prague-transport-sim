@@ -311,7 +311,9 @@ v tomto zařízení:
   nebo starší), uložený v prohlížeči; den se čte z nejnovějšího, který ho pokrývá, jinak z jízdního řádu hry. Web hry
   navíc každou noc ukládá jízdní řád PID do archivu (dny posledního měsíce s jejich změnami a dny dopředu): den ze
   staršího jízdního řádu má v nabídce značku *(archiv)* a pořadí vozů si vezme z jízdního řádu vydaného ve stejný
-  typ dne (PID řadí spoje podle pořadí jen pro typ dne, kdy jízdní řád vydal).
+  typ dne (PID řadí spoje podle pořadí jen pro typ dne, kdy jízdní řád vydal). Trasy spojů každého jízdního řádu
+  hra položí na koleje města sama, i ty, které jízdní řád hry nezná (odklony, nové linky); spoj, jehož trasa po
+  kolejích města nevede, má v seznamu poznámku proč.
 - **O hře:** verze, autoři a licence, co je nového, zdrojový kód.
 
 Za jízdy otevře **Nastavení** na panelu pauzy (P) tytéž karty: grafika, zvuk a data platí hned, volby samotné směny

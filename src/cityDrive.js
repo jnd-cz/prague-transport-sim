@@ -83,7 +83,7 @@ import { runSeed, rng } from './random.js';
 import { cityTraffic, readCarFiles, carModels, peopleModels } from './cityTraffic.js';
 import { readRuns, provisional } from './runCards.js';
 import { runRoute, runOf, tripAt, forward, startStop, runUrl } from './cityRun.js';
-import { dayRoutes } from './dayRoutes.js';
+import { dayRoutes, matchDay } from './dayRoutes.js';
 import { listTimetables, dayTimetable, archiveIndex, timetableBuffer, layoutsFor } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
 import { RideGame, OFF_ROUTE, COARSE } from './rideGame.js';
@@ -447,7 +447,8 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       if (run.error) throw new Error(run.error);
       line = run.rec;
       first = startStop(run.rec, +q0.get('stop') || 0); // (`&stop=`: the call of the trip it begins at, the menu's, #1202)
-      names = new Map(dayCtx.stops.stops.map((st) => [st.id, st.name]));
+      // (a stop the city's files have not, of a route matched in the page: the timetable's name, #1017)
+      names = new Map([...Object.entries(dayCtx.day.stopNames || {}), ...dayCtx.stops.stops.map((st) => [st.id, st.name])]);
       console.log(`free ride: trip ${tripId} of ${dayCtx.day.date}${run.run ? `, run ${run.run.group}/${run.run.number}` : ''}: ${run.trips.length} trips over the graph, ` +
         `${(run.rec.length / 1000).toFixed(1)} km; then free (${run.why})`);
     } catch (e) {
@@ -1336,11 +1337,15 @@ async function readDay(load, graph, date) {
     if (d !== date) console.warn(`free ride: no timetable covers ${date}; ${d} read instead`);
     if (d && !pick?.pack) layouts = await layoutsFor(d, archive, kept);
   }
-  const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true, layouts });
+  const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true, shapes: true, layouts });
   if (day.layout) console.log(`free ride: ${day.date}'s run order from the timetable ${day.layout} (#1201)`);
-  // (the day's routes: the file's where its shape's stops are the trips' own, else a stand-in that says why, #1017)
-  const own = dayRoutes(day, routes.routes), w = own.report;
-  if (w.other || w.none) console.warn(`free ride: ${day.date}'s timetable: ${w.same} shapes (${w.trips.same} trips) on data/city.routes.json's routes; ` +
+  // (the day's routes, #1017: the file's where a shape's stops and way are the trips' own, the others matched over the
+  // graph in the page; where that cannot be, the file's where the stops are the trips', else a stand-in that says why)
+  const own = await matchDay(day, routes, graph, speeds.dir).catch((e) => { console.warn('free ride: the day\'s shapes not matched', e); return dayRoutes(day, routes.routes); });
+  const w = own.report;
+  if (own.matched) console.log(`free ride: ${day.date}'s timetable: ${w.kept} shapes (${w.trips.kept} trips) on data/city.routes.json's routes, ` +
+    `${w.matched} (${w.trips.matched} trips) matched over the graph in ${(w.ms / 1000).toFixed(1)} s, ${w.covered} of them covered (${w.trips.covered} trips) (#1017)`);
+  else if (w.other || w.none) console.warn(`free ride: ${day.date}'s timetable: ${w.same} shapes (${w.trips.same} trips) on data/city.routes.json's routes; ` +
     `${w.other} (${w.trips.other} trips) stop elsewhere than its routes of their IDs, ${w.none} (${w.trips.none} trips) have none there: not driven (#1017)`);
   // (where they wait at the termini, tools/loop_rests.py; without it, each at its next trip's first stop)
   let rests = null;

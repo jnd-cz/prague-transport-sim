@@ -320,7 +320,9 @@ their route is not built yet. The other tabs hold the settings, kept on this dev
   newest that covers it, else from the game's own. The game's site also keeps PID's timetable each night in an
   archive (the last month's days with their changes, and the days ahead): a day from an older timetable is marked
   *(archive)* in the list and takes its run order from a timetable released on the same kind of day (PID orders the
-  trips by run only for the day type it released the timetable on).
+  trips by run only for the day type it released the timetable on). The game lays each timetable's trip routes onto
+  the city's tracks itself, those the game's own timetable lacks too (diversions, new lines); a trip whose route does
+  not run on the city's tracks says why in the list.
 - **About:** version, credits and licences, what's new, the source code.
 
 During a shift, **Settings** on the pause panel (P) opens the same tabs: the graphics, sound and data apply at once,

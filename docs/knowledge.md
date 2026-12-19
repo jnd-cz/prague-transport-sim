@@ -2684,6 +2684,18 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   (L9V2 alone: the first 34 of 83 edges) is driven there; one that leaves it says where, and the run picker lists its
   trips as leaving the built track: in the pinned feed (all its days) 2 trips of line 17 (L17V35), 5 of line 22 and 1 of
   line 23 have a timetable row's first stop and departure but another shape.
+- **PID gives a shape's ID to another way in a later timetable** (#1017, #1183): `L10V11` was a 1.9 km pull-out ending
+  at Nákladové nádraží Žižkov in the pinned feed (21 Oct – 3 Nov 2026) and runs Řepy → Ďáblice via Biskupcova in the
+  cut for 19 Dec. Taken by ID from `data/city.routes.json`, 1,135 of that day's 5,254 trips drove another way (lines 9,
+  10, 11 nearly all) and 257 had no route. Within one feed a shape has one stop pattern (574 of 574 in the pinned feed),
+  so `src/dayRoutes.js` keeps a file route only where the day's trips call at its stops and the shape's points run its
+  way (`sameWay`: the length within 3 % + 200 m, its points at tenths within 12 m); every other shape is matched over
+  the graph in the page (`src/routeMatch.js`, a port of `tools/graph_routes.py` and its `di_network.py` Match), in its
+  worker. From the tool's own inputs the port gives all 574 pinned routes as the file has them, turns and loop legs
+  included; from lat/lon through the file's `frame` 23 of them end 0.1 m off, a stop's s rounding to the next
+  decimetre (`tools/test_route_match.py`). 574 shapes take 11.3 s in a headless page (20 ms each at the median; the
+  tool 0.5 s each). On 19 Dec 165 of the day's 253 shapes keep the file's routes and 88 are matched in 2.1 s, all of
+  them covered: the day's 5,254 trips all get a route over the graph (the guard alone: 3,862).
 - **The T3's electric system** (#351): `src/tr37.js`, `src/electric.js`, read from ČKD's manuals in
   `docs/research/prazsketramvaje/t3-accelerator.md` § 9. Nothing but the pilot motor moves the accelerator, the relay in
   every mode. The wire's resistances and no-load voltage are assumed; nothing found measures them.
