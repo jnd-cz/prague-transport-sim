@@ -310,6 +310,7 @@ FOCUS = [
     (("src/cityLandmarks.js",), ("landmarks",)),
     (("src/traffic.js", "src/cityTraffic.js"), ("traffic_scenes",)),
     (("src/input.js", "src/keys.js"), ("touch", "gamepad")),
+    (("tools/bench/driveSteps.js",), ("first_difference",)),
     (TRAM, ("traction", "electric", "drives")),
 ]
 

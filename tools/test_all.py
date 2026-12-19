@@ -48,6 +48,7 @@ SMOKE_NEEDS = ("data/line37.json", "data/tiles.json", "data/city.routes.json", "
 # data/truth.json; snapshot.py data-fetch brings data/, fetch brings raw/)
 NEEDS = {
     "test_audio_pause.py": "data/line23.json",
+    "test_first_difference.py": "data/line22.json",
     "test_free_camera.py": "data/line37.json",
     "test_geo_js.py": "raw/proj/cz_cuzk_table_-y-x_3_v1710.tif",
     "test_height_styles.py": "data/line37.json",
