@@ -243,6 +243,7 @@ class AnnouncementPlayback(unittest.TestCase):
                 const line = made.lines[9].map(({ name, request }) => ({ name, request }));
                 const city = made.lines[9].map((s) => ({ ...s, last: s.id === 'c' }));
                 const at = (dep) => callsForRun(made, 'city', city.map((s) => ({ ...s, dep })))[1].slice(2, -2);
+                const trips = [{ ...city[1], last: false }, { ...city[2] }, { ...city[1] }, { ...city[2] }].map((s) => ({ ...s, dep: 43200 }));
                 const plain = (calls) => calls.map((c) => c.filter((k) => !k.startsWith('stop-')));
                 // the tester's ride (line 8 from Florenc) and the same platforms on a free ride by day and at 2:00
                 const ride = ['U689Z1P', 'U32Z1P', 'U480Z2P'].map((id, i) => ({ id, name: ['Florenc', 'Bílá labuť', 'Náměstí Republiky'][i] }));
@@ -250,6 +251,8 @@ class AnnouncementPlayback(unittest.TestCase):
                   line: callsForRun(made, '9', line), named: callsForRun(made, 'diversion', line),
                   city: callsForRun(made, 'city', city.map((s) => ({ ...s, dep: 43200 }))),
                   hours: [at(43200), at(18000), at(7200), at(86400), at(86400 + 600), at(600), at(null)],
+                  first: callsForRun(made, 'city', trips).map((c) => c.includes('road')),
+                  road: callsForRun(made, 'city', [city[0], ...trips.slice(0, 2)]).map((c) => c.includes('road')),
                   free: plain(callsForRun(pack, 'city', ride, 'x', 43200)), night: plain(callsForRun(pack, 'city', ride, 'x', 7200)),
                 };
             }""")
@@ -259,6 +262,9 @@ class AnnouncementPlayback(unittest.TestCase):
         self.assertEqual(result["named"], [whole[0], ["t", "request", "next", "l"], ["l", "terminus"]])
         self.assertEqual(result["hours"], [["metro", "train", "road"], ["metro", "road"], ["road"], ["metro", "road"], ["road"], ["road"],
                                            ["metro", "train", "road"]])
+        # (nobody gets off where a trip starts: the ride's first stop, and the next trip's in a shift)
+        self.assertEqual(result["first"], [False, False, False, False])
+        self.assertEqual(result["road"], [False, True, False])
         self.assertEqual(result["free"], [["metro", "next"], ["next"], ["metro"]])
         self.assertEqual(result["night"], [["next"], ["next"], []])
 

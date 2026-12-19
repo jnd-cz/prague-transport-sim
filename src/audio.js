@@ -205,14 +205,15 @@ export function initAnnouncementMenu(getLang, onLangChange) {
 
 // What a call says at a platform before the next stop (#894, tools/announcements.py `notices`, by the stop's ID): the
 // transfer to the metro or a train while it runs (its marked span of the service day, `t` in s: the stop's departure,
-// else the clock), the roadway one gets off onto.
+// else the clock), the roadway one gets off onto. Nobody gets off at a trip's first stop (`first`): no roadway there
+// (the maintainer, 2026-12-19).
 const DAY_BREAK = 3 * 3600; // s: the service day's first second (tools/announcements.py)
-function noticesAt(pack, id, t) {
+function noticesAt(pack, id, t, first) {
   const n = pack.notices?.[id];
   if (!n) return [];
   const s = t == null ? null : ((t - DAY_BREAK) % 86400 + 86400) % 86400 + DAY_BREAK;
   const runs = (span) => span && (s === null || (s >= span[0] && s <= span[1]));
-  return [...['metro', 'train'].filter((k) => runs(n[k])), ...(n.road ? ['road'] : [])];
+  return [...['metro', 'train'].filter((k) => runs(n[k])), ...(n.road && !first ? ['road'] : [])];
 }
 
 // The calls of a run, each its clips' keys: the stop's name, whether it is a request stop, its platform's notices, the next
@@ -226,9 +227,9 @@ export function callsForRun(pack, line, stops, terminus, clock = null) {
   const names = new Map(Object.entries(pack.names)), id = (i) => (same ? verified[i].id : stops[i].id);
   const clipFor = (i) => pack.platformClips?.[id(i)] ?? names.get(stops[i].name) ?? names.get(pack.platformNames?.[id(i)]);
   return stops.map((stop, i) => {
-    const name = clipFor(i);
+    const name = clipFor(i), first = i === 0 || !!stops[i - 1].last; // (a shift's next trip starts past the last stop of the one before)
     if (!name) return [];
-    const segments = [name, ...(stop.request ? ['request'] : []), ...noticesAt(pack, id(i), stop.dep ?? stop.sched ?? clock)];
+    const segments = [name, ...(stop.request ? ['request'] : []), ...noticesAt(pack, id(i), stop.dep ?? stop.sched ?? clock, first)];
     const next = stops[i + 1];
     // (the city's: a run's trip's last stop, `last`, #1285; else the ride's end stop)
     if (line === 'city' ? stop.last ?? (terminus != null && stop.id === terminus) : !next) segments.push('terminus');
