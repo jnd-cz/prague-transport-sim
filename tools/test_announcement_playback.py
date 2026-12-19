@@ -229,6 +229,39 @@ class AnnouncementPlayback(unittest.TestCase):
             expected = [base, base, variant, variant, base]
             self.assertEqual(result, [expected, expected[1:], base])
 
+    def test_what_a_call_says(self):
+        """The order of a call's parts, and a platform's notices on a run, a free ride and a prebuilt line (#894)."""
+        with self.fixture_page() as page:
+            page.goto(self.url + "/assets/announcements/manifest.json")
+            result = page.evaluate("""async () => {
+                const {callsForRun} = await import('/src/audio.js');
+                const pack = await (await fetch('/assets/announcements/manifest.json')).json();
+                const made = { names: { First: 'f', Transfer: 't', Last: 'l' }, lines: { 9: [
+                  { id: 'a', name: 'First', request: false }, { id: 'b', name: 'Transfer', request: true },
+                  { id: 'c', name: 'Last', request: false }] },
+                  notices: { b: { metro: [17000, 86500], train: [20000, 80000], road: true }, c: { metro: [17000, 86500] } } };
+                const line = made.lines[9].map(({ name, request }) => ({ name, request }));
+                const city = made.lines[9].map((s) => ({ ...s, last: s.id === 'c' }));
+                const at = (dep) => callsForRun(made, 'city', city.map((s) => ({ ...s, dep })))[1].slice(2, -2);
+                const plain = (calls) => calls.map((c) => c.filter((k) => !k.startsWith('stop-')));
+                // the tester's ride (line 8 from Florenc) and the same platforms on a free ride by day and at 2:00
+                const ride = ['U689Z1P', 'U32Z1P', 'U480Z2P'].map((id, i) => ({ id, name: ['Florenc', 'Bílá labuť', 'Náměstí Republiky'][i] }));
+                return {
+                  line: callsForRun(made, '9', line), named: callsForRun(made, 'diversion', line),
+                  city: callsForRun(made, 'city', city.map((s) => ({ ...s, dep: 43200 }))),
+                  hours: [at(43200), at(18000), at(7200), at(86400), at(86400 + 600), at(600), at(null)],
+                  free: plain(callsForRun(pack, 'city', ride, 'x', 43200)), night: plain(callsForRun(pack, 'city', ride, 'x', 7200)),
+                };
+            }""")
+        whole = [["f", "next", "t", "next-request"], ["t", "request", "metro", "train", "road", "next", "l"], ["l", "metro", "terminus"]]
+        self.assertEqual(result["line"], whole)
+        self.assertEqual(result["city"], whole)
+        self.assertEqual(result["named"], [whole[0], ["t", "request", "next", "l"], ["l", "terminus"]])
+        self.assertEqual(result["hours"], [["metro", "train", "road"], ["metro", "road"], ["road"], ["metro", "road"], ["road"], ["road"],
+                                           ["metro", "train", "road"]])
+        self.assertEqual(result["free"], [["metro", "next"], ["next"], ["metro"]])
+        self.assertEqual(result["night"], [["next"], ["next"], []])
+
     def test_city_ride_replans_from_the_whole_pack(self):
         requests = []
 

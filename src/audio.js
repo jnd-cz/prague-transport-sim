@@ -203,24 +203,37 @@ export function initAnnouncementMenu(getLang, onLangChange) {
   line.addEventListener('change', visibility);
 }
 
-export function callsForRun(pack, line, stops, terminus) {
+// What a call says at a platform before the next stop (#894, tools/announcements.py `notices`, by the stop's ID): the
+// transfer to the metro or a train while it runs (its marked span of the service day, `t` in s: the stop's departure,
+// else the clock), the roadway one gets off onto.
+const DAY_BREAK = 3 * 3600; // s: the service day's first second (tools/announcements.py)
+function noticesAt(pack, id, t) {
+  const n = pack.notices?.[id];
+  if (!n) return [];
+  const s = t == null ? null : ((t - DAY_BREAK) % 86400 + 86400) % 86400 + DAY_BREAK;
+  const runs = (span) => span && (s === null || (s >= span[0] && s <= span[1]));
+  return [...['metro', 'train'].filter((k) => runs(n[k])), ...(n.road ? ['road'] : [])];
+}
+
+// The calls of a run, each its clips' keys: the stop's name, whether it is a request stop, its platform's notices, the next
+// stop's name or the terminus. A prebuilt line's stops do not carry their platforms' IDs: the catalogue has them in the run's
+// order (`lines`); another itinerary's stops without an ID are called by their names alone.
+export function callsForRun(pack, line, stops, terminus, clock = null) {
   const verified = pack.lines[line];
-  if (verified?.length === stops.length && verified.every((stop, i) =>
+  const same = verified?.length === stops.length && verified.every((stop, i) =>
     stop.name === stops[i].name && stop.request === !!stops[i].request &&
-    (stops[i].id == null || stops[i].id === stop.id))) return verified.map(stop => stop.segments);
-  // A changed itinerary can reuse known names. Directional notes require a verified platform sequence.
-  const names = pack.names ? new Map(Object.entries(pack.names)) :
-    new Map(Object.values(pack.lines).flatMap(calls => calls.map(stop => [stop.name, stop.segments[0]])));
-  const clipFor = stop => pack.platformClips?.[stop.id] ?? names.get(stop.name) ?? names.get(pack.platformNames?.[stop.id]);
+    (stops[i].id == null || stops[i].id === stop.id));
+  const names = new Map(Object.entries(pack.names)), id = (i) => (same ? verified[i].id : stops[i].id);
+  const clipFor = (i) => pack.platformClips?.[id(i)] ?? names.get(stops[i].name) ?? names.get(pack.platformNames?.[id(i)]);
   return stops.map((stop, i) => {
-    const name = clipFor(stop);
+    const name = clipFor(i);
     if (!name) return [];
-    const segments = stop.request ? [name, 'request'] : [name];
+    const segments = [name, ...(stop.request ? ['request'] : []), ...noticesAt(pack, id(i), stop.dep ?? stop.sched ?? clock)];
     const next = stops[i + 1];
     // (the city's: a run's trip's last stop, `last`, #1285; else the ride's end stop)
     if (line === 'city' ? stop.last ?? (terminus != null && stop.id === terminus) : !next) segments.push('terminus');
-    else if (next && clipFor(next)) {
-      segments.push('next', clipFor(next));
+    else if (next && clipFor(i + 1)) {
+      segments.push('next', clipFor(i + 1));
       if (next.request) segments.push('next-request');
     }
     return segments;
@@ -268,7 +281,7 @@ export class StopAnnouncements {
     if (this.active) this.startRun();
   }
 
-  prepareRide(stops, nextStop, terminus) {
+  prepareRide(stops, nextStop, terminus, clock = null) {
     let run = this.run;
     if (run?.line !== 'city') {
       this.prepareRun('city', stops, nextStop);
@@ -290,9 +303,9 @@ export class StopAnnouncements {
     }
     run.seen = new Set(stops.map((stop, i) => seen.has(visit(stop)) ? i : -1)
       .filter(i => i >= 0));
-    Object.assign(run, { stops, terminus, queue: [], progress: nextStop, through: nextStop + 1 });
+    Object.assign(run, { stops, terminus, clock, queue: [], progress: nextStop, through: nextStop + 1 });
     run.preloads.clear();
-    if (run.pack) run.calls = callsForRun(run.pack, run.line, stops, terminus);
+    if (run.pack) run.calls = callsForRun(run.pack, run.line, stops, terminus, clock);
     this.preload(run.through);
   }
 
@@ -335,7 +348,7 @@ export class StopAnnouncements {
     run.started = true;
     announcementCatalogue().then(pack => {
       if (this.run !== run) return;
-      run.calls = callsForRun(pack, run.line, run.stops, run.terminus);
+      run.calls = callsForRun(pack, run.line, run.stops, run.terminus, run.clock);
       run.pack = pack;
       if (this.reader?.manifest !== pack) {
         this.reader = new AnnouncementPacks(pack, PACK, openClipCache(pack.audioVersion),
