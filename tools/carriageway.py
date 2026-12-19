@@ -104,6 +104,7 @@ ACROSS = 20.0       # m either side the carriageway is looked for
 STEP = 0.25         # m between the cells read across (half the surface's grid)
 NEAR = 1.0          # m: the edge's line lies on the carriageway when a road cell is this near it
 OFF_LINE = 3.0      # m: else the run this near it is its carriageway (OSM's line drawn beside it, or on an island)
+PLATFORM_HALF = 1.5  # m either side of a platform OSM draws as a line (a stand-in strip is 2.6 m wide, tools/stop_platform.py)
 ISLAND = 4.0        # m: the widest median or island inside one carriageway
 PARALLEL = math.cos(math.radians(35))   # another line across a station runs along the street within this
 MOUTH = 1.5         # m: a kerb this far from its neighbours' median takes the median (a junction's mouth, a driveway)
@@ -955,10 +956,34 @@ def points(flat):
     return np.cumsum(a, axis=0) / 1000.0
 
 
-class Surface:
-    """The street surface's cells by place: 1 a road cell, 2 a sidewalk cell, 0 neither or no square."""
+def given_platforms(truth=None, stops=None, platforms=None):
+    """The tram platforms the maintainer's facts give (data/truth.json `stopPlatforms`, kind platform), as polygons:
+    OSM's outline, a line PLATFORM_HALF m wide either side. The survey is older than some of them and has the road
+    there: Želivského O's makeshift strip of concrete slabs, its lane's middle 3.7 m right of the track (the maintainer,
+    2026-12-19: "don't let cars drive there")."""
+    truth, stops, platforms = truth or load("truth.json"), stops or load("city.stops.json"), platforms or load("city.platforms.json")
+    of = {s["id"]: s.get("platform") for s in stops["stops"]}
+    out = []
+    for fact in truth.get("stopPlatforms", {}).get("stops", ()):
+        k = of.get(fact["id"]) if fact["kind"] == "platform" else None
+        if k is None:
+            continue
+        rec = platforms["platforms"][k]
+        p = rec["p"]
+        g = shapely.Polygon(p).buffer(0) if rec.get("area") and len(p) > 2 else \
+            shapely.LineString(p).buffer(PLATFORM_HALF, cap_style="flat")
+        if not g.is_empty:
+            out.append(g)
+    return out
 
-    def __init__(self, meta=None, path=None):
+
+class Surface:
+    """The street surface's cells by place: 1 a road cell, 2 a sidewalk cell, 0 neither or no square. A road cell on a
+    platform the facts give (`given_platforms`; `cut`, polygons) is none."""
+
+    def __init__(self, meta=None, path=None, cut=None):
+        self.cut = given_platforms() if cut is None and meta is None else list(cut or ())
+        self.cuts = shapely.STRtree(self.cut) if self.cut else None
         self.meta = meta or load("city.streets.json")
         self.path = path or os.path.join(ROOT, "data", "city.streets.bin")
         self.cell, self.grid, self.side = self.meta["cell"], self.meta["grid"], self.meta["side"]
@@ -991,6 +1016,10 @@ class Surface:
             col = np.clip(np.floor((x[m] - ki * self.cell) / self.grid).astype(int), 0, self.side - 1)
             row = np.clip(np.floor(((kj + 1) * self.cell - y[m]) / self.grid).astype(int), 0, self.side - 1)
             out[m] = self.square((ki, kj))[row, col]
+        if self.cuts is not None:
+            road = np.flatnonzero(out.ravel() == 1)
+            hit, _ = self.cuts.query(shapely.points(x.ravel()[road], y.ravel()[road]), predicate="intersects")
+            out.ravel()[road[hit]] = 0
         return out
 
 
