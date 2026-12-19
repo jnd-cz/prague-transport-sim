@@ -192,6 +192,15 @@ class Placement(unittest.TestCase):
         self.assertEqual(cp.direction_speeds(net, [1, 1, 1, 0, 0], [{"tags": {"maxspeed": "30"}, "geometry": []}], None), {})
 
 
+class StopFacts(unittest.TestCase):
+    def test_a_platform_said_is_no_lane_whatever_the_survey_has(self):
+        self.assertTrue(cp.no_lane("platform", None))      # (Lihovar C, cityPlatforms)
+        self.assertTrue(cp.no_lane(None, "platform"))      # (Trojská A, stopPlatforms)
+        self.assertFalse(cp.no_lane("street", None))       # (Líbeznická: no strip, its kind the survey's)
+        self.assertFalse(cp.no_lane(None, "ground"))
+        self.assertFalse(cp.no_lane(None, None))
+
+
 class Switches(unittest.TestCase):
     """The facing switches' contacts and signs (#1057; src/game.js _initSwitches, _contactPos)."""
 
