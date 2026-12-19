@@ -72,6 +72,11 @@ class Recovery(unittest.TestCase):
             run.check_checkout()
         self.assertEqual(runs.reusable("same", self.cases, self.root), {})
 
+    def test_two_journals_of_one_clock_tick_keep_their_own_files_in_order(self):
+        with mock.patch.object(runs.time, "time_ns", return_value=1):
+            ids = [self.record().data["id"] for _ in range(3)]
+        self.assertEqual([run["id"] for run in runs.history(self.root)], ids[::-1])
+
     def test_uncached_results_block_older_passes_even_on_failure(self):
         names = list(self.cases)[:3]
         first = self.record()
