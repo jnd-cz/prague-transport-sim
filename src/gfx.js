@@ -20,20 +20,21 @@
 //            a measurement draws what it asked for
 //   noaa     no antialiasing, whatever the menu's setting
 //   tramdetail  city only: try the merged hybrid T3 at a distance, keeping its saloon and glazing
+//   trafficscan  city only: cache nearby car candidates and clear pavement checks (#705)
 //   nolog    the frame-time log off (src/perf.js): no frame counted, no named parts, GPU passes, browser records or
 //            programs' compiles watched; what the logging itself costs is the difference (#1225)
 // A performance test's result and a note carry the list, the scale and what the canvas got (src/perf.js machine),
 // so a number says what it ran with.
 import * as THREE from 'three';
 
-const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail'];
+const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail', 'trafficscan'];
 const asked = (new URLSearchParams(location.search).get('gfx') || '').split(',').map((s) => s.trim()).filter(Boolean);
 const pr = asked.map((s) => /^pr(\d+(?:\.\d+)?)$/.exec(s)).find(Boolean);
 const list = asked.filter((s) => KNOWN.includes(s) || (pr && s === pr[0]));
 for (const s of asked) if (!list.includes(s)) console.warn(`gfx: unknown switch "${s}" (${KNOWN.join(', ')}, pr<n>)`);
 
 // the menu's settings: their values (the first is the default) and where the browser keeps them
-export const SETTINGS = { scale: ['auto', '1', '0.75', '0.5'], aa: ['on', 'off'] };
+export const SETTINGS = { scale: ['1', '0.75', '0.5', 'auto'], aa: ['on', 'off'] };
 const STORE = 'tram.gfx';
 function stored() {
   try { const o = JSON.parse(localStorage.getItem(STORE) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; }
@@ -52,6 +53,7 @@ export const GFX = {
   logDepth: list.includes('log'),
   antialias: !list.includes('noaa') && setting('aa') === 'on',
   snowAlways: list.includes('snowall'),
+  trafficScan: list.includes('trafficscan'),
   tramDetail: list.includes('tramdetail'),
   side: list.includes('front') ? THREE.FrontSide : THREE.DoubleSide,
   maxPixelRatio: pr ? Math.max(0.25, +pr[1]) : 1.75,
