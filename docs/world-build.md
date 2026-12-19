@@ -109,18 +109,32 @@ queries, street squares, ground slices and tile keys read it. Ground keys includ
 reach. Removing the file restores the tram footprint. This changes neither rails nor timetable.
 Check source coverage, scenery, seams and route data before publishing an expanded world.
 
+With `TRAMDATA_CACHE`, the city survey keeps the rail network's district checks and all district
+boundaries. Each expansion intersects its own tiles with those boundaries, including districts
+outside the rail network. The survey also stores each district's outline heights before ground
+correction. The key covers the ordered rings, holes, terrain raster and nearby 3D boundary points
+at all levels, including points in neighboring districts. Areas that need DMR 5G force their
+district to be calculated again. The city still resolves shared ground, decks and kerbs together.
+
 For changes in coverage, the shared heights step records the 25 m cells containing its sample points.
 It reads whole surface and tunnel polygons whose bounding boxes meet those cells, including holes.
 When the survey changes, an identical ordered selection can reuse the solve. Any additional survey read
 or change to another input still invalidates it. The kerb rule keeps the rail corridor's spatial index
 and visits additional segments in survey order. Distant blocks cannot reorder the original crossings.
 
-With `TRAMDATA_CACHE`, cross level stores the values before surface smoothing and junction joins per
+Track styles reuse a directed path after checking its route inputs, the rail and terrain sources,
+the network scheme and the rules. Every ground class and carriageway query must still give the
+same answer, including queries that found nothing. Track beds use each edge's styles and the
+complete ground polygons in reach of its width samples. Track geometry changes invalidate all
+beds because another track can limit a bed's width.
+
+Cross level stores the values before surface smoothing and junction joins per
 directed path. The path key includes nearby survey, road and crossing queries. Changes to the track graph,
 heights, structures, terrain, rules or tool code invalidate the shared inputs. The network step stores
 ground samples per source tile, doors for the walked graph and OSM extract, and Brotli sizes by the
 layer's exact bytes, encoder version and compression quality. Set `TRAM_CITY_CACHE=0`
-when running either tool directly to bypass these intermediate results. An unchanged rebuild can still
+when running the survey, style, bed, cross-level or network tools directly to bypass these intermediate
+results. An unchanged rebuild can still
 skip the entire step. Use a separate cache for cold benchmarks.
 
 The network layer uses local lane slots. Each tile's network entry in `tiles.json` maps its slots to
