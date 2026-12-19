@@ -164,6 +164,16 @@ class NoteTest(unittest.TestCase):
                                                "perftest": {**measured, "traffic": level}}) for level in ("low", "high")])
         self.assertIn("    traffic high", rows)
         self.assertIn("    traffic low", rows)
+        clocks = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
+                                                   "perftest": {**measured, "traffic": "medium", **extra}})
+                                      for extra in ({}, {"carHz": 30, "walkHz": 15})])
+        sample = {"level": "medium", "fps": 16, "cars": 100, "walkers": 500, "gameRate": 1}
+        pair = {"baseline": sample, "low": {**sample, "level": "low", "fps": 28, "cars": 30, "walkers": 90}}
+        report = feedback.perf_table([("alpha", {"kind": "perftest", "perftest": {**measured, "trafficComparison": pair}})])
+        self.assertIn("departure medium: 16 fps, pace 1, 100 cars, 500 walkers", "\n".join(report))
+        self.assertIn("departure low: 28 fps, pace 1, 30 cars, 90 walkers", "\n".join(report))
+        self.assertIn("    traffic medium", clocks)
+        self.assertIn("    traffic medium (cars 30 Hz, walkers 15 Hz)", clocks)
         self.assertIn("    driving with stalls: 29.5 fps, pace 0.98, over 33.4 ms 4/500, at least 250 ms 1, max 300 ms", rows)
         self.assertIn("    mirror ms: fresh 4 (250), cached 0.2 (250)", rows)
         clock = {"navigation": "back_forward", "discarded": False, "hiddenMs": 4000, "count": 1,
