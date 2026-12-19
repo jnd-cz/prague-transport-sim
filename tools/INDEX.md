@@ -163,6 +163,8 @@ what it says of itself, and the section of the developer guides that tells more.
 - `reviews.py` (-I): Review verdicts (#136): one file per review, {"meta": {...}, "items": {finding id: record}}.
 - `ride_log.py` (-P -E): A ride's steady drive and brake steps from a phone's accelerometer and its GPS track, against the model's (#1016).
 - `rides_limits.py` (-P -E, browser): The game's speed limits against the GPS rides in raw/reference/rides/… · docs/testing.md › The limits against real rides
+- `road_tunnels.py` (-P -E): The height of the roads in tunnels (#1244), for the tiles' `network` layer (tools/tile_network.py roads).
+- `roadway_stops.py` (-P -E): The stops where one gets off onto the carriageway (#894), held against OSM: which of them, and which of the others, to look at.
 - `route.py` (-I): The route as the game drives it, built offline (#276 step 2): the track past both termini (#477), and `Route`, the
 - `saloon.py` (-P -E, browser): The T3's saloon for the passengers (#249): python -P -E tools/saloon.py [--model GLB] [--out DIR] [--packing JSON ...]
 - `serve.py` (-P -E): Static dev server with caching disabled (so edited ES modules reload). · DEVELOPING.md › Run locally
@@ -246,6 +248,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `validation.py` (-I): The validation report of a build (#23): data/lineN.validate.json (tools/osm_validate.py) against limits.
 - `vehicle_runs.py` (-P -E): Vehicle runs from a PID GTFS feed (#985): the trams' trips chained into each vehicle's day, its run number and depot.
 - `walk_graph.py` (-I): The footway network as one graph (#683): how it holds together, read from data/lineN.network.json's walks.
+- `walk_places.py` (-P -E): Where walkers go beside a street (#1189), for the tiles' `network` layer (tools/tile_network.py).
 - `wall_lines.py` (-P -E): Walls the survey has as lines, with the ground's level on either side (#697).
 - `wire.py` (-P -E): The contact wire's height over the rail heads, in the build: src/wire.js's rule as it stands, in… · docs/world-build.md › The city's steps
 - `zps_decks.py` (-P -E): The survey's decks (areas of level 1 and up) checked against the structures that carry them… · docs/world-build.md › The city's steps

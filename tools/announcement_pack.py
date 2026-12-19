@@ -80,7 +80,8 @@ def new_template(directory, catalogue):
         raise ValueError(f"{directory} already contains files. Choose a new or empty directory.")
     manifest = load_json(catalogue)
     template = {key: manifest[key] for key in ("source", "lines", "names", "platformNames", "segments")}
-    template["platformClips"] = manifest.get("platformClips", {})
+    for key in ("platformClips", "notices"):
+        template[key] = manifest.get(key, {})
     for segment in template["segments"].values():
         segment.pop("clips", None)
     (directory / "recordings").mkdir(parents=True, exist_ok=True)
