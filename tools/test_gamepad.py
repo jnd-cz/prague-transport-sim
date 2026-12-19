@@ -6,7 +6,9 @@ moves. Held just over a step's edge and eased back a little, the trigger keeps i
 brakes at step 5, and both released free the pedals. LB held is the emergency brake, and let go the lever is on 0 (#837). A
 held D-pad ↑ repeats. A key pressed beside a pad at rest stays. Start pauses and resumes, and Y and
 the D-pad's sides send their keys. The right stick turns the head in proportion, nothing in its dead zone. In advanced controls a trigger puts the pedal straight on its step's angle,
-for drive once Y has released the parking brake (before it, a warning says so); the dead-man pedal counts as held while the pad is connected."""
+for drive once Y has released the parking brake (before it, a warning says so); the dead-man pedal counts as held while the pad is connected. A simulated G29 runs the T3's
+analog pedals and both track brake stages, with checks for parking, pause and unplugging. A second wheel
+calibrates independent axes in the Controls menu and drives the T3 with mixed directions and ranges."""
 import argparse
 import faulthandler
 import functools
@@ -30,7 +32,11 @@ PAD = """(() => {
   const pad = () => ({ id: 'Test pad (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(),
     axes: state.axes.slice(), buttons: Array.from({ length: 17 }, (_, i) => ({ value: state.buttons[i] || 0, pressed: (state.buttons[i] || 0) > 0.5, touched: !!state.buttons[i] })) });
   let on = false;
-  navigator.getGamepads = () => [on ? pad() : null, null, null, null];
+  let wheel = null;
+  navigator.getGamepads = () => [on ? pad() : null, wheel, null, null];
+  window.wheel = (axes, id = '046d-c24f-G29 Driving Force Racing Wheel') => {
+    wheel = axes && { id, index: 1, connected: true, mapping: '', axes, buttons: pad().buttons.concat(Array(8).fill({ value: 0 })) };
+  };
   window.pad = (s) => { Object.assign(state, s); if (!on) { on = true; const e = new Event('gamepadconnected'); e.gamepad = pad(); window.dispatchEvent(e); } };
   window.keys = [];
   window.addEventListener('keydown', (e) => window.keys.push('+' + e.key + (e.shiftKey && e.key !== 'Shift' ? '^' : '') + (e.repeat ? '*' : '')), true);
@@ -99,7 +105,8 @@ def main():
             r["keyBeside"] = lever()
             ev("window.keys.length = 0")
             pad(buttons={12: 1})
-            page.wait_for_timeout(900)
+            # Polling caps each frame's contribution. Wait for the repeats even on a slow renderer.
+            page.wait_for_function("() => window.keys.filter((k) => k === '+w*').length >= 2", timeout=20000)
             pad(buttons={})
             r["repeats"] = ev("window.keys.filter((k) => k === '+w*').length")
             ev("window.keys.length = 0")
@@ -109,26 +116,29 @@ def main():
             pad(buttons={9: 1})
             pad(buttons={})
             r["paused"].append(ev("window.game.paused"))
-            # the right stick: the head turned in proportion, at its end as far as Q (0.575 is half way past the dead
-            # zone of 0.15). How far Q turns it comes from the cab and the window (cabframe.js lookLimits, #662), so it
-            # is measured, not written here (#680)
-            # (the head eases there: read once it holds still, 0.4 s apart)
-            yaw = lambda: ev("new Promise((ok) => { let a = camera.rotation.y; const f = () => { const b = camera.rotation.y; if (Math.abs(b - a) < 0.001) ok(b); else { a = b; setTimeout(f, 400); } }; setTimeout(f, 400); })")  # noqa: E731
+            # Compare the real camera yaw once it reaches each target. Wall-clock intervals can contain
+            # no rendered frames on software WebGL, so two equal samples alone don't show convergence.
             page.keyboard.press("Shift+Digit5")  # (stopped: a moving tram turns the view itself)
             step(20)
-            ev("window.keys.length = 0")
+            frames()
             r["lookStill"] = round(ev("window.game.tram.v"), 3)
-            y0 = yaw()
+            y0 = ev("camera.rotation.y")
+            limit = ev("import('./src/cameras.js').then(({lookMax}) => lookMax(camera).left)")
+
+            def yaw(target):
+                page.wait_for_function("(target) => Math.abs(camera.rotation.y - target) < 0.008", arg=target, timeout=30000)
+                return ev("camera.rotation.y")
+
             pad(axes=[0, 0, -0.575, 0])
-            y1 = yaw()
+            y1 = yaw(y0 + limit / 2)
             pad(axes=[0, 0, -1, 0])
-            y2 = yaw()
+            y2 = yaw(y0 + limit)
             pad(axes=[0, 0, 0.1, 0])
-            y3 = yaw()
+            y3 = yaw(y0)
             page.keyboard.down("q")
-            yq = yaw()
+            yq = yaw(y0 + limit)
             page.keyboard.up("q")
-            yaw()
+            yaw(y0)
             ev("window.keys.length = 0")
             r["look"] = [round(y1 - y0, 2), round(y2 - y0, 2), round(y3 - y0, 2)]
             r["lookQ"] = round(yq - y0, 2)
@@ -176,6 +186,93 @@ def main():
             pad(buttons={6: 0.1})
             a["brake1"] = pedals()
             pad(buttons={})
+            g29 = a["g29"] = {}
+            wheel = lambda d, b: (ev(f"window.wheel([0,1,{d},0,0,{b},0,0,0,0])"), frames())  # noqa: E731
+            track_pairs = lambda: ev("window.game.tram.eq.update(0, {v: window.game.tram.v}).trackPairs")  # noqa: E731
+            wheel(0, 1)
+            g29["connectedHeld"] = pedals()
+            wheel(1, 1)
+            wheel(0, 1)
+            g29["drive"] = pedals()
+            wheel(1, 1)
+            page.keyboard.press("r")
+            wheel(0, 1)
+            g29["parked"] = pedals()
+            page.keyboard.press("r")
+            wheel(0, 0)
+            g29["brakeOverDrive"] = [pedals(), track_pairs()]
+            g29["track"] = []
+            for brake in (-0.84, -0.85, -0.97, -0.975, -1):
+                wheel(1, brake)
+                g29["track"].append(track_pairs())
+            page.keyboard.down("Space")
+            wheel(1, 0)
+            g29["keyboardEmergency"] = track_pairs()
+            page.keyboard.up("Space")
+            wheel(1, 1)
+            wheel(0, 1)
+            page.keyboard.press("p")
+            frames()
+            g29["paused"] = pedals()
+            page.keyboard.press("p")
+            frames()
+            g29["resumedHeld"] = pedals()
+            wheel(1, 1)
+            wheel(0, 1)
+            g29["rearmed"] = pedals()
+            ev("window.wheel(null)")
+            frames()
+            g29["unplugged"] = pedals()
+            generic = a["generic"] = {}
+
+            def generic_pedals(drive, brake):
+                ev(f"window.wheel([0,{drive},0,0,{brake},0,0,0,0,0], 'Generic wheel')")
+                frames()
+
+            generic_pedals(0.8, 0.7)
+            generic["beforeCalibration"] = pedals()
+            page.keyboard.press("p")
+            ev("window.menu.open({midShift: true, tab: 'controls'})")
+            page.locator("#pedalDevice").select_option(label="Generic wheel")
+            capture = lambda: page.locator("#pedalCapture").click()  # noqa: E731
+            generic_pedals(-0.8, 0.7)
+            capture()
+            generic_pedals(0.8, 0.7)
+            capture()
+            # Same axis for both pedals must be rejected.
+            generic_pedals(0, 0.7)
+            capture()
+            generic["sharedRejected"] = ev("localStorage.getItem('tram.pedals') === null")
+            generic_pedals(-0.8, 0.7)
+            capture()
+            generic_pedals(0.8, 0.7)
+            capture()
+            generic_pedals(-0.8, -0.5)
+            capture()
+            # The combined test and final release are both required.
+            capture()
+            generic["singleStillDown"] = ev("localStorage.getItem('tram.pedals') === null")
+            generic_pedals(0.8, -0.5)
+            capture()
+            capture()
+            generic["bothStillDown"] = ev("localStorage.getItem('tram.pedals') === null")
+            generic_pedals(-0.8, 0.7)
+            capture()
+            generic["axes"] = ev("(() => { const p = JSON.parse(localStorage.getItem('tram.pedals')); return [p.drive.axis, p.brake.axis]; })()")
+            ev("window.menu.back()")
+            page.keyboard.press("p")
+            frames()
+            generic_pedals(0, 0.7)
+            generic["partialDrive"] = pedals()
+            generic_pedals(0.8, -0.5)
+            generic["fullBrake"] = [pedals(), track_pairs()]
+            generic_pedals(-0.8, 0.7)
+            generic["released"] = pedals()
+            ev("window.menu.open({midShift: true, tab: 'controls'})")
+            page.locator("#pedalClear").click()
+            ev("window.menu.back()")
+            generic_pedals(0.8, 0.7)
+            generic["cleared"] = pedals()
             a["errors"] = errors[:3]
             ctx.close()
             browser.close()
@@ -196,7 +293,7 @@ def main():
     if r["keyBeside"] != 2:
         fails.append(f"a key pressed beside the pad at rest gave {r['keyBeside']} (want 2)")
     if r["repeats"] < 2:
-        fails.append(f"a held D-pad ↑ repeated {r['repeats']} times in 0.9 s")
+        fails.append(f"a held D-pad ↑ repeated {r['repeats']} times before release")
     if r["paused"] != [True, False]:
         fails.append(f"Start did not pause and resume: {r['paused']}")
     want = ["+r", "-r", "+,", "-,"]
@@ -212,6 +309,17 @@ def main():
     want = {"mode": "advanced", "parked": [0, 0], "drive3": [21, 0], "drive5": [36, 0], "free": [0, 0], "brake5": [0, 23.5], "brake1": [0, 3.5]}
     if {k: a[k] for k in want} != want or not a["warned"] or a["errors"]:
         fails.append(f"advanced controls: the pedals {a} (want {want})")
+    pedals_want = {"connectedHeld": [0, 0], "drive": [20, 0], "parked": [0, 0],
+                   "brakeOverDrive": [[0, 20], 0], "track": [0, 1, 1, 2, 2],
+                   "keyboardEmergency": 2, "paused": [0, 0], "resumedHeld": [0, 0],
+                   "rearmed": [20, 0], "unplugged": [0, 0]}
+    if a["g29"] != pedals_want:
+        fails.append(f"G29 pedal angles, emergency contacts and release: {a['g29']} (want {pedals_want})")
+    generic_want = {"beforeCalibration": [0, 0], "sharedRejected": True, "singleStillDown": True,
+                    "bothStillDown": True, "axes": [1, 4], "partialDrive": [20, 0],
+                    "fullBrake": [[0, 40], 2], "released": [0, 0], "cleared": [0, 0]}
+    if a["generic"] != generic_want:
+        fails.append(f"generic pedal calibration: {a['generic']} (want {generic_want})")
     if r["errors"]:
         fails.append(f"page errors: {r['errors']}")
     if fails:

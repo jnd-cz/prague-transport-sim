@@ -220,6 +220,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const touch = new TouchControls({ deadman: () => !!cur?.game.opts.deadman, city: true });
   hud.touch = touch;
   const pad = new Gamepad({
+    onPedals: (sample) => controls.physicalPedals(sample),
     onConnect: (id) => cur?.game.msg(t('msg.pad', { name: id.replace(/\s*\(.*$/, '') }), 'info', 4),
     onLook: (x) => { const m = lookMax(camera); view.lookTarget = -x * (x > 0 ? m.right : m.left); },
   });

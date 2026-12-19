@@ -430,11 +430,6 @@ onLangChange(() => { legacyLines.label = t('menu.legacyLines'); menuTexts(); veh
 // on-screen controls on a phone or tablet (src/touch.js): buttons that send the keys
 const touch = new TouchControls({ deadman: () => game?.opts.deadman });
 hud.touch = touch;
-// a gamepad (src/gamepad.js): its buttons and triggers send the keys too
-const pad = new Gamepad({
-  onConnect: (id) => game?.msg(t('msg.pad', { name: id.replace(/\s*\(.*$/, '') }), 'info', 4),
-  onLook: (x) => { const m = lookMax(camera); view.lookTarget = -x * (x > 0 ? m.right : m.left); }, // (the right stick: as far as Q / E at its end)
-});
 data.stops.slice(0, -1).forEach((s, i) => selStop.add(new Option(`${i + 1}. ${s.name}`, i)));
 
 function fillTrips() {
@@ -715,6 +710,12 @@ const page = {
 const cabFrame = new CabFrame($('cabFrame'));
 const mirrorShown = () => game && !view.chase && view.mirrorOn && !window.freeCam && !window.headless;
 const controls = new Controls(page, { view, lamps, audio, camera, canvas, debugOverlay });
+// a gamepad (src/gamepad.js): its buttons and triggers send the keys too
+const pad = new Gamepad({
+  onPedals: (sample) => controls.physicalPedals(sample),
+  onConnect: (id) => game?.msg(t('msg.pad', { name: id.replace(/\s*\(.*$/, '') }), 'info', 4),
+  onLook: (x) => { const m = lookMax(camera); view.lookTarget = -x * (x > 0 ? m.right : m.left); }, // (the right stick: as far as Q / E at its end)
+});
 const { input } = controls;
 
 // ------------------------------------------------------------------ camera & loop

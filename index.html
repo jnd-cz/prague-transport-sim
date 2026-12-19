@@ -373,6 +373,14 @@
         <div class="grid">
           <label><span data-i18n="menu.controls"></span> <select id="optControls" data-keep data-shift><option value="arcade" selected data-i18n="ctl.arcade"></option><option value="advanced" data-i18n="ctl.advanced"></option></select></label>
         </div>
+        <h3 data-i18n="pedals.title"></h3>
+        <p class="dim" data-i18n="pedals.help"></p>
+        <div class="grid">
+          <label><span data-i18n="pedals.device"></span> <select id="pedalDevice"></select></label>
+          <button type="button" id="pedalCapture" data-i18n="pedals.capture" disabled></button>
+          <button type="button" id="pedalClear" data-i18n="pedals.clear" disabled></button>
+        </div>
+        <p id="pedalStatus" class="dim" role="status"></p>
         <h3 data-i18n="ctl.keyboard"></h3>
         <div class="keys" id="keyList"></div>
         <h3 data-i18n="ctl.gamepad"></h3>
