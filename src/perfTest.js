@@ -2,7 +2,7 @@
 // How the game runs on the player's machine (#350; src/main.js's until #421): the offer to send a shift's frame-time
 // summary, the menu's performance test and its frame-rate overlay. The frame-time log itself is src/perf.js.
 // The city's page (src/cityDrive.js, #1225 step 1b) runs the same test on a run of its own (CityPerfTest).
-import { PerfLog, machine, cpuScore } from './perf.js';
+import { PerfLog, machine, cpuScore, testPhase } from './perf.js';
 import { GFX, gfxQuery } from './gfx.js';
 import { t } from './i18n.js';
 import { sendNote } from './report.js';
@@ -96,6 +96,7 @@ export class PerfTest {
 
   // the test from here on the shift just begun (`meta`: what it runs, into its result)
   begin(meta) {
+    testPhase('warm');
     const P = this.page;
     // (the GPU's times: the page's per pass, into the log of each frame, src/perf.js GpuPasses, #1225 step 6)
     this.test = { t0: performance.now(), phase: 'warm', game: P.game,
@@ -108,6 +109,7 @@ export class PerfTest {
     const P = this.page, game = P.game, tram = P.tram, perfLog = P.perfLog, renderer = P.renderer;
     // (ended by the shift's end, or by another shift begun: the city's page begins a ride without a page load)
     if (!this.test || !game || game.finished || game !== this.test.game) {
+      if (this.test) testPhase('cancel');
       if (this.test?.phase === 'windows') P.rescale = () => { P.applyScale(); P.resize(); };
       this.test = null;
       return;
@@ -117,14 +119,20 @@ export class PerfTest {
     const off = el > PT_WARM && (tram.v > 0.5 || el > PT_WARM + 60000);
     // (the machine's speed at the departure, before the log's reset: its frame is not counted; the summary takes it again
     // after the minute, #1225 step 5)
-    if (pt.phase === 'warm' && off) { pt.phase = 'run'; pt.meta.cpuScoreBefore = cpuScore(); pt.t1 = now; pt.s0 = tram.s; perfLog.reset(pt.meta); }
-    else if (pt.phase === 'run' && now - pt.t1 > PT_LEN) {
+    if (pt.phase === 'warm' && off) {
+      pt.phase = 'run'; pt.meta.cpuScoreBefore = cpuScore(); pt.t1 = now; pt.s0 = tram.s;
+      testPhase('run'); pt.wall = Date.now(); perfLog.reset(pt.meta);
+      if (pt.meta.city) perfLog.last = now; // include a stall immediately after departure
+    } else if (pt.phase === 'run' && now - pt.t1 > PT_LEN) {
       // (the minute's numbers are taken here: the two stretches after it are apart)
+      testPhase('wait');
+      const timing = { wallMs: Date.now() - pt.wall, elapsedMs: Math.round(now - pt.t1) };
       const s = perfLog.summary();
-      pt.sum = { ...s, gpuMs: s?.gpu?.draw?.p50 ?? null, driven: Math.round(tram.s - pt.s0), pixelRatio: renderer.getPixelRatio() };
+      pt.sum = { ...s, timing, gpuMs: s?.gpu?.draw?.p50 ?? null, driven: Math.round(tram.s - pt.s0), pixelRatio: renderer.getPixelRatio() };
       pt.phase = 'wait'; pt.t2 = now; pt.wait = { n: 0, sum: 0 };
     } else if (pt.phase === 'wait' && now - pt.t2 > PT_WAIT) {
       pt.phase = 'windows'; pt.t3 = now; pt.k = -1;
+      testPhase('windows');
       pt.logs = [new PerfLog(), new PerfLog()]; // (the half resolution's windows, the full one's)
     }
     if (pt.phase === 'windows') {
@@ -160,6 +168,7 @@ export class PerfTest {
   sub(meta, sum) { return `${this.page.data.line} · ${meta.stop} · ${sum.seconds} s`; }
 
   finish() {
+    testPhase('done');
     const P = this.page, renderer = P.renderer, data = P.data, params = P.params;
     const pt = this.test;
     this.test = null;

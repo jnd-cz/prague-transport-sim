@@ -78,6 +78,8 @@ export class CityJunctions {
     this.recs = [];            // the records with a tram group: { rec, x, y } (where its tram heads' stop lines lie)
     this.heads = [];           // every tram head: { key, ctl, g, goDir, edge, off, dir, x, y } (its stop line's place)
     const placed = new Map(placement.signals.map((d) => [keyOf(d), d]));
+    // Interlaced tracks can have two separately controlled movements displayed on one head (#1415).
+    this.shownBy = new Map(placement.signals.filter((d) => d.shownBy).map((d) => [keyOf(d), d.shownBy]));
     this.demand = new Set();   // the controllers of an on-demand crossing's head (`alone`)
     for (const rec of file.junctions) {
       let n = 0, x = 0, y = 0;
@@ -94,8 +96,6 @@ export class CityJunctions {
       }
       if (n) this.recs.push({ rec, x: x / n, y: y / n });
     }
-    // a head not drawn -> the head drawn for it (face: a tram whose route passes it sees its aspect on that one)
-    this.drawnBy = new Map(placement.signals.filter((d) => d.shownBy && !d.drop).map((d) => [keyOf(d), d.shownBy]));
     this._sharedHeads(placed);
     this.ctl = new Map();        // ctl -> { J, born, rand, since: Map(group -> the clock its stop began), buttons }
     this.epoch = 0;              // counts the controllers made: a tram's memory knows which it has met
@@ -156,9 +156,9 @@ export class CityJunctions {
       this._passesOf = game.signals;
       this._passes = new Map();
       for (const s of game.signals) {
-        const k = this.drawnBy.get(s.key) ?? s.key;
-        if (!this._passes.has(k)) this._passes.set(k, []);
-        this._passes.get(k).push(s);
+        const face = this.shownBy.get(s.key) ?? s.key;
+        if (!this._passes.has(face)) this._passes.set(face, []);
+        this._passes.get(face).push(s);
       }
     }
     const s = game.tram.s, passes = this._passes.get(h.key);

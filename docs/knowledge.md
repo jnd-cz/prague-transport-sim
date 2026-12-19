@@ -3276,8 +3276,11 @@ Review these when realism matters; most move into the build in M2.
   "it would be left and right". A fact holds for every switch record of its fork (within 3 m, the way in within 30°):
   on graph dc3f5662, 48 records, so 32 lamps show left and right, 1 the other way straight, 15 none. **The signals
   before them** (the maintainer, 2026-12-14: "Tram signals should follow that too if possible"; city_placement
-  signal_ways): a straight GO aspect becomes the way the lamp names where the walk takes one answered switch from the
-  stop line to 30 m past the conflict. On dc3f5662 it changes no head: in all 281 walks' cases the route already turns
+  signal_ways, updated in #1415): use the reviewed leg even on a bend when there is one facing switch from the earlier
+  of the approach anchor and stop line to 30 m past the conflict. Where one_head joins heads on the outgoing legs,
+  name each leg before merging. At Biskupcova the switch is well before the signal. Switch 626 shows straight to
+  Krejcárek and right to Ohrada (maintainer, 2026-12-19). The shared face reads the active track's signal group.
+  In the first review on dc3f5662 it changed no head. In all 281 walks' cases the route already turns
   over 0.45 rad there and the rule shows the side the lamp names (the left-and-right forks are branches into a street
   that goes both ways, which turn hard soon past the fork); 20 of the 33 left-and-right and other-way switches have
   no signal on the way into them within 150 m. The ride's switch chip and Tab name an answered switch's two ways as

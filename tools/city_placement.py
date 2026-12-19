@@ -24,7 +24,7 @@ edge's first node, -1 back. The page reads a list along any route by its edges (
 **Signals** (`signals`): one where walks find it on the same edge and direction within SAME m of each other (its `s0`);
 `id` OSM's first traffic signal of its junction, `dir` the way at `at`; `goDir` the way its GO aspect shows (src/game.js:
 the route's heading TURN rad or more left or right from 5 m before the conflict to 30 m past it, else straight; where
-it is straight and the route takes one switch the maintainer answered how its lamp shows its ways, from the stop line
+the route takes one reviewed switch from the earlier of the approach anchor and the stop line
 to LAMP_SIGNAL m past the conflict, the way that switch's lamp names: signal_ways, lamp_names),
 `distant` true where a distant signal stands before it (src/game.js _initDistantSignals: where the tightest radius
 DISTANT_LOOK m before it is under DISTANT_R m, not within DISTANT_FIRST m of the walk's start, DISTANT_GAP m past the
@@ -980,9 +980,8 @@ def lamp_facts(facts):
 
 def signal_ways(w, net, placed, run, lamps=None, said=None):
     """Per placed signal of the walk (by its index): its goDir, distant signal's s or None, and backCross. `lamps`
-    (answered_lamp's): a straight goDir becomes the way the lamp names of the one switch the maintainer answered that
-    the walk takes from the signal's stop line to LAMP_SIGNAL m past its conflict (the maintainer, 2026-12-14: "Tram
-    signals should follow that too if possible"); `said` (a Counter) counts what each such signal got."""
+    (answered_lamp's): a single facing switch with a reviewed indication names the movement even when the track
+    bends beyond it (#1415). Include a stop line moved onto one leg. `said` counts these decisions."""
     live = sorted((i for i, d in enumerate(placed) if not d.get("drop")), key=lambda i: placed[i]["s"])
     fs = facing_on(w, lamps["passes"]) if lamps and lamps["facts"] else []
     out = {}
@@ -990,21 +989,15 @@ def signal_ways(w, net, placed, run, lamps=None, said=None):
         x, y, hx, hy = w.R.at(d["cross"])
         gd = go_dir(w, d["cross"])
         if fs and not d.get("drop"):
-            got = [(trunk, leg, sh) for s, _, trunk, leg in fs if d["s"] <= s <= d["cross"] + LAMP_SIGNAL
-                   for sh in [answered_lamp(lamps, net, trunk)] if sh]
+            start = min(d.get("s0", d["s"]), d["s"])
+            got = [(trunk, leg) for s, _, trunk, leg in fs if start <= s <= d["cross"] + LAMP_SIGNAL]
             if len(got) == 1:
-                trunk, leg, sh = got[0]
-                name = lamp_names(net, trunk, lamps["passes"][trunk], sh)[0].get(leg)
-                if gd != "straight":
-                    said is not None and said.update(["the route turns: the rule's" if name == gd else
-                                                      f"the route turns {gd}, the lamp {name}: the rule's"])
-                elif name in ("left", "right"):
-                    gd = name
-                    said is not None and said.update([f"{name}, as the lamp ({sh})"])
-                else:
-                    said is not None and said.update([f"straight, as the lamp ({sh})"])
-            elif len(got) > 1:
-                said is not None and said.update(["several answered switches: the rule's"])
+                trunk, leg = got[0]
+                sh = answered_lamp(lamps, net, trunk)
+                if sh:
+                    gd = lamp_names(net, trunk, lamps["passes"][trunk], sh)[0].get(leg, gd)
+                    if said is not None:
+                        said[f"{gd}, as the lamp ({sh})"] += 1
         out[i] = {"goDir": gd, "distant": None, "backCross": back_cross(net, run, x, y, hx, hy)}
     last = -1e9
     for i in live:
@@ -1283,7 +1276,7 @@ def facing_ahead(passes, L, e, m, d, reach):
     return None
 
 
-def one_head(signals, g, net):
+def one_head(signals, g, net, lamps=None):
     """One head an approach (the maintainer, 2026-12-12, #1234: "there should be only one and not further over tracks at
     the junction"): the signals in use (not `drop`) that stand on two or more legs of a facing switch within SWITCH_PAST
     m past its fork, or on one of them with another on its trunk within TRUNK_NEAR m before the fork, are one signal;
@@ -1369,6 +1362,12 @@ def one_head(signals, g, net):
                             del w["at"]
                     n["heads past a switch moved before it, their routes by its other leg"] += 1
             continue
+        # A head on each outgoing leg can become one before the fork only here, after signal_ways.
+        # Set each leg before join computes its differences from the default movement (#1415).
+        if lamps and (sh := answered_lamp(lamps, net, t)):
+            names = lamp_names(net, t, passes[t], sh)[0]
+            for i, leg, _ in ls:
+                signals[i]["goDir"] = names[leg]
         if tr:
             base, others = signals[tr[0][0]], ls
             n["heads past a switch joined to its trunk's"] += len(ls)
@@ -2632,7 +2631,7 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
         f"clear of other tracks on {len(moved)} walks (median {sorted(moved)[len(moved) // 2] if moved else 0} m, most "
         f"{max(moved, default=0)} m), none clear within {CLEAR_BACK:.0f} m on {sum(a['stuck'] for a in apps)}: "
         + (", ".join(f"{a['id']} {a['stuck']}" for a in apps if a["stuck"]) or "-"))
-    signals, n1 = one_head(signals, g, net)
+    signals, n1 = one_head(signals, g, net, lamps)
     log(f"one head an approach: {dict(n1)}")
     log(f"tram heads drawn in one place, drawn once (one_place): {one_place(signals, net)}")
     log(f"OSM signals the answers drop, kept as dropped records for the line's signals there (answered_signals): "

@@ -109,6 +109,24 @@ queries, street squares, ground slices and tile keys read it. Ground keys includ
 reach. Removing the file restores the tram footprint. This changes neither rails nor timetable.
 Check source coverage, scenery, seams and route data before publishing an expanded world.
 
+For changes in coverage, the shared heights step records the 25 m cells containing its sample points.
+It reads whole surface and tunnel polygons whose bounding boxes meet those cells, including holes.
+When the survey changes, an identical ordered selection can reuse the solve. Any additional survey read
+or change to another input still invalidates it. The kerb rule keeps the rail corridor's spatial index
+and visits additional segments in survey order. Distant blocks cannot reorder the original crossings.
+
+With `TRAMDATA_CACHE`, cross level stores the values before surface smoothing and junction joins per
+directed path. The path key includes nearby survey, road and crossing queries. Changes to the track graph,
+heights, structures, terrain, rules or tool code invalidate the shared inputs. The network step stores
+ground samples per source tile, doors for the walked graph and OSM extract, and Brotli sizes by the
+layer's exact bytes, encoder version and compression quality. Set `TRAM_CITY_CACHE=0`
+when running either tool directly to bypass these intermediate results. An unchanged rebuild can still
+skip the entire step. Use a separate cache for cold benchmarks.
+
+The network layer uses local lane slots. Each tile's network entry in `tiles.json` maps its slots to
+the current city lanes. A matching lane key and build are required. Deploy readers supporting both
+formats before publishing new tiles. The first conversion replaces the old network files.
+
 An expansion can add objects just outside the ground tiles. Compare the entries with `ground`
 when counting terrain coverage. The first object packer removes objects that later layers supply.
 Rebuild records those removals even on the first run with a new tile, so replay sees the same

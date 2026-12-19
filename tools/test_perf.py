@@ -473,6 +473,26 @@ def main():
               const clean = l.summary(false);
               return [s.frames, s.pacing, s.mirror, !!clean.pacing, !!clean.mirror];
             }""")
+            stalls = page.evaluate("""async () => {
+              const { PerfLog, FrameParts, PageClock } = await import('/src/perf.js');
+              const l = new PerfLog(), parts = new FrameParts();
+              l.frame(1000, 0, null, 0, 900);
+              l.frame(1020, 1, null, .02, 1000);
+              parts.ms.set('traffic', 8); l.spent(12, 8, 0, parts);
+              l.frame(4020, 2, null, .1, 1020);
+              parts.ms.set('draw', 2100); l.spent(2200, 0, 2100, parts);
+              l.frame(6520, 3, null, .1, 4020);
+              l.frame(11000, 4, null, 0, 10980); // a pause
+              const s = l.summary(false);
+              l.reset(); l.frame(1000, 0, null, 0, 900); l.frame(7000, 1, null, .1, 1000);
+              const c = new PageClock(100, 1000, false);
+              c.tick(3100, 4000, false); c.tick(3200, 4100, true, 'hidden');
+              c.tick(8800, 9700, false, 'visible'); c.phase = 'run';
+              c.tick(9050, 11700, false);
+              const t = c.snapshot();
+              return [s.frames, s.cpuMs, s.hitches.worst.map(r => [r.ms, r.own, r.outside, r.parts]),
+                l.summary(false).hitches.longest, t.hiddenMs, t.count, t.gaps.map(g => [g.phase, g.ms, g.wallMs])];
+            }""")
             # (the frame's named parts, #1225: a part inside another taken off the outer one; the frames a part did
             # not run in counted as 0; ten frames, `b` in one of them)
             parts = page.evaluate("""async () => {
@@ -733,6 +753,9 @@ def main():
     if pacing != [2, {"frames": 3, "fps": 10, "gameRate": 0.5, "over33": 1, "gaps250": 1, "maxMs": 250},
                   {"fresh": 2, "cached": 1, "freshMs": 5, "cachedMs": 0.5}, False, False]:
         fails.append(f"city stalls, pause and mirror: {pacing}")
+    if stalls != [1, 12, [[3000, 12, 2988, {"traffic": 8}], [2500, 2200, 300, {"draw": 2100}]],
+                  6000, 5600, 2, [["load", 3000, 3000], ["run", 250, 2000]]]:
+        fails.append(f"consecutive stalls, wall clock and hidden tab: {stalls}")
     if not (res.get("frames", 0) > 10 and res.get("fps", 0) > 0 and res.get("test")):
         fails.append(f"the test measured nothing: {res}")
     if "Performance test" not in (card or "") or "Frames per second" not in card:

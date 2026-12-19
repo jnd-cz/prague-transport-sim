@@ -95,6 +95,7 @@ const RECOVER = 10;      // s the tram is held after a collision, or once set ba
 const END_SHORT = 1;    // m short of a run's pull-in's end the autopilot stands (#1247): the yard's track end
 const PULL_END = 5;     // m from it a tram standing has pulled in: the run's end
 export const OFF_ROUTE = 150; // points for leaving a run's route by a switch (the line game's wrong switch, src/game.js)
+export const OTHER_PLATFORM = 30; // served at the same terminus on another track (#1261, maintainer 2026-12-18)
 
 export class RideGame {
   // ride: FreeRide; lists: RideLists or null (the data has no placement: no stops, the general speed nowhere);
@@ -382,7 +383,8 @@ export class RideGame {
       // (the stops before the one the run begins at, the menu's, #1202: passed, not scored)
       if (!o.done && x.n < (this.ride.line?.from ?? 0)) o.done = o.skipped = true;
       Object.assign(o, { id: x.id, name: x.name, target: x.target, request: x.request, p0: x.p0, p1: x.p1, n: x.n, sched: x.dep,
-        trip: x.trip, last: L[k + 1]?.trip !== x.trip });
+        trip: x.trip, last: L[k + 1]?.trip !== x.trip,
+        otherPlatform: !!this.ride.line?.rec?.changes?.some((choice) => choice.n === x.n) });
       // (its platform: the city's record of it, src/platformRules.js; where its crowd stands and its passengers walk, #1203)
       platformOf(o, x.city ?? null);
       // (its crowd, #1203: from a stream of the stop's own, its place in its trip's stops; drawn once, kept with its state)
@@ -417,7 +419,17 @@ export class RideGame {
       st.boarders = st.waiting; // (how many waited when the tram came: the stop crowd's places, src/runCrowd.js)
       this.pax.hold(false);
     }
-    if (at && this.doorState === 'open' && !st.served) { st.served = true; this.serves++; }
+    if (at && this.doorState === 'open' && !st.served) {
+      st.served = true;
+      this.serves++;
+      // A choice alone earns nothing. Replace the charge once, on actual service, before the trip is scored.
+      if (st.otherPlatform) {
+        this.score += OFF_ROUTE;
+        this.penalties.offRoute -= OFF_ROUTE;
+        if (!this.penalties.offRoute) delete this.penalties.offRoute;
+        this.penalty('platform', OTHER_PLATFORM, t('pen.platform'));
+      }
+    }
     if (this.pax && at && this.doorState === 'open' && st.alight === 0 && st.waiting > 0 && this.pax.full) {
       const n = this.pax.leaveFull(st.n);
       if (n) { this.msg(t('msg.full', { n }), 'warn', 5); st.leftFull = (st.leftFull || 0) + n; st.waiting -= n; }
@@ -1220,6 +1232,11 @@ export class RideGame {
       if (this.action.t <= 0) { const a = this.action; this.action = null; a.done(); }
     } else if (this.holdTimer > 0) { this.holdTimer -= dt; tram.forcedStop = true; } // (recovering: RECOVER)
     else tram.forcedStop = this.derailed; // (a derailed tram stands)
+    if (R.shunt) {
+      const h = R.shunt, phase = R.shuntStep(tram);
+      if (phase !== h.phase) { h.phase = phase; this.msg(t(`shunt.${phase}`), 'info', 12); }
+      if (phase === 'wait' || (h.backing && tram.s <= tram.length + 0.5 && tram.eq.direction === -1)) tram.forcedStop = true;
+    }
     tram.loadW = ([0, 3000, 10000][this.climate.saloon] * tram.cars + [0, 0, 2000, 4000][this.climate.cab]) * (input.cutout ? 0 : 1);
     tram.buttonA = input.switchBtn && tram.eq.buttonLive ? tram.voltage / 5.5 : 0;
     const radius = R.radiusAt(tram.s - 4), prevS = tram.s;
@@ -1247,7 +1264,7 @@ export class RideGame {
       if (tram.eq.mode === 'arcade') tram.eq.setLever(-5); else tram.eq.pressTo(-5);
     }
     R.tend();
-    if (this.opts.autoIrc) this._radio();
+    if (this.opts.autoIrc && !R.shunt?.backing) this._radio();
     // (a switch ahead another tram holds: said once, as the tram nears where it must stand, #1254)
     const wait = R.place.waitAt;
     if (wait !== null && wait - tram.s < 120 && this._waitSaid !== Math.round(wait)) { this._waitSaid = Math.round(wait); this.msg(t('msg.switchHeld', { m: RECEIVER }), 'warn', 4); }

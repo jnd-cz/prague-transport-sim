@@ -22675,6 +22675,15 @@
   "places": [
    {
     "at": [
+     50.089244,
+     14.468509
+    ],
+    "heading": 100.5,
+    "shows": "other",
+    "source": "Maintainer, #1415, 2026-12-19. Switch 626 from Biskupcova shows straight to Krejcárek and right to Ohrada. The interlaced rails put the Ohrada leg closer to straight at 14 m."
+   },
+   {
+    "at": [
      50.092847,
      14.331115
     ],
@@ -23122,6 +23131,105 @@
     "heading": -7.5,
     "shows": "none",
     "source": "maintainer, 2026-12-16: Palmovka (dolní), trailing switch on the track towards Libeňský most opposite 544P and 544L. No lamp for the reverse approach."
+   },
+   {
+    "at": [
+     50.088752,
+     14.385776
+    ],
+    "heading": 37.9,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamp-signals.json), 2026-12-19"
+   },
+   {
+    "at": [
+     50.097341,
+     14.404982
+    ],
+    "heading": 8.3,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamp-signals.json), 2026-12-19"
+   },
+   {
+    "at": [
+     50.050461,
+     14.409402
+    ],
+    "heading": -80.3,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamp-signals.json), 2026-12-19"
+   },
+   {
+    "at": [
+     50.077138,
+     14.414369
+    ],
+    "heading": 72.1,
+    "shows": "other",
+    "source": "user, review of switch lamps (reports/review/switch-lamp-signals.json), 2026-12-19"
+   },
+   {
+    "at": [
+     50.06552,
+     14.439554
+    ],
+    "heading": -69.9,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamp-signals.json), 2026-12-19"
+   },
+   {
+    "at": [
+     50.10132,
+     14.47317
+    ],
+    "heading": 42.1,
+    "shows": "other",
+    "source": "user, review of switch lamps (reports/review/switch-lamp-signals.json), 2026-12-19"
+   },
+   {
+    "at": [
+     50.084291,
+     14.470287
+    ],
+    "heading": 9.0,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamp-signals.json), 2026-12-19"
+   },
+   {
+    "at": [
+     50.124979,
+     14.456655
+    ],
+    "heading": 50.4,
+    "shows": "rule",
+    "source": "user, review of switch lamps (reports/review/switch-lamp-signals.json), 2026-12-19"
+   },
+   {
+    "at": [
+     50.101209,
+     14.473414
+    ],
+    "heading": 57.5,
+    "shows": "other",
+    "source": "user, review of switch lamps (reports/review/switch-lamp-signals.json), 2026-12-19"
+   },
+   {
+    "at": [
+     50.071415,
+     14.487457
+    ],
+    "heading": 121.9,
+    "shows": "sides",
+    "source": "user, review of switch lamps (reports/review/switch-lamp-signals.json), 2026-12-19"
+   },
+   {
+    "at": [
+     50.101915,
+     14.502774
+    ],
+    "heading": -18.0,
+    "shows": "other",
+    "source": "user, review of switch lamps (reports/review/switch-lamp-signals.json), 2026-12-19"
    }
   ]
  },
