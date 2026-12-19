@@ -40,7 +40,9 @@ the mean of its stations' heights), `footways` (the footway build) and `roads` (
   its own way, 1 a sidewalk tagged on the street, 2 the street's carriageway, 3 the survey's sidewalk along a street,
   tools/street_graph.py). **A stand-in** (`stand_in_sides`, #1192): a street's sidewalk (`on` 1 or 3) the survey gives
   no sides stands STAND_OUT m past the outer strip of its street's lanes (data/city.lanes.json, the road edge of its
-  OSM way nearest each station), both sides: else the walkers walked the street's line, in the car lanes;
+  OSM way nearest each station), both sides: else the walkers walked the street's line, in the car lanes. Every side is
+  checked against the road's surface and the tracks, and the streets with a footway of their own beside them and the
+  tram tracks for buses are left out (tools/walk_places.py, #1189);
 - `roads` is the build; `ways` [[road edge, first station, stations]] the road edges' runs;
 - `crossings` [[id, kind, control, x, y, foot node, road edge, road mm, track edge, track mm, [group, ...], button]]
   (cm in the city frame; -1 where the crossing has no such place; `kind` and `control` indices into the index's
@@ -87,6 +89,7 @@ from collections import Counter, defaultdict
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+import walk_places  # noqa: E402
 import road_tunnels  # noqa: E402
 import tile_file  # noqa: E402
 import city_cache  # noqa: E402
@@ -224,11 +227,12 @@ def near_on(q, p):
     return dist[np.arange(len(q)), k], h
 
 
-def stand_in_sides(F, R, lanes, walked, log=print):
+def stand_in_sides(F, R, lanes, walked, log=print, also=()):
     """{footway edge: [[left cm ...], [right cm ...]]} at its stations, for a street's sidewalk (`on` 1 tagged on it, 3
     the survey's along it) the survey gives no sides: STAND_OUT m past the outer strip of the lanes of the road edge of
     the same way nearest each station (within STAND_NEAR m), each side of it; 0 where none is (the walker on the line).
-    A stand-in (#1192): OSM's side tags are not read, so both sides get one. Counts by km."""
+    A stand-in (#1192): OSM's side tags are not read, so both sides get one. `also`: the edges walked on the street
+    itself that get one too, a street trams drive (tools/walk_places.py). Counts by km."""
     E, RE = F["edges"], R["edges"]
     c = Counter()
     if not lanes or "way" not in E or "way" not in RE:
@@ -241,7 +245,7 @@ def stand_in_sides(F, R, lanes, walked, log=print):
     rp = {}
     out = {}
     for i in np.nonzero(walked)[0].tolist():
-        if E["on"][i] not in (1, 3) or E["side"][i]:
+        if (E["on"][i] not in (1, 3) and i not in also) or E["side"][i]:
             continue
         km = E["length"][i] / 1e6
         c[f"km of sidewalks (on {E['on'][i]}) with no survey sides"] += km
@@ -276,10 +280,11 @@ def stand_in_sides(F, R, lanes, walked, log=print):
     return out, c
 
 
-def footways(F, walked, ground, T, E0, N0, log=print, stand=None):
+def footways(F, walked, ground, T, E0, N0, log=print, stand=None, sides=None):
     """{tile: [run]} of the walked edges, a run {edge, p0, p (m), k0, z (m, NaN none), side [[l, r]] or None, on (the
     edge's `on`), stand (its sides are `stand`'s stand-in)}; counts. `stand`: {edge: sides} for the street's sidewalks
-    the survey gives none (`stand_in_sides`)."""
+    the survey gives none (`stand_in_sides`); `sides`: the sides of every street checked against the road and the
+    tracks (walk_places), (sides {edge: ...}, the edges whose are a stand-in's), instead of both."""
     E = F["edges"]
     on = E.get("on") or [0] * len(E["a"])
     stand = stand or {}
@@ -305,7 +310,9 @@ def footways(F, walked, ground, T, E0, N0, log=print, stand=None):
         c["stations"] += len(st)
         c["stations off the ground"] += int((~np.isfinite(z)).sum()) - (len(st) if E["level"][i] else 0)
         side, std = E["side"][i], False
-        if not side and i in stand:
+        if sides is not None:
+            side, std = sides[0].get(i), i in sides[1]
+        elif not side and i in stand:
             side, std = stand[i], True
         for key, lo, hi in cut(p, tile_keys(p, T, E0, N0)):
             k0, n = run_stations(s, lo, hi, st)
@@ -721,12 +728,21 @@ def city_doors(F, idx, lines, T, E0, N0, log):
 
 
 def build(F, R, H, P, ground, T, E0, N0, rings=(), entrances=(), only=None, log=print, lanes=None, S=None, G=None,
-          tunnels=None):
+          tunnels=None, places=None):
     """{tile: (runs, ways, crossings, doors, accesses, stop lanes)} and the counts. `only`: the tiles (e, n) kept, None
     all; lanes: data/city.lanes.json, S: data/city.placement.json, G: data/city.graph.json (without them the crossings
-    name no lanes and the stops none); tunnels: the roads' heights in them (road_tunnels.Tunnels)."""
+    name no lanes and the stops none); tunnels: the roads' heights in them (road_tunnels.Tunnels); places: the walkers'
+    places beside the streets checked (walk_places.Places): without it every street keeps its walkers as the graph has
+    them."""
     walked, share = largest(F)
     log(f"  the largest component: {int(walked.sum()):,} edges, {share:.1%} of the walked km")
+    sides, cp = None, Counter()
+    if places is not None:
+        stand, _ = stand_in_sides(F, R, lanes, walked, log, also=places.tram_streets(walked))
+        walked, got, by_lanes, cp = places.fix(walked, stand)
+        sides = (got, by_lanes)
+        F = dict(F, edges=dict(F["edges"], walk=walked.astype(int).tolist()))   # (the cached doors know it by this)
+        log(f"  walkers off the road and the rails: {dict(cp)}")
     keep = (lambda k: True) if only is None else (lambda k: k in only)
     walked_all = walked
     if only is not None:   # (the edges reaching the tiles kept, by their box: a trial needs not read the city's ground)
@@ -736,8 +752,8 @@ def build(F, R, H, P, ground, T, E0, N0, rings=(), entrances=(), only=None, log=
         walked = walked.copy()
         for i in np.nonzero(walked)[0].tolist():
             walked[i] = reaches(F["edges"]["xy"][i])
-    stand, cst = stand_in_sides(F, R, lanes, walked, log)
-    runs, cf = footways(F, walked, ground, T, E0, N0, log, stand)
+    stand, cst = stand_in_sides(F, R, lanes, walked, log) if sides is None else ({}, Counter())
+    runs, cf = footways(F, walked, ground, T, E0, N0, log, stand, sides)
     cf.update({f"stand-in: {k}": v for k, v in cst.items()})
     if only is not None:
         E = R["edges"]
@@ -754,7 +770,7 @@ def build(F, R, H, P, ground, T, E0, N0, rings=(), entrances=(), only=None, log=
         ds, cd = doors(rings, entrances, F, idx, lines, T, E0, N0) if (rings or entrances) else ({}, Counter())
     keys = {k for d in (runs, ways, xs, ds, acs, sls) for k in d if keep(k)}
     out = {k: (runs.get(k, []), ways.get(k, []), xs.get(k, []), ds.get(k, []), acs.get(k, []), sls.get(k, [])) for k in keys}
-    counts = {"largest component's share of the walked km": round(share, 4), "footways": dict(cf), "roads": dict(cr),
+    counts = {"largest component's share of the walked km": round(share, 4), "footways": dict(cf), "walkers' places": dict(cp), "roads": dict(cr),
               "crossings": dict(cx), "accesses": dict(ca), "platforms apart": far, "doors": dict(cd),
               "stops with no platform": dict(cs), "stops with no platform and no lane found": no_lanes}
     return out, counts
@@ -906,7 +922,8 @@ def main(argv=None):
     samples = GroundSamples(folder, T, E0, N0) if folder else None
     ground = tile_objects.CityGround(index, samples=samples)
     tunnels = road_tunnels.Tunnels(R["edges"], ground, road_tunnels.covered_edges(R["edges"], road_tunnels.osm_tags(R["edges"])))
-    out, counts = build(F, R, H, P, ground, T, E0, N0, [] if a.no_doors else None, only=only, lanes=lanes, S=S, G=G, tunnels=tunnels)
+    out, counts = build(F, R, H, P, ground, T, E0, N0, [] if a.no_doors else None, only=only, lanes=lanes, S=S, G=G, tunnels=tunnels,
+                        places=walk_places.city(F, G))
     if samples:
         print(f"  reused {samples.used:,} of {samples.total:,} network ground samples")
     builds = {"footways": F["build"], "roads": R["build"], "lanes": lanes.get("build")}
