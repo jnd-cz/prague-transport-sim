@@ -3527,11 +3527,13 @@ export class Traffic {
         if (sig.s > t.s && sig.s - t.s < 140 && !t.leaving) sig.aiRequest = true;
         // (and the cars queued on its track before the head, at a light of its junction, first: as for ours, #1190)
         if (sig.jn && !t.leaving) g.junctions.queue(sig.jn.J, sig.jn.g, t.s, sig.s, g.carsOnTrack);
-        if (sig.s <= t.s + 0.5 || sig.s - t.s > 150 || sig.state === 'go') continue;
+        const stands = t.v < 0.5;
+        if (sig.s <= t.s + (stands ? 0 : 0.5) || sig.s - t.s > 150 || sig.state === 'go') continue;
         // (a tram standing at a platform whose signal stands at its head, 2 m past the stop point, is
-        // already past "3 m before the signal": it stays as long as it is before the head itself)
+        // already past "3 m before the signal": it stays as long as it is before the head itself. At Palackého náměstí
+        // the switch leaves 0.1 m for it: one within 0.5 m of it left its stop on red, line 9 seed 1 s 19868, #733)
         const d = sig.s - 3 - t.s;
-        if ((d > 0 && d > stopDistance(t.v, sig.state)) || (t.v < 0.5 && t.s < sig.s - 0.3)) t.redStops.add(sig);
+        if ((d > 0 && d > stopDistance(t.v, sig.state)) || stands) t.redStops.add(sig);
         // (too close to stop comfortably for a blinking GO, it goes on only if it is there while the GO lasts: the rest of the blinking
         // and what the controller can still hold for it. Slowing for a junction's 15 km/h past the signal, one took 12 s from 91 m out
         // at 44 km/h, past the 10 s hold, and ran the red 1.4 s late, line 17 seed 5; 11 s at line 22 s 4211, #394. Not there in
