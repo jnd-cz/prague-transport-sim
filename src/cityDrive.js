@@ -1339,13 +1339,14 @@ async function readDay(load, graph, date) {
   }
   const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true, shapes: true, layouts });
   if (day.layout) console.log(`free ride: ${day.date}'s run order from the timetable ${day.layout} (#1201)`);
-  // (the day's routes, #1017: the file's where a shape's stops and way are the trips' own, the others matched over the
-  // graph in the page; where that cannot be, the file's where the stops are the trips', else a stand-in that says why)
+  // (the day's routes, #1017: the file's that calls at a shape's trips' stops and runs its way, under whatever ID, the
+  // others matched over the graph in the page; where that cannot be, the file's by the stops alone, else a stand-in that
+  // says why)
   const own = await matchDay(day, routes, graph, speeds.dir).catch((e) => { console.warn('free ride: the day\'s shapes not matched', e); return dayRoutes(day, routes.routes); });
   const w = own.report;
   if (own.matched) console.log(`free ride: ${day.date}'s timetable: ${w.kept} shapes (${w.trips.kept} trips) on data/city.routes.json's routes, ` +
     `${w.matched} (${w.trips.matched} trips) matched over the graph in ${(w.ms / 1000).toFixed(1)} s, ${w.covered} of them covered (${w.trips.covered} trips) (#1017)`);
-  else if (w.other || w.none) console.warn(`free ride: ${day.date}'s timetable: ${w.same} shapes (${w.trips.same} trips) on data/city.routes.json's routes; ` +
+  else if (w.other || w.none) console.warn(`free ride: ${day.date}'s timetable: ${w.same + w.renamed} shapes (${w.trips.same + w.trips.renamed} trips) on data/city.routes.json's routes; ` +
     `${w.other} (${w.trips.other} trips) stop elsewhere than its routes of their IDs, ${w.none} (${w.trips.none} trips) have none there: not driven (#1017)`);
   // (where they wait at the termini, tools/loop_rests.py; without it, each at its next trip's first stop)
   let rests = null;

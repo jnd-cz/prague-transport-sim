@@ -1,37 +1,39 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The routes a day's timetable runs on (#1017): each shape of its trips as a route over the city's track graph.
 //
-// data/city.routes.json holds the routes of the pinned timetable's shapes (tools/graph_routes.py). Another timetable
-// (a newer feed, the host's pack, one the player loads) may give a shape's ID to another way: PID's L10V11 was a
-// pull-out ending at Nákladové nádraží Žižkov in the pinned feed of October and runs Řepy → Ďáblice in December's
-// (#1183, 2026-12-18). A route of the file is the day's only where its stops are the day's trips' own: each of PID's
-// shapes has one stop pattern (574 of 574 shapes in the pinned feed, 2026-12-18), so a shape whose trips stop
-// elsewhere runs another way. Such a shape gets a stand-in route with the reason as its `status` (not "covered"): its
-// trips are not driven, and the menu and the console say why (src/cityRun.js runRoute, src/runPicker.js whereDriven).
-// That is the guard; `matchDay` gives such shapes, and those the file has not, the routes the page's matcher makes of
-// their points (src/routeMatch.js), so that any timetable's trips are driven on their own way.
+// data/city.routes.json holds the routes of the pinned timetable's shapes (tools/graph_routes.py). PID numbers the shapes
+// anew in nearly every timetable it releases: L10V11 was a pull-out ending at Nákladové nádraží Žižkov in the pinned feed
+// of October and runs Řepy → Ďáblice in the feed of 17 December (#1183), where the feed of 19 December calls it L10V2. A
+// shape's stops name its way, its ID does not: no two of the pinned feed's 574 shapes have the same stops, and each of
+// the alpha host's 619 shapes of 2 December - 1 January with a pinned shape's stops runs that shape's line within 0.7 m
+// (2026-12-19). So a shape's route is the file's route of its line that calls at its trips' stops, under whatever ID. A
+// shape without one whose ID the file gives to other stops gets a stand-in route with the reason as its `status` (not
+// "covered"): its trips are not driven, and the menu and the console say why (src/cityRun.js runRoute, src/runPicker.js
+// whereDriven). That is the lookup; `matchDay` gives those shapes, and the others the file has not, the routes the page's
+// matcher makes of their points (src/routeMatch.js), so that any timetable's trips are driven on their own way.
 //
 //   const own = dayRoutes(day, file.routes);  // `day`: the worker's answer with calls and ids (stopIds, callStops)
-//   own.byShape.get(shape);                   // the shape's route, a stand-in, or undefined (no route of that ID)
-//   own.routes;                               // the file's routes with the stand-ins in their places
-//   own.report;                               // { same, other, none, trips: { same, other, none } }
+//   own.byShape.get(shape);                   // the shape's route, a stand-in, or undefined (no route of its)
+//   own.routes;                               // the day's shapes' routes and stand-ins, and the file's other routes
+//   own.report;                               // { same, renamed, other, none, trips: { the same } }: the file's route of
+//                                             // the shape's ID, of another ID; a stand-in; no route
 //   const all = await matchDay(day, file, graph, speeds.dir);  // the same, matched (the day read with `shapes`)
 
-// The shape's stop IDs as the day's trips call at them: the most common pattern of its trips, [] where the day gives
-// no stop IDs
+// Each shape's line and its stop IDs as the day's trips call at them: the most common pattern of its trips, none where
+// the day gives no stop IDs
 function patterns(day) {
-  const out = new Map(), ids = day.stopIds, cs = day.callStops;
+  const out = new Map(), lines = new Map(), ids = day.stopIds, cs = day.callStops;
   if (!ids || !cs) return out;
   day.trips.forEach((t, i) => {
     if (!t[7] || !cs[i]) return;
     const key = Array.from(cs[i], (k) => ids[k]).join('|');
     let m = out.get(t[7]);
-    if (!m) out.set(t[7], (m = new Map()));
+    if (!m) { out.set(t[7], (m = new Map())); lines.set(t[7], t[1]); }
     m.set(key, (m.get(key) || 0) + 1);
   });
   return new Map([...out].map(([shape, m]) => {
     const [key, n] = [...m].sort((a, b) => b[1] - a[1])[0];
-    return [shape, { stops: key ? key.split('|') : [], trips: [...m.values()].reduce((a, b) => a + b, 0), n }];
+    return [shape, { line: lines.get(shape), stops: key ? key.split('|') : [], trips: [...m.values()].reduce((a, b) => a + b, 0), n }];
   }));
 }
 
@@ -45,29 +47,43 @@ export function stopsDiffer(r, stops) {
     `${own.length}, from the ${k + 1}. on (${stops[k] ?? 'none'} where the file has ${own[k] ?? 'none'}); no route over the graph yet`;
 }
 
-export function dayRoutes(day, routes) {
-  const pat = patterns(day), out = [], byShape = new Map();
-  const report = { same: 0, other: 0, none: 0, trips: { same: 0, other: 0, none: 0 } };
-  for (const r of routes) {
-    const p = pat.get(r.shape), why = p && r.status === 'covered' ? stopsDiffer(r, p.stops) : null;
-    const x = why ? { route: r.route, route_id: r.route_id, direction: r.direction, shape: r.shape, trips: p.trips, edges: [], off: [],
-      length: 0, stops: [], status: why } : r;
-    out.push(x);
-    byShape.set(r.shape, x);
-    if (p) { report[why ? 'other' : 'same']++; report.trips[why ? 'other' : 'same'] += p.trips; }
+// The file's route of each of the day's shapes (`pat`: patterns()): Map(shape -> the route as the file has it)
+const wayKey = (line, stops) => `${line}|${stops.join('|')}`;
+function fileRoutes(pat, routes) {
+  const own = new Map(routes.map((r) => [r.shape, r])), byWay = new Map(), out = new Map();
+  for (const r of routes) if (r.status === 'covered') byWay.set(wayKey(r.route, r.stops.map((s) => s[0])), r);
+  for (const [shape, p] of pat) {
+    const r = own.get(shape), x = r && (r.status !== 'covered' || !stopsDiffer(r, p.stops)) ? r : byWay.get(wayKey(p.line, p.stops));
+    if (x) out.set(shape, x);
   }
-  for (const [shape, p] of pat) if (!byShape.has(shape)) { report.none++; report.trips.none += p.trips; }
+  return out;
+}
+
+export function dayRoutes(day, routes) {
+  const pat = patterns(day), found = fileRoutes(pat, routes), out = [], byShape = new Map();
+  const report = { same: 0, renamed: 0, other: 0, none: 0, trips: { same: 0, renamed: 0, other: 0, none: 0 } };
+  const put = (r) => { out.push(r); byShape.set(r.shape, r); };
+  const own = new Map(routes.map((r) => [r.shape, r]));
+  for (const r of routes) if (!pat.has(r.shape)) put(r);
+  for (const [shape, p] of pat) {
+    const f = found.get(shape), r = own.get(shape), kind = f ? (f === r ? 'same' : 'renamed') : r ? 'other' : 'none';
+    report[kind]++;
+    report.trips[kind] += p.trips;
+    if (f) put(f === r ? r : { ...f, shape, trips: p.trips });
+    else if (r) put({ route: r.route, route_id: r.route_id, direction: r.direction, shape, trips: p.trips, edges: [], off: [], length: 0, stops: [],
+      status: stopsDiffer(r, p.stops) });
+  }
   return { routes: out, byShape, report };
 }
 
 // ---------------------------------------------------------------------------------------------------- matched (#1017)
 // The day's routes with its shapes matched over the graph in the page (src/routeMatch.js in src/routeMatchWorker.js):
-// a shape whose trips call at its file route's stops and whose points run that route's way keeps the file's route; any
-// other (an ID given to another way, a shape the file has not) gets the route the matcher makes of its points, as
-// tools/graph_routes.py makes the pinned feed's (tools/test_route_match.py: 574 of 574 the same). `day`: the worker's
+// a shape with a file route (dayRoutes) whose points run that route's way keeps it; any other gets the route the matcher
+// makes of its points, as tools/graph_routes.py makes the pinned feed's (tools/test_route_match.py: 574 of 574 the
+// same). `day`: the worker's
 // answer with calls, ids and shapes (src/runCards.js readRuns); `file`: data/city.routes.json with its `frame`; `graph`:
 // src/trackGraph.js TrackGraph; `dir`: data/city.speeds.json `dir`. Without the day's shapes or the file's frame, the
-// guard alone (dayRoutes). { routes, byShape, report: { ...dayRoutes', kept, matched, covered, trips: { kept, matched,
+// lookup alone (dayRoutes). { routes, byShape, report: { ...dayRoutes', kept, matched, covered, trips: { kept, matched,
 // covered }, ms }, matched (whether it matched) }.
 let matcher = null;
 function matcherFor(graph, dir, file) {
@@ -96,28 +112,28 @@ export function matchDay(day, file, graph, dir) {
 }
 
 async function matchIt(day, file, graph, dir) {
-  const guard = dayRoutes(day, file.routes);
-  if (!day.shapes || !file.frame) return { ...guard, matched: false };
-  const t0 = performance.now(), pat = patterns(day), own = new Map(file.routes.map((r) => [r.shape, r])), shapes = [], same = {};
+  const look = dayRoutes(day, file.routes);
+  if (!day.shapes || !file.frame) return { ...look, matched: false };
+  const t0 = performance.now(), pat = patterns(day), found = fileRoutes(pat, file.routes), shapes = [], same = {};
   for (const s of day.shapes) {
     const p = pat.get(s.shape);
     if (!p) continue;
-    const r = own.get(s.shape);
+    const r = found.get(s.shape);
     shapes.push({ ...s, stops: p.stops });
-    if (r && r.status === 'covered' && !stopsDiffer(r, p.stops)) same[s.shape] = true;
+    if (r && r.status === 'covered') same[s.shape] = r.shape;
   }
   const m = matcherFor(graph, dir, file);
   await m.ready;
-  const got = await m.ask({ shapes, same, partners: [], places: day.places || {}, names: day.stopNames || {} });
+  const got = await m.ask({ shapes, same, places: day.places || {}, names: day.stopNames || {} });
   const recs = new Map(got.recs.map((r) => [r.shape, r])), routes = [], byShape = new Map();
-  for (const r of guard.routes) {
+  for (const r of look.routes) {
     const x = recs.get(r.shape) ?? r;
     routes.push(x);
     byShape.set(r.shape, x);
   }
   for (const r of got.recs) if (!byShape.has(r.shape)) { routes.push(r); byShape.set(r.shape, r); }
-  const report = { ...guard.report, kept: got.same.length, matched: got.recs.length, covered: got.recs.filter((r) => r.status === 'covered').length,
-    trips: { ...guard.report.trips, kept: 0, matched: 0, covered: 0 }, ms: Math.round(performance.now() - t0), worker: got.ms };
+  const report = { ...look.report, kept: got.same.length, matched: got.recs.length, covered: got.recs.filter((r) => r.status === 'covered').length,
+    trips: { ...look.report.trips, kept: 0, matched: 0, covered: 0 }, ms: Math.round(performance.now() - t0), worker: got.ms };
   const kept = new Set(got.same);
   for (const [shape, p] of pat) {
     if (kept.has(shape)) report.trips.kept += p.trips;

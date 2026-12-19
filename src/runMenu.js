@@ -78,7 +78,7 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
       dayMarks = (archived ? t('data.gtfsArchived', { date: isoDay(got.source ?? pick.start) }) : '') +
         (lay ? t('data.gtfsOrder', { date: isoDay(lay) }) : '') + (guess.provisional ? t('data.gtfsProvisional', { n: guess.guessed }) : '');
       day = got;
-      dayShapes = await shapesOf(got); // (the day's routes by shape, matched where the file's are not theirs, #1017)
+      dayShapes = await shapesOf(got); // (the day's routes by shape, matched where the file has none of theirs, #1017)
       dayRows = tripRows(got);
       endsOf = await cityEnds(got);
       fillPickLists();
@@ -133,8 +133,8 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
       return runEnds(got, dayShapes ?? routeFile.byShape, forward(Ways, graph, await speeds()));
     } catch (e) { console.warn('the runs\' ends not found: the picker warns of none', e); return new Map(); }
   }
-  // the day's routes by shape (src/dayRoutes.js, #1017): the file's where a shape's stops and way are the trips' own, the
-  // others matched over the graph in the page; where that cannot be, the file's where the stops are the trips'
+  // the day's routes by shape (src/dayRoutes.js, #1017): the file's that calls at a shape's trips' stops and runs its way,
+  // the others matched over the graph in the page; where that cannot be, the file's by the stops alone
   async function shapesOf(got) {
     if (!routeFile) return null;
     try {

@@ -5,8 +5,8 @@
 // In, once: { id, init: { xy: the graph's edges' points as data/city.graph.json holds them (mm), passes: [[endKey,
 // [endKey, ...]], ...], dir: data/city.speeds.json `dir`, file: data/city.routes.json's frame, signs, depots, loops and
 // routes } }. Then for a day: { id, shapes: [{ shape, route, route_id, direction, trips, pullIn, pullOut, stops: [IDs],
-// ll: Float64Array [lat, lon, ...] }], same: { shape: the file's route of that ID whose stops are the trips' }, partners:
-// [the file's shapes the day keeps], places: { stop ID: [lat, lon] }, names: { stop ID: name } }.
+// ll: Float64Array [lat, lon, ...] }], same: { shape: the file's shape whose route calls at its stops }, places:
+// { stop ID: [lat, lon] }, names: { stop ID: name } }.
 // Out: { id, recs (the matched routes, their ends' turns made with the day's others), same (the shapes that run their
 // file route's way), ms } or { id, error }.
 import { MatchNet, matchContext, routeOf, routeEnds, routeOrder, frameXY, sameWay } from './routeMatch.js';
@@ -45,16 +45,15 @@ self.onmessage = ({ data }) => {
     const f = file.frame, xyOf = (ll) => { const out = []; for (let i = 0; i < ll.length; i += 2) out.push(frameXY(f, ll[i], ll[i + 1])); return out; };
     const stops = new Map(Object.entries(data.places).map(([k, q]) => [k, frameXY(f, q[0], q[1])]));
     const ctx = matchContext(net, file, stops, new Map(Object.entries(data.names)));
-    const recs = [], same = [];
+    const recs = [], same = [], keep = [];
     for (const sh of data.shapes) {
-      const xy = xyOf(sh.ll), mine = data.same[sh.shape] ? byShape.get(sh.shape) : null;
-      if (mine && sameWay(net, mine, xy)) { same.push(sh.shape); continue; }
+      const xy = xyOf(sh.ll), mine = byShape.get(data.same[sh.shape]) ?? null;
+      if (mine && sameWay(net, mine, xy)) { same.push(sh.shape); keep.push({ ...structuredClone(mine), shape: sh.shape, trips: sh.trips }); continue; }
       const key = keyOf(sh);
       if (!made.has(key)) made.set(key, routeOf(ctx, { ...sh, xy }));
       recs.push(structuredClone(made.get(key)));
     }
     // (the ends' turns with the day's other routes, as the tool makes them with the feed's: theirs as the file has them)
-    const keep = [...new Set([...data.partners, ...same])].map((s) => byShape.get(s)).filter(Boolean).map((r) => structuredClone(r));
     routeEnds(ctx, [...keep, ...recs].sort(routeOrder));
     self.postMessage({ id: data.id, recs, same, ms: Math.round(performance.now() - t0) });
   } catch (e) {
