@@ -3172,6 +3172,7 @@ export class Traffic {
   // point ahead stays clear for a short move, even at a corner. A longer move,
   // including a jump to another walk, goes straight back to the exact tests.
   _clearWalk(w, ahead) {
+    if (!this.cityRoads || !this.game.walkerTrackDist) return false;
     if (w.scanAt === undefined || this._walkTime + 1e-9 >= w.scanAt) {
       w.scanAt = this._walkTime + WALK_SCAN;
       w.scanX = ahead.x; w.scanY = ahead.y;
@@ -3254,8 +3255,7 @@ export class Traffic {
         // A platform access is on this walk, often at its very end. Take the last step to it below:
         // following a link first would test its station on the next walk and lose the arrival (#1203).
         const here = pos(w.s, WALK_HERE), end = !w.to && (w.s + w.dir * step < 0 || w.s + w.dir * step > w.walk.path.length);
-        const clear = this.cityRoads && this.game.walkerTrackDist && this._clearWalk(w, ahead);
-        let dA = Infinity, dH = Infinity, cAt = null, X, laneAhead;
+        let dA = Infinity, dH = Infinity, cAt = null, X, laneAhead, clear;
         if (w.leave) { /* it stands while it fades */ } else if (end) {
           // the way it is going (kept across link walks: a link's own direction is sideways)
           const H = w.walk.link && w.travel ? w.travel : { x: here.p.hx * w.dir, y: here.p.hy * w.dir };
@@ -3313,7 +3313,8 @@ export class Traffic {
         } else if (w.walk.under || (w.walk.deck && !w.walk.cross)) {
           // (in an underpass, or on a bridge's deck: under or over the tracks and the lanes, it walks on, #683)
           w.waitKerb = false; w.s += w.dir * w.v * dt; w.walked += w.v * dt;
-        } else if (!clear && (dA = this.trackDist(ahead.x, ahead.y)) < TRACK_CLEAR && dA < (dH = this.trackDist(here.x, here.y)) - 0.05
+        } else if (!(clear = this._clearWalk(w, ahead)) && (dA = this.trackDist(ahead.x, ahead.y)) < TRACK_CLEAR
+          && dA < (dH = this.trackDist(here.x, here.y)) - 0.05
           && !this.inLane(here.x, here.y) && !w.walk.cross?.trk && !w.walk.plat && !w.to) this._turnBack(w, here); // (one bound for a platform goes on to it)
         // (#683) on a crossing over the tracks, before each: it waits while a tram comes (once on its rails, it goes on)
         // At its edge for every track it crosses from there (the walk's next 15 m: not stopping between a junction's
