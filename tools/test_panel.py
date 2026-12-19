@@ -8,6 +8,8 @@ port, 1600 x 900). Checks:
   handle at its mark 1 (CAM);
 - the cab frame leaves the mirror's picture out while it is shown, and covers it when the mirror is off (src/cabframe.js);
 - the eye stays still relative to a steadily moving car, and its window frame is repainted only on change (#705);
+- in windows from 1600 x 900 to 5120 x 1305, the head ahead: the band's sections meet with no gap and no rounded corner, and no group
+  of a side's controls is cut by the window's edge or the game's block; on the wide ones the sides show some (src/panel.js sidePlaces);
 - with the head turned all the way left, the cab's rear wall stands at the screen's left edge (src/cabframe.js REAR);
 - every figure of every meter, the panel's and the compact strips', lies inside its plate and off its unit letter, in the
   page's font and in Arial, as wide as a phone's Roboto (src/panel.js meter(), #691);
@@ -245,6 +247,23 @@ def labels_in_firefox(p, base, line):
     return out
 
 
+# the desktop band with the head ahead: where its sections meet, px, and the side groups cut or shown whole
+SIDES = """async () => {
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+  for (let k = 0; k < 8; k++) await frame();
+  const W = innerWidth, dash = document.getElementById('dash'), rect = (q) => dash.querySelector(q).getBoundingClientRect();
+  const secs = ['wall', 'console', 'panel', 'wing'].map((k) => rect(`.band .sec.${k}`)), block = rect('.gm.desk').left;
+  const round = [...dash.querySelectorAll('.band .surface')].filter((e) => getComputedStyle(e).borderRadius !== '0px').length;
+  const cut = [], whole = [];
+  for (const g of dash.querySelectorAll('.band [data-grp]')) {
+    const r = g.getBoundingClientRect(), tilt = 8; // (px: the timetable lies 1.2 degrees askew)
+    const out = r.right <= tilt || r.left >= W - tilt, all = r.left >= -tilt && r.right <= block + tilt;
+    if (all) whole.push(g.dataset.grp); else if (!out) cut.push([g.dataset.grp, Math.round(r.left), Math.round(r.right)]);
+  }
+  return { w: W, h: innerHeight, gaps: secs.slice(1).map((s, i) => +(s.left - secs[i].right).toFixed(1)), ends: [secs[0].left <= 0, secs[3].right >= W], round, cut, whole };
+}"""
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--line", default="17")
@@ -275,6 +294,13 @@ def main():
             r["knobs"] = page.evaluate(KNOBS)
             r["switches"] = page.evaluate(SWITCHES)
             r["meters"] = {font or "page": page.evaluate(METERS, font) for font in ("", "Arial, sans-serif")}
+            r["sides"] = []
+            for w, h in ((1600, 900), (2560, 1080), (3440, 1305), (3440, 1440), (5120, 1305)):
+                page.set_viewport_size({"width": w, "height": h})
+                page.wait_for_timeout(400)
+                r["sides"].append(page.evaluate(SIDES))
+            page.set_viewport_size({"width": 1600, "height": 900})
+            page.wait_for_timeout(400)
             page.keyboard.down("q")
             page.wait_for_timeout(2500)
             r["left"] = page.evaluate(PIXELS)
@@ -309,6 +335,11 @@ def main():
         for g in figs:
             if g["off"] > 0.05 or g["onUnit"]:
                 fails.append(f"{g['m']} meter, {font} font: {g['fig']} {g['off']} past its plate{' and on its unit' if g['onUnit'] else ''}")
+    for x in r["sides"]:
+        if any(abs(g) > 1 for g in x["gaps"]) or not all(x["ends"]) or x["round"]:
+            fails.append(f"{x['w']} x {x['h']}: the band's sections part by {x['gaps']} px, its ends {x['ends']}, {x['round']} with rounded corners")
+        if x["cut"] or (x["w"] > 2000 and not {"sand", "tt", "term"} & set(x["whole"])):
+            fails.append(f"{x['w']} x {x['h']}: side groups cut {x['cut']}, whole {x['whole']}")
     steady = r["steady"]
     if steady["drift"] > 1e-8 or steady["turn"] > 1e-7 or steady["counts"] != [1, 2, 3, 4, 5, 6]:
         fails.append(f"cab movement or missed repaint on door, mirror, zoom or tilt change: {steady}")
