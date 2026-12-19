@@ -2,7 +2,7 @@
 // How the game runs on the player's machine (#350; src/main.js's until #421): the offer to send a shift's frame-time
 // summary, the menu's performance test and its frame-rate overlay. The frame-time log itself is src/perf.js.
 // The city's page (src/cityDrive.js, #1225 step 1b) runs the same test on a run of its own (CityPerfTest).
-import { PerfLog, machine, cpuScore, testPhase } from './perf.js';
+import { machine, cpuScore, testPhase } from './perf.js';
 import { GFX, gfxQuery } from './gfx.js';
 import { t } from './i18n.js';
 import { sendNote } from './report.js';
@@ -42,23 +42,17 @@ export function offerPerf(el, perfLog, line, report = null) {
 // line left>), and its "Back to the menu" goes back; line 17's own shift still runs it from `?line=17&reftest=`.
 // (window.perfTestMs: a shorter run for tools/test_perf.py)
 const PT_WARM = 5000, PT_LEN = window.perfTestMs || 60000;
-// After the minute, two short stretches that say where a frame's time goes without the GPU's timer (Firefox has
-// none, #705). PT_WAIT: each draw is waited for (a pixel read back, which returns once the GPU has drawn the
-// frame): the time from the draw's first call to the picture done. Then PT_WINS windows of PT_WIN, in turn at half
-// the resolution each way and at the full one (the route's places differ, so the two are measured side by side;
-// each window's first PT_SKIP is left out, the canvas's new size settling): what a smaller picture gains on this
-// machine. Neither stretch is in the minute's numbers.
-const PT_WAIT = Math.min(3000, PT_LEN / 4), PT_WIN = Math.min(3000, PT_LEN / 4), PT_WINS = 4, PT_SKIP = Math.min(500, PT_LEN / 16);
+// Keep the full minute and the separate draw-completion probe for comparison with older reports.
+// Replay the same departure on Low instead of removing actors mid-ride. Compare equal time windows
+// from departure, with each run's own warm-up. Never resize or recreate the canvas.
+const PT_WAIT = Math.min(3000, PT_LEN / 4), PT_COMPARE = Math.min(15000, PT_LEN);
 const onePixel = new Uint8Array(4);
 export const REF_LINE = '17';
 export const REF_STOP = 'Palackého náměstí';
 const PT_LEAD = 10;
 
 export class PerfTest {
-  // page: what the page holds now (getters: the shift's game and tram; a setter: rescale, a change of the render scale
-  // run at the next frame's start) and its own: data, params, renderer, canvas, perfLog, hud, the menu's selStop,
-  // selTrip and fillTrips, start(extra) the shift, applyScale and resize; optional back(), the result card's "Back to the
-  // menu". `buttons`: the menu's two buttons start it (the line game's)
+  // The page supplies live getters for the game, tram and traffic, including after a replay.
   constructor(page, { buttons = true } = {}) {
     this.page = page;
     this.test = null; // the test running: its phase, timer and logs
@@ -72,7 +66,7 @@ export class PerfTest {
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, onePixel);
   }
 
-  async start(reference = false) {
+  async start(reference = false, primary = null) {
     const P = this.page, data = P.data, selStop = P.selStop, selTrip = P.selTrip;
     const keep = { auto: $('optAuto').checked, weather: $('optWeather').value, model: $('optModel').value, cars: $('optCars').value };
     if (reference) { $('optModel').value = 'detailed'; $('optCars').value = 'auto'; }
@@ -84,24 +78,25 @@ export class PerfTest {
     $('optAuto').checked = true;
     $('optWeather').value = 'dry';
     window.runSeed = 1;
-    try { await P.start({ lead: PT_LEAD }); } finally {
+    try { await P.start({ lead: PT_LEAD }, primary ? { traffic: 'low' } : {}); } finally {
       delete window.runSeed;
       $('optAuto').checked = keep.auto;
       $('optWeather').value = keep.weather;
       $('optModel').value = keep.model;
       $('optCars').value = keep.cars;
     }
-    this.begin({ reference, stop: data.stops[si].name });
+    this.begin({ reference, stop: data.stops[si].name }, primary);
   }
 
   // the test from here on the shift just begun (`meta`: what it runs, into its result)
-  begin(meta) {
-    testPhase('warm');
+  begin(meta, primary) {
+    testPhase(primary ? 'lowWarm' : 'warm');
+    if (!primary) delete window.perfTestResult;
     const P = this.page;
     // (the GPU's times: the page's per pass, into the log of each frame, src/perf.js GpuPasses, #1225 step 6)
-    this.test = { t0: performance.now(), phase: 'warm', game: P.game,
+    this.test = { t0: performance.now(), phase: 'warm', game: P.game, primary,
       meta: { ...P.perfLog.meta, test: true, ...meta } };
-    P.game.msg(t('pt.running'), 'info', 8);
+    P.game.msg(t(primary ? 'pt.lowRun' : 'pt.running'), 'info', 8);
   }
 
   // each frame while a test runs
@@ -110,7 +105,6 @@ export class PerfTest {
     // (ended by the shift's end, or by another shift begun: the city's page begins a ride without a page load)
     if (!this.test || !game || game.finished || game !== this.test.game) {
       if (this.test) testPhase('cancel');
-      if (this.test?.phase === 'windows') P.rescale = () => { P.applyScale(); P.resize(); };
       this.test = null;
       return;
     }
@@ -121,35 +115,39 @@ export class PerfTest {
     // after the minute, #1225 step 5)
     if (pt.phase === 'warm' && off) {
       pt.phase = 'run'; pt.meta.cpuScoreBefore = cpuScore(); pt.t1 = now; pt.s0 = tram.s;
-      testPhase('run'); pt.wall = Date.now(); perfLog.reset(pt.meta);
+      testPhase(pt.primary ? 'lowRun' : 'run'); pt.wall = Date.now(); perfLog.reset(pt.meta);
       if (pt.meta.city) perfLog.last = now; // include a stall immediately after departure
-    } else if (pt.phase === 'run' && now - pt.t1 > PT_LEN) {
-      // (the minute's numbers are taken here: the two stretches after it are apart)
+    } else if (pt.phase === 'run') {
+      const elapsedMs = Math.round(now - pt.t1);
+      const traffic = P.traffic;
+      if (!pt.sample && elapsedMs >= PT_COMPARE && traffic) {
+        const s = perfLog.summary(false);
+        if (s) pt.sample = {
+          level: pt.meta.traffic, elapsedMs, driven: Math.round(tram.s - pt.s0),
+          cars: traffic.cars.filter(c => c.kind === 'road' && c.active).length,
+          walkers: traffic.slots?.filter(Boolean).length ?? 0,
+          fps: s.pacing?.fps ?? s.fps, gameRate: s.pacing?.gameRate ?? s.gameRate,
+          cpuMs: s.cpuMs, simMs: s.cpuSim, trafficMs: s.parts?.traffic?.ms, gpuMs: s.gpu?.draw?.p50,
+          maxMs: s.pacing?.maxMs, size: [P.canvas.width, P.canvas.height],
+        };
+      }
+      if (pt.primary) {
+        if (elapsedMs >= PT_COMPARE) this.finish(pt.primary, pt.sample);
+        return;
+      }
+      if (elapsedMs < PT_LEN) return;
       testPhase('wait');
-      const timing = { wallMs: Date.now() - pt.wall, elapsedMs: Math.round(now - pt.t1) };
+      const timing = { wallMs: Date.now() - pt.wall, elapsedMs };
       const s = perfLog.summary();
       pt.sum = { ...s, timing, gpuMs: s?.gpu?.draw?.p50 ?? null, driven: Math.round(tram.s - pt.s0), pixelRatio: renderer.getPixelRatio() };
       pt.phase = 'wait'; pt.t2 = now; pt.wait = { n: 0, sum: 0 };
     } else if (pt.phase === 'wait' && now - pt.t2 > PT_WAIT) {
-      pt.phase = 'windows'; pt.t3 = now; pt.k = -1;
-      testPhase('windows');
-      pt.logs = [new PerfLog(), new PerfLog()]; // (the half resolution's windows, the full one's)
-    }
-    if (pt.phase === 'windows') {
-      const k = Math.floor((now - pt.t3) / PT_WIN), half = k % 2 === 0;
-      if (k !== pt.k) {
-        pt.k = k;
-        const halve = k < PT_WINS && half;
-        P.rescale = () => {
-          P.applyScale();
-          if (halve) renderer.setPixelRatio(renderer.getPixelRatio() / 2);
-          P.resize();
-          if (halve) pt.size = [P.canvas.width, P.canvas.height];
-        };
-      }
-      if (k >= PT_WINS) { this.finish(); return; }
-      pt.half = half;
-      pt.log = now - pt.t3 - k * PT_WIN > PT_SKIP ? pt.logs[half ? 0 : 1] : null;
+      if (!['medium', 'high'].includes(pt.sample?.level)) { this.finish(pt); return; }
+      pt.phase = 'restart';
+      game.paused = true;
+      // Retain the measurements only. The first game's world can be collected during the replay.
+      const { meta, sum, sample, wait } = pt;
+      void this.start(meta.reference, { meta, sum, sample, wait });
     }
   }
 
@@ -158,29 +156,24 @@ export class PerfTest {
     const pt = this.test;
     if (pt?.phase === 'wait') { this.waitForDraw(); pt.wait.n++; pt.wait.sum += performance.now() - from; }
   }
-  // the log a driving frame goes into: the shift's, the minute's; the waited draws in no log, the windows in theirs
+  // the log a driving frame goes into: the shift's or the current test run's, excluding waited draws
   log(perfLog) {
     const pt = this.test;
-    return !pt || pt.phase === 'warm' || pt.phase === 'run' ? perfLog : pt.log || null;
+    return !pt || pt.phase === 'warm' || pt.phase === 'run' ? perfLog : null;
   }
 
   // the result card's line under its title
   sub(meta, sum) { return `${this.page.data.line} · ${meta.stop} · ${sum.seconds} s`; }
 
-  finish() {
+  finish(pt, low) {
     testPhase('done');
     const P = this.page, renderer = P.renderer, data = P.data, params = P.params;
-    const pt = this.test;
     this.test = null;
     P.game.paused = true;
     P.hud.show(false);
-    const half = pt.logs?.[0].summary(false), full = pt.logs?.[1].summary(false), r1 = (x) => Math.round(x * 10) / 10;
     const sum = { ...pt.sum, ...(GFX.key ? { gfx: GFX.key } : {}),
-      // (the draw waited for: ms from its first call to the picture done; the windows at half the resolution, and
-      // the windows between them at the full one to read them against)
-      ...(pt.wait?.n ? { drawWaitMs: r1(pt.wait.sum / pt.wait.n) } : {}),
-      ...(half && full ? { half: { size: pt.size, fps: half.fps, over20: half.over[20], cpuMs: half.cpuMs ?? null, gpuMs: half.gpu?.draw?.p50 ?? null,
-        full: { fps: full.fps, over20: full.over[20], cpuMs: full.cpuMs ?? null, gpuMs: full.gpu?.draw?.p50 ?? null } } } : {}) }, m = machine(renderer);
+      ...(pt.wait.n ? { drawWaitMs: Math.round(10 * pt.wait.sum / pt.wait.n) / 10 } : {}),
+      ...(low?.level === 'low' ? { trafficComparison: { baseline: pt.sample, low } } : {}) }, m = machine(renderer);
     // (frames over 20 ms: below a 60 Hz display's rate; a steady 30 fps has nearly all of them there and few over 50:
     // playable, not smooth. The first remote run, Intel HD Graphics 400 in Firefox: 34 fps, 74 % over 20 ms, 0.6 % over 33)
     const verdict = sum.over[20] < 5 ? 'good' : sum.over[50] < 5 ? 'ok' : 'slow';
@@ -193,7 +186,7 @@ export class PerfTest {
       <table class="res">
         ${row('pt.fps', sum.fps)}${row('pt.slow20', `${sum.over[20]} %`)}${row('pt.slow33', `${sum.over[33]} %`)}${row('pt.p90', `${sum.ms.p90} ms`)}
         ${sum.cpuMs !== undefined ? row('pt.cpu', `${sum.cpuMs} ms`) : ''}${sum.drawWaitMs !== undefined ? row('pt.drawWait', `${sum.drawWaitMs} ms`) : ''}
-        ${sum.half ? row('pt.half', `${sum.half.fps} (${sum.half.size.join(' x ')}); ${t('pt.halfFull')} ${sum.half.full.fps}`) : ''}
+        ${sum.trafficComparison ? row('pt.traffic', `${t('traffic.' + pt.sample.level)} ${pt.sample.fps} / ${t('traffic.low')} ${low.fps}`) : ''}
         ${sum.gpuMs !== null ? row('pt.gpu', `${sum.gpuMs} ms`) : ''}${row('pt.draws', sum.calls.mean)}${row('pt.score', `${sum.cpuScoreBefore ?? '?'} / ${sum.cpuScore}`)}
         ${row('pt.tris', `${(sum.triangles.mean / 1e6).toFixed(2)} M`)}${row('pt.gpuName', m.gpu || '?')}${row('pt.screen', `${m.viewport} @${m.dpr}${m.pixelRatio !== m.dpr ? ` (${m.pixelRatio})` : ''}${GFX.key ? ` · gfx ${GFX.key}` : ''}`)}
       </table>
@@ -237,13 +230,32 @@ export function cityReference(day, covered, line = REF_LINE, stop = REF_STOP, at
   return best && { id: best.id, si: best.si, at: best.at, line: best.line, head: best.head || best.to, run: best.run != null ? `${best.group}/${best.run}` : null };
 }
 
+// Test-only clocks (#705). Slowing an entire population changes its random
+// draws and who meets at a crossing. Never apply these switches on a normal ride.
+export function trafficClock(q) {
+  const rate = (name) => q.get(name) === '15' ? 15 : q.get(name) === '30' ? 30 : 60;
+  const carHz = rate('carHz'), walkHz = rate('walkHz');
+  if (carHz === 60 && walkHz === 60) return null;
+  const clock = (hz) => {
+    let owed = 0;
+    return (h) => {
+      owed += h;
+      if (owed + 1e-9 < 1 / hz) return null;
+      const dt = owed;
+      owed = 0;
+      return dt;
+    };
+  };
+  return { carHz, walkHz, cars: clock(carHz), walkers: clock(walkHz) };
+}
+
 export class CityPerfTest extends PerfTest {
   // page: as PerfTest's (no menu's lists; its data { line: 'city' }), and begin(url) a ride (src/cityDrive.js begin: the
   // ride now, or null), day() the game's timetable's first day ({ day, routes }), autopilot() the ride's on, and
   // failed(why) the test not begun
   constructor(page) { super(page, { buttons: false }); }
 
-  async start() {
+  async start(reference = true, primary = null) {
     const P = this.page;
     let ref = null, date = null;
     try {
@@ -251,18 +263,25 @@ export class CityPerfTest extends PerfTest {
       date = ctx.day.date;
       ref = cityReference(ctx.day, new Set(ctx.routes.routes.filter((r) => r.status === 'covered').map((r) => r.shape)));
     } catch (e) { console.warn('the city\'s performance test: the timetable not read', e); }
-    if (!ref) { P.failed(t('pt.noCity', { line: REF_LINE, stop: REF_STOP })); return; }
+    if (!ref) {
+      if (primary) { this.test = null; testPhase('cancel'); }
+      P.failed(t('pt.noCity', { line: REF_LINE, stop: REF_STOP }));
+      return;
+    }
     const keep = $('optModel').value;
     $('optModel').value = REF_MODEL;
     window.runSeed = 1;
     let ride = null;
-    try { ride = await P.begin(`?trip=${encodeURIComponent(ref.id)}&stop=${ref.si}`); } finally {
+    try { ride = await P.begin(`?trip=${encodeURIComponent(ref.id)}&stop=${ref.si}${primary ? '&traffic=low' : ''}`); } finally {
       delete window.runSeed;
       $('optModel').value = keep;
     }
-    if (!ride) return; // (not begun: the menu says why)
+    if (!ride) { this.test = null; testPhase('cancel'); return; }
     P.autopilot();
-    this.begin({ reference: true, city: true, stop: REF_STOP, trip: ref.id, date, run: ref.run, head: ref.head, dep: ref.at });
+    const clock = ride.api.traffic && trafficClock(new URLSearchParams(location.search));
+    this.begin({ reference: true, city: true, stop: REF_STOP, trip: ref.id, date, run: ref.run, head: ref.head, dep: ref.at,
+      ...(clock ? { carHz: clock.carHz, walkHz: clock.walkHz } : {}) }, primary);
+    this.test.trafficClock = clock;
   }
 
   sub(meta, sum) {

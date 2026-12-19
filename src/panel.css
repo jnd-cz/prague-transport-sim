@@ -20,8 +20,12 @@ body.pcompact #dash .full, body:not(.pcompact) #dash .cmp { display: none; }
 .surface { position: absolute; inset: 0; border-radius: 22px 22px 0 0; background-color: var(--paint);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
     linear-gradient(var(--paint-hi), var(--paint) 30%, var(--paint-lo)); }
-.surface.con { background-color: #8a908d; border-radius: 0 30px 0 0; }
-.surface.wing { filter: brightness(.93); border-radius: 24px 0 0 0; }
+.surface.con { background-color: #8a908d; }
+.surface.wing { filter: brightness(.93); }
+/* the desktop band: the sections meet in a seam, square at the top, so no corner between them shows the world (a player, 2026-12-18) */
+.band .surface { border-radius: 0; }
+.band .sec + .sec::before { content: ""; position: absolute; z-index: 1; left: -1px; top: 0; bottom: 0; width: 2px; background: rgba(0,0,0,.45); }
+.grp { position: absolute; top: 0; height: 240px; }
 .sill { position: absolute; left: 0; right: 0; top: 0; height: 9px; border-radius: inherit; background: linear-gradient(#1c201e, #3d4340); border-bottom: 1px solid #616864; }
 .sill.thin { height: 5px; }
 .screw { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #d8dbd9, #7b807d 60%, #4d524f); }
@@ -29,7 +33,7 @@ body.pcompact #dash .full, body:not(.pcompact) #dash .cmp { display: none; }
 .rail { position: absolute; height: 11px; border-radius: 6px; background: linear-gradient(#e2e5e3, #b8bdba 45%, #8e9390); box-shadow: 0 3px 4px rgba(0,0,0,.35); }
 .slot { position: absolute; border-radius: 3px; background: linear-gradient(#9fa5a2, #959b98); box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); }
 .wallsurf { position: absolute; inset: 0; background: linear-gradient(#6f7672, #8f9692 25%, #7c837f); }
-.wallsurf::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 14px; background: linear-gradient(#202423, #4a504d); }
+.wallsurf::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 9px; background: linear-gradient(#1c201e, #3d4340); border-bottom: 1px solid #616864; }
 .sideplate { position: absolute; border-radius: 6px; background: linear-gradient(#a4aaa7, #8c928f); box-shadow: inset 0 0 0 1px rgba(0,0,0,.25), 0 3px 6px rgba(0,0,0,.35); }
 .sideplate.dark { background: linear-gradient(#8e9491, #767c79); }
 .crank { position: absolute; cursor: pointer; }
