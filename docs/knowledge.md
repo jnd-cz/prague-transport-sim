@@ -104,6 +104,10 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 - **OSM tags the metro's vestibules and some passages with `level` alone** (`level=-1`, no `tunnel` or `layer`; #1244):
   513 footway edges, 5.5 km, which stood on the street over them. `tools/street_graph.py` `below` reads it, only where
   bridge, tunnel and layer say nothing: four bridges carry a negative `level`.
+- **OSM maps tram tracks that buses use as roads** (`highway=service` or `busway` with `railway=tram` or
+  `embedded_rails=tram`; 6.5 km, #1189), and most streets with a footway mapped beside them do not say so
+  (`sidewalk=separate` missing). Read as streets one may walk, they put walkers on the rails. `tools/walk_places.py`
+  leaves both out where the footways hold together without them.
 - **OSM's pedestrian crossings are short ways of their own** (`footway=crossing`, 2026-11 extract, #683): median 8.6 m,
   90 % under 15 m round line 23. A crossing over the tram tracks is often split into several ways: sidewalk to the first
   track, the rails, the refuge between, each 1.4-7 m, joined to the sidewalks by footways of 2-3 m. Their kind: the way's
