@@ -139,7 +139,7 @@ PAGE = """async () => {
   {
     const { CROWD_MAX, crowdPerson, crowdPlaces } = await import('/src/platformRules.js');
     let near = Infinity, same = 0, moved = 0, off = 0;
-    for (const band of [[1.5, 4.3], [1.5, 2.6]]) for (let i = 0; i < 200; i++) {
+    for (const band of [[1.5, 4.3], [1.5, 3]]) for (let i = 0; i < 200; i++) {
       const st = { i, target: 2000, band }, all = crowdPlaces(st, CROWD_MAX), few = crowdPlaces(st, 20);
       all.forEach((q, k) => { for (let j = 0; j < k; j++) near = Math.min(near, Math.hypot(q.along - all[j].along, q.lat - all[j].lat)); });
       same += all.length - new Set(all.map((q) => crowdPerson(q.along, q.lat).key)).size;
