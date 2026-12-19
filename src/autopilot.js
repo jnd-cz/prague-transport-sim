@@ -11,7 +11,7 @@ import { needed } from './stopRules.js';
 
 const SIGHT = 200; // m: on slippery rail it can stop from within this on the grip down a descent (#265)
 const TRAM_GAP = 2; // m behind the tram ahead when stopping (D 1/2 § 27.6: at least 1 m)
-const DECEL = 0.65; // planned braking (m/s2) behind something that moves, below B2 so there is margin
+const DECEL = 0.65; // planned braking (m/s2) behind something that moves, the most: below B2 so there is margin
 const PLAN_DECEL = 1.0; // … to a stop, a signal or a lower limit, the most on the level and empty (planAt: 0.85 of step 5 below that). Two real
 // rides on line 23 (2026-10-31) braked late and firmly: from 23–25 km/h at 0.69 and 0.86 m/s² on average, 1.05–1.09 at p90, after ≈45 m of
 // coasting; the autopilot may lean to the faster side where that makes sense and brake later, as a real driver (maintainer,
@@ -322,12 +322,23 @@ export class Autopilot {
         }
       }
     }
+    // (behind something that moves too: no more than the planned braking makes down the steepest of the way to it, time in
+    // hand or not. At DECEL whatever the descent, the 60-67 ‰ down to Pod Karlovem, where step 5 makes 0.5 m/s² with a
+    // set full at the peak, ran it into the tram standing at the stop at 16 km/h, eleven times in runs 13/7's and 11/6's day
+    // of 18 December 2026, #1017)
+    let moveDecel = DECEL;
+    if (stopAt !== null && !fixed) {
+      const d = Math.min(400, Math.max(0, stopAt - tr.s));
+      let g0 = gradeHere;
+      for (let x = 20; x <= d; x += 20) g0 = Math.min(g0, g.profile.grade(tr.s + x - 7));
+      moveDecel = Math.min(DECEL, planAt(g0) / (1 - 0.25 * mild));
+    }
     if (stopAt !== null && !fixed) {
       const d = stopAt - tr.s;
       // (the curve ends 3 m short: below ≈6 km/h the T3's electric brake fades and the shoes take ≈0.5 s to
       // come in, so a crawl up to the last 1.5 m overran stops and signals by 1–3 m, #241's checks; a driver
       // comes in slowly and lets the shoes stop it. The precise-stop bonus allows ±3 m.)
-      vMoving = Math.max(Math.sqrt(Math.max(0, 2 * DECEL * Math.max(0, d - STOP_SHORT))), d > 1 ? 0.8 : 0);
+      vMoving = Math.max(Math.sqrt(Math.max(0, 2 * moveDecel * Math.max(0, d - STOP_SHORT))), d > 1 ? 0.8 : 0);
       if (d < 1) vMoving = 0;
       vt = Math.min(vt, vMoving);
     }
@@ -374,7 +385,7 @@ export class Autopilot {
     }
     if (stopAt !== null && !fixed) {
       const d = stopAt - tr.s;
-      vtDrive = Math.min(vtDrive, Math.max(Math.sqrt(Math.max(0, 2 * DECEL * Math.max(0, d - look - STOP_SHORT))), d > 1 ? 0.8 : 0));
+      vtDrive = Math.min(vtDrive, Math.max(Math.sqrt(Math.max(0, 2 * moveDecel * Math.max(0, d - look - STOP_SHORT))), d > 1 ? 0.8 : 0));
     }
     if (hazard && this.bellCooldown <= 0) { g.ringBell(); this.bellCooldown = 6; }
 

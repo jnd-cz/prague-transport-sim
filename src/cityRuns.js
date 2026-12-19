@@ -61,6 +61,8 @@ const SETTLE = 120;           // s: a tram at its last stop lets its passengers 
 const SPARE_GAIN = 60;         // s: a spare track (off the timetable's platforms) only where it saves a tram this long
 const TURN_COST = 300;        // m a reversal costs in the search
 const BOUND = 25000;          // m: the longest way searched
+const SAME = 1;               // m: a goal this little behind the start is the same place (Ways.find; src/cityRun.js's too)
+const IN_ROUND = 1500;        // m more than the shortest a pull-in drives round a track of the terminus another stands on
 const GAP = 3;                // m between two trams waiting one behind the other (tools/loop_rests.py QUEUE_GAP)
 const SLACK = 1.8, EXTRA = 100; // a resting track is taken on a way up to SLACK times the plain turn + EXTRA m (the
                                 // ways round tools/loop_rests.py found its tracks on)
@@ -162,11 +164,16 @@ export class Ways {
     return !w || w === this._dir(y) || this.rev.has(node);
   }
 
-  // `from`: { edge, dir, off } or { yard: depot }; `to`: { edge, dir, off } or { yard: depot }
-  find(from, to) {
+  // `from`: { edge, dir, off } or { yard: depot }; `to`: { edge, dir, off } or { yard: depot }; `avoid`: a Set of edges
+  // not to pass
+  find(from, to, avoid = null) {
     const g = this.g, L = g.length;
-    if (from.edge !== undefined && to.edge === from.edge && to.dir === from.dir && (to.off - from.off) * from.dir >= -1e-6) {
-      return [[[from.edge, from.dir, from.off, to.off]]];
+    // (a goal up to SAME m behind the start is where it stands: two lines' routes end and begin at one stop a few cm
+    // apart. Read as behind it, line 5's trams going on as line 6 at Nádraží Holešovice went 4.3 km round the block for
+    // 4 cm, and line 9's as line 10 at Nákladové nádraží Žižkov 8.9 km for 2 cm: 240 turns of 18 December 2026, 9 to
+    // 13 min late each, #1017)
+    if (from.edge !== undefined && to.edge === from.edge && to.dir === from.dir && (to.off - from.off) * from.dir >= -SAME) {
+      return [[[from.edge, from.dir, from.off, (to.off - from.off) * from.dir > 0 ? to.off : from.off]]];
     }
     const goalYard = to.yard !== undefined ? this.yards.get(to.yard) : null;
     if (to.yard !== undefined && !goalYard) return null;
@@ -180,7 +187,7 @@ export class Ways {
     // from an edge's end x reached at cost c, by entry p (-1: the start)
     const leave = (x, c, p) => {
       const n = g.nodeAt(x);
-      for (const y of g.next(x)) if (this._allowed(y, n)) enter(y, c, p, false);
+      for (const y of g.next(x)) if (this._allowed(y, n) && !avoid?.has(y >> 1)) enter(y, c, p, false);
       if (this.rev.has(n) || (this.deadEnds && !g.next(x).length)) enter(x, c + TURN_COST, p, true);
     };
     if (from.yard !== undefined) {
@@ -445,8 +452,8 @@ export class Fleet {
     return this._trip(v, t);
   }
 
-  // trip v._i from `ready` (when the tram can start it: a late one later than its departure); true while a turn follows,
-  // else into its depot
+  // trip v._i from `ready` (when the tram can start it: a late one later than its departure); true: a turn or its way
+  // into the depot follows
   _trip(v, ready) {
     const trip = v.trips[v._i], r = v._recs[v._i];
     let K = this._knots(trip, r, ready), R = this._tripRoute(r);
@@ -464,18 +471,47 @@ export class Fleet {
     v._last = m;
     v.late = Math.max(v.late, end - trip.arr);
     v._end = end;
-    if (v._i < v._recs.length - 1) return true;
-    const inn = this._way(`${r.shape}>${v.depotIn}`, tail(r), { yard: v.depotIn });
+    return true;
+  }
+
+  // after its last trip, into its depot: its plan is made
+  _home(v) {
+    const r = v._recs[v._i];
+    let t = v._end + DWELL;
+    const inn = this._pullIn(v, r, t);
     if (!inn) return this._fail(v, `no way from ${r.shape}'s end into depot ${v.depotIn}`);
-    let t = end + DWELL;
     for (const R of inn) { const T = this._depotTime(R); v._moves.push({ kind: 'in', segs: [R], t0: t, t1: t + T }); t += T; }
     v.plan = v._moves;
     v._moves = null;
     return false;
   }
 
-  // the turn after trip v._i: onto a resting track where the terminus has one, else round to the next trip's first stop
+  // The way from trip route r's end into the depot: the shortest, but where a tram stands on a resting track along it as
+  // this one leaves (at t), the shortest round that track, where one is no more than IN_ROUND m longer: a terminus lets
+  // the trams pass each other by its tracks. Before, Spořilov's 24/6, 11/9 and 1/5 stood 49, 38 and 26 min into the
+  // night behind a tram resting an hour on the inner track, the outer one free (#1017)
+  _pullIn(v, r, t) {
+    const to = { yard: v.depotIn }, inn = this._way(`${r.shape}>${v.depotIn}`, tail(r), to);
+    if (!inn) return null;
+    const R = inn[0], near = R.pieces.filter((p) => p.s0 < 1000), full = new Set();
+    for (const [key, q] of this.queues) {
+      if (!q.some((s) => s.gone > t + SETTLE)) continue;
+      const [edge, dir] = key.split('.').map(Number);
+      if (near.some((p) => p.edge === edge && p.dir === dir) && edge !== r.edges[r.edges.length - 1][0]) full.add(edge);
+    }
+    if (!full.size) return inn;
+    const key = `${r.shape}>${v.depotIn}!${[...full].sort((a, b) => a - b)}`, len = (w) => w.reduce((x, q) => x + q.length, 0);
+    if (!this.cache.has(key)) {
+      const segs = this.ways.find(tail(r), to, full), w = segs && segs.map((s) => new GraphRoute(this.g, s));
+      this.cache.set(key, w && len(w) <= len(inn) + IN_ROUND ? w : null);
+    }
+    return this.cache.get(key) ?? inn;
+  }
+
+  // the turn after trip v._i: onto a resting track where the terminus has one, else round to the next trip's first stop;
+  // after the last, into the depot (in the order the trams arrive too: the tracks it passes are full or free by then)
   _next(v) {
+    if (v._i === v._recs.length - 1) return this._home(v);
     const r = v._recs[v._i], nx = v._recs[v._i + 1], trip = v.trips[v._i + 1];
     const stand = this.rests ? this._rest(v, r, nx, trip) : null;
     let ready;

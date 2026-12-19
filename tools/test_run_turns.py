@@ -6,7 +6,9 @@ a free port; needs data/ with the city's tiles, data/city.routes.json, data/city
 Every vehicle of the pinned feed's first day is chained from its first trip with its plan (src/cityRuns.js Fleet, the
 timetable's trams planned with it): each turn the plan makes onto a terminus's resting track is the run's, the same track,
 but where the plan takes a spare track's platform (its trip's passengers off or on there: the run keeps its trips'
-stops) or reverses. Then line 1's run 1/5 is driven by the autopilot from its third trip through Výstaviště's loop into
+stops) or reverses. No vehicle drives round to a trip that begins where its last one ended, the two routes' places a few
+cm apart (#1017: line 5's trams going on as line 6 at Nádraží Holešovice, 4.3 km round each time), and none goes into its
+depot over a track another rests on where the terminus has one free. Then line 1's run 1/5 is driven by the autopilot from its third trip through Výstaviště's loop into
 its fourth: it stands on the plan's track until the plan moves it on, leaves the fourth trip's first stop within LATE s
 of its departure, and touches no tram. Before, it took the shortest way forward round the loop and stood behind 25/3
 resting on line 25's track (20 of 20 drives), and the autopilot drove on to the first stop at once."""
@@ -27,6 +29,7 @@ from test_run_end import Quiet  # noqa: E402
 
 NEEDS = ["tiles.json", "city.routes.json", "city.rests.json", "tram.gtfs.zip"]
 TRIP = "1_14506_260629"   # line 1's run 1/5, its third trip, into Výstaviště
+BLOCKED = 3               # pull-ins behind a tram that rests on, at most, where the graph has no other way
 LATE = 30                 # s past its departure at the next trip's first stop
 
 # every vehicle chained with its plan: its rests the run takes, and the ones it does not with the plan's reason
@@ -34,8 +37,36 @@ TURNS = """async () => {
   const { runRoute, forward } = await import('/src/cityRun.js');
   const { Ways } = await import('/src/cityRuns.js');
   const F = window.ride.trams.fleet, g = window.ride.ride.graph;
+  const endOf = (r) => { const e = r.edges[r.edges.length - 1]; return { edge: e[0], dir: e[1], off: e[3] }; };
   const speeds = await (await fetch('/data/city.speeds.json')).json(), ways = forward(Ways, g, speeds.dir);
-  const out = { vehicles: 0, rests: 0, taken: 0, spare: 0, other: [] };
+  const out = { vehicles: 0, rests: 0, taken: 0, spare: 0, other: [], here: 0, round: [], ins: 0, blocked: [], around: 0 };
+  // (the resting trams' places by the time: where each stands between its legs, till it moves on to the first stop)
+  const stands = [];
+  for (const v of F.vehicles) for (const m of F.plan(v) || []) if (m.kind === 'rest') for (let k = 0; k + 1 < m.legs.length; k++) {
+    const q = m.segs[0].placeAt(m.legs[k].s1);
+    if (q) stands.push({ v, from: m.legs[k].t1, to: m.legs[k + 1].t0, e: q.edge, d: q.dir });
+  }
+  for (const v of F.vehicles) {
+    const p = F.plan(v);
+    if (!p) continue;
+    const who = `${v.line}/${v.run}`, recs = v.trips.map((t) => F.shapes.get(t.shape));
+    for (let k = 1; k < recs.length; k++) {
+      const a = recs[k - 1].edges[recs[k - 1].edges.length - 1], b = recs[k].edges[0];
+      if (a[0] !== b[0] || a[1] !== b[1] || Math.abs(a[3] - b[2]) > 1) continue;
+      out.here++;
+      const i = p.findIndex((m) => m.kind === 'trip' && m.trip === v.trips[k - 1]), j = p.findIndex((m) => m.kind === 'trip' && m.trip === v.trips[k]);
+      const far = p.slice(i + 1, j).reduce((x, m) => x + m.segs[0].length, 0);
+      if (far > 1 && out.round.push([who, Math.round(far)]) > 20) out.round.length = 20;
+    }
+    const inn = p.find((m) => m.kind === 'in');
+    if (!inn) continue;
+    out.ins++;
+    const R = inn.segs[0], last = recs[recs.length - 1], t = inn.t0 + 120, short = F.ways.find(endOf(last), { yard: v.depotIn });
+    const on = R.pieces.filter((q) => q.s0 < 500 && q.edge !== endOf(last).edge), held = stands.filter((s) => s.v !== v && s.from <= inn.t0 && s.to > t);
+    if (Math.abs(short[0].reduce((x, q) => x + Math.abs(q[3] - q[2]), 0) - R.length) > 1) out.around++;
+    const by = held.find((s) => on.some((q) => q.edge === s.e && q.dir === s.d));
+    if (by) out.blocked.push([who, `${by.v.line}/${by.v.run}`, Math.round((by.to - inn.t0) / 60)]);
+  }
   for (const v of F.vehicles) {
     const p = F.plan(v);
     if (!p) continue;
@@ -103,6 +134,9 @@ def main_test(base):
         print(json.dumps(r, ensure_ascii=True))
         check(r["vehicles"] > 500 and r["rests"] > 5000, f"the day's vehicles planned {r['vehicles']}, their rests on a terminus's track {r['rests']}")
         check(not r["other"], f"each rest the run's, on the plan's track: {r['taken']} taken, {r['spare']} at a spare's platform (the forward way), others {len(r['other'])} {r['other'][:5]}")
+        check(r["here"] > 0 and not r["round"], f"turns whose next trip begins where the last one ended: {r['here']}, none drives round to it: {r['round'][:6]} (#1017)")
+        check(r["around"] > 0 and len(r["blocked"]) <= BLOCKED, f"{r['ins']} pull-ins, {r['around']} round a track of the terminus another rests on;"
+              f" still behind a resting one, with no way round: {r['blocked']} (tram, behind, min)")
         date = page.evaluate("() => window.ride.trams.fleet.day.date")
         page.goto(f"{base}/index.html?line=city&radio=0&trip={TRIP}&day={date}")
         page.wait_for_function("() => window.ride && window.ride.game && window.ride.ride.line")
