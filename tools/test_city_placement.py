@@ -554,6 +554,28 @@ class OneHead(unittest.TestCase):
         self.assertEqual(s["ways"], [{"leg": 2 * 2 + 0, "cross": [2, 20.0], "goDir": "left"}])    # (the turn's way)
         self.assertEqual(s["merged"], ["22@2+"])
 
+    def test_a_stop_line_along_a_platform_moves_past_its_stop_sign(self):
+        # (#733, Palackého náměstí: the platform ends 0.1 m before the fork, so the joined head came 1.6 m before the sign)
+        net = cp.Net(self.G)
+        stop = lambda sign, d=1, p0=None: {"id": "U1Z1P", "dir": d, "sign": sign, "p0": p0 or [sign[0], sign[1] - 50 * d]}  # noqa: E731
+        (s,) = self.one([self.rec(21, (1, 9.0), (1, 16.0), walks=3), self.rec(22, (2, 10.0), (2, 20.0), "left", 2)])
+        self.assertEqual(cp.past_signs([s], [stop([0, 499.9])], net), [("21@0+", "U1Z1P", 1.7)])
+        self.assertEqual(s["at"], [0, 500.0])    # (the fork: still before it)
+        def moved(at, cross, st, **more):
+            r = dict(self.rec(21, at, cross), **more)
+            cp.past_signs([r], [st], net)
+            return r["at"]
+        self.assertEqual(moved((0, 299.6), (0, 299.6), stop([0, 300.0])), [0, 302.0])    # (a clicked head: no crossing of its own)
+        self.assertEqual(moved((0, 299.6), (0, 300.5), stop([0, 300.0])), [0, 300.5])    # (no further than the crossing)
+        self.assertEqual(moved((0, 5.0), (1, 9.0), stop([0, 10.0], p0=[2, 90.0])), [0, 12.0])    # (a platform from the edge before)
+        self.assertEqual(moved((0, 101.5), (0, 80.0), stop([0, 100.0], -1), dir=-1), [0, 98.0])    # (the other way along the edge)
+        # (past the sign already, before the platform, the other way, dropped: as they stand)
+        for at, more in (((0, 300.0), {}), ((0, 249.0), {}), ((0, 299.0), {"dir": -1}), ((0, 299.0), {"drop": True})):
+            self.assertEqual(moved(at, (0, 320.0), stop([0, 300.0]), **more), list(at))
+        r = dict(self.rec(21, (0, 340.0), (1, 9.0)), ways=[{"leg": 2, "at": [0, 299.0], "cross": [1, 3.0]}])
+        self.assertEqual(cp.past_signs([r], [stop([0, 300.0])], net), [("21@0+", "U1Z1P", 3.0)])
+        self.assertEqual((r["at"], r["ways"][0]["at"]), ([0, 340.0], [0, 302.0]))    # (a way's own line)
+
     def test_heads_further_past_their_switch_stay(self):
         # (Ohrada from Krejcárek: 21.6 and 23.3 m past, the turn's crossing the opposite track early: two heads)
         recs = [self.rec(21, (1, 23.3), (1, 26.0)), self.rec(22, (2, 21.6), (2, 23.0), "left")]
