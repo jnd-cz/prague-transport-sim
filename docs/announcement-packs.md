@@ -31,6 +31,8 @@ nádraží Žižkov* use the extra row ending in *v Olšanské ulici* for both c
 The builder preserves the GTFS platform IDs in `platformClips`. To add a variant, edit
 `announcementPlatforms` in `data/truth.json`, regenerate the catalogue and export a fresh template.
 For a pronunciation shared across platforms, use `announcementPronunciations`.
+The `notices` list says at which platforms the game adds the metro, train and roadway phrases. The builder carries it over,
+so you only record the phrases.
 For example, the catalogue shows *Strossmayerovo náměstí* while its spoken field is
 *Štrosmajerovo náměstí*. Read each row on its own. The game joins the clips into complete announcements.
 Record `Příští zastávka...` as an open cue and leave a brief margin around the speech so the quiet

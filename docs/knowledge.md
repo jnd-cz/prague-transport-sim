@@ -393,6 +393,12 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   the back path, whose trams stop at it (`src/traffic.js` `backStops`, #22).
 - **PID GTFS shapes are OSM's**: line 17's shapes run on the double track's midline and match OSM's midline
   to p50 0.04 m (#20); they cannot judge OSM against DI.
+- **A call's transfers are its platform's, by the hour** (#894; `stop_times.stop_icons`: `Ma` `Mb` `Mc` the metro's lines,
+  `Ra` `Sb` the trains). Snapshot 2026-12-14a marks the metro at 102 tram platforms and trains at 48. At 115 platforms
+  some calls have no mark: those while the metro or the trains do not run, 0:26 to 4:26 and 0:48 to 4:17. A platform's mark
+  within its own first and last marked call says what the feed does at 99.73 % of 94,838 metro calls and 99.80 % of 37,973
+  train calls; the rest are night trams about 5:00 at weekends. The announcements read that (`notices`,
+  `tools/announcements.py`). Bílá labuť has no mark on any line.
 
 ### DI track geometry
 
@@ -4234,7 +4240,12 @@ Review these when realism matters; most move into the build in M2.
   edge it lies beside** where two edges' paths tie (a track's path runs on past its edge's ends,
   `tools/city_platforms.py` `world`): the given platform at Ústřední dílny DP G, beside edge 2390 from its fourth
   metre, went to the edge before it and its stop point to that edge's end, 37 m before the front the maintainer
-  gave; 104 of 689 platforms change their edge, the stops' records at three stops. A strip's far face goes down to
+  gave; 104 of 689 platforms change their edge, the stops' records at three stops. **The survey is out of date at 9 stops** (#894; `tools/roadway_stops.py`
+  holds the list against OSM's roads beside the track, the 13 it asked about read on the orthophoto of 2026): seven it has
+  as carriageway have a platform (Trojská A and B, Štvanice A and B, Želivského O, U Zvonu B, Vysočanská B), and two it has
+  as platforms let one off onto a lane (Holešovická tržnice A, Krymská A, the latter a cycle strip). They are facts of
+  `stopPlatforms`, 34 such stops then, in the world from the next rebuild. The announcements say "Výstup do vozovky" at all
+  34, raised lane or road level (maintainer, 2026-12-19). A strip's far face goes down to
   the tiles' ground only where that lies within 1 m under the rail (a stop on a deck the tiles' ground lies far under).
   A line's file has the same gap at its first stop (Levského, Bílá Hora, Spojovací, Sídliště Řepy: the page finds no
   platform there, the build does). A stop with no platform bound takes its Vienna type over the timetable's

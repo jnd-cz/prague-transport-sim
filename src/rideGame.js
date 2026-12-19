@@ -298,7 +298,7 @@ export class RideGame {
     const ahead = this.announcementStops.findIndex(stop => stop.target >= this.tram.s - 3);
     this.announcementIndex = ahead < 0 ? this.announcementStops.length : ahead;
     const terminus = line?.stops.at(-1)?.id ?? this.guide?.way?.goal.id;
-    this.audio.announcements.prepareRide(this.announcementStops, this.announcementIndex, terminus);
+    this.audio.announcements.prepareRide(this.announcementStops, this.announcementIndex, terminus, this.clock);
   }
 
   _announce() {
