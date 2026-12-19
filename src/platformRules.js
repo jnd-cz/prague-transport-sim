@@ -97,10 +97,19 @@ export function crowdPerson(x, z) {
 // Vienna-type stop's kerb, 1.6 m deep at most and 0.3 m short of the outer edge; it was 2.4-4 m right of the track at every
 // stop, on the road at a Vienna-type one). src/gameView.js draws them; src/game.js sends those boarding to the doors nearest
 // them. Each { along, lat (m, negative: right of the track), height (the box figure's scale), turn (0-1: which way they
-// face, src/gameView.js) }
+// face, src/gameView.js) }. Nobody stands within APART m of one before them: they stand the least further along that is free
+// (two in one place were one person to crowdPerson: the same look, and one gone as the other got on, #1203)
+const CROWD_LONG = 24, APART = 0.3;
 export function crowdPlaces(stop, count) {
   const r = rng(stop.i * 977), [b0, b1] = stop.band || [1.5, 4.3];
   const near = b0 + (stop.vienna ? 0.4 : 0.9), deep = Math.max(0.3, Math.min(1.6, b1 - 0.3 - near)), out = [];
-  for (let k = 0; k < count; k++) out.push({ along: stop.target - 2 - r() * 24, lat: -near - r() * deep, height: 0.85 + r() * 0.3, turn: r() });
+  const free = (back, lat) => back >= 0 && back <= CROWD_LONG && out.every((q) => Math.hypot(q.back - back, q.lat - lat) >= APART);
+  for (let k = 0; k < count; k++) {
+    const at = r() * CROWD_LONG, lat = -near - r() * deep;
+    let back = at;
+    for (let i = 1; !free(back, lat) && i <= 2 * CROWD_LONG / 0.1; i++) back = at + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.1;
+    if (!free(back, lat)) back = at; // (no room left along it)
+    out.push({ back, along: stop.target - 2 - back, lat, height: 0.85 + r() * 0.3, turn: r() });
+  }
   return out;
 }

@@ -72,16 +72,18 @@ PAGE = """async () => {
   };
   const occupied = (p) => p.cars.flatMap((car) => [...car.c.actors.values()].filter((a) => (a.stage === 'seated' || a.stage === 'standing') && !a.counted).map((a) => ({ a, car })));
 
-  // One crowd, from the instances' world positions through a change of doors and into the saloon.
+  // One crowd, from the instances' world positions to the doors and into the saloon.
   // The people preparing to get off face their door, then walk away in their original clothes (#1382).
   {
     const THREE = await import('three');
     const { Game } = await import('/src/game.js'), { RunCrowd } = await import('/src/runCrowd.js');
-    const { crowdPerson } = await import('/src/platformRules.js'), { buildOf } = await import('/src/people.js');
-    const p = set(0), n = 8, st = { i: 0, target: 2000, waiting: n, ambient: 0, arrived: true };
-    const g = Object.assign(Object.create(Game.prototype), { clock: 0, tram: { cars: 2, length: 30, s: st.target }, pax: p,
+    const { crowdPerson, platformOf } = await import('/src/platformRules.js'), { CrowdWalk } = await import('/src/crowdWalk.js'), { buildOf } = await import('/src/people.js');
+    const p = set(0), n = 8, st = { i: 0, target: 2000, zone: [1990, 2005], waiting: n, ambient: 0, arrived: true };
+    platformOf(st, null);
+    const g = Object.assign(Object.create(Game.prototype), { clock: 0, tram: { cars: 2, length: 30, s: st.target, v: 0 }, pax: p,
       route: { offset: (s, lat) => ({ x: s, y: lat }), at: (s) => ({ x: s, y: 0 }), heading: () => ({ hx: 1, hy: 0 }), nearest: () => null },
       stops: [st], nextStop: 0, profile: { height: () => 0 }, runners: [], doorState: 'open' });
+    g.crowdWalk = new CrowdWalk(g);
     const view = new RunCrowd(new THREE.Scene(), g), model = new THREE.Group(), m = new THREE.Matrix4();
     model.userData.rigged = true;
     model.userData.cars = p.cars.map(({ k }) => {
@@ -97,21 +99,21 @@ PAGE = """async () => {
     }
     let bad = 0, duplicate = 0, ready = 0;
     const draw = (open) => {
-      g.clock += H; p.update(H, open);
+      g.clock += H; p.update(H, open); g.crowdWalk.step(H, st);
       const { recs } = view.sync(model, true);
       for (const r of recs) {
         if (crowd.get(r.key) !== r.n) bad++;
         if (r.parent) boarded.add(r.key);
-        if (r.pax.car < 0) {
+        if (r.pax.car < 0 && !g.crowdWalk.of(st).some((q) => q.person.key === r.key && q.state === 'come') && boarded.has(r.key)) {
           left.add(r.key);
           if (Math.abs(r.m.elements[5] - buildOf(r.n)[1]) > 1e-6) bad++;
         }
       }
       return recs;
     };
-    g._boardCrowd(st); draw(false);
+    for (let i = 0; i < 20 / H && g.crowdWalk.coming(st).length; i++) draw(false);
+    draw(false);
     for (let i = 0; i < view.crowd.count; i++) { view.crowd.getMatrixAt(i, m); if (m.elements[5]) duplicate++; }
-    g._rebindCrowd(st); draw(false);
     for (let i = 0; i < 40 / H; i++) draw(true);
     p.ready(n);
     let recs;
@@ -131,6 +133,20 @@ PAGE = """async () => {
     for (let i = 0; i < 40 / H; i++) draw(true);
     out.person = { n, unique: crowd.size, boarded: boarded.size, left: left.size, duplicate, ready, bad };
     view.dispose();
+  }
+  // the fullest crowds, of 200 stops on a wide and on the narrowest platform: nobody in anybody's place, so each an own person, and
+  // those first there stand where they stood as more come (#1203)
+  {
+    const { CROWD_MAX, crowdPerson, crowdPlaces } = await import('/src/platformRules.js');
+    let near = Infinity, same = 0, moved = 0, off = 0;
+    for (const band of [[1.5, 4.3], [1.5, 3]]) for (let i = 0; i < 200; i++) {
+      const st = { i, target: 2000, band }, all = crowdPlaces(st, CROWD_MAX), few = crowdPlaces(st, 20);
+      all.forEach((q, k) => { for (let j = 0; j < k; j++) near = Math.min(near, Math.hypot(q.along - all[j].along, q.lat - all[j].lat)); });
+      same += all.length - new Set(all.map((q) => crowdPerson(q.along, q.lat).key)).size;
+      moved += few.filter((q, k) => q.along !== all[k].along || q.lat !== all[k].lat).length;
+      off += all.filter((q) => q.along > 1998 || q.along < 1974 || -q.lat < band[0] || -q.lat > band[1]).length;
+    }
+    out.crowd = { near: +near.toFixed(3), same, moved, off };
   }
   // Someone who boards above the visible capacity must return at the steps with their own identity too.
   {
@@ -413,6 +429,8 @@ def main():
     person = r["person"]
     share = s["standers"] / s["boarders"]
     want = {
+        f"the fullest crowds: nobody in anybody's place, each their own person, where they stood as more come ({r['crowd']})":
+            r["crowd"]["near"] >= 0.29 and not r["crowd"]["same"] and not r["crowd"]["moved"] and not r["crowd"]["off"],
         f"same people from the crowd through the saloon, facing their exit, and off the platform ({person})":
             person["unique"] == person["boarded"] == person["left"] == person["n"]
             and person["ready"] > 0 and not person["bad"] and not person["duplicate"],
