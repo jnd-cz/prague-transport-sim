@@ -338,6 +338,12 @@ export class TR37 {
     else if (n < 0) { P.drive = 0; P.brake = n <= -6 ? C.pedalMax : C.brakeAngles[-n - 1] + 0.5; }
     else { P.drive = 0; P.brake = 0; }
   }
+  // A physical pedal's fraction of full stroke goes directly to the HG 14 angles.
+  pressPedals(drive, brake) {
+    this.goal = null;
+    this.pedal.brake = brake * C.pedalMax;
+    this.pedal.drive = this.parked || this.pedal.brake >= C.brakeOff ? 0 : drive * C.pedalMax;
+  }
   _foot(dt) {
     const g = this.goal, P = this.pedal;
     if (!g) return;

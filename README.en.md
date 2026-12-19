@@ -418,6 +418,15 @@ your finger. The tram starts with the parking brake on: Y releases it before the
 | Start / Options | pause |
 | L3 | mirror |
 
+### With Logitech G29 pedals
+
+Select **Advanced** controls and drive manually. Connect the G29 over USB, press a wheel button and let both
+pedals rest before driving. The supported layout was measured in Firefox on Windows 11.
+Use `R` to release the T3's parking ratchet before moving and to engage it again when parked.
+
+Each pedal's full input range maps to the T3's 40° HG 14 stroke. Near the end of the brake stroke, the rear bogie's
+track brakes apply at 92.5% and both bogies' at 98.75%. Release both pedals after pausing or reconnecting.
+
 ## Autopilot
 
 Tick "Autopilot — just watch the ride" in the menu, or press **O** during a shift. It plans speed from

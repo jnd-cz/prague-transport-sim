@@ -37,10 +37,22 @@ export function trigStep(v, cur) {
   return n;
 }
 
+// Logitech G29, Windows/Firefox USB layout measured in the player's report (#592).
+// Match the layout as well as the ID: other drivers can expose different axes.
+function g29Pedals(g) {
+  if (g.mapping || !g.id.startsWith('046d-c24f-') || g.axes.length !== 10 || g.buttons.length !== 25) return null;
+  const drive = g.axes[2], brake = g.axes[5];
+  if (!Number.isFinite(drive) || !Number.isFinite(brake)) return null;
+  // Released at +1, fully down at -1. Ignore the first 1% at rest without shifting the contacts.
+  const travel = (raw) => raw >= 0.98 ? 0 : Math.min(1, (1 - raw) / 2);
+  return { index: g.index, drive: travel(drive), brake: travel(brake) };
+}
+
 export class Gamepad {
-  constructor({ onConnect, onLook } = {}) {
+  constructor({ onConnect, onLook, onPedals } = {}) {
     this.pads = new Map(); // index → { down: Map(button → { h: held s, next: next repeat }), drive, brake, cmd, look }
     this.onConnect = onConnect;
+    this.onPedals = onPedals;
     this.onLook = onLook; // (x): the right stick across, -1 left to 1 right, 0 in its dead zone
     this.last = null;
     window.addEventListener('gamepadconnected', (e) => { this.onConnect?.(e.gamepad.id); });
@@ -70,13 +82,19 @@ export class Gamepad {
     const dt = this.last === null ? 0 : Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     let list;
-    try { list = navigator.getGamepads(); } catch { return; }
+    try { list = navigator.getGamepads(); } catch { this.onPedals?.(null); return; }
+    let pedals = null;
     for (const g of list) {
-      if (!g || !g.connected || g.mapping !== 'standard') continue;
+      if (!g?.connected) continue;
+      if (g.mapping !== 'standard') {
+        pedals ??= g29Pedals(g);
+        continue;
+      }
       let p = this.pads.get(g.index);
       if (!p) this.pads.set(g.index, (p = { down: new Map(), drive: 0, brake: 0, cmd: 0, look: 0 }));
       this.poll(g, p, dt);
     }
+    this.onPedals?.(pedals);
   }
 
   poll(g, p, dt) {

@@ -6,7 +6,8 @@ moves. Held just over a step's edge and eased back a little, the trigger keeps i
 brakes at step 5, and both released free the pedals. LB held is the emergency brake, and let go the lever is on 0 (#837). A
 held D-pad ↑ repeats. A key pressed beside a pad at rest stays. Start pauses and resumes, and Y and
 the D-pad's sides send their keys. The right stick turns the head in proportion, nothing in its dead zone. In advanced controls a trigger puts the pedal straight on its step's angle,
-for drive once Y has released the parking brake (before it, a warning says so); the dead-man pedal counts as held while the pad is connected."""
+for drive once Y has released the parking brake (before it, a warning says so); the dead-man pedal counts as held while the pad is connected. A simulated G29 runs the T3's
+analog pedals and both track brake stages, with checks for parking, pause and unplugging."""
 import argparse
 import faulthandler
 import functools
@@ -30,7 +31,11 @@ PAD = """(() => {
   const pad = () => ({ id: 'Test pad (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(),
     axes: state.axes.slice(), buttons: Array.from({ length: 17 }, (_, i) => ({ value: state.buttons[i] || 0, pressed: (state.buttons[i] || 0) > 0.5, touched: !!state.buttons[i] })) });
   let on = false;
-  navigator.getGamepads = () => [on ? pad() : null, null, null, null];
+  let wheel = null;
+  navigator.getGamepads = () => [on ? pad() : null, wheel, null, null];
+  window.wheel = (axes, id = '046d-c24f-G29 Driving Force Racing Wheel') => {
+    wheel = axes && { id, index: 1, connected: true, mapping: '', axes, buttons: pad().buttons.concat(Array(8).fill({ value: 0 })) };
+  };
   window.pad = (s) => { Object.assign(state, s); if (!on) { on = true; const e = new Event('gamepadconnected'); e.gamepad = pad(); window.dispatchEvent(e); } };
   window.keys = [];
   window.addEventListener('keydown', (e) => window.keys.push('+' + e.key + (e.shiftKey && e.key !== 'Shift' ? '^' : '') + (e.repeat ? '*' : '')), true);
@@ -176,6 +181,43 @@ def main():
             pad(buttons={6: 0.1})
             a["brake1"] = pedals()
             pad(buttons={})
+            g29 = a["g29"] = {}
+            wheel = lambda d, b: (ev(f"window.wheel([0,1,{d},0,0,{b},0,0,0,0])"), frames())  # noqa: E731
+            track_pairs = lambda: ev("window.game.tram.eq.update(0, {v: window.game.tram.v}).trackPairs")  # noqa: E731
+            wheel(0, 1)
+            g29["connectedHeld"] = pedals()
+            wheel(1, 1)
+            wheel(0, 1)
+            g29["drive"] = pedals()
+            wheel(1, 1)
+            page.keyboard.press("r")
+            wheel(0, 1)
+            g29["parked"] = pedals()
+            page.keyboard.press("r")
+            wheel(0, 0)
+            g29["brakeOverDrive"] = [pedals(), track_pairs()]
+            g29["track"] = []
+            for brake in (-0.84, -0.85, -0.97, -0.975, -1):
+                wheel(1, brake)
+                g29["track"].append(track_pairs())
+            page.keyboard.down("Space")
+            wheel(1, 0)
+            g29["keyboardEmergency"] = track_pairs()
+            page.keyboard.up("Space")
+            wheel(1, 1)
+            wheel(0, 1)
+            page.keyboard.press("p")
+            frames()
+            g29["paused"] = pedals()
+            page.keyboard.press("p")
+            frames()
+            g29["resumedHeld"] = pedals()
+            wheel(1, 1)
+            wheel(0, 1)
+            g29["rearmed"] = pedals()
+            ev("window.wheel(null)")
+            frames()
+            g29["unplugged"] = pedals()
             a["errors"] = errors[:3]
             ctx.close()
             browser.close()
@@ -212,6 +254,12 @@ def main():
     want = {"mode": "advanced", "parked": [0, 0], "drive3": [21, 0], "drive5": [36, 0], "free": [0, 0], "brake5": [0, 23.5], "brake1": [0, 3.5]}
     if {k: a[k] for k in want} != want or not a["warned"] or a["errors"]:
         fails.append(f"advanced controls: the pedals {a} (want {want})")
+    pedals_want = {"connectedHeld": [0, 0], "drive": [20, 0], "parked": [0, 0],
+                   "brakeOverDrive": [[0, 20], 0], "track": [0, 1, 1, 2, 2],
+                   "keyboardEmergency": 2, "paused": [0, 0], "resumedHeld": [0, 0],
+                   "rearmed": [20, 0], "unplugged": [0, 0]}
+    if a["g29"] != pedals_want:
+        fails.append(f"G29 pedal angles, emergency contacts and release: {a['g29']} (want {pedals_want})")
     if r["errors"]:
         fails.append(f"page errors: {r['errors']}")
     if fails:

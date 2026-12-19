@@ -25,6 +25,10 @@ export class Controls {
     this.input = { deadman: false, sand: false, cutout: false, switchBtn: false };
     this.shiftHeld = false; // the dead-man pedal: Shift held, or a gamepad connected (holding a button all shift tires the hand, maintainer, 2026-11-14)
     this.pedalKey = null; // advanced: a held W / S moves the pedal on after 0.35 s
+    this.pedalSlot = null;
+    this.pedalReady = false;
+    this.pedalEquipment = null; // equipment currently commanded by the physical pedals
+    this.emergencyHeld = false;
     this.leverHeard = 0; // arcade: the lever's step last clicked (the steps it takes held or let go click in the loop)
     const P = page, input = this.input;
     window.addEventListener('keydown', (e) => {
@@ -41,6 +45,8 @@ export class Controls {
       if (inspect.active ? inspect.key(e) : act === 'inspect' && !e.repeat && (inspect.toggle(true), true)) return;
       if (act === 'autopilot' && !e.repeat) {
         if (!P.pilot && (!tram.eq.control || tram.eq.rescueTrip || tram.eq.direction !== 1)) { game.msg(t('msg.autoForward'), 'warn'); return; }
+        this.releasePedals();
+        this.pedalReady = false;
         P.pilot = P.pilot ? null : new Autopilot();
         game.autopilot = !!P.pilot;
         if (!P.pilot) this.takeOver();
@@ -103,7 +109,12 @@ export class Controls {
           break;
         case 'drive': this.control(+1, e.repeat); break;
         case 'brake': this.control(-1, e.repeat); break;
-        case 'emergency': if (this.arcade()) tram.eq.emergency(true); else this.setStep(-6); break;
+        case 'emergency':
+          this.emergencyHeld = true;
+          this.pedalEquipment = null;
+          this.pedalReady = false;
+          if (this.arcade()) tram.eq.emergency(true); else this.setStep(-6);
+          break;
         case 'neutral': this.setStep(0); break;
         case 'park': if (!this.arcade()) tram.eq.park(); break; // the brake pedal's ratchet (arcade parks by itself)
         case 'doors': game.toggleDoors(); break;
@@ -137,6 +148,7 @@ export class Controls {
       if (e.pedal && P.game && !P.pilot && this.command() !== -6) this.setStep(0, true);
       if (e.key === 'Shift') this.shiftHeld = false;
       const au = actionOf(e.key);
+      if (au === 'emergency') this.emergencyHeld = false;
       if (au === 'mainStart') P.tram?.eq.releaseMain();
       if (au === 'sand') input.sand = false;
       if (au === 'cutout') input.cutout = false;
@@ -152,6 +164,9 @@ export class Controls {
     });
     window.addEventListener('blur', () => {
       P.tram?.eq.releaseMain();
+      this.emergencyHeld = false;
+      this.pedalReady = false;
+      this.releasePedals();
       if (P.game && !P.game.finished && !P.pilot) { P.game.paused = true; audio.setActive(false); }
     }); // keep riding on autopilot
     cameraDrag(canvas, view, camera, () => P.game && !P.inspect.active && !window.freeCam);
@@ -190,8 +205,43 @@ export class Controls {
     else eq.setStep(n);
   }
 
+  releasePedals() {
+    this.pedalEquipment?.pressPedals(0, 0);
+    this.pedalEquipment = null;
+  }
+
+  physicalPedals(sample) {
+    const P = this.page, game = P.game, eq = P.tram?.eq;
+    const slot = sample?.index ?? null;
+    if (slot !== this.pedalSlot) {
+      this.releasePedals();
+      this.pedalSlot = slot;
+      this.pedalReady = false;
+    }
+    if (!sample || eq?.mode !== 'advanced' || !eq.pressPedals || !game || game.paused || game.finished
+      || P.pilot || P.inspect.active || P.reporter.isOpen || this.emergencyHeld || document.hidden
+      || !$('menu').classList.contains('hidden') || !$('results').classList.contains('hidden')) {
+      this.releasePedals();
+      this.pedalReady = false;
+      return;
+    }
+    if (!sample.drive && !sample.brake) {
+      this.releasePedals();
+      this.pedalReady = true;
+      return;
+    }
+    if (!this.pedalReady) return;
+    if (!this.pedalEquipment && eq.parked && sample.drive && !sample.brake) this.parkedWarn();
+    this.pedalKey = null;
+    this.pedalEquipment = eq;
+    eq.pressPedals(sample.drive, sample.brake);
+  }
+
   // a new shift: no pedal key held, the lever's step heard
   reset() {
+    this.releasePedals();
+    this.pedalReady = false;
+    this.emergencyHeld = false;
     this.pedalKey = null;
     this.leverHeard = this.page.tram.eq.lever;
   }
