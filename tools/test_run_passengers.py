@@ -88,7 +88,7 @@ DRIVE = """async ([dt, max]) => {
 # while the last people to alight are still on the steps. The driver opens again there for the next trip.
 TRANSFER = """async (dt) => {
   const { createConsist } = await import('/src/passengers/consist.js');
-  const { RideGame } = await import('/src/rideGame.js');
+  const { RideGame } = await import('/src/rideGame.js'), { CrowdWalk } = await import('/src/crowdWalk.js');
   const { rng } = await import('/src/random.js');
   const { platformOf } = await import('/src/platformRules.js');
   const { T3, COUPLING_GAP } = await import('/src/tram.js');
@@ -106,6 +106,7 @@ TRANSFER = """async (dt) => {
   G.pax = createConsist(window.ride.game.pax.cars[0].c.layout, { cars: 2, crush: T3.crushCapacity, rand: rng(547),
     onDepart: () => out++ });
   G.pax.load(31);
+  G.crowdWalk = new CrowdWalk(G);
   const step = () => { G.clock += dt; G._runStep(dt); G._next(); };
   while (G.clock < 30 && !G.doorwayClear(last)) step();
   const onSteps = last.alight;

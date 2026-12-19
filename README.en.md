@@ -328,7 +328,9 @@ their route is not built yet. The other tabs hold the settings, kept on this dev
   newest that covers it, else from the game's own. The game's site also keeps PID's timetable each night in an
   archive (the last month's days with their changes, and the days ahead): a day from an older timetable is marked
   *(archive)* in the list and takes its run order from a timetable released on the same kind of day (PID orders the
-  trips by run only for the day type it released the timetable on).
+  trips by run only for the day type it released the timetable on). The game lays each timetable's trip routes onto
+  the city's tracks itself, those the game's own timetable lacks too (diversions, new lines); a trip whose route does
+  not run on the city's tracks says why in the list.
 - **About:** version, credits and licences, what's new, the source code.
 
 During a shift, **Settings** on the pause panel (P) opens the same tabs: the graphics, sound and data apply at once,
@@ -339,10 +341,10 @@ In detail:
 - Automatic switches, on by default (the onboard computer sets every switch by radio instead of the overhead
   contacts; in the city those of a run's route and of the way to the end stop);
   performance overlay (FPS, frame time, draw calls, triangles, JS heap); Performance test and Reference test (a minute
-  of the autopilot on a fixed stretch, [Testing](#testing)).
-- Render resolution: automatic (while frames are slow the game draws fewer pixels by itself, and goes back when that
-  did not help), or fixed at 100 %, 75 % or 50 %; antialiasing can be turned off (the page loads again). The browser
-  remembers both.
+  of the autopilot on a fixed stretch, [Testing](#testing)). With medium or high traffic, the test replays the
+  first 15 seconds of driving with low traffic. Resolution and antialiasing stay the same.
+- Resolution stays at 100% by default. You can select 75%, 50% or automatic scaling when frames are slow.
+  You can turn off antialiasing (the page reloads). The browser remembers both settings.
 - Tram model: detailed and animated (a hybrid of "Tatra T3" by SimonStrikesBack, CC BY 4.0, and "Tatra T3"
   by Jakub Vaja (conflig), CC BY-NC 4.0, both on Sketchfab; CC BY-NC 4.0): its doors, collector, brake lamps
   and track-brake shoes follow the game, the second car of a set hangs on the coupling; detailed classic

@@ -5,6 +5,7 @@
 // - Desktop: one band round the driver, 240 px high at a 900 px high window and scaled with it: the left wall, the
 //   console (the info screen where 6921 has its onboard computer, the speedometer on its pedestal), the panel (the upper
 //   tier, the well with the lamp strip and the buttons, the right block) and the right wing with the run's timetable.
+//   The sides' groups of controls stand where the window has room for the whole of them (placeSides).
 //   The head's turn (Q / E) slides it; the game's block (the pedals, the helper lamps) stays put. Tab folds it to the
 //   compact strip (remembered).
 // - Touch: the centre of the desk reflows to keep the controls at thumb size. The sheet has the whole cab.
@@ -238,22 +239,50 @@ const marks = (id) => POS[id].map(([m, a]) => {
 
 // The band's sections, x from the screen's middle at the head straight ahead (design px; the band is 240 high)
 const H = 240, W0 = 1640, PER_RAD = 850; // the design height and width; the band's slide per radian of the head's turn
-const SEC = { wall: [-2600, 1740], console: [-840, 478], panel: [-362, 980], wing: [630, 1740] };
-// the sides' last things, band x: the wall's plate of the sanding lever (wallSec, to 1700), the wing's timetable (wingSec,
-// to 1300); with the head turned all the way they end before the game's block (slide())
-const SIDE_END = { left: SEC.wall[0] + 1700, right: SEC.wing[0] + 1300 };
+// (one section on from the other, no gap between them: the world showed through on a wide screen, a player, 2026-12-18)
+const SEC = { wall: [-3440, 2600], console: [-840, 478], panel: [-362, 980], wing: [618, 2600] };
+// The sides' groups (data-grp) from the desk out, [name, width, least width]: on a wide screen as many as fit whole between
+// the desk and the window's edge (on the right the game's block), spread evenly; the rest past the edge, where the head's
+// turn brings them in. None is cut by the edge with the head straight ahead. In the sheet they stand as wallSec and wingSec
+// have them
+const SIDES = { wall: [['sand', 130, 130], ['revers', 176, 176], ['heat', 400, 400]], wing: [['tt', 420, 300], ['term', 208, 208]] };
+const SIDE_GAP = 12;
+// where they go, band x: `half` half the window, `gm` the game's block's left edge; { name: [x, width] }, and the ends that stay
+// clear of the game's block with the head turned all the way (slide()): the innermost on the left, the outermost on the right
+export function sidePlaces(half, gm) {
+  const at = {}, ends = {};
+  for (const [side, dir, desk, edge] of [['wall', -1, SEC.console[0], -half], ['wing', 1, SEC.wing[0], Math.min(half, gm)]]) {
+    const room = (edge - desk) * dir, list = [...SIDES[side]], fit = [];
+    let used = SIDE_GAP;
+    for (const g of [...list]) {
+      if (used + g[2] + SIDE_GAP > room) { if (side === 'wall') break; else continue; } // (the wing takes the next that fits)
+      fit.push([g[0], Math.min(g[1], room - used - SIDE_GAP)]);
+      used += fit[fit.length - 1][1] + SIDE_GAP;
+      list.splice(list.indexOf(g), 1);
+    }
+    const gap = fit.length ? (room - fit.reduce((w, f) => w + f[1], 0)) / (fit.length + 1) : 0;
+    const put = (name, w, x) => { at[name] = [dir > 0 ? x : x - w, w]; return x + dir * w; };
+    let x = desk, outer = null;
+    for (const [name, w] of fit) { x = put(name, w, x + dir * gap); outer = x; }
+    x = dir > 0 ? Math.max(desk, half) : Math.min(desk, -half);
+    for (const [name, w] of list) { x = put(name, w, x + dir * SIDE_GAP); outer = x; }
+    ends[side] = side === 'wall' ? Math.max(...SIDES.wall.map(([n]) => at[n][0] + at[n][1])) : outer;
+  }
+  return { at, left: ends.wall, right: ends.wing };
+}
 // the sheet's tabs: a part of a section ([section, x from, x to] in its own x)
 const TABS = [['left', 'wall', 880, 1720], ['panel', 'panel', 0, 544], ['right', 'panel', 540, 980], ['wing', 'wing', 560, 1320], ['game']];
 
 function wallSec() {
   return `<div class="wallsurf"></div>
-    <div class="sideplate" style="left:900px;top:36px;width:640px;height:178px"></div>
-    <div class="crank" data-c="revers" style="left:930px;top:56px">${crank(150)}</div>
-    ${ctl('kalor', 1110, 64, 'rot', { plate: 'y', fs: 15 })}
-    ${ctl('salon', 1230, 64, 'rot', { fs: 15 })}
-    ${ctl('vyptop', 1350, 64, 'btn', { color: 'black', plate: 'y', fs: 15 })}
-    <div class="sideplate dark" style="left:1570px;top:26px;width:130px;height:196px"></div>
-    ${ctl('pisek', 1592, 44, 'tog', { plate: 'y', fs: 17 })}`;
+    <div class="grp" data-grp="revers" style="left:900px;width:176px"><div class="sideplate" style="left:0;top:36px;width:100%;height:178px"></div>
+      <div class="crank" data-c="revers" style="left:13px;top:56px">${crank(150)}</div></div>
+    <div class="grp" data-grp="heat" style="left:1120px;width:400px"><div class="sideplate" style="left:0;top:36px;width:100%;height:178px"></div>
+      ${ctl('kalor', 28, 64, 'rot', { plate: 'y', fs: 15 })}
+      ${ctl('salon', 163, 64, 'rot', { fs: 15 })}
+      ${ctl('vyptop', 298, 64, 'btn', { color: 'black', plate: 'y', fs: 15 })}</div>
+    <div class="grp" data-grp="sand" style="left:1570px;width:130px"><div class="sideplate dark" style="left:0;top:26px;width:100%;height:196px"></div>
+      ${ctl('pisek', 22, 44, 'tog', { plate: 'y', fs: 17 })}</div>`;
 }
 function consoleSec() {
   return `<div class="surface con"></div><div class="sill"></div>
@@ -288,10 +317,10 @@ function panelSec() {
 }
 function wingSec() {
   return `<div class="surface wing"></div><div class="sill"></div>
-    ${ctl('zarivky', 600, 40, 'rot', { fs: 14 })}
-    ${ctl('prepos', 700, 24, 'cam', { plate: 'y', fs: 13, marks: false })}
-    <div class="warnplate" style="left:690px;top:148px;width:130px" data-warn="1"></div>
-    <div class="paper" data-c="tt" style="left:880px;top:12px;width:420px;height:212px"><div class="t"><h4><span class="ttLine"></span><span class="ttEnd"></span></h4><table class="tt"></table></div></div>`;
+    <div class="grp" data-grp="term" style="left:600px;width:208px">${ctl('zarivky', 8, 40, 'rot', { fs: 14 })}
+      ${ctl('prepos', 112, 24, 'cam', { plate: 'y', fs: 13, marks: false })}
+      <div class="warnplate" style="left:76px;top:148px;width:130px" data-warn="1"></div></div>
+    <div class="paper" data-c="tt" data-grp="tt" style="left:880px;top:12px;width:420px;height:212px"><div class="t"><h4><span class="ttLine"></span><span class="ttEnd"></span></h4><table class="tt"></table></div></div>`;
 }
 const SECS = { wall: wallSec, console: consoleSec, panel: panelSec, wing: wingSec };
 // the game's block: the pedal bar and the helper lamps
@@ -678,6 +707,13 @@ export class Panel {
       // (slide(): where the band's middle and the game's block stand, design px; 12 px kept clear before the block)
       const gm = this.el.gm;
       this.clear = gm.offsetWidth ? { band: dw / s / 2, gm: gm.offsetLeft - 12 } : null;
+      const half = dw / s / 2;
+      this.sides = sidePlaces(half, this.clear ? this.clear.gm - half : half);
+      for (const g of this.el.band.querySelectorAll('[data-grp]')) {
+        const [x, w] = this.sides.at[g.dataset.grp];
+        g.style.left = px(x - SEC[g.closest('.wall') ? 'wall' : 'wing'][0]); g.style.width = px(w);
+      }
+      this.slid = null;
     } else {
       this.clear = null;
       if (this.compactBy !== 'touch') {
@@ -811,7 +847,7 @@ export class Panel {
     let x = this.look * PER_RAD;
     const L = this.lim && (this.look > 0 ? this.lim.left : this.lim.right), c = this.clear;
     if (L > 0 && c) {
-      const over = c.band + Math.sign(this.look) * L * PER_RAD + (this.look > 0 ? SIDE_END.left : SIDE_END.right) - c.gm;
+      const over = c.band + Math.sign(this.look) * L * PER_RAD + (this.look > 0 ? this.sides.left : this.sides.right) - c.gm;
       if (over > 0) x -= over * Math.min(1, Math.abs(this.look) / L);
     }
     x = Math.round(x * 2) / 2;

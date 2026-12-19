@@ -9,6 +9,7 @@
 import { PlacementAlong } from './placementAlong.js';
 import { checkLimits, limitsAlong } from './edgeLimits.js';
 import { T3 } from './tram.js';
+import { lampNames } from './freeRide.js';
 
 export class RideLists {
   // `ride`: src/freeRide.js FreeRide; `placement`: data/city.placement.json; `facts`: speedRules.speedFacts(truth);
@@ -17,6 +18,7 @@ export class RideLists {
     if (placement.graph !== ride.graph.build) throw new Error(`data/city.placement.json is of graph build ${placement.graph}, data/city.graph.json is ${ride.graph.build}: tools/rebuild.py's city phase`);
     checkLimits(limits, ride.graph.build);
     Object.assign(this, { ride, placement, facts, limits, made: -1, stops: [], signals: [], lim: null, end: 0 });
+    ride.lampShows = new Map((placement.switches || []).filter((r) => r.lampShows).map((r) => [r.trunk, r.lampShows]));
     this.refresh();
   }
 
@@ -44,6 +46,10 @@ export class RideLists {
     for (const w of this.switches) {
       const b = built.find((x) => Math.abs(x.s - w.s) < 1);
       if (b) Object.assign(w, { contact: b.contact, indicator: b.indicator, turn: b.turn ?? null, speed: b.speed ?? null });
+      // The tip and the actual contact must agree on which leg is straight. For a left/right lamp
+      // the indication alone says nothing about the wiring, so keep the contact's geometric rule.
+      const p = R.route.pieces[w.pieces[0]], shows = R.lampShows.get(p.exit);
+      if (shows === 'other' || shows === 'rule') w.routeDiverging = lampNames(R.graph, p.facing, shows).get(p.leg) !== 'straight';
     }
     this.trackwork = R.route.trackwork(at);
     return true;

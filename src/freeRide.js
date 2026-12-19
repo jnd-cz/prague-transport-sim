@@ -118,6 +118,21 @@ export function depotEdges(graph, routed) {
   return out;
 }
 
+// A single switch's lamp, Tab choices and guide use the same leg keys and the same approach as
+// tools/city_placement.py lamp_names. A change of a few cm matters on interlaced track (#1415).
+export function lampNames(g, sw, shows) {
+  const x = g.nodeX[sw.node], y = g.nodeY[sw.node], t = sw.trunk;
+  const back = g.pointAlong(t >> 1, t & 1, 3), hx = x - back[0], hy = y - back[1];
+  const a = sw.legs.map((leg) => {
+    const p = g.pointAlong(leg >> 1, leg & 1, LEG_LOOK), vx = p[0] - x, vy = p[1] - y;
+    return Math.atan2(hx * vy - hy * vx, hx * vx + hy * vy);
+  });
+  if (a.length === 2 && shows === 'sides') return new Map(sw.legs.map((leg, i) => [leg, a[i] > a[1 - i] ? 'left' : 'right']));
+  let k = a.reduce((best, v, i) => (Math.abs(v) < Math.abs(a[best]) ? i : best), 0);
+  if (a.length === 2 && shows === 'other') k = 1 - k;
+  return new Map(sw.legs.map((leg, i) => [leg, i === k ? 'straight' : a[i] > a[k] ? 'left' : 'right']));
+}
+
 export class FreeRide {
   // `graph`: TrackGraph; `tracks`: src/cityTracks.js records (each with `e` and `zs`); `step`: m between an edge's
   // heights; `start`: { edge, off, dir }; `length`: the tram's (m); `drive`: data/city.drive.json (tools/edge_drive.py:
@@ -481,22 +496,19 @@ export class FreeRide {
       const legs = this.legs?.get(p.facing.trunk) ?? [...p.facing.legs].sort((a, b) => side(b) - side(a));
       let paths = this._corner(p.facing);
       const corner = new Set(paths.flatMap((q) => q.steps.map((x) => x[0]))).size;
-      if (corner < 2) paths = legs.map((leg) => ({ steps: [[p.facing, leg]], out: leg }));
-      else {
+      if (corner < 2 && legs.length === 2) {
+        const names = lampNames(g, p.facing, this.lampShows?.get(p.facing.trunk));
+        paths = legs.map((leg) => ({ steps: [[p.facing, leg]], out: leg, name: names.get(leg) }));
+      } else {
+        if (corner < 2) paths = legs.map((leg) => ({ steps: [[p.facing, leg]], out: leg }));
         // (left to right by where each way out heads: LEG_LOOK m along its last leg, seen from the first switch)
         const turn = (q) => { const t = g.pointAlong(q.out >> 1, q.out & 1, LEG_LOOK), v = [t[0] - here[0], t[1] - here[1]]; return Math.atan2(h[0] * v[1] - h[1] * v[0], h[0] * v[0] + h[1] * v[1]); };
         for (const q of paths) q.turn = turn(q);
-        paths.sort((a, b) => b.turn - a.turn);
+        if (corner >= 2) paths.sort((a, b) => b.turn - a.turn);
+        // A whole corner keeps its exit names, including far left and far right.
+        const off = paths.map((q) => Math.abs(q.turn)), k = off.indexOf(Math.min(...off));
+        paths.forEach((q, j) => { q.name = j < k - 1 ? 'farLeft' : j < k ? 'left' : j > k + 1 ? 'farRight' : j > k ? 'right' : 'straight'; });
       }
-      // (the way most in line is straight, those left of it left, the others right: src/rideGame.js's names; a second
-      // way on one side, as a loop's two tracks both off to the left at Spojovací, is the far one there)
-      const off = paths.map((q) => { const t = g.pointAlong(q.out >> 1, q.out & 1, LEG_LOOK), v = [t[0] - here[0], t[1] - here[1]]; return Math.abs(Math.atan2(h[0] * v[1] - h[1] * v[0], h[0] * v[0] + h[1] * v[1])); });
-      let k = off.indexOf(Math.min(...off));
-      // (two ways out of a switch the maintainer answered how its lamp shows them, `lampShows`: named as the lamp names
-      // them, src/cityLamps.js _names: 'sides' left and right with no straight, 'other' the other one straight; #1252)
-      const shows = paths.length === 2 ? this.lampShows?.get(p.facing.trunk) : null;
-      if (shows === 'other') k = 1 - k;
-      paths.forEach((q, j) => { q.name = shows === 'sides' ? (j === 0 ? 'left' : 'right') : j < k - 1 ? 'farLeft' : j < k ? 'left' : j > k + 1 ? 'farRight' : j > k ? 'right' : 'straight'; });
       const at = paths.findIndex((q) => q.steps.every(([w, leg]) => w.set === leg));
       return { sw: p.facing, s: p.s1, dist: p.s1 - this.s, legs, set: legs.indexOf(p.facing.set), piece: i, paths, at, corner };
     }

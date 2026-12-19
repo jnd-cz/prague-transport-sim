@@ -88,9 +88,10 @@ class Placement(unittest.TestCase):
     def test_routes_parting_before_the_conflict_keep_a_way_each(self):
         (s,) = self.on(0) + self.on(1)
         self.assertEqual(s["id"], "osm:node/11")
-        self.assertEqual(s["rule"], "junctionEdge")          # the most trips' (straight on): its street 20 m on
-        self.assertEqual(s["at"][0], 1)
-        self.assertAlmostEqual(s["at"][1], 20 - 4 - 4, places=1)
+        # (the most trips' (straight on) stop line at its street 20 m on, 12 m past the fork, the turn's before it: one
+        # head, before the fork, #1399's Olšanské náměstí; one_head)
+        self.assertEqual(s["rule"], "beforeSwitch")
+        self.assertEqual(s["at"], [0, 500 - cp.SWITCH_BEFORE])
         (w,) = s["ways"]
         self.assertEqual(w["leg"], 2 * 2 + 0)                 # the turn's edge, entered at its first end
         self.assertEqual(w["rule"], "onDemand")               # its street 64 m on: no conflict near, on demand
@@ -98,7 +99,7 @@ class Placement(unittest.TestCase):
         # (as a route reads it: the turn's route its way, the straight one the record)
         walks = {w.name: w for w in self.res["walks"]}
         self.assertEqual(cc.resolve(s, walks["B"])["rule"], "onDemand")
-        self.assertEqual(cc.resolve(s, walks["A"])["rule"], "junctionEdge")
+        self.assertEqual(cc.resolve(s, walks["A"])["rule"], "beforeSwitch")
 
     def test_a_signal_on_a_track_run_both_ways_is_placed_for_each(self):
         fwd, back = self.on(3, 1), self.on(3, -1)
@@ -207,13 +208,14 @@ class Switches(unittest.TestCase):
         res = cp.build(data(), ins(), [], {"S1"}, log=lambda *a: None)
         (sw,) = res["switches"]
         self.assertEqual((sw["id"], sw["trunk"], sw["dir"], sw["at"]), ("switch:1", 1, 1, [0, 500.0]))
-        # (straight on, the most trips: its signal 12 m past the switch, no standing zone at 22 m before it)
-        self.assertEqual((sw["contact"], sw["indicator"]), ([0, 478.0], [0, 492.0]))
+        # (straight on, the most trips: its signal SWITCH_BEFORE m before the switch (one_head, #1399), the pantograph's
+        # zone 472.8-494.8: the contact 2 m before it)
+        self.assertEqual((sw["contact"], sw["indicator"]), ([0, 470.8], [0, 492.0]))
         # (the turn: its signal at 489, the pantograph's zone 463.5-485.5: the contact past it, 10.5 m before the switch)
         self.assertEqual(sw["ways"], [{"leg": 4, "contact": [0, 489.5]}])
         walks = {w.name: w for w in res["walks"]}
         self.assertEqual(cc.resolve(sw, walks["B"])["contact"], [0, 489.5])
-        self.assertEqual(cc.resolve(sw, walks["A"])["contact"], [0, 478.0])
+        self.assertEqual(cc.resolve(sw, walks["A"])["contact"], [0, 470.8])
 
     def test_the_contact_rule_as_the_page_has_it(self):
         self.assertEqual(cp.contact_at(100, [], []), 78)
@@ -542,6 +544,18 @@ class OneHead(unittest.TestCase):
     def one(self, recs):
         return cp.one_head(recs, self.G, cp.Net(self.G))[0]
 
+    def test_reviewed_leg_overrides_a_bend_and_the_joined_head(self):
+        net = cp.Net(self.G)
+        lamps = {"facts": [(500, 0, 1, 0, "other")], "passes": cp.passes_of(self.G)}
+        w = cp.Walk(net, [(0, 1, 0, 500), (2, 1, 0, 120)])
+        head = {"s0": 490, "s": 501, "cross": 502}
+        self.assertEqual(cp.signal_ways(w, net, [head], [1] * 3)[0]["goDir"], "left")
+        self.assertEqual(cp.signal_ways(w, net, [head], [1] * 3, lamps)[0]["goDir"], "straight")
+        heads = [self.rec(21, (1, 9.0), (1, 16.0), walks=3), self.rec(22, (2, 10.0), (2, 20.0), "left")]
+        (s,), _ = cp.one_head(heads, self.G, net, lamps)
+        self.assertEqual(s["goDir"], "right")
+        self.assertEqual(s["ways"][0]["goDir"], "straight")
+
     def test_heads_on_two_legs_past_a_switch_are_one_before_it(self):
         # (Kobylisy, Patočkova x Milady Horákové: one approach's heads 9 and 10 m past the fork on its two legs)
         (s,) = self.one([self.rec(21, (1, 9.0), (1, 16.0), walks=3), self.rec(22, (2, 10.0), (2, 20.0), "left", 2)])
@@ -554,6 +568,26 @@ class OneHead(unittest.TestCase):
         recs = [self.rec(21, (1, 23.3), (1, 26.0)), self.rec(22, (2, 21.6), (2, 23.0), "left")]
         self.assertEqual(self.one([dict(r) for r in recs]), recs)
         self.assertEqual(self.one([dict(recs[1])]), [recs[1]])    # (one head past a switch: no other to be)
+
+    def test_a_head_alone_past_a_switch_whose_routes_take_its_other_leg_moves_before_it(self):
+        # (Olšanské náměstí toward Flora, #1399: 0.3 m past the fork on the straight leg, the right turn's way by the
+        # other leg; the maintainer: its head shows straight and right)
+        way = {"leg": 2 * 2 + 0, "cross": [2, 30.0], "goDir": "right"}
+        later = {"leg": 99, "at": [1, 0.3], "cross": [1, 9.0]}    # (a route parting further on, its stop line past the fork)
+        (s,) = self.one([dict(self.rec(21, (1, 0.3), (1, 12.0)), ways=[dict(way, at=[0, 499.5]), dict(later)])])
+        self.assertEqual((s["at"], s["dir"], s["rule"]), ([0, 500 - cp.SWITCH_BEFORE], 1, "beforeSwitch"))
+        self.assertEqual((s["ways"], s["goDir"], "merged" in s), ([dict(way, at=[0, 499.5]), {"leg": 99, "cross": [1, 9.0]}],
+                                                                 "straight", False))
+        # (with the switch's lamp answered, each way as the lamp names it: here the bend is the straight way, #1415)
+        lamps = {"facts": [(500, 0, 1, 0, "other")], "passes": cp.passes_of(self.G)}
+        (s,), _ = cp.one_head([dict(self.rec(21, (1, 0.3), (1, 12.0)), ways=[dict(way), dict(later)])], self.G,
+                              cp.Net(self.G), lamps)
+        self.assertEqual((s["goDir"], s["ways"][0]["goDir"], "goDir" in s["ways"][1]), ("right", "straight", False))
+        # (its routes parting further on only, or none, or past SWITCH_PAST: it stays)
+        for r in (dict(self.rec(21, (1, 0.3), (1, 12.0)), ways=[{"leg": 99, "goDir": "left"}]),
+                  self.rec(21, (1, 0.3), (1, 12.0)),
+                  dict(self.rec(21, (1, cp.SWITCH_PAST + 1), (1, 30.0)), ways=[dict(way)])):
+            self.assertEqual(self.one([dict(r)])[0]["at"], r["at"])
 
     def test_a_head_past_a_switch_joins_the_one_on_its_trunk(self):
         (s,) = self.one([self.rec(21, (0, 490.0), (1, 6.0)), self.rec(22, (2, 15.8), (2, 20.0), "left")])
@@ -615,6 +649,22 @@ class OneHead(unittest.TestCase):
         self.assertEqual(cp.placed_approaches(turn, [], set(), [a], passes)[0], [(502 - cp.PLACED_AHEAD, 99, "placed")])
         self.assertEqual(cp.stop_before(net, passes, 1, 2.0, 1, 5.5), [(0, 496.5, 1)])
         self.assertEqual(cp.stop_before(net, passes, 1, 20.0, 1, 5.5), [(1, 14.5, 1)])
+
+    def test_one_signal_drawn_in_one_place_is_drawn_once(self):
+        # (Flora from Olšanské náměstí, #1399: one OSM node's records on two tracks that meet where its stop lines stand;
+        # another signal's there too)
+        E = [[(0, 0), (500, 0)], [(0, 0.1), (500, 0.1)], [(0, 6), (500, 6)]]
+        G = {"build": BUILD, "edges": {"a": [0, 2, 4], "b": [1, 3, 5], "xy": [enc(e) for e in E]}, "passes": [],
+             "nodes": {"xy": [], "kind": []}}
+        recs = [self.rec(21, (0, 100.0), (0, 110.0)), self.rec(21, (1, 100.2), (1, 110.0), walks=5),
+                self.rec(21, (2, 100.0), (2, 110.0)), self.rec(22, (0, 100.0), (0, 110.0)),
+                dict(self.rec(21, (0, 100.0), (0, 90.0)), dir=-1)]
+        self.assertEqual(cp.one_place(recs, cp.Net(G)), 2)
+        self.assertEqual([r.get("shownBy") for r in recs], ["21@1+", None, None, "21@1+", None])
+        # (the maintainer's clicked pole is where it is drawn: two records on one pole, one drawn)
+        recs = [dict(self.rec(23, (0, 100.0), (0, 110.0)), approach="a", pole=[300.0, -3.0]),
+                dict(self.rec(23, (2, 300.0), (2, 310.0)), approach="a", pole=[300.0, -3.0])]
+        self.assertEqual((cp.one_place(recs, cp.Net(G)), recs[1].get("shownBy")), (1, "23@0+"))
 
     def test_two_heads_at_one_stop_line_are_one(self):
         # (Bílá labuť: one OSM node's two records 0 m apart, each with its own junction on a leg)

@@ -102,7 +102,7 @@ class AnnouncementPlayback(unittest.TestCase):
             page.evaluate("stops => audio.announcements.prepareRun('17', stops, 24)", self.stops)
             page.wait_for_function("() => spoken.length === 1")
             self.assertEqual(page.evaluate("[spoken[0].text, spoken[0].voice.name, spoken[0].rate, spoken[0].volume]"),
-                             ["Čechův most. Příští zastávka... Štrosmajerovo náměstí.", "Local Czech", 0.85, 1])
+                             ["Čechův most. Výstup do vozovky. Příští zastávka... Štrosmajerovo náměstí.", "Local Czech", 0.85, 1])
             page.evaluate("audio.setActive(false)")
             self.assertTrue(page.evaluate("!audio.announcements.utterance"))
             page.locator("#optAnnouncementVolume").evaluate("el => { el.value = '45'; el.dispatchEvent(new Event('input')); }")
@@ -146,7 +146,7 @@ class AnnouncementPlayback(unittest.TestCase):
             page.click("#start")
             page.evaluate("stops => audio.announcements.prepareRun('17', stops, 24)", self.stops)
             page.wait_for_function("() => spoken.length === 1")
-            self.assertEqual(page.evaluate("spoken[0].text"), "Čechův most. Příští zastávka: Štrosmajerovo náměstí.")
+            self.assertEqual(page.evaluate("spoken[0].text"), "Čechův most. Výstup do vozovky. Příští zastávka: Štrosmajerovo náměstí.")
 
     def test_shared_cache_and_changed_itinerary(self):
         with self.fixture_page() as page:

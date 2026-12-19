@@ -10,6 +10,7 @@ import { readRuns, pragueToday, provisional } from './runCards.js';
 import { canKeep, keepTimetable, listTimetables, removeTimetable, dayTimetable, daysOf, archiveIndex, timetableBuffer,
   timetablePool, layoutsFor, newestFirst, newestStart } from './timetables.js';
 import { runEnds, forward } from './cityRun.js';
+import { dayRoutes, matchDay } from './dayRoutes.js';
 import { Ways } from './cityRuns.js';
 import { tripRows, pickRows, whereDriven, stopNames, hm } from './runPicker.js';
 import { feedDays } from './gtfsRuns.js';
@@ -69,7 +70,7 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
     try {
       const buffer = await timetableBuffer(pick, gameTimetable);
       const layouts = date && !pick.pack ? await layoutsFor(date, archive, kept) : []; // (a pack's runs come chained)
-      const got = await readRuns(buffer, { ...vehicleRuns, track: depotTrack }, date, { calls: true, layouts });
+      const got = await readRuns(buffer, { ...vehicleRuns, track: depotTrack }, date, { calls: true, ids: true, shapes: !!routeFile, layouts });
       // (the marks of a day not wholly the newest timetable's own, #1201: older times, a borrowed run order; a pack's
       // day names the feed it came from and the order file it borrowed, both named by their first day)
       const lay = got.layout && (layouts.find((l) => l.name === got.layout)?.start ?? got.layout.slice(0, 8));
@@ -77,6 +78,7 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
       dayMarks = (archived ? t('data.gtfsArchived', { date: isoDay(got.source ?? pick.start) }) : '') +
         (lay ? t('data.gtfsOrder', { date: isoDay(lay) }) : '') + (guess.provisional ? t('data.gtfsProvisional', { n: guess.guessed }) : '');
       day = got;
+      dayShapes = await shapesOf(got); // (the day's routes by shape, matched where the file has none of theirs, #1017)
       dayRows = tripRows(got);
       endsOf = await cityEnds(got);
       fillPickLists();
@@ -116,22 +118,38 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
   }
   // Where each trip's run ends for the player on the city's page (src/cityRun.js runEnds: a turn with no way forward for a
   // one-ended car, a track's end for two-way trams): Map(trip id -> the stop), empty without the city's files
-  let endsOf = new Map(), speedsDir = null;
+  let endsOf = new Map(), speedsDir = null, dayShapes = null;
+  const speeds = async () => {
+    if (!speedsDir) {
+      const sp = await (await fetch('data/city.speeds.json')).json();
+      if (sp.graph !== graph.build) throw new Error(`data/city.speeds.json is of graph build ${sp.graph}`);
+      speedsDir = sp.dir;
+    }
+    return speedsDir;
+  };
   async function cityEnds(got) {
     if (!graph || !routeFile) return new Map();
     try {
-      if (!speedsDir) {
-        const sp = await (await fetch('data/city.speeds.json')).json();
-        if (sp.graph !== graph.build) throw new Error(`data/city.speeds.json is of graph build ${sp.graph}`);
-        speedsDir = sp.dir;
-      }
-      return runEnds(got, routeFile.byShape, forward(Ways, graph, speedsDir));
+      return runEnds(got, dayShapes ?? routeFile.byShape, forward(Ways, graph, await speeds()));
     } catch (e) { console.warn('the runs\' ends not found: the picker warns of none', e); return new Map(); }
   }
-  // null where the city's graph covers a shape's route (data/city.routes.json), else why not
+  // the day's routes by shape (src/dayRoutes.js, #1017): the file's that calls at a shape's trips' stops and runs its way,
+  // the others matched over the graph in the page; where that cannot be, the file's by the stops alone
+  async function shapesOf(got) {
+    if (!routeFile) return null;
+    try {
+      if (!graph) throw new Error('no track graph');
+      return (await matchDay(got, routeFile.file, graph, await speeds())).byShape;
+    } catch (e) {
+      console.warn('the run picker: the day\'s shapes not matched', e);
+      return dayRoutes(got, routeFile.routes).byShape;
+    }
+  }
+  // null where the city's graph covers a shape's route in the day's timetable (data/city.routes.json, src/dayRoutes.js),
+  // else why not
   function onGraph(shape) {
     if (!routeFile) return 'no data/city.routes.json';
-    const r = routeFile.route(shape);
+    const r = dayShapes ? dayShapes.get(shape) : routeFile.route(shape);
     return !r ? `no route of shape ${shape} in data/city.routes.json` : r.status === 'covered' ? null : `the route of shape ${shape}: ${r.status}`;
   }
   function renderPick() {
@@ -157,7 +175,7 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
         : `${time} ${r.line.padStart(3)} ${run.padEnd(6)} ${r.from} → ${r.to}`;
       const end = w.city ? endsOf.get(r.id) : null;
       const why = w.here !== undefined ? '' : w.line ? ` — ${t('pick.otherLine', { line: w.line })}`
-        : w.city ? ` — ${t('pick.city')}${end ? ` ⚠ ${t('pick.endsAt', { at: end })}` : ''}` : ` — ${t(w.why ? 'pick.offTrack' : 'pick.notBuilt')}`;
+        : w.city ? ` — ${t('pick.city')}${end ? ` ⚠ ${t('pick.endsAt', { at: end })}` : ''}` : ` — ${t(w.why ? (line ? 'pick.offTrack' : 'pick.offGraph') : 'pick.notBuilt')}`;
       const o = new Option(text + why, n);
       if (w.why) o.title = w.why; // (where its route leaves the drawn one or the graph does not cover it, src/routeFile.js)
       if (end) o.title = t('run.stubEnd', { at: end }); // (a track's end the one-ended car cannot turn at)

@@ -563,7 +563,7 @@ async function start(extra = {}, o = menuOpts()) {
   // (the stop crowd's places the boarders walked from stay empty, #249: src/passengerView.js)
   if (paxView) run.gameView.usedSpots = (stop) => paxView.usedAt(stop);
   pilot = run.pilot;
-  perfLog.reset({ line: data.line, model: tramModel.userData.vehicle, cars, weather: o.weather, controls: tram.eq.mode, autopilot: o.autopilot });
+  perfLog.reset({ line: data.line, model: tramModel.userData.vehicle, cars, weather: o.weather, traffic: o.traffic, controls: tram.eq.mode, autopilot: o.autopilot });
   // the line number shown on the tram, the top bar and in messages follows the run
   // (the line, and beside it the direction and the run where the timetable gives one: src/hud.js showTrip)
   const showLine = (l) => {
@@ -681,8 +681,9 @@ const perfStrip = new PerfStrip(); // (the last minute's frames on the F8 overla
 addFacts(() => ({ machine: machine(renderer), load: window.loadTimes || null, perf: perfLog.summary() }));
 // the performance test (the menu, src/perfTest.js)
 const perfTest = new PerfTest({
-  data, params, renderer, canvas, perfLog, hud, selStop, selTrip, fillTrips, start, applyScale, resize,
-  get game() { return game; }, get tram() { return tram; }, set rescale(f) { rescale = f; },
+  data, params, renderer, canvas, perfLog, hud, selStop, selTrip, fillTrips,
+  start: (extra, overrides) => start(extra, { ...menuOpts(), ...overrides }),
+  get game() { return game; }, get tram() { return tram; }, get traffic() { return traffic; },
 });
 // the player's report of how the shift runs (src/perfReport.js, #1225): the pause panel's and the menu's button, a
 // shift's end; the game paused while it is open

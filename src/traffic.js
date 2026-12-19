@@ -50,6 +50,11 @@ const FADING = 8;
 // the walkers' slots a scene or a bench makes with no level (tools/bench/scenes.js): alpha-6's limit
 export const MAX_WALKERS = 90;
 const TRACK_CLEAR = 2.8; // pedestrians and cars keep this far from a track centre line
+// City traffic (#705). Only searches for potential interactions have a slower
+// clock. A candidate still reacts on the very next physics tick.
+const CAR_SCAN = 1 / 15, CAR_PAD = 2; // s, m per moving centre
+const WALK_SCAN = 1 / 10, WALK_PAD = 0.2; // s, m around the point ahead
+const LANE_RADIUS = 1.6, OBSTACLE_BOX = 50; // m
 // a walker at a crossing over the tracks waits for a tram whose front reaches it within TRAM_LOOK s, or stands within
 // TRAM_FRONT m before it, or over it (#683)
 const TRAM_LOOK = 8, TRAM_FRONT = 5;
@@ -907,13 +912,12 @@ export class Traffic {
   }
 
   // whether (x, y) lies in a car lane (within 1.6 m of a lane's centre line)
-  inLane(x, y) {
-    // Only the 4 m cells touched by the 1.6 m search on each side.
-    const xmax = Math.floor((x + 1.6) / 4), ymin = Math.floor((y - 1.6) / 4), ymax = Math.floor((y + 1.6) / 4);
-    for (let i = Math.floor((x - 1.6) / 4); i <= xmax; i++) for (let j = ymin; j <= ymax; j++) {
+  inLane(x, y, radius = LANE_RADIUS) {
+    const xmax = Math.floor((x + radius) / 4), ymin = Math.floor((y - radius) / 4), ymax = Math.floor((y + radius) / 4);
+    for (let i = Math.floor((x - radius) / 4); i <= xmax; i++) for (let j = ymin; j <= ymax; j++) {
       const cell = this.laneGrid.get(i * 100003 + j);
       if (!cell) continue;
-      for (let k = 0; k < cell.length; k++) { const q = cell[k]; if (Math.abs(q[0] - x) < 1.6 && Math.abs(q[1] - y) < 1.6 && Math.hypot(q[0] - x, q[1] - y) < 1.6) return true; }
+      for (let k = 0; k < cell.length; k++) { const q = cell[k]; if (Math.abs(q[0] - x) < radius && Math.abs(q[1] - y) < radius && Math.hypot(q[0] - x, q[1] - y) < radius) return true; }
     }
     return false;
   }
@@ -1023,13 +1027,13 @@ export class Traffic {
   // benches do: they set the camera at the cab before it, and a focus after it, 0.3 m on at 10 m/s, gave another run of
   // the seed). Every step leaves the cars posed and the walkers at their heights (#228: before, only a step that was
   // drawn did, and a car's height for its level tests was its mesh's, stale after a step that was not).
-  update(dt, focus = this.focus()) {
+  update(dt, focus = this.focus(), carDt = dt, walkDt = dt) {
     const tram = this.game.tram;
     const [cx, cy] = focus;
     this._routeMade();
     this._carsOnTracks();
-    this._updateRoadCars(dt, cx, cy);
-    this._updateWalkers(dt, cx, cy);
+    if (carDt !== null) this._updateRoadCars(carDt, cx, cy);
+    if (walkDt !== null) this._updateWalkers(walkDt, cx, cy);
     this._updateAhead(dt, tram);
     this._updateOncoming(dt, tram);
     this._wireLoads(dt);
@@ -1400,7 +1404,11 @@ export class Traffic {
     // first pass: what each car sees ahead; of a circle of cars waiting for each other, one goes (_letGo): it no longer
     // sees one of them crossing its way (two cars seeing each other on crossing paths both waited), nor follows one
     // (below), nor is held at a junction by one (_junctionHeld)
-    for (const c of live) c.seen = this._obstacleAhead(c, this._seq(c), obstacles);
+    if (this.trafficScan) this._scanObstacles(live, obstacles, dt);
+    for (let i = 0; i < live.length; i++) {
+      const c = live[i];
+      c.seen = this._obstacleAhead(c, this._seq(c), this.trafficScan ? this._carLists[i] : obstacles);
+    }
     const goes = (this._goes = this._letGo(live));
     // (each hold it passes only where that kind of wait closes the circle back to it, as the walk it replaced: what the
     // cars see, here; the cars followed, below; the waits at a junction, _junctionHeld. One of a circle closed by other
@@ -2349,8 +2357,8 @@ export class Traffic {
   }
 
   // Everything a car must not drive into, as boxes with a velocity: the cars of our tram and of the
-  // AI trams, and the walkers. The list and its boxes are the step's own, filled again each step (#723: nothing keeps one
-  // past the step; _obstacleAhead copies what it reports); _box adds one, every field set.
+  // AI trams, and the walkers. _box rewrites the same pool in order every step (#723).
+  // The city reuses lists of these slots. _obstacleAhead copies what it reports.
   _pathObstacles() {
     const out = (this._obstacles ||= []), g = this.game, tram = g.tram;
     out.length = 0; this._boxes ||= []; this._nBoxes = 0;
@@ -2636,6 +2644,28 @@ export class Traffic {
     this.laneChanges = (this.laneChanges || 0) + 1;
   }
 
+  // The last live.length boxes are the cars, in live order. The pool rewrites
+  // every box in place, so the lists always read this tick's positions. Rebuild
+  // early if the layout changed or either centre used more than its margin.
+  _scanObstacles(live, boxes, dt) {
+    const first = boxes.length - live.length;
+    if (this._scanLeft > dt + 1e-9 && this._boxCount === boxes.length && this._firstCar === first) {
+      let valid = true;
+      for (const o of boxes) {
+        if (!(Math.abs(o.x - o.scanX) <= CAR_PAD && Math.abs(o.y - o.scanY) <= CAR_PAD)) { valid = false; break; }
+      }
+      if (valid) { this._scanLeft -= dt; return; }
+    }
+    this._scanLeft = CAR_SCAN; this._boxCount = boxes.length; this._firstCar = first;
+    for (const o of boxes) { o.scanX = o.x; o.scanY = o.y; }
+    const lists = this._carLists ||= [], reach = OBSTACLE_BOX + 2 * CAR_PAD;
+    for (let i = 0; i < live.length; i++) {
+      const p = boxes[first + i], list = lists[i] ||= [];
+      list.length = 0;
+      for (const o of boxes) if (Math.abs(o.x - p.x) <= reach && Math.abs(o.y - p.y) <= reach) list.push(o);
+    }
+  }
+
   // the first obstacle on a car's path within 40 m: gap to it (bumper to bumper) and its speed
   // along the car's heading
   _obstacleAhead(c, seq, obstacles) {
@@ -2650,7 +2680,7 @@ export class Traffic {
     near.length = 0;
     for (const o of obstacles) {
       const dx = o.x - p0.x, dy = o.y - p0.y;
-      if (Math.abs(dx) < 50 && Math.abs(dy) < 50 && dx * p0.hx + dy * p0.hy > -1
+      if (Math.abs(dx) < OBSTACLE_BOX && Math.abs(dy) < OBSTACLE_BOX && dx * p0.hx + dy * p0.hy > -1
         && !(o.z !== undefined && c.z !== undefined && Math.abs(o.z - c.z) > LEVEL_APART)
         && !(o.car && o.car.path === c.path && o.car.s < c.s)) near.push(o);
     }
@@ -2937,6 +2967,16 @@ export class Traffic {
     return null;
   }
 
+  // whether somebody may cross from (x0, y0) to (x1, y1) now: no car on the way and none coming to it (a stop's crowd going
+  // to the tram over the roadway, src/crowdWalk.js #1203). late: they have waited long, a car standing there holds them no more
+  wayClear(x0, y0, x1, y1, late = false) {
+    for (let k = 0; k <= 4; k++) {
+      const c = this._carAt(x0 + (x1 - x0) * k / 4, y0 + (y1 - y0) * k / 4);
+      if (c && !(late && (c.vNow ?? 0) < 0.3)) return false;
+    }
+    return !this._carComing((x0 + x1) / 2, (y0 + y1) / 2);
+  }
+
   // (B9) what a walker about to step into a car lane at `ahead` waits for, noted for the waits-for graph (#560): its red
   // (w.why 'light') or a car coming (w.why 'car', w.waitFor that car); false when nothing holds it
   _kerbWait(w, ahead, here) {
@@ -3138,6 +3178,21 @@ export class Traffic {
     return w;
   }
 
+  // The city's lane samples and track graph are static. A clear disk around the
+  // point ahead stays clear for a short move, even at a corner. A longer move,
+  // including a jump to another walk, goes straight back to the exact tests.
+  _clearWalk(w, ahead) {
+    if (!this.trafficScan || !this.game.walkerTrackDist) return false;
+    if (w.scanAt === undefined || this._walkTime + 1e-9 >= w.scanAt) {
+      w.scanAt = this._walkTime + WALK_SCAN;
+      w.scanX = ahead.x; w.scanY = ahead.y;
+      const reach = TRACK_CLEAR + WALK_PAD;
+      w.clear = this.game.walkerTrackDist(ahead.x, ahead.y, reach) >= reach
+        && !this.inLane(ahead.x, ahead.y, LANE_RADIUS + WALK_PAD);
+    }
+    return w.clear && Math.abs(ahead.x - w.scanX) + Math.abs(ahead.y - w.scanY) < WALK_PAD;
+  }
+
   // Pedestrians: each keeps its own instance slot (stable colour). Most come out of a building's door
   // (it hides them until they are out) and, after a walk of 80-480 m on the footway network, go into
   // one they pass; the rest appear on a footway far enough away to fade in unseen (parks, squares).
@@ -3146,6 +3201,7 @@ export class Traffic {
   // (turned back twice within a few metres, or held in one place) leaves, fading where it stands.
   // Each walker's place for the drawing (src/trafficView.js): x, y, its heading hx, hy and the height z under it.
   _updateWalkers(dt, cx, cy) {
+    if (this.trafficScan) this._walkTime = (this._walkTime || 0) + dt;
     if (!this.slots) this.slots = new Array(this.walkerCap).fill(null);
     // (as many as the footway km round the focus hold at the level's density, up to its cap: tried the more often the
     // more are missing, as the cars, _density)
@@ -3209,7 +3265,7 @@ export class Traffic {
         // A platform access is on this walk, often at its very end. Take the last step to it below:
         // following a link first would test its station on the next walk and lose the arrival (#1203).
         const here = pos(w.s, WALK_HERE), end = !w.to && (w.s + w.dir * step < 0 || w.s + w.dir * step > w.walk.path.length);
-        let dA, dH = Infinity, cAt = null, X, laneAhead;
+        let dA = Infinity, dH = Infinity, cAt = null, X, laneAhead, clear;
         if (w.leave) { /* it stands while it fades */ } else if (end) {
           // the way it is going (kept across link walks: a link's own direction is sideways)
           const H = w.walk.link && w.travel ? w.travel : { x: here.p.hx * w.dir, y: here.p.hy * w.dir };
@@ -3267,7 +3323,8 @@ export class Traffic {
         } else if (w.walk.under || (w.walk.deck && !w.walk.cross)) {
           // (in an underpass, or on a bridge's deck: under or over the tracks and the lanes, it walks on, #683)
           w.waitKerb = false; w.s += w.dir * w.v * dt; w.walked += w.v * dt;
-        } else if ((dA = this.trackDist(ahead.x, ahead.y)) < TRACK_CLEAR && dA < (dH = this.trackDist(here.x, here.y)) - 0.05
+        } else if (!(clear = this._clearWalk(w, ahead)) && (dA = this.trackDist(ahead.x, ahead.y)) < TRACK_CLEAR
+          && dA < (dH = this.trackDist(here.x, here.y)) - 0.05
           && !this.inLane(here.x, here.y) && !w.walk.cross?.trk && !w.walk.plat && !w.to) this._turnBack(w, here); // (one bound for a platform goes on to it)
         // (#683) on a crossing over the tracks, before each: it waits while a tram comes (once on its rails, it goes on)
         // At its edge for every track it crosses from there (the walk's next 15 m: not stopping between a junction's
@@ -3286,7 +3343,7 @@ export class Traffic {
           && this._kerbWait(w, ahead, here)) w.waitKerb = true;
         // (B9) at the kerb, about to step into a car lane: wait while a car is coming (it would reach the
         // spot within 4 s); once in the lane, go on (cars stop for walkers on their path)
-        else if ((laneAhead = this.inLane(ahead.x, ahead.y)) && !this.inLane(here.x, here.y) && this._kerbWait(w, ahead, here)) w.waitKerb = true; // (D2: and for its red)
+        else if (!clear && (laneAhead = this.inLane(ahead.x, ahead.y)) && !this.inLane(here.x, here.y) && this._kerbWait(w, ahead, here)) w.waitKerb = true; // (D2: and for its red)
         // (#683) a car standing where its next step goes (queued over the crossing): it waits, at the kerb or halfway;
         // from a car that stands for it it steps back (the car saw it ahead, the walker the car: neither went, a jam
         // behind the car, line 23 s 4709, seed 1; walking on, it walked into the car's front)

@@ -16,11 +16,11 @@
 import * as THREE from 'three';
 import { makeSwitchIndicator, makeSpeedSwitchSignal } from './models.js';
 import { MOVE } from './switchRadio.js';
+import { lampNames } from './freeRide.js';
 
 // m from the tram: a lamp drawn within NEAR, taken away past AWAY (its 0.62 m box is 3 px wide 200 m off at 1080p in
 // the cab's 62 degrees; a depot's throat holds 40 lamps within 300 m)
 const NEAR = 200, AWAY = 240;
-const LEG_LOOK = 14;            // m along a leg for where it leads (src/freeRide.js LEG_LOOK)
 const ON_SUPPORT = 4.5;         // m over the track a lamp beside it hangs (the wire's: 6.15, src/models.js)
 const FACE_FROM = 15;           // m before the switch the point a lamp beside the track faces
 const BLINK = 2.5;              // phases a second of a locked lamp's blink (src/game.js)
@@ -115,15 +115,7 @@ export class CityLamps {
   // where the maintainer answered (data/truth.json switchLamps, `shows`): 'sides' left and right with no straight,
   // 'other' the other of two legs straight
   _names(sw, shows) {
-    const g = this.graph, here = [g.nodeX[sw.node], g.nodeY[sw.node]];
-    const t = sw.trunk, back = g.pointAlong(t >> 1, t & 1, 3);
-    const [hx, hy] = unit(here[0] - back[0], here[1] - back[1]);
-    const turn = (leg) => { const p = g.pointAlong(leg >> 1, leg & 1, LEG_LOOK), vx = p[0] - here[0], vy = p[1] - here[1]; return Math.atan2(hx * vy - hy * vx, hx * vx + hy * vy); };
-    const a = sw.legs.map(turn);
-    let k = a.reduce((best, v, i) => (Math.abs(v) < Math.abs(a[best]) ? i : best), 0);
-    if (a.length === 2 && shows === 'sides') return new Map(sw.legs.map((leg, i) => [leg, a[i] > a[1 - i] ? 'left' : 'right']));
-    if (a.length === 2 && shows === 'other') k = 1 - k;
-    return new Map(sw.legs.map((leg, i) => [leg, i === k ? 'straight' : a[i] > a[k] ? 'left' : 'right']));
+    return lampNames(this.graph, sw, shows);
   }
 
   // locked for a tram: one over it, or one whose request holds it (from its receiver on)
