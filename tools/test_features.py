@@ -56,6 +56,18 @@ class Shelters(unittest.TestCase):
         south = F.shelters([self.FOOT], [[[0, -3], [100, -3]]])[0]
         north = F.shelters([self.FOOT], [[[0, -30], [100, -30]], [[0, 7], [100, 7]]])[0]
         self.assertEqual((south["heading"], north["heading"], north["headingFrom"]), (180.0, 0.0, "footprint"))
+        # (#1399, Kubánské náměstí A: its own track 5 m south with vertices far apart, another 7 m north with one just
+        # behind it: the nearest point is its own track's, not the nearest vertex)
+        own = F.shelters([self.FOOT], [[[-200, -3], [300, -3]], [[0, 9], [40, 9], [100, 9]]])[0]
+        self.assertEqual(own["heading"], 180.0)
+
+    def test_the_nearest_point_on_lines(self):
+        near = F.nearest_on([[[0, 0], [10, 0]], [[20, 5]]])
+        self.assertEqual((near(4, 3), near(-2, 1), near(19, 5)), ((4.0, 0.0), (0, 0), (20, 5)))
+        self.assertIsNone(F.nearest_on([]))
+        # (the city's many: the same points, by numpy)
+        many = F.nearest_on([[[i, 0], [i + 1, 0]] for i in range(20001)] + [[[0, 9], [100, 9]]])
+        self.assertEqual((many(4.5, 3), many(50.5, 8)), ((4.5, 0.0), (50.5, 9.0)))
 
     def test_its_id_is_its_place_whichever_line_sees_it(self):
         a = F.shelters([self.FOOT], [])[0]
@@ -133,6 +145,11 @@ class Holes(unittest.TestCase):
         self.assertIsNone(recs[1]["stop"])  # (no platform near the double)
         recs, passed = F.hole_shelters(areas, [], [(87, 3)], [[[0, 0], [100, 0]]])
         self.assertEqual(([o["x"] for o in recs], passed), ([87.0], 2))  # (an OSM shelter by it is enough)
+        # (#1399, Kubánské náměstí A: a carriageway's centre line nearer behind it, 1 m north of the shelter at y 2-3.85;
+        # the platform's shelter faces its track, the unnamed double the road)
+        road = [[[0, 4.9], [100, 4.9]]]
+        recs, _ = F.hole_shelters(areas, stops, [], [[[0, 0], [100, 0]]], plat, road)
+        self.assertEqual([(o["stop"], o["heading"]) for o in recs], [("U1Z1P", 180.0), (None, 0.0)])
 
 
 class Railings(unittest.TestCase):

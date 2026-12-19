@@ -184,10 +184,10 @@ def offsets(x, y, hx, hy, px, py):
 
 
 def crosses(rec):
-    """The junction's middles a head's routes pass: its `cross`, and for heads joined into one (tools/city_placement.py
-    one_head, #1234) each of its ways' by the leg it stood on: [[edge, m], ...]."""
+    """The junction's middles a head's routes pass: its `cross`, and for heads joined into one or moved before their
+    switch (tools/city_placement.py one_head, #1234, #1399) each of its ways' by the leg it stood on: [[edge, m], ...]."""
     out = [rec["cross"]] if rec.get("cross") else []
-    if rec.get("merged"):
+    if rec.get("merged") or rec.get("rule") == "beforeSwitch":
         out += [w["cross"] for w in rec.get("ways", ()) if "leg" in w and w.get("cross") and w["cross"] not in out]
     return out
 
@@ -319,7 +319,8 @@ def build(root=ROOT, log=print):
                 h.update(poleId=str(S_ids[i][1]), poleKind=S_ids[i][0])
         side, off = offsets(x, y, hx, hy, *pole)
         h.update(pole=pole, poleSrc=src, side=side, off=off)
-        for k in ("merged", "ids"):    # (the heads joined into it, one_head; its group's OSM signals)
+        for k in ("merged", "ids", "shownBy"):    # (the heads joined into it, one_head; its group's OSM signals; the
+            #                                  head drawn for it: city_placement mark_approaches, one_place)
             if rec.get(k):
                 h[k] = rec[k]
         heads.append(h)
