@@ -66,7 +66,7 @@ import { rng } from './random.js';
 import { stopZone, arrived, missed, departed, needed } from './stopRules.js';
 import { EXCHANGE } from './cityJunctions.js';
 import { fmtDev, Game, JOIN_D, RUN_HOPE, RUN_IF, RUN_V, WAITED_FOR } from './game.js';
-import { platformOf, walkOff, walkOffStep } from './platformRules.js';
+import { crowdComes, platformOf, walkOff, walkOffStep } from './platformRules.js';
 import { DERAIL, FROG, derailRisk, stopPassPoints } from './speedRules.js';
 import { CALL_TIME, ENTRY_BACK, PLATE_BACK, SELECT_REACH, shownNumber } from './speedSwitch.js';
 import { RECEIVER } from './switchRadio.js';
@@ -74,9 +74,9 @@ import { walk } from './freeRide.js';
 
 const DOOR_OPEN_TIME = 2.0, DOOR_CLOSE_TIME = 3.0; // s (src/game.js)
 const DOOR_PASSABLE = 0.8; // the doors' share open from which passengers pass (src/game.js)
-// the stop's crowd sets off for the doors as the tram rolls in at most COME_V m/s, COME_NEAR m before the stop point; a
+// the stop's crowd sets off for the doors as the tram rolls in (src/platformRules.js crowdComes); a
 // crowd bound for where its front was to stop, REBIND_D m or more from where it stopped, is bound again (src/game.js)
-const COME_V = 4.0, COME_NEAR = 60, REBIND_D = 4;
+const REBIND_D = 4;
 const NEAR_BACK = 200, NEAR_ON = 60; // m: the route's nearest point looked for round our tram (route.nearest)
 const FRONT_ONLY = [{ Front: true }]; // (Dveře I: the first car's front door alone, src/game.js)
 const COME_HEADWAY = 600; // s: the gap between trams a stop's comers are spread over (src/game.js _comeTo; the line game's from its timetable)
@@ -412,8 +412,8 @@ export class RideGame {
       st.alightSet = true;
       const carry = this.pax.toAlight;
       st.alight = carry + this.pax.alight(Math.round((this.pax.aboard - carry) * st.alightFrac));
-      // (the crowd from where each stands to the door that takes them least time, src/game.js _boardCrowd: come in faster than
-      // COME_V, it sets off now; bound for where the front stopped short or past, bound again)
+      // (the crowd from where each stands to the door that takes them least time, src/game.js _boardCrowd: come in too
+      // fast for crowdComes, it sets off now; bound for where the front stopped short or past, bound again)
       if (!st.crowdBound) { st.crowdBound = true; this.pax.waitDepth(st.walk.wait); this._boardCrowd(st); }
       else if (Math.abs(tram.s - st.crowdFor) >= REBIND_D) this._rebindCrowd(st);
       st.boarders = st.waiting; // (how many waited when the tram came: the stop crowd's places, src/runCrowd.js)
@@ -995,7 +995,7 @@ export class RideGame {
     // (#945: the stop's crowd sets off for the doors as the tram rolls in slowly enough, to where its front will have stopped:
     // the stop point, src/game.js _updateStops; a tram standing in the way is not looked for yet)
     this.pax.lead(st.crowdBound && !st.arrived ? Math.max(0, st.crowdFor - tram.s) : 0);
-    if (!st.crowdBound && !st.done && st.waiting > 0 && Math.abs(tram.v) <= COME_V && tram.s >= st.target - COME_NEAR && tram.s <= st.zone[1]) {
+    if (!st.crowdBound && !st.done && st.waiting > 0 && crowdComes(st, tram.s, tram.v, st.zone[1])) {
       st.crowdBound = true;
       this.pax.waitDepth(st.walk.wait);
       this.pax.hold(true);
