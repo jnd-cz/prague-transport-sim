@@ -150,11 +150,11 @@ def stop_errors(a, b):
     return out
 
 
-def approach(trace, s):
+def approach(trace, s, short):
     """The autopilot's way into a stop at s: {m before it: the trace's first row there}, for each of APPROACH it came by, and
-    where it stood (the key None)."""
+    where it stood, `short` m before it (the key None)."""
     near = [r for r in trace if s - APPROACH[0] - 5 <= r[1] <= s + 5]
-    stood = next((r for r in near if r[2] < 0.05 and r[1] > s - 30), None)
+    stood = next((r for r in near if r[2] < 0.05 and short is not None and abs(s - short - r[1]) < 1), None)
     out = {m: next((r for r in near if r[1] >= s - m and (stood is None or r[0] < stood[0])), None) for m in APPROACH}
     return {m: r for m, r in out.items() if r} | ({None: stood} if stood else {})
 
@@ -186,7 +186,7 @@ def tram_at(side, k):
 
 
 def show(v):
-    return "–" if v is None else "yes" if v is True else "no" if v is False else f"{v:g}" if isinstance(v, (int, float)) else str(v)
+    return "–" if v is None else "yes" if v is True else "no" if v is False else f"{v:.10g}" if isinstance(v, (int, float)) else str(v)
 
 
 def say(kind, found, most=4):
@@ -278,7 +278,7 @@ def report(o, a, b, firsts, judged, tol=0):
     if stops:
         L += ["", "## Stops more than 3 m short on one side only", ""]
         for name, s, ea, eb in stops:
-            ways = [approach(rec["trace"], s) for rec in (a, b)]
+            ways = [approach(rec["trace"], s, e) for rec, e in ((a, ea), (b, eb))]
             L += [f"**{name}**, s {s}: {show(ea)} m short on A, {show(eb)} m on B.", "", "| To the stop | A | B |", "|---|---|---|"]
             for m in (*APPROACH, None):
                 if any(m in w for w in ways):

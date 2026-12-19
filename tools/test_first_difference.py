@@ -92,7 +92,7 @@ class Records(unittest.TestCase):
 
     def test_the_way_into_a_stop(self):
         trace = [[k, 800 + k, max(0.1, (100 - k) / 10), -2, "signal", 895.6, 5.0, 0.5] for k in range(0, 96, 3)] + [[96, 895.0, 0.0, -5, "signal", 895.6, 0.0, 0.0]]
-        got = fd.approach(trace, 900)
+        got = fd.approach(trace, 900, 5.0)
         self.assertEqual({m: r[1] for m, r in got.items()}, {150: 800, 100: 800, 60: 842, 40: 860, 20: 881, 10: 890, None: 895.0})
         self.assertEqual(fd.aims(got[None], 900), "0.0 km/h, pedal -5, for signal, 4.4 m before the stop point")
         self.assertEqual(fd.aims([0, 800.0, 10.0, 0, "stop", 900.0, 8.0, 0.4], 900), "36.0 km/h, pedal 0, for stop")

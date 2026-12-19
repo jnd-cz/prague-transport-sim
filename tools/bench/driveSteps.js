@@ -6,7 +6,7 @@
 // What it keeps:
 // - of every step, one number per kind (KINDS): a hash of the kind's rows. Two drives alike have the same numbers; the first
 //   step where one differs is where they part;
-// - of every stop served how far short of its point our tram stands there, and what stands before it (as tools/bench/stops.js);
+// - of every stop our tram stands at how far short of its point, and what stands before it then (as tools/bench/stops.js);
 // - of every TRACE-th step our tram and the autopilot as they are: { k, s, v, notch, why, stopAt, vt, aNeed };
 // - of the steps in `windows` ([[from, to], ...]) the rows themselves, and each draw from the two streams of random numbers
 //   (the traffic's, the game's) with its value and who drew;
@@ -41,7 +41,7 @@ const drawer = () => (new Error().stack || '').split('\n').slice(3, 6).map((l) =
 export function driveSteps({ windows = [], every = 0, poke = -1 } = {}) {
   return (game, T) => {
     const ours = game.tram, pilot = game.pilot, out = { kinds: KINDS, clock0: game.clock, steps: KINDS.map(() => []), trace: [], stops: [], windows: {}, samples: [] };
-    const served = new Set();
+    const stood = new Set();
     let k = 0, last = null, draws = [], counts = [0, 0];
     const inside = () => windows.some(([a, b]) => k >= a && k <= b);
     const wrap = (o, name, i) => {
@@ -96,8 +96,8 @@ export function driveSteps({ windows = [], every = 0, poke = -1 } = {}) {
         KINDS.forEach((kind, i) => out.steps[i].push(hash(read[kind]())));
         if (k % TRACE === 0) out.trace.push([k, r4(ours.s), r4(ours.v), ours.notch ?? null, pilot?.stopWhy ?? null, r4(pilot?.stopAtS), r4(last?.vt), r4(last?.aNeed)]);
         const st = game.stops?.[game.nextStop];
-        if (st?.served && !served.has(st)) {
-          served.add(st);
+        if (st && !stood.has(st) && ours.v < 0.05 && game._atStop?.(st)) { // (as it comes to stand: a tram before it may go before the doors open)
+          stood.add(st);
           const gap = game.tramAheadGap?.(), near = (c) => c.s > ours.s && c.s - ours.s < 12;
           out.stops.push({ stop: st.name, s: Math.round(st.target), err: Math.round((st.target - ours.s) * 100) / 100,
             behind: gap != null && gap < 12 ? 'tram' : [...(game.carsOnTrack || []), ...(game.carsCrossing || [])].some(near) ? 'car' : null });
