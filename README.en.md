@@ -295,7 +295,14 @@ on the rails: the derailment's points stay and the run goes on), Drive again or 
 the run's route is said; thrown back before the tram gets there, nothing happens. Passed, it is **off the route** (−150),
 and the card offers the ways back: to the next stop, the shortest way on (the stops left out count as missed), back to
 the stop served before the switch, the run again, or its end; the way picked shows on the top bar, the minimap and the
-switch chips, and where the tram gets onto the route the run goes on. On a run the doors open while moving (100),
+switch chips, and where the tram gets onto the route the run goes on.
+At a terminus you can choose another available arrival or departure platform. Stop and open the doors there
+to reduce the deduction from 150 to **30 points**. Detours over 10 km appear after the shorter options. If
+there is no forward route you can back clear of the switch. On a triangle drive the whole tram beyond the
+switch, follow the prompts to back into the other stub, then drive out. Stop before changing direction
+(Page Down for reverse, Page Up for forward).
+
+On a run the doors open while moving (100),
 rolling against the selected direction (30), wheel flats from locked wheels (40) and the dead-man pedal, where the menu turns it on (50), cost
 points too. Where the run's tram stands before a departure from a terminus (or another stop) more than a minute
 and a half off, a button under the top bar and the **T** key offer to skip the wait: time runs 20× faster, the autopilot
