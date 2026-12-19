@@ -765,6 +765,12 @@ def platform_of(st, plat):
     return stop_platform.platform_along(st.get("plat"))
 
 
+def no_lane(given, said):
+    """Whether the maintainer's facts say a platform stands at the stop: `given` the type of a platform given
+    (data/truth.json cityPlatforms), `said` the kind of its fact in `stopPlatforms` (#894)."""
+    return "platform" in (given, said)
+
+
 def vienna_of(w, srv, target, P):
     """The stop's Vienna type along the walk (placement.stop_types): over its platform `P` where that is the stop's own
     (on the doors' side, over the stop zone), else over the 30 m before the point."""
@@ -2614,7 +2620,8 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
         # stop has no platform strip of its own (maintainer, PR #1301: "sidewalk level"), so its kind stays the
         # survey's: Líbeznická and Pražské Jezulátko board from the sidewalk 1.4 m right of the track)
         given = plats[bound].get("type") if bound is not None and plats[bound].get("given") else None
-        if given == "platform" and vienna is not None:
+        # (and where the maintainer's facts say a platform stands, whatever the survey has: Trojská's, rebuilt since, #894)
+        if no_lane(given, said) and vienna is not None:
             vienna, n_given = None, n_given + 1
         if said == "street" and vienna is None and stop_platform.own(P, t):
             vienna = stop_platform.kerb(w.R, srv, P["s0"], P["s1"])
