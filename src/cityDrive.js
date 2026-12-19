@@ -999,7 +999,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (ev && game.sync()) track();
     time += h;
     if (trams) { const q = ride.at(ride.s); P.begin('trams'); trams.step(time, q[0], q[1]); P.end(); }
-    if (traffic) { P.begin('traffic'); traffic.step(h); P.end(); }
+    if (traffic) {
+      const test = S.perfTest.test;
+      P.begin('traffic'); traffic.step(h, test?.game === game ? test.trafficClock : null); P.end();
+    }
     if (run?.endAt && !stubSaid && ride.following && ride.line.s1 - ride.s < 800) { stubSaid = true; game.msg(t('run.stubEnd', { at: esc(run.endAt) }), 'warn', 12); }
     if (game.log.length !== logged) { logged = game.log.length; S.keep(); } // (the ride kept as the tram leaves each stop)
     ending();
