@@ -2406,6 +2406,10 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   no carriageway within the 20 m cells around them (courtyards, parks, squares) and lie unturned.
 - **A shelter's footprint** (#523) says which way its long side runs, not which side is its front: the front is
   taken to face the nearer track of the line. Dvorce's two face each other across the tracks (117° and 297°).
+  The nearest point on the track's segments, not its nearest vertex; a shelter a tram platform names faces its track,
+  another the nearest track or carriageway (`tools/features.py` `shelters`, #1399). The vertices and the roads' centre
+  lines had turned 3 tram platforms' shelters within 10 m of their track away from it (Kubánské náměstí A: its track
+  3.9 m before it, the road's centre line 3.3 m behind); city-wide the rule turned 9 of 298, 4 of them named.
 - **OSM's benches** mostly have no `direction` (676 of 19,640 in Prague's extract, 52 along the five lines). Facing
   the nearest footway or carriageway within 15 m gives 36 of those 52 within 30° of their tag and turns 5 away from
   it; why the rest miss is not measured. 8-23 % of a line's benches have no way within reach (the line's roads
@@ -3970,6 +3974,12 @@ Review these when realism matters; most move into the build in M2.
   alone remain (maintainer, #1068), while OSM maps three heads, three car signals and three signalled crossings there. OSM's mapped heads lie 0–6 m before their junction's first conflict at
   67 of 131, 6–15 m at 35 (2026-12-05 extract); Erbenova's, 13 m before it, stands 9 m further on, at the side
   street's corner (maintainer, #1068, a street-view photo), so where a mapped head stands is the review's to settle.
+  A head alone on a facing switch's legs within 18 m past its fork, whose routes leave by another of its legs, stands
+  1.7 m before the fork as the joined ones do (`one_head`, #1399): 14 heads, among them Olšanské náměstí towards Flora,
+  0.3 m past the fork on the straight leg, which showed straight to the trams turning right (the maintainer: straight
+  or right by the route). Heads the city page draws within 1 m of each other are drawn once (`one_place`, #1399), the
+  others `shownBy` it, which shows each route's aspect: 6, among them OSM's 4415534262 at Flora, whose two records on
+  the two legs of a fork stood where the legs cross.
 - **Gauntlets**: opposite route < 1.8 m away for ≥ 25 m along one continuous opposing traversal
   (needs exact `Route.nearest`, which refines onto the chords: 4 m samples read 0.3 m tracks as up to
   1.9 m apart).
