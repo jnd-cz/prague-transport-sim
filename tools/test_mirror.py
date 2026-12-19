@@ -76,6 +76,7 @@ class MirrorTests(unittest.TestCase):
             const tile = new THREE.Mesh(new THREE.PlaneGeometry(1,1), new THREE.MeshBasicMaterial());
             tile.position.z = -4; tile.rotation.z = .3; scene.add(tile);
             const m = new Mirror(r,scene,{getBoundingClientRect:()=>({left:0,bottom:150,width:120,height:140})});
+            scene.updateMatrixWorld(); // the main pass before the mirror
             m.draw(0,true,()=>{},tile);
             const t = m.target, pixels = new Uint8Array(t.width*t.height*4);
             r.readRenderTargetPixels(t,0,0,t.width,t.height,pixels);
@@ -167,12 +168,27 @@ class MirrorTests(unittest.TestCase):
         self.assertTrue(r['clear'])
         self.assertIsNone(r['target'])
 
+    def test_reuses_world_transforms_only_for_the_reflection(self):
+        r = self.page.evaluate('''() => {
+          const f=fixture(), s=f.mirror.source, seen=[], render=f.r.render;
+          f.r.render=function(scene,camera) {
+            seen.push([scene===s,scene.matrixWorldAutoUpdate]);
+            render.call(this,scene,camera);
+          };
+          f.draw(0);
+          const restored=s.matrixWorldAutoUpdate;
+          s.matrixWorldAutoUpdate=false;
+          f.draw(200);
+          return {seen,restored,disabled:!s.matrixWorldAutoUpdate};
+        }''')
+        self.assertEqual(r,{'seen':[[True,False],[False,True]]*2,'restored':True,'disabled':True})
+
     def test_texture_draw_failure_restores_visibility_and_target(self):
         r = self.page.evaluate('''() => {
           const f=fixture(); f.r.fail=true; try {f.draw(0)} catch(e) {}
-          return {model:f.model.visible,detail:f.detail.visible,hidden:f.hidden.visible,target:f.r.target};
+          return {model:f.model.visible,detail:f.detail.visible,hidden:f.hidden.visible,target:f.r.target,auto:f.mirror.source.matrixWorldAutoUpdate};
         }''')
-        self.assertEqual(r,{'model':False,'detail':True,'hidden':False,'target':None})
+        self.assertEqual(r,{'model':False,'detail':True,'hidden':False,'target':None,'auto':True})
 
     def test_overlay_failure_restores_viewport_scissor_and_clear_mode(self):
         r = self.page.evaluate('''() => {

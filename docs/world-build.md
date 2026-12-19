@@ -109,6 +109,24 @@ queries, street squares, ground slices and tile keys read it. Ground keys includ
 reach. Removing the file restores the tram footprint. This changes neither rails nor timetable.
 Check source coverage, scenery, seams and route data before publishing an expanded world.
 
+For changes in coverage, the shared heights step records the 25 m cells containing its sample points.
+It reads whole surface and tunnel polygons whose bounding boxes meet those cells, including holes.
+When the survey changes, an identical ordered selection can reuse the solve. Any additional survey read
+or change to another input still invalidates it. The kerb rule keeps the rail corridor's spatial index
+and visits additional segments in survey order. Distant blocks cannot reorder the original crossings.
+
+With `TRAMDATA_CACHE`, cross level stores the values before surface smoothing and junction joins per
+directed path. The path key includes nearby survey, road and crossing queries. Changes to the track graph,
+heights, structures, terrain, rules or tool code invalidate the shared inputs. The network step stores
+ground samples per source tile, doors for the walked graph and OSM extract, and Brotli sizes by the
+layer's exact bytes, encoder version and compression quality. Set `TRAM_CITY_CACHE=0`
+when running either tool directly to bypass these intermediate results. An unchanged rebuild can still
+skip the entire step. Use a separate cache for cold benchmarks.
+
+The network layer uses local lane slots. Each tile's network entry in `tiles.json` maps its slots to
+the current city lanes. A matching lane key and build are required. Deploy readers supporting both
+formats before publishing new tiles. The first conversion replaces the old network files.
+
 An expansion can add objects just outside the ground tiles. Compare the entries with `ground`
 when counting terrain coverage. The first object packer removes objects that later layers supply.
 Rebuild records those removals even on the first run with a new tile, so replay sees the same
@@ -450,7 +468,7 @@ The ground and object files cover the same 500 m grid. See `tools/tile_objects.p
 | Layer | Source and placement |
 |---|---|
 | Buildings and trees | `tools/tile_objects.py` fits building and bridge geometry. `tools/tile_trees.py` decides tree placement and crowns at build time |
-| Tracks and overhead | `tools/tile_tracks.py` clips track samples to tiles. `src/tileOverhead.js` draws spans from track and feature data |
+| Tracks and overhead | `tools/tile_tracks.py` clips track samples to tiles, with a point wherever the profile bends more than 2 mm from the straight line the page draws (#1407: without them 12,052 rail samples lay under their own bed). `src/railStrip.js` draws each rail as a strip with the rail's profile: grooved in its bed, a head with its sides over it. `python -P -E tools/track_cover.py` measures the drawn rails under the ground and the track by style and area. `src/tileOverhead.js` draws spans from track and feature data |
 | Crossings | `tools/tile_zebras.py` places painted bars on the ground |
 | Platforms | `tools/tile_platforms.py` places strips, signs and shelters from the survey and placement records |
 | Tunnels and bridges | `tools/tile_tunnels.py` supplies vaults and portals. `tools/tile_decks.py` supplies raised surfaces. `tools/bridge_ways.py` handles ways on bridges without survey decks |

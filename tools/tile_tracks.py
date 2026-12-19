@@ -46,6 +46,8 @@ HALF = 0.72          # m: a rail's centre from the track's line (src/world.js GA
 RAIL_BASE = 1.5      # m: what the lean is measured over (src/route.js rollAt)
 LEAN_MAX = 0.1       # m: the cant and the cross level together (tools/cant.py CANT_MAX)
 SIDES_FROM = 0.03    # m: rails this far over their bed get their sides (src/world.js)
+Z_TOL = 0.002        # m: a rail head off its profile by more than this between two points gets a point there (#1407)
+LIFT_TOL = 0.005     # m: the same for the rails' lift over their bed (their sides' foot)
 
 
 def roof_runs(pts, n, step, roofs):
@@ -93,17 +95,50 @@ def heights_of(z):
 
 
 def edge_points(pts, z, step, lean, lift):
-    """[(x, y, z, tilt, lift, m)] at each of an edge's points; `lean`: [(values, step, unit)], `lift`: (values, step, unit)."""
-    out, m = [], 0.0
+    """[(x, y, z, tilt, lift, m)] at each of an edge's points, and between two of them wherever the top of rail, the lean
+    or the lift (read every `step` m) bends away from the straight line the page draws between them: by more than Z_TOL
+    m at a rail head, LIFT_TOL m at the lift. The graph's points follow the track's plan alone, 26 m apart on a straight:
+    the rails drawn straight between them lay up to 1.5 m under the bed laid on the profile, 12,008 of 12,052 buried
+    rail samples of 729,204 (#1407: Plzeňská by Bertramka, where the road falls). `lean`: [(values, step, unit)],
+    `lift`: (values, step, unit)."""
     n = len(z)
-    for i, (x, y) in enumerate(pts):
-        if i:
-            m += math.hypot(x - pts[i - 1][0], y - pts[i - 1][1])
+
+    def at(m):
         f = min(n - 1, m / step)
         i0 = min(int(f), n - 1)
-        zz = z[i0] + (z[min(i0 + 1, n - 1)] - z[i0]) * (f - i0)
         c = sum(along(v, st, u, m) for v, st, u in lean)
-        out.append((x, y, zz, -HALF * max(-LEAN_MAX, min(LEAN_MAX, c)) / RAIL_BASE, along(*lift, m) if lift else 0.0, m))
+        return (z[i0] + (z[min(i0 + 1, n - 1)] - z[i0]) * (f - i0), -HALF * max(-LEAN_MAX, min(LEAN_MAX, c)) / RAIL_BASE,
+                along(*lift, m) if lift else 0.0)
+
+    def off(a, b, m, v):
+        # (how far the values at m lie off the line between a and b, in Z_TOL's measure: the worse rail head, the lift)
+        t = (m - a[0]) / (b[0] - a[0])
+        dz, dt, dl = (v[k] - (a[1][k] + (b[1][k] - a[1][k]) * t) for k in range(3))
+        return max(abs(dz) + abs(dt), abs(dl) * Z_TOL / LIFT_TOL)
+
+    def between(a, b, inner):
+        # (the samples of `inner` [(m, values)] to keep between a and b: the farthest off, then each side of it)
+        if not inner:
+            return []
+        k = max(range(len(inner)), key=lambda i: off(a, b, *inner[i]))
+        if off(a, b, *inner[k]) <= Z_TOL:
+            return []
+        return between(a, inner[k], inner[:k]) + [inner[k]] + between(inner[k], b, inner[k + 1:])
+
+    out, m = [], 0.0
+    for i, (x, y) in enumerate(pts):
+        if i:
+            x0, y0 = pts[i - 1]
+            d = math.hypot(x - x0, y - y0)
+            if d > 0:
+                a, b = (m, at(m)), (m + d, at(m + d))
+                inner = [(q, at(q)) for q in (k * step for k in range(math.floor(m / step) + 1, math.ceil((m + d) / step)))
+                         if m < q < m + d]
+                for q, v in between(a, b, inner):
+                    t = (q - m) / d
+                    out.append((x0 + (x - x0) * t, y0 + (y - y0) * t, *v, q))
+            m += d
+        out.append((x, y, *at(m), m))
     return out
 
 

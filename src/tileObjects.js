@@ -43,7 +43,8 @@ import { rng } from './random.js';
 import { weatherize, wetFactor, crownColor, crownThinning, leafTexture } from './weather.js';
 import { lod2Materials, CLASS_COLORS, FACADE_COLORS, ROOF_COLORS } from './buildings.js';
 import { RAIL_HEAD, BED_BELOW } from './heights.js';
-import { ChunkedGeometry, GROUND_SNOW, STREET_SNOW, addRibbon, addSide } from './worldMesh.js';
+import { ChunkedGeometry, GROUND_SNOW, STREET_SNOW } from './worldMesh.js';
+import { addRail, railStripMaterial } from './railStrip.js';
 import { Features, VERSION as FEATURES_VERSION } from './features.js';
 import { buildStreetDetail } from './streets.js';
 import { buildFurniture } from './furniture.js';
@@ -198,6 +199,7 @@ export class TileObjects {
     group.add(this.group);
     this.tiles = tiles;
     this.graph = index.graph;
+    this.networkIndex = index.layers.network;
     this.classes = index.layers.buildings?.classes || [];
     this.bridgesCut = index.layers.buildings?.bridges === 1; // (tools/tile_bridges.py: the models as the tiles draw them)
     this.at = new Map(index.tiles.filter((t) => t.objects && (LAYERS.some((l) => t[l] && this._wants(l)) || (network && t.network))).map((t) => [`${t.e},${t.n}`, t]));
@@ -212,8 +214,8 @@ export class TileObjects {
     this.hasStopFurniture = index.layers.platforms?.furniture === 1 && this._wants('platforms');
     this.signs = new Map(); // a stop's id -> its sign's model, of the tiles held
     this.hasTracks = !!index.layers.tracks; // (the rails are the tiles': src/cityMain.js makes none for the whole city)
-    // (rails: glossy when wet, roughness set by the weather; src/world.js railMat)
-    this.railMat = new THREE.MeshStandardMaterial({ color: 0xc4c7cc, metalness: 0.6, roughness: 0.4 });
+    // (rails: their strip's profile from src/railStrip.js; glossy when wet, roughness set by the weather: src/world.js railMat)
+    this.railMat = railStripMaterial();
     this.held = new Map();  // key -> the tile's meshes
     this.feats = new Map(); // key -> the held tile's feature records (src/features.js), for the dev overlay (src/cityOverlay.js)
     this.wires = new Map(); // key -> the tile's track pieces by edge, with the wire's height (wireAt)
@@ -374,7 +376,7 @@ export class TileObjects {
   async _load(key) {
     const t = this.at.get(key), out = [], ask = performance.now();
     const file = await this._file(t), read = performance.now();
-    if (this.network && file.layers.includes('network')) this.network.set(key, readNetwork(file.layer('network')));
+    if (this.network && file.layers.includes('network')) this.network.set(key, readNetwork(file.layer('network'), t, this.networkIndex));
     const [b, tr, rails, ft, zb, tn, dk, pf] = LAYERS.map((layer) => (this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? file.layer(layer) : null));
     // (the furniture's models come with the first tile that has any)
     const placed = ft ? await this._features(ft.header) : [];
@@ -522,23 +524,18 @@ export class TileObjects {
     return [m, ...things];
   }
 
-  // a tile's rails: two heads `half` m either side of each piece's line on its top of rail, leaning by its tilt, with
-  // their sides where the piece's rails stand over their bed (src/world.js "track bed + rails")
+  // a tile's rails: two `half` m either side of each piece's line on its top of rail, leaning by its tilt: a grooved
+  // rail's strip where the rails lie in their bed, a plain head with its sides where they stand over it (src/railStrip.js)
   _tracks({ header, at, end, buf }) {
     const A = new Float32Array(buf, at, (end - at) >> 2), [ox, oy, oz] = header.o, H = this.half;
-    const cg = new ChunkedGeometry(this.railMat), tmp = new THREE.Group();
+    const cg = new ChunkedGeometry(this.railMat, { uv: true }), tmp = new THREE.Group();
     let v = 0;
-    for (const [, n, sides] of header.pieces) {
+    for (const [, n] of header.pieces) {
       const line = [], z = [], tilt = [], lift = [];
       for (let i = 0; i < n; i++, v += this.trackFields.length) { line.push([ox + A[v], oy + A[v + 1]]); z.push(oz + A[v + 2]); tilt.push(A[v + 3]); lift.push(A[v + 4]); }
       for (const side of [1, -1]) {
-        const zr = z.map((q, i) => q + side * tilt[i]);
-        addRibbon(cg, line, 0.1, zr, RAIL_HEAD, null, side * H);
-        if (sides) {
-          for (const face of [-0.05, 0.05]) {
-            addSide(cg, line, side * H + face, zr.map((q) => q + RAIL_HEAD), z.map((q, i) => q - lift[i] - BED_BELOW + tilt[i] * (side + face / H)));
-          }
-        }
+        addRail(cg, line, side, H, z.map((q, i) => q + side * tilt[i] + RAIL_HEAD), lift,
+          (i, face) => z[i] - lift[i] - BED_BELOW + tilt[i] * (side + face / H));
       }
     }
     cg.build(tmp, 'rail');

@@ -166,6 +166,14 @@ class NoteTest(unittest.TestCase):
         self.assertIn("    traffic low", rows)
         self.assertIn("    driving with stalls: 29.5 fps, pace 0.98, over 33.4 ms 4/500, at least 250 ms 1, max 300 ms", rows)
         self.assertIn("    mirror ms: fresh 4 (250), cached 0.2 (250)", rows)
+        clock = {"navigation": "back_forward", "discarded": False, "hiddenMs": 4000, "count": 1,
+                 "events": [{"event": "pageshow-cached", "at": 5000}],
+                 "gaps": [{"phase": "warm", "at": 5200, "wallMs": 3400, "ms": 3399}]}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": {**arc, "pageTiming": clock},
+                                               "perftest": {**measured, "frames": 0, "timing": {"wallMs": 60001, "elapsedMs": 60000}}})])
+        self.assertIn("    test minute: wall 60001 ms, animation 60000 ms", rows)
+        self.assertIn("      warm at 5200 ms: wall 3400 ms, elapsed 3399 ms", rows)
+        self.assertIn("      pageshow-cached 5000 ms", rows)
         # (a run's hitches under its row: the count and the longest records with where and what, #1225 step 2)
         rec = {"t": 41312, "ms": 182.4, "med": 17, "own": 160.2, "s": 1212, "at": [-700, -1100], "tile": "1446,1077",
                "parts": {"draw": 120.1, "trams": 30.2}, "made": {"programs": 2}, "events": [{"kind": "tile", "id": "1446,1078", "ms": 12.1, "at": 3}]}

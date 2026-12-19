@@ -27,8 +27,21 @@ class Quiet(serve.NoCache):
 
 
 JOIN = """async (pairs) => {
-  const { networkOf } = await import('/src/tileNetwork.js');
-  const get = async (name) => networkOf(await (await fetch(`/data/tiles/${name}.objects.bin`)).arrayBuffer());
+  const { networkOf, laneHeader } = await import('/src/tileNetwork.js');
+  const h = { tile: 'a', laneKey: 'key', roads: 'r', crossings: [[7, [1, 0]]], stopLanes: [[2, 1, 5, 6, 8]] };
+  const t = { name: 'a', network: { laneKey: 'key', laneIds: [4, 17], lanes: 'l' } };
+  const meta = { lanes: 'l', roads: 'r' };
+  const mapped = laneHeader(h, t, meta);
+  if (mapped.lanes !== 'l' || mapped.stopLanes[0][1] !== 17 || mapped.crossings[0][1].join() !== '17,4')
+    throw new Error('wrong crossing or stop lane');
+  for (const bad of [{ lanes: 'old' }, { laneKey: 'old' }, { laneIds: [4] }, { laneIds: [4, -1] }]) {
+    let failed = false;
+    try { laneHeader(h, { ...t, network: { ...t.network, ...bad } }, meta); } catch { failed = true; }
+    if (!failed) throw new Error('accepted invalid lane table');
+  }
+  const index = await (await fetch('/data/tiles.json')).json();
+  const get = async (name) => networkOf(await (await fetch(`/data/tiles/${name}.objects.bin`)).arrayBuffer(),
+    index.tiles.find(t => t.name === name), index.layers.network);
   const out = [];
   for (const [a, b] of pairs) {
     const A = await get(a), B = await get(b);
