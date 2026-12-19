@@ -66,16 +66,6 @@ export function stopWalk(stop) {
   return { lane, wait: Math.min(outer - 0.35, lane - 0.45), vienna: false };
 }
 
-// When a stop's crowd sets off for the doors (#945): as the tram rolls in, at most v m/s, near m or less before its stop point.
-// At a stop on the roadway (stop.vienna) the places beside the doors are in the car lane: people wait behind the kerb and step
-// out only as the tram comes to a stand (the maintainer, 2026-12-19). One that comes in faster, or stands short of there, has
-// them set off on its arrival (src/rideGame.js, src/game.js). The tram's front at s, `to` the end of the stop's zone.
-const COME = { v: 4.0, near: 60 }, COME_STREET = { v: 1.0, near: 3 };
-export function crowdComes(st, s, v, to) {
-  const c = st.vienna ? COME_STREET : COME;
-  return Math.abs(v) <= c.v && s >= st.target - c.near && s <= to;
-}
-
 // Walking away from a door (#249, #1203): 1.3 m/s, a little either side of the stop's lane, towards it at
 // most this share of a step (nearly straight across the car lane at a street stop). A walker joining the
 // street turns to the access 4 m before it. The city steps these walks even when no frames are drawn.

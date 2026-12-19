@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A stop on the roadway on the city's page (#1203; src/platformRules.js crowdComes): python -P -E tools/test_street_stop.py
+"""A stop's crowd stays on its places until the tram stands (#1203; src/game.js _boardCrowd): python -P -E tools/test_street_stop.py
 (tools/serve.py's handler on a free port; needs data/ with the city's tiles, data/city.routes.json and data/tram.gtfs.zip).
 
-A morning run of line 17 into Březiněveská A, where the car lane lies between the track and the kerb, 3.6 m out: those
-waiting stay behind the kerb until the tram comes to a stand, nobody among them in the car lane before; then they board.
-Those getting off cross to the sidewalk and go on as walkers of the traffic. At the platform of the stop before they set
-off as the tram rolls in, as they did (#945).
+Line 17 by the autopilot at three stops: Brezineveska on the roadway, where people wait behind the kerb, and Staromestska and
+Karlovy lazne, where the track bends in the last 60 m: people who had set off as the tram rolled in were drawn on the road and slid to
+the platform with it (the maintainer, 2026-12-19). Until it stands nobody leaves their place; then all get on, none faster than a
+run, and at the stop on the roadway those off go on as walkers.
 
-    python -P -E tools/test_street_stop.py --root ../transport-game --shot reports/street.png   # another checkout's page, only measured
+    python -P -E tools/test_street_stop.py --root ../transport-game --shot reports/stop.png   # another checkout, only measured
 """
 import argparse
 import faulthandler
@@ -23,7 +23,8 @@ import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
 from test_run_end import NEEDS, Quiet  # noqa: E402
 
-STOP, LINE, STEP = "U718Z1P", "17", 0.05
+STOPS, LINE, STEP = ("U718Z1P", "U703Z1P", "U221Z2P"), "17", 0.05
+RUN = 6.0   # m/s (src/passengerView.js SPRINT 5)
 
 TRIP = """async ([stop, line]) => {
   const { readRuns } = await import('/src/runCards.js');
@@ -38,63 +39,75 @@ TRIP = """async ([stop, line]) => {
   return x && { trip: x.t[0], call: x.call, date: day.date };
 }"""
 
-# over the next `n` stops: each one's kerb, when its crowd set off (the tram's speed, the way to the stop point, s before it
-# stood) and the longest a boarder was over the kerb's line before the tram stood; those off and where they went
-DRIVE = """async ([dt, n, max]) => {
-  const A = window.ride, G = A.game, T = G.tram;
+# to the next stop `id` and through it, every step drawn: how far those waiting are drawn from their places before the tram stands
+# (`moved`) and how near its track (`near`), the fastest of them after (m/s), and s from its standing until the last is on
+DRIVE = """async ([dt, id]) => {
+  const A = window.ride, G = A.game, T = G.tram, C = A.crowd;
   A.paused = true;
   const { Autopilot } = await import('/src/autopilot.js');
   if (!A.pilot) A.pilot = new Autopilot();
-  const board = G._boardCrowd.bind(G), out = G.walkerOut.bind(G), by = new Map();
-  const of = (st) => { if (!by.has(st)) by.set(st, { id: st.id, name: st.name, kerb: st.kerb, band: st.band, waiting: st.waiting, off: 0, walkers: 0, inLane: null, set: null }); return by.get(st); };
-  G._boardCrowd = (st, ahead) => { const o = of(st); o.waiting = st.waiting; o.set = { v: +T.v.toFixed(2), left: +(st.target - T.s).toFixed(1), clock: G.clock, ahead: ahead || 0 }; return board(st, ahead); };
-  G.walkerOut = (a, p) => { const st = G.stops[G.nextStop]?.arrived ? G.stops[G.nextStop] : G.stops[G.nextStop - 1]; const w = out(a, p); if (st) { of(st).off++; if (w != null) of(st).walkers++; } return w; };
-  const first = G.nextStop;
-  for (let i = 0; i < max && G.onRun && G.nextStop < first + n; i++) {
+  const st = G.stops.find((s, i) => i >= G.nextStop && s.id === id);
+  if (!st) return null;
+  const lat = (r) => { const q = G.route.nearest(r.x, -r.z), o = G.route.at(q.s), h = G.route.heading(q.s); return -(-h.hy * (r.x - o.x) + h.hx * (-r.z - o.y)); };
+  const out = { name: st.name, id, waiting: st.waiting, kerb: st.kerb, band: st.band, moved: 0, near: null, at: null, fast: 0, off: 0, walkers: 0, on: null };
+  const go = G.walkerOut.bind(G), last = new Map();
+  G.walkerOut = (a, p) => { const w = go(a, p); if (st.arrived && !st.done) { out.off++; if (w != null) out.walkers++; } return w; };
+  let spots = null;
+  for (let i = 0; i < 24000 && !(st.arrived && (st.done || st.departClock !== null)); i++) {
+    if (!st.arrived) spots = new Map(C.crowdSpots(st).map((p) => [p.key, p]));
     A.step(dt);
-    const st = G.stops[G.nextStop];
-    if (!st || st.kerb == null || st.arrived) continue;
-    for (const car of G.pax.cars) for (const a of car.c.actors.values())
-      if (!a.aboard && !a.exiting && a.z < st.kerb - 0.1 && of(st).inLane === null) of(st).inLane = { clock: G.clock, v: +T.v.toFixed(2), left: +(st.target - T.s).toFixed(1) };
+    if (st.target - T.s > 80) continue;
+    if (st.arrived && out.on === null && st.waiting === 0) out.on = +(G.clock - st.arriveClock).toFixed(1);
+    for (const r of C.sync(A.model, true).recs) {
+      if (r.parent || !r.pax || r.pax.car < 0 || !spots.has(r.key)) { last.delete(r.key); continue; }
+      const p = last.get(r.key), q = spots.get(r.key), d = lat(r);
+      if (!st.arrived) {
+        const m = Math.hypot(r.x - q.x, r.z - q.z);
+        if (m > out.moved) { out.moved = +m.toFixed(1); out.at = +(st.target - T.s).toFixed(1); }
+        if (out.near === null || d < out.near) out.near = +d.toFixed(1);
+      }
+      if (p) out.fast = Math.max(out.fast, +(Math.hypot(r.x - p[0], r.z - p[1]) / dt).toFixed(1));
+      last.set(r.key, [r.x, r.z]);
+    }
   }
-  for (const [st, o] of by) Object.assign(o, { arrive: st.arriveClock ?? null, depart: st.departClock ?? null, left: st.waiting });
-  return [...by.values()];
+  return { ...out, left: st.waiting, arrived: !!st.arrived, short: +(st.target - T.s).toFixed(1) };
 }"""
 
-# on to `m` metres before the stop point of the next stop
-TO = """async ([dt, m]) => {
+# on to `m` metres before the stop point of the stop `id`
+TO = """async ([dt, id, m]) => {
   const A = window.ride, G = A.game;
   A.paused = true;
   const { Autopilot } = await import('/src/autopilot.js');
   if (!A.pilot) A.pilot = new Autopilot();
-  const st = G.stops[G.nextStop];
-  for (let i = 0; i < 12000 && !st.arrived && st.target - G.tram.s > m; i++) A.step(dt);
+  const st = G.stops.find((s, i) => i >= G.nextStop && s.id === id);
+  for (let i = 0; i < 24000 && !st.arrived && st.target - G.tram.s > m; i++) A.step(dt);
   return { left: st.target - G.tram.s, v: G.tram.v, name: st.name };
 }"""
 
 
 def run(base, shot=None):
-    errors = []
+    errors, out = [], []
     with sync_playwright() as p:
         browser = gpu.launch(p)[0]
         page = browser.new_context(viewport={"width": 1280, "height": 720}, locale="en-US").new_page()
         page.set_default_timeout(600000)
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(f"{base}/index.html?line=city&trams=0")
-        page.wait_for_function("() => window.ride")
-        t = page.evaluate(TRIP, [STOP, LINE])
-        assert t, f"no morning trip of line {LINE} at {STOP}"
-        page.goto(f"{base}/index.html?line=city&radio=0&trams=0&trip={t['trip']}&day={t['date']}&stop={t['call'] - 1}&seed=1&traffic=medium")
-        page.wait_for_function("() => window.ride && window.ride.game.onRun && window.ride.traffic && window.ride.game.stopAccess")
-        page.evaluate("() => { window.ride.paused = true; }")
-        before = page.evaluate(DRIVE, [STEP, 1, 24000])
-        if shot:   # (the picture drives there itself: the measured stop below starts from it)
-            print(json.dumps(page.evaluate(TO, [STEP, 12]), ensure_ascii=True))
-            page.wait_for_timeout(1500)
-            page.screenshot(path=shot)
-        stops = before + page.evaluate(DRIVE, [STEP, 1, 24000])
+        for stop in STOPS:
+            page.goto(f"{base}/index.html?line=city&trams=0")
+            page.wait_for_function("() => window.ride")
+            t = page.evaluate(TRIP, [stop, LINE])
+            assert t, f"no morning trip of line {LINE} at {stop}"
+            page.goto(f"{base}/index.html?line=city&radio=0&trams=0&trip={t['trip']}&day={t['date']}&stop={t['call'] - 1}&seed=1&traffic=medium")
+            page.wait_for_function("() => window.ride && window.ride.game.onRun && window.ride.crowd && window.ride.traffic && window.ride.game.stopAccess")
+            page.evaluate("() => { window.ride.paused = true; }")
+            if shot:   # (on from the stop before: to 12 m before this one, as the crowd stands there)
+                print(json.dumps(page.evaluate(TO, [STEP, stop, 12]), ensure_ascii=True))
+                page.wait_for_timeout(1500)
+                page.screenshot(path=f"{os.path.splitext(shot)[0]}-{stop}.png")
+            out.append(page.evaluate(DRIVE, [STEP, stop]))
+            print(json.dumps(out[-1], ensure_ascii=True), flush=True)
         browser.close()
-    return stops, errors
+    return out, errors
 
 
 def main_test(base):
@@ -106,18 +119,14 @@ def main_test(base):
             fails.append(what)
 
     stops, errors = run(base)
-    print(json.dumps(stops, ensure_ascii=True))
-    by = {s["id"]: s for s in stops}
-    st = by.get(STOP)
-    assert st and st["set"], f"the run did not come to {STOP}: {list(by)}"
-    check(st["kerb"] is not None and st["waiting"] > 0, f"a stop on the roadway, its kerb {st['kerb']} m out, {st['waiting']} waiting")
-    check(abs(st["set"]["v"]) <= 1.0 and st["set"]["left"] <= 3.0, f"its crowd sets off as the tram comes to a stand: {st['set']}")
-    check(st["inLane"] is None or (st["inLane"]["v"] <= 1.0 and st["arrive"] - st["inLane"]["clock"] < 3),
-          f"nobody in the car lane before: {st['inLane']}, the tram stood at {st['arrive']}")
-    check(st["left"] == 0, f"they board: {st['left']} left of {st['waiting']}")
-    check(st["off"] > 0 and st["walkers"] == st["off"], f"those off go on as walkers: {st['walkers']} of {st['off']}")
-    plat = [s for s in stops if s["kerb"] is None and s["set"]]
-    check(all(s["set"]["v"] > 1.0 for s in plat), f"at a platform they set off as it rolls in: {[(s['id'], s['set']['v']) for s in plat]}")
+    for st in stops:
+        assert st and st["arrived"], f"the run did not stand at its stop: {st}"
+        check(st["waiting"] > 0 and st["moved"] <= 0.1, f"{st['id']}: until the tram stands the {st['waiting']} waiting keep their places: {st['moved']} m off at most")
+        check(st["left"] == 0, f"{st['id']}: they board, the last {st['on']} s after it stood: {st['left']} left")
+        check(0 < st["fast"] <= RUN, f"{st['id']}: none faster than a run: {st['fast']} m/s")
+        if st["kerb"] is not None:
+            check(st["off"] > 0 and st["walkers"] == st["off"], f"{st['id']}: on the roadway those off go on as walkers: {st['walkers']} of {st['off']}")
+    check(stops[0]["kerb"] is not None and all(s["kerb"] is None for s in stops[1:]), f"the first on the roadway, the others at a platform: {[s['kerb'] for s in stops]}")
     check(errors == [], f"page errors {errors[:3]}")
     return fails
 
@@ -125,7 +134,7 @@ def main_test(base):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", help="another checkout, whose page is measured and not checked")
-    ap.add_argument("--shot", help="a picture 12 m before the stop, with --root")
+    ap.add_argument("--shot", help="a picture 12 m before each stop, with --root")
     a = ap.parse_args()
     root = os.path.abspath(a.root or serve.ROOT)
     if not all(os.path.exists(os.path.join(root, "data", f)) for f in NEEDS + ["city.roads.json", "city.lanes.json"]):

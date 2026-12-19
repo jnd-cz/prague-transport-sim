@@ -72,7 +72,7 @@ PAGE = """async () => {
   };
   const occupied = (p) => p.cars.flatMap((car) => [...car.c.actors.values()].filter((a) => (a.stage === 'seated' || a.stage === 'standing') && !a.counted).map((a) => ({ a, car })));
 
-  // One crowd, from the instances' world positions through a change of doors and into the saloon.
+  // One crowd, from the instances' world positions to the doors and into the saloon.
   // The people preparing to get off face their door, then walk away in their original clothes (#1382).
   {
     const THREE = await import('three');
@@ -111,7 +111,6 @@ PAGE = """async () => {
     };
     g._boardCrowd(st); draw(false);
     for (let i = 0; i < view.crowd.count; i++) { view.crowd.getMatrixAt(i, m); if (m.elements[5]) duplicate++; }
-    g._rebindCrowd(st); draw(false);
     for (let i = 0; i < 40 / H; i++) draw(true);
     p.ready(n);
     let recs;

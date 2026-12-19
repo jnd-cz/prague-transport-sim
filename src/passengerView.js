@@ -6,8 +6,7 @@
 // The frames (the maintainer's rules for #249): a passenger on the car (its floor or its entry steps) is drawn in the
 // car's own frame, a child of its model's node, so they sway, pitch and lean with the body and are hidden with it (the cab
 // view) and shown with it (the mirror, the outside views); one on the platform is drawn in the world, on the car's frame
-// without its lean (the platform does not lean with the body); while the tram still rolls in, on the car's frame where it
-// will stand (_standLevel: on a curve the car as it is points elsewhere). The switch is at the platform's edge. The counted passengers
+// without its lean (the platform does not lean with the body). The switch is at the platform's edge. The counted passengers
 // (above the 105 places) are drawn only on the steps and outside. A boarder first seen at the queue walks there from one of
 // the stop crowd's places (src/gameView.js crowdSpots), which then stays empty; a runner, or one who walked in while the tram
 // stood (src/game.js runners, the boarder's `who`), is the same figure on: their key, look and place go on into the queue and
@@ -17,7 +16,6 @@
 import * as THREE from 'three';
 import { walkOff, walkOffStep } from './platformRules.js';
 import { passengerPerson } from './passengers/consist.js';
-import { T3 } from './tram.js';
 import { buildOf } from './people.js';
 import { SHIRTS } from './models.js';
 
@@ -32,7 +30,6 @@ const LEAVE = 3; // s an alighter walks on after the core lets them go, where th
 const OFF_SHORT = 0.3, OFF_PAST = 2, OFF_MIN = 3, OFF_MAX = 90, TURN_V = 4;
 const TURN_BACK = new THREE.Matrix4().makeRotationY(Math.PI / 2); // (src/people.js multiplies a record's matrix by its TURN)
 const UP = new THREE.Vector3(0, 1, 0);
-const STEP_BACK = 0.3; // m: the tram stood elsewhere than they set off for: over this much off, they walk to their place there
 
 export class PassengerView {
   constructor() {
@@ -64,9 +61,6 @@ export class PassengerView {
     let changed = false;
     game.pax.cars.forEach((car, k) => {
       const node = cars[k], level = this._level(node);
-      // (the stop's crowd on its way while the tram rolls in: src/game.js _boardCrowd, the core's x `ahead` m further on)
-      const coming = st?.crowdBound && !st.arrived && st.crowdFor != null, ahead = coming ? st.crowdFor - game.tram.s : 0;
-      const stand = coming ? this._standLevel(node, st.crowdFor, k) : null;
       for (const a of car.c.actors.values()) {
         // (the counted ones are drawn on the steps and outside only)
         if (a.counted && a.aboard && !a.legPose) continue;
@@ -122,13 +116,7 @@ export class PassengerView {
           s.off = null;
         } else {
           // on the platform: the car's frame without its lean; a boarder new at the queue walks from a crowd place
-          const there = !!stand && a.tag === st.i && !a.aboard && !a.exiting, frame = there ? stand : level;
-          const p = this._onLevel(frame, a.x - (there ? ahead : 0), a.y, a.z, this._o);
-          if (!there && s.there && s.lastOut) {
-            const off = s.lastOut.p.clone().sub(p);
-            if (off.length() > STEP_BACK) { s.off = off; s.t ??= t; }
-          }
-          s.there = there;
+          const p = this._onLevel(level, a.x, a.y, a.z, this._o);
           if (!s.last && who && !a.aboard) this._fromWho(s, who, p);
           else if (!s.last && a.tag === st?.i && !a.runner && !a.aboard) {
             if (a.spot != null) this._ownSpot(s, st, gameView, a.spot);
@@ -148,7 +136,7 @@ export class PassengerView {
               motion = v > RUN_V ? 'Run' : 'Walk';
             }
           }
-          const yaw = heading ?? frame.yaw + (a.heading ?? 0); // (the world's, as an object's rotation about the up)
+          const yaw = heading ?? level.yaw + (a.heading ?? 0); // (the world's, as an object's rotation about the up)
           this._q.setFromAxisAngle(UP, yaw);
           // Use the walker's build in the crowd and ease into the measured saloon fit over
           // the gap between the first queue row and the edge, before the first step.
@@ -214,24 +202,6 @@ export class PassengerView {
     if (L.z.dot(this._ez.set(e[8], e[9], e[10])) < 0) L.z.negate();
     L.y.crossVectors(L.z, L.x).normalize(); // (up along the car's pitch)
     L.yaw = Math.atan2(-L.x.z, L.x.x);
-    return L;
-  }
-
-  // car k's frame without its lean where it will stand, the set's front at s: its middle between its bogies' pivots, its axis
-  // their chord (src/game.js _boardCrowd places the crowd in it). Its height over the rails there is the car's as it is
-  _standLevel(node, s, k) {
-    const g = this.game, tr = g.tram, mid = s - (tr.length / tr.cars) * (k + 0.5), half = T3.bogies / 2, e = node.matrixWorld.elements;
-    const L = node.userData.paxStand || (node.userData.paxStand = { o: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), yaw: 0, for: null, route: null });
-    if (L.for !== s || L.route !== g.route) {
-      const a = g.route.at(mid + half), b = g.route.at(mid - half), za = g.profile.height(mid + half), zb = g.profile.height(mid - half);
-      const now = tr.s - (tr.length / tr.cars) * (k + 0.5);
-      L.for = s; L.route = g.route;
-      L.o.set((a.x + b.x) / 2, (za + zb) / 2 + e[13] - (g.profile.height(now + half) + g.profile.height(now - half)) / 2, -(a.y + b.y) / 2);
-      L.x.set(a.x - b.x, za - zb, -(a.y - b.y)).normalize();
-      L.z.crossVectors(L.x, UP).normalize();
-      L.y.crossVectors(L.z, L.x).normalize();
-      L.yaw = Math.atan2(-L.x.z, L.x.x);
-    }
     return L;
   }
 

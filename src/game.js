@@ -31,7 +31,7 @@ import { EXCHANGE, LineJunctions, STAND } from './lineJunctions.js';
 import { createConsist, READY_DIST } from './passengers/consist.js';
 import { carTypeOf } from './carTypes.js';
 import { Feeding } from './electric.js';
-import { CROWD_MAX, crowdComes, crowdPerson, crowdPlaces, platformsOf, stopOf } from './platformRules.js';
+import { CROWD_MAX, crowdPerson, crowdPlaces, platformsOf, stopOf } from './platformRules.js';
 
 // Passenger demand by time of day and a stop's crowd: src/stopCrowd.js (one rule with a run on the city's page, #1203)
 import { demandAt, crowdAt } from './stopCrowd.js';
@@ -55,14 +55,12 @@ export const WALK_V = [1.2, 0.3], RUN_V = [3.4, 0.6], RUN_IF = 2, RUN_HOPE = 8, 
 // (#942) one walking or running in joins their door from where they are once this near it along the platform (m) with the doors
 // passable, and goes on at their own pace: with nobody at the door straight to the step foot (src/passengers/boarding-state.js)
 export const JOIN_D = 2.5;
-// (#945) the stop's crowd sets off for the doors as the tram rolls in (src/platformRules.js crowdComes),
-// to where its front will stand: the sign, or behind a tram standing in the way (standing REBIND_D m or more from there, a
-// driver stopping short, they pick their doors again on its arrival from where they stand); each at a pace by the way to
+// (#945) the stop's crowd sets off for the doors once the tram stands at the stop (_boardCrowd), each at a pace by the way to
 // their door (COME_PACE: a walk up to the first m, rising evenly to a jog from the second on, m/s; the time to a door grows with
 // its distance), and picks the door where they would be up
 // soonest: after their walk, or after those bound for it before them (DOOR_SERVE s each: a door's two lanes let a pair up about every
 // 1.7 s, #945's measurements), whichever is later; the nearest of all chooses first
-const REBIND_D = 4, COME_PACE = [[6, 1.3], [20, 2.6]], DOOR_SERVE = 0.85;
+const COME_PACE = [[6, 1.3], [20, 2.6]], DOOR_SERVE = 0.85;
 const comePace = (d) => { const [[d0, v0], [d1, v1]] = COME_PACE; return d <= d0 ? v0 : d >= d1 ? v1 : v0 + (v1 - v0) * (d - d0) / (d1 - d0); };
 
 export class Game {
@@ -1178,29 +1176,27 @@ export class Game {
   }
 
   // those waiting at the stop when the tram comes (#249; the maintainer, 2026-11-29: "the people wanting to board come to the
-  // doors as soon as the tram stops"; #945: as it rolls in, to where it will stand, `ahead` m on from where it is): each from where
-  // they stand in its crowd (src/platformRules.js crowdPlaces, the places drawn) to the door that takes them least time (their walk
-  // at the pace for its length, COME_PACE, plus DOOR_SERVE for each bound for it before them), the nearest of all first, so that a
-  // door's queue is in the order they come to it; one bound for a car with no room left goes to the one with the most
-  // (src/passengers/consist.js board's soft). Those over the crowd's places (CROWD_MAX) to the car with the most room, as before.
-  // They are placed in their car's frame where it will stand (the track may bend between here and there), `ahead` m further
-  // along it for now; while the car moves on, pax.shift brings them back by its way (_updateStops). So they stay where they stand
-  // in the car's frame there, where they are drawn (src/passengerView.js _standLevel): on a curve, in the car's as it is, they stood
-  // on the road and slid to the platform (Staroměstská, Karlovy lázně: the maintainer, 2026-12-19)
-  _boardCrowd(st, ahead = 0) {
+  // doors as soon as the tram stops"): each from where they stand in its crowd (src/platformRules.js crowdPlaces, the places drawn)
+  // to the door that takes them least time (their walk at the pace for its length, COME_PACE, plus DOOR_SERVE for each bound for it
+  // before them), the nearest of all first, so that a door's queue is in the order they come to it; one bound for a car with no room
+  // left goes to the one with the most (src/passengers/consist.js board's soft). Those over the crowd's places (CROWD_MAX) to the car
+  // with the most room, as before. Until the tram stands they keep their places on the platform, wherever it is (the maintainer,
+  // 2026-12-19): from #945 on they set off as it rolled in, in the frame of a car still up to 60 m away, and on a curve stood on the
+  // road and slid to the platform with it (Staroměstská, Karlovy lázně)
+  _boardCrowd(st) {
     const tr = this.tram, pitch = tr.length / tr.cars, places = crowdPlaces(st, Math.min(st.waiting, CROWD_MAX)), doors = [];
-    for (let k = 0; k < tr.cars; k++) for (const d of this.pax.cars[0].c.layout.doors) doors.push({ k, id: d.id, s: this.doorS(k, d.id) + ahead, free: 0 });
+    for (let k = 0; k < tr.cars; k++) for (const d of this.pax.cars[0].c.layout.doors) doors.push({ k, id: d.id, s: this.doorS(k, d.id), free: 0 });
     const order = this._pickDoors(places.map((p, j) => ({ p, j, along: p.along })), doors);
     // (in the car's frame: its middle between its bogies' pivots, its axis their chord, as the car is drawn, src/articulated.js)
     const frames = [];
     for (let k = 0; k < tr.cars; k++) {
-      const mid = tr.s + ahead - pitch * (k + 0.5), a = this.route.at(mid + T3.bogies / 2), b = this.route.at(mid - T3.bogies / 2);
+      const mid = tr.s - pitch * (k + 0.5), a = this.route.at(mid + T3.bogies / 2), b = this.route.at(mid - T3.bogies / 2);
       const l = Math.hypot(a.x - b.x, a.y - b.y) || 1;
       frames.push({ ox: (a.x + b.x) / 2, oy: (a.y + b.y) / 2, ux: (a.x - b.x) / l, uy: (a.y - b.y) / l });
     }
     for (const { p, j, d, walk } of order) {
       const f = frames[d.k], w = this.route.offset(p.along, p.lat), dx = w.x - f.ox, dy = w.y - f.oy;
-      this.pax.board(1, st.i, { car: d.k, door: d.id, soft: true, x: dx * f.ux + dy * f.uy + ahead, z: dx * f.uy - dy * f.ux, spot: j, person: crowdPerson(w.x, -w.y), pitch, approach: comePace(walk) });
+      this.pax.board(1, st.i, { car: d.k, door: d.id, soft: true, x: dx * f.ux + dy * f.uy, z: dx * f.uy - dy * f.ux, spot: j, person: crowdPerson(w.x, -w.y), pitch, approach: comePace(walk) });
     }
     if (st.waiting > places.length) this.pax.board(st.waiting - places.length, st.i);
   }
@@ -1221,17 +1217,6 @@ export class Game {
       q.walk = Math.abs(q.along - q.d.s);
     }
     return order.sort((a, b) => a.walk - b.walk || a.i - b.i);
-  }
-
-  // (#945) the tram stands elsewhere than the crowd set off for: those still on the platform pick their door again from where they
-  // stand (along the set: each car's frame pitch m from the next, a straight platform; the same figures on), at the pace for the way left
-  _rebindCrowd(st) {
-    const tr = this.tram, pitch = tr.length / tr.cars, doors = [];
-    for (let k = 0; k < tr.cars; k++) for (const d of this.pax.cars[0].c.layout.doors) doors.push({ k, id: d.id, s: d.x - pitch * k, free: 0 });
-    const taken = this.pax.takeWaiting(st.i).map((p) => ({ ...p, along: p.x - pitch * p.car }));
-    for (const { d, walk, car, x, z, spot, person, id } of this._pickDoors(taken, doors)) {
-      this.pax.board(1, st.i, { car: d.k, door: d.id, soft: true, x: x + (car - d.k) * pitch, z, spot, person, pitch, approach: comePace(walk), from: id });
-    }
   }
 
   // is anybody running for the tram at this stop whom the driver waits for (the autopilot keeps its doors open): until the tram is
@@ -1413,21 +1398,9 @@ export class Game {
       st.readySet = true;
       this.pax.ready(Math.round((this.pax.aboard - this.pax.toAlight) * st.alightFrac));
     }
-    // (#945) the boarders on the platform stay where they stand while the set moves on (placed in their car's frame: _boardCrowd);
-    // the stop's crowd sets off for the doors as the tram rolls in slowly enough, to where its front will have stopped
+    // (#945) the boarders on the platform stay where they stand while the set moves on (placed in their car's frame: _boardCrowd)
     if (this._paxS != null && tram.s !== this._paxS) this.pax.shift(tram.s - this._paxS);
     this._paxS = tram.s;
-    this.pax.lead(st.crowdBound && !st.arrived ? Math.max(0, st.crowdFor - tram.s) : 0); // (they make for the doors' places at the stop point)
-    if (!st.crowdBound && !st.done && st.waiting > 0 && crowdComes(st, tram.s, tram.v, st.zone[1])) {
-      st.crowdBound = true;
-      this.pax.waitDepth(st.walk.wait); // (they wait beside the doors as deep as the platform allows: src/platformRules.js stopWalk)
-      this.pax.hold(true); // (to the places beside the doors, not onto the steps, until the alighters are set on arrival)
-      // (where its front will stand: the sign, or 2 m behind a tram standing in the way, as the autopilot stops, src/autopilot.js TRAM_GAP)
-      let front = Math.min(st.zone[1], st.target);
-      for (const ai of this.aiTrams) if (Math.abs(ai.v) < 0.3 && ai.s - ai.length - 2 > tram.s && ai.s - ai.length - 2 < front) front = ai.s - ai.length - 2;
-      st.crowdFor = Math.max(tram.s, front);
-      this._boardCrowd(st, st.crowdFor - tram.s);
-    }
     if (at && !st.arrived) {
       this.audio.announcements?.preload(st.i + 1);
       st.arrived = true;
@@ -1441,13 +1414,9 @@ export class Game {
       st.alightSet = true;
       const carry = this.pax.toAlight;
       st.alight = carry + this.pax.alight(Math.round((this.pax.aboard - carry) * st.alightFrac));
-      if (!st.crowdBound) { // (the tram came in too fast for crowdComes: the crowd sets off now)
-        st.crowdBound = true;
-        this.pax.waitDepth(st.walk.wait);
-        this._boardCrowd(st);
-      } else if (Math.abs(tram.s - st.crowdFor) >= REBIND_D) this._rebindCrowd(st);
+      this.pax.waitDepth(st.walk.wait); // (they wait beside the doors as deep as the platform allows: src/platformRules.js stopWalk)
+      this._boardCrowd(st);
       st.boarders = st.waiting; // (how many waited when the tram came: the stop crowd's places, src/gameView.js)
-      this.pax.hold(false);
     }
     // the exchange through the open doors is the passengers' own (src/passengers/consist.js); with the set full and everybody
     // off, those left wait for the next tram
@@ -1483,8 +1452,7 @@ export class Game {
     st.done = true;
     // (#249: whoever still waits for this tram stays on the platform; the counts and places checked once a stop)
     const needed = neededStop(st); // (src/stopRules.js)
-    this.pax.hold(false);
-    if (st.alightSet || st.crowdBound) {
+    if (st.alightSet) {
       // (one who walked or ran in and was still at the doors: back on the platform, where their door was, the same figure)
       const back = [];
       st.waiting -= this.pax.abandon(st.i, back);
