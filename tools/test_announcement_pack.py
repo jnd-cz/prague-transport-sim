@@ -22,7 +22,7 @@ class Authoring(unittest.TestCase):
         self.catalogue = self.root / "manifest.json"
         pack.write_json(self.catalogue, {
             "source": {}, "lines": {}, "names": {"Anděl": "stop-a"}, "platformNames": {},
-            "platformClips": {"platform-a": "stop-a"},
+            "platformClips": {"platform-a": "stop-a"}, "notices": {"platform-a": {"metro": [17520, 86520]}},
             "voices": ["Aoede"], "packs": {"Aoede": {
                 codec: {"path": f"base.{codec}.pack", "size": 6} for codec in pack.CODECS}},
             "segments": {
@@ -57,6 +57,7 @@ class Authoring(unittest.TestCase):
         self.assertEqual(result["voices"], ["Jana"])
         self.assertEqual(result["names"], {"Anděl": "stop-a"})
         self.assertEqual(result["platformClips"], {"platform-a": "stop-a"})
+        self.assertEqual(result["notices"], {"platform-a": {"metro": [17520, 86520]}})
         self.assertEqual({p.name for p in output.iterdir()}, {"manifest.json", "voice.opus.pack", "voice.mp3.pack"})
         for codec in pack.CODECS:
             file = result["packs"]["Jana"][codec]

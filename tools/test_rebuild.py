@@ -1028,6 +1028,8 @@ class ByNeedTest(unittest.TestCase):
                 return out
             for n, rec in recs.items():
                 for f in rec["inputs"]:
+                    if f in stepcache.DERIVED:  # (the extract's hash beside it, written by whichever step asks first)
+                        continue
                     writers = [w for w in order[:order.index(n)] if w in recs and f in recs[w]["outputs"]]
                     later = [w for w in order[order.index(n) + 1:] if w in recs and f in recs[w]["outputs"]]
                     self.assertFalse(later and not writers, f"{n} read {f}, which {later} writes after it in the list")

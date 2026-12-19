@@ -14,12 +14,14 @@ import { ROWS, rowKeys, actionOf } from './keys.js';
 import { BUTTONS, LT, RT } from './gamepad.js';
 import { MAIN, SIDE } from './touch.js';
 import { volume } from './audio.js';
+import { initPedalMenu } from './pedalMenu.js';
+import { keepPedalCalibration, PEDAL_KEY } from './pedals.js';
 
 const TABS = ['drive', 'gameplay', 'graphics', 'audio', 'vehicles', 'controls', 'data', 'about'];
 const STORE = 'tram.settings';
 export const PERF_KEY = 'tram.perfSend'; // 'always', 'never'; none: ask after a shift (src/perfTest.js offerPerf)
 // what Reset clears: this store and the keys of the settings that keep themselves (the line and the language stay)
-const RESET = [STORE, PERF_KEY, 'tram.gfx', 'tram.fleet', 'tram.livery', 'tram.sounds', 'tram.volume',
+const RESET = [STORE, PERF_KEY, PEDAL_KEY, 'tram.gfx', 'tram.fleet', 'tram.livery', 'tram.sounds', 'tram.volume',
   'tram.announcementVoice', 'tram.announcementDistance', 'tram.announcementVolume'];
 
 // a standard-layout pad (src/gamepad.js's button numbers): where each is drawn and its name
@@ -84,9 +86,11 @@ export function initMenu({ audio }) {
   const kept = [...document.querySelectorAll('#menu [data-keep]')];
   const store = read();
   const keep = () => store.keep !== false;
+  initPedalMenu(keep);
   $('optKeep').checked = keep();
   $('optKeep').addEventListener('change', () => {
     store.keep = $('optKeep').checked;
+    keepPedalCalibration(store.keep);
     store.values = store.keep ? Object.fromEntries(kept.map((el) => [el.id, valueOf(el)])) : {};
     write(store);
   });

@@ -280,9 +280,11 @@ export class Hud {
       const sig = game.signals.find((g) => g.s > tram.s - 1);
       if (sig && sig.s - tram.s < 220) {
         const d = Math.round(sig.s - tram.s);
+        const dir = sig.show?.goDir;
+        const way = sig.state !== 'stop' && ['left', 'straight', 'right'].includes(dir) ? ' · ' + t(`dirShort.${dir}`) : '';
         const text = sig.gauntlet
           ? t('chip.gauntlet', { d, state: t(sig.state === 'go' ? 'gaunt.go' : 'gaunt.wait') })
-          : t('chip.signal', { d, state: t(`sig.${sig.state}`) });
+          : t('chip.signal', { d, state: t(`sig.${sig.state}`) }) + way;
         chips.push(`<div class="chip ${sig.state === 'go' ? 'ok' : 'bad'}">${text}</div>`);
       }
       if (ahead) chips.push(`<div class="chip">${t('chip.limit', { v: ahead.v, d: Math.round(ahead.d) })}</div>`);

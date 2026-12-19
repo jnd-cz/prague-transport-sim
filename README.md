@@ -286,7 +286,13 @@ výsledky: Jet dál volně (po vykolejení Zpět na koleje, body za vykolejení 
 nebo Zpět do menu. Výhybku přehozenou proti trase pořadí hra ohlásí; přehozenou zpět, než k ní tramvaj dojede, se nic
 nestane. Projetá je **sjetí z trasy** (−150) a karta nabídne cestu zpět: do další zastávky, nejkratší cestu dál (vynechané
 zastávky se počítají jako projeté), zpět do zastávky obsloužené před výhybkou, pořadí znovu, nebo jeho konec; vybranou
-cestu ukazuje horní lišta, minimapa a štítky výhybek, a kde tramvaj na trasu najede, pořadí pokračuje. Body na pořadí
+cestu ukazuje horní lišta, minimapa a štítky výhybek, a kde tramvaj na trasu najede, pořadí pokračuje.
+Na konečné můžete zvolit jiné nabízené nástupiště pro výstup či nástup. Po zastavení a otevření dveří se srážka
+sníží ze 150 na **30 bodů**. Objížďky nad 10 km najdete za kratšími možnostmi. Kde není cesta vpřed, můžete
+vycouvat před výhybku. Na trojúhelníku jeďte nejdřív celým vlakem za výhybku, podle pokynů zacouvejte na druhou
+kusou kolej a pokračujte vpřed. Před změnou směru vždy zastavte (Page Down vzad, Page Up vpřed).
+
+Body na pořadí
 stojí i jízda s otevřenými dveřmi (100), samovolný pohyb proti zvolenému směru (30), ploché body z zablokovaných kol (40) a bdělostní pedál, je-li v menu
 zapnutý (50). Stojí-li tramvaj na pořadí před odjezdem z konečné (nebo z jiné zastávky) déle než minutu a půl,
 nabídne tlačítko pod horní lištou a klávesa **T** čekání přeskočit: čas běží 20× rychleji, řídí autopilot (popojíždí za
@@ -312,7 +318,9 @@ v tomto zařízení:
   nebo starší), uložený v prohlížeči; den se čte z nejnovějšího, který ho pokrývá, jinak z jízdního řádu hry. Web hry
   navíc každou noc ukládá jízdní řád PID do archivu (dny posledního měsíce s jejich změnami a dny dopředu): den ze
   staršího jízdního řádu má v nabídce značku *(archiv)* a pořadí vozů si vezme z jízdního řádu vydaného ve stejný
-  typ dne (PID řadí spoje podle pořadí jen pro typ dne, kdy jízdní řád vydal).
+  typ dne (PID řadí spoje podle pořadí jen pro typ dne, kdy jízdní řád vydal). Trasy spojů každého jízdního řádu
+  hra položí na koleje města sama, i ty, které jízdní řád hry nezná (odklony, nové linky); spoj, jehož trasa po
+  kolejích města nevede, má v seznamu poznámku proč.
 - **O hře:** verze, autoři a licence, co je nového, zdrojový kód.
 
 Za jízdy otevře **Nastavení** na panelu pauzy (P) tytéž karty: grafika, zvuk a data platí hned, volby samotné směny
@@ -323,9 +331,10 @@ Podrobně:
 - Automatické výhybky, výchozí zapnuté (palubní počítač staví každou výhybku rádiem místo trolejových kontaktů; ve
   městě výhybky trasy spoje a cesty k cílové zastávce); přehled výkonu
   (FPS, doba snímku, volání kreslení, trojúhelníky, paměť JS); Test výkonu a Referenční test (minuta autopilotu na pevném
-  úseku, [Testování](#testování)).
-- Rozlišení obrazu: automaticky (při pomalých snímcích hra sama kreslí méně bodů, a vrátí se zpět, když to nepomohlo),
-  nebo pevně 100 %, 75 % či 50 %; vyhlazování hran jde vypnout (stránka se znovu načte). Obojí si prohlížeč pamatuje.
+  úseku, [Testování](#testování)). Při středním nebo silném provozu test zopakuje prvních 15 sekund jízdy
+  se slabým provozem. Rozlišení a vyhlazování hran zůstanou stejné.
+- Hra ve výchozím nastavení drží rozlišení na 100 %. V menu lze zvolit 75 %, 50 % nebo automatické snížení
+  při pomalém vykreslování. Vyhlazování hran jde vypnout (stránka se znovu načte). Prohlížeč si obě volby pamatuje.
 - Model tramvaje: podrobný a pohyblivý (spojení „Tatra T3“ od SimonStrikesBack, CC BY 4.0, a „Tatra T3“ od
   Jakuba Váji (conflig), CC BY-NC 4.0, obojí na Sketchfabu; celek CC BY-NC 4.0): dveře, sběrač, brzdová světla
   a čelisti kolejnicových brzd se řídí hrou, druhý vůz soupravy visí na spřáhle; podrobný klasický (samotný model
@@ -347,6 +356,7 @@ Podrobně:
 - Hlášení zastávek: vyberte hlas Aoede, Algieba či Sulafat nebo dostupný český hlas prohlížeče a nastavte jeho
   hlasitost. Hlášení zazní na začátku směny a pak 100 m nebo 50 m před označníkem či po zastavení. Hra stáhne
   celý soubor vybraného hlasu a jednotlivé nahrávky z něj připravuje místně. Hlášení je slyšet i v kabině.
+  Podle nástupiště řekne také přestup na metro nebo vlak, pokud v tu dobu jezdí, a výstup do vozovky (ten ne ve výchozí zastávce).
   [Jak vytvořit vlastní hlas hlášení](docs/announcement-packs.md).
 - Balíčky (Vozidla a doplňky): od jiných autorů (tramvaj, nátěr, zvuky nebo vozový park), instalované ze souboru .zip, ze
   složky nebo z adresy, i celý komplet v jednom archivu. Hra každý před nabídnutím zkontroluje (soubory, licenci,
@@ -400,6 +410,20 @@ vašem prstu. Vůz stojí na zajišťovací brzdě: Y ji odbrzdí, teprve pak j�
 | Back / Share | pohled ze stanoviště nebo zvenku |
 | Start / Options | pauza |
 | L3 | zrcátko |
+
+### S fyzickými pedály
+
+V nabídce zvolte **Pokročilé** ovládání a ruční řízení. Připojte G29 přes USB, stiskněte tlačítko na volantu
+a nechte oba pedály nejdřív uvolněné. Podpora vychází z rozložení naměřeného ve Firefoxu ve Windows 11.
+
+U jiné sady nebo jiného rozložení G29 vyberte zařízení v **Ovládání → Fyzické pedály**. Zaznamenejte klidovou
+polohu, plný plyn, plnou brzdu, oba pedály současně a návrat do klidu. Prohlížeč musí vidět dvě samostatné osy
+na jednom zařízení. Po kalibraci se toto zařízení používá jen pro pedály. Před rozjezdem uvolněte parkovací brzdu
+klávesou `R`. Stejnou klávesou vůz zase zaparkujete.
+
+Plný rozsah každého pedálu odpovídá 40° řadiče HG 14 ve voze T3. Na konci brzdového pedálu se přidá
+kolejnicová brzda na zadním podvozku od 92,5 % rozsahu a na obou podvozcích od 98,75 %.
+Po pauze nebo opětovném připojení nejprve oba pedály uvolněte.
 
 ## Autopilot
 

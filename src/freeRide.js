@@ -118,6 +118,21 @@ export function depotEdges(graph, routed) {
   return out;
 }
 
+// A single switch's lamp, Tab choices and guide use the same leg keys and the same approach as
+// tools/city_placement.py lamp_names. A change of a few cm matters on interlaced track (#1415).
+export function lampNames(g, sw, shows) {
+  const x = g.nodeX[sw.node], y = g.nodeY[sw.node], t = sw.trunk;
+  const back = g.pointAlong(t >> 1, t & 1, 3), hx = x - back[0], hy = y - back[1];
+  const a = sw.legs.map((leg) => {
+    const p = g.pointAlong(leg >> 1, leg & 1, LEG_LOOK), vx = p[0] - x, vy = p[1] - y;
+    return Math.atan2(hx * vy - hy * vx, hx * vx + hy * vy);
+  });
+  if (a.length === 2 && shows === 'sides') return new Map(sw.legs.map((leg, i) => [leg, a[i] > a[1 - i] ? 'left' : 'right']));
+  let k = a.reduce((best, v, i) => (Math.abs(v) < Math.abs(a[best]) ? i : best), 0);
+  if (a.length === 2 && shows === 'other') k = 1 - k;
+  return new Map(sw.legs.map((leg, i) => [leg, i === k ? 'straight' : a[i] > a[k] ? 'left' : 'right']));
+}
+
 export class FreeRide {
   // `graph`: TrackGraph; `tracks`: src/cityTracks.js records (each with `e` and `zs`); `step`: m between an edge's
   // heights; `start`: { edge, off, dir }; `length`: the tram's (m); `drive`: data/city.drive.json (tools/edge_drive.py:
@@ -193,6 +208,27 @@ export class FreeRide {
     return null;
   }
 
+  // Replace only the part of the run ahead of the fork. The player may have moved on while the
+  // card was open, so check the pieces already driven before adopting a different platform.
+  takePlatform(rec, fork) {
+    const L = this.line, i = this.place.i, P = this.route.pieces;
+    const k = P.findIndex((p) => Math.abs(p.s0 - this.left.at) < 0.01 && p.s1 > p.s0);
+    const choice = rec.changes.at(-1), target = rec.stops[choice.n][1];
+    if (k < 0 || k > i || this.s - L.s0 > target) return false;
+    for (let a = k; a <= i; a++) {
+      const q = rec.edges[fork + a - k];
+      if (!q || P[a].edge !== q[0] || P[a].dir !== q[1]) return false;
+    }
+    const j = fork + i - k, p = P[i], b = rec.edges[j][3];
+    if ((b - this.place.off) * p.dir < 0) return false;
+    let s = 0;
+    L.rec = rec;
+    L.at = rec.edges.map((q) => { const at = s; s += Math.abs(q[3] - q[2]); return at; });
+    for (const st of L.stops) st.id = rec.stops[st.n][0];
+    this._join(j);
+    return true;
+  }
+
   // Back on the timetable's route left by a switch (#1261): where the tram's piece lies on one of the record's pieces
   // ahead of where it left and the ride's way on from it lies along the record for REJOIN m (or to its end), the ride
   // follows the route again from there: the pieces driven, this one to the record piece's end, the record's after it,
@@ -217,18 +253,22 @@ export class FreeRide {
         m += Math.abs(r[3] - r[2]);
       }
       if (!ok) continue;
-      const atRide = p.k ? p.s0 + (off - p.from) / p.k : p.s0, atRec = L.at[j] + Math.abs(off - a);
-      const s0 = atRide - atRec, tail = R.slice(j + 1).map((q) => q.slice(0, 4)), piece = (q) => [q.edge, q.dir, q.from, q.to];
-      const q = tail.length ? tail[tail.length - 1] : [p.edge, p.dir, p.from, b];
-      const pieces = [...P.slice(0, i).map(piece), ...(tail.length ? [[p.edge, p.dir, p.from, b], ...tail.slice(0, -1)] : []),
-        ...walk(this.graph, q[0], q[1], q[2], AHEAD)];
-      Object.assign(L, { s0, s1: s0 + L.rec.length, last: i + tail.length });
-      for (const st of L.stops) st.s = s0 + L.rec.stops[st.n][1];
-      this.left = null;
-      this._make(pieces);
+      this._join(j);
       return true;
     }
     return false;
+  }
+
+  _join(j) {
+    const L = this.line, R = L.rec.edges, [,, a, b] = R[j], P = this.route.pieces, i = this.place.i, p = P[i];
+    const s0 = this.s - L.at[j] - Math.abs(this.place.off - a), tail = R.slice(j + 1), piece = (q) => [q.edge, q.dir, q.from, q.to];
+    const q = tail.length ? tail.at(-1) : [p.edge, p.dir, p.from, b];
+    const pieces = [...P.slice(0, i).map(piece), ...(tail.length ? [[p.edge, p.dir, p.from, b], ...tail.slice(0, -1)] : []),
+      ...walk(this.graph, q[0], q[1], q[2], AHEAD)];
+    Object.assign(L, { s0, s1: s0 + L.rec.length, last: i + tail.length });
+    for (const st of L.stops) st.s = s0 + L.rec.stops[st.n][1];
+    this.left = null;
+    this._make(pieces);
   }
 
   // The route's stops ahead of s, each { id, name, target (where the front stops), request, n (its index in the route's
@@ -292,6 +332,47 @@ export class FreeRide {
     this._make([...kept, ...walk(this.graph, p.edge, p.dir, p.from, AHEAD + Math.abs(this.place.off - p.from))]);
   }
 
+  // Back over the fork just taken. Once clear, the run's usual requests set the booked way again.
+  // On a triangle drive into the first stub, back onto the second and drive out. Only remake the
+  // track behind the car when it is standing entirely on the first stub. The cab stays at its offset.
+  shuntStep(tram) {
+    const h = this.shunt, P = this.place;
+    const ready = ([sw, leg]) => sw.freeFor(P) && sw.request(leg, P) && sw.still;
+    if (!h.triangle) {
+      if (this.s > this.left.at - 1) {
+        // A driver who stopped beyond the frog may have released the original lock.
+        if (tram.eq.direction === -1 && this.s >= this.left.at && !ready(h.entry)) return 'wait';
+        return 'back';
+      }
+      const p = this.route.pieces[P.i], q = this.line.rec.edges[h.fork - 1];
+      if (q && p.edge === q[0] && p.dir === q[1]) this._join(h.fork - 1);
+      else this.remake();
+      this.shunt = null;
+      return 'forward';
+    }
+    const { back, legs, into } = h.triangle;
+    if (!h.backing) {
+      const a = into.at(-1);
+      if (P.edge !== a[0] || (P.off - a[2]) * a[1] < tram.length + 1) return 'enter';
+      if (Math.abs(tram.v) > 0.05) return 'stop';
+      if (!ready(legs[0]) || !ready(legs[1])) return 'wait';
+      const pieces = back.map(([e, d, x, y]) => [e, -d, y, x]).reverse();
+      const driven = Math.abs(P.off - a[2]);
+      this._make(pieces);
+      P.seek(this.route.pieces.at(-1).s0 + driven);
+      this.left.at = 0;
+      ready(legs[0]); ready(legs[1]);
+      h.backing = true;
+    }
+    if (P.edge !== back.at(-1)[0] || this.s > this.route.pieces[0].s1 - 1) return 'back';
+    if (Math.abs(tram.v) > 0.05) return 'stop';
+    if (!ready(legs[2])) return 'wait';
+    this.shunt = null;
+    this.remake();
+    this.ask();
+    return 'forward';
+  }
+
   // after each step of the tram: its requests ahead (the route's legs, or free the legs its way was made by: held for
   // it until it passes, #35), a timetable's route's end passed; a switch trailed on the way may have turned one the
   // route faces further on (a loop), and the route runs out
@@ -299,7 +380,8 @@ export class FreeRide {
     // (past a timetable's route's end the track as the switches lie now: a loop's trailed on the way may have turned one)
     if (this.following && this.place.s > this.line.s1) { this._leave('end'); this.remake(); }
     // (off the route by a switch: on it again where the way meets it, #1261)
-    if (this.left && this.left.why !== 'end') this.rejoin();
+    if (this.shunt?.backing) return;
+    if (this.left && this.left.why !== 'end' && !this.shunt) this.rejoin();
     // (a switch another tram holds: on a timetable's route the tram waits for it, as at a signal; free, its way is
     // made again as the switch lies)
     // (no further than the tram ahead, `lead` m on: src/cityTrams.js, a queued tram's requests)
@@ -414,22 +496,19 @@ export class FreeRide {
       const legs = this.legs?.get(p.facing.trunk) ?? [...p.facing.legs].sort((a, b) => side(b) - side(a));
       let paths = this._corner(p.facing);
       const corner = new Set(paths.flatMap((q) => q.steps.map((x) => x[0]))).size;
-      if (corner < 2) paths = legs.map((leg) => ({ steps: [[p.facing, leg]], out: leg }));
-      else {
+      if (corner < 2 && legs.length === 2) {
+        const names = lampNames(g, p.facing, this.lampShows?.get(p.facing.trunk));
+        paths = legs.map((leg) => ({ steps: [[p.facing, leg]], out: leg, name: names.get(leg) }));
+      } else {
+        if (corner < 2) paths = legs.map((leg) => ({ steps: [[p.facing, leg]], out: leg }));
         // (left to right by where each way out heads: LEG_LOOK m along its last leg, seen from the first switch)
         const turn = (q) => { const t = g.pointAlong(q.out >> 1, q.out & 1, LEG_LOOK), v = [t[0] - here[0], t[1] - here[1]]; return Math.atan2(h[0] * v[1] - h[1] * v[0], h[0] * v[0] + h[1] * v[1]); };
         for (const q of paths) q.turn = turn(q);
-        paths.sort((a, b) => b.turn - a.turn);
+        if (corner >= 2) paths.sort((a, b) => b.turn - a.turn);
+        // A whole corner keeps its exit names, including far left and far right.
+        const off = paths.map((q) => Math.abs(q.turn)), k = off.indexOf(Math.min(...off));
+        paths.forEach((q, j) => { q.name = j < k - 1 ? 'farLeft' : j < k ? 'left' : j > k + 1 ? 'farRight' : j > k ? 'right' : 'straight'; });
       }
-      // (the way most in line is straight, those left of it left, the others right: src/rideGame.js's names; a second
-      // way on one side, as a loop's two tracks both off to the left at Spojovací, is the far one there)
-      const off = paths.map((q) => { const t = g.pointAlong(q.out >> 1, q.out & 1, LEG_LOOK), v = [t[0] - here[0], t[1] - here[1]]; return Math.abs(Math.atan2(h[0] * v[1] - h[1] * v[0], h[0] * v[0] + h[1] * v[1])); });
-      let k = off.indexOf(Math.min(...off));
-      // (two ways out of a switch the maintainer answered how its lamp shows them, `lampShows`: named as the lamp names
-      // them, src/cityLamps.js _names: 'sides' left and right with no straight, 'other' the other one straight; #1252)
-      const shows = paths.length === 2 ? this.lampShows?.get(p.facing.trunk) : null;
-      if (shows === 'other') k = 1 - k;
-      paths.forEach((q, j) => { q.name = shows === 'sides' ? (j === 0 ? 'left' : 'right') : j < k - 1 ? 'farLeft' : j < k ? 'left' : j > k + 1 ? 'farRight' : j > k ? 'right' : 'straight'; });
       const at = paths.findIndex((q) => q.steps.every(([w, leg]) => w.set === leg));
       return { sw: p.facing, s: p.s1, dist: p.s1 - this.s, legs, set: legs.indexOf(p.facing.set), piece: i, paths, at, corner };
     }
@@ -465,6 +544,7 @@ export class FreeRide {
   // where there is none, a tram stands over a switch or another's request holds one. Against a timetable's route the
   // ride leaves it.
   throwNext(to = null, reach = 400, one = false) {
+    if (this.shunt?.backing) return false;
     const n = this.nextSwitch(reach);
     if (!n) return false;
     let steps;

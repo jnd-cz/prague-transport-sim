@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The facing switches' lamps on the city's page (#1252; src/cityLamps.js, src/cityDrive.js):
-python -P -E tools/test_city_lamps.py [--shots DIR]
+python -P -E tools/test_city_lamps.py [--shots DIR] [--audit FILE] [--placement FILE]
 (tools/serve.py's handler on a free port; skipped without data/tiles.json or data/city.placement.json).
 
 The ride stands 70 m before a facing switch by Palackého náměstí (a corner of two switches, three ways out): every
@@ -10,6 +10,11 @@ before the switch, where the radio's receiver locks it, until the rear has left 
 (data/city.placement.json `number`) on a plate under it. `--shots DIR`: the cab's view before and after the throw, 25 m
 before the switch. On the radio (`radio=1`) the switch key picks the corner's next way without throwing it, the
 minimap drawing it, and the radio sends it at the receiver (src/rideGame.js _choose, _radio).
+
+For every covered route compare the head with the one facing switch from its approach to 30 m past the conflict.
+--audit FILE writes the differing approaches for review. A head can describe a turn beyond the fork. Only independently
+confirmed aspects are assertions (Olšanské náměstí, #1399, and both legs from Biskupcova, #1415).
+--placement FILE tests a locally built placement with the reviewed directions before publication.
 
 At Újezd (switch:1312, a branch the maintainer answered to show left and right with no straight, data/truth.json
 switchLamps) the ride's switch chip and Tab name the switch's two ways as its lamp shows them (src/freeRide.js
@@ -26,6 +31,7 @@ import threading
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from atomic import replacing  # noqa: E402
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
 
@@ -34,9 +40,9 @@ AT = (-740.7, -1607.9)
 NEAR, AWAY = 200, 240  # src/cityLamps.js
 # (Újezd, 70 m before switch:1312 along its way in: dir -1)
 UJEZD, UJEZD_TRUNK = (-1189.4, -526.8), 1312
+BISKUPCOVA, BISKUPCOVA_TRUNK = (3386.18, -321.66), 3438  # 70 m before interlaced switch 626
 
 LAMPS = """async ([NEAR, AWAY]) => {
-  for (let i = 0; i < 300 && !window.ride; i++) await new Promise((ok) => setTimeout(ok, 200));
   const A = window.ride, R = A.ride, L = A.switchLamps;
   A.paused = true;
   const frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise((ok) => requestAnimationFrame(ok)); await new Promise((ok) => setTimeout(ok, 80)); };
@@ -55,13 +61,59 @@ LAMPS = """async ([NEAR, AWAY]) => {
   // (its number on a plate under it, where the placement has one)
   const rec = L.recs.find((q) => q.rec.trunk === n.sw.trunk)?.rec, drawn = rec && L.drawn.get(rec.id);
   out.number = { rec: rec?.number ?? null, plate: drawn?.mesh.userData.plate ?? null };
-  // to 25 m before it, coasting
-  while (R.nextSwitch(400).dist > 25) { A.tram.v = 8; A.step(0.05, 1); }
+  // Coast to 25 m before the switch (about 115 steps). Report a stopped ride before the process watchdog fires.
+  for (let i = 0; i <= 400; i++) {
+    const next = R.nextSwitch(400);
+    if (next?.sw === n.sw && next.dist <= 25) break;
+    if (next?.sw !== n.sw || i === 400) {
+      const G = A.game;
+      throw new Error('Approach to switch failed: ' + JSON.stringify({ steps: i, s: R.s, trunk: n.sw.trunk,
+        next: next?.sw.trunk, distance: next?.dist, paused: G.paused, derailed: G.derailed, hold: G.holdTimer }));
+    }
+    A.tram.v = 8; A.step(0.05, 1);
+  }
   A.tram.v = 0; A.step(0.05, 2);
   await frames();
   out.shotBefore = true;
   return out;
 }"""
+
+DIRECTIONS = """async () => {
+  const { GraphRoute } = await import('/src/graphRoute.js');
+  const { PlacementAlong } = await import('/src/placementAlong.js');
+  const L = window.ride.switchLamps, graph = L.graph;
+  const { routes, graph: build } = await (await fetch('/data/city.routes.json')).json();
+  if (graph.build !== build) throw new Error('Routes and track graph builds differ');
+  const { signals } = await (await fetch('/data/city.placement.json')).json();
+  const lamps = new Map(L.recs.map(({sw, rec}) => [sw.trunk, L._names(sw, rec.lampShows)]));
+  const rows = new Map(), lines = {}, olsanske = new Set();
+  for (const r of routes) {
+    if (r.status !== 'covered') continue;
+    const route = new GraphRoute(graph, r.edges), along = new PlacementAlong(route, { passes: true });
+    const forks = route.pieces.filter(p => p.facing);
+    const count = lines[r.route] ??= { routes: 0, compared: 0, different: 0 };
+    count.routes++;
+    for (const head of along.signals(signals)) {
+      if (head.drop || !head.goDir || head.cross == null) continue;
+      // Include a head just beyond the fork on one leg but anchored on the approach (#1399).
+      const within = forks.filter(p => p.s1 >= Math.min(head.s0, head.s) && p.s1 <= head.cross + 30);
+      if (within.length !== 1) continue;
+      const { facing: sw, leg } = within[0], lamp = lamps.get(sw.trunk)?.get(leg);
+      if (!lamp) continue;
+      count.compared++;
+      if (sw.node === 1066 && head.id === 'osm:node/1826208710') olsanske.add([leg, lamp, head.goDir].join('/'));
+      if (lamp === head.goDir) continue;
+      count.different++;
+      const id = [head.id, sw.trunk, leg, head.goDir].join('/');
+      if (!rows.has(id)) rows.set(id, { id, trunk: sw.trunk, leg, node: sw.node, x: graph.nodeX[sw.node], y: graph.nodeY[sw.node],
+        lamp, signal: head.goDir, lines: [] });
+      const row = rows.get(id);
+      if (!row.lines.includes(r.route)) row.lines.push(r.route);
+    }
+  }
+  return { graph: graph.build, lines, olsanske: [...olsanske].sort(), differences: [...rows.values()] };
+}"""
+
 
 # Two physical indicators on one graph fork. Use a separate drawing so a throw cannot affect the ride.
 PAIRS = """async () => {
@@ -126,8 +178,7 @@ PASS = """async () => {
 }"""
 
 
-SIDES = """async ([trunk]) => {
-  for (let i = 0; i < 300 && !window.ride; i++) await new Promise((ok) => setTimeout(ok, 200));
+SIDES = """async ([trunk, shows]) => {
   const A = window.ride, R = A.ride, L = A.switchLamps;
   A.paused = true;
   A.step(0.05, 12);
@@ -135,10 +186,12 @@ SIDES = """async ([trunk]) => {
   if (!n0 || n0.sw.trunk !== trunk) return { found: n0 ? n0.sw.trunk : null };
   const r = L.recs.find((q) => q.rec.trunk === trunk);
   const answered = r?.rec.lampShows ?? null;
-  if (answered !== 'sides') {
+  if (answered == null) {
     // (the page's data from before the answer: given here, as the build writes it)
-    r.rec.lampShows = 'sides';
-    R.lampShows = new Map([...(R.lampShows ?? []), [trunk, 'sides']]);
+    r.rec.lampShows = shows;
+    R.lampShows = new Map([...(R.lampShows ?? []), [trunk, shows]]);
+    A.lists.made = -1;
+    A.lists.refresh();
     const have = L.drawn.get(r.rec.id);
     if (have) { L.group.remove(have.mesh); L.drawn.delete(r.rec.id); }
     const p = R.at(R.s); L.look(p[0], p[1]);
@@ -148,8 +201,17 @@ SIDES = """async ([trunk]) => {
   await new Promise((ok) => setTimeout(ok, 80));
   const n = R.nextSwitch(400), l = L.drawn.get(r.rec.id);
   const chip = A.game.nextSwitch();
+  // The head shared by the two interlaced tracks must display the active movement, including after Tab.
+  const movement = () => {
+    const sig = A.game.signals.find(s => s.s > n.s);
+    const face = sig && A.heads.get(A.junctions.shownBy.get(sig.key) ?? sig.key)?.userData.head;
+    const w = A.lists.switches.find(w => Math.abs(w.s - n.s) < 1);
+    return [n.sw.set, A.game.nextSwitch()?.curSide, L.list().find(q => q.trunk === trunk)?.dir,
+      sig?.goDir, face && A.junctions.face(face, A.game).goDir, w?.routeDiverging];
+  };
   const out = { found: trunk, answered, corner: n.corner, chip: n.paths.map((q) => [q.out, q.name]), lamp: l ? n.sw.legs.map((leg) => [leg, l.names.get(leg)]) : null,
     cur: chip?.curSide ?? null, shown: L.list().find((q) => q.trunk === trunk)?.dir ?? null };
+  out.moves = [movement()];
   // thrown to its other way: both name it alike again
   // (the lamps look at the frames, src/cityDrive.js pose: one sees the throw, the clock runs on, the next the new way)
   const frame = async () => { await new Promise((ok) => requestAnimationFrame(ok)); await new Promise((ok) => setTimeout(ok, 80)); };
@@ -158,6 +220,7 @@ SIDES = """async ([trunk]) => {
   A.step(0.05, 14);
   await frame();
   out.thrown = { cur: A.game.nextSwitch()?.curSide ?? null, shown: L.list().find((q) => q.trunk === trunk)?.dir ?? null };
+  out.moves.push(movement());
   return out;
 }"""
 
@@ -192,7 +255,6 @@ RADIO = """async () => {
 # On the radio (the menu's automatic switches, #1254): the switch key picks the corner's next way, not thrown, the minimap
 # drawing where it goes; the radio sends it as the front passes the receiver, and the corner is held for the tram
 CHOOSE = """async () => {
-  for (let i = 0; i < 300 && !window.ride; i++) await new Promise((ok) => setTimeout(ok, 200));
   const A = window.ride, G = A.game, R = A.ride;
   A.paused = true; A.step(0.05, 4);
   const n = R.nextSwitch(400), set0 = n.sw.set, at0 = n.paths[n.at].name;
@@ -221,7 +283,8 @@ class Quiet(serve.NoCache):
 def main():
     faulthandler.dump_traceback_later(300, exit=True)
     shots = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else None
-    for f in ("tiles.json", "city.placement.json"):
+    placement = sys.argv[sys.argv.index("--placement") + 1] if "--placement" in sys.argv else None
+    for f in ("tiles.json", "city.placement.json", "city.routes.json"):
         if not os.path.exists(os.path.join(serve.ROOT, "data", f)):
             print(f"no data/{f}: python -I tools/snapshot.py data-fetch (skipped)")
             return 0
@@ -236,12 +299,38 @@ def main():
     try:
         with sync_playwright() as p:
             browser = gpu.launch(p)[0]
-            page = browser.new_context(viewport={"width": 1100, "height": 800}).new_page()
             errors = []
-            page.on("pageerror", lambda e: errors.append(str(e)))
-            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&radio=0&at={AT[0]},{AT[1]}&dir=1&trams=0", timeout=120000)
-            page.wait_for_function("() => window.ride", timeout=120000)
+
+            def open_ride(at, direction, radio):
+                page = browser.new_context(viewport={"width": 1100, "height": 800}).new_page()
+                if placement:
+                    page.route("**/data/city.placement.json*", lambda route: route.fulfill(path=placement, content_type="application/json"))
+                query = f"line=city&radio={radio}&at={at[0]},{at[1]}&dir={direction}&trams=0&seed=1252"
+                messages = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.on("console", lambda m: messages.append(m.text[:300]) if m.type == "error" else None)
+                page.on("requestfailed", lambda r: messages.append(f"{r.url} {r.failure}"))
+                print("starting", query, flush=True)
+                try:
+                    page.goto(f"http://127.0.0.1:{server.server_port}/?{query}", timeout=120000)
+                    # rideCity publishes the API before it schedules its first frame. Poll independently of rendering.
+                    page.wait_for_function("() => !!window.ride", polling=100, timeout=120000)
+                except Exception:
+                    print("ride startup failed", query, errors[:3], messages[-5:], flush=True)
+                    raise
+                return page
+
+            page = open_ride(AT, 1, 0)
             r = page.evaluate(LAMPS, [NEAR, AWAY])
+            audit = page.evaluate(DIRECTIONS)
+            print("lamp and signal directions", audit["olsanske"], len(audit["differences"]), "differences",
+                  sum(row["compared"] for row in audit["lines"].values()), "passes")
+            # Maintainer, #1399 and #1252: straight to Nákladové nádraží and right to Flora.
+            check(audit["olsanske"] == ["3090/straight/straight", "3092/right/right"],
+                  f"Olšanské náměstí, leg/lamp/signal: {audit['olsanske']}")
+            if "--audit" in sys.argv:
+                with replacing(sys.argv[sys.argv.index("--audit") + 1], "w", encoding="utf-8") as f:
+                    json.dump(audit, f, ensure_ascii=False, indent=2)
             for pair in page.evaluate(PAIRS):
                 print("paired lamps", pair)
                 check(pair["plates"] == [pair["base"] + side for side in "PL"], f"one plate on each lamp: {pair}")
@@ -257,16 +346,21 @@ def main():
                 if shots:
                     page.screenshot(path=os.path.join(shots, "lamp-after.png"))
                 r["throw"].update(page.evaluate(PASS))
-            page2 = browser.new_context(viewport={"width": 1100, "height": 800}).new_page()
-            page2.on("pageerror", lambda e: errors.append(str(e)))
-            page2.goto(f"http://127.0.0.1:{server.server_port}/?line=city&radio=0&at={UJEZD[0]},{UJEZD[1]}&dir=-1&trams=0", timeout=120000)
-            page2.wait_for_function("() => window.ride", timeout=120000)
-            u = page2.evaluate(SIDES, [UJEZD_TRUNK])
+            page.context.close()
+            page2 = open_ride(UJEZD, -1, 0)
+            u = page2.evaluate(SIDES, [UJEZD_TRUNK, "sides"])
             rd = page2.evaluate(RADIO)
-            page3 = browser.new_context(viewport={"width": 1100, "height": 800}).new_page()
-            page3.on("pageerror", lambda e: errors.append(str(e)))
-            page3.goto(f"http://127.0.0.1:{server.server_port}/?line=city&radio=1&at={AT[0]},{AT[1]}&dir=1&trams=0", timeout=120000)
-            page3.wait_for_function("() => window.ride", timeout=120000)
+            page2.context.close()
+            page_b = open_ride(BISKUPCOVA, -1, 0)
+            fork = page_b.evaluate(SIDES, [BISKUPCOVA_TRUNK, "other"])
+            print("Biskupcova 626", fork)
+            check(not placement or fork.get("answered") == "other", f"626 answer missing from local placement: {fork}")
+            check(sorted(fork.get("moves", [])) == [
+                [3423, "straight", "straight", "straight", "straight", False],  # Krejcárek
+                [3429, "right", "right", "right", "right", True],  # Ohrada
+            ], f"626 leg, chip, lamp, signal, common face, contact: {fork}")
+            page_b.context.close()
+            page3 = open_ride(AT, 1, 1)
             ch = page3.evaluate(CHOOSE.replace("RECV", "20"))
             browser.close()
         print(json.dumps(r))

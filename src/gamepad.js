@@ -6,6 +6,8 @@
 // sends a step only when its step changes, so the keyboard works beside a pad at rest. While a pad is connected the
 // dead-man pedal counts as held (src/input.js: a button held all shift tires the hand). Its mapping is in README.md.
 
+import { getPedalCalibration, g29Layout, pedalDevice, pedalSample } from './pedals.js';
+
 // standard-layout button index → [key, code]; every one is held: keydown on press, keyup on release
 // (exported: the menu's Controls tab draws the pad from it, src/menu.js)
 export const BUTTONS = {
@@ -38,9 +40,10 @@ export function trigStep(v, cur) {
 }
 
 export class Gamepad {
-  constructor({ onConnect, onLook } = {}) {
+  constructor({ onConnect, onLook, onPedals } = {}) {
     this.pads = new Map(); // index → { down: Map(button → { h: held s, next: next repeat }), drive, brake, cmd, look }
     this.onConnect = onConnect;
+    this.onPedals = onPedals;
     this.onLook = onLook; // (x): the right stick across, -1 left to 1 right, 0 in its dead zone
     this.last = null;
     window.addEventListener('gamepadconnected', (e) => { this.onConnect?.(e.gamepad.id); });
@@ -70,13 +73,26 @@ export class Gamepad {
     const dt = this.last === null ? 0 : Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     let list;
-    try { list = navigator.getGamepads(); } catch { return; }
+    try { list = navigator.getGamepads(); } catch { this.onPedals?.(null); return; }
+    let calibrated = null, g29 = null;
+    const calibration = getPedalCalibration();
     for (const g of list) {
-      if (!g || !g.connected || g.mapping !== 'standard') continue;
+      if (!g?.connected) continue;
+      if (calibration && pedalDevice(g) === calibration.device) {
+        this.release(g.index);
+        calibrated ??= pedalSample(g, calibration);
+        continue;
+      }
+      if (g.mapping !== 'standard') {
+        const layout = g29Layout(g);
+        if (layout) g29 ??= pedalSample(g, layout);
+        continue;
+      }
       let p = this.pads.get(g.index);
       if (!p) this.pads.set(g.index, (p = { down: new Map(), drive: 0, brake: 0, cmd: 0, look: 0 }));
       this.poll(g, p, dt);
     }
+    this.onPedals?.(calibrated ?? g29);
   }
 
   poll(g, p, dt) {

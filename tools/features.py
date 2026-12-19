@@ -415,22 +415,55 @@ def shelter_models(recs):
     return n
 
 
-def shelters(footprints, tracks):
-    """The surveyed shelter footprints (dtm.json `shelters`) as records. The front faces the nearer track: of the two
-    ways across the footprint's long side, the one towards the nearest point of `tracks` (polylines of [x, y])."""
-    pts = [p for t in tracks for p in t]
-    out = []
-    if len(pts) > 20000:  # (the city's tracks: the same nearest point, the first of equals, found at once)
+def nearest_on(lines):
+    """A function (x, y) -> the nearest point (x, y) on the polylines `lines` (of [x, y, ...] points), on their segments;
+    None for none. A vertex is no stand-in: where a track's vertices stand far apart, the nearest one can be another
+    track's behind the point (#1399: Kubánské náměstí A's shelter faced away from its track 3.9 m off)."""
+    segs = [(a[:2], b[:2]) for t in lines for a, b in (zip(t, t[1:]) if len(t) > 1 else [(t[0], t[0])] if t else [])]
+    if not segs:
+        return None
+    if len(segs) > 20000:  # (the city's tracks: the same point, the first of equals, found at once)
         import numpy as np
-        arr = np.array([p[:2] for p in pts], float)
-        nearest = lambda s: tuple(arr[int(np.argmin((arr[:, 0] - s['x']) ** 2 + (arr[:, 1] - s['y']) ** 2))])  # noqa: E731
-    else:
-        nearest = lambda s: min(pts, key=lambda p: (p[0] - s['x']) ** 2 + (p[1] - s['y']) ** 2)[:2]  # noqa: E731
+        A = np.array([a for a, _ in segs], float)
+        AB = np.array([b for _, b in segs], float) - A
+        L2 = np.maximum((AB ** 2).sum(1), 1e-12)
+
+        def near(x, y):
+            t = np.clip(((x - A[:, 0]) * AB[:, 0] + (y - A[:, 1]) * AB[:, 1]) / L2, 0, 1)
+            qx, qy = A[:, 0] + AB[:, 0] * t, A[:, 1] + AB[:, 1] * t
+            k = int(np.argmin((qx - x) ** 2 + (qy - y) ** 2))
+            return float(qx[k]), float(qy[k])
+        return near
+
+    def near(x, y):
+        best = None
+        for (ax, ay), (bx, by) in segs:
+            dx, dy = bx - ax, by - ay
+            l2 = dx * dx + dy * dy
+            t = 0.0 if l2 == 0 else max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / l2))
+            q = (ax + dx * t, ay + dy * t)
+            d = (q[0] - x) ** 2 + (q[1] - y) ** 2
+            if best is None or d < best[0]:
+                best = (d, q)
+        return best[1]
+    return near
+
+
+def shelters(footprints, tracks, roads=()):
+    """The surveyed shelter footprints (dtm.json `shelters`) as records. The front faces the nearer track: of the two
+    ways across the footprint's long side, the one towards the nearest point of `tracks` (polylines of [x, y]), on
+    their segments (nearest_on). One no tram platform names (`stop`) faces the nearest of `tracks` and `roads` (the
+    carriageways: a bus stop's): a tram platform's shelter faces its track though a road runs nearer behind it (#1399:
+    Kubánské náměstí A, its track 3.9 m before it, the road's centre line 3.3 m behind)."""
+    near = nearest_on(tracks)
+    near_any = nearest_on(list(tracks) + list(roads)) if roads else near
+    out = []
     for s in footprints:
         along = math.radians(s['bearing'])  # (the long side, from the x axis)
         nx, ny = -math.sin(along), math.cos(along)
-        if pts:
-            px, py = nearest(s)
+        n = near if s.get('stop') else near_any
+        if n:
+            px, py = n(s['x'], s['y'])
             if (px - s['x']) * nx + (py - s['y']) * ny < 0:
                 nx, ny = -nx, -ny
         e, n = round((s['x'] + ORIGIN[0]) / 2) * 2, round((s['y'] + ORIGIN[1]) / 2) * 2  # (S-JTSK, to 2 m: no source ID)
@@ -461,14 +494,14 @@ def _near(points, cell=50.0):
                                for p in grid.get((math.floor(x / cell) + gx, math.floor(y / cell) + gy), ()))
 
 
-def hole_shelters(areas, stops, osm_shelters, faces, platforms=()):
+def hole_shelters(areas, stops, osm_shelters, tracks, platforms=(), roads=()):
     """(records, a count of the holes passed over): the shelter-sized holes of the survey's `areas` (dtm.json, rings of
-    [x, y, z]) where OSM has a stop (`stops`, [x, y]) or a shelter (`osm_shelters`) near. The front faces the nearest of
-    `faces` (polylines: the tracks, the carriageways); `platforms` (line.json's) name the stop."""
+    [x, y, z]) where OSM has a stop (`stops`, [x, y]) or a shelter (`osm_shelters`) near. `platforms` (line.json's) name
+    the stop; the front faces the nearest of `tracks` (polylines), or for one no platform names, of `tracks` and `roads`
+    (the carriageways; shelters)."""
     from shapely.geometry import LineString, Point, Polygon
     from zps_shelters import _rect
     near_stop, near_shelter = _near(stops), _near(osm_shelters)
-    pts = [p for f in faces for p in f]
     # (a platform OSM draws as a line, as Vozovna Žižkov's, has its stop point named from further)
     named = [((Polygon(p['p']) if len(p['p']) > 2 else LineString(p['p'])) if len(p.get('p') or ()) > 1 else None,
               Point(p['stop']) if p.get('stop') else None, p['id']) for p in platforms if p.get('id')]
@@ -495,7 +528,7 @@ def hole_shelters(areas, stops, osm_shelters, faces, platforms=()):
                        default=(1e9, None))
             out.append({'x': round(c.x, 2), 'y': round(c.y, 2), 'length': round(ln, 2), 'width': round(wd, 2), 'bearing': round(brg, 1),
                         'z': round(sum(zs) / len(zs), 2) if zs else None, 'stop': {'id': stop[1]} if stop[0] < 1e9 else None})
-    return shelters(out, [pts]) if pts else shelters(out, []), skipped
+    return shelters(out, tracks, roads), skipped
 
 
 # The survey's railings (ZPS KR `Zábradlí`, 3D lines) along a stop's platform (within RAIL_ALONG m of one of its
@@ -765,8 +798,8 @@ def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(),
     along_streets(pts, line['roads'])
     paths = line.get('paths') or [line['path'], line.get('pathBack') or []]  # (the city's: every edge of the graph)
     shel = shelters((dtm or {}).get('shelters', ()), paths)
-    faces = [t['p'] for t in line.get('tracks', [])] + [r['p'] for r in line['roads'] if r.get('c') and not r.get('f')]
-    holes, passed = hole_shelters((dtm or {}).get('areas', ()), transit[0], transit[1], faces, line.get('platforms', ()))
+    holes, passed = hole_shelters((dtm or {}).get('areas', ()), transit[0], transit[1], [t['p'] for t in line.get('tracks', [])],
+                                  line.get('platforms', ()), [r['p'] for r in line['roads'] if r.get('c') and not r.get('f')])
     have = {o['id'] for o in shel}
     shel += [o for o in holes if o['id'] not in have]
     shel += railing_modules(railings, (dtm or {}).get('areas', ()), [t['p'] for t in line.get('tracks', [])], ground)

@@ -295,7 +295,14 @@ on the rails: the derailment's points stay and the run goes on), Drive again or 
 the run's route is said; thrown back before the tram gets there, nothing happens. Passed, it is **off the route** (−150),
 and the card offers the ways back: to the next stop, the shortest way on (the stops left out count as missed), back to
 the stop served before the switch, the run again, or its end; the way picked shows on the top bar, the minimap and the
-switch chips, and where the tram gets onto the route the run goes on. On a run the doors open while moving (100),
+switch chips, and where the tram gets onto the route the run goes on.
+At a terminus you can choose another available arrival or departure platform. Stop and open the doors there
+to reduce the deduction from 150 to **30 points**. Detours over 10 km appear after the shorter options. If
+there is no forward route you can back clear of the switch. On a triangle drive the whole tram beyond the
+switch, follow the prompts to back into the other stub, then drive out. Stop before changing direction
+(Page Down for reverse, Page Up for forward).
+
+On a run the doors open while moving (100),
 rolling against the selected direction (30), wheel flats from locked wheels (40) and the dead-man pedal, where the menu turns it on (50), cost
 points too. Where the run's tram stands before a departure from a terminus (or another stop) more than a minute
 and a half off, a button under the top bar and the **T** key offer to skip the wait: time runs 20× faster, the autopilot
@@ -321,7 +328,9 @@ their route is not built yet. The other tabs hold the settings, kept on this dev
   newest that covers it, else from the game's own. The game's site also keeps PID's timetable each night in an
   archive (the last month's days with their changes, and the days ahead): a day from an older timetable is marked
   *(archive)* in the list and takes its run order from a timetable released on the same kind of day (PID orders the
-  trips by run only for the day type it released the timetable on).
+  trips by run only for the day type it released the timetable on). The game lays each timetable's trip routes onto
+  the city's tracks itself, those the game's own timetable lacks too (diversions, new lines); a trip whose route does
+  not run on the city's tracks says why in the list.
 - **About:** version, credits and licences, what's new, the source code.
 
 During a shift, **Settings** on the pause panel (P) opens the same tabs: the graphics, sound and data apply at once,
@@ -332,10 +341,10 @@ In detail:
 - Automatic switches, on by default (the onboard computer sets every switch by radio instead of the overhead
   contacts; in the city those of a run's route and of the way to the end stop);
   performance overlay (FPS, frame time, draw calls, triangles, JS heap); Performance test and Reference test (a minute
-  of the autopilot on a fixed stretch, [Testing](#testing)).
-- Render resolution: automatic (while frames are slow the game draws fewer pixels by itself, and goes back when that
-  did not help), or fixed at 100 %, 75 % or 50 %; antialiasing can be turned off (the page loads again). The browser
-  remembers both.
+  of the autopilot on a fixed stretch, [Testing](#testing)). With medium or high traffic, the test replays the
+  first 15 seconds of driving with low traffic. Resolution and antialiasing stay the same.
+- Resolution stays at 100% by default. You can select 75%, 50% or automatic scaling when frames are slow.
+  You can turn off antialiasing (the page reloads). The browser remembers both settings.
 - Tram model: detailed and animated (a hybrid of "Tatra T3" by SimonStrikesBack, CC BY 4.0, and "Tatra T3"
   by Jakub Vaja (conflig), CC BY-NC 4.0, both on Sketchfab; CC BY-NC 4.0): its doors, collector, brake lamps
   and track-brake shoes follow the game, the second car of a set hangs on the coupling; detailed classic
@@ -357,7 +366,8 @@ In detail:
 - Stop announcements: choose Aoede, Algieba, Sulafat or an available browser Czech voice and set its volume.
   Announcements play when the shift starts and then 100 m or 50 m before the stop sign, or on arrival.
   The game downloads the selected recorded voice as one file and prepares the upcoming clips locally. The driver
-  can hear the announcements in the cab. [Make a stop announcement voice pack](docs/announcement-packs.md).
+  can hear the announcements in the cab. Depending on the platform they also give the transfer to the metro or a train
+  while it runs, and "Výstup do vozovky" where passengers step off onto the roadway, except at the first stop. [Make a stop announcement voice pack](docs/announcement-packs.md).
 - Packages (Vehicles and add-ons): made by others (a tram, a livery, sounds or a fleet), installed from a .zip, a folder or an
   address, a complete set in one archive too. The game checks each before it offers it (its files, its licence,
   the model's size and how heavy it is to draw) and shows a refused one with its reasons. Installed packages stay
@@ -410,6 +420,19 @@ your finger. The tram starts with the parking brake on: Y releases it before the
 | Back / Share | cab or outside view |
 | Start / Options | pause |
 | L3 | mirror |
+
+### With physical pedals
+
+Select **Advanced** controls and drive manually. Connect the G29 over USB, press a wheel button and let both
+pedals rest before driving. The supported layout was measured in Firefox on Windows 11.
+
+For a different set or G29 layout, select the device in **Controls → Physical pedals**. Record the released
+position, full accelerator, full brake, both pedals together, and the return to rest. The browser must expose
+two separate axes on one device. The game uses that device for pedals after calibration. Use `R` to release the
+T3's parking ratchet before moving and to engage it again when parked.
+
+Each pedal's full input range maps to the T3's 40° HG 14 stroke. Near the end of the brake stroke, the rear bogie's
+track brakes apply at 92.5% and both bogies' at 98.75%. Release both pedals after pausing or reconnecting.
 
 ## Autopilot
 

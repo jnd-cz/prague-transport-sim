@@ -159,7 +159,8 @@ def main_test(base):
 
         a = page.evaluate(ALONE)
         print(json.dumps(a))
-        check(a["crossed"] == 141 and a["buttons"] == 1, f"the controllers of trams alone given a cross group: {a['crossed']}, the on-demand crossing's a walkers' button: {a['buttons']}")
+        # (140 since #733: the head at Chmelnice, its stop line past the stop sign, is of the junction there)
+        check(a["crossed"] == 140 and a["buttons"] == 1, f"the controllers of trams alone given a cross group: {a['crossed']}, the on-demand crossing's a walkers' button: {a['buttons']}")
         check(a["stop"] > 100 and a["go"] is not None and a["go"] <= 20, f"one of trams alone: at stop {a['stop']} s of 120 with nobody calling, at go {a['go']} s after its call")
         check(a["dstop"] == 0 and a["pressed"] is not None and a["back"] is not None,
               f"the on-demand one: at stop {a['dstop']} s of 120 untouched; a press stopped it after {a['pressed']} s, go again {a['back']} s after the press")

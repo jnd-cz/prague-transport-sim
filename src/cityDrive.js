@@ -83,9 +83,10 @@ import { runSeed, rng } from './random.js';
 import { cityTraffic, readCarFiles, carModels, peopleModels } from './cityTraffic.js';
 import { readRuns, provisional } from './runCards.js';
 import { runRoute, runOf, tripAt, forward, startStop, runUrl } from './cityRun.js';
+import { dayRoutes, matchDay } from './dayRoutes.js';
 import { listTimetables, dayTimetable, archiveIndex, timetableBuffer, layoutsFor } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
-import { RideGame, OFF_ROUTE, COARSE } from './rideGame.js';
+import { RideGame, OFF_ROUTE, OTHER_PLATFORM, COARSE } from './rideGame.js';
 import { Hud, showTrip } from './hud.js';
 import { TramAudio } from './audio.js';
 import { Controls } from './input.js';
@@ -96,7 +97,7 @@ import { Mirror } from './mirror.js';
 import { signalsAt, tramLights } from './lamps.js';
 import { initCityMenu } from './cityMenu.js';
 import { keptRide } from './freeMenu.js';
-import { cityPlatforms, PlayerWays } from './ridePlan.js';
+import { cityPlatforms, PlayerWays, terminalWay } from './ridePlan.js';
 import { RideGuide } from './rideGuide.js';
 import { actionOf } from './keys.js';
 import { createCityOverlay } from './cityOverlay.js';
@@ -219,6 +220,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const touch = new TouchControls({ deadman: () => !!cur?.game.opts.deadman, city: true });
   hud.touch = touch;
   const pad = new Gamepad({
+    onPedals: (sample) => controls.physicalPedals(sample),
     onConnect: (id) => cur?.game.msg(t('msg.pad', { name: id.replace(/\s*\(.*$/, '') }), 'info', 4),
     onLook: (x) => { const m = lookMax(camera); view.lookTarget = -x * (x > 0 ? m.right : m.left); },
   });
@@ -306,9 +308,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   window.gpuPasses = S.gpu; // (rescale: a change of the drawing's size at the next frame's start)
   // the menu's performance test (src/perfTest.js CityPerfTest): the city's reference run
   S.perfTest = new CityPerfTest({ data: { line: 'city' }, params: null, renderer, canvas: renderer.domElement, perfLog, hud,
-    get game() { return cur?.game ?? null; }, get tram() { return cur?.tram ?? null; }, set rescale(f) { S.rescale = f; },
-    applyScale: () => renderer.setPixelRatio(Math.min(devicePixelRatio, GFX.maxPixelRatio) * GFX.scale),
-    resize: () => dispatchEvent(new Event('resize')),
+    get game() { return cur?.game ?? null; }, get tram() { return cur?.tram ?? null; }, get traffic() { return cur?.api.traffic?.traffic; },
     begin: (url) => begin(url),
     day: async () => { if (!S.days.has('')) { window.menu.back(); await load.show(t('load.day')); } return S.day(''); },
     autopilot: () => { cur.api.pilot = new Autopilot(); },
@@ -446,9 +446,11 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       if (run.error) throw new Error(run.error);
       line = run.rec;
       first = startStop(run.rec, +q0.get('stop') || 0); // (`&stop=`: the call of the trip it begins at, the menu's, #1202)
-      names = new Map(dayCtx.stops.stops.map((st) => [st.id, st.name]));
+      // (a stop the city's files have not, of a route matched in the page: the timetable's name, #1017)
+      names = new Map([...Object.entries(dayCtx.day.stopNames || {}), ...dayCtx.stops.stops.map((st) => [st.id, st.name])]);
       console.log(`free ride: trip ${tripId} of ${dayCtx.day.date}${run.run ? `, run ${run.run.group}/${run.run.number}` : ''}: ${run.trips.length} trips over the graph, ` +
         `${(run.rec.length / 1000).toFixed(1)} km; then free (${run.why})`);
+      for (const x of run.trips) if (x.byStops) console.warn(`free ride: trip ${x.id}'s route is the shortest way its stops make, its own not known: ${x.byStops} (#1017)`);
     } catch (e) {
       if (!S.first) throw e; // (picked in the menu: the menu again, saying why)
       console.warn(`free ride: trip ${tripId} not driven, the ride is free`, e); run = null; line = null;
@@ -479,6 +481,17 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       platform = fromId ? platforms.byId.get(fromId) || null : null;
       if (fromId && !platform) console.warn(`free ride: no platform ${fromId} in data/city.placement.json; the ride starts at the place asked for`);
     } catch (e) { console.warn('free ride: the city\'s platforms not read', e); }
+  }
+  const alternative = (rec, choice) => terminalWay(rec, S.ways ??= new PlayerWays(graph, dayCtx.speeds.dir),
+    platforms ??= cityPlatforms(placement, dayCtx.stops, null, graph), dayCtx.routes.routes, choice);
+  if (run && resume?.same && resume.changes?.length) {
+    await readPlacement();
+    for (const change of resume.changes) {
+      const alt = alternative(line, change);
+      if (!alt) throw new Error('The saved terminal route is unavailable');
+      line = run.rec = alt.rec;
+    }
+    run.trips = line.trips;
   }
   // (`&place=edge,off`: the front on an edge, metres along it, as the page kept where the last ride stood, #1202)
   const [pe, po] = (q.get('place') || '').split(',').map(Number), placed = Number.isInteger(pe) && pe >= 0 && pe < graph.edgeCount && Number.isFinite(po);
@@ -562,7 +575,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   const switchLamps = placement?.switches ? new CityLamps(placement.switches, graph, { z: (e, m) => ride._z(e, m) }) : null;
   if (switchLamps) world.add(switchLamps.group);
   // (the ride's switch chip and Tab name an answered switch's ways as its lamp shows them: src/freeRide.js nextSwitch)
-  if (placement?.switches) ride.lampShows = new Map(placement.switches.filter((r) => r.lampShows).map((r) => [r.trunk, r.lampShows]));
+  if (!lists && placement?.switches) ride.lampShows = new Map(placement.switches.filter((r) => r.lampShows).map((r) => [r.trunk, r.lampShows]));
   // the track signs (#1314, src/cityTrackSigns.js): the boards, the switches' contact or radio signs, the speed switches'
   // elements near the tram; the route's distant signals
   const trackSigns = new CityTrackSigns(graph, { z: (e, m) => ride._z(e, m), limits: lists?.limits, switches: placement?.switches, radio,
@@ -677,6 +690,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       const files = await (S.carFiles ??= readCarFiles(load));
       if (files) {
         traffic = cityTraffic({ scene: world, graph, ride, game, tiles, index: S.index, files, junctions, rand: rng(runSeed() ^ 0x1193), level, dealer, trams });
+        traffic.traffic.trafficScan = GFX.trafficScan;
         page.traffic = traffic.traffic; // (F8's overlay: the line game's traffic markers)
         if (game.pax) game.stopAccess = new StopAccess(traffic.traffic, game); // (a run's comers and alighters on the footways, #1203)
       }
@@ -809,6 +823,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   };
   // (a run's state as each stop is served, the last few: "back a stop" after a wrong switch, #1261)
   const snaps = [];
+  let triangleGoal = null;
   // The ways back to a run's route after a wrong switch (#1261 step 4; rideGame `off`): from where the tram is, forward
   // only (src/ridePlan.js PlayerWays), to each of the run's next OFF_LOOK stops: the next stop's way, and the shortest way
   // on (the earliest stop within OFF_NEAR m of the least detour over the route's own way there; the stops between
@@ -830,13 +845,43 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     const best = opts.find((o) => o.extra <= least + OFF_NEAR) ?? null;
     const take = (o) => { guide = new RideGuide(ride, ways, [o.goal], o.st.name); game.guide = guide; game.sync(); S.ends.trip(null); };
     const km = (m) => (m / 1000).toFixed(1);
-    const buttons = [];
-    if (next) buttons.push({ label: t('off.next', { stop: next.st.name, km: km(next.length) }), on: () => take(next) });
-    if (best && best !== next) buttons.push({ label: t('off.shortest', { stop: best.st.name, km: km(best.length), n: best.k }), on: () => take(best) });
+    const buttons = [], long = [];
+    const fork = L.at.findIndex((x) => Math.abs(x - e.rel) < 0.01);
+    const entry = ride.route.pieces[ride.place.i - 1]?.facing;
+    const st = later[0], choice = { fork, leg: p.entry, n: st?.n };
+    const alt = st && placement && alternative(L.rec, choice);
+    if (alt && (!next || alt.distance < next.length)) {
+      const stop = [alt.platform.name, alt.platform.code, alt.departure?.code].filter(Boolean).join(' · ');
+      buttons.push({ label: t('off.platform', { stop, m: Math.round(alt.distance), pts: OTHER_PLATFORM }), on: () => {
+        if (!ride.takePlatform(alt.rec, fork)) { game.msg(t('off.past'), 'warn'); return; }
+        line = run.rec = alt.rec;
+        run.trips = line.trips;
+        game.off = null;
+        S.ends.trip(null);
+        remade();
+      } });
+    }
+    const route = (o, label) => {
+      const far = o.length > 10000;
+      (far ? long : buttons).push({ label: far ? t('off.long', { way: label }) : label, on: () => take(o) });
+    };
+    if (next) route(next, t('off.next', { stop: next.st.name, km: km(next.length) }));
+    if (best && best !== next) route(best, t('off.shortest', { stop: best.st.name, km: km(best.length), n: best.k }));
+    const goal = st && ride.recPlace(L.rec.stops[st.n][1]);
+    const triangle = !next && goal && ways.triangle(here, goal, tram.length);
+    const shunt = (plan) => {
+      ride.shunt = { fork, triangle: plan, entry: [entry, p.entry] };
+      if (plan) triangleGoal = { goal, name: st.name };
+      S.ends.trip(null);
+    };
+    if (triangle) buttons.push({ label: t('off.triangle'), on: () => shunt(triangle) });
+    if (entry && fork > 0 && !next) buttons.push({ label: t('off.reverse'), on: () => shunt(null) });
     const b = backSnap();
     if (b) buttons.push({ label: t('off.back', { stop: b.label.at ?? b.label.stop }), on: () => S.back(withPenalty(b)) });
+    buttons.push(...long);
     buttons.push({ label: t('off.restart'), on: () => S.again() }, { label: t('off.end'), on: () => { S.ends.trip(null); game.endHere(); } });
-    S.ends.offer({ title: t('off.title', { stop: e.stop ?? '' }), sub: t('off.sub'), note: opts.length ? null : t('off.none', { why: t(`guide.why.${why ?? 'apart'}`) }), buttons });
+    const note = opts.length || alt || triangle ? null : fork > 0 ? t('off.noForward') : t('off.none', { why: t(`guide.why.${why ?? 'apart'}`) });
+    S.ends.offer({ title: t('off.title', { stop: e.stop ?? '' }), sub: t('off.sub'), note, buttons });
   };
   // the state kept as the last stop before the switch was served, and with the penalty for leaving the route
   const backSnap = () => {
@@ -859,6 +904,13 @@ async function rideCity(S, q, resume = null, backdrop = false) {
         buttons: [{ label: t('res.nextTrip'), on: () => E.trip(null) }, { label: t('pause.menu'), on: S.toMenu }] });
     } else if (E.tripShown && tram.v > 0.5) E.trip(null);
     if (game.offEvent) { const e = game.offEvent; game.offEvent = null; offerWays(e); }
+    if (triangleGoal && !ride.shunt) {
+      if (game.off) {
+        guide = game.guide = new RideGuide(ride, S.ways, [triangleGoal.goal], triangleGoal.name);
+        game.sync();
+      }
+      triangleGoal = null;
+    }
     // (on the route again: the ways and the run's guide gone, the route's own requests set its switches)
     if (!game.off && (E.offShown || (run && guide))) { if (E.offShown) E.trip(null); guide = null; game.guide = null; game.sync(); }
     if (game.serves !== served) { served = game.serves; if (game.onRun) { snaps.push(record()); if (snaps.length > 6) snaps.shift(); } }
@@ -896,7 +948,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (L && run && !game.ended && (game.onRun || R.left?.why === 'thrown')) {
       const tr = tripAt(L.rec, R.s - L.s0), nx = L.stops.find((x) => !game.runStops.get(x.n)?.done) ?? L.stops[L.stops.length - 1];
       const x0 = L.rec.stops[nx.n], next = L.rec.trips[x0[4]] ?? tr, at = [...L.stops].reverse().find((x) => game.runStops.get(x.n)?.served);
-      return { ...base, kind: 'run', url: rideUrl, rel: +(R.s - L.s0).toFixed(2), game: game.saved(),
+      return { ...base, kind: 'run', url: rideUrl, rel: +(R.s - L.s0).toFixed(2), game: game.saved(), changes: L.rec.changes,
         fallback: runUrl(next.id, dayCtx.day.date, x0[5] ?? 0),
         label: { run: number, line: tr.line, head: tr.head || tr.to, k: L.rec.trips.indexOf(tr) + 1, n: L.rec.trips.length, stop: nx.name,
           dep: nx.dep ?? null, score: Math.round(game.score), at: at?.name ?? null } };
@@ -947,7 +999,10 @@ async function rideCity(S, q, resume = null, backdrop = false) {
     if (ev && game.sync()) track();
     time += h;
     if (trams) { const q = ride.at(ride.s); P.begin('trams'); trams.step(time, q[0], q[1]); P.end(); }
-    if (traffic) { P.begin('traffic'); traffic.step(h); P.end(); }
+    if (traffic) {
+      const test = S.perfTest.test;
+      P.begin('traffic'); traffic.step(h, test?.game === game ? test.trafficClock : null); P.end();
+    }
     if (run?.endAt && !stubSaid && ride.following && ride.line.s1 - ride.s < 800) { stubSaid = true; game.msg(t('run.stubEnd', { at: esc(run.endAt) }), 'warn', 12); }
     if (game.log.length !== logged) { logged = game.log.length; S.keep(); } // (the ride kept as the tram leaves each stop)
     ending();
@@ -1008,7 +1063,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   view.orbit.drag = 0.5;
   poseCamera(camera, view, { model, s: ride.s, tram, route: ride, profile: ride, dt: 0, t: 0 });
   const opened = { tiles: tiles.drawn.size, at: [x0, y0], edge: start.edge, off: start.off, dir: way, drive: !!drive, route: line ? line.shape : null, asked,
-    run: run ? { trip: tripId, date: dayCtx.day.date, dep: run.trips[0].dep, stop: { id: line.stops[first][0], call: line.stops[first][5], dep: line.stops[first][3] }, endAt: run.endAt, group: run.run?.group ?? null, number: run.run?.number ?? null, trips: run.trips.map((x) => x.id), length: run.rec.length, why: run.why } : null,
+    run: run ? { trip: tripId, date: dayCtx.day.date, dep: run.trips[0].dep, stop: { id: line.stops[first][0], call: line.stops[first][5], dep: line.stops[first][3] }, endAt: run.endAt, group: run.run?.group ?? null, number: run.run?.number ?? null, trips: run.trips.map((x) => x.id), byStops: run.trips.filter((x) => x.byStops).map((x) => [x.id, x.byStops]), length: run.rec.length, why: run.why } : null,
     from: platform ? { id: platform.id, name: platform.name, code: platform.code } : null, to: toName, way: guide ? (guide.way ? { length: guide.way.length, switches: guide.way.switches } : { why: guide.why }) : null };
   console.log(line ? `free ride: on route ${line.shape} (line ${line.route}, direction ${line.direction}), at its first stop; opened on ${opened.tiles} tiles`
     : platform ? `free ride: at platform ${platform.id} (${platform.name} ${platform.code}), edge ${start.edge}${guide ? `; to ${toName}: ${guide.way ? `${(guide.way.length / 1000).toFixed(1)} km, ${guide.way.switches} facing switches` : `no way (${guide.why})`}` : ''}; opened on ${opened.tiles} tiles`
@@ -1335,8 +1390,18 @@ async function readDay(load, graph, date) {
     if (d !== date) console.warn(`free ride: no timetable covers ${date}; ${d} read instead`);
     if (d && !pick?.pack) layouts = await layoutsFor(d, archive, kept);
   }
-  const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true, layouts });
+  const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true, shapes: true, layouts });
   if (day.layout) console.log(`free ride: ${day.date}'s run order from the timetable ${day.layout} (#1201)`);
+  // (the day's routes, #1017: the file's that calls at a shape's trips' stops and runs its way, under whatever ID, the
+  // others matched over the graph in the page; where that cannot be, the file's by the stops alone, else a stand-in that
+  // says why)
+  const own = await matchDay(day, routes, graph, speeds.dir).catch((e) => { console.warn('free ride: the day\'s shapes not matched', e); return dayRoutes(day, routes.routes); });
+  const w = own.report;
+  if (own.matched) console.log(`free ride: ${day.date}'s timetable: ${w.kept} shapes (${w.trips.kept} trips) on data/city.routes.json's routes, ` +
+    `${w.matched} (${w.trips.matched} trips) matched over the graph in ${(w.ms / 1000).toFixed(1)} s, ${w.covered} of them covered (${w.trips.covered} trips)` +
+    `${w.byStops ? `, ${w.byStops} of these by their stops alone (${w.trips.byStops} trips)` : ''} (#1017)`);
+  else if (w.other || w.none) console.warn(`free ride: ${day.date}'s timetable: ${w.same + w.renamed} shapes (${w.trips.same + w.trips.renamed} trips) on data/city.routes.json's routes; ` +
+    `${w.other} (${w.trips.other} trips) stop elsewhere than its routes of their IDs, ${w.none} (${w.trips.none} trips) have none there: not driven (#1017)`);
   // (where they wait at the termini, tools/loop_rests.py; without it, each at its next trip's first stop)
   let rests = null;
   const rr = await fetch('data/city.rests.json').catch(() => ({ ok: false, status: 'unreachable' }));  // (optional: not the loader's bar)
@@ -1344,7 +1409,7 @@ async function readDay(load, graph, date) {
     rests = await rr.json();
     if (rests.graph !== graph.build) { console.warn(`free ride: data/city.rests.json is of graph build ${rests.graph}: the trams wait at the first stops`); rests = null; }
   } else console.warn(`free ride: no data/city.rests.json (${rr.status}): the trams wait at the first stops`);
-  return { routes, speeds, truth, depots, stops, day, rests, limits, ways: new Ways(graph, speeds.dir, places) };
+  return { routes: { ...routes, routes: own.routes }, speeds, truth, depots, stops, day, rests, limits, ways: new Ways(graph, speeds.dir, places) };
 }
 
 // the day's vehicles over the graph (src/cityRuns.js), planned once a day with the player's among them (#1247: its run
