@@ -83,6 +83,7 @@ import { runSeed, rng } from './random.js';
 import { cityTraffic, readCarFiles, carModels, peopleModels } from './cityTraffic.js';
 import { readRuns, provisional } from './runCards.js';
 import { runRoute, runOf, tripAt, forward, startStop, runUrl } from './cityRun.js';
+import { dayRoutes, matchDay } from './dayRoutes.js';
 import { listTimetables, dayTimetable, archiveIndex, timetableBuffer, layoutsFor } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
 import { RideGame, OFF_ROUTE, OTHER_PLATFORM, COARSE } from './rideGame.js';
@@ -446,9 +447,11 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       if (run.error) throw new Error(run.error);
       line = run.rec;
       first = startStop(run.rec, +q0.get('stop') || 0); // (`&stop=`: the call of the trip it begins at, the menu's, #1202)
-      names = new Map(dayCtx.stops.stops.map((st) => [st.id, st.name]));
+      // (a stop the city's files have not, of a route matched in the page: the timetable's name, #1017)
+      names = new Map([...Object.entries(dayCtx.day.stopNames || {}), ...dayCtx.stops.stops.map((st) => [st.id, st.name])]);
       console.log(`free ride: trip ${tripId} of ${dayCtx.day.date}${run.run ? `, run ${run.run.group}/${run.run.number}` : ''}: ${run.trips.length} trips over the graph, ` +
         `${(run.rec.length / 1000).toFixed(1)} km; then free (${run.why})`);
+      for (const x of run.trips) if (x.byStops) console.warn(`free ride: trip ${x.id}'s route is the shortest way its stops make, its own not known: ${x.byStops} (#1017)`);
     } catch (e) {
       if (!S.first) throw e; // (picked in the menu: the menu again, saying why)
       console.warn(`free ride: trip ${tripId} not driven, the ride is free`, e); run = null; line = null;
@@ -1057,7 +1060,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
   view.orbit.drag = 0.5;
   poseCamera(camera, view, { model, s: ride.s, tram, route: ride, profile: ride, dt: 0, t: 0 });
   const opened = { tiles: tiles.drawn.size, at: [x0, y0], edge: start.edge, off: start.off, dir: way, drive: !!drive, route: line ? line.shape : null, asked,
-    run: run ? { trip: tripId, date: dayCtx.day.date, dep: run.trips[0].dep, stop: { id: line.stops[first][0], call: line.stops[first][5], dep: line.stops[first][3] }, endAt: run.endAt, group: run.run?.group ?? null, number: run.run?.number ?? null, trips: run.trips.map((x) => x.id), length: run.rec.length, why: run.why } : null,
+    run: run ? { trip: tripId, date: dayCtx.day.date, dep: run.trips[0].dep, stop: { id: line.stops[first][0], call: line.stops[first][5], dep: line.stops[first][3] }, endAt: run.endAt, group: run.run?.group ?? null, number: run.run?.number ?? null, trips: run.trips.map((x) => x.id), byStops: run.trips.filter((x) => x.byStops).map((x) => [x.id, x.byStops]), length: run.rec.length, why: run.why } : null,
     from: platform ? { id: platform.id, name: platform.name, code: platform.code } : null, to: toName, way: guide ? (guide.way ? { length: guide.way.length, switches: guide.way.switches } : { why: guide.why }) : null };
   console.log(line ? `free ride: on route ${line.shape} (line ${line.route}, direction ${line.direction}), at its first stop; opened on ${opened.tiles} tiles`
     : platform ? `free ride: at platform ${platform.id} (${platform.name} ${platform.code}), edge ${start.edge}${guide ? `; to ${toName}: ${guide.way ? `${(guide.way.length / 1000).toFixed(1)} km, ${guide.way.switches} facing switches` : `no way (${guide.why})`}` : ''}; opened on ${opened.tiles} tiles`
@@ -1384,8 +1387,18 @@ async function readDay(load, graph, date) {
     if (d !== date) console.warn(`free ride: no timetable covers ${date}; ${d} read instead`);
     if (d && !pick?.pack) layouts = await layoutsFor(d, archive, kept);
   }
-  const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true, layouts });
+  const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true, shapes: true, layouts });
   if (day.layout) console.log(`free ride: ${day.date}'s run order from the timetable ${day.layout} (#1201)`);
+  // (the day's routes, #1017: the file's that calls at a shape's trips' stops and runs its way, under whatever ID, the
+  // others matched over the graph in the page; where that cannot be, the file's by the stops alone, else a stand-in that
+  // says why)
+  const own = await matchDay(day, routes, graph, speeds.dir).catch((e) => { console.warn('free ride: the day\'s shapes not matched', e); return dayRoutes(day, routes.routes); });
+  const w = own.report;
+  if (own.matched) console.log(`free ride: ${day.date}'s timetable: ${w.kept} shapes (${w.trips.kept} trips) on data/city.routes.json's routes, ` +
+    `${w.matched} (${w.trips.matched} trips) matched over the graph in ${(w.ms / 1000).toFixed(1)} s, ${w.covered} of them covered (${w.trips.covered} trips)` +
+    `${w.byStops ? `, ${w.byStops} of these by their stops alone (${w.trips.byStops} trips)` : ''} (#1017)`);
+  else if (w.other || w.none) console.warn(`free ride: ${day.date}'s timetable: ${w.same + w.renamed} shapes (${w.trips.same + w.trips.renamed} trips) on data/city.routes.json's routes; ` +
+    `${w.other} (${w.trips.other} trips) stop elsewhere than its routes of their IDs, ${w.none} (${w.trips.none} trips) have none there: not driven (#1017)`);
   // (where they wait at the termini, tools/loop_rests.py; without it, each at its next trip's first stop)
   let rests = null;
   const rr = await fetch('data/city.rests.json').catch(() => ({ ok: false, status: 'unreachable' }));  // (optional: not the loader's bar)
@@ -1393,7 +1406,7 @@ async function readDay(load, graph, date) {
     rests = await rr.json();
     if (rests.graph !== graph.build) { console.warn(`free ride: data/city.rests.json is of graph build ${rests.graph}: the trams wait at the first stops`); rests = null; }
   } else console.warn(`free ride: no data/city.rests.json (${rr.status}): the trams wait at the first stops`);
-  return { routes, speeds, truth, depots, stops, day, rests, limits, ways: new Ways(graph, speeds.dir, places) };
+  return { routes: { ...routes, routes: own.routes }, speeds, truth, depots, stops, day, rests, limits, ways: new Ways(graph, speeds.dir, places) };
 }
 
 // the day's vehicles over the graph (src/cityRuns.js), planned once a day with the player's among them (#1247: its run
