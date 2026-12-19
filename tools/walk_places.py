@@ -19,7 +19,8 @@ drive"), for four reasons, each with its rule here:
 - **A street walked on its own line, a footway mapped beside it** (`beside`): OSM has the footway and the street says
   nothing of it. The street is left out.
 - **Leaving out cuts no one off** (`left_out`): where the footways beside are joined only over such a street, the least
-  of it stays, the pieces along a track last. A street's piece inside a junction (STUB m) that now ends there goes too.
+  of it stays, the pieces along a track last. A street's piece inside a junction (STUB m) that now ends there goes too,
+  and a footway's that now ends on the road or the rails (where it met the street's line, Na Rozcestí at Sokolovská).
 
 A street along a track with no footway beside it and no sidewalk known keeps its walkers, at its edge by its lanes.
 """
@@ -154,6 +155,15 @@ class Places:
         import tile_network as tn
         return len(self.tree.query(shapely.LineString(tn.points(self.E["xy"][i])), predicate="dwithin", distance=0.2)) > 0
 
+    def ends_in_road(self, i, node):
+        """Whether a footway of its own, on the ground, ends at `node` on the road or the rails."""
+        import tile_network as tn
+        E = self.E
+        if E["on"][i] != 0 or E["level"][i]:
+            return False
+        at = tn.points(E["xy"][i])[[0 if E["a"][i] == node else -1]]
+        return bool(self.road(at[:, 0], at[:, 1])[0] or self.on_rails(at)[0])
+
     def along_track(self, i, near=TRAM_NEAR):
         """The share of an edge's stations with a track within `near` m running along it."""
         q, h, _ = self.stations(i)
@@ -220,9 +230,10 @@ class Places:
         now = walked.copy()
         now[list(out - keep)] = False
         road = set(self.roadway(now))
-        ends = stubs(E, walked, now, road, {i for i in road if E["length"][i] <= STUB * 1000 and self.crosses(i)})
+        ends = stubs(E, walked, now, road, {i for i in road if E["length"][i] <= STUB * 1000 and self.crosses(i)}, self.ends_in_road)
         now[list(ends)] = False
-        self.c["km pieces of a street left ending in a junction"] = km(ends)
+        self.c["km pieces of a street left ending in a junction"] = km(ends & road)
+        self.c["km pieces of a footway left ending on the road"] = km(ends - road)
         sides = {i: [v[0], v[1]] for i, v in got.items() if v and now[i]}
         return now, sides, {i for i, v in got.items() if v and v[2]}, self.c
 
@@ -264,9 +275,10 @@ def left_out(E, walked, out, weight):
     return keep
 
 
-def stubs(E, before, now, road, over=frozenset()):
-    """The pieces of a street (`road`, edges) up to STUB m long that end at a node nothing else walked reaches now, and
-    something did before, or that lead over a track (`over`, edges) to such an end."""
+def stubs(E, before, now, road, over=frozenset(), into=lambda i, node: False):
+    """The pieces of a street (`road`, edges), and of a footway that ends on the road there (`into`), up to STUB m long that
+    end at a node nothing else walked reaches now, and something did before, or that lead over a track (`over`, edges) to
+    such an end."""
     was, at = Counter(), defaultdict(set)
     for i in np.nonzero(before)[0].tolist():
         was[E["a"][i]] += 1
@@ -280,7 +292,7 @@ def stubs(E, before, now, road, over=frozenset()):
         if len(at[n]) != 1:
             continue
         i = next(iter(at[n]))
-        if i not in road or E["length"][i] > STUB * 1000:
+        if E["length"][i] > STUB * 1000 or not (i in road or into(i, n)):
             continue
         out.add(i)
         for m in (E["a"][i], E["b"][i]):

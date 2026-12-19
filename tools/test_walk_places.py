@@ -68,11 +68,11 @@ class Streets(unittest.TestCase):
         self.assertFalse(wp.tram_way({"highway": "service", "railway": "tram", "foot": "yes"}))
 
     def test_a_street_with_a_footway_beside_is_left_out(self):
-        # (the street 0-1, its footway 2-3 beside it, joined at both ends: the street goes, the joins stay)
+        # (the street 0-1, its footway 2-3 beside it, joined at both ends: the street goes, and the joins, left ending on the road)
         F = graph((0, 1, [(4, 0), (4, 60)], 2, 1), (2, 3, [(10, 0), (10, 60)], 0, 2),
                   (0, 2, [(4, 0), (10, 0)], 0, 3), (1, 3, [(4, 60), (10, 60)], 0, 4))
         now, sides, by, c = places(F).fix(np.ones(4, bool), {})
-        self.assertEqual(now.tolist(), [False, True, True, True])
+        self.assertEqual(now.tolist(), [False, True, False, False])
         self.assertEqual((sides, by), ({}, set()))
 
     def test_a_street_with_no_footway_beside_keeps_its_walkers_at_its_edge(self):
@@ -84,18 +84,29 @@ class Streets(unittest.TestCase):
 
 
     def test_a_side_with_a_footway_of_its_own_is_that_footways(self):
-        # (the half's outer side by its lanes, and the footway 5 m further out: the street is left out)
+        # (the half's outer side by its lanes, and the footway 5 m further out: the street is left out, with the joins)
         F = graph((0, 1, [(4, 0), (4, 60)], 3, 1), (2, 3, [(12, 0), (12, 60)], 0, 2),
                   (0, 2, [(4, 0), (12, 0)], 0, 3), (1, 3, [(4, 60), (12, 60)], 0, 4))
         now, sides, _, _ = places(F).fix(np.ones(4, bool), {0: [[400] * 21, [250] * 21]})
-        self.assertEqual((now.tolist(), sides), ([False, True, True, True], {}))
+        self.assertEqual((now.tolist(), sides), ([False, True, False, False], {}))
 
     def test_a_piece_left_ending_in_the_junction_goes(self):
         # (a side street 1-4 into the junction at 1, its far end on the footway 2-3 by 4-3)
         F = graph((0, 1, [(4, 0), (4, 60)], 2, 1), (2, 3, [(10, 0), (10, 60)], 0, 2), (0, 2, [(4, 0), (10, 0)], 0, 3),
                   (1, 4, [(4, 60), (12, 70)], 2, 5), (4, 3, [(12, 70), (10, 60)], 0, 4))
         now, _, _, c = places(F).fix(np.ones(5, bool), {})
-        self.assertEqual(now.tolist(), [False, True, True, False, True])
+        self.assertEqual(now.tolist(), [False, True, False, False, True])
+
+    def test_a_footway_left_ending_on_the_road_goes(self):
+        # (the street 0-1 is left out for the footway 2-3 beside it; 2-0 led from the footway to its line, 3-4 leads off it)
+        F = graph((0, 1, [(4, 0), (4, 60)], 2, 1), (2, 3, [(10, 0), (10, 60)], 0, 2), (2, 0, [(10, 0), (4, 0)], 0, 3),
+                  (3, 4, [(10, 60), (20, 60)], 0, 4))
+        now, _, _, c = places(F).fix(np.ones(4, bool), {})
+        self.assertEqual(now.tolist(), [False, True, False, True])
+        self.assertGreater(c["km pieces of a footway left ending on the road"], 0)
+        # (off the road its end stays: a path to a lawn)
+        now = places(F, road=lambda x, y: (x > -8) & (x < 3)).fix(np.ones(4, bool), {})[0]
+        self.assertEqual(now.tolist(), [False, True, True, True])
 
     def test_a_dead_end_over_the_track_goes(self):
         E = {"a": [0, 1, 1], "b": [1, 2, 3], "length": [90000, 30000, 30000]}   # (two dead ends at 1, 1-3 over a track)
