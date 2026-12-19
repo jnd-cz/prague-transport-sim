@@ -569,6 +569,11 @@ class OneHead(unittest.TestCase):
         self.assertEqual((s["at"], s["dir"], s["rule"]), ([0, 500 - cp.SWITCH_BEFORE], 1, "beforeSwitch"))
         self.assertEqual((s["ways"], s["goDir"], "merged" in s), ([dict(way, at=[0, 499.5]), {"leg": 99, "cross": [1, 9.0]}],
                                                                  "straight", False))
+        # (with the switch's lamp answered, each way as the lamp names it: here the bend is the straight way, #1415)
+        lamps = {"facts": [(500, 0, 1, 0, "other")], "passes": cp.passes_of(self.G)}
+        (s,), _ = cp.one_head([dict(self.rec(21, (1, 0.3), (1, 12.0)), ways=[dict(way), dict(later)])], self.G,
+                              cp.Net(self.G), lamps)
+        self.assertEqual((s["goDir"], s["ways"][0]["goDir"], "goDir" in s["ways"][1]), ("right", "straight", False))
         # (its routes parting further on only, or none, or past SWITCH_PAST: it stays)
         for r in (dict(self.rec(21, (1, 0.3), (1, 12.0)), ways=[{"leg": 99, "goDir": "left"}]),
                   self.rec(21, (1, 0.3), (1, 12.0)),

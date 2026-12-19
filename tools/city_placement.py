@@ -1360,6 +1360,12 @@ def one_head(signals, g, net, lamps=None):
                     for w in r.get("ways", ()):    # (a way's own stop line past the fork is the moved one's)
                         if "at" in w and w["at"][0] != te:
                             del w["at"]
+                    if lamps and (sh := answered_lamp(lamps, net, t)):    # (its legs as their lamp, #1415: as below)
+                        names = lamp_names(net, t, passes[t], sh)[0]
+                        r["goDir"] = names[leg]
+                        for w in r.get("ways", ()):
+                            if w.get("leg") in names:
+                                w["goDir"] = names[w["leg"]]
                     n["heads past a switch moved before it, their routes by its other leg"] += 1
             continue
         # A head on each outgoing leg can become one before the fork only here, after signal_ways.
