@@ -5,6 +5,7 @@
 """
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -56,6 +57,40 @@ def jvf_package(path, version, tracks=(('100045783641', '-743201.16 -1044494.96 
     with zipfile.ZipFile(path, 'w') as z:
         z.writestr('DI.jvf.xml', xml)
     return path
+
+
+class Districts(unittest.TestCase):
+    def test_expansion_reuses_rail_checks_but_intersects_every_district(self):
+        import geo
+        import osm_local
+        import shapely
+        rows = [({"code": "1", "lines": ["graph"]}, False, shapely.box(0, 0, 1, 1)),
+                ({"code": "2", "lines": []}, True, shapely.box(1, 0, 2, 1)),
+                ({"code": "3", "lines": []}, False, shapely.box(2, 0, 3, 1))]
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, TRAMDATA_CACHE=root, TRAM_CITY_CACHE="1"), \
+                patch.object(dtm_di, "_rail_districts", return_value=rows) as read, \
+                patch.object(geo, "GRID_DIR", root), patch.object(osm_local, "PRAHA", Path(root) / "map"):
+            grid = Path(root) / geo.GRID
+            grid.write_bytes(b"grid")
+            osm_local.PRAHA.write_bytes(b"osm")
+            paths = {"graph": shapely.LineString([(0, 0), (1, 1)])}
+
+            def choose(distance=5, **kwargs):
+                return dtm_di.districts((), distance, True, paths, **kwargs)
+
+            self.assertEqual(choose(), [rows[0][0], rows[1][0]])
+            larger = choose(extra=shapely.box(0.9, 0, 3.5, 1))
+            self.assertEqual([d["lines"] for d in larger], [["graph", "extra tiles"], ["extra tiles"], ["extra tiles"]])
+            self.assertEqual(choose(), [rows[0][0], rows[1][0]])
+            self.assertEqual(read.call_count, 1)
+            choose(6)
+            paths["graph"] = shapely.LineString([(0, 0), (1, 0)])
+            choose()
+            grid.write_bytes(b"new")
+            choose()
+            osm_local.PRAHA.write_bytes(b"new")
+            choose()
+            self.assertEqual(read.call_count, 5)
 
 
 class Versions(unittest.TestCase):
