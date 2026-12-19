@@ -6,6 +6,8 @@
 // sends a step only when its step changes, so the keyboard works beside a pad at rest. While a pad is connected the
 // dead-man pedal counts as held (src/input.js: a button held all shift tires the hand). Its mapping is in README.md.
 
+import { getPedalCalibration, g29Layout, pedalDevice, pedalSample } from './pedals.js';
+
 // standard-layout button index → [key, code]; every one is held: keydown on press, keyup on release
 // (exported: the menu's Controls tab draws the pad from it, src/menu.js)
 export const BUTTONS = {
@@ -35,17 +37,6 @@ export function trigStep(v, cur) {
   while (n < STEPS && v >= n / STEPS + 0.06) n++;
   while (n > 0 && v < (n - 1) / STEPS + 0.01) n--;
   return n;
-}
-
-// Logitech G29, Windows/Firefox USB layout measured in the player's report (#592).
-// Match the layout as well as the ID: other drivers can expose different axes.
-function g29Pedals(g) {
-  if (g.mapping || !g.id.startsWith('046d-c24f-') || g.axes.length !== 10 || g.buttons.length !== 25) return null;
-  const drive = g.axes[2], brake = g.axes[5];
-  if (!Number.isFinite(drive) || !Number.isFinite(brake)) return null;
-  // Released at +1, fully down at -1. Ignore the first 1% at rest without shifting the contacts.
-  const travel = (raw) => raw >= 0.98 ? 0 : Math.min(1, (1 - raw) / 2);
-  return { index: g.index, drive: travel(drive), brake: travel(brake) };
 }
 
 export class Gamepad {
@@ -83,18 +74,25 @@ export class Gamepad {
     this.last = now;
     let list;
     try { list = navigator.getGamepads(); } catch { this.onPedals?.(null); return; }
-    let pedals = null;
+    let calibrated = null, g29 = null;
+    const calibration = getPedalCalibration();
     for (const g of list) {
       if (!g?.connected) continue;
+      if (calibration && pedalDevice(g) === calibration.device) {
+        this.release(g.index);
+        calibrated ??= pedalSample(g, calibration);
+        continue;
+      }
       if (g.mapping !== 'standard') {
-        pedals ??= g29Pedals(g);
+        const layout = g29Layout(g);
+        if (layout) g29 ??= pedalSample(g, layout);
         continue;
       }
       let p = this.pads.get(g.index);
       if (!p) this.pads.set(g.index, (p = { down: new Map(), drive: 0, brake: 0, cmd: 0, look: 0 }));
       this.poll(g, p, dt);
     }
-    this.onPedals?.(pedals);
+    this.onPedals?.(calibrated ?? g29);
   }
 
   poll(g, p, dt) {

@@ -7,7 +7,8 @@ brakes at step 5, and both released free the pedals. LB held is the emergency br
 held D-pad ↑ repeats. A key pressed beside a pad at rest stays. Start pauses and resumes, and Y and
 the D-pad's sides send their keys. The right stick turns the head in proportion, nothing in its dead zone. In advanced controls a trigger puts the pedal straight on its step's angle,
 for drive once Y has released the parking brake (before it, a warning says so); the dead-man pedal counts as held while the pad is connected. A simulated G29 runs the T3's
-analog pedals and both track brake stages, with checks for parking, pause and unplugging."""
+analog pedals and both track brake stages, with checks for parking, pause and unplugging. A second wheel
+calibrates independent axes in the Controls menu and drives the T3 with mixed directions and ranges."""
 import argparse
 import faulthandler
 import functools
@@ -218,6 +219,56 @@ def main():
             ev("window.wheel(null)")
             frames()
             g29["unplugged"] = pedals()
+            generic = a["generic"] = {}
+
+            def generic_pedals(drive, brake):
+                ev(f"window.wheel([0,{drive},0,0,{brake},0,0,0,0,0], 'Generic wheel')")
+                frames()
+
+            generic_pedals(0.8, 0.7)
+            generic["beforeCalibration"] = pedals()
+            page.keyboard.press("p")
+            ev("window.menu.open({midShift: true, tab: 'controls'})")
+            page.locator("#pedalDevice").select_option(label="Generic wheel")
+            capture = lambda: page.locator("#pedalCapture").click()  # noqa: E731
+            generic_pedals(-0.8, 0.7)
+            capture()
+            generic_pedals(0.8, 0.7)
+            capture()
+            # Same axis for both pedals must be rejected.
+            generic_pedals(0, 0.7)
+            capture()
+            generic["sharedRejected"] = ev("localStorage.getItem('tram.pedals') === null")
+            generic_pedals(-0.8, 0.7)
+            capture()
+            generic_pedals(0.8, 0.7)
+            capture()
+            generic_pedals(-0.8, -0.5)
+            capture()
+            # The combined test and final release are both required.
+            capture()
+            generic["singleStillDown"] = ev("localStorage.getItem('tram.pedals') === null")
+            generic_pedals(0.8, -0.5)
+            capture()
+            capture()
+            generic["bothStillDown"] = ev("localStorage.getItem('tram.pedals') === null")
+            generic_pedals(-0.8, 0.7)
+            capture()
+            generic["axes"] = ev("(() => { const p = JSON.parse(localStorage.getItem('tram.pedals')); return [p.drive.axis, p.brake.axis]; })()")
+            ev("window.menu.back()")
+            page.keyboard.press("p")
+            frames()
+            generic_pedals(0, 0.7)
+            generic["partialDrive"] = pedals()
+            generic_pedals(0.8, -0.5)
+            generic["fullBrake"] = [pedals(), track_pairs()]
+            generic_pedals(-0.8, 0.7)
+            generic["released"] = pedals()
+            ev("window.menu.open({midShift: true, tab: 'controls'})")
+            page.locator("#pedalClear").click()
+            ev("window.menu.back()")
+            generic_pedals(0.8, 0.7)
+            generic["cleared"] = pedals()
             a["errors"] = errors[:3]
             ctx.close()
             browser.close()
@@ -260,6 +311,11 @@ def main():
                    "rearmed": [20, 0], "unplugged": [0, 0]}
     if a["g29"] != pedals_want:
         fails.append(f"G29 pedal angles, emergency contacts and release: {a['g29']} (want {pedals_want})")
+    generic_want = {"beforeCalibration": [0, 0], "sharedRejected": True, "singleStillDown": True,
+                    "bothStillDown": True, "axes": [1, 4], "partialDrive": [20, 0],
+                    "fullBrake": [[0, 40], 2], "released": [0, 0], "cleared": [0, 0]}
+    if a["generic"] != generic_want:
+        fails.append(f"generic pedal calibration: {a['generic']} (want {generic_want})")
     if r["errors"]:
         fails.append(f"page errors: {r['errors']}")
     if fails:

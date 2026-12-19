@@ -407,11 +407,15 @@ vašem prstu. Vůz stojí na zajišťovací brzdě: Y ji odbrzdí, teprve pak j�
 | Start / Options | pauza |
 | L3 | zrcátko |
 
-### S pedály Logitech G29
+### S fyzickými pedály
 
 V nabídce zvolte **Pokročilé** ovládání a ruční řízení. Připojte G29 přes USB, stiskněte tlačítko na volantu
 a nechte oba pedály nejdřív uvolněné. Podpora vychází z rozložení naměřeného ve Firefoxu ve Windows 11.
-Před rozjezdem uvolněte parkovací brzdu klávesou `R`. Stejnou klávesou vůz zase zaparkujete.
+
+U jiné sady nebo jiného rozložení G29 vyberte zařízení v **Ovládání → Fyzické pedály**. Zaznamenejte klidovou
+polohu, plný plyn, plnou brzdu, oba pedály současně a návrat do klidu. Prohlížeč musí vidět dvě samostatné osy
+na jednom zařízení. Po kalibraci se toto zařízení používá jen pro pedály. Před rozjezdem uvolněte parkovací brzdu
+klávesou `R`. Stejnou klávesou vůz zase zaparkujete.
 
 Plný rozsah každého pedálu odpovídá 40° řadiče HG 14 ve voze T3. Na konci brzdového pedálu se přidá
 kolejnicová brzda na zadním podvozku od 92,5 % rozsahu a na obou podvozcích od 98,75 %.
