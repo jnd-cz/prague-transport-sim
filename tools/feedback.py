@@ -534,6 +534,9 @@ def perf_table(got):
                    f"{gpu if gpu is not None else '-':>7} {score:>11}  {x}".rstrip())
         if traffic:
             out.append(f"    traffic {traffic}")
+        if isinstance(peak := p.get("renderPeak"), dict):
+            heap = f", sampled JS heap {p['heapPeakMB']} MB" if p.get("heapPeakMB") is not None else ""
+            out.append(f"    peaks in latest run  {peak.get('geometries')} geometries, {peak.get('textures')} textures{heap}")
         if isinstance(pair := p.get("trafficComparison"), dict):
             for key in ("baseline", "low"):
                 if isinstance(s := pair.get(key), dict):

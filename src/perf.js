@@ -482,7 +482,8 @@ export class PerfLog {
     // bins); the heap at the last frame and its drops of GC_MB or more (`moved`: the frames it read otherwise than the
     // last, 0 where the browser rounds it); the browser's records from here
     this.out = { n: 0, sum: 0, hist: new Uint32Array(BINS) };
-    this.heap = { at: null, moved: 0, n: 0, mb: 0, drop: 0 };
+    this.heap = { at: null, peak: 0, moved: 0, n: 0, mb: 0, drop: 0 };
+    this.peakGeometry = this.peakTextures = 0;
     this.o0 = outside.snap(this.o0);
     // (step 4) the tiles' ways by phase, the slowest ground tiles' whole, those made before the log's first frame (the
     // start's window), and the queue's depth: its most and its sum over the counted frames
@@ -666,6 +667,7 @@ export class PerfLog {
     const m = performance.memory, H = this.heap;
     if (!m) return;
     const h = m.usedJSHeapSize;
+    H.peak = Math.max(H.peak, h);
     H.drop = 0;
     if (H.at !== null && h !== H.at) {
       H.moved++;
@@ -680,6 +682,8 @@ export class PerfLog {
     const g = this.info;
     if (!g) return null;
     const p = g.programs?.length ?? 0, ge = g.memory.geometries, tx = g.memory.textures;
+    this.peakGeometry = Math.max(this.peakGeometry, ge);
+    this.peakTextures = Math.max(this.peakTextures, tx);
     let out = null;
     if (this.gp >= 0 && (p !== this.gp || ge !== this.gg || tx !== this.gt)) {
       out = {};
@@ -800,7 +804,9 @@ export class PerfLog {
       compiles: { n: compiles.n - this.c0.n, ms: Math.round(compiles.ms - this.c0.ms), page: { n: compiles.n, ms: Math.round(compiles.ms) } },
       // (step 5: the machine's speed as the summary is made)
       ...(score ? { cpuScore: cpuScore() } : {}),
-      ...(mem ? { heapMB: Math.round(mem.usedJSHeapSize / 1e6) } : {}),
+      // Sampled JS heap and resource counts only. Neither measures process RAM or VRAM.
+      ...(mem ? { heapMB: Math.round(mem.usedJSHeapSize / 1e6), heapPeakMB: Math.round(Math.max(this.heap.peak, mem.usedJSHeapSize) / 1e6) } : {}),
+      ...(this.gg >= 0 ? { renderPeak: { geometries: this.peakGeometry, textures: this.peakTextures } } : {}),
     };
   }
 }

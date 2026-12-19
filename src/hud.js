@@ -184,6 +184,14 @@ export class Hud {
     this.game.paused = this.wasPaused;
   }
 
+  // Only on ride replacement or completion. A pause keeps the odometer origin.
+  releaseRide() {
+    this.show(false);
+    this.panel.shift = null;
+    this.placedRoute = null; // its coordinate lookups close over the game
+    this.places = new WeakMap();
+  }
+
   show(on) {
     for (const id of ['dash', 'top', 'minimap', 'help']) $(id).classList.toggle('hidden', !on);
     if (!on) { this.closeMap(); this.game = null; this.touch?.release(); this.panel.openSheet(false); }
