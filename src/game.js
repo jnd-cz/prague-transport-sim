@@ -1184,7 +1184,9 @@ export class Game {
   // door's queue is in the order they come to it; one bound for a car with no room left goes to the one with the most
   // (src/passengers/consist.js board's soft). Those over the crowd's places (CROWD_MAX) to the car with the most room, as before.
   // They are placed in their car's frame where it will stand (the track may bend between here and there), `ahead` m further
-  // along it for now; while the car moves on, pax.shift brings them back by its way (_updateStops), so they stay where they stand
+  // along it for now; while the car moves on, pax.shift brings them back by its way (_updateStops). So they stay where they stand
+  // in the car's frame there, where they are drawn (src/passengerView.js _standLevel): on a curve, in the car's as it is, they stood
+  // on the road and slid to the platform (Staroměstská, Karlovy lázně: the maintainer, 2026-12-19)
   _boardCrowd(st, ahead = 0) {
     const tr = this.tram, pitch = tr.length / tr.cars, places = crowdPlaces(st, Math.min(st.waiting, CROWD_MAX)), doors = [];
     for (let k = 0; k < tr.cars; k++) for (const d of this.pax.cars[0].c.layout.doors) doors.push({ k, id: d.id, s: this.doorS(k, d.id) + ahead, free: 0 });
