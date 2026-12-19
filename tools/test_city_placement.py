@@ -533,6 +533,18 @@ class OneHead(unittest.TestCase):
     def one(self, recs):
         return cp.one_head(recs, self.G, cp.Net(self.G))[0]
 
+    def test_reviewed_leg_overrides_a_bend_and_the_joined_head(self):
+        net = cp.Net(self.G)
+        lamps = {"facts": [(500, 0, 1, 0, "other")], "passes": cp.passes_of(self.G)}
+        w = cp.Walk(net, [(0, 1, 0, 500), (2, 1, 0, 120)])
+        head = {"s0": 490, "s": 501, "cross": 502}
+        self.assertEqual(cp.signal_ways(w, net, [head], [1] * 3)[0]["goDir"], "left")
+        self.assertEqual(cp.signal_ways(w, net, [head], [1] * 3, lamps)[0]["goDir"], "straight")
+        heads = [self.rec(21, (1, 9.0), (1, 16.0), walks=3), self.rec(22, (2, 10.0), (2, 20.0), "left")]
+        (s,), _ = cp.one_head(heads, self.G, net, lamps)
+        self.assertEqual(s["goDir"], "right")
+        self.assertEqual(s["ways"][0]["goDir"], "straight")
+
     def test_heads_on_two_legs_past_a_switch_are_one_before_it(self):
         # (Kobylisy, Patočkova x Milady Horákové: one approach's heads 9 and 10 m past the fork on its two legs)
         (s,) = self.one([self.rec(21, (1, 9.0), (1, 16.0), walks=3), self.rec(22, (2, 10.0), (2, 20.0), "left", 2)])
