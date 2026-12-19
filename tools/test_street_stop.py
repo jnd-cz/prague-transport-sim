@@ -2,12 +2,13 @@
 """A stop's crowd on its way to the doors (#945, #1203; src/crowdWalk.js): python -P -E tools/test_street_stop.py
 (tools/serve.py's handler on a free port; needs data/ with the city's tiles, data/city.routes.json and data/tram.gtfs.zip).
 
-By the autopilot: Brezineveska on the roadway, where people keep behind the kerb until the tram stands; Staromestska and Karlovy
-lazne, where the track bends in the last 60 m (people were drawn on the road and slid to the platform with the tram: the
-maintainer, 2026-12-19), also with the tram rolling in slowly from 75 m out: they set off below 4 m/s, which the autopilot
-alone is only for the last metres, where the bend hardly shows; and Strossmayerovo namesti, its platform on a curve, with the tram 35 m short of the sign, as second
-behind another. They set off before the tram stands, every step they are on the platform (its band and its ends), none is faster than a
-run or jumps, all get on, and nobody is in the way of a moving car at the stop on the roadway.
+By the autopilot, at stops where main had people on the road or the rails before this (#1203, the maintainer, 2026-12-19): the
+track bends within the 60 m in which they set off, and their places were the tram's. Brezineveska on the roadway, where people
+keep behind the kerb until the tram stands; Staromestska from Manesuv most (line 18) and from Karlovy lazne; Karlovy lazne; and
+Strossmayerovo namesti with the tram 35 m short of the sign, as second behind another. `slow`: the tram rolls in at 13 km/h from
+75 m out, as a careful driver: people set off below 4 m/s, which the autopilot alone is there only for the last metres. They set
+off before the tram stands, every step they are on the platform (its band and its ends), none is faster than a run or jumps, all
+get on, and nobody is in the way of a moving car at the stop on the roadway.
 
     python -P -E tools/test_street_stop.py --root ../transport-game --shot reports/stop.png   # another checkout, only measured
 """
@@ -26,9 +27,8 @@ import serve  # noqa: E402
 from test_run_end import NEEDS, Quiet  # noqa: E402
 
 STEP = 0.05
-# (stop, line, m short of the sign, rolling in slowly)
-CASES = (("U718Z1P", "17", 0, False), ("U703Z1P", "17", 0, False), ("U221Z2P", "17", 0, False), ("U717Z2P", "12", 35, False),
-         ("U703Z1P", "17", 0, True), ("U221Z2P", "17", 0, True))
+# (stop, line, m short of the sign, slow)
+CASES = (("U718Z1P", "17", 0, False), ("U703Z1P", "18", 0, False), ("U703Z2P", "17", 0, True), ("U221Z2P", "17", 0, True), ("U717Z2P", "12", 35, False))
 SLOW_FROM = 25   # m before the stop at least where the first set off as the tram rolls in slowly
 RUN = 6.0   # m/s (src/passengerView.js SPRINT 5)
 OUT = 0.25  # m past the platform's band or ends at most (the car's chord against the track's curve)
@@ -46,10 +46,13 @@ TRIP = """async ([stop, line]) => {
   return x && { trip: x.t[0], call: x.call, date: day.date };
 }"""
 
-# the limit at 13 km/h from 75 m before the stop on (`slow`), over whichever list the game has (made again with its route)
-CREEP = """let of = null, low = null;
-    const low13 = (L) => { of = L; low = Object.create(L); low.at = (s) => (s > st.target - 75 && s <= st.target ? Math.min(L.at(s), 13) : L.at(s)); };
-    Object.defineProperty(G, 'limits', { configurable: true, get() { if (G.lists.lim !== of) low13(G.lists.lim); return low; } });"""
+# the limit at 13 km/h from 75 m before the stop on (`slow`): the list the autopilot reads, made again with the route, and the one it
+# has the limit here and the next one from (src/rideGame.js limits, currentLimit, nextLimitChange)
+CREEP = """const cap = (s, v) => (s > st.target - 75 && s <= st.target ? Math.min(v, 13) : v), LA = G.lists.limitAt.bind(G.lists);
+    let of = null, low = null;
+    const capped = (L) => { of = L; low = Object.create(L); low.at = (s) => cap(s, L.at(s)); };
+    G.lists.limitAt = (s) => cap(s, LA(s));
+    Object.defineProperty(G, 'limits', { configurable: true, get() { if (G.lists.lim !== of) capped(G.lists.lim); return low; } });"""
 
 # to the next stop `id` and through it (the tram `short` m before its sign, behind the tail of one standing there), every step drawn:
 # of those waiting the most any is off the platform (`off`: across it past its band, at the roadway stop its kerb; along it past its
@@ -123,10 +126,10 @@ def run(base, shot=None):
             page.goto(f"{base}/index.html?line=city&radio=0&trams=0&trip={t['trip']}&day={t['date']}&stop={t['call'] - 1}&seed=1&traffic=medium")
             page.wait_for_function("() => window.ride && window.ride.game.onRun && window.ride.crowd && window.ride.traffic && window.ride.game.stopAccess")
             page.evaluate("() => { window.ride.paused = true; }")
-            if shot:   # (on from the stop before: to 12 m before this one, slowly 35 m, as the crowd stands there)
-                print(json.dumps(page.evaluate(TO, [STEP, stop, 35 if slow else 12, slow]), ensure_ascii=True))
+            if shot:   # (on from the stop before: to 35 m before this one, as the crowd stands there)
+                print(json.dumps(page.evaluate(TO, [STEP, stop, 35, slow]), ensure_ascii=True))
                 page.wait_for_timeout(1500)
-                page.screenshot(path=f"{os.path.splitext(shot)[0]}-{stop}{'-slow' if slow else ''}.png")
+                page.screenshot(path=f"{os.path.splitext(shot)[0]}-{stop}-{line}.png")
             out.append(page.evaluate(DRIVE, [STEP, stop, short, slow]))
             print(json.dumps(out[-1], ensure_ascii=True), flush=True)
         browser.close()
@@ -164,7 +167,7 @@ def main_test(base):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", help="another checkout, whose page is measured and not checked")
-    ap.add_argument("--shot", help="a picture 12 m before each stop (35 m rolling in slowly), with --root")
+    ap.add_argument("--shot", help="a picture 35 m before each stop, with --root (and measured only from there)")
     a = ap.parse_args()
     root = os.path.abspath(a.root or serve.ROOT)
     if not all(os.path.exists(os.path.join(root, "data", f)) for f in NEEDS + ["city.roads.json", "city.lanes.json"]):
