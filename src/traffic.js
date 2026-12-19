@@ -2942,6 +2942,16 @@ export class Traffic {
     return null;
   }
 
+  // whether somebody may cross from (x0, y0) to (x1, y1) now: no car on the way and none coming to it (a stop's crowd going
+  // to the tram over the roadway, src/crowdWalk.js #1203). late: they have waited long, a car standing there holds them no more
+  wayClear(x0, y0, x1, y1, late = false) {
+    for (let k = 0; k <= 4; k++) {
+      const c = this._carAt(x0 + (x1 - x0) * k / 4, y0 + (y1 - y0) * k / 4);
+      if (c && !(late && (c.vNow ?? 0) < 0.3)) return false;
+    }
+    return !this._carComing((x0 + x1) / 2, (y0 + y1) / 2);
+  }
+
   // (B9) what a walker about to step into a car lane at `ahead` waits for, noted for the waits-for graph (#560): its red
   // (w.why 'light') or a car coming (w.why 'car', w.waitFor that car); false when nothing holds it
   _kerbWait(w, ahead, here) {

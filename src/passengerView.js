@@ -37,6 +37,7 @@ export class PassengerView {
     this.seen = new Map(); // actor id -> { spot, off: Vector3 (world), walked, last world position, heading }
     this.ghosts = new Map(); // actor id -> an alighter walking off: { p, dir, n, shirt, t, walked }
     this.used = new Map(); // stop -> Set of the crowd places taken by boarders
+    this.comers = new Map(); // one of a stop's crowd on their way to the doors (src/crowdWalk.js) -> { key, w, h, shirt, yaw, t, taken }
     this.recs = [];
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3();
     this._ex = new THREE.Vector3(); this._ey = new THREE.Vector3(); this._ez = new THREE.Vector3(); this._o = new THREE.Vector3();
@@ -51,7 +52,7 @@ export class PassengerView {
   sync(game, model, gameView, shows = true) {
     const recs = this.recs;
     recs.length = 0;
-    if (game !== this.game) { this.game = game; this.seen.clear(); this.ghosts.clear(); this.used.clear(); }
+    if (game !== this.game) { this.game = game; this.seen.clear(); this.ghosts.clear(); this.used.clear(); this.comers.clear(); }
     const cars = shows && model?.userData?.rigged ? model.userData.cars.map((c) => c.userData.rig.full) : [];
     if (!game?.pax || !cars.length || cars.length !== game.pax.cars.length) return { recs, cars: [] };
     model.updateMatrixWorld(true);
@@ -179,6 +180,7 @@ export class PassengerView {
       else if (s.spot && !s.boarded && this.used.get(s.spot.stop)?.delete(s.spot.i)) changed = true;
       this.seen.delete(id);
     }
+    if (this._comers(game, gameView, t, recs)) changed = true;
     // The box crowd was synced before us. Clear the places just taken in this same frame,
     // otherwise one key draws both a bystander and a passenger until the next frame.
     if (changed) gameView?.syncCrowd?.(true);
@@ -191,6 +193,45 @@ export class PassengerView {
       recs.push(r);
     }
     return { recs, cars };
+  }
+
+  // a stop's crowd on its way to the doors along the platform (src/crowdWalk.js), each from the first step off their place until
+  // the core's figure of them is drawn: theirs, where the simulation has them. True where a place in the crowd was left
+  _comers(game, gameView, t, recs) {
+    const walks = game.crowdWalk?.at, live = new Set();
+    let left = false;
+    if (!walks?.size && !this.comers.size) return left;
+    const inCore = new Set(recs.map((r) => r.key));
+    for (const [st, c] of walks) {
+      for (const p of c.list) {
+        live.add(p);
+        let s = this.comers.get(p);
+        if (s?.taken || (!s && !p.walked && p.state === 'come')) continue;
+        if (!s) {
+          const [w, h] = buildOf(p.person.n);
+          this.comers.set(p, s = { w, h, shirt: gameView?.crowdSpots?.(st)?.[p.j]?.shirt ?? new THREE.Color(SHIRTS[p.person.n % SHIRTS.length]), yaw: null, t, taken: false });
+        }
+        if (inCore.has(p.person.key)) { s.taken = true; continue; }
+        let used = this.used.get(st);
+        if (!used) { used = new Set(); this.used.set(st, used); }
+        if (!used.has(p.j)) { used.add(p.j); left = true; }
+        // (the way they go, or facing the track; a yaw as _walkOff's)
+        const o = game.route.offset(p.along, p.lat), h = game.route.heading(p.along, 3), [ds, dl] = p.way ?? [0, 1];
+        const yaw = Math.atan2(ds * h.hy + dl * h.hx, ds * h.hx - dl * h.hy);
+        let d = yaw - (s.yaw ?? yaw);
+        d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
+        const turn = TURN_V * Math.max(0, t - s.t);
+        s.yaw = s.yaw === null ? yaw : s.yaw + Math.max(-turn, Math.min(turn, d));
+        s.t = t;
+        const motion = !p.way ? 'Idle' : p.pace > RUN_V ? 'Run' : 'Walk', at = this._o.set(o.x, game.profile.height(p.along) + 0.18, -o.y);
+        this._q.setFromAxisAngle(UP, s.yaw);
+        recs.push({ key: p.person.key, parent: null, local: null, m: new THREE.Matrix4().compose(at, this._q, this._s.set(s.w, s.h, s.w)).multiply(TURN_BACK),
+          x: at.x, y: at.y, z: at.z, shirt: s.shirt, n: p.person.n, shown: true,
+          pax: { motion, phase: motion === 'Idle' ? t * 0.25 + (p.person.n % 97) * 0.13 : p.walked / ((motion === 'Run' ? 2.15 : 16 / 15) * s.w), blend: null, legPose: null, seated: false, standing: motion === 'Idle', car: -1 } });
+      }
+    }
+    for (const p of this.comers.keys()) if (!live.has(p)) this.comers.delete(p);
+    return left;
   }
 
   // a car's frame without its lean: its origin, its forward (+X) and right (+Z) level with the world's up, the up
@@ -287,7 +328,7 @@ export class PassengerView {
     return Math.max(0.1, d / 0.95 + door - 0.1);
   }
 
-  // (#249) one of the stop's crowd boarding from their own place in it (src/game.js _boardCrowd: the core walks them from there):
+  // (#249) one of the stop's crowd boarding, from where they came to (src/crowdWalk.js: the core walks them on from there), or their place:
   // that place empty from now, their look its person's
   _ownSpot(s, st, gameView, k) {
     const q = gameView?.crowdSpots?.(st)?.[k];
@@ -305,7 +346,7 @@ export class PassengerView {
     if (!spots?.length) return;
     let used = this.used.get(st);
     if (!used) { used = new Set(); this.used.set(st, used); }
-    // (not the places of those boarding from them: src/game.js _boardCrowd gives the first st.boarders their own)
+    // (not the places of those boarding from them: src/crowdWalk.js gives the first st.boarders their own)
     let best = -1, bd = Infinity;
     for (let i = Math.min(st.boarders ?? 0, spots.length); i < spots.length; i++) {
       if (used.has(i)) continue;
