@@ -164,6 +164,11 @@ class NoteTest(unittest.TestCase):
                                                "perftest": {**measured, "traffic": level}}) for level in ("low", "high")])
         self.assertIn("    traffic high", rows)
         self.assertIn("    traffic low", rows)
+        clocks = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
+                                                   "perftest": {**measured, "traffic": "medium", **extra}})
+                                      for extra in ({}, {"carHz": 30, "walkHz": 15})])
+        self.assertIn("    traffic medium", clocks)
+        self.assertIn("    traffic medium (cars 30 Hz, walkers 15 Hz)", clocks)
         self.assertIn("    driving with stalls: 29.5 fps, pace 0.98, over 33.4 ms 4/500, at least 250 ms 1, max 300 ms", rows)
         self.assertIn("    mirror ms: fresh 4 (250), cached 0.2 (250)", rows)
         clock = {"navigation": "back_forward", "discarded": False, "hiddenMs": 4000, "count": 1,

@@ -237,6 +237,25 @@ export function cityReference(day, covered, line = REF_LINE, stop = REF_STOP, at
   return best && { id: best.id, si: best.si, at: best.at, line: best.line, head: best.head || best.to, run: best.run != null ? `${best.group}/${best.run}` : null };
 }
 
+// Test-only clocks (#705). Slowing an entire population changes its random
+// draws and who meets at a crossing. Never apply these switches on a normal ride.
+export function trafficClock(q) {
+  const rate = (name) => q.get(name) === '15' ? 15 : q.get(name) === '30' ? 30 : 60;
+  const carHz = rate('carHz'), walkHz = rate('walkHz');
+  if (carHz === 60 && walkHz === 60) return null;
+  const clock = (hz) => {
+    let owed = 0;
+    return (h) => {
+      owed += h;
+      if (owed + 1e-9 < 1 / hz) return null;
+      const dt = owed;
+      owed = 0;
+      return dt;
+    };
+  };
+  return { carHz, walkHz, cars: clock(carHz), walkers: clock(walkHz) };
+}
+
 export class CityPerfTest extends PerfTest {
   // page: as PerfTest's (no menu's lists; its data { line: 'city' }), and begin(url) a ride (src/cityDrive.js begin: the
   // ride now, or null), day() the game's timetable's first day ({ day, routes }), autopilot() the ride's on, and
@@ -262,7 +281,10 @@ export class CityPerfTest extends PerfTest {
     }
     if (!ride) return; // (not begun: the menu says why)
     P.autopilot();
-    this.begin({ reference: true, city: true, stop: REF_STOP, trip: ref.id, date, run: ref.run, head: ref.head, dep: ref.at });
+    const clock = ride.api.traffic && trafficClock(new URLSearchParams(location.search));
+    this.begin({ reference: true, city: true, stop: REF_STOP, trip: ref.id, date, run: ref.run, head: ref.head, dep: ref.at,
+      ...(clock ? { carHz: clock.carHz, walkHz: clock.walkHz } : {}) });
+    this.test.trafficClock = clock;
   }
 
   sub(meta, sum) {

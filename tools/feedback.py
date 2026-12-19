@@ -517,7 +517,10 @@ def perf_table(got):
             # reference run apart from the line game's, #1225)
             kind = ("city ref" if p.get("city") else "reference") if p.get("reference") else f"{n['kind']} {p.get('line', n.get('line', '?'))}"
             gfx = p.get("gfx") or (n.get("machine") or {}).get("gfx") or ""
-            rows.setdefault((machine(n), browser(n), kind, version(n), gfx, str(p.get("traffic") or "")), []).append(
+            traffic = str(p.get("traffic") or "")
+            if p.get("carHz") and p.get("walkHz"):
+                traffic += f" (cars {p['carHz']} Hz, walkers {p['walkHz']} Hz)"
+            rows.setdefault((machine(n), browser(n), kind, version(n), gfx, traffic), []).append(
                 {**p, "pageTiming": (n.get("machine") or {}).get("pageTiming")})
     pct = lambda p, k: f"{p['over'][k]}%" if p.get("over", {}).get(k) is not None else "-"  # noqa: E731
     out = [f"{'machine':48} {'browser':8} {'kind':12} {'version':8} {'runs':>4} {'fps':>6} {'>20 ms':>7} {'>33 ms':>7} {'CPU ms':>7} {'draw ms':>7} {'half / full':>11} {'GPU ms':>7} {'score':>11}  gfx"]
