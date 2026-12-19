@@ -133,6 +133,7 @@ AHEAD = 12       # pieces after a signal's where a route's way out is looked for
 SIG_KEYS = ("s0", "at", "rule", "cross", "edge", "farEdge", "demand", "drop", "hang", "head", "goDir", "distant", "backCross")
 # one head an approach (`one_head`, #1234)
 SWITCH_PAST = 18.0   # m past a facing switch's fork: heads on two of its legs this near are the approach's one head
+HEAD_PAST = 2.0  # m past a stop's sign the signal at its platform's end stops a tram (tools/placement.py platform_rule)
 SWITCH_BEFORE = 1.7  # m before the fork that head's stop line stands: the median of the maintainer's 13 placed heads
                      # standing within 4 m before a facing switch (0.2-3.7 m, 2026-12-12)
 TRUNK_NEAR = 15.0    # m before a fork: a head on the switch's trunk this near is its approach's head
@@ -1440,6 +1441,39 @@ def one_place(signals, net):
     return n
 
 
+def past_signs(signals, stops, net):
+    """No stop line along a platform, short of its stop sign (the maintainer, 2026-12-19, #733: a signal stands past the
+    sign, often at the crossing behind it). tools/placement.py platform_rule sees to it on the walks, HEAD_PAST m past
+    the sign, but one_head moves a joined head back before its fork, and a head the maintainer clicked is not its to move:
+    at Palackého náměstí the fork lies 0.1 m past the sign, so the line came 1.6 m before it, its surveyed pole 4.3 m past
+    it, and a tram at red stood 5 m short of its stop. Such a line moves to HEAD_PAST m past the sign, no further than the
+    route's crossing or its edge's end (the fork: still one head before it). A way's own line too. Only on the sign's own
+    edge. [(head key, stop id, m moved)]."""
+    by = defaultdict(list)
+    for st in stops:
+        if st.get("sign") and st.get("p0"):
+            by[(st["sign"][0], st["dir"])].append(st)
+    out = []
+    for r in signals:
+        if r.get("drop"):
+            continue
+        for q in (r, *(w for w in r.get("ways", ()) if "at" in w)):
+            (e, m), d = q["at"], r["dir"]
+            for st in by.get((e, d), ()):
+                sign, p0 = st["sign"][1], st["p0"]
+                start = p0[1] if p0[0] == e else (0.0 if d > 0 else net.length[e])
+                if not (m - start) * d >= 0 < (sign - m) * d:
+                    continue
+                room = [HEAD_PAST, (net.length[e] - sign) if d > 0 else sign]
+                cross = q.get("cross") or r["cross"]
+                if cross[0] == e and (cross[1] - sign) * d > 0:
+                    room.append((cross[1] - sign) * d)
+                q["at"] = [e, r2(sign + d * min(room))]
+                out.append((head_key(r), st["id"], r2((q["at"][1] - m) * d)))
+                break
+    return out
+
+
 def stop_before(net, passes, e, m, d, back, depth=0):
     """The places `back` m before (edge e, m) the way d: [(edge, m, dir)], on into the track before its edge where it
     starts sooner (a fork's trunk; at a merge, each track joining it)."""
@@ -2645,7 +2679,6 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
         + (", ".join(f"{a['id']} {a['stuck']}" for a in apps if a["stuck"]) or "-"))
     signals, n1 = one_head(signals, g, net, lamps)
     log(f"one head an approach: {dict(n1)}")
-    log(f"tram heads drawn in one place, drawn once (one_place): {one_place(signals, net)}")
     log(f"OSM signals the answers drop, kept as dropped records for the line's signals there (answered_signals): "
         f"{add_answered(signals, gone_found)} of {len(gone_found)} on the walks")
     out_stops, T, n_behind = [], track_paths.Tracks(g, run), 0
@@ -2676,6 +2709,9 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
         out_stops[-1].update(stop_things(w, srv, s, t, out_stops[-1], P, plats[bound] if bound is not None else {},
                                          d.get("shelters") or (), said))
     log(f"stops whose walk begins at them, measured on the track continued behind: {n_behind}")
+    log("stop lines along a platform moved past its stop sign (past_signs): "
+        + (", ".join(f"{k} at {sid} {m} m" for k, sid, m in past_signs(signals, out_stops, net)) or "none"))
+    log(f"tram heads drawn in one place, drawn once (one_place): {one_place(signals, net)}")
     log(f"the maintainer's platforms of type platform that read as Vienna-type and are none: {n_given}")
     # (the switches once the stops are known: a contact keeps clear of every stop point a walk passes, its own or not)
     points = stop_points_by_edge(out_stops)
