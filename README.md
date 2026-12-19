@@ -331,9 +331,10 @@ Podrobně:
 - Automatické výhybky, výchozí zapnuté (palubní počítač staví každou výhybku rádiem místo trolejových kontaktů; ve
   městě výhybky trasy spoje a cesty k cílové zastávce); přehled výkonu
   (FPS, doba snímku, volání kreslení, trojúhelníky, paměť JS); Test výkonu a Referenční test (minuta autopilotu na pevném
-  úseku, [Testování](#testování)).
-- Rozlišení obrazu: automaticky (při pomalých snímcích hra sama kreslí méně bodů, a vrátí se zpět, když to nepomohlo),
-  nebo pevně 100 %, 75 % či 50 %; vyhlazování hran jde vypnout (stránka se znovu načte). Obojí si prohlížeč pamatuje.
+  úseku, [Testování](#testování)). Při středním nebo silném provozu test zopakuje prvních 15 sekund jízdy
+  se slabým provozem. Rozlišení a vyhlazování hran zůstanou stejné.
+- Hra ve výchozím nastavení drží rozlišení na 100 %. V menu lze zvolit 75 %, 50 % nebo automatické snížení
+  při pomalém vykreslování. Vyhlazování hran jde vypnout (stránka se znovu načte). Prohlížeč si obě volby pamatuje.
 - Model tramvaje: podrobný a pohyblivý (spojení „Tatra T3“ od SimonStrikesBack, CC BY 4.0, a „Tatra T3“ od
   Jakuba Váji (conflig), CC BY-NC 4.0, obojí na Sketchfabu; celek CC BY-NC 4.0): dveře, sběrač, brzdová světla
   a čelisti kolejnicových brzd se řídí hrou, druhý vůz soupravy visí na spřáhle; podrobný klasický (samotný model

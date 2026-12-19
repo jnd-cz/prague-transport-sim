@@ -504,8 +504,8 @@ def perf_table(got):
     different switches are different measurements, #705); its figures are the latest run's, whole (a median per
     column took fps from one run and the slow frames from another, #350). got is newest first, as notes() gives.
     CPU ms is the page's own time a frame (src/perf.js): against 1000 / fps it says what a smaller picture can gain.
-    draw ms is a frame's draw waited for, and half / full the frames a second of a performance test's windows at half
-    the resolution and of the full-resolution windows between them (src/perfTest.js, PT_WAIT and PT_WIN). A run that
+    draw ms is a frame's draw waited for. Older tests report half / full resolution windows.
+    Current tests compare the same departure with the selected traffic and Low. A run that
     names its frame's parts (src/perf.js FrameParts, #1225) gets a line under its row: parts(p); one with hitches,
     their count and its three longest records: hitches(p). The city's page's reference run (src/perfTest.js
     CityPerfTest) is the kind "city ref"."""
@@ -534,6 +534,12 @@ def perf_table(got):
                    f"{gpu if gpu is not None else '-':>7} {score:>11}  {x}".rstrip())
         if traffic:
             out.append(f"    traffic {traffic}")
+        if isinstance(pair := p.get("trafficComparison"), dict):
+            for key in ("baseline", "low"):
+                if isinstance(s := pair.get(key), dict):
+                    out.append(f"    departure {s.get('level')}: {s.get('fps')} fps, pace {s.get('gameRate')}, "
+                               f"{s.get('cars')} cars, {s.get('walkers')} walkers, {s.get('simMs')} ms simulation, "
+                               f"{s.get('trafficMs')} ms traffic, {s.get('driven')} m in {s.get('elapsedMs')} ms")
         if isinstance(t := p.get("timing"), dict):
             out.append(f"    test minute: wall {t.get('wallMs')} ms, animation {t.get('elapsedMs')} ms")
         if isinstance(page := p.get("pageTiming"), dict):

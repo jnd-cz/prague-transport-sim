@@ -307,9 +307,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   window.gpuPasses = S.gpu; // (rescale: a change of the drawing's size at the next frame's start)
   // the menu's performance test (src/perfTest.js CityPerfTest): the city's reference run
   S.perfTest = new CityPerfTest({ data: { line: 'city' }, params: null, renderer, canvas: renderer.domElement, perfLog, hud,
-    get game() { return cur?.game ?? null; }, get tram() { return cur?.tram ?? null; }, set rescale(f) { S.rescale = f; },
-    applyScale: () => renderer.setPixelRatio(Math.min(devicePixelRatio, GFX.maxPixelRatio) * GFX.scale),
-    resize: () => dispatchEvent(new Event('resize')),
+    get game() { return cur?.game ?? null; }, get tram() { return cur?.tram ?? null; }, get traffic() { return cur?.api.traffic?.traffic; },
     begin: (url) => begin(url),
     day: async () => { if (!S.days.has('')) { window.menu.back(); await load.show(t('load.day')); } return S.day(''); },
     autopilot: () => { cur.api.pilot = new Autopilot(); },
@@ -691,6 +689,7 @@ async function rideCity(S, q, resume = null, backdrop = false) {
       const files = await (S.carFiles ??= readCarFiles(load));
       if (files) {
         traffic = cityTraffic({ scene: world, graph, ride, game, tiles, index: S.index, files, junctions, rand: rng(runSeed() ^ 0x1193), level, dealer, trams });
+        traffic.traffic.trafficScan = GFX.trafficScan;
         page.traffic = traffic.traffic; // (F8's overlay: the line game's traffic markers)
         if (game.pax) game.stopAccess = new StopAccess(traffic.traffic, game); // (a run's comers and alighters on the footways, #1203)
       }
