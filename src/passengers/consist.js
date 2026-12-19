@@ -110,7 +110,7 @@ export function createConsist(layout, { cars, crush, rand, onDepart = null }) {
 
   // the boarders not yet given a car go to the one with the most room (the fewest coming, then the front first); one who walked or
   // ran in while the tram stood to the door they came to (src/game.js _spawnWalker); one of the stop's crowd to the door the game
-  // chose near them (soft: to the car with the most room if theirs has none), from where they stand (x, z in their car's frame,
+  // chose near them (src/crowdWalk.js; soft: to the car with the most room if theirs has none), from where they stand (x, z in their car's frame,
   // the cars' middles `pitch` apart: in another car's frame, moved by it); with one door open, to it
   function assign() {
     const most = () => set.filter((c) => room(c) > 0).sort((x, y) => room(y) - room(x) || incoming(x) - incoming(y) || x.k - y.k)[0];

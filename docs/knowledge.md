@@ -3031,14 +3031,18 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   creates them where they stand (the drawn offset 0.06 m), and the figure walks one straight diagonal at its own 1.45 m/s to the
   step foot, heading constant, the drawn speed the core's. `tools/test_consist.py`: the ready exchange's first boarder in at
   5.5 s after the doors open (6.7 before).
-- **The crowd goes to the doors once the tram stands** (#945, then #1203; the maintainer, 2026-11-30 and 2026-12-19). Until then
-  its people keep their places on the platform (`crowdPlaces`), wherever the tram is, and at a stop on the roadway behind the
-  kerb. Then (`src/game.js` `_boardCrowd`) each picks the door where they would be up soonest (`_pickDoors`: their walk at their
-  pace, or the door busy with those chosen before them, whichever is later, then `DOOR_SERVE` 0.85 s; the nearest of all choose
-  first) and walks at a pace by the way (`comePace`: 1.3 m/s to 6 m, rising to 2.6 m/s, a jog, from 20 m). From #945 to #1203
-  they set off as the tram rolled in, at most 4 m/s within 60 m of the sign, and were kept in the frame of the car still on its
-  way: where the track bends there they were drawn on the road and slid to the platform with it (by the geometry 138 of 596
-  stops over 1 m off their place, 70 over 5 m, Staroměstská 52 m).
+- **The crowd comes to meet the tram, on the platform** (`src/crowdWalk.js`; #945, #1203; the maintainer, 2026-11-30 and
+  2026-12-19). As the tram rolls in (at most 4 m/s, within 60 m of the sign) each picks the door where they would be up soonest
+  (`pickDoors`: their walk at their pace, or the door busy with those chosen before them, whichever is later, then `DOOR_SERVE`
+  0.85 s; the nearest of all choose first), of the doors that will stand along the platform, and walks there at a pace by the way
+  (`comePace`: 1.3 m/s to 6 m, rising to 2.6 m/s, a jog, from 20 m). Its front will stand at the sign, or 2 m behind a tram standing
+  before it where our doors are at the stop too; should that change by 4 m, they pick again from where they are. Their places are
+  measured along the platform and across it, never from the tram, and the passenger core takes each over only beside their door
+  with the tram standing. From #945 to #1203 the core had them from the start, in the frame of the car still on its way: where the
+  track bends there they were drawn on the road and slid to the platform with it (by the geometry 138 of 596 stops over 1 m off
+  their place, 70 over 5 m, Staroměstská 52 m). At a stop on the roadway they walk along behind the kerb, and cross once the tram
+  stands and no car is on their way or coming within 4 s (`src/traffic.js` `wayClear`; a car standing there holds them 10 s at
+  most).
 - **The front door alone, Dveře I** (#249; the maintainer: the first car's front door alone is opened mostly for the driver,
   as for a switch, or for someone running from the front; those waiting walk to it and get on, those to alight leave through
   it; using it is the player's choice, no points). `U` (the panel's DVEŘE
