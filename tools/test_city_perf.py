@@ -247,6 +247,12 @@ def main():
     notes = [n for _, n in feedback.notes(tmp)]
     shutil.rmtree(tmp, ignore_errors=True)
     test = next((n for n in notes if n.get("kind") == "perftest"), None)
+    clock = ((test or {}).get("machine") or {}).get("pageTiming") or {}
+    phases = [e["event"] for e in clock.get("events", [])]
+    timing = ((test or {}).get("perftest") or {}).get("timing") or {}
+    if not (clock.get("navigation") and phases[-5:] == ["warm", "run", "wait", "windows", "done"]
+            and timing.get("elapsedMs", 0) > 0 and timing.get("wallMs", 0) > 0):
+        fails.append(f"missing test and page timing: {timing}, {clock}")
     note = next((n for n in notes if n.get("note") == "city lag here"), None)
     sent = next((n for n in notes if n.get("kind") == "perf" and n.get("note") == "stutters at the bridge"), None)
     print(f"the report shown: {' '.join(report['shown'].split())[:400]}")
