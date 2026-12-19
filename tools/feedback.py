@@ -512,12 +512,13 @@ def perf_table(got):
     rows = {}
     for _, n in got:
         p = n.get("perftest") if n.get("kind") == "perftest" else n.get("perf") if n.get("kind") == "perf" else None
-        if p and p.get("frames"):
+        if p and (p.get("frames") or p.get("pacing")):
             # (the reference run apart: line 17, the detailed model, the one result every machine has; the city's page's
             # reference run apart from the line game's, #1225)
             kind = ("city ref" if p.get("city") else "reference") if p.get("reference") else f"{n['kind']} {p.get('line', n.get('line', '?'))}"
             gfx = p.get("gfx") or (n.get("machine") or {}).get("gfx") or ""
-            rows.setdefault((machine(n), browser(n), kind, version(n), gfx, str(p.get("traffic") or "")), []).append(p)
+            rows.setdefault((machine(n), browser(n), kind, version(n), gfx, str(p.get("traffic") or "")), []).append(
+                {**p, "pageTiming": (n.get("machine") or {}).get("pageTiming")})
     pct = lambda p, k: f"{p['over'][k]}%" if p.get("over", {}).get(k) is not None else "-"  # noqa: E731
     out = [f"{'machine':48} {'browser':8} {'kind':12} {'version':8} {'runs':>4} {'fps':>6} {'>20 ms':>7} {'>33 ms':>7} {'CPU ms':>7} {'draw ms':>7} {'half / full':>11} {'GPU ms':>7} {'score':>11}  gfx"]
     for (m, b, k, v, x, traffic), ps in sorted(rows.items()):
@@ -530,6 +531,16 @@ def perf_table(got):
                    f"{gpu if gpu is not None else '-':>7} {score:>11}  {x}".rstrip())
         if traffic:
             out.append(f"    traffic {traffic}")
+        if isinstance(t := p.get("timing"), dict):
+            out.append(f"    test minute: wall {t.get('wallMs')} ms, animation {t.get('elapsedMs')} ms")
+        if isinstance(page := p.get("pageTiming"), dict):
+            out.append(f"    page: {page.get('navigation')}, discarded {page.get('discarded')}, monitor from {page.get('start')} ms, "
+                       f"wall {page.get('wallMs')} ms, elapsed {page.get('elapsedMs')} ms, hidden {page.get('hiddenMs')} ms, "
+                       f"visible timer gaps >=1 s: {page.get('count')}")
+            for gap in (page.get("gaps") or [])[:3]:
+                out.append(f"      {gap.get('phase')} at {gap.get('at')} ms: wall {gap.get('wallMs')} ms, elapsed {gap.get('ms')} ms")
+            if events := page.get("events"):
+                out.append("      " + ", ".join(f"{e.get('event')} {e.get('at')} ms" for e in events))
         if isinstance(q := p.get("pacing"), dict):
             out.append(f"    driving with stalls: {q.get('fps')} fps, pace {q.get('gameRate')}, over 33.4 ms {q.get('over33')}/{q.get('frames')}, "
                        f"at least 250 ms {q.get('gaps250')}, max {q.get('maxMs')} ms")
