@@ -711,13 +711,15 @@ def stop_server(p):
         p.wait(timeout=5)
 
 
-def serve(port, startup_timeout=10):
-    """(child, URL): a bound socket and a per-launch identity, never an existing listener (#116)."""
+def serve(port, startup_timeout=10, root=None):
+    """(child, URL): a bound socket and a per-launch identity, never an existing listener (#116). root: another checkout to
+    serve, by its own tools/serve.py (tools/first_difference.py, #1442)."""
+    root = root or ROOT
     identity = secrets.token_hex(16)
     with tempfile.TemporaryDirectory(prefix='tram-server-') as folder:
         ready = os.path.join(folder, 'ready.json')
-        p = subprocess.Popen([sys.executable, '-I', os.path.join(ROOT, 'tools', 'serve.py'), str(port),
-                              '--identity', identity, '--ready-file', ready], cwd=ROOT,
+        p = subprocess.Popen([sys.executable, '-I', os.path.join(root, 'tools', 'serve.py'), str(port),
+                              '--identity', identity, '--ready-file', ready], cwd=root,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         deadline = time.monotonic() + startup_timeout
         try:
@@ -735,7 +737,7 @@ def serve(port, startup_timeout=10):
                         raise SystemExit(f'tools/serve.py exited {p.returncode} before verified startup on port {port}')
                     if (info.get('identity') != identity or info.get('pid') != p.pid or not info.get('root') or
                             os.path.normcase(os.path.realpath(info.get('root', ''))) !=
-                            os.path.normcase(os.path.realpath(ROOT))):
+                            os.path.normcase(os.path.realpath(root))):
                         raise SystemExit('tools/serve.py readiness does not identify this child/checkout')
                     url = f"http://127.0.0.1:{info['port']}"
                     try:

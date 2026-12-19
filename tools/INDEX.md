@@ -89,6 +89,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `features.py` (-P -E): The feature layer (#14): every placed object round the city's tracks as one record, data/city.features.json.
 - `feedback.php` (host): Player feedback on the web host (#350): tools/deploy.py uploads this as /feedback.php on every target… · docs/deployment.md › Feedback
 - `feedback.py` (-I): Player feedback (#350): python -I tools/feedback.py [--site NAME] [--kind K] [--line N] [--all] [--open]… · docs/deployment.md › Feedback
+- `first_difference.py` (-P -E, browser): Where two versions' drives of one seed part, who differs first and what f… · docs/heavy-jobs.md › Choose a queue turn
 - `flicker.py` (-P -E, browser): Flicker in motion: the same drive drawn two ways, the pixels that flick count… · docs/performance.md › What the fragments cost
 - `fork_review.py` (-P -E): Switch tips where the drawn track has trouble, for the review page (#237):
 - `frametime.py` (-P -E, browser): The frame time and the draw calls with each tram model (tools/bench/frametime.js… · docs/heavy-jobs.md › Choose a queue turn
@@ -276,6 +277,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `deck_planes.py` (-P -E): The survey's decks (level-1 areas) against IPR's surface model (#1018 step 3): the corners on the storey below
 - `deck_ramps.py` (-P -E): IPR's ramps under a deck's end, in the raster as the readers see it and in the written ground (#996).
 - `decks.py` (-P -E): The survey's decks against the structures that carry them, as built (#445). · docs/review.md › Survey ground
+- `driveSteps.js` (page): Dev helper (not part of the game): a drive's state step by step, so that two versions' drives of one seed can be laid
 - `edge_lists.py` (-I): A line's lists at `s` read from the city graph's edges along its route (tools/edge_lists.py, #7… · docs/world-build.md › A line's route
 - `frametime.js` (page): Dev bench (not part of the game): the frame time and the draw calls with a tram model (#248, #250).
 - `giveway.js` (page): Cars and the trams' bodies where the car ways meet the tracks (#602). Static: every way a car drives through a

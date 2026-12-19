@@ -238,6 +238,18 @@ first, then on the lines: `S.play('name', args)` in a page that imports the modu
   over it the lane's light. In the page: with F8 on, Alt+click on the ground watches that place live in a panel, which
   saves the same record and picture.
 
+**Why a drive changed** (#1442): a compare gives the counts before and after, not where the two drives parted.
+`python -P -E tools/first_difference.py --line 9 --seed 3` drives main (the merge base) and this checkout side by side and
+names the first step where they differ: which walker, car or tram, in what, and whether a random draw differs. Then it gives
+the step where each other kind first differs, up to the autopilot and our tram, how many cars and walkers are elsewhere 10 s
+and 60 s later, and the stops and checks that fail on one side only. `--a` and `--b` take a checkout's directory or a git
+revision, `--to` ends the drives at a route s, `--check autumn` takes a weather's run. `--poke STEP` draws one random number
+more on one side of the same version: how far one draw spreads.
+- Use it when a change moves drives it should not, or a check fails on one seed and passes on main.
+- It explains a difference and does not judge it: the first one is not always what causes a later fault. The five-seed
+  compare decides whether a change is good.
+- Where the built data differ, every place moves a little. Places and speeds are then compared once a second to 5 cm.
+
 Mirror rendering cost (#79): `python -P -E tools/mirror_bench.py --line 17 --s 5064 --headed`.
 Keep its game window in front until it closes: the report records the graphics backend, focus,
 frame times and mirror geometry/update counts, alternating mirror off/on. Unfocused frame rates are
