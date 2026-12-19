@@ -5,7 +5,7 @@
 // from the line to its left and its right. A car on a lane stands on its edge's surface moved across: the line's height
 // where the car's point comes nearest it, and the slope on its side times the distance (#1190). The tiles' objects
 // (src/tileObjects.js) hand each tile's layer in as it is read and take it out as the tile is dropped. A point with no
-// station of a held tile, one on a bridge or in a tunnel (the layer has no height there, NO_Z), one past the edge's ends
+// station of a held tile, one on a bridge (the layer has no height there, NO_Z), one past the edge's ends
 // or farther than ACROSS_MAX from its line answers NaN: the traffic reads the ground there (its lookups).
 
 // m from a road's line within which its cross slope stands for the surface (the widest street's lanes and a car's half

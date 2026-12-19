@@ -19,8 +19,9 @@ walkers (`walk` 0), is in no tile.
 
 **Stations.** A footway edge's heights are read where its sidewalks are (tools/street_graph.py edge_sides): every STEP m
 from its `a` and at its `b`, on the edge's line; a road edge's the same way, with the ground ACROSS m left and right of
-its line for its cross slope. Where an edge is on a bridge or in a tunnel (`level` not 0), or off the tiles' ground, a
-station has no height (NO_Z): the ground there is not the way's (a question of the PR, #1189).
+its line for its cross slope. A road in a tunnel (`level` -1) has its height under the ground by tools/road_tunnels.py
+(#1244), no cross slope. A footway on a bridge or in a tunnel, a road on a bridge, or a station off the tiles' ground has
+no height (NO_Z): the ground there is not the way's (a question of the PR, #1189).
 
 **A run** is an edge's piece in one tile: its points lying in the tile with the point before and after, so a tile's runs
 share their end points with the neighbours' (an edge cut by a tile's edge is two runs or more), and its stations from
@@ -86,6 +87,7 @@ from collections import Counter, defaultdict
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+import road_tunnels  # noqa: E402
 import tile_file  # noqa: E402
 import city_cache  # noqa: E402
 
@@ -314,8 +316,9 @@ def footways(F, walked, ground, T, E0, N0, log=print, stand=None):
     return out, c
 
 
-def roads(R, ground, T, E0, N0, log=print):
-    """{tile: [way]} of the road edges open to cars or buses: {edge, k0, z, left, right (m; slopes as rises a m)}."""
+def roads(R, ground, T, E0, N0, log=print, tunnels=None):
+    """{tile: [way]} of the road edges open to cars or buses: {edge, k0, z, left, right (m; slopes as rises a m)}.
+    `tunnels`: the tunnels' heights (road_tunnels.Tunnels), None none."""
     E = R["edges"]
     out, c = defaultdict(list), Counter()
     jobs, XY = [], []
@@ -338,9 +341,13 @@ def roads(R, ground, T, E0, N0, log=print):
         n = len(st)
         z, zl, zr = Z[k:k + n].copy(), Z[k + n:k + 2 * n], Z[k + 2 * n:k + 3 * n]
         k += 3 * n
-        if E["level"][e]:
+        if E["level"][e] < 0 and tunnels:
+            z = zl = zr = tunnels.height(e, st)
+            c["stations in a tunnel"] += n
+            c["stations in a tunnel with no height"] += int((~np.isfinite(z)).sum())
+        elif E["level"][e]:
             z[:] = np.nan
-            c["stations on a bridge or in a tunnel"] += n
+            c["stations on a bridge" if E["level"][e] > 0 else "stations in a tunnel"] += n
         c["stations"] += n
         left, right = (zl - z) / ACROSS, (zr - z) / ACROSS
         keys = tile_keys(xy, T, E0, N0)
@@ -713,10 +720,11 @@ def city_doors(F, idx, lines, T, E0, N0, log):
     return result, counts
 
 
-def build(F, R, H, P, ground, T, E0, N0, rings=(), entrances=(), only=None, log=print, lanes=None, S=None, G=None):
+def build(F, R, H, P, ground, T, E0, N0, rings=(), entrances=(), only=None, log=print, lanes=None, S=None, G=None,
+          tunnels=None):
     """{tile: (runs, ways, crossings, doors, accesses, stop lanes)} and the counts. `only`: the tiles (e, n) kept, None
     all; lanes: data/city.lanes.json, S: data/city.placement.json, G: data/city.graph.json (without them the crossings
-    name no lanes and the stops none)."""
+    name no lanes and the stops none); tunnels: the roads' heights in them (road_tunnels.Tunnels)."""
     walked, share = largest(F)
     log(f"  the largest component: {int(walked.sum()):,} edges, {share:.1%} of the walked km")
     keep = (lambda k: True) if only is None else (lambda k: k in only)
@@ -735,7 +743,7 @@ def build(F, R, H, P, ground, T, E0, N0, rings=(), entrances=(), only=None, log=
         E = R["edges"]
         on = [int(bool((E["car"][e] or E["psv"][e]) and reaches(E["xy"][e]))) for e in range(len(E["a"]))]
         R = dict(R, edges=dict(E, car=on, psv=[0] * len(on)))
-    ways, cr = roads(R, ground, T, E0, N0, log)
+    ways, cr = roads(R, ground, T, E0, N0, log, tunnels)
     xs, cx = crossings(R, H, T, E0, N0, lanes)
     sls, cs, no_lanes = stop_lanes(S, G, R, lanes, T, E0, N0) if (lanes and S and G) else ({}, Counter(), [])
     idx, lines, tree = walk_lines(F, walked_all)
@@ -897,7 +905,8 @@ def main(argv=None):
     folder = city_cache.directory("network-ground")
     samples = GroundSamples(folder, T, E0, N0) if folder else None
     ground = tile_objects.CityGround(index, samples=samples)
-    out, counts = build(F, R, H, P, ground, T, E0, N0, [] if a.no_doors else None, only=only, lanes=lanes, S=S, G=G)
+    tunnels = road_tunnels.Tunnels(R["edges"], ground, road_tunnels.covered_edges(R["edges"], road_tunnels.osm_tags(R["edges"])))
+    out, counts = build(F, R, H, P, ground, T, E0, N0, [] if a.no_doors else None, only=only, lanes=lanes, S=S, G=G, tunnels=tunnels)
     if samples:
         print(f"  reused {samples.used:,} of {samples.total:,} network ground samples")
     builds = {"footways": F["build"], "roads": R["build"], "lanes": lanes.get("build")}
