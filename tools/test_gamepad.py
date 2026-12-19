@@ -105,7 +105,8 @@ def main():
             r["keyBeside"] = lever()
             ev("window.keys.length = 0")
             pad(buttons={12: 1})
-            page.wait_for_timeout(900)
+            # Polling caps each frame's contribution. Wait for the repeats even on a slow renderer.
+            page.wait_for_function("() => window.keys.filter((k) => k === '+w*').length >= 2", timeout=20000)
             pad(buttons={})
             r["repeats"] = ev("window.keys.filter((k) => k === '+w*').length")
             ev("window.keys.length = 0")
@@ -115,26 +116,29 @@ def main():
             pad(buttons={9: 1})
             pad(buttons={})
             r["paused"].append(ev("window.game.paused"))
-            # the right stick: the head turned in proportion, at its end as far as Q (0.575 is half way past the dead
-            # zone of 0.15). How far Q turns it comes from the cab and the window (cabframe.js lookLimits, #662), so it
-            # is measured, not written here (#680)
-            # (the head eases there: read once it holds still, 0.4 s apart)
-            yaw = lambda: ev("new Promise((ok) => { let a = camera.rotation.y; const f = () => { const b = camera.rotation.y; if (Math.abs(b - a) < 0.001) ok(b); else { a = b; setTimeout(f, 400); } }; setTimeout(f, 400); })")  # noqa: E731
+            # Compare the real camera yaw once it reaches each target. Wall-clock intervals can contain
+            # no rendered frames on software WebGL, so two equal samples alone don't show convergence.
             page.keyboard.press("Shift+Digit5")  # (stopped: a moving tram turns the view itself)
             step(20)
-            ev("window.keys.length = 0")
+            frames()
             r["lookStill"] = round(ev("window.game.tram.v"), 3)
-            y0 = yaw()
+            y0 = ev("camera.rotation.y")
+            limit = ev("import('./src/cameras.js').then(({lookMax}) => lookMax(camera).left)")
+
+            def yaw(target):
+                page.wait_for_function("(target) => Math.abs(camera.rotation.y - target) < 0.008", arg=target, timeout=30000)
+                return ev("camera.rotation.y")
+
             pad(axes=[0, 0, -0.575, 0])
-            y1 = yaw()
+            y1 = yaw(y0 + limit / 2)
             pad(axes=[0, 0, -1, 0])
-            y2 = yaw()
+            y2 = yaw(y0 + limit)
             pad(axes=[0, 0, 0.1, 0])
-            y3 = yaw()
+            y3 = yaw(y0)
             page.keyboard.down("q")
-            yq = yaw()
+            yq = yaw(y0 + limit)
             page.keyboard.up("q")
-            yaw()
+            yaw(y0)
             ev("window.keys.length = 0")
             r["look"] = [round(y1 - y0, 2), round(y2 - y0, 2), round(y3 - y0, 2)]
             r["lookQ"] = round(yq - y0, 2)
@@ -289,7 +293,7 @@ def main():
     if r["keyBeside"] != 2:
         fails.append(f"a key pressed beside the pad at rest gave {r['keyBeside']} (want 2)")
     if r["repeats"] < 2:
-        fails.append(f"a held D-pad ↑ repeated {r['repeats']} times in 0.9 s")
+        fails.append(f"a held D-pad ↑ repeated {r['repeats']} times before release")
     if r["paused"] != [True, False]:
         fails.append(f"Start did not pause and resume: {r['paused']}")
     want = ["+r", "-r", "+,", "-,"]
