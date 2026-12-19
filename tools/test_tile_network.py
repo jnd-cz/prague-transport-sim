@@ -206,6 +206,21 @@ class Build(unittest.TestCase):
         self.assertEqual((x7["lanes"], x8["lanes"], x9["lanes"]), ([5, 6], [], [9]))
         self.assertEqual(c["crossings"]["naming the lanes they cross"], 2)
 
+    def test_a_road_in_a_tunnel_has_its_height_under_the_hill(self):
+        R = {"edges": {"a": [0, 1], "b": [1, 2], "xy": [flat([[0, 0], [10, 0]]), flat([[10, 0], [19, 0]])], "car": [1, 1], "psv": [0, 0],
+                       "level": [0, -1]}}
+        ground = lambda x, y: np.where(np.asarray(x) > 10, 30.0, 5.0)  # noqa: E731
+        out, c = tn.roads(R, ground, T, E0, N0, log=lambda *a: None)
+        self.assertTrue(all(np.isnan(w["z"]).all() for k in out for w in out[k] if w["edge"] == 1))
+
+        class Level5:
+            def height(self, e, st):
+                return np.full(len(st), 5.0)
+        out, c = tn.roads(R, ground, T, E0, N0, log=lambda *a: None, tunnels=Level5())
+        (w,) = [w for k in out for w in out[k] if w["edge"] == 1]
+        self.assertEqual((w["z"].tolist(), w["left"].tolist(), w["right"].tolist()), ([5.0] * 4, [0.0] * 4, [0.0] * 4))
+        self.assertEqual((c["stations in a tunnel"], c["stations in a tunnel with no height"]), (4, 0))
+
     def test_a_vienna_stop_names_the_lanes_between_its_track_and_the_kerb(self):
         # the track along y = 0 west to east (track edge 0); the road over it the same way (road edge 0) with a lane
         # each way 2.5 m off its line: east right of it (y = -2.5, between the track and the kerb 4 m out), west left

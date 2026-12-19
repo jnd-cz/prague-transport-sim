@@ -730,12 +730,17 @@ export class Traffic {
         if (area && !p.some(([x, y]) => area(x, y))) { this.roadOf.set(e, null); continue; }
         const lv = E.level?.[e] || 0;
         road = { path: new Path(p), k: e, b: lv > 0 ? 1 : 0, t: lv < 0 ? 1 : 0, dk: null, lanes: [] };
-        // (a bridge's or a tunnel's span made when a car first stands on it: Start reads no ground past its window, #658)
+        // (in a tunnel its stored height, under the ground: tools/road_tunnels.py, #1244; on a bridge, or with no tile of the
+        // edge held, the span over its own line, made when a car first stands on it: Start reads no ground past its window, #658)
         let span = null;
         // (on the ground: its edge's stored surface, the ground's lookup where no tile of it is held, past the edge's ends
         // or on the layer's NO_Z)
         const rp = road.path;
-        road.hf = lv ? (x, y) => (span ||= this.ground.way(p, lv > 0, lv < 0))(x, y) + 0.12
+        road.hf = lv ? (x, y) => {
+          const z = H ? H.height(e, rp, x, y) : NaN;
+          if (z === z) { H.reads.layer++; return z; }
+          return (span ||= this.ground.way(p, lv > 0, lv < 0))(x, y) + 0.12;
+        }
           : H ? (x, y) => { const z = H.height(e, rp, x, y); if (z === z) { H.reads.layer++; return z; } H.reads.ground++; return this.ground.surface(x, y); }
           : (x, y) => this.ground.surface(x, y);
         // (a lane on the rails on the track's height where the page gives it, ground.railsZ: the city's page, #1193)
