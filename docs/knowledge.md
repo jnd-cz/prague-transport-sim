@@ -98,6 +98,16 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   over the rails); a road tunnel under 60 m is drawn open at its portals' grade, so an underpass under the tram lies across
   the rails (50.0755 N 14.4303 E, 28 cm; 50.0884 N 14.4325 E, 15 cm); a road crossing the track between two of its nodes
   is linear between them (50.0707 N 14.3802 E, 7 cm). W3's ground surface (#276, #301) replaces this drawing.
+- **Road tunnels have no height in our sources, and OSM forks them underground** (2026-12-18 extract, #1244): 23.8 of
+  31.8 km of tunnel road belong to chains with an end at an underground fork (Blanka, Mrázovka, Strahov), so a line
+  from end to end climbs to the street above there. `tools/road_tunnels.py` takes only the portals for known heights.
+- **OSM tags the metro's vestibules and some passages with `level` alone** (`level=-1`, no `tunnel` or `layer`; #1244):
+  513 footway edges, 5.5 km, which stood on the street over them. `tools/street_graph.py` `below` reads it, only where
+  bridge, tunnel and layer say nothing: four bridges carry a negative `level`.
+- **OSM maps tram tracks that buses use as roads** (`highway=service` or `busway` with `railway=tram` or
+  `embedded_rails=tram`; 6.5 km, #1189), and most streets with a footway mapped beside them do not say so
+  (`sidewalk=separate` missing). Read as streets one may walk, they put walkers on the rails. `tools/walk_places.py`
+  leaves both out where the footways hold together without them.
 - **OSM's pedestrian crossings are short ways of their own** (`footway=crossing`, 2026-11 extract, #683): median 8.6 m,
   90 % under 15 m round line 23. A crossing over the tram tracks is often split into several ways: sidewalk to the first
   track, the rails, the refuge between, each 1.4-7 m, joined to the sidewalks by footways of 2-3 m. Their kind: the way's
@@ -4269,7 +4279,9 @@ Review these when realism matters; most move into the build in M2.
   as carriageway have a platform (Trojská A and B, Štvanice A and B, Želivského O, U Zvonu B, Vysočanská B), and two it has
   as platforms let one off onto a lane (Holešovická tržnice A, Krymská A, the latter a cycle strip). They are facts of
   `stopPlatforms`, 34 such stops then, in the world from the next rebuild. The announcements say "Výstup do vozovky" at all
-  34, raised lane or road level (maintainer, 2026-12-19). A strip's far face goes down to
+  34, raised lane or road level (maintainer, 2026-12-19). Car lanes ran over three of the seven platforms (#556): 3-4 m
+  over Trojská A and B, and over Želivského O's strip of concrete slabs; `tools/carriageway.py` `given_platforms` takes a
+  platform these facts give out of the road. A strip's far face goes down to
   the tiles' ground only where that lies within 1 m under the rail (a stop on a deck the tiles' ground lies far under).
   A line's file has the same gap at its first stop (Levského, Bílá Hora, Spojovací, Sídliště Řepy: the page finds no
   platform there, the build does). A stop with no platform bound takes its Vienna type over the timetable's

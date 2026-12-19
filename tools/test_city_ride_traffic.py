@@ -95,7 +95,8 @@ RUN = """async () => {
     }
   } finally { Cars.prototype.sync = sync; A.view.mirrorOn = mirrorOn; }
   // A ground lane into a tunnel: the last 3 m station reads the rock over the portal, or the
-  // layer ends at the mouth and an axle past it reads the rock. An unrelated road stays above.
+  // layer ends at the mouth and an axle past it reads the rock. The tunnel's road has its own
+  // stored height under the rock (tools/road_tunnels.py, #1244). An unrelated road stays above.
   const { Path, carPose } = await import('/src/traffic.js');
   const R = { build: 'p', edges: { a: [0, 1, 2, 4], b: [1, 2, 3, 5], level: [0, -1, 0, 0],
     xy: [[-10000, 0, 10000, 0], [0, 0, 20000, 0], [20000, 0, 10000, 0], [0, -4000, 0, 8000]] } };
@@ -105,7 +106,7 @@ RUN = """async () => {
   const level = (x) => x >= -2 && x <= 22 ? 107 : 100;
   const portal = Object.create(T);
   portal.ground = { surface: level, way: () => () => 99.88, roadHeights: { roads: 'p', step: 3, reads: { layer: 0, ground: 0 },
-    height: (e, p, x) => e === 0 ? (x > 0 ? NaN : 100) : level(x) } };
+    height: (e, p, x) => e === 0 ? (x > 0 ? NaN : 100) : e === 1 ? 100 : level(x) } };
   portal.roads = [];
   portal._loadCityLanes(R, C0, () => {});
   const z = (e, x) => carPose(portal.roadOf.get(e).hf, x, 0, 1, 0).z;

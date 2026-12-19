@@ -26,6 +26,19 @@ def graph_of(lines):
 
 
 class Rules(unittest.TestCase):
+    def test_a_way_under_the_street_by_its_floor_alone(self):
+        # (#1244: the metro's vestibules, no tunnel or layer on them: their walkers stood on the street)
+        for tags in ({"highway": "corridor", "indoor": "yes", "level": "-1"}, {"highway": "footway", "level": "-2"},
+                     {"highway": "steps", "level": "-1;0"}, {"highway": "elevator", "level": "-2-7"},
+                     {"highway": "footway", "level": "-1", "tunnel": "building_passage"},
+                     {"highway": "service", "service": "parking_aisle", "level": "-1"}):
+            self.assertEqual(sg.level(tags), -1, tags)
+        for tags in ({"highway": "steps", "level": "-0.5;0"}, {"highway": "footway", "level": "0"}, {"highway": "footway", "level": "0;1"},
+                     {"highway": "footway", "footway": "sidewalk", "level": "-1"}, {"highway": "service", "level": "-1", "name": "Angolská"},
+                     {"highway": "footway", "level": "street"}, {"highway": "footway"}, {"highway": "footway", "tunnel": "building_passage"}):
+            self.assertEqual(sg.level(tags), 0, tags)
+        self.assertEqual(sg.level({"highway": "footway", "level": "-1", "layer": "1"}), 1)   # (OSM's layer first)
+
     def test_lanes_oneway_and_walking(self):
         self.assertEqual(sg.lanes({"highway": "primary", "lanes": "4"}, 1), [2, 2])
         self.assertEqual(sg.lanes({"highway": "primary", "lanes": "3", "lanes:forward": "2"}, -1), [1, 2])
