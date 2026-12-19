@@ -319,6 +319,15 @@ body.tightDesk #touch .context [data-k=c] { display: none; }
 #touch .down span { background: var(--lit); color: #15221e; }
 body.touch #mirror { top: calc(var(--safeT) + 10px); right: calc(var(--safeR) + var(--right)); bottom: auto; height: auto; width: var(--mirror); pointer-events: auto; touch-action: manipulation; }
 body.touch #mirror.large { width: min(36vw,30vh,220px); top: calc(var(--safeT) + 64px); right: calc(var(--safeR) + var(--edge)); }
+body #minimap { pointer-events: auto; cursor: zoom-in; }
+#routeMap { box-sizing: border-box; width: 96vw; height: 94dvh; max-width: none; max-height: none; margin: auto;
+  padding: 0; color: #eef4ee; background: #111b18; border: 1px solid #54635a; border-radius: 12px; }
+#routeMap[open] { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto minmax(0,1fr); align-items: center; }
+#routeMap::backdrop { background: #070e0cba; }
+#routeMap strong { padding: 6px 16px; font-size: 17px; min-width: 0; overflow-wrap: anywhere; }
+#routeMap strong span { display: block; color: #ffd24a; font-size: 14px; font-weight: 500; }
+#routeMap button { margin: 8px; padding: 8px 14px; cursor: pointer; color: inherit; background: #273731; border: 1px solid #62746a; border-radius: 6px; }
+#routeMap canvas { grid-column: 1 / -1; width: 100%; height: 100%; min-width: 0; min-height: 0; background: #18231f; }
 body.touch #help, body.touch:not(.touchMap) #minimap { display: none; }
 body.touch #minimap { left: calc(var(--safeL) + var(--edge)); right: auto; top: calc(var(--safeT) + 68px); width: min(36vw,32vh,220px); height: auto; }
 body.touch #top { left: calc(var(--safeL) + var(--left) + 54px); width: var(--head); max-width: none; transform: none; justify-content: center;
