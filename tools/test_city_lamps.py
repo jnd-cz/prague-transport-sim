@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The facing switches' lamps on the city's page (#1252; src/cityLamps.js, src/cityDrive.js):
-python -P -E tools/test_city_lamps.py [--shots DIR] [--audit FILE]
+python -P -E tools/test_city_lamps.py [--shots DIR] [--audit FILE] [--placement FILE]
 (tools/serve.py's handler on a free port; skipped without data/tiles.json or data/city.placement.json).
 
 The ride stands 70 m before a facing switch by Palackého náměstí (a corner of two switches, three ways out): every
@@ -13,7 +13,8 @@ minimap drawing it, and the radio sends it at the receiver (src/rideGame.js _cho
 
 For every covered route compare the head with the one facing switch from its approach to 30 m past the conflict.
 --audit FILE writes the differing approaches for review. A head can describe a turn beyond the fork. Only independently
-confirmed aspects are assertions (Olšanské náměstí, #1399).
+confirmed aspects are assertions (Olšanské náměstí, #1399, and both legs from Biskupcova, #1415).
+--placement FILE tests a locally built placement with the reviewed directions before publication.
 
 At Újezd (switch:1312, a branch the maintainer answered to show left and right with no straight, data/truth.json
 switchLamps) the ride's switch chip and Tab name the switch's two ways as its lamp shows them (src/freeRide.js
@@ -39,6 +40,7 @@ AT = (-740.7, -1607.9)
 NEAR, AWAY = 200, 240  # src/cityLamps.js
 # (Újezd, 70 m before switch:1312 along its way in: dir -1)
 UJEZD, UJEZD_TRUNK = (-1189.4, -526.8), 1312
+BISKUPCOVA, BISKUPCOVA_TRUNK = (3386.18, -321.66), 3438  # 70 m before interlaced switch 626
 
 LAMPS = """async ([NEAR, AWAY]) => {
   const A = window.ride, R = A.ride, L = A.switchLamps;
@@ -176,7 +178,7 @@ PASS = """async () => {
 }"""
 
 
-SIDES = """async ([trunk]) => {
+SIDES = """async ([trunk, shows]) => {
   const A = window.ride, R = A.ride, L = A.switchLamps;
   A.paused = true;
   A.step(0.05, 12);
@@ -184,10 +186,12 @@ SIDES = """async ([trunk]) => {
   if (!n0 || n0.sw.trunk !== trunk) return { found: n0 ? n0.sw.trunk : null };
   const r = L.recs.find((q) => q.rec.trunk === trunk);
   const answered = r?.rec.lampShows ?? null;
-  if (answered !== 'sides') {
+  if (answered == null) {
     // (the page's data from before the answer: given here, as the build writes it)
-    r.rec.lampShows = 'sides';
-    R.lampShows = new Map([...(R.lampShows ?? []), [trunk, 'sides']]);
+    r.rec.lampShows = shows;
+    R.lampShows = new Map([...(R.lampShows ?? []), [trunk, shows]]);
+    A.lists.made = -1;
+    A.lists.refresh();
     const have = L.drawn.get(r.rec.id);
     if (have) { L.group.remove(have.mesh); L.drawn.delete(r.rec.id); }
     const p = R.at(R.s); L.look(p[0], p[1]);
@@ -197,8 +201,17 @@ SIDES = """async ([trunk]) => {
   await new Promise((ok) => setTimeout(ok, 80));
   const n = R.nextSwitch(400), l = L.drawn.get(r.rec.id);
   const chip = A.game.nextSwitch();
+  // The head shared by the two interlaced tracks must display the active movement, including after Tab.
+  const movement = () => {
+    const sig = A.game.signals.find(s => s.s > n.s);
+    const face = sig && A.heads.get(A.junctions.shownBy.get(sig.key) ?? sig.key)?.userData.head;
+    const w = A.lists.switches.find(w => Math.abs(w.s - n.s) < 1);
+    return [n.sw.set, A.game.nextSwitch()?.curSide, L.list().find(q => q.trunk === trunk)?.dir,
+      sig?.goDir, face && A.junctions.face(face, A.game).goDir, w?.routeDiverging];
+  };
   const out = { found: trunk, answered, corner: n.corner, chip: n.paths.map((q) => [q.out, q.name]), lamp: l ? n.sw.legs.map((leg) => [leg, l.names.get(leg)]) : null,
     cur: chip?.curSide ?? null, shown: L.list().find((q) => q.trunk === trunk)?.dir ?? null };
+  out.moves = [movement()];
   // thrown to its other way: both name it alike again
   // (the lamps look at the frames, src/cityDrive.js pose: one sees the throw, the clock runs on, the next the new way)
   const frame = async () => { await new Promise((ok) => requestAnimationFrame(ok)); await new Promise((ok) => setTimeout(ok, 80)); };
@@ -207,6 +220,7 @@ SIDES = """async ([trunk]) => {
   A.step(0.05, 14);
   await frame();
   out.thrown = { cur: A.game.nextSwitch()?.curSide ?? null, shown: L.list().find((q) => q.trunk === trunk)?.dir ?? null };
+  out.moves.push(movement());
   return out;
 }"""
 
@@ -269,6 +283,7 @@ class Quiet(serve.NoCache):
 def main():
     faulthandler.dump_traceback_later(300, exit=True)
     shots = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else None
+    placement = sys.argv[sys.argv.index("--placement") + 1] if "--placement" in sys.argv else None
     for f in ("tiles.json", "city.placement.json", "city.routes.json"):
         if not os.path.exists(os.path.join(serve.ROOT, "data", f)):
             print(f"no data/{f}: python -I tools/snapshot.py data-fetch (skipped)")
@@ -288,6 +303,8 @@ def main():
 
             def open_ride(at, direction, radio):
                 page = browser.new_context(viewport={"width": 1100, "height": 800}).new_page()
+                if placement:
+                    page.route("**/data/city.placement.json*", lambda route: route.fulfill(path=placement, content_type="application/json"))
                 query = f"line=city&radio={radio}&at={at[0]},{at[1]}&dir={direction}&trams=0&seed=1252"
                 messages = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
@@ -331,9 +348,18 @@ def main():
                 r["throw"].update(page.evaluate(PASS))
             page.context.close()
             page2 = open_ride(UJEZD, -1, 0)
-            u = page2.evaluate(SIDES, [UJEZD_TRUNK])
+            u = page2.evaluate(SIDES, [UJEZD_TRUNK, "sides"])
             rd = page2.evaluate(RADIO)
             page2.context.close()
+            page_b = open_ride(BISKUPCOVA, -1, 0)
+            fork = page_b.evaluate(SIDES, [BISKUPCOVA_TRUNK, "other"])
+            print("Biskupcova 626", fork)
+            check(not placement or fork.get("answered") == "other", f"626 answer missing from local placement: {fork}")
+            check(sorted(fork.get("moves", [])) == [
+                [3423, "straight", "straight", "straight", "straight", False],  # Krejcárek
+                [3429, "right", "right", "right", "right", True],  # Ohrada
+            ], f"626 leg, chip, lamp, signal, common face, contact: {fork}")
+            page_b.context.close()
             page3 = open_ride(AT, 1, 1)
             ch = page3.evaluate(CHOOSE.replace("RECV", "20"))
             browser.close()
