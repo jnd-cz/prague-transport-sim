@@ -4269,7 +4269,9 @@ Review these when realism matters; most move into the build in M2.
   as carriageway have a platform (Trojská A and B, Štvanice A and B, Želivského O, U Zvonu B, Vysočanská B), and two it has
   as platforms let one off onto a lane (Holešovická tržnice A, Krymská A, the latter a cycle strip). They are facts of
   `stopPlatforms`, 34 such stops then, in the world from the next rebuild. The announcements say "Výstup do vozovky" at all
-  34, raised lane or road level (maintainer, 2026-12-19). A strip's far face goes down to
+  34, raised lane or road level (maintainer, 2026-12-19). Car lanes ran over three of the seven platforms (#556): 3-4 m
+  over Trojská A and B, and over Želivského O's strip of concrete slabs; `tools/carriageway.py` `given_platforms` takes a
+  platform these facts give out of the road. A strip's far face goes down to
   the tiles' ground only where that lies within 1 m under the rail (a stop on a deck the tiles' ground lies far under).
   A line's file has the same gap at its first stop (Levského, Bílá Hora, Spojovací, Sídliště Řepy: the page finds no
   platform there, the build does). A stop with no platform bound takes its Vienna type over the timetable's
