@@ -726,6 +726,84 @@ export function routeOf(ctx, sh) {
     pullOut: sh.pullOut, edges, off, length: r1(length), stops: st, status };
 }
 
+// ---------------------------------------------------------------------------------------------------- by the stops
+// A trip's route from the order of its stops alone, for a shape the timetable does not draw, or draws where no track or
+// connection is, or away from its stops (#1017): the shortest way trams run from each stop's track to the next's, the
+// stops' tracks chosen together. A stop's track is its sign's (file.signs), or any other within STOP_OUT m of its
+// timetable point where the sign's costs more than OFF_SIGN m of way (Kubánské náměstí's is on a track that does not run
+// to the next stop), the nearer and those with the stop on their right first. A leg more than LEG_OVER m and half as
+// much again over the straight line is no leg: on the pinned feed's and the December pack's 791 legs the most is 650 m
+// over (Malostranská - Královský letohrádek). The result as routeOf's, with `by: 'stops'`.
+const STOP_OUT = 20.0, LEG_OVER = 1500.0, OFF_WEIGHT = 10.0, LEFT_COST = 20.0, OFF_SIGN = 300.0;
+const STOP_AWAY = 40.0; // m: a stop this far off its shape's route is not on it (the most on the known routes: 17.3 m)
+export function stopsRoute(ctx, sh) {
+  const { net, oneway, stops, signs, names } = ctx, ids = sh.stops, name = (id) => names.get(id) || id;
+  const rec = { route: sh.route, route_id: sh.route_id, direction: sh.direction, shape: sh.shape, trips: sh.trips, pullIn: sh.pullIn,
+    pullOut: sh.pullOut, edges: [], off: [], length: 0, stops: ids.map((id) => [id, null, null]), status: '', by: 'stops' };
+  const at = []; // the stops with a place: [ID, [x, y], [[edge, dir, m, cost], ...]]
+  for (const id of ids) {
+    const q = signs.get(id), p = stops.get(id) ?? (q ? [q[2], q[3]] : null);
+    if (!p) continue;
+    const tracks = [];
+    const put = (e, m, cost) => { for (const d of [1, -1]) if (!oneway[e] || oneway[e] === d) tracks.push([e, d, m, cost(d)]); };
+    const signed = q && Math.hypot(p[0] - q[2], p[1] - q[3]) <= SIGN_LOOK;
+    if (signed) put(q[0], q[1], () => 0);
+    for (const [e, off, m] of net.near(p[0], p[1], STOP_OUT)) {
+      if (signed && e === q[0]) continue;
+      const ln = net.lines[e], a = ln.at(Math.max(0, m - 1)), b = ln.at(Math.min(ln.length, m + 1));
+      const right = (p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0]);
+      put(e, m, (d) => (signed ? OFF_SIGN : 0) + OFF_WEIGHT * off + (right * d > 0 ? 0 : LEFT_COST));
+    }
+    if (!tracks.length) return { ...rec, status: `no track within ${STOP_OUT} m of the stop ${name(id)} (its route by its stops)` };
+    at.push([id, p, tracks]);
+  }
+  if (at.length < 2) return { ...rec, status: 'fewer than two of its stops have a place (its route by its stops)' };
+  // (the cheapest way to each of a stop's tracks over those of the stop before)
+  let best = at[0][2].map((t) => ({ cost: t[3], way: null, up: null }));
+  for (let k = 1; k < at.length; k++) {
+    const [, p, tracks] = at[k], [, p0, from] = at[k - 1], over = 1.5 * dist(p0, p) + LEG_OVER;
+    const next = tracks.map(([f, fd, u, cost]) => {
+      let b = null;
+      from.forEach(([e, d, t], i) => {
+        if (!best[i]) return;
+        const w = e === f && d === fd && (u - t) * d > 0 ? [Math.abs(u - t), [[e, d, t, u]]] : shortestWay(net, oneway, e, d, t, f, fd, u, over);
+        if (w && w[0] <= over && (!b || best[i].cost + w[0] + cost < b.cost)) b = { cost: best[i].cost + w[0] + cost, way: w[1], up: best[i] };
+      });
+      return b;
+    });
+    if (!next.some(Boolean)) return { ...rec, status: `no way over the tracks from ${name(at[k - 1][0])} to ${name(at[k][0])} (its route by its stops)` };
+    best = next;
+  }
+  const ways = [];
+  for (let b = best.filter(Boolean).sort((x, y) => x.cost - y.cost)[0]; b.way; b = b.up) ways.unshift(b.way);
+  const edges = [];
+  for (const way of ways) way.forEach(([e, d, a, b], i) => {
+    const z = edges[edges.length - 1];
+    if (i === 0 && z && z[0] === e && z[1] === d) z[3] = r2(b); else edges.push([e, d, r2(a), r2(b)]);
+  });
+  const line = lineOf(net, edges);
+  return { ...rec, edges, length: r1(new Line(line).length), stops: stopsOn(ctx, line, ids), status: breaks(net, edges).length ? 'no connection (its route by its stops)' : 'covered' };
+}
+
+// Why a matched route is not its trips': its status, or a stop of theirs STOP_AWAY m off it; null where it is
+export function notItsWay(r) {
+  if (r.status !== 'covered') return r.status;
+  const q = r.stops.find((s) => s[2] !== null && s[2] > STOP_AWAY);
+  return q ? `its shape runs ${q[2].toFixed(0)} m off its stop ${q[0]}` : null;
+}
+
+// A shape's route in the page: matched from its points, and where those give none that is its trips' (none drawn, no track
+// or connection there, away from the stops) `mine`, the file's route of its line with its stops, else one made of its
+// stops, with `why`
+export function wayOf(ctx, sh, mine = null) {
+  const r = sh.xy.length > 1 ? routeOf(ctx, sh) : null, why = r ? notItsWay(r) : 'the timetable draws no way for it';
+  if (!why) return r;
+  if (mine) return mine;
+  const x = stopsRoute(ctx, sh);
+  if (x.status === 'covered') return { ...x, why };
+  return r?.status === 'covered' ? r : { ...(r ?? x), status: `${why}; ${x.status}` };
+}
+
 // graph_routes.py at_ends: whether the route starts at its first stop's timetable point, and ends at its last's
 function atEnds(line, ids, stops) {
   if (line.length < 2 || !ids.length) return [false, false];

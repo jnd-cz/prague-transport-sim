@@ -6,7 +6,8 @@ says why, and its trips are not driven (src/cityRun.js runRoute's error, the run
 
 Matched (matchDay, src/routeMatch.js in its worker): the pinned feed's day keeps the file's routes, from its GTFS zip and
 from the host's pack of it, and with two shapes' IDs swapped in it (trips and points); the two routes left out of the file
-are matched, each as the file has it, and their trips drive them.
+are matched, each as the file has it, and their trips drive them. Trips the feed gives no shape, and a shape drawn a
+kilometre off its stops, run by their stops' order (routeMatch.js stopsRoute), as the file has their routes.
 
     python -P -E tools/test_day_routes.py   (serves the checkout on a free port; the pinned feed's part needs data/
     with city.routes.json (of #1017's graph_routes.py: its `frame`), city.speeds.json, city.depots.json and
@@ -104,7 +105,8 @@ MATCHED = """async ([url, date, shapes, without = []]) => {
   const out = { date: day.date, used: used.size, shapes: day.shapes.length, matched: own.matched, report: own.report, routes: {} };
   for (const s of shapes) {
     const r = own.byShape.get(s), t = day.trips.find((x) => x[7] === s), x = t ? runRoute(day, own.byShape, null, t[0], 1) : null;
-    out.routes[s] = { status: r?.status, edges: r?.edges, stops: r?.stops.map((q) => q[0]), drive: x ? (x.error ?? x.rec.edges.length) : null };
+    out.routes[s] = { status: r?.status, edges: r?.edges, stops: r?.stops.map((q) => q[0]), drive: x ? (x.error ?? x.rec.edges.length) : null,
+      byStops: x?.trips?.[0].byStops ?? null };
   }
   return out;
 }"""
@@ -200,23 +202,33 @@ class DayRoutes(unittest.TestCase):
         self.assertEqual(r["shapes"], r["used"])
         self.assertEqual((r["report"]["kept"], r["report"]["matched"]), (r["used"], 0), "every shape runs its file route's way")
 
-    def test_two_shapes_ids_swapped_each_get_the_route_of_the_shape_it_is(self):
-        file = self.need()
-        busiest = lambda line: sorted((r for r in file["routes"] if r["route"] == line), key=lambda r: -r["trips"])[0]["shape"]  # noqa: E731
-        ten, nine = busiest("10"), busiest("9")
+    def feed(self, name, change):
+        """the game's timetable with the rows of trips.txt and shapes.txt changed: change(file, header, row)"""
         src = os.path.join(ROOT, "data", "tram.gtfs.zip")
-        with zipfile.ZipFile(src) as z, zipfile.ZipFile(os.path.join(self.tmp.name, "swapped.zip"), "w", zipfile.ZIP_DEFLATED) as out:
+        with zipfile.ZipFile(src) as z, zipfile.ZipFile(os.path.join(self.tmp.name, name), "w", zipfile.ZIP_DEFLATED) as out:
             for info in z.infolist():
                 data = z.read(info.filename)
                 if info.filename in ("trips.txt", "shapes.txt"):
                     rows = list(csv.reader(io.StringIO(data.decode("utf-8-sig"))))
-                    k = rows[0].index("shape_id")
                     for row in rows[1:]:
-                        row[k] = {ten: nine, nine: ten}.get(row[k], row[k])
+                        change(info.filename, rows[0], row)
                     buf = io.StringIO()
                     csv.writer(buf, lineterminator="\n").writerows(rows)
                     data = buf.getvalue().encode("utf-8")
                 out.writestr(info.filename, data)
+
+    @staticmethod
+    def busiest(file, line):
+        return sorted((r for r in file["routes"] if r["route"] == line), key=lambda r: -r["trips"])[0]["shape"]
+
+    def test_two_shapes_ids_swapped_each_get_the_route_of_the_shape_it_is(self):
+        file = self.need()
+        ten, nine = self.busiest(file, "10"), self.busiest(file, "9")
+
+        def swap(_, head, row):
+            k = head.index("shape_id")
+            row[k] = {ten: nine, nine: ten}.get(row[k], row[k])
+        self.feed("swapped.zip", swap)
         r = self.page.evaluate(MATCHED, ["/_feed/swapped.zip", None, [ten, nine]])
         print(f"  {r['date']} with {ten} and {nine} swapped: {r['report']}")
         self.assertEqual((r["report"]["renamed"], r["report"]["other"]), (2, 0), "the two shapes' routes are found by their stops")
@@ -230,6 +242,31 @@ class DayRoutes(unittest.TestCase):
             self.assertRouteNear(got["routes"][ten], routes[nine], f"{ten}, line 9's way")
             for s in (ten, nine):
                 self.assertIsInstance(got["routes"][s]["drive"], int, got["routes"][s]["drive"])
+
+    def test_a_shape_not_drawn_or_drawn_away_from_its_stops_runs_by_their_order(self):
+        file = self.need()
+        ten, nine = self.busiest(file, "10"), self.busiest(file, "9")
+
+        def spoil(name, head, row):
+            k = head.index("shape_id")
+            if name == "trips.txt" and row[k] == ten:
+                row[k] = ""
+            elif name == "shapes.txt" and row[k] == nine:
+                row[head.index("shape_pt_lat")] = f"{float(row[head.index('shape_pt_lat')]) + 0.01:.6f}"
+        self.feed("undrawn.zip", spoil)
+        r = self.page.evaluate(MATCHED, ["/_feed/undrawn.zip", None, ["10 by stops 1", nine], [ten, nine]])
+        print(f"  {r['date']}, {ten} not drawn and {nine} drawn 1.1 km off, neither route in the file: {r['report']}")
+        self.assertEqual((r["report"]["matched"], r["report"]["covered"], r["report"]["byStops"]), (2, 2, 2))
+        routes = {x["shape"]: x for x in file["routes"]}
+        self.assertRouteNear(r["routes"]["10 by stops 1"], routes[ten], f"{ten} by its stops")
+        self.assertRouteNear(r["routes"][nine], routes[nine], f"{nine} by its stops")
+        for s in ("10 by stops 1", nine):
+            self.assertIsInstance(r["routes"][s]["drive"], int, r["routes"][s]["drive"])
+        self.assertIn("draws no way", r["routes"]["10 by stops 1"]["byStops"], "the ride says why its route is its stops'")
+        self.assertTrue(r["routes"][nine]["byStops"])
+        r = self.page.evaluate(MATCHED, ["/_feed/undrawn.zip", None, ["10 by stops 1", nine]])
+        self.assertEqual((r["report"]["kept"], r["report"]["matched"]), (r["used"], 0), "the file's routes of their lines with their stops")
+        self.assertIsNone(r["routes"][nine]["byStops"])
 
     def test_the_pinned_feeds_pack_keeps_the_files_routes(self):
         self.need(raw=True)

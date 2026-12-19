@@ -19,6 +19,27 @@
 //                                             // the shape's ID, of another ID; a stand-in; no route
 //   const all = await matchDay(day, file, graph, speeds.dir);  // the same, matched (the day read with `shapes`)
 
+// A trip the timetable gives no shape gets an ID of its own for its line and stops (`10 by stops 1`), and the day's shapes
+// one of no points by it, so that its route is found, or made, by its stops as the others' are (none of PID's trips is
+// without one, 2026-12-19; a feed a player loads may have some)
+const named = new WeakSet();
+function nameShapeless(day) {
+  if (named.has(day) || !day.stopIds || !day.callStops) return;
+  named.add(day);
+  const ids = new Map();
+  day.trips.forEach((t, i) => {
+    if (t[7] || !day.callStops[i]?.length) return;
+    const key = wayKey(t[1], Array.from(day.callStops[i], (k) => day.stopIds[k]));
+    let s = ids.get(key);
+    if (!s) {
+      ids.set(key, (s = { shape: `${t[1]} by stops ${ids.size + 1}`, route: t[1], route_id: '', direction: 0, trips: 0, pullIn: 0, pullOut: 0, ll: new Float64Array(0) }));
+      day.shapes?.push(s);
+    }
+    s.trips++;
+    t[7] = s.shape;
+  });
+}
+
 // Each shape's line and its stop IDs as the day's trips call at them: the most common pattern of its trips, none where
 // the day gives no stop IDs
 function patterns(day) {
@@ -60,6 +81,7 @@ function fileRoutes(pat, routes) {
 }
 
 export function dayRoutes(day, routes) {
+  nameShapeless(day);
   const pat = patterns(day), found = fileRoutes(pat, routes), out = [], byShape = new Map();
   const report = { same: 0, renamed: 0, other: 0, none: 0, trips: { same: 0, renamed: 0, other: 0, none: 0 } };
   const put = (r) => { out.push(r); byShape.set(r.shape, r); };
@@ -80,11 +102,12 @@ export function dayRoutes(day, routes) {
 // The day's routes with its shapes matched over the graph in the page (src/routeMatch.js in src/routeMatchWorker.js):
 // a shape with a file route (dayRoutes) whose points run that route's way keeps it; any other gets the route the matcher
 // makes of its points, as tools/graph_routes.py makes the pinned feed's (tools/test_route_match.py: 574 of 574 the
-// same). `day`: the worker's
+// same); where its points give none (no shape drawn, no track or connection under it, its stops far off it), its file
+// route, else the shortest way its stops make in their order (routeMatch.js stopsRoute). `day`: the worker's
 // answer with calls, ids and shapes (src/runCards.js readRuns); `file`: data/city.routes.json with its `frame`; `graph`:
 // src/trackGraph.js TrackGraph; `dir`: data/city.speeds.json `dir`. Without the day's shapes or the file's frame, the
 // lookup alone (dayRoutes). { routes, byShape, report: { ...dayRoutes', kept, matched, covered, trips: { kept, matched,
-// covered }, ms }, matched (whether it matched) }.
+// covered, byStops }, ms, byStops (the covered made of their stops) }, matched (whether it matched) }.
 let matcher = null;
 function matcherFor(graph, dir, file) {
   if (matcher && matcher.build === graph.build) return matcher;
@@ -133,12 +156,17 @@ async function matchIt(day, file, graph, dir) {
   }
   for (const r of got.recs) if (!byShape.has(r.shape)) { routes.push(r); byShape.set(r.shape, r); }
   const report = { ...look.report, kept: got.same.length, matched: got.recs.length, covered: got.recs.filter((r) => r.status === 'covered').length,
-    trips: { ...look.report.trips, kept: 0, matched: 0, covered: 0 }, ms: Math.round(performance.now() - t0), worker: got.ms };
+    byStops: got.recs.filter((r) => r.by === 'stops' && r.status === 'covered').length,
+    trips: { ...look.report.trips, kept: 0, matched: 0, covered: 0, byStops: 0 }, ms: Math.round(performance.now() - t0), worker: got.ms };
   const kept = new Set(got.same);
   for (const [shape, p] of pat) {
     if (kept.has(shape)) report.trips.kept += p.trips;
     const r = recs.get(shape);
-    if (r) { report.trips.matched += p.trips; if (r.status === 'covered') report.trips.covered += p.trips; }
+    if (!r) continue;
+    report.trips.matched += p.trips;
+    if (r.status !== 'covered') continue;
+    report.trips.covered += p.trips;
+    if (r.by === 'stops') report.trips.byStops += p.trips;
   }
   return { routes, byShape, report, matched: true };
 }

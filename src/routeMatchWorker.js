@@ -9,7 +9,7 @@
 // { stop ID: [lat, lon] }, names: { stop ID: name } }.
 // Out: { id, recs (the matched routes, their ends' turns made with the day's others), same (the shapes that run their
 // file route's way), ms } or { id, error }.
-import { MatchNet, matchContext, routeOf, routeEnds, routeOrder, frameXY, sameWay } from './routeMatch.js';
+import { MatchNet, matchContext, wayOf, routeEnds, routeOrder, frameXY, sameWay } from './routeMatch.js';
 
 const MM = 1000;
 let net = null, file = null, byShape = null;
@@ -48,10 +48,10 @@ self.onmessage = ({ data }) => {
     const recs = [], same = [], keep = [];
     for (const sh of data.shapes) {
       const xy = xyOf(sh.ll), mine = byShape.get(data.same[sh.shape]) ?? null;
-      if (mine && sameWay(net, mine, xy)) { same.push(sh.shape); keep.push({ ...structuredClone(mine), shape: sh.shape, trips: sh.trips }); continue; }
       const key = keyOf(sh);
-      if (!made.has(key)) made.set(key, routeOf(ctx, { ...sh, xy }));
-      recs.push(structuredClone(made.get(key)));
+      let r = mine && sameWay(net, mine, xy) ? mine : made.get(key);
+      if (!r) made.set(key, (r = wayOf(ctx, { ...sh, xy }, mine)));
+      if (r === mine) { same.push(sh.shape); keep.push({ ...structuredClone(mine), shape: sh.shape, trips: sh.trips }); } else recs.push(structuredClone(r));
     }
     // (the ends' turns with the day's other routes, as the tool makes them with the feed's: theirs as the file has them)
     routeEnds(ctx, [...keep, ...recs].sort(routeOrder));

@@ -2699,7 +2699,13 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   and loop legs included; from lat/lon through the file's `frame` 23 of them end 0.1 m off, a stop's s rounding to the
   next decimetre (`tools/test_route_match.py`; 20 ms a shape at the median, the tool 0.5 s).
 - **Every tram trip PID gives has a shape** (2026-12-19): none of 16,252 in the pinned feed is without one, nor any of the
-  127,932 trips of every mode in the alpha host's pack of 2 December – 1 January.
+  127,932 trips of every mode in the alpha host's pack of 2 December – 1 January. A feed a player loads may leave one out,
+  or draw one where the city has no track: such a trip takes the file route of its line with its stops, else one made from
+  their order (`src/routeMatch.js` `stopsRoute`, #1017), the shortest way trams run over each stop's track. From the order
+  alone 550 of the pinned feed's 574 shapes and 599 of the pack's 619 come out on their known route's edges, and every other
+  on them up to another loop or platform track at an end (241 m at Ústřední dílny, 92 m at Olšanské hřbitovy, 12 m at
+  Libuš, 3 m at Vysočanská). A stop's sign (`city.routes.json` `signs`) is preferred, not binding: at Kubánské náměstí,
+  Lazarská and Březiněveská it lies on a track with no way to the next stop, which left 22 and 15 of them without a route.
 - **The T3's electric system** (#351): `src/tr37.js`, `src/electric.js`, read from ČKD's manuals in
   `docs/research/prazsketramvaje/t3-accelerator.md` § 9. Nothing but the pilot motor moves the accelerator, the relay in
   every mode. The wire's resistances and no-load voltage are assumed; nothing found measures them.

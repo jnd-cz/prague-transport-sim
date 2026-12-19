@@ -6,6 +6,9 @@ matched in a headless page gives data/city.routes.json's route, its edges, lengt
   stops' names, the shapes' lines, trips and pull-in shares: the matcher alone.
 - From lat/lon: the same shapes and stops brought to the city frame by the file's `frame` (graph_routes.py frame_fit),
   as the page brings a timetable's.
+- By the stops alone (stopsRoute): each shape's route made from its stops' order, as for a shape the timetable does not
+  draw: each covered, how many on the file's edges (MIN_BY_STOPS), the rest listed with the metres they differ by, all at
+  an end's loop or platform track (MAX_ASTRAY).
 
 Each route that differs is listed with its first difference; the counts are the test's (MAX_DIFFERENT).
 
@@ -36,6 +39,8 @@ MAX_DIFFERENT = {"xy": 0, "latlon": 0}  # routes of 574 that may differ from the
 ROUND = {"xy": 0.011,       # m: the file's metres are rounded to the centimetre, its stops' to the decimetre;
          "latlon": 0.111}   # from lat/lon (the frame 13 mm at most off) a stop's s may round to the next decimetre,
                             # and a route cut at it moves so (23 routes of 574 by 0.1 m, 2026-12-18)
+MIN_BY_STOPS = 550  # of the 574 routes, those the stops' order alone gives on the file's edges (2026-12-19)
+MAX_ASTRAY = 250    # m: the most another runs beside its file route (241 at Ústřední dílny's loop, 92 at Olšanské hřbitovy)
 LIMIT = None
 
 MATCH = """async ([latlon, limit]) => {
@@ -57,6 +62,19 @@ MATCH = """async ([latlon, limit]) => {
   }
   const t1 = performance.now(), moved = limit ? [] : routeEnds(ctx, recs).map((r) => r.shape);
   return { recs, ms, match: Math.round(t1 - t0), ends: Math.round(performance.now() - t1), moved };
+}"""
+
+
+BY_STOPS = """async ([limit]) => {
+  const { MatchNet, matchContext, stopsRoute } = await import('/src/routeMatch.js');
+  const { TrackGraph } = await import('/src/trackGraph.js');
+  const j = async (u) => (await fetch(u)).json();
+  const [graph, speeds, file, P] = await Promise.all(['/data/city.graph.json', '/data/city.speeds.json', '/data/city.routes.json',
+    '/payload.json'].map(j));
+  const ctx = matchContext(new MatchNet(new TrackGraph(graph), speeds.dir), file,
+    new Map(Object.entries(P.stops).map(([k, q]) => [k, [q[2], q[3]]])), new Map(Object.entries(P.names)));
+  const t0 = performance.now(), recs = (limit ? P.shapes.slice(0, limit) : P.shapes).map((sh) => stopsRoute(ctx, sh));
+  return { recs, ms: Math.round(performance.now() - t0) };
 }"""
 
 
@@ -162,6 +180,31 @@ class RouteMatch(unittest.TestCase):
         for s, why in diff[:40]:
             print(f"    {s}: {why}")
         self.assertLessEqual(len(diff), MAX_DIFFERENT[how], diff[:5])
+
+    def test_by_the_stops_order_alone(self):
+        r = self.page.evaluate(BY_STOPS, [LIMIT])
+        file = {x["shape"]: x for x in self.file["routes"]}
+        same, trips, rest, none = 0, 0, [], []
+        for x in r["recs"]:
+            f = file[x["shape"]]
+            self.assertEqual(x["by"], "stops")
+            # (the metres of either on an edge the other does not run)
+            run = [{tuple(p[:2]): abs(p[3] - p[2]) for p in y["edges"]} for y in (f, x)]
+            off = max(sum(m for k, m in a.items() if k not in b) for a, b in (run, run[::-1]))
+            if x["status"] != "covered":
+                none.append((x["shape"], x["status"]))
+            elif [p[:2] for p in x["edges"]] == [p[:2] for p in f["edges"]]:
+                same, trips = same + 1, trips + x["trips"]
+            else:
+                rest.append((off, x))
+        print(f"  by their stops alone: {same} of {len(r['recs'])} shapes on the file's edges ({trips} of "
+              f"{sum(x['trips'] for x in r['recs'])} trips), in {r['ms'] / 1000:.1f} s")
+        for off, x in sorted(rest, key=lambda q: -q[0])[:40]:
+            print(f"    {x['shape']} ({x['trips']} trips): {off:.0f} m another way")
+        self.assertEqual(none, [], "every route is made from its stops' order")
+        self.assertLessEqual(max([off for off, _ in rest], default=0), MAX_ASTRAY)
+        if not LIMIT:
+            self.assertGreaterEqual(same, MIN_BY_STOPS)
 
     def test_from_the_tools_inputs(self):
         self.compare("xy")
