@@ -46,8 +46,10 @@ TRIP = """async ([stop, line]) => {
   return x && { trip: x.t[0], call: x.call, date: day.date };
 }"""
 
-# the limit at 13 km/h from 75 m before the stop on (`slow`)
-CREEP = """const L = G.limits, at = L.at.bind(L); L.at = (s) => (s > st.target - 75 && s <= st.target ? Math.min(at(s), 13) : at(s));"""
+# the limit at 13 km/h from 75 m before the stop on (`slow`), over whichever list the game has (made again with its route)
+CREEP = """let of = null, low = null;
+    const low13 = (L) => { of = L; low = Object.create(L); low.at = (s) => (s > st.target - 75 && s <= st.target ? Math.min(L.at(s), 13) : L.at(s)); };
+    Object.defineProperty(G, 'limits', { configurable: true, get() { if (G.lists.lim !== of) low13(G.lists.lim); return low; } });"""
 
 # to the next stop `id` and through it (the tram `short` m before its sign, behind the tail of one standing there), every step drawn:
 # of those waiting the most any is off the platform (`off`: across it past its band, at the roadway stop its kerb; along it past its
