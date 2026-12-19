@@ -22,7 +22,7 @@ KINDS = ["draws", "walkers", "cars", "trams", "signals", "passengers", "pilot", 
 def rows(**more):
     """One step's rows, with `more` in the place of a kind's."""
     return {"draws": [["draws", 10, 3]], "walkers": [[0, 1.0, 2.0, 5.0, 1.2, 1, "7@0/a", None, None, False], [4, 9.0, 9.0, 1.0, 1.1, -1, "8@0/a", None, None, False]],
-            "cars": [[31, 50.0, 60.0, 12.0, 8.0, "lane 5", None, None, False]], "trams": [], "signals": [], "passengers": [["passengers", 1, 4, 0, 20, "closed"]],
+            "cars": [[31, 50.0, 60.0, 12.0, 8.0, 5, None, None, False]], "trams": [], "signals": [], "passengers": [["passengers", 1, 4, 0, 20, "closed"]],
             "pilot": [["pilot", "stop", 900.0, 8.0, 0.4, False]], "tram": [["our tram", 700.0, 9.0, 0]], "drawn": [], **more}
 
 
@@ -66,9 +66,9 @@ class Records(unittest.TestCase):
         self.assertIn("walker 5 only in B", said)
 
     def test_a_tolerance_holds_for_places_and_leaves_the_words_out(self):
-        a = [[31, 50.0, 60.0, 12.0, 8.0, "lane 5", None, None, False]]
-        near = [[31, 50.004, 60.0, 12.0, 8.0, "lane 6", "light", None, False]]
-        far = [[31, 50.2, 60.0, 12.0, 8.0, "lane 5", None, None, False]]
+        a = [[31, 50.0, 60.0, 12.0, 8.0, 5, None, None, False]]
+        near = [[31, 50.004, 60.0, 12.0, 8.0, 6, "light", None, False]]
+        far = [[31, 50.2, 60.0, 12.0, 8.0, 5, None, None, False]]
         self.assertEqual(fd.unlike("cars", a, near, 0.05), [])
         self.assertEqual(fd.unlike("cars", a, far, 0.05), [(31, "x", 50.0, 50.2)])
         sa = {"samples": [[0, rows()], [30, rows()]]}
@@ -91,23 +91,24 @@ class Records(unittest.TestCase):
         self.assertEqual(fd.stop_errors(a, b), [("X", 100, 0.8, 5.2)])
 
     def test_the_way_into_a_stop(self):
-        trace = [[k, 800 + k, max(0.0, (100 - k) / 10), -1, "stop", 900.0, 5.0, 0.5] for k in range(0, 96, 3)] + [[96, 895.0, 0.0, -1, "stop", 900.0, 0.0, 0.0]]
-        got = fd.approach(trace, 900, every=10, back=50)
-        self.assertEqual([r[1] for r in got[:3]], [851, 863, 875])
-        self.assertEqual(got[-1][1], 895.0)
+        trace = [[k, 800 + k, max(0.1, (100 - k) / 10), -2, "signal", 895.6, 5.0, 0.5] for k in range(0, 96, 3)] + [[96, 895.0, 0.0, -5, "signal", 895.6, 0.0, 0.0]]
+        got = fd.approach(trace, 900)
+        self.assertEqual({m: r[1] for m, r in got.items()}, {150: 800, 100: 800, 60: 842, 40: 860, 20: 881, 10: 890, None: 895.0})
+        self.assertEqual(fd.aims(got[None], 900), "0.0 km/h, pedal -5, for signal, 4.4 m before the stop point")
+        self.assertEqual(fd.aims([0, 800.0, 10.0, 0, "stop", 900.0, 8.0, 0.4], 900), "36.0 km/h, pedal 0, for stop")
 
     def test_the_report(self):
         wa = {"2": rows(drawn=[["traffic", 0.5, "_updateWalkers < update"]]), "302": rows(), "3": rows()}
         wb = {"2": rows(walkers=[[0, 1.0, 2.0, 5.0, 1.2, 1, "7@3/b", None, None, False], rows()["walkers"][1]], drawn=[["traffic", 0.5, "_updateWalkers < update"]]),
-              "302": rows(cars=[[31, 55.0, 60.0, 12.0, 8.0, "lane 5", None, None, False]]), "3": rows(cars=[[31, 50.0, 60.0, 12.0, 7.0, "lane 5", "walker", "walker 0", False]])}
+              "302": rows(cars=[[31, 55.0, 60.0, 12.0, 8.0, 5, None, None, False]]), "3": rows(cars=[[31, 50.0, 60.0, 12.0, 7.0, 5, "walker", "walker 0", False]])}
         a, b = side({"walkers": [1, 2, 3, 4], "cars": [5, 5, 5, 5]}, wa), side({"walkers": [1, 2, 9, 9], "cars": [5, 5, 5, 6]}, wb)
-        text = fd.report(OPTS, a, b, fd.first_steps(a, b), {"stops": ((True, "20 stops"), (False, "1 stops more than 3 m short"))})
+        text = fd.report(OPTS, a, b, fd.first_steps(a, b), {"stops": ((True, "clean · 20 stops"), (False, "1 stops more than 3 m short · 20 stops"), {"short": 0, "late": 4}, {"short": 1, "late": 4})})
         self.assertIn("(step 2), our tram at s 700", text)
         self.assertIn("the walkers: walker 0: way 7@0/a → 7@3/b", text)
         self.assertIn("the random draws of the step are the same on both sides (1)", text)
         self.assertIn("car 31: speed 8 → 7, why – → walker, waits for – → walker 0", text)
         self.assertIn("1 of 3 after 10 s", text)
-        self.assertIn("| stops | pass: 20 stops | FAIL: 1 stops more than 3 m short |", text)
+        self.assertIn("| stops | pass | FAIL: 1 stops more than 3 m short | short 0 → 1 |", text)
         self.assertIn("The same to the end: the autopilot, our tram", text)
         self.assertIn("replay=drive&seed=3", text)
         self.assertIn("No difference", fd.report(OPTS, a, a, {}, {}))

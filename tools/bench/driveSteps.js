@@ -73,8 +73,9 @@ export function driveSteps({ windows = [], every = 0, poke = -1 } = {}) {
       },
       cars: () => {
         const rows = [];
-        for (const c of T.cars) {
-          if (c.active) rows.push([c.id ?? null, r4(c.pose?.x), r4(c.pose?.y), r4(c.s), r4(c.vNow ?? 0), c.conn ? `${c.conn.from?.id}>${c.conn.to?.id}` : `lane ${c.lane?.id}`, c.why ?? null, name(c.waitFor), !!c.yielding]);
+        for (let i = 0; i < T.cars.length; i++) { // (a car just made has no number until the traffic's next step)
+          const c = T.cars[i];
+          if (c.active) rows.push([c.id ?? `new ${i}`, r4(c.pose?.x), r4(c.pose?.y), r4(c.s), r4(c.vNow ?? 0), c.conn ? `${c.conn.from?.id}>${c.conn.to?.id}` : c.lane?.id ?? null, c.why ?? null, name(c.waitFor), !!c.yielding]);
         }
         return rows;
       },
