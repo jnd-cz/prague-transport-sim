@@ -2700,6 +2700,28 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   (L9V2 alone: the first 34 of 83 edges) is driven there; one that leaves it says where, and the run picker lists its
   trips as leaving the built track: in the pinned feed (all its days) 2 trips of line 17 (L17V35), 5 of line 22 and 1 of
   line 23 have a timetable row's first stop and departure but another shape.
+- **PID numbers its shapes anew in nearly every timetable; a shape's stops name its way, its ID does not** (#1017, #1183).
+  `L10V11` was a 1.9 km pull-out ending at Nákladové nádraží Žižkov in the pinned feed (21 Oct – 3 Nov 2026), runs
+  Řepy → Ďáblice in the feed of 17 December and is `L10V2` in the feed of 19 December: of 19 December's 5,254 trips the
+  two feeds give 2,019 the same ID, all of them the same stops. Taken by ID, 95,132 of the 192,345 tram trips the alpha
+  host's pack gives for 2 December – 1 January drove another route than their own and 26,673 had none. No two of the pinned
+  feed's 574 shapes have the same stops, and each of the pack's 376 shapes (of 619) with a pinned shape's stops runs its
+  line within 0.7 m, the pack's rounding. So `src/dayRoutes.js` gives a shape the file route of its line with its stops,
+  under whatever ID (172,207 of those trips, without the new keys of `data/city.routes.json` too), where the shape's
+  points run its way (`sameWay`), and matches every other shape over the graph in the page (`src/routeMatch.js`, a port of
+  `tools/graph_routes.py` and its `di_network.py` Match, in a worker): all 192,345 get a route, 12-112 shapes a day
+  matched, a day's first reading 0.3-1.4 s. Against `tools/graph_routes.py` run on three of those days alone, the 209
+  routes matched in the page are the tool's. On the pinned feed the port gives all 574 routes as the file has them, turns
+  and loop legs included; from lat/lon through the file's `frame` 23 of them end 0.1 m off, a stop's s rounding to the
+  next decimetre (`tools/test_route_match.py`; 20 ms a shape at the median, the tool 0.5 s).
+- **Every tram trip PID gives has a shape** (2026-12-19): none of 16,252 in the pinned feed is without one, nor any of the
+  127,932 trips of every mode in the alpha host's pack of 2 December – 1 January. A feed a player loads may leave one out,
+  or draw one where the city has no track: such a trip takes the file route of its line with its stops, else one made from
+  their order (`src/routeMatch.js` `stopsRoute`, #1017), the shortest way trams run over each stop's track. From the order
+  alone 550 of the pinned feed's 574 shapes and 599 of the pack's 619 come out on their known route's edges, and every other
+  on them up to another loop or platform track at an end (241 m at Ústřední dílny, 92 m at Olšanské hřbitovy, 12 m at
+  Libuš, 3 m at Vysočanská). A stop's sign (`city.routes.json` `signs`) is preferred, not binding: at Kubánské náměstí,
+  Lazarská and Březiněveská it lies on a track with no way to the next stop, which left 22 and 15 of them without a route.
 - **The T3's electric system** (#351): `src/tr37.js`, `src/electric.js`, read from ČKD's manuals in
   `docs/research/prazsketramvaje/t3-accelerator.md` § 9. Nothing but the pilot motor moves the accelerator, the relay in
   every mode. The wire's resistances and no-load voltage are assumed; nothing found measures them.
