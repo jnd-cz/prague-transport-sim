@@ -448,7 +448,10 @@ def main():
             # frames held to 68 ms each (the maintainer's N100 nettop): the game still keeps real time (#609)
             page.click("#ptMenu")
             page.evaluate(SLOW.replace("MS", "68"))
+            page.select_option("#optTraffic", "low", force=True)
             slow = perf_test(page, 120000)
+            if "trafficComparison" in slow or slow.get("traffic") != "low":
+                fails.append("a test already on Low replayed the same traffic")
             page.evaluate("window.slowFrameMs = 0")
             # the reference run from another line: the city's, line 17 with the detailed model, then back to the line left (#1308)
             page.click("#ptMenu")
@@ -619,11 +622,10 @@ def main():
         fails.append(f"the page's own time a frame {res.get('cpuMs')} ms is not within the interval of {res.get('fps')} fps")
     if not (0 < (slow.get("cpuMs") or 0) < 500 / max(slow.get("fps", 0), 1e-9)):  # (under half their interval)
         fails.append(f"68 ms frames: the page's own time {slow.get('cpuMs')} ms of {slow.get('fps')} fps counts the wait outside it")
-    # (of it the game's steps and the draws' calls; after the minute, the draw waited for and the windows at half
-    # the resolution with the full-resolution ones between them; the canvas is back at its size after)
-    half = res.get("half") or {}
+    pair = res.get("trafficComparison", {})
+    original, low = pair.get("baseline", {}), pair.get("low", {})
     print(f"of it the steps {res.get('cpuSim')} ms, the draws' calls {res.get('cpuDraw')} ms; a draw waited for {res.get('drawWaitMs')} ms; "
-          f"at half the resolution {half.get('fps')} fps on {half.get('size')}, at the full one there {(half.get('full') or {}).get('fps')}; the canvas {size} -> {size_after}")
+          f"traffic comparison {pair}; the canvas {size} -> {size_after}")
     if not (0 < (res.get("cpuSim") or 0) and 0 < (res.get("cpuDraw") or 0) and res["cpuSim"] + res["cpuDraw"] <= res.get("cpuMs", 0) + 0.2):
         fails.append(f"the page's own time {res.get('cpuMs')} ms does not hold its steps {res.get('cpuSim')} and draws {res.get('cpuDraw')}")
     if not (res.get("drawWaitMs") or 0) >= (res.get("cpuDraw") or 1e9) * 0.5:
@@ -632,8 +634,9 @@ def main():
     print(f"frames left black over the test: {black[0]} of {black[1]} drawn")
     if black[0] or black[1] < 100:
         fails.append(f"{black[0]} of {black[1]} drawn frames were left black (a canvas resized after its draw)")
-    if not (half.get("fps", 0) > 0 and (half.get("full") or {}).get("fps", 0) > 0 and half.get("size") == [size[0] // 2, size[1] // 2]):
-        fails.append(f"no windows at half the resolution of {size}: {half}")
+    if not (original.get("fps") and low.get("fps") and original.get("level") == "medium" and low.get("level") == "low"
+            and original.get("size") == low.get("size") == size and "half" not in res):
+        fails.append(f"no departure replay with low traffic at {size}: {pair}")
     if size_after != size:
         fails.append(f"the canvas is {size_after} after the test, {size} before")
     pa, pb = (parts.get("parts") or {}).get("a") or {}, (parts.get("parts") or {}).get("b") or {}
@@ -704,10 +707,10 @@ def main():
     if not (pc.get("n") == 1 and 20 <= pc.get("ms", 0) < 60 and (pc.get("log") or {}).get("n") == 1 and (ph.get("compile") or 0) >= 20):
         fails.append(f"a program compiled: {pc}, its hitch {ph}")
     rg, ng = res.get("gpu") or {}, ((note or {}).get("perf") or {}).get("gpu") or {}
-    print(f"the test's GPU per pass: {rg}, gpuMs {res.get('gpuMs')}, half {(res.get('half') or {}).get('gpuMs')}; the reference's {ref.get('gpu')}; "
+    print(f"the test's GPU per pass: {rg}, gpuMs {res.get('gpuMs')}, low traffic {low.get('gpuMs')}; the reference's {ref.get('gpu')}; "
           f"the note's {ng}; compiled {res.get('compiles')}")
     if not (rg.get("timer") and (rg.get("main") or {}).get("n", 0) > 0 and (rg.get("draw") or {}).get("n", 0) > 0
-            and res.get("gpuMs") == rg["draw"]["p50"] and (res.get("half") or {}).get("gpuMs") is not None
+            and res.get("gpuMs") == rg["draw"]["p50"] and low.get("gpuMs") is not None and original.get("gpuMs") is not None
             and ((ref.get("gpu") or {}).get("main") or {}).get("n", 0) > 0 and (ng.get("main") or {}).get("n", 0) > 0):
         fails.append(f"the GPU per pass: the test's {rg} (gpuMs {res.get('gpuMs')}), the reference's {ref.get('gpu')}, the note's {ng}")
     if not ((res.get("compiles") or {}).get("page") or {}).get("n", 0) > 0:
