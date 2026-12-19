@@ -134,6 +134,20 @@ PAGE = """async () => {
     out.person = { n, unique: crowd.size, boarded: boarded.size, left: left.size, duplicate, ready, bad };
     view.dispose();
   }
+  // the fullest crowds, of 200 stops on a wide and on the narrowest platform: nobody in anybody's place, so each an own person, and
+  // those first there stand where they stood as more come (#1203)
+  {
+    const { CROWD_MAX, crowdPerson, crowdPlaces } = await import('/src/platformRules.js');
+    let near = Infinity, same = 0, moved = 0, off = 0;
+    for (const band of [[1.5, 4.3], [1.5, 2.6]]) for (let i = 0; i < 200; i++) {
+      const st = { i, target: 2000, band }, all = crowdPlaces(st, CROWD_MAX), few = crowdPlaces(st, 20);
+      all.forEach((q, k) => { for (let j = 0; j < k; j++) near = Math.min(near, Math.hypot(q.along - all[j].along, q.lat - all[j].lat)); });
+      same += all.length - new Set(all.map((q) => crowdPerson(q.along, q.lat).key)).size;
+      moved += few.filter((q, k) => q.along !== all[k].along || q.lat !== all[k].lat).length;
+      off += all.filter((q) => q.along > 1998 || q.along < 1974 || -q.lat < band[0] || -q.lat > band[1]).length;
+    }
+    out.crowd = { near: +near.toFixed(3), same, moved, off };
+  }
   // Someone who boards above the visible capacity must return at the steps with their own identity too.
   {
     const p = set(105, 3, 1), person = { key: 'foot', n: 17 };
@@ -415,6 +429,8 @@ def main():
     person = r["person"]
     share = s["standers"] / s["boarders"]
     want = {
+        f"the fullest crowds: nobody in anybody's place, each their own person, where they stood as more come ({r['crowd']})":
+            r["crowd"]["near"] >= 0.29 and not r["crowd"]["same"] and not r["crowd"]["moved"] and not r["crowd"]["off"],
         f"same people from the crowd through the saloon, facing their exit, and off the platform ({person})":
             person["unique"] == person["boarded"] == person["left"] == person["n"]
             and person["ready"] > 0 and not person["bad"] and not person["duplicate"],
