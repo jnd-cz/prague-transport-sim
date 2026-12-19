@@ -20,6 +20,7 @@ export class NetworkFeed {
   // (src/groundFile.js GroundTiles) whose lookups the simulation reads, held round the same place (hold), or null
   constructor(index, sinks, ground = null) {
     this.sinks = sinks;
+    this.network = index.layers?.network;
     this.ground = ground;
     this.tiles = new Map(index.tiles.filter((t) => t.network && t.objects).map((t) => [`${t.e},${t.n}`, t]));
     this.held = new Map();   // key -> layer: what the sinks have
@@ -47,7 +48,7 @@ export class NetworkFeed {
     if (!r.ok) throw new Error(`${t.name}.objects.bin: HTTP ${r.status}`);
     const buf = await r.arrayBuffer(), f = readObjects(buf);
     this.counts.files++; this.counts.bytes += buf.byteLength;
-    return f.layers.includes('network') ? readNetwork(f.layer('network')) : null;
+    return f.layers.includes('network') ? readNetwork(f.layer('network'), t, this.network) : null;
   }
 
   // the set round (x, y): every tile in reach loaded, then handed over, the ones out of reach taken back

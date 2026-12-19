@@ -376,8 +376,9 @@ class CityGround:
     page's ground answers it (tools/network.py Survey.hit on one tile's file); NaN off the tiles. Keeps KEEP tiles."""
     KEEP = 40
 
-    def __init__(self, index, root=ROOT):
+    def __init__(self, index, root=ROOT, samples=None):
         self.root, self.T, (self.E0, self.N0) = root, index["tile"], index["origin"]
+        self.samples = samples
         self.names = {(t["e"], t["n"]): t["name"] for t in index["tiles"] if "ground" in t}
         self.sv = {}
 
@@ -461,7 +462,12 @@ class CityGround:
         for k, idx in by.items():
             if k in self.names:
                 idx = np.asarray(idx)
-                z[idx] = self._survey(k).hit(xs[idx], ys[idx])[1]
+                x, y = xs[idx], ys[idx]
+                if self.samples is None:
+                    z[idx] = self._survey(k).hit(x, y)[1]
+                else:
+                    z[idx] = self.samples(k, tile_file.path(self.names[k], "ground", self.root), x, y,
+                                          lambda k=k, x=x, y=y: self._survey(k).hit(x, y)[1])
         return z
 
 
