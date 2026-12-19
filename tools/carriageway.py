@@ -15,7 +15,8 @@ division and its numbers), on our data and along the street, not at one cut:
 1. **Stations** every STATION m along each edge's line; across each, a line ACROSS m either side (offsets in m,
    positive to the right of the edge's direction a to b).
 2. **The extent** (`reach`): the street surface's road cells (data/city.streets.bin, 0.5 m: the survey's road, tram and
-   parking areas) across the station, the run of them under the edge's line. A median or island of the survey
+   parking areas; none on a platform data/truth.json gives, `given_platforms`) across the station, the run of them under
+   the edge's line. A median or island of the survey
    (data/city.dtm.json) beside a two-way edge with no other road's line beyond it is inside the carriageway, a strip
    of its own. Another road edge's line in the same run (a street OSM maps as two) shares it: the run is cut half way
    between them, or at the middle of the tracks between them. The survey's tram areas (a separate bed) cut it at their
