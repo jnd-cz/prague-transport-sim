@@ -1404,10 +1404,10 @@ export class Traffic {
     // first pass: what each car sees ahead; of a circle of cars waiting for each other, one goes (_letGo): it no longer
     // sees one of them crossing its way (two cars seeing each other on crossing paths both waited), nor follows one
     // (below), nor is held at a junction by one (_junctionHeld)
-    if (this.cityRoads) this._scanObstacles(live, obstacles, dt);
+    if (this.trafficScan) this._scanObstacles(live, obstacles, dt);
     for (let i = 0; i < live.length; i++) {
       const c = live[i];
-      c.seen = this._obstacleAhead(c, this._seq(c), this.cityRoads ? this._carLists[i] : obstacles);
+      c.seen = this._obstacleAhead(c, this._seq(c), this.trafficScan ? this._carLists[i] : obstacles);
     }
     const goes = (this._goes = this._letGo(live));
     // (each hold it passes only where that kind of wait closes the circle back to it, as the walk it replaced: what the
@@ -3172,7 +3172,7 @@ export class Traffic {
   // point ahead stays clear for a short move, even at a corner. A longer move,
   // including a jump to another walk, goes straight back to the exact tests.
   _clearWalk(w, ahead) {
-    if (!this.cityRoads || !this.game.walkerTrackDist) return false;
+    if (!this.trafficScan || !this.game.walkerTrackDist) return false;
     if (w.scanAt === undefined || this._walkTime + 1e-9 >= w.scanAt) {
       w.scanAt = this._walkTime + WALK_SCAN;
       w.scanX = ahead.x; w.scanY = ahead.y;
@@ -3191,7 +3191,7 @@ export class Traffic {
   // (turned back twice within a few metres, or held in one place) leaves, fading where it stands.
   // Each walker's place for the drawing (src/trafficView.js): x, y, its heading hx, hy and the height z under it.
   _updateWalkers(dt, cx, cy) {
-    this._walkTime = (this._walkTime || 0) + dt;
+    if (this.trafficScan) this._walkTime = (this._walkTime || 0) + dt;
     if (!this.slots) this.slots = new Array(this.walkerCap).fill(null);
     // (as many as the footway km round the focus hold at the level's density, up to its cap: tried the more often the
     // more are missing, as the cars, _density)

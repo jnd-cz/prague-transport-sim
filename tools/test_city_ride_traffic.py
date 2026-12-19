@@ -32,6 +32,7 @@ RUN = """async () => {
   const wait = async (f) => { for (let i = 0; i < 600 && !f(); i++) await new Promise((ok) => setTimeout(ok, 100)); return f(); };
   await wait(() => window.ride && window.ride.traffic && window.ride.trams);
   const A = window.ride, X = A.traffic, T = X.traffic, C = A.trams, J = A.junctions;
+  if (T.trafficScan || T._carLists || T._walkTime) throw Error('traffic scans enabled by default');
   A.paused = true;
   const out = { lanes: T.laneList.length, lightLanes: T.lightLanes.length, carHeads: T.heads.length, walkHeads: T.pedHeads.length, samples: [] };
   {
@@ -67,6 +68,8 @@ RUN = """async () => {
     scene.game = { walkerTrackDist: x => Math.abs(x - 10) };
     scene._walkTime = 0;
     const clear = x => scene._clearWalk(w, { x, y: -4 });
+    if (clear(-6) || w.scanAt !== undefined) throw Error('walker scans enabled without the switch');
+    scene.trafficScan = true;
     out.clear = [clear(-6), clear(-5.9), clear(-5.5)];
     scene._walkTime = .10;
     out.clear.push(clear(10));

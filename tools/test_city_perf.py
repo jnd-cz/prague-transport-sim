@@ -165,9 +165,15 @@ def main():
             page = browser.new_page(viewport={"width": 1280, "height": 720})
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            open_menu(page, url, 8000)
+            open_menu(page, url + "&gfx=trafficscan", 8000)
             label = page.text_content("#btnPerfTest")
             res = city_test(page)
+            if res.get("traffic") != "off" and not page.evaluate("""() => {
+              const t = window.ride.traffic.traffic;
+              return t.trafficScan && t._carLists && t._walkTime > 0 && document.getElementById('optTraffic').value === 'medium'
+                && document.getElementById('optScale').value === '1';
+            }"""):
+                fails.append("traffic scan switch inactive or the comparison changed the menu")
             riders = res.get("riders", {})
             if not (riders and riders["steps"][1] > 0 and riders["missing"][1] == riders["legacy"][1] == 0):
                 fails.append(f"textured passengers on the steps in the mirror: {riders}")
@@ -250,7 +256,8 @@ def main():
     clock = ((test or {}).get("machine") or {}).get("pageTiming") or {}
     phases = [e["event"] for e in clock.get("events", [])]
     timing = ((test or {}).get("perftest") or {}).get("timing") or {}
-    if not (clock.get("navigation") and phases[-5:] == ["warm", "run", "wait", "windows", "done"]
+    expected = ["warm", "run", "wait"] + (["lowWarm", "lowRun"] if res.get("traffic") != "off" else []) + ["done"]
+    if not (clock.get("navigation") and phases[-len(expected):] == expected
             and timing.get("elapsedMs", 0) > 0 and timing.get("wallMs", 0) > 0):
         fails.append(f"missing test and page timing: {timing}, {clock}")
     note = next((n for n in notes if n.get("note") == "city lag here"), None)
@@ -336,9 +343,16 @@ def main():
         fails.append(f"parts no one named: {sorted(set(rp) - PARTS - {'mirror', 'desk', 'landmarks'})}")
     if not (0 < (res.get("cpuSim") or 0) and 0 < (res.get("cpuDraw") or 0) and res["cpuSim"] + res["cpuDraw"] <= res.get("cpuMs", 0) + 0.2):
         fails.append(f"the page's own time {res.get('cpuMs')} ms does not hold its steps {res.get('cpuSim')} and draws {res.get('cpuDraw')}")
-    half = res.get("half") or {}
-    if not (res.get("drawWaitMs") and half.get("fps") and (half.get("full") or {}).get("fps")):
-        fails.append(f"no draw waited for or windows at half the resolution: {res.get('drawWaitMs')}, {half}")
+    pair = res.get("trafficComparison", {})
+    original, low = pair.get("baseline", {}), pair.get("low", {})
+    print(f"traffic at departure: {pair}")
+    if not res.get("drawWaitMs") or "half" in res or res.get("gfx") != "trafficscan":
+        fails.append("missing draw wait or switch, or unexpected resolution comparison")
+    if "traffic" in needed and not (original.get("level") == res.get("traffic") == "medium" and low.get("level") == "low"
+            and original.get("size") == low.get("size") == [1280, 720] and original.get("fps") and low.get("fps")
+            and original.get("cars", 0) > low.get("cars", 0) > 0 and original.get("walkers", 0) > low.get("walkers", 0) > 0
+            and (test or {}).get("perftest", {}).get("trafficComparison") == pair):
+        fails.append(f"missing matched traffic runs: {pair}")
     g = res.get("gpu") or {}
     print(f"  GPU per pass {g}, gpuMs {res.get('gpuMs')}; compiled {res.get('compiles')}, "
           f"{sum(1 for r in h.get('worst') or [] if r.get('compile'))} of the longest hitches compiled")
