@@ -489,11 +489,11 @@ def _add_edges_clipped(S, st, eb, reach):
     np.add.at(s[:, 2], tile[keep], np.uint64(1))
 
 
-FILLS_APPLIED = ("filled", "ramps")   # (the records whose cells the raster takes: tools/ipr_pits.py load)
+FILLS_APPLIED = ("filled", "ramps", "falls")   # (the records whose cells the raster takes: tools/ipr_pits.py load)
 
 
 def _add_fills(S, d, reach):
-    """IPR's pits and ramps that the raster takes (data/ipr.fills.json, tools/ipr_pits.py load: FILLS_APPLIED), each by
+    """IPR's pits, ramps and falls that the raster takes (data/ipr.fills.json, tools/ipr_pits.py load: FILLS_APPLIED), each by
     its cells alone ([column, row, height], 1 m each), placed at its point grown by their spread either way. The pits
     and ramps kept as they are, each record's other fields and the file's words are no input of the ground (#1044's
     proof: 120 tiles stale for the fills and their mesh as it was)."""

@@ -6395,6 +6395,36 @@
     }
    ]
   },
+  "krejcarek-road-bridge-end": {
+   "line": "37",
+   "at": [
+    3927.0,
+    679.0
+   ],
+   "reach": 25,
+   "issue": 733,
+   "what": "the road bridge by Krejcárek, its south end (40 m east of line 37's viaduct): the approach road, its sidewalks and parapets up to the deck over the railway, the road ending 1 m before the deck at the joint",
+   "said": "The Nuselská street bridge in your screenshots showed the problem: ground from street falls down before it reaches the deck surface",
+   "source": "the user, 2026-12-20 (session), of every bridge end; measured here the same day: IPR's surface model has the road at 218.0-219.2 m up to the deck, the ground of the data of 2026-12-14 fell from 218.4 m to the abutment's foot at 204-209 m in the last 10 m",
+   "sections": [
+    {
+     "name": "along the approach road to the deck's end, 17 m",
+     "from": [
+      3928.0,
+      687.0
+     ],
+     "to": [
+      3926.7,
+      670.6
+     ],
+     "expect": {
+      "largest step m": 0.1,
+      "off the chord m": 0.25
+     },
+     "why": "the road climbs evenly to the deck, 217.6 to 219.1 m (the survey's outline at the deck, IPR's surface model along it)"
+    }
+   ]
+  },
   "krejcarek-abutment": {
    "line": "37",
    "at": [

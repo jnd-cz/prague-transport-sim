@@ -36,6 +36,14 @@ FOOTING = "footing"  # (the footings' layer, zps_layers.FOOTING: kept apart, not
 OWN_REACH = 20.0     # m along an outline to its next corner up at the deck (deck_ends)
 PIT, DECK_AT = 1.5, 1.0    # m: a corner this far under that one, the deck's height this near it
 PIT_GAP = 10.0       # m along an outline between two corners up at the deck, those between them not on the deck's line
+SEEN_PIT = 0.5       # m: so far under the deck is enough where the surface model is nearer the deck's height (meet_decks)
+ON_SIDE, BY_SIDE = 0.05, 1.5  # m: a street's corner this near a deck's side is on it; this near, beside it (meet_decks)
+SHARED = 0.5         # m: two streets' corners at one point this near in height are one kerb (meet_decks)
+LAND_REACH, LAND_STEP, LAND_CLEAR = 14.0, 2.0, 2.0   # m: the bare ground read round a corner at a deck's end (landing):
+# this far from it, every so far, and this far off every deck (nearer, the raster still falls into what the deck spans)
+LAND_AT, LAND_GRADE, LAND_POINTS = 0.3, 0.08, 2   # m, and m a m: how near the deck's height it comes, at how many points
+STREAM_UNDER, STREAM_CLEAR, STREAM_JOIN = 0.9, 1.0, 2.0  # a stream's piece under a deck (streams_under): the share of it
+# there, m under the deck it may stand, and m to the next piece of the stream
 FOOTING_REACH = 6.5  # m round a deck: a footing this near is kept (wall_lines.END_IN 5 m in from a deck's end, DECK_EDGE 1.5 out)
 BOUNDARY_CELL = 5  # m, candidates checks this cell and its eight neighbours
 
@@ -96,7 +104,106 @@ CITY_STEP = 2.0  # m: the city's tracks as points this far apart, as a line's pa
 # corner of a 40 m cell missed it, and 38 areas at the corridor's edge that the lines have)
 
 
-def deck_ends(xy, cands, deck, reach=OWN_REACH, under=None, foot=None):
+def landing(p, heights, outline, near_deck, ground):
+    """The height, of the deck's `heights` at corner p, that the bare ground of the corner's own `outline` comes up to
+    (LAND_AT m, and LAND_GRADE a metre from the corner) at LAND_POINTS points within LAND_REACH m and off the decks
+    (`near_deck`: the decks and LAND_CLEAR round them); None where it does not. ground(x, y): the bare earth. The street
+    stands at the deck there: its own ground says so past the slope the raster has where the lidar saw no bridge. The
+    road over Rokytka by Divadlo pod Palmovkou has all its corners at the abutment's foot, 1.7-3 m down, and so none up
+    beside them to go by (#733). A street that passes under the deck never comes up to it."""
+    import numpy as np
+    import shapely
+    q = np.asarray(p, float) + _LAND
+    ok = shapely.contains_xy(outline, q[:, 0], q[:, 1]) & ~shapely.contains_xy(near_deck, q[:, 0], q[:, 1])
+    if ok.sum() < LAND_POINTS or not heights:
+        return None
+    g, room = np.asarray(ground(q[ok, 0], q[ok, 1]), float), LAND_AT + LAND_GRADE * np.hypot(*_LAND[ok].T)
+    best = None
+    for z in heights:
+        off = np.abs(g - z)
+        with np.errstate(invalid="ignore"):
+            n = int((off <= room).sum())
+        if n >= LAND_POINTS and (best is None or n > best[0]):
+            best = (n, z)
+    return None if best is None else best[1]
+
+
+def _land_grid():
+    import numpy as np
+    v = np.arange(-LAND_REACH, LAND_REACH + 1e-6, LAND_STEP)
+    q = np.array([(x, y) for x in v for y in v])
+    return q[np.hypot(*q.T) <= LAND_REACH]
+
+
+_LAND = _land_grid()
+
+
+def streams_under(areas):
+    """The pieces of a stream under a deck, at the level of the stream they join: {"pieces", "lowered", "joins_none",
+    "places": [[x, y, m down]]}, the areas changed in place. The survey cuts the water at a deck's edges, and the piece
+    between them (STREAM_UNDER of it under decks) shares its corners with the deck alone: it read the deck's height, and
+    the Hostivař brook was drawn across the street and the tracks by Na Groši, 2.5 m over itself (#733). A piece less
+    than STREAM_CLEAR under its deck takes the levels of the open pieces that it reaches through the covered ones (each
+    STREAM_JOIN m from the next), each by one over the way to it. One that reaches none stays. (The survey draws the
+    planters in the deck by Divadlo pod Palmovkou twice, green at the deck's level and water under it: Rokytka's.)"""
+    import shapely
+    def shape(a):
+        g = shapely.Polygon([q[:2] for q in a["r"]])
+        return g if g.is_valid else shapely.make_valid(g)
+    def level(a):
+        z = sorted(q[2] for q in a["r"] if q[2] is not None)
+        return z[int(len(z) * 0.1)] if z else None
+    water = [a for a in areas if a["c"] == "water" and a["l"] == 0 and len(a["r"]) >= 3 and level(a) is not None]
+    decks = [a for a in areas if a["l"] >= 1 and a["c"] not in ("roof", "wall") and len(a["r"]) >= 3]
+    out = {"pieces": 0, "lowered": 0, "joins_none": 0, "places": []}
+    if not water or not decks:
+        return out
+    W, D = [shape(a) for a in water], [shape(a) for a in decks]
+    T, TW = shapely.STRtree(D), shapely.STRtree(W)
+    top = {}   # piece -> the lowest deck over a good part of it; a piece not in it is open
+    for i, g in enumerate(W):
+        over = [int(k) for k in T.query(g, predicate="intersects")]
+        share = {k: D[k].intersection(g).area / g.area for k in over} if g.area else {}
+        if share and shapely.union_all([D[k] for k in over]).intersection(g).area >= STREAM_UNDER * g.area:
+            z = [sorted(q[2] for q in decks[k]["r"] if q[2] is not None) for k in over if share[k] > 0.3]
+            z = [v[len(v) // 2] for v in z if v]
+            if z:
+                top[i] = min(z)
+    out["pieces"] = len(top)
+    low = {i for i, z in top.items() if z - level(water[i]) >= STREAM_CLEAR}   # (one at its own level already)
+    new = {}
+    for i in sorted(set(top) - low):
+        way, todo, ends = {i: 0.0}, [i], {}
+        while todo:
+            todo.sort(key=lambda k: -way[k])
+            k = todo.pop()
+            for j in (int(v) for v in TW.query(W[k], predicate="dwithin", distance=STREAM_JOIN)):
+                d = way[k] + W[k].centroid.distance(W[j].centroid)
+                if j == k or d >= way.get(j, math.inf):
+                    continue
+                way[j] = d
+                if j in top and j not in low:
+                    todo.append(j)
+                else:
+                    ends[j] = level(water[j])
+        ends = {j: z for j, z in ends.items() if z < level(water[i])}
+        if not ends:
+            out["joins_none"] += 1
+            continue
+        f = {j: 1.0 / max(way[j], 0.1) for j in ends}
+        new[i] = sum(f[j] * ends[j] for j in ends) / sum(f.values())
+    for i, z in new.items():
+        a, was = water[i], level(water[i])
+        for r in [a["r"]] + (a.get("h") or []):
+            for q in r:
+                q[2] = round(z, 2)
+        out["lowered"] += 1
+        c = W[i].centroid
+        out["places"].append([round(c.x, 1), round(c.y, 1), round(was - z, 2)])
+    return out
+
+
+def deck_ends(xy, cands, deck, reach=OWN_REACH, under=None, foot=None, land=None):
     """The corners of a ground-level outline that meets a deck's end, up at the deck: [heights] as `cands`, one height a
     corner, `deck` the upper levels' lines' heights at each. Where a bridge lands, the sidewalk beside the road shares its
     corners with the deck over a stream or a street below, and the line of the ground level there is the one at the
@@ -105,16 +212,21 @@ def deck_ends(xy, cands, deck, reach=OWN_REACH, under=None, foot=None):
     within `reach` m either way, comes to a corner over PIT m above it and within DECK_AT of a height the deck's lines
     have there, before one of its own down here, the corner takes that height. A road that runs on under the deck has its
     own corners down there too (Divadelni, #446) and stays, and so does a corner whose side of the outline lies `under`
-    the deck, which hides it. From the corners taken up it goes on to the next ones along the deck: the trams' ground at
+    the deck, which hides it. A corner whose own ground comes up to the deck goes up whatever lies beside it: `land`, its
+    height there (landing). From the corners taken up it goes on to the next ones along the deck: the trams' ground at
     Krejcarek lay at the foot of the 34 m of wall its track climbs to the bridge on, 8 m under the rails. Then the
     corners left down between a corner it took up and the next one up there, at most PIT_GAP m on: the wall's foot a step
     off the deck's line, where the deck has no height of its own (0.9 m beside the same corner at Pod Jezerkou). They go
     up onto the line between the two. A corner at its `foot` stays, and the outline comes down there: the surface model
-    sees nothing above it on its side (seen_low)."""
+    sees nothing above it on its side (seen_low). One that would stand alone, over PIT m above the next corner on either
+    side, stays too: a peak in the outline, not its edge at the deck."""
     n, out = len(xy), [list(c) for c in cands]
     # (a corner up on the deck's line is at no foot, though the surface model has it at its height too)
     foot = [foot is not None and foot[i] and bool(cands[i]) and not any(abs(v - cands[i][0]) < DECK_AT for v in deck[i])
             for i in range(n)]
+    for i in range(n):
+        if land is not None and land[i] is not None and cands[i] and not foot[i]:
+            out[i] = [land[i]]
     was = None
     while out != was:   # (each turn takes corners up, to one of the deck's heights: it ends)
         was = [list(c) for c in out]
@@ -160,7 +272,128 @@ def deck_ends(xy, cands, deck, reach=OWN_REACH, under=None, foot=None):
                     for q, at in low:
                         out[q] = [round(top + (ends[j][0] - top) * at / d, 2)]
                 break
+    alone = [i for i in range(n) if out[i] != cands[i] and all(out[j] and out[i][0] - out[j][0] > PIT
+                                                               for j in (i - 1, (i + 1) % n))]
+    for i in alone:
+        out[i] = list(cands[i])
     return out
+
+
+STREET = ("road", "sidewalk", "tram", "paved", "parking", "cycle", "island", "median", "platform")
+
+
+def meet_decks(areas, ground, surface=None):
+    """The level-0 streets' corners left down where they share a corner with a deck, up at the deck's height where their
+    own ground comes to it (landing, deck_ends): {"corners", "areas"}, the areas changed in place. The same rule as on
+    the survey's own heights, once more on the decks as built: at the ramps onto the Wilsonova viaduct by Florenc the
+    survey's line along the joint has the heights of the street under it alone, 187 m, and the deck its 192 m from the
+    checks of the decks (tools/zps_decks.py). ground(x, y): the bare earth; surface(x, y): the surface model (seen_low).
+    With the surface model, where it is nearer the deck's height than the corner's own, so does
+    - a corner SEEN_PIT to PIT m down: by Divadlo pod Palmovkou one 1.44 m down sloped 25 m of the square to the deck;
+    - one beside a deck, within BY_SIDE m of its side: Krejcárek's road ends 1 m before its bridge's deck, at the joint,
+      and had the abutment's foot there, 10-14 m down (3926, 670);
+    - one shared, within SHARED m of height, with another street's corner that went up, as much as that one: the strip
+      1.5 m wide between that road and its parapet has no ground of its own to go by."""
+    import numpy as np
+    import shapely
+    import zps_ground
+    def shape(r):
+        g = shapely.Polygon([q[:2] for q in r])
+        return g if g.is_valid else shapely.make_valid(g)
+    up = [a for a in areas if a["l"] >= 1 and a["c"] not in ("roof", "wall") and len(a["r"]) >= 3]
+    key = lambda q: (round(q[0], 2), round(q[1], 2))  # noqa: E731
+    top = defaultdict(set)
+    sides = []
+    for a in up:
+        for p, q in zip(a["r"], [*a["r"][1:], a["r"][0]]):
+            if p[2] is not None:
+                top[key(p)].add(p[2])
+                if q[2] is not None and p[:2] != q[:2]:
+                    sides.append((p, q))
+    if not sides:
+        return {"corners": 0, "areas": 0}
+    # (and at a corner on a deck's side between two of its corners, or beside it: the deck's height at the side's nearest)
+    lines = shapely.linestrings([[p[:2], q[:2]] for p, q in sides])
+    ends, long = np.array([[p[2], q[2]] for p, q in sides], float), shapely.length(lines)
+    tree = shapely.STRtree(lines)
+
+    def by_sides(xy):
+        """{corner: [(m to a deck's side, the deck's height there), ...]}, the nearest first."""
+        at = shapely.points(np.array(xy, float))
+        i, k = tree.query(at, predicate="dwithin", distance=BY_SIDE)
+        t = shapely.line_locate_point(lines[k], at[i]) / long[k]
+        out = defaultdict(list)
+        for c, d, z in zip(i.tolist(), shapely.distance(lines[k], at[i]).tolist(), (ends[k, 0] + (ends[k, 1] - ends[k, 0]) * t).tolist()):
+            out[c].append((d, round(z, 2)))
+        return {c: sorted(v) for c, v in out.items()}
+    decks = shapely.union_all([shape(a["r"]) for a in up])
+    near_deck = decks.buffer(LAND_CLEAR)
+    shapely.prepare(decks)
+    shapely.prepare(near_deck)
+    rings = []   # (the streets' rings with a corner at a deck: their area, the ring, its corners, the decks' heights there)
+    for k, a in enumerate(areas):
+        if a["l"] != 0 or a["c"] not in STREET:
+            continue
+        for r in [a["r"]] + (a.get("h") or []):
+            m = len(r) - (len(r) > 1 and r[0][:2] == r[-1][:2])
+            by = by_sides([q[:2] for q in r[:m]]) if m >= 3 else {}
+            if not by:
+                continue
+            deck = [top.get(key(q)) or {z for d, z in by.get(i, ()) if d <= ON_SIDE} for i, q in enumerate(r[:m])]
+            beside = [by[i][0][1] if i in by and not deck[i] and surface is not None else None for i in range(m)]
+            rings.append((k, r, m, deck, beside))
+    went, moved, changed = {}, 0, set()   # went: {a corner that went up: (its height, the new one)}
+
+    def lift(k, r, m, deck, want):
+        """One ring's corners up by want(i, its own height, the surface model's beside it): the new height or None."""
+        xy = [q[:2] for q in r[:m]]
+        cands = [[] if q[2] is None else [q[2]] for q in r[:m]]
+        pin = zps_ground.inner_points(np.array(xy, float))[0]
+        under = shapely.contains_xy(decks, pin[:, 0], pin[:, 1])
+        seen = None if surface is None else np.asarray(surface(pin[:, 0], pin[:, 1]), float)
+        land = [None if under[i] or not cands[i] else want(i, cands[i][0], None if seen is None else float(seen[i])) for i in range(m)]
+        if not any(z is not None for z in land):
+            return 0
+        foot = None if seen is None else seen_low(cands, seen)
+        n = 0
+        for q, was, now in zip(r, cands, deck_ends(xy, cands, deck, under=under, foot=foot, land=land)):
+            if now and was and now != was:
+                q[2] = round(now[0], 2)
+                went.setdefault(key(q), (was[0], q[2]))
+                n += 1
+        if len(r) > m:
+            r[-1][2] = r[0][2]
+        if n:
+            changed.add(k)
+        return n
+    nearer = lambda seen, z, own: seen is not None and abs(seen - z) < abs(seen - own)  # noqa: E731
+    for k, r, m, deck, beside in rings:
+        least = PIT if surface is None else SEEN_PIT
+        if not any(q[2] is not None and z - q[2] > least for i, q in enumerate(r[:m]) for z in deck[i] or {beside[i] or -math.inf}):
+            continue
+        body = shape(r[:m])
+        shapely.prepare(body)
+
+        def to_deck(i, own, seen, r=r, deck=deck, beside=beside, body=body):
+            zs = sorted(z for z in deck[i] or {beside[i] or -math.inf}
+                        if (z - own > PIT and deck[i]) or (z - own > SEEN_PIT and nearer(seen, z, own)))
+            return landing(r[i][:2], zs, body, near_deck, ground) if zs else None
+        moved += lift(k, r, m, deck, to_deck)
+    for _ in range(3 if surface is not None else 0):   # (a strip beside a strip)
+        before = moved
+        for k, r, m, deck, beside in rings:
+            with_it = [went.get(key(q)) if q[2] is not None else None for q in r[:m]]
+            if not any(w and abs(q[2] - w[0]) <= SHARED for w, q in zip(with_it, r)):
+                continue
+
+            def along(i, own, seen, with_it=with_it):
+                w = with_it[i]
+                z = round(own + w[1] - w[0], 2) if w and abs(own - w[0]) <= SHARED else None
+                return z if z is not None and z - own > SEEN_PIT and nearer(seen, z, own) else None
+            moved += lift(k, r, m, deck, along)
+        if moved == before:
+            break
+    return {"corners": moved, "areas": len(changed)}
 
 
 def seen_low(cands, surface):
@@ -531,12 +764,20 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
             cands = [[min(c, key=lambda z: abs(z - g))] if len(c) > 1 else c for c, g in zip(cands, ref)]
             nonlocal n_ends
             m = len(r) - (len(r) > 1 and r[0][:2] == r[-1][:2])
-            under = foot = None
+            under = foot = land = None
             if decks is not None and m >= 3 and any(deck[:m]):
                 pin = zps_ground.inner_points(np.array([p[:2] for p in r[:m]], float))[0]
                 under = shapely.contains_xy(decks, pin[:, 0], pin[:, 1])
                 foot = None if _dsm is None else seen_low(cands[:m], _dsm.sample(pin[:, 0], pin[:, 1]))
-            ends = deck_ends([p[:2] for p in r[:m]], cands[:m], deck[:m], under=under, foot=foot)
+                low = [i for i in range(m) if deck[i] and cands[i] and not under[i] and max(deck[i]) - cands[i][0] > PIT]
+                if low:
+                    body = shapely.Polygon([p[:2] for p in r[:m]])
+                    body = body if body.is_valid else shapely.make_valid(body)
+                    shapely.prepare(body)
+                    land = [None] * m
+                    for i in low:
+                        land[i] = landing(r[i][:2], sorted(z for z in deck[i] if z - cands[i][0] > PIT), body, near_deck, _ipr.sample)
+            ends = deck_ends([p[:2] for p in r[:m]], cands[:m], deck[:m], under=under, foot=foot, land=land)
             n_ends += sum(1 for a, b in zip(cands, ends) if a != b)
             cands = ends + ends[:len(cands) - m]
         zs = ring_heights(cands)
@@ -602,8 +843,11 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
                   if level >= 1 and cls not in ("roof", FOOTING) and len(rings[0]) >= 4]
     decks = [shapely.Polygon([p[:2] for p in r]) for r in deck_rings]
     decks = shapely.union_all([g if g.is_valid else shapely.make_valid(g) for g in decks]) if decks else None
+    near_deck = None
     if decks is not None:
+        near_deck = decks.buffer(LAND_CLEAR)
         shapely.prepare(decks)
+        shapely.prepare(near_deck)
     footings = []
     started = time.perf_counter()
 
@@ -668,6 +912,11 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
 
     if place is not None:
         print(f"heights along the outlines in {time.perf_counter() - started:.2f} s")
+
+    # (a stream's pieces under a deck, on the stream they join: streams_under, #733)
+    wet = streams_under(areas)
+    print(f"streams under decks: {wet['pieces']} pieces, {wet['lowered']} at their deck's height now at their stream's "
+          f"{wet['places']}, {wet['joins_none']} that join none stay")
 
     # the medians: a tram reservation mapped twice stays tram, the others are grass or paved (tools/zps_medians.py, #555);
     # before anything keys the areas by index
@@ -797,6 +1046,11 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
         areas, _city_ground, [i for i, v in ground_verdicts.items() if v.get("verdict") in zps_outline.HELD],
         zps_ground.cover_union(areas, _osm_cover))
     print("street outlines:", outline_report["places"], "places moved", outline_report["vertices"], outline_report["sizes"])
+
+    # (the streets that come to a deck, on the decks as built: meet_decks, #733; before the kerbs, which read the heights)
+    met = meet_decks(areas, _city_ground, None if _dsm is None else
+                     lambda x, y: _dsm.sample(np.asarray(x, float) + F.E0, np.asarray(y, float) + F.N0))
+    print(f"streets at a deck's end: {met['corners']} corners of {met['areas']} areas given the deck's height as built")
 
     # one kerb line, two heights: the sidewalk or the road edge moves by the step (tools/kerbs.py, #21)
     import kerbs  # noqa: E402

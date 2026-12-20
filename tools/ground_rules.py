@@ -110,17 +110,20 @@ RULES = {
                    "modranska-skola-ramp", "cerny-kun-platform-wall"],
     },
     "structures": {
-        "what": "what the ground meets at structures: decks, abutments, tunnels, covers over passages (#742, #763, #771, #783, #788, #824)",
+        "what": "what the ground meets at structures: decks, abutments, tunnels, covers over passages (#742, #763, #771, #783, #788, #824, #733)",
         "code": ["covers.*", "ground_mesh.span_decks", "ground_mesh.rock_tunnels", "ground_mesh.in_the_rock",
                  "ground_mesh.portal_masonry", "ground_mesh.off_the_hill", "ground_mesh.bed_ends", "ground_mesh.abutments",
-                 "ground_mesh.off_the_deck", "ground_mesh.under_decks", "ground_mesh.DECK_EDGE", "ground_mesh.fit_mouths",
+                 "ground_mesh.off_the_deck", "ground_mesh.under_decks", "ground_mesh.deck_area", "ground_mesh.lands",
+                 "ground_mesh.out_from", "ground_mesh.yard_at_deck",
+                 "ground_mesh.DECK_EDGE", "ground_mesh.DECK_MEETS", "ground_mesh.fit_mouths",
                  "ground_partition.route_decks", "ground_mesh.ABUT_*", "ground_mesh.TUNNEL_*", "ground_mesh.PORTAL_*",
                  "ground_mesh.BRIDGE_NEAR", "ground_mesh.MOUTH_FIT", "ground_mesh.tubes_of", "ground_mesh.off_tubes",
                  "ground_mesh.tube_ground", "ground_mesh.TUBE_NEAR", "ground_mesh.MOUTH_ON",
                  "ground_mesh.beside_tubes", "ground_mesh.BESIDE_REACH"],
         "places": ["hlavni-nadrazi-under-the-magistrala", "vysehrad-tunnel-mouths", "street-over-an-underpass",
-                   "krejcarek-abutment", "modrany-viaduct-ramps", "slanska-street-under-a-bridge",
-                   "narodni-divadlo-bridgehead", "motol-bridge-parapets", "stairs-well-beside-a-cover"],
+                   "krejcarek-abutment", "krejcarek-road-bridge-end", "modrany-viaduct-ramps",
+                   "slanska-street-under-a-bridge", "narodni-divadlo-bridgehead", "motol-bridge-parapets",
+                   "stairs-well-beside-a-cover"],
     },
     "plots": {
         "what": "plots, lawns, yards and beds in a sidewalk: their heights, terraces, pits and thin strips, a lawn at a raised edge (#638, #663, #696, #738, #764, #770)",
@@ -177,12 +180,12 @@ RULES = {
                    "modrany-viaduct-ramps", "liben-street-under-the-railway-deck", "slanska-street-under-a-bridge"],
     },
     "lidar-pits": {
-        "what": "IPR's pits under the survey's streets, filled from their rim, and its ramps under a deck's end, cut to "
-                "the street, in every reader of the raster (#867, #996)",
+        "what": "IPR's pits under the survey's streets, filled from their rim, its ramps under a deck's end, cut to the "
+                "street, and its falls before one, filled up to the deck, in every reader of the raster (#867, #996, #733)",
         "code": ["ipr_pits.*", "ipr_dtm.IprDtm", "ipr_dtm.FILLS"],
         "places": ["taboritska-road-pit", "platnerska-road-pit", "belohorska-sidewalk-pit", "stairs-beside-a-building",
                    "yard-at-a-sidewalk", "na-vapence-garage-ramp", "slanska-street-under-a-bridge",
-                   "narodni-divadlo-bridgehead", "hlavni-nadrazi-under-the-magistrala"],
+                   "narodni-divadlo-bridgehead", "hlavni-nadrazi-under-the-magistrala", "krejcarek-road-bridge-end"],
         # (the street surface is fitted to the raster as every reader reads it: a fill shows on its squares, #996)
         "streets": True,
     },

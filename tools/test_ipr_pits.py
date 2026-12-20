@@ -209,6 +209,101 @@ class Ramps(unittest.TestCase):
         self.assertTrue(np.isnan(ip.from_rim(a, part, np.zeros(a.shape, bool))).all())  # (no rim: no heights)
 
 
+def over_a_brook(n=50, street=206.0, deck_z=206.0):
+    """A road (columns 10-20) that runs south onto a deck (rows 25-35) over a brook: the raster has no deck, it falls
+    from the street to the brook's 202 m over the last 4 m before it (Pod Jezerkou, #733). Returns the raster, the
+    class codes, the deck codes, the outline's level at cells and the deck's."""
+    jj, ii = np.mgrid[0:n, 0:n]
+    a = np.full((n, n), street, np.float64)
+    a[21:25] = street - 4.0 * (jj[21:25] - 20) / 5.0
+    a[25:36] = street - 4.0
+    deck = np.zeros((n, n), np.int32)
+    deck[25:36, 10:21] = 1
+    cls = np.full((n, n), ip.NO, np.uint8)
+    cls[:, 10:21] = ROAD
+    return a, cls, deck, lambda j, i: np.full(len(j), street), lambda j, i: np.where(deck[j, i] > 0, deck_z, np.nan)
+
+
+class Falls(unittest.TestCase):
+    def test_the_street_runs_level_up_to_the_deck(self):
+        a, cls, deck, level, top = over_a_brook()
+        (p,) = ip.falls(a, cls, deck, level, top)
+        self.assertIsNone(p["kept"])
+        self.assertEqual((p["class"], p["deep"], p["join"]), ("road", 3.2, 0.0))
+        rr, cc, z = p["cells"]
+        self.assertEqual(set(rr.tolist()), {21, 22, 23, 24})  # (the street's cells: none of the brook's under the deck)
+        self.assertTrue(((cc >= 10) & (cc <= 20)).all())
+        self.assertLess(np.abs(z - 206.0).max(), 0.01)
+
+    def test_a_deck_a_little_higher_is_met_by_a_slope(self):
+        a, cls, deck, level, top = over_a_brook(deck_z=206.5)
+        (p,) = ip.falls(a, cls, deck, level, top)
+        rr, cc, z = p["cells"]
+        mid = [float(z[(rr == r) & (cc == 15)][0]) for r in (21, 22, 23, 24)]
+        self.assertEqual(mid, sorted(mid))
+        self.assertGreater(mid[-1], 206.3)
+
+    def test_a_street_passing_under_the_deck_stays(self):
+        # (its own outline is down there with the raster: no fall; and one the survey draws level with a deck a storey up)
+        a, cls, deck, _, top = over_a_brook()
+        self.assertEqual(ip.falls(a, cls, deck, lambda j, i: a[j, i], top), [])
+        self.assertEqual(ip.falls(a, cls, deck, lambda j, i: np.full(len(j), 206.0), lambda j, i: np.full(len(j), 211.0)), [])
+
+    def test_a_low_street_beside_the_ramp_is_not_its_fall(self):
+        # (by Florenc a street 4 m down runs along the ramp onto the deck, a wall between them)
+        a, cls, deck, level, top = over_a_brook()
+        cls[:25, 5:10] = PAVED
+        a[:25, 5:10] = 202.0
+        (p,) = ip.falls(a, cls, deck, lambda j, i: np.where(i < 10, 202.5, 206.0), top)
+        self.assertIsNone(p["kept"])
+        self.assertTrue((p["cells"][1] >= 10).all())
+        self.assertLess(np.abs(p["cells"][2] - 206.0).max(), 0.01)
+
+    def test_the_surface_model_tells_a_street_from_a_sunken_ramp(self):
+        a, cls, deck, level, top = over_a_brook()
+        (p,) = ip.falls(a, cls, deck, level, top, seen=lambda j, i: np.where(i % 5, 206.1, 208.0))  # (a few cars)
+        self.assertIsNone(p["kept"])
+        self.assertAlmostEqual(p["seen"], 0.1, places=1)
+        (p,) = ip.falls(a, cls, deck, level, top, seen=lambda j, i: a[j, i] + 0.1)
+        self.assertEqual((p["kept"], p["cells"]), ("seen down there", None))
+        (p,) = ip.falls(a, cls, deck, level, top, seen=lambda j, i: np.full(len(j), np.nan))  # (none there: not asked)
+        self.assertIsNone(p["kept"])
+
+    def test_a_street_lower_than_its_outline_all_along_stays(self):
+        a, cls, deck, level, top = over_a_brook()
+        a[:25] = 205.0
+        (p,) = ip.falls(a, cls, deck, level, top)
+        self.assertEqual(p["kept"], "runs on")
+
+    def test_a_street_a_little_lower_all_along_does_not_hide_a_fall(self):
+        a, cls, deck, level, top = over_a_brook()
+        a[:21] -= 0.3
+        (p,) = ip.falls(a, cls, deck, level, top)
+        self.assertIsNone(p["kept"])
+        self.assertLess(p["reach"], 5.0)
+
+    def test_a_cell_an_edge_only_crosses_is_read_by_its_centre(self):
+        low = [[0, 0, 0], [4.6, 0, 0], [4.6, 9, 0], [0, 9, 0]]
+        ramp = [[4.6, 0, 0], [9, 0, 0], [9, 9, 0], [4.6, 9, 0]]
+        polys = [(3, ramp, []), (7, low, [])]
+        ids = np.array(ip.paint((10, 10), (0.0, 9.0), polys, ids=True))
+        ids[:, 5] = 7  # (the low street painted a cell into the ramp)
+        got = ip.by_centre(ids, (0.0, 9.0), polys, np.ones((10, 10), bool))
+        self.assertEqual(got[4].tolist(), [7, 7, 7, 7, 7, 3, 3, 3, 3, 3])
+        none = ip.by_centre(ids, (0.0, 9.0), [(7, low, [])], np.ones((10, 10), bool))
+        self.assertEqual(none[4].tolist(), [7, 7, 7, 7, 7, 0, 0, 0, 0, 0])
+        self.assertEqual(ip.by_centre(ids, (0.0, 9.0), polys, np.zeros((10, 10), bool)).tolist(), ids.tolist())
+
+    def test_the_outlines_level_runs_between_its_edges(self):
+        V = ip.outline_points([[0, 0, 206.0], [40, 0, 206.0], [40, 10, 207.0], [0, 10, 207.0]])
+        self.assertGreater(len(V), 40)
+        z = ip.outline_level(V, [20, 20, 20, 100], [0.5, 5, 9.5, 5])
+        self.assertLess(z[0], 206.1)
+        self.assertAlmostEqual(z[1], 206.5, places=2)
+        self.assertGreater(z[2], 206.9)
+        self.assertTrue(np.isnan(z[3]))
+
+
 class Shown(unittest.TestCase):
     def test_a_hole_is_judged_against_the_ground_round_it(self):
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench"))
@@ -232,7 +327,7 @@ class Fills(unittest.TestCase):
             f = os.path.join(d, "fills.json")
             with open(f, "w", encoding="utf-8") as fh:
                 json.dump({"filled": [{"cells": [[3, 4, 241.5], [130, 5, 242.0]]}],
-                           "ramps": [{"cells": [[131, 6, 240.25]]}]}, fh)
+                           "ramps": [{"cells": [[131, 6, 240.25]]}], "falls": [{"cells": [[132, 7, 1.5]]}]}, fh)
             by = ip.load(f)(128, 128)
             self.assertEqual(sorted(by), [(0, 0), (1, 0)])
             r = IprDtm.__new__(IprDtm)
@@ -240,7 +335,8 @@ class Fills(unittest.TestCase):
             a = r.fill(1, 0, np.zeros((128, 128), np.float32))
             self.assertEqual(float(a[5, 2]), 242.0)
             self.assertEqual(float(a[6, 3]), 240.25)  # (a ramp's cell, #996)
-            self.assertEqual(float(a.sum()), 482.25)
+            self.assertEqual(float(a[7, 4]), 1.5)  # (a fall's, #733)
+            self.assertEqual(float(a.sum()), 483.75)
             self.assertEqual(ip.load(os.path.join(d, "none.json"))(128, 128), {})
 
     def test_paint_holes_show_what_lay_under(self):

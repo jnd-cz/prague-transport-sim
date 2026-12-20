@@ -1696,7 +1696,88 @@ def off_the_deck(z, zl):
     return np.where(low, zl, z), low
 
 
+DECK_MEETS = 0.5  # m: the ground this near a deck's level comes to it (yard_at_deck)
 DECK_EDGE = 1.5  # m round a deck that is not ours: still under its edge (under_decks; a wall's hold, wall_lines.HOLD)
+
+
+def deck_area(D, box):
+    """Survey D's areas of level 1 and above but a roof that reach a box (shapely) and DECK_EDGE round it, as one
+    prepared geometry; None without one."""
+    up = []
+    for a in D["areas"]:
+        if a.get("l", 0) >= 1 and a.get("c") != "roof" and len(a.get("r") or []) >= 3:
+            g = shapely.Polygon([q[:2] for q in a["r"]])
+            g = g if g.is_valid else shapely.make_valid(g)
+            if g.intersects(box.buffer(DECK_EDGE)):
+                up.append(g)
+    if not up:
+        return None
+    g = shapely.union_all(up)
+    shapely.prepare(g)
+    return g
+
+
+def out_from(deck, x, y, tx, ty):
+    """Of corners (x, y) of triangles centred at (tx, ty), those whose triangle lies off a deck (a geometry or None):
+    (which, the unit vector out from the deck at each, the deck's nearest point to it)."""
+    x, y, tx, ty = (np.asarray(v, float) for v in (x, y, tx, ty))
+    if deck is None or not len(x):
+        return np.zeros(0, int), np.zeros((0, 2)), np.zeros((0, 2))
+    shapely.prepare(deck)
+    k = np.flatnonzero(~shapely.contains_xy(deck, tx, ty))
+    d = np.maximum(np.hypot(tx[k] - x[k], ty[k] - y[k]), 1e-9)
+    qx, qy = x[k] + (tx[k] - x[k]) / d * np.minimum(d, 0.1), y[k] + (ty[k] - y[k]) / d * np.minimum(d, 0.1)
+    at = shapely.get_coordinates(shapely.shortest_line(deck, shapely.points(qx, qy))).reshape(-1, 2, 2)[:, 0]
+    n = np.column_stack([qx, qy]) - at
+    size = np.hypot(n[:, 0], n[:, 1])
+    ok = size > 1e-6
+    return k[ok], n[ok] / size[ok][:, None], at[ok]
+
+
+def yard_at_deck(D, deck, x, y, tx, ty, z, lidar):
+    """Heights z of a paved area's corners (x, y) on the lidar, of triangles centred at (tx, ty), with those at the edge
+    of a deck the area comes to at the raster's height DECK_EDGE further out: (z, which ones). Right at the edge the
+    raster's cells are half the brook's under the deck, and the square by Divadlo pod Palmovkou, (3871, 1656), came to
+    its deck 2 m down (#733). Only where the raster out there is within DECK_MEETS of the deck's own level."""
+    z = np.array(z, float)
+    up = np.zeros(len(z), bool)
+    if deck is None or not len(z):
+        return z, up
+    s = np.flatnonzero(shapely.dwithin(deck, shapely.points(x, y), DECK_EDGE))
+    k, n, at = out_from(deck, x[s], y[s], tx[s], ty[s])
+    if not len(k):
+        return z, up
+    s = s[k]
+    sides = [(p, q) for a in D["areas"] if a.get("l", 0) >= 1 and a.get("c") != "roof"
+             for p, q in zip(a["r"], [*a["r"][1:], a["r"][0]])
+             if p[2] is not None and q[2] is not None and p[:2] != q[:2]]
+    lines = shapely.linestrings([[p[:2], q[:2]] for p, q in sides])
+    i = shapely.STRtree(lines).nearest(shapely.points(at))
+    t = shapely.line_locate_point(lines[i], shapely.points(at), normalized=True)
+    ends = np.array([[sides[j][0][2], sides[j][1][2]] for j in i.tolist()], float)
+    level = ends[:, 0] + (ends[:, 1] - ends[:, 0]) * t
+    zl = np.asarray(lidar(x[s] + DECK_EDGE * n[:, 0], y[s] + DECK_EDGE * n[:, 1]), float)
+    with np.errstate(invalid="ignore"):
+        ok = (zl > z[s]) & (np.abs(zl - level) <= DECK_MEETS)
+    z[s[ok]], up[s[ok]] = zl[ok], True
+    return z, up
+
+
+def lands(deck, x, y, tx, ty, z, lidar):
+    """Which corners (x, y) at a deck's edge, of triangles centred at (tx, ty), belong to a street that comes to the
+    deck at its height z: the triangle lies off the deck, and the lidar DECK_EDGE further out from the deck than the
+    corner, or twice that, is less than BED_OVER under z. The street is solid ground up to the deck there, its
+    abutment's face upright under the deck's end, as photographs of the bridge by Pod Jezerkou show it (2025-09): laid
+    on the lidar, whose raster falls into the brook the deck spans, the road and its sidewalks dipped 3.6 m before it
+    (#733). Where the street passes under the deck, at Slánská's, the lidar out there is the low street's too."""
+    x, y, z = (np.asarray(v, float) for v in (x, y, z))
+    out = np.zeros(len(x), bool)
+    k, n, _ = out_from(deck, x, y, tx, ty)
+    for far in (DECK_EDGE, 2 * DECK_EDGE):
+        zl = np.asarray(lidar(x[k] + far * n[:, 0], y[k] + far * n[:, 1]), float)
+        with np.errstate(invalid="ignore"):
+            out[k] |= z[k] - zl < BED_OVER
+    return out
 
 
 def under_decks(D, box, x, y):
@@ -1712,17 +1793,9 @@ def under_decks(D, box, x, y):
     A point on a level-0 stairs' outline is under the edge of none: the raster there reads the stairs' well, and the
     edge took the rim of the stairs down to the underpass beside a cover, line 37 (9264.8, 957.8), the sidewalk at
     239.4 m, down to the well, 236.0 m: a notch 3.4 m deep (#653). The stairs' rules hold such a corner."""
-    up = []
-    for a in D["areas"]:
-        if a.get("l", 0) >= 1 and a.get("c") != "roof" and len(a.get("r") or []) >= 3:
-            g = shapely.Polygon([q[:2] for q in a["r"]])
-            g = g if g.is_valid else shapely.make_valid(g)
-            if g.intersects(box.buffer(DECK_EDGE)):
-                up.append(g)
-    if not up:
+    g = deck_area(D, box)
+    if g is None:
         return np.zeros(np.shape(x), bool)
-    g = shapely.union_all(up)
-    shapely.prepare(g)
     edge = g.buffer(DECK_EDGE)
     shapely.prepare(edge)
     out = shapely.contains_xy(g, x, y)
@@ -3411,7 +3484,15 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
         zs[in_pit] = streets.at("sidewalk", cx[m][in_pit], cy[m][in_pit])
     # (such an area's part under the deck lies on the lidar, not on the deck's level the street surface has there:
     # off_the_deck, #761)
-    n_under = 0
+    # (but not a street that comes to the deck at its height: lands, #733)
+    deck_up = deck_area(D, box)
+    n_under = n_lands = 0
+    k = np.flatnonzero(under_deck & ~under_span & np.isfinite(zs))
+    if len(k):
+        c3 = fc[m[k] // 3].mean(1)
+        up = lands(deck_up, cx[m][k], cy[m][k], c3[:, 0], c3[:, 1], zs[k], lidar_)
+        under_deck[k[up]] = False
+        n_lands = int(up.sum())
     if (under_span | under_deck).any():
         k = np.flatnonzero((under_span | under_deck) & np.isfinite(zs))
         zs[k], low = off_the_deck(zs[k], lidar_(cx[m][k], cy[m][k]))
@@ -3430,6 +3511,11 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
         with np.errstate(invalid="ignore"):
             n_cover = int((zo > zg).sum())
         zs[on_lidar] = np.fmax(zg, zo)
+        k = np.flatnonzero(on_lidar & (sc == "paved") & np.isfinite(zs))   # (a square at a deck's end, #733)
+        if len(k):
+            c3 = fc[m[k] // 3].mean(1)
+            zs[k], up = yard_at_deck(D, deck_up, cx[m][k], cy[m][k], c3[:, 0], c3[:, 1], zs[k], lidar_)
+            n_lands += int(up.sum())
     need = np.isnan(zs)
     lifted = np.zeros(len(m), bool)
     is_wall = np.zeros(len(m), bool)
@@ -3554,7 +3640,19 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     on_deck[m] = on_span
     is_street = np.zeros(len(cx), bool)
     is_street[m] = np.isin(sc, list(STREETS_ROAD | STREETS_WALK))
+    z_own = zc
     zc, at_wall = hold_at_walls(cx, cy, np.repeat(cen[:, 0], 3), np.repeat(cen[:, 1], 3), zc, elig, walls, on_deck, is_street)
+    # (nor does a wall under a deck's end pull down the street that comes to the deck at its height, lands: past the
+    # corner of Pod Jezerkou's deck, (1601.6, -3557.8), its sidewalk took the brook's 202.0 m, a hole 2 m deep, #733)
+    if deck_up is not None:
+        k = np.flatnonzero(at_wall & is_street & (z_own - zc >= BED_OVER))
+        if len(k):
+            k = k[shapely.dwithin(deck_up, shapely.points(cx[k], cy[k]), DECK_EDGE + WALL_HOLD)]
+        if len(k):
+            k = k[lands(deck_up, cx[k], cy[k], cen[k // 3, 0], cen[k // 3, 1], z_own[k], lidar_)]
+            zc = zc.copy()
+            zc[k], at_wall[k] = z_own[k], False
+            n_lands += len(k)
     # (a road's corner at a raised tram belt's edge keeps the road's level: belt_kerbs, #606)
     import street_profile
     c_road, c_tram = np.zeros(len(cx), bool), np.zeros(len(cx), bool)
@@ -3610,7 +3708,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     nan = np.isnan(zc)
     no_height = {str(c): int(n) for c, n in zip(*np.unique(np.where(kind[nan] == "", corner_cls[nan], kind[nan]), return_counts=True))}
     log(f"  heights: {int(nan.sum())} corners without one {no_height}, {len(walls)} wall stretches hold "
-        f"{int(at_wall.sum()):,} corners, {n_under:,} street corners under a deck on the lidar, {n_up:,} under a street's cover over a passage on it, {n_cover:,} lidar corners on a cover, {n_smear:,} road corners beside a wall off its smear, {n_side:,} sidewalk corners by a wall read on their side, {int(on_hill.sum()):,} in a rock tunnel at the rails' level, {int(on_floor.sum()):,} of the tram's area in a covered tunnel, {int(belt.sum()):,} road corners at a raised tram belt's kerb, {surface.missed:,} survey corners off their area's triangles on the nearest one's surface, {time.time() - t1:.0f} s")
+        f"{int(at_wall.sum()):,} corners, {n_under:,} street corners under a deck on the lidar, {n_lands:,} at a deck's end at its height, {n_up:,} under a street's cover over a passage on it, {n_cover:,} lidar corners on a cover, {n_smear:,} road corners beside a wall off its smear, {n_side:,} sidewalk corners by a wall read on their side, {int(on_hill.sum()):,} in a rock tunnel at the rails' level, {int(on_floor.sum()):,} of the tram's area in a covered tunnel, {int(belt.sum()):,} road corners at a raised tram belt's kerb, {surface.missed:,} survey corners off their area's triangles on the nearest one's surface, {time.time() - t1:.0f} s")
     if nan.any():  # (a survey area without heights: the lidar's)
         zc[nan] = lidar_w(cx[nan], cy[nan])
 

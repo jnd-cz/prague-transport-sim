@@ -1451,6 +1451,35 @@ class UnderADeck(unittest.TestCase):
         D["areas"][-1]["r"] = [[29, 2, 1.0], [34, 2, 1.0], [34, 8, 1.0], [29, 8, 1.0]]
         self.assertTrue(gm.under_decks(D, shapely.box(-10, -10, 80, 20), np.array([29.0]), np.array([5.0])).all())
 
+    def test_a_street_that_comes_to_a_deck_at_its_height_stays_up(self):
+        # (#733: Pod Jezerkou's bridge over a brook, the deck north of y = 0 at 206 m; the raster falls into the brook
+        # within 1 m of it, the street south of it at 206. A corner of the street's triangle stays, one of the bank's
+        # triangle under the deck does not)
+        deck = shapely.box(-20, 0, 20, 12)
+        brook = lambda x, y: np.where(np.asarray(y) > -1.0, 202.5, 205.9)  # noqa: E731
+        x, y = np.array([0.0, 5.0, 0.0]), np.array([0.0, -0.5, 0.0])
+        got = gm.lands(deck, x, y, np.array([1.0, 5.0, 1.0]), np.array([-4.0, -6.0, 3.0]), np.full(3, 206.0), brook)
+        self.assertEqual(got.tolist(), [True, True, False])
+        # (a street passing under the deck, its surface at the deck's level by its edge, Slánská's: the raster out there
+        # is the low street's; and no deck, no end)
+        low = gm.lands(deck, x, y, np.array([1.0, 5.0, 1.0]), np.array([-4.0, -6.0, -3.0]), np.full(3, 206.0),
+                       lambda x, y: np.full(len(x), 202.0))
+        self.assertFalse(low.any())
+        self.assertFalse(gm.lands(None, x, y, x, y, np.full(3, 206.0), brook).any())
+
+    def test_a_square_on_the_lidar_comes_up_to_the_deck(self):
+        # (#733: the square by Divadlo pod Palmovkou, the raster's cells at the deck's edge half the brook's)
+        D = {"areas": [{"c": "paved", "l": 1, "r": [[-20, 0, 186.8], [20, 0, 186.8], [20, 12, 186.8], [-20, 12, 186.8]]}]}
+        deck = gm.deck_area(D, shapely.box(-30, -30, 30, 30))
+        raster = lambda x, y: np.where(np.asarray(y) > -1.0, 184.7, 186.7)  # noqa: E731
+        x, y = np.array([0.0, 0.0, 5.0]), np.array([0.0, 0.0, -9.0])
+        tx, ty = np.array([1.0, 1.0, 6.0]), np.array([-2.0, 3.0, -10.0])
+        z, up = gm.yard_at_deck(D, deck, x, y, tx, ty, np.array([184.7, 184.7, 186.7]), raster)
+        self.assertEqual((z.tolist(), up.tolist()), ([186.7, 184.7, 186.7], [True, False, False]))
+        # (a yard under the deck's level stays on the raster, a step down from the deck)
+        z, up = gm.yard_at_deck(D, deck, x, y, tx, ty, np.full(3, 183.0), lambda x, y: np.full(len(x), 185.6))
+        self.assertFalse(up.any())
+
     def test_the_trams_area_under_a_cover_lies_at_the_rails(self):
         # (#788: in a tunnel of the route, off the rock: a corner of the tram's area 4 m over the rails beside it at
         # the rails' level; one at the rails, and one outside the tunnel, left)
