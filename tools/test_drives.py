@@ -180,6 +180,34 @@ RUN = """async (only) => {
 }"""
 
 
+# src/edgeLimits.js lowerAhead on made-up limits: every metre ahead with a limit under the one here is held by an entry no farther and
+# no faster (or the same limit's first metre), and bindsFirst picks what the metre by metre search picked until #733
+AHEAD = """async () => {
+  const { lowerAhead, bindsFirst } = await import('/src/edgeLimits.js');
+  const fails = [];
+  let x = 7;
+  const r = () => ((x = (x * 48271) % 2147483647) / 2147483647);
+  for (let n = 0; n < 400; n++) {
+    const at = [], V = [10, 15, 20, 30, 45, 48, 50, 65];
+    while (at.length < 420) { const v = V[Math.floor(r() * V.length)], k = 1 + Math.floor(r() * 90); for (let i = 0; i < k; i++) at.push(v); }
+    const s = r() * 40, cur = at[Math.floor(s)], lim = (m) => at[Math.floor(m)], points = r() < 0.3 ? [{ s: s + r() * 200, v: 20 }] : [];
+    const list = lowerAhead(lim, cur, s, points);
+    let best = null, need = Infinity;
+    const take = (v, d) => { const q = Math.sqrt((v / 3.6) ** 2 + 1.4 * d); if (q < need) { need = q; best = { v, d }; } };
+    for (let d = 1; d < 300; d++) {
+      const v = lim(s + d);
+      if (v >= cur) continue;
+      take(v, d);
+      if (!list.some((l) => l.v === v && l.d <= d)) fails.push(`${n}: ${v} km/h ${d} m ahead not listed`);
+    }
+    for (const p of points) if (p.v < cur) take(p.v, p.s - s);
+    const got = bindsFirst(list);
+    if ((got && `${got.v} ${got.d}`) !== (best && `${best.v} ${best.d}`)) fails.push(`${n}: binds first ${JSON.stringify(got)}, not ${JSON.stringify(best)}`);
+  }
+  return fails.slice(0, 5);
+}"""
+
+
 # the time a drive may take, s (this branch's run + about 2 %): smooth driving must not cost the timetable. Main on the same free runs
 # took as long; 4 % slower took line 22's late penalty from 17 to 509 (tools/bench/stops.js counts it on the real lines)
 # (coasting 8 s into a stop, as the real rides did, costs 2 s a stop where they are 60–120 m apart; the lines' stops are 300–600 m apart)
@@ -242,6 +270,7 @@ def main():
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"http://127.0.0.1:{server.server_port}/README.md")
+            ahead = page.evaluate(AHEAD)
             drives = page.evaluate(RUN, only)
             browser.close()
     finally:
@@ -254,7 +283,7 @@ def main():
     if "--report" in sys.argv:
         with open(sys.argv[sys.argv.index("--report") + 1], "w", encoding="utf-8") as fh:
             json.dump(drives, fh, ensure_ascii=False)
-    fails = [f for r in drives for f in checks(r)]
+    fails = [f"the limits ahead: {f}" for f in ahead] + [f for r in drives for f in checks(r)]
     if errors:
         fails.append(f"page errors: {errors[:3]}")
     if fails:
