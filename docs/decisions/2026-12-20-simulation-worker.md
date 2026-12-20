@@ -121,7 +121,7 @@ without a copy. Shared memory would need the host's server to send two headers o
 three.js to opt in; the pages set their policy in a `meta` tag today, which cannot carry those headers. It stays
 an optimisation for later, behind the same snapshot.
 
-To be measured before stage 3: the time of 60 such messages a second on the N100, in Firefox and Chromium.
+Measured on the dev PC (stage 1, below): under 2 ms a second for the page. The N100 is still to run it.
 
 ### The clock
 
@@ -196,7 +196,7 @@ strip cannot pass) comes after stage 3, near the player only, on a built surface
 
 Each is a PR that can merge alone and be measured alone.
 
-1. **Measure and list** (no behaviour change).
+1. **Measure and list** (no behaviour change; done on the dev PC, below).
    - A bench page: 60 snapshots a second of the Medium size through a worker and back, on the dev PC and a weak
      machine.
    - The list of every field the desk, the sound, the views and the heads read from `game`, `tram`, `traffic` and
@@ -218,6 +218,43 @@ Each is a PR that can merge alone and be measured alone.
 5. **The default for players** once stage 4's device runs show it better; `?sim=inline` stays, and the tools keep it.
 6. **Later, each with its own issue:** the core in Node for the checks; shared memory; a replay from a command
    record as a bug report's attachment.
+
+## Stage 1, measured (2026-12-20, the dev PC)
+
+**Snapshots by message** (`tools/bench/sim_messages.py`: a worker stepping at 60 Hz by its own clock and posting a
+buffer a step; Chromium and Firefox, 8 s a run, 16 runs):
+
+| | Chromium | Firefox |
+|---|---|---|
+| Snapshots a second arrived, 10 and 40 kB, moved or copied | 60.0 | 59.9 to 60.0 |
+| The page's handler, a snapshot | 4 to 28 µs | 0 to 27 µs (its clock shows 1 ms steps) |
+| The same, a second | 0.2 to 1.7 ms | at most 1.6 ms |
+| Post to handler, the page idle | 0.04 to 0.14 ms | under its clock's 1 ms |
+| With 40 ms of work a frame: snapshots a frame, the mean and the most | 2.4, 3 | 2.4, 3 |
+| The same: the newest snapshot's age at a frame's start, mean and 99th percentile | 8.6 ms, 19 ms | 9 ms, 19 ms |
+| The worker's wakes (4 ms asked): 99th percentile, the longest | 5.2 ms, 6.1 ms | 6 ms, 25 ms |
+| Steps in one wake at most; steps dropped | 2; none | 2; none |
+
+- **By message is enough.** 60 snapshots a second cost the page under 2 ms a second. Moved and copied cost the same
+  at these sizes; moved stays the choice because it makes no garbage.
+- **Drawing one step in the past is not always enough.** Behind a 40 ms frame the newest snapshot is up to 19 ms
+  old, more than a step. Stage 3 compares two ways: drawing two steps in the past, or drawing the present from
+  the newest pose carried on by its speed (at 3 m/s² over 20 ms that is 0.6 mm off).
+- **The worker's timer holds 60 Hz** in both browsers here, with a wake of up to 25 ms in Firefox taken up by two
+  steps.
+- **Not measured:** a weak machine, and the page's thread throttled. The bench takes `--throttle`; the N100 needs
+  the bench served to it.
+
+**What the page reads** (`tools/core_fields.py`, a floor: only reads through the usual names are seen). 27
+page-side modules of the city's page read 205 properties of `game`, `tram`, `eq`, `traffic`, `ride` and
+`junctions`: 150 read, 49 called, 6 written.
+
+- **The six written are the first commands:** `tram.eq.lever`, `tram.eq.mode`, `eq.direction` and `game.autopilot`
+  (`src/input.js`), `game.paused` (`src/input.js`, `src/hud.js`, `src/perfTest.js`), and `eq.onLineContactor`, a
+  callback the sound sets (`src/audio.js`), which becomes an event.
+- **The 49 called** are stage 2's to sort: a value computed on request goes into the snapshot or becomes a query.
+- `game` has 83 of the properties and `tram` with its equipment 82: the desk's and the sound's block of the
+  snapshot is some 150 numbers, far under the cars' and walkers'.
 
 ## With #1438
 
