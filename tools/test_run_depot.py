@@ -25,7 +25,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
-from test_free_ride import AT  # noqa: E402
+from bench.city_signals import TRIPS  # noqa: E402
 from test_run_end import Quiet  # noqa: E402
 
 NEEDS = ["tiles.json", "city.routes.json", "city.rests.json", "tram.gtfs.zip"]
@@ -70,7 +70,7 @@ DRIVE = """async ([dt, n, acc]) => {
 }"""
 
 
-def main_test(base, radio):
+def main_test(browser, base, date, radio):
     errors, fails = [], []
 
     def check(ok, what):
@@ -78,16 +78,13 @@ def main_test(base, radio):
         if not ok:
             fails.append(what)
 
-    with sync_playwright() as p:
-        browser = gpu.launch(p)[0]
-        page = browser.new_page()
+    # Each mode gets an isolated context and a full four-trip drive, including every switch.
+    with browser.new_page() as page:
         page.set_default_timeout(600000)
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(f"{base}/index.html?line=city&radio=0&at={AT[0]},{AT[1]}")
-        page.wait_for_function("() => window.ride && window.ride.trams")
-        date = page.evaluate("() => window.ride.trams.fleet.day.date")
         page.goto(f"{base}/index.html?line=city&radio={1 if radio else 0}&trip={TRIP}&day={date}&depot=1")
         page.wait_for_function("() => window.ride && window.ride.game && window.ride.ride.line")
+        check(page.evaluate("() => window.ride.trams.fleet.day.date") == date, f"fleet on the feed's first day {date}")
         s = page.evaluate(START)
         print(json.dumps(s, ensure_ascii=True))
         po = s["pullOut"] or {}
@@ -111,7 +108,6 @@ def main_test(base, radio):
         check(not acc.get("left") and acc["wrong"] == 0 and acc["passed"] > 10, f"on its route all the way, no switch against it: left {acc.get('left')}, {acc['passed']} passed, {acc['wrong']} wrong")
         check(acc["irons"] == 0, f"no switch thrown by hand: {acc['irons']}")
         check(acc["collisions"] == 0, f"collisions {acc['collisions']}")
-        browser.close()
     check(errors == [], f"page errors {errors[:3]}")
     return fails
 
@@ -131,9 +127,17 @@ if __name__ == "__main__":
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         fails = []
-        for radio in ([True] if args.radio else [False] if args.contacts else [False, True]):
-            print("the switches by", "radio" if radio else "the contacts")
-            fails += main_test(f"http://127.0.0.1:{server.server_port}", radio)
+        base = f"http://127.0.0.1:{server.server_port}"
+        with sync_playwright() as p:
+            browser = gpu.launch(p)[0]
+            # Read the pinned day once without loading the entire city just to obtain its date.
+            with browser.new_page() as feed:
+                feed.goto(f"{base}/tools/bench/batch.html")
+                date = feed.evaluate(TRIPS)["date"]
+            for radio in ([True] if args.radio else [False] if args.contacts else [False, True]):
+                print("the switches by", "radio" if radio else "the contacts")
+                fails += main_test(browser, base, date, radio)
+            browser.close()
     finally:
         server.shutdown()
     print("a run out of its depot and back:", "OK" if not fails else f"{len(fails)} failed")
