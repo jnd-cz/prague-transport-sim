@@ -36,6 +36,7 @@ FOOTING = "footing"  # (the footings' layer, zps_layers.FOOTING: kept apart, not
 OWN_REACH = 20.0     # m along an outline to its next corner up at the deck (deck_ends)
 PIT, DECK_AT = 1.5, 1.0    # m: a corner this far under that one, the deck's height this near it
 PIT_GAP = 10.0       # m along an outline between two corners up at the deck, those between them not on the deck's line
+STEEP = 1.0          # m down a m along an outline: corners up at the deck that fall off so at both ends stay (steep_runs)
 SEEN_PIT = 0.5       # m: so far under the deck is enough where the surface model is nearer the deck's height (meet_decks)
 ON_SIDE, BY_SIDE = 0.05, 1.5  # m: a street's corner this near a deck's side is on it; this near, beside it (meet_decks)
 SHARED = 0.5         # m: two streets' corners at one point this near in height are one kerb (meet_decks)
@@ -276,7 +277,40 @@ def deck_ends(xy, cands, deck, reach=OWN_REACH, under=None, foot=None, land=None
                                                                for j in (i - 1, (i + 1) % n))]
     for i in alone:
         out[i] = list(cands[i])
+    for run in steep_runs(xy, cands, out):
+        for i in run:
+            out[i] = list(cands[i])
     return out
+
+
+def steep_runs(xy, cands, out):
+    """The runs of corners deck_ends took up whose outline falls off at both ends, over PIT m and steeper than STEEP, to
+    its next corners with a height: the side of a strip down beside the deck, under its edge, not the strip's end at the
+    deck. Kotorska's walk beside the trams' cutting, 1.5 m wide, had seven corners of its long side 5.4 m up at the road
+    over it for 36 m, the rest of it down by the rails (767, -3770, #733)."""
+    n = len(out)
+    moved = [bool(out[i]) and out[i] != cands[i] for i in range(n)]
+    if all(moved) or not any(moved):
+        return []
+    runs, start = [], next(i for i in range(n) if not moved[i])
+    i = start
+    for _ in range(n):
+        i = (i + 1) % n
+        if moved[i] and not moved[i - 1]:
+            runs.append([i])
+        elif moved[i]:
+            runs[-1].append(i)
+
+    def falls(i, s):
+        d, j = 0.0, i
+        for _ in range(n - 1):
+            k = (j + s) % n
+            d, j = d + math.dist(xy[j], xy[k]), k
+            if out[j]:
+                drop = out[i][0] - out[j][0]
+                return drop > PIT and drop > STEEP * d
+        return False
+    return [r for r in runs if falls(r[0], -1) and falls(r[-1], 1)]
 
 
 STREET = ("road", "sidewalk", "tram", "paved", "parking", "cycle", "island", "median", "platform")
@@ -342,6 +376,7 @@ def meet_decks(areas, ground, surface=None):
             deck = [top.get(key(q)) or {z for d, z in by.get(i, ()) if d <= ON_SIDE} for i, q in enumerate(r[:m])]
             beside = [by[i][0][1] if i in by and not deck[i] and surface is not None else None for i in range(m)]
             rings.append((k, r, m, deck, beside))
+    orig = {id(r): [[] if q[2] is None else [q[2]] for q in r[:m]] for k, r, m, deck, beside in rings}
     went, moved, changed = {}, 0, set()   # went: {a corner that went up: (its height, the new one)}
 
     def lift(k, r, m, deck, want):
@@ -393,6 +428,20 @@ def meet_decks(areas, ground, surface=None):
             moved += lift(k, r, m, deck, along)
         if moved == before:
             break
+    # (each pass sees the corners an earlier one took up as up already: the side of a strip under a deck's edge, taken
+    # up a few corners a pass, falls off at both ends only against the heights it had, Vltavska's island, (1330, 1168))
+    moved, changed = 0, set()
+    for k, r, m, deck, beside in rings:
+        was, now = orig[id(r)], [[] if q[2] is None else [q[2]] for q in r[:m]]
+        for run in steep_runs([q[:2] for q in r[:m]], was, now):
+            for i in run:
+                r[i][2] = was[i][0]
+        if len(r) > m:
+            r[-1][2] = r[0][2]
+        n = sum(1 for q, w in zip(r[:m], was) if w and q[2] != w[0])
+        moved += n
+        if n:
+            changed.add(k)
     return {"corners": moved, "areas": len(changed)}
 
 

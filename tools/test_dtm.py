@@ -323,6 +323,21 @@ class DeckEnds(unittest.TestCase):
                             land=[193.0, None, None, None, None])
         self.assertEqual(got, low)
 
+    def test_the_long_side_of_a_strip_down_under_the_decks_edge_stays(self):
+        # (Kotorska: a walk 1.5 m wide beside the trams' cutting, its side under the road over it 5.4 m up, (767, -3770))
+        xy = [(0, 0), (12, 0), (24, 0), (36, 0), (36.5, 1.5), (18, 1.5), (-3, 1.5)]
+        low = [[251.9], [251.8], [251.9], [251.9], [251.7], [251.8], [251.8]]
+        deck = [{257.2}, {257.1}, {257.3}, {257.4}, set(), set(), set()]
+        self.assertEqual(dtm.deck_ends(xy, low, deck, land=[257.2, None, None, None, None, None, None]), low)
+        self.assertEqual(dtm.steep_runs(xy, low, [[257.2], [257.1], [257.3], [257.4], [251.7], [251.8], [251.8]]), [[0, 1, 2, 3]])
+        # (a street that comes up to the deck at its end keeps its corners there: its own ground is up beside them)
+        up = [[257.2], [257.1], [257.3], [257.4], [257.0], [256.9], [257.0]]
+        self.assertEqual(dtm.steep_runs(xy, low, up), [])
+        # (and a ramp 1:10 down from the deck along the outline is no fall)
+        ramp = [(0, 0), (12, 0), (24, 0), (36, 0), (36, 30), (0, 30)]
+        self.assertEqual(dtm.steep_runs(ramp, [[254.0], [254.0], [254.0], [254.0], [254.0], [254.0]],
+                                        [[257.0], [257.0], [257.0], [257.0], [254.0], [254.0]]), [])
+
 
 class Landing(unittest.TestCase):
     """dtm.landing: the deck's height that a street's own ground comes up to (#733)."""
@@ -388,6 +403,26 @@ class MeetDecks(unittest.TestCase):
         road = {"c": "road", "l": 0, "r": [[0, 0, 206.5], [10, 0, 204.3], [10, 40, 205.0], [0, 40, 205.2]]}
         self.assertEqual(dtm.meet_decks([road, deck], lambda x, y: np.full(len(x), 205.0),
                                         lambda x, y: np.full(len(x), 219.0))["corners"], 0)
+
+    def test_the_side_of_a_strip_under_a_decks_edge_comes_back_down_after_every_pass(self):
+        # (Vltavska's island under the bridge's edge went up a few corners a pass, each pass's run joined to the last's,
+        # (1330, 1168)): whatever the passes did, a run that falls off steeply at both ends against the heights the
+        # outline had is put back. Here the passes take up every corner they are asked to.
+        from unittest import mock
+        deck = {"c": "road", "l": 1, "r": [[0, 0, 193.0], [12, 0, 193.1], [12, -20, 193.2], [0, -20, 193.3]]}
+        strip = {"c": "island", "l": 0, "r": [[-2, 0, 188.2], [0, 0, 188.2], [6, 0, 188.3], [12, 0, 188.2],
+                                              [14, 0, 188.3], [14, 1.5, 188.3], [-2, 1.5, 188.2]]}
+        up = lambda xy, cands, deck, **k: [[k["land"][i]] if k["land"][i] is not None else c  # noqa: E731
+                                           for i, c in enumerate(cands)]
+        with mock.patch.object(dtm, "deck_ends", up), mock.patch.object(dtm, "landing", lambda p, zs, *a: zs[0]):
+            got = dtm.meet_decks([strip, deck], lambda x, y: np.full(len(x), 188.2))
+        self.assertEqual(got["corners"], 0)
+        self.assertEqual([q[2] for q in strip["r"]], [188.2, 188.2, 188.3, 188.2, 188.3, 188.3, 188.2])
+        # (and with the deck's edge across the strip's end instead, the end up at the deck stays up)
+        strip = {"c": "island", "l": 0, "r": [[0, 0, 188.2], [12, 0, 188.3], [12, 30, 192.9], [0, 30, 193.0]]}
+        with mock.patch.object(dtm, "deck_ends", up), mock.patch.object(dtm, "landing", lambda p, zs, *a: zs[0]):
+            got = dtm.meet_decks([strip, deck], lambda x, y: np.full(len(x), 188.2))
+        self.assertEqual([q[2] for q in strip["r"]], [193.0, 193.1, 192.9, 193.0])
 
 
 class Streams(unittest.TestCase):
