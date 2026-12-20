@@ -77,6 +77,33 @@ export function limitsAlong(file, pieces, length, { top = Infinity, gentle = fal
     at: (s) => { const m = metre(s); return Math.min(base[m], fine[m], held(m)); } };
 }
 
+// The lower limits ahead of a tram whose front is at s: [{ v, d, point? }], `d` metres on, each under `cur` (the limit
+// under the tram now). `at(s)` the limit at a metre, an entry where it changes; `points` those the front alone keeps
+// ({ s, v }: a stop's sign passed without stopping), until the front is at them. Looked for `reach` m ahead.
+export function lowerAhead(at, cur, s, points = [], reach = 300) {
+  const out = [];
+  let was = cur;
+  for (let d = 1; d < reach; d += 1) {
+    const v = at(s + d);
+    if (v < cur && v !== was) out.push({ v, d });
+    was = v;
+  }
+  for (const p of points) { const d = p.s - s; if (d > 0 && d < reach && p.v < cur) out.push({ v: p.v, d, point: true }); }
+  return out;
+}
+
+// the one of them that needs braking soonest, at SERVICE m/s² for all (a 10 km/h curve shortly after a 40 km/h section
+// matters more than the 40): what the desk shows. The autopilot plans on each of them (src/autopilot.js).
+const SERVICE = 0.7;
+export function bindsFirst(ahead) {
+  let best = null, least = Infinity;
+  for (const l of ahead) {
+    const v = Math.sqrt((l.v / 3.6) ** 2 + 2 * SERVICE * l.d); // the speed allowed now to make it
+    if (v < least) { least = v; best = l; }
+  }
+  return best;
+}
+
 // Diagnostic boards along a route (src/game.js, the city's src/cityTrackSigns.js): a curve's limit with no real sign (R 25
 // m and more; kept for diagnosis until a more stable release, maintainer, 2026-11-08). Where the limit lies under both
 // the posted speed and the restrictions for 25 m or more: the lowest at the start, 12 m before it, and the speed after
