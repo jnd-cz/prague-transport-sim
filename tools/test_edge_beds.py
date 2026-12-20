@@ -5,7 +5,9 @@
 """
 import os
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import edge_beds as B  # noqa: E402
@@ -30,6 +32,26 @@ STYLES = [[[0.0, 40.0, "grass", "mark"]], [[0.0, 40.0, "grass", "mark"]], [[0.0,
 
 
 class Beds(unittest.TestCase):
+    def test_only_edges_with_changed_styles_or_ground_need_new_beds(self):
+        area = {"c": "tram", "l": 0, "r": [[-5, -4], [50, -4], [50, 5], [-5, 5]]}
+        dtm = {"areas": [area]}
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+                track_beds, "track_bed", wraps=track_beds.track_bed) as calculate:
+            original = B.build(G, STYLES, dtm, folder=folder)
+            self.assertEqual(calculate.call_count, 3)
+            dtm["areas"].append(dict(area, r=[[0, 60], [20, 60], [20, 70]]))
+            self.assertEqual(B.build(G, STYLES, dtm, folder=folder), original)
+            self.assertEqual(calculate.call_count, 3)
+            area["h"] = [[[1, -3], [39, -3], [39, -1], [1, -1]]]
+            fresh = B.build(G, STYLES, dtm, folder=folder)
+            self.assertEqual(calculate.call_count, 5)
+            self.assertNotEqual(fresh, original)
+            B.build(G, [*STYLES[:2], STYLES[0]], dtm, folder=folder)
+            self.assertEqual(calculate.call_count, 6)
+            B.build(G, STYLES, dtm, step=1.0, folder=folder)
+            self.assertEqual(calculate.call_count, 9)
+        self.assertEqual(fresh, B.build(G, STYLES, dtm))
+
     def test_an_edge_is_a_drawn_track_with_its_own_styles(self):
         d = B.as_tracks(G, STYLES)
         self.assertEqual(len(d["tracks"][0]["zs"]), 21)            # (a sample every 2 m of 40 m, the last at its end)

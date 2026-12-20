@@ -23,6 +23,7 @@ The widths of the first two are smoothed by a running median over SMOOTH samples
 Written by tools/track_styles.py as `tracks[i].bed`: {l, r} in cm (left and right of `p`'s direction), `meet` the
 sides that meet a paired track (1 left, 2 right). Drawn by src/world.js.
 """
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -67,7 +68,8 @@ class Areas:
             if not p.is_empty:
                 self.c.append(a["c"])
                 polys.append(p)
-        self.polys = polys
+        self.polys = np.asarray(polys, dtype=object)
+        shapely.prepare(self.polys)
         self.tree = shapely.STRtree(polys) if polys else None
 
     def classes(self, xy):
@@ -75,10 +77,23 @@ class Areas:
         out = [set() for _ in range(len(xy))]
         if self.tree is None or not len(xy):
             return out
-        pi, ai = self.tree.query(shapely.points(xy), predicate="within")
-        for p, a in zip(pi, ai):
+        pi, ai = self.tree.query(shapely.points(xy))
+        inside = shapely.contains_xy(self.polys[ai], xy[pi, 0], xy[pi, 1])
+        for p, a in zip(pi[inside], ai[inside]):
             out[int(p)].add(self.c[int(a)])
         return out
+
+    def keys(self, lines):
+        """Ground classes and complete polygons within reach of each edge's transverse probes."""
+        hashes = [(c, hashlib.sha256(p.wkb).hexdigest()) for c, p in zip(self.c, self.polys)]
+        for line in lines:
+            if line is None or self.tree is None:
+                yield []
+                continue
+            x0, y0, x1, y1 = line.bounds
+            pad = MAX + STEP_OUT
+            box = shapely.box(x0 - pad, y0 - pad, x1 + pad, y1 + pad)
+            yield [hashes[k] for k in sorted(self.tree.query(box))]
 
     def street(self):
         """The ground-level street areas, one geometry (what shows beside a bed)."""
@@ -111,26 +126,26 @@ def styles_along(data, i, ss, xy):
     return out
 
 
-def neighbours(lines, tree, i, x, y, nx, ny, reach):
-    """Other tracks across from (x, y) along (nx, ny) within reach: [(d, parallel)], nearest first."""
-    ray = LineString([(x + nx * 0.05, y + ny * 0.05), (x + nx * reach, y + ny * reach)])
-    hits = []
-    for k in tree.query(ray, predicate="intersects"):
-        k = int(k)
-        if k == i:
-            continue
-        o = lines[k]
-        g = ray.intersection(o)
-        for pt in getattr(g, "geoms", [g]):
-            if pt.geom_type != "Point":
-                continue
-            d = math.hypot(pt.x - x, pt.y - y)
-            op = o.project(pt)
-            a, b = o.interpolate(max(0, op - 1)), o.interpolate(min(o.length, op + 1))
-            v = (b.x - a.x, b.y - a.y)
-            vl = math.hypot(*v) or 1
-            hits.append((d, abs(v[0] * ny - v[1] * nx) / vl >= PARALLEL))
-    return sorted(hits)
+def neighbours(tree, i, xy, normals, reach):
+    """Other tracks across each sample, nearest first. Keep every point of a multiple crossing."""
+    rays = shapely.linestrings(np.stack([xy + normals * 0.05, xy + normals * reach], axis=1))
+    sample, edge = tree.query(rays, predicate="intersects")
+    other = edge != i
+    sample, lines = sample[other], tree.geometries[edge[other]]
+    parts, src = shapely.get_parts(shapely.intersection(rays[sample], lines), return_index=True)
+    points = shapely.get_type_id(parts) == shapely.GeometryType.POINT
+    src, parts = src[points], parts[points]
+    lines = lines[src]
+    along = shapely.line_locate_point(lines, parts)
+    a = shapely.line_interpolate_point(lines, np.maximum(0, along - 1))
+    b = shapely.line_interpolate_point(lines, np.minimum(shapely.length(lines), along + 1))
+    delta = shapely.get_coordinates(b) - shapely.get_coordinates(a)
+    hits = [[] for _ in xy]
+    for k, pt, (dx, dy) in zip(sample[src], shapely.get_coordinates(parts), delta, strict=True):
+        nx, ny = normals[k]
+        parallel = abs(dx * ny - dy * nx) / (math.hypot(dx, dy) or 1) >= PARALLEL
+        hits[k].append((math.hypot(*(pt - xy[k])), parallel))
+    return [sorted(row) for row in hits]
 
 
 def track_bed(data, i, lines, tree, areas, step, probe=None):
@@ -161,7 +176,7 @@ def track_bed(data, i, lines, tree, areas, step, probe=None):
             pts = shapely.points(q)
             nearer = (shapely.distance(pts, others) < shapely.distance(pts, tl)).reshape(n, no)
         w, cut, pair = [], [], []
-        for k in range(n):
+        for k, across in enumerate(neighbours(tree, i, xy, nrm, 2 * MAX)):
             ok = set(GROUP[st[k]])
             if cls is not None and cls[k * no] & ok:
                 ext = offs[0]
@@ -172,7 +187,6 @@ def track_bed(data, i, lines, tree, areas, step, probe=None):
                 wk, held = max(MIN, min(MAX, ext)), True
             else:
                 wk, held = WIDTH[st[k]], False
-            across = neighbours(lines, tree, i, xy[k, 0], xy[k, 1], nrm[k, 0], nrm[k, 1], 2 * MAX)
             if probe is not None and held and not across:
                 probe.setdefault(st[k], []).append(wk)
             w.append(wk)
@@ -196,7 +210,7 @@ def track_bed(data, i, lines, tree, areas, step, probe=None):
     return out
 
 
-def beds(data, survey_dtm, probe=None):
+def beds(data, survey_dtm, probe=None, *, store=None):
     """{track index: bed} for every drawn track."""
     step = (data.get("heights") or {}).get("step", 2.0)
     lines = []
@@ -206,10 +220,25 @@ def beds(data, survey_dtm, probe=None):
     tree = shapely.STRtree([g if g is not None else Point(1e9, 1e9) for g in lines])
     areas = Areas(survey_dtm) if survey_dtm else None
     out = {}
+    keys = areas.keys(lines) if store and areas and probe is None else None
+    reused = 0
     for i in range(len(lines)):
-        b = track_bed(data, i, lines, tree, areas, step, probe)
+        if keys is not None:
+            key = store.key(i, data["tracks"][i], next(keys))
+            body = store.get(key)
+        else:
+            body = None
+        if body is None:
+            b = track_bed(data, i, lines, tree, areas, step, probe)
+            if keys is not None:
+                store.put(key, json.dumps(b, separators=(",", ":")).encode())
+        else:
+            reused += 1
+            b = json.loads(body)
         if b is not None:
             out[i] = b
+    if keys is not None:
+        print(f"  track beds: reused {reused} of {len(lines)} edges")
     return out
 
 

@@ -2,8 +2,10 @@
 """The track styles on every edge (tools/edge_styles.py, #715): python -P -E tools/test_edge_styles.py"""
 import os
 import sys
+import tempfile
 import types
 import unittest
+from unittest.mock import patch
 
 import shapely
 
@@ -29,6 +31,35 @@ def city(roads=(), nodes=(), platforms=(), points=(), bridges=None, truth=None):
 
 
 class AsLine(unittest.TestCase):
+    def test_styles_recheck_negative_and_boundary_probes_and_the_path_description(self):
+        import city_cache
+        c = city()
+        c.survey = E.TS.Survey({"areas": []})
+
+        def sections(data, truth, survey, *args, **kwargs):
+            style = "grass" if survey.class_at(5, 0) == "green" else "ballast"
+            if survey.carriageway(15, 0):
+                style = "panels"
+            return [{"s0": 0, "s1": 100, "style": style, "source": "test"}]
+
+        with tempfile.TemporaryDirectory() as folder, patch("open_track.found", return_value=()) as find, \
+                patch.object(E.TS, "sections", side_effect=sections):
+            lay = E.CachedStyles(city_cache.Store(folder, (), []))
+            first, hit = lay(c, [0])
+            self.assertFalse(hit)
+            self.assertEqual(lay(c, [0]), (first, True))
+            green = {"c": "green", "l": 0, "r": [[5, 0], [8, 0], [8, 2]]}
+            c.survey = E.TS.Survey({"areas": [green]})
+            changed, hit = lay(c, [0])
+            self.assertFalse(hit)
+            self.assertNotEqual(first, changed)
+            road = dict(green, c="road", r=[[10, -5], [20, -5], [15, 5]])
+            c.survey = E.TS.Survey({"areas": [green, road]})
+            self.assertFalse(lay(c, [0])[1])
+            c.bridges[0] = [[0, 20]]
+            self.assertFalse(lay(c, [0])[1])
+            self.assertEqual(find.call_count, 4)
+
     def test_shared_directed_path_is_laid_once_even_for_reversed_edges(self):
         import time
         from unittest import mock

@@ -86,7 +86,9 @@ def surface(areas, pts, root=ROOT):
             cover += list(zps_ground.osm_covers(osm_local.ways(lambda t: "building" in t, bbox=F.bbox(pts, BUILDINGS)), F))
     except ImportError:
         pass
-    return zps_decks.Surface(dsm, F, cover=shapely.union_all(cover) if cover else None, ground=ground), ground
+    # Surface only asks about points. Covers resolves shared boundaries by merging
+    # the touching polygons locally, as in the city survey.
+    return zps_decks.Surface(dsm, F, cover=zps_ground.Covers(cover) if cover else None, ground=ground), ground
 
 
 def street_lines(root=ROOT):

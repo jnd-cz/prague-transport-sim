@@ -155,6 +155,53 @@ class Build(unittest.TestCase):
             city = dtm.build(dtm.CITY, root=str(self.root), place=place)
         self.assertEqual([(a["c"], a["l"]) for a in city["areas"]], [("road", 0)])
 
+    def test_city_reuses_the_outlines_and_counts_until_the_raster_changes(self):
+        from types import SimpleNamespace
+
+        self.package({ROAD: ("POLYGON", [(square(0), None)])}, {ROAD_LINES: ("LINESTRING", [(square(0), 200.4)])})
+        terrain = self.root / "terrain"
+        terrain.write_bytes(b"first")
+        place = {"line": dtm.CITY, "graph": "abc", "path": [[0, 0]], "green": [], "platforms": [], "districts": [DISTRICT]}
+
+        def run(hits):
+            with redirect_stdout(io.StringIO()) as log:
+                dtm.build(dtm.CITY, root=str(self.root), place=place)
+            self.assertIn(f"reused {hits} of 1 districts", log.getvalue())
+            return (self.root / "data/city.dtm.json").read_bytes()
+
+        with (patch.dict(os.environ, TRAMDATA_CACHE=str(self.root / "cache"), TRAM_CITY_CACHE="1"),
+              patch.object(FlatIpr, "f", SimpleNamespace(name=str(terrain)), create=True)):
+            expected = run(0)
+            self.assertEqual(run(1), expected)
+            terrain.write_bytes(b"second")
+            self.assertEqual(run(0), expected)
+
+    def test_outline_key_sees_boundary_points_in_other_districts_and_holes(self):
+        from types import SimpleNamespace
+
+        terrain = self.root / "terrain"
+        terrain.write_bytes(b"terrain")
+        frame = SimpleNamespace(E0=0, N0=0)
+        outer = [(1., 1.), (1., 2000.), (2000., 1.)]
+        hole = [(599.99, 2.), (601., 3.), (601., 2.)]
+        batch = [("road", 0, [outer, hole], False)]
+
+        def key(x, z, level=0):
+            grid = {(int(x // 5), 0): [(x, 2., z, level)]}
+            return dtm.OutlineCache(self.root, frame, terrain, grid).key(batch)
+
+        self.assertNotEqual(key(600.01, 200), key(600.01, 201))
+        self.assertNotEqual(key(600.01, 200), key(600.01, 200, 1))
+        self.assertEqual(key(5100., 200), key(5100., 201))
+
+        def under(x):
+            deck = [(x, 1.), (x + 9, 1.), (x + 9, 9.), (x, 1.)]
+            return dtm.OutlineCache(self.root, frame, terrain, {}, [deck]).key(batch)
+
+        # (a deck of the next district over a corner of this one changes what deck_ends makes of it; a far one nothing)
+        self.assertNotEqual(under(600.), under(601.))
+        self.assertEqual(under(5100.), under(5101.))
+
     def test_a_footing_is_no_area_and_kept_only_at_a_deck(self):
         # (#996: the footings' layer, zps_layers.FOOTING, makes no area; with no deck near, no footing is kept)
         src = self.package({ROAD: ("POLYGON", [(square(0), None)]), "Stavba#010000018303_Test": ("POLYGON", [(square(10), None)])},
