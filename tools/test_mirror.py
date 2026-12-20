@@ -182,7 +182,7 @@ class MirrorTests(unittest.TestCase):
           f.draw(0);
           const restored=s.matrixWorldAutoUpdate;
           s.matrixWorldAutoUpdate=false;
-          f.draw(200);
+          f.draw(300); // (past the 250 ms within which the frame after a drawn picture shows that picture)
           return {seen,restored,disabled:!s.matrixWorldAutoUpdate};
         }''')
         self.assertEqual(r,{'seen':[[True,False],[False,True]]*2,'restored':True,'disabled':True})

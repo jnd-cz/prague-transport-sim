@@ -173,14 +173,14 @@ def main():
             page = browser.new_page(viewport={"width": 1280, "height": 720})
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            open_menu(page, url + "&gfx=trafficscan", 8000)
+            open_menu(page, url, 8000)
             label = page.text_content("#btnPerfTest")
             res = city_test(page)
             if res.get("traffic") != "off" and not page.evaluate("""() => {
-              return window.scanSeen && document.getElementById('optTraffic').value === 'medium'
+              return window.scanSeen && document.getElementById('optTraffic').value === 'auto'
                 && document.getElementById('optScale').value === '1';
             }"""):
-                fails.append("traffic scan switch inactive or the comparison changed the menu")
+                fails.append("the kept traffic searches did not run, or the comparison changed the menu")
             riders = res.get("riders", {})
             if not (riders and riders["steps"][1] > 0 and riders["missing"][1] == riders["legacy"][1] == 0):
                 fails.append(f"textured passengers on the steps in the mirror: {riders}")
@@ -361,8 +361,8 @@ def main():
     pair = res.get("trafficComparison", {})
     original, low = pair.get("baseline", {}), pair.get("low", {})
     print(f"traffic at departure: {pair}")
-    if not res.get("drawWaitMs") or "half" in res or res.get("gfx") != "trafficscan":
-        fails.append("missing draw wait or switch, or unexpected resolution comparison")
+    if not res.get("drawWaitMs") or "half" in res or res.get("gfx"):
+        fails.append("missing draw wait, an unasked switch, or unexpected resolution comparison")
     if "traffic" in needed and not (original.get("level") == res.get("traffic") == "medium" and low.get("level") == "low"
             and original.get("size") == low.get("size") == [1280, 720] and original.get("fps") and low.get("fps")
             and original.get("cars", 0) > low.get("cars", 0) > 0 and original.get("walkers", 0) > low.get("walkers", 0) > 0

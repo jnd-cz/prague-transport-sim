@@ -37,6 +37,7 @@ import { PerfReport } from './perfReport.js';
 import { PerfStrip } from './perfStrip.js';
 import { GFX, setting, setSetting } from './gfx.js';
 import { AutoScale } from './autoscale.js';
+import { levelFor } from './trafficAuto.js';
 import { TouchControls } from './touch.js';
 import { Gamepad } from './gamepad.js';
 import { runStreetBot, showBotPanel } from './streetbot.js';
@@ -504,7 +505,8 @@ function menuOpts() {
     controls: controlMode(), weather: $('optWeather').value, temp: $('optTemp').value,
     trip: +selTrip.value, startStop: +selStop.value,
     assist: $('optAssist').checked, deadman: $('optDeadman').checked, autoSwitch: $('optAutoSwitch').checked,
-    obstacles: $('optObst').value, autopilot: $('optAuto').checked, traffic: $('optTraffic').value,
+    obstacles: $('optObst').value, autopilot: $('optAuto').checked,
+    traffic: levelFor($('optTraffic').value, { city: false }), // ("automatic" is Medium here: src/trafficAuto.js)
   };
 }
 $('btnStart').addEventListener('click', () => { if (!freeMenu.on()) start(); else freeMenu.start(); });

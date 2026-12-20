@@ -177,6 +177,13 @@ class NoteTest(unittest.TestCase):
         report = feedback.perf_table([("alpha", {"kind": "perftest", "perftest": {**measured, "trafficComparison": pair}})])
         self.assertIn("departure medium: 16 fps, pace 1, 100 cars, 500 walkers", "\n".join(report))
         self.assertIn("departure low: 28 fps, pace 1, 30 cars, 90 walkers", "\n".join(report))
+        # (the automatic traffic level's record: a ride lowered as it drove, a test's sample kept)
+        lowered = {"from": "medium", "at": 21, "level": "low", "fps": 9.4, "share": 0.46}
+        report = feedback.perf_table([("alpha", {"kind": "perf", "perf": {**measured, "traffic": "low", "trafficAuto": lowered}})])
+        self.assertIn("    automatic traffic: low, 9.4 fps with the steps 46 % of the time, 21 s into the ride", report)
+        kept = {"epoch": 1, "level": "low", "fps": 14.5, "share": 0.45, "at": "2026-12-20", "by": "test"}
+        report = feedback.perf_table([("alpha", {"kind": "perftest", "perftest": {**measured, "trafficAuto": kept}})])
+        self.assertIn("    automatic traffic: low, 14.5 fps with the steps 45 % of the time, by the test's sample at Medium", report)
         self.assertIn("    traffic medium", clocks)
         self.assertIn("    traffic medium (cars 30 Hz, walkers 15 Hz)", clocks)
         self.assertIn("    driving with stalls: 29.5 fps, pace 0.98, over 33.4 ms 4/500, at least 250 ms 1, max 300 ms", rows)
