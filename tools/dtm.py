@@ -33,7 +33,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 CITY = "city"  # the city in a line's place (build's LINE): data/city.dtm.json (#715 step 4)
 FOOTING = "footing"  # (the footings' layer, zps_layers.FOOTING: kept apart, not an area)
-OWN_REACH = 20.0     # m along an outline to its next corner that no deck shares (deck_ends)
+OWN_REACH = 20.0     # m along an outline to its next corner up at the deck (deck_ends)
 PIT, DECK_AT = 1.5, 1.0    # m: a corner this far under that one, the deck's height this near it
 FOOTING_REACH = 6.5  # m round a deck: a footing this near is kept (wall_lines.END_IN 5 m in from a deck's end, DECK_EDGE 1.5 out)
 
@@ -62,10 +62,10 @@ def deck_ends(xy, cands, deck, reach=OWN_REACH):
     corner, `deck` the upper levels' lines' heights at each. Where a bridge lands, the sidewalk beside the road shares its
     corners with the deck over a stream or a street below, and the line of the ground level there is the one at the
     wall's foot: the corner lay 3.5 m under the outline it belongs to, a pit at the bridge's end (Pod Jezerkou over the
-    Botic, a player's note fb-20261219-203742, #733; 652 corners at 174 places of the city). Where the next corner along
-    the outline that no deck shares, within `reach` m either way, lies over PIT m above it and within DECK_AT of a height
-    the deck's lines have there, the corner takes that one. A road that runs on under the deck has its own corners down
-    there too (Divadelni, #446) and stays."""
+    Botic, a player's note fb-20261219-203742, #733; some 600 corners at 170 places of the city). Where the outline,
+    within `reach` m either way, comes to a corner over PIT m above it and within DECK_AT of a height the deck's lines
+    have there, before one of its own down here, the corner takes that height. A road that runs on under the deck has its
+    own corners down there too (Divadelni, #446) and stays."""
     n, out = len(xy), [list(c) for c in cands]
     for i in range(n):
         if not deck[i] or not cands[i]:
@@ -75,14 +75,18 @@ def deck_ends(xy, cands, deck, reach=OWN_REACH):
             for _ in range(n - 1):
                 k = (j + s) % n
                 d, j = d + math.dist(xy[j], xy[k]), k
-                if d > reach or (not deck[j] and cands[j]):
+                if d > reach:
                     break
-            if d > reach or deck[j] or not cands[j]:
-                continue
-            own = cands[j][0]
-            z = min(deck[i], key=lambda v: abs(v - own))
-            if own - cands[i][0] > PIT and abs(z - own) < DECK_AT:
-                out[i] = [z]
+                if not cands[j]:
+                    continue
+                own = cands[j][0]
+                z = min(deck[i], key=lambda v: abs(v - own))
+                if own - cands[i][0] > PIT and abs(z - own) < DECK_AT:
+                    out[i] = [z]
+                    break
+                if not deck[j]:
+                    break
+            if out[i] != cands[i]:
                 break
     return out
 

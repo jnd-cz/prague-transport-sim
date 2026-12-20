@@ -192,6 +192,11 @@ class DeckEnds(unittest.TestCase):
         got = dtm.deck_ends(self.XY, [[202.57], [202.55], [205.97], [205.98], [205.96]], [{206.05}, {206.05, 205.77}, set(), set(), set()])
         self.assertEqual(got, [[206.05], [206.05], [205.97], [205.98], [205.96]])
 
+    def test_the_corner_up_at_the_deck_may_be_the_decks_too(self):
+        # (the corner 0.35 m on lies up already, on a line of the deck)
+        got = dtm.deck_ends(self.XY, [[182.1], [185.6], [185.55], [181.9], [181.8]], [{185.6}, {185.62}, {185.6}, set(), set()])
+        self.assertEqual(got, [[185.6], [185.6], [185.55], [181.9], [181.8]])
+
     def test_a_road_under_the_deck_stays_down(self):
         # (Divadelni, #446: its own corners lie down on the floor)
         cands = [[187.7], [187.7], [187.6], [187.8], [187.7]]
