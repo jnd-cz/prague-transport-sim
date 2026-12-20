@@ -298,9 +298,8 @@ export class Fleet {
   // calls and ids): `runs`, `trips` [[id, line, first, dep, last, arr, head, shape], ...], `callStops`, `stopIds`, `calls`;
   // `rests`: data/city.rests.json (null: each tram waits at its next trip's first stop); `single`: data/truth.json
   // singleCars (null: every tram a single car); `ours`: the first trip of the vehicle the player drives, which takes no
-  // spare track: its run keeps its trips' platforms (src/cityRun.js), so a spare's platform was another's place. 26/18
-  // came at Nádraží Hostivař behind 26/20, which the plan had it leave before from the other track, and drove behind it
-  // all day, 8 to 18 min late, at each terminus again (#1017). Planned behind it there, it has a track of its own after
+  // spare track: its run keeps its trips' platforms (src/cityRun.js), so a spare's platform was another's place, and
+  // 26/18 drove behind 26/20 all day, 8 to 18 min late (#1017)
   // `limits`: data/city.limits.json (null: a trip's stretch spread evenly over its time in the timetable, as before #1195)
   constructor(ways, routes, day, { rests = null, single = null, limits = null, ours = null } = {}) {
     this.limits = limits;
