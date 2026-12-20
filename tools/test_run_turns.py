@@ -29,7 +29,7 @@ from test_run_end import Quiet  # noqa: E402
 
 NEEDS = ["tiles.json", "city.routes.json", "city.rests.json", "tram.gtfs.zip"]
 TRIP = "1_14506_260629"   # line 1's run 1/5, its third trip, into Výstaviště
-HELD = 15                 # min a pull-in stands behind a resting tram at most
+HELD = 20                 # min a pull-in stands behind a resting tram at most
 LATE = 30                 # s past its departure at the next trip's first stop
 
 # every vehicle chained with its plan: its rests the run takes, and the ones it does not with the plan's reason

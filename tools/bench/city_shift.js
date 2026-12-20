@@ -205,7 +205,7 @@ export async function shift({ run, date, vehicle = 0, seed = 1, from = 0, to = I
         if (G.clock - lastHalf >= 0.5) {
           lastHalf = G.clock;
           const g = G.tramAheadGap(), tr = A.tram, sg = G.signals.find((x) => x.s > tr.s - 3);
-          trace.push([r1(G.clock % 60), r1(tr.v * 3.6), r1(tr.a), tr.notch, g === null ? null : r1(g), A.pilot.stopWhy ?? null, Math.round(G.profile.grade(tr.s - 7) * 1000), Math.round(G.currentLimit), Math.round(tr.mass / 100) / 10, sg && sg.s - tr.s < 200 ? `${sg.state} ${r1(sg.s - tr.s)}` : null]);
+          trace.push([r1(G.clock % 60), r1(tr.v * 3.6), r1(tr.a), tr.notch, g === null ? null : r1(g), A.pilot?.stopWhy ?? null, Math.round(G.profile.grade(tr.s - 7) * 1000), Math.round(G.currentLimit), Math.round(tr.mass / 100) / 10, sg && sg.s - tr.s < 200 ? `${sg.state} ${r1(sg.s - tr.s)}` : null]);
           if (trace.length > TRACE) trace.shift();
         }
         if ((G.collisions || 0) > jhits.n) {
