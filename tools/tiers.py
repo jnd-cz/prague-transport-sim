@@ -86,7 +86,7 @@ KINDS = [
                  "src/loading.js", "src/localFiles.js"),
      "a smoke drive per line as a player loads it beside the checks' world (--checks u3 --seeds 1 --player): the same "
      "counts, or each move with its heights from the 10 m grid (#710)", ""),
-    ("simulation", ("src/traffic.js", "src/trackView.js", "src/roadHeights.js", "src/waits.js", "src/autopilot.js", "src/tram.js", "src/tr37.js", "src/electric.js",
+    ("simulation", ("src/traffic.js", "src/staggeredCars.js", "src/trackView.js", "src/roadHeights.js", "src/waits.js", "src/autopilot.js", "src/tram.js", "src/tr37.js", "src/electric.js",
                     "src/game.js", "src/stopRules.js", "src/people.js", "src/streetbot.js", "src/route.js", "src/speedRules.js", "src/speedSwitch.js",
                     "src/consist.js", "src/articulated.js", "src/random.js", "src/geo.js", "src/main.js", "src/compileAhead.js", "src/run.js",
                     "src/input.js", "src/vehicleMenu.js", "src/lineFiles.js", "src/weather.js",
@@ -309,7 +309,7 @@ FOCUS = [
     (("src/cityJunctions.js", "src/junction.js", "src/lineJunctions.js"), ("city_signals",)),
     (("src/cityRun.js", "src/runPicker.js", "src/runMenu.js"), ("run_picker", "run_ride")),
     (("src/cityLandmarks.js",), ("landmarks",)),
-    (("src/traffic.js", "src/cityTraffic.js"), ("traffic_scenes",)),
+    (("src/traffic.js", "src/staggeredCars.js", "src/cityTraffic.js"), ("traffic_scenes",)),
     (("src/input.js", "src/keys.js"), ("touch", "gamepad")),
     (("src/pedals.js", "src/pedalMenu.js"), ("gamepad", "menu")),
     (TRAM, ("traction", "electric", "drives")),
