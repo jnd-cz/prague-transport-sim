@@ -5,6 +5,36 @@ menu pod tlačítky (Verze alpha-N …), hra ukazuje tento seznam pod tlačítke
 úkoly v [repozitáři](https://github.com/jnd-cz/prague-transport-sim/issues). English: CHANGELOG.en.md.
 
 <!-- help -->
+## alpha-8 (koncept)
+
+- **Spoje jedou svou trasou a správným směrem.** S novějším jízdním řádem začínala řada spojů na opačné konečné
+  nebo jela trasou jiné linky: linka 12 na Barrandov vyjížděla z Barrandova, linka 24 ze Spořilova stála u vozovny
+  Kobylisy. Každý spoj teď dostane vlastní trasu podle svých zastávek, ať je jízdní řád jakkoli nový (#1017).
+- **Plynulejší jízda na slabších počítačích.** Provoz je nově nastaven na „automaticky“. Když počítač střední
+  provoz nestíhá, hra ho asi po 20 sekundách jízdy sama sníží na slabý, oznámí to a příště tak rovnou začne.
+  Vlastní volba v záložce Hra platí dál. Auta a chodci zaberou méně výpočtů, zrcátko se na pomalém stroji
+  kreslí v každém druhém snímku a po předchozí jízdě nebo testu výkonu hra uvolní paměť (#705, #908).
+- **Klidný výhled ze stanoviště.** Na rovné trati se už stanoviště uměle nehoupe. Náklon v oblouku, změny sklonu,
+  rozjezd a brzdění jsou znát dál (#705).
+- **Fyzické pedály.** Logitech G29 funguje v pokročilém ovládání sám. Jiné pedály zkalibrujete v záložce
+  Ovládání → Fyzické pedály (#592).
+- **Špatná odbočka na konečné.** Když na konečné zajedete k jinému nástupišti pro cestující, můžete ho obsloužit
+  a přijdete celkem o 30 bodů místo 150. Couvání zpět a dlouhé objížďky stojí 150 bodů jako dřív (#1261).
+- **Mapa.** F2 nebo ťuknutí na minimapu ukáže právě jetý spoj od konečné po konečnou. Minimapa ve stanovišti
+  ukazuje trasu 1,2 km dopředu, bez pozdějších průjezdů stejným místem (#1261).
+- **Návěstidla a výhybky.** Na jedenácti zkontrolovaných rozjezdech souhlasí návěst výhybky se signálem
+  pro tramvaje. Návěsti sousedních výhybek visí vedle sebe a nezakrývají se. Návěstidlo společné pro dva směry
+  stojí před rozjezdem a zdvojená návěstidla se kreslí jednou. Na Palackého náměstí a čtyřech dalších místech
+  už tramvaje nezastavují u návěstidla kus před označníkem (#1252, #1399, #733).
+- **Chodci a auta.** V ulicích s tramvají chodí lidé po chodnících, ne po kolejích. Auta v tunelech a chodci
+  v podchodech a vestibulech metra jsou pod zemí. Přes nástupiště Želivského a Trojská už auta nejezdí.
+  Lidé na zastávce jdou ke dveřím po nástupišti, ne vozovkou (#1189, #1244, #556, #1203).
+- **Hlášení.** Při volné jízdě i jízdě podle jízdního řádu zazní „Přestup na metro“, „Přestup na vlak“
+  a „Výstup do vozovky“. Opravená je výslovnost několika názvů a Nákladové nádraží Žižkov v Olšanské ulici
+  se hlásí podle nástupiště (#894).
+- **Koleje** už místy nemizí pod svým ložem a kolejnice mají žlábek (#1407).
+- **Široké monitory.** Pult stanoviště je na ultraširoké obrazovce souvislý, bez mezer a uříznutých panelů (#734).
+
 ## alpha-7 (17. 12. 2026)
 
 - **Volná jízda po celé Praze.** Vyberte si zastávku a směr. Když zadáte cíl, hra ukáže cestu a může za vás
