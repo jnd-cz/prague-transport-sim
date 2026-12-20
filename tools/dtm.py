@@ -35,6 +35,7 @@ CITY = "city"  # the city in a line's place (build's LINE): data/city.dtm.json (
 FOOTING = "footing"  # (the footings' layer, zps_layers.FOOTING: kept apart, not an area)
 OWN_REACH = 20.0     # m along an outline to its next corner up at the deck (deck_ends)
 PIT, DECK_AT = 1.5, 1.0    # m: a corner this far under that one, the deck's height this near it
+PIT_GAP = 10.0       # m along an outline between two corners up at the deck, those between them not on the deck's line
 FOOTING_REACH = 6.5  # m round a deck: a footing this near is kept (wall_lines.END_IN 5 m in from a deck's end, DECK_EDGE 1.5 out)
 
 
@@ -65,7 +66,9 @@ def deck_ends(xy, cands, deck, reach=OWN_REACH):
     Botic, a player's note fb-20261219-203742, #733; some 600 corners at 170 places of the city). Where the outline,
     within `reach` m either way, comes to a corner over PIT m above it and within DECK_AT of a height the deck's lines
     have there, before one of its own down here, the corner takes that height. A road that runs on under the deck has its
-    own corners down there too (Divadelni, #446) and stays."""
+    own corners down there too (Divadelni, #446) and stays. Then the corners left down between a corner it took up and
+    the next one up there, at most PIT_GAP m on: the wall's foot a step off the deck's line, where the deck has no
+    height of its own (0.9 m beside the same corner at Pod Jezerkou). They go up onto the line between the two."""
     n, out = len(xy), [list(c) for c in cands]
     for i in range(n):
         if not deck[i] or not cands[i]:
@@ -87,6 +90,27 @@ def deck_ends(xy, cands, deck, reach=OWN_REACH):
                 if not deck[j]:
                     break
             if out[i] != cands[i]:
+                break
+    ends = [list(c) for c in out]
+    for i in range(n):
+        if ends[i] == cands[i]:
+            continue
+        top = ends[i][0]
+        for s in (1, -1):
+            d, j, low = 0.0, i, []
+            for _ in range(n - 1):
+                k = (j + s) % n
+                d, j = d + math.dist(xy[j], xy[k]), k
+                if d > PIT_GAP:
+                    break
+                if not ends[j]:
+                    continue
+                if top - ends[j][0] > PIT:
+                    low.append((j, d))
+                    continue
+                if abs(ends[j][0] - top) < DECK_AT:
+                    for q, at in low:
+                        out[q] = [round(top + (ends[j][0] - top) * at / d, 2)]
                 break
     return out
 

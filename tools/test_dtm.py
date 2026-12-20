@@ -193,9 +193,22 @@ class DeckEnds(unittest.TestCase):
         self.assertEqual(got, [[206.05], [206.05], [205.97], [205.98], [205.96]])
 
     def test_the_corner_up_at_the_deck_may_be_the_decks_too(self):
-        # (the corner 0.35 m on lies up already, on a line of the deck)
-        got = dtm.deck_ends(self.XY, [[182.1], [185.6], [185.55], [181.9], [181.8]], [{185.6}, {185.62}, {185.6}, set(), set()])
+        # (the corner 0.35 m on lies up already, on a line of the deck; the far side runs on down there)
+        xy = [(0, 0), (6, 0), (6, 3), (6, 18), (0, 18)]
+        got = dtm.deck_ends(xy, [[182.1], [185.6], [185.55], [181.9], [181.8]], [{185.6}, {185.62}, {185.6}, set(), set()])
         self.assertEqual(got, [[185.6], [185.6], [185.55], [181.9], [181.8]])
+
+    def test_a_corner_between_two_up_at_the_deck_goes_up_with_them(self):
+        # (the wall's foot 1 m beside the deck's corner: no line of the deck there)
+        xy = [(0, 0), (1, 0), (6, 0), (6, 9), (0, 9)]
+        got = dtm.deck_ends(xy, [[202.6], [202.6], [205.9], [205.9], [205.9]], [{205.9}, set(), set(), set(), set()])
+        self.assertEqual(got, [[205.9], [205.9], [205.9], [205.9], [205.9]])
+
+    def test_a_long_stretch_down_between_them_stays(self):
+        xy = [(0, 0), (9, 0), (18, 0), (18, 9), (0, 9)]
+        low = [[202.6], [202.6], [205.9], [205.9], [205.9]]
+        got = dtm.deck_ends(xy, low, [{205.9}, set(), set(), set(), set()])
+        self.assertEqual(got[1], [202.6])
 
     def test_a_road_under_the_deck_stays_down(self):
         # (Divadelni, #446: its own corners lie down on the floor)
