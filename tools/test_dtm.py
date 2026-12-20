@@ -282,6 +282,27 @@ class DeckEnds(unittest.TestCase):
         far = [(x * 10, y * 10) for x, y in self.XY]           # (its next corner 60 m and 30 m off)
         self.assertEqual(dtm.deck_ends(far, own, [{206.0}, set(), set(), set(), set()]), own)
 
+    def test_a_corner_the_surface_model_sees_down_stays_down(self):
+        # (nothing stands at the road's two corners under Liben's bridge; those past them are not reached over them)
+        low = [[186.6], [186.7], [191.7], [191.8], [186.8], [186.7]]
+        xy = [(0, 0), (6, 0), (6, 9), (3, 9), (0, 9), (0, 4)]
+        deck = [{191.9}, {191.8}, set(), set(), {191.8}, {191.9}]
+        self.assertEqual(dtm.deck_ends(xy, low, deck), [[191.9], [191.8], [191.7], [191.8], [191.8], [191.9]])
+        foot = dtm.seen_low(low, [191.9, 186.4, 191.7, 191.8, 187.1, 199.0])
+        self.assertEqual(foot, [False, True, True, True, True, False])
+        self.assertEqual(dtm.deck_ends(xy, low, deck, foot=foot), low)
+        # (no height of the surface model: the outline alone decides; a corner with no height has none to keep)
+        self.assertEqual(dtm.seen_low([[186.6], []], [float("nan"), 186.0]), [False, False])
+        # (a corner up on the deck's line, seen there, is at no foot: the way on past it stays open)
+        up = [[202.6], [205.2], [206.1], [205.9], [205.9]]
+        got = dtm.deck_ends([(0, 0), (0, 5), (0, 10), (4, 10), (4, 0)], up, [{206.6}, {205.2}, set(), set(), set()],
+                            foot=[False, True, True, True, True])
+        self.assertEqual(got[0], [206.6])
+        # (and one seen down between two up there is no step off the deck's line)
+        xy, cands = [(0, 0), (1, 0), (6, 0), (6, 9), (0, 9)], [[202.6], [202.6], [205.9], [205.9], [205.9]]
+        got = dtm.deck_ends(xy, cands, [{205.9}, set(), set(), set(), set()], foot=[False, True, False, False, False])
+        self.assertEqual(got, [[205.9], [202.6], [205.9], [205.9], [205.9]])
+
     def test_a_corner_with_no_height_stays_without_one(self):
         own = [[], [205.9], [205.9], [], [205.9]]
         self.assertEqual(dtm.deck_ends(self.XY, own, [{206.0}, set(), set(), {206.0}, set()]), own)

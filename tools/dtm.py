@@ -43,12 +43,13 @@ BOUNDARY_CELL = 5  # m, candidates checks this cell and its eight neighbours
 class OutlineCache:
     """Heights before citywide ground corrections. District borders can share boundary lines."""
 
-    def __init__(self, path, frame, terrain, zgrid, decks=()):
+    def __init__(self, path, frame, terrain, zgrid, decks=(), surface=None):
         import hashlib
         import city_cache
         import ipr_dtm
-        self.store = city_cache.Store(path, ("dtm", "geo", "ipr_dtm", "ipr_pits", "sources", "zps_ground"),
-                                      [frame.E0, frame.N0, city_cache.file_hash(terrain), ipr_dtm.PILLOW_LZW,
+        self.store = city_cache.Store(path, ("dtm", "geo", "ipr_dsm", "ipr_dtm", "ipr_pits", "sources", "zps_ground"),
+                                      [frame.E0, frame.N0, city_cache.file_hash(terrain),
+                                       surface and city_cache.file_hash(surface), ipr_dtm.PILLOW_LZW,
                                        getattr(getattr(ipr_dtm, "Image", None), "__version__", None)])
         # Group 40 x 40 search cells for hashing. Include points from every
         # district and level, including the higher decks that can mask a road.
@@ -95,7 +96,7 @@ CITY_STEP = 2.0  # m: the city's tracks as points this far apart, as a line's pa
 # corner of a 40 m cell missed it, and 38 areas at the corridor's edge that the lines have)
 
 
-def deck_ends(xy, cands, deck, reach=OWN_REACH, under=None):
+def deck_ends(xy, cands, deck, reach=OWN_REACH, under=None, foot=None):
     """The corners of a ground-level outline that meets a deck's end, up at the deck: [heights] as `cands`, one height a
     corner, `deck` the upper levels' lines' heights at each. Where a bridge lands, the sidewalk beside the road shares its
     corners with the deck over a stream or a street below, and the line of the ground level there is the one at the
@@ -105,15 +106,20 @@ def deck_ends(xy, cands, deck, reach=OWN_REACH, under=None):
     have there, before one of its own down here, the corner takes that height. A road that runs on under the deck has its
     own corners down there too (Divadelni, #446) and stays, and so does a corner whose side of the outline lies `under`
     the deck, which hides it. From the corners taken up it goes on to the next ones along the deck: the trams' ground at
-    Krejcarek lay at the foot of the 34 m of wall its track climbs to the bridge on, 8 m under the rails. Then the corners left down between a corner it took up and
-    the next one up there, at most PIT_GAP m on: the wall's foot a step off the deck's line, where the deck has no
-    height of its own (0.9 m beside the same corner at Pod Jezerkou). They go up onto the line between the two."""
+    Krejcarek lay at the foot of the 34 m of wall its track climbs to the bridge on, 8 m under the rails. Then the
+    corners left down between a corner it took up and the next one up there, at most PIT_GAP m on: the wall's foot a step
+    off the deck's line, where the deck has no height of its own (0.9 m beside the same corner at Pod Jezerkou). They go
+    up onto the line between the two. A corner at its `foot` stays, and the outline comes down there: the surface model
+    sees nothing above it on its side (seen_low)."""
     n, out = len(xy), [list(c) for c in cands]
+    # (a corner up on the deck's line is at no foot, though the surface model has it at its height too)
+    foot = [foot is not None and foot[i] and bool(cands[i]) and not any(abs(v - cands[i][0]) < DECK_AT for v in deck[i])
+            for i in range(n)]
     was = None
     while out != was:   # (each turn takes corners up, to one of the deck's heights: it ends)
         was = [list(c) for c in out]
         for i in range(n):
-            if not deck[i] or not was[i] or (under is not None and under[i]):
+            if not deck[i] or not was[i] or foot[i] or (under is not None and under[i]):
                 continue
             for s in (1, -1):
                 d, j = 0.0, i
@@ -129,7 +135,7 @@ def deck_ends(xy, cands, deck, reach=OWN_REACH, under=None):
                     if own - was[i][0] > PIT and abs(z - own) < DECK_AT:
                         out[i] = [z]
                         break
-                    if not deck[j]:
+                    if not deck[j] or foot[j]:
                         break
                 if out[i] != was[i]:
                     break
@@ -147,7 +153,7 @@ def deck_ends(xy, cands, deck, reach=OWN_REACH, under=None):
                     break
                 if not ends[j]:
                     continue
-                if top - ends[j][0] > PIT:
+                if top - ends[j][0] > PIT and not foot[j]:
                     low.append((j, d))
                     continue
                 if abs(ends[j][0] - top) < DECK_AT:
@@ -155,6 +161,13 @@ def deck_ends(xy, cands, deck, reach=OWN_REACH, under=None):
                         out[q] = [round(top + (ends[j][0] - top) * at / d, 2)]
                 break
     return out
+
+
+def seen_low(cands, surface):
+    """Whether the surface model's height beside each corner (tools/ipr_dsm.py, NaN where it has none) is the corner's
+    own or under it: it sees a bridge's end and whatever else stands there, so nothing does (the road under Liben's
+    bridge, 5 m down)."""
+    return [bool(c) and bool(z < c[0] + DECK_AT) for c, z in zip(cands, surface)]
 
 
 def city_place(root=ROOT):
@@ -423,6 +436,12 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     # (the IPR 1 m terrain: the ground level's reference, the spikes' judge, the kerbs' reference below; as it is: the
     # pits' fills are built from this step's areas, tools/ipr_pits.py)
     _ipr = IprDtm(fills=None)
+    # (and its surface model, where the snapshot's copy is: what stands at a bridge's end, deck_ends, and the decks below)
+    from ipr_dsm import IprDsm  # noqa: E402
+    try:
+        _dsm = IprDsm()
+    except SystemExit:
+        _dsm = None
 
 
     def terrain(x, y):
@@ -512,11 +531,12 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
             cands = [[min(c, key=lambda z: abs(z - g))] if len(c) > 1 else c for c, g in zip(cands, ref)]
             nonlocal n_ends
             m = len(r) - (len(r) > 1 and r[0][:2] == r[-1][:2])
-            under = None
+            under = foot = None
             if decks is not None and m >= 3 and any(deck[:m]):
                 pin = zps_ground.inner_points(np.array([p[:2] for p in r[:m]], float))[0]
                 under = shapely.contains_xy(decks, pin[:, 0], pin[:, 1])
-            ends = deck_ends([p[:2] for p in r[:m]], cands[:m], deck[:m], under=under)
+                foot = None if _dsm is None else seen_low(cands[:m], _dsm.sample(pin[:, 0], pin[:, 1]))
+            ends = deck_ends([p[:2] for p in r[:m]], cands[:m], deck[:m], under=under, foot=foot)
             n_ends += sum(1 for a, b in zip(cands, ends) if a != b)
             cands = ends + ends[:len(cands) - m]
         zs = ring_heights(cands)
@@ -612,7 +632,7 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
         import city_cache
         path = city_cache.directory("survey-outlines")
         if path:
-            cache = OutlineCache(path, F, _ipr.f.name, zgrid, deck_rings)
+            cache = OutlineCache(path, F, _ipr.f.name, zgrid, deck_rings, _dsm and _dsm.f.name)
     totals, spikes, stray = Counter(), Counter(), Counter()
     reused = 0
     for batch in batches:
@@ -723,10 +743,7 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     _ramps_before = zps_decks.ramps(areas, _city_ground)
     # (IPR's surface model where neither a model nor the rails are, under no building, roof or tree's crown, #1018)
     _surface = None
-    try:
-        from ipr_dsm import IprDsm  # noqa: E402
-        _dsm = IprDsm()
-    except SystemExit:
+    if _dsm is None:
         print("decks: no surface model (raw/ipr-dsm): only the models and the rails check the decks")
     else:
         _lifted = [a for a in areas if a["l"] >= 1 and len(a["r"]) >= 3]
