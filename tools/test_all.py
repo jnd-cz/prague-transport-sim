@@ -238,10 +238,10 @@ INDEPENDENT = ("test_ground_mesh.py", "test_rebuild.py", "test_line_heights.py",
 # Opt-in pilot (#1441). Separate processes, private browsers and ephemeral ports. Start long drives
 # first. Unknown files, frame-rate checks, screenshots and tests of the queue itself stay serial.
 PAGE_PAIRS = tuple(f"test_{name}.py" for name in """
-    run_depot city_signals ground_at speed_switches run_passengers run_turns fleet
+    run_depot ground_at speed_switches run_passengers run_turns fleet
     bed_surface_page run_walkers run_passes run_end run_ride run_termini run_crowd run_picker
     city_fleet city_give_way city_lists city_queue city_rest_clear city_ride_traffic city_rules
-    city_termini city_trams city_watch crossing_check day_routes edge_limits edge_lists_js
+    city_termini city_trams crossing_check day_routes edge_limits edge_lists_js
     far_ground features_page follow footways giveway graph_route ground_tiles gtfs_runs_js
     height_styles junction lanes line_junctions lint_decks network_layer
     off_route passengers pedestrian_crossings people placement_along placement_page

@@ -188,7 +188,7 @@ class BrowserFeedback(unittest.TestCase):
         self.assertFalse(test_all.TIMINGS.intersection(test_all.PAGE_PAIRS))
         self.assertEqual(len(set(test_all.PAGE_PAIRS)), len(test_all.PAGE_PAIRS))
         self.assertTrue(test_all.TIMINGS.isdisjoint(test_all.PAGE_PAIRS))
-        self.assertNotIn("test_skip_wait.py", test_all.PAGE_PAIRS)  # real-time pace assertion
+        self.assertTrue({"test_skip_wait.py", "test_city_watch.py", "test_city_signals.py"}.isdisjoint(test_all.PAGE_PAIRS))
         for name in test_all.PAGE_PAIRS:
             self.assertTrue((Path(test_all.TOOLS) / name).exists(), name)
 

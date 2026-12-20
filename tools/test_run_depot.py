@@ -44,6 +44,9 @@ START = """() => {
 DRIVE = """async ([dt, n, acc]) => {
   const A = window.ride, G = A.game, R = A.ride, L = R.line;
   A.paused = true;
+  // Only the simulation advances between batches, with no rendering assertions in this drive.
+  window.headless = true;
+  window.headlessDraw = false;
   if (!A.pilot) {
     const { Autopilot } = await import('/src/autopilot.js');
     A.pilot = new Autopilot();
