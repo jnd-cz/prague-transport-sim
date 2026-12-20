@@ -114,6 +114,10 @@ def main_test(base):
         page.wait_for_function("() => document.getElementById('menu').classList.contains('hidden')", timeout=20000)
         d = page.evaluate(NOW)
         check(d["id"] == id0 and d["paused"], f"Back to menu, Continue: the same ride, paused ({d['id']} = {id0})")
+        page.evaluate("""() => {
+          const a = window.ride;
+          window.oldRide = [a.game, a.model, a.traffic?.traffic].filter(Boolean).map(x => new WeakRef(x));
+        }""")
 
         # Start over the kept run with points: said once, the second Start begins
         to_menu()
@@ -124,6 +128,12 @@ def main_test(base):
         page.click("#btnStart")
         page.wait_for_function(f"() => window.cityPage.ride && window.cityPage.ride.id !== {json.dumps(id0)}")
         check(not page.evaluate(MENU), "the second Start begins the run picked")
+        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))")
+        cdp = ctx.new_cdp_session(page)
+        for _ in range(2):
+            cdp.send("HeapProfiler.collectGarbage")
+        check(page.evaluate("oldRide.every(ref => !ref.deref())"), "the replaced run is collectible")
+        cdp.detach()
 
         # a free ride guided to an end stop: kept, reloaded, continued with its guide and clock
         page.goto(f"{base}/index.html?line=city&radio=0&trams=0&from={JUNCTION[0]}&to={JUNCTION[1]}")

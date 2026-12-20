@@ -129,6 +129,7 @@ export class PerfTest {
           fps: s.pacing?.fps ?? s.fps, gameRate: s.pacing?.gameRate ?? s.gameRate,
           cpuMs: s.cpuMs, simMs: s.cpuSim, trafficMs: s.parts?.traffic?.ms, gpuMs: s.gpu?.draw?.p50,
           maxMs: s.pacing?.maxMs, size: [P.canvas.width, P.canvas.height],
+          heapPeakMB: s.heapPeakMB, renderPeak: s.renderPeak,
         };
       }
       if (pt.primary) {
@@ -143,7 +144,8 @@ export class PerfTest {
       pt.phase = 'wait'; pt.t2 = now; pt.wait = { n: 0, sum: 0 };
     } else if (pt.phase === 'wait' && now - pt.t2 > PT_WAIT) {
       if (!['medium', 'high'].includes(pt.sample?.level)) { this.finish(pt); return; }
-      pt.phase = 'restart';
+      this.test = null;
+      testPhase('restart');
       game.paused = true;
       // Retain the measurements only. The first game's world can be collected during the replay.
       const { meta, sum, sample, wait } = pt;
@@ -171,6 +173,7 @@ export class PerfTest {
     this.test = null;
     P.game.paused = true;
     P.hud.show(false);
+    P.release?.();
     const sum = { ...pt.sum, ...(GFX.key ? { gfx: GFX.key } : {}),
       ...(pt.wait.n ? { drawWaitMs: Math.round(10 * pt.wait.sum / pt.wait.n) / 10 } : {}),
       ...(low?.level === 'low' ? { trafficComparison: { baseline: pt.sample, low } } : {}) }, m = machine(renderer);
@@ -255,6 +258,11 @@ export class CityPerfTest extends PerfTest {
   // failed(why) the test not begun
   constructor(page) { super(page, { buttons: false }); }
 
+  cancel() {
+    if (this.test) testPhase('cancel');
+    this.test = null;
+  }
+
   async start(reference = true, primary = null) {
     const P = this.page;
     let ref = null, date = null;
@@ -264,7 +272,7 @@ export class CityPerfTest extends PerfTest {
       ref = cityReference(ctx.day, new Set(ctx.routes.routes.filter((r) => r.status === 'covered').map((r) => r.shape)));
     } catch (e) { console.warn('the city\'s performance test: the timetable not read', e); }
     if (!ref) {
-      if (primary) { this.test = null; testPhase('cancel'); }
+      if (primary) { this.test = null; testPhase('cancel'); P.release(); }
       P.failed(t('pt.noCity', { line: REF_LINE, stop: REF_STOP }));
       return;
     }
@@ -272,7 +280,7 @@ export class CityPerfTest extends PerfTest {
     $('optModel').value = REF_MODEL;
     window.runSeed = 1;
     let ride = null;
-    try { ride = await P.begin(`?trip=${encodeURIComponent(ref.id)}&stop=${ref.si}${primary ? '&traffic=low' : ''}`); } finally {
+    try { ride = await P.begin(`?trip=${encodeURIComponent(ref.id)}&stop=${ref.si}${primary ? '&traffic=low' : ''}`, !!primary); } finally {
       delete window.runSeed;
       $('optModel').value = keep;
     }

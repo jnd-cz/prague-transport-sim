@@ -866,7 +866,11 @@ export class CityTrams {
   }
 
   // every tram driven taken off the graph and out of the world (the player's ride ended, src/cityDrive.js, #1202)
-  clear() { for (const [v, n] of [...this.near]) this._drop(v, n); }
+  clear() {
+    for (const [v, n] of this.near) this._drop(v, n);
+    for (const model of this.models.values()) disposeModel(model);
+    this.models.clear();
+  }
 
   _at(R, q) {
     const s = Math.max(0, Math.min(R.length, q)), p = R.pieces[R.index(s)], off = p.from + (s - p.s0) * p.k;

@@ -159,11 +159,16 @@ class NoteTest(unittest.TestCase):
         self.assertRegex(rows[1], r"^Intel Arc A770\s+Firefox\s+city ref\s+alpha-7\s+1\s+30\s", "\n".join(rows))
         self.assertRegex(rows[2], r"^Intel Arc A770\s+Firefox\s+reference\s+alpha-7\s+1\s+40\s", "\n".join(rows))
         measured = {**city, "pacing": {"frames": 500, "over33": 4, "gaps250": 1, "maxMs": 300, "fps": 29.5, "gameRate": 0.98},
+                    "renderPeak": {"geometries": 804, "textures": 187},
                     "mirror": {"fresh": 250, "freshMs": 4, "cached": 250, "cachedMs": 0.2}}
         rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
                                                "perftest": {**measured, "traffic": level}}) for level in ("low", "high")])
         self.assertIn("    traffic high", rows)
         self.assertIn("    traffic low", rows)
+        self.assertIn("    peaks in latest run  804 geometries, 187 textures", rows)
+        peaks = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
+                                               "perftest": {**measured, "heapPeakMB": 975}})])
+        self.assertIn("    peaks in latest run  804 geometries, 187 textures, sampled JS heap 975 MB", peaks)
         clocks = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
                                                    "perftest": {**measured, "traffic": "medium", **extra}})
                                       for extra in ({}, {"carHz": 30, "walkHz": 15})])
