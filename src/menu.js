@@ -36,7 +36,18 @@ const PAD_SVG = '<svg viewBox="40 -12 480 255" role="img" aria-hidden="true">'
     + `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" fill="#fff">${PAD_NAME[i]}</text>`).join('') + '</svg>';
 
 const $ = (id) => document.getElementById(id);
-const read = () => { try { const o = JSON.parse(localStorage.getItem(STORE) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+// "Automatic" became the Traffic's default on 2026-12-20 (#705). Medium was the default until then, and a player who
+// tried another level and came back has it kept, so a Medium kept from before is no choice against automatic: it is
+// dropped once and the store marked (`trafficAuto`), so a Medium picked since holds. Low, High and Off stay.
+const sinceAuto = (o) => {
+  if (!o.trafficAuto) { if (o.values?.optTraffic === 'medium') delete o.values.optTraffic; o.trafficAuto = 1; }
+  return o;
+};
+const read = () => {
+  let o = {};
+  try { const kept = JSON.parse(localStorage.getItem(STORE) || '{}'); if (kept && typeof kept === 'object') o = kept; } catch { /* none kept */ }
+  return sinceAuto(o);
+};
 const write = (o) => { try { localStorage.setItem(STORE, JSON.stringify(o)); } catch { /* storage unavailable */ } };
 const valueOf = (el) => (el.type === 'checkbox' ? el.checked : el.value);
 // a kept control's value by its id, for a page that never opens the menu (the free ride, src/cityDrive.js); undefined: none kept

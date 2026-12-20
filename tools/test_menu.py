@@ -141,6 +141,37 @@ class Menu(unittest.TestCase):
         self.assertIsNone(page.evaluate("localStorage.getItem('tram.fleet')"), "Reset clears the old keys too")
         self.assertEqual(page.errors, [])
 
+    def test_a_medium_kept_before_automatic_existed_is_automatic(self):
+        # (#705: Medium was the default until 2026-12-20, kept by whoever tried another level and came back)
+        page = self.open()
+
+        def kept(values):
+            page.evaluate("v => localStorage.setItem('tram.settings', JSON.stringify(v))", values)
+            page.reload()
+            page.wait_for_function(MENU, timeout=240000)
+            return page.input_value("#optTraffic"), page.input_value("#optWeather")
+
+        self.assertEqual(kept({"values": {"optTraffic": "medium", "optWeather": "snow"}}), ("auto", "snow"),
+                         "an old kept Medium is automatic, the rest as kept")
+        self.assertEqual(kept({"values": {"optTraffic": "low"}}), ("low", "dry"), "an old kept Low was a choice")
+        self.assertEqual(kept({"values": {"optTraffic": "medium"}}), ("auto", "dry"))
+        page.click("#tabGameplay")
+        page.select_option("#optTraffic", "medium")
+        store = page.evaluate("JSON.parse(localStorage.getItem('tram.settings'))")
+        self.assertEqual((store["values"]["optTraffic"], store["trafficAuto"]), ("medium", 1), store)
+        page.reload()
+        page.wait_for_function(MENU, timeout=240000)
+        self.assertEqual(page.input_value("#optTraffic"), "medium", "a Medium picked since holds")
+        page.evaluate("localStorage.setItem('tram.settings', '{broken')")
+        page.reload()
+        page.wait_for_function(MENU, timeout=240000)
+        page.click("#tabGameplay")
+        page.select_option("#optTraffic", "medium")
+        page.reload()
+        page.wait_for_function(MENU, timeout=240000)
+        self.assertEqual(page.input_value("#optTraffic"), "medium", "and after a store that could not be read")
+        self.assertEqual(page.errors, [])
+
     def test_the_key_table_drives_the_list_and_the_game(self):
         page = self.open()
         page.click("#tabControls")
