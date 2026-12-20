@@ -119,13 +119,17 @@ class MirrorTests(unittest.TestCase):
 
     def test_frames_slower_than_30_hz_capture_in_every_other_frame(self):
         # (#705: a slow machine drew the mirror's picture in every frame, a second walk of the scene)
-        r = self.page.evaluate('''() => [20,25,30].map(hz => {
+        # (down to 4 frames a second: the N100's 9 to 11 were at the earlier limit of 100 ms between frames)
+        r = self.page.evaluate('''() => [5,8,10,12,20,25,30].map(hz => {
           const f=fixture(); for(let i=0;i<hz*3;i++) f.draw(i*1000/hz);
           return {hz,...f.mirror.stats};
         })''')
         for row in r:
             self.assertEqual(row['updates'],-(-row['hz']*3//2),row)
             self.assertEqual(row['presents'],row['hz']*3)
+        # (slower than that, a picture two frames old is too old: every frame draws it)
+        r = self.page.evaluate('''() => { const f=fixture(); for(let i=0;i<9;i++) f.draw(i*1000/3); return f.mirror.stats; }''')
+        self.assertEqual(r['updates'],9)
 
     def test_hidden_frame_is_not_drawn_and_resizing_fills_new_target_before_presenting(self):
         r = self.page.evaluate('''() => {

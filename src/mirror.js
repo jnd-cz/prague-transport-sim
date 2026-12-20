@@ -8,8 +8,10 @@ const PERIOD = 1000 / 30, FAR = 300;
 // A machine whose frames come slower than the mirror's 30 Hz drew the mirror's picture in every frame: a second walk
 // of the scene, 46 % of the main draw's time on the processor (the city's page, the CPU slowed four times, #705).
 // There it draws in every other frame, while the frames come under SLOW ms apart (a picture older than that is
-// drawn anew whatever the last frame did).
-const SLOW = 100;
+// drawn anew whatever the last frame did). SLOW was 100 ms until 2026-12-20: the tester's N100 draws 9 to 11 frames
+// a second, right at that limit, and drew the mirror in about four frames of five (8.0 ms a frame of 9.9 ms a
+// picture, #705). At 250 ms the rule holds down to 4 frames a second, where the mirror shows 2 pictures a second.
+const SLOW = 250;
 
 export class Mirror {
   constructor(renderer, scene, element, hidden = []) {
