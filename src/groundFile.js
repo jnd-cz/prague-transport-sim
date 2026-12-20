@@ -287,7 +287,7 @@ export class GroundTiles {
     const k = this.keyAt(x, y);
     if (!this.pinned?.has(k)) return null;
     const lk = this.lookups.get(k);
-    return lk ? lk.height(x, y) : null;
+    return lk ? lk.height(x, y, true) : null;
   }
   // fn() now where (x, y)'s tile holds its lookup, else once it comes (the window reaches it); where the file has no tile
   // there, now (the 10 m grid answers). What Start places off the track settles on the drawn ground this way, without
@@ -430,13 +430,39 @@ export class GroundLookup {
     this.coverSet = new Set(lk.cover);
     this.hitZ = 0;
   }
+  // Traffic repeatedly samples the same dense 16 m cells. Mark the 4 x 4 subcells
+  // each triangle can touch in two bytes, only for cells traffic actually visits.
+  _mask(k, i, j) {
+    const { start, vx, vy, tv, tris } = this, first = start[k], n = start[k + 1] - first;
+    const masks = new Uint16Array(n), scale = 4 / this.cell;
+    // Include a millimetre at each edge, more than two negative barycentric
+    // weights of 1e-7 across even a full 500 m tile. Keep original triangle order.
+    for (let s = 0; s < n; s++) {
+      const t = 3 * tris[first + s], a = tv[t], b = tv[t + 1], c = tv[t + 2];
+      const x0 = Math.max(0, Math.floor((Math.min(vx[a], vx[b], vx[c]) - 0.001) * scale) - i * 4);
+      const x1 = Math.min(3, Math.floor((Math.max(vx[a], vx[b], vx[c]) + 0.001) * scale) - i * 4);
+      const y0 = Math.max(0, Math.floor((Math.min(vy[a], vy[b], vy[c]) - 0.001) * scale) - j * 4);
+      const y1 = Math.min(3, Math.floor((Math.max(vy[a], vy[b], vy[c]) + 0.001) * scale) - j * 4);
+      const row = (2 << x1) - (1 << x0);
+      for (let y = y0; y <= y1; y++) masks[s] |= row << (4 * y);
+    }
+    return masks;
+  }
   // (the triangle, its height in this.hitZ; -1 off the ground)
-  _find(x, y) {
+  _find(x, y, traffic = false) {
     const px = x - this.x0, py = y - this.y0, i = Math.floor(px / this.cell), j = Math.floor(py / this.cell);
     if (i < 0 || j < 0 || i >= this.nx || j >= this.ny) return -1;
     const { vx, vy, vz, tv, tris } = this, k = j * this.nx + i;
     let best = -1, bz = 0;
-    for (let s = this.start[k], e = this.start[k + 1]; s < e; s++) {
+    const first = this.start[k], end = this.start[k + 1];
+    let mask, bit;
+    if (traffic && end - first >= 24) {
+      const cells = this.masks ||= [];
+      mask = cells[k] ||= this._mask(k, i, j);
+      bit = 1 << ((Math.floor(px * 4 / this.cell) & 3) + 4 * (Math.floor(py * 4 / this.cell) & 3));
+    }
+    for (let s = first; s < end; s++) {
+      if (mask && !(mask[s - first] & bit)) continue;
       const t = 3 * tris[s], a = tv[t], b = tv[t + 1], c = tv[t + 2];
       const ax = vx[a], ay = vy[a], bx = vx[b], by = vy[b], cx = vx[c], cy = vy[c];
       const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
@@ -450,7 +476,7 @@ export class GroundLookup {
     this.hitZ = bz;
     return best;
   }
-  height(x, y) { return this._find(x, y) < 0 ? null : this.hitZ; }
+  height(x, y, traffic = false) { return this._find(x, y, traffic) < 0 ? null : this.hitZ; }
   // the survey at (x, y): { z, c } (its class: 'road', 'sidewalk', …), null where the ground is not the survey's
   survey(x, y) {
     const t = this._find(x, y);
