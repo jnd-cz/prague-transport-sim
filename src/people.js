@@ -63,7 +63,8 @@ const unit = (n, k) => (Math.imul(n + k, 0x85ebca6b) >>> 0) / 4294967296;
 export const buildOf = (n) => [0.92 + 0.16 * unit(n, 11), 0.88 + 0.17 * unit(n, 3)];
 function rescale(m, w, h) { // (keeps the rotation and the position)
   const e = m.elements;
-  for (const [c, k] of [[0, w], [4, h], [8, w]]) {
+  for (let c = 0; c <= 8; c += 4) {
+    const k = c === 4 ? h : w;
     const f = k / (Math.hypot(e[c], e[c + 1], e[c + 2]) || 1);
     e[c] *= f; e[c + 1] *= f; e[c + 2] *= f;
   }
@@ -180,6 +181,7 @@ export class People {
     this.pool = [];
     this.track = new Map(); // key -> { x, z, dist, speed, heading, t, seen }
     this.recs = [];
+    this.crowdRecords = [];
     this.mats = []; // reused matrices and colours, one per record
     this.colors = [];
     this.cam = new THREE.Vector3();
@@ -249,14 +251,21 @@ export class People {
       if (e[0] === 0 && e[5] === 0 && e[10] === 0) continue; // (an empty slot: scale 0)
       // (the stop crowd's people are drawn in order of their stops, so their index shifts when a stop
       // drops out of range: keyed, and their hair and trousers chosen, by where they stand)
-      const { key, n } = slot ? slot.person || { key: slot, n: i } : crowdPerson(e[12], e[14]);
+      const person = slot ? slot.person : crowdPerson(e[12], e[14]);
+      const key = person ? person.key : slot, n = person ? person.n : i;
       if (boarded?.has(key)) continue;
       const shirt = this._color(this.recs.length);
       if (!this.mint && crowd.instanceColor) crowd.getColorAt(i, shirt);
       // Only ambient footway slots. Stop crowds can board the high-floor fleet.
       const stroller = !slot?.person && !!slot?.walk && i % 23 === 3;
       const chair = !!this.mint && !slot?.person && !!slot?.walk && i % 69 === 11;
-      this.recs.push({ key, m, x: e[12], y: e[13], z: e[14], shirt, n, box: null, stroller, chair });
+      // Boarding can move a different person into this slot. A record already
+      // handed to another view must keep the original person's identity.
+      const index = this.crowdCount++, old = this.crowdRecords[index];
+      const r = old && old.key === key ? old : (this.crowdRecords[index] = { key, box: null });
+      r.m = m; r.x = e[12]; r.y = e[13]; r.z = e[14]; r.shirt = shirt; r.n = n;
+      r.stroller = stroller; r.chair = chair;
+      this.recs.push(r);
     }
   }
 
@@ -273,6 +282,7 @@ export class People {
   // passengers: our set's, src/passengerView.js sync's { recs, cars }
   sync(camera, trafficView, gameView, mirror = null, passengers = null) {
     this.recs.length = 0;
+    this.crowdCount = 0;
     if (trafficView) this._crowd(trafficView.crowd, trafficView.traffic.slots || []);
     const game = gameView?.game;
     if (game) {
@@ -288,6 +298,7 @@ export class People {
       if (gameView.driver) this._box(gameView.driver, game.action, 3000);
     }
     const t = game ? game.clock : 0, sweep = ++this.sweep;
+    this.crowdRecords.length = this.crowdCount; // release disappeared slots, including the last ride
     // how far each one moved since the last drawn frame: speed, walk phase, and the box figures' heading
     for (const r of this.recs) {
       let s = this.track.get(r.key);
@@ -304,7 +315,11 @@ export class People {
       s.x = r.x; s.z = r.z; s.t = t; s.seen = sweep;
       r.s = s;
       if (r.box) r.m.makeRotationY(s.heading).setPosition(r.x, r.y, r.z);
-      [r.w, r.h] = r.chair ? [1, 1] : buildOf(r.n);
+      if (s.w === undefined || s.build !== r.n || s.chair !== r.chair) {
+        s.build = r.n; s.chair = r.chair;
+        [s.w, s.h] = r.chair ? [1, 1] : buildOf(r.n);
+      }
+      r.w = s.w; r.h = s.h;
       rescale(r.m, r.w, r.h);
     }
     for (const [k, s] of this.track) if (s.seen !== sweep) this.track.delete(k);
