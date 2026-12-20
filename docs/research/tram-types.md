@@ -5,7 +5,7 @@ Research of 2026-12-01: read-only web research in two rounds, plus the documents
 
 **Verdict.** Besides the T3SUCS's TR 37, the project now holds the maker's equipment manuals of the KT8D5 (UA22P, in
 full), the K2 (UA 12) and the Soviet T6B5 (UB26P, a TV3 relative), all scans; the UA 12 and UB26P step tables were read
-on 2026-12-03 (#1007, §§ 2, 4), the UA22P's are not yet. It also holds the limits but not
+on 2026-12-03 (#1007, §§ 2, 4), and the UA22P drive and ZVRZ tables on 2026-12-18 (#1420, § 4). It also holds the limits but not
 the step tables of the TV Progress choppers that drive more than half of Prague's fleet; every other type needs
 estimates, a ride or a book. **Build order:** the T2R first (the TR 37
 unchanged), then the TV Progress class on the T3 body (T3R.P, T3R.PLF), the T3M, the TV3 cars from their manual
@@ -31,7 +31,7 @@ every T3R.P has the CDC 100B container (§5).
 | **KT4** | prototypes tested 1973–74 → never in service | ČKD OA22, 101 positions; 5 pedal steps, step 1 240 A; 30–60 A preparation | 4 × TE 022(H), 40–45.5 kW [conflict] | `raw/reference/books/rozvodiuk-2017-energospozhyvannia.pdf`; `raw/reference/web/depo-vn/kt4su.html` | steps 2–5, brake steps → ČKD KT4SU manuals (not online), Köhler 2009 | Estimates; no Prague service |
 | **T3M** (T3M2-DVC) | 8005–8106 (1976–81), 8003 → 13 | ČKD TV1: two choppers, 25–400 Hz; pedals as set-points; ammeter 100–520 A drive, 80–360 A brake, 0 A coasting | 4 × TE 022 [D] | `raw/reference/DPP_ucebnice_T3.pdf`; Krupička; rides of 8088 | pedal-to-set-point map → NDK books; no TV1 manual is known | Estimates |
 | **T6A5** | 8601–8750 → retired 19 Jun 2021 | ČKD TV3, regulator GC 56P; hand lever 7 drive (130–550 A), 0, 7 brake (110–440 A), 8–9 rail brakes | 4 × TE 023 A01, 45 kW, 300 V, 175 A | `raw/reference/dpp/ucebnice_t6a5.pdf`; the UA22P set (same regulator family) | gear ratio | Build from the TV3 class |
-| **KT8D5** | 9001–9048 → all rebuilt as R.N2P; DPMK Košice ran 11 originals in 2020 | ČKD UA22P (TV3): regulator GC23PC, controller HH84/HH99, 4 choppers PE15A-B; 7 drive steps of 60–330 A per motor group | 8 × TE 023, 45 kW | `raw/reference/ckd-kt8d5/` (the maker's full manual) | reading the scans; gear ratio | **Documented in full** |
+| **KT8D5** | 9001–9048 → all rebuilt as R.N2P; DPMK Košice ran 11 originals in 2020 | ČKD UA22P (TV3): regulator GC23PC, controller HH84/HH99, 4 choppers PE15A-B; 7 drive steps of 60–330 A per motor group | 8 × TE 023, 45 kW | `raw/reference/ckd-kt8d5/` (the maker's full manual) | 330 A request vs 300 A PE15 rating | **Documented in full** |
 | **T3R.P, T3R.PV, T3R.PLF** | from 2000 → 298 and 76 | TV Progress: one IGBT container per bogie (CDC 100B, 100BP; PLF 161P NF); pedals, 7 + 7 coded steps, about 35 positions by depth; drive 60–250 A, brake 48–200 A per bogie | 4 × TE 022 kept | DPP T3 textbook pp. 15–21; `raw/reference/cegelec/` | position-to-current table → DPP, Electric Components; the analogue (RDC) cars as their own subtype (§5) | Estimates (narrow) |
 | **KT8D5R.N2P** | from 2004 → 60 | 4 × TV Progress (CDC 130P); hand lever 7 drive, 0, 7 brake to parking, 2 rail-brake steps | 8 × TE 023, 45 kW | `raw/reference/dpp/ucebnice_kt8d5rn2p.pdf`; `raw/reference/theses/sihlovec-2017-cvut.pdf` | as the T3R.P; gear ratio [conflict] | After the T3R.P, on the KT8D5's body |
 | **14T, 15T, 52T** | → 55, 250, 20 | Škoda three-phase drives: stepless lever, tempomat, ED brake to standstill | 6 × 90 kW; 16 × 46.6 kW PMSM; [?] | DPP textbooks (14T, 15T), the 52T test, Škoda sheets | effort and braking → rides with an accelerometer | Estimates, later |
@@ -221,8 +221,14 @@ anti-slip; no regeneration. The ČKD manual in Russian "with thyristor control" 
 a TV1 one, is the T6B5's UB26P (its file `T3MSU_EO_UB26P_-_1986`; below, T6A5), so no TV1 manual is known [S file
 name]. Missing: the pedal-to-set-point map, the step count, the per-bogie limits, the ED fade-out speed [?].
 
-**Where a TV1 schematic is (#963).** None is online: patents, Czech and foreign journals, theses and the forums were
-searched on 2026-12-01 [?]. Three 1980 articles by its designers list schematics, in print only (not in the NDK, MZK
+**TV1 power schematic (#963, #1420).** [Krupička Fig. 4, p. 18](https://dspace5.zcu.cz/bitstream/11025/27560/1/BP_Krupicka.pdf#page=18)
+shows one bogie [S]. Two series pairs in parallel share current through DT. C1 and L1 commutate the main switches,
+C4 starts the brake, R4 is 4.25 Ω and J2 switches a resistive shunt. The detailed ETR regulator wiring remains open.
+[DP kontakt, September 2016, pp. 14–15](https://www.dpp.cz/data/leaflets/documents/2020-04-17-12-05-55_09-Zari.pdf#page=14)
+identifies TV3 as the successor. See the [circuit comparison and calibration tables](tv1-tv3.md) and
+[interactive listening experiment](traction-lab/index.html) [E]. The lab runs separately from the game.
+
+Three 1980 articles by its designers list schematics, in print only (not in the NDK, MZK
 or the Czech Digital Library; the NTK probably holds them [E]) [S, the Czech article bibliography]:
 - J. Ryant, A. First, "Regulační a silové obvody tyristorového pulsního měniče pro modernizaci tramvají typu T3",
   *Elektrotechnický obzor* 69 (1980) no. 4, pp. 215–219, 5 schematics;
@@ -245,7 +251,7 @@ the match is [D]):
 
 For the sound [D]: under hysteresis control the chopping frequency is about f ≈ D(1−D)·U / (L·ΔI) (D the duty), so it
 rises from tens of hertz at the start to a ceiling near mid-duty and falls towards full conduction, as Krupička's
-25–400 Hz and Holub's Fig. 5 say. A magnetic-pickup recording of T3M 8080 (YouTube, "tratoi", 2026,
+25–400 Hz range permits. Holub's Fig. 5 is for an interleaved design. TV1's parallel branches alone do not prove interleaving. A magnetic-pickup recording of T3M 8080 (YouTube, "tratoi", 2026,
 https://www.youtube.com/watch?v=Yr-_eJywHCs) is described by its uploader as current hysteresis control with the
 frequency clamped near 435 Hz and the current read every 0.333 ms [S]. Liberec's 2012 release on 8106 recalls the 1993
 tests' 20 % energy saving and the car's "singing" tones when starting and braking
@@ -263,7 +269,14 @@ the controller `raw/reference/ckd-kt8d5/casti/KT8D5-10-Jizdni.a.brzdovy.radic.HH
 `KT8D5-26-Brzdovy.odpornik.R1.pdf`, and the diagrams `raw/reference/ckd-kt8d5/schemata/UA22P_trakcni_obvody.pdf`,
 `UA22P_spinaci_programy_radice.pdf` and `GC23PA_blokove_schema_regulatoru.pdf`.
 
-None has been read in detail yet [?]. Known from elsewhere [S]: Krupička's Tab. 7 (pp. 24–26): drive steps of 60, 105,
+**UA22P scans read for #1420 [S].** Ch. 02 pp. 5–9 gives the 7.36 gear ratio for its indicative table,
+a 60 A start and about 250 A/s rise. J2 switches the inductive shunt near full conduction on steps 3–7.
+Ch. 24-28 pp. 14–19 and 24-09 pp. 2–4 give full current bands of 40 A drive and 54 A brake.
+Ch. 25 pp. 2–4 gives C1 60 µF, L1 60 µH and 0–400 Hz variable power switching. The 2 kHz pulses
+trigger the gate. The top drive request exceeds the 300 A rating, so check the car's calibration before
+treating 330 A as delivered current. See the [report](tv1-tv3.md) for conflicting figures and scan links.
+
+Krupička's Tab. 7 (pp. 24–26) [S] agrees on drive steps of 60, 105,
 150, 195, 240, 285 and 330 A per motor group, 7 brake steps, the field held below the armature current above 50 km/h,
 the mechanical brake joining on brake steps 3–7 (stage 2 on 6–7). The MZV report pp. 56–57: one motor per axle, a
 bogie's two in series on one converter, a cardan shaft and a **two-stage gearbox**, the saloon heated mainly by the
@@ -292,7 +305,8 @@ notes in the session's `t6b5_ub26p_manual.md`; DjVu pages) [S]:
 - **Braking.** The electric brake works to about 4 km/h; below it the mechanical brake applies by itself on brake steps
   3–7, its stage 2 only on 6–7; step 7 is the pedal's latched parking position; two further steps put on the rear, then
   the front track brakes, the second with the bell.
-- **Chopper** (p19, p377): current held within a band of about 48 A "at a variable frequency up to 400 Hz"; at most
+- **Chopper** (pp. 19, 182, 374–377). PE20A/B uses variable frequency up to 400 Hz. The lab estimates a full band
+  of about 48 A from the faint p. 182, with separate drive and brake thresholds still unconfirmed. Ratings are at most
   200 Hz continuously in drive, 100 Hz in braking. Turn-off thyristor T2 with a 60 µH choke and a 60 µF capacitor; a 1
   mH, 600 µF line filter; a 3 mH smoothing reactor per motor circuit.
 - **Static converter 2-UKSBR-DB**, as the KT8D5's: 400 Hz ± 20 % (p115, checked on the page), noise class N75, no fan.
@@ -316,8 +330,11 @@ none of the T3M (TV1) gaps above. Against the UB26P notes it adds [S unless mark
   - beyond the latch the rail brakes come on: the second bogie's at about 29°, then the first bogie's at about 32°,
     with the bell.
   The step reaches the regulator as a 3-bit Gray code on wires 216–218, shared by both pedals (pp. 35, 56). The typed
-  table's row 3 is a typing error. These angles are the T6B5's: the T3M's "almost stepless" set-point is another
-  design.
+  table's row 3 duplicates row 7. ČKD ch. 24-15 p. 6 confirms 010 at 3 and 001 at 7. The ZVRZ-1B drive
+  column multiplied by 50 A/V gives all seven T6B5 currents [D]. These angles belong to the T6B5.
+- **Two cautions.** Prefer ČKD's variable ≤400 Hz to the 20–20,000 Hz printed on p. 13. Prefer C1 for
+  turn-off (pp. 6, 13–15, 55) over C2 in the p. 30 fault text. C2 starts braking. See the
+  [cross-checks](tv1-tv3.md#cross-checking-the-barnaul-book).
 - **The electric brake's end** (p. 25). Spring-applied brakes are held off by solenoids through contactors BR1 and BR2,
   which the brake-lock relay LO holds. LO's low-voltage coil is cut from brake step 6. Its current coil holds it while
   the brake current is above 120 A, reached at about 4 km/h. Then both contactors drop and the car brakes fully on the
@@ -345,10 +362,11 @@ none of the T3M (TV1) gaps above. Against the UB26P notes it adds [S unless mark
 - It gives the chopper frequency as "20–20000 Hz" (p. 13), legible but surely a typing error; keep the UB26P
   manual's 400 Hz.
 
-TE 023: 45 kW, 300 V, 175 A (https://imhd.sk/ba/vehicle-type-description/23/CKD-Tatra-T6); 45 kW at 3,910 min⁻¹ in Magdeburg's T6A2
-sheet `raw/reference/operators/mvb-typenblatt-t6a2.pdf` [S]. Gear ratio: the T6B5's 1:7.36 (UB26P p7); the T6A5's
-type table says 7.43 hypoid (tram-equipment.md § 8.2); the KT8D5's part 03 or the maintenance part 32 may give its own
-[?].
+ČKD ch. 03 pp. 2–3 gives TE 023 full-field 45 kW at 1,720 rpm, 300 V and 175 A. At 55% field the sheet
+gives 24 kW at 3,910 rpm and 100 A. Keep these separate from the T6A2 fleet sheet's 45 kW at 3,910 rpm.
+UB26P p. 7 and the original KT8D5 UA22P ch. 02 p. 6 use 7.36. Prague's T6A5 has a 7.43 hypoid gear.
+See [motor curves and gearing](tv1-tv3.md#motor-and-gearing-comparison) and
+[the T6B5 in the lab](tv1-tv3.md#the-t6b5-in-the-lab) for the three-car comparison.
 
 ## 5. IGBT choppers: TV Progress (T3R.P, T3R.PV, T3R.PLF, KT8D5R.N2P)
 
@@ -449,7 +467,7 @@ procedures [S, k-report, 2026-01].
 |---|---|---|
 | TE 022 rating | 40 kW continuous at 300 V, 150 A (1977 book; imhd; DPP) · 45 kW hourly at 150 A, 1,750 rpm (eltroll2) · 44 kW (Krupička Tab. 15; Freml) · 43 kW (DDR forums; Dresden's museum T4D-MT) | 40 kW continuous, 45 kW hourly [D]; ČKD's `raw/reference/ckd-t3su/T3SU-04-Trakcni.motor.TE.022.pdf` decides |
 | KT4 motors | 4 × 40 kW TE 022H (strassenbahn-online) · 45 kW (ru, uk.wiki; a Ploiești fan page) · 45.5 kW continuous (depo.vn.ua) | the TE 022's, as above [D] |
-| gear ratio | T3 1:7.43 (ČKD sheet, Prague), options 1:7.36 and 1:9.36 (1977 book) · KT4 65 km/h 1:7.36 (strassenbahn-online) vs 1:7.43 (depo.vn.ua) · KT8D5R.N2P 1:7.36 (Sihlovec, unsourced) on a two-stage gearbox (MZV) where the T3's is single-stage | T3 1:7.43; KT4 [?]; KT8D5 [?] → `raw/reference/ckd-kt8d5/` |
+| gear ratio | T3 1:7.43 (ČKD sheet, Prague), options 1:7.36 and 1:9.36 (1977 book) · KT4 65 km/h 1:7.36 (strassenbahn-online) vs 1:7.43 (depo.vn.ua) · KT8D5R.N2P 1:7.36 (Sihlovec, unsourced) on a two-stage gearbox (MZV) where the T3's is single-stage | T3 1:7.43; KT4 [?]; original KT8D5 1:7.36 for the UA22P current table [S ch. 02 p. 6], verify by fleet |
 | TE 023 | 45 kW, 300 V, 175 A (imhd; Sihlovec) · 45 kW at 3,910 min⁻¹ (MVB) · TE 026A02 46.8 kW for the T6A5 (cs.wiki) · 44 kW (Krupička) | 45 kW |
 | KT8D5R.N2P mass | 44 t (DPP 2009) · 43.1 t (DPP 2026) · 38.5 t (cs.wiki; Freml; Sihlovec) | 43.1 t (DPP) |
 | KT8D5 mass | 38 t (MZV) · 37 t (Miskolc) | [?] |
@@ -599,7 +617,7 @@ one public request on both forums, with an offer to scan on site, may find more 
 2. **Rides** with the accelerometer and a sound recorder: K2 7000 (or Bratislava's 317), a T3R.P (analogue and
    digital), a T3R.PLF, a T3M while some still run, a KT8D5R.N2P, the Škoda cars: they fix what no document gives.
 3. **The TV1 articles** (§4): copies of *Elektrotechnický obzor* 1980 nos. 4 and 7 and *Elektrotechnik* 1980 no. 2,
-   about 17 pages, from the NTK: the only route found to a TV1 schematic.
+   about 17 pages, from the NTK, for regulator detail beyond Krupička Fig. 4.
 4. **One NDK registration** (§9.2): Jansa 1987 (and 1983 pp. 54–56, which name the TV1), Linert/Fojtík/Mahel 2005,
    Mara 2001, *Železniční modelář* 1986 and 1988.
 5. **DPP** (training, archive): the T3R.P's position-to-current table, for the analogue (RDC) and the digital cars
