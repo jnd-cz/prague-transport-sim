@@ -127,7 +127,10 @@ export class Autopilot {
     // line 9 seed 5, #265. Slippery rail only: its gentler braking plan puts the braking point at the contact, and on dry rail main's
     // timing stays)
     if (lowMu && cd && cd.contact - tr.panto < Math.max(60, tr.v * 12) && tr.v < V_BUTTON_COAST + 0.5) vt = Math.min(vt, V_BUTTON_COAST - 0.25);
-    let nl = own ? g.nextLimitChange(lim) : g.nextLimitChange();
+    // (every lower limit ahead, each on its own curve below. Planned on one alone, chosen for braking at 0.7 m/s² where the plan here
+    // brakes at up to 1, a 10 km/h switch 140 m ahead hid a 45 km/h limit 40 m ahead: it came into 50 before Krejcárek and 48 before
+    // Sídliště Barrandov 3-5 km/h too fast, 30 times in 22 whole days, #733)
+    const ahead = g.limitsAhead(lim);
     // the deceleration to plan on: 0.85 of what step 5 gives, so less on a steep downhill, where the electric brake has to hold the tram's
     // weight too (70 ‰ takes ≈0.7 of step 5's ≈1 m/s²: braking at 0.65 there ended on the track brakes), and less with a full load
     const gradeHere = g.profile.grade(tr.s - 7);
@@ -147,7 +150,9 @@ export class Autopilot {
     const limitPlan = (d) => (d > 400 ? limitDecel : planAt(Math.min(gradeHere, g.profile.grade(tr.s + d / 2 - 7), g.profile.grade(tr.s + d - 7)), 1));
     const vLine = vt;
     const curveTo = (limit) => Math.sqrt((limit.v / 3.6) ** 2 + 2 * limitPlan(limit.d) * Math.max(0, limit.d - 12)) - 0.3;
-    if (nl) vt = Math.min(vt, curveTo(nl));
+    // (nl: the one that binds now, or a turn's contact below)
+    let nl = null;
+    for (const l of ahead) { const v = curveTo(l); if (!nl || v < curveTo(nl)) nl = l; vt = Math.min(vt, v); }
     // (on slippery rail no faster down a descent than it stops from within SIGHT on the grip it has at that speed less the descent's pull,
     // the steepest in the next 250 m: down Modřanská rokle in snow it coasted to 60 km/h, where 0.085 of grip less the pull left 0.25
     // m/s², and a signal 272 m ahead needing 0.46 took it over three limits, overspeed 41, line 37 seed 5, #265. On the level it binds
@@ -272,7 +277,11 @@ export class Autopilot {
     // is still at speed there, the drive pedal is the way: nothing else draws the current.)
     if (cd && (tr.v > V_BUTTON || cd.contact - tr.panto < BUTTON_LEAD * V_BUTTON)) {
       const dc = cd.contact - tr.panto;
-      const toLimit = nl && nl.d - 12 > dc ? curveTo({ v: nl.v, d: nl.d - dc }) : Infinity;
+      // (the lower limit past the contact that binds there)
+      let past = null;
+      const fromThere = (l, more = 0) => curveTo({ v: l.v, d: l.d - dc - more });
+      for (const l of ahead) if (l.d - 12 > dc && (!past || fromThere(l) < fromThere(past))) past = l;
+      const toLimit = past ? fromThere(past) : Infinity;
       const toPoint = fixedAt !== null && cd.contact + 4.5 < fixedAt ? Math.sqrt(2 * stopDecel * Math.max(0, fixedAt - STOP_MARGIN - cd.contact - 4.5)) : Infinity;
       const there = Math.min(toLimit, toPoint);
       // (the drive pedal's turn at speed needs room after it: ≈1.5 s on the pedal, then the brake loops' 2.5 s to settle before the
@@ -291,7 +300,7 @@ export class Autopilot {
       // speed there: the target, and down a descent what coasting gains over the last 2.5 s, where it coasts for the button)
       const lW = vPass * 2.5 + 2, gW = Math.min(g.profile.grade(cd.contact + 4.5 - 7), g.profile.grade(cd.contact + 4.5 - 7 - lW));
       const vArr = Math.sqrt(vPass * vPass + 2 * Math.max(0, -coastAt(vPass, gW)) * lW);
-      const early = Math.min(dP === null ? Infinity : Math.sqrt(2 * stopDecel * Math.max(0, dP - 0.5 * vArr)), toLimit < Infinity ? curveTo({ v: nl.v, d: nl.d - dc - 0.5 * vArr }) : Infinity);
+      const early = Math.min(dP === null ? Infinity : Math.sqrt(2 * stopDecel * Math.max(0, dP - 0.5 * vArr)), past ? fromThere(past, 0.5 * vArr) : Infinity);
       const brakeIn = vPass <= V_BUTTON_COAST && early < vArr && tr.eq.buttonStep(vArr) > 1;
       // (from the button's coasting speed, where the first brake steps are light, the button's speed is reached BUTTON_LEAD before the
       // contact: planned at it, the braking from 18.5 km/h began 3 m before it at Anděl, step 1 lifted the accelerator from 29 to 32, and
@@ -345,12 +354,13 @@ export class Autopilot {
     // (into a lower limit as into a point: it coasts COAST_T into the limit's curve with the gradient's own pull. Driving up to the
     // curve itself it pressed to step 3 down Chotkova's 48 ‰ between two hairpins, from 19 to 39 km/h, and braked 30 m on; the
     // driver of T3 6921 drove twice from Královský letohrádek to Malostranská, the autopilot 7-9 times, #396)
-    if (nl) {
-      const dl = Math.max(0, nl.d - 12);
+    const lower = nl && !ahead.includes(nl) ? [nl, ...ahead] : ahead; // (a turn's contact as a limit of its own among them)
+    for (const l of lower) {
+      const dl = Math.max(0, l.d - 12);
       const coastL = Math.min(dl, Math.max(look, coastT * tr.v));
       const gL = Math.min(gradeHere, g.profile.grade(tr.s + coastL / 2 - 7), g.profile.grade(tr.s + coastL - 7));
       const aCoastL = aCoast + (tr.mass * 9.81 * (gL - gradeHere)) / tr.inertia;
-      vtDrive = Math.min(vtDrive, Math.sqrt(Math.max(0, (nl.v / 3.6) ** 2 + 2 * limitPlan(nl.d) * Math.max(0, dl - coastL) + 2 * aCoastL * coastL)) - 0.3);
+      vtDrive = Math.min(vtDrive, Math.sqrt(Math.max(0, (l.v / 3.6) ** 2 + 2 * limitPlan(l.d) * Math.max(0, dl - coastL) + 2 * aCoastL * coastL)) - 0.3);
     }
     if (fixedAt !== null) {
       // (and what it still gains while the accelerator comes off, ≈1 s: up 37 ‰ on step 4 at 1.1 m/s² it drove from 14 to 20 km/h
@@ -425,7 +435,8 @@ export class Autopilot {
     const aUp = tr.v > 20 / 3.6 ? 1.2 : 1.0;
     let aPlan = Math.max(-1.1, Math.min(aUp, ((tr.v > vt ? vt : vtDrive) - tr.v) * 0.9));
     // (once on the curve to it, not from the moment a lower limit is in sight: that had it stop accelerating 300 m before every curve)
-    const aToLimit = nl && nl.v / 3.6 < tr.v && tr.v >= curveTo(nl) - 0.3 ? (tr.v * tr.v - (nl.v / 3.6 - 0.3) ** 2) / (2 * Math.max(3, nl.d - 12)) : 0;
+    let aToLimit = 0;
+    for (const l of lower) if (l.v / 3.6 < tr.v && tr.v >= curveTo(l) - 0.3) aToLimit = Math.max(aToLimit, (tr.v * tr.v - (l.v / 3.6 - 0.3) ** 2) / (2 * Math.max(3, l.d - 12)));
     // near a speed it holds, gently: a hard gain took it from one brake step's force to the next and from 14 to 10 km/h and
     // back down a gradient, and it asked for drive there; into a lower limit ahead, the deceleration that ends there, not
     // a lag behind it

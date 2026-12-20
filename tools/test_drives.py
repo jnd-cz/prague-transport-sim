@@ -24,6 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUN = """async (only) => {
   const { Tram } = await import('/src/tram.js');
   const { Autopilot } = await import('/src/autopilot.js');
+  const { lowerAhead } = await import('/src/edgeLimits.js');
   const h = 1 / 30;
   // a line: stops [s], limit (km/h) or limits [[s, km/h]], grade(s), signals [{ s, states: [[t, state]] }], ahead { s, length, moves: [[t, v]] }, crossing { s, from, to } (a car crossing the track there, from t to t), contact (s of an overhead contact for a turn), mild (the time in hand, 0-1), mu (the rail's adhesion, 0.15 on autumn's wet leaves), patches [[s, s]] (leaf patches, 0.06), sand (what is left in the box, 0-1)
   const drive = (o) => {
@@ -50,7 +51,7 @@ RUN = """async (only) => {
       },
       _atStop(st) { return tr.s >= st.zone[0] && tr.s <= st.zone[1]; },
       get currentLimit() { return limitAt(tr.s); },
-      nextLimitChange() { if (!o.limits) return null; const here = limitAt(tr.s); for (const [a, v] of o.limits) if (a > tr.s && v < here && a - tr.s < 300) return { v, d: a - tr.s }; return null; },
+      limitsAhead() { return lowerAhead(limitAt, limitAt(tr.s), tr.s); },
       tramAheadGap() { return ahead ? ahead.s - ahead.length - tr.s : null; },
       keepClear() { return null; }, ringBell() {}, irc() {}, heatingDraws() { return false; },
       nextContact() { return o.contact && !R.contact ? { contact: o.contact, required: 'diverging' } : null; },
@@ -116,6 +117,8 @@ RUN = """async (only) => {
     { name: 'limit just before the stop', stops: [20, 600], limits: [[0, 50], [480, 15]], pax: 60 },
     // (a slow stretch that ends 90 m before a stop: coast on into it, as the real rides did, not drive up between two brakings)
     { name: 'limit ends 90 m before the stop', stops: [20, 700], limits: [[0, 50], [300, 20], [610, 50]], pax: 60 },
+    // (a slower limit past a lower one hides it no more: 45-50 km/h with a 10 km/h switch 100-120 m on, it came in up to 8 km/h too fast, #733)
+    ...[[45, 100], [48, 100], [48, 120], [50, 120]].map(([v, d]) => ({ name: `limit 65 to ${v}, 10 after ${d} m`, stops: [20, 900], limits: [[0, 65], [500, v], [500 + d, 10], [530 + d, 45]], pax: 60 })),
     { name: 'weak wire', stops: [20, 900], limit: 60, pax: 100, supply: { u0: 650, r: 0.25, floor: 400 } },
     { name: 'stiff wire', stops: [20, 900], limit: 60, pax: 100, supply: { u0: 650, r: 0.03 } },
     { name: 'red at a signal, in good time', stops: [20, 900], limit: 50, pax: 60, signals: [{ s: 500, states: [[0, 'stop'], [75, 'go']] }] },
