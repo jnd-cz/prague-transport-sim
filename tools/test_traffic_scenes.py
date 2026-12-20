@@ -350,6 +350,56 @@ class TrafficScenes(unittest.TestCase):
         self.assertIsNotNone(r['b'])
         self.assertLess(max(r['a'], r['b']), 20)
 
+    def test_city_car_decisions_stagger_bounds_but_check_moving_boxes_every_tick(self):
+        r = self.page.evaluate("""async () => {
+          const { StaggeredCars } = await import('/src/staggeredCars.js');
+          const t = Object.create(StaggeredCars.prototype);
+          Object.assign(t, { focusX: 0, focusY: 0, fixedStep: true, _othersNow: [] });
+          const path = { p: [[0, 0], [300, 0]], s: [0, 300], length: 300, at: s => ({ x: s, y: 0, hx: 1, hy: 0 }) };
+          const car = (id, x) => ({ id, half: 2, halfW: 1, path, s: x, pose: path.at(x), vNow: 10 });
+          const scan = (c, tick, boxes = []) => {
+            t.decisionTick = tick;
+            return t._obstacleAhead(c, [[path, -c.s]], boxes);
+          };
+          const phases = [car(1, 150), car(2, 151), car(3, 151)].map(c => {
+            const at = [];
+            for (let i = 0; i <= 12; i++) {
+              scan(c, i);
+              if (c.sweep.tick === i) at.push(i);
+            }
+            return at;
+          });
+          const c = car(6, 200);
+          scan(c, 0);
+          const hit = scan(c, 1, [{ ...path.at(238), l: 2, w: 1, vx: 0, vy: 0 }]);
+          const gone = scan(c, 2, [{ ...path.at(238), y: 8, l: 2, w: 1, vx: 0, vy: 0 }]);
+          const filtered = t._candidates.length;
+          c.onWayTick = 3;
+          scan(c, 3);
+          const onWay = c.sweep.period;
+          c.onWayTick = 4;
+          scan(c, 4);
+          const sameTier = c.sweep.tick;
+          c.id = 7; // reused slot
+          scan(c, 5);
+          const fresh = c.sweep.tick;
+          t.routeEpoch = 1;
+          scan(c, 6);
+          const routeChange = c.sweep.tick;
+          // Even if the next path is just ahead, a different sequence forces
+          // a fresh decision. A close body in the next lane warrants one too.
+          c.path = { ...path };
+          const next = [[c.path, -c.s]];
+          t.decisionTick = 8;
+          t._obstacleAhead(c, next, []);
+          const replaced = c.sweep.tick;
+          t.decisionTick = 9;
+          const close = t._obstacleAhead(c, next, [{ ...path.at(230), y: 1.9, l: 2, w: 1, vx: 0, vy: 0 }]);
+          return { replaced, close: !!close, phases, hit: !!hit, gone, filtered, onWay, sameTier, fresh, changed: routeChange };
+        }""")
+        self.assertEqual(r, dict(phases=[[0, 1, 4, 7, 10], [0, 2, 8], [0, 3, 9]],
+                                 hit=True, gone=None, filtered=0, onWay=3, sameTier=3, fresh=5, changed=6, replaced=8, close=True))
+
     def test_a_circle_of_cars_holding_our_tram_is_broken(self):
         # (#733, line 37 seed 4 at Spojovací on #1080's branch: a car on our rails behind a queue whose head was held off the
         # track by a car held so by the first; none could clear the tracks, and our tram stood for good. After TRAM_CIRCLE

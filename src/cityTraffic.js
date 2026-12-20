@@ -23,6 +23,7 @@
 //   our tram, the clock, the controllers; no stops, signals or platforms of the line's (its AI trams' and the opposite
 //   route's), which the city's traffic has none of.
 import { Traffic, tramBoxes } from './traffic.js';
+import { StaggeredCars } from './staggeredCars.js';
 import { TrafficView } from './trafficView.js';
 import { trackView } from './trackView.js';
 import { RoadHeights } from './roadHeights.js';
@@ -271,7 +272,8 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
   const data = { line: 'city', trackGraph: graph, network: NO_NETWORK, cityRoads: files.roads, cityLanes: files.lanes, cityHeads: files.heads,
     cityArea: null, cityStructures: files.structures || null, roads: [], stops: [] };
   const t0 = performance.now();
-  const traffic = new Traffic(data, route, ground, G, rand);
+  const CarsAt = new URLSearchParams(globalThis.location?.search).get('carDecisions') === '1' ? StaggeredCars : Traffic;
+  const traffic = new CarsAt(data, route, ground, G, rand);
   const view = new TrafficView(scene, traffic);
   let cars = null; // lazily shared until the next traffic step
   // the timetable's trams (src/cityTrams.js) and the cars: each route read by its edges (one view a route), the trams
