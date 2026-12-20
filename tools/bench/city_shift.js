@@ -227,7 +227,8 @@ export async function shift({ run, date, vehicle = 0, seed = 1, from = 0, to = I
         else if (G.ended) stop = `ended: ${G.ended.why} at ${G.ended.stop}`;
         else if (!G.onRun) { R.off++; stop = `off its route: ${A.ride.left?.why}`; }
         if (stop) break drive;
-        if (base + now() >= to) { stop = 'asked'; break drive; }
+        // (the next trip may begin a few cm before the last one's last stop: the last one's arrival first, 5/19:6)
+        if (base + now() >= to && (rows[to - 1 - base]?.driven || rel() > rec.trips[to - 1 - base].s1 + 30)) { stop = 'asked'; break drive; }
       }
       await new Promise((r) => setTimeout(r, 0));
     }
