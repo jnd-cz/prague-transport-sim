@@ -8,6 +8,8 @@ import math
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import shapely
 
@@ -270,8 +272,8 @@ class Switches(unittest.TestCase):
 
     def test_a_speed_switch_lies_where_its_number_stands(self):
         # (R03 at Letenský tunel had its plate and no switch signal: only R07 and R09 had an OSM node in the list, #733)
-        import geo
-        at = lambda lat, lon: tuple(map(float, geo.Frame().xy(lat, lon)))  # noqa: E731
+        # (a flat frame in place of geo.Frame, whose grid a checkout without raw/ lacks)
+        at = lambda lat, lon: ((lon - 14.4) * 71000.0, (lat - 50.0) * 111000.0)  # noqa: E731
         own, fact, node = (50.05, 14.41), (50.06, 14.42), (50.07, 14.43)
         truth = {"operation": {"lists": [{"id": "speed-switches", "entries": [
             {"number": "R07", "straight": 50, "diverging": 35, "osm": {"lat": own[0], "lon": own[1]}},
@@ -279,7 +281,8 @@ class Switches(unittest.TestCase):
             {"number": "R04", "straight": 30, "diverging": 15}, {"number": "R01", "straight": 50, "diverging": 40}]}]},
             "switchNumbers": {"places": [{"number": "R02", "at": list(fact), "heading": 0.0}]}}
         nodes = [(*at(*node), "R 03"), (0.0, 0.0, "R04"), (90.0, 0.0, "R04"), (5.0, 5.0, None)]
-        got = {q["number"]: q for q in cp.speed_switches(truth, nodes)}
+        with patch("geo.Frame", lambda *a, **k: SimpleNamespace(xy=at)):
+            got = {q["number"]: q for q in cp.speed_switches(truth, nodes)}
         self.assertEqual(sorted(got), ["R02", "R03", "R07"])  # (R04's number on two nodes, R01's on none: left out)
         for number, place in (("R07", own), ("R02", fact), ("R03", node)):
             self.assertAlmostEqual(math.dist((got[number]["x"], got[number]["y"]), at(*place)), 0.0, places=3)
