@@ -21,6 +21,7 @@ import ast
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import nullcontext
 from functools import cache
+import json
 import os
 from pathlib import Path
 import re
@@ -33,12 +34,13 @@ TOOLS = os.path.join(ROOT, "tools")
 sys.path.insert(0, TOOLS)
 import check_runs  # noqa: E402
 
-# Measured on the development PC (#1233). The browser group runs one file at a time. A run with a page test in it takes
+# Measured on the development PC (#1233). A run with a page test in it takes
 # an exclusive turn, whole or `-k` (#1336, the user: page tests failed or timed out beside a compare or a rebuild, and
 # passed alone): only the tests without a browser share the machine.
 SHARED = {"python": {"gb": 3, "cores": 2}}
-# The last three pinned functional runs took 5,426–6,410 s and timings about 300 s (#1385).
-EXPECT = {"python": 540, "functional": 5400, "smoke": 60, "timings": 300}
+# 101 and 103 minutes on the development PC (#1441). Separate turn for real-time measurements.
+EXPECT = {"python": 540, "functional": 6120, "smoke": 60, "timings": 300}
+PAGE_BUDGET = 120  # Report slow files even if they pass. Never shorten their timeout.
 PAGE_TEST = 120  # (s a page test is expected to take in a `-k` run's turn: most take 20-60 s, test_run_passes 200-300 s)
 TIMINGS = {"test_idle.py", "test_perf.py", "test_city_perf.py"}
 SMOKE = {"test_frame_rate.py": ["FrameRate.test_cars_drawn_between_the_steps_at_60_fps"], "test_free_ride.py": []}
@@ -233,14 +235,33 @@ def skip_notice(out):
 # test_baseline_store and test_heavy exercise the queue and stay serial (#1385).
 INDEPENDENT = ("test_ground_mesh.py", "test_rebuild.py", "test_line_heights.py", "test_deploy.py")
 
+# Opt-in pilot (#1441). Separate processes, private browsers and ephemeral ports. Start long drives
+# first. Unknown files, frame-rate checks, screenshots and tests of the queue itself stay serial.
+PAGE_PAIRS = tuple(f"test_{name}.py" for name in """
+    run_depot ground_at speed_switches run_passengers run_turns fleet
+    bed_surface_page run_walkers run_passes run_end run_ride run_termini run_crowd run_picker
+    city_fleet city_give_way city_lists city_queue city_rest_clear city_ride_traffic city_rules
+    city_termini city_trams crossing_check day_routes edge_limits edge_lists_js
+    far_ground features_page follow footways giveway graph_route ground_tiles gtfs_runs_js
+    height_styles junction lanes line_junctions lint_decks network_layer
+    off_route passengers pedestrian_crossings people placement_along placement_page
+    road_heights route_direction route_match route_ride stop_signs surfaces_check switch_blocked
+    tile_network_page tile_shelters track_height_profile traffic_scenes tram_cycles walkers wire_build
+""".split())
+
 
 def lanes(rows, group, jobs):
-    """Two workers only for measured Python files. Drain both before starting any other file."""
+    """Keep Python and browser workers separate. Drain each pool before starting other files."""
     if jobs == 2 and group in ("python", "functional"):
         paired = [r for r in rows if r[1] != "browser" and r[0] in INDEPENDENT]
         if len(paired) > 1:
             yield sorted(paired, key=lambda r: INDEPENDENT.index(r[0])), 2
             rows = [r for r in rows if r not in paired]
+        if group == "functional":
+            pages = [r for r in rows if r[1] == "browser" and r[0] in PAGE_PAIRS]
+            if len(pages) > 1:
+                yield sorted(pages, key=lambda r: PAGE_PAIRS.index(r[0])), 2
+                rows = [r for r in rows if r not in pages]
     if rows:
         yield rows, 1
 
@@ -251,7 +272,15 @@ def worker_count(job, rows, group, jobs):
         return 1
     from sysinfo import available_gb
     room = job.room()
-    if (available_gb() or 0) < 8 or room["gb"] < 6 or room["cores"] < 2:
+    free = available_gb() or 0
+    pages = any(width == 2 and batch[0][1] == "browser" for batch, width in lanes(rows, group, jobs))
+    if pages:
+        if job.share is not None or free < 20 or room["gb"] < 16 or room["cores"] < 4:
+            print("Keeping one worker: two pages need an exclusive turn, four cores and 16 GB beyond the reserve")
+            return 1
+        print("Two workers for independent files inside this exclusive turn", flush=True)
+        return 2
+    if free < 8 or room["gb"] < 6 or room["cores"] < 2:
         print("Keeping one Python worker: need two cores and 6 GB beyond the reserve")
         return 1
     job.claim(gb=6, cores=2)
@@ -269,7 +298,26 @@ def collect(p, timeout):
         return "timeout", (out or "") + f"\n(timed out after {timeout} s)"
 
 
-def run(rows, group, timeout, journal, quick=False, jobs=1):
+def page_profile(output):
+    """Only collect complete measurements. A killed child need not have printed its final line."""
+    for line in reversed(output.splitlines()):
+        if line.startswith("PAGE_PROFILE "):
+            try:
+                return json.loads(line.removeprefix("PAGE_PROFILE "))
+            except ValueError:
+                return None
+
+
+def report_slow_pages(tests):
+    slow = sorted(((r["seconds"], name) for name, r in tests.items()
+                   if "page_budget" in r and r.get("seconds", 0) > r["page_budget"]), reverse=True)
+    if slow:
+        print(f"Over browser budget ({PAGE_BUDGET} s per file):")
+        for seconds, name in slow:
+            print(f"  {seconds:7.1f} s  {name}")
+
+
+def run(rows, group, timeout, journal, quick=False, jobs=1, profile=False):
     failed, skipped, t0 = [], [], time.monotonic()
 
     def start(row):
@@ -286,6 +334,8 @@ def run(rows, group, timeout, journal, quick=False, jobs=1):
         t1 = time.monotonic()
         args = test_args(t, group, quick)
         command = [sys.executable, *flags(kind), os.path.join(TOOLS, t), *args]
+        if profile and kind == "browser" and group == "functional":
+            command.insert(1 + len(flags(kind)), os.path.join(TOOLS, "page_profile.py"))
         journal.update(t, "running", command=command, group=group, timeout=timeout)
         # (its own process group: on a timeout the servers and browsers it started go with it)
         p = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE,
@@ -304,7 +354,12 @@ def run(rows, group, timeout, journal, quick=False, jobs=1):
         if not ok and re.search(r"net::ERR_CONNECTION_REFUSED|ConnectionAbortedError|TargetClosedError", out):
             status = "infrastructure"
         notice = skip_notice(out)
-        journal.update(t, status, seconds=round(time.monotonic() - t1, 3), exit=code, summary=summary(out),
+        extra = {}
+        if kind == "browser":
+            extra["page_budget"] = PAGE_BUDGET
+            if profile and (phases := page_profile(out)):
+                extra["page_profile"] = phases
+        journal.update(t, status, seconds=round(time.monotonic() - t1, 3), exit=code, summary=summary(out), **extra,
                        skips=bool(notice), reason=notice, output="" if ok else out)
         if ok and notice and "skipped=" not in notice:
             skipped.append((t, notice))
@@ -356,7 +411,7 @@ def totals(passed, failed, skipped, elapsed):
     return f"{passed} passed, {failed} failed, {skipped} skipped in {elapsed:.0f} s"
 
 
-def full_browser(timeout, recovery=None, jobs=1):
+def full_browser(timeout, recovery=None, jobs=1, profile=False):
     """Each queue turn gets its own PID, watchdog, and process-tree resource record."""
     counts = [0, 0, 0, 0]
     missing = []
@@ -365,6 +420,8 @@ def full_browser(timeout, recovery=None, jobs=1):
         command = [sys.executable, "-I", __file__, f"--{group}", "--timeout", str(timeout)]
         if jobs == 2 and group == "functional":
             command.extend(["--jobs", "2"])
+        if profile and group == "functional":
+            command.append("--profile-pages")
         if recovery:
             command.append("--" + recovery)
         completed = None
@@ -405,22 +462,26 @@ def main(argv=None):
     ap.set_defaults(suite="python")
     ap.add_argument("-k", dest="patterns", action="append", default=[], help="filename substring, repeat for a union")
     ap.add_argument("--jobs", type=int, choices=(1, 2), default=1,
-                    help="allow two independent Python tests at once when resources permit (default 1)")
+                    help="allow two independent files at once, including selected functional page tests (default 1)")
     ap.add_argument("--list", action="store_true", help="show the plan and stop")
     ap.add_argument("--base", default="origin/main", help="diff base for --quick")
     ap.add_argument("--timeout", type=int, default=900, help="seconds per test (default 900)")
     ap.add_argument("--slowest", type=int, metavar="N", help="show the N slowest recent test files")
+    ap.add_argument("--profile-pages", action="store_true",
+                    help="record Playwright phase and call-site times in the journal for a fresh functional run")
     recovery = ap.add_mutually_exclusive_group()
     for mode, help_text in (("resume", "reuse exact passes with verified inputs"),
                             ("fresh", "force fresh execution (default)"),
                             ("failed", "partial rerun of previous failures in this scope")):
         recovery.add_argument(f"--{mode}", dest="recovery", action="store_const", const=mode, help=help_text)
     recovery.add_argument("--no-cache", dest="recovery", action="store_const", const="uncached",
-                          help="with --quick, run without hashing inputs or reusing results in either direction")
+                          help="with --quick or -k, run without hashing inputs or reusing results in either direction")
     a = ap.parse_args(argv)
+    if a.profile_pages and (a.suite not in ("browser", "functional", "pages") or a.recovery not in (None, "fresh")):
+        ap.error("--profile-pages requires a fresh --browser, --functional or --pages run")
     uncached = a.recovery == "uncached"
-    if uncached and a.suite != "quick":
-        ap.error("--no-cache requires --quick")
+    if uncached and a.suite != "quick" and not a.patterns:
+        ap.error("--no-cache requires --quick or -k")
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.slowest is not None:
         if a.slowest <= 0:
@@ -429,7 +490,7 @@ def main(argv=None):
             print(f"{seconds:7.1f} s  {name} {' '.join(args)}")
         return 0
     if a.suite == "browser" and not a.patterns and not a.list:
-        return full_browser(a.timeout, a.recovery, a.jobs)
+        return full_browser(a.timeout, a.recovery, a.jobs, a.profile_pages)
     only = SMOKE if a.suite == "smoke" else TIMINGS if a.suite == "timings" else None
     quick = a.suite == "quick"
     if quick:
@@ -468,6 +529,8 @@ def main(argv=None):
     else:
         selected = list(groups(rows, a.suite))
     scope = [a.suite, sorted(set(a.patterns)), a.base if quick else None]
+    if a.profile_pages:
+        scope.append("profile-pages")
     partial = a.recovery == "failed"
     if partial:
         try:
@@ -477,6 +540,11 @@ def main(argv=None):
         print("PARTIAL: previously failed or interrupted files only")
         selected = [(g, [r for r in batch if r[0] in retry]) for g, batch in selected]
     cases = {name: [*flags(kind), *test_args(name, group, quick)] for group, batch in selected for name, kind, _ in batch}
+    if a.profile_pages:
+        for group, batch in selected:
+            for name, kind, _ in batch:
+                if group == "functional" and kind == "browser":
+                    cases[name].append("--profile-pages")
     if a.list or quick:
         times = check_runs.durations()
         known = [times[(name, tuple(args))] for name, args in cases.items() if (name, tuple(args)) in times]
@@ -515,7 +583,8 @@ def main(argv=None):
         wait = time.monotonic()
         pattern = ",".join(a.patterns) or ("quick" if quick else "failed")
         whole = not (a.patterns or partial or quick) or (quick and group == "python")
-        parallel = a.jobs == 2 and any(width == 2 for _, width in lanes(batch, group, a.jobs))
+        parallel = a.jobs == 2 and not any(r[1] == "browser" for r in batch) and any(
+            width == 2 for _, width in lanes(batch, group, a.jobs))
         with turn(group, whole or parallel, batch, pattern) as job:
             journal.data["queue"][group] = round(time.monotonic() - wait, 3)
             journal.check_checkout()
@@ -538,7 +607,7 @@ def main(argv=None):
                     fresh.append(row)
             width = worker_count(job, fresh, group, a.jobs)
             journal.data.setdefault("workers", {})[group] = width
-            errors, omitted, wall = run(fresh, group, a.timeout, journal, quick, width)
+            errors, omitted, wall = run(fresh, group, a.timeout, journal, quick, width, a.profile_pages)
             journal.check_checkout()
             if job:
                 job.rc = int(bool(errors))
@@ -556,6 +625,7 @@ def main(argv=None):
                   if result.get("status") == "passed" and result.get("skips")]
     if incomplete:
         print("Files containing skipped cases (no reuse): " + ", ".join(incomplete))
+    report_slow_pages(journal.data["tests"])
     print(totals(passed, len(failed), len(skipped), elapsed))
     return 1 if failed else 0
 

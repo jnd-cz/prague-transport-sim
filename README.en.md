@@ -254,10 +254,14 @@ tram, dark glass is the game.
   the surrounding road network, continuing across junctions. They give way at junctions, keep their
   distance, queue behind trams on shared track and stop for walkers; trams stop behind cars on their track.
 - Pedestrians walk footways and sidewalks and keep off the tracks. Everything fades in and out.
-- Traffic (Gameplay in the menu): low, medium or high (experimental); how many cars and walkers are round the tram, by
+- Traffic (Gameplay in the menu): automatic, low, medium or high (experimental); how many cars and walkers are round the tram, by
   the lane length and footway length within 420 m: low 2 cars a lane-km (at most 30) and 4 walkers a km of footway (at
   most 90), as in the line game, medium 5 (100) and 20 (500), high 10 (200) and 30 (800). High is experimental: it
-  shows how the traffic behaves in a busy city, jams still being worked on included.
+  shows how the traffic behaves in a busy city, jams still being worked on included. Automatic means medium; when
+  the computer cannot keep up with it on a city ride (under 30 frames a second with the simulation taking over a
+  quarter of the time), the game goes on at low after 20 seconds, says so, and starts at low on this device from
+  then on. The menu shows what automatic means now; your own choice always holds. Reset all settings (Data) or a
+  reference test the computer passes brings medium back.
 - Obstacles: parked cars fouling the track (ring the bell) and pedestrians crossing.
 
 ### The city

@@ -35,6 +35,30 @@ the issues.
 
 **W3 is done** (2026-11-19, [#731](https://github.com/jnd-cz/prague-transport-sim/issues/731)). The store holds the five-line checkpoint for the offline ground. The tag `W3` names the measured commit, `0a0a3b0`.
 
+## Beta: five gates
+
+The beta is the version a casual player can open and enjoy: driving within a few minutes without reading
+anything, smoothly, in a city that does not look broken. It follows the closed alpha for a few public-transport
+enthusiasts. The maintainer set the gates on 2026-12-20 and keeps them at five;
+[#1461](https://github.com/jnd-cz/prague-transport-sim/issues/1461) lists the issues of each.
+
+| Gate | Done when |
+|---|---|
+| **1 Plays smoothly** | 30 fps at Low traffic on the N100 and on the maintainer's phone, by the city's reference test ([#1438](https://github.com/jnd-cz/prague-transport-sim/issues/1438), [#37](https://github.com/jnd-cz/prague-transport-sim/issues/37), [#705](https://github.com/jnd-cz/prague-transport-sim/issues/705)) |
+| **2 The first ten minutes** | a first-timer is moving without opening Help, in Czech and English ([#1450](https://github.com/jnd-cz/prague-transport-sim/issues/1450)) |
+| **3 One game** | the city's page does everything the line game does and the line game is gone: the steps and the parity list below |
+| **4 No immersion-breakers on the shown routes** | the first drive's and the sightseeing ride's routes reviewed clean, most of it and not everything perfect: signals in their places, no poles on the track or the road, junction controllers with believable cycles and one per junction area, walkers who keep the rules, bridges without holes, cars at their road's height |
+| **5 Safe to update while people play** | a deploy never shows a player a broken or mixed game ([#1459](https://github.com/jnd-cz/prague-transport-sim/issues/1459), [#339](https://github.com/jnd-cz/prague-transport-sim/issues/339)) |
+
+Not gates: buses and trolleybuses (M6), the breadth of W4's scenery, more vehicle types, publicity. Outside
+contributions are expected for 3D models only.
+
+The order: gate 1 first, as the longest and the least certain; gate 2 beside it (the menu and the HUD, not the
+simulation); gate 3 by the steps below; gate 4's world fixes in one batch rebuild after the bridges; gate 5's
+lasting part before the beta, not now. An issue that serves a gate carries the label `beta`, any other
+`after-beta` (taken when it unblocks a gate or a lane is free). The findings lists are sorted into the two once a
+week, and each alpha is followed by a stretch of fixes only.
+
 ## The order now: to the city's files alone
 
 The order of work since batch N (maintainer, 2026-12-08; [#1147](https://github.com/jnd-cz/prague-transport-sim/issues/1147) holds it with its numbers and the issue of each step). The game is to run on the city's files alone: no line file is added to the ones built today, and those go as soon as nothing reads them.

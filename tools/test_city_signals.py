@@ -319,6 +319,17 @@ class CitySignals(unittest.TestCase):
           return [A.paused, A.game.onRun, !!A.trams, A.traffic?.feed?.auto];
         }"""), [True, True, trams, False])
 
+    def drive(self, script):
+        # city_signals.js yields between batches for network delivery. While the ride is
+        # paused the intervening frames only draw. Restore them before HEADS checks the lamps.
+        return self.page.evaluate("""async () => {
+          const { headless, headlessDraw } = window;
+          window.headless = true;
+          window.headlessDraw = false;
+          try { return await (""" + script + """)(); }
+          finally { window.headless = headless; window.headlessDraw = headlessDraw; }
+        }""")
+
     def test_1_module(self):
         self.open("37")
         r = self.page.evaluate(MODULE)
@@ -367,7 +378,7 @@ class CitySignals(unittest.TestCase):
 
     def test_2_run_among_the_trams(self):
         self.open("23")
-        r = self.page.evaluate("async () => { const { run } = await import('/tools/bench/city_signals.js'); return await run({ secs: 600 }); }")
+        r = self.drive("async () => { const { run } = await import('/tools/bench/city_signals.js'); return await run({ secs: 600 }); }")
         h = self.page.evaluate(HEADS)
         print(f"\n  line 23's route, 10 min: {r['km']} km, heads passed {r['signals']}, stood at {r['metStop']} ({r['waits']} s), aspects {r['aspects']}; "
               f"near trams up to {r['nearMax']}, the latest {r['lateMax']} s ({r['latest']}), {r['controllers']} controllers, by hand {r['byHand']}; heads {h}", file=sys.stderr)
@@ -391,7 +402,7 @@ class CitySignals(unittest.TestCase):
 
     def test_3_passed_at_stop(self):
         self.open("37")
-        r = self.page.evaluate(PUSH)
+        r = self.drive(PUSH)
         print(f"\n  line 37's route: stood {r.get('stoodAt')} m before a head at stop; passed by hand: {r}", file=sys.stderr)
         self.assertEqual(self.errors, [])
         self.assertTrue(r["atRed"], "the autopilot met no head at stop on the whole trip")
@@ -408,7 +419,7 @@ class CitySignals(unittest.TestCase):
         # no timetable's trams: one standing at the platform's front has ours serve the stop behind it, short of the sign
         # (Starý Hloubětín with #1285's right of way)
         self.open("37", trams=False)
-        r = self.page.evaluate(SIGN)
+        r = self.drive(SIGN)
         print(f"\n  line 37's route, heads within 3 m past a stop's sign: {r}", file=sys.stderr)
         self.assertEqual(self.errors, [])
         self.assertTrue(r["done"])

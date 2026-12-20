@@ -7,6 +7,7 @@ import { GFX, gfxQuery } from './gfx.js';
 import { t } from './i18n.js';
 import { sendNote } from './report.js';
 import { PERF_KEY } from './menu.js';
+import { judgeSample } from './trafficAuto.js';
 import { tripRows, pickRows, hm } from './runPicker.js';
 
 const $ = (id) => document.getElementById(id);
@@ -174,7 +175,9 @@ export class PerfTest {
     P.game.paused = true;
     P.hud.show(false);
     P.release?.();
-    const sum = { ...pt.sum, ...(GFX.key ? { gfx: GFX.key } : {}),
+    // (the city's fixed departure at Medium is the automatic traffic level's best evidence: src/trafficAuto.js)
+    const kept = pt.meta.city ? judgeSample(pt.sample) : null;
+    const sum = { ...pt.sum, ...(GFX.key ? { gfx: GFX.key } : {}), ...(kept ? { trafficAuto: kept } : {}),
       ...(pt.wait.n ? { drawWaitMs: Math.round(10 * pt.wait.sum / pt.wait.n) / 10 } : {}),
       ...(low?.level === 'low' ? { trafficComparison: { baseline: pt.sample, low } } : {}) }, m = machine(renderer);
     // (frames over 20 ms: below a 60 Hz display's rate; a steady 30 fps has nearly all of them there and few over 50:
