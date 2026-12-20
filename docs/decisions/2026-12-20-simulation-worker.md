@@ -1,0 +1,213 @@
+# The city's simulation in a Worker, the page drawing from its snapshots (#37)
+
+Status:
+- **Decided by the maintainer (#705, 2026-12-20):**
+  - the simulation is to run apart from the drawing;
+  - the Worker takes the whole stepped game, the player's tram included;
+  - it keeps the 60 Hz step; a control reaching the tram up to a frame later is accepted;
+  - #1364's trial stays parked: the page's own stepping moves, no second set of rules is written.
+- **Proposed here (Claude, 2026-12-20), not yet built:** the boundary, the snapshot, the clock, the stages. Each
+  stage below names what it must show before the next begins.
+
+## Why
+
+On the testers' machines the simulation is about half of a frame, and it runs on the thread that draws.
+
+| Machine (Firefox, Medium, the city's reference) | Frames a second | Simulation, CPU s for a second of the game | The frame's other work |
+|---|---:|---:|---:|
+| N100, 1920 × 1080 (#705, 2026-12-18) | 10.4 | about 0.5 | about 40 ms |
+| GTX 980 machine, 4 threads, 3581 × 2085 (#705, 2026-12-19) | 14.5 | 0.45 | about 25 ms timed, 14 ms untimed |
+
+The steps are fixed, so a slow frame runs more of them and gets slower: with the simulation taking the share S of
+a second, a frame takes its other work divided by (1 − S). Both machines have four hardware threads and the
+simulation uses one of them together with the drawing. Apart from it, a frame costs its other work only, and the
+simulation has a thread to itself: 0.5 s for a second of the game keeps real time there.
+
+It does not reach 30 frames a second by itself: 40 ms is 25. The drawing's own time (#908, the mirror) and the
+simulation's (#1438) are reduced beside it.
+
+## What others do
+
+- **A fixed step, drawn between two states.** The loop adds the frame's time to an accumulator, steps while a
+  whole step is owed, and draws between the last two states by the rest
+  ([Fiedler, Fix Your Timestep](https://gafferongames.com/post/fix_your_timestep/)). The page does this for our
+  tram and the timetable's trams (`drawnS`, `between()`, `trams.pose`, `src/cityDrive.js`).
+- **A game thread and a render thread.** Unreal's renderer runs in its own thread, a frame or two behind the game's.
+  The game thread never touches a render object after handing it over: it sends commands through a queue, and the
+  renderer keeps its own copies of what it draws
+  ([Epic, Threaded rendering](https://dev.epicgames.com/documentation/en-us/unreal-engine/threaded-rendering-in-unreal-engine)).
+- **Drawing a little in the past, from buffered snapshots.** Network games keep the last few snapshots and draw
+  between two of them instead of the newest as it arrives, and may skip one that is late
+  ([Fiedler, Snapshot Interpolation](https://gafferongames.com/post/snapshot_interpolation)). Two threads are the
+  same problem with a perfect network.
+- **In a browser, the state crosses by message or by shared memory.**
+  - An `ArrayBuffer` passed as a transferable moves without a copy
+    ([Chrome, Transferable objects](https://developer.chrome.com/blog/transferable-objects-lightning-fast?hl=en)).
+  - A `SharedArrayBuffer` needs the page cross-origin isolated: the server sends
+    `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, and every
+    resource of another origin must opt in ([web.dev, COOP and COEP](https://web.dev/articles/coop-coep)).
+- **Or the drawing moves instead** (`OffscreenCanvas`): three.js draws in a worker, which sees no HTML element and
+  receives no mouse or key event, so the page forwards them
+  ([three.js manual](https://threejs.org/manual/en/offscreencanvas)).
+- **Timers in a hidden tab** are slowed in Chrome, which set out to slow dedicated workers' too
+  ([Chrome 88](https://developer.chrome.com/blog/timer-throttling-in-chrome-88.md.txt),
+  [blink-dev, background dedicated workers](https://groups.google.com/a/chromium.org/d/topic/blink-dev/8xpEA-iNHwg)).
+  What each browser does to a worker's timers today is not settled here: a hidden game must pause by its own rule.
+- **Rates.** Traffic simulators decide far less often than 60 Hz (SUMO, Vissim, CARLA: #1438 has the figures).
+
+## Where the city's page stands (main a5da09ce)
+
+- **Free of three.js and of the page already:** `src/game.js`, `src/traffic.js`, `src/tram.js`, `src/electric.js`,
+  `src/tr37.js`, `src/autopilot.js`, `src/junction.js`, `src/cityJunctions.js`, `src/trackGraph.js`,
+  `src/graphRoute.js`, `src/trackPlace.js`, `src/cityRuns.js`, `src/waits.js`, `src/stopRules.js`. #1364 ran
+  `Tram`, `Junction`, `CityJunctions`, `TrackGraph`, `GraphRoute` and the timetable pack's reader in Node unchanged.
+- **The step is a closure of the page.** `stepOnce` lives inside `rideCity` (`src/cityDrive.js`, 1,454 lines) beside
+  the desk, the sound and the menu. It reads the keys (`controls.hold`), writes messages as translated text
+  (`game.msg(t(…))`), keeps the ride in `localStorage` (`S.keep`) and times its parts for the page's report.
+- **The timetable's trams are driven and drawn by one class.** `src/cityTrams.js` imports `src/models.js`; each
+  near tram holds its model.
+- **The drawing reads the simulation's objects.** `TrafficView.sync` walks `traffic.cars`; `cars.sync` and
+  `people.sync` take `traffic.view`; `hud.update(game)` and `audio.update(tram, …)` read the game and the tram;
+  the heads ask `junctions.face(head, game)` each frame.
+- **The traffic reads the ground the page holds.** The tiles' heights under each car and walker come from the
+  tiles the renderer loaded (`cityGround`, `src/cityTraffic.js`); the lookup is a fifth of the traffic's time
+  (#1438, 2026-12-20). The lanes have their own heights from the tiles' network layer.
+- **The tools read the game in the page.** 112 files of `tools/` read `window.game`, `window.ride` or
+  `window.traffic` in one call, without waiting.
+- **The page already starts module workers** (`src/groundFile.js`, `src/runCards.js`, `src/dayRoutes.js`) and
+  loads three.js from a CDN under a `Content-Security-Policy` in `index.html`.
+
+## The design
+
+### One core, two hosts
+
+The core is everything a step changes: the game and our tram, the autopilot, the junctions, the timetable's trams,
+the cars and walkers, the stop crowds' counts, the clock. It imports no three.js and touches no `document`,
+`window`, `localStorage` or wall clock. A host calls it.
+
+| Host | Where the core runs | Who uses it |
+|---|---|---|
+| Inline | the page's thread | the tools and checks, which read the game's objects at once; a browser that fails to start the Worker |
+| Worker | a module worker | players |
+
+Both hosts step the same code with the same seed and the same commands at the same ticks, so a run is the same in
+both. That is tested (below), and it is why the 112 tools need no change: they keep the inline host.
+
+### What crosses the boundary
+
+- **Commands, in.** A control's change (the controller's step, the bell, the doors, a switch asked for, the
+  autopilot on or off), pause, the clock's pace, a wait skipped. Each is applied at the next tick and recorded with
+  that tick. The record replays a ride.
+- **Snapshots, out.** What is drawn, as numbers in typed arrays, one buffer for a step:
+  - our tram: its place along the route, speed, acceleration, and the values the desk and the sound read;
+  - each near timetable tram: its cars' poses, doors, lamps, line and run;
+  - each car and walker: slot, kind, pose, lamps, fade, and **the tick its pose holds for**;
+  - the heads' aspects that changed.
+
+  A snapshot may be dropped or drawn late. The buffers go back to the core to be filled again.
+- **Events, out, in order, none dropped.** A message to show (its key and values, not its text), a sound, a score
+  or log entry, a stop served, the record to keep, a part's time for the report.
+- **Queries, rare.** F8's inspection and a note's facts ask and wait for an answer.
+
+The ride is kept by the page on a `keep` event: the core holds no storage. Text is the page's too, in the end:
+`src/game.js` writes 32 messages through `src/i18n.js`, which reads `navigator`, `localStorage` and `document`
+where it loads. Stage 2 either sends each message's key and values, or gives the core the language at its start
+and leaves the keys for later, whichever is the smaller change.
+
+### Messages, not shared memory
+
+At Medium a snapshot is about 100 cars, 500 walkers and 30 trams: some 10 kB. As a transferred buffer it crosses
+without a copy. Shared memory would need the host's server to send two headers on every page and the CDN's
+three.js to opt in; the pages set their policy in a `meta` tag today, which cannot carry those headers. It stays
+an optimisation for later, behind the same snapshot.
+
+To be measured before stage 3: the time of 60 such messages a second on the N100, in Firefox and Chromium.
+
+### The clock
+
+The Worker steps by its own clock: on each wake of a short timer it adds the time passed and steps while a step is
+owed, as the page does now. At most a set number of steps a wake: a machine too slow for real time plays slower,
+as now, and never spirals.
+
+The page draws one step in the past. It keeps the last three snapshots and draws each thing between the two
+poses that bracket the drawn time. If the next snapshot is late it holds the last pose for one step, then carries
+on from it by its speed.
+
+The page tells the Worker to pause when the tab is hidden, the menu opens or the player pauses. A check stepping
+by hand and the wait's skip are commands ("step n", "pace 20"), never timers.
+
+A control is sent when its event fires, not at the next frame. It is applied at the next tick (within 17 ms) and
+seen one drawn step later.
+
+### Each thing drawn between its own steps
+
+A far car or walker steps less often than our tram (#1438). Its snapshot entry carries the tick of its pose, and
+the page keeps each thing's last two poses with their ticks. So the drawing does not care how often a thing
+steps, and #1438's tiers need no second mechanism.
+
+### What moves where
+
+| Today | Becomes |
+|---|---|
+| `stepOnce` and the ride's state in `rideCity` | the core's step, with the commands and events above |
+| `src/cityTrams.js` | the trams' driving in the core; their models, poses and detail in a view |
+| `TrafficView`, `cars.sync`, `people.sync` reading `traffic` | views reading the snapshot |
+| `hud.update(game)`, `audio.update(tram)` | reading a plain object filled from the snapshot, with the field names they read today |
+| heads asking `junctions.face` each frame | aspects in the snapshot when they change |
+| the traffic's tile feed and the lanes' heights | loaded by the core (a worker can fetch) |
+| the tiles' ground under each wheel | to be decided in stage 2: computed by the view for what is drawn near, if the rules read only the lanes' own heights |
+
+## Not chosen
+
+- **The drawing in a worker (`OffscreenCanvas`).** The desk, the mirror's element and the menu are HTML and stay
+  on the page, every event would be forwarded, and the simulation would still share a thread with them. It gives
+  no core for Node and no replay.
+- **Two workers, traffic apart from the trams.** They read each other every step; apart, a run would depend on
+  which message came first.
+- **The player on the page and the rest in the Worker.** Our tram, the cars before it and the signals decide
+  together within a step.
+- **Shared memory from the start, or WebAssembly.** Neither is needed for 10 kB a step; both can come behind the
+  same boundary.
+- **#1364's core.** It decides again what the page decides (the review on #1364).
+
+## Stages
+
+Each is a PR that can merge alone and be measured alone.
+
+1. **Measure and list** (no behaviour change).
+   - A bench page: 60 snapshots a second of the Medium size through a worker and back, on the dev PC and a weak
+     machine.
+   - The list of every field the desk, the sound, the views and the heads read from `game`, `tram`, `traffic` and
+     the trams, made by a tool, kept as the snapshot's first draft.
+2. **The core behind its boundary, inline.** `stepOnce` and the ride's state move out of `rideCity`; commands in,
+   events out; the views still read the core's objects.
+   - Every seeded comparison equal to main on the five routes; the full browser matrix.
+   - A check that no core module imports three.js or names `document`, `window` or `localStorage`.
+   - Step work for a simulated second within 2 % of main's.
+3. **The views draw from snapshots, still inline.** `src/cityTrams.js` split; cars, walkers, trams, desk, sound
+   and heads read the snapshot; each thing drawn between its own steps.
+   - Pictures equal to main's at the reference places while every thing steps at 60 Hz.
+   - A far thing moves on every drawn frame (#1438's point).
+   - A check that no view module reads a core object.
+4. **The Worker host, behind `?sim=worker`.**
+   - The same seed and command record give the same state hash each second in both hosts, on two routes.
+   - The N100 and the GTX 980 machine: frames a second, the game's pace, the longest frame, both hosts back to back.
+   - A worker that fails to start falls back to the inline host and says so in F8.
+5. **The default for players** once stage 4's device runs show it better; `?sim=inline` stays, and the tools keep it.
+6. **Later, each with its own issue:** the core in Node for the checks; shared memory; a replay from a command
+   record as a bug report's attachment.
+
+## With #1438
+
+- **Its first half needs no drawing change:** every car and walker still *moves* each tick, which is cheap, and
+  only *decides* less often, spread over the ticks. It touches `src/traffic.js` and `src/cityTrams.js` and can go
+  on beside stages 1 and 2, which touch `src/cityDrive.js`.
+- **Its second half** (far things moving less often, drawn between their steps) is stage 3's drawing. It waits for
+  stage 3 or is done as part of it, once.
+
+## Open
+
+- Whether the traffic's rules read the tiles' ground or only the lanes' heights (stage 2 finds out).
+- The stop crowds (`src/people.js`, `src/runCrowd.js`): which part is counts for the core and which is models.
+- The performance report's parts when the simulation's time is no longer inside the frame.
+- How much of the track graph and the timetable both threads need, and what that costs in memory.
