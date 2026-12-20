@@ -20,7 +20,8 @@ From the partition (tools/ground_partition.py partition(): survey, bed, plot and
      the survey area's own surface (its outline's heights, triangulated);
    - plot: the city mesh's (#632);
    - water (OSM's, and the survey's in it; the file's terrain class drawn as water): the level its banks give past its
-     weirs (ground_partition.WaterLevels, #632), its faces cut to WATER_LATTICE;
+     weirs (ground_partition.WaterLevels, #632), its faces cut to WATER_LATTICE; the survey's outside OSM's: one level,
+     its outline's WATER_LEVEL quantile (a stream OSM has as a line only, #733);
    - terrain: the city mesh triangle's plane.
 4. **The weld.** At a vertex the faces share, one height by priority, not averaged: the bed, then the survey (by rank),
    then the water, then the terrain. A face keeps its own height (a step: two vertices at one point) where it differs
@@ -2941,6 +2942,17 @@ def belt_kerbs(x, y, tx, ty, z, road, tram, surface, step):
 
 
 # ---------------------------------------------------------------- the build
+def survey_ranks(sc, on_lidar):
+    """The survey's corners' weld priority and kind, by their area's class (RANK). Its water is level, in OSM's water or
+    outside it, so it is the weld's "pool": it keeps its level and a wall stands up to the bank. Outside OSM's it was
+    "survey" and took its bank's height at a shared corner: the Botic under Pod Jezerkou's bridge, 202.5 m, climbed 3.5 m
+    to the sidewalks' corners at the bridge's ends as soon as those stood at the deck (tools/dtm.py deck_ends, #733)."""
+    from track_styles import RANK
+    wet = sc == "water"
+    prio = 2.0 + np.array([(10 - RANK.get(c, 1)) / 100 for c in sc]) + np.where(on_lidar | wet, YIELD, 0.0)
+    return prio, np.where(np.isin(sc, list(RAISED)), "raised", np.where(wet, "pool", "survey"))
+
+
 def weld(cx, cy, zc, prio, kind, label=None, zown=None, held=None, apart=None, kerbs=None):
     """The corners' heights welded at each point: (each corner's height, the steps kept by pair, the points). A point takes
     its top-priority corners' height, whatever their order (#664: it took the first top corner's, the order of the
@@ -3299,7 +3311,6 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     zc = np.full(len(cx), np.nan)
     prio = np.full(len(cx), 9.0)
     kind = np.full(len(cx), "", dtype=object)
-    from track_styles import RANK
     surface = SurveySurface(D, [pieces["survey"][owners[o][1]]["area"] for o in owner if owners[o][0] == "survey"], stairs, lidar_raw)
     log(f"  stairs: {stairs.areas} on their own heights ({stairs.points} outline points moved, StairsHeights), "
         f"{stairs.levels} at one level on the lidar's flight (level_flight), {stairs.stepped_areas} on the survey's "
@@ -3551,8 +3562,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     c_road[m], c_tram[m] = (sc == "road") & on_street, (sc == "tram") & on_street
     zc, belt = belt_kerbs(cx, cy, np.repeat(cen[:, 0], 3), np.repeat(cen[:, 1], 3), zc, c_road, c_tram,
                           lambda px, py: streets.at("road", px, py), street_profile.RAISED_BED)
-    prio[m] = 2.0 + np.array([(10 - RANK.get(c, 1)) / 100 for c in sc]) + np.where(on_lidar | in_osm, YIELD, 0.0)
-    kind[m] = np.where(np.isin(sc, list(RAISED)), "raised", np.where(in_osm, "pool", "survey"))
+    prio[m], kind[m] = survey_ranks(sc, on_lidar)
     # (the weld's report: what gave a survey corner its height)
     sv_m = m
     sv_label = np.where(on_lidar, "lidar", np.where(np.isin(sc, list(STREETS_ROAD | STREETS_WALK)) & ~on_span, "street",

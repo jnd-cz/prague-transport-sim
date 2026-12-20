@@ -47,10 +47,10 @@ LOCALITY = {
 
 RULES = {
     "water": {
-        "what": "water levels, banks and the cuts between them (#697, #812)",
+        "what": "water levels, banks and the cuts between them (#697, #812, #733)",
         "code": ["ground_partition._wet", "ground_partition.osm_water", "ground_partition.water_cuts",
                  "ground_partition.bank_samples", "ground_partition.wet_cells", "ground_partition.WaterLevels",
-                 "ground_partition.WATER_*", "ground_mesh.WATER_*", "ground_mesh.off_cuts"],
+                 "ground_partition.WATER_*", "ground_mesh.WATER_*", "ground_mesh.off_cuts", "ground_mesh.survey_ranks"],
         "places": ["rasinovo-quay", "sidewalk-on-a-quay-wall", "letna-road-wall", "vysehrad-wall-over-the-ramp",
                    "vysehrad-tunnel-mouths"],
     },

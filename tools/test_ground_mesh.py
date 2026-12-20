@@ -793,6 +793,15 @@ class Walls(unittest.TestCase):
         self.assertEqual(np.round(zf, 3).tolist(), [184.68, 189.97, 189.97])
         self.assertEqual(steps["ties"]["pool corners yielded"]["over 20 cm"], 1)
 
+    def test_survey_water_keeps_its_level_under_a_bank_of_a_higher_rank(self):
+        # (#733: the Botic's water under Pod Jezerkou's bridge, 202.55 m, shares a corner with the sidewalk at the bridge's
+        # end, 205.96 m: outside OSM's water it took the sidewalk's height)
+        prio, kind = gm.survey_ranks(np.array(["water", "sidewalk", "paved"]), np.array([False, False, True]))
+        self.assertEqual(kind.tolist(), ["pool", "raised", "survey"])
+        self.assertGreater(prio[0], prio[1])
+        zf, _, _ = gm.weld(np.zeros(2), np.zeros(2), np.array([202.55, 205.96]), prio[:2], kind[:2])
+        self.assertEqual(np.round(zf, 2).tolist(), [202.55, 205.96])
+
     def test_equal_rank_survey_heights_apart_are_a_step(self):
         # (#664: line 37's parking areas #3121 and #3130 share (6459.6, 827.4) at 203.19 and 202.06 m: each keeps its own,
         # and the corners under them take the nearer, a terrain one 0.44 m off welded, one 0.6 m off kept (STEP's wall);
