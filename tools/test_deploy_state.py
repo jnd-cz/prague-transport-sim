@@ -12,7 +12,7 @@ host; the test serves version.json itself and changes it under the open page; ne
 - The host marked "updating": the menu says the game is being updated, with no button.
 - A ride driven: a tile's failure reads nothing then; the pause panel read again, its reason the tile's.
 - A note sent from a page older than the host says so (its `host` facts).
-- A load that fails while the host is updating (data/city.routes.json of another graph build): the loading screen tells
+- A load that fails while the host is updating (data/city.graph.json not there, 404): the loading screen tells
   the player the game is being updated, the developer's message in the console only. The same failure on a host that
   is neither updating nor changed keeps the developer's message.
 - On localhost: no version.json asked for, the state 'local'.
@@ -51,6 +51,8 @@ class Quiet(serve.NoCache):
 
 def main():
     faulthandler.dump_traceback_later(1200, exit=True)
+    if hasattr(sys.stdout, "reconfigure"):  # (the Czech line on a cp1252 console)
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     need = ["tiles.json", "city.placement.json", "city.routes.json", "tram.gtfs.zip"]
     if not all(os.path.exists(os.path.join(serve.ROOT, "data", f)) for f in need):
         print(f"no data/ {need}: python -I tools/snapshot.py data-fetch (skipped)")
@@ -69,9 +71,6 @@ def main():
             fails.append(what)
 
     served = {"v": OLD}
-    with open(os.path.join(serve.ROOT, "data", "city.routes.json"), encoding="utf-8") as fh:
-        routes = json.load(fh)
-    other_build = {**routes, "graph": "0" * 8 if routes.get("graph") != "0" * 8 else "1" * 8}
 
     with sync_playwright() as p:
         # (game.test resolves to this machine, and counts as secure, as the host's https does)
@@ -110,12 +109,14 @@ def main():
         s = notes(page)
         check(s["loaded"] == OLD["commit"] and s["version"] == OLD["commit"] and s["state"] == "same",
               f"opened: the version loaded with on window.deployVersion and deployState, the state same ({s['state']})")
-        check("aaaaaaa (2026-12-20), data 2026-12-14a" in s["about"], f"About names it: {s['about'][-60:]!r}")
+        about = s["about"][s["about"].find("Version"):][:60]
+        check("aaaaaaa (2026-12-20), data 2026-12-14a" in s["about"], f"About names it: {about!r}")
         check(not (s["menu"] or {}).get("shown"), "nothing shown in the menu")
 
         served["v"] = {**OLD, "deployed": "2026-12-20T23:00:00+01:00"}
         s = reopen(page)
-        check(s["state"] == "same" and not s["menu"]["shown"] and s["why"] == "menu",
+        # (the city's menu.back() shows the paused ride's pause panel first: one read for both, its reason either)
+        check(s["state"] == "same" and not s["menu"]["shown"] and s["why"] in ("menu", "pause"),
               f"the same commit served again: read when the menu opened ({s['why']}), nothing shown")
 
         served["v"] = NEW
@@ -191,7 +192,8 @@ def main():
         for mark, want in ((MARK, "updating"), (OLD, "the developer's")):
             served["v"] = mark
             ctx, page = context()
-            page.route("**/data/city.routes.json*", lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(other_build)))
+            # (a file the deploy has not sent yet, or has removed: the city's start stops, naming the rebuild tool)
+            page.route("**/data/city.graph.json*", lambda route: route.fulfill(status=404, body="not found"))
             page.goto(f"{base}/")
             page.wait_for_function("() => /Cannot start/.test(document.getElementById('loadPct').textContent)")
             if mark is MARK:
@@ -199,12 +201,12 @@ def main():
             else:
                 page.wait_for_timeout(3000)  # (the read after the failure settled)
             step = page.evaluate("document.getElementById('loadStep').textContent")
-            dev = any("is of graph build" in c for c in page.console)
+            dev = any("city.graph.json" in c and "#1459" in c for c in page.console)
             if mark is MARK:
-                check("being updated" in step and "graph build" not in step and dev,
+                check("being updated" in step and "rebuild" not in step and dev,
                       f"a failed load while the host updates: the player's message ({step!r}), the developer's in the console ({dev})")
             else:
-                check("is of graph build" in step, f"the same failure on a host not updating keeps {want} message ({step[:90]!r})")
+                check("no data/city.graph.json (tools/rebuild.py)" in step and not dev, f"the same failure on a host not updating keeps {want} message ({step[:90]!r})")
             ctx.close()
 
         # ---------------------------------------------------------------- localhost: nothing

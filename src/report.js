@@ -26,10 +26,8 @@ addEventListener('error', (e) => {
 });
 addEventListener('unhandledrejection', (e) => noteError('rejection', e.reason?.message || e.reason));
 
-// the deployed version (tools/deploy.py's version.json; none locally). Fetched here as well as in main.js: on a
-// phone main's answer came back empty in the first reports
-let version = null;
-fetch('version.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => { version = v; }, () => {});
+// the deployed version (tools/deploy.py's version.json; none locally): src/deployState.js's read at the page's start,
+// as early as this module's own was (on a phone main.js's later answer came back empty in the first reports, #1459)
 
 // what the game adds to every note once it runs (src/main.js: the machine, the load times, the frame-time log)
 let extra = () => ({});
@@ -49,7 +47,7 @@ function pageFacts() {
   let more = {};
   try { more = extra() || {}; } catch { /* (a fact that fails leaves the others) */ }
   return { lang: getLang(), url: location.href, viewport: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, ua: navigator.userAgent,
-    version: version || window.deployVersion || null, host: hostFacts(), errors: errors.slice(), ...more };
+    version: deployState.loaded || window.deployVersion || null, host: hostFacts(), errors: errors.slice(), ...more };
 }
 
 // a note of any kind with the page's facts: its id, or null. What `rec` gives stands over the page's facts: a performance
