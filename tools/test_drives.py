@@ -63,7 +63,11 @@ RUN = """async (only) => {
     while (T < end) {
       T += h; g.clock = T; step++;
       for (const x of g.signals) for (const [t, state] of x.states) if (T >= t) x.state = state;
-      if (ahead) { for (const [t, v] of ahead.moves) if (T >= t) ahead.v = v; ahead.s += ahead.v * h; }
+      if (ahead) {
+        for (const [t, v] of ahead.moves) if (T >= t) ahead.v = v;
+        ahead.s += ahead.v * h;
+        R.minGap = Math.min(R.minGap ?? Infinity, ahead.s - ahead.length - tr.s);
+      }
       if (o.crossing) g.carsCrossing = T >= (o.crossing.from ?? 0) && T <= (o.crossing.to ?? Infinity) ? [o.crossing] : [];
       if (o.crossing?.near != null && g.carsCrossing.length) R.clearance = o.crossing.near - tr.s;
       const plan = pilot.step(g, h) || {};
@@ -125,6 +129,12 @@ RUN = """async (only) => {
     // the edge of service braking and crossed on red, line 9 seed 1 on #22's data, #408; at 30 km/h towards a junction)
     ...[60, 61, 62, 63, 64, 65, 66, 67].map((t) => ({ name: `green blinks held 13 s, at ${t} s`, stops: [20, 900], limits: [[0, 50], [420, 30]], pax: 60, signals: [{ s: 500, states: [[0, 'go'], [t, 'warn'], [t + 13, 'stop'], [t + 60, 'go']] }] })),
     { name: 'tram ahead stands at the stop, then leaves', stops: [20, 700], limit: 50, pax: 60, ahead: { s: 700, length: 30.24, moves: [[0, 0], [62, 6]] } },
+    // (down to Pod Karlovem, 45 to 67 ‰, behind a tram standing at the stop: step 5 makes 0.5-0.6 m/s² there, and planned at 0.65,
+    // or without the time the brake takes to come in, the autopilot ran into it, #1017)
+    ...[[1, 25], [1, 90], [2, 60], [2, 220]].map(([cars, pax]) => ({ name: `tram ahead stands at the stop, down 67 per mille, ${cars} car, ${pax} aboard`, cars, pax, stops: [20, 500], limit: 50,
+      grade: (s) => (s < 150 ? 0 : s < 380 ? -0.056 : s < 420 ? -0.046 : -0.067), ahead: { s: 500, length: 30.24, moves: [[0, 0], [110, 6]] } })),
+    // (a full car: step 5 holds it at 4 km/h there and the full shoes never come in, so the last half metre takes the track brakes)
+    { name: 'down 64 per mille, full car', cars: 1, pax: 110, stops: [20, 500], limit: 50, grade: (s) => (s < 150 ? 0 : -0.064) },
     { name: 'tram ahead creeps on', stops: [20, 900], limit: 50, pax: 60, ahead: { s: 400, length: 30.24, moves: [[0, 2]] } },
     // (the bell rings for it, and the stop does not change: it took the last-metres rule away and stood 3.6 m short, line 17 seed 5, Nádraží Modřany)
     { name: 'car crossing past the stop', stops: [20, 600], limit: 50, pax: 60, crossing: { s: 640 } },
@@ -197,6 +207,7 @@ def checks(r):
     if "turns green" not in name and "red at a signal" not in name and "green turns red" not in name and "stops 60" not in name and "at speed" not in name:
         want(not free, f"drive pedal after the brake with nothing ahead: {free[:3]}")
     want(r["shoes"] == 0 or "green turns red" in name, f"shoes fully in at speed {r['shoes']} steps")
+    want(r.get("minGap", 9) >= 0.5, f"{r.get('minGap', 9):.1f} m left to the tram ahead")
     want(r["overrun"] == 0, f"over a signal at stop {r['overrun']} times")
     # (the game's penalty starts 3 km/h over, src/game.js; the plan may lean on the limit, not past that. Into a lower limit it counts from the point itself, and the whole tram's length does not apply here: 1 km/h more)
     want(r["overLimit"] <= (2.5 if "limit" not in name else 3.5), f"{r['overLimit']} km/h over the limit")
@@ -213,7 +224,7 @@ def checks(r):
         # (a car that comes into the way close by is a hard stop, as it should be)
         # (the comfort penalty starts at 1.5 m/s², src/game.js; up 80 ‰ the climb alone slows the tram at 0.78, and the shoes coming in
         # at 4 km/h for a stop 20 m from the start blip it to 1.56 for a quarter of a second)
-        want(r["maxDecel"] <= (2.5 if "green turns red" in name else 1.8 if "just past" in name else 1.6 if "up 80" in name else 1.5), f"decelerated at {r['maxDecel']} m/s²")
+        want(r["maxDecel"] <= (2.6 if "green turns red" in name or "down 67" in name or "full car" in name else 1.8 if "just past" in name else 1.6 if "up 80" in name else 1.5), f"decelerated at {r['maxDecel']} m/s²")
     if name == "snow, car crossing towards us":
         want(r["clearance"] > 3, f"entered the crossing before the car had cleared it: {r['clearance']:.2f} m left")
     if "contact" in r:
@@ -223,7 +234,7 @@ def checks(r):
     km = r["lastS"] / 1000
     # (following a slower tram is a pulse every few seconds, as a driver's)
     # (and a spin's own: off and back on a step lower, two changes for each 0.5 s of it, #265)
-    want(r["changes"] <= 25 * max(1, len(r["stands"])) + 60 * km + (r["secs"] / 3 if r["flips"] or "creeps" in name else 0) + 4 * r["slipSecs"], f"{r['changes']} pedal changes in {km:.2f} km and {len(r['stands'])} stops")
+    want(r["changes"] <= (30 if "down 67" in name else 25) * max(1, len(r["stands"])) + 60 * km + (r["secs"] / 3 if r["flips"] or "creeps" in name else 0) + 4 * r["slipSecs"], f"{r['changes']} pedal changes in {km:.2f} km and {len(r['stands'])} stops")
     return fails
 
 

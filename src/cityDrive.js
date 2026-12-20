@@ -451,7 +451,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       if (!dayCtx) throw new Error('no timetable read');
       // (the turns by its vehicle's plan, as the timetable's trams have theirs, where that has no reversal; else as a
       // one-ended car drives them: forward only, #1247)
-      const at = runOf(dayCtx.day, tripId), F = dayFleet(dayCtx), fv = at && F.vehicles.find((v) => v.trips[0].id === at.vehicle.trips[0]);
+      const at = runOf(dayCtx.day, tripId), v0 = at?.vehicle.trips[0], F = dayFleet(dayCtx, v0), fv = at && F.vehicles.find((v) => v.trips[0].id === v0);
       run = runRoute(dayCtx.day, new Map(dayCtx.routes.routes.map((r) => [r.shape, r])), forward(Ways, graph, dayCtx.speeds.dir), tripId, Infinity, fv ? F.plan(fv) : null,
         { depot: q0.get('depot') === '1' });
       if (run.error) throw new Error(run.error);
@@ -1447,12 +1447,15 @@ async function readDay(load, graph, date) {
 }
 
 // the day's vehicles over the graph (src/cityRuns.js), planned once a day with the player's among them (#1247: its run
-// takes its vehicle's turns, and the others plan their tracks with it there)
-function dayFleet(ctx) {
-  if (ctx.fleet) return ctx.fleet;
+// takes its vehicle's turns, and the others plan their tracks with it there; planned again for the player's vehicle,
+// `ours` by its first trip, where the plan gave that one a spare track: Fleet's `ours`, #1017)
+function dayFleet(ctx, ours = null) {
+  const spare = (F) => F.vehicles.some((v) => v.trips[0].id === ours && F.plan(v)?.some((m) => m.spare));
+  if (ctx.fleet && (!ours || ctx.fleet.ours === ours || !spare(ctx.fleet))) return ctx.fleet;
+  if (!ctx.fleet && ours) { dayFleet(ctx); return dayFleet(ctx, ours); }
   const { routes, truth, day, rests, ways, limits } = ctx;
   // (the limits: the trams drive at the track's and wait at the stops for their departures, #1195)
-  const fleet = new Fleet(ways, routes.routes, day, { rests, single: truth.singleCars, limits });
+  const fleet = new Fleet(ways, routes.routes, day, { rests, single: truth.singleCars, limits, ours });
   const t0 = performance.now(), w = fleet.restStats().all;
   console.log(`free ride: ${fleet.vehicles.length} vehicles of ${day.date}'s timetable (read in ${day.ms} ms, planned in ${Math.round(performance.now() - t0)} ms); ` +
     `${w.stands} waits on the termini's tracks: ${w.preferred} on their line's, ${w.moved} moved to another, ${w.held} held behind one leaving later ` +
