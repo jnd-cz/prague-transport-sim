@@ -132,6 +132,30 @@ class Heads(unittest.TestCase):
         self.assertEqual({h["id"]: h["pole"] for h in walk if h["cls"] == "end"},
                          {"walk@r2>0": [-15.0, -0.5], "walk@r2>1": [-15.0, 7.0]})
 
+    def test_two_crossing_nodes_on_one_zebra_are_one_walk(self):
+        # (Divadlo Na Fidlovačce: a carriageway's crossing node each, 8 m apart, their own ends not meeting, the survey's
+        # street one run between the two kerbs: each walk gave it two heads, one pair red and one green in one place)
+        box = lambda c, y0, y1: {"c": c, "l": 0, "r": [[-30, y0, 0], [30, y0, 0], [30, y1, 0], [-30, y1, 0]]}  # noqa: E731
+        areas, atree = sh.survey_areas({"areas": [box("road", -8, 8), box("sidewalk", -11, -8), box("sidewalk", 8, 11)]})
+
+        class F:    # (the crossings' nodes)
+            xy = [(0.0, -4.0), (0.0, 4.0)]
+
+        class R:
+            edges = [{"a": 0, "b": 1, "lanes": [2, 0], "oneway": 1, "way": 5, "cls": "secondary", "length": 60.0}] * 2
+            point = staticmethod(lambda e, m: (0.0, 0.0, 1.0, 0.0))
+        rec = lambda n, y: (f"r{n}", {"kind": "road", "road": [n, 30000], "foot": n}, [(0.0, y - 1.5), (0.0, y + 1.5)])  # noqa: E731
+        recs = [rec(0, -4.0), rec(1, 4.0)]
+        self.assertEqual(sh.walks(F, recs), [[0], [1]])
+        ((got, (_, _, segs)),), was = sh.joined_walks(F, R, recs, areas, atree)
+        self.assertEqual([r[0] for r in got], ["r0", "r1"])
+        self.assertEqual([(sorted(ks), basis) for _, _, ks, basis in segs], [(["r0", "r1"], "survey")])
+        self.assertEqual(sorted(i for i, _, _ in was), ["walk@r0>0", "walk@r0>1", "walk@r1>0", "walk@r1>1"])
+        # (across a street 20 m on: another walk)
+        F.xy = [(0.0, -4.0), (20.0, 4.0)]
+        recs[1] = ("r1", recs[1][1], [(20.0, 2.5), (20.0, 5.5)])
+        self.assertEqual([len(r) for r, _ in sh.joined_walks(F, R, recs, areas, atree)[0]], [1, 1])
+
     def test_a_level_crossing_off_the_junctions_node_is_the_junctions(self):
         # (a tram crossing the side street 12 m south of the junction: its own node, the junction found along the road)
         e = next(k for k, f in enumerate(self.R.edges) if f["way"] == 11 and 4 in (self.R.ids[f["a"]], self.R.ids[f["b"]]))

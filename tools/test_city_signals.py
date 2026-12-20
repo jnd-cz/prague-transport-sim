@@ -120,10 +120,25 @@ MODULE = """async () => {
     out.goBefore = before; out.goAfter = after;
   }
   // a stretch at the limits (src/cityRuns.js runProfile): 300 m at 36 km/h from a stand to a stand, 1 m/s² up and down
-  const { runProfile } = await import('/src/cityRuns.js');
+  const { runProfile, heldBehind } = await import('/src/cityRuns.js');
   const P = runProfile({ at: () => 36 }, 100, 400);
   let mono = true, vmax = 0;
   for (let t = 0.5; t <= P.total + 1; t += 0.5) { const d = P.pos(t) - P.pos(t - 0.5); if (d < -1e-6) mono = false; vmax = Math.max(vmax, d / 0.5); }
+  // (a 15 km/h switch from 100 to 120 m as a tram 30.4 m long keeps it: from its front's entry until its rear has left it)
+  const H = heldBehind({ at: (s) => (s >= 100 && s < 120 ? 15 : 50) }, 400, 30.4);
+  out.heldBehind = [99, 100, 119, 150, 151, 400].map((s) => H.at(s));
+  // cars queued on a tram's track before its signal: their light of its controller is served first, a light of another
+  // junction's, a car past the signal, one behind the tram and one further than the reach are not (CityJunctions.queue)
+  out.queue = null;
+  for (const m of by.values()) {
+    const { sig } = m.values().next().value, rec = X.byHead.get(sig.key)[0], car = rec.groups.find((x) => x.kind === 'car');
+    if (!car) continue;
+    const Q = mk(1), J = Q._make(rec).J, at = (s, ctl = rec.ctl) => [{ s, car: { lane: { light: { J: { ctl }, group: car.id } } } }];
+    const said = (from, cars) => { J.flushes.clear(); Q.queue(sig, from, cars); return J.flushes.get(sig.g)?.[0] === car.id; };
+    out.queue = { before: said(sig.s - 50, at(sig.s - 10)), other: said(sig.s - 50, at(sig.s - 10, 'x')), past: said(sig.s - 50, at(sig.s + 5)),
+      behind: said(sig.s - 50, at(sig.s - 60)), far: said(sig.s - 200, at(sig.s - 10)) };
+    break;
+  }
   out.profile = { total: P.total, half: P.pos(P.total / 2), end: P.pos(P.total + 5), mono, vmax };
   // the right of way (src/cityTrams.js _giveWay): two ways that cross; the nearer goes, the other waits before the crossing
   const T = window.ride.trams;
@@ -343,6 +358,8 @@ class CitySignals(unittest.TestCase):
         self.assertAlmostEqual(p["half"], 150.0, delta=1.0)
         self.assertAlmostEqual(p["end"], 300.0, delta=1e-6)
         self.assertTrue(p["mono"] and p["vmax"] <= 10.05, p)
+        self.assertEqual(r["heldBehind"], [50, 15, 15, 15, 50, 50], "a restriction left by the front alone")
+        self.assertEqual(r["queue"], {"before": True, "other": False, "past": False, "behind": False, "far": False})
         w = r["way"]
         self.assertIsNone(w["first"], "the first in the order gave way")
         self.assertTrue(w["second"] is not None and 30 <= w["second"] <= 40, f"the second waits before the crossing: {w}")

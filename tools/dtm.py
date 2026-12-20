@@ -33,6 +33,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 CITY = "city"  # the city in a line's place (build's LINE): data/city.dtm.json (#715 step 4)
 FOOTING = "footing"  # (the footings' layer, zps_layers.FOOTING: kept apart, not an area)
+OWN_REACH = 20.0     # m along an outline to its next corner that no deck shares (deck_ends)
+PIT, DECK_AT = 1.5, 1.0    # m: a corner this far under that one, the deck's height this near it
 FOOTING_REACH = 6.5  # m round a deck: a footing this near is kept (wall_lines.END_IN 5 m in from a deck's end, DECK_EDGE 1.5 out)
 
 
@@ -53,6 +55,36 @@ def at_decks(footings, areas, reach=FOOTING_REACH):
     return [f for f in footings if f["l"] == 0 and len(f["r"]) >= 3 and U.intersects(shapely.Polygon([q[:2] for q in f["r"]]).buffer(0))]
 CITY_STEP = 2.0  # m: the city's tracks as points this far apart, as a line's path has them (at 10 m a track crossing a
 # corner of a 40 m cell missed it, and 38 areas at the corridor's edge that the lines have)
+
+
+def deck_ends(xy, cands, deck, reach=OWN_REACH):
+    """The corners of a ground-level outline that meets a deck's end, up at the deck: [heights] as `cands`, one height a
+    corner, `deck` the upper levels' lines' heights at each. Where a bridge lands, the sidewalk beside the road shares its
+    corners with the deck over a stream or a street below, and the line of the ground level there is the one at the
+    wall's foot: the corner lay 3.5 m under the outline it belongs to, a pit at the bridge's end (Pod Jezerkou over the
+    Botic, a player's note fb-20261219-203742, #733; 652 corners at 174 places of the city). Where the next corner along
+    the outline that no deck shares, within `reach` m either way, lies over PIT m above it and within DECK_AT of a height
+    the deck's lines have there, the corner takes that one. A road that runs on under the deck has its own corners down
+    there too (Divadelni, #446) and stays."""
+    n, out = len(xy), [list(c) for c in cands]
+    for i in range(n):
+        if not deck[i] or not cands[i]:
+            continue
+        for s in (1, -1):
+            d, j = 0.0, i
+            for _ in range(n - 1):
+                k = (j + s) % n
+                d, j = d + math.dist(xy[j], xy[k]), k
+                if d > reach or (not deck[j] and cands[j]):
+                    break
+            if d > reach or deck[j] or not cands[j]:
+                continue
+            own = cands[j][0]
+            z = min(deck[i], key=lambda v: abs(v - own))
+            if own - cands[i][0] > PIT and abs(z - own) < DECK_AT:
+                out[i] = [z]
+                break
+    return out
 
 
 def city_place(root=ROOT):
@@ -371,7 +403,7 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
 
 
     DECK_OVER = 2.0  # m over a ground-level area's own ground: a deck's height on a shared line, not a kerb or a step
-    n_deck = 0
+    n_deck = n_ends = 0
 
 
     def ground_refs(r):
@@ -408,6 +440,11 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
             cands = [k if k or not c else [round(g, 2)] for c, k, g in zip(cands, kept, ref)]
             # where lines share the place (a wall's top and foot), the height at the area's own ground
             cands = [[min(c, key=lambda z: abs(z - g))] if len(c) > 1 else c for c, g in zip(cands, ref)]
+            nonlocal n_ends
+            m = len(r) - (len(r) > 1 and r[0][:2] == r[-1][:2])
+            ends = deck_ends([p[:2] for p in r[:m]], cands[:m], deck[:m])
+            n_ends += sum(1 for a, b in zip(cands, ends) if a != b)
+            cands = ends + ends[:len(cands) - m]
         zs = ring_heights(cands)
         missing = sum(1 for z in zs if z is None)
         zs = fill_along(r, zs)
@@ -682,7 +719,7 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     print("classes:", classes)
     print(f"dropped {dropped} areas with >30 % unknown heights, {n_copies} copies of an area")
     print(f"vertex heights: {n_z} exact, {n_near} from a boundary point within 2.5 m, {n_none} missing, "
-          f"{n_deck} ground-level corners on a deck's line given the ground")
+          f"{n_deck} ground-level corners on a deck's line given the ground, {n_ends} at a deck's end given the deck")
     print(f"spikes along smooth outlines, taken along the ring: {sum(n_spikes.values())} {dict(sorted(n_spikes.items()))}")
     print(f"single points off the lidar's ground where it has no step, taken along the ring: {sum(n_stray.values())} {dict(sorted(n_stray.items()))}")
     footings = at_decks(footings, areas)
@@ -690,7 +727,7 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     out = {"areas": areas, "shelters": shelter_report["shelters"], "footings": footings}
     # the vertex heights within the survey: a 3D line's vertex at the same place, else a boundary point
     # within 2.5 m, else interpolated along the ring; areas with > 30 % unknown are dropped
-    vertex = {"exact": n_z, "near": n_near, "missing": n_none, "deckToGround": n_deck, "droppedAreas": dropped,
+    vertex = {"exact": n_z, "near": n_near, "missing": n_none, "deckToGround": n_deck, "endToDeck": n_ends, "droppedAreas": dropped,
               "spikes": dict(sorted(n_spikes.items())), "stray": dict(sorted(n_stray.items()))}
     nc = lambda f: sum(1 for a in areas if f(a["c"]))  # noqa: E731
     out["provenance"] = sources.stamp("dtm.py", {

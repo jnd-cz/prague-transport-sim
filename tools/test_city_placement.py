@@ -4,6 +4,7 @@
 A made-up graph: a trunk parting at a junction into a straight track and a turn, each with its own street ahead (the
 routes part before the conflict); a single track run both ways with a signal, a stop and a crossing; a track no route
 takes."""
+import math
 import sys
 import unittest
 from pathlib import Path
@@ -266,6 +267,26 @@ class Switches(unittest.TestCase):
         self.assertIsNone(rec["speed"]["frog"])    # (a 45° turn: a gauge off within 2 m, the page takes its median)
         far = [{"number": "R09", "x": 520.0, "y": 0.0}]   # (20 m off the fork: another switch's)
         self.assertNotIn("speed", cp.walk_switches(w, net, cp.passes_of(graph()), [], [], far)[0][1])
+
+    def test_a_speed_switch_lies_where_its_number_stands(self):
+        # (R03 at Letenský tunel had its plate and no switch signal: only R07 and R09 had an OSM node in the list, #733)
+        import geo
+        at = lambda lat, lon: tuple(map(float, geo.Frame().xy(lat, lon)))  # noqa: E731
+        own, fact, node = (50.05, 14.41), (50.06, 14.42), (50.07, 14.43)
+        truth = {"operation": {"lists": [{"id": "speed-switches", "entries": [
+            {"number": "R07", "straight": 50, "diverging": 35, "osm": {"lat": own[0], "lon": own[1]}},
+            {"number": "R02", "straight": 30, "diverging": 15}, {"number": "R03", "straight": 50, "diverging": 40},
+            {"number": "R04", "straight": 30, "diverging": 15}, {"number": "R01", "straight": 50, "diverging": 40}]}]},
+            "switchNumbers": {"places": [{"number": "R02", "at": list(fact), "heading": 0.0}]}}
+        nodes = [(*at(*node), "R 03"), (0.0, 0.0, "R04"), (90.0, 0.0, "R04"), (5.0, 5.0, None)]
+        got = {q["number"]: q for q in cp.speed_switches(truth, nodes)}
+        self.assertEqual(sorted(got), ["R02", "R03", "R07"])  # (R04's number on two nodes, R01's on none: left out)
+        for number, place in (("R07", own), ("R02", fact), ("R03", node)):
+            self.assertAlmostEqual(math.dist((got[number]["x"], got[number]["y"]), at(*place)), 0.0, places=3)
+        x, y = got["R02"]["x"], got["R02"]["y"]
+        find = lambda dx, h: (cp.speed_switch_at(list(got.values()), (x + dx, y), h) or {}).get("number")  # noqa: E731
+        # (its fork, by the way in its number was recorded for: not the fork faced the other way, nor one 5 m on)
+        self.assertEqual([find(1, (1, 0)), find(1, (-1, 0)), find(5, (1, 0))], ["R02", None, None])
 
 
 class Lamps(unittest.TestCase):

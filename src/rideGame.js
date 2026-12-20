@@ -273,6 +273,7 @@ export class RideGame {
       // (by hand after 10 s at red, src/lineJunctions.js LOCK, the doors open or not, as the line game's driver,
       // src/game.js _runJunction: "doors open too", the maintainer on #1296, 2026-12-14)
       if (dist > 0 && dist < STAND && Math.abs(tram.v) < 0.1) J.stand(sig.jn, 'us', dt);
+      J.queue(sig.jn, tram.s, this.carsOnTrack); // (cars on our track before it: one queue, served first)
       sig.show = J.show(sig.jn);
       sig.state = sig.show.aspect;
       sig.timer = sig.state === 'warn' ? J.warnLeft(sig.jn) : sig.state === 'stop' ? J.toGo(sig.jn) : Infinity;

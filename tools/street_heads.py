@@ -60,6 +60,7 @@ WAITED = ("island", "median", "sidewalk", "platform", "paved", "green")    # and
 WAIT = 1.0         # m along the walk: a waiting place this deep or deeper parts it
 TRACK_HALF = 1.6   # m either side of a track's crossing a walker crosses where the survey has no area
 WALK_JOIN = 2.0    # m: two crossings' ends this near, or an end on the other's node, are one walk
+SAME_SEG = 1.5     # m: two walks' segments with both ends this near are one (joined_walks)
 SEG_MIN = 1.5      # m: a run of crossed survey area shorter than this, with no crossing mapped on it, is no segment
 BEYOND = 12.0      # m past the walk's ends a run it crosses may go on to its edge
 BACK = {"survey": 1.0, "lanes": 2.0}    # m past a segment's end, on the walk's line, its head stands with no survey
@@ -399,6 +400,47 @@ def walk_segments(F, R, recs, areas=None, atree=None):
     return (ox, oy), (ux, uy), [(a, b, ks, basis) for a, b, ks, basis in segs]
 
 
+def joined_walks(F, R, recs, areas=None, atree=None):
+    """The walks (`walks`) with those crossed in one go made one: [(its crossings' recs, walk_segments)], and the heads
+    the joined ones had apart, [(id, its end, the other)] (an answer on a head keeps its place). Two walks with a
+    segment between the same two kerbs (both ends within SAME_SEG m, either way round) are one walk: two crossing nodes
+    on one zebra whose own ends do not meet, a carriageway each. Before, each gave the segment its two heads, on two
+    controllers as often as not: 41 pairs of heads in one place, one red and one green (a player's note
+    fb-20261219-204238 at Divadlo Na Fidlovačce, #733)."""
+    groups, was = walks(F, recs), []
+    while True:
+        got = [walk_segments(F, R, [recs[i] for i in v], areas, atree) for v in groups]
+        ends, owner, names = [], [], []
+        for n, ((ox, oy), (ux, uy), segs) in enumerate(got):
+            for k, (a, b, ks, _) in enumerate(segs):
+                ends.append(((ox + ux * a, oy + uy * a), (ox + ux * b, oy + uy * b)))
+                owner.append(n)
+                names.append(seg_key(recs[groups[n][0]][0], ks, k))
+        if not ends:
+            return [], was
+        into = list(range(len(groups)))
+        tree = shapely.STRtree(shapely.points(np.asarray([p for p, _ in ends], float)))
+        for i, (p, q) in enumerate(ends):
+            for at, to in ((p, q), (q, p)):
+                for j in tree.query(shapely.Point(at), predicate="dwithin", distance=SAME_SEG).tolist():
+                    if into[owner[j]] != into[owner[i]] and math.dist(to, ends[j][1]) <= SAME_SEG:
+                        old, new = sorted((into[owner[i]], into[owner[j]]), reverse=True)
+                        into = [new if k == old else k for k in into]
+        if len(set(into)) == len(groups):
+            return [([recs[i] for i in v], g) for v, g in zip(groups, got)], was
+        many = {k for k in into if into.count(k) > 1}
+        was += [(f"walk@{names[i]}>{e}", q[e], q[1 - e]) for i, q in enumerate(ends) if into[owner[i]] in many for e in (0, 1)]
+        merged = defaultdict(list)
+        for n, v in enumerate(groups):
+            merged[into[n]] += v
+        groups = sorted((sorted(v, key=lambda i: recs[i][0]) for v in merged.values()), key=lambda v: recs[v[0]][0])
+
+
+def seg_key(first, ks, n):
+    """A segment's key: its crossings', else its walk's first crossing's and its number in the walk."""
+    return "+".join(ks) if ks else f"{first}~{n}"
+
+
 def walker_heads(R, F, crossings, of, signalled, ctl, tram_ctl, S, tree, buttons, net=None, areas=None, atree=None):
     """The walkers' heads, two per segment of a walk across a street (walk_segments); and the signalled crossings with
     no end found."""
@@ -417,12 +459,11 @@ def walker_heads(R, F, crossings, of, signalled, ctl, tram_ctl, S, tree, buttons
             none.append(ck)
     by = {r[0]: r[1] for r in recs}
     out = []
-    for v in walks(F, recs):
-        wrecs = [recs[i] for i in v]
-        (ox, oy), (ux, uy), segs = walk_segments(F, R, wrecs, areas, atree)
+    walked, was = joined_walks(F, R, recs, areas, atree)
+    for wrecs, ((ox, oy), (ux, uy), segs) in walked:
         wk = wrecs[0][0]
         for n, (a, b, ks, basis) in enumerate(segs):
-            key = "+".join(ks) if ks else f"{wk}~{n}"
+            key = seg_key(wk, ks, n)
             cc = next((tram_ctl[k] for k in ks if k in tram_ctl), None)
             for k in ks:
                 c = by[k]
@@ -451,7 +492,9 @@ def walker_heads(R, F, crossings, of, signalled, ctl, tram_ctl, S, tree, buttons
                             "walk": [[round(ox + ux * t, 2), round(oy + uy * t, 2)] for t in (segs[0][0], segs[-1][1])],
                             "pole": got[1] if got else [round(ex + ux * back, 2), round(ey + uy * back, 2)],
                             "poleSrc": "survey" if got else "rule", **({"poleId": int(got[0])} if got else {}),
-                            **({"button": True} if any(by[k].get("id") in buttons for k in ks) else {})})
+                            **({"button": True} if any(by[k].get("id") in buttons for k in ks) else {}),
+                            "_was": [i for i, p, q in was if i != f"walk@{key}>{k_}"
+                                     and math.dist(p, (ex, ey)) <= SAME_SEG and math.dist(q, (fx, fy)) <= SAME_SEG]})
     return out, none
 
 

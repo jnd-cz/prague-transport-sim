@@ -45,6 +45,7 @@ import { endKey } from './trackGraph.js';
 import { GraphRoute } from './graphRoute.js';
 import { callsOn } from './cityRun.js';
 import { limitsAlong } from './edgeLimits.js';
+import { T3, COUPLING_GAP } from './tram.js';
 
 export const YARD = 450;      // m: a depot's yard, the graph's track ends this near its stop (tools/stop_depots.py)
 export const REVERSE = 150;   // m: reversing permitted at the graph's nodes this near a yard's track ends (the same)
@@ -270,6 +271,24 @@ export function runProfile(lim, s0, s1) {
   } };
 }
 
+// The limits `lim` along a route of `length` m as a tram `len` m long keeps them: at front s the lowest a metre each
+// from its rear to its front, as our tram's (src/rideGame.js limitUnder): a restriction holds from the front's entry
+// until the rear has left it (data/truth.json restriction-start-end, D 1/2 § 25.1). Read at the front alone, a tram of
+// line 6 sped up to 30 and then 50 km/h with both cars still on Strossmayerovo náměstí's switches (a player's note
+// fb-20261219-084023, #733)
+export function heldBehind(lim, length, len) {
+  const n = Math.ceil(length) + 1, back = Math.max(0, Math.ceil(len)), out = new Float32Array(n), q = new Int32Array(n);
+  let a = 0, b = 0; // (the metres that may yet be the lowest, their limits rising: q[a..b))
+  for (let m = 0; m < n; m++) {
+    const v = lim.at(m);
+    while (b > a && lim.at(q[b - 1]) >= v) b--;
+    q[b++] = m;
+    while (q[a] < m - back) a++;
+    out[m] = lim.at(q[a]);
+  }
+  return { at: (s) => out[Math.max(0, Math.min(n - 1, Math.floor(s)))] };
+}
+
 // A vehicle's cars (data/truth.json singleCars): one where the fact names its first trip's line or it is a run going
 // into or out of the night, else two; one without the fact. The timetable's trams and ours (src/cityDrive.js, #1285
 // point 5) by the one rule
@@ -285,8 +304,8 @@ export class Fleet {
   // `limits`: data/city.limits.json (null: a trip's stretch spread evenly over its time in the timetable, as before #1195)
   constructor(ways, routes, day, { rests = null, single = null, limits = null } = {}) {
     this.limits = limits;
-    this.lims = new WeakMap();  // a route -> its limits along it
-    this.runs = new WeakMap();  // a route -> Map(`s0|s1` -> its stretch's profile)
+    this.lims = new WeakMap();  // a route -> by a tram's cars, its limits along it as that tram keeps them (heldBehind)
+    this.runs = new WeakMap();  // a route -> Map(`s0|s1|cars` -> its stretch's profile)
     this.ways = ways;
     this.g = ways.g;
     this.shapes = new Map(routes.filter((r) => r.status === 'covered').map((r) => [r.shape, r]));
@@ -436,9 +455,9 @@ export class Fleet {
     v._moves = [];
     // (it arrives RESERVE of its drive early, up to RESERVE_MAX, for the delays on its way, but not before the trams
     // leaving its first stop ahead of it have left: it would stand in their way at the platform)
-    const drive = out.reduce((x, R) => x + this._depotTime(R), 0), dep = v.trips[0].dep, prev = this._depBefore(r0.stops[0][0], dep);
+    const drive = out.reduce((x, R) => x + this._depotTime(R, v.cars), 0), dep = v.trips[0].dep, prev = this._depBefore(r0.stops[0][0], dep);
     let t = Math.min(dep - DWELL, Math.max(dep - DWELL - Math.min(RESERVE_MAX, RESERVE * drive), prev + DWELL / 2)) - drive;
-    for (const R of out) { const T = this._depotTime(R); v._moves.push({ kind: 'out', segs: [R], t0: t, t1: t + T }); t += T; }
+    for (const R of out) { const T = this._depotTime(R, v.cars); v._moves.push({ kind: 'out', segs: [R], t0: t, t1: t + T }); t += T; }
     v._i = 0;
     v.late = 0;  // s: the latest it ends a trip past the timetable's arrival
     v.held = 0;  // s: how long it waited behind a tram leaving after it (a single track's order)
@@ -449,12 +468,12 @@ export class Fleet {
   // else into its depot
   _trip(v, ready) {
     const trip = v.trips[v._i], r = v._recs[v._i];
-    let K = this._knots(trip, r, ready), R = this._tripRoute(r);
+    let K = this._knots(trip, r, v.cars, ready), R = this._tripRoute(r);
     if (v._board && v._board.i === v._i) { // (from a spare track's platform onto its route past its first stop)
       const J = this._joinRoute(r, v._board.at);
       v._board = null;
       const K1 = [[0, K[0][1]], ...K.filter(([x]) => x >= J.s2 - 0.5).map(([x, u]) => [x - J.s2 + J.wl, u])];
-      for (let i = 0; i + 1 < K1.length; i++) K1[i + 1][1] = Math.max(K1[i + 1][1], K1[i][1] + this._stretchTime(J.R, K1[i][0], K1[i + 1][0]));
+      for (let i = 0; i + 1 < K1.length; i++) K1[i + 1][1] = Math.max(K1[i + 1][1], K1[i][1] + this._stretchTime(J.R, K1[i][0], K1[i + 1][0], v.cars));
       K = K1;
       R = J.R;
     }
@@ -468,7 +487,7 @@ export class Fleet {
     const inn = this._way(`${r.shape}>${v.depotIn}`, tail(r), { yard: v.depotIn });
     if (!inn) return this._fail(v, `no way from ${r.shape}'s end into depot ${v.depotIn}`);
     let t = end + DWELL;
-    for (const R of inn) { const T = this._depotTime(R); v._moves.push({ kind: 'in', segs: [R], t0: t, t1: t + T }); t += T; }
+    for (const R of inn) { const T = this._depotTime(R, v.cars); v._moves.push({ kind: 'in', segs: [R], t0: t, t1: t + T }); t += T; }
     v.plan = v._moves;
     v._moves = null;
     return false;
@@ -524,7 +543,7 @@ export class Fleet {
   // A depot run's way R (out of the yard to the first trip, or into it): driven at the track's limits from a stand to a
   // stand (data/city.limits.json, the yard's tracks with their own), as the trips' stretches are; at SLOW without the
   // limits. Before, every depot run went at SLOW (20 km/h) the whole way, up to 20 km out of Vokovice, #1247
-  _depotTime(R) { return this._run(R, 0, R.length)?.total ?? slowTime(R.length); }
+  _depotTime(R, cars) { return this._run(R, 0, R.length, cars)?.total ?? slowTime(R.length); }
 
   // at SLOW where `room` s leave the time, else as fast as they do up to FAST
   _driveTime(d, room) { return slowTime(d) <= room ? slowTime(d) : Math.max(room, d / FAST + FAST / ACC); }
@@ -798,24 +817,25 @@ export class Fleet {
     return { all, places: Object.fromEntries(this.stats) };
   }
 
-  // the stretch s0..s1 of route R driven at the limits: its profile, or null without the limits' file
-  _run(R, s0, s1) {
+  // the stretch s0..s1 of route R driven at the limits by a tram of `cars`: its profile, or null without the limits' file
+  _run(R, s0, s1, cars) {
     if (!this.limits || s1 - s0 < 0.5) return null;
     let m = this.runs.get(R);
     if (!m) this.runs.set(R, (m = new Map()));
-    const k = `${s0.toFixed(1)}|${s1.toFixed(1)}`;
+    const k = `${s0.toFixed(1)}|${s1.toFixed(1)}|${cars}`;
     let p = m.get(k);
     if (!p) {
-      let lim = this.lims.get(R);
-      if (!lim) this.lims.set(R, (lim = limitsAlong(this.limits, R.pieces, R.length, { top: VMAX * 3.6 })));
+      let by = this.lims.get(R);
+      if (!by) this.lims.set(R, (by = { all: limitsAlong(this.limits, R.pieces, R.length, { top: VMAX * 3.6 }) }));
+      const lim = (by[cars] ??= heldBehind(by.all, R.length, T3.length * cars + COUPLING_GAP * (cars - 1)));
       m.set(k, (p = runProfile(lim, s0, s1)));
     }
     return p;
   }
 
   // the shortest time route R's stretch s0..s1 is driven in between two stands
-  _stretchTime(R, s0, s1) {
-    return this._run(R, s0, s1)?.total ?? driveTime(s1 - s0);
+  _stretchTime(R, s0, s1, cars) {
+    return this._run(R, s0, s1, cars)?.total ?? driveTime(s1 - s0);
   }
 
   _tripRoute(r) {
@@ -825,7 +845,7 @@ export class Fleet {
 
   // [[s, departure], ...]: the trip's calls (the feed's stops and departures) matched in order to its route's stops,
   // from the route's start to its end, none sooner than the tram can drive it (from `ready` on)
-  _knots(trip, r, ready = -Infinity) {
+  _knots(trip, r, cars, ready = -Infinity) {
     const R = this._tripRoute(r);
     const out = callsOn(this.day, trip.i, r.stops).map(([k, t]) => [r.stops[k][1], t]);
     if (out.length < 2) out.splice(0, out.length, [0, trip.dep], [r.length, trip.arr]);
@@ -844,11 +864,11 @@ export class Fleet {
       i = j + 1;
     }
     // (from the route's start and to its end, where its first and last stops stand off them)
-    if (out[0][0] > 0.5) out.unshift([0, out[0][1] - this._stretchTime(R, 0, out[0][0])]);
+    if (out[0][0] > 0.5) out.unshift([0, out[0][1] - this._stretchTime(R, 0, out[0][0], cars)]);
     const z = out[out.length - 1];
-    if (r.length - z[0] > 0.5) out.push([r.length, z[1] + this._stretchTime(R, z[0], r.length)]);
+    if (r.length - z[0] > 0.5) out.push([r.length, z[1] + this._stretchTime(R, z[0], r.length, cars)]);
     out[0][1] = Math.max(out[0][1], ready);
-    for (let i = 0; i + 1 < out.length; i++) out[i + 1][1] = Math.max(out[i + 1][1], out[i][1] + this._stretchTime(R, out[i][0], out[i + 1][0]));
+    for (let i = 0; i + 1 < out.length; i++) out[i + 1][1] = Math.max(out[i + 1][1], out[i][1] + this._stretchTime(R, out[i][0], out[i + 1][0], cars));
     return out;
   }
 
@@ -871,7 +891,7 @@ export class Fleet {
       return { move: m, R, s, standing: true };
     }
     if (m.kind !== 'trip') {
-      const T = m.t1 - m.t0, run = m.kind === 'out' || m.kind === 'in' ? this._run(R, 0, R.length) : null; // (a depot run at the limits: _depotTime)
+      const T = m.t1 - m.t0, run = m.kind === 'out' || m.kind === 'in' ? this._run(R, 0, R.length, v.cars) : null; // (a depot run at the limits: _depotTime)
       return { move: m, R, s: run ? run.pos(t - m.t0) : along(R.length, T, t - m.t0), standing: t >= m.t1 };
     }
     const K = m.knots;
@@ -879,7 +899,7 @@ export class Fleet {
     for (let i = 0; i < K.length - 1; i++) {
       const [s0, t0] = K[i], [s1, t1] = K[i + 1];
       if (t > t1) continue;
-      const run = this._run(R, s0, s1);
+      const run = this._run(R, s0, s1, v.cars);
       if (run) return t - t0 >= run.total ? { move: m, R, s: s1, standing: true, until: t1 } : { move: m, R, s: s0 + run.pos(t - t0), standing: false };
       const arrive = t1 - Math.min(DWELL, Math.max(0, t1 - t0 - driveTime(s1 - s0))); // (it stands DWELL s before the next departure where the time leaves it)
       return { move: m, R, s: s0 + along(s1 - s0, arrive - t0, t - t0), standing: t >= arrive };

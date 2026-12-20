@@ -156,7 +156,7 @@ def widened(roads, tracks):
 
 
 def route_conflicts(R, roads, crossings, osm_tram, stops, targets):
-    """[{s, start, car}] by s: where streets, crossings and OSM's tram signals cross the route (src/game.js
+    """[{s, start, car, yard}] by s: where streets, crossings and OSM's tram signals cross the route (src/game.js
     _routeConflicts). `osm_tram`: [(x, y)] or None where the line has no OSM signal data."""
     out = []
     for r in roads:
@@ -184,7 +184,7 @@ def route_conflicts(R, roads, crossings, osm_tram, stops, targets):
                 cos = abs(((b[0] - a[0]) * hx + (b[1] - a[1]) * hy) / L)
                 if cos < 0.95:
                     out.append({'s': s, 'start': s - (r.get('w') or 3) / 2 / max(0.3, math.sqrt(1 - cos * cos)),
-                                'car': bool(not r.get('f') and r.get('c'))})
+                                'car': bool(not r.get('f') and r.get('c')), 'yard': bool(not r.get('f') and not r.get('c'))})
                 break
     return sorted(out + point_conflicts(R, crossings, osm_tram, stops), key=lambda c: c['s'])
 
@@ -518,8 +518,24 @@ def road(t, line):
 def place_signals(signals, C, stops, targets):
     """The signals at their junctions (src/game.js _placeSignals): a list of dicts with s, s0, cross, and as decided
     edge, farEdge, demand, drop and the `rule`; and the moves as the game logs them."""
+    every = C
+
     def edge(lo, hi):
         return min(c['start'] for c in C[lo:hi + 1])
+
+    def conflict_of(d, frm):
+        # (the first conflict from `frm` on, else the one nearest the signal's own crossing: its index, -1 none near)
+        k = next((i for i, c in enumerate(C) if c['s'] > frm - 3), -1)
+        best = C[k]['s'] - frm if k >= 0 else math.inf
+        if best > 40:
+            k, best = -1, math.inf
+            for i, c in enumerate(C):
+                e = abs(c['s'] - d['cross'])
+                if e < best:
+                    best, k = e, i
+            if best > 30:
+                k = -1
+        return k
 
     def junction_end(hi):
         # (the last conflict of the junction a head lets the tram into: on while the next lies within JUNCTION_GAP)
@@ -545,16 +561,15 @@ def place_signals(signals, C, stops, targets):
         frm = max(d['s'], targets[plat]) if plat is not None else d['s']
         if plat is not None:
             plats.add(id(d))
-        k = next((i for i, c in enumerate(C) if c['s'] > frm - 3), -1)
-        best = C[k]['s'] - frm if k >= 0 else math.inf
-        if best > 40:
-            k, best = -1, math.inf
-            for i, c in enumerate(C):
-                e = abs(c['s'] - d['cross'])
-                if e < best:
-                    best, k = e, i
-            if best > 30:
-                k = -1
+        # (a road no through traffic takes, `yard`: a driveway or a closed service road, before the signal's own crossing
+        # is no part of its junction, nor does it join one to what lies before it. Botanicka zahrada's towards Albertov
+        # stood 26 m before its junction, at a walkway beyond a service road, neither of them protected: a player's note
+        # fb-20261219-205017, #733. Where nothing else is near, the driveway is its junction as before)
+        C = [c for c in every if not (c.get('yard') and c['s'] < d['cross'])]
+        k = conflict_of(d, frm)
+        if k < 0:
+            C = every
+            k = conflict_of(d, frm)
         if d.get('own'):
             # (OSM's head on the tram's track, first of its junction's: where it is mapped, #1068)
             d['edge'], d['rule'] = d['s'] + 4, 'placedHead' if d.get('placed') else 'tramHead'

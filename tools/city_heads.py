@@ -369,7 +369,8 @@ def build(root=ROOT, log=print):
             h["_stop"] = [round(v, 2) for v in R.point(h["stop"][0], h["stop"][1] / 1000.0)[:2]]
         if "poleId" in h:    # (the survey's own id, as the tram heads': its index is this build's)
             h["poleKind"], h["poleId"] = S_ids[h["poleId"]][0], str(S_ids[h["poleId"]][1])
-        f = sfacts.get(h["id"])
+        # (a walk made of two keeps the answers on the heads they had apart: street_heads.joined_walks)
+        f = next((sfacts[i] for i in (h["id"], *h.get("_was", ())) if i in sfacts), None)
         if f and f.get("head") is False:
             continue
         if h["cls"] == "inner" and not (f and f.get("head")):

@@ -183,5 +183,32 @@ class Build(unittest.TestCase):
         self.assertFalse(os.path.exists(self.root / "data/line17.dtm.json"))
 
 
+class DeckEnds(unittest.TestCase):
+    """dtm.deck_ends: a ground-level outline's corners where it meets a deck's end (#733)."""
+    XY = [(0, 0), (6, 0), (6, 3), (3, 4), (0, 3)]
+
+    def test_a_sidewalk_beside_a_bridge_takes_the_decks_height_at_its_corners(self):
+        # (Pod Jezerkou: the stream's edge at 202.6 m under the deck's at 206.0, the sidewalk's own corners at 205.97)
+        got = dtm.deck_ends(self.XY, [[202.57], [202.55], [205.97], [205.98], [205.96]], [{206.05}, {206.05, 205.77}, set(), set(), set()])
+        self.assertEqual(got, [[206.05], [206.05], [205.97], [205.98], [205.96]])
+
+    def test_a_road_under_the_deck_stays_down(self):
+        # (Divadelni, #446: its own corners lie down on the floor)
+        cands = [[187.7], [187.7], [187.6], [187.8], [187.7]]
+        self.assertEqual(dtm.deck_ends(self.XY, cands, [{193.2}, {193.2}, set(), set(), set()]), cands)
+
+    def test_neither_a_kerb_nor_a_deck_at_another_height_nor_a_far_corner_moves_one(self):
+        own = [[205.0], [205.9], [205.9], [205.9], [205.9]]    # (0.9 m: a step)
+        self.assertEqual(dtm.deck_ends(self.XY, own, [{206.0}, set(), set(), set(), set()]), own)
+        own = [[202.5], [205.9], [205.9], [205.9], [205.9]]    # (the deck 4 m over the outline: another storey)
+        self.assertEqual(dtm.deck_ends(self.XY, own, [{210.0}, set(), set(), set(), set()]), own)
+        far = [(x * 10, y * 10) for x, y in self.XY]           # (its next corner 60 m and 30 m off)
+        self.assertEqual(dtm.deck_ends(far, own, [{206.0}, set(), set(), set(), set()]), own)
+
+    def test_a_corner_with_no_height_stays_without_one(self):
+        own = [[], [205.9], [205.9], [], [205.9]]
+        self.assertEqual(dtm.deck_ends(self.XY, own, [{206.0}, set(), set(), {206.0}, set()]), own)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
