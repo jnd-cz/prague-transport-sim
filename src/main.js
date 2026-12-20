@@ -56,6 +56,7 @@ import { loadFigureFont, signFacts } from './speedSigns.js';
 const figureFont = loadFigureFont();
 import { credits, logProvenance, fallbacks } from './provenance.js';
 import { checkBuild } from './buildId.js';
+import { loadedVersion, versionLine } from './deployState.js';
 import { initHelp } from './help.js';
 import { initMenu } from './menu.js';
 import { initFreeMenu, FREE } from './freeMenu.js';
@@ -393,13 +394,9 @@ function menuTexts() {
   $('help').innerHTML = t('help');
 }
 $('attrib').textContent = data.attribution;
-// a deployed copy says which commit and data it is (tools/deploy.py writes version.json; not asked for
-// on a local server, where it would only be a 404 in the console)
-if (!['localhost', '127.0.0.1'].includes(location.hostname)) fetch('version.json').then((r) => (r.ok ? r.json() : null)).then((v) => {
-  // (a tagged release by its name, as the changelog has it, #931)
-  if (v) $('attrib').textContent += ` · Version ${v.tag ? `${v.tag}, ` : ''}${v.commit.slice(0, 7)} (${v.deployed.slice(0, 10)}), data ${v.data?.snapshot ?? '?'}.`;
-  window.deployVersion = v; // (in each report, src/report.js)
-}).catch(() => { /* not deployed */ });
+// a deployed copy says which commit and data it is (tools/deploy.py's version.json, read by src/deployState.js; none
+// on a local server)
+void loadedVersion.then((v) => { $('attrib').textContent += versionLine(v); });
 $('line').textContent = data.line;
 $('menuLine').textContent = data.line;
 const selLine = $('selLine');

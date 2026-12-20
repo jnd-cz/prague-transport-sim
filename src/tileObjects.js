@@ -53,6 +53,7 @@ import { buildOverhead, pieces, trackAt } from './tileOverhead.js';
 import { landmarkHaze } from './landmarks.js';
 import { cellKey } from './cityLandmarks.js';
 import { readNetwork } from './tileNetwork.js';
+import { failed } from './deployState.js';
 
 const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
 const ROAD = new Set(['road', 'parking']); // (the survey's classes a carriageway has: src/trees.js onRoad)
@@ -319,7 +320,7 @@ export class TileObjects {
       if (this.held.has(key) || this.busy.has(key) || !this.at.has(key) || (this.failed.get(key) || 0) > now) continue;
       this.busy.add(key);
       this._load(key).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this.feats.delete(key); this.wires.delete(key); this.lmDrawn.delete(key); this.network?.set(key, null); } })
-        .catch((e) => { this.failed.set(key, performance.now() + 30000); console.warn(`tile ${key}: its objects not read`, e); })
+        .catch((e) => { this.failed.set(key, performance.now() + 30000); console.warn(`tile ${key}: its objects not read`, e); failed('tile'); })
         .finally(() => this.busy.delete(key));
     }
     for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.held.delete(key); this.littered.delete(key); this.feats.delete(key); this.wires.delete(key); this.lmDrawn.delete(key); this.network?.set(key, null); }
