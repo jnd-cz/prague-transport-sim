@@ -58,7 +58,7 @@ CITY_STEP = 2.0  # m: the city's tracks as points this far apart, as a line's pa
 # corner of a 40 m cell missed it, and 38 areas at the corridor's edge that the lines have)
 
 
-def deck_ends(xy, cands, deck, reach=OWN_REACH):
+def deck_ends(xy, cands, deck, reach=OWN_REACH, under=None):
     """The corners of a ground-level outline that meets a deck's end, up at the deck: [heights] as `cands`, one height a
     corner, `deck` the upper levels' lines' heights at each. Where a bridge lands, the sidewalk beside the road shares its
     corners with the deck over a stream or a street below, and the line of the ground level there is the one at the
@@ -66,31 +66,36 @@ def deck_ends(xy, cands, deck, reach=OWN_REACH):
     Botic, a player's note fb-20261219-203742, #733; some 600 corners at 170 places of the city). Where the outline,
     within `reach` m either way, comes to a corner over PIT m above it and within DECK_AT of a height the deck's lines
     have there, before one of its own down here, the corner takes that height. A road that runs on under the deck has its
-    own corners down there too (Divadelni, #446) and stays. Then the corners left down between a corner it took up and
+    own corners down there too (Divadelni, #446) and stays, and so does a corner whose side of the outline lies `under`
+    the deck, which hides it. From the corners taken up it goes on to the next ones along the deck: the trams' ground at
+    Krejcarek lay at the foot of the 34 m of wall its track climbs to the bridge on, 8 m under the rails. Then the corners left down between a corner it took up and
     the next one up there, at most PIT_GAP m on: the wall's foot a step off the deck's line, where the deck has no
     height of its own (0.9 m beside the same corner at Pod Jezerkou). They go up onto the line between the two."""
     n, out = len(xy), [list(c) for c in cands]
-    for i in range(n):
-        if not deck[i] or not cands[i]:
-            continue
-        for s in (1, -1):
-            d, j = 0.0, i
-            for _ in range(n - 1):
-                k = (j + s) % n
-                d, j = d + math.dist(xy[j], xy[k]), k
-                if d > reach:
+    was = None
+    while out != was:   # (each turn takes corners up, to one of the deck's heights: it ends)
+        was = [list(c) for c in out]
+        for i in range(n):
+            if not deck[i] or not was[i] or (under is not None and under[i]):
+                continue
+            for s in (1, -1):
+                d, j = 0.0, i
+                for _ in range(n - 1):
+                    k = (j + s) % n
+                    d, j = d + math.dist(xy[j], xy[k]), k
+                    if d > reach:
+                        break
+                    if not was[j]:
+                        continue
+                    own = was[j][0]
+                    z = min(deck[i], key=lambda v: abs(v - own))
+                    if own - was[i][0] > PIT and abs(z - own) < DECK_AT:
+                        out[i] = [z]
+                        break
+                    if not deck[j]:
+                        break
+                if out[i] != was[i]:
                     break
-                if not cands[j]:
-                    continue
-                own = cands[j][0]
-                z = min(deck[i], key=lambda v: abs(v - own))
-                if own - cands[i][0] > PIT and abs(z - own) < DECK_AT:
-                    out[i] = [z]
-                    break
-                if not deck[j]:
-                    break
-            if out[i] != cands[i]:
-                break
     ends = [list(c) for c in out]
     for i in range(n):
         if ends[i] == cands[i]:
@@ -470,7 +475,11 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
             cands = [[min(c, key=lambda z: abs(z - g))] if len(c) > 1 else c for c, g in zip(cands, ref)]
             nonlocal n_ends
             m = len(r) - (len(r) > 1 and r[0][:2] == r[-1][:2])
-            ends = deck_ends([p[:2] for p in r[:m]], cands[:m], deck[:m])
+            under = None
+            if decks is not None and m >= 3 and any(deck[:m]):
+                pin = zps_ground.inner_points(np.array([p[:2] for p in r[:m]], float))[0]
+                under = shapely.contains_xy(decks, pin[:, 0], pin[:, 1])
+            ends = deck_ends([p[:2] for p in r[:m]], cands[:m], deck[:m], under=under)
             n_ends += sum(1 for a, b in zip(cands, ends) if a != b)
             cands = ends + ends[:len(cands) - m]
         zs = ring_heights(cands)
@@ -527,6 +536,13 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
             print(f"  areas of {package.district} in {time.perf_counter() - started:.2f} s")
     read_lines(gpkg.near_boxes([(min(p[0] for p in r), min(p[1] for p in r), max(p[0] for p in r), max(p[1] for p in r))
                                 for _, _, rings, _ in found for r in rings if r], 5))
+    import shapely
+    # (the decks from above, for the corners of the ground that lie under one: deck_ends)
+    decks = [shapely.Polygon([p[:2] for p in rings[0]]) for cls, level, rings, _ in found
+             if level >= 1 and cls not in ("roof", FOOTING) and len(rings[0]) >= 4]
+    decks = shapely.union_all([g if g.is_valid else shapely.make_valid(g) for g in decks]) if decks else None
+    if decks is not None:
+        shapely.prepare(decks)
     footings = []
     started = time.perf_counter()
     for cls, level, rings, added in found:
@@ -631,7 +647,6 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     except SystemExit:
         print("decks: no surface model (raw/ipr-dsm): only the models and the rails check the decks")
     else:
-        import shapely  # noqa: E402
         _lifted = [a for a in areas if a["l"] >= 1 and len(a["r"]) >= 3]
         if _lifted:
             _xy = np.array([q[:2] for a in _lifted for q in a["r"]], float)

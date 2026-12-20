@@ -198,6 +198,18 @@ class DeckEnds(unittest.TestCase):
         got = dtm.deck_ends(xy, [[182.1], [185.6], [185.55], [181.9], [181.8]], [{185.6}, {185.62}, {185.6}, set(), set()])
         self.assertEqual(got, [[185.6], [185.6], [185.55], [181.9], [181.8]])
 
+    def test_a_corner_of_the_ground_under_the_deck_stays_down(self):
+        # (the same heights as Pod Jezerkou's, the outline's own side under the deck)
+        low = [[202.57], [202.55], [205.97], [205.98], [205.96]]
+        got = dtm.deck_ends(self.XY, low, [{206.05}, {206.05, 205.77}, set(), set(), set()], under=[True, True, False, False, False])
+        self.assertEqual(got, low)
+
+    def test_it_goes_on_along_the_deck_from_corner_to_corner(self):
+        # (Krejcarek: the trams' ground beside 34 m of wall up to the bridge, its one corner up at the far end)
+        xy = [(0, 0), (0, 15), (0, 30), (0, 45), (6, 45), (6, 0)]
+        got = dtm.deck_ends(xy, [[208.1], [202.4], [201.8], [200.7], [], [207.9]], [set(), {208.8}, {209.5}, {210.3}, set(), set()])
+        self.assertEqual(got, [[208.1], [208.8], [209.5], [210.3], [], [207.9]])
+
     def test_a_corner_between_two_up_at_the_deck_goes_up_with_them(self):
         # (the wall's foot 1 m beside the deck's corner: no line of the deck there)
         xy = [(0, 0), (1, 0), (6, 0), (6, 9), (0, 9)]
