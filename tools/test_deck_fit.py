@@ -32,6 +32,18 @@ def survey():
 
 
 class Fit(unittest.TestCase):
+    def test_surface_masks_a_shared_boundary_without_combining_distant_roofs(self):
+        from unittest.mock import patch
+        import zps_ground
+
+        roofs = [area([(x, 0, 210), (x + 2, 0, 210), (x + 2, 2, 210), (x, 2, 210)], "roof")
+                 for x in (0, 2, 5000)]
+        with (patch("ipr_dtm.IprDtm"), patch("ipr_dsm.IprDsm"), patch("dtm.tree_crowns", return_value=[]),
+              patch("osm_local.available", return_value=False)):
+            surface, _ = deck_fit.surface(roofs, [])
+        self.assertIsInstance(surface.cover, zps_ground.Covers)
+        self.assertEqual(surface.mask([0, 1, 2, 3, 5], [1] * 5).tolist(), [False, True, True, True, False])
+
     def test_the_bed_lies_at_its_rails_and_keeps_what_the_survey_said(self):
         areas, was = survey(), survey()
         out = deck_fit.fit(areas, [], [TRACK], None, ground)

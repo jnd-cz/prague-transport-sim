@@ -56,10 +56,16 @@ def as_tracks(g, styles, step=STEP):
     return {"path": FAR, "heights": {"step": step}, "tracks": tracks}
 
 
-def build(g, styles, dtm, step=STEP):
+def build(g, styles, dtm, step=STEP, folder=None):
     """{format, graph, step, bed}: tools/track_beds.py's beds of every edge."""
     data = as_tracks(g, styles, step)
-    b = track_beds.beds(data, dtm)
+    store = None
+    if folder:
+        import city_cache
+        # A nearby track can change the bisector even when its own style is irrelevant.
+        store = city_cache.Store(folder, ("edge_beds", "track_beds", "track_styles", "route", "track_graph"),
+                                 [step, data["path"], [t["p"] for t in data["tracks"]]])
+    b = track_beds.beds(data, dtm, store=store)
     return {"format": FORMAT, "graph": g["build"], "step": step, "bed": [b.get(e) for e in range(len(data["tracks"]))]}
 
 
@@ -132,7 +138,8 @@ def main():
     for name, doc in (("city.styles.json", st), ("city.dtm.json", dtm)):
         if doc.get("graph") != g["build"]:
             raise SystemExit(f"data/{name} is of graph {doc.get('graph')}, the graph is {g['build']}")
-    out = build(g, st["styles"], dtm)
+    import city_cache
+    out = build(g, st["styles"], dtm, folder=city_cache.directory("track-beds"))
     with replacing(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, separators=(",", ":"))
     beds = [b for b in out["bed"] if b]

@@ -17,6 +17,7 @@ Neither deciding, the area is held for the maintainer's review (reports/review/s
 data/truth.json `surveyGround` keyed by place. An area judged wrong moves by its offset, and so do the same heights at
 the same places in the other ground-level areas (they took them from the same survey line).
 """
+import itertools
 import math
 
 import numpy as np
@@ -84,23 +85,52 @@ def inner_points(xy):
     return out, inside, poly
 
 
+def _building_batch(ways, frame, buildings):
+    """Project closed buildings together, retaining their position among the linear covers."""
+    rings = {}
+    for i, w in enumerate(ways):
+        if "building" not in w["tags"] or (buildings is not None and w.get("id") in buildings):
+            continue
+        g = w["geometry"]
+        if len(g) >= 4 and g[0]["lat"] == g[-1]["lat"] and g[0]["lon"] == g[-1]["lon"]:
+            rings[i] = g
+    if len(rings) < 8:  # small batches cost more to assemble than to project one at a time
+        return {}
+    lat = [q["lat"] for g in rings.values() for q in g]
+    lon = [q["lon"] for g in rings.values() for q in g]
+    xy = np.column_stack(frame.xy(lat, lon))
+    indices = np.repeat(np.arange(len(rings)), [len(g) for g in rings.values()])
+    polys = shapely.polygons(shapely.linearrings(xy, indices=indices))
+    return dict(zip(rings, shapely.buffer(polys, 0), strict=True))
+
+
 def osm_covers(ways, frame, buildings=None):
     """OSM buildings, bridges, tunnels and covered ways (osm_local.ways results) as polygons in the city frame."""
-    out = []
-    for w in ways:
+    return [p for batch in itertools.batched(ways, 4096) for p in _covers(batch, frame, buildings)]
+
+
+def _covers(ways, frame, buildings):
+    projected = _building_batch(ways, frame, buildings)
+    for i, w in enumerate(ways):
         g, t = w["geometry"], w["tags"]
         if len(g) < 2:
             continue
         # A building in the wider search is often the same cover just projected in the narrower one.
         key = w.get("id") if buildings is not None and "building" in t else None
         if key is not None and key in buildings:
-            out.append(buildings[key])
+            yield buildings[key]
+            continue
+        if i in projected:
+            if key is not None:
+                buildings[key] = projected[i]
+            yield projected[i]
             continue
         xy = np.column_stack(frame.xy([q["lat"] for q in g], [q["lon"] for q in g]))
         if ("building" in t or t.get("man_made") == "bridge" or is_changing(t)) and len(xy) >= 4 and (xy[0] == xy[-1]).all():
-            out.append(shapely.buffer(shapely.polygons(xy), 0))
+            poly = shapely.buffer(shapely.polygons(xy), 0)
             if key is not None:
-                buildings[key] = out[-1]
+                buildings[key] = poly
+            yield poly
         elif "highway" in t or "railway" in t or "waterway" in t:
             half = 4.0
             if t.get("bridge", "no") != "no":
@@ -108,8 +138,7 @@ def osm_covers(ways, frame, buildings=None):
                     half = float(str(t.get("width", "")).split()[0]) / 2
                 except (ValueError, IndexError):
                     pass
-            out.append(shapely.LineString(xy).buffer(half))
-    return out
+            yield shapely.LineString(xy).buffer(half)
 
 
 def is_changing(t):

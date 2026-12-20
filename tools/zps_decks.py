@@ -948,6 +948,12 @@ def invent(areas, roads, surface, ground):
         x, y = np.interp(s, cum, P[:, 0]), np.interp(s, cum, P[:, 1])
         sd = surface.points(x, y)
         tg = np.asarray(ground(x, y), float)
+        # A run must clear both profiles. Skip the survey lookup if even the terrain alone rules it out.
+        with np.errstate(invalid="ignore"):
+            high = sd - tg > INVENT_CLEAR
+        possible = np.flatnonzero(high)
+        if not len(possible) or s[possible[-1]] - s[possible[0]] < INVENT_MIN:
+            continue
         # (what the survey draws under the road at level 0, else the terrain: a culvert or a ditch under a street the
         # survey draws across at the street's level wants no deck; Hlavní nádraží's draws the cutting's floor)
         z0 = tg.copy()
@@ -955,7 +961,7 @@ def invent(areas, roads, surface, ground):
             for k, d in zip(*ground0.query(shapely.points(x, y), predicate="within")):
                 z0[k] = _deck_z(flat_c[d], x[k], y[k])
         with np.errstate(invalid="ignore"):
-            lifted = (sd - tg > INVENT_CLEAR) & (sd - z0 > INVENT_CLEAR)
+            lifted = high & (sd - z0 > INVENT_CLEAR)
         # (the deck's profile: the surface averaged over INVENT_SMOOTH either side, its 1 m cells seeing joints, kerbs and
         # cars: along the ramp's centre line it fell 4.5 % for 2 m, then 10 %, and the cars drove 12.5 %)
         fin = np.isfinite(sd)

@@ -31,6 +31,27 @@ def heights(a):
 
 
 class Outline(unittest.TestCase):
+    def test_offsets_match_full_ring_search_at_seams_ties_and_missing_samples(self):
+        rng = np.random.default_rng(1381)
+        for n in (3, 10, 85, 257):
+            for gaps in (rng.uniform(0, 6, n), rng.integers(0, 5, n)):
+                length = float(gaps.sum())
+                d = np.r_[0., np.cumsum(gaps)[:-1]]
+                e = rng.choice([.2, -.2, .5, -.5, .15, np.nan], n)
+                expected = np.full(n, np.nan)
+                for k in np.flatnonzero(np.isfinite(e)):
+                    rel = (d - d[k] + length / 2) % length - length / 2
+                    cand = np.flatnonzero((np.abs(rel) <= zo.WIDE) & (np.arange(n) != k) & np.isfinite(e))
+                    lo, hi = rel[cand][rel[cand] < 0], rel[cand][rel[cand] > 0]
+                    ag = cand[np.abs(e[cand]) <= zo.AGREE]
+                    if not len(lo) or not len(hi) or len(ag) < zo.MIN_AGREE:
+                        continue
+                    order = ag[np.argsort(np.abs(rel[ag]))]
+                    width = max(zo.WIN, -lo.max(), hi.min())
+                    voters = order[(np.abs(rel[order]) <= width) | (np.arange(len(order)) < zo.MIN_AGREE)]
+                    expected[k] = np.median(e[voters])
+                np.testing.assert_equal(zo._offsets(d, length, e), expected)
+
     def test_a_run_on_another_line_takes_the_lidar(self):
         zs = plane(np.arange(0, 61, 5.0), 0)
         zs[5:8] += 1.2  # (three vertices on a wall's top line)
