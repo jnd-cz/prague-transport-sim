@@ -177,7 +177,7 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   }).catch(() => { /* not deployed */ });
   onLangChange(() => { legacy.label = t('menu.legacyLines'); showStart(); showKept(); vehicleMenu?.refresh(); });
   // (last: a kept setting is put back through its control's own change handler, every one of them set by now)
-  initMenu({ audio });
+  initMenu({ audio, city: true });
   showStart();
   return {
     vehicles, // (the registry's vehicles, once read: [] where it was not)

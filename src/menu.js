@@ -16,13 +16,14 @@ import { MAIN, SIDE } from './touch.js';
 import { volume } from './audio.js';
 import { initPedalMenu } from './pedalMenu.js';
 import { keepPedalCalibration, PEDAL_KEY } from './pedals.js';
+import { autoLevel, STORE as TRAFFIC_AUTO } from './trafficAuto.js';
 
 const TABS = ['drive', 'gameplay', 'graphics', 'audio', 'vehicles', 'controls', 'data', 'about'];
 const STORE = 'tram.settings';
 export const PERF_KEY = 'tram.perfSend'; // 'always', 'never'; none: ask after a shift (src/perfTest.js offerPerf)
 // what Reset clears: this store and the keys of the settings that keep themselves (the line and the language stay)
 const RESET = [STORE, PERF_KEY, PEDAL_KEY, 'tram.gfx', 'tram.fleet', 'tram.livery', 'tram.sounds', 'tram.volume',
-  'tram.announcementVoice', 'tram.announcementDistance', 'tram.announcementVolume'];
+  'tram.announcementVoice', 'tram.announcementDistance', 'tram.announcementVolume', TRAFFIC_AUTO];
 
 // a standard-layout pad (src/gamepad.js's button numbers): where each is drawn and its name
 const PAD_AT = { 0: [430, 190], 1: [470, 150], 2: [390, 150], 3: [430, 110], 4: [130, 40], 5: [430, 40], 8: [235, 130],
@@ -41,7 +42,7 @@ const valueOf = (el) => (el.type === 'checkbox' ? el.checked : el.value);
 // a kept control's value by its id, for a page that never opens the menu (the free ride, src/cityDrive.js); undefined: none kept
 export const keptValue = (id) => { const s = read(); return s.keep !== false ? s.values?.[id] : undefined; };
 
-export function initMenu({ audio }) {
+export function initMenu({ audio, city = false }) {
   const menu = $('menu'), tabs = [...document.querySelectorAll('#menuTabs [role=tab]')];
   let current = 'drive';
 
@@ -57,6 +58,7 @@ export function initMenu({ audio }) {
     for (const p of document.querySelectorAll('#menuPanels [role=tabpanel]')) p.hidden = p.dataset.panel !== name;
     $('menuPanels').scrollTop = 0;
     if (name === 'controls') drawControls();
+    if (name === 'gameplay') showAuto();
     if (name === 'data') $('optPerfSend').value = perfSend();
     if (name === 'audio') { $('optMute').checked = audio.muted; showVolume(); }
     tabs.find((b) => b.dataset.tab === name).dispatchEvent(new Event('open')); // (the Vehicles tab draws itself)
@@ -81,6 +83,12 @@ export function initMenu({ audio }) {
     if (m) show(m[1]);
   };
   window.addEventListener('hashchange', fromHash);
+
+  // (the traffic's "automatic" names the level it means on this device now: src/trafficAuto.js)
+  function showAuto() {
+    $('optTraffic').querySelector('option[value=auto]').textContent = t('traffic.auto', { level: t(`traffic.${autoLevel({ city }).level}`) });
+  }
+  showAuto();
 
   // ---------------------------------------------------------------- kept settings
   const kept = [...document.querySelectorAll('#menu [data-keep]')];
@@ -189,7 +197,7 @@ export function initMenu({ audio }) {
         && $('helpPanel').classList.contains('hidden')) { e.preventDefault(); back(); }
   });
 
-  onLangChange(() => { if (current === 'controls') drawControls(); showVolume(); });
+  onLangChange(() => { if (current === 'controls') drawControls(); showVolume(); showAuto(); });
   show('drive');
   fromHash();
   // (for tests and tools: open the tab a control is in before a click on it, tools/menu_ui.py)
