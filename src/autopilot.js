@@ -55,6 +55,7 @@ function runProfile(g) {
   for (let i = 1; i < n; i++) t[i] = t[i - 1] + ds / Math.max(0.5, (v[i] + v[i - 1]) / 2);
   return (s) => t[Math.max(0, Math.min(n - 1, Math.round(s / ds)))];
 }
+const BUILD = 1.5; // s the brake takes to come in full: down a descent the tram gathers speed meanwhile
 const STOP_SHORT = 3; // m: behind something that moves (a tram, a car), the planned curve ends this far before it
 const STOP_MARGIN = 0.8; // m: at a stop or a signal, the tram stands this far short of the point
 const STAND_SHORT = 2.4; // m: standing this close is arrived (a stop zone may start only 2.5 m before the point)
@@ -333,12 +334,20 @@ export class Autopilot {
       for (let x = 20; x <= d; x += 20) g0 = Math.min(g0, g.profile.grade(tr.s + x - 7));
       moveDecel = Math.min(DECEL, planAt(g0) / (1 - 0.25 * mild));
     }
+    // (and where that leaves it little over what the brake makes, BUILD before it is all there: rolling down 56 ‰ at 23 km/h
+    // it was 3 km/h over the curve by the time step 5 held, and touched the standing tram at 7. Over the last 40 m less and
+    // less of it: the brake is on by then)
+    const lag = BUILD * Math.min(1, (DECEL - moveDecel) / 0.1) * moveDecel;
+    const moveCurve = (d) => {
+      const l = lag * Math.max(0, Math.min(1, (d - 10) / 30));
+      return Math.max(Math.sqrt(l * l + 2 * moveDecel * Math.max(0, d - STOP_SHORT)) - l, d > 1 ? 0.8 : 0);
+    };
     if (stopAt !== null && !fixed) {
       const d = stopAt - tr.s;
       // (the curve ends 3 m short: below ≈6 km/h the T3's electric brake fades and the shoes take ≈0.5 s to
       // come in, so a crawl up to the last 1.5 m overran stops and signals by 1–3 m, #241's checks; a driver
       // comes in slowly and lets the shoes stop it. The precise-stop bonus allows ±3 m.)
-      vMoving = Math.max(Math.sqrt(Math.max(0, 2 * moveDecel * Math.max(0, d - STOP_SHORT))), d > 1 ? 0.8 : 0);
+      vMoving = moveCurve(d);
       if (d < 1) vMoving = 0;
       vt = Math.min(vt, vMoving);
     }
@@ -385,7 +394,7 @@ export class Autopilot {
     }
     if (stopAt !== null && !fixed) {
       const d = stopAt - tr.s;
-      vtDrive = Math.min(vtDrive, Math.max(Math.sqrt(Math.max(0, 2 * moveDecel * Math.max(0, d - look - STOP_SHORT))), d > 1 ? 0.8 : 0));
+      vtDrive = Math.min(vtDrive, Math.max(moveCurve(d - look), d > 1 ? 0.8 : 0));
     }
     if (hazard && this.bellCooldown <= 0) { g.ringBell(); this.bellCooldown = 6; }
 

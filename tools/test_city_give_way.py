@@ -148,8 +148,8 @@ def main_test(base):
         check(not yes("oursStopsFirst") and not yes("oursStanding"), "ours stopping at its next stop 20 m short of the crossing, or standing: not waited for")
         check(yes("movingDue") and not yes("movingNotDue"), "a moving one in the same order as a standing one: due first waited for, after the line order's"
               " 12/5; due after it not, before it in the line order (#1274)")
-        check(c["boxAcross"] == 28 and c["boxClear"] == 38 and c["boxTooFast"] == 38, "one waiting for another: not across a third one's way but before it, where its body"
-              f" would lie in it and it can still stop there: {c['boxAcross']}, {c['boxClear']}, {c['boxTooFast']} m (28, 38, 38) (#1017)")
+        check(c["boxAcross"] == 30 and c["boxClear"] == 40 and c["boxTooFast"] == 40, "one waiting for another: not across a third one's way but before it, where its body"
+              f" would lie in it and it can still stop there: {c['boxAcross']}, {c['boxClear']}, {c['boxTooFast']} m (30, 40, 40) (#1017)")
         check(c["trackAhead"] and c["trackBehind"] and not c["trackLeft"] and not c["trackNone"],
               "one track: the other's tail ahead on it, or its own ahead on the other's; not a tail on the track it left long ago (#1017)")
         w = page.evaluate("""async () => {

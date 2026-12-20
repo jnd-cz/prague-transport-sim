@@ -204,8 +204,8 @@ export async function shift({ run, date, vehicle = 0, seed = 1, from = 0, to = I
         steps += N;
         if (G.clock - lastHalf >= 0.5) {
           lastHalf = G.clock;
-          const g = G.tramAheadGap(), tr = A.tram;
-          trace.push([r1(G.clock % 60), r1(tr.v * 3.6), r1(tr.a), tr.notch, g === null ? null : r1(g), A.pilot.stopWhy ?? null, Math.round(G.profile.grade(tr.s - 7) * 1000), Math.round(G.currentLimit), Math.round(tr.mass / 100) / 10]);
+          const g = G.tramAheadGap(), tr = A.tram, sg = G.signals.find((x) => x.s > tr.s - 3);
+          trace.push([r1(G.clock % 60), r1(tr.v * 3.6), r1(tr.a), tr.notch, g === null ? null : r1(g), A.pilot.stopWhy ?? null, Math.round(G.profile.grade(tr.s - 7) * 1000), Math.round(G.currentLimit), Math.round(tr.mass / 100) / 10, sg && sg.s - tr.s < 200 ? `${sg.state} ${r1(sg.s - tr.s)}` : null]);
           if (trace.length > TRACE) trace.shift();
         }
         if ((G.collisions || 0) > jhits.n) {
@@ -214,7 +214,7 @@ export async function shift({ run, date, vehicle = 0, seed = 1, from = 0, to = I
           put(R.collisions, { ...at(), with: n ? { id: `${u.line}/${u.run}`, kind: n.move.kind, why: n.why, v: r1(n.v) } : null, trace: trace.slice() });
         }
         for (; red < T.redRuns.length; red++) put(R.redRuns, { ...T.redRuns[red], k: base + now() });
-        for (; passed < G.signalsPassed.length; passed++) put(R.passed, { ...at(), key: G.signalsPassed[passed].key });
+        for (; passed < G.signalsPassed.length; passed++) put(R.passed, { ...at(), key: G.signalsPassed[passed].key, trace: trace.slice() });
         const n = now();
         if (n !== cur || G.ended) {
           const pen = {};

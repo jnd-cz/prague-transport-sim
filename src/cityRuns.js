@@ -288,10 +288,14 @@ export class Fleet {
   // `ways`: Ways; `routes`: data/city.routes.json `routes`; `day`: the worker's answer (src/runCards.js readRuns with
   // calls and ids): `runs`, `trips` [[id, line, first, dep, last, arr, head, shape], ...], `callStops`, `stopIds`, `calls`;
   // `rests`: data/city.rests.json (null: each tram waits at its next trip's first stop); `single`: data/truth.json
-  // singleCars (null: every tram a single car)
+  // singleCars (null: every tram a single car); `ours`: the first trip of the vehicle the player drives, which takes no
+  // spare track: its run keeps its trips' platforms (src/cityRun.js), so a spare's platform was another's place. 26/18
+  // came at Nádraží Hostivař behind 26/20, which the plan had it leave before from the other track, and drove behind it
+  // all day, 8 to 18 min late, at each terminus again (#1017). Planned behind it there, it has a track of its own after
   // `limits`: data/city.limits.json (null: a trip's stretch spread evenly over its time in the timetable, as before #1195)
-  constructor(ways, routes, day, { rests = null, single = null, limits = null } = {}) {
+  constructor(ways, routes, day, { rests = null, single = null, limits = null, ours = null } = {}) {
     this.limits = limits;
+    this.ours = ours;
     this.lims = new WeakMap();  // a route -> its limits along it
     this.runs = new WeakMap();  // a route -> Map(`s0|s1` -> its stretch's profile)
     this.ways = ways;
@@ -364,6 +368,7 @@ export class Fleet {
   // track of its terminus that, with the queues played on until it leaves, holds the fewest trams behind one leaving
   // after them; v._hint (its arriving trip's index -> the track)
   _reshuffle() {
+    this._mine = []; // (the player's rests: { key, arr, leave }, _rest)
     if (!this.rests) return;
     const A = this.rests.approach, len = (v) => (v.cars === 1 ? this.rests.single : this.rests.double), evs = [];
     for (const v of this.vehicles) {
@@ -429,6 +434,7 @@ export class Fleet {
         if (!best || before(R, best.R)) best = { o, R };
       }
       e.v._hint.set(e.i, best.o.k);
+      if (e.v.trips[0].id === this.ours) this._mine.push({ key: best.o.key, arr: e.arr, leave: e.leave });
       onto(lanes, best.o.key, e);
     }
   }
@@ -493,19 +499,33 @@ export class Fleet {
   _pullIn(v, r, t) {
     const to = { yard: v.depotIn }, inn = this._way(`${r.shape}>${v.depotIn}`, tail(r), to);
     if (!inn) return null;
-    const R = inn[0], near = R.pieces.filter((p) => p.s0 < 1000), full = new Set();
-    for (const [key, q] of this.queues) {
-      if (!q.some((s) => s.gone > t + SETTLE)) continue;
-      const [edge, dir] = key.split('.').map(Number);
-      if (near.some((p) => p.edge === edge && p.dir === dir) && edge !== r.edges[r.edges.length - 1][0]) full.add(edge);
+    // (where the others stand as this one leaves, and how long yet; on its own last track it stays behind one)
+    const own = r.edges[r.edges.length - 1][0], held = [];
+    for (const q of this.queues.values()) for (const s of q) {
+      if (s.gone <= t + SETTLE || s.move.t0 > t) continue;
+      let x = 0;
+      for (const g of s.move.legs) if (g.t0 <= t) x = g.s1;
+      const z = s.move.segs[0].placeAt(x);
+      if (z && z.edge !== own) held.push({ edge: z.edge, dir: z.dir, off: z.off, s: s.gone - t });
     }
-    if (!full.size) return inn;
-    const key = `${r.shape}>${v.depotIn}!${[...full].sort((a, b) => a - b)}`, len = (w) => w.reduce((x, q) => x + q.length, 0);
-    if (!this.cache.has(key)) {
-      const segs = this.ways.find(tail(r), to, full), w = segs && segs.map((s) => new GraphRoute(this.g, s));
-      this.cache.set(key, w && len(w) <= len(inn) + IN_ROUND ? w : null);
+    const on = (w) => held.filter((h) => w[0].pieces.some((p) => p.s0 < 1000 && p.edge === h.edge && p.dir === h.dir && Math.min(p.from, p.to) - 1 < h.off && h.off < Math.max(p.from, p.to) + 1));
+    const wait = (w) => Math.max(0, ...on(w).map((h) => h.s)), len = (w) => w.reduce((x, q) => x + q.length, 0);
+    // (round all of them, else round the one that stays longest, as each way found meets others)
+    const avoid = new Set();
+    let best = inn, least = wait(inn);
+    for (let w = inn; w && avoid.size < 4;) {
+      const by = on(w).sort((a, b) => b.s - a.s)[0];
+      if (!by) break;
+      avoid.add(by.edge);
+      const key = `${r.shape}>${v.depotIn}!${[...avoid].sort((a, b) => a - b)}`;
+      if (!this.cache.has(key)) {
+        const segs = this.ways.find(tail(r), to, avoid), x = segs && segs.map((g) => new GraphRoute(this.g, g));
+        this.cache.set(key, x && len(x) <= len(inn) + IN_ROUND ? x : null);
+      }
+      w = this.cache.get(key);
+      if (w && wait(w) < least) { best = w; least = wait(w); }
     }
-    return this.cache.get(key) ?? inn;
+    return best;
   }
 
   // the turn after trip v._i: onto a resting track where the terminus has one, else round to the next trip's first stop;
@@ -683,7 +703,12 @@ export class Fleet {
     }
     // (a spare track, off the timetable's platforms, only where the turn's own would hold it SPARE_GAIN s and more: the
     // maintainer, #1161: another line's track of the terminus, the opposite loop, a track of none)
-    if (spare && (!best || best.rank[0] > SPARE_GAIN)) {
+    // (nor may the player's take one, so a tram it would stand behind does: 26/20 rested before 26/18 at both ends of line 26
+    // and left 8 min after it, all day of 18 December 2026, #1017)
+    if (spare && best && v.trips[0].id !== this.ours) {
+      for (const o of this._mine) if (o.key === trackKey(tracks[best.k]) && o.arr > end && o.arr < L0) best.rank[0] = Math.max(best.rank[0], L0 - o.leave);
+    }
+    if (spare && v.trips[0].id !== this.ours && (!best || best.rank[0] > SPARE_GAIN)) {
       for (const [ks, rec] of Object.entries(spare)) {
         const k = +ks, w = this._spareWay(r, nx, pi, k, tracks[k], rec);
         if (!w) continue;
