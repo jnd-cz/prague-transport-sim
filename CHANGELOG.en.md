@@ -5,7 +5,7 @@ the version you play under its buttons (Version alpha-N …), and the game shows
 in brackets are the [repository's issues](https://github.com/jnd-cz/prague-transport-sim/issues). Česky: CHANGELOG.md.
 
 <!-- help -->
-## alpha-8 (draft)
+## alpha-8 (2026-12-20)
 
 - **Trips run their own route in the right direction.** With a newer timetable many trips started at the wrong
   terminus or took another line's route: line 12 to Barrandov left from Barrandov, and line 24 from Spořilov stood

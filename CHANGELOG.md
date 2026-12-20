@@ -5,7 +5,7 @@ menu pod tlačítky (Verze alpha-N …), hra ukazuje tento seznam pod tlačítke
 úkoly v [repozitáři](https://github.com/jnd-cz/prague-transport-sim/issues). English: CHANGELOG.en.md.
 
 <!-- help -->
-## alpha-8 (koncept)
+## alpha-8 (20. 12. 2026)
 
 - **Spoje jedou svou trasou a správným směrem.** S novějším jízdním řádem začínala řada spojů na opačné konečné
   nebo jela trasou jiné linky: linka 12 na Barrandov vyjížděla z Barrandova, linka 24 ze Spořilova stála u vozovny
