@@ -35,7 +35,11 @@
 //   Where the turn's own tracks would hold a tram SPARE_GAIN s and more, it takes a spare (the file's `off`: another
 //   line's track, the opposite loop, one of none's; the maintainer, #1161): its trip in leaves its route after the stop
 //   before its last for the spare's platform (`alight`), its next trip starts at the platform it boards at (`board`)
-//   and joins its route at its second stop (`_spareWay`, `_joinRoute`).
+//   and joins its route at its second stop (`_spareWay`, `_joinRoute`). The vehicle the player drives (`ours`) takes no
+//   spare, which its chain of trips cannot follow: a tram it would stand behind takes the spare instead (`_mine`, #1017).
+//   Where every track is too full, the one the tram sticks out of least (`overfill`, #1017).
+// - **Into the depot past the resting trams** (#1017): a pull-in goes round the track a tram rests on, by another track
+//   of the terminus up to IN_ROUND m longer; where each has one, behind the one that leaves first (`_pullIn`).
 // - **The times between stops:** the feed's departures (`calls`), whole minutes, a run of stops sharing one spread by
 //   their metres; the tram stands DWELL s before each where the time leaves it, accelerating and braking at ACC up to
 //   VMAX between. Where the feed's time is shorter than that, the tram runs late until the next slack gives it back,
@@ -63,6 +67,7 @@ const TURN_COST = 300;        // m a reversal costs in the search
 const BOUND = 25000;          // m: the longest way searched
 const SAME = 1;               // m: a goal this little behind the start is the same place (Ways.find; src/cityRun.js's too)
 const IN_ROUND = 1500;        // m more than the shortest a pull-in drives round a track of the terminus another stands on
+const OVER = 10;              // m: how far a queue overfills a track counts in steps this long (overfill)
 const GAP = 3;                // m between two trams waiting one behind the other (tools/loop_rests.py QUEUE_GAP)
 const SLACK = 1.8, EXTRA = 100; // a resting track is taken on a way up to SLACK times the plain turn + EXTRA m (the
                                 // ways round tools/loop_rests.py found its tracks on)
@@ -70,6 +75,10 @@ const SLACK = 1.8, EXTRA = 100; // a resting track is taken on a way up to SLACK
 // a route's first and last place as a Ways end
 const head = (r) => { const e = r.edges[0]; return { edge: e[0], dir: e[1], off: e[2] }; };
 const tail = (r) => { const e = r.edges[r.edges.length - 1]; return { edge: e[0], dir: e[1], off: e[3] }; };
+// how far `m` metres of trams reach past a track's room, in steps of OVER, 0 where they fit. (A yes or no before: Kotlářka's
+// outer track, 2.8 m short for a two-car set, stood empty while the inner one took four, the fourth across the switch to the
+// stop; a player arriving waited 8 to 11 min before it, 18 December 2026, #1017)
+const overfill = (m, room) => Math.max(0, Math.ceil((m - room) / OVER));
 // a before b, compared element by element
 const before = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
 // route R from `s` on, then route C (which starts where R ends), as one route (and src/cityTrams.js's way on, #1272)
@@ -401,7 +410,7 @@ export class Fleet {
       let last = -Infinity, used = 0;
       for (const q of L) if (q.leave > e.arr) { last = Math.max(last, q.leave); if (q.leave > e.arr + SETTLE) used += q.len + GAP; }
       const mine = e.own.includes(o.k);
-      return [Math.max(0, last - e.leave), used + e.len > o.room ? 1 : 0, mine ? 0 : 1, e.leave - last, -o.room, o.k];
+      return [Math.max(0, last - e.leave), overfill(used + e.len, o.room), mine ? 0 : 1, e.leave - last, -o.room, o.k];
     };
     const lanes = new Map(), lane = (st, key) => (st.has(key) ? st.get(key) : lanes.get(key) || []); // (a copy reads through)
     const onto = (st, key, e) => st.set(key, [...lane(st, key).filter((q) => q.leave > e.arr), { leave: e.leave, len: e.len }]);
@@ -697,7 +706,7 @@ export class Fleet {
       // the ones coming to leave sooner, even where the queue reaches back past it for a while: Radlická's 4/5 behind
       // 4/3 at 18:08, both long, the inner track for 4/1 and 4/4; then a track with room for it on its way in; the
       // line's own, the emptiest of its own; the most room)
-      const full = room(ahead) + len > Math.min(tracks[k].room, w.sFront) + pullAll(tracks[k]) ? 1 : 0, mine = own.includes(k);
+      const full = overfill(room(ahead) + len, Math.min(tracks[k].room, w.sFront) + pullAll(tracks[k])), mine = own.includes(k);
       const o = { k, w, ahead, used, rank: [wait, k === hint ? 0 : 1, full, mine ? 0 : 1, mine ? used : 0, -tracks[k].room, k] };
       if (!best || before(o.rank, best.rank)) best = o;
     }
@@ -715,7 +724,7 @@ export class Fleet {
         const ahead = (this.queues.get(trackKey(tracks[k])) || []).filter((s) => s.gone > end);
         const used = ahead.reduce((x, s) => x + (s.free > end ? s.len + GAP : 0), 0);
         const wait = Math.max(0, ...ahead.map((s) => s.free - L0));
-        const full = room(ahead) + len > Math.min(tracks[k].room, w.sFront) + pullAll(tracks[k]) ? 1 : 0;
+        const full = overfill(room(ahead) + len, Math.min(tracks[k].room, w.sFront) + pullAll(tracks[k]));
         const o = { k, w, ahead, used, spare: rec, rank: [wait + SPARE_GAIN, 1, full, 1, 0, -tracks[k].room, k] };
         if (!best || before(o.rank, best.rank)) best = o;
       }
