@@ -216,10 +216,10 @@ class BrowserFeedback(unittest.TestCase):
     def test_profile_stays_out_of_timing_checks(self):
         for group, measured in (("functional", True), ("timings", False)):
             child, journal = mock.Mock(returncode=0), mock.Mock()
-            child.communicate.return_value = ('OK\nPAGE_PROFILE {"launch": 0.4}\n', None)
+            child.communicate.return_value = ('OK\nPAGE_PROFILE {"launch": 0.4}\n' if measured else 'OK\n', None)
             with mock.patch.object(test_all.subprocess, "Popen", return_value=child) as launch, \
                     contextlib.redirect_stdout(io.StringIO()):
-                test_all.run([("test_fake.py", "browser", [])], group, 15, journal, profile=measured)
+                test_all.run([("test_fake.py", "browser", [])], group, 15, journal, profile=True)
             command = launch.call_args.args[0]
             self.assertEqual(any(arg.endswith("page_profile.py") for arg in command), measured)
             self.assertTrue(command[-1].endswith("test_fake.py"))

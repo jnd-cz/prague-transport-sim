@@ -40,6 +40,10 @@ Start with the [command guide](../DEVELOPING.md#page-checks-and-tests). The sele
 - The functional estimate is 102 minutes on the development PC (101 and 103 minutes on #1441), plus
   about five minutes for the separate timing turn. Each browser file has a **120 second budget**.
   The summary names files over budget, including passes. The timeout remains 900 seconds by default.
+  On the eight-core Linux host with SwiftShader and snapshot `2026-12-14a`, the complete serial baseline
+  took 220 minutes. The profiled pilot took 169 minutes including timing checks. Both runs had failures.
+  The 61 paired files matched the serial verdicts three times, with peak process-tree RSS below 10 GiB.
+  The [pilot measurements](https://github.com/jnd-cz/prague-transport-sim/pull/1449) cover that host only.
 - For a fresh measurement use `python -I tools/test_all.py --pages --profile-pages -k test_run_depot.py`.
   The report's `page_profile` gives seconds in Chromium launch, navigation, explicit waits, driving
   (evaluations containing a direct `.step()` call), other evaluations and the slowest call sites.
