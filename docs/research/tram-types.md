@@ -299,8 +299,53 @@ notes in the session's `t6b5_ub26p_manual.md`; DjVu pages) [S]:
 - **Motors** TE 023 (p84–85): 45 / 24 kW, 300 V, 175 / 100 A, 1,720 / 3,910 rpm, at most 4,350 rpm; gear 1:7.36 (p7,
   p22).
 
-Online, not held: N. Tanygin, *Электрооборудование вагона Т-3М* (Barnaul 1993; eltroll2.ru id 464). TE 023: 45 kW,
-300 V, 175 A (https://imhd.sk/ba/vehicle-type-description/23/CKD-Tatra-T6); 45 kW at 3,910 min⁻¹ in Magdeburg's T6A2
+Held since 2026-12-18 (#1420), from the maintainer: N. Tanygin, *Электрооборудование вагона Т-3М*, Barnaul 1993
+(`raw/reference/books/tanygin-1993-elektrooborudovanie-t3m.pdf`; eltroll2.ru id 464). It is a typewritten teaching aid
+of the Barnaul tram and trolleybus enterprise for drivers and electricians: circuit walk-throughs per mode,
+fault-finding lists and an appendix of ČKD drawings. Its Т-3М is the T6B5 with the UB 26P, not Prague's T3M:
+- PDF p. 66 is ČKD's high-voltage diagram of the UB 26P, 1-39-390126 rev. B, 29.11.84.
+- Its drive steps (p. 14) are the UB26P manual's.
+
+PDF page = printed + 8 from printed page 5. Read on 2026-12-18 from rendered pages and the OCR text layer. It fills
+none of the T3M (TV1) gaps above. Against the UB26P notes it adds [S unless marked]:
+- **Pedal travel to step** (p. 56, ČKD's switching programme redrawn): both pedals travel 0–35°. Drive steps 6 and 7
+  begin at the printed 25° and 29°. The other angles are measured off the drawing, ±1.5° [D]:
+  - drive steps 1–5 begin at about 3, 8, 12.5, 16 and 20°;
+  - brake steps 1–7 begin at about 3, 6, 9, 12, 15.5, 18.5 and 21.5°;
+  - the parking-latch contact BK10 closes at about 22°;
+  - beyond the latch the rail brakes come on: the second bogie's at about 29°, then the first bogie's at about 32°,
+    with the bell.
+  The step reaches the regulator as a 3-bit Gray code on wires 216–218, shared by both pedals (pp. 35, 56). The typed
+  table's row 3 is a typing error. These angles are the T6B5's: the T3M's "almost stepless" set-point is another
+  design.
+- **The electric brake's end** (p. 25). Spring-applied brakes are held off by solenoids through contactors BR1 and BR2,
+  which the brake-lock relay LO holds. LO's low-voltage coil is cut from brake step 6. Its current coil holds it while
+  the brake current is above 120 A, reached at about 4 km/h. Then both contactors drop and the car brakes fully on the
+  mechanical brake. BR1 alone dropped feeds the solenoids through R101: a partial brake, stage 1 (p. 26).
+- **Safety interlocks.**
+  - Control switches on only with the brake pedal on its latch or the safety pedal BS held (pp. 17–18).
+  - Releasing BS before the brake pedal reaches parking brakes the car as the emergency buttons do: rail brakes of
+    both cars with the bell, and the full mechanical brake (p. 28).
+  - The reset is the control switch VR to 2. VR must be held in 2 for at least 3 s, or the regulator's supply
+    contactor drops (pp. 33, 36).
+- **Traction needs the motor fan** (pp. 24, 38–39). The start signal passes the fan's relay. The 24 V fan runs while
+  driving or with the brakes released, and stops 30 s after the car is held or line voltage is lost.
+- **Slip and slide protection** by the regulator from four axle sensors, shown by lamp VSO. A slide also puts on the
+  second bogie's rail brakes (pp. 28–29, 32, 48, 56). How the regulator acts on the current is not described.
+- **Rail brakes:** two per bogie, from 24 V through 60 A fuses (pp. 27, 29).
+- **Dead section:** an inverter charges the chopper's capacitors to 320–400 V from the battery when line voltage is
+  lost (p. 54), so the electric brake can probably still start there [D].
+- **Static converter** 600/26 V, working between 440 and 760 V of line voltage (p. 53).
+- **The driver sees:**
+  - a fault lamp on the desk with a buzzer and a silence button;
+  - a side panel with line contactor, fan, regulator and converter lamps, overcurrent per bogie, slip and slide, and
+    brake release per bogie, lit 3 s after release starts and held in memory (pp. 48–50).
+- **Rear station:** 3 drive positions (steps 2–4) and 3 brake positions (steps 2, 4, 6), with a safety button held
+  except at full brake (pp. 41–42).
+- It gives the chopper frequency as "20–20000 Hz" (p. 13), legible but surely a typing error; keep the UB26P
+  manual's 400 Hz.
+
+TE 023: 45 kW, 300 V, 175 A (https://imhd.sk/ba/vehicle-type-description/23/CKD-Tatra-T6); 45 kW at 3,910 min⁻¹ in Magdeburg's T6A2
 sheet `raw/reference/operators/mvb-typenblatt-t6a2.pdf` [S]. Gear ratio: the T6B5's 1:7.36 (UB26P p7); the T6A5's
 type table says 7.43 hypoid (tram-equipment.md § 8.2); the KT8D5's part 03 or the maintenance part 32 may give its own
 [?].
@@ -508,7 +553,8 @@ Not in the NDK by title: Vandas 1969 (*Učebnice řidiče tramvaje a trolejbusu*
 - eltroll2.ru (an enthusiast site; listings https://eltroll2.ru/tram/Book_1.php, Book_5.php, Book_51.php). Its download
   page (`files_counter/download.php?id=N`) leads after an advertisement to a public Yandex Disk share. Held since
   2026-12-01, on the maintainer's word: the UA 12 manual (id 462), the UB26P manual (465), the T6B5 description (466)
-  and Ефремов 1970 (455). Not held: Tanygin's Т-3М textbook (464), Kraus's *Tramvaj KT8D5* (1636), Reznik and
+  and Ефремов 1970 (455); since 2026-12-18, from the maintainer, Tanygin's Т-3М textbook (464, § 4, #1420). Not
+  held: Kraus's *Tramvaj KT8D5* (1636), Reznik and
   Chertok's driver's textbook (468), the K-2 textbook (453); its own T3SU pages: the limiting-relay table, the
   accelerator, the TE 022, the GA drawing, the power circuit (`Tatra_T3SU_E40.jpg`).
 - villamosok.hu (the T5C5, Miskolc's KT8D5, Szeged's T6A2 with TV 14D, a TV Progress relative); BKV's other notes at
