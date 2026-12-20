@@ -20,7 +20,7 @@ import math
 import os
 import sys
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from atomic import replacing  # noqa: E402
@@ -34,6 +34,34 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CITY = "city"  # the city in a line's place (build's LINE): data/city.dtm.json (#715 step 4)
 FOOTING = "footing"  # (the footings' layer, zps_layers.FOOTING: kept apart, not an area)
 FOOTING_REACH = 6.5  # m round a deck: a footing this near is kept (wall_lines.END_IN 5 m in from a deck's end, DECK_EDGE 1.5 out)
+BOUNDARY_CELL = 5  # m, candidates checks this cell and its eight neighbours
+
+
+class OutlineCache:
+    """Heights before citywide ground corrections. District borders can share boundary lines."""
+
+    def __init__(self, path, frame, terrain, zgrid):
+        import hashlib
+        import city_cache
+        import ipr_dtm
+        self.store = city_cache.Store(path, ("dtm", "geo", "ipr_dtm", "ipr_pits", "sources", "zps_ground"),
+                                      [frame.E0, frame.N0, city_cache.file_hash(terrain), ipr_dtm.PILLOW_LZW,
+                                       getattr(getattr(ipr_dtm, "Image", None), "__version__", None)])
+        # Group 40 x 40 search cells for hashing. Include points from every
+        # district and level, including the higher decks that can mask a road.
+        blocks = defaultdict(hashlib.sha256)
+        for (i, j), points in zgrid.items():
+            blocks[i // 40, j // 40].update(repr(points).encode())
+        self.blocks = {k: v.hexdigest() for k, v in blocks.items()}
+
+    def key(self, batch):
+        # A centimetre-rounded exact hit can also be across a cell boundary.
+        # Include the adjacent blocks for both exact and nearest-point lookups.
+        size = 40 * BOUNDARY_CELL
+        touched = {(int(x // size), int(y // size)) for _, _, rings, _ in batch
+                   for r in rings for x, y, *_ in r}
+        near = {(i + dx, j + dy) for i, j in touched for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+        return self.store.key(batch, [(k, self.blocks.get(k)) for k in sorted(near)])
 
 
 def at_decks(footings, areas, reach=FOOTING_REACH):
@@ -227,7 +255,7 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
                         for x, y, z in pts:
                             if z:
                                 zkey[(round(x, 2), round(y, 2))].add((z, lvl))
-                                zgrid[(int(x // 5), int(y // 5))].append((x, y, z, lvl))
+                                zgrid[(int(x // BOUNDARY_CELL), int(y // BOUNDARY_CELL))].append((x, y, z, lvl))
             if place is not None:
                 print(f"  boundary lines of {package.district} in {time.perf_counter() - started:.2f} s")
 
@@ -247,8 +275,8 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
             if own or not strict:
                 return sorted(own or {z for z, _ in zs})
         near = []
-        for i in range(int(x // 5) - 1, int(x // 5) + 2):
-            for j in range(int(y // 5) - 1, int(y // 5) + 2):
+        for i in range(int(x // BOUNDARY_CELL) - 1, int(x // BOUNDARY_CELL) + 2):
+            for j in range(int(y // BOUNDARY_CELL) - 1, int(y // BOUNDARY_CELL) + 2):
                 for px, py, pz, lv in zgrid.get((i, j), ()):
                     d = math.hypot(px - x, py - y)
                     if d < 2.5:
@@ -429,10 +457,11 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     # the corridor's areas first (only those whose box reaches a corridor cell are decoded), then the 3D lines and walls whose
     # boxes reach theirs (a vertex's heights come from lines within 10 m of it, the kerbs' walls lie within 3 m of an
     # outline): the 1.9 million lines of line 17's districts decoded and put in the grids were most of its reading (#517)
-    found = []
+    batches = []
     corridor = gpkg.near(cells, 40, (F.E0, F.N0))
     for package in packages:
         started = time.perf_counter()
+        found = []
         opl = package.opl
         for t in gpkg.layers(opl):
             try:
@@ -458,23 +487,27 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
                         continue
                     seen_areas.add(same)
                     found.append((cls, level, rings, bool(extra) and not reaches(loc, rail_cells)))
+        if found:
+            batches.append(found)
         if place is not None:
             print(f"  areas of {package.district} in {time.perf_counter() - started:.2f} s")
     read_lines(gpkg.near_boxes([(min(p[0] for p in r), min(p[1] for p in r), max(p[0] for p in r), max(p[1] for p in r))
-                                for _, _, rings, _ in found for r in rings if r], 5))
+                                for batch in batches for _, _, rings, _ in batch for r in rings if r], 5))
     footings = []
     started = time.perf_counter()
-    for cls, level, rings, added in found:
+
+    def add_area(cls, level, rings, added):
+        nonlocal dropped
         outer = rings[0]
         if cls == FOOTING:  # (its outline's heights as a wall's: its top and its foot by design)
             r0, miss = ring(outer, level, "wall") if level == 0 else ([], 0)
             if r0 and miss / len(r0) <= 0.3:
                 footings.append({"l": level, "r": r0})
-            continue
+            return
         r0, miss = ring(outer, level, cls)
         if miss / max(1, len(r0)) > 0.3:
             dropped += 1
-            continue  # mostly unknown heights: would be a flat sheet at a guessed level
+            return  # mostly unknown heights: would be a flat sheet at a guessed level
         a = {"c": cls, "l": level, "r": r0}
         if added:
             a["_extra"] = True  # keep through median removal and deck splits, consumed before kerbs
@@ -482,6 +515,45 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
         if holes:
             a["h"] = holes
         areas.append(a)
+
+    cache = None
+    if place is not None and not LIDAR and hasattr(_ipr, "f"):
+        import city_cache
+        path = city_cache.directory("survey-outlines")
+        if path:
+            cache = OutlineCache(path, F, _ipr.f.name, zgrid)
+    totals, spikes, stray = Counter(), Counter(), Counter()
+    reused = 0
+    for batch in batches:
+        key = cache.key(batch) if cache else None
+        body = cache.store.get(key) if cache else None
+        if body is not None:
+            part, feet, counts, ns, nt = json.loads(body)
+            areas.extend(part)
+            footings.extend(feet)
+            reused += 1
+        else:
+            start, foot, older = len(areas), len(footings), n_older
+            n_z = n_near = n_none = dropped = n_deck = 0
+            n_spikes, n_stray = defaultdict(int), defaultdict(int)
+            for entry in batch:
+                add_area(*entry)
+            ns, nt = n_spikes, n_stray
+            counts = dict(exact=n_z, near=n_near, missing=n_none, dropped=dropped, deck=n_deck)
+            # DMR 5G is a fallback outside IPR. Never cache a district that needed it.
+            if cache and older == n_older:
+                record = [areas[start:], footings[foot:], counts, ns, nt]
+                cache.store.put(key, json.dumps(record, separators=(",", ":")).encode())
+        totals.update(counts)
+        spikes.update(ns)
+        stray.update(nt)
+    n_z, n_near, n_none = totals["exact"], totals["near"], totals["missing"]
+    dropped, n_deck, n_spikes, n_stray = totals["dropped"], totals["deck"], spikes, stray
+    if cache:
+        print(f"  reused {reused} of {len(batches)} districts' outline heights")
+    del batches, cache
+    zgrid.clear()
+    zkey.clear()
 
     if place is not None:
         print(f"heights along the outlines in {time.perf_counter() - started:.2f} s")
@@ -656,7 +728,7 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     added_areas = {i for i, a in enumerate(areas) if a.pop("_extra", False)}
     kerb_report = kerbs.apply(areas, lambda x, y: _ipr.sample(x + F.E0, y + F.N0),
                               kerbs.surroundings(areas, kerbs.lines(wall_lines), kerb_structures), kerb_facts, kerb_low,
-                              kerb_crossings, kerb_nodes, added_areas=added_areas)
+                              kerb_crossings, kerb_nodes, added_areas=added_areas, terrain_many=_city_ground)
     print("kerbs:", kerb_report["areas"], f"platform steps {kerb_report['platformSteps']}",
           f"{len(kerb_report['review'])} areas where the terrain disagrees",
           f"({sum('osmKerb' in e for e in kerb_report['review'])} with an OSM lowered or flush kerb);",

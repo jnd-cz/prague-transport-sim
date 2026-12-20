@@ -45,6 +45,7 @@ import os
 import statistics
 from collections import Counter
 
+import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, Polygon
 from shapely.strtree import STRtree
@@ -109,23 +110,51 @@ def _normal(ring, i):
     return (-ty / n, tx / n) if n > 1e-6 else None
 
 
-def _sides(a, poly, ring, i, terrain):
-    """(terrain 1 m into the raised area, 1 m into the road) minus the vertex height, or None."""
-    nv = _normal(ring, i)
-    if nv is None:
-        return None
-    p = ring[i]
-    u, v = (p[0] + SIDE * nv[0], p[1] + SIDE * nv[1]), (p[0] - SIDE * nv[0], p[1] - SIDE * nv[1])
-    if poly.contains(Point(u)):
-        inside, out = u, v
-    elif poly.contains(Point(v)):
-        inside, out = v, u
+def _sides(poly, shared, terrain, drop, terrain_many):
+    """Read both sides of the shared vertices of one area in one raster request."""
+    pairs = [(r[i], n) for r, i in shared if (n := _normal(r, i)) is not None]
+    if not pairs:
+        return []
+    xy = np.array([p[:2] for p, _ in pairs])
+    d = SIDE * np.array([n for _, n in pairs])
+    u, v = xy + d, xy - d
+    first = shapely.contains_xy(poly, *u.T)
+    keep = np.flatnonzero(first | shapely.contains_xy(poly, *v.T))
+    if not len(keep):
+        return []
+    # A narrow turn can take both samples inside. Prefer the first, as before.
+    points = np.stack((u[keep], v[keep]), axis=1)
+    swap = ~first[keep]
+    points[swap] = points[swap, ::-1]
+    points = points.reshape(-1, 2)
+    if terrain_many is None:
+        heights = [terrain(x, y) for x, y in points.tolist()]
     else:
-        return None
-    zi, zo = float(terrain(*inside)), float(terrain(*out))
-    if zi != zi or zo != zo:
-        return None
-    return zi - p[2], zo - p[2]
+        heights = terrain_many(*points.T)
+    out = []
+    for k, (zi, zo) in zip(keep, np.asarray(heights, float).reshape(-1, 2).tolist(), strict=True):
+        p = pairs[k][0]
+        if not math.isnan(zi) and not math.isnan(zo):
+            out.append((zi - p[2], zo - p[2], drop.get(id(p), 0.0)))
+    return out
+
+
+def _rises(far, shared):
+    """Far edge heights over the shared vertices, in ring order."""
+    if not far:
+        return []
+    tree = STRtree(far)
+    points = shapely.points([r[i][:2] for r, i in shared])
+    segments = tree.geometries[tree.nearest(points)]
+    w = shapely.distance(segments, points)
+    keep = np.flatnonzero((1.5 <= w) & (w <= 8))
+    at = shapely.line_locate_point(segments[keep], points[keep], normalized=True)
+    rises = []
+    for k, u in zip(keep, at.tolist()):
+        r, i = shared[k]
+        (_, _, z0), (_, _, z1) = segments[k].coords
+        rises.append(z0 + (z1 - z0) * u - r[i][2])
+    return rises
 
 
 def _share_near(tree, points, reach):
@@ -402,9 +431,10 @@ def decks(areas):
             "parapetOverKerb": dict(sorted(held.items())), "higherKept": high, "apart": apart}
 
 
-def apply(areas, terrain, why=None, facts=(), low_kerbs=(), crossings=(), kerb_nodes=(), *, added_areas=()):
+def apply(areas, terrain, why=None, facts=(), low_kerbs=(), crossings=(), kerb_nodes=(), *, added_areas=(), terrain_many=None):
     """Kerbs into the ground-level areas, in place. terrain(x, y): IPR height in the city frame (NaN
-    outside). why: surroundings(...). facts: the maintainer's places (x, y, kind) that stay on the review list.
+    outside). terrain_many: the same sampler for arrays of points. why: surroundings(...).
+    facts: the maintainer's places (x, y, kind) that stay on the review list.
     low_kerbs: OSM's lowered and flush kerb nodes (x, y, value), named on the list's items. crossings, kerb_nodes:
     OSM's crossing ways and kerb=* nodes, the lowered stretches' places (lowered_stretches).
     Returns the report for the provenance checks."""
@@ -440,22 +470,9 @@ def apply(areas, terrain, why=None, facts=(), low_kerbs=(), crossings=(), kerb_n
         far = [LineString([r[i][:3], r[(i + 1) % len(r)][:3]]) for r, s in zip(rings, shared)
                for i in range(len(r)) if not s[i] and not s[(i + 1) % len(r)] and r[i][2] is not None
                and r[(i + 1) % len(r)][2] is not None]
-        rises, sides = [], []
-        tree = STRtree(far) if far else None
-        for r, s in zip(rings, shared):
-            for i, p in enumerate(r):
-                if not s[i]:
-                    continue
-                if tree is not None:
-                    seg = far[tree.nearest(Point(p[0], p[1]))]
-                    w = seg.distance(Point(p[0], p[1]))
-                    if 1.5 <= w <= 8:
-                        (x0, y0, z0), (x1, y1, z1) = seg.coords
-                        u = seg.project(Point(p[0], p[1]), normalized=True)
-                        rises.append(z0 + (z1 - z0) * u - p[2])
-                sd = _sides(a, poly, r, i, terrain)
-                if sd:
-                    sides.append((*sd, drop.get(id(p), 0.0)))
+        vertices = [(r, i) for r, s in zip(rings, shared) for i, on in enumerate(s) if on]
+        rises = _rises(far, vertices)
+        sides = _sides(poly, vertices, terrain, drop, terrain_many)
         info.append((a, rings, shared, poly, rises, sides))
     for n, (a, rings, shared, poly, rises, sides) in enumerate(info):
         # which side the line belongs to (the terrain first: it reads both sides of the same line. The
