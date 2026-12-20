@@ -215,6 +215,121 @@ def check_returns(audit, check):
             json.dump(dict(audit, totals=totals), f, ensure_ascii=False, indent=2)
 
 
+# Use actual run records and the page's recovery buttons. Move the test tram to the switches by
+# route position so this tests the decisions independently of the day's traffic and driving time.
+RECOVERY = """async () => {
+  const { readRuns } = await import('/src/runCards.js');
+  const { runRoute, forward } = await import('/src/cityRun.js');
+  const { Ways } = await import('/src/cityRuns.js');
+  const j = async (n) => (await fetch('/data/' + n + '.json')).json();
+  const [routes, speeds, depots, truth] = await Promise.all(['city.routes','city.speeds','city.depots','truth'].map(j));
+  const day = await readRuns(await (await fetch('/data/tram.gtfs.zip')).arrayBuffer(), { ...truth.vehicleRuns, track: depots.stops },
+    null, { calls: true, ids: true });
+  const byShape = new Map(routes.routes.map(r => [r.shape, r])), ways = forward(Ways, window.ride.ride.graph, speeds.dir);
+  const cases = [];
+  for (const [trunk, leg] of [[4271,4758], [479,484], [2077,2138]]) {
+    const t = day.trips.find(t => {
+      const r = byShape.get(t[7]);
+      if (r?.status !== 'covered' || !r.edges.some(([e,d],i) => 2*e+(d>0) === trunk &&
+          r.edges[i+1] && 2*r.edges[i+1][0]+(r.edges[i+1][1]<0) !== leg)) return false;
+      if (leg !== 4758) return true;
+      const run = runRoute(day, byShape, ways, t[0], 2);
+      return r.stops.at(-1)[0] === 'U453Z4P' && run.trips?.length === 2 &&
+        run.rec.stops[r.stops.length][0] === 'U453Z3P';
+    });
+    if (!t) throw new Error('No trip through ' + trunk);
+    cases.push({ trunk, leg, trip: t[0], date: day.date });
+  }
+  return cases;
+}"""
+
+RECOVER = """async ({ trunk, leg }) => {
+  const A = window.ride, R = A.ride, G = A.game, T = A.tram, L = R.line;
+  A.paused = true; A.pilot = null;
+  const p = R.route.pieces.find(p => p.facing?.trunk === trunk && p.leg !== leg);
+  if (!p) throw new Error('Missing fork ' + trunk);
+  const n = L.stops.find(s => s.s > p.s1 + 1).n;
+  for (const [i, st] of G.runStops) if (i < n) st.done = true;
+  G.doorState = 'closed'; T.s = p.s1 - 4; T.v = 0;
+  const sw = R.nextSwitch(10);
+  if (!sw || !R.throwNext(sw.legs.indexOf(leg), 10, true)) throw new Error('Could not set ' + trunk);
+  const step = () => { T.v = T.vw = 0; T.eq.setLever(-5); A.step(0.05); };
+  for (let i=0; i<15; i++) step();
+  R.place.advance(5);
+  step();
+  const buttons = [...document.querySelectorAll('#tripCard button')], labels = buttons.map(b => b.textContent);
+  const click = (part) => {
+    const b = buttons.find(b => b.textContent.includes(part));
+    if (!b) throw new Error('Missing ' + part + ' in ' + JSON.stringify(labels) + ' at ' + R.place.edge);
+    b.click();
+  };
+  if (leg === 4758) {
+    click('−30');
+    const before = G.penalties.offRoute, arrival = G.runStops.get(n), departure = G.runStops.get(n+1);
+    const consistent = Math.abs(T.s - p.s1 - 1) < 0.1 && G.onRun && R.place.edge === leg >> 1;
+    T.s = arrival.target;
+    step();
+    G.doorState = 'open'; step(); step();
+    const saved = JSON.parse(JSON.stringify(window.cityPage.ride.record()));
+    const restored = await window.cityPage.begin(saved.url, { resume: { ...saved, same: true } });
+    const B = restored.api, H = B.game, next = H.runStops.get(n+1);
+    B.paused = true; H.doorState = 'closed'; B.step(0.05, 2);
+    B.tram.s = next.target; B.step(0.05);
+    H.doorState = 'open'; B.step(0.05, 2);
+    return { labels, consistent, before, arrival: arrival.id, departure: departure.id, served: arrival.served,
+      charge: G.penalties.platform, full: G.penalties.offRoute || 0, record: saved.changes,
+      resumed: next.served && next.id === departure.id && H.penalties.platform === 30 && H.onRun };
+  }
+  if (leg === 484) {
+    click('Back clear');
+    T.eq.direction = -1;
+    for (let i=0; i<10; i++) { R.place.advance(-0.3); step(); }
+    step();
+    T.eq.direction = 1;
+    for (let i=0; i<15; i++) step();
+    R.place.advance(4); step();
+    return { labels, on: G.onRun, charge: G.penalties.offRoute, booked: R.place.edge === p.leg >> 1 };
+  }
+  click('Turn on');
+  const end = R.end;
+  if (!Number.isFinite(end)) throw new Error('No first stub');
+  R.place.advance(end - R.s - 2);
+  const here = R.at(R.s);
+  const [points] = R.shunt.triangle.legs[0];
+  const held = {};
+  points.lock = held; step();
+  if (R.shunt.backing || points.lock !== held) throw new Error('Ignored another tram holding the points');
+  points.lock = null;
+  for (let i=0; i<40; i++) step();
+  const same = Math.hypot(...R.at(R.s).slice(0,2).map((x,i) => x-here[i])) < 0.01;
+  if (!R.shunt?.backing) throw new Error('Not backing ' + JSON.stringify(R.shunt?.phase));
+  T.eq.direction = -1;
+  for (let i=0; i<1200 && R.shunt?.phase === 'back'; i++) { R.place.advance(-0.14); step(); }
+  for (let i=0; i<40; i++) step();
+  T.eq.direction = 1;
+  const out = R.route.pieces[1]?.entry;
+  R.place.advance(R.route.pieces[0].s1 - R.s + 2); step();
+  return { labels, same, out, exited: !R.shunt && R.place.edge === out >> 1, charge: G.penalties.offRoute };
+}"""
+
+
+def recoveries(page, base, check):
+    for case in page.evaluate(RECOVERY):
+        page.goto(f"{base}/index.html?line=city&trams=0&traffic=off&trip={case['trip']}&day={case['date']}")
+        page.wait_for_function("() => window.ride?.game.onRun")
+        r = page.evaluate(RECOVER, case)
+        detail = f"{case['leg']} {r}"
+        if case["leg"] == 4758:
+            check(r["consistent"] and r["before"] == 150 and r["served"] and r["charge"] == 30 and r["full"] == 0, detail)
+            check(r["arrival"] == "U453Z2P" and r["departure"] == "U453Z1P" and len(r["record"]) == 1, "arrival and next departure")
+            check("−30" in r["labels"][0] and any(x.startswith("Long detour") for x in r["labels"][1:]), "long detour secondary")
+            check(r["resumed"], "served the next departure after Continue, one charge")
+        elif case["leg"] == 484:
+            check(r["on"] and r["booked"] and r["charge"] == 150, detail)
+        else:
+            check(r["same"] and r["out"] == 2184 and r["exited"] and r["charge"] == 150, detail)
+
+
 def main_test(base):
     errors, fails = [], []
 
@@ -296,6 +411,7 @@ def main_test(base):
           T.v = -0.6; A.step(0.05); out.rollback = G.penalties.rollback || 0;
           return out; }""")
         check(round(j["doors"]) == 100 and round(j["rollback"]) == 30, f"the driving rules on a run: doors {j['doors']}, rolling back {j['rollback']}")
+        recoveries(page, base, check)
         browser.close()
     check(errors == [], f"page errors {errors[:3]}")
     return fails

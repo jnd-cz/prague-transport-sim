@@ -10,12 +10,12 @@
 // browser's compositor or waiting for the display, which a smaller picture can shorten; one near it is the CPU's,
 // which it cannot (#705: Firefox has no GPU timer, and most of the weak machines' results come from it).
 // The performance test adds two measures that need no timer either (src/perfTest.js): the draw waited for, and a
-// stretch at half the resolution.
+// replay of the same departure with Low traffic.
 
 import { GFX } from './gfx.js';
 
 const BINS = 201;          // 1 ms bins of the frame interval, the last one 200 ms and over
-const GAP = 250;           // ms: a longer interval is a pause, a hidden tab or an idle redraw, not a frame
+const GAP = 250;           // ms: the historical histogram drops these, even during continuous driving
 const STRETCH = 100;       // m of route per bin of the slow frames' places
 const FIRST = 300;         // m: the first stretch of a log, counted apart (the tiles arriving after the start, #711)
 const PART_BINS = 1001;    // 0.1 ms bins of a part's time in a frame, the last one 100 ms and over
@@ -381,6 +381,61 @@ class Dist {
 const WAY = { ground: ['fetch', 'worker', 'queue', 'wait', 'make', 'total'], objects: ['fetch', 'models', 'make', 'total'] };
 const SLOW_TILES = 5; // the slowest tiles' ways kept whole
 
+// A driving log starts afresh after warm-up. Keep an independent clock from module
+// evaluation, including loading and restored pages. A late timer means the page did
+// not service this callback. It cannot identify paging, a suspended OS or a busy GPU.
+const HEARTBEAT = 250;
+export class PageClock {
+  constructor(now, wall, hidden) {
+    this.start = this.last = now;
+    this.wall = this.lastWall = wall;
+    this.hidden = hidden;
+    this.hiddenMs = this.count = 0;
+    this.gaps = []; this.events = [];
+    this.phase = 'load';
+  }
+  tick(now, wall, hidden, event = null) {
+    const ms = Math.round(now - this.last), wallMs = wall - this.lastWall;
+    if (this.hidden) this.hiddenMs += now - this.last;
+    else if (!hidden && Math.max(ms, wallMs) >= 1000) {
+      this.count++;
+      this.gaps.push({ phase: this.phase, at: Math.round(this.last), ms, wallMs });
+      this.gaps.sort((a, b) => Math.max(b.ms, b.wallMs) - Math.max(a.ms, a.wallMs));
+      if (this.gaps.length > 12) this.gaps.pop();
+    }
+    if (event) {
+      this.events.push({ at: Math.round(now), wallMs: wall - this.wall, event });
+      if (this.events.length > 24) this.events.shift();
+    }
+    this.last = now; this.lastWall = wall; this.hidden = hidden;
+  }
+  snapshot() {
+    const nav = performance.getEntriesByType('navigation')[0];
+    return { navigation: nav?.type ?? null, discarded: document.wasDiscarded ?? null,
+      responseEnd: Math.round(nav?.responseEnd ?? 0), start: Math.round(this.start),
+      elapsedMs: Math.round(this.last - this.start), wallMs: this.lastWall - this.wall,
+      hiddenMs: Math.round(this.hiddenMs), heartbeatMs: HEARTBEAT, count: this.count,
+      gaps: this.gaps.slice(), events: this.events.slice() };
+  }
+}
+
+const clock = !GFX.nolog && typeof document !== 'undefined' && new PageClock(performance.now(), Date.now(), document.hidden);
+function pulse(event) {
+  clock.tick(performance.now(), Date.now(), document.hidden, event);
+  if (clock.phase === 'load' && window.loadTimes) clock.phase = 'ready';
+}
+export function testPhase(phase) {
+  if (!clock) return;
+  pulse(phase);
+  clock.phase = phase;
+}
+if (clock) {
+  setInterval(pulse, HEARTBEAT);
+  document.addEventListener('visibilitychange', () => pulse(document.visibilityState));
+  for (const name of ['freeze', 'resume']) document.addEventListener(name, () => pulse(name));
+  for (const name of ['pagehide', 'pageshow']) window.addEventListener(name, (e) => pulse(e.persisted ? name + '-cached' : name));
+}
+
 export class PerfLog {
   constructor() { this.info = null; this.where = null; this.reset(); }
 
@@ -407,6 +462,7 @@ export class PerfLog {
     this.slowAt = new Map(); // route bin -> frames over 33 ms
     this.calls = { sum: 0, max: 0 }; this.tris = { sum: 0, max: 0 };
     this.last = 0;
+    this.gapOnly = false;
     this.pacing = { n: 0, ms: 0, sim: 0, slow: 0, gaps: 0, max: 0 };
     this.rear = { fresh: 0, cached: 0, freshMs: 0, cachedMs: 0 };
     this.s0 = null; this.first = { n: 0, slow: 0 }; // (the frames of the first FIRST m from where the log starts)
@@ -426,7 +482,8 @@ export class PerfLog {
     // bins); the heap at the last frame and its drops of GC_MB or more (`moved`: the frames it read otherwise than the
     // last, 0 where the browser rounds it); the browser's records from here
     this.out = { n: 0, sum: 0, hist: new Uint32Array(BINS) };
-    this.heap = { at: null, moved: 0, n: 0, mb: 0, drop: 0 };
+    this.heap = { at: null, peak: 0, moved: 0, n: 0, mb: 0, drop: 0 };
+    this.peakGeometry = this.peakTextures = 0;
     this.o0 = outside.snap(this.o0);
     // (step 4) the tiles' ways by phase, the slowest ground tiles' whole, those made before the log's first frame (the
     // start's window), and the queue's depth: its most and its sum over the counted frames
@@ -490,13 +547,14 @@ export class PerfLog {
   }
 
   // one drawn frame while driving: now (ms), the tram's route position, the renderer's counts, the game time it
-  // stepped (s; several steps when the frame took over 50 ms, #609). True when the frame was counted.
+  // stepped (s; several steps when the frame took over 50 ms, #609). True when we need its own time.
   frame(now, s, info, sim = null, previous = null) {
     if (GFX.nolog) return false; // (?gfx=nolog: the log off, src/gfx.js)
     const dt = now - this.last, skip = this.gpu.skip > 0 && this.gpu.skip-- > 0; // (after a draw waited for: step 6)
     // The city's previous animation timestamp distinguishes consecutive driving frames from
     // a return from pause. Keep long stalls here even though the historical histogram drops them.
-    if (previous === this.last && previous > 0 && dt > 0 && !skip && !document.hidden) {
+    const consecutive = previous === this.last && previous > 0 && dt > 0 && !skip && !document.hidden;
+    if (consecutive) {
       const p = this.pacing;
       p.n++; p.ms += dt; p.sim += sim * 1000;
       if (dt > 33.4) p.slow++;
@@ -504,6 +562,14 @@ export class PerfLog {
       p.max = Math.max(p.max, dt);
     }
     this.last = now;
+    this.gapOnly = consecutive && dt >= GAP;
+    if (this.gapOnly) {
+      this.t0 ??= now - dt;
+      this._heap();
+      this._hitch(now, dt);
+      this.lastS = Number.isFinite(s) ? s : null; this.lastSim = sim;
+      return true; // keep the preceding work for a second stall, without changing historical means
+    }
     if (!(dt > 0 && dt < GAP) || document.hidden || skip) { this.prev.own = null; return false; }
     this.hist[Math.min(BINS - 1, Math.round(dt))]++;
     this.n++; this.sum += dt;
@@ -542,6 +608,7 @@ export class PerfLog {
 
   // Both paths include presenting the texture. Only a refresh also submits the rear view.
   mirror(drew, ms) {
+    if (this.gapOnly) return;
     const r = this.rear;
     if (drew) { r.fresh++; r.freshMs += ms; }
     else { r.cached++; r.cachedMs += ms; }
@@ -552,17 +619,20 @@ export class PerfLog {
   // clock to 1 ms or coarser: the means hold.
   spent(ms, sim = 0, draw = 0, parts = null) {
     if (!(ms >= 0)) { parts?.drop(); return; }
-    this.own.n++; this.own.sum += ms; this.own.sim += sim; this.own.draw += draw;
-    this.own.hist[Math.min(BINS - 1, Math.round(ms))]++;
     // (this frame, for a hitch in the interval after it: no allocation but where the renderer made something)
     const p = this.prev;
     p.own = ms; p.began = performance.now() - ms; p.s = this.lastS; p.sim = this.lastSim; p.made = this._made();
     p.compile = compiles.ms - this.cAt; this.cAt = compiles.ms; // (step 6: the programs' compiling in it, ms)
-    this.trace?.add(this.lastNow, this.lastDt, ms, this.lastS, this.lastSim, parts?.ms, parts); // (step 7: a recording)
     p.parts.clear();
+    if (parts) {
+      this.fp = parts;
+      for (const [name, t] of parts.ms) p.parts.set(name, t);
+    }
+    if (this.gapOnly) { parts?.drop(); return; }
+    this.own.n++; this.own.sum += ms; this.own.sim += sim; this.own.draw += draw;
+    this.own.hist[Math.min(BINS - 1, Math.round(ms))]++;
+    this.trace?.add(this.lastNow, this.lastDt, ms, this.lastS, this.lastSim, parts?.ms, parts); // (step 7: a recording)
     if (!parts) return;
-    this.fp = parts;
-    for (const [name, t] of parts.ms) p.parts.set(name, t);
     for (const [name, t] of parts.ms) {
       let p = this.parts.get(name);
       if (!p) this.parts.set(name, p = { n: 0, sum: 0, max: 0, hist: new Uint32Array(PART_BINS) });
@@ -597,6 +667,7 @@ export class PerfLog {
     const m = performance.memory, H = this.heap;
     if (!m) return;
     const h = m.usedJSHeapSize;
+    H.peak = Math.max(H.peak, h);
     H.drop = 0;
     if (H.at !== null && h !== H.at) {
       H.moved++;
@@ -611,6 +682,8 @@ export class PerfLog {
     const g = this.info;
     if (!g) return null;
     const p = g.programs?.length ?? 0, ge = g.memory.geometries, tx = g.memory.textures;
+    this.peakGeometry = Math.max(this.peakGeometry, ge);
+    this.peakTextures = Math.max(this.peakTextures, tx);
     let out = null;
     if (this.gp >= 0 && (p !== this.gp || ge !== this.gg || tx !== this.gt)) {
       out = {};
@@ -687,15 +760,20 @@ export class PerfLog {
   // what a note or a test sends: small, no per-frame data; `score`: with the machine's speed (20 ms of arithmetic:
   // left out where the summary is only looked at)
   summary(score = true) {
-    if (!this.n) return null;
+    if (!this.n && !this.pacing.n) return null;
     const worst = [...this.slowAt].sort((a, b) => b[1] - a[1]).slice(0, 5)
       .map(([k, c]) => ({ s: k * STRETCH, slow: c }));
     const mem = performance.memory;
     const p = this.pacing, r = this.rear, mean = (sum, n) => n ? Math.round(100 * sum / n) / 100 : null;
+    const pacing = p.n ? { frames: p.n, fps: mean(1000 * p.n, p.ms), gameRate: Math.round(1000 * p.sim / p.ms) / 1000,
+      over33: p.slow, gaps250: p.gaps, maxMs: Math.round(p.max * 10) / 10 } : null;
+    // Even a minute made entirely of stalls must be reportable. No legacy samples.
+    if (!this.n) return { ...this.meta, frames: 0, seconds: 0, fps: pacing.fps, gameRate: pacing.gameRate,
+      pacing, hitches: this.hitchSummary(), over: { 20: 100, 33: 100, 50: 100 },
+      ms: { p50: null, p90: null, p99: null }, calls: { mean: null }, triangles: { mean: null } };
     return {
       ...this.meta, frames: this.n, seconds: Math.round(this.sum / 100) / 10, fps: Math.round((this.n * 10000) / this.sum) / 10,
-      ...(p.n ? { pacing: { frames: p.n, fps: mean(1000 * p.n, p.ms), gameRate: Math.round(1000 * p.sim / p.ms) / 1000,
-        over33: p.slow, gaps250: p.gaps, maxMs: Math.round(p.max * 10) / 10 } } : {}),
+      ...(pacing ? { pacing } : {}),
       ...(r.fresh || r.cached ? { mirror: { fresh: r.fresh, cached: r.cached,
         freshMs: mean(r.freshMs, r.fresh), cachedMs: mean(r.cachedMs, r.cached) } } : {}),
       ms: { p50: this.pct(0.5), p90: this.pct(0.9), p99: this.pct(0.99) },
@@ -726,7 +804,9 @@ export class PerfLog {
       compiles: { n: compiles.n - this.c0.n, ms: Math.round(compiles.ms - this.c0.ms), page: { n: compiles.n, ms: Math.round(compiles.ms) } },
       // (step 5: the machine's speed as the summary is made)
       ...(score ? { cpuScore: cpuScore() } : {}),
-      ...(mem ? { heapMB: Math.round(mem.usedJSHeapSize / 1e6) } : {}),
+      // Sampled JS heap and resource counts only. Neither measures process RAM or VRAM.
+      ...(mem ? { heapMB: Math.round(mem.usedJSHeapSize / 1e6), heapPeakMB: Math.round(Math.max(this.heap.peak, mem.usedJSHeapSize) / 1e6) } : {}),
+      ...(this.gg >= 0 ? { renderPeak: { geometries: this.peakGeometry, textures: this.peakTextures } } : {}),
     };
   }
 }
@@ -739,6 +819,7 @@ export function machine(renderer) {
     // (the page's state when the note is sent: a phone's note says whether its on-screen controls were on, #485)
     controls: document.body.classList.contains('touch'), fullscreen: !!(document.fullscreenElement || document.webkitFullscreenElement),
     standalone: matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches, orientation: screen.orientation?.type ?? null };
+  if (clock) { pulse(); out.pageTiming = clock.snapshot(); }
   try {
     const gl = renderer.getContext();
     out.webgl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;

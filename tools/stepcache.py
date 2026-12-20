@@ -309,6 +309,7 @@ _BUSY = threading.local()
 # (the tracers installed in this process, in order: one installed later takes over what the earlier ones saw of the
 # sectioned files, _Tracer.install)
 _TRACERS = []
+HEIGHT_SURVEY = "data/city.dtm.json"
 
 
 def reused_reads(reads, root):
@@ -331,6 +332,7 @@ class _Tracer:
         self.hashes = Hashes(self.root, os.path.join(cache_dir(self.root), "hashes.json"))
         self.inputs, self.lists, self.written, self.removed, self.moved = {}, {}, set(), set(), set()
         self.reused_packages = set()
+        self.survey_opens, self.height_window = 0, None
         self.lock, self.busy, self.on, self.osmium, self.parts = threading.RLock(), _BUSY, True, False, []
         # (each sectioned file read: how often opened for reading and parsed, its texts as opened, the keys read, read whole)
         self.sec = {}
@@ -340,6 +342,8 @@ class _Tracer:
         if not self.on or getattr(self.busy, "v", False):
             return
         r = relpath(self.root, p)
+        if r == HEIGHT_SURVEY:
+            self.survey_opens += 1
         if r not in SECTIONED:
             return
         self.busy.v = True
@@ -540,6 +544,8 @@ class _Tracer:
                 missing += 1  # (a child that was killed: what it did is not known)
                 continue
             for r, s in c["inputs"].items():
+                if r == HEIGHT_SURVEY:
+                    self.height_window = None  # a worker read the survey outside the bin selection
                 if r not in self.inputs and r not in self.written:
                     self.inputs[r] = s
             for r, names in c["lists"].items():
@@ -670,6 +676,9 @@ def trace(root, record, tool, args):
            "outputs": dict(sorted(outputs.items())), "secs": round(time.time() - t0, 1),
            "cpu": round(cpu, 1),  # (all the process's threads and its children's, imports too: the cores it kept busy)
            "when": time.strftime("%Y-%m-%d %H:%M"), "hashes": hashes.new}
+    if (tools == "tools/line_heights.py" and t.height_window and t.survey_opens == 1
+            and HEIGHT_SURVEY in inputs and HEIGHT_SURVEY not in outputs and not missing):
+        rec["height_window"] = t.height_window
     peak = peak_gb(job)
     if peak is not None:
         rec["peak_gb"] = round(peak, 2)   # (the most it held at once: #1041)
@@ -783,6 +792,7 @@ class Cache:
             if r not in QUEUE and st(r) != h:
                 return f"{r} changed"
         out = rec["outputs"]
+        survey = None
         for r, h in rec["inputs"].items():
             if r in QUEUE or r in PUBLISHED or r in DERIVED:
                 continue
@@ -796,6 +806,10 @@ class Cache:
                 continue
             cur = phase0[r] if phase0 is not None and r in rec.get("phase", ()) and r in phase0 else st(r)
             if cur != h and not (r in out and cur == out[r]):
+                if (r == HEIGHT_SURVEY and rec.get("tool") == "tools/line_heights.py"
+                        and rec.get("height_window") and cur not in (None, "dir", "?")):
+                    survey = rec["height_window"]
+                    continue
                 return f"{r} {'not there' if cur is None else 'there' if h is None else 'changed'}"
         for r, h in rec["listings"].items():
             if rec.get("listed", 1) < 2 and r == str(rec.get("tool")).rsplit("/", 1)[0]:
@@ -808,6 +822,10 @@ class Cache:
                 return f"{r}: not in the store"
         if rec.get("log") and not os.path.exists(self.blob(rec["log"])):
             return "the log: not in the store"
+        if survey:
+            import height_survey
+            if not height_survey.matches(os.path.join(self.root, HEIGHT_SURVEY), survey):
+                return f"{HEIGHT_SURVEY} changed around the track"
         return None
 
     def match(self, name, phase0=None, env=None, declared=None):
@@ -819,6 +837,13 @@ class Cache:
         for rec in recs:
             w = self.why(rec, phase0, env, declared)
             if w is None:
+                # Remember an equivalent survey too. Repeating this same expansion
+                # should go back to a file hash lookup, without reading the areas.
+                if rec.get("height_window") and rec.get("tool") == "tools/line_heights.py" and phase0 is None:
+                    h = self.hashes.state(HEIGHT_SURVEY)
+                    if rec["inputs"].get(HEIGHT_SURVEY) != h:
+                        rec = {**rec, "inputs": {**rec["inputs"], HEIGHT_SURVEY: h}}
+                        self.keep(name, rec)
                 return rec, None
             first = first or w
         return None, first

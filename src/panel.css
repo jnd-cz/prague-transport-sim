@@ -20,8 +20,12 @@ body.pcompact #dash .full, body:not(.pcompact) #dash .cmp { display: none; }
 .surface { position: absolute; inset: 0; border-radius: 22px 22px 0 0; background-color: var(--paint);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
     linear-gradient(var(--paint-hi), var(--paint) 30%, var(--paint-lo)); }
-.surface.con { background-color: #8a908d; border-radius: 0 30px 0 0; }
-.surface.wing { filter: brightness(.93); border-radius: 24px 0 0 0; }
+.surface.con { background-color: #8a908d; }
+.surface.wing { filter: brightness(.93); }
+/* the desktop band: the sections meet in a seam, square at the top, so no corner between them shows the world (a player, 2026-12-18) */
+.band .surface { border-radius: 0; }
+.band .sec + .sec::before { content: ""; position: absolute; z-index: 1; left: -1px; top: 0; bottom: 0; width: 2px; background: rgba(0,0,0,.45); }
+.grp { position: absolute; top: 0; height: 240px; }
 .sill { position: absolute; left: 0; right: 0; top: 0; height: 9px; border-radius: inherit; background: linear-gradient(#1c201e, #3d4340); border-bottom: 1px solid #616864; }
 .sill.thin { height: 5px; }
 .screw { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #d8dbd9, #7b807d 60%, #4d524f); }
@@ -29,7 +33,7 @@ body.pcompact #dash .full, body:not(.pcompact) #dash .cmp { display: none; }
 .rail { position: absolute; height: 11px; border-radius: 6px; background: linear-gradient(#e2e5e3, #b8bdba 45%, #8e9390); box-shadow: 0 3px 4px rgba(0,0,0,.35); }
 .slot { position: absolute; border-radius: 3px; background: linear-gradient(#9fa5a2, #959b98); box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); }
 .wallsurf { position: absolute; inset: 0; background: linear-gradient(#6f7672, #8f9692 25%, #7c837f); }
-.wallsurf::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 14px; background: linear-gradient(#202423, #4a504d); }
+.wallsurf::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 9px; background: linear-gradient(#1c201e, #3d4340); border-bottom: 1px solid #616864; }
 .sideplate { position: absolute; border-radius: 6px; background: linear-gradient(#a4aaa7, #8c928f); box-shadow: inset 0 0 0 1px rgba(0,0,0,.25), 0 3px 6px rgba(0,0,0,.35); }
 .sideplate.dark { background: linear-gradient(#8e9491, #767c79); }
 .crank { position: absolute; cursor: pointer; }
@@ -319,6 +323,15 @@ body.tightDesk #touch .context [data-k=c] { display: none; }
 #touch .down span { background: var(--lit); color: #15221e; }
 body.touch #mirror { top: calc(var(--safeT) + 10px); right: calc(var(--safeR) + var(--right)); bottom: auto; height: auto; width: var(--mirror); pointer-events: auto; touch-action: manipulation; }
 body.touch #mirror.large { width: min(36vw,30vh,220px); top: calc(var(--safeT) + 64px); right: calc(var(--safeR) + var(--edge)); }
+body #minimap { pointer-events: auto; cursor: zoom-in; }
+#routeMap { box-sizing: border-box; width: 96vw; height: 94dvh; max-width: none; max-height: none; margin: auto;
+  padding: 0; color: #eef4ee; background: #111b18; border: 1px solid #54635a; border-radius: 12px; }
+#routeMap[open] { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto minmax(0,1fr); align-items: center; }
+#routeMap::backdrop { background: #070e0cba; }
+#routeMap strong { padding: 6px 16px; font-size: 17px; min-width: 0; overflow-wrap: anywhere; }
+#routeMap strong span { display: block; color: #ffd24a; font-size: 14px; font-weight: 500; }
+#routeMap button { margin: 8px; padding: 8px 14px; cursor: pointer; color: inherit; background: #273731; border: 1px solid #62746a; border-radius: 6px; }
+#routeMap canvas { grid-column: 1 / -1; width: 100%; height: 100%; min-width: 0; min-height: 0; background: #18231f; }
 body.touch #help, body.touch:not(.touchMap) #minimap { display: none; }
 body.touch #minimap { left: calc(var(--safeL) + var(--edge)); right: auto; top: calc(var(--safeT) + 68px); width: min(36vw,32vh,220px); height: auto; }
 body.touch #top { left: calc(var(--safeL) + var(--left) + 54px); width: var(--head); max-width: none; transform: none; justify-content: center;

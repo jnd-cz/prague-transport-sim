@@ -171,19 +171,43 @@ class IprDtm:
         out = np.full(i.shape, np.nan, np.float32)
         ok = (i >= 0) & (i < self.w) & (j >= 0) & (j < self.h)
         tx, ty = i // self.tw, j // self.th
+        # A long route can cross hundreds of tiles. Group its valid indices once
+        # instead of scanning the entire array again for every tile.
+        if i.size >= 4096:
+            columns = (self.w + self.tw - 1) // self.tw
+            ids = ty[ok] * columns + tx[ok]
+            order = np.argsort(ids, kind="stable")
+            idx = np.flatnonzero(ok)[order]
+            for group in np.split(idx, np.flatnonzero(np.diff(ids[order])) + 1):
+                if len(group):
+                    x, y = int(tx.flat[group[0]]), int(ty.flat[group[0]])
+                    out.flat[group] = self.tile(x, y)[j.flat[group] - y * self.th, i.flat[group] - x * self.tw]
+            return out
         for key in set(zip(tx[ok].tolist(), ty[ok].tolist())):
             m = ok & (tx == key[0]) & (ty == key[1])
             out[m] = self.tile(*key)[j[m] - key[1] * self.th, i[m] - key[0] * self.tw]
         return out
+
+    def _corners(self, i, j):
+        # Most street outlines fit in one tile, including their four interpolation
+        # corners. Stay inside the actual raster even on the padded edge tiles.
+        if i.size and j.size:
+            left, top = int(i.min()), int(j.min())
+            right, bottom = int(i.max()) + 1, int(j.max()) + 1
+            x, y = left // self.tw, top // self.th
+            if (left >= 0 and top >= 0 and right < self.w and bottom < self.h
+                    and right // self.tw == x and bottom // self.th == y):
+                t = self.tile(x, y)
+                u, v = i - x * self.tw, j - y * self.th
+                return t[v, u], t[v, u + 1], t[v + 1, u], t[v + 1, u + 1]
+        return self.cells(np.stack([i, i + 1, i, i + 1]), np.stack([j, j, j + 1, j + 1]))
 
     def sample(self, E, N):
         E, N = np.asarray(E, np.float64), np.asarray(N, np.float64)
         fi, fj = E - self.e0, self.n0 - N
         i0, j0 = np.floor(fi).astype(np.int64), np.floor(fj).astype(np.int64)
         tx, ty = (fi - i0).astype(np.float32), (fj - j0).astype(np.float32)
-        # (the four corners in one call: dtm.py asks a few points at a time, 85 000 times on line 17, and four calls'
-        # overhead was most of it, #517; each cell is read as before)
-        a, b, c, d = self.cells(np.stack([i0, i0 + 1, i0, i0 + 1]), np.stack([j0, j0, j0 + 1, j0 + 1]))
+        a, b, c, d = self._corners(i0, j0)
         return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty
 
 

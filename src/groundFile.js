@@ -189,7 +189,7 @@ export class GroundTiles {
         this.lookups.set(key, lk);
         const w = this.waiting.get(key);
         this.waiting.delete(key);
-        for (const fn of w || []) fn();
+        for (const { fn } of w || []) fn();
       }
       if (r.coarse) this._coarse(key, r.coarse);
       if (r.meshes) {
@@ -292,11 +292,20 @@ export class GroundTiles {
   // fn() now where (x, y)'s tile holds its lookup, else once it comes (the window reaches it); where the file has no tile
   // there, now (the 10 m grid answers). What Start places off the track settles on the drawn ground this way, without
   // reading a lookup past the window (#658)
-  later(x, y, fn) {
+  later(x, y, fn, owner = null) {
     const k = this.keyAt(x, y);
     if (this.lookups.has(k) || !this.tiles.has(k)) { fn(); return; }
     if (!this.waiting.has(k)) this.waiting.set(k, []);
-    this.waiting.get(k).push(fn);
+    this.waiting.get(k).push({ fn, owner });
+  }
+  // Off-route tiles may never load. Their signal placements would keep an entire ride alive.
+  cancelLater(owner) {
+    for (const [k, list] of this.waiting) {
+      let n = 0;
+      for (const entry of list) if (entry.owner !== owner) list[n++] = entry;
+      if (n) list.length = n;
+      else this.waiting.delete(k);
+    }
   }
   // the tiles whose square comes within `r` of a point, nearest the first point first; `has`: which tiles there are (the
   // ground file's, or the far file's)

@@ -159,13 +159,36 @@ class NoteTest(unittest.TestCase):
         self.assertRegex(rows[1], r"^Intel Arc A770\s+Firefox\s+city ref\s+alpha-7\s+1\s+30\s", "\n".join(rows))
         self.assertRegex(rows[2], r"^Intel Arc A770\s+Firefox\s+reference\s+alpha-7\s+1\s+40\s", "\n".join(rows))
         measured = {**city, "pacing": {"frames": 500, "over33": 4, "gaps250": 1, "maxMs": 300, "fps": 29.5, "gameRate": 0.98},
+                    "renderPeak": {"geometries": 804, "textures": 187},
                     "mirror": {"fresh": 250, "freshMs": 4, "cached": 250, "cachedMs": 0.2}}
         rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
                                                "perftest": {**measured, "traffic": level}}) for level in ("low", "high")])
         self.assertIn("    traffic high", rows)
         self.assertIn("    traffic low", rows)
+        self.assertIn("    peaks in latest run  804 geometries, 187 textures", rows)
+        peaks = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
+                                               "perftest": {**measured, "heapPeakMB": 975}})])
+        self.assertIn("    peaks in latest run  804 geometries, 187 textures, sampled JS heap 975 MB", peaks)
+        clocks = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
+                                                   "perftest": {**measured, "traffic": "medium", **extra}})
+                                      for extra in ({}, {"carHz": 30, "walkHz": 15})])
+        sample = {"level": "medium", "fps": 16, "cars": 100, "walkers": 500, "gameRate": 1}
+        pair = {"baseline": sample, "low": {**sample, "level": "low", "fps": 28, "cars": 30, "walkers": 90}}
+        report = feedback.perf_table([("alpha", {"kind": "perftest", "perftest": {**measured, "trafficComparison": pair}})])
+        self.assertIn("departure medium: 16 fps, pace 1, 100 cars, 500 walkers", "\n".join(report))
+        self.assertIn("departure low: 28 fps, pace 1, 30 cars, 90 walkers", "\n".join(report))
+        self.assertIn("    traffic medium", clocks)
+        self.assertIn("    traffic medium (cars 30 Hz, walkers 15 Hz)", clocks)
         self.assertIn("    driving with stalls: 29.5 fps, pace 0.98, over 33.4 ms 4/500, at least 250 ms 1, max 300 ms", rows)
         self.assertIn("    mirror ms: fresh 4 (250), cached 0.2 (250)", rows)
+        clock = {"navigation": "back_forward", "discarded": False, "hiddenMs": 4000, "count": 1,
+                 "events": [{"event": "pageshow-cached", "at": 5000}],
+                 "gaps": [{"phase": "warm", "at": 5200, "wallMs": 3400, "ms": 3399}]}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": {**arc, "pageTiming": clock},
+                                               "perftest": {**measured, "frames": 0, "timing": {"wallMs": 60001, "elapsedMs": 60000}}})])
+        self.assertIn("    test minute: wall 60001 ms, animation 60000 ms", rows)
+        self.assertIn("      warm at 5200 ms: wall 3400 ms, elapsed 3399 ms", rows)
+        self.assertIn("      pageshow-cached 5000 ms", rows)
         # (a run's hitches under its row: the count and the longest records with where and what, #1225 step 2)
         rec = {"t": 41312, "ms": 182.4, "med": 17, "own": 160.2, "s": 1212, "at": [-700, -1100], "tile": "1446,1077",
                "parts": {"draw": 120.1, "trams": 30.2}, "made": {"programs": 2}, "events": [{"kind": "tile", "id": "1446,1078", "ms": 12.1, "at": 3}]}

@@ -5,6 +5,7 @@
 // (tools/vehicle_runs.py's rules, the run order borrowed there). tools/test_gtfs_runs_js.py holds it to
 // tools/timetable_pack.py, the format's reference. Pure: no DOM, it runs in the worker.
 import { crc32 } from './buildId.js';
+import { shapeOut } from './gtfsRuns.js';
 
 const MAGIC = 'TTPK', VERSION = 1;
 export const NETWORK = 1, TIMETABLE = 2;
@@ -113,13 +114,14 @@ function columns(u8, spec, strings) {
   return out;
 }
 
-// the network: its routes and stops (what a day needs; the shapes' geometry is not read)
-export async function readNetwork(buffer) {
+// the network: its routes and stops (what a day needs); the shapes' geometry, their segments, with `geometry` (#1017)
+export async function readNetwork(buffer, { geometry = false } = {}) {
   const { kind, sections, meta } = await readFile(buffer);
   if (kind !== NETWORK) throw new Error('not a network pack');
   const strings = readStrings(sections.get('strings')), spec = COLUMNS[NETWORK];
   return { meta, routes: columns(sections.get('routes'), spec.routes, strings), stops: columns(sections.get('stops'), spec.stops, strings),
-    shapes: columns(sections.get('shapes'), spec.shapes, strings) };
+    shapes: columns(sections.get('shapes'), spec.shapes, strings),
+    segments: geometry ? columns(sections.get('segments'), spec.segments, strings) : null };
 }
 
 export async function readTimetable(buffer) {
@@ -131,6 +133,34 @@ export async function readTimetable(buffer) {
 }
 
 const iso = (ymd) => `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}`;
+
+// the day's shapes as src/gtfsRuns.js dayShapes gives them: each its segments' points one after another (a segment
+// holds both its ends: the joints twice), in degrees from the pack's lattice; the stops of the trams' sequences
+function packShapes(net, q, seqAt, byShape) {
+  const L = net.meta.lattice || 100000, G = net.segments, H = net.shapes, S = net.stops, R = net.routes;
+  if (!G) throw new Error('the network was read without its geometry');
+  const segAt = new Float64Array(G.points.length + 1), refAt = new Float64Array(H.segments.length + 1);
+  for (let i = 0; i < G.points.length; i++) segAt[i + 1] = segAt[i] + G.points[i];
+  for (let i = 0; i < H.segments.length; i++) refAt[i + 1] = refAt[i] + H.segments[i];
+  const shapes = [];
+  for (const [h, s] of byShape) {
+    const pts = [];
+    for (let r = refAt[h]; r < refAt[h + 1]; r++) {
+      const g = H.segment[r];
+      for (let p = segAt[g]; p < segAt[g + 1]; p++) pts.push([pts.length, G.lat[p] / L, G.lon[p] / L]);
+    }
+    shapes.push(shapeOut({ ...s, pts }));
+  }
+  const places = {}, stopNames = {};
+  for (let si = 0; si < q.route.length; si++) {
+    if (R.mode[q.route[si]] !== 0) continue;
+    for (let i = 0; i < q.stops[si]; i++) {
+      const st = q.stop[seqAt[si] + i], id = S.id[st];
+      if (!(id in places)) { places[id] = [S.lat[st] / L, S.lon[st] / L]; stopNames[id] = S.name[st]; }
+    }
+  }
+  return { shapes, places, stopNames };
+}
 const dayIndex = (first, date) => Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${iso(first)}T12:00:00Z`)) / 86400000);
 
 // The pack's first and last day (YYYYMMDD) from its meta.
@@ -141,9 +171,10 @@ export function packDays(tt) {
 }
 
 // A day of the pack as the timetable worker gives one from a GTFS zip: { date, runs, trips, layout } and, with `calls`,
-// names and calls; with `ids`, stopIds and callStops (src/gtfsRunsWorker.js). `date` (YYYY-MM-DD) outside the pack: its
-// first day. The trams only (mode 0), as the GTFS reading.
-export function packDay(net, tt, date, { calls = false, ids = false } = {}) {
+// names and calls; with `ids`, stopIds and callStops; with `shapes`, the day's tram shapes, the trams' stops' places
+// and names (src/gtfsRuns.js dayShapes; the network read with its geometry) (src/gtfsRunsWorker.js). `date`
+// (YYYY-MM-DD) outside the pack: its first day. The trams only (mode 0), as the GTFS reading.
+export function packDay(net, tt, date, { calls = false, ids = false, shapes = false } = {}) {
   const { meta } = tt;
   let di = date ? dayIndex(meta.first, date) : 0;
   if (!(di >= 0 && di < meta.days)) di = 0;
@@ -161,7 +192,7 @@ export function packDay(net, tt, date, { calls = false, ids = false } = {}) {
     rp += n - 1; dp += n;
   }
   const idOf = (k) => (tr.idKind[k] === 1 ? `${tr.idLine[k]}_${tr.idNumber[k]}_${tr.idDate[k]}` : tr.idText[k]);
-  const trips = [], tripCalls = [], lineOf = new Map();
+  const trips = [], tripCalls = [], lineOf = new Map(), byShape = new Map();
   for (let k = 0; k < tr.profile.length; k++) {
     if (!on(masks[tr.calendar[k]])) continue;
     const pi = tr.profile[k], si = pr.sequence[pi], route = q.route[si];
@@ -183,6 +214,13 @@ export function packDay(net, tt, date, { calls = false, ids = false } = {}) {
     trips.push([id, line, S.name[cs[0]], dep0, S.name[cs[cs.length - 2]], arrN, tr.headsign[k],
       q.shape[si] >= 0 ? net.shapes.id[q.shape[si]] : '']);
     tripCalls.push(cs);
+    if (shapes && q.shape[si] >= 0) { // (its shape: its line, direction and pull-in or pull-out by the calls' operation types)
+      let s = byShape.get(q.shape[si]);
+      if (!s) byShape.set(q.shape[si], (s = { shape: net.shapes.id[q.shape[si]], route: line, route_id: R.id[route], direction: tr.flags[k] & 1, trips: 0, pullIn: 0, pullOut: 0 }));
+      s.trips++;
+      if (q.flags[s0 + n - 1] >> 4 === 8) s.pullIn++;
+      if (q.flags[s0] >> 4 === 7) s.pullOut++;
+    }
   }
   // the runs of the chaining that holds the day
   const ru = tt.runs, runs = [];
@@ -211,6 +249,7 @@ export function packDay(net, tt, date, { calls = false, ids = false } = {}) {
   const ymd = day.replaceAll('-', '');
   const src = (meta.sources || []).filter((x) => !x.layout && x.first <= ymd && ymd <= x.last).sort((a, b) => b.first.localeCompare(a.first))[0];
   const out = { date: day, runs, trips, layout, pack: true, source: src ? src.released || src.first : null };
+  if (shapes) Object.assign(out, packShapes(net, q, seqAt, byShape));
   if (calls) {
     const index = new Map(), names = [];
     const ix = (s) => { const nm = S.name[s]; if (!index.has(nm)) { index.set(nm, names.length); names.push(nm); } return index.get(nm); };

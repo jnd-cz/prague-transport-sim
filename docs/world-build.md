@@ -109,6 +109,38 @@ queries, street squares, ground slices and tile keys read it. Ground keys includ
 reach. Removing the file restores the tram footprint. This changes neither rails nor timetable.
 Check source coverage, scenery, seams and route data before publishing an expanded world.
 
+With `TRAMDATA_CACHE`, the city survey keeps the rail network's district checks and all district
+boundaries. Each expansion intersects its own tiles with those boundaries, including districts
+outside the rail network. The survey also stores each district's outline heights before ground
+correction. The key covers the ordered rings, holes, terrain raster and nearby 3D boundary points
+at all levels, including points in neighboring districts. Areas that need DMR 5G force their
+district to be calculated again. The city still resolves shared ground, decks and kerbs together.
+
+For changes in coverage, the shared heights step records the 25 m cells containing its sample points.
+It reads whole surface and tunnel polygons whose bounding boxes meet those cells, including holes.
+When the survey changes, an identical ordered selection can reuse the solve. Any additional survey read
+or change to another input still invalidates it. The kerb rule keeps the rail corridor's spatial index
+and visits additional segments in survey order. Distant blocks cannot reorder the original crossings.
+
+Track styles reuse a directed path after checking its route inputs, the rail and terrain sources,
+the network scheme and the rules. Every ground class and carriageway query must still give the
+same answer, including queries that found nothing. Track beds use each edge's styles and the
+complete ground polygons in reach of its width samples. Track geometry changes invalidate all
+beds because another track can limit a bed's width.
+
+Cross level stores the values before surface smoothing and junction joins per
+directed path. The path key includes nearby survey, road and crossing queries. Changes to the track graph,
+heights, structures, terrain, rules or tool code invalidate the shared inputs. The network step stores
+ground samples per source tile, doors for the walked graph and OSM extract, and Brotli sizes by the
+layer's exact bytes, encoder version and compression quality. Set `TRAM_CITY_CACHE=0`
+when running the survey, style, bed, cross-level or network tools directly to bypass these intermediate
+results. An unchanged rebuild can still
+skip the entire step. Use a separate cache for cold benchmarks.
+
+The network layer uses local lane slots. Each tile's network entry in `tiles.json` maps its slots to
+the current city lanes. A matching lane key and build are required. Deploy readers supporting both
+formats before publishing new tiles. The first conversion replaces the old network files.
+
 An expansion can add objects just outside the ground tiles. Compare the entries with `ground`
 when counting terrain coverage. The first object packer removes objects that later layers supply.
 Rebuild records those removals even on the first run with a new tile, so replay sees the same
@@ -208,7 +240,7 @@ The table maps steps to outputs. Use `tools/rebuild.py` for current arguments, p
 | `osm_speeds --graph` (once) | `city.speeds.json` | the track graph's edges: the posted speeds as runs, ending at the OSM nodes where they change, from every tram way of the city's OSM extract, and the way trams run on each edge (#715) |
 | `graph_structures` (once) | `city.structures.json` | the track graph's edges: OSM's bridges and tunnels along them (each run ending at the OSM node where its way begins or ends), the roads crossing under them with their clearance, and the posted clearances near the tracks (#715) |
 | `cant --graph` (once) | `city.curvature.json` | the track graph's edges: the curve radius at every metre, as a route's (`curvature`), reading on near a node into the straightest pass (#715) |
-| `graph_routes` (once) | `city.routes.json` | every shape the pinned timetable's tram trips run on, matched over the track graph's edges (never against the way trams run), its stops along it, and why a route is not drivable where it is not: no track, no connection (#715) |
+| `graph_routes` (once) | `city.routes.json` | every shape the pinned timetable's tram trips run on, matched over the track graph's edges (never against the way trams run), its stops along it, and why a route is not drivable where it is not: no track, no connection (#715); and what the page's matcher reads to match another timetable's shapes as this does: lat/lon to the city frame within 13 mm, the depots' tracks, the stops' signs, the loop tracks (#1017) |
 | `geoportal --city` (once) | `city.geo.json`, `city.bld.bin` | Geoportál's LOD2 buildings and Mosty 3D bridges, retaining walls and trees 220 m round every track of the graph, as a line's `geoportal` has them round its route (#715 step 4, stage C): 41,925 buildings and 181 bridges, 42 walls, 79,250 trees on graph 0ffcad51, from `raw/geoportal/city/` and the shared `raw/geoportal/cells/` |
 | `city_platforms` (once) | `city.platforms.json`, `city.stops.json` | the world's tram platforms with their stop points, read without a timetable, and the pinned timetable's stops bound to them (below, The city's platforms and survey; #715 step 4). Without `raw/dtmpoints/city.signs.json` the stop points lack the survey's signs, and the step says so |
 | `dtm --city` (once) | `city.dtm.json` | the survey round every track at once, the city in a line's place: after `city_platforms` (the shelters' stops), from the districts `raw/dtm/` holds (6 min) |

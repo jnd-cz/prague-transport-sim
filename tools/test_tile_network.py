@@ -6,8 +6,11 @@ accesses, the doors and the layer's file (#1189).
 """
 import os
 import sys
+import tempfile
 import unittest
 from collections import Counter
+from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -37,6 +40,78 @@ def footways(edges, nodes=None, walk=None, side=None, level=None, on=None, way=N
 
 def plain(x, y):
     return 200.0 + 0.01 * np.asarray(x, float)    # (a 1 % climb to the east)
+
+
+class Reuse(unittest.TestCase):
+    def test_compressed_sizes_follow_bytes_and_encoder_version(self):
+        import brotli
+        blobs = {"a": b"original", "b": b"other"}
+        expected = [len(brotli.compress(v, quality=11)) for v in blobs.values()]
+        with (tempfile.TemporaryDirectory() as d,
+              patch.dict(os.environ, TRAMDATA_CACHE=d, TRAM_CITY_CACHE="1"),
+              patch.object(tile_file, "blob", side_effect=lambda n, *_: blobs.get(n)),
+              patch.object(brotli, "compress", wraps=brotli.compress) as compress):
+            self.assertEqual(tn.brotli_sizes(["a", "missing", "b"]), expected)
+            self.assertEqual(tn.brotli_sizes(["b", "a"]), expected[::-1])
+            self.assertEqual(compress.call_count, 2)
+            blobs["a"] = b"changed"
+            tn.brotli_sizes(["a", "b"])
+            self.assertEqual(compress.call_count, 3)
+            with patch.object(brotli, "__version__", "future"):
+                tn.brotli_sizes(["a", "b"])
+            self.assertEqual(compress.call_count, 5)
+
+    def test_doors_depend_on_extract_and_walked_graph(self):
+        import geo
+        import osm_local
+
+        with tempfile.TemporaryDirectory() as d:
+            extract = Path(d) / "praha"
+            extract.write_bytes(b"first")
+            (Path(d) / geo.GRID).write_bytes(b"grid")
+            with (patch.dict(os.environ, TRAMDATA_CACHE=d, TRAM_CITY_CACHE="1"),
+                  patch.object(osm_local, "PRAHA", str(extract)), patch.object(geo, "GRID_DIR", d),
+                  patch.object(tn, "osm_doors", return_value=([[]], [])) as read,
+                  patch.object(tn, "doors", return_value=({(1, 2): [[3]]}, Counter(doors=1)))):
+                def build(graph):
+                    return tn.city_doors(graph, [], [], T, E0, N0, lambda msg: None)
+
+                self.assertEqual(build(["walk"]), build(["walk"]))
+                self.assertEqual(read.call_count, 1)
+                build(["new"])
+                extract.write_bytes(b"second")
+                build(["walk"])
+                self.assertEqual(read.call_count, 3)
+
+    def test_station_order_and_actual_ground_bytes_are_inputs(self):
+        x, y = np.array([4., 8.]), np.array([1., 0.])
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "ground"
+            path.write_bytes(b"first")
+            samples = tn.GroundSamples(d, T, E0, N0)
+            samples((0, 0), path, x, y, lambda: x)
+            np.testing.assert_equal(samples((0, 0), path, x, y, self.fail), x)
+            np.testing.assert_equal(samples((0, 0), path, y, x, lambda: y), y)
+            self.assertEqual(samples.used, 2)
+            path.write_bytes(b"second")
+            other = tn.GroundSamples(d, T, E0, N0)
+            np.testing.assert_equal(other((0, 0), path, x, y, lambda: y), y)
+
+    def test_lane_numbers_can_shift_but_not_the_lane_geometry(self):
+        def table(edges, w):
+            L = {k: [0] * len(edges) for k in ("dir", "i", "kind", "from", "to", "off")}
+            L.update(edge=edges, w=w, smooth=[], on={}, taxi=[])
+            return tn.LaneRefs({"lanes": L, "roads": "r", "station": 10, "kinds": ["drive"]})
+
+        def mapped(refs, i):
+            return refs.local([{"lanes": [i, i + 1]}], [[10, i + 1, 1, 8, 3]])
+
+        old = mapped(table([8, 8], [2, 3]), 0)
+        new = mapped(table([7, 8, 8], [1, 2, 3]), 1)
+        self.assertEqual(old[:2], new[:2])
+        self.assertEqual(new[2]["laneIds"], [1, 2])
+        self.assertEqual(old[2]["laneKey"], new[2]["laneKey"])
+        self.assertNotEqual(old[2]["laneKey"], mapped(table([8, 8], [2, 4]), 0)[2]["laneKey"])
 
 
 class Pieces(unittest.TestCase):
@@ -130,6 +205,21 @@ class Build(unittest.TestCase):
         x7, (x8, x9) = out[(0, 0)][2][0], out[(1, 0)][2]
         self.assertEqual((x7["lanes"], x8["lanes"], x9["lanes"]), ([5, 6], [], [9]))
         self.assertEqual(c["crossings"]["naming the lanes they cross"], 2)
+
+    def test_a_road_in_a_tunnel_has_its_height_under_the_hill(self):
+        R = {"edges": {"a": [0, 1], "b": [1, 2], "xy": [flat([[0, 0], [10, 0]]), flat([[10, 0], [19, 0]])], "car": [1, 1], "psv": [0, 0],
+                       "level": [0, -1]}}
+        ground = lambda x, y: np.where(np.asarray(x) > 10, 30.0, 5.0)  # noqa: E731
+        out, c = tn.roads(R, ground, T, E0, N0, log=lambda *a: None)
+        self.assertTrue(all(np.isnan(w["z"]).all() for k in out for w in out[k] if w["edge"] == 1))
+
+        class Level5:
+            def height(self, e, st):
+                return np.full(len(st), 5.0)
+        out, c = tn.roads(R, ground, T, E0, N0, log=lambda *a: None, tunnels=Level5())
+        (w,) = [w for k in out for w in out[k] if w["edge"] == 1]
+        self.assertEqual((w["z"].tolist(), w["left"].tolist(), w["right"].tolist()), ([5.0] * 4, [0.0] * 4, [0.0] * 4))
+        self.assertEqual((c["stations in a tunnel"], c["stations in a tunnel with no height"]), (4, 0))
 
     def test_a_vienna_stop_names_the_lanes_between_its_track_and_the_kerb(self):
         # the track along y = 0 west to east (track edge 0); the road over it the same way (road edge 0) with a lane

@@ -152,13 +152,80 @@ def edge_sections(city, e, opens=True):
 def path_sections(city, edges, opens=True):
     """Lay the whole directed path once. Each requested edge reads its own stretch, in its own direction."""
     data, _, _ = as_line(city, edges[0])
+    return _sections(city, edges, data, city.survey, opens)
+
+
+def _sections(city, edges, data, survey, opens):
     found = ()
     if opens:
         import open_track
         found = open_track.found(data)
-    secs = TS.sections(data, city.truth, city.survey, found, scheme=city.scheme)
+    secs = TS.sections(data, city.truth, survey, found, scheme=city.scheme)
     spans = {x: (s0, s1, d) for x, d, _, _, s0, s1 in data["route"]["path"]}
     return [clip_sections(secs, *spans[e]) for e in edges]
+
+
+class SurveyReads:
+    """Keep the exact answers used by a path, including boundary ties and negative probes."""
+
+    def __init__(self, survey):
+        self.survey = survey
+        self.queries = []
+
+    def class_at(self, x, y):
+        value = self.survey.class_at(x, y)
+        self.queries.append((False, float(x), float(y), value))
+        return value
+
+    def carriageway(self, x, y):
+        value = self.survey.carriageway(x, y)
+        self.queries.append((True, float(x), float(y), value))
+        return value
+
+    @staticmethod
+    def matches(survey, queries):
+        return all((survey.carriageway(x, y) if road else survey.class_at(x, y)) == value
+                   for road, x, y, value in queries)
+
+
+def style_store(folder, root=ROOT):
+    """The common inputs to track marks, the scheme and open_track's rail and terrain samples."""
+    import city_cache
+    import dtmp_tracks
+    import geo
+    import ipr_dtm
+    di = dtmp_tracks.di_checked()
+    archive, _ = dtmp_tracks.archive_checked()
+    files = [os.path.join(root, "data", name + ".json") for name in ("city.graph", "city.speeds", "truth")]
+    files.extend([ipr_dtm.TIF, os.path.join(geo.GRID_DIR, geo.GRID)])
+    scheme = os.path.join(root, "data", "city.scheme.json")
+    shared = [city_cache.file_hash(p) for p in files]
+    shared += [di, archive, city_cache.file_hash(scheme) if os.path.exists(scheme) else None,
+               geo.pyproj.__version__, geo.pyproj.proj_version_str, ipr_dtm.PILLOW_LZW,
+               getattr(getattr(ipr_dtm, "Image", None), "__version__", None)]
+    return city_cache.Store(folder, ("edge_styles", "track_styles", "track_graph", "track_paths", "track_marks",
+                                     "graph_routes", "edge_lists", "open_track", "route", "dtmp_tracks", "dtm_di",
+                                     "geo", "sources", "ipr_dtm", "ipr_pits"), shared)
+
+
+class CachedStyles:
+    def __init__(self, store):
+        self.store = store
+
+    def __call__(self, city, edges):
+        # Rebuild the path description each time. It includes the actual roads,
+        # crossings, switches, stops and platforms, in the order the rules see.
+        data, _, _ = as_line(city, edges[0])
+        key = self.store.key(edges, data, city.scheme is not None)
+        body = self.store.get(key)
+        if body is not None:
+            rows, queries = json.loads(body)
+            if SurveyReads.matches(city.survey, queries):
+                return rows, True
+        reads = SurveyReads(city.survey)
+        rows = _sections(city, edges, data, reads, True)
+        self.store.put(key, json.dumps([rows, reads.queries], separators=(",", ":")).encode())
+        return rows, False
 
 
 def clip_sections(secs, s0, s1, dr):
@@ -201,13 +268,18 @@ def fill_paths(city, todo, values, calculate, jobs, start):
     print(f"  {len(groups)} directed paths, {n} workers", flush=True)
 
     def collect(results):
-        done = 0
+        done = reused = 0
         for edges, rows in zip(groups, results, strict=True):
+            if isinstance(calculate, CachedStyles):
+                rows, hit = rows
+                reused += hit
             for e, row in zip(edges, rows, strict=True):
                 values[e] = row
             if done // 200 < (done + len(edges)) // 200:
                 print(f"  {done + len(edges)} edges, {time.time() - start:.0f} s", flush=True)
             done += len(edges)
+        if isinstance(calculate, CachedStyles):
+            print(f"  styles: reused {reused} of {len(groups)} paths", flush=True)
 
     if n == 1:
         collect(calculate(city, edges) for edges in groups)
@@ -331,7 +403,10 @@ def main():
         if doc["graph"] != city.build:
             sys.exit(f"{os.path.relpath(OUT, ROOT)} is of graph {doc['graph']}, the graph is {city.build}: lay the styles first")
         styles, todo = doc["styles"], ()
-    fill_paths(city, todo, styles, path_sections, args.jobs, t0)
+    import city_cache
+    folder = city_cache.directory("track-styles") if not (args.check or args.written) else None
+    calculate = CachedStyles(style_store(folder)) if folder else path_sections
+    fill_paths(city, todo, styles, calculate, args.jobs, t0)
     lifts = lifts_of(city, styles)
     by, src = {}, {}
     for secs in styles:

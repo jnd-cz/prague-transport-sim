@@ -209,9 +209,12 @@ def reusable(key, cases, folder=FOLDER, *, ignore=None, pages=(), browser=None):
 
 
 class Journal:
+    made = 0  # (the last one's time: two of one tick of the clock, up to 15.6 ms on Windows, had one file, #735)
+
     def __init__(self, scope, cases, key, info, partial=False, folder=FOLDER):
         folder.mkdir(parents=True, exist_ok=True)
-        uid = f"{time.time_ns()}-{os.getpid()}"
+        Journal.made = max(time.time_ns(), Journal.made + 1)
+        uid = f"{Journal.made}-{os.getpid()}"
         self.path = folder / (uid + ".json")
         self.data = dict(schema=SCHEMA, id=uid, scope=scope, key=key, inputs=info, partial=partial,
                          complete=False, queue={}, tests={name: dict(status="pending", args=args)

@@ -395,6 +395,19 @@ class Surface(unittest.TestCase):
             S = C.Surface({"cell": 4.0, "grid": 0.5, "side": side, "squares": [{"i": 2, "j": -1, "offset": 0, "bytes": len(blob)}]}, path)
             got = S.at(np.array([8.1, 11.9, 9.0, 30.0]), np.array([-0.1, -3.9, -2.0, 0.0]))
             self.assertEqual(got.tolist(), [1, 2, 0, 0])   # (the last: no square there)
+            # (a platform the facts give takes the road's cells under it, no sidewalk's)
+            meta = {"cell": 4.0, "grid": 0.5, "side": side, "squares": [{"i": 2, "j": -1, "offset": 0, "bytes": len(blob)}]}
+            S = C.Surface(meta, path, cut=[shapely.box(8, -4, 12, 0)])
+            self.assertEqual(S.at(np.array([[8.1, 11.9]]), np.array([[-0.1, -3.9]])).tolist(), [[0, 2]])
+
+    def test_the_platforms_the_facts_give(self):
+        truth = {"stopPlatforms": {"stops": [{"id": "line", "kind": "platform"}, {"id": "area", "kind": "platform"},
+                                             {"id": "road", "kind": "street"}, {"id": "gone", "kind": "platform"}]}}
+        stops = {"stops": [{"id": "line", "platform": 0}, {"id": "area", "platform": 1}, {"id": "road", "platform": 0}]}
+        platforms = {"platforms": [{"p": [[0, 0], [0, 30]], "area": 0}, {"p": [[10, 0], [13, 0], [13, 20], [10, 20]], "area": 1}]}
+        line, area = C.given_platforms(truth, stops, platforms)
+        self.assertEqual(line.bounds, (-1.5, 0.0, 1.5, 30.0))
+        self.assertEqual(area.area, 60.0)
 
 
 class Record(unittest.TestCase):
