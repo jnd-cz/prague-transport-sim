@@ -155,7 +155,29 @@ steps, and #1438's tiers need no second mechanism.
 | `hud.update(game)`, `audio.update(tram)` | reading a plain object filled from the snapshot, with the field names they read today |
 | heads asking `junctions.face` each frame | aspects in the snapshot when they change |
 | the traffic's tile feed and the lanes' heights | loaded by the core (a worker can fetch) |
-| the tiles' ground under each wheel | to be decided in stage 2: computed by the view for what is drawn near, if the rules read only the lanes' own heights |
+| the tiles' ground under each wheel | out of the step: the rules read the path's stored profile; the view sits what is near on the drawn surface (below) |
+
+### Heights: the path's profile for the rules, the drawn surface for what is near
+
+Decided with the maintainer (2026-12-20; #1370 has the build's side):
+
+- **The rules read a path's own stored profile**, never the ground's triangles: the lane's or footway's height and
+  cross slope from the tiles' network layer (`src/roadHeights.js`), the track's from the graph. A gradient is the
+  profile's slope (our tram's is the track's already; cars and walkers use none today, a driven bus would). Over and
+  under is the path's level, not a difference of two heights.
+- **The view sits what is near the camera on the drawn surface**, each wheel at its own point later. Far away the
+  profile's height is drawn as it is.
+- **The two are to agree at aligned points** (#1370): today the profile has a station every 3 m on the road edge's
+  line and the mesh 5 m faces, both from the same built ground.
+- **So the core loads no ground mesh**, in either host, and a run no longer depends on which tiles are held (#1308's
+  check found one seed's runs parting by that).
+
+Stage 2 lists every place the step reads the ground today (`ground.surface`: paths through junctions, bridges and
+tunnels, points past 15 m from a road's line, the walks' heights, the lights' poles) and gives each a profile or
+moves it to the view.
+
+Free steering (a vehicle with a place and a heading, for a driven road vehicle and for going round what a lane's
+strip cannot pass) comes after stage 3, near the player only, on a built surface of cells (#1036, #1370).
 
 ## Not chosen
 
@@ -207,7 +229,6 @@ Each is a PR that can merge alone and be measured alone.
 
 ## Open
 
-- Whether the traffic's rules read the tiles' ground or only the lanes' heights (stage 2 finds out).
 - The stop crowds (`src/people.js`, `src/runCrowd.js`): which part is counts for the core and which is models.
 - The performance report's parts when the simulation's time is no longer inside the frame.
 - How much of the track graph and the timetable both threads need, and what that costs in memory.
