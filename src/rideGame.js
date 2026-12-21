@@ -115,6 +115,9 @@ export class RideGame {
     this.signalsPassed = [];   // heads passed at stop: { key, s, clock }
     this.runStops = new Map(); // a run's stop states by their index in the route's stops (kept over the route's remakes)
     this.opts = { assist: true, deadman: false, autoIrc: false, ...opts };
+    // (a run with no points, #1450: the first screen's rides, src/cityDrive.js; "Take a ride" counts from the takeover.
+    // A penalty is then said without its points, a bonus not at all)
+    this.scoring = opts.scoring !== false;
     this.data = { line: 'city', tracks };
     // (what the autopilot reads besides, src/autopilot.js: nothing on the track, no runners)
     this.obstacles = [];
@@ -419,7 +422,7 @@ export class RideGame {
       st.served = true;
       this.serves++;
       // A choice alone earns nothing. Replace the charge once, on actual service, before the trip is scored.
-      if (st.otherPlatform) {
+      if (st.otherPlatform && this.scoring) {
         this.score += OFF_ROUTE;
         this.penalties.offRoute -= OFF_ROUTE;
         if (!this.penalties.offRoute) delete this.penalties.offRoute;
@@ -495,7 +498,7 @@ export class RideGame {
   _end(why, stop) {
     if (this.ended) return;
     this.ended = { why, clock: this.clock, s: this.tram.s, stop: stop ?? null };
-    if (why === 'end') this.msg(t('msg.runEnd', { pts: Math.round(this.score) }), 'good', 8);
+    if (why === 'end') this.msg(this.scoring ? t('msg.runEnd', { pts: Math.round(this.score) }) : t('msg.rideEnd'), 'good', 8);
   }
 
   // A run's state for the page's record of the last ride (src/cityDrive.js, #1261 Continue): its points, penalties and
@@ -575,12 +578,14 @@ export class RideGame {
   }
 
   penalty(key, pts, text) {
+    if (!this.scoring) { if (text) this.msg(text, 'bad', 5); return; }
     this.score -= pts;
     this.penalties[key] = (this.penalties[key] || 0) + pts;
     if (text) this.msg(`${text} (−${Math.round(pts)})`, 'bad', 5);
   }
 
   bonus(pts, text) {
+    if (!this.scoring) return;
     this.score += pts;
     if (text) this.msg(`${text} (+${pts})`, 'good', 3);
   }
@@ -711,7 +716,7 @@ export class RideGame {
   // the same for the time the tram takes to pass it; a curve or a switch taken over its margin for DERAIL.secs derails
   // the tram on any ride: it stands where it is until the player sets it back (rerail, the page's end screen)
   _speedRules(dt) {
-    const tram = this.tram, lim = this.currentLimit, scoring = this.onRun;
+    const tram = this.tram, lim = this.currentLimit, scoring = this.onRun && this.scoring;
     this.overspeed = tram.kmh > lim + 3;
     if (this.overspeed) {
       if (scoring) { const pts = (tram.kmh - lim) * 0.6 * dt; this.score -= pts; this.penalties.speed = (this.penalties.speed || 0) + pts; }
@@ -959,7 +964,7 @@ export class RideGame {
   _paxStep(dt, st, at) {
     const tram = this.tram, doors = this._paxDoors(at);
     for (const x of this.pax.update(dt, doors.open, doors.opening)) {
-      this.score += 1;
+      if (this.scoring) this.score += 1;
       if (x.dir === 'in') { const o = this.runStops.get(x.tag); if (o) o.waiting--; } else if (st.alight > 0) st.alight--;
     }
     tram.passengers = this.pax.aboard;

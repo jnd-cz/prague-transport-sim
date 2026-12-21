@@ -39,6 +39,9 @@ export const is = (key, action) => KEYS[action].includes(String(key).toLowerCase
 const NAMES = { backspace: 'Backspace', end: 'End', insert: 'Ins', home: 'Home', pageup: 'PgUp', delete: 'Del', pagedown: 'PgDn', arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→', escape: 'Esc', tab: 'Tab' };
 // a key as the list shows it; space: the word for it in the player's language
 export const keyName = (k, space = 'Space') => (k === ' ' ? space : NAMES[k] ?? k.toUpperCase());
+// an action's key as a message or a prompt shows it (its first): read as the text is drawn, so a key changed in the
+// table changes the text (#1450: a text names the action, never a letter)
+export const keyOf = (action, space = 'Space') => keyName(KEYS[action][0], space);
 
 // a row's keys as shown: "W / ↑", "Q / E", "1–5"
 export function rowKeys([, actions, show], space) {

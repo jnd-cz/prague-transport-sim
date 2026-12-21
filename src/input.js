@@ -5,7 +5,7 @@
 // lever's and the pedals' steps go to the tram's equipment (src/tr37.js) at once. The view's keys set the view the cameras
 // ease towards (src/cameras.js), and the mouse and fingers turn the outside view's orbit.
 import { Autopilot } from './autopilot.js';
-import { actionOf } from './keys.js';
+import { actionOf, keyOf } from './keys.js';
 import { t } from './i18n.js';
 import { ZOOM, ORBIT_EL, lookMax } from './cameras.js';
 
@@ -50,7 +50,7 @@ export class Controls {
         P.pilot = P.pilot ? null : new Autopilot();
         game.autopilot = !!P.pilot;
         if (!P.pilot) this.takeOver();
-        game.msg(t(P.pilot ? 'msg.autoOn' : 'msg.autoOff'), 'info', 4);
+        game.msg(t(P.pilot ? 'msg.autoOn' : 'msg.autoOff', { take: keyOf('autopilot') }), 'info', 4);
         return;
       }
       const main = { mainOff: 0, mainRun: 1, mainStart: 2 }[act];
@@ -136,7 +136,7 @@ export class Controls {
       if (side) { lamps.indicate = lamps.indicate === side ? null : side; game.msg(t(`msg.ind.${lamps.indicate ?? 'off'}`), 'info', 2); }
       if (this.command() > 0 && prev <= 0 && game.doorState !== 'closed') {
         if (this.arcade()) tram.eq.lever = 0;
-        audio.emit('warning'); game.msg(t('msg.closeDoors'), 'warn');
+        audio.emit('warning'); game.msg(t('msg.closeDoors', { key: keyOf('doors') }), 'warn');
       }
       if (this.command() !== prev) audio.emit(this.command() > prev ? 'notch.up' : 'notch.down');
       this.leverHeard = tram.eq.lever;

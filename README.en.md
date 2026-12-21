@@ -23,6 +23,10 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
 
 ### Your shift
 
+- The first time, the game greets you with three choices: **First drive** (a short stretch of line 17 from Podolská
+  vodárna to Výtoň, no timetable and no points), **Take a ride** (line 22 from Národní divadlo to Pohořelec: the tram
+  drives itself, you watch from outside, and a strip over the desk offers to change the view and to take over; points
+  count from the takeover) and **Drive a shift** (the menu). Both rides then stay in the menu, on the Drive tab.
 - The game opens with the menu over the city, where you last drove (the first time at Dědina, a quiet stop whose
   surroundings load quickly). A run of the
   timetable or the free ride from the menu begins right there, with no page load; "Back to menu" pauses the ride and

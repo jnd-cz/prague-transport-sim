@@ -23,6 +23,10 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
 
 ### Vaše směna
 
+- Poprvé hra přivítá třemi volbami: **První jízda** (krátký úsek linky 17 z Podolské vodárny na Výtoň, bez jízdního
+  řádu a bez bodů), **Projížďka** (linka 22 z Národního divadla na Pohořelec: tramvaj jede sama, díváte se zvenku,
+  pruh nad pultem nabízí změnu pohledu a převzetí řízení; body se počítají až od převzetí) a **Jet směnu** (menu).
+  Obě jízdy pak zůstávají v menu na kartě Jízda.
 - Hra se otevře s menu nad městem, tam, kde jste naposledy jeli (poprvé na klidné zastávce Dědina, jejíž okolí se
   načte rychle). Pořadí z jízdního řádu
   nebo volná jízda z menu začne hned na místě, bez načítání stránky; „Zpět do menu“ jízdu pozastaví a menu ukáže
