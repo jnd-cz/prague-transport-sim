@@ -79,7 +79,7 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
         (lay ? t('data.gtfsOrder', { date: isoDay(lay) }) : '') + (guess.provisional ? t('data.gtfsProvisional', { n: guess.guessed }) : '');
       day = got;
       dayShapes = await shapesOf(got); // (the day's routes by shape, matched where the file has none of theirs, #1017)
-      dayRows = tripRows(got);
+      dayRows = tripRows(got, guess);
       endsOf = await cityEnds(got);
       fillPickLists();
       renderPick();
@@ -168,7 +168,7 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
     const k = next?.() ? pickIndex(rows, where, mode) : -1, from = k >= MAX ? Math.max(0, Math.min(k - 10, rows.length - MAX)) : 0;
     pickShown = rows.slice(from, from + MAX).map((r, n) => ({ r, w: where[from + n] }));
     for (const [n, { r, w }] of pickShown.entries()) {
-      const run = r.run != null ? `${r.group}/${r.run}` : '–';
+      const run = r.run != null ? `${r.guessed ? '≈' : ''}${r.group}/${r.run}` : '–'; // (≈: its joins guessed, #1299)
       const time = hm(mode === 'stop' ? r.at : r.dep);
       const text = mode === 'line'
         ? `${run.padEnd(6)} ${time} ${r.line.padStart(3)} ${r.from} → ${r.to}`
@@ -179,13 +179,15 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
       const o = new Option(text + why, n);
       if (w.why) o.title = w.why; // (where its route leaves the drawn one or the graph does not cover it, src/routeFile.js)
       if (end) o.title = t('run.stubEnd', { at: end }); // (a track's end the one-ended car cannot turn at)
+      else if (r.guessed) o.title = t('pick.guessed');
       o.disabled = !!w.not;
       box.add(o);
     }
     // (the city's page has no line's own trips: its note counts the others)
     const more = rows.length <= pickShown.length ? '' : from ? t('pick.moreFrom', { shown: pickShown.length, at: hm(mode === 'stop' ? rows[from].at : rows[from].dep) })
       : t('pick.more', { shown: pickShown.length });
-    $('pickNote').textContent = t(line ? 'pick.note' : 'pick.noteCity', { n: rows.length, ...count, more }) + dayMarks;
+    const guessed = pickShown.some(({ r }) => r.guessed) ? ` ${t('pick.guessed')}` : '';
+    $('pickNote').textContent = t(line ? 'pick.note' : 'pick.noteCity', { n: rows.length, ...count, more }) + dayMarks + guessed;
     if (k >= 0) pickAt(k - from);
   }
   // The run picked before where the list still has it, else the one leaving next by the device's clock (the earliest
