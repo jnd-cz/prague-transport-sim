@@ -115,7 +115,7 @@ import { Lesson, readLesson } from './lesson.js';
 import { LessonPrompt } from './lessonPrompt.js';
 import { actionOf } from './keys.js';
 import { createCityOverlay } from './cityOverlay.js';
-import { t } from './i18n.js';
+import { t, onLangChange } from './i18n.js';
 import { Reporter, canvasShot, place, addFacts, noteError, failNote } from './report.js';
 import { RunEnd } from './runEnd.js';
 import { Autopilot } from './autopilot.js';
@@ -142,7 +142,9 @@ const OFF_NEAR = 300;  // m: the shortest way on is the earliest stop within thi
 const RIDE = ['from', 'to', 'trip', 'day', 'route', 'dir', 'at', 'place', 'stop', 'depot', 'watch', 'served', 'via', 'intro']; // an address's ride; its other switches go on with each ride
 const IDLE_MS = 250;  // ms between the draws behind the menu or a pause (src/main.js's, #149)
 const LEAD = 20;      // s before its departure a run begins at its stop, the doors open (the user, 2026-12-11; the line game's 40)
-const WATCH = { pitch: 0.3, k: 1.45 }; // "Take a ride"'s outside view at its start: 34 degrees up, 1.45 times as far (src/cameras.js orbit)
+// "Take a ride"'s outside view at its start: an ordinary third-person view behind the tram, a little higher and
+// further than the V key's (23 degrees up, 1.15 times as far: src/cameras.js orbit; the maintainer, 2026-12-21)
+const WATCH = { pitch: 0.1, k: 1.15 };
 const RIDE_CLOCK = 10 * 3600; // the clock a ride named by its platforms begins at (#1450): mid-morning, off the peak
 // The menu's first place on a device that kept none: a quiet one whose tiles load quickly (the user, 2026-12-11).
 // Dědina A: of the 284 stops the fewest bytes of tiles round it, 0.70 MB within FIRST and 2.3 MB within the fog's
@@ -232,8 +234,14 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   addEventListener('keydown', (e) => cur?.key(e), true);
   // (a skipped wait: its button; the desk's and the touch buttons' controls end it, as any key does, #1261)
   const skipBtn = new SkipButton(() => cur?.skip());
-  const strip = new RideStrip(); // ("Take a ride": the two things to try, #1450)
-  const lessonPrompt = new LessonPrompt(() => cur?.skipLesson()); // ("First drive": the lesson's prompt, #1450)
+  // (what the player drives with now, for a prompt's controls: the touch buttons shown, a gamepad connected)
+  const device = () => ({ touch: !!touch?.on, pad: !!pad?.active });
+  const strip = new RideStrip(device); // ("Take a ride": the two things to try, #1450)
+  const lessonPrompt = new LessonPrompt(() => cur?.skipLesson(), device); // ("First drive": the lesson's prompt, #1450)
+  // the key line over the desk, in the language now: it was written once as a ride began, and stayed in that
+  // language when the player changed it in the menu over the ride (#1450)
+  const showHelp = () => { $('help').textContent = `${t('help')} · ${t('ride.keys')}`; };
+  onLangChange(showHelp);
   addEventListener('pointerdown', (e) => { if (e.target.closest?.('#dash, #touch')) cur?.unskip('taken'); }, true);
   const controls = new Controls(page, { view, lamps, audio, camera, canvas: renderer.domElement, debugOverlay: { toggle: () => cur?.overlay.toggle() } });
   const touch = new TouchControls({ deadman: () => !!cur?.game.opts.deadman, city: true });
@@ -315,7 +323,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const S = { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, sky, underSky, weather, objects, files, audio, lamps, view, box, hud, page, controls,
     touch, pad, cabFrame, mirror, ours, ends, first: true, days: new Map(), draws: 0, set: (R) => { cur = R; controls.reset(); },
     toMenu: () => toMenu(), keep: () => keep(), rides: 0, index, carFiles: null,
-    skipBtn, strip, lessonPrompt, again: () => begin(cur.url), canAgain: () => !!cur && !cur.backdrop, // (Drive again: the ride from its own start)
+    skipBtn, strip, lessonPrompt, device, showHelp, deviceWas: '', again: () => begin(cur.url), canAgain: () => !!cur && !cur.backdrop, // (Drive again: the ride from its own start)
     back: (rec) => begin(rec.url, { resume: { ...rec, same: true } }), // (back to a stop: a kept state of this ride)
     // (the day's timetable by its date, '' the game's first day: read once a page)
     day: (k = '') => {
@@ -767,6 +775,15 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     lesson = null;
   };
   const skipLesson = () => { if (lesson) { lesson.skip(); showLesson(); } };
+  // (the lesson begins with the boarding done, the maintainer, 2026-12-21: those who waited at the first stop are
+  // aboard and nobody else comes, so "Close the doors" shuts them on no one)
+  if (lesson && !resume) {
+    const st = game.stops[game.nextStop];
+    if (st?.arrived && game.pax) {
+      tram.passengers = game.pax.load(st.waiting || 0);
+      Object.assign(st, { waiting: 0, boarders: 0, come: 0, comeRate: 0, nextCome: Infinity });
+    }
+  }
   if (lesson) { lesson.step(readLesson(game)); showLesson(); }
   const chaseWas = view.chase;
   const takenOver = () => {
@@ -1148,7 +1165,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     const digit = run?.vehicle?.digit ?? run?.run?.digit;
     if (line) setConsistLine(model, line, dir, run?.run && digit != null ? `${digit}${String(run.run.number).padStart(2, '0')}` : undefined);
   };
-  $('help').textContent = `${t('help')} · ${t('ride.keys')}`;
+  S.showHelp();
   // (warn at startup only if the selected trip itself reaches the track's end, as in the picker, #1382)
   if (run?.endAt && run.trips.length === 1) game.msg(t('run.stubEnd', { at: esc(run.endAt) }), 'warn', 12);
   hud.show(true);
@@ -1366,7 +1383,13 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     }
     P.begin('sound'); audio.update(tram, game.currentLimit, dt); P.end();
     hudTimer -= dt;
-    if (hudTimer <= 0 && !menuOn) { hudTimer = 1 / 30; P.begin('desk'); hud.update(game, game.opts); showRoute(); box.textContent = text(); P.end(); }
+    if (hudTimer <= 0 && !menuOn) {
+      hudTimer = 1 / 30; P.begin('desk'); hud.update(game, game.opts); showRoute(); box.textContent = text();
+      // (the touch buttons turned on or off, a gamepad connected: the prompts name the controls of now)
+      const d = S.device(), dev = `${d.touch}${d.pad}`;
+      if (dev !== S.deviceWas) { S.deviceWas = dev; S.strip.draw(); S.lessonPrompt.draw(); }
+      P.end();
+    }
     $('pausePanel').classList.toggle('show', game.paused && !menuOn && !S.ends.shown);
     P.begin('tiles'); tiles.tick(now, camera, null, 0, scene.fog.far); P.end();
     overlay.update();

@@ -15,6 +15,8 @@ needs data/ with the city's tiles, data/city.placement.json and data/city.stops.
   come, their chips left out; standing at the platform, the doors open, the passengers boarded, the doors closed and
   away: finished, kept in `tram.welcome`. Begun again and skipped it stays finished. In an automated browser Skip at
   the first prompt leaves the player driving and keeps `skipped`. The Controls tab folds the keys beyond the basic ones.
+  The lesson begins with the boarding done. The key line follows a language changed over the ride. A prompt names the
+  control of the device (src/controlName.js): on a phone with the touch buttons, theirs, and it stands clear of them.
 - A person's browser with kept settings, English: the first screen all the same. "Take a ride" begins line 22 from
   Národní divadlo to Pohořelec by its platforms: on the autopilot in the outside view, no points shown, no stop with a
   departure, the strip naming the two things to try with the keys of src/keys.js (a key changed in the table changes the
@@ -75,7 +77,8 @@ LESSON = """async () => { const A = window.ride, G = A.game, $ = (id) => documen
   return { shown: !p.hidden, step: p.hidden ? null : p.dataset.step, n: p.querySelector('.n')?.textContent ?? null, text: p.querySelector('.what')?.firstChild?.textContent ?? null,
     keys: [...p.querySelectorAll('kbd')].map((k) => k.textContent), skip: p.querySelector('button')?.textContent ?? null, on: !!A.lesson,
     chips: [...$('assist').children].map((c) => c.textContent), said: G.messages.map((m) => m.text), doors: G.doorState, v: A.tram.v, s: A.ride.s,
-    mode: A.tram.eq.mode, pilot: !!A.pilot, scoring: G.scoring, penalties: G.penalties, onRun: G.onRun, kept, next: G.stops[G.nextStop]?.name ?? null,
+    mode: A.tram.eq.mode, pilot: !!A.pilot, scoring: G.scoring, waiting: G.stops[G.nextStop]?.waiting ?? null, aboard: A.tram.passengers,
+    touch: document.body.classList.contains('touch'), help: $('help').textContent.slice(0, 12), penalties: G.penalties, onRun: G.onRun, kept, next: G.stops[G.nextStop]?.name ?? null,
     key: { doors: keyOf('doors'), drive: keyOf('drive'), brake: keyOf('brake'), neutral: keyOf('neutral') } }; }"""
 # the game stepped until the lesson shows step `want` (or has ended: 'end'), `max` steps at most
 UNTIL = """([want, max]) => { const A = window.ride, p = document.getElementById('lessonPrompt');
@@ -253,7 +256,19 @@ def main():
         check(a["shown"] and a["step"] == "close" and a["text"] == "Zavřete dveře" and a["keys"] == [a["key"]["doors"]] and a["n"] == "1 / 8" and a["mode"] == "arcade",
               f"the lesson's first prompt, one at a time, its key the table's, on the simple controls: {a['n']} {a['text']!r} {a['keys']}, {a['mode']}")
         check(not any("dveře" in c for c in a["chips"]), f"no chip says the same as the prompt: {a['chips']}")
+        check(a["waiting"] == 0 and a["aboard"] > 0, f"the lesson begins with the boarding done: nobody waits at the doors, {a['aboard']} aboard")
         both("close")
+        # (the key line follows the language changed over a ride)
+        h = page.evaluate("""async () => { const { setLang } = await import('/src/i18n.js'), help = () => document.getElementById('help').textContent.slice(0, 11);
+          const cs = help(); setLang('en'); const en = help(); setLang('cs'); return [cs, en, help()]; }""")
+        check(h == ["W/S šlapky ", "W/S pedals ", "W/S šlapky "], f"the key line over the desk changes with the language: {h}")
+        # (a prompt names the control of what the player drives with: src/controlName.js)
+        c = page.evaluate("""async () => { const { controlNames } = await import('/src/controlName.js'), { t } = await import('/src/i18n.js');
+          const of = (d) => Object.fromEntries(['doors', 'drive', 'brake', 'neutral', 'view'].map((a) => [a, controlNames(a, d)]));
+          return { keys: of({}), pad: of({ pad: true }), touch: of({ touch: true }), tb: (await import('/src/panel.js')).deskLabel('d'), view: t('tb.view') }; }""")
+        check(c["keys"]["doors"] == ["D"] and c["pad"]["doors"] == ["A", "D"] and c["pad"]["drive"] == ["RT", "W"] and c["pad"]["brake"] == ["LT", "S"] and c["pad"]["neutral"] == ["N"]
+              and c["touch"]["doors"] == [c["tb"]] == ["DVEŘE II"] and c["touch"]["view"] == [c["view"]] and c["touch"]["drive"] == ["J1–5"] and c["touch"]["brake"] == ["B1–5"] and c["touch"]["neutral"] == [],
+              f"a control named by the device: the key; a pad's button before it; on a touch screen the desk's label or the touch button's alone: {c}")
         d = page.evaluate("""async () => { const { KEYS } = await import('/src/keys.js'), { setLang, getLang } = await import('/src/i18n.js');
           KEYS.doors.unshift('f7'); setLang(getLang());
           const k = [...document.querySelectorAll('#lessonPrompt kbd')].map((x) => x.textContent);
@@ -263,6 +278,7 @@ def main():
         page.keyboard.press("d")
         b = page.evaluate(LESSON)
         n, a = until("move", 400)
+        check(not a["said"], f"closing the doors shut them on nobody: {a['said']}")
         check(b["step"] == "close" and b["doors"] == "closing" and a["step"] == "move" and a["doors"] == "closed" and a["keys"] == [a["key"]["drive"]],
               f"the key alone passes nothing: the step waits for the doors to be shut ({b['doors']} then {a['doors']}, {n * STEP:.1f} s), then: {a['text']!r}")
         page.evaluate("() => window.ride.tram.eq.setLever(3)")
@@ -332,8 +348,8 @@ def main():
         w = page.evaluate("""() => { const vis = (id) => getComputedStyle(document.getElementById(id)).display !== 'none', A = window.ride;
           return { watching: document.body.classList.contains('watching'), dash: vis('dash'), help: vis('help'), top: vis('top'), pitch: A.view.orbit.pitch, k: A.view.orbit.k,
             chips: [...document.getElementById('assist').children].map((c) => c.textContent) }; }""")
-        check(w["watching"] and not w["dash"] and not w["help"] and w["top"] and w["pitch"] > 0.2 and w["k"] > 1.3 and not any("AUTOPILOT" in c for c in w["chips"]),
-              f"until the takeover the desk and the key line are away, the view high over the tram, the strip alone names the autopilot: {w}")
+        check(w["watching"] and not w["dash"] and not w["help"] and w["top"] and 0 < w["pitch"] < 0.2 and 1 < w["k"] < 1.3 and not any("AUTOPILOT" in c for c in w["chips"]),
+              f"until the takeover the desk and the key line are away, the view behind the tram a little over the V key's, the strip alone names the autopilot: {w}")
         check(r["pilot"] and r["chase"] and not r["scoring"] and not r["scoreShown"] and not r["taken"] and r["dev"] == "",
               f"on the autopilot in the outside view, no points and no lateness shown: pilot {r['pilot']}, chase {r['chase']}, scoring {r['scoring']}, {r['dev']!r}")
         st = r["strip"] or {"text": "", "buttons": []}
@@ -382,6 +398,30 @@ def main():
         page.wait_for_function("() => window.__mark !== 1 && window.cityPage && window.ride && !document.getElementById('menu').classList.contains('hidden')")
         s = page.evaluate(SCREEN)
         check(s["shown"] and s["kept"] is None, f"Reset in the Data tab: the first screen greets again: {s['shown']}, {s['kept']}")
+        ctx.close()
+
+        # ---------------------------------------------------------------- a phone: the prompt names the touch buttons
+        ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, locale="cs-CZ")
+        page = ctx.new_page()
+        page.set_default_timeout(240000)
+        page.on("pageerror", lambda e: (errors.append(str(e)), print(f"note: page error: {e}", flush=True)))
+        opened(page)
+        page.evaluate("() => { window.runSeed = 1; }")
+        page.click("#btnFirstDrive")
+        page.wait_for_function("() => window.ride && window.ride.opened.run && window.ride.opened.run.served === '17'")
+        page.wait_for_function(READY)
+        page.evaluate(FRAMES)
+        page.wait_for_timeout(600)
+        a = page.evaluate(LESSON)
+        g = page.evaluate("""async () => { const { t } = await import('/src/i18n.js'), box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+          const p = box(document.getElementById('lessonPrompt')), hit = (q) => p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
+          const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+          const over = [...document.querySelectorAll('#touch button, #top > div, #dash, #mirror')].filter((e) => shown(e) && hit(box(e))).map((e) => e.id || e.className || e.textContent.slice(0, 12));
+          return { doors: (await import('/src/panel.js')).deskLabel('d'), prompt: p, width: innerWidth, over }; }""")
+        check(a["touch"] and a["step"] == "close" and a["keys"] == [g["doors"]] and a["key"]["doors"] not in a["keys"],
+              f"on a phone the prompt names the desk's door switch, not the keyboard's key: {a['text']!r} {a['keys']}")
+        check(g["prompt"][0] >= 0 and g["prompt"][2] <= g["width"] and not g["over"], f"and stands within the screen, over no touch button, the top bar nor the mirror: {g}")
+        shot(page, "lesson-close-phone-cs.jpg")
         ctx.close()
 
         # ---------------------------------------------------------------- both rides on the autopilot, end to end

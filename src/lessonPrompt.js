@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The lesson's prompt over the desk (#1450, src/lesson.js): one line, the step's number, what to do, the keys of its
-// actions read from the keys' table as it is drawn (src/keys.js keyOf: a key changed there changes the prompt; no
-// letter stands in a text), and Skip. A stop's name is the build's data, set as text.
+// The lesson's prompt over the desk (#1450, src/lesson.js): one line, the step's number, what to do, the controls of
+// its actions read from their tables as it is drawn (src/controlName.js: the key, a pad's button before it, or on a
+// touch screen the touch button's label; a mapping changed there changes the prompt; no letter stands in a text),
+// and Skip. On a touch screen it stands under the top bar and the mirror, clear of the pedals. A stop's name is the build's data,
+// set as text.
 import { t, onLangChange } from './i18n.js';
-import { keyOf } from './keys.js';
+import { controlNames } from './controlName.js';
 
 const CSS = `#lessonPrompt { position: fixed; bottom: calc(var(--dashH) + 76px); left: 50%; transform: translateX(-50%); z-index: 6; display: flex;
   align-items: center; gap: 12px; max-width: min(760px, calc(100vw - 24px)); font: 600 16px/1.35 system-ui, sans-serif; color: #f2f6f0;
@@ -13,11 +15,12 @@ const CSS = `#lessonPrompt { position: fixed; bottom: calc(var(--dashH) + 76px);
 #lessonPrompt .what { flex: 1 1 auto }
 #lessonPrompt kbd { font: 700 13px/1 system-ui, sans-serif; padding: 3px 7px; margin-left: 6px; border: 1px solid #6b7a70; border-radius: 4px; background: #2c3631; white-space: nowrap }
 #lessonPrompt button { cursor: pointer; font: inherit; font-size: 13px; padding: 5px 10px; white-space: nowrap }
-body.touch #lessonPrompt { bottom: auto; top: 92px }`;
+body.touch #lessonPrompt { bottom: auto; top: calc(var(--mirror, 98px) * 1.27 + 34px); font-size: 14px; padding: 8px 10px; gap: 8px }`;
 
 export class LessonPrompt {
-  // `onSkip()`: the Skip button
-  constructor(onSkip) {
+  // `onSkip()`: the Skip button; `device()`: { touch, pad }, what the player drives with now
+  constructor(onSkip, device = () => ({})) {
+    this.device = device;
     document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
     this.el = Object.assign(document.createElement('div'), { id: 'lessonPrompt', hidden: true });
     this.el.setAttribute('role', 'status');
@@ -42,7 +45,8 @@ export class LessonPrompt {
     this.el.dataset.step = P.id;
     const n = Object.assign(document.createElement('span'), { className: 'n', textContent: `${P.n} / ${P.of}` });
     const what = Object.assign(document.createElement('span'), { className: 'what', textContent: t(P.text, P.vars) });
-    for (const a of P.keys) what.append(Object.assign(document.createElement('kbd'), { textContent: keyOf(a, t('kbd.space')) }));
+    const dev = this.device();
+    for (const a of P.keys) for (const name of controlNames(a, dev)) what.append(Object.assign(document.createElement('kbd'), { textContent: name }));
     const skip = Object.assign(document.createElement('button'), { type: 'button', id: 'lessonSkip', textContent: t('lesson.skip') });
     skip.addEventListener('click', (e) => { e.currentTarget.blur(); this.onSkip(); });
     this.el.replaceChildren(n, what, skip);

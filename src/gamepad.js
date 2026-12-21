@@ -29,6 +29,8 @@ export const BUTTONS = {
 // held W / S repeat as a held key does: after 0.4 s, every 0.15 s
 const REPEAT = new Set([12, 13]), DELAY = 0.4, EVERY = 0.15;
 export const LT = 6, RT = 7;
+// a standard-layout pad's buttons by name (the menu's Controls tab, src/menu.js; a prompt's control, src/controlName.js)
+export const PAD_NAME = { 0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'LB', 5: 'RB', 8: 'Back', 9: 'Start', 10: 'L3', 12: '▲', 13: '▼', 14: '◀', 15: '▶', [LT]: 'LT', [RT]: 'RT' };
 const STEPS = 5;
 // a trigger's step: step n from (n - 1) / 5 + 0.06 of its travel, back below n - 1 only under (n - 1) / 5 + 0.01, so a
 // trigger held at a step's edge doesn't flicker between two

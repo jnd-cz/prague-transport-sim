@@ -6,7 +6,8 @@
 // While the ride is only watched (the page's `body.watching`, src/cityDrive.js) the desk, the key line and the touch
 // buttons are away and the strip stands at the bottom: nothing to drive with is shown until the takeover.
 import { t, onLangChange } from './i18n.js';
-import { KEYS, keyOf } from './keys.js';
+import { KEYS } from './keys.js';
+import { controlNames } from './controlName.js';
 
 const CSS = `#rideStrip { position: fixed; bottom: calc(var(--dashH) + 76px); left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px;
   flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px); font: 600 14px/1.2 system-ui, sans-serif; color: #e8efe9;
@@ -20,7 +21,9 @@ body.watching #rideStrip { bottom: 28px }
 const ITEMS = [['view', 'strip.view'], ['autopilot', 'strip.take']]; // [the action (src/keys.js), its text]
 
 export class RideStrip {
-  constructor() {
+  // `device()`: { touch, pad }, what the player drives with now (src/controlName.js)
+  constructor(device = () => ({})) {
+    this.device = device;
     document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
     this.el = Object.assign(document.createElement('div'), { id: 'rideStrip', hidden: true });
     this.el.setAttribute('role', 'status');
@@ -55,7 +58,9 @@ export class RideStrip {
       const b = Object.assign(document.createElement('button'), { type: 'button' });
       b.dataset.action = action;
       b.classList.toggle('done', this.tried.has(action));
-      b.append(Object.assign(document.createElement('kbd'), { textContent: keyOf(action, t('kbd.space')) }), t(text));
+      // (on a touch screen the button itself is the control: no key beside it)
+      const dev = this.device();
+      b.append(...(dev.touch ? [] : controlNames(action, dev)).map((name) => Object.assign(document.createElement('kbd'), { textContent: name })), t(text));
       // (as the touch buttons send theirs, src/touch.js: the action's own key, so it does what the key does)
       b.addEventListener('click', (e) => { e.currentTarget.blur(); window.dispatchEvent(new KeyboardEvent('keydown', { key: KEYS[action][0], bubbles: true })); });
       return b;
