@@ -22,13 +22,14 @@ needs data/ with the city's tiles, data/city.placement.json and data/city.stops.
   departure, the strip naming the two things to try with the keys of src/keys.js (a key changed in the table changes the
   strip and the autopilot's message). On the autopilot to its first stop and away: served, nothing waited for. The
   strip's buttons change the view and take over: the player's then, points from there, the strip gone; kept so, Continue
-  does not hand it back to the autopilot. Until the takeover the desk and the key line are away and the view is high
-  over the tram. Loaded again: no first screen; Reset in the Data tab brings it back.
+  does not hand it back to the autopilot. Until the takeover the desk and the key line are away and the view is the V
+  key's own. The timetable's trams round both rides are a Sunday's. Loaded again: no first screen; Reset in the Data tab brings it back.
 - `--whole`: both rides on the autopilot from end to end, with the timetable's trams and the traffic (seed 1): the run
   ends at its last stop, every stop served, no signal passed at stop, no derailment, the route not left, no fault said
   (a notice, as of a switch another tram holds, is printed); each ride's time and its stands away from a stop printed.
 
 `--shots DIR`: pictures of the first screen and of two lesson steps in both languages, and of the ride's start."""
+import datetime
 import faulthandler
 import json
 import os
@@ -124,6 +125,11 @@ class Quiet(serve.NoCache):
         pass
 
 
+def sunday(day):
+    """Whether `day` (YYYY-MM-DD, or None) is a Sunday."""
+    return bool(day) and datetime.date.fromisoformat(day).weekday() == 6
+
+
 def main():
     faulthandler.dump_traceback_later(2400, exit=True)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # (the stops' names, on a console of another code page)
@@ -188,6 +194,8 @@ def main():
         page.wait_for_function("() => window.ride && window.ride.opened.run && window.ride.opened.run.served === '17'")
         page.wait_for_function(READY)
         page.evaluate("() => { window.ride.paused = true; }")
+        day = page.evaluate("() => window.ride.opened.run.date")
+        check(sunday(day), f"the timetable's trams round First drive are a Sunday's: {day}")
         a = page.evaluate(LESSON)
         check(a["shown"] and a["step"] == "close" and a["skip"] == "Přeskočit lekci" and a["kept"] is None, f"First drive shows the lesson's first prompt with Skip: {a['step']}, {a['text']!r}, {a['skip']!r}")
         page.click("#lessonSkip")
@@ -345,11 +353,12 @@ def main():
         check([x[0] for x in r["stops"]] == RIDE_STOPS and all(x[1] is None for x in r["stops"]) and r["from"]["id"] == "U483Z2P" and r["line"] == "22" and r["onRun"]
               and r["run"]["trip"] is None and r["run"]["intro"] == "ride",
               f"line 22 from Národní divadlo to Pohořelec by its platforms, no trip of a day, no stop with a departure: {[x[0] for x in r['stops']]}")
+        check(sunday(r["run"]["date"]), f"the timetable's trams round it are a Sunday's: {r['run']['date']}")
         w = page.evaluate("""() => { const vis = (id) => getComputedStyle(document.getElementById(id)).display !== 'none', A = window.ride;
           return { watching: document.body.classList.contains('watching'), dash: vis('dash'), help: vis('help'), top: vis('top'), pitch: A.view.orbit.pitch, k: A.view.orbit.k,
             chips: [...document.getElementById('assist').children].map((c) => c.textContent) }; }""")
-        check(w["watching"] and not w["dash"] and not w["help"] and w["top"] and 0 < w["pitch"] < 0.2 and 1 < w["k"] < 1.3 and not any("AUTOPILOT" in c for c in w["chips"]),
-              f"until the takeover the desk and the key line are away, the view behind the tram a little over the V key's, the strip alone names the autopilot: {w}")
+        check(w["watching"] and not w["dash"] and not w["help"] and w["top"] and w["pitch"] == 0 and w["k"] == 1 and not any("AUTOPILOT" in c for c in w["chips"]),
+              f"until the takeover the desk and the key line are away, the view the V key's own behind the tram, the strip alone names the autopilot: {w}")
         check(r["pilot"] and r["chase"] and not r["scoring"] and not r["scoreShown"] and not r["taken"] and r["dev"] == "",
               f"on the autopilot in the outside view, no points and no lateness shown: pilot {r['pilot']}, chase {r['chase']}, scoring {r['scoring']}, {r['dev']!r}")
         st = r["strip"] or {"text": "", "buttons": []}

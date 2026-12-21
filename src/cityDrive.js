@@ -37,8 +37,9 @@
 // `&served=LINE` with `&from` and `&to` (a platform's id or a stop's name) and `&via=` the platforms passed between
 // them (ids, commas): a ride named by its platforms (#1450, src/platformRide.js), the guide's ways from each to the
 // next driven as a run with no timetable: the platforms named, and LINE's on the way between them, are its stops,
-// served by the stop rules, none with a departure, and the autopilot drives it as any run. No service day is read for
-// it. `&intro=ride` is the first screen's "Take a ride" (src/welcome.js): begun on the autopilot in the outside view,
+// served by the stop rules, none with a departure, and the autopilot drives it as any run. No trip of a day is its
+// own; the trams round it are a weekend day's (QUIET_DAY; `&day=` names another), and it begins at 10:00 or at
+// `&clock=HH:MM[:SS]`. `&intro=ride` is the first screen's "Take a ride" (src/welcome.js): begun on the autopilot in the outside view,
 // a strip naming the two things to try (src/rideStrip.js), the desk and the key line away, no points until the player
 // takes over; `&intro=drive` its "First drive": the player's from the start with the simple controls, no points at
 // all, and the lesson's prompts one at a time (src/lesson.js, src/lessonPrompt.js) until it ends or is skipped.
@@ -93,7 +94,7 @@ import { cityTraffic, readCarFiles, carModels, peopleModels } from './cityTraffi
 import { readRuns, provisional } from './runCards.js';
 import { runRoute, runOf, tripAt, forward, startStop, runUrl } from './cityRun.js';
 import { dayRoutes, matchDay } from './dayRoutes.js';
-import { listTimetables, dayTimetable, archiveIndex, timetableBuffer, layoutsFor } from './timetables.js';
+import { listTimetables, dayTimetable, archiveIndex, timetableBuffer, layoutsFor, quietDay, timetablePool } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
 import { RideGame, OFF_ROUTE, OTHER_PLATFORM, COARSE } from './rideGame.js';
 import { Hud, showTrip } from './hud.js';
@@ -139,13 +140,14 @@ const KEPT = 'tram.cityPlace'; // (the last ride, `keep`: its place, and since #
 const SAVE_EVERY = 10; // s of a ride between its records (and as the tram leaves each stop)
 const OFF_LOOK = 12;   // a run's stops ahead looked at for the ways back to its route (#1261)
 const OFF_NEAR = 300;  // m: the shortest way on is the earliest stop within this of the least detour (#1261, measured there)
-const RIDE = ['from', 'to', 'trip', 'day', 'route', 'dir', 'at', 'place', 'stop', 'depot', 'watch', 'served', 'via', 'intro']; // an address's ride; its other switches go on with each ride
+const RIDE = ['from', 'to', 'trip', 'day', 'route', 'dir', 'at', 'place', 'stop', 'depot', 'watch', 'served', 'via', 'intro', 'clock']; // an address's ride; its other switches go on with each ride
 const IDLE_MS = 250;  // ms between the draws behind the menu or a pause (src/main.js's, #149)
 const LEAD = 20;      // s before its departure a run begins at its stop, the doors open (the user, 2026-12-11; the line game's 40)
-// "Take a ride"'s outside view at its start: an ordinary third-person view behind the tram, a little higher and
-// further than the V key's (23 degrees up, 1.15 times as far: src/cameras.js orbit; the maintainer, 2026-12-21)
-const WATCH = { pitch: 0.1, k: 1.15 };
-const RIDE_CLOCK = 10 * 3600; // the clock a ride named by its platforms begins at (#1450): mid-morning, off the peak
+const RIDE_CLOCK = 10 * 3600; // the clock a ride named by its platforms begins at (#1450): mid-morning, off the peak; `&clock=HH:MM[:SS]` names another
+// The day whose trams run round a ride named by its platforms (S.day's key; readDay): a weekend day of the newest
+// timetable the page has, src/timetables.js quietDay (the maintainer, 2026-12-21: a weekday's 10:00 has two of the
+// timetable's trams at Národní divadlo's platform with ours). `&day=` names another.
+const QUIET_DAY = 'quiet';
 // The menu's first place on a device that kept none: a quiet one whose tiles load quickly (the user, 2026-12-11).
 // Dědina A: of the 284 stops the fewest bytes of tiles round it, 0.70 MB within FIRST and 2.3 MB within the fog's
 // 950 m (the median stop 2.4 and 9.7; the frame's origin, by Staroměstská, 3.0 and 20.7; data of 2026-12-11)
@@ -475,8 +477,9 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   const wantTrams = q0.get('trams') !== '0';
   if (tripId || wantTrams) {
     // (a day read once a page: the next ride on it starts sooner)
-    if (!S.first && !S.days.has(q0.get('day') || '')) await load.show(t('load.day'));
-    try { dayCtx = await S.day(q0.get('day') || ''); } catch (e) { console.warn('free ride: the day\'s timetable not read', e); }
+    const dayKey = q0.get('day') || (q0.get('served') ? QUIET_DAY : '');
+    if (!S.first && !S.days.has(dayKey)) await load.show(t('load.day'));
+    try { dayCtx = await S.day(dayKey); } catch (e) { console.warn('free ride: the day\'s timetable not read', e); }
   }
   if (tripId) {
     try {
@@ -537,7 +540,9 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
         sp = await r.json();
         if (sp.graph !== graph.build) throw new Error(`data/city.speeds.json is of graph build ${sp.graph}, data/city.graph.json is ${graph.build}`);
       }
-      const made = platformRide(S.ways ??= new PlayerWays(graph, sp.dir), platforms, { from: fromId, via: (params0.get('via') || '').split(',').filter(Boolean), to: toName, line: servedLine, dep: RIDE_CLOCK + LEAD });
+      const ck = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(params0.get('clock') || '');
+      const rideClock = ck ? +ck[1] * 3600 + +ck[2] * 60 + +(ck[3] || 0) : RIDE_CLOCK;
+      const made = platformRide(S.ways ??= new PlayerWays(graph, sp.dir), platforms, { from: fromId, via: (params0.get('via') || '').split(',').filter(Boolean), to: toName, line: servedLine, dep: rideClock + LEAD });
       if (made.error) throw new Error(made.error);
       run = made;
       line = run.rec;
@@ -749,8 +754,8 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   }
   // (the menu's "Autopilot from the start", as the line game's: on a run, the only ride the autopilot drives, #1312)
   if (run && $('optAuto').checked) { page.pilot = new Autopilot(); game.autopilot = true; }
-  // "Take a ride" (#1450): on the autopilot from the start in a high outside view (WATCH: the tram and the street, not
-  // the house fronts beside it), the strip naming what to try, the desk and the key line away (`body.watching`); the
+  // "Take a ride" (#1450): on the autopilot from the start in the outside view (the V key's own, behind the tram: the
+  // maintainer, 2026-12-21), the strip naming what to try, the desk and the key line away (`body.watching`); the
   // player's from the takeover (`taken`), the desk back, with points from there.
   // "First drive": the lesson (src/lesson.js), stepped with the game and read through its one reader; a ride
   // continued has it where the device kept none ended. `prompted`: what its prompt or the strip says, which the desk's
@@ -760,7 +765,6 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   if (touring) {
     page.pilot = new Autopilot(); game.autopilot = true;
     view.chase = true; document.body.classList.add('chase');
-    Object.assign(view.orbit, WATCH);
     if (!backdrop) { S.strip.show({ line: run.trips[0].line, to: run.trips[0].to }); document.body.classList.add('watching'); game.prompted = new Set(['autopilot']); }
   }
   let lesson = run && intro === 'drive' && !backdrop && game.onRun && (!resume || !readWelcome()?.lesson) ? new Lesson() : null;
@@ -1462,7 +1466,6 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     S.strip.show(null);
     S.lessonPrompt.show(null);
     document.body.classList.remove('watching');
-    if (touring && view.orbit.pitch === WATCH.pitch && view.orbit.k === WATCH.k) Object.assign(view.orbit, { pitch: 0, k: 1 }); // (the ride's own view, not turned since)
     // (the lesson's simple controls: the menu's own choice back, unless the player has picked one there since)
     if (lessonRide && controlsWas !== mode && $('optControls').value === mode) $('optControls').value = controlsWas;
     if (overlay.on) overlay.toggle();
@@ -1543,6 +1546,10 @@ async function readDay(load, graph, date) {
     // (the archive's too, and the run order the day borrows, as the menu reads it: src/timetables.js, #1201)
     const game = { ...(await feedDays(buffer)), buffer }, kept = await listTimetables().catch(() => []);
     const { versions: archive, pack } = await archiveIndex(); // (the host's archive and its pack, #1201, #1210)
+    if (date === QUIET_DAY) { // (none there: no day covers the name, and the game's first day is read)
+      const quiet = quietDay([...timetablePool(kept, game, archive), ...(pack ? [pack] : [])]);
+      if (quiet) date = quiet;
+    }
     const { pick, date: d } = dayTimetable(kept, game, date, archive, pack);
     if (pick && pick !== game) buffer = await timetableBuffer(pick, game);
     on = d;

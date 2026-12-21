@@ -2,7 +2,7 @@
 // The first screen of the city's page (#1450, the design of 2026-12-21): shown once to everyone, the players with kept
 // settings too, over the menu as the page opens with no ride in its address. Three large choices: First drive, Take a
 // ride, Drive a shift. The first two begin a fixed ride named by its platforms (FIRST_RIDES, src/platformRide.js: no
-// service day of the timetable is read for them); the third closes the screen, and the menu is there as before. Both
+// trip of the timetable is theirs, and the trams round them are a weekend day's, src/timetables.js quietDay); the third closes the screen, and the menu is there as before. Both
 // rides stay in the menu, on the Drive tab (src/cityMenu.js).
 // What the page keeps (KEY, one setting): when the screen was answered, what was chosen, and `lesson`, null until the
 // lesson (First drive's guidance, src/lesson.js) ends: 'finished' or 'skipped' (`keepLesson`; finished stays). The
@@ -16,23 +16,26 @@ import { t, getLang, setLang, onLangChange } from './i18n.js';
 export const KEY = 'tram.welcome';
 // The first screen's rides: the line on the boards and the platforms (stop records of data/city.placement.json) the
 // ride calls at, in their order; the way between two is the shortest (src/platformRide.js), so a ride names as many as
-// fix its way. One setting each, so another stretch can be tried:
+// fix its way. `clock`: when it begins, on the quiet day its trams are read from (src/cityDrive.js QUIET_DAY): a moment
+// the pinned timetable's Sunday (2026-10-25) has no tram at or passing its first platform for a minute (the ride's:
+// 10:07:00, the next there at 10:09:21) or coming to it for four (the drive's: 10:00:00, the next at 10:04:13); another
+// timetable's Sunday is not looked at. One setting each, so another stretch can be tried:
 // ride: line 22, Národní divadlo (B) over the bridge to Újezd, Tyršův dům, Malostranské náměstí, Malostranská, up the
 //   Chotkova bends to Královský letohrádek, Pražský hrad, Brusnice and Pohořelec (B)
 // drive: line 17 along the river, Podolská vodárna (A, towards the centre) to Výtoň (A) and Palackého náměstí: the
 //   lesson (src/lesson.js) is taught on the way to Výtoň and at its platform, where passengers get on as well as off
 //   (at a ride's last stop they only get off); the first kilometre has two tram signals and a facing switch
 export const FIRST_RIDES = {
-  ride: { line: '22', stops: ['U483Z2P', 'U809Z4P', 'U138Z2P', 'U361Z2P', 'U360Z2P', 'U20Z2P', 'U598Z2P', 'U46Z2P', 'U531Z2P'] },
-  drive: { line: '17', stops: ['U583Z1P', 'U878Z1P', 'U237Z7P'] },
+  ride: { line: '22', clock: '10:07:00', stops: ['U483Z2P', 'U809Z4P', 'U138Z2P', 'U361Z2P', 'U360Z2P', 'U20Z2P', 'U598Z2P', 'U46Z2P', 'U531Z2P'] },
+  drive: { line: '17', clock: '10:00:00', stops: ['U583Z1P', 'U878Z1P', 'U237Z7P'] },
 };
 const LANGS = [['cs', 'Čeština'], ['en', 'English']];
 
 // a first ride's address part (src/cityDrive.js: `served` the line on its boards, a ride by its platforms with no
-// timetable; `via` the platforms between its first and last; `intro` which of the two it is)
+// timetable; `via` the platforms between its first and last; `intro` which of the two it is; `clock` when it begins)
 export const firstRideUrl = (kind) => {
   const r = FIRST_RIDES[kind], via = r.stops.slice(1, -1);
-  return `?line=city&from=${r.stops[0]}${via.length ? `&via=${via.join(',')}` : ''}&to=${r.stops.at(-1)}&served=${r.line}&intro=${kind}`;
+  return `?line=city&from=${r.stops[0]}${via.length ? `&via=${via.join(',')}` : ''}&to=${r.stops.at(-1)}&served=${r.line}&intro=${kind}&clock=${r.clock}`;
 };
 
 // what the page kept of the first screen: { shown (ms), chosen ('drive' | 'ride' | 'shift'), lesson } or null
