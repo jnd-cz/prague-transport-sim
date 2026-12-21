@@ -105,10 +105,15 @@ python -P -E tools/headless.py --lines 9,17,22,23,37 --checks crossing
 `crossing` counts 20 m route sections where a drawn pedestrian surface is above a sampled rail head;
 it also reports missing rail samples and the independently mapped evidence for survey adjustments.
 
-**On the city's page** (#1308): `--lines city17` is line 17's route as a run of the timetable over the city's graph, and
-`--lines city` the five lines' routes, a matrix of its own beside the line game's (keyed `linecity17-…` in the
-baselines, the same judge and `--compare`). Its checks are those its page has: `u3` (our collisions with the
-timetable's trams, our heads passed at stop, two trams one inside another, conflicting groups open together),
+**On the city's page** (#1308): `--lines city17` is line 17's drive in the line game as a run of the timetable over the
+city's graph, and `--lines city` the five lines' drives, a matrix of its own beside the line game's (keyed
+`linecity17-…` in the baselines, the same judge and `--compare`). A line's drive is its trip 40 in the line game (0 on
+line 23, which has fewer) as the pinned feed has it, through the run's trips to the line file's last stop: on line 9
+two, out as `9_30679_261012` and back as line 10's `10_16921_261012`, as its line file's round trip (the user's word,
+2026-12-21; before, `cityN` took the trip leaving nearest 08:00, another trip at another hour). Its checks are those
+its page has: `u3` (our collisions with the timetable's trams, our heads passed at stop, two trams one inside another,
+conflicting groups open together, and where the ride has cars the line game's car counts on our track: red entries,
+yielded, cut-ins, inside our tram, in its way, chains and circles; the city has no opposite track),
 `redruns` (the timetable's trams past a head at stop), `stops`, `load10` and `load90`; and of its cars and walkers
 (#1193, at Low as the line game's benches): `traffic` (the line game's watcher, the timetable's trams among the
 vehicles it looks at; it rides on the drive), `giveway` (the line game's bench on the city's lanes against the run's
@@ -122,15 +127,13 @@ place a run reports (m along its route) is replayed on the page by the run's add
 mode (`tools/bench/city_run.js`).
 
 **A run named by its trip** (#1308): `--lines city@TRIP` drives that trip of the pinned feed on its first day (the line
-game's service date), `city@TRIP@YYYY-MM-DD` on another day of the feed, keyed `linecity@TRIP…`. `city17` is not the
-line game's trip: it takes the 07:57 from Levského on shape L17V18, where the line game's drive (trip 40) is the 12:49 on
-L17V13, `city@17_39061_261007` (`lineGameTrip('17', 40)` in `tools/bench/city_run.js` finds it for any line; line 9's
-file is a round trip, and its trip is the way out alone, as far as a run on the city's page drives). Asked
-together, the line game's line and the city's run of it are set side by side seed by seed, each count both keep with
-the same meaning (`reports/headless/beside.md`):
+game's service date), `city@TRIP@YYYY-MM-DD` on another day of the feed, its first trip alone, keyed
+`linecity@TRIP…`. `city@17_39061_261007` is `city17`'s trip (`lineGameTrip('17', 40)` in `tools/bench/city_run.js`
+finds a line's). Asked together, the line game's line and the city's run of it are set side by side seed by seed, each
+count both keep with the same meaning (`reports/headless/beside.md`):
 
 ```bash
-python -P -E tools/headless.py --lines 17,city@17_39061_261007 --checks u3,stops --seeds 1-3
+python -P -E tools/headless.py --lines 17,city17 --checks u3,stops --seeds 1-3
 ```
 
 **Whole shifts** (#1017): `tools/city_shifts.py --runs 31/10,26/18 --date …` drives vehicles' whole days of the

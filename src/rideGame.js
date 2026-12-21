@@ -541,6 +541,25 @@ export class RideGame {
     if (!tram.slip && !tram.slide) this.slipWarned = false;
   }
 
+  // The line game's passenger comfort (src/game.js _updateRules): with passengers aboard, a harsh pull or brake (over
+  // 1.5 m/s²), jerk (over 2.2 m/s³) and the curve's sideways acceleration (over 1.0 m/s²) cost points on a run, the more
+  // the fuller the tram; over 1.4 m/s² sideways it says so once, on any ride, and again after it fell below 0.8. Missing
+  // on the city's page until #1308's side-by-side table showed it: 0 on every seed of line 17's trip 40, 74-93 in the
+  // line game (#733, 2026-12-21; #1261 had left it for the passengers, #1203)
+  _comfort(dt) {
+    const tram = this.tram;
+    if (!(tram.passengers > 0)) return;
+    const harsh = Math.max(0, Math.abs(tram.a) - 1.5) * 4 + Math.max(0, Math.abs(tram.jerk) - 2.2) * 0.6
+      + Math.max(0, this.latAcc - 1.0) * 5;
+    if (harsh > 0 && this.onRun) {
+      const pts = harsh * dt * (0.5 + tram.passengers / 60);
+      this.score -= pts;
+      this.penalties.comfort = (this.penalties.comfort || 0) + pts;
+    }
+    if (this.latAcc > 1.4 && !this.latWarned) { this.latWarned = true; this.msg(t('msg.lateral'), 'warn'); }
+    if (this.latAcc < 0.8) this.latWarned = false;
+  }
+
   // A run off its route by a switch thrown against it (#1261 step 4): said while the switch is ahead; the front past
   // it, OFF_ROUTE points and `off` (the page offers the way back); on the route again, said
   _offRoute() {
@@ -1247,6 +1266,7 @@ export class RideGame {
     this._speedRules(dt);
     this._driveRules();
     this.latAcc = (tram.v * tram.v) / Math.max(10, radius);
+    this._comfort(dt);
     this._offRoute();
     // (a run's stops: off its route or the run ended, the ride is free and its stops are the placement's again)
     if (this.run && this.made === R.made && this.stops.length && !this.onRun && this.stops[0].n !== undefined) this.made = -1;

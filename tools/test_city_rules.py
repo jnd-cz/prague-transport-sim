@@ -13,6 +13,8 @@ tiles, data/city.routes.json, data/city.junctions.json and data/tram.gtfs.zip).
   - a collision with the tram ahead: 400 points, the tram held 10 s to recover, nothing added to its departures'
     deviations; set back on the rails after a derailment, held 10 s too (the user, 2026-12-14);
   - the sand box refilled at a trip's end;
+  - passenger comfort as the line game scores it: a harsh pull and a curve taken fast with passengers aboard cost
+    points, the curve said once; nothing with nobody aboard (#1308);
   - driven by the autopilot: the junction turns and the kerb stops along its route, and its indicators on at them.
 - 31/1's run begun in its depot's yard (test_run_depot's): the shift's start in the depot said."""
 import faulthandler
@@ -108,6 +110,19 @@ RULES = """async () => {
   G._finishStop({ name: 'x', trip: 0, served: true, sched: G.clock, departClock: G.clock, last: false });
   out.dev = G.log[k]?.dev ?? null;
   G.log.length = k;
+  // (passenger comfort, the line game's: 60 aboard, pulling at 2 m/s² in a curve at 1.5 m/s² sideways, for 1 s; then
+  // the same with nobody aboard)
+  out.onRun = G.onRun;
+  const pax = T.passengers, a = T.a, jerk = T.jerk, lat = G.latAcc, sc = G.score, pc = G.penalties.comfort || 0;
+  T.passengers = 60; T.a = 2.0; T.jerk = 0; G.latAcc = 1.5; G.latWarned = false; G.messages.length = 0;
+  G._comfort(1);
+  G._comfort(1); // (said once)
+  out.comfort = { pts: +(sc - G.score).toFixed(3), pen: +((G.penalties.comfort || 0) - pc).toFixed(3),
+    said: said().filter((x) => /passengers thrown sideways/.test(x)).length };
+  const sc2 = G.score;
+  T.passengers = 0; G._comfort(1);
+  out.comfort.empty = +(sc2 - G.score).toFixed(3);
+  Object.assign(T, { passengers: pax, a, jerk }); G.latAcc = lat; G.latWarned = false;
   // (the sand at a trip's end)
   T.sand = 0.2;
   G._tripDone({ trip: 0 });
@@ -184,6 +199,11 @@ def main_test(base):
         check(r["dev"] is not None and abs(r["dev"]) < 0.01, f"a departure on time after it: {r['dev']} s late (no time added)")
         check(9.9 <= r["rerailed"] <= 10.2, f"set back on the rails after a derailment: held {r['rerailed']} s to recover")
         check(r["sand"] == 1, f"the sand box after a trip's end: {r['sand']} (was 0.2)")
+        # ((2.0 - 1.5) × 4 + (1.5 - 1.0) × 5 = 4.5 a second, × (0.5 + 60 / 60): 6.75 points a second, twice)
+        c = r["comfort"]
+        check(r["onRun"] and c["pts"] == 13.5 and c["pen"] == 13.5 and c["said"] == 1 and c["empty"] == 0,
+              f"passenger comfort as the line game's: {c['pts']} points and {c['pen']} of the comfort penalty for 2 s "
+              f"of 2 m/s² in a 1.5 m/s² curve with 60 aboard, the curve said {c['said']} times, {c['empty']} with nobody aboard")
 
         begin_paused(page, pick["first"], pick["date"])
         b = page.evaluate(BLINK, 900)

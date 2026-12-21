@@ -12,8 +12,9 @@
 //   the timetable's trams take their ways, not switches: `theirs` stays 0), stuck; and the city's own problems,
 //   `overlaps` (seconds two trams near stood or drove one inside another on one track, ours among them) and
 //   `conflictsOpen` (seconds two conflicting groups of one controller were open together). A car driven into is one of
-//   the `hits` (`with: 'car'`); the line game's u3 car counts of its crossings (yields, bodyHits, inPath) are not
-//   counted here yet;
+//   the `hits` (`with: 'car'`). Where the ride has cars, the line game's car counts too (tools/bench/u3.js carsWatch:
+//   cars into junctions on red, amber, green; yielded, close cuts, inside our tram's body, in its way, the traffic's
+//   chains and circles), on our track alone (`cars`: true; the city has no opposite route);
 // - redruns: the timetable's trams passing a head at stop (`redRuns`, src/cityTrams.js redRuns; the line game's oncoming
 //   and ahead trams both), ours (`ourSignalPenalty`), stuck.
 // - load10, load90 (opts.load): the stops' watcher with the passengers held at that share of the capacity, as the line
@@ -28,18 +29,18 @@
 // between chunks of steps the tiles' network layers round the traffic's focus are settled (src/networkFeed.js sync,
 // as tools/bench/u3.js), so a seed's cars and walkers are alike each run.
 // giveway(): the line game's give-way bench (tools/bench/giveway.js) on the ride's lanes against our run's route.
-// open(route, seed) begins the run tools/headless.py drives for a line game's route (`city17`: line 17's), as
-// tools/bench/city_signals.py picks it: of the pinned feed's first day, the trip of that line from the line game's
-// first stop to its last leaving nearest 08:00 (a line with no such trip: of the trips from its first stop, the
-// longest), over the graph; `window.runSeed` the seed, as the menu's performance test sets it (src/perfTest.js).
-// openTrip(trip, seed, { day }) begins a run named by its trip of the pinned feed instead (`city@TRIP[@DAY]`): the line
-// game's own trip, for its numbers and the city's of one trip side by side (tools/headless.py beside_rows).
+// open(route, seed) begins the run tools/headless.py drives for a line game's drive (`city17`: line 17's): its trip 40
+// as the pinned feed has it, through the run's trips to the line file's last stop (two on line 9), over the graph;
+// `window.runSeed` the seed, as the menu's performance test sets it (src/perfTest.js). openTrip(trip, seed, { day })
+// begins a run named by its trip of the pinned feed instead (`city@TRIP[@DAY]`), its first trip alone. A line game's
+// numbers and the city's of one drive are set side by side by tools/headless.py beside_rows.
 // Places are along the run's route from its start (`s`, `rel` in the page): `&at=` with the run's address and seed replays
 // a run to one of them (replayTo, below; src/cityDrive.js).
 import { stuckWatch } from './stuck.js';
 import { stopsWatch } from './stops.js';
 import { Autopilot } from '../../src/autopilot.js';
 import { trafficWatch } from '../traffic_lint.js';
+import { carsWatch } from './u3.js';
 
 export const WEATHERS = { autumn: 'leaves', rain: 'rain', winter: 'snow' }; // (a check's weather, as the menu names it)
 
@@ -67,8 +68,20 @@ function watchers(A, checks, R, load) {
       }
     }, result: () => null };
   }
+  if (checks.includes('u3') && A.traffic) out.cars = cityCarsWatch(A);
   if (checks.includes('traffic')) out.traffic = cityTrafficWatch(A);
   return out;
+}
+
+// u3's car counts (tools/bench/u3.js carsWatch) on the ride's cars, against our run's route as the traffic reads it
+// (the ride's graph route, its s our tram's), the track's height along it; places in m from the run's start. The city
+// has no opposite route: inPathBack is null, and inPath counts the cars in our own tram's way (the timetable's trams
+// run on routes of their own)
+function cityCarsWatch(A) {
+  const X = A.traffic, ride = A.ride, s0 = ride.line?.s0 ?? 0;
+  const w = carsWatch(X.traffic, { route: X.traffic.route, height: (s) => ride.height(s), tram: A.tram, crossing: () => A.game.carsCrossing, clock: () => A.game.clock },
+    (s) => Math.round(s - s0));
+  return { before: () => w.before(), after: () => w.after(), result: () => { const r = w.result(); if (!X.traffic.back) r.inPathBack = null; return r; } };
 }
 
 // The traffic's watcher (tools/traffic_lint.js) on the city's ride: the line game's fields it reads, from the ride's
@@ -196,22 +209,23 @@ function prefetch(A) {
 
 // The track can end while the tram is still braking, or short of the last door exchange. RideGame keeps
 // each stop's state across route updates. The page consumes tripEnd inside the same step that sets it.
-function terminus(G) {
-  const last = G.stops.find((st) => st.last && !st.skipped);
+// `trips`: the call ending the run's first that many trips (open: a line game's drive takes two on line 9)
+function terminus(G, trips = 1) {
+  const ends = G.stops.filter((st) => st.last && !st.skipped), last = ends[Math.min(trips, ends.length) - 1];
   if (!last) throw new Error('no terminal call on this run');
   return last;
 }
 
 // The run on the page driven through its first trip by the autopilot; per check asked its result, as the line game's.
 // `secs`: of the game's time at most (a run not done then says so, `done` false)
-export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], load = null, h = 1 / 30, chunk = 600, limit = 1e6, secs = Infinity } = {}) {
+export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], load = null, h = 1 / 30, chunk = 600, limit = 1e6, secs = Infinity, trips = 1 } = {}) {
   const A = window.ride, G = A?.game, L = A?.ride.line;
   if (!L || !G.onRun) throw new Error('no run on this page: open it as ?line=city&trip=…&day=…');
   window.headless = true;
   A.paused = true;
   A.pilot = new Autopilot();
   G.pilot = A.pilot; // (for the watchers: what it stops for, tools/bench/stops.js)
-  const tr0 = L.rec.trips[0], last = terminus(G), t0 = G.clock, wall = performance.now();
+  const tr0 = L.rec.trips[0], last = terminus(G, trips), t0 = G.clock, wall = performance.now();
   const R = { hits: [], overlaps: 0, overlapAt: [], conflictsOpen: 0, car: null };
   const weather = checks.find((c) => WEATHERS[c]);
   const W = watchers(A, weather ? [...checks, 'stops'] : checks, R, load), ws = Object.values(W);
@@ -229,7 +243,7 @@ export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], lo
       } });
   } finally { if (collision) G.collision = collision; }
   const done = last.done && last.served, T = A.trams;
-  const at = { trip: tr0.id, line: tr0.line, from: tr0.from, to: tr0.to, s: Math.round(relOf(A)), km: +((A.ride.s - L.s0) / 1000).toFixed(2),
+  const at = { trip: tr0.id, line: tr0.line, from: tr0.from, to: tr0.to, trips: L.rec.trips.slice(0, trips).map((x) => x.id), s: Math.round(relOf(A)), km: +((A.ride.s - L.s0) / 1000).toFixed(2),
     minutes: +((G.clock - t0) / 60).toFixed(1), done, wallS: Math.round((performance.now() - wall) / 1000), seed };
   const out = {};
   if (W.stops) out.stops = { ...W.stops.result(seed, stuck), ...at };
@@ -243,9 +257,9 @@ export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], lo
     signalEvents: G.signalsPassed.slice(0, 20), collisionPenalty: Math.round(G.penalties.collision || 0), weather: G.weather, requestedWeather: WEATHERS[weather] };
   if (W.u3) {
     const place = A.ride.place;
-    out.u3 = { ...at, stuck, hits: R.hits.length, collisions: R.hits, signalPenalty: G.penalties.signal || 0, collisionPenalty: Math.round(G.penalties.collision || 0),
+    out.u3 = { ...(W.cars ? W.cars.result() : {}), ...at, stuck, hits: R.hits.length, collisions: R.hits, signalPenalty: G.penalties.signal || 0, collisionPenalty: Math.round(G.penalties.collision || 0),
       signalEvents: G.signalsPassed.slice(0, 20), overlaps: R.overlaps, overlapAt: R.overlapAt, conflictsOpen: R.conflictsOpen,
-      switches: place?.log ? { ours: { ...place.log }, theirs: { passed: 0, onRoute: 0, wrong: 0, waits: 0 } } : null, cars: null };
+      switches: place?.log ? { ours: { ...place.log }, theirs: { passed: 0, onRoute: 0, wrong: 0, waits: 0 } } : null, cars: !!W.cars };
   }
   if (checks.includes('redruns')) {
     out.redruns = { ...at, stuck, redRuns: T ? T.redRuns.length : 0, avoidable: null, warnPasses: null, holds: null, aheadRedRuns: 0,
@@ -274,25 +288,26 @@ function dayTrips(date = null) {
   return days.get(k);
 }
 
-// The trip over a line game's route (`route`: its number), as tools/bench/city_signals.py pick: [trip, whole]
-export function pick(trips, line, first, last, at = 8 * 3600) {
-  const mine = trips.filter((t) => String(t[1]) === line && t[2] === first), near = (a, b) => (Math.abs(a[3] - at) <= Math.abs(b[3] - at) ? a : b);
-  const full = mine.filter((t) => t[4] === last);
-  if (full.length) return [full.reduce(near), true];
-  if (!mine.length) return [null, false];
-  const longest = Math.max(...mine.map((t) => t[5] - t[3]));
-  return [mine.filter((t) => t[5] - t[3] >= longest - 60).reduce(near), false];
-}
-
-// The run over a line game's route begun on the page with the seed, paused for run(): { trip, line, whole, dep, date }.
+// The run of a line game's own drive (`route`: its number; tools/headless.py `cityN`, the nightly's five) begun on the
+// page with the seed, paused for run(): the line game's trip 40 (tools/bench/u3.js; 0 where the line has fewer, line
+// 23) as the pinned feed has it (lineGameTrip), driven through the run's trips to the line file's last stop: one on
+// four of the five lines, two on line 9, whose line file is a round trip out as 9_30679_261012 and back as line 10's
+// 10_16921_261012, the run's next trip (the user's word, 2026-12-21: the matrix on the line games' own trips; before,
+// the trip from the first stop to the last leaving nearest 08:00, another trip at another hour). Returns { trip, line,
+// whole (the trips end at the line file's last stop), trips (how many run() drives), dep, date }.
 // `weather`: the menu's (dry, rain, leaves, snow); `traffic`: its level (low, medium, high, off), both in the run's
 // address over the menu's
-export async function open(route, seed, { at = 8 * 3600, weather = 'dry', traffic = 'low' } = {}) {
+export async function open(route, seed, { weather = 'dry', traffic = 'low' } = {}) {
   const [day, L] = await Promise.all([dayTrips(), json(`/data/line${route}.json`)]);
-  const [trip, whole] = pick(day.trips, String(L.line), L.stops[0].name, L.stops[L.stops.length - 1].name, at);
-  if (!trip) throw new Error(`no trip of line ${L.line} from ${L.stops[0].name} the graph covers`);
-  await begin(trip[0], day.date, seed, weather, traffic);
-  return { trip: trip[0], line: String(L.line), whole, dep: trip[3], date: day.date, weather, traffic, cars: !!window.ride.traffic };
+  const trip = await lineGameTrip(route);
+  if (!trip) throw new Error(`no trip of the pinned feed's ${day.date} is line ${L.line}'s drive in the line game (its trip 40, or 0), the graph covering it`);
+  await begin(trip, day.date, seed, weather, traffic);
+  // (the line file's last stop at the end of the run's first trip, or of its second: a round trip; not found there, the
+  // first trip alone and `whole` false, not a vehicle's day)
+  const last = L.stops[L.stops.length - 1].name, ends = window.ride.game.stops.filter((st) => st.last && !st.skipped);
+  const k = ends.slice(0, 2).findIndex((st) => st.name === last);
+  return { trip, line: String(L.line), whole: k >= 0, trips: k >= 0 ? k + 1 : 1, dep: day.trips.find((t) => t[0] === trip)[3], date: day.date,
+    weather, traffic, cars: !!window.ride.traffic };
 }
 
 // A run named by its trip (#1308: tools/headless.py `city@TRIP[@DAY]`): the pinned feed's trip `trip` (its trip_id) on
@@ -310,8 +325,8 @@ export async function openTrip(trip, seed, { day = null, weather = 'dry', traffi
 // src/main.js startRun takes 0 past the timetable's end): on the feed's first day, the line's service date, the trip of
 // that line from the line file's first stop leaving at that trip's first time, the one to its last stop where there
 // are two; null where the graph covers none. Line 17's 40: `17_39061_261007`. Line 9's file is a round trip (Sídliště
-// Řepy and back, 60 calls): its trip is the way out alone, `9_30679_261012` to Nákladové nádraží Žižkov, 30 calls,
-// as far as a run on the city's page drives (run(): its first trip).
+// Řepy and back, 60 calls): its trip is the way out, `9_30679_261012` to Nákladové nádraží Žižkov, 30 calls; the run's
+// next trip, line 10's `10_16921_261012`, is its way back (open drives both).
 export async function lineGameTrip(route, index = 40) {
   const [day, L] = await Promise.all([dayTrips(), json(`/data/line${route}.json`)]);
   const times = L.timetable[index >= 0 && index < L.timetable.length ? index : 0], first = L.stops[0].name, last = L.stops[L.stops.length - 1].name;

@@ -14,22 +14,24 @@
     python -P -E tools/headless.py --lines 9,17,22,23,37 --checks lanes    # the cars' lanes on the drawn street: steps, tilts (#1018)
     python -P -E tools/headless.py --lines 9,17,22,23,37 --checks u3 --seeds 1 --player --gpu   # as a player loads (#710)
     python -P -E tools/headless.py --lines city --checks u3,redruns,stops   # the five routes as runs on the city's page (#1308)
-    python -P -E tools/headless.py --lines 17,city@17_39061_261007 --checks u3,stops   # line 17's trip 40 on both pages
+    python -P -E tools/headless.py --lines 17,city17 --checks u3,stops   # line 17's drive on both pages, side by side
 
-The city's page (#1308): `--lines city17` is line 17's route as a run of the timetable over the city's graph (the trip
-from the line game's first stop to its last leaving nearest 08:00, tools/bench/city_run.js open), `--lines city` the
-five lines' routes. Its checks (CITY_CHECKS) are the drive's as the city's page has them: u3 (our collisions with the
-timetable's trams, our heads passed at stop, two trams one inside another, conflicting groups open together, the
-switches ours passed), redruns (the timetable's trams' heads passed at stop), stops and load10/load90 (the line game's
-watcher on the ride's game), traffic (the line game's watcher on the ride's cars and walkers, #1193, at Low; the
-timetable's trams among the vehicles), giveway (the line game's bench on the city's lanes against the run's route),
-autumn, rain and winter (the stops' watcher in that weather; temperature held at autumn) and lint (the line
-game's lints that read the track, tools/bench/city_lint.js). Its runs are keyed `linecity17-…` in the baselines, a
-matrix of their own beside the line game's. A run named by its trip of the pinned feed, `city@TRIP` (on the feed's
-first day, the line game's service date) or `city@TRIP@YYYY-MM-DD`, drives that trip (tools/bench/city_run.js
-openTrip), keyed `linecity@TRIP…`: `city@17_39061_261007` is the line game's own drive of line 17 (its trip 40, 12:49
-from Levského), where `city17` takes the 07:57 on another shape. Asked with the line game's line of the same trip, the
-counts both keep are set side by side seed by seed (beside_rows, reports/headless/beside.md).
+The city's page (#1308): `--lines city17` is line 17's drive in the line game as a run of the timetable over the
+city's graph (its trip 40, 12:49 from Levského, as the pinned feed has it, tools/bench/city_run.js open; on line 9 the
+run's first two trips, out as 9 and back as 10, its line file's round trip), `--lines city` the five lines'. Its
+checks (CITY_CHECKS) are the drive's as the city's page has them: u3 (our collisions with the timetable's trams, our
+heads passed at stop, two trams one inside another, conflicting groups open together, the switches ours passed, and
+where the ride has cars the line game's car counts on our track), redruns (the timetable's trams' heads passed at
+stop), stops and load10/load90 (the line game's watcher on the ride's game), traffic (the line game's watcher on the
+ride's cars and walkers, #1193, at Low; the timetable's trams among the vehicles), giveway (the line game's bench on
+the city's lanes against the run's route), autumn, rain and winter (the stops' watcher in that weather; temperature
+held at autumn) and lint (the line game's lints that read the track, tools/bench/city_lint.js). Its runs are keyed
+`linecity17-…` in the baselines, a matrix of their own beside the line game's. A run named by its trip of the pinned
+feed, `city@TRIP` (on the feed's first day, the line game's service date) or `city@TRIP@YYYY-MM-DD`, drives that trip
+(tools/bench/city_run.js openTrip), keyed `linecity@TRIP…`: `city@17_39061_261007` is the same trip as `city17`. Asked
+with the line game's line (`--lines 17,city17`), the counts both keep are set side by side seed by seed (beside_rows,
+reports/headless/beside.md). Before 2026-12-21 `cityN` took the trip from the line's first stop to its last leaving
+nearest 08:00 (line 17's 07:57, another shape): a baseline of `linecity…` from before is of other trips.
 
 Each run gets a fresh page (`/?line=N&keepgeo`), waits for the loading screen to finish, imports the
 check and awaits it, exactly like tools/bench/batch.html. Results: one JSON per run in reports/headless/
@@ -155,19 +157,21 @@ CALLS = {
     "lanes": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
              "const { run } = await import('/tools/bench/lanes.js'); return await run();",
 }
-# The city's page (#1308): a line `cityN` is line N's route as a run over the city's graph (tools/bench/city_run.js
-# open, in a page loaded at `?line=city`), its cars and walkers at Low as the line game's benches; the checks its page
-# has (the lints of the line game's own build, of its world and its line file, are not the city's)
+# The city's page (#1308): a line `cityN` is line N's drive in the line game as a run over the city's graph
+# (tools/bench/city_run.js open, in a page loaded at `?line=city`), its cars and walkers at Low as the line game's
+# benches; the checks its page has (the lints of the line game's own build, of its world and its line file, are not the
+# city's)
 CITY = "city"
-CITY_ROUTES = ("9", "17", "22", "23", "37")  # `--lines city`: the line games' routes
+CITY_ROUTES = ("9", "17", "22", "23", "37")  # `--lines city`: the line games' drives (the nightly's, tools/autodeploy.py)
 CITY_CHECKS = ("u3", "redruns", "stops", "load10", "load90", "traffic", "giveway", "autumn", "rain", "winter", "lint")
 CITY_WEATHER = {"autumn": "leaves", "rain": "rain", "winter": "snow"}  # (city_run.js WEATHERS: the ride's weather)
 
 
 # A run named by its trip (#1308): `city@TRIP` the pinned feed's trip by its trip_id on the feed's first day (the line
 # game's service date, as `cityN` takes it), `city@TRIP@YYYY-MM-DD` on another day of the feed (tools/bench/city_run.js
-# openTrip). Line 17's trip 40, the line game's drive (tools/bench/u3.js), is city@17_39061_261007. Its keys are
-# `linecity@TRIP…`; a trip id holds nothing a file name or the page's call could take otherwise.
+# openTrip), its first trip alone. Line 17's trip 40, the line game's drive (tools/bench/u3.js) and `city17`'s, is
+# city@17_39061_261007. Its keys are `linecity@TRIP…`; a trip id holds nothing a file name or the page's call could take
+# otherwise.
 CITY_TRIP = re.compile(r"city@([A-Za-z0-9_.+-]+)(?:@(\d{4}-\d{2}-\d{2}))?$")
 
 
@@ -210,7 +214,8 @@ def city_call(check, line):
     take = {"drive": "r", "load10": "r.stops", "load90": "r.stops"}.get(check, f"r.{check}")
     # (each result with the run it drove: its trip, line, whether the whole route, its departure and day)
     each = "for (const v of Object.values(x)) v.route = o;" if check == "drive" else "x.route = o;"
-    return opened + f"const r = await B.run({{ seed: SEED, {opts} }}); const x = {take}; {each} return x;"
+    # (a line game's drive takes the trips open() names: two on line 9's round trip)
+    return opened + f"const r = await B.run({{ seed: SEED, trips: o.trips ?? 1, {opts} }}); const x = {take}; {each} return x;"
 
 
 SEEDLESS = {"lint", "surfaces", "canted", "crossing", "spacing", "heights", "limits", "giveway", "lanes"}
@@ -257,7 +262,9 @@ def judge(check, r):
             bad.append(f"{sw['theirs']['wrong']} switches against an AI tram's route")
         if "overlaps" in r:  # (the city's page)
             more = (f"{r.get('km')} km in {r.get('minutes')} min, collision penalty {r.get('collisionPenalty')}"
-                    + (f", switches {sw['ours']['passed']}, wrong {sw['ours']['wrong']}" if sw else ""))
+                    + (f", switches {sw['ours']['passed']}, wrong {sw['ours']['wrong']}" if sw else "")
+                    + (f"; yielded {r.get('yielded')}, cut-ins {r.get('closeCuts')}, junctions {r.get('carsIntoJunctions')}, "
+                       f"inside the tram {r.get('bodyHits')}, in its path {r.get('inPath')}" if "yielded" in r else ""))
         else:
             more = (f"yielded {r.get('yielded')}, cut-ins {r.get('closeCuts')}, junctions {r.get('carsIntoJunctions')}, "
                 f"inside the tram {r.get('bodyHits')}, in its path {r.get('inPath')}/{r.get('inPathBack')}"
@@ -417,6 +424,17 @@ for _check in STOPS_LIKE:
     HARD[_check].add("missedStops")
 
 
+def car_counts(r):
+    """u3's car counts of a drive (tools/bench/u3.js carsWatch), as the line game's baseline keeps them; the city's
+    page's drive gives the same where its ride has cars (#1308)."""
+    j = r.get("carsIntoJunctions") or {}
+    w = r.get("waits") or {}  # (#560: chain heads by kind, circles let go by class, through a tram broken, given up)
+    return {"red": j.get("red", 0), "yielded": r.get("yielded"), "closeCuts": r.get("closeCuts"), "green": j.get("green"), "amber": j.get("amber"),
+            **{"heads " + k: (w.get("chainHeads") or {}).get(k, 0) for k in ("car", "light", "tram", "our tram", "walker")},
+            **{"let go " + k: (w.get("circlesLetGo") or {}).get(k, 0) for k in ("rules", "followers", "tangled")},
+            "cyclesBroken": w.get("cyclesBroken", 0), "givenUp": w.get("givenUp", 0)}
+
+
 def counts(check, r):
     """The key numbers of one run (what the baseline keeps)."""
     if "error" in r:
@@ -426,20 +444,17 @@ def counts(check, r):
         return {"stuck": None if r.get("stuck") is None else round(r["stuck"]), "hits": r.get("hits") or 0,
                 "signalPenalty": r.get("signalPenalty") or 0, "overlaps": r.get("overlaps") or 0,
                 "conflictsOpen": r.get("conflictsOpen") or 0, "done": int(bool(r.get("done"))),
-                "switches": sw["ours"].get("passed"), "switchesWrong": sw["ours"].get("wrong")}
+                "switches": sw["ours"].get("passed"), "switchesWrong": sw["ours"].get("wrong"),
+                # (the line game's car counts where the ride has cars, tools/bench/u3.js carsWatch: the same keys)
+                **(car_counts(r) if "yielded" in r else {})}
     if check == "u3":
-        j = r.get("carsIntoJunctions") or {}
-        w = r.get("waits") or {}  # (#560: chain heads by kind, circles let go by class, through a tram broken, given up)
+        sw = r.get("switches")
         return {"stuck": None if r.get("stuck") is None else round(r["stuck"]), "hits": r.get("hits") or 0,
-                "red": j.get("red", 0), "signalPenalty": r.get("signalPenalty") or 0, "yielded": r.get("yielded"),
-                "closeCuts": r.get("closeCuts"), "green": j.get("green"), "amber": j.get("amber"),
-                **{"heads " + k: (w.get("chainHeads") or {}).get(k, 0) for k in ("car", "light", "tram", "our tram", "walker")},
-                **{"let go " + k: (w.get("circlesLetGo") or {}).get(k, 0) for k in ("rules", "followers", "tangled")},
-                "cyclesBroken": w.get("cyclesBroken", 0), "givenUp": w.get("givenUp", 0),
+                "signalPenalty": r.get("signalPenalty") or 0, **car_counts(r),
                 # (#32: the facing switches driven over on the graph by our tram and the AI trams, each in the leg its
                 # request set; ours stood at against the route, the driver's contact passed the wrong way; the AI trams')
                 **({"switches": sw["ours"]["passed"] + sw["theirs"]["passed"], "switchesWrong": sw["ours"]["wrong"],
-                    "aiSwitchesWrong": sw["theirs"]["wrong"], "aiSwitchWaits": sw["theirs"].get("waits", 0)} if (sw := r.get("switches")) else {})}
+                    "aiSwitchesWrong": sw["theirs"]["wrong"], "aiSwitchWaits": sw["theirs"].get("waits", 0)} if sw else {})}
     # Only the city drive reports done here. A run that lost its route must not enter the seed spread.
     completion = {"done": int(bool(r["done"]))} if "done" in r else {}
     if check == "redruns":
@@ -1233,9 +1248,9 @@ def recover(jobs, folder, identity, player, separate):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--lines", default="17", help="the line games' (17), or a route as a run on the city's page (city17; "
-                    "city: the five lines' routes, #1308), or a run by its trip of the pinned feed (city@17_39061_261007, "
-                    "line 17's trip 40 in the line game; city@TRIP@YYYY-MM-DD on another day of the feed)")
+    ap.add_argument("--lines", default="17", help="the line games' (17), or a line game's drive as a run on the city's page "
+                    "(city17; city: the five lines', #1308), or a run by its trip of the pinned feed (city@17_39061_261007; "
+                    "city@TRIP@YYYY-MM-DD on another day of the feed)")
     ap.add_argument("--checks", default="u3,redruns", help="u3, redruns, stops, autumn, rain, winter, load10, load90, traffic, lint, canted, crossing, surfaces, spacing, heights, lanes")
     ap.add_argument("--seeds", help=f"default 1-3; {SPREAD_SEEDS} with --baseline or --compare (the seed spread)")
     # (a free port by default: a run beside another, or queued behind one, found the fixed 8745 taken and ended, #728)
