@@ -69,6 +69,19 @@ in its record (`run_step(declared=...)`). The ground declares the city mesh it r
 key; where the mesh of the current inputs is not there, `rebuild.py` runs `tools/city_terrain.py` first (#702).
 `reports/rebuild/ground.summary.log` names the mesh.
 
+For source dates and DTM month selection, `sources.snapshot_files` reads one named group from the pinned
+manifest (#1462). The step cache records the groups used by the step and its workers. An unrelated reference
+book can change `snapshots/CURRENT` without rerunning steps that only asked for OSM or DTM paths. Verify
+the pinned inputs before building as usual (`python -I tools/snapshot.py status`). Each raw file opened by
+a step and each directory listing still has its own check.
+
+The key deliberately covers every matching group in order, including all files, their order, hashes and
+metadata, even for a single district or a date inferred from one filename. An absent group is distinct from
+an empty group. A separate read or probe of the marker or manifest, an additional snapshot file, or
+inconsistent group readings keep the original file keys for the entire step. This includes a step which
+records the snapshot ID itself. Older records and the separate tile and street workers' own file keys
+stay as wide as before. A missing worker trace prevents reuse.
+
 The city ground builder (#1381) keeps spatial digests under `reports/city-ground/`. With the same grid, input
 files and code, it reuses those digests and checks each block's other reads. A changed input triggers the
 spatial calculation again so an edit can invalidate just the nearby tiles. Publication compares the packed
