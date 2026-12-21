@@ -15,7 +15,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `baseline_store.py` (-I): Main's regression baseline in the data store, and the machine's heavy-job lock (#157). Stdlib on… · docs/heavy-jobs.md › Scheduling
 - `bed_surface.py` (-P -E): The track beds' surface as the page lays it (src/world.js bedRows, the beds' edges… · docs/world-build.md › Street surface and beds
 - `bed_troughs.py` (-P -E): The troughs beside the track beds, for the maintainer to review (#548). · docs/review.md › Review findings files
-- `board.py` (-I): Who works where, what clashes, what waits: the work in flight from git, GitHub and the heavy-job queue (#2… · DEVELOPING.md › Start an issue
+- `board.py` (-I): Who works where, what clashes, what waits: the work in flight from git, GitHub and the heavy-job queue (… · DEVELOPING.md › Signing an issue
 - `boxed.py` (-P -E): A file's list of records read by box (#715 stage C: the city's survey inputs cut once, read per tile).
 - `bridge_poles_review.py` (-P -E): The overhead line's supports on the bridges, for the maintainer's review (#1174): a card a window along each bridge's
 - `bridge_ways.py` (-P -E): The heights of the ways on bridges as the tiles' bridge models carry them (#1145, #13): where… · docs/world-build.md › Tile layers
@@ -170,7 +170,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `route.py` (-I): The route as the game drives it, built offline (#276 step 2): the track past both termini (#477), and `Route`, the
 - `saloon.py` (-P -E, browser): The T3's saloon for the passengers (#249): python -P -E tools/saloon.py [--model GLB] [--out DIR] [--packing JSON ...]
 - `serve.py` (-P -E): Static dev server with caching disabled (so edited ES modules reload). · DEVELOPING.md › Run locally
-- `session.py` (-I): An issue's session, started and finished the same way every time (#727; AGENTS.md, Start): · DEVELOPING.md › Merging
+- `session.py` (-I): An issue's session, started and finished the same way every time (#727; AGENTS.md, Start): · DEVELOPING.md › Start an issue
 - `shot.py` (-P -E, browser): Render a paused view and the same camera in a reference checkout (#158). · docs/testing.md › Compare a view or rebuilt data
 - `sidewalk_walls_review.py` (-P -E): Sidewalks at a wall where the survey's level and IPR's lidar part: measu… · docs/review.md › Sidewalks and track surfaces
 - `signal_review.py` (-P -E): The tram heads a rule change moved, for review by rule and sample (#1068, #729): a card a head, keyed by its OSM

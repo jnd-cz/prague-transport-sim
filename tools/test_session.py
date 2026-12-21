@@ -86,6 +86,41 @@ class Start(unittest.TestCase):
         self.assertFalse(r.ran("git", "worktree", "add"))
 
 
+class Claim(unittest.TestCase):
+    """#1473: a session signs its issue's branch in the machine's sessions folder; every machine's are read."""
+
+    def test_signed_changed_read_and_taken_away(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = session.claim(708, "708-stops", "claude", root=d, by="pc", now=100, title="  Stops  with drive ", link="claude://x/local_1")
+            self.assertEqual(a, {"issue": 708, "branch": "708-stops", "machine": "pc", "time": 100, "agent": "claude",
+                                 "title": "Stops with drive", "link": "claude://x/local_1"})
+            # (given again: what is named changes, the rest stays; "" takes a field off)
+            b = session.claim(708, "708-stops", root=d, by="pc", now=200, waits="the night's checks", link="")
+            self.assertEqual(b, {"issue": 708, "branch": "708-stops", "machine": "pc", "time": 200, "agent": "claude",
+                                 "title": "Stops with drive", "waits": "the night's checks"})
+            session.claim(9, "9-far", "codex", root=d, by="host-b", now=300, resume="codex resume abc")
+            with open(os.path.join(d, "pc", "broken.json"), "w", encoding="utf-8") as f:
+                f.write("{")
+            self.assertEqual([(c["machine"], c["branch"]) for c in session.claims(d)], [("host-b", "9-far"), ("pc", "708-stops")])
+            self.assertEqual(sorted(os.listdir(os.path.join(d, "pc"))), ["708-stops.json", "broken.json"])  # (no temp file left)
+            self.assertTrue(session.unclaim("708-stops", root=d, by="pc"))
+            self.assertFalse(session.unclaim("708-stops", root=d, by="pc"))
+            self.assertEqual([c["branch"] for c in session.claims(d)], ["9-far"])
+        self.assertEqual(session.claims(os.path.join(d, "none")), [])
+
+    def test_the_folder_and_the_command(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"TRAM_SESSIONS": d, "TRAM_MACHINE": "My PC"}):
+            self.assertEqual((session.sessions_dir(), session.machine_name()), (d, "my-pc"))
+            with mock.patch.object(session, "branch_of", lambda n, run=None, named=None: named or "708-stops"), \
+                    mock.patch("builtins.print") as said:
+                session.main(["claim", "708", "--agent", "codex", "--title", "Stops", "--waits", "an answer"])
+            self.assertIn("#708 708-stops signed on my-pc: agent codex, title Stops, waits an answer", said.call_args[0][0])
+            self.assertEqual(session.claims(d)[0]["title"], "Stops")
+        with mock.patch.dict(os.environ, {"TRAMDATA_CACHE": os.path.join("x", "cache")}, clear=False):
+            os.environ.pop("TRAM_SESSIONS", None)
+            self.assertEqual(session.sessions_dir(), os.path.join(os.path.abspath("x"), "sessions"))
+
+
 class Finish(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

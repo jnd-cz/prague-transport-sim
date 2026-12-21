@@ -4,6 +4,8 @@
     python -I tools/session.py start N [--name short-name] [--agent claude|codex] [--fetch-raw]
     python -I tools/session.py merge N [--discard] [--branch N-...]   # on the maintainer's word only (AGENTS.md)
     python -I tools/session.py finish N [--discard] [--branch N-...]
+    python -I tools/session.py claim N [--branch N-...] [--agent A] [--title T] [--link L | --resume CMD] [--id ID] [--waits TEXT]
+    python -I tools/session.py claims          # every machine's, as JSON
 
 start: the issue's worktree beside the main checkout (../<repo>-N) on a new branch N-<short-name> from origin/main
 (the name from the issue's title unless given), the repository's author email in it, the built data from the machine
@@ -21,13 +23,25 @@ the worktree with them after you have looked.
 
 An issue with two branches (two PRs) refuses both until --branch names one; the agent's label then stays until the
 last of them goes.
+
+claim (#1473): the session signs its issue, so the overview can say which chat holds which issue and PR and open it.
+One small file a branch and machine in the machine's sessions folder ($TRAM_SESSIONS, else beside the data cache as the
+feedback lies: $TRAMDATA_CACHE/../sessions; never in git): the issue, the branch, the agent, the machine, and what the
+session says of itself: its title as its app shows it, the link that opens it (the desktop app's, which the session
+reads of itself: get_session "self") or the command that resumes it on its host, its id, and what it waits for. Given
+again, it changes what is named and keeps the rest ("" takes a field off). start signs with the agent alone; finish
+and merge take the claim away. Not on GitHub: the overview reads every claim every two minutes, and an issue's
+comments run to hundreds.
 """
 import argparse
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
+import tempfile
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EMAIL = "2506000+jnd-cz@users.noreply.github.com"
@@ -147,6 +161,79 @@ def finish(n, discard=False, run=run, out=print, named=None):
     out(f"#{n}: {' and '.join(gone) + ' removed' if gone else 'its worktree and branch were gone already'}, {label}")
 
 
+SAID = ("title", "link", "resume", "id", "waits")  # what a session says of itself in its claim
+
+
+def sessions_dir():
+    """The machine's folder of claims: $TRAM_SESSIONS, else beside the data cache, else reports/sessions/ here."""
+    if os.environ.get("TRAM_SESSIONS"):
+        return os.environ["TRAM_SESSIONS"]
+    if os.environ.get("TRAMDATA_CACHE"):
+        return os.path.join(os.path.dirname(os.path.abspath(os.environ["TRAMDATA_CACHE"])), "sessions")
+    return os.path.join(ROOT, "reports", "sessions")
+
+
+def machine_name():
+    """This machine's name: $TRAM_MACHINE, else the host name, lower case (tools/feedback.py's)."""
+    n = os.environ.get("TRAM_MACHINE") or socket.gethostname()
+    return re.sub(r"[^a-z0-9-]+", "-", n.lower()).strip("-")[:40] or "machine"
+
+
+def claim(n, branch, agent=None, root=None, by=None, now=None, **said):
+    """Sign issue n's branch for a session: its record written whole beside the others (above), returned. What is
+    not named stays as it was; "" takes a field off."""
+    by = by or machine_name()
+    folder_ = os.path.join(root or sessions_dir(), by)
+    path = os.path.join(folder_, f"{branch}.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            rec = json.load(f)
+    except (OSError, ValueError):
+        rec = {}
+    rec.update({"issue": n, "branch": branch, "machine": by, "time": int(time.time() if now is None else now)})
+    if agent:
+        rec["agent"] = agent
+    for k in SAID:
+        if said.get(k) is not None:
+            if said[k] == "":
+                rec.pop(k, None)
+            else:
+                rec[k] = " ".join(str(said[k]).split())[:300]
+    os.makedirs(folder_, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=folder_, suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(rec, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+    return rec
+
+
+def claims(root=None):
+    """Every machine's claims in the folder, newest first; a file that does not read is left out."""
+    root, out = root or sessions_dir(), []
+    for by in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+        d = os.path.join(root, by)
+        for name in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if not name.endswith(".json"):
+                continue
+            try:
+                with open(os.path.join(d, name), encoding="utf-8") as f:
+                    rec = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if isinstance(rec, dict) and rec.get("branch"):
+                out.append(rec)
+    return sorted(out, key=lambda r: -(r.get("time") or 0))
+
+
+def unclaim(branch, root=None, by=None):
+    """This machine's claim of the branch taken away; whether there was one."""
+    try:
+        os.remove(os.path.join(root or sessions_dir(), by or machine_name(), f"{branch}.json"))
+        return True
+    except OSError:
+        return False
+
+
 PASSED = {"SUCCESS", "SKIPPED", "NEUTRAL"}
 
 
@@ -213,15 +300,36 @@ def main(argv=None):
     m = sub.add_parser("merge")
     m.add_argument("issue", type=int)
     m.add_argument("--discard", action="store_true", help="merge and remove the worktree with its changed and untracked files")
-    for p in (f, m):
+    c = sub.add_parser("claim")
+    c.add_argument("issue", type=int)
+    c.add_argument("--agent", choices=("claude", "codex"))
+    for k, what in (("title", "the session's title as its app shows it"), ("link", "the link that opens it (the desktop app's)"),
+                    ("resume", "the command that resumes it on its host"), ("id", "its id"), ("waits", "what it waits for, in a few words")):
+        c.add_argument(f"--{k}", help=what)
+    for p in (f, m, c):
         p.add_argument("--branch", help="which of the issue's branches, where it has two (N-...)")
+    sub.add_parser("claims")
     a = ap.parse_args(argv)
     if a.cmd == "start":
-        start(a.issue, a.name, a.agent, a.fetch_raw)
-    elif a.cmd == "merge":
-        merge(a.issue, a.discard, named=a.branch)
+        _, branch = start(a.issue, a.name, a.agent, a.fetch_raw)
+        claim(a.issue, branch, a.agent)
+    elif a.cmd == "claim":
+        branch = branch_of(a.issue, named=a.branch)
+        if not branch:
+            raise SystemExit(f"session: #{a.issue} has no local branch to sign (session.py start {a.issue})")
+        rec = claim(a.issue, branch, a.agent, **{k: getattr(a, k) for k in SAID})
+        print(f"#{a.issue} {branch} signed on {rec['machine']}: " + ", ".join(f"{k} {rec[k]}" for k in ("agent", *SAID) if rec.get(k)))
+    elif a.cmd == "claims":
+        print(json.dumps(claims(), ensure_ascii=False, indent=1))
     else:
-        finish(a.issue, a.discard, named=a.branch)
+        # (the branch before it goes, for its claim)
+        branch = branch_of(a.issue, named=a.branch)
+        if a.cmd == "merge":
+            merge(a.issue, a.discard, named=a.branch)
+        else:
+            finish(a.issue, a.discard, named=a.branch)
+        if branch:
+            unclaim(branch)
     return 0
 
 

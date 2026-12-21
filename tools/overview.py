@@ -13,7 +13,12 @@ The snapshot:
   in, mapped to its worktree, issue and PR. Only the `cwd` field is read from a log, from its end (the logs reach
   hundreds of MB); no message text, title or prompt;
 - waiting for the maintainer: the open PRs (drafts and ready), their questions, the issues labelled `needs-user`
-  (the review sets with their unanswered counts the page reads live, as reviews.html does);
+  (the review sets with their unanswered counts the page reads live, as reviews.html does); a question marked
+  answered in its PR is left out, and each PR's questions name the chat that holds it (#1473);
+- chats (#1473): the sessions that signed their issue (tools/session.py claim, every machine's in the sessions
+  folder), each with its title, machine, the link or command that opens it, its issue and PR, and its stage: waits
+  for the maintainer (open questions), for the merge word (a ready PR), for a heavy job in its worktree, working,
+  idle, lapsed (nothing for 48 h), parked, done (its PR merged or closed);
 - the heavy queue: each job with its expected time and estimated start and finish (baseline_store.schedule), the
   machine's free memory and cores, and the jobs a watch ended in the last day; a running rebuild's steps from its
   checkout's reports/rebuild (rebuild_progress, #1142): those ended, those running with their last line of output;
@@ -34,6 +39,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -42,6 +48,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import baseline_store  # noqa: E402
 import board  # noqa: E402
+import session  # noqa: E402  (the sessions' claims, #1473)
 import sysinfo  # noqa: E402
 
 OUT = os.path.join(ROOT, "overview.json")  # (git-ignored; tools/serve.py serves it for the page)
@@ -52,6 +59,9 @@ CACHE = os.path.join(ROOT, "reports", "overview-cache.json")  # (board.rows' git
 TASK = "tram-overview"
 REPO = "jnd-cz/prague-transport-sim"
 RECENT = 48 * 3600  # (sessions whose log changed within this)
+ACTIVE = 300  # (s: a chat whose branch or log changed within this works now; src/overview.js's)
+# a chat's stage, in the order the page lists them: what waits for the maintainer first
+STAGES = ("you", "merge", "job", "working", "idle", "lapsed", "parked", "done")
 ENDS = 24 * 3600  # (jobs a watch ended within this)
 # (s: an unchanged snapshot goes up again after this, so the page's age says the PC is on: while nothing changes;
 # the page stays under ~11 min old, red past 15. A running rebuild's steps change it at every run, every 2 min)
@@ -183,6 +193,65 @@ def sessions(rows, home=None, now=None, places=None, prs=None):
                     "issueTitle": r.get("issueTitle"), "main": bool(r.get("main")),
                     "pr": pr and {"number": pr["number"], "state": pr["state"], "draft": pr.get("draft")}})
     return sorted(out, key=lambda s: -s["last"])
+
+
+def answered(item):
+    """Whether a question's line says it is answered: it begins "Answered", bold or not, or is struck through."""
+    return bool(re.match(r"\s*(~~|\**answered\b)", item, re.I))
+
+
+def open_asks(r):
+    """A row's question sections without the answered items: [(heading, [item])], the empty sections gone."""
+    out = [(t, [i for i in items if not answered(i)]) for t, items in r.get("asks") or []]
+    return [(t, items) for t, items in out if items]
+
+
+def stage(r, jobs, last, now):
+    """(a chat's stage, a few words on it, its open questions) from its board row, the heavy queue and its last
+    activity. One stage, by what the maintainer or the session must do next; the questions are counted whatever it is."""
+    flags, pr = r.get("flags") or [], r.get("pr")
+    asks = sum(len(items) for _, items in open_asks(r))
+    wt = os.path.basename(os.path.normpath(r["worktree"])) if r.get("worktree") else None
+    job = next((j for j in jobs or [] if wt and j.get("root") == wt), None)
+    if "gone" in flags or (pr and pr.get("state") in ("MERGED", "CLOSED")):
+        return "done", f"PR #{pr['number']} {pr['state'].lower()}" if pr else "", asks
+    if "parked" in flags:
+        return "parked", "", asks
+    if asks:
+        return "you", f"{asks} question{'' if asks == 1 else 's'} in PR #{pr['number']}" if pr else f"{asks} questions", asks
+    if "ready" in flags:
+        return "merge", f"PR #{pr['number']} is ready" if pr else "", asks
+    if job:
+        return "job", f"{job.get('what')} ({job.get('state')})"[:TAIL], asks
+    if now - last < ACTIVE:
+        return "working", "", asks
+    return ("lapsed" if now - last > RECENT else "idle"), "", asks
+
+
+def chats(rows, signed, sess, jobs, now, me=None):
+    """The signed sessions (tools/session.py claims), each joined to its branch's board row: who, where, how to open
+    it, its issue and PR, its stage. `sess`: this machine's sessions by their logs, for a branch's last activity here.
+    Those the maintainer must act on first, then the newest."""
+    me = me or session.machine_name()
+    by = {r["branch"]: r for r in rows if r.get("branch")}
+    out = []
+    for c in signed:
+        r = by.get(c["branch"]) or {"branch": c["branch"], "issue": c.get("issue")}
+        seen = [s["last"] for s in sess if c.get("machine") == me and s.get("branch") == c["branch"]]
+        last = max([c.get("time") or 0, r.get("touched") or 0, *seen])
+        st, detail, asks = stage(r, jobs if c.get("machine") == me else [], last, now)
+        pr = r.get("pr")
+        out.append({**{k: c[k] for k in ("agent", "machine", "title", "link", "resume", "waits") if c.get(k)},
+                    "branch": c["branch"], "issue": r.get("issue") or c.get("issue"), "issueTitle": r.get("issueTitle"),
+                    "pr": pr and {"number": pr["number"], "state": pr["state"], "draft": pr.get("draft")},
+                    "last": last, "stage": st, "detail": detail, "questions": asks})
+    return sorted(out, key=lambda x: (STAGES.index(x["stage"]), -x["last"]))
+
+
+def chat_of(branch, cs):
+    """The chat to answer in for a branch's PR: its newest signed session that is not done, as the page needs it."""
+    c = next((c for c in sorted(cs, key=lambda c: -c["last"]) if c["branch"] == branch and c["stage"] != "done"), None)
+    return c and {k: c[k] for k in ("agent", "machine", "title", "link", "resume") if c.get(k)}
 
 
 def row_out(r):
@@ -436,9 +505,9 @@ def heavy(now, records=None, jobs=None, free=None):
 
 
 def snapshot(now=None, github=None, home=None, places=None, records=None, jobs=None, free=None, cache=None, state=None,
-             sites_of=sites):
+             sites_of=sites, claims=None):
     """The overview as a dict. github: (open PRs, all PRs, open issues) as board.fetch_github() gives them; cache:
-    board.rows'."""
+    board.rows'; claims: the signed sessions (session.claims())."""
     now = time.time() if now is None else now
     prs_open, prs_all, issues = github if github is not None else board.fetch_github()
     rs = board.rows(prs_open, prs_all, issues, now, cache=cache)
@@ -446,21 +515,26 @@ def snapshot(now=None, github=None, home=None, places=None, records=None, jobs=N
     rd = board.ready(issues, rs)
     head = (board.git("log", "-1", "--format=%H%x00%s%x00%ct", "origin/main") or "\0\0").split("\0")
     lab = board.labels
+    hv = heavy(now, records, jobs, free)
+    ss = sessions(rs, home, now, places, prs_all)
+    cs = chats(rs, session.claims() if claims is None else claims, ss, hv["jobs"], now)
     return {
         "time": now, "repo": REPO, "github": issues is not None,
         "main": {"commit": head[0], "subject": head[1], "time": int(head[2] or 0)},
         "waiting": {
             "questions": [{"pr": r["pr"]["number"], "title": r["pr"]["title"], "issue": r["issue"],
-                           "sections": [{"title": t, "items": items} for t, items in r["asks"]]} for r in rs if r["asks"]],
+                           "sections": [{"title": t, "items": items} for t, items in open_asks(r)],
+                           **({"chat": c} if (c := chat_of(r["branch"], cs)) else {})} for r in rs if open_asks(r)],
             "needsUser": [{"number": i["number"], "title": i["title"]} for i in issues or [] if "needs-user" in lab(i)],
             # (every open PR, drafts too: most wait for their merge as drafts; maintainer, #1142)
             "openPrs": [{"pr": r["pr"]["number"], "title": r["pr"]["title"], "issue": r["issue"], "draft": bool(r["pr"].get("draft"))}
                         for r in sorted(rs, key=lambda r: -(r["pr"] or {}).get("number", 0)) if r["pr"] and r["pr"].get("state") == "OPEN"],
         },
-        "heavy": heavy(now, records, jobs, free),
+        "heavy": hv,
         "sites": sites_of(now, state=state),
         "store": stores(),
-        "sessions": sessions(rs, home, now, places, prs_all),
+        "sessions": ss,
+        "chats": cs,
         "board": {
             "rows": [row_out(r) for r in sorted(rs, key=lambda r: ("gone" in r["flags"] or "missing" in r["flags"], -r["touched"]))],
             "clashes": [{"kind": c["kind"], "a": board.name(c["a"]), "aBranch": c["a"]["branch"], "b": board.name(c["b"]),

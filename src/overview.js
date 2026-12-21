@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The project's overview (overview.html, #826): overview.json from tools/overview.py (the board, the agents'
-// sessions, what waits for the maintainer, the heavy queue with its estimated times), and the review sets' unanswered
+// sessions, the chats that signed their issue, what waits for the maintainer, the heavy queue with its estimated times), and the review sets' unanswered
 // findings counted live as reviews.html counts them (src/reviewIndex.js). Every text from the data goes in as text.
 import { answers, count } from './reviewIndex.js';
 
@@ -66,10 +66,37 @@ function cardsOf(sets, n) {
   return k ? [' · ', h('span', { class: 'wait', 'data-cards': String(k) }, `${k} card${k === 1 ? '' : 's'} wait`)] : [' · ', h('span', { class: 'dim', 'data-cards': '0' }, 'no review cards')];
 }
 
+// The signed sessions (#1473, tools/session.py claim): which chat holds which issue and PR, on which machine, its
+// stage, and what opens it: the desktop app's link (it opens on the PC the session runs on) or the command that
+// resumes it on its host. A link from the data is taken only as the app's or https.
+const STAGE = { you: ['waits for you', 'wait'], merge: ['ready for the merge word', 'wait'], job: ['waits for a job', ''],
+  working: ['working', 'done'], idle: ['stopped', ''], lapsed: ['lapsed', ''], parked: ['parked', ''], done: ['done', ''] };
+const opens = (c) => (/^(claude|https):\/\//.test(c.link || '') ? h('a', { href: c.link, class: 'open' }, 'open the chat')
+  : c.resume ? h('code', {}, c.resume) : h('span', { class: 'dim' }, 'no link given'));
+const chatName = (c) => c.title || `${c.agent || 'a session'} (no title given)`;
+
+function chats() {
+  const cs = snap.chats || [];
+  const one = (c) => h('div', { class: 'card', 'data-stage': c.stage },
+    h('div', { class: 'top' }, h('b', {}, chatName(c)), chip(STAGE[c.stage]?.[0] || c.stage, STAGE[c.stage]?.[1]), opens(c)),
+    h('div', { class: 'facts' }, h('span', {}, c.agent || '?', ' on ', h('b', {}, c.machine || '?')),
+      c.issue ? h('span', {}, gh('issues', c.issue), ' ', c.issueTitle || '') : h('span', {}, 'branch ', h('b', {}, c.branch)),
+      c.pr ? h('span', {}, gh('pull', c.pr.number), ` ${prState(c.pr)}`) : h('span', { class: 'dim' }, 'no PR yet'),
+      h('span', { class: 'dim' }, `last ${ago(c.last)} ago`)),
+    c.detail || c.waits ? h('div', { class: 'dim' }, [c.detail, c.waits && `it says: ${c.waits}`].filter(Boolean).join(' · ')) : '');
+  const rest = cs.filter((c) => ['lapsed', 'parked', 'done'].includes(c.stage)), live = cs.filter((c) => !rest.includes(c));
+  fill('ov-chats', h('h2', {}, `Chats (${live.length})`),
+    live.length ? live.map(one) : none('no session has signed its issue (tools/session.py claim)'),
+    rest.length ? h('details', {}, h('summary', {}, `${rest.length} lapsed, parked or done`), rest.map(one)) : '');
+}
+
 function waiting(sets) {
   const w = snap.waiting;
   const q = w.questions.map((p) => h('div', { class: 'card' },
     h('div', { class: 'top' }, gh('pull', p.pr), h('b', {}, p.title)),
+    // (#1473: the chat to answer in; none signed: the PR itself)
+    p.chat ? h('div', { class: 'facts', 'data-answer': String(p.pr) }, h('span', {}, 'answer in ', h('b', {}, chatName(p.chat)), p.chat.machine ? ` on ${p.chat.machine}` : ''), opens(p.chat))
+      : h('div', { class: 'dim' }, 'no chat has signed this PR: answer on the PR'),
     p.sections.map((s) => [h('div', { class: 'dim' }, s.title), h('ul', {}, s.items.map((i) => h('li', {}, plain(i))))])));
   const total = Array.isArray(sets) ? sets.reduce((a, s) => a + s.c.waiting, 0) : 0;
   const setList = Array.isArray(sets)
@@ -232,6 +259,7 @@ async function load() {
   }
   repo = snap.repo || repo;
   status();
+  chats();
   heavy();
   sites();
   sessions();
