@@ -57,13 +57,17 @@ class AnswerKey(unittest.TestCase):
     def path(cls, name):
         return os.path.join(cls.tmp.name, name)
 
+    def setUp(self):
+        # (the test's planar places, as tools/test_vehicle_runs.py: no map projection needed; the tool's facts)
+        self.old = V.read_facts, V.places
+        V.read_facts, V.places = (lambda *a, **k: self.facts), (lambda stops: T.XY)
+
+    def tearDown(self):
+        V.read_facts, V.places = self.old
+
     def measure(self, key, layouts=()):
-        old, V.read_facts = V.read_facts, lambda *a, **k: self.facts
-        try:
-            k = K.read_day(key, None, self.facts)
-            return k, K.compare(k, K.read_day(self.guess, k[3], self.facts, layouts))
-        finally:
-            V.read_facts = old
+        k = K.read_day(key, None, self.facts)
+        return k, K.compare(k, K.read_day(self.guess, k[3], self.facts, layouts))
 
     def test_the_guessed_stitches_against_a_key_that_ran_otherwise(self):
         k, m = self.measure(self.key_a)
@@ -96,12 +100,8 @@ class AnswerKey(unittest.TestCase):
         with open(os.path.join(orders, "20260110-20260123-x.order.json"), "w", encoding="utf-8") as f:
             json.dump({"name": "x.zip", "day": "20260110", "pieces": [["t1", "t7"], ["t8", "t4"]]}, f)
         out, js = io.StringIO(), self.path("m.json")
-        old, V.read_facts = V.read_facts, lambda *a, **k: self.facts
-        try:
-            with contextlib.redirect_stdout(out):
-                K.main(["--key", self.key_a, "--guess", self.guess, "--orders", orders, "--variants", "--json", js])
-        finally:
-            V.read_facts = old
+        with contextlib.redirect_stdout(out):
+            K.main(["--key", self.key_a, "--guess", self.guess, "--orders", orders, "--variants", "--json", js])
         text = out.getvalue()
         self.assertIn("2026-01-10 Sat: the key key_a.zip, 4 tram trips, 2 runs", text)
         self.assertIn("guess.zip: order sat.order.json", text)
