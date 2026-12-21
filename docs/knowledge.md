@@ -3374,8 +3374,9 @@ Review these when realism matters; most move into the build in M2.
   picture at the head. A head that shows its switch's side is a stop to a tram whose way the switch does not lie in
   (`CityJunctions.against`: ours by the radio's request, a timetable tram's by its route): the face goes on showing
   the junction's go and the switch's side, the chip names both ("shows left, our way straight"), the autopilot and the
-  timetable's trams stand. Passing such a head is not counted as a signal passed at stop: the tip stops the tram, as
-  before. With the contacts in the wire our tram is not held to it: the contact is worked past the head. One head in
+  timetable's trams stand. Passing such a head is not counted as a signal passed at stop yet (the maintainer,
+  2026-12-21: wanted for realism, deferred): the tram takes the way the switch lies in and is off its route, with
+  that penalty and its ways back (`RideGame._offRoute`). With the contacts in the wire our tram is not held to it: the contact is worked past the head. One head in
   the city shows its switch's side (the platform's at Palackého náměstí from Výtoň).
 - **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
   what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
