@@ -32,7 +32,8 @@ RUN = """async () => {
   const wait = async (f) => { for (let i = 0; i < 600 && !f(); i++) await new Promise((ok) => setTimeout(ok, 100)); return f(); };
   await wait(() => window.ride && window.ride.traffic && window.ride.trams);
   const A = window.ride, X = A.traffic, T = X.traffic, C = A.trams, J = A.junctions;
-  if (T.trafficScan || T._carLists || T._walkTime) throw Error('traffic scans enabled by default');
+  // (the kept searches are the page's default since 2026-12-20; gfx=notrafficscan asks for the full ones)
+  if (!T.trafficScan) throw Error('the kept traffic searches are off by default');
   A.paused = true;
   const out = { lanes: T.laneList.length, lightLanes: T.lightLanes.length, carHeads: T.heads.length, walkHeads: T.pedHeads.length, samples: [] };
   {
@@ -66,7 +67,7 @@ RUN = """async () => {
     // a fresh scan beside the track. Geometry never suppresses a kerb decision.
     const w = {};
     scene.game = { walkerTrackDist: x => Math.abs(x - 10) };
-    scene._walkTime = 0;
+    scene._walkTime = 0; scene.trafficScan = false;
     const clear = x => scene._clearWalk(w, { x, y: -4 });
     if (clear(-6) || w.scanAt !== undefined) throw Error('walker scans enabled without the switch');
     scene.trafficScan = true;

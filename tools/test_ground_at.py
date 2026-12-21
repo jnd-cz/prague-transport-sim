@@ -46,6 +46,26 @@ class Chains(unittest.TestCase):
         self.assertEqual(sorted(out[1][2]), [1, 2])
 
 
+class TrackAt(unittest.TestCase):
+    def ground(self, tracks):
+        line = {"path": [[0, 0], [10, 0], [20, 0]], "heights": {"step": 2, "path": [17] * 11},
+                "tracks": tracks}
+        return ga.Ground("synthetic", line, survey=object())
+
+    def test_segment_end_and_strict_reach(self):
+        g = self.ground([{"p": [[0, 0], [1.5, 0]], "zs": [100, 102]}])
+        self.assertAlmostEqual(g.track_at(0.75, 0), 100.75)
+        self.assertAlmostEqual(g.track_at(7.49, 0), 101.5)
+        self.assertEqual(g.track_at(7.5, 0), 17)
+        self.assertEqual(self.ground([]).track_at(10, 0), 17)
+
+    def test_first_drawn_track_wins_a_tie(self):
+        a = {"p": [[0, 1], [20, 1]], "zs": [25] * 11}
+        b = {"p": [[0, -1], [20, -1]], "zs": [50] * 11}
+        self.assertEqual(self.ground([a, b]).track_at(10, 0), 25)
+        self.assertEqual(self.ground([b, a]).track_at(10, 0), 50)
+
+
 class ProfileAcross(unittest.TestCase):
     def profile(self, back=4.0, cross=None):
         class R:

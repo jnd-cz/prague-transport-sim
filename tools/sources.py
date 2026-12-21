@@ -228,12 +228,18 @@ LAYERS = {
 
 
 def _snapshot(root=ROOT):
-    sid = open(os.path.join(root, "snapshots", "CURRENT"), encoding="utf-8").read().strip()
-    return json.load(open(os.path.join(root, "snapshots", f"{sid}.json"), encoding="utf-8"))
+    with open(os.path.join(root, "snapshots", "CURRENT"), encoding="utf-8") as f:
+        sid = f.read().strip()
+    with open(os.path.join(root, "snapshots", f"{sid}.json"), encoding="utf-8") as f:
+        return json.load(f)
 
 
-def _files(group, root=ROOT):
-    return [f["path"] for g in _snapshot(root)["groups"] if g["name"] == group for f in g["files"]]
+def snapshot_files(group, root=ROOT):
+    """Paths in one source group. Only this read of CURRENT and the manifest can use a group key (#1462)."""
+    selected = [g for g in _snapshot(root)["groups"] if g["name"] == group]
+    paths = [f["path"] for g in selected for f in g["files"]]
+    sys.audit("tram.snapshot_group", os.path.abspath(root), group, selected)
+    return paths
 
 
 def dated(sid, root=ROOT):
@@ -243,7 +249,7 @@ def dated(sid, root=ROOT):
         return d
     key = d[1:]
     if key == "osm":  # Geofabrik names the extract by its date: czech-republic-YYMMDD.osm.pbf
-        ds = sorted(m.group(1) for p in _files("osm", root) if (m := re.search(r"-(\d{6})\.osm\.pbf$", p)))
+        ds = sorted(m.group(1) for p in snapshot_files("osm", root) if (m := re.search(r"-(\d{6})\.osm\.pbf$", p)))
         return f"state 20{ds[-1][:2]}-{ds[-1][2:4]}-{ds[-1][4:]}" if ds else "unknown"
     if key == "gtfs":
         with zipfile.ZipFile(os.path.join(root, "raw", "PID_GTFS.zip")) as z:
@@ -252,7 +258,7 @@ def dated(sid, root=ROOT):
         f = lambda v: f"{v[:4]}-{v[4:6]}-{v[6:]}"  # noqa: E731
         return f"feed {f(r['feed_start_date'])}..{f(r['feed_end_date'])}"
     if key == "zps":
-        ms = sorted({m.group(1) for p in _files("dtm", root) if (m := re.search(r"_\d{6}_(\d{8})_ZPS_", p))})
+        ms = sorted({m.group(1) for p in snapshot_files("dtm", root) if (m := re.search(r"_\d{6}_(\d{8})_ZPS_", p))})
         return "state " + ", ".join(f"{m[:4]}-{m[4:6]}-{m[6:]}" for m in ms) if ms else "unknown"
     if key == "dtm-di":
         prov = json.load(open(os.path.join(root, "raw", "dtm-di", "provenance.json"), encoding="utf-8"))

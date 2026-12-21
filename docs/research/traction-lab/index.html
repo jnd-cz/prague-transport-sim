@@ -1,0 +1,159 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zvuková laboratoř Tatra · T3M, T6B5 a KT8D5</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 5q7 7 0 14"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z M16 9l6 6m0-6-6 6"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v1"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1.1 7M4 4v6h6"/></symbol>
+</svg>
+<header>
+  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#db3828"/><path d="M6 20h5l3-10 5 20 5-24 3 19 3-10 2 5h3" stroke="white" fill="none" stroke-width="2.6" stroke-linejoin="round"/></svg><h1>Zvuková laboratoř Tatra</h1></div>
+  <button id="about" aria-label="O simulaci"><svg><use href="#info"/></svg>O simulaci</button>
+  <button id="audio" aria-pressed="false"><svg><use href="#mute"/></svg><span>Zapnout zvuk</span></button>
+</header>
+<main>
+<section class="instrument" aria-label="Tramvaj a provozní údaje">
+  <div class="landscape">
+    <div class="top">
+      <div class="switch" role="group" aria-label="Typ tramvaje">
+        <button id="t3m" aria-pressed="true">T3M <span>TV1</span></button>
+        <button id="t6b5" aria-pressed="false">T6B5 <span>TV3</span></button>
+        <button id="kt8d5" aria-pressed="false">KT8D5 <span>TV3</span></button>
+      </div>
+      <span class="spec" id="spec">600 V DC &nbsp; / &nbsp; 2 podvozky &nbsp; / &nbsp; 4 × TE 022</span>
+    </div>
+    <svg id="scene" viewBox="0 0 1100 256" role="img" aria-label="Tramvaj Tatra v pražské ulici"></svg>
+  </div>
+  <div class="meters">
+    <div><span>Rychlost</span><strong id="speed">0,0</strong> km/h</div>
+    <div><span>Proud podvozku</span><strong id="amps">0</strong> A</div>
+    <div><span>Kmitočet měniče</span><strong id="hz">0</strong> Hz</div>
+    <div class="scope">
+      <div><span>Zvlnění proudu</span><small id="duty">Střída 0 %</small></div>
+      <canvas id="wave" aria-label="Odhad zvlnění proudu dvojice motorů za 20 milisekund"></canvas>
+    </div>
+  </div>
+</section>
+<section class="panels">
+  <div class="panel">
+    <div class="heading"><h2>Řízení</h2><div class="runButtons"><button id="run">Zkušební jízda</button><button id="reset"><svg><use href="#undo"/></svg>Vynulovat</button></div></div>
+    <div class="lever">
+      <div class="state"><span id="mode" role="status">V klidu</span><span id="setpoint">Nulová poloha</span></div>
+      <input id="demand" type="range" min="-100" max="100" step="1" value="0" aria-label="Od plného brzdění po plný tah">
+    </div>
+    <div class="commands">
+      <button id="brake">Brzda <kbd>S</kbd></button>
+      <button id="coast">Výběh <kbd>Mezerník</kbd></button>
+      <button id="power">Jízda <kbd>W</kbd></button>
+    </div>
+    <div class="bench">
+      <label class="tick"><input id="lock" type="checkbox">Stálá rychlost</label>
+      <input id="benchSpeed" type="range" min="5" max="60" value="25" aria-label="Stálá rychlost v km/h">
+      <output for="benchSpeed" id="benchValue">25 km/h</output>
+    </div>
+  </div>
+  <div class="panel mix">
+    <div class="heading"><h2>Hlasitost</h2><span id="status">Zvuk se zapne při rozjezdu</span></div>
+    <label>Tyristorové měniče <output id="elecOut" for="elec">80 %</output>
+      <input id="elec" type="range" value="80" aria-label="Hlasitost tyristorových měničů">
+    </label>
+    <label><span id="wheelLabel">Motory a kola T3</span> <output id="wheelOut" for="wheel">65 %</output>
+      <input id="wheel" type="range" value="65" aria-label="Hlasitost motorů a kol T3">
+    </label>
+    <label class="tick" id="gearOption"><input type="checkbox" id="shared"> Zvuk jízdy T3 u všech vozů</label>
+  </div>
+</section>
+<section class="panel voices" id="tune" aria-label="Zkouška kmitočtu TV1">
+  <div>
+    <div class="heading"><h2>Výška tónu TV1</h2><output id="loopValue" for="loop"></output></div>
+    <div class="blendRow">
+      <button id="original">Původní</button>
+      <input id="loop" type="range" min="9" max="25" step=".5" value="9" aria-label="Odhad indukčnosti motorového obvodu TV1 v mH">
+      <button id="lower">Nižší tón</button>
+    </div>
+    <p>Vyšší indukčnost motorového obvodu zpomalí změny proudu a sníží tón. Hodnoty slouží k porovnání poslechem.</p>
+  </div>
+  <div class="readings">
+    <div class="heading"><h2>Nejvyšší kmitočet v tahu</h2><span>Odhad</span></div>
+    <div class="peak"><b id="predicted"></b><span>při 600 V a střídě 50 %</span></div>
+    <p>Udávaný rozsah 25–400 Hz neurčuje, jak se kmitočet během jízdy mění. Původní model počítá s 9 mH.</p>
+  </div>
+</section>
+<section class="panel voices" id="voices" aria-label="Porovnání podvozků s TV3" hidden>
+  <div>
+    <div class="heading"><h2>Zvuk podvozků TV3</h2><output id="blendLabel" for="blend"></output></div>
+    <div class="blendRow">
+      <button id="sample2">Vzorek 2</button>
+      <input id="blend" type="range" min="0" max="100" step="1" value="100" aria-label="Přechod od vzorku 2 ke vzorku 3">
+      <button id="sample3">Vzorek 3</button>
+    </div>
+    <p>U vzorku 2 se liší odezva motorů a výška tónu, u vzorku 3 spínací meze proudu. Průměr kol je u všech podvozků stejný.</p>
+  </div>
+  <div class="readings">
+    <div class="heading"><h2>Kmitočty podvozků</h2><span>Hz</span></div>
+    <div id="rates"></div>
+  </div>
+</section>
+<section class="panels comparisons" aria-label="Porovnání motorů a převodovek">
+  <div class="panel">
+    <div class="heading"><h2>Charakteristiky motorů</h2><span>300 V · plné buzení</span></div>
+    <div class="legend"><span>TE 022 J</span><span>TE 023</span><span>Otáčky (ot/min)</span></div>
+    <svg id="curves" viewBox="0 0 480 156" role="img" aria-label="Závislost otáček na proudu kotvy od 100 do 250 ampérů při plném buzení"></svg>
+    <label class="adjust">Proud kotvy <output id="amperes" for="compareI"></output>
+      <input type="range" min="100" max="250" step="5" value="150" id="compareI">
+    </label>
+    <table aria-label="Interpolované hodnoty z charakteristik motorů"><thead><tr><th>Motor</th><th>ot/min</th><th>Moment</th><th>Výkon</th></tr></thead>
+      <tbody id="curvesData"></tbody></table>
+    <p>TE 022 J má jmenovitý výkon 40 kW při 150 A, TE 023 pak 45 kW při 175 A. Posuvníkem porovnáte oba motory při stejném proudu. Na jízdu vozu to nemá vliv.</p>
+  </div>
+  <div class="panel">
+    <div class="heading"><h2>Zvuk převodovky</h2><span>Průměr kol 700 mm</span></div>
+    <label class="adjust">Rychlost vozu <output id="gearSpeed" for="roadSpeed"></output>
+      <input type="range" min="5" max="60" step="1" value="25" id="roadSpeed">
+    </label>
+    <table aria-label="Otáčky motorů a záběrové frekvence ozubených kol"><thead><tr><th>Vůz</th><th>Převod</th><th>ot/min</th><th>Záběr (Hz)</th></tr></thead>
+      <tbody id="gearData"></tbody></table>
+    <p>T3M má jednostupňový hypoidní převod. U obou vozů s TV3 odhadujeme kmitočty dvoustupňové převodovky podle počtu zubů čelního a kuželového soukolí vozu T3SU.</p>
+    <button id="useSpeed">Poslechnout při 25 km/h</button>
+  </div>
+</section>
+<footer>Tatra · Experimentální syntéza zvuku <span>Kmitočty a barva zvuku jsou odhadované</span></footer>
+</main>
+<dialog id="notes">
+  <div class="heading"><h2>O simulaci</h2><form method="dialog"><button>Zavřít</button></form></div>
+  <p>Vyberte vůz a zkuste postupně <strong>Jízdu</strong> (W), <strong>Výběh</strong> (mezerník) a <strong>Brzdu</strong> (S). Posuvníkem nastavíte i mezistupně. Při změně vozu zůstane rychlost stejná, ale proud začne znovu narůstat podle nejbližšího stupně nového vozu.</p>
+  <p>Posunutím ovladače <strong>Stálá rychlost</strong> udržíte zvolenou rychlost i při brzdění. Tlačítkem <strong>Vynulovat</strong> vůz zastavíte a stálou rychlost vypnete.</p>
+  <h3>Zkušební jízda</h3>
+  <p>Vůz se 10 sekund rozjíždí na plný výkon, 2 sekundy jede výběhem a pak brzdí až do zastavení. Ručním zásahem převezmete řízení. Chcete-li slyšet jen měniče, stáhněte druhý posuvník hlasitosti na nulu.</p>
+  <h3>TV3 · Porovnání podvozků</h3>
+  <p>U vzorku 2 se podvozky mírně liší protielektromotorickým napětím motorů a každý má vlastní posun výšky tónu. U vzorku 3 mají motory stejné vlastnosti, ale šířka pásma regulace proudu se na každém podvozku liší od jmenovité hodnoty až o 1 % při jízdě i brzdění.</p>
+  <p>Posuvník plynule mění parametry mezi oběma vzorky. Každý vůz si nastavení uchová i po vynulování. Rozdíly mezi podvozky jsou odhadované. Zobrazené kmitočty zahrnují posun výšky tónu před vyhlazením zvuku. Hlavní ukazatele a graf sledují první podvozek.</p>
+  <h3>TV1 · Pražská T3M</h3>
+  <p>Dva nezávislé pulzní měniče napájejí čtyři motory TE 022. Pedál umožňuje téměř plynulou regulaci. Na každý podvozek připadá polovina proudu, který ukazuje ampérmetr vozu.</p>
+  <p>Výšku tónu ovlivňuje v modelu indukčnost motorového obvodu při jízdě i brzdění. Volba <strong>Původní</strong> nastaví 9 mH a <strong>Nižší tón</strong> 18 mH. Obě hodnoty jsou odhady. Při původním nastavení bzučení stoupá až ke 400 Hz. Když hlavní tyristor začne vést proud trvale, tón utichne.</p>
+  <h3>TV3 · T6B5 (v SSSR označená Т-3М)</h3>
+  <p>Právě tento vůz popisuje Tanyginova kniha. Výzbroj UB26P napájí dvě dvojice motorů TE 023. Sedm jízdních stupňů odpovídá proudům od 65 do 275 A na podvozek. Proud začíná na 40 A a roste přibližně o 250 A za sekundu. Zobrazené úhly udávají přibližnou polohu pedálu při přechodu na daný stupeň podle nákresu v knize.</p>
+  <p>Při plném brzdění se kolem rychlosti 4 km/h zapojují kotoučové brzdy. Výšku tónu ovlivňuje šířka pásma regulace proudu, kterou odhadujeme na 48 A. Ve skenu výrobní dokumentace je údaj špatně čitelný.</p>
+  <h3>TV3 · Původní KT8D5</h3>
+  <p>Vůz má čtyři měniče a sedm jízdních stupňů. Na stupních 3 až 7 může každý podvozek samostatně sepnout stykač J2 pro zeslabení buzení. Poslechněte si, jak tón na chvíli zeslábne a potom znovu stoupá. Číslo u J2 udává, na kolika podvozcích už stykač sepnul. Měnič PE15 spíná až 400krát za sekundu. Zapalovací impulzy o kmitočtu 2 kHz slouží k řízení tyristorů.</p>
+  <h3>Jak vzniká zvuk</h3>
+  <p>Graf ukazuje 20 ms vypočteného zvlnění proudu. S rychlostí růstu a poklesu proudu se mění výška bzučení. Tón může utichnout i v tahu. Při vypnutí tyristoru se krátce ozve dozvuk. Při brzdění se do obvodu zapojuje brzdový odporník. Před zastavením nastupuje mechanická brzda.</p>
+  <p>Zvuk jízdy odpovídá převodovce zvoleného vozu. Chcete-li porovnat měniče při stejném mechanickém zvuku, zapněte pro všechny vozy zvuk jízdy T3. Ten přebíráme ze simulátoru. Veškerý zvuk vzniká výpočtem. Časování stykačů, rozdíly mezi podvozky, indukčnost obvodu, spínací meze TV1 a hlasitosti jsou odhady.</p>
+  <h3>Jmenovité hodnoty motorů při 300 V</h3>
+  <p>Motor TE 022 J s cizím větráním váží 320 kg. Při výkonu 40 kW a 1 750 ot/min má točivý moment přibližně 218 N·m. Motor TE 023 s vlastním větráním váží 287 kg. Při výkonu 45 kW a 1 720 ot/min má přibližně 250 N·m. Motory dosahují jmenovitého výkonu při různých proudech. Graf umožňuje porovnat jejich vlastnosti při stejném proudu.</p>
+  <p>Charakteristiky vycházejí z dokumentace ČKD k motorům <a href="https://k5.sh.cvut.cz/~oskar/T3SU/T3SU-04-Trakcni.motor.TE.022.pdf#page=14" target="_blank" rel="noopener">TE 022</a> a <a href="https://k5.sh.cvut.cz/~oskar/KT8D5/casti/KT8D5-03-Trakcni.motor.TE023.pdf#page=13" target="_blank" rel="noopener">TE 023</a>. Záběrová frekvence udává, kolikrát za sekundu do sebe zapadnou zuby ozubených kol. Hlasitost ovlivňuje zatížení, opotřebení i konstrukce vozové skříně.</p>
+  <p><a href="../tv1-tv3.md" id="report" download>Technická zpráva (anglicky, Markdown)</a> · <a href="https://github.com/jnd-cz/prague-transport-sim/pulls?q=1420" target="_blank" rel="noopener">Zdrojový kód</a> · AGPL-3.0-or-later</p>
+</dialog>
+<script src="model.js"></script>
+<script src="sound.js"></script>
+<script src="scene.js"></script>
+<script src="ui.js"></script>
+</body></html>

@@ -5,6 +5,38 @@ the version you play under its buttons (Version alpha-N …), and the game shows
 in brackets are the [repository's issues](https://github.com/jnd-cz/prague-transport-sim/issues). Česky: CHANGELOG.md.
 
 <!-- help -->
+## alpha-8 (2026-12-20)
+
+- **Trips run their own route in the right direction.** With a newer timetable many trips started at the wrong
+  terminus or took another line's route: line 12 to Barrandov left from Barrandov, and line 24 from Spořilov stood
+  at Vozovna Kobylisy. Every trip now gets its own route from its stops, however new the timetable is (#1017).
+- **Smoother driving on slower computers.** Traffic is now set to "automatic". When a computer cannot keep up with
+  medium traffic, the game lowers it to low after about 20 seconds of driving, says so, and starts there next
+  time. Your own choice on the Gameplay tab still holds. Cars and pedestrians take less computing, the mirror is
+  drawn in every other frame on a slow machine, and the game frees memory after the previous ride or a
+  performance test (#705, #908).
+- **A steady view from the cab.** The cab no longer sways artificially on straight track. Cant in curves, changes
+  of gradient, acceleration and braking still show (#705).
+- **Physical pedals.** The Logitech G29 works by itself in Advanced controls. Calibrate other pedals under
+  Controls → Physical pedals (#592).
+- **A wrong turn at a terminus.** If you end up at another passenger platform of the terminus, you can serve it
+  and lose 30 points in all, not 150. Backing out and long detours still cost 150 (#1261).
+- **Map.** F2 or a tap on the minimap shows the trip you are driving from terminus to terminus. The cab's minimap
+  shows the route 1.2 km ahead, without later passes through the same place (#1261).
+- **Signals and switches.** At eleven reviewed forks the switch lamp agrees with the tram signal. The lamps of
+  neighbouring switches hang side by side and no longer hide each other. A signal shared by two directions
+  stands before the fork, and doubled signals are drawn once. At Palackého náměstí and four other places trams
+  no longer stop at a signal short of the stop sign (#1252, #1399, #733).
+- **Pedestrians and cars.** On streets with trams people walk on the pavements, not on the rails. Cars in tunnels
+  and people in underpasses and metro vestibules are below ground. Cars no longer drive over the platforms at
+  Želivského and Trojská. People at a stop walk to the doors along the platform, not through the road
+  (#1189, #1244, #556, #1203).
+- **Announcements.** Free rides and timetable runs now say "Přestup na metro", "Přestup na vlak" and "Výstup do
+  vozovky". The pronunciation of several names is corrected, and Nákladové nádraží Žižkov in Olšanská street is
+  announced by platform (#894).
+- **Rails** no longer sink under their bed in places, and they have a groove (#1407).
+- **Wide screens.** The cab's desk is continuous on an ultrawide screen, with no gaps or cut panels (#734).
+
 ## alpha-7 (2026-12-17)
 
 - **Free ride across Prague.** Choose any stop and direction. Set a destination to see the route and let the game

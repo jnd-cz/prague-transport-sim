@@ -57,7 +57,9 @@ FIND = r"""async () => {
 # one drive: from the stop to past the switch's stretch, every step's state where it matters
 DRIVE = r"""async ([startStop, how]) => {
   window.headless = true;
+  const previous = window.game;
   const run = await window.startRun({ seed: 1, startStop, trip: 40, weather: 'dry', obstacles: 'off', temp: 'autumn', autopilot: true, autoSwitch: how === 'radio' });
+  if (run.game === previous) throw Error('speed switch mode reused the previous game');
   const g = run.game, camera = window.camera, view = run.gameView;
   if (how === 'none') g.irc = () => {};
   const sw = g.switches.find((w) => w.speedSwitch && w.fast?.length), q = sw.fast[0], call = view.calls.get(sw);
@@ -96,9 +98,9 @@ def drives(page, line, base):
     if not found:
         return None, []
     out = []
+    # startRun disposes the old views and creates a new seeded game. Load each line's
+    # files once for this test, then drive every mode from the same approach.
     for how in ("radio", "selector", "none"):
-        page.goto(f"{base}/?line={line}", timeout=300000)
-        page.wait_for_function("() => typeof window.startRun === 'function'", timeout=300000)
         out.append(page.evaluate(DRIVE, [found["startStop"], how]))
     return found, out
 

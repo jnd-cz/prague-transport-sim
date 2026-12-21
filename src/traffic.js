@@ -1259,6 +1259,16 @@ export class Traffic {
     }
   }
 
+  // The level lowered while the ride goes on (src/trafficAuto.js): no more come in than the new level's count; those
+  // on the street drive and walk on until they leave. Lower only: the slots and the views were made for the first
+  // level's caps. True when it changed.
+  lowerLevel(name) {
+    const L = TRAFFIC_LEVELS[name];
+    if (!L || L.cars >= this.level.cars) return false;
+    this.level = L; this.counted = null;
+    return true;
+  }
+
   // How many cars and walkers the level puts round (cx, cy): its density times the lane-km and the footway km within
   // REACH (the index's entries, each the 20 m of its road or walk from it: a road's times its lanes), each up to its cap. Counted
   // again every COUNT_EVERY s of the game's clock, and wherever the focus has moved 50 m since (a scene's teleport).

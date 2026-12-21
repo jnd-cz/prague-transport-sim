@@ -14,6 +14,7 @@
     python -P -E tools/headless.py --lines 9,17,22,23,37 --checks lanes    # the cars' lanes on the drawn street: steps, tilts (#1018)
     python -P -E tools/headless.py --lines 9,17,22,23,37 --checks u3 --seeds 1 --player --gpu   # as a player loads (#710)
     python -P -E tools/headless.py --lines city --checks u3,redruns,stops   # the five routes as runs on the city's page (#1308)
+    python -P -E tools/headless.py --lines 17,city@17_39061_261007 --checks u3,stops   # line 17's trip 40 on both pages
 
 The city's page (#1308): `--lines city17` is line 17's route as a run of the timetable over the city's graph (the trip
 from the line game's first stop to its last leaving nearest 08:00, tools/bench/city_run.js open), `--lines city` the
@@ -24,7 +25,11 @@ watcher on the ride's game), traffic (the line game's watcher on the ride's cars
 timetable's trams among the vehicles), giveway (the line game's bench on the city's lanes against the run's route),
 autumn, rain and winter (the stops' watcher in that weather; temperature held at autumn) and lint (the line
 game's lints that read the track, tools/bench/city_lint.js). Its runs are keyed `linecity17-…` in the baselines, a
-matrix of their own beside the line game's.
+matrix of their own beside the line game's. A run named by its trip of the pinned feed, `city@TRIP` (on the feed's
+first day, the line game's service date) or `city@TRIP@YYYY-MM-DD`, drives that trip (tools/bench/city_run.js
+openTrip), keyed `linecity@TRIP…`: `city@17_39061_261007` is the line game's own drive of line 17 (its trip 40, 12:49
+from Levského), where `city17` takes the 07:57 on another shape. Asked with the line game's line of the same trip, the
+counts both keep are set side by side seed by seed (beside_rows, reports/headless/beside.md).
 
 Each run gets a fresh page (`/?line=N&keepgeo`), waits for the loading screen to finish, imports the
 check and awaits it, exactly like tools/bench/batch.html. Results: one JSON per run in reports/headless/
@@ -84,6 +89,7 @@ import json
 import multiprocessing
 import os
 import queue
+import re
 import secrets
 import shutil
 import subprocess
@@ -158,14 +164,40 @@ CITY_CHECKS = ("u3", "redruns", "stops", "load10", "load90", "traffic", "giveway
 CITY_WEATHER = {"autumn": "leaves", "rain": "rain", "winter": "snow"}  # (city_run.js WEATHERS: the ride's weather)
 
 
+# A run named by its trip (#1308): `city@TRIP` the pinned feed's trip by its trip_id on the feed's first day (the line
+# game's service date, as `cityN` takes it), `city@TRIP@YYYY-MM-DD` on another day of the feed (tools/bench/city_run.js
+# openTrip). Line 17's trip 40, the line game's drive (tools/bench/u3.js), is city@17_39061_261007. Its keys are
+# `linecity@TRIP…`; a trip id holds nothing a file name or the page's call could take otherwise.
+CITY_TRIP = re.compile(r"city@([A-Za-z0-9_.+-]+)(?:@(\d{4}-\d{2}-\d{2}))?$")
+
+
 def is_city(line):
     return str(line).startswith(CITY)
+
+
+def city_trip(line):
+    """(trip, day or None) of a run named by its trip, `city@TRIP[@DAY]`; None for anything else."""
+    m = CITY_TRIP.match(str(line))
+    return (m.group(1), m.group(2)) if m else None
+
+
+def city_line(line):
+    """The line game's line a city run is of: N of `cityN`, the trip's line by its id (PID's `17_…`) of `city@TRIP`;
+    None for the line game's lines and a trip id without one. (The page names the trip's line in its result: `route`.)"""
+    if not is_city(line):
+        return None
+    trip = city_trip(line)
+    s = trip[0].split("_")[0] if trip else str(line)[len(CITY):]
+    return s if s.isdigit() else None
 
 
 def city_call(check, line):
     """The page-side call of a check on the city's page; `SEED` substituted as CALLS's."""
     route, weather = line[len(CITY):], CITY_WEATHER.get(check, "dry")
-    opened = f"const B = await import('/tools/bench/city_run.js'); const o = await B.open('{route}', SEED, {{ weather: '{weather}' }});"
+    trip = city_trip(line)
+    opened = ("const B = await import('/tools/bench/city_run.js'); const o = await "
+              + (f"B.openTrip({json.dumps(trip[0])}, SEED, {{ day: {json.dumps(trip[1])}, weather: '{weather}' }});" if trip else
+                 f"B.open('{route}', SEED, {{ weather: '{weather}' }});"))
     if check == "giveway":  # (seedless: the lanes against the run's route, no drive)
         return opened.replace("SEED", "1") + "const x = await B.giveway(); x.route = o; return x;"
     if check == "lint":
@@ -454,7 +486,7 @@ def places(check, r):
 def line_order(line):
     """Lines in their order in a table: the line game's by number, then the city's routes by theirs."""
     s = str(line)
-    return (1, int(s[len(CITY):]) if s[len(CITY):].isdigit() else 0, s) if is_city(s) else (0, int(s) if s.isdigit() else 0, s)
+    return (1, int(city_line(s) or 0), s) if is_city(s) else (0, int(s) if s.isdigit() else 0, s)
 
 
 NEAR = 15  # m: a place counts as the same within this (route metres when there is no x, y)
@@ -566,8 +598,8 @@ def data_matches(lines):
     """Whether data/ holds the manifest's files for these lines (a hand-copied file would mix builds)."""
     man = json.load(open(os.path.join(ROOT, "data", "MANIFEST.json"), encoding="utf-8"))["files"]
     bad = []
-    # (the city's routes read the city's files and their line's, for its stops)
-    want = [f"line{ln[len(CITY):]}." if is_city(ln) else f"line{ln}." for ln in lines] + (["city.", "tram.gtfs"] if any(map(is_city, lines)) else [])
+    # (the city's routes read the city's files and their line's, for its stops; a run named by its trip the city's alone)
+    want = [f"line{ln[len(CITY):]}." if is_city(ln) else f"line{ln}." for ln in lines if not city_trip(ln)] + (["city.", "tram.gtfs"] if any(map(is_city, lines)) else [])
     for name, f in man.items():
         if not any(name.startswith(w) for w in want):
             continue
@@ -1033,6 +1065,54 @@ def player_rows(kept, streamed):
     return rows, bad
 
 
+# counts both pages keep under one name with another meaning, left out of the beside table: the line game's u3 adds the
+# AI trams' facing switches to ours (counts), the city's counts ours alone
+NOT_BESIDE = {"u3": {"switches"}}
+
+
+def beside_rows(results, runs=None):
+    """The line game's runs beside the city's of the same line (#1308), seed by seed, per check each count both keep
+    with the same meaning: what the city's page gives where the line game's drive gave its numbers, before the line
+    game goes (gate 3, #1461). `runs`: per city job the run its page drove (the result's `route`: trip, line, departure,
+    day); a city run pairs with line N when it is of line N (the page's word, else `cityN`, else the trip id's). Like for
+    like only where the city's run is the line game's trip (`city@TRIP`: line 17's trip 40 is city@17_39061_261007).
+    Returns the rows (none without a pair)."""
+    runs = runs or {}
+
+    def of(job):
+        r = runs.get(job) or {}
+        return str(r["line"]) if r.get("line") is not None else city_line(job[0])
+
+    def fmt(v):
+        return "–" if v is None else f"{v:g}" if isinstance(v, float) else str(v)
+
+    games = {j[0] for j in results if not is_city(j[0])}
+    pairs = sorted({(of(j), j[0]) for j in results if is_city(j[0]) and of(j) in games},
+                   key=lambda p: (line_order(p[0]), line_order(p[1])))
+    rows = []
+    for game, city in pairs:
+        took = sorted({(r.get("trip"), r.get("date"), r.get("dep")) for j, r in runs.items() if j[0] == city and r},
+                      key=str)
+        trip = "; ".join(f"trip {t} of {d}" + (f", {int(s) // 3600:02d}:{int(s) // 60 % 60:02d}" if num(s) else "")
+                         for t, d, s in took) or "its trip not reported"
+        checks = sorted({j[1] for j in results if j[0] == game} & {j[1] for j in results if j[0] == city})
+        if not checks:
+            continue
+        rows += ([""] if rows else []) + [f"Line {game} in the line game beside {city} on the city's page ({trip}):", "",
+                                          "| check | count | seeds | line game | city's page |", "|---|---|---|---|---|"]
+        for check in checks:
+            seeds = sorted({j[2] for j in results if j[0] in (game, city) and j[1] == check})
+            a, b = ([results.get((ln, check, s)) or {} for s in seeds] for ln in (game, city))
+            have_a, have_b = set().union(*a), set().union(*b)
+            for k in sorted((have_a & have_b) - NOT_BESIDE.get(check, set())):
+                va, vb = (" / ".join(fmt(c.get(k)) for c in side) for side in (a, b))
+                rows.append(f"| {check} | {k} | {'/'.join(map(str, seeds))} | {va} | {vb} |")
+            for who, only in (("line game", have_a - have_b), ("city's page", have_b - have_a)):
+                if only - {"error"}:
+                    rows.append(f"| {check} | only the {who}'s: {', '.join(sorted(only - {'error'}))} | | | |")
+    return rows
+
+
 def choose_baseline(base, stored_places, results, main_rev, want, measure=True, store=baseline_store):
     """What each run compares with, when no checkpoint is named (#282, #709): main's own at the merge base, this
     machine's or published; for a run without one, what this machine measured there, or a measurement now (a seeded
@@ -1154,7 +1234,8 @@ def recover(jobs, folder, identity, player, separate):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--lines", default="17", help="the line games' (17), or a route as a run on the city's page (city17; "
-                    "city: the five lines' routes, #1308)")
+                    "city: the five lines' routes, #1308), or a run by its trip of the pinned feed (city@17_39061_261007, "
+                    "line 17's trip 40 in the line game; city@TRIP@YYYY-MM-DD on another day of the feed)")
     ap.add_argument("--checks", default="u3,redruns", help="u3, redruns, stops, autumn, rain, winter, load10, load90, traffic, lint, canted, crossing, surfaces, spacing, heights, lanes")
     ap.add_argument("--seeds", help=f"default 1-3; {SPREAD_SEEDS} with --baseline or --compare (the seed spread)")
     # (a free port by default: a run beside another, or queued behind one, found the fixed 8745 taken and ended, #728)
@@ -1219,8 +1300,9 @@ def main():
     names = [x.strip() for x in a.lines.split(",") if x.strip()]
     names = [n for x in names for n in ([CITY + r for r in CITY_ROUTES] if x == CITY else [x])]
     for x in names:
-        if is_city(x) and not x[len(CITY):].isdigit():
-            raise SystemExit(f"not a route on the city's page: {x!r} (city17: line 17's route, city: the five)")
+        if is_city(x) and not x[len(CITY):].isdigit() and not city_trip(x):
+            raise SystemExit(f"not a route or a run on the city's page: {x!r} (city17: line 17's route, city: the five, "
+                             "city@17_39061_261007: a trip of the pinned feed, city@TRIP@YYYY-MM-DD: on that day)")
         if is_city(x) and (no := [c for c in checks if c not in CITY_CHECKS]):
             raise SystemExit(f"{', '.join(no)}: not on the city's page: they read the line game's own build; "
                              f"its checks are {', '.join(CITY_CHECKS)} (#1308)")
@@ -1236,7 +1318,7 @@ def main():
                              f"{dirty or 'data differs: ' + ', '.join(bad)}")
     if a.compare and (bad := data_matches(lines)):
         print(f"note: data/ differs from data/MANIFEST.json ({', '.join(bad)}): comparing unpublished data")
-    results, found, streamed = {}, {}, {}
+    results, found, streamed, drove = {}, {}, {}, {}
     server, url = (None, a.url) if a.url else serve(a.port)
     failed, t0 = 0, time.time()
 
@@ -1254,6 +1336,8 @@ def main():
         else:
             results[job] = counts(check, r)
             found[job] = places(check, r)
+            if isinstance(r.get("route"), dict):  # (the run a city page drove, for the beside table)
+                drove[job] = r["route"]
         name = key_of(*job) + tag + ".json"
         record = {"line": line, "check": check, "seed": seed, "seconds": secs, "load": load, "ok": ok,
                   "time": time.strftime("%Y-%m-%dT%H:%M:%S"), "result": r}
@@ -1316,6 +1400,8 @@ def main():
                 else:
                     results[job] = counts(job[1], r)
                     found[job] = places(job[1], r)
+                    if isinstance(r.get("route"), dict):
+                        drove[job] = r["route"]
                 print("reuse", key_of(*job) + tag, flush=True)
             reused = len(saved)
             print(f"{reused}/{total} verified results reused", flush=True)
@@ -1378,6 +1464,11 @@ def main():
                 print(f"note: run times not kept ({e})")
     print(f"{total - failed}/{total} passed in {time.time() - t0:.0f} s ({a.jobs} at once); "
           f"results in {os.path.relpath(a.out, ROOT)}")
+    # (the line game's runs beside the city's of the same line, where both were asked, #1308)
+    if rows := beside_rows(results, drove):
+        print("\n" + "\n".join(rows))
+        with open(os.path.join(a.out, "beside.md"), "w", encoding="utf-8") as f:
+            f.write("\n".join(rows) + "\n")
     if a.player:
         rows, unexplained = player_rows(results, streamed)
         failed += unexplained

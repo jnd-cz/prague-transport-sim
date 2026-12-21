@@ -115,6 +115,7 @@ import { CityPerfTest, PerfOverlay, offerPerf } from './perfTest.js';
 import { PerfReport } from './perfReport.js';
 import { PerfStrip } from './perfStrip.js';
 import { GFX, setting } from './gfx.js';
+import { AUTO, TrafficAuto, autoLevel, keepVerdict } from './trafficAuto.js';
 
 const STEP = 1 / 60;  // s: the simulation's step
 const FIRST = 250;    // m round the tram held before the page opens (tiles of 500 m: four at most)
@@ -450,7 +451,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       if (!dayCtx) throw new Error('no timetable read');
       // (the turns by its vehicle's plan, as the timetable's trams have theirs, where that has no reversal; else as a
       // one-ended car drives them: forward only, #1247)
-      const at = runOf(dayCtx.day, tripId), F = dayFleet(dayCtx), fv = at && F.vehicles.find((v) => v.trips[0].id === at.vehicle.trips[0]);
+      const at = runOf(dayCtx.day, tripId), v0 = at?.vehicle.trips[0], F = dayFleet(dayCtx, v0), fv = at && F.vehicles.find((v) => v.trips[0].id === v0);
       run = runRoute(dayCtx.day, new Map(dayCtx.routes.routes.map((r) => [r.shape, r])), forward(Ways, graph, dayCtx.speeds.dir), tripId, Infinity, fv ? F.plan(fv) : null,
         { depot: q0.get('depot') === '1' });
       if (run.error) throw new Error(run.error);
@@ -695,7 +696,11 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // the cars and the walkers round our tram (#1193, src/cityTraffic.js): the city's lanes, read once a page, at the
   // menu's level (`&traffic=` over it; `off` or `&cars=0`: none)
   let traffic = null;
-  const level = q.get('traffic') || $('optTraffic').value;
+  // ("automatic": Medium, or Low where this device holds a verdict; a ride at Medium is judged as it drives, the
+  // frame below. A seeded or headless ride is Medium and never judged: src/trafficAuto.js)
+  const levelAsked = q.get('traffic') || $('optTraffic').value, auto = levelAsked === AUTO ? autoLevel({ bench }) : null;
+  let level = auto ? auto.level : levelAsked;
+  const judge = auto && !bench && level === 'medium' ? new TrafficAuto() : null;
   if (level !== 'off' && q.get('cars') !== '0') {
     try {
       const files = await (S.carFiles ??= readCarFiles(load));
@@ -1295,6 +1300,14 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       logged = log?.frame(now, ride.s, renderer.info.render, simmed, previous) ? log : null;
       // (the automatic render scale reads the same frames, but a performance test's: it measures at one scale, #1313)
       if (!test.test) { const turn = S.menu?.autoScale(now); if (turn) S.rescale = turn; }
+      // (the automatic traffic level: Medium overloads this machine, the ride goes on at Low and the device keeps it)
+      const v = judge && traffic && !test.test ? judge.frame(now, simMs) : null;
+      if (v && traffic.traffic.lowerLevel(v.level)) {
+        level = v.level;
+        keepVerdict(v);
+        S.perfLog.meta.traffic = level; S.perfLog.meta.trafficAuto = { from: 'medium', at: Math.round(clock), ...v };
+        game.msg(t('traffic.lowered'), 'info', 10);
+      }
     }
     if (mirrorShown() && !insp) {
       const m0 = performance.now();
@@ -1310,6 +1323,8 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // (`paused`: the frames step nothing, a test steps; the player's pause is game.paused)
   const api = { ride, tram, model, view, opened, lists, posts, trams, junctions, traffic, crowd, people, get heads() { return heads; }, switchLamps, trackSigns, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, overlay, paused: false,
     get time() { return time; }, set time(v) { time = v; game.clock = v; },
+    // (what the menu's traffic level became: asked, the level now, why, and the judge's last window and verdict)
+    get trafficAuto() { return { asked: levelAsked, level: traffic ? level : 'off', why: auto?.why ?? 'chosen', seen: judge?.seen ?? null, verdict: judge?.verdict ?? null }; },
     get pilot() { return page.pilot; }, set pilot(v) { page.pilot = v; game.autopilot = !!v; },
     step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); sWas = null; pose(); trams?.pose(); poseDriver(); }, // (drawn where they stop)
     skip, get fast() { return fast; } };
@@ -1432,12 +1447,15 @@ async function readDay(load, graph, date) {
 }
 
 // the day's vehicles over the graph (src/cityRuns.js), planned once a day with the player's among them (#1247: its run
-// takes its vehicle's turns, and the others plan their tracks with it there)
-function dayFleet(ctx) {
-  if (ctx.fleet) return ctx.fleet;
+// takes its vehicle's turns, and the others plan their tracks with it there; planned again for the player's vehicle,
+// `ours` by its first trip, where the plan gave that one a spare track: Fleet's `ours`, #1017)
+function dayFleet(ctx, ours = null) {
+  const spare = (F) => F.vehicles.some((v) => v.trips[0].id === ours && F.plan(v)?.some((m) => m.spare));
+  if (ctx.fleet && (!ours || ctx.fleet.ours === ours || !spare(ctx.fleet))) return ctx.fleet;
+  if (!ctx.fleet && ours) { dayFleet(ctx); return dayFleet(ctx, ours); }
   const { routes, truth, day, rests, ways, limits } = ctx;
   // (the limits: the trams drive at the track's and wait at the stops for their departures, #1195)
-  const fleet = new Fleet(ways, routes.routes, day, { rests, single: truth.singleCars, limits });
+  const fleet = new Fleet(ways, routes.routes, day, { rests, single: truth.singleCars, limits, ours });
   const t0 = performance.now(), w = fleet.restStats().all;
   console.log(`free ride: ${fleet.vehicles.length} vehicles of ${day.date}'s timetable (read in ${day.ms} ms, planned in ${Math.round(performance.now() - t0)} ms); ` +
     `${w.stands} waits on the termini's tracks: ${w.preferred} on their line's, ${w.moved} moved to another, ${w.held} held behind one leaving later ` +

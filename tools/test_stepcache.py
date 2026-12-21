@@ -8,6 +8,9 @@ line's steps from its own thread, each keep saving hashes.json, while the steps'
 """
 import json
 import os
+from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -321,6 +324,102 @@ class TracedTwice(unittest.TestCase):
         self.assertEqual(second, "[2, 2, False, ['one', 'two']]")
         self.assertEqual(list(rec.get("sections", {}).get("data/truth.json", {})), ["one", "two"])   # (the step's record)
         self.assertTrue(rec["inputs"]["data/truth.json"].startswith(stepcache.SECTIONS))
+
+
+class SnapshotGroups(unittest.TestCase):
+    """Run the actual source readers under the step tracer, including a spawned worker (#1462)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        for folder in ("tools", "snapshots", "raw"):
+            (self.root / folder).mkdir()
+        for module in ("stepcache", "sources", "dtm_packages"):
+            shutil.copy(Path(TOOLS) / f"{module}.py", self.root / "tools")
+        self.raw = self.root / "raw/map"
+        self.raw.write_bytes(b"map")
+        self.pin("first")
+        self.enterContext(mock.patch.dict(os.environ))
+        self.cache = stepcache.Cache(self.root)
+
+    def pin(self, sid, date="261104", extra=(), month="20261031"):
+        osm = [f"raw/map-{date}.osm.pbf", *extra]
+        dtm = [f"raw/dtm/VS_CZ010_MOMC_500054_{month}_ZPS_OPL.gpkg.zip"]
+        groups = [{"name": name, "files": [{"path": p} for p in paths]}
+                  for name, paths in (("osm", osm), ("dtm", dtm), ("reference", [f"{sid}.pdf"]))]
+        folder = self.root / "snapshots"
+        (folder / "CURRENT").write_text(sid, encoding="utf-8")
+        (folder / f"{sid}.json").write_text(json.dumps({"id": sid, "groups": groups}), encoding="utf-8")
+
+    def trace(self, body):
+        tool = self.root / "tools/read.py"
+        tool.write_text("""import sys, multiprocessing
+from pathlib import Path
+root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root / 'tools'))
+import sources, dtm_packages
+if __name__ == '__main__':
+""" + "".join(f"    {line}\n" for line in body.splitlines()), encoding="utf-8")
+        record = self.cache.tmp_record("read")
+        cmd = self.cache.command([sys.executable, "-I"], tool.name, [], record)
+        run = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.returncode, 0, run.stderr[-2000:])
+        rec = self.cache.save("read", record)
+        self.assertIsNone(self.cache.why(rec))
+        return rec
+
+    def test_reference_only_hit_and_raw_miss(self):
+        rec = self.trace("""assert sources.dated('osm', root) == 'state 2026-11-04'
+assert dtm_packages.snapshot_months(root) == {'500054': '20261031'}
+(root / 'result').write_bytes((root / 'raw/map').read_bytes())""")
+        self.assertEqual(set(rec["source_groups"]), {"osm", "dtm"})
+        self.pin("book")
+        (self.root / "result").unlink()
+        hit, why = self.cache.match("read")
+        self.assertIsNone(why)
+        self.cache.restore(hit)
+        self.assertEqual((self.root / "result").read_bytes(), b"map")
+        self.raw.write_bytes(b"different map")
+        self.assertIn("raw/map", self.cache.why(rec))
+
+    def test_date_file_list_and_missing_manifest(self):
+        rec = self.trace("sources.dated('osm', root)")
+        self.pin("other", month="20261130")
+        self.assertIsNone(self.cache.why(rec))
+        self.pin("new", date="261105")
+        self.assertIn("group osm", self.cache.why(rec))
+        self.pin("new", extra=["raw/map-notes.txt"])
+        self.assertIn("group osm", self.cache.why(rec))
+        (self.root / "snapshots/new.json").unlink()
+        self.assertIsNotNone(self.cache.why(rec))
+
+    def test_whole_and_mixed_reads_keep_both_inputs(self):
+        for body in ("sources._snapshot(root)", "sources.dated('osm', root)\nsources._snapshot(root)",
+                     "(root / 'snapshots/CURRENT').stat()\nsources.dated('osm', root)"):
+            with self.subTest(body=body):
+                self.pin("first")
+                rec = self.trace(body)
+                self.assertNotIn("source_groups", rec)
+                self.assertIn("snapshots/first.json", rec["inputs"])
+                self.pin("book")
+                self.assertIsNotNone(self.cache.why(rec))
+
+    def test_worker_group_and_whole_reader(self):
+        for reader in ("sources.dated, args=('zps', root)", "sources._snapshot, args=(root,)"):
+            self.pin("first")
+            rec = self.trace(f"""sources.dated('osm', root)
+p = multiprocessing.Process(target={reader})
+p.start()
+p.join()
+assert p.exitcode == 0""")
+            self.pin("book")
+            if "dated" in reader:
+                self.assertIsNone(self.cache.why(rec))
+                self.pin("new", month="20261130")
+                self.assertIn("group dtm", self.cache.why(rec))
+            else:
+                self.assertIsNotNone(self.cache.why(rec))
 
 
 class MachineDir(unittest.TestCase):
