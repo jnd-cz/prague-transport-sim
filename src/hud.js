@@ -264,7 +264,8 @@ export class Hud {
       `${K('info.accel')} ${tram.a.toFixed(2)} · ${t('info.lateral')} ${(game.latAcc || 0).toFixed(1)} m/s²`,
       `${K('info.grade')} ${(tram.grade * 1000 >= 0 ? '+' : '') + Math.round(tram.grade * 1000)} ‰ · ${Math.round(game.profile.height(tram.s))} ${t('info.altitude')}`,
       `${K('info.adhesion')} ${t(`adh.${game.weather}`)} μ ${tram.mu.toFixed(2)} · ${K('info.sand')} ${Math.round(tram.sand * 100)} %`,
-      `${K('info.switch')} ${sw && sw.s - tram.s < 300 ? `${Math.round(sw.s - tram.s)} m · ${t(`dirShort.${sw.pos === 'straight' ? 'straight' : sw.divSide}`)}` : '—'}`,
+      `${K('info.switch')} ${sw && sw.s - tram.s < 300 ? `${Math.round(sw.s - tram.s)} m · ${t(`dirShort.${sw.pos === 'straight' ? 'straight' : sw.divSide}`)}${
+        sw.receiver ? ` · ${t('info.receiver', { m: Math.round(sw.receiver) })}${sw.receiverBy ? t(`info.receiverBy.${sw.receiverBy.kind}`) : ''}` : ''}` : '—'}`,
     ].filter(Boolean).join('<br>'));
 
     // assist chips
@@ -290,9 +291,12 @@ export class Hud {
         const d = Math.round(sig.s - tram.s);
         const dir = sig.show?.goDir;
         const way = sig.state !== 'stop' && ['left', 'straight', 'right'].includes(dir) ? ' · ' + t(`dirShort.${dir}`) : '';
+        // (its head shows another side than ours, #1254: both named)
+        const ag = sig.show?.against;
         const text = sig.gauntlet
           ? t('chip.gauntlet', { d, state: t(sig.state === 'go' ? 'gaunt.go' : 'gaunt.wait') })
-          : t('chip.signal', { d, state: t(`sig.${sig.state}`) }) + way;
+          : ag ? t('chip.signalAgainst', { d, shows: t(`dirShort.${ag.shows}`), need: t(`dirShort.${ag.need}`) })
+            : t('chip.signal', { d, state: t(`sig.${sig.state}`) }) + way;
         chips.push(`<div class="chip ${sig.state === 'go' ? 'ok' : 'bad'}">${text}</div>`);
       }
       if (ahead) chips.push(`<div class="chip">${t('chip.limit', { v: ahead.v, d: Math.round(ahead.d) })}</div>`);

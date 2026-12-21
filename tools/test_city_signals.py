@@ -38,6 +38,7 @@ import city_signals as bench  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 NEEDS = ["city.junctions.json", "city.placement.json", "city.routes.json", "city.speeds.json", "city.depots.json", "tram.gtfs.zip", "tiles.json", "line23.json", "line37.json"]
 AT = 8 * 3600
+OWN_RECEIVERS = 15  # the switches with a receiver of their own (src/switchRadio.js placeReceivers; graph dc3f5662)
 
 MODULE = """async () => {
   const { CityJunctions } = await import('/src/cityJunctions.js');
@@ -218,6 +219,53 @@ PALACKEHO = """async () => {
   return out;
 }"""
 
+# One request at a junction (#1254), on the same ride: the platform's head shows the side switch 1523 lies in, and our
+# run goes straight. The switch's receiver lies where a tram stands at the platform (src/switchRadio.js placeReceivers).
+# With the switch lying left and held for another tram, the chip names both ways, the head is a stop to us while its
+# face goes on showing go to the left, and the autopilot stands; let go, our radio sets it and the tram leaves.
+ONE_REQUEST = """async () => {
+  await window.perfTest.start();
+  const A = window.ride, G = A.game, R = A.ride, J = A.junctions;
+  A.paused = true;
+  const { receiverOf, RECEIVER, RECEIVER_MAX } = await import('./src/switchRadio.js');
+  const platform = '6657426215@761+', sw = R.graph.switches.get(1523), left = 1543, through = 1572;
+  const own = [...R.graph.switches.values()].filter((w) => w.receiver !== undefined);
+  const n0 = G.nextSwitch();
+  const out = { forks: [...J.forks.keys()], own: own.length, inRange: own.every((w) => w.receiver > RECEIVER && w.receiver <= RECEIVER_MAX),
+    kinds: own.map((w) => w.receiverBy.kind).sort().join(' '), trunk: R.nextSwitch().sw.trunk,
+    receiver: +receiverOf(sw).toFixed(2), by: sw.receiverBy?.kind, tip: +(n0.s - R.s).toFixed(1), chipReceiver: +n0.receiver.toFixed(2) };
+  const sig = () => G.signals.find((x) => x.key === platform && x.s > R.s - 1);
+  const head = A.heads.get(platform).userData.head;
+  out.head = +(sig().s - R.s).toFixed(1);
+  // (held for another tram, lying left)
+  const other = { held: [] };
+  R.place.unlock(); sw.lock = other; sw.set = left; sw.until = 0;
+  const s0 = R.s, passed0 = G.signalsPassed.length;
+  let moved = 0;
+  for (let i = 0; i < 30 * 90; i++) {
+    A.step(1 / 30);
+    const g = sig();
+    moved = Math.max(moved, R.s - s0);
+    if (!g) break;
+    if (!out.held && J.groupAspect(g.jn) === 'go') {
+      const f = J.face(head, G), c = G.nextSwitch();
+      out.held = { state: g.state, against: g.show.against, face: [f.aspect, f.goDir], chip: [c.needSide, c.curSide], need: c.need >= 0 };
+    }
+  }
+  out.stood = { moved: +moved.toFixed(2), wrong: R.place.log.wrong, passed: G.signalsPassed.length - passed0, lies: sw.set === left };
+  // (let go: the tram, standing past the receiver, asks)
+  sw.lock = null;
+  const tip = n0.s;
+  for (let i = 0; i < 30 * 150 && R.s < tip + 5; i++) {
+    A.step(1 / 30);
+    const g = sig();
+    if (g && !out.asked && sw.set === through) { const c = G.nextSwitch(); out.asked = { moved: +(R.s - s0).toFixed(2), ours: sw.lock === R.place, chip: [c.needSide, c.curSide] }; }
+    if (g && g.s - R.s < 0.5 && !out.atHead) out.atHead = { state: g.state, against: g.show.against, still: sw.still, face: J.face(head, G).goDir };
+  }
+  out.free = { past: R.s >= tip + 5, wrong: R.place.log.wrong, passed: G.signalsPassed.length - passed0 };
+  return out;
+}"""
+
 # the heads along the route lit (their lamps' colour, src/models.js makeTramSignal), after the frame drew them
 HEADS = """async () => {
   await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
@@ -375,6 +423,35 @@ class CitySignals(unittest.TestCase):
         self.assertEqual(r["passes"], ["straight", "left", "straight"])
         self.assertEqual(r["platform"], {"left": "LB", "straight": "MB"})
         self.assertEqual(r["next"], {"straight": "MB", "right": "RB", "stop": "LR"})
+
+    def test_1c_one_request(self):
+        self.page.goto(self.url + "/?line=city")
+        self.page.wait_for_function("() => window.perfTest && window.cityPage?.ride")
+        r = self.page.evaluate(ONE_REQUEST)
+        print(f"\n  one request at Palackého náměstí: {r}", file=sys.stderr)
+        self.assertEqual(self.errors, [])
+        # (the receivers: the platform's, where the tram stands; the others within what practice gives)
+        self.assertEqual(r["trunk"], 1523)
+        self.assertEqual(r["forks"], ["6657426215@761+"], "the heads that show a switch's side: each needs its receiver before its stop line")
+        self.assertEqual((r["own"], r["inRange"]), (OWN_RECEIVERS, True), r["kinds"])
+        self.assertEqual(r["by"], "signal")
+        self.assertAlmostEqual(r["receiver"], 34.86, delta=0.05)
+        self.assertEqual(r["chipReceiver"], r["receiver"])
+        self.assertLess(r["tip"], r["receiver"] - 1, "the tram at the platform stands before its switch's receiver")
+        # (held against us: one request named, the head a stop to us, its face the junction's)
+        h = r.get("held")
+        self.assertTrue(h, "the head's group never went while the switch was held")
+        self.assertEqual(h["chip"], ["straight", "left"], "the chip's route is the run's way, not the way the switch lies in")
+        self.assertTrue(h["need"])
+        self.assertEqual((h["state"], h["against"]), ("stop", {"shows": "left", "need": "straight"}))
+        self.assertEqual(h["face"], ["go", "left"])
+        self.assertEqual(r["stood"], {"moved": 0.0, "wrong": 0, "passed": 0, "lies": True}, "the autopilot left on a head showing the other side")
+        # (let go: asked from where it stands, gone on its own side)
+        self.assertEqual(r["asked"], {"moved": 0.0, "ours": True, "chip": ["straight", "straight"]})
+        self.assertEqual(r["atHead"]["against"], None)
+        self.assertEqual((r["atHead"]["still"], r["atHead"]["face"]), (True, "straight"))
+        self.assertNotEqual(r["atHead"]["state"], "stop")
+        self.assertEqual(r["free"], {"past": True, "wrong": 0, "passed": 0})
 
     def test_2_run_among_the_trams(self):
         self.open("23")

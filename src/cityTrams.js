@@ -293,8 +293,8 @@ export class CityTrams {
       // (behind a tram on its track: the first switch past that one's tail it takes first and holds, so this one plans
       // to stand before that switch's receiver until it is let go; else it learnt of the hold at the receiver and
       // braked up to 4.9 m/s² there, the second out of Kotlářka's loop)
-      const at = n.place.facingAhead(lead, REQUEST);
-      if (at !== null && at - RECEIVER > s0 - 0.5) this._hold(at - RECEIVER - s0, 'switch');
+      const at = n.place.facingAhead(lead, REQUEST, true);
+      if (at !== null && at > s0 - 0.5) this._hold(at - s0, 'switch');
     }
     const room = H.room;
     // the step: no further than the room, braking to its end, its speed growing by START at most

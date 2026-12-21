@@ -211,7 +211,7 @@ FOCUSED = {
     "test_people.py": ["--synthetic"],
     "test_ground_mesh.py": ["--synthetic"],
     "test_run_passengers.py": ["--transfer"],
-    "test_city_signals.py": ["CitySignals.test_1_module", "CitySignals.test_1b_reference_heads"],
+    "test_city_signals.py": ["CitySignals.test_1_module", "CitySignals.test_1b_reference_heads", "CitySignals.test_1c_one_request"],
     "test_touch.py": ["--phone"],
 }
 

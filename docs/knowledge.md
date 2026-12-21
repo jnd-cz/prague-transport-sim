@@ -3360,6 +3360,23 @@ Review these when realism matters; most move into the build in M2.
   and signals' standing zones) are the menu's other mode, which keeps its own way of setting a switch; the city's
   trams use the receiver in both. On the radio the player's switch key picks the way out of the corner ahead (the
   route's by default) until its receiver sends it, the minimap drawing the way picked (src/rideGame.js _choose).
+- **One request at a junction** (#1254; the maintainer, 2026-12-21, on the reference ride at Palackého náměstí: the
+  chip read "route left, switch left" on a run going straight, then both straight, and "if the driver intends to go
+  straight then it shouldn't continue with signal showing other direction"). Three things said three different ways
+  there: the chip's route was the way the switch lay in (a run has no guide), the radio asked for the run's way only
+  20 m before the tip, and the tram stands 32.8 m before it at the platform, whose head shows the switch's side (#1382).
+  Now: the chip's route is the way the radio sends (`RideGame.nextSwitch` `need`, guided or on a run). A switch's
+  receiver lies where a tram stands before it, when that is within what practice gives (20 to 35 m before the tip: a
+  stop's stop point, or 3 m before a signal's stop line; 2 m before that place): 15 of the graph's 1075 switches, 11
+  by a stop and 4 by a head, the others keep 20 m (`src/switchRadio.js` `placeReceivers`; F8's switch line and
+  `game.nextSwitch().receiver` name it). Nobody has seen where these receivers lie: it is the game's reading, and the
+  maintainer's other reading (the tram registers with the controller before the switch is thrown) gives the same
+  picture at the head. A head that shows its switch's side is a stop to a tram whose way the switch does not lie in
+  (`CityJunctions.against`: ours by the radio's request, a timetable tram's by its route): the face goes on showing
+  the junction's go and the switch's side, the chip names both ("shows left, our way straight"), the autopilot and the
+  timetable's trams stand. Passing such a head is not counted as a signal passed at stop: the tip stops the tram, as
+  before. With the contacts in the wire our tram is not held to it: the contact is worked past the head. One head in
+  the city shows its switch's side (the platform's at Palackého náměstí from Výtoň).
 - **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
   what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
   road edges. Measured on the city (main `27342369`, data 2026-12-09a; 54,379 edges, 307,261 stations, 3,044 km):

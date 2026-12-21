@@ -18,7 +18,7 @@
 //
 // Past the route's ends (the run-in and run-out the line file draws beyond its termini, `pathExt`, which its route
 // pieces do not cover) the place has no edge: `edge` is null and `s` runs on.
-import { frogOf } from './switchRadio.js';
+import { frogOf, receiverOf } from './switchRadio.js';
 
 export class TrackPlace {
   // `route`: GraphRoute; `s`: where it starts; `length`: the tram's (m), for the switches it holds; `locking`: its route
@@ -126,7 +126,8 @@ export class TrackPlace {
   // A route request: the route's leg asked of every switch it faces within `reach` m ahead, those within `lockWithin`
   // m (its receiver passed) and so held for it; of the ones further on, a switch another tram holds or stands over is
   // where it must wait: `waitAt`, `receiver` m before its tip (#1254). The route position of the first one asked that
-  // stays against it (a tram over it, another's request), or null.
+  // stays against it (a tram over it, another's request), or null. With a `receiver` (the general one, RECEIVER) each
+  // switch's own counts (src/switchRadio.js receiverOf): `lockWithin` is then as much further as its own lies.
   requestAhead(reach, lockWithin = Infinity, receiver = 0) {
     const P = this.route.pieces, by = this.locks ? this : null;
     this.waitAt = null;
@@ -135,26 +136,28 @@ export class TrackPlace {
       const p = P[i], d = p.s1 - this._s, sw = p.facing;
       if (d > reach) break;
       if (!sw) continue;
-      if (d > lockWithin) {
-        if (!sw.freeFor(by)) { this.waitAt = p.s1 - receiver; return null; }
+      const own = receiver ? receiverOf(sw) : 0;
+      if (d > lockWithin + own - receiver) {
+        if (!sw.freeFor(by)) { this.waitAt = p.s1 - own; return null; }
         continue;
       }
       // (at its receiver while another tram holds it or stands over it: it waits there, whichever way it lies; past it
       // the front is in: it goes on)
-      if (receiver && d > receiver - 0.5 && !sw.freeFor(by)) { this.waitAt = p.s1 - receiver; return null; }
+      if (own && d > own - 0.5 && !sw.freeFor(by)) { this.waitAt = p.s1 - own; return null; }
       if (!sw.request(p.leg, by)) return p.s1;
     }
     return null;
   }
 
-  // the route position of the first switch it faces between `from` and `to` m ahead, or null
-  facingAhead(from, to) {
+  // the route position of the first switch it faces between `from` and `to` m ahead, or null; `receiver`: of that
+  // switch's receiver
+  facingAhead(from, to, receiver = false) {
     const P = this.route.pieces;
     if (this.beyond) return null;
     for (let i = this.i; i < P.length - 1; i++) {
       const d = P[i].s1 - this._s;
       if (d > to) break;
-      if (P[i].facing && d > from) return P[i].s1;
+      if (P[i].facing && d > from) return P[i].s1 - (receiver ? receiverOf(P[i].facing) : 0);
     }
     return null;
   }
