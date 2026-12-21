@@ -91,7 +91,10 @@ class AnswerKey(unittest.TestCase):
         orders = self.path("orders")
         os.makedirs(orders, exist_ok=True)
         with open(os.path.join(orders, "sat.order.json"), "w", encoding="utf-8") as f:
-            json.dump({"name": "sat.zip", "day": "20260110", "pieces": [["t1", "t4"], ["t7", "t8"]]}, f)
+            json.dump({"name": "sat.zip", "day": "20260103", "pieces": [["t1", "t4"], ["t7", "t8"]]}, f)
+        # (and one released after the guess's first day, 2026-01-05: not borrowed by it, only with every order)
+        with open(os.path.join(orders, "20260110-20260123-x.order.json"), "w", encoding="utf-8") as f:
+            json.dump({"name": "x.zip", "day": "20260110", "pieces": [["t1", "t7"], ["t8", "t4"]]}, f)
         out, js = io.StringIO(), self.path("m.json")
         old, V.read_facts = V.read_facts, lambda *a, **k: self.facts
         try:
@@ -106,6 +109,8 @@ class AnswerKey(unittest.TestCase):
         with open(js, encoding="utf-8") as f:
             got = json.load(f)["guesses"]["guess.zip"]
         self.assertEqual(got["ownOrder"]["joins"]["stitched"], {"right": 0, "wrong": 2})
+        self.assertEqual((got["orders"], got["joins"]["missed"]), (1, 0))
+        self.assertEqual(got["allOrders"]["layout"], "20260110-20260123-x.order.json")
         self.assertEqual(len(got["variants"]), len(K.VARIANTS))
 
 

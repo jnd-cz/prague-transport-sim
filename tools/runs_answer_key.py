@@ -8,6 +8,8 @@ PID's file lays out run by run only the day type a feed is released on (#985, #1
 (`--date`, default the key feed's first day) is read with its own order: those runs are the answer key. Each `--guess`
 feed reads the same day as the page would: the run order borrowed from the orders given (`--orders DIR` of
 `*.order.json`, or `--layout FILE`, repeatable; tools/vehicle_runs.py choose_layout), the rest by rule 2's stitches.
+Only the orders of feeds released by the guess's own first day are borrowed (what the page had when it guessed; an
+order's day is its file name's first eight digits, else its "day"); `--variants` adds the guess with every order given.
 Trips are matched by id, else by line, first and last stop and times (a feed may renumber a trip).
 
 Reported per guess: trips shared, runs and vehicle stretches against the key's, runs identical, the joins (a trip's
@@ -24,6 +26,7 @@ import glob
 import json
 import os
 import sys
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vehicle_runs as V  # noqa: E402
@@ -33,6 +36,22 @@ VARIANTS = [(r, g) for r in (250.0, 400.0, 600.0) for g in (1800, 3600, 5400)]
 
 def sig(t):
     return (t.line, t.first, t.dep, t.last, t.arr)
+
+
+def order_day(path):
+    """The day an order was released on (YYYYMMDD): its file name's first eight digits, else its "day"."""
+    b = os.path.basename(path)
+    if b[:8].isdigit():
+        return b[:8]
+    with open(path, encoding="utf-8") as f:
+        return str(json.load(f).get("day", ""))
+
+
+def first_day(path):
+    """A feed's first day (YYYYMMDD) from its feed_info.txt, '' without one."""
+    with zipfile.ZipFile(path) as z:
+        fd = V.feed_dates(z)
+    return fd[0] if fd else ""
 
 
 def read_day(path, date, facts, layouts=(), radius=V.RADIUS, gap=V.GAP):
@@ -115,7 +134,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     facts = V.read_facts()
     paths = a.layout + (sorted(glob.glob(os.path.join(a.orders, "*.order.json"))) if a.orders else [])
-    layouts = [V.read_layout(p) for p in paths]
+    layouts = [(order_day(p), V.read_layout(p)) for p in paths]
     key = read_day(a.key, a.date, facts)
     date = key[3]
     released = sum(t.release for t in key[0])
@@ -124,16 +143,21 @@ def main(argv=None):
           + ("" if released == len(key[0]) else f" (not its release day: {released} of its trips run on it)"))
     out = {"date": date.isoformat(), "key": os.path.basename(a.key), "guesses": {}}
     for g in a.guess:
-        m = compare(key, read_day(g, date, facts, layouts))
+        then = [lay for day, lay in layouts if day <= first_day(g)]
+        m = compare(key, read_day(g, date, facts, then))
+        m["orders"] = len(then)
         out["guesses"][os.path.basename(g)] = m
         print(line(os.path.basename(g), m))
-        if a.variants and layouts:
+        if a.variants and then:
             m["ownOrder"] = compare(key, read_day(g, date, facts))
             print("  " + line("without a borrowed order", m["ownOrder"]))
+        if a.variants and len(then) < len(layouts):
+            m["allOrders"] = compare(key, read_day(g, date, facts, [lay for _, lay in layouts]))
+            print("  " + line(f"with all {len(layouts)} orders", m["allOrders"]))
         if a.variants:
             m["variants"] = []
             for radius, gap in VARIANTS:
-                v = compare(key, read_day(g, date, facts, layouts, radius, gap))
+                v = compare(key, read_day(g, date, facts, then, radius, gap))
                 s = v["joins"]["stitched"]
                 m["variants"].append({"radius": radius, "gap": gap, **s, "missed": v["joins"]["missed"],
                                       "runs": v["runs"]["guess"]})
