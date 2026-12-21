@@ -308,12 +308,15 @@ export async function openTrip(trip, seed, { day = null, weather = 'dry', traffi
 
 // The pinned feed's trip the line game drives as its trip `index` of line `route` (tools/bench/u3.js asks for 40,
 // src/main.js startRun takes 0 past the timetable's end): on the feed's first day, the line's service date, the trip of
-// that line from the line file's first stop to its last leaving at that trip's first time; null where the graph covers
-// none. Line 17's 40: `17_39061_261007`.
+// that line from the line file's first stop leaving at that trip's first time, the one to its last stop where there
+// are two; null where the graph covers none. Line 17's 40: `17_39061_261007`. Line 9's file is a round trip (Sídliště
+// Řepy and back, 60 calls): its trip is the way out alone, `9_30679_261012` to Nákladové nádraží Žižkov, 30 calls,
+// as far as a run on the city's page drives (run(): its first trip).
 export async function lineGameTrip(route, index = 40) {
   const [day, L] = await Promise.all([dayTrips(), json(`/data/line${route}.json`)]);
   const times = L.timetable[index >= 0 && index < L.timetable.length ? index : 0], first = L.stops[0].name, last = L.stops[L.stops.length - 1].name;
-  return day.trips.find((t) => String(t[1]) === String(L.line) && t[2] === first && t[4] === last && t[3] === times[0])?.[0] ?? null;
+  const from = day.trips.filter((t) => String(t[1]) === String(L.line) && t[2] === first && t[3] === times[0]);
+  return (from.find((t) => t[4] === last) ?? from[0])?.[0] ?? null;
 }
 
 // The run of `trip` on `date` begun as the menu's performance test begins one (src/perfTest.js: the seed in

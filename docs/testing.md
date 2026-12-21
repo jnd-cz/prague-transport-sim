@@ -124,7 +124,8 @@ mode (`tools/bench/city_run.js`).
 **A run named by its trip** (#1308): `--lines city@TRIP` drives that trip of the pinned feed on its first day (the line
 game's service date), `city@TRIP@YYYY-MM-DD` on another day of the feed, keyed `linecity@TRIP…`. `city17` is not the
 line game's trip: it takes the 07:57 from Levského on shape L17V18, where the line game's drive (trip 40) is the 12:49 on
-L17V13, `city@17_39061_261007` (`lineGameTrip('17', 40)` in `tools/bench/city_run.js` finds it for any line). Asked
+L17V13, `city@17_39061_261007` (`lineGameTrip('17', 40)` in `tools/bench/city_run.js` finds it for any line; line 9's
+file is a round trip, and its trip is the way out alone, as far as a run on the city's page drives). Asked
 together, the line game's line and the city's run of it are set side by side seed by seed, each count both keep with
 the same meaning (`reports/headless/beside.md`):
 

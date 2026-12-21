@@ -421,7 +421,9 @@ class OnThePage(unittest.TestCase):
                               try { await B.openTrip(t, 1, { day }); refused.push(null); } catch (e) { refused.push(String(e)); }
                             }
                           }
-                          return { trip, o, on, r, rel, dep: L.timetable[40][0], refused };
+                          // (line 9's file is a round trip: its trip is the way out, to another last stop)
+                          const nine = again ? await B.lineGameTrip('9', 40) : null;
+                          return { trip, o, on, r, rel, dep: L.timetable[40][0], refused, nine };
                         }""", k == 1)
                         self.assertEqual(errors, [])
                         runs.append(r)
@@ -438,6 +440,7 @@ class OnThePage(unittest.TestCase):
                     self.assertEqual(a["rel"], b["rel"])
                     self.assertIn("no trip no_such_trip on", b["refused"][0])
                     self.assertIn("the pinned feed has no day 2031-01-01", b["refused"][1])
+                    self.assertRegex(b["nine"] or "", r"^9_")
                 finally:
                     browser.close()
         finally:
