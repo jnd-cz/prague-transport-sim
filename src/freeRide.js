@@ -445,6 +445,8 @@ export class FreeRide {
   // the curve's radius at s (m), from the turn over `span` m (the build's curvature: over 16 m, src/route.js _radius)
   radiusAt(s, span = 10) {
     const a = this.heading(s - span / 2), b = this.heading(s + span / 2);
+    // (past the track's end a chord has no length and no direction: straight, where atan2(0, -0) read a half turn, R 5 m)
+    if (!(a[0] || a[1]) || !(b[0] || b[1])) return 1e6;
     const turn = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]));
     return turn > 1e-5 ? span / turn : 1e6;
   }

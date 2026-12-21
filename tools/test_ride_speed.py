@@ -99,7 +99,7 @@ EVERY = """async ([lengths, overs]) => {
   const [{ routes }, file, drive] = await Promise.all(['routes', 'limits', 'drive'].map(j));
   R0.place._release(true); // (the page's tram holds no switch for these rides)
   R0.place.unlock();
-  const out = { routes: 0, km: 0, canted: R0.leans.size, faults: [], unmade: [] };
+  const out = { routes: 0, km: 0, canted: R0.leans.size, ends: 0, bent: [], faults: [], unmade: [] };
   for (const rec of routes) {
     if (rec.status !== 'covered') continue;
     let R;
@@ -108,6 +108,8 @@ EVERY = """async ([lengths, overs]) => {
     R.place._release(true);
     R.place.unlock();
     out.routes++;
+    // (a track that ends: straight there, not a half turn over no length)
+    if (R.ended) { out.ends++; const r = R.radiusOf(R.route.length); if (r < 1e6) out.bent.push([rec.shape, r]); }
     // (the timetable's route alone, from its first metre to its last)
     const a = Math.ceil(R.line.s0), n = Math.floor(R.line.s1) - a + 1, lim = limitsAlong(file, R.route.pieces, R.route.length);
     out.km += n / 1000;
@@ -200,6 +202,7 @@ def main():
         check(over["derailed"] and over["past"] < 25, f"40 km/h held into the turn derails in it: {over}")
     print(f"every route: {every['routes']} routes, {every['km']} km, {len(every['faults'])} derailments within 3 km/h of the limit")
     check(every["routes"] >= 100 and not every["unmade"], f"{every['routes']} routes read, not made: {every['unmade'][:5]}")
+    check(every["ends"] > 0 and not every["bent"], f"{every['ends']} routes to a track's end, a curve read there: {every['bent'][:5]}")
     check(every["canted"] > 0, "no cant on the ride's edges")
     check(not every["faults"], f"a tram within 3 km/h of the limit derails: {every['faults'][:6]} ({len(every['faults'])})")
     check(not errors, f"page errors: {errors}")
