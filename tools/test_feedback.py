@@ -359,6 +359,22 @@ class StateTest(unittest.TestCase):
         self.assertEqual(feedback.citations(self.tmp)[b][0]["number"], 11)
 
 
+class FilesTest(unittest.TestCase):
+    """How the page's files came (src/perf.js Outside.filesNow, #339): a note's line and the line over the notes."""
+
+    def test_a_notes_line_and_the_summary(self):
+        p = {"files": {"code": {"cache": 0, "same": 163, "new": 2, "mb": 0.1, "sameMs": 3200, "newMs": 400},
+                       "tiles": {"cache": 5, "same": 33, "new": 2, "mb": 0.4, "sameMs": 0, "newMs": 700}, "partial": True}}
+        self.assertEqual(feedback.files(p), "files (partial): code 165 (0 cache, 163 unchanged, 2 new, 0.1 MB) · tiles 40 (5, 33, 2, 0.4 MB); "
+                                            "unchanged 3.2 s, new 1.1 s")
+        self.assertIn(feedback.files(p), feedback.outside(p))
+        fresh = {"files": {"code": {"cache": 0, "same": 0, "new": 165, "mb": 2.0}, "tiles": {"cache": 0, "same": 0, "new": 40, "mb": 9.0}}}
+        got = [("alpha", {"perf": p}), ("alpha", {"perftest": fresh}), ("alpha", {"perf": {}}), ("alpha", {})]
+        self.assertEqual(feedback.files_summary(got), "files in the browser (#339): 1 of 2 loads had nine in ten of the site's files already; "
+                                                      "in all 5 from the cache, 196 answered unchanged, 209 downloaded, 11.5 MB over the wire")
+        self.assertEqual(feedback.files_summary([("alpha", {})]), "")
+
+
 class SyncTest(unittest.TestCase):
     """#911: the data store's feedback/ both ways, with a folder as the store."""
 

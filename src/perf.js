@@ -124,9 +124,56 @@ const GC_MB = 1;           // a heap drop between two frames of this much or mor
 // fetch's answer, a worker's message), and each of the tiles' files fetched (resource timing: its time, its size over
 // the wire, whether the cache answered). One a page, started by its log (PerfLog.watch); each log counts from its reset
 // (snap, since) and a hitch's record names what overlaps its interval (during).
+//
+// Every file of the page's load is counted by how it came (#339; the maintainer, 2026-12-21: whether a returning
+// player's browser has the files or downloads them again): `files`, since the page loaded, by the kind of file.
+// The host answers `no-cache` (tools/deploy.py), so a file the browser holds still makes a request, answered
+// "unchanged": that round trip is counted apart from a file read from the cache with no request.
+
+// How a file came, from its resource timing entry: 'cache' (the browser's cache, no request), 'same' (answered
+// unchanged, a 304: a round trip and no body) or 'new' (downloaded); null where the entry does not tell (another
+// origin's file without Timing-Allow-Origin has no sizes). `responseStatus` is not in every browser: without it a
+// transfer smaller than the body it stands for is taken as unchanged (a 304's transfer is its headers; seen in
+// Chromium only).
+export function cameBy(e) {
+  if (e.responseStatus === 304) return 'same';
+  if (!e.transferSize) return e.decodedBodySize > 0 ? 'cache' : null;
+  if (!e.responseStatus && e.encodedBodySize > 0 && e.transferSize < e.encodedBodySize) return 'same';
+  return 'new';
+}
+
+// the kind of one of the site's files by its address: 'tiles', 'data', 'timetable', 'assets' or 'code'; 'other' for
+// anything else and for another origin's (the CDN's three.js)
+export function fileKind(name, origin) {
+  let u;
+  try { u = new URL(name); } catch { return 'other'; }
+  if (origin && u.origin !== origin) return 'other';
+  const p = u.pathname;
+  if (p.includes('/data/tiles/')) return 'tiles';
+  if (p.includes('/timetables/') || /\/data\/[^/]*gtfs[^/]*$/.test(p)) return 'timetable';
+  if (p.includes('/data/')) return 'data';
+  if (p.includes('/assets/') || p.includes('/hosted/')) return 'assets';
+  if (p.includes('/src/') || /\.(js|html|css|json|webmanifest)$/.test(p) || p.endsWith('/')) return 'code';
+  return 'other';
+}
+
+// (the browser keeps 250 resource records unless told: more from here on, so the load's data and tiles fetched before
+// the watch starts are still read; `resFull`: its 250 were full before this module ran, so some early files are missed)
+const RES_KEPT = 250;
+let resFull = false;
+if (typeof performance !== 'undefined' && performance.getEntriesByType) {
+  try {
+    resFull = performance.getEntriesByType('resource').length >= RES_KEPT;
+    performance.setResourceTimingBufferSize?.(6000);
+  } catch { /* (not here) */ }
+}
+
 export class Outside {
   constructor() {
     this.started = false;
+    this.t0 = 0;     // the page's clock when the watch started: a tile's file from before it is no ride's
+    this.origin = typeof location !== 'undefined' ? location.origin : null;
+    this.files = new Map(); // a kind of file -> { cache, same, new, unknown, bytes, sameMs, newMs } since the page loaded
     this.types = []; // (the entry types watched: [] where the browser has none of them)
     this.lt = { n: 0, ms: 0, max: 0 };
     this.lf = { n: 0, ms: 0, block: 0, render: 0, max: 0 };
@@ -139,14 +186,16 @@ export class Outside {
   start() {
     if (this.started || typeof PerformanceObserver === 'undefined') return;
     this.started = true;
+    this.t0 = performance.now();
     const have = PerformanceObserver.supportedEntryTypes || [];
-    const watch = (type, fn) => {
+    const watch = (type, fn, buffered = false) => {
       if (!have.includes(type)) return;
-      try { new PerformanceObserver((list) => { for (const e of list.getEntries()) fn(e); }).observe({ type }); this.types.push(type); } catch { /* (not here) */ }
+      try { new PerformanceObserver((list) => { for (const e of list.getEntries()) fn(e); }).observe({ type, buffered }); this.types.push(type); } catch { /* (not here) */ }
     };
     watch('longtask', (e) => this.task(e));
     watch('long-animation-frame', (e) => this.frame(e));
-    watch('resource', (e) => this.fetched(e));
+    // (with the records kept from before: the load's files, for `files`)
+    watch('resource', (e) => this.fetched(e), true);
   }
 
   _keep(rec) { if (this.recent.length >= RECENT) this.recent.shift(); this.recent.push(rec); }
@@ -176,14 +225,37 @@ export class Outside {
   // a resource's entry: a tile's ground or objects file (src/groundFile.js, src/tileObjects.js), the cache's where it
   // came with nothing over the wire
   fetched(e) {
+    this.file(e);
     const m = /\/data\/tiles\/[^?]*\.(ground|objects)\.bin/.exec(e.name);
-    if (!m) return;
+    if (!m || e.startTime < this.t0) return;
     const R = this.res;
     R.n++; R[m[1]]++;
     if (e.transferSize === 0 && e.decodedBodySize > 0) R.cached++;
     R.bytes += e.transferSize || 0; R.ms += e.duration; if (e.duration > R.max) R.max = e.duration;
     for (const x of this.live) if (e.duration > x.res) x.res = e.duration;
     R.hist[Math.min(FETCH_BINS - 1, Math.round(e.duration))]++;
+  }
+
+  // a file of the page, by its kind and how it came (cameBy); a round trip's and a download's times added up (they
+  // overlap: it is the requests' time, not the wait's)
+  file(e) {
+    const kind = fileKind(e.name, this.origin), by = cameBy(e) ?? 'unknown';
+    let f = this.files.get(kind);
+    if (!f) this.files.set(kind, f = { cache: 0, same: 0, new: 0, unknown: 0, bytes: 0, sameMs: 0, newMs: 0 });
+    f[by]++;
+    f.bytes += e.transferSize || 0;
+    if (by === 'same') f.sameMs += e.duration; else if (by === 'new') f.newMs += e.duration;
+  }
+  // { kind: { cache, same, new, unknown?, mb (over the wire), sameMs, newMs } } since the page loaded; `partial` where
+  // the browser's record was full before it was read
+  filesNow() {
+    const out = {};
+    for (const [k, f] of this.files) {
+      out[k] = { cache: f.cache, same: f.same, new: f.new, ...(f.unknown ? { unknown: f.unknown } : {}),
+        mb: Math.round(f.bytes / 1e5) / 10, sameMs: Math.round(f.sameMs), newMs: Math.round(f.newMs) };
+    }
+    if (resFull) out.partial = true;
+    return out;
   }
 
   // the counts now, for a log's start, and its longest from here on (`max`); `prev`: the snap it replaces, whose longest
@@ -217,6 +289,7 @@ export class Outside {
       for (let i = 0; i < FETCH_BINS && n; i++) if ((acc += R.hist[i] - P.hist[i]) >= need) { p90 = i; break; }
       out.tileFetch = { n, ground: R.ground - P.ground, objects: R.objects - P.objects, cached: R.cached - P.cached,
         mb: Math.round((R.bytes - P.bytes) / 1e5) / 10, ms: n ? Math.round((R.ms - P.ms) / n) : 0, p90, max: Math.round(s0.max.res) };
+      out.files = this.filesNow();
     }
     return out;
   }
