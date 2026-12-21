@@ -31,8 +31,17 @@ its rails by the build (tools/zps_decks.py, #1106). Per area:
 - a bridge's outline (class deck), one coarse area under all the bridge carries, only where no other area of a
   structure lies within OUTLINE_REACH m over or under it (cut to OUTLINE_EDGE m along such an area's border, by its
   triangles' centres);
-- nothing where the tiles' ground already holds that surface (a street the ground keeps as the cover over a passage:
-  a survey triangle within COVERED m of the deck).
+- nothing where the tiles' ground already holds that surface: a top is cut along the ground's own triangles of a
+  street (the survey's) or of a track's bed whose three corners lie within COVERED m of it (a street the ground keeps
+  as the cover over a passage; a bed the ground carries onto a deck past OSM's bridge end 1-5 cm over it, where the two
+  crossed in patches at Hlubočepy, #733). Before, a whole triangle went where a street lay at its middle, a bed never;
+- **a track's strip** (the maintainer, 21 December, #733: a tram bridge's deck stays concrete and carries its open
+  track's strips): the top of a tram strip, of a bridge's outline or of a track's own deck within STRIP_REACH m of a
+  track with a style (data/city.styles.json) is cut into that track's strip, `bed:<style>` in the ground's colour of
+  that bed: STRIP_OPEN m each side of an open track (ballast, grass), the paving's width (tools/track_beds.py WIDTH)
+  of a paved one, the paved strips first; the rest concrete (`deck`), or the paving where the nearest track is paved.
+  With paved tracks alone near, the whole triangle is the nearest one's paving, as the ground draws a paved track's;
+- the underside and the sides of every area but a roof as `slab`, concrete.
 
 **A bridge's parapets** (#720; src/groundDraw.js flushDtm drew them along a line's own route at each start): the decks
 are level across their ways (tools/zps_decks.py, the maintainer, 2026-12-07), and where the fit laid a corner lower
@@ -80,6 +89,12 @@ ENVELOPE, RAIL_OVER = 3.0, 0.4    # m: the trams' space either side of a track, 
 SIDE_PIECE = 1.0     # m: an outline's side over a track is held against the trams' space in pieces this long
 OUTLINE_REACH, OUTLINE_EDGE = 3.0, 1.0   # m: a bridge's outline under another area; its triangles cut to this
 COVERED = 0.12       # m: the tiles' ground this near a deck's top is that surface already
+COVER_KINDS = ("survey", "bed")   # (the ground's kinds that are a deck's surface where they lie at it; its terrain
+#                                    there is the lidar reading the deck, which stays: tools/ground_mesh.py)
+STRIP_REACH = 8.0    # m: a deck's triangle this near a track is cut into the track's strips
+STRIP_OPEN = 1.6     # m each side of an open track's axis: its sleepers (2.4-2.6 m) and a shoulder
+OPEN = ("ballast", "grass")   # (an open track's styles; the others are paving)
+STRIPPED = ("tram", "deck")   # (the areas a track's strips are laid on, besides a track's own deck)
 STREET_BELOW = 0.052  # m: a street beside a track under its rails' heads (src/heights.js STREET_BELOW)
 CAP_REACH, CAP_OVER, CAP_NEAR = 1.85, 0.5, 0.12   # m: src/groundDraw.js capDecks' reach from a track's axis, and how far
 #                                                    over the street's level a track's deck and another deck are laid from
@@ -98,7 +113,11 @@ PARAPET_ALONG = 0.9  # an outline's edge this near the track's direction (cosine
 # (src/groundDraw.js DTM_COLORS)
 COLORS = {"road": "#55565a", "parking": "#5e5f63", "cycle": "#7d5a52", "tram": "#6c675d", "sidewalk": "#a39d90",
           "island": "#9b968a", "median": "#9b968a", "platform": "#b3ad9f", "paved": "#9b968b", "stairs": "#aaa59a",
-          "green": "#6f8a4e", "water": "#5d7f95", "deck": "#8f897e", "rail": "#6a6258", "roof": "#5f6266", "wall": "#8a8172"}
+          "green": "#6f8a4e", "water": "#5d7f95", "deck": "#b5b4b0", "rail": "#6a6258", "roof": "#5f6266", "wall": "#8a8172",
+          "slab": "#b5b4b0"}
+# (a track's strip on a deck in the colour the ground draws its bed: src/groundDraw.js STYLE_BED_HEX)
+COLORS.update({f"bed:{k}": v for k, v in {"grass": "#5d7c3a", "ballast": "#6e6457", "panels": "#a3a097", "embedded": "#55565a",
+                                          "setts": "#7a7268"}.items()})
 
 
 def rgb(c):
@@ -372,6 +391,129 @@ def nearest_track(tracks, x, y, r):
             (bx - ax) / ln, (by - ay) / ln)
 
 
+def style_on(tracks, e, i, t):
+    """Track e's style (data/city.styles.json) at segment i's point t, or None. In a gap between its styles (a bridge:
+    the ground draws no bed there, so tools/track_styles.py gives it none) the nearer open style of the stretches before
+    and after it, else the nearer paving: a tram viaduct between ballast and panels carries ballast."""
+    E = tracks.E[e]
+    if not E.get("m") or not E.get("styles"):
+        return None
+    m = E["m"][i] + (E["m"][i + 1] - E["m"][i]) * t
+    S = E["styles"]
+    on = next((r[2] for r in S if r[0] - 0.1 <= m <= r[1] + 0.1), None)
+    if on is not None:
+        return on
+    before = max((r for r in S if r[1] <= m), key=lambda r: r[1], default=None)
+    after = min((r for r in S if r[0] >= m), key=lambda r: r[0], default=None)
+    sides = [(r[2] not in OPEN, abs(m - r[1]) if r is before else abs(r[0] - m), r[2]) for r in (before, after) if r is not None]
+    return min(sides)[2] if sides else None
+
+
+def pieces(tri, keep):
+    """A triangle's (3, 3) part inside shapely geometry `keep` as triangles (n, 3, 3) on its plane, wound as it is."""
+    import shapely
+    tri = np.asarray(tri, float)
+    g = shapely.intersection(shapely.Polygon(tri[:, :2]), keep)
+    (ax, ay, az), (bx, by, bz), (cx, cy, cz) = tri
+    d = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+    if g.is_empty or g.area < 1e-4 or abs(d) < 1e-9:
+        return np.zeros((0, 3, 3))
+    out = []
+    for p in shapely.get_parts(g):
+        if p.geom_type != "Polygon" or p.area < 1e-4:
+            continue
+        for s in shapely.get_parts(shapely.constrained_delaunay_triangles(p)):
+            q = np.asarray(s.exterior.coords, float)[:3]
+            w = (q[1, 0] - q[0, 0]) * (q[2, 1] - q[0, 1]) - (q[1, 1] - q[0, 1]) * (q[2, 0] - q[0, 0])
+            if abs(w) < 2e-5:
+                continue
+            if w * d < 0:
+                q = q[[0, 2, 1]]
+            u = ((q[:, 0] - ax) * (cy - ay) - (q[:, 1] - ay) * (cx - ax)) / d
+            v = ((bx - ax) * (q[:, 1] - ay) - (by - ay) * (q[:, 0] - ax)) / d
+            out.append(np.column_stack([q, az + u * (bz - az) + v * (cz - az)]))
+    return np.asarray(out).reshape(-1, 3, 3)
+
+
+def ground_cut(tris, ground):
+    """Deck tops (n, 3, 3, as drawn less LIFT) against the tiles' ground: each top's part the ground does not hold
+    (COVER_KINDS within COVERED of the drawn top at all three corners of a ground triangle), [(n, 3, 3)], and how many
+    went whole and how many were cut."""
+    import shapely
+    out, gone, cut = [t[None] for t in tris], 0, 0
+    if not len(tris):
+        return out, gone, cut
+    P = np.concatenate([tris, tris.mean(axis=1, keepdims=True)], axis=1).reshape(-1, 3)
+    pt, z, kind, _ = ground.levels(P[:, 0], P[:, 1])
+    near = np.isin(kind, COVER_KINDS) & (np.abs(z - P[pt, 2] - LIFT) <= COVERED)
+    for k in np.unique(pt[near] // 4).tolist():
+        t = tris[k]
+        lo, hi = t[:, :2].min(axis=0), t[:, :2].max(axis=0)
+        V, K, _ = ground.triangles(lo[0] - 0.1, lo[1] - 0.1, hi[0] + 0.1, hi[1] + 0.1)
+        V = V[np.isin(K, COVER_KINDS)]
+        if not len(V):
+            continue
+        (ax, ay, az), (bx, by, bz), (cx, cy, cz) = t
+        d = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+        if abs(d) < 1e-9:
+            continue
+        u = ((V[..., 0] - ax) * (cy - ay) - (V[..., 1] - ay) * (cx - ax)) / d
+        v = ((bx - ax) * (V[..., 1] - ay) - (by - ay) * (V[..., 0] - ax)) / d
+        at = (np.abs(V[..., 2] - (az + u * (bz - az) + v * (cz - az)) - LIFT) <= COVERED).all(axis=1)
+        at &= np.abs((V[:, 1, 0] - V[:, 0, 0]) * (V[:, 2, 1] - V[:, 0, 1]) - (V[:, 1, 1] - V[:, 0, 1]) * (V[:, 2, 0] - V[:, 0, 0])) > 1e-6
+        if not at.any():
+            continue
+        own = shapely.Polygon(t[:, :2])
+        held = shapely.intersection(shapely.union_all(shapely.polygons(V[at][:, :, :2])).buffer(1e-4), own)
+        if held.area < 0.01:
+            continue
+        if held.area >= own.area - 0.01:
+            out[k], gone = np.zeros((0, 3, 3)), gone + 1
+            continue
+        out[k], cut = pieces(t, shapely.difference(own, held)), cut + 1
+    return out, gone, cut
+
+
+def strips(tri, tracks, cls):
+    """A top triangle (3, 3) of a deck of class `cls` cut into the strips of the tracks with a style within STRIP_REACH
+    m of it: [(class, (n, 3, 3))], or None where no such track lies near (the deck keeps its own class), nor an open
+    one by a bridge's outline (concrete, beside a paved track's own area)."""
+    import shapely
+    import track_beds
+    mx, my = float(tri[:, 0].mean()), float(tri[:, 1].mean())
+    r = float(np.hypot(tri[:, 0] - mx, tri[:, 1] - my).max())   # (from any part of it)
+    near = sorted((d, e, style_on(tracks, e, i, t)) for e, (d, i, t) in tracks.near(mx, my, STRIP_REACH + r).items())
+    near = [(d, e, s) for d, e, s in near if s is not None]
+    if not near:
+        return None
+    nearest = near[0][2]
+    if not any(s in OPEN for _, _, s in near):
+        return None if cls == "deck" else [(f"bed:{nearest}", tri[None])]
+    own = shapely.Polygon(tri[:, :2])
+    reach = own.buffer(3.5)
+    width = lambda s: STRIP_OPEN if s in OPEN else track_beds.WIDTH.get(s, STRIP_OPEN)   # noqa: E731
+    out, used = [], shapely.Polygon()
+    for paved in (True, False):
+        by = {}
+        for _, e, s in near:
+            if (s in OPEN) == paved:
+                continue
+            line = shapely.intersection(shapely.LineString(tracks.E[e]["p"]), reach)
+            if not line.is_empty:
+                by.setdefault(s, []).append(shapely.buffer(line, width(s), cap_style="flat", quad_segs=2))
+        for s in sorted(by):
+            b = shapely.difference(shapely.intersection(shapely.union_all(by[s]), own), used)
+            if b.area > 1e-3:
+                used = shapely.union(used, b)
+                P = pieces(tri, b)
+                if len(P):
+                    out.append((f"bed:{s}", P))
+    rest = pieces(tri, shapely.difference(own, used))
+    if len(rest):
+        out.append(("deck" if nearest in OPEN else f"bed:{nearest}", rest))
+    return out
+
+
 def on_bridges(decks, tracks, bridges):
     """A bridge's walkways (the module's text): decks.laid {area: {(ring, corner): (how far the survey had it over the
     deck, the span carries track alone)}} of each WALK area's outline corners within FLAT_REACH m of a track on a
@@ -532,7 +674,7 @@ def build(decks, tracks, ground, T, E0, N0, log=print, only=None, walls=()):
     areas that reach them built, the others' triangles left out), as a build of every tile has them. walls: the
     parapets (`parapets`), as `wall` triangles."""
     out = {}
-    n = {"areas": 0, "top": 0, "in space": 0, "outline under another area": 0, "own": 0,
+    n = {"areas": 0, "top": 0, "in space": 0, "outline under another area": 0, "own": 0, "cut by the ground": 0, "in strips": 0,
          "sides": 0, "sides in space": 0, "thinned": 0, "tin": sum(1 for t in decks.tin if t is not None)}
 
     def put(tri, c):
@@ -549,12 +691,6 @@ def build(decks, tracks, ground, T, E0, N0, log=print, only=None, walls=()):
             continue
         mid = tris.mean(axis=1)
         keep = np.ones(len(tris), bool)
-        # (the tiles' ground holds this surface already)
-        pt, z, kind, _ = ground.levels(mid[:, 0], mid[:, 1])
-        if len(pt):
-            own = (kind == "survey") & (np.abs(z - mid[pt, 2]) <= COVERED)
-            keep[np.unique(pt[own])] = False
-            n["own"] += int((~keep).sum())
         if c == "deck" and decks.tin[j] is None:   # (a track's own deck is drawn whole)
             pi, di, z = decks.hits(mid[:, 0], mid[:, 1], skip=("roof", "deck"))
             under = np.abs(z - mid[pi, 2]) <= OUTLINE_REACH
@@ -578,17 +714,27 @@ def build(decks, tracks, ground, T, E0, N0, log=print, only=None, walls=()):
             if thin < decks.t[j]:
                 n["thinned"] += 1
         n["areas"] += 1
-        for k in np.flatnonzero(keep).tolist():
-            p, q, r = (tuple(map(float, v)) for v in tris[k])
-            put([(p[0], p[1], p[2] + LIFT), (q[0], q[1], q[2] + LIFT), (r[0], r[1], r[2] + LIFT)], c)
-            n["top"] += 1
+        # (the tiles' ground holds this surface already: the top cut along its triangles; then a track's strips)
+        parts, gone, cut = ground_cut(tris[keep], ground)
+        n["own"] += gone
+        n["cut by the ground"] += cut
+        stripped = tracks is not None and (c in STRIPPED or decks.tin[j] is not None)
+        side = "slab" if c != "roof" else c
+        for P in parts:
+            for t in P:
+                got = strips(t, tracks, c) if stripped else None
+                n["in strips"] += got is not None
+                for cc, Q in got or [(c, t[None])]:
+                    for p, q, r in Q.tolist():
+                        put([(p[0], p[1], p[2] + LIFT), (q[0], q[1], q[2] + LIFT), (r[0], r[1], r[2] + LIFT)], cc)
+                n["top"] += 1
         if c != "deck":   # (the underside: of every triangle the area has but those in the trams' space)
             for t in decks.top(j, None):
                 m = t.mean(axis=0)
                 if tracks is not None and any(zr + RAIL_OVER < m[2] - thin < zr + wh + SLAB_OVER for zr, wh in over_track(tracks, m[0], m[1], ENVELOPE)):
                     continue
                 p, q, r = (tuple(map(float, v)) for v in t)
-                put([(p[0], p[1], p[2] - thin), (r[0], r[1], r[2] - thin), (q[0], q[1], q[2] - thin)], c)
+                put([(p[0], p[1], p[2] - thin), (r[0], r[1], r[2] - thin), (q[0], q[1], q[2] - thin)], side)
         for ring in decks.rings[j]:
             ring = decks.cap_all(ring.copy(), j)
             for p, q in zip(ring, np.roll(ring, -1, axis=0)):
@@ -605,8 +751,8 @@ def build(decks, tracks, ground, T, E0, N0, log=print, only=None, walls=()):
                             n["sides in space"] += 1
                             continue
                     a0, b0 = (a[0], a[1], a[2] - thin), (b[0], b[1], b[2] - thin)
-                    put([a0, b0, b], c)
-                    put([a0, b, a], c)
+                    put([a0, b0, b], side)
+                    put([a0, b, a], side)
                 n["sides"] += 1
     for par in walls:
         for tri in parapet_tris(par):
@@ -666,7 +812,7 @@ def write(out, graph, index, root=ROOT, kept=None):
 
 def city_tracks(root=ROOT):
     """tile_bridges.Tracks of the city's edges with the wire's height, each edge with its rails' `lift` over their bed
-    at its points where data/city.styles.json has one; None with no data/city.wire.json."""
+    at its points and its `styles` where data/city.styles.json has them; None with no data/city.wire.json."""
     import tile_bridges
     import tile_tracks
     import track_graph
@@ -678,9 +824,10 @@ def city_tracks(root=ROOT):
         return None
     graph, heights, W = read("graph"), read("heights"), read("wire")
     try:
-        L = read("styles").get("lift") or {}
+        ST = read("styles")
     except OSError:
-        L = {}
+        ST = {}
+    L, styles = ST.get("lift") or {}, ST.get("styles") or []
     edges, lifts, ms = [], {}, {}
     for e in range(len(graph["edges"]["a"])):
         z = tile_tracks.heights_of(heights["z"][e])
@@ -700,6 +847,8 @@ def city_tracks(root=ROOT):
         tracks.E[e]["lift"] = v
     for e, v in ms.items():
         tracks.E[e]["m"] = v   # (m along the edge at each point: a bridge's span, `lay`)
+        if e < len(styles) and styles[e]:
+            tracks.E[e]["styles"] = styles[e]   # ([[m from, m to, style], ...]: a track's strips on a deck, `strips`)
     return tracks
 
 
@@ -767,7 +916,8 @@ def main():
     print(f"{len(only)} of {len(deps)} tiles built, {len(kept)} kept as they were")
     print("  bridges' walkways and parapets: " + ", ".join(f"{k} {v}" for k, v in laid.items()))
     print(f"decks: {n['areas']} areas of level 1 or more, {n['top']} triangles on top ({n['outline under another area']} of a bridge's outline "
-          f"under another area, {n['in space']} in the trams' space, {n['own']} the ground's own left out), "
+          f"under another area, {n['in space']} in the trams' space, {n['own']} the ground's own left out and {n['cut by the ground']} cut "
+          f"along it, {n['in strips']} cut into a track's strips), "
           f"{n['sides']} sides ({n['sides in space']} pieces in the trams' space left out), {n['thinned']} areas thinned over a track, {n['tin']} tracks' decks in the build's triangles")
     if sizes:
         s = sorted(sizes)

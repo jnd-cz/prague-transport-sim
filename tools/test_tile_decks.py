@@ -24,16 +24,25 @@ def no_ground(xs, ys):
 
 
 class Ground:
-    """The tiles' ground as the build asks it: nothing, or a survey surface at h everywhere."""
+    """The tiles' ground as the build asks it: nothing, or a surface of `kind` at h everywhere, or over a box (x0, x1,
+    y0, y1) alone."""
 
-    def __init__(self, h=None):
-        self.h = h
+    def __init__(self, h=None, kind="survey", box=None):
+        self.h, self.kind, self.box = h, kind, box or (-1e4, 1e4, -1e4, 1e4)
 
     def levels(self, xs, ys):
         if self.h is None:
             return no_ground(xs, ys)
-        n = len(xs)
-        return np.arange(n), np.full(n, self.h), np.full(n, "survey"), np.full(n, "road")
+        x0, x1, y0, y1 = self.box
+        m = np.flatnonzero((xs >= x0) & (xs <= x1) & (ys >= y0) & (ys <= y1))
+        return m, np.full(len(m), self.h), np.full(len(m), self.kind), np.full(len(m), "road")
+
+    def triangles(self, *_):
+        if self.h is None:
+            return np.zeros((0, 3, 3)), np.zeros(0, str), np.zeros(0, str)
+        x0, x1, y0, y1 = self.box
+        T = np.array([[[x0, y0, self.h], [x1, y0, self.h], [x1, y1, self.h]], [[x0, y0, self.h], [x1, y1, self.h], [x0, y1, self.h]]])
+        return T, np.full(2, self.kind), np.full(2, "road")
 
 
 def build(areas, tracks=None, ground=None):
@@ -84,14 +93,17 @@ class Top(unittest.TestCase):
 
     def test_a_slab_has_its_top_lifted_an_underside_and_sides(self):
         out, n = build([area("road", 0, 40, -4, 4)])
-        T = corners(out, "road")
+        T = np.concatenate([corners(out, "road"), corners(out, "slab")])
         z = np.round(T[:, :, 2].mean(axis=1), 2)
         self.assertEqual(sorted(set(z.tolist())), [209.0, 209.35, 209.69, 210.02])   # (the underside, the sides' two halves, the top)
         self.assertEqual(n["sides"], 4)
         self.assertEqual(int((z == 210.02).sum()), n["top"])
+        # (the top in its class, the underside and the sides concrete as `slab`, #733)
+        self.assertTrue(np.allclose(corners(out, "road")[:, :, 2], 210.02))
+        self.assertLess(float(corners(out, "slab")[:, :, 2].min()), 209.01)
         out, _ = build([area("road", 0, 40, -4, 4, t=0.4), area("roof", 100, 110, 0, 10)])
-        self.assertAlmostEqual(float(corners(out, "road")[:, :, 2].min()), 209.6)   # (the build's thickness)
-        self.assertAlmostEqual(float(corners(out, "roof")[:, :, 2].min()), 209.7)   # (a roof's)
+        self.assertAlmostEqual(float(corners(out, "slab")[:, :, 2].min()), 209.6)   # (the build's thickness)
+        self.assertAlmostEqual(float(corners(out, "roof")[:, :, 2].min()), 209.7)   # (a roof's, its own class)
 
 
 class Left_out(unittest.TestCase):
@@ -123,12 +135,12 @@ class Over_a_track(unittest.TestCase):
     def test_a_slab_over_a_track_is_as_thin_as_the_wire_asks(self):
         out, n = build([area("rail", 0, 40, -4, 4, lambda x, y: 206.0)], track())
         self.assertEqual(n["thinned"], 1)
-        self.assertAlmostEqual(float(corners(out, "rail")[:, :, 2].min()), 200.0 + 5.34 + td.SLAB_OVER, places=6)
+        self.assertAlmostEqual(float(corners(out, "slab")[:, :, 2].min()), 200.0 + 5.34 + td.SLAB_OVER, places=6)
         out, n = build([area("rail", 0, 40, -4, 4, lambda x, y: 206.0)], track(wire=4.6))   # (the wire lower under it)
         self.assertEqual(n["thinned"], 0)
-        self.assertAlmostEqual(float(corners(out, "rail")[:, :, 2].min()), 205.0, places=6)
+        self.assertAlmostEqual(float(corners(out, "slab")[:, :, 2].min()), 205.0, places=6)
         out, n = build([area("rail", 0, 40, -4, 4, lambda x, y: 205.3)], track())    # (never thinner than SLAB_MIN)
-        self.assertAlmostEqual(float(corners(out, "rail")[:, :, 2].min()), 205.3 - td.SLAB_MIN, places=6)
+        self.assertAlmostEqual(float(corners(out, "slab")[:, :, 2].min()), 205.3 - td.SLAB_MIN, places=6)
 
     def test_nothing_is_drawn_in_the_trams_space(self):
         out, n = build([area("paved", 0, 40, -4, 4, lambda x, y: 202.0)], track())
@@ -143,7 +155,7 @@ class Over_a_track(unittest.TestCase):
         # the rest of its sides do; Královka's footbridge over the south track, #1145)
         out, n = build([area("sidewalk", 0, 40, -4, 4, lambda x, y: 203.7)], track(wire=4.0))
         self.assertGreater(n["sides in space"], 0)
-        S = corners(out, "sidewalk")
+        S = corners(out, "slab")
         S = S[(S[:, :, 2].max(axis=1) - S[:, :, 2].min(axis=1)) > 1e-6]         # (the sides: upright)
         mid = S.mean(axis=1)
         self.assertTrue((np.abs(mid[:, 0] - 20.0) >= td.ENVELOPE - td.SIDE_PIECE).all())
@@ -193,8 +205,8 @@ class Over_a_track(unittest.TestCase):
         out, _ = build([area("road", 0, 40, -4, 4), area("sidewalk", 0, 40, 4, 6)])
         (key, by), = out.items()
         header, _ = tile_file.unpack(td.decks_file("t", "g", by, (0.0, 0.0, 500.0, 500.0)))
-        self.assertEqual(header["classes"], ["road", "sidewalk"])
-        self.assertEqual([r[0] for r in header["runs"]], [len(by["road"]), len(by["sidewalk"])])
+        self.assertEqual(header["classes"], ["road", "sidewalk", "slab"])
+        self.assertEqual([r[0] for r in header["runs"]], [len(by["road"]), len(by["sidewalk"]), len(by["slab"])])
 
     def test_a_tracks_deck_is_the_builds_triangles_with_its_rails_points(self):
         # (a strip 8 m wide along x, the track on y = 0 through its middle: the build's points on the axis, 0.3 m over)
@@ -280,11 +292,88 @@ class Levels_and_file(unittest.TestCase):
         self.assertEqual(key, (0, 0))
         header, payload = tile_file.unpack(td.decks_file("e0_n0", "g1", by, (-250.0, -250.0, 250.0, 250.0)))
         v = np.array(struct.unpack(f"<{len(payload) // 4}f", payload)).reshape(-1, 3) + np.asarray(header["o"])
-        self.assertEqual([r[0] for r in header["runs"]], [len(by["road"]), len(by["sidewalk"])])
-        self.assertEqual([r[1:4] for r in header["runs"]], [td.rgb("road"), td.rgb("sidewalk")])
-        want = np.asarray(by["road"] + by["sidewalk"], float)
+        self.assertEqual([r[0] for r in header["runs"]], [len(by["road"]), len(by["sidewalk"]), len(by["slab"])])
+        self.assertEqual([r[1:4] for r in header["runs"]], [td.rgb("road"), td.rgb("sidewalk"), td.rgb("slab")])
+        want = np.asarray(by["road"] + by["sidewalk"] + by["slab"], float)
         self.assertLess(float(np.abs(v - want).max()), 1e-3)
         self.assertEqual(len(v) % 3, 0)
+
+
+def styled(style, z=200.0):
+    """track() with a style over its whole length (data/city.styles.json), its points' m along it."""
+    t = track(z)
+    t.E[0]["m"], t.E[0]["styles"] = [0.0, 60.0], [[0.0, 60.0, style, "scheme"]]
+    return t
+
+
+class Look(unittest.TestCase):
+    """A tram bridge's deck concrete with its tracks' strips; nothing drawn twice where the ground lies (#733)."""
+
+    def test_a_top_is_cut_along_a_bed_the_ground_lays_at_it(self):
+        # (the ground's bed 3 cm over the drawn top, 4 m wide across the deck: that part left out, cut on its edges;
+        # Hlubočepy, where the two crossed in patches)
+        bed = Ground(210.05, "bed", (18.0, 22.0, -10.0, 10.0))
+        out, n = build([area("road", 0, 40, -4, 4)], ground=bed)
+        T = corners(out, "road")
+        self.assertAlmostEqual(plan(T), 40 * 8 - 4 * 8, delta=0.01)   # (the ground's triangles taken 0.1 mm wider)
+        mid = T.mean(axis=1)
+        self.assertFalse(((mid[:, 0] > 18.0) & (mid[:, 0] < 22.0)).any())
+        self.assertTrue(np.allclose(T[:, :, 2], 210.02))
+        self.assertGreater(n["cut by the ground"], 0)
+        # (a bed 0.3 m under it, and the terrain at it, the lidar's reading of the deck: the top whole)
+        for g in (Ground(209.7, "bed", (18.0, 22.0, -10.0, 10.0)), Ground(210.02, "terrain")):
+            out, n = build([area("road", 0, 40, -4, 4)], ground=g)
+            self.assertAlmostEqual(plan(corners(out, "road")), 40 * 8, delta=1e-3)
+            self.assertEqual(n["cut by the ground"] + n["own"], 0)
+
+    def test_a_tram_bridges_deck_is_concrete_with_its_open_tracks_strips(self):
+        # (a tram strip 20 m wide, the track through its middle at x 20: a ballast strip STRIP_OPEN m each side, the
+        # rest concrete; the rails' level, so nothing is in the trams' space)
+        street = 200.0 - td.STREET_BELOW
+        out, n = build([area("tram", 10, 30, -10, 10, lambda x, y: street)], styled("ballast"))
+        self.assertEqual(sorted(k for by in out.values() for k in by), ["bed:ballast", "deck", "slab"])
+        S, D = corners(out, "bed:ballast"), corners(out, "deck")
+        self.assertAlmostEqual(plan(S), 2 * td.STRIP_OPEN * 20, delta=1e-3)
+        self.assertAlmostEqual(plan(D), 20 * 20 - 2 * td.STRIP_OPEN * 20, delta=1e-3)
+        self.assertTrue((np.abs(S.mean(axis=1)[:, 0] - 20.0) < td.STRIP_OPEN).all())
+        self.assertGreater(n["in strips"], 0)
+        # (a paved track: the strip whole in its paving, as the ground draws it; a bridge's outline beside a paved
+        # track stays concrete)
+        out, _ = build([area("tram", 10, 30, -10, 10, lambda x, y: street)], styled("embedded"))
+        self.assertAlmostEqual(plan(corners(out, "bed:embedded")), 400.0, delta=1e-3)
+        out, _ = build([area("deck", 10, 30, -10, 10, lambda x, y: street)], styled("embedded"))
+        self.assertAlmostEqual(plan(corners(out, "deck")), 400.0, delta=1e-3)
+        # (no style known, or a road's deck: its own class)
+        for a, t in ((area("tram", 10, 30, -10, 10, lambda x, y: street), track()), (area("road", 10, 30, -10, 10, lambda x, y: street), styled("ballast"))):
+            out, n = build([a], t)
+            self.assertAlmostEqual(plan(corners(out, a["c"])), 400.0, delta=1e-3)
+            self.assertEqual(n["in strips"], 0)
+
+    def test_a_track_on_a_bridge_takes_the_style_around_its_gap(self):
+        # (tools/track_styles.py gives a track on a bridge no style: the ground draws no bed there. Between panels and
+        # ballast it carries ballast; between two pavings the nearer one)
+        t = tile_bridges.Tracks([(0, [(0.0, 0.0), (100.0, 0.0)], [200.0, 200.0], [5.34, 5.34])])
+        t.E[0]["m"] = [0.0, 100.0]
+        for styles, want in (([[0, 20, "panels", "s"], [60, 100, "ballast", "s"]], {10: "panels", 30: "ballast", 50: "ballast", 80: "ballast"}),
+                             ([[0, 20, "panels", "s"], [60, 100, "embedded", "s"]], {30: "panels", 50: "embedded"}),
+                             ([[0, 20, "grass", "s"]], {50: "grass"})):
+            t.E[0]["styles"] = styles
+            self.assertEqual({m: td.style_on(t, 0, 0, m / 100) for m in want}, want)
+        t.E[0]["styles"] = []
+        self.assertIsNone(td.style_on(t, 0, 0, 0.5))
+
+    def test_the_colours_are_the_pages(self):
+        # (src/groundDraw.js: the survey's classes, DTM_COLORS, and the beds', STYLE_BED_HEX; the deck concrete)
+        import re
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "groundDraw.js"), encoding="utf-8") as f:
+            js = f.read()
+        for name, pre in (("DTM_COLORS", ""), ("STYLE_BED_HEX", "bed:")):
+            body = re.search(name + r" = \{(.*?)\};", js, re.S).group(1)
+            page = {pre + k: v for k, v in re.findall(r"(\w+): '(#[0-9a-f]{6})'", body)}
+            self.assertTrue(page)
+            for k, v in page.items():
+                self.assertEqual(td.COLORS.get(k), v, k)
+        self.assertEqual(td.COLORS["deck"], td.COLORS["slab"])
 
 
 

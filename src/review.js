@@ -991,7 +991,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     return best;
   }
 
-  // the tiles' decks now held (src/tileObjects.js: a mesh a tile, its part `decks`; looked for once a second at most)
+  // the tiles' decks now held (src/tileObjects.js: a mesh a material a tile, its part `decks`; looked for once a second at most)
   _deckMeshes() {
     const now = performance.now();
     if (this.decksSeen && now - this.decksSeen.t < 1000) return this.decksSeen.list;

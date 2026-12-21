@@ -452,6 +452,35 @@ class CityGround:
             return e.astype(np.int64), e, e.astype(str), e.astype(str)
         return np.concatenate(P), np.concatenate(Z), np.concatenate(K), np.concatenate(C)
 
+    def triangles(self, x0, y0, x1, y1):
+        """The ground's triangles that may reach the box x0..x1, y0..y1 (those of its grid cells): ((n, 3, 3) corners
+        x, y, z, their kinds, their survey classes), as `levels` reads them (tools/tile_decks.py cuts a deck's top
+        where the ground lies at it)."""
+        import network
+        (e0, n0), (e1, n1) = tile_of(x0, y0, self.T, self.E0, self.N0), tile_of(x1, y1, self.T, self.E0, self.N0)
+        V, K, C = [], [], []
+        for e in range(min(e0, e1), max(e0, e1) + 1):
+            for n in range(min(n0, n1), max(n0, n1) + 1):
+                if (e, n) not in self.names:
+                    continue
+                s = self._survey((e, n))
+                g = s._tile((e, n))
+                side, G = g["side"], network.GRID
+                i0, i1 = (max(0, min(side - 1, int(math.floor((v - g["x0"]) / G)))) for v in (x0, x1))
+                j0, j1 = (max(0, min(side - 1, int(math.floor((v - g["y0"]) / G)))) for v in (y0, y1))
+                cells = (np.arange(j0, j1 + 1)[:, None] * side + np.arange(i0, i1 + 1)[None, :]).ravel()
+                a, b = g["start"][cells], g["start"][cells + 1]
+                if not (b - a).sum():
+                    continue
+                t = np.unique(np.concatenate([g["tris"][u:w] for u, w in zip(a.tolist(), b.tolist())]))
+                W = g["TV"][t]
+                V.append(np.stack([g["lx"][W] + g["x0"], g["ly"][W] + g["y0"], g["lz"][W]], axis=-1))
+                K.append(np.array(s.kinds + [""], str)[g["TK"][t]])
+                C.append(np.array(s.names, str)[g["TA"][t]])
+        if not V:
+            return np.zeros((0, 3, 3)), np.zeros(0, str), np.zeros(0, str)
+        return np.concatenate(V), np.concatenate(K), np.concatenate(C)
+
     def __call__(self, xs, ys):
         xs, ys = np.asarray(xs, float), np.asarray(ys, float)
         z = np.full(len(xs), np.nan)
