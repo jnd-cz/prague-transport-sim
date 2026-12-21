@@ -68,6 +68,7 @@ import { EXCHANGE } from './cityJunctions.js';
 import { fmtDev, Game, JOIN_D, RUN_HOPE, RUN_IF, RUN_V, WAITED_FOR } from './game.js';
 import { platformOf, walkOff, walkOffStep } from './platformRules.js';
 import { CrowdWalk } from './crowdWalk.js';
+import { bindsFirst, lowerAhead } from './edgeLimits.js';
 import { DERAIL, FROG, derailRisk, stopPassPoints } from './speedRules.js';
 import { CALL_TIME, ENTRY_BACK, PLATE_BACK, SELECT_REACH, shownNumber } from './speedSwitch.js';
 import { RECEIVER } from './switchRadio.js';
@@ -702,27 +703,9 @@ export class RideGame {
     return v;
   }
 
-  // the lower limit ahead that needs braking soonest (src/game.js nextLimitChange)
-  nextLimitChange() {
-    const L = this.lists;
-    if (!L) return null;
-    const cur = this.currentLimit;
-    let best = null, bestNeed = Infinity;
-    for (let d = 1; d < 300; d += 1) {
-      const v = L.limitAt(this.tram.s + d);
-      if (v >= cur) continue;
-      const need = Math.sqrt((v / 3.6) ** 2 + 2 * 0.7 * d);
-      if (need < bestNeed) { bestNeed = need; best = { v, d }; }
-    }
-    // the points the front alone keeps (a run's stop sign passed without stopping), until the front is at them
-    for (const p of this.points) {
-      const d = p.s - this.tram.s;
-      if (d <= 0 || d >= 300 || p.v >= cur) continue;
-      const need = Math.sqrt((p.v / 3.6) ** 2 + 2 * 0.7 * d);
-      if (need < bestNeed) { bestNeed = need; best = { v: p.v, d, point: true }; }
-    }
-    return best;
-  }
+  // the lower limits ahead, and the one that needs braking soonest (src/game.js limitsAhead, nextLimitChange)
+  limitsAhead(lim = this.limits) { return lim ? lowerAhead((s) => lim.at(s), this.limitUnder(lim), this.tram.s, this.points) : []; }
+  nextLimitChange() { return bindsFirst(this.limitsAhead()); }
 
   // The line game's speed rules (src/game.js _updateRules) on the ride's route: 3 km/h over the limit under the tram it
   // says so once, and on a run costs (km/h over) × 0.6 a second; a run's stop sign passed over `stop-pass-speed` costs

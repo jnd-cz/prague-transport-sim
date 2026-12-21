@@ -30,6 +30,10 @@ Palackého náměstí nearest 8:00, begun there 20 s before it leaves, the autop
 the timetable's trams, seed 1, the tiles streaming in round it; the same minute and stretches after it. The trip is the
 data's (a new timetable may pick another; the result names trip and day). `tools/test_city_perf.py` checks it;
 `--runs N` (headed, vsync off; `--cpu 4`, `--json`) runs it N times here and prints the spread, through `tools/heavy.py`.
+With Medium or High traffic the city test starts the same trip again on Low and compares the first 15 seconds
+from each departure. The page clock records `restart` before rebuilding the ride and `lowWarm` when it is ready.
+The city and renderer stay loaded. The results keep the measurements and release both rides. A test never
+replaces the player's Continue save. Only a paused normal ride stays live behind the menu.
 The player sends a report of the shift or ride so far from the game (#1225; `src/perfReport.js`, both pages): the pause
 panel's Performance report and the menu's Graphics tab (once 10 s are logged), a shift's results card and a city run's
 end screen (once 30 s are). The dialog shows the numbers that go and takes a note; Send posts a note of kind `perf`
@@ -72,6 +76,11 @@ come from it; `tools/feedback.py --perf` shows each):
   and the long task and long frame over its interval. Chromium rounds `performance.memory` and keeps it still (a probe
   here: 10 MB in every one of 120 frames) unless started with `--enable-precise-memory-info`. So `gc` is null on a
   player's machine and counted in the tests that start Chromium so (`tools/test_city_perf.py`).
+  `heapPeakMB` is the highest sampled JS heap in the measured interval where available, with the same rounding
+  limits. `renderPeak` counts geometries and textures separately at their high points. Neither measures process RAM,
+  GPU bytes or swap. Compare the same camera, traffic, model and viewport across repeated runs. A stable nonzero
+  count is expected because the page keeps the city and shared assets. The city tests use weak references and
+  explicit collections in test Chromium to check that replaced rides become collectible. Gameplay never forces GC.
 - **The tiles' way** (`tiles`, #1225 step 4): each ground tile's, timed as it is made (`src/groundFile.js` onWay):
   `fetch` (asked to its files in hand, its own and its neighbours', fetched or kept), `worker` (the worker's own
   decoding), `queue` (back from the worker less that: waiting for a free worker and the message), `wait` (in the
@@ -129,10 +138,11 @@ come from it; `tools/feedback.py --perf` shows each):
   simulation and traffic time per frame, game speed and distance. The replay can benefit from warm caches and
   traffic interactions can change the distance driven. It never changes the menu, render scale or antialiasing.
   Low and traffic-free runs skip the replay. Older reports retain their half/full resolution figures.
-- **City traffic searches** are opt-in with `?line=city&gfx=trafficscan`. Cars refresh the list of possible
-  obstacles at 15 Hz and pedestrians check clear pavement at 10 Hz, with early refreshes for motion. Both still
-  move at 60 Hz. The separate `&carHz=30&walkHz=15` experiment only affects city performance tests. It changes
-  interactions. Omit these parameters for the normal 60 Hz simulation.
+- **City traffic searches.** Cars refresh the list of possible obstacles at 15 Hz and pedestrians check clear
+  pavement at 10 Hz, with early refreshes for motion. Both still move and decide at 60 Hz, and decide the same
+  as with a full search in every step (#1429). The default since 2026-12-20; `?line=city&gfx=notrafficscan`
+  asks for the full searches, to measure against. The separate `&carHz=30&walkHz=15` experiment only affects
+  city performance tests. It changes interactions. Omit these parameters for the normal 60 Hz simulation.
 
 ### City profiling
 

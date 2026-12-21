@@ -102,6 +102,7 @@ export class RunEnd {
   hide() {
     if (!this.shown) return;
     $('results').classList.add('hidden');
+    $('resultsCard').replaceChildren(); // buttons close over the ride
     this.shown = null;
     this.buttons = [];
   }

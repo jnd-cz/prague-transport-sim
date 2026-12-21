@@ -53,6 +53,37 @@ class Window(unittest.TestCase):
                 page, errors, load = load_page(browser, url, LINE, 600, {"keepgeo": False})
                 self.assertNotIsInstance(load, dict, f"line {LINE}: {load} {errors[:3]}")
                 first, again = page.evaluate(SHIFTS)
+                # The traffic lookup must pick the same triangle, including at a subcell boundary
+                # and the edge of a kerb, where several triangles can cover a point.
+                samples = page.evaluate("""() => {
+                  let n = 0, hits = 0, dense = 0, masked = 0;
+                  for (const g of groundTiles.lookups.values()) {
+                    if (dense >= 100) break;
+                    const check = (x, y) => {
+                      const want = g._find(x, y), z = g.hitZ, got = g._find(x, y, true);
+                      if (got !== want || g.hitZ !== z) throw Error([x, y, want, z, got, g.hitZ].join(','));
+                      n++;
+                      if (got >= 0) hits++;
+                    };
+                    for (let k = 0; k < g.nx * g.ny && dense < 100; k++) {
+                      if (g.start[k + 1] - g.start[k] < 24) continue;
+                      dense++;
+                      const x = g.x0 + (k % g.nx) * g.cell, y = g.y0 + Math.floor(k / g.nx) * g.cell;
+                      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+                        check(x + i * g.cell / 8, y + j * g.cell / 8);
+                        check(x + i * g.cell / 8 - 1e-8, y + j * g.cell / 8 - 1e-8);
+                      }
+                      if (g.masks?.[k]) masked++;
+                      for (let s = g.start[k]; s < g.start[k + 1]; s++) {
+                        const a = g.tv[3 * g.tris[s]];
+                        check(g.x0 + g.vx[a], g.y0 + g.vy[a]);
+                      }
+                    }
+                  }
+                  return { n, hits, dense, masked };
+                }""")
+                self.assertGreater(samples["masked"], 0, samples)
+                self.assertGreater(samples["hits"], 1000, samples)
                 r = page.evaluate(DRIVE, {"step": STEP})
                 # (the lookup on the route where its tile is held: the route at the camera's step)
                 on = page.evaluate("""() => { const g = window.groundTiles, p = window.game.route.at(0);

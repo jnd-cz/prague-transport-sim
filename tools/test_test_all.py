@@ -110,7 +110,11 @@ class Turns(unittest.TestCase):
         ground = ("test_ground_at.py", "browser", [])
         self.assertEqual(test_all.turn("functional", False, [ground, self.PAGE], "ground").expect_s,
                          300 + test_all.PAGE_TEST)
-        self.assertEqual(test_all.turn("functional", False, [self.PAGE] * 50, "t").expect_s, test_all.EXPECT["functional"])
+        maximum = test_all.EXPECT["functional"]
+        self.assertEqual(test_all.turn("functional", False, [self.PAGE] * 50, "t").expect_s,
+                         min(50 * test_all.PAGE_TEST, maximum))
+        beyond = maximum // test_all.PAGE_TEST + 1
+        self.assertEqual(test_all.turn("functional", False, [self.PAGE] * beyond, "t").expect_s, maximum)
 
     def test_the_tests_without_a_browser_keep_their_turn(self):
         self.assertEqual(test_all.turn("python", True, [self.PLAIN]).share, test_all.SHARED["python"])
@@ -159,6 +163,68 @@ class Turns(unittest.TestCase):
         self.assertIn("8 passed, 1 failed, 2 skipped in 12 s", out.getvalue())
         self.assertEqual([call.args[0][-3:] for call in launch.call_args_list],
                          [["--functional", "--timeout", "25"], ["--timings", "--timeout", "25"]])
+
+
+class BrowserFeedback(unittest.TestCase):
+    pair = [(name, "browser", []) for name in test_all.PAGE_PAIRS[:2]]
+
+    def test_edit_only_needs_a_filter_or_quick_selection(self):
+        for options in ([], ["--browser"], ["-k", "people", "--resume"], ["-k", "people", "--failed"]):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
+                test_all.main(["--no-cache", *options])
+            self.assertEqual(exc.exception.code, 2)
+        with mock.patch.object(test_all.check_runs, "inputs", side_effect=InterruptedError) as inputs, \
+                mock.patch.object(test_all.sys, "stdout"), self.assertRaises(InterruptedError):
+            test_all.main(["--no-cache", "-k", "test_test_all.py"])
+        self.assertTrue(inputs.call_args.kwargs["uncached"])
+
+    def test_only_selected_functional_files_together(self):
+        serial = [("test_other.py", "browser", []), ("test_perf.py", "browser", []), ("test_heavy.py", "-I", [])]
+        rows = [*serial, *reversed(self.pair)]
+        self.assertEqual(list(test_all.lanes(rows, "functional", 2)), [(self.pair, 2), (serial, 1)])
+        self.assertEqual(list(test_all.lanes(rows, "functional", 1)), [(rows, 1)])
+        for group in ("smoke", "timings", "python"):
+            self.assertEqual(list(test_all.lanes(rows, group, 2)), [(rows, 1)])
+        self.assertFalse(test_all.TIMINGS.intersection(test_all.PAGE_PAIRS))
+        self.assertEqual(len(set(test_all.PAGE_PAIRS)), len(test_all.PAGE_PAIRS))
+        self.assertTrue(test_all.TIMINGS.isdisjoint(test_all.PAGE_PAIRS))
+        self.assertTrue({"test_skip_wait.py", "test_city_watch.py", "test_city_signals.py"}.isdisjoint(test_all.PAGE_PAIRS))
+        for name in test_all.PAGE_PAIRS:
+            self.assertTrue((Path(test_all.TOOLS) / name).exists(), name)
+
+    def test_parallel_pages_keep_the_exclusive_turn_and_reserve(self):
+        job = mock.Mock(share=None)
+        self.assertEqual(test_all.worker_count(None, self.pair, "functional", 2), 1)
+        for free, room, cores, share, expected in [(20, 16, 4, None, 2), (19, 16, 4, None, 1),
+                                                    (24, 15, 4, None, 1), (32, 24, 3, None, 1),
+                                                    (32, 24, 4, {"gb": 16}, 1)]:
+            job.room.return_value = {"gb": room, "cores": cores}
+            job.share = share
+            with mock.patch("sysinfo.available_gb", return_value=free), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(test_all.worker_count(job, self.pair, "functional", 2), expected)
+        job.claim.assert_not_called()
+
+    def test_over_budget_is_a_report_not_a_timeout(self):
+        tests = {"slow.py": {"seconds": 121.5, "page_budget": 120},
+                 "fast.py": {"seconds": 120, "page_budget": 120},
+                 "python.py": {"seconds": 200}, "skipped.py": {}}
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            test_all.report_slow_pages(tests)
+        self.assertEqual(out.getvalue().splitlines()[-1].split(), ["121.5", "s", "slow.py"])
+        self.assertEqual(len(out.getvalue().splitlines()), 2)
+
+    def test_profile_stays_out_of_timing_checks(self):
+        for group, measured in (("functional", True), ("timings", False)):
+            child, journal = mock.Mock(returncode=0), mock.Mock()
+            child.communicate.return_value = ('OK\nPAGE_PROFILE {"launch": 0.4}\n' if measured else 'OK\n', None)
+            with mock.patch.object(test_all.subprocess, "Popen", return_value=child) as launch, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                test_all.run([("test_fake.py", "browser", [])], group, 15, journal, profile=True)
+            command = launch.call_args.args[0]
+            self.assertEqual(any(arg.endswith("page_profile.py") for arg in command), measured)
+            self.assertTrue(command[-1].endswith("test_fake.py"))
+            self.assertEqual(journal.update.call_args.kwargs.get("page_profile"), {"launch": 0.4} if measured else None)
+        self.assertIsNone(test_all.page_profile("PAGE_PROFILE {"))
 
 
 class Independent(unittest.TestCase):

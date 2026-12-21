@@ -159,11 +159,16 @@ class NoteTest(unittest.TestCase):
         self.assertRegex(rows[1], r"^Intel Arc A770\s+Firefox\s+city ref\s+alpha-7\s+1\s+30\s", "\n".join(rows))
         self.assertRegex(rows[2], r"^Intel Arc A770\s+Firefox\s+reference\s+alpha-7\s+1\s+40\s", "\n".join(rows))
         measured = {**city, "pacing": {"frames": 500, "over33": 4, "gaps250": 1, "maxMs": 300, "fps": 29.5, "gameRate": 0.98},
+                    "renderPeak": {"geometries": 804, "textures": 187},
                     "mirror": {"fresh": 250, "freshMs": 4, "cached": 250, "cachedMs": 0.2}}
         rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
                                                "perftest": {**measured, "traffic": level}}) for level in ("low", "high")])
         self.assertIn("    traffic high", rows)
         self.assertIn("    traffic low", rows)
+        self.assertIn("    peaks in latest run  804 geometries, 187 textures", rows)
+        peaks = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
+                                               "perftest": {**measured, "heapPeakMB": 975}})])
+        self.assertIn("    peaks in latest run  804 geometries, 187 textures, sampled JS heap 975 MB", peaks)
         clocks = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
                                                    "perftest": {**measured, "traffic": "medium", **extra}})
                                       for extra in ({}, {"carHz": 30, "walkHz": 15})])
@@ -172,6 +177,13 @@ class NoteTest(unittest.TestCase):
         report = feedback.perf_table([("alpha", {"kind": "perftest", "perftest": {**measured, "trafficComparison": pair}})])
         self.assertIn("departure medium: 16 fps, pace 1, 100 cars, 500 walkers", "\n".join(report))
         self.assertIn("departure low: 28 fps, pace 1, 30 cars, 90 walkers", "\n".join(report))
+        # (the automatic traffic level's record: a ride lowered as it drove, a test's sample kept)
+        lowered = {"from": "medium", "at": 21, "level": "low", "fps": 9.4, "share": 0.46}
+        report = feedback.perf_table([("alpha", {"kind": "perf", "perf": {**measured, "traffic": "low", "trafficAuto": lowered}})])
+        self.assertIn("    automatic traffic: low, 9.4 fps with the steps 46 % of the time, 21 s into the ride", report)
+        kept = {"epoch": 1, "level": "low", "fps": 14.5, "share": 0.45, "at": "2026-12-20", "by": "test"}
+        report = feedback.perf_table([("alpha", {"kind": "perftest", "perftest": {**measured, "trafficAuto": kept}})])
+        self.assertIn("    automatic traffic: low, 14.5 fps with the steps 45 % of the time, by the test's sample at Medium", report)
         self.assertIn("    traffic medium", clocks)
         self.assertIn("    traffic medium (cars 30 Hz, walkers 15 Hz)", clocks)
         self.assertIn("    driving with stalls: 29.5 fps, pace 0.98, over 33.4 ms 4/500, at least 250 ms 1, max 300 ms", rows)

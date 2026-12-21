@@ -215,7 +215,7 @@ function cityGround(tiles, ride, heights, foot, roads, lanes) {
     // (a bridge's or a tunnel's span, its chain's: spans; the traffic stands its cars 0.12 m over it, as the line game's
     // over its ways)
     way: (line) => way(line),
-    later: (x, y, fn) => lk.g.later(x, y, fn),
+    later: (x, y, fn) => lk.g.later(x, y, fn, ride),
     trackAt: (x, y) => at(x, y),
     dtm: null,
     profile: { height: (s) => ride.height(s), overBridge: () => false },

@@ -9,7 +9,7 @@ import { Route } from './route.js';
 import { GraphRoute } from './graphRoute.js';
 import { TrackPlace } from './trackPlace.js';
 import { DERAIL, FROG, derailRisk, stopPassPoints, withoutOwnPieces } from './speedRules.js';
-import { diagnosticBoards, limitsAlong, signsAlong } from './edgeLimits.js';
+import { bindsFirst, diagnosticBoards, limitsAlong, lowerAhead, signsAlong } from './edgeLimits.js';
 import { toLatLon } from './geo.js';
 import { junctionTurns } from './indicators.js';
 import { CALL_TIME, ENTRY_BACK, PLATE_BACK, SELECT_REACH, legOf, shownNumber, switchSignal } from './speedSwitch.js';
@@ -959,26 +959,9 @@ export class Game {
     return v;
   }
 
-  // The most restrictive lower limit ahead: the one that needs braking soonest (a 10 km/h
-  // curve shortly after a 40 km/h section matters more than the 40).
-  nextLimitChange(lim = this.limits) {
-    const cur = this.limitUnder(lim);
-    let best = null, bestNeed = Infinity;
-    for (let d = 1; d < 300; d += 1) {
-      const v = lim.at(this.tram.s + d);
-      if (v >= cur) continue;
-      const need = Math.sqrt((v / 3.6) ** 2 + 2 * 0.7 * d); // speed allowed now to make it
-      if (need < bestNeed) { bestNeed = need; best = { v, d }; }
-    }
-    // the points the front alone keeps (a stop's sign passed without stopping), until the front is at them
-    for (const p of this.points) {
-      const d = p.s - this.tram.s;
-      if (d <= 0 || d >= 300 || p.v >= cur) continue;
-      const need = Math.sqrt((p.v / 3.6) ** 2 + 2 * 0.7 * d);
-      if (need < bestNeed) { bestNeed = need; best = { v: p.v, d, point: true }; }
-    }
-    return best;
-  }
+  // the lower limits ahead in `lim`, every one of them, and the one that needs braking soonest (src/edgeLimits.js)
+  limitsAhead(lim = this.limits) { return lowerAhead((s) => lim.at(s), this.limitUnder(lim), this.tram.s, this.points); }
+  nextLimitChange(lim = this.limits) { return bindsFirst(this.limitsAhead(lim)); }
 
   get doorsClosed() { return this.doorState === 'closed'; }
   // how far the doors are open, 0..1 (the drawn doors follow it): those doorState works

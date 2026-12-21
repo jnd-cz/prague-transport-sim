@@ -534,6 +534,14 @@ def perf_table(got):
                    f"{gpu if gpu is not None else '-':>7} {score:>11}  {x}".rstrip())
         if traffic:
             out.append(f"    traffic {traffic}")
+        # (the automatic traffic level, src/trafficAuto.js: a ride lowered as it drove, or the test's sample kept)
+        if isinstance(a := p.get("trafficAuto"), dict) and isinstance(a.get("share"), (int, float)):
+            when = f"{a['at']} s into the ride" if a.get("from") else "by the test's sample at Medium"
+            out.append(f"    automatic traffic: {a.get('level')}, {a.get('fps')} fps with the steps "
+                       f"{round(100 * a['share'])} % of the time, {when}")
+        if isinstance(peak := p.get("renderPeak"), dict):
+            heap = f", sampled JS heap {p['heapPeakMB']} MB" if p.get("heapPeakMB") is not None else ""
+            out.append(f"    peaks in latest run  {peak.get('geometries')} geometries, {peak.get('textures')} textures{heap}")
         if isinstance(pair := p.get("trafficComparison"), dict):
             for key in ("baseline", "low"):
                 if isinstance(s := pair.get(key), dict):

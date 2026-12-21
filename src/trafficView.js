@@ -41,12 +41,20 @@ export class TrafficView {
     for (const t of T.oncoming) { gone.delete(t); this._tram(t, T.back, (s, q) => T.ground.trackAt(q.x, q.y), cam); }
     for (const t of gone) { const m = this.trams.get(t); this.group.remove(m); disposeModel(m); this.trams.delete(t); }
     for (const lane of T.lightLanes) if (lane.light.head >= 0) this.lights.set(lane.light.head, T.lightAspect(lane.light));
-    for (const [i, L] of T.headLights || []) this.lights.set(i, T.lightAspect(L)); // (the city's heads by their groups, #1190)
-    for (const i of T.headsPlaced?.splice(0) || []) this.lights.place(i, T.heads[i].h); // (and each on its tile's ground once it came)
+    // Hidden heads have zero scale until their tile provides a height. Set the current aspect
+    // in the same frame as placement, skipping the rest of the city and tuple iterators.
+    for (const h of T.headLights || []) if (T.heads[h[0]].h != null) this.lights.set(h[0], T.lightAspect(h[1]));
+    if (T.headsPlaced?.length) {
+      for (const i of T.headsPlaced) this.lights.place(i, T.heads[i].h);
+      T.headsPlaced.length = 0;
+    }
     for (const x of T.pedCross) { const a = T.pedAspect(x); for (const i of x.heads) this.pedLights.set(i, a); }
     // (the city's walkers' heads by their groups, and each on its tile's ground once it came, #1192)
-    for (const [i, g, J] of T.pedLights || []) this.pedLights.set(i, J.aspect(g) === 'green' ? 'green' : 'red');
-    for (const i of T.pedPlaced?.splice(0) || []) this.pedLights.place(i, T.pedHeads[i].h);
+    for (const h of T.pedLights || []) if (T.pedHeads[h[0]].h != null) this.pedLights.set(h[0], h[2].aspect(h[1]) === 'green' ? 'green' : 'red');
+    if (T.pedPlaced?.length) {
+      for (const i of T.pedPlaced) this.pedLights.place(i, T.pedHeads[i].h);
+      T.pedPlaced.length = 0;
+    }
     this._walkers();
   }
 

@@ -245,10 +245,13 @@ tmavé sklo je hra.
   křižovatky pokračují dál. Na křižovatkách dávají přednost, drží odstup, řadí se za tramvají na společné koleji
   a staví chodcům; tramvaje staví za auty na své koleji.
 - Chodci chodí po chodnících a mimo koleje. Vše se plynule objevuje a mizí.
-- Provoz (Hra v nabídce): slabý, střední nebo silný (zkušební); kolik aut a chodců je kolem tramvaje podle délky pruhů
+- Provoz (Hra v nabídce): automaticky, slabý, střední nebo silný (zkušební); kolik aut a chodců je kolem tramvaje podle délky pruhů
   a chodníků v okruhu 420 m: slabý 2 auta na km pruhu (nejvýš 30) a 4 chodci na km chodníku (nejvýš 90), jako ve hře
   na lince, střední 5 (100) a 20 (500), silný 10 (200) a 30 (800). Silný je zkušební: ukáže, jak se provoz chová
-  v hustém městě, i se zácpami, které se ještě ladí.
+  v hustém městě, i se zácpami, které se ještě ladí. Automaticky znamená střední; když ho počítač při jízdě městem
+  nestíhá (pod 30 snímků za sekundu a simulace bere přes čtvrtinu času), hra po 20 sekundách přejde na slabý, oznámí
+  to a na tomto zařízení už slabým začíná. Nabídka ukazuje, co automaticky právě znamená; vlastní volba platí vždy.
+  Zpět na střední vrátí Obnovit výchozí nastavení (Data) nebo referenční test, který počítač zvládne.
 - Překážky: zaparkovaná auta zasahující do průjezdného průřezu (zazvoňte) a přecházející chodci.
 
 ### Město

@@ -101,6 +101,8 @@ const GIVE_UP = 20;       // s: a standing one due first is given way to no long
 const MOVING = 0.3;       // m/s: a tram going at least this moves
 const ME_BRAKE = 0.65;    // m/s²: ours' planned braking behind something that moves (src/autopilot.js DECEL): another
                           // waits for ours where it could not stop by it, up to FAR
+const ME_LOOK = 0.4;      // m/s²: the braking our look ahead for a body across our way reckons with, less than ME_BRAKE: down
+                          // a steep descent the autopilot plans so little
 const SLOWING = 0.2;      // m/s²: a tram slowing more than this shows its brake lamps (looks)
 const DOOR_CLOSE = 3;     // s before it leaves a stop its doors shut (looks)
 const AT_STOP = 2;        // m: a tram at most this far short of where its timetable has it stands at its stop (its doors)
@@ -192,7 +194,7 @@ export class CityTrams {
     if (this.yieldT === undefined || t - this.yieldT >= YIELD_EVERY || t < this.yieldT) {
       this.yieldT = t;
       const all = [...this.near.entries()].map(([v, n]) => this._body(v, n));
-      if (me) all.push({ ...me, R: me.route, held: me.v < 0.1, sigRoom: me.sigRoom ?? Infinity, me: true, key: '' });
+      if (me) all.push({ ...me, R: me.route, box: this.meBox ?? null, held: me.v < 0.1, sigRoom: me.sigRoom ?? Infinity, me: true, key: '' });
       for (const a of all) a.way = this._wayPts(a.R, a.s, a.n ? (a.n.wayPts ||= []) : (this._meWay ||= []));
       // (which points of theirs lie within FOUL of each other's, through a grid of FOUL m cells: each pair's every point
       // against every other's took 35 ms a second, 130 in a skipped wait, #1284)
@@ -395,7 +397,7 @@ export class CityTrams {
   // (a near tram as the right of way reads it)
   _body(v, n) {
     return { n, id: v, R: n.R, s: n.place.s, length: n.place.length, pts: n.pts, v: n.v, sigRoom: n.sigRoom ?? Infinity,
-      held: n.v < 0.1 && n.why !== 'cross', late: n.late || 0, stood: n.stood || 0, key: this._key(v) };
+      held: n.v < 0.1 && n.why !== 'cross', box: n.box ?? null, late: n.late || 0, stood: n.stood || 0, key: this._key(v) };
   }
 
   // (a body's place in that order: its key, else its vehicle's)
@@ -412,9 +414,16 @@ export class CityTrams {
   // route's pass near it (a run's route passes a track every other trip, #1285): on any pass, a tram arriving at
   // Petřiny lay on our run's trip 4 and settled nothing with ours, which stood at the first stop: it drove on until
   // each stood with its body in the other's way
+  // (and only where that tail is no further back than the other's own: one that has come onto track the other left long
+  // ago follows nobody. 21/4 leaving Sídliště Barrandov's arrival stop came so onto the way 15/12 had taken round the
+  // loop, whose end crosses it: their order was dropped 4 m before the crossing, both went in and stood nose to nose
+  // for the rest of the evening, eight trams behind them, #1017)
   _sameTrack(a, b) {
-    const A = this._along(a.R), B = this._along(b.R);
-    return this._sOn(A, b.R, b.s - b.length, a.me ? a.s : null) !== null || this._sOn(B, a.R, a.s - a.length, b.me ? b.s : null) !== null;
+    const on = (x, y) => {
+      const q = this._sOn(this._along(x.R), y.R, y.s - y.length, x.me ? x.s : null);
+      return q !== null && q > x.s - x.length - GAP;
+    };
+    return on(a, b) || on(b, a);
   }
 
   // a tram's way ahead as points, WAY_STEP m apart, WAY_LOOK m on (not past its route's end); `out`: the array (and its
@@ -515,6 +524,27 @@ export class CityTrams {
       if ((a.me || a.n.yieldTo !== all[k].id) && d < GAP + a.v + a.v * a.v / (2 * ME_BRAKE)) continue;
       a.at = a.s + d; a.to = k;
       this._waitFor(all, H, k, i);
+    }
+    // (nor does a tram stand waiting with its body across a third one's way: it waits before that way instead, while it
+    // still can (a driver enters no junction he cannot leave). 6/16 at Karlovo náměstí waited for 21/4 and then 10/14
+    // standing across 24/12's way, 24/12 went as far as it and stood across 10/14's: a ring that held 47 trams for the
+    // rest of the morning, #1017)
+    for (let i = 0; i < N; i++) {
+      const a = all[i];
+      let box = null;
+      for (let again = true; again && a.at !== null;) {
+        again = false;
+        for (let k = 0; k < N; k++) {
+          const f = first[i * N + k];
+          if (k === i || k === a.to || f < 0 || into[i * N + k]) continue;
+          const d = (f + 1) * WAY_STEP;
+          if (a.s + d >= a.at || a.s + d < a.at - GAP - a.length) continue; // (not reached, or cleared)
+          if (a.v > 0.1 && a.box !== all[k].id && d < GAP + a.v + a.v * a.v / (2 * ME_BRAKE)) continue; // (too near to stop)
+          if (this._sameTrack(a, all[k])) continue;
+          a.at = a.s + d; box = all[k].id; again = true;
+        }
+      }
+      if (a.me) this.meBox = box; else a.n.box = box;
     }
     for (const a of all) {
       const to = a.to < 0 ? null : all[a.to].id;
@@ -645,7 +675,9 @@ export class CityTrams {
 
   roomAhead(route, s, v = 0) {
     let room = this.gapAhead(route, s);
-    const A = this._along(route), look = Math.min(SIGHT, (v * v) / (2 * BRAKE) + 25), W = this._wayP;
+    // (as far as ours needs to stop, ME_LOOK: by the timetable's trams' BRAKE a body across its way 50 m on came into the
+    // look at 36 km/h with 1.0 m/s² needed, more than the autopilot plans: two collisions at Lihovar, #1017)
+    const A = this._along(route), look = Math.min(SIGHT, (v * v) / (2 * ME_LOOK) + 25), W = this._wayP;
     W.R = route; W.s0 = s; W.n = 0;
     for (const [u, m] of this.near) {
       if (this._sOn(A, m.R, m.place.s - m.place.length, s) !== null) continue;
@@ -870,7 +902,11 @@ export class CityTrams {
   }
 
   // every tram driven taken off the graph and out of the world (the player's ride ended, src/cityDrive.js, #1202)
-  clear() { for (const [v, n] of [...this.near]) this._drop(v, n); }
+  clear() {
+    for (const [v, n] of this.near) this._drop(v, n);
+    for (const model of this.models.values()) disposeModel(model);
+    this.models.clear();
+  }
 
   _at(R, q) {
     const s = Math.max(0, Math.min(R.length, q)), p = R.pieces[R.index(s)], off = p.from + (s - p.s0) * p.k;
