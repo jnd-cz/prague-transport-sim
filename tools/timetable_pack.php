@@ -1316,7 +1316,7 @@ function ttp_nightly($dir, $zip, $prev, $today, $data = null) {
   }
   $out = ['network' => $n, 'timetable' => $t, 'first' => $tm['first']->format('Ymd'), 'days' => $tm['days'],
     'bytes' => filesize("$dir/$n") + filesize("$dir/$t"), 'seconds' => round(microtime(true) - $t0, 1),
-    'memory' => memory_get_peak_usage()];
+    'memory' => (int)max($GLOBALS['ttp_peak'] ?? 0, memory_get_peak_usage(true))];  // (the run's highest, as printed)
   echo "pack: $n, $t ({$out['bytes']} bytes, {$out['seconds']} s; peak MB by step: " . implode(', ', $mem) . ")\n";
   return $out;
 }
