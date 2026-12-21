@@ -158,7 +158,7 @@ export class RideGame {
     this.derailed = false;
     this.points = [];          // a run's stop signs the front passes at `stop-pass-speed` (src/speedRules.js stopPassPoints)
     this._frontWas = null;
-    // (the route's curves as the limits read them: the build's radius and cant per edge, for derailRisk)
+    // (the route's curves for derailRisk: the track's radius metre by metre, as the limits have it, and the build's cant)
     this.curves = { radiusAt: (s) => ride.radiusOf(s), cantAt: (s) => ride.cantAt(s) };
     this.deadmanWarn = false;
     this.latAcc = 0;

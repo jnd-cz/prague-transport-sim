@@ -5,7 +5,10 @@ from test_free_ride's place is driven by the tram's own steps at a held speed th
 ahead (15 km/h): at 30 km/h it says the speeding and derails after DERAIL.secs (src/speedRules.js: over 1.7 times
 the 15), with the crash's sound, no points off the run, and the tram stands with the drive lever on, the end screen
 over it (#1261: Back on the rails; the ride is not finished); at 24 km/h it says the speeding and drives on past the
-restriction."""
+restriction. A curve's derailment ends where the curve does (#1475): the turn into Myslíkova is driven at the limit under
+the tram and gathers speed past it to 45 km/h without derailing, and held at 40 km/h it derails in the turn; and along every
+route of data/city.routes.json a tram of one car and of two, at the limit under it and 3 km/h over, derails nowhere
+(src/speedRules.js derailRisk with the ride's own radius, worked out along the route, not driven)."""
 import faulthandler
 import os
 import sys
@@ -57,10 +60,87 @@ DRIVE = """async (kmh) => {
   return out;
 }"""
 
+# the embankment's track towards Jiráskovo náměstí's turn into Myslíkova, 60 m before the turn's edge begins
+TURN = (-667.1, -1116.5)
+# the turn driven to 110 m past where its tightest metre is met: `held` km/h all the way, or (0) at the limits, up to 45
+CORNER = """async (held) => {
+  const A = window.ride, R = A.ride, T = A.tram, G = A.game;
+  A.paused = true;
+  if (!G.lists?.lim) return { error: 'no limits on the ride' };
+  const find = () => { let x = null; for (let s = Math.ceil(R.s) + 10; s < R.s + 130; s += 1) if (R.radiusOf(s) < (x?.r ?? 30)) x = { s, r: R.radiusOf(s) }; return x; };
+  // (the switch before it thrown to the turn, where it lies straight on)
+  let turn = find();
+  for (let k = 0, n = R.nextSwitch(130)?.paths.length ?? 0; k < n && !turn; k++) { R.throwNext(k, 130); A.step(0.05, 100); turn = find(); } // (5 s for the switch to move)
+  if (!turn) return { error: 'no turn under R 30 m within 130 m' };
+  const out = { held, radius: turn.r, length: T.length, most: 0 };
+  for (let i = 0; i < 20000 && R.s < turn.s + 110 && !G.derailed; i++) {
+    const nx = G.nextLimitChange(), lim = Math.min(45, G.currentLimit) / 3.6;
+    const ok = held ? held / 3.6 : nx ? Math.min(lim, Math.sqrt((nx.v / 3.6) ** 2 + 2 * 0.5 * nx.d)) : lim;
+    T.eq.setLever(T.v > ok + 0.1 ? -5 : T.v < ok - 0.3 ? 5 : 0);
+    // (held over the limits: the switch's own derailment set aside, the curve's alone judged)
+    if (held) G.lists.lim.restriction = () => 99;
+    A.step(0.05);
+    out.most = Math.max(out.most, T.kmh);
+  }
+  out.derailed = G.derailed;
+  out.past = R.s - turn.s;
+  return out;
+}"""
+
+# every route: the fastest a tram may go at the limit under it and `over` km/h more (gathering at UP m/s², braking at DOWN
+# for the lower ones), and where the rule derails it
+EVERY = """async ([lengths, overs]) => {
+  const UP = 1.2, DOWN = 1.0;
+  const { FreeRide } = await import('/src/freeRide.js');
+  const { limitsAlong } = await import('/src/edgeLimits.js');
+  const { derailRisk, DERAIL } = await import('/src/speedRules.js');
+  const R0 = window.ride.ride, g = R0.graph;
+  const j = async (n) => (await fetch(`/data/city.${n}.json`)).json();
+  const [{ routes }, file, drive] = await Promise.all(['routes', 'limits', 'drive'].map(j));
+  R0.place._release(true); // (the page's tram holds no switch for these rides)
+  R0.place.unlock();
+  const out = { routes: 0, km: 0, canted: R0.leans.size, faults: [], unmade: [] };
+  for (const rec of routes) {
+    if (rec.status !== 'covered') continue;
+    let R;
+    try { R = new FreeRide(g, [], 1, null, lengths[0], drive, rec); } catch (e) { out.unmade.push([rec.shape, e.message]); continue; }
+    R.leans = R0.leans;
+    R.place._release(true);
+    R.place.unlock();
+    out.routes++;
+    // (the timetable's route alone, from its first metre to its last)
+    const a = Math.ceil(R.line.s0), n = Math.floor(R.line.s1) - a + 1, lim = limitsAlong(file, R.route.pieces, R.route.length);
+    out.km += n / 1000;
+    // (read once a metre, as the rule samples it from the front back)
+    const at = new Float64Array(n), rad = new Float64Array(n), cant = new Float64Array(n);
+    for (let i = 0; i < n; i++) { at[i] = lim.at(a + i); rad[i] = R.radiusOf(a + i); cant[i] = R.cantAt(a + i); }
+    const m = (s) => Math.max(0, Math.min(n - 1, Math.round(s))), curves = { radiusAt: (s) => rad[m(s)], cantAt: (s) => cant[m(s)] };
+    const limits = { restriction: (s) => lim.restriction(a + Math.max(0, s)) };
+    for (const length of lengths) for (const over of overs) {
+      const v = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        let u = Infinity;
+        for (let k = Math.max(0, Math.floor(i - length)); k <= i; k++) u = Math.min(u, at[k]);
+        v[i] = Math.min((u + over) / 3.6, i ? Math.sqrt(v[i - 1] ** 2 + 2 * UP) : 0);
+      }
+      for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * DOWN));
+      for (let i = 1, t = 0; i < n; i++) {
+        const u = Math.max(v[i], 0.5), why = derailRisk(curves, limits, i, length, u);
+        t = why ? t + 1 / u : 0;
+        if (t < DERAIL.secs) continue;
+        out.faults.push({ route: rec.route, shape: rec.shape, s: i, edge: R.route.placeAt(a + i)?.edge, kmh: +(u * 3.6).toFixed(1), why, length, over });
+        t = -1e9; // (once a route)
+      }
+    }
+  }
+  out.km = Math.round(out.km);
+  return out;
+}"""
+
 
 def main():
-    faulthandler.dump_traceback_later(300, exit=True)
-    for f in ("tiles.json", "city.limits.json"):
+    faulthandler.dump_traceback_later(600, exit=True)
+    for f in ("tiles.json", "city.limits.json", "city.routes.json", "city.drive.json"):
         if not os.path.exists(os.path.join(serve.ROOT, "data", f)):
             print(f"no data/{f}: python -I tools/snapshot.py data-fetch (skipped)")
             return 0
@@ -78,6 +158,12 @@ def main():
                 page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&radio=0&at={AT[0]},{AT[1]}&trams=0", timeout=120000)
                 page.wait_for_function("() => window.ride", timeout=120000)
                 runs[kmh] = page.evaluate(DRIVE, kmh)
+            corner = {}
+            for held in (0, 40):
+                page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&radio=0&at={TURN[0]},{TURN[1]}&trams=0", timeout=120000)
+                page.wait_for_function("() => window.ride", timeout=120000)
+                corner[held] = page.evaluate(CORNER, held)
+            every = page.evaluate(EVERY, [[15.2, 30.9], [0, 3]])
             browser.close()
     finally:
         server.shutdown()
@@ -104,6 +190,18 @@ def main():
         check(not slow["derailed"] and not slow["finished"] and slow["past"] >= 40, f"24 km/h: derailed {slow['derailed']}, {slow['past']:.1f} m past")
         check(slow["speeding"] >= 1, f"24 km/h: the speeding said {slow['speeding']} times")
         check(slow["before"] > 6, f"24 km/h: {slow['before']:.2f} m/s 40 m past the restriction")
+    for held, r in corner.items():
+        print(f"the turn into Myslíkova, {f'{held} km/h' if held else 'at the limits'}: {r}")
+        check("error" not in r, f"the turn, {held}: {r.get('error')}")
+    kept, over = corner.get(0, {}), corner.get(40, {})
+    if "error" not in kept:
+        check(not kept["derailed"] and kept["past"] >= 109 and kept["most"] > 40, f"at the limits through the turn and on to 45 km/h: {kept}")
+    if "error" not in over:
+        check(over["derailed"] and over["past"] < 25, f"40 km/h held into the turn derails in it: {over}")
+    print(f"every route: {every['routes']} routes, {every['km']} km, {len(every['faults'])} derailments within 3 km/h of the limit")
+    check(every["routes"] >= 100 and not every["unmade"], f"{every['routes']} routes read, not made: {every['unmade'][:5]}")
+    check(every["canted"] > 0, "no cant on the ride's edges")
+    check(not every["faults"], f"a tram within 3 km/h of the limit derails: {every['faults'][:6]} ({len(every['faults'])})")
     check(not errors, f"page errors: {errors}")
     for f in fails:
         print("FAIL", f)

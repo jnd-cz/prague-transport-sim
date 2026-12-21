@@ -136,12 +136,11 @@ export function lampNames(g, sw, shows) {
 export class FreeRide {
   // `graph`: TrackGraph; `tracks`: src/cityTracks.js records (each with `e` and `zs`); `step`: m between an edge's
   // heights; `start`: { edge, off, dir }; `length`: the tram's (m); `drive`: data/city.drive.json (tools/edge_drive.py:
-  // the edges' radii and the switches' legs from left to right) or null, read from the graph's points then; `line`: a
+  // the edges' curve speeds and the switches' legs from left to right) or null, read from the graph's points then; `line`: a
   // timetable's route to follow (pickRoute's record; `start` is not read then), its stops' names by id in `names`
   constructor(graph, tracks, step, start, length, drive = null, line = null, names = null) {
     this.graph = graph;
     this.step = step;
-    this.arcs = drive?.curve?.arcs || null;      // an edge's curves [from, to, radius]
     this.speeds = drive?.speed?.v || null;        // an edge's curve speeds [from, to, km/h]
     this.legs = drive ? new Map(drive.switches.trunk.map((k, i) => [k, drive.switches.legs[i]])) : null;
     this.zs = new Map(tracks.filter((t) => t.zs).map((t) => [t.e, t.zs]));
@@ -449,12 +448,10 @@ export class FreeRide {
     const turn = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]));
     return turn > 1e-5 ? span / turn : 1e6;
   }
-  // the curve's radius at s as the limits read it: the build's for the edge there, else from the route's points over 16 m
-  radiusOf(s) {
-    if (!this.arcs) return this.radiusAt(s, 16);
-    const [edge, off] = this._on(s), a = (this.arcs[edge] || []).find((x) => off >= x[0] && off <= x[1]);
-    return a ? a[2] : 1e6;
-  }
+  // the curve's radius at s for the derailment rule, of the track there over 16 m as the limits' (tools/cant.py). Not the
+  // build's curve pieces (data/city.drive.json `curve`): a piece keeps its body's radius over its run in and out, and past
+  // the turn into Myslíkova a tram in the 50 again derailed at 34 km/h on a R 23 m that had ended (#1475)
+  radiusOf(s) { return this.radiusAt(s, 16); }
   // the cant at s (m, its size: src/route.js cantAt), the edge's own without the road's cross level (src/cityTracks.js
   // `lean`, its `kind`), 0 where the data has none
   cantAt(s) {
