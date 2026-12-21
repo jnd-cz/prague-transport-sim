@@ -270,10 +270,12 @@ export class Hud {
     ].filter(Boolean).join('<br>'));
 
     // assist chips
-    const chips = [];
-    if (game.autopilot) chips.push(`<div class="chip ok">${t('chip.autopilot', { take: keyOf('autopilot'), view: keyOf('view') })}</div>`);
+    // (`prompted`: what a prompt over the desk says now, the lesson's or the ride's strip, src/cityDrive.js, #1450: the
+    // chip that would say the same is left out)
+    const chips = [], said = game.prompted;
+    if (game.autopilot && !said?.has('autopilot')) chips.push(`<div class="chip ok">${t('chip.autopilot', { take: keyOf('autopilot'), view: keyOf('view') })}</div>`);
     if (opts.assist) {
-      if (sw && sw.s - tram.s < 260) {
+      if (sw && sw.s - tram.s < 260 && !said?.has('switch')) {
         // (a free ride's junction corner names both: it may lie left and need right, src/rideGame.js)
         const need = sw.needSide ?? (sw.required === 'straight' ? 'straight' : sw.divSide);
         const cur = sw.curSide ?? (sw.pos === 'straight' ? 'straight' : sw.divSide);
@@ -282,13 +284,13 @@ export class Hud {
         const fix = sw.auto || !sw.passedContact ? '' : t('chip.crowbar');
         chips.push(`<div class="chip ${ok ? 'ok' : 'bad'}">${t('chip.switch', { d: Math.round(sw.s - tram.s), need: t(`dir.${need}`), cur: t(`dir.${cur}`) })}${auto}${ok ? '' : fix}</div>`);
       }
-      if (ct && ct.contact - tram.panto < 120) {
+      if (ct && ct.contact - tram.panto < 120 && !said?.has('switch')) {
         const how = t(ct.required !== 'straight' ? 'chip.power' : game.heatingDraws() ? 'chip.coastCut' : 'chip.coast');
         const ok = game.contactCurrent() === (ct.required !== 'straight');
         chips.push(`<div class="chip ${ok ? 'ok' : 'bad'}">${t('chip.contactNext', { d: Math.max(0, Math.round(ct.contact - tram.panto)), how })}</div>`);
       }
       const sig = game.signals.find((g) => g.s > tram.s - 1);
-      if (sig && sig.s - tram.s < 220) {
+      if (sig && sig.s - tram.s < 220 && !said?.has('signal')) {
         const d = Math.round(sig.s - tram.s);
         const dir = sig.show?.goDir;
         const way = sig.state !== 'stop' && ['left', 'straight', 'right'].includes(dir) ? ' · ' + t(`dirShort.${dir}`) : '';
@@ -304,8 +306,8 @@ export class Hud {
         const need = st.waiting > 0 || st.alightFrac > 0;
         chips.push(`<div class="chip ${need ? 'bad' : 'ok'}">${t(need ? 'chip.requestNeed' : 'chip.requestNone')}</div>`);
       }
-      if (ready && game.doorState === 'open') chips.push(`<div class="chip ok">${t('chip.allAboard', { key: keyOf('doors') })}</div>`);
-      if (st && !st.served && game.atPlatform && Math.abs(tram.v) < 0.1 && game.doorState === 'closed') chips.push(`<div class="chip ok">${t('chip.atPlatform', { key: keyOf('doors') })}</div>`);
+      if (ready && game.doorState === 'open' && !said?.has('doors')) chips.push(`<div class="chip ok">${t('chip.allAboard', { key: keyOf('doors') })}</div>`);
+      if (st && !st.served && game.atPlatform && Math.abs(tram.v) < 0.1 && game.doorState === 'closed' && !said?.has('doors')) chips.push(`<div class="chip ok">${t('chip.atPlatform', { key: keyOf('doors') })}</div>`);
       if (Math.abs(tram.grade) > 0.035) chips.push(`<div class="chip">${t(tram.grade > 0 ? 'chip.uphill' : 'chip.downhill', { g: Math.abs(Math.round(tram.grade * 1000)) })}</div>`);
     }
     put(e.assist, 'innerHTML', chips.join(''));

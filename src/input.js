@@ -136,7 +136,8 @@ export class Controls {
       if (side) { lamps.indicate = lamps.indicate === side ? null : side; game.msg(t(`msg.ind.${lamps.indicate ?? 'off'}`), 'info', 2); }
       if (this.command() > 0 && prev <= 0 && game.doorState !== 'closed') {
         if (this.arcade()) tram.eq.lever = 0;
-        audio.emit('warning'); game.msg(t('msg.closeDoors', { key: keyOf('doors') }), 'warn');
+        audio.emit('warning');
+        if (!game.prompted?.has('doors')) game.msg(t('msg.closeDoors', { key: keyOf('doors') }), 'warn'); // (a prompt says it already, #1450)
       }
       if (this.command() !== prev) audio.emit(this.command() > prev ? 'notch.up' : 'notch.down');
       this.leverHeard = tram.eq.lever;

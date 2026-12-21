@@ -5,7 +5,8 @@
 // service day of the timetable is read for them); the third closes the screen, and the menu is there as before. Both
 // rides stay in the menu, on the Drive tab (src/cityMenu.js).
 // What the page keeps (KEY, one setting): when the screen was answered, what was chosen, and `lesson`, null until the
-// lesson (First drive's guidance, the second part of #1450) writes 'finished' or 'skipped' there. It is kept as the
+// lesson (First drive's guidance, src/lesson.js) ends: 'finished' or 'skipped' (`keepLesson`; finished stays). The
+// menu's Reset clears it (src/menu.js), and the screen comes again. It is kept as the
 // player chooses, not as the screen is drawn: a page closed or loaded again before a choice shows it again.
 // An automated browser (navigator.webdriver: the page tests and the tools that open the menu) is not shown it; a test
 // of the screen itself says it is a person's (tools/test_welcome.py).
@@ -18,10 +19,12 @@ export const KEY = 'tram.welcome';
 // fix its way. One setting each, so another stretch can be tried:
 // ride: line 22, Národní divadlo (B) over the bridge to Újezd, Tyršův dům, Malostranské náměstí, Malostranská, up the
 //   Chotkova bends to Královský letohrádek, Pražský hrad, Brusnice and Pohořelec (B)
-// drive: line 17 along the river, Podolská vodárna (A, towards the centre) to Výtoň (A)
+// drive: line 17 along the river, Podolská vodárna (A, towards the centre) to Výtoň (A) and Palackého náměstí: the
+//   lesson (src/lesson.js) is taught on the way to Výtoň and at its platform, where passengers get on as well as off
+//   (at a ride's last stop they only get off); the first kilometre has two tram signals and a facing switch
 export const FIRST_RIDES = {
   ride: { line: '22', stops: ['U483Z2P', 'U809Z4P', 'U138Z2P', 'U361Z2P', 'U360Z2P', 'U20Z2P', 'U598Z2P', 'U46Z2P', 'U531Z2P'] },
-  drive: { line: '17', stops: ['U583Z1P', 'U878Z1P'] },
+  drive: { line: '17', stops: ['U583Z1P', 'U878Z1P', 'U237Z7P'] },
 };
 const LANGS = [['cs', 'Čeština'], ['en', 'English']];
 
@@ -42,6 +45,8 @@ export function keepWelcome(patch) {
   try { localStorage.setItem(KEY, JSON.stringify(o)); } catch { /* storage unavailable: the screen comes again */ }
   return o;
 }
+// the lesson's end kept: 'finished', or 'skipped' unless it was finished before
+export const keepLesson = (how) => (readWelcome()?.lesson === 'finished' ? readWelcome() : keepWelcome({ lesson: how }));
 // whether the page opens with it: never answered on this device, and a person's browser
 export const wantsWelcome = () => !readWelcome() && !navigator.webdriver;
 

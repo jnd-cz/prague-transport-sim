@@ -28,6 +28,9 @@ export const ROWS = [
   ['k.view', ['view']], ['k.autopilot', ['autopilot']], ['k.skipWait', ['skipWait']], ['k.map', ['routeMap']], ['k.mute', ['mute']], ['k.pause', ['pause']], ['k.report', ['report']],
 ];
 
+// the rows the Controls tab shows first (#1450): what a first drive needs; the others are folded under them
+export const BASIC = ['k.drive', 'k.brake', 'k.neutral', 'k.emerg', 'k.doors', 'k.bell', 'k.look', 'k.view', 'k.autopilot', 'k.map', 'k.pause'];
+
 // the action of a key (KeyboardEvent.key), or null
 export function actionOf(key) {
   const k = String(key).toLowerCase();

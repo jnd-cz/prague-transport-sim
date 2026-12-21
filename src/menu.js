@@ -10,7 +10,7 @@
 // have kept themselves since before (the language, the line, the drawing's, the fleet, livery and sound picks, the
 // announcements', the performance summary's) stay in their own keys; Reset clears them all (RESET).
 import { t, onLangChange } from './i18n.js';
-import { ROWS, rowKeys, actionOf } from './keys.js';
+import { ROWS, BASIC, rowKeys, actionOf } from './keys.js';
 import { BUTTONS, LT, RT } from './gamepad.js';
 import { MAIN, SIDE } from './touch.js';
 import { volume } from './audio.js';
@@ -23,7 +23,8 @@ const STORE = 'tram.settings';
 export const PERF_KEY = 'tram.perfSend'; // 'always', 'never'; none: ask after a shift (src/perfTest.js offerPerf)
 // what Reset clears: this store and the keys of the settings that keep themselves (the line and the language stay)
 const RESET = [STORE, PERF_KEY, PEDAL_KEY, 'tram.gfx', 'tram.fleet', 'tram.livery', 'tram.sounds', 'tram.volume',
-  'tram.announcementVoice', 'tram.announcementDistance', 'tram.announcementVolume', TRAFFIC_AUTO];
+  'tram.announcementVoice', 'tram.announcementDistance', 'tram.announcementVolume', TRAFFIC_AUTO,
+  'tram.welcome']; // (the first screen's record, src/welcome.js: after a Reset it greets again, the maintainer, 2026-12-21, #1450)
 
 // a standard-layout pad (src/gamepad.js's button numbers): where each is drawn and its name
 const PAD_AT = { 0: [430, 190], 1: [470, 150], 2: [390, 150], 3: [430, 110], 4: [130, 40], 5: [430, 40], 8: [235, 130],
@@ -162,13 +163,18 @@ export function initMenu({ audio, city = false }) {
   fetch('reviews.html', { method: 'HEAD' }).then((r) => { $('reviewsRow').hidden = !r.ok; }).catch(() => {});
 
   // ---------------------------------------------------------------- Controls: drawn from the tables the input reads
+  let moreKeys = false;
   function drawControls() {
     const space = t('kbd.space');
-    $('keyList').replaceChildren(...ROWS.flatMap((row) => {
-      const kbd = Object.assign(document.createElement('kbd'), { textContent: rowKeys(row, space) });
-      const what = Object.assign(document.createElement('span'), { textContent: t(row[0]) });
-      return [kbd, what];
-    }));
+    const pair = (row) => [Object.assign(document.createElement('kbd'), { textContent: rowKeys(row, space) }), Object.assign(document.createElement('span'), { textContent: t(row[0]) })];
+    // (the basic keys first; the rest folded away under them, open once the player opened it: #1450)
+    const more = Object.assign(document.createElement('details'), { id: 'keyMore', open: moreKeys });
+    more.style.gridColumn = '1 / -1';
+    more.addEventListener('toggle', () => { moreKeys = more.open; });
+    const rest = Object.assign(document.createElement('div'), { className: 'keys' });
+    rest.append(...ROWS.filter((row) => !BASIC.includes(row[0])).flatMap(pair));
+    more.append(Object.assign(document.createElement('summary'), { textContent: t('keys.more') }), rest);
+    $('keyList').replaceChildren(...ROWS.filter((row) => BASIC.includes(row[0])).flatMap(pair), more);
     // the pad drawn with its buttons' names, and below it each button with what it does (from src/gamepad.js's table
     // and the keys' actions, so a change there shows here)
     const what = { ...Object.fromEntries(Object.entries(BUTTONS).map(([i, [key]]) => [i, t(`pad.${actionOf(key) ?? 'none'}`)])),
