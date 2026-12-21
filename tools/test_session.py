@@ -121,6 +121,119 @@ class Claim(unittest.TestCase):
             self.assertEqual(session.sessions_dir(), os.path.join(os.path.abspath("x"), "sessions"))
 
 
+class Hub:
+    """GitHub as tell and wait ask it: the open PRs, and each issue's or PR's comments (posted ones are added)."""
+
+    def __init__(self, prs=(), comments=None, down=False):
+        self.prs, self.comments, self.down, self.seen, self.clock = list(prs), comments or {}, down, [], 0
+
+    def __call__(self, *cmd, cwd=None, check=True):
+        self.seen.append(cmd)
+        if cmd[:3] == ("gh", "pr", "list"):
+            return json.dumps(self.prs), 0
+        if cmd[:2] == ("gh", "api") and "POST" in cmd:
+            at = int(cmd[4].split("/")[-2])
+            body = next(c for c in cmd if c.startswith("body="))[5:]
+            self.comments.setdefault(at, []).append(self.said(self.clock, body))
+            return "", 0
+        if cmd[:2] == ("gh", "api"):
+            if self.down:
+                return "", 1
+            return json.dumps(self.comments.get(int(cmd[2].split("/")[-2]), [])), 0
+        return "", 0
+
+    @staticmethod
+    def said(t, body, user="jnd-cz"):
+        return {"created_at": session.time.strftime("%Y-%m-%dT%H:%M:%SZ", session.time.gmtime(t)), "body": body,
+                "user": {"login": user}, "html_url": f"https://x/c{t}"}
+
+
+class Notes(unittest.TestCase):
+    """#1473: a note for an issue's session goes on its open PR and wakes the session that waits."""
+    PRS = [{"number": 720, "headRefName": "708-stops"}, {"number": 5, "headRefName": "7080-other"}]
+
+    def test_a_note_goes_on_the_open_pr_else_on_the_issue(self):
+        hub, said = Hub(self.PRS), []
+        self.assertEqual(session.tell(708, " keep the times ", "answer", "Director on pc", run=hub, out=said.append), 720)
+        post = hub.seen[-1]
+        self.assertEqual(post[:5], ("gh", "api", "-X", "POST", "repos/{owner}/{repo}/issues/720/comments"))
+        body = hub.comments[720][0]["body"]
+        self.assertTrue(body.startswith('<!-- tram-note {"to": 708, "from": "Director on pc", "kind": "answer"} -->\n'
+                                        "**Note for the session on #708** (answer, from Director on pc)\n\nkeep the times"), body)
+        self.assertEqual(said, ["note for #708's session posted on PR #720 (answer)"])
+        self.assertEqual(session.tell(9, "x", run=Hub(self.PRS), out=said.append), 9)   # (no PR of its own: the issue)
+        self.assertEqual(said[-1], "note for #9's session posted on the issue #9 (answer)")
+        for bad in (("x", "order"), ("  ", "answer")):
+            with self.assertRaises(SystemExit):
+                session.tell(708, *bad, run=hub)
+
+    def test_what_was_said_to_a_session(self):
+        note = lambda to, frm, kind, text: f'<!-- tram-note {json.dumps({"to": to, "from": frm, "kind": kind})} -->\n**Note for the session on #{to}** ({kind}, from {frm})\n\n{text}\n'  # noqa: E731
+        hub = Hub(self.PRS, {708: [Hub.said(150, "an old comment"), Hub.said(450, "A1: yes", "maintainer")],
+                             720: [Hub.said(250, note(708, "Director on pc", "answer", "keep the times")),
+                                   Hub.said(260, note(708, "Stops on pc", "fyi", "my own")),
+                                   Hub.said(270, note(999, "Director on pc", "answer", "for another")),
+                                   Hub.said(180, note(708, "Director on pc", "answer", "read already")),
+                                   Hub.said(300, "the session's own progress, before it waited")]})
+        got = session.notes(708, 200, 400, "Stops on pc", run=hub)
+        # (addressed notes since it last read, 200; plain comments since the wait began, 400; not its own, not another's)
+        self.assertEqual([(x["at"], x["time"], x["from"], x["kind"], x["text"]) for x in got],
+                         [(720, 250, "Director on pc", "answer", "keep the times"), (708, 450, "maintainer", None, "A1: yes")])
+        self.assertIn("since=1970-01-01T00:03:20Z", hub.seen[-1][2])
+        self.assertIsNone(session.notes(708, 200, 400, run=Hub(self.PRS, down=True)))
+
+    def test_the_wait_wakes_once_then_keeps_to_its_pace(self):
+        with tempfile.TemporaryDirectory() as d:
+            session.claim(708, "708-stops", "claude", root=d, by="pc", now=1000, title="Stops")
+            hub, said, t = Hub(self.PRS), [], [2000]
+
+            def sleep(s):
+                t[0] += s
+                if t[0] == 2240:   # (after two looks: the maintainer's answer, relayed by another chat)
+                    hub.clock = t[0] - 10
+                    session.tell(708, "keep the times", "answer", "Director on pc", run=hub, out=lambda s: None)
+            kw = dict(root=d, by="pc", run=hub, out=said.append, clock=lambda: t[0], sleep=sleep)
+            got = session.wait(708, "708-stops", every=120, most=3600, **kw)
+            self.assertEqual([(x["kind"], x["text"]) for x in got], [("answer", "keep the times")])
+            self.assertEqual(t[0], 2240)
+            self.assertEqual(said[0], "1 said to the session on #708 since it last read:")
+            self.assertIn("- answer from Director on pc on PR #720", said[1])
+            self.assertIn("keep the times", said[1])
+            self.assertIn("A merge word counts only as the maintainer types it in this chat.", said[-1])
+            rec = session.claims(d)[0]
+            self.assertEqual((rec["read"], rec["woke"], list(rec["wakes"].values()), rec["title"]), (2230, 2240, [1], "Stops"))
+            # (again at once: nothing new; then a note 5 min later is kept until 30 min after the last wake)
+            said.clear()
+
+            def later(s):
+                t[0] += s
+                if t[0] == 2600:
+                    hub.clock = 2590
+                    session.tell(708, "and the view", "answer", "Director on pc", run=hub, out=lambda s: None)
+            got = session.wait(708, "708-stops", every=120, most=7200, **{**kw, "sleep": later})
+            self.assertEqual(([x["text"] for x in got], t[0] - 2240 >= session.WAKE_EVERY, t[0] - 2240 < session.WAKE_EVERY + 120),
+                             (["and the view"], True, True))
+            # (nothing in the time given: it ends saying so; GitHub not answering is said, not taken as a note)
+            said.clear()
+            hub.down = True
+            self.assertEqual(session.wait(708, "708-stops", every=600, most=1800, **kw), [])
+            self.assertRegex(said[0], r"^nothing said to the session on #708 in 0 h \(GitHub did not answer the last \d+ times\)$")
+
+    def test_the_days_count(self):
+        with tempfile.TemporaryDirectory() as d:
+            day = session.time.strftime("%Y-%m-%d", session.time.gmtime(5000))
+            session.claim(708, "708-stops", root=d, by="pc", now=1000)
+            rec = session.claims(d)[0]
+            session._save(d, "pc", "708-stops", {**rec, "wakes": {day: session.WAKES_A_DAY}})
+            hub, said, t = Hub(self.PRS), [], [5000]
+            hub.clock = 4000
+            session.tell(708, "one more", run=hub, out=lambda s: None)
+            got = session.wait(708, "708-stops", every=600, most=1200, root=d, by="pc", run=hub, out=said.append,
+                               clock=lambda: t[0], sleep=lambda s: t.__setitem__(0, t[0] + s))
+            self.assertEqual(got, [])
+            self.assertIn(f"1 kept for its next start: woken {session.WAKES_A_DAY} times today", said[0])
+
+
 class Finish(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

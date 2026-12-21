@@ -71,7 +71,10 @@ function cardsOf(sets, n) {
 // resumes it on its host. A link from the data is taken only as the app's or https.
 const STAGE = { you: ['waits for you', 'wait'], merge: ['ready for the merge word', 'wait'], job: ['waits for a job', ''],
   working: ['working', 'done'], idle: ['stopped', ''], lapsed: ['lapsed', ''], parked: ['parked', ''], done: ['done', ''] };
-const opens = (c) => (/^(claude|https):\/\//.test(c.link || '') ? h('a', { href: c.link, class: 'open' }, 'open the chat')
+// (on a phone the app's link opens nothing: a chat under Remote Control is found by its title in the list at
+// claude.ai/code; no address of its own is given to a session, so the list is what is linked)
+const opens = (c) => (/^(claude|https):\/\//.test(c.link || '')
+  ? [h('a', { href: c.link, class: 'open' }, 'open the chat'), c.link.startsWith('claude:') ? h('a', { href: 'https://claude.ai/code', class: 'phone', target: '_blank', rel: 'noopener' }, 'on a phone: by its title') : '']
   : c.resume ? h('code', {}, c.resume) : h('span', { class: 'dim' }, 'no link given'));
 const chatName = (c) => c.title || `${c.agent || 'a session'} (no title given)`;
 

@@ -6,6 +6,8 @@
     python -I tools/session.py finish N [--discard] [--branch N-...]
     python -I tools/session.py claim N [--branch N-...] [--agent A] [--title T] [--link L | --resume CMD] [--id ID] [--waits TEXT]
     python -I tools/session.py claims          # every machine's, as JSON
+    python -I tools/session.py tell N "text" [--kind answer|handoff|question|review|job|fyi] [--from WHO]
+    python -I tools/session.py wait N [--branch N-...] [--every 120] [--most 12]   # in the background, when stopping
 
 start: the issue's worktree beside the main checkout (../<repo>-N) on a new branch N-<short-name> from origin/main
 (the name from the issue's title unless given), the repository's author email in it, the built data from the machine
@@ -32,8 +34,20 @@ reads of itself: get_session "self") or the command that resumes it on its host,
 again, it changes what is named and keeps the rest ("" takes a field off). start signs with the agent alone; finish
 and merge take the claim away. Not on GitHub: the overview reads every claim every two minutes, and an issue's
 comments run to hundreds.
+
+tell and wait (#1473): what one session, or the maintainer in another chat, has to say to the session of issue N
+reaches it without the maintainer carrying it. tell posts a note on N's open PR (else on the issue): a comment with
+a marker naming whom it is for, from whom and of what kind. wait is started in the background by a session that
+stops: it asks GitHub every --every s for what was said to N since the session last read (notes addressed to it
+since then; any other comment on the issue or its PR since the wait began: the maintainer's own, typed on GitHub),
+prints it and ends, and the harness that started it gives the session its next turn. It costs no model's turn while
+nothing was said. A session is woken at most once in WAKE_EVERY s and WAKES_A_DAY times a day: what comes sooner is
+kept for the next wake; past the day's count the notes stay on GitHub for the session's next start. After --most
+hours with nothing it ends saying so. A note is read as a PR comment is: a merge word counts only as the maintainer
+types it in the session's own chat (AGENTS.md).
 """
 import argparse
+import calendar
 import json
 import os
 import re
@@ -199,11 +213,7 @@ def claim(n, branch, agent=None, root=None, by=None, now=None, **said):
                 rec.pop(k, None)
             else:
                 rec[k] = " ".join(str(said[k]).split())[:300]
-    os.makedirs(folder_, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=folder_, suffix=".tmp")
-    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(rec, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, path)
+    _save(root, by, branch, rec)
     return rec
 
 
@@ -232,6 +242,121 @@ def unclaim(branch, root=None, by=None):
         return True
     except OSError:
         return False
+
+
+NOTE = re.compile(r"<!--\s*tram-note\s+(\{.*?\})\s*-->")
+KINDS = ("answer", "handoff", "question", "review", "job", "fyi")  # (review: a request for one)
+WAKE_EVERY = 30 * 60  # s between two wakes of one session
+WAKES_A_DAY = 12
+
+
+def who(rec):
+    """How a session signs a note, from its claim: its title (else its agent) and its machine."""
+    return f"{rec.get('title') or rec.get('agent') or 'a session'} on {rec.get('machine') or machine_name()}"
+
+
+def places(n, run=run):
+    """Where issue n's session is talked to: the issue, then its open PRs (a branch N-...), the newest last."""
+    raw, rc = run("gh", "pr", "list", "--state", "open", "--limit", "200", "--json", "number,headRefName", check=False)
+    try:
+        prs = json.loads(raw or "[]") if not rc else []
+    except ValueError:
+        prs = []
+    return [n, *sorted(p["number"] for p in prs if (p.get("headRefName") or "").startswith(f"{n}-"))]
+
+
+def tell(n, text, kind="answer", sender=None, run=run, out=print):
+    """A note for issue n's session, on its newest open PR, else on the issue. Returns where it went."""
+    text = (text or "").strip()
+    if kind not in KINDS:
+        raise SystemExit(f"session: a note's kind is one of {', '.join(KINDS)}")
+    if not text:
+        raise SystemExit("session: a note needs its text")
+    sender = sender or f"a session on {machine_name()}"
+    at = places(n, run)[-1]
+    head = json.dumps({"to": n, "from": sender, "kind": kind}, ensure_ascii=False)
+    body = f"<!-- tram-note {head} -->\n**Note for the session on #{n}** ({kind}, from {sender})\n\n{text}\n"
+    run("gh", "api", "-X", "POST", f"repos/{{owner}}/{{repo}}/issues/{at}/comments", "-f", f"body={body}", "--silent")
+    out(f"note for #{n}'s session posted on {'PR ' if at != n else 'the issue '}#{at} ({kind})")
+    return at
+
+
+def notes(n, read, began, me=None, run=run):
+    """What was said to issue n's session: the notes addressed to it since `read`, and the other comments on the issue
+    and its open PRs since `began` (both epoch s), without what `me` signed. Oldest first: [{at, time, from, kind,
+    text, url}] (kind None: a plain comment). None where GitHub did not answer."""
+    iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(min(read, began)))
+    got = []
+    for at in places(n, run):
+        raw, rc = run("gh", "api", f"repos/{{owner}}/{{repo}}/issues/{at}/comments?since={iso}&per_page=100", check=False)
+        try:
+            rows = json.loads(raw) if not rc else None
+        except ValueError:
+            rows = None
+        if not isinstance(rows, list):
+            return None
+        for c in rows:
+            body = c.get("body") or ""
+            t = calendar.timegm(time.strptime(c["created_at"], "%Y-%m-%dT%H:%M:%SZ"))
+            m = NOTE.search(body)
+            try:
+                head = json.loads(m.group(1)) if m else None
+            except ValueError:
+                head = None
+            if head is not None and (head.get("to") != n or (me and head.get("from") == me) or t <= read):
+                continue
+            if head is None and t <= began:
+                continue
+            text = re.sub(r"^\*\*Note for the session on #\d+\*\*[^\n]*\n", "", NOTE.sub("", body).strip()).strip()
+            got.append({"at": at, "time": t, "from": (head or {}).get("from") or (c.get("user") or {}).get("login") or "?",
+                        "kind": (head or {}).get("kind"), "text": text, "url": c.get("html_url")})
+    return sorted(got, key=lambda x: x["time"])
+
+
+def _save(root, by, branch, rec):
+    """A claim's record written whole (a temp file moved over it)."""
+    folder_ = os.path.join(root or sessions_dir(), by)
+    os.makedirs(folder_, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=folder_, suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(rec, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, os.path.join(folder_, f"{branch}.json"))
+
+
+def wait(n, branch, every=120, most=12 * 3600, root=None, by=None, run=run, out=print, clock=time.time, sleep=time.sleep):
+    """Block until something was said to issue n's session (above), print it and return it; [] after `most` s with
+    nothing. The claim keeps when the session last read and when it was woken."""
+    by = by or machine_name()
+    path = os.path.join(root or sessions_dir(), by, f"{branch}.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            rec = json.load(f)
+    except (OSError, ValueError):
+        rec = claim(n, branch, root=root, by=by, now=clock())
+    began, me, misses = clock(), who(rec), 0
+    read = rec.get("read") or rec.get("time") or began
+    while True:
+        now = clock()
+        got = notes(n, read, began, me, run)
+        misses = misses + 1 if got is None else 0
+        day = time.strftime("%Y-%m-%d", time.gmtime(now))
+        woken = (rec.get("wakes") or {}).get(day, 0)
+        if got and now - (rec.get("woke") or 0) >= WAKE_EVERY and woken < WAKES_A_DAY:
+            rec.update({"read": max(x["time"] for x in got), "woke": int(now), "wakes": {day: woken + 1}})
+            _save(root, by, branch, rec)
+            out(f"{len(got)} said to the session on #{n} since it last read:")
+            for x in got:
+                at = f"PR #{x['at']}" if x["at"] != n else f"issue #{n}"
+                out(f"- {x['kind'] or 'a comment'} from {x['from']} on {at}, {time.strftime('%H:%M', time.localtime(x['time']))}: {x['text']}")
+                out(f"  {x['url']}")
+            out("Read each as a comment on the PR. A merge word counts only as the maintainer types it in this chat.")
+            return got
+        if now - began >= most:
+            out(f"nothing said to the session on #{n} in {(now - began) / 3600:.0f} h"
+                + (f" (GitHub did not answer the last {misses} times)" if misses else "")
+                + (f"; {len(got)} kept for its next start: woken {woken} times today" if got else ""))
+            return []
+        sleep(every)
 
 
 PASSED = {"SUCCESS", "SKIPPED", "NEUTRAL"}
@@ -309,6 +434,16 @@ def main(argv=None):
     for p in (f, m, c):
         p.add_argument("--branch", help="which of the issue's branches, where it has two (N-...)")
     sub.add_parser("claims")
+    t = sub.add_parser("tell")
+    t.add_argument("issue", type=int)
+    t.add_argument("text")
+    t.add_argument("--kind", default="answer", choices=KINDS)
+    t.add_argument("--from", dest="sender", help="who says it (default: this folder's branch's claim, else the machine)")
+    w = sub.add_parser("wait")
+    w.add_argument("issue", type=int)
+    w.add_argument("--branch", help="which of the issue's branches, where it has two (N-...)")
+    w.add_argument("--every", type=int, default=120, help="s between two looks at GitHub")
+    w.add_argument("--most", type=float, default=12, help="hours to wait at most")
     a = ap.parse_args(argv)
     if a.cmd == "start":
         _, branch = start(a.issue, a.name, a.agent, a.fetch_raw)
@@ -321,6 +456,18 @@ def main(argv=None):
         print(f"#{a.issue} {branch} signed on {rec['machine']}: " + ", ".join(f"{k} {rec[k]}" for k in ("agent", *SAID) if rec.get(k)))
     elif a.cmd == "claims":
         print(json.dumps(claims(), ensure_ascii=False, indent=1))
+    elif a.cmd == "tell":
+        sender = a.sender
+        if not sender:  # (the claim of the branch this folder has checked out, on this machine)
+            here = run("git", "branch", "--show-current", cwd=os.getcwd(), check=False)[0]
+            mine = next((c for c in claims() if c.get("machine") == machine_name() and c["branch"] == here), None)
+            sender = who(mine) if mine else None
+        tell(a.issue, a.text, a.kind, sender)
+    elif a.cmd == "wait":
+        branch = branch_of(a.issue, named=a.branch)
+        if not branch:
+            raise SystemExit(f"session: #{a.issue} has no local branch to wait for (session.py start {a.issue})")
+        wait(a.issue, branch, max(30, a.every), a.most * 3600)
     else:
         # (the branch before it goes, for its claim)
         branch = branch_of(a.issue, named=a.branch)
