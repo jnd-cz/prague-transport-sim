@@ -272,8 +272,11 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
   const data = { line: 'city', trackGraph: graph, network: NO_NETWORK, cityRoads: files.roads, cityLanes: files.lanes, cityHeads: files.heads,
     cityArea: null, cityStructures: files.structures || null, roads: [], stops: [] };
   const t0 = performance.now();
-  const CarsAt = new URLSearchParams(globalThis.location?.search).get('carDecisions') === '1' ? StaggeredCars : Traffic;
+  const query = new URLSearchParams(globalThis.location?.search);
+  const CarsAt = query.get('carDecisions') === '1' ? StaggeredCars : Traffic;
   const traffic = new CarsAt(data, route, ground, G, rand);
+  traffic.localWaitSweep = CarsAt === StaggeredCars;
+  traffic.walkerDecisions = query.get('walkerDecisions') === '1';
   const view = new TrafficView(scene, traffic);
   let cars = null; // lazily shared until the next traffic step
   // the timetable's trams (src/cityTrams.js) and the cars: each route read by its edges (one view a route), the trams

@@ -2,9 +2,8 @@
 // City trial (#1438). Decide whether a road needs the full obstacle sweep on
 // staggered ticks. The inherited movement, signal, lane, crossing, whole-group
 // waits and random turn choices all run on the original clock.
-import { Traffic } from './traffic.js';
+import { NEAR_AGENT, Traffic } from './traffic.js';
 
-const NEAR = 150; // m from our tram
 const LOOK = 40; // m, Traffic._obstacleAhead
 
 // At a decision bound the lane strip for the next few ticks. A path is
@@ -70,7 +69,7 @@ export class StaggeredCars extends Traffic {
   _obstacleAhead(c, seq, boxes) {
     const tick = this.decisionTick, p = c.pose, b = c.sweep ||= { paths: [] };
     const near = !p || c.onWayTick === tick || c.xing || c.yielding ||
-      (p.x - this.focusX) ** 2 + (p.y - this.focusY) ** 2 <= NEAR * NEAR;
+      (p.x - this.focusX) ** 2 + (p.y - this.focusY) ** 2 <= NEAR_AGENT * NEAR_AGENT;
     const period = near ? 3 : 6; // 20 and 10 decisions/s
     const due = b.id !== c.id || b.period !== period || b.route !== this.routeEpoch ||
       tick % period === c.id % period || tick - b.tick >= period;
