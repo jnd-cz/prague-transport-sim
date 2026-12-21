@@ -17,6 +17,7 @@ tools/serve.py's handler on a free port, the notes in a temp folder, Chromium on
 --runs N: N full one-minute reference runs instead, each in a fresh page (headed, vsync off: the interval is what a
 frame costs, as tools/cityframe.py; --vsync as a player's), and the spread of their numbers: how comparable two runs
 on one machine are. --cpu slows the page's processor (Chromium's throttle). --headless runs them headless on the GPU.
+For #1438 compare --runs 2 --traffic low with the same command plus --tram-decisions on the same machine.
 """
 import argparse
 import faulthandler
@@ -71,7 +72,7 @@ def city_test(page, timeout=300000):
         const ride = window.ride, p = ride?.people;
         if (ride && window.perfTest.test && !testRides.has(cityPage.ride.id)) {
           const a = cityPage.ride, t = ride.traffic?.traffic;
-          testRides.set(a.id, { url: a.url, model: a.model.userData.vehicle,
+          testRides.set(a.id, { url: a.url, model: a.model.userData.vehicle, tramDecisions: ride.trams?.tramDecisions,
             refs: [a.game, a.model, t, ride.trams].filter(Boolean).map(x => new WeakRef(x)) });
         }
         const t = ride?.traffic?.traffic;
@@ -92,6 +93,7 @@ def city_test(page, timeout=300000):
     menu_ui.click(page, "#btnPerfTest")
     page.wait_for_function("() => window.perfTestResult", timeout=timeout)
     result, rows = page.evaluate("[window.perfTestResult, window.riderSamples]")
+    result["tramDecisions"] = page.evaluate("[...testRides.values()][0]?.tramDecisions")
     if rows:
         result["riders"] = {key: [round(statistics.mean(row[key] for row in rows), 1), max(row[key] for row in rows)]
                             for key in rows[0]}
@@ -126,7 +128,7 @@ def runs(p, url, n, cpu, headless, vsync, out):
         r = city_test(page, 600000)
         r["errors"] = errors[:3]
         got.append(r)
-        print(f"run {i + 1}: {line(r)}", flush=True)
+        print(f"run {i + 1} ({r.get('traffic')}, tramDecisions={r['tramDecisions']}): {line(r)}", flush=True)
         print(f"  parts ms (p90): {parts_line(r)}", flush=True)
         print(f"  riders mean/peak including boarding: {r.get('riders')}", flush=True)
         page.close()
@@ -148,7 +150,11 @@ def main():
     ap.add_argument("--headless", action="store_true", help="--runs headless on the GPU")
     ap.add_argument("--vsync", action="store_true", help="--runs with vsync on, as a player's browser")
     ap.add_argument("--json", default="", help="--runs: write the results here")
+    ap.add_argument("--traffic", choices=("low", "medium", "high"), help="--runs: select the city's traffic level")
+    ap.add_argument("--tram-decisions", action="store_true", help="--runs: use the timetable trams' shorter search (#1438)")
     args = ap.parse_args()
+    if (args.traffic or args.tram_decisions) and not args.runs:
+        ap.error("--traffic and --tram-decisions require --runs")
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     missing = [f for f in NEEDS if not os.path.exists(os.path.join(ROOT, "data", f))]
     if missing:
@@ -165,6 +171,10 @@ def main():
     try:
         with sync_playwright() as p:
             if args.runs:
+                if args.traffic:
+                    url += f"&traffic={args.traffic}"
+                if args.tram_decisions:
+                    url += "&tramDecisions=1"
                 runs(p, url, args.runs, args.cpu, args.headless, args.vsync, args.json)
                 return
             # (the heap read as it moves: a player's Chromium rounds it and keeps it still, #1225 step 3)
@@ -176,6 +186,8 @@ def main():
             open_menu(page, url, 8000)
             label = page.text_content("#btnPerfTest")
             res = city_test(page)
+            if res["tramDecisions"] is not False:
+                fails.append("the timetable trams' experiment must be off by default")
             if res.get("traffic") != "off" and not page.evaluate("""() => {
               return window.scanSeen && document.getElementById('optTraffic').value === 'auto'
                 && document.getElementById('optScale').value === '1';

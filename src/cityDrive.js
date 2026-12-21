@@ -61,7 +61,7 @@
 // The timetable's other trams run round the player (#35): the day's vehicle runs of the pinned feed (data/tram.gtfs.zip,
 // src/gtfsRuns.js) over the graph (src/cityRuns.js), out of their depots, round the termini's loops to their next trips
 // and back in; the ones near the player on its edges (src/cityTrams.js). `&time=HH:MM` sets the clock (08:00 without),
-// `&trams=0` leaves them out.
+// `&trams=0` leaves them out. `&tramDecisions=1` tries the shorter search for trams ahead at the same 60 Hz (#1438).
 import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT, CAR_PITCH } from './tram.js';
 import { makeT3, placeConsist, poseT3, setConsistLine, setConsistDetail, makeTramSignal, disposeModel, loadVehicle, vehicleAsked, makePerson, pickVehicle, CONTACT_WIRE, RAIL_TOP } from './models.js';
@@ -651,7 +651,8 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // (the trams' planning, src/edgeLimits.js loopsOn among it: 2.5 s of a blocked page on the Arc A770 PC, #1315)
   if (wantTrams && dayCtx && !S.first) await load.show(t('load.plan'));
   if (wantTrams && dayCtx) try { const one = new Tram(1).length, pair = new Tram(2).length; trams = timetableTrams(dayCtx, graph, ride, world, (cars) => (cars > 1 ? pair : one), run?.run,
-    { junctions, dealer, vehicle, player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom() }),
+    { junctions, dealer, vehicle, tramDecisions: q.get('tramDecisions') === '1',
+      player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom() }),
       wire: (e, off) => (objects?.wireAt(e, off) ?? CONTACT_WIRE) - RAIL_TOP }); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
 
   // the way to the end stop (`&to`, #1146): the guide, or why there is none

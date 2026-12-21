@@ -10,7 +10,7 @@ its depot at the first stop, which does not queue yet), with what the resting ru
 the trams near the player drive on the graph's edges for a minute, as the timetable has them. Over that minute every
 look's right of way through its grid (src/cityTrams.js _hits, #1284) is checked against each pair's every point against
 every other's, as before, and every check of a way against a body (_fouled with its kept way) against one making each
-point anew: the same answers."""
+point anew. Compare the switched leader search with the full one at every decision, including who holds a tram up."""
 import faulthandler
 import json
 import os
@@ -168,8 +168,35 @@ RUN = """async (speed) => {
     if (d !== e) { ref.fouledDiffer++; if (ref.fex.length < 3) ref.fex.push({ s0, look, kept: !!W, d, e }); }
     return d;
   };
+  // Keep the full scan (and its independent _fouled check above) alongside the switched one. Both see precisely
+  // the same bodies, including the trams that have already driven on in this step (#1438).
+  const leaders = C._leaders.bind(C), ahead = C._ahead.bind(C), checked = C._fouled;
+  Object.assign(ref, { switched: C.tramDecisions, full: 0, kept: 0, decisions: 0, changed: 0 });
+  let pairs = 0;
+  C._ahead = (...args) => { pairs++; ahead(...args); };
+  C._leaders = (reader, n, look, W, key) => {
+    const H = C._held;
+    C._held = { ...H };
+    C.tramDecisions = false;
+    pairs = 0;
+    leaders(reader, n, look, W, key);
+    ref.full += pairs;
+    const expected = C._held;
+    C._held = H;
+    C.tramDecisions = true;
+    C._fouled = fouled;
+    W.n = 0;
+    pairs = 0;
+    leaders(reader, n, look, W, key);
+    ref.kept += pairs;
+    C._fouled = checked;
+    ref.decisions++;
+    if (Object.keys(H).some((k) => H[k] !== expected[k])) ref.changed++;
+  };
   A.time = TIME0;
   A.step(0.05, 1200);
+  C._leaders = leaders;
+  C._ahead = ahead;
   C._hits = hits;
   C._fouled = fouled;
   out.ref = ref;
@@ -199,7 +226,7 @@ def main():
             page = browser.new_context(viewport={"width": 1100, "height": 800}).new_page()
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}&time={TIME}", timeout=120000)
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}&time={TIME}&tramDecisions=1", timeout=120000)
             page.wait_for_function("() => window.ride", timeout=120000)
             r = page.evaluate(RUN.replace("TIME0", str(h * 3600 + m * 60)), SPEED)
             browser.close()
@@ -247,6 +274,8 @@ def main():
               f"a way against a body with its kept points: {f['fouled']} checks, {f['foul']} fouled, {f['fouledDiffer']} apart")
         check(f["looks"] >= 100 and f["hits"] >= 1 and f["differ"] == 0, f"the right of way's grid against every point (#1284): {f}")
         check(f["fouled"] >= 100 and f["fouledDiffer"] == 0, f"a way's kept points against made anew (#1284): {f}")
+        print(f"tramDecisions: {f['kept']}/{f['full']} pairs kept, {f['changed']}/{f['decisions']} decisions changed")
+        check(f["switched"] and 0 < f["kept"] < f["full"] and f["changed"] == 0, f"leader search (#1438): {f}")
         check(n["controllers"] is None or n["controllers"] >= 1, "no junction's controller runs round the player")
         check("trams on the way" in r["panel"], f"the panel: {r['panel']!r}")
         check(not errors, f"page errors: {errors[:3]}")
