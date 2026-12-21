@@ -32,6 +32,8 @@
 // tools/bench/city_signals.py picks it: of the pinned feed's first day, the trip of that line from the line game's
 // first stop to its last leaving nearest 08:00 (a line with no such trip: of the trips from its first stop, the
 // longest), over the graph; `window.runSeed` the seed, as the menu's performance test sets it (src/perfTest.js).
+// openTrip(trip, seed, { day }) begins a run named by its trip of the pinned feed instead (`city@TRIP[@DAY]`): the line
+// game's own trip, for its numbers and the city's of one trip side by side (tools/headless.py beside_rows).
 // Places are along the run's route from its start (`s`, `rel` in the page): `&at=` with the run's address and seed replays
 // a run to one of them (replayTo, below; src/cityDrive.js).
 import { stuckWatch } from './stuck.js';
@@ -252,18 +254,24 @@ export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], lo
   return out;
 }
 
-// The day's trips over the graph, read once a page: { date, trips: [[id, line, first, dep, last, arr, head, shape], ...] }
+// A day's trips over the graph, of the pinned feed, read once a page and day: { date, trips: [[id, line, first, dep,
+// last, arr, head, shape], ...] }. `date` (YYYY-MM-DD) null: the feed's first day, the line game's service date
+// (tools/build_line.py SERVICE_DATE); a day the feed does not cover is refused (the reader would fall back to the first)
 const json = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
-function dayTrips() {
-  window._cityDay ??= (async () => {
-    const { readRuns } = await import('../../src/runCards.js');
-    const [routes, depots, truth] = await Promise.all(['/data/city.routes.json', '/data/city.depots.json', '/data/truth.json'].map(json));
-    const zip = await (await fetch('/data/tram.gtfs.zip')).arrayBuffer();
-    const day = await readRuns(zip, { ...truth.vehicleRuns, track: depots.stops }, null, { calls: true, ids: true });
-    const covered = new Set(routes.routes.filter((r) => r.status === 'covered').map((r) => r.shape));
-    return { date: day.date, trips: day.trips.filter((t) => covered.has(t[7])) };
-  })().catch((e) => { window._cityDay = null; throw e; });
-  return window._cityDay;
+function dayTrips(date = null) {
+  const days = (window._cityDays ??= new Map()), k = date || '';
+  if (!days.has(k)) {
+    days.set(k, (async () => {
+      const { readRuns } = await import('../../src/runCards.js');
+      const [routes, depots, truth] = await Promise.all(['/data/city.routes.json', '/data/city.depots.json', '/data/truth.json'].map(json));
+      const zip = await (await fetch('/data/tram.gtfs.zip')).arrayBuffer();
+      const day = await readRuns(zip, { ...truth.vehicleRuns, track: depots.stops }, date, { calls: true, ids: true });
+      if (date && day.date !== date) throw new Error(`the pinned feed has no day ${date} (its first: ${day.date})`);
+      const covered = new Set(routes.routes.filter((r) => r.status === 'covered').map((r) => r.shape));
+      return { date: day.date, trips: day.trips.filter((t) => covered.has(t[7])) };
+    })().catch((e) => { days.delete(k); throw e; }));
+  }
+  return days.get(k);
 }
 
 // The trip over a line game's route (`route`: its number), as tools/bench/city_signals.py pick: [trip, whole]
@@ -283,12 +291,42 @@ export async function open(route, seed, { at = 8 * 3600, weather = 'dry', traffi
   const [day, L] = await Promise.all([dayTrips(), json(`/data/line${route}.json`)]);
   const [trip, whole] = pick(day.trips, String(L.line), L.stops[0].name, L.stops[L.stops.length - 1].name, at);
   if (!trip) throw new Error(`no trip of line ${L.line} from ${L.stops[0].name} the graph covers`);
+  await begin(trip[0], day.date, seed, weather, traffic);
+  return { trip: trip[0], line: String(L.line), whole, dep: trip[3], date: day.date, weather, traffic, cars: !!window.ride.traffic };
+}
+
+// A run named by its trip (#1308: tools/headless.py `city@TRIP[@DAY]`): the pinned feed's trip `trip` (its trip_id) on
+// `day` (YYYY-MM-DD; null: the feed's first day, as open() takes it) begun on the page with the seed, paused for run();
+// as open() returns, `whole` null (no line game's route to be whole of). Line 17's trip 40 in the line game
+// (tools/bench/u3.js) is `17_39061_261007`: its numbers and this run's are of one trip, at one hour, among the same trams.
+export async function openTrip(trip, seed, { day = null, weather = 'dry', traffic = 'low' } = {}) {
+  const d = await dayTrips(day), t = d.trips.find((x) => x[0] === trip);
+  if (!t) throw new Error(`no trip ${trip} on ${d.date} the graph covers (the pinned feed's trips of that day, their shapes covered in data/city.routes.json)`);
+  await begin(trip, d.date, seed, weather, traffic);
+  return { trip, line: String(t[1]), whole: null, dep: t[3], date: d.date, weather, traffic, cars: !!window.ride.traffic };
+}
+
+// The pinned feed's trip the line game drives as its trip `index` of line `route` (tools/bench/u3.js asks for 40,
+// src/main.js startRun takes 0 past the timetable's end): on the feed's first day, the line's service date, the trip of
+// that line from the line file's first stop to its last leaving at that trip's first time; null where the graph covers
+// none. Line 17's 40: `17_39061_261007`.
+export async function lineGameTrip(route, index = 40) {
+  const [day, L] = await Promise.all([dayTrips(), json(`/data/line${route}.json`)]);
+  const times = L.timetable[index >= 0 && index < L.timetable.length ? index : 0], first = L.stops[0].name, last = L.stops[L.stops.length - 1].name;
+  return day.trips.find((t) => String(t[1]) === String(L.line) && t[2] === first && t[4] === last && t[3] === times[0])?.[0] ?? null;
+}
+
+// The run of `trip` on `date` begun as the menu's performance test begins one (src/perfTest.js: the seed in
+// window.runSeed), the page's frames stepping nothing (window.headless), the ride paused before its next frame: run()
+// steps it. Refused where the page begins another ride (a trip it could not drive is a free ride, src/cityDrive.js)
+async function begin(trip, date, seed, weather, traffic) {
   window.headless = true;
   window.runSeed = seed >>> 0;
-  const R = await window.cityPage.begin(`?trip=${encodeURIComponent(trip[0])}&day=${day.date}&temp=autumn&weather=${weather}&traffic=${traffic}`);
-  if (!R) throw new Error(`the run of trip ${trip[0]} not begun`);
+  const R = await window.cityPage.begin(`?trip=${encodeURIComponent(trip)}&day=${date}&temp=autumn&weather=${weather}&traffic=${traffic}`);
+  if (!R) throw new Error(`the run of trip ${trip} not begun`);
   window.ride.paused = true; // (before the page's next frame: run() steps it)
-  return { trip: trip[0], line: String(L.line), whole, dep: trip[3], date: day.date, weather, traffic, cars: !!window.ride.traffic };
+  const on = window.ride.ride.line?.rec?.trips?.[0]?.id;
+  if (!window.ride.game.onRun || on !== trip) throw new Error(`the page began ${on ? `trip ${on}` : 'a free ride'}, not the run of trip ${trip}`);
 }
 
 // The line game's give-way bench (tools/bench/giveway.js, #602) on the ride's lanes against our run's route as it stands

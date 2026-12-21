@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """tools/headless.py on the city's page (#1308): python -P -E tools/test_headless.py
 
-Without a browser: the city's routes as jobs (`--lines city`, `city17`), the checks its page has and the ones it
-refuses, its judge, counts, places and tables beside the line game's. With one (Playwright; skipped without it or
+Without a browser: the city's routes as jobs (`--lines city`, `city17`) and runs by their trip (`city@TRIP[@DAY]`),
+the checks its page has and the ones it refuses, its judge, counts, places and tables beside the line game's, and the
+line game's counts set beside the city's of the same line (beside_rows). With one (Playwright; skipped without it or
 without the built data): line 17's route opened as a run on the city's page as tools/headless.py opens it, two
 minutes of it driven by tools/bench/city_run.js with the u3, redruns and stops watchers, the same seed giving the same
-counts in a page loaded again, and `&seed=&at=` replaying the run to a place along it, paused in inspect mode.
+counts in a page loaded again, and `&seed=&at=` replaying the run to a place along it, paused in inspect mode; and the
+line game's own trip of line 17 (its trip 40) opened by its trip, 90 s of it twice with one seed, the same counts.
 """
 import faulthandler
 import io
@@ -143,7 +145,29 @@ class Jobs(unittest.TestCase):
             self.assertIn(check, str(code))
             self.assertIn("they read the line game's own build", str(code))
         _, _, code = self.main("--lines", "cityx", "--checks", "u3")
-        self.assertIn("not a route on the city's page", str(code))
+        self.assertIn("not a route or a run on the city's page", str(code))
+
+    def test_a_run_by_its_trip(self):
+        ran, _, code = self.main("--lines", "17,city@17_39061_261007,city@17_39061_261007@2026-10-22", "--checks", "u3,stops",
+                                 "--seeds", "1,2")
+        self.assertEqual(sorted(ran), sorted([(ln, "drive", s) for ln in ("17", "city@17_39061_261007", "city@17_39061_261007@2026-10-22")
+                                              for s in (1, 2)]))
+        self.assertEqual(headless.key_of("city@17_39061_261007", "u3", 1), "linecity@17_39061_261007-u3-seed1")
+        for bad in ("city@", "city@17/39061", "city@17_39061@26-10-22", "city@17'x"):
+            _, _, code = self.main("--lines", bad, "--checks", "u3")
+            self.assertIn("not a route or a run on the city's page", str(code), bad)
+        _, _, code = self.main("--lines", "city@17_39061_261007", "--checks", "u3,canted")
+        self.assertIn("they read the line game's own build", str(code))
+
+    def test_the_beside_table_written(self):
+        drive = {"u3": {**U3, "route": {"trip": "17_39061_261007", "line": "17", "dep": 46140, "date": "2026-10-21"}},
+                 "stops": {"stops": 37, "late": 0, "route": {"trip": "17_39061_261007", "line": "17", "dep": 46140, "date": "2026-10-21"}}}
+        _, out, _ = self.main("--lines", "17,city@17_39061_261007", "--checks", "u3,stops", "--seeds", "1", result=drive)
+        self.assertIn("Line 17 in the line game beside city@17_39061_261007 on the city's page "
+                      "(trip 17_39061_261007 of 2026-10-21, 12:49)", out)
+        self.assertIn("| stops | late | 1 | 0 | 0 |", out)
+        _, out, _ = self.main("--lines", "23,city@17_39061_261007", "--checks", "u3", "--seeds", "1", result=drive)
+        self.assertNotIn("in the line game beside", out)  # (no pair: another line)
 
     def test_the_cars_and_walkers_checks(self):
         ran, _, _ = self.main("--lines", "city17", "--checks", "u3,traffic,giveway,rain,lint", "--seeds", "1,2")
@@ -169,6 +193,21 @@ class Calls(unittest.TestCase):
         self.assertIn("B.open('17', 1, { weather: 'dry' });const x = await B.giveway();", headless.city_call("giveway", "city17"))
         self.assertIn("/tools/bench/city_lint.js", headless.city_call("lint", "city17"))
         self.assertNotIn("SEED", headless.city_call("lint", "city17"))
+
+    def test_a_run_by_its_trip(self):
+        js = headless.city_call("drive", "city@17_39061_261007")
+        self.assertIn("B.openTrip(\"17_39061_261007\", SEED, { day: null, weather: 'dry' })", js)
+        self.assertNotIn("B.open(", js)
+        self.assertIn("for (const v of Object.values(x)) v.route = o;", js)
+        js = headless.city_call("rain", "city@17_39061_261007@2026-10-22")
+        self.assertIn("B.openTrip(\"17_39061_261007\", SEED, { day: \"2026-10-22\", weather: 'rain' })", js)
+        self.assertIn("B.openTrip(\"17_39061_261007\", 1, { day: null, weather: 'dry' });const x = await B.giveway();",
+                      headless.city_call("giveway", "city@17_39061_261007"))
+        self.assertEqual(headless.city_trip("city@17_39061_261007@2026-10-22"), ("17_39061_261007", "2026-10-22"))
+        self.assertIsNone(headless.city_trip("city17"))
+        self.assertEqual([headless.city_line(x) for x in ("city17", "city@17_39061_261007", "city@x", "17")], ["17", "17", None, None])
+        order = sorted(["city22", "city@17_39061_261007", "17", "city17", "city@x"], key=headless.line_order)
+        self.assertEqual(order, ["17", "city@x", "city17", "city@17_39061_261007", "city22"])
 
     def test_a_drive_splits_as_the_line_games(self):
         # (split() in main takes r[check] of a drive: the bench returns { u3, redruns, stops })
@@ -228,6 +267,41 @@ class Judge(unittest.TestCase):
                                    {("city17", "u3", 1): {"hits": [[None, None, 900]]}, ("city17", "u3", 2): {"hits": [[None, None, 905]]}})
         self.assertEqual(len(rows), 1)
         self.assertIn("(s 900) ×2", rows[0])
+
+
+class Beside(unittest.TestCase):
+    TRIP = "city@17_39061_261007"
+
+    def test_the_counts_both_keep(self):
+        line_u3 = {"stuck": None, "hits": 0, "red": 0, "signalPenalty": 0, "yielded": 40, "switches": 31, "switchesWrong": 0}
+        city_u3 = headless.counts("u3", {**U3, "hits": 0, "collisions": []})
+        results = {("17", "u3", s): line_u3 for s in (1, 2)} | {(self.TRIP, "u3", s): city_u3 for s in (1, 2)}
+        results[(self.TRIP, "stops", 1)] = {"late": 2, "errP90": 1.25}
+        results[("17", "stops", 1)] = {"late": 1, "errP90": 1.5}
+        runs = {(self.TRIP, "u3", 1): {"trip": "17_39061_261007", "line": "17", "dep": 46140, "date": "2026-10-21"}}
+        rows = headless.beside_rows(results, runs)
+        self.assertEqual(rows[0], "Line 17 in the line game beside city@17_39061_261007 on the city's page "
+                                  "(trip 17_39061_261007 of 2026-10-21, 12:49):")
+        self.assertIn("| u3 | hits | 1/2 | 0 / 0 | 0 / 0 |", rows)
+        self.assertIn("| u3 | stuck | 1/2 | – / – | – / – |", rows)
+        self.assertIn("| stops | errP90 | 1 | 1.5 | 1.25 |", rows)
+        self.assertFalse([r for r in rows if r.startswith("| u3 | switches |")])  # (another meaning on each page)
+        self.assertIn("| u3 | switchesWrong | 1/2 | 0 / 0 | 0 / 0 |", rows)
+        self.assertIn("| u3 | only the line game's: red, yielded | | | |", rows)
+        self.assertIn("| u3 | only the city's page's: conflictsOpen, done, overlaps | | | |", rows)
+
+    def test_pairs(self):
+        r = {"hits": 0}
+        # (the route form pairs by its number, a trip by the page's word, else its id's)
+        self.assertTrue(headless.beside_rows({("17", "u3", 1): r, ("city17", "u3", 1): r}))
+        self.assertTrue(headless.beside_rows({("17", "u3", 1): r, ("city@x", "u3", 1): r}, {("city@x", "u3", 1): {"line": "17"}}))
+        self.assertEqual(headless.beside_rows({("17", "u3", 1): r, ("city@x", "u3", 1): r}), [])
+        self.assertEqual(headless.beside_rows({("17", "u3", 1): r, ("city22", "u3", 1): r}), [])
+        self.assertEqual(headless.beside_rows({("17", "u3", 1): r, ("city17", "stops", 1): r}), [])  # (no check in common)
+        two = headless.beside_rows({("17", "u3", 1): r, ("city17", "u3", 1): r, (self.TRIP, "u3", 1): r})
+        self.assertEqual([x for x in two if x.startswith("Line")],
+                         ["Line 17 in the line game beside city17 on the city's page (its trip not reported):",
+                          "Line 17 in the line game beside city@17_39061_261007 on the city's page (its trip not reported):"])
 
 
 def page_case():
@@ -313,6 +387,57 @@ class OnThePage(unittest.TestCase):
                     self.assertTrue(st["paused"] and st["inspect"], st)
                     self.assertNotIn("trip=", st["url"])  # (a reload opens the menu, #1261)
                     page.close()
+                finally:
+                    browser.close()
+        finally:
+            headless.stop_server(server)
+            faulthandler.cancel_dump_traceback_later()
+
+    def test_a_run_by_its_trip(self):
+        """The line game's own trip of line 17 (its trip 40) as tools/headless.py opens `city@TRIP`: that trip begun, its
+        departure the line file's; 90 s of it twice with one seed in pages loaded again, the same counts; a trip or a
+        day the pinned feed has not, refused."""
+        from playwright.sync_api import sync_playwright
+        faulthandler.dump_traceback_later(900, exit=True)
+        server, url = headless.serve(0)
+        try:
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(headless=True, args=headless.ARGS)
+                try:
+                    runs = []
+                    for k in range(2):
+                        page, errors, load = headless.load_page(browser, url, "city@x", 600)
+                        self.assertIsInstance(load, int, load)
+                        r = page.evaluate("""async (again) => {
+                          const B = await import('/tools/bench/city_run.js'), trip = await B.lineGameTrip('17', 40);
+                          const L = await (await fetch('/data/line17.json')).json();
+                          const o = await B.openTrip(trip, 3);
+                          const on = window.ride.ride.line.rec.trips[0].id;
+                          const r = await B.run({ seed: 3, checks: ['u3', 'stops'], secs: 90 });
+                          const rel = window.ride.ride.s - window.ride.ride.line.s0;
+                          const refused = [];
+                          if (again) {
+                            for (const [t, day] of [['no_such_trip', null], [trip, '2031-01-01']]) {
+                              try { await B.openTrip(t, 1, { day }); refused.push(null); } catch (e) { refused.push(String(e)); }
+                            }
+                          }
+                          return { trip, o, on, r, rel, dep: L.timetable[40][0], refused };
+                        }""", k == 1)
+                        self.assertEqual(errors, [])
+                        runs.append(r)
+                        page.close()
+                    a, b = runs
+                    self.assertTrue(a["trip"], a)
+                    self.assertEqual((a["o"]["trip"], a["on"], a["o"]["line"], a["o"]["dep"], a["o"]["whole"]),
+                                     (a["trip"], a["trip"], "17", a["dep"], None))
+                    self.assertRegex(a["o"]["date"], r"^\d{4}-\d{2}-\d{2}$")
+                    self.assertGreater(a["rel"], 50, a)
+                    for k in ("u3", "stops"):
+                        self.assertEqual(a["r"][k]["trip"], a["trip"])
+                        self.assertEqual(headless.counts(k, a["r"][k]), headless.counts(k, b["r"][k]), k)
+                    self.assertEqual(a["rel"], b["rel"])
+                    self.assertIn("no trip no_such_trip on", b["refused"][0])
+                    self.assertIn("the pinned feed has no day 2031-01-01", b["refused"][1])
                 finally:
                     browser.close()
         finally:
