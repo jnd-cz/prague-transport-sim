@@ -60,24 +60,24 @@ class Package:
 
 def snapshot_months(root):
     """A broken existing manifest must not silently become a newest-month fallback."""
-    folder = Path(root) / "snapshots"
-    current = folder / "CURRENT"
-    if not current.exists():
-        return {}
-    sid = current.read_text(encoding="utf-8").strip()
-    snap = json.loads((folder / f"{sid}.json").read_text(encoding="utf-8"))
+    from sources import snapshot_files
+    current = Path(root) / "snapshots/CURRENT"
+    try:
+        paths = snapshot_files("dtm", root)
+    except FileNotFoundError:
+        if not current.exists():
+            return {}
+        raise
     months = {}
-    for group in snap["groups"]:
-        if group["name"] != "dtm":
+    for path in paths:
+        match = NAME.fullmatch(Path(path).name)
+        if not match:
             continue
-        for f in group["files"]:
-            match = NAME.fullmatch(Path(f["path"]).name)
-            if not match:
-                continue
-            district, date, _ = match.groups()
-            if district in months and months[district] != date:
-                raise ValueError(f"DTM district {district}: snapshot {sid} lists several months")
-            months[district] = date
+        district, date, _ = match.groups()
+        if district in months and months[district] != date:
+            sid = current.read_text(encoding="utf-8").strip()
+            raise ValueError(f"DTM district {district}: snapshot {sid} lists several months")
+        months[district] = date
     return months
 
 

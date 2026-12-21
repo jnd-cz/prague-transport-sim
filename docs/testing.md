@@ -121,6 +121,18 @@ place a run reports (m along its route) is replayed on the page by the run's add
 `?line=city&trip=…&day=…&seed=N&traffic=low&temp=autumn&at=S` (or `&at=HH:MM:SS` of the game's clock), paused there in inspect
 mode (`tools/bench/city_run.js`).
 
+**A run named by its trip** (#1308): `--lines city@TRIP` drives that trip of the pinned feed on its first day (the line
+game's service date), `city@TRIP@YYYY-MM-DD` on another day of the feed, keyed `linecity@TRIP…`. `city17` is not the
+line game's trip: it takes the 07:57 from Levského on shape L17V18, where the line game's drive (trip 40) is the 12:49 on
+L17V13, `city@17_39061_261007` (`lineGameTrip('17', 40)` in `tools/bench/city_run.js` finds it for any line; line 9's
+file is a round trip, and its trip is the way out alone, as far as a run on the city's page drives). Asked
+together, the line game's line and the city's run of it are set side by side seed by seed, each count both keep with
+the same meaning (`reports/headless/beside.md`):
+
+```bash
+python -P -E tools/headless.py --lines 17,city@17_39061_261007 --checks u3,stops --seeds 1-3
+```
+
 **Whole shifts** (#1017): `tools/city_shifts.py --runs 31/10,26/18 --date …` drives vehicles' whole days of the
 timetable on the city's page, depot to depot, by the autopilot among the timetable's trams alone, and lists what went
 wrong in each (trips not driven, collisions, heads passed, trams waiting for each other in a circle, our stands over a
