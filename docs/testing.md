@@ -121,6 +121,14 @@ place a run reports (m along its route) is replayed on the page by the run's add
 `?line=city&trip=…&day=…&seed=N&traffic=low&temp=autumn&at=S` (or `&at=HH:MM:SS` of the game's clock), paused there in inspect
 mode (`tools/bench/city_run.js`).
 
+**Whole shifts** (#1017): `tools/city_shifts.py --runs 31/10,26/18 --date …` drives vehicles' whole days of the
+timetable on the city's page, depot to depot, by the autopilot among the timetable's trams alone, and lists what went
+wrong in each (trips not driven, collisions, heads passed, trams waiting for each other in a circle, our stands over a
+minute) with its clock and place. It is for changes to the timetable's trams (`src/cityRuns.js`, `src/cityTrams.js`),
+the run's chain or the autopilot, which a single trip does not show: a fault at a terminus follows a vehicle all day. A
+shift takes about 10 min; `--runs 9/30:1-6` drives the trips around a fault alone. It is seeded (`--seed`), and one
+shift among many: a fault that depends on where the other trams stand can be gone from a part of the day alone.
+
 `--jobs N` runs N pages at once, each in its own browser process (default: half the cores, at most 8, and
 ~4 GB a page for line 17). The runs are seeded per page, so the counts are the same as one after another.
 The pages draw nothing (#411): a page takes ~2 cores instead of ~12, with the same counts. `--draw` draws

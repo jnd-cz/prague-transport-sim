@@ -32,7 +32,7 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
-from bed_surface import BED_BELOW, Beds, RouteNear, densify, poly_len, resample  # noqa: E402
+from bed_surface import BED_BELOW, SMOOTH, Beds, RouteNear, densify, poly_len, resample  # noqa: E402
 import network  # noqa: E402
 
 ROAD_BELOW = 0.012 + 0.12  # m: the ground under an OSM road ribbon next to the track (src/heights.js)
@@ -204,6 +204,7 @@ class Ground:
     def _own_tracks(self):
         """The drawn tracks' segments with their own heights at the ends (src/world.js: ownHeights on densify(t.p, 1.5))."""
         if self._own is None:
+            from scipy.spatial import cKDTree
             A, B, ZA, ZB = [], [], [], []
             step = self.L["heights"]["step"]
             for t in self.L.get("tracks") or []:
@@ -215,14 +216,19 @@ class Ground:
                 B.append(sm[1:])
                 ZA.append(z[:-1])
                 ZB.append(z[1:])
-            self._own = tuple(np.concatenate(v) if v else np.zeros((0, 2) if k < 2 else 0) for k, v in enumerate((A, B, ZA, ZB)))
+            segments = tuple(np.concatenate(v) if v else np.zeros((0, 2) if k < 2 else 0) for k, v in enumerate((A, B, ZA, ZB)))
+            self._own = (cKDTree(segments[0]), *segments)
         return self._own
 
     def track_at(self, x, y):
         """ground.trackAt once the world is built: the nearest drawn track's own height within TRACK_REACH (the first of
         the nearest), else the profile within 6 m of the route, else the ground or the deck."""
-        A, B, ZA, ZB = self._own_tracks()
-        if len(A):
+        tree, A, B, ZA, ZB = self._own_tracks()
+        # densify limits each segment to SMOOTH metres. Include its start even when
+        # only its far end is in reach. Keep drawing order for argmin's tie break.
+        ids = tree.query_ball_point((x, y), TRACK_REACH + SMOOTH, return_sorted=True)
+        if ids:
+            A, B = A[ids], B[ids]
             d = B - A
             l2 = (d * d).sum(1)
             l2[l2 == 0] = 1e-9
@@ -230,7 +236,8 @@ class Ground:
             q = (A[:, 0] + d[:, 0] * t - x) ** 2 + (A[:, 1] + d[:, 1] * t - y) ** 2
             k = int(np.argmin(q))
             if q[k] < TRACK_REACH * TRACK_REACH:
-                return float(ZA[k] + (ZB[k] - ZA[k]) * t[k])
+                i = ids[k]
+                return float(ZA[i] + (ZB[i] - ZA[i]) * t[k])
         n = self.near(x, y)
         if n and n[1] < 6:
             return self.profile.height_at(n[0], n[2])
