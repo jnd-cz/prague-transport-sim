@@ -32,6 +32,8 @@ from contextlib import contextmanager
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 
+from playwright.sync_api import TimeoutError as PageTimeout  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # a phone's CSS pixels in both orientations (tools/test_city_menu.py's), and the desktop the issue names
 SIZES = {"portrait": (390, 844, True), "landscape": (844, 390, True), "desktop": (1280, 800, False)}
@@ -120,8 +122,12 @@ def open_page(browser, url, size, lang):
     page.set_default_timeout(300000)
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
-    page.goto(f"{url}/?line=city", timeout=300000)
-    page.wait_for_function(READY, timeout=300000)
+    # (index.html by its name: for "/" the server would send this checkout's, not the reference's laid over it)
+    page.goto(f"{url}/index.html?line=city", timeout=300000)
+    try:
+        page.wait_for_function(READY, timeout=180000)
+    except PageTimeout:
+        raise SystemExit(f"{size} {lang}: the city's page did not open its menu in 3 min; page errors {page.errors[:3]}") from None
     page.evaluate(SETUP)
     return ctx, page
 
