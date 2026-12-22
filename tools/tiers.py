@@ -68,7 +68,7 @@ KINDS = [
      f"--checks {DRAWN} on every line; every seedless move needs a reason", "seeded checks"),
     ("drawing", ("src/models.js", "src/buildings.js", "src/furniture.js", "src/lamps.js", "src/figures.js", "src/rigged.js",
                  "src/vehicles.js", "src/t3simple.js", "src/t3photo.js", "src/cabframe.js", "src/mirror.js", "src/weather.js",
-                 "src/landmarks.js", "src/ledPanels.js", "src/indicators.js", "src/boxes.js", "src/nearbatch.js",
+                 "src/landmarks.js", "src/standardLight.js", "tools/test_standard_light.py", "src/ledPanels.js", "src/indicators.js", "src/boxes.js", "src/nearbatch.js",
                  "src/benches.js", "src/shelters.js",
                  "src/catenary.js", "src/wire.js", "src/speedSigns.js", "src/packages.js", "src/packageRules.json", "src/audio.js",
                  "src/announcementPacks.js",

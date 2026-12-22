@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { rectOf } from './boxes.js';
 
 const PERIOD = 1000 / 30, FAR = 300;
+// The scene's fog (180-950 m) is thin at 300 m: buildings would vanish at the far plane behind the tram.
+const FOG_NEAR = FAR * 0.4;
 // A machine whose frames come slower than the mirror's 30 Hz drew the mirror's picture in every frame: a second walk
 // of the scene, 46 % of the main draw's time on the processor (the city's page, the CPU slowed four times, #705).
 // There it draws in every other frame, while the frames come under SLOW ms apart (a picture older than that is
@@ -17,8 +19,6 @@ export class Mirror {
   constructor(renderer, scene, element, hidden = []) {
     Object.assign(this, { renderer, scene, element, hidden });
     this.camera = new THREE.PerspectiveCamera(30, 150 / 190, 0.3, FAR);
-    // The scene's fog (180-950 m) is thin at 300 m: buildings would vanish at the far plane behind the tram.
-    this.fog = new THREE.Fog(0xffffff, FAR * 0.4, FAR);
     // The canvas smooths the quad's outline only. Its image needs multisampling on the target itself.
     const aa = renderer.getContext().getContextAttributes()?.antialias;
     const samples = aa ? Math.min(4, renderer.capabilities.maxSamples) : 0;
@@ -46,11 +46,14 @@ export class Mirror {
     if (resized || this.last === null || active && due && !again) {
       pose(this.camera);
       const visibility = this.hidden.map(o => o.visible), vis = model.visible;
-      const target = R.getRenderTarget(), fog = this.source.fog, auto = this.source.matrixWorldAutoUpdate;
+      const target = R.getRenderTarget(), fog = this.source.fog, near = fog?.near, far = fog?.far;
+      const auto = this.source.matrixWorldAutoUpdate;
       try {
         for (const o of this.hidden) o.visible = false;
         model.visible = true;
-        if (fog) { this.fog.color.copy(fog.color); this.source.fog = this.fog; }
+        // (the scene's own fog drawn nearer, not another Fog put in its place: three.js makes every material's program
+        // parameters anew when the scene's fog is another object, twice a frame here, #1006)
+        if (fog) { fog.near = FOG_NEAR; fog.far = FAR; }
         R.setRenderTarget(this.target);
         // Both games draw the world first, including the matrices of the hidden player car.
         // Visibility and fog change here, but only the separate rear camera needs a new pose.
@@ -59,7 +62,7 @@ export class Mirror {
       } finally {
         this.source.matrixWorldAutoUpdate = auto;
         R.setRenderTarget(target);
-        this.source.fog = fog;
+        if (fog) { fog.near = near; fog.far = far; }
         model.visible = vis;
         this.hidden.forEach((o, i) => { o.visible = visibility[i]; });
       }

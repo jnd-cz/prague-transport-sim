@@ -155,6 +155,12 @@ evaluated with `eval` once it has to poll, and the page refuses it (true at its 
 fails it). `tools/test_page_waits.py` holds every tool's waits to it (#1014). `page.evaluate` takes either. A new inline script in
 a page fails `test_csp`; the importmap is allowed by its hash, which changes with it.
 
+Another three.js version (#1006): change it in `index.html`'s importmap and policy and in the pages of `tools/` that
+name it (`git grep "three@0"`), with the importmap's `integrity` addresses. `test_csp` then names each file the game
+loads without a hash, with the sha384 of what jsDelivr served, and the importmap's new sha256 is the policy's; compare
+the files with npm's package before trusting them. The shaders the game changes (`onBeforeCompile`) name pieces of
+three.js's own: `tools/test_standard_light.py` holds `src/standardLight.js`, the pictures hold the rest.
+
 The harness verifies its own server before launching a job. An occupied `--port` fails without using
 or stopping the existing listener; use `--port 0` to allocate a free port atomically. `--url` explicitly
 uses an already-running server.

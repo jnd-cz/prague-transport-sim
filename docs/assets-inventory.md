@@ -27,7 +27,7 @@ Duplicates inside the handoff:
   - v14 adds `seat-detail-profile.json`;
   - `T3-INTEGRATION-GUIDE.html` is v14's `INTEGRATION-GUIDE.html`.
 - The handoff calls the passenger lab "not recoverable". `street-life-boarding-v14/` is that lab: it has `passenger-core.js` and the boarding controller.
-- three.js r160 is vendored three times. The game loads the same 0.160.0 from jsDelivr (`index.html` import map).
+- three.js r160 is vendored three times. The game loads its own from jsDelivr (`index.html` import map; r160 too until #1006).
 
 Inside v14:
 
@@ -270,7 +270,7 @@ simulation's state (#228).
 | lab code: presentation, passenger core, `t3-controller.js`, furniture factories, the patch | the project's own work, no licence stated | AGPL-3.0 once in the repo | — |
 | converted IPR furniture GLBs | IPR confirmed use of its web models in the simulator (Q2) | use with attribution | the [in-game credits](../README.md#licence) |
 | procedural furniture and shelters after IPR's drawings | project code, with models based on the published IPR material (Q2) | used in the local demonstration | the [in-game credits](../README.md#licence) |
-| three.js r160, GLTFExporter, SkeletonUtils, OrbitControls | MIT | any use | not needed (the game loads r160) |
+| three.js r160, GLTFExporter, SkeletonUtils, OrbitControls | MIT | any use | not needed (the game loads its own three.js) |
 | `sor-nb12-reference.jpg` | unknown (a user-supplied plan) | — | stays out |
 | DPMB T3 110, DPP NB12 88, SOR NB12 dimensions | facts | cite them | `data/truth.json` when used |
 
