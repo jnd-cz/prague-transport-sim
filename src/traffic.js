@@ -15,7 +15,7 @@ import { t as tx } from './i18n.js'; // (t is the trams' loop variable here)
 import { aiLineCurrent } from './electric.js';
 import { TrackPlace } from './trackPlace.js';
 import { carTypeOf } from './carTypes.js';
-import { circles, chainHead, kindOf, whyOf, speedOf, fromRight, STAND_V } from './waits.js';
+import { circles, anyCircle, chainHead, kindOf, whyOf, speedOf, fromRight, STAND_V } from './waits.js';
 import { smoothPolyline } from './route.js';
 
 // a chain of agents standing behind one head this long (s) is listed with its head (this.longChains, #560; openOMSI's
@@ -300,6 +300,11 @@ const newCar = (model) => ({ model, active: false, alpha: 0, id: undefined, kind
   lead: null, seen: null, why: null, waitFor: null, stood: 0, walkHeld: undefined, kerbTurn: undefined,
   xing: undefined, yielding: undefined, yieldAi: undefined, keepClear: undefined, kcFor: undefined, kcFor0: null, jBlock: undefined, ways: null });
 
+// the k-th of the cars car c waits for (Traffic._letGo: what it sees, whom it follows, what holds it), or null
+const carWaits = (c, k) => { const o = k === 0 ? c.seen?.car : k === 1 ? c.lead : c.waitFor; return o && o.kind === 'road' && o.active ? o : null; };
+const waitsOf = (a) => a.waitFor;
+const NO_ONE = new Map(); // (never written)
+const HELD = { exitFull: undefined, blocker: undefined }; // (_junctionHeld's answer, read before the next is asked)
 const byId = (a, b) => a.id - b.id;
 const seenCar = (o) => o.seen?.car, seenOrLead = (o) => o.seen?.car || o.lead;
 // the part of place x (_wayCrossings) that s lies on, or undefined
@@ -969,7 +974,23 @@ export class Traffic {
 
   // whether a connector passes within a car's width of the last (end) or first 5 m of a lane, where a
   // car stands waiting at the junction or has just left it
+  // (kept by the two themselves first, _pair, then by the key of their ids, made once a pair: a string joined at every
+  // look is garbage, #1481)
   _nearLaneEnd(conn, lane, end) {
+    const kept = this._pair(end ? '_endsOf' : '_startsOf', this.conflicts, conn);
+    let hit = kept.get(lane);
+    if (hit === undefined) kept.set(lane, (hit = this._nearLaneEndOf(conn, lane, end)));
+    return hit;
+  }
+  // what is kept of `a` and others under `name`, for as long as `store` (this.connectors, this.conflicts) is the one it was read from
+  _pair(name, store, a) {
+    let P = this[name];
+    if (!P || P.store !== store) P = this[name] = { store, by: new Map() };
+    let m = P.by.get(a);
+    if (!m) P.by.set(a, (m = new Map()));
+    return m;
+  }
+  _nearLaneEndOf(conn, lane, end) {
     const key = `${conn.id}|${lane.id}|${end ? 1 : 0}`;
     if (this.conflicts.has(key)) return this.conflicts.get(key);
     const L = lane.path.length, pts = [];
@@ -1041,6 +1062,12 @@ export class Traffic {
   // the connector from the end of lane a to the start of lane b (cubic Hermite with the lanes'
   // tangents; on the city's lanes the file's curve, #1190), or null where they already touch
   connector(a, b) {
+    const kept = this._pair('_conns', this.connectors, a);
+    let c = kept.get(b);
+    if (c === undefined) kept.set(b, (c = this._connectorOf(a, b)));
+    return c;
+  }
+  _connectorOf(a, b) {
     const key = `${a.id}>${b.id}`;
     if (this.connectors.has(key)) return this.connectors.get(key);
     const p0 = a.path.at(a.path.length), p1 = b.path.at(0);
@@ -1076,6 +1103,12 @@ export class Traffic {
   // the same lane follow each other instead)
   _conflict(c1, c2) {
     if (!c1 || !c2 || c1 === c2 || c1.from === c2.from) return false;
+    const kept = this._pair('_meets', this.conflicts, c1);
+    let hit = kept.get(c2);
+    if (hit === undefined) kept.set(c2, (hit = this._conflictOf(c1, c2)));
+    return hit;
+  }
+  _conflictOf(c1, c2) {
     const key = c1.id < c2.id ? `${c1.id}|${c2.id}` : `${c2.id}|${c1.id}`;
     if (this.conflicts.has(key)) return this.conflicts.get(key);
     let hit = c1.to === c2.to; // merging into the same lane
@@ -1133,10 +1166,12 @@ export class Traffic {
   // (every arm taken), the one that has stood longest; then the lower id. Counted once a spell (5 s) by class:
   // this.circlesLetGo.rules (every car held by a rule), followers (none), tangled.
   _letGo(live) {
-    const goes = new Map(), clock = this.game.clock;
-    const next = (c) => [c.seen?.car, c.lead, c.waitFor].filter((o) => o && o.kind === 'road' && o.active);
+    const clock = this.game.clock;
     this._letGoAt ||= new Map();
-    for (const [k, t] of this._letGoAt) if (clock - t > 5) this._letGoAt.delete(k);
+    if (this._letGoAt.size) for (const [k, t] of this._letGoAt) if (clock - t > 5) this._letGoAt.delete(k);
+    if (!anyCircle(live, carWaits, 3)) return NO_ONE; // (most steps: nothing made to find it so, #1481)
+    const goes = new Map();
+    const next = (c) => [c.seen?.car, c.lead, c.waitFor].filter((o) => o && o.kind === 'road' && o.active);
     for (const ring of circles(live, next)) {
       if (ring.length > 12) continue; // (the road is full: nobody is forced through)
       const set = new Set(ring);
@@ -1175,7 +1210,14 @@ export class Traffic {
   _tramCircles(dt) {
     // (and the timetable's trams on the city's page, #1193: a car crossing in front of two of them, each held by it, stood
     // for a body 0.6 m into its way, and the trams behind both stood for good; Spojovací from 7:00, seed 5)
-    const ours = this.game.tram, trams = [ours, ...this.ahead, ...this.oncoming, ...this._othersNow].filter(Boolean);
+    const ours = this.game.tram;
+    // (most steps nothing waits in a circle, and none is timed: nothing is made to find it so, #1481. Every circle has a car or
+    // a tram in it: a walker waits for one of them)
+    if (!anyCircle(this.cars, waitsOf) && !anyCircle(this.ahead, waitsOf) && !anyCircle(this.oncoming, waitsOf) && !anyCircle(this._othersNow, waitsOf)) {
+      if (this._tramRings?.size !== 0) this._tramRings = new Map();
+      return;
+    }
+    const trams = [ours, ...this.ahead, ...this.oncoming, ...this._othersNow].filter(Boolean);
     const cars = this.cars.filter((c) => c.kind === 'road' && c.active);
     // (the walkers waiting at a kerb are of the graph: a car across our track stood for a walker, who waited for a car
     // standing where its next step went, which waited for our tram, which waited for the first car; and a walker waiting
@@ -1252,7 +1294,9 @@ export class Traffic {
     ours.waitFor = null; ours.why = null;
     if ((ours.v ?? 0) < STAND_V) {
       let best = g.tramWait?.() ?? null;
-      for (const o of [...(g.carsOnTrack || []), ...(g.carsCrossing || [])]) { const d = o.s - ours.s; if (d > -1 && d < 30 && (!best || d < best.d)) best = { d, a: o.car }; }
+      for (const list of [g.carsOnTrack, g.carsCrossing]) {
+        for (const o of list || []) { const d = o.s - ours.s; if (d > -1 && d < 30 && (!best || d < best.d)) best = { d, a: o.car }; }
+      }
       for (const t of this.ahead) { const d = t.s - t.length - ours.s; if (d > -1 && d < 30 && (!best || d < best.d)) best = { d, a: t }; }
       // (and at a single track's red, for the oncoming tram on it or let onto it: a car facing our tram on the single
       // track, on a lane along its rails, held that tram, which held the track, and our tram stood for good; with the wait
@@ -1267,15 +1311,22 @@ export class Traffic {
       }
       if (best) { ours.waitFor = best.a; ours.why = best.a.kind === 'road' ? 'car' : 'tram'; } else ours.why = g.pilot?.stopWhy ?? null;
     }
-    const agents = [ours, ...this.cars.filter((c) => c.kind === 'road' && c.active), ...this.ahead, ...this.oncoming, ...(this.slots || []).filter(Boolean)];
+    const agents = this._agents ||= [], slots = this.slots; // (the step's own list, written again)
+    let n = 0;
+    agents[n++] = ours;
+    for (let i = 0; i < this.cars.length; i++) { const c = this.cars[i]; if (c.kind === 'road' && c.active) agents[n++] = c; }
+    for (const t of this.ahead) agents[n++] = t;
+    for (const t of this.oncoming) agents[n++] = t;
+    if (slots) for (let i = 0; i < slots.length; i++) if (slots[i]) agents[n++] = slots[i];
+    if (agents.length > n) agents.length = n;
     const name = (a) => { const k = kindOf(a, ours); return k === 'car' ? `car${a.id}` : k === 'walker' ? `walker${this.slots.indexOf(a)}` : k === 'tram' ? `tram${a.id}` : k; };
     // circles, each once while it lasts (and for 5 s after: one the walks broke for a step formed again, 12 times in 2 s)
     this.waitCircles ||= [];
-    const rings = new Map();
-    for (const ring of circles(agents)) rings.set(ring.map(name).join('>'), ring);
     this._rings ||= new Map();
-    for (const [k, t] of this._rings) if (!rings.has(k) && clock - t > 5) this._rings.delete(k);
-    for (const [k, ring] of rings) {
+    const found = circles(agents), rings = found.length ? new Map() : NO_ONE;
+    for (const ring of found) rings.set(ring.map(name).join('>'), ring);
+    if (this._rings.size) for (const [k, t] of this._rings) if (!rings.has(k) && clock - t > 5) this._rings.delete(k);
+    if (rings.size) for (const [k, ring] of rings) {
       const listed = this._rings.has(k);
       this._rings.set(k, clock);
       if (listed) continue;
@@ -1289,8 +1340,9 @@ export class Traffic {
     }
     // the heads of the chains of agents standing LONG_CHAIN s or more (an agent standing for no one heads its own), each
     // listed once while it heads one: who holds them (walkers taking turns in front of one car are each a head)
-    const now = new Map();
-    for (const a of agents) {
+    let now = NO_ONE;
+    for (let i = 0; i < n; i++) {
+      const a = agents[i];
       a.stood = speedOf(a, ours) < STAND_V ? (a.stood || 0) + dt : 0;
       // (a car held KERB_TURN s by walkers in front of it is let go by those at the kerb until it drives on: once the ones
       // before it were across, it saw none, and the next stepped out, _carLetGo, #683. Held, not stood: it crept on in
@@ -1308,13 +1360,14 @@ export class Traffic {
       // starts: not a head that holds it; a walker holds one while walking, round a ring of walks in front of a car, #496)
       if (h.kind !== 'walker' && (speedOf(h.head, ours) >= STAND_V || (h.kind === 'car' && !h.why))) continue;
       const e = now.get(h.head);
+      if (now === NO_ONE) now = new Map();
       if (!e || e.length < h.length) now.set(h.head, h);
     }
     // (a head stays listed until it has headed none for 5 s: walkers taking turns in front of a car came back to it)
     this._heads ||= new Map();
-    for (const [k, t] of this._heads) if (!now.has(k) && clock - t > 5) this._heads.delete(k);
+    if (this._heads.size) for (const [k, t] of this._heads) if (!now.has(k) && clock - t > 5) this._heads.delete(k);
     this.longChains ||= [];
-    for (const [head, h] of now) {
+    if (now.size) for (const [head, h] of now) {
       const listed = this._heads.has(head);
       this._heads.set(head, clock);
       if (listed) continue;
@@ -1415,7 +1468,7 @@ export class Traffic {
     if (last && last.x === x && last.y === y && last.hx === hx && last.hy === hy && last.hf === hf) return;
     const p = (c.pose ||= { x: 0, y: 0, hx: 0, hy: 0, hf: null, z: 0, pitch: 0, roll: 0, n: 0 });
     p.x = x; p.y = y; p.hx = hx; p.hy = hy; p.hf = hf; p.n++;
-    carPose(hf || (this._surface ||= (u, v) => this.ground.surface(u, v)), x, y, hx, hy, c.type.wheelbase / 2, c.type.track / 2, p);
+    carPose(hf || ((u, v) => this.ground.surface(u, v)), x, y, hx, hy, c.type.wheelbase / 2, c.type.track / 2, p);
   }
 
   // Cars on the lane graph: along a lane, through a junction on a connector, on along the next
@@ -1900,29 +1953,40 @@ export class Traffic {
   // all of them going drove them into each other)
   // (pass false: whatever a circle lets c do, for the room past the tracks, #602)
   _junctionHeld(c, plan, dist, look, live, pass = true) {
-    const J = plan.at;
-    const passes = (o) => pass && this._passes(c, o);
     // (the exit's room: the car on it leaves less than c's length and 0.4 m behind its rear; with their own lengths, #250:
     // its middle under 7 m in when every car was 4.4 m long. In a lane's mouth: its end within 2.8 m, its middle 5 m)
-    const exitFull = live.find((o) => o !== c && o.path === plan.to.path && o.s - o.half < 2 * c.half + 0.4 && o.seen?.car !== c && o.lead !== c && !passes(o));
-    const blocker = live.find((o) => o !== c && (
-      (o.conn && o.conn.at === J && this._conflict(o.conn, plan) && o.seen?.car !== c)
-      || (!o.conn && o.plan && o.plan.at === J && o.toEnd < look && this._conflict(o.plan, plan)
+    let exitFull, blocker;
+    for (let i = 0; i < live.length && !exitFull; i++) {
+      const o = live[i];
+      if (o !== c && o.path === plan.to.path && o.s - o.half < 2 * c.half + 0.4 && o.seen?.car !== c && o.lead !== c && !(pass && this._passes(c, o))) exitFull = o;
+    }
+    for (let i = 0; i < live.length && !blocker; i++) {
+      const o = live[i];
+      if (o !== c && this._blocks(c, plan, dist, look, o) && !(pass && this._passes(c, o))) blocker = o;
+    }
+    HELD.exitFull = exitFull; HELD.blocker = blocker;
+    return HELD;
+  }
+  // whether car o holds c there (_junctionHeld)
+  _blocks(c, plan, dist, look, o) {
+    const J = plan.at, conn = o.conn;
+    if (conn) return conn.at === J && this._conflict(conn, plan) && o.seen?.car !== c;
+    const own = o.plan && o.plan.at === J, lane = o.lane;
+    return !!((own && o.toEnd < look && this._conflict(o.plan, plan)
         // (a car whose own path is blocked does not hold its turn: one close behind an obstacle, or
         // stopped behind a stopped one; line 9 s 8679, three cars waited for each other that way)
         && !(o.seen && (o.seen.gap < 4 || ((o.vNow ?? 0) < 0.3 && o.seen.v < 0.3)))
         && (o.toEnd < dist - 0.05 || (Math.abs(o.toEnd - dist) <= 0.05 && o.id < c.id))
         // (nor one of a side entry without a light, which gives way to a car coming on green: below)
-        && !(!o.lane.light && plan.from.light && this.lightAspect(plan.from.light) === 'green'))
-      || (!o.conn && o.lane !== plan.from && o.lane.to === J && o.toEnd - o.half < 2.8 && !(o.plan && o.plan.at === J) && this._nearLaneEnd(plan, o.lane, true))
-      || (!o.conn && o.lane !== plan.to && o.lane.from === J && o.s - o.half < 2.8 && o.seen?.car !== c && this._nearLaneEnd(plan, o.lane, false))
+        && !(!lane.light && plan.from.light && this.lightAspect(plan.from.light) === 'green'))
+      || (lane !== plan.from && lane.to === J && o.toEnd - o.half < 2.8 && !own && this._nearLaneEnd(plan, lane, true))
+      || (lane !== plan.to && lane.from === J && o.s - o.half < 2.8 && o.seen?.car !== c && this._nearLaneEnd(plan, lane, false))
       // (an approach without a light into a junction with lights is an unsignalled side entry and gives way to a car
       // coming on green, whatever holds that car a moment: the record's §2, #1190. Taken as first come, a car on green
       // standing behind one still in the junction lost its turn to the side street's next car, and the next: line 22 s 8844,
       // seed 3, our tram stood 455 s behind such a car on the rails, the side street's cars crawling through)
-      || (!plan.from.light && !o.conn && o.lane !== plan.from && o.lane.light && o.plan && o.plan.at === J && o.toEnd < 30
-        && this._conflict(o.plan, plan) && this.lightAspect(o.lane.light) === 'green')) && !passes(o));
-    return { exitFull, blocker };
+      || (!plan.from.light && lane !== plan.from && lane.light && own && o.toEnd < 30
+        && this._conflict(o.plan, plan) && this.lightAspect(lane.light) === 'green'));
   }
 
   // does c, the one of its circle to go, pass o's hold at a junction: o's waits come back to c (#607, #560)
