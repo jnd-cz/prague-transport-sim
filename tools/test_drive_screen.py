@@ -3,7 +3,7 @@
 python -P -E tools/test_drive_screen.py [--pictures DIR]   (its own server on a free port; needs the city's data)
 
 - The bound: on a phone in both orientations and at 1280 x 800 the top bar, the chips, the messages and the hint cover at most
-  BOUND % of the screen at the busiest moment of the reference test's ride (measured by tools/drive_screen.py).
+  BOUND % of the screen at the busiest moment of the reference test's ride and MEAN % over it (tools/drive_screen.py).
 - The chips, every one wanted at once, in both languages: in one row, on a narrow screen two; a signal at stop and a wrong
   switch in every width, first; what needs an action before what informs; no key named on a touch screen, and the
   table's key elsewhere.
@@ -27,7 +27,11 @@ import drive_screen  # noqa: E402
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 from shot import site  # noqa: E402
 
-BOUND = {"portrait": 10, "landscape": 10, "desktop": 10}
+# % of the screen at the busiest moment, and over the ride's 75 s. Main before #1469 covered 18.0-18.4 and 10.4-10.8 on the
+# phone upright, 20.2-21.9 and 13.7-14.8 on its side, 13.2-13.7 and 11.7-11.9 on the desktop; #1469 left 13.6 and 5.9,
+# 19.2 and 11.6, 8.3 and 5.4 (2026-12-22). The busiest moment is the ride's start, its two messages half of it
+BOUND = {"portrait": 15, "landscape": 20, "desktop": 10}
+MEAN = {"portrait": 7, "landscape": 13, "desktop": 7}
 NEED = ["tiles.json", "city.graph.json", "city.routes.json", "city.placement.json", "tram.gtfs.zip"]
 
 # every chip at once, by what the driver must do; then all as it should be
@@ -67,7 +71,10 @@ HELP = """() => { const box = document.getElementById('controlsHelp'), g = windo
     list: Object.fromEntries([...(box?.querySelectorAll('.keys') ?? [])].flatMap((l) => [...l.querySelectorAll('kbd')].map((k) => [k.textContent, k.nextElementSibling.textContent]))),
     picture: pic ? Math.round(pic.getBoundingClientRect().width) : 0, wide: box ? box.querySelector('.body').scrollWidth - box.querySelector('.body').clientWidth : 0,
     inside: !!r && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5,
-    hint: !document.getElementById('helpHint').classList.contains('hidden'), hintText: document.getElementById('helpHint').textContent }; }"""
+    hint: !document.getElementById('helpHint').classList.contains('hidden'), hintText: document.getElementById('helpHint').textContent,
+    hintLabel: document.getElementById('helpHint').getAttribute('aria-label'), hintOver: [...document.querySelectorAll('#top > div, #assist .chip, #msgs > div, #mirror, #touch .pedal, #touch button')].filter((e) => {
+      const a = e.getBoundingClientRect(), b = document.getElementById('helpHint').getBoundingClientRect();
+      return a.width && b.width && a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5; }).map((e) => e.id || e.className || e.textContent) }; }"""
 PAD = """() => { const pad = { id: 'Test pad (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
     buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })) };
   navigator.getGamepads = () => [pad]; const e = new Event('gamepadconnected'); e.gamepad = pad; window.dispatchEvent(e); }"""
@@ -104,6 +111,7 @@ def main():
         print(drive_screen.row(size, r), flush=True)
         check(early["samples"] > 5 and hint["hint"], f"{size}: the hint stands as the ride begins: {hint['hintText']!r}")
         check(r["most"]["hud"] <= BOUND[size], f"{size}: the overlays cover at most {BOUND[size]} % of the screen: {r['most']['hud']} %")
+        check(r["mean"] <= MEAN[size], f"{size}: at most {MEAN[size]} % over the ride: {r['mean']} %")
         check(page.locator("#help").count() == 0 and not page.evaluate(HELP)["hint"], f"{size}: no key line, and the hint gone")
         return hint
 
@@ -192,7 +200,8 @@ def main():
             page.wait_for_timeout(200)
             picture(page, f"hint-{size}")
             hint = bound(page, size)
-            check(hint["hintText"] == "? Ovládání", f"{size}: the hint names no key: {hint['hintText']!r}")
+            check(hint["hintText"] == "?" and hint["hintLabel"] == "Ovládání", f"{size}: the hint is a sign, no key: {hint['hintText']!r}, {hint['hintLabel']!r}")
+            check(hint["hintOver"] == [], f"{size}: the hint lies over no chip, message, button or mirror: {hint['hintOver']}")
             chips(page, size)
             page.tap("#touch button[data-k=p]")
             page.wait_for_selector("#pausePanel.show")

@@ -398,7 +398,7 @@ on this device. When the controls are off, the button is also available during a
   The centre of the real panel appears where it fits. The low panel leaves more room for the view.
   The other tabs give access to the rest of the cab controls.
 
-**Which button is which** is on the picture of the controls: tap “? Controls” in a ride's first seconds, or
+**Which button is which** is on the picture of the controls: tap **?** under the pause button in a ride's first 15 seconds, or
 **Controls** on the pause panel at any time.
 
 **Full screen** works in either orientation. The game asks once in the menu. Use ⛶ there or on the

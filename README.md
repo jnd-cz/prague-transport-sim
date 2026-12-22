@@ -387,7 +387,7 @@ ovládání ho najdete i za jízdy.
   rozložení pultu. Střed skutečného pultu se zobrazí, kde se vejde. Nízký pult nechá víc místa
   pro výhled. Další záložky zpřístupní ostatní ovladače v kabině.
 
-**Co je které tlačítko** ukáže obrázek ovládání: ťukněte na „? Ovládání“ v prvních sekundách jízdy, nebo kdykoli
+**Co je které tlačítko** ukáže obrázek ovládání: ťukněte na **?** pod tlačítkem pauzy v prvních 15 sekundách jízdy, nebo kdykoli
 v pauze na **Ovládání**.
 
 **Celá obrazovka** funguje na výšku i na šířku. Hra se zeptá v menu při prvním spuštění.

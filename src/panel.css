@@ -373,7 +373,7 @@ body.flatDesk #pSheet .body { margin-bottom: 0; }
 #helpHint { position: fixed; left: 7vw; bottom: calc(var(--dashH) + 12px); font: 600 13px/1.2 system-ui, sans-serif; color: #e9e4d4; background: rgba(15,20,17,.8);
   border: 1px solid rgba(255,255,255,.2); padding: 7px 12px; border-radius: 6px; pointer-events: auto; cursor: pointer; }
 body.chase #helpHint { left: 10px; }
-body.touch #helpHint { position: static; display: block; margin: 5px auto 0; min-height: 44px; padding: 6px 14px; }
+body.touch #helpHint { z-index: 6; top: calc(var(--safeT) + 62px); bottom: auto; left: calc(var(--safeL) + var(--left)); width: 46px; height: 46px; padding: 0; font-size: 22px; }
 #controlsHelp { box-sizing: border-box; width: min(1180px, 96vw); max-width: none; height: auto; max-height: 94dvh; margin: auto; padding: 0;
   color: #eef4ee; background: #111b18; border: 1px solid #54635a; border-radius: 12px; overflow: hidden; }
 #controlsHelp[open] { display: flex; flex-direction: column; }

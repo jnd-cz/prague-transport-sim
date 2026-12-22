@@ -160,7 +160,7 @@ export class ControlsHelp {
     this.read = false; // (opened once since the page loaded: a player who knows it needs no hint at the next ride)
     this.hinted = null; // the ride the hint is for, and its clock then
     this.tip = el('button', { id: 'helpHint', className: 'hidden', onclick: () => this.open() });
-    $('notices')?.append(this.tip);
+    document.body.append(this.tip);
     $('btnControls')?.addEventListener('click', () => this.open());
     // (set before the page's controls and heard before them, as the route map's: src/hud.js)
     window.addEventListener('keydown', (e) => {
@@ -219,8 +219,11 @@ export class ControlsHelp {
     if (this.hinted?.game !== game) this.hinted = { game, from: game.clock };
     const past = game.clock - this.hinted.from, on = !this.read && past >= 0 && past < HINT_S;
     if (on) {
-      const text = document.body.classList.contains('touch') ? `? ${t('pause.controls')}` : t('hint.help', { key: keyOf('help') });
+      // (on a touch screen a sign under the pause button, its words for a screen reader: beside the street, not over it)
+      const touch = document.body.classList.contains('touch'), text = touch ? '?' : t('hint.help', { key: keyOf('help') });
       if (this.tip.textContent !== text) this.tip.textContent = text;
+      const label = touch ? t('pause.controls') : text;
+      if (this.tip.getAttribute('aria-label') !== label) this.tip.setAttribute('aria-label', label);
     }
     if (this.tip.classList.contains('hidden') === on) this.tip.classList.toggle('hidden', !on);
   }
