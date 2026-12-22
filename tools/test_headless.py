@@ -328,6 +328,9 @@ class Beside(unittest.TestCase):
         self.assertTrue(headless.beside_rows({("17", "u3", 1): r, ("city17", "u3", 1): r}))
         self.assertTrue(headless.beside_rows({("17", "u3", 1): r, ("city@x", "u3", 1): r}, {("city@x", "u3", 1): {"line": "17"}}))
         self.assertEqual(headless.beside_rows({("17", "u3", 1): r, ("city@x", "u3", 1): r}), [])
+        nine = headless.beside_rows({("9", "u3", 1): r, ("city9", "u3", 1): r},
+                                    {("city9", "u3", 1): {"trip": "9_30679_261012", "line": "9", "dep": 32040, "date": "2026-10-21", "trips": 2}})
+        self.assertIn("(trip 9_30679_261012 of 2026-10-21, 08:54, and the run's next trip):", nine[0])
         self.assertEqual(headless.beside_rows({("17", "u3", 1): r, ("city22", "u3", 1): r}), [])
         self.assertEqual(headless.beside_rows({("17", "u3", 1): r, ("city17", "stops", 1): r}), [])  # (no check in common)
         two = headless.beside_rows({("17", "u3", 1): r, ("city17", "u3", 1): r, (self.TRIP, "u3", 1): r})

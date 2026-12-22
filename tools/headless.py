@@ -1106,10 +1106,11 @@ def beside_rows(results, runs=None):
                    key=lambda p: (line_order(p[0]), line_order(p[1])))
     rows = []
     for game, city in pairs:
-        took = sorted({(r.get("trip"), r.get("date"), r.get("dep")) for j, r in runs.items() if j[0] == city and r},
+        took = sorted({(r.get("trip"), r.get("date"), r.get("dep"), r.get("trips") or 1) for j, r in runs.items() if j[0] == city and r},
                       key=str)
         trip = "; ".join(f"trip {t} of {d}" + (f", {int(s) // 3600:02d}:{int(s) // 60 % 60:02d}" if num(s) else "")
-                         for t, d, s in took) or "its trip not reported"
+                         + ((", and the run's next trip" if n == 2 else f", and the run's next {n - 1} trips") if num(n) and n > 1 else "")
+                         for t, d, s, n in took) or "its trip not reported"
         checks = sorted({j[1] for j in results if j[0] == game} & {j[1] for j in results if j[0] == city})
         if not checks:
             continue
