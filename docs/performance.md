@@ -201,11 +201,26 @@ heavy jobs, the skipped wait with fewer, main and the branch alternating twice, 
 A skipped wait's steps get 10 ms a frame (`src/skipWait.js`): at 0.5 ms a step that is about 20 steps, ×12 at 40
 frames a second.
 
-Without the trams the page makes 25 MB a second. What is left with them is mostly three.js's own, which grows with
-the frame rate. Of it, the 33 materials drawn both by the main pass and by the mirror's get their programs'
-parameters made again twice a frame (`getParameters`, about 0.45 ms a frame at 53 fps). In three.js r160 a render
-target always draws in linear colour and the canvas in sRGB, and the mirror sets its own fog; both are part of a
-program's key.
+Without the trams the page makes 25 MB a second. What was left with them was mostly three.js's own, which grew with
+the frame rate: r160 made the program parameters of the materials drawn by both the main pass and the mirror again
+twice a frame. A render target draws in linear colour and the canvas in sRGB, and the mirror put its own fog in the
+scene; three.js took both for a reason to work the program out anew.
+
+Since three.js r188 (#1006, 2026-12-22) it keeps a program for each of the two colour spaces, and the mirror draws with
+the scene's own fog, its near and far changed for that draw. Another `Fog` object in `scene.fog` would bring the whole
+cost back, r188 or not. The reference drive with the profiler, the A770, medians of three runs in turn:
+
+| | r160 | r188 |
+|---|---|---|
+| frames a second (at most 60) | 48 | 53 |
+| all parts | 17.7 ms a frame | 15.8 |
+| the main draw | 6.2 | 5.5 |
+| the mirror | 2.1 | 1.55 |
+| `getParameters` | 0.52 ms a frame, 13 MB a second | 0 |
+| allocated by three.js | 38 MB a second | 10 |
+
+The walk of the scene is the same as before (`projectObject` 2.4 → 2.0 ms a frame, `updateMatrixWorld` 1.3 → 1.25).
+With the processor slowed four times the frame rate does not move: there the traffic's step takes half of the frame.
 
 ## What the fragments cost
 
