@@ -8,7 +8,8 @@
 // places (slot.x, y, z, hx, hy), the lights' aspects. Nothing here reads what is drawn.
 import { trackView } from './trackView.js';
 import { T3, COUPLING_GAP, CAR_PITCH } from './tram.js';
-import { placeUnit } from './articulated.js';
+import { placeBody } from './articulated.js';
+import { hyp } from './hypot.js';
 import { junctionTurns } from './indicators.js';
 import { t as tx } from './i18n.js'; // (t is the trams' loop variable here)
 import { aiLineCurrent } from './electric.js';
@@ -73,6 +74,9 @@ const TURN_ROOM = 3, STILL_R = 2, STILL_T = 10;
 
 // (the points a step reads once and lets go: Path.at's out)
 const PA = { x: 0, y: 0, hx: 0, hy: 0 }, PB = { x: 0, y: 0, hx: 0, hy: 0 };
+// (as those, the searches' own that call others between, #1481: a car's point on a track and by its heading, a body and a
+// box to hold against it)
+const NEAR_A = { d: 0, s: 0 }, NEAR_B = { d: 0, s: 0 }, PW = { x: 0, y: 0, hx: 0, hy: 0 };
 // a walker's place (its point beside its walk, p the walk's point there): the walkers' step's own (_updateWalkers)
 const walkPoint = () => ({ x: 0, y: 0, p: { x: 0, y: 0, hx: 0, hy: 0 } });
 const WALK_AT = walkPoint(), WALK_AHEAD = walkPoint(), WALK_HERE = walkPoint(), RIGHT = [0, 0];
@@ -83,7 +87,7 @@ const WALK_AT = walkPoint(), WALK_AHEAD = walkPoint(), WALK_HERE = walkPoint(), 
 const CARRY = 3;
 function carried(w) {
   if (!w.carry) return 0;
-  const f = 1 - (w.walked - w.carryAt) / Math.max(1, CARRY * Math.hypot(w.carry[0], w.carry[1]));
+  const f = 1 - (w.walked - w.carryAt) / Math.max(1, CARRY * hyp(w.carry[0], w.carry[1]));
   if (f <= 0) { w.carry = null; return 0; }
   return f;
 }
@@ -103,7 +107,7 @@ export class Path {
     let lo = 0, hi = this.s.length - 1;
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (this.s[m] <= s) lo = m; else hi = m; }
     const a = this.p[lo], b = this.p[hi], seg = this.s[hi] - this.s[lo] || 1e-9, t = (s - this.s[lo]) / seg;
-    const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = hyp(dx, dy) || 1;
     if (!out) return { x: a[0] + dx * t, y: a[1] + dy * t, hx: dx / l, hy: dy / l };
     out.x = a[0] + dx * t; out.y = a[1] + dy * t; out.hx = dx / l; out.hy = dy / l;
     return out;
@@ -380,19 +384,39 @@ const WAIT_CLEAR = 0.2, WAIT_BACK = 12, WAIT_SWEEP = 20;
 
 // separation of two boxes {x, y, hx, hy, l, w} (half sizes; separating axes): > 0 apart by that, < 0 overlapping by that
 export function boxesApart(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, ux = a.hx, uy = a.hy, al = a.l, aw = a.w, vx = b.hx, vy = b.hy, bl = b.l, bw = b.w;
   let best = -Infinity;
-  for (const [ax, ay] of [[a.hx, a.hy], [-a.hy, a.hx], [b.hx, b.hy], [-b.hy, b.hx]]) {
-    const r = (q) => q.l * Math.abs(q.hx * ax + q.hy * ay) + q.w * Math.abs(-q.hy * ax + q.hx * ay);
-    const d = Math.abs((b.x - a.x) * ax + (b.y - a.y) * ay) - r(a) - r(b);
+  for (let k = 0; k < 4; k++) { // (the two boxes' axes, along and across)
+    const ax = k === 0 ? ux : k === 1 ? -uy : k === 2 ? vx : -vy, ay = k === 0 ? uy : k === 1 ? ux : k === 2 ? vy : vx;
+    const d = Math.abs(dx * ax + dy * ay) - (al * Math.abs(ux * ax + uy * ay) + aw * Math.abs(-uy * ax + ux * ay))
+      - (bl * Math.abs(vx * ax + vy * ay) + bw * Math.abs(-vy * ax + vx * ay));
     if (d > best) best = d;
   }
   return best;
 }
 
-// a T3's body on route rt with its middle at route position s, as a box (placed by its running gear)
-function bodyAt(rt, s) {
-  const p = placeUnit(T3, s + T3.length / 2, (q) => { const a = rt.at(q); return [a.x, a.y, 0, 0]; }).sections[0];
-  return { x: p.p[0], y: p.p[1], hx: Math.sin(p.yaw), hy: -Math.cos(p.yaw), l: BODY_L, w: BODY_W };
+// a T3's body on route rt with its middle at route position s, as a box (placed by its running gear); into `out` when
+// given (BODY, for one held against a box and let go)
+const newBody = () => ({ x: 0, y: 0, hx: 0, hy: 0, l: BODY_L, w: BODY_W }), BODY = newBody();
+const PLACED = { x: 0, y: 0, z: 0, yaw: 0 }, ON_AT = { x: 0, y: 0, hx: 0, hy: 0 };
+let onRt = null; // (the route `onRoute` reads: set before each placing on one)
+function onRoute(q, out = [0, 0, 0, 0]) {
+  const a = onRt.at(q, ON_AT);
+  out[0] = a.x; out[1] = a.y; out[2] = 0; out[3] = 0;
+  return out;
+}
+function bodyAt(rt, s, out = newBody()) {
+  onRt = rt;
+  const p = placeBody(T3, s + T3.length / 2, onRoute, PLACED);
+  out.x = p.x; out.y = p.y; out.hx = Math.sin(p.yaw); out.hy = -Math.cos(p.yaw);
+  return out;
+}
+// a car's box at point p, to hold against a body
+const CAR_BOX = newBody();
+function carBox(p, half, halfW) {
+  const b = CAR_BOX;
+  b.x = p.x; b.y = p.y; b.hx = p.hx; b.hy = p.hy; b.l = half; b.w = halfW;
+  return b;
 }
 
 // stand a car on the drawn street surface hf(x, y) (ground level, or the deck of the bridge its road
@@ -419,12 +443,13 @@ const THEIRS_NEAR = 150, LEVEL_END = 2.0;
 // placeUnit, the front of car k at sFront - k CAR_PITCH; `at(s)` -> [x, y, track bed height, roll]), its middle, height
 // and heading. The drawn set stands its first car there too; a car hung on the coupling stands a few cm closer in a curve.
 // (Before, the boxes were read back from the drawn model's cars: they moved with the model picked in the menu.)
-export function tramBoxes(sFront, cars, at) {
-  const out = [];
+// `at(s, into)` may write into the array it is given; `out`: a set's boxes of the step before, written again (#1481).
+export function tramBoxes(sFront, cars, at, out = []) {
   for (let k = 0; k < cars; k++) {
-    const p = placeUnit(T3, sFront - k * CAR_PITCH, at).sections[0];
-    out.push({ x: p.p[0], y: p.p[1], z: p.p[2], hx: Math.sin(p.yaw), hy: -Math.cos(p.yaw) });
+    const p = placeBody(T3, sFront - k * CAR_PITCH, at, PLACED), b = (out[k] ||= { x: 0, y: 0, z: 0, hx: 0, hy: 0 });
+    b.x = p.x; b.y = p.y; b.z = p.z; b.hx = Math.sin(p.yaw); b.hy = -Math.cos(p.yaw);
   }
+  if (out.length > cars) out.length = cars;
   return out;
 }
 
@@ -1754,7 +1779,7 @@ export class Traffic {
     // (and only where the two meet: the car's box against our tram's cars, #602)
     let tb = null;
     const meets = (c) => {
-      tb ||= tramBoxes(tram.s, tram.cars || 1, (q) => { const a = this.route.at(q); return [a.x, a.y, 0, 0]; });
+      if (!tb) { onRt = this.route; tb = tramBoxes(tram.s, tram.cars || 1, onRoute); }
       const p = this.carPoint(c), box = { x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: c.half, w: c.halfW };
       return tb.some((b) => boxesApart(box, { ...b, l: BODY_L, w: BODY_W }) < 0);
     };
@@ -1774,19 +1799,20 @@ export class Traffic {
   // along the opposite one.
   _carsOnTracks() {
     const ours = [], back = [];
-    const on = (rt, n, p, c) => n && (n.d < RAILS || (n.d < BODY_W + c.half + 1 && boxesApart({ x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: c.half, w: c.halfW }, bodyAt(rt, n.s)) < SIDE_BY_SIDE));
-    for (const c of this.cars) {
+    const on = (rt, n, p, c) => n && (n.d < RAILS || (n.d < BODY_W + c.half + 1 && boxesApart(carBox(p, c.half, c.halfW), bodyAt(rt, n.s, BODY)) < SIDE_BY_SIDE));
+    for (let i = 0; i < this.cars.length; i++) {
+      const c = this.cars[i];
       if (!c.active || c.alpha < 0.5 || !c.path) continue;
       const p = this.carPoint(c, PA);
       // only cars going the tram's way hold it up (one facing it waits for the tram instead)
       // A more distant car cannot meet the box in on(). Where there is a back route,
       // keep the full search: a level mismatch here also skips the opposite track.
-      const n = this.route.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN, this.back ? undefined : BODY_W + c.half + 1);
+      const n = this.route.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN, this.back ? undefined : BODY_W + c.half + 1, NEAR_A);
       // (a car on the road under our bridge, or on a bridge over the track, is not on it)
       if (n && c.z !== undefined && Math.abs(c.z - this.ground.profile.height(n.s)) > LEVEL_APART) continue;
       if (on(this.route, n, p, c)) ours.push({ s: n.s, v: c.vNow ?? 0, car: c });
       if (this.back) {
-        const b = this.back.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN);
+        const b = this.back.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN, undefined, NEAR_B);
         if (on(this.back, b, p, c)) back.push({ s: b.s, v: c.vNow ?? 0, car: c });
       }
     }
@@ -1993,8 +2019,8 @@ export class Traffic {
     for (let s = st.sIn; s <= st.sOut + 1e-6; s += 0.5) {
       const p = st.path.at(Math.min(s, st.path.length)), n = st.alt ? this._partNear(st, p.x, p.y) : st.rt.nearest(p.x, p.y);
       if (!n) continue;
-      const car = { x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: half, w: halfW };
-      for (const dc of [-7, -3.5, 0, 3.5, 7]) least = Math.min(least, boxesApart(car, bodyAt(st.rt, n.s + dc)));
+      const car = carBox(p, half, halfW);
+      for (const dc of [-7, -3.5, 0, 3.5, 7]) least = Math.min(least, boxesApart(car, bodyAt(st.rt, n.s + dc, BODY)));
     }
     return (st.reach[key] = least);
   }
@@ -2379,8 +2405,8 @@ export class Traffic {
     out.length = 0; this._boxes ||= []; this._nBoxes = 0;
     // (our tram's cars placed by the running gear as the AI trams' are, #602: before, a box on the track's tangent at the
     // car's middle less 0.6 m, which a car beside a tight curve's ends did not see)
-    const at = (q) => { const p = this.route.at(q); return [p.x, p.y, this.ground.profile.height(q), 0]; };
-    for (const b of tramBoxes(tram.s, tram.cars || 1, at)) {
+    const at = (q, o = [0, 0, 0, 0]) => { const p = this.route.at(q, PW); o[0] = p.x; o[1] = p.y; o[2] = this.ground.profile.height(q); o[3] = 0; return o; };
+    for (const b of (this._ourBoxes = tramBoxes(tram.s, tram.cars || 1, at, this._ourBoxes))) {
       this._box(out, b.x, b.y, b.z, b.hx, b.hy, 7.2, 1.3, b.hx * tram.v, b.hy * tram.v, 'our tram', undefined, undefined, undefined);
     }
     for (const t of [...this.ahead, ...this.oncoming]) {
@@ -2404,7 +2430,7 @@ export class Traffic {
     let i = 0;
     for (const c of this.cars) {
       if (!c.active || c.alpha < 0.5 || !c.path) continue;
-      const p = this.carPoint(c, boxes[i] ||= {});
+      const p = this.carPoint(c, boxes[i] ||= { x: 0, y: 0, hx: 0, hy: 0, car: null, l: 0, w: 0 });
       p.car = c; p.l = c.half; p.w = c.halfW;
       i++;
     }
@@ -2416,26 +2442,28 @@ export class Traffic {
   // (cars before walkers). A car along the track can beat that only with a strictly nearer
   // rear. Keep these decisions separate even though the two searches now share one pass.
   inWay(rt, s0, look, cars = this.tramCars()) {
-    let best = null, along = null;
-    const p0 = rt.at(s0), r = look + 15;
-    for (const p of cars) {
-      if (Math.abs(p.x - p0.x) > r || Math.abs(p.y - p0.y) > r) continue;
-      const c = p.car, width = BODY_W + c.half + 1;
-      const n = rt.nearest(p.x, p.y, null, width);
-      if (n && n.s > s0 && n.s <= s0 + look && (!best || n.s < best.s)
-        && boxesApart(p, bodyAt(rt, n.s)) < SIDE_BY_SIDE) best = { s: n.s, half: c.half, who: c, kind: 'car' };
-      const a = rt.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN, width);
-      if (a && a.s > s0 && a.s <= s0 + look && (!along || a.s - c.half < along.s - along.half)
-        && (a.d < RAILS || (a.d < width && boxesApart(p, bodyAt(rt, a.s)) < SIDE_BY_SIDE))) {
-        along = { s: a.s, half: c.half, who: c, kind: 'car' };
-      }
+    // (the nearest across it, and the nearest along it: whom, its s and half length; Infinity while none)
+    let best = null, bestS = Infinity, bestHalf = 0, walker = false, along = null, alongS = Infinity, alongHalf = 0;
+    const p0 = rt.at(s0, PW), x0 = p0.x, y0 = p0.y, r = look + 15, s1 = s0 + look;
+    for (let i = 0; i < cars.length; i++) {
+      const p = cars[i];
+      if (Math.abs(p.x - x0) > r || Math.abs(p.y - y0) > r) continue;
+      const c = p.car, half = c.half, width = BODY_W + half + 1;
+      const n = rt.nearest(p.x, p.y, NEAR_A, width);
+      if (n && n.s > s0 && n.s <= s1 && n.s < bestS && boxesApart(p, bodyAt(rt, n.s, BODY)) < SIDE_BY_SIDE) { best = c; bestS = n.s; bestHalf = half; }
+      const a = rt.nearestOnHeading(p.x, p.y, p.hx, p.hy, CAR_ALIGN, width, NEAR_B);
+      if (a && a.s > s0 && a.s <= s1 && (!along || a.s - half < alongS - alongHalf)
+        && (a.d < RAILS || (a.d < width && boxesApart(p, bodyAt(rt, a.s, BODY)) < SIDE_BY_SIDE))) { along = c; alongS = a.s; alongHalf = half; }
     }
-    for (const w of this.slots || []) {
-      if (!w || w.alpha < 0.5 || w.x === undefined || Math.abs(w.x - p0.x) > r || Math.abs(w.y - p0.y) > r) continue;
-      const n = rt.nearest(w.x, w.y, null, BODY_W + 1);
-      if (n && n.s > s0 && n.s <= s0 + look && n.d < BODY_W + WAY_CLEAR && (!best || n.s < best.s)) best = { s: n.s, half: 0.3, who: w, kind: 'walker' };
+    const slots = this.slots;
+    if (slots) for (let i = 0; i < slots.length; i++) {
+      const w = slots[i];
+      if (!w || w.alpha < 0.5 || w.x === undefined || Math.abs(w.x - x0) > r || Math.abs(w.y - y0) > r) continue;
+      const n = rt.nearest(w.x, w.y, NEAR_A, BODY_W + 1);
+      if (n && n.s > s0 && n.s <= s1 && n.d < BODY_W + WAY_CLEAR && n.s < bestS) { best = w; bestS = n.s; bestHalf = 0.3; walker = true; }
     }
-    return along && (!best || along.s - along.half < best.s - best.half) ? along : best;
+    if (along && (!best || alongS - alongHalf < bestS - bestHalf)) return { s: alongS, half: alongHalf, who: along, kind: 'car' };
+    return best && { s: bestS, half: bestHalf, who: best, kind: walker ? 'walker' : 'car' };
   }
 
   _box(out, x, y, z, hx, hy, l, w, vx, vy, what, car, walker, tram) {
@@ -2504,7 +2532,8 @@ export class Traffic {
         if ((t.alpha ?? 0) < 0.3) continue;
         const s = t.v < 1 ? t.s : t.stop && t.stop.s - t.s < 150 ? t.stop.s : null;
         if (s === null) continue;
-        const boxes = tramBoxes(s, t.cars, (q) => { const p = rt.at(q); return [p.x, p.y, 0, 0]; });
+        onRt = rt;
+        const boxes = tramBoxes(s, t.cars, onRoute);
         for (let d = Math.max(0, from); d <= to; d += 1) {
           const q = this._seqAt(seq, d);
           if (!q) break;
@@ -3441,7 +3470,11 @@ export class Traffic {
     t.braking = t.v < 0.05 || t.v < (t.vWas ?? t.v) - 0.2 * dt;
     t.vWas = t.v;
     t.doorU = Math.max(0, Math.min(1, (t.doorU ?? 0) + ((t.dwell ?? 0) > 2 ? dt : -dt) / 2));
-    t.boxes = (t.alpha ?? 0) < 0.3 ? null : tramBoxes(t.s, t.cars, (q) => { const p = route.at(q); return [p.x, p.y, trackZ(q, p), route.rollAt(q)]; });
+    t.boxes = (t.alpha ?? 0) < 0.3 ? null : tramBoxes(t.s, t.cars, (q, o = [0, 0, 0, 0]) => {
+      const p = route.at(q, PW);
+      o[0] = p.x; o[1] = p.y; o[2] = trackZ(q, p); o[3] = 0; // (the roll: a box has none)
+      return o;
+    }, t.boxes || []);
   }
 
   // Another line serving our stop i (GTFS), and how far it shares our route: from stop i it

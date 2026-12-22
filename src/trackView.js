@@ -54,11 +54,10 @@ export function trackView(graph, routeOf, base = null) {
     view.made = (view.made || 0) + 1;
   };
   // the parts of the route within `reach` of (x, y): each segment's nearest point, into hits as [d, s, hx, hy] (hx, hy:
-  // the route's heading there) in H (reused)
+  // the route's heading there) in H (reused, never emptied: an array cut to 0 is allotted again as it fills, #1481)
   const H = [];
   const scan = (x, y, reach) => {
     index();
-    H.length = 0;
     if (++tick >= 0xffffffff) { stamp.fill(0); tick = 1; }
     const r2 = reach * reach, i0 = Math.floor((x - reach) / CELL), i1 = Math.floor((x + reach) / CELL);
     const j0 = Math.floor((y - reach) / CELL), j1 = Math.floor((y + reach) / CELL);
@@ -75,8 +74,8 @@ export function trackView(graph, routeOf, base = null) {
         const px = ax + ex * u - x, py = ay + ey * u - y, d2 = px * px + py * py;
         if (d2 > r2) continue;
         const l = X[o + 5] >= X[o + 4] ? Math.sqrt(l2) : -Math.sqrt(l2); // (the route's way: s rising)
-        H.push(Math.sqrt(d2), X[o + 4] + (X[o + 5] - X[o + 4]) * u, ex / l, ey / l);
-        n++;
+        const h = 4 * n++;
+        H[h] = Math.sqrt(d2); H[h + 1] = X[o + 4] + (X[o + 5] - X[o + 4]) * u; H[h + 2] = ex / l; H[h + 3] = ey / l;
       }
     }
     return n;
@@ -105,19 +104,22 @@ export function trackView(graph, routeOf, base = null) {
     }
     return out;
   };
-  // Route.nearestOnHeading: the nearest point of the route whose heading is within acos(minAlign) of (hx, hy)
-  view.nearestOnHeading = (x, y, hx, hy, minAlign = 0.5, reach = REACH) => {
-    const best = (n) => {
-      let b = -1;
+  // Route.nearestOnHeading: the nearest point of the route whose heading is within acos(minAlign) of (hx, hy) (into `out`
+  // when given)
+  view.nearestOnHeading = (x, y, hx, hy, minAlign = 0.5, reach = REACH, out = null) => {
+    let b = -1;
+    for (let r = Math.min(FIRST, reach); ; r = reach) {
+      const n = scan(x, y, r);
       for (let i = 0; i < n; i++) {
         if (H[i * 4 + 2] * hx + H[i * 4 + 3] * hy <= minAlign) continue;
         if (b < 0 || H[i * 4] < H[b * 4]) b = i;
       }
-      return b;
-    };
-    let b = best(scan(x, y, Math.min(FIRST, reach)));
-    if (b < 0 && reach > FIRST) b = best(scan(x, y, reach));
-    return b < 0 ? null : { d: H[b * 4], s: H[b * 4 + 1] };
+      if (b >= 0 || r >= reach) break;
+    }
+    if (b < 0) return null;
+    if (!out) return { d: H[b * 4], s: H[b * 4 + 1] };
+    out.d = H[b * 4]; out.s = H[b * 4 + 1];
+    return out;
   };
   // without a drawn route: its point and heading at s (Route.at), and its length, from the graph
   if (!base) {

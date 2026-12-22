@@ -44,7 +44,7 @@ export const peopleModels = (load, scene) => (async () => {
 })();
 
 const REACH = 450; // m from the traffic's focus a timetable tram's body is one the cars see (past the traffic's reach)
-const PL = {}; // (a graph route's place, reused: GraphRoute.placeAt's `out`)
+const PL = {}, AT = { x: 0, y: 0, hx: 0, hy: 0 }, NEAR = { d: 0, s: 0 }; // (reused: GraphRoute.placeAt's `out`, a route view's at's and nearest's)
 
 // (the line's own network: none on the city's page, the city's files in its place)
 const NO_NETWORK = { roads: [], lanes: [], walks: [], doors: [], lights: [], lightSigs: [], heads: [], pedCross: [], pedHeads: [] };
@@ -256,7 +256,7 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
       const st = game.onRun && game.stops[game.nextStop];
       return st && st.id === id && st.departClock == null ? game.platformEnds(st)[0] : null;
     },
-    walkerTrackDist: (x, y, reach) => tracks.nearest(x, y, null, reach)?.d ?? Infinity,
+    walkerTrackDist: (x, y, reach) => tracks.nearest(x, y, NEAR, reach)?.d ?? Infinity,
     data: { line: 'city', stops: [] },
     line: '',
     opts: { traffic: level, dealer, speedFacts: { general: 50 / 3.6 } },
@@ -298,10 +298,11 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
         o.v = n.v; o.s = n.place.s; o.length = n.place.length; o.stop.why = n.why; o.by = n.by; o.R = n.R; o.view = R;
         // (at the track's own height, the ride's for that edge where it has it: at the ground's, a body on a bridge stood
         // under it, and the cars on the rails there drove into a standing one from behind, its level another, #1193)
-        o.boxes = tramBoxes(n.place.s, v.cars ?? 1, (q) => {
-          const a = R.at(q), pl = n.R.placeAt(q, PL), z = pl ? ride._z(pl.edge, pl.off) : NaN;
-          return [a.x, a.y, Number.isFinite(z) ? z : ground.trackAt(a.x, a.y), 0];
-        });
+        o.boxes = tramBoxes(n.place.s, v.cars ?? 1, (q, at = [0, 0, 0, 0]) => {
+          const a = R.at(q, AT), pl = n.R.placeAt(q, PL), z = pl ? ride._z(pl.edge, pl.off) : NaN;
+          at[0] = a.x; at[1] = a.y; at[2] = Number.isFinite(z) ? z : ground.trackAt(a.x, a.y); at[3] = 0;
+          return at;
+        }, o.boxes || []);
         others.push(o);
       }
       // (whom each waits for, as the traffic's circles through a tram read it, Traffic._tramCircles: the car or the walker
