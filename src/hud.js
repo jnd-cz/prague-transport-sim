@@ -168,12 +168,15 @@ export class Hud {
     map.append(title, close, canvas);
     document.body.append(map);
     this.wasPaused = game.paused;
-    game.paused = true;
+    this.pause(true);
     map.showModal();
     this.mapSize = new ResizeObserver(() => this.drawOverview(game, canvas, index));
     this.mapSize.observe(canvas);
     return true;
   }
+
+  // (the city's page sends it to its simulation: `setPause`, src/cityDrive.js)
+  pause(on) { if (this.setPause) this.setPause(on); else this.game.paused = on; }
 
   closeMap() {
     if (!this.map?.open) return;
@@ -181,7 +184,7 @@ export class Hud {
     this.map.close();
     this.map.remove();
     this.map = null;
-    this.game.paused = this.wasPaused;
+    this.pause(this.wasPaused);
   }
 
   // Only on ride replacement or completion. A pause keeps the odometer origin.
@@ -309,10 +312,11 @@ export class Hud {
     put(e.assist, 'innerHTML', chips.join(''));
 
     // messages
-    const key = game.messages.map((m) => m.text).join('|');
+    const said = this.said?.() ?? game.messages; // (`said`: the city's page keeps them from its simulation's events)
+    const key = said.map((m) => m.text).join('|');
     if (key !== this.lastMsgKey) {
       this.lastMsgKey = key;
-      e.msgs.innerHTML = game.messages.map((m) => `<div class="${m.kind}">${m.text}</div>`).join('');
+      e.msgs.innerHTML = said.map((m) => `<div class="${m.kind}">${m.text}</div>`).join('');
     }
     if (game.action) {
       put(e.action, 'display', 'block');

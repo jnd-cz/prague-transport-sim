@@ -597,6 +597,7 @@ export class RideGame {
   msg(text, kind = 'info', ttl = 4) {
     this.messages.push({ text, kind, ttl, t: 0 });
     if (this.messages.length > 5) this.messages.shift();
+    this.told?.(text, kind, ttl); // (to the page, as an event: src/cityStep.js)
   }
 
   // the limits along the route as the autopilot reads them (src/game.js limits, gentleLimits), the lowest of `lim`

@@ -256,6 +256,40 @@ page-side modules of the city's page read 205 properties of `game`, `tram`, `eq`
 - `game` has 83 of the properties and `tram` with its equipment 82: the desk's and the sound's block of the
   snapshot is some 150 numbers, far under the cars' and walkers'.
 
+## Stage 2, built (2026-12-22)
+
+`src/cityStep.js` (`CityStep`) owns a city ride's step and its state; `src/cityDrive.js` makes the ride's parts, sends
+commands and draws. The order inside a step is the old one.
+
+- **Commands** are plain values with a name. The driver's are the methods of `src/cabCommands.js` (shared with the line
+  game, which applies them at once); the page's others are in `src/cityStep.js` `COMMANDS`: pause, autopilot, switch
+  thrown, wait skipped, a choice on a card, back on the rails, the traffic's level, and what the page alone knows (a
+  screen is up). Each is kept with the step it came before (`tape`, at most 50,000 entries).
+- **The inline host applies a command as it is sent**, between two steps. A step never sees the difference, and the
+  tools that press a key and read the game in one call keep working. The Worker host cannot offer that: such a tool
+  stays inline.
+- **Events** keep their order: sounds, announcements, the line contactor's edges, messages, the record to keep, the
+  cards and the end screen, the route made again, a look for what stands round the tram. The page hears them after the
+  frame's steps.
+- **Messages carry their text**, made in the core by `t()`: the smaller change. Keys and values wait for stage 4, when
+  the Worker needs the language anyway. `src/i18n.js` and `src/random.js` still read the page where they load or are
+  asked for a seed: the two exceptions `tools/test_city_step.py` names.
+- **Not in the core yet:** the ride's making (files read, parts built) stays in `rideCity`. The timetable's trams and
+  the traffic's city adapter are stepped by the core but still import drawing modules (stage 3 splits them).
+- **The ground the step reads today**, unchanged and left for stage 3, where the views take over the drawn heights:
+
+  | Read, on the city's page | Where | What it is to take instead |
+  |---|---|---|
+  | a road where its edge's layer has no height: past the edge's ends, no tile held | `src/traffic.js` `road.hf` | the edge's own profile, held at its ends |
+  | a bridge or tunnel with no layer height | `ground.way`, `src/cityTraffic.js` `spans` | the level's stored heights |
+  | the rock over a tunnel's mouth, by the road and the walk beside it | `portals`, `_walkHeight` | the profile at the mouth |
+  | every walk's height, and what a walker stands on | `_walkHeight`, `walk.hf` | the footways layer, which has none yet |
+  | a car with no road under it | `_poseCar` | the last road's profile |
+  | the cars' and walkers' light poles | `head.h`, `later` | the view, as nothing decides by them |
+  | two levels told apart (over or under) by a difference of heights | `LEVEL_APART` in `src/traffic.js` | the path's level |
+
+  Our tram, the timetable's trams and the stops read the graph's stored heights only.
+
 ## With #1438
 
 - **Its first half needs no drawing change:** every car and walker still *moves* each tick, which is cheap, and

@@ -109,6 +109,10 @@ game and the traffic still make their own meshes.
 - **State in flat typed arrays** (structure of arrays) for the numerous things: cars, walkers,
   passengers. The WASM benchmark (PERF §9) showed data layout matters more than the language. WASM
   is worth it only for hot kernels later.
+- **The city ride's step is behind a boundary** (`src/cityStep.js`, #37 stage 2): the page sends it commands
+  (`src/cabCommands.js` has the driver's), it runs the fixed steps and returns events in their order. It names no page
+  and no Three.js (`tools/test_city_step.py`), and its tape of commands replays a drive to the same state
+  (`tools/test_city_replay.py`). The page still reads its objects to draw.
 - **The core runs in a Web Worker;** the renderer reads a state snapshot each frame
   ([the design and its stages](decisions/2026-12-20-simulation-worker.md), #37). Then:
   - rendering and tile loading stop competing with the simulation;

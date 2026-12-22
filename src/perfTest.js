@@ -97,7 +97,8 @@ export class PerfTest {
     // (the GPU's times: the page's per pass, into the log of each frame, src/perf.js GpuPasses, #1225 step 6)
     this.test = { t0: performance.now(), phase: 'warm', game: P.game, primary,
       meta: { ...P.perfLog.meta, test: true, ...meta } };
-    P.game.msg(t(primary ? 'pt.lowRun' : 'pt.running'), 'info', 8);
+    const said = t(primary ? 'pt.lowRun' : 'pt.running');
+    if (P.send) P.send('say', said, 'info', 8); else P.game.msg(said, 'info', 8); // (`send`: the city's, a command to its simulation, #37)
   }
 
   // each frame while a test runs
@@ -147,7 +148,7 @@ export class PerfTest {
       if (!['medium', 'high'].includes(pt.sample?.level)) { this.finish(pt); return; }
       this.test = null;
       testPhase('restart');
-      game.paused = true;
+      if (P.send) P.send('pause', true); else game.paused = true;
       // Retain the measurements only. The first game's world can be collected during the replay.
       const { meta, sum, sample, wait } = pt;
       void this.start(meta.reference, { meta, sum, sample, wait });
@@ -172,7 +173,7 @@ export class PerfTest {
     testPhase('done');
     const P = this.page, renderer = P.renderer, data = P.data, params = P.params;
     this.test = null;
-    P.game.paused = true;
+    if (P.send) P.send('pause', true); else P.game.paused = true;
     P.hud.show(false);
     P.release?.();
     // (the city's fixed departure at Medium is the automatic traffic level's best evidence: src/trafficAuto.js)
