@@ -276,6 +276,9 @@ commands and draws. The order inside a step is the old one.
   asked for a seed: the two exceptions `tools/test_city_step.py` names.
 - **Not in the core yet:** the ride's making (files read, parts built) stays in `rideCity`. The timetable's trams and
   the traffic's city adapter are stepped by the core but still import drawing modules (stage 3 splits them).
+- **The switches outlive a ride:** they lie on the page's track graph, so a ride begins on what the last one left, and a
+  seed's drive depends on the ride before it on its page (#733, 2026-12-22). The Worker's core takes its switches with
+  the ride's start, or a tape does not replay there. Until then equality is judged on fresh pages (`--batch 1`).
 - **The ground the step reads today**, unchanged and left for stage 3, where the views take over the drawn heights:
 
   | Read, on the city's page | Where | What it is to take instead |
