@@ -207,7 +207,9 @@ Each is a PR that can merge alone and be measured alone.
    - A check that no core module imports three.js or names `document`, `window` or `localStorage`.
    - Step work for a simulated second within 2 % of main's.
 3. **The views draw from snapshots, still inline.** `src/cityTrams.js` split; cars, walkers, trams, desk, sound
-   and heads read the snapshot; each thing drawn between its own steps.
+   and heads read the snapshot; each thing drawn between its own steps. In two PRs (the maintainer, 2026-12-22):
+   first `src/cityTrams.js` and `src/cityTraffic.js` split into a driving and a drawing half, then the snapshot's
+   layout.
    - Pictures equal to main's at the reference places while every thing steps at 60 Hz.
    - A far thing moves on every drawn frame (#1438's point).
    - A check that no view module reads a core object.
@@ -272,8 +274,8 @@ commands and draws. The order inside a step is the old one.
   cards and the end screen, the route made again, a look for what stands round the tram. The page hears them after the
   frame's steps.
 - **Messages carry their text**, made in the core by `t()`: the smaller change. Keys and values wait for stage 4, when
-  the Worker needs the language anyway. `src/i18n.js` and `src/random.js` still read the page where they load or are
-  asked for a seed: the two exceptions `tools/test_city_step.py` names.
+  the Worker needs the language anyway (the maintainer, 2026-12-22). `src/i18n.js` and `src/random.js`
+  still read the page where they load or are asked for a seed: the two exceptions `tools/test_city_step.py` names.
 - **Not in the core yet:** the ride's making (files read, parts built) stays in `rideCity`. The timetable's trams and
   the traffic's city adapter are stepped by the core but still import drawing modules (stage 3 splits them).
 - **The switches outlive a ride:** they lie on the page's track graph, so a ride begins on what the last one left, and a
