@@ -3,18 +3,20 @@
 **In the tram's districts the railway's tracks are nearly all here, with heights, and mostly within a few decimetres of
 OSM.** The 20 pinned DI packages hold 532.9 km of railway track axes. They cover 98 % of OSM's main-line track in those
 districts and 99.8 % of its sidings. The trouble is **old data**: 43.6 km of DI's track is not in OSM, much of it lifted
-at Smíchov and Bubny, and about 20 km stands twice. Every point has a height, and 3.7 % of the open track is wrong by over 1 m.
+at Smíchov and Bubny, and about 20 km stands twice. Every point has a height, but on 3.7 % of the open track it is over
+1 m off.
 
 - **For the whole city** 17 more packages are needed, 5.2 MB ([the list](#what-is-missing)).
-- **The tram's reader takes the railway as it is**, but puts a switch 10-14 m from its tip ([switches](#switches)).
+- **The tram's reader takes the railway almost as it is:** one record of no length stops it, and it puts most switches
+  10-14 m from their tip ([switches](#switches)).
 - **Nothing blocks the examination. Building waits only for the roadmap's order**; tunnels, decks and tiles are needed
   by its later stages ([what blocks](#what-blocks-it)).
 
 Sources: DI set 7 of 20 districts (16 at 2026-10-31, 4 at 2026-09-30, JVF 1.4.3) and the OSM extract of 2026-11-04,
 both of snapshot `2026-12-18a`; IPR's 1 m terrain and surface; the built city graph `dc3f5662` and its heights. Package
 sizes: the provider's index, read 2026-12-22. "Tool" marks numbers that `python -P -E tools/railway_report.py` prints
-again. The rest came from scratch scripts on the same inputs. The geometry was also looked at on IPR's 2026 orthophoto: Vršovice's
-throat, Výtoň, Lihovar, Smíchov, Bubny and Zahradní Město.
+again. The rest came from scratch scripts on the same inputs. The geometry was also looked at on IPR's 2026 orthophoto:
+Vršovice's throat, Výtoň, Lihovar, Smíchov, Bubny and Zahradní Město.
 
 ## What the packages hold
 
@@ -41,8 +43,8 @@ Praha 17, Libuš, Troja and Štěrboholy have none. The kilometres count whole r
 - **Types:** one layer, `OsaKolejeZeleznicniTrate`, for main track, sidings and yards alike. Nothing says which is
   which: a record has its line section or track number as text (`1704`, `ONJ kolej č. 505`), never "main" or "siding".
 - **Two editors:** 2,825 records (411 km) came in one import of 2025-02-07 and 531 (65 km) are the depot tracks south of
-  Vršovice (ONJ) and others by a second editor. The rest, about 57 km, was surveyed again in 2026, accuracy class 2 or 3
-  against the import's 9 ("not known").
+  Vršovice (ONJ) and others by a second editor. The rest, about 57 km, was surveyed again in 2026, mostly accuracy
+  class 2 or 3 where the import has 9.
 - **Beside it:** 317 metro track records (171.9 km, `OsaKolejeSpecialniDrahy`, with heights), 15 railway crossings
   (`ZeleznicniPrejezd`), bridge outlines.
 
@@ -219,7 +221,6 @@ Seventeen districts with a railway have no pinned package. JVF, state 2026-11-30
 - The packages' terms: as the held ones ([track source decision](../decisions/2026-10-27-track-source.md)). Formats: #63.
 - **Before they go into `raw/dtm-di/`:** `dtmp_tracks.py` and `dtm_di.py` refuse a package whose tram layer is empty,
   which a district without trams may have. That check has to know which districts have trams.
-
 - **#1367's trial** read DI of all 57 districts from copies that are not pinned. They were not used here.
 
 ## What blocks it
