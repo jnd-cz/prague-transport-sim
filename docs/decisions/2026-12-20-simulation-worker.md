@@ -283,7 +283,7 @@ commands and draws. The order inside a step is the old one.
   | a road where its edge's layer has no height: past the edge's ends, no tile held | `src/traffic.js` `road.hf` | the edge's own profile, held at its ends |
   | a bridge or tunnel with no layer height | `ground.way`, `src/cityTraffic.js` `spans` | the level's stored heights |
   | the rock over a tunnel's mouth, by the road and the walk beside it | `portals`, `_walkHeight` | the profile at the mouth |
-  | every walk's height, and what a walker stands on | `_walkHeight`, `walk.hf` | the footways layer, which has none yet |
+  | every walk's height, and what a walker stands on | `_walkHeight`, `walk.hf` | the footways layer's stations (`src/footways.js` reads them, for `under` only) |
   | a car with no road under it | `_poseCar` | the last road's profile |
   | the cars' and walkers' light poles | `head.h`, `later` | the view, as nothing decides by them |
   | two levels told apart (over or under) by a difference of heights | `LEVEL_APART` in `src/traffic.js` | the path's level |
