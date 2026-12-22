@@ -132,13 +132,14 @@ const GC_MB = 1;           // a heap drop between two frames of this much or mor
 
 // How a file came, from its resource timing entry: 'cache' (the browser's cache, no request), 'same' (answered
 // unchanged, a 304: a round trip and no body) or 'new' (downloaded); null where the entry does not tell (another
-// origin's file without Timing-Allow-Origin has no sizes). `responseStatus` is not in every browser: without it a
-// transfer smaller than the body it stands for is taken as unchanged (a 304's transfer is its headers; seen in
-// Chromium only).
+// origin's file without Timing-Allow-Origin has no sizes). `responseStatus` is not in every browser, and Chromium
+// gives the kept answer's 200 for a file it asked about again (tools/test_perf.py: 200, 300 bytes over the wire for
+// a body of 5000): a transfer smaller than the body it stands for is unchanged whatever the status says (a 304's
+// transfer is its headers).
 export function cameBy(e) {
   if (e.responseStatus === 304) return 'same';
   if (!e.transferSize) return e.decodedBodySize > 0 ? 'cache' : null;
-  if (!e.responseStatus && e.encodedBodySize > 0 && e.transferSize < e.encodedBodySize) return 'same';
+  if (e.encodedBodySize > 0 && e.transferSize < e.encodedBodySize) return 'same';
   return 'new';
 }
 

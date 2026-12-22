@@ -345,14 +345,23 @@ COST_JS = """async () => {
 
 class Kept(http.server.BaseHTTPRequestHandler):
     """Two files as a host may answer them (#339): /same.bin is asked for every time and answered 304 while its tag
-    holds (the site's `no-cache`), /kept.bin may be kept an hour with no request. Read from another origin's page, so
-    the answers allow it and its timing."""
+    holds (the site's `no-cache`), /kept.bin may be kept an hour with no request. / is an empty page that reads them:
+    the game's page may not connect to another port (its policy: connect-src 'self' https:). HTTP/1.1, as a host
+    answers: Chromium asks again with a 1.0 answer's tag never (the second /same.bin came whole, 200)."""
+    protocol_version = "HTTP/1.1"
+
     def do_GET(self):
+        if self.path == "/":
+            body = b"<!doctype html><title>kept</title>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         same = self.path.startswith("/same.bin")
         hit = same and self.headers.get("If-None-Match") == '"v1"'
         self.send_response(304 if hit else 200)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Timing-Allow-Origin", "*")
         self.send_header("Cache-Control", "no-cache" if same else "max-age=3600")
         if same:
             self.send_header("ETag", '"v1"')
@@ -601,21 +610,31 @@ def main():
             # by the cache, then read from it with no request)
             kept = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Kept)
             threading.Thread(target=kept.serve_forever, daemon=True).start()
-            came = page.evaluate("""async (base) => {
-              const { cameBy } = await import('/src/perf.js'), out = {};
+            side = browser.new_page()  # (a context of its own: its cache holds only these two files)
+            side.goto(f"http://127.0.0.1:{kept.server_port}/")
+            records = side.evaluate("""async () => {
+              const out = {};
               for (const f of ['same.bin', 'kept.bin']) {
                 out[f] = [];
                 for (let k = 0; k < 2; k++) {
-                  const url = `${base}/${f}`, n0 = performance.getEntriesByName(url).length;
+                  const url = `${location.origin}/${f}`, n0 = performance.getEntriesByName(url).length;
                   await (await fetch(url)).arrayBuffer();
                   let e = null;
                   for (let i = 0; i < 50 && !e; i++) { e = performance.getEntriesByName(url)[n0] ?? null; if (!e) await new Promise((ok) => setTimeout(ok, 20)); }
-                  out[f].push(e ? [cameBy(e), e.responseStatus ?? null, e.transferSize, e.encodedBodySize] : null);
+                  const rec = e && { transferSize: e.transferSize, encodedBodySize: e.encodedBodySize, decodedBodySize: e.decodedBodySize };
+                  if (rec && e.responseStatus !== undefined) rec.responseStatus = e.responseStatus;
+                  out[f].push(rec);
                 }
               }
               return out;
-            }""", f"http://127.0.0.1:{kept.server_port}")
+            }""")
+            side.close()
             kept.shutdown()
+            came = page.evaluate("""async (records) => {
+              const { cameBy } = await import('/src/perf.js'), out = {};
+              for (const f in records) out[f] = records[f].map((e) => e ? [cameBy(e), e.responseStatus ?? null, e.transferSize, e.encodedBodySize] : null);
+              return out;
+            }""", records)
             # (#1225 step 4: the tiles' ways as the log folds them: a ground tile made before the first frame (the start's
             # window), another and a tile's objects after it; the queue's depth read each counted frame)
             ways = page.evaluate("""async () => {
@@ -729,7 +748,7 @@ def main():
     if beyond.get("since") != want or beyond.get("during") != during or beyond.get("none") != {}:
         fails.append(f"the browser's records as read: {beyond}")
     if (beyond.get("kinds") != ["code", "code", "timetable", "timetable", "assets", "other", "other"]
-            or beyond.get("by") != ["cache", None, "new", "new", "same"]):
+            or beyond.get("by") != ["cache", None, "new", "same", "same"]):
         fails.append(f"a file's kind and how it came, from its record (#339): {beyond.get('kinds')}, {beyond.get('by')}")
     print(f"how a file came, by this browser's records (#339; how, status, over the wire, body): {came}")
     if [[x and x[0] for x in came.get(f) or []] for f in ("same.bin", "kept.bin")] != [["new", "same"], ["new", "cache"]]:
