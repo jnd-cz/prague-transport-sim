@@ -51,6 +51,11 @@ export function frogOf(graph, sw) {
 
 // m before switch `sw`'s tip its receiver lies
 export const receiverOf = (sw) => sw.receiver ?? RECEIVER;
+// m before a switch's tip a tram that must wait for it stands: before its receiver, and at the place a placed
+// receiver was read from (the stop point, the stand before the head), BEFORE_STAND m past it: waiting before that
+// receiver kept a tram 2 m off its own stop point, and the autopilot served the stop 3.5-3.9 m short from there
+// (Bílá labuť's loop switch, city23 seeds 2, 11 and 15 of 13, PR #1470)
+export const standOf = (sw) => (sw.receiverBy ? sw.receiver - BEFORE_STAND : receiverOf(sw));
 
 // The receivers placed where a tram stands before a switch (above): `placement`: data/city.placement.json (its
 // `signals`' stop lines `at` and its `stops`' stop points `point`, each [edge, m from the edge's first node] with

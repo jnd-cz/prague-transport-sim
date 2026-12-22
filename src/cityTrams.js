@@ -35,7 +35,8 @@
 //   where it stands first, at a head at stop or its run's next stop (the player's `sigRoom`). Before, they waited for
 //   it up to FAR: at Strossmayerovo náměstí while it crept to the stop.
 // - **A switch** another tram holds or stands over (#1254, src/switchRadio.js): it stands before the switch's receiver,
-//   RECEIVER m before the tip, braking to it, whichever way the switch lies (D 1/2 § 29.14-16), and asks for its
+//   RECEIVER m before the tip (at the stop point or before the head a receiver of its own was read from: standOf),
+//   braking to it, whichever way the switch lies (D 1/2 § 29.14-16), and asks for its
 //   leg as its front passes the receiver; the switch is held for it until its rear has left the frog. Standing there
 //   with its whole length on its next stop's platform, it serves the stop as the second tram at a stop does.
 // **The second tram at a stop** (D 1/2 § 27.6, the maintainer on #1195's PR, 2026-12-10): one standing behind another

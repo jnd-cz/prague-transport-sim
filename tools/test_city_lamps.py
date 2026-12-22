@@ -225,16 +225,17 @@ SIDES = """async ([trunk, shows]) => {
 }"""
 
 # Two trams' places at the switch ahead (#1254, src/switchRadio.js): the first asks for it at its receiver and holds it;
-# a second behind must stand before the receiver until the first's rear has left the frog; the switch moving to the
+# a second behind must stand before the receiver (at the stop point a receiver of its own was read from) until the
+# first's rear has left the frog; the switch moving to the
 # first's leg holds that tram at the tip for MOVE s
 RADIO = """async () => {
   const A = window.ride, R = A.ride, g = R.graph, n = R.nextSwitch(400);
   const { TrackPlace } = await import('./src/trackPlace.js');
-  const { RECEIVER, MOVE, frogOf, receiverOf } = await import('./src/switchRadio.js');
+  const { RECEIVER, MOVE, frogOf, receiverOf, standOf } = await import('./src/switchRadio.js');
   R.place.unlock();
   // (its own receiver: by the stop's stop point before it, src/switchRadio.js placeReceivers)
   const sw = n.sw, tip = n.s, other = sw.legs.find((leg) => leg !== sw.set), OWN = receiverOf(sw);
-  const out = { receiver: +OWN.toFixed(2), by: sw.receiverBy?.kind ?? null, tip: +tip.toFixed(2) };
+  const out = { receiver: +OWN.toFixed(2), stand: +standOf(sw).toFixed(2), by: sw.receiverBy?.kind ?? null, tip: +tip.toFixed(2) };
   const route = R.route, leg = route.pieces[n.piece].leg;
   sw.set = other; // (lying against the way the first will ask for: it moves)
   let now = 1000;
@@ -244,6 +245,9 @@ RADIO = """async () => {
   ask(a); out.beforeReceiver = { lock: sw.lock === a, set: sw.set === leg };
   a.advance(6); ask(a); out.atReceiver = { lock: sw.lock === a, set: sw.set === leg, still: sw.still };
   ask(b); out.behind = b.waitAt === null ? null : +(b.waitAt - (tip - OWN)).toFixed(2);
+  // (and standing there, its front past the receiver, it still waits)
+  const c = new TrackPlace(route, tip - standOf(sw) - 0.8, 15, true);
+  ask(c); out.standing = c.waitAt === null ? null : +(c.waitAt - (tip - standOf(sw))).toFixed(2);
   a.advance(40); out.atTipMoving = +(a.s - tip).toFixed(2);
   now += MOVE + 0.05; g.tick(now);
   a.advance(1); out.onAfterMove = +(a.s - tip).toFixed(2);
@@ -401,7 +405,8 @@ def main():
         check(rd["by"] == "stop" and abs(rd["receiver"] - 22.72) < 0.05, f"Újezd's switch has its receiver where a tram stands at the stop before it: {rd}")
         check(rd["beforeReceiver"] == {"lock": False, "set": False}, f"before its receiver the switch is not asked for: {rd}")
         check(rd["atReceiver"] == {"lock": True, "set": True, "still": False}, f"at the receiver: moved to the leg asked for and held: {rd}")
-        check(rd["behind"] == 0, f"a second tram stands before the receiver while the first holds the switch: {rd}")
+        check(rd["behind"] == 2 and abs(rd["receiver"] - rd["stand"] - 2) < 0.01 and rd["standing"] == 0,
+              f"a second tram stands at the stop point, 2 m past the receiver, while the first holds the switch, and waits on there: {rd}")
         check(rd["atTipMoving"] == 0 and rd["onAfterMove"] > 0.9, f"the first stands at the tip while the switch moves, then goes on: {rd}")
         check(rd["rearShortOfFrog"] == {"lock": True, "wait": True}, f"held while the first's rear is short of the frog: {rd}")
         check(rd["rearPastFrog"] == {"lock": None, "over": 0, "wait": None}, f"let go once its rear has left the frog: {rd}")

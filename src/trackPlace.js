@@ -14,11 +14,12 @@
 // The radio (#1254, src/switchRadio.js), for a place that locks: its requests ask a switch for the route's leg as its
 // front passes the switch's receiver (`requestAhead`'s `lockWithin`), and a switch faced it holds until its rear has
 // left the switch's frog; ahead of the receiver it only looks: a switch another tram holds or stands over is where it
-// must wait, before the receiver (`waitAt`). At a switch still moving to its leg it stands at the tip.
+// must wait, before the receiver or at the place its own receiver was read from (`waitAt`, src/switchRadio.js
+// standOf). At a switch still moving to its leg it stands at the tip.
 //
 // Past the route's ends (the run-in and run-out the line file draws beyond its termini, `pathExt`, which its route
 // pieces do not cover) the place has no edge: `edge` is null and `s` runs on.
-import { frogOf, receiverOf } from './switchRadio.js';
+import { frogOf, receiverOf, standOf } from './switchRadio.js';
 
 export class TrackPlace {
   // `route`: GraphRoute; `s`: where it starts; `length`: the tram's (m), for the switches it holds; `locking`: its route
@@ -31,7 +32,7 @@ export class TrackPlace {
     this.log = { passed: 0, onRoute: 0, wrong: 0 }; // facing switches driven over: in the leg the route asked for, not
     this.blocked = null;  // the route's piece (its index) ending at a switch set against it, while the tram stands at its tip
     this.held = [];       // [switch, s of its node, m past it held]: the switches under the tram
-    this.waitAt = null;   // the route position before a switch's receiver it must stand at (requestAhead), or null
+    this.waitAt = null;   // the route position it must stand at for a switch another tram holds (requestAhead), or null
     this.seek(s);
   }
 
@@ -125,7 +126,8 @@ export class TrackPlace {
 
   // A route request: the route's leg asked of every switch it faces within `reach` m ahead, those within `lockWithin`
   // m (its receiver passed) and so held for it; of the ones further on, a switch another tram holds or stands over is
-  // where it must wait: `waitAt`, `receiver` m before its tip (#1254). The route position of the first one asked that
+  // where it must wait: `waitAt`, `receiver` m before its tip, or where its own receiver's tram stands (standOf;
+  // #1254). The route position of the first one asked that
   // stays against it (a tram over it, another's request), or null. With a `receiver` (the general one, RECEIVER) each
   // switch's own counts (src/switchRadio.js receiverOf): `lockWithin` is then as much further as its own lies.
   requestAhead(reach, lockWithin = Infinity, receiver = 0) {
@@ -136,28 +138,28 @@ export class TrackPlace {
       const p = P[i], d = p.s1 - this._s, sw = p.facing;
       if (d > reach) break;
       if (!sw) continue;
-      const own = receiver ? receiverOf(sw) : 0;
+      const own = receiver ? receiverOf(sw) : 0, stand = receiver ? standOf(sw) : 0;
       if (d > lockWithin + own - receiver) {
-        if (!sw.freeFor(by)) { this.waitAt = p.s1 - own; return null; }
+        if (!sw.freeFor(by)) { this.waitAt = p.s1 - stand; return null; }
         continue;
       }
-      // (at its receiver while another tram holds it or stands over it: it waits there, whichever way it lies; past it
-      // the front is in: it goes on)
-      if (own && d > own - 0.5 && !sw.freeFor(by)) { this.waitAt = p.s1 - own; return null; }
+      // (at its receiver while another tram holds it or stands over it: it waits there, whichever way it lies, and
+      // as far as where it stands for a receiver of its own; past that the front is in: it goes on)
+      if (own && d > stand - 0.5 && !sw.freeFor(by)) { this.waitAt = p.s1 - stand; return null; }
       if (!sw.request(p.leg, by)) return p.s1;
     }
     return null;
   }
 
-  // the route position of the first switch it faces between `from` and `to` m ahead, or null; `receiver`: of that
-  // switch's receiver
+  // the route position of the first switch it faces between `from` and `to` m ahead, or null; `receiver`: of where
+  // a tram waits for that switch (standOf)
   facingAhead(from, to, receiver = false) {
     const P = this.route.pieces;
     if (this.beyond) return null;
     for (let i = this.i; i < P.length - 1; i++) {
       const d = P[i].s1 - this._s;
       if (d > to) break;
-      if (P[i].facing && d > from) return P[i].s1 - (receiver ? receiverOf(P[i].facing) : 0);
+      if (P[i].facing && d > from) return P[i].s1 - (receiver ? standOf(P[i].facing) : 0);
     }
     return null;
   }

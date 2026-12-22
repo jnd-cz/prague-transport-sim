@@ -71,7 +71,7 @@ import { CrowdWalk } from './crowdWalk.js';
 import { bindsFirst, lowerAhead } from './edgeLimits.js';
 import { DERAIL, FROG, derailRisk, stopPassPoints } from './speedRules.js';
 import { CALL_TIME, ENTRY_BACK, PLATE_BACK, SELECT_REACH, shownNumber } from './speedSwitch.js';
-import { RECEIVER, RECEIVER_MAX, receiverOf } from './switchRadio.js';
+import { RECEIVER, RECEIVER_MAX, receiverOf, standOf } from './switchRadio.js';
 import { walk } from './freeRide.js';
 
 const DOOR_OPEN_TIME = 2.0, DOOR_CLOSE_TIME = 3.0; // s (src/game.js)
@@ -1254,8 +1254,8 @@ export class RideGame {
     const wait = R.place.waitAt;
     if (wait !== null && wait - tram.s < 120 && this._waitSaid !== Math.round(wait)) {
       this._waitSaid = Math.round(wait);
-      const held = R.route.pieces.find((p) => p.facing && Math.abs(p.s1 - receiverOf(p.facing) - wait) < 0.01)?.facing;
-      this.msg(t('msg.switchHeld', { m: Math.round(held ? receiverOf(held) : RECEIVER) }), 'warn', 4);
+      const held = R.route.pieces.find((p) => p.facing && Math.abs(p.s1 - standOf(p.facing) - wait) < 0.01)?.facing;
+      this.msg(t('msg.switchHeld', { m: Math.round(held ? standOf(held) : RECEIVER) }), 'warn', 4);
     }
     if (this.doorState === 'opening' || this.doorState === 'closing') {
       this.doorTimer -= dt;
