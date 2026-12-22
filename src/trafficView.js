@@ -88,8 +88,8 @@ export class TrafficView {
     this._alpha(m, c.alpha);
     const p = c.pose;
     if (c.alpha <= 0 || !p) return;
-    if (m.userData.pose !== p) { // (a car standing still keeps its pose object)
-      m.userData.pose = p;
+    if (m.userData.pose !== p || m.userData.posed !== p.n) { // (a car standing still keeps its pose)
+      m.userData.pose = p; m.userData.posed = p.n;
       m.rotation.order = 'YXZ';
       m.position.set(p.x, p.z, -p.y);
       m.rotation.y = Math.atan2(p.hx, -p.hy);
