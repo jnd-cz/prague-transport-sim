@@ -210,7 +210,7 @@ Since three.js r188 (#1006, 2026-12-22) it keeps a program for each of the two c
 the scene's own fog, its near and far changed for that draw. Another `Fog` object in `scene.fog` would bring the whole
 cost back, r188 or not. The reference drive with the profiler, the A770, medians of three runs in turn:
 
-| | r160 | r188 |
+| Chrome | r160 | r188 |
 |---|---|---|
 | frames a second (at most 60) | 48 | 53 |
 | all parts | 17.7 ms a frame | 15.8 |
@@ -221,6 +221,11 @@ cost back, r188 or not. The reference drive with the profiler, the A770, medians
 
 The walk of the scene is the same as before (`projectObject` 2.4 → 2.0 ms a frame, `updateMatrixWorld` 1.3 → 1.25).
 With the processor slowed four times the frame rate does not move: there the traffic's step takes half of the frame.
+
+Firefox gains nothing: 17.7 fps on r160, 16.7 on r188 (medians of six windows each, runs in balanced order, 90 s apart).
+Its own profiler gives `getParameters` 0.23 ms a frame on r160, and r188's walk costs it more: `projectObject` 1.7 → 2.1,
+`updateMatrixWorld` 1.10 → 1.25, `setProgram` 0.76 → 0.98. What is to help a weak machine in Firefox must walk fewer
+nodes.
 
 ## What the fragments cost
 
