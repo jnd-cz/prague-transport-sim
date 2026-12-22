@@ -11,7 +11,7 @@
 // is what must stay at 0). shoesAtSpeed: approaches where the shoe brakes came fully in above 8 km/h (LO dropped).
 // pulses: the brake pedal let off to zero and pressed again inside an approach. restarts: the tram stood short of
 // the stop point and drove on. err: the stop point less the front at the stand (+ short, − over; behindTram, behindCar: stands behind a tram
-// or a car ahead at the stop, not judged by it). The timetable: late (the game's
+// or a car ahead at the stop, not judged by it; behindSwitch: stands before the receiver of a switch another tram holds, #1254). The timetable: late (the game's
 // penalty for it), devMean (s after the schedule at the departures), lateStops (departures over 3 min after it), depOnTime (the
 // departures on time by D 1/2: 0-59 s late from the first stop, 0-179 s from the others, #460); smooth driving must not
 // cost it: 4 % slower on the same line took line 22's penalty from 17 to 509.
@@ -37,7 +37,12 @@ export function stopsWatch(game) {
     // platform's zone: Karlovy lázně 11.8 m short, 8 m behind a car that had turned onto the track in front of the tram, line 17 seed 5)
     const gap = game.tramAheadGap?.();
     const car = [...(game.carsOnTrack || []), ...(game.carsCrossing || [])].some((c) => c.s > tr.s && c.s - tr.s < 12);
-    a.behind = gap != null && gap < 12 ? 'tram' : car ? 'car' : false;
+    // (so before the receiver of a switch another tram holds, where the stop's sign lies past it: the tram may not pass
+    // the receiver until the switch is let go (D 1/2 § 29.14-16; the maintainer, 2026-12-22: "it has to wait until it's
+    // unlocked again") and serves its stop from there; Flora 15.0 m short, its sign 7 m before the tip and 13 m past the
+    // receiver, city9 seed 3, PR #1470)
+    const held = game.switchWaitAt?.();
+    a.behind = gap != null && gap < 12 ? 'tram' : car ? 'car' : held != null && held < st.target && Math.abs(held - tr.s) < 3 ? 'switch' : false;
     R.stops.push({ stop: st.name, s: Math.round(st.target), v0: +(a.v0 * 3.6).toFixed(0), d0: Math.round(a.d0), secs: +(game.clock - a.t0).toFixed(1), flips: a.flips.length,
       pulses: a.pulses, steps: a.changes, decel: +a.decel.toFixed(2), jerk: +a.jerk.toFixed(2), shoesAtSpeed: a.shoes, restarts: a.restarts, err: a.err, behind: a.behind, arr: Math.round(game.clock - st.sched) });
     a = null;
@@ -190,7 +195,7 @@ export function stopsWatch(game) {
       const devs = (game.log || []).map((x) => x.dev).filter((x) => x !== undefined && x !== null);
       return { seed, stuck: stuck ?? null, missedStops, stops: S.length, flipsFree: by('free'), flipsShort: by('short'), flipsAhead: by('ahead'), flipsSignal: by('signal'), flipsCar: by('car'), flipsContact: by('contact'),
         restarts: sum('restarts'), pulses: sum('pulses'), shoesAtSpeed: sum('shoesAtSpeed'), maxDecel: +max('decel').toFixed(2), maxJerk: +max('jerk').toFixed(2),
-        errP90: errs.length ? errs[Math.floor(errs.length * 0.9)] : null, errMax: errs.length ? errs[errs.length - 1] : null, short: own.filter((x) => x.err > 3).length, over: own.filter((x) => x.err < -3).length, behindTram: S.filter((x) => x.behind === 'tram').length, behindCar: S.filter((x) => x.behind === 'car').length,
+        errP90: errs.length ? errs[Math.floor(errs.length * 0.9)] : null, errMax: errs.length ? errs[errs.length - 1] : null, short: own.filter((x) => x.err > 3).length, over: own.filter((x) => x.err < -3).length, behindTram: S.filter((x) => x.behind === 'tram').length, behindCar: S.filter((x) => x.behind === 'car').length, behindSwitch: S.filter((x) => x.behind === 'switch').length,
         pedalChangesPerKm: +(R.changes / Math.max(1, game.tram.s / 1000)).toFixed(1), driveShare: +(R.driveSteps / Math.max(1, R.steps)).toFixed(3), simSeconds: Math.round(game.clock - (R.clock0 ?? 0)),
         presses: R.presses, pressesPerKm: +(R.presses / Math.max(1, game.tram.s / 1000)).toFixed(2), pressesPerStop: +(R.presses / Math.max(1, S.length)).toFixed(2), pressesRolling: R.pressesRolling,
         brakeApplies: R.brakeApplies, driveM: Math.round(R.driveM), coastM: Math.round(R.coastM), brakeM: Math.round(R.brakeM), coastStretches: R.coastStretches,
