@@ -412,6 +412,9 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 
 ### DI track geometry
 
+- **DI's railway tracks** (#65, `tools/railway_report.py`): in the same packages, with a height at every point, some of
+  them wrong, and with lifted track and double entries. What they hold and what the tram's reader makes of them:
+  [research note](research/railways.md).
 - **DI track records** (#20): pieces from 0.1 m to a few hundred metres, ending where the next begins
   (19,227 of 20,742 ends exactly, 1,168 more within 0.5 m). Some pieces are there twice under two IDs and
   some have zero length (45 dropped city-wide); counting record ends alone, a straight track looks like a
