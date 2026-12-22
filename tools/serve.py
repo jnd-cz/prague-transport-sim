@@ -8,11 +8,15 @@
                                         # the game loads, read-only apart from review verdicts
                                         # and feedback notes;
                                         # prints the address to open
+    python tools/serve.py 8742 --timetables alpha   # a host's timetable archive at timetables/, as that host serves its
+                                        # own: this machine's copy of a site's, or a folder (tools/timetable_archive.py,
+                                        # #1471). Without it there is none and the page reads the pinned feed.
 """
 import argparse
 import datetime
 import functools
 import http.server
+import io
 import json
 import os
 import posixpath
@@ -38,11 +42,28 @@ LAN_TOP = {"", "index.html", "README.md", "README.en.md", "src", "assets", "data
 class NoCache(http.server.SimpleHTTPRequestHandler):
     def send_head(self):
         # (the first segment after normalising: /src/../raw/x is raw)
-        top = posixpath.normpath(unquote(self.path.split("?", 1)[0].split("#", 1)[0])).lstrip("/").split("/")[0]
+        parts = posixpath.normpath(unquote(self.path.split("?", 1)[0].split("#", 1)[0])).lstrip("/").split("/")
+        top = parts[0]
+        if top == "timetables" and getattr(self.server, "timetables", None):
+            return self.timetable("/".join(parts[1:]))
         if self.server.lan and top not in LAN_TOP:
             self.send_error(404)
             return None
         return super().send_head()
+
+    def timetable(self, name):
+        """timetables/<name> of the copy asked for (--timetables): the body for do_GET, None after a 404."""
+        import timetable_archive  # (here: a server without a copy needs only what it has beside it)
+        got = timetable_archive.read(self.server.timetables, name)
+        if not got:
+            self.send_error(404)
+            return None
+        body = open(got[1], "rb") if got[0] == "file" else io.BytesIO(got[1])
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json" if name.endswith(".json") else "application/octet-stream")
+        self.send_header("Content-Length", str(os.path.getsize(got[1]) if got[0] == "file" else len(got[1])))
+        self.end_headers()
+        return body
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
@@ -167,6 +188,7 @@ class Server(http.server.ThreadingHTTPServer):
     # (the default backlog of 5 overflows when headless.py --jobs loads several pages at once, and on
     # Windows a full backlog refuses the connection: every page then hung on "Loading the 3D engine")
     request_queue_size = 128
+    timetables = None  # (the folder of a host's archive served at timetables/, --timetables)
     # POSIX reuse permits restart after TIME_WAIT, not a second active listener. On Windows use
     # exclusive ownership instead: SO_REUSEADDR there can allow two listeners on one port.
     allow_reuse_address = not hasattr(socket, 'SO_EXCLUSIVEADDRUSE')
@@ -183,9 +205,13 @@ def main():
     ap.add_argument('port', type=int, nargs='?', default=8737)
     ap.add_argument('rate', type=float, nargs='?', default=0)
     ap.add_argument('--lan', action='store_true', help='listen on every interface, read-only, the game files only')
+    ap.add_argument('--timetables', metavar='SITE|DIR', help="serve this copy of a host's timetable archive at timetables/")
     ap.add_argument('--identity', help=argparse.SUPPRESS)
     ap.add_argument('--ready-file', type=Path, help=argparse.SUPPRESS)
     args = ap.parse_args()
+    if args.timetables:
+        import timetable_archive
+        args.timetables = timetable_archive.folder_of(args.timetables)
     ready = {'identity': args.identity, 'pid': os.getpid(), 'root': ROOT}
 
     def announce(value):
@@ -201,6 +227,7 @@ def main():
         announce({**ready, 'error': f'cannot bind {host}:{args.port}: {e}'})
         raise SystemExit(str(e)) from e
     server.identity, server.rate, server.lan = args.identity, args.rate * 1024, args.lan
+    server.timetables = args.timetables
     if args.lan:
         # (the address other devices reach: the interface that would route outwards; nothing is sent)
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:

@@ -167,6 +167,25 @@ diversion, a timetable change or a holiday variant keeps its cut; a quiet fortni
 last 31 days and of each kept cut, and the newest order released on each day of the week. Only PHP's zlib and hash
 are used (no zip or curl extension); the cut of a whole feed takes ~16 s and ~110 MB.
 
+**The archive on every machine** (#1471): a player's day can be replayed only from the archive they rode on, and the hosts
+are the only ones that build it. It travels as feedback does: `deploy.py --pull` (hourly from `../tg-deploy`,
+`tools/autodeploy.py`) copies what is new of each host's `timetables/` into the machine's folder (`$TRAM_TIMETABLES`,
+else beside the data cache: `tramdata/timetables/<target>/`, never in git) and exchanges that folder with
+`store/timetables/<target>/`. `python -P -E tools/timetable_archive.py --sync` on any machine with the store's key brings
+what it lacks. Each file is written once and checked by the checksum in its name (an order by its contents); the host's
+`index.json`, rewritten nightly, is kept as `index-<when>-<crc>.json`, last, once every file it names is there. Nothing is
+deleted on a host, here or in the store. A night adds 8 to 11 MB (the feed's cut 5 to 8 MB, the pack 2.7 MB, the order).
+
+- **A player's trip:** `python -P -E tools/headless.py --lines city@TRIP@YYYY-MM-DD --timetables alpha` drives the trip of a
+  note's `run` (its `trip`, `date`) on that day's own timetable; `tools/city_shifts.py --timetables alpha` a vehicle's whole
+  day. A run gets the pack made on its day, which the players had, else the first made after it that covers it.
+- **In a browser:** `python tools/serve.py 8743 --timetables alpha` serves the copy at `timetables/`, with the newest pack.
+- Without the option there is no archive: every seeded check stays on the pinned feed.
+- **Against the built world:** `python -P -E tools/timetable_archive.py --unplaced` counts the day's tram trips that call at a
+  stop, or run between two stops, that no route of `data/city.routes.json` has (`--all-days`: a row a day). The page still makes such a trip's route from
+  the track graph and drives it; what is missing is the built route and the stops' records. The health
+  report has the newest day's count and says when the world's pin (#1436) is behind the network.
+
 **The host's scheduled task** (Plesk: Websites & Domains → Scheduled Tasks → Add Task, once per target): *Run a PHP
 script*, the script `httpdocs/timetable.php` with the arguments `update`, daily at 04:25 (PID's zip is stamped
 ~04:10) and again at 05:20, which finds the zip unchanged unless PID published late (the host's tasks since

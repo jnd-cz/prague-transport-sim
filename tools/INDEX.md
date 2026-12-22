@@ -40,7 +40,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `city_platforms.py` (-P -E): The city's tram platforms, and the timetable's stops bound to them (#715 step 4; · docs/world-build.md › Tiles and survey
 - `city_points.py` (-P -E): The archive survey's points round every track of the city (#973): what tools/dtm_points.py fetches along one
 - `city_profile.py` (-P -E, browser): Where the city page's time and garbage go (#1284): Chromium's CPU pro… · docs/performance.md › Simulation and allocations
-- `city_shifts.py` (-P -E, browser): Whole shifts on the city's page (#1017): a vehicle's day of the timetable, from its d… · docs/testing.md › Headless checks
+- `city_shifts.py` (-P -E, browser): Whole shifts on the city's page (#1017): a vehicle's day of the timetable, from… · docs/deployment.md › Timetable archive
 - `city_signs.py` (-P -E): The stop signs of the whole city (#715 step 4; docs/decisions/2026-12-01-world-and-service… · docs/world-build.md › Tiles and survey
 - `city_stops_review.py` (-P -E): The city's stops with no platform, and the stop points no source settles, for review… · docs/review.md › Stops and placement
 - `city_terrain.py` (-P -E): The whole city's terrain as one greedy mesh of IPR's 1 m raster, 10 cm at the track (#42… · docs/world-build.md › The city terrain
@@ -158,7 +158,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `rebuild.py` (-P -E): Rebuild lines from the snapshot: every build step, one log per step. · docs/world-build.md › The whole chain
 - `registration.py` (-P -E): Layer registration check (#8): how far each built layer sits from the survey, as an offset per layer.
 - `release_probe.py` (-P -E, browser): Read-only checks of public release metadata, clean data restore and bilingual m… · docs/deployment.md › The closed alpha
-- `repo_health.py` (-I): The repository's health, for the weekly housekeeping pass (#290, docs/housekeeping.md): sizes,… · DEVELOPING.md › Maintain the guides
+- `repo_health.py` (-P -E): The repository's health, for the weekly housekeeping pass (#290, docs/housekeeping.md): size… · DEVELOPING.md › Maintain the guides
 - `review.php` (host): Review verdicts on the web host (#136): tools/deploy.py uploads this as /review.php, behind the site's · docs/review.md › Answers
 - `review_rule.py` (-I): Review sets by rule and sample (#729): a set sorts its findings into classes, each with the… · docs/review.md › Review findings files
 - `review_sets.py` (-I): The review directory's index (#288): every review set in reports/review/, the issue that wait… · docs/review.md › The review directory
@@ -222,6 +222,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `tile_tunnels.py` (-P -E): The trams' tunnels for the city's tiles: the tube, the floor and the portal faces (#1059, #31… · docs/world-build.md › Tile layers
 - `tile_zebras.py` (-P -E): The pedestrian crossings' zebra paint cut to the city's 500 m tiles, each bar on the tiles' gr… · docs/world-build.md › Tile layers
 - `timetable.php` (host): The timetable archive on the web host (#1201): tools/deploy.py uploads this as /timetable.p… · docs/deployment.md › Timetable archive
+- `timetable_archive.py` (-P -E): The hosts' nightly timetable archives on this machine (#1471), so a player's day ca… · docs/deployment.md › Timetable archive
 - `timetable_pack.php` (host): The timetable pack on the host (#1210, docs/decisions/2026-12-10-timetable-pack.md): a… · docs/deployment.md › Timetable archive
 - `timetable_pack.py` (-P -E): The timetable pack (#1210, docs/decisions/2026-12-10-timetable-pack.md): a GTFS feed a… · docs/deployment.md › Timetable archive
 - `tools_index.py` (-P -E, browser): Generate tools/INDEX.md and the developer guides' tables of contents (#913, #1404). · DEVELOPING.md › Maintain the guides
@@ -267,6 +268,7 @@ what it says of itself, and the section of the developer guides that tells more.
 
 - `batch.html` (page): Bench Batch · docs/testing.md › Writing browser checks
 - `city_area.py` (-P -E): The city's lidar area by distance from its tram tracks (#276: to scale terrain_mesh.py's line 17 to Prague).
+- `city_day.js` (page): Dev checks (not part of the game): a day of the timetable as the city's page reads it (src/timetables.js dayTimetable):
 - `city_lanes.py` (-P -E): The city's lane graph, measured before it is built (#1140 step 1, docs/decisions/2026-12-10-city-traffic.md): what
 - `city_lint.js` (page): Dev check (not part of the game): the line game's lints that read only the track (tools/lint.js),… · docs/testing.md › Headless checks
 - `city_run.js` (page): Dev check (not part of the game): a run of the timetable on the city's page driven by the autopilo… · docs/testing.md › Headless checks

@@ -326,15 +326,17 @@ def _tmp():
 
 
 class StoreRemote:
-    """store/feedback/ in the data store, over the system's sftp (snapshot.Store)."""
+    """store/<folder>/<site>/ in the data store, over the system's sftp (snapshot.Store): feedback/ here, timetables/ for
+    tools/timetable_archive.py (#1471). `synced`: the names it holds; anything else there is left alone."""
 
     CHUNK = 200  # (files a session: one of 1117 was reset by the server, snapshot.py)
 
-    def __init__(self, spec=None):
+    def __init__(self, spec=None, folder="feedback", synced=SYNCED):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        from snapshot import Store
-        self.st = Store(spec or os.environ.get("TRAMDATA_STORE", "tramdata:store"))
-        self.base = f"{self.st.dir}/feedback"
+        import snapshot
+        self.st = snapshot.Store(spec or os.environ.get("TRAMDATA_STORE", "tramdata:store"))
+        self.base, self.synced = f"{self.st.dir}/{folder}", synced
+        self.limit = lambda size: snapshot.BASE + size / snapshot.RATE  # (s a session's upload may take: one hung, #1212)
 
     def listing(self):
         """{site: {file names}}."""
@@ -348,7 +350,7 @@ class StoreRemote:
             ln = ln.strip()
             if ln.startswith(self.base + "/"):
                 s, _, f = ln[len(self.base) + 1:].partition("/")
-                if s in out and SYNCED.fullmatch(f):
+                if s in out and self.synced.fullmatch(f):
                     out[s].add(f)
         return out
 
@@ -364,7 +366,7 @@ class StoreRemote:
                     r = os.path.relpath(loc, ROOT).replace("\\", "/")
                     to = f"{self.base}/{s}/{f}"
                     cmds += [f'-rm "{to}.part"', f'put "{r}" "{to}.part"', f'rename "{to}.part" "{to}"']
-                self.st.run(cmds)
+                self.st.run(cmds, limit=self.limit(sum(os.path.getsize(p) for p, _, _ in items[i:i + self.CHUNK])))
             finally:
                 shutil.rmtree(d, ignore_errors=True)
 
@@ -376,17 +378,17 @@ class StoreRemote:
                 os.makedirs(os.path.join(into, s), exist_ok=True)
                 r = os.path.relpath(os.path.join(into, s, f), ROOT).replace("\\", "/")
                 cmds.append(f'-get "{self.base}/{s}/{f}" "{r}"')
-            self.st.run(cmds, check=False)
+            self.st.run(cmds, check=False, watch=into)
 
 
 class FolderRemote:
     """A folder as the store (the tests; or TRAM_FEEDBACK_STORE=<folder> for a shared drive)."""
 
-    def __init__(self, root):
-        self.root = root
+    def __init__(self, root, synced=SYNCED):
+        self.root, self.synced = root, synced
 
     def listing(self):
-        return {s: {f for f in os.listdir(d) if SYNCED.fullmatch(f)} for s, d in sites(self.root).items()}
+        return {s: {f for f in os.listdir(d) if self.synced.fullmatch(f)} for s, d in sites(self.root).items()}
 
     def put(self, items):
         for path, s, f in items:
@@ -436,12 +438,19 @@ def sync(dest=None, store=None, out=sys.stdout):
     """What the store has and this machine lacks comes here, and the reverse goes there; nothing is deleted.
     Returns (uploaded, downloaded)."""
     dest = dest or DEST
-    store = store or remote()
     done_to_events(dest)
-    here = {s: {f for f in os.listdir(d) if SYNCED.fullmatch(f)} for s, d in sites(dest).items()}
+    return exchange(dest, store or remote(), SYNCED, lambda path, site, name: fetched_ok(path, name), out=out)
+
+
+def exchange(dest, store, synced, whole, key=None, out=sys.stdout, what="store"):
+    """The files named `synced` that one side of dest/<site>/ and the store lacks, copied both ways in the order `key`
+    gives their names (as they sort without one); a file either side has is never written again, nothing is deleted.
+    `whole(path, site, name)`: whether a fetched file is what its name says (one that is not stays in the store, and
+    comes with a later sync). Returns (uploaded, downloaded)."""
+    here = {s: {f for f in os.listdir(d) if synced.fullmatch(f)} for s, d in sites(dest).items()}
     there = store.listing()
-    up = [(os.path.join(dest, s, f), s, f) for s in sorted(here) for f in sorted(here[s] - there.get(s, set()))]
-    down = [(s, f) for s in sorted(there) for f in sorted(there[s] - here.get(s, set()))]
+    up = [(os.path.join(dest, s, f), s, f) for s in sorted(here) for f in sorted(here[s] - there.get(s, set()), key=key)]
+    down = [(s, f) for s in sorted(there) for f in sorted(there[s] - here.get(s, set()), key=key)]
     if up:
         store.put(up)
     got, bad = 0, []
@@ -451,7 +460,7 @@ def sync(dest=None, store=None, out=sys.stdout):
             store.get(down, d)
             for s, f in down:
                 p = os.path.join(d, s, f)
-                if not (os.path.exists(p) and fetched_ok(p, f)):
+                if not (os.path.exists(p) and whole(p, s, f)):
                     bad.append(f"{s}/{f}")
                     continue
                 os.makedirs(os.path.join(dest, s), exist_ok=True)
@@ -460,8 +469,8 @@ def sync(dest=None, store=None, out=sys.stdout):
                 got += 1
         finally:
             shutil.rmtree(d, ignore_errors=True)
-    print(f"store: {len(up)} files up, {got} down" + (f", {len(bad)} not whole (left there): {', '.join(bad[:5])}"
-                                                       if bad else ""), file=out)
+    print(f"{what}: {len(up)} files up, {got} down" + (f", {len(bad)} not whole (left there): {', '.join(bad[:5])}"
+                                                        if bad else ""), file=out)
     return len(up), got
 
 

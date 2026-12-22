@@ -21,9 +21,7 @@
 // - `others`: the timetable's trams held over HELD s at one place, by why; `late`: the most one was behind;
 // - `jams`: the circles of trams that each wait for the next, which nothing ends: who, where, and each one's last PAST s.
 import { Autopilot } from '../../src/autopilot.js';
-import { readRuns } from '../../src/runCards.js';
-import { archiveIndex, dayTimetable, timetableBuffer } from '../../src/timetables.js';
-import { feedDays } from '../../src/gtfsRuns.js';
+import { readDay } from './city_day.js';
 
 const STAND = 60;    // s of a stand before it is written down
 const HELD = 300;    // s another tram is held before it is
@@ -34,21 +32,13 @@ const PAST = 90;     // s of each tram's way kept with a circle
 const MAX = 400;     // of a list at most
 const N = 3;         // steps between two looks (each poses what is near once, src/cityDrive.js api.step)
 
-const json = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
 export const hms = (t) => [Math.floor(t / 3600), Math.floor(t / 60) % 60, Math.floor(t) % 60].map((v) => String(v).padStart(2, '0')).join(':');
 const r1 = (v) => Math.round(v * 10) / 10;
 
-// the day as the menu reads it: { date, trips, runs, calls, ... } (src/runCards.js readRuns), once a page
+// the day as the menu reads it: { date, trips, runs, calls, ... }, once a page
 async function dayOf(date) {
   window._shiftDays ??= new Map();
-  if (!window._shiftDays.has(date)) window._shiftDays.set(date, (async () => {
-    const [depots, truth, zip, { versions, pack }] = await Promise.all([json('/data/city.depots.json'), json('/data/truth.json'),
-      fetch('/data/tram.gtfs.zip').then((r) => r.arrayBuffer()), archiveIndex()]);
-    const game = { ...(await feedDays(zip)), buffer: zip, size: zip.byteLength };
-    const { pick, date: day } = dayTimetable([], game, date, versions, pack);
-    if (day !== date) throw new Error(`no timetable of ${date} here (the nearest: ${day})`);
-    return readRuns(await timetableBuffer(pick, game), { ...truth.vehicleRuns, track: depots.stops }, date, { calls: true, ids: true });
-  })());
+  if (!window._shiftDays.has(date)) window._shiftDays.set(date, readDay(date).then((d) => d.day));
   return window._shiftDays.get(date);
 }
 
