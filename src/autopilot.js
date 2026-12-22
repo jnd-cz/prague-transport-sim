@@ -240,7 +240,8 @@ export class Autopilot {
       const clear = g.keepClear(tr.s, tr.s + gap); // (not into a junction the tram ahead has not cleared)
       if (clear !== null) consider(clear, false, 'junction');
     }
-    // a switch ahead another tram holds: before its receiver (D 1/2 § 29.14-16, #1254; src/trackPlace.js waitAt)
+    // a switch ahead another tram holds: before its receiver, or at the stop or head a receiver of its own was read
+    // from (D 1/2 § 29.14-16, #1254; src/trackPlace.js waitAt)
     const held = g.switchWaitAt?.();
     if (held != null && held > tr.s - 1) consider(held, false, 'switch');
     // a car on our track ahead (shared lane, queuing on the tracks): stop behind it

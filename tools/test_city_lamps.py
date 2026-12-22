@@ -172,9 +172,9 @@ PASS = """async () => {
     if (d < 0 && n.sw.over === 0) break;
   }
   const firstLocked = runs.find((r) => r[1]);
-  const { frogOf } = await import('./src/switchRadio.js');
+  const { frogOf, receiverOf } = await import('./src/switchRadio.js');
   return { firstLocked: firstLocked ? firstLocked[0] : null, lockedAtEnd: runs[runs.length - 1][1], steps: runs.length,
-    rearPastTip: lastLocked, frog: frogOf(n.sw.graph, n.sw) };
+    rearPastTip: lastLocked, frog: frogOf(n.sw.graph, n.sw), receiver: receiverOf(n.sw), from: runs[0][0] };
 }"""
 
 
@@ -225,29 +225,39 @@ SIDES = """async ([trunk, shows]) => {
 }"""
 
 # Two trams' places at the switch ahead (#1254, src/switchRadio.js): the first asks for it at its receiver and holds it;
-# a second behind must stand before the receiver until the first's rear has left the frog; the switch moving to the
+# a second behind must stand before the receiver (at the stop point a receiver of its own was read from) until the
+# first's rear has left the frog; the switch moving to the
 # first's leg holds that tram at the tip for MOVE s
 RADIO = """async () => {
   const A = window.ride, R = A.ride, g = R.graph, n = R.nextSwitch(400);
   const { TrackPlace } = await import('./src/trackPlace.js');
-  const { RECEIVER, MOVE, frogOf } = await import('./src/switchRadio.js');
+  const { RECEIVER, MOVE, frogOf, receiverOf, standOf } = await import('./src/switchRadio.js');
   R.place.unlock();
-  const sw = n.sw, tip = n.s, other = sw.legs.find((leg) => leg !== sw.set), out = { receiver: RECEIVER, tip: +tip.toFixed(2) };
+  // (its own receiver: by the stop's stop point before it, src/switchRadio.js placeReceivers)
+  const sw = n.sw, tip = n.s, other = sw.legs.find((leg) => leg !== sw.set), OWN = receiverOf(sw);
+  const out = { receiver: +OWN.toFixed(2), stand: +standOf(sw).toFixed(2), by: sw.receiverBy?.kind ?? null, tip: +tip.toFixed(2) };
   const route = R.route, leg = route.pieces[n.piece].leg;
   sw.set = other; // (lying against the way the first will ask for: it moves)
   let now = 1000;
   g.tick(now);
-  const a = new TrackPlace(route, tip - RECEIVER - 6, 15, true), b = new TrackPlace(route, tip - RECEIVER - 40, 15, true);
+  const a = new TrackPlace(route, tip - OWN - 6, 15, true), b = new TrackPlace(route, tip - OWN - 40, 15, true);
   const ask = (p) => p.requestAhead(120, RECEIVER + 1, RECEIVER);
   ask(a); out.beforeReceiver = { lock: sw.lock === a, set: sw.set === leg };
   a.advance(6); ask(a); out.atReceiver = { lock: sw.lock === a, set: sw.set === leg, still: sw.still };
-  ask(b); out.behind = b.waitAt === null ? null : +(b.waitAt - (tip - RECEIVER)).toFixed(2);
+  ask(b); out.behind = b.waitAt === null ? null : +(b.waitAt - (tip - OWN)).toFixed(2);
+  // (whom it waits for: the tram whose request holds the switch, one of the timetable's or ours, src/cityTrams.js _holder)
+  const { CityTrams } = await import('./src/cityTrams.js'), holder = CityTrams.prototype._holder, va = { line: 'a' }, vb = { line: 'b' }, nb = { place: b };
+  out.names = { sw: b.waitSw === sw, tram: holder.call({ near: new Map([[va, { place: a }], [vb, nb]]) }, b.waitSw, nb, null) === va,
+    ours: holder.call({ near: new Map([[vb, nb]]) }, b.waitSw, nb, { place: a }), none: holder.call({ near: new Map([[vb, nb]]) }, b.waitSw, nb, null) };
+  // (and standing there, its front past the receiver, it still waits)
+  const c = new TrackPlace(route, tip - standOf(sw) - 0.8, 15, true);
+  ask(c); out.standing = c.waitAt === null ? null : +(c.waitAt - (tip - standOf(sw))).toFixed(2);
   a.advance(40); out.atTipMoving = +(a.s - tip).toFixed(2);
   now += MOVE + 0.05; g.tick(now);
   a.advance(1); out.onAfterMove = +(a.s - tip).toFixed(2);
   const frog = frogOf(g, sw);
   a.advance(frog + 15 - a.s + tip - 0.5); ask(b); out.rearShortOfFrog = { lock: sw.lock === a, wait: b.waitAt !== null };
-  a.advance(1); ask(b); out.rearPastFrog = { lock: sw.lock, over: sw.over, wait: b.waitAt };
+  a.advance(1); ask(b); out.rearPastFrog = { lock: sw.lock, over: sw.over, wait: b.waitAt }; out.names.after = b.waitSw;
   b.advance(40.5); ask(b); out.secondHolds = sw.lock === b;
   return out;
 }"""
@@ -258,8 +268,10 @@ CHOOSE = """async () => {
   const A = window.ride, G = A.game, R = A.ride;
   A.paused = true; A.step(0.05, 4);
   const n = R.nextSwitch(400), set0 = n.sw.set, at0 = n.paths[n.at].name;
+  const { receiverOf } = await import('./src/switchRadio.js');
+  const RECV = receiverOf(n.sw);
   const ok = G.throwSwitch(), chosen = G.chosen, chip = G.nextSwitch();
-  const out = { dist: +n.dist.toFixed(1), ok, at0, picked: chosen?.name ?? null, thrownAtOnce: n.sw.set !== set0, chip: chip.sel, preview: G.preview?.coarse.length ?? 0 };
+  const out = { receiver: +RECV.toFixed(2), dist: +n.dist.toFixed(1), ok, at0, picked: chosen?.name ?? null, thrownAtOnce: n.sw.set !== set0, chip: chip.sel, preview: G.preview?.coarse.length ?? 0 };
   for (let k = 0; k < 4000; k++) {
     A.tram.v = 6; A.step(0.05, 1);
     const m = R.nextSwitch(400);
@@ -361,7 +373,7 @@ def main():
             ], f"626 leg, chip, lamp, signal, common face, contact: {fork}")
             page_b.context.close()
             page3 = open_ride(AT, 1, 1)
-            ch = page3.evaluate(CHOOSE.replace("RECV", "20"))
+            ch = page3.evaluate(CHOOSE)
             browser.close()
         print(json.dumps(r))
         print(json.dumps(u))
@@ -378,7 +390,11 @@ def main():
             t = r["throw"]
             check(t["thrown"] and t["moving"] == "undetermined", f"thrown, the lamp shows the middle dot: {t}")
             check(t["now"]["set"] != t["was"]["set"] and t["now"]["dir"] not in (t["was"]["dir"], "undetermined"), f"then the other leg: {t}")
-            check(t["firstLocked"] is not None and 18.5 < t["firstLocked"] <= 21.5, f"locked (blinking) from the receiver on, 20 m before: {t}")
+            # (from its own receiver, src/switchRadio.js placeReceivers: this one's lies at the platform before it,
+            # 34.9 m before the tip, and the drive begins past it: thrown by hand there, it is held at once, #1254)
+            first = min(t["from"], t["receiver"] + 1)
+            check(t["receiver"] > 34 and t["firstLocked"] is not None and first - 2.5 < t["firstLocked"] <= first + 0.5,
+                  f"locked (blinking) from the receiver on, {t['receiver']:.1f} m before: {t}")
             check(t["lockedAtEnd"] is False or t["lockedAtEnd"] is None, f"let go once the tram has left the switch: {t}")
             check(t["rearPastTip"] is not None and abs(t["rearPastTip"] - t["frog"]) < 0.6 and 5 <= t["frog"] <= 25,
                   f"held until the rear has left the frog, {t['frog']} m past the tip: {t}")
@@ -390,9 +406,13 @@ def main():
             check(u["cur"] in ("left", "right") and u["cur"] == u["shown"], f"the switch chip says the side the lamp shows: {u}")
             t = u["thrown"]
             check(t["cur"] in ("left", "right") and t["cur"] != u["cur"] and t["cur"] == t["shown"], f"thrown: the other side on both: {u}")
+        check(rd["by"] == "stop" and abs(rd["receiver"] - 22.72) < 0.05, f"Újezd's switch has its receiver where a tram stands at the stop before it: {rd}")
         check(rd["beforeReceiver"] == {"lock": False, "set": False}, f"before its receiver the switch is not asked for: {rd}")
         check(rd["atReceiver"] == {"lock": True, "set": True, "still": False}, f"at the receiver: moved to the leg asked for and held: {rd}")
-        check(rd["behind"] == 0, f"a second tram stands before the receiver while the first holds the switch: {rd}")
+        check(rd["behind"] == 2 and abs(rd["receiver"] - rd["stand"] - 2) < 0.01 and rd["standing"] == 0,
+              f"a second tram stands at the stop point, 2 m past the receiver, while the first holds the switch, and waits on there: {rd}")
+        check(rd["names"] == {"sw": True, "tram": True, "ours": "us", "none": None, "after": None},
+              f"the waiting tram names the tram that holds the switch, for the traffic's circles of waits: {rd}")
         check(rd["atTipMoving"] == 0 and rd["onAfterMove"] > 0.9, f"the first stands at the tip while the switch moves, then goes on: {rd}")
         check(rd["rearShortOfFrog"] == {"lock": True, "wait": True}, f"held while the first's rear is short of the frog: {rd}")
         check(rd["rearPastFrog"] == {"lock": None, "over": 0, "wait": None}, f"let go once its rear has left the frog: {rd}")

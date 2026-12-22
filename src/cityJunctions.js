@@ -115,6 +115,7 @@ export class CityJunctions {
   // share a check-in and show conflicting movements. Keep both groups for the driving rules.
   _sharedHeads(placed) {
     const { graph, heads } = this, hide = new Set();
+    this.forks = new Map(); // a head's key -> its `fork`: the switch whose side its face shows
     const entry = (h) => endKey(h.edge, h.dir > 0 ? 0 : 1);
     for (const turn of heads) {
       const d = placed.get(turn.key);
@@ -137,6 +138,7 @@ export class CityJunctions {
           if (before?.legs.length === 2 && before.legs.includes(trunk ^ 1)) {
             first.pole = placed.get(first.key).pole;
             first.fork = { trunk: before.trunk, through: trunk ^ 1, side: turn.goDir === 'right' ? 'left' : 'right' };
+            this.forks.set(first.key, first.fork);
           }
         }
       }
@@ -146,6 +148,9 @@ export class CityJunctions {
 
   // The physical face may show go for the other movement while ours is at stop. The
   // autopilot and the driver's penalty still read show() for their own movement alone.
+  // A face that shows its switch's side (`fork`) is a stop to a tram whose way the switch
+  // does not lie in (`against`, #1254): the face goes on showing the junction's go and the
+  // side the switch lies in, and that tram goes only once it shows its own.
   face(h, game) {
     const { turn, fork } = h;
     if (turn && (this.aspect(turn) !== 'stop' ||
@@ -163,7 +168,7 @@ export class CityJunctions {
     }
     const s = game.tram.s, passes = this._passes.get(h.key);
     const own = passes?.reduce((a, b) => Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a);
-    const sh = this.show(own?.jn ?? h);
+    const sh = this.show(own?.jn ?? h, true);
     if (fork) sh.goDir = this.graph.switches.get(fork.trunk).set === fork.through ? 'straight' : fork.side;
     return sh;
   }
@@ -285,6 +290,10 @@ export class CityJunctions {
       const [rec, g] = hit;
       const sig = { s: d.s, key: d.key, cross: d.cross ?? d.s + 10, goDir: d.goDir || 'straight', distant: d.distant ?? null, ctl: rec.ctl, g,
         section: !!rec.sections?.some((x) => x.groups.includes(g)) };
+      // (a head showing its switch's side: the leg the route takes there, `against`)
+      const fork = this.forks.get(this.shownBy.get(d.key) ?? d.key);
+      const piece = fork && route.pieces.find((p) => p.s1 > d.s - 0.5 && p.facing?.trunk === fork.trunk);
+      if (piece) sig.lies = { sw: piece.facing, leg: piece.leg, through: fork.through, side: fork.side };
       signals.push(sig);
       this._points(points, along, rec, sig);
     }
@@ -394,10 +403,29 @@ export class CityJunctions {
     this.ctl.get(sig.ctl)?.J.hold(sig.g);
   }
 
-  // the signal's aspect: 'go' | 'warn' | 'stop' (go where its controller does not run)
+  // the signal's aspect: 'go' | 'warn' | 'stop' (go where its controller does not run); stop while its head shows
+  // another side than the tram's (`against`)
   aspect(sig) {
+    return this.against(sig) ? 'stop' : this.groupAspect(sig);
+  }
+
+  // its group's aspect in the controller's program: what the head's face shows
+  groupAspect(sig) {
     const c = this.ctl.get(sig.ctl);
     return c ? c.J.aspect(sig.g) : 'go';
+  }
+
+  // Whether the signal's head shows another side than the tram's way (#1254; the maintainer, 2026-12-21: a driver
+  // going straight "shouldn't continue with signal showing other direction"): its face shows the side its switch lies
+  // in (`fork`, _sharedHeads), and the switch does not lie in the leg the tram's route takes (`lies.leg`, bind; our
+  // tram's is the one its radio asks for, src/rideGame.js; null: not held to it), or is moving there still. The
+  // receiver of such a switch lies before the head's stop line (src/switchRadio.js placeReceivers), so a tram standing
+  // at the head has asked. { shows, need }: the sides' names, or null.
+  against(sig) {
+    const f = sig.lies;
+    if (!f || f.leg == null || (f.sw.set === f.leg && f.sw.still)) return null;
+    const name = (leg) => (leg === f.through ? 'straight' : f.side);
+    return { shows: name(f.sw.set), need: name(f.leg) };
   }
 
   // the s the signal has shown stop for (0 unless it does)
@@ -409,6 +437,7 @@ export class CityJunctions {
   // the s until the signal's group goes (0 while it goes; Infinity while no change to it is under way)
   toGo(sig) {
     const c = this.ctl.get(sig.ctl);
+    if (this.against(sig)) return Infinity;
     if (!c || c.J.green.has(sig.g)) return 0;
     const at = c.J.starting.get(sig.g);
     return at === undefined ? Infinity : Math.max(0, at - c.J.clock);
@@ -433,13 +462,15 @@ export class CityJunctions {
     return Math.max(0, PHASE_HOLD - (J.ending.has(sig.g) ? J.stretched.get(sig.g) ?? 0 : J.held));
   }
 
-  // what a head shows (src/models.js makeTramSignal `set`): the aspect, its direction, the blinking end of go, the call bar
-  show(sig) {
-    const aspect = this.aspect(sig);
+  // what a head shows (src/models.js makeTramSignal `set`): the aspect, its direction, the blinking end of go, the call
+  // bar; and to the tram the signal is bound for (`face` false): stop with `against` while the head shows another side
+  show(sig, face = false) {
+    const against = face ? null : this.against(sig);
+    const aspect = against ? 'stop' : this.groupAspect(sig);
     const blink = aspect === 'warn' && Math.floor(this.clock * 2) % 2 === 0;
     let call = 'off';
     if (aspect === 'stop' && this.called(sig)) call = this.toGo(sig) < 3 && Math.floor(this.clock * 3) % 2 ? 'off' : 'on';
-    return { aspect, goDir: sig.goDir, blink, call };
+    return { aspect, goDir: sig.goDir, blink, call, against };
   }
 
   // a controller's state in a line, for the overlay and the logs

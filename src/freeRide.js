@@ -26,7 +26,7 @@ import { endKey } from './trackGraph.js';
 import { GraphRoute } from './graphRoute.js';
 import { PASS_NEAR } from './placementAlong.js';
 import { TrackPlace } from './trackPlace.js';
-import { RECEIVER } from './switchRadio.js';
+import { RECEIVER, receiverOf } from './switchRadio.js';
 
 export const AHEAD = 4000;   // m of route made ahead of the tram
 const MORE = 1500;           // m left ahead at which it is made longer
@@ -392,14 +392,15 @@ export class FreeRide {
   }
 
   // the route's requests of the switches ahead (src/trackPlace.js requestAhead): held for the tram from their receivers
-  // on, RECEIVER m before them (#1254); `place.waitAt` where it must stand before one another tram holds, or (behind
+  // on, RECEIVER m before them or each one's own (#1254, src/switchRadio.js receiverOf); `place.waitAt` where it must
+  // stand before one another tram holds, or (behind
   // one of the timetable's trams on its track, `tramAhead` m to its tail: src/cityTrams.js) the first one past that
   // tram, which takes it first
   ask() {
     const P = this.place, out = P.requestAhead(Math.min(REQUEST, this.lead ?? Infinity), RECEIVER + 1, RECEIVER);
     if (P.waitAt === null && this.tramAhead < REQUEST) {
-      const at = P.facingAhead(this.tramAhead, REQUEST);
-      if (at !== null && at - RECEIVER > P.s - 0.5) P.waitAt = at - RECEIVER;
+      const at = P.facingAhead(this.tramAhead, REQUEST, true);
+      if (at !== null && at > P.s - 0.5) P.waitAt = at;
     }
     return out;
   }
@@ -557,7 +558,7 @@ export class FreeRide {
     // (all of the corner or none: a switch a tram stands over or another tram holds keeps the corner as it lies)
     if (steps.some(([w, leg]) => w.set !== leg && (w.over > 0 || (w.lock && w.lock !== this.place)))) return false;
     // (held for the tram from its receiver on, as its route's requests are: thrown further off it is only set, #1254)
-    const by = n.dist <= RECEIVER + 2 || steps.some(([w]) => w.lock === this.place) ? this.place : null;
+    const by = n.dist <= receiverOf(n.sw) + 2 || steps.some(([w]) => w.lock === this.place) ? this.place : null;
     for (const [w, leg] of steps) if (!w.request(leg, by)) return false;
     if (this.following) {
       const P = this.route.pieces;

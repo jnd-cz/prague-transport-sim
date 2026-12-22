@@ -77,6 +77,7 @@ import { Ways, Fleet, carsOf } from './cityRuns.js';
 import { fleetDealer, ourSet } from './vehicleMenu.js';
 import { CityTrams, timetableDetail } from './cityTrams.js';
 import { CityJunctions } from './cityJunctions.js';
+import { placeReceivers } from './switchRadio.js';
 import { CityLamps } from './cityLamps.js';
 import { CityTrackSigns } from './cityTrackSigns.js';
 import { runSeed, rng } from './random.js';
@@ -485,7 +486,11 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     if (placement) return placement;
     const r = await load.get('data/city.placement.json');
     if (!r.ok) throw new Error(`data/city.placement.json: ${r.status}`);
-    return (placement = await r.json());
+    placement = await r.json();
+    // (the receivers of the switches a tram stands before, #1254: src/switchRadio.js)
+    const own = placeReceivers(graph, placement);
+    console.log(`free ride: ${own.length} switches with their receiver where a tram stands before them`);
+    return placement;
   };
   if ((fromId || toName) && !line) {
     try {
@@ -654,7 +659,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // (the trams' planning, src/edgeLimits.js loopsOn among it: 2.5 s of a blocked page on the Arc A770 PC, #1315)
   if (wantTrams && dayCtx && !S.first) await load.show(t('load.plan'));
   if (wantTrams && dayCtx) try { const one = new Tram(1).length, pair = new Tram(2).length; trams = timetableTrams(dayCtx, graph, ride, world, (cars) => (cars > 1 ? pair : one), run?.run,
-    { junctions, dealer, vehicle, player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom() }),
+    { junctions, dealer, vehicle, player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom(), place: ride.place }),
       wire: (e, off) => (objects?.wireAt(e, off) ?? CONTACT_WIRE) - RAIL_TOP }); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
 
   // the way to the end stop (`&to`, #1146): the guide, or why there is none
