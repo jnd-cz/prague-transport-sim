@@ -349,6 +349,23 @@ class Look(unittest.TestCase):
             self.assertAlmostEqual(plan(corners(out, a["c"])), 400.0, delta=1e-3)
             self.assertEqual(n["in strips"], 0)
 
+    def test_two_open_tracks_side_by_side_lie_in_one_bed(self):
+        # (the maintainer, 22 December: Krejcárek's two tracks in one bed, no thin concrete strip between them. 3.5 m
+        # apart: the bed from 1.6 m outside the one to 1.6 m outside the other; 8 m apart: two strips, concrete between)
+        street = 200.0 - td.STREET_BELOW
+        for gap, want in ((3.5, 3.5 + 2 * td.STRIP_OPEN), (8.0, 4 * td.STRIP_OPEN)):
+            x0, x1 = 20.0 - gap / 2, 20.0 + gap / 2
+            t = tile_bridges.Tracks([(0, [(x0, -30.0), (x0, 30.0)], [200.0, 200.0], [5.34, 5.34]),
+                                     (1, [(x1, -30.0), (x1, 30.0)], [200.0, 200.0], [5.34, 5.34])])
+            for e, s in ((0, "ballast"), (1, "grass")):
+                t.E[e]["m"], t.E[e]["styles"] = [0.0, 60.0], [[0.0, 60.0, s, "scheme"]]
+            out, _ = build([area("tram", 10, 30, -10, 10, lambda x, y: street)], t)
+            beds = [k for by in out.values() for k in by if k.startswith("bed:")]
+            self.assertEqual(sorted(set(beds)), ["bed:ballast", "bed:grass"])
+            B = np.concatenate([corners(out, k) for k in ("bed:ballast", "bed:grass")])
+            self.assertAlmostEqual(plan(B), want * 20, delta=0.05)
+            self.assertAlmostEqual(plan(corners(out, "deck")), 20 * 20 - want * 20, delta=0.05)
+
     def test_a_track_on_a_bridge_takes_the_style_around_its_gap(self):
         # (tools/track_styles.py gives a track on a bridge no style: the ground draws no bed there. Between panels and
         # ballast it carries ballast; between two pavings the nearer one)

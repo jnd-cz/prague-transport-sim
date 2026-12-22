@@ -40,6 +40,10 @@ its rails by the build (tools/zps_decks.py, #1106). Per area:
   track with a style (data/city.styles.json) is cut into that track's strip, `bed:<style>` in the ground's colour of
   that bed: STRIP_OPEN m each side of an open track (ballast, grass), the paving's width (tools/track_beds.py WIDTH)
   of a paved one, the paved strips first; the rest concrete (`deck`), or the paving where the nearest track is paved.
+  Two open tracks side by side lie in one bed (the maintainer, 22 December: no thin strip between them on Krejcárek;
+  a bed reaches further towards the other track than outwards): the deck between their strips, up to STRIP_JOIN m
+  wide, is theirs too (as tools/track_beds.py lays a paired track's bed to the middle between them), in the nearer
+  track's style where the two differ. Outwards each strip stays STRIP_OPEN m.
   With paved tracks alone near, the whole triangle is the nearest one's paving, as the ground draws a paved track's;
 - the underside and the sides of every area but a roof as `slab`, concrete.
 
@@ -93,6 +97,8 @@ COVER_KINDS = ("survey", "bed")   # (the ground's kinds that are a deck's surfac
 #                                    there is the lidar reading the deck, which stays: tools/ground_mesh.py)
 STRIP_REACH = 8.0    # m: a deck's triangle this near a track is cut into the track's strips
 STRIP_OPEN = 1.6     # m each side of an open track's axis: its sleepers (2.4-2.6 m) and a shoulder
+STRIP_JOIN = 3.0     # m: deck this narrow between two open tracks' strips is their one bed (tracks to 6.2 m apart;
+#                      tools/track_beds.py PAIR: a parallel track within 6 m is the paired one)
 OPEN = ("ballast", "grass")   # (an open track's styles; the others are paving)
 STRIPPED = ("tram", "deck")   # (the areas a track's strips are laid on, besides a track's own deck)
 STREET_BELOW = 0.052  # m: a street beside a track under its rails' heads (src/heights.js STREET_BELOW)
@@ -493,6 +499,7 @@ def strips(tri, tracks, cls):
     reach = own.buffer(3.5)
     width = lambda s: STRIP_OPEN if s in OPEN else track_beds.WIDTH.get(s, STRIP_OPEN)   # noqa: E731
     out, used = [], shapely.Polygon()
+    g = STRIP_JOIN / 2
     for paved in (True, False):
         by = {}
         for _, e, s in near:
@@ -501,8 +508,18 @@ def strips(tri, tracks, cls):
             line = shapely.intersection(shapely.LineString(tracks.E[e]["p"]), reach)
             if not line.is_empty:
                 by.setdefault(s, []).append(shapely.buffer(line, width(s), cap_style="flat", quad_segs=2))
-        for s in sorted(by):
-            b = shapely.difference(shapely.intersection(shapely.union_all(by[s]), own), used)
+        beds = {s: shapely.union_all(v) for s, v in by.items()}
+        if not paved and beds:
+            # (one bed: what lies between the open strips, under STRIP_JOIN m across, closed over; a closing keeps
+            # each strip's outer edge. Each style its own first, then the rest of it to the nearest open track's)
+            joined = {s: shapely.buffer(shapely.buffer(b, g, quad_segs=4), -g, quad_segs=4) for s, b in beds.items()}
+            near_open = next(s for _, _, s in near if s in OPEN)
+            whole = shapely.buffer(shapely.buffer(shapely.union_all(list(beds.values())), g, quad_segs=4), -g, quad_segs=4)
+            joined[near_open] = shapely.union(joined.get(near_open, shapely.Polygon()),
+                                              shapely.difference(whole, shapely.union_all(list(joined.values()))))
+            beds = joined
+        for s in sorted(beds, key=lambda s: (s != near[0][2], s)):
+            b = shapely.difference(shapely.intersection(beds[s], own), used)
             if b.area > 1e-3:
                 used = shapely.union(used, b)
                 P = pieces(tri, b)
