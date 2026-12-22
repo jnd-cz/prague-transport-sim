@@ -339,7 +339,7 @@ export class Review {
   _ui() {
     const css = document.createElement('style');
     css.textContent = `
-body.review #menu, body.review #cab, body.review #mirror, body.review #dash, body.review #help, body.review #action,
+body.review #menu, body.review #cab, body.review #mirror, body.review #dash, body.review #helpHint, body.review #action,
 body.review #pausePanel, body.review #assist, body.review #top, body.review #minimap, body.review #results { display: none !important }
 body.review #gl { touch-action: none }
 #review { position: fixed; top: 0; right: 0; width: 380px; max-height: 100%; display: flex; flex-direction: column; z-index: 60;

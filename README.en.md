@@ -112,6 +112,7 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
 | `V` | cab or outside view |
 | `O` | autopilot on and off |
 | `T` | the city, a run: skip a wait before a departure (the autopilot drives, to a minute before it) |
+| `F1` | The controls drawn on the device you are using (keyboard, gamepad, touch), the basic ones first. The ride pauses. Close with `F1` or `Esc`. For the first 15 seconds of a ride a small hint above the desk names the key. |
 | `F2` | Pause and show the current trip from terminus to terminus. You can also tap the minimap. Close with `F2` or `Esc`. The minimap shows the last 200 m in violet and up to 1,200 m ahead in red. |
 | `M` | sound on and off |
 | `P` / `Esc` | pause |
@@ -396,6 +397,9 @@ on this device. When the controls are off, the button is also available during a
 - **Panel → Game** has the outside view, map, mirror, autopilot, sound, feedback and panel layout.
   The centre of the real panel appears where it fits. The low panel leaves more room for the view.
   The other tabs give access to the rest of the cab controls.
+
+**Which button is which** is on the picture of the controls: tap “? Controls” in a ride's first seconds, or
+**Controls** on the pause panel at any time.
 
 **Full screen** works in either orientation. The game asks once in the menu. Use ⛶ there or on the
 pause panel (two vertical bars at the top left). In Safari on an iPhone, use Share → Add to Home Screen

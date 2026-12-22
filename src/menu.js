@@ -11,7 +11,7 @@
 // announcements', the performance summary's) stay in their own keys; Reset clears them all (RESET).
 import { t, onLangChange } from './i18n.js';
 import { ROWS, rowKeys, actionOf } from './keys.js';
-import { BUTTONS, LT, RT } from './gamepad.js';
+import { BUTTONS, LT, RT, PAD_NAME } from './gamepad.js';
 import { MAIN, SIDE } from './touch.js';
 import { volume } from './audio.js';
 import { initPedalMenu } from './pedalMenu.js';
@@ -26,11 +26,10 @@ const RESET = [STORE, PERF_KEY, PEDAL_KEY, 'tram.gfx', 'tram.fleet', 'tram.liver
   'tram.announcementVoice', 'tram.announcementDistance', 'tram.announcementVolume', TRAFFIC_AUTO];
 
 // a standard-layout pad (src/gamepad.js's button numbers): where each is drawn and its name
-const PAD_AT = { 0: [430, 190], 1: [470, 150], 2: [390, 150], 3: [430, 110], 4: [130, 40], 5: [430, 40], 8: [235, 130],
+export const PAD_AT = { 0: [430, 190], 1: [470, 150], 2: [390, 150], 3: [430, 110], 4: [130, 40], 5: [430, 40], 8: [235, 130],
   9: [325, 130], 10: [200, 215], 12: [130, 115], 13: [130, 185], 14: [95, 150], 15: [165, 150], [LT]: [130, 8], [RT]: [430, 8] };
-const PAD_NAME = { 0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'LB', 5: 'RB', 8: 'Back', 9: 'Start', 10: 'L3', 12: '▲', 13: '▼', 14: '◀', 15: '▶', [LT]: 'LT', [RT]: 'RT' };
 const PAD_ORDER = [RT, LT, 4, 5, 12, 13, 14, 15, 0, 1, 2, 3, 8, 9, 10];
-const PAD_SVG = '<svg viewBox="40 -12 480 255" role="img" aria-hidden="true">'
+export const PAD_SVG = '<svg viewBox="40 -12 480 255" role="img" aria-hidden="true">'
   + '<path d="M150 70 Q280 50 410 70 Q500 80 520 190 Q530 240 470 235 Q420 230 380 180 L180 180 Q140 230 90 235 Q30 240 40 190 Q60 80 150 70Z" fill="#1d2420" stroke="#4a5a50"/>'
   + Object.entries(PAD_AT).map(([i, [x, y]]) => `<circle cx="${x}" cy="${y}" r="${PAD_NAME[i].length > 2 ? 22 : 16}" fill="#2c3631" stroke="#6b7a70"/>`
     + `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" fill="#fff">${PAD_NAME[i]}</text>`).join('') + '</svg>';
