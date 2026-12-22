@@ -2417,29 +2417,41 @@ export class Traffic {
   }
 
   // Everything a car must not drive into, as boxes with a velocity: the cars of our tram and of the
-  // AI trams, and the walkers. _box rewrites the same pool in order every step (#723).
+  // AI trams, and the walkers. _box gives the same pool's boxes in order every step (#723).
   // The city reuses lists of these slots. _obstacleAhead copies what it reports.
+  // (the list is as long as the last step's until the cars are in it too: _updateRoadCars cuts it then. Emptied first, its
+  // store was allotted anew a dozen times a step as it filled, as every list filled in the steps, #1481)
   _pathObstacles() {
     const out = (this._obstacles ||= []), g = this.game, tram = g.tram;
-    out.length = 0; this._boxes ||= []; this._nBoxes = 0;
+    this._boxes ||= []; this._nBoxes = 0;
     // (our tram's cars placed by the running gear as the AI trams' are, #602: before, a box on the track's tangent at the
     // car's middle less 0.6 m, which a car beside a tight curve's ends did not see)
     const at = (q, o = [0, 0, 0, 0]) => { const p = this.route.at(q, PW); o[0] = p.x; o[1] = p.y; o[2] = this.ground.profile.height(q); o[3] = 0; return o; };
-    for (const b of (this._ourBoxes = tramBoxes(tram.s, tram.cars || 1, at, this._ourBoxes))) {
-      this._box(out, b.x, b.y, b.z, b.hx, b.hy, 7.2, 1.3, b.hx * tram.v, b.hy * tram.v, 'our tram', undefined, undefined, undefined);
-    }
-    for (const t of [...this.ahead, ...this.oncoming]) {
-      if ((t.alpha ?? 0) < 0.3 || !t.boxes) continue;
-      for (const b of t.boxes) this._box(out, b.x, b.y, b.z, b.hx, b.hy, 7.2, 1.3, b.hx * t.v, b.hy * t.v, 'tram', undefined, undefined, t);
+    this._ourBoxes = tramBoxes(tram.s, tram.cars || 1, at, this._ourBoxes);
+    this._tramObstacles(out, this._ourBoxes, tram.v, 'our tram', undefined);
+    for (const list of [this.ahead, this.oncoming]) {
+      for (const t of list) if ((t.alpha ?? 0) >= 0.3 && t.boxes) this._tramObstacles(out, t.boxes, t.v, 'tram', t);
     }
     this._othersNow = this.others?.() || [];
-    for (const t of this._othersNow) {
-      for (const b of t.boxes) this._box(out, b.x, b.y, b.z, b.hx, b.hy, 7.2, 1.3, b.hx * t.v, b.hy * t.v, 'tram', undefined, undefined, t);
-    }
-    for (const w of this.slots || []) {
-      if (w && w.alpha > 0.5 && w.x !== undefined) this._box(out, w.x, w.y, w.z, 1, 0, 0.4, 0.4, 0, 0, 'walker', undefined, w, undefined);
+    for (const t of this._othersNow) this._tramObstacles(out, t.boxes, t.v, 'tram', t);
+    const slots = this.slots;
+    if (slots) for (let i = 0; i < slots.length; i++) {
+      const w = slots[i];
+      if (!w || !(w.alpha > 0.5) || w.x === undefined) continue;
+      const o = this._box(out);
+      o.x = w.x; o.y = w.y; o.z = w.z ?? NaN; o.hx = 1; o.hy = 0; o.l = 0.4; o.w = 0.4; o.vx = 0; o.vy = 0;
+      o.what = 'walker'; o.car = undefined; o.walker = w; o.tram = undefined;
     }
     return out;
+  }
+
+  // a tram's cars (their boxes, tramBoxes) going v m/s among the obstacles
+  _tramObstacles(out, boxes, v, what, tram) {
+    for (let k = 0; k < boxes.length; k++) {
+      const b = boxes[k], o = this._box(out), hx = b.hx, hy = b.hy;
+      o.x = b.x; o.y = b.y; o.z = b.z ?? NaN; o.hx = hx; o.hy = hy; o.l = 7.2; o.w = 1.3; o.vx = hx * v; o.vy = hy * v;
+      o.what = what; o.car = undefined; o.walker = undefined; o.tram = tram;
+    }
   }
 
   // Timetable trams all see the same traffic between updates. Project the live cars once, in
@@ -2485,11 +2497,11 @@ export class Traffic {
     return best && { s: bestS, half: bestHalf, who: best, kind: walker ? 'walker' : 'car' };
   }
 
-  _box(out, x, y, z, hx, hy, l, w, vx, vy, what, car, walker, tram) {
-    const o = (this._boxes[this._nBoxes++] ||= {});
-    o.x = x; o.y = y; o.z = z; o.hx = hx; o.hy = hy; o.l = l; o.w = w; o.vx = vx; o.vy = vy;
-    o.what = what; o.car = car; o.walker = walker; o.tram = tram;
-    out.push(o);
+  // the pool's next box, put in `out`, for its caller to write: x, y, z (NaN: not known, on no other level), its heading,
+  // its half length l and half width w, its velocity, what it is and whose
+  _box(out) {
+    const n = this._nBoxes++;
+    return (out[n] = (this._boxes[n] ||= { x: 0, y: 0, z: 0, hx: 0, hy: 0, l: 0, w: 0, vx: 0, vy: 0, what: null, car: undefined, walker: undefined, tram: undefined, scanX: NaN, scanY: NaN }));
   }
 
   // a car's middle: its way's point c.s m along, moved its place across (c.d m right of the heading, #1191); `out` as
@@ -2714,18 +2726,20 @@ export class Traffic {
     const first = boxes.length - live.length;
     if (this._scanLeft > dt + 1e-9 && this._boxCount === boxes.length && this._firstCar === first) {
       let valid = true;
-      for (const o of boxes) {
+      for (let i = 0; i < boxes.length; i++) {
+        const o = boxes[i];
         if (!(Math.abs(o.x - o.scanX) <= CAR_PAD && Math.abs(o.y - o.scanY) <= CAR_PAD)) { valid = false; break; }
       }
       if (valid) { this._scanLeft -= dt; return; }
     }
     this._scanLeft = CAR_SCAN; this._boxCount = boxes.length; this._firstCar = first;
-    for (const o of boxes) { o.scanX = o.x; o.scanY = o.y; }
+    for (let i = 0; i < boxes.length; i++) { const o = boxes[i]; o.scanX = o.x; o.scanY = o.y; }
     const lists = this._carLists ||= [], reach = OBSTACLE_BOX + 2 * CAR_PAD;
     for (let i = 0; i < live.length; i++) {
-      const p = boxes[first + i], list = lists[i] ||= [];
-      list.length = 0;
-      for (const o of boxes) if (Math.abs(o.x - p.x) <= reach && Math.abs(o.y - p.y) <= reach) list.push(o);
+      const p = boxes[first + i], list = lists[i] ||= [], x = p.x, y = p.y;
+      let n = 0;
+      for (let k = 0; k < boxes.length; k++) { const o = boxes[k]; if (Math.abs(o.x - x) <= reach && Math.abs(o.y - y) <= reach) list[n++] = o; }
+      if (list.length > n) list.length = n;
     }
   }
 
@@ -2739,24 +2753,30 @@ export class Traffic {
     // (nor a car behind it on its own path, however near: one 0.95 m behind on the same lane, the two inside each other
     // after a merge, was in its way here and it in that one's; the circle let the one behind go, which the one ahead on
     // its own path still held, and our tram stood behind the two for good, line 17 s 18762, seed 13, #602)
-    const near = this._nearObstacles ||= [];
-    near.length = 0;
-    for (const o of obstacles) {
-      const dx = o.x - p0.x, dy = o.y - p0.y;
-      if (Math.abs(dx) < OBSTACLE_BOX && Math.abs(dy) < OBSTACLE_BOX && dx * p0.hx + dy * p0.hy > -1
-        && !(o.z !== undefined && c.z !== undefined && Math.abs(o.z - c.z) > LEVEL_APART)
-        && !(o.car && o.car.path === c.path && o.car.s < c.s)) near.push(o);
+    // (the first n of `near`: never cut, its store stays)
+    const near = this._nearObstacles ||= [], x0 = p0.x, y0 = p0.y, ux = p0.hx, uy = p0.hy, z0 = c.z ?? NaN;
+    let n = 0;
+    for (let i = 0; i < obstacles.length; i++) {
+      const o = obstacles[i], dx = o.x - x0, dy = o.y - y0;
+      if (Math.abs(dx) < OBSTACLE_BOX && Math.abs(dy) < OBSTACLE_BOX && dx * ux + dy * uy > -1
+        && !(Math.abs(o.z - z0) > LEVEL_APART)
+        && !(o.car && o.car.path === c.path && o.car.s < c.s)) near[n++] = o;
     }
-    if (!near.length) return null;
+    if (!n) return null;
     // At Kobylisy two lanes, 1.66 and 0.71 m, ended the plan just before a standing tram. A car saw 17/5 only
     // after the turn at 8.5 m/s and stopped inside its tail. Look for timetable trams along the only exit without
     // making a turn choice or changing whom the car follows past the junction (#1193).
     let planned = Infinity;
-    if (this._othersNow.length && near.some((o) => o.tram?.view)) {
-      const [path, off] = seq[seq.length - 1];
-      planned = off + path.length;
-      if (planned < 40) seq = this._forcedExits(c, seq, 40);
+    if (this._othersNow.length) {
+      let theirs = false;
+      for (let i = 0; i < n && !theirs; i++) theirs = !!near[i].tram?.view;
+      if (theirs) {
+        const last = seq[seq.length - 1];
+        planned = last[1] + last[0].length;
+        if (planned < 40) seq = this._forcedExits(c, seq, 40);
+      }
     }
+    const half = c.half, halfW = c.halfW, dq = c.change ? c.change.d : c.d; // (where it is across its strip; changing lane, where it goes, #1191)
     for (let d = 2; d <= 40; d += 2) {
       let q = null;
       for (let k = 0; k < seq.length; k++) {
@@ -2764,19 +2784,19 @@ export class Traffic {
         if (ls >= 0 && ls <= path.length) { q = path.at(ls, PB); break; }
       }
       if (!q) return null;
-      // (where it is across its strip; changing lane, where it goes, #1191)
-      const dq = c.change ? c.change.d : c.d;
       if (dq) { q.x += q.hy * dq; q.y -= q.hx * dq; }
-      for (const o of near) {
+      const qx = q.x, qy = q.y, qhx = q.hx, qhy = q.hy;
+      for (let i = 0; i < n; i++) {
+        const o = near[i];
         if (o.car === c || (d > planned && !o.tram?.view)) continue;
-        const dx = q.x - o.x, dy = q.y - o.y;
+        const dx = qx - o.x, dy = qy - o.y;
         // (a walker going along beside its path, clear of its body, on a footway, not a crossing: passed, as on a kerb.
         // #683: a sidewalk 1.3 m from an edge lane's centre, walkers streaming along it held a car for good, line 9
         // s 11447, seed 5)
-        if (o.walker && !o.walker.walk?.cross && Math.abs(o.walker.hx * q.hx + o.walker.hy * q.hy) > 0.8
-          && Math.abs(dx * q.hy - dy * q.hx) > c.halfW + 0.2) continue;
-        if (Math.abs(dx * o.hx + dy * o.hy) < o.l + c.half && Math.abs(-dx * o.hy + dy * o.hx) < o.w + c.halfW + 0.1) {
-          return { gap: d - 2.6, v: Math.max(0, o.vx * q.hx + o.vy * q.hy), car: o.car, what: o.what, walker: o.walker, tram: o.tram };
+        if (o.walker && !o.walker.walk?.cross && Math.abs(o.walker.hx * qhx + o.walker.hy * qhy) > 0.8
+          && Math.abs(dx * qhy - dy * qhx) > halfW + 0.2) continue;
+        if (Math.abs(dx * o.hx + dy * o.hy) < o.l + half && Math.abs(-dx * o.hy + dy * o.hx) < o.w + halfW + 0.1) {
+          return { gap: d - 2.6, v: Math.max(0, o.vx * qhx + o.vy * qhy), car: o.car, what: o.what, walker: o.walker, tram: o.tram };
         }
       }
     }
