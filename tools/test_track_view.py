@@ -44,6 +44,8 @@ CASES = """async () => {
   r.short = r2(V.nearest(97, 20, null, 2.9));
   r.reach = [[3, 2.9], [2.9, 2.9], [9, 8], [9, 9]].map(([d, r]) => r2(V.nearestOnHeading(50, d, 1, 0, 0.5, r)));
   r.heading = [V.nearestOnHeading(50, 2, 1, 0), V.nearestOnHeading(50, 2, -1, 0)].map(r2);
+  const along = V.nearestOnHeading(50, 2, 1, 0, 0.5, 40, out);
+  r.headingInto = [along === out, r2(out), V.nearestOnHeading(50, 2, -1, 0, 0.5, 40, out)];
   r.at = [V.at(150), V.at(50)].map((p) => [p.x, p.y, p.hx, p.hy].map((v) => Math.round(v * 100) / 100));
   r.length = V.length;
   const made = V.made;
@@ -103,8 +105,9 @@ class TrackView(unittest.TestCase):
         self.assertEqual(self.r["reach"], [None, [2.9, 50], None, [9, 50]])
 
     def test_heading(self):
-        """Along the route's way only: A runs east on edge 0."""
+        """Along the route's way only: A runs east on edge 0; into `out` when given."""
         self.assertEqual(self.r["heading"], [[2, 50], None])
+        self.assertEqual(self.r["headingInto"], [True, [2, 50], None])
 
     def test_at_from_the_graph(self):
         """Without a drawn route: the point and heading at s from the graph, the length the route's."""

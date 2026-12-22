@@ -42,9 +42,9 @@ const NONE = [];
 const waitsFor = (a) => (a.waitFor ? [a.waitFor] : NONE);
 
 // Whether the waits from any of `as` come round in a circle, with nothing made (#1481: circles() and what is made for it
-// only where there is one). edge(a, k), k from 0 to n - 1: whom a waits for, or null; also one not of `as`, so where circles() finds one
-// this is true, not always the other way round. Each agent's mark is its look's number: `path` on the way being followed,
-// `path` + 1 once all behind it are followed.
+// only where there is one). edge(a, k), k from 0 to n - 1: whom a waits for, or null; also one not of `as`, so where
+// circles() finds one this is true, not always the other way round. Each agent's mark is its look's number: `path` on
+// the way being followed, `path` + 1 once all behind it are followed.
 const MARK = new WeakMap(), TRAIL = [], NEXT = [];
 let look = 0;
 export function anyCircle(as, edge, n = 1) {

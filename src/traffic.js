@@ -74,8 +74,8 @@ const TURN_ROOM = 3, STILL_R = 2, STILL_T = 10;
 
 // (the points a step reads once and lets go: Path.at's out)
 const PA = { x: 0, y: 0, hx: 0, hy: 0 }, PB = { x: 0, y: 0, hx: 0, hy: 0 };
-// (as those, the searches' own that call others between, #1481: a car's point on a track and by its heading, a body and a
-// box to hold against it)
+// (as those, #1481, for a lookup that calls others before it is done with its own: a car's point on a track, the nearest and
+// the one by its heading, and a point of a walk or a lane)
 const NEAR_A = { d: 0, s: 0 }, NEAR_B = { d: 0, s: 0 }, PW = { x: 0, y: 0, hx: 0, hy: 0 };
 const PC = { x: 0, y: 0, hx: 0, hy: 0 }, PD = { x: 0, y: 0, hx: 0, hy: 0 }, STRETCH = []; // (_crossedBy's: its points, 5 numbers each)
 // a walker's place (its point beside its walk, p the walk's point there): the walkers' step's own (_updateWalkers)
@@ -1005,7 +1005,8 @@ export class Traffic {
     if (hit === undefined) kept.set(lane, (hit = this._nearLaneEndOf(conn, lane, end)));
     return hit;
   }
-  // what is kept of `a` and others under `name`, for as long as `store` (this.connectors, this.conflicts) is the one it was read from
+  // what is kept of `a` and others under `name`, for as long as `store` (this.connectors, this.conflicts) is the one it
+  // was read from
   _pair(name, store, a) {
     let P = this[name];
     if (!P || P.store !== store) P = this[name] = { store, by: new Map() };
@@ -1340,6 +1341,7 @@ export class Traffic {
     for (let i = 0; i < this.cars.length; i++) { const c = this.cars[i]; if (c.kind === 'road' && c.active) agents[n++] = c; }
     for (const t of this.ahead) agents[n++] = t;
     for (const t of this.oncoming) agents[n++] = t;
+    const n0 = n;
     if (slots) for (let i = 0; i < slots.length; i++) if (slots[i]) agents[n++] = slots[i];
     if (agents.length > n) agents.length = n;
     const name = (a) => { const k = kindOf(a, ours); return k === 'car' ? `car${a.id}` : k === 'walker' ? `walker${this.slots.indexOf(a)}` : k === 'tram' ? `tram${a.id}` : k; };
@@ -1364,9 +1366,13 @@ export class Traffic {
     // the heads of the chains of agents standing LONG_CHAIN s or more (an agent standing for no one heads its own), each
     // listed once while it heads one: who holds them (walkers taking turns in front of one car are each a head)
     let now = NO_ONE;
+    // (the walkers are last of the agents, n0 on, and in a loop of their own: read in one with the cars and the trams,
+    // each one's speed was a number made anew, #1481)
+    for (let i = n0; i < n; i++) { const w = agents[i]; w.stood = w.waitKerb || w.leave || (w.v ?? 0) < STAND_V ? (w.stood || 0) + dt : 0; }
     for (let i = 0; i < n; i++) {
       const a = agents[i];
-      a.stood = speedOf(a, ours) < STAND_V ? (a.stood || 0) + dt : 0;
+      if (i < n0) a.stood = speedOf(a, ours) < STAND_V ? (a.stood || 0) + dt : 0;
+      else if (!a.waitFor) continue;
       // (a car held KERB_TURN s by walkers in front of it is let go by those at the kerb until it drives on: once the ones
       // before it were across, it saw none, and the next stepped out, _carLetGo, #683. Held, not stood: it crept on in
       // each gap, line 22 s 8397, seed 3)
@@ -2646,10 +2652,26 @@ export class Traffic {
     return boxes;
   }
 
+  // and the walkers it asks about, out of the ground: the first n of `list`, their places x, y in `at`. Read from the
+  // walkers themselves by every tram, 400 of them for each of 30 trams, the numbers were made anew at each look (#1481).
+  tramWalkers() {
+    const W = (this._tramWalkers ||= { n: 0, list: [], at: new Float64Array(0) }), slots = this.slots || [];
+    if (W.at.length < 2 * slots.length) W.at = new Float64Array(2 * slots.length);
+    let n = 0;
+    for (let i = 0; i < slots.length; i++) {
+      const w = slots[i];
+      if (!w || w.alpha < 0.5 || w.x === undefined) continue;
+      W.list[n] = w; W.at[2 * n] = w.x; W.at[2 * n + 1] = w.y;
+      n++;
+    }
+    W.n = n;
+    return W;
+  }
+
   // What stands in another tram's way (#1193). Across its track the nearest centre wins
   // (cars before walkers). A car along the track can beat that only with a strictly nearer
   // rear. Keep these decisions separate even though the two searches now share one pass.
-  inWay(rt, s0, look, cars = this.tramCars()) {
+  inWay(rt, s0, look, cars = this.tramCars(), walkers = this.tramWalkers()) {
     // (the nearest across it, and the nearest along it: whom, its s and half length; Infinity while none)
     let best = null, bestS = Infinity, bestHalf = 0, walker = false, along = null, alongS = Infinity, alongHalf = 0;
     const p0 = rt.at(s0, PW), x0 = p0.x, y0 = p0.y, r = look + 15, s1 = s0 + look;
@@ -2663,12 +2685,12 @@ export class Traffic {
       if (a && a.s > s0 && a.s <= s1 && (!along || a.s - half < alongS - alongHalf)
         && (a.d < RAILS || (a.d < width && boxesApart(p, bodyAt(rt, a.s, BODY)) < SIDE_BY_SIDE))) { along = c; alongS = a.s; alongHalf = half; }
     }
-    const slots = this.slots;
-    if (slots) for (let i = 0; i < slots.length; i++) {
-      const w = slots[i];
-      if (!w || w.alpha < 0.5 || w.x === undefined || Math.abs(w.x - x0) > r || Math.abs(w.y - y0) > r) continue;
-      const n = rt.nearest(w.x, w.y, NEAR_A, BODY_W + 1);
-      if (n && n.s > s0 && n.s <= s1 && n.d < BODY_W + WAY_CLEAR && n.s < bestS) { best = w; bestS = n.s; bestHalf = 0.3; walker = true; }
+    const at = walkers.at;
+    for (let i = 0; i < walkers.n; i++) {
+      const x = at[2 * i], y = at[2 * i + 1];
+      if (Math.abs(x - x0) > r || Math.abs(y - y0) > r) continue;
+      const n = rt.nearest(x, y, NEAR_A, BODY_W + 1);
+      if (n && n.s > s0 && n.s <= s1 && n.d < BODY_W + WAY_CLEAR && n.s < bestS) { best = walkers.list[i]; bestS = n.s; bestHalf = 0.3; walker = true; }
     }
     if (along && (!best || alongS - alongHalf < bestS - bestHalf)) return { s: alongS, half: alongHalf, who: along, kind: 'car' };
     return best && { s: bestS, half: bestHalf, who: best, kind: walker ? 'walker' : 'car' };
@@ -3479,8 +3501,8 @@ export class Traffic {
     if (!this.slots) this.slots = new Array(this.walkerCap).fill(null);
     // (as many as the footway km round the focus hold at the level's density, up to its cap: tried the more often the
     // more are missing, as the cars, _density)
-    const free = this.slots.indexOf(null), want = this._density(cx, cy).walkers;
-    let short = want;
+    const free = this.slots.indexOf(null);
+    let short = this._density(cx, cy).walkers;
     for (let i = 0; i < this.slots.length; i++) { const w = this.slots[i]; if (w && !w.leave) short--; }
     if (free >= 0 && this.rand() < dt * 8 * Math.max(1, short / 50) && short > 0) {
       const v = 1.1 + this.rand() * 0.5, side = (this.rand() - 0.5) * 1.2, goal = 80 + this.rand() * 400;

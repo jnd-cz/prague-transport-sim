@@ -38,7 +38,8 @@ export class TrafficView {
     for (const t of T.ahead) { gone.delete(t); this._tram(t, T.route, (s) => T.ground.profile.height(s), cam); }
     for (const t of T.oncoming) { gone.delete(t); this._tram(t, T.back, (s, q) => T.ground.trackAt(q.x, q.y), cam); }
     for (const t of gone) { const m = this.trams.get(t); this.group.remove(m); disposeModel(m); this.trams.delete(t); }
-    for (const lane of T.lightLanes) if (lane.light.head >= 0) this.lights.set(lane.light.head, T.lightAspect(lane.light));
+    // (the city's heads by their groups, below: of its 2,300 lanes with a light each has its group's, #1481)
+    if (!T.headLights) for (const lane of T.lightLanes) if (lane.light.head >= 0) this.lights.set(lane.light.head, T.lightAspect(lane.light));
     // Hidden heads have zero scale until their tile provides a height. Set the current aspect
     // in the same frame as placement, skipping the rest of the city and tuple iterators.
     for (const h of T.headLights || []) if (T.heads[h[0]].h != null) this.lights.set(h[0], T.lightAspect(h[1]));

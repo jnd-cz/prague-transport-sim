@@ -44,7 +44,7 @@ export const peopleModels = (load, scene) => (async () => {
 })();
 
 const REACH = 450; // m from the traffic's focus a timetable tram's body is one the cars see (past the traffic's reach)
-const PL = {}, AT = { x: 0, y: 0, hx: 0, hy: 0 }, NEAR = { d: 0, s: 0 }; // (reused: GraphRoute.placeAt's `out`, a route view's at's and nearest's)
+const PL = {}, AT = { x: 0, y: 0, hx: 0, hy: 0 }, NEAR = { d: 0, s: 0 }; // (reused: the `out` of GraphRoute.placeAt, of a route view's at and nearest)
 
 // (the line's own network: none on the city's page, the city's files in its place)
 const NO_NETWORK = { roads: [], lanes: [], walks: [], doors: [], lights: [], lightSigs: [], heads: [], pedCross: [], pedHeads: [] };
@@ -273,7 +273,7 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
   const t0 = performance.now();
   const traffic = new Traffic(data, route, ground, G, rand);
   const view = new TrafficView(scene, traffic);
-  let cars = null; // lazily shared until the next traffic step
+  let cars = null, walkers = null; // lazily shared until the next traffic step
   // the timetable's trams (src/cityTrams.js) and the cars: each route read by its edges (one view a route), the trams
   // within the traffic's reach of its focus
   const views = new WeakMap(), viewOf = (R) => {
@@ -284,12 +284,18 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
   if (trams) {
     // (each the same object while it is near, as the traffic's agents are: what a car waits for, by a number of its own)
     const others = [], mine = new WeakMap();
-    let ids = 0;
+    let ids = 0, on = null;
+    // (a point of the track under tram `on`, for its bodies' boxes: tramBoxes)
+    const bodyOn = (q, at = [0, 0, 0, 0]) => {
+      const a = on.view.at(q, AT), pl = on.R.placeAt(q, PL), z = pl ? ride._z(pl.edge, pl.off) : NaN;
+      at[0] = a.x; at[1] = a.y; at[2] = Number.isFinite(z) ? z : ground.trackAt(a.x, a.y); at[3] = 0;
+      return at;
+    };
     traffic.others = () => {
       others.length = 0;
       const [fx, fy] = traffic.focus();
       for (const [v, n] of trams.near) {
-        const R = viewOf(n.R), p = R.at(n.place.s);
+        const R = viewOf(n.R), p = R.at(n.place.s, AT);
         if (Math.abs(p.x - fx) > REACH || Math.abs(p.y - fy) > REACH) continue;
         let o = mine.get(v);
         if (!o) mine.set(v, (o = { id: 900000 + ++ids, kind: 'tram', run: `${v.line}/${v.run}`, alpha: 1, cars: v.cars ?? 1, v: 0, s: 0, length: 0, boxes: null,
@@ -298,11 +304,8 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
         o.v = n.v; o.s = n.place.s; o.length = n.place.length; o.stop.why = n.why; o.by = n.by; o.R = n.R; o.view = R;
         // (at the track's own height, the ride's for that edge where it has it: at the ground's, a body on a bridge stood
         // under it, and the cars on the rails there drove into a standing one from behind, its level another, #1193)
-        o.boxes = tramBoxes(n.place.s, v.cars ?? 1, (q, at = [0, 0, 0, 0]) => {
-          const a = R.at(q, AT), pl = n.R.placeAt(q, PL), z = pl ? ride._z(pl.edge, pl.off) : NaN;
-          at[0] = a.x; at[1] = a.y; at[2] = Number.isFinite(z) ? z : ground.trackAt(a.x, a.y); at[3] = 0;
-          return at;
-        }, o.boxes || []);
+        on = o;
+        o.boxes = tramBoxes(o.s, o.cars, bodyOn, o.boxes || []);
         others.push(o);
       }
       // (whom each waits for, as the traffic's circles through a tram read it, Traffic._tramCircles: the car or the walker
@@ -322,7 +325,7 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
       const a = mine.get(trams.yieldAhead(game.tram.s) === d ? trams.meYield.to : trams.aheadOf);
       return a && others.includes(a) ? { d, a } : null;
     };
-    trams.cars = (R, s0, look) => traffic.inWay(viewOf(R), s0, look, cars ||= traffic.tramCars());
+    trams.cars = (R, s0, look) => traffic.inWay(viewOf(R), s0, look, cars ||= traffic.tramCars(), walkers ||= traffic.tramWalkers());
   }
   console.log(`city traffic: ${traffic.laneList.length} lanes, ${traffic.heads.length} car heads, ${traffic.pedHeads.length} walkers' heads; ` +
     `${placed} controllers of cars and walkers alone; level ${level}; ${Math.round(performance.now() - t0)} ms`);
@@ -333,7 +336,7 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
     traffic, view, feed, game: G, gameView, viewOf,
     // one step: the traffic stepped round our tram's front; what it found on our track handed to the ride's game
     step(h, clock = null) {
-      cars = null;
+      cars = walkers = null;
       traffic.update(h, traffic.focus(), clock?.cars(h), clock?.walkers(h));
       game.carsOnTrack = G.carsOnTrack;
       game.carsCrossing = G.carsCrossing || [];
