@@ -17,7 +17,9 @@ grass track, read by the page (src/heights.js) and the height import (tools/trac
 - **The survey's grass track:** a `green` area under the track axis (the survey's ground-level area at the route,
   data/lineN.dtm.json) for MIN_GRASS metres and more, read every SAMPLE m, runs less than JOIN m apart one section.
   The facts (the maintainer's marks, the list) win where they overlap (line 22 Koh-i-noor - Slavia, whose bank fell 0.5 m
-  across the rails).
+  across the rails). Not on a bridge (more than BRIDGE_HEAD m inside its ends) nor in a tunnel: the ground-level area
+  there is the ground under the deck or over the tunnel, not the track's bed (the Hlubočepy viaduct's sleepers were
+  grass by the valley's green under it; 596 m of the city's 1,346 m of the survey's grass lay so, 2026-12-22).
 
 - **The answered review** (data/truth.json `grassReview`, tools/grass_review.py): OSM's grass the maintainer confirmed,
   between the card's two points, on every line passing them (#715 step 3); as strong as the maintainer's marks.
@@ -690,7 +692,7 @@ def answer_places(data, a, path):
     between them this line's route shares (`mark_places`), so an answer holds on every line and every track's edge that
     passes a part of its place; on a line without a route over the city's graph, between the points' places on its
     path where both lie within 15 m of it."""
-    places = mark_places(data, a)
+    places = mark_places(data, a, turn=False)
     if places is not None:
         return places
     pts = [Point(*map(float, Frame().xy(*e))) for e in a["between"]]
@@ -839,14 +841,15 @@ def city_tracks(build, root=ROOT):
     return _CITY[build]
 
 
-def mark_places(data, t, track="ours"):
+def mark_places(data, t, track="ours", turn=True):
     """The route positions [(s0, s1)] of a fact between two points on the track (`between`: lat, lon each), on this
     line's track `track`: the part of the way between the points over the city's graph that the line's route shares
     (tools/track_marks.py; docs/decisions/2026-12-01-world-and-service.md, decisions 1-3). The fact holds on both
     tracks of a double track, the other direction's at the same route positions; with `track` it is the one track its
     points lie on: this line's own where its route runs it, the other direction's (at the points' places along the
     route) where its opposite route does. None where the fact has no two points or the line no route over the city's
-    graph: the caller's older rule then."""
+    graph: the caller's older rule then. `turn` False: no track's way turns round past an end (tools/track_marks.py;
+    a maintainer's mark or answered card, whose points are its ends)."""
     ends, route = t.get("between"), data.get("route") or {}
     if not ends or any(isinstance(e, str) for e in ends) or not route.get("path"):
         return None
@@ -857,9 +860,10 @@ def mark_places(data, t, track="ours"):
     T, P = city
     pts = [tuple(map(float, Frame().xy(*e))) for e in ends]
     one = "track" in t
-    key = (route.get("graph"), json.dumps(ends), one)   # (once a fact: every edge of the city asks, tools/edge_styles.py)
+    key = (route.get("graph"), json.dumps(ends), one, turn)   # (once a fact: every edge of the city asks, tools/edge_styles.py)
     if key not in _STRETCH:
-        _STRETCH[key] = track_marks.stretch(T, P, pts[0], pts[1], reach=track_marks.ONE if one else track_marks.REACH)
+        _STRETCH[key] = track_marks.stretch(T, P, pts[0], pts[1], reach=track_marks.ONE if one else track_marks.REACH,
+                                            turn=turn)
     mark = _STRETCH[key]
     ours = [tuple(x) for x in track_marks.on_route(route["path"], mark)]
     if not one or track == "ours":
@@ -878,7 +882,7 @@ def spans(data, truth, survey, opens=(), track="ours", scheme=None):
     for mark, t in enumerate(truth.get("trackStyles", [])):
         # (a mark holds wherever its place is, on whichever line passes it; one for a track names it by the asking line's
         # direction, so it keeps to that line: #715 step 3)
-        places = mark_places(data, t, track)
+        places = mark_places(data, t, track, turn=False)
         if places is not None:   # (two points on the track: the part of the way between them this line's route shares)
             user += [{"s0": s0, "s1": s1, "style": t["style"], "source": "user", "mark": mark,
                       **({"track": t["track"]} if "track" in t else {})} for s0, s1 in places]
@@ -925,10 +929,13 @@ def spans(data, truth, survey, opens=(), track="ours", scheme=None):
     facts, found = user + listed, []
     if survey is not None:
         rt = Route(data["path"], data.get("pathExt"))
+        bridged = on_bridge(data)   # (the ground under a deck and over a tunnel is not the track's: no grass of it there)
+        tunnels = [(float(a), float(b)) for a, b in data.get("tunnels") or []]
         start, s = None, 0
         while s <= rt.length + SAMPLE:
             x, y = rt.at(s)[:2]
-            green = s <= rt.length and survey.class_at(x, y) == "green"
+            green = (s <= rt.length and not bridged(s) and not any(a <= s <= b for a, b in tunnels)
+                     and survey.class_at(x, y) == "green")
             if green and start is None:
                 start = s
             if not green and start is not None:

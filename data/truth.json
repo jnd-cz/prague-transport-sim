@@ -901,6 +901,18 @@
    "extent": "between the two points: both tracks past Bertramka towards Anděl (line 9 s 6844-7060 in the 2026-11-21 build), the open-track cards open-50.07214-14.39185 and open-50.07217-14.39187",
    "note": "level with the road beside it; the rails' heights there come from the track archive (DI's axes carry none) and stood up to 0.82 m over IPR's 2023 lidar in ground batch C (#539)",
    "source": "user 2026-11-21 (session), on the two cards answered paved on 2026-11-14 (#591): \"bertramka is embedded asphalt, same level as the road next to it\""
+  },
+  {
+   "between": [[50.0359785, 14.395417], [50.0371757, 14.4000377]],
+   "style": "ballast",
+   "extent": "both tracks over the viaduct's south-west span, end to end (OSM's bridge; city edge 297 m 967-1327 in the 2026-12-14a data). Not the 38 m between the spans: a pale slab without sleepers on the orthophoto",
+   "source": "user 2026-12-22, PR 1466: \"on a quick look i don't see any grass around Hlubočepy. Agree that it should be fixed by the style data and its review.\" The orthophoto (IPR Praha 2026, leaf-off; tools/place_picture.py) shows concrete sleepers on ballast over both spans, the two tracks in one bed between the walkways' kerbs. The data had grass (the survey's green on the ground under the deck), panels (the scheme) and no section"
+  },
+  {
+   "between": [[50.0373819, 14.4004672], [50.0417265, 14.4042651]],
+   "style": "ballast",
+   "extent": "both tracks over the viaduct's north-east span, from its south-west end to where the lidar's open ballast begins past its north-east end (city edge 297 m 1365-1929 in the 2026-12-14a data)",
+   "source": "user 2026-12-22, PR 1466: \"on a quick look i don't see any grass around Hlubočepy. Agree that it should be fixed by the style data and its review.\" The orthophoto (IPR Praha 2026, leaf-off; tools/place_picture.py) shows concrete sleepers on ballast over both spans, the two tracks in one bed between the walkways' kerbs. The data had grass (the survey's green on the ground under the deck), panels (the scheme) and no section"
   }
  ],
  "grassTrack": {

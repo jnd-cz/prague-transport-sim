@@ -55,6 +55,13 @@ class Styles(unittest.TestCase):
         secs = T.sections(DATA, {"trackStyles": []}, sv)
         self.assertEqual(secs, [{"s0": 100, "s1": 160, "style": "grass", "source": "survey"}])   # (the 12 m piece is too short)
 
+    def test_the_green_under_a_bridge_or_over_a_tunnel_is_not_the_tracks(self):
+        # (the Hlubočepy viaduct: the valley's green under the deck made its sleepers grass, 2026-12-22)
+        sv = T.Survey({"areas": [rect(100, 400, -5, 5, "green")]})
+        secs = T.sections({**DATA, "bridges": [[150.0, 250.0]], "tunnels": [[300.0, 380.0]]}, {"trackStyles": []}, sv)
+        # (a bridge's head, BRIDGE_HEAD m inside its end, meets the ground at grade: its green still counts)
+        self.assertEqual([(x["s0"], x["s1"]) for x in secs], [(100, 156), (244, 296)])
+
     def test_short_gaps_are_one_section_and_the_users_marks_win(self):
         sv = T.Survey({"areas": [rect(100, 160, -5, 5, "green"), rect(180, 260, -5, 5, "green"), rect(360, 440, -5, 5, "green")]})
         truth = {"trackStyles": [{"line": "x", "from": "C", "to": "D", "style": "embedded"}]}
