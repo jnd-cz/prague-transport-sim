@@ -225,6 +225,12 @@ zip, beside a fetched release's files, and on every deployed site; it is in no m
 
 ## Regional DTM monthly downloads and JVF transition (#63)
 
+**Status 2026-12-22:** the index gives every package of the state 2026-11-30 a download code, JVF 1.5.0.2 included, and
+the reader reads it. The formats compared, what each set holds and which to pin:
+[DTM download formats](docs/research/dtm-download-formats.md). Still to do: sets 2 and 3 in one month in both formats.
+Fetch sets 1 to 4 and 7 only: sets 6 and 8 have codes in the index, but the provider describes them as containing
+non-public data. Of two SHP links take the one without `_tmp`; the other expires.
+
 **Status 2026-11-05:** the two live ZPS indexes list all **57 Prague districts** at state **2026-10-31**
 only, in all four formats (GPKG, JVF, SHP, DGN); the 2026-09-30 packages are no longer listed (ours stay
 in the store and in snapshots up to `2026-11-05`). October is the last state published before the JVF
@@ -339,7 +345,7 @@ python -I tools/dtm_schema.py NEW_OPL.jvf.zip NEW_KR.jvf.zip --output reports/dt
 python -I tools/test_dtm_schema.py
 ```
 
-**Post-transition check remains pending:** the [2026-09-29 provider notice](https://portal.dtm-praha-sck.cz/archiv-zprav?typ=Praha)
+**The switch:** the [2026-09-29 provider notice](https://portal.dtm-praha-sck.cz/archiv-zprav?typ=Praha)
 stops accepting updates **2026-11-10 22:00** and resumes **2026-11-18 23:59**, accepting only JVF
 **1.5.0.2** afterwards (Prague local time). This is a submission-format notice; it does not establish
 that monthly GPKG schemas change or that downloads stop during the submission freeze.
@@ -350,7 +356,7 @@ companions. A download made on 19 November can still be an old export; check `pl
 Compare both GPKGs against the pinned September archives and record the exact differences and new
 header version in #63 and here. If a consumed name, code, attribute, encoding or CRS changes, open a
 tool-change issue with the diff. If there are no differences, record that **only for the tested new
-exports**. Until those packages exist, no post-1.5 compatibility conclusion has been made.
+exports**. Done for set 1 (Praha 1, 2026-12-22); sets 2 and 3 wait for the same comparison.
 
 **2026-11-26, after the switch: no new export yet.** Both indexes list all 57 districts at state
 **2026-09-30** only, in all four formats; October (listed 2026-11-05) is gone from them again. Praha 2's
