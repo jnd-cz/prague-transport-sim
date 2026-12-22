@@ -39,6 +39,10 @@
 //   braking to it, whichever way the switch lies (D 1/2 § 29.14-16), and asks for its
 //   leg as its front passes the receiver; the switch is held for it until its rear has left the frog. Standing there
 //   with its whole length on its next stop's platform, it serves the stop as the second tram at a stop does.
+//   It names whom it waits for there (`by`: the tram whose request holds the switch or that stands over it, ours
+//   too; before a switch past the tram ahead, that tram), so the traffic's circles of waits run through it
+//   (src/traffic.js _tramCircles): unnamed, a ring of ours, two cars, a line 6 tram before its receiver and the
+//   line 3 tram over its switch, held by ours, stood for good at Lazarská (line 9, seed 1, PR #1470).
 // **The second tram at a stop** (D 1/2 § 27.6, the maintainer on #1195's PR, 2026-12-10): one standing behind another
 // (or before a switch's receiver, #1254) at a stop with its whole length on the platform (data/city.placement.json's
 // ends, its rear no more than 3 m short of the start: src/stopRules.js stopZone) serves the stop from there: after
@@ -242,7 +246,7 @@ export class CityTrams {
     // (the least room ahead, why and by what; `lead`: m to the tail of the nearest tram ahead, or to where it waits for
     // one on another track. In one kept object: as a closure's variables every step's numbers were boxed anew, #1284)
     const H = this._held;
-    H.room = Infinity; H.why = null; H.by = null; H.lead = Infinity; H.cap = Infinity; H.capBy = null;
+    H.room = Infinity; H.why = null; H.by = null; H.lead = Infinity; H.leadBy = null; H.cap = Infinity; H.capBy = null;
     // the signals ahead
     if (J) {
       J.pass(v, n.R, s0, (a, b) => this._ready(n, a, b), v.cars ?? 1);
@@ -279,7 +283,7 @@ export class CityTrams {
     // (its requests of the switches reach no further than where it waits: one that held the switch past its waiting
     // point for itself kept it from the tram it waited for, a resting tram of line 7 and line 12's on line 9's route,
     // and both stood for an hour)
-    if (n.yieldAt != null && n.yieldAt > s0 - 1) { this._hold(n.yieldAt - GAP - s0, 'cross', n.yieldTo); H.lead = Math.min(H.lead, Math.max(0, n.yieldAt - s0)); }
+    if (n.yieldAt != null && n.yieldAt > s0 - 1) { this._hold(n.yieldAt - GAP - s0, 'cross', n.yieldTo); this._lead(Math.max(0, n.yieldAt - s0), n.yieldTo); }
     const lead = H.lead;
     n.sigRoom = H.why === 'signal' ? H.room : Infinity;
     // (a switch another tram holds; its own requests reach no further than the tram ahead: one queued behind another
@@ -288,14 +292,14 @@ export class CityTrams {
     if (lead < REQUEST) n.place.unlockBeyond(lead, REQUEST); // (one it held before a tram came in between, off a branch)
     // (its requests held from the receiver on: the step's metres, the front past it within the step, #1254)
     const sw = n.place.requestAhead(Math.min(REQUEST, lead), RECEIVER + n.v * dt + 0.5, RECEIVER);
-    if (n.place.waitAt !== null) this._hold(n.place.waitAt - s0, 'switch');
-    else if (sw !== null) this._hold(sw - s0, 'switch');
+    if (n.place.waitAt !== null) this._hold(n.place.waitAt - s0, 'switch', this._holder(n.place.waitSw, n, me));
+    else if (sw !== null) this._hold(sw - s0, 'switch', this._holder(n.place.waitSw, n, me));
     else if (lead < REQUEST) {
       // (behind a tram on its track: the first switch past that one's tail it takes first and holds, so this one plans
       // to stand before that switch's receiver until it is let go; else it learnt of the hold at the receiver and
       // braked up to 4.9 m/s² there, the second out of Kotlářka's loop)
       const at = n.place.facingAhead(lead, REQUEST, true);
-      if (at !== null && at > s0 - 0.5) this._hold(at - s0, 'switch');
+      if (at !== null && at > s0 - 0.5) this._hold(at - s0, 'switch', H.leadBy);
     }
     const room = H.room;
     // the step: no further than the room, braking to its end, its speed growing by START at most
@@ -314,7 +318,7 @@ export class CityTrams {
     if (go > 0) n.place.advance(go);
     const moved = n.place.s - s0;
     n.stood = moved > 0.005 ? 0 : (n.stood || 0) + dt; // (s it has stood: GIVE_UP)
-    if (sw !== null && moved < go - 1e-6) H.why = 'switch';
+    if (sw !== null && moved < go - 1e-6) { H.why = 'switch'; H.by = this._holder(n.place.waitSw, n, me); }
     n.v = moved / dt;
     n.braking = n.v < 0.05 || n.v < was - SLOWING * dt; // (its brake lamps: standing, or slowing, looks)
     // (its doors, pose; shut at once if it moves off with them open: its simulation has no door interlock)
@@ -322,7 +326,7 @@ export class CityTrams {
     if (n.doorU < 1e-6) n.doorU = 0; // (shut, not a step's rounding short of it)
     n.tau = want > 1e-6 && moved < want - 1e-6 ? n.tau + (tau1 - n.tau) * moved / want : tau1;
     n.why = want > 0 && moved < want - 1e-9 ? H.why ?? 'start' : null;
-    n.by = n.why === 'tram' || n.why === 'cross' || n.why === 'signal' || n.why === 'car' || n.why === 'walker' ? H.by : null; // (the tram it stands behind or before: a vehicle, or 'us'; the signal; the traffic's car or walker, #1193)
+    n.by = n.why === 'tram' || n.why === 'cross' || n.why === 'signal' || n.why === 'car' || n.why === 'walker' || n.why === 'switch' ? H.by : null; // (the tram it stands behind or before: a vehicle, or 'us'; the signal; the traffic's car or walker, #1193)
     if (moved > 0) n.pts = this._pts(n.R, n.place.s, n.place.length, n.pts || []);
     this._serveBehind(n, dt);
     if (was < 0.05 && n.v >= 0.05) J?.ready(v);
@@ -348,6 +352,25 @@ export class CityTrams {
     return s - STOP_SHORT;
   }
 
+  // (_drive's: the nearest one ahead that its requests reach no further than, d m on, and who it is)
+  _lead(d, who) { const H = this._held; if (d < H.lead) { H.lead = d; H.leadBy = who; } }
+
+  // (_drive's: who holds the switch `sw` against the tram n: the vehicle whose request holds it, else one standing
+  // over it; 'us' where ours' place does (the player's `place`). The traffic's circles of waits read it,
+  // Traffic._tramCircles: a wait for a switch named no one, and a ring through one was never found)
+  _holder(sw, n, me) {
+    if (!sw) return null;
+    let over = null;
+    for (const [u, m] of this.near) {
+      if (m === n) continue;
+      if (sw.lock === m.place) return u;
+      if (!over && m.place.held.some((h) => h[0] === sw)) over = u;
+    }
+    const mine = me?.place;
+    if (mine && (sw.lock === mine || (!over && mine.held.some((h) => h[0] === sw)))) return 'us';
+    return over;
+  }
+
   // (_drive's: what holds the tram up d m on, `what` and by whom, where it is the nearest yet)
   _hold(d, what, who = null) {
     const H = this._held;
@@ -363,12 +386,12 @@ export class CityTrams {
       // (not on its track with its whole length: on a track that merges into its way, crosses it or comes the other
       // way; its body's place on the ground decides)
       const d = this._fouled(NR, s0, look, pts, W);
-      if (d !== null) { this._hold(d - GAP, 'cross', who); H.lead = Math.min(H.lead, Math.max(0, d)); }
+      if (d !== null) { this._hold(d - GAP, 'cross', who); this._lead(Math.max(0, d), who); }
       return;
     }
     const f = front, b = tail;
     if (f < s0 - 1e-6 || b - s0 > SIGHT || (Math.abs(f - s0) <= 1e-6 && !tie)) return;
-    H.lead = Math.min(H.lead, Math.max(0, b - s0));
+    this._lead(Math.max(0, b - s0), who);
     this._hold(b - GAP - s0, 'tram', who);
     // (behind it, a braking distance in hand at FOLLOW with the one ahead's own to a stand at BRAKE; standing behind one
     // that moves off, it starts once that one is START_ROOM m clear, #1285 point 7)

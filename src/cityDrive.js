@@ -656,7 +656,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // (the trams' planning, src/edgeLimits.js loopsOn among it: 2.5 s of a blocked page on the Arc A770 PC, #1315)
   if (wantTrams && dayCtx && !S.first) await load.show(t('load.plan'));
   if (wantTrams && dayCtx) try { const one = new Tram(1).length, pair = new Tram(2).length; trams = timetableTrams(dayCtx, graph, ride, world, (cars) => (cars > 1 ? pair : one), run?.run,
-    { junctions, dealer, vehicle, player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom() }),
+    { junctions, dealer, vehicle, player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom(), place: ride.place }),
       wire: (e, off) => (objects?.wireAt(e, off) ?? CONTACT_WIRE) - RAIL_TOP }); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
 
   // the way to the end stop (`&to`, #1146): the guide, or why there is none

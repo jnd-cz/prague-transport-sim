@@ -245,6 +245,10 @@ RADIO = """async () => {
   ask(a); out.beforeReceiver = { lock: sw.lock === a, set: sw.set === leg };
   a.advance(6); ask(a); out.atReceiver = { lock: sw.lock === a, set: sw.set === leg, still: sw.still };
   ask(b); out.behind = b.waitAt === null ? null : +(b.waitAt - (tip - OWN)).toFixed(2);
+  // (whom it waits for: the tram whose request holds the switch, one of the timetable's or ours, src/cityTrams.js _holder)
+  const { CityTrams } = await import('./src/cityTrams.js'), holder = CityTrams.prototype._holder, va = { line: 'a' }, vb = { line: 'b' }, nb = { place: b };
+  out.names = { sw: b.waitSw === sw, tram: holder.call({ near: new Map([[va, { place: a }], [vb, nb]]) }, b.waitSw, nb, null) === va,
+    ours: holder.call({ near: new Map([[vb, nb]]) }, b.waitSw, nb, { place: a }), none: holder.call({ near: new Map([[vb, nb]]) }, b.waitSw, nb, null) };
   // (and standing there, its front past the receiver, it still waits)
   const c = new TrackPlace(route, tip - standOf(sw) - 0.8, 15, true);
   ask(c); out.standing = c.waitAt === null ? null : +(c.waitAt - (tip - standOf(sw))).toFixed(2);
@@ -253,7 +257,7 @@ RADIO = """async () => {
   a.advance(1); out.onAfterMove = +(a.s - tip).toFixed(2);
   const frog = frogOf(g, sw);
   a.advance(frog + 15 - a.s + tip - 0.5); ask(b); out.rearShortOfFrog = { lock: sw.lock === a, wait: b.waitAt !== null };
-  a.advance(1); ask(b); out.rearPastFrog = { lock: sw.lock, over: sw.over, wait: b.waitAt };
+  a.advance(1); ask(b); out.rearPastFrog = { lock: sw.lock, over: sw.over, wait: b.waitAt }; out.names.after = b.waitSw;
   b.advance(40.5); ask(b); out.secondHolds = sw.lock === b;
   return out;
 }"""
@@ -407,6 +411,8 @@ def main():
         check(rd["atReceiver"] == {"lock": True, "set": True, "still": False}, f"at the receiver: moved to the leg asked for and held: {rd}")
         check(rd["behind"] == 2 and abs(rd["receiver"] - rd["stand"] - 2) < 0.01 and rd["standing"] == 0,
               f"a second tram stands at the stop point, 2 m past the receiver, while the first holds the switch, and waits on there: {rd}")
+        check(rd["names"] == {"sw": True, "tram": True, "ours": "us", "none": None, "after": None},
+              f"the waiting tram names the tram that holds the switch, for the traffic's circles of waits: {rd}")
         check(rd["atTipMoving"] == 0 and rd["onAfterMove"] > 0.9, f"the first stands at the tip while the switch moves, then goes on: {rd}")
         check(rd["rearShortOfFrog"] == {"lock": True, "wait": True}, f"held while the first's rear is short of the frog: {rd}")
         check(rd["rearPastFrog"] == {"lock": None, "over": 0, "wait": None}, f"let go once its rear has left the frog: {rd}")

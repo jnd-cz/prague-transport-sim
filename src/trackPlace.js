@@ -132,7 +132,7 @@ export class TrackPlace {
   // switch's own counts (src/switchRadio.js receiverOf): `lockWithin` is then as much further as its own lies.
   requestAhead(reach, lockWithin = Infinity, receiver = 0) {
     const P = this.route.pieces, by = this.locks ? this : null;
-    this.waitAt = null;
+    this.waitAt = null; this.waitSw = null;
     if (this.beyond) return null;
     for (let i = this.i; i < P.length - 1; i++) {
       const p = P[i], d = p.s1 - this._s, sw = p.facing;
@@ -140,13 +140,13 @@ export class TrackPlace {
       if (!sw) continue;
       const own = receiver ? receiverOf(sw) : 0, stand = receiver ? standOf(sw) : 0;
       if (d > lockWithin + own - receiver) {
-        if (!sw.freeFor(by)) { this.waitAt = p.s1 - stand; return null; }
+        if (!sw.freeFor(by)) { this.waitAt = p.s1 - stand; this.waitSw = sw; return null; }
         continue;
       }
       // (at its receiver while another tram holds it or stands over it: it waits there, whichever way it lies, and
       // as far as where it stands for a receiver of its own; past that the front is in: it goes on)
-      if (own && d > stand - 0.5 && !sw.freeFor(by)) { this.waitAt = p.s1 - stand; return null; }
-      if (!sw.request(p.leg, by)) return p.s1;
+      if (own && d > stand - 0.5 && !sw.freeFor(by)) { this.waitAt = p.s1 - stand; this.waitSw = sw; return null; }
+      if (!sw.request(p.leg, by)) { this.waitSw = sw; return p.s1; }
     }
     return null;
   }
