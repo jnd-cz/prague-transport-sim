@@ -361,9 +361,10 @@ def said(h):
     if not h["unplaced"]:
         return head + f"the built world has a way for each of the {h['trips']} tram trips"
     pin = "–".join(f"{d[:4]}-{d[4:6]}-{d[6:]}" for d in h["pinned"]) if h["pinned"] and all(h["pinned"]) else "?"
+    lines, hops = list(h["lines"].items()), [f"{a} → {b}" for a, b, _ in h["hops"] if a != b]
     return (head + f"{h['unplaced']} of {h['trips']} tram trips run where the built world has no route or stop: lines "
-            + ", ".join(f"{k} ({v})" for k, v in h["lines"].items()) + f"; the world's pin ({pin}, #1436) is behind the network"
-            + (f"; most trips over {', '.join(f'{a} → {b}' for a, b, _ in h['hops'][:4])}" if h["hops"] else ""))
+            + ", ".join(f"{k} ({v})" for k, v in lines[:8]) + (f" and {len(lines) - 8} more ({sum(v for _, v in lines[8:])})" if lines[8:] else "")
+            + f"; the world's pin ({pin}, #1436) is behind the network" + (f"; most of them over {', '.join(hops[:4])}" if hops else ""))
 
 
 def main(argv=None):
