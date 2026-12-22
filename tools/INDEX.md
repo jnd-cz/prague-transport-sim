@@ -48,6 +48,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `city_tiles.py` (-P -E): The city's tiles (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §3): every 500… · docs/world-build.md › Tiles and survey
 - `cityframe.py` (-P -E, browser): Where a frame's time goes on the city's page (?line=city; tools/bench/cityframe.js),… · docs/performance.md › City profiling
 - `clearances.py` (-P -E): Clearances of the roads passing under our route, from OSM `maxheight` (user idea, 2026-10-23).
+- `core_fields.py` (-I): What the page's drawing, desk and sound read of the simulation's objects: the snapshot's first draft (#37, stage 1 of
 - `covers.py` (-P -E): The street over a passage the survey has under it (#783). Read by tools/ground_mesh.py and tools/street_profile.py;
 - `cross_level.py` (-P -E): Cross level of street track from the road's crossfall (#538): the rails of a track in a slopin… · docs/world-build.md › Tile layers
 - `data_reference.py` (-I): Read-only published data and temporary git references for shot.py and datadiff.py (#158).
@@ -314,6 +315,9 @@ what it says of itself, and the section of the developer guides that tells more.
 - `shared_section.js` (page): Dev check (not part of the game): the day's timetable trams round a shared section (a track two directions share,
 - `shared_section.py` (-P -E, browser): The day's timetable trams round a shared section (Letenská's interlace… · docs/review.md › A track two directions share
 - `shift.js` (page): Dev helper (not part of the game): a shift started from the menu, as the player starts it. src/main.js start()
+- `sim_messages.html` (page): Snapshots from a worker
+- `sim_messages.py` (-P -E, browser): What it costs to send the simulation's snapshots from a worker to the page (#37, stage 1 of
+- `sim_messages_worker.js` (page): The worker of tools/bench/sim_messages.py (#37, docs/decisions/2026-12-20-simulation-worker.md, stage 1): a stand-in
 - `spacing.js` (page): Track pair spacing at the pilot cross-sections (#20): our route against the opposite one, every 5 m, as the
 - `speedLimits.js` (page): The game's speed limits along the route and what sets them (#211). Seedless.
 - `stops.js` (page): Dev check (not part of the game): how the autopilot brings the tram to its stops (#351). A watcher on the
