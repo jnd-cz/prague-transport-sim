@@ -28,8 +28,8 @@ import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 from shot import site  # noqa: E402
 
 # % of the screen at the busiest moment, and over the ride's 75 s. Main before #1469 covered 18.0-18.4 and 10.4-10.8 on the
-# phone upright, 20.2-21.9 and 13.7-14.8 on its side, 13.2-13.7 and 11.7-11.9 on the desktop; #1469 left 13.6 and 5.9,
-# 19.2 and 11.6, 8.3 and 5.4 (2026-12-22). The busiest moment is the ride's start, its two messages half of it
+# phone upright, 20.2-21.9 and 13.7-14.8 on its side, 13.2-13.7 and 11.7-11.9 on the desktop; #1469 left 13.0 and 5.7,
+# 18.6 and 11.5, 8.3 and 5.4 (2026-12-22). The busiest moment is the ride's start, its two messages half of it
 BOUND = {"portrait": 15, "landscape": 20, "desktop": 10}
 MEAN = {"portrait": 7, "landscape": 13, "desktop": 7}
 NEED = ["tiles.json", "city.graph.json", "city.routes.json", "city.placement.json", "tram.gtfs.zip"]
