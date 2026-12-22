@@ -92,6 +92,25 @@ function carried(w) {
   return f;
 }
 
+// a walker's place at s on its walk, into `out` (walkPoint): on a street's sidewalk the sidewalk's offset on its side
+// (src/footways.js offAt), a sidewalk's right turning evenly through its line's vertices (its rightAt), and what is left
+// of the place across it came with from the walk before (w.carry, carried)
+function walkAt(w, s, out) {
+  const walk = w.walk, p = walk.path.at(s, out.p), off = walk.offAt ? walk.offAt(s, w.side) : walk.off + w.side, f = carried(w);
+  if (walk.rightAt) { const r = walk.rightAt(s, RIGHT); out.x = p.x + r[0] * off; out.y = p.y + r[1] * off; }
+  else { out.x = p.x + p.hy * off; out.y = p.y - p.hx * off; }
+  if (f) { out.x += w.carry[0] * f; out.y += w.carry[1] * f; }
+  return out;
+}
+
+// A walker as it is set on its walk, wherever that is done: every field from the start and in one order (#1481). Made here and
+// there with other fields first, the walkers were objects of a score of shapes, and each number read from one in the
+// loops over them was a new object on the heap. Its place (x, y, hx, hy, z, zx, zy) comes at its first step, in that
+// order: one with no x has not been stepped yet, for all who read it.
+const newWalker = (walk, s, dir, v, side, alpha, goal, door = null) => ({ walk, s, dir, v, side, alpha, goal, walked: 0, door, to: null, person: null,
+  prev: null, travel: null, trail: null, carry: null, carryAt: 0, still: null, leave: false, waitKerb: false, waitFor: null, why: null, pressed: null,
+  turnedAt: undefined, turnedBy: null, turnedById: undefined, scanAt: -Infinity, scanX: 0, scanY: 0, clear: false, stood: 0 });
+
 // A polyline with arc length lookups (for roads and footways).
 export class Path {
   constructor(pts) {
@@ -947,7 +966,7 @@ export class Traffic {
     for (let i = Math.floor((x - radius) / 4); i <= xmax; i++) for (let j = ymin; j <= ymax; j++) {
       const cell = this.laneGrid.get(i * 100003 + j);
       if (!cell) continue;
-      for (let k = 0; k < cell.length; k++) { const q = cell[k]; if (Math.abs(q[0] - x) < radius && Math.abs(q[1] - y) < radius && Math.hypot(q[0] - x, q[1] - y) < radius) return true; }
+      for (let k = 0; k < cell.length; k++) { const q = cell[k]; if (Math.abs(q[0] - x) < radius && Math.abs(q[1] - y) < radius && hyp(q[0] - x, q[1] - y) < radius) return true; }
     }
     return false;
   }
@@ -3001,9 +3020,10 @@ export class Traffic {
 
   // a moving car that would reach (x, y) within 4 s (a walker at the kerb waits for it), or null
   _carComing(x, y) {
-    for (const c of this.cars) {
+    for (let i = 0; i < this.cars.length; i++) {
+      const c = this.cars[i];
       if (!c.active || (c.vNow ?? 0) < 1) continue;
-      const p = c.path.at(c.s, PA), dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy);
+      const p = c.path.at(c.s, PA), dx = x - p.x, dy = y - p.y, d = hyp(dx, dy);
       if (d > 40 || d < 0.5) continue;
       // coming towards the spot (within ~25° of its heading) and close in time
       if ((dx * p.hx + dy * p.hy) / d > 0.9 && d / c.vNow < 4) return c;
@@ -3087,21 +3107,22 @@ export class Traffic {
     return [...by];
   }
 
-  // _tramWait at each metre of the next 15 m of its walk (at(k): its place k m on; left: the metres left of its walk)
-  _tramWaitAll(w, here, at, left) {
+  // _tramWait at each metre of the next 15 m of its walk (left: the metres left of its walk; `on`: on into the crossing's
+  // next piece, _onCrossing)
+  _tramWaitAll(w, here, on, left) {
     // Press the button even with a tram there. The tram still blocks the crossing on red: hiding that wait
     // between greens reset the 30 s circle through our tram and a car every time (city17 s 14968, #1193).
     const red = this.foot && this._groupRed(w);
-    for (let k = 1.5; k <= Math.min(15, left); k += 1) if (this._tramWait(w, at(k), here)) return true;
+    for (let k = 1.5; k <= Math.min(15, left); k += 1) if (this._tramWait(w, on ? this._onCrossing(w, k) : walkAt(w, w.s + w.dir * k, WALK_AT), here)) return true;
     return !!red;
   }
 
   // (#1192) a walker's place k m on along its crossing over the tracks, on into the crossing's next piece past its walk's
   // end (the tiles' footways cut a crossing at each track's node: a walker on the 3 m between two tracks looked only to
-  // its piece's end, and walked into our tram on the far one, line 9 seed 2 s 2141); `pos`: its place on its own walk
-  _onCrossing(w, k, pos) {
+  // its piece's end, and walked into our tram on the far one, line 9 seed 2 s 2141)
+  _onCrossing(w, k) {
     const left = w.dir > 0 ? w.walk.path.length - w.s : w.s;
-    if (k <= left) return pos(w.s + w.dir * k);
+    if (k <= left) return walkAt(w, w.s + w.dir * k, WALK_AT);
     let walk = w.walk, s = w.dir > 0 ? walk.path.length : 0, dir = w.dir, rest = k - left;
     for (let hop = 0; hop < 4 && rest > 0; hop++) {
       const here = walk.path.at(s), hx = here.hx * dir, hy = here.hy * dir;
@@ -3208,8 +3229,8 @@ export class Traffic {
       this.slots.forEach((o, k) => { const d = o.to ? -1 : (o.x - q.x) ** 2 + (o.y - q.y) ** 2; if (d > far) { far = d; i = k; } });
     }
     if (i < 0) return null;
-    const w = { walk, s, dir, v: 1.1 + this.rand() * 0.5, side: walk.plat ? 0 : (this.rand() - 0.5) * 1.2, alpha, goal: 80 + this.rand() * 400,
-      walked: 0, to };
+    const w = newWalker(walk, s, dir, 1.1 + this.rand() * 0.5, walk.plat ? 0 : (this.rand() - 0.5) * 1.2, alpha, 80 + this.rand() * 400);
+    w.to = to;
     // A rider's appearance and identity travel with them, independently of the pool slot. A
     // slot can be reused by the next arrival while its previous walker is still in the saloon.
     if (to && !person) {
@@ -3249,11 +3270,13 @@ export class Traffic {
     if (!this.slots) this.slots = new Array(this.walkerCap).fill(null);
     // (as many as the footway km round the focus hold at the level's density, up to its cap: tried the more often the
     // more are missing, as the cars, _density)
-    const free = this.slots.indexOf(null), short = this._density(cx, cy).walkers - this.slots.reduce((n, w) => n + (w && !w.leave ? 1 : 0), 0);
+    const free = this.slots.indexOf(null), want = this._density(cx, cy).walkers;
+    let short = want;
+    for (let i = 0; i < this.slots.length; i++) { const w = this.slots[i]; if (w && !w.leave) short--; }
     if (free >= 0 && this.rand() < dt * 8 * Math.max(1, short / 50) && short > 0) {
       const v = 1.1 + this.rand() * 0.5, side = (this.rand() - 0.5) * 1.2, goal = 80 + this.rand() * 400;
       const door = this.rand() < 0.75 ? this._ringDoor(cx, cy, 30, REACH - 40) : null;
-      if (door) this.slots[free] = { walk: door.walk, s: door.s, dir: this.rand() < 0.5 ? 1 : -1, v, side, alpha: 1, goal, walked: 0, door: { x: door.ix, y: door.iy, t: 0, out: true } };
+      if (door) this.slots[free] = newWalker(door.walk, door.s, this.rand() < 0.5 ? 1 : -1, v, side, 1, goal, { x: door.ix, y: door.iy, t: 0, out: true });
       else {
         const near = this._ringWalk(cx, cy, 30, REACH - 40);
         if (near) {
@@ -3261,7 +3284,7 @@ export class Traffic {
           // (not by the tracks, where it would only turn back: three appeared on a crossing between the two tracks
           // and stood there turning, line 17 s 2918, #366)
           // (nor where it is walked unseen, an underpass, nor on a platform: as the line's walks, which had no such entries)
-          if (!walk.under && !walk.plat && (this.trackDist(q.x, q.y) >= TRACK_CLEAR || this.inLane(q.x, q.y))) this.slots[free] = { walk, s, dir, v, side, alpha: 0, goal, walked: 0 };
+          if (!walk.under && !walk.plat && (this.trackDist(q.x, q.y) >= TRACK_CLEAR || this.inLane(q.x, q.y))) this.slots[free] = newWalker(walk, s, dir, v, side, 0, goal);
         }
       }
     }
@@ -3269,23 +3292,13 @@ export class Traffic {
       const w = this.slots[i];
       if (!w) continue;
       w.why = null; w.waitFor = null; // (what it waits for: only at the kerb, _kerbWait)
-      // (its place at s: into the step's own objects, WALK_*, no garbage a walker, #723; fresh ones where given none)
+      // (its place at s: walkAt, into the step's own objects, WALK_*, no garbage a walker, #723)
       // (a walk of the tiles' footways gone with its tile: the walker leaves at once, far off as it is, src/footways.js)
       if (w.walk.gone) { this.slots[i] = null; continue; }
-      // (on a street's sidewalk, the sidewalk's offset on its side, src/footways.js offAt)
-      // (and what is left of the place across it came with from the walk before, w.carry: below)
-      // (a sidewalk's right turning evenly through its line's vertices, src/footways.js rightAt)
-      const pos = (s, out = walkPoint()) => {
-        const p = w.walk.path.at(s, out.p), off = w.walk.offAt ? w.walk.offAt(s, w.side) : w.walk.off + w.side, f = carried(w);
-        if (w.walk.rightAt) { const r = w.walk.rightAt(s, RIGHT); out.x = p.x + r[0] * off; out.y = p.y + r[1] * off; }
-        else { out.x = p.x + p.hy * off; out.y = p.y - p.hx * off; }
-        if (f) { out.x += w.carry[0] * f; out.y += w.carry[1] * f; }
-        return out;
-      };
       let x, y, hx, hy;
       if (w.door) {
         // stepping out of a building onto the footway (or back in), at walking pace
-        const d = w.door, f = pos(w.s, WALK_AT), L = Math.hypot(f.x - d.x, f.y - d.y) || 1;
+        const d = w.door, f = walkAt(w, w.s, WALK_AT), L = hyp(f.x - d.x, f.y - d.y) || 1;
         d.t = Math.min(1, d.t + (dt * w.v) / L);
         const u = d.out ? d.t : 1 - d.t;
         x = d.x + (f.x - d.x) * u; y = d.y + (f.y - d.y) * u;
@@ -3295,7 +3308,7 @@ export class Traffic {
           w.door = null;
         }
       } else {
-        const ahead = pos(w.s + w.dir * 1.5, WALK_AHEAD);
+        const ahead = walkAt(w, w.s + w.dir * 1.5, WALK_AHEAD);
         // (it may have spawned past the end)
         if (w.s > w.walk.path.length) { w.s = w.walk.path.length; w.dir = -1; }
         if (w.s < 0) { w.s = 0; w.dir = 1; }
@@ -3308,7 +3321,7 @@ export class Traffic {
         const step = Math.max(0.05, w.v * dt);
         // A platform access is on this walk, often at its very end. Take the last step to it below:
         // following a link first would test its station on the next walk and lose the arrival (#1203).
-        const here = pos(w.s, WALK_HERE), end = !w.to && (w.s + w.dir * step < 0 || w.s + w.dir * step > w.walk.path.length);
+        const here = walkAt(w, w.s, WALK_HERE), end = !w.to && (w.s + w.dir * step < 0 || w.s + w.dir * step > w.walk.path.length);
         let dA = Infinity, dH = Infinity, cAt = null, X, laneAhead, clear;
         if (w.leave) { /* it stands while it fades */ } else if (end) {
           // the way it is going (kept across link walks: a link's own direction is sideways)
@@ -3343,9 +3356,9 @@ export class Traffic {
             w.dir = pick.s < 0.5 ? 1 : pick.s > len - 0.5 ? -1 : nq.hx * H.x + nq.hy * H.y >= 0 ? 1 : -1;
             // (its sideways offset is along the way's drawing direction: onto a way drawn the other way it
             // flipped sides, a 1.2 m hop at the join; keep the side nearer to where it stands)
-            const pa = pos(w.s);
+            const pa = walkAt(w, w.s, walkPoint());
             w.side = -w.side;
-            const pb = pos(w.s);
+            const pb = walkAt(w, w.s, walkPoint());
             if (Math.hypot(pa.x - here.x, pa.y - here.y) < Math.hypot(pb.x - here.x, pb.y - here.y)) w.side = -w.side;
             // (by the tracks, on a platform or a crossing over them: on the walk's line, not 0.6 m off it into the
             // tram's outline, #683)
@@ -3356,7 +3369,7 @@ export class Traffic {
             // before)
             if (this.foot) {
               w.carry = null;
-              const pc = pos(w.s), cx = here.x - pc.x, cy = here.y - pc.y;
+              const pc = walkAt(w, w.s, walkPoint()), cx = here.x - pc.x, cy = here.y - pc.y;
               if (Math.hypot(cx, cy) > 0.05) { w.carry = [cx, cy]; w.carryAt = w.walked; }
             }
           } else if (!links.length && w.turnedBy?.active && w.turnedBy.id === w.turnedById && w.turnedBy.kerbTurn) {
@@ -3375,15 +3388,15 @@ export class Traffic {
         // tracks, 3.2 m apart); between two tracks only where off the rails of all (tracks apart).
         // (#1192: and at a signalled one of the tiles' footways, before the tracks, for its group's green)
         else if (w.walk.cross?.trk && dA < TRACK_CLEAR && (dH >= TRACK_CLEAR
-          ? (this.foot ? this._tramWaitAll(w, here, (k) => this._onCrossing(w, k, pos), 15)
-            : this._tramWaitAll(w, here, (k) => pos(w.s + w.dir * k), w.dir > 0 ? w.walk.path.length - w.s : w.s))
+          ? (this.foot ? this._tramWaitAll(w, here, true, 15)
+            : this._tramWaitAll(w, here, false, w.dir > 0 ? w.walk.path.length - w.s : w.s))
           : dH >= RAILS && this._tramWait(w, ahead, here))) w.waitKerb = true;
         // (#1192) at the kerb of a signalled crossing of the tiles' footways, its step ahead the first into the street (the
         // crossing's `kerb` from its place): for its group's green, a car coming, as below. By the crossing's place, not
         // the lanes: the city's lanes end at a junction's mouth, where most signalled crossings are, and no walker waited
         // there. (Not on a street's sidewalk passing the crossing's place, `street` or with sides: it crosses nothing there.)
         else if (this.foot && (X = w.walk.cross) && X.groups.length && !X.trk && !w.walk.street && !w.walk.offAt
-          && Math.hypot(ahead.x - X.x, ahead.y - X.y) <= X.kerb && Math.hypot(here.x - X.x, here.y - X.y) > X.kerb - 0.05
+          && hyp(ahead.x - X.x, ahead.y - X.y) <= X.kerb && hyp(here.x - X.x, here.y - X.y) > X.kerb - 0.05
           && this._kerbWait(w, ahead, here)) w.waitKerb = true;
         // (B9) at the kerb, about to step into a car lane: wait while a car is coming (it would reach the
         // spot within 4 s); once in the lane, go on (cars stop for walkers on their path)
@@ -3422,14 +3435,15 @@ export class Traffic {
         // queue on our track held the tram (line 22 s 7656, #393; line 23 s 5059, #269)
         if (!w.leave && !w.door) {
           const a = w.still;
-          if (!a || w.waitKerb || Math.hypot(here.x - a.x, here.y - a.y) > STILL_R) w.still = { x: here.x, y: here.y, t: 0 };
+          if (!a) w.still = { x: here.x, y: here.y, t: 0 };
+          else if (w.waitKerb || hyp(here.x - a.x, here.y - a.y) > STILL_R) { a.x = here.x; a.y = here.y; a.t = 0; }
           else if ((a.t += dt) > STILL_T) this._leave(w, here, 'stuck');
         }
-        const pp = pos(w.s, WALK_AT);
+        const pp = walkAt(w, w.s, WALK_AT);
         x = pp.x; y = pp.y; hx = pp.p.hx * w.dir; hy = pp.p.hy * w.dir;
       }
       w.x = x; w.y = y; w.hx = hx; w.hy = hy;
-      const going = w.leave || Math.hypot(x - cx, y - cy) > REACH; // (far off, or leaving)
+      const going = w.leave || hyp(x - cx, y - cy) > REACH; // (far off, or leaving)
       // (in an underpass it sinks out of sight as down the steps, and comes up at the other end, #683)
       w.alpha = Math.max(0, Math.min(1, w.alpha + (going || w.walk?.under ? -dt : dt) / FADE));
       if (going && w.alpha <= 0) { this.slots[i] = null; continue; }
