@@ -15,6 +15,7 @@
     python -P -E tools/headless.py --lines 9,17,22,23,37 --checks u3 --seeds 1 --player --gpu   # as a player loads (#710)
     python -P -E tools/headless.py --lines city --checks u3,redruns,stops   # the five routes as runs on the city's page (#1308)
     python -P -E tools/headless.py --lines 17,city@17_39061_261007 --checks u3,stops   # line 17's trip 40 on both pages
+    python -P -E tools/headless.py --lines city@9_26298_261219@2026-12-20 --timetables alpha   # a player's trip on its day (#1471)
 
 The city's page (#1308): `--lines city17` is line 17's route as a run of the timetable over the city's graph (the trip
 from the line game's first stop to its last leaving nearest 08:00, tools/bench/city_run.js open), `--lines city` the
@@ -30,6 +31,10 @@ first day, the line game's service date) or `city@TRIP@YYYY-MM-DD`, drives that 
 openTrip), keyed `linecity@TRIP…`: `city@17_39061_261007` is the line game's own drive of line 17 (its trip 40, 12:49
 from Levského), where `city17` takes the 07:57 on another shape. Asked with the line game's line of the same trip, the
 counts both keep are set side by side seed by seed (beside_rows, reports/headless/beside.md).
+--timetables SITE|DIR (#1471): the pages get a copy of a host's timetable archive (alpha: this machine's copy of that
+site's, tools/timetable_archive.py), as players had it on the run's day, so `city@TRIP@YYYY-MM-DD` drives a trip of a
+player's note on the day it was driven. Only for such runs and never against a baseline: every other run, and every run
+without the option, has no archive and reads the pinned feed.
 
 Each run gets a fresh page (`/?line=N&keepgeo`), waits for the loading screen to finish, imports the
 check and awaits it, exactly like tools/bench/batch.html. Results: one JSON per run in reports/headless/
@@ -106,6 +111,7 @@ from sysinfo import workers  # noqa: E402
 import gpu  # noqa: E402
 import baseline_store  # noqa: E402
 import snapshot  # noqa: E402
+import timetable_archive  # noqa: E402
 from atomic import replacing  # noqa: E402
 from baseline_store import MEASURED, HeavyJob  # noqa: E402
 
@@ -795,7 +801,7 @@ ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-
 GPU_ARGS = [*gpu.HARDWARE, *ARGS[3:]]  # (WebGL on the machine's GPU, tools/gpu.py)
 PAGES = 8  # pages at once by default (sysinfo.workers caps it by cores and free memory)
 PAGE_GB, PAGE_CORES = 4.0, 2  # a page's memory and cores, as the queue counts them (HeavyJob's share, #728)
-PAGE = {"draw": False, "viewport": (960, 540), "gpu": False, "keepgeo": True, "params": ""}  # (how the pages draw: --draw, --viewport, --gpu,
+PAGE = {"draw": False, "viewport": (960, 540), "gpu": False, "keepgeo": True, "params": "", "timetables": None}  # (how the pages draw: --draw, --viewport, --gpu,
 # #411; keepgeo: every ground tile held and the geometry kept, as the checks read it; False: as a player loads it, #30)
 
 
@@ -934,6 +940,8 @@ def load_page(browser, url, line, timeout, opts=None):
     page = browser.new_page(viewport={"width": opts["viewport"][0], "height": opts["viewport"][1]})
     if not opts["draw"]:
         page.add_init_script("window.headlessDraw = false")
+    if opts["timetables"]:  # (a host's archive, as players had it on the run's day, #1471)
+        timetable_archive.give(page, opts["timetables"], city_trip(line)[1])
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     t0 = time.monotonic()
@@ -1187,6 +1195,8 @@ def resume_identity(a, page_opts):
             if not render:
                 raise SystemExit("--resume needs an identifiable WebGL renderer")
             options = [page_opts, a.headed, a.separate, a.player, a.batch, a.checks]
+            if page_opts["timetables"]:  # (what the pages are given, by the files' names, which hold their checksums)
+                options.append([timetable_archive.merged(page_opts["timetables"], city_trip(x.strip())[1]) for x in a.lines.split(",") if x.strip()])
             return [key, options, browser.version, render], info["stamp"]
         finally:
             browser.close()
@@ -1268,6 +1278,8 @@ def main():
                          "tiles streamed round the tram, drawn), the counts side by side (#710)")
     ap.add_argument("--params", default="", help="added to each page's address, e.g. ground=tiles (the ground from the "
                     "city's tile files, #715); the baselines compared with are the plain pages'")
+    ap.add_argument("--timetables", metavar="SITE|DIR", help="give the pages this copy of a host's timetable archive "
+                    "(alpha, or a folder; tools/timetable_archive.py), for city@TRIP@YYYY-MM-DD runs of a player's day (#1471)")
     ap.add_argument("--no-measure-base", action="store_true",
                     help="with --compare: do not measure seedless runs at the merge base when it has no baseline")
     a = ap.parse_args()
@@ -1306,6 +1318,13 @@ def main():
         if is_city(x) and (no := [c for c in checks if c not in CITY_CHECKS]):
             raise SystemExit(f"{', '.join(no)}: not on the city's page: they read the line game's own build; "
                              f"its checks are {', '.join(CITY_CHECKS)} (#1308)")
+    if a.timetables:
+        if a.baseline or a.compare:
+            ap.error("--timetables drives a player's day: there is no baseline of it (no --baseline or --compare)")
+        if no := [x for x in names if not (city_trip(x) and city_trip(x)[1])]:
+            ap.error(f"--timetables is for runs named by their trip and day (city@TRIP@YYYY-MM-DD), not {', '.join(no)}: "
+                     "the others are of the pinned feed, whose run orders an archive would change")
+        page_opts["timetables"] = timetable_archive.folder_of(a.timetables)
     jobs = [(line, c, s) for line in names for c in checks
             for s in ([0] if c in SEEDLESS else seeds_of(a.seeds))]
     lines = sorted({j[0] for j in jobs})

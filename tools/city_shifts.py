@@ -7,8 +7,9 @@ autopilot trip after trip round the termini's loops, among the timetable's trams
     python -P -E tools/city_shifts.py --runs 1/5              # a run of the pinned feed's first day
     python -P -E tools/city_shifts.py --runs 31/10:4-6,20/8:4   # trips 4 to 6 of one, the 4th of another
 
---timetables DIR: a copy of the host's timetables/ (index.json, the pack's two .ttp files; docs/deployment.md, Timetable
-archive), given to the page as the host gives it, for a day the pinned feed does not have. The page is driven by
+--timetables SITE|DIR: a copy of a host's timetables/ (alpha: this machine's copy of that site's, tools/timetable_archive.py;
+or a folder; docs/deployment.md, Timetable archive), given to the page as the host gives it, for a day the pinned feed
+does not have. The page is driven by
 tools/bench/city_shift.js, which says what is counted and where a drive begins again; a run whose vehicle goes into a
 depot and out again later is one shift per vehicle (31/10, then 31/10.2). One JSON a shift in --out, and the table.
 
@@ -25,7 +26,6 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-TTP = re.compile(r"^[\w.-]+$")
 SPEC = re.compile(r"^(\d+/\d+)(?:\.(\d+))?(?::(\d+)(?:-(\d+))?)?$")
 
 
@@ -42,6 +42,7 @@ def drive(url, spec, date, seed, timetables, out, timeout):
     """One shift in a page of its own: its result (or {"error"}), written to out/<spec>.json."""
     from playwright.sync_api import sync_playwright
     import gpu
+    import timetable_archive
     run, vehicle, first, last = parse(spec)
     name = re.sub(r"[/:]", "-", spec)
     log = open(os.path.join(out, f"{name}.log"), "w", encoding="utf-8", newline="\n")
@@ -53,14 +54,7 @@ def drive(url, spec, date, seed, timetables, out, timeout):
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: m.type in ("warning", "error", "log") and print(f"{time.monotonic() - t0:7.0f} {m.type}: {m.text[:400]}", file=log, flush=True))
-
-        def given(route):
-            f = route.request.url.split("/timetables/")[1].split("?")[0]
-            path = os.path.join(timetables or "", f)
-            if timetables and TTP.match(f) and os.path.isfile(path):
-                return route.fulfill(path=path)
-            return route.fulfill(status=404)
-        page.route("**/timetables/*", given)
+        timetable_archive.give(page, timetables, date)
         try:
             page.goto(f"{url}/index.html?line=city", timeout=120_000)
             page.wait_for_function("() => document.getElementById('loading')?.classList.contains('hidden') && window.cityPage?.ride", timeout=600_000, polling=1000)
@@ -130,13 +124,16 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--runs", required=True, help="31/10,26/18: a run's vehicle of the day (31/10.2: its second; 31/10:4-6: its trips 4 to 6)")
     ap.add_argument("--date", default="2026-10-21", help="the day (default: the pinned feed's first)")
-    ap.add_argument("--timetables", help="a copy of the host's timetables/ folder")
+    ap.add_argument("--timetables", metavar="SITE|DIR", help="a copy of a host's timetable archive")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--timeout", type=int, default=4 * 3600, help="s a shift may take")
     ap.add_argument("--out", default=os.path.join(ROOT, "reports", "shifts"))
     a = ap.parse_args(argv)
     from headless import serve, stop_server
+    if a.timetables:
+        import timetable_archive
+        a.timetables = timetable_archive.folder_of(a.timetables)
     os.makedirs(a.out, exist_ok=True)
     specs = a.runs.split(",")
     for s in specs:
@@ -145,7 +142,7 @@ def main(argv=None):
     results = {}
     try:
         with ProcessPoolExecutor(max(1, min(a.jobs, len(specs)))) as pool:
-            todo = {pool.submit(drive, url, s, a.date, a.seed, a.timetables and os.path.abspath(a.timetables), a.out, a.timeout): s for s in specs}
+            todo = {pool.submit(drive, url, s, a.date, a.seed, a.timetables, a.out, a.timeout): s for s in specs}
             for f in as_completed(todo):
                 r = results[todo[f]] = f.result()
                 bad = faults(r)
