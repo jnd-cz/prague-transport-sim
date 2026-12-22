@@ -76,7 +76,7 @@ KINDS = [
                  "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js", "src/loading.js", "src/hud.js",
                  "src/panel.js", "src/panel.css", "src/help.js", "src/i18n.js", "src/touch.js", "src/gamepad.js",
                  "src/pedals.js", "src/pedalMenu.js",
-                 "src/localFiles.js", "src/packagesMenu.js", "src/menu.js", "src/keys.js", "src/report.js", "src/debugOverlay.js", "src/inspect.js",
+                 "src/localFiles.js", "src/packagesMenu.js", "src/menu.js", "src/keys.js", "src/report.js", "src/deployState.js", "src/debugOverlay.js", "src/inspect.js",
                  "src/provenance.js", "src/buildId.js", "src/main.js", "src/compileAhead.js", "src/boot.js", "src/announceMenu.js", "src/cameras.js", "src/input.js", "src/perfTest.js", "src/perfReport.js", "src/perfStrip.js",
                  "src/vehicleMenu.js", "src/lineFiles.js", "index.html", "app.webmanifest", "assets/*",
                  "src/trafficView.js", "src/cars.js", "src/carTypes.js", "src/passengerView.js", "src/mintPeople.js", "tools/frametime.py", "tools/shot.py"),
@@ -318,7 +318,7 @@ FOCUS = [
 
 # The loading tier also selects a player-vs-bench drive. Shared entry points and formats
 # need the full matrix even if their other checks are entirely synthetic.
-SHARED = {"index.html", "src/boot.js", "src/main.js", "src/cityMain.js", "src/compileAhead.js",
+SHARED = {"index.html", "src/boot.js", "src/main.js", "src/cityMain.js", "src/compileAhead.js", "src/deployState.js",
           "src/lineFiles.js", "src/routeFile.js", "src/tileObjects.js", "src/tileNetwork.js",
           "src/timetablePack.js", "src/packageRules.json", "tools/tile_file.py", "tools/tile_files.py",
           "tools/timetable_pack.php", "tools/timetable_pack.py", "tools/placement_record.py"}

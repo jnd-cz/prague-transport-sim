@@ -42,6 +42,9 @@ fly. The server keeps .deploy-manifest.json (path -> sha256, of what is on the s
 changed files are uploaded (each to a .part name, then renamed), files no longer in the site are
 deleted, the manifest is written last, and every 20 files on the way of what is up by then. A connection the host
 drops is opened again and the step tried again (#861); a deploy that stops all the same is resumed by the next run.
+Before the first file a deploy that changes anything puts up the host's own version.json with "updating" (the
+commit going up and since when, #1459): the page then tells its player the game is being updated. The new
+version.json replaces it last; a deploy that stops leaves the mark, and the next one clears it.
 A rollback is a deploy from the older commit.
 --reports also uploads reports/headless/*.json (for ?review=reports/headless/line17-lint.json).
 Review verdicts (#136): tools/review.php goes up as review.php and stores them in reviews/ (no direct
@@ -333,6 +336,19 @@ def plan(local, remote):
     up = sorted((r for r, h in local.items() if remote.get(r) != h), key=order)
     gone = sorted(r for r in remote if r not in local and r not in KEPT)
     return up, gone
+
+
+def updating(served, commit, now=None):
+    """The version.json that goes up before a deploy's first file (#1459): the host's own, so it still names the commit
+    the host serves, with "updating": {"to": the commit going up, "since": when}. A page that reads it (src/deployState.js)
+    tells the player the game is being updated. A mark left by a deploy that stopped keeps its "since": the host has been
+    a mix since then. A first deploy (nothing served) marks an empty version."""
+    v = as_json(served)
+    v = v if isinstance(v, dict) else {}
+    old = v.get("updating") if isinstance(v.get("updating"), dict) else {}
+    when = old.get("since") or now or datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+    v["updating"] = {"to": commit, "since": when}
+    return json.dumps(v, ensure_ascii=False, indent=1).encode()
 
 
 def password(cfg):
@@ -859,6 +875,13 @@ def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
             body = json.dumps(m, indent=0).encode()
             ftp.again(MANIFEST, lambda: upload(ftp, MANIFEST, body, made))
 
+        # (the host marked as updating before anything of the new build goes up, #1459: the old version with
+        # "updating"; the new version.json below replaces it. Nothing to change: no mark. A deploy that stops leaves
+        # it, and the next run that ends clears it: every deploy ends with its version.json)
+        if up or gone:
+            mark = updating(ftp.again("version.json", lambda: fetch(ftp, "version.json")), commit)
+            ftp.again("the update mark", lambda: upload(ftp, "version.json", mark, made))
+            print(f"  version.json: marked as updating to {commit[:7]}", flush=True)
         for i, r in enumerate(up + ["version.json"], 1):
             ftp.again(r, lambda r=r: upload(ftp, r, local[r], made))
             now[r] = hashes[r]
