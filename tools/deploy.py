@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Upload the game to the web host over FTPS (#131): python -P -E tools/deploy.py [--target NAME] [--dry-run] [--reports]
     python -P -E tools/deploy.py --target alpha --tag alpha-N [--yes] [--no-data]   # a release in one command (#721)
-    python -P -E tools/deploy.py --pull [--target NAME]   # only fetch review verdicts, feedback notes, submissions
+    python -P -E tools/deploy.py --pull [--target NAME]   # only fetch review verdicts, feedback notes, submissions,
+                                                          # and copy the host's timetable archive (#1471)
     python -P -E tools/deploy.py --review-set [FILE ...]  # a branch's review sets onto the test site (#1076)
 
 Config (git-ignored, in the checkout's root): deploy.local.json
@@ -26,7 +27,9 @@ release of the tag (--no-data: neither), and the checkout removed.
 Every target gets data/LICENCES.md, the licence and the credits of the data it serves (ODbL 4.2; sources.notice).
 Player feedback (src/report.js): tools/feedback.php goes up as feedback.php on every target and stores notes in
 feedback/ (no direct access); --pull moves them into <feedback>/<target>/ (tools/feedback.py DEST, beside the data cache; it lists them)
-and then syncs that folder with the data store's feedback/, for every machine (feedback.sync, #911).
+and then syncs that folder with the data store's feedback/, for every machine (feedback.sync, #911). It also copies what
+is new of the host's timetables/ (the nightly archive, never changed there) into the machine's timetables folder and the
+store's timetables/ (tools/timetable_archive.py, #1471).
 The timetable archive (#1201): tools/timetable.php goes up as timetable.php on every target; the host's scheduled task
 runs it each night and it keeps PID's tram timetables in timetables/ (docs/deployment.md, Timetable archive).
 Vehicle packages submitted from the Vehicles... page (#580): tools/submit.php goes up as submit.php on every target and
@@ -76,6 +79,7 @@ import feedback  # noqa: E402
 import reviews  # noqa: E402
 import review_sets  # noqa: E402
 import submissions  # noqa: E402
+import timetable_archive  # noqa: E402
 from make_dist import ROOT, files  # noqa: E402
 
 CONFIG = os.path.join(ROOT, "deploy.local.json")
@@ -623,16 +627,33 @@ def pull_submissions(ftp, dest):
     return got
 
 
+def pull_timetables(ftp, dest):
+    """What is new in the host's timetables/ (tools/timetable.php's archive) copied into dest, each file checked by its name
+    (tools/timetable_archive.py pull); the host's stays as it is. Returns the files copied."""
+    there = set(listing(ftp, "timetables"))
+    return timetable_archive.pull(lambda n: fetch(ftp, f"timetables/{n}") if n in there else None, dest)
+
+
 def pull(cfg, connect):
-    """One target's review verdicts (not on a public one), feedback notes and package submissions."""
+    """One target's review verdicts (not on a public one), feedback notes, package submissions and timetable archive."""
     ftp = connect(cfg, password(cfg))
     try:
         if not cfg.get("public"):
             pull_reviews(ftp)
         pull_feedback(ftp, os.path.join(feedback.DEST, cfg["name"]))
         pull_submissions(ftp, os.path.join(submissions.DEST, cfg["name"]))
+        pull_timetables(ftp, os.path.join(timetable_archive.DEST, cfg["name"]))
     finally:
         ftp.quit()
+
+
+def sync_store(parts=(("feedback", feedback.sync), ("the timetable archives", timetable_archive.sync))):
+    """What was pulled to the data store, for every machine (#911, #1471); a part that fails goes with the next pull."""
+    for what, sync in parts:
+        try:
+            sync()
+        except (SystemExit, OSError) as e:
+            print(f"{what} to the data store failed: {e}")
 
 
 def record_deploy(cfg, commit, local, up, size, gone, check=None):
@@ -759,7 +780,7 @@ def git_show(commit, path):
     return r.stdout if r.returncode == 0 else ""
 
 
-def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
+def main(argv=None, connect=connect, sync=sync_store):
     if hasattr(sys.stdout, "reconfigure"):  # (a Czech note in a report broke the print on cp1252 consoles, #258)
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -768,7 +789,8 @@ def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
     ap.add_argument("--dirty", action="store_true", help="deploy with uncommitted changes (a test)")
     ap.add_argument("--target", help="the target in deploy.local.json (default: test, the top level)")
     ap.add_argument("--pull", "--pull-reviews", dest="pull", action="store_true",
-                    help="only fetch the review verdicts and the feedback notes (every target unless --target)")
+                    help="only fetch the review verdicts, the feedback notes, the package submissions and the timetable "
+                         "archive (every target unless --target), then exchange notes and timetables with the data store")
     ap.add_argument("--review-set", nargs="*", metavar="FILE",
                     help="only these review sets (default: the ones this branch changed) onto the test site, into its index")
     ap.add_argument("--tag", help="release this tag in one command, from a checkout of it beside this one (#721)")
@@ -796,10 +818,7 @@ def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
             except (ftplib.Error, OSError, SystemExit) as e:
                 print(f"{name}: pulling failed: {e}")
                 failed.append(name)
-        try:  # (#911: the notes to the data store, for every machine; what fails here goes up with the next pull)
-            sync()
-        except (SystemExit, OSError) as e:
-            print(f"feedback to the data store failed: {e}")
+        sync()
         if failed:
             raise SystemExit(1)
         return

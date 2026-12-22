@@ -617,6 +617,44 @@ class DeployTest(unittest.TestCase):
         self.assertEqual({s: sorted(os.listdir(os.path.join(store, s))) for s in sorted(os.listdir(store))},
                          {"alpha": ["fb-20261111-120000-00000002.json"], "test": ["fb-20261111-120000-00000001.json"]})
 
+    def test_pull_copies_the_hosts_timetable_archive_and_leaves_it_there(self):
+        # #1471: the public host's nights go to this machine and the store; the test site has no archive yet
+        import test_timetable_archive
+        cfg = json.load(open(deploy.CONFIG))
+        json.dump({**cfg, "targets": {"alpha": self.ALPHA}}, open(deploy.CONFIG, "w"))
+        os.makedirs(os.path.join(self.tmp, "u"))
+        os.makedirs(os.path.join(self.tmp, "a"))
+        host = test_timetable_archive.Host(os.path.join(self.tmp, "a", "timetables"))
+        host.night("2026-01-05")
+        open(os.path.join(host.folder, ".key"), "w").close()
+        before, logs = test_timetable_archive.files(host.folder), []
+        archive = deploy.timetable_archive
+        dest, store = (os.path.join(self.tmp, n) for n in ("tt", "store"))
+
+        def connect(cfg, pw):
+            logs.append(FakeFtp(os.path.join(self.tmp, cfg["user"])))
+            return logs[-1]
+
+        def fails():
+            raise SystemExit("sftp failed (255)")
+
+        def pull(notes):
+            with mock.patch.object(archive, "DEST", dest), mock.patch.object(deploy.feedback, "DEST", os.path.join(self.tmp, "fb")), \
+                    mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+                deploy.main(["--pull"], connect=connect, sync=lambda: deploy.sync_store((("feedback", notes), ("the timetable archives", lambda: archive.sync(
+                    store=deploy.feedback.FolderRemote(store, archive.SYNCED))))))
+            return out.getvalue()
+        said = pull(fails)  # (the notes' exchange failing does not keep the timetables here)
+        self.assertIn("feedback to the data store failed: sftp failed", said)
+        self.assertEqual(test_timetable_archive.files(host.folder), before)
+        self.assertEqual({op for ftp in logs for op, _ in ftp.log}, {"RETR"}, "the host is only read")
+        self.assertEqual(os.listdir(dest), ["alpha"])
+        self.assertEqual(len(os.listdir(os.path.join(dest, "alpha"))), 5)
+        self.assertEqual(sorted(os.listdir(os.path.join(store, "alpha"))), sorted(os.listdir(os.path.join(dest, "alpha"))))
+        logs.clear()
+        pull(lambda: None)
+        self.assertEqual([r for ftp in logs for op, r in ftp.log], ["timetables/index.json"], "nothing new: the index alone")
+
     def on_server(self):
         """{name: sha256} of the files on the fake host, the manifest and .part files left out."""
         out = {}

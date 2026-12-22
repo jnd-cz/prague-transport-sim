@@ -254,19 +254,22 @@ export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], lo
   return out;
 }
 
-// A day's trips over the graph, of the pinned feed, read once a page and day: { date, trips: [[id, line, first, dep,
-// last, arr, head, shape], ...] }. `date` (YYYY-MM-DD) null: the feed's first day, the line game's service date
-// (tools/build_line.py SERVICE_DATE); a day the feed does not cover is refused (the reader would fall back to the first)
+// A day's trips over the graph, read once a page and day: { date, trips: [[id, line, first, dep, last, arr, head, shape],
+// ...] }. `date` (YYYY-MM-DD) null: the pinned feed's first day, the line game's service date (tools/build_line.py
+// SERVICE_DATE). A day: of the timetable the page reads it from, the pinned feed's unless the page is given a host's
+// archive (tools/headless.py --timetables, #1471; tools/bench/city_day.js); a day neither has is refused. An archive's
+// trips are not held against data/city.routes.json here: PID numbers the shapes anew in each feed, and the page finds or
+// makes their routes itself (src/dayRoutes.js); one it cannot drive begin() refuses.
 const json = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
 function dayTrips(date = null) {
   const days = (window._cityDays ??= new Map()), k = date || '';
   if (!days.has(k)) {
     days.set(k, (async () => {
+      const got = date ? await (await import('./city_day.js')).readDay(date) : null;
+      if (got?.archive) return { date, trips: got.day.trips };
       const { readRuns } = await import('../../src/runCards.js');
       const [routes, depots, truth] = await Promise.all(['/data/city.routes.json', '/data/city.depots.json', '/data/truth.json'].map(json));
-      const zip = await (await fetch('/data/tram.gtfs.zip')).arrayBuffer();
-      const day = await readRuns(zip, { ...truth.vehicleRuns, track: depots.stops }, date, { calls: true, ids: true });
-      if (date && day.date !== date) throw new Error(`the pinned feed has no day ${date} (its first: ${day.date})`);
+      const day = got?.day ?? await readRuns(await (await fetch('/data/tram.gtfs.zip')).arrayBuffer(), { ...truth.vehicleRuns, track: depots.stops }, null, { calls: true, ids: true });
       const covered = new Set(routes.routes.filter((r) => r.status === 'covered').map((r) => r.shape));
       return { date: day.date, trips: day.trips.filter((t) => covered.has(t[7])) };
     })().catch((e) => { days.delete(k); throw e; }));
@@ -295,13 +298,13 @@ export async function open(route, seed, { at = 8 * 3600, weather = 'dry', traffi
   return { trip: trip[0], line: String(L.line), whole, dep: trip[3], date: day.date, weather, traffic, cars: !!window.ride.traffic };
 }
 
-// A run named by its trip (#1308: tools/headless.py `city@TRIP[@DAY]`): the pinned feed's trip `trip` (its trip_id) on
-// `day` (YYYY-MM-DD; null: the feed's first day, as open() takes it) begun on the page with the seed, paused for run();
+// A run named by its trip (#1308: tools/headless.py `city@TRIP[@DAY]`): the timetable's trip `trip` (its trip_id) on
+// `day` (YYYY-MM-DD, dayTrips; null: the pinned feed's first day, as open() takes it) begun on the page with the seed, paused for run();
 // as open() returns, `whole` null (no line game's route to be whole of). Line 17's trip 40 in the line game
 // (tools/bench/u3.js) is `17_39061_261007`: its numbers and this run's are of one trip, at one hour, among the same trams.
 export async function openTrip(trip, seed, { day = null, weather = 'dry', traffic = 'low' } = {}) {
   const d = await dayTrips(day), t = d.trips.find((x) => x[0] === trip);
-  if (!t) throw new Error(`no trip ${trip} on ${d.date} the graph covers (the pinned feed's trips of that day, their shapes covered in data/city.routes.json)`);
+  if (!t) throw new Error(`no trip ${trip} on ${d.date} the graph covers (the pinned feed's trips of that day, their shapes covered in data/city.routes.json; with --timetables the host's)`);
   await begin(trip, d.date, seed, weather, traffic);
   return { trip, line: String(t[1]), whole: null, dep: t[3], date: d.date, weather, traffic, cars: !!window.ride.traffic };
 }
