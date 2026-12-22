@@ -316,7 +316,8 @@ def unplaced(trips, names, w):
     """The trips [(line, stop IDs)] the world `w` has no route or stop for: { trips, other, unplaced, lines: {line: trips},
     stops: {name: trips}, hops: {(from, to): trips} }. A trip with a built route's line and stops is placed. Another way
     over stretches between stops that built routes run is `other`: the page puts it together (src/dayRoutes.js matchDay).
-    `unplaced` calls at a stop no built route has, or runs between two stops as none does."""
+    `unplaced` calls at a stop no built route has, or runs between two stops as none does: the page still makes its route
+    from the track graph and drives it (seen on 9_26298_261219, #1471); the built route and the stops' records are missing."""
     out = {"trips": len(trips), "other": 0, "unplaced": 0}
     lines, stops_, hops = collections.Counter(), collections.Counter(), collections.Counter()
     for line, st in trips:
@@ -364,7 +365,7 @@ def said(h):
     lines, hops = list(h["lines"].items()), [f"{a} → {b}" for a, b, _ in h["hops"] if a != b]
     return (head + f"{h['unplaced']} of {h['trips']} tram trips run where the built world has no route or stop: lines "
             + ", ".join(f"{k} ({v})" for k, v in lines[:8]) + (f" and {len(lines) - 8} more ({sum(v for _, v in lines[8:])})" if lines[8:] else "")
-            + f"; the world's pin ({pin}, #1436) is behind the network" + (f"; most of them over {', '.join(hops[:4])}" if hops else ""))
+            + f"; the page makes their routes itself, but the world's pin ({pin}, #1436) is behind the network" + (f"; most of them over {', '.join(hops[:4])}" if hops else ""))
 
 
 def main(argv=None):

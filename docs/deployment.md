@@ -159,7 +159,8 @@ deleted on a host, here or in the store. A night adds 8 to 11 MB (the feed's cut
 - **In a browser:** `python tools/serve.py 8743 --timetables alpha` serves the copy at `timetables/`, with the newest pack.
 - Without the option there is no archive: every seeded check stays on the pinned feed.
 - **Against the built world:** `python -P -E tools/timetable_archive.py --unplaced` counts the day's tram trips that call at a
-  stop, or run between two stops, that no route of `data/city.routes.json` has (`--all-days`: a row a day). The health
+  stop, or run between two stops, that no route of `data/city.routes.json` has (`--all-days`: a row a day). The page still makes such a trip's route from
+  the track graph and drives it; what is missing is the built route and the stops' records. The health
   report has the newest day's count and says when the world's pin (#1436) is behind the network.
 
 **The host's scheduled task** (Plesk: Websites & Domains → Scheduled Tasks → Add Task, once per target): *Run a PHP
