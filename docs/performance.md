@@ -207,6 +207,24 @@ parameters made again twice a frame (`getParameters`, about 0.45 ms a frame at 5
 target always draws in linear colour and the canvas in sRGB, and the mirror sets its own fog; both are part of a
 program's key.
 
+**The road traffic** (#1481): with the trams' garbage gone, `src/traffic.js` was the largest maker of it, 59 of 177 MB
+a second. The drive is the same bit for bit; only how it is computed changed. Arc A770, 1280 × 720, 2026-12-22, main
+8176a992 and the branch back to back, twice each, alone on the machine; the first two rows from `tools/city_profile.py
+--mode drive --seconds 15` (29 trams near), the others from `tools/cityframe.py --free --run 17 --cpu 1,4 --seconds 40`:
+
+| | main | branch |
+|---|---|---|
+| allocated, all; `src/traffic.js` | 177; 59 MB a second | 112; 12 |
+| the collector | 6.2-6.4 ms a second | 4.6-5.1 |
+| cars and walkers, a step at full speed: free ride; run | 1.9-2.0; 2.2-2.3 ms | 1.2; 1.3-1.4 |
+| the page slowed 4 times, own time a frame: free ride; run | 69-71; 47-53 ms | 50-53; 33-36 |
+| of it cars and walkers with their poses | 26-27; 23-28 ms | 14; 11-13 |
+
+What makes V8 allocate in such code, measured there: a number read from objects of more than one shape comes out as a
+new object each time, so a car or a walker gets every field when it is made (`newCar`, `newWalker`); `length = 0`
+then `push` makes the array's store again; `Math.hypot` allocates its arguments (`src/hypot.js` gives its bits
+without). Of the traffic's 12 MB, `_wayCrossings` (2.9), `_updateWalkers` (2.4) and `addShifted` (1.4) make the most.
+
 ## What the fragments cost
 
 **What the fragments cost** (#705): a weak GPU is short of fragments, not of triangles or draw calls (the testers'
