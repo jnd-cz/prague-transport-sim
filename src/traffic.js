@@ -2734,6 +2734,7 @@ export class Traffic {
   // An AI tram whose body, where it stands or will stand (its stop point within 150 m), lies over car c's way (seq, as _seq
   // gives it) from `from` to `to` m from its middle, its box's width there; or null (#1191)
   _tramInWay(c, seq, from, to) {
+    if (!this.ahead.length && !this.oncoming.length) return null;
     for (const [list, rt] of [[this.ahead, this.route], [this.oncoming, this.back]]) {
       if (!rt) continue;
       for (const t of list) {

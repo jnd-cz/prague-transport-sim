@@ -8,8 +8,6 @@ import { makeCar, fitCar, makeCrowd, makeT3, placeConsist, poseT3, setNextStop, 
 import { setRiggedLevel, FULL_IN, FULL_OUT } from './rigged.js';
 import { indicating } from './indicators.js';
 
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3(), E = new THREE.Euler();
-const NONE = new THREE.Matrix4().makeScale(0, 0, 0); // (an empty walker slot)
 
 export class TrafficView {
   constructor(scene, traffic) {
@@ -134,19 +132,19 @@ export class TrafficView {
   }
 
   // the walkers, one instance each by its slot (a stable colour): fading by growing out of / sinking into the ground
-  // (the instances share one material)
+  // (the instances share one material). Each matrix written in its place: turned about the vertical, then moved (#1481)
   _walkers() {
-    const slots = this.traffic.slots || [];
+    const slots = this.traffic.slots || [], A = this.crowd.instanceMatrix.array;
     let top = 0; // (drawn up to the last slot in use: High's 800 slots are mostly empty where the footways are few)
     for (let i = 0; i < this.walkerSlots; i++) {
-      const w = slots[i];
-      if (!w || w.z === undefined) { this.crowd.setMatrixAt(i, NONE); continue; }
+      const w = slots[i], o = 16 * i;
+      if (!w || w.z === undefined) { for (let k = 0; k < 15; k++) A[o + k] = 0; A[o + 15] = 1; continue; } // (an empty slot)
       top = i + 1;
-      P.set(w.x, w.z - (1 - w.alpha) * 1.8, -w.y);
-      E.set(0, Math.atan2(w.hx, -w.hy), 0);
-      Q.setFromEuler(E);
-      M.compose(P, Q, ONE);
-      this.crowd.setMatrixAt(i, M);
+      const a = Math.atan2(w.hx, -w.hy), c = Math.cos(a), s = Math.sin(a);
+      A[o] = c; A[o + 1] = 0; A[o + 2] = -s; A[o + 3] = 0;
+      A[o + 4] = 0; A[o + 5] = 1; A[o + 6] = 0; A[o + 7] = 0;
+      A[o + 8] = s; A[o + 9] = 0; A[o + 10] = c; A[o + 11] = 0;
+      A[o + 12] = w.x; A[o + 13] = w.z - (1 - w.alpha) * 1.8; A[o + 14] = -w.y; A[o + 15] = 1;
     }
     this.crowd.count = top;
     this.crowd.instanceMatrix.needsUpdate = true;
