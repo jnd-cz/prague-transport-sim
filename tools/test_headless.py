@@ -11,6 +11,7 @@ line game's own trip of line 17 (its trip 40) opened by its trip, 90 s of it twi
 """
 import faulthandler
 import io
+import json
 import os
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -129,6 +130,15 @@ class Jobs(unittest.TestCase):
         ran, _, code = self.main("--lines", "city17", "--checks", "u3", "--seeds", "1,2", "--baseline", result=good)
         self.assertEqual((len(ran), code), (2, 0))
         trees.assert_called_once()
+        # (#735: a run that ended in an error is neither stored nor published; what was stored for it stays)
+        before = json.loads((folder / "base.json").read_text(encoding="utf-8"))
+        self.assertEqual(sorted(before), ["linecity17-u3-seed1", "linecity17-u3-seed2"])
+        with patch.object(headless.baseline_store, "publish") as publish:
+            _, text, code = self.main("--lines", "city17", "--checks", "u3", "--seeds", "2,3", "--baseline", "--publish")
+        self.assertEqual(code, 1)
+        self.assertIn("linecity17-u3-seed2, linecity17-u3-seed3 ended in an error: not stored", text)
+        self.assertEqual(json.loads((folder / "base.json").read_text(encoding="utf-8")), before)
+        self.assertEqual(sorted(publish.call_args.args[1]), sorted(before))
 
     def test_city_is_the_five_routes(self):
         ran, _, _ = self.main("--lines", "city", "--checks", "u3,stops", "--seeds", "1")

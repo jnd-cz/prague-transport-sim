@@ -156,6 +156,23 @@ class ChooseBaseline(unittest.TestCase):
             headless.choose_baseline({}, {}, results, "abcdef0", self.NOW, True, s, pages=2)
             self.assertEqual(s.pages, 2)
 
+    def test_an_errored_run_is_no_baseline_wherever_it_is_stored(self):
+        """#735's review: main's errored run in the local file or the published nightly still served, and the table read
+        'crossingSlab None -> 2 worse; error 1 -> None' with no measurement."""
+        bad, good = {"counts": {"error": 1}, "measured_on": self.NOW}, self.entry(self.NOW, 2)
+        results = {("9", "crossing", 0): {"n": 2}}
+        for local, nightly in (({"line9-crossing": bad}, None), ({}, {"line9-crossing": bad})):
+            s = FakeStore(nightly=nightly, measured={"line9-crossing": good})
+            base, _, stale = self.choose(local, results, s)
+            self.assertEqual((s.asked, base, stale), ([(["9"], ["crossing"])], {"line9-crossing": good}, []))
+            self.assertEqual(row(headless.compare_rows(base, results))[3], "same")
+        # (nothing measured, and the checkpoint's run errored too: no baseline, neither stale nor a move)
+        seeded = {("9", "u3", 1): {"n": 2}}
+        for local, res in (({"line9-crossing": bad}, results), ({"line9-u3-seed1": bad}, seeded)):
+            s = FakeStore(checkpoint={"line9-u3-seed1": dict(bad, measured_on=self.OLD)})
+            base, _, stale = self.choose(local, res, s, measure=False)
+            self.assertEqual((base, stale, row(headless.compare_rows(base, res))[3]), ({}, [], "no baseline"))
+
     def test_older_seeds_of_the_local_file_are_no_part_of_the_spread(self):
         """#735: the local baseline's seeds not asked for, measured on an older main, widened main's spread, so a mean
         outside it read as inside. Extra seeds of this main's stay."""

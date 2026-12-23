@@ -1147,13 +1147,15 @@ def choose_baseline(base, stored_places, results, main_rev, want, measure=True, 
     checkpoint's. pages: how many at once a measurement opens (--jobs), None by its own reckoning.
     Returns (base, places, the runs left on an older baseline)."""
     jobs = {key_of(*job): job for job in results}
+    # (a run of main's that ended in an error is none, wherever it was stored: measured again, #735)
+    base, stored_places = baseline_store.sound(base, stored_places)
     missing = lambda b: {j for j in jobs if (b.get(j) or {}).get("measured_on") != want}  # noqa: E731
     if missing(base):
         # (main's nightly baseline, measured on exactly the merge base's code and data)
         nightly, nightly_places = store.fetch(store.key(want))
         if nightly is not None:
             print(f"note: comparing with main's published baseline of {main_rev[:7]} (the local one is older)")
-            base, stored_places = nightly, nightly_places or {}
+            base, stored_places = baseline_store.sound(nightly, nightly_places)
     base, stored_places = dict(base), dict(stored_places)
 
     def take(counts, places, only):
@@ -1192,9 +1194,9 @@ def choose_baseline(base, stored_places, results, main_rev, want, measure=True, 
     left = seeded()
     named = store.latest_checkpoint(store.checkpoints()) if left else None
     if named:
-        counts, places = store.fetch_checkpoint(named)
-        left &= set(counts or {})
-        take(counts or {}, places or {}, left)
+        counts, places = baseline_store.sound(*store.fetch_checkpoint(named))
+        left &= set(counts)
+        take(counts, places, left)
         print(f"note: {len(left)} seeded runs compare with checkpoint {named}, not with main: main has no baseline at "
               f"{main_rev[:7]}. Read no move from them before the same seeds are run on main at the merge base")
     else:
@@ -1526,7 +1528,7 @@ def main():
         want = trees(main_rev)
         if a.against:
             base, stored_places = baseline_store.fetch_checkpoint(a.against)
-            stored_places = stored_places or {}
+            base, stored_places = baseline_store.sound(base, stored_places)
             print(f"note: comparing with checkpoint {a.against} (measured at {sorted({v.get('commit') for v in base.values()})})")
             stale = []
         else:
@@ -1557,20 +1559,25 @@ def main():
     if a.baseline:
         rev = git("rev-parse", "HEAD")
         measured = trees(rev)
+        bad = sorted(key_of(*job) for job, c in results.items() if c.get("error"))
+        if bad:  # (what an older run stored for them stays, dated by its own trees)
+            print(f"note: {', '.join(bad)} ended in an error: not stored as a baseline")
         for job, c in results.items():
+            if key_of(*job) in bad:
+                continue
             base[key_of(*job)] = {"counts": c, "measured_on": measured, "commit": rev[:7],
                                   "time": time.strftime("%Y-%m-%d %H:%M")}
         os.makedirs(os.path.dirname(BASELINE), exist_ok=True)
         with open(BASELINE, "w", encoding="utf-8") as f:
             json.dump(dict(sorted(base.items())), f, ensure_ascii=False, indent=1)
         stored = load_places()
-        stored.update({key_of(*job): p for job, p in found.items()})
+        stored.update({key_of(*job): p for job, p in found.items() if key_of(*job) not in bad})
         with open(PLACES, "w", encoding="utf-8") as f:  # (one run per line: diffs stay readable)
             rows = (f"{json.dumps(k)}: {json.dumps(v, separators=(',', ':'))}" for k, v in sorted(stored.items()))
             f.write("{\n" + ",\n".join(rows) + "\n}\n")
-        print(f"baseline: {len(results)} runs stored in {os.path.relpath(BASELINE, ROOT)}")
+        print(f"baseline: {len(results) - len(bad)} runs stored in {os.path.relpath(BASELINE, ROOT)}")
         if a.publish:
-            mine = {k: v for k, v in base.items() if v.get("measured_on") == measured}
+            mine = {k: v for k, v in base.items() if v.get("measured_on") == measured and not baseline_store.errored(v)}
             where = {k: v for k, v in stored.items() if k in mine}
             if not a.checkpoint or baseline_store.WORLD.match(a.checkpoint):
                 baseline_store.publish(baseline_store.key(measured), mine, where)

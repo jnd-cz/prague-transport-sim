@@ -166,14 +166,20 @@ def errored(v):
     return isinstance(v, dict) and bool((v.get("counts") or {}).get("error"))
 
 
+def sound(counts, places):
+    """(counts, places) without the runs that ended in an error: they measured nothing, and a comparison read the
+    branch's counts against theirs ("crossingSlab None -> 2 worse", #735)."""
+    counts = {j: v for j, v in (counts or {}).items() if not errored(v)}
+    return counts, {j: v for j, v in (places or {}).items() if j in counts}
+
+
 def kept(k):
     """(counts, places) this machine measured on demand under this key ({}, {} when none); a run that ended in an error
     is no measurement (kept as one before #735, it was every later comparison's)."""
     try:
         with open(os.path.join(_kept_dir(), f"{k}.json"), encoding="utf-8") as f:
             o = json.load(f)
-        counts = {j: v for j, v in o["counts"].items() if not errored(v)}
-        return counts, {j: v for j, v in o["places"].items() if j in counts}
+        return sound(o["counts"], o["places"])
     except (OSError, ValueError, KeyError):
         return {}, {}
 
