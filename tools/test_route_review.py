@@ -1,0 +1,233 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The shown routes read on the orthophoto (tools/route_review.py, #1487): python -P -E tools/test_route_review.py"""
+import json
+import math
+import os
+import re
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
+import route_review as R  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+QUIET = {"log": lambda *a: None}
+CAR = {"id": "car@7+>9", "x": 105.0, "y": 210.0, "s": 10.0, "src": "rule", "stop": [104.0, 205.0], "heading": [0.0, 1.0]}
+TRAM = {"id": "55@12-#2", "x": 103.0, "y": 212.0, "s": 12.0, "src": "rule", "stop": [100.0, 206.0], "heading": [0.0, 1.0]}
+GAP = {"id": "catenary_pole:rule:1,2", "x": 95.0, "y": 215.0, "s": 15.0, "src": "rule:placement", "by": "gap"}
+
+
+def doc(ride, picture, at, things):
+    """A picture's .json: 44 x 50 m at 20 px a metre, our tram running north."""
+    return {"ride": ride, "picture": picture, "s": 20.0 + 40 * picture, "at": at, "heading": [0.0, 1.0], "scale": 20,
+            "size": [880, 1000], "things": things}
+
+
+def fault(picture, cls, ids, text="read", real=None, sure="high", ride="drive"):
+    return {"ride": ride, "picture": picture, "class": cls, "things": [], "ids": ids, "text": text, "real_px": real, "sure": sure}
+
+
+def folder(root, faults, checked=None):
+    """The reading folder of two pictures that overlap, the drive's 0 and 1, read by one reader each."""
+    for sub in ("drive", "ride", "read"):
+        os.makedirs(os.path.join(root, sub), exist_ok=True)
+    things = {"C1": CAR, "T1": TRAM, "P1": GAP}
+    files = {"drive/000.json": doc("drive", 0, [100.0, 200.0], things), "drive/001.json": doc("drive", 1, [100.0, 220.0], things)}
+    for k in (0, 1):
+        files[f"read/drive-{k}.json"] = {"read": [{"ride": "drive", "picture": k, "hard": "shadow" if k else ""}],
+                                         "faults": [f for f in faults if f["picture"] == k]}
+    if checked is not None:
+        files["checked.json"] = checked
+    for name, d in files.items():
+        with open(os.path.join(root, name), "w", encoding="utf-8") as f:
+            json.dump(d, f)
+    return root
+
+
+class Reading(unittest.TestCase):
+    def test_a_pixel_of_the_right_half_is_a_place(self):
+        d = doc("drive", 0, [100.0, 200.0], {})
+        self.assertEqual(R.pixel_place(d, 888 + 440, 500), (100.0, 200.0))        # (the middle)
+        self.assertEqual(R.pixel_place(d, 888 + 440 + 40, 500 - 100), (102.0, 205.0))    # (2 m right, 5 m on)
+        east = {**d, "heading": [1.0, 0.0]}
+        self.assertEqual(R.pixel_place(east, 888 + 440 + 40, 500 - 100), (105.0, 198.0))
+
+    def test_the_view_and_the_pixel_place_agree(self):
+        class Straight:
+            at = staticmethod(lambda s: (100.0, 200.0))
+            heading = staticmethod(lambda s: (0.6, 0.8))
+        v = R.View(Straight, 0.0)
+        d = {**doc("drive", 0, [100.0, 200.0], {}), "heading": [0.6, 0.8]}
+        x, y = 107.3, 191.2
+        a, b = v.px(x, y)
+        got = R.pixel_place(d, a + v.w + 8, b)
+        self.assertLess(math.dist(got, (x, y)), 1e-9)
+
+    def test_a_fault_has_the_rule_of_its_thing(self):
+        car, gap = {"kind": "car"}, {"kind": "support", "by": "gap"}
+        self.assertEqual(R.rule_of("head_in_road", [car]), "car-pole")
+        self.assertEqual(R.rule_of("head_in_road", [{"kind": "tram"}]), "tram-pole")
+        self.assertEqual(R.rule_of("head_in_road", [{"kind": "tram", "src": "fact"}]), "fact")    # (the maintainer's mark, not the rule's)
+        self.assertEqual(R.rule_of("stop_line_off", [{"kind": "tram", "src": "fact"}]), "tram-line")
+        self.assertEqual(R.rule_of("support_false", [gap]), "support-gap")
+        self.assertEqual(R.rule_of("support_false", [{"kind": "support", "by": "across"}]), "support-place")
+        self.assertEqual(R.rule_of("zebra_missing", []), "zebra-osm")
+        for cls, (_, by) in R.CLASSES.items():
+            self.assertLessEqual(set(by.values()), set(R.RULES), cls)
+
+    def test_the_rules_name_files_and_functions_that_are_there(self):
+        for key, (where, _) in R.RULES.items():
+            if not where:
+                continue
+            path = where.split()[0]
+            with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+                text = f.read()
+            for name in re.findall(r"[A-Za-z_][\w.]*", re.sub(r"\(.*", "", where[len(path):])) if path.endswith(".py") else ():
+                if name in ("signal", "rules"):
+                    continue
+                self.assertRegex(text, rf"(def|class) {name.split('.')[-1]}\b", f"{key}: {name}")
+            for name in re.findall(r"\b[A-Z][A-Z_]{3,}\b", where):
+                self.assertIn(name, text, f"{key}: {name}")
+
+    def test_windows_cover_the_way(self):
+        w = R.windows(1483.0)
+        self.assertLessEqual(max(b - a for a, b in zip(w, w[1:])), R.STEP)
+        self.assertLessEqual(w[0] - R.LONG / 2, 0)
+        self.assertGreaterEqual(w[-1] + R.LONG / 2, 1483.0)
+
+
+class Gather(unittest.TestCase):
+    def gather(self, faults, checked=None):
+        with tempfile.TemporaryDirectory() as t:
+            return R.gather(folder(t, faults, checked), **QUIET)
+
+    def test_a_fault_two_pictures_show_is_one_the_surer_reading_kept(self):
+        got = self.gather([fault(0, "head_in_road", [CAR["id"]], "maybe", sure="low"),
+                           fault(1, "head_in_road", [CAR["id"]], "sure", sure="high"),
+                           fault(0, "stop_line_off", [CAR["id"]])])
+        self.assertEqual([(f["class"], f["text"], f["rule"]) for f in got["faults"]],
+                         [("head_in_road", "sure", "car-pole"), ("stop_line_off", "read", "car-line")])
+        self.assertEqual(got["faults"][0]["id"], "head_in_road:car@7+>9")
+        self.assertEqual(got["read"]["drive"], {"0": "", "1": "shadow"})
+
+    def test_things_unnamed_are_one_by_their_place(self):
+        # (picture 1's middle lies 20 m on: the same place 400 px lower in it)
+        near = [fault(0, "head_missing", [], real=[1328, 400]), fault(1, "head_missing", [], real=[1338, 800])]
+        far = fault(1, "head_missing", [], real=[1328, 300])
+        got = self.gather([*near, far])
+        self.assertEqual([f["place"] for f in got["faults"]], [[100.0, 205.0], [100.0, 230.0]])
+        self.assertEqual({f["rule"] for f in got["faults"]}, {"car-head"})
+
+    def test_the_second_reading_drops_changes_and_adds(self):
+        faults = [fault(0, "head_in_road", [CAR["id"]]), fault(0, "support_false", [GAP["id"]]), fault(0, "head_off", [TRAM["id"]], real=[1400, 400])]
+        got = self.gather(faults, {
+            "head_in_road:car@7+>9": {"class": "head_false"},
+            f"support_false:{GAP['id']}": {"drop": "it stands there"},
+            f"head_off:{TRAM['id']}": {"sure": "low"},
+            "zebra_missing:1,2": {"class": "zebra_missing", "ride": "ride", "s": 3, "x": 1.0, "y": 2.0, "place": [1.0, 2.0], "text": "added"}})
+        self.assertEqual([(f["id"], f["rule"], f["sure"]) for f in got["faults"]],
+                         [("head_false:car@7+>9", "car-head", "high"), (f"head_off:{TRAM['id']}", "tram-pole", "low"),
+                          ("zebra_missing:1,2", "zebra-osm", "high")])
+        self.assertEqual([(f["id"], f["drop"]) for f in got["dropped"]], [(f"support_false:{GAP['id']}", "it stands there")])
+
+    def test_the_table_counts_by_rule_the_most_first(self):
+        got = self.gather([fault(0, "head_in_road", [CAR["id"]]), fault(0, "support_false", [GAP["id"]]), fault(0, "support_in_road", [GAP["id"]])])
+        self.assertEqual(R.table(got), [("support-gap", {"support_false": {"drive": 1}, "support_in_road": {"drive": 1}}, 2, 2),
+                                        ("car-pole", {"head_in_road": {"drive": 1}}, 1, 1)])
+        lines = []
+        R.printed(got, log=lines.append)
+        self.assertIn("3 faults, 0 readings dropped", lines[-1])
+
+
+def three(root):
+    """The cards of a car's pole off its place, a tram's stop line, a false support and a zebra across the tracks."""
+    with tempfile.TemporaryDirectory() as t:
+        got = R.gather(folder(t, [fault(0, "head_off", [CAR["id"]], real=[1328 + 100, 300]),
+                                  fault(0, "stop_line_off", [TRAM["id"]], real=[1328, 420]),
+                                  fault(0, "support_false", [GAP["id"]]), fault(0, "support_missing", [], real=[1128, 400]),
+                                  fault(0, "zebra_tracks", [], real=[1328, 100])]), **QUIET)
+    os.makedirs(os.path.join(root, "reports", "review"))
+    os.makedirs(os.path.join(root, "reports", "reviews"))
+    return R.write_set(got, "g", root, **QUIET)
+
+
+class Cards(unittest.TestCase):
+    def test_a_card_offers_what_its_fault_can_be_answered_with(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = three(t)
+        self.assertEqual((d["issue"], d["line"], d["answer_key"], d["graph"]), (1487, "city", "id", "g"))
+        by = {c["fault"]: c for c in d["findings"]}
+        self.assertEqual(len({c["id"] for c in d["findings"]}), 5)
+        self.assertEqual(by["head_off"]["options"], [R.AS_READ, R.FINE, R.ELSE, R.UNSURE])
+        self.assertEqual(by["head_off"]["place_options"], {R.ELSE: 1})
+        self.assertEqual([m["color"] for m in by["head_off"]["marks"]], [R.OURS, R.READ])
+        self.assertEqual(by["support_false"]["options"][0], R.NONE_THERE)
+        self.assertEqual((by["zebra_tracks"]["options"], by["zebra_tracks"]["place_options"]), ([R.SO, R.FINE, R.UNSURE], {}))
+        # a stop line's card marks the line, not the pole
+        self.assertEqual([by["stop_line_off"]["marks"][0][k] for k in "xy"], TRAM["stop"])
+        # a card says whether its answer becomes a fact (docs/review.md)
+        facts = {k for k, c in by.items() if c["info"].endswith("becomes a fact of this place.")}
+        self.assertEqual(facts, {"head_off", "stop_line_off", "support_missing"})
+        self.assertTrue(all(c["info"].endswith("no fact of this place is written.") for k, c in by.items() if k not in facts))
+
+    def imported(self, answers, truth):
+        with tempfile.TemporaryDirectory() as t:
+            by = {c["fault"]: c for c in three(t)["findings"]}
+            os.makedirs(os.path.join(t, "data"))
+            path = os.path.join(t, "data", "truth.json")
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(truth, f, indent=1)
+                f.write("\n")
+            items = {str(i): {"kind": R.KIND, "id": by[k]["id"], "x": by[k]["x"], "y": by[k]["y"], "t": 1798000000000, **a}
+                     for i, (k, a) in enumerate(answers)}
+            with open(os.path.join(t, "reports", "reviews", "line17.json"), "w", encoding="utf-8") as f:
+                json.dump({"items": items}, f)
+            log = []
+            counts = [R.do_import(t, log=log.append) for _ in range(2)]    # (twice: the same facts, none doubled)
+            self.assertEqual(*counts)
+            with open(path, encoding="utf-8") as f:
+                return json.load(f), counts[0], log
+
+    def test_the_answers_become_facts_of_heads_and_poles_only(self):
+        old = {"id": "car@7+>9", "kind": "car", "head": True, "pole": [1.0, 1.0], "class": "car/spot", "answer": "right", "source": "before"}
+        empty = {"other": 1, "tramSignals": {"note": "n", "facts": []}, "streetHeads": {"note": "s", "facts": [old]},
+                 "tractionPoles": {"note": "p", "poles": [{"id": "z", "x": 0.0, "y": 0.0, "source": "q"}], "walls": [3]}}
+        t, counts, log = self.imported([("head_off", {"v": R.AS_READ}), ("stop_line_off", {"v": R.ELSE, "px": 101.234, "py": 207.0, "note": "seen"}),
+                                        ("support_missing", {"v": R.AS_READ}), ("support_false", {"v": R.NONE_THERE}),
+                                        ("zebra_tracks", {"v": R.SO})], empty)
+        self.assertEqual(counts, {"streetHeads": 1, "tramSignals": 1, "tractionPoles": 1})
+        car, = t["streetHeads"]["facts"]    # (the older answer keeps its class and source, the pole is the new one)
+        self.assertEqual((car["pole"], car["class"], car["answer"], car["head"]), ([105.0, 210.0], "car/spot", "right", True))
+        self.assertTrue(car["source"].startswith("before; the maintainer's answer, reports/review/first-rides.json ("))
+        self.assertEqual(car["source"].count(R.SET), 1)
+        tram, = t["tramSignals"]["facts"]
+        self.assertEqual({k: tram[k] for k in ("id", "node", "edge", "dir", "toward", "head", "at")},
+                         {"id": "55@12-", "node": 55, "edge": 12, "dir": -1, "toward": [0.0, 1.0], "head": True, "at": [101.23, 207.0]})
+        self.assertNotIn("pole", tram)
+        self.assertIn("note: seen", tram["source"])
+        self.assertEqual([(p["x"], p["y"]) for p in t["tractionPoles"]["poles"]], [(90.0, 205.0), (0.0, 0.0)])
+        self.assertEqual((t["tractionPoles"]["walls"], t["tractionPoles"]["note"], t["other"]), ([3], "p", 1))
+        self.assertEqual(sum(R.RULE_S in line for line in log), 4)    # (the false support and the zebra, both times)
+
+    def test_a_tram_heads_fact_of_an_earlier_graph_takes_the_answer(self):
+        """One fact a head: the node and the way the tram runs say which, the edge's number changes with the graph."""
+        old = {"id": "55@3-", "node": 55, "edge": 3, "dir": -1, "toward": [0.1, 0.99], "head": True, "pole": [9.0, 9.0], "answer": "a", "source": "b"}
+        back = {**old, "id": "55@3+", "dir": 1, "toward": [-0.1, -0.99]}
+        t, _, _ = self.imported([("stop_line_off", {"v": R.AS_READ})], {"tramSignals": {"note": "", "facts": [back, old]}})
+        facts = {f["id"]: f for f in t["tramSignals"]["facts"]}
+        self.assertEqual(set(facts), {"55@3-", "55@3+"})
+        self.assertEqual(facts["55@3+"], back)
+        self.assertEqual((facts["55@3-"]["at"], facts["55@3-"]["pole"], facts["55@3-"]["edge"]), ([100.0, 204.0], [9.0, 9.0], 3))
+
+    def test_an_answer_that_settles_nothing_writes_nothing(self):
+        empty = {k: {"note": "", p: []} for k, p in (("tramSignals", "facts"), ("streetHeads", "facts"), ("tractionPoles", "poles"))}
+        t, counts, log = self.imported([("head_off", {"v": R.ELSE}), ("stop_line_off", {"v": R.FINE}), ("support_missing", {"v": R.UNSURE}),
+                                        ("support_false", {"v": R.NONE_THERE, "x": 300.0})], empty)
+        self.assertEqual((t, counts), (empty, {}))
+        self.assertEqual(sum("its place was not placed" in line or "does not hold" in line or line.endswith("unsure") or "moved" in line
+                             for line in log), 8)
+
+
+if __name__ == "__main__":
+    unittest.main()

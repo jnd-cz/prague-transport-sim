@@ -9,7 +9,7 @@
 - [The review directory](#the-review-directory)
 - [Review mode](#review-mode): [Street network](#street-network) · [Layers](#layers) · [Answers](#answers)
 - [Review findings files](#review-findings-files)
-- [Working with answers](#working-with-answers): [Sidewalks and track surfaces](#sidewalks-and-track-surfaces) · [Loops and lanes](#loops-and-lanes) · [Stops and placement](#stops-and-placement) · [Structure heights](#structure-heights) · [Survey ground](#survey-ground)
+- [Working with answers](#working-with-answers): [Sidewalks and track surfaces](#sidewalks-and-track-surfaces) · [Loops and lanes](#loops-and-lanes) · [Stops and placement](#stops-and-placement) · [A shown route read on the orthophoto](#a-shown-route-read-on-the-orthophoto) · [Structure heights](#structure-heights) · [Survey ground](#survey-ground)
 - [Inspect mode](#inspect-mode)
 - [The free cameras](#the-free-cameras)
 - [Dev switches](#dev-switches)
@@ -234,6 +234,16 @@ card says), on the photo or the surface; the layer *Card lines* hides them (#117
 level plane at the card's height, the world hidden, the city's track graph over it, so a click lands on the photo's
 pixel where the ground slopes or a bridge spans (Libeňský most, the estakáda to Barrandov). Draped, a click lands on
 the photo and the pins stand on it.
+
+### A shown route read on the orthophoto
+
+`?line=17&review=reports/review/first-rides.json` asks about what the two first rides pass (#1487, the beta's gate 4):
+each card is a place where the build was read wrong on IPR's photo, ours marked yellow and the place read blue, with
+the class of the fault and the rule that makes it. `tools/route_review.py` draws the close-ups (`--pictures`), brings
+the readers' files together and draws the sheets for a second reading (`--gather`), counts the faults by class and by
+rule (`--table`) and writes the set (`--cards`). `--import` takes the answers with a place into `data/truth.json`: a
+head's pole or stop line (`tramSignals`, `streetHeads`) and an overhead-line pole (`tractionPoles`). The other cards
+confirm or refute a reading for the rule to mend and say so; they write no fact.
 
 ### Structure heights
 
