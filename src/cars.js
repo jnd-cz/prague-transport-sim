@@ -223,7 +223,7 @@ export class Cars {
     if (trafficView) for (const [c, m] of trafficView.cars) this._box(m, c.id === undefined ? c : `t${c.id}`, c.id ?? 0);
     const game = gameView?.game;
     if (game) {
-      game.obstacles.forEach((o, k) => { if (o.type === 'parked') this._box(gameView.obstacles.get(o), o, 50000 + k, o.state === 'idle' || o.state === 'waiting'); });
+      game.obstacles.forEach((o, k) => { if (o.type === 'parked') this._box(gameView.obstacles.get(o), o, o.plate ?? 50000 + k, o.state === 'idle' || o.state === 'waiting'); });
       game.signals.forEach((sig, i) => (sig.cars || []).forEach((c) => this._box(gameView.crossCars.get(c), c, 60000 + i * 100 + c.model)));
     }
     const t = game ? game.clock : 0, sweep = ++this.sweep;

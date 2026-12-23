@@ -22,24 +22,26 @@
 //   kept ours from ever standing near enough. It drives off as a car of the traffic, on its lane, and a person who is
 //   across goes on as one of the traffic's walkers. A person does not step out right before a car or a timetable tram that
 //   could not stop.
-import { PARKED_LAT, POINTS, SEEN, SIDE, atCrossing, betweenStops, clearOf, meets, newObstacle, setsOff, stepObstacle } from './obstacles.js';
+import { AFTER_STOP as FROM, BEFORE_STOP as TO, HURRY, PACE, PARKED_LAT, POINTS, SEEN, SIDE, STOPS_FOR, atCrossing, betweenStops, clearOf, meets, newObstacle, setsOff, stepObstacle } from './obstacles.js';
 import { LEVEL_APART, carPose, walkAt, walkPoint } from './traffic.js';
 import { nearS } from './footways.js';
 import { trackView } from './trackView.js';
 import { rng } from './random.js';
 import { t } from './i18n.js';
 
-const FROM = 40, TO = 60;           // m past a stop and before the next where one between them may be (src/game.js _initObstacles)
+export const GUESTS = 8;             // the walkers' slots kept for people across and gone on (Traffic.guestSlots)
 const DRAW = 450, PLACE = 350, NEAR = 150, NEAR_START = 40; // m ahead: drawn, put in the world, no nearer than (at the start)
 const PLACE_CAR = 220;               // m: a parked car later than a person: from PLACE on, 5 of 45 held the cars behind it over a minute before our tram came
 const AGAIN = 25;                   // m on (or steps, standing at the start) before a place not ready is tried again
 const EVERY = 5;                    // m between the places looked at for a parked car
 const LANE_LEFT = 1, LANE_RIGHT = 4.5, LANE_ALONG = 0.94, LANE_END = 4; // m: a lane's middle this far left and right of the track's, along it (cosine), and not at its ends
-const EDGE = 2.6;                   // m from the track's centre a person waits at its edge: outside what the autopilot stops for
+const EDGE = STOPS_FOR + 0.1;       // m from the track's centre a person waits at its edge: outside what the autopilot stops for
+const ACROSS = EDGE + 1.6;          // m from there until they are out of the tram's way (src/obstacles.js meets)
 const WALK_NEAR = EDGE, WALK_FAR = 15, WALK_ASIDE = 4; // m from the track's centre a footway is looked for, and along it from the place
-const WALK_PACE = 1.3;              // m/s (src/obstacles.js newObstacle's speed)
 const LOOK = 60;                    // m either way another place with a footway is looked for between two stops
-const CROWD = 12;                   // m a parked car keeps from a car or a tram as it is put there
+const CROWD = 12, CAR_BRAKE = 3, TRAM_BRAKE = 1; // a parked car is put no nearer a car or a tram than this (m), nor before one that could not stop for it (m/s²)
+const TRAM_GAIN = 1;                // m/s²: a tram going counts as gathering speed: one just off its stop came into a person crossing before it (route 17 s 2062, seed 13)
+const CARS_WAIT = 30;               // s a car stands behind one before its driver comes back for it: under a minute with the line's 10 to 24 s
 const QUEUE = 200;                  // m behind it our tram may stand, cars between, for its driver to come back
 const KEPT = 40;                    // m before our moving tram a person held back by the traffic no longer steps out
 const LEFT = 60;                    // m behind our tail one is let go
@@ -61,7 +63,7 @@ export class CityObstacles {
     this.passes = new Map();              // off a run: how often each pair of stops was passed
     this.stops = null;                    // (the game's list of them the gaps were read from)
     this.start = ride.s; this.steps = 0;
-    this.people = 0;
+    this.people = 0; this.made = 0;
     this.log = [];
     this.counts = { gaps: 0, between: 0, crossings: 0, jaywalkers: 0, parked: 0, pedestrian: 0, noLane: 0, rule: 0, crowded: 0, tunnel: 0, late: 0, stayed: 0, edge: 0, drivenOn: 0, walkedOn: 0, hit: 0, bell: 0 };
     this.hf = (x, y) => traffic.ground.surface(x, y);
@@ -91,6 +93,7 @@ export class CityObstacles {
     if (was === 'idle') {
       if (d < -tram.length - LEFT) { this._letGo(ob); return; }
       if (!parked && setsOff(ob, d, tram.v) && !this._clear(ob)) {
+        ob.late = true;
         if (d < KEPT && tram.v > 1) { this.counts.stayed++; this._letGo(ob); }
         return;
       }
@@ -106,11 +109,12 @@ export class CityObstacles {
   }
 
   // whether a parked car's driver comes back for others than our tram near it: ours standing farther behind with cars between,
-  // or a timetable's tram standing for it
+  // a timetable's tram standing for it, or a car that has stood behind it CARS_WAIT s
   _held(ob, d, s, v) {
     if (d >= SEEN && d < QUEUE && v < 0.1) for (const c of this.game.carsOnTrack) if (c.s > s && c.s < ob.s) return true;
-    const trams = this.traffic?._othersNow;
+    const T = this.traffic, trams = T?._othersNow;
     if (trams) for (let i = 0; i < trams.length; i++) if (trams[i].by === ob && trams[i].v < 0.1) return true;
+    if (T) for (let i = 0; i < T.cars.length; i++) { const c = T.cars[i]; if (c.active && c.waitFor === ob && c.stood >= CARS_WAIT) return true; }
     return false;
   }
 
@@ -124,18 +128,20 @@ export class CityObstacles {
       if (c.active && c.pose && comes(p, ob, c.pose, c.vNow ?? 0, c.half, 4)) return false;
     }
     const trams = T._othersNow || [];
-    for (let i = 0; i < trams.length; i++) for (let k = 0; k < trams[i].boxes.length; k++) if (comes(p, ob, trams[i].boxes[k], trams[i].v, 7.2, 1)) return false;
+    for (let i = 0; i < trams.length; i++) for (let k = 0; k < trams[i].boxes.length; k++) if (comes(p, ob, trams[i].boxes[k], trams[i].v, 7.2, TRAM_BRAKE, TRAM_GAIN)) return false;
     return true;
   }
 
-  // whether a person coming to the track stops at its edge: our tram is alongside, or nearer than one who set off by the line's
-  // rule would have it there (setsOff: 55 m and 2 s of its way before SIDE, about 2.7 s from there to the edge) and too near
-  // to stop. The line's people never come to that; here one held back by the traffic, or with a way longer than the line's
-  // before a tram that changed its speed, would step right before it. They go on when it has passed or stands
+  // whether a person coming to the track stops at its edge: our tram is alongside, or at the speed it has now it would be there
+  // before they are across (3 m to spare). It need not brake for one who steps out after that, whatever the rails' grip.
+  // Not one who comes there in the line's time (setsOff: 55 m and 2 s of the tram's way before SIDE, 2.6 s from there to
+  // the edge, so 55 m less 0.7 s of its way are left): that is the line's walker, for whom the driver brakes. Only one held
+  // back by the traffic (`late`), or before a tram that went faster since. They go on when it has passed or stands.
+  // Decided once, as they come to the edge (`edge`: null before it): asked again, one already past it was drawn back to it
   _atEdge(ob, d, tram) {
     const lat = Math.abs(ob.lat), v = tram.v;
-    if (ob.lat * ob.dir >= 0 || lat > EDGE || lat < EDGE - 0.5) return false;
-    const stay = (d > -tram.length - 1 && d < Math.min(50 - 0.7 * v, 4 + v / 2 + (v * v) / 4)) || (ob.edge && !this._clear(ob));
+    if (ob.edge === false || ob.lat * ob.dir >= 0 || lat > EDGE || lat < EDGE - 0.5) return false;
+    const stay = (d > -tram.length - 1 && d < Math.min(3 + (v * ACROSS) / (ob.rung ? HURRY : ob.speed), ob.late || ob.edge ? Infinity : 50 - 0.7 * v)) || (ob.edge === true && !this._clear(ob));
     if (stay && !ob.edge) this.counts.edge++;
     ob.edge = stay;
     ob.there = !stay; // (out of the others' way there)
@@ -165,7 +171,7 @@ export class CityObstacles {
     for (const ob of this.waiting) ob.s = ob.gap.a + ob.rel;
     for (const ob of this.list) {
       const p = this.way.at(ob.s, AT);
-      if (Math.abs(p.x - ob.tx) + Math.abs(p.y - ob.ty) > 1 && ob.state !== 'walking') this._letGo(ob);
+      if (Math.abs(p.x - ob.tx) + Math.abs(p.y - ob.ty) > 1) this._letGo(ob);
     }
   }
   _passed(g) { if (g.pair) this.passes.set(g.pair, (this.passes.get(g.pair) || 0) + 1); }
@@ -222,8 +228,8 @@ export class CityObstacles {
 
   // (what the city's have besides the rules' own fields, in one order; `walk`: a person is told from a car by it, src/waits.js)
   _made(ob, kind, gap, rand) {
-    Object.assign(ob, { gap, rel: ob.s - gap.a, rand, kind, tryAt: ob.type === 'parked' ? PLACE_CAR : PLACE, there: false, x: 0, y: 0, z: NaN, hx: 1, hy: 0, tx: 0, ty: 0, zx: Infinity, zy: 0,
-      pose: { z: 0, pitch: 0, roll: 0 }, level: 0, lane: null, laneS: 0, laneD: 0, near: null, far: null, edge: false, person: null, from: null, moved: 0, age: 0 });
+    Object.assign(ob, { gap, rel: ob.s - gap.a, rand, kind, plate: 50000 + this.made++, tryAt: ob.type === 'parked' ? PLACE_CAR : PLACE, there: false, x: 0, y: 0, z: NaN, hx: 1, hy: 0, tx: 0, ty: 0, zx: Infinity, zy: 0,
+      pose: { z: 0, pitch: 0, roll: 0 }, level: 0, lane: null, laneS: 0, laneD: 0, near: null, far: null, edge: null, late: false, person: null, from: null, moved: 0, age: 0 });
     if (ob.type === 'pedestrian') { ob.walk = null; ob.person = { key: `obstacle ${++this.people}`, n: (hash(`${gap.key} ${kind}`) ^ ob.model) >>> 0 }; }
     return ob;
   }
@@ -289,7 +295,7 @@ export class CityObstacles {
       const L = T && this._laneAt(ob.s), p = this.way.at(ob.s, AT);
       if (T && !L) { N.noLane++; this._note(ob, 'the lane is gone'); return null; } // (the route went another way since)
       const x = p.x - p.hy * ob.lat, y = p.y + p.hx * ob.lat;
-      if (T && this._crowd(x, y)) { if (last) { N.crowded++; this._note(ob, 'no room among the cars'); return null; } return false; }
+      if (T && this._crowd(x, y, L.lane, ob.half)) { if (last) { N.crowded++; this._note(ob, 'no room among the cars'); return null; } return false; }
       if (L) { const s = nearS(L.lane.path, x, y), q = L.lane.path.at(s, Q); ob.lane = L.lane; ob.laneS = s; ob.laneD = (x - q.x) * q.hy - (y - q.y) * q.hx; }
       ob.from = L ? 'lane' : 'rule';
       return true;
@@ -312,18 +318,23 @@ export class CityObstacles {
       ob.near = f; ob.lat = f.lat;
       ob.far = this._footway(ob.s, -Math.sign(f.lat)) || null;
       if (ob.far) ob.past = Math.abs(ob.far.lat);
-      ob.lead = (Math.abs(f.lat) - SIDE) / WALK_PACE;
+      ob.lead = (Math.abs(f.lat) - SIDE) / PACE;
       ob.turn = f.lat < 0 ? Math.PI / 2 : -Math.PI / 2;
     } else N.rule++;
     ob.from = f ? 'footway' : 'rule';
     return true;
   }
 
-  // whether a car or a tram is within CROWD m of a point
-  _crowd(x, y) {
-    const T = this.traffic;
-    if (T.cars.some((c) => c.active && c.pose && Math.hypot(c.pose.x - x, c.pose.y - y) < CROWD)) return true;
-    return (T._othersNow || []).some((o) => o.boxes.some((b) => Math.hypot(b.x - x, b.y - y) < CROWD));
+  // whether a car or a tram is within CROWD m of a point on `lane` where a car half long would stand, or comes to it too near to
+  // stop: along the lane, or straight on
+  _crowd(x, y, lane, half) {
+    const T = this.traffic, at = nearS(lane.path, x, y);
+    const near = (b, v, l, brake, along = null) => {
+      const dx = x - b.x, dy = y - b.y, u = along ?? dx * b.hx + dy * b.hy;
+      return Math.hypot(dx, dy) < CROWD || (u > 0 && u - l - half < 2 + v + (v * v) / (2 * brake) && (along !== null || Math.abs(dy * b.hx - dx * b.hy) < 3));
+    };
+    if (T.cars.some((c) => c.active && c.pose && near(c.pose, c.vNow ?? 0, c.half, CAR_BRAKE, c.path === lane.path ? at - c.s : null))) return true;
+    return (T._othersNow || []).some((o) => o.boxes.some((b) => near(b, o.v, 7.2, TRAM_BRAKE)));
   }
 
   _enter(ob) {
@@ -340,6 +351,7 @@ export class CityObstacles {
     const p = this.way.at(ob.s, AT), T = this.traffic, c = Math.cos(ob.turn), n = Math.sin(ob.turn);
     ob.x = p.x - p.hy * ob.lat; ob.y = p.y + p.hx * ob.lat;
     ob.hx = p.hx * c - p.hy * n; ob.hy = p.hy * c + p.hx * n;
+    if (ob.state === 'leaving') { ob.tx = p.x; ob.ty = p.y; } // (it drives on by the line's rule)
     if (ob.type === 'parked') {
       ob.there = true;
       if (ob.lane && ob.state !== 'leaving') { const q = ob.lane.path.at(ob.laneS, Q); ob.hx = q.hx; ob.hy = q.hy; }
@@ -357,9 +369,10 @@ export class CityObstacles {
   }
 
   // ------------------------------------------------------------------ on into the traffic
-  // a parked car driven off by its driver: a car of the traffic; false where it cannot be one
+  // a parked car driven off by its driver: a car of the traffic; false where it stands on no lane
   _driveOn(ob) {
-    if (!ob.lane || !this.traffic.carAt(ob.lane, ob.laneS, ob.laneD, ob.model, ob.carType)) return false;
+    if (!ob.lane) return false;
+    this.traffic.carAt(ob.lane, ob.laneS, ob.laneD, ob.model, ob.carType, ob.rand);
     ob.state = 'gone';
     this.counts.drivenOn++;
     return true;
@@ -369,7 +382,7 @@ export class CityObstacles {
     const T = this.traffic;
     ob.state = 'gone';
     if (!f || f.walk.gone) return;
-    const w = T.walkerAt(f.walk, f.s, ob.rand() < 0.5 ? 1 : -1, null, 1, ob.person);
+    const w = T.walkerAt(f.walk, f.s, ob.rand() < 0.5 ? 1 : -1, null, 1, ob.person, ob.rand);
     if (!w) return;
     w.side = f.side;
     w.carry = [ob.x - f.x, ob.y - f.y]; w.carryAt = 0;
@@ -397,12 +410,14 @@ export class CityObstacles {
 }
 
 // whether a body (its middle and heading in b, half its length, v m/s, braking at `brake`) is over the way of `ob` across the
-// track at p, or comes to it too near to stop
-function comes(p, ob, b, v, half, brake) {
+// track at p, or comes to it too near to stop, or (`gain`: going, and faster by that much) before they are past it
+function comes(p, ob, b, v, half, brake, gain = 0) {
   const along = b.hx * p.hx + b.hy * p.hy;
   if (Math.abs(along) < 0.3) return false;
   const u = ((p.x - b.x) * p.hx + (p.y - b.y) * p.hy) / along; // (m along its heading to that way)
-  if (u < -half - 0.5 || u - half > v + (v * v) / (2 * brake) + 1) return false;
+  if (u < -half - 0.5) return false;
   const lat = (b.y + u * b.hy - p.y) * p.hx - (b.x + u * b.hx - p.x) * p.hy, dir = ob.lat < 0 ? 1 : -1;
+  const t = gain && v > 0.3 ? (Math.abs(lat - ob.lat) + 2) / PACE : 0; // (s until they are past it)
+  if (u - half > 1 + Math.max(v + (v * v) / (2 * brake), v * t + (gain * t * t) / 2)) return false;
   return (lat - ob.lat) * dir > -1 && lat * dir < ob.past + 1;
 }

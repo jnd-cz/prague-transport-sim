@@ -76,7 +76,7 @@ function watchers(A, checks, R, load) {
 // trams near as vehicles of its look, each car of a set as its model stands; the traffic's models posed after each step,
 // as the line game's run does
 // (src/run.js stepTraffic), where the city's page poses them only in its frames
-function cityTrafficWatch(A) {
+export function cityTrafficWatch(A) {
   const X = A.traffic;
   if (!X) throw new Error('no traffic on this ride (&traffic=off, &cars=0, or no data/city.lanes.json): no traffic check');
   const ride = A.ride, at = (s) => { const q = ride.at(s); return { x: q[0], y: q[1] }; };
@@ -102,6 +102,14 @@ function cityTrafficWatch(A) {
         const p = c.position, ry = c.rotation.y;
         out.push({ id: `${id}/${k}`, group: id, kind: 'timetable tram', x: p.x, y: -p.z, z: p.y, hx: Math.sin(ry), hy: -Math.cos(ry), l: 7.0, w: 1.25 });
       });
+    }
+    // (the menu's obstacles, #1311: a parked car, and a person while on the way over the track)
+    for (const o of A.game.obstacles) {
+      if (!o.there) continue;
+      let id = ids.get(o);
+      if (!id) ids.set(o, (id = `ob${++n}`));
+      const b = { id, x: o.x, y: o.y, z: o.z, hx: o.hx, hy: o.hy };
+      out.push(o.type === 'parked' ? { ...b, kind: 'parked car', l: o.half, w: o.halfW } : { ...b, what: 'person on the track', walk: o });
     }
     return out;
   };

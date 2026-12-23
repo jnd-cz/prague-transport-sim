@@ -120,6 +120,8 @@ layers round the traffic's focus (`src/networkFeed.js` sync), so a seed's cars a
 place a run reports (m along its route) is replayed on the page by the run's address with its seed:
 `?line=city&trip=…&day=…&seed=N&traffic=low&temp=autumn&at=S` (or `&at=HH:MM:SS` of the game's clock), paused there in inspect
 mode (`tools/bench/city_run.js`).
+The runs have no obstacles. `--params obstacles=normal` gives them the menu's (#1311); `traffic` names them `parked car`
+and `person on the track` in its counts. The stored baseline is without them.
 
 **A run named by its trip** (#1308): `--lines city@TRIP` drives that trip of the pinned feed on its first day (the line
 game's service date), `city@TRIP@YYYY-MM-DD` on another day of the feed, keyed `linecity@TRIP…`. `city17` is not the

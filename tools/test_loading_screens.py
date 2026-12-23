@@ -95,7 +95,7 @@ def main():
             page.add_init_script(TICKS)
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.goto(base + f"?line=city&from={FROM}&time=08:00", timeout=300000)
+            page.goto(base + f"?line=city&obstacles=off&from={FROM}&time=08:00", timeout=300000)
             page.wait_for_function("() => window.cityPage?.ride && window.tileObjects?.settled", timeout=300000)
             trip = page.evaluate("async () => (await import('/tools/bench/cityframe.js')).pickTrip('17', 8 * 3600)")
             run = f"?line=city&trip={trip['trip']}&day={trip['date']}"

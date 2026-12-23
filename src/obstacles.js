@@ -15,11 +15,14 @@ const RATES = { off: 0, normal: 0.28, many: 0.6 };
 export const obstacleRate = (name) => RATES[name] ?? RATES.normal;
 export const AT_CROSSING = 0.15;  // of that rate: a jaywalker at a pedestrian crossing
 export const POINTS = { parked: 300, pedestrian: 500 }; // for one driven into
+export const AFTER_STOP = 40, BEFORE_STOP = 60; // m past a stop and before the next where one between them may be
 const CLEAR_SWITCH = 30, CLEAR_SIGNAL = 40; // m from a switch, from a signal's crossing
 const BELL_REACH = 120;           // m ahead of the front the bell is heard
 export const SIDE = 6;            // m from the track's centre a walker sets off
 const PAST = 7, OFF = 4.5;        // m: where a walker is past it on the other side, how far right a car driving off steers
 export const PARKED_LAT = -1.5;          // m: a parked car's middle, right of the track's
+export const PACE = 1.3, HURRY = 3.2; // m/s: a walker's over the track, and at the bell
+export const STOPS_FOR = 2.5;     // m from the track's centre one is in the way: the autopilot stands for it (src/autopilot.js)
 export const SEEN = 70;           // m: a tram standing this near behind a parked car: its driver comes back
 
 // (every field from the start, in one order: they are read in every step, #1481)
@@ -27,7 +30,7 @@ export const SEEN = 70;           // m: a tram standing this near behind a parke
 // first); past: m from the track where it is over
 export const newObstacle = (type, model, s, lat, n = 0) => {
   const car = type === 'parked' ? carTypeOf(0x50000000 + n) : null; // (its type, #250: numbered past the traffic's ids and the signal scenes')
-  return { type, model, s, lat, turn: 0, state: 'idle', timer: 0, rung: false, rungHandled: false, speed: 1.3,
+  return { type, model, s, lat, turn: 0, state: 'idle', timer: 0, rung: false, rungHandled: false, speed: PACE,
     carType: car, half: car ? car.length / 2 : undefined, halfW: car ? car.width / 2 : undefined,
     dir: 0, v: 0, driven: 0, lead: 0, pause: 0, past: PAST };
 };
@@ -84,7 +87,7 @@ export function stepObstacle(ob, s, v, dt, rand, held = false) {
   if (ob.state === 'walking') {
     ob.turn = ob.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     if (ob.pause > 0) { ob.pause -= dt; return null; } // (on the footway's edge still)
-    ob.lat += ob.dir * (ob.rung ? 3.2 : ob.speed) * dt;
+    ob.lat += ob.dir * (ob.rung ? HURRY : ob.speed) * dt;
     if (ob.lat * ob.dir > ob.past) ob.state = 'gone';
   }
   return null;

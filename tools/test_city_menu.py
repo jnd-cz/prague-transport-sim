@@ -140,7 +140,7 @@ def main():
 
         # ---------------------------------------------------------------- the menu over the city, the free ride
         ctx, page = context()
-        page.goto(f"{base}/")
+        page.goto(f"{base}/?obstacles=off")
         page.wait_for_function(MENU)
         page.evaluate("() => { window.__mark = 1; }")
         s = state(page)
@@ -250,7 +250,7 @@ def main():
 
         # ---------------------------------------------------------------- opened again: the place kept, a gamepad
         ctx, page = context()
-        page.goto(f"{base}/")
+        page.goto(f"{base}/?obstacles=off")
         page.evaluate(f"() => localStorage.setItem('tram.cityPlace', {json.dumps(json.dumps(kept))})")
         page.reload()
         page.wait_for_function(MENU)
@@ -284,7 +284,7 @@ def main():
 
         # ---------------------------------------------------------------- a phone
         ctx, page = context(phone=True)
-        page.goto(f"{base}/")
+        page.goto(f"{base}/?obstacles=off")
         page.wait_for_function(MENU)
         page.evaluate("() => { window.__mark = 1; }")
         page.wait_for_function(PLAN, timeout=60000)
@@ -311,13 +311,13 @@ def main():
 
         # ---------------------------------------------------------------- the line games
         ctx, page = context()
-        page.goto(f"{base}/")
+        page.goto(f"{base}/?obstacles=off")
         page.wait_for_function(MENU)
         legacy = page.evaluate("[...document.querySelectorAll('#selLine optgroup option')].map((o) => o.value)")
         check(legacy == lines, f"the line games in the legacy group: {legacy} (data/lines.json: {lines})")
         for k, line in enumerate(lines):
             if k:
-                page.goto(f"{base}/")
+                page.goto(f"{base}/?obstacles=off")
                 page.wait_for_function(MENU)
             page.select_option("#selLine", line)
             page.wait_for_url(f"**line={line}**")

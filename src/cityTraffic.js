@@ -228,7 +228,7 @@ function cityGround(tiles, ride, heights, foot, roads, lanes) {
 // The ride's traffic: `files` readCarFiles's; `index` data/tiles.json as read (its network layer); `game` the ride's
 // (src/rideGame.js); `junctions` src/cityJunctions.js's or null; `rand` the run's stream; `level` the menu's Traffic.
 // Returns { traffic, view, feed, step(h), draw(camera), dispose() }.
-export function cityTraffic({ scene, graph, ride, game, tiles, index, files, junctions, rand, level, dealer = null, trams = null }) {
+export function cityTraffic({ scene, graph, ride, game, tiles, index, files, junctions, rand, level, dealer = null, trams = null, guests = 0 }) {
   const net = index?.layers?.network || null;
   const heights = net ? new RoadHeights(net) : null, foot = net ? new Footways(net) : null;
   const feed = net ? new NetworkFeed(index, [heights, ...(foot ? [foot] : [])], tiles.hold ? tiles : null) : null;
@@ -272,6 +272,7 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
     cityArea: null, cityStructures: files.structures || null, roads: [], stops: [] };
   const t0 = performance.now();
   const traffic = new Traffic(data, route, ground, G, rand);
+  traffic.guestSlots = guests;
   const view = new TrafficView(scene, traffic);
   let cars = null, walkers = null; // lazily shared until the next traffic step
   // the timetable's trams (src/cityTrams.js) and the cars: each route read by its edges (one view a route), the trams
@@ -312,7 +313,7 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
       // in its way, the timetable's tram it stands behind or gives way to, ours; a signal or a stop is no one)
       for (const o of others) {
         const b = o.by;
-        o.waitFor = !b ? null : b === 'us' ? game.tram : b.kind === 'road' || b.walk !== undefined ? b : mine.get(b) ?? null;
+        o.waitFor = !b ? null : b === 'us' ? game.tram : b.kind === 'road' || b.walk !== undefined || b.type === 'parked' ? b : mine.get(b) ?? null;
       }
       return others;
     };

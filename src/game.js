@@ -33,7 +33,7 @@ import { carTypeOf } from './carTypes.js';
 import { Feeding } from './electric.js';
 import { platformsOf, stopOf } from './platformRules.js';
 import { CrowdWalk } from './crowdWalk.js';
-import { POINTS, atCrossing, betweenStops, clearOf, meets, obstacleRate, ring, stepObstacle } from './obstacles.js';
+import { AFTER_STOP, BEFORE_STOP, POINTS, atCrossing, betweenStops, clearOf, meets, obstacleRate, ring, stepObstacle } from './obstacles.js';
 
 // Passenger demand by time of day and a stop's crowd: src/stopCrowd.js (one rule with a run on the city's page, #1203)
 import { demandAt, crowdAt } from './stopCrowd.js';
@@ -869,7 +869,7 @@ export class Game {
     if (!rate) return;
     const near = (s) => clearOf(s, this.switches, this.signals);
     for (let i = this.opts.startStop; i < this.stops.length - 1; i++) {
-      take(betweenStops(this.rand, rate, this.stops[i].target + 40, this.stops[i + 1].target - 60, near, i));
+      take(betweenStops(this.rand, rate, this.stops[i].target + AFTER_STOP, this.stops[i + 1].target - BEFORE_STOP, near, i));
     }
     // jaywalkers at some unsignalised pedestrian crossings, none on the road under a bridge (the build's answer:
     // tools/network.py over_bridge. Asked here, the ground under the span was past the window at Start, #823)

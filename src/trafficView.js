@@ -17,7 +17,7 @@ export class TrafficView {
     scene.add(this.group);
     this.cars = new Map();  // car slot -> its model (a slot keeps its model: makeCar by slot.model)
     this.trams = new Map(); // AI tram -> its model (dropped once the tram is in neither list)
-    this.walkerSlots = traffic.walkerCap; // (the level's cap: every slot an instance, src/traffic.js TRAFFIC_LEVELS)
+    this.walkerSlots = traffic.walkerCap + traffic.guestSlots; // (the level's cap: every slot an instance, src/traffic.js TRAFFIC_LEVELS)
     this.crowd = makeCrowd(this.walkerSlots);
     this.group.add(this.crowd);
     this.lights = makeTrafficLights(traffic.heads);

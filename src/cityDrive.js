@@ -66,7 +66,7 @@ import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT, CAR_PITCH } from './tram.js';
 import { makeT3, placeConsist, poseT3, setConsistLine, setConsistDetail, makeTramSignal, disposeModel, loadVehicle, vehicleAsked, makePerson, pickVehicle, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RunCrowd } from './runCrowd.js';
-import { CityObstacles } from './cityObstacles.js';
+import { CityObstacles, GUESTS } from './cityObstacles.js';
 import { ObstacleView } from './cityObstaclesView.js';
 import { obstacleRate } from './obstacles.js';
 import { StopAccess } from './stopAccess.js';
@@ -702,6 +702,10 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // the cars and the walkers round our tram (#1193, src/cityTraffic.js): the city's lanes, read once a page, at the
   // menu's level (`&traffic=` over it; `off` or `&cars=0`: none)
   let traffic = null;
+  // the menu's obstacles (#1311, src/cityObstacles.js) on the rides the menu begins; `&obstacles=` over it. None behind the
+  // menu and in the performance test, and those the address asks for alone on a ride an address begins (a note's place, a
+  // check: S.first) or with a seed (a check's): its drive is then the same whatever the device's menu holds
+  const obstAsked = q.get('obstacles') || (S.first || bench || backdrop || benchmark ? 'off' : $('optObst').value), obstRate = obstacleRate(obstAsked);
   // ("automatic": Medium, or Low where this device holds a verdict; a ride at Medium is judged as it drives, the
   // frame below. A seeded or headless ride is Medium and never judged: src/trafficAuto.js)
   const levelAsked = q.get('traffic') || $('optTraffic').value, auto = levelAsked === AUTO ? autoLevel({ bench }) : null;
@@ -711,7 +715,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     try {
       const files = await (S.carFiles ??= readCarFiles(load));
       if (files) {
-        traffic = cityTraffic({ scene: world, graph, ride, game, tiles, index: S.index, files, junctions, rand: rng(runSeed() ^ 0x1193), level, dealer, trams });
+        traffic = cityTraffic({ scene: world, graph, ride, game, tiles, index: S.index, files, junctions, rand: rng(runSeed() ^ 0x1193), level, dealer, trams, guests: obstRate ? GUESTS : 0 });
         traffic.traffic.trafficScan = GFX.trafficScan;
         page.traffic = traffic.traffic; // (F8's overlay: the line game's traffic markers)
         if (game.pax) game.stopAccess = new StopAccess(traffic.traffic, game); // (a run's comers and alighters on the footways, #1203)
@@ -725,10 +729,6 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     (traffic || run) && !q.has('boxpeople') ? (S.people ??= peopleModels(load, world)) : null]);
   // (a run's stop crowds and passengers drawn, #1203 step 2: src/runCrowd.js)
   const crowd = run && people ? new RunCrowd(world, game) : null;
-  // the menu's obstacles (#1311, src/cityObstacles.js) on the rides the menu begins; `&obstacles=` over it. None behind the
-  // menu and in the performance test, and those the address asks for alone on a ride an address begins (a note's place, a
-  // check: S.first) or with a seed (a check's): its drive is then the same whatever the device's menu holds
-  const obstAsked = q.get('obstacles') || (S.first || bench || backdrop || benchmark ? 'off' : $('optObst').value), obstRate = obstacleRate(obstAsked);
   let obstView = null;
   if (obstRate) {
     game.hazards = new CityObstacles({ game, ride, graph, rate: obstRate, seed: game.seed, traffic: traffic?.traffic ?? null });

@@ -8,6 +8,7 @@
 
 import { muSpeed, sandedMu } from './tram.js';
 import { needed } from './stopRules.js';
+import { STOPS_FOR } from './obstacles.js';
 
 const SIGHT = 200; // m: on slippery rail it can stop from within this on the grip down a descent (#265)
 const TRAM_GAP = 2; // m behind the tram ahead when stopping (D 1/2 § 27.6: at least 1 m)
@@ -226,7 +227,7 @@ export class Autopilot {
     if (past && past.cars.some((c) => Math.abs((past.xroad.sX - c.s) * c.dir) < 4 && c.v > 0.1)) consider(past.cross - 3, false, 'junction');
     let hazard = false;
     for (const ob of g.obstacles) {
-      if (ob.state !== 'gone' && Math.abs(ob.lat) < 2.5 && ob.s > tr.s) {
+      if (ob.state !== 'gone' && Math.abs(ob.lat) < STOPS_FOR && ob.s > tr.s) {
         // (8 m short of a walker; 5.8 m behind a parked car's rear: 8 m from its middle when every car was 4.4 m long)
         consider(ob.s - (ob.half !== undefined ? ob.half + 5.8 : 8), false, ob.type === 'pedestrian' ? 'walker' : 'obstacle');
         if (ob.s - tr.s < 80) hazard = true;
