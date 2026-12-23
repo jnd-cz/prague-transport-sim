@@ -54,7 +54,8 @@
   "stopPlatforms": "tools/city_placement.py (tools/stop_platform.py): what stands at a stop whose platform OSM draws and the survey does not: its strip laid, left out, or the stop Vienna-type; tools/city_stops_review.py: an answered stop gets no card; --import writes it (#1058); tools/announcements.py: the stops whose call says \"Výstup do vozovky.\" (#894)",
   "tramHeadPlaces": "tools/city_placement.py approach_heads, placed_approaches: an approach's OSM signals replaced by the heads the maintainer clicked where they stand; tools/city_heads.py --approach-import writes it (#1234)",
   "switchLamps": "tools/city_placement.py hang_lamps: a switch's record `lampShows` (src/cityLamps.js draws its lamp so); tools/switch_lamps_review.py --import writes it",
-  "switchNumbers": "tools/city_placement.py number_switches: a switch's record `number` (src/cityLamps.js: the plate under its lamp)"
+  "switchNumbers": "tools/city_placement.py number_switches: a switch's record `number` (src/cityLamps.js: the plate under its lamp)",
+  "zebraTracks": "tools/tile_zebras.py painted_over: the crossings whose bars go over the tram tracks too; tools/route_review.py --import writes it (#1487)"
  },
  "t3PhotoModel": [
   {

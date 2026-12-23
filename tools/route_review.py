@@ -958,6 +958,10 @@ def facts_of(card, r):
     return f"{RULE_S}: {RULES[card['rule']][0] or 'none'}"
 
 
+READERS = {"zebraTracks": "tools/tile_zebras.py painted_over: the crossings whose bars go over the tram tracks too; tools/route_review.py "
+                          "--import writes it (#1487)"}
+
+
 def do_import(root=ROOT, reviews=None, log=print):
     """The answers into data/truth.json: a head's pole or stop line (tramSignals, streetHeads) and an overhead-line pole
     (tractionPoles), a crossing painted across the tracks (zebraTracks). The other faults are their rules': listed, no
@@ -993,6 +997,8 @@ def do_import(root=ROOT, reviews=None, log=print):
                 i = f["id"] if f["id"] in old or same is None else same["id"]    # (a fact of an earlier graph's edge: city_heads.fact_of)
                 old[i] = f if section == "zebraTracks" else onto(old.get(i), f)
             kept = list(old.values())
+        if section in READERS and section not in truth.get("readers", {}):    # (every section names its reader, tools/test_truth.py)
+            write_section(path, "readers", {**truth.get("readers", {}), section: READERS[section]})
         write_section(path, section, {**truth[section], part[section]: sorted(kept, key=lambda f: (f["id"], f.get("x", 0), f.get("y", 0)))})
         log(f"data/truth.json {section}: {len(facts)} facts")
     return {k: len(v) for k, v in new.items()}

@@ -401,6 +401,7 @@ class Cards(unittest.TestCase):
             way, = truth["zebraTracks"]["ways"]
             self.assertEqual((way["id"], way["at"]), (77, [1.0, 2.0]))
             self.assertIn("the maintainer", truth["zebraTracks"]["note"])
+            self.assertIn("tools/tile_zebras.py", truth["readers"]["zebraTracks"])
             head, = truth["streetHeads"]["facts"]
             for fact in (way, head):
                 self.assertTrue(fact["source"].startswith("read on IPR's orthophotos"))
