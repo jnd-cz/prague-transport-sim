@@ -262,8 +262,11 @@ a fact, `no fault` stands first and the reading is the suggested one.
 **Settled on the photo.** What the photo shows is settled without asking (the maintainer, 2026-12-23): `reports/route-review/settled.json`
 names each reading that held when looked at again enlarged on both flights, with its answer (`v`) and what settled it.
 `--cards` refuses one that would write a fact unless it names the flight that shows it (`seen`: april, june or both) and
-the reading is sure, or a second reader who was not told the first read the same (`again`); one that says nothing stands there unless the
-spot is clear on both flights; and one that would move what the maintainer placed. Those are cards. A reading that writes
+the reading is sure, or a second reader read the same; one that says nothing stands there unless the
+spot is clear on both flights; and one that would move what the maintainer placed. A second reading is taken only from
+`reports/route-review/second.json` (`[{on, by, blind, read: {reading: the crops it was shown}}]`), never from
+`settled.json` itself; one who knew the first reading (`blind` false) counts only on both flights. The set keeps it with the
+reading (`again`), the fact's source says who and when, and `tools/test_route_review.py` holds the committed facts to the set. Those are cards. A reading that writes
 nothing and is not sure may stay with its rule. `--cards` puts those under
 `settled` in the set and asks only for the rest; `--import` writes their facts with a source that says they were read on
 the photo, not answered. An answer of the maintainer's to the same card goes before it.

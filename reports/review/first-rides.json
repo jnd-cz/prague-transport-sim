@@ -199,8 +199,8 @@
   {
    "class": "car-line",
    "rule": "the readings hold and the rule is to be mended: a cars' stop line at OSM's signal node or the zebra before the junction, else a set distance before its node; the painted line not asked",
-   "members": 9,
-   "answered": 9,
+   "members": 8,
+   "answered": 8,
    "against": 0,
    "cards": 0,
    "byRule": 0
@@ -2405,49 +2405,6 @@
    "seen": "june"
   },
   {
-   "id": "stop_line_off:car@299273172+>1014525982",
-   "title": "ride, 48 m: a stop line off the painted one",
-   "x": -655.59,
-   "y": -575.79,
-   "rule": "car-line",
-   "fault": "stop_line_off",
-   "things": [
-    {
-     "id": "car@299273172+>1014525982",
-     "kind": "car",
-     "x": -655.59,
-     "y": -575.79,
-     "src": "rule",
-     "stop": [
-      -650.86,
-      -579.35
-     ],
-     "heading": [
-      -0.9993,
-      -0.0364
-     ]
-    }
-   ],
-   "place": [
-    -650.89,
-    -576.26
-   ],
-   "ride": "ride",
-   "s": 47.5,
-   "options": [
-    "no fault: the build has it right",
-    "as read: it stands at the blue mark",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "sure": "low",
-   "v": "as read: it stands at the blue mark",
-   "by": "photo",
-   "look": "the painted line",
-   "seen": "june",
-   "again": true
-  },
-  {
    "id": "zebra_missing:zebra@-656,-575",
    "title": "ride, 48 m: a painted zebra with no bars",
    "x": -656.32,
@@ -4295,7 +4252,14 @@
    "by": "photo",
    "look": "bars over the tracks in the street's shade, plain in June and faint in April",
    "seen": "june",
-   "again": true
+   "again": {
+    "on": "2026-12-23",
+    "by": "the second review of PR #1490",
+    "blind": true,
+    "crops": [
+     47
+    ]
+   }
   },
   {
    "id": "head_in_road:car@9569869->21711391",
@@ -4727,7 +4691,11 @@
    "by": "photo",
    "look": "the bars are painted over the tracks",
    "seen": "both",
-   "again": true
+   "again": {
+    "on": "2026-12-23",
+    "by": "the third review of PR #1490",
+    "blind": false
+   }
   },
   {
    "id": "support_false:catenary_pole:rule:-743583.6,-1042427.7",
@@ -4917,7 +4885,14 @@
    "by": "photo",
    "look": "the pole stands there, none where the build had it",
    "seen": "both",
-   "again": true
+   "again": {
+    "on": "2026-12-23",
+    "by": "the second review of PR #1490",
+    "blind": true,
+    "crops": [
+     50
+    ]
+   }
   },
   {
    "id": "support_in_road:catenary_pole:rule:-743600.4,-1042321.6",
@@ -5138,7 +5113,14 @@
    "by": "photo",
    "look": "the pole stands there, none where the build had it",
    "seen": "april",
-   "again": true
+   "again": {
+    "on": "2026-12-23",
+    "by": "the second review of PR #1490",
+    "blind": true,
+    "crops": [
+     25
+    ]
+   }
   },
   {
    "id": "shelter_false:U187Z1P",
@@ -5353,7 +5335,14 @@
    "by": "photo",
    "look": "the signal's mast stands there, none where the build had it",
    "seen": "both",
-   "again": true
+   "again": {
+    "on": "2026-12-23",
+    "by": "the second review of PR #1490",
+    "blind": true,
+    "crops": [
+     39
+    ]
+   }
   },
   {
    "id": "zebra_off:zebra@-1540,885",
@@ -5488,7 +5477,14 @@
    "by": "photo",
    "look": "the painted line",
    "seen": "both",
-   "again": true
+   "again": {
+    "on": "2026-12-23",
+    "by": "the second review of PR #1490",
+    "blind": true,
+    "crops": [
+     1
+    ]
+   }
   },
   {
    "id": "support_false:catenary_pole:rule:-744488.6,-1042105.3+catenary_pole:rule:-744488.9,-1042096.4",
@@ -5801,7 +5797,14 @@
    "by": "photo",
    "look": "the signal's mast stands there, none where the build had it",
    "seen": "both",
-   "again": true
+   "again": {
+    "on": "2026-12-23",
+    "by": "the second review of PR #1490",
+    "blind": true,
+    "crops": [
+     24
+    ]
+   }
   },
   {
    "id": "head_missing:-744765,-1042118",
@@ -5954,7 +5957,14 @@
    "by": "photo",
    "look": "the mast with its arm seen on both flights",
    "seen": "both",
-   "again": true
+   "again": {
+    "on": "2026-12-23",
+    "by": "the second review of PR #1490",
+    "blind": true,
+    "crops": [
+     30
+    ]
+   }
   },
   {
    "id": "support_false:catenary_pole:rule:-744848.6,-1042119.6",
@@ -6475,7 +6485,14 @@
    "by": "photo",
    "look": "a signal's mast with a warning triangle",
    "seen": "both",
-   "again": true
+   "again": {
+    "on": "2026-12-23",
+    "by": "the second review of PR #1490",
+    "blind": true,
+    "crops": [
+     0
+    ]
+   }
   },
   {
    "id": "stop_line_off:1138553082@346-",

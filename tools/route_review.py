@@ -57,8 +57,8 @@ rule (tools/review_rule.py) and every card that can give a fact.
 
 **Settled on the photo.** The maintainer's word of 2026-12-23: what the photos show may be settled by examining them, and
 a zebra goes across the tracks only where a photo shows it. reports/route-review/settled.json names the readings a
-third, enlarged look on both flights settled ({id: {"v": the answer, left out the card's first one, "look": what
-settled it}}). --cards keeps them in the set's file under `settled` and asks only for the rest; --import takes them as
+third, enlarged look on both flights settled ({id: {"v": the answer, "seen": the flight that shows it, "look": what
+settled it}}), second.json who read which of them again and when, and whether they knew the first reading. --cards keeps them in the set's file under `settled` and asks only for the rest; --import takes them as
 answers, their facts saying they were read on the photo, and an answer of the maintainer's goes before one.
 """
 import argparse
@@ -654,6 +654,9 @@ HEAD_FACTS = ("head_off", "head_in_road", "head_false", "stop_line_off")
 SUPPORT_FACTS = ("support_off", "support_in_road", "support_missing", "support_false")
 OURS, READ = "#ffd60a", "#3e9dff"
 READ_NOTE = " A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer."   # (of every section)
+WAS_NOTE = " `lineWas`: where the build had the stop line a fact moved; `poleWas`: the pole a later answer replaced (tools/route_review.py, #1487)."
+HOW_NOTE = " `how`: placed on the map, confirmed as marked (the mark's source in brackets) or read on the orthophoto."
+MORE_NOTES = {"tramSignals": (READ_NOTE, WAS_NOTE), "streetHeads": (READ_NOTE, WAS_NOTE), "tractionPoles": (READ_NOTE, HOW_NOTE)}
 NOTES = {"zebraTracks": "OSM's painted crossings (`id`, the way) whose zebra a photo shows painted across the tram tracks, read at `at` "
          "(x, y in the city frame, tools/geo.py). tools/tile_zebras.py draws their bars over the tracks too; at every other crossing it "
          "leaves them out there, as Prague paints some across and some not (the maintainer, 2026-12-23, #1487)." + READ_NOTE}
@@ -871,9 +874,20 @@ def gives(card, v):
     return not isinstance(facts_of(card, {"v": v, "px": card["x"], "py": card["y"]}), str)
 
 
+def second_readings(listed):
+    """{reading: {on, by, blind, crops}}: who read each again, of second.json's [{on, by, blind, read: {reading: its crops}}]."""
+    out = {}
+    for r in listed:
+        for i, crops in r["read"].items():
+            if i in out:
+                raise SystemExit(f"route_review: second.json has {i} twice")
+            out[i] = {"on": r["on"], "by": r["by"], "blind": r["blind"], **({"crops": crops} if crops else {})}
+    return out
+
+
 def unfit(card, a):
-    """Why the photo does not settle a card as settled.json's `a` says ({v, look, seen, again}); None where it does. What
-    writes a fact, or says there is nothing, needs more than what stays its rule's (#1490)."""
+    """Why the photo does not settle a card as settled.json's `a` says ({v, look, seen}, `again` its second reading's
+    record); None where it does. What writes a fact, or says there is nothing, needs more than what stays its rule's (#1490)."""
     v, seen = a.get("v"), a.get("seen")
     if v not in card["options"] or v in (ELSE, UNSURE):
         return f"{v!r} is no answer the photo gives: {card['options']}"
@@ -883,17 +897,26 @@ def unfit(card, a):
         return None
     if seen not in READ_ON:
         return f"a fact names the flight that shows it (seen: {', '.join(READ_ON)})"
-    if card["sure"] != "high" and not a.get("again"):
-        return f"a reading {card['sure']} of itself gives a fact only where a second reader, not told the first, read the same (again)"
+    again = a.get("again")
+    if card["sure"] != "high" and not (again and (again["blind"] or seen == "both")):
+        return (f"a reading {card['sure']} of itself gives a fact only where a second reader read the same (second.json), "
+                "one who knew the first reading on both flights")
     if any(marked(card, t) for t in card["things"]):
         return "the maintainer placed it: a card asks"
     return None
 
 
-def settled_cards(every, settled):
-    """The cards a closer look settled, each with its answer `v`, `by` the photo and what settled it (`look`)."""
-    out = []
+def settled_cards(every, settled, second=()):
+    """The cards a closer look settled, each with its answer `v`, `by` the photo and what settled it (`look`); `again`
+    is who read it a second time, from second.json alone: a reading that says so of itself is refused (#1490)."""
+    out, twice = [], second_readings(second)
+    for i in twice:
+        if i not in settled:
+            raise SystemExit(f"route_review: second.json names {i}, which settled.json does not settle")
     for i, a in settled.items():
+        if "again" in a:
+            raise SystemExit(f"route_review: settled.json, {i}: a second reading is recorded in second.json, with who read it and when")
+        a = {**a, **({"again": twice[i]} if i in twice else {})}
         if i not in every:
             raise SystemExit(f"route_review: settled.json names {i}, which is no reading (--gather)")
         c = every[i]
@@ -905,13 +928,14 @@ def settled_cards(every, settled):
     return sorted(out, key=lambda c: (list(RIDES).index(c["ride"]), c["s"], c["id"]))
 
 
-def write_set(got, graph, root=ROOT, reviews=None, log=print, settled=None):
+def write_set(got, graph, root=ROOT, reviews=None, log=print, settled=None, second=()):
     """The set: every card that asks for a place's fact, and of the others a sample a rule (tools/review_rule.py), the
-    answers in reports/reviews/ counted. A card answered leaves it: --import first. settled: settled.json's."""
+    answers in reports/reviews/ counted. A card answered leaves it: --import first. settled, second: settled.json's
+    and second.json's."""
     import review_rule
     from atomic import replacing
     every = {c["id"]: c for c in cards(got)}
-    done = settled_cards(every, settled or {})
+    done = settled_cards(every, settled or {}, second)
     said = {**{c["id"]: c for c in done}, **newest(reviews or os.path.join(root, "reports", "reviews"), every)}
     members, rules = defaultdict(list), {}
     for i, c in every.items():
@@ -983,7 +1007,8 @@ def facts_of(card, r):
     source = f"the maintainer's answer, reports/review/{SET} ({when}, #{ISSUE}): {v}" + (f"; note: {r['note']}" if r.get("note") else "")
     if r.get("by") == BY_PHOTO:
         at = f", the pole the archive has there ({card['onSurvey']})" if card.get("onSurvey") else ""
-        again = "; read the same by a second reader not told the first reading" if r.get("again") else ""
+        a = r.get("again")
+        again = (f"; read the same by a second reader {'not told' if a['blind'] else 'who knew'} the first reading ({a['by']}, {a['on']})") if a else ""
         source = f"{READ_ON.get(r.get('seen'), READ_ON['both'])}{at}, {WORD} (reports/review/{SET}, #{ISSUE}): {r['look']}{again}"
     if card["fault"] in HEAD_FACTS and (v != NONE_THERE or card["fault"] == "head_false"):
         got = head_facts(card, place, v == NONE_THERE, v, source)
@@ -1045,7 +1070,8 @@ def do_import(root=ROOT, reviews=None, log=print):
         if section in READERS and section not in truth.get("readers", {}):    # (every section names its reader, tools/test_truth.py)
             write_section(path, "readers", {**truth.get("readers", {}), section: READERS[section]})
         note = truth[section].get("note", "")
-        write_section(path, section, {**truth[section], "note": note if READ_NOTE in note else note + READ_NOTE, part[section]: sorted(kept, key=lambda f: (f["id"], f.get("x", 0), f.get("y", 0)))})
+        note += "".join(q for q in MORE_NOTES.get(section, (READ_NOTE,)) if q not in note)
+        write_section(path, section, {**truth[section], "note": note, part[section]: sorted(kept, key=lambda f: (f["id"], f.get("x", 0), f.get("y", 0)))})
         log(f"data/truth.json {section}: {len(facts)} facts")
     return {k: len(v) for k, v in new.items()}
 
@@ -1225,12 +1251,13 @@ def main():
         if a.table:
             printed(got)
         if a.cards:
-            looked = os.path.join(OUT, "settled.json")
-            settled = {}
-            if os.path.exists(looked):
-                with open(looked, encoding="utf-8") as f:
-                    settled = json.load(f)
-            write_set(got, load("city.graph.json")["build"], settled=settled)
+            looked = {}
+            for name in ("settled", "second"):
+                file = os.path.join(OUT, f"{name}.json")
+                if os.path.exists(file):
+                    with open(file, encoding="utf-8") as f:
+                        looked[name] = json.load(f)
+            write_set(got, load("city.graph.json")["build"], **looked)
     if not (a.list or a.pictures or a.gaps):
         return 0
     city = City()

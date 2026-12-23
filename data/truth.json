@@ -11287,7 +11287,7 @@
   ]
  },
  "tramSignals": {
-  "note": "The maintainer's word on OSM's signals as tram heads (tools/signal_review.py, #1068): by the OSM node, the graph's edge and way the head stands on (`edge`, `dir`) and the way the tram runs there (`toward`, a unit vector in the city frame); `head` whether a head stands there for that tram (no `toward`: in every direction); `at` where its stop line is and `pole` where the head itself stands, placed on the map. tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of `toward`, whatever its rules say, and stands it at `at`. `same`: a head placed on one card that another card's answer already places (its stop line within 8 m of it, the tram running the same way): kept once, on that one, and this node's `head` false. `pole`: where the head itself stands, placed on the map or the mark the answer confirmed; `poleClass`, `poleKept`, `poleAnswer`, `poleSource`: the answer on tools/city_heads.py's set that gave it (#1035), its class there and whether it kept that class's rule. A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer.",
+  "note": "The maintainer's word on OSM's signals as tram heads (tools/signal_review.py, #1068): by the OSM node, the graph's edge and way the head stands on (`edge`, `dir`) and the way the tram runs there (`toward`, a unit vector in the city frame); `head` whether a head stands there for that tram (no `toward`: in every direction); `at` where its stop line is and `pole` where the head itself stands, placed on the map. tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of `toward`, whatever its rules say, and stands it at `at`. `same`: a head placed on one card that another card's answer already places (its stop line within 8 m of it, the tram running the same way): kept once, on that one, and this node's `head` false. `pole`: where the head itself stands, placed on the map or the mark the answer confirmed; `poleClass`, `poleKept`, `poleAnswer`, `poleSource`: the answer on tools/city_heads.py's set that gave it (#1035), its class there and whether it kept that class's rule. A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer. `lineWas`: where the build had the stop line a fact moved; `poleWas`: the pole a later answer replaced (tools/route_review.py, #1487).",
   "facts": [
    {
     "id": "10294116097@2047-",
@@ -12140,7 +12140,7 @@
     "class": "head_off",
     "x": -2004.96,
     "y": 906.31,
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:930126), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the mast with its arm seen on both flights; read the same by a second reader not told the first reading"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:930126), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the mast with its arm seen on both flights; read the same by a second reader not told the first reading (the second review of PR #1490, 2026-12-23)"
    },
    {
     "id": "21714221@422+",
@@ -13308,7 +13308,7 @@
     "class": "head_in_road",
     "x": -1959.17,
     "y": 918.24,
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:191410), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it; read the same by a second reader not told the first reading"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:191410), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it; read the same by a second reader not told the first reading (the second review of PR #1490, 2026-12-23)"
    },
    {
     "id": "663676363@255-",
@@ -13683,7 +13683,7 @@
     "class": "head_in_road",
     "x": -2337.14,
     "y": 366.35,
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:960367), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): a signal's mast with a warning triangle; read the same by a second reader not told the first reading"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:960367), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): a signal's mast with a warning triangle; read the same by a second reader not told the first reading (the second review of PR #1490, 2026-12-23)"
    },
    {
     "id": "8457661519@431+",
@@ -14056,7 +14056,7 @@
   ]
  },
  "tractionPoles": {
-  "note": "The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame (tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire. A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer.",
+  "note": "The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame (tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire. A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer. `how`: placed on the map, confirmed as marked (the mark's source in brackets) or read on the orthophoto.",
   "poles": [
    {
     "id": "bridge@-735176,-1041554",
@@ -17025,14 +17025,14 @@
     "x": -742.55,
     "y": 807.56,
     "how": "read on the orthophoto",
-    "source": "read on IPR's orthophoto of 7-8 April 2026, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the pole stands there, none where the build had it; read the same by a second reader not told the first reading"
+    "source": "read on IPR's orthophoto of 7-8 April 2026, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the pole stands there, none where the build had it; read the same by a second reader not told the first reading (the second review of PR #1490, 2026-12-23)"
    },
    {
     "id": "support_off:catenary_pole:rule:-743581.0,-1042311.9",
     "x": -775.26,
     "y": 714.09,
     "how": "read on the orthophoto",
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:810183), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the pole stands there, none where the build had it; read the same by a second reader not told the first reading"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:810183), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the pole stands there, none where the build had it; read the same by a second reader not told the first reading (the second review of PR #1490, 2026-12-23)"
    },
    {
     "id": "support_off:catenary_pole:rule:-744849.1,-1042104.7",
@@ -18744,7 +18744,7 @@
   ]
  },
  "streetHeads": {
-  "note": "The maintainer's word on the car and walkers' heads (tools/city_heads.py --street-import, #1035): by the head's id (`car@{way}{+|-}>{node}`, `walk@{crossing}>{0|1}`), `head` whether it stands there, `pole` where, placed on the map or the mark the answer confirmed; a car head's `stop` [x, y] its stop line, placed (`stopKept` whether within 3 m of the rule's), `arm` [x, y] where it hangs on a signal arm over the lane (its `pole` the card's mark within 8 m, else the survey's point the build finds on the right); tools/city_heads.py places them there. A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer.",
+  "note": "The maintainer's word on the car and walkers' heads (tools/city_heads.py --street-import, #1035): by the head's id (`car@{way}{+|-}>{node}`, `walk@{crossing}>{0|1}`), `head` whether it stands there, `pole` where, placed on the map or the mark the answer confirmed; a car head's `stop` [x, y] its stop line, placed (`stopKept` whether within 3 m of the rule's), `arm` [x, y] where it hangs on a signal arm over the lane (its `pole` the card's mark within 8 m, else the survey's point the build finds on the right); tools/city_heads.py places them there. A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer. `lineWas`: where the build had the stop line a fact moved; `poleWas`: the pole a later answer replaced (tools/route_review.py, #1487).",
   "facts": [
    {
     "id": "car@1038337205->7369318230",
@@ -19006,7 +19006,7 @@
     "class": "head_in_road",
     "x": -1526.55,
     "y": 868.51,
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:457851), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it; read the same by a second reader not told the first reading"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:457851), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it; read the same by a second reader not told the first reading (the second review of PR #1490, 2026-12-23)"
    },
    {
     "id": "car@27248715+>8810430",
@@ -19088,15 +19088,7 @@
     "class": "head_in_road",
     "x": -655.59,
     "y": -575.79,
-    "source": "read on IPR's orthophoto of 8 June 2024, the pole the archive has there (dtmp:711170), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the surveyed mast W2 carries it; read on IPR's orthophoto of 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line; read the same by a second reader not told the first reading",
-    "stop": [
-     -650.89,
-     -576.26
-    ],
-    "lineWas": [
-     -650.86,
-     -579.35
-    ]
+    "source": "read on IPR's orthophoto of 8 June 2024, the pole the archive has there (dtmp:711170), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the surveyed mast W2 carries it"
    },
    {
     "id": "car@30096686+>21713476",
@@ -19420,7 +19412,7 @@
      -1541.32,
      889.83
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line; read the same by a second reader not told the first reading"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line; read the same by a second reader not told the first reading (the second review of PR #1490, 2026-12-23)"
    },
    {
     "id": "car@591018919+>1119886725",
@@ -24796,7 +24788,7 @@
      -738.42,
      541.65
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks; read the same by a second reader not told the first reading"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks; read the same by a second reader who knew the first reading (the third review of PR #1490, 2026-12-23)"
    },
    {
     "id": 581332548,
@@ -24876,7 +24868,7 @@
      -767.68,
      403.58
     ],
-    "source": "read on IPR's orthophoto of 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): bars over the tracks in the street's shade, plain in June and faint in April; read the same by a second reader not told the first reading"
+    "source": "read on IPR's orthophoto of 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): bars over the tracks in the street's shade, plain in June and faint in April; read the same by a second reader not told the first reading (the second review of PR #1490, 2026-12-23)"
    }
   ]
  }

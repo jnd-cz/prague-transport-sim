@@ -265,13 +265,61 @@ class Cards(unittest.TestCase):
                   fault(0, "head_false", [TRAM["id"]])]
         by, low = cards_of(faults), cards_of([{**f, "sure": "medium"} for f in faults])
         fit = lambda c, **a: R.unfit(c, {"look": "", **a}) is None  # noqa: E731
+        blind, told = {"on": "2026-12-23", "by": "x", "blind": True}, {"on": "2026-12-23", "by": "x", "blind": False}
         for c, a, want in ((by["head_off"], {"v": R.AS_READ, "seen": "june"}, True), (by["head_off"], {"v": R.AS_READ}, False),
                            (by["head_off"], {"seen": "both"}, False), (low["head_off"], {"v": R.AS_READ, "seen": "both"}, False),
-                           (low["head_off"], {"v": R.AS_READ, "seen": "both", "again": True}, True), (low["head_off"], {"v": R.FINE}, True),
+                           (low["head_off"], {"v": R.AS_READ, "seen": "june", "again": blind}, True), (low["head_off"], {"v": R.FINE}, True),
+                           (low["head_off"], {"v": R.AS_READ, "seen": "june", "again": told}, False), (low["head_off"], {"v": R.AS_READ, "seen": "both", "again": told}, True),
                            (by["head_false"], {"v": R.NONE_THERE, "seen": "april"}, False), (by["head_false"], {"v": R.NONE_THERE, "seen": "both"}, True),
                            (low["head_false"], {"v": R.NONE_THERE, "seen": "both"}, False), (by["support_false"], {"v": R.NONE_THERE, "seen": "june"}, False),
                            (low["support_false"], {"v": R.NONE_THERE, "seen": "both"}, True)):
             self.assertEqual(fit(c, **a), want, (c["fault"], c["sure"], a))
+
+    def test_a_second_reading_is_taken_from_its_record_alone(self):
+        """#1490: a reading that called itself read twice was no crop of the second reader's."""
+        c, = cards_of([{**fault(0, "head_off", [CAR["id"]], real=[1428, 300]), "sure": "medium"}]).values()
+        every, look = {c["id"]: c}, {"v": R.AS_READ, "seen": "both", "look": "the mast"}
+        record = {"on": "2026-12-23", "by": "the second review", "blind": True, "read": {c["id"]: [4]}}
+        for settled, second in (({c["id"]: look}, []), ({c["id"]: {**look, "again": True}}, [record]), ({c["id"]: look}, [record, record]),
+                                ({c["id"]: look}, [{**record, "read": {c["id"]: [4], "nothing:1": []}}])):
+            with self.assertRaises(SystemExit):
+                R.settled_cards(every, settled, second)
+        for blind, says in ((True, "not told"), (False, "who knew")):
+            done, = R.settled_cards(every, {c["id"]: look}, [{**record, "blind": blind}])
+            self.assertEqual(done["again"], {"on": "2026-12-23", "by": "the second review", "blind": blind, "crops": [4]})
+            (_, fact), = R.facts_of(done, done)
+            self.assertTrue(fact["source"].endswith(f"; read the same by a second reader {says} the first reading (the second review, 2026-12-23)"), fact["source"])
+
+    def test_the_committed_facts_say_what_the_set_says(self):
+        """Each fact of data/truth.json that was read on the photo is one the committed set settles, in its words: the
+        flight, what was seen and any second reading; the sections' notes name what such a fact holds."""
+        with open(os.path.join(R.ROOT, "reports", "review", R.SET), encoding="utf-8") as f:
+            settled = {c["id"]: c for c in json.load(f)["settled"]}
+        with open(os.path.join(R.ROOT, "data", "truth.json"), encoding="utf-8") as f:
+            truth = json.load(f)
+        said = {}
+        for c in settled.values():
+            got = R.facts_of(c, c)
+            for section, fact in [] if isinstance(got, str) else got:
+                self.assertIsNone(R.unfit(c, c), c["id"])
+                said.setdefault((section, str(fact["id"])), set()).add(fact["source"])
+        held = {}
+        for section, part in (("tramSignals", "facts"), ("streetHeads", "facts"), ("tractionPoles", "poles"), ("zebraTracks", "ways")):
+            for q in R.MORE_NOTES.get(section, (R.READ_NOTE,)):
+                self.assertEqual(truth[section]["note"].count(q), 1, (section, q))
+            for fact in truth[section][part]:
+                if f"reports/review/{R.SET}" in fact["source"] and R.WORD in fact["source"]:
+                    held[section, str(fact["id"])] = fact["source"]
+        self.assertTrue(held)
+        self.assertEqual(set(held), set(said))
+        for i, source in held.items():
+            self.assertEqual(source, "; ".join(s for s in sorted(said[i], key=source.find)), i)
+        import city_heads
+        import pole_review
+        import signal_review
+        for section, note in (("tramSignals", signal_review.NOTE), ("streetHeads", city_heads.STREET_NOTE), ("tractionPoles", pole_review.NOTE)):
+            for q in R.MORE_NOTES[section]:
+                self.assertIn(q, note, section)
 
     def answer(self, card, v, **more):
         return R.facts_of(card, {"v": v, "x": card["x"], "y": card["y"], **more})
@@ -392,7 +440,7 @@ class Cards(unittest.TestCase):
         self.assertEqual(tram["lineWas"], TRAM["stop"])    # (where the build had it)
         self.assertIn("note: seen", tram["source"])
         self.assertEqual([(p["x"], p["y"]) for p in t["tractionPoles"]["poles"]], [(90.0, 205.0), (0.0, 0.0)])
-        self.assertEqual((t["tractionPoles"]["walls"], t["tractionPoles"]["note"], t["other"]), ([3], "p" + R.READ_NOTE, 1))
+        self.assertEqual((t["tractionPoles"]["walls"], t["tractionPoles"]["note"], t["other"]), ([3], "p" + R.READ_NOTE + R.HOW_NOTE, 1))
         self.assertEqual(sum(R.RULE_S in line for line in log), 4)    # (the false support and the zebra, both times)
 
     def test_a_tram_heads_fact_of_an_earlier_graph_takes_the_answer(self):
