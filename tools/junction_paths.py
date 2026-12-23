@@ -245,10 +245,19 @@ def field(surface, tracks, x0, y0, nx, ny):
     q = np.stack([X.ravel(), Y.ravel()], axis=1)
     free = (surface.at(q[:, 0], q[:, 1]) & ROADISH) > 0
     free |= ~covers(surface, q)
-    other = np.flatnonzero(~free)
-    if len(other) and tracks is not None:
-        near, _ = tracks.query(shapely.points(q[other]), predicate="dwithin", distance=BODY)
-        free[other[np.unique(near)]] = True
+    if tracks is not None and not free.all():
+        # (the cells a track passes, and those within BODY of them: a query a cell of kilometre-long tracks took nine tenths
+        # of the time)
+        box = shapely.box(x0 - BODY, y0 - BODY, x0 + nx * GRID + BODY, y0 + ny * GRID + BODY)
+        m = int(math.ceil(BODY / GRID))
+        rail = np.ones((ny + 2 * m, nx + 2 * m), bool)
+        for i in tracks.query(box, predicate="intersects").tolist():
+            g = shapely.segmentize(shapely.intersection(tracks.geometries[i], box), GRID / 2)
+            p = np.floor((shapely.get_coordinates(g) - (x0, y0)) / GRID).astype(int) + m
+            p = p[(p >= 0).all(axis=1) & (p[:, 0] < nx + 2 * m) & (p[:, 1] < ny + 2 * m)]
+            rail[p[:, 1], p[:, 0]] = False
+        if not rail.all():
+            free |= (distance_transform_edt(rail)[m:m + ny, m:m + nx] * GRID <= BODY).ravel()
     return distance_transform_edt(np.pad(free.reshape(ny, nx), 1, mode="edge"))[1:-1, 1:-1] * GRID if not free.all() else np.full((ny, nx), 99.0)
 
 
