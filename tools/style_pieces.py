@@ -19,12 +19,13 @@ names one). A run under SLIVER m between two others joins the longer.
 the built style and the read ones are strips along the track, the photo between the rails bare. A reading is a
 suggestion: the first answer writes nothing; "as read" is offered only where every style read against the built one is
 trusted (`trusted`: right in the maintainer's held-back answers read so, whatever was built), read for sure, the other
-track of a double track was seen to be laid the same (an answer is laid on both), and no other answer of theirs lies
-there; it writes the runs it names and no more. Else the card says what was read and how
+track of a double track was seen to be laid the same (an answer is laid on both), and nothing it would write goes
+against another answer of theirs, laid in the build or not, in data/truth.json or only given (`answers_at`); it writes the
+runs it names and no more. Every answer of theirs along a piece is named on its card. Else the card says what was read and how
 such readings did. Then each style between the two marks, a style with its two ends placed on the map (the answer's
 button, then the start, then the end: `placeOptions`), each track differently (a note, not imported). A key means one
-thing on every card (`KEYS`). A piece the maintainer pinned gets no card; one that another of their answers lies on
-gets one only where the reading differs, which says what they answered.
+thing on every card (`KEYS`). A piece the maintainer pinned gets no card; one that another of their answers laid
+gets one only where the reading differs, and one read as built against an answer that is not laid gets its own, in no sweep.
 `--cards` writes
 - a set a line (a piece on two lines is asked on the first): the readings that differ and are offered, those that
   differ and are not, those against an answer of the maintainer, the pieces the photo does not show, then **sweeps**:
@@ -77,6 +78,7 @@ ALL = "all as built"
 SOME = "some are not (say which in the note)"
 KEYS = {UNSURE: "1", **{n: str(k) for k, n in enumerate(STYLES, 2)}, TRACKS_DIFFER: "7", SOME: "7", AS_READ: "8", ALL: "9"}
 #      (one key, one meaning in every set: a style's key is the style's, built so or not; the placed ones need the mouse)
+SAID = {"border": "the surface changes here", "none": "no change here", "note": "unsure"}
 KIND, SWEEP = "track piece", "track pieces read as built"
 PINNED = ("piece",)                             # laid by an exact piece: asked and answered
 MARKED = ("user", "review", "surface")          # by another of the maintainer's answers: asked where the reading differs
@@ -302,16 +304,18 @@ def marked(p):
     return any(p["by"].get(k, 0.0) >= 1.0 for k in MARKED + PINNED)
 
 
-def group(p, c, table):
+def group(p, c, table, mine=()):
     """Where a piece's card stands: "offered" (read otherwise, for sure, and such readings are trusted), "doubtful"
-    (read otherwise, not trusted), "marked" (read otherwise than the maintainer answered there), "unread", "same" (as
-    built, by a trusted reading), "likely" (as built, by one that is not), or None: no card."""
+    (read otherwise, not trusted), "marked" (read otherwise than the maintainer answered there: `mine`, `answers_at`),
+    "unread", "same" (as built, by a trusted reading), "likely" (as built, by one that is not), or None: no card."""
     import style_reading as R
     by = laid_by(p)
     if by in PINNED or (by in MARKED and (c is None or c["outcome"] in ("same", "unread"))):
         return None
     if c is None or c["outcome"] == "unread":
         return "unread"
+    if any(q[2] for q in mine):
+        return "marked"
     if c["outcome"] == "same":
         return "same" if c["sure"] and R.trusted(table, p["style"], "sure") else "likely"
     if marked(p):
@@ -341,7 +345,7 @@ def card(p, frame, where, c=None, table=(), flight="", mine=(), **extra):
     what laid it, what was read (`c`: tools/style_reading.py `compared`) and how such readings stood to the
     maintainer's answers (`table`), what they answered there before (`mine`: `answers_at`), the answers."""
     import style_reading as R
-    how, k = group(p, c, table) or "unread", c["track"] if c else 0
+    how, k = group(p, c, table, mine) or "unread", c["track"] if c else 0
     ln, m = p["tracks"][k], p["tracks"][0].interpolate(0.5, normalized=True)
     a, b = ln.coords[0], ln.coords[-1]
     ll = lambda x, y: [round(float(v), 7) for v in frame.ll(x, y)]  # noqa: E731
@@ -361,6 +365,9 @@ def card(p, frame, where, c=None, table=(), flight="", mine=(), **extra):
         text = f"Read on the photo{f' of {flight}' if flight else ''}{', one of the two tracks' if len(p['tracks']) > 1 else ''}: {said(runs)}."
         if len(runs) > 1:
             text += f" Metres from the mark \"from\", within {R.ERROR} m."
+        for kind, what in (("paved", "seen only as flat paving"), ("", "hidden")):
+            got = [f"{a:.1f}-{b:.1f} m" for a, b, q in c.get("taken", ()) if q == kind and (q or b - a >= 3.0)]    # (a mast's shadow is not worth a word)
+            text += f" Of it {', '.join(got)} {what}, taken as the style on both sides." if got else ""
         told = []
         for st, sure in differs or sorted({(r[2], r[3]) for r in runs if r[2]}):
             right, n, was = R.record(table, st, sure)
@@ -368,14 +375,15 @@ def card(p, frame, where, c=None, table=(), flight="", mine=(), **extra):
                 f" (else {', '.join(NAME.get(k, k) for k in was)})" if was else "") if n else "untested"))
         text += f" Your earlier answers where it was read so: {', '.join(told)}." if told else ""
         if against and c.get("twin"):
-            text += {"same": " The other track looks the same.", "differs": " THE OTHER TRACK IS LAID IN SOMETHING ELSE along it."}.get(
+            text += {"same": " The other track looked the same to one look that knew this reading: an answer is laid on BOTH tracks, so look at both.", "differs": " THE OTHER TRACK IS LAID IN SOMETHING ELSE along it."}.get(
                 c["twin"], " The other track was not judged.")
         if how == "doubtful":
             text += " Not offered: judge by the picture."
     if mine:
-        text += " Your own answer lies here: " + ", ".join(f"{i} says {NAME.get(v, v)}" for i, v in mine) + "."
+        text += " Your own answers along it: " + ", ".join(f"{i} says {SAID.get(v) or NAME.get(v, v)}" + (f" (\"{note}\")" if note else "") for i, v, _, note in mine) + "."
         if how == "marked":
-            text += " The reading goes against it and is not offered; it stays unless you answer."
+            no = [q[0] for q in mine if q[2]]
+            text += (f" The reading goes against {', '.join(no)}" if no else " The reading differs from the build beside it") + f" and is not offered: {drawn} stays built unless you answer."
     writes = [r for r in against if r[2]] if how == "offered" else []
     rest = how == "offered" and sum(r[1] - r[0] for r in writes) < ln.length - 1.0
     as_read = AS_READ + ", ".join(f"{NAME[st]} {a:.0f}-{b:.0f} m" for a, b, st, _ in writes) + "; the rest stays" if rest else (
@@ -391,7 +399,7 @@ def card(p, frame, where, c=None, table=(), flight="", mine=(), **extra):
             "flat": True,
             "marks": [{"x": round(a[0], 1), "y": round(a[1], 1), "label": "from", "color": "#3e9dff"},
                       {"x": round(b[0], 1), "y": round(b[1], 1), "label": "to", "color": "#ffffff"}],
-            **({"yours": [i for i, _ in mine]} if mine else {}),
+            **({"yours": [i for i, *_ in mine]} if mine else {}), **({"counter": [q[0] for q in mine if q[2]]} if any(q[2] for q in mine) else {}),
             "title": ("against your own answer: " if how == "marked" else "") + f"{drawn} by {laid_by(p)}, {p['length']:.0f} m: " + ("not seen" if how == "unread" else "read " + (
                 "as built" if not against else ", ".join(dict.fromkeys(NAME.get(r[2], "paved" if r[3] == "paved" else "something else")
                                                                        for r in runs if r[2] or r in against)))),
@@ -487,7 +495,7 @@ def sweep(ids, made, frame, where):
     x0, y0, x1, y1 = shapely.total_bounds([t for p, _ in ps for t in p["tracks"]])
     x, y = (x0 + x1) / 2, (y0 + y1) / 2
     lat, lon = (float(v) for v in frame.ll(x, y))
-    lines, named = [], {""}
+    lines, named, mine = [], {""}, list(dict.fromkeys(i for _, c in ps for i in c.get("yours", ())))
     for p, _ in ps:
         for q in strips(p, built="built and read"):
             if q.get("label", "") in named:
@@ -498,22 +506,46 @@ def sweep(ids, made, frame, where):
     # (its id says which pieces and styles it confirms: written again with others, an answer to the old one is not taken)
     held = hashlib.sha256(json.dumps([[c[k] for k in ("id", "style", "between")] for _, c in ps]).encode()).hexdigest()[:6]
     return {"kind": SWEEP, "id": f"sweep-{lat:.5f}-{lon:.5f}-{held}", "x": round(x, 1), "y": round(y, 1), "status": "review",
-            "place": [round(lat, 6), round(lon, 6)], "class": "read as built", "flat": True, "title": what, "lines": lines,
+            "place": [round(lat, 6), round(lon, 6)], "class": "read as built", "flat": True, "title": what, "lines": lines, **({"yours": mine} if mine else {}),
             "pieces": [{k: c[k] for k in ("id", "style", "by", "between", "ends")} for _, c in ps],
             "options": [UNSURE, ALL, SOME], "keys": [KEYS[UNSURE], KEYS[ALL], KEYS[SOME]],
-            "info": f"{where}: {len(ps)} pieces read on the photo, for sure, as they are built ({what}); of a double track one was read. Is every coloured strip's track laid "
+            "info": f"{where}: {len(ps)} pieces read on the photo, for sure, as they are built ({what}); of a double track one was read and the answer is laid on both.{' Your own answers along them, none against it: ' + ', '.join(mine) + '.' if mine else ''} Is every coloured strip's track laid "
                     f"in what its colour says, from end to end? \"{ALL}\" writes each of them as an exact piece."}
 
 
-def answers_at(p, ev, near=4.5, least=1.0):
-    """[(id, answer)] of the maintainer's answers (tools/style_reading.py `evidence`) along a piece's tracks."""
-    out = []
+def answers_at(p, ev, c=None, near=4.5, least=1.0):
+    """[(id, answer, does the reading `c` go against it?, their note)] of the maintainer's answers (tools/style_reading.py
+    `evidence`) along a piece's tracks, `least` m or more within `near` m, laid in the build or not. Against it goes a
+    metre of another style that an easy answer to the card would write there ("as read", or as built where it reads so);
+    against a change of surface, one style all along; against no change, two."""
+    import style_reading as R
+    k = c["track"] if c else 0
+    ln, out = p["tracks"][k], []
+    runs = [] if c is None or c["outcome"] == "unread" else [(0.0, ln.length, p["style"])] if c["outcome"] == "same" else [
+        r[:3] for r in c["runs"] if r[2] and R.against(p["style"], r)]
     for e in ev:
-        if e["answer"] in ("border", "none") or min(t.distance(e["line"]) for t in p["tracks"]) > near:
-            continue
-        band = e["line"].buffer(near, cap_style="flat")
-        if max(t.intersection(band).length for t in p["tracks"]) >= least + min(near, p["length"] / 4):
-            out.append((e["id"], e["answer"]))
+        band, along, no = e["line"].buffer(near, cap_style="flat"), 0.0, False
+        for t in p["tracks"]:
+            on = t.intersection(band).length if t.distance(e["line"]) <= near else 0.0
+            if on < least:
+                continue
+            along, m = max(along, on), {}
+            for a, b, st in runs:
+                q = [ln.interpolate(a), ln.interpolate(min(b, ln.length))]
+                part = substring(t, *((a, min(b, t.length)) if t is ln else (t.project(x) for x in q)))
+                m[st] = m.get(st, 0.0) + part.intersection(band).length
+            if runs:
+                m[p["style"]] = m.get(p["style"], 0.0) + max(0.0, on - sum(m.values()))
+            seen = [st for st, v in m.items() if v >= least]
+            if e["answer"] == "border":
+                no |= len(seen) == 1 and on >= 0.9 * e["line"].length
+            elif e["answer"] == "none":
+                no |= len(seen) > 1
+            elif e["answer"] != "note":
+                fits = {"paved": R.PAVED, "not grass": [s for s in R.READ if s != "grass"]}.get(e["answer"], (e["answer"],))
+                no |= any(st not in fits for st in seen if any(st == r[2] for r in runs))
+        if along:
+            out.append((e["id"], e["answer"], no, e.get("note", "")))
     return out
 
 
@@ -571,11 +603,12 @@ def cards(lines, root=ROOT, log=print):
     names = read("city.stops.json")["stops"]
     near = lambda x, y: "near " + min(names, key=lambda q: math.hypot(q["q"][0] - x, q["q"][1] - y))["name"]  # noqa: E731
     made, how, saw = {}, {}, {}
-    ev = R.evidence(T, truth, F, root)
+    ev = R.evidence(T, truth, F, root, notes=True)
     for p, r in zip(ps, cs):
         m = p["tracks"][0].interpolate(0.5, normalized=True)
-        c = card(p, F, near(m.x, m.y), r, table, flight, answers_at(p, ev) if marked(p) else ())
-        made[c["id"]], how[c["id"]], saw[c["id"]] = (p, c), group(p, r, table), read_as(p, r)
+        mine = answers_at(p, ev, r)
+        c = card(p, F, near(m.x, m.y), r, table, flight, mine)
+        made[c["id"]], how[c["id"]], saw[c["id"]] = (p, c), group(p, r, table, mine), read_as(p, r)
     asked, review = set(), os.path.join(root, "reports", "review")
     for ln in sorted({*lines, *LINES.split(",")}, key=int):    # (every line, whichever are written: a piece is asked in one set)
         along = {}
@@ -628,7 +661,7 @@ def cards(lines, root=ROOT, log=print):
         if how[i] in ("offered", "doubtful"):
             otherwise.setdefault((how[i], p["style"], saw[i]), []).append(i)
         elif how[i] == "marked":
-            put(i, "read otherwise than you answered", "your own answer stays")
+            put(i, "read otherwise than you answered", "not offered: what is built stays until you answer")
         elif how[i] in ("same", "likely") or i in done:
             put(i, f"{ours(i)}, read so", f"the photo reads {ours(i)} as it is built")
         elif how[i]:

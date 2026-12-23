@@ -249,7 +249,8 @@ FLOWN = {"leafoff": "7 and 8 April 2026"}    # (tools/lane_marks.py FLIGHTS)
 TEACH = 3        # one square in TEACH of the maintainer's answers shows the readers what a style looks like
 SQUARE = 500.0   # m: ... by squares, so that a place is not asked beside one shown
 ANSWER = {"setts": "setts", "asphalt (embedded)": "embedded", "panels": "panels", "embedded": "embedded", "ballast": "ballast",
-          "grass": "grass", "paved": "paved", "not grass": "not grass", "the surface changes here": "border", "no change here": "none"}
+          "grass": "grass", "paved": "paved", "not grass": "not grass", "the surface changes here": "border", "no change here": "none",
+          "changes": "border", "same": "none", "border": "border", "none": "none"}   # (as given, as imported, as kept)
 
 
 def square(x, y):
@@ -276,15 +277,18 @@ def between(T, passes, a, b):
     return best and [(e, t0, t1) for e, _, t0, t1 in best[1]]
 
 
-def evidence(T, truth, frame, root=ROOT, stores=None):
+def evidence(T, truth, frame, root=ROOT, stores=None, notes=False):
     """The maintainer's answers of what a track is laid in: [{"id", "answer", "what", "line", "teach"}]: the exact
-    pieces, the grass and open-track cards and the marks of data/truth.json, the surface cards from there and, with
-    `stores` (the folder of the review stores), those not imported because the styles already said so."""
+    pieces, the grass and open-track cards and the marks of data/truth.json, the surface cards from there, and those not
+    imported because the styles already said so: from `stores` (the folder of the review stores), without it as
+    reports/review/track-style-calibration.json keeps them. With `notes` also the surface cards answered "unsure" with a
+    word on it ("note"), and an answer between whose points no tram runs, on the straight line between them ("loose"):
+    nothing to judge a reading by, but theirs to be named on a card."""
     got = {}
 
     def add(i, answer, pts, what, note=""):
-        if answer in ANSWER:
-            got[i] = {"id": i, "answer": ANSWER[answer], "what": what, "pts": pts, "note": note}
+        if answer in ANSWER or notes and note and str(answer).startswith("unsure"):
+            got[i] = {"id": i, "answer": ANSWER.get(answer, "note"), "what": what, "pts": pts, "note": note}
     xy = lambda ps: [tuple(frame.xy(*p)) for p in ps]  # noqa: E731
     for k, m in enumerate(truth["trackStyles"]):
         add(f"mark-{k}", m["style"], xy(m["between"]), "mark")
@@ -301,6 +305,12 @@ def evidence(T, truth, frame, root=ROOT, stores=None):
     for a in truth["trackSurfaceReview"]["answers"]:
         given[a["id"]] = (a["answer"], "")
         cards.setdefault(a["id"], a)
+    if not stores and os.path.exists(os.path.join(root, JUDGED)):
+        with open(os.path.join(root, JUDGED), encoding="utf-8") as f:
+            cal = json.load(f)
+        for r in cal["answers"] + [{**q, "what": "surface "} for q in cal.get("notes", ())]:
+            if r["what"].startswith("surface "):
+                given[r["id"]] = given.get(r["id"], (r["answer"],))[0], r.get("note", "")
     for n in sorted(os.listdir(stores)) if stores else ():
         if n.startswith("line") and n.endswith(".json"):
             with open(os.path.join(stores, n), encoding="utf-8") as f:
@@ -315,8 +325,11 @@ def evidence(T, truth, frame, root=ROOT, stores=None):
         add(a["id"], a["style"], xy(a["between"]), "piece placed" if a.get("placed") else "piece")
     passes, out = track_marks.passes_of(T), []
     for e in got.values():
-        parts = between(T, passes, *e.pop("pts"))
+        pts = e.pop("pts")
+        parts = between(T, passes, *pts)
         line = parts and SP.line_of(T, parts)
+        if line is None and notes:
+            e, line = {**e, "loose": True}, LineString(pts)
         if line is None or line.length < 2.0:
             continue
         m = line.interpolate(0.5, normalized=True)
@@ -612,7 +625,8 @@ def compared(ps, reading):
     """Each built piece (tools/style_pieces.py `pieces`) with what was read of it: [{"track", "runs", "paved", "outcome",
     "sure"}]: `runs` (`cores`) in metres along its track number `track`, of a double track the one nearer a strip's axis (the
     readers were asked about that one); `twin` how the other track looks along what was read otherwise than built, None
-    of a single track (`Reading.twin`); `paved` the share read as flat paving, its kind seen or not."""
+    of a single track (`Reading.twin`); `paved` the share read as flat paving, its kind seen or not; `taken` the
+    stretches within a run that were not read themselves ([from, to, "paved" or "" hidden]) and took its style (`GAP`)."""
     out = []
     for p in ps:
         best = None
@@ -628,7 +642,9 @@ def compared(ps, reading):
         paved = sum(v for k, v in shares(raw).items() if k in ("paved", "embedded", "setts", "panels"))
         said = {reading.twin(p["tracks"][best[1]], *r[:2]) for r in cores(raw) if against(p["style"], r)} if len(p["tracks"]) > 1 else None
         twin = said and ("differs" if "differs" in said else "unseen" if "unseen" in said else "same")
-        out.append({"track": best[1], "runs": cores(raw), "twin": twin or None, "paved": round(paved, 2), "outcome": how, "sure": sure})
+        taken = [[round(a, 1), round(b, 1), "paved" if st == "paved" else ""] for a, b, st, _ in raw if st in ("paved", "unreadable", None) and b - a >= 0.5
+                 and any(r[2] and r[0] - 0.05 <= a and b <= r[1] + 0.05 for r in cores(raw))]
+        out.append({"track": best[1], "runs": cores(raw), "taken": taken, "twin": twin or None, "paved": round(paved, 2), "outcome": how, "sure": sure})
     return out
 
 
@@ -679,7 +695,8 @@ def keep(answers=None, root=ROOT, out=OUT, log=print):
             for r in map(json.loads, f):
                 twins.setdefault(r["strip"], []).append([r["from"], r["to"], r["other"]])
     _, _, T, read = SP.load(root)
-    ev, F = evidence(T, read("truth.json"), Frame(), root, answers), Frame()
+    ev, F = evidence(T, read("truth.json"), Frame(), root, answers, notes=True), Frame()
+    ev, noted = [e for e in ev if e["answer"] != "note" and not e.get("loose")], [e for e in ev if e["answer"] == "note" or e.get("loose")]
     lines = [s["line"] for s in d["strips"]]
     marks = judged(ev, Reading(lines, runs))
     body = {"about": "What the track is laid in, read by eye (Claude) on IPR's leaf-off orthophoto (tools/style_reading.py, #1114): along each "
@@ -697,9 +714,10 @@ def keep(answers=None, root=ROOT, out=OUT, log=print):
                     "track is laid in with what was read there; the rows read a second time without the first reading; the rows read again after "
                     "the first reading and why.",
            "answers": [{"id": m["id"], "at": places[m["id"]], "square": m["square"], "what": m["what"], "answer": m["answer"], "read": m["read"],
-                        "sure": m["sure"], "seen": m["seen"], "teach": m["teach"],
+                        "sure": m["sure"], "seen": m["seen"], "teach": m["teach"], **({"note": m["note"]} if m["note"] else {}),
                         **({"first": [was[m["id"]]["read"], was[m["id"]]["sure"]]} if [was[m["id"]][k] for k in ("read", "sure")] != [m["read"], m["sure"]] else {})}
                        for m in sorted(marks, key=lambda m: m["id"])],
+           "notes": [{"id": e["id"], "answer": "unsure" if e["answer"] == "note" else e["answer"], "note": e["note"]} for e in sorted(noted, key=lambda e: e["id"])],
            "second": [{"row": i, "first": got[i]["runs"], "second": second[i]["runs"]} for i in sorted(second) if i in got],
            "again": [{"row": i, "first": first[i]["runs"] if i in first else None, "now": got[i]["runs"], "note": got[i].get("note", "")}
                      for i in sorted(got) if got[i]["by"].startswith(AGAIN)]}

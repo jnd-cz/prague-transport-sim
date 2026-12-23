@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A mark between two points as stretches of the graph (tools/track_marks.py, #715): python -P -E tools/test_track_marks.py"""
+import math
 import os
 import sys
 import unittest
@@ -13,6 +14,7 @@ import track_paths  # noqa: E402
 # branch leaving the eastward track at x 200 to the north-east (4), then a long way round back to x 390 (5)
 EDGES = [[(0, 0), (200, 0)], [(200, 0), (400, 0)], [(0, 3), (200, 3)], [(200, 3), (400, 3)],
          [(200, 0), (300, 300)], [(300, 300), (400, 0)]]
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PASSES = [(0, 1, 1, 0), (2, 1, 3, 0), (0, 1, 4, 0), (4, 1, 5, 0)]
 RUN = [1, 1, -1, -1, 1, 1]
 
@@ -75,6 +77,62 @@ class Marks(unittest.TestCase):
         self.assertEqual(M.on_route(pieces, mark), [[0.0, 200.0]])       # (from its start to the mark's end at x 300)
         # a line that joins by the branch shares nothing but what lies on its route
         self.assertEqual(M.on_route([[4, 1, 0.0, 316.0, 0.0, 316.0]], mark), [])
+
+
+def before(T, passes, a, b, via=(), reach=M.REACH):
+    """`stretch` as it was until #1114 told a mark of one track from one of all: what the facts of data/truth.json were
+    given against. Kept to hold them to it."""
+    out, chain = {}, [a, *via, b]
+    bound = M.SLACK * sum(math.dist(p[:2], q[:2]) for p, q in zip(chain, chain[1:])) + M.MARGIN
+    for pts in (chain, chain[::-1]):
+        ends = [M.near(T, p, reach) for p in pts]
+        for start in ends[0] if all(ends) else ():
+            legs, at, total = [], start, 0.0
+            for cands in ends[1:]:
+                got = [(sum(abs(x[3] - x[2]) for x in w), k, w) for k, c in enumerate(cands) for w in [M.way(T, passes, at, c, bound - total)] if w is not None]
+                if not got:
+                    legs = []
+                    break
+                n, k, w = min(got, key=lambda g: g[:2])
+                total, at = total + n, cands[k]
+                legs += w
+            for e, _, t0, t1 in legs:
+                if t0 != t1:
+                    out.setdefault(e, []).append([min(t0, t1), max(t0, t1)])
+    return {e: M._merged(v) for e, v in out.items()}
+
+
+class Facts(unittest.TestCase):
+    """What the maintainer has said lies where it lay: the marks of all tracks on the toy street, every fact on the city."""
+
+    def test_a_mark_of_all_tracks_covers_what_it_did(self):
+        T = tracks()
+        P = M.passes_of(T)
+        for a, b, via in (((50.0, 0.0), (399.0, 0.0), ()), ((399.0, 0.0), (50.0, 4.0), ()), ((150.0, 0.0), (260.0, 0.0), ()), ((150.0, 0.0), (399.0, 0.5), ((300.0, 0.0),))):
+            got = M.stretch(T, P, a, b, via)
+            self.assertTrue(got)
+            self.assertEqual(got, before(T, P, a, b, via))
+
+    @unittest.skipUnless(all(os.path.exists(os.path.join(ROOT, "data", n)) for n in ("city.graph.json", "city.styles.json", "city.speeds.json")), "no built city")
+    def test_every_fact_between_two_points_lies_on_the_same_track(self):
+        import geo
+        import style_pieces
+        _, _, T, read = style_pieces.load()
+        F, P, n = geo.Frame(), M.passes_of(T), 0
+
+        def facts(o):
+            if isinstance(o, dict):
+                q = o.get("between")
+                if isinstance(q, list) and len(q) == 2 and all(isinstance(e, list) and len(e) == 2 and all(isinstance(v, float) for v in e) for e in q) and "ends" not in o:
+                    yield o
+            for v in o.values() if isinstance(o, dict) else o if isinstance(o, list) else ():
+                yield from facts(v)
+        for o in facts(read("truth.json")):
+            a, b = (tuple(float(v) for v in F.xy(*e)) for e in o["between"])
+            reach = M.ONE if o.get("track") == "one" else M.REACH
+            self.assertEqual(M.stretch(T, P, a, b, reach=reach), before(T, P, a, b, reach=reach), o.get("id") or o["between"])
+            n += 1
+        self.assertGreater(n, 100)
 
 
 if __name__ == "__main__":

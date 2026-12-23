@@ -210,10 +210,21 @@ class Cards(unittest.TestCase):
         c = P.card(self.piece(), self.F, "near Anděl", self.read([[0, 200, "embedded", "sure"]]), self.TABLE)
         self.assertFalse(any(o.startswith(P.AS_READ) for o in c["options"]))
         self.assertIn("in 11 of 14", c["info"])
-        c = P.card({**self.piece(), "by": {"user": 400.0}}, self.F, "near Anděl", self.read([[0, 200, "ballast", "sure"]]), self.TABLE, mine=[("mark-3", "setts")])
+        c = P.card({**self.piece(), "by": {"user": 400.0}}, self.F, "near Anděl", self.read([[0, 200, "ballast", "sure"]]), self.TABLE, mine=[("mark-3", "setts", True, "")])
         self.assertFalse(any(o.startswith(P.AS_READ) for o in c["options"]))
         self.assertIn("mark-3 says setts", c["info"])
-        self.assertEqual((c["how"], c["yours"]), ("marked", ["mark-3"]))
+        self.assertEqual((c["how"], c["yours"], c["counter"]), ("marked", ["mark-3"], ["mark-3"]))
+        # (an answer the build did not lay counts as much: the piece is a rule's. One that agrees is named beside the offer)
+        c = P.card(self.piece(), self.F, "near Anděl", self.read([[0, 200, "ballast", "sure"]]), self.TABLE, mine=[("mark-3", "grass", True, "")])
+        self.assertFalse(any(o.startswith(P.AS_READ) for o in c["options"]))
+        c = P.card(self.piece(), self.F, "near Anděl", self.read([[0, 200, "ballast", "sure"]]), self.TABLE, mine=[("mark-3", "ballast", False, "to the bridge")])
+        self.assertTrue(any(o.startswith(P.AS_READ) for o in c["options"]))
+        self.assertIn('mark-3 says open ballast ("to the bridge")', c["info"])
+        self.assertIn("on BOTH tracks", c["info"])
+        # (what was read between two runs of a style only as paving, or not at all, is said)
+        c = P.card(self.piece(), self.F, "near Anděl", self.read([[0, 200, "ballast", "sure"]], taken=[[20.0, 26.0, ""], [40.0, 41.5, ""], [60.0, 62.0, "paved"]]), self.TABLE)
+        self.assertIn("Of it 60.0-62.0 m seen only as flat paving", c["info"])
+        self.assertIn("Of it 20.0-26.0 m hidden", c["info"])
         c = P.card({**self.piece(), "style": "grass"}, self.F, "near Anděl", {**self.read([[0, 200, None, ""]]), "paved": 0.9}, self.TABLE)
         self.assertIn("flat paving, in shade, so not grass", c["info"])
 
@@ -240,7 +251,16 @@ class Cards(unittest.TestCase):
     def test_an_answer_of_the_maintainer_is_found_along_a_piece(self):
         ev = [{"id": "mark-3", "answer": "setts", "line": LineString([(-500, 0), (500, 0)])}, {"id": "far", "answer": "grass", "line": LineString([(0, 30), (200, 30)])},
               {"id": "ends-there", "answer": "grass", "line": LineString([(200, 0), (300, 0)])}, {"id": "switch", "answer": "border", "line": LineString([(0, 0), (200, 0)])}]
-        self.assertEqual(P.answers_at(self.piece(), ev), [("mark-3", "setts")])
+        at = lambda *runs: {i: no for i, _, no, _ in P.answers_at(self.piece(), ev, self.read(list(runs)) if runs else None)}  # noqa: E731
+        self.assertEqual(at(), {"mark-3": False, "switch": False})
+        self.assertEqual(at([0, 200, "setts", "sure"]), {"mark-3": False, "switch": True})     # (one style where the surface changes)
+        self.assertEqual(at([0, 150, "setts", "sure"], [150, 200, "ballast", "sure"]), {"mark-3": True, "switch": False})
+        self.assertEqual(at([0, 200, None, ""]), {"mark-3": False, "switch": False})           # (nothing read goes against nothing)
+        # (only what an answer to the card would write counts: the answer lies on the stretch that is read as built)
+        ev = [{"id": "half", "answer": "ballast", "line": LineString([(0, 3), (90, 3)])}, {"id": "whole", "answer": "none", "line": LineString([(80, 0), (120, 0)])},
+              {"id": "kind", "answer": "paved", "line": LineString([(110, 0), (150, 0)])}, {"id": "word", "answer": "note", "line": LineString([(0, 0), (50, 0)]), "note": "here"}]
+        self.assertEqual(at([0, 100, "setts", "sure"], [100, 200, "panels", "sure"]), {"half": False, "whole": True, "kind": False, "word": False})
+        self.assertEqual(at([0, 200, "setts", "sure"])["half"], True)
 
     def test_the_newest_answer_of_a_card_is_read_from_the_lines_and_the_citys_stores(self):
         import json
@@ -304,11 +324,34 @@ class Sets(unittest.TestCase):
             writes = [q for q in c.get("read", ()) if q.get("write")]
             self.assertEqual(bool(writes), any(o.startswith(P.AS_READ) for o in c["options"]), c["id"])
             n += bool(writes)
-            self.assertFalse(writes and c.get("yours"), c["id"])
+            self.assertFalse((writes or c.get("pieces")) and c.get("counter"), c["id"])
             for q in writes:
                 self.assertTrue(q["sure"] == "sure" and R.trusted(self.table, q["style"], q["sure"]) and q["style"] != c["style"], c["id"])
         self.assertGreater(n, 50)
 
+
+    @unittest.skipUnless(os.path.exists(os.path.join(P.ROOT, "data", "city.graph.json")), "no built city")
+    def test_every_easy_answer_names_the_maintainers_own_answers_there_and_goes_against_none(self):
+        # (measured here from the cards' own points, not by `answers_at`)
+        import style_reading as R
+        M, F = P.track_marks, geo.Frame()
+        _, _, T, read = P.load()
+        graph, bad, n = (T, M.passes_of(T)), [], 0
+        ev = [(e, e["line"].buffer(4.5, cap_style="flat")) for e in R.evidence(T, read("truth.json"), F, notes=True)]
+        self.assertGreater(len(ev), 200)      # (with those only the review stores held, kept beside the calibration)
+        for c in self.cards:
+            for q in c.get("pieces") or [r for r in c.get("read", ()) if r.get("write")]:
+                for t in q["ends"]:
+                    ln = LineString(M.one_track(*graph, [tuple(map(float, F.xy(*x))) for x in t]))
+                    for e, band in ev:
+                        if ln.distance(e["line"]) > 4.5 or ln.intersection(band).length < 1.2:
+                            continue
+                        n += 1
+                        fits = {"paved": R.PAVED, "not grass": ("ballast", *R.PAVED)}.get(e["answer"], (e["answer"],))
+                        if e["id"] not in c.get("yours", ()) or e["answer"] not in ("border", "none", "note") and q["style"] not in fits:
+                            bad.append((c["id"], q["style"], e["id"], e["answer"]))
+        self.assertEqual(bad, [])
+        self.assertGreater(n, 20)
 
     @unittest.skipUnless(os.path.exists(os.path.join(P.ROOT, "data", "city.graph.json")), "no built city")
     def test_no_card_of_the_sets_writes_on_a_track_that_is_not_its_pieces(self):
