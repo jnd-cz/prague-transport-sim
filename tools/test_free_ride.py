@@ -114,15 +114,15 @@ DRIVE = """async () => {
       { kind: 'catenary_node', x: 18, y: -3, gz: 200, edge: 7, span: 18, side: -1, lat: 3, hz: 206.74, ties: [[6, -5], [30, -5]] }]);
     const seg = ys(air), tie = (x0, y0, x1, y1) => seg.some((v, i) => i % 2 === 0 && v[0] === x0 && v[2] === -y0 && seg[i + 1][0] === x1 && seg[i + 1][2] === -y1);
     out.overheadWire.air = { spans: air.spans, poles: air.poles, ties: [tie(18, 3, 6, 5), tie(18, 3, 30, 5), tie(18, -3, 6, -5), tie(18, -3, 30, -5)] };
-    // (one span over two tracks 5 cm apart in height, recorded for each, #1174: one wire between its anchors, a delta
-    // over each track; it was a wire a track)
+    // (one span over two tracks 5 cm apart in height, recorded for each, #1174: one rope between its anchors, down to 0.30 m
+    // over each track's wire (#1234); it was a wire a track)
     const two = [];
     for (const [yy, zz] of [[0, 0], [-3, 0.05]]) for (let i = 0; i <= 20; i++) two.push(i * 2, yy, zz, 0, 0);
     const P2 = pieces({ o: [0, 0, 200], pieces: [[7, 21, 0, 0], [8, 21, 0, 0]] }, Float32Array.from(two));
     const both = buildOverhead(P2, [{ kind: 'catenary_pole', x: 10, y: 5, gz: 200, edge: 7, span: 10, side: 1, lat: 5, hz: 206.79, also: [[8, 10, 1, 8, 206.79]] },
       { kind: 'catenary_pole', x: 10, y: -8, gz: 200, edge: 7, span: 10, side: -1, lat: 8, hz: 206.79, also: [[8, 10, -1, 5, 206.79]] }]);
     const sb = ys(both);
-    out.overheadWire.both = { spans: both.spans, across: sb.filter((v, i) => i % 2 === 0 && v[0] === 10 && Math.abs(v[2] + 5) < 1e-6 && sb[i + 1][0] === 10 && Math.abs(sb[i + 1][2] - 8) < 1e-6).length };
+    out.overheadWire.both = { spans: both.spans, rope: sb.flatMap((v, i) => (i % 2 === 0 && Math.abs(v[2] - sb[i + 1][2]) > 1 ? [[v, sb[i + 1]].map((p) => [Math.round(-p[2]), +p[1].toFixed(2)])] : [])) };
     // (a bracket's pole by its style, #1234: the lighter pole, its arm a tube with a stay, the pole up to the stay; the
     // span's poles of data without styles the heavier)
     const br = buildOverhead(P5, [{ kind: 'catenary_pole', x: 10, y: 5, gz: 200, edge: 7, span: 10, side: 1, lat: 5, hz: 206.74, style: 'arm' }]);
@@ -379,9 +379,10 @@ def main():
               f"a span the build gives no height (under a structure) left out with its poles: {w}")
         check(all(abs(a - b) < 1e-4 for a, b in zip(w["hill"], (211.5, 206.74))), f"a span from a pole on a slope hangs at the build's height there: {w['hill']}")
         check(w["air"] == {"spans": 3, "poles": 4, "ties": [True] * 4}, f"a span between air nodes, no pole, each node held by its wire (#1174): {w['air']}")
-        check(w["both"] == {"spans": 2, "across": 1}, f"one wire for a span over two tracks, a delta over each (#1174): {w['both']}")
+        check(w["both"] == {"spans": 2, "rope": [[[5, 206.79], [0, 205.64]], [[0, 205.64], [-3, 205.69]], [[-3, 205.69], [-8, 206.79]]]},
+              f"one rope for a span over two tracks, down to each wire's V (#1174, #1234): {w['both']}")
         b = w["bracket"]
-        check((b["arms"], b["tubes"], b["light"], b["poles"], b["heavy5"]) == (1, 2, 1, 1, 0) and abs(b["top"] - (206.74 + 1.1 + 0.2)) < 1e-3,
+        check((b["arms"], b["tubes"], b["light"], b["poles"], b["heavy5"]) == (1, 2, 1, 1, 0) and abs(b["top"] - (205.34 + 0.55 + 1.1 + 0.2)) < 1e-3,
               f"a bracket's pole by its style: the lighter pole, an arm and its stay, up to the stay's top (#1234): {b}")
         if r.get("objects0") and r["objects0"].get("zebraTiles"):
             # (the crossings' paint, where the tiles have it: a mesh for each held tile with bars, tools/tile_zebras.py)

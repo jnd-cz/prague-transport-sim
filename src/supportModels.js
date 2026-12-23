@@ -31,7 +31,7 @@ export const DIM = {
   vee: 0.4,                  // half the wire's length under an arm that a V of hangers takes
   underTop: 0.5,             // the highest rope at least this far under the mast's top
   rope: 0.0075,
-  insulator: [0.210, 0.030], insulatorAt: 1.5, // length and thickness, from the support
+  insulator: [0.210, 0.030], insulatorAt: 1.5, insulatorNear: 0.7, // length and thickness, from the support; where the rope's first piece is short
   rosette: [0.370, 0.240], drum: [0.110, 0.110], // over its arms; its drum's diameter and height
   lampUp: 2.0, lampOut: 1.0, lampPipe: 0.060,
   // the leaning portal of the bridge below Krejcárek: between its feet, its beam's axis up, each leg's lean, the bend's radius
@@ -49,6 +49,7 @@ export const DIM = {
   cable: 0.030, pair: 0.07,  // a feeder's thickness over its sheath, and two of them apart on a rope
   beads: 0.60,               // between the clamps that hold them to it
   feedAt: 0.95, bridgeAt: 1.15, // along the wire to a cable's clamp: at a feeding point, and each side of an insulator
+  ropeUp: 0.45,              // the cables' own rope over the span's
   arrester: [0.61, 0.13], arresterUp: 0.55, // the bar with two surge arresters: its width, their height, over the rope
   lineAt: 2.15, lineUnder: 0.20, // each track's feeder line over the arches: from their middle, under the crown's axis
   dome: 0.38, domeAt: 0.35, // the lamp under its crown: its width, its rim under the crown's axis
@@ -127,8 +128,8 @@ function arm(L, far) {
 
 // the rope's end at a mast or a wall: an eye, a turnbuckle and, 1.5 m out, the loop insulator (near only: the rope
 // itself is a line). Along +x from the support's axis.
-function ropeEnd() {
-  const s = new Solid().paint(WHITE), [l, d] = DIM.insulator, x = DIM.insulatorAt;
+function ropeEnd(x) {
+  const s = new Solid().paint(WHITE), [l, d] = DIM.insulator;
   s.box([0.13, 0, 0], [0.12, 0.07, 0.03], 'x-').tube([0.19, 0, 0], [0.45, 0, 0], 0.012, 0.012, 4, 1);
   s.turned([x, 0, 0], [1, 0, 0], [[0.008, 0], [d / 2, 0.035], [d / 2, l - 0.035], [0.008, l]], 6, 3);
   return s;
@@ -265,7 +266,7 @@ function legAt(kind, y) {
   return (y > y0 ? Math.sqrt(Math.max(0, R * R - (y - y0) ** 2)) : w + DIM.archIn * y / y0) - DIM.archTube / 2;
 }
 
-const GATE_TRACK = 1.6; // m
+export const GATE_TRACK = 1.6; // m
 export const gateSag = (kind) => (kind === 'portal' ? DIM.portalSag : DIM.archSag);
 
 const MAKE = {
@@ -277,7 +278,8 @@ const MAKE = {
   'arm:short': (far) => arm(ARM_CLASSES.short, far),
   'arm:mid': (far) => arm(ARM_CLASSES.mid, far),
   'arm:long': (far) => arm(ARM_CLASSES.long, far),
-  'rope-end': (far) => (far ? null : ropeEnd()),
+  'rope-end': (far) => (far ? null : ropeEnd(DIM.insulatorAt)),
+  'rope-end:near': (far) => (far ? null : ropeEnd(DIM.insulatorNear)),
   rosette,
   lamp,
   'pull-off': pullOff,
@@ -336,23 +338,21 @@ export class SupportKit {
   armY(at, wires) { return Math.min(at.y, Math.max(...wires.map((w) => w.at.y)) + DIM.armOver); }
 
   // an arm at the height its wires ask, never over the span's own (a wire hung low under a structure keeps its arm by it):
-  // `at` the span's height on the mast, `tip` the arm's end, `wires` [{ at (the contact wire), hx, hz (the way it runs) }],
+  // `at` the span's height on the mast, `tip` the arm's end, `wires` [{ at (the contact wire), hx, hz (the way it runs), on(d) (the wire d m on) }],
   // each hung from the arm by a short V. Returns the height the mast has to reach (the world's).
   bracket(at, tip, wires) {
     const y = this.armY(at, wires), stay = y + DIM.stayUp;
     const out = wires.map((w) => Math.hypot(w.at.x - at.x, w.at.z - at.z));
     this.arm(at.clone().setY(y), tip, stay, wires.length > 1 ? Math.min(...out) : null);
-    for (const w of wires) for (const k of [-1, 1]) {
-      this.ropes.push(w.at.clone().setY(y), new THREE.Vector3(w.at.x + k * DIM.vee * w.hx, w.at.y, w.at.z + k * DIM.vee * w.hz));
-    }
+    for (const w of wires) for (const k of [-1, 1]) this.ropes.push(w.at.clone().setY(y), w.on(k * DIM.vee));
     return stay + DIM.underTop;
   }
 
   // the ends of a span rope between two supports, none in the air (`aAir`, `bAir`: a node between a bridge's poles)
-  span(a, b, aAir = false, bAir = false) {
-    if (a.distanceTo(b) < 2 * (DIM.insulatorAt + DIM.insulator[0])) return;
-    if (!aAir) this.ropeEnd(a, b);
-    if (!bAir) this.ropeEnd(b, a);
+  span(P, aAir = false, bAir = false) {
+    const n = P.length - 1;
+    if (!aAir) this.ropeEnd(P[0], P[1]);
+    if (!bAir) this.ropeEnd(P[n], P[n - 1]);
   }
 
   // a mast's height for one that has to reach `asked` m over its foot
@@ -360,8 +360,10 @@ export class SupportKit {
 
   // the end of a rope from `at` towards `to`
   ropeEnd(at, to) {
-    const u = to.clone().sub(at).normalize();
-    this.put('rope-end', at, new THREE.Quaternion().setFromUnitVectors(X, u), ONE, ROD);
+    const u = to.clone().sub(at), L = u.length() - DIM.insulator[0];
+    if (L < DIM.insulatorNear) return;
+    u.normalize();
+    this.put(L > DIM.insulatorAt ? 'rope-end' : 'rope-end:near', at, new THREE.Quaternion().setFromUnitVectors(X, u), ONE, ROD);
   }
 
   // a rosette on a wall, facing `out`, away from it
@@ -419,20 +421,19 @@ export class SupportKit {
   }
   lineSeat(p) { for (const at of p) this.put('seat', at, new THREE.Quaternion(), ONE, ROD); }
 
-  // a wire hung in a gate: `at` the contact wire, `hz` the height the gate's rope is tied at, `along` the way the wire
-  // runs, `out` across it, to the outer side of a curve. An arch's rope takes it by a V in the rope's own plane; a portal's
+  // a wire hung in a gate: `wire` as bracket()'s, `hz` the height the gate's rope is tied at, `out` across the wire, to the outer side of a curve. An arch's rope takes it by a V in the rope's own plane; a portal's
   // by a hanger and two oblique ropes along the wire, held sideways by a rod on the outer side
-  gateHang(kind, at, hz, along, out) {
-    const rope = hz - gateSag(kind), y = Math.max(rope, at.y + 0.05), step = (v, d, h) => at.clone().addScaledVector(v, d).setY(h);
+  gateHang(kind, wire, hz, out) {
+    const at = wire.at, rope = hz - gateSag(kind), y = Math.max(rope, at.y + 0.05), step = (v, d, h) => at.clone().addScaledVector(v, d).setY(h);
     if (kind !== 'portal') {
       for (const k of kind === 'twin' ? [-1, 1] : [0]) {
-        const foot = step(along, k * DIM.twinApart / 2, at.y);
+        const foot = wire.on(k * DIM.twinApart / 2);
         for (const s of [-1, 1]) this.ropes.push(foot, foot.clone().addScaledVector(out, s * DIM.bridle).setY(y));
       }
       return;
     }
     this.ropes.push(at, step(out, 0, y));
-    for (const s of [-1, 1]) this.ropes.push(step(out, 0, y), step(along, s * DIM.oblique, at.y));
+    for (const s of [-1, 1]) this.ropes.push(step(out, 0, y), wire.on(s * DIM.oblique));
     this.put('pull-off', at, new THREE.Quaternion().setFromUnitVectors(X, out), ONE, ROD);
     this.ropes.push(step(out, DIM.pullOff, at.y + 0.19), step(out, DIM.pullOff + 0.06, y));
   }
@@ -447,30 +448,37 @@ export class SupportKit {
 
   // the supply at a support: `kind` 'ÚD' (a section insulator in each wire, the cables bridging it, the sign between the
   // wires) or 'NB' (a feeding point, a cable to each wire). `at` where the rope or the arm meets the support, `foot` its
-  // foot (null at a gate, whose legs lean: the cables down them and what stands on a mast are left out), `wires` [{ at (the contact wire), hx, hz (the way it runs) }], `over` the rope's or the arm's height
-  // there, `end` the rope's other end where it slopes to one, `sag` a gate's, whose rope is level between its wires
-  supply(kind, at, foot, wires, over, end = null, sag = 0) {
+  // foot (null at a gate, whose legs lean: the cables down them and what stands on a mast are left out), `wires` as
+  // bracket()'s, `line` the heights of the rope or the arm that carries it, [[m from the support, height], ...]; `end` a
+  // span's rope's other end: the cables run along a rope of their own ropeUp over it, else along the arm or the gate's rope
+  supply(kind, at, foot, wires, line, end = null) {
     const all = wires.map((w) => ({ ...w, d: Math.hypot(w.at.x - at.x, w.at.z - at.z) })).sort((a, b) => a.d - b.d), far = all[all.length - 1];
     if (!far || far.d < 0.5) return;
-    const u = new THREE.Vector3((far.at.x - at.x) / far.d, 0, (far.at.z - at.z) / far.d), v = new THREE.Vector3(-u.z, 0, u.x), L = end ? Math.hypot(end.x - at.x, end.z - at.z) : 1;
-    const rope = (d) => over + DIM.cable + (end ? (end.y - over) * d / L : -sag * Math.min(1, d / all[0].d));
-    const on = (d, k = 0) => at.clone().setY(rope(d)).addScaledVector(u, d).addScaledVector(v, k * DIM.pair / 2);
-    const turn = new THREE.Quaternion().setFromUnitVectors(X, u), side = foot?.clone().addScaledVector(u, -0.2), up = at.clone().addScaledVector(u, -0.2);
+    const u = new THREE.Vector3((far.at.x - at.x) / far.d, 0, (far.at.z - at.z) / far.d), v = new THREE.Vector3(-u.z, 0, u.x), over = line[0][1], up = end ? DIM.ropeUp : DIM.cable;
+    const under = (d) => {
+      const i = line.findIndex((p) => p[0] >= d);
+      if (i < 1) return i ? line[line.length - 1][1] : over;
+      const [a, b] = [line[i - 1], line[i]];
+      return a[1] + (b[1] - a[1]) * (d - a[0]) / (b[0] - a[0]);
+    };
+    const on = (d, k = 0) => at.clone().setY(under(d) + up).addScaledVector(u, d).addScaledVector(v, k * DIM.pair / 2);
+    const turn = new THREE.Quaternion().setFromUnitVectors(X, u), side = foot?.clone().addScaledVector(u, -0.2), back = at.clone().addScaledVector(u, -0.2);
+    if (end) for (let i = 1; i < line.length; i++) this.ropes.push(...[line[i - 1], line[i]].map(([d, y]) => at.clone().lerp(end, d / line[line.length - 1][0]).setY(y + up)));
     // (the pair along the rope to the farthest wire, clamped to it; down the support's outer side to the ground)
-    for (const k of [-1, 1]) this.lay([...(foot ? [side.clone(), up.clone().setY(over - 0.35)].map((q) => q.addScaledVector(v, k * DIM.pair / 2)) : []), on(0.12, k), ...all.map((w) => on(w.d, k))]);
-    for (let d = 0.6; d < far.d - 0.2; d += DIM.beads) this.put('bead', on(d), turn, ONE, SHEATH);
+    for (const k of [-1, 1]) this.lay([...(foot ? [side.clone(), back.clone().setY(over + up - 0.35)].map((q) => q.addScaledVector(v, k * DIM.pair / 2)) : []), on(0.12, k), ...all.map((w) => on(w.d, k))]);
+    for (let d = 0.6; d < far.d - 0.2; d += DIM.beads) this.put('bead', on(d), new THREE.Quaternion().setFromUnitVectors(X, on(d + 0.1).sub(on(d - 0.1)).normalize()), ONE, SHEATH);
     if (foot) this.put('arrester', at.clone().setY(over + DIM.arresterUp), turn, ONE, 0xffffff);
     for (const w of all) {
-      const h = new THREE.Vector3(w.hx, 0, w.hz), y = rope(w.d), top = w.at.clone().setY(y), fall = y - w.at.y - 0.03;
+      const top = on(w.d);
       // (a cable leaves the rope downwards and comes to its clamp along the wire: a quarter of an ellipse)
       for (const k of kind === 'ÚD' ? [-1, 1] : [1]) {
-        const D = k * (kind === 'ÚD' ? DIM.bridgeAt : DIM.feedAt);
-        this.lay(Array.from({ length: 6 }, (_, i) => { const f = Math.PI / 2 * i / 5; return top.clone().addScaledVector(h, D * (1 - Math.cos(f))).setY(y - fall * Math.sin(f)); }));
+        const clamp = w.on(k * (kind === 'ÚD' ? DIM.bridgeAt : DIM.feedAt)), low = clamp.y + 0.03;
+        this.lay(Array.from({ length: 6 }, (_, i) => { const f = Math.PI / 2 * i / 5; return top.clone().lerp(clamp, 1 - Math.cos(f)).setY(top.y - (top.y - low) * Math.sin(f)); }));
       }
-      if (kind === 'ÚD') this.put('section', w.at, new THREE.Quaternion().setFromUnitVectors(X, h), ONE, 0xffffff);
+      if (kind === 'ÚD') this.put('section', w.at, new THREE.Quaternion().setFromUnitVectors(X, w.on(0.5).sub(w.on(-0.5)).normalize()), ONE, 0xffffff);
     }
     if (kind === 'ÚD') {
-      const near = all[0], mid = near.at.clone().add(far.at).multiplyScalar(0.5).setY(rope((near.d + far.d) / 2) - 0.05);
+      const near = all[0], mid = near.at.clone().add(far.at).multiplyScalar(0.5).setY(under((near.d + far.d) / 2) - 0.05);
       if (near === far) mid.addScaledVector(u, -0.9); // (one track: beside its wire, towards the support)
       this.put('diamond', mid, new THREE.Quaternion().setFromUnitVectors(X, new THREE.Vector3(far.hx, 0, far.hz)), ONE, 0xffffff);
     }
@@ -500,4 +508,4 @@ export class SupportKit {
 // cab's 62 degrees, a tube's ten sides no longer told from five
 export const SWITCH = 60;
 // (the near rule's size where a part is not a mast's height, m: src/nearbatch.js)
-const SIZE = { 'rope-end': 0.21, rosette: 0.24, 'pull-off': 0.21, section: 0.3, seat: 0.18, diamond: 0.4, cable: 0.21, bead: 0.1, arrester: 0.21, 'arm:short': 1, 'arm:mid': 1, 'arm:long': 1 };
+const SIZE = { 'rope-end': 0.21, 'rope-end:near': 0.21, rosette: 0.24, 'pull-off': 0.21, section: 0.3, seat: 0.18, diamond: 0.4, cable: 0.21, bead: 0.1, arrester: 0.21, 'arm:short': 1, 'arm:mid': 1, 'arm:long': 1 };

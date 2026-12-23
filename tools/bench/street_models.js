@@ -3,7 +3,7 @@
 // fixed set of cameras, the viewer page, the parts' measures and what a tile's supports cost. Nothing of the game loads
 // but the modules shown. The supports go through src/tileOverhead.js buildOverhead with made-up records, the way a tile's do.
 import * as THREE from 'three';
-import { buildOverhead, pieces } from '/src/tileOverhead.js';
+import { buildOverhead, pieces, ropeHeights } from '/src/tileOverhead.js';
 import { Solid } from '/src/solids.js';
 import * as supports from '/src/supportModels.js';
 import * as signals from '/src/signalModels.js';
@@ -295,6 +295,44 @@ export function signalCost(tramHeads = 6, cars = 12, walkers = 16) {
   for (const p of at(walkers)) kit.add(signals.walkPost(), p);
   return { tramHeads, cars, walkers, today: count(old), near: count(kit.meshes()), far: count(kit.meshes({ level: 'far' })) };
 }
+
+// The ends of ropes, hangers and Vs that hold nothing: each has to lie on the contact wire, on another rope, on a plain
+// bracket's tube or at a support's place, within 1 cm. And the hangers left between a rope and its wire's V, m
+export function hanging(P, rec, sup = null) {
+  const lines = (o) => { const a = o.meshes.find((m) => m.isLineSegments).geometry.attributes.position, s = []; for (let i = 0; i < a.count; i += 2) s.push([0, 1].map((k) => V(a.getX(i + k), a.getY(i + k), a.getZ(i + k)))); return s; };
+  const o = buildOverhead(P, rec, sup), all = lines(o), first = lines(buildOverhead(P, [])).length, M = new THREE.Matrix4();
+  const tubes = sup ? [] : o.meshes.filter((m) => m.isInstancedMesh && m.count === o.tubes && m.geometry.parameters.height === 1).flatMap((m) => Array.from({ length: m.count }, (_, i) => { m.getMatrixAt(i, M); return [V(0, -0.5, 0).applyMatrix4(M), V(0, 0.5, 0).applyMatrix4(M)]; }));
+  const segs = [...all, ...tubes].map((s) => new THREE.Line3(...s)), box = segs.map((s) => new THREE.Box3().setFromPoints([s.start, s.end]).expandByScalar(0.01)), q = V(0, 0, 0), loose = [], drops = [];
+  for (let i = first; i < all.length; i++) {
+    const [a, b] = all[i];
+    if (Math.hypot(a.x - b.x, a.z - b.z) < 1e-4) drops.push(a.distanceTo(b));
+    for (const e of [a, b]) {
+      if (rec.some((r) => Math.hypot(r.x - e.x, -r.y - e.z) < 0.02 || r.ties?.some((t) => Math.hypot(t[0] - e.x, -t[1] - e.z) < 0.02))) continue;
+      if (!segs.some((s, k) => k !== i && box[k].containsPoint(e) && s.closestPointToPoint(e, true, q).distanceTo(e) < 0.01)) loose.push([e.x, e.y, e.z].map((v) => +v.toFixed(2)));
+    }
+  }
+  drops.sort((x, y) => x - y);
+  return { spans: o.spans, bent: o.bent, ends: 2 * (all.length - first), loose, hangers: drops.length, longest: +(drops[drops.length - 1] ?? 0).toFixed(2) };
+}
+// two tracks round a curve of 25 m on a grade of 8 %, the outer one 0.1 m higher; masts that do not stand square to them,
+// arms on the inner side; and the heights of a rope over wires of different height
+export function ropes() {
+  const R = [25, 28], P = R.map((r, i) => {
+    const p = [], m = [];
+    for (let k = 0; k <= 24; k++) { const f = k * 0.07; p.push([r * Math.cos(f), r * Math.sin(f), 200 + 0.08 * 25 * f + 0.1 * i]); m.push(k ? m[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]) : 0); }
+    return { edge: i, p, m, w: p.map(() => WIRE), under: [] };
+  });
+  const sup = (r, f, slip, side, style, both = true) => { const z = 200 + 2 * f; return { kind: 'catenary_pole', x: r * Math.cos(f + slip), y: r * Math.sin(f + slip), gz: z, style, edge: 0, span: 25 * f, side, lat: Math.abs(r - 25), hz: z + 0.1 + HANG,
+    also: both ? [[1, 28 * f, side, Math.abs(r - 28), z + 0.1 + HANG]] : [] }; };
+  const spans = [0.3, 0.7, 1.1].flatMap((f) => [sup(19, f, -0.08, 1, 'span'), sup(35, f, 0.08, -1, 'span')]), arms = [0.5, 0.9].map((f) => sup(20.5, f, 0.03, 1, 'arm'));
+  return { plain: hanging(P, [...spans, ...arms]), models: hanging(P, spans, supports),
+    heights: [[[5, 5.34], [8, 5.34]], [[5, 5.34], [8, 5.5], [11, 5.34]], [[1.5, 5.34]], [[6, 4.5]]].map((h) => ropeHeights(16, HANG, HANG, h.map(([d, w]) => ({ d, w }))).map((v) => +v.toFixed(3))) };
+}
+async function tileParts(name) {
+  const index = await (await fetch('/data/tiles.json')).json(), f = readObjects(await (await fetch(`/data/tiles/${name}.objects.bin`)).arrayBuffer()), rails = f.layer('tracks'), feats = new Features(f.layer('features').header);
+  return [pieces(rails.header, new Float32Array(rails.buf, rails.at, (rails.end - rails.at) >> 2), index.layers.tracks.fields, !!index.layers.tracks.roofs), ['catenary_pole', 'wall_rosette', 'catenary_node'].flatMap((k) => [...feats.of(k)])];
+}
+export async function tileRopes(name) { return hanging(...await tileParts(name)); }
 
 // a tile's overhead line today and with the models: triangles, draw calls and wire pieces of the whole tile, and as drawn
 // from a cab at each support's track point looking along the track (the mean and the worst over them)

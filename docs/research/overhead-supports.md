@@ -90,6 +90,7 @@ whether the source says so it cannot check.
 | `underTop` | `0.5` | M | Prašný most: the span rope 0.5–1.15 m under the top |
 | `rope` | `0.0075` | S | DPP: stainless rope 25 and 35 mm²; drawn as a line |
 | `insulator` | `[0.21, 0.03]` | A | Siemens p. 411, a loop insulator |
+| `insulatorNear` | `0.7` | E | on an arch the rope's piece from the leg to the first wire is 1.3 m |
 | `insulatorAt` | `1.5` | S | DPP's depot Slovany: the second insulation at least 1.5 m from the mast |
 | `rosette` | `[0.37, 0.24]` | M | IPR p. 46, scaled from its stated holes, 280 × 155 mm |
 | `drum` | `[0.11, 0.11]` | M | S24 `20261212_151320`, `20261212_151312` |
@@ -124,6 +125,7 @@ whether the source says so it cannot check.
 | `beads` | `0.6` | M | the same and `20261218_090209`: 0.4–0.8 m |
 | `feedAt` | `0.95` | M | `20261218_090209`: the clamp two thirds out along a hanger's V |
 | `bridgeAt` | `1.15` | M | `20261107_152943`: 0.3 m past the runner's end |
+| `ropeUp` | `0.45` | M | S24 `20261107_153003`: 90 px on the mast, by its tube of 0.168 m (35 px) |
 | `arrester` | `[0.61, 0.13]` | M | S24 `20261110_082509`, by the tube of 0.168 m |
 | `arresterUp` | `0.55` | M | the same |
 | `lineAt` | `2.15` | M | A7: 157 px on an arch half as wide of 370 px |
@@ -135,6 +137,19 @@ The contact wire is 5.4 m up at a support by DPP, 5.34 m in the game (`CONTACT_W
 the record's: 6.74 m over the rail (`tools/tile_features.py` `SPAN_OVER`), so on an 8.5 m mast it hangs 1.76 m under the
 top. That is within what stands: 1.1 and 1.9 m at Olšanské náměstí (S24 `20261206_113908`), 0.5–1.15 m at Prašný most.
 `underTop` holds for the arms' stays only.
+
+## The span's rope
+
+A rope is tied 6.74 m up its masts or walls and slopes down to its wires: it was drawn level, 1.40 m over them, until the
+maintainer pointed at it (2026-12-23). How a wire hangs from it is read off S24 `20261218_090209`, scaled by the wire's 12 mm
+(12 px) and the cable's 30 mm (27 px): a flat V along the wire, 1.4–1.5 m each way and 0.28 m high, and the rope lies on its
+top. So `src/tileOverhead.js` puts the rope 0.30 m over each wire (`DELTA_RISE`, `DELTA_HALF`), which with the build's height at
+the supports makes a slope of about 1 in 7 at 7.5 m from the track; `20261107_153003` shows the rope 6.7 m up a mast there.
+Beside a mast nearer than 3.7 m the slope is held to 0.3 and a hanger is left between the rope and the V (E). Ropes clamped
+to the wires with no V stand too, at Malovanka (S24 `20261206_130621`); no rule tells which, so all get the V.
+
+A rope is tight, so it bends upwards only: a wire higher than its neighbours has the rope closer, never under 0.12 m
+(`ropeHeights`). It crosses each wire where the drawn wire passes under it, not at the place the record names for the span.
 
 ## Colours
 

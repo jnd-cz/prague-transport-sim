@@ -18,9 +18,15 @@
 import * as THREE from 'three';
 import { CONTACT_WIRE } from './models.js';
 
-const DELTA_RISE = 0.45, DELTA_HALF = 1.0;
+// how a wire hangs from a span's rope (the maintainer's photo at Nákladové nádraží Žižkov, docs/research/overhead-supports.md
+// "The span's rope", #1234): by a flat V along the wire, DELTA_RISE high and DELTA_HALF each way, the rope on its top. So the
+// rope slopes from its anchors down to its wires, ROPE_SLOPE at most (nearer a mast a hanger is left between the two), and
+// is never less than ROPE_LEAST over a wire
+const DELTA_RISE = 0.30, DELTA_HALF = 1.5, ROPE_SLOPE = 0.3, ROPE_LEAST = 0.12;
+const ARM_OVER = 0.55;    // m: a plain bracket's foot over its highest wire
 const ARM_MAX = 9;        // m: an anchor farther from its track reaches it by no arm (tools/catenary.py ARM)
 const ONE_LINE = 3 * Math.PI / 180;  // a pole's arms leaving within this of each other are one arm (tools/catenary.py one_arm)
+const SPAN_OVER = 6.74;   // m over the rail a span is tied to its supports (tools/tile_features.py)
 const POLE_H = 7.4;       // m: the pole's mesh
 // a support's style (tools/catenary.py styles, #1234): a pole that carries a span wire is the heavier one, a bracket's
 // pole (arm, centre) the lighter; a bracket arm a tube from the pole past its track, held by a stay from STAY_UP m higher
@@ -103,26 +109,76 @@ export function spans(supports) {
   return out;
 }
 
+// The heights of a span's rope over its wires: tied `za` and `zb` high at its ends, `L` m apart, `hangs` [{ d (m from the
+// first end), w (the wire's height) }] in the order of `d`. A rope pulled tight with weights on it bends upwards only: one
+// wire higher than its neighbours takes the rope less than DELTA_RISE over it, and where that is under ROPE_LEAST the
+// whole rope lies higher
+export function ropeHeights(L, za, zb, hangs) {
+  let want = hangs.map(({ d, w }) => Math.max(w + DELTA_RISE, za - ROPE_SLOPE * d, zb - ROPE_SLOPE * (L - d))), y = want;
+  for (let k = 0; k < 4; k++) {
+    const P = [[0, za], ...hangs.map((h, i) => [h.d, want[i]]), [L, zb]], hull = [];
+    for (const p of P) {
+      while (hull.length > 1) {
+        const [a, b] = hull.slice(-2);
+        if ((b[1] - a[1]) * (p[0] - a[0]) < (p[1] - a[1]) * (b[0] - a[0])) break;
+        hull.pop();
+      }
+      hull.push(p);
+    }
+    y = hangs.map(({ d }) => {
+      const i = Math.max(1, hull.findIndex((p) => p[0] >= d)), a = hull[i - 1], b = hull[i];
+      return a[1] + (b[1] - a[1]) * (d - a[0]) / ((b[0] - a[0]) || 1);
+    });
+    const lack = Math.max(...hangs.map((h, i) => h.w + ROPE_LEAST - y[i]));
+    if (!(lack > 1e-6)) break;
+    want = want.map((v) => v + lack);
+  }
+  return y.map((v, i) => Math.max(v, hangs[i].w + ROPE_LEAST));
+}
+
 // The tile's overhead line as meshes: `tracks` pieces(), `supports` the catenary_pole, wall_rosette and catenary_node
 // records. `models` (src/supportModels.js, ?gfx=supports, #1234): the masts, arms, rosettes and rope ends as Prague has
 // them, else the plain cones and tubes; `near` (src/nearbatch.js) has them drawn near the camera only
 export function buildOverhead(tracks, supports, models = null, near = null) {
   const M = materials(), wire = [], poles = new Map(), roses = [], kit = models && new models.SupportKit();
   const V = (x, z, y) => new THREE.Vector3(x, z, -y);
+  const byEdge = new Map();   // (the wire as drawn, so that what holds it ends on it)
   for (const pc of tracks) {
     // (a piece every second point, about 4 m; every point where the wire is lower than normal, so that it follows the
     // rails closely under a structure: src/catenary.js)
-    const w = pc.w || pc.p.map(() => CONTACT_WIRE);
+    const w = pc.w || pc.p.map(() => CONTACT_WIRE), line = { edge: pc.edge, m: [pc.m[0]], p: [pc.p[0]], w: [w[0]] };
     for (let i = 0; i < pc.p.length - 1;) {
       let j = Math.min(pc.p.length - 1, i + 2);
       if (j > i + 1 && (w[i] < CONTACT_WIRE - 0.01 || w[j] < CONTACT_WIRE - 0.01)) j = i + 1;
       const a = pc.p[i], b = pc.p[j];
       wire.push(V(a[0], a[2] + w[i], a[1]), V(b[0], b[2] + w[j], b[1]));
+      line.m.push(pc.m[j]); line.p.push(b); line.w.push(w[j]);
       i = j;
     }
+    if (!byEdge.has(pc.edge)) byEdge.set(pc.edge, []);
+    byEdge.get(pc.edge).push(line);
   }
-  const byEdge = new Map();
-  for (const pc of tracks) { if (!byEdge.has(pc.edge)) byEdge.set(pc.edge, []); byEdge.get(pc.edge).push(pc); }
+  // the contact wire at `m` along an edge: { at (the world's place), hx, hz (the way it runs), on(d) (the place d m on) }
+  const wireAt = (edge, m, t = trackAt(byEdge, edge, m)) => {
+    const V3 = (q) => V(q.x, q.z + q.wire, q.y), at = V3(t);
+    // (no farther than the piece goes: past its end the wire is another edge's, or another tile's)
+    const on = (d) => { for (const f of [1, 0.75, 0.5, 0.25]) { const q = trackAt(byEdge, edge, m + f * d); if (q) return V3(q); } return at.clone(); };
+    return { at, hx: t.hx, hz: -t.hy, on };
+  };
+  // where a rope or an arm from a to b crosses the wire of the span `sp`, seen from above: { d (m from a), wire }, or null
+  // where it runs along it or passes more than 8 m from the span's own place
+  const crossing = (sp, a, b) => {
+    const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+    let m = sp.span, t = trackAt(byEdge, sp.edge, m);
+    for (let k = 0; k < 4 && t; k++) {
+      const n = t.hx * uy - t.hy * ux, s = Math.abs(n) < 0.3 ? NaN : -((t.x - a.x) * uy - (t.y - a.y) * ux) / n;
+      if (!(Math.abs(m + s - sp.span) <= 8)) return null;
+      if (Math.abs(s) < 1e-4) break;
+      t = trackAt(byEdge, sp.edge, m += s);
+    }
+    const d = t ? (t.x - a.x) * ux + (t.y - a.y) * uy : -1;
+    return d > 0.3 && d < L - 0.05 ? { d, wire: wireAt(sp.edge, m, t) } : null;
+  };
   let drawn = 0, arms = 0, elsewhere = 0, under = 0;
   // (a span over several tracks is recorded once a track, tools/catenary.py cross: one wire between its two anchors,
   // at the height the build gives them all, each track's delta hung from it; it was a wire a track, a few cm apart, #1174)
@@ -156,21 +212,34 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
     const over = GATE_OVER[s.style], z = s.gz ?? s.hz - over, [x, y] = s.across ?? [s.x, s.y];
     return kit.ties(s.style.slice(5), V(s.x, z, s.y), V(x, z, y), s.hz, over).p;
   };
-  const feed = (a, rope, t, zw, at, over, end = null, sag = 0) => {
+  // `line`: the heights of what carries the cables, [[m from the support, height], ...]; `end`, a rope's other end: the
+  // cables hang on a rope of their own over it
+  const feed = (a, rope, wire, at, line, end = null) => {
     if (!kit || !a?.supply) return;
     const k = `${a.x},${a.y}|${rope}`;
-    if (!fed.has(k)) fed.set(k, { a, at, over, end, sag, own: false, wires: [] });
+    if (!fed.has(k)) fed.set(k, { a, at, line, end, own: false, wires: [] });
     const f = fed.get(k);
-    f.own ||= a.own; f.wires.push({ at: V(t.x, zw, t.y), hx: t.hx, hz: -t.hy });
+    f.own ||= a.own; f.wires.push(wire);
   };
-  const deltas = [], wireKey = (p) => `${p.x.toFixed(1)},${p.z.toFixed(1)}`;
-  const strung = new Set(), tied = new Set(), rosed = new Set(), lone = new Map();
+  const deltas = [], wireKey = (p) => `${p.x.toFixed(1)},${p.z.toFixed(1)}`, ropes = new Map();
+  let bent = 0;
+  const tied = new Set(), rosed = new Set(), lone = new Map();
   for (const sp of spans(supports).values()) {
     const t = trackAt(byEdge, sp.edge, sp.span);
-    if (!t) { elsewhere++; continue; }
+    if (!t) {
+      elsewhere++;
+      // (a track of another tile under this rope: the rope comes down to its wire here too, so that both tiles draw one)
+      if (sp.L && sp.R && sp.L.hz !== null && sp.R.hz !== null) {
+        const k = [`${sp.L.x},${sp.L.y}`, `${sp.R.x},${sp.R.y}`].sort().join('|');
+        if (!ropes.has(k)) ropes.set(k, { a: sp.L, b: sp.R, hangs: [] });
+        const r = ropes.get(k), L = Math.hypot(r.b.x - r.a.x, r.b.y - r.a.y), [p, q] = r.a.x === sp.L.x && r.a.y === sp.L.y ? [sp.L.lat, sp.R.lat] : [sp.R.lat, sp.L.lat];
+        if (p + q > 0) r.hangs.push({ d: L * p / (p + q), w: Math.max(sp.L.hz, sp.R.hz) - SPAN_OVER + CONTACT_WIRE });
+      }
+      continue;
+    }
     const anchors = [sp.L, sp.R].filter((a) => a && a.hz !== null);
     if (!anchors.length) { under++; continue; } // (no span here: under a structure, or no arm reaches)
-    const pair = sp.L && sp.R ? [`${sp.L.x},${sp.L.y}`, `${sp.R.x},${sp.R.y}`].sort().join('|') : null, zw = t.z + t.wire;
+    const pair = sp.L && sp.R ? [`${sp.L.x},${sp.L.y}`, `${sp.R.x},${sp.R.y}`].sort().join('|') : null;
     for (const a of anchors) {
       if (a.wall) {
         const k = `${a.x},${a.y},${a.hz}`;
@@ -206,19 +275,41 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
       if (a.lat > ARM_MAX) continue;
       const k = `${a.x},${a.y}`;
       if (!lone.has(k)) lone.set(k, []);
-      lone.get(k).push({ a, t, side, zw, th: Math.atan2(t.y - a.y, t.x - a.x), d: Math.hypot(t.x - a.x, t.y - a.y) });
+      lone.get(k).push({ a, t, sp, side, zw: t.z + t.wire, th: Math.atan2(t.y - a.y, t.x - a.x), d: Math.hypot(t.x - a.x, t.y - a.y) });
       continue;
     }
-    const za = a.hz ?? b.hz, zb = b.hz ?? za;
-    if (!gate(a) && (!pair || !strung.has(pair))) { wire.push(V(a.x, za, a.y), V(b.x, zb, b.y)); if (pair) strung.add(pair); kit?.span(V(a.x, za, a.y), V(b.x, zb, b.y), a.air, b.air); }
-    for (const s of a === b ? [a] : [a, b]) if (!s.wall && !s.air) feed(s, pair ?? 'gate', t, zw, gate(s) ? tie(s) : V(s.x, s.hz ?? za, s.y), s.hz ?? za,
-      ...(gate(s) ? [null, models.gateSag(s.style.slice(5))] : [s === a ? V(b.x, zb, b.y) : V(a.x, za, a.y)]));
-    if (gate(a)) { kit.gateHang(a.style.slice(5), V(t.x, zw, t.y), a.hz, V(t.hx, 0, t.hy), outward(sp, t)); drawn++; continue; }
-    // the delta under the span over this track: a hanger down to DELTA_RISE over the wire, two legs fore and aft
-    const la = Math.hypot(t.x - a.x, t.y - a.y), lb = Math.hypot(t.x - b.x, t.y - b.y), u = la / ((la + lb) || 1);
-    const zs = za + (zb - za) * u, tz = Math.min(zw + DELTA_RISE, (zs + zw) / 2), apex = V(t.x, tz, t.y);
-    deltas.push([wireKey(V(t.x, zw, t.y)), V(t.x, zs, t.y), apex, ...[-1, 1].map((k) => V(t.x + k * DELTA_HALF * t.hx, zw, t.y + k * DELTA_HALF * t.hy))]);
-    drawn++;
+    if (gate(a)) {
+      const wire = wireAt(sp.edge, sp.span), kind = a.style.slice(5);
+      for (const s of a === b ? [a] : [a, b]) if (s.supply) {
+        const p = tie(s), d = Math.hypot(wire.at.x - p.x, wire.at.z - p.z), y = s.hz - models.gateSag(kind);
+        feed(s, pair ?? 'gate', wire, p, [[0, s.hz], [Math.max(0.5, d - 2 * models.GATE_TRACK), y], [d + 9, y]]);
+      }
+      kit.gateHang(kind, wire, a.hz, outward(sp, t));
+      drawn++;
+      continue;
+    }
+    if (!ropes.has(pair)) ropes.set(pair, { a, b, hangs: [] });
+    const r = ropes.get(pair), c = crossing(sp, r.a, r.b), its = c?.wire ?? wireAt(sp.edge, sp.span, t);
+    if (!c) bent++;
+    r.hangs.push({ d: c?.d ?? Math.hypot(t.x - r.a.x, t.y - r.a.y), w: its.at.y, wire: its });
+  }
+  // each rope once, from its anchor over its wires to the other: at a wire on the V that takes it, or on a hanger to it
+  for (const [pair, { a, b, hangs }] of ropes) {
+    if (!hangs.some((h) => h.wire)) continue;
+    hangs.sort((p, q) => p.d - q.d);
+    const za = a.hz ?? b.hz, zb = b.hz ?? za, A = V(a.x, za, a.y), B = V(b.x, zb, b.y), L = Math.hypot(b.x - a.x, b.y - a.y);
+    const ys = ropeHeights(L, za, zb, hangs), at = (h, y) => (h.wire ? h.wire.at.clone().setY(y) : A.clone().lerp(B, h.d / L).setY(y));
+    const P = [A, ...hangs.map((h, i) => at(h, ys[i])), B];
+    for (let i = 1; i < P.length; i++) wire.push(P[i - 1], P[i]);
+    kit?.span(P, a.air, b.air);
+    const line = [[0, za], ...hangs.map((h, i) => [h.d, ys[i]]), [L, zb]], back = line.map(([d, y]) => [L - d, y]).reverse();
+    hangs.forEach((h, i) => {
+      if (!h.wire) return;
+      if (!a.wall && !a.air) feed(a, pair, h.wire, A, line, B);
+      if (!b.wall && !b.air) feed(b, pair, h.wire, B, back, A);
+      deltas.push([h.wire, P[i + 1]]);
+      drawn++;
+    });
   }
   // a pole's bracket arms on one line are one arm (tools/catenary.py one_arm puts a nearer track's arm on the farther
   // one's line): from the pole to 0.8 m past its farthest track at the highest of their heights, each track's delta hung
@@ -233,13 +324,15 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
     }
     for (const g of groups) {
       const far = g.reduce((p, l) => (l.d > p.d ? l : p)), a = far.a, t = far.t, s = far.side;
-      const za = Math.max(...g.map((l) => l.a.hz)), zb = za - 0.25;
+      const hz = Math.max(...g.map((l) => l.a.hz)), za = kit ? hz : Math.min(hz, Math.max(...g.map((l) => l.zw)) + ARM_OVER), zb = za - 0.25;
       const bx = t.x - t.hy * -s * 0.8, by = t.y + t.hx * -s * 0.8, L = Math.hypot(bx - a.x, by - a.y) || 1;
+      // (each wire where the arm crosses it)
+      const over = g.map((l) => { const c = crossing(l.sp, a, { x: bx, y: by }); return c ?? { d: l.d, wire: wireAt(l.sp.edge, l.sp.span, l.t) }; });
       const p = poles.get(k);
       if (kit) {
-        const wires = g.map((l) => ({ at: V(l.t.x, l.zw, l.t.y), hx: l.t.hx, hz: -l.t.hy })), pole = V(a.x, za, a.y);
+        const wires = over.map((c) => c.wire), pole = V(a.x, za, a.y);
         const top = kit.bracket(pole, V(bx, za, by), wires), y = kit.armY(pole, wires);
-        for (const l of g) feed(l.a, `arm${groups.indexOf(g)}`, l.t, l.zw, pole.clone().setY(y), y);
+        g.forEach((l, i) => feed(l.a, `arm${groups.indexOf(g)}`, wires[i], pole.clone().setY(y), [[0, y]]));
         if (p) p.top = Math.max(p.top, top);
         arms++; drawn += g.length;
         continue;
@@ -248,10 +341,9 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
         [[a.x, za + STAY_UP, a.y], [a.x + (bx - a.x) * STAY_AT, za + (zb - za) * STAY_AT, a.y + (by - a.y) * STAY_AT], STAY_R]);
       if (p) p.top = Math.max(p.top, za + STAY_UP + 0.2);
       arms++;
-      for (const l of g) {
-        const u = Math.min(1, l.d / L), zs = za + (zb - za) * u, tz = Math.min(l.zw + DELTA_RISE, (zs + l.zw) / 2), apex = V(l.t.x, tz, l.t.y);
-        wire.push(V(l.t.x, zs, l.t.y), apex);
-        for (const k of [-1, 1]) wire.push(apex, V(l.t.x + k * DELTA_HALF * l.t.hx, l.zw, l.t.y + k * DELTA_HALF * l.t.hy));
+      for (const { d, wire: w } of over) {
+        const top = V(a.x, za, a.y).lerp(V(bx, zb, by), Math.min(1, d / L));
+        deltas.push([w, top]);
         drawn++;
       }
     }
@@ -263,7 +355,7 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
       // (one insulator a wire: a span may have a ÚD at both its ends)
       const wires = f.wires.filter((w) => { const k = f.a.supply + wireKey(w.at); return !done.has(k) && done.add(k); });
       if (!wires.length) continue;
-      kit.supply(f.a.supply, f.at, gate(f.a) ? null : V(f.a.x, f.a.gz ?? poles.get(`${f.a.x},${f.a.y}`)?.zg ?? f.over - 6.74, f.a.y), wires, f.over, f.end, f.sag);
+      kit.supply(f.a.supply, f.at, gate(f.a) ? null : V(f.a.x, f.a.gz ?? poles.get(`${f.a.x},${f.a.y}`)?.zg ?? f.at.y - SPAN_OVER, f.a.y), wires, f.line, f.end);
       supply[f.a.supply]++;
     }
     for (const p of poles.values()) kit.mast(p.light ? 'three-step-light' : 'three-step', V(p.x, p.zg, p.y), kit.mastHeight(p.top - p.zg));
@@ -272,8 +364,10 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
   }
   // (a section insulator hangs by its own V: the span's hanger ends at its hook)
   const hook = kit && models.DIM.hook;
-  for (const [k, top, apex, p, q] of deltas) {
-    if (done.has(`ÚD${k}`)) wire.push(top, apex.clone().setY(p.y + hook)); else wire.push(top, apex, apex, p, apex, q);
+  for (const [w, top] of deltas) {
+    const apex = w.at.clone().setY(w.at.y + (done.has(`ÚD${wireKey(w.at)}`) ? hook : Math.min(DELTA_RISE, top.y - w.at.y)));
+    if (top.distanceToSquared(apex) > 1e-6) wire.push(top, apex);
+    if (!done.has(`ÚD${wireKey(w.at)}`)) for (const k of [-1, 1]) wire.push(apex, w.on(k * DELTA_HALF));
   }
   if (wire.length) {
     const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(wire), M.wire);
@@ -300,5 +394,5 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
   }
   // (each mesh's sphere over what it draws, so that a tile's overhead behind the camera is not drawn)
   for (const o of out) { o.userData.part = 'catenary'; if (o.isInstancedMesh) { if (o.userData.total === undefined) o.computeBoundingSphere(); } else o.geometry.computeBoundingSphere(); }
-  return { meshes: out, spans: drawn, arms, poles: poles.size, gates, insulators: supply['ÚD'], feeds: supply.NB, light: [...poles.values()].filter((p) => p.light).length, tubes: tubes.length, rosettes: roses.length, elsewhere, under };
+  return { meshes: out, spans: drawn, arms, poles: poles.size, gates, insulators: supply['ÚD'], feeds: supply.NB, light: [...poles.values()].filter((p) => p.light).length, tubes: tubes.length, rosettes: roses.length, elsewhere, under, bent };
 }

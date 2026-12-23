@@ -60,7 +60,7 @@ def sizes(d, s):
 def main():
     faulthandler.dump_traceback_later(300, exit=True)
     with street_models.bench() as call:
-        dims, m, aspects, tiles, split, inside, joints = (call(f) for f in ("dims", "measure", "litAspects", "madeUp", "splitCheck", "insideOut", "joints"))
+        dims, m, aspects, tiles, split, inside, joints, ropes = (call(f) for f in ("dims", "measure", "litAspects", "madeUp", "splitCheck", "insideOut", "joints", "ropes"))
     docs = {"supports": table("overhead-supports.md"), "signals": table("signal-heads.md")}
     fails = []
     for group, want in docs.items():
@@ -117,6 +117,14 @@ def main():
             fails.append(f"{key}: the back of its faces seen from outside, {red} pixels")
     if joints["gate"] > 0.001 or joints["eye"] > 0.001:
         fails.append(f"joints: {joints}")
+    # (nothing that holds the wire ends in the air: staggered masts, a tight curve on a grade, two tracks not level, #1234)
+    for name in ("plain", "models"):
+        r = ropes[name]
+        if r["loose"] or r["bent"] or r["spans"] != (10 if name == "plain" else 6):
+            fails.append(f"ropes, {name}: {len(r['loose'])} of {r['ends']} ends hold nothing, {r['loose'][:3]}; {r['bent']} bent, {r['spans']} spans")
+    # (0.30 m over each wire; a higher wire between two takes the rope closer; beside a mast a hanger; a rope over 4.5 m)
+    if ropes["heights"] != [[5.64, 5.64], [5.64, 5.64, 5.64], [6.29], [4.94]]:
+        fails.append(f"the ropes' heights over their wires: {ropes['heights']}")
     if split["wrong"] or not split["near"] or not split["far"]:
         fails.append(f"near and far: {split}")
     print(f"{sum(len(m[g]) for g in ('supports', 'signals'))} parts at two levels, {len(m['lamps'])} lamps, "
