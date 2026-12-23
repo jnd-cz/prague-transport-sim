@@ -59,7 +59,7 @@ SET_BACK = 4.0       # m outside an arm's throat its ruler lies: the first car's
 MARGIN = 14.0        # m of the arms a picture shows beyond the hull
 SIDE_PX = 1500       # px: a picture's longest side
 SCALE = 24.0         # px a metre at the most
-FINE = 15.0          # px a metre: under this the junction is cut into parts of PART m as well
+FINE = 13.0          # px a metre: under this the junction is cut into parts of PART m as well
 PART = 62.0          # m: a part's side
 PATHS = 10           # paths on one of the build's pictures
 RULER = 40
@@ -67,7 +67,9 @@ YELLOW, CYAN, KERB, TRACK, STOP = (255, 225, 0), (0, 230, 240), (0, 255, 120), (
 PATH_COLOURS = ((255, 0, 255), (255, 150, 0), (0, 235, 235), (160, 255, 0), (255, 90, 120), (170, 120, 255),
                 (255, 225, 0), (0, 200, 120), (255, 130, 220), (120, 200, 255))
 KERBS = (5,)         # data/city.zps.json's kinds that bound a road, a sidewalk or an island (`Hranice_dopravní_stavby...`)
-DARK, DARK_SHARE = 60, 0.2
+SHADE, SHADE_SHARE, DEEP_SHARE = 75, 0.12, 0.35   # of 255, and the share of a picture in shade over which it is lifted, and
+                                                  # over which the other flight is shown as well
+LIFT = (2.1, 1.7, 1.3)   # how much brighter shade is drawn over the picture's own, per colour (the sky's light is blue)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -76,19 +78,25 @@ DARK, DARK_SHARE = 60, 0.2
 class City:
     """The lanes' build read back: its junctions with their arms, and the paths through each as drawn."""
 
-    def __init__(self, data=None, log=print):
-        self.data = data
+    def __init__(self, data=None, box=None):
+        """data: the folder of the build looked at; box: (x, y, half): only the streets by that place (a quick look)."""
+        self.data, self.box = data, box
         C, R, L = self.load("city.carriageway.json"), self.load("city.roads.json"), self.load("city.lanes.json")
         if not C["roads"] == R["build"] == L["roads"]:
             raise SystemExit("junction_reading: the division, the roads and the lanes are of different builds")
         self.C, self.R, self.doc, self.E = C, R, L, R["edges"]
         self.P = {ed["e"]: cl.laid(ed["laid"]) if ed.get("laid") else cl.points(self.E["xy"][ed["e"]]) for ed in C["edges"]}
+        if box:
+            x, y, h = box
+            self.P = {e: p for e, p in self.P.items() if (np.abs(np.asarray(p) - (x, y)).max(axis=1) < h).any()}
+            C["edges"] = [ed for ed in C["edges"] if ed["e"] in self.P]
         self.junctions = self.areas()
         self.L = {k: L["lanes"][k] for k in ("edge", "dir", "i", "kind", "off", "w", "from", "to")}
         self.held, self.spans = {}, {}
         self.lanes_of = defaultdict(list)
         for ln, e in enumerate(self.L["edge"]):
-            self.lanes_of[e].append(ln)
+            if e in self.P:
+                self.lanes_of[e].append(ln)
         self.stop_of = defaultdict(list)
         for ln, mm in L["stops"]:
             self.stop_of[ln].append(mm)
@@ -108,14 +116,14 @@ class City:
         import junction_areas
         key = f"{self.doc['build']}-{self.R['build']}"
         path = os.path.join(self.data or os.path.join(ROOT, "reports"), f"areas-{key}.pickle")
-        if os.path.exists(path):
+        if not self.box and os.path.exists(path):
             with open(path, "rb") as f:
                 return pickle.load(f)
         ring = cl.ring_edges(self.E)
         _, _, _, out, _ = junction_areas.areas(self.C, self.R, self.P, ring)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with replacing(path, "wb") as f:
-            pickle.dump(out, f)
+        if not self.box:
+            with replacing(path, "wb") as f:
+                pickle.dump(out, f)
         return out
 
     def frames(self, e, n):
@@ -130,7 +138,8 @@ class City:
         return self.spans[ln]
 
     def path(self, k):
-        """The points of path k of the file's connectors, or None: its cubic pieces (`c`, and `k` round an island)."""
+        """The points of path k of the file's connectors, or None: its cubic pieces (`c`, and `k` round an island; as the
+        page draws them, src/cityOverlay.js junctionLine)."""
         con = self.doc["connectors"]
         a, b, c = con["a"][k], con["b"][k], con["c"][5 * k:5 * k + 5]
         p, q = self.span(a), self.span(b)
@@ -140,7 +149,7 @@ class City:
         u = np.linspace(0, 1, 25)[:, None]
         knots = [(p0, None, np.array(c[:2]) / 10)]
         for rec in self.knots.get(k, ()):
-            at, i, o = np.array(rec[:2]) / 100, np.array(rec[2:4]) / 10, np.array(rec[4:6]) / 10
+            at, i, o = np.array(rec[:2]) / 100, -np.array(rec[2:4]) / 10, np.array(rec[4:6]) / 10
             knots.append((at, i, o))
         knots.append((p1, np.array(c[2:4]) / 10, None))
         out = []
@@ -158,6 +167,8 @@ class City:
         """{(edge, its end): [(path, whether it leaves that end's lane into the junction)]}."""
         con, out = self.doc["connectors"], defaultdict(list)
         for k, (a, b) in enumerate(zip(con["a"], con["b"])):
+            if self.L["edge"][a] not in self.P or self.L["edge"][b] not in self.P:
+                continue
             w = con["c"][5 * k + 4]
             out[(self.L["edge"][a], w & 1)].append((k, True))
             out[(self.L["edge"][b], w >> 1)].append((k, False))
@@ -324,8 +335,18 @@ class View:
         self.a = None if got is None else np.clip(got, 0, 255).astype(np.uint8)
         self.Image = Image
 
-    def dark(self):
-        return float((self.a.mean(axis=2) < DARK).mean())
+    def shaded(self):
+        """The share of the picture in shade."""
+        return float((self.a.mean(axis=2) < SHADE).mean())
+
+    def lifted(self):
+        """The photo with its shade brightened and what is lit left as it is: the mask of the dark, smoothed over a
+        quarter of a metre so that a dark car or a pole's shadow makes no halo."""
+        from PIL import ImageFilter
+        m = self.Image.fromarray(((self.a.mean(axis=2) < SHADE) * 255).astype(np.uint8))
+        r = max(1.0, self.scale * 0.25)
+        m = np.asarray(m.filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(r)), dtype=np.float32) / 255
+        return np.clip(self.a * (1 + np.asarray(LIFT, dtype=np.float32) * m[..., None]), 0, 255).astype(np.uint8)
 
     def px(self, p):
         """Pixels of places in the city's m."""
@@ -432,7 +453,7 @@ class Drawer:
         self.city, self.photo, self.other = city, photo, other
         Z = city.load("city.zps.json")
         self.kerbs = np.asarray([shapely.LineString(np.asarray(ln[3:], float).reshape(-1, 3)[:, :2]) for ln in Z["lines"]
-                                 if ln[1] in KERBS and ln[2] > 1], dtype=object)
+                                 if ln[0] in KERBS and ln[2] > 1], dtype=object)
         self.kerb_tree = shapely.STRtree(self.kerbs)
         self.track = np.asarray([shapely.LineString(p) for p in city.tracks.values()], dtype=object)
         self.track_tree = shapely.STRtree(self.track)
@@ -456,12 +477,11 @@ class Drawer:
             v = View(self.photo, leg["centre"], b, sc)
             if v.a is None:
                 return None
-            shots = [(name, None, "")]
-            if v.dark() > DARK_SHARE:
-                shots.append((name + ".lift", lane_reading.lifted(v.a), " (the dark lifted)"))
-                w = View(self.other, leg["centre"], b, sc) if self.other else None
-                if w is not None and w.a is not None:
-                    shots.append((name + ".summer", w.a, " (summer 2024: older paint, trees in leaf)"))
+            share = v.shaded()
+            shots = [(name, v.lifted(), " (shade lifted)") if share > SHADE_SHARE else (name, None, "")]
+            w = View(self.other, leg["centre"], b, sc) if self.other and not name and share > DEEP_SHARE else None
+            if w is not None and w.a is not None:
+                shots.append((".summer", w.a, " (summer 2024: older paint, trees in leaf)"))
             for nm, a, say in shots:
                 im, d, f = v.sheet(f"{n}{nm}{say}", a)
                 arm_rulers(v, d, f, big, leg)
@@ -486,10 +506,7 @@ class Drawer:
             v = View(self.photo, c, b, min(SCALE + 6, SIDE_PX / float(2 * half.max())))
             if v.a is None:
                 return None
-            a = v.a
-            if v.dark() > DARK_SHARE:
-                a = lane_reading.lifted(v.a)
-            im, d, f = v.sheet(f"{n}.build-{g + 1}: paths " + ", ".join(str(p["no"]) for p in group), a)
+            im, d, f = v.sheet(f"{n}.build-{g + 1}: paths " + ", ".join(str(p["no"]) for p in group), v.lifted() if v.shaded() > SHADE_SHARE else None)
             self.lines(v, d, self.kerbs, self.kerb_tree, KERB)
             self.lines(v, d, self.track, self.track_tree, TRACK)
             for arm in leg["arms"]:
@@ -879,6 +896,7 @@ def save(path, doc):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--data", help="the folder of the lanes' build looked at (else data/)")
+    ap.add_argument("--box", help="x,y,half: only the streets by that place (its junctions' numbers are its own: with another --out)")
     ap.add_argument("--out", default=OUT)
     ap.add_argument("--plan", action="store_true")
     ap.add_argument("--faults", metavar="JSON", help="the lanes' paths held to the survey (tools/junction_paths.py), the counts and each path's written there")
@@ -896,15 +914,16 @@ def main(argv=None):
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     plan_path = os.path.join(a.out, "plan.json")
+    box = tuple(float(v) for v in a.box.split(",")) if a.box else None
     if a.plan:
-        save(plan_path, planned(City(a.data)))
+        save(plan_path, planned(City(a.data, box)))
     if a.faults:
         n, got = faults(City(a.data))
         save(a.faults, {"counts": n, "paths": {str(k): v for k, v in got.items()}})
     if a.pictures:
         with open(plan_path, encoding="utf-8") as f:
             doc = json.load(f)
-        pictures(City(a.data), doc, ranged(a.pictures), a.fetch, a.out)
+        pictures(City(a.data, box), doc, ranged(a.pictures), a.fetch, a.out)
     if a.unpack:
         unpack(a.out)
     if a.draw:

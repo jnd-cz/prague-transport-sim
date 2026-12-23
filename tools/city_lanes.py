@@ -1487,6 +1487,48 @@ def u_turns(parts, lines, own, L, st, surface=None, track=None):
     return out, dict(n)
 
 
+ROUND_POINTS = 64   # a way round is judged on this many points, as the curve it takes the place of
+
+
+def ways_round(parts, lines, own, L, st, surface=None, track=None, judged=None):
+    """The paths still over a kerb or an island once fitted, led round it (#1505): two handles bend a curve one way, and a
+    corner, a refuge or the head of an island between two lanes' ends needs more. Each is the cheapest way over the road
+    drawn smooth (tools/junction_paths.py `way_round`), and kept only where fewer of its points lie on a fault (`faults`:
+    the other lanes' strips too), it turns no sharper than R_MIN m or than the curve before, and makes no detour. Returns
+    ({path: knots}, the counts); the paths' lines are replaced."""
+    import junction_paths as jp
+    n = Counter()
+    if surface is None:
+        return {}, dict(n)
+    surf = {"a sidewalk", "an island or green"}
+    want = [pt for pt in parts if pt[7] not in ("none", "back") and lines[pt[0]] is not None and (judged is None or judged.get(pt[0], True))]
+
+    def even(q):
+        q, length = jp.evenly(np.asarray(q))
+        return np.stack([np.interp(np.linspace(0, 1, ROUND_POINTS), np.linspace(0, 1, len(q)), q[:, k]) for k in (0, 1)], axis=1), length
+    now = [even(lines[pt[0]])[0] for pt in want]
+    bad, names = faults(now, [own[pt[0]] for pt in want], L, st, surface, track)
+    hit = [i for i in range(len(want)) if surf & names[i]]
+    n["paths over a kerb or an island once fitted"] = len(hit)
+    kn = [jp.way_round(*(np.asarray(v) for v in want[i][1:5]), surface, track[1] if track else None) for i in hit]
+    cand = [even(knotted(k, 12)) if k else None for k in kn]
+    new, got = faults([c[0] if c else None for c in cand], [own[want[i][0]] for i in hit], L, st, surface, track)
+    out = {}
+    for i, k, c, b, nm in zip(hit, kn, cand, new, got):
+        if c is None or b >= bad[i]:
+            n["no better way"] += 1
+            continue
+        old, line = jp.shape_faults(*jp.evenly(now[i])), knotted(k, 12)
+        shape_ = jp.shape_faults(*jp.evenly(line))
+        if {"kink", "detour"} & (shape_ - old):
+            n["left: too sharp or too long a way"] += 1
+            continue
+        out[want[i][0]] = k
+        lines[want[i][0]] = line
+        n["led round, no fault left" if not nm & surf else "led round, less of it on a fault"] += 1
+    return out, dict(n)
+
+
 def fit(parts, lines, own, L, st, surface=None, track=None, judged=None):
     """Each path's curve fitted in its junction (#1188, step 4 of the plan): one with a point on a fault (`faults`,
     on N_FIT points) is tried with each handle FIT times as long, and of the curves with fewer such points the one
@@ -2054,8 +2096,12 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     lefts = apart([pt for pt in parts if pt[0] < len(pairs)], lines, scaled, kept, own, L, st, surface, track)
     separated = time.perf_counter()
     knots, u_counts = u_turns([pt for pt in parts if pt[0] < len(pairs)], lines, own, L, st, surface, track)
+    turned = time.perf_counter()
+    rounds, round_counts = ways_round([pt for pt in parts if pt[0] < len(pairs) and pt[0] not in knots], lines, own, L, st, surface, track, judged)
+    knots.update(rounds)
+    log(f"junction paths led round the kerbs in {time.perf_counter() - turned:.1f} s")
     log(f"junction paths fitted in {fitted - start:.1f} s, left turns separated in {separated - fitted:.1f} s, "
-        f"U-turns in {time.perf_counter() - separated:.1f} s")
+        f"U-turns in {turned - separated:.1f} s")
     for c, p0, t0_, p1, t1, k0, k1, kind in parts:
         k0, k1 = k0 * scaled.get(c, (1.0, 1.0))[0], k1 * scaled.get(c, (1.0, 1.0))[1]
         handles[c] = [int(round(t0_[0] * k0 * 10)), int(round(t0_[1] * k0 * 10)), int(round(-t1[0] * k1 * 10)), int(round(-t1[1] * k1 * 10)),
@@ -2078,7 +2124,8 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
                             f"ways straight on moving over {NEAR_LINE} m across": near_line,
                             f"paths over {LONG:.0f} m from end to end": long,
                             "opposite left turns": lefts,
-                            "ways back round an island": u_counts}
+                            "ways back round an island": u_counts,
+                            "paths led round a kerb or an island": round_counts}
     # (the plan's check of step 4: the paths on a fault, of those whose two ends lie on the survey's road where the
     # surface is read, the build's curves and those kept)
     seen = [c for c in range(len(pairs)) if judged is None or judged.get(c, False)]

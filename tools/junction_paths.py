@@ -37,6 +37,12 @@ NEAR = 15.0        # m from a junction's hull to a route's track
 ROADISH, WALK = 1, 2
 OBSTACLES = ("middle over a sidewalk", "middle over an island or green", "side over a sidewalk", "side over an island or green",
              "over a stop's platform")
+GRID = 0.5         # m: the street surface's cells, on which a way round is looked for
+WANT = 1.6         # m from a kerb a way round keeps where there is room (half a car and 0.7 m)
+KEEP = 1.15        # m from a kerb below which its smoothing pushes it off
+BLOCKED = 30.0     # times a free metre's cost: a cell off the road (a lane that ends on one still finds its way)
+AROUND = 14.0      # m beyond the two ends that are looked at
+PIECE = 9.0        # m of a way round between two of its knots
 SHAPES = ("kink", "s-bend", "detour")
 KINDS = (*OBSTACLES, "lane's end off the road", *SHAPES)
 
@@ -221,3 +227,95 @@ def tally(faults, seen, junction_of, lines_of, places=40):
     return {"all junctions": row(seen), "junctions on the tram network": row(tram),
             "per line": {x: row(v) for x, v in sorted(per.items(), key=lambda t: (len(t[0]), t[0]))},
             "places on the tram network, the first of each": {k: v[:places] for k, v in sorted(spots.items())}}
+
+
+def field(surface, tracks, x0, y0, nx, ny):
+    """Per cell of GRID m from (x0, y0) the m to the nearest place no car drives on: off the road, a track's body apart;
+    where the survey has no square, everything is free."""
+    from scipy.ndimage import distance_transform_edt
+    X, Y = np.meshgrid(x0 + (np.arange(nx) + 0.5) * GRID, y0 + (np.arange(ny) + 0.5) * GRID)
+    q = np.stack([X.ravel(), Y.ravel()], axis=1)
+    free = (surface.at(q[:, 0], q[:, 1]) & ROADISH) > 0
+    free |= ~covers(surface, q)
+    other = np.flatnonzero(~free)
+    if len(other) and tracks is not None:
+        near, _ = tracks.query(shapely.points(q[other]), predicate="dwithin", distance=BODY)
+        free[other[np.unique(near)]] = True
+    return distance_transform_edt(np.pad(free.reshape(ny, nx), 1, mode="edge"))[1:-1, 1:-1] * GRID if not free.all() else np.full((ny, nx), 99.0)
+
+
+def cheapest(D, a, b):
+    """The cells of the cheapest way from cell a to cell b (row, column): a metre costs 1 where a car has WANT m of room, more
+    nearer to a kerb, BLOCKED times as much off the road."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import dijkstra
+    ny, nx = D.shape
+    cost = np.where(D <= 0, BLOCKED, 1 + 4 * np.clip(WANT - D, 0, None) ** 2)
+    ids = np.arange(ny * nx).reshape(ny, nx)
+    rows, cols, w = [], [], []
+    for di, dk in ((0, 1), (1, 0), (1, 1), (1, -1), (1, 2), (2, 1), (1, -2), (2, -1)):
+        ka, kb = max(0, -dk), nx - max(0, dk)
+        u, v = ids[:ny - di, ka:kb], ids[di:, ka + dk:kb + dk]
+        rows.append(u.ravel()), cols.append(v.ravel())
+        w.append(((cost[:ny - di, ka:kb] + cost[di:, ka + dk:kb + dk]) / 2 * GRID * math.hypot(di, dk)).ravel())
+    G = coo_matrix((np.concatenate(w), (np.concatenate(rows), np.concatenate(cols))), shape=(ny * nx, ny * nx)).tocsr()
+    s, t = int(ids[a]), int(ids[b])
+    _, before = dijkstra(G, directed=False, indices=s, return_predecessors=True)
+    out = [t]
+    while out[-1] != s:
+        k = int(before[out[-1]])
+        if k < 0:
+            return None
+        out.append(k)
+    k = np.asarray(out[::-1])
+    return np.stack([k // nx, k % nx], axis=1)
+
+
+def way_round(p0, t0, p1, t1, surface, tracks=None, room=2.0, rounds=80):
+    """A path from p0 (heading t0) to p1 (heading t1) round what stands between: the cheapest way over the road's cells
+    (`cheapest`), drawn smooth like a bent rod that keeps KEEP m off the kerbs, as knots [(point, handle in, handle out)]
+    PIECE m apart (tools/city_lanes.py `knotted`). None where there is none."""
+    a, b = p0 + t0 * room, p1 - t1 * room
+    lo, hi = np.minimum(p0, p1) - AROUND, np.maximum(p0, p1) + AROUND
+    nx, ny = (int(math.ceil(v / GRID)) for v in hi - lo)
+    D = field(surface, tracks, lo[0], lo[1], nx, ny)
+
+    def cell(p):
+        return min(ny - 1, max(0, int((p[1] - lo[1]) / GRID))), min(nx - 1, max(0, int((p[0] - lo[0]) / GRID)))
+    got = cheapest(D, cell(a), cell(b))
+    if got is None:
+        return None
+    mid = lo + (got[:, ::-1] + 0.5) * GRID
+    q, length = evenly(np.concatenate([[p0, a], mid[1:-1] if len(mid) > 2 else mid[:0], [b, p1]]), 1.0)
+    n = len(q)
+    if n < 6:
+        return None
+    # (the ends' own points stay on the lanes' headings)
+    held = np.zeros(n, bool)
+    held[[0, 1, -2, -1]] = True
+    h = length / (n - 1)
+    q[1], q[-2] = p0 + t0 * h, p1 - t1 * h
+    B = np.zeros((n - 2, n))
+    i = np.arange(n - 2)
+    B[i, i], B[i, i + 1], B[i, i + 2] = 1, -2, 1
+    K = B.T @ B * 6.0 + np.eye(n)
+    f = np.flatnonzero(~held)
+    inv = np.linalg.inv(K[np.ix_(f, f)])
+    fixed = K[np.ix_(f, np.flatnonzero(held))] @ q[held]
+    gy, gx = np.gradient(D, GRID)
+    for _ in range(rounds):
+        r = np.clip(((q[f, 1] - lo[1]) / GRID).astype(int), 0, ny - 1)
+        c = np.clip(((q[f, 0] - lo[0]) / GRID).astype(int), 0, nx - 1)
+        push = np.clip(KEEP + 0.3 - D[r, c], 0, 1.0)[:, None] * np.stack([gx[r, c], gy[r, c]], axis=1)
+        new = inv @ (q[f] + push - fixed)
+        still = np.abs(new - q[f]).max() < 0.005
+        q[f] = new
+        if still:
+            break
+    q, length = evenly(q, 0.5)
+    k = np.round(np.linspace(0, len(q) - 1, max(2, int(round(length / PIECE)) + 1))).astype(int)
+    t = np.gradient(q, axis=0)
+    t /= np.maximum(np.hypot(t[:, 0], t[:, 1]), 1e-9)[:, None]
+    t[0], t[-1] = t0, t1
+    s = length / (len(k) - 1) / 3
+    return [(q[j], None if m == 0 else t[j] * s, None if m == len(k) - 1 else t[j] * s) for m, j in enumerate(k)]
