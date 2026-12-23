@@ -15,8 +15,17 @@ const REACH = 40;     // m: nearest()'s reach (Route.nearest's, about)
 const FIRST = 8;      // m: nearest() looks this far first; a hit there is the nearest of all (the walkers ask it twice a step)
 const SAME_PART = 2;  // m: two pieces' hits this near in s are one part of the route (the pieces meet at a node)
 
+// A view without a drawn route. Its getters are the class's, never the view's own: V8 keeps an object's own getter in the
+// shape it shares with every object that begins with the same properties, and there a ride's `routeOf` held the whole ride
+// after it was replaced (the next ride's `inspectTrack`, src/cityDrive.js, begins with `nearest` too; #1481)
+class GraphView {
+  constructor(routeOf) { this.routeOf = routeOf; }
+  get length() { return this.routeOf()?.length ?? 0; }
+  get graphRoute() { return this.routeOf(); }
+}
+
 export function trackView(graph, routeOf, base = null) {
-  const view = base ? Object.create(base) : {};
+  const view = base ? Object.create(base) : new GraphView(routeOf);
   // the route's pieces' stretches of their edges, as segments in cells of CELL m: each segment of a piece's edge within
   // the piece, [ax, ay, bx, by] its part of the segment, s0 and s1 the route's s at its ends; made again when the route is
   // (the free ride's at each switch thrown). Only the route's own edges: the city's others are not looked at.
@@ -138,11 +147,11 @@ export function trackView(graph, routeOf, base = null) {
       const a = view.at(s - span), b = view.at(s + span), dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
       return { hx: dx / l, hy: dy / l };
     };
-    Object.defineProperty(view, 'length', { get: () => routeOf()?.length ?? 0 });
   }
   view.graph = graph;
-  // (the route's graph route as the route's own readers take it: src/trackPlace.js and others read route.graphRoute)
-  Object.defineProperty(view, 'graphRoute', { get: routeOf });
+  // (the route's graph route as the route's own readers take it: src/trackPlace.js and others read route.graphRoute; over
+  // `base` the view's own getter, its shape shared with no other base's)
+  if (base) Object.defineProperty(view, 'graphRoute', { get: routeOf });
   return view;
 }
 
