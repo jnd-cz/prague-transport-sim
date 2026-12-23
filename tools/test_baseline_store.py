@@ -883,6 +883,26 @@ class Queue(unittest.TestCase):
         a.wait()
         self.assertEqual(self.states(), [])
 
+    def test_a_ticket_whose_pid_is_another_process_now_is_dropped(self):
+        """#735, 2026-12-06: a chain died, its pid went to a clock program, and the queue waited 79 min for that."""
+        a, release_a = self.job("a")
+        self.assertEqual(a.stdout.readline().strip(), "in")
+        if baseline_store._process(a.pid) is None:
+            self.skipTest("a process's start cannot be read here")
+        mine = os.path.join(baseline_store.LOCKS, f"{os.getpid()}.lock")
+        with open(os.path.join(baseline_store.LOCKS, f"{a.pid}.lock"), encoding="utf-8") as f:
+            dead = {**json.load(f), "what": "dead", "pid": os.getpid()}  # (its pid this test's now, its start its own)
+        with open(mine, "w", encoding="utf-8") as f:
+            json.dump(dead, f)
+        self.assertEqual(self.states(), [("a", "running")])  # (a's own ticket, its start its process's, stays)
+        self.assertFalse(os.path.exists(mine))
+        with open(mine, "w", encoding="utf-8") as f:
+            json.dump({k: v for k, v in dead.items() if k != "made"}, f)  # (an older checkout's says nothing: alive)
+        self.assertEqual(sorted(self.states()), [("a", "running"), ("dead", "running")])
+        os.remove(mine)
+        open(release_a, "w").close()
+        self.assertEqual(a.wait(10), 0)
+
     def test_nowait_runs_beside_and_a_step_runs_in_its_parents_turn(self):
         a, release_a = self.job("a")
         self.assertEqual(a.stdout.readline().strip(), "in")

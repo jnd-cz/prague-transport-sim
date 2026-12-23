@@ -825,6 +825,8 @@ class HeavyJob:
         self.warn, self.gb, self.peak, self.cpu = "", None, 0.0, 0.0
         self.mark, self.over = None, 0  # (idle: (when, CPU) when the CPU last moved; memory: looks in a row over)
         self.parent, self.parent_made = None, None
+        me = _process(os.getpid())
+        self.made = me[0] if me else None  # (when this process started: its pid may be another's after it, queue())
         self.ended, self.rc = None, None
         self.lock = threading.Lock()  # (the ticket is written by the job and by its watch)
         self.done = threading.Event()
@@ -843,7 +845,7 @@ class HeavyJob:
                            "since": self.since, "share": self.share, "kind": self.kind, "expect": self.expect_s,
                            "warn": self.warn, "gb": self.gb, "watch": bool(self.thread) and self.limits,
                            "stops": bool(self.thread) or state == "waiting", "in": self.within, "held": bool(self.parked), "queue": QUEUE,
-                           "freed": self.freed, "day": self.day}, f)
+                           "freed": self.freed, "made": self.made, "day": self.day}, f)
                 # (watch: it ends itself; stops: heavy.py --stop reaches it; in: the job whose turn it runs in, #844)
             for wait in (0.05, 0.2, 0.5, 1, 2, 0):  # (Windows refuses while a queue() in another process reads the
                 try:                                # ticket; measured 2026-11-06: a check run died at its turn, #282)
@@ -1225,7 +1227,8 @@ class HeavyJob:
 
 def queue():
     """The machine's heavy jobs, first come first: dicts with what, root, pid, t (queued at), state
-    (waiting / running), since and share (None or absent: a job alone). Tickets of dead processes are removed; a
+    (waiting / running), since and share (None or absent: a job alone). Tickets of dead processes are removed, and those
+    whose pid is another process's now (its start is not the ticket's `made`: #735); a
     lock in the older format ("what root" text) counts as running since its file's time."""
     out = []
     if not os.path.isdir(LOCKS):
@@ -1259,6 +1262,13 @@ def queue():
             continue  # (removed while being read: that job just ended)
         try:
             j = json.loads(text)
+            if j.get("made") and (now := _process(pid)) and now[0] != j["made"]:
+                for q in (p, p[:-len(".lock")] + ".stop"):
+                    try:
+                        os.remove(q)
+                    except OSError:
+                        pass
+                continue
         except ValueError:
             what, _, root = text.partition(" ")
             j = {"what": what, "root": root, "pid": pid, "t": mtime, "state": "running", "since": mtime}
