@@ -97,6 +97,12 @@ class Fields(unittest.TestCase):
         self.assertFalse(jr.fields(RECORD, LEG)["left turn's own lane"]["AB"])
 
 
+    def test_against_the_survey(self):
+        got = jr.against({3: RECORD}, {3: LEG}, {"70": {"side over a sidewalk": [1, 2]}, "71": {"middle over an island or green": [0, 0]}}, log=lambda *_: None)
+        self.assertEqual(got["an obstacle"]["n"], {"both": 1, "the check": 1})
+        self.assertEqual(got["an obstacle"]["only"]["the check"], [[3, "1", ("side over a sidewalk", 1, 2)]])
+
+
 class Pictures(unittest.TestCase):
     def test_a_large_junction_is_cut_into_parts(self):
         scale, parts = jr.boxes((-20, -20, 20, 20))

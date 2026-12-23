@@ -7,6 +7,8 @@ stop line, which lane may drive where, and what is wrong with the paths the buil
     python -P -E tools/junction_reading.py --pictures 1-40            # NNNN.jpg, NNNN.build-K.jpg, NNNN.json (--fetch: missing tiles)
     python -P -E tools/junction_reading.py --check read/A-001.json    # is a reader's file well formed; what is wrong, by junction
     python -P -E tools/junction_reading.py --agree A B                # two readers' records against each other, by field
+    python -P -E tools/junction_reading.py --faults F --data DIR      # the build's paths held to the survey, by the path
+    python -P -E tools/junction_reading.py --against A F              # a reader's verdicts against that check
     python -P -E tools/junction_reading.py --gather A                 # raw/junction-reading/readings.json.gz, in the city's frame
     python -P -E tools/junction_reading.py --pack                     # every reader's file, the plan and the draws: readers.json.gz
     python -P -E tools/junction_reading.py --unpack                   # and back into --out
@@ -809,6 +811,30 @@ def agree(one, two, legs, log=print):
     return T, off
 
 
+def against(read, legs, faults, log=print):
+    """A reader's verdicts of the build's paths against the survey's check of the same paths (--faults' file): per class
+    how many both, only the reader and only the check fault, and those two lists' [junction, path, place]. The two know
+    nothing of each other: where they differ one of them is wrong."""
+    classes = {"an obstacle": ({"kerb", "corner", "island", "platform"}, set(jp.OBSTACLES)),
+               "a shape": ({k for k, v in CLASSES.items() if v == "unnatural shape"}, set(jp.SHAPES))}
+    out = {}
+    for name, (words, kinds) in classes.items():
+        n, only = Counter(), {"the reader": [], "the check": []}
+        for j, r in sorted(read.items()):
+            for no, k in zip((str(p[0]) for p in legs[j]["paths"]), legs[j]["k"]):
+                a = [x for x in r["paths"][no] if x[0] in words]
+                b = {x: v for x, v in faults.get(str(k), {}).items() if x in kinds}
+                n["both" if a and b else "the reader" if a else "the check" if b else "neither"] += 1
+                if a and not b:
+                    only["the reader"].append([j, no, *a[0]])
+                elif b and not a:
+                    c = legs[j]["centre"]
+                    only["the check"].append([j, no, *((x, round(v[0] - c[0], 1), round(v[1] - c[1], 1)) for x, v in b.items())])
+        out[name] = {"n": dict(n), "only": only}
+        log(f"{name}: both {n['both']}, the reader alone {n['the reader']}, the check alone {n['the check']}, neither {n['neither']}")
+    return out
+
+
 def checked(path, out=OUT, log=print):
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
@@ -909,7 +935,8 @@ def main(argv=None):
     ap.add_argument("--leave", default="", help="1-40,77: not drawn")
     ap.add_argument("--check", nargs="+", help="readers' files held to the vocabulary and to their pictures' legends")
     ap.add_argument("--agree", nargs=2, metavar=("A", "B"))
-    ap.add_argument("--off", action="store_true", help="with --agree: each difference")
+    ap.add_argument("--off", action="store_true", help="with --agree and --against: each difference")
+    ap.add_argument("--against", nargs=2, metavar=("READER", "FAULTS"), help="a reader's verdicts of the paths against --faults' file")
     ap.add_argument("--gather", nargs="+", metavar="READER")
     ap.add_argument("--pack", action="store_true")
     ap.add_argument("--unpack", action="store_true")
@@ -940,6 +967,15 @@ def main(argv=None):
             for f, rows in off.items():
                 for row in rows:
                     print(f, *row)
+    if a.against:
+        read = reader(a.against[0], a.out)[0]
+        with open(a.against[1], encoding="utf-8") as f:
+            got = against(read, {n: legend_of(n, a.out) for n in read}, json.load(f)["paths"])
+        if a.off:
+            for name, x in got.items():
+                for who, rows in x["only"].items():
+                    for row in rows:
+                        print(f"{name}, {who} alone:", *row)
     if a.gather:
         gather(a.gather, a.out)
     if a.pack:
