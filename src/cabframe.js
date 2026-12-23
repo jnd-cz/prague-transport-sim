@@ -88,6 +88,10 @@ function door(open) {
   return L;
 }
 
+// The members as the drawing reads them: each its points in one array ([x, h, d, ...]), their number, fill and edge
+const flat = (L) => L.map(([poly, fill, edge]) => ({ at: Float64Array.from(poly.flat()), n: poly.length, fill, edge: edge ?? null }));
+const IN = new Float64Array(3 * 16), CUT = new Float64Array(3 * 32); // (a member's points in the camera's space, and cut)
+
 // How far the head turns each way: until the screen's edge shows a little of the cab's rear wall past the cab window
 // (left) or reaches the front door's rear jamb (right), with the eye leant towards it (src/cameras.js); fov: the camera's
 // vertical one (degrees), aspect: width / height
@@ -100,13 +104,19 @@ export function lookLimits(fov, aspect) {
 // the eye's lean towards a side window for a head turned by look (rad)
 export const leanFor = (look) => Math.sign(look) * Math.min(Math.abs(look), LEAN_TO) * LEAN;
 
+function still(a, b) {
+  for (let i = 0; i < 16; i++) if (!(Math.abs(a[i] - b[i]) < 1e-7)) return false;
+  return true;
+}
+
 export class CabFrame {
   constructor(canvas) {
     this.cv = canvas;
     this.g = canvas.getContext('2d');
     this.roof = canvas.parentElement?.querySelector('.roof');
-    this.fixed = members();
-    this.posts = posts();
+    this.fixed = flat(members());
+    this.posts = flat(posts());
+    this.door = [];
     this.doorAt = null;
     this.m = new THREE.Matrix4();
     this.painted = new THREE.Matrix4();
@@ -114,6 +124,7 @@ export class CabFrame {
     this.last = null;
     this.v = new THREE.Vector3();
     this.w = this.h = 0;
+    this.sx = this.sy = 0;
   }
 
   // car: the lead car's object; front: its body's front in its frame (src/cameras.js leadFront); open: the doors (0..1);
@@ -134,60 +145,76 @@ export class CabFrame {
     const last = this.last;
     if (last && last.W === W && last.H === H && last.dpr === dpr && last.front === front &&
         o === this.doorAt && last.yb === yb && last.b === b && this.projection.equals(this.P) &&
-        this.m.elements.every((v, i) => Math.abs(v - this.painted.elements[i]) < 1e-7)) return;
-    this.last = { W, H, dpr, front, yb, b };
+        still(this.m.elements, this.painted.elements)) return;
+    if (last) { last.W = W; last.H = H; last.dpr = dpr; last.front = front; last.yb = yb; last.b = b; } else this.last = { W, H, dpr, front, yb, b };
     this.painted.copy(this.m);
     this.projection.copy(this.P);
     const g = this.g;
     g.clearRect(0, 0, W, H);
-    if (o !== this.doorAt) { this.doorAt = o; this.door = door(o); }
-    for (const [poly, fill, edge] of [...this.fixed, ...this.door, ...this.posts]) {
+    if (o !== this.doorAt) { this.doorAt = o; this.door = flat(door(o)); }
+    this._paint(this.fixed, dpr);
+    this._paint(this.door, dpr);
+    this._paint(this.posts, dpr);
+    if (yb > 0) for (let i = 0; i < CORNERS.length; i++) this.corner(CORNERS[i][0], CORNERS[i][1], CORNERS[i][2], yb, dpr);
+    // the mirror's picture stays on top of the frame and everything but the menu (maintainer, 2026-11-17; index.html
+    // #mirror is over the rest)
+    if (b && b.width > 12 && b.height > 12) g.clearRect((b.left + 6) * dpr, (b.top + 6) * dpr, (b.width - 12) * dpr, (b.height - 12) * dpr);
+  }
+
+  // (the members of a list, each cut at the near plane and filled. Their points go through the two kept arrays and `sx`,
+  // `sy`: as arrays a point they made 1.3 MB of garbage a second, #1495)
+  _paint(list, dpr) {
+    const g = this.g, v = this.v;
+    for (let k = 0; k < list.length; k++) {
+      const { at, n: N, fill, edge } = list[k];
       // into the camera's space, cut at the near plane (z < -NEAR is in front of the eye)
-      let pts = poly.map(([x, h, d]) => this.v.set(x, h, front + d).applyMatrix4(this.m).toArray());
-      pts = clipNear(pts);
-      if (pts.length < 3) continue;
+      for (let i = 0; i < N; i++) {
+        v.set(at[3 * i], at[3 * i + 1], this.front + at[3 * i + 2]).applyMatrix4(this.m);
+        IN[3 * i] = v.x; IN[3 * i + 1] = v.y; IN[3 * i + 2] = v.z;
+      }
+      const n = clipNear(N);
+      if (n < 3) continue;
       g.beginPath();
-      for (let i = 0; i < pts.length; i++) {
-        const [sx, sy] = this.screen(pts[i]);
-        if (i) g.lineTo(sx, sy); else g.moveTo(sx, sy);
+      for (let i = 0; i < n; i++) {
+        this.screen(CUT[3 * i], CUT[3 * i + 1], CUT[3 * i + 2]);
+        if (i) g.lineTo(this.sx, this.sy); else g.moveTo(this.sx, this.sy);
       }
       g.closePath();
       g.fillStyle = fill;
       g.fill();
       if (edge) { g.strokeStyle = edge; g.lineWidth = 1.5 * dpr; g.stroke(); }
     }
-    if (yb > 0) for (const c of CORNERS) this.corner(...c, yb, dpr);
-    // the mirror's picture stays on top of the frame and everything but the menu (maintainer, 2026-11-17; index.html
-    // #mirror is over the rest)
-    if (b && b.width > 12 && b.height > 12) g.clearRect((b.left + 6) * dpr, (b.top + 6) * dpr, (b.width - 12) * dpr, (b.height - 12) * dpr);
   }
 
-  // a point in the camera's space on the canvas
-  screen(p) {
-    const v = this.v.fromArray(p).applyMatrix4(this.P);
-    return [(v.x + 1) * this.w / 2, (1 - v.y) * this.h / 2];
+  // a point in the camera's space on the canvas, into sx, sy
+  screen(x, y, z) {
+    const v = this.v.set(x, y, z).applyMatrix4(this.P);
+    this.sx = (v.x + 1) * this.w / 2; this.sy = (1 - v.y) * this.h / 2;
   }
 
   // One opening's top corner: where the pillar's edge (sign, d) crosses the ceiling band's bottom (yb, canvas px), the
   // frame's colour fills the corner round to R at the edge's distance. The band is the screen's, so the corner is found
   // on the screen: down the edge from under the band to where it comes out of it.
   corner(sign, d, way, yb, dpr) {
-    const x = sign * half(d), cam = (h, dd = d, xx = x) => this.v.set(xx, h, this.front + dd).applyMatrix4(this.m).toArray();
-    let prev = null;
+    const x = sign * half(d), v = this.v;
+    let had = false, pz = 0, px = 0, py = 0; // (the point before: its depth, its place on the screen)
     for (let h = 3.4; h >= 1.0; h -= 0.05) {
-      const p = cam(h);
-      if (p[2] > -NEAR) { prev = null; continue; }
-      const s = this.screen(p);
-      if (prev && prev.s[1] < yb && s[1] >= yb) {
-        const t = (yb - prev.s[1]) / (s[1] - prev.s[1]), ex = prev.s[0] + (s[0] - prev.s[0]) * t;
-        const depth = -(prev.p[2] + (p[2] - prev.p[2]) * t);
+      v.set(x, h, this.front + d).applyMatrix4(this.m);
+      const z = v.z;
+      if (z > -NEAR) { had = false; continue; }
+      this.screen(v.x, v.y, v.z);
+      const sx = this.sx, sy = this.sy;
+      if (had && py < yb && sy >= yb) {
+        const t = (yb - py) / (sy - py), ex = px + (sx - px) * t;
+        const depth = -(pz + (z - pz) * t);
         const r = Math.min(0.15 * this.h, (R * this.P.elements[5] * this.h) / 2 / depth);
         if (ex < -r || ex > this.w + r) return;
         // down the edge, and the opening's side on the screen
-        const ux = s[0] - prev.s[0], uy = s[1] - prev.s[1], ul = Math.hypot(ux, uy) || 1;
-        const q = cam(h, d + way * 0.05, sign * half(d + way * 0.05));
-        if (q[2] > -NEAR) return;
-        const toward = Math.sign(this.screen(q)[0] - s[0]) || 1;
+        const ux = sx - px, uy = sy - py, ul = Math.hypot(ux, uy) || 1;
+        v.set(sign * half(d + way * 0.05), h, this.front + (d + way * 0.05)).applyMatrix4(this.m);
+        if (v.z > -NEAR) return;
+        this.screen(v.x, v.y, v.z);
+        const toward = Math.sign(this.sx - sx) || 1;
         const g = this.g, ax = ex + (ux / ul) * r, ay = yb + (uy / ul) * r, bx = ex + toward * r;
         g.beginPath();
         g.moveTo(ex, yb);
@@ -204,23 +231,23 @@ export class CabFrame {
         g.stroke();
         return;
       }
-      prev = { p, s };
+      had = true; pz = z; px = sx; py = sy;
     }
   }
 
   clear() { this.g.clearRect(0, 0, this.w, this.h); }
 }
 
-// Sutherland–Hodgman against the plane z = -NEAR
-function clipNear(pts) {
-  const out = [], n = pts.length, inside = (p) => p[2] < -NEAR;
+// Sutherland–Hodgman against the plane z = -NEAR: the n points of IN, cut, into CUT; how many
+function clipNear(n) {
+  let m = 0;
   for (let i = 0; i < n; i++) {
-    const a = pts[i], b = pts[(i + 1) % n], ia = inside(a), ib = inside(b);
-    if (ia) out.push(a);
+    const a = 3 * i, b = 3 * ((i + 1) % n), ia = IN[a + 2] < -NEAR, ib = IN[b + 2] < -NEAR;
+    if (ia) { CUT[m++] = IN[a]; CUT[m++] = IN[a + 1]; CUT[m++] = IN[a + 2]; }
     if (ia !== ib) {
-      const t = (-NEAR - a[2]) / (b[2] - a[2]);
-      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, -NEAR]);
+      const t = (-NEAR - IN[a + 2]) / (IN[b + 2] - IN[a + 2]);
+      CUT[m++] = IN[a] + (IN[b] - IN[a]) * t; CUT[m++] = IN[a + 1] + (IN[b + 1] - IN[a + 1]) * t; CUT[m++] = -NEAR;
     }
   }
-  return out;
+  return m / 3;
 }
