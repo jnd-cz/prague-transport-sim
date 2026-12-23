@@ -230,7 +230,8 @@ the reader reads it: Praha 1's sets 1 to 3 are the same in JVF and GeoPackage. T
 and which to pin: [DTM download formats](docs/research/dtm-download-formats.md). What November changes against the pinned
 packages: [the refresh assessed](docs/research/dtm-refresh-2026-11.md), measured with `tools/dtm_months.py`. It comes in
 with the next full rebuild (maintainer, 2026-12-23). Every other entry of
-the Geoportál: [the open data, entry by entry](docs/research/geoportal-open-data-2026-12.md).
+the Geoportál: [the open data, entry by entry](docs/research/geoportal-open-data-2026-12.md). The tram lines being built,
+their stops and where each is known from: [planned tracks](docs/research/planned-tracks-2026-12.md) (#1499).
 Fetch sets 1 to 4 and 7 only: sets 6 and 8 have codes in the index, but the provider describes them as containing
 non-public data. Of two SHP links take the one without `_tmp`; the other expires.
 
