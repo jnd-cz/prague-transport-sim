@@ -2,6 +2,7 @@
 """An issue's session started and finished (#727): python -I tools/test_session.py
 
 The commands tools/session.py gives git and gh, on a fake runner: nothing is created or removed for real."""
+import hashlib
 import json
 import os
 import sys
@@ -295,6 +296,24 @@ class Finish(unittest.TestCase):
         r.ignored = again  # (nothing of its own: as before)
         session.finish(708, run=r, out=lambda s: None)
         self.assertTrue(r.ran("git", "worktree", "remove"))
+
+    def test_data_and_results_go_with_their_count_and_size(self):
+        """#735's second review: a branch's unpublished build and its comparison's results went unnamed."""
+        def put(p, text):
+            p = os.path.join(self.tmp.name, p)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+        man = {"files": {f: {"size": 2, "sha256": hashlib.sha256(b"ab").hexdigest()} for f in ("line9.json", "line17.json")}}
+        put("data/MANIFEST.json", json.dumps(man))
+        put("data/line9.json", "ab")
+        put("reports/headless/line9-u3-seed1.json", "x" * 200000)
+        r, said = Fake(branches="708-stops-with-drive", prs=[{"number": 744, "state": "MERGED"}]), []
+        session.finish(708, run=r, out=said.append)
+        self.assertRegex(said[0], r"makes again: data/ 2 files, 0\.0 MB; reports/headless/ 1 files, 0\.2 MB$")
+        put("data/line17.json", "cd")
+        with mock.patch("snapshot.earlier_builds", return_value={}):
+            self.assertIn("data/ 3 files, 0.0 MB (1 not the manifest's: line17.json)", session.built(self.tmp.name)[0])
 
     def test_untracked_files_stop_it_until_discard(self):
         r = Fake(branches="708-stops-with-drive", prs=[{"number": 744, "state": "MERGED"}], dirty="?? reports/708/")

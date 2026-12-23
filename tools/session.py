@@ -176,6 +176,33 @@ def scratch(wt, run=run):
     return [p for p in (x[3:].strip('"') for x in said.splitlines() if x.startswith("!! ")) if not AGAIN.match(p)]
 
 
+def built(wt):
+    """The folders of a worktree that come back by themselves, each with its files and size, and which built files are
+    not the manifest's: a build of the branch's own, published nowhere (#735). A folder that is a link is not counted."""
+    out = []
+    for sub in ("data", "raw", "dist", "reports/check-runs", "reports/headless"):
+        n = size = 0
+        for d, _, files in os.walk(os.path.join(wt, sub)) if not os.path.islink(os.path.join(wt, sub)) else ():
+            for f in files:
+                try:
+                    size += os.path.getsize(os.path.join(d, f))
+                    n += 1
+                except OSError:
+                    pass
+        if n:
+            out.append(f"{sub}/ {n} files, {size / 1e9:.1f} GB" if size >= 1e8 else f"{sub}/ {n} files, {size / 1e6:.1f} MB")
+        if n and sub == "data":
+            sys.path.insert(0, os.path.join(ROOT, "tools"))  # (python -I leaves it out)
+            import snapshot
+            try:
+                own = [f for k, f in snapshot.data_diff(wt) if k in ("new", "changed")]
+            except (OSError, ValueError, KeyError):
+                own = []  # (no manifest there)
+            if own:
+                out[-1] += f" ({len(own)} not the manifest's: {', '.join(own[:4])}{' …' if len(own) > 4 else ''})"
+    return out
+
+
 def finish(n, discard=False, run=run, out=print, named=None):
     """named: the branch, where the issue has two (--branch)."""
     branch = branch_of(n, run, named)
@@ -198,6 +225,8 @@ def finish(n, discard=False, run=run, out=print, named=None):
                 raise SystemExit(f"session: {wt} holds files git ignores and no PR of this branch was merged; copy what is "
                                  "needed, then --discard:\n" + "\n".join(lost))
             out(f"#{n}: removed with {wt}, ignored by git: {', '.join(lost)}")
+        if back := built(wt):
+            out(f"#{n}: and what the store, a build or a run makes again: {'; '.join(back)}")
         run("git", "worktree", "remove", "--force", wt)
         gone.append(wt)
     if branch:
