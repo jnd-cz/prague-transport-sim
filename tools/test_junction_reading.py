@@ -129,6 +129,10 @@ class Pictures(unittest.TestCase):
         self.assertEqual((parts[0][0], parts[-1][2]), (-80, 80))
         self.assertTrue(all(b[0] < a[2] for a, b in zip(parts, parts[1:])))
 
+    def test_the_arms_in_rows(self):
+        self.assertEqual(jr.rows_of([500, 500, 500, 700, 900], 1560), [[0, 1, 2], [3], [4]])
+        self.assertEqual(jr.rows_of([2000, 10], 1560), [[0], [1]])
+
     def test_the_paths_groups(self):
         paths = [{"from": a, "no": i} for i, a in enumerate("A" * 4 + "B" * 5 + "C" * 13)]
         self.assertEqual([len(g) for g in jr.groups_of(paths)], [9, 10, 3])

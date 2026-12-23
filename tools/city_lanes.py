@@ -1591,7 +1591,7 @@ def held_to_survey(found, R, L, pairs, ends, lines, surface, track, platforms, r
     near = jp.near_lines(recs, xy, routes, {k: points(x) for k, x in enumerate(G["edges"]["xy"])}, structures)
     of = {(e, end): r["id"] for r in recs for arm in r["arms"] for e, end, _ in arm["links"]}
     skip = {c for c, (a, b) in enumerate(pairs) if KINDS[L["kind"][a]] not in DRIVEN
-            or (E.get("level") and (E["level"][L["edge"][a]] or E["level"][L["edge"][b]]))}
+            or (E.get("level") and E["level"][L["edge"][a]] and E["level"][L["edge"][b]])}
     junction = {c: of.get((L["edge"][a], ends[c][0])) for c, (a, _) in enumerate(pairs)}
     plats = jp.outlines(platforms)
     got, seen = jp.check(lines[:len(pairs)], surface, track[1], plats, skip)

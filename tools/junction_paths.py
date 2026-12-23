@@ -4,14 +4,16 @@ platform, and which have a shape no car drives. tools/city_lanes.py `build` coun
 survey` of its counts): in all, per kind of fault, per tram line and with places.
 
 `check` looks at every path of a driven lane that lies on the ground where the survey's street surface has the square,
-each STEP m along it, at its middle and at a car's two sides (HALF m either way):
+each STEP m along it, at its middle and at a car's two sides (SIDE m either way: half a car less half a cell of
+the surface, a wheel on the kerb and no less; at the whole half, 14 of the 42 paths it had of 22 junctions read were such as no
+reader saw a fault in, a car passing close by a kerb):
 - **a car's middle** over a sidewalk, or over an island or a green (no road cell and no sidewalk; a track's body, within
   BODY m of its axis, is a crossing of the rails and no fault);
 - **a car's side** over one, for SIDE_RUN m or more: a corner cut;
 - **a stop's platform**: over the outline data/city.platforms.json has;
 - **not surveyed**: the surface's squares are 300 m wide and the survey in them only a corridor along the tracks, so a cell with
-  neither road nor sidewalk is an island, a green or simply not surveyed. A path one of whose ends lies on such a cell with no road
-  cell within REACH m, or that runs over such cells for more than UNKNOWN of its length, is not judged: it is in neither count;
+  neither road nor sidewalk is an island, a green or simply not surveyed. A path one of whose ends lies on such a cell with neither
+  within REACH m, or that runs over such cells for more than UNKNOWN of its length, is not judged: it is in neither count;
 - **lane's end off the road**: within END m of either end the middle lies on no road cell: the lane's fault, counted apart and
   not among the ones above;
 - **shape**: `kink` a bend under KINK_R m of radius; `s-bend` it turns over SWING degrees one way and as much the other;
@@ -29,6 +31,7 @@ import shapely
 
 STEP = 0.25        # m between the points looked at
 HALF = 0.9         # m: half a car's width
+SIDE = 0.65        # m from the middle that is looked at as a car's side: HALF less half a cell of the surface
 BODY = 2.5         # m from a track's axis: its body
 END = 1.0          # m at either end of a path: its lanes' own
 RUN = 0.75         # m of the middle over a kerb before it counts (the grid's half cell either side)
@@ -36,7 +39,7 @@ SIDE_RUN = 1.0     # m of a side over one
 KINK_R = 3.5       # m: no car turns on less (its middle at full lock 4.5 m; the sampling's slack)
 SWING = 20.0       # degrees each way of an S
 DETOUR = 1.35
-REACH = 3.0        # m round a path's end where a road cell shows that the survey is there
+REACH = 3.0        # m round a path's end where a road or sidewalk cell shows that the survey is there
 UNKNOWN = 0.6      # the share of a path over neither road nor sidewalk from which it is not surveyed
 NEAR = 15.0        # m from a junction's hull to a route's track
 ROADISH, WALK = 1, 2
@@ -50,6 +53,62 @@ AROUND = 14.0      # m beyond the two ends that are looked at
 PIECE = 9.0        # m of a way round between two of its knots
 SHAPES = ("kink", "s-bend", "detour")
 KINDS = (*OBSTACLES, "lane's end off the road", *SHAPES)
+
+
+def marks_of(arrow):
+    """A painted arrow's word of the junctions' readings (tools/junction_reading.py ARROWS) as `turn_marks` has a lane's:
+    what it leads to; the empty set (anything) where there is none or it was not seen."""
+    return {"left", "through", "right"} if arrow == "all" else set() if arrow in ("none", "?", "") else set(arrow.split("+"))
+
+
+def read_marks(doc, P, into, reach=8.0):
+    """{(edge, direction): (per lane, from the driver's left, its marks, the junction's id)} of the approaches whose arrows
+    were read (`doc`: raw/junction-reading/readings.json.gz), and the counts. An arm is found again by its place and not by
+    its number: the edges whose line crosses its ruler within its span and its way in, `reach` m nearer or farther where
+    they end short of it. Taken only where the arm's lanes were read as many as the division has there, and an arrow was
+    seen on one at least."""
+    from junction_reading import DRIVEN, SET_BACK
+    ids = sorted({e for e, _ in into if e in P})
+    lines = [np.asarray(P[e], float) for e in ids]
+    tree = shapely.STRtree([shapely.LineString(p) for p in lines])
+    out, n = {}, Counter()
+    for j in doc["junctions"]:
+        for name, a in j["arms"].items():
+            f = j["frames"][name]
+            way = np.asarray(f["in"], float)
+            r, o = np.array([way[1], -way[0]]), np.asarray(f["o"], float) - way * SET_BACK
+            lanes = [s for s in a.get("strips", ()) if s[0] in DRIVEN and s[1] in ("in", "both")]
+            if not lanes or not any(marks_of(s[5]) for s in lanes):
+                continue
+            n["arms with an arrow read"] += 1
+            span, got = shapely.LineString([o - r * (f["half"] + 1), o + r * (f["half"] + 1)]), []
+            for i in tree.query(span, predicate="dwithin", distance=reach).tolist():
+                q = lines[i]
+                u, v = (q - o) @ way, (q - o) @ r
+                k = int(np.argmin(np.abs(u)))
+                at = np.flatnonzero(np.diff(np.sign(u)) != 0)
+                if len(at):
+                    k = int(at[np.argmin(np.abs(v[at]))])
+                    side = float(v[k] + u[k] / (u[k] - u[k + 1]) * (v[k + 1] - v[k]))
+                elif abs(u[k]) <= reach:
+                    side = float(v[k])
+                else:
+                    continue
+                w = q[min(k + 1, len(q) - 1)] - q[max(k - (k == len(q) - 1), 0)]
+                cos = float(w @ way) / (float(np.hypot(*w)) or 1)
+                if abs(side) <= f["half"] + 1 and abs(cos) > 0.85 and (ids[i], 1 if cos > 0 else -1) in into:
+                    got.append((side, ids[i], 1 if cos > 0 else -1))
+            have = sum(len(into[(e, d)]) for _, e, d in got)
+            if have != len(lanes):
+                n["of them another count of lanes than the division's" if got else "of them on no approach of the division"] += 1
+                continue
+            n["of them taken"] += 1
+            at = 0
+            for _, e, d in sorted(got):
+                m = len(into[(e, d)])
+                out[(e, d)] = ([marks_of(s[5]) for s in lanes[at:at + m]], j["id"])
+                at += m
+    return out, dict(n)
 
 
 def hull(rec, xy):
@@ -159,7 +218,7 @@ def check(lines, surface, tracks=None, platforms=(), skip=()):
         seen.append(c)
         t = np.gradient(e, axis=0)
         t /= np.maximum(np.hypot(t[:, 0], t[:, 1]), 1e-9)[:, None]
-        r = np.stack([t[:, 1], -t[:, 0]], axis=1) * HALF
+        r = np.stack([t[:, 1], -t[:, 0]], axis=1) * SIDE
         where.append((c, len(e), length, e))
         pts += [e, e + r, e - r]
         owner.append(len(e))
@@ -183,7 +242,7 @@ def check(lines, surface, tracks=None, platforms=(), skip=()):
     ring = np.asarray([(r * math.cos(t), r * math.sin(t)) for r in (0.0, REACH / 2, REACH) for t in np.arange(8) * math.pi / 4])
     ends_ = np.asarray([e[i] for _, _, _, e in where for i in (0, -1)])
     by = (ends_[:, None] + ring[None]).reshape(-1, 2)
-    there = ((surface.at(by[:, 0], by[:, 1]) & ROADISH) > 0).reshape(len(where), 2, len(ring)).any(axis=2).all(axis=1)
+    there = ((surface.at(by[:, 0], by[:, 1]) & (ROADISH | WALK)) > 0).reshape(len(where), 2, len(ring)).any(axis=2).all(axis=1)
     a, looked = 0, []
     for (c, n, length, e), surveyed in zip(where, there):
         m, sides = slice(a, a + n), (slice(a + n, a + 2 * n), slice(a + 2 * n, a + 3 * n))

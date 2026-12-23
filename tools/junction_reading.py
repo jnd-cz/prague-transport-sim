@@ -65,6 +65,8 @@ FINE = 13.0          # px a metre: under this the junction is cut into parts of 
 PART = 62.0          # m: a part's side
 PATHS = 10           # paths on one of the build's pictures
 RULER = 40
+ARM_IN, ARM_OUT, ARM_SCALE = 10.0, 24.0, 22.0   # m into the junction and out of it, and px a metre, of an arm's close-up
+SHEET = 1560         # px: the longest side of a sheet of close-ups
 YELLOW, CYAN, KERB, TRACK, STOP = (255, 225, 0), (0, 230, 240), (0, 255, 120), (90, 170, 255), (255, 60, 60)
 PATH_COLOURS = ((255, 0, 255), (255, 150, 0), (0, 235, 235), (160, 255, 0), (255, 90, 120), (170, 120, 255),
                 (255, 225, 0), (0, 200, 120), (255, 130, 220), (120, 200, 255))
@@ -308,7 +310,8 @@ def faults(city, log=print):
     lines, skip, junction = [], set(), {}
     for k, a in enumerate(con["a"]):
         e = city.L["edge"][a]
-        if cl.KINDS[city.L["kind"][a]] not in cl.DRIVEN or city.E["level"][e] != 0 or city.E["level"][city.L["edge"][con["b"][k]]] != 0:
+        # (one lane on a level over the ground and one on it: they meet on the ground)
+        if cl.KINDS[city.L["kind"][a]] not in cl.DRIVEN or (city.E["level"][e] and city.E["level"][city.L["edge"][con["b"][k]]]):
             skip.add(k)
         lines.append(None if k in skip else city.path(k))
         j = of.get((e, con["c"][5 * k + 4] & 1))
@@ -342,13 +345,7 @@ class View:
         return float((self.a.mean(axis=2) < SHADE).mean())
 
     def lifted(self):
-        """The photo with its shade brightened and what is lit left as it is: the mask of the dark, smoothed over a
-        quarter of a metre so that a dark car or a pole's shadow makes no halo."""
-        from PIL import ImageFilter
-        m = self.Image.fromarray(((self.a.mean(axis=2) < SHADE) * 255).astype(np.uint8))
-        r = max(1.0, self.scale * 0.25)
-        m = np.asarray(m.filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(r)), dtype=np.float32) / 255
-        return np.clip(self.a * (1 + np.asarray(LIFT, dtype=np.float32) * m[..., None]), 0, 255).astype(np.uint8)
+        return lifted(self.a, self.scale)
 
     def px(self, p):
         """Pixels of places in the city's m."""
@@ -381,6 +378,58 @@ class View:
                 for x in range(math.ceil(self.x0 / step) * step, math.floor(self.x1) + 1, step):
                     d.rectangle((X(x) - 1, Y(m) - 1, X(x) + 1, Y(m) + 1), fill=YELLOW)
         return im, d, f
+
+
+def lifted(a, scale):
+    """A photo with its shade brightened and what is lit left as it is: the mask of the dark, smoothed over a quarter of
+    a metre so that a dark car or a pole's shadow makes no halo."""
+    from PIL import Image, ImageFilter
+    m = Image.fromarray(((a.mean(axis=2) < SHADE) * 255).astype(np.uint8))
+    m = np.asarray(m.filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(max(1.0, scale * 0.25))), dtype=np.float32) / 255
+    return np.clip(a * (1 + np.asarray(LIFT, dtype=np.float32) * m[..., None]), 0, 255).astype(np.uint8)
+
+
+def rows_of(widths, most):
+    """Pictures of these widths laid in rows no wider than `most`: [[index]]."""
+    out, at = [[]], 0
+    for i, w in enumerate(widths):
+        if out[-1] and at + w > most:
+            out.append([])
+            at = 0
+        out[-1].append(i)
+        at += w
+    return out
+
+
+def arm_close(photo, arm):
+    """An arm from ARM_OUT m before its ruler to ARM_IN m past it, turned so that its cars come in upwards and the ruler
+    grows to the right: the photo's lanes, arrows and stop lines at one scale whatever the junction's size. None without
+    a tile."""
+    from PIL import Image, ImageDraw
+
+    import lane_reading
+    o, s = arm["o"] - arm["in"] * SET_BACK, ARM_SCALE
+    H = min(arm["half"] + 2.5, SHEET / 2 / s - 1)
+    w, h = int(2 * H * s), int((ARM_IN + ARM_OUT) * s)
+    x, y = np.meshgrid((np.arange(w) + 0.5) / s - H, ARM_IN - (np.arange(h) + 0.5) / s)
+    got = photo.at(o[0] + arm["r"][0] * x + arm["in"][0] * y, o[1] + arm["r"][1] * x + arm["in"][1] * y)
+    if got is None:
+        return None
+    im = Image.fromarray(lifted(np.clip(got, 0, 255).astype(np.uint8), s))
+    d, f = ImageDraw.Draw(im), lane_reading.font(17)
+    X, Y = lambda m: (m + H) * s, (ARM_IN * s)   # noqa: E731
+    d.line((0, Y, w, Y), fill=CYAN)
+    for m in range(-int(H), int(H) + 1):
+        d.line((X(m), Y, X(m), Y + (12 if m % 5 == 0 else 6)), fill=CYAN, width=2 if m % 5 == 0 else 1)
+        if m % 5 == 0:
+            outlined(d, (X(m), Y + 22), str(m), CYAN, f)
+    for m in range(-int(ARM_OUT) + 1, int(ARM_IN)):     # (how far in, up its right side)
+        d.line((w, Y - m * s, w - (12 if m % 5 == 0 else 6), Y - m * s), fill=CYAN)
+        if m % 5 == 0 and m:
+            outlined(d, (w - 26, Y - m * s), str(m), CYAN, f)
+    outlined(d, (8, 6), arm["name"], CYAN, lane_reading.font(34), "la")
+    d.rectangle((0, 0, w - 1, h - 1), outline=(20, 20, 20), width=3)
+    return im
 
 
 def boxes(box):
@@ -452,6 +501,8 @@ class Drawer:
     """What the pictures lay over the photo, each kind in a tree: the survey's kerbs, the tracks, the stop lines."""
 
     def __init__(self, city, photo, other=None):
+        from PIL import Image
+        self.Image = Image
         self.city, self.photo, self.other = city, photo, other
         Z = city.load("city.zps.json")
         self.kerbs = np.asarray([shapely.LineString(np.asarray(ln[3:], float).reshape(-1, 3)[:, :2]) for ln in Z["lines"]
@@ -488,6 +539,19 @@ class Drawer:
                 im, d, f = v.sheet(f"{n}{nm}{say}", a)
                 arm_rulers(v, d, f, big, leg)
                 out.append((nm, im))
+        close = [arm_close(self.photo, arm) for arm in leg["arms"]]
+        if any(c is None for c in close):
+            return None
+        rows, each = rows_of([c.width for c in close], SHEET), max(1, int(SHEET // close[0].height))
+        for k in range(0, len(rows), each):
+            part = rows[k:k + each]
+            im = self.Image.new("RGB", (max(sum(close[i].width for i in r) for r in part), sum(close[r[0]].height for r in part)), (20, 20, 20))
+            for j, r in enumerate(part):
+                x = 0
+                for i in r:
+                    im.paste(close[i], (x, j * close[0].height))
+                    x += close[i].width
+            out.append((f".arms-{k // each + 1}", im))
         return out
 
     def build(self, n, leg, box):
@@ -565,7 +629,7 @@ def pictures(city, doc, only, fetch=False, out=OUT, log=print):
     photo = lane_marks.Photo(flight=doc.get("flight", "leafoff"), fetch=fetch, log=log)
     other = lane_marks.Photo(flight="summer", fetch=fetch, log=log)
     # (one with its legend is drawn; to draw it again, take its files away)
-    only = {n for n in only if not os.path.exists(os.path.join(out, f"{n:04d}.json"))}
+    only = {n for n in only if not (os.path.exists(os.path.join(out, f"{n:04d}.json")) and any(".arms" in p for p in legend_of(n, out)["plain"]))}
     drawer, by_end = Drawer(city, photo, other), city.by_end()
     recs = {r["id"]: r for r in city.junctions}
     os.makedirs(out, exist_ok=True)
@@ -613,7 +677,7 @@ def ranged(text):
 QUALITY = ("clear", "partly", "unreadable")
 KINDS = ("drive", "bus", "rails", "tram", "cycle", "parking", "shoulder", "median", "platform")
 DRIVEN = ("drive", "bus", "rails")
-WAYS = ("in", "out", "both", "-")
+WAYS = ("in", "out", "both", "-", "?")   # "?": a lane whose way is not seen
 BASIS = ("paint", "kerb", "cars", "rails", "guess")
 ARROWS = ("left", "through", "right", "left+through", "through+right", "left+right", "all", "none", "?")
 ISLANDS = ("refuge", "traffic", "green", "platform")
@@ -742,8 +806,10 @@ def fields(r, leg):
     """A record as the fields two readers are held to: {field: {key: value}}; a key one of them lacks is a difference."""
     F = defaultdict(dict)
     for k, a in r["arms"].items():
-        if a["q"] == "unreadable":
+        if a["q"] == "unreadable" or any(s[0] in DRIVEN and s[1] == "?" for s in a["strips"]):
+            F["arm read"][k] = False
             continue
+        F["arm read"][k] = True
         for way in ("in", "out"):
             got = lanes_read(a, way)
             F[f"lanes {way}"][k] = len(got)
@@ -761,7 +827,7 @@ def fields(r, leg):
     pairs = {(m[0], m[2]) for m in r["moves"]}
     for a in r["arms"]:
         for b in r["arms"]:
-            if a != b:
+            if a != b and F["arm read"][a] and F["arm read"][b]:
                 F["way allowed"][a + b] = (a, b) in pairs
                 if (a, b) in pairs:
                     F["from which lanes"][a + b] = sorted({m[1] for m in r["moves"] if (m[0], m[2]) == (a, b)})
@@ -895,7 +961,7 @@ def seams(city, plan, streets, read=None, log=print):
                                                      for w, d in (("in", 1), ("out", -1))}
                     break
             a = read and read.get(j["n"], {}).get("arms", {}).get(arm["name"])
-            if a and a["q"] != "unreadable":
+            if a and a["q"] != "unreadable" and not any(s[0] in DRIVEN and s[1] == "?" for s in a["strips"]):
                 sides["the junction's reading"] = {w: [(s[2] + s[3]) / 2 for s in lanes_read(a, w)] for w in ("in", "out")}
             n["arms"] += 1
             names = list(sides)

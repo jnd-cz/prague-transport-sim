@@ -16,6 +16,8 @@ the north. The photo was taken in April, cars drive on the right. A junction `N`
   are on its higher side and the outgoing ones on its lower side. At its high end a scale of 10 m runs into the junction: how far on something lies.
   Where shade is wide it is drawn brightened (bluish, grainy). `.summer` is another flight (2024, trees in leaf, older paint: use it only for what
   shade or a car hides), `.part-K` a closer view of a part of a large junction.
+- `.arms-K`: each arm closer, TURNED so that its cars come in upwards, the same ruler across it, the junction above it. Up its right side: how
+  many metres further in than the ruler (minus: further out). **Read the strips, the arrows, the stop line and the zebra here**; the whole picture says what leads where.
 - `build`: what the build has, over the same photo: the car paths, each with its number and an arrow head at its end; thin green the survey's kerbs, islands
   and platforms; thin blue the tracks; thin cyan the build's lanes; a red bar its stop line.
 - `paths` in the json: [number, from arm, from lane, to arm, into lane], the build's own lane numbers.
@@ -39,7 +41,8 @@ quality: `clear`; `partly` (say in `why` what is not sure); `unreadable` (you wo
   - kind: `drive` a car lane; `bus` a lane with BUS painted (also on the tracks); `rails` a car lane where cars must drive on the rails; `tram` tracks no car lane
     is on; `cycle` a painted cycle strip; `parking`; `shoulder` over 0.8 m of road nobody drives on (hatching); `median` an island, grass or
     kerb between lanes; `platform` a raised tram or bus stop.
-  - way: `in` towards the junction, `out` away from it, `both` one lane used both ways, `-` nobody drives.
+  - way: `in` towards the junction, `out` away from it, `both` one lane used both ways, `-` nobody drives (tracks too),
+    `?` a car lane whose way you do not see (it has no moves; not a word for a lane you would rather not decide).
   - basis, what its edges go by: `paint`, `kerb`, `cars`, `rails`, `guess`.
   - arrow: for a lane that drives `in`, the arrow painted on it anywhere in the picture before the junction, as its driver sees it: `left`, `through`, `right`,
     `left+through`, `through+right`, `left+right`, `all`; `none` you can see the lane and there is none; `?` a car, shade or the picture's side hides where it would be. Every other strip: "".
@@ -49,7 +52,8 @@ quality: `clear`; `partly` (say in `why` what is not sure); `unreadable` (you wo
   - A lane that widens or shifts between the ruler and the stop line: its place is the one under the ruler.
   - Lanes that begin between the ruler and the stop line: give the lanes as they are at the stop line.
   - Tracks beside car lanes are `tram`, unless cars are seen on them or no other lane is left for that way (then `rails`).
-  - A street without paint: two lanes where 5.5 m or more is left between the parked cars, one `both` lane where less is; basis `guess`, or `cars` where cars show it.
+  - A two-way street without paint: two lanes where 5.5 m or more is left between the parked cars, one `both` lane where less is; basis `guess`, or
+    `cars` where cars show it. A one-way road without paint is one lane, however wide, unless cars side by side show two.
   - An arm you cannot see (deep shade, works, crowns): `q` unreadable and `strips` []. Do not make lanes up to fill the ruler.
   - A slip road round a corner's island that passes beside the ruler's end is a strip too if it is within 4 m of the end; else put it in the arm's note.
   - A cycle strip with a dashed line that cars may cross is still `cycle`, and the car lane is what lies beside it.
@@ -82,7 +86,7 @@ One entry for each incoming lane and each arm it may drive to: [from arm, lane, 
 - `forbidden` paint or a kerb does not let a car drive this way; `other`: say what in the note.
 Mark `kerb`, `corner`, `island` or `platform` only where half a metre or more of the car is over it. A path right in its way but slightly beside where cars
 drive is right. Do not mark a path for what another one does.
-`missing`: [from arm, lane, to arm]: a way in your `moves` that no path of the build drives (whatever its lane, then lane 0); not one you gave by `shape` alone.
+`missing`: [from arm, lane, to arm]: a way in your `moves` with no path of the build between those two arms at all; not one you gave by `shape` alone.
 
 **Look twice.** First the whole: the arms, which are one-way, where the trams run. Then each arm from its outer end inwards: the lines, the arrows, the stop line, the zebra. Then
 from each lane on through the junction. Rows of pale bars in a street's shade may be sunlight thrown back by windows.

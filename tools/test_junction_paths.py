@@ -53,7 +53,7 @@ class Paths(unittest.TestCase):
 
     def test_a_cars_side_over_a_kerb(self):
         self.assertEqual(self.faults(line((-15, -9.5), (15, -9.5))), {"side over a sidewalk"})
-        self.assertEqual(self.faults(line((-15, -9), (15, -9))), set())
+        self.assertEqual(self.faults(line((-15, -9.3), (15, -9.3))), set())     # (0.7 m from it: close, and no wheel on it)
 
     def test_a_platform(self):
         self.assertEqual(self.faults(line((-15, 5), (15, 5)), platforms=[shapely.box(-3, 4, 3, 6)]), {"over a stop's platform"})
@@ -71,6 +71,9 @@ class Paths(unittest.TestCase):
                 return np.where(np.abs(x) < 4, 1, 0).astype(np.uint8)     # (a corridor of road, and nothing known beside it)
         got, seen = jp.check([line((0, -15), (0, 15)), line((0, 5), (15, 5)), line((-15, 5), (15, 5))], Bare())
         self.assertEqual((got, seen), ({}, [0]))
+
+    def test_a_path_that_begins_on_a_sidewalk_is_looked_at(self):
+        self.assertEqual(self.faults(line((-15, -16), (-15, 5))), {"middle over a sidewalk", "lane's end off the road"})
 
     def test_shapes(self):
         self.assertEqual(self.faults(line((-10, 3), (0, 3), (0, 14))), {"kink"})
