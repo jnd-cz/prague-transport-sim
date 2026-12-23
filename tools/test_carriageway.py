@@ -420,6 +420,57 @@ class Surface(unittest.TestCase):
         self.assertEqual(area.area, 60.0)
 
 
+class AsRead(unittest.TestCase):
+    """A street divided as its picture was read (tools/street_reading.py)."""
+    TWO = [("parking", 0, -6.4, -4.3, "kerb"), ("rails", -1, -4.3, 0.0, "rails"), ("rails", 1, 0.0, 4.2, "rails"), ("cycle", 1, 4.2, 5.6, "kerb")]
+
+    def test_a_station_takes_the_strips_read(self):
+        got = C.as_read(self.TWO, -6.0, 6.0, 0)
+        self.assertEqual({(s[0], s[1], s[2]) for s in got["strips"]}, {("parking", 0, -1), ("cycle", 1, 0), ("drive", 1, 0), ("drive", -1, 0)})
+        self.assertEqual((got["tram"], got["fit"]), (3, {1: 1, -1: 1}))
+        self.assertEqual(got["strips"][0][3:5], (-6.0, -4.3))      # (the survey's kerb, 0.4 m from the read one)
+        self.assertEqual(C.SOURCES[C.src_of(got["strips"][0][5])], "read")
+        self.assertTrue(all(s[5] == "1" for s in got["strips"] if s[0] == "drive"))
+
+    def test_a_track_cars_drive_on_keeps_its_space(self):
+        got = C.as_read(self.TWO, -6.0, 6.0, 0, [-1.5, 1.5])
+        self.assertTrue(any(s[0] == "tram" and s[3] < -1.5 < s[4] for s in got["strips"]))
+        beside = [("drive", 1, 0.0, 3.0, "paint"), ("tram", 0, 3.0, 6.5, "kerb")]
+        self.assertEqual(sum(s[0] == "tram" for s in C.as_read(beside, 0.0, 6.5, 1, [4.7])["strips"]), 1)   # (read already)
+
+    def test_lanes_are_numbered_from_the_driver_s_left(self):
+        read = [("drive", -1, -6.0, -3.0, "kerb"), ("drive", -1, -3.0, 0.0, "paint"), ("drive", 1, 0.0, 3.0, "paint"), ("bus", 1, 3.0, 6.0, "kerb")]
+        got = {(s[0], s[1], s[2]): s[3] for s in C.as_read(read, -6.0, 6.0, 0)["strips"]}
+        self.assertEqual(got, {("drive", -1, 1): -6.0, ("drive", -1, 0): -3.0, ("drive", 1, 0): 0.0, ("bus", 1, 1): 3.0})
+
+    def test_osm_s_one_way_goes_before_a_read_direction(self):
+        got = C.as_read([("drive", -1, -3.0, 0.0, "cars"), ("drive", 1, 0.0, 3.0, "cars")], -3.0, 3.0, 1)
+        self.assertEqual(got["fit"], {1: 2})
+
+    def test_where_the_reading_does_not_hold(self):
+        self.assertIsInstance(C.as_read([("drive", 1, 0.0, 3.0, "kerb"), ("drive", 1, 3.0, 6.0, "kerb")], 0.0, 6.0, 0), str)   # (one way on a two-way road)
+        self.assertIsInstance(C.as_read([("drive", 1, 0.0, 3.0, "cut")], 0.0, 3.0, 1), str)
+        self.assertIsInstance(C.as_read([("drive", 1, 0.0, 3.2, "kerb")], 0.0, 1.9, 1), str)     # (no room for it in the share)
+        self.assertIsInstance(C.as_read([("tram", 0, 0.0, 7.0, "kerb")], 0.0, 7.0, 1), str)
+        self.assertEqual(C.as_read([("drive", 1, 0.0, 3.0, "kerb")], 0.0, 3.0, 0)["fit"], {0: 1})   # (one lane both ways)
+
+    def test_between_two_rows_the_edges_run_on(self):
+        rows = [[10, [["drive", 1, 0.0, 3.0, "paint"]]], [30, [["drive", 1, 1.0, 4.0, "paint"]]]]
+        self.assertEqual(C.between(rows, 20)[0][2:4], [0.5, 3.5])
+        rows[1][1].append(["cycle", 1, 4.0, 5.5, "paint"])
+        self.assertEqual(len(C.between(rows, 19)), 1)              # (other strips: the nearer row's)
+        self.assertEqual(len(C.between(rows, 21)), 2)
+        self.assertIsNone(C.between(rows, 45))
+
+    def test_a_picture_s_strips_in_the_station_s_frame(self):
+        doc = {"pictures": [{"line": [[0, 0], [0, 40]], "rows": [[20, [["drive", 1, 0.0, 3.0, "paint"], ["cycle", 1, 3.0, 4.5, "kerb"]]]]}]}
+        r = C.Read(doc)
+        self.assertEqual(r.at(1.0, 20.0, 1.0, 0.0, -1.0, 3.5), [("drive", 1, -1.0, 2.0, "paint"), ("cycle", 1, 2.0, 3.5, "kerb")])
+        self.assertEqual(r.at(1.0, 20.0, -1.0, 0.0, -3.5, 1.0), [("cycle", -1, -3.5, -2.0, "kerb"), ("drive", -1, -2.0, 1.0, "paint")])
+        self.assertIsNone(r.at(1.0, 20.0, 0.0, 1.0, -1.0, 3.5))    # (a street across it)
+        self.assertIsNone(r.at(1.0, 20.0, 1.0, 0.0, -1.0, 25.0))   # (wider than the picture)
+
+
 class Record(unittest.TestCase):
     def test_an_edge_s_strips_by_identity_with_null_where_absent(self):
         a = [("drive", 1, 0, 0.0, 3.0, None), ("parking", 0, 1, 3.0, 5.0, 1 + 10 * 2)]   # (TSK's, angled)
@@ -451,7 +502,7 @@ class Record(unittest.TestCase):
     def test_the_city_s_file_is_not_built_without_tsk_s_layers_or_the_paint(self):
         with tempfile.TemporaryDirectory() as root:
             miss = C.sources_missing(root)
-            self.assertEqual(len(miss), len(C.TSK_PARKING) + 3)
+            self.assertEqual(len(miss), len(C.TSK_PARKING) + 4)
             self.assertIn("raw/PID_GTFS.zip", miss)
             self.assertIn("raw/lane-marks/marks.json.gz", miss)
             for p in miss:

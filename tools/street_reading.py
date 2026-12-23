@@ -21,11 +21,11 @@ chains straight on through their junctions, the longest first; a stretch nine te
 planned (a street OSM draws as two ways) is left out. A picture keeps its own frame (`line`, a point each STEP m), so
 that a reading finds its place in the city without the road graph it was planned on.
 
-**A reading** (reports/street-reading/read/<reader>-<batch>.json): how is in docs/research/lane-reading-2026-12.md. Its
+**A reading** (reports/street-reading/read/<reader>-<batch>.json): how is in docs/research/street-reading.md. Its
 vocabulary is LINES, MARKS and SURFACES here; `problems` holds a file to it.
 
-**The file** (raw/street-reading/readings.json.gz) is the build's alone: no page loads it. Each picture's readings as
-given, with its frame and the photo's flight.
+**The file** (raw/street-reading/readings.json.gz) is the build's alone (tools/carriageway.py `Read`): no page loads it. Each
+picture's readings settled into one (`settled`), with its frame and the photo's flight.
 """
 import argparse
 import glob
@@ -52,6 +52,7 @@ STEP = 2.0                  # m between the frame's points
 TURN_ON = 40.0              # degrees: an edge this straight on past a node goes on the chain
 BESIDE = 13.0               # m across from a planned picture's line: read there
 CUT_MIN = 2.2               # m: a strip cut by the picture's side is compared from this
+SAME_ROW = 3.0              # m: two readers' rows this near are one
 SHORT = 8.0                 # m: a chain shorter than this has no picture
 RULER = 40
 YELLOW, CYAN = (255, 225, 0), (0, 230, 240)
@@ -453,18 +454,71 @@ def score(net, doc, read, log=print):
     return rows
 
 
+def lanes(strips):
+    """What two readers must have the same for a row to stand: the lanes and cycle lanes across, those cut left out."""
+    return [(s[0], s[1]) for s in strips if s[0] in ("drive", "rails", "bus", "cycle") and s[4] != "cut"]
+
+
+def settled(reads):
+    """One record of a picture's readings, the first reader's first: (rows that stand, rows in dispute, marks).
+
+    A row stands where one reader alone has it, or where two of its readers have the same lanes across: with the first of the
+    two's edges. Else it is in dispute and the build does not see it. A mark any reader saw is there, as the one sure of it
+    gave it, with how many saw it; what one of two missed is still paint."""
+    rows, dispute = [], []
+    reads = [r for r in reads if r["quality"] != "unreadable"]
+    if not reads:
+        return [], [], []
+    for y, strips in reads[0]["rows"]:
+        had = [strips] + [next((o for z, o in r["rows"] if abs(z - y) < SAME_ROW), None) for r in reads[1:]]
+        had = [o for o in had if o is not None]
+        good = next((a for k, a in enumerate(had) if any(lanes(a) == lanes(b) for b in had[k + 1:])), None)
+        if len(had) == 1 or good is not None:
+            rows.append([y, good or strips])
+        else:
+            dispute.append([y, had])
+    marks = []
+    for r in reads:
+        for m in r.get("marks", ()):
+            k = next((k for k in marks if met(k[0], m)), None)
+            if k is None:
+                marks.append([m, 1])
+            else:
+                k[1] += 1
+                if m[7] and not k[0][7]:
+                    k[0] = m
+    return rows, dispute, marks
+
+
 def gather(doc, names, out=OUT, path=RAW, log=print):
+    """The readers' files as the one the build reads; `temporary.json` beside them names the pictures of road works
+    ({"pictures": {"N" or "N-M": why}}), whose rows are kept apart."""
     of = {n: reader(n, out) for n in names}
-    pics = []
+    works, at = {}, os.path.join(out, "temporary.json")
+    if os.path.exists(at):
+        with open(at, encoding="utf-8") as f:
+            for k, why in json.load(f)["pictures"].items():
+                works.update(dict.fromkeys(ranged(k), why))
+    pics, n = [], Counter()
     for p in doc["pictures"]:
-        got = {k: {q: v for q, v in r[p["n"]].items() if q != "n"} for k, r in of.items() if p["n"] in r}
-        if got:
-            pics.append({**p, "read": got})
+        reads = [r[p["n"]] for r in of.values() if p["n"] in r]
+        if not reads:
+            continue
+        rows, dispute, marks = settled(reads)
+        rec = {**p, "readers": len(reads), "quality": reads[0]["quality"], "rows": rows, "marks": marks,
+               "lines": reads[0].get("lines", []), "note": [r["note"] for r in reads if r.get("note")]}
+        if dispute:
+            rec["dispute"] = dispute
+        if p["n"] in works:
+            rec.update(rows=[], works=works[p["n"]], then=rows)
+        pics.append(rec)
+        n.update({"rows": len(rec["rows"]), "rows in dispute": len(dispute), "pictures of road works": p["n"] in works})
     os.makedirs(os.path.dirname(path), exist_ok=True)
     text = json.dumps({"flight": doc["flight"], "issue": 556, "pictures": pics}, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode()
     with replacing(path, "wb") as f:
         f.write(gzip.compress(text, 9, mtime=0))
-    log(f"{len(pics)} pictures read, {len(text) / 1e6:.2f} MB, {os.path.getsize(path) / 1e6:.2f} MB packed, in {path}")
+    log(f"{len(pics)} pictures read ({', '.join(f'{v} {k}' for k, v in n.items())}), {len(text) / 1e6:.2f} MB, "
+        f"{os.path.getsize(path) / 1e6:.2f} MB packed, in {path}")
 
 
 def ranged(text):
@@ -485,6 +539,7 @@ def main(argv=None):
     ap.add_argument("--score", metavar="READER", help="the build's division against a reader's rows")
     ap.add_argument("--root", default=ROOT, help="with --score: the checkout whose data/ is judged")
     ap.add_argument("--gather", nargs="*", metavar="READER")
+    ap.add_argument("--file", default=RAW, help="with --gather: the file to write")
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args(argv)
     at = os.path.join(a.out, "plan.json")
@@ -513,7 +568,7 @@ def main(argv=None):
     if a.score:
         score(lane_reading.Network(a.root), doc, reader(a.score, a.out))
     if a.gather is not None:
-        gather(doc, a.gather or ["A"], a.out)
+        gather(doc, a.gather or ["A"], a.out, a.file)
     return 1 if bad else 0
 
 

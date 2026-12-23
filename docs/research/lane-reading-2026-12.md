@@ -140,6 +140,21 @@ The map (`DOP_CUR_DOP_CYKLOTRASY_L`) does lie at most strips the build lacks, bu
 strips read and not built, some 650 rows have OSM's tag and the build finds no room or another place for them, 57 rows have the
 map alone. What is missing there is the place across the street, which neither of the two gives and the picture does.
 
+## The build on the readings
+
+`tools/carriageway.py` `Read` divides a street as it was read. Built from the first readers' records alone and judged by the
+second readers', who saw neither the build nor the first record (2,116 rows; 20,000 stations are divided as read):
+
+| Pictures read twice | Rows | Rules, right in every respect | As read |
+|---|---:|---:|---:|
+| a sample at random | 128 | 48 % | **67 %** |
+| hard to read and not as built | 1,208 | 14 % | **35 %** |
+| clear and not as built | 652 | 13 % | **44 %** |
+
+The second reader is no truth either: two readers have every strip of a row the same at 61 % of the sample's rows, the lanes at
+93 %. Lane counts that differ fall from 837 to 495 rows, bus lanes from 250 to 149, lanes on the rails from 149 to 74, cycle lanes
+from 206 to 73. Where two readers differ in the lanes the build keeps the rules' division until a third has read the place.
+
 ## What the whole tram network would cost
 
 | Reading | Stations | Two readers, tokens | One after another | Six at a time |

@@ -89,9 +89,24 @@ class Reading(unittest.TestCase):
             S.gather(doc, ["A", "B"], d, path, log=lambda *_: None)
             with gzip.open(path, "rt", encoding="utf-8") as f:
                 got = json.load(f)["pictures"]
-        self.assertEqual([(p["id"], sorted(p["read"])) for p in got], [("0,24", ["A", "B"])])
-        self.assertEqual(got[0]["read"]["A"]["marks"][2][1], "ŠKOLA")
-        self.assertNotIn("n", got[0]["read"]["A"])
+        self.assertEqual([(p["id"], p["readers"], len(p["rows"])) for p in got], [("0,24", 2, len(got[0]["rows"]))])
+        self.assertIn("ŠKOLA", [m[0][1] for m in got[0]["marks"]])
+
+    def test_a_row_stands_where_two_have_the_same_lanes(self):
+        def read(*kinds):
+            return {"quality": "clear", "rows": [[11, [[k, 1, 3.0 * i, 3.0 * i + 3, "paint", "asphalt"] for i, k in enumerate(kinds)]]], "marks": []}
+        one, two, three = read("drive", "drive"), read("drive", "bus"), read("drive", "bus")
+        self.assertEqual([len(x) for x in S.settled([one])], [1, 0, 0])
+        self.assertEqual([len(x) for x in S.settled([one, two])], [0, 1, 0])                    # (the build does not see it)
+        self.assertEqual(S.settled([one, two, three])[0], two["rows"])                          # (a third reader's word)
+        self.assertEqual(S.settled([dict(one, quality="unreadable"), two])[0], two["rows"])
+        self.assertEqual(len(S.settled([read("drive", "parking"), read("drive", "shoulder")])[0]), 1)
+
+    def test_a_mark_one_reader_missed_is_kept(self):
+        a = ["stop line", "", 20.0, 20.5, 0.0, 3.0, 1, 1]
+        b = ["zebra", "", 30.0, 34.0, -3.0, 3.0, 0, 1, 4.0]
+        reads = [{"quality": "clear", "rows": [], "marks": m} for m in ([a], [a[:7] + [0], b])]
+        self.assertEqual([(m[0], n) for m, n in S.settled(reads)[2]], [("stop line", 2), ("zebra", 1)])
 
 
 if __name__ == "__main__":
