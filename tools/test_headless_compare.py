@@ -173,6 +173,19 @@ class ChooseBaseline(unittest.TestCase):
             base, _, stale = self.choose(local, res, s, measure=False)
             self.assertEqual((base, stale, row(headless.compare_rows(base, res))[3]), ({}, [], "no baseline"))
 
+    def test_a_row_names_where_its_seeds_come_from(self):
+        """#735's second review: main's seed 2 ended in an error, the checkpoint gave its own, and the row said 'main: 2'."""
+        results = {("9", "u3", s): {"n": 5} for s in (1, 2)}
+        mark = dict(self.entry(self.OLD, 9), commit="c0ffee1")
+        s = FakeStore(measured={"line9-u3-seed1": self.entry(self.NOW, 1)}, checkpoint={"line9-u3-seed1": mark, "line9-u3-seed2": mark})
+        base, _, _ = self.choose({}, results, s)
+        self.assertEqual(row(headless.compare_rows(base, results, self.NOW))[2], "1,2 (main: 1; seed 2 of c0ffee1)")
+        self.assertEqual(headless.unmatched(base, results), [])
+        self.assertEqual(headless.origin({1: mark, 2: mark}, self.NOW), "seeds 1,2 of c0ffee1")
+        still = {("9", "crossing", 0): {"n": 9}}
+        self.assertEqual(row(headless.compare_rows({"line9-crossing": mark}, still, self.NOW))[2:4], ["(of c0ffee1)", "same"])
+        self.assertEqual(row(headless.compare_rows({"line9-crossing": self.entry(self.NOW, 9)}, still, self.NOW))[2:4], ["", "same"])
+
     def test_older_seeds_of_the_local_file_are_no_part_of_the_spread(self):
         """#735: the local baseline's seeds not asked for, measured on an older main, widened main's spread, so a mean
         outside it read as inside. Extra seeds of this main's stay."""

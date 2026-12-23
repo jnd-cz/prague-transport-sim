@@ -665,16 +665,34 @@ def jammed(c):
     return bool(c.get("error")) or c.get("stuck") is not None or c.get("finished") == 0 or c.get("done") == 0
 
 
-def compare_rows(base, results):
+def origin(entries, want):
+    """Where one line's stored runs of a check come from: 'main: 2', and those of other trees by their commit, a
+    checkpoint's or an older main's: 'main: 1; seed 2 of c0ffee1' (#735). entries: {seed: stored run}; want: the merge
+    base's trees (None: all are main's)."""
+    other = {}
+    for s, v in sorted(entries.items()):
+        if want is not None and v.get("measured_on") != want:
+            other.setdefault(v.get("commit") or "an unnamed commit", []).append(str(s))
+    n = len(entries) - sum(map(len, other.values()))
+    return "; ".join(([f"main: {n}"] if n else []) + [f"seed{'s' * (len(s) > 1)} {','.join(s)} of {c}" for c, s in other.items()])
+
+
+def unmatched(base, results):
+    """The runs of a comparison that had nothing to compare with."""
+    return sorted(key_of(*job) for job in results if key_of(*job) not in base)
+
+
+def compare_rows(base, results, want=None):
     """Markdown rows per line and check: counts whose mean left main's seed spread (marked when a problem
-    rose or fell), the counts that moved inside it, and per-seed changes of the hard problems."""
+    rose or fell), the counts that moved inside it, and per-seed changes of the hard problems. want: origin()'s."""
     groups = {}
     for (line, check, seed), c in results.items():
         groups.setdefault((line, check), {})[seed] = c
     rows = []
     for (line, check), runs in sorted(groups.items(), key=lambda kv: (line_order(kv[0][0]), kv[0][1])):
         if check in SEEDLESS:
-            b = (base.get(key_of(line, check, 0)) or {}).get("counts")
+            entry = base.get(key_of(line, check, 0)) or {}
+            b = entry.get("counts")
             if b is None:
                 rows.append(f"| {line} | {check} | | no baseline | | |")
                 continue
@@ -682,10 +700,12 @@ def compare_rows(base, results):
             moved = [f"{k} {b.get(k)} → {c.get(k)}" + (" **worse**" if num(c.get(k)) and c[k] > (b.get(k) or 0)
                                                  and k not in CONTEXT.get(check, ()) else "")
                      for k in sorted(set(b) | set(c)) if b.get(k) != c.get(k)]
-            rows.append(f"| {line} | {check} | | {'; '.join(moved) or 'same'} | | |")
+            of = "" if want is None or entry.get("measured_on") == want else f"(of {entry.get('commit') or 'an unnamed commit'}) "
+            rows.append(f"| {line} | {check} | {of}| {'; '.join(moved) or 'same'} | | |")
             continue
         prefix = f"line{line}-{check}-seed"
-        stored = {int(k[len(prefix):]): v["counts"] for k, v in base.items() if k.startswith(prefix)}
+        entries = {int(k[len(prefix):]): v for k, v in base.items() if k.startswith(prefix)}
+        stored = {s: v["counts"] for s, v in entries.items()}
         if not stored:
             rows.append(f"| {line} | {check} | {','.join(map(str, sorted(runs)))} | no baseline | | |")
             continue
@@ -719,7 +739,7 @@ def compare_rows(base, results):
                 continue
             cell = spread_cell(k, before, after, check)
             (out.append(cell) if cell else inside.append(k))
-        seeds = ",".join(map(str, sorted(runs))) + f" (main: {len(stored)})"
+        seeds = ",".join(map(str, sorted(runs))) + f" ({origin(entries, want)})"
         rows.append(f"| {line} | {check} | {seeds} | {'; '.join(out) or ('same' if not inside else '–')} | "
                     f"{', '.join(inside)} | {'; '.join(hard)} |")
     return rows
@@ -1197,8 +1217,9 @@ def choose_baseline(base, stored_places, results, main_rev, want, measure=True, 
         counts, places = baseline_store.sound(*store.fetch_checkpoint(named))
         left &= set(counts)
         take(counts, places, left)
-        print(f"note: {len(left)} seeded runs compare with checkpoint {named}, not with main: main has no baseline at "
-              f"{main_rev[:7]}. Read no move from them before the same seeds are run on main at the merge base")
+        if left:
+            print(f"note: {len(left)} seeded runs compare with checkpoint {named}, not with main: main has no baseline at "
+                  f"{main_rev[:7]}. Read no move from them before the same seeds are run on main at the merge base")
     else:
         left = set()
     # (compare_rows spreads over every stored seed of a line's check: one not asked for now and measured on an older main,
@@ -1538,7 +1559,14 @@ def main():
             print(f"\nWARNING: the baseline of {', '.join(stale)} was not measured on main ({main_rev[:7]}): "
                   "run --baseline on main first, or read the differences as main's changes plus yours")
         rows = ["| line | check | seeds | outside main's seed spread: mean [min–max] → now | moved inside it | per seed |",
-                "|---|---|---|---|---|---|", *compare_rows(base, results)]
+                "|---|---|---|---|---|---|", *compare_rows(base, results, want)]
+        if none := unmatched(base, results):
+            # (main's run ended in an error, was not measured, or main has no such check: no "same", and with none at
+            # all no pass either, #735)
+            alone = len(none) == len(results)
+            failed += alone
+            rows += ["", f"WARNING: {'NOTHING WAS COMPARED' if alone else 'not compared'}: no usable run of main's for {', '.join(none)}"
+                     + (" (exit 1)" if alone else "")]
         if a.resume:
             target = a.against or f"main {main_rev[:7]}"
             rows[:0] = [f"Compared with {target} ({receipt(base, stored_places)[:16]}). "
