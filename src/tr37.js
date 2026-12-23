@@ -417,7 +417,7 @@ export class TR37 {
   // still gets here), aService (m/s² step 5 gives here, the gradient with it), holdSag (m/s under the speed held before a new press),
   // trackOk (false: no danger, so not the track brakes), lowMu (true: slippery rail by the weather), railA (m/s² the rail
   // gives here rolling at its grip, the gradient with it, on slippery rail), maxDrive (N: no drive step pulling more,
-  // on slippery rail: what the rail holds), minDrive (N: but not under the lowest step pulling this, what climbs the grade) }.
+  // on slippery rail: what the rail holds), behind (true: it slows for a tram ahead), minDrive (N: but not under the lowest step pulling this, what climbs the grade) }.
   // Stands parked; one step at a time unless urgent; drives as T3SU-03 p. 4 asks ("zpravidla" steps 1–3 on the level, more only
   // at speed or uphill, a step back before letting go), coasts 2.5 s between drive and brake unless urgent ([ckd03] p. 11).
   autoDrive(w) {
@@ -473,13 +473,22 @@ export class TR37 {
       // of line 23 ran 40 s later)
       if (now < 0 && s >= 0 && (w.aCoast ?? 0) < -0.05 && e > -(w.holdUnder ?? 1.0) && F(1) / (w.inertia || 2e4) + (w.aCoast ?? 0) < 0.15) s = -1;
     }
-    // (and not under the lowest step that balances the descent until 1 m/s under: ahead of its plan down 67 ‰ it let go from
-    // step 5 to step 1, gained again at 0.24 m/s² and stepped back up to 5, 96-101 pedal changes in 0.5 km behind a tram. Let go at
-    // w.holdUnder's 0.6 m/s when late, still 91-118, #1015)
-    if (now < 0 && s > now && !w.stand && !w.urgent && (w.grade || 0) < -0.02 && w.speedErr != null && w.speedErr > -1.0) {
-      let k = 1;
-      while (k < -now && F(k) / (w.inertia || 2e4) + (w.aCoast ?? 0) < 0) k++;
-      if (s > -k) s = -k;
+    // down a descent a higher step comes off only as far as the descent allows, until 1 m/s under (#1015):
+    if (now < 0 && !w.stand && !w.urgent && (w.grade || 0) < -0.02 && w.speedErr != null) {
+      const net = (k) => F(k) / (w.inertia || 2e4) + (w.aCoast ?? 0), top = Math.min(5, -now);
+      if (s > now && w.speedErr > -1.0) {
+        // behind a tram, where time under the plan costs nothing, not under the lowest step that slows it: down 67 ‰ it let go from step 5
+        // to step 1, gained again at 0.24 m/s² and stepped back up to 5, 96-101 pedal changes in 0.5 km. Where none does (below about
+        // 5 km/h the steps fade), the step it is on, 5 at most
+        // on a free descent it may gain slowly, up to 0.1 m/s²: held to a step that slows it there too, it ran 1-3 km/h under the plan
+        // and lost 11 s on main down Chotkova, line 22 seeds 1-3
+        let k = 1;
+        while (k < top && net(k) < (w.behind ? 0 : -0.1)) k++;
+        if (s > -k && (w.behind || (k > 1 && net(5) >= 0))) s = -k;
+      } else if (s === now && now < -1 && !w.behind && w.speedErr < 0 && Math.abs(net(-now - 1)) < 0.06) {
+        // and there a step that all but balances it takes over as soon as the tram is back at the plan's speed, not 0.4 m/s under
+        s = now + 1;
+      }
     }
     if (w.power === true) s = Math.max(1, s);
     if (w.power === false) s = Math.min(0, s);

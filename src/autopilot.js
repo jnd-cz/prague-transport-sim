@@ -25,7 +25,7 @@ const COAST_T = 8;
 // Time in hand (#242: with time to spare on the timetable the driver coasts, brakes more mildly, goes less hard into curves and
 // presses the pedals less to save power; late, he catches up on the probe's plan): the next stop's time in the timetable (its departure) less now, less
 // the run there at the line's limits and a dwell. Up to MILD_FROM s in hand it catches up: the target UNDER_LATE under the limit, the
-// curves at the limit, brake step 1 held down a descent only to HOLD_LATE under. (At a 15 km/h limit 0.4 and 1 m/s under held it at
+// curves at the limit, brake step 1 held down a descent only to HOLD_LATE under (a higher step: src/tr37.js autoDrive). (At a 15 km/h limit 0.4 and 1 m/s under held it at
 // 10-14.5 km/h, where the drivers of two line 23 rides held 14-16 down Chotkova; with these and the curves at 1.0 m/s², line 23's moving
 // time fell 1448 -> 1363 s and its drive presses 99 -> 83, energy the same, #431.) From there it grows milder, fully so MILD_SPAN s later:
 // UNDER and HOLD, the curves as at GENTLE_A, the target down to 10 km/h under the limit (never under 70 % of it nor MILD_FLOOR), the coasting into
@@ -578,7 +578,7 @@ export class Autopilot {
     // (a hazard past the point it stops at anyway rings the bell and changes nothing else: it took the last metres' rule away,
     // step 5 at 4 km/h and 3.6 m short at Nádraží Modřany, line 17 seed 5)
     tr.eq.autoDrive({ trackOk, lowMu: mu < 0.2, maxDrive, minDrive, force: need, stand, coast, power: button ? null : wantPower, urgent: urgent || (hazard && !(fixed && onCurve)), v: tr.v, dt, slip: tr.slip, slide: tr.slide,
-      holdBrake: fixed && !shortUphill && !this.patchCoast,
+      holdBrake: fixed && !shortUphill && !this.patchCoast, behind: stopWhy === 'tram',
       stopDist: stopAt === null ? null : stopAt - tr.s, noDrive: (inApproach || (onCurve && tr.v > 0.1) || coastingIn || this.patchCoast) && !needPedal && !shortUphill, fixed, aNeed,
       aSoon: onCurve ? (tr.v * tr.v) / (2 * Math.max(0.3, dLeft - tr.v * 0.5)) : 0, aCoast, inertia: tr.inertia, grade, sandLeft: tr.sand > 0, slideA: 0.75 * 9.81 * g.muAt(tr.s) + 9.81 * gradeHere,
       railA: mu < 0.2 ? railA(tr.sanding || this.input.sand) : null,

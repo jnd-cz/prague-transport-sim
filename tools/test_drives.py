@@ -36,7 +36,7 @@ RUN = """async (only) => {
     if (o.sand !== undefined) tr.sand = o.sand;
     const muAt = (s) => (o.patches || []).some(([a, b]) => s > a && s < b) ? o.patchMu ?? 0.06 : o.mu ?? 0.3;
     const limitAt = (s) => { if (!o.limits) return o.limit ?? 50; let k = o.limits[0][1]; for (const [a, v] of o.limits) if (s >= a) k = v; return k; };
-    const R = { name: o.name, series: [], changes: 0, flips: [], stands: [], shoes: 0, maxDecel: 0, maxJerk: 0, overrun: 0, slipSecs: 0, slideSecs: 0, emergencies: 0, overLimit: -99, lineJ: 0, mechJ: 0, brakeJ: 0 };
+    const R = { name: o.name, series: [], changes: 0, flips: [], stands: [], shoes: 0, maxDecel: 0, heldDecel: 0, maxJerk: 0, overrun: 0, slipSecs: 0, slideSecs: 0, emergencies: 0, overLimit: -99, lineJ: 0, mechJ: 0, brakeJ: 0 };
     const stops = (o.stops || []).map((s, i) => ({ name: 'S' + i, target: s, served: false, waiting: 0, alight: 0, alightFrac: 0, request: false, sched: 0, zone: [s - 2.5, s + 3] }));
     const ahead = o.ahead ? { ...o.ahead, v: 0 } : null;
     const g = {
@@ -60,7 +60,7 @@ RUN = """async (only) => {
     // (o.mild: the time in hand as src/autopilot.js _mild has it, 0 to 1; the stand-in has no timetable)
     if (o.mild != null) pilot._mild = () => ((pilot.inHand = 10 + 30 * o.mild), o.mild);
     let last = tr.notch, braked = false, lastA = 0, jf = 0, T = 0, step = 0;
-    const end = o.secs ?? 240, lastS = o.until ?? Infinity;
+    const quarter = new Array(8).fill(0), end = o.secs ?? 240, lastS = o.until ?? Infinity;
     while (T < end) {
       T += h; g.clock = T; step++;
       for (const x of g.signals) for (const [t, state] of x.states) if (T >= t) x.state = state;
@@ -87,6 +87,8 @@ RUN = """async (only) => {
       if (n > 0 && braked) { R.flips.push({ T: +T.toFixed(1), s: +tr.s.toFixed(1), kmh: +tr.kmh.toFixed(1), step: n, gap: g.tramAheadGap() === null ? null : +g.tramAheadGap().toFixed(1), car: !!o.crossing && T >= (o.crossing.from ?? 0) && T <= (o.crossing.to ?? Infinity) + 2 }); braked = false; }
       if (tr.v < 0.02) braked = false;
       R.maxDecel = Math.max(R.maxDecel, -tr.a);
+      quarter[step % 8] = -tr.a; // (the mean of a quarter of a second: a wheel's grip back after a slide is one step of 1/30 s, #1015)
+      R.heldDecel = Math.max(R.heldDecel, quarter.reduce((a, b) => a + b) / 8);
       R.overLimit = Math.max(R.overLimit, tr.kmh - limitAt(tr.s));
       jf += ((tr.a - lastA) * 30 - jf) * 0.17;
       lastA = tr.a;
@@ -95,7 +97,7 @@ RUN = """async (only) => {
       if (step % 8 === 0) R.series.push([+T.toFixed(2), +tr.s.toFixed(1), +tr.kmh.toFixed(1), n, +tr.eq.p.toFixed(1), Math.round(tr.current), Math.round(tr.voltage), Math.round(tr.eq.mg.rpm), tr.eq.shoe, +tr.a.toFixed(2), d === null ? null : +d.toFixed(1), g.tramAheadGap() === null ? null : +g.tramAheadGap().toFixed(1), tr.slip ? 1 : 0, tr.sanding ? 1 : 0, tr.slide ? 1 : 0, +(plan.vt ?? -1).toFixed(2), +(plan.vtDrive ?? -1).toFixed(2)]);
       if (tr.s >= lastS || (g.nextStop >= stops.length && o.endAtLastStop !== false)) break;
     }
-    R.secs = +T.toFixed(1); R.lastKmh = +tr.kmh.toFixed(1); R.lastS = +tr.s.toFixed(1); R.maxDecel = +R.maxDecel.toFixed(2); R.maxJerk = +R.maxJerk.toFixed(2);
+    R.secs = +T.toFixed(1); R.lastKmh = +tr.kmh.toFixed(1); R.lastS = +tr.s.toFixed(1); R.maxDecel = +R.maxDecel.toFixed(2); R.heldDecel = +R.heldDecel.toFixed(2); R.maxJerk = +R.maxJerk.toFixed(2);
     R.minU = Math.min(...R.series.map((x) => x[6]));
     R.overLimit = +R.overLimit.toFixed(1);
     // (Wh a drive: from the wire, of it not the motors' work (the starting resistors above all), burnt braking)
@@ -113,6 +115,8 @@ RUN = """async (only) => {
     { name: 'up 80 per mille', stops: [20, 500], limit: 30, grade: uphill(0.08), pax: 100 },
     { name: 'down 40 per mille', stops: [20, 700], limit: 50, grade: uphill(-0.04), pax: 100 },
     { name: 'down 70 per mille', stops: [20, 600], limit: 30, grade: uphill(-0.07), pax: 100 },
+    // (as down Chotkova, late: held to a brake step that slows it there, it ran 1-3 km/h under the plan, 193 and 148 s, #1015)
+    ...[20, 30].map((v) => ({ name: `down 45 per mille, a ${v} km/h street`, stops: [20, 800], limits: [[0, 50], [130, v], [400, 15], [430, v]], pax: 60, grade: (s) => (s < 150 || s > 750 ? 0 : -0.045), mild: 0 })),
     { name: 'crest into the stop', stops: [20, 600], limit: 50, grade: (s) => (s < 450 ? 0.04 : -0.05), pax: 100 },
     { name: 'stops 120 m apart', stops: [20, 140, 260, 380], limit: 50, pax: 60, secs: 200 },
     { name: 'stops 60 m apart', stops: [20, 80, 140], limit: 50, pax: 60, secs: 120 },
@@ -221,7 +225,7 @@ AHEAD = """async () => {
 # the time a drive may take, s (this branch's run + about 2 %): smooth driving must not cost the timetable. Main on the same free runs
 # took as long; 4 % slower took line 22's late penalty from 17 to 509 (tools/bench/stops.js counts it on the real lines)
 # (coasting 8 s into a stop, as the real rides did, costs 2 s a stop where they are 60–120 m apart; the lines' stops are 300–600 m apart)
-TIMES = {"level, full": 98, "level, crush load": 100, "up 40 per mille": 91, "down 40 per mille": 102, "stops 120 m apart": 112, "stops 60 m apart": 70, "slow street": 138, "limit, then the stop": 123}
+TIMES = {"level, full": 98, "level, crush load": 100, "up 40 per mille": 91, "down 40 per mille": 102, "down 45 per mille, a 20 km/h street": 184, "down 45 per mille, a 30 km/h street": 144, "stops 120 m apart": 112, "stops 60 m apart": 70, "slow street": 138, "limit, then the stop": 123}
 
 
 def checks(r):
@@ -251,6 +255,9 @@ def checks(r):
         # the 0.05 the grade takes, and each start spins until the tram creeps over its own sand, #265: 17.6 s)
         want(r["slipSecs"] <= (20 if "standing on a patch" in name else 12), f"wheels slipping {r['slipSecs']} s")
         want(r["emergencies"] <= (1 if "no sand" in name else 0), f"{r['emergencies']} uses of the emergency brake")
+        # (as on dry rail, but over a quarter of a second: sand catching a sliding wheel books its whole grip in one step, 2.5 m/s² for 1/30 s
+        # at 31 km/h, #1015. Where the sand is out the track brakes may come in)
+        want(r["emergencies"] or r["heldDecel"] <= 1.5, f"decelerated at {r['heldDecel']} m/s² for a quarter of a second")
     elif "stands at the stop" not in name:
         # (a car that comes into the way close by is a hard stop, as it should be)
         # (the comfort penalty starts at 1.5 m/s², src/game.js; up 80 ‰ the climb alone slows the tram at 0.78, and the shoes coming in
