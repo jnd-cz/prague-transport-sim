@@ -21,19 +21,16 @@ What the GeoPackage has, the conversion writes:
 - the geometry: a point (`Bod3D`) and a line (`Linie3D`) in 3D, an area (`Plocha2D`) as a 2D polygon with its holes
   (the GeoPackage's areas are 2D; JVF's 3D outline of an area, `Obvod3D`, is left out as the GeoPackage leaves it).
 
-Against the GeoPackage of the same district (Praha 13: October's GeoPackage, November's JVF from DMVS; `--compare`):
-every layer by name (50 areas, 83 of lines and points); of the records unchanged between the two months (the same ID
-and DatumZmeny: 23,125 areas, 70,068 lines and points) every geometry the same to 1 mm. The attributes the tools read
-(UrovenUmisteniObjektuZPS, TridaPresnostiVyska) the same but where the GeoPackage has none: 132 points of water
-mains' connections that JVF puts at level -1 (the tools read none as 0). Other differences, read by no tool: the
-areas' `ZpusobPorizeniZPS` (not in JVF's areas), empty texts as '' or none, codes of `StavObjektu` and `Dimenze` on
-some technical points.
+Against the GeoPackage of the same district and month (Praha 1, 2026-11-30, `--compare`, #63): sets 1 to 3 have the same
+141 layers, 492,141 records and IDs, and every geometry the same to 1 mm; the attributes are the same but for four
+descriptions of points and the `StavObjektu` of two utility connections. Between two months the schema itself moved with
+JVF 1.5.0.2, in the GeoPackages too: areas lost `ZpusobPorizeniZPS` (no tool reads it), utility connections lost
+`ZpusobPorizeniTI` and got a level (UrovenUmisteniObjektuZPS), which October's leaves out and the tools read as 0.
 
 **The GeoPackage's dates are a day early** (#63, Praha 1's detail points, set 1, both formats of the state 2026-11-30):
 it holds the UTC day of a time that JVF writes in local time, so a date entered as midnight falls on the day before
 (all 640,716 dates of 320,358 records follow that). The conversion keeps JVF's day, the true one; `--compare` takes a
-GeoPackage's day one earlier as the same. No tool reads the survey's dates. Until 2026-12-22 `--compare` took such
-records for changed ones and left them out: the Praha 13 counts above are of the records it kept.
+GeoPackage's day one earlier as the same. No tool reads the survey's dates.
 """
 import argparse
 import datetime
