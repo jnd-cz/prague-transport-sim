@@ -4,6 +4,17 @@ What it takes to have passenger trains in the game, first as traffic one can rid
 measured on a trial: every train of one day matched to the tracks, then run with several rules of control. Nothing of the trial
 is in the game or in the build. The tracks themselves: [railways](railways.md).
 
+## Decided on 2026-12-23
+
+| The maintainer's answer | What follows |
+|---|---|
+| 1. The terms of such public data should be stated somewhere | They are: [free for any use](railway-data.md#26-licence). The national timetable can be a source |
+| 2. The whole file may be read | Done: [the trial](#the-trial-with-renewed-sources) |
+| 3. All sources are renewed together, first as a trial | The railway's half of the trial is below and went well |
+| 4. Long-distance trains are not needed at first. The trains that stop often in the city are | The S lines: 990 trains on a weekday, **all of them in PID's feed** |
+| 5. **No trains without their track.** First come tracks and trains as traffic to see, with one or two models; signals can wait or be simple | New [stages](#stages) and a [first stretch](#the-first-stretch) |
+| 6. Riding as a passenger is an issue of its own, trams first, with much design work | An own issue |
+
 ## The answers in short
 
 | Question | Answer |
@@ -16,7 +27,7 @@ is in the game or in the build. The tracks themselves: [railways](railways.md).
 | Track, platform and station numbers? | OSM has all three, for most stations ([numbers](#numbers-and-codes)) |
 | Speeds and wires from OSM? | Yes: on the tracks passenger trains use, 99 % have a speed and all say whether they have a wire ([speeds](#speeds-and-wires)) |
 | Free dispatcher games to build on? | None of a Prague station with an open licence. The rules are worth taking, no engine fits ([simulators](railway-simulators.md)) |
-| Smallest useful first step? | Trains by the timetable on their tracks, seen from trams, and one can ride in them. No controller, no new driving physics ([stages](#stages)) |
+| Smallest useful first step? | One drawn stretch with one model: line S7 from the tunnel over Výtoň to Smíchov ([the first stretch](#the-first-stretch)). No controller, no new driving physics |
 
 ## The timetable
 
@@ -93,8 +104,28 @@ One GTFS stop stands for the whole station (hl.n. is one point), so the stop's p
 | Stops in Prague stations with a track number that OSM has at a platform | **2,583 of 2,653, 97 %** (hl.n. 464 of 464; Ruzyně and Řeporyje have no numbers in OSM) |
 | Trains with the real tracks forced on the matcher | **453 of 453 found a way without a reversal**, length 0.99-1.02 of the free choice; 1,418 of 1,457 stops on the wanted track |
 
-**The licence is the open point.** Nobody states one for the national timetable or for the SR70 list. See
-[the questions](#questions-for-the-maintainer).
+### The trial with renewed sources
+
+The same was done again on 2026-12-23 with everything fresh: the whole national timetable, PID's feed of 23 December and OSM of 22 December
+(the pinned extract with 48 daily change files, 57 MB; the whole country would be 950). The day is Tuesday 2027-01-05.
+
+| | Autumn sources, 35 % of the timetable | Renewed sources, all of it |
+|---|---|---|
+| PID's trains with two or more points in Prague | 1,306 | 1,348 |
+| Found in the national timetable | 36 % | **all 1,348** |
+| Trains with a way | all, but one pattern went round by 59 km | **all** |
+| Stops with a track number that end on the real track | 1,418 of 1,457 | **4,486 of 4,602** |
+| PID's lines off OSM's track, 99 % of points within | 88 m | **7 m** |
+| Times the same to half a minute | 95 % | 94 % |
+
+- **The 116 stops that miss** are Řeporyje (60) and Ruzyně (52), where OSM has no track numbers, and four single ones. Two stations' numbers in
+  `data/truth.json` or in OSM settle it.
+- **2,010 of 6,612 stops have no track**: stops on the open line, where the direction decides.
+- **One train of the day turns round on its way**, Os 9850 at Libeň at 00:40. That is real.
+- **With the old OSM and the new timetable** 26 trains found no way and 85 turned back, all at the Negrelli viaduct. So OSM and the timetable must be renewed together.
+- **PID lacks 232 of the 1,579 trains** that stop in Prague, nearly all of them (226) at hl.n. None is a stopping (Os) or fast regional (Sp) train.
+- **For the tram the renewal is small.** OSM's tram tracks moved by over 0.5 m on 169 m at two places, (-1500, -1500) and (4200, -1650). DI
+  changed Staroměstská and Želivského. The full trial, a build of the tram's world from the renewed sources, was not done here.
 
 ## Large stations
 
@@ -130,6 +161,11 @@ The 50 clashes tell what the plan still has to do in the build:
 | 20 | another track runs beside. Seven are two trains that leave hl.n. at the same minute for the same side (S88 and R49 towards Vršovice) | **plan the line's tracks too, not only the platform's**; the trial let both take the shortest |
 | 23 | trains meeting on single track (Dejvice 15, Veleslavín 4, Kačerov 3, Satalice 1) | shift one by seconds inside the rounded half minute |
 | 7 | trains crossing in hl.n.'s throat | the real platform tracks |
+
+**With the real platform tracks and a second pass the plan is nearly free of clashes.** On the renewed sources 96 pairs overlapped for over 30 s, in about ten
+patterns that come back each hour. Trains that clash then looked for the free track beside, keeping their platform: 84 trains moved
+and **12 pairs were left** (4 over 60 s, 90 s at most). Nine of them meet on the single track at Dejvice and Veleslavín. There the
+time has to move by seconds. The pass took 8 seconds.
 
 **Passing times cannot be followed point by point.** They are rounded to half a minute, so 96 of 10,780 pieces would need over
 165 km/h, up to 200, mostly Uhříněves to Kolovraty, Velká Chuchle to Radotín and the way out by Klánovice. The plan should keep the
@@ -216,7 +252,21 @@ The Czech rules, with sources and 36 rules a program can use: [Czech railway sig
 
 ## Vehicles
 
-Four types make about 69 % of PID's trains: **471 CityElefant (36 %), 847 RegioFox (13 %), 655 Pesa (10 %), 640.2
+**For the trains that stop often** (S lines, 990 on a weekday):
+
+| Model | Lines | Trains | Track they need in today's tiles |
+|---|---|---:|---:|
+| **471 CityElefant** | S1, S2, S7, S9 | 479, 48 % | 115 km |
+| 847 RegioFox | S3, S6, S8, S88 | 159, 16 % | 63 km |
+| both | | 638, 64 % | 140 km |
+| 655 Pesa | S49, S61 | 136, 14 % | 52 km |
+| 640.2 RegioPanter | S4 | 82, 8 % | 30 km |
+| 841, S5 and S34 unknown | S65, S54, S5, S34 | 134, 14 % | |
+| All S lines | | 990 | 225 km |
+
+So the CityElefant is the first model and the RegioFox the second. The R lines beside them would be missing, or shown later.
+
+**For all of PID's trains** four types make about 69 %: **471 CityElefant (36 %), 847 RegioFox (13 %), 655 Pesa (10 %), 640.2
 RegioPanter (9 %)**. Then 841 (3 %), and locomotives with cars on the R lines. The class 810 that #69 names has just left Prague's
 lines. No free model worth using was found for any of the four, so they have to be made. Lengths, masses and powers:
 [open data](railway-data.md#7-trains-on-pragues-lines).
@@ -255,26 +305,45 @@ about 57 at Vltavská and Florenc too):
 
 ## Stages
 
-Each stage is useful by itself. The first two need no drawing of tracks, and nothing of the tram changes.
+In the order of the maintainer's answer 5: the track is drawn before a train runs on it.
 
 | Stage | What | Needs | Done when |
 |---|---|---|---|
 | **1 Railway graph** | OSM's network as the graph, DI's heights and finer position on it, speed, wire, track and platform numbers; the repair of heights; closed track marked | the renewed sources | every train of a day finds a way; every main track of OSM is in it; no height over 1 m off without a reason in the log |
-| **2 Plan of the day** | tool: each train's way, its platform and line tracks; clashes moved apart; passing times by the speeds; the list of odd ways and impossible runs | 1; terms of the national timetable (else the planner) | no odd way without a reason; no clash over 30 s |
-| **3 Trains to see and ride** | boxes in the right colours and lengths, then simple models, by the timetable on their tracks; boarding at a platform, a seat, the outside view | 2; the mode in the pack's reader | one can ride S9 from hl.n. to Hostivař on time; frame time and first download before and after |
-| **4 The track drawn** | ballast, sleepers and rails in today's tiles; then decks, tunnels, wire | 1; #1018, #1152; a rebuild batch | #65's own acceptance |
-| **5 Signals and the controller** | route locks, aspects, delays, watchdog | 2 | a day without a jam on three seeds of delays; no two trains on one piece of track |
-| **6 A train to drive** | a type, its traction and brakes, the driver's safety systems, the cab | 5, #724 | |
-| 7 The rest | the whole city's tiles, platforms' furniture, crossings with barriers, long-distance trains, freight | #1367 | |
+| **2 The first stretch drawn** | ballast, sleepers, rails and switches from the tunnel over Výtoň to Smíchov, on its bridges | 1 | pictures against the orthophoto; tile bytes and frame time before and after |
+| **3 The plan of the day** | tool: each train's way, its platform and line tracks; clashes moved apart; passing times by the speeds; the list of odd ways | 1 | no odd way without a reason; no clash over 30 s |
+| **4 Trains as traffic to see** | one CityElefant model; S7 by the timetable, only where its track is drawn; then the RegioFox | 2, 3; the mode in the pack's reader | from Výtoň's stop S7 is seen at its times all day; no train on bare ground; frame time and first download before and after |
+| **5 More track** | the east arm to Hostivař (S9), then hl.n. and the lines by their number of trains | 2-4, #1018, #1152 | the S lines' 225 km in today's tiles |
+| **6 A passenger in the train** | boarding at a platform | 4 and the passenger issue | |
+| **7 Signals and the controller** | simple signals that show the block behind a train first; route locks, delays and a watchdog later | 3 | a day without a jam on three seeds of delays; no two trains on one piece of track |
+| 8 The rest | a train to drive (#724), long-distance trains, freight, the whole city's tiles (#1367) | | |
 
 - **Why OSM's graph first:** the trial ran on it as it is. The tram's own way (DI into a network) puts railway switches 10-14 m
   from their tips and needs a new reader. OSM and DI lie 0.13 m apart (median), so the finer position can come later.
-- **Stage 3 before stage 4 is possible:** the ground is ready for it. In the open the terrain lies 0.2 m under the rails. On bridges the
+- **The ground is ready for the track.** In the open the terrain lies 0.2 m under the rails. On bridges the
   city's 3D models are there for 16.5 of the 20.6 km that trains use, with their top 0.26 m under the rail (median; 94 % within -0.3 to
-  +0.8 m). Without a model are above all the new viaduct at Bubny and Výstaviště (2.2 km), then short bits elsewhere: trains
-  would hang in the air there until decks are built.
-- **Smallest playable network:** stages 1 to 3, inside today's tiles: 218 of the 334 km that trains use. Beyond them there is only the
-  coarse far ground until #1367.
+  +0.8 m). Without a model are above all the new viaduct at Bubny and Výstaviště (2.2 km).
+
+### The first stretch
+
+**From the south end of the Vinohrady tunnels over the Nusle valley and the Výtoň bridge to Smíchov.**
+
+| | West arm: tunnel - Výtoň - Smíchov | East arm: tunnel - Vršovice - Hostivař |
+|---|---:|---:|
+| Track that S7 and S9 use, in today's tiles | **10.6 km** | 21.7 km |
+| Of it within 200 m of the tram | **10.3 km** | 6.9 km |
+| Switches | 28 | 49 |
+| On bridges | 1.2 km | 0.7 km |
+| Open track whose height is over 0.3 m off the ground's | **1.5 %** | 3.0 % |
+| All track beside, main and sidings | 16 km | 119 km |
+| Trains a day | 124 (81 S7, 43 R) | 143 S9 at each stop |
+| The tram passes under or beside it at | Výtoň, Plzeňka, Nuselské schody, Fidlovačka | Otakarova, Nádraží Zahradní Město |
+
+- **A tunnel is a good end.** Trains come out of the dark and need no hl.n. behind it, which is the hardest place of all.
+- One line and one model fill it: S7 with the CityElefant.
+- At the other end, past Smíchov, the track has to go on to the edge of the tiles (S7 runs on to Radotín), or the train ends its way in
+  Smíchov station out of sight. To be looked at on pictures.
+- The east arm has more wrong heights (Vršovice's throat, and [Eden and Zahradní Město](railways.md#heights)) and the big yard at Vršovice. It comes second.
 
 ## New ideas
 
@@ -288,24 +357,19 @@ Each stage is useful by itself. The first two need no drawing of tracks, and not
    bridge would do much with little.
 6. **Names of signals as addresses.** A Czech signal's name says its direction and track. With them the timetable's points in the throat become a
    check of the way a train was given.
-7. **Heights from the station list.** SR70's 106 points could guard the railway's heights in a test.
+7. **Heights from the station list.** SR70's 106 points could guard the railway's heights in a test, once its terms are known.
 
 ## Questions for the maintainer
 
-1. **Will you ask Správa železnic (or the Ministry of Transport) for one sentence of terms** for the national timetable files (CZPTTCIS)
-   and the SR70 list? Recommended: yes. They give the real track of every train, and no text on their pages forbids or allows it. Until then the planner of stage 2 is the fallback.
-2. **May the whole year's file be fetched for research** (`JR2027.ZIP`, 24.3 MB, `portal.cisjr.cz`)? Recommended: yes, kept outside `raw/`.
-   It would show whether the real tracks are free of clashes.
-3. **Which renewal?** Recommended: one snapshot with DI of all 57 districts, OSM and the PID feed from the same weeks after 13 December.
-4. **Long-distance trains that PID lacks:** recommended to add them with the national timetable, not before.
-5. **Is the order right:** trains by the timetable to see and ride (stages 1-3) before drawn track and signals? Recommended: yes.
-6. **May riding in trams as a passenger be its own issue, first?** Recommended: yes, it is small and useful now.
+1. **Is the west arm (tunnel - Výtoň - Smíchov) the right first stretch, with the CityElefant as the first model?** Recommended: yes.
+2. **When is the tram's half of the trial built?** The street survey of November comes with the next full rebuild (#63, decided). Recommended: DI, OSM and
+   PID's feed in the same rebuild, tried one night before in a worktree of its own with nothing published.
 
 ## Not verified
 
-- The controller's trial used guessed tracks, one autumn day and guessed vehicle chains. Its percentages compare rules. They do not
+- The controller's trial (jams, delays) was not run again with the real tracks. It used guessed tracks, one autumn day and guessed vehicle chains. Its percentages compare rules. They do not
   predict the game.
-- 65 % of the national timetable's files were not read. All its numbers here are from the other 35 %.
+- The numbers of the first join are from 35 % of the national timetable, those of the trial from all of it. Its monthly changes were not read.
 - Where trains stand between trips, their length on a given day, and which vehicle runs on 28 % of the trains.
 - The dwell and the acceleration of each type: no open source found.
 - The cost of drawing: frame time, tile bytes.

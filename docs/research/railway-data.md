@@ -13,7 +13,7 @@ Read on the web for the [railway operation note](railway-operation.md), which ha
 | Real example | Train Os 9004 (line S8), timetable from 13 December 2026: Praha-Vršovice **track 9** 06:59–07:00, passes point "Lc105-Lc102" 07:02, arrives Praha hl.n. **track 26** at 07:04:00. RINF: track 26 is at **platform 6**. |
 | Does PID GTFS say it? | No. `platform_code` is empty for every train stop in the pinned feed (0 of 803). |
 | Can the two be joined? | Yes: same train number; points passed by number (GTFS `T57075` = CZPTT `57075`), stations by name. |
-| Licence | CZPTTCIS: **no licence is stated anywhere I could read.** RINF: EUPL 1.2 on ERA's own archived copy. |
+| Licence | CZPTTCIS: **public for non-commercial and commercial use, says the ministry** ([2.6](#26-licence)). RINF: EUPL 1.2 on ERA's own archived copy. |
 
 ## 2. National timetable XML (CZPTTCIS)
 
@@ -22,7 +22,7 @@ Read on the web for the [railway operation note](railway-operation.md), which ha
 | Item | Value | Source | State |
 |---|---|---|---|
 | Folder | one folder per timetable year, only the current year is kept | https://portal.cisjr.cz/pub/draha/celostatni/szdc/ | verified |
-| Whole year | `2027/JR2027.ZIP`, 24.3 MB, 13,194 XML files, 452 MB unpacked, dated 4 Dec 2026 | same folder | verified (directory of the zip; I read 4,634 files, 35 %) |
+| Whole year | `2027/JR2027.ZIP`, 24.3 MB, 13,194 XML files, 452 MB unpacked, dated 4 Dec 2026 | same folder | verified. Section 2 rests on 35 % of the files; the whole file was read on 2026-12-23: 2,358 trains touch Prague, 1,580 on a weekday ([result](railway-operation.md#the-trial-with-renewed-sources)) |
 | Changes | monthly folders, for example `2027/2026-12/`, about 8,100 small zip files: new paths `PA_…` and cancellations `cancel_PA_…` | same folder | verified |
 | Update rhythm | the year file once, the change files continuously | file dates in the folder | verified |
 | Format description | version 1.10, 24 Nov 2026 | https://portal.cisjr.cz/pub/draha/celostatni/szdc/Popis%20DJ%C5%98_CIS_v1_10.pdf | verified |
@@ -92,25 +92,27 @@ through the throat closely enough to search for it in the OSM tracks.
 
 ### 2.6 Licence
 
-| What I looked at | Result |
+**The terms are stated: the data may be used by anybody, also commercially** (read on 2026-12-23, after the maintainer's hint).
+
+| Where | What it says |
 |---|---|
-| https://portal.cisjr.cz/ , the folder, both documents | no licence named. Verified |
-| FOSDEM 2026 talk, https://fosdem.org/2026/events/attachments/R3EF8T-czech-transport-data/slides/266999/slides_hmq8mfu.pdf | says that the data are public because the law requires it |
-| Transitous uses a GTFS made from it and calls it CC0 (https://motis.obehy.cz/get-feeds/cz-czptt-gtfs.zip) | said by a third party, not by the owner |
-| National open data catalogue (data.gov.cz) | **not verified**: its query service answered 504 each time |
-| Ministry page md.gov.cz | **not verified**: it showed a CAPTCHA, I stopped there |
+| Ministry of Transport, "Podmínky užití dat CIS JŘ" at the end of https://md.gov.cz/Dokumenty/Verejna-doprava/Jizdni-rady,-kalendare-pro-jizdni-rady,-metodi-(1)/Jizdni-rady-verejne-dopravy | data published through the national timetable system are public for non-commercial and commercial use |
+| National register of transport information, https://registr.dopravniinfo.cz/cs/sources/cz-mdcr_NeTEx-timetables-v1.0/ | the ministry's timetables in NeTEx: "No licence - No contract", open data |
+| Decree 173/1995, § 54 (4) and § 58a | the railway operator hands the timetable to the system, and it must be published at once for remote access in a form machines can read |
+| Act 106/1999, § 5a, § 4c, § 14c | public registers are to be published as open data; the public body gives up its right to the database or licenses it without limits |
+| FOSDEM 2026 talk, https://fosdem.org/2026/events/attachments/R3EF8T-czech-transport-data/slides/266999/slides_hmq8mfu.pdf | the railway manager publishes the XML because the law requires it; the NeTEx is a good base with faults |
+| National open data catalogue (data.gov.cz) | **not read**: it answered 504 at each try |
 
-**Judgement: technically the best source; the right to use it is likely but not written down.** Ask Správa železnic or
-the Ministry of Transport for one sentence of written terms before the file is pinned. PID GTFS (CC BY 4.0) is itself
-made from this timetable, but PID drops the track.
+- **It is not public domain by default.** Czech law leaves laws, decisions and public registers without copyright (Act 121/2000, § 3), but the
+  maker of a database has a right of its own (§ 88-94). Here the owner has stated the terms, so the question does not arise.
+- Government Regulation 425/2016 named these timetables as open data (item 5), but it was repealed on 2021-08-26. The act itself has the
+  duty now. Do not cite the regulation.
+- The register speaks of the NeTEx files, the ministry's page of all data of the system. The XML files we read
+  (`/pub/draha/celostatni/szdc/`) are published by the same system on the same portal.
+- **The station list (SR70, from 2027-01-15 "číselník DVM") has no terms** on its page. We do not need it: the XML has each station's number and
+  name. This is reading, not legal advice.
 
-### 2.7 Open programs that read it
-
-| Program | Licence | Use |
-|---|---|---|
-| https://github.com/prazska-integrovana-doprava/gtfs-tools | MIT | PID's own converter. It reads the track, but does not write it to GTFS |
-| https://github.com/mormegil-cz/kdypojedevlak | AGPL-3.0 | reader and web timetable |
-| https://github.com/Sap1k/obehy | GPL-3.0 | writes the track into GTFS `platform_code` |
+**Judgement: usable.** Name the Ministry of Transport's timetable system (CIS JŘ) as the source.
 
 ## 3. PID GTFS and Golemio
 
@@ -306,7 +308,7 @@ Nothing for RegioPanter, RegioFox, Pesa Elf / Regio160, RS1, Regionova or Vectro
 ## 8. Recommendation
 
 1. Take the timetable, line names and shapes from PID GTFS, as for trams.
-2. Take the **track** from CZPTTCIS, joined by train number and station number. First ask for written terms.
+2. Take the **track** from CZPTTCIS, joined by train number and station number.
 3. Take the **platform** from OSM (`ref` on the platform and on the stop position), check it against RINF.
 4. Take top speeds and the electric system from OSM, check them against RINF.
 5. Use the throat points and the signal names to choose the route through Praha hl.n.
@@ -315,7 +317,7 @@ Nothing for RegioPanter, RegioFox, Pesa Elf / Regio160, RS1, Regionova or Vectro
 
 ## 9. Not verified, in one place
 
-- A licence for CZPTTCIS and for SR70.
+- Terms for the SR70 list.
 - Everything on www.spravazeleznic.cz: network statement, annexes, station schemes, open data page.
 - Line tables (TTP) in public; mapy.spravazeleznic.cz.
 - Golemio's platform values for trains in a real answer.

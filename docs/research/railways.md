@@ -12,6 +12,7 @@ sidings.** It has two faults, and both can be handled by rule:
 | 1. Newer packages may be fetched for research, not published; all tracks are to be renewed together | [Three month-ends of the whole city compared](#three-states-compared) |
 | 2. OSM decides what is still there; try the records' dates too; look into the archive | [Dates](#copies-and-lifted-track), [archive](#the-archive) |
 | 3. Any railway track available is welcome | Private sidings come from OSM (46 km that DI lacks) |
+| Later that day: renew all sources together, first as a trial; download what is useful from the archive | [The trial](railway-operation.md#the-trial-with-renewed-sources); the archive's server is still down |
 
 How trains can run on it: [railway operation](railway-operation.md). Beside it: [Czech signals](railway-signals.md),
 [open data](railway-data.md), [simulators and dispatcher games](railway-simulators.md).
@@ -123,13 +124,14 @@ and since 13 December 57 trains a day run there.** So the rule should be:
 | `disused`, `construction` | kept, marked closed; opened when the timetable runs trains over it |
 | `abandoned`, `razed`, `proposed` or nothing, and DI's record is of the old import | lifted, left out and listed |
 
-And it is why the sources should be renewed together: OSM, DI and the timetable have to be from the same weeks.
+And it is why the sources should be renewed together: OSM, DI and the timetable have to be from the same weeks. OSM of 2026-12-22 has the viaduct
+and the tracks in use again: 5.9 km went from `disused` to `rail`, 1.8 km from `construction`.
 
 ### The archive
 
 The older city map (DTMP, state June 2024) has railway axes too: code 51100 "ČD – osa kolejí" and **55018 "vlečka – osa kolejí"**
 (private sidings, which DI lacks). We hold only its tram axes (55010). Its server (`gs-pub.praha.eu`) answered every try
-with an error in the night of 2026-12-23, so neither was counted. To do when it is back: the count of both codes, 55018 against
+on 2026-12-23 with an error (its application does not start), so neither was counted. To do when it is back: the count of both codes, 55018 against
 OSM's spurs, and the archive's heights against the import of 2025-02.
 
 ## Heights
