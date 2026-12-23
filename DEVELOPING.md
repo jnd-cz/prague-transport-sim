@@ -25,6 +25,7 @@ The simulator uses plain ES modules and Three.js. Serve the checkout directly.
 - [Build or refresh data](#build-or-refresh-data)
 - [Prepare a PR](#prepare-a-pr): [Stacked work](#stacked-work) · [Merging](#merging)
 - [Prepare a release](#prepare-a-release): [Package submissions](#package-submissions) · [Sound packs' files](#sound-packs-files)
+- [Back up the machine](#back-up-the-machine)
 - [Maintain the guides](#maintain-the-guides)
 - [Troubleshooting](#troubleshooting)
 
@@ -257,6 +258,39 @@ See [package review](docs/deployment.md#package-submissions) for submission chec
 ### Sound packs' files
 
 See [encoding and announcement packs](docs/deployment.md#sound-packs-files) for masters and distribution formats.
+
+## Back up the machine
+
+`tools/backup.py` copies what only a development machine holds to a folder on another disk, once a day (#1504):
+every checkout's `reports/`, the current `raw/` and `data/`, data a worktree built and did not publish, uncommitted
+work (a patch and the untracked files), recordings, the assistants' notes and transcripts, the newest release's files
+and a mirror of the repository. Git and the data store hold none of these.
+
+- The config is a JSON file outside git: `$TRAM_BACKUP`, else `backup/backup.json` beside the machine cache
+  (`$TRAMDATA_CACHE/../backup/`). The tool's docstring has an example and each set's mode. Its index, lock and
+  logs lie beside the config. The destination folder must exist: the tool never creates it.
+- Keep logins out. An assistant's folder holds its tokens beside its transcripts: give the config's `exclude`
+  the globs `auth*`, `*.key`, `*token*` and `.credentials*`.
+- The destination holds plain files: `current/<set>/`, and `history/<day>/<set>/` for what a file held before
+  it changed or went. Nothing there is deleted. Only new and changed files are copied, each read back once, and
+  a slice of the oldest-verified files is hashed again every run.
+
+```bash
+python -I tools/backup.py --plan      # what a run would do: reads the sources and the index, writes nothing
+python -I tools/backup.py             # one run; exit 1 when a file failed, 3 when the destination is not there
+python -I tools/backup.py --status    # the last run's time, age and final line; exit 1: failed or over 36 h old
+```
+
+Run it daily at 07:15, after the night window. On Windows register it once, from a terminal outside the app
+(put your own paths in; `pythonw.exe` shows no window):
+
+```
+schtasks /Create /SC DAILY /ST 07:15 /TN "tram backup" /TR "\"C:\path\to\pythonw.exe\" -I \"D:\work\tram\tools\backup.py\""
+```
+
+To restore, copy folders back by hand: `RESTORE.md` in the destination says how for each set, and how `raw/` and
+`data/` go into a checkout so that `python -I tools/snapshot.py status` reports a match. After a lost disk
+`python -I tools/backup.py --reindex` takes the tool's index back from the destination.
 
 ## Maintain the guides
 
