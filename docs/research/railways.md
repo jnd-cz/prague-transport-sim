@@ -1,124 +1,182 @@
-# Prague's railways in the sources we have (2026-12-22, #65)
+# Prague's railway tracks in the sources we have (2026-12-23, #65)
 
-**In the tram's districts the railway's tracks are nearly all here, with heights, and mostly within a few decimetres of
-OSM.** The 20 pinned DI packages hold 532.9 km of railway track axes. They cover 98 % of OSM's main-line track in those
-districts and 99.8 % of its sidings. The trouble is **old data**: 43.6 km of DI's track is not in OSM, much of it lifted
-at Smíchov and Bubny, and about 20 km stands twice. Every point has a height, but on 3.7 % of the open track it is over
-1 m off.
+**The regional DTM (DI) has nearly every railway track of Prague, with heights: 98 % of OSM's main track and of its
+sidings.** It has two faults, and both can be handled by rule:
 
-- **For the whole city** 17 more packages are needed, 5.2 MB ([the list](#what-is-missing)).
-- **The tram's reader takes the railway almost as it is:** one record of no length stops it, and it puts most switches
-  10-14 m from their tip ([switches](#switches)).
-- **Nothing blocks the examination. Building waits only for the roadmap's order**; tunnels, decks and tiles are needed
-  by its later stages ([what blocks](#what-blocks-it)).
+- **Old track.** 45 km of DI's track is not in OSM as a railway in use. The dates in the records solve the *doubled* tracks
+  completely, but only OSM knows what was *lifted* and what is only *closed for now*.
+- **Wrong heights** on 3 % of the open track, nearly all in one import of February 2025. The later surveys are good.
 
-Sources: DI set 7 of 20 districts (16 at 2026-10-31, 4 at 2026-09-30, JVF 1.4.3) and the OSM extract of 2026-11-04,
-both of snapshot `2026-12-18a`; IPR's 1 m terrain and surface; the built city graph `dc3f5662` and its heights. Package
-sizes: the provider's index, read 2026-12-22. "Tool" marks numbers that `python -P -E tools/railway_report.py` prints
-again. The rest came from scratch scripts on the same inputs. The geometry was also looked at on IPR's 2026 orthophoto:
-Vršovice's throat, Výtoň, Lihovar, Smíchov, Bubny and Zahradní Město.
+| The maintainer's answers of 2026-12-23 | What came of it |
+|---|---|
+| 1. Newer packages may be fetched for research, not published; all tracks are to be renewed together | [Three month-ends of the whole city compared](#three-states-compared) |
+| 2. OSM decides what is still there; try the records' dates too; look into the archive | [Dates](#copies-and-lifted-track), [archive](#the-archive) |
+| 3. Any railway track available is welcome | Private sidings come from OSM (46 km that DI lacks) |
+
+How trains can run on it: [railway operation](railway-operation.md). Beside it: [Czech signals](railway-signals.md),
+[open data](railway-data.md), [simulators and dispatcher games](railway-simulators.md).
+
+**Sources.** DI set 7 of all 57 districts at 2026-11-30 (33.4 MB, fetched from the state's DMVS service for this research
+only, kept outside `raw/`); the 20 pinned packages of snapshot `2026-12-18a` (2026-09-30 and 10-31); the OSM extract of
+2026-11-04; IPR's 1 m terrain; the city graph `dc3f5662` with its heights. "Tool" marks numbers that
+`python -P -E tools/railway_report.py` prints for the pinned packages, or with `--raw DIR` for a folder of others. The rest
+came from scratch scripts on the same inputs.
 
 ## What the packages hold
 
-| Tracks (tool) | Records | km |
+| Tracks | Pinned, 20 districts | November, 57 districts |
 |---|---:|---:|
-| As they stand in the 20 packages | 3,957 | 639.0 |
-| Each once (a record is repeated whole in every district it touches) | 3,813 | 532.9 |
-| Without the earlier copies the tram's reader finds (193) | 3,617 | 494.8 |
-| Still there twice after it (a stretch of 40 m or more within 1 m of another) | | 19.9 |
-
-| District | Records | km | District | Records | km |
-|---|---:|---:|---|---:|---:|
-| Praha 10 | 751 | 107.1 | Praha 6 | 99 | 30.3 |
-| Praha 9 | 575 | 95.4 | Praha 3 | 147 | 23.7 |
-| Praha 4 | 665 | 95.3 | Praha 15 | 100 | 18.7 |
-| Praha 5 | 466 | 66.9 | Praha 12 | 43 | 9.0 |
-| Praha 14 | 113 | 59.1 | Zličín | 33 | 8.5 |
-| Praha 8 | 268 | 42.7 | Slivenec | 1 | 5.6 |
-| Praha 7 | 304 | 38.0 | Praha 1 | 32 | 3.2 |
-| Praha 2 | 359 | 32.5 | Praha 13 | 1 | 3.1 |
-
-Praha 17, Libuš, Troja and Štěrboholy have none. The kilometres count whole records, also past the district's border.
+| Records, each once (tool) | 3,813, 532.9 km | 4,967, 733.2 km |
+| Without the earlier copies the tram's reader finds (tool) | 494.8 km | 658.4 km |
+| Still there twice after it (tool) | 19.9 km | 33.4 km |
+| **The later entry of two copies only, inside the city (tool)** | | **564.8 km, none twice** |
+| Districts with railway records | 16 | 33 |
 
 - **Types:** one layer, `OsaKolejeZeleznicniTrate`, for main track, sidings and yards alike. Nothing says which is
   which: a record has its line section or track number as text (`1704`, `ONJ kolej č. 505`), never "main" or "siding".
-- **Two editors:** 2,825 records (411 km) came in one import of 2025-02-07 and 531 (65 km) are the depot tracks south of
-  Vršovice (ONJ) and others by a second editor. The rest, about 57 km, was surveyed again in 2026, mostly accuracy
-  class 2 or 3 where the import has 9.
+- **Three entries** (tool, whole city, records as they are):
+
+| Entered | What | Records | km | Off by over 1 m in the open | Joints within it, with a step over 0.3 m |
+|---|---|---:|---:|---:|---:|
+| 2024-10 | the depot tracks south of Vršovice (ONJ) | 531 | 64.7 | 0.4 of 64.6 km | 896, 0 |
+| **2025-02** | **one import of the whole network** | 3,441 | 557.7 | **18.1 of 505.2 km** | 4,922, **184** |
+| 2026-03 to 10 | surveyed again, accuracy class 2 or 3 | 995 | 110.8 | 0.9 of 106.1 km | 1,028, 0 |
+
 - **Beside it:** 317 metro track records (171.9 km, `OsaKolejeSpecialniDrahy`, with heights), 15 railway crossings
   (`ZeleznicniPrejezd`), bridge outlines.
 
+### Three states compared
+
+The DMVS service keeps three month-ends (30 September, 31 October, 30 November). By the records' numbers and points:
+
+| | Railway | Tram |
+|---|---|---|
+| Pinned packages against November, same districts | **the same 3,813 records** | 23 came, 27 gone, 2 moved: 0.3 km |
+| September to October | 20 came, 1 moved | 2,465 came, 1,276 gone (the known re-entry) |
+| October to November | 15 gone: 61.3 km at the city's edge, 12 of them whole-line records of the old import | the 0.3 km above |
+
+- **The tram's changes are small and local:** the junction at **Staroměstská** (-395, 205) was entered again on
+  2026-11-09, now with heights instead of zeros; two records at **Želivského** (3531, -1460) moved; scraps in Praha 2 and 3.
+  An earlier version of this note said that newer packages move the tram tracks. For November that is wrong.
+- **So renewing all sources together is cheap for the tracks:** the November packages would change the tram in two places.
+- The October file on DMVS was made again in the new format (JVF 1.5.0.2). Our reader takes both.
+- **New layer `TechnologickyPortalLinie`:** 979 records of the railway's owner, entered 2026-11-19 (Velká Chuchle 317,
+  Praha 10 294, Praha 2 85). 52 lie across the tracks like portals, 552 are the size of a point, some with a foot and a top
+  about 9 m apart, like masts. Other things are mixed in. It is worth a look for #277 and #14.
+
 ## Against OSM
 
-OSM's `railway=rail`, km, and how much has no DI track within 3 m (tool). Where both have the track they lie 0.13 m
-apart (median, p90 0.56 m).
+OSM's `railway=rail`, km, and how much has no DI track within 3 m (tool, November). Where both have the track they lie
+0.13 m apart (median, p90 0.56 m, pinned packages).
 
-| OSM's kind | 20 pinned districts | not in DI | Game's tiles | not in DI | Whole city | not in DI |
-|---|---:|---:|---:|---:|---:|---:|
-| main | 228.8 | 4.3 | 223.0 | 13.0 | 335.6 | 91.9 |
-| branch | 28.7 | 0.8 | 25.3 | 0.8 | 33.1 | 3.0 |
-| siding | 57.0 | 0.1 | 53.6 | 0.1 | 77.2 | 19.3 |
-| yard | 84.2 | 11.8 | 83.6 | 12.9 | 103.3 | 30.8 |
-| spur | 31.7 | **27.2** | 29.6 | 25.6 | 52.4 | 48.0 |
-| crossover, industrial | 18.2 | 0.2 | 18.0 | 0.5 | 23.3 | 5.0 |
-| **all** | **449.0** | **44.4** | **433.3** | **52.9** | **625.1** | **198.1** |
+| OSM's kind | City | not in DI | Game's tiles | not in DI |
+|---|---:|---:|---:|---:|
+| main | 335.6 | 5.1 | 223.0 | 4.3 |
+| branch | 33.1 | 0.8 | 25.3 | 0.8 |
+| siding | 77.2 | 1.2 | 53.6 | 0.1 |
+| yard | 103.3 | 18.7 | 83.6 | 12.9 |
+| spur | 52.4 | **46.1** | 29.6 | 25.6 |
+| crossover, industrial | 23.3 | 0.9 | 18.0 | 0.2 |
+| **all** | **625.1** | **72.8** | **433.3** | **43.8** |
 
-**Missing in the pinned districts:**
+**Only in OSM:**
 
-- **Private sidings** (27.2 km of spurs), hardly any of which DI has: Malešice (9.6 km), Zličín (7.5 km), the container
-  terminal at Uhříněves (3.8 km), Michle (1.9 km), west of Řepy (1.2 km). OSM is the only source for them.
+- **Private sidings** (46 km of spurs): Malešice, Zličín, the container terminal at Uhříněves, Michle, west of Řepy.
 - **Metro depots** (4.8 km of the yards): DI has them in the metro's layer.
 - **New main track:** the second track over Branický most and east of it (2.9 km), the new line on its viaduct at Bubny
   (0.7 km).
 
-**In DI, not in OSM as a railway in use: 43.6 km** (tool). OSM has 14.2 km of it as disused, 11.1 km as under
-construction or proposed, 3.2 km as abandoned and 19.4 km as nothing at all (a track can be near two kinds). Two places
-make up most of the last: **Smíchov** (8.9 km) and **Bubny** (8.2 km). On the 2026 orthophoto both are building sites:
-DI draws the old yards' tracks across bare earth and a new station's roof.
-
-| Station (OSM km within a circle of) | OSM | not in DI | DI |
-|---|---:|---:|---:|
-| Hlavní nádraží (600 m) | 18.9 | 0.3 | 21.5 |
-| Masarykovo nádraží (450 m) | 11.7 | 1.2 | 13.9 |
-| Vršovice with ONJ (1,300 m) | 57.7 | 2.8 | 54.8 |
-| Libeň (900 m) | 34.9 | 0.3 | 34.5 |
-| Holešovice (700 m) | 10.8 | 1.0 | 12.1 |
-| Krč (900 m) | 11.5 | 1.0 | 11.2 |
-| Zahradní Město (900 m) | 14.8 | 0.0 | 15.8 |
-| Smíchov (700 m) | 4.8 | 0.1 | **25.7** |
-| Bubny (500 m) | 4.8 | 1.0 | **12.2** |
-| Malešice (900 m) | 17.6 | **9.8** | 7.8 |
+**On the track that passenger trains use** (333.6 km, [matched](railway-operation.md#matching-trains-to-the-track)) DI
+lacks 5.4 km, and 4.3 km of it is over 1 m off in height. 20.6 km is on bridges, 13.1 km in tunnels, 218.4 km inside
+today's tiles, 80.2 km within 200 m of a tram track.
 
 **Bridges:** 21 of 23.1 km in the pinned districts are in DI. **Tunnels:** 14.3 km of track in the city, all but 0.4 km in
 DI: both Vítkov tunnels of Nové spojení (5.3 km), the Vinohrady tunnels (6.6 km), Bílá skála (0.7 km). Of the
 Chuchle tunnel's 0.4 km, 0.2 km is missing.
 
+## Copies and lifted track
+
+**Doubled track: the dates solve it.** `DatumVkladu` says when a record was entered. Two rules were tried on the whole city:
+
+| Rule | km left | Still twice | Not in OSM |
+|---|---:|---:|---:|
+| None | 704.5 | 97.4 | 45.4 |
+| An older record is cut where a newer one lies within 0.5 m | 600.9 | 5.0 | 45.1 |
+| **The same within 1 m; on one day of entry the later survey year, then the higher number** (tool, `newest`) | **564.8** | **0.0** | 40.7 |
+
+- It works because the new surveys stand *beside* the old records, which nobody removed.
+- **Its price:** the leg of a switch loses its first metres too, where it is within 1 m of the main track. A graph builder must
+  join the leg again at the switch.
+
+**Lifted track: the dates cannot find it.** Nobody enters "this track is gone". The survey year is only a hint: of the
+import's track surveyed in the 1950s 81 % is not in OSM, of the 1960s 25 %, of the 1970s to 1990s 8-14 %, since 2010 1 % (274 km
+have no year). By place, not in OSM: Smíchov 23.9 km, Bubny 7.8, Masarykovo 3.4, by Korytná 1.0, by Kubánské náměstí 1.0.
+
+**OSM's word needs care too.** In the pinned districts OSM knows 14.2 km of these tracks as `disused`, 11.1 km as
+`construction` or `proposed`, 3.2 km as `abandoned`, and 19.4 km not at all (a track can be near two kinds). "Disused" is not
+"lifted": **our extract of 2026-11-04 has the Negrelli viaduct as `disused` and Masarykovo's new tracks 3 to 9 as `construction`,
+and since 13 December 57 trains a day run there.** So the rule should be:
+
+| OSM says | The track is |
+|---|---|
+| `rail` | there and in use |
+| `disused`, `construction` | kept, marked closed; opened when the timetable runs trains over it |
+| `abandoned`, `razed`, `proposed` or nothing, and DI's record is of the old import | lifted, left out and listed |
+
+And it is why the sources should be renewed together: OSM, DI and the timetable have to be from the same weeks.
+
+### The archive
+
+The older city map (DTMP, state June 2024) has railway axes too: code 51100 "ČD – osa kolejí" and **55018 "vlečka – osa kolejí"**
+(private sidings, which DI lacks). We hold only its tram axes (55010). Its server (`gs-pub.praha.eu`) answered every try
+with an error in the night of 2026-12-23, so neither was counted. To do when it is back: the count of both codes, 55018 against
+OSM's spurs, and the archive's heights against the import of 2025-02.
+
 ## Heights
 
-Every point has a height, none is 0 (the trams' DI has zeros). Against IPR's rasters, every 5 m:
+Every point has a height, none is 0. On 524 km of open track after the date rule, against IPR's 1 m terrain every 5 m:
 
-| Where | Median | p10 to p90 |
+| | |
+|---|---|
+| Median over the terrain | +0.20 m (p5 -0.10, p95 +0.30): most likely the **top of rail** |
+| Over 0.3 m from that | 39.3 km |
+| Over 1 m | 15.5 km |
+| Over 5 m | 6.1 km |
+| Of 331.5 km of main and branch track in use, over 1 m | 5.9 km |
+| Slope at 50, 90, 95, 99 % of the length | 3.2, 11.5, 14.9, 23.0 ‰; 3.6 km steeper than 30 ‰ |
+
+**An independent check agrees with DI.** The infrastructure manager's list of points (SR70) has a height for 106 places in the
+city. DI's track is +0.01 m from it (median), and 101 of 105 are within 0.5 m. The four others are DI's known faults, for example
+Praha-Strašnice: SR70 228.97 m, DI 222.71 m.
+
+### The least accurate batches
+
+| Batch | How bad | How to know it |
+|---|---|---|
+| **The import of 2025-02** | 14.1 of its 362 km over 1 m off; **every height step at a joint in the city is in it** | `DatumVkladu` 2025-02 |
+| - its records with one single height | 3.7 of 7.8 km off | all points equal over a long record |
+| - its surveys of 1989 and 1992 | 1.9 of 5.7 km off | `RokGeodetickehoPorizeni` |
+| ONJ, 2024-10 | even, but **0.25 m lower as a whole**: likely the sleeper or the ballast, not the rail | `DatumVkladu` 2024-10 |
+| The surveys of 2026 | about 1 % off | good as they are |
+
+| Most misleading places | km over 1 m off | Typical error |
 |---|---:|---|
-| Open track, over the terrain (tool) | +0.19 m | -0.05 to +0.25 |
-| - the same, surveyed again in 2026 (class 2) | +0.21 m | +0.16 to +0.25 |
-| - ONJ | -0.05 m | -0.14 to +0.10 |
-| Bridges, over the surface model | +0.06 m | the low end is what stands over the track |
-| Tunnels, over the terrain | -32 m | -49 to -12 |
+| Bubny | 4.4 | partly the terrain's fault: it is older than the new viaduct |
+| Eden and Zahradní Město (Korytná) | 3.5 | **-6.2 m**, one height for the whole station |
+| Libeň | 0.9 | |
+| Balabenka (Odlehlá) | 0.8 | -4.4 m |
+| Jinonice (Pod Šmukýřkou) | 0.6 | +4.8 m |
+| Masarykovo (Pernerova) | 0.5 | +6.6 m |
+| Horní Počernice (Lukavecká) | 0.5 | +1.2 m |
+| Vítkov | 0.3 | +4.2 m |
+| Rokytka | 0.3 | -2.1 m |
 
-So the height is most likely the **top of rail** (a rail and a sleeper's top over the ballast the lidar sees), and
-ONJ's most likely the sleeper's or the ballast's. Neither is stated in the data.
-
-**Wrong heights:** 16.7 of 451.5 km of open track lie over 1 m from that median (tool).
-
-- **One height for a whole station:** Zahradní Město's tracks are 222.71 m throughout, 4-6 m under the ground. In all, 404
-  records (16.9 km) have a single height. Most are level yards and right, 29 % of their length is over 1 m off.
-- **Long records at another level:** near Krejcárek 550 m at 5.3 m under, Braník 665 m at 3.6 m under, west of Smíchov
-  505 m at 5.4 m over.
-- **Spikes:** 180 vertices of 62 records step by over 0.5 m, up to 43 m. Ends that meet in plan differ by over 0.5 m at
-  80 of 2,742 joints, up to 45.6 m.
 - **The level flag is no help:** 92 % of the samples on bridges say level 0, the ground.
+- **In tunnels** there is no second source. Only the record's own slope and SR70's points at both ends can check it.
 
-IPR's terrain finds these in the open. On bridges the surface model does, in tunnels only the record's own slope.
+**A repair rule (idea, not built):** trust 2026 and ONJ (+0.25 m). In the import, drop points where the height is over 1 m off
+the terrain in the open, or where a joint steps by over 0.3 m, and bridge the gap between trusted points with a slope limit of
+25-30 ‰. Pin the result to SR70 where a point is near. Log every bridged stretch.
 
 ## Where railways meet the tram's world
 
@@ -192,74 +250,22 @@ its radius: 16.6 m each side of the centre at 1:9 is 300 m.
   OSM), and whose height it has. By the [city data model](../decisions/2026-11-29-city-data-model.md) (§5) it is a second
   graph file. Loading it after the first screen keeps the first download as it is.
 
-## What is missing
+## What it takes to build it
 
-Seventeen districts with a railway have no pinned package. JVF, state 2026-11-30 (tool, `--index`):
-
-| District | Code | OSM km | not in DI | in the tiles | Bytes |
-|---|---|---:|---:|---:|---:|
-| Praha 16 | 539601 | 25.8 | 25.8 | | 457,470 |
-| Běchovice | 538060 | 22.2 | 22.2 | | 232,081 |
-| Praha 22 | 538931 | 20.3 | 19.6 | | 242,129 |
-| **Velká Chuchle** | 547115 | 17.4 | 12.2 | **14.6** | 202,355 |
-| Praha 20 | 538213 | 15.3 | 12.2 | | 781,275 |
-| Čakovice | 547310 | 13.4 | 13.4 | | 333,472 |
-| Dolní Počernice | 538175 | 12.2 | 4.9 | | 301,787 |
-| Klánovice | 538302 | 11.3 | 11.3 | | 250,683 |
-| **Dolní Měcholupy** | 547379 | 11.1 | 8.5 | **9.0** | 123,703 |
-| Kolovraty | 538361 | 6.4 | 6.4 | | 232,978 |
-| Řeporyje | 539635 | 4.7 | 3.0 | 0.1 | 128,574 |
-| Satalice | 538736 | 4.4 | 3.9 | | 150,963 |
-| Praha 21 | 538949 | 4.2 | 4.2 | | 311,834 |
-| Praha 19 | 547344 | 2.9 | 2.9 | | 328,730 |
-| Praha 18 | 547417 | 2.0 | 2.0 | | 455,024 |
-| Zbraslav | 539864 | 1.6 | 1.2 | | 398,603 |
-| Suchdol | 547271 | 1.0 | 0.0 | | 276,349 |
-| **17 packages** | | **176.1** | **153.7** | **23.7** | **5,208,010** |
-
-- The other 20 districts not held have no railway in OSM (3.2 MB). The 20 held would be 24.9 MB at the same state.
-- The packages' terms: as the held ones ([track source decision](../decisions/2026-10-27-track-source.md)). Formats: #63.
-- **Before they go into `raw/dtm-di/`:** `dtmp_tracks.py` and `dtm_di.py` refuse a package whose tram layer is empty,
-  which a district without trams may have. That check has to know which districts have trams.
-- **#1367's trial** read DI of all 57 districts from copies that are not pinned. They were not used here.
-
-## What blocks it
-
-**The examination: nothing.** One limit: for the 17 districts it knows only OSM's side.
-
-**Building:** #65 has no blocked-by link. The roadmap's order holds it (W4 after the tram city, label `after-beta`). What
-each part needs:
+**The railway's bridges are mostly in the game already:** IPR's 3D models stand under 16.5 of the 20.6 km of bridge track that trains
+use, their top 0.26 m under DI's rail (median). The rest is above all the new viaduct at Bubny and Výstaviště (2.2 km), which is
+younger than the models.
 
 | Issue | Needed for | Blocks |
 |---|---|---|
-| [#63](https://github.com/jnd-cz/prague-transport-sim/issues/63) | the refresh to one state, which also moves tram tracks | nothing: the railway can be read from the packages as they are |
-| [#13](https://github.com/jnd-cz/prague-transport-sim/issues/13), [#1018](https://github.com/jnd-cz/prague-transport-sim/issues/1018) | bridge decks under the railway's rails (18 of the 27 crossings) | stage 2 on bridges |
+| [#63](https://github.com/jnd-cz/prague-transport-sim/issues/63) | the refresh to one state | nothing: the railway can be read from the packages as they are |
+| [#13](https://github.com/jnd-cz/prague-transport-sim/issues/13), [#1018](https://github.com/jnd-cz/prague-transport-sim/issues/1018) | bridge decks that carry the drawn track, and bridges without a model | the drawing on bridges |
 | [#1152](https://github.com/jnd-cz/prague-transport-sim/issues/1152) | tunnels by rule, the railway's own profile | the 14.3 km in tunnels |
-| [#720](https://github.com/jnd-cz/prague-transport-sim/issues/720), [#1145](https://github.com/jnd-cz/prague-transport-sim/issues/1145) | the page drawing from the tiles alone | nothing: a railway layer goes into the tiles from the start |
 | [#1367](https://github.com/jnd-cz/prague-transport-sim/issues/1367) | tiles beyond the tram's | the 192 km outside today's tiles |
-| [#14](https://github.com/jnd-cz/prague-transport-sim/issues/14), [#277](https://github.com/jnd-cz/prague-transport-sim/issues/277) | masts, portals, signals | stage 5 |
-| [#71](https://github.com/jnd-cz/prague-transport-sim/issues/71) | the tram's wire under the railway's bridges | nothing: it gains the heights above |
+| [#14](https://github.com/jnd-cz/prague-transport-sim/issues/14), [#277](https://github.com/jnd-cz/prague-transport-sim/issues/277) | masts, portals, signals | the last stage |
 
-[#69](https://github.com/jnd-cz/prague-transport-sim/issues/69) (trains) waits for this issue's graph, not the other way.
-
-## The plan
-
-| Stage | What | Needs | Done when |
-|---|---|---|---|
-| 1 Graph | the railway layer read beside the tram's: switches from their tips, copies and lifted track left out, OSM where DI has none, wrong heights bridged | question 1 to 3 | every OSM main track in the packages' area is in the graph or listed, no height over 1 m off unexplained |
-| 2 Pilot | Výtoň's bridge, Vršovice's throat and Lihovar built as places: ballast, sleepers, switches | #13 and #1018 for the bridge | pictures against the orthophoto, the maintainer's look |
-| 3 Today's tiles | 433 km as a tile layer, tunnels last | #1152 for tunnels, a rebuild batch | the tile bytes and frame time before and after |
-| 4 Whole city | the other 192 km | #1367 | as stage 3 |
-| 5 Around the track | masts, portals and wire, platforms, level crossings | #14, #277 | |
-| 6 Trains | #69 | stage 3 | |
-
-Stage 1 touches no drawing and no tram file. Drawing costs are not measured: 433 km is more track than the tram's 365 km.
-
-## Questions for the user
-
-1. **May the 17 packages be fetched, 5.2 MB (JVF, 2026-11-30)?** Recommended: yes, when stage 1 starts. The 20 held ones
-   (24.9 MB) stay with #63's refresh, because newer packages move tram tracks. With only Velká Chuchle, Dolní Měcholupy
-   and Řeporyje (0.45 MB) today's tiles would be complete.
-2. **May OSM decide which track is still there?** Recommended: DI track with no `railway=rail` within 3 m is left out, and
-   track OSM has and DI does not is drawn from OSM. This drops the old yards at Smíchov and Bubny.
-3. **Do private sidings belong in it?** Recommended: yes from OSM where within 200 m of a tram track, the rest with stage 4.
+- **The whole city needs all 57 packages** of one month-end: 33.4 MB at 2026-11-30 for set 7. That is for the common refresh.
+- **Before they go into `raw/dtm-di/`:** `dtmp_tracks.py` and `dtm_di.py` refuse a package whose tram layer is empty,
+  which a district without trams may have. That check has to know which districts have trams.
+- **Drawing costs are not measured:** 433 km inside today's tiles is more track than the tram's 365 km.
+- The stages for track and trains together are in [railway operation](railway-operation.md#stages).
