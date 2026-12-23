@@ -66,6 +66,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `dsm_spikes.py` (-P -E): The surface model's narrow spikes along the tram tracks: where a pole, a mast or a lamp may stand (#277).
 - `dtm.py` (-P -E): Import the Prague Digital Technical Map (DTM, open part: ZPS) along a built line. · docs/review.md › Survey ground
 - `dtm_di.py` (-P -E): Acquire and report district DI set 7, without importing it into the world (#61). · DATA.md › Transport infrastructure (DI set 7)
+- `dtm_months.py` (-P -E): A newer month of the street survey against the one in raw/dtm/,… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
 - `dtm_packages.py` (-P -E): One ZPS month per district: CURRENT's snapshot, otherwise the… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
 - `dtm_points.py` (-P -E)
 - `dtm_schema.py` (-I): Inspect and compare DTM download schemas without changing the sour… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
@@ -260,7 +261,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `zps_ground.py` (-P -E): The survey's ground-level areas against the lidar (#446): which of the two is wrong where they par… · docs/review.md › Survey ground
 - `zps_inside.py` (-P -E): The inside of the survey's ground-level areas that have heights only on their outline, and… · docs/world-build.md › The city's steps
 - `zps_jvf.py` (-P -E): DTM Praha's ZPS packages in JVF, read as the GeoPackage ones are (… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
-- `zps_layers.py` (-I): The survey's area layers (DTM ZPS OPL, by the type code that starts a layer's name) and what tools/dtm.py makes of
+- `zps_layers.py` (-I): The survey's area layers (DTM ZPS OPL, by the type code that start… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
 - `zps_medians.py` (-P -E): The survey's medians (Dělící pás, 010000001503) among its other areas (#555): python -P -E tools/test_zps_medians.py.
 - `zps_outline.py` (-P -E): The survey's street outlines where the survey and IPR's lidar disagree: a vertex the survey alone sets off takes the
 - `zps_shelters.py` (-P -E): Shelter footprints in the survey's platforms: the hole a shelter leaves is filled, and its place and size kept for
