@@ -170,6 +170,12 @@ class Gather(unittest.TestCase):
             self.assertEqual((by["head_off"]["place"], by["head_off"]["onSurvey"], by["head_off"]["readAt"]), ([100.7, 200.0], "dtmp:signal", [100.0, 200.0]))
             self.assertEqual((by["support_missing"]["place"], by["support_missing"].get("onSurvey")), ([90.0, 205.0], None))
         with tempfile.TemporaryDirectory() as t:
+            # (a pole the survey has and the rule leaves out: the rule's fault, no fact)
+            f = next(f for f in R.gather(folder(t, faults), points=points, supports=[(90.4, 205.0, "ti:5 (221 28)")], **QUIET)["faults"]
+                     if f["class"] == "support_missing")
+            self.assertEqual(f["rule"], "support-second")
+            self.assertIn("ti:5 (221 28)", f["held"])
+        with tempfile.TemporaryDirectory() as t:
             checked = {by["head_off"]["id"]: {"place": [100.2, 200.4]}}
             f = next(f for f in R.gather(folder(t, faults, checked), points=points[:1], **QUIET)["faults"] if f["class"] == "head_off")
             self.assertEqual((f["place"], f["readAt"]), ([100.3, 200.0], [100.2, 200.4]))

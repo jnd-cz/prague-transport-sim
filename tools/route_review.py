@@ -570,10 +570,12 @@ def pictures(city, ride, only=None, photo=None, out=OUT, lift=False, fetch=False
 # checked.json's `rule` says otherwise)
 RULES = {
     "support-gap": ("tools/catenary.py Rule.fill (SURVEY_GAP x interval)",
-                    "a gap of over 1.5 spans (37.5 m on the straight; 1.9 spans since #1487) between two surveyed supports gets the rule's own between them"),
+                    "a gap of over 1.5 spans (37.5 m on the straight; since #1487 1.9 spans there) between two surveyed supports gets the rule's own between them"),
     "support-place": ("tools/catenary.py Rule.supports, Rule.anchor", "across from a surveyed support alone on its side the rule stands "
                       "one of its own, past the tracks and the roadway of OSM's centre lines and widths"),
     "support-source": ("tools/catenary.py survey_points", "which surveyed poles are supports of the overhead line"),
+    "support-second": ("tools/catenary.py Rule.surveyed, Rule.supports", "which surveyed supports carry the wire: on a side the one nearest "
+                       "the tracks alone, another less than half a span along is not drawn, nor a pole over 9 m out with no place across"),
     "support-arm": ("tools/catenary.py city_records, one_arm, outer", "which tracks a surveyed pole's arm or span holds, and where along them"),
     "tram-pole": ("tools/city_heads.py pole_of, spot", "a tram head without a survey point within 4 m of the spot 5.5 m past its stop line "
                   "stands on that spot, 3.4 m right, or at the crossing it guards, whatever the surface there"),
@@ -691,12 +693,24 @@ def on_survey(place, points, kinds):
     return min(near)[2] if near else None
 
 
-def gather(folder=OUT, log=print, points=None):
-    """The readers' files (read/*.json) as one list of faults in the city's frame, each once, checked.json over them. points: the archive's (`archive`).
+def surveyed(root=ROOT):
+    """[(x, y, id)] of the overhead line's supports a source has (tools/catenary.py survey_points), the placed ones of
+    data/truth.json left out; none where the checkout has no raw/."""
+    import catenary
+    if not os.path.exists(os.path.join(root, "raw", "dtm-ti-wms", "supports.json")):
+        return []
+    return [(x, y, m["sid"] + (f" ({m['label']})" if m.get("label") else "")) for x, y, _, m in catenary.survey_points(root) if m["source"] != "truth"]
+
+
+def gather(folder=OUT, log=print, points=None, supports=None):
+    """The readers' files (read/*.json) as one list of faults in the city's frame, each once, checked.json over them.
+    points: the archive's (`archive`); supports: the overhead line's surveyed ones (`surveyed`): a pole read where one
+    stands needs no fact, the build has it and leaves it out (the rule `support-second`).
 
     checked.json is the second reading: {fault id: {"drop": why}} for a reading that does not hold, or the fields read
     otherwise ("class", "rule", "text", "sure", "place"); an id it alone has is a fault added ("ride" and "s" needed)."""
     from geo import ORIGIN
+    supports = (surveyed() if points is None else []) if supports is None else supports
     points = archive() if points is None else points
     docs, things = {}, defaultdict(dict)
     for ride in RIDES:
@@ -758,6 +772,10 @@ def gather(folder=OUT, log=print, points=None):
         on = on_survey(f["place"], unused + points, kinds) if f["place"] and kinds else None
         if on:
             f.update(readAt=f["place"], place=[round(on[0], 2), round(on[1], 2)], onSurvey=on[3])
+        has = min((q for q in supports if math.dist(q[:2], f["place"]) <= ON_SURVEY), key=lambda q: math.dist(q[:2], f["place"]),
+                  default=None) if f["class"] in ("support_missing", "support_off") and f["place"] else None
+        if has:
+            f.update(rule="support-second", held=f"the survey has this pole, {has[2]}, and the rule leaves it out")
     order = list(RIDES)
     out = {"faults": sorted(faults.values(), key=lambda f: (order.index(f["ride"]), f["s"], f["id"])),
            "dropped": sorted(dropped.values(), key=lambda f: (order.index(f["ride"]), f["s"], f["id"])),
