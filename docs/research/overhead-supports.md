@@ -150,6 +150,11 @@ to the wires with no V stand too, at Malovanka (S24 `20261206_130621`); no rule 
 
 A rope is tight, so it bends upwards only: a wire higher than its neighbours has the rope closer, never under 0.12 m
 (`ropeHeights`). It crosses each wire where the drawn wire passes under it, not at the place the record names for the span.
+Where it crosses none within 8 m of that place it runs to the wire all the same: `bent`, red under F8.
+`window.tileObjects.fetched` has the height used (`ropeRise`) and how many spans are bent (`bent`).
+
+What hangs over the track hangs from the rope the tile draws (`ropeOver` in `src/tileObjects.js`): the city's signs and the
+switch lamps with no mast to stand on. They were set for the rope at 6.74 m; under a lower one a lamp's box comes down with it.
 
 ## Colours
 

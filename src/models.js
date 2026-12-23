@@ -979,7 +979,7 @@ function numberPlateTexture(text) {
 }
 
 export function makeSwitchIndicator({ y = 6.15, hang = true, number = null } = {}) {
-  // hangs from the span wire: origin at track level, box at ~6.2 m; on a support (`hang` false) its box at `y` alone;
+  // hangs from the span wire: origin at track level, box at ~6.2 m, its hanger 0.7 m over it or up to `hang` m; on a support (`hang` false) its box at `y` alone;
   // `number`: the switch's, on a plate under the box
   const g = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.48, 0.3), lambert(0x111111));
@@ -989,8 +989,9 @@ export function makeSwitchIndicator({ y = 6.15, hang = true, number = null } = {
   face.position.set(0, y, 0.155);
   g.add(box, face);
   if (hang) {
-    const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.5, 0.04), lambert(0x333333));
-    hanger.position.set(0, y + 0.45, 0);
+    const top = hang === true ? y + 0.7 : hang, from = y + 0.2;
+    const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.04, top - from, 0.04), lambert(0x333333));
+    hanger.position.set(0, (top + from) / 2, 0);
     g.add(hanger);
   }
   if (number) {

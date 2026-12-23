@@ -96,6 +96,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `flicker.py` (-P -E, browser): Flicker in motion: the same drive drawn two ways, the pixels that flick count… · docs/performance.md › What the fragments cost
 - `fork_review.py` (-P -E): Switch tips where the drawn track has trouble, for the review page (#237):
 - `frametime.py` (-P -E, browser): The frame time and the draw calls with each tram model (tools/bench/frametime.js… · docs/heavy-jobs.md › Choose a queue turn
+- `gate_feet_review.py` (-P -E): The poles the maintainer placed at a gate that the build would move over 1 m, or leave out, for their review (#1234): a
 - `geo.py` (-P -E): The one coordinate conversion of the world (docs/decisions/2026-10-29-city-frame-and-tiles.md, #7). · AGENTS.md › Data
 - `geo_cells.py` (-I): A fixed lattice of cells over the city frame (#326): the feature services' answers are asked and named per cell, so
 - `geoportal.py` (-P -E): Import Geoportál Praha (IPR Praha) open data for a built line: LOD2 3D buildings, retaining · DATA.md › Publishing

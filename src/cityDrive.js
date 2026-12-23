@@ -586,13 +586,15 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   world.add(headGroup);
   // the facing switches' lamps (#1252): each within src/cityLamps.js NEAR m of the tram, lit for the leg its switch
   // lies in, on whatever track
-  const switchLamps = placement?.switches ? new CityLamps(placement.switches, graph, { z: (e, m) => ride._z(e, m) }) : null;
+  // (the rope a sign or a lamp hangs from, as the tiles draw it, #1234)
+  const rope = (x, y) => (objects ? objects.ropeOver(x, y) : null);
+  const switchLamps = placement?.switches ? new CityLamps(placement.switches, graph, { z: (e, m) => ride._z(e, m), rope }) : null;
   if (switchLamps) world.add(switchLamps.group);
   // (the ride's switch chip and Tab name an answered switch's ways as its lamp shows them: src/freeRide.js nextSwitch)
   if (!lists && placement?.switches) ride.lampShows = new Map(placement.switches.filter((r) => r.lampShows).map((r) => [r.trunk, r.lampShows]));
   // the track signs (#1314, src/cityTrackSigns.js): the boards, the switches' contact or radio signs, the speed switches'
   // elements near the tram; the route's distant signals
-  const trackSigns = new CityTrackSigns(graph, { z: (e, m) => ride._z(e, m), limits: lists?.limits, switches: placement?.switches, radio,
+  const trackSigns = new CityTrackSigns(graph, { z: (e, m) => ride._z(e, m), limits: lists?.limits, switches: placement?.switches, radio, rope,
     supports: placement?.supports, speeds: load.get('data/city.speeds.json').then((r) => (r.ok ? r.json() : null)) });
   world.add(trackSigns.group);
   const HEADS_NEAR = 500, HEADS_AWAY = 600;

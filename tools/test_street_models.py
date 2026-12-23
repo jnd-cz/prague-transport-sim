@@ -120,13 +120,15 @@ def main():
     if joints["gate"] > 0.001 or joints["eye"] > 0.001:
         fails.append(f"joints: {joints}")
     # (nothing that holds the wire ends in the air: staggered masts, a tight curve on a grade, two tracks not level, #1234)
-    for name in ("plain", "models"):
+    for name, spans, bent in (("plain", 10, 0), ("models", 6, 0), ("astray", 2, 1)):
         r = ropes[name]
-        if r["loose"] or r["bent"] or r["spans"] != (10 if name == "plain" else 6):
+        if r["loose"] or r["bent"] != bent or r["spans"] != spans:
             fails.append(f"ropes, {name}: {len(r['loose'])} of {r['ends']} ends hold nothing, {r['loose'][:3]}; {r['bent']} bent, {r['spans']} spans")
     # (0.30 m over each wire; a higher wire between two takes the rope closer; beside a mast a hanger; a rope over 4.5 m)
     if ropes["heights"] != [[5.64, 5.64], [5.64, 5.64, 5.64], [6.29], [4.94]]:
         fails.append(f"the ropes' heights over their wires: {ropes['heights']}")
+    if ropes["random"]["sag"] < -1e-6 or ropes["random"]["over"] < 0.119:
+        fails.append(f"20,000 ropes at random: bent downwards by up to {-ropes['random']['sag']} m, {ropes['random']['over']} m over a wire at least")
     if split["wrong"] or not split["near"] or not split["far"]:
         fails.append(f"near and far: {split}")
     print(f"{sum(len(m[g]) for g in ('supports', 'signals'))} parts at two levels, {len(m['lamps'])} lamps, "

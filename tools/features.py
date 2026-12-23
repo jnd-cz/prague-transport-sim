@@ -927,7 +927,7 @@ def city_supports(root, roads):
         with open(os.path.join(root, 'data', 'truth.json'), encoding='utf-8') as fh:
             truth = json.load(fh)
         pts, fitted = support_fit.fit(pts, edges, files['structures']['bridges'], decks, truth.get('supportGates'), truth.get('supportArms'))
-        print(f"  supports: {len(fitted['moved'])} on bridges moved onto their row, {len(fitted['gates'])} gates squared")
+        print(f"  supports: {len(fitted['moved'])} on bridges moved onto their row, {len(fitted['gates'])} gates squared, {len(fitted['held'])} placed ones wait for the maintainer or have an answer (tools/gate_feet_review.py)")
         lamps = catenary.bridge_lamps(catenary.archive_lamps(root), edges, files['structures']['bridges'], pts)
         print(f"  supports: {len(pts)} surveyed, {len(lamps)} lamp posts on bridges carrying the wire")
         survey = catenary.Survey(pts + lamps)

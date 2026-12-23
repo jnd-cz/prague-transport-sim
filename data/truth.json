@@ -13869,7 +13869,7 @@
   ]
  },
  "tractionPoles": {
-  "note": "The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame (tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire.",
+  "note": "The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame (tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire. On a bridge and at a gate the build moves a placed pole across the track onto its row, by at most 1 m (tools/support_fit.py prints which and how far; #1234); farther only on an answer (`supportGates` `placed`).",
   "poles": [
    {
     "id": "bridge@-735176,-1041554",
@@ -24270,7 +24270,7 @@
   ]
  },
  "supportGates": {
-  "note": "The overhead line's gates over both tracks (#1234): `stretches`, each with its `kind` (`arch`: Barrandov's round ones; `portal`: a bent tube with leaning legs) and a `line` along the track, x, y in the city frame (tools/geo.py); two supports across the track there are one gate, and nothing else stands between two of them. `twins`: the middles of arches that are two side by side with rungs between. `lone`: the one foot a source has of a gate whose other none has. `poles`: straight masts in such a stretch, no gate's feet, by their source's id.",
+  "note": "The overhead line's gates over both tracks (#1234): `stretches`, each with its `kind` (`arch`: Barrandov's round ones; `portal`: a bent tube with leaning legs) and a `line` along the track, x, y in the city frame (tools/geo.py); two supports across the track there are one gate, and nothing else stands between two of them. `twins`: the middles of arches that are two side by side with rungs between. `lone`: the one foot a source has of a gate whose other none has. `poles`: straight masts in such a stretch, no gate's feet, by their source's id. `placed`: the maintainer's own poles (`tractionPoles`) that a gate would move over 1 m or leave out for DPP's foot beside them, each with the answer (tools/gate_feet_review.py): `fit` true, it goes there; false, it stays; with none it stays.",
   "stretches": [
    {
     "kind": "arch",
@@ -24541,40 +24541,48 @@
    }
   ],
   "twins": [
-   [
-    -4295.2,
-    -5528.4
-   ],
-   [
-    -4230.4,
-    -5481.5
-   ],
-   [
-    -3430.2,
-    -5311.1
-   ],
-   [
-    -3369.1,
-    -5276.2
-   ],
-   [
-    -2384.6,
-    -5371.6
-   ],
-   [
-    -2300.9,
-    -5338.5
-   ],
-   [
-    -1922.7,
-    -4902.5
-   ]
+   {
+    "x": -4295.2,
+    "y": -5528.4,
+    "source": "orthophoto, looked at 2026-12-23, #1234: two arches side by side, rungs between"
+   },
+   {
+    "x": -4230.4,
+    "y": -5481.5,
+    "source": "orthophoto, looked at 2026-12-23, #1234: two arches side by side, rungs between"
+   },
+   {
+    "x": -3430.2,
+    "y": -5311.1,
+    "source": "orthophoto, looked at 2026-12-23, #1234: two arches side by side, rungs between"
+   },
+   {
+    "x": -3369.1,
+    "y": -5276.2,
+    "source": "orthophoto, looked at 2026-12-23, #1234: two arches side by side, rungs between"
+   },
+   {
+    "x": -2384.6,
+    "y": -5371.6,
+    "source": "orthophoto, looked at 2026-12-23, #1234: two arches side by side, rungs between"
+   },
+   {
+    "x": -2300.9,
+    "y": -5338.5,
+    "source": "orthophoto, looked at 2026-12-23, #1234: two arches side by side, rungs between"
+   },
+   {
+    "x": -1922.7,
+    "y": -4902.5,
+    "source": "orthophoto, looked at 2026-12-23, #1234: two arches side by side, rungs between"
+   }
   ],
   "lone": [
-   [
-    -4230.4,
-    -5481.5
-   ]
+   {
+    "x": -4230.4,
+    "y": -5481.5,
+    "source": "orthophoto, looked at 2026-12-23, #1234: an arch over both tracks, no source has its other foot"
+   }
   ],
   "poles": [
    {

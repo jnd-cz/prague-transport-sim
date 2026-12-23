@@ -1,0 +1,595 @@
+{
+ "schema": 1,
+ "issue": 1234,
+ "line": "city",
+ "title": "Gates' feet you placed that the build would move",
+ "rule": "Is the gate's foot at the green place?",
+ "findings": [
+  {
+   "kind": "gate feet",
+   "id": "gate-foot@3866.71,776.72",
+   "title": "2.8 m: DPP has a foot beside it",
+   "x": 3866.71,
+   "y": 776.72,
+   "mag": 2.81,
+   "status": "review",
+   "marks": [
+    {
+     "x": 3866.71,
+     "y": 776.72,
+     "color": "#c070ff",
+     "label": "your pole"
+    },
+    {
+     "x": 3867.0,
+     "y": 773.93,
+     "color": "#3ad15b",
+     "label": "where the build would have it"
+    },
+    {
+     "x": 3871.37,
+     "y": 753.87,
+     "color": "#3e9dff",
+     "label": "DPP's pole"
+    },
+    {
+     "x": 3864.79,
+     "y": 794.06,
+     "color": "#3e9dff",
+     "label": "DPP's pole"
+    },
+    {
+     "x": 3855.85,
+     "y": 772.07,
+     "color": "#3e9dff",
+     "label": "DPP's pole 256 07"
+    },
+    {
+     "x": 3853.28,
+     "y": 793.08,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3855.86,
+     "y": 774.5,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3860.11,
+     "y": 753.17,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3870.8,
+     "y": 756.08,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    }
+   ],
+   "options": [
+    "the green place is right",
+    "mine is right: it stays where I placed it",
+    "unsure"
+   ],
+   "info": "DPP's own survey has a foot of a portal 2.8 m from the pole you placed (purple). The build would keep DPP's (green) and leave yours out. The photo is laid on the ground, so on this bridge it can lie about 1 m aside. Until you answer, your pole stays where it is. \"Unsure\" writes nothing."
+  },
+  {
+   "kind": "gate feet",
+   "id": "gate-foot@3855.86,774.50",
+   "title": "2.4 m: DPP has a foot beside it",
+   "x": 3855.86,
+   "y": 774.5,
+   "mag": 2.43,
+   "status": "review",
+   "marks": [
+    {
+     "x": 3855.86,
+     "y": 774.5,
+     "color": "#c070ff",
+     "label": "your pole"
+    },
+    {
+     "x": 3855.85,
+     "y": 772.07,
+     "color": "#3ad15b",
+     "label": "where the build would have it"
+    },
+    {
+     "x": 3871.37,
+     "y": 753.87,
+     "color": "#3e9dff",
+     "label": "DPP's pole"
+    },
+    {
+     "x": 3864.79,
+     "y": 794.06,
+     "color": "#3e9dff",
+     "label": "DPP's pole"
+    },
+    {
+     "x": 3867.0,
+     "y": 773.93,
+     "color": "#3e9dff",
+     "label": "DPP's pole"
+    },
+    {
+     "x": 3853.28,
+     "y": 793.08,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3860.11,
+     "y": 753.17,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3866.71,
+     "y": 776.72,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3870.8,
+     "y": 756.08,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    }
+   ],
+   "options": [
+    "the green place is right",
+    "mine is right: it stays where I placed it",
+    "unsure"
+   ],
+   "info": "DPP's own survey has a foot of a portal 2.4 m from the pole you placed (purple). The build would keep DPP's (green) and leave yours out. The photo is laid on the ground, so on this bridge it can lie about 1 m aside. Until you answer, your pole stays where it is. \"Unsure\" writes nothing."
+  },
+  {
+   "kind": "gate feet",
+   "id": "gate-foot@3870.80,756.08",
+   "title": "2.3 m: DPP has a foot beside it",
+   "x": 3870.8,
+   "y": 756.08,
+   "mag": 2.28,
+   "status": "review",
+   "marks": [
+    {
+     "x": 3870.8,
+     "y": 756.08,
+     "color": "#c070ff",
+     "label": "your pole"
+    },
+    {
+     "x": 3871.37,
+     "y": 753.87,
+     "color": "#3ad15b",
+     "label": "where the build would have it"
+    },
+    {
+     "x": 3855.85,
+     "y": 772.07,
+     "color": "#3e9dff",
+     "label": "DPP's pole 256 07"
+    },
+    {
+     "x": 3866.29,
+     "y": 730.35,
+     "color": "#3e9dff",
+     "label": "DPP's pole 256 05"
+    },
+    {
+     "x": 3867.0,
+     "y": 773.93,
+     "color": "#3e9dff",
+     "label": "DPP's pole"
+    },
+    {
+     "x": 3855.86,
+     "y": 774.5,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3860.11,
+     "y": 753.17,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3866.34,
+     "y": 732.01,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3866.71,
+     "y": 776.72,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3876.45,
+     "y": 736.03,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    }
+   ],
+   "options": [
+    "the green place is right",
+    "mine is right: it stays where I placed it",
+    "unsure"
+   ],
+   "info": "DPP's own survey has a foot of a portal 2.3 m from the pole you placed (purple). The build would keep DPP's (green) and leave yours out. The photo is laid on the ground, so on this bridge it can lie about 1 m aside. Until you answer, your pole stays where it is. \"Unsure\" writes nothing."
+  },
+  {
+   "kind": "gate feet",
+   "id": "gate-foot@3860.11,753.17",
+   "title": "2.1 m: off square to its gate",
+   "x": 3860.11,
+   "y": 753.17,
+   "mag": 2.15,
+   "status": "review",
+   "marks": [
+    {
+     "x": 3860.11,
+     "y": 753.17,
+     "color": "#c070ff",
+     "label": "your pole"
+    },
+    {
+     "x": 3860.17,
+     "y": 751.02,
+     "color": "#3ad15b",
+     "label": "where the build would have it"
+    },
+    {
+     "x": 3871.37,
+     "y": 753.87,
+     "color": "#3e9dff",
+     "label": "DPP's pole"
+    },
+    {
+     "x": 3855.85,
+     "y": 772.07,
+     "color": "#3e9dff",
+     "label": "DPP's pole 256 07"
+    },
+    {
+     "x": 3866.29,
+     "y": 730.35,
+     "color": "#3e9dff",
+     "label": "DPP's pole 256 05"
+    },
+    {
+     "x": 3867.0,
+     "y": 773.93,
+     "color": "#3e9dff",
+     "label": "DPP's pole"
+    },
+    {
+     "x": 3855.86,
+     "y": 774.5,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3866.34,
+     "y": 732.01,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3866.71,
+     "y": 776.72,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3870.8,
+     "y": 756.08,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3876.45,
+     "y": 736.03,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    }
+   ],
+   "options": [
+    "the green place is right",
+    "mine is right: it stays where I placed it",
+    "unsure"
+   ],
+   "info": "This pole you placed (purple) is one foot of a portal. A portal stands square across the tracks, which puts the foot 2.1 m away (green). The photo is laid on the ground, so on this bridge it can lie about 1 m aside. Until you answer, your pole stays where it is. \"Unsure\" writes nothing."
+  },
+  {
+   "kind": "gate feet",
+   "id": "gate-foot@3876.45,736.03",
+   "title": "2.1 m: off square to its gate",
+   "x": 3876.45,
+   "y": 736.03,
+   "mag": 2.09,
+   "status": "review",
+   "marks": [
+    {
+     "x": 3876.45,
+     "y": 736.03,
+     "color": "#c070ff",
+     "label": "your pole"
+    },
+    {
+     "x": 3877.25,
+     "y": 734.1,
+     "color": "#3ad15b",
+     "label": "where the build would have it"
+    },
+    {
+     "x": 3884.65,
+     "y": 715.1,
+     "color": "#3e9dff",
+     "label": "DPP's pole"
+    },
+    {
+     "x": 3871.37,
+     "y": 753.87,
+     "color": "#3e9dff",
+     "label": "DPP's pole"
+    },
+    {
+     "x": 3866.29,
+     "y": 730.35,
+     "color": "#3e9dff",
+     "label": "DPP's pole 256 05"
+    },
+    {
+     "x": 3860.11,
+     "y": 753.17,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3866.34,
+     "y": 732.01,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3870.8,
+     "y": 756.08,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3874.38,
+     "y": 711.74,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3883.93,
+     "y": 716.23,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    }
+   ],
+   "options": [
+    "the green place is right",
+    "mine is right: it stays where I placed it",
+    "unsure"
+   ],
+   "info": "This pole you placed (purple) is one foot of a portal. A portal stands square across the tracks, which puts the foot 2.1 m away (green). The photo is laid on the ground, so on this bridge it can lie about 1 m aside. Until you answer, your pole stays where it is. \"Unsure\" writes nothing."
+  },
+  {
+   "kind": "gate feet",
+   "id": "gate-foot@3866.34,732.01",
+   "title": "1.7 m: DPP has a foot beside it",
+   "x": 3866.34,
+   "y": 732.01,
+   "mag": 1.66,
+   "status": "review",
+   "marks": [
+    {
+     "x": 3866.34,
+     "y": 732.01,
+     "color": "#c070ff",
+     "label": "your pole"
+    },
+    {
+     "x": 3866.29,
+     "y": 730.35,
+     "color": "#3ad15b",
+     "label": "where the build would have it"
+    },
+    {
+     "x": 3884.65,
+     "y": 715.1,
+     "color": "#3e9dff",
+     "label": "DPP's pole"
+    },
+    {
+     "x": 3871.37,
+     "y": 753.87,
+     "color": "#3e9dff",
+     "label": "DPP's pole"
+    },
+    {
+     "x": 3860.11,
+     "y": 753.17,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3870.8,
+     "y": 756.08,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3874.38,
+     "y": 711.74,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3876.45,
+     "y": 736.03,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3883.93,
+     "y": 716.23,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    }
+   ],
+   "options": [
+    "the green place is right",
+    "mine is right: it stays where I placed it",
+    "unsure"
+   ],
+   "info": "DPP's own survey has a foot of a portal 1.7 m from the pole you placed (purple). The build would keep DPP's (green) and leave yours out. The photo is laid on the ground, so on this bridge it can lie about 1 m aside. Until you answer, your pole stays where it is. \"Unsure\" writes nothing."
+  },
+  {
+   "kind": "gate feet",
+   "id": "gate-foot@3874.38,711.74",
+   "title": "1.3 m: off square to its gate",
+   "x": 3874.38,
+   "y": 711.74,
+   "mag": 1.34,
+   "status": "review",
+   "marks": [
+    {
+     "x": 3874.38,
+     "y": 711.74,
+     "color": "#c070ff",
+     "label": "your pole"
+    },
+    {
+     "x": 3874.07,
+     "y": 710.43,
+     "color": "#3ad15b",
+     "label": "where the build would have it"
+    },
+    {
+     "x": 3884.65,
+     "y": 715.1,
+     "color": "#3e9dff",
+     "label": "DPP's pole"
+    },
+    {
+     "x": 3866.29,
+     "y": 730.35,
+     "color": "#3e9dff",
+     "label": "DPP's pole 256 05"
+    },
+    {
+     "x": 3893.56,
+     "y": 696.5,
+     "color": "#3e9dff",
+     "label": "DPP's pole"
+    },
+    {
+     "x": 3866.34,
+     "y": 732.01,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3876.45,
+     "y": 736.03,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3883.93,
+     "y": 716.23,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3883.26,
+     "y": 691.34,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    }
+   ],
+   "options": [
+    "the green place is right",
+    "mine is right: it stays where I placed it",
+    "unsure"
+   ],
+   "info": "This pole you placed (purple) is one foot of a portal. A portal stands square across the tracks, which puts the foot 1.3 m away (green). The photo is laid on the ground, so on this bridge it can lie about 1 m aside. Until you answer, your pole stays where it is. \"Unsure\" writes nothing."
+  },
+  {
+   "kind": "gate feet",
+   "id": "gate-foot@3883.93,716.23",
+   "title": "1.3 m: DPP has a foot beside it",
+   "x": 3883.93,
+   "y": 716.23,
+   "mag": 1.34,
+   "status": "review",
+   "marks": [
+    {
+     "x": 3883.93,
+     "y": 716.23,
+     "color": "#c070ff",
+     "label": "your pole"
+    },
+    {
+     "x": 3884.65,
+     "y": 715.1,
+     "color": "#3ad15b",
+     "label": "where the build would have it"
+    },
+    {
+     "x": 3866.29,
+     "y": 730.35,
+     "color": "#3e9dff",
+     "label": "DPP's pole 256 05"
+    },
+    {
+     "x": 3893.56,
+     "y": 696.5,
+     "color": "#3e9dff",
+     "label": "DPP's pole"
+    },
+    {
+     "x": 3866.34,
+     "y": 732.01,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3874.38,
+     "y": 711.74,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3876.45,
+     "y": 736.03,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    },
+    {
+     "x": 3883.26,
+     "y": 691.34,
+     "color": "#ffffff",
+     "label": "another placed pole"
+    }
+   ],
+   "options": [
+    "the green place is right",
+    "mine is right: it stays where I placed it",
+    "unsure"
+   ],
+   "info": "DPP's own survey has a foot of a portal 1.3 m from the pole you placed (purple). The build would keep DPP's (green) and leave yours out. The photo is laid on the ground, so on this bridge it can lie about 1 m aside. Until you answer, your pole stays where it is. \"Unsure\" writes nothing."
+  }
+ ]
+}

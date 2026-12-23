@@ -45,13 +45,17 @@ class Fit(unittest.TestCase):
         self.assertIsNone(S.deck_lat(catenary.Decks([shapely.box(0, 5, 200, 9)]), t, 0, 100, 1))   # (the track on none)
 
 
-GATES = {"stretches": [{"kind": "arch", "name": "here", "line": [[0, 0], [200, 0]]}], "twins": [[100, 0]], "lone": [[150, 5]]}
+GATES = {"stretches": [{"kind": "arch", "name": "here", "line": [[0, 0], [200, 0]]}], "twins": [{"x": 100, "y": 0}], "lone": [{"x": 150, "y": 5}]}
 
 
 class Gates(unittest.TestCase):
     def test_two_feet_across_are_one_gate_square_at_dpps(self):
         p = pts((50, 5)) + pts((52, -5.4), source="truth") + pts((101, 5), (99, -5), (150, 5))
-        out, rep = S.fit(p, TRACK, [[]], None, GATES)
+        held, was = S.fit(p, TRACK, [[]], None, GATES)   # (the placed foot 2 m off: it stays, and so does its other, until answered)
+        self.assertEqual([q[:2] for q in held[:2]], [(50, 5), (52, -5.4)])
+        self.assertEqual([(i, what) for i, _, what in was["held"]], [(1, "a foot of a gate, here")])
+        self.assertEqual((held[1][3]["gate"], held[1][3]["across"]), ("arch", [50, 5]))
+        out, rep = S.fit(p, TRACK, [[]], None, {**GATES, "placed": [{"x": 52, "y": -5.4, "fit": True}]})
         self.assertEqual([g["kind"] for g in rep["gates"]], ["arch", "twin", "arch"])
         feet = [[tuple(round(v, 2) for v in q) for q in g["feet"]] for g in rep["gates"]]
         self.assertEqual(feet[0], [(50.0, 5.0), (50.0, -5.2)])     # (DPP's foot stands; the width the median of 10.4 and 10)
@@ -72,7 +76,11 @@ class Gates(unittest.TestCase):
 
     def test_a_foot_placed_beside_dpps_is_left_out_and_a_straight_mast_is_no_foot(self):
         p = pts((50, 5), (50, -5)) + pts((52.5, 5.2), (80, 5), (80, -5), source="truth") + pts((110, 5), (110, -5))
-        out, rep = S.fit(p, TRACK, [[]], None, {**GATES, "lone": [], "poles": [{"sid": "110,5"}, {"sid": "110,-5"}]})
+        gates = {**GATES, "lone": [], "poles": [{"sid": "110,5"}, {"sid": "110,-5"}]}
+        for stays in ({}, {"placed": [{"x": 52.5, "y": 5.2, "fit": False}]}):   # (the maintainer's: kept until the answer lets it go)
+            out, rep = S.fit(p, TRACK, [[]], None, {**gates, **stays})
+            self.assertEqual((rep["twice"], out[2][:2], rep["held"][0][:2]), ([], (52.5, 5.2), (2, (50, 5))))
+        out, rep = S.fit(p, TRACK, [[]], None, {**gates, "placed": [{"x": 52.5, "y": 5.2, "fit": True}]})
         self.assertEqual((rep["twice"], len(rep["gates"]), len(out)), ([2], 2, 6))
         self.assertEqual([q[3].get("gate") for q in out], ["arch"] * 4 + [None] * 2)
 

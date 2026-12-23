@@ -266,8 +266,14 @@ function legAt(kind, y) {
   return (y > y0 ? Math.sqrt(Math.max(0, R * R - (y - y0) ** 2)) : w + DIM.archIn * y / y0) - DIM.archTube / 2;
 }
 
-export const GATE_TRACK = 1.6; // m
-export const gateSag = (kind) => (kind === 'portal' ? DIM.portalSag : DIM.archSag);
+// between its legs a gate's span rope is tied this high over the rail (tools/tile_features.py GATE_OVER)
+const GATE_OVER = { 'gate:arch': 6.05, 'gate:twin': 6.05, 'gate:portal': 5.9 };
+const CURVED = 2000;       // m: a wider curve is straight for a gate's rods
+const world = (x, z, y) => new THREE.Vector3(x, z, -y);
+const supplyOf = (a) => /^(ÚD|NB) /.exec(a.rec?.label ?? '')?.[1] ?? null;
+const wireKey = (w) => `${w.at.x.toFixed(1)},${w.at.z.toFixed(1)}`;
+const GATE_TRACK = 1.6; // m
+const gateSag = (kind) => (kind === 'portal' ? DIM.portalSag : DIM.archSag);
 
 const MAKE = {
   'mast:three-step': (far) => steppedMast(DIM.threeStep, far),
@@ -404,6 +410,7 @@ export class SupportKit {
     for (const k of kind === 'twin' ? [-1, 1] : [0]) {
       const [P, M, N, Q] = [p, m, n, q].map((v) => v.clone().addScaledVector(f, k));
       this.ropes.push(P, M, M, N, N, Q);
+      this.lines.push({ P: [P, M, N, Q] });
       this.ropeEnd(P, M); this.ropeEnd(Q, N);
     }
   }
@@ -445,6 +452,73 @@ export class SupportKit {
       if (L > 1e-3) this.put('cable', P[i - 1], new THREE.Quaternion().setFromUnitVectors(X, d.divideScalar(L)), new THREE.Vector3(L, 1, 1), SHEATH);
     }
   }
+
+  // whether an anchor (src/tileOverhead.js spans) is a gate's foot
+  isGate(a) { return !!a && a.hz !== null && GATE_OVER[a.style] !== undefined; }
+
+  // a tile's gates, each drawn once with its span rope, by the tile of its foot farther west, whose record has the other's
+  // place in `ties` (13 of 81 stand across a tiles' border); over the arches each track's feeder line to the next one the
+  // build names (tools/tile_features.py gate_lines). How many
+  drawGates(supports) {
+    let n = 0;
+    for (const o of supports) {
+      const [x, y] = o.ties?.[0] ?? [], over = GATE_OVER[o.style];
+      if (over === undefined || (o.hz ?? null) === null || x === undefined || (x - o.x || y - o.y) < 0) continue;
+      const z = o.gz ?? o.hz - over, a = world(o.x, z, o.y), b = world(x, z, y);
+      this.gateSpan(o.style.slice(5), a, b, o.hz, over);
+      n++;
+      if (o.style === 'gate:portal') continue;
+      const p = this.linePoints(a, b, o.hz, over), next = o.ties[1];
+      this.lineSeat(p);
+      if (next) this.gateLines(p, this.linePoints(world(next[0], 0, next[1]), world(next[2], 0, next[3]), next[4], over));
+    }
+    return n;
+  }
+
+  // a wire under a gate, whose feet are a and b (one of them in this tile at least): hung, and fed where the gate is numbered so.
+  // `t` the track there, way(d) the track d m on. The rods lie to the outer side of a curve; on the straight, R over
+  // CURVED m, to the west: both tracks' to one side
+  gateWire(a, b, pair, wire, t, way) {
+    const kind = a.style.slice(5), y = a.hz - gateSag(kind);
+    for (const s of a === b ? [a] : [a, b]) if (supplyOf(s)) {
+      const over = GATE_OVER[s.style], z = s.gz ?? s.hz - over, [x2, y2] = s.rec.ties?.[0] ?? [s.x, s.y];
+      const p = this.ties(kind, world(s.x, z, s.y), world(x2, z, y2), s.hz, over).p, d = Math.hypot(wire.at.x - p.x, wire.at.z - p.z);
+      this.feed(s, pair ?? 'gate', wire, p, [[0, s.hz], [Math.max(0.5, d - 2 * GATE_TRACK), y], [d + 9, y]]);
+    }
+    const p = way(-12) || t, q = way(12) || t, turn = p.hx * q.hy - p.hy * q.hx;
+    const k = Math.abs(turn) > 24 / CURVED ? Math.sign(turn) : -(Math.sign(t.hy) || Math.sign(-t.hx));
+    this.gateHang(kind, wire, a.hz, world(t.hy * k, 0, -t.hx * k));
+  }
+
+  // a wire at a support DPP numbers as a section insulator's, ÚD, or a feeding point's, NB: the wires of the span or the arm
+  // (`rope` names it) that its record names first get the equipment, those it holds besides do not. `at` where the rope or the arm
+  // meets the support, `line` the heights of what carries the cables, [[m from the support, height], ...]; `end`, a rope's
+  // other end: the cables hang on a rope of their own over it
+  feed(a, rope, wire, at, line, end = null) {
+    const kind = supplyOf(a);
+    if (!kind) return;
+    const k = `${a.x},${a.y}|${rope}`;
+    if (!this.fed.has(k)) this.fed.set(k, { a, kind, at, line, end, own: false, wires: [] });
+    const f = this.fed.get(k);
+    f.own ||= a.own; f.wires.push(wire);
+  }
+
+  // the supply of the tile's supports (`poles`: "x,y" -> { zg }, a mast's foot): how many of each kind. One insulator a
+  // wire: a span may have a ÚD at both its ends
+  supplies(poles) {
+    const n = { 'ÚD': 0, NB: 0 };
+    for (const f of this.fed.values()) {
+      if (!f.own) continue;
+      const wires = f.wires.filter((w) => { const k = f.kind + wireKey(w); return !this.done.has(k) && this.done.add(k); });
+      if (!wires.length) continue;
+      this.supply(f.kind, f.at, this.isGate(f.a) ? null : world(f.a.x, f.a.gz ?? poles.get(`${f.a.x},${f.a.y}`)?.zg ?? f.at.y - 6.74, f.a.y), wires, f.line, f.end);
+      n[f.kind]++;
+    }
+    return n;
+  }
+
+  // a section insulator hangs by its own V: the height of its hook over the wire, where the wire has one
+  hookAt(wire) { return this.done.has(`ÚD${wireKey(wire)}`) ? DIM.hook : undefined; }
 
   // the supply at a support: `kind` 'ÚD' (a section insulator in each wire, the cables bridging it, the sign between the
   // wires) or 'NB' (a feeding point, a cable to each wire). `at` where the rope or the arm meets the support, `foot` its

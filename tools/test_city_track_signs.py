@@ -12,7 +12,7 @@ Opened before line 9's speed switch R07 (Kotlářka, edge 296, the way to the sw
 - the route's diagnostic boards are hidden, and shown after F8;
 - the signs hang from the overhead line's spans (the user, 2026-12-14): of the boards at least HUNG_MIN of the records
   find a span (236 of 289 on 2026-12-14: the rest have only an arm from the left, or a span on the side of the board
-  that would mislead, or none near), and so do R07's plate and call.
+  that would mislead, or none near), and so do R07's plate and call; each one's rod ends on the rope the tiles draw (#1234).
 `--shots DIR`: a picture from the cab at R07's plate and at three boards (a restriction, a warning, a higher speed).
 """
 import argparse
@@ -64,7 +64,13 @@ STATE = r"""() => {
   }
   const hungEl = {};
   for (const o of T.drawn.values()) if (['plate', 'call'].includes(o.userData.trackSign)) hungEl[o.userData.trackSign] = !!o.userData.hung;
-  return { ...T.counts(), spanned: T.spanned(), hungEl, near: near.length, missing: near.filter((r) => !T.drawn.has(r.id)).map((r) => r.id).slice(0, 5), far: far.length, el };
+  // (each hung sign's rod against the rope the tiles draw there, m; those whose rope is known)
+  const rods = [];
+  for (const o of T.drawn.values()) {
+    const rope = o.userData.hung && window.tileObjects.ropeOver(o.position.x, -o.position.z);
+    if (rope) rods.push(+(o.position.y + o.userData.boardTop + o.userData.rod - rope).toFixed(3));
+  }
+  return { ...T.counts(), rods, spanned: T.spanned(), hungEl, near: near.length, missing: near.filter((r) => !T.drawn.has(r.id)).map((r) => r.id).slice(0, 5), far: far.length, el };
 }""".replace("NEAR", str(NEAR)).replace("AWAY", str(AWAY))
 
 
@@ -135,6 +141,7 @@ def main():
     b = r["spanned"].get("board", [0, 1])
     check(b[0] >= HUNG_MIN * b[1], f"boards hung from a span: {b[0]} of {b[1]}")
     check(r["hungEl"] == {"plate": True, "call": True}, f"R07's plate and call hung from a span: {r['hungEl']}")
+    check(r["rods"] and max(map(abs, r["rods"])) < 0.02, f"hung signs' rods against the ropes they hang from, m: {r['rods']}")
     check(r["distants"] >= 1, f"the route's distant signals: {r['distants']}")
     check(r["diagnostic"] > 0 and not r["diagShown"] and f8["diagShown"], f"the diagnostic boards: {r['diagnostic']}, shown {r['diagShown']}, after F8 {f8['diagShown']}")
     radios = rr["records"].get("radio", 0)

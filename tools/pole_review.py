@@ -72,7 +72,9 @@ READER = ("tools/pole_review.py: a placed pole is a support known, its gap close
 NOTE = ("The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` "
         "each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame "
         "(tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole "
-        "placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire.")
+        "placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire. On a "
+        "bridge and at a gate the build moves a placed pole across the track onto its row, by at most 1 m (tools/support_fit.py "
+        "prints which and how far; #1234); farther only on an answer (`supportGates` `placed`).")
 
 
 def archive_points(raw, frame, kods):

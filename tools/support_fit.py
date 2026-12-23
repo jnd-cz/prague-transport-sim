@@ -20,6 +20,10 @@ foot where one of the two is DPP's, else at the feet's middle; on a bridge its f
 where both feet are DPP's and the median of the gates round it otherwise. A foot no source has is set across from its other,
 one placed by hand beside DPP's own (SAME_FOOT) is left out.
 
+**A pole the maintainer placed** (data/truth.json `tractionPoles`) moves by HOLD m at most unseen: where a gate would move
+one farther, or leave it out for DPP's foot beside it, it stays where it was placed, its gate askew, until its card is
+answered (tools/gate_feet_review.py; the answers `supportGates` `placed`: `fit` true, or false for one that stays).
+
 A moved point keeps its source and its id, so what the source says is still found by it. The gate goes into the point's meta
 (`gate`: arch, twin or portal; `across`: its other foot), from which tools/catenary.py stands no other support between two
 gates (GATE_GAP) and names the style.
@@ -44,6 +48,7 @@ GATE_NEAR = 9.5     # m: a support this near a gates' stretch's line may be a ga
 GATE_SKEW = 3.0     # m along the track: two feet this near across from each other are one gate
 GATE_WIDE = (8.5, 13.0)  # m between a gate's feet
 SAME_FOOT = 3.0     # m: a foot placed by hand this near one of DPP's is that one (gates stand 20 m and more apart)
+HOLD = 1.0          # m: a pole the maintainer placed moves farther only on the maintainer's answer
 GATE_ROUND = 3      # gates each way whose median width one has whose own is not surveyed on both feet
 TWIN_NEAR = 2.5     # m: a twin's place in data/truth.json from its gate's middle; a lone foot's from its support
 LAMP = "dtmpoints:lamp"
@@ -128,7 +133,8 @@ def fit(points, pts, spans, decks, gates=None, arms=None):
     """(the points, the report): Survey's points (x, y, wall, meta) with those on bridges on their rows and the gates' feet
     square; pts the edges' points, spans the bridges per edge, decks a catenary.Decks, gates data/truth.json's
     `supportGates`, arms its `supportArms` (each such point's meta gets `alone`: tools/catenary.py hangs no span from it).
-    The report: {"rows": {key: distance}, "moved": [...], "left": [...], "gates": [...], "twice": [...]}."""
+    The report: {"rows": {key: distance}, "moved": [...], "left": [...], "gates": [...], "twice": [...], "held": [(a placed
+    pole's index, where the fit has it, what it is there)], answered or not}."""
     alone = {q["sid"] for q in (arms or {}).get("poles", ())}
     points = [(*q[:3], {**q[3], "alone": True}) if q[3]["sid"] in alone else q for q in points]
     tracks, out = Tracks(pts), list(points)
@@ -149,13 +155,23 @@ def fit(points, pts, spans, decks, gates=None, arms=None):
             place[i][3:] = [(e, k, side), edge - abs(lat)]
             at.append(((e, k, side), meta["source"], edge - abs(lat)))
     row = rows(at)
-    rep = {"rows": row, "moved": [], "left": [], "gates": []}
+    rep = {"rows": row, "moved": [], "left": [], "gates": [], "held": []}
     feet = set()
+
+    def stays(i, to, what):
+        """Whether a placed pole the fit has farther off than HOLD, at `to`, stays: no answer lets it go."""
+        if i is None or points[i][3]["source"] != "truth" or math.dist(points[i][:2], to) <= HOLD:
+            return False
+        rep["held"].append((i, to, what))
+        got = next((q for q in (gates or {}).get("placed", ()) if math.dist(points[i][:2], (q["x"], q["y"])) < 0.05), None)
+        return not (got and got["fit"])
     for g in find_gates(points, place, tracks, gates or {}, twice := set()):
         got = square(g, points, place, tracks, spans, decks, row)
         if got is None:
             rep["left"].append((g["a"], "a gate with no width"))
             continue
+        if any([stays(i, p, f"a foot of a gate, {g['name']}") for i, p in got]):
+            got = [(i, p if i is None else points[i][:2]) for i, p in got]
         for (i, (x, y)), (_, other) in zip(got, got[::-1]):
             meta = {**(points[i][3] if i is not None else {"source": "truth", "sid": f"foot:{x:.1f},{y:.1f}"}),
                     "gate": g["kind"], "across": [round(v, 3) for v in other]}
@@ -165,6 +181,11 @@ def fit(points, pts, spans, decks, gates=None, arms=None):
                 feet.add(i)
                 out[i] = (x, y, False, meta)
         rep["gates"].append({**g, "feet": [p for _, p in got]})
+    for i in sorted(twice):
+        foot = min((points[j][:2] for j in place if points[j][3]["source"] == "dtm-ti-wms"), key=lambda p: math.dist(p, points[i][:2]))
+        if stays(i, foot, "DPP's foot a second time"):
+            twice.discard(i)
+            feet.add(i)
     rep["twice"] = sorted(twice)
     for i, (e, m, lat, key, d) in place.items():
         if i in twice or i in feet or key is None or points[i][3]["source"] == LAMP:
@@ -188,8 +209,7 @@ def find_gates(points, place, tracks, gates, twice):
     other along the stretches of `gates`. Into `twice` go the placed feet that are one of DPP's a second time."""
     import shapely
     out, used = [], set()
-    lone = [tuple(q) for q in gates.get("lone", ())]
-    twins = [tuple(q) for q in gates.get("twins", ())]
+    lone, twins = ([(q["x"], q["y"]) for q in gates.get(k, ())] for k in ("lone", "twins"))
     straight = {q["sid"] for q in gates.get("poles", ())}
 
     def near(q, x, y):
@@ -306,6 +326,9 @@ def main():
         mv = [math.hypot(points[i][0] - p[0], points[i][1] - p[1]) for g in gs for i, p in zip((g["a"], g["b"]), g["feet"]) if i is not None]
         w = [math.dist(*g["feet"]) for g in gs]
         print(f"| {name} | {kind} | {len(gs)} | {statistics.median(sk):.2f} | {max(sk):.2f} | {statistics.median(mv):.2f} | {max(mv):.2f} | {min(w):.2f}-{max(w):.2f} |")
+    print("\nplaced by the maintainer, and over HOLD m from where the fit has them (the review's):")
+    for i, to, what in rep["held"]:
+        print(f"  {points[i][3]['sid']}: {math.dist(points[i][:2], to):.2f} m off, {what}")
     print("\nleft where they are:")
     for i, why, *rest in rep["left"]:
         x, y, _, meta = points[i]

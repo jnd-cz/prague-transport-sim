@@ -297,17 +297,24 @@ export function signalCost(tramHeads = 6, cars = 12, walkers = 16) {
 }
 
 // The ends of ropes, hangers and Vs that hold nothing: each has to lie on the contact wire, on another rope, on a plain
-// bracket's tube or at a support's place, within 1 cm. And the hangers left between a rope and its wire's V, m
+// bracket's tube or at a support's place, within 1 cm; at a support's place
+// it has to be at a height the build ties a span at there (with the models up to 0.5 m over it: the cables' own rope). And the hangers left between a rope and its wire's V, m
 export function hanging(P, rec, sup = null) {
   const lines = (o) => { const a = o.meshes.find((m) => m.isLineSegments).geometry.attributes.position, s = []; for (let i = 0; i < a.count; i += 2) s.push([0, 1].map((k) => V(a.getX(i + k), a.getY(i + k), a.getZ(i + k)))); return s; };
+  // (an anchor with no height of its own takes its span's other's)
+  const ends = new Map(), each = (r) => [[r.edge, r.span, 0, 0, r.hz], ...(r.also || [])];
+  for (const r of rec) for (const [e, m, , , h] of each(r)) ends.set(`${e}:${m}`, [...(ends.get(`${e}:${m}`) || []), h]);
+  const heights = (r) => each(r).flatMap(([e, m, , , h]) => (Number.isFinite(h) ? [h] : ends.get(`${e}:${m}`).filter(Number.isFinite)));
   const o = buildOverhead(P, rec, sup), all = lines(o), first = lines(buildOverhead(P, [])).length, M = new THREE.Matrix4();
   const tubes = sup ? [] : o.meshes.filter((m) => m.isInstancedMesh && m.count === o.tubes && m.geometry.parameters.height === 1).flatMap((m) => Array.from({ length: m.count }, (_, i) => { m.getMatrixAt(i, M); return [V(0, -0.5, 0).applyMatrix4(M), V(0, 0.5, 0).applyMatrix4(M)]; }));
+  const tied = (e) => rec.some((r) => (Math.hypot(r.x - e.x, -r.y - e.z) < 0.02 || r.ties?.some((t) => Math.hypot(t[0] - e.x, -t[1] - e.z) < 0.02))
+    && heights(r).some((h) => e.y > h - 0.01 && e.y < h + (sup ? 0.5 : 0.01)));
   const segs = [...all, ...tubes].map((s) => new THREE.Line3(...s)), box = segs.map((s) => new THREE.Box3().setFromPoints([s.start, s.end]).expandByScalar(0.01)), q = V(0, 0, 0), loose = [], drops = [];
   for (let i = first; i < all.length; i++) {
     const [a, b] = all[i];
     if (Math.hypot(a.x - b.x, a.z - b.z) < 1e-4) drops.push(a.distanceTo(b));
     for (const e of [a, b]) {
-      if (rec.some((r) => Math.hypot(r.x - e.x, -r.y - e.z) < 0.02 || r.ties?.some((t) => Math.hypot(t[0] - e.x, -t[1] - e.z) < 0.02))) continue;
+      if (tied(e)) continue;
       if (!segs.some((s, k) => k !== i && box[k].containsPoint(e) && s.closestPointToPoint(e, true, q).distanceTo(e) < 0.01)) loose.push([e.x, e.y, e.z].map((v) => +v.toFixed(2)));
     }
   }
@@ -325,7 +332,20 @@ export function ropes() {
   const sup = (r, f, slip, side, style, both = true) => { const z = 200 + 2 * f; return { kind: 'catenary_pole', x: r * Math.cos(f + slip), y: r * Math.sin(f + slip), gz: z, style, edge: 0, span: 25 * f, side, lat: Math.abs(r - 25), hz: z + 0.1 + HANG,
     also: both ? [[1, 28 * f, side, Math.abs(r - 28), z + 0.1 + HANG]] : [] }; };
   const spans = [0.3, 0.7, 1.1].flatMap((f) => [sup(19, f, -0.08, 1, 'span'), sup(35, f, 0.08, -1, 'span')]), arms = [0.5, 0.9].map((f) => sup(20.5, f, 0.03, 1, 'arm'));
-  return { plain: hanging(P, [...spans, ...arms]), models: hanging(P, spans, supports),
+  // (a rope whose record names a track it does not cross: run to its wire all the same, and counted)
+  const astray = [sup(19, 0.3, -0.08, 1, 'span'), sup(35, 0.3, 0.08, -1, 'span')];
+  for (const r of astray) r.also[0][1] = 28 * 0.7;
+  // (ropes over up to six wires at any heights under the line between their ends: none bends downwards, none lies lower
+  // over a wire than ROPE_LEAST)
+  let seed = 7, sag = Infinity, over = Infinity;
+  const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (let i = 0; i < 20000; i++) {
+    const L = 8 + 30 * rnd(), za = 6.2 + 1.2 * rnd(), zb = za + rnd() - 0.5, hangs = Array.from({ length: 1 + Math.floor(6 * rnd()) }, () => ({ d: 0.5 + (L - 1) * rnd(), w: 4.2 + 1.3 * rnd() })).sort((p, q) => p.d - q.d);
+    const ys = ropeHeights(L, za, zb, hangs), p = [[0, za], ...hangs.map((h, k) => [h.d, ys[k]]), [L, zb]];
+    hangs.forEach((h, k) => { over = Math.min(over, ys[k] - h.w); });
+    for (let k = 1; k + 1 < p.length; k++) { const [a, b, c] = [p[k - 1], p[k], p[k + 1]]; sag = Math.min(sag, a[1] + (c[1] - a[1]) * (b[0] - a[0]) / (c[0] - a[0]) - b[1]); }
+  }
+  return { plain: hanging(P, [...spans, ...arms]), models: hanging(P, spans, supports), astray: hanging(P, astray), random: { sag: +sag.toFixed(6), over: +over.toFixed(3) },
     heights: [[[5, 5.34], [8, 5.34]], [[5, 5.34], [8, 5.5], [11, 5.34]], [[1.5, 5.34]], [[6, 4.5]]].map((h) => ropeHeights(16, HANG, HANG, h.map(([d, w]) => ({ d, w }))).map((v) => +v.toFixed(3))) };
 }
 async function tileParts(name) {
