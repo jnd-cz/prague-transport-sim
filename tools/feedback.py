@@ -574,7 +574,7 @@ def perf_table(got):
             out.append(f"    mirror ms: fresh {r.get('freshMs')} ({r.get('fresh')}), cached {r.get('cachedMs')} ({r.get('cached')})")
         if p.get("parts"):
             out.append(f"{'':4}{parts(p)}")
-        if any(k in p for k in ("outsideMs", "longFrames", "longTasks", "tileFetch")):
+        if any(k in p for k in ("outsideMs", "longFrames", "longTasks", "tileFetch", "files")):
             out.append(f"{'':4}{outside(p)}")
         if p.get("tiles"):
             out.append(f"{'':4}{tiles(p)}")
@@ -674,9 +674,59 @@ def outside(p):
     tf = p.get("tileFetch")
     if tf:
         out.append(f"tile files {tf.get('n')} ({tf.get('cached')} cached), {tf.get('mb')} MB, {tf.get('ms')} ms (p90 {tf.get('p90')})")
+    if p.get("files"):
+        out.append(files(p))
     if "gc" in p:
         out.append("gc " + (f"{p['gc'].get('n')}, {p['gc'].get('mb')} MB" if p["gc"] else "?"))
     return " · ".join(out)
+
+
+FILE_KINDS = ("code", "data", "timetable", "tiles", "assets", "other")
+
+
+def files(p):
+    """How the page's files came since it loaded (src/perf.js Outside.filesNow, #339), on one part of the line:
+    "files: code 165 (0 cache, 163 unchanged, 2 new, 0.1 MB) · tiles 40 (0, 38, 2, 0.4 MB); unchanged 3.2 s, new 1.1 s"
+    (cache: from the browser's cache with no request; unchanged: asked and answered 304; new: downloaded; the times
+    are the requests' added up, which overlap). "(partial)" where the browser's record was full before it was read."""
+    f = p.get("files") or {}
+    parts, same, new = [], 0, 0
+    for i, k in enumerate(k for k in FILE_KINDS if isinstance(f.get(k), dict)):
+        v = f[k]
+        n = sum(v.get(x) or 0 for x in ("cache", "same", "new", "unknown"))
+        inner = f"{v.get('cache')} cache, {v.get('same')} unchanged, {v.get('new')} new" if i == 0 else f"{v.get('cache')}, {v.get('same')}, {v.get('new')}"
+        parts.append(f"{k} {n} ({inner}, {v.get('mb')} MB)")
+        same += v.get("sameMs") or 0
+        new += v.get("newMs") or 0
+    return (f"files{' (partial)' if f.get('partial') else ''}: " + " · ".join(parts)
+            + f"; unchanged {round(same / 1000, 1)} s, new {round(new / 1000, 1)} s")
+
+
+def files_summary(got):
+    """One line over the notes that count their files (#339): how many loads found the site's files in the browser
+    (nine in ten of its code, data and tiles from the cache or answered unchanged), and the files of all of them.
+    got: [(site, note)] as notes() gives; "" where no note counts them."""
+    loads, held, tot = 0, 0, {"cache": 0, "same": 0, "new": 0, "mb": 0.0}
+    for _, n in got:
+        p = n.get("perf") or n.get("perftest") or {}
+        f = p.get("files") if isinstance(p, dict) else None
+        if not isinstance(f, dict):
+            continue
+        own = [f[k] for k in ("code", "data", "tiles") if isinstance(f.get(k), dict)]
+        have = sum((v.get("cache") or 0) + (v.get("same") or 0) for v in own)
+        every = have + sum(v.get("new") or 0 for v in own)
+        if not every:
+            continue
+        loads += 1
+        held += have >= 0.9 * every
+        for v in own:
+            for k in ("cache", "same", "new"):
+                tot[k] += v.get(k) or 0
+            tot["mb"] += v.get("mb") or 0
+    if not loads:
+        return ""
+    return (f"files in the browser (#339): {held} of {loads} loads had nine in ten of the site's files already; in all "
+            f"{tot['cache']} from the cache, {tot['same']} answered unchanged, {tot['new']} downloaded, {round(tot['mb'], 1)} MB over the wire")
 
 
 def hitches(p, most=3):
@@ -763,6 +813,8 @@ def main(argv=None):
         return
     if args.perf:
         print("\n".join(perf_table(got)))
+        if line := files_summary(got):
+            print(line)
         return
     st = states(got)
     if args.open:
