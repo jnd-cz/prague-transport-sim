@@ -82,7 +82,8 @@ SURVEY_GAP = 1.9  # intervals: a gap between surveyed spans longer than this get
                   # the rule stood poles in gaps of 37.5-47.5 m that have none: IPR's photo shows no support in 32 of 34 such
                   # gaps sampled over the city, a wire 2 m from the rule's in one, 9 m from it in one (#1487, 2026-12)
 SURVEY_GAP_CURVE = 1.5  # intervals: the same on a curve (an interval under the straight's): the sample had none there, and
-                        # the wire between two poles 23 m apart on a curve of 40 m would hang 1.6 m off the track's middle
+                        # the wire between two poles 23 m apart on a curve of 40 m would hang 1.6 m off the track's middle.
+                        # Between two walls too: every gap sampled had poles, and no photo from above shows a rosette
 STRAIGHT = 25  # m: the interval on the straight (`interval`)
 OTHER_ALONE = 20.0  # m: another owner's overhead line pole with a DPP pole this near is a lamp or DPP's own (`alone`)
 FOLD = 1.0  # m: a rule's support this near another of its kind is that one (`fold`)
@@ -355,8 +356,8 @@ class Rule:
         R = self.radius_at(s)
         return 12 if R < 50 else 18 if R < 100 else STRAIGHT
 
-    def fill(self, marks):
-        """The rule's stations round the surveyed ones (`marks`, sorted): in a gap of over SURVEY_GAP intervals
+    def fill(self, marks, gap=None):
+        """The rule's stations round the surveyed ones (`marks`, sorted): in a gap of over `gap` (SURVEY_GAP) intervals
         (SURVEY_GAP_CURVE on a curve), spans spaced evenly across it, about an interval apart; before the first and after
         the last, on at the interval to the route's ends (the rule's first station at 8 m)."""
         out = []
@@ -367,7 +368,7 @@ class Rule:
         out.reverse()
         for a, b in zip(marks, marks[1:]):
             iv = self.interval((a + b) / 2)
-            if b - a > (SURVEY_GAP if iv >= STRAIGHT else SURVEY_GAP_CURVE) * iv:
+            if b - a > ((gap or SURVEY_GAP) if iv >= STRAIGHT else SURVEY_GAP_CURVE) * iv:
                 n = round((b - a) / iv)
                 out += [a + (b - a) * k / n for k in range(1, n)]
         s = marks[-1] + self.interval(marks[-1])
@@ -504,7 +505,9 @@ class Rule:
                 if a:
                     out.append((s, side, a))
                     got.setdefault(s, {})[side] = a
-        fills = self.fill(marks) if marks else self.stations()
+        # (a gap of SURVEY_GAP_CURVE to SURVEY_GAP intervals takes the rule's span only where it hangs from two walls)
+        fills = self.fill(marks, SURVEY_GAP_CURVE) if marks else self.stations()
+        walls = set(fills) - set(self.fill(marks)) if marks else ()
         near = spare.along(self.route, SPARE_LAT) if spare is not None else []
         if nodes and marks:
             # (a gap with a pole past the outer track at both its ends on both sides, as the drawing has them: between
@@ -525,6 +528,8 @@ class Rule:
             L, R = self.anchor(s, 1), self.anchor(s, -1)
             cl, cr = self.centre_at(s, 1), self.centre_at(s, -1)   # (a loop's centre pole: a radial span from it)
             L, R = cl or L, cr or R
+            if s in walls and not (L and R and L[0] and R[0]):
+                continue
             if L and R:
                 tl = self.tracks_lat(s)
                 fl, fr = L[1] - max(tl), R[1] - (-min(tl))
