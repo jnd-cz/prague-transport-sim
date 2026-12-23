@@ -481,11 +481,25 @@ QUEUE = 3  # (the version of the queue's rules a ticket was written by, #856: 0 
 
 
 def turn_key(jobs, now=None, records=None):
-    """The key the waiting jobs take their turns by (#856): their queue time while a waiting job of a queue older than
-    #851 (version 0) is among `jobs`, which orders by it alone; else rank()."""
-    if any(j["state"] == "waiting" and queue_version(j) == 0 for j in jobs):
+    """The key the waiting jobs take their turns by, over all of them (`jobs`, the asking one's own ticket too): the rule
+    of the oldest queue version waiting, which every later one knows, so that two checkouts never each take themselves
+    for the first (#856, #735). Version 0: the queue time alone; 1 and 2: rank_by_wait(); this one: rank(), a long job's
+    place never before that of a long one queued earlier (held for the night, that one may count from a later time)."""
+    records = history() if records is None else records
+    waiting = [j for j in jobs if j["state"] == "waiting"]
+    oldest = min((queue_version(j) for j in waiting), default=QUEUE)
+    if oldest == 0:
         return lambda j: (j.get("t") or 0, j["pid"])
-    return lambda j: rank(j, now, records)
+    if oldest < 3:
+        return lambda j: rank_by_wait(j, now, records)
+    longs = [(j.get("t") or 0, j["pid"], rank(j, records)[0]) for j in waiting if not is_short(j, records)]
+
+    def key(j):
+        place, t, pid = rank(j, records)
+        if not is_short(j, records):
+            place = max([place] + [p for t1, pid1, p in longs if (t1, pid1) < (t, pid)])
+        return place, t, pid
+    return key
 
 
 def queue_version(j):
@@ -493,16 +507,30 @@ def queue_version(j):
     return j.get("queue", 1 if "held" in j else 0)
 
 
-def rank(j, now=None, records=None):
-    """A waiting job's place among the waiting ones (#851, #735), as a sortable tuple: by its queue time, a long one's
-    (over SHORT, or its time not known) taken PASS_MAX later. So a short job goes before every long one queued up to
-    PASS_MAX before it, and keeps that place however long both wait; a long one is passed by no short job queued later
-    than that, and by no other long one queued after it. A job held for the night counts from the night's start (freed):
-    till then it was in nobody's way, and by its own time it would pass every short one the moment it is let go. The
-    place does not move with the clock (now: kept for the callers): until #735 a long job took the first one the moment it
-    had waited PASS_MAX, and four 1 min jobs queued before that would have waited out a 143 min rebuild."""
-    e, t = job_expect(j, records), j.get("t") or 0
-    return (t if e and e <= SHORT else max(t, j.get("freed") or 0) + PASS_MAX, t, j["pid"])
+def is_short(j, records=None):
+    e = job_expect(j, records)
+    return bool(e and e <= SHORT)
+
+
+def rank_by_wait(j, now=None, records=None):
+    """The place by the queue's versions 1 and 2 (#851): first the long jobs that have waited PASS_MAX, then the short
+    ones, then the rest; in each, first come first."""
+    now = time.time() if now is None else now
+    short = is_short(j, records)
+    cls = 0 if now - (j.get("t") or now) >= PASS_MAX and not short else 1 if short else 2
+    return cls, j.get("t") or 0, j["pid"]
+
+
+def rank(j, records=None):
+    """A waiting job's own place among the waiting ones (#735; turn_key() orders by it), as a sortable tuple: its queue
+    time, a long one's (over SHORT, or its time not known) taken PASS_MAX later. So a short job goes before every long
+    one queued up to PASS_MAX before it, and keeps that place however long both wait; one queued later than that waits
+    for the long one. Towards the short ones a job held for the night counts from the start of the night that first let
+    it go (freed): till then it was in nobody's way, and by its own time it would pass them all at that moment. The
+    place does not move with the clock: before, a long job took the first one the moment it had waited PASS_MAX, and
+    four 1 min jobs queued before that would have waited out a 143 min rebuild."""
+    t = j.get("t") or 0
+    return (t if is_short(j, records) else max(t, j.get("freed") or 0) + PASS_MAX), t, j["pid"]
 
 
 def history_path():
@@ -818,7 +846,7 @@ class HeavyJob:
         self.limits = os.environ.get(NOLIMIT) != "1" if limits is None else limits
         self.day = os.environ.get(DAY) == "1" if day is None else day  # (may run long by day: the maintainer's word, #851)
         self.parked = ""  # (why it waits for the night, "" when it does not)
-        self.freed = None  # (the start of the night that let it go: rank())
+        self.freed = None  # (the start of the night that first let it go: rank())
         self.still, self.told_still = None, False  # (since when nothing ran while it waited; said once, #854)
         self._said = None  # (the wait last said: (the jobs ahead, its estimated start or None), wait_line())
         self.own = False  # (holds a turn of its own: watched, recorded)
@@ -1050,11 +1078,11 @@ class HeavyJob:
         now, records = time.time(), history()
         jobs = queued_turns()  # (a step in another job's turn is that job's, #844)
         others = [j for j in jobs if not own_turn(j) and not j.get("held")]  # (held for the night: ahead of none, #851)
-        # (with a job of a queue older than #851 waiting, first come first served: its own order, so neither waits for
-        # the other, #856; else by rank(), the short ones first, #851)
-        key = turn_key(others, now, records)
-        me = key({"t": self.t, "pid": os.getpid(), "expect": self.expect_s, "kind": self.kind,
-                  "freed": self.freed})
+        # (this job's own ticket among them: each job orders the same set by the same rule, #856, #735)
+        mine = {"t": self.t, "pid": os.getpid(), "expect": self.expect_s, "kind": self.kind, "freed": self.freed,
+                "state": "waiting", "queue": QUEUE}
+        key = turn_key([*others, mine], now, records)
+        me = key(mine)
         self.why = ""
         # (nothing runs and this job still waits: from STALL s on it waits only for the jobs queued before it by their
         # time, the order every version of the queue keeps. A checkout's queue of another version orders otherwise, and
@@ -1164,9 +1192,11 @@ class HeavyJob:
                 time.sleep(self.POLL)
                 continue
             if self.parked:
-                self.parked, self.freed = "", night_since(now)
+                self.parked, self.freed = "", self.freed or night_since(now)  # (the first night: a second does not start again)
                 self._write("waiting")
                 self._said = None
+            if not os.path.exists(self.path):  # (removed for a dead job's of the same pid between a look and its end, #735)
+                self._write("waiting")
             if not (ahead := self.ahead()):
                 break
             if guessed is None or now - guessed >= self.LOOK or self._key(ahead) != (self._said or (None,))[0]:
