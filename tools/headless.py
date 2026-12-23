@@ -119,6 +119,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.stdout.reconfigure(encoding="utf-8")
 
 # the page-side call per check; `seed` is substituted (static lints take none)
+# (a static check starts a shift and reads its world 2 s after it is there: 2 s after the click alone, 8 pages loading at once
+# had none yet, 'start a shift first', #735. Each text whole: tools/tiers.py reads them without running this file)
 CALLS = {
     "u3": "const { run } = await import('/tools/bench/u3.js'); return await run(SEED);",
     "redruns": "const { run } = await import('/tools/bench/redruns.js'); return await run(SEED);",
@@ -137,28 +139,28 @@ CALLS = {
     "load10": "const { run } = await import('/tools/bench/stops.js'); return await run(SEED, { load: 0.1 });",
     "load90": "const { run } = await import('/tools/bench/stops.js'); return await run(SEED, { load: 0.9 });",
     "traffic": "const { trafficRun } = await import('/tools/traffic_lint.js'); return await trafficRun({ seed: SEED });",
-    "lint": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+    "lint": "await (await import('/tools/bench/shift.js')).startShift({ timeout: 120 }); await new Promise((r) => setTimeout(r, 2000));"
             "const { lint } = await import('/tools/lint.js'); return await lint({ save: false });",
-    "canted": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+    "canted": "await (await import('/tools/bench/shift.js')).startShift({ timeout: 120 }); await new Promise((r) => setTimeout(r, 2000));"
               "const { cantedRailVisibility, buriedRails } = await import('/tools/lint.js'); "
               "const b = buriedRails(window.game, window.world); "
               "return { checks: { cantedRailVisibility: cantedRailVisibility(window.game, window.world), buriedRails: b, "
               "sunkenBesideBed: b.sunken } };",
-    "crossing": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+    "crossing": "await (await import('/tools/bench/shift.js')).startShift({ timeout: 120 }); await new Promise((r) => setTimeout(r, 2000));"
                 "const { run } = await import('/tools/bench/crossingSlab.js'); return run();",
-    "surfaces": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+    "surfaces": "await (await import('/tools/bench/shift.js')).startShift({ timeout: 120 }); await new Promise((r) => setTimeout(r, 2000));"
                 "const { run } = await import('/tools/bench/surfaces.js'); return await run();",
-    "spacing": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+    "spacing": "await (await import('/tools/bench/shift.js')).startShift({ timeout: 120 }); await new Promise((r) => setTimeout(r, 2000));"
                "const { run } = await import('/tools/bench/spacing.js'); return run();",
-    "heights": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+    "heights": "await (await import('/tools/bench/shift.js')).startShift({ timeout: 120 }); await new Promise((r) => setTimeout(r, 2000));"
                "const { run } = await import('/tools/bench/heights.js'); return run();",
-    "limits": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+    "limits": "await (await import('/tools/bench/shift.js')).startShift({ timeout: 120 }); await new Promise((r) => setTimeout(r, 2000));"
               "const { run } = await import('/tools/bench/speedLimits.js'); return run();",
     # (the cars' ways against the tracks and the trams' bodies, as the give-way places the cars: static, #602)
     "giveway": "await window.startRun({ seed: 1, startStop: 0, autopilot: true });"
                "const { run } = await import('/tools/bench/giveway.js'); return run();",
     # (the cars' lanes driven on the drawn street, steps, grades, tilts and kinks: static, #1018)
-    "lanes": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+    "lanes": "await (await import('/tools/bench/shift.js')).startShift({ timeout: 120 }); await new Promise((r) => setTimeout(r, 2000));"
              "const { run } = await import('/tools/bench/lanes.js'); return await run();",
 }
 # The city's page (#1308): a line `cityN` is line N's route as a run over the city's graph (tools/bench/city_run.js

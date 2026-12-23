@@ -195,7 +195,7 @@ def kinds(paths, build=None, benches=None):
             loads, seedless, used = benches
             if checks := loads.get(p, set()):
                 got = ["simulation"] if checks - seedless else ["static check"]
-            else:  # (loaded by no check: the row of a script that imports it, as tools/autopilot.js imports shift.js)
+            else:  # (loaded by no check: the row of a script that imports it)
                 got = [k for k, pats, *_ in KINDS[:-1]
                        if any(fnmatch.fnmatch(u, pat) for u in sorted(used.get(p, ())) for pat in pats)]
         if not got and p.startswith("tools/"):

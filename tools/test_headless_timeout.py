@@ -17,12 +17,12 @@ import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 
 HTML = """<!doctype html><title>9</title><div id="loading" class="hidden"></div>
 <input id="selStop"><input id="selTrip"><input id="optWeather"><input id="optObst"><input id="optTemp">
-<button id="btnStart"></button><script>
+<button id="btnStart"></button><div id="menu"></div><script>
 const mode = location.pathname.split('/')[1];
 if (mode === 'loading') document.getElementById('loading').className = '';
 // (as the real page: Start makes a new game, after an await, #400)
 const start = async () => {
-  await null;
+  await (mode === 'late' ? new Promise((r) => setTimeout(r, 3000)) : null); // (8 pages loading at once, #735)
   window.traffic = {oncoming: [], ahead: [], backStops: [], cars: [], focus: () => [0, 0], update() {}};
   window.camera = {position: {set() {}}};
   window.game = {
@@ -32,7 +32,7 @@ const start = async () => {
     update(h) { this.clock += h; if (mode === 'finish') this.tram.s += 100; }
   };
 };
-document.getElementById('btnStart').onclick = start;
+document.getElementById('btnStart').onclick = async () => { await start(); document.getElementById('menu').className = 'hidden'; };
 // (the benches start their run as the real page's window.startRun does, src/run.js, #226)
 window.startRun = async () => {
   await start();
@@ -55,6 +55,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path == '/src/waits.js':  # (stuck.js names each chain's head with it, #560)
             body = (Path(__file__).parent.parent / 'src' / 'waits.js').read_bytes()
             mime = 'text/javascript'
+        elif path == '/tools/bench/heights.js':  # (a static check's reading of the game, whatever it reads)
+            body, mime = b"export const run = () => ({ s: window.game.tram.s });", 'text/javascript'
         elif path == '/src/autopilot.js':
             body = b'export class Autopilot { constructor() { this.input = {}; } step() {} }'
             mime = 'text/javascript'
@@ -124,6 +126,15 @@ class TimeoutTests(unittest.TestCase):
         self.assertNotIn('error', result, result)
         self.assertIsNone(result['stuck'])
         self.assertEqual(len(result['pageErrors']), 1)
+
+    def test_a_static_check_waits_for_its_shift(self):
+        """#735: Start clicked, then 2 s by the clock: a shift that takes longer was none yet ('start a shift first',
+        'Cannot read properties of undefined') and the run an error."""
+        for mode in ('', 'late'):
+            with self.subTest(mode=mode):
+                result, _ = headless.run_single(self.browser, self.url + '/' + mode, '9', 'heights', 0, 30)
+                self.assertEqual(result, {'s': 11221})
+        self.assertEqual([c for c, js in headless.CALLS.items() if 'btnStart' in js], [])  # (each check, not this one alone)
 
     def test_rejection_is_a_result(self):
         with patch.dict(headless.CALLS, redruns="await Promise.resolve(); throw new Error('bench failed');"):
