@@ -353,15 +353,15 @@ export class CityJunctions {
       if (p0 === null) return;
     }
     if (p <= p0) return;
-    const done = new Set();
+    let done = null; // (made at the first point passed: most steps pass none)
     for (const x of b.points) {
       if (x.s <= p0) continue;
       if (x.s > p) break;
       const c = this.ctl.get(x.sig.ctl);
       if (!c) continue;
       const key = x.cid ? `${x.sig.ctl}|${x.cid}` : `${x.sig.ctl}|${x.sig.g}|${x.kind}`;
-      if (done.has(key)) continue;   // (one contact, several groups' point: one pulse)
-      done.add(key);
+      if (done?.has(key)) continue;   // (one contact, several groups' point: one pulse)
+      (done ||= new Set()).add(key);
       this._pulse(c, x, who, ready);
     }
   }
