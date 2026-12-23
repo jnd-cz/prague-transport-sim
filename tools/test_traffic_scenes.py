@@ -350,6 +350,137 @@ class TrafficScenes(unittest.TestCase):
         self.assertIsNotNone(r['b'])
         self.assertLess(max(r['a'], r['b']), 20)
 
+    def test_city_car_decisions_stagger_bounds_but_check_moving_boxes_every_tick(self):
+        r = self.page.evaluate("""async () => {
+          const { StaggeredCars } = await import('/src/staggeredCars.js');
+          const t = Object.create(StaggeredCars.prototype);
+          Object.assign(t, { focusX: 0, focusY: 0, fixedStep: true, _othersNow: [] });
+          const path = { p: [[0, 0], [300, 0]], s: [0, 300], length: 300, at: s => ({ x: s, y: 0, hx: 1, hy: 0 }) };
+          const car = (id, x) => ({ id, half: 2, halfW: 1, path, s: x, pose: path.at(x), vNow: 10 });
+          const scan = (c, tick, boxes = []) => {
+            t.decisionTick = tick;
+            return t._obstacleAhead(c, [[path, -c.s]], boxes);
+          };
+          const phases = [car(1, 150), car(2, 151), car(3, 151)].map(c => {
+            const at = [];
+            for (let i = 0; i <= 12; i++) {
+              scan(c, i);
+              if (c.sweep.tick === i) at.push(i);
+            }
+            return at;
+          });
+          const c = car(6, 200);
+          scan(c, 0);
+          const hit = scan(c, 1, [{ ...path.at(238), l: 2, w: 1, vx: 0, vy: 0 }]);
+          const gone = scan(c, 2, [{ ...path.at(238), y: 8, l: 2, w: 1, vx: 0, vy: 0 }]);
+          const filtered = t._candidates.length;
+          c.onWayTick = 3;
+          scan(c, 3);
+          const onWay = c.sweep.period;
+          c.onWayTick = 4;
+          scan(c, 4);
+          const sameTier = c.sweep.tick;
+          c.id = 7; // reused slot
+          scan(c, 5);
+          const fresh = c.sweep.tick;
+          t.routeEpoch = 1;
+          scan(c, 6);
+          const routeChange = c.sweep.tick;
+          // Even if the next path is just ahead, a different sequence forces
+          // a fresh decision. A close body in the next lane warrants one too.
+          c.path = { ...path };
+          const next = [[c.path, -c.s]];
+          t.decisionTick = 8;
+          t._obstacleAhead(c, next, []);
+          const replaced = c.sweep.tick;
+          t.decisionTick = 9;
+          const close = t._obstacleAhead(c, next, [{ ...path.at(230), y: 1.9, l: 2, w: 1, vx: 0, vy: 0 }]);
+          return { replaced, close: !!close, phases, hit: !!hit, gone, filtered, onWay, sameTier, fresh, changed: routeChange };
+        }""")
+        self.assertEqual(r, dict(phases=[[0, 1, 4, 7, 10], [0, 2, 8], [0, 3, 9]],
+                                 hit=True, gone=None, filtered=0, onWay=3, sameTier=3, fresh=5, changed=6, replaced=8, close=True))
+
+    def test_returning_tram_sweep_keeps_intermediate_passes_and_skips_distant_bodies(self):
+        r = self.page.evaluate("""async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          // The two listed visits are far apart along the line. A reverse pass
+          // between them is the only one that blocks the waiting car at y=0.
+          let calls = 0;
+          const pieces = [{ s1: 1000, k: 1 }, { s1: 2000, k: -2 }, { s1: 3000, k: 1 }];
+          const rt = { length: 3000, graphRoute: { pieces, index: s => s < 1000 ? 0 : s < 2000 ? 1 : 2 },
+            at(s, p = {}) {
+              calls++;
+              p.x = s < 1000 ? s - 25 : s < 2000 ? 2 * (1500 - s) : s - 2975;
+              p.y = s < 1000 ? 60 : s < 2000 ? 0 : 30;
+              return p;
+            } };
+          const make = localWaitSweep => Object.assign(Object.create(Traffic.prototype), { route: rt, localWaitSweep });
+          const ref = make(false), trial = make(true);
+          trial._routeMade();
+          const visit = { rt, spans: [{ lo: 25, hi: 26 }, { lo: 2974, hi: 2975 }] };
+          const wait = (t, y, x = visit, min = 0) => t._waitBack(x, 2, 1, 15, min,
+            d => ({ x: 0, y: y + d - 15, hx: 0, hy: 1 }));
+          const expected = wait(ref, 0), full = calls;
+          calls = 0;
+          const actual = wait(trial, 0), cost = calls;
+          calls = 0;
+          const cached = wait(trial, 0, visit, 14), again = calls;
+          const cases = [30, 60, 80, 2].map(y => [wait(ref, y), wait(trial, y)]);
+          for (const spans of [[{ lo: 1500, hi: 1501 }], [{ lo: 1498, hi: 1500 }, { lo: 1499, hi: 1501 }]]) {
+            const x = { rt, spans };
+            cases.push([wait(ref, 0, x), wait(trial, 0, x)]);
+          }
+          rt.graphRoute = { ...rt.graphRoute };
+          trial._routeMade();
+          calls = 0;
+          wait(trial, 0);
+          return { expected, actual, full, cost, cached, again, cases, refreshed: calls };
+        }""")
+        self.assertGreater(r['expected'], 1)
+        self.assertEqual(r['actual'], r['expected'])
+        self.assertLess(r['cost'], r['full'] / 10)
+        self.assertEqual((r['cached'], r['again']), (1, 0))
+        self.assertGreater(r['refreshed'], 0)
+        for expected, actual in r['cases']:
+            self.assertEqual(actual, expected)
+
+    def test_walker_bounds_follow_the_slot_and_never_grant_a_crossing(self):
+        r = self.page.evaluate("""async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          const t = Object.create(Traffic.prototype);
+          let reads = 0;
+          t.game = { walkerTrackDist: x => { reads++; return Math.abs(x); } };
+          t.inLane = (x, y, radius) => Math.abs(y) < radius;
+          const person = () => ({ walk: {}, dir: 1, v: 1.5 });
+          const scan = (w, tick, x, y = 5, slot = 2) => {
+            t._walkTick = tick;
+            return t._walkBounds(w, { x, y }, slot, 0, 0);
+          };
+          const phases = [[150, 2], [151, 2], [151, 3]].map(([x, slot]) => {
+            const w = person(), at = [];
+            for (let k = 0; k < 16; k++) {
+              const old = reads;
+              scan(w, k, x, 0, slot);
+              if (reads !== old) at.push(k);
+            }
+            return at;
+          });
+          const w = person(), flags = [scan(w, 0, 200), scan(w, 1, 200, 1.6)];
+          w.walk = { cross: { trk: true } };
+          flags.push(scan(w, 3, 200, 1.6));
+          const tier = w.bounds.period;
+          w.dir = -1;
+          flags.push(scan(w, 4, 200, 1), scan(person(), 5, 0, 5));
+          // The crossing still reads a new red even if the lane is unchanged.
+          t.foot = true;
+          t._groupRed = () => true;
+          const red = t._kerbWait(w, {}, {});
+          return { phases, flags, tier, red, why: w.why };
+        }""")
+        self.assertEqual(r['phases'], [[0, 2, 6, 10, 14], [0, 2, 14], [0, 3, 15]])
+        self.assertEqual(r['flags'], [3, 0, 1, 5, 2])
+        self.assertEqual((r['tier'], r['red'], r['why']), (4, True, 'light'))
+
     def test_a_circle_of_cars_holding_our_tram_is_broken(self):
         # (#733, line 37 seed 4 at Spojovací on #1080's branch: a car on our rails behind a queue whose head was held off the
         # track by a car held so by the first; none could clear the tracks, and our tram stood for good. After TRAM_CIRCLE
