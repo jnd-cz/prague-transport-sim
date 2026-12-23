@@ -21,7 +21,8 @@ you have looked).
 
 finish (for a PR merged another way): once the branch's PR is merged, the worktree, the local branch and the agent's label go. It refuses while
 the PR is not merged (a closed one counts as merged where main holds all the branch changed: a batch's PR took it), and while the worktree holds changed or untracked files: it lists them, and --discard removes
-the worktree with them after you have looked.
+the worktree with them after you have looked. Files git ignores (reports/) it names as it removes them; with a closed PR
+they stop it as well, until --discard.
 
 An issue with two branches (two PRs) refuses both until --branch names one; the agent's label then stays until the
 last of them goes.
@@ -165,6 +166,16 @@ def all_on_main(branch, run=run):
     return not bad and tree.splitlines()[:1] == [run("git", "rev-parse", "origin/main^{tree}")[0]]
 
 
+# (what git ignores and a worktree gets back by itself: data and sources from the store or a build, the tools' caches)
+AGAIN = re.compile(r"(data|raw|dist|\.ruff_cache|reports/(check-runs|headless))(/|$)|(.*/)?__pycache__/$|\.snap-")
+
+
+def scratch(wt, run=run):
+    """What git ignores in the worktree and nothing brings back: a session's scripts, notes and pictures in reports/."""
+    said, _ = run("git", "status", "--short", "--ignored", cwd=wt)
+    return [p for p in (x[3:].strip('"') for x in said.splitlines() if x.startswith("!! ")) if not AGAIN.match(p)]
+
+
 def finish(n, discard=False, run=run, out=print, named=None):
     """named: the branch, where the issue has two (--branch)."""
     branch = branch_of(n, run, named)
@@ -182,6 +193,11 @@ def finish(n, discard=False, run=run, out=print, named=None):
         dirty, _ = run("git", "status", "--short", cwd=wt)
         if dirty and not discard:
             raise SystemExit(f"session: {wt} holds changed or untracked files; look at them, then --discard:\n{dirty}")
+        if lost := scratch(wt, run):  # (git status is silent about them, #735)
+            if through and not discard:
+                raise SystemExit(f"session: {wt} holds files git ignores and no PR of this branch was merged; copy what is "
+                                 "needed, then --discard:\n" + "\n".join(lost))
+            out(f"#{n}: removed with {wt}, ignored by git: {', '.join(lost)}")
         run("git", "worktree", "remove", "--force", wt)
         gone.append(wt)
     if branch:

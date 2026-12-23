@@ -19,6 +19,7 @@ class Fake:
     def __init__(self, issue=None, branches="", prs=None, dirty="", stacked=None, worktrees="", merged_tree="other"):
         self.issue = issue or {"title": "Checks: the stops check rides with the drive", "state": "OPEN",
                                "labels": [{"name": "lane:tooling"}, {"name": "agent:claude"}]}
+        self.ignored = []
         self.branches, self.prs, self.dirty, self.seen, self.stacked = branches, prs or [], dirty, [], stacked or []
         self.merged_tree = merged_tree  # (git merge-tree's answer; main's own tree is "main")
         self.worktrees = worktrees  # (git worktree list --porcelain)
@@ -37,7 +38,7 @@ class Fake:
         if cmd[:3] == ("gh", "pr", "list"):
             return json.dumps(self.stacked if "--base" in cmd else self.prs), 0
         if cmd[:3] == ("git", "status", "--short"):
-            return self.dirty, 0
+            return ("\n".join(f"!! {p}" for p in self.ignored) if "--ignored" in cmd else self.dirty), 0
         if cmd[:2] == ("git", "merge-tree"):
             return self.merged_tree, int(self.merged_tree.startswith("conflict"))
         if cmd[:2] == ("git", "rev-parse"):
@@ -273,6 +274,27 @@ class Finish(unittest.TestCase):
             with self.assertRaises(SystemExit, msg=(tree, prs)):
                 session.finish(708, run=r)
             self.assertFalse(r.ran("git", "worktree", "remove") or r.ran("git", "branch", "-D"), (tree, prs))
+
+    def test_ignored_scratch_is_said_and_stops_a_closed_prs_finish(self):
+        """#735's review: git status does not list what .gitignore covers, so reports/ went without a word."""
+        again = ["data/lines.json", "data/tiles/", "raw/", "tools/__pycache__/", ".ruff_cache/", "reports/check-runs/"]
+        merged, closed = ([{"number": 744, "state": s}] for s in ("MERGED", "CLOSED"))
+        for prs, discard in ((merged, False), (closed, True)):
+            r, said = Fake(branches="708-stops-with-drive", prs=prs, merged_tree="main"), []
+            r.ignored = [*again, "reports/probe708.py", "reports/pictures/"]
+            session.finish(708, discard=discard, run=r, out=said.append)
+            self.assertIn("ignored by git: reports/probe708.py, reports/pictures/", said[0])
+            self.assertNotIn("data/", said[0])
+            self.assertTrue(r.ran("git", "worktree", "remove"))
+        r = Fake(branches="708-stops-with-drive", prs=closed, merged_tree="main")
+        r.ignored = ["reports/probe708.py"]
+        with self.assertRaises(SystemExit) as e:
+            session.finish(708, run=r)
+        self.assertIn("reports/probe708.py", str(e.exception))
+        self.assertFalse(r.ran("git", "worktree", "remove") or r.ran("git", "branch", "-D"))
+        r.ignored = again  # (nothing of its own: as before)
+        session.finish(708, run=r, out=lambda s: None)
+        self.assertTrue(r.ran("git", "worktree", "remove"))
 
     def test_untracked_files_stop_it_until_discard(self):
         r = Fake(branches="708-stops-with-drive", prs=[{"number": 744, "state": "MERGED"}], dirty="?? reports/708/")
