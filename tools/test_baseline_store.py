@@ -552,7 +552,10 @@ class Queue(unittest.TestCase):
         a, release_a = self.job("a")
         self.assertEqual(a.stdout.readline().strip(), "in")
         b, _ = self.job("b")
-        held, _ = self.job("held", "b.HeavyJob.night_hold = lambda self, now=None, records=None: 'a test'\n")
+        self.wait_for(lambda: self.states() == [("a", "running"), ("b", "waiting")])
+        # (after b, and at night whatever the hour: a held job's ticket stands at the night's start, by day behind b's, at
+        # night at its own; started beside b, the runner's 03:34 and 06:48 UTC had it first and the order never came, #735)
+        held, _ = self.job("held", "b.night = lambda t=None: True\nb.HeavyJob.night_hold = lambda self, now=None, records=None: 'a test'\n")
         self.wait_for(lambda: self.states() == [("a", "running"), ("b", "waiting"), ("held", "waiting")])
         self.assertTrue(all(j["stops"] for j in baseline_store.queue()))
         for p, name in ((b, "b"), (held, "held")):
