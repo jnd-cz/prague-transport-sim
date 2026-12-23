@@ -1000,6 +1000,41 @@ def checked(path, out=OUT, log=print):
     return bad
 
 
+def lefts(doc, plan, log=print):
+    """The table #33 asks for (street signals): a row an arm of each junction read that a car comes in by, as tab-separated text: the
+    junction's place (x,y in the city's m) and tram lines, the arm's place and its cars' heading, its lanes in, the arms a left
+    turn leads to, whether every lane of that turn is its own, whether a painted arrow says so, its stop line (m further in than
+    the ruler, "" none seen), a zebra over it, a signal's mast or shadow seen (0 says only that none was seen)."""
+    lines = {j["id"]: j["lines"] for j in plan["junctions"]}
+    head = ["junction", "lines", "arm", "x", "y", "heading", "lanes in", "arrows", "left to", "left's own lane", "left by an arrow", "stop line",
+            "zebra", "signal seen", "quality"]
+    rows, n = ["\t".join(head)], Counter()
+    for j in doc["junctions"]:
+        leg = {"arms": j["frames"]}
+        for k, a in sorted(j["arms"].items()):
+            came = lanes_read(a, "in")
+            if a["q"] == "unreadable" or not came:
+                continue
+            mine = [m for m in j["moves"] if m[0] == k]
+            left = sorted({m[2] for m in mine if turn_kind(leg, k, m[2]) == "left"})
+            of = {m[1] for m in mine if m[2] in left}
+            own = bool(of) and not any(m[1] in of and m[2] not in left for m in mine)
+            arrow = bool(of) and all("left" in came[i - 1][5] for i in of)
+            f = j["frames"][k]
+            n["arms cars come in by"] += 1
+            n["with a left turn"] += bool(left)
+            n["whose left turn has a lane of its own"] += own
+            n["of them by a painted arrow"] += own and arrow
+            n["with a stop line"] += bool(a.get("stop"))
+            n["where a signal was seen"] += a.get("signal") == 1
+            rows.append("\t".join(str(v) for v in (
+                j["id"], ",".join(lines.get(j["id"], ())), k, *f["o"], round(math.degrees(math.atan2(f["in"][0], f["in"][1])) % 360), len(came),
+                "|".join(s[5] for s in came), ",".join(left), int(own), int(arrow), a["stop"][0][2] if a.get("stop") else "",
+                int(bool(a.get("zebra"))), a.get("signal"), a["q"])))
+    log(json.dumps(dict(n), ensure_ascii=False))
+    return "\n".join(rows) + "\n", dict(n)
+
+
 PACKED = ("plan.json", "draws.json")
 
 
@@ -1091,6 +1126,7 @@ def main(argv=None):
     ap.add_argument("--against", nargs=2, metavar=("READER", "FAULTS"), help="a reader's verdicts of the paths against --faults' file")
     ap.add_argument("--seams", nargs="+", metavar=("JSON", "READER"), help="each arm's lanes held to its street's readings, and to the reader's")
     ap.add_argument("--gather", nargs="+", metavar="READER")
+    ap.add_argument("--lefts", metavar="TSV", help="of the gathered readings: each arm's left turns, stop line and signal (#33)")
     ap.add_argument("--pack", action="store_true")
     ap.add_argument("--unpack", action="store_true")
     a = ap.parse_args(argv)
@@ -1139,6 +1175,11 @@ def main(argv=None):
         save(a.seams[0], seams(City(a.data), doc, carriageway.read_streets(), read))
     if a.gather:
         gather(a.gather, a.out)
+    if a.lefts:
+        with gzip.open(RAW, "rt", encoding="utf-8") as f:
+            doc = json.load(f)
+        with open(plan_path, encoding="utf-8") as f, replacing(a.lefts, "w", encoding="utf-8", newline="\n") as g:
+            g.write(lefts(doc, json.load(f))[0])
     if a.pack:
         pack(a.out)
     return 0

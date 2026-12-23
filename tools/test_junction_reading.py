@@ -119,6 +119,16 @@ class Seams(unittest.TestCase):
         self.assertEqual(jr.meets([1.0, 4.0], [1.0, 5.0]), "place")
 
 
+class Lefts(unittest.TestCase):
+    def test_a_row_an_arm_cars_come_in_by(self):
+        doc = {"junctions": [{"id": "0,0", "frames": LEG["arms"], **{k: RECORD[k] for k in ("arms", "moves")}}]}
+        text, n = jr.lefts(doc, {"junctions": [{"id": "0,0", "lines": ["9", "22"]}]}, log=lambda *_: None)
+        rows = [r.split("\t") for r in text.splitlines()]
+        self.assertEqual(len(rows) - 1, n["arms cars come in by"])
+        a = dict(zip(rows[0], rows[1]))
+        self.assertEqual((a["arm"], a["lines"], a["left to"], a["left's own lane"]), ("A", "9,22", "B", "0"))    # (one lane for all its ways)
+
+
 class Pictures(unittest.TestCase):
     def test_a_large_junction_is_cut_into_parts(self):
         scale, parts = jr.boxes((-20, -20, 20, 20))
