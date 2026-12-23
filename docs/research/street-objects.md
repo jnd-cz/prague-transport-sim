@@ -64,8 +64,10 @@ provider HMP_TSK; service): 9,926 points, one per bin.
 - Mounting: free-standing 2,747, on a street-lamp pole 2,309, on a post 2,056, other fixed brackets 1,034, on a
   railing 626, loose post 543, in a bus shelter 299, on a sign post 279, and on a stop pole.
 - The photo field is empty in every record.
-- **Licence: not stated.** The `ReferencedServices` folder is open without a token, but it is not in IPR's open-data
-  catalogue. IPR must confirm before the game uses it.
+- **Licence: not open.** The `ReferencedServices` folder answers without a token, but the Geoportál lists the layer as
+  "Neotevřená data" of TSK, under IPR's rules for providing data (seen 2026-12-23). The sirens' layer is listed the
+  same way, from the fire service. Whether the rules' point I.8 (CC BY 4.0 for download services) covers them is IPR's
+  to say, before the game uses them.
 
 The game now places 966 OSM waste baskets near the tracks, all one model. The TSK layer would give their models and
 mountings, and with the mounting, which pole or railing a bin hangs on.
@@ -132,7 +134,7 @@ All are points, CC BY 4.0 by IPR's catalogue unless noted (service). Low effort 
 | ticket machines | not counted | address-level positions, many indoors | `data.pid.cz/pointsOfSale/json/pointsOfSale.json`, CC BY |
 | nextbike stations | 1,621 | capacity; mostly marked stands | nextbike GBFS `nextbike_tg`, CC0 |
 | EV chargers | 1,065 | operator, connectors | the ministry's register via gis.brno.cz, licence not checked |
-| sirens | 429 | kind, owner, on a building | `ReferencedServices/BEZ_Sireny_b`, **licence not stated** |
+| sirens | 429 | kind, owner, on a building | `ReferencedServices/BEZ_Sireny_b`, **listed as not open** (above) |
 | playgrounds | 1,772 | no equipment listed: high effort | `Hosted/FSV_CUR_RV_VYBAVENOSTVPP_B` |
 | paid-parking bays | 16,876 polygons | number of spaces, zone; weekly | `Hosted/DOP_CUR_DOP_ZPS_USEKY_P` |
 | no-stopping areas | 13,141 polygons | entrances, bin bays; weekly | `Hosted/DOP_CUR_DOP_ZPS_ZM_P` |

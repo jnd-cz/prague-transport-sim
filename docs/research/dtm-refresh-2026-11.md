@@ -91,11 +91,12 @@ before, 188.0 km now. All 11 track records that `data/truth.json` names are stil
 
 ## Before a refresh
 
-1. **Add the area type `010000038103 Rozestavěná plocha`** (an area under construction, new with JVF 1.5.0.2) to
-   `tools/zps_layers.py`. Until then `dtm.py` stops and names it, as it should. There is one such area, 1 m² in Praha
-   5, 242 m from any track. Proposed: left out, so the lidar has the ground there.
-2. **Let the refresh fetch JVF from DMVS**, if JVF is chosen ([why](dtm-download-formats.md#why-jvf-from-dmvs)):
-   `dtm_packages.py --dmvs` only adds missing districts today, and `--refresh` takes GeoPackages only.
+1. **The area type `010000038103 Rozestavěná plocha`** (land under construction, new with JVF 1.5.0.2) is in
+   `tools/zps_layers.py` now, left out, so the lidar has the ground there. `dtm.py` stopped on it before. All 20
+   November packages pass the table. There is one such area, 1 m² in Praha 5, 242 m from any track.
+2. **Compare the sources' months** (`python -I tools/dtm_packages.py --dates`) and take the GeoPackages unless DMVS is
+   ahead ([decided 2026-12-23](dtm-download-formats.md#geopackage-or-jvf-from-dmvs)). A refresh now takes every
+   district held, the three of the city outside the five lines' table too, and replaces a JVF pair as well.
 3. **Keep October's packages in the store.** The 707 lines of technical structures (`Průběh technologické konstrukce`,
    road gantries among them) exist nowhere else: the new gantry layer of set 7 has 83 of them. No tool reads them, and
    65 are near a track.

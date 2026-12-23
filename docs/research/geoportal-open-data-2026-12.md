@@ -46,22 +46,11 @@ The most useful first. Each is a proposal; nothing is built.
    orthophoto shows the paint at 12; at 4 it was not there or could not be seen. So the map is a list of places to
    look at and a second vote, not a replacement. It also has contraflow cycling (81.0 km) and bicycle symbols in a
    lane (47.6 km). The meaning of its field `realizace` (0 or 1) is not explained.
-2. **Measured spot heights on the ground** (set 1 of the regional map, the package the build does not read). In Praha
-   1 it has 39,919 points "height on the terrain". 8,741 of them lie over 1 m from any line we read, inside roads,
-   sidewalks and squares, where our surface is only interpolated. No tool has seen them, so they check the built
-   ground independently. Praha 1's built ground against those 8,741, at ground level:
-
-   | | Points | Typical difference (median) | 9 in 10 within |
-   |---|---:|---:|---:|
-   | tram areas | 31 | 1.0 cm | 1.9 cm |
-   | roads | 1,455 | 3.3 cm | 11.5 cm |
-   | sidewalks | 2,996 | 4.9 cm | 15.9 cm |
-   | green | 1,154 | 11.0 cm | 41 cm |
-
-   At 239 points the build is over 20 cm off while the city's lidar agrees with the spot within 8 cm. Four groups of
-   them are street surfaces that lie too low: the sidewalk of Dvořákovo nábřeží (-286, 500) by 0.23 m, the cycle path
-   of nábřeží Ludvíka Svobody (569, 592) by 0.42 m, and the sidewalks of Křižovnické náměstí (-549, -62) by 0.31 m and
-   (-522, -76) by 0.23 m. The set for our 20 districts is 205 MB as GeoPackage, 330 MB as JVF.
+2. **Measured spot heights on the ground** (set 1 of the regional map, the package the build does not read). Our 20
+   districts have 504,292 points "height on the terrain"; 211,982 of them lie over 1 m from any line we read, inside
+   roads, sidewalks and squares, where our surface is only interpolated. So they check the built ground independently:
+   the roads are typically 3.5 cm off them, the sidewalks 5.2 cm, and 555 places on street surfaces are over 20 cm
+   off. The results and the places: [spot-heights-2026-12.md](spot-heights-2026-12.md).
 3. **What grows beside the track** (`OPK_CUR_OPK_SMZ_VP_P`, 212,480 areas). Lawn, shrub group, hedge, flower bed,
    meadow. At 39 of the 50 sample points something is recorded within 60 m: lawns at 33, shrub groups at 23, hedges at
    3, beds at about 3 each. The register was on #732 for bare parks only. It could dress the survey's plain "green"
@@ -389,12 +378,18 @@ The Geoportál has a request form ("Žádost o data") with a longer list than th
 
 - **true orthophotos** of 2025, 2023 and 2021–22, where houses do not lean over the street: lane marks and kerbs
   beside tall houses, which the ordinary photo hides;
-- **litter bins** of the city's road administration (TSK), which no layer of the catalogue has;
+- **litter bins** of the city's road administration (TSK), which no layer of the open catalogue has. The entry
+  "Odpadkové koše" is marked "Neotevřená data" and is the same layer as the open map server's
+  ([street-objects.md](street-objects.md#litter-bins));
 - the night orthophoto of 2020 and the points of public lighting: where the street is lit, and how brightly;
 - axes of the metro and railways, and the tram depots;
 - older orthophotos.
 
-Asking is the maintainer's to decide: it means writing to IPR.
+Small areas need no request: IPR's e-výdej gives registered users up to 125 ha free of charge, and the pages of the
+true orthophotos of 2025 and 2021 link to it. The strip 25 m to each side of all our tracks is 832 ha.
+
+Asking is the maintainer's to decide: it means writing to IPR (`vydej@ipr.praha.eu`). A letter is drafted
+(2026-12-23).
 
 ## Public layers that the catalogue does not list
 
@@ -403,7 +398,9 @@ downloaded.
 
 - `data_01`, created 17 December 2026: a survey of buildings in Nové Město and Vinohrady. Building entrances 6,962,
   facades 4,728 with material, colour and height, buildings 2,784 keyed by the technical map's own building number,
-  and a footway layer. This is what the facades (#55, #1097) lack. Ask IPR what it is and whether it may be used.
+  and a footway layer. Many fields give a confidence, a source picture or the lidar's coverage, so it was probably
+  read by machine from street pictures. This is what the facades (#55, #1097) lack. Ask IPR what it is and whether it
+  may be used.
 - `kasny_fontany`: 529 fountains, more than the open layer's 297.
 - `SZ_GAD_krajska_DTM_aktualizovana`: 176 sections where the Railway Administration updated the regional map.
 
@@ -412,5 +409,4 @@ downloaded.
 - Fields without a description were read from their values; where the meaning stayed open, the entry says so.
 - Counts and samples were taken in the night of 22 to 23 December 2026. Several layers change daily.
 - The orthophoto check of the cycle map is 16 places, a first impression and not a measured hit rate.
-- Set 1 was compared for Praha 1 only.
 - The city-planning entries were read by title, description and fields, not looked at on a map.

@@ -5,8 +5,9 @@ code, all at the state 2026-11-30 (on 2026-12-07 GeoPackage, JVF and plain SHP h
 1.5.0.2 and from the GeoPackage in all three survey sets: 492,141 records, every ID and every geometry the same to 1
 mm, the attributes our tools read the same in every one.
 
-**Recommendation:** pin JVF for the survey from the next refresh, from ČÚZK's DMVS, as for the tracks. Until then the
-GeoPackages of 2026-10-31 stay. What a refresh would change: [dtm-refresh-2026-11.md](dtm-refresh-2026-11.md).
+**Decided (maintainer, 2026-12-23): the GeoPackage first, JVF where it is newer.** At a refresh the months of both
+sources are compared (`python -I tools/dtm_packages.py --dates`) and then one is chosen. What a refresh would change:
+[dtm-refresh-2026-11.md](dtm-refresh-2026-11.md).
 
 "Measured" is from Praha 1's packages. "Listed" is what the index says.
 
@@ -40,8 +41,8 @@ Yes for what the build uses, no in the details around it.
 - **DGN** is a CAD drawing (MicroStation) for designers, who draw over the map.
 
 For us GPKG and JVF are equal after reading: `tools/zps_jvf.py` turns a JVF package into a GeoPackage once (22 s for
-Praha 1's set 1) and everything reads that. JVF is preferred for where and when it comes (see
-[below](#why-jvf-from-dmvs)), not for its form.
+Praha 1's set 1) and everything reads that. GeoPackage is smaller and needs no conversion, so it is taken first. JVF
+matters when it is out earlier ([below](#geopackage-or-jvf-from-dmvs)).
 
 **Point numbers and height labels are texts.** They are names, not amounts. `000000000000003` and `3` are two
 different point numbers, and as numbers they would become one; `219.60` says the height was given to the centimetre,
@@ -143,7 +144,7 @@ Listed sizes for all 57 districts, in MB. "Page" is whether the catalogue page h
 | 8 DI_ZMOPBP | transport layer with zones and plans, **public and non-public part** | not open, IPR's rules | no | no | 34 | 37 | 46 | 34 |
 
 - **Set 1** has more than the corners of set 3's lines: 39,919 spot heights in Praha 1, 8,741 of them over 1 m from
-  any line. What they are worth: [the catalogue note](geoportal-open-data-2026-12.md#what-is-new-and-useful).
+  any line. What they are worth: [the spot heights note](spot-heights-2026-12.md).
 - **Set 4** is two different things. In Praha 1's GeoPackage it is all 492,141 records of sets 1 to 3 in 141 layers,
   every geometry the same. In JVF it is what the others leave out: the areas surveyed completely, by level, the last
   changes handed in (dates and job names) and the identification numbers of structures with their objects (2,609 in
@@ -155,19 +156,21 @@ Listed sizes for all 57 districts, in MB. "Page" is whether the catalogue page h
   non-public data and offers no download on their pages. Whether that is meant is the provider's to say. For the
   technical layer the build has the public map service's answers (`raw/dtm-ti-wms`).
 
-## Why JVF from DMVS
+## GeoPackage or JVF from DMVS
 
-- **It is there when needed.** The index had no GeoPackage or JVF code on 2 and 7 December, while DMVS served the new
-  month (fetched 2026-12-03). DMVS lists three states today (2026-09-30, 10-31 and 11-30), 285 packages each: 57
+The GeoPackage is taken first: 157 MB less a month for our 20 districts, and no conversion. JVF is the second source:
+
+- **It can be out earlier.** The index had no GeoPackage or JVF code on 2 and 7 December, while DMVS served the new
+  month (fetched 2026-12-03).
+- **It keeps older months.** DMVS lists three states today (2026-09-30, 10-31 and 11-30), 285 packages each: 57
   districts, sets 1, 2, 3, 4 and 7. The Geoportál lists one, and October vanished from it in November.
-- **One format and one state for all.** Tracks are JVF already. The survey is now 17 GeoPackage districts of October
-  and 3 JVF districts of November.
-- **Nothing the build reads is lost** (measured for Praha 1, sets 1 to 3).
+- **Nothing the build reads is lost** (measured for Praha 1, sets 1 to 3), so districts of both formats can stand side
+  by side, as now: 17 of October as GeoPackage, 3 of November as JVF.
 
-It costs 157 MB more per month for our 20 districts and one conversion per package. It also needs a refresh by DMVS in
-`tools/dtm_packages.py`: `--dmvs` fetches missing pairs only, and `--refresh` takes GeoPackages only.
+`tools/dtm_packages.py --dates` prints each source's newest month for every district held and says which is ahead. On
+2026-12-23 all three have 2026-11-30. `--fetch --refresh` then takes the GeoPackages, `--fetch --dmvs --refresh` the
+JVF. Either replaces the older pair, whatever its format.
 
 ## Open
 
-- Whether to pin JVF: the maintainer's decision, on the PR.
 - SHP and DGN of sets 2 and 3 were not fetched. Nothing depends on them.
