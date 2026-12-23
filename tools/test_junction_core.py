@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from headless import serve, stop_server  # noqa: E402
 import gpu  # noqa: E402
 import junction_plan as jp  # noqa: E402
+from bench import junction_core as bench  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ("city.junctions.json", "city.graph.json", "city.roads.json", "city.heads.json", "city.routes.json", "city.lanes.json", "city.limits.json")
@@ -31,14 +32,49 @@ LIDICKA = (-1138.0, -1508.0)    # Lidická and Zborovská in the city's frame
 TP81 = [(28.3, 46.8, 7.0, 9.7, 1.93), (32.8, 14.1, 9.7, 7.0, 3.88), (20.4, 42.3, 7.0, 7.0, -0.41), (42.3, 20.4, 7.0, 7.0, 5.84),
         (32.8, 14.6, 9.7, 9.7, 4.39), (22.3, 24.8, 9.7, 7.0, 1.27), (28.9, 24.8, 9.7, 7.0, 1.95), (37.2, 18.9, 7.0, 9.7, 6.08)]
 
+# The 50 pairs of tram signals onto routes that cross or join with no conflict written (#33, 2026-12-20). The one at Jana
+# Masaryka is one signal recorded on two tracks that join.
+MISSING = """
+1825290979@499+/8480993913@512- 1825970637@1984+/5265912611@2050- 2133569214@363+/6324749485@475-
+2133569214@363+/6324749485@461- 8549671618@2150+/8549671618@2197- 8549671617@2192-/8549671618@2197-
+14059276972@692-/9563326174@679+ 4415534262@1552+/1826281373@1067+ 12200022792@1386+/1826281373@1067+
+12200022794@1590-/1826281373@1067+ 4415534262@1552+/12200022792@1386+ 1642069480@677+/5654378322@712-
+5654378322@712-/2110440367@705- 8227580865@1350+/8227580865@1378+ 7804333303@905+/1272589345@926-
+1272589345@926-/9724856155@943- 4701335516@914-/1272589345@921- 5380246830@223+/5380246827@280-
+5380246832@283-/5380246827@280- 13156958022@601+/10020262699@622- 13156958022@601+/8062959382@608-
+10020262699@622-/8062959382@608- 382300103@810-/5654374420@738+ 382300100@645+/5654374420@738+
+8398007326@985+/12287495439@1004- 12287495439@1004-/246516030@996- 9891913689@833-/9891950235@657+
+12151905637@1298-/3655243260@1318- 12151905635@936+/3655243260@1318- 12151905635@936+/1304975701@1070+
+6657441838@789+/6657441838@720+ 6657441838@720+/12877844146@818- 12877844146@818-/12877844146@791-
+5577007947@788+/12877844146@818- 5577007947@788+/6657441838@720+ 382426677@1848-/8699401593@1444+
+8699401595@1716+/8699401593@1444+ 4744925985@477+/963780613@549- 8535984306@2000-/1825222358@1993-
+1826281332@2108-/1826281331@1752+ 371093072@1786-/305861752@1807- 371093072@1786-/1826208735@1720+
+9595872926@816-/1825431314@754- 1825431314@754-/9595872922@758+ 5395804516@595+/5395804514@639-
+5395804516@595+/5395804511@656- 5395804511@656-/5395804514@639- 12312636298@809+/12312667912@984-
+8699433960@1738+/1826281405@1695+ 4142243917@1753-/1826281405@1695+
+""".split()
+ONE_SIGNAL = "8227580865@1350+/8227580865@1378+"
+
+# SSZ 5.068 Lidická - Zborovská as documented on 11 December 2015 (ELTODO; the PDF's address is in the decision, its
+# section 4): the table of intergreens (p. 4), from the row's group to the column's, s. V cars, T trams, P walkers; and
+# our groups that are each of its.
+SSZ = {"VA": "VB4 VC4 VD5 TB4 TD4 PA4 PC6", "VB": "VA6 VD5 TB4 TD4 PB4 PC7 PD8", "VC": "VA4 VD4 TD3 PB6 PC4", "VD": "VA4 VB4 VC4 PB6 PD4",
+       "TB": "VA7 VB6 PB7 PD9", "TD": "VA7 VB6 VC3 PB9 PD7", "PA": "VA9", "PB": "VB9 VC7 VD7 TB9 TD6", "PC": "VA7 VB7 VC9", "PD": "VB4 VD9 TB6 TD8"}
+OURS = {"VA": "car@345621908+>25532540", "VB": "car@4053743+>25532540 car@476017591+>4696829359", "VC": "car@476017588->4696829354",
+        "VD": "car@1198928573+>4696829354 car@464921454+>4696829360", "TB": "1863236937@605-", "TD": "1863236936@606+", "PA": "walk@r1550989798",
+        "PB": "walk@r1550989794 walk@r4696829353", "PC": "walk@r1550989789", "PD": "walk@r1550989793 walk@r4696829358"}
+
 DRIVE = """async ([plans, opts, broken]) => {
   const { drive } = await import('/tools/bench/junction_core.js');
   const { JunctionCore } = await import('/src/junctionCore.js');
   const P = JunctionCore.prototype, was = {};
-  const cut = { early: ['eta', (o) => function (b) { return o.call(this, b) - 1; }], greedy: ['_fits', () => () => true],
-    short: ['_ripe', () => () => true] }[broken];
-  if (cut) { was.f = P[cut[0]]; P[cut[0]] = cut[1](was.f); }
-  const out = { bad: [], n: 0, over: 0, puts: 0, waits: { car: 0, walk: 0, tram: 0 }, worst: {} };
+  const cars = (o) => function (g) { if (g.kind !== 'car') o.call(this, g); };
+  const cut = { early: { eta: (o) => function (b) { return o.call(this, b) - 1; } }, greedy: { _fits: () => () => true }, short: { _ripe: () => () => true },
+    // (cars whose go no change of stage ends, and nobody looks whether they still go; turning cars left running for walkers)
+    blind: { _end: cars, eta: () => function (b) { return Math.max(b.from, this.now); } },
+    rude: { _breaks: () => () => false, eta: (o) => function (b) { return o.call(this, { ...b, under: [] }); } } }[broken] ?? {};
+  for (const k in cut) { was[k] = P[k]; P[k] = cut[k](was[k]); }
+  const out = { bad: [], n: 0, over: 0, held: 0, puts: 0, waits: { car: 0, walk: 0, tram: 0 }, worst: {} };
   try {
     for (const p of plans) {
       const trams = Object.fromEntries(p.groups.filter((g) => g.kind === 'tram').map((g) => [g.id, (p.trips?.[g.id] ?? 200) * 0.07]));
@@ -46,23 +82,25 @@ DRIVE = """async ([plans, opts, broken]) => {
       out.n++;
       out.bad.push(...r.bad.slice(0, 2));
       out.over = Math.max(out.over, r.over);
+      out.held = Math.max(out.held, r.held);
       out.puts += r.puts;
       for (const k in r.waits) out.waits[k] += r.waits[k].length;
       for (const k in r.worst) if (r.worst[k][0] > (out.worst[k]?.[0] ?? -1)) out.worst[k] = [...r.worst[k], p.ctl];
     }
-  } finally { if (cut) P[cut[0]] = was.f; }
+  } finally { Object.assign(P, was); }
   return out;
 }"""
 
 # One plan stepped by hand: `asks` [[t, id, ready, who]], `leaves` [[t, id, who]], `blocks` [[t, id, on]], `holds`
-# [[from, to, id]]; every change of a group's aspect, the log, the aspects at `probes`.
-STEPS = """async ([plan, { t, dt = 0.1, asks = [], leaves = [], blocks = [], holds = [], probes = [], distant = null, ...opts }]) => {
+# [[from, to, id]]; `putsOff` [id, t]: from t on, a tram says before every update that it is ready in a second; every change of a group's aspect, the log, the aspects at `probes`.
+STEPS = """async ([plan, { t, dt = 0.1, asks = [], leaves = [], blocks = [], holds = [], probes = [], distant = null, putsOff = null, ...opts }]) => {
   const { JunctionCore } = await import('/src/junctionCore.js');
   const J = new JunctionCore(plan, opts), out = { goes: {}, ends: {}, log: [], probes: [], distant: [] };
   const was = new Map(J.groups.map((g) => [g.id, g.on]));
   let now = 0, dist = null;
   const due = (xs) => { const r = []; while (xs.length && xs[0][0] <= now + 1e-9) r.push(xs.shift()); return r; };
   while (now < t - 1e-9) {
+    if (putsOff && now >= putsOff[1]) J.request(putsOff[0], J.now + J.rest + 1, 'late');
     for (const [, id, ready, who] of due(asks)) J.request(id, ready ?? J.now, who ?? null);
     for (const [, id, who] of due(leaves)) J.leave(id, who ?? null);
     for (const [, id, on] of due(blocks)) J.block(id, on);
@@ -213,6 +251,26 @@ class Core(unittest.TestCase):
         r = self.steps(crossing(), t=200, asks=[[100, "t", 130, "a"]], leaves=[[140, "t", "a"]])
         self.assertTrue(128 <= r["goes"]["t"][0] <= 140, r["goes"]["t"])
 
+    def test_a_tram_that_puts_its_start_off_for_ever(self):
+        # (its wait counts from 20 s after the first time it named, whatever the preference; without, it had no go in 800 s
+        # at preference 1 and 0)
+        for prefer in (2, 1, 0):
+            r = self.steps(crossing(), t=800, prefer=prefer, putsOff=["t", 60])
+            goes, limit = r["goes"]["t"], r["bounds"]["t"]
+            self.assertLessEqual(goes[0], 61 + 20 + limit + 0.5, prefer)
+            for end, go in zip(r["ends"]["t"], goes[1:]):
+                self.assertLessEqual(go - end, 1 + 20 + limit + 0.5, prefer)
+
+    def test_a_tram_s_doors_close(self):
+        # (called for 150 s, its doors closed at 110: move() brings its go forward)
+        p = crossing()
+        a = self.steps(p, t=200, asks=[[100, "t", 150, "a"]])
+        b = self.page.evaluate("""async (p) => { const { JunctionCore } = await import('/src/junctionCore.js'); const J = new JunctionCore(p);
+          while (J.now < 200) { if (J.now === 100) J.request('t', 150, 'a'); if (J.now === 110) { J.move('a'); J.move('b'); }
+            J.update(0.5); if (J.byId.get('t').on) return J.now; } }""", p)
+        self.assertGreaterEqual(a["goes"]["t"][0], 148)
+        self.assertLessEqual(b, 125)
+
     def test_two_trams_that_meet_go_in_the_order_they_came(self):
         p = made({"a": "tram", "b": "tram", "c": "car"}, {("a", "b"): (6, 6), ("a", "c"): (5, 4), ("b", "c"): (5, 4)})
         for one, two in (("a", "b"), ("b", "a")):
@@ -269,6 +327,27 @@ class Core(unittest.TestCase):
             self.assertEqual(r["goes"], runs[0]["goes"])
             self.assertEqual(r["ends"], runs[0]["ends"])
 
+    def test_a_hold_is_the_same_at_any_step(self):
+        # (however long the updates, #1492's review: everything asked at even seconds, a tram committed for 16 s from the end of its go)
+        ask, out = [[60, "t", 60, "a"]], [[72, "t", "a"]]
+        end = self.steps(crossing(), t=200, dt=0.5, asks=list(ask), leaves=list(out))["ends"]["t"][0]
+        a, b = 2 * (end // 2), 2 * (end // 2) + 16
+        runs = [self.steps(crossing(), t=200, dt=dt, asks=list(ask), leaves=list(out), holds=[[a, b, "t"]]) for dt in (0.125, 0.5, 1, 2)]
+        plain = self.steps(crossing(), t=200, dt=2, asks=list(ask), leaves=list(out))
+        for r in runs:
+            self.assertEqual(r["goes"], runs[0]["goes"])
+        self.assertNotEqual(runs[0]["goes"], plain["goes"])
+
+    def test_a_committed_tram_keeps_its_go(self):
+        # (its go runs on past its stage's green while it is said to be committed, HOLD s, also with no preference)
+        ask = [[60, "t", 60, "a"]]
+        for prefer in (1, 0):
+            go = self.steps(crossing(), t=300, prefer=prefer, asks=list(ask))["goes"]["t"][0]
+            out = [[go + 1, "t", "a"]]
+            end = self.steps(crossing(), t=300, prefer=prefer, asks=list(ask), leaves=list(out))["ends"]["t"][0]
+            b = self.steps(crossing(), t=300, prefer=prefer, asks=list(ask), leaves=list(out), holds=[[go, go + 60, "t"]])
+            self.assertAlmostEqual(b["ends"]["t"][0] - end, 10, delta=0.5)
+
     def test_what_it_says_of_itself(self):
         r = self.steps(crossing(), t=100, asks=[[90, "t", 90, "a"]])["report"]
         self.assertEqual({g["id"] for g in r["groups"]}, {"t", "c1", "c2", "w"})
@@ -276,12 +355,16 @@ class Core(unittest.TestCase):
         self.assertEqual(t["calls"], 1)
         self.assertTrue(r["log"] and {"t", "why", "stage", "for"} == set(r["log"][-1]))
 
-    def clean(self, r, what, n):
-        print(f"\n  {what}: {r['n']} plans, waits {r['waits']}, the longest {r['worst']}, {r['over']:.0%} of the limit at most, "
+    def clean(self, r, what, n, flood):
+        print(f"\n  {what}: {r['n']} plans, waits {r['waits']}, the longest {r['worst']}, {r['over']:.0%} of the limit at most, {max(0, r['held']):.1f} s past it for trams in the junction, "
               f"{r['puts']} stages put in", file=sys.stderr)
         self.assertEqual(r["bad"][:3], [])
         self.assertEqual(r["n"], n)
         self.assertTrue(all(r["waits"].values()))
+        # (the limits themselves, not by the core's word: s nobody waits longer than, but for trams that stand in the junction)
+        for k, (s, *_who) in r["worst"].items():
+            self.assertLessEqual(s, {"tram": 115, "walk": 110, "car": 125}[k] + (30 if flood else 0), r["worst"])
+        self.assertLessEqual(r["held"], 30 if flood else 0)
 
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
     def test_every_junction_of_the_file(self):
@@ -290,21 +373,60 @@ class Core(unittest.TestCase):
         plans = [jp.from_record(r) for r in recs]
         self.assertGreater(len(plans), 1000)
         for flood in (False, True):
-            self.clean(self.drive(plans, flood=flood), f"today's records{', flooded' if flood else ''}", len(plans))
+            self.clean(self.drive(plans, flood=flood), f"today's records{', flooded' if flood else ''}", len(plans), flood)
 
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
     def test_every_area(self):
         self.assertEqual(sum(len(p["groups"]) - sum(1 for g in p["groups"] if g.get("assumed")) for p in self.plans),
                          len({g["id"] for p in self.plans for g in p["groups"] if not g.get("assumed")}), "a group in two areas")
         for prefer, flood in ((2, False), (2, True), (1, True), (0, True)):
-            self.clean(self.drive(self.plans, flood=flood, prefer=prefer), f"areas, preference {prefer}{', flooded' if flood else ''}", len(self.plans))
+            self.clean(self.drive(self.plans, flood=flood, prefer=prefer), f"areas, preference {prefer}{', flooded' if flood else ''}", len(self.plans), flood)
 
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
     def test_a_broken_core_is_caught(self):
         some = [p for p in self.plans if len(p["stages"]) > 2 and p["trips"]][:40]
-        for broken, said in (("early", "started too soon"), ("greedy", "waited past its limit"), ("short", "green too short")):
+        for broken, said in (("early", "started too soon"), ("greedy", "waited past its limit"), ("short", "green too short"),
+                             ("blind", "conflicting groups open together"), ("rude", "walkers start under turning cars")):
             r = self.drive(some, broken, flood=True, t=1800)
             self.assertIn(said, {b[3] for b in r["bad"]}, broken)
+
+    @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
+    def test_the_garbage_of_the_whole_city(self):
+        # (#1481's standard: the whole road traffic makes 12 MB a second. The core made 6 MB before it was written in place)
+        kb, ms = bench.garbage(self.page, self.plans, 60)
+        print(f"\n  every core for a second of the game: {kb:.0f} kB, {ms:.1f} ms", file=sys.stderr)
+        self.assertLess(kb, 1000)
+
+    @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
+    def test_the_missing_pairs_are_held_apart(self):
+        ig = {frozenset(x[:2]) for p in self.plans for x in p["ig"]}
+        there = {g["id"] for p in self.plans for g in p["groups"]}
+        pairs = [m for m in MISSING if set(m.split("/")) <= there]
+        self.assertGreater(len(pairs), 40, "the heads have other ids now: name the pairs again")
+        self.assertEqual([m for m in pairs if frozenset(m.split("/")) not in ig and m != ONE_SIGNAL], [])
+
+    @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
+    def test_lidicka_zborovska_s_intergreens(self):
+        p = next((p for p in self.plans if any(g["id"] == OURS["TB"] for g in p["groups"])), None)
+        there = {g["id"] for g in p["groups"]} if p else set()
+        if not {i for v in OURS.values() for i in v.split()} <= there:
+            self.skipTest("SSZ 5.068's groups have other ids now: name them again (OURS)")
+        ig = {k: s for a, b, ab, ba in p["ig"] for k, s in (((a, b), ab), ((b, a), ba))}
+        got, none, more = [], [], []
+        for a in SSZ:
+            real = {x[:2]: int(x[2:]) for x in SSZ[a].split()}
+            for b in SSZ:
+                s = [ig[(i, j)] for i in OURS[a].split() for j in OURS[b].split() if (i, j) in ig]
+                if b in real:
+                    got.append(max(s) - real[b]) if s else none.append(a + b)
+                elif s:
+                    more.append(a + b)
+        off, apart = np.mean(got), np.mean(np.abs(got))
+        print(f"\n  SSZ 5.068: {len(got)} of its {len(got) + len(none)} intergreens are in ours, {apart:.1f} s apart, ours {off:+.1f} s; "
+              f"{min(got):+d} to {max(got):+d}; not in ours {' '.join(none)}", file=sys.stderr)
+        self.assertEqual(more, [])
+        self.assertGreaterEqual(len(got), 36)
+        self.assertLess(apart, 1.5)
 
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
     def test_lidicka_zborovska_as_it_runs(self):
@@ -318,6 +440,10 @@ class Core(unittest.TestCase):
         self.assertEqual(len(both), 1)
         kinds = {G[i]["kind"] for i in both[0]["groups"]}
         self.assertEqual(kinds, {"tram", "car", "walk"})
+        # (their order, p. 5: Zborovská F1, the trams F3, the left turns F5, which all turn; F1 has cars straight on)
+        turns = [all(any(abs(jp.bend(q)) > jp.TURN for q in G[i]["paths"]) for i in s["groups"] if G[i]["kind"] == "car") for s in p["stages"]]
+        k = p["stages"].index(both[0])
+        self.assertEqual([turns[(k + i) % 3] for i in (1, 2)], [True, False])
         # (the table of intergreens, p. 4: from tram to car 3-7, car to tram 3-4, each here within 2 s of that range)
         kind = {g["id"]: g["kind"] for g in p["groups"]}
         for a, b, ab, ba in p["ig"]:

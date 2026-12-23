@@ -15,10 +15,13 @@
 //   its least greens, a tram's stage put in, a group joining the running stage) is done only while the rest of the turn at
 //   its least greens still reaches everyone by their limit (`_fits`). The limit is never under the longest such turn from
 //   any state, so the program can always keep it: no stage and no tram starves, whoever calls and however often.
-// - **Two things are outside it**, counted apart: a tram still in the junction after its go (`hold`, HOLD s a go at most)
-//   and a way on that is not free (`block`: a shared section, a full stop past the junction).
+//   A tram's wait runs from the time it said it is ready, and from LATE s after the first such time at the latest: one that
+//   puts it off again and again is still served.
+// - **Two things are outside it:** a tram still in the junction after its go (`hold`, HOLD s a go at most), which can take
+//   the others past their limit by no more than those seconds of the turn that is left, since nothing is given away any
+//   more once the limit is near; and a way on that is not free (`block`: a shared section, a full stop past the junction).
 //
-// It decides every STEP s of its own clock, so that a run does not depend on the frame rate.
+// It decides every STEP s of its own clock, so that a run does not depend on the frame rate, and makes next to no garbage.
 
 export const STEP = 0.5;        // s between two decisions
 export const AMBER = 3;         // s of amber after a car's green, of warning after a tram's go
@@ -27,8 +30,19 @@ export const LEAD = 1;          // s from the walkers' green to that of the cars
 export const HOLD = 10;         // s the warning of a tram still in the junction is held on, a go
 export const CUT = 8;           // s of its green a stage with cars keeps from a tram that would cut it
 export const STAY = 20;         // s the most a stage stays past its green for a tram on its way through
+export const LATE = 20;         // s a tram may put off the time it said it is ready before its wait counts all the same
 export const RETRIES = 2;       // goes offered again to a tram that did not check out
 export const TARGET = { car: 120, walk: 90, tram: 0 };   // s of waiting a group may be asked for though the turn is shorter
+
+// What the forecast (`_project`) works on: for each group whether it goes, since when it does or does not, and when it
+// would start. One set for every core, since each forecast is read before the next is made: a step makes no garbage.
+let ON, SINCE, START, ENDS, most = 0;
+function room(n) {
+  if (n <= most) return;
+  most = n;
+  ON = new Uint8Array(n); ENDS = new Uint8Array(n);
+  SINCE = new Float64Array(n); START = new Float64Array(n);
+}
 
 export class JunctionCore {
   // plan: tools/junction_plan.py `plan`. prefer: 2 a tram's stage may be put in out of turn, 1 trams only shorten and
@@ -39,7 +53,7 @@ export class JunctionCore {
     this.prefer = prefer;
     this.groups = plan.groups.map((g, i) => ({ id: g.id, i, kind: g.kind, min: g.min, button: !!g.button, assumed: !!g.assumed,
       on: false, at: -1e6, starting: false, from: 0, since: null, due: Infinity, bound: 0, calls: [], blocked: false,
-      held: -1e6, stretched: 0, foes: [], under: [], over: [] }));
+      held: -1e6, said: false, stretched: 0, foes: [], under: [], over: [] }));
     this.byId = new Map(this.groups.map((g) => [g.id, g]));
     for (const [a, b, ab, ba] of plan.ig) {
       const A = this.byId.get(a), B = this.byId.get(b);
@@ -51,15 +65,17 @@ export class JunctionCore {
     }
     this.stages = plan.stages.map((s) => {
       const gs = s.groups.map((id) => this.byId.get(id));
-      return { gs, has: new Set(gs), green: s.green, cars: gs.some((g) => g.kind === 'car') };
+      return { gs, has: this.groups.map((g) => gs.includes(g)), green: s.green, cars: gs.some((g) => g.kind === 'car') };
     });
+    this.trams = this.groups.filter((g) => g.kind === 'tram');
+    room(this.groups.length);
     for (const g of this.groups) {
       // (what it goes without being asked: cars and walkers with no button; a tram beside cars, or where nothing that goes
       // by itself meets it, shows go to an empty track, but waits for nothing until a tram calls)
       g.always = g.kind !== 'tram' && !g.button;
     }
     for (const g of this.groups) {
-      g.free = g.always || (g.kind === 'tram' && (this.stages.some((s) => s.cars && s.has.has(g)) || g.foes.every((f) => !f.g.always)));
+      g.free = g.always || (g.kind === 'tram' && (this.stages.some((s) => s.cars && s.has[g.i]) || g.foes.every((f) => !f.g.always)));
     }
     this.now = 0;
     this.rest = 0;             // s of update() not yet decided on
@@ -69,6 +85,7 @@ export class JunctionCore {
     this.going = false;        // the change to it is under way
     this.put = false;          // the running stage was put in for a tram
     this.owed = this.stages.map(() => 0);   // s of green a tram cut from each stage, given back in its next turn
+    this.said = false;         // a hold was said since the last update
     this.log = [];             // the last decisions (F8): { t, why, stage, for }
     this._bounds(target);
     for (const g of this.stages[0].gs) if (g.free) { g.on = true; g.at = 0; }
@@ -83,8 +100,19 @@ export class JunctionCore {
     if (!g || g.always) return;
     if (g.kind !== 'tram') { if (g.since === null && !g.on) this._wait(g, this.now); return; }
     const c = who === null ? undefined : g.calls.find((x) => x.who === who);
-    if (c) { if (!c.given) c.ready = ready; } else g.calls.push({ who, ready, given: false, offered: 0 });
+    const at = Math.max(ready, this.now);
+    if (!c) g.calls.push({ who, ready, first: at, from: at, given: false, offered: 0 });
+    else if (!c.given && (ready > this.now || c.ready > this.now)) {   // (one ready already that asks again waits on)
+      c.ready = ready;
+      c.first = Math.min(c.first, at);
+      c.from = Math.min(at, c.first + LATE);
+    }
     this._asks(g);
+  }
+
+  // the tram `who` is ready from `ready`: its calls not yet given a go move there (its doors closed, or a longer stop)
+  move(who, ready = this.now) {
+    for (const g of this.trams) if (g.calls.some((c) => c.who === who)) this.request(g.id, ready, who);
   }
 
   // a tram checked out: the one named, else the oldest (trams on one track keep their order)
@@ -94,8 +122,10 @@ export class JunctionCore {
     this._asks(g);
   }
 
-  // a tram that passed its stop line is still in the junction (said each step while it is)
-  hold(id) { this.byId.get(id).held = this.now; }
+  // a tram of the group is committed to the junction or still in it: said before each update() while it is, however long
+  // that is. Its go runs on HOLD s past its stage's green while the others can wait; ended, its warning lasts HOLD s more
+  // at most, and with it the red of whoever it meets
+  hold(id) { this.byId.get(id).said = this.said = true; }
 
   // a tram group's way on is taken: it is given no go (one it has runs out as the program has it). Free again, it waits
   // from then
@@ -140,83 +170,97 @@ export class JunctionCore {
   // the clock group b may start from; Infinity while something it conflicts with goes
   eta(b) {
     let t = Math.max(b.from, this.now);
-    for (const { g, s } of b.foes) t = Math.max(t, g.on ? Infinity : g.at + s);
-    for (const { g, s } of b.under) t = Math.max(t, g.on ? Infinity : g.at + s);
-    for (const w of b.over) if (w.starting) t = Math.max(t, this.eta(w) + LEAD); else if (w.on) t = Math.max(t, w.at + LEAD);
+    const { foes, under, over } = b;
+    for (let i = 0; i < foes.length; i++) { const { g, s } = foes[i]; t = Math.max(t, g.on ? Infinity : g.at + s); }
+    for (let i = 0; i < under.length; i++) { const { g, s } = under[i]; t = Math.max(t, g.on ? Infinity : g.at + s); }
+    for (let i = 0; i < over.length; i++) {
+      const w = over[i];
+      if (w.starting) t = Math.max(t, this.eta(w) + LEAD); else if (w.on) t = Math.max(t, w.at + LEAD);
+    }
     return b.kind === 'car' ? Math.max(t, b.at + AMBER + REDAMBER) : t;
   }
 
   // ------------------------------------------------------------ the limits
 
-  // when each group would start if the stages of `seq` ran one after another, each left once its groups had their least
-  // greens. on, t: for each group whether it goes, and since when it does or does not (changed); leave: the soonest the
-  // running stage is left. Every group of a stage is taken as wanted, and one on demand as first asked for in it, though
-  // it went in the one before: whoever does not come only makes it shorter.
-  _project(seq, on, t, leave) {
-    const start = new Array(on.length).fill(Infinity), G = this.groups;
-    for (let i = 0; i < on.length; i++) if (on[i]) { start[i] = t[i]; leave = Math.max(leave, t[i]); }
-    for (const k of seq) {
-      const { gs, has } = this.stages[k], ends = [];
-      for (const g of G) if (on[g.i] && (!has.has(g) || g.over.some((w) => has.has(w) && !(on[w.i] && w.always)))) {
-        ends.push(g);
-        leave = Math.max(leave, t[g.i] + g.min);
+  // When each group would start (START) if stage `first` (-1: none) and then the turn after stage `turn` ran one after
+  // another, each left once its groups had their least greens. From ON, SINCE: for each group whether it goes, and since
+  // when it does or does not (changed); leave: the soonest the running stage is left. Every group of a stage is taken as
+  // wanted, and one on demand as first asked for in it, though it went in the one before: whoever does not come only
+  // makes it shorter.
+  _project(first, turn, leave) {
+    const G = this.groups, n = G.length, S = this.stages, m = S.length;
+    for (let i = 0; i < n; i++) {
+      START[i] = ON[i] ? SINCE[i] : Infinity;
+      if (ON[i]) leave = Math.max(leave, SINCE[i]);
+    }
+    for (let q = first < 0 ? 1 : 0; q <= m; q++) {
+      const { gs, has } = S[q ? (turn + q) % m : first];
+      for (let i = 0; i < n; i++) {
+        ENDS[i] = ON[i] && (!has[i] || this._yields(G[i], has)) ? 1 : 0;
+        if (ENDS[i]) leave = Math.max(leave, SINCE[i] + G[i].min);
       }
-      for (const g of ends) { on[g.i] = false; t[g.i] = leave; }
+      for (let i = 0; i < n; i++) if (ENDS[i]) { ON[i] = 0; SINCE[i] = leave; }
       let last = leave;
-      for (const car of [false, true]) for (const b of gs) {
-        if ((on[b.i] && b.always) || (b.kind === 'car') !== car) continue;
-        let s = car ? Math.max(leave + REDAMBER, t[b.i] + AMBER + REDAMBER) : leave;
-        for (const f of b.foes) if (!on[f.g.i]) s = Math.max(s, t[f.g.i] + f.s);
-        for (const f of b.under) if (!on[f.g.i]) s = Math.max(s, t[f.g.i] + f.s);
-        for (const w of b.over) if (on[w.i]) s = Math.max(s, t[w.i] + LEAD);
-        if (on[b.i]) { t[b.i] = Math.max(t[b.i], s); continue; }
-        start[b.i] = Math.min(start[b.i], s);
-        on[b.i] = true; t[b.i] = s;
+      for (let cars = 0; cars < 2; cars++) for (let k = 0; k < gs.length; k++) {
+        const b = gs[k], i = b.i, { foes, under, over } = b;
+        if ((ON[i] && b.always) || (b.kind === 'car') !== (cars === 1)) continue;
+        let s = cars ? Math.max(leave + REDAMBER, SINCE[i] + AMBER + REDAMBER) : leave;
+        for (let j = 0; j < foes.length; j++) { const f = foes[j], x = f.g.i; if (!ON[x]) s = Math.max(s, SINCE[x] + f.s); }
+        for (let j = 0; j < under.length; j++) { const f = under[j], x = f.g.i; if (!ON[x]) s = Math.max(s, SINCE[x] + f.s); }
+        for (let j = 0; j < over.length; j++) { const x = over[j].i; if (ON[x]) s = Math.max(s, SINCE[x] + LEAD); }
+        if (ON[i]) { SINCE[i] = Math.max(SINCE[i], s); continue; }
+        START[i] = Math.min(START[i], s);
+        ON[i] = 1; SINCE[i] = s;
         last = Math.max(last, s);
       }
-      leave = Math.max(last, ...gs.map((g) => t[g.i]));
+      leave = last;
+      for (let k = 0; k < gs.length; k++) leave = Math.max(leave, SINCE[gs[k].i]);
     }
-    return start;
   }
 
-  _round(turn) { return this.stages.map((_, i) => (turn + 1 + i) % this.stages.length); }
+  // (in the forecast) whether cars that go must stop for walkers of a stage who start under them
+  _yields(g, has) {
+    const { over } = g;
+    for (let j = 0; j < over.length; j++) { const w = over[j]; if (has[w.i] && !(ON[w.i] && w.always)) return true; }
+    return false;
+  }
 
   // each group's limit: the longest turn at least greens that can lie before it from any state (any stage just begun, all
   // else just ended, the turn anywhere), with one tram's stage put in first, and no less than its kind's target
   _bounds(target) {
-    const trams = this.stages.map((s, k) => (s.gs.some((g) => g.kind === 'tram') ? k : -1)).filter((k) => k >= 0);
-    const most = this.groups.map(() => 0);
-    this.stages.forEach(({ has }, i) => this.stages.forEach((_, turn) => {
-      for (const first of [[], ...trams.map((k) => [k])]) {
-        const on = this.groups.map((g) => has.has(g)), t = on.map(() => 0);
-        for (const g of this.groups) if (on[g.i]) t[g.i] = Math.max(0, ...g.foes.map((f) => f.s), ...g.under.map((f) => f.s), g.kind === 'car' ? AMBER + REDAMBER : 0);
-        for (const g of this.groups) if (on[g.i]) for (const w of g.over) if (on[w.i]) t[g.i] = Math.max(t[g.i], t[w.i] + LEAD);
-        // (its own stage begun without it, a call a moment too late: it waits for the next)
-        const start = this._project([...first, ...this._round(turn)], on, t, 0);
-        const next = this._again(i, [...first, ...this._round(turn)]);
-        this.groups.forEach((g, j) => { most[j] = Math.max(most[j], has.has(g) ? next[j] : start[j]); });
+    const G = this.groups, S = this.stages, longest = G.map(() => 0), firsts = [-1];
+    S.forEach((s, k) => { if (s.gs.some((g) => g.kind === 'tram')) firsts.push(k); });
+    // (stage i just begun, without group `but`: that one missed it, a call a moment too late, and waits for the next)
+    const from = (i, but, first, turn) => {
+      for (const g of G) {
+        ON[g.i] = S[i].has[g.i] && g !== but ? 1 : 0;
+        SINCE[g.i] = ON[g.i] ? Math.max(0, ...g.foes.map((f) => f.s), ...g.under.map((f) => f.s), g.kind === 'car' ? AMBER + REDAMBER : 0) : 0;
       }
-    }));
-    this.groups.forEach((g, j) => { g.bound = Math.max(target[g.kind], Math.ceil(most[j])); });
-  }
-
-  // when the groups of stage i, had they missed it, would go in the turn after it
-  _again(i, seq) {
-    const { gs, has } = this.stages[i], out = this.groups.map(() => 0);
-    for (const m of gs) {
-      const on = this.groups.map((g) => has.has(g) && g !== m), t = on.map(() => 0);
-      for (const g of this.groups) if (on[g.i]) t[g.i] = Math.max(0, ...g.foes.map((f) => f.s), ...g.under.map((f) => f.s), g.kind === 'car' ? AMBER + REDAMBER : 0) + (g.over.length ? LEAD : 0);
-      out[m.i] = this._project(seq, on, t, 0)[m.i];
+      if (but) { for (const g of G) if (ON[g.i] && g.over.length) SINCE[g.i] += LEAD; } else {
+        for (const g of G) if (ON[g.i]) for (const w of g.over) if (ON[w.i]) SINCE[g.i] = Math.max(SINCE[g.i], SINCE[w.i] + LEAD);
+      }
+      this._project(first, turn, 0);
+    };
+    for (let i = 0; i < S.length; i++) for (let turn = 0; turn < S.length; turn++) for (const first of firsts) {
+      from(i, null, first, turn);
+      for (const g of G) if (!S[i].has[g.i]) longest[g.i] = Math.max(longest[g.i], START[g.i]);
+      for (const g of S[i].gs) { from(i, g, first, turn); longest[g.i] = Math.max(longest[g.i], START[g.i]); }
     }
-    return out;
+    for (const g of G) g.bound = Math.max(target[g.kind], Math.ceil(longest[g.i]));
   }
 
-  // whether everyone waiting is still reached by their limit, with the stages `first` before the rest of the turn, the
-  // running one left at `leave` at the soonest
-  _fits(first, leave = this.now) {
-    const on = this.groups.map((g) => g.on || g.starting), t = this.groups.map((g) => (g.starting ? this.eta(g) : g.at));
-    const start = this._project([...first, ...this._round(this.turn)], on, t, leave);
-    return this.groups.every((g) => !this._waits(g) || start[g.i] <= g.due + 1e-9);
+  // whether everyone waiting is still reached by their limit, with stage `first` (-1: none) before the rest of the turn,
+  // the running one left at `leave` at the soonest
+  _fits(first, leave) {
+    const G = this.groups;
+    for (let i = 0; i < G.length; i++) {
+      const g = G[i];
+      ON[i] = g.on || g.starting ? 1 : 0;
+      SINCE[i] = g.starting ? this.eta(g) : g.at;
+    }
+    this._project(first, this.turn, leave);
+    for (let i = 0; i < G.length; i++) if (this._waits(G[i]) && START[i] > G[i].due + 1e-9) return false;
+    return true;
   }
 
   // ------------------------------------------------------------ the program
@@ -228,7 +272,7 @@ export class JunctionCore {
   // (a tram group waits from its first call not yet given a go)
   _asks(g) {
     let ready = Infinity;
-    for (const c of g.calls) if (!c.given) ready = Math.min(ready, c.ready);
+    for (const c of g.calls) if (!c.given) ready = Math.min(ready, c.from);
     if (g.on || ready === Infinity) { g.since = null; return; }
     if (g.since === null || g.since > this.now || ready > this.now) this._wait(g, Math.max(ready, this.now));
   }
@@ -238,7 +282,11 @@ export class JunctionCore {
     if (g.always) this._wait(g, this.now);
     if (g.kind !== 'tram') return;
     // (a tram that was given this go and did not check out asks again, RETRIES times)
-    for (const c of g.calls) if (c.given) { c.given = false; c.ready = this.now; }
+    // (one not ready yet had its chance with this go: its wait begins anew)
+    for (const c of g.calls) {
+      if (c.given) { c.given = false; c.ready = this.now; }
+      c.first = c.from = Math.max(c.ready, this.now);
+    }
     g.calls = g.calls.filter((c) => c.offered <= RETRIES);
     this._asks(g);
   }
@@ -251,41 +299,86 @@ export class JunctionCore {
   // start whoever the guard lets start now; whether some still wait for it
   _light() {
     let busy = false;
-    for (const g of this.groups) if (g.starting) if (this.eta(g) <= this.now + 1e-9) this._start(g); else busy = true;
+    const G = this.groups;
+    for (let i = 0; i < G.length; i++) { const g = G[i]; if (g.starting) if (this.eta(g) <= this.now + 1e-9) this._start(g); else busy = true; }
     if (this.going) { this.since = this.now; this.going = busy; }
     return busy;
   }
 
-  _give(g) { for (const c of g.calls) if (!c.given && c.ready <= this.now + 1e-9) { c.given = true; c.offered++; } }
+  _give(g) { const { calls } = g; for (let i = 0; i < calls.length; i++) { const c = calls[i]; if (!c.given && c.ready <= this.now + 1e-9) { c.given = true; c.offered++; } } }
 
   // the stage k has somebody waiting for it that does not go now
-  _wanted(k) { return this.stages[k].gs.some((g) => this._waits(g)); }
-
-  _next() { return this._round(this.turn).find((k) => this._wanted(k)) ?? null; }
-
-  // whether every group that would end for stage k had its least green, and (cut) cars theirs from a tram
-  _ripe(k, cut = false) {
-    const { has } = this.stages[k];
-    return this.groups.every((g) => !g.on || (has.has(g) && !this._breaks(g, has)) ||
-      this.now - g.at >= (cut && g.kind === 'car' ? Math.max(g.min, CUT) : g.min) - 1e-9);
+  _wanted(k) {
+    const { gs } = this.stages[k];
+    for (let i = 0; i < gs.length; i++) if (this._waits(gs[i])) return true;
+    return false;
   }
 
-  _breaks(g, has) { return g.over.some((w) => has.has(w) && !w.on && this._waits(w)); }
+  // the next stage in the turn that somebody waits for (-1: none)
+  _next() {
+    const n = this.stages.length;
+    for (let q = 1; q <= n; q++) { const k = (this.turn + q) % n; if (this._wanted(k)) return k; }
+    return -1;
+  }
+
+  // whether every group that would end for stage k had its least green, and (cut) cars theirs from a tram
+  _ripe(k, cut) {
+    const { has } = this.stages[k], G = this.groups;
+    for (let i = 0; i < G.length; i++) {
+      const g = G[i];
+      if (g.on && (!has[i] || this._breaks(g, has)) && this.now - g.at < (cut && g.kind === 'car' ? Math.max(g.min, CUT) : g.min) - 1e-9) return false;
+    }
+    return true;
+  }
+
+  _breaks(g, has) {
+    const { over } = g;
+    for (let j = 0; j < over.length; j++) { const w = over[j]; if (has[w.i] && !w.on && this._waits(w)) return true; }
+    return false;
+  }
 
   // s the change to stage k takes until the tram group g of it goes
   _change(k, g) {
-    const { has } = this.stages[k];
+    const { has } = this.stages[k], { foes } = g;
     let t = 0;
-    for (const f of g.foes) t = Math.max(t, f.g.on && !has.has(f.g) ? f.s : f.g.at + f.s - this.now);
+    for (let j = 0; j < foes.length; j++) { const f = foes[j]; t = Math.max(t, f.g.on && !has[f.g.i] ? f.s : f.g.at + f.s - this.now); }
     return t;
+  }
+
+  // the tram group that waits for another stage and called next after `last` (null: the first)
+  _caller(last) {
+    const { trams } = this;
+    let c = null;
+    for (let i = 0; i < trams.length; i++) {
+      const g = trams[i];
+      if (g.on || g.blocked || g.since === null || (last && (g.since < last.since || (g.since === last.since && g.i <= last.i)))) continue;
+      if (c === null || g.since < c.since) c = g;
+    }
+    return c;
+  }
+
+  // the stage that serves tram group g and the most others that wait, the next in the turn before its equals; -1 while
+  // it is too soon to change to any
+  _stageFor(g, next) {
+    const { stages, trams } = this;
+    let best = -1, top = -1, due = false;
+    for (let k = 0; k < stages.length; k++) {
+      const { has } = stages[k];
+      if (!has[g.i]) continue;
+      if (this.now + this._change(k, g) >= g.since - 1e-9) due = true;
+      let n = k === next ? 0.5 : 0;
+      for (let i = 0; i < trams.length; i++) { const c = trams[i]; if (has[c.i] && !c.on && !c.blocked && c.since !== null && c.since <= this.now) n++; }
+      if (n > top) { top = n; best = k; }
+    }
+    return due ? best : -1;
   }
 
   _go(k, why, who = null) {
     const { gs, has } = this.stages[k], old = this.stages[this.stage], ran = this.now - this.since;
     if (!this.put) this.owed[this.stage] = why === 'turn' ? 0 : Math.min(old.green, Math.max(0, this.owed[this.stage] + old.green - ran));
     for (const g of this.groups) {
-      if (g.starting && !has.has(g)) g.starting = false;
-      if (g.on && (!has.has(g) || this._breaks(g, has))) this._end(g);
+      if (g.starting && !has[g.i]) g.starting = false;
+      if (g.on && (!has[g.i] || this._breaks(g, has))) this._end(g);
     }
     for (const g of gs) if (!g.on && !g.blocked && (g.free || g.since !== null)) { g.starting = true; g.from = this.now + (g.kind === 'car' ? REDAMBER : 0); }
     this.put = why === 'put in';
@@ -304,54 +397,61 @@ export class JunctionCore {
 
   update(dt) {
     this.rest += dt;
+    if (this.said) {   // (to the end of what this update covers, which may be many decisions or none)
+      this.said = false;
+      for (const g of this.trams) if (g.said) { g.said = false; g.held = this.now + this.rest; }
+    }
     while (this.rest >= STEP - 1e-9) { this.rest -= STEP; this.now += STEP; this._step(); }
   }
 
   _step() {
-    const now = this.now;
-    // (a tram still in the junction: its warning goes on, and with it the limit of whoever waits)
-    for (const g of this.groups) {
-      if (g.on || g.kind !== 'tram' || now - g.held > STEP + 1e-9 || now - g.at > AMBER + 1e-9 || g.stretched >= HOLD) continue;
+    const now = this.now, { groups: G, trams } = this;
+    // (a tram still in the junction: its warning goes on. Nobody's limit moves for it: the time comes off what the program
+    // may still give away)
+    for (let i = 0; i < trams.length; i++) {
+      const g = trams[i];
+      if (g.on || now > g.held + 1e-6 || now - g.at > AMBER + 1e-9 || g.stretched >= HOLD) continue;
       g.stretched += STEP; g.at += STEP;
-      for (const x of this.groups) if (x.since !== null && x.since <= now) x.due += STEP;
     }
     this._light();
-    for (const g of this.groups) if (g.on && g.kind === 'tram' && g.calls.length) this._give(g);
-    const st = this.stages[this.stage];
+    for (let i = 0; i < trams.length; i++) if (trams[i].on && trams[i].calls.length) this._give(trams[i]);
+    const st = this.stages[this.stage], { gs } = st;
     // (one of this stage that asks, or is free again, joins it if the others can wait for its least green)
-    for (const g of st.gs) if (this._waits(g) && !g.starting) {
+    for (let i = 0; i < gs.length; i++) {
+      const g = gs[i];
+      if (g.starting || !this._waits(g)) continue;
       g.from = now + (g.kind === 'car' ? REDAMBER : 0);
       g.starting = true;     // (tried: cars about to turn over walkers that join start later for it)
-      if (this.eta(g) === Infinity || !this._fits([])) { g.starting = false; continue; }
+      if (this.eta(g) === Infinity || !this._fits(-1, now)) { g.starting = false; continue; }
       this._say('joins', g.id);
     }
     if (this._light()) return;
     const next = this._next(), ran = now - this.since;
-    const calls = this.prefer ? this.groups.filter((g) => g.kind === 'tram' && !g.on && !g.blocked && g.since !== null).sort((a, b) => a.since - b.since) : [];
     // (trams that wait for another stage, the first come first: put in, where everyone still keeps their limit)
-    for (const g of calls) {
-      const ks = this.stages.map((_, k) => k).filter((k) => this.stages[k].has.has(g));
-      if (ks.every((k) => now + this._change(k, g) < g.since - 1e-9)) continue;     // (too soon: it is not ready)
-      const best = ks.map((k) => [calls.filter((c) => this.stages[k].has.has(c) && c.since <= now).length + (k === next ? 0.5 : 0), k])
-        .sort((a, b) => b[0] - a[0] || a[1] - b[1])[0][1];
+    if (this.prefer) for (let g = this._caller(null); g; g = this._caller(g)) {
+      const best = this._stageFor(g, next);
+      if (best < 0) continue;     // (too soon: it is not ready)
       if (!this._ripe(best, true)) break;
       if (best === next) { this._go(best, 'for a tram', g.id); return; }
-      if (this.prefer > 1 && this._fits([best])) { this._go(best, 'put in', g.id); return; }
-      if (next !== null && this._ripe(next, true) && g.since <= now) { this._go(next, 'towards a tram', g.id); return; }
+      if (this.prefer > 1 && this._fits(best, now)) { this._go(best, 'put in', g.id); return; }
+      if (next >= 0 && this._ripe(next, true) && g.since <= now) { this._go(next, 'towards a tram', g.id); return; }
       break;
     }
-    if (next === null) {
+    if (next < 0) {
       // (nobody waits: it stays, unless nothing here goes by itself and something elsewhere does)
-      if (!st.gs.some((g) => g.free)) {
-        const k = this.stages.findIndex((s) => s.gs.some((g) => g.free));
-        if (k >= 0 && this._ripe(k)) this._go(k, 'rest');
-      }
+      for (let i = 0; i < gs.length; i++) if (gs[i].free) return;
+      const k = this.stages.findIndex((s) => s.gs.some((g) => g.free));
+      if (k >= 0 && this._ripe(k, false)) this._go(k, 'rest');
       return;
     }
-    if (!this._ripe(next)) return;
+    if (!this._ripe(next, false)) return;
     const wants = this.put ? 0 : st.green + this.owed[this.stage];
-    const through = this.prefer && st.gs.some((g) => g.on && g.kind === 'tram' && g.calls.length > 0 && !this.stages[next].has.has(g));
-    if (ran < wants + (through ? STAY : 0) && this._fits([], now + STEP)) return;
+    let more = 0;    // (s for a tram on its way through)
+    for (let i = 0; i < trams.length; i++) {
+      const g = trams[i];
+      if (g.on && !this.stages[next].has[g.i]) more = Math.max(more, this.prefer && g.calls.length ? STAY : now <= g.held + 1e-6 ? HOLD : 0);
+    }
+    if (ran < wants + more && this._fits(-1, now + STEP)) return;
     this._go(next, ran < wants ? 'the limit' : 'turn');
   }
 }

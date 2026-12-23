@@ -6,7 +6,7 @@ plans and on src/junction.js with data/city.junctions.json's records, all by too
     python -I tools/heavy.py --expect 5m "#33 junction core" -- python -P -E tools/bench/junction_core.py [--json OUT]
                                                                  [--secs 3600] [--seed 11] [--ahead 20] [--permit-tram]
 
-Prints Markdown: stages and cycles; the longest wait of each area by kind, as a distribution; every wait; the seconds an
+Prints Markdown: stages and cycles; what the running of every core allocates and takes a second of the game; the longest wait of each area by kind, as a distribution; every wait; the seconds an
 hour in which two groups whose movements meet were open together; and the ten areas with the longest waits, tram, walkers and cars added up. A wait is the
 red of cars and walkers, a walker's from the button, and a tram's from when it was ready to its first go.
 """
@@ -29,6 +29,22 @@ RUN = """async ([jobs, opts]) => {
     return r;
   });
 }"""
+
+
+def garbage(page, plans, secs=120):
+    """(kB allocated, collected or not, ms taken) a second of the game by every plan's core, at 60 updates a second in the
+    page: by Chromium's sampling heap profiler, whatever src/junctionCore.js or what it calls makes."""
+    from city_profile import heap_items
+    page.evaluate("""async (plans) => { const { city } = await import('/tools/bench/junction_core.js');
+      window.__city = city(plans); window.__city.step(200); }""", plans)
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("HeapProfiler.enable")
+    cdp.send("HeapProfiler.startSampling", {"samplingInterval": 4096, "includeObjectsCollectedByMajorGC": True, "includeObjectsCollectedByMinorGC": True})
+    ms = page.evaluate("(s) => { const t = performance.now(); window.__city.step(s); return performance.now() - t; }", secs)
+    items = heap_items(cdp.send("HeapProfiler.stopSampling")["profile"])
+    page.evaluate("() => { delete window.__city; }")
+    mine = [mb for stack, mb in items if any((c.get("url") or "").endswith("/src/junctionCore.js") for c in stack)]
+    return sum(mine) * 1000 / secs, ms / secs
 
 
 def pc(v, *qs):
@@ -74,6 +90,7 @@ def main():
                     out += page.evaluate(RUN, [jobs, {"t": a.secs, "seed": a.seed, "ahead": a.ahead, **o}])
                 res[name] = out
                 print(f"{name}: done", file=sys.stderr)
+            cost = {name: garbage(page, ps) for name, ps in ((f"all {len(plans)}", plans), ("those with trams", [p for p in plans if p["trips"]]))}
             browser.close()
     finally:
         stop_server(server)
@@ -81,10 +98,13 @@ def main():
     many = [p for p in plans if len(p["stages"]) > 1]
     print(f"{len(plans)} areas of {len(recs)} records, {sum(1 for p in plans if p['trips'])} with trams; {a.secs} s, seed {a.seed}, trams call {a.ahead:g} s ahead\n")
     print("| stages | " + " | ".join(str(n) for n in range(1, 9)) + " |\n|---|" + "---|" * 8)
-    for name, v in (("today, a record", [r["stages"] for r in res["the core on today's records"]]), ("an area", [len(p["stages"]) for p in plans])):
+    for name, v in (("today's program, a record", [n for r in res["today"] for n in r["stages"]]),
+                    ("the new stages on today's records", [n for r in res["the core on today's records"] for n in r["stages"]]),
+                    ("the new stages, an area", [len(p["stages"]) for p in plans])):
         print(f"| {name} | " + " | ".join(str(v.count(n)) for n in range(1, 9)) + " |")
     print(f"\nCycle of the areas with two stages or more, s, p10 / p50 / p90 / most: {pc([p['cycle'] for p in many], 10, 50, 90, 100)}; "
           f"of it lost between stages {pc([p['lost'] for p in many], 10, 50, 90, 100)}\n")
+    print("The cores at 60 updates a second, for each second of the game: " + "; ".join(f"{n}: {kb:.0f} kB allocated, {ms:.1f} ms" for n, (kb, ms) in cost.items()) + "\n")
     print("| s, p50 / p90 / p99 / most | tram, every wait | mean | walkers | cars | tram, an area's longest | walkers | cars | over 180 s | cars' green |\n|" + "---|" * 10)
     for name, rs in res.items():
         w = {k: [x for r in rs for x in r["waits"][k]] for k in KINDS}
