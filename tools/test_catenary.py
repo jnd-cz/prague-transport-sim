@@ -479,6 +479,8 @@ class Surveyed(unittest.TestCase):
         r = C.Rule(line())
         self.assertEqual(r.fill([50.0, 80.0, 170.0]), [25.0, 102.5, 125.0, 147.5, 195.0])  # (30 m: none; 90 m: three)
         self.assertEqual(r.fill([50.0, 96.0, 146.0]), [25.0, 121.0, 171.0, 196.0])  # (#1487: 46 m stands bare in Prague; 50 m: one)
+        curve = C.Rule(line(curv=int(1 / 40 / 1e-9)))   # (12 m apart: 20 m gets one, as before)
+        self.assertIn(60.0, curve.fill([50.0, 70.0]))
 
     def test_a_pole_alone_carries_an_arm_a_rosette_a_span(self):
         r = C.Rule(line())
