@@ -184,9 +184,16 @@ export function placeBody(type, sFront, at, out) {
 //   sections [{ p: [x, y, z] (the middle of from..to), yaw, pitch, roll }]
 //   bogies   [{ s (its middle's), yaw (against its section; a joint's: the one ahead), attack, off }], front to rear
 //   joints   [{ yaw, pitch, held, over }]: the rear section against the front one; held at a limit, or over it (rad)
-export function placeUnit(type, sFront, at) {
+// `out`: a pose this gave before, written over for a type of one section on two supports (another type's is a new one)
+export function placeUnit(type, sFront, at, out = null) {
   const P = plan(type);
   if (P.problems.length) throw new Error(`running gear: ${P.problems.join('; ')}`);
+  return type.sections.length === 1 && gearOf(type).rests[0].length === 2 ? placeOne(type, sFront, at, out) : placeAny(type, sFront, at);
+}
+
+// (placeUnit's for any type)
+export function placeAny(type, sFront, at) {
+  const P = plan(type);
   const first = gearOf(type).rests[0][0].at;
   let shift = 0, r = place(type, P, sFront, shift, at);
   // placed from a section behind its front (the 52T): moved until its first support stands where it should
@@ -197,6 +204,29 @@ export function placeUnit(type, sFront, at) {
     r = place(type, P, sFront, shift, at);
   }
   return r.pose;
+}
+
+// (placeUnit's for one section on two supports, the T3: place()'s sums in their order, its closures, map and vectors not
+// made; the timetable's trams near the player made 4 MB of them a second, #1495. tools/test_articulated.py holds the two
+// to each other)
+function placeOne(type, sFront, at, out) {
+  const g = gearOf(type), r = g.rests[0], S = type.sections[0], B = g.bogies;
+  const o = out || { sections: [{ p: [0, 0, 0], yaw: 0, pitch: 0, roll: 0 }], bogies: B.map(() => ({ s: 0, yaw: 0, attack: 0, off: 0 })), joints: [] };
+  const s1 = sFront - r[0].at, p1 = at(s1, AT_A), s2 = chord(at, p1, s1, r[1].at - r[0].at), p2 = at(s2, AT_B);
+  const dx = p1[0] - p2[0], dy = p1[1] - p2[1], dz = p1[2] - p2[2], l = hyp3(dx, dy, dz) || 1e-9, ux = dx / l, uy = dy / l, uz = dz / l;
+  const q = o.sections[0], a = r[0].at - (S.from + S.to) / 2, yaw = Math.atan2(ux, -uy);
+  q.p[0] = p1[0] + ux * a; q.p[1] = p1[1] + uy * a; q.p[2] = p1[2] + uz * a;
+  q.yaw = yaw; q.pitch = Math.atan2(uz, hyp(ux, uy)); q.roll = ((p1[3] || 0) + (p2[3] || 0)) / 2;
+  // (from here the points are the bogies': the arrays are one)
+  for (let i = 0; i < B.length; i++) {
+    const b = B[i], x = g.of[i][0][0], s = (x === r[0] ? s1 : s2) - (b.centre - x.at), m = o.bogies[i];
+    const f = at(s + b.wheelbase / 2, AT_A), e = at(s - b.wheelbase / 2, AT_B);
+    const ex = f[0] - e[0], ey = f[1] - e[1], w = hyp3(ex, ey, f[2] - e[2]) || 1e-9;
+    const rel = wrap(Math.atan2(ex / w, -(ey / w)) - yaw);
+    m.s = s; m.yaw = b.turn === 'fixed' ? 0 : b.turn === 'limited' ? clamp(rel, b.maxAngle) : rel;
+    m.attack = rel - m.yaw; m.off = 0;
+  }
+  return o;
 }
 
 function place(type, P, sFront, shift, at) {

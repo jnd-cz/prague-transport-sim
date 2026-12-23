@@ -38,17 +38,22 @@ const intoCar = (car, d, out) => out.copy(d).applyQuaternion(qi.copy(car.quatern
 export function hangConsist(model, sFront, at, pitch = CAR_PITCH) {
   const { cars } = model.userData, type = T3, pin = T3.couplerPivot, link = pitch - 2 * pin;
   const y = cars[0].userData.gear?.pinY ?? 0; // (the link runs between the pins)
-  const poses = [];
+  // (each car's pose with its bogies' and joints' angles and what a limit held, for the debug overlay and window.game: the
+  // poses before the last written over, two sets in turn, #1495)
+  const poses = model.userData.placedBefore || [];
+  model.userData.placedBefore = model.userData.placed;
   let f = sFront;
-  const place = (car, front) => { const p = placeUnit(type, front, at); poseSection(car, p.sections[0]); return p; };
-  cars.forEach((car, k) => {
+  for (let k = 0; k < cars.length; k++) {
+    const car = cars[k];
+    let p = poses[k] || null;
     if (k > 0) {
       const prev = cars[k - 1];
       carPoint(prev, 0, y, -pin, A);
       // the next car's front along the track: two secant steps from the straight-track pitch
       let f2 = f - pitch;
       for (let i = 0; i < 3; i++) {
-        place(car, f2);
+        p = placeUnit(type, f2, at, p);
+        poseSection(car, p.sections[0]);
         carPoint(car, 0, y, pin, B);
         const err = A.distanceTo(B) - link;
         if (Math.abs(err) < 1e-4) break;
@@ -56,19 +61,21 @@ export function hangConsist(model, sFront, at, pitch = CAR_PITCH) {
       }
       f = f2;
     }
-    poses.push(place(car, f));
-  });
-  // (each car's pose with its bogies' and joints' angles and what a limit held, for the debug overlay and window.game)
+    poses[k] = placeUnit(type, f, at, p);
+    poseSection(car, poses[k].sections[0]);
+  }
+  poses.length = cars.length;
   model.userData.placed = poses;
-  cars.forEach((car, k) => {
-    const g = car.userData.gear;
-    if (!g || !g.live()) return;
-    poses[k].bogies.forEach((b, i) => g.turn(i, b.yaw));
+  for (let k = 0; k < cars.length; k++) {
+    const car = cars[k], g = car.userData.gear;
+    if (!g || !g.live()) continue;
+    const { bogies } = poses[k];
+    for (let i = 0; i < bogies.length; i++) g.turn(i, bogies[i].yaw);
     g.roll(sFront);
     // from this car's rear pin to the next one's front pin; the bar ahead from the previous car's rear pin
     const next = cars[k + 1], prev = cars[k - 1];
     if (next) { carPoint(car, 0, y, -pin, A); carPoint(next, 0, y, pin, B); g.swing(1, intoCar(car, F.subVectors(B, A).normalize(), Q)); } else g.swing(1, null);
     if (prev) { carPoint(prev, 0, y, -pin, A); carPoint(car, 0, y, pin, B); g.swing(0, intoCar(car, F.subVectors(A, B).normalize(), Q)); } else g.swing(0, null);
     g.done?.();
-  });
+  }
 }
