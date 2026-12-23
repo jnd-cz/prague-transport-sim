@@ -282,7 +282,8 @@ What replaces it on the city:
 
 Branches to fold inside shared functions (lines of the function's file):
 
-- `traffic.js`: 465-475, 517, 2013-2022, 2036, 2295-2307, 2386-2389, 2564-2571, 2585-2594; and for the switches
+- `traffic.js`: the random trams 30-34, 237-268, 536-590, 3436-3715; `_deckFn` 593-621 and `_cityReach` 835-847;
+  the branches 465-475, 517, 1788-1791, 2013-2022, 2036, 2295-2307, 2386-2389, 2564-2571, 2585-2594; and for the switches
   `?cars=line` and `?walkers=line` 488-495, 935-940, 985-993, 1289-1301, 2815-2819, 2908-2913, 3147, 3350. About 510 lines
   of the file are the line game's, some 150 more serve only these switches.
 - `hud.js` 46, 279, 293-294, 410, 441-443; `touch.js` 145-147, 300, 305; `input.js` 43; `panel.js` 436; `perfTest.js`
@@ -290,7 +291,7 @@ Branches to fold inside shared functions (lines of the function's file):
 - `cityMenu.js` 36-45, 93-101, 118-124, 166-172, 176; `freeMenu.js` 67-73, 110-122; `runMenu.js` 30-31, 67, 86, 161,
   177-178, 190; `runPicker.js` 50-79.
 - `review.js` 178, 209, 268, 400, 541, 596, 658-665, 764, 935, 1141, 1360; `reviewIndex.js` 52; `overview.js` 109.
-- `groundFile.js` 23-25, 46-56, 69-74, 270-278; `groundDraw.js` 222-223, 239, 244-258; `junction.js` 56-57
+- `routeFile.js` 54-111; `placementAlong.js` 205-218; `groundFile.js` 23-25, 46-56, 69-74, 270-278, 420-421, 492-496, 514-515; `groundDraw.js` 222-223, 239, 244-258; `junction.js` 56-57
   (`sections: false`); `landmarks.js` 46-74; `people.js` 297-298; `cars.js` 202-227; `trafficView.js` 39-42, 63-68, 106-134.
 - `cityTraffic.js` 250-270: the stand-in for a `Game`, with its empty fields.
 - `tileObjects.js` 61: `keepgeo|bot` loses `bot`.
@@ -755,8 +756,12 @@ part (**port**). The tables leave out `tools/test_`.
 - The code tables: `tools/one_game.py` follows the imports, the calls and the methods from the pages' scripts. The branches,
   gaps, files, tests and texts were read from the source at `1a2adb21`; the gaps of the lists R, P, D, M and E were looked up
   in both games' code. The groups of the review tools and benches rest on their file names and heads, not on every function.
+- The list was held against what the city's page really runs (Chromium's coverage of `src/`, 23 December): the menu, a run of
+  line 17 in rain with high traffic, one of line 22 in snow, a free ride, review mode and the start of the performance test,
+  2,980 functions. None of the functions listed as the line game's ran. 433 shared functions did not run either; those that
+  only the line game can reach are among the branches of section 3.1.
 - The open draft PRs were searched for the gaps' code on 23 December: only #1447 touches one (R2).
-- Nothing was driven for it. How often R1-R5 matter in a run is not measured.
+- No gap was driven in the game. How often R1-R5 matter in a run is not measured.
 - Not certain: whether every place under a track is closed on the tiles as `structures.js` closed it; which facts of
   `truth.json` the city's steps use; the time a rebuild really saves; the lines' share in the tests of both pages; whether
   the old review answers of the lines were all taken over.
