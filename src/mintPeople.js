@@ -3,6 +3,7 @@
 // a car). The animation texture has one row of joint matrices per instance. Sampling the loops once
 // keeps mixers out of the frame loop and leaves room for the core's individual foot targets on stairs.
 import * as THREE from 'three';
+import { hyp } from './hypot.js';
 
 const BODIES = ['woman', 'man', 'grey', 'knit', 'boy', 'white', 'tie', 'auburn', 'braid', 'bomber',
   'rain', 'coat', 'cane', 'glasses'];
@@ -23,7 +24,7 @@ const FILES = [...BODIES.map((name) => name + '-street'), 'woman-seated', 'man-s
 export const MINT_FILES = FILES.map((f) => f + '.glb');
 const FORWARD = new THREE.Matrix4().makeRotationY(Math.PI / 2); // +Z to the saloon's +X
 const BAR = new THREE.Matrix4().makeTranslation(0, 0, 0.865);
-const tmp = new THREE.Matrix4();
+const tmp = new THREE.Matrix4(), size3 = new THREE.Vector3();
 const HATS = [0x202c40, 0x54352e, 0x32463b, 0x713439, 0x29272b, 0x67636a].map((c) => new THREE.Color(c));
 const SHOES = [0x342c28, 0x272935, 0x785038, 0x9f8465, 0x663333, 0x47535d].map((c) => new THREE.Color(c));
 
@@ -295,18 +296,18 @@ function sitWeight(p) {
 // assigned place. Each rig supplies the centre of its right grip.
 function grip(m, poles, anchor) {
   if (!poles?.length) return false;
-  const e = m.elements, sx = Math.hypot(e[0], e[2]), sz = Math.hypot(e[8], e[10]);
-  const x = anchor[0] * sx, z = anchor[2] * sz, reach = Math.hypot(x, z);
+  const e = m.elements, sx = hyp(e[0], e[2]), sz = hyp(e[8], e[10]);
+  const x = anchor[0] * sx, z = anchor[2] * sz, reach = hyp(x, z);
   let best = 0.085, angle, dx, dz;
   for (const pole of poles) {
-    const a = pole.x - e[12], b = pole.z - e[14], d = Math.hypot(a, b), error = Math.abs(d - reach);
+    const a = pole.x - e[12], b = pole.z - e[14], d = hyp(a, b), error = Math.abs(d - reach);
     if (error >= best) continue;
     angle = Math.atan2(a, b) - Math.atan2(x, z);
     dx = a * (1 - reach / d); dz = b * (1 - reach / d); best = error;
   }
   if (angle === undefined) return false;
   const px = e[12] + dx, py = e[13], pz = e[14] + dz, sy = e[5];
-  m.makeRotationY(angle).scale({ x: sx, y: sy, z: sz }).setPosition(px, py, pz);
+  m.makeRotationY(angle).scale(size3.set(sx, sy, sz)).setPosition(px, py, pz);
   return true;
 }
 
@@ -314,7 +315,7 @@ function grip(m, poles, anchor) {
 // put the fingertips through it. Allow a lateral shift of up to 5 cm within the place.
 function overhead(m, bars, anchor) {
   if (!anchor || !bars?.length) return false;
-  const e = m.elements, sx = Math.hypot(e[0], e[2]), sz = Math.hypot(e[8], e[10]);
+  const e = m.elements, sx = hyp(e[0], e[2]), sz = hyp(e[8], e[10]);
   const x = anchor[0] * sx, z = anchor[2] * sz;
   for (const bar of bars) {
     const side = bar.z > e[14] ? 1 : -1;
@@ -322,7 +323,7 @@ function overhead(m, bars, anchor) {
     if (Math.abs(pz - e[14]) > 0.05 || Math.abs(bar.y - e[13] - anchor[1] * e[5]) > 0.015) continue;
     if (handX < bar.lo + 0.08 || handX > bar.hi - 0.08) continue;
     const px = e[12], py = e[13], sy = e[5];
-    m.makeRotationY(side > 0 ? 0 : Math.PI).scale({ x: sx, y: sy, z: sz }).setPosition(px, py, pz);
+    m.makeRotationY(side > 0 ? 0 : Math.PI).scale(size3.set(sx, sy, sz)).setPosition(px, py, pz);
     return true;
   }
   return false;
@@ -341,6 +342,12 @@ function wheels(material) {
         transformed.yz = _axle + roll * (position.yz - _axle);`);
   };
 }
+
+// A figure's state, every field from the start and in one order: grown field by field, each number written to it was a
+// new one (2 MB a second, #1495). NaN and null until the first transition and write.
+const figure = (id, n) => ({ mint: true, level: 'full', id, n, motion: null, time: NaN, yaw: NaN, car: NaN, start: -Infinity, duration: NaN,
+  dx: NaN, dz: NaN, dx0: NaN, dz0: NaN, fade: 1, changed: false, live: false, from: null, pose: null, a: null, b: null, w: NaN,
+  detail: false, batch: null, index: -1, seen: 0 });
 
 // Store only the displayed pose and turn on the near figure. On crossing the
 // threshold, carry its heading from world to car coordinates (or back).
@@ -368,7 +375,7 @@ function transition(f, t, parent, motion, x, z, entryYaw) {
   const turn = yaw - current + lag;
   if (turn) {
     const c = Math.cos(turn), s = Math.sin(turn);
-    for (const i of [0, 8]) {
+    for (let i = 0; i <= 8; i += 8) {
       const a = e[i], b = e[i + 2];
       e[i] = c * a + s * b; e[i + 2] = c * b - s * a;
     }
@@ -406,7 +413,8 @@ export class MintPeople {
     // Reserve by body before writing the first row. Growing midway would change
     // the normalized texture coordinates of actors already in the batch.
     const counts = this.counts.fill(0);
-    for (const r of visible) {
+    for (let k = 0; k < visible.length; k++) {
+      const r = visible[k];
       const id = r.chair ? CHAIR : r.stroller ? 0 : CAST[look(r.n) >>> 28];
       counts[id]++;
       if (r.stroller) { counts[STROLLER]++; counts[BABY]++; }
@@ -454,29 +462,31 @@ export class MintPeople {
     return b;
   }
 
-  chair(r, detail) {
+  chair(r, detail, old) {
     const b = this.batch(this.group, CHAIR, !detail);
     const i = b.count++;
     b.setMatrixAt(i, r.m);
     b.geometry.attributes.travel.setX(i, r.s.dist);
     if (detail) this.detailed++;
     this.chairs++;
-    return { mint: true, level: 'full', detail, motion: 'Roll', batch: b, index: i };
+    const f = old?.id === CHAIR ? old : figure(CHAIR, r.n);
+    f.detail = detail; f.motion = 'Roll'; f.batch = b; f.index = i;
+    return f;
   }
 
   add(r, t, trousers, hair, detail, old) {
-    if (r.chair) return this.chair(r, detail);
+    if (r.chair) return this.chair(r, detail, old);
     const p = r.pax, parent = r.parent || this.group;
     const hash = look(r.n);
     const push = r.stroller, id = push ? 0 : CAST[hash >>> 28];
-    const rig = this.rigs[id], f = old?.id === id && old.n === r.n ? old : { mint: true, level: 'full', id, n: r.n };
+    const rig = this.rigs[id], f = old?.id === id && old.n === r.n ? old : figure(id, r.n);
     if (r.parent) tmp.multiplyMatrices(r.local, FORWARD);
     else tmp.copy(r.m);
     const sit = sitWeight(p);
     if (sit) {
       // The core positions the lab figure's seat reference. Align Mint's cushion to the same anchor.
       // The kit's 9 cm longitudinal reference put the coat through the curved T3 backrest.
-      const [, height, forward] = this.rigs[id].seatTop;
+      const top = this.rigs[id].seatTop, height = top[1], forward = top[2];
       const e = tmp.elements, offset = sit * (p.fit.backwardOffsetMetres / p.fit.scale.x - forward);
       e[12] += offset * e[8]; e[14] += offset * e[10];
       // Lift shorter legs clear only once the knees have bent.
@@ -532,7 +542,8 @@ export class MintPeople {
   finish(stats) {
     for (const rig of this.rigs) if (rig.row) rig.map.needsUpdate = true;
     let mint = 0, batches = 0, strollers = 0;
-    for (const list of this.batches.values()) for (const [id, b] of list) {
+    for (const list of this.batches.values()) for (const id of list.keys()) {
+      const b = list.get(id);
       b.visible = b.count > 0;
       if (!b.visible) continue;
       batches++;
@@ -545,9 +556,9 @@ export class MintPeople {
       if (a.poseRow) a.poseRow.needsUpdate = true;
       if (a.travel) a.travel.needsUpdate = true;
     }
-    Object.assign(stats, { mint, detailed: this.detailed, simplified: mint - this.detailed, batches,
-      babies: this.babies, chairs: this.chairs,
-      seated: this.seated, poles: this.poles, overhead: this.overhead, strollers });
+    stats.mint = mint; stats.detailed = this.detailed; stats.simplified = mint - this.detailed; stats.batches = batches;
+    stats.babies = this.babies; stats.chairs = this.chairs; stats.seated = this.seated; stats.poles = this.poles;
+    stats.overhead = this.overhead; stats.strollers = strollers;
   }
 
   detach(model) {

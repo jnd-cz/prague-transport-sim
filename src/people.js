@@ -14,6 +14,7 @@ import { MINT_FILES, MintPeople } from './mintPeople.js';
 import { crowdPerson } from './platformRules.js';
 import { SHIRTS } from './models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { hyp, hyp3 } from './hypot.js';
 import { bindPose, middleBody, withStyle, styleOf, STYLES, SKIN_COLOR, HAT_COLOR } from './figures.js';
 
 // (#249 step 3: our set's passengers too, src/passengerView.js: on the car they are its node's children, the animated ones
@@ -60,15 +61,23 @@ const hairFor = (n, style, far) => style === 'bald' ? SKIN_COLOR : far && style 
 // each person's build: height 0.88-1.05 of the figure's 1.845 m (1.62-1.94 m), width 0.92-1.08; it
 // replaces the stop crowd's own height scale (0.85-1.15 of the box figure)
 const unit = (n, k) => (Math.imul(n + k, 0x85ebca6b) >>> 0) / 4294967296;
-export const buildOf = (n) => [0.92 + 0.16 * unit(n, 11), 0.88 + 0.17 * unit(n, 3)];
+const widthOf = (n) => 0.92 + 0.16 * unit(n, 11), heightOf = (n) => 0.88 + 0.17 * unit(n, 3);
+export const buildOf = (n) => [widthOf(n), heightOf(n)];
 function rescale(m, w, h) { // (keeps the rotation and the position)
   const e = m.elements;
   for (let c = 0; c <= 8; c += 4) {
     const k = c === 4 ? h : w;
-    const f = k / (Math.hypot(e[c], e[c + 1], e[c + 2]) || 1);
+    const f = k / (hyp3(e[c], e[c + 1], e[c + 2]) || 1);
     e[c] *= f; e[c + 1] *= f; e[c + 2] *= f;
   }
 }
+
+// One person of a frame (also src/passengerView.js), every field from the start and in this order: records of several
+// shapes made each number read or written a new one (3 MB a second, #1495; docs/performance.md, Simulation and
+// allocations). m: the matrix in the world; box: a box figure's; parent, local, pax: a passenger's; s: how they move;
+// w, h: the build
+export const personRecord = () => ({ key: null, m: null, x: 0, y: 0, z: 0, shirt: null, n: 0, box: null, stroller: false, chair: false,
+  parent: null, local: null, pax: null, shown: true, s: null, w: 1, h: 1, raw: 0, d: 0, view: false, mirror: false, detail: false });
 
 // 1 where a vertex has colour c (a region of the baked vertex colours), else 0
 function maskOf(geo, c) {
@@ -182,6 +191,8 @@ export class People {
     this.track = new Map(); // key -> { x, z, dist, speed, heading, t, seen }
     this.recs = [];
     this.crowdRecords = [];
+    this.standing = []; // the stop crowd's places -> { x, z, person }
+    this.boxRecords = new WeakMap(); // box figure -> its record
     this.mats = []; // reused matrices and colours, one per record
     this.colors = [];
     this.cam = new THREE.Vector3();
@@ -245,16 +256,16 @@ export class People {
     for (let i = 0; i < crowd.count; i++) {
       const slot = slots ? slots[i] : null;
       if (slots && !slot) continue;
-      const m = this._matrix(this.recs.length);
+      const m = this._matrix(this.count);
       crowd.getMatrixAt(i, m);
       const e = m.elements;
       if (e[0] === 0 && e[5] === 0 && e[10] === 0) continue; // (an empty slot: scale 0)
       // (the stop crowd's people are drawn in order of their stops, so their index shifts when a stop
       // drops out of range: keyed, and their hair and trousers chosen, by where they stand)
-      const person = slot ? slot.person : crowdPerson(e[12], e[14]);
+      const person = slot ? slot.person : this._standing(i, e[12], e[14]);
       const key = person ? person.key : slot, n = person ? person.n : i;
       if (boarded?.has(key)) continue;
-      const shirt = this._color(this.recs.length);
+      const shirt = this._color(this.count);
       if (!this.mint && crowd.instanceColor) crowd.getColorAt(i, shirt);
       // Only ambient footway slots. Stop crowds can board the high-floor fleet.
       const stroller = !slot?.person && !!slot?.walk && i % 23 === 3;
@@ -262,11 +273,18 @@ export class People {
       // Boarding can move a different person into this slot. A record already
       // handed to another view must keep the original person's identity.
       const index = this.crowdCount++, old = this.crowdRecords[index];
-      const r = old && old.key === key ? old : (this.crowdRecords[index] = { key, box: null });
-      r.m = m; r.x = e[12]; r.y = e[13]; r.z = e[14]; r.shirt = shirt; r.n = n;
+      const r = old && old.key === key ? old : (this.crowdRecords[index] = personRecord());
+      r.key = key; r.m = m; r.x = e[12]; r.y = e[13]; r.z = e[14]; r.shirt = shirt; r.n = n;
       r.stroller = stroller; r.chair = chair;
-      this.recs.push(r);
+      this.recs[this.count++] = r;
     }
+  }
+
+  // who stands at (x, z), the stop crowd's place i: the same one as at the last frame where the place has not moved
+  _standing(i, x, z) {
+    let p = this.standing[i];
+    if (!p || p.x !== x || p.z !== z) this.standing[i] = p = { x, z, person: crowdPerson(x, z) };
+    return p.person;
   }
 
   // a box figure (makePerson: legs, torso, head), facing the way it moves
@@ -274,14 +292,18 @@ export class People {
     if (!g?.parent || !g.visible) return;
     if (!g.userData.peopleHidden) { g.traverse((o) => o.layers.set(HIDDEN)); g.userData.peopleHidden = true; }
     const p = g.position;
-    this.recs.push({ key, m: this._matrix(this.recs.length), x: p.x, y: p.y, z: p.z, shirt: g.children[1]?.material?.color || FAR_SHIRT, n, box: g });
+    let r = this.boxRecords.get(g);
+    if (!r || r.key !== key) this.boxRecords.set(g, r = personRecord());
+    r.key = key; r.m = this._matrix(this.count); r.x = p.x; r.y = p.y; r.z = p.z;
+    r.shirt = g.children[1]?.material?.color || FAR_SHIRT; r.n = n; r.box = g;
+    this.recs[this.count++] = r;
   }
 
   // after the game's and the traffic's step, before drawing; the traffic and the game as drawn (src/trafficView.js,
   // src/gameView.js); mirror: the right mirror's camera, posed for this frame, while the mirror is shown (else null);
   // passengers: our set's, src/passengerView.js sync's { recs, cars }
   sync(camera, trafficView, gameView, mirror = null, passengers = null) {
-    this.recs.length = 0;
+    this.count = 0; // (of `recs`, cut to it below: emptied and filled again it took a new store each frame, #1495)
     this.crowdCount = 0;
     if (trafficView) this._crowd(trafficView.crowd, trafficView.traffic.slots || []);
     const game = gameView?.game;
@@ -300,13 +322,15 @@ export class People {
     const t = game ? game.clock : 0, sweep = ++this.sweep;
     this.crowdRecords.length = this.crowdCount; // release disappeared slots, including the last ride
     // how far each one moved since the last drawn frame: speed, walk phase, and the box figures' heading
-    for (const r of this.recs) {
+    const recs = this.recs;
+    for (let i = 0; i < this.count; i++) {
+      const r = recs[i];
       let s = this.track.get(r.key);
       if (!s) {
-        s = { x: r.x, z: r.z, dist: (r.n * 0.37) % 1, speed: 0, heading: r.box ? r.box.rotation.y : 0, t };
+        s = { x: r.x, z: r.z, dist: (r.n * 0.37) % 1, speed: 0, heading: r.box ? r.box.rotation.y : 0, t, seen: sweep, build: NaN, chair: false, w: 1, h: 1 };
         this.track.set(r.key, s);
       }
-      const dt = t - s.t, dx = r.x - s.x, dz = r.z - s.z, d = Math.hypot(dx, dz);
+      const dt = t - s.t, dx = r.x - s.x, dz = r.z - s.z, d = hyp(dx, dz);
       if (dt > 0 && dt < 1 && d < 8) { // (else paused, or a jump: keep the pose)
         s.speed += (d / dt - s.speed) * Math.min(1, dt * 6);
         s.dist += d;
@@ -315,16 +339,17 @@ export class People {
       s.x = r.x; s.z = r.z; s.t = t; s.seen = sweep;
       r.s = s;
       if (r.box) r.m.makeRotationY(s.heading).setPosition(r.x, r.y, r.z);
-      if (s.w === undefined || s.build !== r.n || s.chair !== r.chair) {
+      if (s.build !== r.n || s.chair !== r.chair) { // (a new one's build is NaN)
         s.build = r.n; s.chair = r.chair;
-        [s.w, s.h] = r.chair ? [1, 1] : buildOf(r.n);
+        s.w = r.chair ? 1 : widthOf(r.n); s.h = r.chair ? 1 : heightOf(r.n);
       }
       r.w = s.w; r.h = s.h;
       rescale(r.m, r.w, r.h);
     }
-    for (const [k, s] of this.track) if (s.seen !== sweep) this.track.delete(k);
+    this._sweep(this.track, sweep);
     // (our set's passengers: their pose is the passenger core's, src/passengerView.js; those on a car hidden with it)
-    if (passengers) for (const r of passengers.recs) this.recs.push(r);
+    if (passengers) for (let i = 0; i < passengers.recs.length; i++) recs[this.count++] = passengers.recs[i];
+    recs.length = this.count;
     // Test the same world positions in the two views, including passengers local to a hidden car.
     const c = camera.getWorldPosition(this.cam);
     camera.updateMatrixWorld();
@@ -390,8 +415,9 @@ export class People {
     const zoom = camera.isPerspectiveCamera ? camera.projectionMatrix.elements[5] * Math.tan(31 * Math.PI / 180) : 1;
     let mirrored = 0, onCars = 0;
     const visible = this._visible ??= [];
-    visible.length = 0;
-    for (const r of this.recs) {
+    let seen = 0;
+    for (let i = 0; i < this.recs.length; i++) {
+      const r = this.recs[i];
       const old = this.near.get(r.key);
       this._sp.center.set(r.x, r.y + 0.9, r.z);
       this._sp.radius = BODY_R + (old ? VIEW_OUT : VIEW_IN);
@@ -405,21 +431,28 @@ export class People {
       // The box crowd's colour follows its instance index, which changes when
       // another stop leaves view. The actor owns the clothes across all handoffs.
       r.shirt = COATS[r.n % COATS.length];
-      visible.push(r);
+      visible[seen++] = r;
     }
+    visible.length = seen;
     this.mint.begin(visible);
-    for (const r of visible) {
-      const old = this.near.get(r.key);
+    for (let i = 0; i < seen; i++) {
+      const r = visible[i], old = this.near.get(r.key);
       const f = this.mint.add(r, t, TROUSERS[r.n % TROUSERS.length], hairOf(r.n), r.detail, old);
       f.seen = sweep;
-      this.near.set(r.key, f);
+      if (f !== old) this.near.set(r.key, f);
       if (r.mirror) mirrored++;
       if (r.parent) onCars++;
     }
-    for (const [k, f] of this.near) if (f.seen !== sweep) this.near.delete(k);
+    this._sweep(this.near, sweep);
     this.mint.finish(this.stats);
-    Object.assign(this.stats, { near: visible.length, full: this.stats.detailed, middle: this.stats.simplified,
-      mirror: mirrored, far: 0, onCars, people: this.recs.length, culled: this.recs.length - visible.length });
+    const S = this.stats;
+    S.near = seen; S.full = S.detailed; S.middle = S.simplified; S.mirror = mirrored; S.far = 0; S.onCars = onCars;
+    S.people = this.recs.length; S.culled = this.recs.length - seen;
+  }
+
+  // those not seen this sweep out of a map (key -> { seen })
+  _sweep(map, sweep) {
+    for (const k of map.keys()) if (map.get(k).seen !== sweep) map.delete(k);
   }
 
   _release(f) {
