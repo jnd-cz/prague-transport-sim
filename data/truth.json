@@ -1,6 +1,7 @@
 {
  "note": "Facts from the user and from sources, each citing where it came from: what checks score the game against and what the build obeys. Add facts here, not special cases in code. Every section has a reader, or says in `readers` that it is reference only (AGENTS.md, #224).",
  "readers": {
+  "junctionPrograms": "tools/junction_plan.py programs: a street's left turns on a green of their own (`own`) or on the full green, giving way to the trams and the street opposite (`full`), or on it but red while a tram goes the same way (`held`), by its car group; `apart`, the controllers of today that are each junction of a square; `together`, those that are one (#33)",
   "roadLanes": "tools/carriageway.py lane_facts: a way's lanes in OSM's own keys over the way's tags; turn_counts there (the lanes each way, the division's) and tools/city_lanes.py turn_tags (each lane's turns) read it (#1188)",
   "carriageway": "tools/carriageway.py truth_half: the tram's space either side of a track's axis in a carriageway (#556)",
   "measuredClearances": "tools/edge_wire.py: a structure's underside over the rails where it was measured; the bridge model's underside there comes up to it, and the contact wire hangs under it (tools/wire.py Ceilings.lift, measured_at; #1059). tools/tile_objects.py not_crossed: a place's `notOver` tracks, which the cut model does not stand over (tools/tile_bridges.py 3a, #1145)",
@@ -24264,6 +24265,57 @@
      "R05",
      "605"
     ]
+   }
+  ]
+ },
+ "junctionPrograms": {
+  "note": "What is known of how single junctions' signals run (#33). `left`, by a street's car group: `own`, its left turns have a green of their own and meet no tram; `full`, they go on the full green and give way to the trams and the street opposite; `held`, the same, but the street is red while a tram goes its way. A street with no fact follows the norm's rule and says so in its plan (tools/junction_plan.py left_kind). `apart` [[controller]]: the junctions a large square is, by today's controllers. `together` [controller]: what is one junction.",
+  "facts": [
+   {
+    "id": "together@j25972472",
+    "together": [
+     "j25972472",
+     "j25972473"
+    ],
+    "place": [
+     3732,
+     -2370
+    ],
+    "text": "Kubánské náměstí has one controller; the game had made two of it.",
+    "source": "maintainer, 2026-12-23 (#33)"
+   },
+   {
+    "id": "left@car@178876239+>21711389",
+    "group": "car@178876239+>21711389",
+    "left": "held",
+    "place": [
+     992,
+     1004
+    ],
+    "text": "SSZ 7.163 Dukelských hrdinů - Kostelní, changed in 2024: when a tram comes from the centre, the cars beside it get red, so that those turning left do not drive onto the track.",
+    "source": "DP kontakt 2/2025 (Dopravní podnik hl. m. Prahy), the yearly article on tram preference: https://www.dpp.cz/data/leaflets/documents/2025-02-25-08-56-31__DP-kontakt-2-2025-web.pdf"
+   },
+   {
+    "id": "left@car@4053743+>25532540",
+    "group": "car@4053743+>25532540",
+    "left": "own",
+    "place": [
+     -1128,
+     -1510
+    ],
+    "text": "Lidická from the east, group VB: it has intergreens against both trams (TB 4 s, TD 4 s) and the street opposite (VD 5 s), so its left turn meets none of them on its green.",
+    "source": "SSZ 5.068 Lidická - Zborovská, documentation of 11 December 2015 (ELTODO), table of intergreens, p. 4, in a study for Praha 5: https://www.praha5.cz/app/uploads/2017/01/Studie-cykloopatreni-ke-krizovatce-Lidicka-a-Zborovska-3.pdf (its greens were retimed in 2022, DP kontakt 2/2023: the seconds are of 2015)"
+   },
+   {
+    "id": "left@car@476017591+>4696829359",
+    "group": "car@476017591+>4696829359",
+    "left": "own",
+    "place": [
+     -1128,
+     -1510
+    ],
+    "text": "Lidická from the east, group VB: it has intergreens against both trams (TB 4 s, TD 4 s) and the street opposite (VD 5 s), so its left turn meets none of them on its green.",
+    "source": "SSZ 5.068 Lidická - Zborovská, documentation of 11 December 2015 (ELTODO), table of intergreens, p. 4, in a study for Praha 5: https://www.praha5.cz/app/uploads/2017/01/Studie-cykloopatreni-ke-krizovatce-Lidicka-a-Zborovska-3.pdf (its greens were retimed in 2022, DP kontakt 2/2023: the seconds are of 2015)"
    }
   ]
  }

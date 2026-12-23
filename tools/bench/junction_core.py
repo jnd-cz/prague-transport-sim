@@ -4,7 +4,7 @@ trams (PEAK of a day's trips), walkers at the buttons every minute, on src/junct
 plans and on src/junction.js with data/city.junctions.json's records, all by tools/bench/junction_core.js in a page.
 
     python -I tools/heavy.py --expect 5m "#33 junction core" -- python -P -E tools/bench/junction_core.py [--json OUT]
-                                                                 [--secs 3600] [--seed 11] [--ahead 20] [--permit-tram]
+                                                                 [--secs 3600] [--seed 11] [--ahead 20] [--lefts own|yield]
 
 Prints Markdown: stages and cycles; what the running of every core allocates and takes a second of the game; the longest wait of each area by kind, as a distribution; every wait; the seconds an
 hour in which two groups whose movements meet were open together; and the ten areas with the longest waits, tram, walkers and cars added up. A wait is the
@@ -62,11 +62,11 @@ def main():
     ap.add_argument("--secs", type=int, default=3600)
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--ahead", type=float, default=20, help="s a tram calls before it is there")
-    ap.add_argument("--permit-tram", action="store_true", help="a left turn may go beside the trams (tools/junction_plan.py)")
+    ap.add_argument("--lefts", choices=jp.LEFTS, help="every left turn on a green of its own, or giving way (tools/junction_plan.py)")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     faulthandler.dump_traceback_later(1200, exit=True)
-    plans, _, _ = jp.city(a.permit_tram, log=lambda *x: print(*x, file=sys.stderr))
+    plans, _, _ = jp.city(a.lefts, log=lambda *x: print(*x, file=sys.stderr))
     with open(ROOT / "data" / "city.junctions.json", encoding="utf-8") as f:
         recs = {r["ctl"]: r for r in json.load(f)["junctions"]}
     own = {c: jp.from_record(r) for c, r in recs.items()}
@@ -121,6 +121,9 @@ def main():
             continue
         print(f"| {name} | {sum(1 for r in rs if r['both'])} ({sum(1 for r in rs if r['near'])}) |" + "".join(
             f" {sum(r['both'].get(k, 0) for r in rs) / 3600 / hours:.1f} ({sum(r['near'].get(k, 0) for r in rs) / 3600 / hours:.1f}) |" for k in ks))
+    one = res["one per area"]
+    print(f"\nTrams that go with cars that may turn left over their way: {sum(r['watched'] for r in one) / max(1, sum(r['passes'] for r in one)):.0%}, in "
+          f"{sum(1 for r in one if r['watched'])} areas")
     print("\n| area | its records | groups | stages | cycle | limit, tram / walkers / cars | longest: tram | walkers | cars | today: tram | walkers | cars |\n|" + "---|" * 12)
     now = {p["ctl"]: r for p, r in zip(plans, res["today"])}
     rows = sorted(zip(plans, res["one per area"]), key=lambda x: -sum(x[1]["long"].values()))[:10]

@@ -3,7 +3,7 @@
 // (docs/decisions/2026-12-23-junction-controller.md, where each number's source is). No drawing, no page, no randomness.
 //
 // The build supplies the plan (tools/junction_plan.py): the groups with their least greens, the seconds between every
-// two that conflict (`ig`), the pairs that may go together one giving way (`soft`), the stages in their turn. The core
+// two that conflict (`ig`), the pairs that may go together one giving way (`soft`, `left`), the stages in their turn. The core
 // decides only when: how long the running stage stays and which comes next.
 //
 // - **The guard** (`eta`): a group starts only when every group it conflicts with has ended and its seconds have run.
@@ -20,6 +20,10 @@
 // - **Two things are outside it:** a tram still in the junction after its go (`hold`), which takes nobody more than HOLD s
 //   past their limit, however many trams stand there and however often: it is held on no longer than that allows; and a way
 //   on that is not free (`block`: a shared section, a full stop past the junction).
+//
+// **Some conflicts are left to the drivers:** cars that turn left on the full green over the tracks have it together with the
+// trams, and give way to them. The core holds nobody for it and says where it is (`watch`): the traffic, the bell and the
+// tram's driver answer for it.
 //
 // It decides every STEP s of its own clock and hears what was asked since the last decision then. Asked the same between the
 // same two decisions, it does the same, however the time between came in updates. It makes next to no garbage.
@@ -54,8 +58,9 @@ export class JunctionCore {
     this.prefer = prefer;
     this.groups = plan.groups.map((g, i) => ({ id: g.id, i, kind: g.kind, min: g.min, button: !!g.button, assumed: !!g.assumed,
       on: false, at: -1e6, starting: false, from: 0, since: null, due: Infinity, bound: 0, calls: [], blocked: false,
-      held: -1e6, said: false, stretched: 0, foes: [], under: [], over: [] }));
+      held: -1e6, said: false, stretched: 0, foes: [], under: [], over: [], lefts: g.left ?? null, why: g.why ?? null, watch: [] }));
     this.byId = new Map(this.groups.map((g) => [g.id, g]));
+    for (const g of plan.groups) for (const id of g.also ?? []) this.byId.set(id, this.byId.get(g.id));   // (a crossing two records had: one group)
     for (const [a, b, ab, ba] of plan.ig) {
       const A = this.byId.get(a), B = this.byId.get(b);
       B.foes.push({ g: A, s: ab }); A.foes.push({ g: B, s: ba });
@@ -63,6 +68,10 @@ export class JunctionCore {
     for (const [a, b, s] of plan.soft ?? []) {   // (a turning car group, the walkers it gives way to; other pairs need nothing here)
       const A = this.byId.get(a), B = this.byId.get(b);
       if (A.kind === 'car' && B.kind === 'walk') { B.under.push({ g: A, s }); A.over.push(B); }
+    }
+    for (const [a, b, , at] of plan.left ?? []) {   // (cars that turn left, whom they give way to, the m from b's stop line to there)
+      const A = this.byId.get(a), B = this.byId.get(b);
+      if (B.kind === 'tram') B.watch.push({ g: A, at });
     }
     this.stages = plan.stages.map((s) => {
       const gs = s.groups.map((id) => this.byId.get(id));
@@ -168,11 +177,18 @@ export class JunctionCore {
   // a distant signal `s` s of run before the group's head: go is to be expected, or stop
   distant(id, s = 0) { const t = this.toGo(id); return t !== null && t <= s ? 'go' : 'stop'; }
 
+  // the streets whose cars may turn left over a tram group's way now, or are about to, and must give way to its trams:
+  // [{ id, at: the m from the tram's stop line to there }]. Empty where every such turn has a green of its own
+  watch(id) {
+    return this.byId.get(id).watch.filter(({ g }) => this.aspect(g.id) !== 'red').map(({ g, at }) => ({ id: g.id, at }));
+  }
+
   // for F8 and window.game: every group's aspect, wait and limit, the stage and the last decisions
   report() {
     return { id: this.id, of: this.of, now: this.now, stage: this.stage, put: this.put, ran: this.now - this.since, log: this.log, refused: this.refused,
       groups: this.groups.map((g) => ({ id: g.id, kind: g.kind, aspect: this.aspect(g.id), assumed: g.assumed, blocked: g.blocked, calls: g.calls.length,
-        waits: g.since === null ? null : Math.max(0, this.now - g.since), left: g.since === null ? null : g.due - this.now, bound: g.bound })) };
+        waits: g.since === null ? null : Math.max(0, this.now - g.since), left: g.since === null ? null : g.due - this.now, bound: g.bound,
+        lefts: g.lefts, why: g.why, watch: g.watch.length ? this.watch(g.id) : null })) };
   }
 
   // ------------------------------------------------------------ the guard

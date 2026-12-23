@@ -11,7 +11,8 @@ const PASS = 3;       // s from the go to a waiting tram's front over the stop l
 const WAY = 6;        // s more till it checks out
 const DT = 0.25;
 
-// today's controllers of an area behind the core's calls: each of its records its own program, started a random while ago
+// today's controllers of an area behind the core's calls: each of its records its own program, started a random while ago.
+// (a street's left turns with a green of their own, `{group}:left`, are its one group there)
 class Today {
   constructor(recs, rand) {
     this.J = recs.map((r) => new Junction(alone(r), { sections: false }));
@@ -24,8 +25,8 @@ class Today {
   call(id, ahead, who) { const j = this.of.get(id); if (j) j.request(id, j.clock + ahead, who); }
   leave(id) { this.of.get(id)?.leave(id); }
   hold() {}
-  on(id) { const j = this.of.get(id); return !j || j.green.has(id); }
-  has(id) { return this.of.has(id); }
+  on(id) { const o = id.replace(/:left$/, ''), j = this.of.get(o); return !j || j.green.has(o); }
+  has(id) { return this.of.has(id.replace(/:left$/, '')); }
 }
 
 class Core extends JunctionCore {
@@ -39,13 +40,14 @@ class Core extends JunctionCore {
 // calling, half of which cannot use their go, some of which stand in the junction after it, some of which say again and
 // again that they are ready in a second, walkers always at their buttons and ways on blocked now and then; `holdAll`: every
 // tram group is said to have a tram in the junction all the time. Returns { bad: [what broke], waits: { kind: [s] }, worst: { kind: [s, id] },
-// both: s two groups that conflict were open together, by kinds (near: those of the plan's `close` pairs), clears: starts too soon after another's end, puts }.
+// both: s two groups that conflict were open together, by kinds (near: those of the plan's `close` pairs), clears: starts too soon after another's end, puts,
+// passes: trams that went, watched: those with cars that may turn left over their way then }.
 export function drive(plan, { t = 3600, seed = 1, trams = {}, walkers = 60, flood = false, holdAll = false, ahead: lead = 20, today = null, prefer = 2, target } = {}) {
   const rand = rng(seed), kind = new Map(plan.groups.map((g) => [g.id, g.kind]));
   const C = today ? new Today(today, rand) : new Core(plan, { prefer, ...(target ? { target } : {}) });
   const G = plan.groups.filter((g) => C.has(g.id)).map((g) => ({ ...g, was: C.on(g.id), at: C.on(g.id) ? 0 : -1e6, since: C.on(g.id) || g.kind === 'tram' || g.button ? null : 0,
     next: Infinity, queue: [], freed: 0, blocked: false, shown: null, ready: null }));
-  const by = new Map(G.map((g) => [g.id, g])), out = { bad: [], waits: { car: [], walk: [], tram: [] }, worst: {}, both: {}, near: {}, clears: {}, puts: 0, green: {}, over: 0, held: 0 };
+  const by = new Map(G.map((g) => [g.id, g])), out = { bad: [], waits: { car: [], walk: [], tram: [] }, worst: {}, both: {}, near: {}, clears: {}, puts: 0, green: {}, over: 0, held: 0, passes: 0, watched: 0 };
   const bad = (...x) => { if (out.bad.length < 20) out.bad.push([plan.ctl, seed, +now.toFixed(2), ...x]); };
   const pairs = plan.ig.map(([a, b, ab, ba]) => [by.get(a), by.get(b), ab, ba]).filter(([a, b]) => a && b);
   const soft = (plan.soft ?? []).map(([a, b]) => [by.get(a), by.get(b)]).filter(([a, b]) => a && b);
@@ -91,7 +93,7 @@ export function drive(plan, { t = 3600, seed = 1, trams = {}, walkers = 60, floo
         if (q.line === null && C.on(g.id) && q.ready <= now) q.line = now + PASS * (q.stood ? 1 : 0.2);
         if (q.line !== null && q.out === Infinity) {
           if (!C.on(g.id)) { q.line = null; if (!g.told) g.told = 0; }
-          else if (now >= q.line && !(q.lame && now < q.ready + 90)) q.out = now + WAY;
+          else if (now >= q.line && !(q.lame && now < q.ready + 90)) { q.out = now + WAY; out.passes++; if (!today && C.watch(g.id).length) out.watched++; }
         }
         if (q.line === null && q.ready <= now) q.stood = true;
         // (past the line as its go ends: the intergreen is for it. Slower than that, it holds the junction)

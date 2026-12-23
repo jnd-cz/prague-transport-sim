@@ -7,6 +7,7 @@ graphs. A prototype beside tools/junctions.py: it writes no file under data/ and
     python -P -E tools/junction_plan.py --at j25972472     # the area that holds a controller of today's, printed
     python -P -E tools/junction_plan.py --out reports/junction-plans.json   # every area's plan
     python -P -E tools/junction_plan.py --far 20 30 40 50 60 100     # the areas by how far a movement is followed (3 min)
+    python -P -E tools/junction_plan.py --lefts own        # every left turn over the tracks on a green of its own (or `yield`)
 
 **A movement** is a way past a head's stop line: a tram's along each timetable route through its head
 (data/city.routes.json), a car's along each path of its group's lanes (data/city.lanes.json; its road's centre line
@@ -20,11 +21,21 @@ TURN within BEND m: a street that bends is none), and between opposite streets w
 approach that join past the junction only have one signal there, and two neighbouring ones whose ways cross (SSZ 5.068's
 VB and VD). Two lanes further apart whose ways cross are a conflict, and so are two streets opposite with
 nothing but left turns that cross: nobody there would have to give way. A car whose lane lies on the rails is one queue with the tram. Who gives way is in the plan: `soft` the cars that
-turn over walkers, `left` the cars that turn left before the street opposite, or over the lane beside them. Every other
-meeting is a **conflict**. Turning cars and trams are a conflict here,
-though TP 81 permits a left turn on a full signal beside the trams (`--permit-tram` to measure it).
+turn over walkers, `left` the cars that turn left before the street opposite or the trams, or over the lane beside them,
+each with the metres to where they meet. Every other meeting is a **conflict**.
 
-**A junction area** is the controllers of today whose movements meet, joined till none does. Named by the first `j` of
+**A left turn has one of three kinds** (the maintainer, #1492, 2026-12-23: it depends on the place). On the **full** green it
+goes with the street opposite and the trams beside it, and gives way to them (TP 81 3.3.1.2, the way to prefer). On a green
+of its **own**, an arrow, it meets nobody but walkers (3.3.1.1). **Held**, it is on the full green, but its street and the
+trams beside it that go the same way do not go together (SSZ 7.163, a fact). `left_kind` reads which: a fact (data/truth.json
+`junctionPrograms`), else own where two lanes or more only turn left (3.3.1.2: necessary there), else full, and `assumed`
+in the plan. Lanes that only turn left get a group of their own then (`{group}:left`), else the whole street waits with it.
+
+**A junction area** is the controllers of today whose movements meet, joined till none does, but not over a line a fact
+draws between them (`junctionPrograms` `apart`: large squares are several junctions, the same answer). What still meets
+over it is in the plan (`across`), guarded by nobody. Two records that hold one stop line or one crossing between them are
+one junction too (`one_place`), and so are those a fact names (`together`); a crossing both have is one group, whose other
+name is in the plan (`also`), so its heads show one thing. Named by the first `j` of
 them (the maintainer, #33, 2026-12-06: the junction's lowest OSM node), `of` holds them all.
 
 **An intergreen** (TP 81 App. J: tm = tv - tn + tb, whole seconds, table J3) runs from the end of one group's green to the
@@ -73,8 +84,11 @@ MIN_GREEN = 5                       # s, every kind (3.3.8)
 ACROSS = 2 / 3                      # of a crossing walked in its least green (3.3.8, 7.3)
 CYCLES = {1: 60, 2: 60, 3: 80}      # s a program of that many stages aims at, else CYCLE (3.3.6: best 50-80, most 100)
 CYCLE = 90
+LEFTS = {"own": "own", "yield": "full"}    # --lefts: one kind for every left turn, to measure
 ORDER = 7                           # stages up to which every order is tried
 ALONE = (AMBER + 1, 5)              # s from a lone tram head's go to the cross street's green and back (`plan`)
+TRACK = 1.5                         # m across: two tram stop lines within it are on one track
+TWIN = 2.5                          # m: two crossings whose ends are this near are one
 CLOSE = 25.0                        # m from both stop lines: a meeting in the junction itself (for the measurements)
 COVERS = 300                        # least covers compared
 
@@ -240,9 +254,81 @@ def tram_limit(limits, pieces, n):
     return v / 3.6
 
 
-def movements(far=None, log=print):
+def programs(root=ROOT):
+    """What is known of single junctions' programs (data/truth.json `junctionPrograms`): [{id, group, left: own | full | held}] a
+    street's left turns, by today's car group; [{id, apart: [[controller]]}] the junctions a square is; [{id, together:
+    [controller]}] what is one junction."""
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        return json.load(f).get("junctionPrograms", {}).get("facts", [])
+
+
+def left_kind(turns, said=None, why="fact"):
+    """(own, full or held, why) for a street's left turns, or None where it has none. turns: per lane, whether each of its ways
+    is a left turn; said: a fact's word, or (why: "all") the one asked for every street."""
+    if not any(map(any, turns)):
+        return None
+    if said:
+        return said, why
+    return ("own", "two lanes") if sum(map(all, turns)) >= 2 else ("full", "assumed")
+
+
+def left_turns(groups, facts=(), lefts=None):
+    """Each street's left turns, their kind written on its group (`left`, `why`). On a green of their own, the lanes that
+    only turn left leave the group for one of theirs, `{group}:left`; where they share their lane with another way, the
+    whole street has that green."""
+    said = {f["group"]: f["left"] for f in facts if f.get("left")}
+    if set(said) - set(groups):
+        raise ValueError(f"junction_plan: no such group in junctionPrograms: {sorted(set(said) - set(groups))}")
+    for i, G in list(groups.items()):
+        if G["kind"] != "car" or not G["paths"]:
+            continue
+        by = defaultdict(list)
+        for k, p in zip(G["lane"], G["paths"]):
+            by[k].append(bend(p) > TURN)
+        word = (LEFTS[lefts], "all") if lefts else (said.get(i), "fact")
+        got = left_kind(list(by.values()), *word)
+        if not got:
+            continue
+        only = {k for k, v in by.items() if all(v)}
+        if got[0] == "own" and only and len(only) < len(by):
+            n = [k in only for k in G["lane"]]
+            groups[f"{i}:left"] = {**G, "id": f"{i}:left", "paths": [p for p, x in zip(G["paths"], n) if x], "lanes": len(only),
+                                   "lane": [k for k, x in zip(G["lane"], n) if x], "left": "own", "why": got[1]}
+            G.update(paths=[p for p, x in zip(G["paths"], n) if not x], lane=[k for k, x in zip(G["lane"], n) if not x], lanes=G["lanes"] - len(only))
+            got = left_kind([v for k, v in by.items() if k not in only], *word)
+        if got:
+            G["left"], G["why"] = got
+    return groups
+
+
+def one_place(groups):
+    """What two groups are one place: crossings that lie on each other become one group (the other's id in its `also`), and
+    the records that hold them, or one tram stop line, are one junction's (`with`, a group's: the other controllers)."""
+    ids = sorted(i for i, G in groups.items() if G["kind"] in ("walk", "tram") and G["paths"])
+    at = np.array([groups[i]["paths"][0][0, :2] for i in ids] + [groups[i]["paths"][0][-1, :2] for i in ids])
+    for x, y in sorted({tuple(sorted((a % len(ids), b % len(ids)))) for a, b in cKDTree(at).query_pairs(4.0)} if ids else ()):
+        a, b = groups.get(ids[x]), groups.get(ids[y])
+        if x == y or not a or not b or a["kind"] != b["kind"]:
+            continue
+        A, B = a["paths"][0], b["paths"][0]
+        if a["kind"] == "walk":
+            near = lambda p, q: math.hypot(*(p[:2] - q[:2])) <= TWIN  # noqa: E731
+            if not (near(A[0], B[0]) and near(A[-1], B[-1]) or near(A[0], B[-1]) and near(A[-1], B[0])):
+                continue
+            a["also"] = sorted({*a.get("also", ()), ids[y], *b.get("also", ())})
+            if a.get("button") and not b.get("button"):    # (it goes by itself for the one, so for both)
+                del a["button"]
+            del groups[ids[y]]
+        elif (A[0, 3] * B[0, 3] + A[0, 4] * B[0, 4] < ALONG or math.hypot(*(B[0, :2] - A[0, :2])) > 4.0
+              or abs((B[0, 0] - A[0, 0]) * A[0, 4] - (B[0, 1] - A[0, 1]) * A[0, 3]) > TRACK):
+            continue
+        a["with"] = sorted({*a.get("with", ()), b["ctl"], *b.get("with", ())} - {a["ctl"]})
+    return groups
+
+
+def movements(far=None, log=print, lefts=None, facts=None):
     """Every signal group of the city with its movements: {group id: {id, kind, ctl, heads, paths, limits (a tram's),
-    ways (a tram's edges), lanes, trips, button}}."""
+    ways (a tram's edges), lanes, lane (of each path of a car's), left and why (left_turns), trips, button}}."""
     far = {**FAR, **(far or {})}
     g, R, H, RT, track, roads, junction_nodes = jn.load()
 
@@ -266,7 +352,7 @@ def movements(far=None, log=print):
             continue
         gid = h["group"]
         G = groups.setdefault(gid, {"id": gid, "kind": h["kind"], "ctl": h["ctl"], "heads": [], "paths": [], "limits": [],
-                                    "ways": [], "lanes": 0, "trips": 0})
+                                    "ways": [], "lanes": 0, "lane": [], "trips": 0})
         G["heads"].append(h["id"])
         if h["kind"] == "tram":
             e, mm, d = h["stop"]
@@ -284,14 +370,17 @@ def movements(far=None, log=print):
                         G["paths"].append(q), G["limits"].append(np.full(len(q), 99.0)), G["ways"].append(((e, d), (x, dx)))
             src["tram: routes" if ways else "tram: exits"] += 1
         elif h["kind"] == "car":
-            ps = [p for ln in lanes.of.get(gid, ()) for p in lanes.paths(ln, far["car"])]
+            ps = [(ln, p) for ln in lanes.of.get(gid, ()) for p in lanes.paths(ln, far["car"])]
             G["lanes"] = len(lanes.of.get(gid, ())) or h.get("lanes") or 1
             src["car: lanes" if ps else "car: roads"] += 1
             if not ps:
                 e, mm, d = h["stop"]
-                ps = roads.path((e, mm / 1000.0, d), [tuple(x) for x in h.get("exits", ())], avoid_back=True,
-                                nodes=junction_nodes(h)).values()
-            G["paths"] += [q for q in map(sampled, ps) if q is not None]
+                ps = [(None, p) for p in roads.path((e, mm / 1000.0, d), [tuple(x) for x in h.get("exits", ())], avoid_back=True,
+                                                    nodes=junction_nodes(h)).values()]
+            for ln, p in ps:
+                q = sampled(p)
+                if q is not None:
+                    G["paths"].append(q), G["lane"].append(ln)
         else:
             if h.get("button"):
                 G["button"] = True
@@ -300,7 +389,7 @@ def movements(far=None, log=print):
                 G["paths"] += [q] if q is not None else []
                 src["walk"] += 1
     log(f"{len(groups)} signal groups; their movements from {dict(src)}")
-    return groups
+    return left_turns(one_place(groups), programs() if facts is None else facts, lefts)
 
 
 # ---------------------------------------------------------------- where they meet, and how long one clears for the other
@@ -362,8 +451,9 @@ def crosses(A, B):
     return False
 
 
-def permitted(ka, A, i, kb, B, j, tram=False):
-    """Whether two movements that meet may go together, one giving way by the rule of the road (TP 81 p. 162)."""
+def permitted(ka, A, i, kb, B, j, left=(None, None)):
+    """Whether two movements that meet may go together, one giving way by the rule of the road (TP 81 p. 162). left: the kind of
+    A's group's left turns, of B's."""
     if ka == "car" and kb == "walk":
         return turned(A, i)
     if ka == "walk" and kb == "car":
@@ -371,10 +461,12 @@ def permitted(ka, A, i, kb, B, j, tram=False):
     if ka == kb == "car" and one_approach(A[0], B[0]):
         return math.hypot(B[0][0] - A[0][0], B[0][1] - A[0][1]) <= BESIDE or not crosses(A, B)
     if ka == kb == "car":
-        return A[0][3] * B[0][3] + A[0][4] * B[0][4] < OPPOSED and max(bend(A), bend(B)) > TURN
-    if tram and {ka, kb} == {"car", "tram"}:    # (a left turn over the tracks beside it, either way)
-        C, T = (A, B) if ka == "car" else (B, A)
-        return bend(C) > TURN and abs(C[0][3] * T[0][3] + C[0][4] * T[0][4]) > -OPPOSED and abs(bend(T)) < TURN
+        turns = [bend(X) > TURN for X in (A, B)]
+        return A[0][3] * B[0][3] + A[0][4] * B[0][4] < OPPOSED and any(turns) and not any(t and k == "own" for t, k in zip(turns, left))
+    if {ka, kb} == {"car", "tram"}:    # (a left turn over the tracks beside it, trams either way)
+        C, T, kind = (A, B, left[0]) if ka == "car" else (B, A, left[1])
+        same = C[0][3] * T[0][3] + C[0][4] * T[0][4] > 0
+        return kind != "own" and not (kind == "held" and same) and bend(C) > TURN and abs(C[0][3] * T[0][3] + C[0][4] * T[0][4]) > -OPPOSED and abs(bend(T)) < TURN
     return False
 
 
@@ -416,10 +508,10 @@ def least(a, b):
     return 0 if a == "walk" else AMBER + (1 if a == "car" and b == "walk" else 0)
 
 
-def pairs(groups, permit_tram=False, log=print):
+def pairs(groups, log=print):
     """Every two groups of the city whose movements meet: {(a, b): {m: (m, m) where they first do, ig: (s a then b, s b
-    then a) or None where all their meetings are permitted, give: the same seconds then too, left: which of two car groups
-    has a turn that gives way to the other (0 a, 1 b)}}."""
+    then a) or None where all their meetings are permitted, give: the same seconds then too, left: which of the two has a
+    turn that gives way to the other, a car or a tram (0 a, 1 b)}}."""
     ids = sorted(groups)
     pts, own = [], []
     for k, i in enumerate(ids):
@@ -432,7 +524,7 @@ def pairs(groups, permit_tram=False, log=print):
     out, how = {}, Counter()
     for x, y in ab[ab[:, 0] != ab[:, 1]]:
         a, b = groups[ids[x]], groups[ids[y]]
-        ka, kb = a["kind"], b["kind"]
+        ka, kb, lefts = a["kind"], b["kind"], (a.get("left"), b.get("left"))
         if ka == kb == "walk":
             continue
         w = NEAR[tuple(sorted((ka, kb)))]
@@ -449,13 +541,15 @@ def pairs(groups, permit_tram=False, log=print):
                 (ai, ao), (bi, bo) = T[a["id"]][p], T[b["id"]][q]
                 I, J = np.nonzero(hit)
                 s = float((ao[I] - bi[J]).max()), float((bo[J] - ai[I]).max())
-                if permitted(ka, A, i, kb, B, j, permit_tram):
+                if permitted(ka, A, i, kb, B, j, lefts):
                     soft = min(soft or m, m, key=sum)
                     give = [max(x, y) for x, y in zip(give, s)]
                     if ka == kb == "car":
                         who = gives_way(A, B)
                         left |= {who} - {None}
                         open_ = open_ or who is None and crosses(A, B)
+                    elif "tram" in (ka, kb):
+                        left.add(int(kb == "car"))
                     continue
                 best = min(best or m, m, key=sum)
                 ig = [max(ig[0] or 0, s[0]), max(ig[1] or 0, s[1])]
@@ -471,24 +565,38 @@ def pairs(groups, permit_tram=False, log=print):
     return out
 
 
-def areas(groups, prs):
-    """The junction areas (module docstring): {name: {of: [today's controllers], groups: [ids]}}."""
-    up = {}
+def areas(groups, prs, apart=(), together=()):
+    """The junction areas (module docstring): {name: {of: [today's controllers], groups: [ids]}}. apart: [[[controller]]]:
+    each the parts of one square, with no area over the line between them; together: [[controller]], each one junction."""
+    up, part = {}, {c: (k, n) for k, parts in enumerate(apart) for n, cs in enumerate(parts) for c in cs}
 
     def find(a):
         while up.get(a, a) != a:
             a = up[a]
         return a
-    for a, b in prs:
-        x, y = find(groups[a]["ctl"]), find(groups[b]["ctl"])
+
+    def join(x, y):
+        x, y = find(x), find(y)
         if x != y:
             up[max(x, y)] = min(x, y)
+    for a, b in prs:
+        x, y = groups[a]["ctl"], groups[b]["ctl"]
+        p, q = part.get(x), part.get(y)
+        if p and q and p[0] == q[0] and p[1] != q[1]:
+            continue
+        join(x, y)
+    for x, y in [(G["ctl"], c) for G in groups.values() for c in G.get("with", ())] + [(cs[0], c) for cs in together for c in cs[1:]]:
+        join(x, y)
+    for parts in apart:    # (joined all the same by a controller the fact does not name: the fact is short of one)
+        ends = [{find(c) for c in cs} for cs in parts]
+        if any(a & b for a, b in itertools.combinations(ends, 2)):
+            raise ValueError(f"junction_plan: {parts} are kept apart, and another controller joins them")
     by = defaultdict(list)
     for i, G in sorted(groups.items()):
         by[find(G["ctl"])].append(i)
     out = {}
     for ids in by.values():
-        of = sorted({groups[i]["ctl"] for i in ids})
+        of = sorted({c for i in ids for c in (groups[i]["ctl"], *groups[i].get("with", ()))})
         js = sorted((c for c in of if c.startswith("j")), key=lambda c: int(c[1:]))
         out[js[0] if js else of[0]] = {"of": of, "groups": ids}
     return out
@@ -575,10 +683,12 @@ def ordered(stages, ig, soft):
 
 def plan(name, groups, prs, **more):
     """A controller's plan for src/junctionCore.js: {ctl, groups: [{id, kind, min, button?}], ig: [[a, b, s a then b, s b
-    then a]], soft: [[cars, walkers, s]], left: [[cars that turn, the cars they give way
-    to]], stages: [{groups, min, green}], cycle, lost}. No least green is under a second: the core never shows such a go.
+    then a]], soft: [[cars, walkers, s]], left: [[cars that turn, the cars or the tram they give way to, m to where they
+    meet, the other's]], stages: [{groups, min, green}], cycle, lost}. No least green is under a second: the core never
+    shows such a go.
 
-    `groups`: [{id, kind, walk (m of its crossing), lanes, button?}]; `prs`: {(a, b): {ig}} among them (pairs)."""
+    `groups`: [{id, kind, walk (m of its crossing), lanes, left?: own | full, why?, button?}]; `prs`: {(a, b): {ig}} among
+    them (pairs)."""
     # (trams alone, nothing they give way to: a head at a crossing or a junction whose cars and walkers no data has. A cross
     # street nobody drew, as src/cityJunctions.js `alone` has it, and said to be assumed)
     lone = [g["id"] for g in groups if g["kind"] == "tram" and not any(g["id"] in k and v["ig"] for k, v in prs.items())]
@@ -590,9 +700,11 @@ def plan(name, groups, prs, **more):
         r = {"id": g["id"], "kind": g["kind"], "min": MIN_GREEN}
         if g["kind"] == "walk":
             r["min"] = max(MIN_GREEN, math.ceil(ACROSS * g.get("walk", 0) / WALK))
-        for k in ("button", "yields", "assumed"):
+        for k in ("button", "yields", "assumed", "also"):
             if g.get(k):
-                r[k] = True
+                r[k] = g[k]
+        if g.get("left"):    # (its left turns' kind, and where that comes from)
+            r["left"], r["why"] = g["left"], g["why"]
         if r["min"] < 1:
             raise ValueError(f"junction_plan: {name}: {g['id']} has no least green")
         gs.append(r)
@@ -624,7 +736,8 @@ def plan(name, groups, prs, **more):
     stages = [{"groups": sorted(s), "min": need(s), "green": need(s) + round(spare * x / sum(w))} for s, x in zip(order, w)]
     return {"ctl": name, **more, "groups": gs, "ig": [[a, b, s, ig[(b, a)]] for (a, b), s in sorted(ig.items()) if a < b],
             "soft": [[a, b, s] for (a, b), s in sorted(soft.items())],
-            "left": sorted([k[x], k[1 - x]] for k, v in prs.items() if v["ig"] is None for x in v.get("left", ())), "stages": stages, "cycle": lost + sum(s["green"] for s in stages), "lost": lost}
+            "left": sorted([k[x], k[1 - x], v["m"][x], v["m"][1 - x]] for k, v in prs.items() if v["ig"] is None for x in v.get("left", ())),
+            "stages": stages, "cycle": lost + sum(s["green"] for s in stages), "lost": lost}
 
 
 def from_record(rec):
@@ -645,22 +758,27 @@ def from_record(rec):
     return plan(rec["ctl"], rec["groups"], out)
 
 
-def city(permit_tram=False, far=None, log=print):
+def city(lefts=None, far=None, log=print, facts=None):
     """Every area's plan, and what they were made of: (plans, groups, pairs). With each, for the measurements: the trips
-    a day of its tram groups and its pairs that meet within CLOSE m."""
-    groups = movements(far, log)
-    prs = pairs(groups, permit_tram, log)
-    ars = areas(groups, prs)
+    a day of its tram groups and its pairs that meet within CLOSE m. lefts: one of LEFTS, for every left turn."""
+    facts = programs() if facts is None else facts
+    groups = movements(far, log, lefts, facts)
+    prs = pairs(groups, log)
+    ars = areas(groups, prs, *([f[k] for f in facts if f.get(k)] for k in ("apart", "together")))
     at = {i: a for a, v in ars.items() for i in v["groups"]}
-    mine = defaultdict(dict)
-    for k, v in prs.items():
-        mine[at[k[0]]][k] = v
+    mine, across = defaultdict(dict), defaultdict(list)
+    for (a, b), v in prs.items():
+        if at[a] == at[b]:
+            mine[at[a]][a, b] = v
+        elif v["ig"]:
+            across[at[a]].append([a, b, *v["m"]]), across[at[b]].append([b, a, *v["m"][::-1]])
     out = []
     for a, v in sorted(ars.items()):
-        gs = [{**{k: groups[i][k] for k in ("id", "kind", "lanes", "trips")}, "button": groups[i].get("button"),
+        gs = [{**{k: groups[i].get(k) for k in ("id", "kind", "lanes", "trips", "button", "left", "why", "also")},
                "walk": float(groups[i]["paths"][0][-1, 2]) if groups[i]["kind"] == "walk" and groups[i]["paths"] else 0} for i in v["groups"]]
         out.append(plan(a, gs, mine[a], of=v["of"], trips={g["id"]: g["trips"] for g in gs if g["kind"] == "tram"},
-                        close=[f"{x}|{y}" for (x, y), k in sorted(mine[a].items()) if k["ig"] and max(k["m"]) <= CLOSE]))
+                        close=[f"{x}|{y}" for (x, y), k in sorted(mine[a].items()) if k["ig"] and max(k["m"]) <= CLOSE],
+                        **({"across": sorted(across[a])} if across[a] else {})))
     return out, groups, prs
 
 
@@ -674,7 +792,7 @@ def by_far(fars, log=print):
     """The areas by how far a movement is followed past its stop line."""
     log("| followed for, m | areas | with trams | groups in the largest |\n|---|---|---|---|")
     for f in (None, *fars):
-        G = movements({"tram": f, "car": f} if f else None, lambda *a: None)
+        G = movements({"tram": f, "car": f} if f else None, lambda *a: None, facts=())
         ars = areas(G, pairs(G, log=lambda *a: None) if f else {}).values()
         log(f"| {f'{f:g}' if f else 'each controller alone'} | {len(ars)} | {sum(any(G[i]['kind'] == 'tram' for i in v['groups']) for v in ars)} | "
             f"{max(len(v['groups']) for v in ars)} |")
@@ -684,25 +802,32 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--at", help="a controller of today's: its area's plan, printed")
     ap.add_argument("--out", help="write every area's plan")
-    ap.add_argument("--permit-tram", action="store_true", help="a left turn may go beside the trams (TP 81 p. 162)")
+    ap.add_argument("--lefts", choices=LEFTS, help="every left turn on a green of its own, or giving way, whatever the place says")
     ap.add_argument("--far", type=float, nargs="+", help="m a movement is followed: the areas for each")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.far:
         by_far(a.far)
         return 0
-    plans, groups, prs = city(a.permit_tram)
+    plans, groups, prs = city(a.lefts)
     if a.at:
         print(json.dumps([p for p in plans if a.at in p["of"]], ensure_ascii=False, indent=1))
         return 0
     kinds = Counter("".join(sorted({g["kind"][0] for g in p["groups"]})) for p in plans)
-    print(f"{len(plans)} junction areas of {len({g['ctl'] for g in groups.values()})} controllers, "
-          f"{sum(n for k, n in kinds.items() if 't' in k)} with trams; by kinds {dict(kinds)}")
+    print(f"{len(plans)} junction areas of {sum(len(p['of']) for p in plans)} controllers, "
+          f"{sum(n for k, n in kinds.items() if 't' in k)} with trams (of {len({g['ctl'] for g in groups.values() if g['kind'] == 'tram'})} controllers with trams); by kinds {dict(kinds)}")
+    split = [p for p in plans if any(groups[a]["ctl"] != groups[b]["ctl"] for a, b in (x.split("|") for x in p["close"]))]
+    print(f"areas of two records or more: {sum(len(p['of']) > 1 for p in plans)}; whose records conflict within {CLOSE:g} m of both stop lines: {len(split)}; "
+          f"crossings two groups had: {sum(len(g['also']) for g in groups.values() if g.get('also'))}")
     print(f"controllers an area: {sorted(Counter(len(p['of']) for p in plans).items())}")
     print(f"trams alone, with a cross street assumed: {sum(any(g.get('assumed') for g in p['groups']) for p in plans)}")
     print(f"stages: {sorted(Counter(len(p['stages']) for p in plans).items())}")
     cars = [v for (x, y), v in prs.items() if v["ig"] is None and groups[x]["kind"] == groups[y]["kind"] == "car"]
     print(f"car pairs that go together: {len(cars)}, a turn gives way in {sum(bool(v['left']) for v in cars)}")
+    over = {k for k, v in prs.items() if v["ig"] is None and "tram" in (groups[k[0]]["kind"], groups[k[1]]["kind"])}
+    print(f"left turns that give way to a tram: {len(over)} pairs, in {sum(any('tram' in (groups[a]['kind'], groups[b]['kind']) for a, b, *_ in p['left']) for p in plans)} areas; "
+          f"streets with a left turn, by its kind and why: {dict(Counter((g['left'], g['why']) for g in groups.values() if g.get('left')))}")
+    print(f"areas held apart by a fact: {sum('across' in p for p in plans)}, their conflicts over the line: {sum(len(p.get('across', ())) for p in plans) // 2}")
     with open(os.path.join(ROOT, "data", "city.junctions.json"), "rb") as f:
         now = f.read()
     recs = json.loads(now)["junctions"]

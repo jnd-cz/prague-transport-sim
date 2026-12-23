@@ -53,6 +53,8 @@ MISSING = """
 5395804516@595+/5395804511@656- 5395804511@656-/5395804514@639- 12312636298@809+/12312667912@984-
 8699433960@1738+/1826281405@1695+ 4142243917@1753-/1826281405@1695+
 """.split()
+KUBANSKE = {"j25972472", "j25972473"}     # one controller (the maintainer, 2026-12-23); today's file has these two
+OTAKAROVA = "walk@r10204964367"            # one crossing, two of today's records: two phases on its heads (the maintainer, the same day)
 ONE_SIGNAL = "8227580865@1350+/8227580865@1378+"
 
 # SSZ 5.068 Lidická - Zborovská as documented on 11 December 2015 (ELTODO; the PDF's address is in the decision, its
@@ -202,6 +204,77 @@ class Plan(unittest.TestCase):
         a = way("c", (1, -20), (1, -4), (-4, 1), (-30, 1))
         self.assertIsNone(jp.pairs({"a": a, "b": way("c", (-1, 20), (-1, 4), (4, -1), (30, -1))}, log=lambda *a: None).get(("a", "b"), {"ig": None})["ig"])
         self.assertIsNotNone(pair(way("c", (1, -20), (1, 5), (-30, 5)), way("c", (-1, 20), (-1, -5), (30, -5)))["ig"])
+
+    def test_the_two_kinds_of_left_turn(self):
+        def way(*pts):
+            return jp.sampled(pts)
+        # (a street from the south, its tracks to the left of its cars; trams both ways and the cars opposite)
+        left, ahead = way((4, -20), (4, -4), (1, 1), (-4, 2), (-30, 2)), way((4, -20), (4, 40))
+
+        def street(lanes, **facts):
+            G = {"c": {"id": "c", "kind": "car", "ctl": "x", "lanes": len(lanes), "lane": [k for k, ps in enumerate(lanes) for _ in ps], "paths": [p for ps in lanes for p in ps]},
+                 "o": {"id": "o", "kind": "car", "ctl": "x", "lanes": 1, "lane": [0], "paths": [way((-5, 20), (-5, -40))]}}
+            for i, pts in (("t", ((0, -20), (0, 40))), ("u", ((-3, 20), (-3, -40)))):
+                q = way(*pts)
+                G[i] = {"id": i, "kind": "tram", "ctl": "x", "paths": [q], "limits": [np.full(len(q), 99.0)], "ways": [((i, 1),)]}
+            G = jp.left_turns(G, **facts)
+            return G, jp.pairs(G, log=lambda *a: None)
+        # (one lane for both ways: the full green, assumed. Beside the trams and the street opposite, giving way to each)
+        G, prs = street([[left, ahead]])
+        self.assertEqual((G["c"]["left"], G["c"]["why"]), ("full", "assumed"))
+        for o, who in (("t", [0]), ("u", [0]), ("o", [0])):
+            self.assertEqual((prs[("c", o)]["ig"], prs[("c", o)]["left"]), (None, who), o)
+            self.assertLess(prs[("c", o)]["m"][0], 40)
+        self.assertNotIn("left", G["o"])    # (no left turn, no kind)
+        # (a fact: the same street on a green of its own meets nobody. Its one lane keeps the whole street with it)
+        G, prs = street([[left, ahead]], facts=[{"group": "c", "left": "own"}])
+        self.assertEqual((G["c"]["left"], G["c"]["why"], "c:left" in G), ("own", "fact", False))
+        self.assertTrue(all(prs[("c", o)]["ig"] for o in "tuo"))
+        # (a lane of its own: the turn alone waits)
+        G, prs = street([[left], [ahead]], facts=[{"group": "c", "left": "own"}])
+        self.assertTrue(all(prs[("c:left", o)]["ig"] for o in "tuo"))
+        self.assertNotIn(("c", "t"), prs)
+        self.assertNotIn("left", G["c"])
+        # (held, SSZ 7.163's: apart from the tram beside it that goes the same way, not from the one opposite nor from the cars)
+        G, prs = street([[left, ahead]], facts=[{"group": "c", "left": "held"}])
+        self.assertEqual([bool(prs[("c", o)]["ig"]) for o in "tuo"], [True, False, False])
+        # (two lanes for it: a green of its own is needed, TP 81 3.3.1.2, unless a fact says otherwise)
+        self.assertEqual(street([[left], [left], [ahead]])[0]["c:left"]["why"], "two lanes")
+        self.assertEqual(street([[left], [left], [ahead]], facts=[{"group": "c", "left": "full"}])[0]["c"]["left"], "full")
+        self.assertEqual(street([[left], [ahead]], lefts="own")[0]["c:left"]["why"], "all")
+        self.assertRaises(ValueError, street, [[left]], facts=[{"group": "gone", "left": "own"}])
+
+    def test_what_is_one_junction(self):
+        G = {i: {"kind": "car", "ctl": c} for i, c in (("a", "j1"), ("b", "j2"), ("c", "j3"), ("d", "j4"))}
+        prs = {("a", "b"): {}, ("b", "c"): {}}
+        of = lambda **k: sorted(v["of"] for v in jp.areas(G, prs, **k).values())  # noqa: E731
+        self.assertEqual(of(), [["j1", "j2", "j3"], ["j4"]])
+        self.assertEqual(of(apart=[[["j1"], ["j2", "j3"]]]), [["j1"], ["j2", "j3"], ["j4"]])
+        self.assertEqual(of(together=[["j3", "j4"]]), [["j1", "j2", "j3", "j4"]])
+        with self.assertRaises(ValueError):    # (j2, not named, joins them all the same)
+            of(apart=[[["j1"], ["j3"]]])
+
+    def test_one_crossing_has_one_group(self):
+        def walk(i, ctl, a, b, **k):
+            return {"id": i, "kind": "walk", "ctl": ctl, "paths": [jp.sampled([a, b])], **k}
+        G = jp.one_place({g["id"]: g for g in (walk("p", "j1", (0, 0), (0, 14), button=True), walk("q", "j2", (0.5, 14), (0, 0.5)), walk("r", "j3", (0, 0), (14, 0)))})
+        self.assertEqual(sorted(G), ["p", "r"])
+        self.assertEqual((G["p"]["also"], G["p"]["with"], "button" in G["p"]), (["q"], ["j2"], False))
+        self.assertEqual(sorted(v["of"] for v in jp.areas(G, {}).values()), [["j1", "j2"], ["j3"]])
+        # (one stop line of two tracks that part; the next stop line on the same track is another place)
+        G = jp.one_place({i: {"id": i, "kind": "tram", "ctl": c, "paths": [jp.sampled(p)]} for i, c, p in
+                          (("a", "j1", [(0, 0), (40, 0)]), ("b", "j2", [(1, 0), (20, 0), (40, 9)]), ("n", "j3", [(40, 0), (80, 0)]))})
+        self.assertEqual({i: g.get("with") for i, g in G.items()}, {"a": ["j2"], "b": None, "n": None})
+
+    @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
+    def test_a_junction_in_pieces_is_one(self):
+        # (found by the rule, with no fact that says so)
+        G = jp.movements(log=lambda *a: None, facts=())
+        ars = jp.areas(G, jp.pairs(G, log=lambda *a: None)).values()
+        self.assertEqual([set(v["of"]) for v in ars if KUBANSKE & set(v["of"])], [KUBANSKE])
+        both = [g for g in G.values() if OTAKAROVA in (g["id"], *g.get("also", ()))]
+        self.assertEqual([len(g.get("also", ())) for g in both], [1], "Otakarova's crossing has other ids now: name it again")
+        self.assertTrue(any({both[0]["ctl"], *both[0]["with"]} <= set(v["of"]) for v in ars))
 
     def test_a_least_green_of_none_is_refused(self):
         was, jp.MIN_GREEN = jp.MIN_GREEN, 0
@@ -468,6 +541,37 @@ class Core(unittest.TestCase):
         self.assertEqual(t["calls"], 1)
         self.assertTrue(r["log"] and {"t", "why", "stage", "for"} == set(r["log"][-1]))
 
+    def test_which_cars_may_turn_over_a_tram_s_way(self):
+        # (c turns left before the tram, on one green with it; the crossing's other street does not)
+        p = jp.plan("jtest", [{"id": i, "kind": k, "walk": 7.0, **m} for i, k, m in (("t", "tram", {}), ("c", "car", {"left": "full", "why": "assumed"}), ("x", "car", {}))],
+                    {("c", "t"): {"ig": None, "give": (4, 5), "left": [0], "m": (12.0, 21.5)}, ("t", "x"): {"ig": (4, 5)}, ("c", "x"): {"ig": (5, 5)}})
+        self.assertEqual(p["left"], [["c", "t", 12.0, 21.5]])
+        r = self.page.evaluate("""async (plan) => {
+          const { JunctionCore } = await import('/src/junctionCore.js');
+          const J = new JunctionCore(plan), seen = {};
+          for (let k = 0; k < 400; k++) { J.update(0.5); seen[J.aspect('c')] = J.watch('t'); }
+          const t = J.report().groups;
+          return { seen, t: t.find((g) => g.id === 't'), c: t.find((g) => g.id === 'c'), x: J.watch('x') };
+        }""", p)
+        self.assertEqual(r["seen"]["green"], [{"id": "c", "at": 21.5}])
+        self.assertEqual(r["seen"]["amber"], [{"id": "c", "at": 21.5}])
+        self.assertEqual(r["seen"]["red"], [])
+        self.assertEqual((r["c"]["lefts"], r["c"]["why"], r["x"]), ("full", "assumed", []))
+        self.assertIsNotNone(r["t"]["watch"])
+
+    @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
+    def test_no_turn_over_the_tracks_is_left_out(self):
+        # (every pair of a car and a tram that may go together is named, by a street whose left turn is on the full green)
+        n = 0
+        for p in self.plans:
+            kind = {g["id"]: g for g in p["groups"]}
+            for c, o, _m, at in p["left"]:
+                if kind[o]["kind"] == "tram":
+                    n += 1
+                    self.assertIn(kind[c]["left"], ("full", "held"), (p["ctl"], c, o))
+                    self.assertGreaterEqual(at, 0)
+        self.assertGreater(n, 200)
+
     def clean(self, r, what, n, flood):
         print(f"\n  {what}: {r['n']} plans, waits {r['waits']}, the longest {r['worst']}, {max(0, r['held']):.1f} s past it for trams in the junction, "
               f"{r['puts']} stages put in", file=sys.stderr)
@@ -530,7 +634,7 @@ class Core(unittest.TestCase):
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
     def test_lidicka_zborovska_s_intergreens(self):
         p = next((p for p in self.plans if any(g["id"] == OURS["TB"] for g in p["groups"])), None)
-        there = {g["id"] for g in p["groups"]} if p else set()
+        there = {i for g in p["groups"] for i in (g["id"], *g.get("also", ()))} if p else set()
         if not {i for v in OURS.values() for i in v.split()} <= there:
             self.skipTest("SSZ 5.068's groups have other ids now: name them again (OURS)")
         ig = {k: s for a, b, ab, ba in p["ig"] for k, s in (((a, b), ab), ((b, a), ba))}
@@ -547,7 +651,7 @@ class Core(unittest.TestCase):
         print(f"\n  SSZ 5.068: {len(got)} of its {len(got) + len(none)} intergreens are in ours, {apart:.1f} s apart, ours {off:+.1f} s; "
               f"{min(got):+d} to {max(got):+d}; not in ours {' '.join(none)}", file=sys.stderr)
         self.assertEqual(more, [])
-        self.assertGreaterEqual(len(got), 36)
+        self.assertGreaterEqual(len(got), 38)
         self.assertLess(apart, 1.5)
 
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
@@ -562,10 +666,10 @@ class Core(unittest.TestCase):
         self.assertEqual(len(both), 1)
         kinds = {G[i]["kind"] for i in both[0]["groups"]}
         self.assertEqual(kinds, {"tram", "car", "walk"})
-        # (their order, p. 5 and 9: Zborovská F1, the trams F3, the turns from Lidická F5; F1 has cars straight on)
-        turns = [all(any(abs(jp.bend(q)) > jp.TURN for q in G[i]["paths"]) for i in s["groups"] if G[i]["kind"] == "car") for s in p["stages"]]
-        k = p["stages"].index(both[0])
-        self.assertEqual([turns[(k + i) % 3] for i in (1, 2)], [True, False])
+        # (who goes with whom, p. 5 and 9: Zborovská F1, the trams with VD F3, VB, Lidická from the east with its left turn, F5,
+        # alone of the two streets: a fact holds it from the trams. Ours are these three, the last two the other way round)
+        of = {n: {i for i in v.split()} for n, v in OURS.items()}
+        self.assertEqual(sorted(sorted(n for n in ("VA", "VB", "VD", "TB", "TD") if of[n] & set(s["groups"])) for s in p["stages"]), [["TB", "TD", "VD"], ["VA"], ["VB"]])
         # (the table of intergreens, p. 4: from tram to car 3-7, car to tram 3-4, each here within 2 s of that range)
         kind = {g["id"]: g["kind"] for g in p["groups"]}
         for a, b, ab, ba in p["ig"]:
