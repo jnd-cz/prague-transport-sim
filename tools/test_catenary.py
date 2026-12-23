@@ -412,10 +412,10 @@ class Surveyed(unittest.TestCase):
             (113.3, 1, 2.67, [[90, 8], [136.67, 2.67]]), (113.3, -1, 5.0, [[90, -9], [136.67, -5.0]]),
             (136.7, 1, 2.67, [[113.33, 2.67], [160, 8]]), (136.7, -1, 5.0, [[113.33, -5.0], [160, -9]])])
         self.assertFalse([s for s, _, a in sup if 50 < s < 160 and len(a) == 4])   # (no pole of the rule between them)
-        # (without nodes, and off a bridge, the rule's poles fill the gaps over 1.5 intervals: 40 m one, 70 m two)
+        # (without nodes, and off a bridge, the rule's poles fill the gaps over 1.9 intervals: 40 m none, #1487, 70 m two)
         for rr, kw in ((r, {}), (C.Rule(line()), {"nodes": True})):
             got = sorted({round(s, 1) for s, _, a in rr.supports(survey=poles, **kw) if 50 < s < 160 and len(a) == 4})
-            self.assertEqual(got, [70.0, 113.3, 136.7])
+            self.assertEqual(got, [113.3, 136.7])
         # (centre poles between the tracks on one side, or a side with none: no node, the rule's poles as before)
         centre = sv(*[(s, y, False, f"{s},{y}") for s in (50, 90) for y in (8, -1.5)])
         lone = sv(*[(s, 8, False, f"{s}") for s in (50, 90)])
@@ -478,6 +478,7 @@ class Surveyed(unittest.TestCase):
     def test_the_rule_fills_a_gap_between_surveyed_spans_evenly(self):
         r = C.Rule(line())
         self.assertEqual(r.fill([50.0, 80.0, 170.0]), [25.0, 102.5, 125.0, 147.5, 195.0])  # (30 m: none; 90 m: three)
+        self.assertEqual(r.fill([50.0, 96.0, 146.0]), [25.0, 121.0, 171.0, 196.0])  # (#1487: 46 m stands bare in Prague; 50 m: one)
 
     def test_a_pole_alone_carries_an_arm_a_rosette_a_span(self):
         r = C.Rule(line())
@@ -507,10 +508,10 @@ class Surveyed(unittest.TestCase):
         # (#1174: a station another run's span carries, `keep`: the rule adds nothing, a pole within an arm holds the
         # track, a hook or a far pole does not; all three stay marks, the rule's stations half way between them)
         r = C.Rule(line())
-        sup = r.supports(keep=lambda s: round(s) not in (60, 100, 140),
-                         survey=sv((60, 6, False, "pole"), (100, 6, True, "hook"), (140, 12, False, "far")))
-        self.assertEqual([(round(s), side, a[4]["sid"]) for s, side, a in sup if len(a) == 5], [(60, 1, "pole")])
-        self.assertEqual(sorted({round(s) for s, _, a in sup if len(a) == 4 and 50 < s < 150}), [80, 120])
+        sup = r.supports(keep=lambda s: round(s) not in (50, 100, 150),
+                         survey=sv((50, 6, False, "pole"), (100, 6, True, "hook"), (150, 12, False, "far")))
+        self.assertEqual([(round(s), side, a[4]["sid"]) for s, side, a in sup if len(a) == 5], [(50, 1, "pole")])
+        self.assertEqual(sorted({round(s) for s, _, a in sup if len(a) == 4 and 50 < s < 150}), [75, 125])
 
     def test_a_run_that_comes_by_twice_meets_the_support_on_both_passes(self):
         # (#1174: out along y 0 and back along y -3, 203 m further along the run; a there and back within PASS m is

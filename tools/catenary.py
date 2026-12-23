@@ -78,7 +78,9 @@ SURVEY_CLEAR = 1.0  # m off the route: a surveyed support nearer is not of it (a
                     # from each: 247 of line 17's surveyed supports, 26 NB among them, were left out at TRACK_CLEAR, #277)
 SPARE_LAT = 8.0  # m off the route: an archive pole (606010) this near stands where the rule finds no place (`spare_at`)
 POLE_KOD = 606010  # the archive's pole (tools/features.py DTMP)
-SURVEY_GAP = 1.5  # intervals: a gap between surveyed spans longer than this gets the rule's, spaced evenly across it
+SURVEY_GAP = 1.9  # intervals: a gap between surveyed spans longer than this gets the rule's, spaced evenly across it. At 1.5
+                  # the rule stood poles in gaps of 37.5-47.5 m that have none: IPR's photo shows no support in 32 of 34 such
+                  # gaps sampled over the city, a wire 2 m from the rule's in one, 9 m from it in one (#1487, 2026-12)
 OTHER_ALONE = 20.0  # m: another owner's overhead line pole with a DPP pole this near is a lamp or DPP's own (`alone`)
 FOLD = 1.0  # m: a rule's support this near another of its kind is that one (`fold`)
 FOLD_FAR = 3.0  # m: so is one this near, its spans measured again from the one kept (`fold`, #1234)
