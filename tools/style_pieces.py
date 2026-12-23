@@ -339,13 +339,13 @@ def card(p, frame, where, c=None, table=(), flight="", **extra):
     else:
         text = f"Read on the photo{f' of {flight}' if flight else ''}{', one of the two tracks' if len(p['tracks']) > 1 else ''}: {said(runs)}."
         if len(runs) > 1:
-            text += f" Its borders are within {R.ERROR} m, from the mark `from`."
-        for st, sure in differs:
-            right, n = R.record(table, st, sure, p["style"])
-            text += (f" Of your earlier answers of {NAME[st]} or {drawn}, those read as {NAME[st]} ({sure}) were {NAME[st]} in {right} of {n}."
-                     if n else f" No earlier answer of yours tests {NAME[st]} ({sure}) against {drawn}.")
+            text += f" Metres from the mark \"from\", within {R.ERROR} m."
+        if differs:
+            told = [(NAME[st], sure, *R.record(table, st, sure, p["style"])) for st, sure in differs]
+            text += f" By your earlier answers of it or {drawn}: " + ", ".join(
+                f"{n} ({sure}) " + (f"right in {right} of {of}" if of else "untested") for n, sure, right, of in told) + "."
         if how == "doubtful":
-            text += " Too few or too often wrong to offer: judge by the picture."
+            text += " Not offered: judge by the picture."
     as_read = AS_READ + ", ".join(f"{NAME[st]}{'' if len(runs) == 1 else f' {a:.0f}-{b:.0f} m'}" for a, b, st, _ in runs if st)
     options = ([UNSURE] + ([as_read] if how == "offered" else []) + [f"{drawn}, {AS_DRAWN}"] + others
                + [n + PLACED for n in [drawn] + others] + [TRACKS_DIFFER])
@@ -362,9 +362,7 @@ def card(p, frame, where, c=None, table=(), flight="", **extra):
             "lines": strips(p, runs, k),
             "options": options, "place_options": {n + PLACED: 2 for n in STYLES},
             "info": f"{where}: {p['length']:.0f} m of {'both tracks' if len(p['tracks']) > 1 else 'one track'} built as "
-                    f"{drawn} ({by}). {text} What is it laid in between the two marks? Where an end lies elsewhere: a style "
-                    f"with \"its two ends placed\", then the start and the end on the map. Two tracks that differ: say "
-                    f"which in the note (kept, not imported).",
+                    f"{drawn} ({by}). {text} What is it laid in between the two marks?",
             **extra}
 
 
