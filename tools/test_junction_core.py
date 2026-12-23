@@ -431,7 +431,7 @@ class Core(unittest.TestCase):
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
     def test_lidicka_zborovska_as_it_runs(self):
         # (SSZ 5.068's documentation, ELTODO 11 December 2015, stages F1, F3 and F5: Zborovská's cars with the crossings
-        # over Lidická; both trams with Lidická's cars beside them and the crossings over Zborovská; Lidická's left turns)
+        # over Lidická; both trams with Lidická's cars beside them and the crossings over Zborovská; Lidická's turns)
         G = jp.movements(log=lambda *a: None)
         near = {i for i, g in G.items() if g["paths"] and np.hypot(*(g["paths"][0][0, :2] - LIDICKA)) < 45}
         p = max(self.plans, key=lambda p: len(near & {g["id"] for g in p["groups"]}))
@@ -440,7 +440,7 @@ class Core(unittest.TestCase):
         self.assertEqual(len(both), 1)
         kinds = {G[i]["kind"] for i in both[0]["groups"]}
         self.assertEqual(kinds, {"tram", "car", "walk"})
-        # (their order, p. 5: Zborovská F1, the trams F3, the left turns F5, which all turn; F1 has cars straight on)
+        # (their order, p. 5 and 9: Zborovská F1, the trams F3, the turns from Lidická F5; F1 has cars straight on)
         turns = [all(any(abs(jp.bend(q)) > jp.TURN for q in G[i]["paths"]) for i in s["groups"] if G[i]["kind"] == "car") for s in p["stages"]]
         k = p["stages"].index(both[0])
         self.assertEqual([turns[(k + i) % 3] for i in (1, 2)], [True, False])

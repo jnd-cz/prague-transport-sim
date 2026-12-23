@@ -664,6 +664,7 @@ def main():
     print(f"{len(plans)} junction areas of {len({g['ctl'] for g in groups.values()})} controllers, "
           f"{sum(n for k, n in kinds.items() if 't' in k)} with trams; by kinds {dict(kinds)}")
     print(f"controllers an area: {sorted(Counter(len(p['of']) for p in plans).items())}")
+    print(f"trams alone, with a cross street assumed: {sum(any(g.get('assumed') for g in p['groups']) for p in plans)}")
     print(f"stages: {sorted(Counter(len(p['stages']) for p in plans).items())}")
     cars = [v for (x, y), v in prs.items() if v["ig"] is None and groups[x]["kind"] == groups[y]["kind"] == "car"]
     print(f"car pairs that go together: {len(cars)}, a left turn gives way in {sum(bool(v['left']) for v in cars)}")
