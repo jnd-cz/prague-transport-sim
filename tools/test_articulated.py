@@ -10,6 +10,7 @@
   15T's sections each on two axles of their bogies a wheelbase apart, the KT4's joint on the track (its rods split
   the bogies' turning evenly), the 52T's front support where its front puts it (it is placed from its second section);
   the KT4 with its rods' springs holding the joint straight below a turn of 0.05 rad: straight on a 300 m curve;
+- placeBody: placeUnit's first section to the bit (#1481);
 - a joint limit below a curve's angle holds its section there, its bogie off the track;
 - the running gear's checks: every type passes, gear that cannot be placed is refused;
 - on every line's route (in plan), each metre, every type: its joints' largest angle, none past a limit, the pins in
@@ -92,6 +93,16 @@ SYNTH = """async () => {
   { const Rv = 200, at = (s) => [0, s, -s * s / (2 * Rv), 0], P = A.placeUnit(T3, 5, at);
     const z = P.bogies.map((b) => at(b.s)), c = P.sections[0].p;
     out.crest = { mid: Math.abs(c[2] - (z[0][2] + z[1][2]) / 2), chord: dist(z[0], z[1]) - 6.4, pitch: P.sections[0].pitch - Math.atan2(z[0][2] - z[1][2], Math.abs(z[0][1] - z[1][1])) }; }
+  // the first section alone (placeBody, #1481): placeUnit's own numbers to the bit, for the T3 (its own sums) and a type of
+  // more sections; at() writing into the array it is given or returning its own
+  { const R = 40, own = (s) => [R * Math.sin(s / R), 7 + R * Math.cos(s / R), 0.03 * s + Math.sin(s / 9), 0.01];
+    const into = (s, o) => { const p = own(s); if (!o) return p; for (let i = 0; i < 4; i++) o[i] = p[i]; return o; };
+    const b = { x: 0, y: 0, z: 0, yaw: 0 };
+    out.body = { off: 0, n: 0 };
+    for (const type of [T3, TYPES.KT8D5]) for (const at of [own, into]) for (let s = -30; s < 90; s += 0.37) {
+      const q = A.placeUnit(type, s, at).sections[0]; A.placeBody(type, s, at, b); out.body.n++;
+      if (b.x !== q.p[0] || b.y !== q.p[1] || b.z !== q.p[2] || b.yaw !== q.yaw) out.body.off++;
+    } }
   // every type on a 25 m curve, all of it in the curve
   out.types = {};
   { const R = 25, at = curve(R);
@@ -206,6 +217,8 @@ def main():
     k = r["crest"]
     if k["mid"] > 1e-6 or abs(k["chord"]) > 1e-5 or abs(k["pitch"]) > 1e-6:
         fails.append(f"the T3 over a 200 m crest: {k}")
+    if r["body"]["off"] or r["body"]["n"] < 1000:
+        fails.append(f"placeBody is not placeUnit's first section: {r['body']}")
     for name, q in r["types"].items():
         if q["problems"]:
             fails.append(f"{name}: its running gear refused: {q['problems']}")

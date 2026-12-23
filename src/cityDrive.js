@@ -1056,7 +1056,6 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     const digit = run?.vehicle?.digit ?? run?.run?.digit;
     if (line) setConsistLine(model, line, dir, run?.run && digit != null ? `${digit}${String(run.run.number).padStart(2, '0')}` : undefined);
   };
-  $('help').textContent = `${t('help')} · ${t('ride.keys')}`;
   // (warn at startup only if the selected trip itself reaches the track's end, as in the picker, #1382)
   if (run?.endAt && run.trips.length === 1) game.msg(t('run.stubEnd', { at: esc(run.endAt) }), 'warn', 12);
   hud.show(true);
