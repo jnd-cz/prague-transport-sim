@@ -237,13 +237,21 @@ the photo and the pins stand on it.
 
 ### A shown route read on the orthophoto
 
-`?line=17&review=reports/review/first-rides.json` asks about what the two first rides pass (#1487, the beta's gate 4):
+`?line=city&review=reports/review/first-rides.json` asks about what the two first rides pass (#1487, the beta's gate 4):
 each card is a place where the build was read wrong on IPR's photo, ours marked yellow and the place read blue, with
-the class of the fault and the rule that makes it. `tools/route_review.py` draws the close-ups (`--pictures`), brings
-the readers' files together and draws the sheets for a second reading (`--gather`), counts the faults by class and by
-rule (`--table`) and writes the set (`--cards`). `--import` takes the answers with a place into `data/truth.json`: a
-head's pole or stop line (`tramSignals`, `streetHeads`) and an overhead-line pole (`tractionPoles`). The other cards
-confirm or refute a reading for the rule to mend and say so; they write no fact.
+the class of the fault and the rule that makes it. `tools/route_review.py` draws the close-ups (`--pictures`; `--lift`
+draws a shaded street with its dark lifted), brings the readers' files together and draws the sheets for a second
+reading (`--gather`), counts the faults by class and by rule (`--table`) and writes the set (`--cards`): every card that
+can give a fact, and of the others ten a rule ([Review findings files](#review-findings-files)). `--gaps N` draws N of
+the gaps the overhead line's rule fills elsewhere in the city, to hold a finding of the two routes against other
+streets. It reads the photo's tiles this machine holds and asks IPR for others only with `--fetch`.
+
+`--import` takes the answers with a place into `data/truth.json`: a head's pole or stop line (`tramSignals`,
+`streetHeads`; a pole it replaces stays as `poleWas`) and an overhead-line pole (`tractionPoles`). A head is taken out
+only by a card that read no signal there (`head_false`). No fact comes of a card whose place is not the marked thing's
+own (a missing head's neighbours, a doubled head, a pole's arm), of a pole the survey has, or of a place the second
+reading held (`held`: the photo displaces a bridge's deck). Those confirm or refute a reading for the rule to mend.
+The last sentence of a card says which it is.
 
 ### Structure heights
 
