@@ -23,6 +23,7 @@
 // The track's shape under the tram comes from the city's per-edge files as src/cityTracks.js reads them: the edge's
 // points (the graph's) and its top of rail every `step` m from its first node (data/city.heights.json).
 import { endKey } from './trackGraph.js';
+import { hyp } from './hypot.js';
 import { GraphRoute } from './graphRoute.js';
 import { PASS_NEAR } from './placementAlong.js';
 import { TrackPlace } from './trackPlace.js';
@@ -132,6 +133,9 @@ export function lampNames(g, sw, shows) {
   if (a.length === 2 && shows === 'other') k = 1 - k;
   return new Map(sw.legs.map((leg, i) => [leg, i === k ? 'straight' : a[i] > a[k] ? 'left' : 'right']));
 }
+
+// (points and ways read at once and let go: `at` and `heading` made arrays, 3 MB a second for the tram's step, #1495)
+const AT_A = [0, 0, 0, 0], AT_B = [0, 0, 0, 0], WAY_A = [0, 0], WAY_B = [0, 0];
 
 export class FreeRide {
   // `graph`: TrackGraph; `tracks`: src/cityTracks.js records (each with `e` and `zs`); `step`: m between an edge's
@@ -408,10 +412,12 @@ export class FreeRide {
   get end() { return this.ended ? this.route.length : Infinity; }
 
   // [x, y, top of rail, roll] at route position s (src/models.js placeConsist's `at`)
-  at(s) {
-    const R = this.route, q = Math.max(0, Math.min(R.length, s)), p = R.pieces[R.index(q)];
-    const off = p.from + (q - p.s0) * p.k, [x, y] = this.graph.pointAlong(p.edge, 0, off);
-    return [x, y, this._z(p.edge, off), this._roll(p.edge, off, p.dir)];
+  // (`out`: an array written into instead of a new one)
+  at(s, out = [0, 0, 0, 0]) {
+    const R = this.route, q = Math.max(0, Math.min(R.length, s)), p = R.pieces[R.index(q)], off = p.from + (q - p.s0) * p.k;
+    this.graph.pointAlong(p.edge, 0, off, out);
+    out[2] = this._z(p.edge, off); out[3] = this._roll(p.edge, off, p.dir);
+    return out;
   }
 
   _z(edge, off) {
@@ -421,7 +427,7 @@ export class FreeRide {
     return z.length < 2 ? z[0] : z[i] + (z[i + 1] - z[i]) * (f - i);
   }
 
-  height(s) { return this.at(s)[2]; }
+  height(s) { const R = this.route, q = Math.max(0, Math.min(R.length, s)), p = R.pieces[R.index(q)]; return this._z(p.edge, p.from + (q - p.s0) * p.k); }
   // the tram's lean at s (rad, + = towards its left: src/route.js rollAt): the edge's cant and cross level together, at
   // most LEAN_MAX, the other way round where the tram runs against the way the edge is drawn
   rollAt(s) { const R = this.route, q = Math.max(0, Math.min(R.length, s)), p = R.pieces[R.index(q)]; return this._roll(p.edge, p.from + (q - p.s0) * p.k, p.dir); }
@@ -438,13 +444,14 @@ export class FreeRide {
     return (dir > 0 ? 1 : -1) * Math.atan2(Math.max(-LEAN_MAX, Math.min(LEAN_MAX, c)), RAIL_BASE);
   }
   grade(s, span = 8) { return (this.height(s + span / 2) - this.height(s - span / 2)) / span; }
-  heading(s, span = 6) {
-    const a = this.at(s - span / 2), b = this.at(s + span / 2), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+  heading(s, span = 6, out = [0, 0]) {
+    const a = this.at(s - span / 2, AT_A), b = this.at(s + span / 2, AT_B), l = hyp(b[0] - a[0], b[1] - a[1]) || 1;
+    out[0] = (b[0] - a[0]) / l; out[1] = (b[1] - a[1]) / l;
+    return out;
   }
   // the curve's radius at s (m), from the turn over `span` m (the build's curvature: over 16 m, src/route.js _radius)
   radiusAt(s, span = 10) {
-    const a = this.heading(s - span / 2), b = this.heading(s + span / 2);
+    const a = this.heading(s - span / 2, 6, WAY_A), b = this.heading(s + span / 2, 6, WAY_B);
     // (past the track's end a chord has no length and no direction: straight, where atan2(0, -0) read a half turn, R 5 m)
     if (!(a[0] || a[1]) || !(b[0] || b[1])) return 1e6;
     const turn = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]));
