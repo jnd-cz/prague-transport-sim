@@ -253,7 +253,11 @@ tmavé sklo je hra.
   nestíhá (pod 30 snímků za sekundu a simulace bere přes čtvrtinu času), hra po 20 sekundách přejde na slabý, oznámí
   to a na tomto zařízení už slabým začíná. Nabídka ukazuje, co automaticky právě znamená; vlastní volba platí vždy.
   Zpět na střední vrátí Obnovit výchozí nastavení (Data) nebo referenční test, který počítač zvládne.
-- Překážky: zaparkovaná auta zasahující do průjezdného průřezu (zazvoňte) a přecházející chodci.
+- Překážky (Hra v nabídce: vypnuto, normálně nebo hodně): zaparkovaná auta zasahující do průjezdného průřezu (zazvoňte
+  a řidič se vrátí dřív) a přecházející chodci (po zazvonění přidají do kroku). Na lince i ve městě stejně často a za
+  stejné body: sražené auto 300, chodec 500; při volné jízdě městem jen hlášení. Ve městě stojí auto tam, kde se po
+  kolejích nebo těsně vedle nich jezdí, a chodec vychází z chodníku; kde takový pruh není, vkročí do kolejí místo auta
+  chodec. Ostatní auta a tramvaje před nimi také zastaví.
 
 ### Město
 

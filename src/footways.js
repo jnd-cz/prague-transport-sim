@@ -364,7 +364,7 @@ function distTo(path, x, y) {
 }
 
 // the s of path's point nearest (x, y)
-function nearS(path, x, y) {
+export function nearS(path, x, y) {
   const P = path.p;
   let best = Infinity, out = 0;
   for (let i = 0; i < P.length - 1; i++) {

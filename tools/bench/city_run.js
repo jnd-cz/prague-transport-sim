@@ -217,7 +217,7 @@ export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], lo
   const W = watchers(A, weather ? [...checks, 'stops'] : checks, R, load), ws = Object.values(W);
   // (a car driven into: the ride's collision with what the traffic names, src/rideGame.js collision, for u3's `with`)
   const collision = G.collision;
-  if (collision) G.collision = (what) => { R.car = { what, v: A.tram.v }; return collision.call(G, what); };
+  if (collision) G.collision = (what, ...points) => { R.car = { what, v: A.tram.v }; return collision.call(G, what, ...points); };
   let mem = [], stuck;
   try {
     stuck = await drive(A, { h, chunk, limit,

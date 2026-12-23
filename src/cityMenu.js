@@ -164,7 +164,6 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   });
   // (the performance test: the city's reference run, its label the city's)
   $('btnPerfTest').hidden = !perfTest;
-  $('optObst').closest('label').hidden = true; // (obstacles on the track are still the line game's)
   $('btnPerfTest').dataset.i18n = 'menu.perfCity'; // (a language changed sets it again)
   $('btnPerfTest').textContent = t('menu.perfCity');
   if (perfTest) $('btnPerfTest').addEventListener('click', () => { void perfTest(); });

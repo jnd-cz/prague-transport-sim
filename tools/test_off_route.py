@@ -315,7 +315,7 @@ RECOVER = """async ({ trunk, leg }) => {
 
 def recoveries(page, base, check):
     for case in page.evaluate(RECOVERY):
-        page.goto(f"{base}/index.html?line=city&trams=0&traffic=off&trip={case['trip']}&day={case['date']}")
+        page.goto(f"{base}/index.html?line=city&trams=0&traffic=off&obstacles=off&trip={case['trip']}&day={case['date']}")
         page.wait_for_function("() => window.ride?.game.onRun")
         r = page.evaluate(RECOVER, case)
         detail = f"{case['leg']} {r}"
@@ -345,13 +345,13 @@ def main_test(base):
         page = ctx.new_page()
         page.set_default_timeout(600000)
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(f"{base}/index.html?line=city&trams=0")
+        page.goto(f"{base}/index.html?line=city&trams=0&obstacles=off")
         page.wait_for_function("() => window.ride")
         check_returns(page.evaluate(RETURNS), check)
         pick = page.evaluate(PICK)
         print(json.dumps(pick))
         assert pick, "no vehicle of two trips chained to its last"
-        run_url = f"{base}/index.html?line=city&trams=0&trip={pick['first']}&day={pick['date']}"
+        run_url = f"{base}/index.html?line=city&trams=0&obstacles=off&trip={pick['first']}&day={pick['date']}"
 
         page.goto(run_url)
         page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun")

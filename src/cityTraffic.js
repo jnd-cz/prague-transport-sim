@@ -330,8 +330,8 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
   console.log(`city traffic: ${traffic.laneList.length} lanes, ${traffic.heads.length} car heads, ${traffic.pedHeads.length} walkers' heads; ` +
     `${placed} controllers of cars and walkers alone; level ${level}; ${Math.round(performance.now() - t0)} ms`);
   // (what the cars' and the walkers' models read of a line game's view, src/gameView.js: its clock, no parked cars,
-  // crossings' cars, runners or obstacles of its own)
-  const gameView = { game: { get clock() { return game.clock; }, obstacles: [], signals: [], runners: [] }, crowd: null, driver: null, meshOf: () => null };
+  // crossings' cars or runners of its own; its obstacles and their boxes, #1311: src/cityDrive.js sets them)
+  const gameView = { game: { get clock() { return game.clock; }, obstacles: [], signals: [], runners: [] }, crowd: null, driver: null, obstacles: null, meshOf(o) { return this.obstacles?.get(o) ?? null; } };
   return {
     traffic, view, feed, game: G, gameView, viewOf,
     // one step: the traffic stepped round our tram's front; what it found on our track handed to the ride's game

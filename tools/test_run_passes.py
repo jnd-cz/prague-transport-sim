@@ -112,7 +112,7 @@ def main_test(base):
         page = browser.new_page()
         page.set_default_timeout(900000)
         page.on("pageerror", lambda e: errors.append(str(e)))
-        url = f"/index.html?line=city&radio=0&trip={TRIP}&day={DAY}"
+        url = f"/index.html?line=city&radio=0&obstacles=off&trip={TRIP}&day={DAY}"
         page.goto(base + url)
         page.wait_for_function("() => window.ride && window.ride.game && window.ride.ride.line")
         trips = page.evaluate(TRIPS)

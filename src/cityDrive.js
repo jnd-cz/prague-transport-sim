@@ -66,6 +66,9 @@ import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT, CAR_PITCH } from './tram.js';
 import { makeT3, placeConsist, poseT3, setConsistLine, setConsistDetail, makeTramSignal, disposeModel, loadVehicle, vehicleAsked, makePerson, pickVehicle, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RunCrowd } from './runCrowd.js';
+import { CityObstacles } from './cityObstacles.js';
+import { ObstacleView } from './cityObstaclesView.js';
+import { obstacleRate } from './obstacles.js';
 import { StopAccess } from './stopAccess.js';
 import { soundsFor } from './vehicles.js';
 import { RideLists } from './rideLists.js';
@@ -722,6 +725,17 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     (traffic || run) && !q.has('boxpeople') ? (S.people ??= peopleModels(load, world)) : null]);
   // (a run's stop crowds and passengers drawn, #1203 step 2: src/runCrowd.js)
   const crowd = run && people ? new RunCrowd(world, game) : null;
+  // the menu's obstacles (#1311, src/cityObstacles.js) on the rides the menu begins; `&obstacles=` over it. None behind the
+  // menu and in the performance test, and those the address asks for alone on a ride an address begins (a note's place, a
+  // check: S.first) or with a seed (a check's): its drive is then the same whatever the device's menu holds
+  const obstAsked = q.get('obstacles') || (S.first || bench || backdrop || benchmark ? 'off' : $('optObst').value), obstRate = obstacleRate(obstAsked);
+  let obstView = null;
+  if (obstRate) {
+    game.hazards = new CityObstacles({ game, ride, graph, rate: obstRate, seed: game.seed, traffic: traffic?.traffic ?? null });
+    obstView = new ObstacleView(world, game.hazards);
+    if (traffic) { traffic.gameView.game.obstacles = game.obstacles; traffic.gameView.obstacles = obstView; }
+    if (crowd) crowd.obstacles = obstView;
+  }
   // the menu's weather drawn (the address's `weather` over it): the sky, the light, the fog and the far plane, the rain or
   // the snow, the materials' wet, snow and autumn, the trees and the fallen leaves (src/weather.js Sky)
   weather?.apply(look, world);
@@ -985,7 +999,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       run: run ? { trip: tripId, date: dayCtx?.day.date ?? null, number: run.run ? `${run.run.group}/${run.run.number}` : null, why: run.why,
         now: tr ? { id: tr.id, line: tr.line, k: L.rec.trips.indexOf(tr) + 1, of: L.rec.trips.length } : null } : null,
       from: platform?.id ?? null, to: toName || null, nextStop: game.stops[game.nextStop]?.name ?? null, clock: clockOf(game.clock),
-      score: run ? r(game.score) : null, derailed: game.derailed, ended: game.ended?.why ?? null, mode: page.pilot ? 'autopilot' : 'driving',
+      obstacles: obstRate ? obstAsked : 'off', score: run ? r(game.score) : null, derailed: game.derailed, ended: game.ended?.why ?? null, mode: page.pilot ? 'autopilot' : 'driving',
       tram: { s: r(ride.s, 10), kmh: r(tram.v * 3.6, 10), notch: tram.notch, a: r(tram.a, 100), edge: ride.place.edge, off: r(ride.place.off ?? 0, 10),
         dir: p?.dir ?? null, x: r(x, 10), y: r(y, 10), z: r(z, 100) },
     };
@@ -1067,7 +1081,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // (the frame-time log from here: what the ride drives, for the summary a note carries, #1225; the tiles of its start
   // counted with their ways, step 4)
   S.perfLog.reset({ line: 'city', weather: look, model: model.userData.vehicle ?? null, run: tripId ?? null, route: line ? line.shape : null, from: platform?.id ?? null,
-    trams: !!trams, traffic: traffic ? level : 'off', controls: mode });
+    trams: !!trams, traffic: traffic ? level : 'off', obstacles: obstRate ? obstAsked : 'off', controls: mode });
   // (a ride after the first: the ground round its start streamed in while the loading screen counts it, as Start's in
   // the line game, src/main.js)
   await tiles.settle([[x0, y0]], FIRST, S.first ? null : (done, total) => load.wait(t('load.ground'), done / total), scene.fog.far);
@@ -1145,8 +1159,9 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     const clockText = trams ? `${trams.count} trams on the way, ${trams.near.size} near\n` : '';
     // (F8: the next signal's controller, its stage and calls)
     const sg = overlay.on && junctions ? game.signals.find((x) => x.s > ride.s) : null;
+    const obstText = overlay.on && game.hazards ? game.hazards.describe() : '';
     const sigText = sg ? `signal in ${(sg.s - ride.s).toFixed(0)} m: ${junctions.describe(sg.jn)}\n` : '';
-    return `${head}${clockText}${sigText}${under}${t('ride.edge', { e: ride.place.edge })}${ride.end - ride.s < 400 ? ` · ${t('ride.end', { d: (ride.end - ride.s).toFixed(0) })}` : ''}`;
+    return `${head}${clockText}${sigText}${obstText}${under}${t('ride.edge', { e: ride.place.edge })}${ride.end - ride.s < 400 ? ` · ${t('ride.end', { d: (ride.end - ride.s).toFixed(0) })}` : ''}`;
   };
   // the guide's lines: the end stop and how far, the next switch on the way and whether it lies so
   const guideText = () => {
@@ -1232,6 +1247,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     // (a head of our route shows the way our route takes past it)
     if (junctions) for (const m of heads.values()) { const sh = junctions.face(m.userData.head, game); m.userData.set(sh.aspect, sh); }
     poseDriver();
+    obstView?.sync(game.clock);
     P.begin('camera');
     if (insp) page.inspect.update(dt);
     else poseCamera(camera, view, { model, s: ds, tram, route: ride, profile: ride, dt, t: clock });
@@ -1327,6 +1343,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     get time() { return time; }, set time(v) { time = v; game.clock = v; },
     // (what the menu's traffic level became: asked, the level now, why, and the judge's last window and verdict)
     get trafficAuto() { return { asked: levelAsked, level: traffic ? level : 'off', why: auto?.why ?? 'chosen', seen: judge?.seen ?? null, verdict: judge?.verdict ?? null }; },
+    get obstacles() { return game.hazards; }, // (#1311: what was decided for each, `log`, `counts`; null with the option off)
     get pilot() { return page.pilot; }, set pilot(v) { page.pilot = v; game.autopilot = !!v; },
     step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); sWas = null; pose(); trams?.pose(); poseDriver(); }, // (drawn where they stop)
     skip, get fast() { return fast; } };
@@ -1346,6 +1363,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     trams?.clear();
     tiles.cancelLater(ride);
     traffic?.dispose();
+    obstView?.dispose();
     page.traffic = null;
     cars?.sync(camera, null, null);
     ride.place._release(true);

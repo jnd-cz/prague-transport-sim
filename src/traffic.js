@@ -48,6 +48,7 @@ export const levelOf = (name) => TRAFFIC_LEVELS[name] || TRAFFIC_LEVELS.medium;
 const REACH = 420, COUNT_EVERY = 2;
 // car slots past the cap: the cars fading out, which hold theirs a moment (alpha-6: 22 driving of 30 slots)
 const FADING = 8;
+const PARKED_CLEAR = 14; // m: no car appears this near one parked on the track (#1311)
 // the walkers' slots a scene or a bench makes with no level (tools/bench/scenes.js): alpha-6's limit
 export const MAX_WALKERS = 90;
 const TRACK_CLEAR = 2.8; // pedestrians and cars keep this far from a track centre line
@@ -79,7 +80,7 @@ const PA = { x: 0, y: 0, hx: 0, hy: 0 }, PB = { x: 0, y: 0, hx: 0, hy: 0 };
 const NEAR_A = { d: 0, s: 0 }, NEAR_B = { d: 0, s: 0 }, PW = { x: 0, y: 0, hx: 0, hy: 0 };
 const PC = { x: 0, y: 0, hx: 0, hy: 0 }, PD = { x: 0, y: 0, hx: 0, hy: 0 }, STRETCH = []; // (_crossedBy's: its points, 5 numbers each)
 // a walker's place (its point beside its walk, p the walk's point there): the walkers' step's own (_updateWalkers)
-const walkPoint = () => ({ x: 0, y: 0, p: { x: 0, y: 0, hx: 0, hy: 0 } });
+export const walkPoint = () => ({ x: 0, y: 0, p: { x: 0, y: 0, hx: 0, hy: 0 } });
 const WALK_AT = walkPoint(), WALK_AHEAD = walkPoint(), WALK_HERE = walkPoint(), RIGHT = [0, 0];
 
 // what is left of a walker's place on the walk before, as it walks on (w.carry [x, y] m from its place on its walk where
@@ -96,7 +97,7 @@ function carried(w) {
 // a walker's place at s on its walk, into `out` (walkPoint): on a street's sidewalk the sidewalk's offset on its side
 // (src/footways.js offAt), a sidewalk's right turning evenly through its line's vertices (its rightAt), and what is left
 // of the place across it came with from the walk before (w.carry, carried)
-function walkAt(w, s, out) {
+export function walkAt(w, s, out) {
   const walk = w.walk, p = walk.path.at(s, out.p), off = walk.offAt ? walk.offAt(s, w.side) : walk.off + w.side, f = carried(w);
   if (walk.rightAt) { const r = walk.rightAt(s, RIGHT); out.x = p.x + r[0] * off; out.y = p.y + r[1] * off; }
   else { out.x = p.x + p.hy * off; out.y = p.y - p.hx * off; }
@@ -301,6 +302,9 @@ const newCar = (model) => ({ model, active: false, alpha: 0, id: undefined, kind
   lead: null, seen: null, why: null, waitFor: null, stood: 0, walkHeld: undefined, kerbTurn: undefined,
   xing: undefined, yielding: undefined, yieldAi: undefined, keepClear: undefined, kcFor: undefined, kcFor0: null, jBlock: undefined, ways: null });
 
+// a slot's car set on a lane at s, wanting to go v m/s: a new one (spawned, or Traffic.carAt's), nothing left of the slot's last
+const setOnLane = (c, lane, road, s, v) => Object.assign(c, { id: undefined, active: true, kind: 'road', lane, road, dir: lane.dir, conn: null, next: undefined, next2: undefined, next2From: null, turnAhead: null, lightGo: null, lightHold: null, lead: null, path: lane.path, s, d: 0, change: null, changedAt: undefined, v, vNow: null, coast: null, hitTram: false, z: undefined, seen: null, why: null, waitFor: null, stood: 0 });
+
 // one path more on a car's way (Traffic._seq), its n-th: the entry of its place there, kept in W.all; returns the count
 function way(W, n, path, off, isJ, conn) {
   const e = (W.all[n] ||= [null, 0, false, null]);
@@ -504,7 +508,7 @@ const DECK_NEAR = 12, DECK_JOIN = 1, DECK_PAST = 10, DECK_EASE = 8;
 
 // things more than this apart in height are on different levels (a bridge and the road under it):
 // they never meet
-const LEVEL_APART = 2.5;
+export const LEVEL_APART = 2.5;
 // (m: the timetable trams' tracks a car looks at, theirs within this of it, _theirCrossings; and how far past a bridge's or
 // a tunnel's end on the track the track still counts as on it, tools/city_lanes.py's)
 const THEIRS_NEAR = 150, LEVEL_END = 2.0;
@@ -541,6 +545,7 @@ export class Traffic {
     this.ground = ground;
     this.game = game;
     this.rand = rand;
+    this.things = null; // (the menu's obstacles on the city's page: _pathObstacles, #1311)
     this.back = view(game.backRoute);
     // the menu's "Traffic" (TRAFFIC_LEVELS); a scene's game has none: Medium
     this.level = levelOf(game.opts?.traffic);
@@ -1555,10 +1560,11 @@ export class Traffic {
           // cell can reach it; a car came in at 8 m/s 6 m before the track with the tram 4 m off, line 17 s 19919)
           const sp = lane.path.at(s), close = Math.hypot(sp.x - cx, sp.y - cy) < 50;
           // (nor on a lane used both ways with a car on it the other way, #1190)
-          // (nor where it could not give way at a place on the tracks with a tram there or coming, _spawnXing)
+          // (nor where it could not give way at a place on the tracks with a tram there or coming, _spawnXing; nor by a car
+          // parked on the track, #1311)
           const c = redNear || close || cars.some((o) => o.active && o.path === lane.path && Math.abs(o.s - s) < 12) || (lane.twin && this._onTwin(lane, null))
-            || this._spawnXing(lane, s) ? null : this._carSlot();
-          if (c) Object.assign(c, { id: undefined, active: true, kind: 'road', lane, road: r, dir: lane.dir, conn: null, next: undefined, next2: undefined, next2From: null, turnAhead: null, lightGo: null, lightHold: null, lead: null, path: lane.path, s, d: 0, change: null, changedAt: undefined, v: 7 + this.rand() * 6, vNow: null, coast: null, hitTram: false, z: undefined, seen: null, why: null, waitFor: null, stood: 0 });
+            || this._spawnXing(lane, s) || (this.things && this._byThing(sp)) ? null : this._carSlot();
+          if (c) setOnLane(c, lane, r, s, 7 + this.rand() * 6);
         }
       }
     }
@@ -2633,7 +2639,36 @@ export class Traffic {
       o.x = w.x; o.y = w.y; o.z = w.z ?? NaN; o.hx = 1; o.hy = 0; o.l = 0.4; o.w = 0.4; o.vx = 0; o.vy = 0;
       o.what = 'walker'; o.car = undefined; o.walker = w; o.tram = undefined;
     }
+    const things = this.things;
+    if (things) for (let i = 0; i < things.length; i++) {
+      const w = things[i], walks = w.type === 'pedestrian';
+      if (!w.there) continue;
+      const o = this._box(out);
+      o.x = w.x; o.y = w.y; o.z = w.z; o.hx = w.hx; o.hy = w.hy; o.l = walks ? 0.4 : w.half; o.w = walks ? 0.4 : w.halfW; o.vx = 0; o.vy = 0;
+      o.what = walks ? 'walker' : 'parked car'; o.car = undefined; o.walker = walks ? w : undefined; o.tram = undefined;
+    }
     return out;
+  }
+
+  // The menu's obstacles on the city's page (#1311, src/cityObstacles.js; `things`: its list, null without them): a car
+  // parked on the track and the people stepping onto it, each `there` while it is in the way. The cars and the
+  // timetable's trams stop for them as for a car standing there and for a walker crossing (_pathObstacles, inWay).
+  // Whether a point is within PARKED_CLEAR m of a parked one:
+  _byThing(p) {
+    for (const o of this.things) if (o.there && o.type === 'parked' && hyp(o.x - p.x, o.y - p.y) < PARKED_CLEAR) return true;
+    return false;
+  }
+  // and a parked one's driver back: a car of the traffic from a stand at s on `lane`, d m right of its middle, its look and
+  // its type (src/carTypes.js) kept. The car, or null with no slot of that look free
+  carAt(lane, s, d, model, type) {
+    let c = this.cars.find((x) => !x.active && x.alpha <= 0 && x.model === model);
+    if (!c && this.cars.length < this.carCap + FADING) this.cars.push(c = newCar(model));
+    if (!c) return null;
+    setOnLane(c, lane, lane.road, s, 7 + this.rand() * 6);
+    this._identify(c);
+    c.d = d; c.vNow = 0; c.alpha = 1;
+    c.type = type; c.half = type.length / 2; c.halfW = type.width / 2;
+    return c;
   }
 
   // a tram's cars (their boxes, tramBoxes) going v m/s among the obstacles
@@ -2656,6 +2691,14 @@ export class Traffic {
       p.car = c; p.l = c.half; p.w = c.halfW;
       i++;
     }
+    const things = this.things; // (#1311)
+    if (things) for (let k = 0; k < things.length; k++) {
+      const o = things[k];
+      if (!o.there || o.type !== 'parked') continue;
+      const p = boxes[i] ||= { x: 0, y: 0, hx: 0, hy: 0, car: null, l: 0, w: 0 };
+      p.x = o.x; p.y = o.y; p.hx = o.hx; p.hy = o.hy; p.car = o; p.l = o.half; p.w = o.halfW;
+      i++;
+    }
     boxes.length = i;
     return boxes;
   }
@@ -2663,12 +2706,18 @@ export class Traffic {
   // and the walkers it asks about, out of the ground: the first n of `list`, their places x, y in `at`. Read from the
   // walkers themselves by every tram, 400 of them for each of 30 trams, the numbers were made anew at each look (#1481).
   tramWalkers() {
-    const W = (this._tramWalkers ||= { n: 0, list: [], at: new Float64Array(0) }), slots = this.slots || [];
-    if (W.at.length < 2 * slots.length) W.at = new Float64Array(2 * slots.length);
+    const W = (this._tramWalkers ||= { n: 0, list: [], at: new Float64Array(0) }), slots = this.slots || [], things = this.things, most = slots.length + (things ? things.length : 0);
+    if (W.at.length < 2 * most) W.at = new Float64Array(2 * most);
     let n = 0;
     for (let i = 0; i < slots.length; i++) {
       const w = slots[i];
       if (!w || w.alpha < 0.5 || w.x === undefined) continue;
+      W.list[n] = w; W.at[2 * n] = w.x; W.at[2 * n + 1] = w.y;
+      n++;
+    }
+    if (things) for (let i = 0; i < things.length; i++) { // (#1311)
+      const w = things[i];
+      if (!w.there || w.type !== 'pedestrian') continue;
       W.list[n] = w; W.at[2 * n] = w.x; W.at[2 * n + 1] = w.y;
       n++;
     }

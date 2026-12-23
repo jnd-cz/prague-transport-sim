@@ -294,7 +294,7 @@ export class People {
       this._crowd(gameView.crowd, null, boarded);
       // (a runner or a walker by their own look, kept as their passenger's, src/passengerView.js)
       game.runners.forEach((r, k) => this._box(gameView.meshOf(r), r.person?.key ?? r, r.person?.n ?? r.look ?? 1000 + k));
-      game.obstacles.forEach((o, k) => { if (o.type === 'pedestrian') this._box(gameView.meshOf(o), o, 2000 + k); });
+      game.obstacles.forEach((o, k) => { if (o.type === 'pedestrian') this._box(gameView.meshOf(o), o.person?.key ?? o, o.person?.n ?? 2000 + k); });
       if (gameView.driver) this._box(gameView.driver, game.action, 3000);
     }
     const t = game ? game.clock : 0, sweep = ++this.sweep;

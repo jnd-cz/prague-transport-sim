@@ -12,7 +12,9 @@
 // open while moving, rolling back and locked wheels (_driveRules: the line game's points on a run, words off it), a
 // collision's outcome, the sand box refilled at a trip's end, "at the platform" and the doors opened off it (#1309).
 // Grip and heating are the line game's, including its climate penalty on a run with passengers (#1310).
-// Not here: obstacles; off a run, a timetable and points.
+// The menu's obstacles (#1311, `hazards`: src/cityObstacles.js) are the line game's: the bell clears them, one driven into
+// costs the line game's points on a run.
+// Not here: off a run, a timetable and points.
 //
 // The route's tram signals (#1195) are heads of the city's junctions (src/cityJunctions.js `junctions`): each shows
 // its group of its junction's program, our pantographs call it and check out, and the rules are the line game's
@@ -73,6 +75,7 @@ import { DERAIL, FROG, derailRisk, stopPassPoints } from './speedRules.js';
 import { CALL_TIME, ENTRY_BACK, PLATE_BACK, SELECT_REACH, shownNumber } from './speedSwitch.js';
 import { RECEIVER } from './switchRadio.js';
 import { walk } from './freeRide.js';
+import { ring } from './obstacles.js';
 
 const DOOR_OPEN_TIME = 2.0, DOOR_CLOSE_TIME = 3.0; // s (src/game.js)
 const DOOR_PASSABLE = 0.8; // the doors' share open from which passengers pass (src/game.js)
@@ -116,8 +119,9 @@ export class RideGame {
     this.runStops = new Map(); // a run's stop states by their index in the route's stops (kept over the route's remakes)
     this.opts = { assist: true, deadman: false, autoIrc: false, ...opts };
     this.data = { line: 'city', tracks };
-    // (what the autopilot reads besides, src/autopilot.js: nothing on the track, no runners)
+    // (what the autopilot reads besides, src/autopilot.js: the obstacles in the world, #1311, with the menu's option)
     this.obstacles = [];
+    this.hazards = null;       // src/cityObstacles.js CityObstacles, set by the page where the option is on
     this.runners = []; // (those coming while the tram stands, walking in to their door: _paxStep, the line game's runners)
     this.onFoot = [];  // (#1203 step 3: the city's walkers on their way to a stop's access, _comeOnFoot)
     this.paxProblems = []; // (counts and places at each stop: the line game's check, tools/bench/stops.js)
@@ -873,15 +877,16 @@ export class RideGame {
   }
 
   // A car of the traffic driven into (src/cityTraffic.js, #1193: the traffic finds it, src/traffic.js _updateRoadCars):
-  // the tram stops and is held RECOVER s, with the line game's points on a run (src/game.js _collision's CAR_PENALTY)
-  collision(what) {
+  // the tram stops and is held RECOVER s, with the line game's points on a run (src/game.js _collision's CAR_PENALTY; an
+  // obstacle's its own, src/obstacles.js)
+  collision(what, points = CAR_PENALTY) {
     this.audio.emit('crash');
     this.collisions = (this.collisions || 0) + 1;
     this.holdTimer = RECOVER;
     this.tram.v = 0;
     this.tram.force = 0;
     const text = t('msg.collision', { what });
-    if (this.onRun) this.penalty('collision', CAR_PENALTY, text); else this.msg(text, 'bad', 5);
+    if (this.onRun) this.penalty('collision', points, text); else this.msg(text, 'bad', 5);
   }
   // (#942, #1203) the stop's exchange done as far as the doors are concerned: served, and the doorway clear (src/game.js)
   doorwayClear(st) {
@@ -1136,7 +1141,7 @@ export class RideGame {
 
   _comeGap(st) { return st.comeRate > 0 ? -Math.log(1 - this.comeRand()) / st.comeRate : Infinity; }
 
-  ringBell() { this.audio.emit('bell'); }
+  ringBell() { this.audio.emit('bell'); ring(this.obstacles, this.tram.s); }
 
   // ------------------------------------------------------------------ the switch ahead
   // thrown to its next way out (the ride's own key), or to way `to`: at once, as by radio, the corner's switches together
@@ -1252,6 +1257,7 @@ export class RideGame {
     if (this.run && this.made === R.made && this.stops.length && !this.onRun && this.stops[0].n !== undefined) this.made = -1;
     if (this.onRun && this.made === R.made) this._runStep(dt);
     if (this.made === R.made) this._stepSignals(dt, prevS);
+    this.hazards?.step(dt);
     if (this.made === R.made) this._speedSwitches(prevS);
     this._next();
     if (this.made === R.made) this._announce();

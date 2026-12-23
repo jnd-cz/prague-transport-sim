@@ -33,6 +33,7 @@ import { carTypeOf } from './carTypes.js';
 import { Feeding } from './electric.js';
 import { platformsOf, stopOf } from './platformRules.js';
 import { CrowdWalk } from './crowdWalk.js';
+import { POINTS, atCrossing, betweenStops, clearOf, meets, obstacleRate, ring, stepObstacle } from './obstacles.js';
 
 // Passenger demand by time of day and a stop's crowd: src/stopCrowd.js (one rule with a run on the city's page, #1203)
 import { demandAt, crowdAt } from './stopCrowd.js';
@@ -861,30 +862,20 @@ export class Game {
     sw.shown = { dir: sw.pos === 'straight' ? 'straight' : sw.divSide, off: false, number: null };
   }
 
+  // the obstacles along the line (src/obstacles.js: the menu's option, the rates and the draws)
   _initObstacles() {
     this.obstacles = [];
-    const p = { off: 0, normal: 0.28, many: 0.6 }[this.opts.obstacles] ?? 0.28;
-    if (!p) return;
+    const rate = obstacleRate(this.opts.obstacles), take = (ob) => { if (ob) this.obstacles.push(ob); };
+    if (!rate) return;
+    const near = (s) => clearOf(s, this.switches, this.signals);
     for (let i = this.opts.startStop; i < this.stops.length - 1; i++) {
-      const a = this.stops[i].target + 40, b = this.stops[i + 1].target - 60;
-      if (b - a < 80 || this.rand() > p) continue;
-      const s = a + this.rand() * (b - a);
-      if (this.switches.some((w) => Math.abs(w.s - s) < 30) || this.signals.some((g) => Math.abs(g.cross - s) < 40)) continue;
-      const type = this.rand() < 0.5 ? 'parked' : 'pedestrian';
-      // (its look, one of eight, drawn here as when its model was made here; turn: its heading against the track's)
-      const ob = { type, model: Math.floor(this.rand() * 8), s, lat: type === 'parked' ? -1.5 : -6, turn: 0, state: 'idle', timer: 0, rung: false, speed: 1.3 };
-      // a parked car's type (#250): its half length and width, numbered past the traffic's ids and the signal scenes'
-      if (type === 'parked') { ob.carType = carTypeOf(0x50000000 + i); ob.half = ob.carType.length / 2; ob.halfW = ob.carType.width / 2; }
-      this.obstacles.push(ob);
+      take(betweenStops(this.rand, rate, this.stops[i].target + 40, this.stops[i + 1].target - 60, near, i));
     }
     // jaywalkers at some unsignalised pedestrian crossings, none on the road under a bridge (the build's answer:
     // tools/network.py over_bridge. Asked here, the ground under the span was past the window at Start, #823)
     const under = new Set(this.data.network?.overBridgeCrossings);
     this.data.crossings.forEach((s, k) => {
-      if (s < this.stops[this.opts.startStop].target + 50 || this.rand() > p * 0.15) return;
-      if (under.has(k)) return;
-      const model = Math.floor(this.rand() * 8);
-      this.obstacles.push({ type: 'pedestrian', model, s, lat: this.rand() < 0.5 ? -6 : 6, turn: 0, state: 'idle', timer: 0, rung: false, speed: 1.3 });
+      if (s >= this.stops[this.opts.startStop].target + 50) take(atCrossing(this.rand, rate, s, under.has(k)));
     });
   }
 
@@ -1061,10 +1052,7 @@ export class Game {
 
   ringBell() {
     this.audio.emit('bell');
-    for (const ob of this.obstacles) {
-      const d = ob.s - this.tram.s;
-      if (d > 0 && d < 120) ob.rung = true;
-    }
+    ring(this.obstacles, this.tram.s);
   }
 
   // The driver gets out with the switch iron (stavěcí klíč; C14; the code keeps the name crowbar): walks
@@ -1711,46 +1699,10 @@ export class Game {
     const tram = this.tram;
     for (const ob of this.obstacles) {
       if (ob.state === 'gone') continue;
-      const d = ob.s - tram.s;
-      if (ob.type === 'parked') {
-        if (ob.state === 'idle' && d > 0 && d < 70 && tram.v < 0.1) { ob.state = 'waiting'; ob.timer = 10 + this.rand() * 14; }
-        if (ob.state === 'waiting') {
-          if (ob.rung && !ob.rungHandled) { ob.rungHandled = true; ob.timer = Math.min(ob.timer, 4); this.msg(t('msg.bellHeard'), 'info'); }
-          ob.timer -= dt;
-          if (ob.timer <= 0) ob.state = 'leaving';
-        }
-        if (ob.state === 'leaving') {
-          // drives off forwards and steers out of the track to the right (no sideways sliding)
-          ob.v = Math.min(8, (ob.v || 0) + 2 * dt);
-          const ds = ob.v * dt, dl = Math.min(ds * 0.2, ob.lat + 4.5);
-          ob.s += ds;
-          ob.lat -= dl;
-          ob.driven = (ob.driven || 0) + ds;
-          ob.turn = ds > 0 ? -Math.atan2(dl, ds) : 0;
-          if (ob.driven > 45) ob.state = 'gone';
-        }
-      } else {
-        if (ob.state === 'idle' && d > 0 && d < 55 + tram.v * 2) {
-          ob.state = 'walking';
-          ob.dir = ob.lat < 0 ? 1 : -1;
-        }
-        if (ob.state === 'walking') {
-          const sp = ob.rung ? 3.2 : ob.speed;
-          // pedestrians pause in the middle when the tram is very close and slow
-          ob.lat += ob.dir * sp * dt;
-          ob.turn = ob.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-          if (Math.abs(ob.lat) > 7) ob.state = 'gone';
-        }
-      }
-      // collision with tram body (a parked car: from its rear to its front, its middle within 0.65 m and its half width of
-      // the track centre, 1.55 m for the 1.8 m box car; a walker: where it is. Before #250 only a car's middle counted: the
-      // tram ran 2.2 m into it without a collision)
-      const hl = ob.half ?? 0, hw = ob.halfW !== undefined ? 0.65 + ob.halfW : 1.55;
-      if (ob.state !== 'gone' && Math.abs(ob.lat) < hw && ob.s - hl <= tram.s + 0.2 && ob.s + hl >= tram.s - tram.length) {
-        if (tram.v > 0.15 || ob.type === 'pedestrian') {
-          ob.state = 'gone';
-          this._collision(t(ob.type === 'parked' ? 'obj.parkedCar' : 'obj.pedestrian'), ob.type === 'pedestrian' ? 500 : 300);
-        }
+      if (stepObstacle(ob, tram.s, tram.v, dt, this.rand) === 'heard') this.msg(t('msg.bellHeard'), 'info');
+      if (meets(ob, tram.s, tram.length, tram.v)) {
+        ob.state = 'gone';
+        this._collision(t(ob.type === 'parked' ? 'obj.parkedCar' : 'obj.pedestrian'), POINTS[ob.type]);
       }
     }
     // running into the rear of the tram ahead
