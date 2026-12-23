@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """src/hypot.js (#1481): hyp and hyp3 give Math.hypot's own bits, so what decides by them in the traffic's step decides
 as before; and src/waits.js anyCircle, which asks whether there is a circle of waits without making anything, against
-circles() on made-up graphs (no data needed).
+circles() on made-up graphs (no data needed), and keeps none of the agents it followed: one kept holds its ride.
 
     python -P -E tools/test_hypot.py
 A browser test (a few seconds): the modules are the page's. A fault here after a Chromium update means V8 sums
@@ -37,6 +37,14 @@ CASES = """async () => {
     r.graphs++; if (has) r.rings++;
     if (anyCircle(as, (a, k) => a.w[k], 2) !== has) r.wrong++;
   }
+  // a chain of twelve, and the same closed to a circle: followed to its end, then let go
+  window.followed = [];
+  for (const closed of [false, true]) {
+    const as = Array.from({ length: 12 }, (_, id) => ({ id, w: null }));
+    as.forEach((a, i) => { a.w = as[i + 1] || (closed ? as[0] : null); });
+    if (anyCircle(as, (a) => a.w) !== closed) r.wrong++;
+    for (const a of as) window.followed.push(new WeakRef(a));
+  }
   return r;
 }"""
 
@@ -61,6 +69,10 @@ class Hypot(unittest.TestCase):
                     page = browser.new_page()
                     page.goto(f"http://127.0.0.1:{server.server_port}/src/hypot.js", timeout=60000)
                     cls.r = page.evaluate(CASES)
+                    cdp = page.context.new_cdp_session(page)
+                    for _ in range(2):
+                        cdp.send("HeapProfiler.collectGarbage")
+                    cls.kept = page.evaluate("window.followed.map((x) => !!x.deref())")
                 finally:
                     browser.close()
         finally:
@@ -74,6 +86,9 @@ class Hypot(unittest.TestCase):
         self.assertEqual(self.r["wrong"], 0)
         self.assertGreater(self.r["rings"], 1000)
         self.assertGreater(self.r["graphs"] - self.r["rings"], 1000)
+
+    def test_the_agents_followed_are_let_go(self):
+        self.assertEqual(self.kept, [False] * 24)
 
 
 if __name__ == "__main__":

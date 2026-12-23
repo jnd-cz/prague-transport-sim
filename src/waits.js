@@ -44,7 +44,8 @@ const waitsFor = (a) => (a.waitFor ? [a.waitFor] : NONE);
 // Whether the waits from any of `as` come round in a circle, with nothing made (#1481: circles() and what is made for it
 // only where there is one). edge(a, k), k from 0 to n - 1: whom a waits for, or null; also one not of `as`, so where
 // circles() finds one this is true, not always the other way round. Each agent's mark is its look's number: `path` on
-// the way being followed, `path` + 1 once all behind it are followed.
+// the way being followed, `path` + 1 once all behind it are followed. The trail lets go of each agent it leaves: one kept
+// here holds its whole ride in memory.
 const MARK = new WeakMap(), TRAIL = [], NEXT = [];
 let look = 0;
 export function anyCircle(as, edge, n = 1) {
@@ -58,11 +59,11 @@ export function anyCircle(as, edge, n = 1) {
     TRAIL[0] = root; NEXT[0] = 0; MARK.set(root, path);
     while (d >= 0) {
       const a = TRAIL[d];
-      if (NEXT[d] >= n) { MARK.set(a, path + 1); d--; continue; }
+      if (NEXT[d] >= n) { MARK.set(a, path + 1); TRAIL[d--] = null; continue; }
       const o = edge(a, NEXT[d]++);
       if (!o) continue;
       const m = MARK.get(o);
-      if (m === path) return true;
+      if (m === path) { for (; d >= 0; d--) TRAIL[d] = null; return true; }
       if (m === path + 1) continue;
       MARK.set(o, path);
       TRAIL[++d] = o; NEXT[d] = 0;

@@ -323,7 +323,6 @@ const carWaits = (c, k) => { const o = k === 0 ? c.seen?.car : k === 1 ? c.lead 
 const waitsOf = (a) => a.waitFor;
 const NO_ONE = new Map(); // (never written)
 const ON_TRACK = { edge: 0, off: 0, dir: 1 };
-const HELD = { exitFull: undefined, blocker: undefined }; // (_junctionHeld's answer, read before the next is asked)
 const byId = (a, b) => a.id - b.id;
 const seenCar = (o) => o.seen?.car, seenOrLead = (o) => o.seen?.car || o.lead;
 // the part of place x (_wayCrossings) that s lies on, or undefined
@@ -467,7 +466,7 @@ export function boxesApart(a, b) {
 // given (BODY, for one held against a box and let go)
 const newBody = () => ({ x: 0, y: 0, hx: 0, hy: 0, l: BODY_L, w: BODY_W }), BODY = newBody();
 const PLACED = { x: 0, y: 0, z: 0, yaw: 0 }, ON_AT = { x: 0, y: 0, hx: 0, hy: 0 };
-let onRt = null; // (the route `onRoute` reads: set before each placing on one)
+let onRt = null; // (the route `onRoute` reads: set for one placing and let go after it, or it keeps a ride left in memory)
 function onRoute(q, out = [0, 0, 0, 0]) {
   const a = onRt.at(q, ON_AT);
   out[0] = a.x; out[1] = a.y; out[2] = 0; out[3] = 0;
@@ -476,6 +475,7 @@ function onRoute(q, out = [0, 0, 0, 0]) {
 function bodyAt(rt, s, out = newBody()) {
   onRt = rt;
   const p = placeBody(T3, s + T3.length / 2, onRoute, PLACED);
+  onRt = null;
   out.x = p.x; out.y = p.y; out.hx = Math.sin(p.yaw); out.hy = -Math.cos(p.yaw);
   return out;
 }
@@ -522,9 +522,17 @@ export function tramBoxes(sFront, cars, at, out = []) {
   if (out.length > cars) out.length = cars;
   return out;
 }
+// the same on route rt
+function boxesOn(rt, sFront, cars) {
+  onRt = rt;
+  const boxes = tramBoxes(sFront, cars, onRoute);
+  onRt = null;
+  return boxes;
+}
 
 export class Traffic {
   constructor(data, route, ground, game, rand) {
+    this._held = { exitFull: undefined, blocker: undefined }; // (_junctionHeld's answer, read before the next is asked)
     // our route and the opposite one as the rules read them (#1193): what lies by each is found on the track graph's
     // edges by (edge, offset) and read in that route's s through its pieces (src/trackView.js), not by the route's
     // drawn line; everything else (its drawn path, the heading) is the route's. A route with no graph route keeps its own.
@@ -1927,7 +1935,7 @@ export class Traffic {
     // (and only where the two meet: the car's box against our tram's cars, #602)
     let tb = null;
     const meets = (c) => {
-      if (!tb) { onRt = this.route; tb = tramBoxes(tram.s, tram.cars || 1, onRoute); }
+      if (!tb) tb = boxesOn(this.route, tram.s, tram.cars || 1);
       const p = this.carPoint(c), box = { x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: c.half, w: c.halfW };
       return tb.some((b) => boxesApart(box, { ...b, l: BODY_L, w: BODY_W }) < 0);
     };
@@ -1993,8 +2001,8 @@ export class Traffic {
       const o = live[i];
       if (o !== c && this._blocks(c, plan, dist, look, o) && !(pass && this._passes(c, o))) blocker = o;
     }
-    HELD.exitFull = exitFull; HELD.blocker = blocker;
-    return HELD;
+    this._held.exitFull = exitFull; this._held.blocker = blocker;
+    return this._held;
   }
   // whether car o holds c there (_junctionHeld)
   _blocks(c, plan, dist, look, o) {
@@ -2763,8 +2771,7 @@ export class Traffic {
         if ((t.alpha ?? 0) < 0.3) continue;
         const s = t.v < 1 ? t.s : t.stop && t.stop.s - t.s < 150 ? t.stop.s : null;
         if (s === null) continue;
-        onRt = rt;
-        const boxes = tramBoxes(s, t.cars, onRoute);
+        const boxes = boxesOn(rt, s, t.cars);
         for (let d = Math.max(0, from); d <= to; d += 1) {
           const q = this._seqAt(seq, d);
           if (!q) break;
