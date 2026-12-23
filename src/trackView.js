@@ -15,8 +15,17 @@ const REACH = 40;     // m: nearest()'s reach (Route.nearest's, about)
 const FIRST = 8;      // m: nearest() looks this far first; a hit there is the nearest of all (the walkers ask it twice a step)
 const SAME_PART = 2;  // m: two pieces' hits this near in s are one part of the route (the pieces meet at a node)
 
+// A view without a drawn route. Its getters are the class's, never the view's own: V8 keeps an object's own getter in the
+// shape it shares with every object that begins with the same properties, and there a ride's `routeOf` held the whole ride
+// after it was replaced (the next ride's `inspectTrack`, src/cityDrive.js, begins with `nearest` too; #1481)
+class GraphView {
+  constructor(routeOf) { this.routeOf = routeOf; }
+  get length() { return this.routeOf()?.length ?? 0; }
+  get graphRoute() { return this.routeOf(); }
+}
+
 export function trackView(graph, routeOf, base = null) {
-  const view = base ? Object.create(base) : {};
+  const view = base ? Object.create(base) : new GraphView(routeOf);
   // the route's pieces' stretches of their edges, as segments in cells of CELL m: each segment of a piece's edge within
   // the piece, [ax, ay, bx, by] its part of the segment, s0 and s1 the route's s at its ends; made again when the route is
   // (the free ride's at each switch thrown). Only the route's own edges: the city's others are not looked at.
@@ -54,11 +63,10 @@ export function trackView(graph, routeOf, base = null) {
     view.made = (view.made || 0) + 1;
   };
   // the parts of the route within `reach` of (x, y): each segment's nearest point, into hits as [d, s, hx, hy] (hx, hy:
-  // the route's heading there) in H (reused)
+  // the route's heading there) in H (reused, never emptied: an array cut to 0 is allotted again as it fills, #1481)
   const H = [];
   const scan = (x, y, reach) => {
     index();
-    H.length = 0;
     if (++tick >= 0xffffffff) { stamp.fill(0); tick = 1; }
     const r2 = reach * reach, i0 = Math.floor((x - reach) / CELL), i1 = Math.floor((x + reach) / CELL);
     const j0 = Math.floor((y - reach) / CELL), j1 = Math.floor((y + reach) / CELL);
@@ -75,8 +83,8 @@ export function trackView(graph, routeOf, base = null) {
         const px = ax + ex * u - x, py = ay + ey * u - y, d2 = px * px + py * py;
         if (d2 > r2) continue;
         const l = X[o + 5] >= X[o + 4] ? Math.sqrt(l2) : -Math.sqrt(l2); // (the route's way: s rising)
-        H.push(Math.sqrt(d2), X[o + 4] + (X[o + 5] - X[o + 4]) * u, ex / l, ey / l);
-        n++;
+        const h = 4 * n++;
+        H[h] = Math.sqrt(d2); H[h + 1] = X[o + 4] + (X[o + 5] - X[o + 4]) * u; H[h + 2] = ex / l; H[h + 3] = ey / l;
       }
     }
     return n;
@@ -105,19 +113,22 @@ export function trackView(graph, routeOf, base = null) {
     }
     return out;
   };
-  // Route.nearestOnHeading: the nearest point of the route whose heading is within acos(minAlign) of (hx, hy)
-  view.nearestOnHeading = (x, y, hx, hy, minAlign = 0.5, reach = REACH) => {
-    const best = (n) => {
-      let b = -1;
+  // Route.nearestOnHeading: the nearest point of the route whose heading is within acos(minAlign) of (hx, hy) (into `out`
+  // when given)
+  view.nearestOnHeading = (x, y, hx, hy, minAlign = 0.5, reach = REACH, out = null) => {
+    let b = -1;
+    for (let r = Math.min(FIRST, reach); ; r = reach) {
+      const n = scan(x, y, r);
       for (let i = 0; i < n; i++) {
         if (H[i * 4 + 2] * hx + H[i * 4 + 3] * hy <= minAlign) continue;
         if (b < 0 || H[i * 4] < H[b * 4]) b = i;
       }
-      return b;
-    };
-    let b = best(scan(x, y, Math.min(FIRST, reach)));
-    if (b < 0 && reach > FIRST) b = best(scan(x, y, reach));
-    return b < 0 ? null : { d: H[b * 4], s: H[b * 4 + 1] };
+      if (b >= 0 || r >= reach) break;
+    }
+    if (b < 0) return null;
+    if (!out) return { d: H[b * 4], s: H[b * 4 + 1] };
+    out.d = H[b * 4]; out.s = H[b * 4 + 1];
+    return out;
   };
   // without a drawn route: its point and heading at s (Route.at), and its length, from the graph
   if (!base) {
@@ -136,11 +147,11 @@ export function trackView(graph, routeOf, base = null) {
       const a = view.at(s - span), b = view.at(s + span), dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
       return { hx: dx / l, hy: dy / l };
     };
-    Object.defineProperty(view, 'length', { get: () => routeOf()?.length ?? 0 });
   }
   view.graph = graph;
-  // (the route's graph route as the route's own readers take it: src/trackPlace.js and others read route.graphRoute)
-  Object.defineProperty(view, 'graphRoute', { get: routeOf });
+  // (the route's graph route as the route's own readers take it: src/trackPlace.js and others read route.graphRoute; over
+  // `base` the view's own getter, its shape shared with no other base's)
+  if (base) Object.defineProperty(view, 'graphRoute', { get: routeOf });
   return view;
 }
 

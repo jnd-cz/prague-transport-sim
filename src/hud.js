@@ -6,6 +6,9 @@ import { t } from './i18n.js';
 import { Panel } from './panel.js';
 import { rectOf } from './boxes.js';
 import { is, KEYS, keyName } from './keys.js';
+import { chipsShown } from './chips.js';
+import { ControlsHelp } from './controlsHelp.js';
+import { holdGame, overlayFree } from './overlays.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -132,8 +135,10 @@ export class Hud {
     window.addEventListener('keydown', (e) => {
       const toggle = is(e.key, 'routeMap');
       if (this.map?.open) {
-        e.stopImmediatePropagation(); // leave keyup alone so held controls release
-        if (toggle || e.key === 'Escape') {
+        const close = toggle || e.key === 'Escape';
+        // (leave keyup alone so held controls release; a game that goes on under the map keeps its keys, src/overlays.js)
+        if (close || this.hold.held) e.stopImmediatePropagation();
+        if (close) {
           e.preventDefault();
           if (!e.repeat) this.closeMap();
         }
@@ -141,12 +146,12 @@ export class Hud {
         if (this.openMap()) e.preventDefault();
       }
     }, true);
+    this.help = new ControlsHelp(this); // (the controls' help over the drive, F1)
   }
 
   openMap() {
     const game = this.game;
-    if (!game || game.finished || this.mini.canvas.classList.contains('hidden') || !$('menu').classList.contains('hidden')
-        || !$('results').classList.contains('hidden') || $('rpBox')?.classList.contains('show')) return false;
+    if (!overlayFree(game) || this.mini.canvas.classList.contains('hidden')) return false;
     const map = this.map = document.createElement('dialog');
     map.id = 'routeMap';
     const title = document.createElement('strong'), close = document.createElement('button'), canvas = document.createElement('canvas');
@@ -167,8 +172,7 @@ export class Hud {
     map.oncancel = (e) => { e.preventDefault(); this.closeMap(); };
     map.append(title, close, canvas);
     document.body.append(map);
-    this.wasPaused = game.paused;
-    game.paused = true;
+    this.hold = holdGame(game);
     map.showModal();
     this.mapSize = new ResizeObserver(() => this.drawOverview(game, canvas, index));
     this.mapSize.observe(canvas);
@@ -181,7 +185,8 @@ export class Hud {
     this.map.close();
     this.map.remove();
     this.map = null;
-    this.game.paused = this.wasPaused;
+    this.hold.release();
+    this.hold = null; // (it holds the ride, and the HUD outlives it)
   }
 
   // Only on ride replacement or completion. A pause keeps the odometer origin.
@@ -193,12 +198,12 @@ export class Hud {
   }
 
   show(on) {
-    for (const id of ['dash', 'top', 'minimap', 'help']) $(id).classList.toggle('hidden', !on);
-    if (!on) { this.closeMap(); this.game = null; this.touch?.release(); this.panel.openSheet(false); }
+    for (const id of ['dash', 'top', 'minimap']) $(id).classList.toggle('hidden', !on);
+    if (!on) { this.closeMap(); this.help.close(); this.game = null; this.touch?.release(); this.panel.openSheet(false); }
   }
 
   update(game, opts) {
-    if (this.game !== game) { this.closeMap(); this.game = game; }
+    if (this.game !== game) { this.closeMap(); this.help.close(); this.game = game; }
     put(this.mini.canvas, 'title', t('k.map') + ' · ' + keyName(KEYS.routeMap[0]));
     const tram = game.tram, e = this.el;
     // Both aids follow the same restriction, including when a later turn needs braking sooner.
@@ -267,46 +272,10 @@ export class Hud {
       `${K('info.switch')} ${sw && sw.s - tram.s < 300 ? `${Math.round(sw.s - tram.s)} m · ${t(`dirShort.${sw.pos === 'straight' ? 'straight' : sw.divSide}`)}` : '—'}`,
     ].filter(Boolean).join('<br>'));
 
-    // assist chips
-    const chips = [];
-    if (game.autopilot) chips.push(`<div class="chip ok">${t('chip.autopilot')}</div>`);
-    if (opts.assist) {
-      if (sw && sw.s - tram.s < 260) {
-        // (a free ride's junction corner names both: it may lie left and need right, src/rideGame.js)
-        const need = sw.needSide ?? (sw.required === 'straight' ? 'straight' : sw.divSide);
-        const cur = sw.curSide ?? (sw.pos === 'straight' ? 'straight' : sw.divSide);
-        const ok = need === cur;
-        const auto = sw.sel ? t('chip.ircSel', { dir: t(`dirShort.${sw.sel}`) }) : sw.auto ? t(game.opts.autoIrc ? 'chip.ircAuto' : 'chip.ircKeys') : '';
-        const fix = sw.auto || !sw.passedContact ? '' : t('chip.crowbar');
-        chips.push(`<div class="chip ${ok ? 'ok' : 'bad'}">${t('chip.switch', { d: Math.round(sw.s - tram.s), need: t(`dir.${need}`), cur: t(`dir.${cur}`) })}${auto}${ok ? '' : fix}</div>`);
-      }
-      if (ct && ct.contact - tram.panto < 120) {
-        const how = t(ct.required !== 'straight' ? 'chip.power' : game.heatingDraws() ? 'chip.coastCut' : 'chip.coast');
-        const ok = game.contactCurrent() === (ct.required !== 'straight');
-        chips.push(`<div class="chip ${ok ? 'ok' : 'bad'}">${t('chip.contactNext', { d: Math.max(0, Math.round(ct.contact - tram.panto)), how })}</div>`);
-      }
-      const sig = game.signals.find((g) => g.s > tram.s - 1);
-      if (sig && sig.s - tram.s < 220) {
-        const d = Math.round(sig.s - tram.s);
-        const dir = sig.show?.goDir;
-        const way = sig.state !== 'stop' && ['left', 'straight', 'right'].includes(dir) ? ' · ' + t(`dirShort.${dir}`) : '';
-        const text = sig.gauntlet
-          ? t('chip.gauntlet', { d, state: t(sig.state === 'go' ? 'gaunt.go' : 'gaunt.wait') })
-          : t('chip.signal', { d, state: t(`sig.${sig.state}`) }) + way;
-        chips.push(`<div class="chip ${sig.state === 'go' ? 'ok' : 'bad'}">${text}</div>`);
-      }
-      if (ahead) chips.push(`<div class="chip">${t('chip.limit', { v: ahead.v, d: Math.round(ahead.d) })}</div>`);
-      const gap = game.tramAheadGap();
-      if (gap !== null && gap < 150) chips.push(`<div class="chip ${gap < 25 ? 'bad' : ''}">${t('chip.tramAhead', { d: Math.max(0, Math.round(gap)) })}</div>`);
-      if (st && st.request && st.target - tram.s < 300 && st.target - tram.s > 0) {
-        const need = st.waiting > 0 || st.alightFrac > 0;
-        chips.push(`<div class="chip ${need ? 'bad' : 'ok'}">${t(need ? 'chip.requestNeed' : 'chip.requestNone')}</div>`);
-      }
-      if (ready && game.doorState === 'open') chips.push(`<div class="chip ok">${t('chip.allAboard')}</div>`);
-      if (st && !st.served && game.atPlatform && Math.abs(tram.v) < 0.1 && game.doorState === 'closed') chips.push(`<div class="chip ok">${t('chip.atPlatform')}</div>`);
-      if (Math.abs(tram.grade) > 0.035) chips.push(`<div class="chip">${t(tram.grade > 0 ? 'chip.uphill' : 'chip.downhill', { g: Math.abs(Math.round(tram.grade * 1000)) })}</div>`);
-    }
-    put(e.assist, 'innerHTML', chips.join(''));
+    // assist chips: which, in what order and how many there is room for (src/chips.js)
+    const chips = chipsShown(game, opts.assist, { st, sw, ct, ahead, ready, touch: !!this.touch?.on });
+    put(e.assist, 'innerHTML', chips.map((c) => `<div class="chip ${c.kind}">${c.text}</div>`).join(''));
+    this.help.hint(game);
 
     // messages
     const key = game.messages.map((m) => m.text).join('|');

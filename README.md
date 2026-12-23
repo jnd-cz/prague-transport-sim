@@ -109,6 +109,7 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
 | `V` | pohled ze stanoviště řidiče nebo zvenku |
 | `O` | autopilot zapnout a vypnout |
 | `T` | město, pořadí: přeskočit čekání před odjezdem (jede autopilot, do minuty před odjezdem) |
+| `F1` | ovládání nakreslené na zařízení, které právě používáte (klávesnice, gamepad, dotyk), nejdřív to nejnutnější. Jízda se pozastaví. Zavřete klávesou `F1` nebo `Esc`. Prvních 15 sekund jízdy klávesu připomíná malá nápověda nad pultem. |
 | `F2` | mapa aktuálního spoje od konečné ke konečné (také klepnutím na minimapu). Jízda se pozastaví. Mapu zavřete klávesou `F2` nebo `Esc`. Minimapa ukazuje fialově posledních 200 m a červeně až 1 200 m před tramvají. |
 | `M` | zvuk zapnout a vypnout |
 | `P` / `Esc` | pauza |
@@ -385,6 +386,9 @@ ovládání ho najdete i za jízdy.
 - **Pult → Hra** nabízí pohled zvenku, mapu, zrcátko, autopilota, zvuk, zpětnou vazbu a volbu
   rozložení pultu. Střed skutečného pultu se zobrazí, kde se vejde. Nízký pult nechá víc místa
   pro výhled. Další záložky zpřístupní ostatní ovladače v kabině.
+
+**Co je které tlačítko** ukáže obrázek ovládání: ťukněte na **?** pod tlačítkem pauzy v prvních 15 sekundách jízdy, nebo kdykoli
+v pauze na **Ovládání**.
 
 **Celá obrazovka** funguje na výšku i na šířku. Hra se zeptá v menu při prvním spuštění.
 Tlačítko ⛶ najdete v menu i v pauze (dvě svislé čárky vlevo nahoře). Na iPhonu v Safari použijte
