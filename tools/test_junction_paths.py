@@ -65,6 +65,13 @@ class Paths(unittest.TestCase):
         got, seen = jp.check([line((0, 5), (30, 5)), None], Ground())
         self.assertEqual((got, seen), ({}, []))
 
+    def test_where_nobody_surveyed_nothing_is_said(self):
+        class Bare(Ground):
+            def at(self, x, y):
+                return np.where(np.abs(x) < 4, 1, 0).astype(np.uint8)     # (a corridor of road, and nothing known beside it)
+        got, seen = jp.check([line((0, -15), (0, 15)), line((0, 5), (15, 5)), line((-15, 5), (15, 5))], Bare())
+        self.assertEqual((got, seen), ({}, [0]))
+
     def test_shapes(self):
         self.assertEqual(self.faults(line((-10, 3), (0, 3), (0, 14))), {"kink"})
         self.assertEqual(self.faults(arc(8, 0, 90) + 5), set())          # (a turn)

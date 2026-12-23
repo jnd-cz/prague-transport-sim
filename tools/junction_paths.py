@@ -9,6 +9,9 @@ each STEP m along it, at its middle and at a car's two sides (HALF m either way)
   BODY m of its axis, is a crossing of the rails and no fault);
 - **a car's side** over one, for SIDE_RUN m or more: a corner cut;
 - **a stop's platform**: over the outline data/city.platforms.json has;
+- **not surveyed**: the surface's squares are 300 m wide and the survey in them only a corridor along the tracks, so a cell with
+  neither road nor sidewalk is an island, a green or simply not surveyed. A path one of whose ends lies on such a cell with no road
+  cell within REACH m, or that runs over such cells for more than UNKNOWN of its length, is not judged: it is in neither count;
 - **lane's end off the road**: within END m of either end the middle lies on no road cell: the lane's fault, counted apart and
   not among the ones above;
 - **shape**: `kink` a bend under KINK_R m of radius; `s-bend` it turns over SWING degrees one way and as much the other;
@@ -33,6 +36,8 @@ SIDE_RUN = 1.0     # m of a side over one
 KINK_R = 3.5       # m: no car turns on less (its middle at full lock 4.5 m; the sampling's slack)
 SWING = 20.0       # degrees each way of an S
 DETOUR = 1.35
+REACH = 3.0        # m round a path's end where a road cell shows that the survey is there
+UNKNOWN = 0.6      # the share of a path over neither road nor sidewalk from which it is not surveyed
 NEAR = 15.0        # m from a junction's hull to a route's track
 ROADISH, WALK = 1, 2
 OBSTACLES = ("middle over a sidewalk", "middle over an island or green", "side over a sidewalk", "side over an island or green",
@@ -174,11 +179,16 @@ def check(lines, surface, tracks=None, platforms=(), skip=()):
     if len(platforms):
         hit, _ = shapely.STRtree(np.asarray(platforms, dtype=object)).query(shapely.points(X), predicate="intersects")
         plat[np.unique(hit)] = True
+    # (is the survey there: a road cell by either end)
+    ring = np.asarray([(r * math.cos(t), r * math.sin(t)) for r in (0.0, REACH / 2, REACH) for t in np.arange(8) * math.pi / 4])
+    ends_ = np.asarray([e[i] for _, _, _, e in where for i in (0, -1)])
+    by = (ends_[:, None] + ring[None]).reshape(-1, 2)
+    there = ((surface.at(by[:, 0], by[:, 1]) & ROADISH) > 0).reshape(len(where), 2, len(ring)).any(axis=2).all(axis=1)
     a, looked = 0, []
-    for c, n, length, e in where:
+    for (c, n, length, e), surveyed in zip(where, there):
         m, sides = slice(a, a + n), (slice(a + n, a + 2 * n), slice(a + 2 * n, a + 3 * n))
         a += 3 * n
-        if not known[m].all():
+        if not known[m].all() or not surveyed or island[m].mean() > UNKNOWN:
             continue
         looked.append(c)
         s = np.linspace(0, length, n)
