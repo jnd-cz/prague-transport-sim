@@ -343,8 +343,7 @@ function wheels(material) {
   };
 }
 
-// A figure's state, every field from the start and in one order: grown field by field, each number written to it was a
-// new one (2 MB a second, #1495). NaN and null until the first transition and write.
+// A figure's state, every field from the start (docs/performance.md): NaN and null until its first transition and write
 const figure = (id, n) => ({ mint: true, level: 'full', id, n, motion: null, time: NaN, yaw: NaN, car: NaN, start: -Infinity, duration: NaN,
   dx: NaN, dz: NaN, dx0: NaN, dz0: NaN, fade: 1, changed: false, live: false, from: null, pose: null, a: null, b: null, w: NaN,
   detail: false, batch: null, index: -1, seen: 0 });

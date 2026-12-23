@@ -227,22 +227,52 @@ without). Of the traffic's 12 MB, `_wayCrossings` (2.9), `_updateWalkers` (2.4) 
 
 **The rest of the page** (#1495): the walkers, the timetable's trams, our own, the desk and the tiles, everything but the
 road traffic and three.js's draws. The drive and what is drawn stay the same bit for bit. Arc A770, 1280 × 720,
-2026-12-23, main c16514fc and the branch back to back, once each, 33 trams near: `tools/city_profile.py --mode drive
---pauses 90 --seconds 15 --heap 50`, which adds the garbage up by layer and names each layer's largest functions:
+2026-12-23, main c16514fc and the branch back to back, two rounds (first / second), 33 trams near:
+`tools/city_profile.py --mode drive --pauses 90 --seconds 15 --heap 50`, which adds the garbage up by layer and names each
+layer's largest functions:
 
 | kB a frame | main | branch |
 |---|---|---|
-| the timetable's trams: step; pose | 259; 148 | 119; 29 |
-| walkers and passengers drawn | 235 | 40 |
-| our tram: step; pose | 66; 69 | 32; 8 |
-| walkers: step | 56 | 53 |
-| the desk; the sound; the tiles; the junctions | 30; 28; 26; 19 | 24; 28; 16; 18 |
-| these layers with the frame's rest, all | 952 (52.8 MB a second) | 385 (22.7) |
-| the whole page | 103 MB a second | 77 |
-| the collector's young stops, no profiler on | 5.0 ms a second | 3.5 |
+| the timetable's trams: step | 259 / 250 | 119 / 118 |
+| the timetable's trams: pose | 148 / 147 | 29 / 29 |
+| walkers and passengers drawn | 235 / 234 | 40 / 41 |
+| our tram: step | 66 / 64 | 32 / 32 |
+| our tram: pose | 69 / 69 | 8 / 8 |
+| walkers: step | 56 / 53 | 53 / 53 |
+| the desk | 30 / 30 | 24 / 25 |
+| the tiles | 26 / 30 | 16 / 17 |
+| the junctions | 19 / 18 | 18 / 18 |
+| the sound | 28 / 3 | 28 / 3 |
+| these layers with the frame's rest, all | 952 / 916 | 385 / 362 |
+| the whole page, MB a second | 103 / 105 | 77 / 75 |
+| the collector's young stops with no profiler, ms a second | 5.0 / 6.1 | 3.5 / 5.1 |
 
-A full collection still stops the page for about 0.1 s, once in those 90 s on both. What is left of these layers: the
-pairs of near trams (`_others`, 2.9 MB a second), `_updateWalkers` (2.2) and the sound's calls into the browser (1.5).
+The garbage repeats to a few per cent, the collector's stops do not: the longest were 101 and 67 ms on main, 91 and
+140 ms on the branch. The change makes full collections neither rarer nor shorter that these rounds could show.
+
+What made it, and what the code does instead:
+
+- **A person drawn** was a record, a matrix and a pose key made anew each frame, in objects of several shapes. The
+  records have every field from the start (`personRecord`, `figure`, `drawn`) and are kept and written over; a field
+  that will hold a number starts as NaN, not null.
+- **A tram's place in its day** (`Fleet.where`) was found by a key of two numbers written out, at each of several calls a
+  step. Its run is kept by the knot or the depot move that asks (`_runOf`): safe since `where` plans the whole day first.
+- **A T3 on the track** went through the general solution for any articulated tram, in maps and closures. `placeOne`
+  does one section on two bogies by the same sums, 4 MB a second less.
+- **The pairs of near trams**, 900 a step, were made as entries of the map; one kept callback walks it.
+- **A route's points** (`FreeRide.at`, `heading`, `CityTrams._at`) and the cab frame's were an array each. They go into
+  one given by the caller, who reads it at once.
+- **A tile's buildings** were pushed onto lists of doubles, each growth a copy in the old generation. `Corners` keeps
+  typed arrays from tile to tile, which grow to the largest tile met: 11.0 MB held after 59 tiles spread over the city.
+  The profile counts no typed array's store, neither these nor the meshes' own.
+- `for…of` over an array makes an object a turn where V8 does not inline it: 2 MB a second in `PlacementAlong.pieceAt`.
+
+`tools/city_same.py` shows that a change to this code changes nothing: it drives two checkouts and compares the
+simulation's state after every step, what is drawn, the cab's frame and the tiles' buildings.
+
+A full collection still stops the page for about 0.1 s, once or twice in those 90 s. What is left of these layers: the
+pairs of near trams (`_others`, 2.9 MB a second), `_updateWalkers` (2.2) and the sound's calls into the
+browser (1.5 or 0.2, by the round).
 Three.js's draws make 44 MB a second, the largest layer by far, untouched here.
 
 ## What the fragments cost

@@ -38,8 +38,7 @@ const intoCar = (car, d, out) => out.copy(d).applyQuaternion(qi.copy(car.quatern
 export function hangConsist(model, sFront, at, pitch = CAR_PITCH) {
   const { cars } = model.userData, type = T3, pin = T3.couplerPivot, link = pitch - 2 * pin;
   const y = cars[0].userData.gear?.pinY ?? 0; // (the link runs between the pins)
-  // (each car's pose with its bogies' and joints' angles and what a limit held, for the debug overlay and window.game: the
-  // poses before the last written over, two sets in turn, #1495)
+  // (each car's pose, for the debug overlay and window.game: two sets in turn)
   const poses = model.userData.placedBefore || [];
   model.userData.placedBefore = model.userData.placed;
   let f = sFront;

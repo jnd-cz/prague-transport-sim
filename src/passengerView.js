@@ -32,9 +32,8 @@ const OFF_SHORT = 0.3, OFF_PAST = 2, OFF_MIN = 3, OFF_MAX = 90, TURN_V = 4;
 const TURN_BACK = new THREE.Matrix4().makeRotationY(Math.PI / 2); // (src/people.js multiplies a record's matrix by its TURN)
 const UP = new THREE.Vector3(0, 1, 0);
 
-// What is drawn of one passenger, written again each frame (#1495: made anew for each at every frame, 3 MB a second):
-// the record with its matrix and pose, the matrix in the car's frame, where they stood last outside. An actor keeps theirs
-// (`seen`), so does a ghost and one of a stop's crowd on their way.
+// What is drawn of one passenger, kept and written again each frame: the record, the matrix in the car's frame, the last
+// place outside
 function drawn() {
   const r = personRecord();
   r.m = new THREE.Matrix4();
@@ -72,7 +71,7 @@ export class PassengerView {
     model.updateMatrixWorld(true);
     const t = game.clock, shown = model.visible, st = game.stops[game.nextStop];
     const fit = game.pax.cars[0].c.layout.fitProfile.scale, edge = game.pax.cars[0].c.layout.doors[0].platformEdgeZ ?? 1.33;
-    const frame = ++this.frame; // (an actor's `frame`: the last one they were in the core)
+    const frame = ++this.frame; // (an actor's: the last one they were in the core)
     let changed = false, count = 0;
     for (let k = 0; k < game.pax.cars.length; k++) {
       const car = game.pax.cars[k], layout = car.c.layout, node = cars[k], level = this._level(node);

@@ -134,7 +134,7 @@ export function lampNames(g, sw, shows) {
   return new Map(sw.legs.map((leg, i) => [leg, i === k ? 'straight' : a[i] > a[k] ? 'left' : 'right']));
 }
 
-// (points and ways read at once and let go: `at` and `heading` made arrays, 3 MB a second for the tram's step, #1495)
+// (kept for points and ways read at once)
 const AT_A = [0, 0, 0, 0], AT_B = [0, 0, 0, 0], WAY_A = [0, 0], WAY_B = [0, 0];
 
 export class FreeRide {
@@ -412,7 +412,6 @@ export class FreeRide {
   get end() { return this.ended ? this.route.length : Infinity; }
 
   // [x, y, top of rail, roll] at route position s (src/models.js placeConsist's `at`)
-  // (`out`: an array written into instead of a new one)
   at(s, out = [0, 0, 0, 0]) {
     const R = this.route, q = Math.max(0, Math.min(R.length, s)), p = R.pieces[R.index(q)], off = p.from + (q - p.s0) * p.k;
     this.graph.pointAlong(p.edge, 0, off, out);

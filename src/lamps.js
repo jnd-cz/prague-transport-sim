@@ -65,7 +65,6 @@ export function setLamps(lp, want) {
 // the indicators blink 1.5 times a second, lit half of it (UN ECE R48: 90 +- 30 flashes a minute)
 export const BLINK_HZ = 1.5;
 // the sides lit at time t (s) for an indicator state: 'left', 'right', 'hazard' or none
-// (`out`: an object written over instead of a new one)
 export function signalsAt(indicate, t, out = null) {
   const on = !!indicate && ((t * BLINK_HZ) % 1 + 1) % 1 < 0.5, o = out || { left: false, right: false };
   o.left = on && indicate !== 'right'; o.right = on && indicate !== 'left';

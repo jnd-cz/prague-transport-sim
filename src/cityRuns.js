@@ -306,7 +306,7 @@ export class Fleet {
     this.ours = ours;
     this.lims = new WeakMap();  // a route -> its limits along it
     this.runs = new WeakMap();  // a route -> Map(`s0|s1` -> its stretch's profile)
-    this.runBy = new WeakMap(); // a trip's knot or a depot run's move -> its stretch's profile (_runOf)
+    this.runBy = new WeakMap(); // (_runOf)
     this.ways = ways;
     this.g = ways.g;
     this.shapes = new Map(routes.filter((r) => r.status === 'covered').map((r) => [r.shape, r]));
@@ -883,8 +883,7 @@ export class Fleet {
     return p;
   }
 
-  // (`where`'s: the stretch's run by what it is asked for again and again, its knot or its move: _run's key is two numbers
-  // written out, at every call, #1495)
+  // (`where`'s: _run by the knot or the move that asks for it, kept once the day is planned)
   _runOf(of, R, s0, s1) {
     let p = this.runBy.get(of);
     if (p === undefined) this.runBy.set(of, (p = this._run(R, s0, s1)));
@@ -933,8 +932,7 @@ export class Fleet {
   // Where vehicle v is at time t: { move, R (the GraphRoute it is on), s, standing, until? (a trip's stand at a stop: the
   // departure it waits for) } or null (in its depot). With the limits' file a trip's stretch is driven at the track's
   // limits and the tram stands at the stop until its departure; without, the stretch is spread over its time.
-  // `out`: an answer this gave before, written over instead of a new one (`until` undefined where there is none): the near
-  // trams ask it several times a step (#1495)
+  // `out`: an answer given before, written over (`until` undefined where there is none)
   where(v, t, out = null) {
     const p = this.plan(v);
     if (!p || t < p[0].t0 || t > p[p.length - 1].t1) return null;

@@ -72,10 +72,8 @@ function rescale(m, w, h) { // (keeps the rotation and the position)
   }
 }
 
-// One person of a frame (also src/passengerView.js), every field from the start and in this order: records of several
-// shapes made each number read or written a new one (3 MB a second, #1495; docs/performance.md, Simulation and
-// allocations). m: the matrix in the world; box: a box figure's; parent, local, pax: a passenger's; s: how they move;
-// w, h: the build
+// One person of a frame, every field from the start and in this order (docs/performance.md). m: the matrix in the world;
+// box: a box figure's; parent, local, pax: a passenger's; s: how they move; w, h: the build
 export const personRecord = () => ({ key: null, m: null, x: 0, y: 0, z: 0, shirt: null, n: 0, box: null, stroller: false, chair: false,
   parent: null, local: null, pax: null, shown: true, s: null, w: 1, h: 1, raw: 0, d: 0, view: false, mirror: false, detail: false });
 
@@ -192,7 +190,7 @@ export class People {
     this.recs = [];
     this.crowdRecords = [];
     this.standing = []; // the stop crowd's places -> { x, z, person }
-    this.boxRecords = new WeakMap(); // box figure -> its record
+    this.boxRecords = new WeakMap();
     this.mats = []; // reused matrices and colours, one per record
     this.colors = [];
     this.cam = new THREE.Vector3();
@@ -280,7 +278,7 @@ export class People {
     }
   }
 
-  // who stands at (x, z), the stop crowd's place i: the same one as at the last frame where the place has not moved
+  // who stands at (x, z), the stop crowd's place i, kept while the place has not moved
   _standing(i, x, z) {
     let p = this.standing[i];
     if (!p || p.x !== x || p.z !== z) this.standing[i] = p = { x, z, person: crowdPerson(x, z) };
@@ -303,7 +301,7 @@ export class People {
   // src/gameView.js); mirror: the right mirror's camera, posed for this frame, while the mirror is shown (else null);
   // passengers: our set's, src/passengerView.js sync's { recs, cars }
   sync(camera, trafficView, gameView, mirror = null, passengers = null) {
-    this.count = 0; // (of `recs`, cut to it below: emptied and filled again it took a new store each frame, #1495)
+    this.count = 0; // (of `recs`, cut to it below)
     this.crowdCount = 0;
     if (trafficView) this._crowd(trafficView.crowd, trafficView.traffic.slots || []);
     const game = gameView?.game;

@@ -164,11 +164,10 @@ export class CityTrams {
     this._orderSeen = null;      // (the pairs whose ways meet in this look; null outside a look)
     this.turns = new WeakMap();  // a way -> its junction turns, for the indicators (looks)
     this._st = {};               // (the state pose hands each model)
-    this._looks = { braking: false, indicate: null, open: false }; // (pose's reading of each tram's looks)
-    // (the timetable's places the step reads, src/cityRuns.js where: this step's, the clock's, half a second on)
+    this._looks = { braking: false, indicate: null, open: false };
+    // (the timetable's places: this step's, the clock's, half a second on)
     this._w0 = place(); this._w1 = place(); this._w2 = place();
-    // (_drive's check of each other near tram, asked by the map itself: walked as pairs it made two objects a pair, 900
-    // pairs a step, #1495)
+    // (_drive's check of each other near tram: one callback kept, no pairs made)
     this._look = { n: null, A: null, s0: 0, look: 0, key: '' };
     this._others = (m, u) => {
       const L = this._look, n = L.n;
@@ -921,7 +920,6 @@ export class CityTrams {
     this.models.clear();
   }
 
-  // (src/articulated.js' `at`: [x, y, height, roll] at s, into `out` where it is given)
   _at(R, q, out = [0, 0, 0, 0]) {
     const s = Math.max(0, Math.min(R.length, q)), p = R.pieces[R.index(s)], off = p.from + (s - p.s0) * p.k;
     const xy = this.graph.pointAlong(p.edge, 0, off, this._p);
