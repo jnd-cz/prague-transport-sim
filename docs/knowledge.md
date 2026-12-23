@@ -3360,6 +3360,9 @@ Review these when realism matters; most move into the build in M2.
   and signals' standing zones) are the menu's other mode, which keeps its own way of setting a switch; the city's
   trams use the receiver in both. On the radio the player's switch key picks the way out of the corner ahead (the
   route's by default) until its receiver sends it, the minimap drawing the way picked (src/rideGame.js _choose).
+- **The division against the photo** (#556): 49 stations read blind, the build right in every respect at 19 of 46;
+  each fault's rule, among them OSM's `cycleway=soft_lane` (721 ways), which `tools/street_graph.py` does not read:
+  [docs/research/lane-reading-2026-12.md](research/lane-reading-2026-12.md).
 - **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
   what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
   road edges. Measured on the city (main `27342369`, data 2026-12-09a; 54,379 edges, 307,261 stations, 3,044 km):

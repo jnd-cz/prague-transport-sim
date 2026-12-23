@@ -214,6 +214,12 @@ its marks ticked (yellow a line of two stations or more, blue one read in shade,
 judge the reader by, and a station's division against the paint. After a change to the reader, read a `--box` again
 with `--no-fetch --out` and look at a sample of strips before the city's.
 
+**The division read blind** (`tools/lane_reading.py`, #556): 49 stations by the street's kind, their strips written down
+from the bare photo by two readers before the build's division was seen. `?line=city&review=reports/review/lane-reading.json`
+has a card where the build differs: the strips drawn are the reading's, the build's are in the text. No answer writes a
+fact; `--score` counts them beside the readings, and scores a change of a division rule on the same stations. The results and
+how a station is read: [docs/research/lane-reading-2026-12.md](research/lane-reading-2026-12.md).
+
 ### Stops and placement
 
 `?line=17&review=reports/review/city-platforms.json` and `city-stop-points.json` ask about the city's stops, wherever they
