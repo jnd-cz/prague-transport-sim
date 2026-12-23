@@ -29,6 +29,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `check_runs.py` (-I): Local test_all.py results and exact-input recovery (#1385). One atomic journal per invocation.
 - `city_cache.py` (-P -E): Checked intermediate results for directed track paths and network tiles (#1381).
 - `city_checkpoint.py` (-P -E, browser): Read back a five-route city checkpoint and check each result against stored counts and… · docs/testing.md › Baselines
+- `city_coverage.py` (-P -E, browser): Which functions of src/ the city's page runs on a short tour, held against tools/one_game.py's list of what only the
 - `city_ground.py` (-P -E): A tile's ground built from the city's files, and the same over many tiles (#715 stage C… · docs/heavy-jobs.md › Choose a queue turn
 - `city_heads.py` (-P -E): The city's signal heads where they stand (#1035): the tram heads, each tied to the crossings it guards and to the
 - `city_landmarks.py` (-P -E): The city's landmarks (#715 stage D, step 4): #610's rule over the whole city's 3D buildings (raw/geoport… · DATA.md › Publishing

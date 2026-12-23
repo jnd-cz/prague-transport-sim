@@ -7,7 +7,9 @@
     python -I tools/one_game.py --strings       # the strings of src/i18n.js only that code asks for
     python -I tools/one_game.py --files         # who names each kind of data/lineN.* file, in src/ and tools/
     python -I tools/one_game.py --tests         # the scripts of tools/ that import that code or open a line game
-    python -I tools/one_game.py --unused        # what neither game reaches today (not in the lists above)
+    python -I tools/one_game.py --unused        # what neither game reaches today (not in the lists above), and who in tools/
+                                                # takes it: what a check or an open tool stands on cannot go by itself
+    python -I tools/one_game.py --imports       # the imports of modules that stay which name code that goes: they go with it
     python -I tools/one_game.py --write         # the generated tables of docs/one-game.md
 
 The code is found as a bundler drops unused code. The page's entry, src/main.js, hands an address without a line to
@@ -36,17 +38,18 @@ SUFFIXES = ("json", "bin", "geojson")
 
 
 def tokens(text):
-    """[(kind, value, line)] of a script without its comments: id, str (a quoted string, or the text of a template
-    between its expressions), num, re, p (one character of punctuation)."""
+    """[(kind, value, line)] of a script without its comments: id, str (a quoted string, or a template without
+    expressions), part and end (a template's text up to an expression, and after its last one), num, re, p (one character
+    of punctuation)."""
     out, i, line, n = [], 0, 1, len(text)
     depth, templates = 0, []  # (templates: the brace depth at which each open template goes on)
 
-    def template(i, line):
-        """The template's text from i to its end or its next expression."""
+    def template(i, line, whole):
+        """The template's text from i to its end or its next expression (`whole`: from its first character)."""
         j = i
         while j < n and text[j] != "`" and not text.startswith("${", j):
             j += 2 if text[j] == "\\" else 1
-        out.append(("str", text[i:j], line))
+        out.append(("part" if text.startswith("${", j) else "str" if whole else "end", text[i:j], line))
         line += text.count("\n", i, j)
         if text.startswith("${", j):
             return j + 2, line, True
@@ -73,7 +76,7 @@ def tokens(text):
         elif c == "`" or (c == "}" and templates and templates[-1] == depth):
             if c == "}":
                 templates.pop()
-            i, line, goes_on = template(i + 1, line)
+            i, line, goes_on = template(i + 1, line, c == "`")
             if goes_on:
                 templates.append(depth)
         elif c == "/" and (not out or (out[-1][0] == "p" and out[-1][1] not in ")]}") or out[-1][1] in BEFORE_REGEX):
@@ -100,6 +103,19 @@ def tokens(text):
     return out
 
 
+TEXT = ("str", "part", "end")
+GOES_ON = {"in", "instanceof", "of", "as", "from", "else", "catch", "finally"}  # (a word that goes on with the statement before)
+
+
+def parted(tk, j):
+    """Whether a statement ends between the tokens j - 1 and j with no semicolon: a new line that starts with a word, after
+    what an expression may end with. (A statement cut in two where it went on is no harm: both run as the module loads.)"""
+    a, b = tk[j - 1], tk[j]
+    if b[0] != "id" or b[1] in GOES_ON or b[2] <= a[2] + (a[1].count("\n") if a[0] in TEXT else 0):
+        return False
+    return a[0] in ("num", "re", "str", "end") or (a[0] == "id" and a[1] not in BEFORE_REGEX) or a[1] in (")", "]", "}")
+
+
 def closes(tk, i):
     """The index past the bracket that closes the one at i."""
     d = 0
@@ -117,13 +133,14 @@ class Unit:
     def __init__(self, module, kind, names, tk, exported=False, owner=None):
         self.module, self.kind, self.names, self.exported, self.owner = module, kind, names, exported, owner
         self.said(tk)
-        self.first, self.last = tk[0][2], max(x[2] + (x[1].count("\n") if x[0] == "str" else 0) for x in tk)
+        self.first, self.last = tk[0][2], max(x[2] + (x[1].count("\n") if x[0] in TEXT else 0) for x in tk)
         self.live, self.methods = False, []
 
     def said(self, tk):
         """What its tokens name: words, strings, and `lent`: names it takes nothing of but `.prototype`."""
         self.words = {v for k, v, _ in tk if k == "id"}
-        self.strings = {v for k, v, _ in tk if k == "str"}
+        self.strings = {v for k, v, _ in tk if k in TEXT}
+        self.ends = {v for k, v, _ in tk if k == "end"}
         plain = {x[1] for i, x in enumerate(tk) if x[0] == "id" and [y[1] for y in tk[i + 1:i + 3]] != [".", "prototype"]}
         self.lent = self.words - plain
 
@@ -229,6 +246,9 @@ class Module:
             return end
         j = i
         while j < len(tk) and tk[j][1] != ";":
+            if j > i + 1 and parted(tk, j) and not (kind == "statement" and tk[i][1] in ("if", "for", "while", "do")):
+                j -= 1
+                break
             block = tk[j][1] == "{" and tk[j][0] == "p"
             j = closes(tk, j) if tk[j][0] == "p" and tk[j][1] in "({[" else j + 1
             # (a block of a statement that needs no semicolon: if, for, try)
@@ -445,26 +465,29 @@ def strings(code):
     path = "src/i18n.js"
     if path not in code.text:
         return [], []
+    # (a key made at run time, t(`pen.${k}`), t(`${page}.failed`): its part before the expression, or after it)
+    made, made_end = re.compile(r"[a-z]\w*\.[\w.]*"), re.compile(r"(?:\.\w+)+")
     keys = {}
     for i, ln in enumerate(code.text[path].split("\n"), 1):
         for k in re.findall(r"(?:^|[,{]\s*|^\s*)'([\w.]+)':\s", ln):
             keys.setdefault(k, i)
     pages = " ".join(read(os.path.join(code.root, p)) for p in code.entries)
     asked = {True: set(), False: set()}  # (by the code still reached, by all of it)
+    ends = {True: set(), False: set()}  # (the texts after a template's last expression)
     for m in code.modules.values():
         for u in m.units:
             if m.path == path and "DICT" in u.names:
                 continue
-            asked[False] |= u.strings
-            if u.live:
-                asked[True] |= u.strings
+            for live in {False, u.live}:
+                asked[live] |= u.strings
+                ends[live] |= {e for e in u.ends if made_end.fullmatch(e)}
     in_pages = set(re.findall(r"[\w.]+\.[\w.]+", pages))
 
-    def used(k, texts):
-        return k in texts or k in in_pages or any(k.startswith(p) for p in texts if made.fullmatch(p) and p not in keys)
-    made = re.compile(r"[a-z]\w*\.[\w.]*")  # (a key made at run time, t(`pen.${k}`): its part before the expression)
-    nobody = [(i, k) for k, i in keys.items() if not used(k, asked[False])]
-    line = [(i, k) for k, i in keys.items() if used(k, asked[False]) and not used(k, asked[True])]
+    def used(k, live):
+        return k in asked[live] or k in in_pages or any(k.endswith(e) for e in ends[live]) or \
+            any(k.startswith(p) for p in asked[live] if made.fullmatch(p) and p not in keys)
+    nobody = [(i, k) for k, i in keys.items() if not used(k, False)]
+    line = [(i, k) for k, i in keys.items() if used(k, False) and not used(k, True)]
     return sorted(line), sorted(nobody)
 
 
@@ -513,12 +536,18 @@ OPENS_CITY = re.compile(r"""[?&]line=city|\bcityPage\b|window\.ride\b|--lines["'
 TAKES = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(\s*)['"][./]*(src/[\w/]+\.js)['"]""")
 
 
-def users(code):
+def names_gone(code):
+    """{module: the names of its top level nothing reaches}."""
+    out = {p: {n for u in m.units if not u.owner and not u.live for n in u.names} for p, m in code.modules.items()}
+    return {p: names for p, names in out.items() if names}
+
+
+def users(code, gone=None):
     """{script of tools/: {'line': it opens a line game, 'city': the city's page, 'code': {module: [what of the line
-    game's own code it takes]}}} for those with either. A script takes what it names of a module it imports."""
-    gone = {}
-    for r in removable(code):
-        gone[r["module"]] = {n for u in code.modules[r["module"]].units if not u.owner and not u.live for n in u.names}
+    game's own code, or of `gone`, it takes]}}} for those with either. A script takes what it names of a module it imports."""
+    if gone is None:
+        idle = names_gone(Code(code.root, whole=True))
+        gone = {m: left for m, names in names_gone(code).items() if (left := names - idle.get(m, set()))}
     out = {}
     for path in sorted(glob.glob(os.path.join(code.root, "tools", "**", "*.py"), recursive=True)
                        + glob.glob(os.path.join(code.root, "tools", "**", "*.js"), recursive=True)):
@@ -531,6 +560,35 @@ def users(code):
         if took or line:
             out[rel] = {"line": line, "city": city, "code": took}
     return out
+
+
+def imports_gone(code):
+    """{module that stays: {module it imports of: [the names that go]}}: a page does not start on an import of a name that
+    is not there, whether anything uses it or not."""
+    gone, out = names_gone(code), {}
+    for p, m in code.modules.items():
+        if not m.live or p == ENTRY:
+            continue
+        for here, (path, there) in m.names.items():
+            # (a class whose prototype still lends its methods is gone in part only: named by what stays)
+            if there in gone.get(path, ()) and not any(u.live and here in u.words for u in m.units):
+                out.setdefault(p, {}).setdefault(path, []).append(there)
+    return out
+
+
+def takers_table(code):
+    """The scripts of tools/ that take code that goes with the line game, or that no page reaches today."""
+    out = ["| Script | Takes of the line game's code | Takes of what no page reaches today |", "|---|---|---|"]
+    today = Code(code.root, whole=True)
+    line, idle = users(code), users(today, names_gone(today))
+
+    def said(u):
+        return "; ".join(f"`{m[4:]}` {', '.join(n[:6])}{f' and {len(n) - 6} more' if len(n) > 6 else ''}" for m, n in u.items()) or "-"
+    for p in sorted(set(line) | set(idle)):
+        a, b = (said(u.get(p, {}).get("code", {})) for u in (line, idle))
+        if a != "-" or b != "-":
+            out.append(f"| `{p[6:]}` | {a} | {b} |")
+    return "\n".join(out)
 
 
 def code_table(code):
@@ -561,7 +619,7 @@ def files_table(root=ROOT):
 def written(text, code):
     """docs/one-game.md's text with its generated tables made again (each between `<!-- one_game.py NAME -->` and
     `<!-- /one_game.py -->`)."""
-    made = {"code": lambda: code_table(code), "files": lambda: files_table(code.root)}
+    made = {"code": lambda: code_table(code), "files": lambda: files_table(code.root), "takers": lambda: takers_table(code)}
 
     def fill(m):
         if m[1] not in made:
@@ -577,6 +635,7 @@ def main(argv=None):
     ap.add_argument("--files", action="store_true", help="who names each kind of data/lineN.* file")
     ap.add_argument("--tests", action="store_true", help="the scripts of tools/ that import that code or open a line game")
     ap.add_argument("--unused", action="store_true", help="what nothing reaches today already, in neither game")
+    ap.add_argument("--imports", action="store_true", help="the imports of modules that stay which name code that goes")
     ap.add_argument("--json", metavar="FILE", help="all of it as JSON")
     ap.add_argument("--write", action="store_true", help=f"the generated tables of {DOC}")
     a = ap.parse_args(argv)
@@ -589,10 +648,17 @@ def main(argv=None):
     code = Code()
     if a.unused:
         today = Code(whole=True)
+        takers = users(today, names_gone(today))
         for path, took in unused(today).items():
             if took:
                 names = "all of it" if not today.modules[path].live else ", ".join(u.name for u in today.dead(path))
                 print(f"{path}: {len(took)} lines ({names})")
+                for p, u in takers.items():
+                    if path in u["code"]:
+                        print(f"    {p} takes {', '.join(u['code'][path])}")
+    elif a.imports:
+        for p, by in imports_gone(code).items():
+            print(f"{p}: {'; '.join(f'{m}: ' + ', '.join(n) for m, n in by.items())}")
     elif a.write:
         path = os.path.join(ROOT, DOC)
         text = written(read(path), code)

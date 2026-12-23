@@ -18,7 +18,7 @@ FILES = {
     "src/boot.js": "window.booted = true;\n",
     "src/main.js": """// the entry
 import { startCity, NAME } from './city.js';
-import { shared, lineOnly } from './rules.js';
+import { shared, lineOnly, onlyLine } from './rules.js';
 import { World } from './world.js';
 import { t } from './i18n.js';
 const params = new URLSearchParams(location.search);
@@ -27,7 +27,7 @@ if (params.get('line') === NAME) {
   await new Promise(() => {});
 }
 const world = new World(shared());
-world.show(t('msg.line'), t(`pen.${lineOnly()}`));
+world.show(t('msg.line'), t(`pen.${lineOnly()}`), onlyLine());
 """,
     "src/city.js": """import { shared, Maker } from './rules.js';
 import { Lent } from './lent.js';
@@ -36,7 +36,7 @@ export const NAME = 'city';
 export async function startCity() {
   const { late } = await import('./late.js');
   const worker = new Worker(new URL('./worker.js', import.meta.url));
-  late(shared(), new Maker().used(), worker, t('msg.city'), t(`res.${NAME}`));
+  late(shared(), new Maker().used(), worker, t('msg.city'), t(`res.${NAME}`), t(`${NAME}.failed`));
 }
 class Ride {}
 for (const k of ['borrowed']) Ride.prototype[k] = Lent.prototype[k];
@@ -56,6 +56,7 @@ export class Maker {
   forgotten() { return onlyIts(); }
 }
 export const nobodys = 4;
+export function onlyLine() { return 1; }
 """,
     "src/lent.js": """import { deep } from './deep.js';
 export class Lent {
@@ -66,17 +67,18 @@ export class Lent {
 export const line = () => new Lent();
 """,
     "src/deep.js": "export function deep() { return 1; }\n",
-    "src/late.js": "export const late = () => 0;\n",
+    "src/late.js": "import { nobodys, shared, onlyLine as spare } from './rules.js';\nexport const late = () => 0;\n",
     "src/worker.js": "import { inWorker } from './inworker.js';\nonmessage = () => inWorker();\n",
     "src/inworker.js": "export { inside as inWorker };\nfunction inside() { return 1; }\n",
     "src/world.js": "import { line } from './lent.js';\nexport class World { show() { return line(); } }\n",
     "src/i18n.js": """const DICT = {
   en: { 'msg.line': 'a', 'msg.city': 'b', 'menu.page': 'c',
-    'pen.one': 'd', 'res.city': 'e', 'old.key': 'f' },
+    'pen.one': 'd', 'res.city': 'e', 'old.key': 'f', 'news.failed': 'g' },
 };
 export const t = (k) => DICT.en[k];
 """,
     "tools/reads.py": '"""Speaks of data/line17.json."""\nPATH = "data/line17.dtm.json"\nopen(f"data/line{17}.json")  # lineN\n',
+    "tools/bench.js": "import { nobodys } from '../src/rules.js';\nnobodys;\n",
     "tools/test_page.py": "URL = '/?line=17'\nJS = \"const { lineOnly } = await import('/src/rules.js')\"\n",
 }
 
@@ -108,12 +110,12 @@ class SmallPage(unittest.TestCase):
         self.assertEqual({p for p, r in self.rows.items() if r["whole"]}, {"src/world.js"})
 
     def test_a_function_with_the_comment_over_it(self):
-        self.assertEqual(self.rows["src/rules.js"]["units"], [(3, 5, "lineOnly"), (7, 7, "onlyIts")])
+        self.assertEqual(self.rows["src/rules.js"]["units"], [(3, 5, "lineOnly"), (7, 7, "onlyIts"), (16, 16, "onlyLine")])
 
     def test_what_a_method_not_reached_names_is_not_kept_by_it(self):
         # (onlyIts: named by lineOnly and by Maker.forgotten, which nothing names; so neither game reaches it but by lineOnly)
         dead = [u.name for u in self.code.dead("src/rules.js")]
-        self.assertEqual(dead, ["lineOnly", "onlyIts", "Maker.forgotten", "nobodys"])
+        self.assertEqual(dead, ["lineOnly", "onlyIts", "Maker.forgotten", "nobodys", "onlyLine"])
 
     def test_nobodys_is_not_the_line_games(self):
         today = G.Code(self.code.root, whole=True)
@@ -133,7 +135,17 @@ class SmallPage(unittest.TestCase):
     def test_strings(self):
         line, nobody = G.strings(self.code)
         self.assertEqual([k for _, k in line], ["msg.line", "pen.one"])
-        self.assertEqual([k for _, k in nobody], ["old.key"])
+        self.assertEqual([k for _, k in nobody], ["old.key"])  # (news.failed: asked for by its end, `${NAME}.failed`)
+
+    def test_imports_that_name_what_goes(self):
+        self.assertEqual(G.imports_gone(self.code), {"src/late.js": {"src/rules.js": ["nobodys", "onlyLine"]},
+                                                       "src/lent.js": {"src/deep.js": ["deep"]}})
+
+    def test_who_takes_what_no_page_reaches(self):
+        today = G.Code(self.code.root, whole=True)
+        self.assertEqual(G.users(today, G.names_gone(today))["tools/bench.js"]["code"], {"src/rules.js": ["nobodys"]})
+        rows = G.takers_table(self.code).split("\n")[2:]
+        self.assertEqual(rows, ["| `bench.js` | - | `rules.js` nobodys |", "| `test_page.py` | `rules.js` lineOnly | - |"])
 
     def test_line_files(self):
         self.assertEqual(G.line_files(self.code.root), {"dtm.json": {"tools/reads.py": [2]}, "json": {"tools/reads.py": [3]}})
@@ -146,9 +158,25 @@ class Tokens(unittest.TestCase):
     def test_strings_templates_and_patterns(self):
         got = G.tokens("a = b / 2 / c; // x\n/* y\n*/ d = /['}]/g; e = `p${f(`q${g}`)}r`; h = 1.5e3;")
         self.assertEqual([v for k, v, _ in got if k == "id"], ["a", "b", "c", "d", "e", "f", "g", "h"])
-        self.assertEqual([v for k, v, _ in got if k == "str"], ["p", "q", "", "r"])
+        self.assertEqual([(k, v) for k, v, _ in got if k in G.TEXT], [("part", "p"), ("part", "q"), ("end", ""), ("end", "r")])
         self.assertEqual([v for k, v, _ in got if k == "re"], ["/['}]/g"])
         self.assertEqual({ln for k, v, ln in got if v == "d"}, {3})
+
+
+class Statements(unittest.TestCase):
+    def units(self, text):
+        return [(u.kind, u.names) for u in G.Module("src/x.js", text).units]
+
+    def test_no_semicolon(self):
+        """A statement without its semicolon ends before the line that starts the next."""
+        got = self.units("const a = 1\nfunction b() {}\nlet c = d()\nclass E {}\nrun(a)\nexport const f = `x${a}`\nconst g = 2\n")
+        self.assertEqual(got, [("const", ["a"]), ("function", ["b"]), ("let", ["c"]), ("class", ["E"]), ("statement", []),
+                               ("const", ["f"]), ("const", ["g"])])
+
+    def test_a_statement_over_lines(self):
+        got = self.units("const a =\n  b ||\n  c\n  .d\n  + `x${\n  e}\n`, g = async (x) =>\n  await\n  x;\nconst h = 'in'\n  in a;\nif (a)\n  b();\nelse\n  c();\n")
+        self.assertEqual(got[:2], [("const", ["a", "g"]), ("const", ["h"])])
+        self.assertEqual({k for k, _ in got[2:]}, {"statement"})
 
 
 class Repository(unittest.TestCase):
