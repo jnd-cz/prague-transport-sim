@@ -12,7 +12,7 @@ sidings.** It has two faults, and both can be handled by rule:
 | 1. Newer packages may be fetched for research, not published; all tracks are to be renewed together | [Three month-ends of the whole city compared](#three-states-compared) |
 | 2. OSM decides what is still there; try the records' dates too; look into the archive | [Dates](#copies-and-lifted-track), [archive](#the-archive) |
 | 3. Any railway track available is welcome | Private sidings come from OSM (46 km that DI lacks) |
-| Later that day: renew all sources together, first as a trial; download what is useful from the archive | [The trial](railway-operation.md#the-trial-with-renewed-sources); the archive's server is still down |
+| Later that day: renew all sources together, first as a trial; download what is useful from the archive | [The trial](railway-operation.md#the-trial-with-renewed-sources); [the archive](#the-archive) adds only sidings |
 
 How trains can run on it: [railway operation](railway-operation.md). Beside it: [Czech signals](railway-signals.md),
 [open data](railway-data.md), [simulators and dispatcher games](railway-simulators.md).
@@ -129,10 +129,25 @@ and the tracks in use again: 5.9 km went from `disused` to `rail`, 1.8 km from `
 
 ### The archive
 
-The older city map (DTMP, state June 2024) has railway axes too: code 51100 "ČD – osa kolejí" and **55018 "vlečka – osa kolejí"**
-(private sidings, which DI lacks). We hold only its tram axes (55010). Its server (`gs-pub.praha.eu`) answered every try
-on 2026-12-23 with an error (its application does not start), so neither was counted. To do when it is back: the count of both codes, 55018 against
-OSM's spurs, and the archive's heights against the import of 2025-02.
+The older city map (DTMP, state June 2024) has railway axes too. Its server came back on 2026-12-23 at 21:13, and the four layers were
+fetched for this research (3.9 MB, kept outside `raw/`). **It is not needed as a source:** it adds nothing under the tracks that trains use.
+
+| Code | What | Features | km |
+|---|---|---:|---:|
+| 51100 | railway axes | 4,252 | 259.7 |
+| 55018 | private sidings, axes | 102 | 4.4 |
+| 55015 | metro on the surface, axes | 514 | 15.3 |
+| 51805 | private sidings, other lines | 19 | 0.3 |
+
+- **Where DI has no track.** OSM has 73.7 km of track in use that DI lacks. The archive has 27.5 km of it: 21.2 km of sidings and spurs, 6.0 km in
+  yards. Of the 5.2 km that trains use and DI lacks it has 0.04 km.
+- **Its position is good** (0.18 m from OSM there, 0.05 m from DI elsewhere, medians). **Its heights are worse than DI's.** On open track 25 % of the archive's
+  heights are over 0.3 m off beside DI's import of 2025-02, DI's own 3 %. The archive's 110 km marked `JDM` lie 0.3 m low and scatter; its as-built surveys (`DSP`)
+  of 1992, 2012 and 2015 are mostly good.
+- **As a witness for DI's wrong heights:** it lies beside 3.5 km of DI's open track that is over 1 m off. On 2.5 km the archive agrees with the terrain within 1 m,
+  so DI is wrong there (Balabenka, Jinonice, Malešice). At Libeň both say 6.2 m over the terrain on 0.3 km, so there it is likely the terrain, or a structure
+  OSM does not name.
+- For the sidings the terrain plus 0.2 m gives nearly the same: the archive's heights there lie from 0.23 m under to 0.28 m over the ground (90 % of them).
 
 ## Heights
 
