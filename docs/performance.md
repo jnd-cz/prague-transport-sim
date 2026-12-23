@@ -225,6 +225,26 @@ new object each time, so a car or a walker gets every field when it is made (`ne
 then `push` makes the array's store again; `Math.hypot` allocates its arguments (`src/hypot.js` gives its bits
 without). Of the traffic's 12 MB, `_wayCrossings` (2.9), `_updateWalkers` (2.4) and `addShifted` (1.4) make the most.
 
+**The rest of the page** (#1495): the walkers, the timetable's trams, our own, the desk and the tiles, everything but the
+road traffic and three.js's draws. The drive and what is drawn stay the same bit for bit. Arc A770, 1280 × 720,
+2026-12-23, main c16514fc and the branch back to back, once each, 33 trams near: `tools/city_profile.py --mode drive
+--pauses 90 --seconds 15 --heap 50`, which adds the garbage up by layer and names each layer's largest functions:
+
+| kB a frame | main | branch |
+|---|---|---|
+| the timetable's trams: step; pose | 259; 148 | 119; 29 |
+| walkers and passengers drawn | 235 | 40 |
+| our tram: step; pose | 66; 69 | 32; 8 |
+| walkers: step | 56 | 53 |
+| the desk; the sound; the tiles; the junctions | 30; 28; 26; 19 | 24; 28; 16; 18 |
+| these layers with the frame's rest, all | 952 (52.8 MB a second) | 385 (22.7) |
+| the whole page | 103 MB a second | 77 |
+| the collector's young stops, no profiler on | 5.0 ms a second | 3.5 |
+
+A full collection still stops the page for about 0.1 s, once in those 90 s on both. What is left of these layers: the
+pairs of near trams (`_others`, 2.9 MB a second), `_updateWalkers` (2.2) and the sound's calls into the browser (1.5).
+Three.js's draws make 44 MB a second, the largest layer by far, untouched here.
+
 ## What the fragments cost
 
 **What the fragments cost** (#705): a weak GPU is short of fragments, not of triangles or draw calls (the testers'
