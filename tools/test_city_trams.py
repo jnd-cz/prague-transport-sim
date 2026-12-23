@@ -112,6 +112,56 @@ RUN = """async (speed) => {
   out.depot = { run: vin.run, depot: vin.depot, depotIn: vin.depotIn, inMoves: pin.length, outMoves: pout.length,
     inKind: F.where(vin, (pin[0].t0 + pin[0].t1) / 2).move.kind, inYard: yardEnd(vin.depotIn, xy(inEnd)), after: F.where(vin, last.t1 + 1),
     outYard: yardEnd(vin.depot, xy(outStart)), before: F.where(vin, first.t0 - 1) };
+  // `where` against itself as it was before #1495, with no run kept by its knot: at every bound of every move of the day
+  // and between, with the limits and without them
+  const { DWELL, VMAX, ACC, along } = await import('/src/cityRuns.js'), driveTime = (d) => (d > 0 ? d / VMAX + VMAX / ACC : 0);
+  const old = (F, v, t) => {
+    const p = F.plan(v);
+    if (!p || t < p[0].t0 || t > p.at(-1).t1) return null;
+    let m = p[0];
+    for (const x of p) { if (x.t0 <= t) m = x; else break; }
+    const R = m.segs[0];
+    if (m.kind === 'rest') {
+      let s = 0;
+      for (const g of m.legs) {
+        if (t < g.t0) break;
+        if (t < g.t1) return { move: m, R, s: g.s0 + along(g.s1 - g.s0, g.t1 - g.t0, t - g.t0), standing: false };
+        s = g.s1;
+      }
+      return { move: m, R, s, standing: true };
+    }
+    if (m.kind !== 'trip') {
+      const run = m.kind === 'out' || m.kind === 'in' ? F._run(R, 0, R.length) : null;
+      return { move: m, R, s: run ? run.pos(t - m.t0) : along(R.length, m.t1 - m.t0, t - m.t0), standing: t >= m.t1 };
+    }
+    const K = m.knots;
+    if (t <= K[0][1]) return { move: m, R, s: K[0][0], standing: true, until: K[0][1] };
+    for (let i = 0; i < K.length - 1; i++) {
+      const [s0, t0] = K[i], [s1, t1] = K[i + 1];
+      if (t > t1) continue;
+      const run = F._run(R, s0, s1);
+      if (run) return t - t0 >= run.total ? { move: m, R, s: s1, standing: true, until: t1 } : { move: m, R, s: s0 + run.pos(t - t0), standing: false };
+      const arrive = t1 - Math.min(DWELL, Math.max(0, t1 - t0 - driveTime(s1 - s0)));
+      return { move: m, R, s: s0 + along(s1 - s0, arrive - t0, t - t0), standing: t >= arrive };
+    }
+    return { move: m, R, s: K.at(-1)[0], standing: true };
+  };
+  const bare = new F.constructor(ways, [...F.shapes.values()], F.day, { rests: F.rests, single: (await (await fetch('/data/truth.json')).json()).singleCars, limits: null });
+  out.was = [];
+  for (const G of [F, bare]) {
+    const r = { n: 0, off: 0, ex: null, kinds: {}, over: G.restStats().all.over }, one = {};
+    for (const v of G.vehicles) for (const m of G.plan(v) || []) {
+      const at = [m.t0, m.t1, ...(m.knots || []).map((k) => k[1]), ...(m.legs || []).flatMap((g) => [g.t0, g.t1])];
+      for (let t = m.t0; t < m.t1; t += 15) at.push(t);
+      for (const b of at) for (const t of [b - 0.01, b, b + 0.01]) {
+        const a = old(G, v, t), w = G.where(v, t, one);
+        r.n++;
+        if (a ? !w || w.move !== a.move || w.R !== a.R || !Object.is(w.s, a.s) || w.standing !== a.standing || w.until !== a.until : w !== null) { r.off++; r.ex ??= `run ${v.line}/${v.run} at ${t}: ${m.kind}`; }
+        else if (a) r.kinds[a.move.kind] = (r.kinds[a.move.kind] || 0) + 1;
+      }
+    }
+    out.was.push(r);
+  }
   // every vehicle's place over its day, every 2 s: no jump faster than `speed`
   let worst = [0, null], samples = 0;
   // (and the answer written over a kept one, as the near trams ask it (#1495), the same as a new one)
@@ -241,6 +291,9 @@ def main():
         check(j["samples"] > 100000 and j["worst"][0] <= SPEED, f"a place moving {j['worst'][0]:.1f} m/s ({j['worst'][1]}) over {j['samples']} samples")
         k = r["kept"]
         check(k["n"] > 100000 and k["off"] == 0, f"a place written over a kept answer is the same as a new one: {k}")
+        for w, label in zip(r["was"], ("with the limits", "without")):
+            check(w["n"] > 100000 and w["off"] == 0 and set(w["kinds"]) >= {"trip", "rest", "turn", "out", "in"},
+                  f"where, its runs kept by their knots, as it was before #1495, {label}: {w}")
         n = r["near"]
         check(n["count"] >= 100, f"{n['count']} trams on the way at {TIME}")
         check(len(n["near"]) >= 1, f"no tram within reach of the player at {TIME} + 60 s")
