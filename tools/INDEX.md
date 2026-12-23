@@ -123,6 +123,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `ipr_pits.py` (-P -E): Narrow deep pits in IPR's 2023 lidar under the survey's streets, filled from their rim (#867), and its ramps under a
 - `ipr_track_scheme.py` (-P -E): What every track is laid in by IPR's network scheme (the track standar… · DATA.md › The track surfaces by IPR's network scheme
 - `junction_areas.py` (-P -E): A junction as the lanes see it (#1188; the plan in that issue, 2026-12-11): an area with arms, not OSM's nodes.
+- `junction_plan.py` (-P -E): One controller per junction area (#33): the areas, their conflicts, intergreens and stages, worked out from the city's
 - `junction_review.py` (-P -E): Which of OSM's road nodes are one junction, on the orthophoto (#16): the cards that calibrate tools/street_graph.py's
 - `junctions.py` (-P -E): The city's signalled junctions as their controllers read them (#33): per controller its signal groups and the
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · docs/review.md › Review mode
@@ -303,6 +304,8 @@ what it says of itself, and the section of the developer guides that tells more.
 - `heights.js` (page): Top of rail in the game against the staged heights (#197): our route as driven (the profile) and the opposite track
 - `hud.py` (-P -E, browser): The HUD's cost on a slow CPU (#706): what one update writes into the page and how long it… · docs/performance.md › The HUD's cost
 - `ipr_dsm.py` (-P -E): IPR's surface model (tools/ipr_dsm.py, photogrammetric, spring 2026) against what is known, per line (#1052):
+- `junction_core.js` (page): Runs junction plans (tools/junction_plan.py) through an hour of trams and walkers, on src/junctionCore.js or on
+- `junction_core.py` (-P -E, browser): One controller per junction area (#33) measured beside today's: every area of the city for an hour of its timetable's
 - `kerb_causes.py` (-P -E): A checks folder's flat kerb samples sorted by what each source has across the kerb there (#800). · docs/review.md › Survey ground
 - `lanes.js` (page): The cars' lanes as drawn (#1018): every lane of the network (src/traffic.js, tools/network.py) and every connector
 - `load_times.py` (-P -E, browser): A line's load by part and its download, in headless Chromium on the GPU (#509: the load before -> after).

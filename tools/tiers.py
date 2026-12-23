@@ -106,7 +106,8 @@ KINDS = [
     # a "tool"; #891)
     ("static check", (), "the checks that load it on every line, --compare; every move needs a reason",
      "seeded checks, the rebuild"),
-    ("tool", ("tools/*",), "the changed tools' tests (tools/test_<tool>.py); the whole suite before the PR is ready", ""),
+    ("tool", ("tools/*", "src/junctionCore.js"),  # (the controller's prototype: no page loads it yet, #33)
+     "the changed tools' tests (tools/test_<tool>.py); the whole suite before the PR is ready", ""),
 ]
 TRAM = ("src/tram.js", "src/tr37.js", "src/electric.js", "src/autopilot.js", "src/consist.js", "tools/autopilot.js")
 
@@ -198,7 +199,7 @@ def kinds(paths, build=None, benches=None):
             else:  # (loaded by no check: the row of a script that imports it, as tools/autopilot.js imports shift.js)
                 got = [k for k, pats, *_ in KINDS[:-1]
                        if any(fnmatch.fnmatch(u, pat) for u in sorted(used.get(p, ())) for pat in pats)]
-        if not got and p.startswith("tools/"):
+        if not got and any(fnmatch.fnmatch(p, pat) for pat in KINDS[-1][1]):
             got = ["tool"]
         for k in got or ["unplaced"]:
             out.setdefault(k, []).append(p)
@@ -310,6 +311,7 @@ FOCUS = [
      ("people", "consist", "run_walkers")),
     (("src/passengers/*", "src/stopCrowd.js", "src/crowdWalk.js", "src/runCrowd.js"), ("run_passengers",)),
     (("src/cityJunctions.js", "src/junction.js", "src/lineJunctions.js"), ("city_signals",)),
+    (("src/junctionCore.js", "tools/junction_plan.py", "tools/bench/junction_core.*"), ("junction_core",)),
     (("src/cityRun.js", "src/runPicker.js", "src/runMenu.js"), ("run_picker", "run_ride")),
     (("src/cityLandmarks.js",), ("landmarks",)),
     (("src/traffic.js", "src/cityTraffic.js"), ("traffic_scenes",)),
