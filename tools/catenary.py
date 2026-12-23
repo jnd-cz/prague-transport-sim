@@ -35,12 +35,16 @@ service's object, `dtmp:` the archive's, `placed:` the maintainer's), `source` i
 `dtmpoints`, `truth`), and `label` DPP's pole
 number, `NB n` or `ÚD n` where the service gives one.
 
+**Set right first** (#1234, tools/support_fit.py, the city's): the surveyed supports on a bridge stand on their row along
+its deck, and the two feet of a gate over the tracks (Barrandov's arches, the portals below Krejcárek) square to them.
+
 **Air nodes** (#1174, the city's only: `Rule.air_nodes`): on a bridge the poles may stand farther apart than a span, and
 the spans between them hang from nodes in the air, each held by a wire from the pole or node before it to the one after
 it (the maintainer's drawing, 2026-12-10). A gap between two surveyed stations on one bridge over NODE_SPAN intervals
 gets up to NODE_MAX such stations; a record `kind` `catenary_node`, `mount` `air`, `source` `rule:node`, its `ties`
 [[x, y], [x, y]] the two points that wire runs to (src/tileOverhead.js draws it).
 """
+import bisect
 import json
 import math
 import os
@@ -95,6 +99,11 @@ NODE_SPAN = 1.2  # intervals: on a bridge, a gap between two stations of surveye
 NODE_MAX = 2     # air nodes in one gap at most (the drawing has one or two): a longer gap gets the rule's poles
 NODE_IN = 1 / 3  # an air node stands this far from its outer track to the line between its poles (the drawing)
 NODE_OUT = 1.0   # m past its outer track at least
+GATE_GAP = 60.0  # m: nothing of the rule's stands between a gate (tools/support_fit.py) and the next support this near: on
+                 # Barrandov's line the arches stand 20-49 m apart, and the rule stood a pair of poles or air nodes half
+                 # way between them, 57 times, where the photos and the orthophoto show none (#1234)
+ARM_ON = 80.0    # m: between two surveyed one-sided arms on one side, each this near, the rule's support is an arm too (it
+                 # stood a pair of poles with a span there, 38 times over 15 edges, #1234)
 
 
 def _round(v):
@@ -201,6 +210,13 @@ def widen_tram_streets(roads, tracks):
                 w += 3.2 * (2 if both / n > 0.3 else 1)
         out.append(w)
     return out
+
+
+def one_gate(meta, others):
+    """Whether a surveyed support and those of a station (`others`, their anchors) may hang one span: a gate's foot only with
+    its other, a pole only with poles (at Barrandov straight masts stand 3 and 9 m from an arch, #1234)."""
+    return all((meta.get("gate") is None) == (a[4].get("gate") is None)
+               and (meta.get("gate") is None or math.dist(meta["across"], a[2:4]) < 0.05) for a in others)
 
 
 class Rule:
@@ -390,7 +406,7 @@ class Rule:
             s, lat, (x, y, wall, meta) = g
             side = 1 if lat > 0 else -1
             a = (wall, abs(lat), x, y, meta)
-            if out and s - out[-1][2] <= SURVEY_PAIR and not (side in out[-1][3] and s - out[-1][3][side] > self.interval(s) / 2):
+            if out and s - out[-1][2] <= SURVEY_PAIR and one_gate(meta, out[-1][1].values()) and not (side in out[-1][3] and s - out[-1][3][side] > self.interval(s) / 2):
                 st = out[-1]   # (a second one on a side: the nearer the tracks carries, the other stands by)
                 if side not in st[1] or abs(lat) < st[1][side][1]:
                     st[1][side] = a
@@ -398,7 +414,8 @@ class Rule:
                     st[0].append(s)
                 continue
             out.append([[s], {side: a}, s, {side: s}])
-        return [(sum(ss) / len(ss), sides) for ss, sides, _, _ in out]
+        # (a pole known to carry its own arm hangs no span: what stands across from it is left out, support_fit's `alone`)
+        return [(sum(ss) / len(ss), {k: a for k, a in sides.items() if a[4].get('alone')} or sides) for ss, sides, _, _ in out]
 
     def over_bridge(self, a, b):
         """Whether route positions a and b lie on one bridge."""
@@ -432,6 +449,21 @@ class Rule:
                 out.append((s, side, (False, lat, x, y, {"source": "rule:node", "ties": ties})))
         return out
 
+    def arm_on(self, s, marks, lone):
+        """(side, anchor) where the rule's station at s goes on a row of surveyed one-sided arms: the marks before and
+        after it are both of one pole with its arm (`lone`: {s: (side, lat)}), on one side, each within ARM_ON m. The
+        pole stands as far off as theirs, in proportion. None elsewhere, and where a house stands there."""
+        k = bisect.bisect_left(marks, s)
+        if not 0 < k < len(marks):
+            return None
+        a, b = marks[k - 1], marks[k]
+        if a not in lone or b not in lone or lone[a][0] != lone[b][0] or s - a > ARM_ON or b - s > ARM_ON:
+            return None
+        side = lone[a][0]
+        lat = lone[a][1] + (lone[b][1] - lone[a][1]) * (s - a) / ((b - a) or 1.0)
+        x, y = self.offset(s, side * lat)
+        return None if self.houses.inside(x, y) else (side, (False, lat, x, y))
+
     def spare_at(self, s, spare):
         """(s', {side: (False, lat, x, y, meta)}): where the rule's station at s finds no place to stand (a junction's
         width, no kerb in reach), the archive's poles near the track within half an interval along hold the span, as
@@ -462,15 +494,19 @@ class Rule:
         surveyed stations over NODE_SPAN intervals is hung from air nodes (air_nodes) where NODE_MAX of them do."""
         out, got = [], {}
         sv = self.surveyed(survey) if survey is not None else []
+        gates, lone = set(), {}   # (the stations of gates; those of one surveyed pole with its arm: its side and lat)
         marks = []   # (the surveyed stations that hold the wire, here or from a span beside: the rule fills round them)
         for s, sides in sv:
             L, R = sides.get(1), sides.get(-1)
+            if L and R and all(len(q) > 4 and q[4].get('gate') for q in (L, R)):
+                gates.add(s)
             if keep and not keep(s):
                 # (beside a station whose span crosses this track too: the rule adds nothing, but a surveyed pole alone
                 # within a bracket arm of this track holds it by its arm as it does the track beside, #1174)
                 marks.append(s)
                 a = L or R
                 if not (L and R) and not a[0] and a[1] <= ARM:
+                    lone[s] = (1 if L else -1, a[1])
                     out.append((s, 1 if L else -1, a))
                 continue
             if not (L and R):   # (a loop's centre pole across: a radial span from it, #1332)
@@ -495,11 +531,15 @@ class Rule:
                 # left the track bare for two intervals, 47-53 m, #1174)
                 continue
             marks.append(s)
+            if not (L and R) and not (L or R)[0]:
+                lone[s] = (1 if L else -1, (L or R)[1])
             for side, a in ((1, L), (-1, R)):
                 if a:
                     out.append((s, side, a))
                     got.setdefault(s, {})[side] = a
         fills = self.fill(marks) if marks else self.stations()
+        shut = [(a, b) for a, b in zip(marks, marks[1:]) if (a in gates or b in gates) and b - a <= GATE_GAP]
+        fills = [s for s in fills if not any(a < s < b for a, b in shut)]
         near = spare.along(self.route, SPARE_LAT) if spare is not None else []
         if nodes and marks:
             # (a gap with a pole past the outer track at both its ends on both sides, as the drawing has them: between
@@ -509,7 +549,7 @@ class Rule:
                 return q is not None and not q[0] and q[1] > self.outer_track(s, side) + NODE_OUT
             gaps = [(a, b) for a, b in zip(marks, marks[1:]) if a in got and b in got and self.over_bridge(a, b)
                     and NODE_SPAN * self.interval((a + b) / 2) < b - a <= (NODE_MAX + 1) * NODE_SPAN * self.interval((a + b) / 2)
-                    and all(outside(s, side) for s in (a, b) for side in (1, -1))]
+                    and all(outside(s, side) for s in (a, b) for side in (1, -1)) and (a, b) not in shut]
             if gaps:
                 fills = [s for s in fills if not any(a < s < b for a, b in gaps)]
                 for a, b in gaps:
@@ -520,6 +560,9 @@ class Rule:
             L, R = self.anchor(s, 1), self.anchor(s, -1)
             cl, cr = self.centre_at(s, 1), self.centre_at(s, -1)   # (a loop's centre pole: a radial span from it)
             L, R = cl or L, cr or R
+            on = self.arm_on(s, marks, lone)
+            if on:
+                L, R = (on[1], None) if on[0] > 0 else (None, on[1])
             if L and R:
                 tl = self.tracks_lat(s)
                 fl, fr = L[1] - max(tl), R[1] - (-min(tl))
@@ -981,7 +1024,7 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), surv
                        'mount': 'wall' if wall else 'air' if node else 'ground',
                        'source': m['source'] if m else 'rule:placement', 'edge': e, 'span': round(pos, 2), 'side': sd,
                        'lat': round(lat, 3), **({'label': m['label']} if m and m.get('label') else {}),
-                       **({'ties': m['ties']} if node else {})}
+                       **({'ties': m['ties']} if node else {}), **({'gate': m['gate'], 'ties': [m['across']]} if m and m.get('gate') else {})}
             out.append(at[fid])
     out = fold(out, pts=pts)[0]
     cross(out, pts)
@@ -991,7 +1034,7 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), surv
     return out
 
 
-STYLES = ('span', 'arm', 'centre', 'span+arm', 'wall', 'node')
+STYLES = ('span', 'arm', 'centre', 'span+arm', 'wall', 'node', 'gate:arch', 'gate:twin', 'gate:portal')
 BOTH_WAYS = 90.0   # degrees: a pole's arms leaving farther apart than this reach over tracks on both its sides
 
 
@@ -999,7 +1042,9 @@ def styles(recs, pts, both=BOTH_WAYS):
     """Each support's `style`, what the page draws it as (the maintainer, #1234, 2026-12-15), from the spans it carries
     once one_arm has set them: `span` a pole with span wires only (each to a support across), `arm` a pole with bracket
     arms to its tracks on one side, `centre` a pole with arms over tracks on both sides (farther apart than `both`
-    degrees), `span+arm` a pole with both, `wall` a rosette, `node` an air node. A span another support shares is a wire;
+    degrees), `span+arm` a pole with both, `wall` a rosette, `node` an air node,
+    `gate:arch`, `gate:twin` (two arches side by side) and `gate:portal` a foot of a gate over the tracks (its `gate`, from
+    tools/support_fit.py, which goes; its `ties` the other foot), whose span hangs between its legs. A span another support shares is a wire;
     one alone, an arm, unless its track lies farther than ARM, where the page draws no arm. A pole with neither (all its
     spans beyond an arm's reach) is `arm`, a bracket's pole. Returns the count of each."""
     by = {}
@@ -1023,7 +1068,8 @@ def styles(recs, pts, both=BOTH_WAYS):
                 p = _at(pts[e], m)
                 arms.append(math.atan2(p[1] - o['y'], p[0] - o['x']))
         apart = any(abs((a - b + math.pi) % (2 * math.pi) - math.pi) > lim for a in arms for b in arms)
-        o['style'] = ('span+arm' if arms else 'span') if wires else 'centre' if apart else 'arm'
+        gate = o.pop('gate', None)
+        o['style'] = f'gate:{gate}' if gate and wires else ('span+arm' if arms else 'span') if wires else 'centre' if apart else 'arm'
         n[o['style']] += 1
     return n
 

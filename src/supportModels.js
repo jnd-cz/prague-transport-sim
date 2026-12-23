@@ -38,6 +38,11 @@ export const DIM = {
   portalSpan: 11.5, portalHeight: 6.5, portalLean: 1.23, portalBend: 0.50, portalTube: 0.250,
   // Barrandov's arch: between its feet, its crown's axis up, how far each leg draws in below the half circle, the tube
   archSpan: 10.06, archHeight: 7.0, archIn: 0.10, archTube: 0.245,
+  twinApart: 0.74, rung: 0.15, rungs: 5, // a twin arch: two side by side, the rungs between them
+  archOver: 6.9, portalOver: 6.5, // the crowns over the rail
+  archSag: 0.26, portalSag: 0.12, // the span rope over the tracks, under its ends on the legs
+  bridle: 0.25,              // half the piece of an arch's rope that a V down to the wire takes
+  pullOff: 1.03, oblique: 0.8, // a portal's rod beside the wire, and half the wire its two oblique ropes take
   dome: 0.38, domeAt: 0.35, // the lamp under its crown: its width, its rim under the crown's axis
 };
 
@@ -147,12 +152,38 @@ function lamp(far) {
   return s;
 }
 
+// an arch's axis from foot to foot
+function archLine(k) {
+  const w = DIM.archSpan / 2, R = w + DIM.archIn, y0 = DIM.archHeight - R;
+  return [[-w, 0], ...Array.from({ length: k + 1 }, (_, i) => [-R * Math.cos(Math.PI * i / k), y0 + R * Math.sin(Math.PI * i / k)]), [w, 0]];
+}
+
+// two arches side by side with rungs between, where the line is anchored or cut into sections
+function twin(far) {
+  const s = new Solid().paint(WHITE), z = DIM.twinApart / 2, r = DIM.archTube / 2, n = DIM.rungs, R = DIM.archSpan / 2 + DIM.archIn;
+  for (const o of [-z, z]) {
+    s.pipe(archLine(far ? 14 : 24).map(([x, y]) => [x, y, o]), r, far ? 4 : 8);
+    if (!far) for (const x of [-DIM.archSpan / 2, DIM.archSpan / 2]) s.box([x, 0.02, o], [0.50, 0.04, 0.50], 'y-');
+  }
+  for (let i = 0; i < n; i++) {
+    const f = Math.PI * (0.5 + (i - (n - 1) / 2) * 1.9 / R), x = -R * Math.cos(f), y = DIM.archHeight - R + R * Math.sin(f);
+    s.tube([x, y, -z + r * 0.8], [x, y, z - r * 0.8], DIM.rung / 2, DIM.rung / 2, far ? 3 : 6, 0);
+  }
+  return s;
+}
+
+// a portal's pull-off: a rod from the clip on the wire at y 0 out along +x, rising a little to the piece it hangs by
+function pullOff(far) {
+  const s = new Solid().paint(WHITE), L = DIM.pullOff;
+  s.tube([0, 0.03, 0], [L, 0.17, 0], 0.017, 0.017, far ? 3 : 6, 3);
+  return far ? s : s.box([0, 0.02, 0], [0.05, 0.06, 0.03]).box([L - 0.02, 0.19, 0], [0.16, 0.05, 0.03]);
+}
+
 // Barrandov's arch over both tracks: a half circle whose legs draw in a little to their feet, a dome lamp under its crown;
 // in the x-y plane about x 0, its feet on y 0
 function arch(far) {
-  const s = new Solid().paint(WHITE), w = DIM.archSpan / 2, R = w + DIM.archIn, y0 = DIM.archHeight - R, k = far ? 14 : 24;
-  const half = Array.from({ length: k + 1 }, (_, i) => [-R * Math.cos(Math.PI * i / k), y0 + R * Math.sin(Math.PI * i / k)]);
-  s.pipe([[-w, 0], ...half, [w, 0]], DIM.archTube / 2, far ? 4 : 8);
+  const s = new Solid().paint(WHITE), w = DIM.archSpan / 2;
+  s.pipe(archLine(far ? 14 : 24), DIM.archTube / 2, far ? 4 : 8);
   if (far) return s;
   for (const x of [-w, w]) s.box([x, 0.02, 0], [0.50, 0.04, 0.50], 'y-');
   const d = DIM.dome / 2, rim = DIM.archHeight - DIM.domeAt;
@@ -173,6 +204,16 @@ function portal(far) {
   return s;
 }
 
+// how far a gate's leg stands from its middle `y` m up, at its inner face, on the gate as made
+function legAt(kind, y) {
+  if (kind === 'portal') return DIM.portalSpan / 2 - DIM.portalLean * y / DIM.portalHeight - DIM.portalTube / 2;
+  const w = DIM.archSpan / 2, R = w + DIM.archIn, y0 = DIM.archHeight - R;
+  return (y > y0 ? Math.sqrt(Math.max(0, R * R - (y - y0) ** 2)) : w + DIM.archIn * y / y0) - DIM.archTube / 2;
+}
+
+const GATE_TRACK = 1.6; // m
+const gateSag = (kind) => (kind === 'portal' ? DIM.portalSag : DIM.archSag);
+
 const MAKE = {
   'mast:three-step': (far) => steppedMast(DIM.threeStep, far),
   'mast:three-step-light': (far) => steppedMast(DIM.threeStepLight, far),
@@ -185,7 +226,9 @@ const MAKE = {
   'rope-end': (far) => (far ? null : ropeEnd()),
   rosette,
   lamp,
+  'pull-off': pullOff,
   'gate:arch': arch,
+  'gate:twin': twin,
   'gate:portal': portal,
 };
 export const PARTS = Object.keys(MAKE);
@@ -274,6 +317,45 @@ export class SupportKit {
     this.put(`gate:${kind}`, a.clone().addScaledVector(d, 0.5), new THREE.Quaternion().setFromUnitVectors(X, d.divideScalar(L)), new THREE.Vector3(L / w, height / h, 1), paint);
   }
 
+  // a gate over the track with its span rope: `hz` the height it is tied to the legs at, `over` that height over the rail
+  // (tools/tile_features.py GATE_OVER). The rope runs between the legs' inner faces there, an insulator near each, and
+  // sags to its wires (level between them: the two tracks lie GATE_TRACK m either side of the middle, near enough). A
+  // twin's two arches carry a rope each (no photo shows a twin's ropes close by)
+  gateSpan(kind, a, b, hz, over) {
+    const [w, h, top] = kind === 'portal' ? [DIM.portalSpan, DIM.portalHeight, DIM.portalOver] : [DIM.archSpan, DIM.archHeight, DIM.archOver];
+    const foot = a.y <= b.y ? a.clone() : a.clone().setY(b.y), height = hz - over + top - foot.y;
+    this.gate(kind, foot, b, height, kind === 'portal' ? PAINTS.black : PAINTS.grey);
+    const x = legAt(kind, (hz - foot.y) * h / height), mid = a.clone().add(b).multiplyScalar(0.5).setY(hz);
+    const u = new THREE.Vector3(b.x - a.x, 0, b.z - a.z), L = u.length();
+    u.divideScalar(L);
+    const p = mid.clone().addScaledVector(u, -x * L / w), q = mid.clone().addScaledVector(u, x * L / w);
+    const low = mid.clone().setY(hz - gateSag(kind)), m = low.clone().addScaledVector(u, -GATE_TRACK), n = low.clone().addScaledVector(u, GATE_TRACK);
+    const f = new THREE.Vector3(-u.z, 0, u.x).multiplyScalar(DIM.twinApart / 2);
+    for (const k of kind === 'twin' ? [-1, 1] : [0]) {
+      const [P, M, N, Q] = [p, m, n, q].map((v) => v.clone().addScaledVector(f, k));
+      this.ropes.push(P, M, M, N, N, Q);
+      this.ropeEnd(P, M); this.ropeEnd(Q, N);
+    }
+  }
+
+  // a wire hung in a gate: `at` the contact wire, `hz` the height the gate's rope is tied at, `along` the way the wire
+  // runs, `out` across it, to the outer side of a curve. An arch's rope takes it by a V in the rope's own plane; a portal's
+  // by a hanger and two oblique ropes along the wire, held sideways by a rod on the outer side
+  gateHang(kind, at, hz, along, out) {
+    const rope = hz - gateSag(kind), y = Math.max(rope, at.y + 0.05), step = (v, d, h) => at.clone().addScaledVector(v, d).setY(h);
+    if (kind !== 'portal') {
+      for (const k of kind === 'twin' ? [-1, 1] : [0]) {
+        const foot = step(along, k * DIM.twinApart / 2, at.y);
+        for (const s of [-1, 1]) this.ropes.push(foot, foot.clone().addScaledVector(out, s * DIM.bridle).setY(y));
+      }
+      return;
+    }
+    this.ropes.push(at, step(out, 0, y));
+    for (const s of [-1, 1]) this.ropes.push(step(out, 0, y), step(along, s * DIM.oblique, at.y));
+    this.put('pull-off', at, new THREE.Quaternion().setFromUnitVectors(X, out), ONE, ROD);
+    this.ropes.push(step(out, DIM.pullOff, at.y + 0.19), step(out, DIM.pullOff + 0.06, y));
+  }
+
   // an instanced mesh a part. `near` (src/nearbatch.js NearBatches): both levels, each instance drawn by one of them,
   // the near one within SWITCH m; without it the `level` asked for alone
   meshes({ near = null, level = 'near' } = {}) {
@@ -298,4 +380,4 @@ export class SupportKit {
 // cab's 62 degrees, a tube's ten sides no longer told from five
 export const SWITCH = 60;
 // (the near rule's size where a part is not a mast's height, m: src/nearbatch.js)
-const SIZE = { 'rope-end': 0.21, rosette: 0.24, 'arm:short': 1, 'arm:mid': 1, 'arm:long': 1 };
+const SIZE = { 'rope-end': 0.21, rosette: 0.24, 'pull-off': 0.21, 'arm:short': 1, 'arm:mid': 1, 'arm:long': 1 };

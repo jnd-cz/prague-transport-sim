@@ -25,6 +25,11 @@ const TRACKS = [-GAUGE, GAUGE].map((x, i) => {
 });
 const at = (x, y, kind, style, spans) => ({ kind, x, y, gz: 0, style, edge: spans[0][0], span: y + 60, side: spans[0][1], lat: Math.abs(x - TRACKS[+spans[0][0][1]].p[0][0]), hz: HANG,
   also: spans.slice(1).map(([edge, side]) => [edge, y + 60, side, Math.abs(x - TRACKS[+edge[1]].p[0][0]), HANG]) });
+// a gate's two feet, `w` m either side, its span tied `over` the rail (tools/tile_features.py GATE_OVER)
+const gates = (style, w, over) => rows((y) => [-1, 1].map((k) => {
+  const o = at(k * w, y, 'catenary_pole', `gate:${style}`, [['t0', -k], ['t1', -k]]);
+  return { ...o, hz: over, also: o.also.map((a) => [...a.slice(0, 4), over]), ties: [[-k * w, y]] };
+}));
 const rows = (f) => [-50, -25, 0, 25, 50].flatMap(f);
 const across = (x, wall = false) => rows((y) => [at(-x, y, wall ? 'wall_rosette' : 'catenary_pole', wall ? 'wall' : 'span', [['t0', 1], ['t1', 1]]),
   at(x, y, wall ? 'wall_rosette' : 'catenary_pole', wall ? 'wall' : 'span', [['t0', -1], ['t1', -1]])]);
@@ -39,8 +44,9 @@ export const SUPPORTS = {
   wall: { title: 'wall rosettes with a span wire (style wall)', records: across(8, true), walls: 8, look: [8, 0], detail: [[6.6, 6.7, 1.1], [7.8, 6.74, 0]] },
   lamp: { title: 'mast shared with a street lamp (part lamp; the record does not say it yet)', records: across(6), lamps: true, up: 1.2, look: [6, 0], detail: [[8.6, 9.3, 1.9], [6.7, 10.2, 0]] },
   masts: { title: 'masts: three-step C grey, B RAL 7021, two-step D, octagon RAL 7021, HEB 320', kit(k) { KINDS.forEach(([m, c], i) => k.mast(m, V(3.4 + i * 1.5, 0, 0), 8.5, supports.PAINTS[c])); }, look: [6.4, 0], detail: [[8.0, 1.6, 4.2], [6.4, 0.9, 0]] },
-  portal: { title: 'portals of the bridge below Krejcárek (part gate:portal; the record has pairs of poles with a span)', kit(k) { for (const z of [0, -21, -42]) { k.gate('portal', V(-5.75, 0, z), V(5.75, 0, z), 6.5, supports.PAINTS.black); k.ropes.push(V(-4.65, 5.9, z), V(4.65, 5.9, z)); } }, look: [0, 0], wideView: 1.2, detail: [[-2.0, 4.6, 5.0], [-4.6, 5.9, 0]] },
-  arch: { title: 'arches of the Barrandov line (part gate:arch; the record has pairs of poles with a span)', kit(k) { for (const z of [0, -26, -52]) { k.gate('arch', V(-5.03, 0, z), V(5.03, 0, z), 7.0); k.ropes.push(V(-2.95, 6.05, z), V(2.95, 6.05, z)); } }, look: [0, 0], wideView: 1.2, detail: [[-2.0, 4.6, 5.0], [-2.2, 6.3, 0]] },
+  portal: { title: 'portals of the bridge below Krejcárek (style gate:portal)', records: gates('portal', 5.75, 5.9), look: [0, 0], wideView: 1.2, detail: [[-1.6, 4.4, 4.2], [-2.0, 5.7, 0]] },
+  arch: { title: 'arches of the Barrandov line (style gate:arch)', records: gates('arch', 5.03, 6.05), look: [0, 0], wideView: 1.2, detail: [[-1.2, 4.4, 4.6], [-1.6, 5.9, 0]] },
+  twin: { title: 'twin arches of the Barrandov line (style gate:twin)', records: gates('twin', 5.03, 6.05), look: [0, 0], wideView: 1.2, detail: [[-2.6, 4.2, 5.4], [-1.2, 6.4, 0]] },
 };
 
 // ---- the signals' scenes: units side by side, each aspect lit in turn
@@ -349,7 +355,7 @@ export function madeUp() {
   const slant = { records: across(8, true).map((r) => (r.x > 0 ? { ...r, y: r.y + 6 } : r)) };
   for (const [id, def] of [...Object.entries(SUPPORTS), ['wall-slant', slant]]) {
     if (!def.records) continue;
-    const facts = (o) => ({ spans: o.spans, arms: o.arms, poles: o.poles, light: o.light, rosettes: o.rosettes, elsewhere: o.elsewhere, under: o.under });
+    const facts = (o) => ({ spans: o.spans, arms: o.arms, poles: o.poles + 2 * o.gates, light: o.light, rosettes: o.rosettes, elsewhere: o.elsewhere, under: o.under });
     const a = buildOverhead(TRACKS, def.records), b = buildOverhead(TRACKS, def.records, supports), M = new THREE.Matrix4(), armOver = [], heights = [];
     for (const m of b.meshes) for (let i = 0; i < (m.count ?? 0) && m.isInstancedMesh; i++) {
       m.getMatrixAt(i, M);

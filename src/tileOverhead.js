@@ -26,6 +26,10 @@ const POLE_H = 7.4;       // m: the pole's mesh
 // pole (arm, centre) the lighter; a bracket arm a tube from the pole past its track, held by a stay from STAY_UP m higher
 // up the pole to STAY_AT of the arm's length (src/catenary.js draws a line's own as a wire)
 const LIGHT = new Set(['arm', 'centre']);
+// a gate over both tracks (`gate:arch`, `gate:twin`, `gate:portal`; tools/support_fit.py): its two feet carry one span, tied
+// between its legs this high over the rail (tools/tile_features.py GATE_OVER)
+const GATE_OVER = { 'gate:arch': 6.05, 'gate:twin': 6.05, 'gate:portal': 5.9 };
+const CURVED = 2000;      // m: a wider curve is straight for a gate's rods
 const ARM_R = 0.045, STAY_R = 0.025, STAY_UP = 1.1, STAY_AT = 0.65;
 
 let shared = null;
@@ -119,6 +123,24 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
   let drawn = 0, arms = 0, elsewhere = 0, under = 0;
   // (a span over several tracks is recorded once a track, tools/catenary.py cross: one wire between its two anchors,
   // at the height the build gives them all, each track's delta hung from it; it was a wire a track, a few cm apart, #1174)
+  // (a gate stands once, drawn with its span rope by the tile of its foot farther west, whose record has the other's place
+  // in `ties`: 13 of 81 stand across a tiles' border; without the models its feet are two poles)
+  const gate = (a) => kit && a && a.hz !== null && GATE_OVER[a.style] !== undefined;
+  let gates = 0;
+  if (kit) for (const o of supports) {
+    const [x, y] = o.ties?.[0] ?? [];
+    if (!gate(o) || x === undefined || (x - o.x || y - o.y) < 0) continue;
+    const z = o.gz ?? o.hz - GATE_OVER[o.style];
+    kit.gateSpan(o.style.slice(5), V(o.x, z, o.y), V(x, z, y), o.hz, GATE_OVER[o.style]);
+    gates++;
+  }
+  // (across the wire at a gate, to the outer side of the curve there; on the straight, R over CURVED m, to the west: both
+  // tracks' rods lie to one side)
+  const outward = (sp, t) => {
+    const p = trackAt(byEdge, sp.edge, sp.span - 12) || t, q = trackAt(byEdge, sp.edge, sp.span + 12) || t, turn = p.hx * q.hy - p.hy * q.hx;
+    const s = Math.abs(turn) > 24 / CURVED ? Math.sign(turn) : -(Math.sign(t.hy) || Math.sign(-t.hx));
+    return V(t.hy * s, 0, -t.hx * s);
+  };
   const strung = new Set(), tied = new Set(), rosed = new Set(), lone = new Map();
   for (const sp of spans(supports).values()) {
     const t = trackAt(byEdge, sp.edge, sp.span);
@@ -146,11 +168,13 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
         if (!tied.has(k)) { tied.add(k); for (const [x, y] of a.ties) wire.push(V(a.x, a.hz, a.y), V(x, a.hz, y)); }
         continue;
       }
+      if (gate(a)) continue;
       // (a pole from its foot to 0.4 m over the span, however low it stands; one pole a place, the tallest asked of it)
       const k = `${a.x},${a.y}`, zg = a.gz ?? t.z;
       poles.set(k, { x: a.x, y: a.y, zg, top: Math.max(poles.get(k)?.top ?? -Infinity, a.hz + 0.4), light: LIGHT.has(a.style) });
     }
     let a = sp.L, b = sp.R;
+    if (gate(a ?? b)) { a ??= b; b ??= a; }
     if (!a || !b) {
       // a bracket arm, drawn below with the pole's others on its line; none from a far one, whose span's other anchor
       // stands in another tile (the build gives a lone far anchor no height)
@@ -163,7 +187,8 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
       continue;
     }
     const za = a.hz ?? b.hz, zb = b.hz ?? za;
-    if (!pair || !strung.has(pair)) { wire.push(V(a.x, za, a.y), V(b.x, zb, b.y)); if (pair) strung.add(pair); kit?.span(V(a.x, za, a.y), V(b.x, zb, b.y), a.air, b.air); }
+    if (!gate(a) && (!pair || !strung.has(pair))) { wire.push(V(a.x, za, a.y), V(b.x, zb, b.y)); if (pair) strung.add(pair); kit?.span(V(a.x, za, a.y), V(b.x, zb, b.y), a.air, b.air); }
+    if (gate(a)) { kit.gateHang(a.style.slice(5), V(t.x, zw, t.y), a.hz, V(t.hx, 0, t.hy), outward(sp, t)); drawn++; continue; }
     // the delta under the span over this track: a hanger down to DELTA_RISE over the wire, two legs fore and aft
     const la = Math.hypot(t.x - a.x, t.y - a.y), lb = Math.hypot(t.x - b.x, t.y - b.y), u = la / ((la + lb) || 1);
     const zs = za + (zb - za) * u, tz = Math.min(zw + DELTA_RISE, (zs + zw) / 2), apex = V(t.x, tz, t.y);
@@ -236,5 +261,5 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
   }
   // (each mesh's sphere over what it draws, so that a tile's overhead behind the camera is not drawn)
   for (const o of out) { o.userData.part = 'catenary'; if (o.isInstancedMesh) { if (o.userData.total === undefined) o.computeBoundingSphere(); } else o.geometry.computeBoundingSphere(); }
-  return { meshes: out, spans: drawn, arms, poles: poles.size, light: [...poles.values()].filter((p) => p.light).length, tubes: tubes.length, rosettes: roses.length, elsewhere, under };
+  return { meshes: out, spans: drawn, arms, poles: poles.size, gates, light: [...poles.values()].filter((p) => p.light).length, tubes: tubes.length, rosettes: roses.length, elsewhere, under };
 }

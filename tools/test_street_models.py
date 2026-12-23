@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ROW = re.compile(r"^\| `(\w+)` \| `([^`]+)` \|", re.M)
 
 # near and far triangles at most: a part that grows past its budget is a decision, not a slip
-BUDGET = {"mast": (190, 65), "arm": (60, 10), "rope-end": (65, 0), "rosette": (120, 10), "lamp": (80, 25), "gate": (490, 130),
+BUDGET = {"mast": (190, 65), "arm": (60, 10), "rope-end": (65, 0), "rosette": (120, 10), "lamp": (80, 25), "gate": (490, 130), "gate:twin": (1000, 300), "pull-off": (45, 15),
           "car": (185, 75), "walk": (130, 55), "cycle": (185, 75), "tram": (125, 70), "call": (35, 25), "p-plate": (30, 25),
           "button": (15, 10), "lock": (16, 10), "post": (55, 35)}
 SEEN = 6  # pixels of a part's pictures (8 of 240 x 240 or more) that may show a face's back: the seams' own
@@ -46,6 +46,7 @@ def sizes(d, s):
             "mast:two-step": (d["twoStep"][0][0] + col, H, None), "mast:octagon": (d["octagon"][0], H, d["octagon"][0]),
             "mast:heb": (d["heb"][1], H + d["heb"][1] / 2, d["heb"][0]), "rosette": (None, d["rosette"][1], d["rosette"][0]),
             "gate:arch": (None, d["archHeight"] + d["archTube"] / 2, None),
+            "gate:twin": (None, d["archHeight"] + d["archTube"] / 2, None),
             "gate:portal": (None, d["portalHeight"] + d["portalTube"] / 2, None)},
         "signals": {
             "car:200:3": head(s["car200"], 3), "car:200:1": head(s["car200"], 1), "car:300:3": head(s["car300"], 3),
@@ -78,7 +79,7 @@ def main():
                     fails.append(f"{key}/{lv}: {', '.join(bad)} m")
     for group in ("supports", "signals"):
         for key, levels in m[group].items():
-            for lv, most in zip(("near", "far"), BUDGET[key.split(":")[0]]):
+            for lv, most in zip(("near", "far"), BUDGET.get(key) or BUDGET[key.split(":")[0]]):
                 p = levels[lv]
                 if p is None:
                     if most:
@@ -108,7 +109,7 @@ def main():
                 fails.append(f"{name}: arms {t['armOver']} m over the wire")
         if any(v > 1 for v in t["off"]) or ("wall" in name) != bool(t["off"]):
             fails.append(f"{name}: rosettes {t['off']} degrees off the track's square")
-        if any(v < 8.49 for v in t["heights"]):
+        if any(v < 8.49 for v in t["heights"]) or bool(t["heights"]) == (name in ("portal", "arch", "twin")):
             fails.append(f"{name}: masts {t['heights']} m")
     for key, red in inside.items():
         if red > SEEN:

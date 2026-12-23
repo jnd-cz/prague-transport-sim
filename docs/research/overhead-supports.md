@@ -23,6 +23,9 @@ Sources, by their short names (files and addresses: `raw/reference/SOURCES.md`, 
   portals, whose places the record has.
 - **A1–A5**: five photos from the maintainer's archive, handed over on 2026-12-23 (`raw/reference/photos/supports/`): the
   portals below Krejcárek (A1, A2), Barrandov's arches at the tunnel (A3), by a crossing (A4) and by the road (A5).
+  **A6, A7**: two more, the arches on the viaduct from the stop Hlubočepy.
+- **W1–W3**: the same viaduct on Wikimedia Commons, 2008, 2012 and 2022, named by the maintainer (authors and licences in
+  `SOURCES.md`).
 
 ## What was missing (the gap list)
 
@@ -39,8 +42,10 @@ with a rigid stay, every rosette as a disc facing north.
 | span rope's end | none | `rope-end`: eye, turnbuckle, loop insulator | |
 | wall rosette | a disc facing north | `rosette`, square to the track, the nearest to its wall the record tells | two more ends stand in Spálená, a two-eared bracket and a bare hook: which wall has which |
 | mast shared with a street lamp | none | `lamp` | its pipe and luminaire (one photo) |
-| portal with leaning legs (the bridge below Krejcárek) | none | `gate:portal` | the record has its feet as pairs of poles with a span; no style says portal |
-| arch over both tracks (Barrandov) | none | `gate:arch`, with its dome lamp | the record has its feet as pairs of poles; at the tunnel it hangs on the walls by brackets, not modelled |
+| portal with leaning legs (the bridge below Krejcárek) | none | `gate:portal` | where the lamp on a leg stands (A2 shows one) |
+| arch over both tracks (Barrandov) | none | `gate:arch`, with its dome lamp | at the tunnel it hangs on the walls by brackets, not modelled |
+| two arches side by side (seven places at Barrandov) | none | `gate:twin` | seen from above only: how its rungs and its span ropes run |
+| the wire under a gate | none | a V in an arch's rope; under a portal a hanger, two oblique ropes and `pull-off` | |
 | lattice mast | none | **no**: none found on Prague's trams. The survey's 147 lattice masts are power lines and an airport's lights | |
 | concrete mast | none | **no**: of the survey's 8,506 supports 8,504 are metal, 2 have no material | |
 | ornamental mast with a cast base | none | **no**: one 1897 photo and one island stop on IPR's page 146 give proportions, no size | |
@@ -100,6 +105,16 @@ whether the source says so it cannot check.
 | `archHeight` | `7.0` | M | A5 7.1 and A4 6.8 by their feet; the surface model 6.9 over the rail (`tools/dsm_corridor.py`) |
 | `archIn` | `0.1` | M | A5: the feet at 0.98 of the widest, the rest within 2 % of a half circle |
 | `archTube` | `0.245` | M | A5: 0.24 |
+| `twinApart` | `0.74` | M | the orthophoto, twins at edge 297 m 115 and 1203: the tubes' axes 0.7–0.8 m apart |
+| `rung` | `0.15` | E | the same: thinner than the arches |
+| `rungs` | `5` | E | the same |
+| `archOver` | `6.9` | M | the surface model, over the rail |
+| `portalOver` | `6.5` | M | A2 |
+| `archSag` | `0.26` | M | A6: 22 px on a rope of 5.9 m, 495 px |
+| `portalSag` | `0.12` | M | A2: 13 px at 109 px/m, both tracks |
+| `bridle` | `0.25` | M | A6, A7: the V takes 0.4–0.57 m of the rope |
+| `pullOff` | `1.03` | M | A2, the first portal |
+| `oblique` | `0.8` | E | A2, seen nearly along the wire |
 | `dome` | `0.38` | M | A5 |
 | `domeAt` | `0.35` | M | A5 |
 
@@ -123,10 +138,17 @@ top. That is within what stands: 1.1 and 1.9 m at Olšanské náměstí (S24 `20
 
 Pixels of uncalibrated pictures order the tones; they are not paint values.
 
-## What a gate asks of the record
+## A gate in the record
 
-The span rope of a portal is tied to its legs 5.9 m up, an arch's 6.05 m up (A2, A5). The build hangs every span 6.74 m over
-the rail, over a portal's beam. A style `gate` therefore needs its own rope height, and one gate for its two poles.
+The feet of a gate are two poles of the record whose style says which gate (`gate:arch`, `gate:twin`, `gate:portal`) and
+whose `ties` name the other foot. Which stretches have them is `supportGates` in `data/truth.json`; `tools/support_fit.py` puts the feet
+square to the track. The span rope of a portal is tied to its legs 5.9 m up, an arch's 6.05 m (A2, A5), so its height is a
+gate's own (`tools/tile_features.py` `GATE_OVER`), not the 6.74 m of a span between poles.
+
+How the wire hangs in it (A2, A5–A7, W1): an arch's rope sags to each track, where a small V in the rope's own plane takes
+the wire. A portal's rope is nearly taut; each wire hangs from it by a hanger and two short oblique ropes along the wire, and a rod
+holds it sideways. The rods of both tracks point to one side, on A2 the outer side of the curve; on the straight the model
+puts them to the west, which no photo decides. Without `?gfx=supports` a gate's feet are two poles.
 
 ## Not known
 

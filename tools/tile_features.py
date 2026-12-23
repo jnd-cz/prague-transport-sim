@@ -31,7 +31,7 @@ entry's fifth value for its own: a span hangs SPAN_OVER m over its track's top o
 (`drawn_rails`); a span whose two anchors carry
 spans over several tracks hangs at the highest of them (one wire between the anchors, #1174); a pole on ground over
 that height holds it RISE m over its foot (a pole on a slope or a wall's top above its track, #1174); a wall rosette and
-an air node hold it at the span's height. None where no span hangs there: the track is under a structure at the span
+an air node hold it at the span's height; a gate's span hangs lower, between its legs (GATE_OVER, #1234). None where no span hangs there: the track is under a structure at the span
 (the wire file's `roofs`, tools/edge_wire.py: the wire hangs from the structure; where the file has none, a wire LOW m
 or more under normal), the track has no height, or a lone anchor stands more than ARM_MAX m off its track (no bracket
 arm reaches). The build sees every tile at once, so a span whose anchors lie in two tiles hangs at one height.
@@ -92,6 +92,7 @@ GROUPS = {   # a kind's group, for the decisions on decks and the review set's c
 NOT_ON_DECKS = ("catenary_pole", "wall_rosette", "catenary_node", "light_on_building", "signal_on_building")
 HANGS = ("catenary_pole", "wall_rosette", "catenary_node")   # the kinds a span hangs from (`hangs`)
 SPAN_OVER = 6.74   # m over the top of rail a span hangs from (src/catenary.js, a line's world)
+GATE_OVER = {'gate:arch': 6.05, 'gate:twin': 6.05, 'gate:portal': 5.9}   # m: between a gate's legs, tied to them (docs/research/overhead-supports.md, #1234)
 RISE = 1.5         # m over its foot a pole on ground over its span's height holds the span (#1174)
 ARM_MAX = 9.0      # m off its track: a lone anchor farther carries no bracket arm (tools/catenary.py ARM)
 LOW = 0.3          # m under its normal height: the wire there hangs from a structure (where the wire file has no roofs)
@@ -231,7 +232,8 @@ def hangs(groups, zs, rail, under):
         if len(sides) == 1 and next(iter(sides.values()))[4] > ARM_MAX:
             n["lone anchors too far for an arm"] += 1
             continue
-        top[e, s] = r + SPAN_OVER
+        style = {(groups[x[0]].get("style") or [None] * (x[1] + 1))[x[1]] for x in sides.values()}
+        top[e, s] = r + (GATE_OVER.get(next(iter(style)), SPAN_OVER) if len(style) == 1 and len(sides) == 2 else SPAN_OVER)
         if len(sides) == 2:
             pair[e, s] = tuple(sorted(xy(x[0], x[1]) for x in sides.values()))
     highest = defaultdict(lambda: -math.inf)
