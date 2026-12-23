@@ -54,6 +54,26 @@ class Bars(unittest.TestCase):
         self.assertGreater(counts["off the ground"], 0)
         self.assertLess(float(out[(0, 0)][:, :, 0].max()), 15.0)
 
+    def test_a_crossing_a_photo_shows_painted_over_the_tracks_keeps_its_bars_there(self):
+        ways = [[(0.0, 0.0), (19.4, 0.0)], [(0.0, 50.0), (19.4, 50.0)]]
+
+        def track_dist(xy):
+            return np.abs(np.asarray(xy)[:, 0] - 10.0)
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "data"))
+            facts = [{"id": 7, "at": [10.0, 51.0]}, {"id": 8, "at": [10.0, 400.0]}, {"id": 9, "at": [0.0, 0.0]}]
+            with open(os.path.join(root, "data", "truth.json"), "w", encoding="utf-8") as f:
+                json.dump({"zebraTracks": {"ways": facts}}, f)
+            said = []
+            over = tz.painted_over([8, 7], ways, root, said.append)
+            self.assertEqual(over, {1})        # (8 was read 400 m off, 9 is no way here: neither is used, both are said)
+            self.assertEqual([s.split()[3] for s in said], ["8:", "9:"])
+        out, counts = tz.cut(ways, track_dist, flat, T, E0, N0, over=over)
+        self.assertEqual((counts["painted over a track"], counts["on a track"], counts["drawn"]), (3, 3, 37))
+        Q = out[(0, 0)]
+        near = np.abs(Q[:, :, 0].mean(axis=1) - 10.0) < tz.OFF_TRACK
+        self.assertEqual((int(near.sum()), set(Q[near][:, :, 1].mean(axis=1).round().tolist())), (3, {50.0}))
+
     def test_a_bar_goes_to_the_tile_its_middle_lies_in(self):
         out, counts = tz.cut([[(490.3, 100.0), (509.7, 100.0)]], far, flat, T, E0, N0)
         self.assertEqual(sorted(out), [(0, 0), (1, 0)])

@@ -5,8 +5,8 @@
     python -P -E tools/tile_zebras.py --plan   # the tiles whose key changed, and why (--all: build every tile)
 
 A line's world paints them at every start along its own roads (src/streets.js buildZebras): 0.5 m bars every metre
-along OSM's painted crossing ways, 3 m long across the walking direction, none on a tram track (as in Prague), each
-corner at the ground's height there. Here the same rule runs once for every painted crossing within reach of a track
+along OSM's painted crossing ways, 3 m long across the walking direction, none on a tram track but where a photo
+shows them, each corner at the ground's height there. Here the same rule runs once for every painted crossing within reach of a track
 of the city (tools/city_osm.py city_roads: a road record's `z`), on the tiles' own ground, so that Start needs only
 the window's tiles' bars.
 
@@ -14,6 +14,11 @@ the window's tiles' bars.
 `traffic_signals=crossing`, not on a tram way: a line's `peds`, tools/osm_signals.py) with no painted crossing way
 within WAY_NEAR m gets one made, as the page makes it: across the nearest car road of ROAD_MIN m or wider within
 ROAD_NEAR m, kerb to kerb (Palackého náměstí: the two crossings from the island over the road had no paint).
+
+**On a tram track** a crossing's bars are drawn only where a photo shows them (data/truth.json `zebraTracks`, by OSM's
+way): some of Prague's are painted across the tracks and some are not, and no source says which (the maintainer,
+2026-12-23, #1487). Every other crossing keeps the rule. A fact whose way is no painted crossing here any more, or lies
+FACT_OFF m or more from where it was read, is said and not used.
 
 **Where a bar goes:** to the tile its middle lies in. One with a corner off the tiles' ground is left out.
 
@@ -46,6 +51,7 @@ HALF = 1.5          # m: a bar reaches this far either side of the way (3 m acro
 OVER = 0.135        # m over the ground the paint is drawn (src/streets.js)
 OFF_TRACK = 1.75    # m: no bar with its middle this near a track's line ...
 OFF_TRACK_END = 1.6  # ... or an end this near
+FACT_OFF = 15.0     # m: a way this far from where its fact was read is another crossing now
 WAY_NEAR = 4.0      # m: a signalled node this near a painted crossing way has its paint
 ROAD_NEAR, ROAD_MIN = 6.0, 5.0   # m: the road a made crossing goes across: this near the node, this wide or wider
 
@@ -139,16 +145,38 @@ def bars(way):
     return out
 
 
-def placed(ways, track_dist, T, E0, N0):
+def painted_over(ids, ways, root=ROOT, log=print):
+    """The places in `ways` of the crossings a photo shows painted across the tracks (data/truth.json `zebraTracks`).
+    ids: each way's OSM id (None for a made one); OSM's way cut in two is both."""
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        facts = json.load(f).get("zebraTracks", {}).get("ways", [])
+    out = set()
+    for f in facts:
+        mine = {k for k, i in enumerate(ids) if i == f["id"] and seg_near(ways[k], *f["at"])[0] < FACT_OFF}
+        if not mine:
+            log(f"zebras: data/truth.json zebraTracks {f['id']}: no painted crossing of that way within {FACT_OFF:.0f} m of {f['at']}, not used")
+        out |= mine
+    return out
+
+
+def placed(ways, track_dist, T, E0, N0, over=()):
     """The bars off the tracks: (their corners in plan (n, 4, 2), their middles (n, 2), the tiles their middles lie in
-    (n, 2) ints), and the counts. `track_dist(xy)`: each point's distance to the nearest track."""
-    B = [b for w in ways for b in bars(w)]
-    counts = {"ways": len(ways), "bars": len(B), "on a track": 0, "off the ground": 0}
+    (n, 2) ints), and the counts. `track_dist(xy)`: each point's distance to the nearest track. over: the places in
+    `ways` of those whose bars cross the tracks (`painted_over`)."""
+    B, free = [], []
+    for k, w in enumerate(ways):
+        mine = bars(w)
+        B += mine
+        free += [k in over] * len(mine)
+    counts = {"ways": len(ways), "bars": len(B), "on a track": 0, "off the ground": 0, "painted over a track": 0}
     if not B:
         return np.zeros((0, 4, 2)), np.zeros((0, 2)), np.zeros((0, 2), int), counts
     mid = np.array([b[0] for b in B])
     ends = np.array([b[1] for b in B]).reshape(-1, 2)
     on = (track_dist(mid) < OFF_TRACK) | (track_dist(ends).reshape(-1, 2) < OFF_TRACK_END).any(axis=1)
+    free = np.array(free, bool)
+    counts["painted over a track"] = int((on & free).sum())
+    on &= ~free
     counts["on a track"] = int(on.sum())
     C = np.array([b[2] for b in B])[~on]                     # (n, 4, 2)
     mid = mid[~on]
@@ -169,10 +197,10 @@ def keyed(C, tl, index, T, E0, N0):
     return out
 
 
-def cut(ways, track_dist, ground, T, E0, N0, only=None):
+def cut(ways, track_dist, ground, T, E0, N0, only=None, over=()):
     """{(e, n): (bars, 4, 3) corners with their heights}, and the counts. `track_dist(xy)`: each point's distance to
-    the nearest track; `ground(xs, ys)`: heights, NaN off the tiles. only: these tiles' bars alone."""
-    C, mid, tl, counts = placed(ways, track_dist, T, E0, N0)
+    the nearest track; `ground(xs, ys)`: heights, NaN off the tiles. only: these tiles' bars alone. over: as `placed`."""
+    C, mid, tl, counts = placed(ways, track_dist, T, E0, N0, over)
     if not len(C):
         return {}, counts
     if only is not None:
@@ -259,10 +287,12 @@ def main():
     graph, roads, _ = city_osm.city_roads()
     if index.get("graph") != graph:
         sys.exit(f"data/tiles.json is of graph {index.get('graph')}, the graph is {graph}: python -P -E tools/rebuild.py")
-    ways = [r["p"] for r in roads if r.get("z") and len(r["p"]) >= 2]
+    painted = [r for r in roads if r.get("z") and len(r["p"]) >= 2]
+    ways = [r["p"] for r in painted]
     peds = signalled()
     extra = made(peds, ways, roads)
     ways += extra
+    over = painted_over([r.get("id") for r in painted] + [None] * len(extra), ways)
     _, tracks = city_osm.city_tracks()
     tree = shapely.STRtree(tracks)
 
@@ -270,7 +300,7 @@ def main():
         _, d = tree.query_nearest(shapely.points(np.asarray(xy, float)), return_distance=True, all_matches=False)
         return d
     T, (E0, N0) = index["tile"], index["origin"]
-    C, _, tl, _ = placed(ways, track_dist, T, E0, N0)
+    C, _, tl, _ = placed(ways, track_dist, T, E0, N0, over)
     deps = keyed(C, tl, index, T, E0, N0)
     taken = layer_keys.taken(tr) if tr else ()
     names = {(t["e"], t["n"]): t["name"] for t in index.get("tiles") or []}
@@ -285,7 +315,7 @@ def main():
             print(f"  and {len(stale) - 40} more")
         return 0
     only = {c for c in deps if names[c] in stale}
-    out, counts = cut(ways, track_dist, tile_objects.CityGround(index), T, E0, N0, only=None if len(only) == len(deps) else only)
+    out, counts = cut(ways, track_dist, tile_objects.CityGround(index), T, E0, N0, only=None if len(only) == len(deps) else only, over=over)
     at = {names[c]: c for c in deps}
     kept = {t: (at[t], e, b) for t, (e, b) in layer_keys.kept(K, dd, stale, LAYER).items()}
     sizes, built, blobs = write(out, graph, index, kept=kept)
@@ -297,7 +327,8 @@ def main():
     K.save()
     print(f"{len(only)} of {len(deps)} tiles built, {len(kept)} kept as they were")
     s = sorted(sizes)
-    print(f"zebras: {counts['ways']} painted crossings ({len(extra)} of them made for {len(peds)} signalled nodes), {counts['bars']} bars; {counts['on a track']} on a track and "
+    print(f"zebras: {counts['ways']} painted crossings ({len(extra)} of them made for {len(peds)} signalled nodes), {counts['bars']} bars; {counts['painted over a track']} "
+          f"painted over a track at {len(over)} crossings (data/truth.json), {counts['on a track']} on a track and "
           f"{counts['off the ground']} off the tiles' ground left out; {counts.get('drawn', 0)} bars over {len(out)} tiles")
     if s:
         print(f"  files: {sum(s) / 1e6:.2f} MB in all, a tile {s[len(s) // 2] / 1e3:.1f} kB median, {s[-1] / 1e3:.1f} kB at most; {time.time() - t0:.1f} s")
