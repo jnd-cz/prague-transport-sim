@@ -89,6 +89,7 @@ it, the move is listed as noise. Problems that must stay at zero (stuck, collisi
 signal penalties, a traffic run that does not finish) are compared per seed as before.
 """
 import argparse
+import collections
 import hashlib
 import json
 import multiprocessing
@@ -944,8 +945,20 @@ def load_page(browser, url, line, timeout, opts=None):
         page.add_init_script("window.headlessDraw = false")
     if opts["timetables"]:  # (a host's archive, as players had it on the run's day, #1471)
         timetable_archive.give(page, opts["timetables"], city_trip(line)[1])
-    errors = []
+    errors, said = [], collections.deque(maxlen=8)  # (what the page said on its way, for a load that does not end, #735)
     page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: said.append(f"{m.type}: {m.text[:200]}") if m.type in ("error", "warning") else None)
+    page.on("requestfailed", lambda q: said.append(f"no answer: {q.url.split('?')[0]} ({q.failure})"))
+    page.on("response", lambda a: said.append(f"HTTP {a.status}: {a.url.split('?')[0]}") if a.status >= 400 else None)
+
+    def stopped(why):
+        """The load's error with the loading screen's text and what the page said last."""
+        try:  # (with a limit: a page busy for good answers nothing)
+            at = " ".join((page.text_content(f"#{k}", timeout=2000) or "").strip() for k in ("loadPct", "loadStep"))
+        except Exception:  # noqa: BLE001 (no page to ask, or no loading screen on it)
+            at = "not read"
+        return {"error": f"{why}; the loading screen: {at}" + (f"; last: {' | '.join(list(said)[-3:])}" if said else ""),
+                "said": list(said)}
     t0 = time.monotonic()
     try:
         extra = "".join("&" + q for q in opts["params"].split("&") if q)
@@ -955,13 +968,17 @@ def load_page(browser, url, line, timeout, opts=None):
         # loaded: the loading screen is hidden and the title names the line (as batch.html waits); the city's page, its
         # menu open over the first ride
         done = "window.cityPage?.ride" if is_city(line) else f"document.title.includes('{line}')"
-        page.wait_for_function(
-            f"() => document.getElementById('loading')?.classList.contains('hidden') && {done}",
-            timeout=max(1, min(600_000, (timeout - (time.monotonic() - t0)) * 1000)), polling=1000)
+        # (or it says that it cannot start, src/loading.js and src/boot.js: no reason to wait the limit out)
+        got = page.wait_for_function(
+            f"() => (document.getElementById('loading')?.classList.contains('hidden') && {done} && 'loaded')"
+            " || (['Cannot start', 'Nelze spustit'].includes(document.getElementById('loadPct')?.textContent) && 'cannot')",
+            timeout=max(1, min(600_000, (timeout - (time.monotonic() - t0)) * 1000)), polling=1000).json_value()
+        if got == "cannot":
+            return page, errors, stopped("the page cannot start")
     except PlaywrightTimeoutError:
-        return page, errors, {"error": "timeout"}
+        return page, errors, stopped("timeout")
     except Exception as e:  # noqa: BLE001 (a failed load is a result)
-        return page, errors, {"error": f"{type(e).__name__}: {e}"}
+        return page, errors, stopped(f"{type(e).__name__}: {e}")
     return page, errors, round(time.monotonic() - t0)
 
 

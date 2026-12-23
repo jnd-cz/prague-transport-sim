@@ -15,11 +15,13 @@ import headless
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 
 
-HTML = """<!doctype html><title>9</title><div id="loading" class="hidden"></div>
+HTML = """<!doctype html><title>9</title><div id="loading" class="hidden"><span id="loadPct">45 %</span><span id="loadStep">Building the city</span></div>
 <input id="selStop"><input id="selTrip"><input id="optWeather"><input id="optObst"><input id="optTemp">
 <button id="btnStart"></button><div id="menu"></div><script>
 const mode = location.pathname.split('/')[1];
-if (mode === 'loading') document.getElementById('loading').className = '';
+if (mode === 'loading' || mode === 'cannot') document.getElementById('loading').className = '';
+if (mode === 'loading') { console.error('a tile without its index'); fetch('/gone/tile.bin'); }
+if (mode === 'cannot') document.getElementById('loadPct').textContent = 'Cannot start';
 // (as the real page: Start makes a new game, after an await, #400)
 const start = async () => {
   await (mode === 'late' ? new Promise((r) => setTimeout(r, 3000)) : null); // (8 pages loading at once, #735)
@@ -62,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
             mime = 'text/javascript'
         else:
             body, mime = HTML.encode(), 'text/html'
-        self.send_response(200)
+        self.send_response(404 if path.startswith('/gone/') else 200)
         self.send_header('Content-Type', mime)
         self.end_headers()
         self.wfile.write(body)
@@ -107,8 +109,19 @@ class TimeoutTests(unittest.TestCase):
 
     def test_loading_uses_same_deadline(self):
         start = time.monotonic()
-        self.assertEqual(self.run_bench('loading', timeout=0.5), {'error': 'timeout'})
+        self.assertTrue(self.run_bench('loading', timeout=0.5)['error'].startswith('timeout'))
         self.assertLess(time.monotonic() - start, 3)
+
+    def test_a_load_that_does_not_end_says_where_it_stood(self):
+        """#735, 2026-12-19: a page given up after 600 s left the word 'timeout' and nothing of its cause."""
+        got = self.run_bench('loading', timeout=2)
+        self.assertIn('timeout; the loading screen: 45 % Building the city', got['error'])
+        self.assertIn('error: a tile without its index', got['said'])
+        self.assertTrue([s for s in got['said'] if s.startswith('HTTP 404: ') and s.endswith('/gone/tile.bin')], got)
+        start = time.monotonic()
+        got = self.run_bench('cannot', timeout=30)
+        self.assertIn('the page cannot start; the loading screen: Cannot start', got['error'])
+        self.assertLess(time.monotonic() - start, 10)  # (not the load's limit)
 
     def test_a_page_error_ends_the_run_after_its_grace(self):
         """#851: an error in a step stops the game; the run ends PAGE_ERROR_GRACE after it, not at the timeout."""
