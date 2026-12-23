@@ -10,15 +10,15 @@
 it (each layer's own period, `along`). So a layer may hold what lies at a fixed place of a track: the seal beside each rail,
 the setts' course along it, a panel's joints, the sleepers. src/trackSurface.js gives each bed vertex its (d, s) m.
 
-**A layer is detail, not colour** (docs/research/ipr-katalog/surface-textures.md, "Applying them"): `lum`, a linear factor on
-the bed's own colour with a mean of 1, so that far off, where the mipmaps average it, the bed is the colour it is today. The
-page makes the surface's slopes from the same picture (`relief`: the m that a factor of 1 stands over 0): what lies low, a
-joint or a seal, is dark. A height of its own beside it weighed as much again and showed nothing more. Nothing is taken
-from a photo: the numbers below are measured on or read in the sources named beside them, the drawing is ours (AGPL-3.0,
-as the code).
+**A layer is detail, not colour** (docs/research/ipr-katalog/surface-textures.md, "Applying them"): a linear factor on
+the bed's own colour with a mean of 1, so that far off, where the mipmaps average it, the bed is its plain colour. It has two
+parts: `lum`, the light, and `hue`, ln(red / blue) from stone to stone (0: the bed's own hue). The page makes the surface's
+slopes from the light (`relief`: the m that a factor of 1 stands over 0): what lies low, a joint or a seal, is dark. A height of
+its own beside it weighed as much again and showed nothing more. Nothing is taken from a photo: the numbers below are
+measured on or read in the sources named beside them, the drawing is ours (AGPL-3.0, as the code).
 
-**The sheet:** grey, SIZE px wide, a layer under the other in LAYERS' order. `lum` is stored as factor / 2, so 0.5 is no
-change and a factor over 2 is cut.
+**The sheet:** RGB, SIZE px wide, a layer under the other in LAYERS' order: green is lum / 2, red and blue lum / 2 times
+e^(+-hue / 2), so 0.5 is no change and a factor over 2 is cut.
 """
 import argparse
 import io
@@ -37,33 +37,41 @@ from atomic import replacing  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets/track"
 SIZE = 512          # px: a layer's side, 7 mm a texel across the track
-QUALITY = 35        # WebP's, lossy
+QUALITY = 25        # WebP's, lossy
 MOST_BYTES = 160_000  # the sheet's limit: it is fetched with the first tiles (small first downloads matter)
 ACROSS = 3.6        # m: a layer across the track, past the middle between two tracks (their lines 3.0-3.6 m apart)
 RAIL = 0.72         # m: a rail's middle from the track's line (src/cityRails.js HALF)
 STRIP = 0.0713      # m: half the drawn rail strip (src/railStrip.js WIDE / 2)
 SEED = 1407
 
-# Each layer: `along` m (its period along the track), `relief` m (see above) and its drawing's numbers. Where they are from:
-# - asphalt: IPR's tram standard p. 14 (Spálená): it runs to the rail with no seal seen; seams about 5 cm wide, 0.6 of the
-#   bed's light, one 0.19 m off the track's middle and one outside each rail (there 1.05 m, at the bed's edge: here
-#   inside the narrowest beds);
-# - setts: the same, p. 16 (P012, old large setts): rows across at 0.20 m, four stones to a row, a course along both sides of
-#   each rail, the filler beside the head 30-50 mm, the stones' light spread by 0.21 of its mean;
+# Each layer: `along` m (its period along the track), `relief` m (see above), `colour` where the bed's own is not the city's
+# (src/groundDraw.js STYLE_BED_HEX), and its drawing's numbers. Where they are from (the maintainer's photographs of October to
+# December 2026, flattened to scale by the track's gauge; IPR's orthophoto of April 2026):
+# - asphalt: no seam between or beside the rails (the orthophoto's mean over 3,709 places, and eight streets on the photos),
+#   the bed darker by a tenth within about 0.1 m of a rail; the stones of its mix, a few dark spots;
+# - setts: the street's (Radošovická, Olšanská): rows across at 0.18 m, stones 0.16-0.26 m long, a joint 0.3 of a stone's
+#   light, their light spread by 0.12 of its mean, their ln(red / blue) by 0.15 (ochre, pink and blue-grey side by side);
+# - setts_grey: a junction's (Náměstí Míru): rows at 0.195 m, stones 0.14-0.28 m, joints filled smooth, 0.44, light 0.10,
+#   ln(red / blue) 0.06. On the orthophoto red / blue is 0.95 of the asphalt's within 200 m at a junction's setts (4,690
+#   places) and 1.02 at the street's (8,432): the two `colour`s are that far apart, as light as the city's setts are drawn;
+#   both kinds: a course along both sides of each rail, the filler beside the head 30-50 mm (IPR's standard p. 16);
 # - panels: IPR's orthophoto of April 2026 at Radlická, Revoluční, Seifertova and Chodovská: joints 6.00 m apart (+- 0.03),
 #   panels 2.4 m wide (+- 0.1), a joint's darkness that of a black line 13-20 mm wide;
 # - grass: darker over the last 10 cm to the rail (p. 17); ballast: surface-textures.md 10 (sleepers at 0.66 m, 0.15 m bare).
 LAYERS = {
-    "embedded": {"along": 4.0, "relief": 0.004, "grain": 0.07, "patches": 0.02, "seams": (0.19, 1.3, -1.3), "seam_wide": 0.045,
-                 "seam_lum": 0.6, "dust": 0.06},
-    "setts": {"along": 4.0, "relief": 0.012, "pitch": 0.20, "length": (0.20, 0.32), "course": 0.155, "fill": 0.035, "gap": 0.022,
-              "round": 0.03, "tint": 0.21, "joint_lum": 0.45, "grain": 0.07},
+    "embedded": {"along": 4.0, "relief": 0.004, "grain": 0.09, "patches": 0.025, "spots": 26, "dust": 0.10},
+    "setts": {"along": 3.96, "relief": 0.012, "colour": "#757371", "pitch": 0.18, "length": (0.156, 0.264), "course": 0.15,
+              "fill": 0.035, "gap": 0.020, "round": 0.032, "tint": 0.12, "hue": 0.155, "joint_lum": 0.36, "joint_rough": 0.45, "grain": 0.13},
+    "setts_grey": {"along": 3.9, "relief": 0.009, "colour": "#737373", "pitch": 0.195, "length": (0.141, 0.282), "course": 0.16,
+                   "fill": 0.035, "gap": 0.022, "round": 0.035, "tint": 0.10, "hue": 0.058, "joint_lum": 0.50, "joint_rough": 0.35, "grain": 0.13},
     "panels": {"along": 6.0, "relief": 0.006, "length": 6.0, "joint_wide": 0.018, "joint_lum": 0.4, "seal": 0.02,
-               "seal_lum": 0.5, "side": 1.2, "slab_tint": 0.04, "grain": 0.05, "patches": 0.012, "stain": 0.12},
+               "seal_lum": 0.5, "side": 1.2, "slab_tint": 0.04, "grain": 0.10, "patches": 0.02, "stain": 0.12},
     "grass": {"along": 4.0, "relief": 0.03, "blades": 0.20, "clumps": 0.14, "bare": 0.3},
     "ballast": {"along": 3.96, "relief": 0.03, "stone": 0.05, "tint": 0.22, "joint_lum": 0.35, "sleepers": 0.66,
                 "sleeper_wide": 0.15, "sleeper_half": 1.2, "sleeper_lum": 1.45},
 }
+# (the spread of light by the size of what makes it, grain 3-20 mm, joints 20-50 mm, stones over 50 mm, is matched to the photographs';
+# a joint is no one tone there: nearly black beside a stone, pale where the filler stands high)
 
 
 def noise(rng, shape, lo, hi, px):
@@ -76,6 +84,12 @@ def noise(rng, shape, lo, hi, px):
     band = np.exp(-(k * lo) ** 2) - np.exp(-(k * hi) ** 2)
     out = np.fft.irfft2(f * np.clip(band, 0, None), shape)
     return (out - out.mean()) / (out.std() or 1)
+
+
+def grain(rng, shape, px):
+    """Stone's own grain, a mean of 0 and a spread of 1: every size alike down to a few mm, no size that shows as a pattern."""
+    a = 0.75 * noise(rng, shape, 0.004, 0.03, px) + 0.5 * noise(rng, shape, 0.01, 0.12, px) + 0.45 * rng.standard_normal(shape)
+    return np.clip(a / a.std(), -3, 3)
 
 
 def smooth(a, b, x):
@@ -101,15 +115,16 @@ def beside_rail(d, wide, px):
 
 
 def embedded(rng, n, p):
-    """Rolled asphalt up to the rails: fine grain, faint patches, the seams of its laying, a little dust by the rails."""
-    d, _, px = grid(n, p["along"])
-    fine, wide = noise(rng, (n, n), 0.02, 0.06, px), noise(rng, (n, n), 0.25, 0.9, px)
+    """Rolled asphalt up to the rails: the stones of its mix, faint patches, a few dark spots, the dirt by the rails."""
+    d, s, px = grid(n, p["along"])
+    fine, wide = noise(rng, (n, n), 0.014, 0.05, px), noise(rng, (n, n), 0.25, 0.9, px)
     lum = 1 + p["grain"] * fine + p["patches"] * wide
-    wander = 0.004 * noise(rng, (n, n), 0.8, 2.5, px)[:, :1]
-    worn = np.clip(0.85 + 0.15 * noise(rng, (n, n), 0.4, 1.5, px)[:, 1:2], 0, 1)
-    seam = np.max([band(d + wander, at, p["seam_wide"], px[1]) for at in p["seams"]], axis=0) * worn
-    dust = np.exp(-np.maximum(0, np.abs(np.abs(d) - RAIL) - STRIP) / 0.08)
-    return lum * (1 - (1 - p["seam_lum"]) * seam) * (1 - p["dust"] * dust * (1 + 0.5 * wide))
+    for _ in range(p["spots"]):
+        cs, cd, r = rng.uniform(0, p["along"]), rng.uniform(-ACROSS / 2, ACROSS / 2), rng.uniform(0.012, 0.03)
+        ds = (s - cs + p["along"] / 2) % p["along"] - p["along"] / 2
+        lum = lum * (1 - 0.3 * (1 - smooth(r - 0.008, r + 0.008, np.hypot(ds, d - cd))))
+    dust = np.exp(-np.maximum(0, np.abs(np.abs(d) - RAIL) - STRIP) / 0.10)
+    return lum * (1 - p["dust"] * dust * (1 + 0.5 * wide))
 
 
 def stones_row(rng, a, b, lengths):
@@ -138,8 +153,8 @@ def setts(rng, n, p):
         stones += [((y0 + y1) / 2 + shift, (y1 - y0) / 2, at + rng.uniform(-0.004, 0.004), p["course"] / 2)
                    for y0, y1 in stones_row(rng, 0, p["along"], p["length"])]
     inside = np.full((n, n), -1.0)   # m from the stone's edge inwards (under 0: the joint)
-    tint = np.ones((n, n))
-    wobble = 0.004 * noise(rng, (n, n), 0.03, 0.12, px)
+    tint, hue = np.ones((n, n)), np.zeros((n, n))
+    wobble = 0.003 * noise(rng, (n, n), 0.04, 0.16, px) + 0.0012 * noise(rng, (n, n), 0.012, 0.04, px)
     for cs, hs, cd, hd in stones:
         hs, hd = hs - p["gap"] / 2 * rng.uniform(0.7, 1.3), hd - p["gap"] / 2 * rng.uniform(0.7, 1.3)
         ii = np.arange(math.floor((cs - hs - 0.03) / px[0]), math.ceil((cs + hs + 0.03) / px[0]))
@@ -150,18 +165,22 @@ def setts(rng, n, p):
         sd = p["round"] - np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) - np.minimum(np.maximum(qx, qy), 0) + wobble[at]
         better = sd > inside[at]
         inside[at] = np.where(better, sd, inside[at])
-        tint[at] = np.where(better & (sd > 0), 1 + p["tint"] * float(np.clip(rng.standard_normal(), -2, 1.8)), tint[at])
+        # (a warm stone is a little lighter than a blue one: correlation 0.3 on the photographs)
+        warm, light = rng.standard_normal(), rng.standard_normal()
+        tint[at] = np.where(better & (sd > 0), 1 + p["tint"] * float(np.clip(0.95 * light + 0.3 * warm, -2, 1.8)), tint[at])
+        hue[at] = np.where(better & (sd > 0), p["hue"] * float(np.clip(warm, -2, 2.2)), hue[at])
     on = smooth(-0.004, 0.008, inside)
     dome = np.sqrt(np.clip(inside / 0.05, 0, 1))
-    grain = noise(rng, (n, n), 0.012, 0.05, px)
-    lum = p["joint_lum"] * (1 - on) + on * tint * (0.86 + 0.16 * dome) * (1 + p["grain"] * grain)
-    return lum
+    filler = np.clip(1 + p["joint_rough"] * (0.6 * grain(rng, (n, n), px) + 0.8 * noise(rng, (n, n), 0.04, 0.3, px)), 0.25, 2)
+    lum = p["joint_lum"] * filler * (1 - on) + on * tint * (0.86 + 0.16 * dome) * (1 + p["grain"] * grain(rng, (n, n), px))
+    return lum, hue * on
 
 
 def panels(rng, n, p):
     """Large concrete panels: a joint across every `length` m, the rails in their troughs, the outer panels' edge."""
     d, s, px = grid(n, p["along"])
-    fine, wide = noise(rng, (n, n), 0.012, 0.05, px), noise(rng, (n, n), 0.3, 1.2, px)
+    fine = grain(rng, (n, n), px)
+    wide = noise(rng, (n, n), 0.3, 1.2, px)
     k = np.floor(s / p["length"]).astype(int) % round(p["along"] / p["length"])
     slab = np.where(np.abs(d) < RAIL, 0, np.where(d > 0, 1, 2))
     shade = 1 + p["slab_tint"] * rng.uniform(-1, 1, (round(p["along"] / p["length"]), 3))
@@ -210,36 +229,44 @@ def ballast(rng, n, p):
     return lum * (1 - sl) + concrete * sl
 
 
-DRAW = {"embedded": embedded, "setts": setts, "panels": panels, "grass": grass, "ballast": ballast}
+DRAW = {"embedded": embedded, "setts": setts, "setts_grey": setts, "panels": panels, "grass": grass, "ballast": ballast}
+
+
+def even(rgb):
+    """A layer's factors (n x n x 3) with a mean of 1 in each colour, none over 2."""
+    return np.clip(rgb / rgb.mean((0, 1)), 0, 2)
 
 
 def layers(size=SIZE):
-    """{name: lum}, each with a mean of 1. Drawn at twice the size and averaged."""
+    """{name: the factor on red, green and blue}, each with a mean of 1. Drawn at twice the size and averaged."""
     out = {}
     for i, (name, p) in enumerate(LAYERS.items()):
-        lum = np.clip(DRAW[name](np.random.default_rng([SEED, i]), size * 2, p), 0, 2).reshape(size, 2, size, 2).mean((1, 3))
-        out[name] = np.clip(lum / lum.mean(), 0, 2)
+        got = DRAW[name](np.random.default_rng([SEED, i]), size * 2, p)
+        lum, hue = got if isinstance(got, tuple) else (got, np.zeros_like(got))
+        rgb = np.clip(lum[..., None] * np.exp(hue[..., None] * [0.5, 0, -0.5]), 0, 2)
+        out[name] = even(rgb.reshape(size, 2, size, 2, 3).mean((1, 3)))
     return out
 
 
-def sheet(size=SIZE):
-    return Image.fromarray(np.round(np.vstack(list(layers(size).values())) / 2 * 255).astype(np.uint8), "L")
+def sheet(size=SIZE, got=None):
+    return Image.fromarray(np.round(np.vstack(list((got or layers(size)).values())) / 2 * 255).astype(np.uint8), "RGB")
 
 
 def packed(img, quality=QUALITY):
     b = io.BytesIO()
-    img.convert("RGB").save(b, "WEBP", quality=quality, method=6)
+    img.save(b, "WEBP", quality=quality, method=6)
     return b.getvalue()
 
 
-def about(size=SIZE):
-    """What the page needs to read the sheet (assets/track/bed.json)."""
-    return {"format": 1, "size": size, "across": ACROSS, "layers": {k: {"along": p["along"], "relief": p["relief"]} for k, p in LAYERS.items()}}
+def about(size=SIZE, along=None):
+    """What the page needs to read the sheet (assets/track/bed.json). along: {layer: its period m} where not LAYERS' own."""
+    keep = {k: {"along": (along or {}).get(k, p["along"]), **{q: p[q] for q in ("relief", "colour") if q in p}} for k, p in LAYERS.items()}
+    return {"format": 2, "size": size, "across": ACROSS, "layers": keep}
 
 
 def off(a, b):
     """The mean difference of two sheets, of 255."""
-    a, b = (np.asarray(i.convert("L"), float) for i in (a, b))
+    a, b = (np.asarray(i.convert("RGB"), float) for i in (a, b))
     return float("inf") if a.shape != b.shape else float(np.abs(a - b).mean())
 
 
@@ -262,14 +289,15 @@ def check():
 STYLE_HEX = {"embedded": "#55565a", "setts": "#7a7268", "panels": "#a3a097", "grass": "#5d7c3a", "ballast": "#6e6457"}  # (src/groundDraw.js)
 
 
-def preview(path):
-    """Each layer over 4 m in its style's colour, the rail strips in grey."""
-    got, tiles = layers(), []
-    for name, lum in got.items():
-        c = np.array([int(STYLE_HEX[name][i:i + 2], 16) / 255 for i in (1, 3, 5)]) ** 2.2
-        img = Image.fromarray(np.round(np.clip(lum[..., None] * c, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8))
+def preview(path, got=None, along=None):
+    """Each layer over 4 m in its bed's colour, the rail strips in grey."""
+    tiles = []
+    for name, rgb in (got or layers()).items():
+        colour, long = LAYERS[name].get("colour") or STYLE_HEX[name], (along or {}).get(name, LAYERS[name]["along"])
+        c = np.array([int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]) ** 2.2
+        img = Image.fromarray(np.round(np.clip(rgb * c, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8))
         w = round(SIZE * ACROSS / 4)
-        img = img.resize((w, round(SIZE * LAYERS[name]["along"] / 4)))
+        img = img.resize((w, round(SIZE * long / 4)))
         dr = ImageDraw.Draw(img)
         for side in (-1, 1):
             x = (side * RAIL / ACROSS + 0.5) * w
@@ -283,6 +311,16 @@ def preview(path):
         x += t.width + 8
     path.parent.mkdir(parents=True, exist_ok=True)
     out.save(path)
+
+
+def write(name, img, words):
+    OUT.mkdir(parents=True, exist_ok=True)
+    data = packed(img)
+    with replacing(OUT / f"{name}.webp", "wb") as f:
+        f.write(data)
+    with replacing(OUT / f"{name}.json", "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(words) + "\n")
+    print(f"assets/track/{name}.webp {len(data)} bytes, {len(LAYERS)} layers of {SIZE} px")
 
 
 def main():
@@ -306,13 +344,7 @@ def main():
             kb = " | ".join(f"{len(packed(img, q)) / 1000:.0f} KB" for q in (25, 35, 60))
             print(f"| {size} | {ACROSS / size * 1000:.1f} | {kb} | {len(LAYERS) * size * size * 4 * 4 / 3 / 1e6:.1f} MB |")
         return 0
-    OUT.mkdir(parents=True, exist_ok=True)
-    data = packed(sheet())
-    with replacing(OUT / "bed.webp", "wb") as f:
-        f.write(data)
-    with replacing(OUT / "bed.json", "w", encoding="utf-8", newline="\n") as f:
-        f.write(json.dumps(about()) + "\n")
-    print(f"assets/track/bed.webp {len(data)} bytes, {len(LAYERS)} layers of {SIZE} px")
+    write("bed", sheet(), about())
     return 0
 
 

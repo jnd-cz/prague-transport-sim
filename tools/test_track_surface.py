@@ -84,14 +84,30 @@ class TrackSurface(unittest.TestCase):
             for v in got["idx"][t:t + 3]:
                 self.assertAlmostEqual(got["track"][2 * v], got["y"][v] - y0, places=4)
 
+    def test_a_junctions_setts_are_their_own_kind(self):
+        # one straight bed of four quads, 0-40 m; the setts are a junction's from 18 m on
+        got = self.page.evaluate("""() => {
+          const f = new M.TrackFrame([{ p: [[0, 0], [100, 0]], styles: [[0, 18, 'setts', 'scheme'], [18, 100, 'setts', 'junction']] }]), pos = [], idx = [];
+          for (let i = 0; i <= 4; i++) pos.push(10 * i, 0, 1, 10 * i, 0, -1);
+          for (let i = 0; i < 4; i++) idx.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3);
+          const n = pos.length, m = { pos: new Float32Array(pos), nor: new Float32Array(n), col: new Float32Array(n), idx: new Uint32Array(idx) };
+          const o = M.dressBed(m, [0, 0], f, (r, g, b, junction) => (junction ? 2 : 1)), out = [];
+          for (let t = 0; t < o.idx.length; t += 3) { const v = [...o.idx.slice(t, t + 3)]; out.push([Math.max(...v.map((i) => o.pos[3 * i])), new Set(v.map((i) => o.layer[i])).size, o.layer[v[0]]]); }
+          return out;
+        }""")
+        for end, kinds, layer in got:
+            self.assertEqual(kinds, 1)   # (a triangle is of one kind: the layer is no number to blend)
+            self.assertEqual(layer, 1 if end <= 10 else layer if end <= 20 else 2)
+
     def test_the_texels_slopes(self):
         # a layer that rises along v by 1 of 255 a texel in its middle, over 4 m of 8 texels; relief 1 m
-        got = self.page.evaluate("""() => { const n = 8, g = new Uint8Array(64); for (let j = 0; j < n; j++) g.fill(100 + 10 * j, j * n, j * n + n);
+        got = self.page.evaluate("""() => { const n = 8, g = new Uint8Array(256); for (let i = 0; i < 64; i++) { const v = 100 + 10 * Math.floor(i / n); g.set([v * 1.1, v, v / 1.1, 255], 4 * i); }
           return [...M.bedTexels(g, n, 4, [{ along: 4, relief: 1 }])].slice(4 * (3 * n + 3), 4 * (3 * n + 3) + 4); }""")
         slope = 20 / 255 * 2 / 1.0   # (the factor's rise over two texels of 0.5 m)
         self.assertEqual(got[0], 128)
         self.assertAlmostEqual((got[1] - 127.5) / 127.5, slope, delta=0.01)
         self.assertEqual(got[2], 130)
+        self.assertAlmostEqual(got[3], 127.5 + 255 / 1.2 * math.log(143 / 118), delta=1)   # (ln red / blue)
 
 
 if __name__ == "__main__":

@@ -4,13 +4,15 @@
 //
 //   ?bed=1        the beds' detail and the rails' shine
 //   ?bed=1,plain  the beds' detail alone (the rails as they were)
-//   ?bed=1,grey   the setts in granite's grey, not the brown they have
+//   ?bed=1,brown  every sett in the brown it has today, not in the two greys measured
 //
 // The bed stays the fused ground's own surface (tools/ground_mesh.py): no strip is laid over it, so nothing overlaps at a
 // junction and nothing flickers. Each bed vertex gets its place in its track's frame, (d, s) m across and along the nearest
 // track, and its style's layer of one small sheet (assets/track/bed.webp, tools/track_textures.py): the setts lie across the
 // rails, a panel's joints cross them, the seals run beside them, in curves too. A layer is a factor on the bed's own colour
-// with a mean of 1, so far off, where its mipmaps average it, the bed is the colour it is today.
+// with a mean of 1, so far off, where its mipmaps average it, the bed is its plain colour. The setts are of two kinds: a
+// junction's, worn grey, where data/city.styles.json has them for one
+// (`junction`, `surface`: tools/track_styles.py), and the street's, of mixed stones.
 //
 // (d, s) are worked out here from the graph's edges as a tile's mesh is made. Were this the game's own, the build would
 // write them into the tile's ground file (the decision's "What the build takes over").
@@ -21,9 +23,9 @@ import { STREET_SNOW } from './worldMesh.js';
 import { GFX } from './gfx.js';
 
 const asked = (new URLSearchParams(location.search).get('bed') || '').split(',').filter(Boolean);
-export const BED_LOOK = asked.length ? { shine: !asked.includes('plain'), grey: asked.includes('grey') } : null;
+export const BED_LOOK = asked.length ? { shine: !asked.includes('plain'), brown: asked.includes('brown') } : null;
 
-const GRANITE = '#9a9691'; // (old large setts, P012, between their middle and their joints: docs/research/ipr-katalog/surface-textures.md 2)
+const HUE = 1.2;           // the widest ln(red / blue) a texel's alpha holds, from -0.6 to 0.6
 const ROAD_WET = 0.8;      // the road's darkening in the wet (src/groundDraw.js attachGround's `street`)
 const NONE = 255;          // a bed vertex of no style: its colour alone
 const CELL = 5;            // m: the grid the tracks' segments are found by; a bed reaches less than this from its track
@@ -32,12 +34,12 @@ const AROUND = 8;          // segments each way of a triangle's own that its cor
 // The tracks' frame: at(x, y) the nearest track's edge and segment, place(edge, segment, x, y) a point's [d, s] on that
 // edge (d + to the left as the edge is drawn).
 export class TrackFrame {
-  // tracks: [{ p: [[x, y], ...] }]
+  // tracks: [{ p: [[x, y], ...], styles: [[from m, to m, style, why], ...] }] (src/cityTracks.js)
   constructor(tracks) {
     this.edges = tracks.map((t) => {
       const acc = [0];
       for (let i = 1; i < t.p.length; i++) acc.push(acc[i - 1] + Math.hypot(t.p[i][0] - t.p[i - 1][0], t.p[i][1] - t.p[i - 1][1]));
-      return { p: t.p, acc };
+      return { p: t.p, acc, junctions: (t.styles || []).filter((r) => r[2] === 'setts' && (r[3] === 'junction' || r[3] === 'surface')) };
     });
     this.cells = new Map();
     this.edges.forEach(({ p }, e) => {
@@ -72,6 +74,14 @@ export class TrackFrame {
     return edge < 0 ? null : { edge, seg };
   }
 
+  // whether the setts at (x, y) are a junction's
+  junction(edge, seg, x, y) {
+    const { junctions } = this.edges[edge];
+    if (!junctions.length) return false;
+    const s = this.place(edge, seg, x, y)[1];
+    return junctions.some((r) => s >= r[0] && s <= r[1]);
+  }
+
   place(edge, seg, x, y, out = [0, 0]) {
     const { p, acc } = this.edges[edge];
     let best = Infinity;
@@ -92,18 +102,18 @@ export class TrackFrame {
 }
 
 // A tile's bed mesh (src/groundWorker.js meshes) with each vertex's place in its triangle's track: { pos, nor, col, idx,
-// track (d, s), layer }. A vertex whose triangles lie by two tracks is there once for each. box: the tile's corner; layerOf(r, g, b) the
-// style's layer by the bed's colour.
+// track (d, s), layer }. A vertex whose triangles lie by two tracks, or in setts of two kinds, is there once for each. box: the
+// tile's corner; layerOf(r, g, b, junction) the style's layer by the bed's colour.
 export function dressBed(m, [bx, by], frame, layerOf) {
-  const { pos, nor, col, idx } = m, first = new Map(), from = [], own = [], out = new Uint32Array(idx.length);
+  const { pos, nor, col, idx } = m, first = new Map(), from = [], own = [], kind = [], out = new Uint32Array(idx.length);
   for (let t = 0; t < idx.length; t += 3) {
     let x = 0, y = 0;
     for (let k = 0; k < 3; k++) { x += pos[3 * idx[t + k]]; y -= pos[3 * idx[t + k] + 2]; }
-    const at = frame.at(bx + x / 3, by + y / 3), edge = at ? at.edge : -1;
+    const at = frame.at(bx + x / 3, by + y / 3), edge = at ? at.edge : -1, j = at && frame.junction(edge, at.seg, bx + x / 3, by + y / 3) ? 1 : 0;
     for (let k = 0; k < 3; k++) {
-      const v = idx[t + k], key = v * 4096 + (edge + 1); // (the city has under 4096 edges)
+      const v = idx[t + k], key = v * 8192 + 2 * (edge + 1) + j; // (the city has under 4096 edges)
       let n = first.get(key);
-      if (n === undefined) { n = from.length; first.set(key, n); from.push(v); own.push(at); }
+      if (n === undefined) { n = from.length; first.set(key, n); from.push(v); own.push(at); kind.push(j); }
       out[t + k] = n;
     }
   }
@@ -111,15 +121,17 @@ export function dressBed(m, [bx, by], frame, layerOf) {
   for (let i = 0; i < N; i++) {
     const v = 3 * from[i], at = own[i];
     for (let k = 0; k < 3; k++) { P[3 * i + k] = pos[v + k]; Q[3 * i + k] = nor[v + k]; C[3 * i + k] = col[v + k]; }
-    L[i] = at ? layerOf(col[v], col[v + 1], col[v + 2]) : NONE;
+    L[i] = at ? layerOf(col[v], col[v + 1], col[v + 2], kind[i]) : NONE;
     if (at) { frame.place(at.edge, at.seg, bx + pos[v], by - pos[v + 2], ds); T[2 * i] = ds[0]; T[2 * i + 1] = ds[1]; }
   }
   return { ...m, pos: P, nor: Q, col: C, idx: out, track: T, layer: L };
 }
 
-// The sheet's grey picture as an array's texels, a layer each style: the slope across, the slope along (0.5 none), the
-// factor / 2. grey: size x size x layers, 0-255; layers: [{ along, relief }] m
-export function bedTexels(grey, size, across, layers) {
+// The sheet's picture as an array's texels, a layer each style: the slope across, the slope along (0.5 none), the light's
+// factor / 2, ln(red / blue) / HUE + 0.5. rgba: size x size x layers, 0-255; layers: [{ along, relief }] m
+export function bedTexels(rgba, size, across, layers) {
+  const grey = new Uint8Array(size * size * layers.length);
+  for (let i = 0; i < grey.length; i++) grey[i] = rgba[4 * i + 1];
   const out = new Uint8Array(size * size * layers.length * 4);
   layers.forEach(({ along, relief }, l) => {
     const o = l * size * size, kx = relief / 255 * 2 / (2 * across / size), ky = relief / 255 * 2 / (2 * along / size);
@@ -130,24 +142,22 @@ export function bedTexels(grey, size, across, layers) {
         out[q] = Math.max(0, Math.min(255, Math.round(127.5 + 127.5 * gx)));
         out[q + 1] = Math.max(0, Math.min(255, Math.round(127.5 + 127.5 * gy)));
         out[q + 2] = grey[row + i];
-        out[q + 3] = 255;
+        out[q + 3] = Math.max(0, Math.min(255, Math.round(127.5 + 255 / HUE * Math.log(Math.max(1, rgba[q]) / Math.max(1, rgba[q + 2])))));
       }
     }
   });
   return out;
 }
 
-async function fetchSheet() {
-  const [about, blob] = await Promise.all([fetch('assets/track/bed.json').then((r) => r.json()), fetch('assets/track/bed.webp').then((r) => r.blob())]);
+async function fetchSheet(name = 'bed') {
+  const [about, blob] = await Promise.all([fetch(`assets/track/${name}.json`).then((r) => r.json()), fetch(`assets/track/${name}.webp`).then((r) => r.blob())]);
   const names = Object.keys(about.layers), size = about.size, img = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-  if (about.format !== 1 || img.width !== size || img.height !== size * names.length) throw new Error('assets/track/bed.webp and bed.json do not belong together');
+  if (about.format !== 2 || img.width !== size || img.height !== size * names.length) throw new Error(`assets/track/${name}.webp and .json do not belong together`);
   const cv = document.createElement('canvas');
   cv.width = img.width; cv.height = img.height;
   const c = cv.getContext('2d', { willReadFrequently: true });
   c.drawImage(img, 0, 0);
-  const rgba = c.getImageData(0, 0, cv.width, cv.height).data, grey = new Uint8Array(size * size * names.length);
-  for (let i = 0; i < grey.length; i++) grey[i] = rgba[4 * i];
-  return { names, size, across: about.across, layers: names.map((n) => about.layers[n]), grey };
+  return { names, size, across: about.across, layers: names.map((n) => about.layers[n]), rgba: c.getImageData(0, 0, cv.width, cv.height).data };
 }
 
 // a material's shader patched after the patch it has (src/weather.js weatherize's)
@@ -169,13 +179,14 @@ function bedMaterial(uniforms, layers, asphalt) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         uniform mediump sampler2DArray uBed; uniform vec3 uBedTile[${layers}]; varying vec3 vTrack;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-        vec3 bedAt = vec3(0.5, 0.5, 0.5);
+        vec4 bedAt = vec4(0.5);
         vec2 bedDx = dFdx(vTrack.xy), bedDy = dFdy(vTrack.xy); // (taken outside the branch, where they are defined)
         int bedLayer = int(vTrack.z + 0.5);
         if (bedLayer < ${layers}) {
           vec2 bedPer = uBedTile[bedLayer].xy;
-          bedAt = textureGrad(uBed, vec3(vTrack.xy * bedPer + vec2(0.5, 0.0), float(bedLayer)), bedDx * bedPer, bedDy * bedPer).rgb;
-          diffuseColor.rgb *= 2.0 * bedAt.b;
+          bedAt = textureGrad(uBed, vec3(vTrack.xy * bedPer + vec2(0.5, 0.0), float(bedLayer)), bedDx * bedPer, bedDy * bedPer);
+          float bedHue = (bedAt.a - 0.5) * ${(HUE / 2).toFixed(2)};
+          diffuseColor.rgb *= 2.0 * bedAt.b * vec3(1.0 + bedHue, 1.0, 1.0 - bedHue);
           // (asphalt is the road's own surface: it darkens in the wet as the road beside it, not as the other beds)
           if (bedLayer == ${asphalt}) diffuseColor.rgb *= mix(1.0, ${(ROAD_WET / wet).toFixed(4)}, uWet);
         }`)
@@ -216,7 +227,7 @@ export function shineRails(material, sky) {
 // its `trackSurface`) and the rails' material. Asked before any tile is made.
 export async function dressTracks(tiles, tracks, objects, sky) {
   const t0 = performance.now(), sheet = await fetchSheet(), t1 = performance.now();
-  const tex = new THREE.DataArrayTexture(bedTexels(sheet.grey, sheet.size, sheet.across, sheet.layers), sheet.size, sheet.size, sheet.names.length);
+  const tex = new THREE.DataArrayTexture(bedTexels(sheet.rgba, sheet.size, sheet.across, sheet.layers), sheet.size, sheet.size, sheet.names.length);
   tex.format = THREE.RGBAFormat;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -225,17 +236,19 @@ export async function dressTracks(tiles, tracks, objects, sky) {
   tex.anisotropy = 8;
   tex.needsUpdate = true;
   const t2 = performance.now(), frame = new TrackFrame(tracks), t3 = performance.now();
-  const colours = sheet.names.map((n) => new THREE.Color(STYLE_BED_HEX[n]).toArray());
+  const colours = sheet.names.map((n) => (STYLE_BED_HEX[n] ? new THREE.Color(STYLE_BED_HEX[n]).toArray() : [9, 9, 9]));
   const near = (c, r, g, b) => Math.abs(c[0] - r) + Math.abs(c[1] - g) + Math.abs(c[2] - b) < 1e-4;
-  const layerOf = (r, g, b) => { const l = colours.findIndex((c) => near(c, r, g, b)); return l < 0 ? NONE : l; };
-  const setts = sheet.names.indexOf('setts'), granite = new THREE.Color(GRANITE).toArray();
+  const setts = sheet.names.indexOf('setts'), grey = sheet.names.indexOf('setts_grey');
+  const layerOf = (r, g, b, junction) => { const l = colours.findIndex((c) => near(c, r, g, b)); return l < 0 ? NONE : l === setts && junction ? grey : l; };
+  // (the colours the sheet states for its beds, in place of the city's)
+  const own = sheet.layers.map((l) => (l.colour && !BED_LOOK.brown ? new THREE.Color(l.colour).toArray() : null));
   const uniforms = { uBed: { value: tex }, uBedTile: { value: sheet.layers.map((l) => new THREE.Vector3(1 / sheet.across, 1 / l.along, 0)) } };
   const times = { fetch: t1 - t0, texels: t2 - t1, frame: t3 - t2, dress: 0, tiles: 0, vertices: 0, added: 0 };
   tiles.trackSurface = {
     material: bedMaterial(uniforms, sheet.names.length, sheet.names.indexOf('embedded')),
     dress(m, box) {
       const t = performance.now(), out = dressBed(m, box, frame, layerOf);
-      if (BED_LOOK.grey) for (let i = 0; i < out.layer.length; i++) if (out.layer[i] === setts) out.col.set(granite, 3 * i);
+      for (let i = 0; i < out.layer.length; i++) if (own[out.layer[i]]) out.col.set(own[out.layer[i]], 3 * i);
       times.dress += performance.now() - t;
       times.tiles++;
       times.vertices += out.layer.length;

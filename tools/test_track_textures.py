@@ -25,12 +25,14 @@ def dark_rows(lum, at_d, below):
 class Layers(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.lum = tt.layers()
+        cls.rgb = tt.layers()
+        cls.lum = {name: rgb[..., 1] for name, rgb in cls.rgb.items()}
 
     def test_the_mean_is_one_so_far_off_the_bed_keeps_its_colour(self):
-        for name, lum in self.lum.items():
-            self.assertAlmostEqual(lum.mean(), 1, delta=0.01, msg=name)
-            self.assertEqual(lum.shape, (tt.SIZE, tt.SIZE))
+        for name, rgb in self.rgb.items():
+            self.assertEqual(rgb.shape, (tt.SIZE, tt.SIZE, 3))
+            for c in range(3):
+                self.assertAlmostEqual(rgb[..., c].mean(), 1, delta=0.01, msg=name)
 
     def test_every_layer_meets_itself_along_the_track(self):
         # (the step over the seam no larger than the largest step inside)
@@ -46,8 +48,18 @@ class Layers(unittest.TestCase):
         return int(np.abs(np.fft.rfft(rows - rows.mean()))[1:].argmax()) + 1
 
     def test_the_rows_of_setts_lie_at_their_pitch(self):
-        p = tt.LAYERS["setts"]
-        self.assertEqual(self.pitch("setts", 0.4), round(p["along"] / p["pitch"]))
+        for name in ("setts", "setts_grey"):
+            p = tt.LAYERS[name]
+            self.assertEqual(self.pitch(name, 0.4), round(p["along"] / p["pitch"]))
+            self.assertAlmostEqual(p["along"] / p["pitch"], round(p["along"] / p["pitch"]), places=6)
+
+    def test_the_streets_setts_are_of_many_colours_and_a_junctions_grey(self):
+        def spread(name):
+            rgb = self.rgb[name]
+            stone = rgb[..., 1] > 0.95
+            return float(np.log(rgb[..., 0] / rgb[..., 2])[stone].std())
+        self.assertAlmostEqual(spread("setts"), tt.LAYERS["setts"]["hue"], delta=0.03)
+        self.assertAlmostEqual(spread("setts_grey"), tt.LAYERS["setts_grey"]["hue"], delta=0.02)
 
     def test_a_panel_ends_at_its_length(self):
         p = tt.LAYERS["panels"]
@@ -57,12 +69,12 @@ class Layers(unittest.TestCase):
         p = tt.LAYERS["ballast"]
         self.assertEqual(self.pitch("ballast", 0.5), round(p["along"] / p["sleepers"]))
 
-    def test_the_asphalts_seams_run_along_the_track(self):
+    def test_the_asphalt_has_no_seam_and_darkens_towards_the_rails(self):
         col = self.lum["embedded"].mean(0)
         d = ((np.arange(len(col)) + 0.5) / len(col) - 0.5) * tt.ACROSS
-        for at in tt.LAYERS["embedded"]["seams"]:
-            self.assertLess(col[np.abs(d - at).argmin()], 0.8, f"at {at} m")
-        self.assertGreater(col[np.abs(d + 0.3).argmin()], 0.95)
+        away = np.abs(np.abs(d) - tt.RAIL) > 0.3
+        self.assertLess(np.abs(col[away] - 1.01).max(), 0.05)
+        self.assertLess(col[np.abs(d - tt.RAIL + tt.STRIP + 0.02).argmin()], 0.95)
 
     def test_the_panels_seal_runs_beside_both_rails(self):
         col = self.lum["panels"].mean(0)
@@ -75,8 +87,8 @@ class Layers(unittest.TestCase):
 
     def test_the_same_parameters_draw_the_same(self):
         again = tt.layers()
-        for name, lum in self.lum.items():
-            self.assertTrue(np.array_equal(lum, again[name]), name)
+        for name, rgb in self.rgb.items():
+            self.assertTrue(np.array_equal(rgb, again[name]), name)
 
 
 class Sheet(unittest.TestCase):

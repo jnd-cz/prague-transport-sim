@@ -36,6 +36,7 @@ PLACES = {
     "plzenska": ("Plzeňská near Bertramka, asphalt", -1717.63, -1507.10, 271.8, "embedded"),
     "dlabacov": ("Dlabačov, setts", -2444.19, 262.79, 258.0, "setts"),
     "radlicka": ("Radlická, panels", -1638.61, -2031.97, 169.3, "panels"),
+    "poric": ("Na Poříčí at Havlíčkova, a junction's setts", 822.23, 128.27, 202.0, "setts"),
     "brusnice": ("Brusnice, setts into grass", -2040.21, 911.97, 267.9, "grass"),
 }
 
