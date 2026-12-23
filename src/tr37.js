@@ -473,6 +473,13 @@ export class TR37 {
       // of line 23 ran 40 s later)
       if (now < 0 && s >= 0 && (w.aCoast ?? 0) < -0.05 && e > -(w.holdUnder ?? 1.0) && F(1) / (w.inertia || 2e4) + (w.aCoast ?? 0) < 0.15) s = -1;
     }
+    // (and not under the lowest step that balances the descent until w.holdUnder m/s under: ahead of its plan down 67 ‰ it let go from
+    // step 5 to step 1, gained again at 0.24 m/s² and stepped back up to 5, 96-101 pedal changes in 0.5 km behind a tram, #1015)
+    if (now < 0 && s > now && !w.stand && !w.urgent && (w.grade || 0) < -0.02 && w.speedErr != null && w.speedErr > -(w.holdUnder ?? 1.0)) {
+      let k = 1;
+      while (k < -now && F(k) / (w.inertia || 2e4) + (w.aCoast ?? 0) < 0) k++;
+      if (s > -k) s = -k;
+    }
     if (w.power === true) s = Math.max(1, s);
     if (w.power === false) s = Math.min(0, s);
     if (w.noDrive) s = Math.min(0, s);
@@ -579,7 +586,13 @@ export class TR37 {
     const contact = w.power != null;
     if (!w.urgent && !contact && s !== -6) {
       // from the lever's "nothing" a careful foot: brake and drive one step at a time; off a high drive step through a lower one
-      if (s < 0 && now <= 0 && s < now - 1) s = now - 1;
+      // (down a descent past the steps that slow it by less than 0.15 m/s² there: at 140-210 A steps 1-3 do not hold a tram down 70 ‰, and
+      // through them one by one it stood 3.4 m past a stop 20 m on, #1015)
+      if (s < 0 && now <= 0 && s < now - 1) {
+        let k = 1 - now;
+        if ((w.grade || 0) < -0.02) while (k < -s && F(k) / (w.inertia || 2e4) + (w.aCoast ?? 0) < 0.15) k++;
+        s = -k;
+      }
       if (s > 0 && now >= 0 && s > now + 1) s = now + 1;
       // (T3SU-03 p. 4: on the level steps 1–3, more only at speed or uphill; at speed from 20 km/h, where a driver on 7290 went to steps 4-5.
       // And where step 3 cannot make what is asked, ≤ 1.0 m/s² pulling away: a full car, where it made 0.8 and lost 400-500 s on lines 17 and
