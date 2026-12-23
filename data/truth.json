@@ -11313,6 +11313,26 @@
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
    },
    {
+    "id": "1138553082@346-",
+    "node": 1138553082,
+    "edge": 346,
+    "dir": -1,
+    "toward": [
+     -0.0366,
+     -0.9993
+    ],
+    "head": true,
+    "at": [
+     -2342.68,
+     382.4
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "stop_line_off",
+    "x": -2346.64,
+    "y": 374.23,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line"
+   },
+   {
     "id": "11593158787@407+",
     "node": 11593158787,
     "edge": 407,
@@ -11469,6 +11489,47 @@
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
    },
    {
+    "id": "12214879658@14-",
+    "node": 12214879658,
+    "edge": 14,
+    "dir": -1,
+    "toward": [
+     -0.997,
+     0.082
+    ],
+    "head": false,
+    "x": -6230.6,
+    "y": -1340.0,
+    "answer": "no head for trams running west: trams and cars cross paths only on the depot's side, past the eastbound track",
+    "quote": "They cross paths only on that side and there's stop line for cars so that's why there's signal",
+    "source": "the maintainer on Motol's depot signal, 2026-12-13 (#1234): the rules stood a keptPastCross for the westbound track from the depot side's common pole"
+   },
+   {
+    "id": "12214879658@8+",
+    "node": 12214879658,
+    "edge": 8,
+    "dir": 1,
+    "toward": [
+     0.9965,
+     -0.0832
+    ],
+    "head": true,
+    "at": [
+     -6242.82,
+     -1342.2
+    ],
+    "pole": [
+     -6237.28,
+     -1348.37
+    ],
+    "x": -6242.82,
+    "y": -1342.2,
+    "answer": "the head before the switch to Vozovna Motol for trams running east: its stop line 6 m (SIGNAL_BACK) before OSM's signal, which stands 4.6 m before the fork; not at the zebra 46 m back. The head on the cars' pole, OSM's node",
+    "quote": "Motol is correctly removed there. Next signal should be before branching to the depot",
+    "poleQuote": "The Motol case has common traffic light pole for car heads and tram head. They cross paths only on that side and there's stop line for cars so that's why there's signal",
+    "source": "the maintainer on the Braník rules' picture, 2026-12-13 (#1234): the junctionEdge at Motol's zebra stood for this signal until in_junction took it"
+   },
+   {
     "id": "12312636297@880+",
     "node": 12312636297,
     "edge": 880,
@@ -11491,6 +11552,26 @@
     "y": 755.91,
     "answer": "wrong position: click its stop line, then the head",
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "1272589345@921-",
+    "node": 1272589345,
+    "edge": 921,
+    "dir": -1,
+    "toward": [
+     -0.9544,
+     -0.2985
+    ],
+    "head": true,
+    "at": [
+     -317.38,
+     -1248.17
+    ],
+    "x": -317.38,
+    "y": -1248.17,
+    "answer": "right: the straight-on head from Ječná stands on the island in the fork, its stop line where the build had it",
+    "quote": "karlovo náměstí green was actually right, I just checked the street view",
+    "source": "the maintainer, 2026-12-12 (#1234), on the answers' pictures: the stop line of the build of PR #1248 (921, 11.8), 5.3 m past the crossing with the track from the north; kept from clear_signals"
    },
    {
     "id": "1276794525@637+",
@@ -11639,18 +11720,22 @@
     ],
     "head": true,
     "pole": [
-     -745.98,
-     -2271.72
+     -742.54,
+     -2272.13
     ],
     "class": "pole",
     "answer": "elsewhere: click where the head stands",
-    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:1334673), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the answer's place is the head on its arm over the lane; the mast it hangs from stands here",
     "poleClass": "survey",
     "poleKept": false,
     "poleAnswer": "elsewhere: click where the head stands",
     "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
     "x": -748.81,
-    "y": -2276.81
+    "y": -2276.81,
+    "poleWas": [
+     -745.98,
+     -2271.72
+    ]
    },
    {
     "id": "13363378851@866-",
@@ -11783,6 +11868,42 @@
     "y": -1391.42,
     "answer": "wrong position: click its stop line, then the head",
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "1733591822@662-",
+    "node": 1733591822,
+    "edge": 662,
+    "dir": -1,
+    "toward": [
+     -0.15,
+     -0.989
+    ],
+    "head": false,
+    "x": -1243.0,
+    "y": -2672.0,
+    "answer": "no head for trams running south here: the zebra OSM's signal guards is not on their track",
+    "quote": "smíchovské nádraží doesn't apply, so no head there, because the linked osm crosding isn't reachable in the highlighted track, goes only straight",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): the southbound onDemand head of 27 routes"
+   },
+   {
+    "id": "1825222358@1989-",
+    "node": 1825222358,
+    "edge": 1989,
+    "dir": -1,
+    "toward": [
+     -0.5279,
+     0.8493
+    ],
+    "head": true,
+    "at": [
+     4440.5,
+     -2389.1
+    ],
+    "x": 4440.5,
+    "y": -2389.1,
+    "answer": "toward the tips of the facing switch behind it: placed where the build of PR #1248 had it, on the switch's leg, it is one head with the other leg's before the switch (one_head, beforeSwitch)",
+    "quote": "Průběžná, Královka can be moved further towards tips",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): the clearance moved it 5.0 m back from the shallow diamond crossing"
    },
    {
     "id": "1825222361@1868+",
@@ -12001,6 +12122,26 @@
     "y": 3790.76
    },
    {
+    "id": "2133569214@363+",
+    "node": 2133569214,
+    "edge": 363,
+    "dir": 1,
+    "toward": [
+     0.9994,
+     0.0346
+    ],
+    "head": true,
+    "pole": [
+     -1995.07,
+     905.19
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_off",
+    "x": -2004.96,
+    "y": 906.31,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:930126), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the mast with its arm seen on both flights"
+   },
+   {
     "id": "21714221@422+",
     "node": 21714221,
     "edge": 422,
@@ -12073,6 +12214,16 @@
     ]
    },
    {
+    "id": "249526155",
+    "node": 249526155,
+    "head": false,
+    "x": -1648.29,
+    "y": 1631.52,
+    "answer": "no tram signal: Vítězné náměstí's trams go by the right of way",
+    "quote": "Vítězné náměstí doesn't look like having any tram signals, only usual right of way rules apply",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): OSM's signalled crossing 7 m south of node 4692822395, at the same zebra, stood for it as both heads once that one was dropped"
+   },
+   {
     "id": "2561018307@431+",
     "node": 2561018307,
     "edge": 431,
@@ -12111,6 +12262,26 @@
     "y": -57.58,
     "answer": "wrong position: click its stop line, then the head",
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "2889335083@645+",
+    "node": 2889335083,
+    "edge": 645,
+    "dir": 1,
+    "toward": [
+     0.0979,
+     0.9952
+    ],
+    "head": true,
+    "pole": [
+     -1233.79,
+     -63.71
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_in_road",
+    "x": -1235.31,
+    "y": -64.2,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:1291176), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it"
    },
    {
     "id": "304320920@1643-",
@@ -12152,6 +12323,36 @@
     "answer": "missing: click its stop line, then the head",
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068); its stop line lies 1.4 m and its head 0.4 m from 5562616133@301+'s, answered on that head's card: one head, kept there (#1068, the import's duplicate check)",
     "same": "5562616133@301+"
+   },
+   {
+    "id": "3194304188@246+",
+    "node": 3194304188,
+    "edge": 246,
+    "dir": 1,
+    "toward": [
+     0.98,
+     0.18
+    ],
+    "head": false,
+    "x": -5418.0,
+    "y": -121.0,
+    "answer": "no head for trams running east here: the route from the loop has its signal at the loop's exit",
+    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): OSM's road signal past the junction, the one-route junctionEdge head the clearance moved 24 m back into it"
+   },
+   {
+    "id": "3194304189",
+    "node": 3194304189,
+    "toward": [
+     0.98,
+     -0.21
+    ],
+    "head": false,
+    "x": -5406.0,
+    "y": -125.0,
+    "answer": "no head for trams running east here: OSM's signalled zebra past Vypich's junction; the route from the loop has its signal at the loop's exit",
+    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): one of the four zebra signals that stood in for node 3194304188 once it was dropped"
    },
    {
     "id": "3234296621@429-",
@@ -12342,6 +12543,26 @@
     "y": 1782.8
    },
    {
+    "id": "382300100@645+",
+    "node": 382300100,
+    "edge": 645,
+    "dir": 1,
+    "toward": [
+     0.9815,
+     -0.1915
+    ],
+    "head": true,
+    "at": [
+     -773.06,
+     402.26
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "stop_line_off",
+    "x": -767.04,
+    "y": 397.8,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line reads clearly in June"
+   },
+   {
     "id": "3893616890@*",
     "node": 3893616890,
     "head": false,
@@ -12510,6 +12731,16 @@
     "y": 1072.34,
     "answer": "false: no head here",
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "4692822395",
+    "node": 4692822395,
+    "head": false,
+    "x": -1640.0,
+    "y": 1675.0,
+    "answer": "no tram signal: Vítězné náměstí's trams go by the right of way",
+    "quote": "Vítězné náměstí doesn't look like having any tram signals, only usual right of way rules apply",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): the node's heads both ways dropped (the southbound afterJunction one and the northbound platform head 40 m south)"
    },
    {
     "id": "4697401117@18+",
@@ -12698,18 +12929,22 @@
     ],
     "head": true,
     "pole": [
-     -1263.99,
-     -516.67
+     -1263.76,
+     -514.64
     ],
     "class": "pole",
     "answer": "elsewhere: click where the head stands",
-    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:576713), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the answer's place is the head on its arm over the lane; the mast it hangs from stands here",
     "poleClass": "survey",
     "poleKept": false,
     "poleAnswer": "elsewhere: click where the head stands",
     "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
     "x": -1257.64,
-    "y": -520.28
+    "y": -520.28,
+    "poleWas": [
+     -1263.99,
+     -516.67
+    ]
    },
    {
     "id": "5395804512@572-",
@@ -12751,14 +12986,18 @@
      -495.02
     ],
     "pole": [
-     -1289.2,
-     -500.45
+     -1292.32,
+     -499.76
     ],
     "class": "mapped",
     "x": -1285.51,
     "y": -493.84,
     "answer": "wrong position: click its stop line, then the head",
-    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068); read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:578243), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the answer's place is the head on its arm over the lane; the mast it hangs from stands here",
+    "poleWas": [
+     -1289.2,
+     -500.45
+    ]
    },
    {
     "id": "5395804516@570+",
@@ -12963,6 +13202,26 @@
     "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: on a traffic light pole"
    },
    {
+    "id": "5654374420@738+",
+    "node": 5654374420,
+    "edge": 738,
+    "dir": 1,
+    "toward": [
+     0.1258,
+     -0.9921
+    ],
+    "head": true,
+    "at": [
+     -746.91,
+     429.26
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "stop_line_off",
+    "x": -750.22,
+    "y": 421.95,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line"
+   },
+   {
     "id": "5654378197@98+",
     "node": 5654378197,
     "edge": 98,
@@ -13033,6 +13292,46 @@
     "y": 1703.24,
     "answer": "wrong position: click its stop line, then the head",
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "6324749485@461-",
+    "node": 6324749485,
+    "edge": 461,
+    "dir": -1,
+    "toward": [
+     -0.0773,
+     -0.997
+    ],
+    "head": true,
+    "pole": [
+     -1986.24,
+     934.17
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_in_road",
+    "x": -1983.47,
+    "y": 934.49,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:196710), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it"
+   },
+   {
+    "id": "6324749485@475-",
+    "node": 6324749485,
+    "edge": 475,
+    "dir": -1,
+    "toward": [
+     -0.9994,
+     -0.0348
+    ],
+    "head": true,
+    "pole": [
+     -1959.41,
+     919.28
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_in_road",
+    "x": -1959.17,
+    "y": 918.24,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:191410), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it"
    },
    {
     "id": "663676363@255-",
@@ -13284,6 +13583,34 @@
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
    },
    {
+    "id": "7902283023",
+    "node": 7902283023,
+    "toward": [
+     0.98,
+     -0.21
+    ],
+    "head": false,
+    "x": -5410.0,
+    "y": -126.0,
+    "answer": "no head for trams running east here: OSM's signalled zebra past Vypich's junction; the route from the loop has its signal at the loop's exit",
+    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): one of the four zebra signals that stood in for node 3194304188 once it was dropped"
+   },
+   {
+    "id": "8372979036",
+    "node": 8372979036,
+    "toward": [
+     0.98,
+     -0.21
+    ],
+    "head": false,
+    "x": -5408.0,
+    "y": -119.0,
+    "answer": "no head for trams running east here: OSM's signalled zebra past Vypich's junction; the route from the loop has its signal at the loop's exit",
+    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): one of the four zebra signals that stood in for node 3194304188 once it was dropped"
+   },
+   {
     "id": "8373017819@188+",
     "node": 8373017819,
     "edge": 188,
@@ -13306,6 +13633,20 @@
     "y": -113.73,
     "answer": "wrong position: click its stop line, then the head",
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "8373017867",
+    "node": 8373017867,
+    "toward": [
+     0.98,
+     -0.21
+    ],
+    "head": false,
+    "x": -5411.0,
+    "y": -120.0,
+    "answer": "no head for trams running east here: OSM's signalled zebra past Vypich's junction; the route from the loop has its signal at the loop's exit",
+    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
+    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): one of the four zebra signals that stood in for node 3194304188 once it was dropped"
    },
    {
     "id": "8378773546@*",
@@ -13346,6 +13687,30 @@
     "y": 243.43,
     "answer": "no head in any direction (OSM signalled crossing)",
     "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "8380209866@348+",
+    "node": 8380209866,
+    "edge": 348,
+    "dir": 1,
+    "toward": [
+     0.0702,
+     0.9975
+    ],
+    "head": true,
+    "pole": [
+     -2338.68,
+     360.12
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_in_road",
+    "x": -2337.14,
+    "y": 366.35,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:960367), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): a signal's mast with a warning triangle; read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line on both flights",
+    "at": [
+     -2341.03,
+     359.05
+    ]
    },
    {
     "id": "8457661519@431+",
@@ -13652,6 +14017,26 @@
     "y": 2405.16
    },
    {
+    "id": "9595872924@751+",
+    "node": 9595872924,
+    "edge": 751,
+    "dir": 1,
+    "toward": [
+     -0.0587,
+     -0.9983
+    ],
+    "head": true,
+    "pole": [
+     -755.46,
+     -2191.07
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_in_road",
+    "x": -752.58,
+    "y": -2188.18,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:1383689), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it"
+   },
+   {
     "id": "9595872926@690+",
     "node": 9595872926,
     "edge": 690,
@@ -13676,193 +14061,44 @@
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
    },
    {
-    "id": "4692822395",
-    "node": 4692822395,
-    "head": false,
-    "x": -1640.0,
-    "y": 1675.0,
-    "answer": "no tram signal: Vítězné náměstí's trams go by the right of way",
-    "quote": "Vítězné náměstí doesn't look like having any tram signals, only usual right of way rules apply",
-    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): the node's heads both ways dropped (the southbound afterJunction one and the northbound platform head 40 m south)"
-   },
-   {
-    "id": "249526155",
-    "node": 249526155,
-    "head": false,
-    "x": -1648.29,
-    "y": 1631.52,
-    "answer": "no tram signal: Vítězné náměstí's trams go by the right of way",
-    "quote": "Vítězné náměstí doesn't look like having any tram signals, only usual right of way rules apply",
-    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): OSM's signalled crossing 7 m south of node 4692822395, at the same zebra, stood for it as both heads once that one was dropped"
-   },
-   {
-    "id": "1272589345@921-",
-    "node": 1272589345,
-    "edge": 921,
+    "id": "9595872926@816-",
+    "node": 9595872926,
+    "edge": 816,
     "dir": -1,
     "toward": [
-     -0.9544,
-     -0.2985
+     -0.9999,
+     -0.012
     ],
     "head": true,
-    "at": [
-     -317.38,
-     -1248.17
-    ],
-    "x": -317.38,
-    "y": -1248.17,
-    "answer": "right: the straight-on head from Ječná stands on the island in the fork, its stop line where the build had it",
-    "quote": "karlovo náměstí green was actually right, I just checked the street view",
-    "source": "the maintainer, 2026-12-12 (#1234), on the answers' pictures: the stop line of the build of PR #1248 (921, 11.8), 5.3 m past the crossing with the track from the north; kept from clear_signals"
-   },
-   {
-    "id": "1733591822@662-",
-    "node": 1733591822,
-    "edge": 662,
-    "dir": -1,
-    "toward": [
-     -0.15,
-     -0.989
-    ],
-    "head": false,
-    "x": -1243.0,
-    "y": -2672.0,
-    "answer": "no head for trams running south here: the zebra OSM's signal guards is not on their track",
-    "quote": "smíchovské nádraží doesn't apply, so no head there, because the linked osm crosding isn't reachable in the highlighted track, goes only straight",
-    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): the southbound onDemand head of 27 routes"
-   },
-   {
-    "id": "3194304188@246+",
-    "node": 3194304188,
-    "edge": 246,
-    "dir": 1,
-    "toward": [
-     0.98,
-     0.18
-    ],
-    "head": false,
-    "x": -5418.0,
-    "y": -121.0,
-    "answer": "no head for trams running east here: the route from the loop has its signal at the loop's exit",
-    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
-    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): OSM's road signal past the junction, the one-route junctionEdge head the clearance moved 24 m back into it"
-   },
-   {
-    "id": "8373017867",
-    "node": 8373017867,
-    "toward": [
-     0.98,
-     -0.21
-    ],
-    "head": false,
-    "x": -5411.0,
-    "y": -120.0,
-    "answer": "no head for trams running east here: OSM's signalled zebra past Vypich's junction; the route from the loop has its signal at the loop's exit",
-    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
-    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): one of the four zebra signals that stood in for node 3194304188 once it was dropped"
-   },
-   {
-    "id": "3194304189",
-    "node": 3194304189,
-    "toward": [
-     0.98,
-     -0.21
-    ],
-    "head": false,
-    "x": -5406.0,
-    "y": -125.0,
-    "answer": "no head for trams running east here: OSM's signalled zebra past Vypich's junction; the route from the loop has its signal at the loop's exit",
-    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
-    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): one of the four zebra signals that stood in for node 3194304188 once it was dropped"
-   },
-   {
-    "id": "7902283023",
-    "node": 7902283023,
-    "toward": [
-     0.98,
-     -0.21
-    ],
-    "head": false,
-    "x": -5410.0,
-    "y": -126.0,
-    "answer": "no head for trams running east here: OSM's signalled zebra past Vypich's junction; the route from the loop has its signal at the loop's exit",
-    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
-    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): one of the four zebra signals that stood in for node 3194304188 once it was dropped"
-   },
-   {
-    "id": "8372979036",
-    "node": 8372979036,
-    "toward": [
-     0.98,
-     -0.21
-    ],
-    "head": false,
-    "x": -5408.0,
-    "y": -119.0,
-    "answer": "no head for trams running east here: OSM's signalled zebra past Vypich's junction; the route from the loop has its signal at the loop's exit",
-    "quote": "Vypich from loop is guraded by signal at the loop exit, no more signals in front of the crossing. There's one close signal for the straight through track",
-    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): one of the four zebra signals that stood in for node 3194304188 once it was dropped"
-   },
-   {
-    "id": "1825222358@1989-",
-    "node": 1825222358,
-    "edge": 1989,
-    "dir": -1,
-    "toward": [
-     -0.5279,
-     0.8493
-    ],
-    "head": true,
-    "at": [
-     4440.5,
-     -2389.1
-    ],
-    "x": 4440.5,
-    "y": -2389.1,
-    "answer": "toward the tips of the facing switch behind it: placed where the build of PR #1248 had it, on the switch's leg, it is one head with the other leg's before the switch (one_head, beforeSwitch)",
-    "quote": "Průběžná, Královka can be moved further towards tips",
-    "source": "the maintainer on the stop lines' pictures, 2026-12-13 (#1234): the clearance moved it 5.0 m back from the shallow diamond crossing"
-   },
-   {
-    "id": "12214879658@8+",
-    "node": 12214879658,
-    "edge": 8,
-    "dir": 1,
-    "toward": [
-     0.9965,
-     -0.0832
-    ],
-    "head": true,
-    "at": [
-     -6242.82,
-     -1342.2
-    ],
     "pole": [
-     -6237.28,
-     -1348.37
+     -725.21,
+     -2124.33
     ],
-    "x": -6242.82,
-    "y": -1342.2,
-    "answer": "the head before the switch to Vozovna Motol for trams running east: its stop line 6 m (SIGNAL_BACK) before OSM's signal, which stands 4.6 m before the fork; not at the zebra 46 m back. The head on the cars' pole, OSM's node",
-    "quote": "Motol is correctly removed there. Next signal should be before branching to the depot",
-    "poleQuote": "The Motol case has common traffic light pole for car heads and tram head. They cross paths only on that side and there's stop line for cars so that's why there's signal",
-    "source": "the maintainer on the Braník rules' picture, 2026-12-13 (#1234): the junctionEdge at Motol's zebra stood for this signal until in_junction took it"
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_in_road",
+    "x": -725.26,
+    "y": -2129.76,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:420101), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it"
    },
    {
-    "id": "12214879658@14-",
-    "node": 12214879658,
-    "edge": 14,
-    "dir": -1,
+    "id": "9891950235@657+",
+    "node": 9891950235,
+    "edge": 657,
+    "dir": 1,
     "toward": [
-     -0.997,
-     0.082
+     0.9949,
+     -0.1013
     ],
-    "head": false,
-    "x": -6230.6,
-    "y": -1340.0,
-    "answer": "no head for trams running west: trams and cars cross paths only on the depot's side, past the eastbound track",
-    "quote": "They cross paths only on that side and there's stop line for cars so that's why there's signal",
-    "source": "the maintainer on Motol's depot signal, 2026-12-13 (#1234): the rules stood a keptPastCross for the westbound track from the depot side's common pole"
+    "head": true,
+    "pole": [
+     -691.01,
+     -583.59
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_in_road",
+    "x": -691.61,
+    "y": -580.84,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:350683), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it"
    }
   ]
  },
@@ -16830,6 +17066,27 @@
     "y": -1445.89,
     "how": "placed on the map",
     "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "support_off:catenary_pole:rule:-743549.9,-1042219.4",
+    "x": -742.55,
+    "y": 807.56,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the pole stands there, none where the build had it"
+   },
+   {
+    "id": "support_off:catenary_pole:rule:-743581.0,-1042311.9",
+    "x": -775.26,
+    "y": 714.09,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:810183), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the pole stands there, none where the build had it"
+   },
+   {
+    "id": "support_off:catenary_pole:rule:-744849.1,-1042104.7",
+    "x": -2041.49,
+    "y": 914.32,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:981013), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the pole stands there, none where the build had it"
    }
   ],
   "walls": []
@@ -18657,6 +18914,20 @@
     "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
    },
    {
+    "id": "car@133654160->1478879538",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     -2337.13,
+     379.01
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_in_road",
+    "x": -2338.36,
+    "y": 409.97,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:447145), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it"
+   },
+   {
     "id": "car@1377255493+>8574354931",
     "kind": "car",
     "head": true,
@@ -18785,6 +19056,38 @@
     "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
    },
    {
+    "id": "car@26239252->8390030238",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     -1528.25,
+     869.32
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_in_road",
+    "x": -1526.55,
+    "y": 868.51,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:457851), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it"
+   },
+   {
+    "id": "car@27248715+>8810430",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     -691.01,
+     -583.59
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_in_road",
+    "x": -683.78,
+    "y": -582.25,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:350683), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it; read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line",
+    "stop": [
+     -696.28,
+     -579.34
+    ]
+   },
+   {
     "id": "car@279846360+>245578451",
     "kind": "car",
     "head": true,
@@ -18807,6 +19110,60 @@
     "y": -4948.58,
     "answer": "the stop line elsewhere: click its stop line, then the head",
     "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@285194604+>264494820",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     -572.14,
+     -2844.62
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_off",
+    "x": -584.56,
+    "y": -2822.52,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:479503), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the mast and its lamp seen on both flights; read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line",
+    "stop": [
+     -577.09,
+     -2850.1
+    ]
+   },
+   {
+    "id": "car@299273172+>1014525982",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     -656.28,
+     -571.48
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_in_road",
+    "x": -655.59,
+    "y": -575.79,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:711170), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the surveyed mast W2 carries it; read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line",
+    "stop": [
+     -650.89,
+     -576.26
+    ]
+   },
+   {
+    "id": "car@30096686+>21713476",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     -1233.79,
+     -63.71
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_off",
+    "x": -1236.73,
+    "y": -79.94,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:1291176), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it; read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line",
+    "stop": [
+     -1239.06,
+     -67.66
+    ]
    },
    {
     "id": "car@325516796+>10703830",
@@ -18873,6 +19230,34 @@
     "y": -1517.88,
     "answer": "no head here",
     "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035); note: junction exit"
+   },
+   {
+    "id": "car@425860933+>8810430",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     -684.69,
+     -560.35
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_off",
+    "x": -686.3,
+    "y": -554.35,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:1344212), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the arm over the lanes and its mast seen on both flights"
+   },
+   {
+    "id": "car@4323230+>2100509959",
+    "kind": "car",
+    "head": true,
+    "stop": [
+     -1255.83,
+     -519.43
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "stop_line_off",
+    "x": -1263.76,
+    "y": -514.64,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line"
    },
    {
     "id": "car@4704709->21312340",
@@ -18997,6 +19382,16 @@
     "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
    },
    {
+    "id": "car@483508428+>3676872951",
+    "kind": "car",
+    "head": false,
+    "answer": "as read: there is none here",
+    "class": "head_false",
+    "x": -725.98,
+    "y": -2144.46,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): no stop line is painted on either flight and the mast there carries the pedestrians' signal alone; the place is the crossing's exit side"
+   },
+   {
     "id": "car@483508430+>8778889313",
     "kind": "car",
     "head": false,
@@ -19006,6 +19401,20 @@
     "y": -2267.3,
     "answer": "no head here",
     "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@483508431+>3676872938",
+    "kind": "car",
+    "head": true,
+    "stop": [
+     -742.07,
+     -2195.99
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "stop_line_off",
+    "x": -738.27,
+    "y": -2189.18,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line"
    },
    {
     "id": "car@490744346+>308912945",
@@ -19041,6 +19450,20 @@
     "y": -1816.05,
     "answer": "no head here",
     "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@544563896->8390030238",
+    "kind": "car",
+    "head": true,
+    "stop": [
+     -1544.13,
+     891.22
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "stop_line_off",
+    "x": -1544.96,
+    "y": 883.78,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line"
    },
    {
     "id": "car@591018919+>1119886725",
@@ -19271,6 +19694,34 @@
     "y": -653.92,
     "answer": "no head here",
     "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1014526093>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -691.01,
+     -583.59
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_in_road",
+    "x": -691.61,
+    "y": -580.84,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:350683), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it"
+   },
+   {
+    "id": "walk@r1014526093>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -689.68,
+     -569.41
+    ],
+    "answer": "as read: it stands at the blue mark",
+    "class": "head_in_road",
+    "x": -690.34,
+    "y": -570.98,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:362480), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it"
    },
    {
     "id": "walk@r1042071143>0",
@@ -24264,6 +24715,227 @@
      "R05",
      "605"
     ]
+   }
+  ]
+ },
+ "zebraTracks": {
+  "note": "OSM's painted crossings (`id`, the way) whose zebra a photo shows painted across the tram tracks, read at `at` (x, y in the city frame, tools/geo.py). tools/tile_zebras.py draws their bars over the tracks too; at every other crossing it leaves them out there, as Prague paints some across and some not (the maintainer, 2026-12-23, #1487).",
+  "ways": [
+   {
+    "id": 27628704,
+    "at": [
+     -904.38,
+     423.53
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 27629331,
+    "at": [
+     -744.81,
+     421.65
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 141509442,
+    "at": [
+     -690.55,
+     -575.11
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 141620993,
+    "at": [
+     -1284.12,
+     -500.43
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): worn over the right track; the painted bars lie about 1 m further on than OSM's way"
+   },
+   {
+    "id": 150818772,
+    "at": [
+     -677.21,
+     -560.6
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 150818779,
+    "at": [
+     -1264.56,
+     -521.02
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 200063782,
+    "at": [
+     -1261.3,
+     -312.85
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 200063785,
+    "at": [
+     -1250.25,
+     -176.13
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): bars over the right track in the sun of June; over the left one in the shade they come out averaged along their length, at the same places on both flights"
+   },
+   {
+    "id": 285194609,
+    "at": [
+     -746.9,
+     -2499.35
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): worn bars in the gap of the hatching on both flights"
+   },
+   {
+    "id": 285659780,
+    "at": [
+     -1235.39,
+     197.14
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): worn towards the right kerb"
+   },
+   {
+    "id": 285671875,
+    "at": [
+     -1239.59,
+     -63.84
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): over the left track in the shade the bars show once its light is divided out"
+   },
+   {
+    "id": 285671878,
+    "at": [
+     -1251.77,
+     147.32
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 460312942,
+    "at": [
+     -676.12,
+     -588.34
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 460312944,
+    "at": [
+     -656.58,
+     -578.42
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 466672495,
+    "at": [
+     -1236.77,
+     7.5
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 482067461,
+    "at": [
+     -1125.49,
+     -533.8
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 484793158,
+    "at": [
+     -738.42,
+     541.65
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 581332548,
+    "at": [
+     -1978.24,
+     934.18
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 902730912,
+    "at": [
+     -1958.86,
+     914.0
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 902975040,
+    "at": [
+     -2341.54,
+     379.54
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 927494534,
+    "at": [
+     -747.3,
+     -2188.63
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 927497683,
+    "at": [
+     -749.28,
+     -2246.5
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 927498163,
+    "at": [
+     -743.6,
+     -2106.19
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 927500576,
+    "at": [
+     -747.24,
+     -2031.5
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 927503140,
+    "at": [
+     -744.1,
+     -1766.82
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 927663624,
+    "at": [
+     -725.32,
+     -2135.19
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+   },
+   {
+    "id": 932947677,
+    "at": [
+     -767.68,
+     403.58
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): bars on both flights on the sunlit side; the rest lies in the shade"
    }
   ]
  }
