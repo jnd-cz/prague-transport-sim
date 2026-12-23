@@ -317,7 +317,7 @@ export const supportMaterial = () => (material ||= new THREE.MeshLambertMaterial
 // Supports gathered as parts, ropes and colours, drawn by meshes(). Places in the world's axes: x east, y up, z south.
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
 export class SupportKit {
-  constructor() { this.parts = new Map(); this.ropes = []; }
+  constructor() { this.parts = new Map(); this.ropes = []; this.lines = []; this.fed = new Map(); this.done = new Set(); }
 
   put(key, at, turn, scale, paint) {
     if (!this.parts.has(key)) this.parts.set(key, []);
