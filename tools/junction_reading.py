@@ -1,0 +1,930 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The junctions on and near the tram network read from the orthophoto (#1505): each arm's lanes with their arrows and its
+stop line, which lane may drive where, and what is wrong with the paths the build draws through the junction.
+
+    python -P -E tools/junction_reading.py --plan --data DIR          # the set: plan.json, its counts, all and per line
+    python -P -E tools/junction_reading.py --draw 18 --seed 1505      # a sample's numbers, drawn from the plan by a seed
+    python -P -E tools/junction_reading.py --pictures 1-40            # NNNN.jpg, NNNN.build-K.jpg, NNNN.json (--fetch: missing tiles)
+    python -P -E tools/junction_reading.py --check read/A-001.json    # is a reader's file well formed; what is wrong, by junction
+    python -P -E tools/junction_reading.py --agree A B                # two readers' records against each other, by field
+    python -P -E tools/junction_reading.py --gather A                 # raw/junction-reading/readings.json.gz, in the city's frame
+    python -P -E tools/junction_reading.py --pack                     # every reader's file, the plan and the draws: readers.json.gz
+    python -P -E tools/junction_reading.py --unpack                   # and back into --out
+
+tools/street_reading.py read the streets between the junctions (#556); this tool reads what lies between their ends.
+
+**The set** (`planned`): the junctions of the lanes' build (tools/junction_areas.py `areas`; no fork, no driveway's node)
+with a track of a timetable's route, on the ground, within NEAR m of the hull of their throats and nodes, that have two
+arms a car may drive between. --data is the folder of the division, the roads, the lanes and what belongs to them (a
+build's try in reports/); what is not there is read from data/.
+
+**A picture** is north up, to scale, its rulers in m from the junction's middle: x to the east, y to the north, a dot
+each 5 m. The plain one names the arms (A, B, ... clockwise from the north) and lays a small ruler across each, SET_BACK m
+outside the line where the build ends the arm's lanes: its metres run to the right as a driver sees it who comes IN by
+that arm. The build's ones lay what we have built over the same photo: the paths, PATHS a picture, each numbered
+(`NNNN.json` is their list: from which arm and lane to which), the survey's kerbs, the tracks and the stop lines.
+Neither says anything about whether the build is right.
+
+**A record** (read/<reader>-<batch>.json): docs/research/junction-reading.md, as each reader had it. `problems` holds a
+file to it: a name or a number the picture's legend does not have is refused.
+
+**The file** (raw/junction-reading/readings.json.gz) is the build's alone; no page loads it.
+"""
+import argparse
+import glob
+import gzip
+import json
+import math
+import os
+import pickle
+import random
+import sys
+from collections import Counter, defaultdict
+
+import numpy as np
+import shapely
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import city_lanes as cl  # noqa: E402
+import junction_paths as jp  # noqa: E402
+from atomic import replacing  # noqa: E402
+
+OUT = os.path.join(ROOT, "reports", "junction-reading")
+RAW = os.path.join(ROOT, "raw", "junction-reading", "readings.json.gz")
+READERS = os.path.join(ROOT, "raw", "junction-reading", "readers.json.gz")
+NEAR = jp.NEAR       # m from a junction's hull to a route's track: on or by the tram's network
+SMALL = ("service", "track", "busway", "living_street")   # (an arm of these is no street's in the counts by size)
+SET_BACK = 4.0       # m outside an arm's throat its ruler lies: the first car's length behind the stop line
+MARGIN = 14.0        # m of the arms a picture shows beyond the hull
+SIDE_PX = 1500       # px: a picture's longest side
+SCALE = 24.0         # px a metre at the most
+FINE = 15.0          # px a metre: under this the junction is cut into parts of PART m as well
+PART = 62.0          # m: a part's side
+PATHS = 10           # paths on one of the build's pictures
+RULER = 40
+YELLOW, CYAN, KERB, TRACK, STOP = (255, 225, 0), (0, 230, 240), (0, 255, 120), (90, 170, 255), (255, 60, 60)
+PATH_COLOURS = ((255, 0, 255), (255, 150, 0), (0, 235, 235), (160, 255, 0), (255, 90, 120), (170, 120, 255),
+                (255, 225, 0), (0, 200, 120), (255, 130, 220), (120, 200, 255))
+KERBS = (5,)         # data/city.zps.json's kinds that bound a road, a sidewalk or an island (`Hranice_dopravní_stavby...`)
+DARK, DARK_SHARE = 60, 0.2
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# the city as built
+
+class City:
+    """The lanes' build read back: its junctions with their arms, and the paths through each as drawn."""
+
+    def __init__(self, data=None, log=print):
+        self.data = data
+        C, R, L = self.load("city.carriageway.json"), self.load("city.roads.json"), self.load("city.lanes.json")
+        if not C["roads"] == R["build"] == L["roads"]:
+            raise SystemExit("junction_reading: the division, the roads and the lanes are of different builds")
+        self.C, self.R, self.doc, self.E = C, R, L, R["edges"]
+        self.P = {ed["e"]: cl.laid(ed["laid"]) if ed.get("laid") else cl.points(self.E["xy"][ed["e"]]) for ed in C["edges"]}
+        self.junctions = self.areas()
+        self.L = {k: L["lanes"][k] for k in ("edge", "dir", "i", "kind", "off", "w", "from", "to")}
+        self.held, self.spans = {}, {}
+        self.lanes_of = defaultdict(list)
+        for ln, e in enumerate(self.L["edge"]):
+            self.lanes_of[e].append(ln)
+        self.stop_of = defaultdict(list)
+        for ln, mm in L["stops"]:
+            self.stop_of[ln].append(mm)
+        self.routes = self.load("city.routes.json")
+        G = self.load("city.graph.json")
+        self.tracks = {k: cl.points(xy) for k, xy in enumerate(G["edges"]["xy"])}
+
+    def load(self, name):
+        p = os.path.join(self.data or "", name)
+        if not self.data or not os.path.exists(p):
+            p = os.path.join(ROOT, "data", name)
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+
+    def areas(self):
+        """`junction_areas.areas`' records of this division: two minutes' work, kept beside the data it was made from."""
+        import junction_areas
+        key = f"{self.doc['build']}-{self.R['build']}"
+        path = os.path.join(self.data or os.path.join(ROOT, "reports"), f"areas-{key}.pickle")
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                return pickle.load(f)
+        ring = cl.ring_edges(self.E)
+        _, _, _, out, _ = junction_areas.areas(self.C, self.R, self.P, ring)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with replacing(path, "wb") as f:
+            pickle.dump(out, f)
+        return out
+
+    def frames(self, e, n):
+        if e not in self.held:
+            self.held[e] = cl.station_frame(self.P[e], n)
+        return self.held[e]
+
+    def span(self, ln):
+        """A lane's middle between its ends, a to b."""
+        if ln not in self.spans:
+            self.spans[ln] = cl.lane_span(self.L, ln, self.P, self.frames, self.L["from"][ln] / 100, self.L["to"][ln] / 100)
+        return self.spans[ln]
+
+    def path(self, k):
+        """The points of path k of the file's connectors, or None: its cubic pieces (`c`, and `k` round an island)."""
+        con = self.doc["connectors"]
+        a, b, c = con["a"][k], con["b"][k], con["c"][5 * k:5 * k + 5]
+        p, q = self.span(a), self.span(b)
+        if len(p) < 2 or len(q) < 2:
+            return None
+        p0, p1 = p[-1 if c[4] & 1 else 0], q[-1 if c[4] & 2 else 0]
+        u = np.linspace(0, 1, 25)[:, None]
+        knots = [(p0, None, np.array(c[:2]) / 10)]
+        for rec in self.knots.get(k, ()):
+            at, i, o = np.array(rec[:2]) / 100, np.array(rec[2:4]) / 10, np.array(rec[4:6]) / 10
+            knots.append((at, i, o))
+        knots.append((p1, np.array(c[2:4]) / 10, None))
+        out = []
+        for (s, _, o), (t, i, _) in zip(knots, knots[1:]):
+            out.append((1 - u) ** 3 * s + 3 * (1 - u) ** 2 * u * (s + o) + 3 * (1 - u) * u ** 2 * (t + i) + u ** 3 * t)
+        return np.concatenate(out)
+
+    @property
+    def knots(self):
+        if not hasattr(self, "_knots"):
+            self._knots = {r[0]: [r[1 + 6 * i:7 + 6 * i] for i in range((len(r) - 1) // 6)] for r in self.doc["connectors"].get("k", ())}
+        return self._knots
+
+    def by_end(self):
+        """{(edge, its end): [(path, whether it leaves that end's lane into the junction)]}."""
+        con, out = self.doc["connectors"], defaultdict(list)
+        for k, (a, b) in enumerate(zip(con["a"], con["b"])):
+            w = con["c"][5 * k + 4]
+            out[(self.L["edge"][a], w & 1)].append((k, True))
+            out[(self.L["edge"][b], w >> 1)].append((k, False))
+        return out
+
+
+def level_of(rec, city):
+    lv = [city.E["level"][e] for a in rec["arms"] for e, _, _ in a["links"]]
+    return Counter(lv).most_common(1)[0][0] if lv else 0
+
+
+def arms_named(rec, centre):
+    """The arms with a link, clockwise from the north: [{"name", "links", "throat", "o", "in" (the way in), "r" (to an
+    incoming driver's right)}]. o: the throat's middle."""
+    out = []
+    for a in rec["arms"]:
+        if not a["links"]:
+            continue
+        p, q = (np.asarray(v, float) for v in a["throat"])
+        o = (p + q) / 2
+        r = (q - p) / (np.hypot(*(q - p)) or 1)
+        # (throat_line runs from the left to the right of the way OUT: an incoming driver's right is the other way)
+        r = -r
+        way = np.array([-r[1], r[0]])
+        out.append({"links": [list(x) for x in a["links"]], "p": p, "q": q, "o": o, "r": r, "in": way, "half": float(np.hypot(*(q - p)) / 2)})
+    out.sort(key=lambda a: math.atan2(a["o"][0] - centre[0], a["o"][1] - centre[1]) % (2 * math.pi))
+    for i, a in enumerate(out):
+        a["name"] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[i]
+    return out
+
+
+def lanes_at(city, arm):
+    """The build's driven lanes at an arm's throat, by the arm's ruler: [(m to an incoming driver's right, lane, "in" /
+    "out" / "both", kind)]."""
+    ends = {(e, end) for e, end, _ in arm["links"]}
+    out = []
+    for e, end in ends:
+        for ln in city.lanes_of.get(e, ()):
+            if cl.KINDS[city.L["kind"][ln]] not in cl.DRIVEN:
+                continue
+            q = city.span(ln)
+            if len(q) < 2:
+                continue
+            p = q[-1] if end else q[0]
+            d = city.L["dir"][ln]
+            way = "both" if d == 0 else "in" if (d > 0) == bool(end) else "out"
+            out.append((round(float((p - arm["o"]) @ arm["r"]), 2), ln, way, cl.KINDS[city.L["kind"][ln]]))
+    return sorted(out)
+
+
+def legend(city, rec, by_end):
+    """A junction as its pictures name it: the arms with the build's lanes by number, and the paths."""
+    nodes = city.R["nodes"]["xy"]
+    h = jp.hull(rec, nodes)
+    c = np.round(np.array(h.centroid.coords[0]), 1)
+    arms = arms_named(rec, c)
+    lane_name, arm_of = {}, {}
+    for a in arms:
+        a["lanes"] = lanes_at(city, a)
+        for way in ("in", "out"):
+            # (numbered from the driver's left: an incoming driver's right is the ruler's, one going out has it on the left)
+            mine = [x for x in a["lanes"] if x[2] in (way, "both")]
+            for i, x in enumerate(mine if way == "in" else mine[::-1]):
+                lane_name[(x[1], way)] = i + 1
+        for e, end, _ in a["links"]:
+            arm_of[(e, end)] = a["name"]
+    paths, seen = [], set()
+    con = city.doc["connectors"]
+    for (e, end) in arm_of:
+        for k, into in by_end.get((e, end), ()):
+            if not into or k in seen:
+                continue
+            seen.add(k)
+            a, b, w = con["a"][k], con["b"][k], con["c"][5 * k + 4]
+            if cl.KINDS[city.L["kind"][a]] not in cl.DRIVEN:
+                continue
+            to = arm_of.get((city.L["edge"][b], w >> 1))
+            paths.append({"k": k, "from": arm_of[(e, end)], "lane": lane_name.get((a, "in")), "to": to, "into": lane_name.get((b, "out"))})
+    paths.sort(key=lambda p: (p["from"], p["lane"] or 0, p["to"] or "~", p["into"] or 0))
+    for i, p in enumerate(paths):
+        p["no"] = i + 1
+    return {"centre": c.tolist(), "hull": h, "arms": arms, "paths": paths}
+
+
+def planned(city, near=NEAR, log=print):
+    """The set as a document: its junctions, the large ones first, the counts by the distance to the track and per line."""
+    xy, by_end, con = city.R["nodes"]["xy"], city.by_end(), city.doc["connectors"]
+    rows, counts, left = [], Counter(), []
+    for rec in city.junctions:
+        if rec["fork"] or rec.get("driveway"):
+            counts["forks and driveways' nodes, no junction of their own"] += 1
+        elif level_of(rec, city) != 0:
+            counts["not on the ground"] += 1
+        else:
+            left.append(rec)
+    for rec, (h, dist, lines) in zip(left, jp.near_lines(left, xy, city.routes, city.tracks, city.load("city.structures.json"))):
+        if dist is None:
+            continue
+        links = {(e, end) for a in rec["arms"] for e, end, _ in a["links"]}
+        n_paths = sum(1 for x in links for k, into in by_end.get(x, ()) if into and cl.KINDS[city.L["kind"][con["a"][k]]] in cl.DRIVEN)
+        if not n_paths or sum(bool(a["links"]) for a in rec["arms"]) < 2:
+            counts["no path a car drives"] += 1
+            continue
+        x0, y0, x1, y1 = h.bounds
+        c = h.centroid
+        cls = Counter(city.R["classes"][city.E["cls"][e]] for e, _ in links)
+        rows.append({"id": f"{round(c.x)},{round(c.y)}", "node": city.R["nodes"]["id"][rec["nodes"][0]], "at": [round(c.x, 1), round(c.y, 1)],
+                     "size": [round(x1 - x0, 1), round(y1 - y0, 1)], "dist": round(dist, 1), "lines": lines,
+                     "arms": sum(bool(a["links"]) for a in rec["arms"]), "paths": n_paths, "service": sum(v for k, v in cls.items() if k in SMALL),
+                     "rec": rec["id"]})
+    for r in rows:
+        for m in (0, 5, 10, 15, 20, 30, 45, 60):
+            counts[f"within {m} m of a track"] += r["dist"] <= m
+            counts[f"within {m} m of a track, three arms or more of streets"] += r["dist"] <= m and r["arms"] - r["service"] >= 3
+    keep = sorted((r for r in rows if r["dist"] <= near), key=lambda r: (-r["arms"] * r["paths"], r["id"]))
+    for i, r in enumerate(keep):
+        r["n"] = i + 1
+    per = Counter(x for r in keep for x in r["lines"])
+    per = dict(sorted(per.items(), key=lambda x: (len(x[0]), x[0])))
+    log(json.dumps(dict(counts), ensure_ascii=False, indent=1))
+    log(f"{len(keep)} junctions within {near:g} m, {sum(r['paths'] for r in keep)} paths; per line "
+        + ", ".join(f"{k} {v}" for k, v in per.items()))
+    return {"near": near, "lanes": city.doc["build"], "roads": city.R["build"], "data": city.data and os.path.basename(city.data),
+            "counts": dict(counts), "per line": per, "junctions": keep}
+
+
+def faults(city, log=print):
+    """The survey's check (tools/junction_paths.py) of a lanes' file as it is, without building it again: its counts, and
+    {path: faults}."""
+    import carriageway
+    con, xy = city.doc["connectors"], city.R["nodes"]["xy"]
+    recs = [r for r in city.junctions if not r["fork"] and not r.get("driveway")]
+    near = jp.near_lines(recs, xy, city.routes, city.tracks, city.load("city.structures.json"))
+    of = {(e, end): r["id"] for r in recs for a in r["arms"] for e, end, _ in a["links"]}
+    lines, skip, junction = [], set(), {}
+    for k, a in enumerate(con["a"]):
+        e = city.L["edge"][a]
+        if cl.KINDS[city.L["kind"][a]] not in cl.DRIVEN or city.E["level"][e] != 0 or city.E["level"][city.L["edge"][con["b"][k]]] != 0:
+            skip.add(k)
+        lines.append(None if k in skip else city.path(k))
+        j = of.get((e, con["c"][5 * k + 4] & 1))
+        if j is not None:
+            junction[k] = j
+    tree = shapely.STRtree(np.asarray([shapely.LineString(p) for p in city.tracks.values()], dtype=object))
+    got, seen = jp.check(lines, carriageway.Surface(), tree, jp.outlines(city.load("city.platforms.json")), skip)
+    n = jp.tally(got, seen, junction, {r["id"]: ln for r, (_, _, ln) in zip(recs, near)})
+    log(json.dumps({k: v for k, v in n.items() if not k.startswith("places")}, ensure_ascii=False))
+    return n, got
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# the pictures
+
+class View:
+    """A box of the city drawn north up: its photo, and the pixels of a place given in m from the junction's middle."""
+
+    def __init__(self, photo, centre, box, scale):
+        from PIL import Image
+        self.c, self.scale = np.asarray(centre, float), scale
+        self.x0, self.y0, self.x1, self.y1 = box
+        self.w, self.h = int(round((self.x1 - self.x0) * scale)), int(round((self.y1 - self.y0) * scale))
+        X, Y = np.meshgrid(self.c[0] + self.x0 + (np.arange(self.w) + 0.5) / scale, self.c[1] + self.y1 - (np.arange(self.h) + 0.5) / scale)
+        got = photo.at(X, Y)
+        self.a = None if got is None else np.clip(got, 0, 255).astype(np.uint8)
+        self.Image = Image
+
+    def dark(self):
+        return float((self.a.mean(axis=2) < DARK).mean())
+
+    def px(self, p):
+        """Pixels of places in the city's m."""
+        q = np.asarray(p, float).reshape(-1, 2) - self.c
+        return np.stack([RULER + (q[:, 0] - self.x0) * self.scale, RULER + (self.y1 - q[:, 1]) * self.scale], axis=1)
+
+    def sheet(self, title, a=None):
+        """The photo with its rulers and dots: (image, its pen, a font)."""
+        from PIL import ImageDraw
+
+        import lane_reading
+        im = self.Image.new("RGB", (self.w + 2 * RULER, self.h + 2 * RULER), (20, 20, 20))
+        im.paste(self.Image.fromarray(self.a if a is None else a), (RULER, RULER))
+        d, f = ImageDraw.Draw(im), lane_reading.font(14)
+        d.text((RULER, 4), title, fill=YELLOW, font=f)
+        X, Y = lambda m: RULER + (m - self.x0) * self.scale, lambda m: RULER + (self.y1 - m) * self.scale   # noqa: E731
+        step = 5 if self.scale >= 12 else 10
+        for m in range(math.ceil(self.x0), math.floor(self.x1) + 1):
+            for y0, y1 in ((RULER - (10 if m % 5 == 0 else 5), RULER), (RULER + self.h, RULER + self.h + (10 if m % 5 == 0 else 5))):
+                d.line((X(m), y0, X(m), y1), fill=YELLOW)
+            if m % step == 0:
+                d.text((X(m), RULER + self.h + 12), str(m), fill=YELLOW, font=f, anchor="ma")
+                d.text((X(m), RULER - 12), str(m), fill=YELLOW, font=f, anchor="mb")
+        for m in range(math.ceil(self.y0), math.floor(self.y1) + 1):
+            for x0, x1 in ((RULER - (10 if m % 5 == 0 else 5), RULER), (RULER + self.w, RULER + self.w + (10 if m % 5 == 0 else 5))):
+                d.line((x0, Y(m), x1, Y(m)), fill=YELLOW)
+            if m % step == 0:
+                d.text((RULER - 12, Y(m)), str(m), fill=YELLOW, font=f, anchor="rm")
+                d.text((RULER + self.w + 12, Y(m)), str(m), fill=YELLOW, font=f, anchor="lm")
+                for x in range(math.ceil(self.x0 / step) * step, math.floor(self.x1) + 1, step):
+                    d.rectangle((X(x) - 1, Y(m) - 1, X(x) + 1, Y(m) + 1), fill=YELLOW)
+        return im, d, f
+
+
+def boxes(box):
+    """(the scale of a picture of the box, the parts it is drawn in as well where that is too small to read)."""
+    x0, y0, x1, y1 = box
+    scale = min(SCALE, SIDE_PX / max(x1 - x0, y1 - y0))
+    if scale >= FINE:
+        return scale, []
+
+    def cuts(a, b):
+        n = max(1, math.ceil((b - a - 6) / (PART - 6)))
+        step = 0 if n == 1 else (b - a - PART) / (n - 1)
+        return [(a, b)] if n == 1 else [(a + i * step, a + i * step + PART) for i in range(n)]
+    return scale, [(xa, ya, xb, yb) for ya, yb in cuts(y0, y1)[::-1] for xa, xb in cuts(x0, x1)]
+
+
+def outlined(d, xy, text, fill, f, anchor="mm"):
+    d.text(tuple(xy), text, fill=fill, font=f, anchor=anchor, stroke_width=3, stroke_fill=(0, 0, 0))
+
+
+def arm_rulers(v, d, f, big, leg):
+    """Each arm's ruler, across it SET_BACK m outside its throat, with its name on the outer side."""
+    for a in leg["arms"]:
+        o = a["o"] - a["in"] * SET_BACK
+        n = int(math.ceil(a["half"]))
+        q = v.px([o - a["r"] * n, o + a["r"] * n])
+        d.line([tuple(q[0]), tuple(q[1])], fill=CYAN)
+        for m in range(-n, n + 1):
+            k = 0.7 if m % 5 == 0 else 0.35
+            t = v.px([o + a["r"] * m, o + a["r"] * m - a["in"] * k])
+            d.line([tuple(t[0]), tuple(t[1])], fill=CYAN, width=2 if m % 5 == 0 else 1)
+            if m % 5 == 0:
+                outlined(d, v.px(o + a["r"] * m - a["in"] * 1.4)[0], str(m), CYAN, f)
+        # (the way in, 1 m a tick, at the ruler's right end: how far on a stop line or a zebra lies)
+        e = o + a["r"] * n
+        q = v.px([e, e + a["in"] * 10])
+        d.line([tuple(q[0]), tuple(q[1])], fill=CYAN)
+        for m in range(1, 11):
+            t = v.px([e + a["in"] * m, e + a["in"] * m - a["r"] * (0.7 if m % 5 == 0 else 0.35)])
+            d.line([tuple(t[0]), tuple(t[1])], fill=CYAN)
+            if m % 5 == 0:
+                outlined(d, v.px(e + a["in"] * m + a["r"] * 0.9)[0], str(m), CYAN, f)
+        outlined(d, v.px(o - a["in"] * 4.0)[0], a["name"], CYAN, big)
+
+
+def arrow_head(d, p, q, fill, size=9):
+    v = np.asarray(q, float) - p
+    v /= np.hypot(*v) or 1
+    r = np.array([-v[1], v[0]])
+    d.polygon([tuple(q + v * size), tuple(q - r * size * 0.55), tuple(q + r * size * 0.55)], fill=fill)
+
+
+def groups_of(paths, most=PATHS):
+    """The paths in the pictures' groups: an entering arm's together, small arms' joined, a large one's cut."""
+    by = defaultdict(list)
+    for p in paths:
+        by[p["from"]].append(p)
+    out = []
+    for arm in sorted(by):
+        got = by[arm]
+        if out and len(out[-1]) + len(got) <= most:
+            out[-1] += got
+        else:
+            out += [got[i:i + most] for i in range(0, len(got), most)]
+    return out
+
+
+class Drawer:
+    """What the pictures lay over the photo, each kind in a tree: the survey's kerbs, the tracks, the stop lines."""
+
+    def __init__(self, city, photo, other=None):
+        self.city, self.photo, self.other = city, photo, other
+        Z = city.load("city.zps.json")
+        self.kerbs = np.asarray([shapely.LineString(np.asarray(ln[3:], float).reshape(-1, 3)[:, :2]) for ln in Z["lines"]
+                                 if ln[1] in KERBS and ln[2] > 1], dtype=object)
+        self.kerb_tree = shapely.STRtree(self.kerbs)
+        self.track = np.asarray([shapely.LineString(p) for p in city.tracks.values()], dtype=object)
+        self.track_tree = shapely.STRtree(self.track)
+
+    def lines(self, v, d, lines, tree, fill, width=1):
+        box = shapely.box(v.c[0] + v.x0, v.c[1] + v.y0, v.c[0] + v.x1, v.c[1] + v.y1)
+        for i in tree.query(box, predicate="intersects").tolist():
+            got = shapely.intersection(lines[i], box)
+            for g in getattr(got, "geoms", [got]):
+                q = shapely.get_coordinates(g)
+                if len(q) > 1:
+                    d.line([tuple(p) for p in v.px(q)], fill=fill, width=width)
+
+    def plain(self, n, leg, box):
+        """[(name, image)]: the junction as the photo has it, with the arms' names and rulers."""
+        import lane_reading
+        big = lane_reading.font(30)
+        scale, parts = boxes(box)
+        out = []
+        for name, b, sc in [("", box, scale)] + [(f".part-{i + 1}", b, SIDE_PX / PART) for i, b in enumerate(parts)]:
+            v = View(self.photo, leg["centre"], b, sc)
+            if v.a is None:
+                return None
+            shots = [(name, None, "")]
+            if v.dark() > DARK_SHARE:
+                shots.append((name + ".lift", lane_reading.lifted(v.a), " (the dark lifted)"))
+                w = View(self.other, leg["centre"], b, sc) if self.other else None
+                if w is not None and w.a is not None:
+                    shots.append((name + ".summer", w.a, " (summer 2024: older paint, trees in leaf)"))
+            for nm, a, say in shots:
+                im, d, f = v.sheet(f"{n}{nm}{say}", a)
+                arm_rulers(v, d, f, big, leg)
+                out.append((nm, im))
+        return out
+
+    def build(self, n, leg, box):
+        """[(name, image)]: the build over the photo, PATHS paths a picture, framed to them."""
+        import lane_reading
+        city, out = self.city, []
+        big = lane_reading.font(22)
+        c = np.asarray(leg["centre"])
+        for g, group in enumerate(groups_of(leg["paths"])):
+            pts = {p["no"]: city.path(p["k"]) for p in group}
+            got = [q for q in pts.values() if q is not None]
+            if not got:
+                continue
+            al = np.concatenate(got) - c
+            lo, hi = al.min(axis=0) - 5, al.max(axis=0) + 5
+            mid, half = (lo + hi) / 2, np.maximum((hi - lo) / 2, 17.0)
+            b = (*(mid - half), *(mid + half))
+            v = View(self.photo, c, b, min(SCALE + 6, SIDE_PX / float(2 * half.max())))
+            if v.a is None:
+                return None
+            a = v.a
+            if v.dark() > DARK_SHARE:
+                a = lane_reading.lifted(v.a)
+            im, d, f = v.sheet(f"{n}.build-{g + 1}: paths " + ", ".join(str(p["no"]) for p in group), a)
+            self.lines(v, d, self.kerbs, self.kerb_tree, KERB)
+            self.lines(v, d, self.track, self.track_tree, TRACK)
+            for arm in leg["arms"]:
+                for _, ln, way, _ in arm["lanes"]:
+                    q = city.span(ln)
+                    if way != "out":
+                        for l2, mm in ((ln, mm) for mm in city.stop_of.get(ln, ())):
+                            self.stop(v, d, l2, mm)
+                    d.line([tuple(p) for p in v.px(q)], fill=CYAN)
+                outlined(d, np.clip(v.px(arm["o"] - arm["in"] * 3)[0], RULER + 14, [RULER + v.w - 14, RULER + v.h - 14]), arm["name"], CYAN, big)
+            used = []
+            for i, p in enumerate(group):
+                q = pts[p["no"]]
+                if q is None:
+                    continue
+                col = PATH_COLOURS[i % len(PATH_COLOURS)]
+                x = v.px(q)
+                d.line([tuple(t) for t in x], fill=col, width=2)
+                arrow_head(d, x[-3], x[-1], col)
+                s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(x, axis=0).T))])
+                best = None
+                for share in (0.5, 0.38, 0.62, 0.28, 0.72, 0.18, 0.82, 0.1):
+                    at = np.array([np.interp(s[-1] * share, s, x[:, 0]), np.interp(s[-1] * share, s, x[:, 1])])
+                    room = min([np.hypot(*(at - u)) for u in used] or [99])
+                    if best is None or room > best[0] + 1:
+                        best = (room, at)
+                    if room > 24:
+                        break
+                used.append(best[1])
+                outlined(d, best[1], str(p["no"]), col, lane_reading.font(17))
+            out.append((f".build-{g + 1}", im))
+        return out
+
+    def stop(self, v, d, ln, mm):
+        """The build's stop line across a lane."""
+        city = self.city
+        e, m = city.L["edge"][ln], mm / 1000
+        q = city.span(ln)
+        p = q[-1] if city.L["dir"][ln] > 0 else q[0]
+        t = cl.tangent(city.P[e], cl.along(city.P[e]), m)
+        r = np.array([t[1], -t[0]]) * 1.5
+        x = v.px([p - r, p + r])
+        d.line([tuple(x[0]), tuple(x[1])], fill=STOP, width=3)
+
+
+def frame_of(leg):
+    x0, y0, x1, y1 = leg["hull"].bounds
+    c = leg["centre"]
+    return (x0 - c[0] - MARGIN, y0 - c[1] - MARGIN, x1 - c[0] + MARGIN, y1 - c[1] + MARGIN)
+
+
+def pictures(city, doc, only, fetch=False, out=OUT, log=print):
+    import lane_marks
+    photo = lane_marks.Photo(flight=doc.get("flight", "leafoff"), fetch=fetch, log=log)
+    other = lane_marks.Photo(flight="summer", fetch=fetch, log=log)
+    drawer, by_end = Drawer(city, photo, other), city.by_end()
+    recs = {r["id"]: r for r in city.junctions}
+    os.makedirs(out, exist_ok=True)
+    done, missing, shots = 0, [], 0
+    for j in doc["junctions"]:
+        if j["n"] not in only:
+            continue
+        leg = legend(city, recs[j["rec"]], by_end)
+        box = frame_of(leg)
+        a, b = drawer.plain(j["n"], leg, box), drawer.build(j["n"], leg, box)
+        if a is None or b is None:
+            missing.append(j["n"])
+            continue
+        for old in glob.glob(os.path.join(out, f"{j['n']:04d}.*")):
+            os.remove(old)
+        for name, im in a + b:
+            im.save(os.path.join(out, f"{j['n']:04d}{name}.jpg"), quality=90)
+        save(os.path.join(out, f"{j['n']:04d}.json"), told(j, leg, [n for n, _ in a], [n for n, _ in b]))
+        done, shots = done + 1, shots + len(a) + len(b)
+    log(f"{done} junctions, {shots} pictures in {out}; tiles fetched {photo.asked} leaf-off, {other.asked} summer"
+        + (f"; a tile missing at {missing} (--fetch)" if missing else ""))
+    return missing
+
+
+def told(j, leg, plain, build):
+    """What a reader is told of a junction besides its pictures, and what `problems` and `gather` need of it."""
+    return {"n": j["n"], "id": j["id"], "centre": leg["centre"],
+            "plain": [f"{j['n']:04d}{x}.jpg" for x in plain], "build": [f"{j['n']:04d}{x}.jpg" for x in build],
+            "arms": {a["name"]: {"half": round(a["half"], 1), "o": np.round(a["o"], 2).tolist(), "in": np.round(a["in"], 4).tolist()} for a in leg["arms"]},
+            "paths": [[p["no"], p["from"], p["lane"], p["to"], p["into"]] for p in leg["paths"]],
+            "k": [p["k"] for p in leg["paths"]]}
+
+
+def ranged(text):
+    out = set()
+    for x in text.split(","):
+        a, _, b = x.partition("-")
+        out |= set(range(int(a), int(b or a) + 1))
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# the readings
+
+QUALITY = ("clear", "partly", "unreadable")
+KINDS = ("drive", "bus", "rails", "tram", "cycle", "parking", "shoulder", "median", "platform")
+DRIVEN = ("drive", "bus", "rails")
+WAYS = ("in", "out", "both", "-")
+BASIS = ("paint", "kerb", "cars", "rails", "guess")
+ARROWS = ("left", "through", "right", "left+through", "through+right", "left+right", "all", "none", "?")
+ISLANDS = ("refuge", "traffic", "green", "platform")
+MOVE_BASIS = ("arrow", "line", "cars", "shape")
+NEVER = ("arrow", "line", "one-way", "island")
+FAULTS = ("kerb", "corner", "island", "platform", "oncoming", "tram", "kink", "s-bend", "wide", "tight", "lane", "forbidden", "other")
+# (the maintainer's three classes of #1505)
+CLASSES = {"kerb": "through a kerb", "corner": "through a kerb", "island": "through an obstacle", "platform": "through an obstacle",
+           "kink": "unnatural shape", "s-bend": "unnatural shape", "wide": "unnatural shape", "tight": "unnatural shape"}
+LANE_MIN, LANE_MAX = 2.0, 7.0    # m: a car lane narrower or wider than this is refused
+PAST = 4.0                       # m past a ruler's end a strip may reach
+
+
+def number(*v):
+    return all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in v)
+
+
+def lanes_read(arm, way):
+    """An arm's driven strips of a way ("in", "out"), each from its driver's left."""
+    got = [s for s in arm.get("strips", ()) if s[0] in DRIVEN and s[1] in (way, "both")]
+    return got if way == "in" else got[::-1]
+
+
+def arm_problems(name, a, half):
+    out, last = [], None
+    if a.get("q") not in QUALITY:
+        out.append(f"{name}: q {a.get('q')!r}")
+    if not a.get("strips") and a.get("q") != "unreadable":
+        out.append(f"{name}: no strips")
+    for s in a.get("strips", ()):
+        if not (isinstance(s, list) and len(s) == 6 and s[0] in KINDS and s[1] in WAYS and number(s[2], s[3]) and s[2] < s[3] and s[4] in BASIS):
+            out.append(f"{name}: strip {s}")
+            continue
+        inward = s[0] in DRIVEN and s[1] in ("in", "both")
+        if (s[5] not in ARROWS) if inward else s[5] != "":
+            out.append(f"{name}: arrow {s[5]!r} of {s[:2]}")
+        if s[0] in DRIVEN and (s[1] == "-" or not LANE_MIN <= s[3] - s[2] <= LANE_MAX):
+            out.append(f"{name}: a lane of {s[3] - s[2]:.1f} m, way {s[1]}")
+        if s[2] < -half - PAST or s[3] > half + PAST:
+            out.append(f"{name}: strip {s[:4]} past the ruler ({half} m either way)")
+        if last is not None and abs(s[2] - last) > 0.35:
+            out.append(f"{name}: strip {s[:4]} does not begin where the last ends ({last})")
+        last = s[3]
+    for x in a.get("stop", ()):
+        if not (isinstance(x, list) and len(x) == 3 and number(*x) and x[0] < x[1]):
+            out.append(f"{name}: stop line {x}")
+    for x in a.get("zebra", ()):
+        if not (isinstance(x, list) and len(x) == 4 and number(*x) and x[0] < x[1] and x[2] < x[3]):
+            out.append(f"{name}: zebra {x}")
+    if a.get("signal") not in (0, 1):
+        out.append(f"{name}: signal {a.get('signal')!r}")
+    return out
+
+
+def problems(r, leg):
+    """What is wrong with one junction's record against its legend (NNNN.json), as sentences; [] when it holds."""
+    out = []
+    if r.get("quality") not in QUALITY:
+        out.append(f"quality {r.get('quality')!r}")
+    arms = r.get("arms") or {}
+    if set(arms) != set(leg["arms"]):
+        out.append(f"arms {sorted(arms)}, the picture has {sorted(leg['arms'])}")
+    known = {k: v for k, v in arms.items() if k in leg["arms"]}
+    for k, a in known.items():
+        out += arm_problems(k, a, leg["arms"][k]["half"])
+    n_in = {k: len(lanes_read(a, "in")) for k, a in known.items()}
+    n_out = {k: len(lanes_read(a, "out")) for k, a in known.items()}
+    pairs = set()
+    for m in r.get("moves", ()):
+        if not (isinstance(m, list) and len(m) == 5 and m[0] in n_in and m[2] in n_in and number(m[1], m[3]) and m[4] in MOVE_BASIS):
+            out.append(f"move {m}")
+        elif not 1 <= m[1] <= n_in[m[0]]:
+            out.append(f"move {m}: arm {m[0]} has {n_in[m[0]]} lanes in")
+        elif not (0 <= m[3] <= n_out[m[2]] and n_out[m[2]]):
+            out.append(f"move {m}: arm {m[2]} has {n_out[m[2]]} lanes out")
+        else:
+            pairs.add((m[0], m[2]))
+    for m in r.get("never", ()):
+        if not (isinstance(m, list) and len(m) == 3 and m[0] in arms and m[1] in arms and m[2] in NEVER):
+            out.append(f"never {m}")
+        elif (m[0], m[1]) in pairs:
+            out.append(f"never {m}: a move drives it")
+    numbers = {str(p[0]) for p in leg["paths"]}
+    paths = r.get("paths") or {}
+    if set(paths) != numbers:
+        out.append(f"paths missing {sorted(numbers - set(paths), key=int)}, not in the pictures {sorted(set(paths) - numbers)}")
+    for k, faults in paths.items():
+        for x in faults if isinstance(faults, list) else [faults]:
+            if not (isinstance(x, list) and len(x) == 3 and x[0] in FAULTS and number(x[1], x[2])):
+                out.append(f"path {k}: {x}")
+    for m in r.get("missing", ()):
+        if not (isinstance(m, list) and len(m) == 3 and (m[0], m[2]) in pairs):
+            out.append(f"missing {m}: no such move")
+    for x in r.get("islands", ()):
+        if not (isinstance(x, list) and len(x) == 5 and number(*x[:4]) and x[0] <= x[2] and x[1] <= x[3] and x[4] in ISLANDS):
+            out.append(f"island {x}")
+    return out
+
+
+def legend_of(n, out=OUT):
+    with open(os.path.join(out, f"{n:04d}.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def reader(name, out=OUT):
+    """{junction: record} of a reader's files, and what each was refused for (`problems`)."""
+    got, refused = {}, {}
+    for path in sorted(glob.glob(os.path.join(out, "read", f"{name}-*.json"))):
+        with open(path, encoding="utf-8") as f:
+            for r in json.load(f)["junctions"]:
+                bad = problems(r, legend_of(r["n"], out))
+                (refused if bad else got)[r["n"]] = bad or r
+    return got, refused
+
+
+def turn_kind(leg, a, b):
+    """"left", "through", "right" of the way from arm a to arm b, by the arms' directions."""
+    u, w = np.asarray(leg["arms"][a]["in"]), -np.asarray(leg["arms"][b]["in"])
+    ang = math.degrees(math.atan2(u[0] * w[1] - u[1] * w[0], u @ w))
+    return "through" if abs(ang) <= 35 else "left" if ang > 0 else "right"
+
+
+def fields(r, leg):
+    """A record as the fields two readers are held to: {field: {key: value}}; a key one of them lacks is a difference."""
+    F = defaultdict(dict)
+    for k, a in r["arms"].items():
+        if a["q"] == "unreadable":
+            continue
+        for way in ("in", "out"):
+            got = lanes_read(a, way)
+            F[f"lanes {way}"][k] = len(got)
+            if way == "in":
+                F["arrows"][k] = [s[5] for s in got]
+            F["lane places"][k + way] = [round((s[2] + s[3]) / 2, 2) for s in got]
+        F["bus lane"][k] = sum(s[0] == "bus" for s in a["strips"])
+        F["cycle strip"][k] = sum(s[0] == "cycle" for s in a["strips"])
+        F["tracks under the ruler"][k] = any(s[0] in ("tram", "rails") for s in a["strips"])
+        F["stop line"][k] = bool(a.get("stop"))
+        F["zebra"][k] = bool(a.get("zebra"))
+        F["signal seen"][k] = a.get("signal")
+        if a.get("stop"):
+            F["stop line's place"][k] = float(np.mean([x[2] for x in a["stop"]]))
+    pairs = {(m[0], m[2]) for m in r["moves"]}
+    for a in r["arms"]:
+        for b in r["arms"]:
+            if a != b:
+                F["way allowed"][a + b] = (a, b) in pairs
+                if (a, b) in pairs:
+                    F["from which lanes"][a + b] = sorted({m[1] for m in r["moves"] if (m[0], m[2]) == (a, b)})
+                    if turn_kind(leg, a, b) == "left":
+                        lanes = F["from which lanes"][a + b]
+                        F["left turn's own lane"][a + b] = all(not any(m[0] == a and m[1] == x and m[2] != b for m in r["moves"]) for x in lanes)
+    for k, faults in r["paths"].items():
+        names = {x[0] for x in faults}
+        F["path right"][k] = not names
+        for cls in sorted(set(CLASSES.values())):
+            F["path " + cls][k] = any(CLASSES.get(x) == cls for x in names)
+        F["path forbidden"][k] = "forbidden" in names
+        F["path on the wrong lane"][k] = "lane" in names
+    return F
+
+
+def same(field, x, y):
+    if field == "lane places":
+        return len(x) == len(y) and all(abs(a - b) <= 0.5 for a, b in zip(x, y))
+    if field == "stop line's place":
+        return abs(x - y) <= 1.0
+    if field == "arrows":
+        return len(x) == len(y) and all(a == b or "?" in (a, b) for a, b in zip(x, y))
+    return x == y
+
+
+def agree(one, two, legs, log=print):
+    """Two readers' records of the same junctions, field by field: {field: {"n", "same", "one", "two", "both"}} (one, two,
+    both: how many each says yes to, where the field is a yes or no: agreement on a rare thing is read there)."""
+    T, off = {}, defaultdict(list)
+    for n in sorted(set(one) & set(two)):
+        A, B = fields(one[n], legs[n]), fields(two[n], legs[n])
+        for f in sorted(set(A) | set(B)):
+            t = T.setdefault(f, Counter())
+            for k in sorted(set(A[f]) & set(B[f])):
+                x, y = A[f][k], B[f][k]
+                t["n"] += 1
+                ok = same(f, x, y)
+                t["same"] += ok
+                if isinstance(x, bool):
+                    t["one"] += x
+                    t["two"] += y
+                    t["both"] += x and y
+                if not ok:
+                    off[f].append((n, k, x, y))
+    for f, t in T.items():
+        log(f"{f:28} {t['same']:5} of {t['n']:5}  {100 * t['same'] / max(1, t['n']):5.1f} %"
+            + (f"   yes: {t['one']} / {t['two']}, both {t['both']}" if t["one"] or t["two"] else ""))
+    return T, off
+
+
+def checked(path, out=OUT, log=print):
+    with open(path, encoding="utf-8") as f:
+        doc = json.load(f)
+    bad = 0
+    for r in doc["junctions"]:
+        got = problems(r, legend_of(r["n"], out))
+        bad += bool(got)
+        for x in got:
+            log(f"{r['n']}: {x}")
+    log(f"{len(doc['junctions'])} records, {bad} with something wrong")
+    return bad
+
+
+PACKED = ("plan.json", "draws.json")
+
+
+def pack(out=OUT, path=READERS, log=print):
+    """The readers' files, the legends they were read by, the plan and the draws, in one file."""
+    doc = {"read": {}, "legend": {}, "files": {}}
+    for p in sorted(glob.glob(os.path.join(out, "read", "*.json"))):
+        with open(p, encoding="utf-8") as f:
+            doc["read"][os.path.basename(p)] = got = json.load(f)
+        for r in got["junctions"]:
+            doc["legend"].setdefault(str(r["n"]), legend_of(r["n"], out))
+    for name in PACKED:
+        if os.path.exists(os.path.join(out, name)):
+            with open(os.path.join(out, name), encoding="utf-8") as f:
+                doc["files"][name] = json.load(f)
+    squeezed(path, doc)
+    log(f"{len(doc['read'])} files, {len(doc['legend'])} junctions: {os.path.relpath(path, ROOT)}, {os.path.getsize(path)} bytes")
+
+
+def squeezed(path, doc):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    body = json.dumps(doc, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    with replacing(path, "wb") as f:
+        f.write(gzip.compress(body, 9, mtime=0))
+
+
+def unpack(out=OUT, path=READERS, log=print):
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        doc = json.load(f)
+    for name, got in doc["read"].items():
+        save(os.path.join(out, "read", name), got)
+    for n, leg in doc["legend"].items():
+        save(os.path.join(out, f"{int(n):04d}.json"), leg)
+    for name, got in doc["files"].items():
+        save(os.path.join(out, name), got)
+    log(f"{len(doc['read'])} files, {len(doc['legend'])} junctions into {out}")
+
+
+def gather(names, out=OUT, path=RAW, log=print):
+    """The build's file: each junction's first valid record of the readers `names`, its arms' places in the city's frame.
+    A record `problems` refuses is left out and counted."""
+    with open(os.path.join(out, "plan.json"), encoding="utf-8") as f:
+        plan = json.load(f)
+    of = {j["n"]: j for j in plan["junctions"]}
+    done, bad = {}, Counter()
+    for name in names:
+        got, refused = reader(name, out)
+        bad[name] += len(refused)
+        for n, r in got.items():
+            if n not in done and r["quality"] != "unreadable":
+                leg = legend_of(n, out)
+                done[n] = {"id": of[n]["id"], "node": of[n]["node"], "centre": leg["centre"], "reader": name, "frames": leg["arms"],
+                           **{k: r[k] for k in ("quality", "arms", "islands", "moves", "never", "note") if k in r},
+                           "paths": {str(k): r["paths"][str(p[0])] for p, k in zip(leg["paths"], leg["k"]) if r["paths"][str(p[0])]},
+                           "missing": r.get("missing", [])}
+    doc = {"format": 1, "flight": plan.get("flight", "leafoff"), "lanes": plan["lanes"], "junctions": [done[n] for n in sorted(done)]}
+    squeezed(path, doc)
+    log(f"{len(done)} junctions of {len(of)} in {os.path.relpath(path, ROOT)}; refused {dict(bad)}")
+    return doc
+
+
+def drawn(plan, k, seed, leave=()):
+    """k junctions of the plan by a seed, none of `leave`."""
+    ids = [j["n"] for j in plan["junctions"] if j["n"] not in set(leave)]
+    return sorted(random.Random(seed).sample(ids, min(k, len(ids))))
+
+
+def save(path, doc):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with replacing(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--data", help="the folder of the lanes' build looked at (else data/)")
+    ap.add_argument("--out", default=OUT)
+    ap.add_argument("--plan", action="store_true")
+    ap.add_argument("--faults", metavar="JSON", help="the lanes' paths held to the survey (tools/junction_paths.py), the counts and each path's written there")
+    ap.add_argument("--pictures", help="1-40,77: the junctions drawn")
+    ap.add_argument("--fetch", action="store_true", help="ask IPR for a tile the cache does not have")
+    ap.add_argument("--draw", type=int, help="that many junctions of the plan by --seed, but for --leave")
+    ap.add_argument("--seed", type=int, default=1505)
+    ap.add_argument("--leave", default="", help="1-40,77: not drawn")
+    ap.add_argument("--check", nargs="+", help="readers' files held to the vocabulary and to their pictures' legends")
+    ap.add_argument("--agree", nargs=2, metavar=("A", "B"))
+    ap.add_argument("--off", action="store_true", help="with --agree: each difference")
+    ap.add_argument("--gather", nargs="+", metavar="READER")
+    ap.add_argument("--pack", action="store_true")
+    ap.add_argument("--unpack", action="store_true")
+    a = ap.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    plan_path = os.path.join(a.out, "plan.json")
+    if a.plan:
+        save(plan_path, planned(City(a.data)))
+    if a.faults:
+        n, got = faults(City(a.data))
+        save(a.faults, {"counts": n, "paths": {str(k): v for k, v in got.items()}})
+    if a.pictures:
+        with open(plan_path, encoding="utf-8") as f:
+            doc = json.load(f)
+        pictures(City(a.data), doc, ranged(a.pictures), a.fetch, a.out)
+    if a.unpack:
+        unpack(a.out)
+    if a.draw:
+        with open(plan_path, encoding="utf-8") as f:
+            print(",".join(str(n) for n in drawn(json.load(f), a.draw, a.seed, ranged(a.leave) if a.leave else ())))
+    if a.check:
+        return int(any([checked(p, a.out) for p in a.check]))
+    if a.agree:
+        one, two = (reader(x, a.out)[0] for x in a.agree)
+        _, off = agree(one, two, {n: legend_of(n, a.out) for n in set(one) & set(two)})
+        if a.off:
+            for f, rows in off.items():
+                for row in rows:
+                    print(f, *row)
+    if a.gather:
+        gather(a.gather, a.out)
+    if a.pack:
+        pack(a.out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

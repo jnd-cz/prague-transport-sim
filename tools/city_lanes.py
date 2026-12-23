@@ -56,7 +56,8 @@ lane's (`c` the first piece's handle and the last's). Counted as suspicious, not
 no room (`cramped`: the next lane starts beside or behind), the sharp turns (under R_TURN, but for a turn right from
 the right lane), the ways straight on moving over NEAR_LINE and WIDE m across their lanes' mean heading, the paths
 over LONG m, the opposite left turns in each other's way (`apart` parts them where the junction has room), those
-still on a fault (by the fault).
+still on a fault (by the fault). Every path as written is held to the survey once more, finely and by the tram line
+(`junction paths held to the survey`, tools/junction_paths.py: #1505).
 **With `--areas`** (the pilots' rules, to be the default once they pass: #1188) the junctions, their inside and the
 lanes' ends are `junction_areas.areas`': every lane of an arm ends at its throat; OSM's turn restrictions close ways
 (`turn_bans`); where lanes part or merge at a fork they are allotted by their side (`fork_lanes`); a link road's own
@@ -1534,6 +1535,22 @@ def fit(parts, lines, own, L, st, surface=None, track=None, judged=None):
     return scaled, first, kept
 
 
+def held_to_survey(found, R, L, pairs, ends, lines, surface, track, platforms, routes, structures, G):
+    """The counts of tools/junction_paths.py for the paths as they are written (#1505): over a kerb, an island or a
+    platform, or of a shape no car drives, by the tram line whose track is at their junction."""
+    import junction_paths as jp
+    E, xy = R["edges"], R["nodes"]["xy"]
+    recs = [r for r in found if not r["fork"] and not r.get("driveway")]
+    near = jp.near_lines(recs, xy, routes, {k: points(x) for k, x in enumerate(G["edges"]["xy"])}, structures)
+    of = {(e, end): r["id"] for r in recs for arm in r["arms"] for e, end, _ in arm["links"]}
+    skip = {c for c, (a, b) in enumerate(pairs) if KINDS[L["kind"][a]] not in DRIVEN
+            or (E.get("level") and (E["level"][L["edge"][a]] or E["level"][L["edge"][b]]))}
+    junction = {c: of.get((L["edge"][a], ends[c][0])) for c, (a, _) in enumerate(pairs)}
+    plats = jp.outlines(platforms)
+    got, seen = jp.check(lines[:len(pairs)], surface, track[1], plats, skip)
+    return jp.tally(got, seen, junction, {r["id"]: n for r, (_, _, n) in zip(recs, near)})
+
+
 def lights(R, H, J, into, head):
     """Each signalled approach's car head and group: (the counts, {lane: group}, the groups, {lane: stop mm},
     {lane: why it has no light at a signalled junction})."""
@@ -2073,6 +2090,8 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         "by the fault, kept": dict(sorted(Counter(n for c in seen for n in kept.get(c, ())).items())),
         "curves kept with other handles": sum(c < len(pairs) for c in scaled),
         "joins kept with other handles": sum(c >= len(pairs) for c in scaled)}
+    if by_area and surface is not None and routes is not None:
+        numbers["junction paths held to the survey"] = held_to_survey(found, R, L, pairs, ends, lines, surface, track, platforms, routes, structures, G)
     lap("junctions")
     numbers["lights"], lane_group, groups_, stops, unlit = lights(R, H, J, into, head)
     lap("lights")

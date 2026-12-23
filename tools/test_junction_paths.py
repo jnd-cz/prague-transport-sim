@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""tools/junction_paths.py: a path over a kerb, an island or a platform is found, one beside it is not, and a shape no car
+drives is told from a turn (#1505).
+
+    python -P -E tools/test_junction_paths.py
+"""
+import os
+import sys
+import unittest
+
+import numpy as np
+import shapely
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import junction_paths as jp  # noqa: E402
+
+
+class Ground:
+    """A road 40 m square with a sidewalk south of y = -10 and an island by its middle; nothing surveyed east of x = 20."""
+
+    def at(self, x, y):
+        out = np.where(y < -10, 2, 1)
+        return np.where((np.abs(x) < 2) & (np.abs(y) < 1), 0, out).astype(np.uint8)
+
+    def covers(self, x, y):
+        return x < 20
+
+
+def line(*p):
+    return np.asarray(p, float)
+
+
+def arc(r, a, b, n=40):
+    t = np.radians(np.linspace(a, b, n))
+    return np.stack([r * np.cos(t), r * np.sin(t)], axis=1)
+
+
+class Paths(unittest.TestCase):
+    def faults(self, q, **kw):
+        got, seen = jp.check([q], Ground(), **kw)
+        self.assertEqual(seen, [0])
+        return set(got.get(0, ()))
+
+    def test_beside_everything(self):
+        self.assertEqual(self.faults(line((-15, 5), (15, 5))), set())
+
+    def test_the_middle_over_an_island(self):
+        self.assertEqual(self.faults(line((-15, 0), (15, 0))), {"middle over an island or green"})
+
+    def test_a_track_body_is_no_island(self):
+        track = shapely.STRtree([shapely.LineString([(0, -20), (0, 20)])])
+        self.assertEqual(self.faults(line((-15, 0), (15, 0)), tracks=track), set())
+
+    def test_a_cars_side_over_a_kerb(self):
+        self.assertEqual(self.faults(line((-15, -9.5), (15, -9.5))), {"side over a sidewalk"})
+        self.assertEqual(self.faults(line((-15, -9), (15, -9))), set())
+
+    def test_a_platform(self):
+        self.assertEqual(self.faults(line((-15, 5), (15, 5)), platforms=[shapely.box(-3, 4, 3, 6)]), {"over a stop's platform"})
+
+    def test_a_lane_that_ends_off_the_road_is_its_lanes_fault(self):
+        self.assertEqual(self.faults(line((-15, -10.4), (-15, 5))), {"lane's end off the road"})
+
+    def test_off_the_survey_is_not_looked_at(self):
+        got, seen = jp.check([line((0, 5), (30, 5)), None], Ground())
+        self.assertEqual((got, seen), ({}, []))
+
+    def test_shapes(self):
+        self.assertEqual(self.faults(line((-10, 3), (0, 3), (0, 14))), {"kink"})
+        self.assertEqual(self.faults(arc(8, 0, 90) + 5), set())          # (a turn)
+        x = np.linspace(-12, 12, 60)
+        self.assertIn("s-bend", self.faults(np.stack([x, 5 + 3 * np.tanh(x / 3)], axis=1)))
+
+    def test_a_shift_over_one_lane_is_no_s_bend(self):
+        x = np.linspace(-15, 15, 60)
+        self.assertEqual(self.faults(np.stack([x, 6 + 1.6 * np.tanh(x / 8)], axis=1)), set())
+
+
+class Tally(unittest.TestCase):
+    def test_per_line(self):
+        n = jp.tally({0: {"kink": (1, 2)}, 1: {"side over a sidewalk": (3, 4)}}, [0, 1, 2], {0: 7, 1: 8, 2: 9}, {7: ["9"], 8: ["9", "22"], 9: []})
+        self.assertEqual(n["all junctions"]["paths"], 3)
+        self.assertEqual(n["junctions on the tram network"]["paths"], 2)
+        self.assertEqual((n["per line"]["9"]["with an obstacle's fault"], n["per line"]["9"]["kink"], n["per line"]["22"]["kink"]), (1, 1, 0))
+        self.assertEqual(n["places on the tram network, the first of each"]["kink"], [[0, 1, 2]])
+
+
+class Near(unittest.TestCase):
+    def test_a_junction_by_a_route(self):
+        rec = {"nodes": [0], "arms": [{"throat": (np.array([-5., 5.]), np.array([5., 5.]))}, {"throat": (np.array([-5., -5.]), np.array([5., -5.]))}]}
+        routes = {"routes": [{"route": "9", "edges": [[0, 1]]}, {"route": "17", "edges": [[1, 1]]}]}
+        tracks = {0: line((15, -50), (15, 50)), 1: line((40, -50), (40, 50))}
+        (h, d, lines), = jp.near_lines([rec], [0, 0], routes, tracks)
+        self.assertEqual((d, lines), (10.0, ["9"]))
+        (h, d, lines), = jp.near_lines([rec], [0, 0], routes, tracks, {"tunnels": [[[0, 100]], []]})
+        self.assertEqual((d, lines), (35.0, []))
+
+
+if __name__ == "__main__":
+    unittest.main()
