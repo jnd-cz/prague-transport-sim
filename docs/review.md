@@ -240,18 +240,26 @@ the photo and the pins stand on it.
 `?line=city&review=reports/review/first-rides.json` asks about what the two first rides pass (#1487, the beta's gate 4):
 each card is a place where the build was read wrong on IPR's photo, ours marked yellow and the place read blue, with
 the class of the fault and the rule that makes it. `tools/route_review.py` draws the close-ups (`--pictures`; `--lift`
-draws a shaded street with its dark lifted), brings the readers' files together and draws the sheets for a second
+takes a street's shade out: the light over it divided out, the marks sharpened; `--flight summer` draws June 2024 beside
+April 2026, for what a crown or a shadow hides on one of them), brings the readers' files together and draws the sheets for a second
 reading (`--gather`), counts the faults by class and by rule (`--table`) and writes the set (`--cards`): every card that
 asks for a place's fact, and of the others ten a rule ([Review findings files](#review-findings-files)). `--gaps N` draws N of
 the gaps the overhead line's rule fills elsewhere in the city, to hold a finding of the two routes against other
 streets. It reads the photo's tiles this machine holds and asks IPR for others only with `--fetch`.
 
 `--import` takes the answers with a place into `data/truth.json`: a head's pole or stop line (`tramSignals`,
-`streetHeads`; a pole it replaces stays as `poleWas`, and one read within 1 m of a surveyed signal stands on the survey's point) and an overhead-line pole (`tractionPoles`). A head is taken out
+`streetHeads`; a pole it replaces stays as `poleWas`), an overhead-line pole (`tractionPoles`) and a crossing painted over
+the tracks (`zebraTracks`, by OSM's way, which `tools/tile_zebras.py` reads). A pole read within 1 m of one of the archive's
+stands on the archive's point (`raw/dtmpoints/city.json`), and the fact names it. A head is taken out
 only by a card that read no signal there (`head_false`). No fact comes of a card whose place is not the marked thing's
 own (a missing head's neighbours, a doubled head, a pole's arm), of a pole the survey has, or of a place the second
 reading held (`held`: the photo displaces a bridge's deck). Those confirm or refute a reading for the rule to mend.
 The last sentence of a card says which it is.
+
+**Settled on the photo.** What the photo shows is settled without asking (the maintainer, 2026-12-23): `reports/route-review/settled.json`
+names each reading that held when looked at again enlarged on both flights, with what settled it. `--cards` puts those under
+`settled` in the set and asks only for the rest; `--import` writes their facts with a source that says they were read on
+the photo, not answered. An answer of the maintainer's to the same card goes before it.
 
 ### Structure heights
 

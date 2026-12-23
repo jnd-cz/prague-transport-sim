@@ -104,12 +104,18 @@ class Reading(unittest.TestCase):
         x, y = w.at(R.LONG + 10)
         self.assertLess(math.dist((x, y), (100.0 + 0.6 * (R.LONG / 2 + 10), 200.0 + 0.8 * (R.LONG / 2 + 10))), 1e-6)
 
-    def test_the_dark_is_lifted_and_the_light_stays(self):
+    def test_a_streets_shade_is_taken_out(self):
+        """A painted bar in deep shade stands out from its street nearly as it does in the sun."""
         import numpy as np
-        got = R.lifted(np.array([[0, 20, 128, 255]], dtype=np.uint8))[0]
-        self.assertEqual((got[0], got[3]), (0, 255))
-        self.assertGreater(got[1], 60)
-        self.assertTrue(all(a < b for a, b in zip(got, got[1:])))
+        road = np.full((240, 480, 3), 110, dtype=np.uint8)
+        road[60:180, 60:72] = road[60:180, 420:432] = 190
+        road[:, :240] = (road[:, :240] * 0.15).astype(np.uint8)
+        got = R.lifted(road).astype(int)
+        step = lambda x: int(got[120, x + 6, 0] - got[120, x + 40, 0])  # noqa: E731
+        self.assertEqual((got.shape, R.lifted(road).dtype), (road.shape, np.uint8))
+        self.assertLess(int(road[120, 66, 0]) - int(road[120, 100, 0]), 15)    # (as the photo holds it)
+        self.assertGreater(step(60), 0.6 * step(420))
+        self.assertLess(abs(int(got[20, 120, 0]) - int(got[20, 360, 0])), 40)
 
     def test_a_tile_is_fetched_only_when_asked(self):
         """The photo is the held tiles' unless --fetch says so (AGENTS.md: a fetch is put to the maintainer first)."""
@@ -121,7 +127,7 @@ class Reading(unittest.TestCase):
 class Gather(unittest.TestCase):
     def gather(self, faults, checked=None):
         with tempfile.TemporaryDirectory() as t:
-            return R.gather(folder(t, faults, checked), **QUIET)
+            return R.gather(folder(t, faults, checked), points=[], **QUIET)
 
     def test_a_fault_two_pictures_show_is_one_the_surer_reading_kept(self):
         got = self.gather([fault(0, "head_in_road", [CAR["id"]], "maybe", sure="low"),
@@ -151,9 +157,22 @@ class Gather(unittest.TestCase):
                 d["things"]["U1"] = {"id": "dtmp:1", "x": 100.0 + right, "y": 200.0, "s": 5.0}
                 with open(path, "w", encoding="utf-8") as f:
                     json.dump(d, f)
-                by = {f["class"]: f for f in R.gather(t, **QUIET)["faults"]}
+                by = {f["class"]: f for f in R.gather(t, points=[], **QUIET)["faults"]}
             self.assertEqual((by["head_in_road"]["place"], by["head_in_road"].get("onSurvey")), (want, on))
             self.assertEqual(by["stop_line_off"]["place"], [100.0, 200.0])    # (a line is painted, no pole's)
+
+    def test_a_pole_read_beside_the_archives_stands_on_it(self):
+        """A signal before a pole for a head, a pole alone for the wire; what the second reading placed too."""
+        points = [(100.3, 200.0, 606010, "dtmp:pole"), (100.7, 200.0, 605250, "dtmp:signal"), (90.0, 205.5, 605250, "dtmp:other")]
+        faults = [fault(0, "head_off", [CAR["id"]], real=[1328, 500]), fault(0, "support_missing", [], real=[1128, 400])]
+        with tempfile.TemporaryDirectory() as t:
+            by = {f["class"]: f for f in R.gather(folder(t, faults), points=points, **QUIET)["faults"]}
+            self.assertEqual((by["head_off"]["place"], by["head_off"]["onSurvey"], by["head_off"]["readAt"]), ([100.7, 200.0], "dtmp:signal", [100.0, 200.0]))
+            self.assertEqual((by["support_missing"]["place"], by["support_missing"].get("onSurvey")), ([90.0, 205.0], None))
+        with tempfile.TemporaryDirectory() as t:
+            checked = {by["head_off"]["id"]: {"place": [100.2, 200.4]}}
+            f = next(f for f in R.gather(folder(t, faults, checked), points=points[:1], **QUIET)["faults"] if f["class"] == "head_off")
+            self.assertEqual((f["place"], f["readAt"]), ([100.3, 200.0], [100.2, 200.4]))
 
     def test_the_second_reading_drops_changes_and_adds(self):
         faults = [fault(0, "head_in_road", [CAR["id"]]), fault(0, "support_false", [GAP["id"]]), fault(0, "head_off", [TRAM["id"]], real=[1400, 400])]
@@ -184,13 +203,13 @@ FIVE = [fault(0, "head_off", [CAR["id"]], real=[1328 + 100, 300]), fault(0, "sto
 def cards_of(faults, checked=None):
     """{class: card} of the faults, one a class."""
     with tempfile.TemporaryDirectory() as t:
-        return {c["fault"]: c for c in R.cards(R.gather(folder(t, faults, checked), **QUIET))}
+        return {c["fault"]: c for c in R.cards(R.gather(folder(t, faults, checked), points=[], **QUIET))}
 
 
 def three(root):
     """The cards of a car's pole off its place, a tram's stop line, a false support and a zebra across the tracks."""
     with tempfile.TemporaryDirectory() as t:
-        got = R.gather(folder(t, FIVE), **QUIET)
+        got = R.gather(folder(t, FIVE), points=[], **QUIET)
     os.makedirs(os.path.join(root, "reports", "review"))
     os.makedirs(os.path.join(root, "reports", "reviews"))
     return R.write_set(got, "g", root, **QUIET)
@@ -277,7 +296,7 @@ class Cards(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             many = [{**fault(0, "zebra_tracks", [], real=[1328, 100]), "real_px": [900 + 140 * (k % 6), 40 + 140 * (k // 6)]} for k in range(30)]
             got = R.gather(folder(t, [*many, fault(0, "support_missing", [], real=[1128, 400]), fault(0, "support_false", [GAP["id"]]),
-                                      fault(0, "head_off", [CAR["id"]], real=[1328, 300])]), **QUIET)
+                                      fault(0, "head_off", [CAR["id"]], real=[1328, 300])]), points=[], **QUIET)
             self.assertEqual(len(got["faults"]), 33)
             os.makedirs(os.path.join(t, "reports", "review"))
             os.makedirs(os.path.join(t, "reports", "reviews"))
@@ -347,6 +366,43 @@ class Cards(unittest.TestCase):
         self.assertEqual(set(facts), {"55@3-", "55@3+"})
         self.assertEqual(facts["55@3+"], back)
         self.assertEqual((facts["55@3-"]["at"], facts["55@3-"]["pole"], facts["55@3-"]["edge"]), ([100.0, 204.0], [9.0, 9.0], 3))
+
+    def test_what_the_photo_settles_leaves_the_set_and_says_who_read_it(self):
+        with tempfile.TemporaryDirectory() as t:
+            zebra = "zebra_tracks:zebra@1,2"
+            got = R.gather(folder(t, FIVE, {zebra: {"class": "zebra_tracks", "ride": "ride", "s": 3, "x": 1.0, "y": 2.0, "place": [1.0, 2.0],
+                                                    "text": "over both", "ways": [77]}}), points=[], **QUIET)
+            by = {f["class"]: f["id"] for f in got["faults"]}
+            os.makedirs(os.path.join(t, "reports", "review"))
+            os.makedirs(os.path.join(t, "reports", "reviews"))
+            os.makedirs(os.path.join(t, "data"))
+            look = {i: {"look": "seen on both"} for i in (by["head_off"], by["support_false"], by["support_missing"], zebra)}
+            d = R.write_set(got, "g", t, settled=look, **QUIET)
+            self.assertEqual({c["id"] for c in d["settled"]}, set(look))
+            self.assertFalse({c["id"] for c in d["findings"]} & set(look))
+            self.assertTrue(all(c["answered"] + c["cards"] + c["byRule"] == c["members"] for c in d["classes"]))
+            path = os.path.join(t, "data", "truth.json")
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                json.dump({"streetHeads": {"note": "", "facts": []}, "tractionPoles": {"note": "", "poles": []}}, f, indent=1)
+                f.write("\n")
+            # (the maintainer's own answer goes before the photo's)
+            with open(os.path.join(t, "reports", "reviews", "city.json"), "w", encoding="utf-8") as f:
+                json.dump({"items": {"1": {"kind": R.KIND, "id": by["support_missing"], "t": 1798000000000, "v": R.FINE}}}, f)
+            for _ in range(2):
+                self.assertEqual(R.do_import(t, **QUIET), {"streetHeads": 1, "zebraTracks": 1})
+            with open(path, encoding="utf-8") as f:
+                truth = json.load(f)
+            way, = truth["zebraTracks"]["ways"]
+            self.assertEqual((way["id"], way["at"]), (77, [1.0, 2.0]))
+            self.assertIn("the maintainer", truth["zebraTracks"]["note"])
+            head, = truth["streetHeads"]["facts"]
+            for fact in (way, head):
+                self.assertTrue(fact["source"].startswith("read on IPR's orthophotos"))
+                self.assertNotIn("the maintainer's answer", fact["source"])
+            self.assertEqual(truth["tractionPoles"]["poles"], [])
+            for bad in ({"nothing:1": {"look": ""}}, {by["support_false"]: {"v": R.UNSURE, "look": ""}}):
+                with self.assertRaises(SystemExit):
+                    R.write_set(got, "g", t, settled=bad, **QUIET)
 
     def test_the_citys_store_and_a_lines_are_read_the_newest_answer_kept(self):
         """The set opens on the city's page, which saves to city.json; ?line=17&review=... saves to line17.json."""

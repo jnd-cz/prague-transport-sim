@@ -4,7 +4,8 @@ of IPR's photo, measured, and the faults read there as review cards.
 
     python -P -E tools/route_review.py --list                 # what stands along the two first rides, measured, by kind
     python -P -E tools/route_review.py --pictures             # the close-ups: reports/route-review/<ride>/NNN.jpg, .json
-    python -P -E tools/route_review.py --pictures --ride drive --only 12,13 --lift    # the dark lifted, into lifted/
+    python -P -E tools/route_review.py --pictures --ride drive --only 12,13 --lift    # the shade taken out, into lifted/
+    python -P -E tools/route_review.py --pictures --flight summer    # the same on another flight (tools/lane_marks.py), into summer/
     python -P -E tools/route_review.py --gaps 36              # rule 1's poles off the rides, a sample over the city: gaps/
     python -P -E tools/route_review.py --gather               # the readers' files as readings.json, the sheets of the second reading
     python -P -E tools/route_review.py --table                # the faults by class and by the rule that makes them
@@ -18,7 +19,9 @@ FIRST_RIDES of src/welcome.js in PR #1468 (#1450), which is not on main yet: com
 the picture: the bare photo on the left, the same with the build's things on the right, each with its number in the
 picture's list (the .json beside it), its source and its measures. Outlines only and nothing in white, so that the
 painted marks stay visible. The photo is tools/lane_marks.py's (`Photo`, the machine's cache of tiles): a picture with a
-tile missing is left out and said so; --fetch asks IPR for it, one request at a time. No picture goes into git but the
+tile missing is left out and said so; --fetch asks IPR for it, one request at a time. Two flights answer more than one: in
+June the sun stands higher and the shadows lie elsewhere, in April the trees are bare; what both show is there. `lifted`
+takes a street's shade out (the light over it divided out, the colour's noise smoothed, the edges sharpened). No picture goes into git but the
 few a PR shows. The last picture lies past the way's end: the head at the last stop stands there.
 
 **What is drawn** (`things`), all of it as the city's page stands it:
@@ -41,7 +44,9 @@ place to look at, not a fault: a card is made of what was read on the photo alon
 numbers, "ids", "text", "real_px": [u, v] the real thing on the right half or null, "sure": high, medium or low}]}.
 --gather brings them into the city's frame, each fault once, and draws every one enlarged (sheetNN.jpg) for a second
 reading by another pair of eyes; what that one finds goes into checked.json by the fault's id ({"drop": why}, or the
-fields to read otherwise, or a fault the first missed), and --gather again takes it in. A fault's rule (RULES: the file
+fields to read otherwise, or a fault the first missed), and --gather again takes it in. A pole read within ON_SURVEY m of a point of the archive stands on that point (raw/dtmpoints/city.json,
+where the checkout holds it: a head on a signal before a pole, `archive`): a reading made without the archive that ends
+on its pole is confirmed by it. A fault's rule (RULES: the file
 and function that makes it) follows from its class and its thing (`rule_of`).
 
 **A card** asks whether the reading is right, the thing's place marked yellow and the place read blue. --import writes
@@ -49,6 +54,12 @@ only what an answer settles for its place (`facts_of`): a head's pole or stop li
 where the fault is `head_false`, an overhead-line pole where the survey has none. "The right place is not seen" never
 takes a head out. The other faults are for their rules to mend and give no fact: `write_set` shows a sample of them a
 rule (tools/review_rule.py) and every card that can give a fact.
+
+**Settled on the photo.** The maintainer's word of 2026-12-23: what the photos show may be settled by examining them, and
+a zebra goes across the tracks only where a photo shows it. reports/route-review/settled.json names the readings a
+third, enlarged look on both flights settled ({id: {"v": the answer, left out the card's first one, "look": what
+settled it}}). --cards keeps them in the set's file under `settled` and asks only for the rest; --import takes them as
+answers, their facts saying they were read on the photo, and an answer of the maintainer's goes before one.
 """
 import argparse
 import bisect
@@ -69,7 +80,7 @@ OUT = os.path.join(ROOT, "reports", "route-review")
 RIDES = {"drive": ("17", "U583Z1P", "U237Z7P"), "ride": ("22", "U483Z2P", "U531Z2P")}
 STEP, LONG, WIDE = 40.0, 50.0, 44.0   # m: a close-up every STEP m, LONG m along the track and WIDE m across it
 SCALE = 20       # px a metre
-LIFT = 0.45      # a lifted picture's gamma
+LIFT = 0.85      # how much of a place's own light is divided out of a lifted picture (1: all of it)
 SIDE = 24.0      # m either side of the way a thing is listed
 PAGE_OUT = 2.4   # m right of the stop line the page stands a tram head (src/cityDrive.js lookHeads)
 SHOWN = 1.0      # m between the page's place of a head and the build's pole worth a mark
@@ -500,15 +511,26 @@ TELLS = ("id", "by", "x", "y", "s", "right", "src", "rule", "cls", "goDir", "ahe
 
 
 def lifted(img):
-    """The picture with its dark lifted: what the photo holds in a street's shade."""
-    return (255 * (img / 255.0) ** LIFT).astype(np.uint8)
+    """The picture with its shade taken out, so that what lies in a street's shadow reads like the rest: the light over
+    each place (the median round it) divided out of the brightness, the colour's noise smoothed, the edges sharpened."""
+    from scipy import ndimage as nd
+    grey = np.array([0.299, 0.587, 0.114])
+    x = img / 255.0
+    bright = nd.gaussian_filter(x, (0.7, 0.7, 0)) @ grey + 1 / 255
+    colour = nd.gaussian_filter(x, (2.2, 2.2, 0)) + 1 / 255
+    colour /= (colour @ grey)[..., None]
+    light = nd.gaussian_filter(nd.median_filter(bright[::8, ::8], 9, mode="nearest"), 2, mode="nearest")
+    light = nd.zoom(light, [a / b for a, b in zip(bright.shape, light.shape)], order=1)
+    out = bright * (0.42 / np.maximum(light, 0.02)) ** LIFT
+    out += (out - nd.gaussian_filter(out, 3)) * 1.2
+    return (np.clip(out[..., None] * (1 + (colour - 1) * 0.8), 0, 1) * 255).astype(np.uint8)
 
 
-def pictures(city, ride, only=None, photo=None, out=OUT, lift=False, fetch=False, log=print):
+def pictures(city, ride, only=None, photo=None, out=OUT, lift=False, fetch=False, log=print, flight="leafoff"):
     from PIL import Image
     import lane_marks
-    photo = photo or lane_marks.Photo(fetch=fetch, log=log)
-    out = os.path.join(out, "lifted") if lift else out
+    photo = photo or lane_marks.Photo(flight, fetch=fetch, log=log)
+    out = os.path.join(out, *([flight] if flight != "leafoff" else []), *(["lifted"] if lift else []))
     line, first, last = RIDES[ride]
     pieces, shape, length = way(city.routes, line, first, last)
     w = Way(city.net, pieces)
@@ -548,7 +570,7 @@ def pictures(city, ride, only=None, photo=None, out=OUT, lift=False, fetch=False
 # checked.json's `rule` says otherwise)
 RULES = {
     "support-gap": ("tools/catenary.py Rule.fill (SURVEY_GAP x interval)",
-                    "a gap of over 1.5 spans (37.5 m on the straight) between two surveyed supports gets the rule's own between them"),
+                    "a gap of over 1.5 spans (37.5 m on the straight; 1.9 spans since #1487) between two surveyed supports gets the rule's own between them"),
     "support-place": ("tools/catenary.py Rule.supports, Rule.anchor", "across from a surveyed support alone on its side the rule stands "
                       "one of its own, past the tracks and the roadway of OSM's centre lines and widths"),
     "support-source": ("tools/catenary.py survey_points", "which surveyed poles are supports of the overhead line"),
@@ -606,8 +628,9 @@ CLASSES = {
 }
 SURE = ("high", "medium", "low")
 SAME = 6.0       # m: two readings of a class this near with no thing named are one
-ON_SURVEY = 1.0  # m: a head's pole read this near a surveyed signal no head of ours has stands on that point (the photo
-                 # lies up to 1.5 m off on a bridge's deck)
+ON_SURVEY = 1.0  # m: a pole read this near a surveyed point is that one (the photo lies up to 1.5 m off on a bridge's
+                 # deck: 31 of the 32 poles settled on the first rides lie that near one, #1487)
+SIGNALS, POLES = (605250,), (606010, 706010, 606021, 606560, 606570)   # the archive's kinds (tools/features.py DTMP)
 SET, ISSUE, LINE = "first-rides.json", 1487, "city"
 AS_READ = "as read: it stands at the blue mark"
 NONE_THERE = "as read: there is none here"    # (of a false thing only: it takes a head out)
@@ -615,6 +638,9 @@ NOT_HERE = "as read: ours is wrong, the right place is not seen"
 SO = "as read: this is a fault"
 FINE = "no fault: the build has it right"
 ELSE = "elsewhere: click where it is"
+BY_PHOTO = "photo"    # a settled reading's `by`
+READ_ON = "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024"
+WORD = "settled on the maintainer's word of 2026-12-23 that what the photo shows may be"
 UNSURE = "unsure"
 MOVED = 3.0      # m: an answer given on a card whose pin has moved further since is asked again
 RULE_S = "confirmed, for its rule to mend"
@@ -623,6 +649,9 @@ RULE_S = "confirmed, for its rule to mend"
 HEAD_FACTS = ("head_off", "head_in_road", "head_false", "stop_line_off")
 SUPPORT_FACTS = ("support_off", "support_in_road", "support_missing", "support_false")
 OURS, READ = "#ffd60a", "#3e9dff"
+NOTES = {"zebraTracks": "OSM's painted crossings (`id`, the way) whose zebra a photo shows painted across the tram tracks, read at `at` "
+         "(x, y in the city frame, tools/geo.py). tools/tile_zebras.py draws their bars over the tracks too; at every other crossing it "
+         "leaves them out there, as Prague paints some across and some not (the maintainer, 2026-12-23, #1487)."}
 
 
 def pixel_place(doc, u, v):
@@ -643,12 +672,32 @@ def rule_of(cls, things):
     return next((by[t["kind"]] for t in things if t["kind"] in by), by.get("*") or next(iter(by.values())))
 
 
-def gather(folder=OUT, log=print):
-    """The readers' files (read/*.json) as one list of faults in the city's frame, each once, checked.json over them.
+def archive(path=None):
+    """[(x, y, kind, id)] of the archive's signals and poles; none where the checkout has no raw/."""
+    from geo import Frame
+    path = path or os.path.join(ROOT, "raw", "dtmpoints", "city.json")
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        got = [(q["geometry"], q["attributes"]) for q in json.load(f)["features"] if q["attributes"]["ctmtp_kod"] in SIGNALS + POLES]
+    xs, ys = Frame().xy(np.array([g["y"] for g, _ in got]), np.array([g["x"] for g, _ in got]))
+    return [(float(x), float(y), a["ctmtp_kod"], f"dtmp:{a['objectid']}") for x, y, (_, a) in zip(xs, ys, got)]
+
+
+def on_survey(place, points, kinds):
+    """The archive's point a pole read at `place` stands on: of `kinds` within ON_SURVEY m, a signal before a pole, then
+    the nearest; None where there is none."""
+    near = [(q[2] not in SIGNALS, math.dist(place, q[:2]), q) for q in points if q[2] in kinds and math.dist(place, q[:2]) <= ON_SURVEY]
+    return min(near)[2] if near else None
+
+
+def gather(folder=OUT, log=print, points=None):
+    """The readers' files (read/*.json) as one list of faults in the city's frame, each once, checked.json over them. points: the archive's (`archive`).
 
     checked.json is the second reading: {fault id: {"drop": why}} for a reading that does not hold, or the fields read
     otherwise ("class", "rule", "text", "sure", "place"); an id it alone has is a fault added ("ride" and "s" needed)."""
     from geo import ORIGIN
+    points = archive() if points is None else points
     docs, things = {}, defaultdict(dict)
     for ride in RIDES:
         for path in sorted(glob.glob(os.path.join(folder, ride, "[0-9]*.json"))):
@@ -668,11 +717,6 @@ def gather(folder=OUT, log=print):
             doc = docs[f["ride"], f["picture"]]
             mine = [things[f["ride"]][i] for i in f["ids"] if i in things[f["ride"]]]
             real = pixel_place(doc, *f["real_px"]) if f.get("real_px") else None
-            on = None
-            if real and f["class"] in ("head_off", "head_in_road"):
-                free = [t for t in things[f["ride"]].values() if t["kind"] == "unused" and math.dist(real, (t["x"], t["y"])) <= ON_SURVEY]
-                on = min(free, key=lambda t: math.dist(real, (t["x"], t["y"])), default=None)
-                real = (on["x"], on["y"]) if on else real
             at = (mine[0]["x"], mine[0]["y"]) if mine else real
             if at is None:
                 log(f"route_review: {f['ride']} {f['picture']} {f['class']}: neither a thing nor a place, left out")
@@ -682,7 +726,7 @@ def gather(folder=OUT, log=print):
                      "s": mine[0]["s"] if mine else doc["s"], "x": round(at[0], 2), "y": round(at[1], 2),
                      "things": [{k: t[k] for k in ("id", "kind", "x", "y", "src", "by", "stop", "heading") if k in t} for t in mine],
                      "place": [round(v, 2) for v in real] if real else None, "rule": rule_of(f["class"], mine),
-                     "text": f["text"], "sure": f["sure"], **({"onSurvey": on["id"]} if on else {})}
+                     "text": f["text"], "sure": f["sure"]}
             ids = {t["id"] for t in mine}
             twin = next((o for o in faults.values() if o["ride"] == f["ride"] and o["class"] == f["class"] and (
                 ids & {t["id"] for t in o["things"]} if ids or o["things"] else math.dist(at, (o["x"], o["y"])) <= SAME)), None)
@@ -708,6 +752,12 @@ def gather(folder=OUT, log=print):
                     new["rule"] = c.get("rule") or rule_of(new["class"], new["things"])
                     new["id"] = f"{new['class']}:{i.split(':', 1)[1]}"
                 faults[new["id"]] = new
+    unused = [(t["x"], t["y"], SIGNALS[0], t["id"]) for q in things.values() for t in q.values() if t["kind"] == "unused"]
+    for f in faults.values():    # (a pole's own place; a painted line has none)
+        kinds = SIGNALS + POLES if f["class"] in ("head_off", "head_in_road") else POLES if f["class"] in SUPPORT_FACTS else ()
+        on = on_survey(f["place"], unused + points, kinds) if f["place"] and kinds else None
+        if on:
+            f.update(readAt=f["place"], place=[round(on[0], 2), round(on[1], 2)], onSurvey=on[3])
     order = list(RIDES)
     out = {"faults": sorted(faults.values(), key=lambda f: (order.index(f["ride"]), f["s"], f["id"])),
            "dropped": sorted(dropped.values(), key=lambda f: (order.index(f["ride"]), f["s"], f["id"])),
@@ -752,7 +802,7 @@ def cards(got):
             marks.append({"x": x, "y": y, "label": "ours: the stop line" if stop else "ours", "color": OURS})
         placed = f["class"] not in ("zebra_missing", "zebra_tracks", "zebra_off", "zebra_false", "platform_off", "support_arm", "other")
         if f["place"]:
-            label = "the survey's signal pole, read there on the photo" if f.get("onSurvey") else "read on the photo"
+            label = "the survey's own pole, read there on the photo" if f.get("onSurvey") else "read on the photo"
             marks.append({"x": f["place"][0], "y": f["place"][1], "label": label, "color": READ})
         first = SO if not placed else AS_READ if f["place"] else NONE_THERE if f["class"].endswith("_false") else NOT_HERE
         options = [first, FINE, *([ELSE] if placed else []), UNSURE]
@@ -761,7 +811,7 @@ def cards(got):
                     "options": options, "place_options": {ELSE: 1} if placed else {}, **({"pick": True} if placed else {}),
                     "info": f"{f['text']} (read {f['sure']}; the rule: {RULES[f['rule']][1]})",
                     "rule": f["rule"], "fault": f["class"], "things": f["things"], "place": f["place"], "ride": f["ride"], "s": f["s"],
-                    **({"held": f["held"]} if f.get("held") else {})})
+                    **{k: f[k] for k in ("held", "onSurvey", "ways") if f.get(k)}})
         c = out[-1]
         tried = [facts_of(c, {"v": v, "px": c["x"], "py": c["y"]}) for v in options]
         c["fact"] = any(not isinstance(q, str) for q in tried)
@@ -785,19 +835,35 @@ def newest(folder, found):
     return out
 
 
-def write_set(got, graph, root=ROOT, reviews=None, log=print):
+def settled_cards(every, settled):
+    """The cards a closer look settled, each with its answer `v`, `by` the photo and what settled it (`look`)."""
+    out = []
+    for i, a in settled.items():
+        if i not in every:
+            raise SystemExit(f"route_review: settled.json names {i}, which is no reading (--gather)")
+        c = every[i]
+        v = a.get("v", c["options"][0])
+        if v not in c["options"] or v in (ELSE, UNSURE):
+            raise SystemExit(f"route_review: settled.json answers {i} with {v!r}: {c['options']}")
+        out.append({**{k: c[k] for k in ("id", "title", "x", "y", "rule", "fault", "things", "place", "ride", "s", "options", "held", "onSurvey", "ways") if c.get(k) is not None},
+                    "v": v, "by": BY_PHOTO, "look": a["look"]})
+    return sorted(out, key=lambda c: (list(RIDES).index(c["ride"]), c["s"], c["id"]))
+
+
+def write_set(got, graph, root=ROOT, reviews=None, log=print, settled=None):
     """The set: every card that asks for a place's fact, and of the others a sample a rule (tools/review_rule.py), the
-    answers in reports/reviews/ counted. A card answered leaves it: --import first."""
+    answers in reports/reviews/ counted. A card answered leaves it: --import first. settled: settled.json's."""
     import review_rule
     from atomic import replacing
     every = {c["id"]: c for c in cards(got)}
-    said = newest(reviews or os.path.join(root, "reports", "reviews"), every)
+    done = settled_cards(every, settled or {})
+    said = {**{c["id"]: c for c in done}, **newest(reviews or os.path.join(root, "reports", "reviews"), every)}
     members, rules = defaultdict(list), {}
     for i, c in every.items():
         place = c["fact"] and c["fault"] != "support_false"    # (confirmed, a false support is its rule's to take away)
-        cls = f"{c['class']} place" if place else c["class"]
+        cls = f"{c['class']} place" if place and i not in {q["id"] for q in done} else c["class"]
         members[cls].append(i)
-        rules[cls] = None if place else f"the readings hold and the rule is to be mended: {RULES[c['class']][1]}"
+        rules[cls] = None if cls.endswith(" place") else f"the readings hold and the rule is to be mended: {RULES[c['class']][1]}"
         c["class"] = cls
     said = {i: None if r["v"] == UNSURE else r["v"] != FINE for i, r in said.items()}
     classes, asked, _ = review_rule.plan(dict(sorted(members.items())), rules, said)
@@ -805,11 +871,12 @@ def write_set(got, graph, root=ROOT, reviews=None, log=print):
     path = os.path.join(root, "reports", "review", SET)
     doc = {"schema": 1, "issue": ISSUE, "line": LINE, "graph": graph, "title": "The two first rides' routes read on the orthophoto",
            "rule": "Is what was read on the photo so?", "answer_key": "id",
-           "photo": "IPR's orthophoto of 7-8 April 2026, 5 cm a pixel", "read": got["read"], "classes": classes, "findings": found}
+           "photo": "IPR's orthophoto of 7-8 April 2026, 5 cm a pixel", "read": got["read"], "classes": classes, "findings": found, **({"settled": done} if done else {})}
     with replacing(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(doc, fh, ensure_ascii=False, indent=1)
         fh.write("\n")
-    log(f"{SET}: {len(found)} cards of {len(every)} faults, {sum(c['fact'] for c in found)} of them can give a fact")
+    log(f"{SET}: {len(found)} cards of {len(every)} faults, {sum(c['fact'] for c in found)} of them can give a fact; "
+        f"{len(done)} settled on the photo")
     return doc
 
 
@@ -854,13 +921,18 @@ def facts_of(card, r):
         return f"held: {card['held']}"
     if v == NOT_HERE:    # (a head whose pole or line is wrong is still a head)
         return f"{RULE_S}: {RULES[card['rule']][0] or 'none'}"
-    place = [round(r["px"], 2), round(r["py"], 2)] if v == ELSE else card["place"]
+    place = [round(r["px"], 2), round(r["py"], 2)] if v == ELSE else card.get("place")
     when = time.strftime("%Y-%m-%d", time.gmtime(r["t"] / 1000)) if r.get("t") else "undated"
     source = f"the maintainer's answer, reports/review/{SET} ({when}, #{ISSUE}): {v}" + (f"; note: {r['note']}" if r.get("note") else "")
+    if r.get("by") == BY_PHOTO:
+        at = f", the pole the archive has there ({card['onSurvey']})" if card.get("onSurvey") else ""
+        source = f"{READ_ON}{at}, {WORD} (reports/review/{SET}, #{ISSUE}): {r['look']}"
     if card["fault"] in HEAD_FACTS and (v != NONE_THERE or card["fault"] == "head_false"):
         got = head_facts(card, place, v == NONE_THERE, v, source)
         if got:
             return got
+    if card["fault"] == "zebra_tracks" and card.get("ways"):    # (OSM's crossing: tools/tile_zebras.py painted_over)
+        return [("zebraTracks", {"id": w, "at": card["place"], "source": source}) for w in card["ways"]]
     if card["fault"] in SUPPORT_FACTS and place and v in (AS_READ, ELSE):
         if any(not t["src"].startswith("rule") for t in card["things"]):    # (it would stand beside the survey's, which stays)
             return "held: the survey's own pole stands there, and a placed one does not take it away"
@@ -870,16 +942,20 @@ def facts_of(card, r):
 
 def do_import(root=ROOT, reviews=None, log=print):
     """The answers into data/truth.json: a head's pole or stop line (tramSignals, streetHeads) and an overhead-line pole
-    (tractionPoles). The other faults are their rules': listed, no fact written."""
+    (tractionPoles), a crossing painted across the tracks (zebraTracks). The other faults are their rules': listed, no
+    fact written. The set's settled readings are answers too, the maintainer's own before them."""
     from city_stops_review import write_section
     with open(os.path.join(root, "reports", "review", SET), encoding="utf-8") as f:
-        found = {c["id"]: c for c in json.load(f)["findings"]}
+        doc = json.load(f)
+    done = {c["id"]: c for c in doc.get("settled", ())}
+    found = {**done, **{c["id"]: c for c in doc["findings"]}}
     path = os.path.join(root, "data", "truth.json")
     with open(path, encoding="utf-8") as f:
         truth = json.load(f)
-    part = {"tramSignals": "facts", "streetHeads": "facts", "tractionPoles": "poles"}
+    part = {"tramSignals": "facts", "streetHeads": "facts", "tractionPoles": "poles", "zebraTracks": "ways"}
     new = defaultdict(list)
-    for i, r in sorted(newest(reviews or os.path.join(root, "reports", "reviews"), found).items()):
+    answers = {**done, **newest(reviews or os.path.join(root, "reports", "reviews"), found)}
+    for i, r in sorted(answers.items()):
         got = facts_of(found[i], r)
         if isinstance(got, str):
             log(f"  {i}: {got}")
@@ -887,6 +963,7 @@ def do_import(root=ROOT, reviews=None, log=print):
         for section, fact in got:
             new[section].append(fact)
     for section, facts in new.items():
+        truth.setdefault(section, {"note": NOTES.get(section, ""), part[section]: []})
         old = {f["id"]: f for f in truth[section][part[section]]} if section != "tractionPoles" else None
         if old is None:    # (a card of tools/pole_review.py has many poles of one id: only this set's are replaced)
             ids = {f["id"] for f in facts}
@@ -896,7 +973,7 @@ def do_import(root=ROOT, reviews=None, log=print):
                 same = next((q for q in old.values() if section == "tramSignals" and q["node"] == f["node"] and q.get("toward")
                              and q["toward"][0] * f["toward"][0] + q["toward"][1] * f["toward"][1] > 0.5), None)
                 i = f["id"] if f["id"] in old or same is None else same["id"]    # (a fact of an earlier graph's edge: city_heads.fact_of)
-                old[i] = onto(old.get(i), f)
+                old[i] = f if section == "zebraTracks" else onto(old.get(i), f)
             kept = list(old.values())
         write_section(path, section, {**truth[section], part[section]: sorted(kept, key=lambda f: (f["id"], f.get("x", 0), f.get("y", 0)))})
         log(f"data/truth.json {section}: {len(facts)} facts")
@@ -1055,7 +1132,8 @@ def main():
     ap.add_argument("--table", action="store_true", help="readings.json counted by class and by rule")
     ap.add_argument("--ride", choices=sorted(RIDES), help="this ride only")
     ap.add_argument("--gaps", type=int, metavar="N", help="sheets of N gaps the rule fills elsewhere in the city, 37.5-47.5 m long")
-    ap.add_argument("--lift", action="store_true", help="with --pictures: the dark lifted, into reports/route-review/lifted/")
+    ap.add_argument("--lift", action="store_true", help="with --pictures: the shade taken out, into reports/route-review/lifted/")
+    ap.add_argument("--flight", default="leafoff", help="with --pictures: the photo's flight (tools/lane_marks.py FLIGHTS), into its own folder")
     ap.add_argument("--fetch", action="store_true", help="ask IPR for the photo's tiles this machine does not hold")
     ap.add_argument("--only", help="these pictures only (their numbers, a comma between)")
     a = ap.parse_args()
@@ -1077,7 +1155,12 @@ def main():
         if a.table:
             printed(got)
         if a.cards:
-            write_set(got, load("city.graph.json")["build"])
+            looked = os.path.join(OUT, "settled.json")
+            settled = {}
+            if os.path.exists(looked):
+                with open(looked, encoding="utf-8") as f:
+                    settled = json.load(f)
+            write_set(got, load("city.graph.json")["build"], settled=settled)
     if not (a.list or a.pictures or a.gaps):
         return 0
     city = City()
@@ -1088,7 +1171,7 @@ def main():
     if a.pictures:
         only = {int(v) for v in a.only.split(",")} if a.only else None
         for ride in [a.ride] if a.ride else list(RIDES):
-            pictures(city, ride, only, lift=a.lift, fetch=a.fetch)
+            pictures(city, ride, only, lift=a.lift, fetch=a.fetch, flight=a.flight)
     return 0
 
 
