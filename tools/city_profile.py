@@ -126,6 +126,17 @@ def by_layer(items, window):
     return out
 
 
+def layer_sites(items, window, top=8):
+    """{layer: {function: MB a second}}: the largest of each layer, a native one with the page's function that called it"""
+    by = {}
+    for stack, amt in items:
+        site, mod = name(stack[-1])
+        if mod == "(native)":
+            site += " < " + next((name(c)[0] for c in reversed(stack) if name(c)[1] != "(native)"), "")
+        by.setdefault(layer_of(stack), collections.Counter())[site] += amt
+    return {k: {s: round(v / window["secs"], 3) for s, v in c.most_common(top)} for k, c in by.items()}
+
+
 def pauses(events, secs):
     """the collector's stops of the page in a trace's events, by kind: how many, ms in all, a second, the longest, and
     how many over 5 ms. MinorGC: the young generation's; MajorGC: a full collection's last stop. The page's process is
@@ -217,7 +228,9 @@ def show(out, top):
             lines += [f"               {cv:6.2f}  < {c}" for c, cv in f["chains"].get(m, {}).items()]
     if out.get("layers"):
         lines += ["", "allocations by layer:", "      MB/s  kB a frame  kB a step"]
-        lines += [f"  {v['mb_s']:8.2f}  {v['kb_frame']:10.1f}  {v.get('kb_step', ''):>9}  {k}" for k, v in out["layers"].items()]
+        for k, v in out["layers"].items():
+            lines.append(f"  {v['mb_s']:8.2f}  {v['kb_frame']:10.1f}  {v.get('kb_step', ''):>9}  {k}")
+            lines += [f"{mb:>39.2f}  {site}" for site, mb in out.get("layer_sites", {}).get(k, {}).items() if mb >= 0.05]
     return "\n".join(lines)
 
 
@@ -329,7 +342,8 @@ def measure(args):
     finally:
         server.shutdown()
     items = heap_items(hprof)
-    out.update(errors=errors[:3], windows=[w1, w2], cpu=fold(cpu_items(cprof), w1["secs"]), heap=fold(items, w2["secs"]), layers=by_layer(items, w2))
+    out.update(errors=errors[:3], windows=[w1, w2], cpu=fold(cpu_items(cprof), w1["secs"]), heap=fold(items, w2["secs"]), layers=by_layer(items, w2),
+               layer_sites=layer_sites(items, w2))
     return out
 
 

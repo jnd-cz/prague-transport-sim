@@ -72,6 +72,11 @@ class Reading(unittest.TestCase):
                        {"secs": 2, "frames": 60, "pace": 1})
         self.assertEqual(t["timetable's trams: step"], {"mb_s": 3, "kb_frame": 100, "kb_step": 50})
         self.assertEqual(t["walkers, passengers: drawn"], {"mb_s": 1.5, "kb_frame": 50})
+        native = frame("push", "")
+        s = C.layer_sites([(at(("sync", "people.js")), 3), ([*at(("sync", "people.js")), native], 1)], {"secs": 2})
+        self.assertEqual(list(s["walkers, passengers: drawn"].values()), [1.5, 0.5])
+        self.assertIn("push", list(s["walkers, passengers: drawn"])[1])
+        self.assertIn("sync", list(s["walkers, passengers: drawn"])[1])
 
     def test_pauses(self):
         def gc(kind, ms, tid=1, ph="X"):
