@@ -89,8 +89,11 @@ function door(open) {
 }
 
 // The members as the drawing reads them: each its points in one array ([x, h, d, ...]), their number, fill and edge
-const flat = (L) => L.map(([poly, fill, edge]) => ({ at: Float64Array.from(poly.flat()), n: poly.length, fill, edge: edge ?? null }));
-const IN = new Float64Array(3 * 16), CUT = new Float64Array(3 * 32); // (a member's points in the camera's space, and cut)
+const MOST = 16, IN = new Float64Array(3 * MOST), CUT = new Float64Array(6 * MOST); // (a member's points in the camera's space, and cut)
+const flat = (L) => L.map(([poly, fill, edge]) => {
+  if (poly.length > MOST) throw new Error(`a cab member of ${poly.length} points`);
+  return { at: Float64Array.from(poly.flat()), n: poly.length, fill, edge: edge ?? null };
+});
 
 // How far the head turns each way: until the screen's edge shows a little of the cab's rear wall past the cab window
 // (left) or reaches the front door's rear jamb (right), with the eye leant towards it (src/cameras.js); fov: the camera's
@@ -161,8 +164,7 @@ export class CabFrame {
     if (b && b.width > 12 && b.height > 12) g.clearRect((b.left + 6) * dpr, (b.top + 6) * dpr, (b.width - 12) * dpr, (b.height - 12) * dpr);
   }
 
-  // (the members of a list, each cut at the near plane and filled. Their points go through the two kept arrays and `sx`,
-  // `sy`: as arrays a point they made 1.3 MB of garbage a second, #1495)
+  // (the members of a list, each cut at the near plane and filled)
   _paint(list, dpr) {
     const g = this.g, v = this.v;
     for (let k = 0; k < list.length; k++) {
@@ -197,7 +199,7 @@ export class CabFrame {
   // on the screen: down the edge from under the band to where it comes out of it.
   corner(sign, d, way, yb, dpr) {
     const x = sign * half(d), v = this.v;
-    let had = false, pz = 0, px = 0, py = 0; // (the point before: its depth, its place on the screen)
+    let had = false, pz = 0, px = 0, py = 0;
     for (let h = 3.4; h >= 1.0; h -= 0.05) {
       v.set(x, h, this.front + d).applyMatrix4(this.m);
       const z = v.z;
