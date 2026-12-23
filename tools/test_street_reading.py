@@ -16,6 +16,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import street_reading as S  # noqa: E402
 
 
+class Photo:
+    """A photo that is black left of the street's line and grey right of it."""
+    def at(self, x, y):
+        return np.repeat(np.where(x < 0, 10.0, 150.0)[..., None], 3, axis=2)
+
+
+def quiet(*_):
+    pass
+
+
 def straight(x0, y0, x1, y1, n=11):
     return np.stack([np.linspace(x0, x1, n), np.linspace(y0, y1, n)], axis=1)
 
@@ -86,11 +96,32 @@ class Reading(unittest.TestCase):
                 with open(os.path.join(d, "read", f"{r}-001.json"), "w", encoding="utf-8") as f:
                     json.dump({"reader": r, "read": [self.good]}, f)
             path = os.path.join(d, "raw", "readings.json.gz")
-            S.gather(doc, ["A", "B"], d, path, log=lambda *_: None)
+            S.gather(doc, ["A", "B"], d, path, log=quiet, photo=Photo())
             with gzip.open(path, "rt", encoding="utf-8") as f:
                 got = json.load(f)["pictures"]
         self.assertEqual([(p["id"], p["readers"], len(p["rows"])) for p in got], [("0,24", 2, len(got[0]["rows"]))])
         self.assertIn("ŠKOLA", [m[0][1] for m in got[0]["marks"]])
+
+    def test_a_row_says_how_much_of_its_road_lies_in_the_shade(self):
+        pic = {"n": 1, "line": [[0, 0], [0, 48]]}
+        road = lambda a, b: [["parking", 0, a - 2, a, "cars", "asphalt"], ["drive", 1, a, b, "paint", "asphalt"]]   # noqa: E731
+        self.assertEqual([S.dark(Photo(), pic, 24.0, road(*x)) for x in ((0.1, 3.1), (-6.0, 0.0), (-3.0, 3.0))], [0.0, 1.0, 0.5])
+        self.assertEqual(S.dark(Photo(), pic, 24.0, [["tram", 0, -3, 0, "rails", "setts"]]), 0.0)
+
+    def test_a_reading_that_is_not_well_formed_is_refused_and_counted(self):
+        bad = {**self.good, "rows": [[12.0, [["drive", 1, 3.0, 0.0, "paint", "asphalt"]]]]}
+        said = []
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "read"))
+            for r, rec in (("A", bad), ("B", self.good)):
+                with open(os.path.join(d, "read", f"{r}-001.json"), "w", encoding="utf-8") as f:
+                    json.dump({"reader": r, "read": [rec]}, f)
+            path = os.path.join(d, "raw", "readings.json.gz")
+            S.gather({"flight": "leafoff", "pictures": [{"n": 1, "length": 48.0, "line": [[0, 0], [0, 48]], "id": "0,24"}]}, ["A", "B"], d, path, log=said.append, photo=Photo())
+            with gzip.open(path, "rt", encoding="utf-8") as f:
+                got = json.load(f)["pictures"]
+        self.assertEqual((got[0]["readers"], got[0]["rows"][0][1]), (1, self.good["rows"][0][1]))
+        self.assertIn("1 readings refused, not well formed", said[0])
 
     def test_a_row_stands_where_two_have_the_same_lanes(self):
         def read(*kinds):
@@ -107,6 +138,53 @@ class Reading(unittest.TestCase):
         b = ["zebra", "", 30.0, 34.0, -3.0, 3.0, 0, 1, 4.0]
         reads = [{"quality": "clear", "rows": [], "marks": m} for m in ([a], [a[:7] + [0], b])]
         self.assertEqual([(m[0], n) for m, n in S.settled(reads)[2]], [("stop line", 2), ("zebra", 1)])
+
+
+class Judge(unittest.TestCase):
+    """The judge's sample and the readers' files: another machine can draw, score and gather again."""
+
+    def test_the_draw_is_the_seed_s_and_leaves_the_temporary_pictures(self):
+        doc = {"pictures": [{"n": n} for n in range(1, 401)]}
+        got = S.drawn(doc, 30, 1223, {5, 6, 7})
+        self.assertEqual((got, len(set(got)), set(got) & {5, 6, 7}), (S.drawn(doc, 30, 1223, {5, 6, 7}), 30, set()))
+        self.assertNotEqual(got, S.drawn(doc, 30, 1224, {5, 6, 7}))
+
+    @unittest.skipUnless(os.path.exists(S.READERS), "no raw/street-reading/readers.json.gz")
+    def test_the_judge_s_pictures_are_the_ones_the_kept_draw_gives(self):
+        with tempfile.TemporaryDirectory() as d:
+            S.unpack(d, log=quiet)
+            got = []
+            for name in ("plan.json", "judge.json", "draw.json"):
+                with open(os.path.join(d, name), encoding="utf-8") as f:
+                    got.append(json.load(f))
+            doc, judge, draw = got
+            self.assertEqual(S.drawn(doc, draw["n"], draw["seed"], S.temporary(d, draw["temporary"])), judge)
+            self.assertEqual(sorted(S.reader("J", d)), judge)       # (all of them read, and no other)
+
+    def test_a_reader_is_scored_by_the_build_s_own_rule(self):
+        doc = {"pictures": [{"n": 1, "length": 48.0}]}
+        two = {**Reading.good, "rows": [[12.5, [["drive", 1, -3.0, 0.1, "paint", "asphalt"], ["parking", 0, 0.1, 2.0, "cars", "asphalt"]]]]}
+        self.assertEqual(S.lane_reading.faults_of(S.between_readers(doc, {1: Reading.good}, {1: Reading.good})[0][3]), [])
+        self.assertEqual(S.lane_reading.faults_of(S.between_readers(doc, {1: Reading.good}, {1: two})[0][3]), ["cycle lane", "parking extra"])
+
+    def test_the_readers_files_go_there_and_back(self):
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            os.makedirs(os.path.join(a, "read"))
+            files = {"plan.json": {"pictures": []}, "judge.json": [1, 2], os.path.join("read", "J-451.json"): {"read": [Reading.good]}}
+            for name, doc in files.items():
+                with open(os.path.join(a, name), "w", encoding="utf-8") as f:
+                    json.dump(doc, f)
+            path = os.path.join(a, "raw", "readers.json.gz")
+            S.pack(a, path, log=quiet)
+            S.unpack(b, path, log=quiet)
+            S.unpack(b, path, log=quiet)                            # (again: the same files are left)
+            for name, doc in files.items():
+                with open(os.path.join(b, name), encoding="utf-8") as f:
+                    self.assertEqual(json.load(f), doc)
+            with open(os.path.join(b, "judge.json"), "w", encoding="utf-8") as f:
+                f.write("[3]")
+            with self.assertRaises(SystemExit):                     # (another judge's list is not written over)
+                S.unpack(b, path, log=quiet)
 
 
 if __name__ == "__main__":

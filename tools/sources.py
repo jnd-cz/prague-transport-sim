@@ -197,9 +197,9 @@ SOURCES = {
 LAYERS = {
     "terrain": ("ipr-dtm", "dmr5g", "coarse"),
     "streets": ("zps", "dtmp", "osm"),  # areas and kerbs; OSM: road centre lines with widths
-    # where a lane's edges lie (tools/carriageway.py): on the photo's painted lines, by the rules between the
-    # survey's kerbs, about OSM's line
-    "lanes": ("paint", "zps", "osm"),
+    # where a lane's edges lie (tools/carriageway.py): as the street's picture was read (#556), on the photo's painted
+    # lines, by the rules between the survey's kerbs, about OSM's line
+    "lanes": ("streets-read", "paint", "zps", "osm"),
     "tracks": ("ortho", "dtm-di", "dtmp-tracks", "osm"),  # centrelines (#20); the orthophoto only where the maintainer took
                                                           # it (truth.json photoTracks, #204); OSM reviewed gaps only
     # top of rail (#197): numeric DI, the archive, the maintainer's reviewed spans, survey plus the style fact, the lidar where
@@ -226,7 +226,7 @@ LAYERS = {
     "crossings": ("osm",),  # where roads and paths cross the tracks (#24)
     "areas": ("osm",),  # water, green, landuse
     # the carriageway's division (#556, tools/carriageway.py): where cars park at the kerb, and the class that caps a lane
-    "parking": ("zps", "tsk-parking", "osm", "rule:parking"),
+    "parking": ("streets-read", "zps", "tsk-parking", "osm", "rule:parking"),
     "roadclass": ("tsk-streets", "osm"),
 }
 

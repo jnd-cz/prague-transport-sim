@@ -166,7 +166,8 @@ SOURCES = [
     {"name": "street-reading", "globs": ["raw/street-reading/*"],
      "source": "The tram routes' streets read picture by picture (tools/street_reading.py) from IPR Praha's leaf-off orthophoto of 7 and "
                "8 April 2026 (gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/ImageServer): strips from kerb to "
-               "kerb, painted lines, arrows, words, stop lines, zebras, surfaces; the reading only (#556)",
+               "kerb, painted lines, arrows, words, stop lines, zebras, surfaces; the reading only: what the build reads (readings.json.gz, 1.8 MB) "
+               "and every reader's own records with the plan and the judge's draw (readers.json.gz, 2.2 MB; #556)",
      "licence": "CC BY 4.0, datový podklad © IPR Praha",
      "refresh": "python -P -E tools/street_reading.py --plan, --pictures, readers by docs/research/street-reading.md, --gather "
                 "(a new flight: some 25 million tokens of readers; the maintainer approves a run)"},

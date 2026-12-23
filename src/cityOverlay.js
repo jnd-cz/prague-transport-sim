@@ -18,7 +18,9 @@
 //     outlined strips      the carriageway's division (data/city.carriageway.json, tools/carriageway.py, #556; where the
 //                          file is there): at each station of a road edge every strip's outline, half a station either
 //                          way: white a driving lane, red one on the rails, amber a bus lane, green a cycle lane, blue
-//                          parking (nobody drives there), grey a shoulder, violet the tram's space, dark green a median
+//                          parking (nobody drives there), grey a shoulder, violet the tram's space, dark green a median;
+//                          a pink line across them a station divided as its street's picture was read, a short one where
+//                          the reading weighs half (a guessed edge, deep shade), none where the rules divided it
 //     lines along a lane   the city's lanes (data/city.lanes.json, tools/city_lanes.py, #1188; where the file is
 //                          there): each lane's middle from station to station in its kind's colour (red where it lies
 //                          on the rails), 0.35 m up; cyan curves the paths through the junctions (the build's, from a
@@ -38,6 +40,7 @@ const STOP_SRC = { osm: 0x00ffff, edge: 0xffee00, zebra: 0xffffff, fact: 0x3a6cf
 // the division's strips by kind (tools/carriageway.py KINDS), and a driving lane on the rails
 const STRIP = { drive: 0xe8e8e8, bus: 0xffb000, cycle: 0x3ad15b, parking: 0x3e9dff, shoulder: 0x8a8f98, tram: 0xc04bff, median: 0x2f6f3a };
 const ON_RAILS = 0xff5a36;
+const AS_READ = 0xff2fa0;
 const CONNECTOR = 0x22e5e5, JOIN = 0x1f8f8f;
 
 // a road edge's points (m) from data/city.roads.json (flat mm, each point after the first the difference from the one
@@ -298,7 +301,7 @@ export function createCityOverlay(scene, ctx) {
                 if (a[k] === null || a[k] === undefined) continue;
                 strips.push(extra?.[k] === '1' && c.kinds[kind] === 'drive' ? ON_RAILS : STRIP[c.kinds[kind]] ?? 0xffffff, a[k] / 100, b[k] / 100);
               }
-              if (strips.length) put(tiles.keyAt(q.x, q.y), { at: q, half: len / ed.n / 2, strips });
+              if (strips.length) put(tiles.keyAt(q.x, q.y), { at: q, half: len / ed.n / 2, strips, read: Number(ed.read?.[k] || 0) });
             }
           }
         }
@@ -350,7 +353,7 @@ export function createCityOverlay(scene, ctx) {
 
   // a ground tile's markers: its car heads and stop lines, and its placeholders where the tile's objects are read
   function buildTile(key) {
-    const g = new THREE.Group(), ground = (x, y) => tiles.lookup.height(x, y), n = { carHead: 0, carStop: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0 };
+    const g = new THREE.Group(), ground = (x, y) => tiles.lookup.height(x, y), n = { carHead: 0, carStop: 0, placeholder: 0, strip: 0, asRead: 0, lane: 0, connector: 0, join: 0 };
     const outlines = new Map();
     for (const j of junctions?.get(key) || []) {
       if (j.strips) { // (a station's strips: each one's outline on the ground, 0.1 m in from its edges)
@@ -366,6 +369,17 @@ export function createCityOverlay(scene, ctx) {
           const arr = outlines.get(c) || outlines.set(c, []).get(c);
           for (let m = 0; m < 4; m++) arr.push(...q[m], ...q[(m + 1) % 4]);
           n.strip++;
+        }
+        if (j.read) { // (across all its strips, or the middle half of them)
+          let lo = Infinity, hi = -Infinity;
+          for (let i = 0; i < j.strips.length; i += 3) { lo = Math.min(lo, j.strips[i + 1]); hi = Math.max(hi, j.strips[i + 2]); }
+          if (j.read < 2) [lo, hi] = [lo + (hi - lo) / 4, hi - (hi - lo) / 4];
+          const ends = [lo, hi].map((off) => [x + hy * off, y - hx * off]), zs = ends.map((p) => ground(...p));
+          if (zs.every((z) => z !== null && z !== undefined)) {
+            const arr = outlines.get(AS_READ) || outlines.set(AS_READ, []).get(AS_READ);
+            ends.forEach((p, i) => arr.push(p[0], zs[i] + 0.3, -p[1]));
+            n.asRead++;
+          }
         }
       } else if (j.seg) { // (a piece of a lane's middle, or of a path's curve)
         const [x1, y1, x2, y2] = j.seg, z1 = ground(x1, y1), z2 = ground(x2, y2);
@@ -438,7 +452,7 @@ export function createCityOverlay(scene, ctx) {
     // what is drawn, by layer (for the page's test and the console: window.ride.overlay.counts)
     get counts() {
       if (!root) return {};
-      const out = { ...edgeN, ...routeN, carHead: 0, carStop: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0, tiles: perTile.size };
+      const out = { ...edgeN, ...routeN, carHead: 0, carStop: 0, placeholder: 0, strip: 0, asRead: 0, lane: 0, connector: 0, join: 0, tiles: perTile.size };
       for (const t of perTile.values()) for (const [k, v] of Object.entries(t.n)) out[k] += v;
       return out;
     },

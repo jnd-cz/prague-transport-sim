@@ -7,7 +7,11 @@ line with its type, the arrows, words and symbols, stop lines, zebras with their
     python -P -E tools/street_reading.py --check read/A-01.json  # is a reader's file well formed; what is wrong, by picture
     python -P -E tools/street_reading.py --agree A B             # two readers' files against each other
     python -P -E tools/street_reading.py --score A               # the build's division against a reader's strips
+    python -P -E tools/street_reading.py --score J --of A        # and one reader's strips against another's, by the same rule
     python -P -E tools/street_reading.py --gather                # raw/street-reading/readings.json.gz, in the city's frame
+    python -P -E tools/street_reading.py --draw 120 --seed 1223  # a judge's pictures: any of the plan but the temporary ones
+    python -P -E tools/street_reading.py --pack                  # the readers' files, the plan and the draw: raw/street-reading/readers.json.gz
+    python -P -E tools/street_reading.py --unpack                # and back into --out, for --score, --agree and --gather
 
 tools/lane_reading.py measured on 49 stations how far such a reading can be trusted; this one covers the streets.
 
@@ -33,6 +37,8 @@ import gzip
 import json
 import math
 import os
+import random
+import re
 import sys
 from collections import Counter, defaultdict
 
@@ -45,6 +51,7 @@ from atomic import replacing  # noqa: E402
 
 OUT = os.path.join(ROOT, "reports", "street-reading")
 RAW = os.path.join(ROOT, "raw", "street-reading", "readings.json.gz")
+READERS = os.path.join(ROOT, "raw", "street-reading", "readers.json.gz")
 CORE, MARGIN = 50.0, 5.0    # m of street a picture answers for, and shows beyond it at either end
 HALF = 18.0                 # m across, either way
 SCALE = 20                  # px a metre
@@ -72,6 +79,7 @@ MARKS = {
     "stop box": ("bus", "tram"), "zigzag": ("white", "yellow"), "rumble": ("",),    # (rumble: bars across that slow down)
     "raised": ("table", "cushion", "bump", "blocks"), "tactile": ("",), "island": ("",), "colour": COLOURS, "other": None,
 }
+DRIVEN = ("drive", "rails", "bus")
 SURFACES = ("asphalt", "setts", "slabs", "concrete", "panels", "grass", "ballast", "unknown")
 
 
@@ -444,9 +452,23 @@ def against(net, doc, read):
     return out
 
 
-def score(net, doc, read, log=print):
-    """The build's division against the readings: how many rows are right, and each fault's count."""
-    rows = against(net, doc, read)
+def between_readers(doc, one, two):
+    """`against`, but with a second reader's strips in the build's place: how right a reader is by the rule the build is held to."""
+    out = []
+    for p in doc["pictures"]:
+        a, b = one.get(p["n"]), two.get(p["n"])
+        if not a or not b or "unreadable" in (a["quality"], b["quality"]):
+            continue
+        for y, strips in a["rows"]:
+            other, mine = next((s for z, s in b["rows"] if abs(z - y) < SAME_ROW), None), whole(judged(strips))
+            if other is not None and mine:
+                other = whole(judged(other))
+                out.append((p["n"], y, None, lane_reading.compare(mine, other), mine, other))
+    return out
+
+
+def score(rows, log=print):
+    """The build's division (or a reader) against the readings, `against`: how many rows are right, and each fault's count."""
     n = Counter(f for r in rows for f in lane_reading.faults_of(r[3]))
     right = sum(not lane_reading.faults_of(r[3]) for r in rows)
     log(f"{len(rows)} rows of {len({r[0] for r in rows})} pictures; right in every respect {right} ({100 * right / max(1, len(rows)):.0f} %)")
@@ -490,21 +512,88 @@ def settled(reads):
     return rows, dispute, marks
 
 
-def gather(doc, names, out=OUT, path=RAW, log=print):
-    """The readers' files as the one the build reads; `temporary.json` beside them names the pictures of road works
-    ({"pictures": {"N" or "N-M": why}}), whose rows are kept apart."""
-    of = {n: reader(n, out) for n in names}
-    works, at = {}, os.path.join(out, "temporary.json")
+def dark(photo, pic, y, strips):
+    """The share in deep shade of the road read across a picture at `y`, 3 m either way along: what a reader sees little of."""
+    road = [s for s in strips if s[0] in DRIVEN]
+    if not road:
+        return 0.0
+    X, Y = np.meshgrid(np.arange(min(s[2] for s in road), max(s[3] for s in road), 0.2), np.arange(y - 3, y + 3.01, 0.25))
+    got = photo.at(*frame(pic["line"], Y, X))
+    if got is None:
+        raise SystemExit(f"street_reading: a tile of picture {pic['n']} is missing: --pictures {pic['n']} --fetch")
+    return round(float((got.mean(axis=2) < DARK).mean()), 2)
+
+
+def temporary(out=OUT, first=None):
+    """{picture: why} of `temporary.json`: road works and paint of a day ({"pictures": {"N" or "N-M": why}}); of its first
+    `first` entries alone, as the list stood when a judge's pictures were drawn."""
+    at, works = os.path.join(out, "temporary.json"), {}
     if os.path.exists(at):
         with open(at, encoding="utf-8") as f:
-            for k, why in json.load(f)["pictures"].items():
+            for k, why in list(json.load(f)["pictures"].items())[:first]:
                 works.update(dict.fromkeys(ranged(k), why))
+    return works
+
+
+def drawn(doc, n, seed, leave=()):
+    """A judge's pictures: n of the plan's, any but those in `leave`, by the seed."""
+    return sorted(random.Random(seed).sample([p["n"] for p in doc["pictures"] if p["n"] not in leave], n))
+
+
+PACKED = ("plan.json", "temporary.json", "second.json", "judge.json", "draw.json")
+
+
+def pack(out=OUT, path=READERS, log=print):
+    """Every reader's files with the plan, the temporary pictures, why a picture was read twice and the judge's draw, as one:
+    what the readings (`gather`) and every figure of docs/research/lane-reading-2026-12.md are made from."""
+    doc = {"issue": 556, "files": {}}
+    for p in [os.path.join(out, n) for n in PACKED] + sorted(glob.glob(os.path.join(out, "read", "*.json"))):
+        if os.path.exists(p):
+            with open(p, encoding="utf-8") as f:
+                doc["files"][os.path.relpath(p, out).replace(os.sep, "/")] = json.load(f)
+    text = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with replacing(path, "wb") as f:
+        f.write(gzip.compress(text, 9, mtime=0))
+    log(f"{len(doc['files'])} files, {len(text) / 1e6:.1f} MB, {os.path.getsize(path) / 1e6:.2f} MB packed, in {path}")
+
+
+def unpack(out=OUT, path=READERS, log=print):
+    """The packed files back under `out`; one that is there and says otherwise is left, and the run stops."""
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        files = json.load(f)["files"]
+    for name, doc in files.items():
+        p = os.path.abspath(os.path.join(out, *name.split("/")))
+        if not re.fullmatch(r"(read/)?[\w-]+\.json", name):
+            raise SystemExit(f"street_reading: {path} names a file {name!r}")
+        if os.path.exists(p):
+            with open(p, encoding="utf-8") as f:
+                if json.load(f) != doc:
+                    raise SystemExit(f"street_reading: {p} is not the packed one: --out another folder")
+            continue
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with replacing(p, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+    log(f"{len(files)} files in {out}")
+
+
+def gather(doc, names, out=OUT, path=RAW, log=print, photo=None):
+    """The readers' files as the one the build reads, each row with its share in the shade (`dark`); a reading that is not
+    well formed (`problems`) is refused and counted; the rows of the pictures of road works (`temporary`) are kept apart."""
+    of = {n: reader(n, out) for n in names}
+    works = temporary(out)
+    if photo is None:
+        import lane_marks
+        photo = lane_marks.Photo(flight=doc["flight"], fetch=False, log=log)
     pics, n = [], Counter()
     for p in doc["pictures"]:
-        reads = [r[p["n"]] for r in of.values() if p["n"] in r]
+        had = [r[p["n"]] for r in of.values() if p["n"] in r]
+        reads = [r for r in had if not problems(r, p["length"])]
+        n["readings refused, not well formed"] += len(had) - len(reads)
         if not reads:
             continue
         rows, dispute, marks = settled(reads)
+        rows = [[y, strips, dark(photo, p, y, strips)] for y, strips in rows]
         rec = {**p, "readers": len(reads), "quality": reads[0]["quality"], "rows": rows, "marks": marks,
                "lines": reads[0].get("lines", []), "note": [r["note"] for r in reads if r.get("note")]}
         if dispute:
@@ -537,11 +626,18 @@ def main(argv=None):
     ap.add_argument("--check", nargs="+", metavar="FILE")
     ap.add_argument("--agree", nargs=2, metavar="READER")
     ap.add_argument("--score", metavar="READER", help="the build's division against a reader's rows")
+    ap.add_argument("--of", metavar="READER", help="with --score: this reader's rows judged in the build's place")
+    ap.add_argument("--draw", type=int, metavar="N", help="a judge's N pictures, written to judge.json with how they were drawn (draw.json)")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--pack", action="store_true")
+    ap.add_argument("--unpack", action="store_true")
     ap.add_argument("--root", default=ROOT, help="with --score: the checkout whose data/ is judged")
     ap.add_argument("--gather", nargs="*", metavar="READER")
     ap.add_argument("--file", default=RAW, help="with --gather: the file to write")
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args(argv)
+    if a.unpack:
+        unpack(a.out)
     at = os.path.join(a.out, "plan.json")
     if a.plan:
         os.makedirs(a.out, exist_ok=True)
@@ -565,8 +661,20 @@ def main(argv=None):
             print(f"{os.path.basename(path)}: {len(got)} pictures")
     if a.agree:
         agree(*(reader(n, a.out) for n in a.agree))
+    if a.draw:
+        works, entries = temporary(a.out), 0
+        if os.path.exists(os.path.join(a.out, "temporary.json")):
+            with open(os.path.join(a.out, "temporary.json"), encoding="utf-8") as f:
+                entries = len(json.load(f)["pictures"])
+        for name, got in (("judge.json", drawn(doc, a.draw, a.seed, works)), ("draw.json", {"n": a.draw, "seed": a.seed, "temporary": entries})):
+            with replacing(os.path.join(a.out, name), "w", encoding="utf-8", newline="\n") as f:
+                json.dump(got, f)
     if a.score:
-        score(lane_reading.Network(a.root), doc, reader(a.score, a.out))
+        works = temporary(a.out)
+        read = {n: r for n, r in reader(a.score, a.out).items() if n not in works}
+        score(between_readers(doc, read, reader(a.of, a.out)) if a.of else against(lane_reading.Network(a.root), doc, read))
+    if a.pack:
+        pack(a.out)
     if a.gather is not None:
         gather(doc, a.gather or ["A"], a.out, a.file)
     return 1 if bad else 0

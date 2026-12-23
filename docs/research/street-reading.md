@@ -1,7 +1,7 @@
 # Reading a street from its picture (#556)
 
 The instructions each reader of `tools/street_reading.py`'s pictures has, as given. The readers know nothing of the build's
-own division and nothing of each other. What they found: [lane-reading-2026-12.md](lane-reading-2026-12.md).
+own division and nothing of each other. Their records: `raw/street-reading/readers.json.gz` (`--unpack`). What they found: [lane-reading-2026-12.md](lane-reading-2026-12.md).
 
 You look at orthophoto pictures of Prague streets and write down, in metres, how each street is divided, what is
 painted on it and what it is surfaced with. A build of a tram simulator will draw the street from your numbers, so an honest gap is worth

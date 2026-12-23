@@ -443,9 +443,21 @@ class AsRead(unittest.TestCase):
         got = {(s[0], s[1], s[2]): s[3] for s in C.as_read(read, -6.0, 6.0, 0)["strips"]}
         self.assertEqual(got, {("drive", -1, 1): -6.0, ("drive", -1, 0): -3.0, ("drive", 1, 0): 0.0, ("bus", 1, 1): 3.0})
 
-    def test_osm_s_one_way_goes_before_a_read_direction(self):
-        got = C.as_read([("drive", -1, -3.0, 0.0, "cars"), ("drive", 1, 0.0, 3.0, "cars")], -3.0, 3.0, 1)
-        self.assertEqual(got["fit"], {1: 2})
+    def test_a_lane_read_against_osm_s_one_way_is_the_tram_s_where_its_track_lies_in_it(self):
+        # (picture 1050: tracks both ways in a one-way street, both read as lanes on the rails: cars have the one of their way)
+        both = [("parking", 0, -6.0, -3.3, "kerb"), ("rails", -1, -3.3, 0.2, "rails"), ("rails", 1, 0.2, 3.6, "rails"), ("parking", 0, 3.6, 6.3, "kerb")]
+        for lanes in (0, 1, 2):     # (whatever OSM counts)
+            got = C.as_read(both, -6.0, 6.3, 1, [-1.5, 1.8], lanes)
+            self.assertEqual([s[1:5] for s in got["strips"] if s[0] == "drive"], [(1, 0, 0.2, 3.6)])
+            self.assertEqual((got["fit"], sum(s[0] == "parking" for s in got["strips"])), ({1: 1}, 2))
+            self.assertTrue(any(s[0] == "tram" and s[3] < -1.5 < s[4] for s in got["strips"]))
+
+    def test_a_lane_read_against_osm_s_one_way_is_a_second_one_along_only_where_osm_counts_it(self):
+        two = [("drive", -1, -3.0, 0.0, "cars"), ("drive", 1, 0.0, 3.0, "cars")]
+        self.assertEqual(C.as_read(two, -3.0, 3.0, 1, lanes=2)["fit"], {1: 2})
+        for lanes in (0, 1, 3):
+            self.assertIsInstance(C.as_read(two, -3.0, 3.0, 1, lanes=lanes), str)
+        self.assertEqual(C.as_read([("drive", -1, 0.0, 3.0, "cars")], 0.0, 3.0, 1)["fit"], {1: 1})   # (all of them turned: one lane is one)
 
     def test_where_the_reading_does_not_hold(self):
         self.assertIsInstance(C.as_read([("drive", 1, 0.0, 3.0, "kerb"), ("drive", 1, 3.0, 6.0, "kerb")], 0.0, 6.0, 0), str)   # (one way on a two-way road)
@@ -454,21 +466,103 @@ class AsRead(unittest.TestCase):
         self.assertIsInstance(C.as_read([("tram", 0, 0.0, 7.0, "kerb")], 0.0, 7.0, 1), str)
         self.assertEqual(C.as_read([("drive", 1, 0.0, 3.0, "kerb")], 0.0, 3.0, 0)["fit"], {0: 1})   # (one lane both ways)
 
+    def test_a_lane_no_street_has_is_refused(self):
+        one = lambda *lanes: C.as_read([("drive", 1, a, b, "paint") for a, b in lanes], lanes[0][0], lanes[-1][1], 1)   # noqa: E731
+        self.assertIsInstance(one((0.0, 2.1)), str)                    # (under READ_LANE)
+        self.assertIsInstance(one((0.0, 3.0), (3.0, 3.9)), str)
+        self.assertIsInstance(one((0.0, 7.2)), str)                    # (over READ_WIDE)
+        self.assertEqual(one((0.0, 2.3), (2.3, 9.0))["fit"], {1: 2})
+
+    def test_a_guess_deep_shade_and_a_very_wide_lane_have_half_a_voice(self):
+        trust = lambda b=3.0, basis="paint", dark=0.0: C.as_read([("drive", 1, 0.0, b, basis)], 0.0, b, 1, dark=dark)["read"]   # noqa: E731
+        self.assertEqual((trust(), trust(basis="guess"), trust(dark=0.5), trust(b=6.5)), (1.0, 0.5, 0.5, 0.5))
+
     def test_between_two_rows_the_edges_run_on(self):
         rows = [[10, [["drive", 1, 0.0, 3.0, "paint"]]], [30, [["drive", 1, 1.0, 4.0, "paint"]]]]
-        self.assertEqual(C.between(rows, 20)[0][2:4], [0.5, 3.5])
+        self.assertEqual(C.between(rows, 20)[0][0][2:4], [0.5, 3.5])
         rows[1][1].append(["cycle", 1, 4.0, 5.5, "paint"])
-        self.assertEqual(len(C.between(rows, 19)), 1)              # (other strips: the nearer row's)
-        self.assertEqual(len(C.between(rows, 21)), 2)
+        rows[1].append(0.7)                                        # (its share in the shade)
+        self.assertEqual((len(C.between(rows, 19)[0]), C.between(rows, 19)[1]), (1, 0.0))    # (other strips: the nearer row's)
+        self.assertEqual((len(C.between(rows, 21)[0]), C.between(rows, 21)[1]), (2, 0.7))
         self.assertIsNone(C.between(rows, 45))
 
     def test_a_picture_s_strips_in_the_station_s_frame(self):
         doc = {"pictures": [{"line": [[0, 0], [0, 40]], "rows": [[20, [["drive", 1, 0.0, 3.0, "paint"], ["cycle", 1, 3.0, 4.5, "kerb"]]]]}]}
         r = C.Read(doc)
-        self.assertEqual(r.at(1.0, 20.0, 1.0, 0.0, -1.0, 3.5), [("drive", 1, -1.0, 2.0, "paint"), ("cycle", 1, 2.0, 3.5, "kerb")])
-        self.assertEqual(r.at(1.0, 20.0, -1.0, 0.0, -3.5, 1.0), [("cycle", -1, -3.5, -2.0, "kerb"), ("drive", -1, -2.0, 1.0, "paint")])
+        self.assertEqual(r.at(1.0, 20.0, 1.0, 0.0, -1.0, 3.5)[0], [("drive", 1, -1.0, 2.0, "paint"), ("cycle", 1, 2.0, 3.5, "kerb")])
+        self.assertEqual(r.at(1.0, 20.0, -1.0, 0.0, -3.5, 1.0)[0], [("cycle", -1, -3.5, -2.0, "kerb"), ("drive", -1, -2.0, 1.0, "paint")])
         self.assertIsNone(r.at(1.0, 20.0, 0.0, 1.0, -1.0, 3.5))    # (a street across it)
-        self.assertIsNone(r.at(1.0, 20.0, 1.0, 0.0, -1.0, 25.0))   # (wider than the picture)
+        self.assertIsNone(r.at(1.0, 20.0, 1.0, 0.0, -1.0, 17.2))   # (the share goes past the picture: 1.0 + 17.2 m)
+        self.assertIsNotNone(r.at(1.0, 20.0, 1.0, 0.0, -1.0, 17.0))
+
+
+class AlongRead(unittest.TestCase):
+    """An edge with its stations' readings in (`along_read`): one count of lanes along it."""
+
+    def edge(self, n, width, seen, count=None, told=None, lanes=(1, 0), oneway=1):
+        """The edge's n stations of a one-way street `width` m wide, by the rules, with seen: {station: its lanes' edges}."""
+        args = [dict(lo=0.0, hi=width, tracks=[], oneway=oneway, lanes=lanes, widest=4.5) for _ in range(n)]
+        res = [C.divide(**a) for a in args]
+        count = count or res[0]["fit"]
+        read = {}
+        for q, (edges, *more) in seen.items():
+            kind, basis = (*more, "drive", "paint")[:2] if len(more) != 1 else (more[0], "paint")
+            strips = [(kind if i and kind == "bus" else "drive", 1, a, b, basis) for i, (a, b) in enumerate(zip(edges, edges[1:]))]
+            read[q] = C.as_read(strips, 0.0, width, oneway)
+            self.assertIsInstance(read[q], dict)
+        out, count, buses, note = C.along_read(list(range(n)), read, res, args, count, told)
+        self.assertEqual(set(out), set(range(n)))
+        self.assertEqual({tuple(sorted(r["fit"].items())) for r in out.values()}, {tuple(sorted(count.items()))})   # (whatever comes: one count)
+        self.assertEqual({sum(s[0] == "drive" for s in r["strips"]) for r in out.values()}, {sum(count.values())})
+        return out, count, buses, note
+    TWO, ONE = [0.0, 3.2, 6.4], [0.0, 6.4]
+
+    def test_the_count_most_readings_have_is_the_edge_s(self):
+        out, count, _, _ = self.edge(9, 6.4, {q: (self.TWO,) for q in (1, 2, 3, 5, 6)})
+        self.assertEqual(count, {1: 2})
+        self.assertEqual([bool(out[q].get("read")) for q in range(9)], [False, True, True, True, False, True, True, False, False])
+
+    def test_a_lane_read_at_one_or_two_stations_is_no_lane(self):
+        out, count, _, note = self.edge(9, 6.4, {**{q: (self.ONE,) for q in range(9)}, 4: (self.TWO,), 5: (self.TWO,)})
+        self.assertEqual(count, {1: 1})
+        self.assertEqual((note["another count than the edge's"], bool(out[4].get("read"))), (2, False))
+
+    def test_a_few_stations_read_do_not_turn_the_rules_count(self):
+        self.assertEqual(self.edge(9, 6.4, {0: (self.TWO,), 1: (self.TWO,)})[1], {1: 1})
+        self.assertEqual(self.edge(3, 6.4, {0: (self.TWO,)})[1], {1: 2})
+
+    def test_a_guess_has_half_a_voice(self):
+        seen = {0: (self.TWO, "drive", "guess"), 1: (self.TWO, "drive", "guess"), 2: (self.TWO, "drive", "guess"), 3: ([0.0, 6.0],), 4: ([0.0, 6.0],)}
+        self.assertEqual(self.edge(5, 6.0, {q: ([min(x, 6.0) for x in v[0]], *v[1:]) for q, v in seen.items()})[1], {1: 1})
+
+    def test_the_rules_stay_where_a_station_not_read_has_no_room(self):
+        args = [dict(lo=0.0, hi=w, tracks=[], oneway=1, lanes=(1, 0), widest=4.5) for w in (6.4, 6.4, 3.4)]
+        res = [C.divide(**a) for a in args]
+        two = C.as_read([("drive", 1, 0.0, 3.2, "paint"), ("drive", 1, 3.2, 6.4, "paint")], 0.0, 6.4, 1)
+        out, count, _, note = C.along_read([0, 1, 2], {0: two, 1: two}, res, args, {1: 1})
+        self.assertEqual((count, [r["fit"] for r in out.values()]), ({1: 1}, [{1: 1}] * 3))
+        self.assertEqual(note["edges whose read count has no room at a station not read: the rules' kept"], 1)
+
+    def test_the_maintainer_s_count_goes_before_every_reading(self):
+        # (Ohrada's western arm: three lanes named, and pictures that show one)
+        out, count, _, note = self.edge(6, 9.6, {q: ([0.0, 3.2, 9.6],) for q in range(6)}, told={1: 3}, lanes=(3, 0))
+        self.assertEqual((count, note["another count than the maintainer's"]), ({1: 3}, 6))
+        self.assertFalse(any(r.get("read") for r in out.values()))
+        out, count, _, _ = self.edge(6, 9.6, {q: ([0.0, 3.0, 6.0, 9.6],) for q in range(6)}, told={1: 3}, lanes=(3, 0))
+        self.assertTrue(count == {1: 3} and all(r["read"] for r in out.values()))      # (one that agrees gives the places)
+
+    def test_the_fact_s_lanes_a_way(self):
+        self.assertEqual(C.told_lanes({7: {"turn:lanes:forward": "left|through|right"}, 8: {"surface": "sett"}}), {7: {1: 3}})
+        way = {f["way"] for f in C.load("truth.json")["roadLanes"]["facts"]}
+        self.assertEqual(set(C.told_lanes()), way)                 # (every fact of the maintainer's is one a reading is held to)
+
+    def test_a_lane_is_a_bus_lane_all_along_or_not_at_all(self):
+        self.assertEqual(self.edge(6, 6.4, {**{q: (self.TWO, "bus") for q in range(4)}, 4: (self.TWO,)})[2], {(1, 1)})
+        self.assertEqual(self.edge(6, 6.4, {**{q: (self.TWO,) for q in range(4)}, 4: (self.TWO, "bus")})[2], set())
+
+    def test_osm_s_bus_lane_at_the_kerb_is_not_a_second_one_beside_a_read_one(self):
+        strips = [("drive", 1, 0, 0.0, 3.0, None), ("drive", 1, 1, 3.0, 6.0, None), ("bus", 1, 2, 6.0, 9.0, None)]
+        self.assertEqual([C.bus_lane(s, {1: "kerb"}, {1: 3}, strips)[0] for s in strips], ["drive", "drive", "bus"])
 
 
 class Record(unittest.TestCase):

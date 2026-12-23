@@ -16,8 +16,8 @@ timetable's trams run in, with `tools/lane_reading.py`; the readings are in `rep
 - **Most faults are rules, not places.** One tag the build does not know (`cycleway=soft_lane`) covers 1,582 of the
   15,779 stations. A shoulder of 1.8 m or more is the build's own sign of a strip it lacks: 12 of the 13 in the sample are a
   lane or parking on the photo, and the network has 2,014 such stations in 1,002 stretches.
-- **Then every tram street was read** (below): the division right in every respect at 23 % of a random test's rows as built, at
-  48 % by the readings, where one reader has 71 % of another's.
+- **Then every tram street was read** (below): the division agrees in every respect with one more reader at 23 % of a random test's
+  rows as built, at 44 % by the readings, where one reader agrees with another at 71 %. All of them are the same model; the street itself was not checked.
 - **Method**: fix the rules first, then read only where the build shows a sign of a fault, with two readers and the long
   view, and let the maintainer confirm classes by sample cards.
 
@@ -145,43 +145,117 @@ map alone. What is missing there is the place across the street, which neither o
 ## The build on the readings
 
 Every tram street was read: 3,911 pictures, 178 km. A second reader read 1,969 of them blind (a sample, the ones hard to read
-and the ones that differ from the build), a third the 652 where the two had other lanes. `tools/carriageway.py`
-`Read` divides a street as it was read (19,561 stations), and `tools/street_lay.py` holds a lane as read when it smooths
-the lanes along the street.
+and the ones that differ from the build), a third the 652 where the two had other lanes. `tools/carriageway.py` divides a
+street as it was read at 18,475 stations of 3,079 road edges.
 
-**The fair test.** 120 pictures drawn at random from all but the road works, read by one more reader whose records are in no
-build (343 rows; a row is right when every lane, width, strip and place in it is):
+**The test.** 120 pictures drawn at random from all but the road works (`--draw 120 --seed 1223`), read by one more reader whose
+records are in no build (343 rows; a row is right when every lane, width, strip and place in it is):
 
 | | Right | Width or place | Lane count | Bus lane | Cycle lane | Parking | On the rails |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| as built on 23 December | 23.0 % | 142 | 92 | 44 | 42 | 43 | 17 |
-| by the readings, the smoothing as it was | 41.7 % | 102 | 80 | 40 | 14 | 13 | 9 |
-| **and lanes as read kept in the smoothing** | **47.8 %** | **80** | **80** | **40** | **14** | **13** | **9** |
-| the first reader's own record (286 rows) | 71.3 % | 21 | 43 | 15 | 10 | 7 | 8 |
+| as built on 23 December | 23.0 % (79) | 142 | 92 | 44 | 42 | 42 | 17 |
+| the dashed cycle strip alone | 25.1 % (86) | 138 | 92 | 44 | 28 | 42 | 17 |
+| **by the readings** | **44.3 % (152)** | **88** | **83** | **45** | **15** | **14** | **9** |
+| the first reader's own record (286 rows) | 71.3 % (204) | 21 | 43 | 15 | 10 | 7 | 8 |
 
-The last row is what this yardstick can reach: two readers of one photo differ too. On the carriageway the picture follows alone,
-the build goes from 36 to 63 %, the reader to 84 %. 101 rows became right and 16 wrong. An earlier figure of 67 % came from the
-second readers' sample, which holds only pictures that nothing had marked for a second look: too easy.
+86 rows became right, 13 wrong.
 
-- **The smoothing had moved what was read.** It gave a lane as read the weight of a ruled one and drew it up to a metre over the
-  cycle strip beside it. Weights tried on the same test: 1, 10, 30, 100, 300 give 41.7, 45.5, 47.8, 48.1, 47.5 %, and strips
-  under a lane by over 0.3 m at 821, 402, 133, 5, 2 stations. The price is a livelier lane: bends of over 0.3 m between
-  three stations as read 1,108, 2,819, 3,665, 4,552, 5,113. Taken: 30. The weight was chosen on the test's own rows, so its last
-  point or two may be luck. How cars drive on it is not measured.
-- **The second and third readers did not raise the score**: one reader 41.7 %, two 42.0 %, three 41.7 %. They tell how
-  sure a reading is; the same tokens on more streets would have brought more. Where no two readers have the same lanes (367 of
-  9,432 rows kept) the build keeps its rules.
-- **How far two readers agree** (rows both read): lanes each way 94 % on the random sample, 80 % on the pictures hard to
-  read; bus lane or tracks alike 93 %; with every parking and cycle strip 51 %.
+- **It measures agreement with another reader, not the street.** The judge is the same model with the same instructions and the
+  same pictures, so a mistake both make counts as right. A reviewer's own blind reading of 15 of these pictures (28 rows, again
+  the same model) has 5 rows right as built and 6 by the readings, where the judge and the first reader each match the reviewer at 13. On
+  so few rows that says little, but it warns: the gain on the street may be smaller than the table's. Nobody has checked a reading on the spot.
+- **No figure of the build was chosen on these rows.** The constants were set on another set: 5,068 rows of the second reader's
+  pictures, the judge's left out, against a build made from the first reader alone. There the build goes from 14.9 to 35.1 % (that set is harder: most of it
+  was picked because it was hard to read or differs from the build).
+- **Two earlier figures.** 67 % was a change of the test set, not of the scoring: it was the second reader's 5 % sample of
+  pictures that were clear and agreed with the build, so too easy. 47.8 % (commit `a1fa1afe`) was on these rows, with the smoothing's
+  weight picked on them (41.7 % with the weight left at 1), and with lanes no car could drive (next).
 
-What is still wrong where a reading was used: a bus road OSM draws on the tracks, laid over the lanes read there; OSM's one way
-where the photo shows two; a bus lane OSM knows and the paint in the picture does not show (then OSM may be right); a kerb of the
-survey within 1 m of the read one, which wins. The reading is not used at 505 stations where a lane is wider than the
-share leaves, 1,253 with no lane on the share and 59 where the picture cuts it. In 196 pictures of road works, closed lanes or yellow paint
-the strips are not used.
+### An edge has one count of lanes
 
-City-wide: cycle strips 56.9 to 90.9 km, bus lanes 52.7 to 59.0 km, the trams' own space 114.0 to 136.9 km, shoulders 433
-to 374 km; car lanes 5,369 to 5,367 km.
+The first build took each station by itself. That scored more, and gave lanes that are none:
+
+| City-wide | As built | Station by station (`a1fa1afe`) | Now |
+|---|---:|---:|---:|
+| count of lanes changes between two stations of an edge | 14 | 733 | 12 |
+| lanes not at every station of their edge | 11 | 851 | 9 |
+| of them at one or two stations | 6 | 444 | 4 |
+| lane stations wider than 7 m | 4 | 94 | 5 |
+| a lane's middle over 2 m aside from one station to the next | 653 | 951 | 713 |
+| `city_lanes.py --areas`: lane stations against a track, moved onto the one beside | 85 | 381 | 97 |
+| kinks | 3,198 | 3,789 | 3,350 |
+| paths with no line | 1,151 | 1,358 | 1,196 |
+| paths over a cycle strip | 28 | 75 | 76 |
+| approaches with no way out | 149 | 149 | 149 |
+
+(The 45 more paths with no line are cycle strips' own; the cars have 21 fewer. There are 1,592 cycle strips for 865, so more paths
+cross one, and a dashed one may be crossed.)
+
+So (`along_read`): an edge has the count most of its readings have, by their trust, and a lane is a bus lane where most have it one. The rules' count
+stays where under a third of the stations were read, or where a station not read has no room for the read count. A turning lane that begins
+within an edge is therefore not drawn, as before: OSM's edge has to be cut there. The maintainer's `roadLanes` go before every reading.
+
+### What a reading is not believed in
+
+How often two readers agree on a whole row (4,514 rows) sets it; without any of these faults it is 77 %:
+
+| The row has | Rows | Right by the other reader | So |
+|---|---:|---:|---|
+| a lane under 2.2 m | 213 | 52 % | refused (227 stations) |
+| a lane over 7 m | 72 | 33 % | refused (95) |
+| a lane over 6 m | 140 | 41 % | half weight |
+| a guessed edge | 1,046 | 64 % | half weight |
+| 40 % of its road or more in deep shade | 591 | 66 % | half weight |
+
+Half weight: half a voice in the edge's count, and in the smoothing 3.2 times a ruled station instead of 10 (4,476 stations). It is not zero, because even
+such a row is right far more often than a ruled one. Shade can fool all readers alike, though (picture 873: three readers, three divisions), and
+this count would not show it. Refused too: a share of road that goes past the picture's side, where every reader misses the lane cut
+there (208); a picture that ends in a lane (31); two ways read as one (49). A record not well formed is refused when the file is gathered (0 of
+6,532 now).
+
+**One-way streets.** A lane read against OSM's one way was turned round, which put cars on the oncoming track in a one-way street with
+tracks both ways (picture 1050). Now that lane is the tram's where a track lies in it, a second lane along only where OSM counts as
+many, and otherwise the reading is refused (55 stations). The judge calls such a street two-way, so these rows count as wrong.
+
+**The smoothing** (`tools/street_lay.py`) had given a lane as read the weight of a ruled one and drawn it over the cycle strip beside it. On the
+second reader's rows the weights 1, 3, 10, 30 give 33.4, 34.6, 35.1, 35.1 %: taken 10, the lightest that gives it all. A station over
+1 m off its lane counts for less on the second pass, as read or not.
+
+**More readers do not raise the score**: one reader's build 44.9 %, all three 44.3 %. They tell how sure a reading is. Where no two of a
+picture's readers have the same lanes (367 of 9,432 rows kept) the build keeps its rules.
+
+### A street with no reading
+
+The rules divide it, as before, but not to the last figure: the dashed cycle strip (`soft_lane`) changes `cyc` on 839 road edges, so the roads' build
+id changes, and the division at 3,762 stations of 861 edges, on 3,296 of them a car lane's place, with or without readings. A
+`--box` build runs without the readings' file. The city's build refuses to, as it does without the paint or TSK's layers: a city built without them would
+look whole and be another one.
+
+What a station was divided by is in the file: an edge's `read`, a digit a station (2 as read, 1 at half weight, 0 the rules'). F8 on the city's
+page draws a pink line across each such station, half as long at half weight, and `window.ride.overlay.counts.asRead` counts them. The
+provenance has the readings as a source of their own (`streets-read`).
+
+### What is still wrong
+
+A bus road OSM draws on the tracks, laid over the lanes read there: the largest fault among lane counts and bus lanes. A bus lane OSM
+knows and the picture shows no word of (then OSM may be right). A kerb of the survey within 1 m of the read one, which
+wins. A junction's mouth and a kerb without paint. The reading is not used at 421 stations where a lane is wider than the share leaves, 1,227 with no lane on the
+share and 766 with another count than their edge's. In 196 pictures of road works, closed lanes or yellow paint the strips are not used.
+
+City-wide: cycle strips 56.9 to 90.8 km, bus lanes 52.7 to 59.5 km, the trams' own space 114.0 to 135.5 km, shoulders 433
+to 379 km; car lanes 5,369 to 5,362 km. The page's `city.lanes.json` grows from 15.69 to 15.78 MB (4.69 to 4.71 MB as sent).
+
+### Doing it again
+
+`raw/street-reading/readers.json.gz` (2.2 MB) holds every reader's records, the plan, the list of temporary pictures and the judge's draw;
+`raw/street-reading/readings.json.gz` (1.8 MB) is what the build reads, gathered from them. Both belong in the snapshot.
+
+```bash
+python -P -E tools/street_reading.py --unpack               # the readers' files, into reports/street-reading
+python -P -E tools/street_reading.py --gather A B C         # the build's file
+python -P -E tools/street_reading.py --score J [--root R]   # a build's division against the judge
+python -P -E tools/street_reading.py --score J --of A       # a reader against the judge
+```
 
 ## What else was read
 
