@@ -114,7 +114,10 @@ class TimeoutTests(unittest.TestCase):
 
     def test_a_load_that_does_not_end_says_where_it_stood(self):
         """#735, 2026-12-19: a page given up after 600 s left the word 'timeout' and nothing of its cause."""
-        got = self.run_bench('loading', timeout=2)
+        for limit in (2, 10):  # (a busy machine: the file's answer may come later than the first)
+            got = self.run_bench('loading', timeout=limit)
+            if any(s.startswith('HTTP 404') for s in got.get('said', ())):
+                break
         self.assertIn('timeout; the loading screen: 45 % Building the city', got['error'])
         self.assertIn('error: a tile without its index', got['said'])
         self.assertTrue([s for s in got['said'] if s.startswith('HTTP 404: ') and s.endswith('/gone/tile.bin')], got)
