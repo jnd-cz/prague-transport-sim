@@ -145,17 +145,21 @@ def bars(way):
     return out
 
 
-def painted_over(ids, ways, root=ROOT, log=print):
+def painted_over(ids, ways, root=ROOT):
     """The places in `ways` of the crossings a photo shows painted across the tracks (data/truth.json `zebraTracks`).
-    ids: each way's OSM id (None for a made one); OSM's way cut in two is both."""
+    ids: each way's OSM id (None for a made one); OSM's way cut in two is both. A fact that finds no crossing ends the
+    run: OSM drew the way anew, and the zebra would lose its bars unseen."""
     with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
         facts = json.load(f).get("zebraTracks", {}).get("ways", [])
-    out = set()
+    out, lost = set(), []
     for f in facts:
         mine = {k for k, i in enumerate(ids) if i == f["id"] and seg_near(ways[k], *f["at"])[0] < FACT_OFF}
         if not mine:
-            log(f"zebras: data/truth.json zebraTracks {f['id']}: no painted crossing of that way within {FACT_OFF:.0f} m of {f['at']}, not used")
+            lost.append(f"{f['id']} at {f['at']}")
         out |= mine
+    if lost:
+        raise SystemExit(f"zebras: data/truth.json zebraTracks: no painted crossing of that way within {FACT_OFF:.0f} m: {'; '.join(lost)}. "
+                         "Name the way that is there now")
     return out
 
 

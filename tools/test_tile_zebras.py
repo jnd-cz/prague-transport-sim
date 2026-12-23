@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The zebra paint per tile (tools/tile_zebras.py, #1059): python -P -E tools/test_tile_zebras.py. No data needed."""
+"""The zebra paint per tile (tools/tile_zebras.py, #1059): python -P -E tools/test_tile_zebras.py. Data for one alone."""
 import json
 import os
 import struct
@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tile_file  # noqa: E402
 import tile_zebras as tz  # noqa: E402
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 T, E0, N0 = 500.0, 0.0, 0.0
 
 
@@ -61,18 +62,27 @@ class Bars(unittest.TestCase):
             return np.abs(np.asarray(xy)[:, 0] - 10.0)
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, "data"))
-            facts = [{"id": 7, "at": [10.0, 51.0]}, {"id": 8, "at": [10.0, 400.0]}, {"id": 9, "at": [0.0, 0.0]}]
-            with open(os.path.join(root, "data", "truth.json"), "w", encoding="utf-8") as f:
-                json.dump({"zebraTracks": {"ways": facts}}, f)
-            said = []
-            over = tz.painted_over([8, 7], ways, root, said.append)
-            self.assertEqual(over, {1})        # (8 was read 400 m off, 9 is no way here: neither is used, both are said)
-            self.assertEqual([s.split()[3] for s in said], ["8:", "9:"])
+
+            def over_of(*facts):
+                with open(os.path.join(root, "data", "truth.json"), "w", encoding="utf-8") as f:
+                    json.dump({"zebraTracks": {"ways": [{"id": i, "at": at} for i, at in facts]}}, f)
+                return tz.painted_over([8, 7], ways, root)
+            over = over_of((7, [10.0, 51.0]))
+            self.assertEqual(over, {1})
+            # (8 was read 400 m off, 9 is no way here: the run ends, naming both)
+            with self.assertRaisesRegex(SystemExit, r"8 at \[10.0, 400.0\]; 9 at"):
+                over_of((7, [10.0, 51.0]), (8, [10.0, 400.0]), (9, [0.0, 0.0]))
         out, counts = tz.cut(ways, track_dist, flat, T, E0, N0, over=over)
         self.assertEqual((counts["painted over a track"], counts["on a track"], counts["drawn"]), (3, 3, 37))
         Q = out[(0, 0)]
         near = np.abs(Q[:, :, 0].mean(axis=1) - 10.0) < tz.OFF_TRACK
         self.assertEqual((int(near.sum()), set(Q[near][:, :, 1].mean(axis=1).round().tolist())), (3, {50.0}))
+
+    @unittest.skipUnless(all(os.path.exists(os.path.join(ROOT, *p)) for p in (("raw", "osm"), ("data", "city.graph.json"))), "no OSM extract or graph here")
+    def test_every_crossing_of_the_facts_is_in_the_citys_streets(self):
+        import city_osm
+        roads = [r for r in city_osm.city_roads()[1] if r.get("z") and len(r["p"]) >= 2]
+        self.assertTrue(tz.painted_over([r.get("id") for r in roads], [r["p"] for r in roads]))
 
     def test_a_bar_goes_to_the_tile_its_middle_lies_in(self):
         out, counts = tz.cut([[(490.3, 100.0), (509.7, 100.0)]], far, flat, T, E0, N0)
