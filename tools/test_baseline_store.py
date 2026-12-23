@@ -205,6 +205,36 @@ JOB = ("import os, sys, time; sys.path.insert(0, sys.argv[1]); import baseline_s
 MACHINE = "b.HeavyJob.FREE = staticmethod(lambda: 40.0); b.HeavyJob.CORES = 8; b.HeavyJob.KEEP = 2.0; "
 
 
+# (the queue's order of version 2, word for word: turn_key, queue_version and rank of tools/baseline_store.py at 1a2adb21,
+# with its SHORT, PASS_MAX and QUEUE)
+V2_ORDER = '''
+SHORT, PASS_MAX = 600.0, 7200.0
+QUEUE = 2
+
+
+def turn_key(jobs, now=None, records=None):
+    """The key the waiting jobs take their turns by (#856): their queue time while a waiting job of a queue older than
+    #851 (version 0) is among `jobs`, which orders by it alone; else rank()."""
+    if any(j["state"] == "waiting" and queue_version(j) == 0 for j in jobs):
+        return lambda j: (j.get("t") or 0, j["pid"])
+    return lambda j: rank(j, now, records)
+
+
+def queue_version(j):
+    """The queue rules' version that wrote ticket j (QUEUE): its own; without one, #851's (1) when it has "held", else 0."""
+    return j.get("queue", 1 if "held" in j else 0)
+
+
+def rank(j, now=None, records=None):
+    """A waiting job's place among the waiting ones (#851), as a sortable tuple: first the long ones that have waited
+    PASS_MAX, then the short ones (SHORT or less), then the rest; in each, first come first."""
+    now = time.time() if now is None else now
+    e = job_expect(j, records)
+    cls = 0 if now - (j.get("t") or now) >= PASS_MAX and not (e and e <= SHORT) else 1 if e and e <= SHORT else 2
+    return (cls, j.get("t") or 0, j["pid"])
+'''
+
+
 class DayAndNight(unittest.TestCase):
     """#851: by day a long job, or one of unknown time, waits for the night and stands ahead of none meanwhile; a short
     one goes before longer ones queued earlier, but not before one that has waited PASS_MAX."""
@@ -362,25 +392,71 @@ class DayAndNight(unittest.TestCase):
                 self.assertEqual(me.ahead(), [])
 
     def test_in_any_queue_one_job_is_first_for_every_checkout(self):
-        """Whatever waits, of versions 1 to 3: each job, by its own version's code, finds the same one first."""
+        """Whatever waits, of versions 1 to 3, beside running jobs and held ones: each waiting job, by its own version's
+        code (V2_ORDER: main's before #735, not a copy of its rule), finds the same one first."""
         rng = random.Random(735)
         now = self.at(23, 30)
+        v2 = {n: getattr(baseline_store, n) for n in ("time", "job_expect")}
+        exec(V2_ORDER, v2)
 
-        def view(me, jobs):  # (what me's checkout computes: ahead() of version 1 and 2 as main had it at 1a2adb21)
-            others = [j for j in jobs if j is not me]
-            if me["queue"] < 3:
-                def key(j):
-                    e = j["expect"]
-                    return (0 if now - j["t"] >= 7200 and not (e and e <= 600) else 1 if e and e <= 600 else 2, j["t"], j["pid"])
-            else:
-                key = baseline_store.turn_key([*others, me], now, [])
-            return not [j for j in others if key(j) < key(me)]
+        def view(me, jobs):  # (what me's checkout computes in ahead(): held ones ahead of none, the running ones apart)
+            others = [j for j in jobs if j is not me and not j["held"]]
+            key = v2["turn_key"](others, now, []) if me["queue"] < 3 else baseline_store.turn_key([*others, me], now, [])
+            return not [j for j in others if j["state"] == "waiting" and key(j) < key(me)]
         for _ in range(2000):
             old = rng.random() < 0.5
             jobs = [self.ticket(str(i), i, now - rng.choice((60, 3000, 7100, 7300, 20000, 40000)), expect=rng.choice((None, 60, 600, 601, 7200)),
-                                queue=rng.choice((1, 2, 3)) if old else 3, freed=rng.choice((None, self.at(23))))
-                    for i in range(1, rng.randint(2, 7))]
-            self.assertEqual(sum(view(j, jobs) for j in jobs), 1, jobs)
+                                queue=rng.choice((1, 2, 3)) if old else 3, freed=rng.choice((None, self.at(23))),
+                                held=rng.random() < 0.15, state=rng.choice(("waiting", "waiting", "waiting", "running")),
+                                share=rng.choice((None, {"gb": 4.0, "cores": 2})))
+                    for i in range(1, rng.randint(2, 9))]
+            waiting = [j for j in jobs if j["state"] == "waiting" and not j["held"]]
+            self.assertEqual(sum(view(j, jobs) for j in waiting), min(1, len(waiting)), jobs)
+
+    def test_two_that_both_take_the_turn_do_not_both_run(self):
+        """#735's second review: with the last ticket of version 2 gone the order is another; two jobs that read the
+        queue on either side of that each find themselves first."""
+        me, other = self.job(expect=60), os.path.join(self.tmp.name, f"{os.getppid()}.lock")
+        me.wait, me.POLL, me.WATCH, seen = True, 0, False, []
+
+        def ahead():  # (nobody ahead, as read; by the time this one has written, the other one has too)
+            seen.append(me.state)
+            if len(seen) == 1:
+                with open(other, "w", encoding="utf-8") as f:
+                    json.dump(self.ticket("other", os.getppid(), 1, state="running"), f)
+            elif os.path.exists(other):
+                self.assertEqual([(j["pid"], j["state"]) for j in baseline_store.queue()], [(os.getppid(), "running"), (os.getpid(), "waiting")])
+                os.remove(other)
+            return []
+        with mock.patch.object(me, "ahead", ahead), mock.patch.object(me, "night_hold", lambda now: ""), \
+                mock.patch.object(me, "out", io.StringIO()), environment():
+            with me:
+                self.assertEqual((seen, me.state), (["waiting", "waiting"], "running"))
+        # (a shared one beside a shared one is no such case: they share the machine)
+        with open(other, "w", encoding="utf-8") as f:
+            json.dump(self.ticket("other", os.getppid(), 1, state="running", share={"gb": 1.0, "cores": 1}), f)
+        me = self.job(expect=60, share={"gb": 1.0, "cores": 1})
+        self.assertTrue(me._takes())
+        os.remove(me.path)
+
+    def test_a_dead_jobs_ticket_replaced_while_it_is_looked_at_stays(self):
+        """#735's second review: read as a dead job's, then removed by its path, though the new job on that pid had
+        started in between; it ran with no ticket and the next one started beside it."""
+        path = os.path.join(self.tmp.name, f"{os.getpid()}.lock")
+        for dead in ("alive", "_process"):  # (the pid free as it is looked at, and another process's)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(self.ticket("dead", os.getpid(), 1, state="running", made=1.0), f)
+            me = self.job(expect=60)
+            real = getattr(baseline_store, dead)
+
+            def between(pid, me=me, dead=dead, real=real):
+                me.t = 2.0
+                me._write("running")
+                return False if dead == "alive" else real(pid)
+            with mock.patch.object(baseline_store, dead, between):
+                baseline_store.queue()
+            self.assertEqual([j["what"] for j in baseline_store.queue()], ["j"], dead)
+            os.remove(path)
 
     def test_a_ticket_gone_while_its_job_waits_is_written_again(self):
         """#735's review: a dead job's ticket is read, then removed by its path; a new job on the same pid may have
@@ -1144,6 +1220,14 @@ class Watch(unittest.TestCase):
         self.addCleanup(lambda: (p.kill(), p.wait(), p.stdout.close(), p.stderr.close()))
         self.assertEqual(p.stdout.readline().strip(), "in")
         return p
+
+    def test_a_running_jobs_ticket_that_is_gone_comes_back(self):
+        """#735: at the next look for a stop request, not at the next reading of its tree a minute on, and without one."""
+        p = self.watched("job", "H.EVERY = 600.0; b.usage = lambda *a: None")
+        path = os.path.join(baseline_store.LOCKS, f"{p.pid}.lock")
+        os.remove(path)
+        self.wait_for(lambda: os.path.exists(path))
+        self.assertEqual([(j["pid"], j["state"]) for j in baseline_store.queue()], [(p.pid, "running")])
 
     def ended(self, p, why):
         self.assertEqual(p.wait(20), baseline_store.ENDED)

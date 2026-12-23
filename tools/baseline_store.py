@@ -862,7 +862,7 @@ class HeavyJob:
         me = _process(os.getpid())
         self.made = me[0] if me else None  # (when this process started: its pid may be another's after it, queue())
         self.ended, self.rc = None, None
-        self.lock = threading.Lock()  # (the ticket is written by the job and by its watch)
+        self.lock = threading.RLock()  # (the ticket is written by the job and by its watch)
         self.done = threading.Event()
         self.thread = None
 
@@ -978,10 +978,18 @@ class HeavyJob:
     def stop_path(self, pid=None):
         return os.path.join(LOCKS, f"{pid or os.getpid()}.stop")
 
+    def _kept(self, always=False):
+        """Writes the running job's ticket again where it is gone (another's look took it for a dead job's of the same
+        pid, #735), or `always`; never once the job has ended, whose ticket goes."""
+        with self.lock:
+            if not self.done.is_set() and not self.ended and (always or not os.path.exists(self.path)):
+                self._write("running")
+
     def _watch(self):
         last, told = time.time(), set()
         while not self.done.wait(self.TICK):
             now = time.time()
+            self._kept()
             if os.path.exists(self.stop_path()):
                 self._end("stopped on request (heavy.py --stop)", hint=False)
             if now - last < self.EVERY:
@@ -1005,7 +1013,7 @@ class HeavyJob:
                     + (". It will be stopped automatically as said, with everything it started, unless it ends first"
                        if self.limits and any("stopped" in w for w in warns) else ""))
             self.warn = "; ".join(warns)
-            self._write("running")  # (the board reads its warning and memory from the ticket)
+            self._kept(always=True)  # (the board reads its warning and memory from the ticket)
 
     def _end(self, why, hint=True):
         """Ends the job and all it started: one line on `out`, its record, its ticket gone, exit ENDED."""
@@ -1124,6 +1132,21 @@ class HeavyJob:
             self.why = f"memory ({max(0.0, room['gb']):.0f} GB free to share, {self.share['gb']:.0f} needed)"
         return beside if self.why else []
 
+    def _takes(self):
+        """Says on its ticket that this waiting job runs, then looks once more: True when it may. Where a job it may not
+        run beside says the same, both read the queue as nobody's and wrote (one before, one after a ticket that changes
+        the order went: an older version's last one, turn_key()). Each writes before it looks, so at least one sees the
+        other; whoever does waits again, and on the same tickets one of them is first (#735). A checkout from before
+        this does not look twice: this one then gives way to it when it wrote first."""
+        since = self.since
+        self._write("running")
+        if not any(j["state"] == "running" and not (self.share and j.get("share")) for j in queued_turns() if not own_turn(j)):
+            return True
+        with self.lock:
+            self.state, self.since = "waiting", since
+            self._write("waiting")
+        return False
+
     def _key(self, ahead):
         """What a wait is said again for: the first job it waits for, and what a shared job waits for beside them. The
         jobs behind the first come and go (on 2026-12-03 23:38-23:42 a session's short jobs, one after another, changed
@@ -1204,7 +1227,10 @@ class HeavyJob:
             if not os.path.exists(self.path):  # (removed for a dead job's of the same pid between a look and its end, #735)
                 self._write("waiting")
             if not (ahead := self.ahead()):
-                break
+                if self._takes():
+                    break
+                time.sleep(self.POLL)
+                continue
             if guessed is None or now - guessed >= self.LOOK or self._key(ahead) != (self._said or (None,))[0]:
                 start, guessed = self.start_estimate(now), now  # (the board's estimate, #826)
             if line := self.wait_line(ahead, start, now):
@@ -1261,6 +1287,26 @@ class HeavyJob:
                 pass
 
 
+def drop(p, text):
+    """Removes ticket `p`, read as `text` and found a dead job's, unless it reads otherwise by now: a new job on the same
+    pid may have written its own there since (#735)."""
+    try:
+        if ticket_text(p) == text:
+            os.remove(p)
+            return True
+    except OSError:
+        pass
+    return False
+
+
+def ticket_text(p):
+    try:
+        with open(p, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return None  # (gone, or not this user's to read)
+
+
 def queue():
     """The machine's heavy jobs, first come first: dicts with what, root, pid, t (queued at), state
     (waiting / running), since and share (None or absent: a job alone). Tickets of dead processes are removed, and those
@@ -1284,24 +1330,22 @@ def queue():
                 except OSError:
                     pass
             continue
+        text = ticket_text(p)  # (read before its process is looked at: drop() compares)
         if not alive(pid):
-            try:
-                os.remove(p)
-            except OSError:
-                pass
+            drop(p, text)
             continue
+        if text is None:
+            continue  # (removed while being read: that job just ended)
         try:
-            with open(p, encoding="utf-8") as f:
-                text = f.read().strip()
             mtime = os.path.getmtime(p)
         except OSError:
-            continue  # (removed while being read: that job just ended)
+            continue
         try:
             j = json.loads(text)
             if j.get("made") and (now := _process(pid)) and now[0] != j["made"]:
-                for q in (p, p[:-len(".lock")] + ".stop"):
+                if drop(p, text):
                     try:
-                        os.remove(q)
+                        os.remove(p[:-len(".lock")] + ".stop")
                     except OSError:
                         pass
                 continue
