@@ -251,30 +251,39 @@
    "byRule": 0
   },
   {
-   "class": "support-gap place",
-   "rule": null,
-   "members": 30,
+   "class": "support-gap",
+   "rule": "the readings hold and the rule is to be mended: a gap of over 1.5 spans (37.5 m on the straight) between two surveyed supports gets the rule's own between them",
+   "members": 24,
    "answered": 0,
    "against": 0,
-   "cards": 30,
+   "cards": 10,
+   "byRule": 14
+  },
+  {
+   "class": "support-gap place",
+   "rule": null,
+   "members": 6,
+   "answered": 0,
+   "against": 0,
+   "cards": 6,
    "byRule": 0
   },
   {
    "class": "support-place",
    "rule": "the readings hold and the rule is to be mended: across from a surveyed support alone on its side the rule stands one of its own, past the tracks and the roadway of OSM's centre lines and widths",
-   "members": 2,
+   "members": 13,
    "answered": 0,
    "against": 0,
-   "cards": 2,
-   "byRule": 0
+   "cards": 10,
+   "byRule": 3
   },
   {
    "class": "support-place place",
    "rule": null,
-   "members": 25,
+   "members": 14,
    "answered": 0,
    "against": 0,
-   "cards": 25,
+   "cards": 14,
    "byRule": 0
   },
   {
@@ -821,51 +830,6 @@
    "s": 657.1,
    "held": "its place is a guess from the wire, the pole hidden in a tree",
    "fact": false
-  },
-  {
-   "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-743565.3,-1045343.4",
-   "class": "support-place place",
-   "title": "drive, 734 m: an overhead-line pole where none stands",
-   "x": -759.27,
-   "y": -2319.45,
-   "mag": 3,
-   "status": "review",
-   "marks": [
-    {
-     "x": -759.27,
-     "y": -2319.45,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "Our rule-placed pole stands on open patterned paving, where the photo shows no pole and no pole's shadow on the paving or the road. A faint span wire crosses the road about 1 m further on, but no pole for it is visible on the left sidewalk; the nearest there is a lamp about 9 m further on. (read high; the rule: across from a surveyed support alone on its side the rule stands one of its own, past the tracks and the roadway of OSM's centre lines and widths) Only a place clicked becomes a fact.",
-   "rule": "support-place",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-743565.3,-1045343.4",
-     "kind": "support",
-     "x": -759.27,
-     "y": -2319.45,
-     "src": "rule:placement",
-     "by": "across"
-    }
-   ],
-   "place": null,
-   "ride": "drive",
-   "s": 733.6,
-   "fact": true
   },
   {
    "kind": "route place",
@@ -1603,7 +1567,7 @@
   {
    "kind": "route place",
    "id": "support_false:catenary_pole:rule:-743540.4,-1045116.6",
-   "class": "support-place place",
+   "class": "support-place",
    "title": "drive, 960 m: an overhead-line pole where none stands",
    "x": -734.43,
    "y": -2092.56,
@@ -1648,7 +1612,7 @@
   {
    "kind": "route place",
    "id": "support_false:catenary_pole:rule:-743557.2,-1045083.5",
-   "class": "support-place place",
+   "class": "support-place",
    "title": "drive, 994 m: an overhead-line pole where none stands",
    "x": -751.16,
    "y": -2059.49,
@@ -3016,7 +2980,7 @@
   {
    "kind": "route place",
    "id": "support_false:catenary_pole:rule:-743869.8,-1043557.3+catenary_pole:rule:-743871.1,-1043571.0",
-   "class": "support-gap place",
+   "class": "support-gap",
    "title": "ride, 458 m: an overhead-line pole where none stands",
    "x": -1063.78,
    "y": -533.35,
@@ -3148,51 +3112,6 @@
    ],
    "ride": "ride",
    "s": 496.9,
-   "fact": true
-  },
-  {
-   "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-743916.2,-1043566.7",
-   "class": "support-gap place",
-   "title": "ride, 503 m: an overhead-line pole where none stands",
-   "x": -1110.17,
-   "y": -542.67,
-   "mag": 2,
-   "status": "review",
-   "marks": [
-    {
-     "x": -1110.17,
-     "y": -542.67,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "A guessed pole with an arm at the end of the left island; the photo shows no pole there, only a short thin post 2.8 m away. A span wire crosses the street about 4 m further on. (read medium; the rule: a gap of over 1.5 spans (37.5 m on the straight) between two surveyed supports gets the rule's own between them) Only a place clicked becomes a fact.",
-   "rule": "support-gap",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-743916.2,-1043566.7",
-     "kind": "support",
-     "x": -1110.17,
-     "y": -542.67,
-     "src": "rule:placement",
-     "by": "gap"
-    }
-   ],
-   "place": null,
-   "ride": "ride",
-   "s": 503.2,
    "fact": true
   },
   {
@@ -3744,7 +3663,7 @@
   {
    "kind": "route place",
    "id": "support_false:catenary_pole:rule:-744058.6,-1043320.7",
-   "class": "support-place place",
+   "class": "support-place",
    "title": "ride, 893 m: an overhead-line pole where none stands",
    "x": -1252.65,
    "y": -296.71,
@@ -3906,7 +3825,7 @@
   {
    "kind": "route place",
    "id": "support_false:catenary_pole:rule:-744041.8,-1043109.8",
-   "class": "support-place place",
+   "class": "support-place",
    "title": "ride, 1104 m: an overhead-line pole where none stands",
    "x": -1235.82,
    "y": -85.78,
@@ -4292,7 +4211,7 @@
   {
    "kind": "route place",
    "id": "support_false:catenary_pole:rule:-744048.9,-1043032.7",
-   "class": "support-place place",
+   "class": "support-place",
    "title": "ride, 1181 m: an overhead-line pole where none stands",
    "x": -1242.92,
    "y": -8.66,
@@ -4510,51 +4429,6 @@
    "place": null,
    "ride": "ride",
    "s": 1415.9,
-   "fact": true
-  },
-  {
-   "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-744006.0,-1042799.6",
-   "class": "support-gap place",
-   "title": "ride, 1438 m: an overhead-line pole where none stands",
-   "x": -1200.04,
-   "y": 224.44,
-   "mag": 3,
-   "status": "review",
-   "marks": [
-    {
-     "x": -1200.04,
-     "y": 224.44,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "A catenary pole placed by rule at the edge of the square's paving; the photo shows bare checkered paving there in full sun, no pole and no long shadow. (read high; the rule: a gap of over 1.5 spans (37.5 m on the straight) between two surveyed supports gets the rule's own between them) Only a place clicked becomes a fact.",
-   "rule": "support-gap",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-744006.0,-1042799.6",
-     "kind": "support",
-     "x": -1200.04,
-     "y": 224.44,
-     "src": "rule:placement",
-     "by": "gap"
-    }
-   ],
-   "place": null,
-   "ride": "ride",
-   "s": 1437.6,
    "fact": true
   },
   {
@@ -4917,7 +4791,7 @@
   {
    "kind": "route place",
    "id": "support_false:catenary_pole:rule:-743852.3,-1042743.8",
-   "class": "support-place place",
+   "class": "support-place",
    "title": "ride, 1629 m: an overhead-line pole where none stands",
    "x": -1046.26,
    "y": 280.16,
@@ -5009,51 +4883,6 @@
    "place": null,
    "ride": "ride",
    "s": 1631.7,
-   "fact": true
-  },
-  {
-   "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-743703.8,-1042605.0",
-   "class": "support-place place",
-   "title": "ride, 1836 m: an overhead-line pole where none stands",
-   "x": -897.77,
-   "y": 419.01,
-   "mag": 2,
-   "status": "review",
-   "marks": [
-    {
-     "x": -897.77,
-     "y": 419.01,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "The rule-placed pole stands on the tiled top of the garden wall. The photo shows no pole and no pole shadow there. (read medium; the rule: across from a surveyed support alone on its side the rule stands one of its own, past the tracks and the roadway of OSM's centre lines and widths) Only a place clicked becomes a fact.",
-   "rule": "support-place",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-743703.8,-1042605.0",
-     "kind": "support",
-     "x": -897.77,
-     "y": 419.01,
-     "src": "rule:placement",
-     "by": "across"
-    }
-   ],
-   "place": null,
-   "ride": "ride",
-   "s": 1835.8,
    "fact": true
   },
   {
@@ -5720,7 +5549,7 @@
   {
    "kind": "route place",
    "id": "support_false:catenary_pole:rule:-743583.6,-1042427.7",
-   "class": "support-place place",
+   "class": "support-place",
    "title": "ride, 2182 m: an overhead-line pole where none stands",
    "x": -777.64,
    "y": 596.26,
@@ -6237,67 +6066,8 @@
   },
   {
    "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-743687.7,-1042278.3+catenary_pole:rule:-743688.3,-1042299.2",
-   "class": "support-gap place",
-   "title": "ride, 2403 m: an overhead-line pole where none stands",
-   "x": -881.65,
-   "y": 745.7,
-   "mag": 3,
-   "status": "review",
-   "marks": [
-    {
-     "x": -881.65,
-     "y": 745.7,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -882.31,
-     "y": 724.81,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "A guessed pair with a span between two real spans 41 m apart. On the open grass at P3 there is no pole, only a street lamp about 2.4 m nearer the road, and no span wire's shadow crosses the road here, while both neighbouring spans throw a clear one. P4 itself lies in shadow. (read high; the rule: a gap of over 1.5 spans (37.5 m on the straight) between two surveyed supports gets the rule's own between them) Only a place clicked becomes a fact.",
-   "rule": "support-gap",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-743687.7,-1042278.3",
-     "kind": "support",
-     "x": -881.65,
-     "y": 745.7,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-743688.3,-1042299.2",
-     "kind": "support",
-     "x": -882.31,
-     "y": 724.81,
-     "src": "rule:placement",
-     "by": "gap"
-    }
-   ],
-   "place": null,
-   "ride": "ride",
-   "s": 2402.7,
-   "fact": true
-  },
-  {
-   "kind": "route place",
    "id": "support_false:catenary_pole:rule:-743758.4,-1042234.4+catenary_pole:rule:-743759.9,-1042256.0",
-   "class": "support-gap place",
+   "class": "support-gap",
    "title": "ride, 2564 m: an overhead-line pole where none stands",
    "x": -953.85,
    "y": 767.99,
@@ -6351,51 +6121,6 @@
    "place": null,
    "ride": "ride",
    "s": 2564.4,
-   "fact": true
-  },
-  {
-   "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-743713.0,-1042254.9",
-   "class": "support-place place",
-   "title": "ride, 2610 m: an overhead-line pole where none stands",
-   "x": -907.03,
-   "y": 769.1,
-   "mag": 3,
-   "status": "review",
-   "marks": [
-    {
-     "x": -907.03,
-     "y": 769.1,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "Our guessed pole stands on open grass behind the wall; no pole and no shadow on the photo, and no span wire's shadow over the road. The nearest pole is a street lamp on the wall about 4.6 m away. (read high; the rule: across from a surveyed support alone on its side the rule stands one of its own, past the tracks and the roadway of OSM's centre lines and widths) Only a place clicked becomes a fact.",
-   "rule": "support-place",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-743713.0,-1042254.9",
-     "kind": "support",
-     "x": -907.03,
-     "y": 769.1,
-     "src": "rule:placement",
-     "by": "across"
-    }
-   ],
-   "place": null,
-   "ride": "ride",
-   "s": 2610.4,
    "fact": true
   },
   {
@@ -6503,7 +6228,7 @@
   {
    "kind": "route place",
    "id": "support_false:catenary_pole:rule:-743585.1,-1042055.9",
-   "class": "support-place place",
+   "class": "support-place",
    "title": "ride, 2953 m: an overhead-line pole where none stands",
    "x": -779.12,
    "y": 968.09,
@@ -6595,81 +6320,8 @@
   },
   {
    "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-743801.8,-1042104.8+catenary_pole:rule:-743802.4,-1042099.1+catenary_pole:rule:-743803.0,-1042092.6",
-   "class": "support-gap place",
-   "title": "ride, 3171 m: an overhead-line pole where none stands",
-   "x": -995.79,
-   "y": 919.25,
-   "mag": 3,
-   "status": "review",
-   "marks": [
-    {
-     "x": -995.79,
-     "y": 919.25,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -996.42,
-     "y": 924.91,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -997.01,
-     "y": 931.42,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "Guessed span of three poles (left strip, median, right edge) midway between two real median poles. The photo shows no pole and no pole shadow at any of the three; only the trees with their boxed trunks stand in the strips. The real wire hangs on single median poles about 40 m apart. (read high; the rule: a gap of over 1.5 spans (37.5 m on the straight) between two surveyed supports gets the rule's own between them) Only a place clicked becomes a fact.",
-   "rule": "support-gap",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-743801.8,-1042104.8",
-     "kind": "support",
-     "x": -995.79,
-     "y": 919.25,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-743802.4,-1042099.1",
-     "kind": "support",
-     "x": -996.42,
-     "y": 924.91,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-743803.0,-1042092.6",
-     "kind": "support",
-     "x": -997.01,
-     "y": 931.42,
-     "src": "rule:placement",
-     "by": "gap"
-    }
-   ],
-   "place": null,
-   "ride": "ride",
-   "s": 3170.7,
-   "fact": true
-  },
-  {
-   "kind": "route place",
    "id": "support_false:catenary_pole:rule:-743840.2,-1042108.0+catenary_pole:rule:-743840.7,-1042102.4+catenary_pole:rule:-743841.2,-1042095.6",
-   "class": "support-gap place",
+   "class": "support-gap",
    "title": "ride, 3209 m: an overhead-line pole where none stands",
    "x": -1034.2,
    "y": 915.96,
@@ -6741,81 +6393,8 @@
   },
   {
    "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-743882.0,-1042111.4+catenary_pole:rule:-743882.4,-1042105.7+catenary_pole:rule:-743883.0,-1042099.0",
-   "class": "support-gap place",
-   "title": "ride, 3251 m: an overhead-line pole where none stands",
-   "x": -1075.96,
-   "y": 912.61,
-   "mag": 3,
-   "status": "review",
-   "marks": [
-    {
-     "x": -1075.96,
-     "y": 912.61,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -1076.42,
-     "y": 918.29,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -1076.96,
-     "y": 925.03,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "Guessed span of three poles (left strip, median, right edge) midway between two real median poles. The photo shows no pole and no pole shadow at any of the three; only the trees with their boxed trunks stand in the strips. The real wire hangs on single median poles about 40 m apart. Here P2 and P4 stand on the two platforms of the stop, P4 inside our shelter. (read high; the rule: a gap of over 1.5 spans (37.5 m on the straight) between two surveyed supports gets the rule's own between them) Only a place clicked becomes a fact.",
-   "rule": "support-gap",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-743882.0,-1042111.4",
-     "kind": "support",
-     "x": -1075.96,
-     "y": 912.61,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-743882.4,-1042105.7",
-     "kind": "support",
-     "x": -1076.42,
-     "y": 918.29,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-743883.0,-1042099.0",
-     "kind": "support",
-     "x": -1076.96,
-     "y": 925.03,
-     "src": "rule:placement",
-     "by": "gap"
-    }
-   ],
-   "place": null,
-   "ride": "ride",
-   "s": 3251.1,
-   "fact": true
-  },
-  {
-   "kind": "route place",
    "id": "support_false:catenary_pole:rule:-743925.8,-1042114.9+catenary_pole:rule:-743926.3,-1042109.2+catenary_pole:rule:-743926.8,-1042102.5",
-   "class": "support-gap place",
+   "class": "support-gap",
    "title": "ride, 3295 m: an overhead-line pole where none stands",
    "x": -1119.81,
    "y": 909.09,
@@ -6887,300 +6466,8 @@
   },
   {
    "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-743967.9,-1042118.3+catenary_pole:rule:-743968.4,-1042112.6+catenary_pole:rule:-743968.9,-1042105.9",
-   "class": "support-gap place",
-   "title": "ride, 3337 m: an overhead-line pole where none stands",
-   "x": -1161.93,
-   "y": 905.7,
-   "mag": 3,
-   "status": "review",
-   "marks": [
-    {
-     "x": -1161.93,
-     "y": 905.7,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -1162.39,
-     "y": 911.38,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -1162.93,
-     "y": 918.1,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "Guessed span of three poles (left strip, median, right edge) midway between two real median poles. The photo shows no pole and no pole shadow at any of the three; only the trees with their boxed trunks stand in the strips. The real wire hangs on single median poles about 40 m apart. (read high; the rule: a gap of over 1.5 spans (37.5 m on the straight) between two surveyed supports gets the rule's own between them) Only a place clicked becomes a fact.",
-   "rule": "support-gap",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-743967.9,-1042118.3",
-     "kind": "support",
-     "x": -1161.93,
-     "y": 905.7,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-743968.4,-1042112.6",
-     "kind": "support",
-     "x": -1162.39,
-     "y": 911.38,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-743968.9,-1042105.9",
-     "kind": "support",
-     "x": -1162.93,
-     "y": 918.1,
-     "src": "rule:placement",
-     "by": "gap"
-    }
-   ],
-   "place": null,
-   "ride": "ride",
-   "s": 3337.4,
-   "fact": true
-  },
-  {
-   "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-744008.8,-1042121.6+catenary_pole:rule:-744009.2,-1042115.9+catenary_pole:rule:-744009.8,-1042109.2",
-   "class": "support-gap place",
-   "title": "ride, 3378 m: an overhead-line pole where none stands",
-   "x": -1202.77,
-   "y": 902.44,
-   "mag": 3,
-   "status": "review",
-   "marks": [
-    {
-     "x": -1202.77,
-     "y": 902.44,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -1203.23,
-     "y": 908.12,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -1203.77,
-     "y": 914.83,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "Guessed span of three poles (left strip, median, right edge) midway between two real median poles. The photo shows no pole and no pole shadow at any of the three; only the trees with their boxed trunks stand in the strips. The real wire hangs on single median poles about 40 m apart. (read high; the rule: a gap of over 1.5 spans (37.5 m on the straight) between two surveyed supports gets the rule's own between them) Only a place clicked becomes a fact.",
-   "rule": "support-gap",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-744008.8,-1042121.6",
-     "kind": "support",
-     "x": -1202.77,
-     "y": 902.44,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-744009.2,-1042115.9",
-     "kind": "support",
-     "x": -1203.23,
-     "y": 908.12,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-744009.8,-1042109.2",
-     "kind": "support",
-     "x": -1203.77,
-     "y": 914.83,
-     "src": "rule:placement",
-     "by": "gap"
-    }
-   ],
-   "place": null,
-   "ride": "ride",
-   "s": 3378.4,
-   "fact": true
-  },
-  {
-   "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-744085.3,-1042127.7+catenary_pole:rule:-744085.7,-1042122.0+catenary_pole:rule:-744086.3,-1042115.3",
-   "class": "support-gap place",
-   "title": "ride, 3455 m: an overhead-line pole where none stands",
-   "x": -1279.28,
-   "y": 896.27,
-   "mag": 3,
-   "status": "review",
-   "marks": [
-    {
-     "x": -1279.28,
-     "y": 896.27,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -1279.74,
-     "y": 901.96,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -1280.28,
-     "y": 908.69,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "Guessed span of three poles (left strip, median, right edge) midway between two real median poles. The photo shows no pole and no pole shadow at any of the three; only the trees with their boxed trunks stand in the strips. The real wire hangs on single median poles about 40 m apart. P4 is at the edge of a crown. (read high; the rule: a gap of over 1.5 spans (37.5 m on the straight) between two surveyed supports gets the rule's own between them) Only a place clicked becomes a fact.",
-   "rule": "support-gap",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-744085.3,-1042127.7",
-     "kind": "support",
-     "x": -1279.28,
-     "y": 896.27,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-744085.7,-1042122.0",
-     "kind": "support",
-     "x": -1279.74,
-     "y": 901.96,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-744086.3,-1042115.3",
-     "kind": "support",
-     "x": -1280.28,
-     "y": 908.69,
-     "src": "rule:placement",
-     "by": "gap"
-    }
-   ],
-   "place": null,
-   "ride": "ride",
-   "s": 3455.1,
-   "fact": true
-  },
-  {
-   "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-744126.9,-1042131.1+catenary_pole:rule:-744127.3,-1042125.4+catenary_pole:rule:-744127.9,-1042118.6",
-   "class": "support-gap place",
-   "title": "ride, 3497 m: an overhead-line pole where none stands",
-   "x": -1320.89,
-   "y": 892.92,
-   "mag": 3,
-   "status": "review",
-   "marks": [
-    {
-     "x": -1320.89,
-     "y": 892.92,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -1321.34,
-     "y": 898.6,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -1321.89,
-     "y": 905.36,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "Guessed span of three poles (left strip, median, right edge) midway between two real median poles. The photo shows no pole and no pole shadow at any of the three; only the trees with their boxed trunks stand in the strips. The real wire hangs on single median poles about 40 m apart. P7 is in a hedge. (read high; the rule: a gap of over 1.5 spans (37.5 m on the straight) between two surveyed supports gets the rule's own between them) Only a place clicked becomes a fact.",
-   "rule": "support-gap",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-744126.9,-1042131.1",
-     "kind": "support",
-     "x": -1320.89,
-     "y": 892.92,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-744127.3,-1042125.4",
-     "kind": "support",
-     "x": -1321.34,
-     "y": 898.6,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-744127.9,-1042118.6",
-     "kind": "support",
-     "x": -1321.89,
-     "y": 905.36,
-     "src": "rule:placement",
-     "by": "gap"
-    }
-   ],
-   "place": null,
-   "ride": "ride",
-   "s": 3496.9,
-   "fact": true
-  },
-  {
-   "kind": "route place",
    "id": "support_false:catenary_pole:rule:-744207.1,-1042137.5+catenary_pole:rule:-744207.6,-1042131.8+catenary_pole:rule:-744208.2,-1042125.1",
-   "class": "support-gap place",
+   "class": "support-gap",
    "title": "ride, 3577 m: an overhead-line pole where none stands",
    "x": -1401.12,
    "y": 886.5,
@@ -7253,7 +6540,7 @@
   {
    "kind": "route place",
    "id": "support_false:catenary_pole:rule:-744247.2,-1042141.8+catenary_pole:rule:-744247.9,-1042136.2",
-   "class": "support-gap place",
+   "class": "support-gap",
    "title": "ride, 3618 m: an overhead-line pole where none stands",
    "x": -1441.9,
    "y": 887.83,
@@ -7426,7 +6713,7 @@
   {
    "kind": "route place",
    "id": "support_false:catenary_pole:rule:-744351.1,-1042148.6",
-   "class": "support-gap place",
+   "class": "support-gap",
    "title": "ride, 3720 m: an overhead-line pole where none stands",
    "x": -1545.13,
    "y": 875.41,
@@ -7576,67 +6863,8 @@
   },
   {
    "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-744488.6,-1042105.3+catenary_pole:rule:-744488.9,-1042096.4",
-   "class": "support-gap place",
-   "title": "ride, 3868 m: an overhead-line pole where none stands",
-   "x": -1682.58,
-   "y": 918.72,
-   "mag": 3,
-   "status": "review",
-   "marks": [
-    {
-     "x": -1682.58,
-     "y": 918.72,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -1682.91,
-     "y": 927.61,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "A guessed pair of poles put between two real masts. The photo shows no mast and no mast shadow at either spot; the real masts stand about 20 m before and 20 m after, on a 40 m spacing. (read high; the rule: a gap of over 1.5 spans (37.5 m on the straight) between two surveyed supports gets the rule's own between them) Only a place clicked becomes a fact.",
-   "rule": "support-gap",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-744488.6,-1042105.3",
-     "kind": "support",
-     "x": -1682.58,
-     "y": 918.72,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-744488.9,-1042096.4",
-     "kind": "support",
-     "x": -1682.91,
-     "y": 927.61,
-     "src": "rule:placement",
-     "by": "gap"
-    }
-   ],
-   "place": null,
-   "ride": "ride",
-   "s": 3868.4,
-   "fact": true
-  },
-  {
-   "kind": "route place",
    "id": "support_false:catenary_pole:rule:-744528.6,-1042106.7+catenary_pole:rule:-744528.9,-1042097.8",
-   "class": "support-gap place",
+   "class": "support-gap",
    "title": "ride, 3908 m: an overhead-line pole where none stands",
    "x": -1722.6,
    "y": 917.27,
@@ -7694,185 +6922,8 @@
   },
   {
    "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-744568.4,-1042108.1+catenary_pole:rule:-744568.7,-1042099.2",
-   "class": "support-gap place",
-   "title": "ride, 3948 m: an overhead-line pole where none stands",
-   "x": -1762.42,
-   "y": 915.87,
-   "mag": 3,
-   "status": "review",
-   "marks": [
-    {
-     "x": -1762.42,
-     "y": 915.87,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -1762.73,
-     "y": 924.76,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "A guessed pair of poles put between two real masts. The photo shows no mast and no mast shadow at either spot; the real masts stand about 20 m before and 20 m after, on a 40 m spacing. (read high; the rule: a gap of over 1.5 spans (37.5 m on the straight) between two surveyed supports gets the rule's own between them) Only a place clicked becomes a fact.",
-   "rule": "support-gap",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-744568.4,-1042108.1",
-     "kind": "support",
-     "x": -1762.42,
-     "y": 915.87,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-744568.7,-1042099.2",
-     "kind": "support",
-     "x": -1762.73,
-     "y": 924.76,
-     "src": "rule:placement",
-     "by": "gap"
-    }
-   ],
-   "place": null,
-   "ride": "ride",
-   "s": 3948.3,
-   "fact": true
-  },
-  {
-   "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-744608.1,-1042109.5+catenary_pole:rule:-744608.4,-1042100.6",
-   "class": "support-gap place",
-   "title": "ride, 3988 m: an overhead-line pole where none stands",
-   "x": -1802.11,
-   "y": 914.47,
-   "mag": 3,
-   "status": "review",
-   "marks": [
-    {
-     "x": -1802.11,
-     "y": 914.47,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -1802.42,
-     "y": 923.37,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "A guessed pair of poles put between two real masts. The photo shows no mast and no mast shadow at either spot; the real masts stand about 20 m before and 20 m after, on a 40 m spacing. P1 falls on a stack of timber. (read high; the rule: a gap of over 1.5 spans (37.5 m on the straight) between two surveyed supports gets the rule's own between them) Only a place clicked becomes a fact.",
-   "rule": "support-gap",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-744608.1,-1042109.5",
-     "kind": "support",
-     "x": -1802.11,
-     "y": 914.47,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-744608.4,-1042100.6",
-     "kind": "support",
-     "x": -1802.42,
-     "y": 923.37,
-     "src": "rule:placement",
-     "by": "gap"
-    }
-   ],
-   "place": null,
-   "ride": "ride",
-   "s": 3988.0,
-   "fact": true
-  },
-  {
-   "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-744648.1,-1042110.9+catenary_pole:rule:-744648.4,-1042102.0",
-   "class": "support-gap place",
-   "title": "ride, 4028 m: an overhead-line pole where none stands",
-   "x": -1842.08,
-   "y": 913.06,
-   "mag": 3,
-   "status": "review",
-   "marks": [
-    {
-     "x": -1842.08,
-     "y": 913.06,
-     "label": "ours",
-     "color": "#ffd60a"
-    },
-    {
-     "x": -1842.38,
-     "y": 921.96,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "A guessed pair of poles put between two real masts. The photo shows no mast and no mast shadow at either spot; the real masts stand about 20 m before and 20 m after, on a 40 m spacing. (read high; the rule: a gap of over 1.5 spans (37.5 m on the straight) between two surveyed supports gets the rule's own between them) Only a place clicked becomes a fact.",
-   "rule": "support-gap",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-744648.1,-1042110.9",
-     "kind": "support",
-     "x": -1842.08,
-     "y": 913.06,
-     "src": "rule:placement",
-     "by": "gap"
-    },
-    {
-     "id": "catenary_pole:rule:-744648.4,-1042102.0",
-     "kind": "support",
-     "x": -1842.38,
-     "y": 921.96,
-     "src": "rule:placement",
-     "by": "gap"
-    }
-   ],
-   "place": null,
-   "ride": "ride",
-   "s": 4028.0,
-   "fact": true
-  },
-  {
-   "kind": "route place",
    "id": "support_false:catenary_pole:rule:-744686.9,-1042112.5+catenary_pole:rule:-744687.4,-1042103.6",
-   "class": "support-gap place",
+   "class": "support-gap",
    "title": "ride, 4067 m: an overhead-line pole where none stands",
    "x": -1880.91,
    "y": 911.51,
@@ -8201,7 +7252,7 @@
   {
    "kind": "route place",
    "id": "support_false:catenary_pole:rule:-744848.6,-1042119.6",
-   "class": "support-gap place",
+   "class": "support-gap",
    "title": "ride, 4229 m: an overhead-line pole where none stands",
    "x": -2042.57,
    "y": 904.37,
@@ -8745,51 +7796,6 @@
    "place": null,
    "ride": "ride",
    "s": 4835.8,
-   "fact": true
-  },
-  {
-   "kind": "route place",
-   "id": "support_false:catenary_pole:rule:-745151.4,-1042572.5",
-   "class": "support-gap place",
-   "title": "ride, 4859 m: an overhead-line pole where none stands",
-   "x": -2345.44,
-   "y": 451.47,
-   "mag": 3,
-   "status": "review",
-   "marks": [
-    {
-     "x": -2345.44,
-     "y": 451.47,
-     "label": "ours",
-     "color": "#ffd60a"
-    }
-   ],
-   "options": [
-    "as read: there is none here",
-    "no fault: the build has it right",
-    "elsewhere: click where it is",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where it is": 1
-   },
-   "pick": true,
-   "info": "Our pole stands on the sidewalk; the photo shows clear paving with no pole and no shadow there. The nearest real catenary pole is P2, about 20 m further on. (read high; the rule: a gap of over 1.5 spans (37.5 m on the straight) between two surveyed supports gets the rule's own between them) Only a place clicked becomes a fact.",
-   "rule": "support-gap",
-   "fault": "support_false",
-   "things": [
-    {
-     "id": "catenary_pole:rule:-745151.4,-1042572.5",
-     "kind": "support",
-     "x": -2345.44,
-     "y": 451.47,
-     "src": "rule:placement",
-     "by": "gap"
-    }
-   ],
-   "place": null,
-   "ride": "ride",
-   "s": 4859.1,
    "fact": true
   },
   {

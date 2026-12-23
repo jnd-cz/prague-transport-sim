@@ -778,17 +778,18 @@ def newest(folder, found):
 
 
 def write_set(got, graph, root=ROOT, reviews=None, log=print):
-    """The set: every card that can give a fact, and of the others a sample a rule (tools/review_rule.py), the answers
-    in reports/reviews/ counted. A card answered leaves it: --import first."""
+    """The set: every card that asks for a place's fact, and of the others a sample a rule (tools/review_rule.py), the
+    answers in reports/reviews/ counted. A card answered leaves it: --import first."""
     import review_rule
     from atomic import replacing
     every = {c["id"]: c for c in cards(got)}
     said = newest(reviews or os.path.join(root, "reports", "reviews"), every)
     members, rules = defaultdict(list), {}
     for i, c in every.items():
-        cls = f"{c['class']} place" if c["fact"] else c["class"]
+        place = c["fact"] and c["fault"] != "support_false"    # (confirmed, a false support is its rule's to take away)
+        cls = f"{c['class']} place" if place else c["class"]
         members[cls].append(i)
-        rules[cls] = None if c["fact"] else f"the readings hold and the rule is to be mended: {RULES[c['class']][1]}"
+        rules[cls] = None if place else f"the readings hold and the rule is to be mended: {RULES[c['class']][1]}"
         c["class"] = cls
     said = {i: None if r["v"] == UNSURE else r["v"] != FINE for i, r in said.items()}
     classes, asked, _ = review_rule.plan(dict(sorted(members.items())), rules, said)

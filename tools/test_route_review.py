@@ -261,15 +261,16 @@ class Cards(unittest.TestCase):
         """docs/review.md, by rule and sample: 30 zebras of a rule are asked by ten, a card that places something always."""
         with tempfile.TemporaryDirectory() as t:
             many = [{**fault(0, "zebra_tracks", [], real=[1328, 100]), "real_px": [900 + 140 * (k % 6), 40 + 140 * (k // 6)]} for k in range(30)]
-            got = R.gather(folder(t, [*many, fault(0, "support_missing", [], real=[1128, 400]), fault(0, "head_off", [CAR["id"]], real=[1328, 300])]),
-                           **QUIET)
-            self.assertEqual(len(got["faults"]), 32)
+            got = R.gather(folder(t, [*many, fault(0, "support_missing", [], real=[1128, 400]), fault(0, "support_false", [GAP["id"]]),
+                                      fault(0, "head_off", [CAR["id"]], real=[1328, 300])]), **QUIET)
+            self.assertEqual(len(got["faults"]), 33)
             os.makedirs(os.path.join(t, "reports", "review"))
             os.makedirs(os.path.join(t, "reports", "reviews"))
             d = R.write_set(got, "g", t, **QUIET)
             classes = {c["class"]: c for c in d["classes"]}
             self.assertEqual({k: (c["members"], c["cards"], c["byRule"]) for k, c in classes.items()},
-                             {"zebra-tracks": (30, 10, 20), "support-source place": (1, 1, 0), "car-pole place": (1, 1, 0)})
+                             {"zebra-tracks": (30, 10, 20), "support-source place": (1, 1, 0), "car-pole place": (1, 1, 0),
+                              "support-gap": (1, 1, 0)})    # (a pole read as not there is asked by its rule)
             self.assertIsNone(classes["car-pole place"]["rule"])
             # every card's answer finds its rule, whatever the class is called
             for c in d["findings"]:

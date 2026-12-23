@@ -242,7 +242,7 @@ each card is a place where the build was read wrong on IPR's photo, ours marked 
 the class of the fault and the rule that makes it. `tools/route_review.py` draws the close-ups (`--pictures`; `--lift`
 draws a shaded street with its dark lifted), brings the readers' files together and draws the sheets for a second
 reading (`--gather`), counts the faults by class and by rule (`--table`) and writes the set (`--cards`): every card that
-can give a fact, and of the others ten a rule ([Review findings files](#review-findings-files)). `--gaps N` draws N of
+asks for a place's fact, and of the others ten a rule ([Review findings files](#review-findings-files)). `--gaps N` draws N of
 the gaps the overhead line's rule fills elsewhere in the city, to hold a finding of the two routes against other
 streets. It reads the photo's tiles this machine holds and asks IPR for others only with `--fetch`.
 
