@@ -1179,6 +1179,10 @@ def choose_baseline(base, stored_places, results, main_rev, want, measure=True, 
               f"{main_rev[:7]}. Read no move from them before the same seeds are run on main at the merge base")
     else:
         left = set()
+    # (compare_rows spreads over every stored seed of a line's check: one not asked for now and measured on an older main,
+    # a night's five in the local file beside the two just measured, is no spread of this main's, #735)
+    base = {j: v for j, v in base.items() if j in jobs or v.get("measured_on") == want}
+    stored_places = {j: v for j, v in stored_places.items() if j in base}
     return base, stored_places, sorted(j for j in missing(base) - left if j in base)
 
 

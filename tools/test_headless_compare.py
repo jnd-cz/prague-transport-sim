@@ -148,6 +148,19 @@ class ChooseBaseline(unittest.TestCase):
         self.assertEqual([base[f"line9-u3-seed{k}"]["counts"] for k in (1, 2)], [{"n": 10}, {"n": 20}])
         self.assertEqual((s.kept_now, stale), (measured, []))
 
+    def test_older_seeds_of_the_local_file_are_no_part_of_the_spread(self):
+        """#735: the local baseline's seeds not asked for, measured on an older main, widened main's spread, so a mean
+        outside it read as inside. Extra seeds of this main's stay."""
+        local = {f"line9-traffic-seed{k}": self.entry(self.OLD, 90 + k) for k in (1, 2, 3, 4)}
+        local["line9-traffic-seed5"] = self.entry(self.NOW, 11)
+        s = FakeStore(measured={f"line9-traffic-seed{k}": self.entry(self.NOW, 10) for k in (1, 2)})
+        results = {("9", "traffic", k): {"n": 30} for k in (1, 2)}
+        places = {j: {"n": [[0, 0, 1]]} for j in local}
+        base, where, _ = headless.choose_baseline(local, places, results, "abcdef0", self.NOW, True, s)
+        self.assertEqual(sorted(base), [f"line9-traffic-seed{k}" for k in (1, 2, 5)])
+        self.assertEqual(sorted(where), ["line9-traffic-seed5"])  # (the measured ones came without places here)
+        self.assertIn("n 10 [10–11] → 30", row(headless.compare_rows(base, results))[3])
+
     def test_seeded_runs_this_machine_kept_are_not_measured_again(self):
         s = FakeStore(here={"line9-u3-seed1": self.entry(self.NOW, 5)})
         base, _, _ = self.choose({}, {("9", "u3", 1): {}}, s)
