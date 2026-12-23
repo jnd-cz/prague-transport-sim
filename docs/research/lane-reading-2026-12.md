@@ -164,7 +164,8 @@ records are in no build (343 rows; a row is right when every lane, width, strip 
   same pictures, so a mistake both make counts as right. A reviewer's own blind reading of 15 of these pictures (28 rows, again
   the same model) has 5 rows right as built and 6 by the readings, where the judge and the first reader each match the reviewer at 13. On
   so few rows that says little, but it warns: the gain on the street may be smaller than the table's. Nobody has checked a reading on the spot.
-- **No figure of the build was chosen on these rows.** The constants were set on another set: 5,068 rows of the second reader's
+- **No constant of this build was chosen on these rows**, though they are not untouched: earlier builds were scored on them, and their faults were
+  seen. The constants were set on another set: 5,068 rows of the second reader's
   pictures, the judge's left out, against a build made from the first reader alone. There the build goes from 14.9 to 35.1 % (that set is harder: most of it
   was picked because it was hard to read or differs from the build).
 - **Two earlier figures.** 67 % was a change of the test set, not of the scoring: it was the second reader's 5 % sample of
@@ -188,7 +189,7 @@ The first build took each station by itself. That scored more, and gave lanes th
 | paths over a cycle strip | 28 | 75 | 76 |
 | approaches with no way out | 149 | 149 | 149 |
 
-(The 45 more paths with no line are cycle strips' own; the cars have 21 fewer. There are 1,592 cycle strips for 865, so more paths
+(Of the 45 more paths with no line 44 are between cycle strips; between car lanes there are 1,327 for 1,328, joins included. There are 1,592 cycle strips for 865, so more paths
 cross one, and a dashed one may be crossed.)
 
 So (`along_read`): an edge has the count most of its readings have, by their trust, and a lane is a bus lane where most have it one. The rules' count
@@ -197,18 +198,18 @@ within an edge is therefore not drawn, as before: OSM's edge has to be cut there
 
 ### What a reading is not believed in
 
-How often two readers agree on a whole row (4,514 rows) sets it; without any of these faults it is 77 %:
+How often two readers agree on a whole row (4,514 rows) sets it. Over all rows it is 75 %, over the 2,921 with none of these faults 81 %:
 
 | The row has | Rows | Right by the other reader | So |
 |---|---:|---:|---|
 | a lane under 2.2 m | 213 | 52 % | refused (227 stations) |
 | a lane over 7 m | 72 | 33 % | refused (95) |
-| a lane over 6 m | 140 | 41 % | half weight |
+| a lane of 6 to 7 m | 140 | 41 % | half weight |
 | a guessed edge | 1,046 | 64 % | half weight |
 | 40 % of its road or more in deep shade | 591 | 66 % | half weight |
 
 Half weight: half a voice in the edge's count, and in the smoothing 3.2 times a ruled station instead of 10 (4,476 stations). It is not zero, because even
-such a row is right far more often than a ruled one. Shade can fool all readers alike, though (picture 873: three readers, three divisions), and
+such a row is right far more often than a ruled one. Shade can fool all readers alike, though (picture 873, where the readers do not agree whether there is a cycle strip, a lane or nothing beside the tracks), and
 this count would not show it. Refused too: a share of road that goes past the picture's side, where every reader misses the lane cut
 there (208); a picture that ends in a lane (31); two ways read as one (49). A record not well formed is refused when the file is gathered (0 of
 6,532 now).
