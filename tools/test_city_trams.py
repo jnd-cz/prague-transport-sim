@@ -239,6 +239,8 @@ def main():
         check(d["outMoves"] >= 1 and d["outYard"] < 0.5 and d["before"] is None, f"the run's start out of its depot's yard: {d}")
         j = r["jumps"]
         check(j["samples"] > 100000 and j["worst"][0] <= SPEED, f"a place moving {j['worst'][0]:.1f} m/s ({j['worst'][1]}) over {j['samples']} samples")
+        k = r["kept"]
+        check(k["n"] > 100000 and k["off"] == 0, f"a place written over a kept answer is the same as a new one: {k}")
         n = r["near"]
         check(n["count"] >= 100, f"{n['count']} trams on the way at {TIME}")
         check(len(n["near"]) >= 1, f"no tram within reach of the player at {TIME} + 60 s")
