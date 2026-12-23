@@ -345,18 +345,6 @@ def main():
               delete f.flat; document.querySelector('#rvLayers [data-layer="flat"]').click();
               return { was, plain, on, off: R.layers.flat, not: 'flat' in not };
             }""")
-            # (#1114: a card names each answer's key: a key it gives none does nothing, the others give theirs)
-            r["keys"] = page.evaluate("""async () => {
-              const { fileFindings } = await import('/src/reviewFindings.js');
-              const [says] = fileFindings({ findings: [{ x: 1, y: 0, options: ['a', 'b', 'c'], keys: ['1', '8', 'x'] }] }, '');
-              const R = window.review, i = R.list.findIndex((f) => f.info === '90 m east'), f = R.list[i], was = f.options, got = [], verdict = R.verdict;
-              f.options = ['a', 'b', 'c']; f.keys = says.keys; R.select(i);
-              const text = [...document.querySelectorAll('#rvCard button[data-v]')].map((b) => b.textContent).filter((t) => t !== '✕');
-              R.verdict = (v) => got.push(v);
-              for (const key of ['2', '8', '3', '1']) window.dispatchEvent(new KeyboardEvent('keydown', { key }));
-              R.verdict = verdict; f.options = was; delete f.keys; R.select(i);
-              return { read: says.keys, text, got };
-            }""")
             # many points for one answer (#277): the answer's button, three clicks, the button again
             many = page.evaluate("""() => {
               const R = window.review, i = R.list.findIndex((f) => f.info === '150 m east'), f = R.list[i];
@@ -577,8 +565,6 @@ def main():
         fails.append(f"an answer of two points placed on the map (want px ≈ 115, px2 ≈ 125, py and py2 ≈ 0): {w}")
     if r["flat"] != {"was": False, "plain": False, "on": True, "off": False, "not": False}:
         fails.append(f"a card that says flat opens on the flat photo, no other (#1114): {r['flat']}")
-    if r["keys"] != {"read": ["1", "8", ""], "text": ["1 · a", "8 · b", "c"], "got": ["b", "a"]}:
-        fails.append(f"a card's own keys, one it gives none does nothing (#1114): {r['keys']}")
     m = r["many"]
     xs = [q[0] for q in m["pts"] or []]
     if (not m["between"]["placing"] or "3 placed" not in m["between"]["button"] or m["placing"] or m["v"] != "the poles: place each"

@@ -93,7 +93,7 @@ class Cards(unittest.TestCase):
         c = P.card(self.piece(), self.F, "near Anděl")
         self.assertEqual(c["options"][:7], [P.UNSURE, "setts, as drawn, between the marks", "asphalt (embedded)", "panels", "grass", "open ballast",
                                             P.TRACKS_DIFFER])   # (the first writes nothing)
-        self.assertEqual(c["keys"], ["1", "2", "3", "4", "5", "6", "7", "", "", "", "", ""])
+        self.assertEqual(c["options"][7:], [P.NOT_READ, *(n + P.PLACED for n in P.STYLES)])
         self.assertEqual(sorted(c["place_options"]), sorted(n + P.PLACED for n in P.STYLES))   # (as src/reviewFindings.js reads it)
         self.assertTrue(all(c["place_options"][o] == 2 and o in c["options"] for o in c["place_options"]))
         self.assertEqual([(len(ln["pts"]), ln.get("label")) for ln in c["lines"]], [(2, "built: setts"), (2, None)])   # (both tracks drawn)
@@ -195,16 +195,19 @@ class Cards(unittest.TestCase):
     def test_a_trusted_reading_is_offered_and_gives_a_piece_for_what_differs_and_no_more(self):
         c = P.card(self.piece(), self.F, "near Anděl", self.read([[0, 80, "setts", "sure"], [80, 120, None, ""], [120, 200, "ballast", "sure"]]), self.TABLE, "7 April")
         self.assertEqual(c["options"][0], P.UNSURE)
-        self.assertEqual(c["options"][1], "as read: open ballast 120-200 m; the rest stays, on both tracks")
-        self.assertEqual(dict(zip(c["keys"], c["options"]))["8"], c["options"][1])
-        self.assertEqual(dict(zip(c["keys"], c["options"]))["2"], "setts, as drawn, between the marks")   # (the key it has on every card)
+        self.assertEqual(c["options"][7], "as read: open ballast 120-200 m; the rest stays, on both tracks")
+        self.assertEqual(c["options"][1], "setts, as drawn, between the marks")   # (the place, so the key, it has on every card)
         self.assertIn("in 7 of 7", c["info"])
         self.assertEqual([ln["label"] for ln in c["lines"] if "label" in ln], ["built: setts", "read: setts", "read: open ballast"])
-        es = P.exact(c, {"v": c["options"][1], "t": 1796601600000}, self.F)
+        es = P.exact(c, {"v": c["options"][7], "t": 1796601600000}, self.F)
         self.assertEqual([(e["id"], e["card"], e["style"], e["asRead"]) for e in es],
                          [(c["id"] + "-r1", c["id"], "ballast", True)])
         a, b = (self.F.xy(*q) for q in es[0]["between"])
         self.assertAlmostEqual(abs(float(b[0]) - float(a[0])), 80.0, delta=0.2)
+        # (the other track ends sooner: the answer says how much of it lies beside what was read)
+        short = {**self.piece(), "tracks": [LineString([(0, 0), (200, 0)]), LineString([(150, 3), (0, 3)])]}
+        c = P.card(short, self.F, "x", self.read([[0, 200, "ballast", "sure"]]), self.TABLE)
+        self.assertEqual(c["options"][7], "as read: open ballast, on both tracks (on the other 150 m, what lies beside it)")
 
     def test_a_doubtful_reading_is_said_and_not_offered(self):
         c = P.card(self.piece(), self.F, "near Anděl", self.read([[0, 200, "embedded", "sure"]]), self.TABLE)
@@ -228,25 +231,24 @@ class Cards(unittest.TestCase):
         c = P.card({**self.piece(), "style": "grass"}, self.F, "near Anděl", {**self.read([[0, 200, None, ""]]), "paved": 0.9}, self.TABLE)
         self.assertIn("flat paving, in shade, so not grass", c["info"])
 
-    def test_a_sweep_confirms_the_pieces_one_photo_shows_and_no_longer_one(self):
-        T = tracks([(0, 0, 50, 0), (50, 0, 100, 0), (100, 0, 400, 0)], [(0, 1, 1, 0), (1, 1, 2, 0)])
-        ps = sorted(P.pieces(T, [[[0.0, 50.0, "setts", "scheme"]], [[0.0, 50.0, "grass", "list"]], [[0.0, 300.0, "ballast", "lidar"]]]),
-                    key=lambda p: p["tracks"][0].bounds[0])
-        made = {}
-        for p in ps:
-            c = P.card(p, self.F, "near Anděl")
-            made[c["id"]] = (p, c)
-        ids = list(made)
-        got = P.sweeps(list(zip((0.0, 50.0, 100.0), ids)), made)
-        self.assertEqual(got, [(0.0, ids[:2]), (100.0, [ids[2]])])
-        s = P.sweep(ids[:2], made, self.F, "near Anděl")
-        self.assertEqual(s["options"][0], P.UNSURE)
-        self.assertEqual([(e["id"], e["style"], e["sweep"]) for e in P.exact(s, {"v": P.ALL}, self.F)], [(ids[0], "setts", s["id"]), (ids[1], "grass", s["id"])])
-        self.assertEqual(s["keys"], ["1", "9", "7"])
-        for v in (P.UNSURE, P.SOME):
-            self.assertEqual(P.exact(s, {"v": v}, self.F), [])
-        made[ids[1]][1]["style"] = "setts"   # (written again with another style: an answer to the old card finds none)
-        self.assertNotEqual(P.sweep(ids[:2], made, self.F, "near Anděl")["id"], s["id"])
+    def test_two_pieces_of_one_place_get_ids_of_their_own(self):
+        cs = [{"id": "piece-50.13279-14.45419", "place": [50.132791, 14.454191]}, {"id": "piece-50.13279-14.45419", "place": [50.132787, 14.454193]},
+              {"id": "piece-50.10000-14.40000", "place": [50.1, 14.4]}]
+        self.assertEqual(P.own_ids(cs), ["piece-50.13279-14.45419"])    # (said, not dropped in silence)
+        self.assertEqual([c["id"] for c in cs], ["piece-50.132791-14.454191", "piece-50.132787-14.454193", "piece-50.10000-14.40000"])
+        with self.assertRaises(SystemExit):
+            P.own_ids([{"id": "a", "place": [50.1, 14.4]}, {"id": "a", "place": [50.1, 14.4]}])
+
+    def test_an_answer_holds_for_the_piece_it_was_given_for(self):
+        now = P.card(self.piece(), self.F, "near Anděl")        # (200 m of both tracks)
+        ok = lambda info, v="grass": P.given_for(now, {"v": v, "info": info})  # noqa: E731
+        self.assertTrue(ok(now["info"]))
+        self.assertTrue(ok("near Anděl: 198 m of both tracks drawn as setts (scheme 198 m)."))   # (the words of the first sets)
+        self.assertFalse(ok("near Anděl: 114 m of both tracks built as setts."))
+        self.assertFalse(ok("near Anděl: 200 m of one track built as setts."))
+        self.assertTrue(ok("near Anděl: 114 m of both tracks built as setts.", "grass" + P.PLACED))    # (its ends are its own)
+        self.assertFalse(ok("near Anděl: 200 m of one track built as setts.", "grass" + P.PLACED))
+        self.assertFalse(ok(""))
 
     def test_an_answer_of_the_maintainer_is_found_along_a_piece(self):
         ev = [{"id": "mark-3", "answer": "setts", "line": LineString([(-500, 0), (500, 0)])}, {"id": "far", "answer": "grass", "line": LineString([(0, 30), (200, 30)])},
@@ -261,6 +263,10 @@ class Cards(unittest.TestCase):
               {"id": "kind", "answer": "paved", "line": LineString([(110, 0), (150, 0)])}, {"id": "word", "answer": "note", "line": LineString([(0, 0), (50, 0)]), "note": "here"}]
         self.assertEqual(at([0, 100, "setts", "sure"], [100, 200, "panels", "sure"]), {"half": False, "whole": True, "kind": False, "word": False})
         self.assertEqual(at([0, 200, "setts", "sure"])["half"], True)
+        # (farther off than that, but the build would hold it here: tools/track_marks.py takes the tracks within 8 m of its points)
+        ev = [{"id": "wide", "answer": "ballast", "line": LineString([(0, -6), (90, -6)]), "held": LineString([(0, 0), (90, 0)])}]
+        self.assertEqual(at([0, 200, "setts", "sure"]), {"wide": True})
+        self.assertEqual(P.answers_at(self.piece(), [{**ev[0], "answer": "border"}], self.read([[0, 200, "setts", "sure"]]))[0][:3], ("wide", "border", False))   # (a place on another track)
 
     def test_the_newest_answer_of_a_card_is_read_from_the_lines_and_the_citys_stores(self):
         import json
@@ -303,19 +309,17 @@ class Sets(unittest.TestCase):
         cls.cards = [c for s in cls.sets.values() for c in s]
 
     def test_a_piece_is_asked_once(self):
-        ids = [i for c in self.cards for i in ([q["id"] for q in c["pieces"]] if c.get("pieces") else [c["id"]])]
+        ids = [c["id"] for c in self.cards]
         self.assertGreater(len(ids), 500)
         self.assertEqual(len(ids), len(set(ids)))
 
     def test_the_first_answer_writes_nothing_and_a_key_means_one_thing(self):
-        means = {}
+        # (a key is the answer's place in the list, on every version of the page)
+        plain = [P.UNSURE, *P.STYLES, P.TRACKS_DIFFER, None, *(n + P.PLACED for n in P.STYLES)]
         for c in self.cards:
-            self.assertEqual((c["options"][0], c["keys"][0]), (P.UNSURE, "1"))
-            for k, o in zip(c["keys"], c["options"], strict=True):
-                if k:
-                    means.setdefault(k, set()).add("as read" if o.startswith(P.AS_READ) else o.removesuffix(f", {P.AS_DRAWN}"))
-        self.assertEqual(means.pop("7"), {P.TRACKS_DIFFER, P.SOME})   # (both write nothing: the note says it)
-        self.assertEqual({k for k, v in means.items() if len(v) > 1}, set())
+            said = [o.removesuffix(f", {P.AS_DRAWN}") for o in c["options"]]
+            self.assertTrue(said[7] == P.NOT_READ or said[7].startswith(P.AS_READ), c["id"])
+            self.assertEqual([*said[:7], None, *said[8:]], plain, c["id"])
 
     def test_a_reading_is_offered_only_where_it_is_trusted_sure_and_against_no_answer(self):
         import style_reading as R
@@ -324,7 +328,7 @@ class Sets(unittest.TestCase):
             writes = [q for q in c.get("read", ()) if q.get("write")]
             self.assertEqual(bool(writes), any(o.startswith(P.AS_READ) for o in c["options"]), c["id"])
             n += bool(writes)
-            self.assertFalse((writes or c.get("pieces")) and c.get("counter"), c["id"])
+            self.assertFalse(writes and c.get("counter"), c["id"])
             for q in writes:
                 self.assertTrue(q["sure"] == "sure" and R.trusted(self.table, q["style"], q["sure"]) and q["style"] != c["style"], c["id"])
         self.assertGreater(n, 50)
@@ -337,14 +341,14 @@ class Sets(unittest.TestCase):
         M, F = P.track_marks, geo.Frame()
         _, _, T, read = P.load()
         graph, bad, n = (T, M.passes_of(T)), [], 0
-        ev = [(e, e["line"].buffer(4.5, cap_style="flat")) for e in R.evidence(T, read("truth.json"), F, notes=True)]
+        ev = [(e, e["line"].buffer(4.5, cap_style="flat").union(e["held"].buffer(0.3, cap_style="flat"))) for e in R.evidence(T, read("truth.json"), F, notes=True)]
         self.assertGreater(len(ev), 200)      # (with those only the review stores held, kept beside the calibration)
         for c in self.cards:
-            for q in c.get("pieces") or [r for r in c.get("read", ()) if r.get("write")]:
+            for q in [r for r in c.get("read", ()) if r.get("write")]:
                 for t in q["ends"]:
                     ln = LineString(M.one_track(*graph, [tuple(map(float, F.xy(*x))) for x in t]))
                     for e, band in ev:
-                        if ln.distance(e["line"]) > 4.5 or ln.intersection(band).length < 1.2:
+                        if ln.intersection(band).length < 1.2:
                             continue
                         n += 1
                         fits = {"paved": R.PAVED, "not grass": ("ballast", *R.PAVED)}.get(e["answer"], (e["answer"],))
@@ -360,7 +364,7 @@ class Sets(unittest.TestCase):
         T = P.load()[2]
         graph, bad, F = (T, M.passes_of(T)), [], geo.Frame()
         for c in self.cards:
-            for q in c.get("pieces") or [c, *(r for r in c.get("read", ()) if r.get("write"))]:
+            for q in [c, *(r for r in c.get("read", ()) if r.get("write"))]:
                 for t in q["ends"]:
                     at = [tuple(map(float, F.xy(*x))) for x in t]
                     long = sum(hi - lo for a, b in zip(at, at[1:]) for v in M.stretch(*graph, a, b, reach=M.ONE).values() for lo, hi in v)
@@ -380,15 +384,17 @@ class Import(unittest.TestCase):
                 os.makedirs(os.path.join(root, d))
             with open(os.path.join(root, "data", "truth.json"), "w", encoding="utf-8", newline="\n") as f:
                 f.write('{\n "readers": {\n  "trackStyles": "x"\n },\n "trackStyles": []\n}\n')
-            cards = [{"id": "piece-a", "style": "panels", "by": "default", "between": [[50.0, 14.0], [50.001, 14.0]], "ends": [[[50.0, 14.0], [50.001, 14.0]]]},
-                     {"id": "piece-b", "style": "setts", "by": "scheme", "between": [[50.1, 14.0], [50.101, 14.0]], "ends": [[[50.1, 14.0], [50.101, 14.0]]]}]
+            cards = [{"id": "piece-a", "style": "panels", "by": "default", "between": [[50.0, 14.0], [50.001, 14.0]], "ends": [[[50.0, 14.0], [50.001, 14.0]]], "info": "x: 111 m of one track built as panels"},
+                     {"id": "piece-b", "style": "setts", "by": "scheme", "between": [[50.1, 14.0], [50.101, 14.0]], "ends": [[[50.1, 14.0], [50.101, 14.0]]], "info": "x: 111 m of one track built as setts"},
+                     {"id": "piece-c", "style": "setts", "by": "scheme", "between": [[50.2, 14.0], [50.201, 14.0]], "ends": [[[50.2, 14.0], [50.201, 14.0]]], "info": "x: 111 m of one track built as setts"}]
             with open(os.path.join(root, "reports", "review", "track-pieces-37.json"), "w", encoding="utf-8") as f:
                 json.dump({"findings": cards}, f)
-            store = {"items": {"a": {"kind": "track piece", "id": "piece-a", "v": "open ballast", "t": 1796600000000, "note": "by the depot"},
+            store = {"items": {"a": {"kind": "track piece", "id": "piece-a", "v": "open ballast", "t": 1796600000000, "note": "by the depot", "info": cards[0]["info"]},
+                               "c": {"kind": "track piece", "id": "piece-c", "v": "grass", "t": 1796600000000, "info": "x: 61 m of one track built as setts"},
                                "b": {"kind": "track piece", "id": "piece-b", "v": "unsure", "t": 1796600000000}}}
             with open(os.path.join(root, "reports", "reviews", "line37.json"), "w", encoding="utf-8") as f:
                 json.dump(store, f)
-            with mock.patch.object(P, "ROOT", root), mock.patch.object(geo, "Frame", lambda: None), mock.patch("builtins.print"):
+            with mock.patch.object(P, "ROOT", root), mock.patch.object(geo, "Frame", lambda: None), mock.patch("builtins.print") as said:
                 P.do_import(["37"], "reports/reviews")
                 P.do_import(["37"], "reports/reviews")   # (a second run leaves the file as it is)
                 with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
@@ -406,6 +412,7 @@ class Import(unittest.TestCase):
                 again = json.load(f)
         self.assertEqual([(a["id"], a["style"]) for a in again["trackPieces"]["answers"]], [("piece-a-r0", "grass"), ("piece-a-r1", "setts")])
         self.assertEqual([(a["id"], a["style"], a["drawn"], a["note"]) for a in t["trackPieces"]["answers"]], [("piece-a", "ballast", "panels", "by the depot")])
+        self.assertTrue(any("another length" in str(c) and "piece-c" in str(c) for c in said.call_args_list))   # (given for 61 m: named, not laid)
         self.assertIn("trackPieces", t["readers"])
         self.assertEqual(t["trackStyles"], [])
 

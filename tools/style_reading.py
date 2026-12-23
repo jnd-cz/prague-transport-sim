@@ -283,15 +283,16 @@ def evidence(T, truth, frame, root=ROOT, stores=None, notes=False):
     imported because the styles already said so: from `stores` (the folder of the review stores), without it as
     reports/review/track-style-calibration.json keeps them. With `notes` also the surface cards answered "unsure" with a
     word on it ("note"), and an answer between whose points no tram runs, on the straight line between them ("loose"):
-    nothing to judge a reading by, but theirs to be named on a card."""
+    nothing to judge a reading by, but theirs to be named on a card; and "held": every track the build holds an answer on
+    (tools/track_marks.py `stretch`)."""
     got = {}
 
-    def add(i, answer, pts, what, note=""):
+    def add(i, answer, pts, what, note="", one=False):
         if answer in ANSWER or notes and note and str(answer).startswith("unsure"):
-            got[i] = {"id": i, "answer": ANSWER.get(answer, "note"), "what": what, "pts": pts, "note": note}
+            got[i] = {"id": i, "answer": ANSWER.get(answer, "note"), "what": what, "pts": pts, "note": note, "one": one}
     xy = lambda ps: [tuple(frame.xy(*p)) for p in ps]  # noqa: E731
     for k, m in enumerate(truth["trackStyles"]):
-        add(f"mark-{k}", m["style"], xy(m["between"]), "mark")
+        add(f"mark-{k}", m["style"], xy(m["between"]), "mark", one="track" in m)
     for a in truth["grassReview"]["answers"] if isinstance(truth["grassReview"], dict) else truth["grassReview"]:
         add(a["id"], a["answer"], xy(a["between"]), "grass card")
     for a in truth["openTrackReview"]["answers"] if isinstance(truth["openTrackReview"], dict) else truth["openTrackReview"]:
@@ -322,10 +323,10 @@ def evidence(T, truth, frame, root=ROOT, stores=None, notes=False):
         if i in cards:
             add(i, v, xy(cards[i]["between"]), "surface " + cards[i]["what"], note)
     for a in truth["trackPieces"]["answers"]:
-        add(a["id"], a["style"], xy(a["between"]), "piece placed" if a.get("placed") else "piece")
+        add(a["id"], a["style"], xy(a["between"]), "piece placed" if a.get("placed") else "piece", one="ends" in a)
     passes, out = track_marks.passes_of(T), []
     for e in got.values():
-        pts = e.pop("pts")
+        pts, one = e.pop("pts"), e.pop("one")
         parts = between(T, passes, *pts)
         line = parts and SP.line_of(T, parts)
         if line is None and notes:
@@ -333,6 +334,9 @@ def evidence(T, truth, frame, root=ROOT, stores=None, notes=False):
         if line is None or line.length < 2.0:
             continue
         m = line.interpolate(0.5, normalized=True)
+        if notes:
+            on = track_marks.stretch(T, passes, *pts, reach=track_marks.ONE if one else track_marks.REACH)
+            e["held"] = shapely.MultiLineString([substring(T.lines[k], *x) for k, v in on.items() for x in v if x[1] - x[0] > 0.01])
         out.append({**e, "line": line, "teach": teaches(m.x, m.y), "square": square(m.x, m.y)})
     return out
 

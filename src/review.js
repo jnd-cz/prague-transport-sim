@@ -62,9 +62,6 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const ruleText = (c) => `<b>${esc(c.class)}</b>: ${c.rule ? `${esc(c.rule)}.` : 'no rule:'} `
   + (c.byRule ? `A sample of the class's ${c.members}: ${c.cards} card${c.cards === 1 ? '' : 's'}, ${c.answered} answered; the other ${c.byRule} follow the rule unless an answer goes against it, which splits the class and asks again.`
     : `Every one of the class's ${c.members} is asked.`);
-// (the key that gives a card's answer i: its place in the list, or the one the card names, '' where it names none: a
-// set whose cards offer different answers keeps one key for one meaning, #1114)
-const keyOf = (f, i) => (f.keys ? f.keys[i] || '' : String(i + 1));
 // how many points an answer places on the map: one (#258), two (a platform's ends, #967), 'many' (the poles along a
 // stretch, #277: placed until the answer's button is pressed again), or none
 const placesOf = (f, o) => (o && f?.placeOptions?.[o]) || (o && o === f?.placeOption ? 1 : 0);
@@ -709,7 +706,7 @@ ${this._verdictHtml(f)}`;
     const recorded = r && r === f.recorded;
     if (recorded) explanation += `<div class="dim">Answered in ${esc(r.source)} (${esc(r.date)}): “${esc(r.quote)}”</div>`;
     return `<div class="rvVerdict">${explanation}<textarea id="rvNote" rows="2" placeholder="note (optional, before or after the answer)">${esc(r?.note || '')}</textarea>
-<div class="rvRow" style="padding:6px 0 0">${options(f).map((o, i) => `<button data-v="${i}" class="${r?.v === o ? 'on' : ''}">${keyOf(f, i) ? `${keyOf(f, i)} · ` : ''}${esc(o)}</button>`).join('')}${r?.v && !recorded ? '<button data-v="" title="remove the answer">✕</button>' : ''}</div>
+<div class="rvRow" style="padding:6px 0 0">${options(f).map((o, i) => `<button data-v="${i}" class="${r?.v === o ? 'on' : ''}">${i + 1} · ${esc(o)}</button>`).join('')}${r?.v && !recorded ? '<button data-v="" title="remove the answer">✕</button>' : ''}</div>
 ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"></div>' : ''}<div class="dim" id="rvSync">${this._syncText()}</div></div>`;
   }
 
@@ -1455,9 +1452,8 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     window.addEventListener('keydown', (e) => {
       if (e.target.closest?.('select, input, textarea')) return;
       const k = e.key.toLowerCase();
-      const n = this.cur >= 0 && /^[1-9]$/.test(k) ? options(this.list[this.cur]).findIndex((_, i) => keyOf(this.list[this.cur], i) === k) : -1;
-      const o = n >= 0 && options(this.list[this.cur])[n];
-      if (o && placesOf(this.list[this.cur], o)) { this.$('rvCard').querySelector(`button[data-v="${n}"]`)?.click(); return; }
+      const o = this.cur >= 0 && /^[1-9]$/.test(k) && options(this.list[this.cur])[+k - 1];
+      if (o && placesOf(this.list[this.cur], o)) { this.$('rvCard').querySelector(`button[data-v="${+k - 1}"]`)?.click(); return; }
       if (o) { this.verdict(o); return; }
       if (k === 'n') this.select(Math.min(this.list.length - 1, this.cur + 1));
       else if (k === 'b') this.select(Math.max(0, this.cur - 1));

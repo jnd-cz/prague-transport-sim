@@ -175,24 +175,24 @@ first answer writes nothing. "As read" is offered only where every style read ag
 and is trusted: 90 % of at least five of the maintainer's own earlier answers read so were that style, whatever was
 built there (asphalt is not: it is mistaken for closely laid setts), and where the other track of a double track was seen
 to be the same: an answer holds on both tracks of such a piece, and on a piece of one track on that one alone. It writes the stretches it names and no more. It is
-never offered where it would write anything else than an earlier answer of the maintainer within 4.5 m, whether the build
+never offered where it would write anything else than an earlier answer of the maintainer within 4.5 m or on a track the build would lay that answer on, whether the build
 laid that answer or not and whether `data/truth.json` or only a review store holds it (those are kept in
 `reports/review/track-style-calibration.json`): 270 of the city's pieces are offered, 84 stand against an answer. Every card
 names each such answer along its piece, and says where a reading took a gap seen only as paved, or hidden for 3 m and more, as the style on both sides. **A key means one
-thing on every card**: 1 unsure, 2 setts, 3 asphalt, 4 panels, 5 grass, 6 open ballast, 7 "say it in the note", 8 as
-read, 9 all as built; a card without the answer has not the key (`keys` of a card). A line's set lists the readings
+thing on every card**, on any version of the page (a key is the answer's place in the list): 1 unsure, 2 setts, 3 asphalt,
+4 panels, 5 grass, 6 open ballast, 7 "each track differently", 8 as read, or nothing written where no reading is offered, 9 setts with its two ends placed. A line's set lists the readings
 that differ and are offered first, then those that differ in doubt, those against an earlier answer, those the photo
-does not tell, and last the pieces a trusted reading reads as they are built, those within one photo on one card ("all
-as built"). A piece is asked once: on the first of its lines, or in the city's set. A piece the maintainer pinned is not
+does not tell, and last the pieces read as they are built. A piece is asked once: on the first of its lines, or in the city's set. A piece the maintainer pinned is not
 asked again; one laid by another of their marks only where the reading differs; one read as built against an answer has a card of its own. The other answers: a style between the
 marks, or a style with its two ends placed on the map (the answer's button, then the start, then the end), for a border
 that lies elsewhere.
 `?line=city&review=reports/review/city-track-pieces.json` is the city's set by rule and sample, a class the built
 style with the read one. `--import` takes the answers into `data/truth.json` `trackPieces` as exact pieces ("as read"
-one for each style read, a sweep one for each of its pieces), each with the points of every track it is laid on (`ends`;
+one for each style read), each with the points of every track it is laid on (`ends`;
 two placed points are carried to the piece's own tracks), which `tools/track_styles.py` lays as marked over every
 other section (`exact`). "Unsure" takes no other answer back, and the import names every answer it leaves out: a card
-no set holds any more, a reading that has changed. The sets are cut from the built styles: write them again after a rebuild that moves the
+no set holds any more, a reading that has changed, a piece whose length (by more than 2 m) or number of tracks is no longer
+what the answered card said. The sets are cut from the built styles: write them again after a rebuild that moves the
 styles; the readings (`reports/review/track-style-readings.json`) are kept by place and need no new reading.
 `python -P -E tools/style_reading.py` counts the built pieces against them, `--check ROWS` draws rows with both.
 
