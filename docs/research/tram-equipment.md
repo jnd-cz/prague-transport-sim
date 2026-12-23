@@ -14,7 +14,7 @@ gearbox or coupler. One body, bogie, gear, motor curve and KE 13 pantograph serv
 pivots, disc brakes and 44 kW motors the T3R.PLF too. What varies car by car (door leaves, a cab A/C box, VM or PR-1
 tyres, a DT-01 or DT-06) now has counted shares, so the game can draw a realistic mix. New for the driving model: ČKD's
 sheet settles the TE 022 at 40 kW; the type tables give the T6A5's and KT8D5.RN2P's gear ratios; their T3SU brake
-currents are Ivanov's relay table, which the ride of 7290 favours over the model's inferred steps (§12). The displays
+currents are Ivanov's relay table, which the ride of 7290 favours over the steps the model inferred until #1015 (§12). The displays
 and announcements can follow PID's binding rules; the commonest unit, Apex's DT-06, is known from a 2023 contract, a
 2013 cab photo and a fan's simulator, not a manual (§10.1). Missing: wheel-profile drawings, a sourced coupling height,
 the DT-06's screens as fitted in a T3R.P, Stemmann Fb 500 data, colours confirmed by photos, any
@@ -704,8 +704,8 @@ The held equipment recordings are the door-fault file and a T6A5 chopper-tone im
 - **T3 over couplers**: 15,104 mm (Ivanov) / 15.1 m (fan site) / 15,200 mm (DPP, en.wiki) / 14,944 mm (ČKD's T3R.F
   drawing). Per car generation.
 - **T6A5 over couplers**: 16,100 mm (ČKD's drawing) / 15,900 mm. ČKD.
-- **T3SU brake steps**: the type tables' 140/170/210/250/340 A are the middles of Ivanov's relay table (Table 9,
-  held), not a source of their own; `src/tr37.js` infers 160/211/262/306/350 A. ČKD's parts state only step 5; the
+- **T3SU brake steps**: the type tables' 140/170/210/250/340 A lie in Ivanov's relay table's ranges (Table 9, held), as in
+  Jansa 1987; `src/tr37.js` has 140/170/210/250/350 A since #1015 (160/211/262/306 inferred before). ČKD's parts state only step 5; the
   table and the ride of 7290 favour 140/170/210/250 A with ČKD's 350 (tram-types.md §2) [D]. Krupička's Tab. 1 (p.
   12) gives 140/170/210/**350**/360 max.: its step 4 beside step 5's 360 is probably 250 mistyped [D].
 - **TE 022**: 40 kW (ČKD) / 45 kW hourly (eltroll2, ru.wiki). 40 kW.

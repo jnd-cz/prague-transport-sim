@@ -42,7 +42,7 @@ export const TR37_SPEC = {
                              // #837)
   // currents (A, car)
   driveCurrent: [220, 290, 360, 420, 480],   // [ckd03] p. 4
-  brakeCurrent: [140, 170, 210, 250, 350],   // step 5 [ckd26] p. 4; steps 1–4 Ivanov 1977, Table 9, p. 137 (#1015)
+  brakeCurrent: [140, 170, 210, 250, 350],   // step 5 [ckd26] p. 4; steps 1–4 Jansa 1987, in the ranges of Ivanov 1977, p. 137 (#1015)
   prepCurrent: 50,           // coasting (25 per group – 90 on the ammeter by source, § 3.5)
   relayBand: [1.0, 1.06],    // the limiting relay turns the pilot motor below the setting and back above it (±5 % held, [ckd03] p. 4) [assumed]
   relayPulse: 0.08,          // … in pulses (coil PC, T3SU-19 p. 3): at full speed only this share of the setting away from it [assumed]

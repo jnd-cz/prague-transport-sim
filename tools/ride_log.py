@@ -50,8 +50,9 @@ GRADE_REACH = 15.0  # (m of travel each side of a point whose heights give its g
 # The model's steps (src/tr37.js `brakeCurrent`, `driveCurrent`) and what they give through its current-deceleration
 # curve with 40 passengers, and the brake steps it had until #1015, scaled from the drive's, the same way: the decelerations are
 # docs/research/tram-types.md § 2's (#1007, [D]); tools/test_ride_log.py holds the currents to src/tr37.js
+# and the decelerations to its motor chart
 MODEL = {
-    "brake": {"current": [140, 170, 210, 250, 350], "decel": [0.22, 0.38, 0.59, 0.73, 1.11]},
+    "brake": {"current": [140, 170, 210, 250, 350], "decel": [0.27, 0.38, 0.58, 0.72, 1.11]},
     "former": {"current": [160, 211, 262, 306, 350], "decel": [0.33, 0.59, 0.77, 0.93, 1.11]},
     "drive": {"current": [220, 290, 360, 420, 480]},
 }

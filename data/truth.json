@@ -1942,7 +1942,7 @@
      ]
     },
     "unit": "°, A",
-    "scope": "electric (rheostatic) brake through the accelerator; step 5 measured by ČKD, steps 1–4 the middles of Ivanov's relay table (#1015; 160/211/262/306 A until then, the drive steps scaled by 350/480); electric brake from 30–50 km/h parked ≈1.2 m/s², emergency (pedal to the end) ≈2.3 m/s²",
+    "scope": "electric (rheostatic) brake through the accelerator; step 5 measured by ČKD, steps 1–4 Jansa's table, inside the ranges of Ivanov's (133–143 / 162–178 / 200–220 / 238–262 A, #1015; 160/211/262/306 A until then, the drive steps scaled by 350/480); electric brake from 30–50 km/h parked ≈1.2 m/s², emergency (pedal to the end) ≈2.3 m/s²",
     "basis": "vehicle",
     "source": {
      "document": "ČKD: Šlapkový řadič HG 14 (TR 37 equipment documentation for the T3SU)",
@@ -1955,7 +1955,14 @@
      {
       "document": "Иванов М. Д. и др.: Трамвайные вагоны Т-3, Table 9 (held as raw/reference/books/ivanov-1977-tramvajnye-vagony-t3.pdf, PDF page 70)",
       "year": 1977,
+      "url": "https://wiki.nashtransport.ru/images/3/35/%D0%9A%D0%BD%D0%B8%D0%B3%D0%B0_%D0%A2%D1%80%D0%B0%D0%BC%D0%B2%D0%B0%D0%B9%D0%BD%D1%8B%D0%B5_%D0%B2%D0%B0%D0%B3%D0%BE%D0%BD%D1%8B_%D0%A2-3.pdf",
       "page": 137
+     },
+     {
+      "document": "F. Jansa: Vozidla elektrické trakce, NADAS 1987, its T3 brake table as quoted by O. Caletka: Elektrické zapojení vozů T3 (held as raw/reference/other/caletka-2007-t3-schema.pdf)",
+      "year": 1987,
+      "url": "https://web.archive.org/web/20210921173634/https://k5.sh.cvut.cz/~oskar/stah/t3_schema.pdf",
+      "page": 2
      },
      {
       "document": "ČKD: TR 37 – Zkoušení ve voze (TR 37 equipment documentation for the T3SU)",

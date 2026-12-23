@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """tools/ride_log.py (#1016): a phone aligned with its GPS track, zeroed at its stands, its steady pieces found; the
 #1007 numbers from the T3SUCS 7290 ride (raw/reference/rides/, skipped without it); the model's currents held to
-src/tr37.js. python -I tools/test_ride_log.py"""
+src/tr37.js and data/truth.json, its decelerations to the motor chart. python -I tools/test_ride_log.py"""
 import argparse
 import io
+import json
 import os
 from pathlib import Path
 import random
@@ -151,6 +152,24 @@ class Model(unittest.TestCase):
         for key, name in (("brake", "brakeCurrent"), ("drive", "driveCurrent")):
             m = re.search(rf"{name}:\s*\[([^\]]*)\]", js)
             self.assertEqual([int(v) for v in m.group(1).split(",")], ride_log.MODEL[key]["current"], name)
+        truth = json.loads((ROOT / "data" / "truth.json").read_text(encoding="utf-8"))["operation"]["facts"]
+        for key, fact in (("brake", "t3sucs-brake-steps"), ("drive", "t3sucs-drive-steps")):
+            self.assertEqual(next(f for f in truth if f["id"] == fact)["value"]["currents"], ride_log.MODEL[key]["current"], fact)
+
+    def test_its_decelerations_are_the_motor_charts(self):
+        # (src/tr37.js `braking` at full field on two motors in series a group, src/tram.js' standing resistance, one car with 40 aboard)
+        js, tram = ((ROOT / "src" / f).read_text(encoding="utf-8") for f in ("tr37.js", "tram.js"))
+        amps, torque = ([float(v) for v in re.search(rf"const {n} = \[([^\]]*)\]", js).group(1).split(",")] for n in ("MI", "T_FULL"))
+        spec = {n: float(re.search(rf"\b{n}:\s*([\d.]+)", src).group(1)) for n, src in
+                (("gear", js), ("gearEff", js), ("wheelR", js), ("emptyMass", tram), ("rotMass", tram), ("paxMass", tram))}
+        mass = spec["emptyMass"] + 40 * spec["paxMass"] + spec["rotMass"]
+        for name in ("brake", "former"):
+            for amp, told in zip(ride_log.MODEL[name]["current"], ride_log.MODEL[name]["decel"]):
+                i = next(k for k in range(1, len(amps)) if amp / 2 <= amps[k])
+                nm = torque[i - 1] + (torque[i] - torque[i - 1]) * (amp / 2 - amps[i - 1]) / (amps[i] - amps[i - 1])
+                self.assertAlmostEqual((4 * nm * spec["gear"] / spec["gearEff"] / spec["wheelR"] + 650) / mass, told, delta=0.021, msg=f"{name} {amp} A")
+
+    def test_the_nearest_step(self):
         self.assertEqual(len(ride_log.MODEL["brake"]["decel"]), 5)
         self.assertEqual(ride_log.nearest_step(0.40, ride_log.MODEL["brake"]["decel"]), (2, 0.02))
 

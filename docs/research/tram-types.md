@@ -55,7 +55,7 @@ preparation on releasing the drive pedal, a saw-tooth speed profile).
 **The T3's limiting-relay table** (Ivanov 1977, Table 9, p. 137, PDF page 70 of
 `raw/reference/books/ivanov-1977-tramvajnye-vagony-t3.pdf`; eltroll2.ru's T3SU relay page,
 https://eltroll2.ru/tram/Tatra_T3SU_E8.php, shows the same table as image `Tatra_T3SU_E250.jpg` with the book's text, and
-mobilnitabla's type table gives its middles, 140 / 170 / 210 / 250 / 340 A; #1007) [S], beside the model's currents
+mobilnitabla's type table gives 140 / 170 / 210 / 250 / 340 A, its middles but for step 1's 138; #1007) [S], beside the model's currents
 (`src/tr37.js`, car current):
 
 | pedal position | regulating winding, V | relay setpoint drive / brake, A | car current drive / brake, A | model drive / brake, A |
@@ -68,7 +68,8 @@ mobilnitabla's type table gives its middles, 140 / 170 / 210 / 250 / 340 A; #100
 | 5 | 0 | 240 (max) / 161–178 | 480 (max) / 323–357 | 480 / 350 |
 
 - The relay's power winding carries only motors 3 and 4, so its setpoint is half the car's current; with no other
-  winding fed it picks up at 480–500 A; coasting, the preparation winding lowers it to 30–60 A [S, same page].
+  winding fed it picks up at 480–500 A. The book's brake step 1 does not agree with itself: 67–74 A doubles to 134–148,
+  its car current is 133–143 (read again on the page, #1015). Coasting, the preparation winding lowers it to 30–60 A [S, same page].
 - [D] Every drive step of the model, brake step 5 and the preparation current fall in the table's ranges. Until #1015
   brake steps 1–4 lay 14–25 % above the middle of its ranges, inferred from the wiring diagram, since ČKD documents
   only step 5 (t3-accelerator.md § 2.2). In what follows "the model" is that one.
@@ -82,10 +83,12 @@ mobilnitabla's type table gives its middles, 140 / 170 / 210 / 250 / 340 A; #100
   correlation 0.55) and zeroed at each stand, reads the drive steps within about 0.1 m/s² of the model's. Its steady
   braking (≥ 2 s within ± 0.05 m/s²) lies most often at 0.19–0.25 m/s² (8 pieces, several holding speed down a
   descent) and 0.36–0.47 (10), then 0.65–0.71 (4) and 1.0 (1); 1.34–1.44 (3) adds the track or shoe brakes [S ride].
-  Through the model's own current–deceleration curve (40 passengers) the table's middles give about 0.22 / 0.38 / 0.59
-  / 0.73 / 1.07 m/s² and the model's steps 0.33 / 0.59 / 0.77 / 0.93 / 1.11; coasting gives about 0.07 [D]. The two
-  levels the drivers used most are the table's steps 1 and 2, which the model cannot make. **Verdict:** the table's
-  140 / 170 / 210 / 250 A on steps 1–4, with ČKD's 350 A on step 5 [D]. The phone zeroed at a stand carries the
+  Through the model's own current–deceleration curve (40 passengers) 140 / 170 / 210 / 250 / 340 A give about 0.27 / 0.38 /
+  0.58 / 0.72 / 1.07 m/s² (0.22 on step 1 until #1015's review, a line drawn on below the old steps) and the model's steps 0.33 / 0.59 / 0.77 / 0.93 / 1.11; coasting gives about 0.07 [D]. Of the
+  two levels the drivers used most, 0.36–0.47 is the table's step 2, which the model cannot make; 0.19–0.25 lies under
+  every step of both, nearer the table's step 1 (0.27) than the model's (0.33), so it proves neither. **Verdict:**
+  140 / 170 / 210 / 250 A on steps 1–4, the values of Jansa 1987 and the type tables inside Ivanov's ranges, with ČKD's
+  350 A on step 5 [D]. The phone zeroed at a stand carries the
   stand's gradient (about 0.1 m/s² a per cent), and the T2R rides' phones drift too far to add to this.
   `tools/ride_log.py` reproduces these numbers (#1016). Taking each stand's grade from IPR's 1 m terrain at its GPS
   position out of its zero leaves the 13 stands' biases no steadier (their spread 0.34 → 0.42 m/s²) [D]: the terrain
