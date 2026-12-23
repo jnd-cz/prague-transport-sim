@@ -19,8 +19,8 @@ import railway_report as rr
 from test_dtm_di import jvf_package
 
 
-def rec(*coords):
-    return {'id': 'r', 'coords': list(coords), 'attrs': {}, 'sources': []}
+def rec(*coords, day='2025-02-07', year='2020', name='r'):
+    return {'id': name, 'coords': list(coords), 'attrs': {'DatumVkladu': day + 'T10:00', 'RokGeodetickehoPorizeni': year}, 'sources': []}
 
 
 class Report(unittest.TestCase):
@@ -56,6 +56,22 @@ class Report(unittest.TestCase):
         self.assertAlmostEqual(rr.copied([again, old, leg]), 200)
         self.assertEqual(rr.copied([old, leg, LineString([(0, 4), (500, 4)])]), 0.0)
 
+    def test_of_two_copies_the_later_entry_stays(self):
+        old = rec((0, 0, 200), (500, 0, 200), name='1')
+        again = rec((100, 0.2, 200), (300, 0.2, 200), day='2026-04-01', name='2')
+        beside = rec((0, 4, 200), (500, 4, 200), day='2026-04-01', name='3')
+        left = rr.newest([old, again, beside])
+        self.assertEqual([r['id'] for r, _ in left], ['1', '1', '2', '3'])
+        self.assertAlmostEqual(left[0][1].length + left[1][1].length, 300, delta=4)
+        same = [rec((0, 0, 200), (50, 0, 200), year=y, name=n) for y, n in (('2019', '9'), ('2021', '4'), ('', '5'))]
+        self.assertEqual([r['id'] for r, _ in rr.newest(same)], ['4'])   # (one day of entry: the later survey)
+
+    def test_a_step_between_two_records_of_one_entry_is_counted(self):
+        a, b = rec((0, 0, 200), (50, 0, 200)), rec((50.1, 0, 204), (90, 0, 204))
+        c = rec((90, 0, 204.1), (120, 0, 204.1))
+        self.assertEqual(rr.steps([a, b, c]), {'2025-02': [2, 1]})
+        self.assertEqual(rr.steps([a, rec((50, 0, 209), (90, 0, 209), day='2026-04-01')]), {})
+
     def test_heights_far_from_the_terrain_are_found(self):
         flat = [rec((0, 0, 200.2), (1000, 0, 200.2)), rec((0, 50, 194.0), (100, 50, 194.0)), rec((0, 90, 210.0), (100, 90, 210.0))]
         bridge = shapely.box(-10, 80, 110, 100)
@@ -63,6 +79,8 @@ class Report(unittest.TestCase):
         self.assertAlmostEqual(km, 1.1)
         self.assertAlmostEqual(mid, 0.2)
         self.assertAlmostEqual(off, 0.1)
+        rows = rr.batches(flat + [rec((0, 200, 200.2), (100, 200, 200.2), day='2026-04-01')], lambda x, y: np.full(len(x), 200.0), bridge, mid)
+        self.assertEqual([(k, b['records'], round(b['off_terrain_km'], 2)) for k, b in rows.items()], [('2025-02', 3, 0.1), ('2026-04', 1, 0.0)])
 
     def test_a_crossing_says_which_track_is_on_top(self):
         edges = [LineString([(50, -50), (50, 50)]), LineString([(500, -50), (500, 50)])]

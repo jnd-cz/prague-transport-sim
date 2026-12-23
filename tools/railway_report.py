@@ -3,6 +3,7 @@
 
     python -P -E tools/railway_report.py                 # the tables, and reports/railway.json
     python -P -E tools/railway_report.py --index FILE    # the missing packages' sizes from a saved index of set 7
+    python -P -E tools/railway_report.py --raw DIR       # other packages than the pinned (a folder with a provenance.json)
 
 DI, the regional DTM's transport layer, has every railway track's axis (`OsaKolejeZeleznicniTrate`) in the packages the
 tram tracks come from (raw/dtm-di, tools/dtm_di.py). The report compares them with OSM's `railway=rail` ways of the
@@ -11,7 +12,7 @@ pinned extract, their heights with IPR's 1 m terrain, and where they cross the t
 
 A record stands whole in every package whose district it touches: kept once here. Three things to know of the layer:
 its heights are numbers everywhere, some of them wrong (OFF); it keeps lifted track (`not in OSM`); a track surveyed
-again stands beside its old record (COPY, `copied`).
+again stands beside its old record (COPY, `copied`): `newest` keeps the later entry of the two.
 """
 import argparse
 import json
@@ -25,6 +26,7 @@ from pathlib import Path
 import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, box
+from shapely.ops import substring
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dtm_di  # noqa: E402
@@ -36,6 +38,7 @@ STEP = 2.0        # m between the samples of a way
 OFF = 1.0         # m from the terrain (the median offset taken off) in the open: a height to distrust
 COPY = 1.0, 40.0  # m beside another chain, for this long at least: the same track twice. A switch's legs part by 1 m
                   # within 24 m of its tip on 300 m radius, and their records are 33 m long
+STEP_UP = 0.3     # m between the heights of two records' ends that meet: a step no track has
 SITE = 45.0       # m: crossings of tracks this near each other are one place
 
 
@@ -114,15 +117,58 @@ def copied(lines, near=COPY[0], run=COPY[1]):
     return total
 
 
+def age(rec):
+    """A record's place in the order of entry: the day it came into DI, its survey's year, its number."""
+    a = rec['attrs']
+    year = int(a.get('RokGeodetickehoPorizeni') or 0)
+    return (a.get('DatumVkladu') or '')[:10], year if 1900 < year < 2100 else 0, rec['id'] or ''
+
+
+def newest(recs, near=COPY[0], tail=6.0):
+    """[(record, line)]: what is left of each record where no later one (`age`) lies within `near` m; pieces under
+    `tail` m between two cuts are dropped with them. The legs of switches lose their first metres too."""
+    lines, ages, out = [LineString([c[:2] for c in r['coords']]) for r in recs], [age(r) for r in recs], []
+    tree = shapely.STRtree(lines)
+    for i, line in enumerate(lines):
+        later = [int(j) for j in tree.query(line, predicate='dwithin', distance=near) if ages[int(j)] > ages[i]]
+        pts, m = along(line)
+        if not later or not pts:
+            out.append((recs[i], line))
+            continue
+        close = shapely.distance(np.array(pts, dtype=object), shapely.MultiLineString([lines[j] for j in later])) <= near
+        k = 0
+        while k < len(pts):
+            e = k
+            while e < len(pts) and not close[e]:
+                e += 1
+            if (e - k) * m[0] >= tail or (e > k and e - k == len(pts)):
+                out.append((recs[i], substring(line, k * m[0], e * m[0])))
+            k = max(e, k + 1)
+    return out
+
+
+def steps(recs):
+    """{month of entry: [joints of two of its records, those with a step over STEP_UP]}: ends within 0.5 m."""
+    ends = [(i, r['coords'][k]) for i, r in enumerate(recs) for k in (0, -1)]
+    pts, out = [Point(c[:2]) for _, c in ends], defaultdict(lambda: [0, 0])
+    for a, b in shapely.STRtree(pts).query(pts, predicate='dwithin', distance=0.5).T.tolist():
+        (i, p), (j, q) = ends[a], ends[b]
+        if a < b and i != j and age(recs[i])[0][:7] == age(recs[j])[0][:7]:
+            row = out[age(recs[i])[0][:7]]
+            row[0] += 1
+            row[1] += abs(p[2] - q[2]) > STEP_UP
+    return dict(out)
+
+
 def height_at(coords, s):
     """The record's height s m along it."""
     cum = np.concatenate([[0.0], np.cumsum([math.dist(a[:2], b[:2]) for a, b in zip(coords, coords[1:])])])
     return float(np.interp(s, cum, [c[2] for c in coords]))
 
 
-def off_terrain(recs, ground, structures):
-    """(km in the open, the median height over the terrain, km farther than OFF from that): every 5 m of the records
-    outside `structures` (a geometry: bridges and tunnels). `ground(x, y)`: terrain heights of arrays of places."""
+def off_terrain(recs, ground, structures, mid=None):
+    """(km in the open, the median height over the terrain, km farther than OFF from that, or from `mid`): every 5 m of the
+    records outside `structures` (a geometry: bridges and tunnels). `ground(x, y)`: terrain heights of arrays of places."""
     x, y, z = [], [], []
     for r in recs:
         line = LineString([c[:2] for c in r['coords']])
@@ -134,8 +180,8 @@ def off_terrain(recs, ground, structures):
     x, y, z = np.array(x), np.array(y), np.array(z)
     d = z - ground(x, y)
     d = d[np.isfinite(d) & ~shapely.contains_xy(structures, x, y)]
-    mid = float(np.median(d))
-    return len(d) * 5 / 1000, mid, float(np.sum(np.abs(d - mid) > OFF)) * 5 / 1000
+    own = float(np.median(d)) if len(d) else math.nan
+    return len(d) * 5 / 1000, own, float(np.sum(np.abs(d - (own if mid is None else mid)) > OFF)) * 5 / 1000
 
 
 def crossings(recs, edges, rail_z):
@@ -198,11 +244,23 @@ def sizes(index):
     return out
 
 
-def report(index):
+def batches(recs, ground, structures, mid):
+    """{month of entry: its records, km, km in the open, their median over the terrain, km off it, joints, stepped}."""
+    by, joints, out = defaultdict(list), steps(recs), {}
+    for r in recs:
+        by[age(r)[0][:7]].append(r)
+    for month, rs in sorted(by.items()):
+        km, own, off = off_terrain(rs, ground, structures, mid)
+        out[month] = {'records': len(rs), 'km': sum(length(r['coords']) for r in rs) / 1000, 'open_km': km,
+                      'over_terrain_m': own, 'off_terrain_km': off, 'joints': joints.get(month, [0, 0])}
+    return out
+
+
+def report(index, raw=None):
     from di_tracks import Source
     from geo import ORIGIN
     from ipr_dtm import IprDtm
-    recs, per = tracks()
+    recs, per = tracks(raw)
     source = Source('di-rail', recs)
     lines = [c['line'] for c in source.chains]
     osm = osm_rail()
@@ -233,6 +291,10 @@ def report(index):
         z = np.asarray(dtm.sample(x + ORIGIN[0], y + ORIGIN[1]), float)
         return np.where((z > 100) & (z < 600), z, np.nan)
     out['open_km'], out['over_terrain_m'], out['off_terrain_km'] = off_terrain(source.records, ground, structures)
+    out['batches'] = batches([r for r in recs if length(r['coords']) > 0], ground, structures, out['over_terrain_m'])
+    cut = [x.intersection(city) for _, x in newest([r for r in recs if length(r['coords']) > 0])]
+    out['newest'] = {'km': sum(x.length for x in cut) / 1000, 'not_in_osm_km': sum(missing(cut, [x for x, _ in osm])) / 1000,
+                     'copied_km': copied([p for x in cut for p in getattr(x, 'geoms', [x]) if p.geom_type == 'LineString']) / 1000}
     out['tram_crossings'] = crossings(source.records, *tram())
     listed = sizes(index)
     for code, name, poly in districts:
@@ -258,6 +320,10 @@ def show(r):
         print(f"{name}: DI {a['di_km']} km, {a['di_not_in_osm_km']} of it not in OSM; OSM's km, and not in DI:",
               ', '.join(f'{k} {v[0]} / {v[1]}' for k, v in a['osm'].items() if v[0] >= 0.5))
     print(f"heights in the open: {r['over_terrain_m']:+.2f} m over the terrain, {r['off_terrain_km']:.1f} of {r['open_km']:.1f} km over {OFF} m from that")
+    print('by month of entry: records, km; in the open km, median over the terrain, km off; joints, with a step over', STEP_UP, 'm')
+    for month, b in r['batches'].items():
+        print(f"  {month} {b['records']:5} {b['km']:6.1f}; {b['open_km']:6.1f} {b['over_terrain_m']:+.2f} {b['off_terrain_km']:5.1f}; {b['joints'][0]:5} {b['joints'][1]:4}")
+    print(f"the later entry of two copies: {r['newest']['km']:.1f} km in the city, {r['newest']['copied_km']:.1f} still twice, {r['newest']['not_in_osm_km']:.1f} not in OSM")
     print(f"places where a railway crosses tram tracks: {len(r['tram_crossings'])}")
     for c in r['tram_crossings']:
         print(f"  {c['at']} {c['tracks']:3} crossings of tracks, the railway {c['over'][0]:+.1f} to {c['over'][1]:+.1f} m from the tram's rail")
@@ -270,9 +336,10 @@ def show(r):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--index', type=Path, default=dtm_di.RAW / 'catalogue-2026-11-30.json')
+    ap.add_argument('--raw', type=Path, help='a folder of packages instead of raw/dtm-di')
     ap.add_argument('--output', type=Path, default=ROOT / 'reports' / 'railway.json')
     args = ap.parse_args()
-    r = report(args.index)
+    r = report(args.index, args.raw)
     show(r)
     dtm_di.write_json(args.output, r)
 
