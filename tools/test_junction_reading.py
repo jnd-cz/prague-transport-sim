@@ -70,6 +70,11 @@ class Records(unittest.TestCase):
         self.refused(changed(never=[["A", "B", "line"]]), "a move drives it")
         self.refused(changed(missing=[["B", 1, "A"]]), "no such move")
 
+    def test_a_path_not_judged(self):
+        r = changed(paths={"1": "?", "2": []})
+        self.assertEqual(jr.problems(r, LEG), [])
+        self.assertEqual(list(jr.fields(r, LEG)["path right"]), ["2"])
+
     def test_words(self):
         r = changed()
         r["arms"]["A"]["strips"][1][5] = "straight"
@@ -96,11 +101,22 @@ class Fields(unittest.TestCase):
         self.assertEqual(off["path through an obstacle"], [(3, "2", True, False)])
         self.assertFalse(jr.fields(RECORD, LEG)["left turn's own lane"]["AB"])
 
-
     def test_against_the_survey(self):
         got = jr.against({3: RECORD}, {3: LEG}, {"70": {"side over a sidewalk": [1, 2]}, "71": {"middle over an island or green": [0, 0]}}, log=lambda *_: None)
         self.assertEqual(got["an obstacle"]["n"], {"both": 1, "the check": 1})
         self.assertEqual(got["an obstacle"]["only"]["the check"], [[3, "1", ("side over a sidewalk", 1, 2)]])
+
+
+class Seams(unittest.TestCase):
+    def test_where_a_lane_crosses_the_ruler(self):
+        o, way, right = np.array([10.0, 0.0]), np.array([0.0, 1.0]), np.array([1.0, 0.0])
+        self.assertAlmostEqual(jr.crossing(np.array([[12.0, -5.0], [14.0, 5.0]]), o, way, right), 3.0)
+        self.assertAlmostEqual(jr.crossing(np.array([[12.0, -9.0], [11.5, -2.0]]), o, way, right), 1.5)    # (it ends short of it)
+
+    def test_the_same_lanes(self):
+        self.assertIsNone(jr.meets([1.0, 4.5], [4.2, 1.5]))
+        self.assertEqual(jr.meets([1.0], [1.0, 4.0]), "count")
+        self.assertEqual(jr.meets([1.0, 4.0], [1.0, 5.0]), "place")
 
 
 class Pictures(unittest.TestCase):

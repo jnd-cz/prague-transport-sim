@@ -701,6 +701,8 @@ def problems(r, leg):
     if set(paths) != numbers:
         out.append(f"paths missing {sorted(numbers - set(paths), key=int)}, not in the pictures {sorted(set(paths) - numbers)}")
     for k, faults in paths.items():
+        if faults == "?":     # (not judged)
+            continue
         for x in faults if isinstance(faults, list) else [faults]:
             if not (isinstance(x, list) and len(x) == 3 and x[0] in FAULTS and number(x[1], x[2])):
                 out.append(f"path {k}: {x}")
@@ -767,6 +769,8 @@ def fields(r, leg):
                         lanes = F["from which lanes"][a + b]
                         F["left turn's own lane"][a + b] = all(not any(m[0] == a and m[1] == x and m[2] != b for m in r["moves"]) for x in lanes)
     for k, faults in r["paths"].items():
+        if faults == "?":
+            continue
         names = {x[0] for x in faults}
         F["path right"][k] = not names
         for cls in sorted(set(CLASSES.values())):
@@ -822,6 +826,9 @@ def against(read, legs, faults, log=print):
         n, only = Counter(), {"the reader": [], "the check": []}
         for j, r in sorted(read.items()):
             for no, k in zip((str(p[0]) for p in legs[j]["paths"]), legs[j]["k"]):
+                if r["paths"][no] == "?":
+                    n["not judged"] += 1
+                    continue
                 a = [x for x in r["paths"][no] if x[0] in words]
                 b = {x: v for x, v in faults.get(str(k), {}).items() if x in kinds}
                 n["both" if a and b else "the reader" if a else "the check" if b else "neither"] += 1
@@ -833,6 +840,85 @@ def against(read, legs, faults, log=print):
         out[name] = {"n": dict(n), "only": only}
         log(f"{name}: both {n['both']}, the reader alone {n['the reader']}, the check alone {n['the check']}, neither {n['neither']}")
     return out
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# where a junction meets its streets
+
+SEAM_OUT = (0.0, 5.0, 10.0)   # m outside an arm's ruler its street's reading (tools/street_reading.py) is asked for, the first that shows the street
+SEAM = 0.7                    # m a lane's middle may lie beside the other side's and still be the same lane
+
+
+def crossing(q, o, way, r):
+    """Where the line q crosses the ruler at o (r along it), in m along the ruler; q's nearer end where it stops short."""
+    u, v = (q - o) @ way, (q - o) @ r
+    at = np.flatnonzero(np.diff(np.sign(u)) != 0)
+    if len(at):
+        i = at[np.argmin(np.abs(v[at]))]
+        f = u[i] / (u[i] - u[i + 1])
+        return float(v[i] + f * (v[i + 1] - v[i]))
+    return float(v[np.argmin(np.abs(u))])
+
+
+def meets(street, junction, off=SEAM):
+    """How the lanes of one way across an arm agree, each side its lanes' middles from low to high: None, "count" or
+    "place"."""
+    if len(street) != len(junction):
+        return "count"
+    return "place" if any(abs(a - b) > off for a, b in zip(sorted(street), sorted(junction))) else None
+
+
+def seams(city, plan, streets, read=None, log=print):
+    """Each arm of the plan's junctions held to its street: the lanes the build brings to the junction, the lanes its
+    street was read to have there (`streets`: carriageway.Read), and the lanes the junction's own reader saw (`read`).
+    {"n": counts, "off": [[junction, arm, way, who against whom, "count" / "place", one, other, x, y]]}."""
+    recs, by_end = {r["id"]: r for r in city.junctions}, city.by_end()
+    n, off = Counter(), []
+    for j in plan["junctions"]:
+        leg = legend(city, recs[j["rec"]], by_end)
+        for arm in leg["arms"]:
+            o = arm["o"] - arm["in"] * SET_BACK
+            build = {"in": [], "out": []}
+            for _, ln, way, _ in arm["lanes"]:
+                m = crossing(city.span(ln), o, arm["in"], arm["r"])
+                for w in (("in", "out") if way == "both" else (way,)):
+                    build[w].append(m)
+            sides = {"the build": build}
+            for back in SEAM_OUT:
+                at = o - arm["in"] * back
+                got = streets.at(*at, *arm["r"], -arm["half"], arm["half"])
+                if got and any(s[0] in DRIVEN and -arm["half"] <= (s[2] + s[3]) / 2 <= arm["half"] for s in got[0]):
+                    lanes = [s for s in got[0] if s[0] in DRIVEN and -arm["half"] <= (s[2] + s[3]) / 2 <= arm["half"]]
+                    # (one lane alone is a street of one lane: the way is OSM's to say, as in the division)
+                    one = len(lanes) == 1
+                    sides["the street's reading"] = {w: [(s[2] + s[3]) / 2 for s in lanes if (build[w] if one else s[1] == d)]
+                                                     for w, d in (("in", 1), ("out", -1))}
+                    break
+            a = read and read.get(j["n"], {}).get("arms", {}).get(arm["name"])
+            if a and a["q"] != "unreadable":
+                sides["the junction's reading"] = {w: [(s[2] + s[3]) / 2 for s in lanes_read(a, w)] for w in ("in", "out")}
+            n["arms"] += 1
+            names = list(sides)
+            for i, one in enumerate(names):
+                for two in names[i + 1:]:
+                    pair = f"{one} and {two}"
+                    n[pair + ": arms"] += 1
+                    bad = [(w, meets(sides[one][w], sides[two][w])) for w in ("in", "out")]
+                    n[pair + ": the same lanes"] += not any(b for _, b in bad)
+                    for w, b in bad:
+                        if b:
+                            n[f"{pair}: another {b}, {w}"] += 1
+                            off.append([j["n"], arm["name"], w, pair, b, *([round(x, 1) for x in sorted(sides[k][w])] for k in (one, two)),
+                                        *np.round(o, 1).tolist()])
+            if len(names) == 3:
+                n["arms with all three"] += 1
+                b, st, ju = (sides[k] for k in names)
+                fit = {k: not any(meets(x[w], y[w]) for w in ("in", "out")) for k, x, y in (("b-s", b, st), ("s-j", st, ju), ("b-j", b, ju))}
+                n["both readings against the build"] += fit["s-j"] and not fit["b-s"]
+                n["the street's reading alone"] += fit["b-j"] and not fit["s-j"]
+                n["the junction's reading alone"] += fit["b-s"] and not fit["s-j"]
+    log(json.dumps(dict(sorted(n.items())), ensure_ascii=False, indent=1))
+    return {"n": dict(n), "off": off}
 
 
 def checked(path, out=OUT, log=print):
@@ -937,6 +1023,7 @@ def main(argv=None):
     ap.add_argument("--agree", nargs=2, metavar=("A", "B"))
     ap.add_argument("--off", action="store_true", help="with --agree and --against: each difference")
     ap.add_argument("--against", nargs=2, metavar=("READER", "FAULTS"), help="a reader's verdicts of the paths against --faults' file")
+    ap.add_argument("--seams", nargs="+", metavar=("JSON", "READER"), help="each arm's lanes held to its street's readings, and to the reader's")
     ap.add_argument("--gather", nargs="+", metavar="READER")
     ap.add_argument("--pack", action="store_true")
     ap.add_argument("--unpack", action="store_true")
@@ -976,6 +1063,14 @@ def main(argv=None):
                 for who, rows in x["only"].items():
                     for row in rows:
                         print(f"{name}, {who} alone:", *row)
+    if a.seams:
+        import carriageway
+        with open(plan_path, encoding="utf-8") as f:
+            doc = json.load(f)
+        read = {}
+        for name in a.seams[1:]:
+            read = {**reader(name, a.out)[0], **read}
+        save(a.seams[0], seams(City(a.data), doc, carriageway.read_streets(), read))
     if a.gather:
         gather(a.gather, a.out)
     if a.pack:

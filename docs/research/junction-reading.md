@@ -20,6 +20,7 @@ the north. The photo was taken in April, cars drive on the right. A junction `N`
   and platforms; thin blue the tracks; thin cyan the build's lanes; a red bar its stop line.
 - `paths` in the json: [number, from arm, from lane, to arm, into lane], the build's own lane numbers.
 
+**The json file tells what the build has: open it only with the build's pictures**, after the plain ones (`NNNN.jpg`, and its parts, are named to you).
 **First the plain pictures, and write the record's `arms`, `islands`, `moves` and `never` from them alone. Only then open the build's**
 and write `paths` and `missing`. Do not change the first part to fit the build.
 
@@ -45,7 +46,11 @@ quality: `clear`; `partly` (say in `why` what is not sure); `unreadable` (you wo
   - The ruler may span two streets side by side with a corner or a building between, or the mouth of another street: that is a `median`.
   - Two arms' rulers may cross the same street where the build took a turning lane for an arm of its own. Give each what lies under it; but write a lane's
     `moves` only for the arm whose ruler it crosses last on its way in, and a way out only to the arm whose ruler it crosses first.
+  - A lane that widens or shifts between the ruler and the stop line: its place is the one under the ruler.
   - Lanes that begin between the ruler and the stop line: give the lanes as they are at the stop line.
+  - Tracks beside car lanes are `tram`, unless cars are seen on them or no other lane is left for that way (then `rails`).
+  - A street without paint: two lanes where 5.5 m or more is left between the parked cars, one `both` lane where less is; basis `guess`, or `cars` where cars show it.
+  - An arm you cannot see (deep shade, works, crowns): `q` unreadable and `strips` []. Do not make lanes up to fill the ruler.
   - A slip road round a corner's island that passes beside the ruler's end is a strip too if it is within 4 m of the end; else put it in the arm's note.
   - A cycle strip with a dashed line that cars may cross is still `cycle`, and the car lane is what lies beside it.
 - `stop`: each white stop line of cars across the incoming lanes: [from, to, on]: its two ends on the ruler, and how many metres further in than the ruler it lies (minus: further out). [] none. Bars across tram tracks alone are the trams', not these.
@@ -60,30 +65,34 @@ Raised islands and platforms standing in the junction or its mouths: [x from, y 
 
 One entry for each incoming lane and each arm it may drive to: [from arm, lane, to arm, into lane, basis].
 - lane: the incoming lanes (`in` and `both`; drive, rails, bus) of the arm, 1 from the driver's LEFT. into lane: the outgoing lanes of the other arm, 1 from the LEFT of a driver going out by it
-  (the ruler's highest `out` strip is 1); 0 where nothing says which.
+  (the ruler's highest `out` strip is 1; a bus lane counts); 0 where nothing says which.
 - basis: `arrow` a painted arrow says so; `line` guide lines painted through the junction; `cars` cars are seen driving it; `shape` only the kerbs and the one possible way say so.
 - A lane without an arrow may drive where the kerbs let it and no paint forbids it. No way back into its own arm unless the paint leads there.
 `never`: [from arm, to arm, why]: a way that kerbs would allow and that is not allowed: `arrow` (no lane's arrow leads there), `line` (a solid line or hatching across it),
-  `one-way` (arrows or cars show the other arm runs only towards the junction), `island` (a kerb closes it).
+  `one-way` (arrows, or cars all parked and driving one way, show the other arm runs only towards the junction), `island` (a kerb closes it).
+  A way you can neither confirm nor rule out is in neither list: say it in the note.
 
 ## paths: the build's, one entry a number
 
-{"1": [], "2": [["kerb", x, y]]}: [] the path is right; else each fault with its place in the junction's metres. A car is 1.8 m wide: judge the line with 0.9 m either side of it.
+{"1": [], "2": [["kerb", x, y]], "3": "?"}: [] the path is right; "?" you cannot judge it (not drawn, its ground not seen); else each fault with its place in the junction's metres. A car is 1.8 m wide: judge the line with 0.9 m either side of it.
 - `kerb` over a sidewalk or its kerb; `corner` the same at the inside of a turn; `island` over a raised island or a green; `platform` over a stop's platform;
 - `oncoming` in the lane of cars coming the other way, or through where they wait; `tram` along the tracks' own bed where cars do not drive (crossing it is right);
 - `kink` a sharp corner in the line; `s-bend` it swings to and fro where a car would drive one curve; `wide` a detour no driver would take; `tight` a turn no car can make;
-- `lane` it begins or ends off the lane it should: between two lanes, in parked cars, in the wrong lane;
+- `lane` it begins or ends off the lane it should: between two lanes, in parked cars, in the wrong lane; also where it runs over parked cars on its way;
 - `forbidden` paint or a kerb does not let a car drive this way; `other`: say what in the note.
 Mark `kerb`, `corner`, `island` or `platform` only where half a metre or more of the car is over it. A path right in its way but slightly beside where cars
 drive is right. Do not mark a path for what another one does.
-`missing`: [from arm, lane, to arm]: a way in your `moves` that no path of the build drives (whatever its lane, then lane 0).
+`missing`: [from arm, lane, to arm]: a way in your `moves` that no path of the build drives (whatever its lane, then lane 0); not one you gave by `shape` alone.
 
 **Look twice.** First the whole: the arms, which are one-way, where the trams run. Then each arm from its outer end inwards: the lines, the arrows, the stop line, the zebra. Then
 from each lane on through the junction. Rows of pale bars in a street's shade may be sunlight thrown back by windows.
 Rails, wires and their shadows, joints and old removed paint (dark) are no lines.
 
 **Your file**: `read/<your letter>-<batch>.json` in the pictures' folder: {"reader": "A", "batch": "001", "junctions": [records]}, written with the Write
-tool (not by a program), and saved again every three or four junctions so that nothing is lost (Edit adds records to it). Then hold it to the rules:
+tool and mended with Edit (not by a program). Then hold it to the rules:
 `python -X utf8 -P -E tools/junction_reading.py --out FOLDER --check FOLDER/read/A-001.json` and mend what it names by looking again, not by
-bending the numbers. Look at one junction's plain pictures, write its first part, look at the build's pictures, write the second part, go on to the next.
+bending the numbers. Work in turns of three or four junctions: their plain pictures and nothing else, then SAVE the first part of their records (`paths` {} and
+`missing` [] for now); only then their json files and the build's pictures, and add the second part. The order is checked in your tool calls: a first
+part saved after its build was opened is no reading of its own and is thrown away. If the build's picture shows the first part wrong, leave it
+and say so in the note.
 Answer at the end with one line: how many junctions, how many unreadable, and what in these instructions was unclear or did not fit what you saw.
