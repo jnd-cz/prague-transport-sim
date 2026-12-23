@@ -29,6 +29,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `check_runs.py` (-I): Local test_all.py results and exact-input recovery (#1385). One atomic journal per invocation.
 - `city_cache.py` (-P -E): Checked intermediate results for directed track paths and network tiles (#1381).
 - `city_checkpoint.py` (-P -E, browser): Read back a five-route city checkpoint and check each result against stored counts and… · docs/testing.md › Baselines
+- `city_coverage.py` (-P -E, browser): Which functions of src/ the city's page runs on a short tour, held against tools/one_game.py's list of what only the
 - `city_ground.py` (-P -E): A tile's ground built from the city's files, and the same over many tiles (#715 stage C… · docs/heavy-jobs.md › Choose a queue turn
 - `city_heads.py` (-P -E): The city's signal heads where they stand (#1035): the tram heads, each tied to the crossings it guards and to the
 - `city_landmarks.py` (-P -E): The city's landmarks (#715 stage D, step 4): #610's rule over the whole city's 3D buildings (raw/geoport… · DATA.md › Publishing
@@ -141,6 +142,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `mirror_bench.py` (-P -E, browser): Measure the real mirror on a focused browser page (#79). · docs/testing.md › Traffic scenes
 - `mosty3d.py` (-P -E): IPR Mosty 3D (3D bridges) for the whole city: the layer's every mesh node, for the track-height import (#192).
 - `network.py` (-P -E): The network as a layer the build makes (#658): what each shift's Start built from the s… · docs/world-build.md › Line files and network
+- `one_game.py` (-I): What only the line game reaches: the code, the strings and the line files' readers that go with it (#1413).
 - `open_track.py` (-P -E): Open ballast track from the lidar (#591): where the rails stand over IPR's bare earth, the lidar sees ballast.
 - `osm_local.py` (-P -E): OSM from a local extract instead of the public Overpass servers (maintainer, 2026-10-23: bu… · docs/world-build.md › docs/world-build
 - `osm_signals.py` (-P -E)
