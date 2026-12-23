@@ -1118,6 +1118,52 @@ class ExpectTest(unittest.TestCase):
 
 
 
+class ClaimTest(unittest.TestCase):
+    """The memory a rebuild declares to the heavy queue is what its stages held (#735)."""
+    LINES = ["9", "17", "22", "23", "37"]
+    KIND = "rebuild.py --parallel"
+    # (GB, the step cache's peaks of the run of 2026-12-23: 26 declared, 34.23 held)
+    PEAKS = {("line9", "ground_mesh.py"): 6.6, ("line17", "ground_mesh.py"): 12.3, ("line22", "ground_mesh.py"): 11.9,
+             ("line23", "ground_mesh.py"): 12.5, ("line37", "ground_mesh.py"): 5.4, ("city", "edge_structures.py"): 3.0,
+             ("line17", "street_profile.py"): 23.0, ("city", "street_profile.py"): 28.8}
+
+    def setUp(self):
+        peaks = self.peaks = dict(self.PEAKS)
+
+        class Peaks(Records):
+            def records(self, name):  # (newest first: the last run's step was the smaller one)
+                return [{"peak_gb": peaks[name] / 2}, {"peak_gb": peaks[name]}] if name in peaks else []
+        for p in (mock.patch.object(rebuild, "CACHE", Peaks()),
+                  mock.patch.object(rebuild, "ground_steps", lambda n: [["ground_mesh.py"], ["build_id.py"]]),
+                  mock.patch.object(rebuild, "CITY_AFTER", [(["edge_structures.py"], "", ""), (["street_profile.py", "--city"], "", "")])):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def run(self, *a, **kw):  # (ground_mesh's constant without its imports: numpy and shapely)
+        with mock.patch.dict(sys.modules, {"ground_mesh": mock.Mock(PEAK_GB=21)}):
+            return super().run(*a, **kw)
+
+    def rec(self, gb, wall=7200, **kw):
+        return {"kind": self.KIND, "gb": gb, "wall": wall, "rc": 0, **kw}
+
+    def claim(self, lines, records, secs=8580, wide=2):
+        return rebuild.claim_gb(lines, True, rebuild.stages_gb(lines), rebuild.held_gb(self.KIND, secs, records), wide)
+
+    def test_a_full_run_claims_what_full_runs_held_not_the_grounds_that_fit_now(self):
+        records = [self.rec(29.6), self.rec(34.2), self.rec(3.7, wall=660), self.rec(40.0, rc=1), self.rec(50.0, kind="rebuild.py")]
+        self.assertAlmostEqual(rebuild.stages_gb(self.LINES), 6.6 + 12.3 + 11.9 + 12.5 + 5.4 + 3.0)
+        self.assertEqual(self.claim(self.LINES, records), 34.2)  # (26 before: 13 GB for each of the 2 that fit beside a job)
+        self.assertEqual(self.claim(self.LINES, records, wide=5), 34.2)  # (whatever is free as it is queued)
+
+    def test_without_a_whole_run_it_claims_its_steps_peaks_and_without_those_the_old_reckoning(self):
+        self.assertEqual(self.claim(self.LINES, [self.rec(3.7, wall=660)]), 51.7)
+        self.assertEqual(self.claim(["9"], [self.rec(34.2)]), 28.8)  # (line 9 alone: the city's street surface is the largest)
+        self.assertEqual(self.claim(["17"], [self.rec(34.2)]), 34.2)  # (its street surface beside the city mesh: 40.3 added up)
+        self.peaks.clear()
+        self.assertIsNone(rebuild.stages_gb(self.LINES))
+        self.assertEqual(self.claim(self.LINES, []), 26.0)
+
+
 class Timeline(unittest.TestCase):
     def test_each_step_goes_into_the_timeline_with_its_seconds_cpu_and_peak(self):
         """#1041: a step run and a step skipped, a line each in reports/rebuild/timeline.jsonl."""
