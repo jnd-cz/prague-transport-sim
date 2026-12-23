@@ -83,7 +83,8 @@ SURVEY_GAP = 1.9  # intervals: a gap between surveyed spans longer than this get
                   # gaps sampled over the city, a wire 2 m from the rule's in one, 9 m from it in one (#1487, 2026-12)
 SURVEY_GAP_CURVE = 1.5  # intervals: the same on a curve (an interval under the straight's): the sample had none there, and
                         # the wire between two poles 23 m apart on a curve of 40 m would hang 1.6 m off the track's middle.
-                        # Between two walls too: every gap sampled had poles, and no photo from above shows a rosette
+                        # Between two walls too: every gap sampled had poles. Where one end is a wall the photo shows the
+                        # cross wire, not the rosette: none in 31 of the 49 such gaps, one in 5, 13 in shade or under crowns
 STRAIGHT = 25  # m: the interval on the straight (`interval`)
 OTHER_ALONE = 20.0  # m: another owner's overhead line pole with a DPP pole this near is a lamp or DPP's own (`alone`)
 FOLD = 1.0  # m: a rule's support this near another of its kind is that one (`fold`)
