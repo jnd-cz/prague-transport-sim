@@ -44,10 +44,13 @@ They still wait for an exclusive turn. See `tools/baseline_store.py` (`DAY_KINDS
 
 Use `--expect 20m` for a new command with a measured estimate. The queue reconciles stated times with
 recent history. A job of 10 minutes or less goes before a longer one queued up to two hours earlier and keeps
-that place. One queued later than that waits for it, so short jobs never pass a long one for good. Long jobs
+that place. One queued later than that waits for it, so short jobs never pass a long one for good. The
+price is a longer wait at the worst: with 4 min jobs arriving 13 an hour behind a 133 min rebuild, a 25 min job
+waited up to 4.6 h in a simulation, 2.1 h by the order before (#1489). Long jobs
 go among themselves by queue time. Towards the short ones, a job held for the night counts from the start of the first
 night that let it go. While a checkout with an older queue waits, every newer one orders by the older rule
-(`turn_key`). Shared work may
+(`turn_key`). The order can change as that ticket goes; a job looks at the queue once more after it has taken its
+turn, so two do not both run, except where the other's code is from before #1489. Shared work may
 use idle capacity when it fits before a waiting exclusive job. Never bypass the queue to resolve a wait.
 
 With the user's permission, use `--day` for one wrapper or `TRAM_HEAVY_DAY=1` for a self-queuing tool.
