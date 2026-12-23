@@ -123,7 +123,7 @@ class Steps(unittest.TestCase):
         self.assertEqual(levels, [0.4] * 3 + [0.7] * 3)  # (the mounting bias of 1.8 m/s² gone with the stands' zero)
         self.assertEqual([round(p["level"], 2) for p in r["drive"]], [1.0] * 3)
         p = min(r["brake"], key=lambda p: p["level"])
-        self.assertEqual((p["model"][0], p["table"][0]), (1, 2))  # (0.40: the model's step 1, 0.33; the table's 2, 0.38)
+        self.assertEqual((p["model"][0], p["former"][0]), (2, 1))  # (0.40: the model's step 2, 0.38; the former 1, 0.33)
         self.assertAlmostEqual(p["v0"], 8 * 3.6, delta=4)  # (km/h: the brake begins at 8 m/s)
         self.assertEqual(ride_log.clusters(r["brake"])[1]["pieces"], 3)
 
@@ -152,7 +152,7 @@ class Model(unittest.TestCase):
             m = re.search(rf"{name}:\s*\[([^\]]*)\]", js)
             self.assertEqual([int(v) for v in m.group(1).split(",")], ride_log.MODEL[key]["current"], name)
         self.assertEqual(len(ride_log.MODEL["brake"]["decel"]), 5)
-        self.assertEqual(ride_log.nearest_step(0.40, ride_log.MODEL["table"]["decel"]), (2, 0.02))
+        self.assertEqual(ride_log.nearest_step(0.40, ride_log.MODEL["brake"]["decel"]), (2, 0.02))
 
 
 @unittest.skipUnless(PHONE.is_file() and TRACK.is_file(), "needs raw/reference/rides/ (the maintainer's rides)")

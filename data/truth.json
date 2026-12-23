@@ -1930,10 +1930,10 @@
      "trackRear": 37,
      "trackBoth": 40,
      "currents": [
-      160,
-      211,
-      262,
-      306,
+      140,
+      170,
+      210,
+      250,
       350
      ],
      "step5Current": [
@@ -1942,7 +1942,7 @@
      ]
     },
     "unit": "°, A",
-    "scope": "electric (rheostatic) brake through the accelerator; step 5 measured by ČKD, steps 1–4 inferred: the brake pedal uses the drive pedal's current settings and the preparation coil scales them by 350/480; electric brake from 30–50 km/h parked ≈1.2 m/s², emergency (pedal to the end) ≈2.3 m/s²",
+    "scope": "electric (rheostatic) brake through the accelerator; step 5 measured by ČKD, steps 1–4 the middles of Ivanov's relay table (#1015; 160/211/262/306 A until then, the drive steps scaled by 350/480); electric brake from 30–50 km/h parked ≈1.2 m/s², emergency (pedal to the end) ≈2.3 m/s²",
     "basis": "vehicle",
     "source": {
      "document": "ČKD: Šlapkový řadič HG 14 (TR 37 equipment documentation for the T3SU)",
@@ -1952,6 +1952,11 @@
      "part": "T-50407"
     },
     "cites": [
+     {
+      "document": "Иванов М. Д. и др.: Трамвайные вагоны Т-3, Table 9 (held as raw/reference/books/ivanov-1977-tramvajnye-vagony-t3.pdf, PDF page 70)",
+      "year": 1977,
+      "page": 137
+     },
      {
       "document": "ČKD: TR 37 – Zkoušení ve voze (TR 37 equipment documentation for the T3SU)",
       "year": 1982,

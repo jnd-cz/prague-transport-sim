@@ -155,10 +155,11 @@ book: the positions are not fixed (*нефиксированные*), i.e. no de
 | track brake 2 | ≈40° (BK6 → K1), pedal at its stop | track brakes on **both** bogies | same |
 
 - Five selectable electric brake steps ([ckd03] p. 6; [ckd24] p. 14; [rubook]) [A]. Only the step-5
-  current is documented (340–360 A, at ≈25° in the test). Steps 1–4: inferred from the wiring
-  diagram as 160 / 211 / 262 / 306 A (8.2). Ivanov 1977's relay table states them as 133–143 /
-  162–178 / 200–220 / 238–262 A, and a ride's accelerometer favours it ([tram-types.md](../tram-types.md)
-  § 2, #1007).
+  current is documented by ČKD (340–360 A, at ≈25° in the test). Steps 1–4: Ivanov 1977's relay table
+  states 133–143 / 162–178 / 200–220 / 238–262 A, a table from Jansa 1987 the middles 140 / 170 / 210 /
+  250 A (`raw/reference/other/caletka-2007-t3-schema.pdf` p. 2), and a ride's accelerometer favours them ([tram-types.md](../tram-types.md) § 2,
+  #1007). The game uses them since #1015. Until then it had 160 / 211 / 262 / 306 A, inferred from the
+  wiring diagram (8.2).
 - The electric brake works above about 4 km/h; below it the motor shoe brake (*motorová čelisťová
   brzda*) stops the car by itself ([ckd03] p. 6–7) [A]. DP Praha: comes in by itself at 5–3 km/h
   ([ucebnice] via [t3.md](t3.md)) [B].
@@ -438,7 +439,7 @@ holds BR1 (3–99); ZR9 (1–30) enables the switch button (8.3).
 | accelerator full sweep | 5 ± 0.5 each way (≈20 steps/s) | s | [ckd17] p. 5 | A (shop setting) |
 | M2 (end of resistors) | step 75; 30–35 km/h (forum), ≈35 km/h (cs.wiki); 26–37 km/h by step | – | [ckd24] p. 8; [mf1]; [cswikiZ]; 5.3 | A/C/calc |
 | damping resistors R1, R2 | 0.35 + 0.7 (Soviet car 0.7 + 0.7) | Ω | [ckd-schema]; [rubook] | A |
-| brake currents steps 1–5 | 160, 211, 262, 306, 350 | A (car) | step 5 [ckd26] p. 4; 1–4 inferred (8.2) | A / inferred |
+| brake currents steps 1–5 | 140, 170, 210, 250, 350 | A (car) | step 5 [ckd26] p. 4; 1–4 Ivanov 1977, Table 9 (2.2) | A / B |
 | switch button | drive off and accelerator at 1–30 (≈ below 12 km/h); RV ≈3.5 Ω, 63 A fuse, ≈80–130 A, ≤ 10 s | – | [ckd-schema]; [ckd24] p. 18 | A / calc |
 | pilot motor | 26 W, 300 rpm, 10.5 V armature, 24 V field | – | [ckd18] p. 1 | A |
 | maximum relay | 750 | A | [ckd24]; [rubook]; [mf2] | A |
@@ -542,8 +543,8 @@ Variables: v (m/s), p (accelerator position 1–99, continuous), I (car current)
   I_prep ≈ 50 A car current, i.e. ≈0.05–0.1 m/s² above ≈5 km/h, fading to 0 below [assumed within the
   sourced 0–0.14 m/s²]. p tracks p_match(v) at ≤ 20 /s, where p_match is the drive equilibrium position
   for step 1 at speed v [assumed]; after drive it runs back from 99. (Replaced by the relay in the loops, 9.1.)
-- **Braking**: I_brake(step) = 160, 211, 262, 306, 350 A for steps 1–5 [step 5 sourced; 1–4 inferred
-  from the wiring diagram, 8.2]. Brake force = 4·T(I_brake/2)·7.43/0.97/0.35. Available current is
+- **Braking**: I_brake(step) = 140, 170, 210, 250, 350 A for steps 1–5 [step 5 ČKD; 1–4 Ivanov
+  1977, 2.2]. Brake force = 4·T(I_brake/2)·7.43/0.97/0.35. Available current is
   limited by speed: the accelerator must first reach the needed position (≤ 20 /s, starting from
   p_match or from 99 after drive) and at low speed the loop resistance cannot fall further; model
   I_avail = I_brake × min(1, v / v_fade) with v_fade ≈ 5 km/h [assumed], plus a build-up ramp of
@@ -686,7 +687,7 @@ confirms 7.43 for these cars [A].
   preparation coil CP, which sits across one group's fields through RCP (42 Ω; F2 is open). Its current,
   and so its ampere-turns, are proportional to the brake current. With RC the same per step,
   I_brake(n) = I_drive(n) × 350 / 480: **160 / 211 / 262 / 306 / 350 A** car current. Section 6.3
-  assumed this scaling; the circuit supports it.
+  assumed this scaling. Ivanov's table and a ride do not bear it out (2.2), and the game left it with #1015.
 - **Switch button TV**: 24 V → **M1's rest contact** → TV → **ZR9** → SV coil [A]. ZR9 is closed only at
   accelerator positions **1–30** [A]. The button works only with drive off (coasting or braking) and
   the accelerator at 1–30. In coasting the accelerator tracks speed; position 30 is about 12 km/h
@@ -737,7 +738,7 @@ p. 9 (3.4) was a misreading of a poor scan (answers open question 8).
 - At standstill the current reaches its setting at positions ≈7 / 25 / 35 / 42 / 46 for steps 1–5,
   that is after **0.3 / 1.2 / 1.7 / 2.0 / 2.3 s** of accelerator travel at 20 positions/s [calc]: a
   full-pedal start builds its force over about 2 s, a step-1 start almost at once.
-- I_brake(1–5) = 160 / 211 / 262 / 306 / 350 A [inferred, was assumed].
+- I_brake(1–5) = 140 / 170 / 210 / 250 / 350 A [Ivanov 1977 for 1–4, ČKD for 5; 160 / 211 / 262 / 306 inferred until #1015].
 - Switch button: only with drive off and the accelerator at 1–30 (below ≈12 km/h).
 - Doors: traction cut at any speed, no brake.
 

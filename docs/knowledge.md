@@ -2777,9 +2777,9 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   coasting under the limit.
 - **Which steps the drivers use** (#351): the phone on T3SUCS 7290, zeroed at a stand, reads the traction's acceleration whatever the
   gradient, as the model's on the level. With 40 passengers the model's drive steps 1–5 give 0.51 / 0.75 / 1.01 / 1.29 / 1.59 m/s² up to
-  30 km/h (falling above as the field weakens: 0.89 / 1.12 / 1.30 on steps 3–5 at 35 km/h) and the brake steps 0.33 / 0.59 / 0.77 /
-  0.93 / 1.11. The phone read 0.95–0.99 pulling away to 20 km/h (step 3), 1.21–1.29 from 20 to 40 km/h (steps 4–5), and braking
-  0.81–0.85 below 30 km/h, 1.06 from 30–40 (steps 3–5); whole stops from 20–40 km/h averaged 0.95–1.10 on the phone and the GPS.
+  30 km/h (falling above as the field weakens: 0.89 / 1.12 / 1.30 on steps 3–5 at 35 km/h) and the brake steps 0.22 / 0.38 / 0.59 /
+  0.73 / 1.11 (0.33 / 0.59 / 0.77 / 0.93 on 1–4 until #1015). The phone read 0.95–0.99 pulling away to 20 km/h (step 3), 1.21–1.29 from 20 to 40 km/h (steps 4–5), and braking
+  0.81–0.85 below 30 km/h, 1.06 from 30–40 (steps 4–5); whole stops from 20–40 km/h averaged 0.95–1.10 on the phone and the GPS.
   All the recorded cars have the same TR37, differing mostly by tuning and wear between depot servicing (maintainer, #351).
 - **The ride of 2026-11-08, and the presses per stretch** (#396): GPS of T3SUCS 7122 westbound from Jindřišská to Pražský hrad and of
   T3 6921 eastbound from Pražský hrad to Bílá labuť (then on a diversion), and on 6921 a phone held in the hand for two parts (down

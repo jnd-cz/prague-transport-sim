@@ -233,7 +233,7 @@ def checks(o):
         want(not t["mr"] and t["peak"] < 400, f"take-up at {t['kmh']} km/h: peak {t['peak']} A, maximum relay {t['mr']}")
         want(t["inBand"] is not None and t["inBand"] < 1.5, f"take-up at {t['kmh']} km/h: at the setting after {t['inBand']} s")
     for kmh, rows in o["brakeSteps"].items():
-        for r, set_a in zip(rows, (160, 211, 262, 306, 350)):
+        for r, set_a in zip(rows, (140, 170, 210, 250, 350)):
             want(abs(r["A"] - set_a) <= 0.1 * set_a, f"brake step {r['step']} at {kmh} km/h: {r['A']} A, want {set_a} ±10 %")
         want(all(rows[i]["p"] >= rows[i + 1]["p"] - 0.5 for i in range(4)) and rows[0]["p"] > rows[4]["p"] + 3,
              f"brake steps at {kmh} km/h should stand lower the higher the step: {[r['p'] for r in rows]}")

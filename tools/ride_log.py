@@ -48,11 +48,11 @@ LEVEL, TOL, STEADY_S = 0.15, 0.05, 2.0  # (m/s²: a piece's least level, its spr
 SEARCH = 180  # (s: the offsets tried round the save time's start)
 GRADE_REACH = 15.0  # (m of travel each side of a point whose heights give its grade)
 # The model's steps (src/tr37.js `brakeCurrent`, `driveCurrent`) and what they give through its current-deceleration
-# curve with 40 passengers, and the Soviet relay table's brake steps (Ivanov 1977) the same way: the decelerations are
+# curve with 40 passengers, and the brake steps it had until #1015, scaled from the drive's, the same way: the decelerations are
 # docs/research/tram-types.md § 2's (#1007, [D]); tools/test_ride_log.py holds the currents to src/tr37.js
 MODEL = {
-    "brake": {"current": [160, 211, 262, 306, 350], "decel": [0.33, 0.59, 0.77, 0.93, 1.11]},
-    "table": {"current": [140, 170, 210, 250, 350], "decel": [0.22, 0.38, 0.59, 0.73, 1.07]},
+    "brake": {"current": [140, 170, 210, 250, 350], "decel": [0.22, 0.38, 0.59, 0.73, 1.11]},
+    "former": {"current": [160, 211, 262, 306, 350], "decel": [0.33, 0.59, 0.77, 0.93, 1.11]},
     "drive": {"current": [220, 290, 360, 420, 480]},
 }
 COAST = 0.07  # (m/s²: coasting's deceleration, the same source)
@@ -394,7 +394,7 @@ def analyse(ride, gradient="none"):
                    "reading": round(st.fmean(a[i:j]), 3), "bias": round(bias[i], 3)} for i, j in spans]
     drive, brake = pieces(t, x, stand, speed, grade, 1), pieces(t, x, stand, speed, grade, -1)
     for p in brake:
-        p["model"], p["table"] = nearest_step(p["level"], MODEL["brake"]["decel"]), nearest_step(p["level"], MODEL["table"]["decel"])
+        p["model"], p["former"] = nearest_step(p["level"], MODEL["brake"]["decel"]), nearest_step(p["level"], MODEL["former"]["decel"])
     return {"kind": ride["kind"], "samples": n, "rate_hz": w, "stands": len(spans), "stand_zeros": stands_out, "axis": best["axis"],
             "forward": "+" if sgn > 0 else "-", "offset_s": best["offset"], "correlation": round(best["corr"], 3),
             "start_utc": datetime.fromtimestamp(best["start"], timezone.utc).isoformat(), "gradient": gradient,
@@ -412,17 +412,17 @@ def report(r, out=sys.stdout):
     for name in ("drive", "brake"):
         ps = r[name]
         print(f"{name.upper()}: {len(ps)} steady pieces of {STEADY_S:g} s or more (m/s², km/h at start -> end, grade ‰"
-              + (", nearest step: model / table" if name == "brake" else "") + ")", file=out)
+              + (", nearest step: model / former model" if name == "brake" else "") + ")", file=out)
         for p in ps:
             g = f"{p['grade']:+6.1f}" if p["grade"] is not None else "     -"
-            more = (f"  model {p['model'][0]} ({p['model'][1]:+.2f})  table {p['table'][0]} ({p['table'][1]:+.2f})"
+            more = (f"  model {p['model'][0]} ({p['model'][1]:+.2f})  former {p['former'][0]} ({p['former'][1]:+.2f})"
                     if name == "brake" else "")
             print(f"  t={p['t']:6.1f}  {p['s']:4.1f} s  {p['level']:.2f}  {p['v0']:4.1f} -> {p['v1']:4.1f}  {g}{more}",
                   file=out)
     print("brake bands: " + "; ".join(f"{b['band'][0]:.2f}-{b['band'][1]:.2f}: {b['pieces']}" for b in r["brake_bands"]),
           file=out)
     print("the model's brake steps: " + " / ".join(f"{v:.2f}" for v in MODEL["brake"]["decel"])
-          + "; the table's: " + " / ".join(f"{v:.2f}" for v in MODEL["table"]["decel"]) + f"; coasting {COAST:.2f}",
+          + "; the former: " + " / ".join(f"{v:.2f}" for v in MODEL["former"]["decel"]) + f"; coasting {COAST:.2f}",
           file=out)
 
 

@@ -25,7 +25,7 @@ every T3R.P has the CDC 100B container (§5).
 
 | Type | Prague then → now | Equipment and controls | Motors | Held (main) | Missing → where | Verdict |
 |---|---|---|---|---|---|---|
-| **T3, T3SU, T3SUCS** | 6101–6992, 7001–7292 → T3 6921, 6312 and T3SUCS 7290, 7122 ridden on line 23 | ČKD TR 37: pedals HG 14, drive 0–5, brake 0–7; accelerator 99 positions | 4 × TE 022 | `raw/reference/ckd-t3su/`; `raw/reference/books/ivanov-1977-tramvajnye-vagony-t3.pdf`; rides | brake steps 1–4 disagree with a Soviet table (§2) → ČKD part 19 | The existing model |
+| **T3, T3SU, T3SUCS** | 6101–6992, 7001–7292 → T3 6921, 6312 and T3SUCS 7290, 7122 ridden on line 23 | ČKD TR 37: pedals HG 14, drive 0–5, brake 0–7; accelerator 99 positions | 4 × TE 022 | `raw/reference/ckd-t3su/`; `raw/reference/books/ivanov-1977-tramvajnye-vagony-t3.pdf`; rides | brake steps 1–4 from the Soviet table (§2, #1015) | The existing model |
 | **T2R** | 6003, 6004 (DPP's since 2018) → retro line 23 | TR 37 from the T3 | 4 × 40 or 44 kW; wheels 640 mm, wheelbase 1,900 mm | `raw/reference/ckd/t2-leaflet.pdf`; rides of both cars | gear ratio, mass → fit to the rides | **Build now** |
 | **K2** | 1966 prototypes → 7000 (ex Bratislava) on lines 23, 42 since Feb 2023 | ČKD UA 12, an adapted TR 37: 2 pedals of 5 steps each, a push-button sixth; drive step 1 a manoeuvre step; an accelerator of 2 × 99 steps (§ 2) | 4 × TE 022; a bogie's two in series, the bogies in parallel | `raw/reference/dpp/k2-7000-technicke-detaily.pdf`; ČKD's UA 12 manual in Russian `raw/reference/ckd/ua12-k2-elektrooborudovanie-ru.djvu` (read 2026-12-03) | currents read off 1967 curves; rides of 7000 or Bratislava's 317 | From the manual |
 | **KT4** | prototypes tested 1973–74 → never in service | ČKD OA22, 101 positions; 5 pedal steps, step 1 240 A; 30–60 A preparation | 4 × TE 022(H), 40–45.5 kW [conflict] | `raw/reference/books/rozvodiuk-2017-energospozhyvannia.pdf`; `raw/reference/web/depo-vn/kt4su.html` | steps 2–5, brake steps → ČKD KT4SU manuals (not online), Köhler 2009 | Estimates; no Prague service |
@@ -61,17 +61,17 @@ mobilnitabla's type table gives its middles, 140 / 170 / 210 / 250 / 340 A; #100
 | pedal position | regulating winding, V | relay setpoint drive / brake, A | car current drive / brake, A | model drive / brake, A |
 |---|---|---|---|---|
 | 0 | 24 | — | — / 30–60 (coasting) | — / 50 |
-| 1 | 24 | 100–115 / 67–74 | 200–230 / 133–143 | 220 / 160 |
-| 2 | 16 | 140–150 / 81–89 | 280–300 / 162–178 | 290 / 211 |
-| 3 | 12 | 171–189 / 100–110 | 342–378 / 200–220 | 360 / 262 |
-| 4 | 8 | 200–220 / 119–131 | 399–441 / 238–262 | 420 / 306 |
+| 1 | 24 | 100–115 / 67–74 | 200–230 / 133–143 | 220 / 140 (160 until #1015) |
+| 2 | 16 | 140–150 / 81–89 | 280–300 / 162–178 | 290 / 170 (211) |
+| 3 | 12 | 171–189 / 100–110 | 342–378 / 200–220 | 360 / 210 (262) |
+| 4 | 8 | 200–220 / 119–131 | 399–441 / 238–262 | 420 / 250 (306) |
 | 5 | 0 | 240 (max) / 161–178 | 480 (max) / 323–357 | 480 / 350 |
 
 - The relay's power winding carries only motors 3 and 4, so its setpoint is half the car's current; with no other
   winding fed it picks up at 480–500 A; coasting, the preparation winding lowers it to 30–60 A [S, same page].
-- [D] Every drive step of the model, brake step 5 and the preparation current fall in the table's ranges. Brake steps
-  1–4 lie 16–25 % above the middle of its ranges: the model infers them from the wiring diagram, since ČKD documents
-  only step 5 (t3-accelerator.md § 2.2). This table is the only source that states them.
+- [D] Every drive step of the model, brake step 5 and the preparation current fall in the table's ranges. Until #1015
+  brake steps 1–4 lay 14–25 % above the middle of its ranges, inferred from the wiring diagram, since ČKD documents
+  only step 5 (t3-accelerator.md § 2.2). In what follows "the model" is that one.
 - **Which brake currents hold** (#1007). ČKD sets three points in the car: drive step 1 at 220–240 A (resistor RGR),
   drive step 5 at 460–480 A (the relay's spring) and brake step 5 at 340–360 A (`ckd-t3su/T3SU-26-Zkouseni.ve.voze.pdf`
   p. 4); part 19 leaves the relay's setting to the works (`T3SU-19-Omezovaci.rele.RC.36.pdf` p. 4) and gives no
@@ -474,7 +474,7 @@ procedures [S, k-report, 2026-01].
 | T3R.P mass | 16 t (DPP textbook) · 16,250 kg (Freml, Plzeň) · 17.3 t (DPP 2026) · 17.33 t (Krupička) | DPP 2026 |
 | T3 mass | 17.0 t (1977 book; eltroll2) · 18.1 t (imhd, Bratislava) | per type |
 | KT4SU mass | 19.5 t (strassenbahn-online) · 20.3 t (depo.vn.ua) | [?] |
-| T3 brake steps 1–4 | 133–143 … 238–262 A (Ivanov 1977, Table 9) · 160 / 211 / 262 / 306 A (`src/tr37.js`, inferred from the wiring diagram) | Ivanov's: ČKD's parts are silent, a ride favours it (§ 2, #1007) |
+| T3 brake steps 1–4 | 133–143 … 238–262 A (Ivanov 1977, Table 9) · 160 / 211 / 262 / 306 A (inferred from the wiring diagram, the model's until #1015) | Ivanov's: ČKD's parts are silent, a ride favours it (§ 2, #1007) |
 | brake preparation | 40 A (CVAG) · 30–60 A (Soviet table; Rozvodiuk) · 50–70 or 60–80 A (DDR forums) · 50 A (`src/tr37.js`) | a per-car setting [D] |
 | T4D steps | brake 6 the rear track brakes and 7 all, or 5 rear and 6 emergency; four or six shunt steps (forum posts) | [?] |
 | T3R.P containers | CDC 100B for all (round 1) · CDC 100B and 100BP (Cegelec's lists) | Cegelec |
