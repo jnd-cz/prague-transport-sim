@@ -161,12 +161,19 @@ def _kept_dir():
     return os.path.join(cache, "baselines") if cache else os.path.join(tempfile.gettempdir(), "tram-baselines")
 
 
+def errored(v):
+    """Whether a stored run ended in an error instead of its counts (tools/headless.py counts())."""
+    return isinstance(v, dict) and bool((v.get("counts") or {}).get("error"))
+
+
 def kept(k):
-    """(counts, places) this machine measured on demand under this key ({}, {} when none)."""
+    """(counts, places) this machine measured on demand under this key ({}, {} when none); a run that ended in an error
+    is no measurement (kept as one before #735, it was every later comparison's)."""
     try:
         with open(os.path.join(_kept_dir(), f"{k}.json"), encoding="utf-8") as f:
             o = json.load(f)
-        return o["counts"], o["places"]
+        counts = {j: v for j, v in o["counts"].items() if not errored(v)}
+        return counts, {j: v for j, v in o["places"].items() if j in counts}
     except (OSError, ValueError, KeyError):
         return {}, {}
 
@@ -209,6 +216,10 @@ def measure_at(rev, lines, checks, want, run=subprocess.run, out=None, seeds=Non
                     to.update(json.load(f))
         wanted = {f"line{line}-{c}" + (f"-seed{s}" if seeds else "") for line in lines for c in checks for s in (seeds or [0])}
         counts = {j: v for j, v in counts.items() if j in wanted and v.get("measured_on") == want}
+        failed = sorted(j for j, v in counts.items() if errored(v))
+        if failed:
+            print(f"note: main's {', '.join(failed)} at {rev[:7]} ended in an error: not taken as its baseline", file=out)
+            counts = {j: v for j, v in counts.items() if j not in failed}
         return counts, {j: v for j, v in places.items() if j in counts}
     finally:
         if run(["git", "worktree", "remove", "--force", wt], cwd=ROOT, capture_output=True).returncode:

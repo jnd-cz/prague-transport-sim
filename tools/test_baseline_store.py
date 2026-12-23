@@ -120,6 +120,27 @@ class Checkpoints(unittest.TestCase):
             self.assertEqual(baseline_store.kept("k"), ({"a": 1, "b": 3}, {"a": 2}))
             self.assertEqual(baseline_store.kept("other"), ({}, {}))
 
+    def test_a_run_that_ended_in_an_error_is_no_baseline(self):
+        """#735: three of main's 30 runs ended with "start a shift first"; kept, every later comparison at that base read
+        its counts against nothing ("crossingSlab None -> 2 worse")."""
+        want = {"src": "s"}
+        ok, bad = ({"counts": c, "measured_on": want} for c in ({"n": 1}, {"error": 1}))
+
+        def run(cmd, cwd=None, **kw):
+            if cmd[:3] == ["git", "worktree", "add"]:
+                os.makedirs(os.path.join(cmd[5], "reports", "baseline"))
+            if "tools/headless.py" in cmd:
+                with open(os.path.join(cwd, "reports", "baseline", "headless.json"), "w", encoding="utf-8") as f:
+                    json.dump({"line9-lint": ok, "line17-lint": bad}, f)
+            return mock.Mock(returncode=0)
+        out = io.StringIO()
+        counts, _ = baseline_store.measure_at("abcdef0123", ["9", "17"], ["lint"], want, run=run, out=out)
+        self.assertEqual(counts, {"line9-lint": ok})
+        self.assertIn("main's line17-lint at abcdef0 ended in an error", out.getvalue())
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"TRAMDATA_CACHE": d}):
+            baseline_store.keep("k", {"line9-lint": ok, "line17-lint": bad}, {"line17-lint": {"x": []}})  # (one from before)
+            self.assertEqual(baseline_store.kept("k"), ({"line9-lint": ok}, {}))
+
     def test_measure_at_reads_the_pinned_worktree_and_removes_it(self):
         want = {"src": "s"}
         seen = []
