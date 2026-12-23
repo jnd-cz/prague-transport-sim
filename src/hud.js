@@ -186,6 +186,7 @@ export class Hud {
     this.map.remove();
     this.map = null;
     this.hold.release();
+    this.hold = null; // (it holds the ride, and the HUD outlives it)
   }
 
   // Only on ride replacement or completion. A pause keeps the odometer origin.

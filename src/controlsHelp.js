@@ -205,13 +205,17 @@ export class ControlsHelp {
     this.body.scrollTop = 0;
   }
 
+  // Shut, by the player or as the ride ends or another takes its place (src/hud.js). This object lives as long as the
+  // page, so nothing here may keep a ride that is over: with it stay its tram, traffic and model.
   close() {
     this.tip.classList.add('hidden');
+    this.hinted = null;
     if (!this.box) return;
     this.box.close();
     this.box.remove();
     this.box = null;
     this.hold.release();
+    this.hold = null;
   }
 
   // with each update of the HUD: the help named for a ride's first seconds
