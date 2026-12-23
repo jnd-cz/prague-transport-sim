@@ -83,6 +83,40 @@ export function readObjects(buf) {
   return { header: f.header, layers: [...where.keys()], layer: (name) => (where.has(name) ? { ...readTile(buf, ...where.get(name)), buf } : null) };
 }
 
+// The corners of one mesh as they are found: 3 position, 3 normal and 3 colour numbers each, 2 of the texture where
+// it has one. The arrays grow by doubling and are kept for the next tile (`parts`), and `take` gives each mesh its own of
+// the size it needs: as plain lists every number was a double and every growth a copy, in the old generation, the one
+// whose collections stop the drive for 100 ms (#1495)
+class Corners {
+  constructor() { this.n = 0; this.max = 3072; this.pos = new Float32Array(3 * this.max); this.nor = new Float32Array(3 * this.max); this.col = new Float32Array(3 * this.max); this.uv = new Float32Array(2 * this.max); }
+
+  // room for a triangle: its first corner's number
+  tri() {
+    const i = this.n;
+    if (i + 3 > this.max) {
+      this.max *= 2;
+      for (const k of ['pos', 'nor', 'col', 'uv']) { const was = this[k], a = this[k] = new Float32Array(was.length * 2); a.set(was); }
+    }
+    this.n += 3;
+    return i;
+  }
+
+  // a corner's normal and colour, three times: corners i to i + 2
+  flat(i, nx, ny, nz, r, g, b) {
+    const N = this.nor, C = this.col;
+    for (let k = 3 * i; k < 3 * i + 9; k += 3) { N[k] = nx; N[k + 1] = ny; N[k + 2] = nz; C[k] = r; C[k + 1] = g; C[k + 2] = b; }
+  }
+
+  take(uv) {
+    const n = this.n, out = { pos: this.pos.slice(0, 3 * n), nor: this.nor.slice(0, 3 * n), col: this.col.slice(0, 3 * n) };
+    if (uv) out.uv = this.uv.slice(0, 2 * n);
+    this.n = 0;
+    return out;
+  }
+}
+const parts = new Map(); // a mesh's name in buildingArrays -> its Corners
+const part = (k) => { let c = parts.get(k); if (!c) parts.set(k, c = new Corners()); return c; };
+
 // A tile's buildings as arrays, about the tile's origin `o` (three.js axes: x east, y up, z south): per class the
 // walls { pos, nor, col, uv }, and the roofs { pos, nor, col }. `classes`: the index's class names; `sizes`: each class's
 // texture metres { w, h }. `cut`: the bridge models (`k` 1) are cut for the tiles by the build (tools/tile_bridges.py:
@@ -92,7 +126,9 @@ export function readObjects(buf) {
 // corners in one landmark's is that landmark's, its walls and roofs apart in `lm` ({ walls, roof }) to take the
 // landmarks' haze, the landmarks' indices in `found` (#1320).
 export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = null) {
-  const q = header.q, walls = {}, roof = { pos: [], nor: [], col: [] }, mark = { walls: {}, roof: { pos: [], nor: [], col: [] } };
+  for (const c of parts.values()) c.n = 0; // (a tile that failed midway left its corners)
+  const q = header.q, roof = part('roof'), markRoof = part('mark roof');
+  const used = new Map(); // (a class's walls, or a landmark's of the class: `${own}${cls}` -> [own, class, its Corners], in the order met)
   const [ox, oy] = header.o, cell = (i) => cellKey(ox + xyz[i * 3] * q, oy + xyz[i * 3 + 1] * q), found = new Set();
   // (the landmark the building is, or -1)
   const landmarkOf = (v0, count) => {
@@ -129,8 +165,9 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
         if (l < 1e-6) continue;
         nx /= l; ny /= l; nz /= l;
         const k = 0.75 + 0.25 * Math.abs(nz); // (src/buildings.js: a model's concrete, its level faces lighter)
-        roof.pos.push(ax, az, -ay, bx, bz, -by, ex, ez, -ey);
-        for (let i = 0; i < 3; i++) { roof.nor.push(nx, nz, -ny); roof.col.push(0.62 * k, 0.61 * k, 0.58 * k); }
+        const i = roof.tri(), P = roof.pos, j = 3 * i;
+        P[j] = ax; P[j + 1] = az; P[j + 2] = -ay; P[j + 3] = bx; P[j + 4] = bz; P[j + 5] = -by; P[j + 6] = ex; P[j + 7] = ez; P[j + 8] = -ey;
+        roof.flat(i, nx, nz, -ny, 0.62 * k, 0.61 * k, 0.58 * k);
       }
       bridges++;
       continue;
@@ -146,9 +183,11 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
     const pal = CLASS_COLORS[cls];
     const facade = pal ? new THREE.Color(pal[Math.floor(r() * pal.length)]) : FACADE_COLORS[Math.floor(r() * FACADE_COLORS.length)];
     const tile = ROOF_COLORS[Math.floor(r() * 3)];
-    const li = landmarkOf(v0, count), own = li >= 0, RF = own ? mark.roof : roof;
+    const li = landmarkOf(v0, count), own = li >= 0, RF = own ? markRoof : roof;
     if (own) { landmarks++; found.add(li); }
-    const W = ((own ? mark.walls : walls)[cls] ??= { pos: [], nor: [], col: [], uv: [] }), S = sizes[cls];
+    const wk = `${own ? 'mark ' : ''}walls ${cls}`, S = sizes[cls];
+    if (!used.has(wk)) used.set(wk, [own, cls, part(wk)]);
+    const W = used.get(wk)[2];
     for (let t = v0; t < v0 + count; t += 3) {
       const ax = xyz[t * 3] * q, ay = xyz[t * 3 + 1] * q, az = xyz[t * 3 + 2] * q;
       const bx = xyz[t * 3 + 3] * q, by = xyz[t * 3 + 4] * q, bz = xyz[t * 3 + 5] * q;
@@ -159,18 +198,23 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
       nx /= l; ny /= l; nz /= l;
       if (Math.abs(nz) > 0.3) {
         const c = Math.abs(nz) > 0.97 ? ROOF_FLAT : tile;
-        RF.pos.push(ax, az, -ay, bx, bz, -by, ex, ez, -ey);
-        for (let k = 0; k < 3; k++) { RF.nor.push(nx, nz, -ny); RF.col.push(c.r, c.g, c.b); }
+        const i = RF.tri(), P = RF.pos, j = 3 * i;
+        P[j] = ax; P[j + 1] = az; P[j + 2] = -ay; P[j + 3] = bx; P[j + 4] = bz; P[j + 5] = -by; P[j + 6] = ex; P[j + 7] = ez; P[j + 8] = -ey;
+        RF.flat(i, nx, nz, -ny, c.r, c.g, c.b);
       } else {
         const hl = Math.hypot(nx, ny) || 1, tx = -ny / hl, ty = nx / hl;
-        W.pos.push(ax, az, -ay, bx, bz, -by, ex, ez, -ey);
-        for (let k = 0; k < 3; k++) { W.nor.push(nx, nz, -ny); W.col.push(facade.r, facade.g, facade.b); }
-        W.uv.push((ax * tx + ay * ty) / S.w, (az - foot - 0.4) / S.h, (bx * tx + by * ty) / S.w, (bz - foot - 0.4) / S.h, (ex * tx + ey * ty) / S.w, (ez - foot - 0.4) / S.h);
+        const i = W.tri(), P = W.pos, j = 3 * i, U = W.uv, u = 2 * i;
+        P[j] = ax; P[j + 1] = az; P[j + 2] = -ay; P[j + 3] = bx; P[j + 4] = bz; P[j + 5] = -by; P[j + 6] = ex; P[j + 7] = ez; P[j + 8] = -ey;
+        W.flat(i, nx, nz, -ny, facade.r, facade.g, facade.b);
+        U[u] = (ax * tx + ay * ty) / S.w; U[u + 1] = (az - foot - 0.4) / S.h; U[u + 2] = (bx * tx + by * ty) / S.w; U[u + 3] = (bz - foot - 0.4) / S.h;
+        U[u + 4] = (ex * tx + ey * ty) / S.w; U[u + 5] = (ez - foot - 0.4) / S.h;
       }
     }
     drawn++;
   }
-  return { walls, roof, drawn, bridges, lm: mark, landmarks, found: [...found] };
+  const walls = {}, mark = { walls: {}, roof: markRoof.take(false) };
+  for (const [own, cls, c] of used.values()) (own ? mark.walls : walls)[cls] = c.take(true);
+  return { walls, roof: roof.take(false), drawn, bridges, lm: mark, landmarks, found: [...found] };
 }
 // (all but a few: the two files' corners lie up to 5 cm apart, a metre cell's edge between them now and then)
 const LANDMARK_SHARE = 0.75;
@@ -552,10 +596,10 @@ export class TileObjects {
     const mk = (a, mat) => {
       if (!a.pos.length) return;
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(a.pos, 3));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(a.nor, 3));
-      g.setAttribute('color', new THREE.Float32BufferAttribute(a.col, 3));
-      if (a.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(a.uv, 2));
+      g.setAttribute('position', new THREE.BufferAttribute(a.pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(a.nor, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(a.col, 3));
+      if (a.uv) g.setAttribute('uv', new THREE.BufferAttribute(a.uv, 2));
       g.computeBoundingSphere();
       const m = new THREE.Mesh(g, mat);
       m.position.set(ox, oz, -oy);
