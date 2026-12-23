@@ -64,9 +64,9 @@ def server():
 
 
 @contextlib.contextmanager
-def bench():
+def bench(p):
     """call(function name, *arguments) of tools/bench/street_models.js in a bare page; a page error is raised."""
-    with server() as url, sync_playwright() as p:
+    with server() as url:
         browser, _ = gpu.launch(p)
         page = browser.new_page(viewport={"width": 1000, "height": 800})
         page.set_default_timeout(120_000)
@@ -101,7 +101,7 @@ def main():
                 threading.Event().wait()
         return
     failed = []
-    with bench() as call:
+    with sync_playwright() as p, bench(p) as call:
         if args.out:
             args.out.mkdir(parents=True, exist_ok=True)
             for kind, draw in (("SUPPORTS", "supportSheet"), ("SIGNALS", "signalSheet")):

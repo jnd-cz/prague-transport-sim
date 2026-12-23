@@ -15,6 +15,8 @@ import re
 import sys
 from pathlib import Path
 
+from playwright.sync_api import sync_playwright
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import street_models  # noqa: E402
 
@@ -59,7 +61,7 @@ def sizes(d, s):
 
 def main():
     faulthandler.dump_traceback_later(300, exit=True)
-    with street_models.bench() as call:
+    with sync_playwright() as p, street_models.bench(p) as call:
         dims, m, aspects, tiles, split, inside, joints, ropes = (call(f) for f in ("dims", "measure", "litAspects", "madeUp", "splitCheck", "insideOut", "joints", "ropes"))
     docs = {"supports": table("overhead-supports.md"), "signals": table("signal-heads.md")}
     fails = []
