@@ -239,7 +239,10 @@ export function attachGround(group, tiles, hole = null, near = []) {
   tiles.make = (ms, [bx, by]) => {
     const out = [];
     let cut = 0;
-    for (const m of ms) {
+    for (let m of ms) {
+      // (?bed=: the beds' vertices with their place on their track, src/trackSurface.js, #1407)
+      const surface = GROUND_GROUPS[m.group] === 'bed' ? tiles.trackSurface : null;
+      if (surface) m = surface.dress(m, [bx, by]);
       let idx = m.idx;
       if (hole && near.length && GROUND_GROUPS[m.group] === 'terrain') { // (main cut its terrain only)
         const P = m.pos;
@@ -263,10 +266,11 @@ export function attachGround(group, tiles, hole = null, near = []) {
       g.setAttribute('color', new THREE.BufferAttribute(m.col, 3));
       const kind = GROUND_GROUPS[m.group];
       if (m.cls && mats[kind].userData.weather.veg) g.setAttribute('landCls', new THREE.BufferAttribute(m.cls, 1));
+      if (surface) { g.setAttribute('track', new THREE.BufferAttribute(m.track, 2)); g.setAttribute('layer', new THREE.BufferAttribute(m.layer, 1)); }
       g.setIndex(new THREE.BufferAttribute(idx, 1));
       g.computeBoundingSphere();
       if (!tiles.keep) { g.userData.release = true; for (const at of Object.values(g.attributes)) at.onUpload(free); g.index.onUpload(free); }
-      const mesh = new THREE.Mesh(g, mats[kind]);
+      const mesh = new THREE.Mesh(g, surface?.material || mats[kind]);
       mesh.position.set(bx, 0, -by);
       mesh.updateMatrix();
       mesh.matrixAutoUpdate = false;

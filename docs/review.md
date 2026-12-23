@@ -297,7 +297,8 @@ along the ride's own route.
 ## Dev switches
 
 **Dev switches:** `?line=N`, `?inspect`, `?review` (findings on the map), `?bot`, `?keepgeo`, `?notunnels`,
-`?boxpeople` (the box figures instead of the pedestrian models, #251), `?boxcars` (the box cars instead of the street vehicles' models, #250), `?profile=<name>` (a trial height profile
+`?boxpeople` (the box figures instead of the pedestrian models, #251), `?boxcars` (the box cars instead of the street vehicles' models, #250),
+`?bed=1` (`1,plain`, `1,grey`; the track bed's surface and the rails' shine on the city's page, a [prototype](decisions/2026-12-23-track-surface.md), #1407), `?profile=<name>` (a trial height profile
 from `reports/review/profiles/`, to drive and compare, #358), `?replay=CHECK&seed=N&at=S` or `&t=T` (a seeded check's
 run of seed N replayed up to route s or the run's game second t and handed over paused: a stuck scene as it was, #157,
 #1338; CHECK `drive`, the default, is u3, redruns, stops and traffic, else `autumn`, `rain`, `winter`, `load10`,

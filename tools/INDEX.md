@@ -238,6 +238,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `track_decks.py` (-P -E): Level-aware ZPS surface checks and deck fallback; offsets come only from truth facts.
 - `track_graph.py` (-P -E): The city's track graph as a built file (#715 step 1; docs/decisions/2026-11-29-city-data-model.md §1, §2, §6).
 - `track_heights.py` (-P -E): Height priority for #20: numeric DI, matched archive, surveyed deck + truth fact (#106).
+- `track_look.py` (-P -E, browser): Pictures of the track in the road from the cab and from the kerb, one variant beside another, by day, in the wet and at ni…
 - `track_loops.py` (-P -E): Turning loops on DI's track network, found by rule, for the loop speed (D 1/2 § 25.4 e; data/truth.json operation
 - `track_marks.py` (-P -E): A mark between two points on the track, as stretches of the city's graph (#715;
 - `track_moves.py` (-I): What a track rebuild moved (#20): route-keyed layers of two builds of a line, compared by position.
@@ -248,6 +249,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `track_structure_review.py` (-P -E): Group held heights into structure decisions, without approving a height (#106). · docs/review.md › Structure heights
 - `track_styles.py` (-P -E): The line's track styles, built offline (#276 step 2, #479): one implementation of… · docs/review.md › Sidewalks and track surfaces
 - `track_terrain_fallback.py` (-P -E): Last no-data proposal for #20: ordinary track's IPR terrain plus the approved drawing offset.
+- `track_textures.py` (-P -E): The track beds' surface detail, drawn from parameters: one small sheet for asphalt, setts, panels, grass and ballast (#1407).
 - `traffic_lint.js` (page): Dev tool: watch what the player would see while the autopilot drives the whole line headless with the re… · docs/testing.md › Lints
 - `tram_feed.py` (-I): The trams' timetable package for the page (#985): the pinned PID GTFS (raw/PID_GTFS.zip) cut t… · docs/deployment.md › Timetable archive
 - `tree_fit.py` (-P -E): Whether the tree register's trees lie in the frame the tree rows lie in (#1155): used by tools/geoportal.py at every
