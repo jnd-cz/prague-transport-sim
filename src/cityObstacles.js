@@ -9,8 +9,8 @@
 //   is on a bridge, the crossing being on the road under it). Each such gap has a stream of its own, by the run's seed and
 //   the stop's place in the run (off a run, by the two stops and how often the ride has passed there), so the route made
 //   again has the same ones, and no other stream of the ride moves.
-// - **Where:** PLACE m ahead they are put in the world, while the tiles' footways and the traffic are held there: later
-//   ones would appear in sight. None nearer than NEAR m, but at the ride's start.
+// - **Where:** PLACE m ahead (a parked car PLACE_CAR m) they are put in the world, while the tiles' footways and the
+//   traffic are held there: later ones would appear in sight. None nearer than NEAR m, but at the ride's start.
 //   A parked car stands where cars drive on the rails or right beside them our way (data/city.lanes.json): a car does not
 //   park on a track in a lawn. Its place between the stops is drawn as the line's, then taken among those stretches; a gap
 //   with none has a person in its place, so that there are as many. A person sets off from the footway beside the track
@@ -31,10 +31,12 @@ import { t } from './i18n.js';
 
 const FROM = 40, TO = 60;           // m past a stop and before the next where one between them may be (src/game.js _initObstacles)
 const DRAW = 450, PLACE = 350, NEAR = 150, NEAR_START = 40; // m ahead: drawn, put in the world, no nearer than (at the start)
+const PLACE_CAR = 220;               // m: a parked car later than a person: from PLACE on, 5 of 45 held the cars behind it over a minute before our tram came
 const AGAIN = 25;                   // m on (or steps, standing at the start) before a place not ready is tried again
 const EVERY = 5;                    // m between the places looked at for a parked car
 const LANE_LEFT = 1, LANE_RIGHT = 4.5, LANE_ALONG = 0.94, LANE_END = 4; // m: a lane's middle this far left and right of the track's, along it (cosine), and not at its ends
-const WALK_NEAR = 1.9, WALK_FAR = 15, WALK_ASIDE = 4; // m from the track's centre a footway is looked for, and along it from the place
+const EDGE = 2.6;                   // m from the track's centre a person waits at its edge: outside what the autopilot stops for
+const WALK_NEAR = EDGE, WALK_FAR = 15, WALK_ASIDE = 4; // m from the track's centre a footway is looked for, and along it from the place
 const WALK_PACE = 1.3;              // m/s (src/obstacles.js newObstacle's speed)
 const LOOK = 60;                    // m either way another place with a footway is looked for between two stops
 const CROWD = 12;                   // m a parked car keeps from a car or a tram as it is put there
@@ -61,7 +63,7 @@ export class CityObstacles {
     this.start = ride.s; this.steps = 0;
     this.people = 0;
     this.log = [];
-    this.counts = { gaps: 0, between: 0, crossings: 0, jaywalkers: 0, parked: 0, pedestrian: 0, noLane: 0, rule: 0, crowded: 0, tunnel: 0, late: 0, stayed: 0, drivenOn: 0, walkedOn: 0, hit: 0, bell: 0 };
+    this.counts = { gaps: 0, between: 0, crossings: 0, jaywalkers: 0, parked: 0, pedestrian: 0, noLane: 0, rule: 0, crowded: 0, tunnel: 0, late: 0, stayed: 0, edge: 0, drivenOn: 0, walkedOn: 0, hit: 0, bell: 0 };
     this.hf = (x, y) => traffic.ground.surface(x, y);
     if (traffic) traffic.things = this.list;
   }
@@ -92,7 +94,7 @@ export class CityObstacles {
         if (d < KEPT && tram.v > 1) { this.counts.stayed++; this._letGo(ob); }
         return;
       }
-    }
+    } else if (was === 'walking' && this._atEdge(ob, d, tram)) return;
     if (stepObstacle(ob, s, tram.v, dt, ob.rand, parked && was === 'idle' && this._held(ob, d, s, tram.v)) === 'heard') { this.counts.bell++; G.msg(t('msg.bellHeard'), 'info'); }
     if (parked && was !== 'leaving' && ob.state === 'leaving' && this._driveOn(ob)) return;
     if (meets(ob, s, tram.length, tram.v)) {
@@ -124,6 +126,22 @@ export class CityObstacles {
     const trams = T._othersNow || [];
     for (let i = 0; i < trams.length; i++) for (let k = 0; k < trams[i].boxes.length; k++) if (comes(p, ob, trams[i].boxes[k], trams[i].v, 7.2, 1)) return false;
     return true;
+  }
+
+  // whether a person coming to the track stops at its edge: our tram is alongside, or nearer than one who set off by the line's
+  // rule would have it there (setsOff: 55 m and 2 s of its way before SIDE, about 2.7 s from there to the edge) and too near
+  // to stop. The line's people never come to that; here one held back by the traffic, or with a way longer than the line's
+  // before a tram that changed its speed, would step right before it. They go on when it has passed or stands
+  _atEdge(ob, d, tram) {
+    const lat = Math.abs(ob.lat), v = tram.v;
+    if (ob.lat * ob.dir >= 0 || lat > EDGE || lat < EDGE - 0.5) return false;
+    const stay = (d > -tram.length - 1 && d < Math.min(50 - 0.7 * v, 4 + v / 2 + (v * v) / 4)) || (ob.edge && !this._clear(ob));
+    if (stay && !ob.edge) this.counts.edge++;
+    ob.edge = stay;
+    ob.there = !stay; // (out of the others' way there)
+    // (hurrying at the bell a step takes them 0.1 m past it: the autopilot then stood for them as they stood for it)
+    if (stay) ob.lat = -ob.dir * EDGE;
+    return stay;
   }
 
   // ------------------------------------------------------------------ the gaps between the stops, along the route as made
@@ -164,7 +182,7 @@ export class CityObstacles {
     for (let i = 0; i < this.waiting.length; i++) {
       const ob = this.waiting[i], d = ob.s - s;
       if (d < least) { this.counts.late++; this._note(ob, 'too near'); continue; }
-      if (d <= ob.tryAt || (fresh && d <= PLACE && this.steps % AGAIN === 1)) {
+      if (d <= ob.tryAt || (fresh && d <= (ob.type === 'parked' ? PLACE_CAR : PLACE) && this.steps % AGAIN === 1)) {
         const put = this._place(ob, d - AGAIN < least && !fresh);
         if (put === null) continue;
         if (put) { this._enter(ob); continue; }
@@ -204,8 +222,8 @@ export class CityObstacles {
 
   // (what the city's have besides the rules' own fields, in one order; `walk`: a person is told from a car by it, src/waits.js)
   _made(ob, kind, gap, rand) {
-    Object.assign(ob, { gap, rel: ob.s - gap.a, rand, kind, tryAt: PLACE, there: false, x: 0, y: 0, z: NaN, hx: 1, hy: 0, tx: 0, ty: 0, zx: Infinity, zy: 0,
-      pose: { z: 0, pitch: 0, roll: 0 }, level: 0, lane: null, laneS: 0, laneD: 0, near: null, far: null, person: null, from: null, moved: 0, age: 0 });
+    Object.assign(ob, { gap, rel: ob.s - gap.a, rand, kind, tryAt: ob.type === 'parked' ? PLACE_CAR : PLACE, there: false, x: 0, y: 0, z: NaN, hx: 1, hy: 0, tx: 0, ty: 0, zx: Infinity, zy: 0,
+      pose: { z: 0, pitch: 0, roll: 0 }, level: 0, lane: null, laneS: 0, laneD: 0, near: null, far: null, edge: false, person: null, from: null, moved: 0, age: 0 });
     if (ob.type === 'pedestrian') { ob.walk = null; ob.person = { key: `obstacle ${++this.people}`, n: (hash(`${gap.key} ${kind}`) ^ ob.model) >>> 0 }; }
     return ob;
   }

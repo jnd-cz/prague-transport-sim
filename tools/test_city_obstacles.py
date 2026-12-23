@@ -9,6 +9,7 @@ One morning run of line 17 with Obstacles on. Each kind is put on the run ahead 
   traffic's cars; the tram goes on without a collision;
 - a walker comes off a footway beside the track as the tram comes, crosses ahead of it, hurrying at the bell, and goes on as
   one of the traffic's walkers; one at a pedestrian crossing (a jaywalker) starts from the footway at the crossing;
+- one who comes to the track's edge with the tram too near to stop waits there until it has passed;
 - one driven into costs the line game's points (300 a car, 500 a person) and holds the tram 10 s.
 How many: over SEEDS seeds of the run's gaps between stops and its crossings, as many as the line game's rule has there on
 one stream of its own, a gap without a car lane having a person instead of a car. The same seed has the same ones.
@@ -172,6 +173,27 @@ WALKER = """async ([dt, bell, crossing]) => {
   return out;
 }""" % PUT
 
+# a person at the track's edge as the tram, at 11 m/s, is too near to stop: they stay there until it has passed, then cross
+EDGE = """async ([dt, bell]) => {
+  %s
+  const A = window.ride, G = A.game, H = A.obstacles;
+  ({ clearOf: window._clearOf } = await import('/src/obstacles.js'));
+  const ob = await put('pedestrian', 60);
+  if (!ob) return null;
+  A.pilot = null;
+  const n = G.collisions || 0, n0 = H.counts.edge;
+  ob.state = 'walking'; ob.dir = Math.sign(-ob.lat); ob.pause = 0; ob.rung = bell; ob.lat = (bell ? -2.604 : -2.8) * ob.dir; // (hurrying, a step takes them 0.1 m)
+  A.tram.s = ob.s - 25; A.tram.v = 11; A.tram.notch = 0;
+  let least = Infinity, passed = null;
+  const over = await window._go(dt, 60, () => {
+    const d = ob.s - A.ride.s;
+    if (d > -A.tram.length && d < 20) least = Math.min(least, Math.abs(ob.lat));
+    if (passed === null && d < -A.tram.length - 1) passed = ob.state;
+    return ob.state === 'gone';
+  });
+  return { held: H.counts.edge - n0, least, passed, over, hits: (G.collisions || 0) - n };
+}""" % PUT
+
 # one driven into at 8 m/s, no one driving: the points and the hold
 HIT = """async ([dt, type]) => {
   %s
@@ -257,7 +279,7 @@ def main_test(base):
             if not r:
                 check(False, f"{name}: no place for one ahead")
                 continue
-            check(r["from"] == "footway" and r["walk"] < (4 if crossing else 0.6) and abs(r["lat0"]) > 1.9 and r["drawn"] and not r["there"], f"{name}: waits on a footway {abs(r['lat0']):.1f} m from the track, drawn, in no one's way")
+            check(r["from"] == "footway" and r["walk"] < (4 if crossing else 0.6) and abs(r["lat0"]) > 2.5 and r["drawn"] and not r["there"], f"{name}: waits on a footway {abs(r['lat0']):.1f} m from the track, drawn, in no one's way")
             if crossing:
                 check(r["atCrossing"], f"{name}: at the crossing")
             check(r["waited"] is not None and 0 < r["d"] <= r["reach"] and r["dir"] == (1 if r["lat0"] < 0 else -1), f"{name}: sets off across with the tram {r['d']:.0f} m away")
@@ -265,6 +287,13 @@ def main_test(base):
             check(r["crossed"] is not None and r["onTrack"] and abs(r["pace"] - pace) < 0.05, f"{name}: crosses at {r['pace']:.2f} m/s ({pace}) in {r['crossed']} s")
             check(r["asWalker"] == int(r["far"]), f"{name}: goes on as a walker of the traffic ({r['asWalker']}, a footway there: {r['far']})")
             check(r["on"] is not None and r["hits"] == 0, f"{name}: the tram went on, {r['hits']} collisions")
+
+        for bell in (False, True):
+            r = page.evaluate(EDGE, [STEP, bell])
+            print(json.dumps(r))
+            # (outside the 2.5 m the autopilot stops for: nearer, a tram standing for them and they for it would stay so)
+            check(bool(r) and r["held"] == 1 and 2.5 < r["least"] < 2.8 and r["passed"] == "walking" and r["over"] is not None and r["hits"] == 0,
+                  f"a person too near a coming tram{', the bell rung,' if bell else ''} waits at the track's edge ({r and r['least']} m) and crosses once it has passed")
 
         for kind, points in (("parked", 300), ("pedestrian", 500)):
             r = page.evaluate(HIT, [STEP, kind])
