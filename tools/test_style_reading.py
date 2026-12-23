@@ -86,7 +86,17 @@ class Pieces(unittest.TestCase):
     def test_a_reading_is_cleaned_of_slivers_and_a_tram_between(self):
         got = R.cleaned([[0, 2, "embedded", "sure"], [2, 40, "grass", "sure"], [40, 50, "unreadable", "sure"], [50, 60, "grass", "likely"],
                          [60, 90, "paved", "sure"], [90, 100, "setts", "likely"]])
-        self.assertEqual(got, [[0, 60, "grass", "sure"], [60, 90, None, ""], [90, 100, "setts", "likely"]])
+        self.assertEqual(got, [[0, 60, "grass", "likely"], [60, 90, None, "paved"], [90, 100, "setts", "likely"]])   # (38 of 48 m for sure)
+
+    def test_paving_seen_in_grass_stays_and_a_joined_end_moves_no_border(self):
+        path = [[0, 40, "grass", "sure"], [40, 46, "paved", "sure"], [46, 90, "grass", "sure"]]
+        self.assertEqual(R.cleaned(path), [[0, 40, "grass", "sure"], [40, 46, None, "paved"], [46, 90, "grass", "sure"]])
+        self.assertEqual(R.outcome("grass", R.cleaned(path)), ("inside", False))
+        self.assertEqual(R.cleaned([[a, b, "setts" if st == "grass" else st, s] for a, b, st, s in path]), [[0, 90, "setts", "sure"]])
+        # (a crossing of 4 m between two beds, the second cut off by the piece's end after 2 m)
+        bed = [[0, 4, "ballast", "sure"], [4, 8, "embedded", "sure"], [8, 10, "ballast", "sure"]]
+        self.assertEqual(R.cleaned(bed), [[0, 4, "ballast", "sure"], [4, 10, "embedded", "sure"]])
+        self.assertEqual(R.cores(bed), [[0, 4, "ballast", "sure"], [4, 8, "embedded", "sure"]])
 
     def test_how_a_piece_stands_to_its_reading(self):
         self.assertEqual(R.outcome("grass", [[0, 100, "grass", "sure"]]), ("same", True))
@@ -94,11 +104,13 @@ class Pieces(unittest.TestCase):
         self.assertEqual(R.outcome("grass", [[0, 40, "grass", "sure"], [40, 50, "embedded", "sure"], [50, 100, "grass", "sure"]]), ("inside", True))
         self.assertEqual(R.outcome("grass", [[0, 60, "ballast", "sure"], [60, 100, "grass", "sure"]]), ("other", True))
         self.assertEqual(R.outcome("grass", [[0, 80, None, ""], [80, 100, "grass", "sure"]]), ("unread", False))
+        self.assertEqual(R.outcome("setts", [[0, 40, None, "paved"], [40, 100, "setts", "sure"]]), ("same", True))   # (paved says nothing against setts)
+        self.assertEqual(R.outcome("setts", [[0, 40, None, "other"], [40, 100, "setts", "sure"]]), ("border", False))
 
     def test_a_built_piece_is_compared_along_its_track_nearest_the_strip(self):
         p = {"style": "grass", "tracks": [LineString([(80, 3), (0, 3)]), LineString([(0, 0), (80, 0)])]}
         c = R.compared([p], self.READING)[0]
-        self.assertEqual((c["track"], c["outcome"], c["sure"], [r[2] for r in c["runs"]]), (1, "same", True, ["grass", None]))
+        self.assertEqual((c["track"], c["outcome"], c["sure"], [r[2] for r in c["runs"]]), (1, "border", False, ["grass", None]))   # (paving, its kind hidden, is not grass)
         self.assertAlmostEqual(c["runs"][0][1], 60.0, delta=0.8)
         self.assertAlmostEqual(c["paved"], 0.25, delta=0.02)
 
@@ -107,13 +119,13 @@ class Trust(unittest.TestCase):
     TABLE = [["setts", "setts", "sure", 26], ["panels", "setts", "sure", 1], ["embedded", "embedded", "sure", 11], ["setts", "embedded", "sure", 3],
              ["grass", "grass", "sure", 9], ["panels", "panels", "likely", 3]]
 
-    def test_a_reading_is_trusted_against_the_styles_it_was_told_from(self):
-        self.assertEqual(R.record(self.TABLE, "embedded", "sure", "setts"), (11, 14))
-        self.assertFalse(R.trusted(self.TABLE, "embedded", "sure", "setts"))    # (asphalt is mistaken for close-laid setts)
-        self.assertTrue(R.trusted(self.TABLE, "embedded", "sure", "ballast"))
-        self.assertTrue(R.trusted(self.TABLE, "setts", "sure", "panels"))
-        self.assertFalse(R.trusted(self.TABLE, "panels", "likely", "setts"))    # (three answers are too few)
-        self.assertFalse(R.trusted((), "grass", "sure", "ballast"))
+    def test_a_reading_is_trusted_by_all_it_was_mistaken_for_whatever_is_built(self):
+        self.assertEqual(R.record(self.TABLE, "embedded", "sure"), (11, 14, {"setts": 3}))
+        self.assertFalse(R.trusted(self.TABLE, "embedded", "sure"))    # (asphalt is mistaken for close-laid setts)
+        self.assertEqual(R.record(self.TABLE, "setts", "sure"), (26, 27, {"panels": 1}))
+        self.assertTrue(R.trusted(self.TABLE, "setts", "sure"))
+        self.assertFalse(R.trusted(self.TABLE, "panels", "likely"))    # (three answers are too few)
+        self.assertFalse(R.trusted((), "grass", "sure"))
 
     def test_only_the_held_back_answers_that_name_a_style_count(self):
         marks = [{"teach": False, "answer": "setts", "read": "setts", "sure": "sure"}, {"teach": True, "answer": "setts", "read": "setts", "sure": "sure"},
@@ -143,6 +155,26 @@ class Kept(unittest.TestCase):
             reading, got = R.kept(tmp)
         self.assertEqual(reading.at(99.8, 0, 1, 0)[:2], ("setts", "sure"))
         self.assertEqual(got["agreement"], Trust.TABLE)
+
+    def test_the_kept_figures_hold_what_the_cards_go_by(self):
+        root = R.ROOT
+        with open(os.path.join(root, R.JUDGED), encoding="utf-8") as f:
+            cal = json.load(f)
+        self.assertEqual(R.tally(cal["answers"]), R.kept(root)[1]["agreement"])
+        self.assertGreater(len(cal["second"]), 200)
+        self.assertTrue(all(a["teach"] == R.teaches(*((int(v) + 0.5) * R.SQUARE for v in a["square"].split(","))) for a in cal["answers"]))
+
+    def test_a_second_reading_and_the_placed_ends_against_the_first(self):
+        said = []
+        R.twice([{"row": 1, "first": [[0, 20, "grass", "sure"], [20, 40, "setts", "sure"]], "second": [[0, 20.4, "grass", "sure"], [20.4, 40, "setts", "sure"]]},
+                 {"row": 2, "first": [[0, 40, "setts", "sure"]], "second": [[0, 30, "setts", "sure"], [30, 40, "embedded", "sure"]]}], said.append)
+        self.assertIn("1 borders in both, 0.4 m apart", said[-1])
+        self.assertIn("1 of the second's not in the first", said[-1])
+        flat = type("F", (), {"xy": staticmethod(lambda a, b: (a, b))})
+        got = R.placed([{"placed": True, "between": [[60.3, 0], [10, 0]]}, {"placed": True, "between": [[61, 0], [90, 50]]}, {"between": [[0, 0], [5, 0]]}],
+                       Pieces.READING, flat, said.append)
+        self.assertEqual([round(o, 1) for o, _ in got], [0.3, 50.0, float("inf")])   # (an end two pieces share once; one off every strip)
+        self.assertIn("3 ends the maintainer placed: a read border within 5 m of 1", said[-1])
 
     def test_a_list_of_sheets(self):
         self.assertEqual(R.numbers("3-5,9"), {3, 4, 5, 9})

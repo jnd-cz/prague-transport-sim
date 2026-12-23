@@ -2413,22 +2413,25 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 
 - **Read by eye on the leaf-off flight of 7 and 8 April 2026** (#1114, `tools/style_reading.py`, 2026-12-23; 7 cm a
   pixel, all 181 km of way, the built style not shown to the reader): 71 % told for sure, 8 % likely, the rest hidden.
-  Against 121 of the maintainer's answers the readers had not been shown, and by a second blind reading of a tenth:
-  - **Open ballast and grass are near certain** (all 7 and all 9 read so were; of 10 answered grass one
-    was read as paving): sleepers or green between the rails. Thin or brown
-    grass, red sedum and a grown-over bed are the hard ones. A short pit of ballast at a grass end is common.
-  - **Panels show by their joints** (13 of 14 read so for sure were): lines square across every 1.2-6 m, both tracks alike.
-    Lines every 0.6-0.8 m between the rails alone are cracks over the sleepers or narrow slabs, not told apart: they
-    are kept as paved. Cast concrete without joints reads as asphalt.
-  - **Setts read for sure are setts** (25 of 26), by their grain. The other way fails: **closely laid setts look like
-    asphalt** (of 14 answered setts or asphalt and read as asphalt for sure, 3 were setts: Štefánikova, 50.0726 N
-    14.4040 E). A likely asphalt was setts in 3 of 4. So asphalt read over built setts proves nothing.
+  Against 121 of the maintainer's answers the readers had not been shown (`--figures`; a stretch is sure where 90 % of
+  its metres are). The answers are few and near each other: panels' come from 4 squares of 500 m, ballast's from 4.
+  - **Open ballast and grass are near certain** (all 7 and all 6 read so for sure were): sleepers or green between the
+    rails. Thin or brown grass, red sedum and a grown-over bed are the hard ones. A short pit of ballast at a grass end
+    is common.
+  - **Panels show by their joints** (12 of 13): lines square across every 1.2-6 m, both tracks alike. Two seams far
+    apart are not enough. Lines every 0.6-0.8 m between the rails alone are cracks over the sleepers or narrow slabs,
+    not told apart: they are kept as paved. Cast concrete without joints reads as asphalt.
+  - **Setts read for sure are setts** (20 of 20), by their grain. The other way fails: **what reads as asphalt may be
+    closely laid setts** (of 12 read as asphalt for sure 9 were, 2 were setts and 1 grass; Štefánikova, 50.0726 N
+    14.4040 E; read as likely asphalt 2 of 7 were). What is built there does not help where a rule or the default laid
+    it, so asphalt is never offered as an answer.
   - **In a building's deep shade only that the track is paved is seen** (20 km): enough against grass or ballast.
     Trams, roofs (the depots' halls), bridges, crowns and works hide 18 km.
-  - **A border that is seen is read within 0.5 m**: so at all 18 ends the maintainer placed on the photo at a change
-    of surface (one street, 50.105 N 14.53 E on), and two blind readings agree within 0.3 m on nine in ten of the
-    borders both have. One in seven of the second reading's borders was not in the first, and of 11 answered changes
-    of surface 4 were read, 4 were read as no change and 3 were hidden: no border read does not mean none is there.
+  - **A border that is seen is read within about half a metre**: 18 of the 21 ends the maintainer placed on the photo
+    have a read border, the farthest 0.53 m off (one street, 50.105 N 14.53 E on, most of them ballast's edge, 7 in
+    squares that may have taught the readers), and two blind readings agree within 0.3 m on nine in ten of the borders
+    both have. One in seven of the second reading's borders was not in the first, and of 11 answered changes of surface
+    4 were read, 4 were read as no change and 3 were hidden: no border read does not mean none is there.
   - **The two tracks can differ** (a rebuilt track beside an old one): a reading is of the track its strip follows.
 - **OSM's `surface` on the tram ways agrees where it exists** (metres, extract of `raw/`): of the setts read for sure
   1,520 of 1,710 are `sett` or `cobblestone`, of the panels 535 of 630 `concrete`. Asphalt and cast concrete are

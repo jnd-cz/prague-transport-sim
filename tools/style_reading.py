@@ -4,6 +4,7 @@
     python -P -E tools/style_reading.py                      # the kept readings against the built styles, by class
     python -P -E tools/style_reading.py --pictures [--fetch] [--only 0-16]   # the sheets to read (in the heavy queue)
     python -P -E tools/style_reading.py --keep [--answers FOLDER]            # the readers' rows -> track-style-readings.json
+    python -P -E tools/style_reading.py --figures            # how well they read, from the files of the repository alone
     python -P -E tools/style_reading.py --osm                # ... and against OSM's surface tags of the tram ways
     python -P -E tools/style_reading.py --check 203,517      # rows with their reading and the built style beside them
 
@@ -20,7 +21,9 @@ end to end over the row, a style of the build (`READ`), or `paved` (flat paving,
 **--keep** writes them by place, metres along each strip, into reports/review/track-style-readings.json, whatever graph
 comes next, with how they stand to the maintainer's answers (`judged`): a third of the answers, by squares of SQUARE m,
 may teach the readers what a style looks like (`teaches`); the readings are judged on the rest. A reading is offered
-on a card as an answer only where it told its style from the built one in BAR of FEW such answers or more (`trusted`).
+on a card as an answer only where BAR of all those read so, FEW at least, were that style, whatever is built there
+(`trusted`): what nobody looked at may be any of them. reports/review/track-style-calibration.json keeps what the
+figures come from: each answer with its reading, the rows a second reader read blind, the rows read again.
 """
 import argparse
 import hashlib
@@ -245,10 +248,13 @@ ANSWER = {"setts": "setts", "asphalt (embedded)": "embedded", "panels": "panels"
           "grass": "grass", "paved": "paved", "not grass": "not grass", "the surface changes here": "border", "no change here": "none"}
 
 
+def square(x, y):
+    return f"{math.floor(x / SQUARE)},{math.floor(y / SQUARE)}"
+
+
 def teaches(x, y):
     """Whether an answer at (x, y) is shown to the readers (else it is held back, to judge their readings by)."""
-    key = f"{math.floor(x / SQUARE)},{math.floor(y / SQUARE)}"
-    return int(hashlib.sha256(key.encode()).hexdigest(), 16) % TEACH == 0
+    return int(hashlib.sha256(square(x, y).encode()).hexdigest(), 16) % TEACH == 0
 
 
 def between(T, passes, a, b):
@@ -310,7 +316,7 @@ def evidence(T, truth, frame, root=ROOT, stores=None):
         if line is None or line.length < 2.0:
             continue
         m = line.interpolate(0.5, normalized=True)
-        out.append({**e, "line": line, "teach": teaches(m.x, m.y)})
+        out.append({**e, "line": line, "teach": teaches(m.x, m.y), "square": square(m.x, m.y)})
     return out
 
 
@@ -375,12 +381,15 @@ def load_rows(out=OUT):
     return d
 
 
-def read_rows(folder, d, log=print):
+AGAIN = "zz-"     # the files of rows read again after the first reading (the last in the order, so theirs hold)
+
+
+def read_rows(folder, d, log=print, again=True):
     """{row: the reader's record} of the .jsonl files in a folder, the last one of a row winning; what is wrong is said
     and left out."""
     got, bad = {}, []
     for n in sorted(os.listdir(folder)):
-        if not n.endswith(".jsonl"):
+        if not n.endswith(".jsonl") or (n.startswith(AGAIN) and not again):
             continue
         with open(os.path.join(folder, n), encoding="utf-8") as f:
             for i, line in enumerate(f, 1):
@@ -464,7 +473,10 @@ def shares(runs, sure=None):
     return out
 
 
-def told(runs, most=0.5):
+MOST = 0.9       # a style read along a stretch is sure where this share of its metres was read for sure
+
+
+def told(runs, most=MOST):
     """(the style read on most of what could be read, sure or likely, the share that could be read)."""
     m = {}
     for a, b, style, sure in runs:
@@ -485,7 +497,7 @@ def judged(ev, reading):
     for e in ev:
         runs = reading.along(e["line"])
         read, sure, seen = told(runs)
-        r = {k: e[k] for k in ("id", "answer", "what", "teach", "note")} | {"read": read if seen >= 1 / 3 else None, "sure": sure, "seen": round(seen, 2),
+        r = {k: e[k] for k in ("id", "answer", "what", "teach", "note", "square") if k in e} | {"read": read if seen >= 1 / 3 else None, "sure": sure, "seen": round(seen, 2),
                                                                            "length": round(e["line"].length)}
         if e["answer"] in ("border", "none"):
             kinds = [q[2] for q in runs if q[2] in READ and q[1] - q[0] >= 1.5]
@@ -502,22 +514,39 @@ def judged(ev, reading):
 GAP = 12.0       # m: a blind stretch this short between two runs of one style is that style (a tram, a crown)
 NEAR = 3.0       # m: a border read this near the built one is the same border
 LEAST = 2.0      # m: a shorter run within a piece joins its neighbours
-ERROR = 0.5      # m: the 18 ends the maintainer placed at a change of surface (one street) have a read border within it,
-                 # two blind readings differ by 0.3 at most in nine of ten borders both have (2026-12-23)
-BAR, FEW = 0.9, 5   # a reading is offered as an answer where it was right in BAR of at least FEW held-back answers
+ERROR = 0.6      # m: a border both see is read this near (`--figures`: the maintainer's placed ends, a second blind reading)
+BAR, FEW = 0.9, 5   # a reading is offered as an answer where BAR of all held-back answers read so, FEW at least, were it
+PAVED = ("embedded", "setts", "panels")
 
 
 def cleaned(runs, gap=GAP):
-    """Runs read along a piece as its reading: [[from, to, style or None, "sure" | "likely" | ""]]: blind and unread
-    stretches None, one up to `gap` m between two runs of a style that style, a run under NEAR m at an end or LEAST m
-    within joined to its neighbour, runs of one style one. A run is sure where most of it is."""
-    rs = [[a, b, style if style in READ else None, (b - a) if sure == "sure" and style in READ else 0.0] for a, b, style, sure in runs]
+    """Runs read along a piece as its reading, end to end: [[from, to, style or None, sure]]: a style "sure" or
+    "likely" (`MOST` of its metres), a stretch without one "" (hidden or not read), "paved" or "other". A hidden one up
+    to `gap` m between two runs of a style is that style, and so is one seen only as paved between two of one paved
+    style; a run under NEAR m at an end or LEAST m within joins its neighbour; runs of one style are one."""
+    return [r[:4] for r in _cleaned(runs, gap)]
+
+
+def cores(runs, gap=GAP):
+    """The same runs, each only as far as its style itself was read: a neighbour under NEAR m that `cleaned` joins to it
+    moves no border of it. These are what a card says and an answer writes."""
+    return [[r[4], r[5], *r[2:4]] for r in _cleaned(runs, gap)]
+
+
+def _cleaned(runs, gap):
+    kind = lambda st: st if st in ("paved", "other") else ""  # noqa: E731
+    # [from, to, style, what a blind one was seen as, m read for sure, m read, the style's own from and to]
+    rs = [[a, b, st if st in READ else None, "" if st in READ else kind(st), (b - a) if st in READ and sure == "sure" else 0.0,
+           (b - a) if st in READ else 0.0, a, b] for a, b, st, sure in runs]
+
+    def one(p, r):
+        return [p[0], r[1], p[2], p[3], p[4] + r[4], p[5] + r[5], p[6], r[7]]
 
     def joined(rs):
         out = []
         for r in rs:
-            if out and out[-1][2] == r[2]:
-                out[-1][1], out[-1][3] = r[1], out[-1][3] + r[3]
+            if out and out[-1][2:4] == r[2:4]:
+                out[-1] = one(out[-1], r)
             else:
                 out.append(list(r))
         return out
@@ -525,8 +554,8 @@ def cleaned(runs, gap=GAP):
     k = 1
     while k < len(rs) - 1:
         p, q, r = rs[k - 1:k + 2]
-        if q[2] is None and p[2] == r[2] and p[2] and q[1] - q[0] <= gap:
-            rs[k - 1:k + 2] = [[p[0], r[1], p[2], p[3] + r[3]]]
+        if q[2] is None and p[2] == r[2] and p[2] and q[1] - q[0] <= gap and (not q[3] or (q[3] == "paved" and p[2] in PAVED)):
+            rs[k - 1:k + 2] = [one(p, r)]
         else:
             k += 1
     while len(rs) > 1:
@@ -538,30 +567,36 @@ def cleaned(runs, gap=GAP):
         rs[j][0], rs[j][1] = min(rs[j][0], rs[k][0]), max(rs[j][1], rs[k][1])
         del rs[k]
         rs = joined(rs)
-    return [[round(a, 1), round(b, 1), st, ("sure" if n >= 0.5 * (b - a) else "likely") if st else ""] for a, b, st, n in rs]
+    return [[round(a, 1), round(b, 1), st, ("sure" if n >= MOST * m else "likely") if st else seen, round(c, 1), round(d, 1)]
+            for a, b, st, seen, n, m, c, d in rs]
+
+
+def against(built, run):
+    """Whether a run says the track is not laid in what is built: another style, paving in grass or ballast, or none of
+    the build's styles."""
+    return run[2] != built if run[2] else run[3] == "other" or (run[3] == "paved" and built not in PAVED)
 
 
 def outcome(built, runs):
     """How a piece's reading stands to what is built: "same", "border" (only an end or both are laid in something
     else), "inside" (something else within it), "other" (most of what is seen is something else), "unread" (under a
-    third of it seen); and whether what decides that was read for sure."""
+    third of it seen); and whether every run that decides that was read for sure."""
     n = sum(r[1] - r[0] for r in runs) or 1e-9
     size = lambda rs: sum(r[1] - r[0] for r in rs)  # noqa: E731
-    sure = lambda rs: size([r for r in rs if r[3] == "sure"]) >= 0.5 * size(rs)  # noqa: E731
-    seen = [r for r in runs if r[2]]
-    if size(seen) < n / 3:
+    ours, not_ours = [r for r in runs if r[2] == built], [r for r in runs if against(built, r)]
+    if size(ours + not_ours) < n / 3:
         return "unread", False
-    ours, not_ours = [r for r in seen if r[2] == built], [r for r in seen if r[2] != built]
     if not not_ours:
-        return "same", sure(ours)
+        return "same", all(r[3] == "sure" for r in ours)
+    sure = all(r[3] == "sure" for r in not_ours)
     if size(not_ours) > size(ours):
-        return "other", sure(not_ours)
-    return ("border" if all(r[0] < 0.5 or r[1] > n - 0.5 for r in not_ours) else "inside"), sure(not_ours)
+        return "other", sure
+    return ("border" if all(r[0] < 0.5 or r[1] > n - 0.5 for r in not_ours) else "inside"), sure
 
 
 def compared(ps, reading):
     """Each built piece (tools/style_pieces.py `pieces`) with what was read of it: [{"track", "runs", "paved", "outcome",
-    "sure"}]: `runs` in metres along its track number `track`, of a double track the one nearer a strip's axis (the
+    "sure"}]: `runs` (`cores`) in metres along its track number `track`, of a double track the one nearer a strip's axis (the
     readers were asked about that one); `paved` the share read as flat paving, its kind seen or not."""
     out = []
     for p in ps:
@@ -576,7 +611,7 @@ def compared(ps, reading):
         runs = cleaned(raw)
         how, sure = outcome(p["style"], runs)
         paved = sum(v for k, v in shares(raw).items() if k in ("paved", "embedded", "setts", "panels"))
-        out.append({"track": best[1], "runs": runs, "paved": round(paved, 2), "outcome": how, "sure": sure})
+        out.append({"track": best[1], "runs": cores(raw), "paved": round(paved, 2), "outcome": how, "sure": sure})
     return out
 
 
@@ -590,32 +625,41 @@ def tally(marks):
     return [[*k, v] for k, v in sorted(n.items())]
 
 
-def record(table, read, sure, built):
-    """(right, all) of the held-back answers that are one of the two styles and were read as `read`."""
-    right = sum(n for a, r, s, n in table if (a, r, s) == (read, read, sure))
-    wrong = sum(n for a, r, s, n in table if (a, r, s) == (built, read, sure) and built != read)
-    return right, right + wrong
+def record(table, read, sure):
+    """(right, all, {what the others were: how many}) of the held-back answers read as `read`."""
+    was = {}
+    for a, r, s, n in table:
+        if (r, s) == (read, sure):
+            was[a] = was.get(a, 0) + n
+    right = was.pop(read, 0)
+    return right, right + sum(was.values()), was
 
 
-def trusted(table, read, sure, built, bar=BAR, few=FEW):
-    """Whether a reading tells its style from the built one: of the held-back answers that are one of the two and were
-    read so, `few` at least and `bar` of them are what was read. (Asphalt is mistaken for closely laid setts, but
-    never for ballast: a reading is good against one built style and not against another.)"""
-    right, n = record(table, read, sure, built)
+def trusted(table, read, sure, bar=BAR, few=FEW):
+    """Whether a reading may be offered as an answer: of all held-back answers read so, `few` at least and `bar` of them
+    are what was read. (Not "of those that are it or the built style": where a rule or the default laid the track, what
+    is built says nothing of what is there, and asphalt read over default panels is as often closely laid setts as
+    asphalt read over setts; the review of PR #1498.)"""
+    right, n, _ = record(table, read, sure)
     return n >= few and right >= bar * n
 
 
 KEPT = os.path.join("reports", "review", "track-style-readings.json")
+JUDGED = os.path.join("reports", "review", "track-style-calibration.json")
 
 
 def keep(answers=None, root=ROOT, out=OUT, log=print):
     """The readers' rows into reports/review/track-style-readings.json, judged by the maintainer's answers."""
     from geo import Frame
     d = load_rows(out)
-    got = read_rows(os.path.join(out, "read"), d, log)
+    folder, mine = os.path.join(out, "read"), os.path.join(out, "mine")
+    got, first = read_rows(folder, d, log), read_rows(folder, d, lambda *a: None, again=False)
+    second = read_rows(mine, d, log) if os.path.isdir(mine) else {}
     runs = on_strips(got, d)
     _, _, T, read = SP.load(root)
-    marks = judged(evidence(T, read("truth.json"), Frame(), root, answers), Reading([s["line"] for s in d["strips"]], runs))
+    ev, F = evidence(T, read("truth.json"), Frame(), root, answers), Frame()
+    lines = [s["line"] for s in d["strips"]]
+    marks = judged(ev, Reading(lines, runs))
     body = {"about": "What the track is laid in, read by eye (Claude) on IPR's leaf-off orthophoto (tools/style_reading.py, #1114): along each "
                      "strip [from, to, style, sure, why not seen] in metres. Readings, not facts: the build does not use them.",
             "flight": d["flight"], "flown": FLOWN.get(d["flight"], ""), "agreement": tally(marks),
@@ -624,8 +668,23 @@ def keep(answers=None, root=ROOT, out=OUT, log=print):
     head = json.dumps({k: v for k, v in body.items() if k != "strips"}, ensure_ascii=False, indent=1)[:-2]
     with replacing(os.path.join(root, KEPT), "w", encoding="utf-8", newline="\n") as f:
         f.write(head + ',\n "strips": [\n' + ",\n".join("  " + json.dumps(s, ensure_ascii=False, separators=(",", ":")) for s in body["strips"]) + "\n ]\n}\n")
+    was = {m["id"]: m for m in judged(ev, Reading(lines, on_strips(first, d)))}
+    places = {e["id"]: [round(float(v), 5) for v in F.ll(*e["line"].interpolate(0.5, normalized=True).coords[0])] for e in ev}
+    cal = {"about": "What the figures of tools/style_reading.py come from (`--figures`, #1114): every answer of the maintainer that names what a "
+                    "track is laid in with what was read there; the rows read a second time without the first reading; the rows read again after "
+                    "the first reading and why.",
+           "answers": [{"id": m["id"], "at": places[m["id"]], "square": m["square"], "what": m["what"], "answer": m["answer"], "read": m["read"],
+                        "sure": m["sure"], "seen": m["seen"], "teach": m["teach"],
+                        **({"first": [was[m["id"]]["read"], was[m["id"]]["sure"]]} if [was[m["id"]][k] for k in ("read", "sure")] != [m["read"], m["sure"]] else {})}
+                       for m in sorted(marks, key=lambda m: m["id"])],
+           "second": [{"row": i, "first": got[i]["runs"], "second": second[i]["runs"]} for i in sorted(second) if i in got],
+           "again": [{"row": i, "first": first[i]["runs"] if i in first else None, "now": got[i]["runs"], "note": got[i].get("note", "")}
+                     for i in sorted(got) if got[i]["by"].startswith(AGAIN)]}
+    with replacing(os.path.join(root, JUDGED), "w", encoding="utf-8", newline="\n") as f:
+        f.write("{\n" + ",\n".join(f' "{k}": ' + (json.dumps(v, ensure_ascii=False) if isinstance(v, str) else "[\n" + ",\n".join(
+            "  " + json.dumps(x, ensure_ascii=False, separators=(",", ":")) for x in v) + "\n ]") for k, v in cal.items()) + "\n}\n")
     log(f"{KEPT}: {len(got)} of {len(d['rows'])} rows, {sum(s['length'] for s in body['strips']) / 1000:.0f} km of way in {len(body['strips'])} strips")
-    calibration(marks, log)
+    figures(root, log)
     return body
 
 
@@ -650,17 +709,94 @@ def calibration(marks, log=print):
     held = [m for m in marks if not m["teach"]]
     reads = [(r, s) for r in READ for s in SURE]
     log(f"the maintainer's answers against the readings: {len(held)} held back, {len(marks) - len(held)} may have taught the readers")
-    log("| answered | " + " | ".join(f"{r}, {s}" for r, s in reads) + " | not seen |\n|---" + "|---" * (len(reads) + 1) + "|")
+    log("| answered | " + " | ".join(f"{r}, {s}" for r, s in reads) + " | not seen | from squares |\n|---" + "|---" * (len(reads) + 2) + "|")
     for a in READ + ("paved", "not grass"):
         ms = [m for m in held if m["answer"] == a]
         if ms:
-            log(f"| {a} | " + " | ".join(str(sum((m["read"], m["sure"]) == q for m in ms) or "") for q in reads) + f" | {sum(not m['read'] for m in ms) or ''} |")
+            log(f"| {a} | " + " | ".join(str(sum((m["read"], m["sure"]) == q for m in ms) or "") for q in reads) + f" | {sum(not m['read'] for m in ms) or ''} | {len({m['square'] for m in ms})} |")
     for a, what in (("border", "a change of surface"), ("none", "no change")):
         ms = [m for m in held if m["answer"] == a]
         log(f"{what} answered at {len(ms)} places: read so at {sum(m['read'] == a for m in ms)}, otherwise at {sum(bool(m['read']) and m['read'] != a for m in ms)}")
     for m in marks:
         if m["right"] is False:
-            log(f"  {m['id']}: {m['answer']}, read {m['read']} ({m['sure']}){', teaching' if m['teach'] else ''} {m['note']}".rstrip())
+            log(f"  {m['id']}: {m['answer']}, read {m['read']} ({m['sure']}){', teaching' if m['teach'] else ''}")
+
+
+def borders(runs):
+    """[(m, style before, style after)] where one of the build's styles was read to give way to another."""
+    return [(p[1], p[2], q[2]) for p, q in zip(runs, runs[1:]) if p[2] in READ and q[2] in READ and p[2] != q[2]]
+
+
+def twice(second, log=print, step=0.5, reach=8.0):
+    """A second blind reading against the first: the metres of each style, and the borders both have."""
+    m, off, missed = {}, [], 0
+    for r in second:
+        a, b = r["second"], r["first"]
+        at = lambda runs, s: next((q for q in runs if s < q[1]), runs[-1])  # noqa: E731
+        for i in range(int(min(a[-1][1], b[-1][1]) / step)):
+            p, q = at(a, (i + 0.5) * step), at(b, (i + 0.5) * step)
+            if p[2] in READ and q[2] in READ:
+                for k in ("all", q[3]):
+                    m.setdefault((p[2], k), {}).setdefault(q[2], 0.0)
+                    m[p[2], k][q[2]] += step
+        for s, p, q in borders(a):
+            near = [abs(s - t) for t, u, v in borders(b) if (u, v) == (p, q) and abs(s - t) < reach]
+            off += [min(near)] if near else []
+            missed += not near
+    log(f"{len(second)} rows read twice, the second time without the first reading (both by Claude: how steady a reading is, not how true):")
+    for st in READ:
+        a, b = m.get((st, "all"), {}), m.get((st, "sure"), {})
+        if a:
+            log(f"  {st} the second time, {sum(a.values()):.0f} m: the same the first time on {a.get(st, 0) / sum(a.values()):.1%}"
+                + (f", {b.get(st, 0) / sum(b.values()):.1%} where that was sure" if b else ""))
+    off.sort()
+    if off:
+        log(f"  {len(off)} borders in both, {off[len(off) // 2]:.1f} m apart in the median, nine in ten within {off[int(0.9 * (len(off) - 1))]:.1f} m; "
+            f"{missed} of the second's not in the first")
+
+
+def placed(answers, reading, frame, log=print):
+    """The ends the maintainer placed on the map of an exact piece against the borders read: an end two pieces share
+    counts once, and the nearest change of what was read counts, whatever its styles."""
+    ends = []
+    for a in answers:
+        for p in a["between"] if a.get("placed") else ():
+            q = tuple(float(v) for v in frame.xy(*p))
+            if not any(math.dist(q, e) < 3.0 for e, _ in ends):
+                ends.append((q, teaches(*q)))
+    got = []
+    for q, teach in ends:
+        off = [abs(a[1] - ln.project(shapely.Point(q))) for k, ln in enumerate(reading.lines) if k in reading.runs and ln.distance(shapely.Point(q)) < 4.5
+               for a, b in zip(reading.runs[k], reading.runs[k][1:]) if a[2] != b[2]]
+        got.append((min(off, default=math.inf), teach))
+    near = [o for o, _ in got if o <= 5.0]
+    log(f"{len(got)} ends the maintainer placed: a read border within 5 m of {len(near)}" + (
+        f", the farthest {max(near):.2f} m; {sum(t for o, t in got if o <= 5.0)} of them in squares that may have taught" if near else ""))
+    return got
+
+
+def figures(root=ROOT, log=print):
+    """How well the readings read, from the files of the repository alone."""
+    from geo import Frame
+    with open(os.path.join(root, JUDGED), encoding="utf-8") as f:
+        cal = json.load(f)
+    right = lambda m: None if not m["read"] else {"paved": m["read"] in PAVED, "not grass": m["read"] != "grass"}.get(  # noqa: E731
+        m["answer"], m["read"] == m["answer"])
+    calibration([{**m, "right": right(m)} for m in cal["answers"]], log)
+    table = tally(cal["answers"])
+    for st in READ:
+        for sure in SURE:
+            r, n, was = record(table, st, sure)
+            if n:
+                sq = {m["square"] for m in cal["answers"] if not m["teach"] and (m["read"], m["sure"]) == (st, sure) and m["answer"] in READ}
+                log(f"read {st} ({sure}): right in {r} of {n}" + (" (else " + ", ".join(f"{k} {v}" for k, v in was.items()) + ")" if was else "")
+                    + f", in {len(sq)} squares; {'offered' if trusted(table, st, sure) else 'not offered'} on cards")
+    held = [m for m in cal["answers"] if not m["teach"] and "first" in m]
+    log(f"{len(cal['again'])} rows were read again after the first reading; it changed {len(held)} held-back answers' readings"
+        + "".join(f"; {m['id']} {m['answer']}: {m['first'][0]} ({m['first'][1]}) -> {m['read']} ({m['sure']})" for m in held))
+    twice(cal["second"], log)
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        placed(json.load(f)["trackPieces"]["answers"], kept(root)[0], Frame(), log)
 
 
 def against_osm(reading, step=5.0, log=print):
@@ -778,6 +914,7 @@ def main():
     ap.add_argument("--fetch", action="store_true", help="ask IPR for the tiles the cache has not")
     ap.add_argument("--keep", action="store_true", help="the readers' rows into " + KEPT.replace(os.sep, "/"))
     ap.add_argument("--answers", help="a folder of review stores, for answers data/truth.json does not hold")
+    ap.add_argument("--figures", action="store_true", help="how well the readings read, from the repository's files")
     ap.add_argument("--osm", action="store_true", help="the kept readings against OSM's surface tags")
     ap.add_argument("--check", type=numbers, help="rows, as 203,517: a picture of each with its reading and the built style")
     a = ap.parse_args()
@@ -786,6 +923,8 @@ def main():
         pictures(a.only, a.fetch)
     elif a.keep:
         keep(a.answers)
+    elif a.figures:
+        figures()
     elif a.check:
         check(sorted(a.check))
     elif a.osm:

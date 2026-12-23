@@ -69,18 +69,29 @@ class Pieces(unittest.TestCase):
         self.assertIsNone(P.route_s(p, {9: [[9, 1, 0.0, 50.0, 0.0, 50.0]]}))
 
 
+class Flat:
+    """The city frame on a flat earth: no grid, which CI has not; tools/test_geo.py holds the real one."""
+    LAT, LON, N, E = 50.08, 14.42, 111_200.0, 71_500.0
+
+    def xy(self, lat, lon):
+        return (lon - self.LON) * self.E, (lat - self.LAT) * self.N
+
+    def ll(self, x, y):
+        return self.LAT + y / self.N, self.LON + x / self.E
+
+
 class Cards(unittest.TestCase):
-    F = geo.Frame()
+    F = Flat()
 
     def piece(self):
         T = tracks([(0, 0, 200, 0), (200, 3, 0, 3)], [])
         return P.pieces(T, [[[0.0, 200.0, "setts", "scheme"]], [[0.0, 150.0, "setts", "scheme"], [150.0, 200.0, "setts", "junction"]]])[0]
 
-    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
     def test_a_card_offers_the_style_as_drawn_and_every_style_with_its_ends_placed(self):
         c = P.card(self.piece(), self.F, "near Anděl")
-        self.assertEqual(c["options"][:2], [P.UNSURE, "setts, as drawn, between the marks"])   # (the first writes nothing)
-        self.assertEqual(c["options"][2:6], ["asphalt (embedded)", "panels", "grass", "open ballast"])
+        self.assertEqual(c["options"][:7], [P.UNSURE, "setts, as drawn, between the marks", "asphalt (embedded)", "panels", "grass", "open ballast",
+                                            P.TRACKS_DIFFER])   # (the first writes nothing)
+        self.assertEqual(c["keys"], ["1", "2", "3", "4", "5", "6", "7", "", "", "", "", ""])
         self.assertEqual(sorted(c["place_options"]), sorted(n + P.PLACED for n in P.STYLES))   # (as src/reviewFindings.js reads it)
         self.assertTrue(all(c["place_options"][o] == 2 and o in c["options"] for o in c["place_options"]))
         self.assertEqual([(len(ln["pts"]), ln.get("label")) for ln in c["lines"]], [(2, "built: setts"), (2, None)])   # (both tracks drawn)
@@ -93,7 +104,6 @@ class Cards(unittest.TestCase):
         a, b = (self.F.xy(*q) for q in c["between"])
         self.assertAlmostEqual(abs(float(b[0]) - float(a[0])), 200.0, delta=0.5)
 
-    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
     def test_an_answer_is_an_exact_piece_between_the_cards_ends_or_the_two_placed(self):
         c = P.card(self.piece(), self.F, "near Anděl")
         e = P.exact(c, {"v": "setts, as drawn, between the marks", "t": 1796601600000}, self.F)[0]
@@ -109,7 +119,7 @@ class Cards(unittest.TestCase):
         for v in ("unsure", P.UNSURE, P.TRACKS_DIFFER, "grass, its two ends placed", "as read: grass"):   # (points that never came; a reading the card has not)
             self.assertEqual(P.exact(c, {"v": v}, self.F), [])
 
-    TABLE = [["ballast", "ballast", "sure", 7], ["embedded", "embedded", "sure", 11], ["setts", "embedded", "sure", 3]]
+    TABLE = [["ballast", "ballast", "sure", 7], ["embedded", "embedded", "sure", 11], ["setts", "embedded", "sure", 3], ["setts", "setts", "sure", 20]]
 
     def read(self, runs, **more):
         import style_reading as R
@@ -128,31 +138,42 @@ class Cards(unittest.TestCase):
         self.assertEqual(P.group(p, None, self.TABLE), "unread")         # (nothing was read of the city: every piece asked)
         mine = {**p, "by": {"review": 400.0}}
         self.assertIsNone(P.group(mine, self.read([[0, 200, "setts", "sure"]]), self.TABLE))
-        self.assertEqual(P.group(mine, self.read([[0, 200, "ballast", "sure"]]), self.TABLE), "offered")
+        self.assertEqual(P.group(mine, self.read([[0, 200, "ballast", "sure"]]), self.TABLE), "marked")   # (never offered against an answer)
+        self.assertEqual(P.group({**p, "by": {"scheme": 390.0, "user": 10.0}}, self.read([[0, 200, "ballast", "sure"]]), self.TABLE), "marked")
+        # (asphalt is mistaken for closely laid setts, whatever is built there: over default panels, and where it is built)
+        import style_reading as R
+        for built, runs, want in (("panels", [[0, 200, "embedded", "sure"]], "doubtful"), ("embedded", [[0, 200, "embedded", "sure"]], "likely"),
+                                  ("grass", [[0, 90, "ballast", "sure"], [90, 100, None, "paved"], [100, 200, "ballast", "sure"]], "doubtful"),
+                                  ("grass", [[0, 200, "ballast", "sure"]], "offered")):
+            how, sure = R.outcome(built, runs)
+            self.assertEqual(P.group({**p, "style": built}, {"track": 0, "runs": runs, "paved": 0.0, "outcome": how, "sure": sure}, self.TABLE), want)
         self.assertIsNone(P.group({**p, "by": {"piece": 400.0}}, self.read([[0, 200, "ballast", "sure"]]), self.TABLE))
 
-    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
-    def test_a_trusted_reading_is_offered_and_gives_a_piece_for_each_style_seen(self):
+    def test_a_trusted_reading_is_offered_and_gives_a_piece_for_what_differs_and_no_more(self):
         c = P.card(self.piece(), self.F, "near Anděl", self.read([[0, 80, "setts", "sure"], [80, 120, None, ""], [120, 200, "ballast", "sure"]]), self.TABLE, "7 April")
         self.assertEqual(c["options"][0], P.UNSURE)
-        self.assertEqual(c["options"][1], "as read: setts 0-80 m, open ballast 120-200 m")
+        self.assertEqual(c["options"][1], "as read: open ballast 120-200 m; the rest stays")
+        self.assertEqual(dict(zip(c["keys"], c["options"]))["8"], c["options"][1])
+        self.assertEqual(dict(zip(c["keys"], c["options"]))["2"], "setts, as drawn, between the marks")   # (the key it has on every card)
         self.assertIn("in 7 of 7", c["info"])
         self.assertEqual([ln["label"] for ln in c["lines"] if "label" in ln], ["built: setts", "read: setts", "read: open ballast"])
         es = P.exact(c, {"v": c["options"][1], "t": 1796601600000}, self.F)
         self.assertEqual([(e["id"], e["card"], e["style"], e["asRead"]) for e in es],
-                         [(c["id"] + "-r0", c["id"], "setts", True), (c["id"] + "-r1", c["id"], "ballast", True)])
-        a, b = (self.F.xy(*q) for q in es[1]["between"])
+                         [(c["id"] + "-r1", c["id"], "ballast", True)])
+        a, b = (self.F.xy(*q) for q in es[0]["between"])
         self.assertAlmostEqual(abs(float(b[0]) - float(a[0])), 80.0, delta=0.2)
 
-    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
     def test_a_doubtful_reading_is_said_and_not_offered(self):
         c = P.card(self.piece(), self.F, "near Anděl", self.read([[0, 200, "embedded", "sure"]]), self.TABLE)
         self.assertFalse(any(o.startswith(P.AS_READ) for o in c["options"]))
         self.assertIn("in 11 of 14", c["info"])
+        c = P.card({**self.piece(), "by": {"user": 400.0}}, self.F, "near Anděl", self.read([[0, 200, "ballast", "sure"]]), self.TABLE, mine=[("mark-3", "setts")])
+        self.assertFalse(any(o.startswith(P.AS_READ) for o in c["options"]))
+        self.assertIn("mark-3 says setts", c["info"])
+        self.assertEqual((c["how"], c["yours"]), ("marked", ["mark-3"]))
         c = P.card({**self.piece(), "style": "grass"}, self.F, "near Anděl", {**self.read([[0, 200, None, ""]]), "paved": 0.9}, self.TABLE)
         self.assertIn("flat paving, in shade, so not grass", c["info"])
 
-    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
     def test_a_sweep_confirms_the_pieces_one_photo_shows_and_no_longer_one(self):
         T = tracks([(0, 0, 50, 0), (50, 0, 100, 0), (100, 0, 400, 0)], [(0, 1, 1, 0), (1, 1, 2, 0)])
         ps = sorted(P.pieces(T, [[[0.0, 50.0, "setts", "scheme"]], [[0.0, 50.0, "grass", "list"]], [[0.0, 300.0, "ballast", "lidar"]]]),
@@ -167,8 +188,17 @@ class Cards(unittest.TestCase):
         s = P.sweep(ids[:2], made, self.F, "near Anděl")
         self.assertEqual(s["options"][0], P.UNSURE)
         self.assertEqual([(e["id"], e["style"], e["sweep"]) for e in P.exact(s, {"v": P.ALL}, self.F)], [(ids[0], "setts", s["id"]), (ids[1], "grass", s["id"])])
+        self.assertEqual(s["keys"], ["1", "9", "7"])
         for v in (P.UNSURE, P.SOME):
             self.assertEqual(P.exact(s, {"v": v}, self.F), [])
+        made[ids[1]][1]["style"] = "setts"   # (written again with another style: an answer to the old card finds none)
+        self.assertNotEqual(P.sweep(ids[:2], made, self.F, "near Anděl")["id"], s["id"])
+
+    def test_an_answer_of_the_maintainer_is_found_along_a_piece(self):
+        from shapely.geometry import LineString
+        ev = [{"id": "mark-3", "answer": "setts", "line": LineString([(-500, 0), (500, 0)])}, {"id": "far", "answer": "grass", "line": LineString([(0, 30), (200, 30)])},
+              {"id": "ends-there", "answer": "grass", "line": LineString([(200, 0), (300, 0)])}, {"id": "switch", "answer": "border", "line": LineString([(0, 0), (200, 0)])}]
+        self.assertEqual(P.answers_at(self.piece(), ev), [("mark-3", "setts")])
 
     def test_the_newest_answer_of_a_card_is_read_from_the_lines_and_the_citys_stores(self):
         import json
@@ -180,13 +210,62 @@ class Cards(unittest.TestCase):
         with open(os.path.join(tmp, "city.json"), "w", encoding="utf-8") as f:
             json.dump([{"kind": "track piece", "id": "piece-1", "v": "grass", "t": 7},
                        {"kind": "track piece", "id": "piece-gone", "v": "grass", "t": 8}], f)
-        got = P.answers_of(tmp, ["line9", "line17", "city"], {"piece-1": {}})
+        got, gone = P.answers_of(tmp, ["line9", "line17", "city"], {"piece-1": {}})
         self.assertEqual({k: v["v"] for k, v in got.items()}, {"piece-1": "grass"})
+        self.assertEqual(gone, ["piece-gone"])    # (said, not dropped in silence)
+        with open(os.path.join(tmp, "line17.json"), "w", encoding="utf-8") as f:
+            json.dump([{"kind": "track piece", "id": "piece-1", "v": P.UNSURE, "t": 99}], f)
+        got, _ = P.answers_of(tmp, ["line9", "line17", "city"], {"piece-1": {}})
+        self.assertEqual(got["piece-1"]["v"], "grass")   # (not knowing, later and in another store, takes nothing back)
 
     def test_the_answer_as_a_verdict_on_its_class(self):
         self.assertTrue(P.verdict("setts", "setts"))
         self.assertFalse(P.verdict("setts", "embedded"))
         self.assertIsNone(P.verdict("setts", None))
+
+
+class Sets(unittest.TestCase):
+    """The sets as they lie in reports/review/: what an answer to them can and cannot do."""
+
+    @classmethod
+    def setUpClass(cls):
+        import json
+        folder = os.path.join(P.ROOT, "reports", "review")
+        cls.sets = {}
+        for n in sorted(os.listdir(folder)):
+            if n.startswith("track-pieces-") or n == "city-track-pieces.json":
+                with open(os.path.join(folder, n), encoding="utf-8") as f:
+                    cls.sets[n] = json.load(f)["findings"]
+        with open(os.path.join(folder, "track-style-readings.json"), encoding="utf-8") as f:
+            cls.table = json.load(f)["agreement"]
+        cls.cards = [c for s in cls.sets.values() for c in s]
+
+    def test_a_piece_is_asked_once(self):
+        ids = [i for c in self.cards for i in ([q["id"] for q in c["pieces"]] if c.get("pieces") else [c["id"]])]
+        self.assertGreater(len(ids), 500)
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_the_first_answer_writes_nothing_and_a_key_means_one_thing(self):
+        means = {}
+        for c in self.cards:
+            self.assertEqual((c["options"][0], c["keys"][0]), (P.UNSURE, "1"))
+            for k, o in zip(c["keys"], c["options"], strict=True):
+                if k:
+                    means.setdefault(k, set()).add("as read" if o.startswith(P.AS_READ) else o.removesuffix(f", {P.AS_DRAWN}"))
+        self.assertEqual(means.pop("7"), {P.TRACKS_DIFFER, P.SOME})   # (both write nothing: the note says it)
+        self.assertEqual({k for k, v in means.items() if len(v) > 1}, set())
+
+    def test_a_reading_is_offered_only_where_it_is_trusted_sure_and_against_no_answer(self):
+        import style_reading as R
+        n = 0
+        for c in self.cards:
+            writes = [q for q in c.get("read", ()) if q.get("write")]
+            self.assertEqual(bool(writes), any(o.startswith(P.AS_READ) for o in c["options"]), c["id"])
+            n += bool(writes)
+            self.assertFalse(writes and c.get("yours"), c["id"])
+            for q in writes:
+                self.assertTrue(q["sure"] == "sure" and R.trusted(self.table, q["style"], q["sure"]) and q["style"] != c["style"], c["id"])
+        self.assertGreater(n, 50)
 
 
 class Import(unittest.TestCase):
@@ -214,8 +293,8 @@ class Import(unittest.TestCase):
                 with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
                     t = json.load(f)
                 # (the card written again with a reading, answered anew "as read": its pieces take the earlier one's place)
-                cards[0].update(options=["as read: grass, setts"], read=[{"style": "grass", "between": [[50.0, 14.0], [50.0005, 14.0]]},
-                                                                         {"style": "setts", "between": [[50.0005, 14.0], [50.001, 14.0]]}])
+                cards[0].update(options=["as read: grass, setts"], read=[{"style": "grass", "write": True, "between": [[50.0, 14.0], [50.0005, 14.0]]},
+                                                                         {"style": "setts", "write": True, "between": [[50.0005, 14.0], [50.001, 14.0]]}])
                 with open(os.path.join(root, "reports", "review", "track-pieces-37.json"), "w", encoding="utf-8") as f:
                     json.dump({"findings": cards}, f)
                 store["items"]["a"].update(v="as read: grass, setts", t=1796700000000)
