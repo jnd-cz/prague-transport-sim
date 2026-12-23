@@ -74,3 +74,5 @@ lines and zebras; then the lines. What you only half see is `sure` 0. What is no
 
 **Along a street** pictures with following numbers mostly follow each other up the street (`batches/NNN.json` says where a new street begins). The
 word BUS stands only every 50 to 150 m: a lane marked BUS in one picture is a `bus` in the next too, as far as its line goes on; say so in the note. Do not carry anything else over.
+`POZOR` before `BUS` or `TRAM` makes it a warning: that lane is no `bus` by it.
+In a street's shade, rows of pale bars or patches may be sunlight thrown back by windows: paint has sharp edges and lies square to the street.

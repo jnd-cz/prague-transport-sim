@@ -58,7 +58,6 @@ LAYERS = {
     "DOP_CUR_DOP_ZPS_ZTP_SDR_P": "shared stalls for disabled drivers (#556)",
     "DOP_CUR_DOP_ZPS_ZTP_RZ_P": "stalls for disabled drivers by registration plate (#556)",
     "DOP_CUR_DOP_ZPS_ZM_P": "no-parking sections of the paid zones (#556)",
-    "DOP_CUR_DOP_CYKLOTRASY_L": "the city's cycle map: painted and protective cycle lanes, bus lanes, contraflow, by line (#556)",
 }
 
 

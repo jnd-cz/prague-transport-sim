@@ -31,7 +31,7 @@ Both readers and the second look are the same model. "Settled" below means a sec
 | Lane widths | painted lines (`raw/lane-marks`), else even shares up to the class's cap | the cap (3.75 to 4.5 m); the rest becomes a shoulder |
 | Tram space | the track graph's axis, 1.75 m a side | whether a car lane fits beside it or goes on the rails, by the room left |
 | Parking | the survey's areas, TSK's sections, OSM's areas, OSM's tags, bus stops' bays | no source: a shoulder. The angle goes by the strip's depth |
-| Cycle lanes | OSM's `cycleway` tags of the kinds in `tools/street_graph.py` `CYC`, 1.5 m at the kerb | `soft_lane` is not among them |
+| Cycle lanes | OSM's `cycleway` tags of the kinds in `tools/street_graph.py` `CYC`, 1.5 m at the kerb | `soft_lane` was not among them until this issue |
 | Bus lanes | OSM's `bus:lanes`, `psv:lanes`, `busway`, and busways drawn as ways of their own | no tag: a car lane |
 
 ## The build against the readings
@@ -124,6 +124,21 @@ at 19 of the 27 both judged.
 record, and no answer writes anything: `--score` counts them (`tools/test_lane_reading.py` holds all three). An importer
 built later must keep it so: only the explicit "the reading is right" may write, and only what the card draws; "neither",
 "unsure" and no answer write nothing. It must also drop an answer whose reading has changed since it was given.
+
+## The rules tried on the whole tram network's reading
+
+After this note's first sample every tram street was read, picture after picture ([instructions](street-reading.md),
+`tools/street_reading.py`). On 8,460 rows of the first 3,000 pictures, road works left out:
+
+| Rule | Rows right in every respect | Cycle lane wrong | Verdict |
+|---|---:|---:|---|
+| as built on 23 December | 2,238 (26.5 %) | 1,343 | |
+| `soft_lane` a dashed strip of its own | 2,551 (30.2 %) | 591 | taken: 330 rows became right, 17 wrong; 56.9 to 85.3 km of cycle strip city-wide, car lanes unchanged (5,369 km) |
+| and the city's cycle map where OSM has no lane | 2,548 (30.1 %) | 609 | **not taken**: 29 rows gained the strip, 47 got a wrong one |
+
+The map (`DOP_CUR_DOP_CYKLOTRASY_L`) does lie at most strips the build lacks, but OSM knows nearly all of those too: of the
+strips read and not built, some 650 rows have OSM's tag and the build finds no room or another place for them, 57 rows have the
+map alone. What is missing there is the place across the street, which neither of the two gives and the picture does.
 
 ## What the whole tram network would cost
 
