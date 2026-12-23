@@ -139,6 +139,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `mirror_bench.py` (-P -E, browser): Measure the real mirror on a focused browser page (#79). · docs/testing.md › Traffic scenes
 - `mosty3d.py` (-P -E): IPR Mosty 3D (3D bridges) for the whole city: the layer's every mesh node, for the track-height import (#192).
 - `network.py` (-P -E): The network as a layer the build makes (#658): what each shift's Start built from the s… · docs/world-build.md › Line files and network
+- `one_game.py` (-I): What only the line game reaches: the code, the strings and the line files' readers that go with it (#1413).
 - `open_track.py` (-P -E): Open ballast track from the lidar (#591): where the rails stand over IPR's bare earth, the lidar sees ballast.
 - `osm_local.py` (-P -E): OSM from a local extract instead of the public Overpass servers (maintainer, 2026-10-23: bu… · docs/world-build.md › docs/world-build
 - `osm_signals.py` (-P -E)
