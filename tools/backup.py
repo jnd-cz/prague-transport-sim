@@ -1,0 +1,1476 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Nightly backup of what only this machine holds (#1504): scratch reports, recordings, unpublished builds, the git mirror.
+
+    python -I tools/backup.py                 # one run: new and changed files, the scrub's slice, the git mirrors
+    python -I tools/backup.py --plan          # reads the sources and the index only, writes nothing: what a run would do
+    python -I tools/backup.py --plan --fast   # the same without reading a file: duplicates by name and size
+    python -I tools/backup.py --status        # the last run's time, age and final line; exit 1 when it failed or is 36 h old
+    python -I tools/backup.py --reindex       # the local index again from the destination (after a lost disk)
+    Options: --config PATH (default $TRAM_BACKUP, else beside the machine cache: $TRAMDATA_CACHE/../backup/backup.json);
+    -v prints each file's line (a run keeps them in its log).
+
+Where things are on a machine is not the repository's business: the config is a JSON file outside git.
+
+    {"destination": "D:\\\\backup\\\\tram",            (must exist: a missing share never becomes a local folder)
+     "scrub_gb": 2,                                 (read again on the destination each run, oldest check first; 0: none)
+     "settle_seconds": 60,                          (a file changed more recently waits for the next run)
+     "exclude": ["__pycache__", "*.pyc", "auth*", "*.key", "*token*", ".credentials*"],      (for every set)
+     "sets": [
+       {"name": "reports", "mode": "reports", "root": "D:\\\\work", "exclude": ["rebuild/cache/"]},
+       {"name": "raw", "mode": "tree", "root": "D:\\\\work\\\\tram\\\\raw"},
+       {"name": "data", "mode": "tree", "root": "D:\\\\work\\\\tram\\\\data"},
+       {"name": "data-local", "mode": "data", "root": "D:\\\\work", "skip": ["tram"], "exclude": ["truth.json", "MANIFEST.json"]},
+       {"name": "uncommitted", "mode": "work", "root": "D:\\\\work"},
+       {"name": "cache-kept", "mode": "tree", "root": "%TRAMDATA_CACHE%", "include": ["ortho-tiles/", "kept/"]},
+       {"name": "transcripts", "mode": "tree", "root": "~\\\\.assistant\\\\projects", "include": ["*tram*/"], "history": false},
+       {"name": "releases", "mode": "release", "root": "D:\\\\work\\\\tram"},
+       {"name": "repo", "mode": "git", "root": "D:\\\\work\\\\tram"}]}
+
+Further keys: "state" (the folder of the local index, lock and logs; default the config's own), "cache" (default
+$TRAMDATA_CACHE), "links" (true or false instead of trying the destination), "gone_runs" and "gone_hours" (2 and 20).
+A path may name environment variables (%NAME%, $NAME, ~). A set's mode:
+  tree     the folder `root`, stored as current/<set>/<path>;
+  reports  the reports/ of every checkout under `root`: a folder there with tools/ and reports/, found on each run
+           (worktrees come and go), stored as current/<set>/<checkout>/<path>; `skip` leaves checkouts out by name;
+  data     the data/ of every checkout under `root` (or of `root`, a checkout itself), only the files that are not
+           links into the machine cache: what a checkout built and did not publish. A link is known by the file's
+           identity (the same file as one under the cache's sources/, builds/ or unzipped/), without reading it;
+  work     what a lost disk would cost between pushes, of every checkout under `root` (a folder with .git): the
+           output of `git diff HEAD --binary` as current/<set>/<checkout>/uncommitted.patch, its first line naming
+           the commit, and the untracked files git does not ignore under .../untracked/. A clean checkout has none;
+  release  the files of the newest release of the checkout `root`'s GitHub repository (`gh`, pre-releases too), once
+           per tag as current/<set>/<tag>/<file>. Without `gh` or the network the set is skipped, not failed;
+  git      a bare mirror of the repository `root` in git/<set>.git, fetched without pruning, its reflogs kept: a
+           branch that was never pushed, deleted or rewritten survives there.
+`include` and `exclude` are globs: one without "/" is a name at any depth ("*.pyc", "__pycache__"), one with "/" a path
+from the set's folder ("kept/", "rebuild/cache/*.bin"); a folder that matches goes with all in it. Links and junctions
+are not followed. Keep logins out with the globs: an assistant's folder holds its tokens beside its transcripts.
+"history": false is for large files that grow every day (session transcripts): a changed file replaces the backup's
+copy and no earlier state is kept; a file deleted at the source still moves to history.
+
+The destination holds plain files, readable with no tool (RESTORE.md there says how each set goes back):
+  current/<set>/...        each set as it was at the last run
+  history/<day>/<set>/...  what a file held before it changed or went, moved there on that day (again that day: name.2)
+  git/<set>.git, logs/<day>.log, index.sqlite and config.json (the index and config of the last run), RESTORE.md
+The tool deletes nothing there, writes no file in place, and writes nothing into a source.
+
+A run finds changes by size and modification time against the local index (sqlite: path, size, time, SHA-256, when
+copied, when last verified): an ordinary night lists and reads nothing of the destination but the scrub's slice.
+- A copy is written beside its place as name.part-<pid> while hashed, flushed, read back once and compared, given the
+  source's time, then renamed: a killed run leaves no half file under a real name, and the next run removes the part.
+- Content the backup holds already under another path is hard-linked there where the destination can (tried once a
+  run), else copied and counted as held twice. A file with other links is read once per run, however many paths it has.
+- A file that changes or goes while it is read is tried once more, then left for the next run (skipped); one that
+  cannot be read is reported and fails the run's exit code, not the run.
+- A source that is not there or cannot be listed (an unplugged disk, an empty mount) is reported and nothing of it is
+  read as deleted. A checkout that went has its files moved to history at the second run without it, 20 h on.
+- The scrub hashes the files verified longest ago up to its budget (always one, however large; linked paths once).
+  A mismatch or a missing file is reported and copied again when the source still has the indexed size and time and
+  the recorded hash; else it stays reported, and the exit code 1, until the source's next version replaces it.
+Exit code: 0 clean; 1 a file failed, a scrub finding remains or another run holds the lock; 2 usage or config;
+3 the destination is not there (nothing created).
+"""
+import argparse
+import collections
+import contextlib
+import ctypes
+import fnmatch
+import hashlib
+import json
+import os
+import pathlib
+import re
+import shutil
+import sqlite3
+import stat as stat_
+import subprocess
+import sys
+import time
+import traceback
+
+CHUNK = 1 << 20
+LONG = 240  # (characters from which Windows needs the \\?\ form: a folder's limit is 248, a file's 260)
+PART = re.compile(r"\.part-\d+$")  # (a copy under way; such a name in a source is some tool's, and is left out)
+CACHE_CONTENT = ("sources", "builds", "unzipped")  # (the cache's folders whose files checkouts link: tools/snapshot.py)
+SUB = {"reports": "reports", "data": "data"}  # (the folder such a mode takes of each checkout)
+MODES = ("tree", "reports", "data", "work", "release", "git")
+PATCH = "uncommitted.patch"
+STALE = 36 * 3600  # (s after which --status calls the last run old: a night missed)
+DETAIL = 2000  # (a set's lines of one kind in the log; the rest are counted)
+NAME = 26  # (a set's name in the table: its column)
+SHOWN = 20  # (a set's problem lines on the screen; all are in the log)
+LOCK_AT = 1 << 30  # (the byte the run locks: far from the lock's text, which another run reads)
+MIRROR = (("core.logAllRefUpdates", "always"), ("gc.reflogExpire", "never"), ("gc.reflogExpireUnreachable", "never"),
+          ("gc.pruneExpire", "never"), ("fetch.unpackLimit", "1"))  # (nothing a fetch replaced is ever pruned)
+QUIET = {"GIT_OPTIONAL_LOCKS": "0"}  # (git reads a checkout without refreshing its index file: nothing is written there)
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, size INTEGER NOT NULL, mtime INTEGER NOT NULL,
+    sha256 TEXT NOT NULL, copied REAL NOT NULL, verified REAL NOT NULL, lid INTEGER, bad TEXT);
+CREATE INDEX IF NOT EXISTS files_sha ON files(sha256);
+CREATE INDEX IF NOT EXISTS files_size ON files(size);
+CREATE INDEX IF NOT EXISTS files_verified ON files(verified);
+CREATE TABLE IF NOT EXISTS gone(aset TEXT, unit TEXT, first REAL, runs INTEGER, PRIMARY KEY(aset, unit));
+"""
+Row = collections.namedtuple("Row", "path size mtime sha copied verified lid bad")
+COLUMNS = "path, size, mtime, sha256, copied, verified, lid, bad"
+
+
+class Usage(Exception):
+    """A config or a command line the tool cannot act on (exit 2)."""
+
+
+class Unavailable(Exception):
+    """A source that cannot be read now: reported, and nothing of it is read as deleted."""
+
+
+class NoCache(Unavailable):
+    """The machine cache is not there: a link into it cannot be told from a checkout's own file."""
+
+
+class Busy(Exception):
+    """A file that changed or went while it was read: left for the next run."""
+
+
+class Dest(Exception):
+    """The destination refused an operation."""
+
+
+class Away(Exception):
+    """The destination is not there any more: the run ends."""
+
+
+@contextlib.contextmanager
+def dest():
+    """What is done to the destination inside: its refusal is the destination's, not the source's."""
+    try:
+        yield
+    except OSError as e:
+        raise Dest(f"{e.strerror or e}" + (f" ({e.filename})" if e.filename else "")) from e
+
+
+def lp(path):
+    """The path as Windows takes it at any length: over LONG characters in its \\\\?\\ form, which needs it absolute."""
+    if os.name != "nt" or len(path) < LONG or path.startswith("\\\\?\\"):
+        return path
+    path = os.path.abspath(path)
+    return "\\\\?\\UNC\\" + path[2:] if path.startswith("\\\\") else "\\\\?\\" + path
+
+
+def fold(text):
+    """A name as the file system compares it: without case on Windows."""
+    return text.lower() if os.name == "nt" else text
+
+
+def size(n):
+    for unit, d, places in (("GB", 1e9, 2), ("MB", 1e6, 1), ("kB", 1e3, 1)):
+        if n >= d:
+            return f"{n / d:.{places}f} {unit}"
+    return f"{n} B"
+
+
+def lasted(s):
+    return f"{s:.0f} s" if s < 120 else f"{s / 60:.0f} min" if s < 7200 else f"{s / 3600:.1f} h" if s < 172800 else f"{s / 86400:.0f} d"
+
+
+def sha_of(path):
+    h = hashlib.sha256()
+    with open(lp(path), "rb") as f:
+        while b := f.read(CHUNK):
+            h.update(b)
+    return h.hexdigest()
+
+
+class Globs:
+    """A set's include or exclude patterns: one without "/" is a name at any depth, one with "/" a path from the set's
+    folder; a folder that matches takes all in it (the walk asks each entry once, from the top down)."""
+
+    def __init__(self, patterns=()):
+        pats = [fold(p.replace("\\", "/")) for p in patterns]
+        self.names = [p for p in pats if "/" not in p]
+        self.paths = [p.strip("/") for p in pats if "/" in p]
+
+    def __bool__(self):
+        return bool(self.names or self.paths)
+
+    def hit(self, rel, name):
+        rel, name = fold(rel), fold(name)
+        return (any(fnmatch.fnmatchcase(name, p) for p in self.names)
+                or any(fnmatch.fnmatchcase(rel, p) for p in self.paths))
+
+    def takes(self, rel):
+        """Whether a path matches by itself or by a folder above it (for a list of paths, not walked from the top)."""
+        parts = rel.split("/")
+        return any(self.hit("/".join(parts[:i + 1]), parts[i]) for i in range(len(parts)))
+
+    def below(self, rel):
+        """Whether something under the folder rel may match: a name can anywhere, a path where its literal start
+        agrees (the cache's "kept/" is not looked for through the 90,000 files of its other folders)."""
+        if self.names:
+            return True
+        parts = fold(rel).split("/")
+        for p in self.paths:
+            for a, b in zip(p.split("/"), parts):
+                if any(c in a for c in "*?["):
+                    return True
+                if a != b:
+                    break
+            else:
+                return True
+        return False
+
+
+def walk(root, include, exclude, avoid=(), lost=None, parts=None):
+    """(path from root with "/", full path, os.stat) of every regular file under root that the globs take, in order.
+    Links and junctions are not followed. A folder that cannot be listed, or a file that cannot be looked at, goes to
+    `lost` (its path from root): what the index holds beneath is not gone. A root that cannot be listed: Unavailable.
+    os.stat, not the listing's own: on Windows the listing has no identity, and a hard link's size and time there
+    may be an earlier state's. `parts`: the copies under way found (left out as files)."""
+    stack = [("", not include)]
+    while stack:
+        d, inside = stack.pop()
+        folder = os.path.join(root, *d.split("/")) if d else root
+        try:
+            with os.scandir(lp(folder)) as it:
+                entries = sorted(it, key=lambda e: e.name)
+        except OSError as e:
+            if not d:
+                raise Unavailable(f"{root} cannot be listed ({e.strerror or e})") from e
+            if lost is not None:
+                lost.append(d)
+            continue
+        folders = []
+        for e in entries:
+            rel = f"{d}/{e.name}" if d else e.name
+            path = os.path.join(folder, e.name)
+            try:
+                if e.is_symlink() or e.is_junction():
+                    continue
+                if e.is_dir(follow_symlinks=False):
+                    if exclude.hit(rel, e.name) or os.path.normcase(os.path.abspath(path)) in avoid:
+                        continue
+                    within = inside or include.hit(rel, e.name)
+                    if within or include.below(rel):
+                        folders.append((rel, within))
+                    continue
+                if not e.is_file(follow_symlinks=False) or exclude.hit(rel, e.name):
+                    continue
+                if PART.search(e.name):
+                    if parts is not None:
+                        parts.append(path)
+                    continue
+                if not (inside or include.hit(rel, e.name)):
+                    continue
+                st = os.stat(lp(path))
+            except FileNotFoundError:
+                continue  # (gone since the listing)
+            except OSError:
+                if lost is not None:
+                    lost.append(rel)
+                continue
+            yield rel, path, st
+        stack.extend(reversed(folders))
+
+
+def polite():
+    """Below-normal priority for this process (best effort): the backup yields to whatever else the machine does."""
+    try:
+        if os.name == "nt":
+            k = ctypes.WinDLL("kernel32")
+            k.GetCurrentProcess.restype = ctypes.c_void_p
+            k.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+            k.SetPriorityClass(k.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL_PRIORITY_CLASS
+        else:
+            os.nice(10)
+    except (OSError, AttributeError):
+        pass
+
+
+def lock(path):
+    """(the held lock's descriptor, None), or (None, what the holding run wrote). The operating system holds the lock
+    for the process and drops it with it, however it ends: a dead run's lock file is simply taken again, and no pid
+    is asked whether it lives (a pid is reused; os.kill(pid, 0) ends a process on Windows)."""
+    fd = os.open(path, os.O_RDWR | os.O_CREAT)
+    try:
+        if os.name == "nt":
+            import msvcrt
+            os.lseek(fd, LOCK_AT, 0)
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.lseek(fd, 0, 0)
+        who = os.read(fd, 100).decode("utf-8", "replace").strip()
+        os.close(fd)
+        return None, who or "another run"
+    os.lseek(fd, 0, 0)
+    os.ftruncate(fd, 0)
+    os.write(fd, f"pid {os.getpid()} since {time.strftime('%Y-%m-%d %H:%M')}\n".encode())
+    return fd, None
+
+
+def default_config():
+    if os.environ.get("TRAM_BACKUP"):
+        return os.environ["TRAM_BACKUP"]
+    if os.environ.get("TRAMDATA_CACHE"):
+        return os.path.join(os.path.dirname(os.path.abspath(os.environ["TRAMDATA_CACHE"])), "backup", "backup.json")
+    return None
+
+
+class Config:
+    """The config file, checked: Usage says what is wrong with it."""
+
+    def __init__(self, path):
+        self.path = os.path.abspath(path)
+        try:
+            with open(self.path, encoding="utf-8") as f:
+                raw = json.load(f)
+        except OSError as e:
+            raise Usage(f"no config at {self.path} ({e.strerror}): --config PATH, or see the tool's docstring") from e
+        except ValueError as e:
+            raise Usage(f"{self.path} is not JSON: {e}") from e
+        if not isinstance(raw, dict) or not isinstance(raw.get("sets"), list) or not raw.get("destination"):
+            raise Usage(f'{self.path}: needs "destination" and a list of "sets"')
+        self.dest = self.place(raw["destination"])
+        self.state = self.place(raw["state"]) if raw.get("state") else os.path.dirname(self.path)
+        cache = raw.get("cache") or os.environ.get("TRAMDATA_CACHE")
+        self.cache = self.place(cache) if cache else None
+        try:
+            self.settle = float(raw.get("settle_seconds", 60))
+            self.scrub = int(float(raw.get("scrub_gb", 2)) * 1e9)
+            self.gone_runs, self.gone_hours = int(raw.get("gone_runs", 2)), float(raw.get("gone_hours", 20))
+        except (TypeError, ValueError) as e:
+            raise Usage(f"{self.path}: {e}") from e
+        self.links = raw.get("links")
+        if self.links not in (None, True, False):
+            raise Usage(f'{self.path}: "links" is true, false or left out')
+        everywhere = self.globs(raw, "exclude", "the config")
+        self.sets = []
+        for s in raw["sets"]:
+            if not isinstance(s, dict) or not re.fullmatch(r"[A-Za-z0-9][\w.-]*", str(s.get("name", ""))):
+                raise Usage(f'{self.path}: a set needs a "name" of letters, digits, ".", "_" and "-"')
+            name = s["name"]
+            if s.get("mode") not in MODES or not s.get("root"):
+                raise Usage(f'{self.path}: set {name} needs a "root" and a "mode" of {", ".join(MODES)}')
+            if fold(name) in {fold(o.name) for o in self.sets}:
+                raise Usage(f"{self.path}: two sets are named {name}")
+            if s.get("history", True) not in (True, False):
+                raise Usage(f'{self.path}: "history" of {name} is true or false')
+            self.sets.append(argparse.Namespace(
+                name=name, mode=s["mode"], root=self.place(s["root"]), history=s.get("history", True),
+                include=Globs(self.globs(s, "include", name)), skip=Globs(self.globs(s, "skip", name)),
+                exclude=Globs(self.globs(s, "exclude", name) + everywhere)))
+        self.by_name = {s.name: s for s in self.sets}
+
+    def place(self, text):
+        p = os.path.expanduser(os.path.expandvars(str(text)))
+        if re.search(r"%\w+%|\$\w+|\$\{", p):
+            raise Usage(f"{self.path}: {text} names an environment variable that is not set")
+        return os.path.abspath(p)
+
+    def globs(self, where, key, name):
+        v = where.get(key, [])
+        if not isinstance(v, list) or not all(isinstance(p, str) and p for p in v):
+            raise Usage(f'{self.path}: "{key}" of {name} is a list of patterns')
+        return v
+
+
+class Gh:
+    """The newest release of a checkout's GitHub repository, through the `gh` command (the repository is the
+    checkout's origin). Unavailable says why it cannot: the set is then skipped. The tests give a fetcher of their own."""
+
+    def run(self, root, *args):
+        gh = shutil.which("gh")
+        if not gh:
+            raise Unavailable("gh is not on PATH")
+        try:
+            r = subprocess.run([gh, *args], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=1800, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise Unavailable(f"gh did not answer ({e})") from e
+        if r.returncode:
+            raise Unavailable(f"gh refused ({(r.stderr.strip().splitlines() or ['no reason given'])[-1]})")
+        return r.stdout
+
+    def latest(self, root):
+        """(tag, [(file name, size)]) of the newest release, a pre-release too (`gh release view` alone knows only
+        a full release, and the alphas are none); (None, []) while the repository has no release."""
+        try:
+            tags = json.loads(self.run(root, "release", "list", "--limit", "1", "--exclude-drafts", "--json", "tagName"))
+            if not tags:
+                return None, []
+            o = json.loads(self.run(root, "release", "view", tags[0]["tagName"], "--json", "tagName,assets"))
+            return o["tagName"], [(a["name"], a["size"]) for a in o["assets"]]
+        except (ValueError, KeyError, TypeError) as e:
+            raise Unavailable(f"gh's answer was not understood ({e})") from e
+
+    def download(self, root, tag, folder):
+        self.run(root, "release", "download", tag, "--dir", folder)
+
+
+def restore_text(cfg, when):
+    """RESTORE.md: how each set goes back by hand."""
+    out = ["# Restoring from this backup", "",
+           f"Written by `tools/backup.py` of the Prague tram simulator at each run (this one: {when}).",
+           "Everything here is plain files: copy them back with the file manager. Nothing needs the tool.", "",
+           "- `current/<set>/`: each set as it was at the last run.",
+           "- `history/<day>/<set>/`: what a file held before it changed or went, moved here on that day (a second",
+           "  time that day: `name.2`). A file the nightly check found damaged is kept as `name.corrupt`.",
+           "- `git/<set>.git`: a bare mirror of the repository, never pruned.",
+           "- `logs/<day>.log`: what each run did. `index.sqlite` and `config.json`: the tool's index and the config",
+           "  of the last run (the sets and where they came from).", "",
+           "For an earlier state of a file look through `history/` from the day wanted onwards: the first copy found",
+           "is what the file held then; none there means `current/` has it unchanged.", "",
+           "## The sets", ""]
+    for s in cfg.sets:
+        if s.mode == "tree":
+            out += [f"- **{s.name}**: copy `current/{s.name}/` back to `{s.root}`."
+                    + ("" if s.history else " Only the last state of a changed file is kept (no history).")]
+        elif s.mode == "git":
+            out += [f"- **{s.name}**: `git clone git/{s.name}.git` gives the repository of `{s.root}` with its branches;",
+                    f"  `git --git-dir=git/{s.name}.git for-each-ref` lists every ref the machine had (other clones'",
+                    "  remote branches, stashes), `git reflog` there what a ref held before a fetch replaced it.",
+                    "  Point the clone's `origin` back at GitHub afterwards (`git remote set-url origin URL`)."]
+        elif s.mode == "release":
+            out += [f"- **{s.name}**: `current/{s.name}/<tag>/` holds a release's files as GitHub published them."]
+        elif s.mode == "work":
+            out += [f"- **{s.name}** (uncommitted work of the checkouts under `{s.root}`): in a checkout at the commit",
+                    f"  the first line of `current/{s.name}/<checkout>/{PATCH}` names, `git apply {PATCH}`",
+                    "  brings the changes back; copy what is under `untracked/` into the checkout's root."]
+        else:
+            what = "the files a checkout built and had not published" if s.mode == "data" else "each checkout's scratch"
+            out += [f"- **{s.name}** ({what}): copy `current/{s.name}/<checkout>/` into that checkout's",
+                    f"  `{SUB[s.mode]}/` under `{s.root}`. A checkout that is gone has its files under `history/`."]
+    out += ["", "## raw/ and data/ into a checkout", "",
+            "1. Copy the set holding `raw/` into the checkout as `raw/` and the one holding `data/` as `data/`. Keep the",
+            "   checkout's own `data/truth.json` and `data/MANIFEST.json`: they are in git.",
+            "2. `python -I tools/snapshot.py status` compares every file with the checkout's snapshot and manifest. It",
+            "   ends in `raw/ matches` and `data: 0 differences` when the checkout is at the commit the files go with;",
+            "   what it lists otherwise belongs to another commit or was a local build.",
+            "3. With the machine cache set up again (`TRAMDATA_CACHE`), `python -I tools/snapshot.py fetch` and",
+            "   `python -I tools/snapshot.py data-fetch` take the matching files into it without downloading them and",
+            "   fetch only what differs; `python -I tools/snapshot.py relink` swaps the copies in other checkouts for links.", "",
+            "## The tool's own index", "",
+            "After a lost disk, put `config.json` back where the tool looks for it (its docstring says where) and run",
+            "`python -I tools/backup.py --reindex`: it takes `index.sqlite` from here and checks it against `current/`,",
+            "so the next run copies only what changed.", ""]
+    return "\n".join(out)
+
+
+class Backup:
+    """One run or plan. links: whether the destination hard-links (None: tried there once); fetch: where a release
+    comes from (Gh); clock and today: the time and the day's name, for the tests."""
+
+    def __init__(self, cfg, out=None, plan=False, fast=False, verbose=False, links=None, fetch=None, clock=time.time,
+                 today=None):
+        self.cfg, self.out, self.plan, self.fast, self.verbose = cfg, out or sys.stdout, plan, fast, verbose
+        self.links = cfg.links if links is None else links
+        self.fetch = fetch or Gh()
+        self.clock, self.start = clock, clock()
+        self.day = today or time.strftime("%Y-%m-%d", time.localtime(self.start))
+        self.current = os.path.join(cfg.dest, "current")
+        self.avoid = {os.path.normcase(cfg.dest), os.path.normcase(cfg.state)}  # (never a source: itself, its state)
+        self.tables, self.t = [], None
+        self.db = self.log = None
+        self.seen = {}      # (a file with other links, by identity, size and time: its hash, read once a run)
+        self.made = set()   # (the destination's folders made this run)
+        self.ids = None     # (the identities of the cache's files, once a run)
+        self.cands = []     # (a plan's files to copy, judged together at its end)
+        self.changes, self.saved = 0, self.start
+        self.dest_fails = 0
+
+    # ------------------------------------------------------------------ saying
+    def say(self, line):
+        print(line, file=self.out)
+        if self.log:
+            self.log.write(f"{time.strftime('%H:%M:%S')} {line}\n")
+
+    def detail(self, kind, line):
+        """A file's line: in the log (a set's first DETAIL of a kind), on the screen with -v."""
+        n = self.t["lines"][kind] = self.t["lines"].get(kind, 0) + 1
+        if self.verbose:
+            print(f"  {kind} {line}", file=self.out)
+        if self.log and n <= DETAIL:
+            self.log.write(f"{time.strftime('%H:%M:%S')}   {kind} {line}\n" if n < DETAIL else
+                           f"{time.strftime('%H:%M:%S')}   {kind}: more lines of {self.t['name']} are counted only\n")
+
+    def problem(self, line):
+        """A failure's line: counted, in the log, and a set's first SHOWN on the screen."""
+        self.t["fail"] += 1
+        if self.log:
+            self.log.write(f"{time.strftime('%H:%M:%S')}   FAILED {line}\n")
+        if self.t["fail"] <= SHOWN or self.verbose:
+            print(f"  FAILED {line}" if self.t["fail"] < SHOWN or self.verbose else
+                  f"  … more failures of {self.t['name']} are in the log", file=self.out)
+
+    def table(self, name):
+        self.t = dict.fromkeys(("files", "bytes", "copy", "copy_b", "link", "link_b", "dup", "dup_b", "hist", "same",
+                                "skip", "wait", "fail", "verified", "verified_b", "repaired"), 0)
+        self.t.update(name=name, lines={})
+        self.tables.append(self.t)
+        return self.t
+
+    def header(self):
+        a, b = ("to copy", "duplicates") if self.plan else ("copied", "linked")
+        same, bad = ("already there", "unreadable") if self.plan else ("same", "failed")
+        self.say(f"{'set':<{NAME}}{'files':>8}{'size':>10}  {a:>18}  {b:>18}  {'to history':>10}  {same:>13}  {'skipped':>7}  {bad:>10}")
+
+    def line(self, t):
+        both = lambda n, b: f"{t[n]:>7} {size(t[b]):>10}"  # noqa: E731
+        self.say(f"{t['name']:<{NAME}}{t['files']:>8}{size(t['bytes']):>10}  {both('copy', 'copy_b')}  {both('link', 'link_b')}  "
+                 f"{t['hist']:>10}  {t['same']:>13}  {t['skip']:>7}  {t['fail']:>10}"
+                 + (f"  ({t['wait']} of checkouts that went: to history at a later run)" if t["wait"] else ""))
+
+    # ------------------------------------------------------------------ the index
+    def open_index(self):
+        path = os.path.join(self.cfg.state, "index.sqlite")
+        if not self.plan:
+            self.db = sqlite3.connect(path)
+            self.db.executescript(SCHEMA)
+        elif os.path.exists(path):  # (a plan writes nothing: the index is opened for reading only)
+            self.db = sqlite3.connect(pathlib.Path(path).as_uri() + "?mode=ro", uri=True)
+            try:
+                self.db.execute("SELECT 1 FROM files, gone LIMIT 1").fetchall()
+            except sqlite3.Error as e:
+                raise Usage(f"the index {path} cannot be read ({e}): a run or --reindex mends it") from e
+        else:
+            self.db = sqlite3.connect(":memory:")
+            self.db.executescript(SCHEMA)
+
+    def rows(self, name):
+        """{path: Row} of a set: its paths start with "<name>/" ("0" is the character after "/")."""
+        q = self.db.execute(f"SELECT {COLUMNS} FROM files WHERE path >= ? AND path < ?", (name + "/", name + "0"))
+        return {r[0]: Row(*r) for r in q}
+
+    def tick(self):
+        """The index is committed every 200 changes or 5 s: a killed run loses at most that, and finds those files
+        in the destination again (put_once's adoption) instead of copying them."""
+        self.changes += 1
+        if self.changes >= 200 or self.clock() - self.saved >= 5:
+            self.db.commit()
+            self.changes, self.saved = 0, self.clock()
+
+    def record(self, key, st, sha, lid=None, verified=None):
+        now = self.clock()
+        self.db.execute(f"INSERT OR REPLACE INTO files({COLUMNS}) VALUES(?,?,?,?,?,?,?,NULL)",
+                        (key, st.st_size, st.st_mtime_ns, sha, now, now if verified is None else verified, lid))
+        self.tick()
+
+    def holder(self, sha, n, key):
+        """A path of the backup that holds this content and was not found damaged: the newest (it has the fewest links)."""
+        r = self.db.execute(f"SELECT {COLUMNS}, rowid FROM files WHERE sha256=? AND size=? AND bad IS NULL AND path<>? "
+                            "ORDER BY copied DESC LIMIT 1", (sha, n, key)).fetchone()
+        return (Row(*r[:8]), r[8]) if r else None
+
+    # ------------------------------------------------------------------ the destination's files
+    def cur(self, key):
+        return os.path.join(self.current, *key.split("/"))
+
+    def folder_for(self, path):
+        """The folder of a file of the destination, made once a run; never the destination itself: a share that
+        dropped must not come back as a local folder."""
+        d = os.path.dirname(path)
+        if d not in self.made:
+            if not os.path.isdir(lp(self.cfg.dest)):
+                raise Dest("the destination is not there")
+            with dest():
+                os.makedirs(lp(d), exist_ok=True)
+            self.made.add(d)
+
+    def flight(self, part):
+        """The copy under way, named in the state folder before it exists: the next run removes a dead run's."""
+        with open(os.path.join(self.cfg.state, "inflight"), "w", encoding="utf-8") as f:
+            f.write(part)
+        return part
+
+    def clean_parts(self):
+        note = os.path.join(self.cfg.state, "inflight")
+        try:
+            with open(note, encoding="utf-8") as f:
+                part = f.read().strip()
+        except OSError:
+            return
+        inside = os.path.normcase(os.path.abspath(part)).startswith(os.path.normcase(self.cfg.dest) + os.sep)
+        if PART.search(part) and inside and os.path.lexists(lp(part)):
+            with contextlib.suppress(OSError):
+                os.remove(lp(part))
+                self.say(f"removed the part an earlier run left: {os.path.relpath(part, self.cfg.dest)}")
+        with contextlib.suppress(OSError):
+            os.remove(note)
+
+    def drop_part(self, part):
+        with contextlib.suppress(OSError):
+            os.remove(lp(part))
+
+    def probe(self):
+        """Whether the destination hard-links: tried in a folder of its own, removed again."""
+        d = os.path.join(self.cfg.dest, f".probe-{os.getpid()}")
+        a, b = os.path.join(d, "a"), os.path.join(d, "b")
+        try:
+            os.mkdir(d)
+            with open(a, "wb") as f:
+                f.write(b"link?")
+            os.link(a, b)
+            return os.path.samefile(a, b)
+        except OSError:
+            return False
+        finally:
+            for p in (b, a):
+                with contextlib.suppress(OSError):
+                    os.remove(p)
+            with contextlib.suppress(OSError):
+                os.rmdir(d)
+
+    def history_path(self, key, corrupt=False):
+        p = os.path.join(self.cfg.dest, "history", self.day, *key.split("/")) + (".corrupt" if corrupt else "")
+        q, n = p, 1
+        while os.path.lexists(lp(q)):  # (the day's earlier one keeps the name)
+            n += 1
+            q = f"{p}.{n}"
+        return q
+
+    def retire(self, key, dst, dst_st, row):
+        """What the destination holds at dst goes to history before its place is taken, and out of the index."""
+        if dst_st is not None:
+            with dest():
+                q = self.history_path(key, corrupt=bool(row and row.bad == "mismatch"))
+                self.folder_for(q)
+                os.replace(lp(dst), lp(q))
+            self.t["hist"] += 1
+            self.detail("history", f"{key} -> {os.path.relpath(q, self.cfg.dest)}")
+        elif row and not row.bad:
+            self.detail("missing", f"{key} was not in the destination any more")
+        if row:
+            self.db.execute("DELETE FROM files WHERE path=?", (key,))
+
+    def make_way(self, key, dst, dst_st, row):
+        """Before a new version takes dst: the earlier one to history, but in a set with "history": false, whose
+        earlier version the rename replaces (a damaged file is kept there too: it is evidence)."""
+        s = self.cfg.by_name.get(key.split("/", 1)[0])
+        if s is None or s.history or (row and row.bad == "mismatch"):
+            self.retire(key, dst, dst_st, row)
+
+    def copy(self, src, part):
+        """src into part, hashed as it is read; flushed to the disk before it is closed."""
+        h = hashlib.sha256()
+        with open(lp(src), "rb") as f:
+            with dest():
+                g = open(lp(part), "wb")
+            try:
+                while b := f.read(CHUNK):
+                    h.update(b)
+                    with dest():
+                        g.write(b)
+                with dest():
+                    g.flush()
+                    os.fsync(g.fileno())
+            finally:
+                with dest():
+                    g.close()
+        return h.hexdigest()
+
+    def source_sha(self, src, st):
+        """The source's hash, read at the size and time of st: Busy when it changed meanwhile."""
+        sha = sha_of(src)
+        now = os.stat(lp(src))
+        if (now.st_size, now.st_mtime_ns) != (st.st_size, st.st_mtime_ns):
+            raise Busy("changed while it was read")
+        return sha
+
+    def store(self, key, src, st, dst, dst_st, row, sha):
+        """The file into the backup at dst: linked to its content where the backup has it, else copied; what dst held
+        goes to history first. "link" or "copy"."""
+        other = self.holder(sha, st.st_size, key) if sha and st.st_size else None
+        part = f"{dst}.part-{os.getpid()}"
+        if other and self.links:
+            self.flight(part)
+            self.folder_for(dst)
+            try:
+                os.link(lp(self.cur(other[0].path)), lp(part))
+            except OSError:  # (all the links its disk allows, or the file is not there: a copy instead)
+                pass
+            else:
+                try:
+                    self.make_way(key, dst, dst_st, row)
+                    with dest():
+                        os.replace(lp(part), lp(dst))
+                except Dest:
+                    self.drop_part(part)
+                    raise
+                lid = other[0].lid if other[0].lid is not None else other[1]
+                self.db.execute("UPDATE files SET lid=? WHERE rowid=?", (lid, other[1]))
+                self.record(key, st, sha, lid, other[0].verified)  # (the content was not read again: its last check stands)
+                return "link"
+        self.flight(part)
+        self.folder_for(dst)
+        try:
+            got = self.copy(src, part)
+            now = os.stat(lp(src))
+            if (now.st_size, now.st_mtime_ns) != (st.st_size, st.st_mtime_ns) or (sha and got != sha):
+                raise Busy("changed while it was copied")
+            with dest():
+                if sha_of(part) != got:
+                    raise OSError("the copy read back differs from what was written")
+                os.utime(lp(part), ns=(st.st_atime_ns, st.st_mtime_ns))
+            self.make_way(key, dst, dst_st, row)
+            with dest():
+                os.replace(lp(part), lp(dst))
+        except BaseException:
+            self.drop_part(part)
+            raise
+        if st.st_nlink > 1 and st.st_ino:
+            self.seen[(st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)] = got
+        if other:
+            self.t["dup"] += 1
+            self.t["dup_b"] += st.st_size
+        self.record(key, st, got)
+        return "copy"
+
+    def dest_stat(self, dst):
+        try:
+            with dest():
+                return os.stat(lp(dst))
+        except Dest as e:
+            if not isinstance(e.__cause__, FileNotFoundError):
+                raise
+            return None
+
+    def put_once(self, key, src, st, row):
+        dst = self.cur(key)
+        ident = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns) if st.st_nlink > 1 and st.st_ino else None
+        sha = self.seen.get(ident)
+        dst_st = self.dest_stat(dst)
+        # (a file the destination has at the source's size and time, unknown to the index or known otherwise: copied
+        # by a run that was killed before its index was saved, or the index was rebuilt. Read there, not copied again)
+        adopt = (dst_st is not None and dst_st.st_size == st.st_size and abs(dst_st.st_mtime - st.st_mtime) <= 2
+                 and (row is None or row.bad is None))
+        if sha is None and (adopt or (row and row.size == st.st_size) or
+                            self.db.execute("SELECT 1 FROM files WHERE size=? LIMIT 1", (st.st_size,)).fetchone()):
+            sha = self.source_sha(src, st)  # (only where the same size is known: a new size is hashed by its copy)
+            if ident:
+                self.seen[ident] = sha
+        if sha and dst_st is not None:
+            if row and row.sha == sha and not row.bad:  # (touched: the same content at a new time)
+                self.db.execute("UPDATE files SET size=?, mtime=? WHERE path=?", (st.st_size, st.st_mtime_ns, key))
+                self.tick()
+                return "same"
+            if adopt:
+                with dest():
+                    there = sha_of(dst)
+                if there == sha:
+                    self.record(key, st, sha)
+                    return "same"
+        return self.store(key, src, st, dst, dst_st, row, sha)
+
+    def put(self, key, src, st, row):
+        """One new or changed file: "copy", "link" or "same". Busy when it changed or went twice while read."""
+        for again in (False, True):
+            try:
+                return self.put_once(key, src, st, row)
+            except (Busy, FileNotFoundError) as e:
+                if again:
+                    raise Busy(str(e) if isinstance(e, Busy) else "went while it was read") from e
+                try:
+                    st = os.stat(lp(src))
+                except OSError:
+                    raise Busy("went while it was read") from e
+
+    def attempt(self, key, n, action):
+        """One file's step with its outcome counted: copied, linked, the same, left for the next run, or failed."""
+        t = self.t
+        try:
+            what = action()
+        except (Busy, Unavailable) as e:
+            t["skip"] += 1
+            self.detail("busy", f"{key} {e}: next run")
+        except Dest as e:
+            self.refused(key, e)
+        except OSError as e:
+            self.problem(f"{key}: cannot be read ({e.strerror or e})")
+        else:
+            t[what] += 1
+            if what != "same":
+                t[what + "_b"] += n
+                self.detail(what, key)
+
+    def refused(self, key, e):
+        """The destination refused a file: counted; a destination that went (a share dropped) ends the run instead
+        of failing every file after it."""
+        self.problem(f"{key}: the destination: {e}")
+        self.dest_fails += 1
+        if self.dest_fails >= 10 or not os.path.isdir(lp(self.cfg.dest)):
+            raise Away("the destination does not answer any more") from e
+
+    # ------------------------------------------------------------------ the sets
+    def units(self, s):
+        """[(unit, folder)] of a set: ("", root) for a tree; else each checkout by its name, with its reports/ or
+        data/, or itself for its uncommitted work."""
+        if not os.path.isdir(lp(s.root)):
+            raise Unavailable(f"{s.root} is not there")
+        if s.mode == "tree":
+            return [("", s.root)]
+        sub, mark = SUB.get(s.mode, ""), "tools" if s.mode in SUB else ".git"
+        if os.path.exists(os.path.join(s.root, mark)):  # (the root is a checkout itself)
+            names, parent = [os.path.basename(s.root)], os.path.dirname(s.root)
+        else:
+            try:
+                with os.scandir(lp(s.root)) as it:
+                    names = sorted(e.name for e in it if e.is_dir(follow_symlinks=False) and not e.is_junction())
+            except OSError as e:
+                raise Unavailable(f"{s.root} cannot be listed ({e.strerror or e})") from e
+            parent = s.root
+        return [(n, os.path.join(parent, n, sub) if sub else os.path.join(parent, n)) for n in names
+                if not s.skip.hit(n, n) and os.path.exists(os.path.join(parent, n, mark))
+                and os.path.isdir(os.path.join(parent, n, sub))]
+
+    def published(self, st):
+        """Whether a checkout's data file is a link into the machine cache: the same file as one there, by identity
+        (more links alone do not say whose). The cache's files are looked at once a run."""
+        if st.st_nlink < 2:
+            return False
+        if self.ids is None:
+            if not self.cfg.cache or not os.path.isdir(self.cfg.cache):
+                raise NoCache(f"the machine cache ({self.cfg.cache or 'TRAMDATA_CACHE is not set'}) is not there: "
+                              "a link into it cannot be told from a local file")
+            self.ids = set()
+            for sub in CACHE_CONTENT:
+                d = os.path.join(self.cfg.cache, sub)
+                if os.path.isdir(d):
+                    self.ids.update((c.st_dev, c.st_ino) for _, _, c in walk(d, Globs(), Globs()))
+        return (st.st_dev, st.st_ino) in self.ids
+
+    def work(self, s, unit, root, entries, gen):
+        """A checkout's uncommitted work into the scan: its untracked files that git does not ignore, as files; and
+        its changes against HEAD as a patch that is made, not found (gen: its size, hash and maker)."""
+        git = shutil.which("git")
+        if not git:
+            raise Unavailable("git is not on PATH")
+        env = {**os.environ, **QUIET}
+        try:
+            r = subprocess.run([git, "-C", root, "ls-files", "--others", "--exclude-standard", "-z"], capture_output=True,
+                               env=env, timeout=900, stdin=subprocess.DEVNULL)
+            head = subprocess.run([git, "-C", root, "rev-parse", "HEAD", "--abbrev-ref", "HEAD"], capture_output=True,
+                                  env=env, timeout=60, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise Unavailable(f"git did not answer in {root} ({e})") from e
+        if r.returncode or head.returncode:
+            why = (r.stderr or head.stderr).decode("utf-8", "replace").strip().splitlines() or ["no reason given"]
+            raise Unavailable(f"git refused in {root} ({why[-1]})")
+        for rel in r.stdout.decode("utf-8", "surrogateescape").split("\0"):
+            if not rel or s.exclude.takes(rel) or (s.include and not s.include.takes(rel)):
+                continue
+            path = os.path.join(root, *rel.split("/"))
+            with contextlib.suppress(OSError):
+                st = os.lstat(lp(path))
+                if stat_.S_ISREG(st.st_mode) and not PART.search(rel):
+                    entries[f"{s.name}/{unit}/untracked/{rel}"] = (path, os.stat(lp(path)))
+        first = ("# git diff HEAD --binary at " + " ".join(head.stdout.decode("utf-8", "replace").split()) + "\n").encode()
+
+        def make(to=None):
+            """(size, hash) of the patch, written to `to` when given; (0, None) for no change."""
+            p = subprocess.Popen([git, "-C", root, "diff", "HEAD", "--binary", "--no-color", "--no-ext-diff"], env=env,
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+            h, n, f = hashlib.sha256(first), len(first), None
+            try:
+                b = p.stdout.read(CHUNK)
+                if not b:
+                    n = 0
+                elif to:
+                    f = open(to, "wb")
+                    f.write(first)
+                while b:
+                    h.update(b)
+                    n += len(b)
+                    if f:
+                        f.write(b)
+                    b = p.stdout.read(CHUNK)
+            finally:
+                if f:
+                    f.close()
+                p.stdout.close()
+                if p.wait():
+                    raise Unavailable(f"git diff HEAD failed in {root}")
+            return n, h.hexdigest() if n else None
+
+        n, sha = make()
+        if n:
+            gen[f"{s.name}/{unit}/{PATCH}"] = (n, sha, make)
+
+    def source_of(self, key):
+        """Where the file of an index path lies in its source, by the config; None when there is no such file (a set
+        no longer in the config, a patch, a release's file)."""
+        name, _, rest = key.partition("/")
+        s = self.cfg.by_name.get(name)
+        if s is None or s.mode in ("git", "release"):
+            return None
+        if s.mode == "tree":
+            return os.path.join(s.root, *rest.split("/"))
+        unit, _, rel = rest.partition("/")
+        mark = "tools" if s.mode in SUB else ".git"
+        if os.path.exists(os.path.join(s.root, mark)):
+            if fold(unit) != fold(os.path.basename(s.root)):
+                return None
+            base = s.root
+        else:
+            base = os.path.join(s.root, unit)
+        if s.mode == "work":
+            return os.path.join(base, *rel.split("/")[1:]) if rel.startswith("untracked/") else None
+        return os.path.join(base, SUB[s.mode], *rel.split("/"))
+
+    def vanished(self, name, unit):
+        """Whether a checkout that is not there any more is gone for good: at its gone_runs-th run without it, and
+        gone_hours after the first (a worktree being moved, a parent listed while a disk came up, are back by then)."""
+        now = self.clock()
+        r = self.db.execute("SELECT first, runs FROM gone WHERE aset=? AND unit=?", (name, unit)).fetchone()
+        first, runs = (r[0], r[1] + 1) if r else (now, 1)
+        gone = runs >= self.cfg.gone_runs and now - first >= self.cfg.gone_hours * 3600
+        if not self.plan:
+            if gone:
+                self.db.execute("DELETE FROM gone WHERE aset=? AND unit=?", (name, unit))
+            else:
+                self.db.execute("INSERT OR REPLACE INTO gone VALUES(?,?,?,?)", (name, unit, first, runs))
+        return gone
+
+    def do_set(self, s):
+        t = self.table(s.name)
+        rows = self.rows(s.name)
+        entries, gen, lost = {}, {}, []
+        try:
+            units = self.units(s)
+            for unit, folder in units:
+                under, why = [], "cannot be read"
+                try:
+                    if s.mode == "work":
+                        self.work(s, unit, folder, entries, gen)
+                    else:
+                        for rel, path, st in walk(folder, s.include, s.exclude, self.avoid, under):
+                            if s.mode != "data" or not self.published(st):
+                                entries[f"{s.name}/{unit}/{rel}" if unit else f"{s.name}/{rel}"] = (path, st)
+                except NoCache:
+                    raise  # (every checkout of the set is judged by the cache)
+                except Unavailable as e:
+                    if not unit:
+                        raise
+                    under.append("")  # (a checkout that cannot be read: its files are not gone)
+                    why = str(e)
+                for d in under:
+                    lost.append(f"{unit}/{d}".strip("/"))
+                    self.problem(f"{s.name}/{lost[-1]}: {why}: what the backup holds of it is left as it is")
+            if s.mode == "tree" and rows and not entries and not os.listdir(lp(s.root)):
+                raise Unavailable(f"{s.root} is empty while the backup holds {len(rows)} files of it (a disk that is "
+                                  "not mounted reads so)")
+        except Unavailable as e:
+            self.problem(f"{s.name}: {e}: nothing of it is changed")
+            return
+        now, todo, made = self.clock(), [], []
+        for key, (path, st) in entries.items():
+            t["files"] += 1
+            t["bytes"] += st.st_size
+            row = rows.get(key)
+            if row and row.size == st.st_size and row.mtime == st.st_mtime_ns:
+                t["same"] += 1
+            elif 0 <= now - st.st_mtime < self.cfg.settle:
+                t["skip"] += 1
+                self.detail("recent", f"{key} changed in the last {self.cfg.settle:.0f} s: next run")
+            else:
+                todo.append((key, path, st, row))
+        for key, (n, sha, make) in gen.items():  # (a patch is known by its content: it has no file to look at)
+            t["files"] += 1
+            t["bytes"] += n
+            row = rows.get(key)
+            if row and row.sha == sha and not row.bad:
+                t["same"] += 1
+            elif self.plan:
+                t["copy"] += 1
+                t["copy_b"] += n
+                self.detail("copy", key)
+            else:
+                made.append((key, n, make, row))
+        live, went, gone = {u for u, _ in units}, {}, []
+        for key in rows:
+            if key in entries or key in gen:
+                continue
+            rest = key[len(s.name) + 1:]
+            if any(not d or rest == d or rest.startswith(d + "/") for d in lost):
+                continue
+            unit = rest.split("/", 1)[0]
+            if s.mode != "tree" and unit not in live:
+                went.setdefault(unit, []).append(key)
+            else:
+                gone.append(key)
+        for unit, keys in went.items():
+            if self.vanished(s.name, unit):
+                gone += keys
+            else:
+                t["wait"] += len(keys)
+        if s.mode != "tree" and not self.plan:
+            self.db.executemany("DELETE FROM gone WHERE aset=? AND unit=?", [(s.name, u) for u in live])
+        if self.plan:
+            self.cands += [(t, *c) for c in todo]
+            t["hist"] += len(gone)
+            for key in gone:
+                self.detail("history", key)
+            return
+        for key, path, st, row in todo:
+            self.attempt(key, st.st_size, lambda: self.put(key, path, st, row))  # noqa: B023 (called at once)
+        staged = os.path.join(self.cfg.state, f"staged-{os.getpid()}")
+        for key, n, make, row in made:
+            def patch():
+                make(staged)  # noqa: B023 (called at once)
+                dst = self.cur(key)  # noqa: B023
+                return self.store(key, staged, os.stat(staged), dst, self.dest_stat(dst), row, None)  # noqa: B023
+            try:
+                self.attempt(key, n, patch)
+            finally:
+                with contextlib.suppress(OSError):
+                    os.remove(staged)
+        lower = {k.lower() for k in entries} if gone else ()
+        for key in gone:
+            dst = self.cur(key)
+            try:
+                with dest():
+                    if key.lower() in lower:
+                        # (renamed in its letters' case only: where the destination does not tell the two apart, the
+                        # file under the new name is this one, and stays)
+                        new = next(k for k in entries if k.lower() == key.lower())
+                        if os.path.exists(lp(self.cur(new))) and os.path.samefile(lp(dst), lp(self.cur(new))):
+                            self.db.execute("DELETE FROM files WHERE path=?", (key,))
+                            continue
+                    dst_st = os.stat(lp(dst)) if os.path.lexists(lp(dst)) else None
+                self.retire(key, dst, dst_st, rows[key])
+                self.tick()
+            except Dest as e:
+                self.refused(key, e)
+        self.db.commit()
+        self.line(t)
+
+    def release(self, s):
+        """The newest release's files, once per tag: asked of GitHub only while the index lacks one of them."""
+        t = self.table(s.name)
+        rows = self.rows(s.name)
+        if self.plan:
+            held = sorted({k.split("/")[1] for k in rows})
+            self.say(f"{s.name:<{NAME}}the newest release of {s.root}: asked by a run (held: {', '.join(held) or 'none'})")
+            return
+        tmp = os.path.join(self.cfg.state, f"release-{os.getpid()}")
+        try:
+            tag, files = self.fetch.latest(s.root)
+            if tag is None:
+                self.say(f"{s.name:<{NAME}}the repository has no release")
+                return
+            folder = re.sub(r"[^\w.-]", "_", tag)
+            need = [(n, z) for n, z in files if (r := rows.get(f"{s.name}/{folder}/{n}")) is None or r.size != z or r.bad]
+            t["files"], t["bytes"] = len(files), sum(z for _, z in files)
+            t["same"] = len(files) - len(need)
+            if need:
+                self.fetch.download(s.root, tag, tmp)
+            for n, _ in need:
+                key, path = f"{s.name}/{folder}/{n}", os.path.join(tmp, n)
+                self.attempt(key, os.path.getsize(path), lambda: self.put(key, path, os.stat(path), rows.get(key)))  # noqa: B023
+        except (Unavailable, OSError) as e:  # (no gh, no network, a refusal: the night's backup does not fail for it)
+            t["skip"] += 1
+            self.say(f"{s.name:<{NAME}}skipped: {e}")
+            return
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        self.db.commit()
+        self.line(t)
+
+    def judge_plan(self):
+        """A plan's files to copy, told apart without a destination: a file is a duplicate when its content is in the
+        index or in an earlier file of the plan. Only files that share their size with another can be, and only
+        those are read (once per file, however many links it has); --fast reads none and goes by name and size."""
+        by = {}
+        for c in self.cands:
+            by.setdefault(c[3].st_size, []).append(c)
+        read = 0
+        for n, group in by.items():
+            idents = [(st.st_dev, st.st_ino) if st.st_nlink > 1 and st.st_ino else key for _, key, _, st, _ in group]
+            known = {r[0]: r[1] for r in self.db.execute("SELECT sha256, path FROM files WHERE size=? AND bad IS NULL", (n,))}
+            names = {p.rsplit("/", 1)[-1].lower() for p in known.values()}
+            compare = n > 0 and (len(set(idents)) > 1 or known)
+            shas, have = {}, set(known)
+            for (t, key, path, st, row), ident in zip(group, idents):
+                self.t = t
+                name = key.rsplit("/", 1)[-1].lower()
+                if compare and not self.fast and ident not in shas:
+                    try:
+                        shas[ident] = sha_of(path)
+                        read += st.st_size
+                    except OSError:
+                        shas[ident] = None
+                sha = shas.get(ident)
+                if sha is None:  # (not read: the same file by identity, or with --fast the same name at this size)
+                    dup = n > 0 and (ident in have or (self.fast and name in names))
+                    have.add(ident)
+                    names.add(name)
+                else:
+                    if row and row.sha == sha and not row.bad:
+                        t["same"] += 1
+                        continue
+                    dup = sha in have
+                    have.add(sha)
+                kind = "link" if dup else "copy"
+                t[kind] += 1
+                t[kind + "_b"] += n
+                self.detail("duplicate" if dup else "copy", key)
+        return read
+
+    # ------------------------------------------------------------------ the scrub
+    def scrub(self):
+        t = self.table("(scrub)")
+        get = lambda where, *a: [Row(*r) for r in self.db.execute(f"SELECT {COLUMNS} FROM files WHERE {where}", a)]  # noqa: E731
+        bad = get("bad IS NOT NULL ORDER BY path")
+        todo, used, groups = [], 0, set()
+        if self.cfg.scrub > 0:
+            for r in get("bad IS NULL AND verified < ? ORDER BY verified, path", self.start):
+                if r.lid is not None:  # (paths linked to one file in the destination: read once)
+                    if (r.lid, r.sha) in groups:
+                        continue
+                    groups.add((r.lid, r.sha))
+                if todo and used + r.size > self.cfg.scrub:
+                    break
+                todo.append(r)
+                used += r.size
+        for r in todo:
+            try:
+                with dest():
+                    got = sha_of(self.cur(r.path))
+            except Dest as e:
+                if not isinstance(e.__cause__, FileNotFoundError):
+                    self.refused(r.path, e)
+                    continue
+                got = None
+            same = [r] if r.lid is None else get("lid=? AND sha256=? AND bad IS NULL", r.lid, r.sha)
+            t["verified"] += 1
+            t["verified_b"] += r.size
+            if got == r.sha:
+                self.db.executemany("UPDATE files SET verified=? WHERE path=?", [(self.clock(), m.path) for m in same])
+                continue
+            why = "mismatch" if got else "missing"
+            for m in (same if got else [r]):  # (a damaged file is damaged under each of its names; a missing name is one)
+                self.db.execute("UPDATE files SET bad=? WHERE path=?", (why, m.path))
+                bad.append(m._replace(bad=why))
+        for r in bad:
+            why = "does not hold what was copied" if r.bad == "mismatch" else "is missing in the destination"
+            try:
+                left = self.repair(r)
+            except (Busy, Dest, OSError) as e:
+                left = f"copying it again failed ({getattr(e, 'strerror', None) or e})"
+            if left:
+                self.problem(f"{r.path} {why}: {left}")
+            else:
+                t["repaired"] += 1
+                self.say(f"  {r.path} {why}: copied again from its unchanged source")
+        self.db.commit()
+        if todo or bad:
+            self.say(f"scrub: {t['verified']} files ({size(t['verified_b'])}) read again in the destination, "
+                     f"{len(bad)} damaged or missing, {t['repaired']} copied again")
+
+    def repair(self, r):
+        """A damaged or missing file copied again when its source is still the one that was copied: the indexed size
+        and time, and the recorded hash. Else the reason it is only reported."""
+        src = self.source_of(r.path)
+        try:
+            st = os.stat(lp(src)) if src else None
+        except OSError:
+            st = None
+        if st is None or (st.st_size, st.st_mtime_ns) != (r.size, r.mtime):
+            return "its source has changed or gone since, so it is only reported"
+        if self.source_sha(src, st) != r.sha:
+            return "its source does not hold the recorded content either"
+        dst = self.cur(r.path)
+        with dest():
+            dst_st = os.stat(lp(dst)) if os.path.lexists(lp(dst)) else None
+        self.store(r.path, src, st, dst, dst_st, r, r.sha)
+        return None
+
+    # ------------------------------------------------------------------ git
+    def mirror(self, s):
+        self.table(s.name)
+        git = shutil.which("git")
+        if not git or not os.path.exists(os.path.join(s.root, ".git")):
+            self.problem(f"{s.name}: {'git is not on PATH' if not git else s.root + ' is no checkout'}: no mirror fetched")
+            return
+        if self.plan:
+            self.say(f"{s.name:<{NAME}}git mirror of {s.root}: fetched by a run")
+            return
+        dst, t0 = os.path.join(self.cfg.dest, "git", s.name + ".git"), self.clock()
+        # (safe.directory on these command lines only: a share's files are not this user's, and git refuses them)
+        there = [git, "-c", "safe.directory=*", "-C", dst]
+        run = lambda cmd: subprocess.run(cmd, check=True, capture_output=True, text=True, encoding="utf-8",  # noqa: E731
+                                         errors="replace", timeout=3600, stdin=subprocess.DEVNULL, env={**os.environ, **QUIET})
+        try:
+            if not os.path.isfile(os.path.join(dst, "HEAD")):
+                self.folder_for(dst)
+                run([git, "init", "--bare", "--quiet", dst])
+                for k, v in MIRROR:
+                    run(there + ["config", k, v])
+                head = subprocess.run([git, "-C", s.root, "symbolic-ref", "-q", "HEAD"], capture_output=True, text=True)
+                if head.returncode == 0 and head.stdout.strip():
+                    run(there + ["symbolic-ref", "HEAD", head.stdout.strip()])
+            run(there + ["fetch", "--quiet", s.root, "+refs/*:refs/*"])
+        except subprocess.CalledProcessError as e:
+            self.problem(f"{s.name}: git {e.cmd[5] if len(e.cmd) > 5 else 'init'} failed: {(e.stderr or e.stdout or '').strip()[-300:]}")
+        except (subprocess.TimeoutExpired, OSError, Dest) as e:
+            self.problem(f"{s.name}: the mirror's fetch failed: {e}")
+        else:
+            self.say(f"{s.name:<{NAME}}git mirror fetched in {lasted(self.clock() - t0)}")
+
+    # ------------------------------------------------------------------ a run
+    def put_file(self, src, name):
+        """A file of the tool's own (the index, the config, a log) into the destination's root, whole."""
+        dst = os.path.join(self.cfg.dest, *name.split("/"))
+        part = self.flight(f"{dst}.part-{os.getpid()}")
+        try:
+            self.folder_for(dst)
+            self.copy(src, part)
+            with dest():
+                os.replace(lp(part), lp(dst))
+        except BaseException:
+            self.drop_part(part)
+            raise
+
+    def remember(self, code, line):
+        os.makedirs(self.cfg.state, exist_ok=True)
+        tmp = os.path.join(self.cfg.state, f"last-run.json.{os.getpid()}.part")
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            json.dump({"started": self.start, "ended": self.clock(), "exit": code, "line": line}, f)
+        os.replace(tmp, os.path.join(self.cfg.state, "last-run.json"))
+
+    def total(self, key):
+        return sum(t[key] for t in self.tables)
+
+    def damaged(self):
+        with contextlib.suppress(sqlite3.Error):
+            return self.db.execute("SELECT COUNT(*) FROM files WHERE bad IS NOT NULL").fetchone()[0] if self.db else 0
+        return 0
+
+    def run(self):
+        """A run or a plan; its exit code."""
+        t0 = time.time()
+        cfg = self.cfg
+        there = os.path.isdir(lp(cfg.dest))
+        if self.plan:
+            return self.run_plan(t0, there)
+        if not there:
+            line = f"backup: the destination {cfg.dest} is not there: nothing done"
+            self.remember(3, line)
+            print(line, file=self.out)
+            return 3
+        os.makedirs(cfg.state, exist_ok=True)
+        held, who = lock(os.path.join(cfg.state, "backup.lock"))
+        if held is None:
+            print(f"backup: another run holds the lock ({who}): nothing done", file=self.out)
+            return 1
+        stopped, code = "", 1
+        try:
+            os.makedirs(os.path.join(cfg.state, "logs"), exist_ok=True)
+            self.log = open(os.path.join(cfg.state, "logs", f"{self.day}.log"), "a", encoding="utf-8", newline="\n")
+            self.say(f"backup: run of {time.strftime('%Y-%m-%d %H:%M', time.localtime(self.start))} to {cfg.dest}")
+            self.open_index()
+            self.clean_parts()
+            if self.links is None:
+                self.links = self.probe()
+            self.say("content the backup holds already is " + ("linked" if self.links else "copied: the destination makes no hard links"))
+            self.header()
+            try:
+                for s in cfg.sets:
+                    if s.mode == "release":
+                        self.release(s)
+                    elif s.mode != "git":
+                        self.do_set(s)
+                self.scrub()
+                for s in cfg.sets:
+                    if s.mode == "git":
+                        self.mirror(s)
+                self.finish()
+            except Away as e:
+                stopped = f"; stopped: {e}"
+        except Exception as e:  # (said in the log and the status, not a traceback on a scheduler's hidden screen only)
+            stopped = f"; stopped by {type(e).__name__}: {e}"
+            if self.log:
+                self.log.write(traceback.format_exc())
+        finally:
+            if self.db:
+                with contextlib.suppress(sqlite3.Error):
+                    self.db.commit()
+            bad = self.damaged()
+            line = (f"backup: copied {self.total('copy')} files ({size(self.total('copy_b'))}), linked {self.total('link')} "
+                    f"({size(self.total('link_b'))}), {self.total('hist')} to history, {self.total('skip')} skipped, verified "
+                    f"{self.total('verified')} ({size(self.total('verified_b'))}), {self.total('fail')} failed"
+                    + (f", {size(self.total('dup_b'))} held twice (no links there)" if self.total("dup_b") else "")
+                    + (f", {bad} damaged in the destination" if bad else "")
+                    + f", in {lasted(time.time() - t0)}{stopped}")
+            code = 1 if stopped or bad or self.total("fail") else 0
+            self.say(line)
+            self.remember(code, line)
+            if self.log:
+                self.log.close()
+                self.log = None
+                with contextlib.suppress(Dest, OSError):  # (the day's log beside the backup, whatever the run's end)
+                    self.put_file(os.path.join(cfg.state, "logs", f"{self.day}.log"), f"logs/{self.day}.log")
+            with contextlib.suppress(OSError):
+                os.remove(os.path.join(cfg.state, "inflight"))
+            if self.db:
+                self.db.close()
+            os.close(held)
+        return code
+
+    def finish(self):
+        """RESTORE.md, the config and the index beside the backup: what a restore without this machine needs."""
+        self.table("(end)")
+        cfg = self.cfg
+        tmp = os.path.join(cfg.state, f"index.copy-{os.getpid()}")
+        try:
+            text = os.path.join(cfg.state, "RESTORE.md")
+            with open(text, "w", encoding="utf-8", newline="\n") as f:
+                f.write(restore_text(cfg, time.strftime("%Y-%m-%d %H:%M", time.localtime(self.start))))
+            self.put_file(text, "RESTORE.md")
+            self.put_file(cfg.path, "config.json")
+            self.db.commit()
+            with contextlib.closing(sqlite3.connect(tmp)) as copy:
+                self.db.backup(copy)
+            self.put_file(tmp, "index.sqlite")
+        except (Dest, OSError, sqlite3.Error) as e:
+            self.problem(f"the index, config or RESTORE.md did not reach the destination: {e}")
+        finally:
+            with contextlib.suppress(OSError):
+                os.remove(tmp)
+
+    def run_plan(self, t0, there):
+        self.open_index()
+        try:
+            self.say(f"backup: plan against {self.cfg.dest}" + ("" if there else " (not there now: a run would end at once)")
+                     + "; nothing is written")
+            for s in self.cfg.sets:
+                if s.mode not in ("git", "release"):
+                    self.do_set(s)
+            scanned = time.time() - t0
+            read = self.judge_plan()
+            self.header()
+            for t in list(self.tables):
+                self.line(t)
+            for s in self.cfg.sets:
+                if s.mode == "release":
+                    self.release(s)
+                elif s.mode == "git":
+                    self.mirror(s)
+            copy, dup = self.total("copy_b"), self.total("link_b")
+            self.say(f"backup: plan: to copy {self.total('copy')} files ({size(copy)}), duplicates "
+                     f"{'by name and size' if self.fast else 'by content'} {self.total('link')} ({size(dup)}: linked where the "
+                     f"destination can, else copied too), {self.total('hist')} to history, {self.total('same')} already "
+                     f"there, {self.total('skip')} skipped, {self.total('fail')} unreadable; scanned in {lasted(scanned)}"
+                     + (f", {size(read)} read to compare in {lasted(time.time() - t0 - scanned)}" if not self.fast else ""))
+            return 0
+        finally:
+            self.db.close()
+
+    # ------------------------------------------------------------------ the index again
+    def reindex(self):
+        """The local index made again from the destination: its own copy of the index where the local one is lost,
+        then current/ listed against it. A file the index does not know, or knows at another size, is read and
+        hashed; a path whose file is not there is dropped. Parts that dead runs left are removed."""
+        cfg = self.cfg
+        if not os.path.isdir(lp(cfg.dest)):
+            print(f"backup: the destination {cfg.dest} is not there: nothing done", file=self.out)
+            return 3
+        os.makedirs(cfg.state, exist_ok=True)
+        held, who = lock(os.path.join(cfg.state, "backup.lock"))
+        if held is None:
+            print(f"backup: another run holds the lock ({who}): nothing done", file=self.out)
+            return 1
+        try:
+            local, theirs = os.path.join(cfg.state, "index.sqlite"), os.path.join(cfg.dest, "index.sqlite")
+            took = not os.path.exists(local) and os.path.isfile(theirs)
+            if took:
+                shutil.copyfile(theirs, local)
+            self.open_index()
+            self.table("(reindex)")
+            known = {r[0]: r[1] for r in self.db.execute("SELECT path, size FROM files")}
+            parts, lost, links, kept, read = [], [], {}, 0, 0
+            now = self.clock()
+            for rel, path, st in walk(self.current, Globs(), Globs(), lost=lost, parts=parts) if os.path.isdir(self.current) else ():
+                if known.pop(rel, None) == st.st_size:
+                    kept += 1
+                    continue
+                ident = (st.st_dev, st.st_ino) if st.st_nlink > 1 and st.st_ino else None
+                sha, lid = links.get(ident, (None, None))
+                if sha is None:
+                    sha = sha_of(path)
+                    read += 1
+                self.db.execute(f"INSERT OR REPLACE INTO files({COLUMNS}) VALUES(?,?,?,?,?,?,?,NULL)",
+                                (rel, st.st_size, st.st_mtime_ns, sha, st.st_mtime, now, lid))
+                if ident and ident not in links:  # (the destination's own links: one group, read once)
+                    lid = self.db.execute("SELECT rowid FROM files WHERE path=?", (rel,)).fetchone()[0]
+                    self.db.execute("UPDATE files SET lid=? WHERE path=?", (lid, rel))
+                    links[ident] = (sha, lid)
+                self.tick()
+            for p in parts:
+                with contextlib.suppress(OSError):
+                    os.remove(lp(p))
+            dropped = [p for p in known if not any(p == d or p.startswith(d + "/") for d in lost)]
+            self.db.executemany("DELETE FROM files WHERE path=?", [(p,) for p in dropped])
+            self.db.commit()
+            self.db.close()
+            print(f"backup: index {'taken from the destination and ' if took else ''}checked against current/: {kept} files "
+                  f"as indexed, {read} read and hashed, {len(dropped)} paths dropped (not there), {len(parts)} parts removed"
+                  + (f", {len(lost)} folders could not be listed" if lost else ""), file=self.out)
+            return 1 if lost else 0
+        finally:
+            os.close(held)
+
+
+def status(cfg, out=None, now=None):
+    """--status: the last run's time, age and final line; 1 when it failed, is STALE old, or no run is known."""
+    out, now = out or sys.stdout, now or time.time()
+    try:
+        with open(os.path.join(cfg.state, "last-run.json"), encoding="utf-8") as f:
+            last = json.load(f)
+        ended, code, line = float(last["ended"]), int(last["exit"]), str(last["line"])
+    except (OSError, ValueError, KeyError, TypeError):
+        print(f"backup: no run is recorded in {cfg.state}", file=out)
+        return 1
+    age = now - ended
+    old = age > STALE
+    print(f"backup: last run {time.strftime('%Y-%m-%d %H:%M', time.localtime(ended))}, {lasted(age)} ago"
+          + (f" (over {STALE // 3600} h: a night was missed)" if old else "") + f", exit {code}: {line}", file=out)
+    return 1 if code or old else 0
+
+
+def main(argv=None, out=None, **kw):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0], usage=__doc__.split("\n\n")[1])
+    ap.add_argument("--config")
+    ap.add_argument("--plan", action="store_true")
+    ap.add_argument("--fast", action="store_true")
+    ap.add_argument("--status", action="store_true")
+    ap.add_argument("--reindex", action="store_true")
+    ap.add_argument("-v", "--verbose", action="store_true")
+    a = ap.parse_args(argv)
+    out = out or sys.stdout
+    try:
+        if a.plan + a.status + a.reindex > 1 or (a.fast and not a.plan):
+            raise Usage("one of --plan, --status, --reindex; --fast goes with --plan")
+        path = a.config or default_config()
+        if not path:
+            raise Usage("no config: --config PATH, or set TRAM_BACKUP or TRAMDATA_CACHE (the tool's docstring has an example)")
+        cfg = Config(path)
+        if a.status:
+            return status(cfg, out)
+        job = Backup(cfg, out, plan=a.plan, fast=a.fast, verbose=a.verbose, **kw)
+        if a.reindex:
+            return job.reindex()
+        if not a.plan:
+            polite()
+        return job.run()
+    except Usage as e:
+        print(f"backup: {e}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    for s in (sys.stdout, sys.stderr):
+        if s:  # (None under pythonw; file names are not cp1252)
+            s.reconfigure(encoding="utf-8", errors="replace")
+    sys.exit(main())
