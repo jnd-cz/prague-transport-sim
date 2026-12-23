@@ -51,6 +51,9 @@ quality: `clear`; `partly` (say in `why` what is not sure); `unreadable` (you wo
     `moves` only for the arm whose ruler it crosses last on its way in, and a way out only to the arm whose ruler it crosses first.
   - A lane that widens or shifts between the ruler and the stop line: its place is the one under the ruler.
   - Lanes that begin between the ruler and the stop line: give the lanes as they are at the stop line.
+  - A car lane is 2.0 to 7.0 m wide, and no strip reaches more than 4 m past the ruler's end: what lies farther is for the note.
+  - A bus stop's bay beside the lane is `shoulder`. A lane that only begins to open under the ruler belongs to the lane it opens from. Tracks on
+    a bed of their own beyond the kerb are left out. A track that lies within a car lane makes it `rails`, one strip.
   - Tracks beside car lanes are `tram`, unless cars are seen on them or no other lane is left for that way (then `rails`).
   - A two-way street without paint: two lanes where 5.5 m or more is left between the parked cars, one `both` lane where less is; basis `guess`, or
     `cars` where cars show it. A one-way road without paint is one lane, however wide, unless cars side by side show two.
@@ -93,10 +96,10 @@ from each lane on through the junction. Rows of pale bars in a street's shade ma
 Rails, wires and their shadows, joints and old removed paint (dark) are no lines.
 
 **Your file**: `read/<your letter>-<batch>.json` in the pictures' folder: {"reader": "A", "batch": "001", "junctions": [records]}, written with the Write
-tool and mended with Edit (not by a program). Then hold it to the rules:
+tool and mended with Edit (not by a program). At the end hold it all to the rules:
 `python -X utf8 -P -E tools/junction_reading.py --out FOLDER --check FOLDER/read/A-001.json` and mend what it names by looking again, not by
 bending the numbers. Work in turns of three or four junctions: their plain pictures and nothing else, then SAVE the first part of their records (`paths` {} and
-`missing` [] for now); only then their json files and the build's pictures, and add the second part. The order is checked in your tool calls: a first
+`missing` [] for now) and hold it to the rules (`--first --check FILE`), mending what it names; only then their json files and the build's pictures, and add the second part. The order is checked in your tool calls: a first
 part saved after its build was opened is no reading of its own and is thrown away. If the build's picture shows the first part wrong, leave it
 and say so in the note.
 Answer at the end with one line: how many junctions, how many unreadable, and what in these instructions was unclear or did not fit what you saw.

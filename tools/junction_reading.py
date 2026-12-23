@@ -987,12 +987,14 @@ def seams(city, plan, streets, read=None, log=print):
     return {"n": dict(n), "off": off}
 
 
-def checked(path, out=OUT, log=print):
+def checked(path, out=OUT, log=print, first=False):
+    """A reader's file held to `problems`; first: its records' first part only, before the build is looked at."""
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
     bad = 0
     for r in doc["junctions"]:
-        got = problems(r, legend_of(r["n"], out))
+        leg = legend_of(r["n"], out)
+        got = problems({**r, "paths": {}, "missing": []}, {**leg, "paths": []}) if first else problems(r, leg)
         bad += bool(got)
         for x in got:
             log(f"{r['n']}: {x}")
@@ -1121,6 +1123,7 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=1505)
     ap.add_argument("--leave", default="", help="1-40,77: not drawn")
     ap.add_argument("--check", nargs="+", help="readers' files held to the vocabulary and to their pictures' legends")
+    ap.add_argument("--first", action="store_true", help="with --check: the records' first part only, as saved before the build is looked at")
     ap.add_argument("--agree", nargs=2, metavar=("A", "B"))
     ap.add_argument("--off", action="store_true", help="with --agree and --against: each difference")
     ap.add_argument("--against", nargs=2, metavar=("READER", "FAULTS"), help="a reader's verdicts of the paths against --faults' file")
@@ -1148,7 +1151,7 @@ def main(argv=None):
         with open(plan_path, encoding="utf-8") as f:
             print(",".join(str(n) for n in drawn(json.load(f), a.draw, a.seed, ranged(a.leave) if a.leave else ())))
     if a.check:
-        return int(any([checked(p, a.out) for p in a.check]))
+        return int(any([checked(p, a.out, first=a.first) for p in a.check]))
     if a.agree:
         one, two = (reader(x, a.out)[0] for x in a.agree)
         _, off = agree(one, two, {n: legend_of(n, a.out) for n in set(one) & set(two)})
