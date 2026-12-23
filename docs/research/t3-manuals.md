@@ -201,7 +201,7 @@ Each is a line on [#733](https://github.com/jnd-cz/prague-transport-sim/issues/7
 
 ## Open
 
-Two forums were read for these on the same day: [k-report](forums/k-report.md) ([second round](forums/k-report-2.md)) and [Tram-fórum](forums/tram-forum.md) ([second round](forums/tram-forum-2.md)). A workshop
+Two forums were read for these on the same day: [k-report](forums/k-report.md) ([second round](forums/k-report-2.md)) and [Tram-fórum](forums/tram-forum.md) ([second round](forums/tram-forum-2.md), [other types](forums/tram-forum-3-types.md)). A workshop
 technician there gives 220 A for drive step 1 and 140, 170, 210, 250, 340 A for the brake steps. The rest goes to k-report as a
 [post](forums/post-t3-cs.md).
 
