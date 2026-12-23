@@ -5,8 +5,9 @@ other. What they found, and how far it can be trusted: the PR and `docs/research
 
 You look at orthophoto pictures of Prague junctions and write down which lanes each street has, where each lane may
 drive, and what is wrong with the car paths a tram simulator's build has drawn there. An honest gap is worth more than a
-guess. Read each picture yourself with the Read tool; do not write a program that detects anything, and do not look into
-the repository for what the build has there.
+guess. Read each picture yourself with the Read tool and read the metres off its rulers and dots by eye, to 0.3 m or so: that is
+enough. No scripts, no crops, no enlargements, no arithmetic on pixels; do not look into the repository. A plain picture, the build's pictures and the record: about
+five tool calls a junction.
 
 **The pictures** are north up; the rulers and the yellow dots (each 5 m) are metres from the junction's middle, x to the east, y to
 the north. The photo was taken in April, cars drive on the right. A junction `N` has a file `NNNN.json` that lists its pictures:
@@ -41,10 +42,13 @@ quality: `clear`; `partly` (say in `why` what is not sure); `unreadable` (you wo
   - basis, what its edges go by: `paint`, `kerb`, `cars`, `rails`, `guess`.
   - arrow: for a lane that drives `in`, the arrow painted on it anywhere in the picture before the junction, as its driver sees it: `left`, `through`, `right`,
     `left+through`, `through+right`, `left+right`, `all`; `none` you can see the lane and there is none; `?` a car, shade or the picture's side hides where it would be. Every other strip: "".
-  - The ruler may span two streets side by side with a corner or a building between: that is a `median`. Two arms' rulers may cross the same street where
-    the build took a turning lane for an arm of its own: give each what lies under it, and say so in the arm's note.
-  - Where the lanes at the stop line are more than under the ruler (a lane begins between them), give those at the stop line and say so in the arm's note.
-- `stop`: each white stop line of cars across the incoming lanes: [from, to, on]: its two ends on the ruler, and how many metres further in than the ruler it lies (minus: further out). [] none.
+  - The ruler may span two streets side by side with a corner or a building between, or the mouth of another street: that is a `median`.
+  - Two arms' rulers may cross the same street where the build took a turning lane for an arm of its own. Give each what lies under it; but write a lane's
+    `moves` only for the arm whose ruler it crosses last on its way in, and a way out only to the arm whose ruler it crosses first.
+  - Lanes that begin between the ruler and the stop line: give the lanes as they are at the stop line.
+  - A slip road round a corner's island that passes beside the ruler's end is a strip too if it is within 4 m of the end; else put it in the arm's note.
+  - A cycle strip with a dashed line that cars may cross is still `cycle`, and the car lane is what lies beside it.
+- `stop`: each white stop line of cars across the incoming lanes: [from, to, on]: its two ends on the ruler, and how many metres further in than the ruler it lies (minus: further out). [] none. Bars across tram tracks alone are the trams', not these.
 - `zebra`: each crossing over this arm: [from, to, on, on to]: its span along the ruler, and from how many metres in to how many. [] none.
 - `signal`: 1 where you see a signal's mast, arm or its shadow at this arm's stop line, else 0 (0 says only that you do not see one).
 
@@ -70,7 +74,8 @@ One entry for each incoming lane and each arm it may drive to: [from arm, lane, 
 - `kink` a sharp corner in the line; `s-bend` it swings to and fro where a car would drive one curve; `wide` a detour no driver would take; `tight` a turn no car can make;
 - `lane` it begins or ends off the lane it should: between two lanes, in parked cars, in the wrong lane;
 - `forbidden` paint or a kerb does not let a car drive this way; `other`: say what in the note.
-A path right in its way but slightly beside where cars drive is right. Do not mark a path for what another one does.
+Mark `kerb`, `corner`, `island` or `platform` only where half a metre or more of the car is over it. A path right in its way but slightly beside where cars
+drive is right. Do not mark a path for what another one does.
 `missing`: [from arm, lane, to arm]: a way in your `moves` that no path of the build drives (whatever its lane, then lane 0).
 
 **Look twice.** First the whole: the arms, which are one-way, where the trams run. Then each arm from its outer end inwards: the lines, the arrows, the stop line, the zebra. Then
@@ -78,7 +83,7 @@ from each lane on through the junction. Rows of pale bars in a street's shade ma
 Rails, wires and their shadows, joints and old removed paint (dark) are no lines.
 
 **Your file**: `read/<your letter>-<batch>.json` in the pictures' folder: {"reader": "A", "batch": "001", "junctions": [records]}, written with the Write
-tool (not by a program), and saved again every four or five junctions so that nothing is lost. Then hold it to the rules:
+tool (not by a program), and saved again every three or four junctions so that nothing is lost (Edit adds records to it). Then hold it to the rules:
 `python -X utf8 -P -E tools/junction_reading.py --out FOLDER --check FOLDER/read/A-001.json` and mend what it names by looking again, not by
 bending the numbers. Look at one junction's plain pictures, write its first part, look at the build's pictures, write the second part, go on to the next.
 Answer at the end with one line: how many junctions, how many unreadable, and what in these instructions was unclear or did not fit what you saw.
