@@ -2425,8 +2425,10 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     14.4040 E). A likely asphalt was setts in 3 of 4. So asphalt read over built setts proves nothing.
   - **In a building's deep shade only that the track is paved is seen** (20 km): enough against grass or ballast.
     Trams, roofs (the depots' halls), bridges, crowns and works hide 18 km.
-  - **A border is read within 0.5 m**: all 22 borders the maintainer placed that were read lie that near, and two blind
-    readings agree within 0.3 m in nine of ten.
+  - **A border that is seen is read within 0.5 m**: so at all 18 ends the maintainer placed on the photo at a change
+    of surface (one street, 50.105 N 14.53 E on), and two blind readings agree within 0.3 m on nine in ten of the
+    borders both have. One in seven of the second reading's borders was not in the first, and of 11 answered changes
+    of surface 4 were read, 4 were read as no change and 3 were hidden: no border read does not mean none is there.
   - **The two tracks can differ** (a rebuilt track beside an old one): a reading is of the track its strip follows.
 - **OSM's `surface` on the tram ways agrees where it exists** (metres, extract of `raw/`): of the setts read for sure
   1,520 of 1,710 are `sett` or `cobblestone`, of the panels 535 of 630 `concrete`. Asphalt and cast concrete are

@@ -502,7 +502,8 @@ def judged(ev, reading):
 GAP = 12.0       # m: a blind stretch this short between two runs of one style is that style (a tram, a crown)
 NEAR = 3.0       # m: a border read this near the built one is the same border
 LEAST = 2.0      # m: a shorter run within a piece joins its neighbours
-ERROR = 0.5      # m: the 22 borders the maintainer placed that are read lie within it, two blind readings nine in ten within 0.3 (2026-12-23)
+ERROR = 0.5      # m: the 18 ends the maintainer placed at a change of surface (one street) have a read border within it,
+                 # two blind readings differ by 0.3 at most in nine of ten borders both have (2026-12-23)
 BAR, FEW = 0.9, 5   # a reading is offered as an answer where it was right in BAR of at least FEW held-back answers
 
 
