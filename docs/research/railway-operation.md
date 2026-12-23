@@ -119,10 +119,21 @@ The rule for a late train: keep the planned track, and change only when it is st
 ### Trains on time need no controller
 
 If every train is exactly where the timetable has it, two trains touch the same piece of track at the same moment 266 times
-a day among 1,305 trains, over 30 s 50 times, over 60 s 22 times and never over 2 minutes. 19 of the 50 are at hl.n. and 15 at
-Dejvice. That is with our guessed tracks and with times in half minutes. On single track only 48 pairs of opposite trains
-overlap, by 77 s at most. So **trains drawn by the timetable alone look right nearly everywhere**, as the game's distant trams
-already do (`fleet.where(v, t)` in `src/cityTrams.js`). The few clashes can be moved apart in the build.
+a day among 1,305 trains, over 30 s 50 times, over 60 s 22 times and never over 2 minutes. That is with our guessed tracks and
+with times in half minutes. So **trains drawn by the timetable alone look right nearly everywhere**, as the game's distant trams
+already do (`fleet.where(v, t)` in `src/cityTrams.js`).
+
+The 50 clashes tell what the plan still has to do in the build:
+
+| Clashes | What it is | What helps |
+|---:|---|---|
+| 20 | another track runs beside. Seven are two trains that leave hl.n. at the same minute for the same side (S88 and R49 towards Vršovice) | **plan the line's tracks too, not only the platform's**; the trial let both take the shortest |
+| 23 | trains meeting on single track (Dejvice 15, Veleslavín 4, Kačerov 3, Satalice 1) | shift one by seconds inside the rounded half minute |
+| 7 | trains crossing in hl.n.'s throat | the real platform tracks |
+
+**Passing times cannot be followed point by point.** They are rounded to half a minute, so 96 of 10,780 pieces would need over
+165 km/h, up to 200, mostly Uhříněves to Kolovraty, Velká Chuchle to Radotín and the way out by Klánovice. The plan should keep the
+times of the stops and lay the points between by the speeds.
 
 ### Late or driven trains need one
 
@@ -249,7 +260,7 @@ Each stage is useful by itself. The first two need no drawing of tracks, and not
 | Stage | What | Needs | Done when |
 |---|---|---|---|
 | **1 Railway graph** | OSM's network as the graph, DI's heights and finer position on it, speed, wire, track and platform numbers; the repair of heights; closed track marked | the renewed sources | every train of a day finds a way; every main track of OSM is in it; no height over 1 m off without a reason in the log |
-| **2 Plan of the day** | tool: each train's way and tracks; clashes moved apart; the list of odd ways and impossible runs | 1; terms of the national timetable (else the planner) | no odd way without a reason; no clash over 30 s |
+| **2 Plan of the day** | tool: each train's way, its platform and line tracks; clashes moved apart; passing times by the speeds; the list of odd ways and impossible runs | 1; terms of the national timetable (else the planner) | no odd way without a reason; no clash over 30 s |
 | **3 Trains to see and ride** | boxes in the right colours and lengths, then simple models, by the timetable on their tracks; boarding at a platform, a seat, the outside view | 2; the mode in the pack's reader | one can ride S9 from hl.n. to Hostivař on time; frame time and first download before and after |
 | **4 The track drawn** | ballast, sleepers and rails in today's tiles; then decks, tunnels, wire | 1; #1018, #1152; a rebuild batch | #65's own acceptance |
 | **5 Signals and the controller** | route locks, aspects, delays, watchdog | 2 | a day without a jam on three seeds of delays; no two trains on one piece of track |
