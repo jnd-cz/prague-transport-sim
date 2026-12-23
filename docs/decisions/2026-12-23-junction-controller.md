@@ -78,12 +78,12 @@ The maintainer's rule of 2026-12-06 applies: what can be worked out ahead withou
 | how long the running stage stays, which comes next | | yes |
 | what each head shows | | yes |
 
-**Size.** The plans are 118 kB compressed. Today's file is 138 kB; its contacts and shared sections, 28 kB of that, stay
-beside the plans. So the page loads about 8 kB more.
+**Size.** The plans are 118 kB compressed. The contacts and shared sections of today's file stay beside them, 20 kB more.
+That is 138 kB together, as much as today's file.
 
-**Cost.** Running all 745 areas at 60 updates a second allocates 200 kB and takes 1.3 ms for each second of the game. For
-comparison, the road traffic allocates 12 MB a second (#1481). The first version of the core made 6 MB. The step is now
-written in place, and `test_junction_core.py` fails above 1 MB.
+**Cost.** Running all 745 areas at 60 updates a second allocates 237 kB and takes 1.6 ms for each second of the game. For
+comparison, the road traffic allocates 12 MB a second (#1481). The step is written in place, and
+`test_junction_core.py` fails above 1 MB.
 
 ## 3. Conflicts and intergreens
 
@@ -92,7 +92,7 @@ written in place, and `test_junction_core.py` fails above 1 MB.
 **Some pairs may go together, one giving way** (TP 81, p. 162). They get no intergreen:
 
 - cars that have turned, and the walkers over the street they turn into. A turn is 40° within 20 m. A street that bends
-  as far in 60 m is driven straight on, so its walkers are a conflict (38 pairs of the city);
+  as far in 60 m is driven straight on, so its walkers are a conflict;
 - opposite streets, where one turns left;
 - two lanes of one approach that join only past the junction. They have one signal in reality;
 - two lanes side by side (4.5 m at most between their stop lines) whose ways cross past the line, the sharper turn giving
@@ -103,9 +103,8 @@ The plan names who gives way: `soft` for cars over walkers, `left` for a turning
 cross in one green with nobody named: 407 of the 418 pairs name one, the other 11 are lanes that join. The core needs only
 `soft`. The traffic needs both.
 
-**A lane on the rails and the tram behind or before it are one queue**, so no pair: neither can pass the other. Six such
-pairs of the city part or cross further on. The car's lane lies on the track's middle in four of them, 1.4 and 1.7 m
-beside it in two: too near for a car and a tram to stand abreast.
+**A lane on the rails and the tram behind or before it are one queue**, so no pair: neither can pass the other, also
+where their ways part or cross further on. The lane lies too near the track for a car and a tram to stand abreast.
 
 **A car turning over the tracks and a tram are a conflict.** TP 81 would let a left turn go beside the trams on a full
 green. Prague's real plans that we have do not: at SSZ 5.068 Lidická–Zborovská the left turn has 4 and 6 s against both
@@ -160,7 +159,6 @@ a second apart, and a change can then come seconds later or go to another stage 
   side of a decision, so those runs may differ from the unskipped one, as the trams' own movement already does.
 
 A time that is not a number is refused and counted (`refused` in F8). It cannot stop or hang the core.
-
 
 - **The guard.** A group starts only when everything it conflicts with has ended and its intergreen has run. Nothing else
   can start one.
@@ -238,9 +236,8 @@ limit, one that ignores least greens, one that leaves cars at green across a cha
 cars, one that shows no red and amber, and one that holds for a tram without looking at the others.
 
 A second harness, written by the reviewer of #1492 without this one, found what this one had missed: the stage left out,
-the unbounded holds, the red and amber taken back. After the fixes it ran 136,000 times over the areas, today's records and
-random plans (463 million decisions, in Node, not kept in the repository). Nobody went past their limit, and nobody more
-than 10 s past it with a hold. A tram's call can be heard 0.5 s late on top of that.
+the unbounded holds, the red and amber taken back. Each has a test of its own in
+`test_junction_core.py` now. A tram's call can be heard 0.5 s late on top of any limit.
 
 ## 7. Measured beside today's
 
@@ -268,7 +265,7 @@ areas are in the PR.
 ## 8. Distant signals
 
 Today a distant signal is a yes or no on the main signal's record. The page puts it 120 m back along the route driven,
-and only for our own route. 74 main signals have one.
+and only for our own route. 74 main signals have one (`data/city.placement.json`).
 
 - **The build places it** as a record of its own, with its edge, its place and the tram group it belongs to (#1057). A main
   signal reached from two tracks gets one on each. It then stands on whatever track one looks at.

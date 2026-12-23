@@ -705,8 +705,11 @@ def main():
     print(f"car pairs that go together: {len(cars)}, a turn gives way in {sum(bool(v['left']) for v in cars)}")
     with open(os.path.join(ROOT, "data", "city.junctions.json"), "rb") as f:
         now = f.read()
-    own = [from_record(r) for r in json.loads(now)["junctions"]]
-    for name, (n, z) in (("the areas' plans", size(plans)), ("plans of today's records", size(own)), ("data/city.junctions.json", (len(now), len(gzip.compress(now))))):
+    recs = json.loads(now)["junctions"]
+    own = [from_record(r) for r in recs]
+    kept = json.dumps([{k: r[k] for k in ("contacts", "sections") if k in r} for r in recs], ensure_ascii=False, separators=(",", ":")).encode()
+    for name, (n, z) in (("the areas' plans", size(plans)), ("plans of today's records", size(own)), ("data/city.junctions.json", (len(now), len(gzip.compress(now)))),
+                         ("its contacts and shared sections", (len(kept), len(gzip.compress(kept))))):
         print(f"{name}: {n / 1e6:.2f} MB, {z / 1e3:.0f} kB gzipped")
     if a.out:
         with open(a.out, "w", encoding="utf-8", newline="\n") as f:
