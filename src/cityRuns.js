@@ -306,6 +306,7 @@ export class Fleet {
     this.ours = ours;
     this.lims = new WeakMap();  // a route -> its limits along it
     this.runs = new WeakMap();  // a route -> Map(`s0|s1` -> its stretch's profile)
+    this.runBy = new WeakMap(); // a trip's knot or a depot run's move -> its stretch's profile (_runOf)
     this.ways = ways;
     this.g = ways.g;
     this.shapes = new Map(routes.filter((r) => r.status === 'covered').map((r) => [r.shape, r]));
@@ -882,6 +883,14 @@ export class Fleet {
     return p;
   }
 
+  // (`where`'s: the stretch's run by what it is asked for again and again, its knot or its move: _run's key is two numbers
+  // written out, at every call, #1495)
+  _runOf(of, R, s0, s1) {
+    let p = this.runBy.get(of);
+    if (p === undefined) this.runBy.set(of, (p = this._run(R, s0, s1)));
+    return p;
+  }
+
   // the shortest time route R's stretch s0..s1 is driven in between two stands
   _stretchTime(R, s0, s1) {
     return this._run(R, s0, s1)?.total ?? driveTime(s1 - s0);
@@ -924,35 +933,47 @@ export class Fleet {
   // Where vehicle v is at time t: { move, R (the GraphRoute it is on), s, standing, until? (a trip's stand at a stop: the
   // departure it waits for) } or null (in its depot). With the limits' file a trip's stretch is driven at the track's
   // limits and the tram stands at the stop until its departure; without, the stretch is spread over its time.
-  where(v, t) {
+  // `out`: an answer this gave before, written over instead of a new one (`until` undefined where there is none): the near
+  // trams ask it several times a step (#1495)
+  where(v, t, out = null) {
     const p = this.plan(v);
     if (!p || t < p[0].t0 || t > p[p.length - 1].t1) return null;
     let m = p[0];
-    for (const x of p) { if (x.t0 <= t) m = x; else break; }
-    const R = m.segs[0];
+    for (let i = 0; i < p.length && p[i].t0 <= t; i++) m = p[i];
+    const R = m.segs[0], o = out || { move: null, R: null, s: 0, standing: false, until: undefined };
+    o.move = m; o.R = R; o.until = undefined;
     if (m.kind === 'rest') { // (on its resting track: driving its legs, standing between them)
       let s = 0;
       for (const g of m.legs) {
         if (t < g.t0) break;
-        if (t < g.t1) return { move: m, R, s: g.s0 + along(g.s1 - g.s0, g.t1 - g.t0, t - g.t0), standing: false };
+        if (t < g.t1) { o.s = g.s0 + along(g.s1 - g.s0, g.t1 - g.t0, t - g.t0); o.standing = false; return o; }
         s = g.s1;
       }
-      return { move: m, R, s, standing: true };
+      o.s = s; o.standing = true;
+      return o;
     }
     if (m.kind !== 'trip') {
-      const T = m.t1 - m.t0, run = m.kind === 'out' || m.kind === 'in' ? this._run(R, 0, R.length) : null; // (a depot run at the limits: _depotTime)
-      return { move: m, R, s: run ? run.pos(t - m.t0) : along(R.length, T, t - m.t0), standing: t >= m.t1 };
+      const T = m.t1 - m.t0, run = m.kind === 'out' || m.kind === 'in' ? this._runOf(m, R, 0, R.length) : null; // (a depot run at the limits: _depotTime)
+      o.s = run ? run.pos(t - m.t0) : along(R.length, T, t - m.t0); o.standing = t >= m.t1;
+      return o;
     }
     const K = m.knots;
-    if (t <= K[0][1]) return { move: m, R, s: K[0][0], standing: true, until: K[0][1] };
+    if (t <= K[0][1]) { o.s = K[0][0]; o.standing = true; o.until = K[0][1]; return o; }
     for (let i = 0; i < K.length - 1; i++) {
-      const [s0, t0] = K[i], [s1, t1] = K[i + 1];
+      const a = K[i], b = K[i + 1], t1 = b[1];
       if (t > t1) continue;
-      const run = this._run(R, s0, s1);
-      if (run) return t - t0 >= run.total ? { move: m, R, s: s1, standing: true, until: t1 } : { move: m, R, s: s0 + run.pos(t - t0), standing: false };
+      const s0 = a[0], t0 = a[1], s1 = b[0], run = this._runOf(a, R, s0, s1);
+      if (run) {
+        o.standing = t - t0 >= run.total;
+        o.s = o.standing ? s1 : s0 + run.pos(t - t0);
+        if (o.standing) o.until = t1;
+        return o;
+      }
       const arrive = t1 - Math.min(DWELL, Math.max(0, t1 - t0 - driveTime(s1 - s0))); // (it stands DWELL s before the next departure where the time leaves it)
-      return { move: m, R, s: s0 + along(s1 - s0, arrive - t0, t - t0), standing: t >= arrive };
+      o.s = s0 + along(s1 - s0, arrive - t0, t - t0); o.standing = t >= arrive;
+      return o;
     }
-    return { move: m, R, s: K[K.length - 1][0], standing: true };
+    o.s = K[K.length - 1][0]; o.standing = true;
+    return o;
   }
 }

@@ -114,12 +114,18 @@ RUN = """async (speed) => {
     outYard: yardEnd(vin.depot, xy(outStart)), before: F.where(vin, first.t0 - 1) };
   // every vehicle's place over its day, every 2 s: no jump faster than `speed`
   let worst = [0, null], samples = 0;
+  // (and the answer written over a kept one, as the near trams ask it (#1495), the same as a new one)
+  const kept = { move: null, R: null, s: 0, standing: false, until: undefined };
+  out.kept = { n: 0, off: 0, ex: null };
   for (const v of F.vehicles) {
     const p = v.plan;
     if (!p) continue;
     let q = null;
     for (let t = p[0].t0; t <= p[p.length - 1].t1; t += 2) {
       const w = F.where(v, t);
+      const k = F.where(v, t, kept);
+      out.kept.n++;
+      if (w ? k !== kept || k.move !== w.move || k.R !== w.R || !Object.is(k.s, w.s) || k.standing !== w.standing || k.until !== w.until : k !== null) { out.kept.off++; out.kept.ex ??= `run ${v.line}/${v.run} at ${t}`; }
       if (!w) { q = null; continue; }
       const c = xy(w);
       samples++;

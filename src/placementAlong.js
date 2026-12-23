@@ -55,9 +55,10 @@ export class PlacementAlong {
   // the piece passing (e, m) the way d, or -1: its first pass, or with `near` (a route s) the pass nearest that within
   // PASS_NEAR
   pieceAt(e, m, d, near = null) {
+    const on = this._pieces(e, d); // (by index: `for of` made an object a turn, 2 MB a second for the trams' reads, #1495)
     let best = -1, far = Infinity;
-    for (const k of this._pieces(e, d)) {
-      const p = this.route.pieces[k];
+    for (let i = 0; i < on.length; i++) {
+      const k = on[i], p = this.route.pieces[k];
       if (!(Math.min(p.from, p.to) - 1e-6 <= m && m <= Math.max(p.from, p.to) + 1e-6)) continue;
       if (near === null) return k;
       const x = Math.abs(this._at(p, m) - near);
