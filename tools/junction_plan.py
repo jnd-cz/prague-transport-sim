@@ -15,10 +15,13 @@ at most: past that another signal, or the driver's own sight, answers for it.
 
 **Two movements meet** where their middles come within NEAR m: at an angle, joining into one way, or head on. Two that
 start from one stop line are one queue. A meeting is **permitted** (TP 81 App. J, p. 162: such a pair gets no intergreen,
-the rule of the road decides) between a car that has turned and the walkers over the street it turns into, and between
-opposite streets where one turns left; two lanes of one approach that join past the junction only have one signal
-there (SSZ 5.068's VD). Who gives way is in the plan: `soft` the cars that turn over walkers, `left` the cars that turn
-left before the street opposite. Every other meeting is a **conflict**. Turning cars and trams are a conflict here,
+the rule of the road decides) between a car that has turned and the walkers over the street it turns into (a turn is
+TURN within BEND m: a street that bends is none), and between opposite streets where one turns left; two lanes of one
+approach that join past the junction only have one signal there, and two neighbouring ones whose ways cross (SSZ 5.068's
+VB and VD). Two lanes further apart whose ways cross are a conflict, and so are two streets opposite with
+nothing but left turns that cross: nobody there would have to give way. A car whose lane lies on the rails is one queue with the tram. Who gives way is in the plan: `soft` the cars that
+turn over walkers, `left` the cars that turn left before the street opposite, or over the lane beside them. Every other
+meeting is a **conflict**. Turning cars and trams are a conflict here,
 though TP 81 permits a left turn on a full signal beside the trams (`--permit-tram` to measure it).
 
 **A junction area** is the controllers of today whose movements meet, joined till none does. Named by the first `j` of
@@ -55,8 +58,11 @@ NEAR = {("tram", "tram"): 2.6, ("car", "tram"): 2.3, ("tram", "walk"): 2.8, ("ca
 JOINED = 1.2                        # m between two middles that run one way: they are on one track or lane
 ALONG = 0.9                         # |cos| of two headings: side by side
 TURN = math.radians(40)             # a car's turn (tools/city_lanes.py TURN)
+BEND = 20.0                         # m a turn is made in: a street that bends so far in more is driven straight on
 OPPOSED = -0.7                      # cos of two approaches' headings: streets opposite each other
 LEVEL, SIDE = 12.0, 12.0            # m along and across between two stop lines of one approach
+BESIDE = 4.5                        # m between the stop lines of two lanes with none between them
+ANGLE, PAST = math.cos(math.radians(20)), 8.0    # two ways cross: at over 20 degrees, and still apart PAST m on
 WALK = 1.4                          # m/s (J3)
 CAR = (9.7, 7.0)                    # m/s straight on, turning (J3)
 TRAM_IN, TRAM_OUT = 7.0, 9.7        # m/s entering and clearing on straight track (J3)
@@ -335,14 +341,35 @@ def one_approach(a, b):
     return a[3] * b[3] + a[4] * b[4] >= ALONG and abs(along) < LEVEL and abs(over) < SIDE
 
 
+def turned(A, i):
+    """Whether a car has turned by sample i: TURN away from its stop line's way, and as much of it within BEND m."""
+    if abs(bend(A, i)) <= TURN:
+        return False
+    h = np.unwrap(np.arctan2(A[:i + 1, 4], A[:i + 1, 3]))
+    return any(np.abs(h[k:] - h[:-k]).max() > TURN for k in range(1, min(int(BEND / STEP), len(h) - 1) + 1))
+
+
+def crosses(A, B):
+    """Whether two ways cross, not join: their middle lines do at an angle, and are apart again PAST m on."""
+    p, r, q, s = A[:-1, None, :2], np.diff(A[:, :2], axis=0)[:, None], B[None, :-1, :2], np.diff(B[:, :2], axis=0)[None]
+    x, d = r[..., 0] * s[..., 1] - r[..., 1] * s[..., 0], q - p
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t, u = (d[..., 0] * s[..., 1] - d[..., 1] * s[..., 0]) / x, (d[..., 0] * r[..., 1] - d[..., 1] * r[..., 0]) / x
+    for i, j in zip(*np.nonzero((np.abs(x) > 1e-9) & (t >= 0) & (t < 1) & (u >= 0) & (u < 1))):
+        a = A[min(i + int(PAST / STEP), len(A) - 1)]
+        if abs(A[i, 3] * B[j, 3] + A[i, 4] * B[j, 4]) < ANGLE and np.hypot(B[:, 0] - a[0], B[:, 1] - a[1]).min() > JOINED:
+            return True
+    return False
+
+
 def permitted(ka, A, i, kb, B, j, tram=False):
     """Whether two movements that meet may go together, one giving way by the rule of the road (TP 81 p. 162)."""
     if ka == "car" and kb == "walk":
-        return abs(bend(A, i)) > TURN
+        return turned(A, i)
     if ka == "walk" and kb == "car":
-        return abs(bend(B, j)) > TURN
+        return turned(B, j)
     if ka == kb == "car" and one_approach(A[0], B[0]):
-        return True
+        return math.hypot(B[0][0] - A[0][0], B[0][1] - A[0][1]) <= BESIDE or not crosses(A, B)
     if ka == kb == "car":
         return A[0][3] * B[0][3] + A[0][4] * B[0][4] < OPPOSED and max(bend(A), bend(B)) > TURN
     if tram and {ka, kb} == {"car", "tram"}:    # (a left turn over the tracks beside it, either way)
@@ -352,10 +379,11 @@ def permitted(ka, A, i, kb, B, j, tram=False):
 
 
 def gives_way(A, B):
-    """Which of two permitted car movements gives way: the left turn before the street opposite (0 A, 1 B), or None: lanes
-    of one approach that join, and two left turns opposite each other."""
+    """Which of two permitted car movements gives way (0 A, 1 B): the left turn before the street opposite, the sharper turn
+    of two neighbouring lanes whose ways cross; or None: lanes of one approach that join, two left turns opposite each
+    other, which pass clear by the rule."""
     if one_approach(A[0], B[0]):
-        return None
+        return int(abs(bend(B)) > abs(bend(A))) if crosses(A, B) else None
     a, b = bend(A) > TURN, bend(B) > TURN
     return None if a == b else 0 if a else 1
 
@@ -391,7 +419,7 @@ def least(a, b):
 def pairs(groups, permit_tram=False, log=print):
     """Every two groups of the city whose movements meet: {(a, b): {m: (m, m) where they first do, ig: (s a then b, s b
     then a) or None where all their meetings are permitted, give: the same seconds then too, left: which of two car groups
-    has a left turn that gives way to the other (0 a, 1 b)}}."""
+    has a turn that gives way to the other (0 a, 1 b)}}."""
     ids = sorted(groups)
     pts, own = [], []
     for k, i in enumerate(ids):
@@ -408,7 +436,7 @@ def pairs(groups, permit_tram=False, log=print):
         if ka == kb == "walk":
             continue
         w = NEAR[tuple(sorted((ka, kb)))]
-        best, soft, ig, give, left = None, None, [None, None], [0, 0], set()
+        best, soft, ig, give, left, open_ = None, None, [None, None], [0, 0], set(), False
         for p, A in enumerate(a["paths"]):
             for q, B in enumerate(b["paths"]):
                 # (two tracks that join from their stop lines on: no queue of one, whatever their angle)
@@ -425,12 +453,16 @@ def pairs(groups, permit_tram=False, log=print):
                     soft = min(soft or m, m, key=sum)
                     give = [max(x, y) for x, y in zip(give, s)]
                     if ka == kb == "car":
-                        left |= {gives_way(A, B)} - {None}
+                        who = gives_way(A, B)
+                        left |= {who} - {None}
+                        open_ = open_ or who is None and crosses(A, B)
                     continue
                 best = min(best or m, m, key=sum)
                 ig = [max(ig[0] or 0, s[0]), max(ig[1] or 0, s[1])]
         if best is None and soft is None:
             continue
+        if best is None and open_ and not left:    # (they cross, and nobody would have to give way)
+            best, ig = soft, give
         how[tuple(sorted((ka, kb))) + ("conflict" if best else "permitted",)] += 1
         both = max(least(ka, kb), seconds((ig if best else give)[0])), max(least(kb, ka), seconds((ig if best else give)[1]))
         out[(a["id"], b["id"])] = {"m": tuple(round(v, 1) for v in best or soft), "ig": both if best else None, "give": both,
@@ -543,7 +575,8 @@ def ordered(stages, ig, soft):
 
 def plan(name, groups, prs, **more):
     """A controller's plan for src/junctionCore.js: {ctl, groups: [{id, kind, min, button?}], ig: [[a, b, s a then b, s b
-    then a]], soft: [[cars, walkers, s]], left: [[cars that turn left, the cars opposite they give way to]], stages: [{groups, min, green}], cycle, lost}.
+    then a]], soft: [[cars, walkers, s]], left: [[cars that turn, the cars they give way
+    to]], stages: [{groups, min, green}], cycle, lost}. No least green is under a second: the core never shows such a go.
 
     `groups`: [{id, kind, walk (m of its crossing), lanes, button?}]; `prs`: {(a, b): {ig}} among them (pairs)."""
     # (trams alone, nothing they give way to: a head at a crossing or a junction whose cars and walkers no data has. A cross
@@ -560,6 +593,8 @@ def plan(name, groups, prs, **more):
         for k in ("button", "yields", "assumed"):
             if g.get(k):
                 r[k] = True
+        if r["min"] < 1:
+            raise ValueError(f"junction_plan: {name}: {g['id']} has no least green")
         gs.append(r)
     by, lanes = {g["id"]: g for g in gs}, {g["id"]: g.get("lanes") or 1 for g in groups}
     ig, soft = {}, {}    # (soft: a turning car group, the walkers it gives way to, the s from its end to their start)
@@ -667,7 +702,7 @@ def main():
     print(f"trams alone, with a cross street assumed: {sum(any(g.get('assumed') for g in p['groups']) for p in plans)}")
     print(f"stages: {sorted(Counter(len(p['stages']) for p in plans).items())}")
     cars = [v for (x, y), v in prs.items() if v["ig"] is None and groups[x]["kind"] == groups[y]["kind"] == "car"]
-    print(f"car pairs that go together: {len(cars)}, a left turn gives way in {sum(bool(v['left']) for v in cars)}")
+    print(f"car pairs that go together: {len(cars)}, a turn gives way in {sum(bool(v['left']) for v in cars)}")
     with open(os.path.join(ROOT, "data", "city.junctions.json"), "rb") as f:
         now = f.read()
     own = [from_record(r) for r in json.loads(now)["junctions"]]

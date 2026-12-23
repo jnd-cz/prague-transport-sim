@@ -72,7 +72,10 @@ DRIVE = """async ([plans, opts, broken]) => {
   const cut = { early: { eta: (o) => function (b) { return o.call(this, b) - 1; } }, greedy: { _fits: () => () => true }, short: { _ripe: () => () => true },
     // (cars whose go no change of stage ends, and nobody looks whether they still go; turning cars left running for walkers)
     blind: { _end: cars, eta: () => function (b) { return Math.max(b.from, this.now); } },
-    rude: { _breaks: () => () => false, eta: (o) => function (b) { return o.call(this, { ...b, under: [] }); } } }[broken] ?? {};
+    rude: { _breaks: () => () => false, eta: (o) => function (b) { return o.call(this, { ...b, under: [] }); } },
+    dark: { aspect: (o) => function (id) { const a = o.call(this, id); return a === 'redamber' ? 'red' : a; } },
+    patient: { _step: (o) => function () { const h = this.trams.map((g) => (g.on || this.now > g.held + 1e-6 || this.now - g.at > 3 || g.stretched >= 10 ? 0 : 0.5)), n = this.trams.map((g) => g.stretched);
+      o.call(this); this.trams.forEach((g, i) => { if (h[i] && !g.on && g.stretched === n[i]) { g.at += 0.5; g.stretched += 0.5; } }); } } }[broken] ?? {};
   for (const k in cut) { was[k] = P[k]; P[k] = cut[k](was[k]); }
   const out = { bad: [], n: 0, over: 0, held: 0, puts: 0, waits: { car: 0, walk: 0, tram: 0 }, worst: {} };
   try {
@@ -176,6 +179,44 @@ class Plan(unittest.TestCase):
         self.assertEqual(ig(ahead, oncoming), {})     # (side by side: they never meet)
         # (two lanes of one approach that join past the junction)
         self.assertIsNone(ig(ahead, way("c", (5, -20), (5, 0), (2, 20), (2, 40))))
+
+    def test_a_bend_is_no_turn_and_ways_that_cross(self):
+        def way(kind, *pts):
+            return {"id": kind + str(pts[0]), "kind": "walk" if kind == "w" else "car", "ctl": "x", "paths": [jp.sampled(pts)]}
+
+        def pair(a, b):
+            return next(iter(jp.pairs({a["id"]: a, b["id"]: b}, log=lambda *a: None).values()))
+        # (a street that bends by 57 degrees in 60 m, radius 60, and the walkers over its end: driven straight on)
+        arc = [(60 - 60 * np.cos(u), 60 * np.sin(u)) for u in np.linspace(0, 1, 40)]
+        x, y = arc[-1]
+        over = way("w", (x - 4, y + 6), (x + 4, y - 6))
+        self.assertIsNotNone(pair(way("c", *arc), over)["ig"])
+        self.assertGreater(abs(jp.bend(jp.sampled(arc))), jp.TURN)
+        # (the inner lane turns right over the lane beside it, the outer: one signal, the turn gives way. Two lanes on: apart)
+        right = way("c", (0, -20), (0, -10), (8, 0), (30, 2))
+        beside, off = pair(right, way("c", (3, -20), (3, 40))), pair(right, way("c", (6.5, -20), (6.5, 40)))
+        self.assertIsNone(beside["ig"])
+        self.assertEqual(beside["left"], [0])
+        self.assertIsNotNone(off["ig"])
+        # (two left turns opposite: they pass clear, or cross with nobody to give way)
+        a = way("c", (1, -20), (1, -4), (-4, 1), (-30, 1))
+        self.assertIsNone(jp.pairs({"a": a, "b": way("c", (-1, 20), (-1, 4), (4, -1), (30, -1))}, log=lambda *a: None).get(("a", "b"), {"ig": None})["ig"])
+        self.assertIsNotNone(pair(way("c", (1, -20), (1, 5), (-30, 5)), way("c", (-1, 20), (-1, -5), (30, -5)))["ig"])
+
+    def test_a_least_green_of_none_is_refused(self):
+        was, jp.MIN_GREEN = jp.MIN_GREEN, 0
+        try:
+            self.assertRaises(ValueError, crossing)
+        finally:
+            jp.MIN_GREEN = was
+
+    @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
+    def test_who_gives_way_is_named(self):
+        # (every two car movements of the city that go together and cross: one of them gives way)
+        G = jp.movements(log=lambda *a: None)
+        for (a, b), v in jp.pairs(G, log=lambda *a: None).items():
+            if v["ig"] is None and not v["left"] and G[a]["kind"] == G[b]["kind"] == "car":
+                self.assertFalse(any(jp.crosses(A, B) for A in G[a]["paths"] for B in G[b]["paths"]), (a, b))
 
     def test_the_stages_are_the_fewest_and_their_order_the_shortest(self):
         rand = random.Random(33)
@@ -320,7 +361,8 @@ class Core(unittest.TestCase):
         self.assertTrue(go - 12 <= r["distant"][1][0] < go, (r["distant"], go))
         self.assertAlmostEqual(r["distant"][2][0], end, delta=0.6)
 
-    def test_the_frame_rate_changes_nothing(self):
+    def test_asked_the_same_between_two_decisions_it_does_the_same(self):
+        # (every call here is on a decision's time. One that comes earlier or later than a decision is heard at another)
         runs = [self.steps(crossing(), t=300, dt=dt, asks=[[60, "t", 60, "a"], [150, "t", 170, "b"]], leaves=[[90, "t", "a"], [185, "t", "b"]])
                 for dt in (1 / 60, 0.1, 0.25, 0.5)]
         for r in runs[1:]:
@@ -348,6 +390,77 @@ class Core(unittest.TestCase):
             b = self.steps(crossing(), t=300, prefer=prefer, asks=list(ask), leaves=list(out), holds=[[go, go + 60, "t"]])
             self.assertAlmostEqual(b["ends"]["t"][0] - end, 10, delta=0.5)
 
+    def test_a_stage_left_out_keeps_the_limit(self):
+        # (#1492's second review. b's stage has nobody waiting, but its change is what ends g, 15 s before x may go. Left out,
+        # g would go on till h had its least green, and x waited 4 s past its limit. b's button at any moment changes nothing)
+        g = lambda i, m=5, **k: {"id": i, "kind": "walk", "min": m, **k}  # noqa: E731
+        p = {"ctl": "jtest", "groups": [g("x"), g("g"), g("h", 9), g("b", button=True), g("c")], "soft": [],
+             "ig": [["x", "g", 3, 15], ["x", "h", 12, 3], ["x", "b", 3, 3], ["x", "c", 3, 3], ["g", "b", 3, 3], ["g", "c", 3, 3], ["h", "c", 3, 3], ["b", "c", 3, 3]],
+             "stages": [{"groups": s, "min": 5, "green": 5} for s in (["x"], ["g", "h"], ["h", "b"], ["c"])]}
+        for press in (None, *range(100, 140)):
+            r = self.steps(p, t=300, dt=0.5, target={"car": 0, "walk": 0, "tram": 0}, asks=[[press, "b"]] if press else [])
+            for i in ("x", "g", "h", "c"):
+                goes, ends = r["goes"][i], r["ends"][i]
+                for end in ends:
+                    after = [t for t in goes if t > end]
+                    if after:
+                        self.assertLessEqual(after[0] - end, r["bounds"][i], (press, i, end))
+
+    def test_a_time_that_is_none(self):
+        # (NaN reached the program and hung it at preference 1 and 2, or stopped its clock for good)
+        got = self.page.evaluate("""async (p) => { const { JunctionCore } = await import('/src/junctionCore.js'); const out = [];
+          for (const prefer of [2, 1, 0]) { const J = new JunctionCore(p, { prefer });
+            for (const x of [NaN, undefined, -3, Infinity, 'x']) J.update(x);
+            for (const x of [NaN, Infinity, -Infinity, null]) J.request('t', x, 'a');
+            J.move('a', NaN);
+            for (let i = 0; i < 100; i++) J.update(0.5);
+            const none = J.called('t'); J.request('t', J.now, 'a'); J.move('a', NaN);
+            let at = null; for (let i = 0; i < 200 && at === null; i++) { J.update(0.5); if (J.byId.get('t').on) at = J.now; }
+            out.push([none, at, J.now, J.refused, J.byId.get('t').bound]); }
+          return out; }""", crossing())
+        for none, at, _now, refused, limit in got:
+            self.assertFalse(none)
+            self.assertLessEqual(at - 50, limit)
+            self.assertEqual(refused, 5 + 4 + 1)
+
+    def test_calls_that_are_no_tram_s(self):
+        # (leave() took the wait from cars, which then never went; a call with no name each step was a new tram each time)
+        got = self.page.evaluate("""async (p) => { const { JunctionCore } = await import('/src/junctionCore.js'); const J = new JunctionCore(p);
+          J.update(2); const red = J.groups.filter((g) => g.kind !== 'tram' && !g.on).map((g) => g.id), went = new Set();
+          let most = 0;
+          for (let i = 0; i < 9000; i++) {
+            for (const id of [...red, 'nobody']) { J.leave(id); J.hold(id); J.block(id, true); J.request(id, J.now); }
+            if (i < 6000) J.request('t', J.now + J.rest + 1);
+            J.update(1 / 60); most = Math.max(most, J.byId.get('t').calls.length); for (const id of red) if (J.byId.get(id).on) went.add(id);
+          }
+          return [red.length, went.size, most]; }""", crossing())
+        self.assertGreater(got[0], 0)
+        self.assertEqual(got[1], got[0])
+        self.assertEqual(got[2], 1)
+
+    def test_red_and_amber_is_not_taken_back(self):
+        # (walkers at any moment ask to go under turning cars about to start: those that show red and amber go first)
+        p = made({"c": "car", "x": "car", "w": "walk!"}, {("c", "x"): (5, 5), ("w", "x"): (4, 4)}, [(("c", "w"), (6, 3))])
+        for press in range(100, 180):
+            seen = self.page.evaluate("""async ([p, press]) => { const { JunctionCore } = await import('/src/junctionCore.js'); const J = new JunctionCore(p), out = [];
+              for (let a = null; J.now < 300;) { if (J.now === press) J.request('w'); J.update(0.5); const b = J.aspect('c'); if (b !== a) out.push([J.now, a = b]); }
+              return out; }""", [p, press])
+            for (_, a), (_, b) in zip(seen, seen[1:]):
+                self.assertEqual(b, {"green": "amber", "amber": "red", "red": "redamber", "redamber": "green"}[a], (press, seen))
+            for (s, a), (t, _b) in zip(seen, seen[1:]):
+                if a == "redamber":
+                    self.assertEqual(t - s, 2)
+
+    def test_a_large_junction_made_after_a_small_one(self):
+        # (the forecast's scratch is one set for every core: it grows. A module of its own, so no other test grew it)
+        small = made({"a": "tram", "c": "car"}, {("a", "c"): (5, 4)})
+        limits = self.page.evaluate("""async ([small, large]) => { const { JunctionCore } = await import('/src/junctionCore.js?small first');
+          const a = new JunctionCore(small), b = new JunctionCore(large); for (let i = 0; i < 400; i++) { a.update(0.5); b.update(0.5); }
+          return b.groups.map((g) => [g.id, g.bound, g.at]); }""", [small, crossing()])
+        alone = self.steps(crossing(), t=200, dt=0.5)["bounds"]
+        self.assertEqual({i: b for i, b, _at in limits}, alone)
+        self.assertTrue(all(at > 0 for i, _b, at in limits if i != "t"), limits)
+
     def test_what_it_says_of_itself(self):
         r = self.steps(crossing(), t=100, asks=[[90, "t", 90, "a"]])["report"]
         self.assertEqual({g["id"] for g in r["groups"]}, {"t", "c1", "c2", "w"})
@@ -356,15 +469,15 @@ class Core(unittest.TestCase):
         self.assertTrue(r["log"] and {"t", "why", "stage", "for"} == set(r["log"][-1]))
 
     def clean(self, r, what, n, flood):
-        print(f"\n  {what}: {r['n']} plans, waits {r['waits']}, the longest {r['worst']}, {r['over']:.0%} of the limit at most, {max(0, r['held']):.1f} s past it for trams in the junction, "
+        print(f"\n  {what}: {r['n']} plans, waits {r['waits']}, the longest {r['worst']}, {max(0, r['held']):.1f} s past it for trams in the junction, "
               f"{r['puts']} stages put in", file=sys.stderr)
         self.assertEqual(r["bad"][:3], [])
         self.assertEqual(r["n"], n)
         self.assertTrue(all(r["waits"].values()))
         # (the limits themselves, not by the core's word: s nobody waits longer than, but for trams that stand in the junction)
         for k, (s, *_who) in r["worst"].items():
-            self.assertLessEqual(s, {"tram": 115, "walk": 110, "car": 125}[k] + (30 if flood else 0), r["worst"])
-        self.assertLessEqual(r["held"], 30 if flood else 0)
+            self.assertLessEqual(s, {"tram": 115, "walk": 110, "car": 125}[k] + (10 if flood else 0), r["worst"])
+        self.assertLessEqual(r["held"], 10 if flood else 0)
 
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
     def test_every_junction_of_the_file(self):
@@ -383,11 +496,20 @@ class Core(unittest.TestCase):
             self.clean(self.drive(self.plans, flood=flood, prefer=prefer), f"areas, preference {prefer}{', flooded' if flood else ''}", len(self.plans), flood)
 
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
+    def test_trams_that_always_stand_in_the_junction(self):
+        # (every tram group held all the time, #1492's second review: somebody waited 44 s past their limit. Now HOLD s at most,
+        # and the hold is really given: some do)
+        r = self.drive([p for p in self.plans if p["trips"]], flood=True, holdAll=True)
+        self.clean(r, "areas, every tram held", r["n"], True)
+        self.assertGreater(r["held"], 5)
+
+    @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
     def test_a_broken_core_is_caught(self):
         some = [p for p in self.plans if len(p["stages"]) > 2 and p["trips"]][:40]
         for broken, said in (("early", "started too soon"), ("greedy", "waited past its limit"), ("short", "green too short"),
-                             ("blind", "conflicting groups open together"), ("rude", "walkers start under turning cars")):
-            r = self.drive(some, broken, flood=True, t=1800)
+                             ("blind", "conflicting groups open together"), ("rude", "walkers start under turning cars"), ("dark", "green without its red and amber"),
+                             ("patient", "waited past its limit")):
+            r = self.drive(some, broken, flood=True, t=1800, holdAll=broken == "patient")
             self.assertIn(said, {b[3] for b in r["bad"]}, broken)
 
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")

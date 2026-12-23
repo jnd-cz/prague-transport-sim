@@ -21,8 +21,8 @@ Where a number comes from, on the data of main `c16514fc`:
 - **One junction is several controllers.** `data/city.junctions.json` has 1,287, each with the heads of one road node. The
   city has 682 controllers, 258 on the tram network (TSK yearbook 2025, `raw/reference/tsk/rocenka-dopravy-2025.md`). The
   1,287 are 745 junction areas (§1).
-- **So conflicting greens show together.** In an hour of the timetable's trams, 345 of the 745 areas have two groups open
-  at once whose movements meet. In 231 they meet within 25 m of both stop lines.
+- **So conflicting greens show together.** In an hour of the timetable's trams, 346 of the 745 areas have two groups open
+  at once whose movements meet. In 233 they meet within 25 m of both stop lines.
 - **Today's program can starve a group.** Trams that call in turn for two stages always come before the turn. In that hour
   7 areas leave a group at red for over 5 minutes, two of them for the whole hour (`car@27248715+>8810430` at `j8810430`,
   `walk@r1239715118` at `j26424623`).
@@ -78,8 +78,8 @@ The maintainer's rule of 2026-12-06 applies: what can be worked out ahead withou
 | how long the running stage stays, which comes next | | yes |
 | what each head shows | | yes |
 
-**Size.** The plans are 117 kB compressed. Today's file is 138 kB; its contacts and shared sections, 28 kB of that, stay
-beside the plans. So the page loads about 7 kB more.
+**Size.** The plans are 118 kB compressed. Today's file is 138 kB; its contacts and shared sections, 28 kB of that, stay
+beside the plans. So the page loads about 8 kB more.
 
 **Cost.** Running all 745 areas at 60 updates a second allocates 200 kB and takes 1.3 ms for each second of the game. For
 comparison, the road traffic allocates 12 MB a second (#1481). The first version of the core made 6 MB. The step is now
@@ -91,12 +91,21 @@ written in place, and `test_junction_core.py` fails above 1 MB.
 
 **Some pairs may go together, one giving way** (TP 81, p. 162). They get no intergreen:
 
-- cars that have turned, and the walkers over the street they turn into;
+- cars that have turned, and the walkers over the street they turn into. A turn is 40° within 20 m. A street that bends
+  as far in 60 m is driven straight on, so its walkers are a conflict (38 pairs of the city);
 - opposite streets, where one turns left;
-- two lanes of one approach that join only past the junction. They have one signal in reality.
+- two lanes of one approach that join only past the junction. They have one signal in reality;
+- two lanes side by side (4.5 m at most between their stop lines) whose ways cross past the line, the sharper turn giving
+  way. SSZ 5.068 has two such pairs (VB, VD), each on one signal. Lanes further apart whose ways cross are a conflict: we
+  have no plan that lets them go together.
 
-The plan names who gives way: `soft` for cars over walkers, `left` for the left turn before the street opposite (398 of
-the 449 car pairs; the others are lanes that join). The core needs only the first. The traffic needs both.
+The plan names who gives way: `soft` for cars over walkers, `left` for a turning car before another car. No two car ways
+cross in one green with nobody named: 407 of the 418 pairs name one, the other 11 are lanes that join. The core needs only
+`soft`. The traffic needs both.
+
+**A lane on the rails and the tram behind or before it are one queue**, so no pair: neither can pass the other. Six such
+pairs of the city part or cross further on. The car's lane lies on the track's middle in four of them, 1.4 and 1.7 m
+beside it in two: too near for a car and a tram to stand abreast.
 
 **A car turning over the tracks and a tram are a conflict.** TP 81 would let a left turn go beside the trams on a full
 green. Prague's real plans that we have do not: at SSZ 5.068 Lidická–Zborovská the left turn has 4 and 6 s against both
@@ -126,7 +135,7 @@ the number of car lanes, because no flows are known.
 |---|---|---|---|---|---|---|---|---|
 | today's program, per record | 359 | 425 | 238 | 151 | 95 | 12 | 3 | 4 |
 | the new stages, per record | 359 | 427 | 237 | 150 | 96 | 11 | 6 | 1 |
-| the new stages, per area | 178 | 242 | 213 | 86 | 25 | 1 | 0 | 0 |
+| the new stages, per area | 178 | 238 | 209 | 90 | 26 | 4 | 0 | 0 |
 
 **Checked against a plan that really ran.** SSZ 5.068's documentation of 11 December 2015
 ([PDF](https://www.praha5.cz/app/uploads/2017/01/Studie-cykloopatreni-ke-krizovatce-Lidicka-a-Zborovska-3.pdf), p. 4–11)
@@ -141,17 +150,32 @@ three in the same order. Its table has 46 intergreens between motor, tram and wa
 
 ## 5. What the core does
 
-It decides every 0.5 s of its own clock, so a run does not depend on the frame rate, nor on updates longer than that.
+It decides every 0.5 s of its own clock. Asked the same between the same two decisions, it does the same, whatever the
+updates in between were. That is all it promises. A call a moment before a decision and one a moment after are heard half
+a second apart, and a change can then come seconds later or go to another stage first.
+
+- **In a drive** that gives the same run at any frame rate: the city steps its simulation, junctions and trams together, by
+  1/60 s each time (`STEP` in `src/cityDrive.js`).
+- **A skipped wait** steps by 1/20 s and F8's slow or fast time by up to 1/30 s. A tram's call can then fall on the other
+  side of a decision, so those runs may differ from the unskipped one, as the trams' own movement already does.
+
+A time that is not a number is refused and counted (`refused` in F8). It cannot stop or hang the core.
+
 
 - **The guard.** A group starts only when everything it conflicts with has ended and its intergreen has run. Nothing else
   can start one.
-- **The turn.** Stages come in their order. A stage nobody waits for is left out.
+- **The turn.** Stages come in their order. A stage nobody waits for is left out, if everyone keeps their limit without
+  it. Leaving one out is not always quicker: a group it would have ended goes on, and its intergreen starts later. Then the
+  turn passes through the stage and ends that group at once (`passes` in F8).
 - **A tram's call** puts its stage in out of turn and leaves the turn where it was. A stage with cars keeps at least 8 s
   of green from it, and gets the green it lost back in its next turn.
 - **The tram's go** ends when it checks out, or 20 s past the stage's green (TP 81, p. 61: an extension needs a cap). A
   tram that has not checked out is offered two more goes, as today. After that the driver asks again (p. 62).
 - **A tram committed to the junction** keeps its go up to 10 s past the stage's green, while the others can wait. If the go
-  ends all the same, its warning lasts 10 s more at most, and everybody it meets stays at red.
+  ends all the same, its warning lasts 10 s more at most, and everybody it meets stays at red. The warning is given up
+  sooner if anybody would wait more than 10 s past their limit for it.
+- **A car's red and amber** never goes back to red. Walkers who press while it shows wait for their next green. It lasts
+  longer than its 2 s only while a tram in the junction is held.
 - **Two trams that meet** go in the order they called, one of the criteria TP 81 lists (p. 62).
 - **An empty track** shows go beside cars it does not meet, as today (the maintainer on #33, 2026-12-07). Where there are
   only trams and walkers, the walkers rest at green and a tram's call stops them (TP 81, p. 74).
@@ -170,11 +194,12 @@ three: of 258 junctions on the tram network 64 have absolute preference and 179 
 
 **Why the third can always be kept.** The core works out how long each group would wait at worst if everything ran at its
 least greens, from any state, with one tram put in first. The limit is never below that. Before it stays longer, puts a tram
-in, or lets a group join, it checks that everyone would still be reached. If not, it goes on with the turn.
+in, lets a group join or leaves a stage out, it checks that everyone would still be reached. If not, it goes on with the
+turn, stage by stage.
 
 | limit, s | half of the groups | nine in ten | most |
 |---|---|---|---|
-| tram | 47 | 85 | 112 |
+| tram | 47 | 87 | 113 |
 | walkers | 90 | 90 | 109 |
 | cars | 120 | 120 | 122 |
 
@@ -185,9 +210,10 @@ transport once somebody has waited 90 s ([Amstelveen](https://www.tenderned.nl/p
 
 **Two things are outside the limit**, and F8 shows them apart:
 
-- a tram still in the junction after its go, which holds whoever it meets 10 s at most per go, as today. Nobody's limit
-  moves for it: the program gives nothing away any more until everyone is within reach again. In the flood below somebody
-  went 18 s past their limit at worst, with the timetable's trams nobody;
+- a tram still in the junction after its go. It takes nobody more than **10 s past their limit**, however many trams stand
+  there and however often: before each half second of hold the core checks exactly that. At worst that is 130 s for most
+  cars, 100 for most walkers and 123 for a tram. With the timetable's trams nobody goes past their limit. When the hold
+  is given up, the others get their green with a tram still in the junction, and must see it as they would any car there;
 - a way on that is taken (a shared section, a stop past the junction that is full). The tram's wait counts from when it
   is free.
 
@@ -204,11 +230,17 @@ and flooded. Flooded means:
 - the walkers' buttons are always pressed, and ways on are blocked at random.
 
 A separate check follows each step against the plan and finds no broken guarantee. The waits are also held to fixed caps
-that do not come from the core: 115 s for trams, 110 for walkers, 125 for cars, and 30 more in the flood.
+that do not come from the core: 115 s for trams, 110 for walkers, 125 for cars, and 10 more in the flood. One more run
+says of every tram group, all the time, that a tram stands in the junction.
 
-Five cores broken on purpose fail the check, each on another point: one that starts a second early, one that ignores the
-limit, one that ignores least greens, one that leaves cars at green across a change, and one that starts walkers under
-turning cars.
+Seven cores broken on purpose fail the check, each on another point: one that starts a second early, one that ignores the
+limit, one that ignores least greens, one that leaves cars at green across a change, one that starts walkers under turning
+cars, one that shows no red and amber, and one that holds for a tram without looking at the others.
+
+A second harness, written by the reviewer of #1492 without this one, found what this one had missed: the stage left out,
+the unbounded holds, the red and amber taken back. After the fixes it ran 136,000 times over the areas, today's records and
+random plans (463 million decisions, in Node, not kept in the repository). Nobody went past their limit, and nobody more
+than 10 s past it with a hold. A tram's call can be heard 0.5 s late on top of that.
 
 ## 7. Measured beside today's
 
@@ -216,17 +248,17 @@ An hour of the timetable's trams (7 % of the day's), each calling 20 s ahead, on
 
 | | tram waits, mean | 90 % under | longest | walkers' longest | cars' longest | conflicting greens together |
 |---|---|---|---|---|---|---|
-| today | 3.9 | 14 | 160 | 3,538 | 3,564 | 345 areas |
+| today | 3.9 | 14 | 160 | 3,538 | 3,564 | 346 areas |
 | the core on today's records | 2.4 | 10 | 67 | 90 | 120 | not counted |
-| **the core, one per area** | **7.0** | **22** | **92** | **105** | **120** | **none** |
-| the same, in turn only | 11.5 | 33 | 77 | 100 | 120 | none |
-| the same, no preference | 22.0 | 52 | 88 | 90 | 120 | none |
+| **the core, one per area** | **7.1** | **23** | **92** | **107** | **120** | **none** |
+| the same, in turn only | 11.7 | 34 | 81 | 104 | 120 | none |
+| the same, no preference | 22.1 | 52 | 87 | 90 | 120 | none |
 
 - **Trams wait 3 s longer on average than today, and that is the cost of the conflicts now kept.** Today's shorter wait
   comes from greens that meet somebody else's.
 - **On the same records the core is better than today's program** for trams and for everybody's longest wait. The price is
   in the walkers' ordinary waits: nine in ten are under 79 s, 60 s today.
-- **Cars' green** in the areas with trams is 36 % of the time, 35 % today.
+- **Cars' green** in the areas with trams is 35 % of the time, as today.
 - **Preference is worth 15 s a tram.** For comparison, line 17 at Štefánikův most waited 7 s with and 66 s without in
   2004, on a 100 s program ([source](https://preference.prazsketramvaje.cz/showpage.php?name=antipreference)).
 
@@ -254,7 +286,8 @@ junction. A go already running can end before the tram arrives, when others have
 
 - the area's name, today's controllers it holds, the stage, how long it has run and whether it was put in for a tram;
 - each group's aspect, its calls, **how long it has waited and how long is left to its limit**;
-- the last 20 decisions with their reason: `turn`, `for a tram`, `put in`, `towards a tram`, `joins`, `the limit`, `rest`;
+- the last 20 decisions with their reason: `turn`, `for a tram`, `put in`, `towards a tram`, `joins`, `the limit`, `passes`,
+  `rest`;
 - **what is assumed:** a cross street nobody drew (35 areas of trams alone), and a way on that is blocked.
 
 F8's text shows it for the nearest area. #1338's page draws the same as a time axis per group.
@@ -275,7 +308,7 @@ Each is one PR that can be tried on its own. The thresholds are this document's;
 |---|---|---|---|
 | 1 | **The core runs today's records** on the city's page behind `?core=1` | #33 | below |
 | 2 | **It becomes the default** and the traffic reads it. Cars give way on the pairs that may go together (`soft`, `left`) | #1160, #1195 | the city's drives, seeds 1–5, against main: no run stuck at a signal, no new collision, no mean outside the seeds' spread. No car stands in a permitted pair for good (`test_city_give_way`). The frame's p50 within 0.2 ms of main's, back to back |
-| 3 | **The build writes areas.** `tools/junctions.py` takes in `tools/junction_plan.py`. The file holds one plan per area with its contacts and sections | #33 | the city file rebuilt by the rebuild owner. `test_junction_core.py` on the published file: 0 broken guarantees, 49 of #33's 50 pairs. Trams wait 7.0 s ± 0.5 on average in the measurement. The maintainer looks at ten areas in F8 |
+| 3 | **The build writes areas.** `tools/junctions.py` takes in `tools/junction_plan.py`. The file holds one plan per area with its contacts and sections | #33 | the city file rebuilt by the rebuild owner. `test_junction_core.py` on the published file: 0 broken guarantees, 49 of #33's 50 pairs. Trams wait 7.1 s ± 0.5 on average in the measurement. The maintainer looks at ten areas in F8 |
 | 4 | **Distant signals** as placed records lit by their group | #1057, #1195 | all 74 of today have a record within 5 m of where they are drawn now. On drives of the lines that have them, at least 95 % of "expect go" end in go for a tram that keeps to its speed |
 | 5 | **F8 and the time axis** | #1338 | every group's aspect on the axis is the head's own at each step of a recorded hour; a picture of one area |
 | 6 | **The line games change over** and `src/junction.js` goes | #33 | the full browser matrix passes. The five lines' seeded comparison: no mean outside the seeds' spread, no new stuck, unfinished or penalty run |
