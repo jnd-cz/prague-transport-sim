@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The track beds' surface detail, drawn from parameters: one small sheet for asphalt, setts, panels, grass and ballast (#1407).
+"""The track beds' surface detail, drawn from parameters: one small sheet for setts, panels, grass and ballast (#1407).
 
     python -P -E tools/track_textures.py                 # assets/track/bed.webp and bed.json
     python -P -E tools/track_textures.py --check         # the committed sheet is what the parameters give
@@ -17,7 +17,7 @@ slopes from the light (`relief`: the m that a factor of 1 stands over 0): what l
 its own beside it weighed as much again and showed nothing more. Nothing is taken from a photo: the numbers below are
 measured on or read in the sources named beside them, the drawing is ours (AGPL-3.0, as the code).
 
-**The sheet:** RGB, SIZE px wide, a layer under the other in LAYERS' order: green is lum / 2, red and blue lum / 2 times
+**The sheet:** RGB, SIZE px wide, the layers where bed.json says (places): green is lum / 2, red and blue lum / 2 times
 e^(+-hue / 2), so 0.5 is no change and a factor over 2 is cut.
 """
 import argparse
@@ -38,17 +38,21 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets/track"
 SIZE = 512          # px: a layer's side, 7 mm a texel across the track
 QUALITY = 25        # WebP's, lossy
-MOST_BYTES = 160_000  # the sheet's limit: it is fetched with the first tiles (small first downloads matter)
+MOST_BYTES = 100_000  # the sheet's limit: it is fetched with the first tiles (small first downloads matter)
 ACROSS = 3.6        # m: a layer across the track, past the middle between two tracks (their lines 3.0-3.6 m apart)
 RAIL = 0.72         # m: a rail's middle from the track's line (src/cityRails.js HALF)
 STRIP = 0.0713      # m: half the drawn rail strip (src/railStrip.js WIDE / 2)
 SEED = 1407
 
-# Each layer: `along` m (its period along the track), `relief` m (see above), `colour` where the bed's own is not the city's
+# `along` is 4 m or 6 m and nothing else: a track beside another takes over its rows by whole periods (src/trackSurface.js _period).
+# What lies outside the rails is the same on both sides, mirrored: halfway between two tracks the one's bed then meets the other's
+# as it meets itself, and a bed wider than ACROSS runs on without an edge.
+# Each layer: `along` m (its period along the track), `coarse` how many times fewer texels it has than SIZE (a picture of no lines:
+# grass and ballast weigh most and show it least), `relief` m (see above), `colour` where the bed's own is not the city's
 # (src/groundDraw.js STYLE_BED_HEX), and its drawing's numbers. Where they are from (the maintainer's photographs of October to
 # December 2026, flattened to scale by the track's gauge; IPR's orthophoto of April 2026):
-# - asphalt: no seam between or beside the rails (the orthophoto's mean over 3,709 places, and eight streets on the photos),
-#   the bed darker by a tenth within about 0.1 m of a rail; the stones of its mix, a few dark spots;
+# - asphalt has none: it is the road's surface (#1409), and no seam lies between or beside the rails (the orthophoto's mean over
+#   3,709 places, and eight streets on the photos);
 # - setts: the street's (Radošovická, Olšanská): rows across at 0.18 m, stones 0.16-0.26 m long, a joint 0.3 of a stone's
 #   light, their light spread by 0.12 of its mean, their ln(red / blue) by 0.15 (ochre, pink and blue-grey side by side);
 # - setts_grey: a junction's (Náměstí Míru): rows at 0.195 m, stones 0.14-0.28 m, joints filled smooth, 0.44, light 0.10,
@@ -59,15 +63,14 @@ SEED = 1407
 #   panels 2.4 m wide (+- 0.1), a joint's darkness that of a black line 13-20 mm wide;
 # - grass: darker over the last 10 cm to the rail (p. 17); ballast: surface-textures.md 10 (sleepers at 0.66 m, 0.15 m bare).
 LAYERS = {
-    "embedded": {"along": 4.0, "relief": 0.004, "grain": 0.09, "patches": 0.025, "spots": 26, "dust": 0.10},
-    "setts": {"along": 3.96, "relief": 0.012, "colour": "#757371", "pitch": 0.18, "length": (0.156, 0.264), "course": 0.15,
+    "setts": {"along": 4.0, "relief": 0.012, "colour": "#757371", "pitch": 4 / 22, "length": (0.156, 0.264), "course": 0.15,
               "fill": 0.035, "gap": 0.020, "round": 0.032, "tint": 0.12, "hue": 0.155, "joint_lum": 0.36, "joint_rough": 0.45, "grain": 0.13},
-    "setts_grey": {"along": 3.9, "relief": 0.009, "colour": "#737373", "pitch": 0.195, "length": (0.141, 0.282), "course": 0.16,
+    "setts_grey": {"along": 4.0, "relief": 0.009, "colour": "#737373", "pitch": 4 / 21, "length": (0.141, 0.282), "course": 0.16,
                    "fill": 0.035, "gap": 0.022, "round": 0.035, "tint": 0.10, "hue": 0.058, "joint_lum": 0.50, "joint_rough": 0.35, "grain": 0.13},
     "panels": {"along": 6.0, "relief": 0.006, "length": 6.0, "joint_wide": 0.018, "joint_lum": 0.4, "seal": 0.02,
                "seal_lum": 0.5, "side": 1.2, "slab_tint": 0.04, "grain": 0.10, "patches": 0.02, "stain": 0.12},
-    "grass": {"along": 4.0, "relief": 0.03, "blades": 0.20, "clumps": 0.14, "bare": 0.3},
-    "ballast": {"along": 3.96, "relief": 0.03, "stone": 0.05, "tint": 0.22, "joint_lum": 0.35, "sleepers": 0.66,
+    "grass": {"along": 4.0, "coarse": 2, "relief": 0.03, "blades": 0.20, "clumps": 0.14, "bare": 0.3},
+    "ballast": {"along": 4.0, "coarse": 2, "relief": 0.03, "stone": 0.05, "tint": 0.22, "joint_lum": 0.35, "sleepers": 4 / 6,
                 "sleeper_wide": 0.15, "sleeper_half": 1.2, "sleeper_lum": 1.45},
 }
 # (the spread of light by the size of what makes it, grain 3-20 mm, joints 20-50 mm, stones over 50 mm, is matched to the photographs';
@@ -112,19 +115,6 @@ def band(x, at, wide, px):
 def beside_rail(d, wide, px):
     """1 on the seal's `wide` m on both sides of each drawn rail strip (and under it)."""
     return band(np.abs(d), RAIL, 2 * (STRIP + wide), px)
-
-
-def embedded(rng, n, p):
-    """Rolled asphalt up to the rails: the stones of its mix, faint patches, a few dark spots, the dirt by the rails."""
-    d, s, px = grid(n, p["along"])
-    fine, wide = noise(rng, (n, n), 0.014, 0.05, px), noise(rng, (n, n), 0.25, 0.9, px)
-    lum = 1 + p["grain"] * fine + p["patches"] * wide
-    for _ in range(p["spots"]):
-        cs, cd, r = rng.uniform(0, p["along"]), rng.uniform(-ACROSS / 2, ACROSS / 2), rng.uniform(0.012, 0.03)
-        ds = (s - cs + p["along"] / 2) % p["along"] - p["along"] / 2
-        lum = lum * (1 - 0.3 * (1 - smooth(r - 0.008, r + 0.008, np.hypot(ds, d - cd))))
-    dust = np.exp(-np.maximum(0, np.abs(np.abs(d) - RAIL) - STRIP) / 0.10)
-    return lum * (1 - p["dust"] * dust * (1 + 0.5 * wide))
 
 
 def stones_row(rng, a, b, lengths):
@@ -229,7 +219,7 @@ def ballast(rng, n, p):
     return lum * (1 - sl) + concrete * sl
 
 
-DRAW = {"embedded": embedded, "setts": setts, "setts_grey": setts, "panels": panels, "grass": grass, "ballast": ballast}
+DRAW = {"setts": setts, "setts_grey": setts, "panels": panels, "grass": grass, "ballast": ballast}
 
 
 def even(rgb):
@@ -241,15 +231,33 @@ def layers(size=SIZE):
     """{name: the factor on red, green and blue}, each with a mean of 1. Drawn at twice the size and averaged."""
     out = {}
     for i, (name, p) in enumerate(LAYERS.items()):
-        got = DRAW[name](np.random.default_rng([SEED, i]), size * 2, p)
+        got = DRAW[name](np.random.default_rng([SEED, i + 1]), size * 2, p)
         lum, hue = got if isinstance(got, tuple) else (got, np.zeros_like(got))
         rgb = np.clip(lum[..., None] * np.exp(hue[..., None] * [0.5, 0, -0.5]), 0, 2)
-        out[name] = even(rgb.reshape(size, 2, size, 2, 3).mean((1, 3)))
+        side = round((0.5 - RAIL / ACROSS) * size * 2)
+        rgb[:, :side] = rgb[:, ::-1][:, :side]
+        by = 2 * p.get("coarse", 1)
+        n = size * 2 // by
+        out[name] = even(rgb.reshape(n, by, n, by, 3).mean((1, 3)))
+    return out
+
+
+def places(size=SIZE):
+    """{name: (x, y, size) of its picture in the sheet}: the full ones under one another, the coarse ones below in a row."""
+    out, y, x = {}, 0, 0
+    for name, p in sorted(LAYERS.items(), key=lambda q: q[1].get("coarse", 1)):
+        n = size // p.get("coarse", 1)
+        out[name] = (x, y, n)
+        x, y = (x + n, y) if x + n < size else (0, y + n)
     return out
 
 
 def sheet(size=SIZE, got=None):
-    return Image.fromarray(np.round(np.vstack(list((got or layers(size)).values())) / 2 * 255).astype(np.uint8), "RGB")
+    got, at = got or layers(size), places(size)
+    img = np.ones((max(y + n for _, y, n in at.values()), size, 3))
+    for name, (x, y, n) in at.items():
+        img[y:y + n, x:x + n] = got[name]
+    return Image.fromarray(np.round(img / 2 * 255).astype(np.uint8), "RGB")
 
 
 def packed(img, quality=QUALITY):
@@ -260,8 +268,9 @@ def packed(img, quality=QUALITY):
 
 def about(size=SIZE, along=None):
     """What the page needs to read the sheet (assets/track/bed.json). along: {layer: its period m} where not LAYERS' own."""
-    keep = {k: {"along": (along or {}).get(k, p["along"]), **{q: p[q] for q in ("relief", "colour") if q in p}} for k, p in LAYERS.items()}
-    return {"format": 2, "size": size, "across": ACROSS, "layers": keep}
+    at = places(size)
+    keep = {k: {"along": (along or {}).get(k, p["along"]), "at": at[k], **{q: p[q] for q in ("relief", "colour") if q in p}} for k, p in LAYERS.items()}
+    return {"format": 3, "size": size, "across": ACROSS, "layers": keep}
 
 
 def off(a, b):

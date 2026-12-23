@@ -5,6 +5,11 @@
     ... --places plzenska,setts --lights day,night --views cab,kerb --variants "before=;after=bed=1"
     ... --ref ../transport-game     # the first variant drawn from another checkout
     ... --jpg docs/reviews/1407     # each picture's pair as a JPEG for the PR (at most 200 KB)
+    python -P -E tools/track_look.py --rails --out reports/1407/look    # the rails' light on pictures already taken: a head's
+                                    # against the bed inside it, left / right, RAILS_AT m ahead (no browser)
+
+With `bed=1` a run also says how the tracks' frames meet over the whole city (run.json `frames`): the rows of two
+neighbouring tracks' beds against each other, and what lies stretched.
 
 One page load a variant (the city's review page, `?line=city&review`, its own server on a free port), the same cameras
 in each. A variant is NAME=ADDRESS PARAMETERS (none: the game as it is). `cab` stands over the track's line at the
@@ -16,10 +21,12 @@ surface takes such light, not how the game's night will look. `wet` is the game'
 """
 import argparse
 import json
+import math
 from pathlib import Path
 import sys
 import time
 
+import numpy as np
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
@@ -37,6 +44,7 @@ PLACES = {
     "dlabacov": ("Dlabačov, setts", -2444.19, 262.79, 258.0, "setts"),
     "radlicka": ("Radlická, panels", -1638.61, -2031.97, 169.3, "panels"),
     "poric": ("Na Poříčí at Havlíčkova, a junction's setts", 822.23, 128.27, 202.0, "setts"),
+    "border": ("Nusle, a street's setts into a junction's", 1128.22, -2901.55, 85.5, "setts"),
     "brusnice": ("Brusnice, setts into grass", -2040.21, 911.97, 267.9, "grass"),
 }
 
@@ -78,6 +86,55 @@ CAMERA = """async ([view, yaw, x, y]) => {
 }"""
 
 
+# Every 3 m of every track with another beside it and going its way (`atAnAngle`: those that cross, whose rows cannot meet): how far the rows of the two lie apart halfway
+# between them, m, by the period of their bed; and how much each metre of s is stretched against the track's own length
+FRAMES = """() => {
+  const f = window.groundTiles.trackSurface.frame, apart = [], cross = [], stretch = [];
+  const share = (a, q) => { a.sort((u, v) => u - v); return +(a[Math.min(a.length - 1, Math.floor(q * a.length))] ?? 0).toFixed(3); };
+  f.edges.forEach((q, e) => {
+    for (let i = 1; i < q.p.length; i++) { const l = q.acc[i] - q.acc[i - 1]; if (l > 0.05) stretch.push(Math.abs(Math.abs(q.ph[i] - q.ph[i - 1]) / l - 1)); }
+    for (let i = 1; i < q.p.length - 1; i += 4) {
+      const a = q.p[i - 1], b = q.p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, [x, y] = q.p[i];
+      for (const side of [-1, 1]) for (let d = 1.3; d < 2; d += 0.05) {
+        const u = [x + nx * side * d, y + ny * side * d], v = [x + nx * side * (d + 0.05), y + ny * side * (d + 0.05)], g = f.near(...u), h = f.near(...v);
+        if (!g || !h || g.own >> 1 !== q.run) break;
+        if (h.own >> 1 === q.run) continue;
+        const P = f._period(e, i), s = f.place(g.edge, g.seg, ...u)[1] - f.place(h.edge, h.seg, ...v)[1];
+        (Math.abs(f._along(e, i, h.edge, h.seg)) > 0.95 ? apart : cross).push(Math.abs(s - P * Math.round(s / P)));
+        break;
+      }
+    }
+  });
+  return { places: apart.length, atAnAngle: cross.length, apartHalf: share(apart, 0.5), apart90: share(apart, 0.9), under5cm: +(apart.filter((v) => v < 0.05).length / apart.length).toFixed(3),
+    stretchHalf: share(stretch, 0.5), stretch90: share(stretch, 0.9), stretch99: share(stretch, 0.99), runs: new Set(f.edges.map((q) => q.run)).size };
+}"""
+RAILS_AT = (5, 10, 20, 40)
+
+
+def rails(path):
+    """[(left, right), ...] at RAILS_AT: the light of a rail's head against the bed inside it on a `cab` picture (its camera: CAMERA)."""
+    a = np.asarray(Image.open(path).convert("RGB")) / 255
+    lum = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4) @ [0.2126, 0.7152, 0.0722]
+    f, up, pitch = SIZE[1] / 2 / math.tan(math.radians(31)), 2.3, math.atan2(2.3, 14)
+
+    def px(left, ahead):
+        z = ahead * math.cos(pitch) + up * math.sin(pitch)
+        return SIZE[0] / 2 - left * f / z, SIZE[1] / 2 - (ahead * math.sin(pitch) - up * math.cos(pitch)) * f / z, f / z
+    out = []
+    for m in RAILS_AT:
+        (l0, y, k), (r0, _, _) = px(0.4, m), px(-0.4, m)
+        y = min(int(y), SIZE[1] - 5)
+        bed, half = np.median(lum[y - 3:y + 4, int(l0):int(r0) + 1]), max(2, int(0.12 * k))
+        out.append(tuple(round(float(lum[y - 1:y + 2, int(x) - half:int(x) + half + 1].mean(0).max() / bed), 1) for x in (px(0.72, m)[0], px(-0.72, m)[0])))
+    return out
+
+
+def rails_table(folder):
+    print("| Picture | Variant | " + " | ".join(f"{m} m" for m in RAILS_AT) + " |\n|---|---|" + "---:|" * len(RAILS_AT))
+    for f in sorted(folder.glob("*/*-cab.png"), key=lambda q: (q.name, q.parent.name)):
+        print(f"| {f.stem} | {f.parent.name} | " + " | ".join(f"{a} / {b}" for a, b in rails(f)) + " |")
+
+
 def take(browser, root, params, shots, out, timeout):
     """One page load: every (place, light, view) of `shots` to out/PLACE-LIGHT-VIEW.png. Returns what the page said of the surface."""
     context = browser.new_context(viewport={"width": SIZE[0], "height": SIZE[1]}, device_scale_factor=1)
@@ -97,6 +154,7 @@ def take(browser, root, params, shots, out, timeout):
             page.goto(f"{url}/?line=city&seed=158{'&' + params if params else ''}&review&at={x},{y},{yaw},20,30", timeout=left())
             page.wait_for_function("() => window.review?.opened", timeout=left())
             page.add_style_tag(content=HIDE)
+            page.evaluate("async () => { await window.groundTiles.trackSurface?.sheet; }")
             page.evaluate("""() => { const R = window.review;
               for (const k of ['classes', 'wire', 'source', 'kerbs', 'seams', 'findings', 'track']) R.layers[k] = false;
               R._applyLayers(); }""")
@@ -116,7 +174,8 @@ def take(browser, root, params, shots, out, timeout):
                 if errors:
                     raise RuntimeError("; ".join(errors[:3]))
             made = page.evaluate("() => window.groundTiles.trackSurface?.times ?? null")
-            return {"params": params, "said": said, "times": made}
+            frames = page.evaluate(FRAMES) if made else None
+            return {"params": params, "said": said, "times": made, "frames": frames}
     finally:
         context.close()
 
@@ -149,7 +208,11 @@ def main():
     ap.add_argument("--out", type=Path, default=ROOT / "reports/1407/look")
     ap.add_argument("--jpg", type=Path, help="a folder for the pairs as JPEGs")
     ap.add_argument("--timeout", type=float, default=240, help="seconds a variant")
+    ap.add_argument("--rails", action="store_true", help="measure the pictures in --out, take none")
     a = ap.parse_args()
+    if a.rails:
+        rails_table(a.out)
+        return 0
     shots = [(p, li, v) for p in a.places.split(",") for li in a.lights.split(",") for v in a.views.split(",")]
     variants = [v.split("=", 1) for v in a.variants.split(";")]
     said = {}

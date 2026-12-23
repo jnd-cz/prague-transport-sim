@@ -38,6 +38,26 @@ class Beside(unittest.TestCase):
         self.assertLessEqual(dst.stat().st_size, tl.JPG_MAX)
 
 
+class Rails(unittest.TestCase):
+    def test_a_light_head_on_one_side_is_told_there(self):
+        # a dark bed, the left rail's line drawn light as the cab's camera sees it (2.3 m up, looking 14 m ahead)
+        w, h = tl.SIZE
+        a = np.full((h, w), 60, np.uint8)
+        f, pitch = h / 2 / np.tan(np.radians(31)), np.arctan2(2.3, 14)
+        for ahead in np.arange(3.5, 60, 0.02):
+            z = ahead * np.cos(pitch) + 2.3 * np.sin(pitch)
+            x, y = w / 2 - 0.72 * f / z, h / 2 - (ahead * np.sin(pitch) - 2.3 * np.cos(pitch)) * f / z
+            if 0 <= y < h:
+                a[int(y), int(x) - 1:int(x) + 2] = 180
+        with tempfile.TemporaryDirectory() as d:
+            Image.fromarray(a).save(Path(d) / "a.png")
+            got = tl.rails(Path(d) / "a.png")
+        self.assertEqual(len(got), len(tl.RAILS_AT))
+        for left, right in got:
+            self.assertGreater(left, 5)
+            self.assertEqual(right, 1)
+
+
 class Places(unittest.TestCase):
     def test_each_bed_kind_of_the_road_has_one(self):
         self.assertEqual({p[4] for p in tl.PLACES.values()}, {"embedded", "setts", "panels", "grass"})

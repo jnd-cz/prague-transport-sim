@@ -30,7 +30,8 @@ class Layers(unittest.TestCase):
 
     def test_the_mean_is_one_so_far_off_the_bed_keeps_its_colour(self):
         for name, rgb in self.rgb.items():
-            self.assertEqual(rgb.shape, (tt.SIZE, tt.SIZE, 3))
+            n = tt.SIZE // tt.LAYERS[name].get("coarse", 1)
+            self.assertEqual(rgb.shape, (n, n, 3))
             for c in range(3):
                 self.assertAlmostEqual(rgb[..., c].mean(), 1, delta=0.01, msg=name)
 
@@ -69,12 +70,26 @@ class Layers(unittest.TestCase):
         p = tt.LAYERS["ballast"]
         self.assertEqual(self.pitch("ballast", 0.5), round(p["along"] / p["sleepers"]))
 
-    def test_the_asphalt_has_no_seam_and_darkens_towards_the_rails(self):
-        col = self.lum["embedded"].mean(0)
-        d = ((np.arange(len(col)) + 0.5) / len(col) - 0.5) * tt.ACROSS
-        away = np.abs(np.abs(d) - tt.RAIL) > 0.3
-        self.assertLess(np.abs(col[away] - 1.01).max(), 0.05)
-        self.assertLess(col[np.abs(d - tt.RAIL + tt.STRIP + 0.02).argmin()], 0.95)
+    def test_both_sides_of_the_rails_are_alike(self):
+        # (halfway between two tracks the one's bed meets the other's, and past the layer's edge the bed runs on)
+        for name, rgb in self.rgb.items():
+            n = rgb.shape[1]
+            side = int((0.5 - (tt.RAIL + tt.STRIP) / tt.ACROSS) * n)
+            self.assertLess(np.abs(rgb[:, :side] - rgb[:, ::-1][:, :side]).max(), 0.02, name)
+
+    def test_every_layer_repeats_by_what_the_page_shifts_it_by(self):
+        # (src/trackSurface.js _period: panels by 6 m, every other bed by 4 m)
+        for name, p in tt.LAYERS.items():
+            self.assertAlmostEqual((6 if name == "panels" else 4) / p["along"] % 1, 0, places=9, msg=name)
+            for step in ("pitch", "length", "sleepers"):
+                if isinstance(p.get(step), float):
+                    self.assertAlmostEqual((p["along"] / p[step] + 0.5) % 1, 0.5, places=6, msg=f"{name} {step}")
+
+    def test_a_layer_is_drawn_to_its_measured_scale(self):
+        self.assertAlmostEqual(tt.ACROSS, 3.6)
+        for name, rows in (("setts", 0.18), ("setts_grey", 0.195)):
+            self.assertAlmostEqual(tt.LAYERS[name]["along"] / self.pitch(name, 0.4), rows, delta=0.006)
+        self.assertAlmostEqual(tt.LAYERS["ballast"]["along"] / self.pitch("ballast", 0.5), 0.66, delta=0.01)
 
     def test_the_panels_seal_runs_beside_both_rails(self):
         col = self.lum["panels"].mean(0)
@@ -98,7 +113,13 @@ class Sheet(unittest.TestCase):
     def test_the_sheet_and_its_description_belong_together(self):
         about = json.loads((tt.OUT / "bed.json").read_text(encoding="utf-8"))
         with Image.open(tt.OUT / "bed.webp") as img:
-            self.assertEqual(img.size, (about["size"], about["size"] * len(about["layers"])))
+            self.assertEqual(img.width, about["size"])
+            taken = np.zeros((img.height, img.width), int)
+            for q in about["layers"].values():
+                x, y, n = q["at"]
+                self.assertEqual(taken[y:y + n, x:x + n].size, n * n)
+                taken[y:y + n, x:x + n] += 1
+            self.assertEqual((taken.min(), taken.max()), (1, 1))
 
     def test_the_sheet_stays_small(self):
         self.assertLessEqual((tt.OUT / "bed.webp").stat().st_size, tt.MOST_BYTES)

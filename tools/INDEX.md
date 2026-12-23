@@ -233,6 +233,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `tools_index.py` (-P -E, browser): Generate tools/INDEX.md and the developer guides' tables of contents (#913, #1404). · DEVELOPING.md › Maintain the guides
 - `track_beds.py` (-P -E): Every drawn track's bed width, each side, by its style and the survey (#547). · docs/world-build.md › The city's steps
 - `track_bridges.py` (-P -E): Track on a Mosty 3D bridge: the structures OSM does not tag, for the track-height structure mask (#192).
+- `track_colours.py` (-P -E): The track beds' colour and lines on the city's orthophoto, by style: what tools/track_textures.py's colours are set by (#1407).
 - `track_context.py` (-P -E): Track construction evidence for height checks; a default panel drawing is not survey proof.
 - `track_cover.py` (-P -E): Whether the city's track can be seen (#1407): its rails as the page draws them over the tiles'… · docs/world-build.md › Tile layers
 - `track_curve.py` (-P -E): The drawn track in plan as smooth curves through the surveyed points, continuous in direction at every node (#204).
@@ -250,7 +251,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `track_structure_review.py` (-P -E): Group held heights into structure decisions, without approving a height (#106). · docs/review.md › Structure heights
 - `track_styles.py` (-P -E): The line's track styles, built offline (#276 step 2, #479): one implementation of… · docs/review.md › Sidewalks and track surfaces
 - `track_terrain_fallback.py` (-P -E): Last no-data proposal for #20: ordinary track's IPR terrain plus the approved drawing offset.
-- `track_textures.py` (-P -E): The track beds' surface detail, drawn from parameters: one small sheet for asphalt, setts, panels, grass and ballast (#1407).
+- `track_textures.py` (-P -E): The track beds' surface detail, drawn from parameters: one small sheet for setts, panels, grass and ballast (#1407).
 - `traffic_lint.js` (page): Dev tool: watch what the player would see while the autopilot drives the whole line headless with the re… · docs/testing.md › Lints
 - `tram_feed.py` (-I): The trams' timetable package for the page (#985): the pinned PID GTFS (raw/PID_GTFS.zip) cut t… · docs/deployment.md › Timetable archive
 - `tree_fit.py` (-P -E): Whether the tree register's trees lie in the frame the tree rows lie in (#1155): used by tools/geoportal.py at every

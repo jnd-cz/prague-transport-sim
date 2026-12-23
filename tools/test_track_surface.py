@@ -35,7 +35,7 @@ class TrackSurface(unittest.TestCase):
         cls.host.__exit__(None, None, None)
 
     def place(self, tracks, x, y):
-        return self.page.evaluate("""([tracks, x, y]) => { const f = new M.TrackFrame(tracks.map((p) => ({ p }))), a = f.at(x, y);
+        return self.page.evaluate("""([tracks, x, y]) => { const f = new M.TrackFrame(tracks.map((t) => (Array.isArray(t) ? { p: t } : t))), a = f.near(x, y);
           return a && [a.edge, ...f.place(a.edge, a.seg, x, y)]; }""", [tracks, x, y])
 
     def test_a_straight_track(self):
@@ -64,25 +64,70 @@ class TrackSurface(unittest.TestCase):
         self.assertEqual(self.place(two, 50, 1.5)[0], 0)
         e, d, s = self.place(two, 50, 1.7)
         self.assertEqual(e, 1)
-        self.assertAlmostEqual(d, 1.5)
+        # (the two of a street have one frame, though the second is drawn the other way: s the same abreast, d + to one side)
+        self.assertAlmostEqual(d, -1.5)
         self.assertAlmostEqual(s, 50)
         self.assertIsNone(self.place(two, 50, 30))
 
+    def test_the_rows_run_on_through_a_node(self):
+        # two edges end to end, the second drawn against the first
+        two = [{"p": [[0, 0], [50.03, 0]], "a": 0, "b": 1}, {"p": [[120, 0], [50.03, 0]], "a": 2, "b": 1}]
+        s = [self.place(two, x, 0.5)[2] for x in (49, 50, 51, 52)]
+        for a, b in zip(s, s[1:]):
+            self.assertAlmostEqual(abs(b - a), 1, places=3)
+        self.assertAlmostEqual(self.place(two, 49, 0.5)[1], self.place(two, 52, 0.5)[1], places=3)   # (one left side)
+
+    def test_the_two_tracks_of_a_curve_keep_abreast(self):
+        def arc(r, back):
+            p = [[r * math.sin(a / 60), 40 - r * math.cos(a / 60)] for a in range(0, 95)]
+            return p[::-1] if back else p
+        two = [arc(40, False), arc(36.9, True)]
+        for a in (0.2, 0.6, 1.0, 1.4):
+            u = [r * math.sin(a) for r in (39.5, 37.4)], [40 - r * math.cos(a) for r in (39.5, 37.4)]
+            (e, _, s), (f, _, t) = (self.place(two, u[0][k], u[1][k]) for k in (0, 1))
+            self.assertEqual((e, f), (0, 1))
+            self.assertAlmostEqual(s, t, delta=0.04)
+
+    def test_a_track_that_comes_back_beside_itself_is_two(self):
+        # out along y = 0, round a loop, home along y = 3.2: the rows abreast of each other are one course
+        loop = [[100 + 12 * math.sin(a / 12) * 1.0, 1.6 + 12 - 12 * math.cos(a / 12) - 1.6] for a in range(0, 66, 2)]
+        net = [{"p": [[x, 0] for x in range(0, 101, 5)], "a": 0, "b": 1}, {"p": loop, "a": 1, "b": 2},
+               {"p": [loop[-1], [90, 3.2]] + [[x, 3.2] for x in range(85, -1, -5)], "a": 2, "b": 3}]
+        for x in (20.4, 50.4):
+            (e, _, s), (f, _, t) = self.place(net, x, 1.5), self.place(net, x, 1.7)
+            self.assertEqual((e, f), (0, 2))
+            off = abs(s - t) % 4
+            self.assertLess(min(off, 4 - off), 0.02)
+
+    def test_at_a_switch_the_main_tracks_rows_go_on(self):
+        # a branch leaves a straight track at x = 50 by a curve of 40 m
+        branch = [[50 + 40 * math.sin(a / 40), 40 - 40 * math.cos(a / 40)] for a in range(0, 41, 1)]
+        net = [{"p": [[0, 0], [50, 0]], "a": 0, "b": 1}, {"p": [[50, 0], [150, 0]], "a": 1, "b": 2}, {"p": branch, "a": 1, "b": 3}]
+        self.assertEqual(self.place(net, 60, 1.0)[0], 1)       # (nearer the branch, 1.27 m off its line, but in the main's course)
+        for x, y in ((62, 1.9), (68, 4.2)):
+            e, _, s = self.place(net, x, y)
+            self.assertEqual(e, 2)
+            self.assertAlmostEqual(s, x, delta=0.8)            # (its rows start as the main track's lie)
+
     def test_a_vertex_between_two_tracks_is_there_for_each(self):
-        # a quad each side of the line between two tracks, sharing its two vertices there: y = 0, 1.6, 3.2
+        # a quad across two tracks and the line between them, y = 0.2 to 3: cut there, along the whole of it
         got = self.page.evaluate("""() => {
           const f = new M.TrackFrame([{ p: [[0, 0], [100, 0]] }, { p: [[0, 3.2], [100, 3.2]] }]);
-          const P = [[10, 0.2], [20, 0.2], [20, 1.6], [10, 1.6], [20, 3], [10, 3]], pos = new Float32Array(P.flatMap(([x, y]) => [x, 0, -y]));
-          const m = { pos, nor: new Float32Array(18).fill(1), col: new Float32Array(18).fill(0.5), idx: new Uint32Array([0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5]) };
+          const P = [[10, 0.2], [20, 0.2], [20, 3], [10, 3]], pos = new Float32Array(P.flatMap(([x, y]) => [x, 0, -y]));
+          const m = { pos, nor: new Float32Array(12).fill(1), col: new Float32Array(12).fill(0.5), idx: new Uint32Array([0, 1, 2, 0, 2, 3]) };
           const o = M.dressBed(m, [0, 0], f, () => 1);
           return { n: o.pos.length / 3, idx: [...o.idx], track: [...o.track], y: [...o.pos].filter((_, i) => i % 3 === 2).map((z) => -z), layer: [...o.layer] };
         }""")
-        self.assertEqual(got["n"], 8)
         self.assertEqual(set(got["layer"]), {1})
-        for t in range(0, 12, 3):
-            y0 = 0 if t < 6 else 3.2
-            for v in got["idx"][t:t + 3]:
-                self.assertAlmostEqual(got["track"][2 * v], got["y"][v] - y0, places=4)
+        whole = 0
+        for t in range(0, len(got["idx"]), 3):
+            v = got["idx"][t:t + 3]
+            low = max(got["y"][i] for i in v) < 1.61
+            self.assertTrue(low or min(got["y"][i] for i in v) > 1.59)   # (no triangle lies on both sides)
+            for i in v:
+                self.assertAlmostEqual(got["track"][2 * i], got["y"][i] - (0 if low else 3.2), places=4)
+            whole += 1
+        self.assertEqual(whole, 6)
 
     def test_a_junctions_setts_are_their_own_kind(self):
         # one straight bed of four quads, 0-40 m; the setts are a junction's from 18 m on
@@ -97,7 +142,7 @@ class TrackSurface(unittest.TestCase):
         }""")
         for end, kinds, layer in got:
             self.assertEqual(kinds, 1)   # (a triangle is of one kind: the layer is no number to blend)
-            self.assertEqual(layer, 1 if end <= 10 else layer if end <= 20 else 2)
+            self.assertEqual(layer, 1 if end <= 18.05 else 2)   # (the border is where the track says, not where a triangle ends)
 
     def test_the_texels_slopes(self):
         # a layer that rises along v by 1 of 255 a texel in its middle, over 4 m of 8 texels; relief 1 m
