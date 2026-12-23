@@ -40,7 +40,9 @@ division and its numbers), on our data and along the street, not at one cut:
 4. **The tram space**: each of the track graph's axes in the share, not on a separate bed, ± TRAM_HALF m (data/truth.json
    `carriageway.tramHalf`, the maintainer's word); spaces under MIN_LANE m apart are one. A two-way edge's directions
    part at its middle.
-5. **Cycle lanes** (the roads file's `cyc`: a painted lane, a contraflow lane) CYCLE m at their direction's kerb.
+5. **Cycle lanes** (the roads file's `cyc`: a painted lane, a contraflow lane, a dashed strip cars may run over) CYCLE m
+   at their direction's kerb. The dashed strip (OSM's `soft_lane`) stands where a full one has no room: it is made where
+   each car lane beside it keeps SOFT_LANE m, and takes no lane away.
 6. **Driving lanes** per direction: OSM's count (one where it tags none), at most as many as fit beside the tram space
    at MIN_LANE m (one, narrow, from BESIDE_MIN m); a two-way carriageway with under SINGLE m to drive on and no track is one lane used both ways
    (direction 0); what does not fit drives on the rails (one lane a direction; the rest is counted as dropped). An
@@ -128,6 +130,7 @@ BESIDE_MIN = 2.0    # m beside the tram's space: one lane fits there, narrow (th
 RIDE_ROUND = 3      # stations either way whose lanes say whether a station's are on the rails
 SHOULDER = 1.0      # m: what is left beside the lanes is a shoulder from this (rules.md 7)
 CYCLE = 1.5         # m: a painted cycle lane (rules.md 3)
+SOFT_LANE = 2.2     # m: the narrowest car lane beside a dashed cycle strip (2.35 and 2.65 m read on the orthophoto, #556)
 PARK_MIN = 1.0      # m: a parking strip narrower than this in the carriageway is cars on the kerb: no strip
 BAY = 3.0           # m: a bus bay's strip at its kerb (a bus is 2.55 m wide; Ohrada's bay is 3.4 m on the photo)
 BAY_ROOM = 2.5      # m left beside the lanes at their widest: from this a bus stop's kerb has a bay
@@ -339,21 +342,27 @@ def divide(lo, hi, tracks, oneway, lanes, widest, park=((0.0, None), (0.0, None)
             kind, c_side = 5, -d
         else:
             c_side = d
-        if kind in (1, 5) and bands:
+        soft = {}   # the band a dashed strip was cut from -> the car lanes it keeps
+        if kind in (1, 5, 6) and bands:
             bnd = bands[-1] if c_side > 0 else bands[0]
             at_kerb = (bnd[1] >= b0 - 0.05 and kerb[1]) if c_side > 0 else (bnd[0] <= a0 + 0.05 and kerb[0])
-            if at_kerb and bnd[1] - bnd[0] - CYCLE >= MIN_LANE:
+            wide = bnd[1] - bnd[0]
+            k = max(1, min(int((wide + 0.01) / MIN_LANE), (force or want)[d]))
+            if at_kerb and (wide - CYCLE >= k * SOFT_LANE if kind == 6 else wide - CYCLE >= MIN_LANE):
+                if kind == 6:
+                    soft[len(bands) - 1 if c_side > 0 else 0] = k
                 if c_side > 0:
                     took[(len(bands) - 1, 1)] = len(strips)
-                    strips.append(("cycle", d if kind == 1 else -d, 1, bnd[1] - CYCLE, bnd[1], None))
+                    strips.append(("cycle", d if kind != 5 else -d, 1, bnd[1] - CYCLE, bnd[1], None))
                     bnd[1] -= CYCLE
                 else:
                     took[(0, 0)] = len(strips)
-                    strips.append(("cycle", d if kind == 1 else -d, -1, bnd[0], bnd[0] + CYCLE, None))
+                    strips.append(("cycle", d if kind != 5 else -d, -1, bnd[0], bnd[0] + CYCLE, None))
                     bnd[0] += CYCLE
         room = [int((b - a + 0.01) / MIN_LANE) for a, b in bands]
         if cuts:   # (beside the tram's space a narrow lane fits: BESIDE_MIN)
             room = [max(r, int(b - a + 0.01 >= BESIDE_MIN)) for r, (a, b) in zip(room, bands)]
+        room = [max(r, soft.get(i, 0)) for i, r in enumerate(room)]
         n = (force or want)[d]
         take = [0] * len(bands)
         told = (ride or {}).get(d) if cuts else None

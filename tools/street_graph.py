@@ -56,8 +56,8 @@ The edges keep OSM's topology: a walker on a sidewalk reaches the street's node 
 shared roads, bus lanes, painted lanes, footways open to bikes): a road edge's `bike` (1 bikes may ride it: not a
 motorway or a `motorroad`, no `bicycle=no` or `use_sidepath`), `cyc` [the way's own direction, back] the cycle lane OSM
 tags on the street each way (CYC_KINDS: 1 a painted lane, 2 a track, 3 a bus lane shared, 4 a shared lane's marks,
-5 a lane against a one-way street's traffic) and `contra` (1 a one-way street bikes ride both ways, `oneway:bicycle=no`
-or a contraflow lane); a footway edge's `bike` (0 no, 1 allowed: a path, `bicycle=yes`; 2 designated: a cycleway,
+5 a lane against a one-way street's traffic, 6 a dashed strip cars may run over) and `contra` (1 a one-way street bikes
+ride both ways, `oneway:bicycle=no` or a contraflow lane); a footway edge's `bike` (0 no, 1 allowed: a path, `bicycle=yes`; 2 designated: a cycleway,
 `bicycle=designated`; steps none unless tagged) and `seg` (`segregated`: 1 yes, 2 no, 0 not tagged).
 """
 import argparse
@@ -224,8 +224,8 @@ def side_tags(tags):
 YES = ("yes", "designated", "permissive")
 # OSM's cycle lanes on a street (`cycleway`, `cycleway:left|right|both`): a road edge's `cyc` per direction
 CYC = {"lane": 1, "track": 2, "share_busway": 3, "opposite_share_busway": 3, "shared_lane": 4, "opposite_lane": 5,
-       "opposite_track": 5, "opposite": 5}
-CYC_KINDS = ("none", "lane", "track", "shared bus lane", "shared lane", "contraflow")
+       "opposite_track": 5, "opposite": 5, "soft_lane": 6}
+CYC_KINDS = ("none", "lane", "track", "shared bus lane", "shared lane", "contraflow", "soft lane")
 
 
 def road_bike(tags):
@@ -1152,7 +1152,7 @@ def bike_stats(res):
     # (any way a bike has of its own; and the ways made for bikes alone: cycleways, ways designated for them, a street's
     # painted lane, track, shared bus lane or contraflow lane, not a shared lane's marks)
     every = pieces(lambda e: e["on"] == 0 and e["bike"], lambda e: e["bike"] and (any(e["cyc"]) or e["contra"]))
-    made = pieces(lambda e: e["on"] == 0 and e["bike"] == 2, lambda e: e["bike"] and any(k in (1, 2, 3, 5) for k in e["cyc"]))
+    made = pieces(lambda e: e["on"] == 0 and e["bike"] == 2, lambda e: e["bike"] and any(k in (1, 2, 3, 5, 6) for k in e["cyc"]))
     return {k: round(v, 1) for k, v in sorted(km.items())}, {"open to bikes": every, "made for bikes": made}
 
 

@@ -182,6 +182,16 @@ class Divide(unittest.TestCase):
         # no room for it beside a lane: none
         self.assertEqual(of(C.divide(-1.8, 1.8, [], 1, [1, 0], 4.5, cyc=(1, 0)), "cycle"), [])
 
+    def test_a_dashed_cycle_strip_leaves_every_car_lane_a_narrow_one(self):
+        # (OSM's soft_lane, kind 6: cars may run over it, so the lane beside it may be under MIN_LANE)
+        r = C.divide(-1.9, 1.9, [], 1, [1, 0], 4.5, cyc=(6, 0))
+        self.assertEqual([(s[1], round(s[3], 2), round(s[4], 2)) for s in of(r, "cycle")], [(1, 0.4, 1.9)])
+        self.assertEqual([(round(s[3], 2), round(s[4], 2)) for s in of(r, "drive")], [(-1.9, 0.4)])
+        r = C.divide(0.0, 6.0, [], 1, [2, 0], 4.5, cyc=(6, 0))     # (two lanes of 2.25 m)
+        self.assertEqual((len(of(r, "drive")), len(of(r, "cycle")), r["dropped"]), (2, 1, 0))
+        r = C.divide(0.0, 5.6, [], 1, [2, 0], 4.5, cyc=(6, 0))     # (no room for both and the strip: the lanes stay)
+        self.assertEqual((len(of(r, "drive")), of(r, "cycle")), (2, []))
+
     def test_a_shoulder_is_not_put_at_a_limit_that_is_no_kerb_when_one_is(self):
         r = C.divide(0.0, 8.0, [], 1, [1, 0], 4.0, kerb=(False, True))
         self.assertEqual([(s[2], s[3], s[4]) for s in of(r, "shoulder")], [(1, 4.0, 8.0)])
