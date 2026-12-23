@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The overhead wire's supports as Prague has them (#1234): masts, bracket arms with their rope stays, the wall rosette,
-// the span rope's end, a lamp on the mast, and a gate over the tracks, each built in code from the dimensions in
+// the span rope's end, a lamp on the mast, and the gates over both tracks, each built in code from the dimensions in
 // docs/research/overhead-supports.md. Drawn only with ?gfx=supports (src/tileOverhead.js) and in tools/street_models.py
 // until the maintainer chooses the styles; without either this module is not fetched.
 //
@@ -17,6 +17,7 @@ export const DIM = {
   mastHeight: 8.5,           // top over the foot
   shoulder: 0.18,            // a step's length, from one tube to the next
   collar: 0.30, collarOver: 0.012, // the foot's sleeve: its height, and how far it stands out of the tube
+  coat: 0.52,                // the foot's black paint, up to here
   // the tubes from the foot up: [diameter, the height it ends at on a mast of 8.5 m]
   threeStep: [[0.324, 3.3], [0.245, 5.85], [0.168, 8.5]],     // IPR's C
   threeStepLight: [[0.273, 3.3], [0.219, 5.85], [0.159, 8.5]], // IPR's B
@@ -31,9 +32,13 @@ export const DIM = {
   underTop: 0.5,             // the highest rope at least this far under the mast's top
   rope: 0.0075,
   insulator: [0.210, 0.030], insulatorAt: 1.5, // length and thickness, from the support
-  rosette: [0.370, 0.240],
+  rosette: [0.370, 0.240], drum: [0.110, 0.110], // over its arms; its drum's diameter and height
   lampUp: 2.0, lampOut: 1.0, lampPipe: 0.060,
-  gateSpan: 9.6, gateHeight: 6.9, gateTube: 0.245, // Barrandov's by the surface model
+  // the leaning portal of the bridge below Krejcárek: between its feet, its beam's axis up, each leg's lean, the bend's radius
+  portalSpan: 11.5, portalHeight: 6.5, portalLean: 1.23, portalBend: 0.50, portalTube: 0.250,
+  // Barrandov's arch: between its feet, its crown's axis up, how far each leg draws in below the half circle, the tube
+  archSpan: 10.06, archHeight: 7.0, archIn: 0.10, archTube: 0.245,
+  dome: 0.38, domeAt: 0.35, // the lamp under its crown: its width, its rim under the crown's axis
 };
 
 export const PAINTS = {
@@ -41,7 +46,7 @@ export const PAINTS = {
   black: 0x2f3234,  // RAL 7021, the city's colour for new masts
   green: 0x748988,  // Chotkova's
 };
-const ROD = 0x23282a, BRONZE = 0x4a3a2c;
+const ROD = 0x23282a, CAST = 0x8d949b; // (the rosettes in Spálená are painted grey)
 
 // an arm's classes: each drawn from its own length and stretched whole to the arm's reach, its joint, sleeve and stay's
 // eye with it. Of the city's 2,043 arms (graph dc3f5662) every one is drawn at 0.67 to 1.33 of its class's length
@@ -59,13 +64,13 @@ function steppedMast(tubes, far) {
     p.push([d / 2, top - h2], [next[0] / 2, top + h2]);
   });
   s.paint(WHITE);
-  if (far) return s.turned([0, 0, 0], [0, 1, 0], p, n, 1);
-  // the foot's sleeve hides the tube below its top
   const r = tubes[0][0] / 2;
-  p[0][1] = DIM.collar;
+  p[0][1] = DIM.coat;
+  if (far) return s.turned([0, 0, 0], [0, 1, 0], p, n, 1).paint(BITUMEN).turned([0, 0, 0], [0, 1, 0], [[r, 0], [r, DIM.coat]], n, 0);
   s.turned([0, 0, 0], [0, 1, 0], [...p.slice(0, -1), [p.at(-1)[0], H - 0.02], [p.at(-1)[0] * 0.8, H]], n, 1);
   s.paint(BITUMEN).turned([0, 0, 0], [0, 1, 0], [[r + DIM.collarOver, 0], [r + DIM.collarOver, DIM.collar], [r, DIM.collar]], n, 0);
-  return s;
+  // (the sleeve hides the tube below its top)
+  return s.turned([0, 0, 0], [0, 1, 0], [[r, DIM.collar], [r, DIM.coat]], n, 0);
 }
 
 function octagonalMast(far) {
@@ -115,23 +120,21 @@ function ropeEnd() {
   return s;
 }
 
-// IPR's cast rosette: four pointed lobes, a hub and a barrel the rope's eye sits in; its back on the wall at x 0, out +x
+// the cast rosette: four arms bolted to the wall and an upright drum the rope's fork turns on (IPR's drawing, and the ones
+// in Spálená); its back on the wall at x 0, out +x
 function rosette(far) {
-  const s = new Solid().paint(WHITE), [w, h] = DIM.rosette;
-  if (far) return s.box([0.03, 0, 0], [0.06, h * 0.7, w * 0.7], 'x-');
-  const T = 0.022, edge = [];
-  for (let i = 0; i < 16; i++) {
-    const f = Math.PI * i / 8, r = [1, 0.50, 0.60, 0.50][i % 4];
-    edge.push([r * h / 2 * Math.sin(f), r * w / 2 * Math.cos(f)]);
+  const s = new Solid().paint(WHITE), [w, h] = DIM.rosette, [d, high] = DIM.drum;
+  if (far) return s.box([0.05, 0, 0], [0.10, h * 0.6, w * 0.6], 'x-');
+  for (const [y, z, l] of [[1, 0, h / 2], [0, 1, w / 2], [-1, 0, h / 2], [0, -1, w / 2]]) {
+    // (an arm narrows and thins to its end; `at`: out from the wall, along the arm, across it)
+    const at = (x, a, b) => [x, y * a + z * b, z * a - y * b], b0 = 0.045, b1 = 0.020, x0 = 0.050, x1 = 0.022;
+    s.quad(at(x0, 0, -b0), at(x0, 0, b0), at(x1, l, b1), at(x1, l, -b1));
+    s.quad(at(0, 0, b0), at(0, l, b1), at(x1, l, b1), at(x0, 0, b0)).quad(at(0, l, -b1), at(0, 0, -b0), at(x0, 0, -b0), at(x1, l, -b1));
+    s.quad(at(0, l, b1), at(0, l, -b1), at(x1, l, -b1), at(x1, l, b1));
+    const c = at(0.035, l * 0.80, 0);
+    s.box(c, [0.040, 0.022, 0.022], 'x-');
   }
-  for (let i = 0; i < 16; i++) {
-    const [y0, z0] = edge[i], [y1, z1] = edge[(i + 1) % 16];
-    // (each lobe rises to the hub)
-    s.tri([T * 2, 0, 0], [T, y1, z1], [T, y0, z0]);
-    s.quad([0, y0, z0], [T, y0, z0], [T, y1, z1], [0, y1, z1]);
-  }
-  s.turned([T, 0, 0], [1, 0, 0], [[0.055, 0], [0.048, 0.03], [0.03, 0.035], [0.03, 0.10], [0.022, 0.115]], 8, 1);
-  return s;
+  return s.turned([0.045 + d / 2, -high / 2, 0], [0, 1, 0], [[d / 2, 0], [d / 2, high]], 8, 3);
 }
 
 // a street lamp on the mast's top: a pipe up and over, a flat luminaire at its end; y 0 the mast's top, out +x
@@ -144,18 +147,29 @@ function lamp(far) {
   return s;
 }
 
-// a gate over the tracks, both its feet on y 0, in the x-y plane about x 0: `round` 1 a half-round top on short legs
-// (Barrandov's), 0 a level beam on two masts
-function gate(round, far) {
-  const s = new Solid().paint(WHITE), H = DIM.gateHeight, w = DIM.gateSpan / 2, r = DIM.gateTube / 2, n = far ? 4 : 8;
-  const line = [[-w, 0]];
-  if (round) {
-    const k = far ? 10 : 14, leg = H - w * 0.78; // (a flat arc: 0.78 of half its span high)
-    for (let i = 0; i <= k; i++) line.push([-w * Math.cos(Math.PI * i / k), leg + w * 0.78 * Math.sin(Math.PI * i / k)]);
-  } else line.push([-w, H], [w, H]);
-  line.push([w, 0]);
-  s.pipe(line, r, n);
-  if (!far) for (const x of [-w, w]) s.paint(BITUMEN).tube([x, 0, 0], [x, DIM.collar, 0], r + DIM.collarOver, r + DIM.collarOver, n, 0).ring([x, DIM.collar, 0], [0, 1, 0], r + DIM.collarOver, r, n);
+// Barrandov's arch over both tracks: a half circle whose legs draw in a little to their feet, a dome lamp under its crown;
+// in the x-y plane about x 0, its feet on y 0
+function arch(far) {
+  const s = new Solid().paint(WHITE), w = DIM.archSpan / 2, R = w + DIM.archIn, y0 = DIM.archHeight - R, k = far ? 14 : 24;
+  const half = Array.from({ length: k + 1 }, (_, i) => [-R * Math.cos(Math.PI * i / k), y0 + R * Math.sin(Math.PI * i / k)]);
+  s.pipe([[-w, 0], ...half, [w, 0]], DIM.archTube / 2, far ? 4 : 8);
+  if (far) return s;
+  for (const x of [-w, w]) s.box([x, 0.02, 0], [0.50, 0.04, 0.50], 'y-');
+  const d = DIM.dome / 2, rim = DIM.archHeight - DIM.domeAt;
+  s.turned([0, rim, 0], [0, 1, 0], [[d, 0], [d * 0.8, 0.11], [0.03, 0.17], [0.03, DIM.domeAt - DIM.archTube / 2]], 8, 0);
+  s.paint(0xf4f1e6).disc([0, rim, 0], [0, -1, 0], d, 8);
+  return s;
+}
+
+// the portal of the bridge below Krejcárek: one bent tube, its legs leaning in, over both tracks and both parapets
+function portal(far) {
+  const s = new Solid().paint(WHITE), H = DIM.portalHeight, w = DIM.portalSpan / 2, k = far ? 2 : 5, R = DIM.portalBend;
+  const turn = Math.atan2(H, DIM.portalLean), t = R * Math.tan(turn / 2), half = [[-w, 0]];
+  // (the bend's middle lies under the beam, t in from where the leg's axis meets the beam's)
+  const cx = -w + DIM.portalLean + t, cy = H - R;
+  for (let i = 0; i <= k; i++) { const f = turn * (1 - i / k); half.push([cx - R * Math.sin(f), cy + R * Math.cos(f)]); }
+  s.pipe([...half, ...half.map(([x, y]) => [-x, y]).reverse()], DIM.portalTube / 2, far ? 4 : 8);
+  if (!far) for (const x of [-w, w]) s.box([x, 0.02, 0], [0.50, 0.04, 0.50], 'y-');
   return s;
 }
 
@@ -171,8 +185,8 @@ const MAKE = {
   'rope-end': (far) => (far ? null : ropeEnd()),
   rosette,
   lamp,
-  'gate:round': (far) => gate(1, far),
-  'gate:level': (far) => gate(0, far),
+  'gate:arch': arch,
+  'gate:portal': portal,
 };
 export const PARTS = Object.keys(MAKE);
 export const MASTS = PARTS.filter((k) => k.startsWith('mast:')).map((k) => k.slice(5));
@@ -204,13 +218,14 @@ export class SupportKit {
     this.put(`mast:${kind}`, foot, new THREE.Quaternion().setFromAxisAngle(Y, turn), new THREE.Vector3(1, height / DIM.mastHeight, 1), paint);
   }
 
-  // a level arm from the mast's axis at `at` to `tip`; its stays from `stayAt` m up (the world's height) on the mast
-  arm(at, tip, stayAt) {
+  // a level arm from the mast's axis at `at` to `tip`; its stays from `stayAt` m up (the world's height) on the mast, a
+  // long arm's second one to `mid` m out, over its nearer wire
+  arm(at, tip, stayAt, mid = null) {
     const d = new THREE.Vector3(tip.x - at.x, 0, tip.z - at.z), L = d.length() || 1e-3, u = d.divideScalar(L);
     const cls = armClass(L);
     this.put(`arm:${cls}`, at, new THREE.Quaternion().setFromUnitVectors(X, u), new THREE.Vector3(L / ARM_CLASSES[cls], 1, 1), ROD);
     const top = new THREE.Vector3(at.x, stayAt, at.z).addScaledVector(u, 0.09);
-    const eye = L * (1 - DIM.stayIn / ARM_CLASSES[cls]), feet = L > DIM.farStay ? [eye, L * 0.45] : [eye]; // (at the eye as stretched)
+    const eye = L * (1 - DIM.stayIn / ARM_CLASSES[cls]), feet = L > DIM.farStay ? [eye, mid ?? L * 0.45] : [eye]; // (at the eye as stretched)
     for (const x of feet) this.ropes.push(top, at.clone().addScaledVector(u, x));
   }
 
@@ -219,7 +234,8 @@ export class SupportKit {
   // each hung from the arm by a short V. Returns the height the mast has to reach (the world's).
   bracket(at, tip, wires) {
     const y = Math.min(at.y, Math.max(...wires.map((w) => w.at.y)) + DIM.armOver), stay = y + DIM.stayUp;
-    this.arm(at.clone().setY(y), tip, stay);
+    const out = wires.map((w) => Math.hypot(w.at.x - at.x, w.at.z - at.z));
+    this.arm(at.clone().setY(y), tip, stay, wires.length > 1 ? Math.min(...out) : null);
     for (const w of wires) for (const k of [-1, 1]) {
       this.ropes.push(w.at.clone().setY(y), new THREE.Vector3(w.at.x + k * DIM.vee * w.hx, w.at.y, w.at.z + k * DIM.vee * w.hz));
     }
@@ -245,7 +261,7 @@ export class SupportKit {
   // a rosette on a wall, facing `out`, away from it
   rosette(at, out) {
     const u = new THREE.Vector3(out.x, 0, out.z).normalize();
-    this.put('rosette', at, new THREE.Quaternion().setFromUnitVectors(X, u), ONE, BRONZE);
+    this.put('rosette', at, new THREE.Quaternion().setFromUnitVectors(X, u), ONE, CAST);
   }
 
   // a street lamp on a mast's top, reaching towards `turn` (rad about y)
@@ -254,7 +270,8 @@ export class SupportKit {
   // a gate standing on a and b, its top `height` m over a
   gate(kind, a, b, height, paint = PAINTS.grey) {
     const d = new THREE.Vector3(b.x - a.x, 0, b.z - a.z), L = d.length();
-    this.put(`gate:${kind}`, a.clone().addScaledVector(d, 0.5), new THREE.Quaternion().setFromUnitVectors(X, d.divideScalar(L)), new THREE.Vector3(L / DIM.gateSpan, height / DIM.gateHeight, 1), paint);
+    const [w, h] = kind === 'portal' ? [DIM.portalSpan, DIM.portalHeight] : [DIM.archSpan, DIM.archHeight];
+    this.put(`gate:${kind}`, a.clone().addScaledVector(d, 0.5), new THREE.Quaternion().setFromUnitVectors(X, d.divideScalar(L)), new THREE.Vector3(L / w, height / h, 1), paint);
   }
 
   // an instanced mesh a part. `near` (src/nearbatch.js NearBatches): both levels, each instance drawn by one of them,

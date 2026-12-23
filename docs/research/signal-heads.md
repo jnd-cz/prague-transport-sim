@@ -73,8 +73,8 @@ whether the source says so it cannot check.
 | `edgeOld` | `0.025` | M | the same |
 | `boardNew` | `[0.45, 0.5]` | M | B; its colours also in TP 81, C.5 p. 93 (S) |
 | `round` | `0.065` | M | B |
-| `edgeNew` | `0.014` | M | B |
-| `white` | `0.057` | M | B |
+| `edgeNew` | `0.01` | M | the maintainer's photo `20261108_102557` (Okrouhlická), by the housing's 270 mm; B 0.014 |
+| `white` | `0.048` | M | the same; B 0.057 |
 | `callFace` | `0.23` | S | [web-notes](prazsketramvaje/web-notes.md) 1.2 |
 | `callGap` | `0.11` | M | B 0.13, Trojská 0.09 |
 | `pPlate` | `[0.17, 0.27]` | S | decree 173/1995 Sb., annex 1, the distant signal: "170 x 270 mm"; Evropská has a larger one, about 0.30 × 0.50 (M) |
@@ -113,6 +113,8 @@ whether the source says so it cannot check.
 
 - ČSN 73 6021 (placing) and ČSN 36 5601-1 are paid and were not read: their figures come from designs that quote them.
 - No Prague drawing of the tram board, Eltodo's housings, the contrast board or TSK's post diameters was found.
-- The mix of old and new tram heads today: the photos end in 2016.
-- The lamps' colour on the street: the decree and Siemens say white; B (2010) shows them red-orange behind the new board,
-  most likely underexposed bulbs or orange LEDs. `tramPost({ bulb: true })` draws them warm.
+- The mix of old and new tram heads today: the Commons photos end in 2016; the maintainer's of 2026 show the new board at Okrouhlická, Chmelnice
+  and Orionka.
+- Which tram heads still have warm lamps, if any: B (2010) shows them red-orange. On the maintainer's photos of November and
+  December 2026 they are white (Okrouhlická, Chmelnice, Orionka), as the decree and Siemens say. `tramPost({ bulb: true })`
+  draws them warm.

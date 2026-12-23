@@ -4,6 +4,7 @@
 // but the modules shown. The supports go through src/tileOverhead.js buildOverhead with made-up records, the way a tile's do.
 import * as THREE from 'three';
 import { buildOverhead, pieces } from '/src/tileOverhead.js';
+import { Solid } from '/src/solids.js';
 import * as supports from '/src/supportModels.js';
 import * as signals from '/src/signalModels.js';
 import { CONTACT_WIRE, makeT3, placeConsist, makePerson, makeTrafficLights, makePedLights, makeTramSignal } from '/src/models.js';
@@ -38,7 +39,8 @@ export const SUPPORTS = {
   wall: { title: 'wall rosettes with a span wire (style wall)', records: across(8, true), walls: 8, look: [8, 0], detail: [[6.6, 6.7, 1.1], [7.8, 6.74, 0]] },
   lamp: { title: 'mast shared with a street lamp (part lamp; the record does not say it yet)', records: across(6), lamps: true, up: 1.2, look: [6, 0], detail: [[8.6, 9.3, 1.9], [6.7, 10.2, 0]] },
   masts: { title: 'masts: three-step C grey, B RAL 7021, two-step D, octagon RAL 7021, HEB 320', kit(k) { KINDS.forEach(([m, c], i) => k.mast(m, V(3.4 + i * 1.5, 0, 0), 8.5, supports.PAINTS[c])); }, look: [6.4, 0], detail: [[8.0, 1.6, 4.2], [6.4, 0.9, 0]] },
-  gate: { title: 'gate over both tracks (Barrandov; no style in the record): round and level', kit(k) { k.gate('round', V(-4.8, 0, 0), V(4.8, 0, 0), 6.9); k.gate('level', V(-4.8, 0, -25), V(4.8, 0, -25), 6.9); }, look: [0, 0], wideView: 1.2, detail: [[-2.0, 4.6, 5.0], [-3.4, 5.6, 0]] },
+  portal: { title: 'portals of the bridge below Krejcárek (part gate:portal; the record has pairs of poles with a span)', kit(k) { for (const z of [0, -21, -42]) { k.gate('portal', V(-5.75, 0, z), V(5.75, 0, z), 6.5, supports.PAINTS.black); k.ropes.push(V(-4.65, 5.9, z), V(4.65, 5.9, z)); } }, look: [0, 0], wideView: 1.2, detail: [[-2.0, 4.6, 5.0], [-4.6, 5.9, 0]] },
+  arch: { title: 'arches of the Barrandov line (part gate:arch; the record has pairs of poles with a span)', kit(k) { for (const z of [0, -26, -52]) { k.gate('arch', V(-5.03, 0, z), V(5.03, 0, z), 7.0); k.ropes.push(V(-2.95, 6.05, z), V(2.95, 6.05, z)); } }, look: [0, 0], wideView: 1.2, detail: [[-2.0, 4.6, 5.0], [-2.2, 6.3, 0]] },
 };
 
 // ---- the signals' scenes: units side by side, each aspect lit in turn
@@ -243,16 +245,14 @@ export function insideOut(key = null, turned = -1) {
   return out;
 }
 
-// what the parts' joints keep: the level gate's thickness either side of a corner (each corner's ring lies r from the leg's
-// axis and from the beam's), and the stay's foot at the eye an arm carries, however far it is stretched
+// what the parts' joints keep: a bent pipe's thickness either side of a corner (src/solids.js pipe: each corner's ring lies r
+// from the leg's axis and from the beam's), and the stay's foot at the eye an arm carries, however far it is stretched
 export function joints() {
   const D = supports.DIM, out = { gate: 0, eye: 0 };
-  for (const lv of ['near', 'far']) {
-    const p = supports.supportPart('gate:level', lv).attributes.position, r = D.gateTube / 2;
-    for (let i = 0; i < p.count; i++) {
-      const x = Math.abs(p.getX(i)) - D.gateSpan / 2, y = p.getY(i) - D.gateHeight, z = p.getZ(i);
-      if (y > -1) out.gate = Math.max(out.gate, Math.abs(Math.hypot(x, z) - r), Math.abs(Math.hypot(y, z) - r));
-    }
+  const r = 0.12, bent = new Solid().pipe([[-3, 0], [-3, 6], [3, 6], [3, 0]], r, 8).geometry('bent').attributes.position;
+  for (let i = 0; i < bent.count; i++) {
+    const x = Math.abs(bent.getX(i)) - 3, y = bent.getY(i) - 6, z = bent.getZ(i);
+    if (y > -1) out.gate = Math.max(out.gate, Math.abs(Math.hypot(x, z) - r), Math.abs(Math.hypot(y, z) - r));
   }
   for (let L = 2; L < 9.8; L += 0.37) {
     const k = new supports.SupportKit(); k.arm(V(0, 6, 0), V(L, 6, 0), 8);
