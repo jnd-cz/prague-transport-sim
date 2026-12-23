@@ -168,14 +168,22 @@ metres per line and kind; `--table` alone, `--list N` each kind's longest stretc
 `data/truth.json` `sidewalkWallsReview`, keyed by the edge's point.
 `?line=22&review=reports/review/track-pieces-22.json` asks what each piece of track is laid in and where it begins
 and ends (#1114; `python -P -E tools/style_pieces.py --cards`; without `--cards` it counts the city's pieces by
-class). A piece is the track of one style between two style borders, read off `data/city.styles.json`: 2,539 in the
-city on 2026-12-07, 2,361 of 10 m and more. A line's set lists its pieces in route order, a piece on two lines on the
-first (783 cards on the five lines); `?line=city&review=reports/review/city-track-pieces.json` is the city's set by
-rule and sample, a class a style with what laid it (20 classes, 183 cards). A card draws its piece's tracks in the
-style's colour. Its answers: the style as drawn between the marks, another style, or a style with its two ends placed
-on the map (the answer's button, then the start, then the end). `--import` takes them into `data/truth.json`
-`trackPieces` as exact pieces, which `tools/track_styles.py` lays as marked over every other section (`exact`). The
-sets are cut from the built styles: write them again after a rebuild that moves the styles.
+class). A piece is the track of one style between two style borders, read off `data/city.styles.json`: 2,510 in the
+city on 2026-12-23, 2,336 of 10 m and more. A card opens on the flat photo with the built style as a strip beside the
+track and, outside it, what `tools/style_reading.py` read there on the same photo. **A reading is a suggestion**: the
+first answer writes nothing. "As read" is offered only where every style read against the built one was told from it
+in 90 % of at least five of the maintainer's own earlier answers (the card says in how many). A line's set lists the
+readings that differ and are offered first, then those that differ in doubt, those the photo does not tell, and last
+the pieces read for sure as they are built, those within one photo on one card ("all as built"). A piece on two lines
+is asked on the first. A piece the maintainer pinned is not asked again; one laid by another of their marks only where
+the reading differs. The other answers: the style as drawn between the marks, another style, or a style with its two
+ends placed on the map (the answer's button, then the start, then the end), for a border that lies elsewhere.
+`?line=city&review=reports/review/city-track-pieces.json` is the city's set by rule and sample, a class the built
+style with the read one. `--import` takes the answers into `data/truth.json` `trackPieces` as exact pieces ("as read"
+one for each style read, a sweep one for each of its pieces), which `tools/track_styles.py` lays as marked over every
+other section (`exact`). The sets are cut from the built styles: write them again after a rebuild that moves the
+styles; the readings (`reports/review/track-style-readings.json`) are kept by place and need no new reading.
+`python -P -E tools/style_reading.py` counts the built pieces against them, `--check ROWS` draws rows with both.
 
 ### Loops and lanes
 

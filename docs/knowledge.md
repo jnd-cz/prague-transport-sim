@@ -9,7 +9,7 @@ Read first: [Coordinates and heights](#coordinates-and-heights) and [Environment
 Sections (`tools/test_readme.py` holds this list to the headings):
 
 - [Coordinates and heights](#coordinates-and-heights)
-- [Sources and their quirks](#sources-and-their-quirks): [OSM](#osm), [PID timetable (GTFS)](#pid-timetable-gtfs), [DI track geometry](#di-track-geometry), [Track heights: the archive, DI and the lidar](#track-heights-the-archive-di-and-the-lidar), [Terrain and the street survey (IPR, ČÚZK, ZPS)](#terrain-and-the-street-survey-ipr-čúzk-zps), [Placed objects: the feature layer (#14)](#placed-objects-the-feature-layer-14), [Street design: ČSN 73 6110 (2006, amendment Z1 2010)](#street-design-čsn-73-6110-2006-amendment-z1-2010), [Tram stops: ČSN 73 6425-1 (2007)](#tram-stops-čsn-73-6425-1-2007), [Buildings and structures (Geoportál, Mosty 3D)](#buildings-and-structures-geoportál-mosty-3d)
+- [Sources and their quirks](#sources-and-their-quirks): [OSM](#osm), [PID timetable (GTFS)](#pid-timetable-gtfs), [DI track geometry](#di-track-geometry), [Track heights: the archive, DI and the lidar](#track-heights-the-archive-di-and-the-lidar), [Terrain and the street survey (IPR, ČÚZK, ZPS)](#terrain-and-the-street-survey-ipr-čúzk-zps), [What the orthophoto tells of the track's surface](#what-the-orthophoto-tells-of-the-tracks-surface), [Placed objects: the feature layer (#14)](#placed-objects-the-feature-layer-14), [Street design: ČSN 73 6110 (2006, amendment Z1 2010)](#street-design-čsn-73-6110-2006-amendment-z1-2010), [Tram stops: ČSN 73 6425-1 (2007)](#tram-stops-čsn-73-6425-1-2007), [Buildings and structures (Geoportál, Mosty 3D)](#buildings-and-structures-geoportál-mosty-3d)
 - [The T3 and the network it runs on](#the-t3-and-the-network-it-runs-on)
 - [Heuristics that stand in for missing data](#heuristics-that-stand-in-for-missing-data)
 - [Checks and what they measure](#checks-and-what-they-measure)
@@ -2408,6 +2408,29 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   The survey also has 65 km of `Terénní_hrana` (the tops and feet of slopes) on line 17, not read by the ground, and
   8.4 km of `Hranice_schodiště`, which tells the stairs' own boundary from another feature's
   (`ground_mesh.StairsHeights`, #447).
+
+### What the orthophoto tells of the track's surface
+
+- **Read by eye on the leaf-off flight of 7 and 8 April 2026** (#1114, `tools/style_reading.py`, 2026-12-23; 7 cm a
+  pixel, all 181 km of way, the built style not shown to the reader): 71 % told for sure, 8 % likely, the rest hidden.
+  Against 121 of the maintainer's answers the readers had not been shown, and by a second blind reading of a tenth:
+  - **Open ballast and grass are near certain** (all 7 and all 9 read so were; of 10 answered grass one
+    was read as paving): sleepers or green between the rails. Thin or brown
+    grass, red sedum and a grown-over bed are the hard ones. A short pit of ballast at a grass end is common.
+  - **Panels show by their joints** (13 of 14 read so for sure were): lines square across every 1.2-6 m, both tracks alike.
+    Lines every 0.6-0.8 m between the rails alone are cracks over the sleepers or narrow slabs, not told apart: they
+    are kept as paved. Cast concrete without joints reads as asphalt.
+  - **Setts read for sure are setts** (25 of 26), by their grain. The other way fails: **closely laid setts look like
+    asphalt** (of 14 answered setts or asphalt and read as asphalt for sure, 3 were setts: Štefánikova, 50.0726 N
+    14.4040 E). A likely asphalt was setts in 3 of 4. So asphalt read over built setts proves nothing.
+  - **In a building's deep shade only that the track is paved is seen** (20 km): enough against grass or ballast.
+    Trams, roofs (the depots' halls), bridges, crowns and works hide 18 km.
+  - **A border is read within 0.5 m**: all 22 borders the maintainer placed that were read lie that near, and two blind
+    readings agree within 0.3 m in nine of ten.
+  - **The two tracks can differ** (a rebuilt track beside an old one): a reading is of the track its strip follows.
+- **OSM's `surface` on the tram ways agrees where it exists** (metres, extract of `raw/`): of the setts read for sure
+  1,520 of 1,710 are `sett` or `cobblestone`, of the panels 535 of 630 `concrete`. Asphalt and cast concrete are
+  not told apart in it either (2,460 and 290 m of the asphalt read).
 
 ### Placed objects: the feature layer (#14)
 

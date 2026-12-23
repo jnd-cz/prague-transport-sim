@@ -335,6 +335,16 @@ def main():
             two.update(v=rec.get("v"), pts=[rec.get(k) for k in ("px", "py", "px2", "py2")],
                        marks=page.evaluate("window.review.hl.children.length"))
             r["two"] = two
+            # (#1114: a card that says "flat" opens on the flat photo, as one of many points does)
+            r["flat"] = page.evaluate("""async () => {
+              const { fileFindings } = await import('/src/reviewFindings.js');
+              const [says, not] = fileFindings({ findings: [{ x: 1, y: 0, flat: true }, { x: 2, y: 0, flat: 'no' }] }, '');
+              const R = window.review, i = R.list.findIndex((f) => f.info === '90 m east'), f = R.list[i], was = R.layers.flat;
+              R.select(i); const plain = R.layers.flat;
+              f.flat = says.flat; R.select(i); const on = R.layers.flat;
+              delete f.flat; document.querySelector('#rvLayers [data-layer="flat"]').click();
+              return { was, plain, on, off: R.layers.flat, not: 'flat' in not };
+            }""")
             # many points for one answer (#277): the answer's button, three clicks, the button again
             many = page.evaluate("""() => {
               const R = window.review, i = R.list.findIndex((f) => f.info === '150 m east'), f = R.list[i];
@@ -553,6 +563,8 @@ def main():
     if (w["place"] or not w["between"]["placing"] or "the first at" not in w["between"]["text"] or w["v"] != "a platform: place its two ends"
             or abs(pts[0] - 115) > 1.5 or abs(pts[2] - 125) > 1.5 or abs(pts[1]) > 1.5 or abs(pts[3]) > 1.5 or w["marks"] < 4):
         fails.append(f"an answer of two points placed on the map (want px ≈ 115, px2 ≈ 125, py and py2 ≈ 0): {w}")
+    if r["flat"] != {"was": False, "plain": False, "on": True, "off": False, "not": False}:
+        fails.append(f"a card that says flat opens on the flat photo, no other (#1114): {r['flat']}")
     m = r["many"]
     xs = [q[0] for q in m["pts"] or []]
     if (not m["between"]["placing"] or "3 placed" not in m["between"]["button"] or m["placing"] or m["v"] != "the poles: place each"
