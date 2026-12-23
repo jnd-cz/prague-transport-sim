@@ -473,9 +473,10 @@ export class TR37 {
       // of line 23 ran 40 s later)
       if (now < 0 && s >= 0 && (w.aCoast ?? 0) < -0.05 && e > -(w.holdUnder ?? 1.0) && F(1) / (w.inertia || 2e4) + (w.aCoast ?? 0) < 0.15) s = -1;
     }
-    // (and not under the lowest step that balances the descent until w.holdUnder m/s under: ahead of its plan down 67 ‰ it let go from
-    // step 5 to step 1, gained again at 0.24 m/s² and stepped back up to 5, 96-101 pedal changes in 0.5 km behind a tram, #1015)
-    if (now < 0 && s > now && !w.stand && !w.urgent && (w.grade || 0) < -0.02 && w.speedErr != null && w.speedErr > -(w.holdUnder ?? 1.0)) {
+    // (and not under the lowest step that balances the descent until 1 m/s under: ahead of its plan down 67 ‰ it let go from
+    // step 5 to step 1, gained again at 0.24 m/s² and stepped back up to 5, 96-101 pedal changes in 0.5 km behind a tram. Let go at
+    // w.holdUnder's 0.6 m/s when late, still 91-118, #1015)
+    if (now < 0 && s > now && !w.stand && !w.urgent && (w.grade || 0) < -0.02 && w.speedErr != null && w.speedErr > -1.0) {
       let k = 1;
       while (k < -now && F(k) / (w.inertia || 2e4) + (w.aCoast ?? 0) < 0) k++;
       if (s > -k) s = -k;
