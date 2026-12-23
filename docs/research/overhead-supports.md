@@ -32,7 +32,7 @@ with a rigid stay, every rosette as a disc facing north.
 | rolled H (HEB 320) at tensioning points | none | `mast:heb` | no weights or ratchet; the record does not say which masts tension |
 | bracket arm, its rope stays | a tube at the span's height, one rigid stay | `arm:short`, `mid`, `long`, stays as ropes | how many stays at which length |
 | span rope's end | none | `rope-end`: eye, turnbuckle, loop insulator | |
-| wall rosette | a disc facing north | `rosette`, turned to its rope | seen only on IPR's drawing |
+| wall rosette | a disc facing north | `rosette`, square to the track, the nearest to its wall the record tells | seen only on IPR's drawing |
 | mast shared with a street lamp | none | `lamp` | its pipe and luminaire (one photo) |
 | gate over both tracks (Barrandov) | none | `gate:round`, `gate:level` | tube and shape; only its length and height are measured |
 | lattice mast | none | **no**: none found on Prague's trams. The survey's 147 lattice masts are power lines and an airport's lights | |
@@ -52,7 +52,8 @@ No source counts masts by type. In the data (graph dc3f5662): 10,485 poles, 2,89
 
 ## Dimensions the models use
 
-Metres. `tools/test_street_models.py` compares each value with `DIM` in `src/supportModels.js`, and the geometry with it.
+Metres. `tools/test_street_models.py` compares each value with `DIM` in `src/supportModels.js`, and the geometry with it;
+whether the source says so it cannot check.
 
 | Key | Value | Tag | Source |
 |---|---|---|---|
@@ -86,8 +87,10 @@ Metres. `tools/test_street_models.py` compares each value with `DIM` in `src/sup
 | `gateHeight` | `6.9` | M | the same: over the rail |
 | `gateTube` | `0.245` | E | a middle mast tube |
 
-The contact wire is 5.4 m up at a support by DPP, 5.5 m in the game (`CONTACT_WIRE`): left alone. The span's height is
-the record's.
+The contact wire is 5.4 m up at a support by DPP, 5.34 m in the game (`CONTACT_WIRE`): left alone. The span's height is
+the record's: 6.74 m over the rail (`tools/tile_features.py` `SPAN_OVER`), so on an 8.5 m mast it hangs 1.76 m under the
+top, where Prašný most has 0.5–1.15 m. Either the build's spans are too low at their masts or these masts are shorter
+than IPR's; `underTop` holds for the arms' stays only.
 
 ## Colours
 

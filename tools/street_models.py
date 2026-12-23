@@ -118,6 +118,7 @@ def main():
                     print(f"{name}.jpg {len(data) // 1000} kB", flush=True)
         if args.cost:
             print(json.dumps(call("signalCost")), flush=True)
+            print(json.dumps(call("refillCost", args.cost)), flush=True)
         for tile in args.cost or []:
             print(json.dumps(call("tileCost", tile)), flush=True)
         if args.table:

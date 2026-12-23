@@ -43,8 +43,8 @@ export const PAINTS = {
 };
 const ROD = 0x23282a, BRONZE = 0x4a3a2c;
 
-// an arm's classes: each drawn from its own length, stretched to the arm's reach. Stretching moves only the plain rod's
-// and the sleeve's ends; no class is stretched by more than about a third
+// an arm's classes: each drawn from its own length and stretched whole to the arm's reach, its joint, sleeve and stay's
+// eye with it. Of the city's 2,043 arms (graph dc3f5662) every one is drawn at 0.67 to 1.33 of its class's length
 export const ARM_CLASSES = { short: 3.0, mid: 5.0, long: 8.0 };
 export const armClass = (reach) => (reach <= 3.9 ? 'short' : reach <= 6.3 ? 'mid' : 'long');
 
@@ -72,7 +72,8 @@ function octagonalMast(far) {
   const s = new Solid().paint(WHITE), [d0, d1] = DIM.octagon, n = far ? 4 : 8, H = DIM.mastHeight, k = 1 / Math.cos(Math.PI / n);
   const at = (i, d, y) => { const f = 2 * Math.PI * (i + 0.5) / n; return [d / 2 * k * Math.cos(f), y, d / 2 * k * Math.sin(f)]; };
   for (let i = 0; i < n; i++) s.quad(at(i + 1, d0, 0), at(i, d0, 0), at(i, d1, H), at(i + 1, d1, H));
-  if (n === 8) {
+  if (n === 4) s.quad(at(3, d1, H), at(2, d1, H), at(1, d1, H), at(0, d1, H));
+  else {
     s.quad(at(0, d1, H), at(6, d1, H), at(4, d1, H), at(2, d1, H));
     for (const i of [0, 2, 4, 6]) s.tri(at(i, d1, H), at((i + 7) % 8, d1, H), at((i + 6) % 8, d1, H));
   }
@@ -109,7 +110,7 @@ function arm(L, far) {
 // itself is a line). Along +x from the support's axis.
 function ropeEnd() {
   const s = new Solid().paint(WHITE), [l, d] = DIM.insulator, x = DIM.insulatorAt;
-  s.box([0.13, 0, 0], [0.12, 0.07, 0.03], 'x-').tube([0.19, 0, 0], [0.45, 0, 0], 0.012, 0.012, 4, 0);
+  s.box([0.13, 0, 0], [0.12, 0.07, 0.03], 'x-').tube([0.19, 0, 0], [0.45, 0, 0], 0.012, 0.012, 4, 1);
   s.turned([x, 0, 0], [1, 0, 0], [[0.008, 0], [d / 2, 0.035], [d / 2, l - 0.035], [0.008, l]], 6, 3);
   return s;
 }
@@ -137,7 +138,7 @@ function rosette(far) {
 function lamp(far) {
   const s = new Solid().paint(WHITE), r = DIM.lampPipe / 2, U = DIM.lampUp, O = DIM.lampOut, n = far ? 3 : 6;
   const c = far ? [[0, -0.1], [0, U - 0.2], [O, U]] : [[0, -0.1], [0, U - 0.55], [0.09, U - 0.25], [0.32, U - 0.07], [O, U]];
-  for (let i = 0; i + 1 < c.length; i++) s.tube([c[i][0], c[i][1], 0], [c[i + 1][0], c[i + 1][1], 0], r, r, n, 0);
+  s.pipe(c, r, n);
   s.paint(SHADE).box([O + 0.28, U + 0.02, 0], [0.62, far ? 0.10 : 0.07, 0.27], far ? '' : 'y-');
   if (!far) s.box([O + 0.2, U + 0.07, 0], [0.3, 0.04, 0.18], 'y-').paint(0xf4f1e6).box([O + 0.28, U - 0.025, 0], [0.62, 0.02, 0.27], 'y+');
   return s;
@@ -149,25 +150,11 @@ function gate(round, far) {
   const s = new Solid().paint(WHITE), H = DIM.gateHeight, w = DIM.gateSpan / 2, r = DIM.gateTube / 2, n = far ? 4 : 8;
   const line = [[-w, 0]];
   if (round) {
-    const k = far ? 6 : 14, leg = H - w * 0.78; // (a flat arc: 0.78 of half its span high)
+    const k = far ? 10 : 14, leg = H - w * 0.78; // (a flat arc: 0.78 of half its span high)
     for (let i = 0; i <= k; i++) line.push([-w * Math.cos(Math.PI * i / k), leg + w * 0.78 * Math.sin(Math.PI * i / k)]);
   } else line.push([-w, H], [w, H]);
   line.push([w, 0]);
-  // (mitred joints: every ring lies in the plane between its two pieces)
-  const ring = (i) => {
-    const p = line[i], a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)];
-    const u = new THREE.Vector2(b[0] - a[0], b[1] - a[1]).normalize();
-    const v = new THREE.Vector2((i ? p[0] - a[0] : b[0] - p[0]), (i ? p[1] - a[1] : b[1] - p[1])).normalize();
-    const k = 1 / Math.max(0.5, u.dot(v)), out = new THREE.Vector3(-u.y * k, u.x * k, 0), across = new THREE.Vector3(0, 0, 1);
-    return Array.from({ length: n + 1 }, (_, j) => {
-      const f = 2 * Math.PI * (j % n) / n, d = out.clone().multiplyScalar(r * Math.cos(f)).addScaledVector(across, r * Math.sin(f));
-      return [new THREE.Vector3(p[0], p[1], 0).add(d), out.clone().multiplyScalar(Math.cos(f)).addScaledVector(across, Math.sin(f)).normalize()];
-    });
-  };
-  const rings = line.map((_, i) => ring(i)), at = rings.map((q) => q.map(([p, d]) => s.vertex(p, d)));
-  for (let i = 0; i + 1 < at.length; i++) for (let j = 0; j < n; j++) {
-    s.idx.push(at[i][j], at[i][j + 1], at[i + 1][j], at[i][j + 1], at[i + 1][j + 1], at[i + 1][j]);
-  }
+  s.pipe(line, r, n);
   if (!far) for (const x of [-w, w]) s.paint(BITUMEN).tube([x, 0, 0], [x, DIM.collar, 0], r + DIM.collarOver, r + DIM.collarOver, n, 0).ring([x, DIM.collar, 0], [0, 1, 0], r + DIM.collarOver, r, n);
   return s;
 }
@@ -223,7 +210,7 @@ export class SupportKit {
     const cls = armClass(L);
     this.put(`arm:${cls}`, at, new THREE.Quaternion().setFromUnitVectors(X, u), new THREE.Vector3(L / ARM_CLASSES[cls], 1, 1), ROD);
     const top = new THREE.Vector3(at.x, stayAt, at.z).addScaledVector(u, 0.09);
-    const feet = L > DIM.farStay ? [L - DIM.stayIn, L * 0.45] : [L - DIM.stayIn];
+    const eye = L * (1 - DIM.stayIn / ARM_CLASSES[cls]), feet = L > DIM.farStay ? [eye, L * 0.45] : [eye]; // (at the eye as stretched)
     for (const x of feet) this.ropes.push(top, at.clone().addScaledVector(u, x));
   }
 
@@ -255,9 +242,9 @@ export class SupportKit {
     this.put('rope-end', at, new THREE.Quaternion().setFromUnitVectors(X, u), ONE, ROD);
   }
 
-  // a rosette on a wall, its rope leaving towards `to`
-  rosette(at, to) {
-    const u = new THREE.Vector3(to.x - at.x, 0, to.z - at.z).normalize();
+  // a rosette on a wall, facing `out`, away from it
+  rosette(at, out) {
+    const u = new THREE.Vector3(out.x, 0, out.z).normalize();
     this.put('rosette', at, new THREE.Quaternion().setFromUnitVectors(X, u), ONE, BRONZE);
   }
 

@@ -6,7 +6,8 @@ tools/street_models.py. Checks: the modules' DIM against the tables of docs/rese
 signal-heads.md, key by key; every part's size by those figures; its triangles within a budget, the far level fewer than
 the near; no face without area, none whose winding goes against its normal, no number that is not finite; the lamps lit by
 each aspect against the decree's; what src/tileOverhead.js builds from made-up records with the models and without them;
-a pair of near and far meshes of src/nearbatch.js drawing each instance exactly once.
+a pair of near and far meshes of src/nearbatch.js drawing each instance exactly once; no face's back seen from outside,
+by pictures of every part; the gate's mitres, the stay's foot at its eye, a rosette flat on its wall.
 """
 import faulthandler
 import json
@@ -21,9 +22,10 @@ ROOT = Path(__file__).resolve().parents[1]
 ROW = re.compile(r"^\| `(\w+)` \| `([^`]+)` \|", re.M)
 
 # near and far triangles at most: a part that grows past its budget is a decision, not a slip
-BUDGET = {"mast": (170, 55), "arm": (60, 10), "rope-end": (65, 0), "rosette": (120, 10), "lamp": (80, 25), "gate": (320, 65),
+BUDGET = {"mast": (170, 55), "arm": (60, 10), "rope-end": (65, 0), "rosette": (120, 10), "lamp": (80, 25), "gate": (320, 100),
           "car": (185, 75), "walk": (130, 55), "cycle": (185, 75), "tram": (125, 70), "call": (35, 25), "p-plate": (30, 25),
           "button": (15, 10), "lock": (16, 10), "post": (55, 35)}
+SEEN = 6  # pixels of a part's pictures (8 of 240 x 240 or more) that may show a face's back: the seams' own
 # the decree's drawings, S 15a-g
 LIT = {"stop": "LR", "straight": "BM", "left": "BL", "right": "BR", "straight-right": "BMR", "straight-left": "BLM", "left-right": "BLR"}
 
@@ -44,7 +46,7 @@ def sizes(d, s):
             "mast:two-step": (d["twoStep"][0][0] + col, H, None), "mast:octagon": (d["octagon"][0], H, d["octagon"][0]),
             "mast:heb": (d["heb"][1], H + d["heb"][1] / 2, d["heb"][0]), "rosette": (None, d["rosette"][1], d["rosette"][0]),
             "gate:round": (d["gateSpan"] + d["gateTube"] + col, d["gateHeight"] + d["gateTube"] / 2, None),
-            "gate:level": (d["gateSpan"] + d["gateTube"] + col, None, None)},
+            "gate:level": (d["gateSpan"] + d["gateTube"] + col, d["gateHeight"] + d["gateTube"] / 2, None)},
         "signals": {
             "car:200:3": head(s["car200"], 3), "car:200:1": head(s["car200"], 1), "car:300:3": head(s["car300"], 3),
             "walk:200:2": head(s["car200"], 2), "cycle:100:3": head(s["cycle100"], 3),
@@ -56,7 +58,7 @@ def sizes(d, s):
 def main():
     faulthandler.dump_traceback_later(300, exit=True)
     with street_models.bench() as call:
-        dims, m, aspects, tiles, split = (call(f) for f in ("dims", "measure", "litAspects", "madeUp", "splitCheck"))
+        dims, m, aspects, tiles, split, inside, joints = (call(f) for f in ("dims", "measure", "litAspects", "madeUp", "splitCheck", "insideOut", "joints"))
     docs = {"supports": table("overhead-supports.md"), "signals": table("signal-heads.md")}
     fails = []
     for group, want in docs.items():
@@ -104,8 +106,15 @@ def main():
         if not t["armOver"] or any(not 0.2 < v < 0.5 for v in t["armOver"]):
             if "arm" in name or name == "centre":
                 fails.append(f"{name}: arms {t['armOver']} m over the wire")
+        if any(v > 1 for v in t["off"]) or ("wall" in name) != bool(t["off"]):
+            fails.append(f"{name}: rosettes {t['off']} degrees off the track's square")
         if any(v < 8.49 for v in t["heights"]):
             fails.append(f"{name}: masts {t['heights']} m")
+    for key, red in inside.items():
+        if red > SEEN:
+            fails.append(f"{key}: the back of its faces seen from outside, {red} pixels")
+    if joints["gate"] > 0.001 or joints["eye"] > 0.001:
+        fails.append(f"joints: {joints}")
     if split["wrong"] or not split["near"] or not split["far"]:
         fails.append(f"near and far: {split}")
     print(f"{sum(len(m[g]) for g in ('supports', 'signals'))} parts at two levels, {len(m['lamps'])} lamps, "

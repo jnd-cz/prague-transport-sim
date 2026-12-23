@@ -132,7 +132,10 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
         if (!rosed.has(k)) {
           rosed.add(k); roses.push([a.x, a.hz, a.y]);
           const to = sp.L && sp.R ? (a === sp.L ? sp.R : sp.L) : t;
-          kit?.rosette(V(a.x, a.hz, a.y), V(to.x, a.hz, to.y));
+          // (on its wall: the record has no wall, and the track's square lies nearer it than the rope does, 1.2 against
+          // 3.6 degrees at the median of the 2,150 with a building's wall within 1 m, #1234)
+          const sg = (to.x - a.x) * -t.hy + (to.y - a.y) * t.hx < 0 ? -1 : 1;
+          kit?.rosette(V(a.x, a.hz, a.y), V(-t.hy * sg, 0, t.hx * sg));
         }
         continue;
       }

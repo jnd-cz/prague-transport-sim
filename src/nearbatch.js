@@ -34,6 +34,9 @@ export class NearBatches {
       if (!set.cells.has(k)) set.cells.set(k, []);
       set.cells.get(k).push(i);
     }
+    // (the cells there are, west to east and in each column north to south: a fill walks these, not every cell of the
+    // square it reaches, which a tile's set fills a hundredth of, #1234)
+    set.grid = [...set.cells].map(([k, list]) => [...k.split(',').map(Number), list]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     mesh.setMatrixAt = (i, m) => { m.toArray(set.M, i * 16); set.dirty = true; };
     mesh.getMatrixAt = (i, m) => m.fromArray(set.M, i * 16);
     mesh.setColorAt = (i, c) => {
@@ -79,9 +82,8 @@ export class NearBatches {
     let n = 0;
     const g0 = Math.floor((cx - reach) / GRID), g1 = Math.floor((cx + reach) / GRID);
     const h0 = Math.floor((cz - reach) / GRID), h1 = Math.floor((cz + reach) / GRID);
-    for (let gx = g0; gx <= g1; gx++) for (let gz = h0; gz <= h1; gz++) {
-      const list = s.cells.get(`${gx},${gz}`);
-      if (!list) continue;
+    for (const [gx, gz, list] of s.grid) {
+      if (gx < g0 || gx > g1 || gz < h0 || gz > h1) continue;
       for (const i of list) {
         const dx = M[i * 16 + 12] - cx, dz = M[i * 16 + 14] - cz;
         const d2 = dx * dx + dz * dz;

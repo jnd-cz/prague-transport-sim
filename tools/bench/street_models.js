@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { buildOverhead, pieces } from '/src/tileOverhead.js';
 import * as supports from '/src/supportModels.js';
 import * as signals from '/src/signalModels.js';
-import { makeT3, placeConsist, makePerson, makeTrafficLights, makePedLights, makeTramSignal } from '/src/models.js';
+import { CONTACT_WIRE, makeT3, placeConsist, makePerson, makeTrafficLights, makePedLights, makeTramSignal } from '/src/models.js';
 import { readObjects } from '/src/tileObjects.js';
 import { Features } from '/src/features.js';
 import { NearBatches } from '/src/nearbatch.js';
@@ -16,7 +16,7 @@ const mat = (color) => new THREE.MeshLambertMaterial({ color });
 const box = (w, h, d, x, y, z, color) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color)); m.position.set(x, y, z); return m; };
 
 // ---- the supports' scenes: two tracks along z, 3.1 m apart, the support looked at on z 0, its neighbours 25 m off
-const HANG = 6.74, WIRE = 5.5, GAUGE = 1.55;
+const HANG = 6.74, WIRE = CONTACT_WIRE, GAUGE = 1.55;
 const TRACKS = [-GAUGE, GAUGE].map((x, i) => {
   const p = [], m = [];
   for (let y = -60; y <= 60; y += 2) { p.push([x, y, 0]); m.push(y + 60); }
@@ -211,6 +211,58 @@ export function measure() {
     lamps: Object.fromEntries(signals.LAMP_KINDS.map((k) => [k, one(signals.lampPart(k))])) };
 }
 
+// How many pixels of each part show the back of a face from outside: the winding judged by what is seen, not by the normals,
+// which src/solids.js makes from the winding. The supports from all round and above, the signals from before and above, none
+// from the side a part is open on against what carries it (OPEN). `turned`: with the i-th triangle turned round, to see that the check would tell.
+const OPEN = { 'support arm': -1, 'support rope-end': -1, 'support rosette': -1, 'signal arm': 1, 'signal mast': -1 }; // (along x)
+export function insideOut(key = null, turned = -1) {
+  const W = 240; init(W, W);
+  const back = new THREE.MeshBasicMaterial({ color: 0xff0000, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 8 }), front = new THREE.MeshBasicMaterial({ color: 0x00ff00, side: THREE.FrontSide }), out = {};
+  const c = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100), gl = renderer.getContext(), px = new Uint8Array(W * W * 4), scene = new THREE.Scene();
+  const look = (g, all, open) => {
+    const dirs = all.filter(([az, el]) => !open || Math.sin(az) * Math.cos(el) * open < 0.02);
+    if (turned >= 0) { g = g.clone(); g.setIndex(g.index.clone()); const a = g.index.array, t = a[turned * 3]; a[turned * 3] = a[turned * 3 + 1]; a[turned * 3 + 1] = t; }
+    const b = new THREE.Box3().setFromBufferAttribute(g.attributes.position), mid = b.getCenter(V(0, 0, 0)), size = b.getSize(V(0, 0, 0)), views = size.y > 4 * size.x ? [0.1, 0.5, 0.9] : size.x > 4 * size.y ? [0.05, 0.5, 0.95] : [0.5];
+    const r = views.length > 1 ? Math.max(0.5, Math.max(size.x, size.y) / 6) : size.length() / 2; let red = 0;
+    // (the back faces first, so that a sheet drawn from both sides shows its front)
+    const A = new THREE.Mesh(g, back), B = new THREE.Mesh(g, front); A.renderOrder = 0; B.renderOrder = 1; scene.clear(); scene.add(A, B); scene.background = new THREE.Color(0);
+    for (const v of views) for (const [az, el] of dirs) {
+      const at = views.length < 2 ? mid : size.y > size.x ? V(mid.x, b.min.y + v * size.y, mid.z) : V(b.min.x + v * size.x, mid.y, mid.z);
+      const d = V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+      c.left = c.bottom = -r; c.right = c.top = r; c.updateProjectionMatrix(); c.position.copy(at).addScaledVector(d, 40); c.lookAt(at);
+      renderer.render(scene, c); gl.readPixels(0, 0, W, W, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      for (let i = 0; i < px.length; i += 4) if (px[i] > 128 && px[i + 1] < 64) red++;
+    }
+    return red;
+  };
+  const round = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [[i * Math.PI / 4 + 0.1, 0.05], [i * Math.PI / 4 + 0.1, 0.9]]), before = [-1.1, -0.5, 0.05, 0.6, 1.2].flatMap((a) => [[a, 0.05], [a, 0.7]]);
+  for (const [group, keys, f, posts] of [['support', supports.PARTS, supports.supportPart, null], ['signal', signals.PARTS, signals.signalPart, /^(post|mast|arm)$/]]) for (const k of keys) for (const lv of ['near', 'far']) {
+    const g = (!key || key === `${k}/${lv}`) && f(k, lv);
+    if (g) out[`${k}/${lv}`] = look(g, !posts || posts.test(k) ? round : before, OPEN[`${group} ${k.split(':')[0]}`]);
+  }
+  return out;
+}
+
+// what the parts' joints keep: the level gate's thickness either side of a corner (each corner's ring lies r from the leg's
+// axis and from the beam's), and the stay's foot at the eye an arm carries, however far it is stretched
+export function joints() {
+  const D = supports.DIM, out = { gate: 0, eye: 0 };
+  for (const lv of ['near', 'far']) {
+    const p = supports.supportPart('gate:level', lv).attributes.position, r = D.gateTube / 2;
+    for (let i = 0; i < p.count; i++) {
+      const x = Math.abs(p.getX(i)) - D.gateSpan / 2, y = p.getY(i) - D.gateHeight, z = p.getZ(i);
+      if (y > -1) out.gate = Math.max(out.gate, Math.abs(Math.hypot(x, z) - r), Math.abs(Math.hypot(y, z) - r));
+    }
+  }
+  for (let L = 2; L < 9.8; L += 0.37) {
+    const k = new supports.SupportKit(); k.arm(V(0, 6, 0), V(L, 6, 0), 8);
+    const [[key, [[M]]]] = k.parts, p = supports.supportPart(key).attributes.position; let top = -1, sum = 0, n = 0;
+    for (let i = 0; i < p.count; i++) { if (p.getX(i) < 1) continue; const y = p.getY(i); if (y > top + 1e-6) { top = y; sum = n = 0; } if (y > top - 1e-6) { sum += p.getX(i); n++; } }
+    out.eye = Math.max(out.eye, Math.abs(V(sum / n, 0, 0).applyMatrix4(M).x - k.ropes[1].x));
+  }
+  return out;
+}
+
 const count = (meshes, camera = null) => {
   let triangles = 0, calls = 0, lines = 0;
   const f = camera && new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -256,6 +308,29 @@ export async function tileCost(name) {
     cab: { today: sum(seen.today), models: sum(seen.models) }, ms: { today: +(t1 - t0).toFixed(1), models: +(t2 - t1).toFixed(1) } };
 }
 
+// What the near rule takes on a drive over the tiles' supports: a camera along each tile's longest track at 50 km/h, 60
+// frames a second; ms of update() in a frame, over the frames, and the share of the frames that refill. `rule`: the module
+export async function refillCost(names, rule = '/src/nearbatch.js') {
+  const { NearBatches: Rule } = await import(rule), near = new Rule(), index = await (await fetch('/data/tiles.json')).json(), way = [];
+  for (const name of names) {
+    const f = readObjects(await (await fetch(`/data/tiles/${name}.objects.bin`)).arrayBuffer()), rails = f.layer('tracks'), ft = f.layer('features');
+    if (!rails || !ft) continue; // (a tile without tracks or supports)
+    const feats = new Features(ft.header), P = pieces(rails.header, new Float32Array(rails.buf, rails.at, (rails.end - rails.at) >> 2), index.layers.tracks.fields, !!index.layers.tracks.roofs);
+    buildOverhead(P, ['catenary_pole', 'wall_rosette', 'catenary_node'].flatMap((k) => [...feats.of(k)]), supports, near);
+    way.push(P.reduce((a, b) => (b.p.length > a.p.length ? b : a)).p);
+  }
+  const cam = new THREE.PerspectiveCamera(62, 16 / 9, 0.3, 950), ms = []; let refills = 0;
+  for (const p of way) for (let i = 0, d = 0; i + 1 < p.length;) {
+    const l = Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]);
+    if (d > l) { d -= l; i++; continue; }
+    cam.position.set(p[i][0] + (p[i + 1][0] - p[i][0]) * d / (l || 1), p[i][2] + 2.6, -(p[i][1] + (p[i + 1][1] - p[i][1]) * d / (l || 1)));
+    const t = performance.now(); if (near.update(cam, 1080, 950)) refills++; ms.push(performance.now() - t);
+    d += 50 / 3.6 / 60;
+  }
+  const rest = ms.slice(5).sort((a, b) => a - b), q = (f) => +rest[Math.floor(f * (rest.length - 1))].toFixed(2);
+  return { rule, tiles: way.length, sets: near.sets.length, frames: ms.length, refilling: +(refills / ms.length).toFixed(3), mean: +(rest.reduce((a, b) => a + b, 0) / rest.length).toFixed(3), p99: q(0.99), max: q(1) };
+}
+
 // ---- what tools/test_street_models.py asks
 export const dims = () => ({ supports: supports.DIM, signals: signals.DIM });
 export function litAspects() {
@@ -271,7 +346,8 @@ export function litAspects() {
 }
 export function madeUp() {
   const out = {};
-  for (const [id, def] of Object.entries(SUPPORTS)) {
+  const slant = { records: across(8, true).map((r) => (r.x > 0 ? { ...r, y: r.y + 6 } : r)) };
+  for (const [id, def] of [...Object.entries(SUPPORTS), ['wall-slant', slant]]) {
     if (!def.records) continue;
     const facts = (o) => ({ spans: o.spans, arms: o.arms, poles: o.poles, light: o.light, rosettes: o.rosettes, elsewhere: o.elsewhere, under: o.under });
     const a = buildOverhead(TRACKS, def.records), b = buildOverhead(TRACKS, def.records, supports), M = new THREE.Matrix4(), armOver = [], heights = [];
@@ -280,7 +356,9 @@ export function madeUp() {
       if (m.name.startsWith('support:arm')) armOver.push(+(M.elements[13] - WIRE).toFixed(3));
       if (m.name.startsWith('support:mast')) heights.push(+(M.elements[5] * supports.DIM.mastHeight).toFixed(2));
     }
-    out[id] = { today: facts(a), models: facts(b), armOver, heights };
+    // (a rosette off its track's square, degrees: its rope may leave the wall at a slant, the last place's does)
+    const off = b.meshes.filter((m) => m.name.startsWith('support:rosette')).flatMap((m) => Array.from({ length: m.count }, (_, i) => { m.getMatrixAt(i, M); return Math.asin(Math.min(1, Math.abs(M.elements[2]))) * 180 / Math.PI; }));
+    out[id] = { today: facts(a), models: facts(b), armOver, heights, off };
   }
   return out;
 }

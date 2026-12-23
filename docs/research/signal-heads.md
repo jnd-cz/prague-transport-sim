@@ -15,11 +15,11 @@ Tags: **S** a source states it, **M** measured on a photo, **E** an estimate. Fi
 
 | Part | `src/models.js` today | Real | Now modelled |
 |---|---|---|---|
-| tram head | board 860 mm, housing 560, lamps 140, pitch 170 × 220 | 450–500, 270 × 350, 60, 76 × 84: **1.6 to 2.3 times too large** | `tram:new`, `tram:old`, true size, `scale` to enlarge |
+| tram head | board 860 mm, housing 560, lamps 140, pitch 170 × 220 | 450–500, 270 × 360, 60, 76 × 84: **1.6 to 2.3 times too large** | `tram:new`, `tram:old`, true size, `scale` to enlarge |
 | its board | white, a thin black line set in from the edge | old: white with a black edge, corners cut. New: black edge, white band, black field | both |
 | its hood | none | square, open below, 150 mm | yes |
 | aspects S 15e, f, g (two ways at once) | none | in the decree | yes |
-| call signal | 420 mm | 270 × 350, face 230 | `call` |
+| call signal | 420 mm | 270 × 360, face 230 | `call` |
 | P plate | 300 × 400 mm | 170 × 270 | `p-plate` |
 | contact lock | none | 100 × 210 × 100 | `lock` |
 | car head | pitch 300 mm, a contrast board on every one, no visors | pitch 280, visors, no board on any clear photo | `car:200:3` |
@@ -52,15 +52,17 @@ Decree 294/2015 Sb., annex 9, S 15a–g. The row is L M R, B stands under M.
 
 ## Dimensions the models use
 
-Metres. `tools/test_street_models.py` compares each value with `DIM` in `src/signalModels.js`, and the geometry with it.
+Metres. `tools/test_street_models.py` compares each value with `DIM` in `src/signalModels.js`, and the geometry with it;
+whether the source says so it cannot check.
 
 | Key | Value | Tag | Source |
 |---|---|---|---|
 | `car200` | `{"w": 0.27, "pitch": 0.28, "caps": 0.066, "d": 0.187, "lens": 0.2, "visor": 0.235, "out": 0.22}` | S, visor M | Swarco Futurit STANDARD p. 2; ČSN EN 12368 cl. 6.2 (lens); visor on B and I. Prague's makers agree in ratio only (V) |
 | `car300` | `{"w": 0.35, "pitch": 0.354, "caps": 0.08, "d": 0.187, "lens": 0.3, "visor": 0.33, "out": 0.3}` | S, visor E | the same |
 | `cycle100` | `{"w": 0.16, "pitch": 0.165, "caps": 0.03, "d": 0.14, "lens": 0.1, "visor": 0.12, "out": 0.11}` | M, depth and visor E | P; TSK's parts list has 3 × 100 mm |
-| `tramFace` | `[0.27, 0.35]` | S | Siemens MHD-230: 270 × 360; B 284 × 324 (M) |
-| `tramBody` | `0.09` | S | the same: 240 deep with its hood |
+| `tramFace` | `[0.27, 0.36]` | S | Siemens MHD-230: 27 × 36 cm; B 284 × 324 (M) |
+| `tramBody` | `0.09` | S less M | Siemens' 24 cm with the hood, less the hood as measured |
+| `boardAt` | `0.04` | E | B: the housing's front stands before the board, by how much is not to be read |
 | `hood` | `0.15` | M | B, ±0.03 |
 | `lamp` | `0.06` | S | ČSN 36 5601-1 cl. 6.1.2 by CMaDŽ RS 18; 58–65 on five photos |
 | `across` | `0.076` | M | an LED head close up; 68–72 on older ones |
@@ -75,7 +77,7 @@ Metres. `tools/test_street_models.py` compares each value with `DIM` in `src/sig
 | `white` | `0.057` | M | B |
 | `callFace` | `0.23` | S | [web-notes](prazsketramvaje/web-notes.md) 1.2 |
 | `callGap` | `0.11` | M | B 0.13, Trojská 0.09 |
-| `pPlate` | `[0.17, 0.27]` | S | decree 173/1995 Sb., annex 1; Evropská has a larger one, about 0.30 × 0.50 (M) |
+| `pPlate` | `[0.17, 0.27]` | S | decree 173/1995 Sb., annex 1, the distant signal: "170 x 270 mm"; Evropská has a larger one, about 0.30 × 0.50 (M) |
 | `pEdge` | `0.03` | S | the same decree |
 | `pHigh` | `0.12` | S | the same |
 | `pStroke` | `0.03` | S | the same |
@@ -112,3 +114,5 @@ Metres. `tools/test_street_models.py` compares each value with `DIM` in `src/sig
 - ČSN 73 6021 (placing) and ČSN 36 5601-1 are paid and were not read: their figures come from designs that quote them.
 - No Prague drawing of the tram board, Eltodo's housings, the contrast board or TSK's post diameters was found.
 - The mix of old and new tram heads today: the photos end in 2016.
+- The lamps' colour on the street: the decree and Siemens say white; B (2010) shows them red-orange behind the new board,
+  most likely underexposed bulbs or orange LEDs. `tramPost({ bulb: true })` draws them warm.

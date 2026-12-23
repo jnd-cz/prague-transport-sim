@@ -19,7 +19,8 @@ export const DIM = {
   car200: { w: 0.270, pitch: 0.280, caps: 0.066, d: 0.187, lens: 0.200, visor: 0.235, out: 0.220 },
   car300: { w: 0.350, pitch: 0.354, caps: 0.080, d: 0.187, lens: 0.300, visor: 0.330, out: 0.300 },
   cycle100: { w: 0.160, pitch: 0.165, caps: 0.030, d: 0.140, lens: 0.100, visor: 0.120, out: 0.110 },
-  tramFace: [0.270, 0.350], tramBody: 0.090, hood: 0.150, // the housing behind the board, the hood before it
+  tramFace: [0.270, 0.360], tramBody: 0.090, hood: 0.150, boardAt: 0.040, // the housing, the hood before it; the board round
+  // the housing, this far before its back
   lamp: 0.060, across: 0.076, down: 0.084, rowAt: 0.30,   // the lamps; the row of three this share of the face down
   boardOld: [0.470, 0.470], cut: 0.050, edgeOld: 0.025,
   boardNew: [0.450, 0.500], round: 0.065, edgeNew: 0.014, white: 0.057,
@@ -37,7 +38,7 @@ export const headHeight = (kind, n) => n * DIM[kind].pitch + DIM[kind].caps;
 
 export const LIGHT = { red: 0xff1a0c, amber: 0xff7900, green: 0x00ff9c, tram: 0xfffdf4, bulb: 0xffc98a, call: CALL_LIT, off: 0x3a3a3c, callOff: 0x2b2620 };
 export const BACKS = { black: 0x222427, grey: 0xb9b8af }; // a head's back: all black since, light grey before (2006)
-const ZINC = 0xa2a7a9, BLACK = 0x222427, VISOR = 0x2f3236, WHITE = 0xffffff, LENS = 0x3c3c40, YELLOW = 0xf2b90c, SHEET = 0x8f9396;
+const ZINC = 0xa2a7a9, BLACK = 0x222427, VISOR = 0x3a3d42, WHITE = 0xffffff, LENS = 0x3c3c40, YELLOW = 0xf2b90c, SHEET = 0x8f9396;
 
 // the four lamps' aspects, by decree 294/2015 S 15a-g (L M R the row, B under the middle)
 export const ASPECTS = {
@@ -89,24 +90,24 @@ function hood(s, w, h, z, d) {
 }
 
 function tramHead(board, far) {
-  const s = new Solid(), [w, h] = DIM.tramFace, z = DIM.tramBody, b = z + 0.004;
+  const s = new Solid(), [w, h] = DIM.tramFace, z = DIM.tramBody, at0 = DIM.boardAt;
   s.paint(BLACK).box([0, 0, z / 2], [w, h, z], 'z+');
   const [W, H] = board === 'old' ? DIM.boardOld : DIM.boardNew;
-  const line = board === 'old' ? (k, at = z) => cutOutline(W, H, DIM.cut, at, k) : (k, at = z) => roundOutline(W, H, DIM.round, at, k, far ? 1 : 3);
+  const line = board === 'old' ? (k, at = at0) => cutOutline(W, H, DIM.cut, at, k) : (k, at = at0) => roundOutline(W, H, DIM.round, at, k, far ? 1 : 3);
   const bands = board === 'old' ? [[BLACK, 0], [WHITE, DIM.edgeOld], [null, (W - w) / 2]] : [[BLACK, 0], [WHITE, DIM.edgeNew], [BLACK, DIM.edgeNew + DIM.white]];
   for (let i = 0; i + 1 < bands.length; i++) {
     if (board === 'old' && i === 1) s.paint(WHITE).fan(line(bands[1][1]));
     else s.paint(bands[i][0]).band(line(bands[i][1]), line(bands[i + 1][1]));
   }
   if (board === 'new') s.paint(BLACK).fan(line(bands[2][1]));
-  s.paint(SHEET).fan(line(0, z - 0.003).reverse());
+  s.paint(SHEET).fan(line(0).reverse());
   // the face the lamps sit in, and the hood round it
-  s.paint(BLACK).quad([-w / 2, -h / 2, b + 0.004], [w / 2, -h / 2, b + 0.004], [w / 2, h / 2, b + 0.004], [-w / 2, h / 2, b + 0.004]);
-  s.paint(VISOR); hood(s, w, h, b, DIM.hood);
+  s.paint(BLACK).quad([-w / 2, -h / 2, z], [w / 2, -h / 2, z], [w / 2, h / 2, z], [-w / 2, h / 2, z]);
+  s.paint(VISOR); hood(s, w, h, z, DIM.hood);
   if (!far) s.paint(SHEET).box([0, 0, -0.03], [0.06, 0.20, 0.06], 'z+z-');
   return s;
 }
-const FACE = DIM.tramBody + 0.008; // the lamps' face over the housing's back
+const FACE = DIM.tramBody + 0.004; // the lamps' face over the housing's back
 
 function callBox(far) {
   const s = new Solid(), [w, h] = DIM.tramFace, z = DIM.tramBody;
@@ -121,7 +122,7 @@ function pPlate(far) {
   const s = new Solid(), [w, h] = DIM.pPlate, e = DIM.pEdge, z = 0.012;
   const face = (W, H, at) => [[-W / 2, -H / 2, at], [W / 2, -H / 2, at], [W / 2, H / 2, at], [-W / 2, H / 2, at]];
   s.paint(WHITE).band(face(w, h, z), face(w - 2 * e, h - 2 * e, z)).paint(0xffd400).fan(face(w - 2 * e, h - 2 * e, z));
-  s.paint(SHEET).fan(face(w, h, z - 0.003).reverse());
+  s.paint(SHEET).fan(face(w, h, z).reverse());
   const t = DIM.pStroke, H = DIM.pHigh, r = 0.036, x0 = -0.040, y1 = H / 2, ym = y1 - r, k = 0.004, n = far ? 2 : 6, at = z + 0.004;
   s.paint(0x111111).quad([x0, -H / 2, at], [x0 + t, -H / 2, at], [x0 + t, y1, at], [x0, y1, at]);
   const xc = x0 + t + 0.008, ring = (R, i) => [xc + R * Math.sin(Math.PI * i / n), ym + R * Math.cos(Math.PI * i / n), at];
