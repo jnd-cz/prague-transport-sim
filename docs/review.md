@@ -243,21 +243,28 @@ the class of the fault and the rule that makes it. `tools/route_review.py` draws
 takes a street's shade out: the light over it divided out, the marks sharpened; `--flight summer` draws June 2024 beside
 April 2026, for what a crown or a shadow hides on one of them), brings the readers' files together and draws the sheets for a second
 reading (`--gather`), counts the faults by class and by rule (`--table`) and writes the set (`--cards`): every card that
-asks for a place's fact, and of the others ten a rule ([Review findings files](#review-findings-files)). `--gaps N` draws N of
+asks for a place's fact, and of the others ten a rule ([Review findings files](#review-findings-files)); `byRule` names
+those neither asked nor settled. `--gaps N` draws N of
 the gaps the overhead line's rule fills elsewhere in the city, to hold a finding of the two routes against other
 streets. It reads the photo's tiles this machine holds and asks IPR for others only with `--fetch`.
 
 `--import` takes the answers with a place into `data/truth.json`: a head's pole or stop line (`tramSignals`,
-`streetHeads`; a pole it replaces stays as `poleWas`), an overhead-line pole (`tractionPoles`) and a crossing painted over
-the tracks (`zebraTracks`, by OSM's way, which `tools/tile_zebras.py` reads). A pole read within 1 m of one of the archive's
-stands on the archive's point (`raw/dtmpoints/city.json`), and the fact names it. A head is taken out
+`streetHeads`; a pole it replaces stays as `poleWas`, the build's own stop line as `lineWas`), an overhead-line pole (`tractionPoles`) and a crossing painted over
+the tracks (`zebraTracks`, by OSM's way, which `tools/tile_zebras.py` reads; a fact whose way is gone from OSM ends its run). A pole read within 1 m of one of the archive's
+stands on the archive's point (`raw/dtmpoints/city.json`), and the fact names it. The close-ups draw the archive's unused
+signals and lamp posts, so such a reading says which point it is and does not test the archive. A head is taken out
 only by a card that read no signal there (`head_false`). No fact comes of a card whose place is not the marked thing's
 own (a missing head's neighbours, a doubled head, a pole's arm), of a pole the survey has, or of a place the second
 reading held (`held`: the photo displaces a bridge's deck). Those confirm or refute a reading for the rule to mend.
-The last sentence of a card says which it is.
+The last sentence of a card says which it is. A card's first answer never writes anything: where the reading would become
+a fact, `no fault` stands first and the reading is the suggested one.
 
 **Settled on the photo.** What the photo shows is settled without asking (the maintainer, 2026-12-23): `reports/route-review/settled.json`
-names each reading that held when looked at again enlarged on both flights, with what settled it. `--cards` puts those under
+names each reading that held when looked at again enlarged on both flights, with its answer (`v`) and what settled it.
+`--cards` refuses one that would write a fact unless it names the flight that shows it (`seen`: april, june or both) and
+the reading is sure, or a second reader who was not told the first read the same (`again`); one that says nothing stands there unless the
+spot is clear on both flights; and one that would move what the maintainer placed. Those are cards. A reading that writes
+nothing and is not sure may stay with its rule. `--cards` puts those under
 `settled` in the set and asks only for the rest; `--import` writes their facts with a source that says they were read on
 the photo, not answered. An answer of the maintainer's to the same card goes before it.
 

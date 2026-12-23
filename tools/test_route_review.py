@@ -228,7 +228,7 @@ class Cards(unittest.TestCase):
         self.assertEqual((d["issue"], d["line"], d["answer_key"], d["graph"]), (1487, "city", "id", "g"))
         by = {c["fault"]: c for c in d["findings"]}
         self.assertEqual(len({c["id"] for c in d["findings"]}), 5)
-        self.assertEqual(by["head_off"]["options"], [R.AS_READ, R.FINE, R.ELSE, R.UNSURE])
+        self.assertEqual(by["head_off"]["options"], [R.FINE, R.AS_READ, R.ELSE, R.UNSURE])
         self.assertEqual(by["head_off"]["place_options"], {R.ELSE: 1})
         self.assertEqual([m["color"] for m in by["head_off"]["marks"]], [R.OURS, R.READ])
         self.assertEqual(by["support_false"]["options"][0], R.NONE_THERE)
@@ -236,11 +236,42 @@ class Cards(unittest.TestCase):
         # a stop line's card marks the line, not the pole
         self.assertEqual([by["stop_line_off"]["marks"][0][k] for k in "xy"], TRAM["stop"])
         # a card says whether its answer becomes a fact (docs/review.md)
-        facts = {k for k, c in by.items() if c["info"].endswith("\"As read\" becomes a fact of this place.")}
+        facts = {k for k, c in by.items() if c["info"].endswith(f"Suggested: \"{R.AS_READ}\". It becomes a fact of this place.")}
         self.assertEqual(facts, {"head_off", "stop_line_off", "support_missing"})
         self.assertTrue(by["support_false"]["info"].endswith("Only a place clicked becomes a fact."))
         self.assertTrue(by["zebra_tracks"]["info"].endswith("no fact of this place is written."))
         self.assertEqual({k for k, c in by.items() if c["fact"]}, facts | {"support_false"})
+        for k, c in by.items():    # (#1490: the first answer writes nothing)
+            self.assertIsInstance(self.answer(c, c["options"][0]), str, k)
+
+    def test_the_maintainers_own_mark_is_asked_about_and_named(self):
+        with tempfile.TemporaryDirectory() as t:
+            folder(t, [fault(0, "head_in_road", [TRAM["id"]], real=[1328, 420])])
+            path = os.path.join(t, "drive", "000.json")
+            with open(path, encoding="utf-8") as f:
+                d = json.load(f)
+            d["things"]["T1"]["src"] = "fact"
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(d, f)
+            c, = R.cards(R.gather(t, points=[], **QUIET))
+        self.assertEqual([m["label"] for m in c["marks"]], ["the maintainer's own mark", "read on the photo"])
+        self.assertIn("in place of the maintainer's own mark", c["info"])
+        self.assertIn("the maintainer placed it", R.unfit(c, {"v": R.AS_READ, "seen": "both", "look": ""}))
+        self.assertIsNone(R.unfit(c, {"v": R.FINE, "look": ""}))
+
+    def test_what_settles_on_the_photo(self):
+        """#1490: a fact needs its flight and a sure or twice-read reading; "there is none" needs both flights."""
+        faults = [fault(0, "head_off", [CAR["id"]], real=[1428, 300]), fault(0, "support_false", [GAP["id"]]),
+                  fault(0, "head_false", [TRAM["id"]])]
+        by, low = cards_of(faults), cards_of([{**f, "sure": "medium"} for f in faults])
+        fit = lambda c, **a: R.unfit(c, {"look": "", **a}) is None  # noqa: E731
+        for c, a, want in ((by["head_off"], {"v": R.AS_READ, "seen": "june"}, True), (by["head_off"], {"v": R.AS_READ}, False),
+                           (by["head_off"], {"seen": "both"}, False), (low["head_off"], {"v": R.AS_READ, "seen": "both"}, False),
+                           (low["head_off"], {"v": R.AS_READ, "seen": "both", "again": True}, True), (low["head_off"], {"v": R.FINE}, True),
+                           (by["head_false"], {"v": R.NONE_THERE, "seen": "april"}, False), (by["head_false"], {"v": R.NONE_THERE, "seen": "both"}, True),
+                           (low["head_false"], {"v": R.NONE_THERE, "seen": "both"}, False), (by["support_false"], {"v": R.NONE_THERE, "seen": "june"}, False),
+                           (low["support_false"], {"v": R.NONE_THERE, "seen": "both"}, True)):
+            self.assertEqual(fit(c, **a), want, (c["fault"], c["sure"], a))
 
     def answer(self, card, v, **more):
         return R.facts_of(card, {"v": v, "x": card["x"], "y": card["y"], **more})
@@ -253,7 +284,7 @@ class Cards(unittest.TestCase):
             self.assertEqual(by[cls]["options"][0], R.NOT_HERE)
             self.assertNotIn(R.NONE_THERE, by[cls]["options"])
             self.assertIsInstance(self.answer(by[cls], R.NOT_HERE), str, cls)
-        self.assertEqual(by["head_false"]["options"][0], R.NONE_THERE)
+        self.assertEqual(by["head_false"]["options"][:2], [R.FINE, R.NONE_THERE])
         (section, fact), = self.answer(by["head_false"], R.NONE_THERE)
         self.assertEqual((section, fact["head"], "pole" in fact), ("streetHeads", False, False))
         (section, fact), = self.answer(by["head_in_road"], R.ELSE, px=101.0, py=211.0)
@@ -358,9 +389,10 @@ class Cards(unittest.TestCase):
         self.assertEqual({k: tram[k] for k in ("id", "node", "edge", "dir", "toward", "head", "at")},
                          {"id": "55@12-", "node": 55, "edge": 12, "dir": -1, "toward": [0.0, 1.0], "head": True, "at": [101.23, 207.0]})
         self.assertNotIn("pole", tram)
+        self.assertEqual(tram["lineWas"], TRAM["stop"])    # (where the build had it)
         self.assertIn("note: seen", tram["source"])
         self.assertEqual([(p["x"], p["y"]) for p in t["tractionPoles"]["poles"]], [(90.0, 205.0), (0.0, 0.0)])
-        self.assertEqual((t["tractionPoles"]["walls"], t["tractionPoles"]["note"], t["other"]), ([3], "p", 1))
+        self.assertEqual((t["tractionPoles"]["walls"], t["tractionPoles"]["note"], t["other"]), ([3], "p" + R.READ_NOTE, 1))
         self.assertEqual(sum(R.RULE_S in line for line in log), 4)    # (the false support and the zebra, both times)
 
     def test_a_tram_heads_fact_of_an_earlier_graph_takes_the_answer(self):
@@ -382,10 +414,12 @@ class Cards(unittest.TestCase):
             os.makedirs(os.path.join(t, "reports", "review"))
             os.makedirs(os.path.join(t, "reports", "reviews"))
             os.makedirs(os.path.join(t, "data"))
-            look = {i: {"look": "seen on both"} for i in (by["head_off"], by["support_false"], by["support_missing"], zebra)}
+            look = {i: {"v": v, "seen": seen, "look": "seen"} for i, v, seen in (
+                (by["head_off"], R.AS_READ, "april"), (by["support_false"], R.NONE_THERE, "both"), (by["support_missing"], R.AS_READ, "both"), (zebra, R.SO, "june"))}
             d = R.write_set(got, "g", t, settled=look, **QUIET)
             self.assertEqual({c["id"] for c in d["settled"]}, set(look))
             self.assertFalse({c["id"] for c in d["findings"]} & set(look))
+            self.assertEqual(len(got["faults"]), len(d["settled"]) + len(d["findings"]) + len(d["byRule"]))
             self.assertTrue(all(c["answered"] + c["cards"] + c["byRule"] == c["members"] for c in d["classes"]))
             path = os.path.join(t, "data", "truth.json")
             with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -403,10 +437,17 @@ class Cards(unittest.TestCase):
             self.assertIn("the maintainer", truth["zebraTracks"]["note"])
             self.assertIn("tools/tile_zebras.py", truth["readers"]["zebraTracks"])
             head, = truth["streetHeads"]["facts"]
-            for fact in (way, head):
-                self.assertTrue(fact["source"].startswith("read on IPR's orthophotos"))
+            for fact, day in ((way, "8 June 2024"), (head, "7-8 April 2026")):
+                self.assertTrue(fact["source"].startswith(f"read on IPR's orthophoto of {day}, "), fact["source"])
                 self.assertNotIn("the maintainer's answer", fact["source"])
             self.assertEqual(truth["tractionPoles"]["poles"], [])
+            # (a place the maintainer gave is not the photo's to move)
+            head.update(source="the maintainer's answer", pole=[1.0, 1.0])
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(truth, f, indent=1)
+                f.write("\n")
+            with self.assertRaisesRegex(SystemExit, "the maintainer's pole"):
+                R.do_import(t, **QUIET)
             for bad in ({"nothing:1": {"look": ""}}, {by["support_false"]: {"v": R.UNSURE, "look": ""}}):
                 with self.assertRaises(SystemExit):
                     R.write_set(got, "g", t, settled=bad, **QUIET)

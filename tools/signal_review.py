@@ -64,7 +64,8 @@ NOTE = ("The maintainer's word on OSM's signals as tram heads (tools/signal_revi
         "vector in the city frame); `head` whether a head stands there for that tram (no `toward`: in every direction); `at` where its stop line is "
         "and `pole` where the head itself stands, placed on the map. "
         "tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of "
-        "`toward`, whatever its rules say, and stands it at `at`.")
+        "`toward`, whatever its rules say, and stands it at `at`."
+        " A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer.")
 READER = ("tools/placement.py head_facts (tools/build_line.py, tools/city_placement.py): an OSM signal kept or dropped "
           "as a tram head; tools/signal_review.py --import writes it (#1068)")
 

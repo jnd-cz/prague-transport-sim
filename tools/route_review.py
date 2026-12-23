@@ -631,7 +631,8 @@ CLASSES = {
 SURE = ("high", "medium", "low")
 SAME = 6.0       # m: two readings of a class this near with no thing named are one
 ON_SURVEY = 1.0  # m: a pole read this near a surveyed point is that one (the photo lies up to 1.5 m off on a bridge's
-                 # deck: 31 of the 32 poles settled on the first rides lie that near one, #1487)
+                 # deck). The place then is the survey's. The close-ups draw the archive's unused signals (U) and lamp posts,
+                 # so such a reading says which of the points it is, and is no measure of the archive (#1490)
 SIGNALS, POLES = (605250,), (606010, 706010, 606021, 606560, 606570)   # the archive's kinds (tools/features.py DTMP)
 SET, ISSUE, LINE = "first-rides.json", 1487, "city"
 AS_READ = "as read: it stands at the blue mark"
@@ -641,7 +642,8 @@ SO = "as read: this is a fault"
 FINE = "no fault: the build has it right"
 ELSE = "elsewhere: click where it is"
 BY_PHOTO = "photo"    # a settled reading's `by`
-READ_ON = "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024"
+READ_ON = {"april": "read on IPR's orthophoto of 7-8 April 2026", "june": "read on IPR's orthophoto of 8 June 2024",
+           "both": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024"}    # by the flight that shows it (`seen`)
 WORD = "settled on the maintainer's word of 2026-12-23 that what the photo shows may be"
 UNSURE = "unsure"
 MOVED = 3.0      # m: an answer given on a card whose pin has moved further since is asked again
@@ -651,9 +653,10 @@ RULE_S = "confirmed, for its rule to mend"
 HEAD_FACTS = ("head_off", "head_in_road", "head_false", "stop_line_off")
 SUPPORT_FACTS = ("support_off", "support_in_road", "support_missing", "support_false")
 OURS, READ = "#ffd60a", "#3e9dff"
+READ_NOTE = " A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer."   # (of every section)
 NOTES = {"zebraTracks": "OSM's painted crossings (`id`, the way) whose zebra a photo shows painted across the tram tracks, read at `at` "
          "(x, y in the city frame, tools/geo.py). tools/tile_zebras.py draws their bars over the tracks too; at every other crossing it "
-         "leaves them out there, as Prague paints some across and some not (the maintainer, 2026-12-23, #1487)."}
+         "leaves them out there, as Prague paints some across and some not (the maintainer, 2026-12-23, #1487)." + READ_NOTE}
 
 
 def pixel_place(doc, u, v):
@@ -809,18 +812,25 @@ def printed(got, log=print):
         + ", ".join(f"{r} {len(v)}" for r, v in got["read"].items()))
 
 
+def marked(fault, thing):
+    """Whether `thing` stands where the maintainer placed it, in the way the fault says is wrong."""
+    return thing.get("src") == "fact" and fault.get("fault", fault.get("class")) != "stop_line_off"
+
+
 def cards(got):
-    """The findings of the review set: a card a fault, its thing marked yellow and the place read on the photo blue."""
+    """The findings of the review set: a card a fault, its thing marked yellow and the place read on the photo blue.
+    The first answer writes nothing: where the reading's own would write a fact, `no fault` stands before it (#1490)."""
     out = []
     for f in got["faults"]:
         marks = []
         for t in f["things"]:
             stop = f["class"] == "stop_line_off" and t.get("stop")
             x, y = t["stop"] if stop else (t["x"], t["y"])
-            marks.append({"x": x, "y": y, "label": "ours: the stop line" if stop else "ours", "color": OURS})
+            whose = "the maintainer's own mark" if marked(f, t) else "ours"
+            marks.append({"x": x, "y": y, "label": f"{whose}: the stop line" if stop else whose, "color": OURS})
         placed = f["class"] not in ("zebra_missing", "zebra_tracks", "zebra_off", "zebra_false", "platform_off", "support_arm", "other")
         if f["place"]:
-            label = "the survey's own pole, read there on the photo" if f.get("onSurvey") else "read on the photo"
+            label = "read on the photo" if not f.get("onSurvey") else "the survey's own pole" + (", read there on the photo" if f["sure"] != "low" else "")
             marks.append({"x": f["place"][0], "y": f["place"][1], "label": label, "color": READ})
         first = SO if not placed else AS_READ if f["place"] else NONE_THERE if f["class"].endswith("_false") else NOT_HERE
         options = [first, FINE, *([ELSE] if placed else []), UNSURE]
@@ -829,14 +839,17 @@ def cards(got):
                     "options": options, "place_options": {ELSE: 1} if placed else {}, **({"pick": True} if placed else {}),
                     "info": f"{f['text']} (read {f['sure']}; the rule: {RULES[f['rule']][1]})",
                     "rule": f["rule"], "fault": f["class"], "things": f["things"], "place": f["place"], "ride": f["ride"], "s": f["s"],
-                    **{k: f[k] for k in ("held", "onSurvey", "ways") if f.get(k)}})
+                    "sure": f["sure"], "reading": first, **{k: f[k] for k in ("held", "onSurvey", "ways") if f.get(k)}})
         c = out[-1]
-        tried = [facts_of(c, {"v": v, "px": c["x"], "py": c["y"]}) for v in options]
-        c["fact"] = any(not isinstance(q, str) for q in tried)
+        c["fact"], writes = any(gives(c, v) for v in options), gives(c, first)
+        if writes:
+            c["options"] = [FINE, first, *options[2:]]
+        own = any(marked(f, t) for t in f["things"])
         c["info"] += (f" No fact of this place is written: {f['held']}." if f.get("held") else
                       " The answer is for the rule: no fact of this place is written." if not c["fact"] else
-                      " \"As read\" becomes a fact of this place." if not isinstance(tried[0], str) else
-                      " Only a place clicked becomes a fact.")
+                      (f" Suggested: \"{first}\". It becomes" if f["sure"] != "low" else f" The reading is a guess; \"{first}\" becomes")
+                      + " a fact of this place" + (" in place of the maintainer's own mark; \"no fault\" keeps the mark." if own else ".")
+                      if writes else " Only a place clicked becomes a fact" + (", in place of the maintainer's own mark." if own else "."))
     return out
 
 
@@ -853,6 +866,30 @@ def newest(folder, found):
     return out
 
 
+def gives(card, v):
+    """Whether the answer `v` of a card writes a fact."""
+    return not isinstance(facts_of(card, {"v": v, "px": card["x"], "py": card["y"]}), str)
+
+
+def unfit(card, a):
+    """Why the photo does not settle a card as settled.json's `a` says ({v, look, seen, again}); None where it does. What
+    writes a fact, or says there is nothing, needs more than what stays its rule's (#1490)."""
+    v, seen = a.get("v"), a.get("seen")
+    if v not in card["options"] or v in (ELSE, UNSURE):
+        return f"{v!r} is no answer the photo gives: {card['options']}"
+    if v == NONE_THERE and seen != "both":
+        return "that there is none needs the spot clear on both flights (seen: both)"
+    if not gives(card, v):
+        return None
+    if seen not in READ_ON:
+        return f"a fact names the flight that shows it (seen: {', '.join(READ_ON)})"
+    if card["sure"] != "high" and not a.get("again"):
+        return f"a reading {card['sure']} of itself gives a fact only where a second reader, not told the first, read the same (again)"
+    if any(marked(card, t) for t in card["things"]):
+        return "the maintainer placed it: a card asks"
+    return None
+
+
 def settled_cards(every, settled):
     """The cards a closer look settled, each with its answer `v`, `by` the photo and what settled it (`look`)."""
     out = []
@@ -860,11 +897,11 @@ def settled_cards(every, settled):
         if i not in every:
             raise SystemExit(f"route_review: settled.json names {i}, which is no reading (--gather)")
         c = every[i]
-        v = a.get("v", c["options"][0])
-        if v not in c["options"] or v in (ELSE, UNSURE):
-            raise SystemExit(f"route_review: settled.json answers {i} with {v!r}: {c['options']}")
-        out.append({**{k: c[k] for k in ("id", "title", "x", "y", "rule", "fault", "things", "place", "ride", "s", "options", "held", "onSurvey", "ways") if c.get(k) is not None},
-                    "v": v, "by": BY_PHOTO, "look": a["look"]})
+        why = unfit(c, a)
+        if why:
+            raise SystemExit(f"route_review: settled.json, {i}: {why}")
+        out.append({**{k: c[k] for k in ("id", "title", "x", "y", "rule", "fault", "things", "place", "ride", "s", "options", "sure", "held", "onSurvey", "ways") if c.get(k) is not None},
+                    "v": a["v"], "by": BY_PHOTO, "look": a["look"], **{k: a[k] for k in ("seen", "again") if a.get(k)}})
     return sorted(out, key=lambda c: (list(RIDES).index(c["ride"]), c["s"], c["id"]))
 
 
@@ -889,12 +926,13 @@ def write_set(got, graph, root=ROOT, reviews=None, log=print, settled=None):
     path = os.path.join(root, "reports", "review", SET)
     doc = {"schema": 1, "issue": ISSUE, "line": LINE, "graph": graph, "title": "The two first rides' routes read on the orthophoto",
            "rule": "Is what was read on the photo so?", "answer_key": "id",
-           "photo": "IPR's orthophoto of 7-8 April 2026, 5 cm a pixel", "read": got["read"], "classes": classes, "findings": found, **({"settled": done} if done else {})}
+           "photo": "IPR's orthophoto of 7-8 April 2026, 5 cm a pixel", "read": got["read"], "classes": classes, "findings": found,
+           "byRule": sorted(set(every) - set(asked) - set(said)), **({"settled": done} if done else {})}
     with replacing(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(doc, fh, ensure_ascii=False, indent=1)
         fh.write("\n")
     log(f"{SET}: {len(found)} cards of {len(every)} faults, {sum(c['fact'] for c in found)} of them can give a fact; "
-        f"{len(done)} settled on the photo")
+        f"{len(done)} settled on the photo, {len(doc['byRule'])} left to their rule")
     return doc
 
 
@@ -902,7 +940,7 @@ def head_facts(card, place, none, answer, source):
     """The facts [(section, fact)] of the heads of a card: `place` where the head or its stop line is, `none`: no head."""
     line, out = card["fault"] == "stop_line_off", []
     for t in card["things"]:
-        same = {"class": card["fault"], "x": t["x"], "y": t["y"], "source": source}
+        same = {"class": card["fault"], "x": t["x"], "y": t["y"], **({"lineWas": t["stop"]} if line and t.get("stop") else {}), "source": source}
         if t["kind"] == "tram":
             node, _, key = t["id"].split("#")[0].partition("@")
             fact = {"id": t["id"].split("#")[0], "node": int(node), "edge": int(key[:-1]), "dir": 1 if key[-1] == "+" else -1,
@@ -916,12 +954,13 @@ def head_facts(card, place, none, answer, source):
 
 def onto(old, new):
     """A head's new answer on the fact it has already: that one's own class, answer and source stay, the new source after
-    them; the head, its pole or its stop line are the new answer's, a pole it replaces kept as `poleWas`."""
+    them; the head, its pole or its stop line are the new answer's, a pole it replaces kept as `poleWas`, the place the
+    build had its stop line at as `lineWas`."""
     if not old:
         return new
     source = old["source"] if new["source"] in old["source"] else f"{old['source']}; {new['source']}"
     was = {"poleWas": old["pole"]} if new.get("pole") and old.get("pole") and new["pole"] != old["pole"] else {}
-    return {**old, **{k: new[k] for k in ("head", "pole", "at", "stop") if k in new}, **was, "source": source}
+    return {**old, **{k: new[k] for k in ("head", "pole", "at", "stop", "lineWas") if k in new}, **was, "source": source}
 
 
 def facts_of(card, r):
@@ -944,7 +983,8 @@ def facts_of(card, r):
     source = f"the maintainer's answer, reports/review/{SET} ({when}, #{ISSUE}): {v}" + (f"; note: {r['note']}" if r.get("note") else "")
     if r.get("by") == BY_PHOTO:
         at = f", the pole the archive has there ({card['onSurvey']})" if card.get("onSurvey") else ""
-        source = f"{READ_ON}{at}, {WORD} (reports/review/{SET}, #{ISSUE}): {r['look']}"
+        again = "; read the same by a second reader not told the first reading" if r.get("again") else ""
+        source = f"{READ_ON.get(r.get('seen'), READ_ON['both'])}{at}, {WORD} (reports/review/{SET}, #{ISSUE}): {r['look']}{again}"
     if card["fault"] in HEAD_FACTS and (v != NONE_THERE or card["fault"] == "head_false"):
         got = head_facts(card, place, v == NONE_THERE, v, source)
         if got:
@@ -995,11 +1035,17 @@ def do_import(root=ROOT, reviews=None, log=print):
                 same = next((q for q in old.values() if section == "tramSignals" and q["node"] == f["node"] and q.get("toward")
                              and q["toward"][0] * f["toward"][0] + q["toward"][1] * f["toward"][1] > 0.5), None)
                 i = f["id"] if f["id"] in old or same is None else same["id"]    # (a fact of an earlier graph's edge: city_heads.fact_of)
+                read, was = tuple(READ_ON.values()), old.get(i)
+                if was and f["source"].startswith(read) and not was["source"].startswith(read):
+                    lost = [k for k in ("pole", "at", "stop") if was.get(k) and f.get(k) and was[k] != f[k]]
+                    if lost:
+                        raise SystemExit(f"route_review: {i}: the photo's reading would replace the maintainer's {', '.join(lost)}: a card asks")
                 old[i] = f if section == "zebraTracks" else onto(old.get(i), f)
             kept = list(old.values())
         if section in READERS and section not in truth.get("readers", {}):    # (every section names its reader, tools/test_truth.py)
             write_section(path, "readers", {**truth.get("readers", {}), section: READERS[section]})
-        write_section(path, section, {**truth[section], part[section]: sorted(kept, key=lambda f: (f["id"], f.get("x", 0), f.get("y", 0)))})
+        note = truth[section].get("note", "")
+        write_section(path, section, {**truth[section], "note": note if READ_NOTE in note else note + READ_NOTE, part[section]: sorted(kept, key=lambda f: (f["id"], f.get("x", 0), f.get("y", 0)))})
         log(f"data/truth.json {section}: {len(facts)} facts")
     return {k: len(v) for k, v in new.items()}
 

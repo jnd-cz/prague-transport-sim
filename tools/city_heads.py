@@ -659,7 +659,8 @@ STREET_NOTE = ("The maintainer's word on the car and walkers' heads (tools/city_
                "where, placed on the map or the mark the answer confirmed; a car head's `stop` [x, y] its stop line, "
                "placed (`stopKept` whether within 3 m of the rule's), `arm` [x, y] where it hangs on a signal arm over "
                "the lane (its `pole` the card's mark within 8 m, else the survey's point the build finds on the "
-               "right); tools/city_heads.py places them there.")
+               "right); tools/city_heads.py places them there."
+               " A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer.")
 STREET_READER = ("tools/city_heads.py: a car or walkers' head's pole, a car head's stop line, or no head there; "
                  "city_heads.py --street-import "
                  "writes it (#1035)")
