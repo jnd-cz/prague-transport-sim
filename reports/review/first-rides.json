@@ -2526,9 +2526,9 @@
      "color": "#ffd60a"
     },
     {
-     "x": -690.89,
-     "y": -582.64,
-     "label": "read on the photo",
+     "x": -691.01,
+     "y": -583.59,
+     "label": "the survey's signal pole, read there on the photo",
      "color": "#3e9dff"
     }
    ],
@@ -2563,8 +2563,8 @@
     }
    ],
    "place": [
-    -690.89,
-    -582.64
+    -691.01,
+    -583.59
    ],
    "ride": "ride",
    "s": 74.9,
@@ -2710,8 +2710,8 @@
     },
     {
      "x": -689.68,
-     "y": -570.18,
-     "label": "read on the photo",
+     "y": -569.41,
+     "label": "the survey's signal pole, read there on the photo",
      "color": "#3e9dff"
     }
    ],
@@ -2739,7 +2739,7 @@
    ],
    "place": [
     -689.68,
-    -570.18
+    -569.41
    ],
    "ride": "ride",
    "s": 82.5,
@@ -2768,9 +2768,9 @@
      "color": "#ffd60a"
     },
     {
-     "x": -690.82,
-     "y": -582.62,
-     "label": "read on the photo",
+     "x": -691.01,
+     "y": -583.59,
+     "label": "the survey's signal pole, read there on the photo",
      "color": "#3e9dff"
     }
    ],
@@ -2812,8 +2812,8 @@
     }
    ],
    "place": [
-    -690.82,
-    -582.62
+    -691.01,
+    -583.59
    ],
    "ride": "ride",
    "s": 82.9,
@@ -4745,8 +4745,8 @@
     },
     {
      "x": -1049.39,
-     "y": 291.53,
-     "label": "read on the photo",
+     "y": 291.52,
+     "label": "the survey's signal pole, read there on the photo",
      "color": "#3e9dff"
     }
    ],
@@ -4782,7 +4782,7 @@
    ],
    "place": [
     -1049.39,
-    291.53
+    291.52
    ],
    "ride": "ride",
    "s": 1621.4,
@@ -4904,7 +4904,7 @@
     {
      "x": -766.16,
      "y": 396.94,
-     "label": "read on the photo",
+     "label": "the survey's signal pole, read there on the photo",
      "color": "#3e9dff"
     }
    ],

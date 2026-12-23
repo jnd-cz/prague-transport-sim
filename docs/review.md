@@ -247,7 +247,7 @@ the gaps the overhead line's rule fills elsewhere in the city, to hold a finding
 streets. It reads the photo's tiles this machine holds and asks IPR for others only with `--fetch`.
 
 `--import` takes the answers with a place into `data/truth.json`: a head's pole or stop line (`tramSignals`,
-`streetHeads`; a pole it replaces stays as `poleWas`) and an overhead-line pole (`tractionPoles`). A head is taken out
+`streetHeads`; a pole it replaces stays as `poleWas`, and one read within 1 m of a surveyed signal stands on the survey's point) and an overhead-line pole (`tractionPoles`). A head is taken out
 only by a card that read no signal there (`head_false`). No fact comes of a card whose place is not the marked thing's
 own (a missing head's neighbours, a doubled head, a pole's arm), of a pole the survey has, or of a place the second
 reading held (`held`: the photo displaces a bridge's deck). Those confirm or refute a reading for the rule to mend.

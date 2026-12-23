@@ -606,6 +606,8 @@ CLASSES = {
 }
 SURE = ("high", "medium", "low")
 SAME = 6.0       # m: two readings of a class this near with no thing named are one
+ON_SURVEY = 1.0  # m: a head's pole read this near a surveyed signal no head of ours has stands on that point (the photo
+                 # lies up to 1.5 m off on a bridge's deck)
 SET, ISSUE, LINE = "first-rides.json", 1487, "city"
 AS_READ = "as read: it stands at the blue mark"
 NONE_THERE = "as read: there is none here"    # (of a false thing only: it takes a head out)
@@ -666,6 +668,11 @@ def gather(folder=OUT, log=print):
             doc = docs[f["ride"], f["picture"]]
             mine = [things[f["ride"]][i] for i in f["ids"] if i in things[f["ride"]]]
             real = pixel_place(doc, *f["real_px"]) if f.get("real_px") else None
+            on = None
+            if real and f["class"] in ("head_off", "head_in_road"):
+                free = [t for t in things[f["ride"]].values() if t["kind"] == "unused" and math.dist(real, (t["x"], t["y"])) <= ON_SURVEY]
+                on = min(free, key=lambda t: math.dist(real, (t["x"], t["y"])), default=None)
+                real = (on["x"], on["y"]) if on else real
             at = (mine[0]["x"], mine[0]["y"]) if mine else real
             if at is None:
                 log(f"route_review: {f['ride']} {f['picture']} {f['class']}: neither a thing nor a place, left out")
@@ -675,7 +682,7 @@ def gather(folder=OUT, log=print):
                      "s": mine[0]["s"] if mine else doc["s"], "x": round(at[0], 2), "y": round(at[1], 2),
                      "things": [{k: t[k] for k in ("id", "kind", "x", "y", "src", "by", "stop", "heading") if k in t} for t in mine],
                      "place": [round(v, 2) for v in real] if real else None, "rule": rule_of(f["class"], mine),
-                     "text": f["text"], "sure": f["sure"]}
+                     "text": f["text"], "sure": f["sure"], **({"onSurvey": on["id"]} if on else {})}
             ids = {t["id"] for t in mine}
             twin = next((o for o in faults.values() if o["ride"] == f["ride"] and o["class"] == f["class"] and (
                 ids & {t["id"] for t in o["things"]} if ids or o["things"] else math.dist(at, (o["x"], o["y"])) <= SAME)), None)
@@ -745,7 +752,8 @@ def cards(got):
             marks.append({"x": x, "y": y, "label": "ours: the stop line" if stop else "ours", "color": OURS})
         placed = f["class"] not in ("zebra_missing", "zebra_tracks", "zebra_off", "zebra_false", "platform_off", "support_arm", "other")
         if f["place"]:
-            marks.append({"x": f["place"][0], "y": f["place"][1], "label": "read on the photo", "color": READ})
+            label = "the survey's signal pole, read there on the photo" if f.get("onSurvey") else "read on the photo"
+            marks.append({"x": f["place"][0], "y": f["place"][1], "label": label, "color": READ})
         first = SO if not placed else AS_READ if f["place"] else NONE_THERE if f["class"].endswith("_false") else NOT_HERE
         options = [first, FINE, *([ELSE] if placed else []), UNSURE]
         out.append({"kind": KIND, "id": f["id"], "class": f["rule"], "title": f"{f['ride']}, {f['s']:.0f} m: {CLASSES[f['class']][0]}",

@@ -140,6 +140,21 @@ class Gather(unittest.TestCase):
         self.assertEqual([f["place"] for f in got["faults"]], [[100.0, 205.0], [100.0, 230.0]])
         self.assertEqual({f["rule"] for f in got["faults"]}, {"car-head"})
 
+    def test_a_head_read_beside_a_surveyed_signal_stands_on_it(self):
+        """The photo lies off on a bridge's deck, the survey does not: 1 m and nearer is the survey's point."""
+        for right, want, on in ((0.8, [100.8, 200.0], "dtmp:1"), (1.5, [100.0, 200.0], None)):
+            with tempfile.TemporaryDirectory() as t:
+                folder(t, [fault(0, "head_in_road", [CAR["id"]], real=[1328, 500]), fault(0, "stop_line_off", [CAR["id"]], real=[1328, 500])])
+                path = os.path.join(t, "drive", "000.json")
+                with open(path, encoding="utf-8") as f:
+                    d = json.load(f)
+                d["things"]["U1"] = {"id": "dtmp:1", "x": 100.0 + right, "y": 200.0, "s": 5.0}
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(d, f)
+                by = {f["class"]: f for f in R.gather(t, **QUIET)["faults"]}
+            self.assertEqual((by["head_in_road"]["place"], by["head_in_road"].get("onSurvey")), (want, on))
+            self.assertEqual(by["stop_line_off"]["place"], [100.0, 200.0])    # (a line is painted, no pole's)
+
     def test_the_second_reading_drops_changes_and_adds(self):
         faults = [fault(0, "head_in_road", [CAR["id"]]), fault(0, "support_false", [GAP["id"]]), fault(0, "head_off", [TRAM["id"]], real=[1400, 400])]
         got = self.gather(faults, {
