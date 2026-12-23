@@ -195,11 +195,13 @@ def kinds(paths, build=None, benches=None):
         if p.startswith("tools/bench/") and not got:
             benches = bench_checks() if benches is None else benches
             loads, seedless, used = benches
-            if checks := loads.get(p, set()):
-                got = ["simulation"] if checks - seedless else ["static check"]
-            else:  # (loaded by no check: the row of a script that imports it)
-                got = [k for k, pats, *_ in KINDS[:-1]
-                       if any(fnmatch.fnmatch(u, pat) for u in sorted(used.get(p, ())) for pat in pats)]
+            checks = loads.get(p, set())
+            if checks - seedless:
+                got = ["simulation"]
+            else:  # (loaded by static checks or by none: the row of a page script that imports it as well, shift.js, #735)
+                got = ["static check"] if checks else []
+                got += [k for k, pats, *_ in KINDS[:-1] if k not in got
+                        and any(fnmatch.fnmatch(u, pat) for u in sorted(used.get(p, ())) for pat in pats)]
         if not got and p.startswith("tools/"):
             got = ["tool"]
         for k in got or ["unplaced"]:
