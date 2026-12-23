@@ -43,7 +43,9 @@ The full functional browser suite and filtered `--browser` runs have a daytime e
 They still wait for an exclusive turn. See `tools/baseline_store.py` (`DAY_KINDS`, `rank`, `schedule`).
 
 Use `--expect 20m` for a new command with a measured estimate. The queue reconciles stated times with
-recent history. Short jobs have priority until an older job reaches its waiting limit. Shared work may
+recent history. A job of 10 minutes or less goes before a longer one queued up to two hours earlier and keeps
+that place. One queued later than that waits for it, so short jobs never pass a long one for good. A job held
+for the night counts from the night's start. Shared work may
 use idle capacity when it fits before a waiting exclusive job. Never bypass the queue to resolve a wait.
 
 With the user's permission, use `--day` for one wrapper or `TRAM_HEAVY_DAY=1` for a self-queuing tool.

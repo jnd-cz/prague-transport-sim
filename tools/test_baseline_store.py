@@ -243,7 +243,7 @@ class DayAndNight(unittest.TestCase):
         with environment({baseline_store.DAY: "1"}):
             self.assertTrue(baseline_store.HeavyJob("j", wait=False).day)  # (TRAM_HEAVY_DAY=1: the maintainer's word)
 
-    def test_the_short_ones_first_but_not_before_one_waiting_two_hours(self):
+    def test_the_short_ones_first_but_not_before_one_queued_two_hours_earlier(self):
         now = self.at(12)
         long = self.ticket("long", 1, now - 600, expect=3600)
         short = self.ticket("short", 2, now - 60, expect=300)
@@ -253,6 +253,44 @@ class DayAndNight(unittest.TestCase):
         self.assertLess(rank(short), rank(unknown))
         self.assertLess(rank(unknown), rank(long))  # (first come first among the longer ones)
         self.assertLess(rank(dict(long, t=now - 7300)), rank(short))
+        self.assertLess(rank(dict(long, t=now - 7300)), rank(dict(unknown, t=now - 7200)))
+
+    def test_the_short_ones_before_a_long_one_keep_their_place_as_it_waits(self):
+        """#735: a 143 min rebuild queued 90 min before four 1 min jobs went ahead of them once it had waited 2 h."""
+        t = self.at(9)
+        rebuild = self.ticket("rebuild", 1, t, expect=143 * 60, share={"gb": 26.0, "cores": 12})
+        shorts = [self.ticket(f"timing {i}", 2 + i, t + 5400 + i, expect=60) for i in range(4)]
+        late = self.ticket("late", 9, t + 7300, expect=60)  # (queued once the rebuild had waited 2 h: behind it)
+        for now in (t + 5500, t + 7100, t + 7400, t + 4 * 3600):
+            got = sorted([late, rebuild, *shorts], key=lambda j: baseline_store.rank(j, now, []))
+            self.assertEqual([j["what"] for j in got], ["timing 0", "timing 1", "timing 2", "timing 3", "rebuild", "late"])
+        me = self.job(expect=60)
+        me.t = t + 5400
+        with mock.patch.object(baseline_store, "queued_turns", lambda: [rebuild]), \
+                mock.patch.object(baseline_store, "history", lambda: []):
+            self.assertEqual(me.ahead(), [])
+        plan = baseline_store.schedule([rebuild, *shorts], t + 7400, records=[])
+        self.assertEqual(max(j["start"] for j in plan if j["what"] != "rebuild"), t + 7400 + 180)
+
+    def test_no_stream_of_short_jobs_passes_a_long_one_for_good(self):
+        """#851's limit holds: a short job every 5 min for a day, and at most the first two hours' go first."""
+        t = self.at(9)
+        long = baseline_store.rank(self.ticket("long", 1, t, expect=3600), t, [])
+        first = [i for i in range(288) if baseline_store.rank(self.ticket("s", 2 + i, t + 300 * i, expect=300), t, []) < long]
+        self.assertEqual(first, list(range(24)))  # (24 of them: the 2 h by the clock)
+
+    def test_a_job_the_night_lets_go_counts_from_the_nights_start(self):
+        """#735: held since noon it had waited 11 h at 23:00, and passed every short job queued in the evening."""
+        noon = self.at(12)
+        short = self.ticket("short", 2, self.at(22, 50), expect=60)
+        a, b = (self.ticket(w, p, noon + p, expect=3600, freed=self.at(23)) for w, p in (("a", 3), ("b", 1)))
+        order = sorted([a, short, b], key=lambda j: baseline_store.rank(j, self.at(23, 1), []))
+        self.assertEqual([j["what"] for j in order], ["short", "b", "a"])  # (the held ones by their own queue time)
+        self.assertEqual(baseline_store.night_since(self.at(23, 1)), self.at(23))
+        self.assertEqual(baseline_store.night_since(self.at(3)), baseline_store.night_since(self.at(5)))
+        self.assertLess(self.at(3) - baseline_store.night_since(self.at(3)), 5.1 * 3600)
+        baseline_store.start_night(self.at(18))
+        self.assertEqual(baseline_store.night_since(self.at(18, 30)), self.at(18))
 
     def test_a_held_job_stands_ahead_of_none_and_the_board_shows_it(self):
         now = time.time()
@@ -302,15 +340,14 @@ class DayAndNight(unittest.TestCase):
         self.assertEqual(baseline_store.morning(self.at(3)), self.at(7))
 
     def test_versions_that_order_otherwise_wait_for_each_other_only_until_the_queue_stands_still(self):
-        """#854, as on 2026-11-25: this version puts a long job that has waited 2 h before a short one; a checkout of an
-        older version (a ticket without "held") waits for the short one, queued first. With nothing running, after
-        STALL s the short one takes its turn by queue time."""
+        """#854, as on 2026-11-25: this version puts a short job queued within 2 h of a long one before it (#735); a
+        checkout of version 2 waits with its short one for the long one, 3 h in the queue. With nothing running, after
+        STALL s the long one takes its turn by queue time."""
         now = time.time()
-        old = {"what": "#548", "root": "C:/x/transport-game-548", "pid": 2, "t": now - 4 * 3600, "state": "waiting",
-               "since": now - 4 * 3600, "share": {"gb": 22.0, "cores": 12}, "expect": 7200, "held": False}
-        me, out = self.job(expect=360), io.StringIO()
-        me.t, me.out = now - 6 * 3600, out
-        old["t"] = now - 3 * 3600  # (queued after me, waited past PASS_MAX: before me by rank)
+        old = {"what": "#548", "root": "C:/x/transport-game-548", "pid": 2, "t": now - 5400, "state": "waiting",
+               "since": now - 5400, "share": {"gb": 22.0, "cores": 12}, "expect": 360, "held": False, "queue": 2}
+        me, out = self.job(expect=7200), io.StringIO()
+        me.t, me.out = now - 3 * 3600, out
         with mock.patch.object(baseline_store, "queued_turns", lambda: [old]),                 mock.patch.object(baseline_store, "history", lambda: []):
             self.assertEqual([j["what"] for j in me.ahead()], ["#548"])  # (the stall starts)
             with mock.patch.object(baseline_store.HeavyJob, "STALL", 0.0):

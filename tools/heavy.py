@@ -35,8 +35,8 @@ warned, is ended by its watch, or is gone: its end wakes the session, which read
 
 By day (07:00-23:00) a job expected over 30 min, or whose time is not known, waits for the night (#851): it
 stands ahead of no other job meanwhile, and the board shows it held. --day (or TRAM_HEAVY_DAY=1 for a tool that takes
-its own turn) runs it by day, on the maintainer's word only. A waiting job of 10 min or less goes before longer ones
-queued earlier, but not before one that has waited 2 h. --night starts the night now, on the maintainer's word
+its own turn) runs it by day, on the maintainer's word only. A waiting job of 10 min or less goes before a longer one
+queued up to 2 h earlier, a held one counted from the night's start (#735). --night starts the night now, on the maintainer's word
 only (a machine left free by day): the held jobs take their turns as at 23:00, after the jobs running now, until 07:00
 or --night off.
 """

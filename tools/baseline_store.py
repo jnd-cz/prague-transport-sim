@@ -390,8 +390,7 @@ DAY = "TRAM_HEAVY_DAY"  # (=1: a long job runs by day, on the maintainer's word;
 NIGHT = (23, 7)  # (the night's hours, from 23:00 to 07:00: AGENTS.md, maintainer, 2026-11-23)
 DAY_MAX = 1800.0  # (s: by day a job expected to run longer, or whose time is not known, waits for the night; the
 # full suite with the page tests, ~41 min, runs by day as a kind of DAY_KINDS, #1019)
-SHORT, PASS_MAX = 600.0, 7200.0  # (s: a waiting job this short goes before longer ones queued earlier, but not before
-# one that has waited PASS_MAX)
+SHORT, PASS_MAX = 600.0, 7200.0  # (s: a waiting job this short goes before a longer one queued up to PASS_MAX earlier)
 
 
 def night(t=None):
@@ -400,6 +399,16 @@ def night(t=None):
     t = time.time() if t is None else t
     h = time.localtime(t).tm_hour
     return h >= NIGHT[0] or h < NIGHT[1] or early_night(t) is not None
+
+
+def night_since(t=None):
+    """When the night `t` falls in began (epoch s): the maintainer's early start, else the last NIGHT[0] o'clock."""
+    t = time.time() if t is None else t
+    if e := early_night(t):
+        return e["from"]
+    lt = time.localtime(t)
+    s = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, NIGHT[0], 0, 0, 0, 0, -1))
+    return s if s <= t else time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday - 1, NIGHT[0], 0, 0, 0, 0, -1))
 
 
 def _early_path():
@@ -465,9 +474,10 @@ def job_expect(j, records=None):
     return j.get("expect") or (expected(j.get("kind"), records, least=1) if j.get("kind") else None)
 
 
-QUEUE = 2  # (the version of the queue's rules a ticket was written by, #856: 0 first come first served, before #851;
-# 1 the short ones first and the night's hold, #851; 2 with #854's fallback and the versions read. Raise it with a rule
-# that orders the waiting jobs otherwise)
+QUEUE = 3  # (the version of the queue's rules a ticket was written by, #856: 0 first come first served, before #851;
+# 1 the short ones first and the night's hold, #851; 2 with #854's fallback and the versions read; 3 a long job passed by
+# the short ones queued within PASS_MAX of it, however long they wait, #735. Raise it with a rule that orders the waiting
+# jobs otherwise)
 
 
 def turn_key(jobs, now=None, records=None):
@@ -484,12 +494,15 @@ def queue_version(j):
 
 
 def rank(j, now=None, records=None):
-    """A waiting job's place among the waiting ones (#851), as a sortable tuple: first the long ones that have waited
-    PASS_MAX, then the short ones (SHORT or less), then the rest; in each, first come first."""
-    now = time.time() if now is None else now
-    e = job_expect(j, records)
-    cls = 0 if now - (j.get("t") or now) >= PASS_MAX and not (e and e <= SHORT) else 1 if e and e <= SHORT else 2
-    return (cls, j.get("t") or 0, j["pid"])
+    """A waiting job's place among the waiting ones (#851, #735), as a sortable tuple: by its queue time, a long one's
+    (over SHORT, or its time not known) taken PASS_MAX later. So a short job goes before every long one queued up to
+    PASS_MAX before it, and keeps that place however long both wait; a long one is passed by no short job queued later
+    than that, and by no other long one queued after it. A job held for the night counts from the night's start (freed):
+    till then it was in nobody's way, and by its own time it would pass every short one the moment it is let go. The
+    place does not move with the clock (now: kept for the callers): until #735 a long job took the first one the moment it
+    had waited PASS_MAX, and four 1 min jobs queued before that would have waited out a 143 min rebuild."""
+    e, t = job_expect(j, records), j.get("t") or 0
+    return (t if e and e <= SHORT else max(t, j.get("freed") or 0) + PASS_MAX, t, j["pid"])
 
 
 def history_path():
@@ -805,6 +818,7 @@ class HeavyJob:
         self.limits = os.environ.get(NOLIMIT) != "1" if limits is None else limits
         self.day = os.environ.get(DAY) == "1" if day is None else day  # (may run long by day: the maintainer's word, #851)
         self.parked = ""  # (why it waits for the night, "" when it does not)
+        self.freed = None  # (the start of the night that let it go: rank())
         self.still, self.told_still = None, False  # (since when nothing ran while it waited; said once, #854)
         self._said = None  # (the wait last said: (the jobs ahead, its estimated start or None), wait_line())
         self.own = False  # (holds a turn of its own: watched, recorded)
@@ -829,7 +843,7 @@ class HeavyJob:
                            "since": self.since, "share": self.share, "kind": self.kind, "expect": self.expect_s,
                            "warn": self.warn, "gb": self.gb, "watch": bool(self.thread) and self.limits,
                            "stops": bool(self.thread) or state == "waiting", "in": self.within, "held": bool(self.parked), "queue": QUEUE,
-                           "day": self.day}, f)
+                           "freed": self.freed, "day": self.day}, f)
                 # (watch: it ends itself; stops: heavy.py --stop reaches it; in: the job whose turn it runs in, #844)
             for wait in (0.05, 0.2, 0.5, 1, 2, 0):  # (Windows refuses while a queue() in another process reads the
                 try:                                # ticket; measured 2026-11-06: a check run died at its turn, #282)
@@ -1037,7 +1051,8 @@ class HeavyJob:
         # (with a job of a queue older than #851 waiting, first come first served: its own order, so neither waits for
         # the other, #856; else by rank(), the short ones first, #851)
         key = turn_key(others, now, records)
-        me = key({"t": self.t, "pid": os.getpid(), "expect": self.expect_s, "kind": self.kind})
+        me = key({"t": self.t, "pid": os.getpid(), "expect": self.expect_s, "kind": self.kind,
+                  "freed": self.freed})
         self.why = ""
         # (nothing runs and this job still waits: from STALL s on it waits only for the jobs queued before it by their
         # time, the order every version of the queue keeps. A checkout's queue of another version orders otherwise, and
@@ -1147,7 +1162,7 @@ class HeavyJob:
                 time.sleep(self.POLL)
                 continue
             if self.parked:
-                self.parked = ""
+                self.parked, self.freed = "", night_since(now)
                 self._write("waiting")
                 self._said = None
             if not (ahead := self.ahead()):
