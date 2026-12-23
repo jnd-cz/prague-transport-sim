@@ -132,7 +132,7 @@ export async function startCity(load, params, lines = []) {
     await driveCity({ load, scene, camera, renderer, world, tiles, graph: new TrackGraph(graph), tracks, step: heights.step, objects, files: { graph, heights }, weather,
       lines, attribution: credits({ graph, tiles: file.index }), origin: file.layout.origin, index: file.index,
       // (their parts of a frame named for the frame-time log, src/perf.js, #1225)
-      draw: () => { P.begin('objects'); objects?.tick(); copies?.update(objects?.landmarksDrawn() ?? NONE, camera); P.end(); },
+      draw: () => { P.begin('objects'); objects?.tick(); objects?.eye(camera, renderer.domElement.height, scene.fog.far); copies?.update(objects?.landmarksDrawn() ?? NONE, camera); P.end(); },
       sky: landmarks ? () => landmarks.render(renderer, scene, camera) : null });
     return;
   }
@@ -165,6 +165,7 @@ export async function startCity(load, params, lines = []) {
     review.update(dt);
     tiles.tick(now, camera, null, 0, scene.fog.far);
     objects?.tick(now);
+    objects?.eye(camera, renderer.domElement.height, scene.fog.far);
     copies?.update(objects?.landmarksDrawn() ?? NONE, camera);
     const ortho = review.views?.ortho;
     if (!landmarks || ortho) { renderer.render(scene, ortho || camera); return; }

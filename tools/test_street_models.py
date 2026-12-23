@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The street's models built in code (#1234): python -P -E tools/test_street_models.py
+
+The supports (src/supportModels.js) and the signal heads (src/signalModels.js), loaded in a bare page by
+tools/street_models.py. Checks: the modules' DIM against the tables of docs/research/overhead-supports.md and
+signal-heads.md, key by key; every part's size by those figures; its triangles within a budget, the far level fewer than
+the near; no face without area, none whose winding goes against its normal, no number that is not finite; the lamps lit by
+each aspect against the decree's; what src/tileOverhead.js builds from made-up records with the models and without them;
+a pair of near and far meshes of src/nearbatch.js drawing each instance exactly once.
+"""
+import faulthandler
+import json
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import street_models  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+ROW = re.compile(r"^\| `(\w+)` \| `([^`]+)` \|", re.M)
+
+# near and far triangles at most: a part that grows past its budget is a decision, not a slip
+BUDGET = {"mast": (170, 55), "arm": (60, 10), "rope-end": (65, 0), "rosette": (120, 10), "lamp": (80, 25), "gate": (320, 65),
+          "car": (185, 75), "walk": (130, 55), "cycle": (185, 75), "tram": (125, 70), "call": (35, 25), "p-plate": (30, 25),
+          "button": (15, 10), "lock": (16, 10), "post": (55, 35)}
+# the decree's drawings, S 15a-g
+LIT = {"stop": "LR", "straight": "BM", "left": "BL", "right": "BR", "straight-right": "BMR", "straight-left": "BLM", "left-right": "BLR"}
+
+
+def table(name):
+    text = (ROOT / "docs/research" / name).read_text(encoding="utf-8")
+    text = text[text.index("## Dimensions the models use"):]
+    return {k: json.loads(v) for k, v in ROW.findall(text)}
+
+
+def sizes(d, s):
+    """Each part's size (x, y, z) by the documents' figures; None where a side is not one of them."""
+    H, col = d["mastHeight"], 2 * d["collarOver"]
+    head = lambda c, n: (c["w"], n * c["pitch"] + c["caps"], None)  # noqa: E731
+    return {
+        "supports": {
+            "mast:three-step": (d["threeStep"][0][0] + col, H, None), "mast:three-step-light": (d["threeStepLight"][0][0] + col, H, None),
+            "mast:two-step": (d["twoStep"][0][0] + col, H, None), "mast:octagon": (d["octagon"][0], H, d["octagon"][0]),
+            "mast:heb": (d["heb"][1], H + d["heb"][1] / 2, d["heb"][0]), "rosette": (None, d["rosette"][1], d["rosette"][0]),
+            "gate:round": (d["gateSpan"] + d["gateTube"] + col, d["gateHeight"] + d["gateTube"] / 2, None),
+            "gate:level": (d["gateSpan"] + d["gateTube"] + col, None, None)},
+        "signals": {
+            "car:200:3": head(s["car200"], 3), "car:200:1": head(s["car200"], 1), "car:300:3": head(s["car300"], 3),
+            "walk:200:2": head(s["car200"], 2), "cycle:100:3": head(s["cycle100"], 3),
+            "tram:old": (*s["boardOld"], None), "tram:new": (*s["boardNew"], None), "call": (*s["tramFace"], None),
+            "p-plate": (*s["pPlate"], None), "button": (*s["button"][:2], None), "lock": (*s["lock"][:2], None),
+            "post": (s["post"][0][0], s["post"][1][1], s["post"][0][0])}}
+
+
+def main():
+    faulthandler.dump_traceback_later(300, exit=True)
+    with street_models.bench() as call:
+        dims, m, aspects, tiles, split = (call(f) for f in ("dims", "measure", "litAspects", "madeUp", "splitCheck"))
+    docs = {"supports": table("overhead-supports.md"), "signals": table("signal-heads.md")}
+    fails = []
+    for group, want in docs.items():
+        for k in sorted(want.keys() | dims[group].keys()):
+            if want.get(k) != dims[group].get(k):
+                fails.append(f"{group} DIM.{k}: the module has {dims[group].get(k)}, its document {want.get(k)}")
+    for group, parts in sizes(docs["supports"], docs["signals"]).items():
+        for key, want in parts.items():
+            for lv, slack in (("near", 0.012), ("far", 0.06)):
+                if (key, lv) == ("rosette", "far"):
+                    continue  # (a square of the star's area)
+                p = m[group][key][lv]
+                got = [b - a for a, b in zip(p["min"], p["max"])]
+                # (a round part of few sides is narrower across its flats, and the far level has no sleeve at the foot)
+                bad = [f"{g:.3f} for {w:.3f}" for g, w in zip(got, want) if w is not None and abs(g - w) > slack * max(1, w * 0.5)]
+                if bad:
+                    fails.append(f"{key}/{lv}: {', '.join(bad)} m")
+    for group in ("supports", "signals"):
+        for key, levels in m[group].items():
+            for lv, most in zip(("near", "far"), BUDGET[key.split(":")[0]]):
+                p = levels[lv]
+                if p is None:
+                    if most:
+                        fails.append(f"{key}/{lv}: no geometry")
+                    continue
+                if p["triangles"] > most:
+                    fails.append(f"{key}/{lv}: {p['triangles']} triangles, at most {most}")
+                if p["bad"] or p["flipped"] or not p["finite"]:
+                    fails.append(f"{key}/{lv}: {p['bad']} faces without area, {p['flipped']} turned inside out, finite {p['finite']}")
+            if levels["far"] and levels["far"]["triangles"] >= levels["near"]["triangles"]:
+                fails.append(f"{key}: the far level is no simpler")
+    for key, p in m["lamps"].items():
+        if p["bad"] or p["flipped"] or not p["finite"]:
+            fails.append(f"lamp {key}: {p}")
+    if aspects["tram"] != LIT:
+        fails.append(f"the four lamps: {aspects['tram']}")
+    if aspects["car"] != {"red": ["red"], "redamber": ["amber", "red"], "amber": ["amber"], "green": ["green"], "dark": []}:
+        fails.append(f"the car's lamps: {aspects['car']}")
+    if aspects["hidden"] != 0:
+        fails.append(f"a head without a height is drawn {aspects['hidden']} m large")
+    for name, t in tiles.items():
+        # (the models change what a support looks like, never which ones are drawn)
+        if t["today"] != t["models"]:
+            fails.append(f"{name}: today {t['today']}, with the models {t['models']}")
+        if not t["armOver"] or any(not 0.2 < v < 0.5 for v in t["armOver"]):
+            if "arm" in name or name == "centre":
+                fails.append(f"{name}: arms {t['armOver']} m over the wire")
+        if any(v < 8.49 for v in t["heights"]):
+            fails.append(f"{name}: masts {t['heights']} m")
+    if split["wrong"] or not split["near"] or not split["far"]:
+        fails.append(f"near and far: {split}")
+    print(f"{sum(len(m[g]) for g in ('supports', 'signals'))} parts at two levels, {len(m['lamps'])} lamps, "
+          f"{sum(len(v) for v in docs.values())} documented dimensions, {len(tiles)} made-up places")
+    for f in fails:
+        print("FAIL", f)
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == "__main__":
+    main()

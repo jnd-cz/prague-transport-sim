@@ -23,9 +23,11 @@ export class NearBatches {
 
   // mesh: a built InstancedMesh with every instance set; size (m): the height of an upright thing, the width of a
   // flat one. Later setMatrixAt / setColorAt calls (the weather recolouring the crowns) change the kept instances.
-  add(mesh, name, size, flat = false) {
+  // `split`: a thing with two meshes, near and far (#1234): { to } the one drawn up to that many m, { from } the one
+  // drawn beyond; both refilled at the same places, so that an instance is always drawn by exactly one of them
+  add(mesh, name, size, flat = false, split = null) {
     const total = mesh.count, M = new Float32Array(mesh.instanceMatrix.array);
-    const set = { mesh, name, size, flat, total, M, C: mesh.instanceColor ? new Float32Array(mesh.instanceColor.array) : null,
+    const set = { mesh, name, size, flat, split, total, M, C: mesh.instanceColor ? new Float32Array(mesh.instanceColor.array) : null,
       cells: new Map(), at: null, range: 0, dirty: true };
     for (let i = 0; i < total; i++) {
       const k = `${Math.floor(M[i * 16 + 12] / GRID)},${Math.floor(M[i * 16 + 14] / GRID)}`;
@@ -59,7 +61,9 @@ export class NearBatches {
     for (const s of this.sets) {
       const range = Math.min(fogFar, s.flat ? Math.sqrt((s.size * EYE) / (px * FLAT_PX)) : s.size / (px * UPRIGHT_PX));
       const moved = s.at ? Math.hypot(cx - s.at[0], cz - s.at[1]) : Infinity;
-      if (!s.dirty && moved < range * REFILL && Math.abs(range - s.range) < range * REFILL) continue;
+      // (a pair changes over a tenth of its split late at the most, both at once: the step is the split's, not the range's)
+      const step = s.split ? Math.min(range, s.split.to ?? s.split.from) : range;
+      if (!s.dirty && moved < step * REFILL && Math.abs(range - s.range) < range * REFILL) continue;
       this.fill(s, cx, cz, range);
       refilled = true;
     }
@@ -67,7 +71,8 @@ export class NearBatches {
   }
 
   fill(s, cx, cz, range) {
-    const { mesh, M, C } = s, reach = range * (1 + REFILL), r2 = reach * reach;
+    const { mesh, M, C } = s, all = range * (1 + REFILL), reach = Math.min(all, s.split?.to ?? Infinity), r2 = reach * reach;
+    const r0 = s.split?.from ? s.split.from ** 2 : -1;
     const dm = mesh.instanceMatrix.array;
     if (C && !mesh.instanceColor) mesh.instanceColor = new mesh.instanceMatrix.constructor(new Float32Array(s.total * 3), 3);
     const dc = mesh.instanceColor?.array;
@@ -79,7 +84,8 @@ export class NearBatches {
       if (!list) continue;
       for (const i of list) {
         const dx = M[i * 16 + 12] - cx, dz = M[i * 16 + 14] - cz;
-        if (dx * dx + dz * dz > r2) continue;
+        const d2 = dx * dx + dz * dz;
+        if (d2 > r2 || d2 <= r0) continue;
         dm.set(M.subarray(i * 16, i * 16 + 16), n * 16);
         if (C && dc) dc.set(C.subarray(i * 3, i * 3 + 3), n * 3);
         n++;

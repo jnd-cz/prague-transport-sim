@@ -97,9 +97,10 @@ export function spans(supports) {
 }
 
 // The tile's overhead line as meshes: `tracks` pieces(), `supports` the catenary_pole, wall_rosette and catenary_node
-// records
-export function buildOverhead(tracks, supports) {
-  const M = materials(), wire = [], poles = new Map(), roses = [];
+// records. `models` (src/supportModels.js, ?gfx=supports, #1234): the masts, arms, rosettes and rope ends as Prague has
+// them, else the plain cones and tubes; `near` (src/nearbatch.js) has them drawn near the camera only
+export function buildOverhead(tracks, supports, models = null, near = null) {
+  const M = materials(), wire = [], poles = new Map(), roses = [], kit = models && new models.SupportKit();
   const V = (x, z, y) => new THREE.Vector3(x, z, -y);
   for (const pc of tracks) {
     // (a piece every second point, about 4 m; every point where the wire is lower than normal, so that it follows the
@@ -128,7 +129,11 @@ export function buildOverhead(tracks, supports) {
     for (const a of anchors) {
       if (a.wall) {
         const k = `${a.x},${a.y},${a.hz}`;
-        if (!rosed.has(k)) { rosed.add(k); roses.push([a.x, a.hz, a.y]); }
+        if (!rosed.has(k)) {
+          rosed.add(k); roses.push([a.x, a.hz, a.y]);
+          const to = sp.L && sp.R ? (a === sp.L ? sp.R : sp.L) : t;
+          kit?.rosette(V(a.x, a.hz, a.y), V(to.x, a.hz, to.y));
+        }
         continue;
       }
       if (a.air) {
@@ -155,7 +160,7 @@ export function buildOverhead(tracks, supports) {
       continue;
     }
     const za = a.hz ?? b.hz, zb = b.hz ?? za;
-    if (!pair || !strung.has(pair)) { wire.push(V(a.x, za, a.y), V(b.x, zb, b.y)); if (pair) strung.add(pair); }
+    if (!pair || !strung.has(pair)) { wire.push(V(a.x, za, a.y), V(b.x, zb, b.y)); if (pair) strung.add(pair); kit?.span(V(a.x, za, a.y), V(b.x, zb, b.y), a.air, b.air); }
     // the delta under the span over this track: a hanger down to DELTA_RISE over the wire, two legs fore and aft
     const la = Math.hypot(t.x - a.x, t.y - a.y), lb = Math.hypot(t.x - b.x, t.y - b.y), u = la / ((la + lb) || 1);
     const zs = za + (zb - za) * u, tz = Math.min(zw + DELTA_RISE, (zs + zw) / 2), apex = V(t.x, tz, t.y);
@@ -178,9 +183,15 @@ export function buildOverhead(tracks, supports) {
       const far = g.reduce((p, l) => (l.d > p.d ? l : p)), a = far.a, t = far.t, s = far.side;
       const za = Math.max(...g.map((l) => l.a.hz)), zb = za - 0.25;
       const bx = t.x - t.hy * -s * 0.8, by = t.y + t.hx * -s * 0.8, L = Math.hypot(bx - a.x, by - a.y) || 1;
+      const p = poles.get(k);
+      if (kit) {
+        const top = kit.bracket(V(a.x, za, a.y), V(bx, za, by), g.map((l) => ({ at: V(l.t.x, l.zw, l.t.y), hx: l.t.hx, hz: -l.t.hy })));
+        if (p) p.top = Math.max(p.top, top);
+        arms++; drawn += g.length;
+        continue;
+      }
       tubes.push([[a.x, za, a.y], [bx, zb, by], ARM_R],
         [[a.x, za + STAY_UP, a.y], [a.x + (bx - a.x) * STAY_AT, za + (zb - za) * STAY_AT, a.y + (by - a.y) * STAY_AT], STAY_R]);
-      const p = poles.get(k);
       if (p) p.top = Math.max(p.top, za + STAY_UP + 0.2);
       arms++;
       for (const l of g) {
@@ -192,13 +203,18 @@ export function buildOverhead(tracks, supports) {
     }
   }
   const out = [];
+  if (kit) {
+    for (const p of poles.values()) kit.mast(p.light ? 'three-step-light' : 'three-step', V(p.x, p.zg, p.y), kit.mastHeight(p.top - p.zg));
+    wire.push(...kit.ropes);
+    out.push(...kit.meshes({ near }));
+  }
   if (wire.length) {
     const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(wire), M.wire);
     lines.userData.own = true;
     out.push(lines);
   }
   const m = new THREE.Matrix4();
-  for (const light of [false, true]) {
+  if (!kit) for (const light of [false, true]) {
     const ps = [...poles.values()].filter((p) => p.light === light);
     if (!ps.length) continue;
     const mesh = new THREE.InstancedMesh(light ? M.lightGeo : M.poleGeo, M.pole, ps.length);
@@ -210,12 +226,12 @@ export function buildOverhead(tracks, supports) {
     tubes.forEach(([a, b, r], i) => mesh.setMatrixAt(i, tubeMatrix(m, a, b, r)));
     out.push(mesh);
   }
-  if (roses.length) {
+  if (roses.length && !kit) {
     const mesh = new THREE.InstancedMesh(M.roseGeo, M.rose, roses.length);
     roses.forEach(([x, h, y], i) => { m.makeTranslation(x, h, -y); mesh.setMatrixAt(i, m); });
     out.push(mesh);
   }
   // (each mesh's sphere over what it draws, so that a tile's overhead behind the camera is not drawn)
-  for (const o of out) { o.userData.part = 'catenary'; if (o.isInstancedMesh) o.computeBoundingSphere(); else o.geometry.computeBoundingSphere(); }
+  for (const o of out) { o.userData.part = 'catenary'; if (o.isInstancedMesh) { if (o.userData.total === undefined) o.computeBoundingSphere(); } else o.geometry.computeBoundingSphere(); }
   return { meshes: out, spans: drawn, arms, poles: poles.size, light: [...poles.values()].filter((p) => p.light).length, tubes: tubes.length, rosettes: roses.length, elsewhere, under };
 }
