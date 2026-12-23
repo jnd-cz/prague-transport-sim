@@ -9,7 +9,7 @@
 // - **The guard** (`eta`): a group starts only when every group it conflicts with has ended and its seconds have run.
 //   Nothing else can start one, whatever the program wants. A walkers' green never starts while cars that turn over the
 //   crossing are running: they stop, and start again LEAD s after the walkers.
-// - **The turn:** the stages in their order, those nobody waits for left out where that keeps everyone's limit (`_turn`).
+// - **The turn:** the stages in their order, those nobody waits for left out, or passed through where the limit needs it (`_turn`).
 //   A tram's stage put in between leaves the turn where it was.
 // - **The limit** (`bound`): each group has the most seconds it may wait. Whatever costs others time (a stage staying past
 //   its least greens, a tram's stage put in, a group joining the running stage) is done only while the rest of the turn at
@@ -22,8 +22,8 @@
 //   on that is not free (`block`: a shared section, a full stop past the junction).
 //
 // **Some conflicts are left to the drivers:** cars that turn left on the full green over the tracks have it together with the
-// trams, and give way to them. The core holds nobody for it and says where it is (`watch`): the traffic, the bell and the
-// tram's driver answer for it.
+// trams, and give way to them; so do they before the street opposite. The core holds nobody for it. It names the one car
+// that gives way (`givesWay`, for the traffic) and says where it is (`watch`, for the bell and the tram's driver).
 //
 // It decides every STEP s of its own clock and hears what was asked since the last decision then. Asked the same between the
 // same two decisions, it does the same, however the time between came in updates. It makes next to no garbage.
@@ -58,7 +58,7 @@ export class JunctionCore {
     this.prefer = prefer;
     this.groups = plan.groups.map((g, i) => ({ id: g.id, i, kind: g.kind, min: g.min, button: !!g.button, assumed: !!g.assumed,
       on: false, at: -1e6, starting: false, from: 0, since: null, due: Infinity, bound: 0, calls: [], blocked: false,
-      held: -1e6, said: false, stretched: 0, foes: [], under: [], over: [], lefts: g.left ?? null, why: g.why ?? null, watch: [] }));
+      held: -1e6, said: false, stretched: 0, foes: [], under: [], over: [], lefts: g.left ?? null, why: g.why ?? null, watch: [], yields: [] }));
     this.byId = new Map(this.groups.map((g) => [g.id, g]));
     for (const g of plan.groups) for (const id of g.also ?? []) this.byId.set(id, this.byId.get(g.id));   // (a crossing two records had: one group)
     for (const [a, b, ab, ba] of plan.ig) {
@@ -69,10 +69,15 @@ export class JunctionCore {
       const A = this.byId.get(a), B = this.byId.get(b);
       if (A.kind === 'car' && B.kind === 'walk') { B.under.push({ g: A, s }); A.over.push(B); }
     }
-    for (const [a, b, , at] of plan.left ?? []) {   // (cars that turn left, whom they give way to, the m from b's stop line to there)
+    // (cars that turn left, whom they give way to, the m from each stop line to there, and the lanes they do on: `turns`)
+    const turns = new Map(plan.groups.map((g) => [g.id, g.turns ?? []]));
+    for (const [a, b, at, bt, on] of plan.left ?? []) {
       const A = this.byId.get(a), B = this.byId.get(b);
-      if (B.kind === 'tram') B.watch.push({ g: A, at });
+      if (B.kind === 'tram') B.watch.push({ g: A, at: bt });
+      A.yields.push({ g: B, at, on: on ?? turns.get(A.id), but: [] });
     }
+    // (each before the other, on other ways: where both turn, the first by its name gives way, so it is always one)
+    for (const A of this.groups) for (const y of A.yields) if (y.g.id < A.id) y.but = y.g.yields.find((x) => x.g === A)?.on ?? [];
     this.stages = plan.stages.map((s) => {
       const gs = s.groups.map((id) => this.byId.get(id));
       return { gs, has: this.groups.map((g) => gs.includes(g)), green: s.green, cars: gs.some((g) => g.kind === 'car') };
@@ -157,21 +162,23 @@ export class JunctionCore {
   // ------------------------------------------------------------ what it shows
 
   // (a car's red and amber never goes back to red; it lasts longer than REDAMBER only while a tram in the junction is held)
+  // (null: no such group here)
   aspect(id) {
-    const g = this.byId.get(id), t = g.kind === 'tram';
+    const g = this.byId.get(id), t = g?.kind === 'tram';
+    if (!g) return null;
     if (g.on) return t ? 'go' : 'green';
     if (g.kind !== 'walk' && this.now - g.at < AMBER) return t ? 'warn' : 'amber';
     if (g.kind === 'car' && g.starting && this.eta(g) - this.now <= REDAMBER) return 'redamber';
     return t ? 'stop' : 'red';
   }
 
-  open(id) { const a = this.aspect(id); return a !== 'stop' && a !== 'red' && a !== 'redamber'; }
-  called(id) { return this.byId.get(id).calls.length > 0; }
+  open(id) { const a = this.aspect(id); return a !== null && a !== 'stop' && a !== 'red' && a !== 'redamber'; }
+  called(id) { return (this.byId.get(id)?.calls.length ?? 0) > 0; }
 
   // s until the group goes: 0 while it does, null before it is decided (a tram's call bar flashes the last 3)
   toGo(id) {
     const g = this.byId.get(id);
-    return g.on ? 0 : g.starting ? Math.max(0, this.eta(g) - this.now) : null;
+    return !g ? null : g.on ? 0 : g.starting ? Math.max(0, this.eta(g) - this.now) : null;
   }
 
   // a distant signal `s` s of run before the group's head: go is to be expected, or stop
@@ -180,7 +187,15 @@ export class JunctionCore {
   // the streets whose cars may turn left over a tram group's way now, or are about to, and must give way to its trams:
   // [{ id, at: the m from the tram's stop line to there }]. Empty where every such turn has a green of its own
   watch(id) {
-    return this.byId.get(id).watch.filter(({ g }) => this.aspect(g.id) !== 'red').map(({ g, at }) => ({ id: g.id, at }));
+    return (this.byId.get(id)?.watch ?? []).filter(({ g }) => this.aspect(g.id) !== 'red').map(({ g, at }) => ({ id: g.id, at }));
+  }
+
+  // whom a car of the group must give way to on its way over the connector from lane `from` to lane `to` (`left`: it turns
+  // left, for the streets whose lanes no data has), of those that go now or are about to: [{ id, at: the m from its own
+  // stop line to there, but: the other's connectors [[from, to]] whose cars give way to this one instead }]
+  givesWay(id, from, to, left = false) {
+    return (this.byId.get(id)?.yields ?? []).filter(({ g, on }) => (on.length ? on.some(([a, b]) => a === from && b === to) : left)
+      && !['stop', 'red'].includes(this.aspect(g.id))).map(({ g, at, but }) => ({ id: g.id, at, but }));
   }
 
   // for F8 and window.game: every group's aspect, wait and limit, the stage and the last decisions
@@ -226,7 +241,7 @@ export class JunctionCore {
         if (ENDS[i]) leave = Math.max(leave, SINCE[i] + G[i].min);
       }
       for (let i = 0; i < n; i++) if (ENDS[i]) { ON[i] = 0; SINCE[i] = leave; }
-      let last = leave;
+      let last = leave + STEP;    // (one change a decision, though the stage could be left at once)
       for (let cars = 0; cars < 2; cars++) for (let k = 0; k < gs.length; k++) {
         const b = gs[k], i = b.i, { foes, under, over } = b;
         if ((ON[i] && b.always) || (b.kind === 'car') !== (cars === 1)) continue;
@@ -262,8 +277,10 @@ export class JunctionCore {
         ON[g.i] = S[i].has[g.i] && g !== but ? 1 : 0;
         SINCE[g.i] = ON[g.i] ? Math.max(0, ...g.foes.map((f) => f.s), ...g.under.map((f) => f.s), g.kind === 'car' ? AMBER + REDAMBER : 0) : 0;
       }
-      if (but) { for (const g of G) if (ON[g.i] && g.over.length) SINCE[g.i] += LEAD; } else {
-        for (const g of G) if (ON[g.i]) for (const w of g.over) if (ON[w.i]) SINCE[g.i] = Math.max(SINCE[g.i], SINCE[w.i] + LEAD);
+      // (turning cars after the walkers of the stage, who wait themselves till those cars have cleared; without `but` a second more)
+      for (const g of G) if (ON[g.i] && g.over.length) {
+        if (but) SINCE[g.i] += LEAD;
+        for (const w of g.over) if (ON[w.i]) SINCE[g.i] = Math.max(SINCE[g.i], SINCE[w.i] + LEAD);
       }
       this._project(first, turn, 0);
     };
@@ -406,20 +423,20 @@ export class JunctionCore {
     return due ? best : -1;
   }
 
-  // On to stage `next` of the turn. The stages between, which nobody waits for, are left out where the change can be made
-  // now (somebody may ask for one of them till it is) and everyone keeps their limit without them. Else the turn passes
-  // through them once it cannot wait: whoever does not go there ends and clears now, as the forecast counted on, and nobody
-  // waits for more.
+  // On to stage `next` of the turn. The stages between, which nobody waits for, are left out once the change can be made
+  // (somebody may ask for one of them till it is): whoever would end in them ends now or goes on in `next`, so nobody waits
+  // longer for it. While it cannot, the turn passes through them as soon as it can wait no more: whoever does not go there
+  // ends and clears now, as the forecast counted on.
   _turn(next, why, who = null) {
     const n = this.stages.length, { now } = this;
-    for (let k; (k = (this.turn + 1) % n) !== next; next = this._next()) {
-      const ripe = this._ripe(next, false);
-      if (ripe && this._fits(-1, now, (next + n - 1) % n)) break;
-      if (!this._ripe(k, false) || (!ripe && this._fits(-1, now + STEP))) return;
+    while (!this._ripe(next, false)) {
+      const k = (this.turn + 1) % n;
+      if (k === next || !this._ripe(k, false) || this._fits(-1, now + STEP)) return;
       this._go(k, 'passes', who);
       if (this.going) return;
+      next = this._next();
     }
-    if (this._ripe(next, false)) this._go(next, why, who);
+    this._go(next, why, who);
   }
 
   _go(k, why, who = null) {

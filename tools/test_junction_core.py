@@ -8,6 +8,7 @@ purpose must not pass:
 import faulthandler
 import itertools
 import json
+import math
 from pathlib import Path
 import random
 import sys
@@ -75,6 +76,8 @@ DRIVE = """async ([plans, opts, broken]) => {
     // (cars whose go no change of stage ends, and nobody looks whether they still go; turning cars left running for walkers)
     blind: { _end: cars, eta: () => function (b) { return Math.max(b.from, this.now); } },
     rude: { _breaks: () => () => false, eta: (o) => function (b) { return o.call(this, { ...b, under: [] }); } },
+    // (as if a tram stood in the junction all the time: 8 s past every limit with nobody held)
+    late: { _fits: (o) => function (first, leave, turn = this.turn, past = 0) { return o.call(this, first, leave, turn, past + 8); } },
     dark: { aspect: (o) => function (id) { const a = o.call(this, id); return a === 'redamber' ? 'red' : a; } },
     patient: { _step: (o) => function () { const h = this.trams.map((g) => (g.on || this.now > g.held + 1e-6 || this.now - g.at > 3 || g.stretched >= 10 ? 0 : 0.5)), n = this.trams.map((g) => g.stretched);
       o.call(this); this.trams.forEach((g, i) => { if (h[i] && !g.on && g.stretched === n[i]) { g.at += 0.5; g.stretched += 0.5; } }); } } }[broken] ?? {};
@@ -198,7 +201,7 @@ class Plan(unittest.TestCase):
         right = way("c", (0, -20), (0, -10), (8, 0), (30, 2))
         beside, off = pair(right, way("c", (3, -20), (3, 40))), pair(right, way("c", (6.5, -20), (6.5, 40)))
         self.assertIsNone(beside["ig"])
-        self.assertEqual(beside["left"], [0])
+        self.assertEqual(beside["left"], {0: []})
         self.assertIsNotNone(off["ig"])
         # (two left turns opposite: they pass clear, or cross with nobody to give way)
         a = way("c", (1, -20), (1, -4), (-4, 1), (-30, 1))
@@ -222,7 +225,7 @@ class Plan(unittest.TestCase):
         # (one lane for both ways: the full green, assumed. Beside the trams and the street opposite, giving way to each)
         G, prs = street([[left, ahead]])
         self.assertEqual((G["c"]["left"], G["c"]["why"]), ("full", "assumed"))
-        for o, who in (("t", [0]), ("u", [0]), ("o", [0])):
+        for o, who in (("t", {0: None}), ("u", {0: None}), ("o", {0: None})):
             self.assertEqual((prs[("c", o)]["ig"], prs[("c", o)]["left"]), (None, who), o)
             self.assertLess(prs[("c", o)]["m"][0], 40)
         self.assertNotIn("left", G["o"])    # (no left turn, no kind)
@@ -290,6 +293,39 @@ class Plan(unittest.TestCase):
         for (a, b), v in jp.pairs(G, log=lambda *a: None).items():
             if v["ig"] is None and not v["left"] and G[a]["kind"] == G[b]["kind"] == "car":
                 self.assertFalse(any(jp.crosses(A, B) for A in G[a]["paths"] for B in G[b]["paths"]), (a, b))
+
+    @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
+    def test_one_car_of_every_two_that_cross_gives_way(self):
+        # (every two ways of the city's cars that go together and cross, by the connectors the traffic knows: never neither. With
+        # both on their turns src/junctionCore.js `givesWay` takes one)
+        G, n = jp.movements(log=lambda *a: None), 0
+        for (a, b), v in jp.pairs(G, log=lambda *a: None).items():
+            A, B = G[a], G[b]
+            if v["ig"] is not None or not v["left"] or not (A["kind"] == B["kind"] == "car") or not (any(A["over"]) and any(B["over"])):
+                continue
+            on = [{tuple(c) for c in (v["left"][k] if v["left"][k] is not None else jp.turns(X))} if k in v["left"] else set() for k, X in ((0, A), (1, B))]
+            for p, over in zip(A["paths"], A["over"]):
+                for q, past in zip(B["paths"], B["over"]):
+                    if jp.crosses(p, q):
+                        n += 1
+                        self.assertTrue(on[0] & {c[1:] for c in over} or on[1] & {c[1:] for c in past}, (a, b))
+        self.assertGreater(n, 500)
+
+    def test_a_turn_round_in_front_of_the_tram(self):
+        # (#1492's third review, j4073149377: the lane lies on the rails, the tram turns left and the car right round over its way
+        # 20 m on. The car gives way there; one that turns right beside a tram that does stays its queue)
+        arc = lambda r, a: [(-r + r * math.cos(t), 4 + r * math.sin(t)) for t in np.linspace(0, math.radians(a), 24)]  # noqa: E731
+        base = {"ctl": "j", "limits": [], "ways": [((0, 1),)], "lane": [7], "over": [((2.0, 7, 9),)], "lanes": 1}
+        t = {**base, "id": "t", "kind": "tram", "paths": [jp.sampled([(0, 0), (0, 14), (-4, 21), (-12, 24), (-40, 24)])], "over": []}
+        t["limits"] = [np.full(len(t["paths"][0]), 99.0)]
+        round_ = jp.sampled([(0.5, 0), (0.5, 4), (3.5, 9), *((x + 3.5, y + 12) for x, y in arc(6, 180)), (-8.5, 0)])
+        c = {**base, "id": "c", "kind": "car", "paths": [round_], "left": "full"}
+        v = jp.pairs({"c": c, "t": t}, log=lambda *a: None).get(("c", "t"))
+        self.assertEqual((v["ig"], v["left"]), (None, {0: None}))
+        self.assertEqual(jp.turns(c), [[7, 9]])
+        self.assertIsNotNone(jp.pairs({"c": {**c, "left": "own"}, "t": t}, log=lambda *a: None)[("c", "t")]["ig"])
+        mirror = lambda q: jp.sampled(q[:, :2] * [-1, 1])  # noqa: E731
+        self.assertEqual(jp.pairs({"c": {**c, "paths": [mirror(round_[:36])]}, "t": {**t, "paths": [mirror(t["paths"][0])]}}, log=lambda *a: None), {})
 
     def test_the_stages_are_the_fewest_and_their_order_the_shortest(self):
         rand = random.Random(33)
@@ -479,6 +515,60 @@ class Core(unittest.TestCase):
                     if after:
                         self.assertLessEqual(after[0] - end, r["bounds"][i], (press, i, end))
 
+    def test_stages_that_are_left_at_once(self):
+        # (#1492's third review. Each stage is the one before and one crossing more, so nobody ends and each could be left as it
+        # starts: the forecast counted no time for them, the program changes once in half a second. x waited 20.5 s of 16)
+        for k in (3, 11, 14):
+            a = [f"a{i}" for i in range(k)]
+            p = {"ctl": "jtest", "groups": [{"id": i, "kind": "walk", "min": 5} for i in ("x", *a)], "soft": [], "ig": [["x", i, 3, 3] for i in a],
+                 "stages": [{"groups": ["x"], "min": 5, "green": 5}] + [{"groups": a[:j + 1], "min": 5, "green": 5} for j in range(k)]}
+            r = self.steps(p, t=300, dt=0.5, target={"car": 0, "walk": 0, "tram": 0})
+            for i in ("x", *a):
+                self.assertGreater(len(r["goes"][i]), 5)
+                for end in r["ends"][i]:
+                    after = [t for t in r["goes"][i] if t > end]
+                    self.assertLessEqual((after or [end])[0] - end, r["bounds"][i], (k, i, end))
+
+    def test_two_who_just_missed_their_stage(self):
+        # (#1492's third review, cut down from j21673271. u's walkers wait till the cars that turn over them have cleared, 7 s, and
+        # the cars start after them. v and w ask as that stage begins, too late to join it together: w waited 13 s of 12)
+        g = lambda i, k="walk", **o: {"id": i, "kind": k, "min": 5, **o}  # noqa: E731
+        p = {"ctl": "jtest", "groups": [g("c", "car"), g("d", "car"), *(g(i, button=True) for i in "uvw")], "soft": [["c", "u", 7]],
+             "ig": [["c", "d", 5, 5], ["d", "u", 7, 2], ["d", "v", 4, 5]],
+             "stages": [{"groups": ["c", "u", "v", "w"], "min": 5, "green": 28}, {"groups": ["d", "w"], "min": 5, "green": 20}]}
+        r = self.steps(p, t=100, dt=0.5, target={"car": 0, "walk": 0, "tram": 0}, asks=[[20, "u"], [41, "v"], [41, "w"]])
+        for i in "vw":
+            self.assertLessEqual(next(t for t in r["goes"][i] if t >= 41) - 41, r["bounds"][i], i)
+
+    def test_asked_about_a_group_it_has_not(self):
+        r = self.page.evaluate("""async (plan) => {
+          const { JunctionCore } = await import('/src/junctionCore.js');
+          const J = new JunctionCore(plan);
+          return [J.aspect('no'), J.open('no'), J.toGo('no'), J.called('no'), J.distant('no'), J.watch('no'), J.givesWay('no', 1, 2)];
+        }""", crossing())
+        self.assertEqual(r, [None, False, None, False, "stop", [], []])
+
+    def test_one_of_two_cars_gives_way(self):
+        # (two streets opposite and a tram beside a: each may turn left before the other, on its own connector. The one that turns
+        # gives way; where both do, a. b's lanes are not known in the second plan: whoever asks says that it turns left)
+        def ask(**b):
+            p = jp.plan("jtest", [{"id": "a", "kind": "car", "left": "full", "why": "assumed", "turns": [[1, 2]]}, {"id": "b", "kind": "car", "left": "full", "why": "assumed", **b},
+                                  {"id": "t", "kind": "tram"}, {"id": "x", "kind": "car"}],
+                        {("a", "b"): {"ig": None, "give": (4, 4), "left": {0: None, 1: None}, "m": (12.0, 14.0)}, ("a", "t"): {"ig": None, "give": (4, 4), "left": {0: None}, "m": (9.0, 20.0)},
+                         **{(i, "x"): {"ig": (5, 5)} for i in "abt"}})
+            return self.page.evaluate("""async (plan) => {
+              const { JunctionCore } = await import('/src/junctionCore.js');
+              const J = new JunctionCore(plan), all = () => ({ aTurns: J.givesWay('a', 1, 2), aOn: J.givesWay('a', 1, 3), bTurns: J.givesWay('b', 5, 6, true), bOn: J.givesWay('b', 5, 7) });
+              J.request('t', 0, 'one');
+              const out = {};
+              for (let k = 0; k < 400; k++) { J.update(0.5); if (J.aspect('a') === 'green' && J.aspect('b') === 'green' && J.aspect('t') === 'go') out.go = all(); if (J.aspect('x') === 'green') out.no = all(); }
+              return out;
+            }""", p)
+        r = ask(turns=[[5, 6]])
+        self.assertEqual(r["go"], {"aTurns": [{"id": "b", "at": 12.0, "but": []}, {"id": "t", "at": 9.0, "but": []}], "aOn": [], "bTurns": [{"id": "a", "at": 14.0, "but": [[1, 2]]}], "bOn": []})
+        self.assertEqual(r["no"], {k: [] for k in r["go"]})      # (they are at red)
+        self.assertEqual(ask(turns=[])["go"], r["go"])
+
     def test_a_time_that_is_none(self):
         # (NaN reached the program and hung it at preference 1 and 2, or stopped its clock for good)
         got = self.page.evaluate("""async (p) => { const { JunctionCore } = await import('/src/junctionCore.js'); const out = [];
@@ -544,7 +634,7 @@ class Core(unittest.TestCase):
     def test_which_cars_may_turn_over_a_tram_s_way(self):
         # (c turns left before the tram, on one green with it; the crossing's other street does not)
         p = jp.plan("jtest", [{"id": i, "kind": k, "walk": 7.0, **m} for i, k, m in (("t", "tram", {}), ("c", "car", {"left": "full", "why": "assumed"}), ("x", "car", {}))],
-                    {("c", "t"): {"ig": None, "give": (4, 5), "left": [0], "m": (12.0, 21.5)}, ("t", "x"): {"ig": (4, 5)}, ("c", "x"): {"ig": (5, 5)}})
+                    {("c", "t"): {"ig": None, "give": (4, 5), "left": {0: None}, "m": (12.0, 21.5)}, ("t", "x"): {"ig": (4, 5)}, ("c", "x"): {"ig": (5, 5)}})
         self.assertEqual(p["left"], [["c", "t", 12.0, 21.5]])
         r = self.page.evaluate("""async (plan) => {
           const { JunctionCore } = await import('/src/junctionCore.js');
@@ -565,7 +655,7 @@ class Core(unittest.TestCase):
         n = 0
         for p in self.plans:
             kind = {g["id"]: g for g in p["groups"]}
-            for c, o, _m, at in p["left"]:
+            for c, o, _m, at, *_on in p["left"]:
                 if kind[o]["kind"] == "tram":
                     n += 1
                     self.assertIn(kind[c]["left"], ("full", "held"), (p["ctl"], c, o))
@@ -612,7 +702,7 @@ class Core(unittest.TestCase):
         some = [p for p in self.plans if len(p["stages"]) > 2 and p["trips"]][:40]
         for broken, said in (("early", "started too soon"), ("greedy", "waited past its limit"), ("short", "green too short"),
                              ("blind", "conflicting groups open together"), ("rude", "walkers start under turning cars"), ("dark", "green without its red and amber"),
-                             ("patient", "waited past its limit")):
+                             ("patient", "waited past its limit"), ("late", "waited past its limit")):
             r = self.drive(some, broken, flood=True, t=1800, holdAll=broken == "patient")
             self.assertIn(said, {b[3] for b in r["bad"]}, broken)
 
