@@ -252,6 +252,7 @@ class DayAndNight(unittest.TestCase):
     def job(self, **kw):
         with environment():
             os.environ.pop(baseline_store.DAY, None)
+            os.environ.pop(baseline_store.HELD, None)  # (test_all.py's own turn: a job in it is no job of its own)
             return baseline_store.HeavyJob("j", wait=False, kind="a kind never run", **kw)
 
     def ticket(self, what, pid, t, **kw):
