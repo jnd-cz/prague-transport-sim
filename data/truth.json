@@ -11287,7 +11287,7 @@
   ]
  },
  "tramSignals": {
-  "note": "The maintainer's word on OSM's signals as tram heads (tools/signal_review.py, #1068): by the OSM node, the graph's edge and way the head stands on (`edge`, `dir`) and the way the tram runs there (`toward`, a unit vector in the city frame); `head` whether a head stands there for that tram (no `toward`: in every direction); `at` where its stop line is and `pole` where the head itself stands, placed on the map. tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of `toward`, whatever its rules say, and stands it at `at`. `same`: a head placed on one card that another card's answer already places (its stop line within 8 m of it, the tram running the same way): kept once, on that one, and this node's `head` false. `pole`: where the head itself stands, placed on the map or the mark the answer confirmed; `poleClass`, `poleKept`, `poleAnswer`, `poleSource`: the answer on tools/city_heads.py's set that gave it (#1035), its class there and whether it kept that class's rule.",
+  "note": "The maintainer's word on OSM's signals as tram heads (tools/signal_review.py, #1068): by the OSM node, the graph's edge and way the head stands on (`edge`, `dir`) and the way the tram runs there (`toward`, a unit vector in the city frame); `head` whether a head stands there for that tram (no `toward`: in every direction); `at` where its stop line is and `pole` where the head itself stands, placed on the map. tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of `toward`, whatever its rules say, and stands it at `at`. `same`: a head placed on one card that another card's answer already places (its stop line within 8 m of it, the tram running the same way): kept once, on that one, and this node's `head` false. `pole`: where the head itself stands, placed on the map or the mark the answer confirmed; `poleClass`, `poleKept`, `poleAnswer`, `poleSource`: the answer on tools/city_heads.py's set that gave it (#1035), its class there and whether it kept that class's rule. A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer.",
   "facts": [
    {
     "id": "10294116097@2047-",
@@ -11331,6 +11331,10 @@
     "class": "stop_line_off",
     "x": -2346.64,
     "y": 374.23,
+    "lineWas": [
+     -2343.04,
+     379.6
+    ],
     "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line"
    },
    {
@@ -11721,22 +11725,18 @@
     ],
     "head": true,
     "pole": [
-     -742.54,
-     -2272.13
+     -745.98,
+     -2271.72
     ],
     "class": "pole",
     "answer": "elsewhere: click where the head stands",
-    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:1334673), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the answer's place is the head on its arm over the lane; the mast it hangs from stands here",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
     "poleClass": "survey",
     "poleKept": false,
     "poleAnswer": "elsewhere: click where the head stands",
     "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
     "x": -748.81,
-    "y": -2276.81,
-    "poleWas": [
-     -745.98,
-     -2271.72
-    ]
+    "y": -2276.81
    },
    {
     "id": "13363378851@866-",
@@ -12140,7 +12140,7 @@
     "class": "head_off",
     "x": -2004.96,
     "y": 906.31,
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:930126), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the mast with its arm seen on both flights"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:930126), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the mast with its arm seen on both flights; read the same by a second reader not told the first reading"
    },
    {
     "id": "21714221@422+",
@@ -12561,7 +12561,11 @@
     "class": "stop_line_off",
     "x": -767.04,
     "y": 397.8,
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line reads clearly in June"
+    "lineWas": [
+     -779.05,
+     403.61
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): worn traces of the line in the shade; in June its two ends show beside a standing car"
    },
    {
     "id": "3893616890@*",
@@ -12930,22 +12934,18 @@
     ],
     "head": true,
     "pole": [
-     -1263.76,
-     -514.64
+     -1263.99,
+     -516.67
     ],
     "class": "pole",
     "answer": "elsewhere: click where the head stands",
-    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:576713), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the answer's place is the head on its arm over the lane; the mast it hangs from stands here",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
     "poleClass": "survey",
     "poleKept": false,
     "poleAnswer": "elsewhere: click where the head stands",
     "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
     "x": -1257.64,
-    "y": -520.28,
-    "poleWas": [
-     -1263.99,
-     -516.67
-    ]
+    "y": -520.28
    },
    {
     "id": "5395804512@572-",
@@ -12987,18 +12987,14 @@
      -495.02
     ],
     "pole": [
-     -1292.32,
-     -499.76
+     -1289.2,
+     -500.45
     ],
     "class": "mapped",
     "x": -1285.51,
     "y": -493.84,
     "answer": "wrong position: click its stop line, then the head",
-    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068); read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:578243), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the answer's place is the head on its arm over the lane; the mast it hangs from stands here",
-    "poleWas": [
-     -1289.2,
-     -500.45
-    ]
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
    },
    {
     "id": "5395804516@570+",
@@ -13203,26 +13199,6 @@
     "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: on a traffic light pole"
    },
    {
-    "id": "5654374420@738+",
-    "node": 5654374420,
-    "edge": 738,
-    "dir": 1,
-    "toward": [
-     0.1258,
-     -0.9921
-    ],
-    "head": true,
-    "at": [
-     -746.91,
-     429.26
-    ],
-    "answer": "as read: it stands at the blue mark",
-    "class": "stop_line_off",
-    "x": -750.22,
-    "y": 421.95,
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line"
-   },
-   {
     "id": "5654378197@98+",
     "node": 5654378197,
     "edge": 98,
@@ -13332,7 +13308,7 @@
     "class": "head_in_road",
     "x": -1959.17,
     "y": 918.24,
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:191410), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:191410), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it; read the same by a second reader not told the first reading"
    },
    {
     "id": "663676363@255-",
@@ -13707,11 +13683,7 @@
     "class": "head_in_road",
     "x": -2337.14,
     "y": 366.35,
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:960367), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): a signal's mast with a warning triangle; read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line on both flights",
-    "at": [
-     -2341.03,
-     359.05
-    ]
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:960367), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): a signal's mast with a warning triangle; read the same by a second reader not told the first reading"
    },
    {
     "id": "8457661519@431+",
@@ -14018,26 +13990,6 @@
     "y": 2405.16
    },
    {
-    "id": "9595872924@751+",
-    "node": 9595872924,
-    "edge": 751,
-    "dir": 1,
-    "toward": [
-     -0.0587,
-     -0.9983
-    ],
-    "head": true,
-    "pole": [
-     -755.46,
-     -2191.07
-    ],
-    "answer": "as read: it stands at the blue mark",
-    "class": "head_in_road",
-    "x": -752.58,
-    "y": -2188.18,
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:1383689), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it"
-   },
-   {
     "id": "9595872926@690+",
     "node": 9595872926,
     "edge": 690,
@@ -14104,7 +14056,7 @@
   ]
  },
  "tractionPoles": {
-  "note": "The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame (tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire.",
+  "note": "The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame (tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire. A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer.",
   "poles": [
    {
     "id": "bridge@-735176,-1041554",
@@ -17073,14 +17025,14 @@
     "x": -742.55,
     "y": 807.56,
     "how": "read on the orthophoto",
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the pole stands there, none where the build had it"
+    "source": "read on IPR's orthophoto of 7-8 April 2026, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the pole stands there, none where the build had it; read the same by a second reader not told the first reading"
    },
    {
     "id": "support_off:catenary_pole:rule:-743581.0,-1042311.9",
     "x": -775.26,
     "y": 714.09,
     "how": "read on the orthophoto",
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:810183), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the pole stands there, none where the build had it"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:810183), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the pole stands there, none where the build had it; read the same by a second reader not told the first reading"
    },
    {
     "id": "support_off:catenary_pole:rule:-744849.1,-1042104.7",
@@ -18792,7 +18744,7 @@
   ]
  },
  "streetHeads": {
-  "note": "The maintainer's word on the car and walkers' heads (tools/city_heads.py --street-import, #1035): by the head's id (`car@{way}{+|-}>{node}`, `walk@{crossing}>{0|1}`), `head` whether it stands there, `pole` where, placed on the map or the mark the answer confirmed; a car head's `stop` [x, y] its stop line, placed (`stopKept` whether within 3 m of the rule's), `arm` [x, y] where it hangs on a signal arm over the lane (its `pole` the card's mark within 8 m, else the survey's point the build finds on the right); tools/city_heads.py places them there.",
+  "note": "The maintainer's word on the car and walkers' heads (tools/city_heads.py --street-import, #1035): by the head's id (`car@{way}{+|-}>{node}`, `walk@{crossing}>{0|1}`), `head` whether it stands there, `pole` where, placed on the map or the mark the answer confirmed; a car head's `stop` [x, y] its stop line, placed (`stopKept` whether within 3 m of the rule's), `arm` [x, y] where it hangs on a signal arm over the lane (its `pole` the card's mark within 8 m, else the survey's point the build finds on the right); tools/city_heads.py places them there. A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer.",
   "facts": [
    {
     "id": "car@1038337205->7369318230",
@@ -18913,20 +18865,6 @@
     "y": -1449.86,
     "answer": "right: the head stands at the yellow mark",
     "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
-   },
-   {
-    "id": "car@133654160->1478879538",
-    "kind": "car",
-    "head": true,
-    "pole": [
-     -2337.13,
-     379.01
-    ],
-    "answer": "as read: it stands at the blue mark",
-    "class": "head_in_road",
-    "x": -2338.36,
-    "y": 409.97,
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:447145), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it"
    },
    {
     "id": "car@1377255493+>8574354931",
@@ -19068,7 +19006,7 @@
     "class": "head_in_road",
     "x": -1526.55,
     "y": 868.51,
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:457851), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:457851), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the signal's mast stands there, none where the build had it; read the same by a second reader not told the first reading"
    },
    {
     "id": "car@27248715+>8810430",
@@ -19086,6 +19024,10 @@
     "stop": [
      -696.28,
      -579.34
+    ],
+    "lineWas": [
+     -687.85,
+     -576.49
     ]
    },
    {
@@ -19124,10 +19066,14 @@
     "class": "head_off",
     "x": -584.56,
     "y": -2822.52,
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:479503), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the mast and its lamp seen on both flights; read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line",
+    "source": "read on IPR's orthophoto of 7-8 April 2026, the pole the archive has there (dtmp:479503), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the mast with its arm over the lane; in June people stand round its foot; read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line",
     "stop": [
      -577.09,
      -2850.1
+    ],
+    "lineWas": [
+     -586.01,
+     -2828.26
     ]
    },
    {
@@ -19142,10 +19088,14 @@
     "class": "head_in_road",
     "x": -655.59,
     "y": -575.79,
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:711170), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the surveyed mast W2 carries it; read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line",
+    "source": "read on IPR's orthophoto of 8 June 2024, the pole the archive has there (dtmp:711170), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the surveyed mast W2 carries it; read on IPR's orthophoto of 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line; read the same by a second reader not told the first reading",
     "stop": [
      -650.89,
      -576.26
+    ],
+    "lineWas": [
+     -650.86,
+     -579.35
     ]
    },
    {
@@ -19164,6 +19114,10 @@
     "stop": [
      -1239.06,
      -67.66
+    ],
+    "lineWas": [
+     -1242.55,
+     -83.93
     ]
    },
    {
@@ -19258,6 +19212,10 @@
     "class": "stop_line_off",
     "x": -1263.76,
     "y": -514.64,
+    "lineWas": [
+     -1261.66,
+     -522.01
+    ],
     "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line"
    },
    {
@@ -19383,16 +19341,6 @@
     "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
    },
    {
-    "id": "car@483508428+>3676872951",
-    "kind": "car",
-    "head": false,
-    "answer": "as read: there is none here",
-    "class": "head_false",
-    "x": -725.98,
-    "y": -2144.46,
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): no stop line is painted on either flight and the mast there carries the pedestrians' signal alone; the place is the crossing's exit side"
-   },
-   {
     "id": "car@483508430+>8778889313",
     "kind": "car",
     "head": false,
@@ -19415,6 +19363,10 @@
     "class": "stop_line_off",
     "x": -738.27,
     "y": -2189.18,
+    "lineWas": [
+     -742.15,
+     -2193.25
+    ],
     "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line"
    },
    {
@@ -19464,7 +19416,11 @@
     "class": "stop_line_off",
     "x": -1544.96,
     "y": 883.78,
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line"
+    "lineWas": [
+     -1541.32,
+     889.83
+    ],
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the painted line; read the same by a second reader not told the first reading"
    },
    {
     "id": "car@591018919+>1119886725",
@@ -24720,7 +24676,7 @@
   ]
  },
  "zebraTracks": {
-  "note": "OSM's painted crossings (`id`, the way) whose zebra a photo shows painted across the tram tracks, read at `at` (x, y in the city frame, tools/geo.py). tools/tile_zebras.py draws their bars over the tracks too; at every other crossing it leaves them out there, as Prague paints some across and some not (the maintainer, 2026-12-23, #1487).",
+  "note": "OSM's painted crossings (`id`, the way) whose zebra a photo shows painted across the tram tracks, read at `at` (x, y in the city frame, tools/geo.py). tools/tile_zebras.py draws their bars over the tracks too; at every other crossing it leaves them out there, as Prague paints some across and some not (the maintainer, 2026-12-23, #1487). A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer.",
   "ways": [
    {
     "id": 27628704,
@@ -24728,7 +24684,7 @@
      -904.38,
      423.53
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophoto of 7-8 April 2026, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 27629331,
@@ -24736,7 +24692,7 @@
      -744.81,
      421.65
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 141509442,
@@ -24744,7 +24700,7 @@
      -690.55,
      -575.11
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 141620993,
@@ -24760,7 +24716,7 @@
      -677.21,
      -560.6
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 150818779,
@@ -24768,7 +24724,7 @@
      -1264.56,
      -521.02
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophoto of 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 200063782,
@@ -24776,23 +24732,7 @@
      -1261.3,
      -312.85
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
-   },
-   {
-    "id": 200063785,
-    "at": [
-     -1250.25,
-     -176.13
-    ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): bars over the right track in the sun of June; over the left one in the shade they come out averaged along their length, at the same places on both flights"
-   },
-   {
-    "id": 285194609,
-    "at": [
-     -746.9,
-     -2499.35
-    ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): worn bars in the gap of the hatching on both flights"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 285659780,
@@ -24816,7 +24756,7 @@
      -1251.77,
      147.32
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 460312942,
@@ -24824,7 +24764,7 @@
      -676.12,
      -588.34
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 460312944,
@@ -24832,7 +24772,7 @@
      -656.58,
      -578.42
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophoto of 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 466672495,
@@ -24840,7 +24780,7 @@
      -1236.77,
      7.5
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 482067461,
@@ -24848,7 +24788,7 @@
      -1125.49,
      -533.8
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophoto of 7-8 April 2026, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 484793158,
@@ -24856,7 +24796,7 @@
      -738.42,
      541.65
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks; read the same by a second reader not told the first reading"
    },
    {
     "id": 581332548,
@@ -24864,7 +24804,7 @@
      -1978.24,
      934.18
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 902730912,
@@ -24872,7 +24812,7 @@
      -1958.86,
      914.0
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 902975040,
@@ -24880,7 +24820,7 @@
      -2341.54,
      379.54
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 927494534,
@@ -24888,7 +24828,7 @@
      -747.3,
      -2188.63
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 927497683,
@@ -24896,7 +24836,7 @@
      -749.28,
      -2246.5
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 927498163,
@@ -24904,7 +24844,7 @@
      -743.6,
      -2106.19
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophoto of 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 927500576,
@@ -24912,7 +24852,7 @@
      -747.24,
      -2031.5
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 927503140,
@@ -24920,7 +24860,7 @@
      -744.1,
      -1766.82
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 927663624,
@@ -24928,7 +24868,7 @@
      -725.32,
      -2135.19
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks on both flights, or on the one that shows the place free"
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the bars are painted over the tracks"
    },
    {
     "id": 932947677,
@@ -24936,7 +24876,7 @@
      -767.68,
      403.58
     ],
-    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): bars on both flights on the sunlit side; the rest lies in the shade"
+    "source": "read on IPR's orthophoto of 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): bars over the tracks in the street's shade, plain in June and faint in April; read the same by a second reader not told the first reading"
    }
   ]
  }
