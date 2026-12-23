@@ -3,7 +3,7 @@
 the objects collected too), each over a window of a city ride, headless on the GPU, the heap read precisely.
 
 Usage: python -I tools/heavy.py --shared 3,2 --expect 3m "city profile" -- python -P -E tools/city_profile.py
-           [--mode drive|fast] [--trams 0] [--seconds 12] [--root DIR] [--json FILE] [--top 30]
+           [--mode drive|fast] [--trams 0] [--seconds 12] [--heap 60] [--pauses 120] [--root DIR] [--json FILE] [--top 30]
        python -I tools/city_profile.py --compare BEFORE.json AFTER.json
 
 drive: the city's reference drive (src/perfTest.js CityPerfTest: line 17's trip from Palackého náměstí, the autopilot,
@@ -13,7 +13,11 @@ while the skip runs. --trams 0: without the timetable's trams. --root: the check
 compare a branch's change against it with this tool). Prints, for each window: the frames' intervals, the game clock's
 pace, the frame's named parts (src/perf.js FrameParts, read at each frame's start), and the time or MB a second by
 module, by the call under the frame's callback and by function (with the calls above it); the CPU profile's garbage
-collector. --json writes it all; --compare prints two such files side by side. It takes no turn among the heavy jobs
+collector. The allocations also by layer (LAYERS: the walkers, the timetable's trams, the desk, the tiles and so on),
+in kB a frame and, for what runs in the simulation's steps, kB a step (#1495: the frame rate moves the first alone).
+--heap: the heap window's length where it should differ from the CPU's (tiles come and go over a minute, not seconds).
+--pauses N: first N s with no profiler on, the collector's pauses read from Chromium's trace (young and full
+collections, each one's stop of the page). --json writes it all; --compare prints two such files side by side. It takes no turn among the heavy jobs
 by itself: run it through tools/heavy.py. The numbers move with the machine's load; compare runs made back to back.
 """
 import argparse
@@ -74,6 +78,71 @@ def entry_of(stack):
     return "(outside a frame)"
 
 
+# The layers of the page's garbage, (layer, [(function, file)]): a stack belongs to the first row that has one of its
+# calls, wherever it stands in the stack; None matches any function or file. The order says what is inside what: the
+# walkers' step is within the cars', the trams' step reads the traffic's boxes and keeps their bytes.
+LAYERS = [
+    ("three.js: the draws", [("WebGLRenderer.render", None), ("updateMatrixWorld", None)]),
+    ("timetable's trams: step", [("step", "cityTrams.js")]),
+    ("timetable's trams: pose", [("pose", "cityTrams.js")]),
+    ("walkers: step", [("_updateWalkers", "traffic.js")]),
+    ("cars: step", [("step", "cityTraffic.js")]),
+    ("walkers, passengers: drawn", [(None, "people.js"), (None, "mintPeople.js"), (None, "runCrowd.js"), (None, "passengerView.js")]),
+    ("cars: drawn", [("draw", "cityTraffic.js"), (None, "trafficView.js"), (None, "cars.js")]),
+    ("junctions: step", [("stepJunctions", None)]),
+    ("our tram: step", [("stepOnce", None)]),
+    ("desk, chips, minimap", [(None, "hud.js"), (None, "panel.js"), (None, "touch.js"), ("showRoute", None), ("text", "cityDrive.js"), (None, "chips.js")]),
+    ("our tram: pose", [("pose", "cityDrive.js"), (None, "cabframe.js"), (None, "cameras.js")]),
+    ("sound", [(None, "audio.js")]),
+    ("tiles", [(None, f) for f in ("groundFile.js", "groundDraw.js", "tileObjects.js", "tileNetwork.js", "networkFeed.js", "tileOverhead.js",
+                                   "features.js", "streets.js", "furniture.js", "platforms.js", "worldMesh.js", "railStrip.js", "cityLandmarks.js",
+                                   "farGround.js", "footways.js", "roadHeights.js")]),
+    ("the measuring", [(None, "perf.js"), (None, "perfTest.js"), (None, "perfStrip.js")]),
+    ("the frame's rest", [("frame", "cityDrive.js")]),
+]
+STEPS = ("timetable's trams: step", "walkers: step", "cars: step", "junctions: step", "our tram: step")  # (run 60 times a second)
+
+
+def layer_of(stack):
+    """the layer a stack's bytes belong to (LAYERS)"""
+    has = {(c.get("functionName") or "", name(c)[1]) for c in stack}
+    for layer, rules in LAYERS:
+        if any((f is None or f == fn) and (m is None or m == mod) for f, m in rules for fn, mod in has):
+            return layer
+    return "outside a frame"
+
+
+def by_layer(items, window):
+    """{layer: {mb_s, kb_frame, kb_step (steps only)}} of a heap window: its MB, its frames, its game seconds at 60 steps"""
+    mb = collections.Counter()
+    for stack, amt in items:
+        mb[layer_of(stack)] += amt
+    steps = 60 * window["pace"] * window["secs"]
+    out = {}
+    for layer, v in mb.most_common():
+        out[layer] = {"mb_s": round(v / window["secs"], 3), "kb_frame": round(1000 * v / max(1, window["frames"]), 2)}
+        if layer in STEPS and steps > 0:
+            out[layer]["kb_step"] = round(1000 * v / steps, 2)
+    return out
+
+
+def pauses(events, secs):
+    """the collector's stops of the page in a trace's events, by kind: how many, ms in all, a second, the longest, and
+    how many over 5 ms. MinorGC: the young generation's; MajorGC: a full collection's last stop. The page's process is
+    the one that collected most (the browser's own pages and workers have theirs)"""
+    of = {}
+    for e in events:
+        if e.get("name") in ("MinorGC", "MajorGC") and e.get("ph") == "X":
+            of.setdefault((e.get("pid"), e.get("tid")), []).append((e["name"], e.get("dur", 0) / 1000))
+    mine = max(of.values(), key=lambda v: sum(ms for _, ms in v), default=[])
+    out = {"secs": round(secs, 1)}
+    for kind, label in (("MinorGC", "young"), ("MajorGC", "full")):
+        ms = sorted(d for k, d in mine if k == kind)
+        out[label] = {"n": len(ms), "ms": round(sum(ms), 1), "ms_s": round(sum(ms) / secs, 2),
+                      "p50": round(ms[len(ms) // 2], 2) if ms else None, "max": round(ms[-1], 2) if ms else None, "over5": sum(d > 5 for d in ms)}
+    return out
+
+
 def fold(items, secs):
     """[(stack root first, amount)] -> per second: total, by module, by the call under the frame, by function with the
     calls above it"""
@@ -125,6 +194,12 @@ def heap_items(prof):
 def show(out, top):
     """the profile as text"""
     lines = []
+    if out.get("pauses"):
+        w = out["pauses"]["window"]
+        lines.append(f"no profiler, {w['secs']:.0f} s: {w['frames']} frames ({w['fps']} fps), interval p50 {w['p50']} p99 {w['p99']} longest {w['max']} ms; drove {w['drove']} m")
+        for label in ("young", "full"):
+            q = out["pauses"][label]
+            lines.append(f"  {label} collections: {q['n']}, {q['ms']} ms in all, {q['ms_s']} ms a second, half under {q['p50']} ms, the longest {q['max']} ms, {q['over5']} over 5 ms")
     for label, w in zip(("CPU window", "heap window"), out["windows"]):
         lines.append(f"{label}: {w['secs']:.1f} s, {w['frames']} frames ({w['fps']} fps), interval p50 {w['p50']} p90 {w['p90']} p99 {w['p99']} "
                      f"longest {w['max']} ms; the clock's pace {w['pace']} (×), at {w.get('clock')}; drove {w['drove']} m; trams near {w['trams']}; "
@@ -140,6 +215,9 @@ def show(out, top):
         for m, v in list(f["sites"].items())[:top]:
             lines.append(f"    {v:8.2f}  {m}")
             lines += [f"               {cv:6.2f}  < {c}" for c, cv in f["chains"].get(m, {}).items()]
+    if out.get("layers"):
+        lines += ["", "allocations by layer:", "      MB/s  kB a frame  kB a step"]
+        lines += [f"  {v['mb_s']:8.2f}  {v['kb_frame']:10.1f}  {v.get('kb_step', ''):>9}  {k}" for k, v in out["layers"].items()]
     return "\n".join(lines)
 
 
@@ -160,6 +238,18 @@ def compare(a, b, top=25):
             rows = sorted(set(fa[table]) | set(fb[table]), key=lambda k: -max(fa[table].get(k, 0), fb[table].get(k, 0)))[:n]
             lines.append(f"  by {'module' if table == 'modules' else 'the call under the frame' if table == 'entries' else 'function'}:")
             lines += [f"    {fa[table].get(k, 0):8.2f} → {fb[table].get(k, 0):8.2f}  {k}" for k in rows]
+    if a.get("layers") and b.get("layers"):
+        la, lb = a["layers"], b["layers"]
+        lines += ["", "by layer: MB a second, kB a frame, kB a step"]
+        for k in sorted(set(la) | set(lb), key=lambda k: -max(la.get(k, {}).get("mb_s", 0), lb.get(k, {}).get("mb_s", 0))):
+            va, vb = la.get(k, {}), lb.get(k, {})
+            step = f"  {va.get('kb_step', 0):7.1f} → {vb.get('kb_step', 0):7.1f}" if "kb_step" in va or "kb_step" in vb else " " * 19
+            lines.append(f"    {va.get('mb_s', 0):7.2f} → {vb.get('mb_s', 0):7.2f}  {va.get('kb_frame', 0):7.1f} → {vb.get('kb_frame', 0):7.1f}{step}  {k}")
+    if a.get("pauses") and b.get("pauses"):
+        lines += ["", "the collector's stops with no profiler: number, ms a second, longest ms, over 5 ms"]
+        for k in ("young", "full"):
+            pa, pb = a["pauses"][k], b["pauses"][k]
+            lines.append(f"    {k}: {pa['n']} → {pb['n']}, {pa['ms_s']} → {pb['ms_s']}, {pa['max']} → {pb['max']}, {pa['over5']} → {pb['over5']}")
     return "\n".join(lines)
 
 
@@ -189,6 +279,8 @@ def measure(args):
         with sync_playwright() as p:
             browser, out["gpu"] = gpu.launch(p, args=["--enable-precise-memory-info"])
             page = browser.new_page(viewport={"width": 1280, "height": 720})
+            # (the performance test's minute as long as all the windows: past it the ride is built again)
+            page.add_init_script(f"window.perfTestMs = {int(1000 * (args.pauses + args.seconds + (args.heap or args.seconds) + 60))}")
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(url, timeout=300000)
             page.wait_for_function("() => window.perfTest && window.cityPage?.ride && !document.getElementById('menu').classList.contains('hidden')",
@@ -212,6 +304,12 @@ def measure(args):
                 out["ref"] = {**ref, "time": hm}
             page.evaluate(WATCH)
             page.wait_for_timeout(500)
+            if args.pauses:
+                page.evaluate(MARK)
+                browser.start_tracing(page=page, categories=["devtools.timeline", "v8", "disabled-by-default-v8.gc"])
+                page.wait_for_timeout(args.pauses * 1000)
+                w0 = page.evaluate(READ)
+                out["pauses"] = {**pauses(json.loads(browser.stop_tracing())["traceEvents"], w0["secs"]), "window": w0}
             cdp = page.context.new_cdp_session(page)
             cdp.send("Profiler.enable")
             cdp.send("Profiler.setSamplingInterval", {"interval": 200})
@@ -224,13 +322,14 @@ def measure(args):
             page.evaluate(MARK)
             cdp.send("HeapProfiler.startSampling", {"samplingInterval": 16384, "includeObjectsCollectedByMajorGC": True,
                                                     "includeObjectsCollectedByMinorGC": True})
-            page.wait_for_timeout(args.seconds * 1000)
+            page.wait_for_timeout((args.heap or args.seconds) * 1000)
             hprof = cdp.send("HeapProfiler.stopSampling")["profile"]
             w2 = page.evaluate(READ)
             browser.close()
     finally:
         server.shutdown()
-    out.update(errors=errors[:3], windows=[w1, w2], cpu=fold(cpu_items(cprof), w1["secs"]), heap=fold(heap_items(hprof), w2["secs"]))
+    items = heap_items(hprof)
+    out.update(errors=errors[:3], windows=[w1, w2], cpu=fold(cpu_items(cprof), w1["secs"]), heap=fold(items, w2["secs"]), layers=by_layer(items, w2))
     return out
 
 
@@ -239,6 +338,8 @@ def main(argv=None):
     ap.add_argument("--mode", choices=("drive", "fast"), default="drive")
     ap.add_argument("--trams", choices=("0", "1"), default="1")
     ap.add_argument("--seconds", type=float, default=12)
+    ap.add_argument("--heap", type=float, default=0, help="the heap window's seconds, --seconds without")
+    ap.add_argument("--pauses", type=float, default=0, help="seconds with no profiler first, the collector's pauses from a trace")
     ap.add_argument("--root", default=ROOT, help="the checkout whose page is served")
     ap.add_argument("--json", default="")
     ap.add_argument("--top", type=int, default=30)
