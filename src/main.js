@@ -391,7 +391,6 @@ function menuTexts() {
     from: data.stops[0].name, to: data.stops[data.stops.length - 1].name,
     km: (route.length / 1000).toFixed(1), stops: data.stops.length, trips: data.timetable.length,
   });
-  $('help').innerHTML = t('help');
 }
 $('attrib').textContent = data.attribution;
 // a deployed copy says which commit and data it is (tools/deploy.py's version.json, read by src/deployState.js; none

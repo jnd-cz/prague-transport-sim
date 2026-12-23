@@ -332,7 +332,7 @@ body #minimap { pointer-events: auto; cursor: zoom-in; }
 #routeMap strong span { display: block; color: #ffd24a; font-size: 14px; font-weight: 500; }
 #routeMap button { margin: 8px; padding: 8px 14px; cursor: pointer; color: inherit; background: #273731; border: 1px solid #62746a; border-radius: 6px; }
 #routeMap canvas { grid-column: 1 / -1; width: 100%; height: 100%; min-width: 0; min-height: 0; background: #18231f; }
-body.touch #help, body.touch:not(.touchMap) #minimap { display: none; }
+body.touch:not(.touchMap) #minimap { display: none; }
 body.touch #minimap { left: calc(var(--safeL) + var(--edge)); right: auto; top: calc(var(--safeT) + 68px); width: min(36vw,32vh,220px); height: auto; }
 body.touch #top { left: calc(var(--safeL) + var(--left) + 54px); width: var(--head); max-width: none; transform: none; justify-content: center;
   top: calc(var(--safeT) + 9px); gap: 4px; white-space: nowrap; flex-wrap: nowrap; }
@@ -368,3 +368,46 @@ body.flatDesk #pSheet .body { margin-bottom: 0; }
   body.touch #pSheet { bottom: calc(var(--floor) + var(--stripH) + 6px); left: var(--safeL); right: var(--safeR);
     height: min(340px, calc(100vh - var(--floor) - var(--stripH) - var(--safeT) - 66px)); }
 }
+
+/* The controls' help over the drive (#1469, src/controlsHelp.js) and the hint that names it for a ride's first seconds */
+#helpHint { position: fixed; left: 7vw; bottom: calc(var(--dashH) + 12px); font: 600 13px/1.2 system-ui, sans-serif; color: #e9e4d4; background: rgba(15,20,17,.8);
+  border: 1px solid rgba(255,255,255,.2); padding: 7px 12px; border-radius: 6px; pointer-events: auto; cursor: pointer; }
+body.chase #helpHint { left: 10px; }
+body.touch #helpHint { z-index: 6; top: calc(var(--safeT) + 62px); bottom: auto; left: calc(var(--safeL) + var(--left)); width: 46px; height: 46px; padding: 0; font-size: 22px; }
+#controlsHelp { box-sizing: border-box; width: min(1180px, 96vw); max-width: none; height: auto; max-height: 94dvh; margin: auto; padding: 0;
+  color: #eef4ee; background: #111b18; border: 1px solid #54635a; border-radius: 12px; overflow: hidden; }
+#controlsHelp[open] { display: flex; flex-direction: column; }
+#controlsHelp::backdrop { background: #070e0cba; }
+#controlsHelp header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px 8px 16px; border-bottom: 1px solid #2c3b34; flex: none; }
+#controlsHelp header strong { font-size: 17px; }
+#controlsHelp .tabs { display: flex; gap: 4px; }
+#controlsHelp button { color: inherit; background: #273731; border: 1px solid #62746a; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+#controlsHelp .tabs button[aria-pressed="true"] { background: #e9e4d4; color: #121614; }
+#controlsHelp .shut { margin-left: auto; }
+#controlsHelp .body { overflow: auto; padding: 14px 16px 16px; min-height: 0; }
+#controlsHelp h3 { font-size: 15px; margin: 14px 0 0; color: #fff; }
+#controlsHelp .keys { margin: 8px 0 0; }
+#controlsHelp .keys kbd { justify-self: start; align-self: start; }
+#controlsHelp kbd.first { background: #ffb43a; border-color: #ffb43a; color: #17201c; }
+#controlsHelp .dim { color: #aab4a6; font-size: 13px; }
+#controlsHelp svg { display: block; width: 100%; height: auto; margin: 0 auto; font-family: system-ui, sans-serif; }
+#controlsHelp svg.keyboard { max-width: 1100px; }
+#controlsHelp svg.phone { max-width: 600px; }
+#controlsHelp .key rect { fill: #17221e; stroke: #2f3d36; }
+#controlsHelp .key .cap { fill: #5f6d65; font-weight: 700; }
+#controlsHelp .key.used rect { fill: #33463e; stroke: #62746a; }
+#controlsHelp .key.used text { fill: #eef4ee; }
+#controlsHelp .key.first rect, #controlsHelp .pad circle.first { fill: #ffb43a; stroke: #ffd58d; }
+#controlsHelp .key.first text { fill: #17201c; }
+#controlsHelp .pad circle.first + text { fill: #17201c; }
+#controlsHelp .phone .frame { fill: #0a100e; stroke: #62746a; stroke-width: 2; }
+#controlsHelp .phone .glass { fill: #24363d; }
+#controlsHelp .phone .desk { fill: #6f7672; }
+#controlsHelp .phone .say { fill: #dfe9ec; }
+#controlsHelp .padBox { display: grid; grid-template-columns: 1fr minmax(300px, 1.5fr) 1fr; gap: 16px; align-items: center; }
+#controlsHelp .padBox .keys { grid-template-columns: auto 1fr; }
+@media (max-width: 860px) {
+  #controlsHelp .padBox { grid-template-columns: 1fr 1fr; align-items: start; }
+  #controlsHelp .padBox .pad { grid-column: 1 / -1; grid-row: 1; max-width: 420px; width: 100%; justify-self: center; }
+}
+@media (max-width: 520px) { #controlsHelp .padBox { grid-template-columns: 1fr; } }
