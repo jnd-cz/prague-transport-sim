@@ -2,14 +2,20 @@
 """One ZPS month per district: CURRENT's snapshot, otherwise the newest local month (#113).
 
     python -P -E tools/dtm_packages.py --check     # DTM below against the rule (OSM district boundaries)
+    python -I tools/dtm_packages.py --dates        # which month raw/dtm/, the city's index and DMVS have: before a refresh
     python -I tools/dtm_packages.py --fetch        # missing OPL/KR pairs from the monthly index into raw/dtm/
     python -I tools/dtm_packages.py --fetch --index FILE   # the same from a saved copy of the index
     python -I tools/dtm_packages.py --fetch --refresh      # also newer months: the older pair leaves raw/dtm/
     python -I tools/dtm_packages.py --fetch --dmvs --districts 539678,547387,547409   # JVF pairs from ČÚZK's DMVS
+    python -I tools/dtm_packages.py --fetch --dmvs --refresh   # newer months as JVF, where DMVS is ahead of the index
+
+**GeoPackage first, JVF where it is newer** (maintainer, 2026-12-23, #63): a refresh starts with `--dates`. The two
+formats hold the same survey (docs/research/dtm-download-formats.md), so the GeoPackages are taken unless DMVS has a
+newer month and we want it.
 
 **JVF from DMVS** (#715): the city's index lags with the GeoPackages (on 2026-12-02 the November month had none to
 download), while ČÚZK's DMVS lists every district's state as JVF, `VS_CZ010_MOMC_<district>_<yyyymmdd>_ZPS_OPL.jvf.zip`
-on the same download server (its public list of a region's state data: DMVS_LIST). `--dmvs` fetches the missing pairs
+on the same download server (its public list of a region's state data: dmvs_list). `--dmvs` fetches the missing pairs
 of the districts named (else DTM's) from its newest state. A district takes its GeoPackage pair where there is one and
 its JVF pair otherwise (`select_packages`); tools/gpkg.py reads a JVF package through tools/zps_jvf.py.
 """
@@ -44,6 +50,7 @@ BASE = "https://isdtmk.dtm-praha-sck.cz/api/istem/vydej/download/path/"
 NAME = re.compile(r"VS_CZ010_MOMC_(\d{6})_(\d{8})_ZPS_(OPL|KR)\.(?:gpkg|jvf)(?:\.zip)?$")
 DMVS = "https://dmvs.cuzk.gov.cz/api/rest/open-data/datove-sady/stavove/"   # (info, seznam-url: the portal's own calls)
 REGION = "CZ010"   # Hlavní město Praha
+HEADERS = {"Content-Type": "application/json", "Accept": "application/json, text/plain", "User-Agent": "tram-game-prototype/0.1"}
 LOG = logging.getLogger(__name__)
 
 
@@ -185,24 +192,54 @@ def check():
     return 0
 
 
+def local_months(folder):
+    """{district: {kind: months}} of the ZIPs in raw/dtm/, a JVF package's month like a GeoPackage's."""
+    have = {}
+    for f in Path(folder).glob("*.zip"):
+        if m := NAME.fullmatch(f.name):
+            have.setdefault(m[1], {}).setdefault(m[3], set()).add(m[2])
+    return have
+
+
+def table():
+    """The districts of the five lines' table (DTM)."""
+    return {d for ds in DTM.values() for d in ds}
+
+
+def drop_older(folder, prov, have, district, date):
+    """The months before `date` leave raw/dtm/ for a district whose pair of `date` is complete: their ZIPs, unzipped
+    packages and provenance, in both formats (a snapshot holds one month per district, snapshot_months)."""
+    if not all(date in have.get(district, {}).get(k, set()) for k in ("OPL", "KR")):
+        return
+    for kind in ("OPL", "KR"):
+        for old in sorted(d for d in have[district][kind] if d < date):
+            for form in ("gpkg", "jvf"):
+                stem = f"VS_CZ010_MOMC_{district}_{old}_ZPS_{kind}.{form}"
+                there = [p for p in (folder / f"{stem}.zip", folder / stem) if p.exists()]
+                for p in there:
+                    shutil.rmtree(p) if p.is_dir() else p.unlink()
+                prov["packages"].pop(f"{stem}.zip", None)
+                if there:
+                    print(f"{stem}.zip: replaced by {date}", flush=True)
+
+
 def fetch(root, index=None, refresh=False, opener=urllib.request.urlopen):
     """Missing OPL/KR pairs of DTM's districts, the index's newest month; each checked against the
     index's size and as a ZIP, written whole, with its URL and state in raw/dtm/provenance.json.
     index: a saved copy, {"02": [format entries], "03": [...]}, for when the API turns scripts away
     (2026-10-31: 502 to scripts for hours while a browser read it).
-    refresh: also every district whose local month is older than the index's newest. Once a district's
-    newer pair is complete, the older one (its ZIPs, unzipped packages and provenance) leaves raw/dtm/,
-    so a snapshot published from it holds one month per district; the older stays in the store and in
-    its snapshots (#63: the October 2026 state, the last before the JVF 1.5.0.2 switch)."""
+    refresh: every district raw/dtm/ holds too (the city has more than DTM's), and each whose local month is
+    older than the index's newest. Once a district's
+    newer pair is complete, the older one, GeoPackage or JVF, leaves raw/dtm/ (drop_older), so a snapshot
+    published from it holds one month per district; the older stays in the store and in its snapshots (#63:
+    the October 2026 state, the last before the JVF 1.5.0.2 switch)."""
     from atomic import replacing
-    root, have = Path(root), {}
+    root = Path(root)
     folder = root / "raw" / "dtm"
-    for f in folder.glob("*.gpkg.zip"):
-        m = NAME.fullmatch(f.name)
-        have.setdefault(m[1], {}).setdefault(m[3], set()).add(m[2])
+    have = local_months(folder)
     prov_path = folder / "provenance.json"
     prov = json.loads(prov_path.read_text(encoding="utf-8")) if prov_path.exists() else {"packages": {}}
-    districts = sorted({d for ds in DTM.values() for d in ds})
+    districts = sorted(table() | (have.keys() if refresh else set()))
     newest = {}  # (district, kind) -> the index's newest month
     for code, kind in (("02", "OPL"), ("03", "KR")):
         if index:
@@ -222,6 +259,11 @@ def fetch(root, index=None, refresh=False, opener=urllib.request.urlopen):
             if not (m := NAME.fullmatch(name)) or m[1] != district or m[3] != kind or not name.endswith(".zip"):
                 raise ValueError(f"district {district}: unexpected package name {name}")
             newest[(district, kind)] = m[2]
+            if m[2] in local and not (folder / name).exists():
+                continue  # (the month is there as JVF: the same survey)
+            if not e["kod_stazeni"]:
+                raise ValueError(f"{name}: listed without a download code (as every GeoPackage on 2026-12-07): wait, or "
+                                 "see --dates for DMVS")
             url = BASE + e["kod_stazeni"]
             record = {"url": url, "index": INDEX.format(code) + (" (saved copy)" if index else ""), "state": e["platnost"],
                       "size": int(e["velikost"])}
@@ -250,43 +292,15 @@ def fetch(root, index=None, refresh=False, opener=urllib.request.urlopen):
     if refresh:  # (only a complete newer pair replaces the older: selection never mixes months)
         for district in districts:
             new = {newest.get((district, k)) for k in ("OPL", "KR")}
-            if len(new) != 1 or None in new or not all(new <= have.get(district, {}).get(k, set()) for k in ("OPL", "KR")):
-                continue
-            date = new.pop()
-            for kind in ("OPL", "KR"):
-                for old in sorted(d for d in have[district][kind] if d < date):
-                    stem = f"VS_CZ010_MOMC_{district}_{old}_ZPS_{kind}.gpkg"
-                    for p in (folder / f"{stem}.zip", folder / stem):
-                        if p.is_dir():
-                            shutil.rmtree(p)
-                        elif p.exists():
-                            p.unlink()
-                    prov["packages"].pop(f"{stem}.zip", None)
-                    print(f"{stem}.zip: replaced by {date}", flush=True)
+            if len(new) == 1 and None not in new:
+                drop_older(folder, prov, have, district, new.pop())
     write(prov_path, prov, replacing)
 
 
-def fetch_dmvs(root, districts=None, opener=urllib.request.urlopen):
-    """Missing OPL/KR pairs of `districts` (else DTM's) as JVF, from DMVS's newest state of the region: its list of
-    the region's state data (DMVS_LIST), each package checked as a ZIP and written whole, with its URL and state in
-    raw/dtm/provenance.json. A district that has a pair of either format is left as it is."""
-    from atomic import replacing
-    root = Path(root)
-    folder = root / "raw" / "dtm"
-    folder.mkdir(parents=True, exist_ok=True)
-    have = {}
-    for f in folder.iterdir():
-        if (m := NAME.fullmatch(f.name)) and (f.name.endswith(".zip") or f.is_dir()):
-            have.setdefault(m[1], set()).add(m[3])
-    want = sorted(set(districts) if districts else {d for ds in DTM.values() for d in ds})
-    todo = [d for d in want if not {"OPL", "KR"} <= have.get(d, set())]
-    if not todo:
-        print("every district named has a pair: nothing to fetch")
-        return
-    headers = {"Content-Type": "application/json", "Accept": "application/json, text/plain", "User-Agent": "tram-game-prototype/0.1"}
-
+def dmvs_list(opener=urllib.request.urlopen):
+    """(the newest state DMVS lists for the region, "2026-11-30", its packages' links): the portal's own two calls."""
     def post(what, body):
-        req = urllib.request.Request(DMVS + what, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
+        req = urllib.request.Request(DMVS + what, data=json.dumps(body).encode("utf-8"), headers=HEADERS, method="POST")
         with opener(req, timeout=120) as r:
             return r.read().decode("utf-8")
     info = json.loads(post("info", {"isDtmk": [REGION]}))
@@ -294,18 +308,42 @@ def fetch_dmvs(root, districts=None, opener=urllib.request.urlopen):
     if not dates:
         raise ValueError(f"DMVS lists no state data of {REGION}")
     date = max(dates)
-    urls = post("seznam-url", {"isDtmk": [REGION], "vyhotoveno": date, "datumOd": date, "datumDo": None, "obsah": None,
-                               "momc": None, "obce": None}).split()
+    return date, post("seznam-url", {"isDtmk": [REGION], "vyhotoveno": date, "datumOd": date, "datumDo": None, "obsah": None,
+                                     "momc": None, "obce": None}).split()
+
+
+def fetch_dmvs(root, districts=None, refresh=False, opener=urllib.request.urlopen):
+    """Missing OPL/KR pairs of `districts` (else DTM's) as JVF, from DMVS's newest state of the region: its list of
+    the region's state data (dmvs_list), each package checked as a ZIP and written whole, with its URL and state in
+    raw/dtm/provenance.json. A district that has a pair of either format is left as it is; with `refresh` only one
+    whose pair is as new, and the older pair leaves raw/dtm/ once the newer is complete (drop_older)."""
+    from atomic import replacing
+    root = Path(root)
+    folder = root / "raw" / "dtm"
+    folder.mkdir(parents=True, exist_ok=True)
+    have = local_months(folder)
+    for f in folder.iterdir():   # (an unzipped package without its ZIP counts too)
+        if f.is_dir() and (m := NAME.fullmatch(f.name)):
+            have.setdefault(m[1], {}).setdefault(m[3], set()).add(m[2])
+    want = sorted(set(districts) if districts else table() | (have.keys() if refresh else set()))
+    todo = [d for d in want if refresh or not {"OPL", "KR"} <= have.get(d, {}).keys()]
+    if not todo:
+        print("every district named has a pair: nothing to fetch")
+        return
+    date, urls = dmvs_list(opener)
+    month = date.replace("-", "")
     prov_path = folder / "provenance.json"
     prov = json.loads(prov_path.read_text(encoding="utf-8")) if prov_path.exists() else {"packages": {}}
     for district in todo:
+        if refresh and all(max(have.get(district, {}).get(k, {""})) >= month for k in ("OPL", "KR")):
+            continue
         for kind in ("OPL", "KR"):
             url = next((u for u in urls if (m := NAME.fullmatch(u.rsplit("/", 1)[-1])) and m[1] == district and m[3] == kind
                         and u.endswith(".jvf.zip")), None)
             if url is None:
                 raise ValueError(f"district {district}: DMVS lists no ZPS_{kind} JVF of {date}")
             name = url.rsplit("/", 1)[-1]
-            with opener(urllib.request.Request(url, headers={"User-Agent": headers["User-Agent"]}), timeout=600) as r:
+            with opener(urllib.request.Request(url, headers={"User-Agent": HEADERS["User-Agent"]}), timeout=600) as r:
                 content = r.read()
             with replacing(folder / name, "wb") as f:
                 f.write(content)
@@ -315,7 +353,47 @@ def fetch_dmvs(root, districts=None, opener=urllib.request.urlopen):
             prov["packages"][name] = {"url": url, "index": DMVS + "seznam-url (ČÚZK DMVS, public state data of " + REGION + ")",
                                       "state": date, "size": len(content)}
             write(prov_path, prov, replacing)
+            have.setdefault(district, {}).setdefault(kind, set()).add(NAME.fullmatch(name)[2])
             print(f"{name}: {len(content):,} bytes", flush=True)
+        if refresh:
+            drop_older(folder, prov, have, district, NAME.fullmatch(name)[2])
+            write(prov_path, prov, replacing)
+
+
+def dates(root, opener=urllib.request.urlopen):
+    """Before a refresh (#63): the month raw/dtm/ has for each district it holds and DTM names, the newest one each source offers as whole
+    pairs that can be downloaded, and which source that speaks for. Downloads no package. Returns {source: {month:
+    districts}}."""
+    out = {"raw/dtm/": local_months(Path(root) / "raw" / "dtm")}
+    districts = sorted(table() | out["raw/dtm/"].keys())
+    for form in ("GPKG", "JVF"):
+        out[f"Geoportál {form}"] = {}
+    for code, kind in (("02", "OPL"), ("03", "KR")):
+        with opener(INDEX.format(code), timeout=120) as r:
+            rows = [f for row in json.load(r) for f in row["formats"]]
+        for e in rows:
+            if e["format"] in ("GPKG", "JVF") and e["kod_stazeni"] and (m := NAME.fullmatch(e["soubor_nazev"])) and m[3] == kind:
+                out[f"Geoportál {e['format']}"].setdefault(m[1], {}).setdefault(kind, set()).add(m[2])
+    out["DMVS JVF"] = {}
+    for u in dmvs_list(opener)[1]:
+        if (m := NAME.fullmatch(u.rsplit("/", 1)[-1])) and u.endswith(".jvf.zip"):
+            out["DMVS JVF"].setdefault(m[1], {}).setdefault(m[3], set()).add(m[2])
+    found = {}
+    print(f"The newest whole pair (OPL and KR) of our {len(districts)} districts, by its month:")
+    for source, have in out.items():
+        months = found[source] = {}
+        for d in districts:
+            pair = have.get(d, {}).get("OPL", set()) & have.get(d, {}).get("KR", set())
+            month = max(pair, default="none")
+            months[month] = months.get(month, 0) + 1
+        print(f"  {source:<15} " + ", ".join(f"{k}: {n}" for k, n in sorted(months.items())))
+    oldest = {source: min(("" if k == "none" else k) for k in months) for source, months in found.items()}
+    if oldest["Geoportál GPKG"] >= oldest["DMVS JVF"]:
+        print("GeoPackages are as new as DMVS: take them (--fetch --refresh)" if oldest["Geoportál GPKG"] > oldest["raw/dtm/"]
+              else "raw/dtm/ has the newest month")
+    else:
+        print("DMVS is ahead of the GeoPackages: wait for them, or take JVF (--fetch --dmvs --refresh)")
+    return found
 
 
 def write(path, prov, replacing):
@@ -327,9 +405,12 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     if "--check" in sys.argv:
         sys.exit(check())
-    if "--fetch" in sys.argv and "--dmvs" in sys.argv:
+    if "--dates" in sys.argv:
+        dates(Path(__file__).resolve().parent.parent)
+    elif "--fetch" in sys.argv and "--dmvs" in sys.argv:
         fetch_dmvs(Path(__file__).resolve().parent.parent,
-                   sys.argv[sys.argv.index("--districts") + 1].split(",") if "--districts" in sys.argv else None)
+                   sys.argv[sys.argv.index("--districts") + 1].split(",") if "--districts" in sys.argv else None,
+                   refresh="--refresh" in sys.argv)
     elif "--fetch" in sys.argv:
         fetch(Path(__file__).resolve().parent.parent, sys.argv[sys.argv.index("--index") + 1] if "--index" in sys.argv else None,
               refresh="--refresh" in sys.argv)

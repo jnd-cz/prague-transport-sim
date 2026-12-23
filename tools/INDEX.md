@@ -66,6 +66,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `dsm_spikes.py` (-P -E): The surface model's narrow spikes along the tram tracks: where a pole, a mast or a lamp may stand (#277).
 - `dtm.py` (-P -E): Import the Prague Digital Technical Map (DTM, open part: ZPS) along a built line. · docs/review.md › Survey ground
 - `dtm_di.py` (-P -E): Acquire and report district DI set 7, without importing it into the world (#61). · DATA.md › Transport infrastructure (DI set 7)
+- `dtm_months.py` (-P -E): A newer month of the street survey against the one in raw/dtm/,… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
 - `dtm_packages.py` (-P -E): One ZPS month per district: CURRENT's snapshot, otherwise the… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
 - `dtm_points.py` (-P -E)
 - `dtm_schema.py` (-I): Inspect and compare DTM download schemas without changing the sour… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
@@ -181,6 +182,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `sound_lists.py` (-I): The sound events, loops and parameters (#528) from src/audio.js into docs/vehicles.md, so the docs cannot drift.
 - `sources.py` (-I): Sources per layer, in fallback order, and the provenance every built file carries (#10). · docs/world-build.md › Facts in data/truth.json
 - `speed_survey.py` (-P -E): What the OSM tram ways say about speed along each built line, for the speed limits and signs (#211).
+- `spot_heights.py` (-P -E): The built ground against the survey's spot heights, which the build never reads (#63).
 - `stairs_levels_review.py` (-P -E): Stairs whose survey outline lies at one level where IPR's lidar has a flight: measured per line, and some of each
 - `stairs_review.py` (-P -E): The survey's stairs as the ground draws them: measured per line, and the worst for the u… · docs/review.md › Working with answers
 - `step_inputs.py` (-I): A build step's input that may be missing (#701). · docs/world-build.md › The city's steps

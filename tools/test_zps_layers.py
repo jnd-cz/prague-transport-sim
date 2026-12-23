@@ -19,6 +19,7 @@ class Layers(unittest.TestCase):
         self.assertEqual(zl.classify("Dopravni#010000000503_Provozní_plocha_pozemní_komunikace"), "road")
         self.assertEqual(zl.classify("010000001503_Dělící_pás"), "median")
         self.assertIsNone(zl.classify("Stavby#010000017303_Rampa"))
+        self.assertIsNone(zl.classify("Společné#ZPS#010000038103_Rozestavěná_plocha"))   # (JVF 1.5.0.2, #63)
         with self.assertRaises(ValueError) as e:
             zl.classify("Dopravni#010000009903_Nová_vrstva")
         self.assertIn("010000009903", str(e.exception))

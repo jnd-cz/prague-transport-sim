@@ -16,20 +16,24 @@ What the GeoPackage has, the conversion writes:
 - a layer per object type, named `Kategorie#Skupina#<code>_<Název>` with spaces as underscores and the name's first
   letter capital (the object type's `ObjektovyTypNazev` carries `code_base` and `code_suffix`);
 - the attributes, every leaf under a record's `AtributyObjektu` by its local name: empty is None, the dates are their
-  day (`DatumVkladu`, `DatumZmeny`), the identifiers and names text (TEXT), true and false 1 and 0, the rest numbers
-  where they read as one;
+  day (`DatumVkladu`, `DatumZmeny`), the identifiers, names and what the GeoPackage keeps as written (a point's number,
+  a height's label) text as it stands (TEXT), true and false 1 and 0, the rest numbers where they read as one;
 - the geometry: a point (`Bod3D`) and a line (`Linie3D`) in 3D, an area (`Plocha2D`) as a 2D polygon with its holes
   (the GeoPackage's areas are 2D; JVF's 3D outline of an area, `Obvod3D`, is left out as the GeoPackage leaves it).
 
-Against the GeoPackage of the same district (Praha 13: October's GeoPackage, November's JVF from DMVS; `--compare`):
-every layer by name (50 areas, 83 of lines and points); of the records unchanged between the two months (the same ID
-and DatumZmeny: 23,125 areas, 70,068 lines and points) every geometry the same to 1 mm. The attributes the tools read
-(UrovenUmisteniObjektuZPS, TridaPresnostiVyska) the same but where the GeoPackage has none: 132 points of water
-mains' connections that JVF puts at level -1 (the tools read none as 0). Other differences, read by no tool: the
-areas' `ZpusobPorizeniZPS` (not in JVF's areas), empty texts as '' or none, a day of `DatumVkladu`, codes of
-`StavObjektu` and `Dimenze` on some technical points.
+Against the GeoPackage of the same district and month (Praha 1, 2026-11-30, `--compare`, #63): sets 1 to 3 have the same
+141 layers, 492,141 records and IDs, and every geometry the same to 1 mm; the attributes are the same but for four
+descriptions of points and the `StavObjektu` of two utility connections. Between two months the schema itself moved with
+JVF 1.5.0.2, in the GeoPackages too: areas lost `ZpusobPorizeniZPS` (no tool reads it), utility connections lost
+`ZpusobPorizeniTI` and got a level (UrovenUmisteniObjektuZPS), which October's leaves out and the tools read as 0.
+
+**The GeoPackage's dates are a day early** (#63, Praha 1's detail points, set 1, both formats of the state 2026-11-30):
+it holds the UTC day of a time that JVF writes in local time, so a date entered as midnight falls on the day before
+(all 640,716 dates of 320,358 records follow that). The conversion keeps JVF's day, the true one; `--compare` takes a
+GeoPackage's day one earlier as the same. No tool reads the survey's dates.
 """
 import argparse
+import datetime
 import hashlib
 import os
 import sqlite3
@@ -40,7 +44,8 @@ import xml.etree.ElementTree as ET
 
 RECORDS = ("ZaznamObjektu", "ZaznamObjektuRefV")   # (tools/dtm_di.py RECORDS: JVF 1.4 and 1.5.0.2)
 GEOM = {"Bod3D": "POINT", "Linie3D": "LINESTRING", "Plocha2D": "POLYGON"}
-TEXT = {"IDZmeny", "ICS", "PopisObjektu", "IDEditora", "VkladOsoba", "ZmenaOsoba", "OznaceniCyklostezky"}
+TEXT = {"IDZmeny", "ICS", "PopisObjektu", "IDEditora", "VkladOsoba", "ZmenaOsoba", "OznaceniCyklostezky",
+        "CisloBodu", "VyskaNaTerenu"}   # (set 1, the detail points: '000000000000003' and '219.60' are no numbers, #63)
 DATES = {"DatumVkladu", "DatumZmeny"}
 SRS = 5514
 
@@ -63,9 +68,9 @@ def value(tag, text):
     """An attribute's value as the GeoPackage holds it."""
     if text is None or text.strip() == "":
         return None
-    text = text.strip()
     if tag in TEXT:
         return text
+    text = text.strip()
     if tag in DATES:
         return text[:10]
     if text in ("true", "false"):   # (xs:boolean: the GeoPackage's 1 and 0)
@@ -248,30 +253,48 @@ def gpkg_of(path):
 
 def compare(jvf, gpkg_path):
     """A JVF package against a GeoPackage of the same district (another month, maybe): per layer the records of each,
-    those with an ID in both, of them unchanged (the same DatumZmeny) and of those how many have the same attributes and
-    the same geometry (to 1 mm)."""
+    those with an ID in both, of them unchanged (the same IDZmeny and DatumZmeny, _same_day) and of those how many have
+    the same attributes (_same_value) and the same geometry (to 1 mm); and how many of them differ in each attribute."""
     import gpkg
     a, b = gpkg_of(jvf), gpkg_path
     la, lb = gpkg.layers(a), gpkg.layers(b)
-    rows, tot = [], {"layers": 0, "jvf": 0, "gpkg": 0, "both": 0, "unchanged": 0, "same attributes": 0, "same geometry": 0}
+    rows, differ, tot = [], {}, {"layers": 0, "jvf": 0, "gpkg": 0, "both": 0, "unchanged": 0, "same attributes": 0, "same geometry": 0}
     for name in sorted(set(la) | set(lb)):
         fa = {f["ID"]: f for f in gpkg.features(a, name)} if name in la else {}
         fb = {f["ID"]: f for f in gpkg.features(b, name)} if name in lb else {}
         both = set(fa) & set(fb)
-        same_t = [i for i in both if fa[i].get("DatumZmeny") == fb[i].get("DatumZmeny")]
+        same_t = [i for i in both if fa[i].get("IDZmeny") == fb[i].get("IDZmeny")
+                  and _same_day(fa[i].get("DatumZmeny"), fb[i].get("DatumZmeny"))]
         attrs = geoms = 0
         for i in same_t:
             x, y = dict(fa[i]), dict(fb[i])
             gx, gy = x.pop("geom"), y.pop("geom")
             x.pop("object_id", None)
             y.pop("object_id", None)
-            attrs += x == y
+            names = [k for k in sorted(set(x) | set(y)) if not _same_value(k, x.get(k), y.get(k))]
+            for k in names:
+                differ[k] = differ.get(k, 0) + 1
+            attrs += not names
             geoms += _same_geom(gx, gy)
         rows.append((name, len(fa), len(fb), len(both), len(same_t), attrs, geoms, la.get(name, {}).get("type"), lb.get(name, {}).get("type")))
         tot["layers"] += 1
         for k, v in zip(("jvf", "gpkg", "both", "unchanged", "same attributes", "same geometry"), rows[-1][1:7]):
             tot[k] += v
-    return rows, tot
+    return rows, tot, differ
+
+
+def _same_day(jvf, gpkg):
+    """A date of the JVF and of the GeoPackage: the same day, or the GeoPackage's one earlier (it holds the UTC day)."""
+    if not jvf or not gpkg:
+        return (jvf or None) == (gpkg or None)
+    return (datetime.date.fromisoformat(jvf[:10]) - datetime.date.fromisoformat(gpkg[:10])).days in (0, 1)
+
+
+def _same_value(tag, jvf, gpkg):
+    """An attribute alike in both: a date by _same_day, an empty text as none."""
+    if tag in DATES:
+        return _same_day(jvf, gpkg)
+    return (None if jvf == "" else jvf) == (None if gpkg == "" else gpkg)
 
 
 def _same_geom(a, b, tol=0.001):
@@ -299,13 +322,15 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     if a.compare:
-        rows, tot = compare(*a.compare)
+        rows, tot, differ = compare(*a.compare)
         print("| layer | JVF | GeoPackage | ID in both | unchanged | same attributes | same geometry |\n|---|---|---|---|---|---|---|")
         for name, na, nb, both, same_t, attrs, geoms, ta, tb in rows:
             if na != nb or same_t != attrs or same_t != geoms or ta != tb:
                 print(f"| {name} | {na} {ta or ''} | {nb} {tb or ''} | {both} | {same_t} | {attrs} | {geoms} |")
         print(f"all {tot['layers']} layers: JVF {tot['jvf']} records, GeoPackage {tot['gpkg']}, an ID in both {tot['both']}, "
               f"unchanged {tot['unchanged']}, of them the same attributes {tot['same attributes']}, the same geometry {tot['same geometry']}")
+        if differ:
+            print("attributes that differ, in how many records: " + ", ".join(f"{k} {n}" for k, n in sorted(differ.items(), key=lambda d: -d[1])))
         return 0
     import gpkg
     for p in a.packages:
