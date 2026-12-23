@@ -53,6 +53,15 @@ class Marks(unittest.TestCase):
         short = M.stretch(tracks(run=[1, 0, -1, -1, 1, 1]), self.P, (380.0, 0.0), (399.0, 0.0), reach=M.ONE)
         self.assertEqual(short, {1: [[180.0, 199.0]]})
 
+    def test_a_mark_of_one_track_is_one_way_on_the_track_its_ends_lie_on(self):
+        # (a branch leaves 0 at its end: both lie within ONE m of a point just past the switch)
+        T = tracks(run=[0, 0, -1, -1, 1, 1])
+        for a, b in (((150.0, 0.0), (260.0, 0.0)), ((260.0, 0.0), (150.0, 0.0))):
+            got = M.stretch(T, self.P, a, b, reach=M.ONE)
+            self.assertAlmostEqual(sum(hi - lo for v in got.values() for lo, hi in v), 110.0, delta=0.5)
+            self.assertNotIn(2, got)
+            self.assertNotIn(3, got)
+
     def test_via_points_choose_the_way(self):
         direct = M.stretch(self.T, self.P, (150.0, 0.0), (399.0, 0.5), reach=M.ONE)
         self.assertEqual(sorted(direct), [0, 1])

@@ -2432,7 +2432,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     squares that may have taught the readers), and two blind readings agree within 0.3 m on nine in ten of the borders
     both have. One in seven of the second reading's borders was not in the first, and of 11 answered changes of surface
     4 were read, 4 were read as no change and 3 were hidden: no border read does not mean none is there.
-  - **The two tracks can differ** (a rebuilt track beside an old one): a reading is of the track its strip follows.
+  - **The two tracks can differ** (a rebuilt track beside an old one): a reading is of the track its strip follows. Of
+    208 stretches of double track looked at for the other one, 169 have it the same, 5 not, on 34 it cannot be told.
 - **OSM's `surface` on the tram ways agrees where it exists** (metres, extract of `raw/`): of the setts read for sure
   1,520 of 1,710 are `sett` or `cobblestone`, of the panels 535 of 630 `concrete`. Asphalt and cast concrete are
   not told apart in it either (2,460 and 290 m of the asphalt read).

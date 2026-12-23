@@ -7,7 +7,8 @@ grassed-track list covers, without a line or a stop's name.
 
 A mark's two ends are points in the city frame. Each names the tracks within REACH m of it: both tracks of a double
 track by default (the maintainer, 2026-12-01: a mark holds on both tracks unless it names one), with `reach` ONE m the
-one track the point lies on. The mark covers the way between its ends on each of those tracks, the way trams run
+one track the point lies on, by one way only: the shortest between the tracks nearest the ends (at a switch two tracks
+lie within ONE m, and a way back round a loop is another track's). The mark covers the way between its ends on each of those tracks, the way trams run
 there (`way`: over the graph's passes, never against a one-way track), by its `via` points where the way is not the
 only one. A way longer than SLACK times the ends' distance apart and MARGIN m more is not the mark's: it left by a
 junction and came round.
@@ -20,6 +21,7 @@ from collections import defaultdict
 import math
 
 import shapely
+from shapely.ops import substring
 
 import edge_lists
 from graph_routes import shortest_way
@@ -56,39 +58,69 @@ def way(T, passes, a, b, bound):
     return best and best[1]
 
 
-def stretch(T, passes, a, b, via=(), reach=REACH):
-    """{edge: [[from, to], ...]}: the mark between points a and b on every track within `reach` of them, each the way
-    trams run on it (from a to b on one track of a double track, from b to a on the other), through the `via` points
-    in order."""
-    out = defaultdict(list)
-    chain = [a, *via, b]
+def _ways(T, passes, a, b, via, reach):
+    """[(its length and 20 m for each metre its points lie beside it, from b to a?, [[edge, dir, from, to], ...])]: the
+    way trams run from each track within `reach` of a point, through the `via` points in order, to the other."""
+    chain, out = [a, *via, b], []
     bound = SLACK * sum(math.dist(p[:2], q[:2]) for p, q in zip(chain, chain[1:])) + MARGIN
+    off = lambda c, p: T.lines[c[0]].distance(shapely.Point(p[:2]))  # noqa: E731
     for pts in (chain, chain[::-1]):
         ends = [near(T, p, reach) for p in pts]
         if not all(ends):
             continue
         for start in ends[0]:
             # the way from this track through the nearest of each next point's tracks, leg by leg
-            legs, at, total = [], start, 0.0
-            for cands in ends[1:]:
+            legs, at, total, aside = [], start, 0.0, off(start, pts[0])
+            for p, cands in zip(pts[1:], ends[1:]):
                 best = None
                 for c in cands:
                     w = way(T, passes, at, c, bound - total)
                     if w is not None:
                         n = sum(abs(x[3] - x[2]) for x in w)
-                        if best is None or n < best[0]:
-                            best = (n, w, c)
+                        score = n + (20 * off(c, p) if reach <= ONE else 0.0)
+                        if best is None or score < best[0]:
+                            best = (score, n, w, c)
                 if best is None:
                     legs = None
                     break
-                total += best[0]
-                legs.append(best[1])
-                at = best[2]
-            for w in legs or ():
-                for e, _, t0, t1 in w:
-                    if abs(t1 - t0) > 0:
-                        out[e].append([min(t0, t1), max(t0, t1)])
+                total += best[1]
+                aside += off(best[3], p)
+                legs.extend(best[2])
+                at = best[3]
+            if legs:
+                out.append((total + 20 * aside, pts is not chain, legs))
+    return out
+
+
+def stretch(T, passes, a, b, via=(), reach=REACH):
+    """{edge: [[from, to], ...]}: the mark between points a and b on every track within `reach` of them, each the way
+    trams run on it (from a to b on one track of a double track, from b to a on the other), through the `via` points
+    in order; with `reach` ONE m the best one of them."""
+    out, ways = defaultdict(list), _ways(T, passes, a, b, via, reach)
+    for _, _, legs in [min(ways, key=lambda w: w[0])] if ways and reach <= ONE else ways:
+        for e, _, t0, t1 in legs:
+            if abs(t1 - t0) > 0:
+                out[e].append([min(t0, t1), max(t0, t1)])
     return {e: _merged(v) for e, v in out.items()}
+
+
+def along(T, legs):
+    """[(x, y), ...] of a way ([[edge, dir, from, to], ...])."""
+    pts = [p[:2] for e, _, t0, t1 in legs if t0 != t1 for p in substring(T.lines[e], t0, t1).coords]
+    return [p for p, q in zip(pts, [None, *pts]) if q is None or math.dist(p, q) > 0.01]
+
+
+def one_track(T, passes, pts):
+    """The line of the one track points on it name, in their order ([(x, y), ...]); [] where no way joins two of them."""
+    out = []
+    for a, b in zip(pts, pts[1:]):
+        ways = _ways(T, passes, a, b, (), ONE)
+        if not ways:
+            return []
+        _, back, legs = min(ways, key=lambda w: w[0])
+        got = along(T, legs)
+        out += [p for p in (got[::-1] if back else got) if not out or math.dist(p, out[-1]) > 0.01]
+    return out
 
 
 def _merged(spans):

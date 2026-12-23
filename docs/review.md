@@ -173,7 +173,8 @@ city on 2026-12-23, 2,336 of 10 m and more. A card opens on the flat photo with 
 track and, outside it, what `tools/style_reading.py` read there on the same photo. **A reading is a suggestion**: the
 first answer writes nothing. "As read" is offered only where every style read against the built one was read for sure
 and is trusted: 90 % of at least five of the maintainer's own earlier answers read so were that style, whatever was
-built there (asphalt is not: it is mistaken for closely laid setts). It writes the stretches it names and no more. It is
+built there (asphalt is not: it is mistaken for closely laid setts), and where the other track of a double track was seen
+to be the same: an answer holds on both tracks of such a piece, and on a piece of one track on that one alone. It writes the stretches it names and no more. It is
 never offered against an earlier answer of the maintainer: such a card says which answer lies there. **A key means one
 thing on every card**: 1 unsure, 2 setts, 3 asphalt, 4 panels, 5 grass, 6 open ballast, 7 "say it in the note", 8 as
 read, 9 all as built; a card without the answer has not the key (`keys` of a card). A line's set lists the readings
@@ -185,7 +186,8 @@ marks, or a style with its two ends placed on the map (the answer's button, then
 that lies elsewhere.
 `?line=city&review=reports/review/city-track-pieces.json` is the city's set by rule and sample, a class the built
 style with the read one. `--import` takes the answers into `data/truth.json` `trackPieces` as exact pieces ("as read"
-one for each style read, a sweep one for each of its pieces), which `tools/track_styles.py` lays as marked over every
+one for each style read, a sweep one for each of its pieces), each with the points of every track it is laid on (`ends`;
+two placed points are carried to the piece's own tracks), which `tools/track_styles.py` lays as marked over every
 other section (`exact`). "Unsure" takes no other answer back, and the import names every answer it leaves out: a card
 no set holds any more, a reading that has changed. The sets are cut from the built styles: write them again after a rebuild that moves the
 styles; the readings (`reports/review/track-style-readings.json`) are kept by place and need no new reading.

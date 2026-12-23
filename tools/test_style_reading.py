@@ -83,6 +83,13 @@ class Pieces(unittest.TestCase):
         self.assertEqual([s for _, _, s, _ in runs], ["paved", "grass"])
         self.assertAlmostEqual(runs[0][1], 40.0, delta=0.3)
 
+    def test_how_the_other_track_looks_along_a_stretch(self):
+        r = R.Reading([LineString([(0, 0), (100, 0)])], {0: [[0, 100, "setts", "sure", ""]]}, {0: [[0, 40, "same"], [40, 60, "differs"], [60, 80, "same"]]})
+        t = LineString([(0, 0), (100, 0)])
+        self.assertEqual([r.twin(t, 5, 35), r.twin(t, 30, 55), r.twin(t, 65, 95), r.twin(t, 65, 80)], ["same", "differs", "unseen", "same"])
+        p = {"style": "grass", "tracks": [t, LineString([(0, 3), (100, 3)])]}
+        self.assertEqual((R.compared([p], r)[0]["twin"], R.compared([{**p, "tracks": [t]}], r)[0]["twin"]), ("differs", None))
+
     def test_a_reading_is_cleaned_of_slivers_and_a_tram_between(self):
         got = R.cleaned([[0, 2, "embedded", "sure"], [2, 40, "grass", "sure"], [40, 50, "unreadable", "sure"], [50, 60, "grass", "likely"],
                          [60, 90, "paved", "sure"], [90, 100, "setts", "likely"]])

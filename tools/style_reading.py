@@ -18,6 +18,10 @@ first screen's two rides, the five lines, the other routes by their trips, then 
 end to end over the row, a style of the build (`READ`), or `paved` (flat paving, its kind not seen), `unreadable`
 (hidden) or `other`; `sure` or `likely`. The last line of a row wins.
 
+A strip follows one track of a double track, and an answer on a card is laid on both. reports/style-reading/twins.jsonl
+says how the other track beside a stretch looks: {"strip": 12, "from": 3.0, "to": 40.5, "other": "same" | "differs" |
+"unseen"}, by whoever looked at it on the same strip; only a stretch whose other track is the same is offered on both.
+
 **--keep** writes them by place, metres along each strip, into reports/review/track-style-readings.json, whatever graph
 comes next, with how they stand to the maintainer's answers (`judged`): a third of the answers, by squares of SQUARE m,
 may teach the readers what a style looks like (`teaches`); the readings are judged on the rest. A reading is offered
@@ -431,8 +435,8 @@ def on_strips(got, d):
 class Reading:
     """The readings by place: what was read of the track at a point, whichever graph the point is on."""
 
-    def __init__(self, strips_, runs):
-        self.lines, self.runs, self.seen = strips_, runs, Seen()
+    def __init__(self, strips_, runs, twins=None):
+        self.lines, self.runs, self.seen, self.twins = strips_, runs, Seen(), twins or {}
         for k, ln in enumerate(strips_):
             if k in runs:
                 for s, x, y, hx, hy in samples(ln, 1.0):
@@ -447,6 +451,16 @@ class Reading:
         k, s, off = got
         a, b, style, sure, why = min(self.runs[k], key=lambda r: max(r[0] - s, s - r[1], 0.0))   # (the first of two that meet at s)
         return (style, sure, why, off) if max(a - s, s - b) <= 0.6 else None
+
+    def twin(self, line, a, b):
+        """How the other track looks beside a track from a to b m along it: "same", "differs", "unseen" (said so, or not
+        looked at): the worst of what was said along it."""
+        said = set()
+        for s, *q in samples(line, 1.0):
+            if a + 0.5 <= s <= b - 0.5 or b - a < 2.0 and a <= s <= b:
+                got = self.seen.near(*q)
+                said.add(next((w for p, r, w in self.twins.get(got[0], ()) if p - 1.5 <= got[1] <= r + 1.5), "unseen") if got else "unseen")
+        return "differs" if "differs" in said else "same" if said == {"same"} else "unseen"
 
     def along(self, line, step=0.5):
         """[[from, to, style, sure], ...] read along a line, m from its start; style None where nothing was read."""
@@ -597,7 +611,8 @@ def outcome(built, runs):
 def compared(ps, reading):
     """Each built piece (tools/style_pieces.py `pieces`) with what was read of it: [{"track", "runs", "paved", "outcome",
     "sure"}]: `runs` (`cores`) in metres along its track number `track`, of a double track the one nearer a strip's axis (the
-    readers were asked about that one); `paved` the share read as flat paving, its kind seen or not."""
+    readers were asked about that one); `twin` how the other track looks along what was read otherwise than built, None
+    of a single track (`Reading.twin`); `paved` the share read as flat paving, its kind seen or not."""
     out = []
     for p in ps:
         best = None
@@ -611,7 +626,9 @@ def compared(ps, reading):
         runs = cleaned(raw)
         how, sure = outcome(p["style"], runs)
         paved = sum(v for k, v in shares(raw).items() if k in ("paved", "embedded", "setts", "panels"))
-        out.append({"track": best[1], "runs": cores(raw), "paved": round(paved, 2), "outcome": how, "sure": sure})
+        said = {reading.twin(p["tracks"][best[1]], *r[:2]) for r in cores(raw) if against(p["style"], r)} if len(p["tracks"]) > 1 else None
+        twin = said and ("differs" if "differs" in said else "unseen" if "unseen" in said else "same")
+        out.append({"track": best[1], "runs": cores(raw), "twin": twin or None, "paved": round(paved, 2), "outcome": how, "sure": sure})
     return out
 
 
@@ -655,7 +672,12 @@ def keep(answers=None, root=ROOT, out=OUT, log=print):
     folder, mine = os.path.join(out, "read"), os.path.join(out, "mine")
     got, first = read_rows(folder, d, log), read_rows(folder, d, lambda *a: None, again=False)
     second = read_rows(mine, d, log) if os.path.isdir(mine) else {}
-    runs = on_strips(got, d)
+    runs, twins = on_strips(got, d), {}
+    path = os.path.join(out, "twins.jsonl")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            for r in map(json.loads, f):
+                twins.setdefault(r["strip"], []).append([r["from"], r["to"], r["other"]])
     _, _, T, read = SP.load(root)
     ev, F = evidence(T, read("truth.json"), Frame(), root, answers), Frame()
     lines = [s["line"] for s in d["strips"]]
@@ -664,7 +686,8 @@ def keep(answers=None, root=ROOT, out=OUT, log=print):
                      "strip [from, to, style, sure, why not seen] in metres. Readings, not facts: the build does not use them.",
             "flight": d["flight"], "flown": FLOWN.get(d["flight"], ""), "agreement": tally(marks),
             "strips": [{"tier": s["tier"], "line": [[round(x, 1), round(y, 1)] for x, y in s["line"].simplify(0.05).coords],
-                        "length": round(s["line"].length, 1), "runs": runs[k]} for k, s in enumerate(d["strips"]) if k in runs]}
+                        "length": round(s["line"].length, 1), "runs": runs[k],
+                        **({"twins": twins[k]} if k in twins else {})} for k, s in enumerate(d["strips"]) if k in runs]}
     head = json.dumps({k: v for k, v in body.items() if k != "strips"}, ensure_ascii=False, indent=1)[:-2]
     with replacing(os.path.join(root, KEPT), "w", encoding="utf-8", newline="\n") as f:
         f.write(head + ',\n "strips": [\n' + ",\n".join("  " + json.dumps(s, ensure_ascii=False, separators=(",", ":")) for s in body["strips"]) + "\n ]\n}\n")
@@ -695,13 +718,14 @@ def kept(root=ROOT):
         return None
     with open(path, encoding="utf-8") as f:
         body = json.load(f)
-    lines, runs = [], {}
+    lines, runs, twins = [], {}, {}
     for k, s in enumerate(body["strips"]):
         ln = LineString(s["line"])
         lines.append(ln)
         z = ln.length / s["length"]    # (the line kept to 0.1 m is some cm shorter or longer than the strip read)
         runs[k] = [[a * z, b * z, *q] for a, b, *q in s["runs"]]
-    return Reading(lines, runs), body
+        twins[k] = [[a * z, b * z, w] for a, b, w in s.get("twins", ())]
+    return Reading(lines, runs, twins), body
 
 
 def calibration(marks, log=print):
