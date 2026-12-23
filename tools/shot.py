@@ -302,6 +302,9 @@ def capture(browser, root, line, s, view, output, timeout, pose=None, target=Non
                       await g.update(pts, g.reach(window.scene?.fog.far ?? 950));
                       g.drain();
                     }''')
+                # (what stands on the drawn tiles comes in files of its own after their ground, src/tileObjects.js: waited for,
+                # or a picture now and then held a place without its trees, tracks and buildings, #1234)
+                page.wait_for_function('() => window.tileObjects?.settled ?? true', timeout=remaining())
                 # the small things drawn near the camera (src/nearbatch.js, #610) refill only once the camera has moved a
                 # tenth of their range: refilled round the captured camera before the drawn frame, so the picture does not
                 # hold where the camera was before it (#689)
