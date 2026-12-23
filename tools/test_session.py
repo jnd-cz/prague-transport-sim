@@ -336,6 +336,23 @@ class Merge(unittest.TestCase):
         with self.assertRaises(SystemExit):
             session.merge(708, run=Fake(branches=""))
 
+    def test_from_inside_the_issues_own_worktree_nothing_changes(self):
+        """#735, 2026-12-21 (#1465): the PR was merged, the worktree removed, and the next command had no folder to run
+        in: the branch, the label, the remote branch and main's pull were left."""
+        sub = os.path.join(self.tmp.name, "tools")
+        os.mkdir(sub)
+        merged = [{"number": 744, "state": "MERGED"}]
+        for how in (mock.patch.object(session, "ROOT", self.tmp.name), mock.patch.object(session.os, "getcwd", lambda: sub)):
+            for do, prs in ((session.merge, [self.pr()]), (session.finish, merged)):
+                r = Fake(branches="708-stops-with-drive", prs=prs)
+                with how, self.assertRaises(SystemExit) as e:
+                    do(708, run=r)
+                self.assertIn("From the main checkout: python -I tools/session.py " + do.__name__ + " 708", str(e.exception))
+                self.assertFalse(r.ran("gh", "pr", "merge") or r.ran("gh", "pr", "ready") or r.ran("git", "worktree", "remove"))
+        beside = self.tmp.name + "-b"  # (a folder whose name begins with the worktree's is not inside it)
+        with mock.patch.object(session, "ROOT", beside), mock.patch.object(session.os, "getcwd", lambda: beside):
+            session.finish(708, run=Fake(branches="708-stops-with-drive", prs=merged), out=lambda s: None)
+
     def test_each_check_counts_by_its_newest_run(self):
         """#923: the PR text's check failed three times and then passed; the merge stopped on the old runs (#976)."""
         def run(conclusion, at, status="COMPLETED"):

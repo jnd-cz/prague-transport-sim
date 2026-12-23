@@ -146,10 +146,23 @@ def prs_of(n, branch, run=run):
     return [p for p in every if (p.get("headRefName") or "").startswith(f"{n}-")]
 
 
+def not_inside(wt, cmd, n):
+    """Stop before anything changes where this process stands in the worktree it is about to remove, or runs its copy of
+    this file: the commands after the removal have no folder to run in (#735)."""
+    if not wt or not os.path.isdir(wt):
+        return
+    real = lambda p: os.path.normcase(os.path.realpath(p))  # noqa: E731
+    for at in (os.getcwd(), ROOT):
+        if (real(at) + os.sep).startswith(real(wt) + os.sep):
+            raise SystemExit(f"session: {cmd} removes {wt}, and this runs inside it: nothing is changed. "
+                             f"From the main checkout: python -I tools/session.py {cmd} {n}")
+
+
 def finish(n, discard=False, run=run, out=print, named=None):
     """named: the branch, where the issue has two (--branch)."""
     branch = branch_of(n, run, named)
     wt = worktree_of(n, branch, named, run)
+    not_inside(wt, "finish", n)
     rest = [b for b in branches_of(n, run) if b != branch]  # (another branch of the issue: its session keeps the label)
     prs = prs_of(n, branch, run)
     if not any(p["state"] == "MERGED" for p in prs) or any(p["state"] == "OPEN" for p in prs):
@@ -383,6 +396,7 @@ def merge(n, discard=False, run=run, out=print, named=None):
     wt = worktree_of(n, branch, named, run)
     if not branch:
         raise SystemExit(f"session: no local branch of #{n}")
+    not_inside(wt, "merge", n)
     prs = json.loads(run("gh", "pr", "list", "--head", branch, "--state", "open", "--json",
                          "number,title,isDraft,mergeable,statusCheckRollup")[0] or "[]")
     if len(prs) != 1:
