@@ -75,6 +75,7 @@ KINDS = [
                  "src/announcementPacks.js",
                  "src/perf.js", "src/gfx.js", "src/autoscale.js", "src/trafficAuto.js", "src/between.js", "src/groundFile.js", "src/groundWorker.js",
                  "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js", "src/loading.js", "src/hud.js",
+                 "src/chips.js", "src/controlsHelp.js", "src/overlays.js",
                  "src/panel.js", "src/panel.css", "src/help.js", "src/i18n.js", "src/touch.js", "src/gamepad.js",
                  "src/pedals.js", "src/pedalMenu.js",
                  "src/localFiles.js", "src/packagesMenu.js", "src/menu.js", "src/keys.js", "src/report.js", "src/deployState.js", "src/debugOverlay.js", "src/inspect.js",
@@ -97,6 +98,7 @@ KINDS = [
                     "src/trackGraph.js", "src/graphRoute.js", "src/trackPlace.js", "src/switchRadio.js", "src/routeFile.js", "src/edgeLists.js", "src/placementAlong.js",
                     "src/edgeLimits.js", "tools/edge_limits.py", "tools/test_edge_limits.py", "tools/edge_limits_ref.js",  # (the limits a route reads, #1056)
                     "src/cityLists.js", "src/junction.js", "src/lineJunctions.js",
+                    "src/hypot.js", "tools/test_hypot.py",  # (the steps' lengths with no garbage, #1481)
                     "src/footways.js", "tools/test_footways.py",  # (the walkers' footways from the tiles, #1192)
                     "src/networkFeed.js", "tools/test_repeat.py"),  # (the tiles' network layers at fixed steps; a seed repeats, #1304)
      f"--checks {SEEDED} on every line, seeds 1-5, --compare; the tram or the autopilot: also test_traction, "
@@ -316,6 +318,7 @@ FOCUS = [
     (("src/cityLandmarks.js",), ("landmarks",)),
     (("src/traffic.js", "src/cityTraffic.js"), ("traffic_scenes",)),
     (("src/input.js", "src/keys.js"), ("touch", "gamepad")),
+    (("src/hud.js", "src/chips.js", "src/controlsHelp.js", "src/overlays.js", "src/keys.js"), ("drive_screen", "menu")),
     (("src/pedals.js", "src/pedalMenu.js"), ("gamepad", "menu")),
     (TRAM, ("traction", "electric", "drives")),
 ]

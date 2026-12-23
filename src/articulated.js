@@ -37,13 +37,15 @@
 // line and logs its angle of attack beyond it (`attack`, rad). A pivot off its bogie's middle is taken on the track at
 // its s: on an 18 m curve that is 2 cm outside the chord between the axles, where it really is.
 
+import { hyp, hyp3 } from './hypot.js';
+
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const len = (d) => Math.hypot(d[0], d[1], d[2]);
+const len = (d) => hyp3(d[0], d[1], d[2]);
 const unit = (d) => { const l = len(d) || 1e-9; return [d[0] / l, d[1] / l, d[2] / l]; };
 // the heading (as src/consist.js: atan2(east, -north) of the forward axis) and the climb of a forward axis
 const yawOf = (u) => Math.atan2(u[0], -u[1]);
-const pitchOf = (u) => Math.atan2(u[2], Math.hypot(u[0], u[1]));
+const pitchOf = (u) => Math.atan2(u[2], hyp(u[0], u[1]));
 const axis = (yaw, pitch) => [Math.sin(yaw) * Math.cos(pitch), -Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch)];
 const clamp = (x, m) => (m == null ? x : Math.max(-m, Math.min(m, x)));
 const TURNS = ['free', 'limited', 'fixed'];
@@ -66,6 +68,8 @@ export function gearOf(type) {
   });
   const order = raw.map((_, i) => i).sort((a, b) => raw[a].centre - raw[b].centre), index = new Map(order.map((i, n) => [i, n]));
   const gear = { bogies: order.map((i) => raw[i]), rests: rests.map((r) => r.map((x) => ({ ...x, bogie: index.get(x.b) })).sort((a, b) => a.at - b.at)) };
+  // (each bogie's supports, [support, its section], front to rear)
+  gear.of = gear.bogies.map((_, i) => gear.rests.flatMap((r, k) => r.filter((x) => x.bogie === i).map((x) => [x, k])));
   GEAR.set(type, gear);
   return gear;
 }
@@ -141,18 +145,40 @@ export function gearProblems(type) {
   return bad.length ? bad : plan(type).problems;
 }
 
+// (points of the track asked for and let go at once: `at` may write into the array it is given, `at(s, out)`, or return its
+// own; what is kept is asked for without one, #1481)
+const AT_A = [0, 0, 0, 0], AT_B = [0, 0, 0, 0], AT_C = [0, 0, 0, 0];
+
 // The s of the point at chord distance d from point K (its s estimate sK) on the track: behind it (dir -1) or ahead (+1)
 function chord(at, K, sK, d, dir = -1) {
   let s = sK + dir * d;
   for (let i = 0; i < 8; i++) {
-    const p = at(s), e = Math.hypot(p[0] - K[0], p[1] - K[1], p[2] - K[2]) - d;
+    const p = at(s, AT_C), e = hyp3(p[0] - K[0], p[1] - K[1], p[2] - K[2]) - d;
     if (Math.abs(e) < 1e-6) break;
     s -= dir * e; // (the chord grows about as fast as the arc)
   }
   return s;
 }
 // the track's forward axis at s over a wheelbase
-const trackAxis = (at, s, wb) => unit(sub(at(s + wb / 2), at(s - wb / 2)));
+const trackAxis = (at, s, wb) => unit(sub(at(s + wb / 2, AT_A), at(s - wb / 2, AT_B)));
+
+// Where a unit's first section stands, into `out` { x, y, z (its middle), yaw }: placeUnit's sections[0], for what reads
+// nothing else of the pose (the bodies the traffic's rules read, #1481). A type of one section on two supports (the T3) by
+// placeUnit's own sums, with nothing made; any other by placeUnit.
+export function placeBody(type, sFront, at, out) {
+  const r = gearOf(type).rests[0];
+  if (type.sections.length !== 1 || r.length !== 2) {
+    const q = placeUnit(type, sFront, at).sections[0];
+    out.x = q.p[0]; out.y = q.p[1]; out.z = q.p[2]; out.yaw = q.yaw;
+    return out;
+  }
+  const s1 = sFront - r[0].at, p1 = at(s1, AT_A), s2 = chord(at, p1, s1, r[1].at - r[0].at), p2 = at(s2, AT_B);
+  const x = p1[0], y = p1[1], z = p1[2], dx = x - p2[0], dy = y - p2[1], dz = z - p2[2], l = hyp3(dx, dy, dz) || 1e-9;
+  const S = type.sections[0], d = r[0].at - (S.from + S.to) / 2, ux = dx / l, uy = dy / l;
+  out.x = x + ux * d; out.y = y + uy * d; out.z = z + (dz / l) * d;
+  out.yaw = Math.atan2(ux, -uy);
+  return out;
+}
 
 // A unit of `type` on the track (at(s) -> [x, y, height, roll]) with its front coupler face at sFront. Returns
 //   sections [{ p: [x, y, z] (the middle of from..to), yaw, pitch, roll }]
@@ -280,9 +306,8 @@ function place(type, P, sFront, shift, at) {
   }
   const sOfRest = (x, k) => sOf.get(x) ?? sAt(sec[k], x.at);
   const bogies = g.bogies.map((b, i) => {
-    const rs = [];
-    R.forEach((r, k) => r.forEach((x) => { if (x.bogie === i) rs.push([x, k]); }));
-    const s = b.joint !== undefined && !pinned(J[b.joint]) ? (sOfRest(...rs[0]) + sOfRest(...rs[1])) / 2 : centreS(rs[0][0], sOfRest(...rs[0]));
+    const rs = g.of[i];
+    const s = b.joint !== undefined && !pinned(J[b.joint]) ? (sOfRest(rs[0][0], rs[0][1]) + sOfRest(rs[1][0], rs[1][1])) / 2 : centreS(rs[0][0], sOfRest(rs[0][0], rs[0][1]));
     const rel = wrap(yawOf(trackAxis(at, s, b.wheelbase)) - yawOf(sec[b.sec].u));
     const yaw = b.turn === 'fixed' ? 0 : b.turn === 'limited' ? clamp(rel, b.maxAngle) : rel;
     // a held section's pivot against the track's point at its s
@@ -290,7 +315,7 @@ function place(type, P, sFront, shift, at) {
     for (const [x, k] of rs) {
       if (!sec[k].held) continue;
       const p = point(sec[k], x.at), c = at(sOfRest(x, k));
-      off = Math.max(off, Math.hypot(p[0] - c[0], p[1] - c[1]));
+      off = Math.max(off, hyp(p[0] - c[0], p[1] - c[1]));
     }
     return { s, yaw, attack: rel - yaw, off };
   });
