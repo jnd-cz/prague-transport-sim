@@ -10,9 +10,9 @@ Written 23 December 2026 for [#1488](https://github.com/jnd-cz/prague-transport-
 
 ## Text
 
-> Dobrý den, pracuji na počítačovém simulátoru pražských tramvají a chci, aby se T3SUCS se zrychlovačem (výzbroj TR 37) chovala co nejvěrněji. Prošel jsem dokumentaci ČKD, učebnici DPP, starší diskuse tady i na Tram-fóru a změřil jednu jízdu na lince 23. Pár věcí mi ale pořád chybí. Poradí někdo, kdo T3 se zrychlovačem řídil nebo opravoval?
+> Dobrý den, pracuji na počítačovém simulátoru pražských tramvají a chci, aby se T3SUCS se zrychlovačem (výzbroj TR 37) chovala co nejvěrněji. Prošel jsem dokumentaci ČKD, učebnici DPP, starší diskuse tady i na Tram-fóru a změřil jednu jízdu s T2R 6003 na lince 23. Pár věcí mi ale pořád chybí. Poradí někdo, kdo T3 se zrychlovačem řídil nebo opravoval?
 >
-> 1. Na záznamu z jízdy je vidět, že brzda těsně před zastavením, asi od 12 km/h, zesílí zhruba o polovinu. To řidič došlápne hlouběji, nebo čelisti zaberou samy?
+> 1. Na záznamu z jízdy s T2R je vidět, že brzda těsně před zastavením, asi od 12 km/h, zesílí zhruba o polovinu. To řidič došlápne hlouběji, nebo čelisti zaberou samy?
 > 2. Když na rovině nechám brzdu jen na 3. stupni, zastaví vůz úplně, nebo se bude dál plazit?
 > 3. Jaký sklon udrží samotný první stupeň čelisťové brzdy (odparkováno, jízda ještě nezadaná), prázdný a plný vůz?
 > 4. Na kterém stupni se s plným vozem brzdí dolů třeba Trojskou?
