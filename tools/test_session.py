@@ -16,10 +16,11 @@ import session  # noqa: E402
 class Fake:
     """A runner that records the commands and answers the reads."""
 
-    def __init__(self, issue=None, branches="", prs=None, dirty="", stacked=None, worktrees=""):
+    def __init__(self, issue=None, branches="", prs=None, dirty="", stacked=None, worktrees="", merged_tree="other"):
         self.issue = issue or {"title": "Checks: the stops check rides with the drive", "state": "OPEN",
                                "labels": [{"name": "lane:tooling"}, {"name": "agent:claude"}]}
         self.branches, self.prs, self.dirty, self.seen, self.stacked = branches, prs or [], dirty, [], stacked or []
+        self.merged_tree = merged_tree  # (git merge-tree's answer; main's own tree is "main")
         self.worktrees = worktrees  # (git worktree list --porcelain)
 
     def __call__(self, *cmd, cwd=session.ROOT, check=True):
@@ -37,6 +38,10 @@ class Fake:
             return json.dumps(self.stacked if "--base" in cmd else self.prs), 0
         if cmd[:3] == ("git", "status", "--short"):
             return self.dirty, 0
+        if cmd[:2] == ("git", "merge-tree"):
+            return self.merged_tree, int(self.merged_tree.startswith("conflict"))
+        if cmd[:2] == ("git", "rev-parse"):
+            return "main", 0
         return "", 0
 
     def ran(self, *head):
@@ -256,6 +261,18 @@ class Finish(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 session.finish(708, run=r)
             self.assertFalse(r.ran("git", "worktree", "remove") or r.ran("git", "branch", "-D"), prs)
+
+    def test_a_pr_a_batch_took_counts_as_merged_where_main_holds_it(self):
+        """#735: #1231, #1235, #1240 and #1246 went in through #1248 and were closed; finish refused each."""
+        closed = [{"number": 1231, "state": "CLOSED"}]
+        r = Fake(branches="708-stops-with-drive", prs=closed, merged_tree="main")
+        session.finish(708, run=r, out=lambda s: None)
+        self.assertEqual(r.ran("git", "branch", "-D")[0][-1], "708-stops-with-drive")
+        for tree, prs in (("other", closed), ("conflict", closed), ("main", closed + [{"number": 2, "state": "OPEN"}]), ("main", [])):
+            r = Fake(branches="708-stops-with-drive", prs=prs, merged_tree=tree)
+            with self.assertRaises(SystemExit, msg=(tree, prs)):
+                session.finish(708, run=r)
+            self.assertFalse(r.ran("git", "worktree", "remove") or r.ran("git", "branch", "-D"), (tree, prs))
 
     def test_untracked_files_stop_it_until_discard(self):
         r = Fake(branches="708-stops-with-drive", prs=[{"number": 744, "state": "MERGED"}], dirty="?? reports/708/")

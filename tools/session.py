@@ -20,7 +20,7 @@ mergeable, a check of its has not passed, or the worktree holds changed or untra
 you have looked).
 
 finish (for a PR merged another way): once the branch's PR is merged, the worktree, the local branch and the agent's label go. It refuses while
-the PR is not merged, and while the worktree holds changed or untracked files: it lists them, and --discard removes
+the PR is not merged (a closed one counts as merged where main holds all the branch changed: a batch's PR took it), and while the worktree holds changed or untracked files: it lists them, and --discard removes
 the worktree with them after you have looked.
 
 An issue with two branches (two PRs) refuses both until --branch names one; the agent's label then stays until the
@@ -158,6 +158,13 @@ def not_inside(wt, cmd, n):
                              f"From the main checkout: python -I tools/session.py {cmd} {n}")
 
 
+def all_on_main(branch, run=run):
+    """Whether main holds everything the branch changed: merging it into origin/main as it is now changes no file."""
+    run("git", "fetch", "-q", "origin", "main")
+    tree, bad = run("git", "merge-tree", "--write-tree", "origin/main", branch, check=False)
+    return not bad and tree.splitlines()[:1] == [run("git", "rev-parse", "origin/main^{tree}")[0]]
+
+
 def finish(n, discard=False, run=run, out=print, named=None):
     """named: the branch, where the issue has two (--branch)."""
     branch = branch_of(n, run, named)
@@ -165,9 +172,11 @@ def finish(n, discard=False, run=run, out=print, named=None):
     not_inside(wt, "finish", n)
     rest = [b for b in branches_of(n, run) if b != branch]  # (another branch of the issue: its session keeps the label)
     prs = prs_of(n, branch, run)
-    if not any(p["state"] == "MERGED" for p in prs) or any(p["state"] == "OPEN" for p in prs):
+    # (a PR closed because a batch's PR took it, #1231 through #1248: its work is on main all the same, #735)
+    through = bool(branch) and bool(prs) and all(p["state"] == "CLOSED" for p in prs) and all_on_main(branch, run)
+    if not (through or any(p["state"] == "MERGED" for p in prs)) or any(p["state"] == "OPEN" for p in prs):
         raise SystemExit(f"session: {branch or f'#{n} (no local branch)'} has no merged PR or an open one "
-                         f"({prs or 'none'}): nothing is removed")
+                         f"({prs or 'none'}), and main does not hold its work: nothing is removed")
     gone = []
     if wt and os.path.isdir(wt):
         dirty, _ = run("git", "status", "--short", cwd=wt)
