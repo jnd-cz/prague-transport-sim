@@ -1147,13 +1147,26 @@ class ClaimTest(unittest.TestCase):
         return {"kind": self.KIND, "gb": gb, "wall": wall, "rc": 0, **kw}
 
     def claim(self, lines, records, secs=8580, wide=2):
-        return rebuild.claim_gb(lines, True, rebuild.stages_gb(lines), rebuild.held_gb(self.KIND, secs, records), wide)
+        return rebuild.claim_gb(lines, True, rebuild.stages_gb(lines), rebuild.held_gb(secs, records), wide)
 
     def test_a_full_run_claims_what_full_runs_held_not_the_grounds_that_fit_now(self):
-        records = [self.rec(29.6), self.rec(34.2), self.rec(3.7, wall=660), self.rec(40.0, rc=1), self.rec(50.0, kind="rebuild.py")]
+        records = [self.rec(29.6), self.rec(34.2), self.rec(3.7, wall=660), self.rec(40.0, rc=1), self.rec(50.0, kind="ground_place.py --all")]
         self.assertAlmostEqual(rebuild.stages_gb(self.LINES), 6.6 + 12.3 + 11.9 + 12.5 + 5.4 + 3.0)
         self.assertEqual(self.claim(self.LINES, records), 34.2)  # (26 before: 13 GB for each of the 2 that fit beside a job)
         self.assertEqual(self.claim(self.LINES, records, wide=5), 34.2)  # (whatever is free as it is queued)
+
+    def test_the_queue_gets_the_claim_whatever_the_options(self):
+        """#735's review: the history had whole runs of `--parallel` alone, so `--from X` or a plain run claimed the
+        steps' peaks added up, 51.7 GB. Here from the command line to what HeavyJob is given."""
+        records = [self.rec(34.2), self.rec(1.0, kind=None), self.rec(27.1, kind="rebuild.py --from")]
+        with mock.patch.object(rebuild, "ALL_LINES", tuple(self.LINES)), \
+                mock.patch.object(rebuild, "expect", lambda lines, par, median: 8580), \
+                mock.patch.object(rebuild, "names", lambda: {"ground_mesh"}):
+            for argv in (["--parallel"], [], ["--from", "ground_mesh"], ["--force", "--parallel"], self.LINES):
+                got = rebuild.turn(argv, records)
+                self.assertEqual((got["share"]["gb"], got["expect"]), (34.2, 8580), argv)
+                self.assertGreaterEqual(got["share"]["cores"], 1)
+            self.assertEqual(rebuild.turn(["9"], records)["share"]["gb"], 28.8)
 
     def test_without_a_whole_run_it_claims_its_steps_peaks_and_without_those_the_old_reckoning(self):
         self.assertEqual(self.claim(self.LINES, [self.rec(3.7, wall=660)]), 51.7)

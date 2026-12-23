@@ -841,10 +841,12 @@ def stages_gb(lines):
     return max(max(tops) + MESH_GB, sum(grounds) + sum(beside), *alone)
 
 
-def held_gb(kind, secs, records, last=10):
-    """The most the last whole runs of this kind held at a look (heavy.py --history); None without one. A run the step
-    cache cut short held little and says nothing of a whole one: under half of `secs`, the whole run's time."""
-    got = [r["gb"] for r in records if r.get("kind") == kind and r.get("rc") == 0 and r.get("gb")
+def held_gb(secs, records, last=10):
+    """The most the last whole rebuilds held at a look (heavy.py --history), whatever their options (the stages after
+    the lines' own steps, which hold the most, are the same with --parallel, --from or neither); None without one. A
+    run the step cache cut short held little and says nothing of a whole one: under half of `secs`, the whole run's
+    time. The most of the ten and not their middle: a claim too large waits longer, one too small loses the build."""
+    got = [r["gb"] for r in records if (r.get("kind") or "").split(" ")[0] == "rebuild.py" and r.get("rc") == 0 and r.get("gb")
            and r.get("wall", 0) >= 0.5 * (secs or 0)]
     return max(got[-last:], default=None)
 
@@ -857,6 +859,22 @@ def claim_gb(lines, par, stages, held, wide):
     from ground_mesh import PEAK_GB
     known = [g for g in (stages, held) if g]
     return round(max(2.5 * (len(lines) if par else 1), PEAK_GB, min(known) if known else GROUND_GB * wide), 1)
+
+
+def turn(argv, records=None):
+    """What a rebuild with these arguments asks of the queue: {"share", "expect"} for its HeavyJob."""
+    from baseline_store import expected, history, kind_of
+    from sysinfo import city_street_cores, workers
+    lines, par, _ = args(argv)
+    records = history() if records is None else records
+    # (its expected time from a full run's steps, for the queue and its time rule, #815)
+    secs = expect(lines, par, expected(kind_of(["rebuild.py", *argv]), records))
+    try:
+        stages = stages_gb(lines)
+    except (OSError, ValueError, KeyError):  # (no raw/: the build itself says so, as in expect())
+        stages = None
+    gb = claim_gb(lines, par, stages, held_gb(secs, records), workers(GROUND_GB, most=len(lines)))
+    return {"share": {"gb": gb, "cores": max(city_street_cores(), (os.cpu_count() or 2) // 2)}, "expect": secs}
 
 
 def args(argv):
@@ -984,22 +1002,11 @@ def main():
 if __name__ == "__main__":
     if args(sys.argv[1:]) is None:
         main()  # (prints the usage and exits: no turn in the queue for that)
-    from baseline_store import HeavyJob, expected, history, kind_of
+    from baseline_store import HeavyJob
     from board import check_rebuild_label
     check_rebuild_label("rebuild", warn_only=True)  # (a local rebuild is fine; its publish needs the label, #280)
-    lines, par, _ = args(sys.argv[1:])
     CACHE = stepcache.Cache(ROOT, stepcache.machine_dir())
-    # (its expected time from a full run's steps, for the queue and its time rule, #815)
-    secs = expect(lines, par, expected(kind_of(sys.argv)))
     # (waits its turn among the heavy jobs, and the nightly baseline for it; a build: beside counts and other builds
     # while its memory and half the cores fit, #728, #702)
-    from sysinfo import city_street_cores, workers
-    try:
-        stages = stages_gb(lines)
-    except (OSError, ValueError, KeyError):  # (no raw/: the build itself says so, as in expect())
-        stages = None
-    gb = claim_gb(lines, par, stages, held_gb(kind_of(sys.argv), secs, history()), workers(GROUND_GB, most=len(lines)))
-    with HeavyJob("rebuild", share={"gb": gb,
-                                    "cores": max(city_street_cores(), (os.cpu_count() or 2) // 2)},
-                  expect=secs):
+    with HeavyJob("rebuild", **turn(sys.argv[1:])):
         main()
