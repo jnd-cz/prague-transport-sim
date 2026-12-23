@@ -201,11 +201,12 @@ Each is a line on [#733](https://github.com/jnd-cz/prague-transport-sim/issues/7
 
 ## Open
 
-Two forums were read for these on the same day: [k-report](forums/k-report.md) ([second](forums/k-report-2.md) and [third round](forums/k-report-3.md)) and [Tram-fórum](forums/tram-forum.md) ([second round](forums/tram-forum-2.md), [other types](forums/tram-forum-3-types.md), [signals and network](forums/tram-forum-4-network.md)). A workshop
+Two forums were read for these on the same day: [k-report](forums/k-report.md) ([second](forums/k-report-2.md) and [third round](forums/k-report-3.md), [other cities](forums/k-report-4-cities.md)) and [Tram-fórum](forums/tram-forum.md) ([second round](forums/tram-forum-2.md), [other types](forums/tram-forum-3-types.md), [signals and network](forums/tram-forum-4-network.md)). A workshop
 technician there gives 220 A for drive step 1 and 140, 170, 210, 250, 340 A for the brake steps. The rest goes to k-report as a
 [post](forums/post-t3-cs.md).
 
-1. **Step 1 at 220 or 240 A.** 03 says 220, the test sheet 26 recommends 240 at 26 V.
+1. **Step 1 at 220 or 240 A: both occur.** 03 says 220, the test sheet 26 recommends 240 at 26 V. The electronic regulator that Prague's cars had by 2010
+   is set to 220, 232, 244 or 256 A ([k-report, 2010](https://www.k-report.net/discus/archiv2010/48/24410-archiv-1.html#POST1703354)). Which setting is usual is not known.
 2. **LO from step 3 or step 5.** 24 p. 15 against 16 p. 6 and the schema. A stop on step 3 or 4 on a level track in a T3SUCS shows it:
    the car either stops on its shoes or creeps.
    Two forum writers who know the circuit say the **first** stage comes in when the accelerator is back at its 3rd finger
