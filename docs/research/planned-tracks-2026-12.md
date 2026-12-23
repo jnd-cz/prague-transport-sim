@@ -1,6 +1,6 @@
 # Tram lines being built, their stops, and the plans after them (December 2026, #1499)
 
-Five tram lines are being built in Prague and are due to open between June 2027 and 2028. This note says what open data
+Five tram lines are being built in Prague and are due to open between June 2027 and the end of 2028. This note says what open data
 knows of their tracks, stops and heights, how sure each stop's place is, and what could be drawn of the plans after
 them. Asked for by the maintainer on 2026-12-23. The work is #1499.
 
@@ -14,7 +14,7 @@ them. Asked for by the maintainer on 2026-12-23. The work is #1499.
   come close to the ones ROPID states.
 - **The survey** (DI, the technical map's transport layer) has none of it yet, except 80 m of double track between the
   museums. The November edition adds nothing.
-- **Of the later plans** about 24 km run along streets of today that a tram can climb, so they could be drawn on the
+- **Of the later plans** about 27 km run along streets of today that a tram can climb, so they could be drawn on the
   heights we have.
 
 ## The sources
@@ -24,7 +24,7 @@ them. Asked for by the maintainer on 2026-12-23. The work is #1499.
 | IPR, Metropolitan Plan, transport lines (`MPP_CUR_MPP_600_DI_TRASY_L`, `kapitola` = 622) | 64 lines of 50 named projects: 72.6 km planned or being built (`stav` 2), 25.7 km of land reserve (`stav` 3) | one axis for a double track, no heights, no stops, no switches | CC BY 4.0 |
 | OSM (our pinned extract of 2026-11-04) | each track, some platforms and stops, planned opening dates | nothing says what it was drawn from; no stops for Strahov or on Václavské náměstí | ODbL |
 | ROPID, [Nové tramvajové tratě](https://pid.cz/wp-content/uploads/system/TT2026-28/kniha_tram150t_web.pdf) (2025, 52 pages) | a map of each of the five lines with its stops, their names, the side a platform is on, lengths, tracks, the lines that will run | platform lengths; the maps are small | CC BY 4.0 |
-| ROPID, [line development 2022-2032](https://pid.cz/rozvoj-linek-2022-2032/) | the same for later lines, among them [Bohnice](https://pid.cz/wp-content/uploads/system/LV2022-32/LV2022-32_B03.pdf) and [Suchdol](https://pid.cz/wp-content/uploads/system/LV2022-32/LV2022-32_B13.pdf) | maps of 2021, known stops lie 7-78 m off on them | CC BY 4.0 |
+| ROPID, [line development 2022-2032](https://pid.cz/rozvoj-linek-2022-2032/) | the same for later lines, among them [Bohnice](https://pid.cz/wp-content/uploads/system/LV2022-32/LV2022-32_B03.pdf), [Suchdol](https://pid.cz/wp-content/uploads/system/LV2022-32/LV2022-32_B13.pdf) and [Motol-Vypich](https://pid.cz/wp-content/uploads/system/LV2022-32/LV2022-32_B15.pdf) | maps of 2021, known stops lie 7-78 m off on them | CC BY 4.0 |
 | Today's bus stops (PID's timetable) | the stops that keep their name and place | only where a bus stops there now | CC BY 4.0 |
 
 **How exact the plan's axis is.**
@@ -53,15 +53,16 @@ With `outSR=4326` and `tools/geo.py` `Frame().xy(lat, lon)` it is right.
 
 ## The five lines
 
-Dates are the newest stated. The sources differ, and construction dates move.
+Dates are the newest stated, most of them from October 2026. ROPID's book of 2025 has earlier ones. Construction dates
+move.
 
 | Line | Length | Building since | Opening | Trams |
 |---|---:|---|---|---|
 | Václavské náměstí and Muzeum | 0.75 km | May 2024 | [end of June 2027](https://www.expats.cz/czech-news/article/rails-return-wenceslas-square-tram-tracks-reconnect-after-46-years) | 6, 14, 29, later 13 |
 | Jarov (Olšanská-Habrová) | 1.95 km | 29 August 2026 | [end of August 2027](https://www.newstream.cz/zpravy-z-firem/praha-rozjizdi-tramvajovy-boom-nove-trate-zamiri-na-jarov-strahov-i-do-malesic), or [autumn 2027](https://www.praha3.cz/aktualne-z-trojky/zpravy/case:detailPdf/itemId:842390/cgId:15623) | 5, only trams with a cab at each end; perhaps 11 at first |
-| Malešice (Počernická) | 2.2 km | summer 2025 | trial at the end of 2027, regular in 2028 | 15, 16, night 91 |
-| Strahov (Malovanka-Strahov) | 1.3 km | [5 October 2026](https://zpravy.kurzy.cz/878560-v-praze-se-stavi-pet-tramvajovych-trati-soucasne-nove-koleje-miri-na-strahov-i-nove-dvory/) | end of 2027; the contract's 18 months lead to spring 2028 | 28, 29 |
-| Nové Dvory (Libuš-Nové Dvory) | 2.0 km | 7 October 2026 | spring 2028, or the turn of 2028 and 2029 | 17, night 92 |
+| Malešice (Počernická) | 2.2 km | summer 2025 | trial at the end of 2027, or [finished at the start of 2028](https://www.newstream.cz/zpravy-z-firem/praha-stavi-tramvaj-za-1-26-miliardy-na-nove-dvory-dorazi-driv-nez-metro-na-libus) | 15, 16, night 91 |
+| Strahov (Malovanka-Strahov) | 1.3 km | [5 October 2026](https://zpravy.kurzy.cz/878560-v-praze-se-stavi-pet-tramvajovych-trati-soucasne-nove-koleje-miri-na-strahov-i-nove-dvory/) | [trial in the middle of 2028](https://www.echo24.cz/a/HAUKq/zpravy-domov-praha-zacne-stavet-tramvajovou-trat-na-strahov) | 28, 29 |
+| Nové Dvory (Libuš-Nové Dvory) | 2.0 km | 7 October 2026 | [trial at the end of 2028](https://zpravy.kurzy.cz/877524-praha-12-zahajeni-vystavby-tramvajove-trati-z-libuse-na-nove-dvory/) | 17, night 92 |
 
 The part between Vinohradská, Muzeum and I. P. Pavlova is finished, and lines 11 and 13
 [have run there again](https://www.newstream.cz/zpravy-z-firem/obrazem-praha-obnovi-tramvajove-spojeni-pres-muzeum-linky-11-a-13-se-vrati-drive)
@@ -198,32 +199,41 @@ The five lines touch 25 tiles of 500 m, 10.6 MB of ground and objects files toda
 
 The plan has 44 more projects, 88.5 km, a few of them rebuilt loops. They could be offered in the menu as a mode of
 their own, "future plans", apart from the city of today. The simplest to draw are those in streets that exist, because
-the track can lie on the heights we have. Measured for this: the axis within 12 m of the middle of a street for at least 90 % of the way, no
-tunnel, and less than 2 % of the way steeper than 60 ‰.
+the track can lie on the heights we have. Measured for this: the axis within 12 m of the middle of a street for at
+least 90 % of the way, no tunnel, and less than 2 % of the way steeper than 80 ‰, which trams climb in Trojská already
+(ROPID's book).
 
 | Line | Length | In the plan |
 |---|---:|---|
 | Kobylisy-Bohnice | 6.6 km | planned |
 | Nádraží Hostivař-Petrovice-Jižní Město | 6.4 km | reserve |
 | Vozovna Kobylisy-Zdiby | 3.0 km | planned |
+| Vypich-Nemocnice Motol-Motol | 2.8 km | planned |
 | Budějovická-Dvorce | 2.8 km | planned |
 | Petřiny-Vypich | 1.5 km | reserve |
 | Slánská-Sídliště Řepy | 1.5 km | reserve |
 | Na Žertvách-Balabenka | 1.1 km | planned |
 | Pankrác-Budějovická | 1.0 km | planned |
 | the Pod Pekárnami loop | 0.3 km | planned |
-| **together** | **24.2 km** | 14.8 km planned, 9.4 km reserve |
+| **together** | **27.0 km** | 17.6 km planned, 9.4 km reserve |
 
-- **Five more lines (7.5 km) run in streets too** but are steeper or have a tunnel, among them Vypich-Motol (2.8 km, 28 %
-  of the way over 60 ‰). They need a designed profile.
+- **Vypich-Motol** climbs 91 m from Plzeňská to Bělohorská, with 65 ‰ for about 480 m above the hospital. On
+  OSM's tracks it meets the rule. The plan's axis leaves the western ramp at Motol, by up to 38 m, and is over 80 ‰
+  there.
+- **Four more lines (4.7 km) run in streets too** but are steeper or have a tunnel: Jinonice-Nové Butovice, Kubánské
+  náměstí-Vinohradská, Vltavská-Bubenské nábřeží and Partyzánská. They need a designed profile.
 - **The other 30 leave the streets** for part of the way, for example Suchdol with its climb out of Sedlec, or the lines
   to Terminál 3 and over the Karlín bridge. There today's ground is not where the track will lie.
 - **Stops** are known for Bohnice (Služská, Písečná, Čimický háj, Dunajecká, Haltýře, Bohnice) and Suchdol (nine), from
-  ROPID's maps of 2021. The first four of Bohnice are bus stops today, 7-21 m from the axis. For the others a rule would
-  have to place them.
+  ROPID's maps of 2021. The first four of Bohnice are bus stops today, 7-21 m from the axis. Vypich-Motol has Kukulova,
+  Nemocnice Motol and Motol, the last with a stop on each ramp. Read from the map they are good to about 20 m. For the
+  others a rule would have to place them.
 - **Data size.** Tiles are built beforehand, so a second state of a place means a second set of its tiles. It should be
   downloaded only by a player who turns the mode on.
+- **What it would look like**: Vypich-Motol on the orthophoto, below.
 - The mode would have to say that these are plans. A reserve is land kept free, not a decision to build.
+
+![The planned line Vypich-Motol on the orthophoto of April 2026](../reviews/1499/vypich-motol.jpg)
 
 ## What was not checked
 
