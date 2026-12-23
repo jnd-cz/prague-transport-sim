@@ -151,8 +151,8 @@ second readers', who saw neither the build nor the first record (2,116 rows; 20,
 | hard to read and not as built | 1,208 | 14 % | **35 %** |
 | clear and not as built | 652 | 13 % | **44 %** |
 
-The second reader is no truth either: two readers have every strip of a row the same at 61 % of the sample's rows, the lanes at
-93 %. Lane counts that differ fall from 837 to 495 rows, bus lanes from 250 to 149, lanes on the rails from 149 to 74, cycle lanes
+The second reader is no truth either: two readers have every strip of a row the same at 63 % of the sample's rows, the lanes at
+91 %. Lane counts that differ fall from 837 to 495 rows, bus lanes from 250 to 149, lanes on the rails from 149 to 74, cycle lanes
 from 206 to 73. Where two readers differ in the lanes the build keeps the rules' division until a third has read the place.
 
 ## What the whole tram network would cost
