@@ -45,7 +45,9 @@ class Core extends JunctionCore {
 export function drive(plan, { t = 3600, seed = 1, trams = {}, walkers = 60, flood = false, holdAll = false, ahead: lead = 20, today = null, prefer = 2, target } = {}) {
   const rand = rng(seed), kind = new Map(plan.groups.map((g) => [g.id, g.kind]));
   const C = today ? new Today(today, rand) : new Core(plan, { prefer, ...(target ? { target } : {}) });
-  const G = plan.groups.filter((g) => C.has(g.id)).map((g) => ({ ...g, was: C.on(g.id), at: C.on(g.id) ? 0 : -1e6, since: C.on(g.id) || g.kind === 'tram' || g.button ? null : 0,
+  // (a crossing two of today's records have is one group of the plan: its button is that of the record measured)
+  const pressed = today && new Map(today.flatMap((r) => r.groups.map((g) => [g.id, !!g.button])));
+  const G = plan.groups.filter((g) => C.has(g.id)).map((g) => (today && g.kind === 'walk' ? { ...g, button: pressed.get(g.id) } : g)).map((g) => ({ ...g, was: C.on(g.id), at: C.on(g.id) ? 0 : -1e6, since: C.on(g.id) || g.kind === 'tram' || g.button ? null : 0,
     next: Infinity, queue: [], freed: 0, blocked: false, shown: null, ready: null }));
   const by = new Map(G.map((g) => [g.id, g])), out = { bad: [], waits: { car: [], walk: [], tram: [] }, worst: {}, both: {}, near: {}, clears: {}, puts: 0, green: {}, over: 0, held: 0, passes: 0, watched: 0 };
   const bad = (...x) => { if (out.bad.length < 20) out.bad.push([plan.ctl, seed, +now.toFixed(2), ...x]); };
