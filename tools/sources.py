@@ -109,6 +109,7 @@ RAW = {
     "ortho-tiles": (True, "CC BY 4.0 open data (2.1 GB; kept in the store on the maintainer's word, 2026-12-11)"),
     "lane-marks": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "street-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "junction-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "proj": (True, "CC BY 4.0, ČÚZK, through PROJ-data"),
     "reference": (False, "manuals, theses, papers, drawings and recordings kept for private reference, no licence "
                          "cleared (raw/reference/SOURCES.md)"),
@@ -174,6 +175,9 @@ SOURCES = {
     "streets-read": Source("the tram streets' strips and marks, read from IPR Praha's leaf-off orthophoto (tools/street_reading.py)",
                            "street-reading", f"Streets read (orthophoto): {IPR}",
                            "flown 7 and 8 April 2026, 7 cm a pixel; read 2026-12-23", "capture"),
+    "junctions-read": Source("the tram junctions' lanes, arrows, stop lines and ways, read from IPR Praha's leaf-off orthophoto (tools/junction_reading.py)",
+                             "junction-reading", f"Junctions read (orthophoto): {IPR}",
+                             "flown 7 and 8 April 2026, 7 cm a pixel, and summer 2024 where shade hid it; read 2026-12-24", "capture"),
     # open data
     "osm": Source("OpenStreetMap, Geofabrik extract", "osm", "Map data: © OpenStreetMap contributors (ODbL)", "@osm", "state",
                   licence="odbl-1.0"),

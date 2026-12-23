@@ -240,6 +240,18 @@ class Tool(unittest.TestCase):
             self.assertEqual(got, {(0, 1): [{"left"}, {"through"}, {"right"}], (1, -1): [{"left"}, {"right"}],
                                    (2, -1): [{"left"}, {"right"}]})
 
+    def test_an_arrow_read_goes_before_the_tag_and_a_fact_before_both(self):
+        P = {0: np.array([[1.0, -60], [1, -1]]), 1: np.array([[101.0, -60], [101, -1]])}
+
+        def arm(x):
+            return {"id": f"{x},0", "frames": {"A": {"o": [x, 0.0], "in": [0.0, 1.0], "half": 8.0}}, "arms": {"A": {"strips": [
+                ["drive", "in", 0, 3, "paint", "left"], ["drive", "in", 3, 6, "paint", "?"]]}}}
+        doc, into = {"junctions": [arm(0), arm(100)]}, {(0, 1): [0, 1], (1, 1): [2, 3]}
+        tags = {(0, 1): [{"left", "through"}, {"right"}], (1, 1): [set(), set()]}
+        turns, by, n = T.read_turns(tags, doc, {"way": [10, 11]}, P, into, {11: {"turn:lanes": "|"}})
+        self.assertEqual(turns, {(0, 1): [{"left"}, {"right"}], (1, 1): [set(), set()]})   # (the lane not seen keeps the tag's)
+        self.assertEqual((by, n["approaches left to a maintainer's fact"], n["of them otherwise than OSM's"]), ({(0, 1): "0,0"}, 1, 1))
+
     def test_turn_lanes_say_which_lane_a_movement_leaves_by(self):
         marks = T.turn_marks("left|through|through;right")
         self.assertEqual(marks, [{"left"}, {"through"}, {"through", "right"}])

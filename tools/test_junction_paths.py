@@ -55,8 +55,19 @@ class Paths(unittest.TestCase):
         self.assertEqual(self.faults(line((-15, -9.5), (15, -9.5))), {"side over a sidewalk"})
         self.assertEqual(self.faults(line((-15, -9.3), (15, -9.3))), set())     # (0.7 m from it: close, and no wheel on it)
 
+    def test_a_bridges_end_and_the_corner_before_it(self):
+        class Bridge(Ground):
+            def at(self, x, y):
+                return np.where(y > 20, 0, super().at(x, y)).astype(np.uint8)     # (the deck: nobody surveyed it)
+        got, seen = jp.check([line((-15, -16), (-15, 26))], Bridge())
+        self.assertEqual((set(got[0]), seen), ({"middle over a sidewalk"}, [0]))
+
+    def test_a_stop_raised_in_the_roadway(self):
+        self.assertEqual(self.faults(line((-15, 5), (15, 5)), platforms=[shapely.box(-3, 4, 3, 6)]), set())
+
     def test_a_platform(self):
-        self.assertEqual(self.faults(line((-15, 5), (15, 5)), platforms=[shapely.box(-3, 4, 3, 6)]), {"over a stop's platform"})
+        self.assertEqual(self.faults(line((-15, 0), (15, 0)), platforms=[shapely.box(-2, -1, 2, 1)]),
+                         {"over a stop's platform", "middle over an island or green"})
 
     def test_a_lane_that_ends_off_the_road_is_its_lanes_fault(self):
         self.assertEqual(self.faults(line((-15, -10.4), (-15, 5))), {"lane's end off the road"})
@@ -84,6 +95,36 @@ class Paths(unittest.TestCase):
     def test_a_shift_over_one_lane_is_no_s_bend(self):
         x = np.linspace(-15, 15, 60)
         self.assertEqual(self.faults(np.stack([x, 6 + 1.6 * np.tanh(x / 8)], axis=1)), set())
+
+
+def read_junction(arrows, o=(0.0, 0.0), way=(0.0, 1.0), half=8.0):
+    """A junction's reading with one arm, cars in northwards on lanes 3 m wide from the ruler's 0 on."""
+    strips = [["drive", "out", -3.0, 0.0, "paint", ""]] + [["drive", "in", 3.0 * i, 3.0 * i + 3, "paint", a] for i, a in enumerate(arrows)]
+    return {"id": "0,0", "frames": {"A": {"o": list(o), "in": list(way), "half": half}}, "arms": {"A": {"q": "clear", "strips": strips}}}
+
+
+class Arrows(unittest.TestCase):
+    P = {7: line((1, -60), (1, -1)), 8: line((1, 20), (1, 60)), 9: line((-40, 3), (40, 3))}     # (the arm's street, the one beyond, one across)
+
+    def marks(self, doc, into):
+        return jp.read_marks({"junctions": [doc]}, self.P, into)
+
+    def test_an_arm_is_found_by_its_place(self):
+        got, n = self.marks(read_junction(["left", "through+right"]), {(7, 1): [0, 1], (7, -1): [2], (8, 1): [3, 4], (9, 1): [5, 6]})
+        self.assertEqual(got, {(7, 1): ([{"left"}, {"through", "right"}], "0,0")})
+        self.assertEqual(n["of them taken"], 1)
+
+    def test_another_count_of_lanes_is_not_taken(self):
+        got, n = self.marks(read_junction(["left", "through"]), {(7, 1): [0]})
+        self.assertEqual((got, n["of them another count of lanes than the division's"]), ({}, 1))
+
+    def test_no_arrow_says_nothing(self):
+        self.assertEqual(self.marks(read_junction(["none", "?"]), {(7, 1): [0, 1]}), ({}, {}))
+
+    def test_two_edges_side_by_side_share_the_arm(self):
+        P = {1: line((1, -60), (1, -1)), 2: line((5, -60), (5, -1))}
+        got, _ = jp.read_marks({"junctions": [read_junction(["left", "through", "right"])]}, P, {(1, 1): [0, 1], (2, 1): [2]})
+        self.assertEqual({k: v[0] for k, v in got.items()}, {(1, 1): [{"left"}, {"through"}], (2, 1): [{"right"}]})
 
 
 class WayRound(unittest.TestCase):

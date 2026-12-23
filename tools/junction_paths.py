@@ -10,13 +10,16 @@ reader saw a fault in, a car passing close by a kerb):
 - **a car's middle** over a sidewalk, or over an island or a green (no road cell and no sidewalk; a track's body, within
   BODY m of its axis, is a crossing of the rails and no fault);
 - **a car's side** over one, for SIDE_RUN m or more: a corner cut;
-- **a stop's platform**: over the outline data/city.platforms.json has;
+- **a stop's platform**: over the outline data/city.platforms.json has, where the survey has no road under it (a stop raised in the
+  roadway is driven over);
 - **not surveyed**: the surface's squares are 300 m wide and the survey in them only a corridor along the tracks, so a cell with
-  neither road nor sidewalk is an island, a green or simply not surveyed. A path one of whose ends lies on such a cell with neither
-  within REACH m, or that runs over such cells for more than UNKNOWN of its length, is not judged: it is in neither count;
+  neither road nor sidewalk is an island, a green or simply not surveyed. Of a path one of whose ends lies on such a cell with neither
+  within REACH m (a bridge's deck is no part of the survey either) such cells are not judged, its sidewalks are; one that runs over
+  them for more than UNKNOWN of its length is in neither count;
 - **lane's end off the road**: within END m of either end the middle lies on no road cell: the lane's fault, counted apart and
   not among the ones above;
-- **shape**: `kink` a bend under KINK_R m of radius; `s-bend` it turns over SWING degrees one way and as much the other;
+- **shape**: `kink` a bend under KINK_R m of radius; `s-bend` it turns one way and then the other by SWING degrees more than the offset
+  of its two ends asks of a smooth line (1.5 times the smaller of their headings off the way between them);
   `detour` longer than DETOUR times what an arc between its two ends' headings would be.
 A path has every fault that holds. The surface is a grid of 0.5 m, so a run under RUN m at the middle is not counted.
 
@@ -195,9 +198,13 @@ def shape_faults(q, length):
         out.add("kink")
     # (the most it turns left and then right, or right and then left)
     back = max(float((np.maximum.accumulate(h) - h).max()), 0.0), max(float((h - np.minimum.accumulate(h)).max()), 0.0)
-    if min(back) > math.radians(SWING):
+    d = q[-1] - q[0]
+    chord = float(np.hypot(*d))
+    # (two ends that lie aside of each other need an S: their headings to the same side of the way between them)
+    off = [(float(x) - math.atan2(d[1], d[0]) + math.pi) % (2 * math.pi) - math.pi for x in (h[0], h[-1])]
+    need = 1.5 * min(abs(off[0]), abs(off[1])) if off[0] * off[1] > 0 else 0.0
+    if min(back) > math.radians(SWING) + need:
         out.add("s-bend")
-    chord = float(np.hypot(*(q[-1] - q[0])))
     ang = abs(float(h[-1] - h[0]))
     arc = chord * (ang / 2 / math.sin(ang / 2) if 0.05 < ang < 3.0 else 1.0)
     if ang < 2.6 and chord > 3.0 and length > DETOUR * arc:
@@ -238,6 +245,7 @@ def check(lines, surface, tracks=None, platforms=(), skip=()):
     if len(platforms):
         hit, _ = shapely.STRtree(np.asarray(platforms, dtype=object)).query(shapely.points(X), predicate="intersects")
         plat[np.unique(hit)] = True
+        plat &= (cell & ROADISH) == 0
     # (is the survey there: a road cell by either end)
     ring = np.asarray([(r * math.cos(t), r * math.sin(t)) for r in (0.0, REACH / 2, REACH) for t in np.arange(8) * math.pi / 4])
     ends_ = np.asarray([e[i] for _, _, _, e in where for i in (0, -1)])
@@ -247,13 +255,13 @@ def check(lines, surface, tracks=None, platforms=(), skip=()):
     for (c, n, length, e), surveyed in zip(where, there):
         m, sides = slice(a, a + n), (slice(a + n, a + 2 * n), slice(a + 2 * n, a + 3 * n))
         a += 3 * n
-        if not known[m].all() or not surveyed or island[m].mean() > UNKNOWN:
+        if not known[m].all() or island[m].mean() > UNKNOWN:
             continue
         looked.append(c)
         s = np.linspace(0, length, n)
         body = (s > END) & (s < length - END)
         got = {}
-        for name, mask in (("a sidewalk", walk), ("an island or green", island)):
+        for name, mask in (("a sidewalk", walk), ("an island or green", island))[:2 if surveyed else 1]:
             on = mask[m] & body
             if runs(on) * STEP >= RUN:
                 got["middle over " + name] = e[np.flatnonzero(on)[len(np.flatnonzero(on)) // 2]]
@@ -266,7 +274,7 @@ def check(lines, surface, tracks=None, platforms=(), skip=()):
         if runs(on) * STEP >= RUN:
             got["over a stop's platform"] = e[np.flatnonzero(on)[len(np.flatnonzero(on)) // 2]]
         ends = off[m] & ~body
-        if ends.any():
+        if ends.any() and surveyed:
             got["lane's end off the road"] = e[np.flatnonzero(ends)[0]]
         for name in shape_faults(e, length):
             got[name] = e[n // 2]

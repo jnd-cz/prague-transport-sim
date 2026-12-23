@@ -36,7 +36,9 @@ network's car paths), so that it takes an edge's corner, OSM's, as a curve.
 **Connectors** (`connectors`, lane to lane): the paths through a junction, from each entering edge's driving lanes
 at their end to the lanes at the start of each leaving edge that a way over the junction's inside reaches
 (`junction_paths`): straight on lane to lane (the lanes over share the last), a turn from the lane on its side; by
-OSM's `turn:lanes` where the way has it and it counts the approach's lanes (`connectors`); at a signalled approach
+OSM's `turn:lanes` where the way has it and it counts the approach's lanes (`connectors`), and before it by the arrows
+read in the junction's picture where its lanes were read as many (`read_turns`, raw/junction-reading, #1505; the
+lanes' `read`: the approaches' lanes so decided; a maintainer's fact goes before both); at a signalled approach
 only to the exits its car head leads to (data/city.heads.json); never back into its own street, and not the way back
 (over 150 degrees) where the approach has another. At a node where two edges meet and no junction is, the lanes run on
 (`joins`, the same shape). **A path's curve** is the build's (the maintainer, 2026-12-11: smooth curves from the entry
@@ -80,6 +82,7 @@ where a path's curve crosses a track (the connectors first, then the joins).
 number (a tile's network layer) says it read.
 """
 import argparse
+import gzip
 import json
 import math
 import os
@@ -253,6 +256,39 @@ def turn_tags(E, facts=None):
         if way not in seen:
             read(way, t)
     return out
+
+
+JUNCTIONS_READ = os.path.join(ROOT, "raw", "junction-reading", "readings.json.gz")   # tools/junction_reading.py --gather
+
+
+def junctions_read(path=JUNCTIONS_READ):
+    """The junctions' readings (#1505), or None without the file."""
+    if not os.path.exists(path):
+        return None
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def read_turns(turns, reading, E, P, into, facts=None):
+    """`turns` (`turn_tags`) with the arrows read in the junctions' pictures over OSM's (#1505): (the marks, {(edge,
+    direction): the junction read}, the counts). A maintainer's fact on the way keeps its word; a lane whose arrow was
+    not seen keeps the tag's where the tag counts the same lanes."""
+    import junction_paths as jp
+    got, n = jp.read_marks(reading, P, into)
+    n, out, by = Counter(n), dict(turns or {}), {}
+    for (e, d), (marks, j) in got.items():
+        if any(k.startswith("turn:lanes") for k in (facts or {}).get(E["way"][e] if E.get("way") else None, ())):
+            n["approaches left to a maintainer's fact"] += 1
+            continue
+        tag = out.get((e, d))
+        same_n = tag is not None and len(tag) == len(marks)
+        if same_n:
+            marks = [m or t for m, t in zip(marks, tag)]
+        n["approaches with the arrows read"] += 1
+        n["of them OSM has no arrows of" if tag is None else "of them as OSM's" if same_n and marks == tag
+          else "of them otherwise than OSM's" if same_n else "of them OSM counts other lanes of"] += 1
+        out[(e, d)], by[(e, d)] = marks, j
+    return out, by, dict(n)
 
 
 LOCAL = {"parking_aisle": "aisle", "driveway": "driveway", "drive-through": "drive-through", "fuel": "fuel", "yard": "yard"}
@@ -1951,8 +1987,8 @@ def realistic(R, L, P, frames, surface=None, platforms=None):
 
 
 def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ring=(), by_area=False, bans=None, local=None,
-          routes=None, structures=None):
-    """The lanes file's content and its counts. local: `local_edges`. routes, structures: the timetable's routes over
+          routes=None, structures=None, reading=None, facts=None):
+    """The lanes file's content and its counts. reading, facts: `read_turns`. local: `local_edges`. routes, structures: the timetable's routes over
     the track graph and OSM's structures along it (data/city.routes.json, data/city.structures.json): which way each
     track's trams run and its level, for the lanes on the rails (`onto_rails`, `on_rails`)."""
     E = R["edges"]
@@ -2007,6 +2043,9 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     for (e, d), v in into.items():
         per[len(v)] += 1
     lap("lanes")
+    read_by, read_counts = {}, None
+    if reading:
+        turns, read_by, read_counts = read_turns(turns, reading, E, P, into, facts)
     use = lambda e, d: bool(into0.get((e, d)) or out0.get((e, d)))   # noqa: E731
     pairs, joins, numbers_j, head, ends = junction_paths(R, H, into, out_of, P, turns, (short, node_g, use, M), bans and bans[:3],
                                                          closed, forks)
@@ -2131,6 +2170,8 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
                             "opposite left turns": lefts,
                             "ways back round an island": u_counts,
                             "paths led round a kerb or an island": round_counts}
+    if read_counts is not None:
+        numbers["junctions"]["arrows read in the junctions' pictures"] = read_counts
     # (the plan's check of step 4: the paths on a fault, of those whose two ends lie on the survey's road where the
     # surface is read, the build's curves and those kept)
     seen = [c for c in range(len(pairs)) if judged is None or judged.get(c, False)]
@@ -2172,7 +2213,8 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     doc = {"format": 1, "roads": R["build"], "carriageway": C.get("roads"), "station": C["station"], "kinds": list(KINDS),
            "lanes": {"edge": L["edge"], "dir": L["dir"], "i": L["i"], "kind": L["kind"], "off": L["off"], "w": L["w"],
                      "from": L["from"], "to": L["to"], "smooth": list(SMOOTH),
-                     "on": {str(ln): v for ln, v in enumerate(L["on"]) if v}, "taxi": [ln for ln, v in enumerate(L["taxi"]) if v]},
+                     "on": {str(ln): v for ln, v in enumerate(L["on"]) if v}, "taxi": [ln for ln, v in enumerate(L["taxi"]) if v],
+                     "read": sorted(ln for (e, d) in read_by for ln in into[(e, d)])},
            "connectors": {"a": [a for a, _ in pairs], "b": [b for _, b in pairs], "c": [v for h in handles[:n] for v in h],
                           "k": [[c] + [int(round(v * f)) for q, i_, o_ in kn[1:-1] for v, f in ((q[0], 100), (q[1], 100), (i_[0], 10), (i_[1], 10), (o_[0], 10), (o_[1], 10))]
                                 for c, kn in sorted(knots.items())]},
@@ -2214,6 +2256,7 @@ def main(argv=None):
     ap.add_argument("--out", help="write here instead of data/city.lanes.json")
     ap.add_argument("--no-write", action="store_true")
     ap.add_argument("--areas", action="store_true", help="the junctions as areas with arms (tools/junction_areas.py; the pilot of #1188's plan)")
+    ap.add_argument("--unread", action="store_true", help="without the junctions' readings (#1505), to compare")
     ap.add_argument("--json", help="the counts, written here")
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -2229,9 +2272,11 @@ def main(argv=None):
     if a.carriageway and not (a.out or a.no_write):
         raise SystemExit("city_lanes: another division's lanes are not the city's file: give --out or --no-write")
     import carriageway
-    doc, numbers = build(C, R, H, J, G, turn_tags(R["edges"]), carriageway.Surface(), load("city.platforms.json"),
+    facts = carriageway.lane_facts()
+    doc, numbers = build(C, R, H, J, G, turn_tags(R["edges"], facts), carriageway.Surface(), load("city.platforms.json"),
                          ring=ring_edges(R["edges"]), by_area=a.areas, bans=turn_bans(), local=local_edges(R),
-                         routes=load("city.routes.json"), structures=load("city.structures.json"))
+                         routes=load("city.routes.json"), structures=load("city.structures.json"),
+                         reading=None if a.unread else junctions_read(), facts=facts)
     if not a.no_write:
         numbers["bytes"] = write(doc, numbers, C, a.out or OUT)
         try:

@@ -171,6 +171,15 @@ SOURCES = [
      "licence": "CC BY 4.0, datový podklad © IPR Praha",
      "refresh": "python -P -E tools/street_reading.py --plan, --pictures, readers by docs/research/street-reading.md, --gather "
                 "(a new flight: some 25 million tokens of readers; the maintainer approves a run)"},
+    {"name": "junction-reading", "globs": ["raw/junction-reading/*"],
+     "source": "The junctions within 15 m of the tram routes' tracks read picture by picture (tools/junction_reading.py) from IPR Praha's "
+               "leaf-off orthophoto of 7 and 8 April 2026 (gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/"
+               "ImageServer), the summer flight of 2024 beside it where shade is deep: each arm's strips from kerb to kerb, arrows, stop lines, "
+               "zebras, which lane drives where, the verdicts of the build's paths; the reading only: what the build reads "
+               "(readings.json.gz) and every reader's own records with the plan and the draws (readers.json.gz; #1505)",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha",
+     "refresh": "python -P -E tools/junction_reading.py --plan, --pictures, readers by docs/research/junction-reading.md, --gather, --pack "
+                "(some 20 million tokens of readers; the maintainer approves a run)"},
     {"name": "proj", "globs": ["raw/proj/*.tif"],
      "source": "ČÚZK correction grid ETRS89 -> S-JTSK (cdn.proj.org/cz_cuzk_table_-y-x_3_v1710.tif), used by tools/geo.py",
      "licence": "CC BY 4.0, ČÚZK (PROJ-data)",
