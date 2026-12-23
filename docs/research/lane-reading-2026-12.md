@@ -16,6 +16,8 @@ timetable's trams run in, with `tools/lane_reading.py`; the readings are in `rep
 - **Most faults are rules, not places.** One tag the build does not know (`cycleway=soft_lane`) covers 1,582 of the
   15,779 stations. A shoulder of 1.8 m or more is the build's own sign of a strip it lacks: 12 of the 13 in the sample are a
   lane or parking on the photo, and the network has 2,014 such stations in 1,002 stretches.
+- **Then every tram street was read** (below): the division right in every respect at 23 % of a random test's rows as built, at
+  48 % by the readings, where one reader has 71 % of another's.
 - **Method**: fix the rules first, then read only where the build shows a sign of a fault, with two readers and the long
   view, and let the maintainer confirm classes by sample cards.
 
@@ -142,18 +144,67 @@ map alone. What is missing there is the place across the street, which neither o
 
 ## The build on the readings
 
-`tools/carriageway.py` `Read` divides a street as it was read. Built from the first readers' records alone and judged by the
-second readers', who saw neither the build nor the first record (2,116 rows; 20,000 stations are divided as read):
+Every tram street was read: 3,911 pictures, 178 km. A second reader read 1,969 of them blind (a sample, the ones hard to read
+and the ones that differ from the build), a third the 652 where the two had other lanes. `tools/carriageway.py`
+`Read` divides a street as it was read (19,561 stations), and `tools/street_lay.py` holds a lane as read when it smooths
+the lanes along the street.
 
-| Pictures read twice | Rows | Rules, right in every respect | As read |
-|---|---:|---:|---:|
-| a sample at random | 128 | 48 % | **67 %** |
-| hard to read and not as built | 1,208 | 14 % | **35 %** |
-| clear and not as built | 652 | 13 % | **44 %** |
+**The fair test.** 120 pictures drawn at random from all but the road works, read by one more reader whose records are in no
+build (343 rows; a row is right when every lane, width, strip and place in it is):
 
-The second reader is no truth either: two readers have every strip of a row the same at 63 % of the sample's rows, the lanes at
-91 %. Lane counts that differ fall from 837 to 495 rows, bus lanes from 250 to 149, lanes on the rails from 149 to 74, cycle lanes
-from 206 to 73. Where two readers differ in the lanes the build keeps the rules' division until a third has read the place.
+| | Right | Width or place | Lane count | Bus lane | Cycle lane | Parking | On the rails |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| as built on 23 December | 23.0 % | 142 | 92 | 44 | 42 | 43 | 17 |
+| by the readings, the smoothing as it was | 41.7 % | 102 | 80 | 40 | 14 | 13 | 9 |
+| **and lanes as read kept in the smoothing** | **47.8 %** | **80** | **80** | **40** | **14** | **13** | **9** |
+| the first reader's own record (286 rows) | 71.3 % | 21 | 43 | 15 | 10 | 7 | 8 |
+
+The last row is what this yardstick can reach: two readers of one photo differ too. On the carriageway the picture follows alone,
+the build goes from 36 to 63 %, the reader to 84 %. 101 rows became right and 16 wrong. An earlier figure of 67 % came from the
+second readers' sample, which holds only pictures that nothing had marked for a second look: too easy.
+
+- **The smoothing had moved what was read.** It gave a lane as read the weight of a ruled one and drew it up to a metre over the
+  cycle strip beside it. Weights tried on the same test: 1, 10, 30, 100, 300 give 41.7, 45.5, 47.8, 48.1, 47.5 %, and strips
+  under a lane by over 0.3 m at 821, 402, 133, 5, 2 stations. The price is a livelier lane: bends of over 0.3 m between
+  three stations as read 1,108, 2,819, 3,665, 4,552, 5,113. Taken: 30. The weight was chosen on the test's own rows, so its last
+  point or two may be luck. How cars drive on it is not measured.
+- **The second and third readers did not raise the score**: one reader 41.7 %, two 42.0 %, three 41.7 %. They tell how
+  sure a reading is; the same tokens on more streets would have brought more. Where no two readers have the same lanes (367 of
+  9,432 rows kept) the build keeps its rules.
+- **How far two readers agree** (rows both read): lanes each way 94 % on the random sample, 80 % on the pictures hard to
+  read; bus lane or tracks alike 93 %; with every parking and cycle strip 51 %.
+
+What is still wrong where a reading was used: a bus road OSM draws on the tracks, laid over the lanes read there; OSM's one way
+where the photo shows two; a bus lane OSM knows and the paint in the picture does not show (then OSM may be right); a kerb of the
+survey within 1 m of the read one, which wins. The reading is not used at 505 stations where a lane is wider than the
+share leaves, 1,253 with no lane on the share and 59 where the picture cuts it. In 196 pictures of road works, closed lanes or yellow paint
+the strips are not used.
+
+City-wide: cycle strips 56.9 to 90.9 km, bus lanes 52.7 to 59.0 km, the trams' own space 114.0 to 136.9 km, shoulders 433
+to 374 km; car lanes 5,369 to 5,367 km.
+
+## What else was read
+
+Kept in the same file with its place, for the tools that draw it; nothing reads these yet. Counted once a picture, so what lies where
+two pictures overlap counts twice; those a reader was sure of:
+
+| Mark | Count | |
+|---|---:|---|
+| bicycle signs | 5,736 | in a strip or in a lane |
+| lane arrows | 3,656 | through 1,730, left 956, through and right 666, right 387, left and through 251, merging 274 (all, sure or not) |
+| zebras | 2,704 | width 4.1 m in the median, 85 % between 3.5 and 4.5 m |
+| hatched areas | 1,790 | |
+| red surface | 1,613 | |
+| stop lines | 1,547 | |
+| words | 1,257 | BUS 727, POZOR TRAM 345, TAXI 144 (all, sure or not) |
+| guide strips for the blind | 714 | **a missing one proves nothing**: some readers did not write them down |
+| islands in the road | 485 | |
+| bus stop boxes, zigzags | 221, 157 | |
+| signs painted on the road | 194 | children, disabled, give way |
+| yellow boxes, bicycle crossings, rumble strips | 99 each | |
+
+And 18,665 lines of eleven kinds (dashed, solid, a cycle strip's dashes, wide, bay edges, ...) with their place and colour. The file is 1.8 MB
+packed; only build tools read it, nothing of it goes to the browser.
 
 ## What the whole tram network would cost
 

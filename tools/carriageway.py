@@ -1800,7 +1800,7 @@ def build(inp, box=None, log=print):
                           "lim": tuple(shares[q]["lim"]) if shares[q] else None, "tagged": bool(lanes[0] or lanes[1]),
                           "moved": tuple(shares[q]["moved"]) if shares[q] else (False, False), "oneway": ow,
                           "lot": bool(shares[q] and (shares[q]["lot"] or tag.get("aisle"))),
-                          "paint": bool(r_.get("paint")),
+                          "paint": bool(r_.get("paint")), "read": bool(r_.get("read")),
                           "under": bool(shares[q] and any(a < shares[q]["lim"][1] and b > shares[q]["lim"][0]
                                                           for a, b in over.get(k, ())))})
         out.append(edge_record(e, ks, src, [r["tram"] if r else 0 for r in res], shares, strips_at))
@@ -2490,8 +2490,11 @@ def main(argv=None):
     # (the street's line laid on its carriageway, the strips moved onto it: tools/street_lay.py, rule 9)
     import street_lay
     t1, E = time.perf_counter(), inp["R"]["edges"]
+    read = defaultdict(list)
+    for t in table:
+        read[t["e"]].append(t["read"])
     numbers["laid"] = street_lay.apply(edges, E, {r["e"]: points(E["xy"][r["e"]]) for r in edges}, street_lay.ring(E),
-                                       (KINDS.index("drive"), KINDS.index("bus")), print)
+                                       (KINDS.index("drive"), KINDS.index("bus")), print, read)
     numbers["seconds"]["laid"] = round(time.perf_counter() - t1, 1)
     if not a.no_write and not (box and not a.out):
         size = write(edges, inp["R"], numbers, a.out or OUT)

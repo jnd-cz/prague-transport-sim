@@ -109,6 +109,20 @@ class Lay(unittest.TestCase):
         # (every station keeps its figure: the division's lists are a station each)
         self.assertTrue(all(len(v) == r["n"] for r in edges for s in r["strips"] for v in s[3:5]))
 
+    def test_a_lane_as_read_keeps_its_place_where_a_ruled_one_is_drawn_out(self):
+        # the same step of 0.6 m, both sides of it read from the picture (#556): the lane is within 0.1 m of its place two
+        # stations from the step, where a ruled one is still on its way
+        E, P = roads([(0, 1, [[0, 0], [100, 0]]), (1, 2, [[100, 0], [200, 0]])], ways=[5, 5])
+        far = {}
+        for read in (None, {0: [True] * 10, 1: [True] * 10}):
+            edges = [record(0, P, 0.0, lane=(0.0, 3.0)), record(1, P, 0.0, lane=(0.6, 3.6))]
+            S.apply(edges, E, P, lanes=(0,), log=lambda *_: None, read=read)
+            lo = [-v for v in edges[0]["strips"][0][4]] + [-v for v in edges[1]["strips"][0][4]]
+            mid = len(lo) // 2
+            far[read is None] = max(abs(lo[mid - 3]), abs(lo[mid + 2] - 60))
+        self.assertLess(far[False], 10)
+        self.assertGreater(far[True], far[False])
+
     def test_a_lane_is_not_smoothed_where_the_lanes_change(self):
         # the same street through a junction (a side street at x 100) where a second lane begins: lane 0 0.6 m further
         # left past it is another lane and stays there
