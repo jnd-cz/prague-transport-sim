@@ -199,6 +199,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `street_heads.py` (-P -E): The car and walkers' heads where they stand, and every head's controller (#1035 step 2,… · docs/world-build.md › The city's steps
 - `street_lay.py` (-P -E): The street's line laid on its carriageway (#556, #1188; the maintainer, 2026-12-13: OSM's line fitted on the road
 - `street_profile.py` (-P -E): Street profiles: the carriageways' heights along their centrelines fitted as the tra… · docs/heavy-jobs.md › Choose a queue turn
+- `street_reading.py` (-P -E): The streets read whole from the orthophoto, picture after picture (#556): the strips from kerb to kerb, every painted
 - `style_pieces.py` (-P -E): The track between two style borders, piece by piece, for the maintainer to confir… · docs/review.md › Sidewalks and track surfaces
 - `submission_check.py` (-P -E, browser): A submitted package checked as the game checks it, and pictured (#580): tools/submissions.py --check ID.
 - `submissions.py` (-P -E): Vehicle packages their authors submitted through the game's website (#580): · docs/deployment.md › Package submissions

@@ -208,11 +208,11 @@ class Network:
         x, y, nx, ny, _ = self.at(e, q)
         return sorted(round(o, 2) for _, o, _, _ in self.crossing(x, y, nx, ny, self.track_tree, self.tracks))
 
-    def profile(self, e, q):
-        """The build's strips across the station, of its own edge and those beside it on its level."""
+    def profile(self, e, q, half=CROSS):
+        """The build's strips across the station, of its own edge and those beside it on its level, `half` m either way."""
         x, y, nx, ny, _ = self.at(e, q)
         got = strips_at(self.rec[e], q, self.kinds)
-        for i, off, cos, t in self.crossing(x, y, nx, ny, self.tree, self.lines):
+        for i, off, cos, t in self.crossing(x, y, nx, ny, self.tree, self.lines, half):
             o = self.ids[i]
             if o == e or self.E["level"][o] != self.E["level"][e]:
                 continue
