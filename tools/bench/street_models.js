@@ -28,7 +28,7 @@ const at = (x, y, kind, style, spans) => ({ kind, x, y, gz: 0, style, edge: span
 // a gate's two feet, `w` m either side, its span tied `over` the rail (tools/tile_features.py GATE_OVER)
 const gates = (style, w, over) => rows((y) => [-1, 1].map((k) => {
   const o = at(k * w, y, 'catenary_pole', `gate:${style}`, [['t0', -k], ['t1', -k]]);
-  return { ...o, hz: over, also: o.also.map((a) => [...a.slice(0, 4), over]), ties: [[-k * w, y]] };
+  return { ...o, hz: over, also: o.also.map((a) => [...a.slice(0, 4), over]), ties: [[-k * w, y], ...(y < 50 && style !== 'portal' ? [[-w, y + 25, w, y + 25, over]] : [])] };
 }));
 const rows = (f) => [-50, -25, 0, 25, 50].flatMap(f);
 const across = (x, wall = false) => rows((y) => [at(-x, y, wall ? 'wall_rosette' : 'catenary_pole', wall ? 'wall' : 'span', [['t0', 1], ['t1', 1]]),
@@ -44,6 +44,9 @@ export const SUPPORTS = {
   wall: { title: 'wall rosettes with a span wire (style wall)', records: across(8, true), walls: 8, look: [8, 0], detail: [[6.6, 6.7, 1.1], [7.8, 6.74, 0]] },
   lamp: { title: 'mast shared with a street lamp (part lamp; the record does not say it yet)', records: across(6), lamps: true, up: 1.2, look: [6, 0], detail: [[8.6, 9.3, 1.9], [6.7, 10.2, 0]] },
   masts: { title: 'masts: three-step C grey, B RAL 7021, two-step D, octagon RAL 7021, HEB 320', kit(k) { KINDS.forEach(([m, c], i) => k.mast(m, V(3.4 + i * 1.5, 0, 0), 8.5, supports.PAINTS[c])); }, look: [6.4, 0], detail: [[8.0, 1.6, 4.2], [6.4, 0.9, 0]] },
+  section: { title: 'section insulators under a span, their feeders bridging them, the sign (label ÚD)', records: across(6).map((r) => (r.x > 0 && r.y % 50 === 0 ? { ...r, label: 'ÚD 66' } : r)), look: [0, 0], wideView: 1.1, detail: [[-0.4, 4.9, 4.2], [0.9, 5.8, 0]] },
+  'section-arm': { title: 'section insulators under an arm over both tracks (label ÚD)', records: rows((y) => [{ ...at(4.5, y, 'catenary_pole', 'arm', [['t0', -1], ['t1', -1]]), label: 'ÚD 277' }]), look: [4.5, 0], detail: [[0.6, 4.6, 4.6], [1.4, 5.8, 0]] },
+  feeder: { title: 'a feeding point on a span (label NB)', records: across(6).map((r) => (r.x > 0 && r.y % 50 === 0 ? { ...r, label: 'NB 193a' } : r)), look: [6, 0], detail: [[2.2, 5.2, 4.4], [3.6, 6.4, 0]] },
   portal: { title: 'portals of the bridge below Krejcárek (style gate:portal)', records: gates('portal', 5.75, 5.9), look: [0, 0], wideView: 1.2, detail: [[-1.6, 4.4, 4.2], [-2.0, 5.7, 0]] },
   arch: { title: 'arches of the Barrandov line (style gate:arch)', records: gates('arch', 5.03, 6.05), look: [0, 0], wideView: 1.2, detail: [[-1.2, 4.4, 4.6], [-1.6, 5.9, 0]] },
   twin: { title: 'twin arches of the Barrandov line (style gate:twin)', records: gates('twin', 5.03, 6.05), look: [0, 0], wideView: 1.2, detail: [[-2.6, 4.2, 5.4], [-1.2, 6.4, 0]] },

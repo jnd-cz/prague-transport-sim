@@ -93,6 +93,7 @@ NOT_ON_DECKS = ("catenary_pole", "wall_rosette", "catenary_node", "light_on_buil
 HANGS = ("catenary_pole", "wall_rosette", "catenary_node")   # the kinds a span hangs from (`hangs`)
 SPAN_OVER = 6.74   # m over the top of rail a span hangs from (src/catenary.js, a line's world)
 GATE_OVER = {'gate:arch': 6.05, 'gate:twin': 6.05, 'gate:portal': 5.9}   # m: between a gate's legs, tied to them (docs/research/overhead-supports.md, #1234)
+LINE_GAP = 60.0    # m along: two arches this near carry each track's feeder line from one to the other (`gate_lines`)
 RISE = 1.5         # m over its foot a pole on ground over its span's height holds the span (#1174)
 ARM_MAX = 9.0      # m off its track: a lone anchor farther carries no bracket arm (tools/catenary.py ARM)
 LOW = 0.3          # m under its normal height: the wire there hangs from a structure (where the wire file has no roofs)
@@ -259,6 +260,35 @@ def hangs(groups, zs, rail, under):
     return {gi: (hz[gi], also[gi]) for gi in hz}, n
 
 
+def gate_lines(groups, hz):
+    """{group index: its `ties` column} with, for an arch, the next one along its track: [the other foot, [x, y, x, y, the
+    height that one's rope is tied at]]. Each track's feeder line runs over Barrandov's arches from one to the next (the
+    maintainer's photos, #1234), and the next may stand in another tile."""
+    gates, on = {}, defaultdict(list)    # ({the feet: (x, y, x, y, hz)}, edge -> [(span, the feet)])
+    out = {gi: [list(t) if t else t for t in g["ties"]] for gi, g in enumerate(groups) if g["kind"] == "catenary_pole" and "ties" in g and "style" in g}
+    name = {}
+    for gi, ties in out.items():
+        g = groups[gi]
+        for i, t in enumerate(ties):
+            if g["style"][i] not in ("gate:arch", "gate:twin") or not t or hz[gi][i] is None:
+                continue
+            a, b = sorted((tuple(round(float(v), 1) for v in g["xy"][2 * i:2 * i + 2]), tuple(round(float(v), 1) for v in t[0][:2])))
+            name[gi, i] = (a, b)
+            gates[a, b] = [*a, *b, hz[gi][i]]
+            for e, s in ((g["edge"][i], g["span"][i]), *((v[0], v[1]) for v in (g.get("also") or [None] * (i + 1))[i] or [])):
+                on[e].append((s, (a, b)))
+    following = {}
+    for at in on.values():
+        at.sort()
+        for (s, k), (s2, k2) in zip(at, at[1:]):
+            if k != k2 and s2 - s <= LINE_GAP and following.get(k2) != k:   # (the other track's edge may run back)
+                following.setdefault(k, k2)
+    for (gi, i), k in name.items():
+        if k in following:
+            out[gi][i].append(gates[following[k]])
+    return out
+
+
 def under_of(graph, wire):
     """under(edge, m): whether the track there is under a structure, by the wire file's `roofs` (tools/tile_tracks.py
     roof_runs), or where it has none its wire LOW m or more under normal; None without the files."""
@@ -374,7 +404,10 @@ def cut(features, ground, T, E0, N0, names=None, rail=None, log=None, decks=None
     if log is not None:
         for k, v in counts.items():
             log["hang", k] += v
+    lines = gate_lines(groups, {gi: h for gi, (h, _) in hung.items()})
     for gi, (g, (z, on)) in enumerate(zip(groups, heights)):
+        if gi in lines:
+            g = {**g, "ties": lines[gi]}
         if gi in hung:
             g = {**g, "hz": hung[gi][0], **({"also": hung[gi][1]} if "also" in g else {})}
         xy = np.asarray(g["xy"], float).reshape(-1, 2)

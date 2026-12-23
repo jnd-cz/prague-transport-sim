@@ -4037,6 +4037,13 @@ Review these when realism matters; most move into the build in M2.
   Measured 2026-12-05 along the routes, rule alone → with the survey: line 17 797 → 850 spans, 857 of its poles the
   service's, 183 rosettes the archive's brackets, 299 rule poles left; line 22 750 → 854, 824 / 332 / 324. Of the
   surveyed supports alone on their side, 21 % had one across within 12 m and 52 % none within 60 m.
+  **Gates, and supports on bridges** (#1234, `tools/support_fit.py`, 2026-12-23): Barrandov's line has 57 arches over both
+  tracks and the bridge below Krejcárek 21 portals; DPP's points are their feet, up to 0.8 m askew, and nothing else stands
+  between two (the rule had stood pairs of poles half way). Not every pair there is an arch: straight masts 284 01 and
+  283 07/283 08 stand 3 and 9 m from one, told by their shadows on the orthophoto. The orthophoto is set on the ground:
+  Krejcárek's deck lies 1–1.5 m aside in it, so feet clicked there are off by as much. A bridge's supports stand in a row
+  a fixed way in from the deck's edge, each side its own (0.1–0.4 m on Dvorecký most, 2.0–2.5 m on Čechův). In
+  Klapkova and by Palmovka masts carry an arm over both tracks although an old wall bracket or a mast stands across.
   **A support's height on the tiles** (#1174, `tools/tile_features.py` `stand`): the tiles' ground holds one level a
   place, so under a bridge it is the ground below the deck. On batch N's data (2026-12-10) 455 of the city's 11,256
   poles stood more than 2 m under their own rail, from the river or the valley up to the wire (351 by the rule, 94

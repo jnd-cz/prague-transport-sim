@@ -89,11 +89,14 @@ export function trackAt(byEdge, edge, m) {
 export function spans(supports) {
   const out = new Map();
   for (const o of supports) {
+    const supply = /^(ÚD|NB) /.exec(o.label ?? '')?.[1] ?? null;
     for (const [edge, span, side, lat, hz] of [[o.edge, o.span, o.side, o.lat, o.hz], ...(o.also || [])]) {
       if (edge === undefined || span === undefined) continue;
       const key = `${edge}:${span}`;
       if (!out.has(key)) out.set(key, { edge, span, L: null, R: null });
       out.get(key)[side > 0 ? 'L' : 'R'] = { x: o.x, y: o.y, gz: o.gz ?? null, wall: o.kind === 'wall_rosette', lat, hz: hz ?? null, style: o.style ?? null,
+        ...(supply && GATE_OVER[o.style] && o.ties?.[0] ? { across: o.ties[0] } : {}),
+        ...(supply ? { supply, own: edge === o.edge && span === o.span } : {}),
         ...(o.kind === 'catenary_node' ? { air: true, ties: o.ties || [] } : {}) };
     }
   }
@@ -133,6 +136,12 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
     const z = o.gz ?? o.hz - GATE_OVER[o.style];
     kit.gateSpan(o.style.slice(5), V(o.x, z, o.y), V(x, z, y), o.hz, GATE_OVER[o.style]);
     gates++;
+    if (o.style !== 'gate:portal') {
+      // (each track's feeder line over the arches, to the next one the build names: tools/tile_features.py gate_lines)
+      const over = GATE_OVER[o.style], p = kit.linePoints(V(o.x, z, o.y), V(x, z, y), o.hz, over), n = o.ties[1];
+      kit.lineSeat(p);
+      if (n) kit.gateLines(p, kit.linePoints(V(n[0], 0, n[1]), V(n[2], 0, n[3]), n[4], over));
+    }
   }
   // (across the wire at a gate, to the outer side of the curve there; on the straight, R over CURVED m, to the west: both
   // tracks' rods lie to one side)
@@ -141,6 +150,20 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
     const s = Math.abs(turn) > 24 / CURVED ? Math.sign(turn) : -(Math.sign(t.hy) || Math.sign(-t.hx));
     return V(t.hy * s, 0, -t.hx * s);
   };
+  // (a support DPP numbers as a section insulator's, ÚD, or a feeding point's, NB: the wires of the span or the arm that its
+  // record names first get the equipment, those it holds besides do not)
+  const fed = new Map(), tie = (s) => {
+    const over = GATE_OVER[s.style], z = s.gz ?? s.hz - over, [x, y] = s.across ?? [s.x, s.y];
+    return kit.ties(s.style.slice(5), V(s.x, z, s.y), V(x, z, y), s.hz, over).p;
+  };
+  const feed = (a, rope, t, zw, at, over, end = null, sag = 0) => {
+    if (!kit || !a?.supply) return;
+    const k = `${a.x},${a.y}|${rope}`;
+    if (!fed.has(k)) fed.set(k, { a, at, over, end, sag, own: false, wires: [] });
+    const f = fed.get(k);
+    f.own ||= a.own; f.wires.push({ at: V(t.x, zw, t.y), hx: t.hx, hz: -t.hy });
+  };
+  const deltas = [], wireKey = (p) => `${p.x.toFixed(1)},${p.z.toFixed(1)}`;
   const strung = new Set(), tied = new Set(), rosed = new Set(), lone = new Map();
   for (const sp of spans(supports).values()) {
     const t = trackAt(byEdge, sp.edge, sp.span);
@@ -188,12 +211,13 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
     }
     const za = a.hz ?? b.hz, zb = b.hz ?? za;
     if (!gate(a) && (!pair || !strung.has(pair))) { wire.push(V(a.x, za, a.y), V(b.x, zb, b.y)); if (pair) strung.add(pair); kit?.span(V(a.x, za, a.y), V(b.x, zb, b.y), a.air, b.air); }
+    for (const s of a === b ? [a] : [a, b]) if (!s.wall && !s.air) feed(s, pair ?? 'gate', t, zw, gate(s) ? tie(s) : V(s.x, s.hz ?? za, s.y), s.hz ?? za,
+      ...(gate(s) ? [null, models.gateSag(s.style.slice(5))] : [s === a ? V(b.x, zb, b.y) : V(a.x, za, a.y)]));
     if (gate(a)) { kit.gateHang(a.style.slice(5), V(t.x, zw, t.y), a.hz, V(t.hx, 0, t.hy), outward(sp, t)); drawn++; continue; }
     // the delta under the span over this track: a hanger down to DELTA_RISE over the wire, two legs fore and aft
     const la = Math.hypot(t.x - a.x, t.y - a.y), lb = Math.hypot(t.x - b.x, t.y - b.y), u = la / ((la + lb) || 1);
     const zs = za + (zb - za) * u, tz = Math.min(zw + DELTA_RISE, (zs + zw) / 2), apex = V(t.x, tz, t.y);
-    wire.push(V(t.x, zs, t.y), apex);
-    for (const k of [-1, 1]) wire.push(apex, V(t.x + k * DELTA_HALF * t.hx, zw, t.y + k * DELTA_HALF * t.hy));
+    deltas.push([wireKey(V(t.x, zw, t.y)), V(t.x, zs, t.y), apex, ...[-1, 1].map((k) => V(t.x + k * DELTA_HALF * t.hx, zw, t.y + k * DELTA_HALF * t.hy))]);
     drawn++;
   }
   // a pole's bracket arms on one line are one arm (tools/catenary.py one_arm puts a nearer track's arm on the farther
@@ -213,7 +237,9 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
       const bx = t.x - t.hy * -s * 0.8, by = t.y + t.hx * -s * 0.8, L = Math.hypot(bx - a.x, by - a.y) || 1;
       const p = poles.get(k);
       if (kit) {
-        const top = kit.bracket(V(a.x, za, a.y), V(bx, za, by), g.map((l) => ({ at: V(l.t.x, l.zw, l.t.y), hx: l.t.hx, hz: -l.t.hy })));
+        const wires = g.map((l) => ({ at: V(l.t.x, l.zw, l.t.y), hx: l.t.hx, hz: -l.t.hy })), pole = V(a.x, za, a.y);
+        const top = kit.bracket(pole, V(bx, za, by), wires), y = kit.armY(pole, wires);
+        for (const l of g) feed(l.a, `arm${groups.indexOf(g)}`, l.t, l.zw, pole.clone().setY(y), y);
         if (p) p.top = Math.max(p.top, top);
         arms++; drawn += g.length;
         continue;
@@ -230,11 +256,24 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
       }
     }
   }
-  const out = [];
+  const out = [], supply = { 'ÚD': 0, NB: 0 }, done = new Set();
   if (kit) {
+    for (const f of fed.values()) {
+      if (!f.own) continue;
+      // (one insulator a wire: a span may have a ÚD at both its ends)
+      const wires = f.wires.filter((w) => { const k = f.a.supply + wireKey(w.at); return !done.has(k) && done.add(k); });
+      if (!wires.length) continue;
+      kit.supply(f.a.supply, f.at, gate(f.a) ? null : V(f.a.x, f.a.gz ?? poles.get(`${f.a.x},${f.a.y}`)?.zg ?? f.over - 6.74, f.a.y), wires, f.over, f.end, f.sag);
+      supply[f.a.supply]++;
+    }
     for (const p of poles.values()) kit.mast(p.light ? 'three-step-light' : 'three-step', V(p.x, p.zg, p.y), kit.mastHeight(p.top - p.zg));
     wire.push(...kit.ropes);
     out.push(...kit.meshes({ near }));
+  }
+  // (a section insulator hangs by its own V: the span's hanger ends at its hook)
+  const hook = kit && models.DIM.hook;
+  for (const [k, top, apex, p, q] of deltas) {
+    if (done.has(`ÚD${k}`)) wire.push(top, apex.clone().setY(p.y + hook)); else wire.push(top, apex, apex, p, apex, q);
   }
   if (wire.length) {
     const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(wire), M.wire);
@@ -261,5 +300,5 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
   }
   // (each mesh's sphere over what it draws, so that a tile's overhead behind the camera is not drawn)
   for (const o of out) { o.userData.part = 'catenary'; if (o.isInstancedMesh) { if (o.userData.total === undefined) o.computeBoundingSphere(); } else o.geometry.computeBoundingSphere(); }
-  return { meshes: out, spans: drawn, arms, poles: poles.size, gates, light: [...poles.values()].filter((p) => p.light).length, tubes: tubes.length, rosettes: roses.length, elsewhere, under };
+  return { meshes: out, spans: drawn, arms, poles: poles.size, gates, insulators: supply['ÚD'], feeds: supply.NB, light: [...poles.values()].filter((p) => p.light).length, tubes: tubes.length, rosettes: roses.length, elsewhere, under };
 }

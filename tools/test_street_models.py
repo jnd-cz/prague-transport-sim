@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ROW = re.compile(r"^\| `(\w+)` \| `([^`]+)` \|", re.M)
 
 # near and far triangles at most: a part that grows past its budget is a decision, not a slip
-BUDGET = {"mast": (190, 65), "arm": (60, 10), "rope-end": (65, 0), "rosette": (120, 10), "lamp": (80, 25), "gate": (490, 130), "gate:twin": (1000, 300), "pull-off": (45, 15),
+BUDGET = {"mast": (190, 65), "arm": (60, 10), "rope-end": (65, 0), "rosette": (120, 10), "lamp": (80, 25), "gate": (490, 130), "gate:twin": (1000, 300), "pull-off": (45, 15), "section": (150, 15), "seat": (40, 0), "diamond": (70, 18), "cable": (22, 10), "bead": (24, 0), "arrester": (115, 15),
           "car": (185, 75), "walk": (130, 55), "cycle": (185, 75), "tram": (125, 70), "call": (35, 25), "p-plate": (30, 25),
           "button": (15, 10), "lock": (16, 10), "post": (55, 35)}
 SEEN = 6  # pixels of a part's pictures (8 of 240 x 240 or more) that may show a face's back: the seams' own
@@ -46,6 +46,7 @@ def sizes(d, s):
             "mast:two-step": (d["twoStep"][0][0] + col, H, None), "mast:octagon": (d["octagon"][0], H, d["octagon"][0]),
             "mast:heb": (d["heb"][1], H + d["heb"][1] / 2, d["heb"][0]), "rosette": (None, d["rosette"][1], d["rosette"][0]),
             "gate:arch": (None, d["archHeight"] + d["archTube"] / 2, None),
+            "section": (d["runners"], None, None), "diamond": (None, None, d["diamond"] * 2 ** 0.5), "cable": (1.0, d["cable"], d["cable"]),
             "gate:twin": (None, d["archHeight"] + d["archTube"] / 2, None),
             "gate:portal": (None, d["portalHeight"] + d["portalTube"] / 2, None)},
         "signals": {
@@ -69,8 +70,8 @@ def main():
     for group, parts in sizes(docs["supports"], docs["signals"]).items():
         for key, want in parts.items():
             for lv, slack in (("near", 0.012), ("far", 0.06)):
-                if (key, lv) == ("rosette", "far"):
-                    continue  # (a square of the star's area)
+                if (key, lv) in (("rosette", "far"), ("section", "far")):
+                    continue  # (a square of the star's area; the insulator's body alone)
                 p = m[group][key][lv]
                 got = [b - a for a, b in zip(p["min"], p["max"])]
                 # (a round part of few sides is narrower across its flats, and the far level has no sleeve at the foot)
@@ -109,7 +110,7 @@ def main():
                 fails.append(f"{name}: arms {t['armOver']} m over the wire")
         if any(v > 1 for v in t["off"]) or ("wall" in name) != bool(t["off"]):
             fails.append(f"{name}: rosettes {t['off']} degrees off the track's square")
-        if any(v < 8.49 for v in t["heights"]) or bool(t["heights"]) == (name in ("portal", "arch", "twin")):
+        if any(v < 8.49 for v in t["heights"]) or t["heights"] and name in ("portal", "arch", "twin"):
             fails.append(f"{name}: masts {t['heights']} m")
     for key, red in inside.items():
         if red > SEEN:

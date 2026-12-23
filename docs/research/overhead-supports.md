@@ -115,6 +115,19 @@ whether the source says so it cannot check.
 | `bridle` | `0.25` | M | A6, A7: the V takes 0.4–0.57 m of the rope |
 | `pullOff` | `1.03` | M | A2, the first portal |
 | `oblique` | `0.8` | E | A2, seen nearly along the wire |
+| `body` | `[0.6, 0.075, 0.05]` | M | S24 `20261107_152943`: 443 px, by the wire's 12 mm (9 px) and by the cable's 30 mm (22 px) alike |
+| `runners` | `1.65` | M | the same: 1,233 px; Siemens' own type is 1.11–1.26 m long |
+| `hook` | `0.27` | M | the same |
+| `diamond` | `0.4` | M | the sign's side by a mast of 8.5 m (`trojska-from-kobylisy`) |
+| `cable` | `0.03` | S | DPP: one core of 240 mm² copper in rubber; about 30 mm over the sheath (E) |
+| `pair` | `0.07` | M | S24 `20261107_152943`: two cables a hand apart in their clamps |
+| `beads` | `0.6` | M | the same and `20261218_090209`: 0.4–0.8 m |
+| `feedAt` | `0.95` | M | `20261218_090209`: the clamp two thirds out along a hanger's V |
+| `bridgeAt` | `1.15` | M | `20261107_152943`: 0.3 m past the runner's end |
+| `arrester` | `[0.61, 0.13]` | M | S24 `20261110_082509`, by the tube of 0.168 m |
+| `arresterUp` | `0.55` | M | the same |
+| `lineAt` | `2.15` | M | A7: 157 px on an arch half as wide of 370 px |
+| `lineUnder` | `0.2` | M | the same: on an insulator on top of the tube |
 | `dome` | `0.38` | M | A5 |
 | `domeAt` | `0.35` | M | A5 |
 
@@ -149,6 +162,23 @@ How the wire hangs in it (A2, A5–A7, W1): an arch's rope sags to each track, w
 the wire. A portal's rope is nearly taut; each wire hangs from it by a hanger and two short oblique ropes along the wire, and a rod
 holds it sideways. The rods of both tracks point to one side, on A2 the outer side of the curve; on the straight the model
 puts them to the west, which no photo decides. Without `?gfx=supports` a gate's feet are two poles.
+
+## Supply: section insulators, feeding points, cables
+
+DPP numbers the supports: `ÚD n` holds the section insulators (256 in the record), `NB n` with a letter is a feeding point
+(686). The number is in the record's `label`, so the page needs nothing more to place them. A support numbered so gets its
+equipment on the wires of the span, or the arm, that its record names first; those it holds besides get none.
+
+- **ÚD** (S24 `20261107_152943`, `20261107_153003`, `20261204_080116`, `20261110_082509`): an insulator in each contact wire
+  under the span or the arm, a cable down to the wire on each side of it, the green sign between the wires, two cables
+  along the rope from the mast in clamps.
+- **NB** (`20261218_090209`, `20261122_112551`): the same cables, one drop to each wire on one side of the support.
+- **Over Barrandov's arches** (A5–A7): each track's feeder line, on an insulator on top of the tube at about 10 and 2
+  o'clock, from one arch to the next (`tools/tile_features.py` `gate_lines`). The portals carry none (A1, A2).
+- On the mast: two surge arresters on a bar 0.55 m over the arm, the cables down its outer side.
+
+Not known: on which side of its support a feeding point's drop comes down (the model takes one way along the edge); which insulators
+are diode ones (a white bar in the sign: S24 has two, at Ohrada and Národní třída); whether the sign shows both ways.
 
 ## Not known
 
