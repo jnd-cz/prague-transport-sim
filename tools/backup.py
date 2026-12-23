@@ -60,7 +60,8 @@ copied, when last verified): an ordinary night lists and reads nothing of the de
 - A copy is written beside its place as name.part-<pid> while hashed, flushed, read back once and compared, given the
   source's time, then renamed: a killed run leaves no half file under a real name, and the next run removes the part.
 - Content the backup holds already under another path is hard-linked there where the destination can (tried once a
-  run), else copied and counted as held twice. A file with other links is read once per run, however many paths it has.
+  run), else copied and counted as held twice; a linked path shows the time of the first copy. A file with other
+  links is read once per run, however many paths it has.
 - A file that changes or goes while it is read is tried once more, then left for the next run (skipped); one that
   cannot be read is reported and fails the run's exit code, not the run.
 - A source that is not there or cannot be listed (an unplugged disk, an empty mount) is reported and nothing of it is
@@ -223,7 +224,7 @@ class Globs:
 def walk(root, include, exclude, avoid=(), lost=None, parts=None):
     """(path from root with "/", full path, os.stat) of every regular file under root that the globs take, in order.
     Links and junctions are not followed. A folder that cannot be listed, or a file that cannot be looked at, goes to
-    `lost` (its path from root): what the index holds beneath is not gone. A root that cannot be listed: Unavailable.
+    `lost` (its path from root, and why): what the index holds beneath is not gone. A root that cannot be listed: Unavailable.
     os.stat, not the listing's own: on Windows the listing has no identity, and a hard link's size and time there
     may be an earlier state's. `parts`: the copies under way found (left out as files)."""
     stack = [("", not include)]
@@ -237,7 +238,7 @@ def walk(root, include, exclude, avoid=(), lost=None, parts=None):
             if not d:
                 raise Unavailable(f"{root} cannot be listed ({e.strerror or e})") from e
             if lost is not None:
-                lost.append(d)
+                lost.append((d, e.strerror or str(e)))
             continue
         folders = []
         for e in entries:
@@ -264,9 +265,9 @@ def walk(root, include, exclude, avoid=(), lost=None, parts=None):
                 st = os.stat(lp(path))
             except FileNotFoundError:
                 continue  # (gone since the listing)
-            except OSError:
+            except OSError as e:
                 if lost is not None:
-                    lost.append(rel)
+                    lost.append((rel, e.strerror or str(e)))
                 continue
             yield rel, path, st
         stack.extend(reversed(folders))
@@ -939,7 +940,7 @@ class Backup:
         try:
             units = self.units(s)
             for unit, folder in units:
-                under, why = [], "cannot be read"
+                under = []
                 try:
                     if s.mode == "work":
                         self.work(s, unit, folder, entries, gen)
@@ -952,11 +953,10 @@ class Backup:
                 except Unavailable as e:
                     if not unit:
                         raise
-                    under.append("")  # (a checkout that cannot be read: its files are not gone)
-                    why = str(e)
-                for d in under:
+                    under.append(("", str(e)))  # (a checkout that cannot be read: its files are not gone)
+                for d, why in under:
                     lost.append(f"{unit}/{d}".strip("/"))
-                    self.problem(f"{s.name}/{lost[-1]}: {why}: what the backup holds of it is left as it is")
+                    self.problem(f"{s.name}/{lost[-1]} cannot be read ({why}): what the backup holds of it is left as it is")
             if s.mode == "tree" and rows and not entries and not os.listdir(lp(s.root)):
                 raise Unavailable(f"{s.root} is empty while the backup holds {len(rows)} files of it (a disk that is "
                                   "not mounted reads so)")
@@ -1410,7 +1410,7 @@ class Backup:
             for p in parts:
                 with contextlib.suppress(OSError):
                     os.remove(lp(p))
-            dropped = [p for p in known if not any(p == d or p.startswith(d + "/") for d in lost)]
+            dropped = [p for p in known if not any(p == d or p.startswith(d + "/") for d, _ in lost)]
             self.db.executemany("DELETE FROM files WHERE path=?", [(p,) for p in dropped])
             self.db.commit()
             self.db.close()

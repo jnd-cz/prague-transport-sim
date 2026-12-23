@@ -373,7 +373,7 @@ class Sources(Case):
         with mock.patch.object(os, "scandir", scandir):
             code, out = self.run_tool()
         self.assertEqual(code, 1)
-        self.assertIn("FAILED a/shut: cannot be read", out)
+        self.assertIn("FAILED a/shut cannot be read (Access is denied): what the backup holds of it is left as it is", out)
         self.assertEqual(sorted(tree(self.current("a"))), ["shut/deep/z.txt", "shut/y.txt"])
         self.assertEqual(sorted(tree(self.history("a"))), ["open/x.txt"])
 
@@ -419,7 +419,6 @@ class Sources(Case):
         with mock.patch.object(backup.Backup, "copy", copy):
             out = self.ok()  # (not a failure: the next run has it)
         self.assertEqual(self.table(out)["a"]["skip"], 1)
-        self.assertEqual(tree(self.current("a")), {"busy.log": b"1+"})
         self.assertEqual(tree(self.current("a")), {"busy.log": b"1+"})
         self.assertEqual([n for n in os.listdir(self.current("a")) if ".part-" in n], [])
 
@@ -697,6 +696,16 @@ class Control(Case):
             p.communicate("", timeout=30)
         self.assertEqual(self.table(self.ok())["a"]["copy"], 1)
 
+    def test_a_run_lowers_its_own_priority(self):
+        """In a process of its own: the test's keeps its priority (setUp)."""
+        code = ("import ctypes, os, sys; sys.path.insert(0, sys.argv[1]); import backup; backup.polite()\n"
+                "k = ctypes.WinDLL('kernel32') if os.name == 'nt' else None\n"
+                "if k: k.GetCurrentProcess.restype = ctypes.c_void_p; k.GetPriorityClass.argtypes = [ctypes.c_void_p]\n"
+                "print(k.GetPriorityClass(k.GetCurrentProcess()) == 0x4000 if k else os.nice(0) >= 10)")
+        p = self.child(code)
+        out, err = p.communicate(timeout=60)
+        self.assertEqual((p.returncode, out.strip()), (0, "True"), err)
+
     def test_a_missing_destination_ends_the_run_with_one_line_and_is_not_created(self):
         self.write("a", "x.txt")
         self.config([{"name": "a"}])
@@ -954,7 +963,7 @@ class Git(Case):
         os.rename(os.path.join(repo, ".git", "HEAD"), os.path.join(repo, ".git", "HEAD.away"))
         code, out = self.run_tool()
         self.assertEqual(code, 1)
-        self.assertIn("FAILED wip/tram: git refused", out)
+        self.assertIn("FAILED wip/tram cannot be read (git refused", out)
         self.assertEqual(sorted(tree(self.current("wip"))), ["tram/untracked/new.txt"])
 
 
