@@ -183,10 +183,11 @@ def keep(k, counts, places):
     os.replace(tmp, os.path.join(d, f"{k}.json"))
 
 
-def measure_at(rev, lines, checks, want, run=subprocess.run, out=None, seeds=None):
+def measure_at(rev, lines, checks, want, run=subprocess.run, out=None, seeds=None, pages=None):
     """Main's runs at a commit: a pinned worktree with that commit's code and data, its own headless.py (which takes
     its turn in the heavy-job queue), removed afterwards. Seedless checks without `seeds`; seeded checks with the
-    seeds to run (#709). Returns (counts, places) of the runs measured on exactly `want`, the commit's trees."""
+    seeds to run (#709). pages: its --jobs where the comparison was given one (it opened 8 beside a run asked for 2, and
+    held 25 GB, #735). Returns (counts, places) of the runs measured on exactly `want`, the commit's trees."""
     out = out or sys.stderr
     wt = tempfile.mkdtemp(prefix=f"{os.path.basename(ROOT)}-base-{rev[:7]}-", dir=os.path.dirname(ROOT))
     os.rmdir(wt)  # (git worktree add wants to create it)
@@ -199,7 +200,7 @@ def measure_at(rev, lines, checks, want, run=subprocess.run, out=None, seeds=Non
         run([py, "-I", "tools/snapshot.py", "data-fetch"], cwd=wt, check=True)
         # (exit 1 only says a check is over its threshold: the counts are stored all the same)
         run([py, "-P", "-E", "tools/headless.py", "--lines", ",".join(lines), "--checks", ",".join(checks),
-             *seeded, "--baseline", "--port", "0"], cwd=wt)
+             *seeded, *(["--jobs", str(pages)] if pages else []), "--baseline", "--port", "0"], cwd=wt)
         counts, places = {}, {}
         for name, to in (("headless.json", counts), ("headless-places.json", places)):
             p = os.path.join(wt, "reports", "baseline", name)

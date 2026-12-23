@@ -163,6 +163,10 @@ class Checkpoints(unittest.TestCase):
         self.assertEqual(sorted(counts), ["line9-u3-seed1", "line9-u3-seed2"])  # (the seeds asked, no seedless run)
         cmd = next(c for c in seen if "tools/headless.py" in c)
         self.assertEqual(cmd[cmd.index("--seeds") + 1], "1,2")
+        self.assertNotIn("--jobs", cmd)  # (not asked: by the run's own reckoning)
+        baseline_store.measure_at("abcdef0123", ["9"], ["u3"], want, run=run, out=io.StringIO(), seeds=[1, 2], pages=2)
+        cmd = [c for c in seen if "tools/headless.py" in c][-1]
+        self.assertEqual(cmd[cmd.index("--jobs") + 1], "2")  # (#735)
 
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))

@@ -99,7 +99,8 @@ class FakeStore:
     def keep(self, k, counts, places):
         self.kept_now = counts
 
-    def measure_at(self, rev, lines, checks, want, seeds=None):
+    def measure_at(self, rev, lines, checks, want, seeds=None, pages=None):
+        self.pages = pages
         self.asked.append((lines, checks, seeds) if seeds else (lines, checks))
         return self.measured or {}, {}
 
@@ -147,6 +148,13 @@ class ChooseBaseline(unittest.TestCase):
         self.assertEqual(s.asked, [(["9"], ["stops", "u3"], [1, 2])])
         self.assertEqual([base[f"line9-u3-seed{k}"]["counts"] for k in (1, 2)], [{"n": 10}, {"n": 20}])
         self.assertEqual((s.kept_now, stale), (measured, []))
+
+    def test_mains_side_opens_the_pages_asked(self):
+        """#735: `--compare --jobs 2` measured main on 8 pages."""
+        for results in ({("9", "lint", 0): {}}, {("9", "u3", 1): {}}):
+            s = FakeStore(measured={headless.key_of(*j): self.entry(self.NOW) for j in results})
+            headless.choose_baseline({}, {}, results, "abcdef0", self.NOW, True, s, pages=2)
+            self.assertEqual(s.pages, 2)
 
     def test_older_seeds_of_the_local_file_are_no_part_of_the_spread(self):
         """#735: the local baseline's seeds not asked for, measured on an older main, widened main's spread, so a mean

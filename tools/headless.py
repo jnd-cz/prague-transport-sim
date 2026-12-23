@@ -1121,11 +1121,12 @@ def beside_rows(results, runs=None):
     return rows
 
 
-def choose_baseline(base, stored_places, results, main_rev, want, measure=True, store=baseline_store):
+def choose_baseline(base, stored_places, results, main_rev, want, measure=True, store=baseline_store, pages=None):
     """What each run compares with, when no checkpoint is named (#282, #709): main's own at the merge base, this
     machine's or published; for a run without one, what this machine measured there, or a measurement now (a seeded
     check with the seeds asked); only where that is left out or gives nothing, a seeded run takes the latest world
-    checkpoint's. Returns (base, places, the runs left on an older baseline)."""
+    checkpoint's. pages: how many at once a measurement opens (--jobs), None by its own reckoning.
+    Returns (base, places, the runs left on an older baseline)."""
     jobs = {key_of(*job): job for job in results}
     missing = lambda b: {j for j in jobs if (b.get(j) or {}).get("measured_on") != want}  # noqa: E731
     if missing(base):
@@ -1151,7 +1152,7 @@ def choose_baseline(base, stored_places, results, main_rev, want, measure=True, 
         take(*store.kept(store.key(want)), seedless())
     if seedless() and measure:
         lines, checks = sorted({jobs[j][0] for j in seedless()}), sorted({jobs[j][1] for j in seedless()})
-        counts, places = store.measure_at(main_rev, lines, checks, want)
+        counts, places = store.measure_at(main_rev, lines, checks, want, pages=pages)
         store.keep(store.key(want), counts, places)
         take(counts, places, seedless())
     def seeded():
@@ -1165,7 +1166,7 @@ def choose_baseline(base, stored_places, results, main_rev, want, measure=True, 
         need = [jobs[j] for j in seeded()]
         lines, checks, seeds = (sorted({j[k] for j in need}, key=str) for k in range(3))
         print(f"note: main has no baseline of {len(need)} seeded runs at {main_rev[:7]}: measuring them there, kept on this machine")
-        counts, places = store.measure_at(main_rev, lines, checks, want, seeds=seeds)
+        counts, places = store.measure_at(main_rev, lines, checks, want, seeds=seeds, pages=pages)
         store.keep(store.key(want), counts, places)
         take(counts, places, seeded())
     # (what is still without one, measuring left out or failed: the latest checkpoint's, said loudly)
@@ -1399,6 +1400,7 @@ def main():
     heavy = HeavyJob("headless", share={"gb": PAGE_GB * (a.jobs or 1), "cores": PAGE_CORES * (a.jobs or 1)})
     # (its expected time before its turn: by day a run over 20 min waits for the night, #851; on the pages it would
     # open now, sized again once its turn comes)
+    asked_pages = a.jobs  # (as asked, for main's side of a comparison: below it is this run's own)
     pj = a.jobs or workers(PAGE_GB, most=PAGES)
     heavy.expect(run_time(list(jobs) if a.separate else merge_drives(jobs), pj,
                           load_timings() if TIMINGS else {"runs": {}, "loads": {}}, a.batch and max(1, a.batch), a.player)[2])
@@ -1509,7 +1511,8 @@ def main():
             print(f"note: comparing with checkpoint {a.against} (measured at {sorted({v.get('commit') for v in base.values()})})")
             stale = []
         else:
-            base, stored_places, stale = choose_baseline(base, stored_places, results, main_rev, want, not a.no_measure_base)
+            base, stored_places, stale = choose_baseline(base, stored_places, results, main_rev, want, not a.no_measure_base,
+                                                         pages=asked_pages)
         if stale:
             print(f"\nWARNING: the baseline of {', '.join(stale)} was not measured on main ({main_rev[:7]}): "
                   "run --baseline on main first, or read the differences as main's changes plus yours")
