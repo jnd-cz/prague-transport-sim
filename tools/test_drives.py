@@ -256,6 +256,10 @@ def checks(r):
         # (the comfort penalty starts at 1.5 m/s², src/game.js; up 80 ‰ the climb alone slows the tram at 0.78, and the shoes coming in
         # at 4 km/h for a stop 20 m from the start blip it to 1.56 for a quarter of a second)
         want(r["maxDecel"] <= (2.6 if "green turns red" in name or "down 67" in name or "full car" in name else 1.8 if "just past" in name else 1.6 if "up 80" in name else 1.5), f"decelerated at {r['maxDecel']} m/s²")
+    if not r["leaves"] and "creeps on" not in name:
+        # (a drive that runs past a stop never opens its doors there and waits until its time is up: 3.4 m past, down 70 per mille,
+        # it passed every other check, #1015. Behind the tram that creeps on it is still on its way then)
+        want(r["finished"], f"did not get to its last stop: at {r['lastS']} m after {r['secs']} s")
     if name == "snow, car crossing towards us":
         want(r["clearance"] > 3, f"entered the crossing before the car had cleared it: {r['clearance']:.2f} m left")
     if "contact" in r:
