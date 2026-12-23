@@ -78,7 +78,7 @@ class Layers(unittest.TestCase):
             self.assertLess(np.abs(rgb[:, :side] - rgb[:, ::-1][:, :side]).max(), 0.02, name)
 
     def test_every_layer_repeats_by_what_the_page_shifts_it_by(self):
-        # (src/trackSurface.js _period: panels by 6 m, every other bed by 4 m)
+        # (src/trackSurface.js: a track that keeps beside another has its s, or whole rows from it: 4 m, panels 6 m)
         for name, p in tt.LAYERS.items():
             self.assertAlmostEqual((6 if name == "panels" else 4) / p["along"] % 1, 0, places=9, msg=name)
             for step in ("pitch", "length", "sleepers"):

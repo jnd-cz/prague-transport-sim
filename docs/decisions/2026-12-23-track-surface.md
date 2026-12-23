@@ -5,7 +5,10 @@ Status:
   (`#55565a`): it is the road's surface. The groove and the rail's darker sides stay.
 - **Proposed here (Claude Code, 2026-12-23):** the look below, a prototype behind `?line=city&bed=1`
   (`src/trackSurface.js`). Without the switch nothing changes and nothing more is fetched. No data was rebuilt.
-- **Asked for by the maintainer (2026-12-23):** textures made from their own photographs where usable, and drawn ones after the
+- **Decided by the maintainer (2026-12-23):** the rails mirror the sky, and the drawn sheet, not the one cut from photographs. The look as the
+  default is not decided: what it waits for is under [Before it is the default](#before-it-is-the-default).
+- **Asked for by the maintainer (2026-12-23):** a junction as one continuous area of setts, and the stones cut better at switches, curves and
+  where tracks meet at an angle ([Junctions](#junctions)). Before that: textures made from their own photographs where usable, and drawn ones after the
   photographs' look; the setts of more than one kind, those at junctions weathered grey.
 
 ## Why
@@ -28,7 +31,7 @@ Factors are light against the bed beside it.
 | **Asphalt** | the road's own surface to the rail: no seam between or beside the rails | plain, as the road beside it: no grain or spots, which would end at the bed's edge as a strip (#1409) |
 | **Setts of a street** | rows across at 0.18 m, one course along both sides of each rail, dark open joints; ochre, pink and blue-grey stones side by side | the same |
 | **Setts of a junction** | rows at 0.195 m, worn smooth, the joints filled and pale; all grey | the same, where `data/city.styles.json` has the setts for a junction or a road crossing (`junction`, 18.1 km) or by an answer of the maintainer's (`surface`, 0.6 km): both are greyer than asphalt on the orthophoto |
-| **Where tracks meet** | the rows run straight across both tracks of a street; at a switch the main track's rows go on to its own course of stones and the branch's begin there | the same |
+| **Where tracks meet** | the rows run straight across both tracks of a street. In a junction one course of stones runs along both sides of every rail, the rows end at it, and where two rails come too near each other for a stone there is flat steel. All of it is one field, with what lies between the tracks | the same |
 | **Panels** | 6.00 m long (± 0.03) and 2.4 m wide (± 0.1) at four places; a thin dark joint | the same |
 | **Grass** | darker over the last 10 cm to the rail | the same |
 | **Open ballast** | sleepers 0.66 m apart, 0.15 m of each bare | the same |
@@ -62,6 +65,34 @@ grey too (Vodičkova), which the data do not tell apart.
 No photograph of rails from a cab at night beyond 20 m, of rain-wet track or of anything beyond 60 m was found: there
 the drawing follows from the material, not from a picture.
 
+## Junctions
+
+The build lays a bed along each track by itself, in that track's own style. In a junction that leaves road showing between the tracks, and
+legs of another style. **Of 248 junctions 98 are of setts; 4,189 m² of road between their beds in 894 pieces; 41 of the 98 have 9,775 m² of another
+style in them** (`tools/junction_setts.py`). On the orthophoto 17 of 18 junctions looked at are one field of setts over the area below; at the 18th
+(Nuselská) the photograph does not tell.
+
+**The area.** A junction goes from fork to fork: the tracks' stretches where two lie nearer than a street's two do, 2 m on at each end, and what
+is between two such stretches of one track within 40 m. It is setts where 35 % of its beds are. Its area is its beds, the
+gaps between them narrower than 4 m, and the holes no wider than 9 m; a larger hole keeps its own surface, as the asphalt triangles at two
+of the junctions looked at do. Only a street's surface is taken: never an island, a platform or a pavement.
+
+**The stones.** No stone is cut in the mesh. Each vertex in a junction also carries its place in the frames of the two rails nearest to it, and the
+drawing decides at each pixel:
+
+- within 0.24 m inside a rail and 0.27 m outside it: the course of single stones along that rail, whichever track's it is;
+- where two such courses meet: a joint halfway between the rails;
+- between two rails less than 0.26 m apart: steel;
+- elsewhere the rows. Between a track's rails they are its own, between two tracks the longer run's, past the outer track that track's. The border from
+  one to the other is a clean line.
+
+So at a switch, in a curve and at a crossing the rows are cut at a course of stones along a rail, as the pavers do it, or along that one line. Over 27 tiles
+with junctions 98.6 % of the courses' area is drawn so; the rest lies in triangles that reach three rails.
+
+**It is a prototype's way.** The areas are in a file the page reads (`assets/track/junctions.json`, 121 KB, 46 compressed) and the page cuts the
+street's triangles along them. The build is to do both: the styles in `tools/track_styles.py`, the areas in
+`tools/ground_partition.py`. That changes the data and needs a rebuild.
+
 ## How it is drawn
 
 | | Triangles added | First load | A tile | Junctions | |
@@ -74,15 +105,28 @@ the drawing follows from the material, not from a picture.
 (`src/trackSurface.js` TrackFrame), by what the maintainer's photographs of junctions show:
 
 - s runs on through the nodes. The edges are joined into runs, each with the one that goes on straightest.
-- A track beside a longer run, or leaving it at a switch, takes that run's s where the two beds meet. So a street's two tracks have
-  one course of rows and one line of panel joints.
-- Within 1.05 m of a longer run's line (its rail and the course beside it) the bed is that run's, else the nearest track's.
+- A track beside a longer run, or leaving it at a switch, takes that run's s where the two beds meet, or its mirror image where the two are
+  drawn in opposite ways. It moves by whole rows at most (0.18 m of setts, 6 m of panels). So a street's two tracks have
+  one course of rows and one line of panel joints. Of several longer runs beside it, it follows the nearest.
+- Outside junctions, within 1.05 m of a longer run's line (its rail and the course beside it) the bed is that run's, else the nearest track's.
 - The triangles are cut where the bed goes over from one run to another, or from a street's setts to a junction's. The outer parts of a layer are
   mirrored, so halfway between two tracks the one's stones meet the other's as they meet themselves.
 
-Over the whole city, halfway between two tracks that go the same way, the rows meet within 5 cm at 87 % of the places (half within 0.5 cm,
-nine tenths within 22 cm; `tools/track_look.py`, run.json `frames`). They are off where the run beside a track changes: the difference is
-spread along the track. Tracks that cross at more than 18° have each their own rows, which end at the main track's course.
+Whether the rows meet, over the whole city (`tools/track_look.py`, run.json `frames`). Rows of setts are 0.18 m apart, so some meet by chance; the
+measure used here before, "within 5 cm", would have passed 55 % of them so, and it counted asphalt, which has no rows.
+
+| Rows within 2 cm | By chance | Halfway between two tracks | Where a branch goes over to its own rows |
+|---|---:|---:|---:|
+| Setts, street | 22 % | 81 % of 1,714 places | 87 % of 114 |
+| Setts, junction | 21 % | 65 % of 824 | 90 % of 201 |
+| Panels | 1 % | 93 % of 965 | 4 of 7 |
+| Grass | 1 % | 96 % of 1,122 | 5 of 6 |
+| Ballast | 6 % | 94 % of 1,959 | 87 % of 38 |
+
+Two tracks with another bed each (1,827 places) or at more than 18° (891) are left out: their rows cannot meet. Of the setts that miss, most are 2 to 5 cm off
+where the two are not quite parallel, or belong to a track between two others, which can follow only one. Before the rows moved by one row at
+a time, switches met at 54 % and 47 %; between two tracks it was 83 % and 70 %, slightly better than now. In a junction's area the table says less: there the
+rows end at the courses along the rails.
 
 **The sheet.** One picture of five layers (a street's setts, a junction's setts, panels, grass, ballast), each 3.6 m
 across and up to 6 m along. A layer is a factor on the bed's colour with a mean of 1, so its mipmaps give the plain colour far
@@ -92,7 +136,7 @@ same picture. The setts' own colours are in the sheet's description, the others'
 **Drawn, or cut from the photographs?** Both were made and looked at in the game. The photographs' setts are a little richer
 near the cab, but that sheet weighed 217 KB for the drawn one's 153 at the time, a stain comes back every few metres (on panels every 1.35 m),
 and no photograph is close enough for asphalt or grass. Once the drawn stones had the photographs' sizes, joints, grain and colours
-the two looked nearly alike from the cab, by day, in rain and under lamps. **Proposed: the drawn sheet.** The other is not in the repository: it exists only in this issue's worktree, in `reports/1407/photo-set/`.
+the two looked nearly alike from the cab, by day, in rain and under lamps. **The drawn sheet was chosen.** The other is not in the repository: it exists only in this issue's worktree, in `reports/1407/photo-set/`.
 
 **Its size.** Grass and ballast weigh most and show it least, so they have half the texels: 153 KB became 79.
 
@@ -112,11 +156,11 @@ head only: 0.28 of it seen from above, 0.5 at a grazing look. The gloss in the w
 
 | | Today | With `bed=1` |
 |---|---:|---:|
-| First load, compressed | | +89 KB: the sheet 79 KB, the code 10 KB. Only the code and 0.2 KB are waited for. Without the switch +0.3 KB |
+| First load, compressed | | +140 KB: the sheet 79 KB, the junctions' areas 46 KB, the code 14 KB. The sheet is not waited for. Without the switch +0.3 KB. The areas go when the build lays them |
 | Files of a tile | | none |
-| Triangles, draw calls | | no draw calls; bed vertices +36 % (cut where the bed goes over from one track to another) |
+| Triangles, draw calls | | one draw call more for a tile with a filled junction; bed vertices +67 % over 45 tiles, junctions among them (+33 % without the junctions' areas) |
 | Graphics memory | | +7 MB for the sheet |
-| Page's time a tile | | 28 ms on the thread that draws (30 tiles; a fast PC), once; the net's frame 0.4 s at the start |
+| Page's time a tile, once, on the thread that draws (a fast PC) | | **median 10 ms, one in ten over 480, the longest 870** (29 tiles at four large junctions). Without the junctions' areas a mean of 22. The net's frame 0.3-0.6 s at the start |
 | A frame's graphics time, 3840 × 2160, Dlabačov | 1.29 ms | 1.39 ms |
 | the same, Plzeňská | 1.26 ms | 1.43 ms |
 | the same, 1920 × 1080 | 1.19 and 0.73 ms | 1.17 and 0.74 ms |
@@ -151,6 +195,23 @@ By night the rails gain nothing: they were as light as the photographs' (2.3) on
 light as the concrete and only the groove marks it. On a wet night the asphalt bed is lighter than today, so the ratio
 falls; the head's own light is the same.
 
+**On three.js r188** (the merge of #1482 with this branch; the left rail 20 m ahead):
+
+| | Asphalt, Plzeňská | Setts, Dlabačov | Panels, Radlická |
+|---|---:|---:|---:|
+| Day: r160 / r188 as in #1482 | 5.7 / 5.7 | 3.4 / 3.4 | 1.2 / 1.2 |
+| Day: r188's own light alone / with this look's sky too | 4.2 / 7.3 | 2.6 / 4.2 | 0.9 / 1.6 |
+| Rain: r160 / r188 as in #1482 | 6.4 / 6.4 | 4.6 / 4.6 | 1.8 / 1.8 |
+| Rain: r188's own light alone / with this look's sky too | 5.6 / 9.1 | 4.2 / 6.5 | 1.6 / 2.7 |
+
+## Before it is the default
+
+1. **The build writes the junctions and the beds' place on their track** (next section). Until then a tile with a large junction stops the picture for up to
+   most of a second when it comes into view: too long for a drive.
+2. The frame time on an N100.
+3. The rails' mirrored sky shut off under roofs, and the look on bridges' decks (6.9 km of track on 84 spans, 2.6 km of it panels).
+4. The browser matrix and the smoke drives.
+
 ## What the build takes over
 
 The prototype finds (d, s) in the page, because no data may be rebuilt here. As the game's own there are two ways:
@@ -159,11 +220,11 @@ The prototype finds (d, s) in the page, because no data may be rebuilt here. As 
    (+7.5 %), at the 90th percentile 39 KB, the largest 212 KB. The frame above cuts more triangles, so it would be more; if the ground is
    triangulated with the borders as edges (tools/ground_mesh.py does so for the rails and the beds' edges), less than cut here. To be
    measured on a place's build.
-2. **The page's ground worker finds them:** no bytes, 28 ms a tile on a fast PC, off the thread that draws, and 0.4 s for the net at the start.
+2. **The page's ground worker finds them:** no bytes, the times above off the thread that draws, and 0.4 s for the net at the start.
 
 **Recommended: the first.** What can be worked out before goes in the build (the maintainer, 2026-12-06), and the net's frame is the same for every page.
 It needs: the frame in Python, per edge its run and s (some 2,600 edges); two numbers a bed vertex in the tile format, whose version changes; the
-borders as edges of the triangles; a rebuild of the ground. The tiles' files could then also say where a rail is covered (below). An earlier version of this page recommended the worker.
+borders as edges of the triangles; in a junction four numbers more for the two rails, and its area and style; a rebuild of the ground. The tiles' files could then also say where a rail is covered (below). An earlier version of this page recommended the worker.
 
 ## Limits
 
@@ -177,9 +238,14 @@ borders as edges of the triangles; a rebuild of the ground. The tiles' files cou
 - **The rails mirror the sky under a roof too.** 1.4 km of the net is in tunnels and 16.8 km in depot halls
   (`data/city.structures.json`), and some runs under bridges. The day's light of the game reaches there as well, but a head shows it
   more. The build is to write it into the rails.
-- Tracks on bridges' decks and the prebuilt lines' page keep today's look.
+- Tracks on bridges' decks (6.9 km) and the prebuilt lines' page keep today's look.
+- Along 1.0 km of bed with rows the rows are more than 20 % closer or wider than drawn, where a track is brought to another's rows.
+- In a junction's open field a thin second joint shows here and there, where the drawing is turned back.
 - The game has no night. The night pictures are lit by stand-in lamps of `tools/track_look.py`.
-- three.js r188 (#1482) changes the light of the rails' standard material: their gloss is to be looked at again there.
+- **three.js r188 (#1482) mirrors the sky by itself.** With that pull request as it is nothing changes: it puts the old light back, and the rails
+  measure the same as on r160. Without that bridge the two add up and the rails' share here has to come down (below).
+- At a junction the bed's outer edge follows the tracks' beds, so it wavers where they end one after another.
+- From above the field shows its drawing again every 4 m. From the cab it does not.
 
 ## Sources
 

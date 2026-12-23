@@ -18,13 +18,13 @@
 // (d, s) are worked out here from the graph's edges as a tile's mesh is made. Were this the game's own, the build would
 // write them into the tile's ground file (the decision's "What the build takes over").
 import * as THREE from 'three';
-import { STYLE_BED_HEX } from './groundDraw.js';
+import { GROUND_GROUPS, STYLE_BED_HEX } from './groundDraw.js';
 import { weatherize, wetFactor } from './weather.js';
 import { STREET_SNOW } from './worldMesh.js';
 import { GFX } from './gfx.js';
 
 const asked = (new URLSearchParams(location.search).get('bed') || '').split(',').filter((w) => w && w !== '0');
-export const BED_LOOK = asked.length ? { shine: !asked.includes('plain'), brown: asked.includes('brown') } : null;
+export const BED_LOOK = asked.length ? { shine: !asked.includes('plain'), strips: asked.includes('strips'), brown: asked.includes('brown') } : null;
 
 const HUE = 1.2;           // the widest ln(red / blue) a texel's alpha holds, from -0.6 to 0.6
 const ROAD_WET = 0.8;      // the road's darkening in the wet (src/groundDraw.js attachGround's `street`)
@@ -35,6 +35,13 @@ const AROUND = 2;          // segments each way of the nearest that a place may 
 const AHEAD = 8;           // m from a node at which an edge's way is read: which edges go on into which
 const BESIDE = 4.6;        // m: a track this near a longer run and going its way (the street's other track, a branch) takes its s
 const HOLD = 1.05;         // m: this far from its line a longer run's rows go before another track's (its rail and the course beside it)
+const RAIL = 0.72;         // m: a rail's middle from its track's line
+const COURSE = [0.243, 0.266]; // m from a rail's middle the course of stones along it ends, inside the track and outside (tools/track_textures.py setts_grey)
+const PLATE = 0.26;        // m: two rails nearer than this have steel between them and no stone (the crossings' and switches' castings on the photographs)
+const STEEL = [0.17, 0.175, 0.185]; // its colour, linear: worn, not polished as the heads
+const NO_RAIL = 99;        // m: a junction's setts with no (second) rail near them
+const ONE_RAIL = 0.03;     // m: two tracks' rails this near are one yet
+const FIELD = 8;           // m from a track its rows may reach in a junction
 const SLEW = 0.25;         // the most a run's s may gain or lose on its length (a curve of 20 m: the outer track is 0.16 longer)
 
 // The tracks' frame, one for the whole net, so that rows, joints and stones run on where they do in a street (the maintainer's
@@ -159,8 +166,9 @@ export class TrackFrame {
     const way = with_ < 0 ? -1 : 1, fix = at.map(() => null);
     let c = null;
     at.forEach((v, k) => {
-      if (!v.q || v.q[1] * way < 0) return;
-      const d = v.q[0] - way * v.u;
+      if (!v.q) return;
+      // (where the other track's s runs the other way, its mirror image: the rows' borders lie at the same places)
+      const d = (v.q[1] * way < 0 ? -v.q[0] : v.q[0]) - way * v.u;
       if (c === null) c = d;
       else { const P = this._period(v.e, v.i); c = d + P * Math.round((c - d) / P); }
       fix[k] = c;
@@ -179,17 +187,17 @@ export class TrackFrame {
     if (way < 0) for (const [e] of run) E[e].dir = -E[e].dir;
   }
 
-  // a longer run's [s, 1 or -1 by its direction] beside a track's point and going its way (hx, hy), the longest one's: its s where
+  // a longer run's [s, 1 or -1 by its direction] beside a track's point and going its way (hx, hy), the nearest one's: its s where
   // the two beds meet square to the track, so the rows meet there also where the two tracks are not quite parallel
   _beside(x, y, hx, hy, r) {
-    let best = null, by = r, off = Infinity;
+    let best = null, off = Infinity;
     this._around(x, y, (e, i, d, t) => {
       const q = this.edges[e];
-      if (q.run > by || q.run === r || d > BESIDE || (q.run === by && d >= off)) return;
+      if (q.run >= r || d > BESIDE || d >= off) return;
       const a = q.p[i - 1], b = q.p[i], c = ((b[0] - a[0]) * hx + (b[1] - a[1]) * hy) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1);
       if (Math.abs(c) < 0.95) return;
       if ((t === 0 || t === 1) && Math.abs((x - a[0] - (b[0] - a[0]) * t) * hx + (y - a[1] - (b[1] - a[1]) * t) * hy) > 0.5) return; // (past its end, not abreast)
-      by = q.run; off = d;
+      off = d;
       best = [e, i, c * q.dir > 0 ? 1 : -1, (a[0] + (b[0] - a[0]) * t - x) * -hy + (a[1] + (b[1] - a[1]) * t - y) * hx > 0 ? 1 : -1];
     });
     if (!best) return null;
@@ -197,31 +205,34 @@ export class TrackFrame {
     return [this._at(best[0], best[1], x - hy * m, y + hx * m)[2], best[2]];
   }
 
+  // m between a bed's rows there: what a track's s is moved by to meet another's. (tools/track_textures.py LAYERS `pitch`, `length`:
+  // tools/test_track_textures.py holds them to it. A track that keeps beside another has the same stones too.)
   _period(e, i) {
     const s = this.edges[e].acc[i], r = this.edges[e].styles.find((q) => s >= q[0] && s <= q[1]);
-    return r && r[2] === 'panels' ? 6 : 4; // (tools/track_textures.py LAYERS `along`: test_track_textures holds them to it)
+    return !r ? 4 : r[2] === 'panels' ? 6 : r[2] === 'ballast' ? 4 / 6 : r[2] !== 'setts' ? 4 : r[3] === 'junction' || r[3] === 'surface' ? 4 / 21 : 4 / 22;
   }
 
   // see(edge, segment, m from it, 0-1 along it) of every segment in the cells round (x, y)
-  _around(x, y, see) {
+  _around(x, y, see, reach = 1) {
     const c = this._cell(x, y);
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    for (let i = -reach; i <= reach; i++) for (let j = -reach; j <= reach; j++) {
       const list = this.cells.get(c + i * 65536 + j);
       if (!list) continue;
       for (let k = 0; k < list.length; k += 2) {
         const p = this.edges[list[k]].p, a = p[list[k + 1] - 1], b = p[list[k + 1]];
         const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1e-9)));
-        see(list[k], list[k + 1], Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y), t);
+        const ex = a[0] + dx * t - x, ey = a[1] + dy * t - y;
+        see(list[k], list[k + 1], Math.sqrt(ex * ex + ey * ey), t); // (Math.hypot is several times slower, and this is asked millions of times)
       }
     }
   }
 
   // Whose the place is: { edge, seg, own }, own = 2 x the run, + 1 in a junction's setts; null with no track near. only: a run
   // to keep to
-  near(x, y, only = -1) {
+  near(x, y, only = -1, reach = 1) {
     let edge = -1, seg = 0, best = Infinity, by = Infinity;
     const cell = this._cell(x, y); // (as _around, written out: a tile asks for tens of thousands of places)
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    for (let i = -reach; i <= reach; i++) for (let j = -reach; j <= reach; j++) {
       const list = this.cells.get(cell + i * 65536 + j);
       if (!list) continue;
       for (let k = 0; k < list.length; k += 2) {
@@ -238,6 +249,49 @@ export class TrackFrame {
     let j = 0;
     if (junctions.length) { const s = this._at(edge, seg, x, y)[1]; j = junctions.some((q) => s >= q[0] && s <= q[1]) ? 1 : 0; }
     return { edge, seg, own: 2 * run + j };
+  }
+
+  // In a junction's one field of setts: whose rows lie at (x, y), by the rails round it. Between a track's rails its own (the longer
+  // run's where two tracks' lie over each other), between two tracks the longer run's; past the outer track that track's own:
+  // a run counts only where no nearer one lies the same way.
+  field(x, y) {
+    const by = new Map();
+    this._around(x, y, (e, i, d, t) => {
+      const { run, p } = this.edges[e], was = by.get(run);
+      if (d > FIELD || (was && was.d <= d)) return;
+      const a = p[i - 1], b = p[i];
+      by.set(run, { edge: e, seg: i, run, d, x: a[0] + (b[0] - a[0]) * t - x, y: a[1] + (b[1] - a[1]) * t - y });
+    }, 2);
+    let near = null, best = null;
+    for (const q of by.values()) if (!near || q.d < near.d) near = q;
+    for (const q of by.values()) {
+      if (near.d < RAIL ? q.d >= RAIL : q !== near && q.x * near.x + q.y * near.y > 0.3 * q.d * near.d) continue;
+      if (!best || q.run < best.run) best = q;
+    }
+    return best;
+  }
+
+  // The two rails nearest to (x, y), each { run, side: 1 left of its track or -1 }; two tracks' that are still one rail count once
+  rails(x, y) {
+    const by = new Map();
+    this._around(x, y, (e, i, d) => {
+      const { run } = this.edges[e], was = by.get(run);
+      if (d < 3 && (!was || d < was.d)) by.set(run, { e, i, d });
+    });
+    const all = [];
+    for (const [run, { e, i }] of by) {
+      const [d] = this.place(e, i, x, y);
+      const p = this.edges[e].p, l = this.edges[e].dir / (Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) || 1), nx = -(p[i][1] - p[i - 1][1]) * l, ny = (p[i][0] - p[i - 1][0]) * l;
+      for (const side of [1, -1]) { const o = side * RAIL - d; all.push({ run, side, far: Math.abs(o), x: nx * o, y: ny * o }); } // (from the place to the rail)
+    }
+    all.sort((a, b) => a.far - b.far || a.run - b.run);
+    const out = [];
+    for (const q of all) {
+      const same = out.find((r) => Math.hypot(r.x - q.x, r.y - q.y) < ONE_RAIL);
+      if (!same) out.push(q); else if (q.run < same.run) Object.assign(same, q);
+      if (out.length === 3) break;
+    }
+    return out.slice(0, 2);
   }
 
   // [m off the edge, + left as drawn; m along it as drawn; its s]
@@ -266,14 +320,81 @@ export class TrackFrame {
   }
 }
 
+// The junctions' setts as whole areas (assets/track/junctions.json, tools/junction_setts.py): over the tracks from fork to fork and
+// what lies between them
+export class JunctionAreas {
+  // areas: [[outer ring, holes...], ...], a ring [x, y, x, y, ...]
+  constructor(areas) {
+    this.areas = areas.map((rings) => {
+      const box = [Infinity, Infinity, -Infinity, -Infinity], r = rings[0];
+      for (let i = 0; i < r.length; i += 2) { box[0] = Math.min(box[0], r[i]); box[1] = Math.min(box[1], r[i + 1]); box[2] = Math.max(box[2], r[i]); box[3] = Math.max(box[3], r[i + 1]); }
+      return { rings, box };
+    });
+  }
+  // those that reach a box
+  within(x0, y0, x1, y1) { const out = new JunctionAreas([]); out.areas = this.areas.filter(({ box }) => box[0] < x1 && box[2] > x0 && box[1] < y1 && box[3] > y0); return out; }
+  has(x, y) {
+    for (const { rings, box } of this.areas) {
+      if (x < box[0] || x > box[2] || y < box[1] || y > box[3]) continue;
+      let odd = false;
+      for (const r of rings) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > y) !== (r[j + 1] > y) && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) odd = !odd;
+      if (odd) return true;
+    }
+    return false;
+  }
+}
+
+// A mesh cut along the areas' border: { pos, nor, col, idx, inside: 1 for each triangle in an area }. A triangle is cut once, by which of its
+// corners are inside: one that reaches an area is first halved until no side is longer than `most` m
+export function cutAtAreas(m, [bx, by], areas, most = 2) {
+  const pos = Array.from(m.pos), nor = Array.from(m.nor), col = Array.from(m.col), idx = [], inside = [], cut = new Map();
+  const X = (v) => bx + pos[3 * v], Y = (v) => by - pos[3 * v + 2];
+  const tri = (a, b, c, i) => { idx.push(a, b, c); inside.push(i ? 1 : 0); };
+  const border = (v, w) => {
+    if (v > w) [v, w] = [w, v];
+    const key = v * 0x4000000 + w;
+    let i = cut.get(key);
+    if (i !== undefined) return i;
+    let lo = 0.01, hi = 0.99;
+    const at = (t) => areas.has(X(v) + (X(w) - X(v)) * t, Y(v) + (Y(w) - Y(v)) * t), first = at(lo);
+    for (let k = 0; k < 9; k++) { const t = (lo + hi) / 2; if (at(t) === first) lo = t; else hi = t; }
+    cut.set(key, i = pos.length / 3);
+    for (const A of [pos, nor, col]) for (let k = 0; k < 3; k++) A.push(A[3 * v + k] + (A[3 * w + k] - A[3 * v + k]) * hi);
+    return i;
+  };
+  const halves = new Map(), todo = [];
+  const half = (v, w) => {
+    const key = Math.min(v, w) * 0x4000000 + Math.max(v, w);
+    let i = halves.get(key);
+    if (i === undefined) { halves.set(key, i = pos.length / 3); for (const A of [pos, nor, col]) for (let k = 0; k < 3; k++) A.push((A[3 * v + k] + A[3 * w + k]) / 2); }
+    return i;
+  };
+  for (let t = m.idx.length - 3; t >= 0; t -= 3) todo.push([m.idx[t], m.idx[t + 1], m.idx[t + 2]]);
+  while (todo.length) {
+    const v = todo.pop(), xs = v.map(X), ys = v.map(Y), l = [0, 1, 2].map((k) => Math.hypot(xs[(k + 1) % 3] - xs[k], ys[(k + 1) % 3] - ys[k])), k0 = l[0] >= l[1] && l[0] >= l[2] ? 0 : l[1] >= l[2] ? 1 : 2;
+    if (!areas.within(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)).areas.length) { tri(...v, 0); continue; }
+    if (l[k0] > most) { const a = v[k0], b = v[(k0 + 1) % 3], c = v[(k0 + 2) % 3], h = half(a, b); todo.push([a, h, c], [h, b, c]); continue; }
+    const cx = (X(v[0]) + X(v[1]) + X(v[2])) / 3, cy = (Y(v[0]) + Y(v[1]) + Y(v[2])) / 3;
+    // (each corner a little inside the triangle: many lie on the border itself)
+    const o = v.map((w) => areas.has(X(w) + (cx - X(w)) * 0.03, Y(w) + (cy - Y(w)) * 0.03));
+    if (o[0] === o[1] && o[1] === o[2]) { tri(...v, o[0]); continue; }
+    const k = o[0] === o[1] ? 2 : o[1] === o[2] ? 0 : 1, a = v[k], b = v[(k + 1) % 3], c = v[(k + 2) % 3], p = border(a, b), q = border(a, c);
+    tri(a, p, q, o[k]); tri(p, b, c, !o[k]); tri(p, c, q, !o[k]);
+  }
+  return { ...m, pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), idx: new Uint32Array(idx), inside };
+}
+
 // A tile's bed mesh (src/groundWorker.js meshes) with each vertex's place in its track's frame: { pos, nor, col, idx, track (d, s),
-// layer }. The triangles are cut where the bed goes over from one run to another or to a junction's setts, so that border is a clean
+// layer, rails }. The triangles are cut where the bed goes over from one run to another or to a junction's setts, so that border is a clean
 // line and not the triangles' own; a vertex on it is there once for each. box: the tile's corner; layerOf(r, g, b, junction)
-// the style's layer by the bed's colour.
+// the style's layer by the bed's colour. A triangle of a junction's area (m.inside, cutAtAreas) is not cut: its rows are the frame's
+// field(), and `rails` holds its place in the frames of the two rails nearest to it, (d, s) each, by which the shader lays a course
+// of stones along each and cuts the rows at it.
 export function dressBed(m, [bx, by], frame, layerOf) {
-  const pos = Array.from(m.pos), nor = Array.from(m.nor), col = Array.from(m.col), at = [], cut = new Map();
-  const P = [], Q = [], C = [], T = [], L = [], idx = [], made = new Map(), many = 2 * (frame.edges.length + 1);
-  const ownOf = (v) => (at[v] === undefined ? at[v] = frame.near(bx + pos[3 * v], by - pos[3 * v + 2]) : at[v])?.own ?? -1;
+  const pos = Array.from(m.pos), nor = Array.from(m.nor), col = Array.from(m.col), at = [], cuts = new Map();
+  const P = [], Q = [], C = [], T = [], L = [], W = [], idx = [], made = new Map(), many = 2 * (frame.edges.length + 1);
+  const nearest = (x, y) => frame.near(x, y)?.own ?? -1, rowsOf = (x, y) => frame.field(x, y)?.run ?? -1;
+  const own = (v) => (at[v] === undefined ? at[v] = frame.near(bx + pos[3 * v], by - pos[3 * v + 2]) : at[v])?.own ?? -1;
   // (the corner of `o`'s part: `o` even where the vertex lies on the border)
   const corner = (v, o) => {
     const key = v * many + o + 1;
@@ -285,19 +406,41 @@ export function dressBed(m, [bx, by], frame, layerOf) {
     const ds = q ? frame.place(q.edge, q.seg, x, y) : [0, 0];
     T.push(ds[0], ds[1]);
     L.push(layerOf(col[3 * v], col[3 * v + 1], col[3 * v + 2], o & 1));
+    W.push(0, 0, 0, 0);
     return i;
+  };
+  const inJunction = new Map(), fields = [], parted = new Map();
+  const fieldOf = (v) => (fields[v] === undefined ? fields[v] = frame.field(bx + pos[3 * v], by - pos[3 * v + 2])?.run ?? -1 : fields[v]);
+  const joint = (v, layer) => {
+    const mx = bx + (pos[3 * v[0]] + pos[3 * v[1]] + pos[3 * v[2]]) / 3, my = by - (pos[3 * v[0] + 2] + pos[3 * v[1] + 2] + pos[3 * v[2] + 2]) / 3;
+    const f = frame.field(mx, my), two = frame.rails(mx, my), key = `${f?.run}|${two.map((r) => r.run * r.side + 0.5 * r.side).join('|')}|`;
+    for (const w of v) {
+      let i = inJunction.get(key + w);
+      if (i === undefined) {
+        inJunction.set(key + w, i = L.length);
+        const x = bx + pos[3 * w], y = by - pos[3 * w + 2];
+        for (let k = 3 * w; k < 3 * w + 3; k++) { P.push(pos[k]); Q.push(nor[k]); C.push(col[k]); }
+        const at = (run) => { const q = frame.near(x, y, run, 2); return q ? frame.place(q.edge, q.seg, x, y) : null; };
+        const ds = f ? at(f.run) || frame.place(f.edge, f.seg, x, y) : [0, 0];
+        T.push(ds[0], ds[1]);
+        L.push(f ? layer : NONE);
+        // (each rail as the left one of its track: the layers are alike on both sides of the rails)
+        for (const r of [two[0], two[1]]) { const q = r && at(r.run); W.push(q ? q[0] * r.side : NO_RAIL, q ? q[1] : 0); }
+      }
+      idx.push(i);
+    }
   };
   const tri = (a, b, c, o) => idx.push(corner(a, o), corner(b, o), corner(c, o));
   // (where the edge from v to w leaves v's part; one point for the triangles on both sides)
-  const border = (v, w) => {
+  const border = (v, w, ownOf = own, cut = cuts, owner = nearest) => {
     if (v > w) [v, w] = [w, v];
     const key = v * 0x4000000 + w;
     let i = cut.get(key);
     if (i !== undefined) return i;
     let lo = 0, hi = 1;
     for (let k = 0; k < 8; k++) {
-      const t = (lo + hi) / 2, q = frame.near(bx + pos[3 * v] + (pos[3 * w] - pos[3 * v]) * t, by - pos[3 * v + 2] - (pos[3 * w + 2] - pos[3 * v + 2]) * t);
-      if ((q?.own ?? -1) === ownOf(v)) lo = t; else hi = t;
+      const t = (lo + hi) / 2, x = bx + pos[3 * v] + (pos[3 * w] - pos[3 * v]) * t, y = by - pos[3 * v + 2] - (pos[3 * w + 2] - pos[3 * v + 2]) * t;
+      if (owner(x, y) === ownOf(v)) lo = t; else hi = t;
     }
     cut.set(key, i = pos.length / 3);
     for (const A of [pos, nor, col]) for (let k = 0; k < 3; k++) A.push(A[3 * v + k] + (A[3 * w + k] - A[3 * v + k]) * hi);
@@ -305,9 +448,16 @@ export function dressBed(m, [bx, by], frame, layerOf) {
   };
   for (let t = 0; t < m.idx.length; t += 3) {
     const v = [m.idx[t], m.idx[t + 1], m.idx[t + 2]];
+    if (m.inside?.[t / 3]) { const l = layerOf(col[3 * v[0]], col[3 * v[0] + 1], col[3 * v[0] + 2], 2); if (l < ASPHALT) {
+      const o = v.map(fieldOf), k = o[0] === o[1] ? (o[1] === o[2] ? -1 : 2) : o[1] === o[2] ? 0 : o[0] === o[2] ? 1 : -1;
+      if (k < 0) { joint(v, l); continue; }
+      const a = v[k], b = v[(k + 1) % 3], c = v[(k + 2) % 3], p = border(a, b, fieldOf, parted, rowsOf), q = border(a, c, fieldOf, parted, rowsOf);
+      joint([a, p, q], l); joint([p, b, c], l); joint([p, c, q], l);
+      continue;
+    } }
     // (asphalt and what has no style take no detail: no place on a track is asked for)
     if (layerOf(col[3 * v[0]], col[3 * v[0] + 1], col[3 * v[0] + 2], 0) >= ASPHALT) { tri(...v, -1); continue; }
-    const o = v.map(ownOf);
+    const o = v.map(own);
     if (o[0] === o[1] && o[1] === o[2]) { tri(...v, o[0]); continue; }
     const k = o[0] === o[1] ? 2 : o[1] === o[2] ? 0 : o[0] === o[2] ? 1 : -1;
     if (k >= 0) { // (one corner beyond the border)
@@ -318,7 +468,7 @@ export function dressBed(m, [bx, by], frame, layerOf) {
       tri(v[0], p, r, o[0]); tri(v[1], q, p, o[1]); tri(v[2], r, q, o[2]); tri(p, q, r, o[0]);
     }
   }
-  return { ...m, pos: new Float32Array(P), nor: new Float32Array(Q), col: new Float32Array(C), idx: new Uint32Array(idx), track: new Float32Array(T), layer: new Uint8Array(L) };
+  return { ...m, pos: new Float32Array(P), nor: new Float32Array(Q), col: new Float32Array(C), idx: new Uint32Array(idx), track: new Float32Array(T), layer: new Uint8Array(L), rails: new Float32Array(W) };
 }
 
 // The sheet's layers as an array's texels, one each style: the slope across, the slope along (0.5 none), the light's
@@ -380,23 +530,49 @@ function bedMaterial(uniforms, layers, across) {
   return patch(m, 'bed', (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec2 track; attribute float layer; varying vec3 vTrack;`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vTrack = vec3(track, layer);');
+        attribute vec2 track; attribute float layer; attribute vec4 rails; varying vec3 vTrack; varying vec4 vRails;`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vTrack = vec3(track, layer); vRails = rails;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        uniform mediump sampler2DArray uBed; uniform vec3 uBedTile[${layers}]; varying vec3 vTrack;`)
+        uniform mediump sampler2DArray uBed; uniform vec3 uBedTile[${layers}]; varying vec3 vTrack; varying vec4 vRails;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec4 bedAt = vec4(0.5);
         vec2 bedDx = dFdx(vTrack.xy), bedDy = dFdy(vTrack.xy); // (taken outside the branch, where they are defined)
         vec2 bedTo = vTrack.xy;
+        float bedCut = 1.0, bedSteel = 0.0;
+        if (vRails.y != 0.0 || vRails.x != 0.0) { // (a junction's field of setts)
+          vec4 dx = dFdx(vRails), dy = dFdy(vRails);
+          vec2 off = vRails.xz - ${RAIL.toFixed(2)}; // (m from the middle of the two nearest rails, + outside its track)
+          bvec2 on = bvec2(off.x > -${COURSE[0].toFixed(3)} && off.x < ${COURSE[1].toFixed(3)}, off.y > -${COURSE[0].toFixed(3)} && off.y < ${COURSE[1].toFixed(3)});
+          vec2 far = abs(off);
+          // (the rows' own courses are along their own rails alone: elsewhere the part of the layer clear of them, there and back,
+          // turned on the joints at its two ends)
+          float d = abs(bedTo.x), turn = 1.0;
+          if (d > ${(RAIL + COURSE[1]).toFixed(3)}) turn = sign(bedTo.x) * (mod(d - ${(RAIL + COURSE[1]).toFixed(3)}, ${(2 * (across / 2 - RAIL - COURSE[1])).toFixed(3)}) < ${(across / 2 - RAIL - COURSE[1]).toFixed(3)} ? 1.0 : -1.0), bedTo.x = ${(across / 2).toFixed(2)} - abs(mod(d - ${(RAIL + COURSE[1]).toFixed(3)}, ${(2 * (across / 2 - RAIL - COURSE[1])).toFixed(3)}) - ${(across / 2 - RAIL - COURSE[1]).toFixed(3)});
+          else bedTo.x = clamp(bedTo.x, -${(RAIL - COURSE[0]).toFixed(3)}, ${(RAIL - COURSE[0]).toFixed(3)});
+          bedDx.x *= turn; bedDy.x *= turn;
+          if (on.x && (!on.y || far.x <= far.y)) { bedTo = vRails.xy; bedDx = dx.xy; bedDy = dy.xy; }
+          else if (on.y) { bedTo = vRails.zw; bedDx = dx.zw; bedDy = dy.zw; }
+          // (where two courses meet, a joint between them)
+          if (on.x && on.y) bedCut = smoothstep(0.004, 0.018, abs(far.x - far.y));
+          // (rails too near each other for a stone: the crossing's or the switch's steel between them)
+          // (between them: where the way from one leads to the other, on the ground and not on the picture)
+          vec2 a = sign(off.x) * vec2(dx.x, dy.x), b = sign(off.y) * vec2(dx.z, dy.z);
+          vec3 p1 = dFdx(vViewPosition), p2 = dFdy(vViewPosition);
+          if (dot(p2, p2) * a.x * b.x - dot(p1, p2) * (a.x * b.y + a.y * b.x) + dot(p1, p1) * a.y * b.y < 0.0) bedSteel = 1.0 - smoothstep(${(PLATE - 0.01).toFixed(3)}, ${(PLATE + 0.01).toFixed(3)}, far.x + far.y);
+        }
         // (a bed wider than the layer and its mirror: back before the mirrored rail's place)
-        if (abs(bedTo.x) > ${(across - 1).toFixed(2)}) bedTo.x = ${(2 * (across - 1)).toFixed(2)} - abs(bedTo.x);
+        else if (abs(bedTo.x) > ${(across - 1).toFixed(2)}) bedTo.x = ${(2 * (across - 1)).toFixed(2)} - abs(bedTo.x);
         int bedLayer = int(vTrack.z + 0.5);
         if (bedLayer < ${layers}) {
           vec2 bedPer = uBedTile[bedLayer].xy;
           bedAt = textureGrad(uBed, vec3(bedTo * bedPer + vec2(0.5, 0.0), float(bedLayer)), bedDx * bedPer, bedDy * bedPer);
           float bedHue = (bedAt.a - 0.5) * ${(HUE / 2).toFixed(2)};
+          bedAt.b *= mix(${(0.5).toFixed(1)}, 1.0, bedCut);
+          bedAt.rg = mix(bedAt.rg, vec2(0.5), bedSteel);
           diffuseColor.rgb *= 2.0 * bedAt.b * vec3(1.0 + bedHue, 1.0, 1.0 - bedHue);
         } else if (bedLayer == ${ASPHALT}) diffuseColor.rgb *= mix(1.0, ${(ROAD_WET / wet).toFixed(4)}, uWet); // (as the road, not as the other beds)`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${STEEL.map((v) => v.toFixed(3)).join(', ')}), bedSteel);`)
       // (the slopes in the track's frame, whose two directions follow from how (d, s) runs over the picture)
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         {
@@ -444,13 +620,21 @@ export async function dressTracks(tiles, tracks, nodes, objects, sky) {
     let l = 0;
     while (l < colours.length && !near(colours[l], r, g, b)) l++;
     if (l === colours.length) l = -1;
-    return l < 0 ? (near(asphalt, r, g, b) ? ASPHALT : NONE) : l === setts && junction ? grey : l;
+    return l < 0 ? (near(asphalt, r, g, b) ? (junction === 2 ? grey : ASPHALT) : NONE) : l === setts && junction ? grey : l;
   };
   // (the colours the sheet states for its beds, in place of the city's)
   const own = layers.map((l) => (l.colour && !BED_LOOK.brown ? new THREE.Color(l.colour).toArray() : null));
   const uniforms = { uBed: { value: layersTexture(new Uint8Array(4 * layers.length).fill(128), 1, layers.length) },
     uBedTile: { value: layers.map((l) => new THREE.Vector3(1 / about.across, 1 / l.along, 0)) } };
-  const times = { fetch: t1 - t0, frame: t2 - t1, sheet: null, texels: 0, dress: 0, tiles: 0, vertices: 0, added: 0 };
+  // (the junctions' areas: a prototype's file, the build is to lay them itself)
+  const { format, areas } = await fetch('assets/track/junctions.json').then((r) => r.json()), junctions = new JunctionAreas(format === 1 && !BED_LOOK.strips ? areas : []);
+  const street = GROUND_GROUPS.indexOf('street'), bed = GROUND_GROUPS.indexOf('bed'), settsHex = new THREE.Color(STYLE_BED_HEX.setts).toArray();
+  const reach = (m, [bx, by]) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let v = 0; v < m.pos.length; v += 3) { const x = bx + m.pos[v], y = by - m.pos[v + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    return junctions.within(x0, y0, x1, y1);
+  };
+  const times = { fetch: t1 - t0, frame: t2 - t1, sheet: null, texels: 0, dress: 0, filled: 0, tiles: 0, vertices: 0, added: 0 };
   const sheet = fetchSheet(about).then((rgba) => {
     const t = performance.now(), tex = layersTexture(bedTexels(rgba, about.size, about.across, layers), about.size, layers.length);
     uniforms.uBed.value.dispose();
@@ -460,8 +644,26 @@ export async function dressTracks(tiles, tracks, nodes, objects, sky) {
   }).catch((e) => console.error('track surface: no sheet', e));
   tiles.trackSurface = {
     material: bedMaterial(uniforms, layers.length, about.across),
+    // the road between a junction's tracks taken out of the street's meshes: a bed's mesh more
+    fill(ms, box) {
+      const t = performance.now(), out = [];
+      for (const m of ms) {
+        const near = m.group === street ? reach(m, box) : null;
+        if (!near?.areas.length) { out.push(m); continue; }
+        const c = cutAtAreas(m, box, near), keep = [], take = [];
+        c.inside.forEach((i, k) => (i ? take : keep).push(c.idx[3 * k], c.idx[3 * k + 1], c.idx[3 * k + 2]));
+        if (!take.length) { out.push(m); continue; }
+        out.push({ ...c, idx: new Uint32Array(keep) });
+        const pos = new Float32Array(3 * take.length), nor = new Float32Array(3 * take.length), col = new Float32Array(3 * take.length);
+        take.forEach((v, i) => { for (let q = 0; q < 3; q++) { pos[3 * i + q] = c.pos[3 * v + q]; nor[3 * i + q] = c.nor[3 * v + q]; col[3 * i + q] = settsHex[q]; } });
+        out.push({ group: bed, pos, nor, col, idx: Uint32Array.from(take, (_, i) => i) });
+        times.filled += take.length / 3;
+      }
+      times.dress += performance.now() - t;
+      return out;
+    },
     dress(m, box) {
-      const t = performance.now(), out = dressBed(m, box, frame, layerOf);
+      const t = performance.now(), near = reach(m, box), out = dressBed(near.areas.length ? cutAtAreas(m, box, near) : m, box, frame, layerOf);
       for (let i = 0; i < out.layer.length; i++) if (own[out.layer[i]]) out.col.set(own[out.layer[i]], 3 * i);
       times.dress += performance.now() - t;
       times.tiles++;

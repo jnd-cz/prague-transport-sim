@@ -13,7 +13,7 @@ neighbouring tracks' beds against each other, and what lies stretched.
 
 One page load a variant (the city's review page, `?line=city&review`, its own server on a free port), the same cameras
 in each. A variant is NAME=ADDRESS PARAMETERS (none: the game as it is). `cab` stands over the track's line at the
-driver's eye, `kerb` beside the track at a walker's.
+driver's eye, `kerb` beside the track at a walker's, `plan` looks down from 30 m.
 
 **Night is made here, not the game's**: the game draws no night yet, only the lamps on trams. For the picture the sky and the
 daylight are turned down, a street lamp hung every LAMP_EVERY m on both sides and the tram's headlight lit. It shows how a
@@ -45,6 +45,10 @@ PLACES = {
     "radlicka": ("Radlická, panels", -1638.61, -2031.97, 169.3, "panels"),
     "poric": ("Na Poříčí at Havlíčkova, a junction's setts", 822.23, 128.27, 202.0, "setts"),
     "border": ("Nusle, a street's setts into a junction's", 1128.22, -2901.55, 85.5, "setts"),
+    "nusle": ("Nuselská radnice, a junction", 1172.76, -2861.22, 314.4, "setts"),
+    "ohrada": ("Ohrada, a junction", 3345.74, -95.28, 200.5, "setts"),
+    "otakarova": ("Otakarova, a junction in two styles", 1087.48, -2564.05, 249.9, "setts"),
+    "narodni": ("Národní divadlo, a junction", -654.89, -581.2, 273.2, "setts"),
     "brusnice": ("Brusnice, setts into grass", -2040.21, 911.97, 267.9, "grass"),
 }
 
@@ -77,7 +81,8 @@ CAMERA = """async ([view, yaw, x, y]) => {
   const R = window.review, c = R.camera, h = yaw * Math.PI / 180, hx = Math.sin(h), hy = Math.cos(h);
   R._render = () => {};
   const at = (along, left, up) => { const px = x + hx * along - hy * left, py = y + hy * along + hx * left; return [px, R.ground.at(px, py) + up, -py]; };
-  const cams = { cab: [[0, 0, 2.3], [14, 0, 0], 62], far: [[0, 0, 2.3], [40, 0, 0.6], 24], kerb: [[0, 3.6, 1.6], [7, 0.3, 0], 50] };
+  const cams = { cab: [[0, 0, 2.3], [14, 0, 0], 62], far: [[0, 0, 2.3], [40, 0, 0.6], 24], kerb: [[0, 3.6, 1.6], [7, 0.3, 0], 50],
+    plan: [[12, 0, 30], [12.5, 0, 0], 50] };
   const [from, to, fov] = cams[view];
   c.fov = fov; c.up.set(0, 1, 0);
   c.position.set(...at(...from)); c.lookAt(...at(...to));
@@ -86,27 +91,56 @@ CAMERA = """async ([view, yaw, x, y]) => {
 }"""
 
 
-# Every 3 m of every track with another beside it and going its way (`atAnAngle`: those that cross, whose rows cannot meet): how far the rows of the two lie apart halfway
-# between them, m, by the period of their bed; and how much each metre of s is stretched against the track's own length
+# Every 3 m of every track with another beside it and going its way: how far the rows of the two lie apart halfway between them, m, by
+# the period of their rows and by what the bed is (asphalt and no style have no rows: not counted). Setts lie 0.18 m apart, so by chance
+# alone 22 % would be within 2 cm: `chance` says it for each. `cross`: the tracks that lie at an angle, `other`: those
+# with another bed beside them; their rows cannot meet.
+# `switches`: the same along every track's own line, where its bed goes over from another track's rows to its own. And how much each
+# metre of s is stretched against the track's own length.
 FRAMES = """() => {
-  const f = window.groundTiles.trackSurface.frame, apart = [], cross = [], stretch = [];
+  const f = window.groundTiles.trackSurface.frame, apart = {}, switches = {}, stretch = [], ROW = { panels: 6, ballast: 4 / 6, grass: 4, 'setts, junction': 4 / 21, 'setts, street': 4 / 22 };
+  let cross = 0, long = 0, other = 0;
   const share = (a, q) => { a.sort((u, v) => u - v); return +(a[Math.min(a.length - 1, Math.floor(q * a.length))] ?? 0).toFixed(3); };
+  const kind = (q, i) => kindAt(q, q.acc[i]), kindAt = (q, m) => { const r = q.styles.find((w) => m >= w[0] && m <= w[1]); return !r || r[2] === 'embedded' ? null : r[2] !== 'setts' ? r[2] : r[3] === 'junction' || r[3] === 'surface' ? 'setts, junction' : 'setts, street'; };
   f.edges.forEach((q, e) => {
-    for (let i = 1; i < q.p.length; i++) { const l = q.acc[i] - q.acc[i - 1]; if (l > 0.05) stretch.push(Math.abs(Math.abs(q.ph[i] - q.ph[i - 1]) / l - 1)); }
+    for (let i = 1; i < q.p.length; i++) {
+      const l = q.acc[i] - q.acc[i - 1];
+      if (l <= 0.05 || !kind(q, i)) continue;
+      const by = Math.abs(Math.abs(q.ph[i] - q.ph[i - 1]) / l - 1);
+      stretch.push(by);
+      if (by > 0.2) long += l;
+    }
+    for (let i = 1, was = null; i < q.p.length; i++) {
+      const what = kind(q, i), n = Math.max(1, Math.ceil((q.acc[i] - q.acc[i - 1]) / 0.25));
+      for (let k = 0; k < n; k++) {
+        const x = q.p[i - 1][0] + (q.p[i][0] - q.p[i - 1][0]) * k / n, y = q.p[i - 1][1] + (q.p[i][1] - q.p[i - 1][1]) * k / n, g = f.near(x, y);
+        if (what && was && g && (was.run === q.run) !== (g.own >> 1 === q.run)) {
+          const o = was.run === q.run ? g : was, c = f._along(e, i, o.edge, o.seg), P = ROW[what], s = f.place(e, i, x, y)[1], w = f.place(o.edge, o.seg, x, y)[1];
+          const by = c * q.dir * f.edges[o.edge].dir < 0 ? s + w : s - w;
+          if (Math.abs(c) > 0.95 && kindAt(f.edges[o.edge], f._at(o.edge, o.seg, x, y)[1]) === what) (switches[what] ??= []).push(Math.abs(by - P * Math.round(by / P)));
+        }
+        was = g && { edge: g.edge, seg: g.seg, run: g.own >> 1 };
+      }
+    }
     for (let i = 1; i < q.p.length - 1; i += 4) {
+      const what = kind(q, i);
+      if (!what) continue;
       const a = q.p[i - 1], b = q.p[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, [x, y] = q.p[i];
       for (const side of [-1, 1]) for (let d = 1.3; d < 2; d += 0.05) {
         const u = [x + nx * side * d, y + ny * side * d], v = [x + nx * side * (d + 0.05), y + ny * side * (d + 0.05)], g = f.near(...u), h = f.near(...v);
         if (!g || !h || g.own >> 1 !== q.run) break;
         if (h.own >> 1 === q.run) continue;
-        const P = f._period(e, i), s = f.place(g.edge, g.seg, ...u)[1] - f.place(h.edge, h.seg, ...v)[1];
-        (Math.abs(f._along(e, i, h.edge, h.seg)) > 0.95 ? apart : cross).push(Math.abs(s - P * Math.round(s / P)));
+        const c = f._along(e, i, h.edge, h.seg), P = ROW[what], s = f.place(g.edge, g.seg, ...u)[1], w = f.place(h.edge, h.seg, ...v)[1];
+        if (Math.abs(c) <= 0.95) { cross++; break; }
+        if (kindAt(f.edges[h.edge], f._at(h.edge, h.seg, ...v)[1]) !== what) { other++; break; }
+        const o = c * q.dir * f.edges[h.edge].dir < 0 ? s + w : s - w;
+        (apart[what] ??= []).push(Math.abs(o - P * Math.round(o / P)));
         break;
       }
     }
   });
-  return { places: apart.length, atAnAngle: cross.length, apartHalf: share(apart, 0.5), apart90: share(apart, 0.9), under5cm: +(apart.filter((v) => v < 0.05).length / apart.length).toFixed(3),
-    stretchHalf: share(stretch, 0.5), stretch90: share(stretch, 0.9), stretch99: share(stretch, 0.99), runs: new Set(f.edges.map((q) => q.run)).size };
+  const told = (by) => Object.fromEntries(Object.entries(by).map(([k, a]) => [k, { places: a.length, under2cm: +(a.filter((v) => v < 0.02).length / a.length).toFixed(3), chance: +(0.04 / ROW[k]).toFixed(3), half: share(a, 0.5), at90: share(a, 0.9) }]));
+  return { rows: told(apart), switches: told(switches), cross, other, stretch90: share(stretch, 0.9), stretch99: share(stretch, 0.99), over20percent: Math.round(long), runs: new Set(f.edges.map((q) => q.run)).size };
 }"""
 RAILS_AT = (5, 10, 20, 40)
 
@@ -202,7 +236,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--places", default=",".join(PLACES), help=", ".join(PLACES))
     ap.add_argument("--lights", default="day,night", help="day, wet, night, wetnight")
-    ap.add_argument("--views", default="cab", help="cab, far (the cab's zoomed on 40 m ahead), kerb")
+    ap.add_argument("--views", default="cab", help="cab, far (the cab's zoomed on 40 m ahead), kerb, plan")
     ap.add_argument("--variants", default="before=;after=bed=1", help="NAME=ADDRESS PARAMETERS, separated by ;")
     ap.add_argument("--ref", type=Path, help="a checkout the first variant is drawn from")
     ap.add_argument("--out", type=Path, default=ROOT / "reports/1407/look")
