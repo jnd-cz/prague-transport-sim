@@ -74,7 +74,9 @@ class Case(unittest.TestCase):
         return p
 
     def config(self, sets, **more):
-        o = {"destination": self.dst, "state": self.state, "settle_seconds": 0, "scrub_gb": 0, "sets": sets, **more}
+        # (a cache of the test's own, or none: never the machine's, which TRAMDATA_CACHE names)
+        o = {"destination": self.dst, "state": self.state, "settle_seconds": 0, "scrub_gb": 0, "sets": sets,
+             "cache": os.path.join(self.root, "no-cache"), **more}
         for s in o["sets"]:
             s.setdefault("mode", "tree")
             s["root"] = os.path.join(self.src, s.get("root", s["name"]))
@@ -510,7 +512,7 @@ class Checkouts(Case):
         """Criterion 3: by the file's identity, with real hard links."""
         cache = self.links()
         self.config([{"name": "data", "root": os.path.join("work", "tram", "data")},
-                     {"name": "data-local", "mode": "data", "root": "work", "skip": ["tram"], "exclude": ["truth.json"]}],
+                     {"name": "data-local", "mode": "local", "root": "work", "skip": ["tram"], "exclude": ["truth.json"]}],
                     cache=cache)
         with self.watched() as seen:
             out = self.ok(links=True)
@@ -527,9 +529,96 @@ class Checkouts(Case):
         self.ok(links=True)
         self.assertEqual(tree(self.current("data-local")), {})
 
+    def test_a_tree_counts_its_files_that_are_not_links_into_the_cache(self):
+        """The main checkout's raw/ holds files of no snapshot beside the linked ones (manuals, photos): copied like
+        any file, and counted apart, since they exist nowhere else."""
+        cache = self.links()
+        self.write("work", "tram", "raw", "reference", "manual.pdf", data=b"a scanned manual")
+        self.write("work", "tram", "raw", "photos", "tram.jpg", data=b"a photo")
+        self.config([{"name": "raw", "root": os.path.join("work", "tram", "raw")}, {"name": "other", "root": "cache"}], cache=cache)
+        note = "(2 files, 23 B, are not links into the machine cache: they exist nowhere else)"
+        out = self.ok("--plan")
+        self.assertEqual([ln.split()[0] for ln in out.splitlines() if note in ln], ["raw"], out)
+        out = self.ok(links=True)
+        self.assertEqual([ln.split()[0] for ln in out.splitlines() if note in ln], ["raw"], out)
+        self.assertEqual(tree(self.current("raw")), tree(os.path.join(self.src, "work", "tram", "raw")))
+
+    def test_a_worktrees_raw_gives_its_own_files_too(self):
+        """Readings not yet in a snapshot lie in a worktree's raw/ beside its links: the rule of data/, by `folder`."""
+        cache = self.links()
+        self.write("work", "tram-7", "raw", "street-reading", "junction-12.json", data=b"read from the photo")
+        self.config([{"name": "raw-local", "mode": "local", "folder": "raw", "root": "work"}], cache=cache)
+        self.ok()
+        self.assertEqual(tree(self.current("raw-local")), {"tram-7/street-reading/junction-12.json": b"read from the photo"})
+        with mock.patch("sys.stderr", io.StringIO()):
+            self.config([{"name": "a", "folder": "raw"}])  # (a tree has no checkouts' folder to name)
+            self.assertEqual(self.run_tool()[0], 2)
+
+    def junction(self, link, target):
+        """A real junction (Windows) or a folder's symbolic link (elsewhere); the test is skipped where none can be made."""
+        os.makedirs(os.path.dirname(link), exist_ok=True)
+        try:
+            if os.name == "nt":
+                r = subprocess.run(["cmd", "/c", "mklink", "/J", link, target], capture_output=True, text=True)
+                if r.returncode:
+                    raise OSError(r.stderr.strip() or r.stdout.strip())
+                self.addCleanup(lambda: os.path.lexists(link) and os.rmdir(link))  # (the link, not what it points at)
+            else:
+                os.symlink(target, link, target_is_directory=True)
+        except OSError as e:
+            self.skipTest(f"no junction or symbolic link can be made here: {e}")
+
+    def test_a_junction_is_never_followed_and_is_written_down(self):
+        """The maintainer's machine, 2026-12-24: worktrees whose raw/ or data/ is a junction to another checkout's.
+        Followed, the same tree would be copied once per worktree."""
+        cache = self.links()
+        main = os.path.join(self.src, "work", "tram")
+        self.write("work", "tram", "data", "own.bin", data=b"built in the main checkout")
+        self.write("work", "tram", "reports", "a.txt", data=b"a")
+        self.checkout("tram-9", **{"reports/b.txt": b"b"})
+        nine = os.path.join(self.src, "work", "tram-9")
+        self.junction(os.path.join(nine, "data"), os.path.join(main, "data"))        # (a checkout's folder itself)
+        self.junction(os.path.join(nine, "reports", "raw"), os.path.join(main, "raw"))  # (a folder inside one)
+        self.junction(os.path.join(self.src, "work", "tram-link"), main)             # (a whole checkout)
+        self.write("plain", "x.txt")
+        self.junction(os.path.join(self.src, "plain", "sub", "elsewhere"), os.path.join(main, "raw"))
+        self.config([{"name": "reports", "mode": "reports", "root": "work"},
+                     {"name": "data-local", "mode": "local", "root": "work"}, {"name": "plain"}], cache=cache)
+        out = self.ok()
+        got = tree(self.current())
+        lines = lambda key: [ln.split("\t") for ln in got[key].decode().splitlines() if not ln.startswith("#")]  # noqa: E731
+        self.assertEqual(sorted(got), ["data-local/tram-7/copy.json", "data-local/tram-7/line17.json", "data-local/tram-7/truth.json",
+                                       "data-local/tram-9/LINKS.txt", "data-local/tram/own.bin", "plain/LINKS.txt", "plain/x.txt",
+                                       "reports/tram-9/LINKS.txt", "reports/tram-9/b.txt", "reports/tram/a.txt"], out)
+        self.assertEqual(lines("data-local/tram-9/LINKS.txt"), [[".", os.path.join(main, "data")]])
+        self.assertEqual(lines("reports/tram-9/LINKS.txt"), [["raw", os.path.join(main, "raw")]])
+        self.assertEqual(lines("plain/LINKS.txt"), [["sub/elsewhere", os.path.join(main, "raw")]])
+        self.assertIn(b"mklink /J", got["plain/LINKS.txt"])
+        t = self.table(self.ok())  # (the listing is the same: not copied again)
+        self.assertEqual((t["reports"]["copy"], t["data-local"]["copy"], t["plain"]["copy"], t["plain"]["same"]), (0, 0, 0, 2))
+        self.assertTrue(os.path.exists(os.path.join(main, "raw", "cells", "a.json")))  # (nothing was done to the target)
+
+    @unittest.skipUnless(GIT, "git is not on PATH")
+    def test_uncommitted_work_does_not_go_through_a_junction(self):
+        self.write("big", "one.bin", data=b"another checkout's file")
+        repo = os.path.join(self.src, "work", "tram")
+        os.makedirs(repo)
+        subprocess.run([GIT, "init", "--quiet", "-b", "main", repo], check=True, capture_output=True)
+        self.write("work", "tram", "a.txt")
+        subprocess.run([GIT, "-C", repo, "add", "."], check=True, capture_output=True)
+        subprocess.run([GIT, "-C", repo, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
+                        "commit", "--quiet", "-m", "first"], check=True, capture_output=True)
+        self.write("work", "tram", "new.txt", data=b"untracked")
+        self.junction(os.path.join(repo, "scratch", "linked"), os.path.join(self.src, "big"))
+        self.config([{"name": "wip", "mode": "work", "root": "work"}])
+        self.ok()
+        got = tree(self.current("wip"))
+        self.assertEqual(sorted(got), ["tram/LINKS.txt", "tram/untracked/new.txt"])
+        self.assertIn(("scratch/linked\t" + os.path.join(self.src, "big")).encode(), got["tram/LINKS.txt"])
+
     def test_without_the_cache_a_data_set_is_left_as_it_is(self):
         self.links()
-        self.config([{"name": "data-local", "mode": "data", "root": "work"}], cache=os.path.join(self.src, "no-cache"))
+        self.config([{"name": "data-local", "mode": "local", "root": "work"}], cache=os.path.join(self.src, "no-cache"))
         code, out = self.run_tool()
         self.assertEqual(code, 1)
         self.assertIn("a link into it cannot be told from a local file: nothing of it is changed", out)

@@ -262,9 +262,10 @@ See [encoding and announcement packs](docs/deployment.md#sound-packs-files) for 
 ## Back up the machine
 
 `tools/backup.py` copies what only a development machine holds to a folder on another disk, once a day (#1504):
-every checkout's `reports/`, the current `raw/` and `data/`, data a worktree built and did not publish, uncommitted
-work (a patch and the untracked files), recordings, the assistants' notes and transcripts, the newest release's files
-and a mirror of the repository. Git and the data store hold none of these.
+every checkout's `reports/`, the current `raw/` and `data/`, what a worktree's `data/` and `raw/` hold beside
+their links into the machine cache (unpublished builds, readings not yet in a snapshot), uncommitted work (a patch
+and the untracked files), recordings, the assistants' notes and transcripts, the newest release's files and a
+mirror of the repository. Git and the data store hold none of these.
 
 - The config is a JSON file outside git: `$TRAM_BACKUP`, else `backup/backup.json` beside the machine cache
   (`$TRAMDATA_CACHE/../backup/`). The tool's docstring has an example and each set's mode. Its index, lock and
@@ -274,6 +275,8 @@ and a mirror of the repository. Git and the data store hold none of these.
 - The destination holds plain files: `current/<set>/`, and `history/<day>/<set>/` for what a file held before
   it changed or went. Nothing there is deleted. Only new and changed files are copied, each read back once, and
   a slice of the oldest-verified files is hashed again every run.
+- A junction or symbolic link is never followed (a worktree's `raw/` that points at another checkout's would be
+  copied again): `LINKS.txt` in the backup names each with its target.
 
 ```bash
 python -I tools/backup.py --plan      # what a run would do: reads the sources and the index, writes nothing

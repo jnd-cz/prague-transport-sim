@@ -20,7 +20,8 @@ Where things are on a machine is not the repository's business: the config is a 
        {"name": "reports", "mode": "reports", "root": "D:\\\\work", "exclude": ["rebuild/cache/"]},
        {"name": "raw", "mode": "tree", "root": "D:\\\\work\\\\tram\\\\raw"},
        {"name": "data", "mode": "tree", "root": "D:\\\\work\\\\tram\\\\data"},
-       {"name": "data-local", "mode": "data", "root": "D:\\\\work", "skip": ["tram"], "exclude": ["truth.json", "MANIFEST.json"]},
+       {"name": "data-local", "mode": "local", "root": "D:\\\\work", "skip": ["tram"], "exclude": ["truth.json", "MANIFEST.json"]},
+       {"name": "raw-local", "mode": "local", "folder": "raw", "root": "D:\\\\work", "skip": ["tram"]},
        {"name": "uncommitted", "mode": "work", "root": "D:\\\\work"},
        {"name": "cache-kept", "mode": "tree", "root": "%TRAMDATA_CACHE%", "include": ["ortho-tiles/", "kept/"]},
        {"name": "transcripts", "mode": "tree", "root": "~\\\\.assistant\\\\projects", "include": ["*tram*/"], "history": false},
@@ -30,12 +31,14 @@ Where things are on a machine is not the repository's business: the config is a 
 Further keys: "state" (the folder of the local index, lock and logs; default the config's own), "cache" (default
 $TRAMDATA_CACHE), "links" (true or false instead of trying the destination), "gone_runs" and "gone_hours" (2 and 20).
 A path may name environment variables (%NAME%, $NAME, ~). A set's mode:
-  tree     the folder `root`, stored as current/<set>/<path>;
+  tree     the folder `root`, stored as current/<set>/<path>. Where some of its files are links into the machine
+           cache (the main checkout's raw/), the table counts those that are not: they exist nowhere else;
   reports  the reports/ of every checkout under `root`: a folder there with tools/ and reports/, found on each run
            (worktrees come and go), stored as current/<set>/<checkout>/<path>; `skip` leaves checkouts out by name;
-  data     the data/ of every checkout under `root` (or of `root`, a checkout itself), only the files that are not
-           links into the machine cache: what a checkout built and did not publish. A link is known by the file's
-           identity (the same file as one under the cache's sources/, builds/ or unzipped/), without reading it;
+  local    the data/ (or the `folder` named: "raw") of every checkout under `root`, or of `root`, a checkout itself:
+           only the files that are not links into the machine cache, so what a checkout built and did not publish,
+           or readings not yet in a snapshot. A link is known by the file's identity (the same file as one under
+           the cache's sources/, builds/ or unzipped/), without reading it;
   work     what a lost disk would cost between pushes, of every checkout under `root` (a folder with .git): the
            output of `git diff HEAD --binary` as current/<set>/<checkout>/uncommitted.patch, its first line naming
            the commit, and the untracked files git does not ignore under .../untracked/. A clean checkout has none;
@@ -44,8 +47,11 @@ A path may name environment variables (%NAME%, $NAME, ~). A set's mode:
   git      a bare mirror of the repository `root` in git/<set>.git, fetched without pruning, its reflogs kept: a
            branch that was never pushed, deleted or rewritten survives there.
 `include` and `exclude` are globs: one without "/" is a name at any depth ("*.pyc", "__pycache__"), one with "/" a path
-from the set's folder ("kept/", "rebuild/cache/*.bin"); a folder that matches goes with all in it. Links and junctions
-are not followed. Keep logins out with the globs: an assistant's folder holds its tokens beside its transcripts.
+from the set's folder ("kept/", "rebuild/cache/*.bin"); a folder that matches goes with all in it. Keep logins out
+with the globs: an assistant's folder holds its tokens beside its transcripts.
+A symbolic link or a junction is never followed, in any mode (a worktree's raw/ that is a junction to another
+checkout's would be copied once per worktree): it is written down instead, with where it points, in LINKS.txt at
+the top of its checkout's or set's folder, so that a restore can make it again.
 "history": false is for large files that grow every day (session transcripts): a changed file replaces the backup's
 copy and no earlier state is kept; a file deleted at the source still moves to history.
 
@@ -94,9 +100,10 @@ CHUNK = 1 << 20
 LONG = 240  # (characters from which Windows needs the \\?\ form: a folder's limit is 248, a file's 260)
 PART = re.compile(r"\.part-\d+$")  # (a copy under way; such a name in a source is some tool's, and is left out)
 CACHE_CONTENT = ("sources", "builds", "unzipped")  # (the cache's folders whose files checkouts link: tools/snapshot.py)
-SUB = {"reports": "reports", "data": "data"}  # (the folder such a mode takes of each checkout)
-MODES = ("tree", "reports", "data", "work", "release", "git")
+FOLDER = {"reports": "reports", "local": "data"}  # (the folder such a mode takes of each checkout, unless one is named)
+MODES = ("tree", "reports", "local", "work", "release", "git")
 PATCH = "uncommitted.patch"
+LINKS = "LINKS.txt"  # (the links of a checkout or a set that were not followed, and where they point)
 STALE = 36 * 3600  # (s after which --status calls the last run old: a night missed)
 DETAIL = 2000  # (a set's lines of one kind in the log; the rest are counted)
 NAME = 26  # (a set's name in the table: its column)
@@ -174,6 +181,35 @@ def lasted(s):
     return f"{s:.0f} s" if s < 120 else f"{s / 60:.0f} min" if s < 7200 else f"{s / 3600:.1f} h" if s < 172800 else f"{s / 86400:.0f} d"
 
 
+def link_target(path):
+    """Where a folder or file points that is a symbolic link or, on Windows, a junction (os.path.islink does not
+    know those); None for a real one."""
+    try:
+        if not (os.path.islink(path) or os.path.isjunction(path)):
+            return None
+        to = os.readlink(path)
+    except OSError as e:
+        return f"? ({e.strerror or e})"
+    return to[4:] if to.startswith("\\\\?\\") else to
+
+
+def links_text(found):
+    """LINKS.txt of the links found: [(path, target)]."""
+    return ("# Links in the source (junctions, symbolic links): not followed and not copied. Path, tab, where it points;\n"
+            "# \".\" is the folder itself. On Windows `mklink /J PATH TARGET` makes a folder's junction again.\n"
+            + "".join(f"{p or '.'}\t{to}\n" for p, to in sorted(found))).encode("utf-8")
+
+
+def made_of(data):
+    """A file that is made, not found, as do_set takes it: its size, hash and what writes it."""
+    def make(to=None):
+        if to:
+            with open(to, "wb") as f:
+                f.write(data)
+        return len(data), hashlib.sha256(data).hexdigest()
+    return (*make(), make)
+
+
 def sha_of(path):
     h = hashlib.sha256()
     with open(lp(path), "rb") as f:
@@ -221,12 +257,13 @@ class Globs:
         return False
 
 
-def walk(root, include, exclude, avoid=(), lost=None, parts=None):
+def walk(root, include, exclude, avoid=(), lost=None, parts=None, links=None):
     """(path from root with "/", full path, os.stat) of every regular file under root that the globs take, in order.
     Links and junctions are not followed. A folder that cannot be listed, or a file that cannot be looked at, goes to
     `lost` (its path from root, and why): what the index holds beneath is not gone. A root that cannot be listed: Unavailable.
     os.stat, not the listing's own: on Windows the listing has no identity, and a hard link's size and time there
-    may be an earlier state's. `parts`: the copies under way found (left out as files)."""
+    may be an earlier state's. `parts`: the copies under way found (left out as files); `links`: the links and
+    junctions found, with where they point."""
     stack = [("", not include)]
     while stack:
         d, inside = stack.pop()
@@ -246,6 +283,8 @@ def walk(root, include, exclude, avoid=(), lost=None, parts=None):
             path = os.path.join(folder, e.name)
             try:
                 if e.is_symlink() or e.is_junction():
+                    if links is not None and not exclude.hit(rel, e.name):
+                        links.append((rel, link_target(path)))
                     continue
                 if e.is_dir(follow_symlinks=False):
                     if exclude.hit(rel, e.name) or os.path.normcase(os.path.abspath(path)) in avoid:
@@ -358,8 +397,11 @@ class Config:
                 raise Usage(f"{self.path}: two sets are named {name}")
             if s.get("history", True) not in (True, False):
                 raise Usage(f'{self.path}: "history" of {name} is true or false')
+            folder = s.get("folder", FOLDER.get(s["mode"]))
+            if (folder is not None and s["mode"] not in FOLDER) or not re.fullmatch(r"[\w.-]+", str(folder or "x")):
+                raise Usage(f'{self.path}: "folder" of {name} is one folder\'s name, for the modes {", ".join(FOLDER)}')
             self.sets.append(argparse.Namespace(
-                name=name, mode=s["mode"], root=self.place(s["root"]), history=s.get("history", True),
+                name=name, mode=s["mode"], root=self.place(s["root"]), history=s.get("history", True), folder=folder,
                 include=Globs(self.globs(s, "include", name)), skip=Globs(self.globs(s, "skip", name)),
                 exclude=Globs(self.globs(s, "exclude", name) + everywhere)))
         self.by_name = {s.name: s for s in self.sets}
@@ -419,6 +461,8 @@ def restore_text(cfg, when):
            "- `history/<day>/<set>/`: what a file held before it changed or went, moved here on that day (a second",
            "  time that day: `name.2`). A file the nightly check found damaged is kept as `name.corrupt`.",
            "- `git/<set>.git`: a bare mirror of the repository, never pruned.",
+           f"- `{LINKS}` at the top of a set's or a checkout's folder: the junctions and symbolic links that were there,",
+           "  with where they pointed. They were not followed; `mklink /J PATH TARGET` makes a folder's junction again.",
            "- `logs/<day>.log`: what each run did. `index.sqlite` and `config.json`: the tool's index and the config",
            "  of the last run (the sets and where they came from).", "",
            "For an earlier state of a file look through `history/` from the day wanted onwards: the first copy found",
@@ -440,9 +484,9 @@ def restore_text(cfg, when):
                     f"  the first line of `current/{s.name}/<checkout>/{PATCH}` names, `git apply {PATCH}`",
                     "  brings the changes back; copy what is under `untracked/` into the checkout's root."]
         else:
-            what = "the files a checkout built and had not published" if s.mode == "data" else "each checkout's scratch"
+            what = "a checkout's own files, not links into the machine cache" if s.mode == "local" else "each checkout's scratch"
             out += [f"- **{s.name}** ({what}): copy `current/{s.name}/<checkout>/` into that checkout's",
-                    f"  `{SUB[s.mode]}/` under `{s.root}`. A checkout that is gone has its files under `history/`."]
+                    f"  `{s.folder}/` under `{s.root}`. A checkout that is gone has its files under `history/`."]
     out += ["", "## raw/ and data/ into a checkout", "",
             "1. Copy the set holding `raw/` into the checkout as `raw/` and the one holding `data/` as `data/`. Keep the",
             "   checkout's own `data/truth.json` and `data/MANIFEST.json`: they are in git.",
@@ -507,7 +551,7 @@ class Backup:
 
     def table(self, name):
         self.t = dict.fromkeys(("files", "bytes", "copy", "copy_b", "link", "link_b", "dup", "dup_b", "hist", "same",
-                                "skip", "wait", "fail", "verified", "verified_b", "repaired"), 0)
+                                "skip", "wait", "fail", "verified", "verified_b", "repaired", "cached", "own", "own_b"), 0)
         self.t.update(name=name, lines={})
         self.tables.append(self.t)
         return self.t
@@ -521,7 +565,9 @@ class Backup:
         both = lambda n, b: f"{t[n]:>7} {size(t[b]):>10}"  # noqa: E731
         self.say(f"{t['name']:<{NAME}}{t['files']:>8}{size(t['bytes']):>10}  {both('copy', 'copy_b')}  {both('link', 'link_b')}  "
                  f"{t['hist']:>10}  {t['same']:>13}  {t['skip']:>7}  {t['fail']:>10}"
-                 + (f"  ({t['wait']} of checkouts that went: to history at a later run)" if t["wait"] else ""))
+                 + (f"  ({t['wait']} of checkouts that went: to history at a later run)" if t["wait"] else "")
+                 + (f"  ({t['own']} files, {size(t['own_b'])}, are not links into the machine cache: they exist nowhere else)"
+                    if t["cached"] else ""))
 
     # ------------------------------------------------------------------ the index
     def open_index(self):
@@ -811,7 +857,7 @@ class Backup:
             raise Unavailable(f"{s.root} is not there")
         if s.mode == "tree":
             return [("", s.root)]
-        sub, mark = SUB.get(s.mode, ""), "tools" if s.mode in SUB else ".git"
+        sub, mark = s.folder or "", "tools" if s.folder else ".git"
         if os.path.exists(os.path.join(s.root, mark)):  # (the root is a checkout itself)
             names, parent = [os.path.basename(s.root)], os.path.dirname(s.root)
         else:
@@ -826,7 +872,7 @@ class Backup:
                 and os.path.isdir(os.path.join(parent, n, sub))]
 
     def published(self, st):
-        """Whether a checkout's data file is a link into the machine cache: the same file as one there, by identity
+        """Whether a checkout's file is a link into the machine cache: the same file as one there, by identity
         (more links alone do not say whose). The cache's files are looked at once a run."""
         if st.st_nlink < 2:
             return False
@@ -841,7 +887,7 @@ class Backup:
                     self.ids.update((c.st_dev, c.st_ino) for _, _, c in walk(d, Globs(), Globs()))
         return (st.st_dev, st.st_ino) in self.ids
 
-    def work(self, s, unit, root, entries, gen):
+    def work(self, s, unit, root, entries, gen, links):
         """A checkout's uncommitted work into the scan: its untracked files that git does not ignore, as files; and
         its changes against HEAD as a patch that is made, not found (gen: its size, hash and maker)."""
         git = shutil.which("git")
@@ -858,14 +904,24 @@ class Backup:
         if r.returncode or head.returncode:
             why = (r.stderr or head.stderr).decode("utf-8", "replace").strip().splitlines() or ["no reason given"]
             raise Unavailable(f"git refused in {root} ({why[-1]})")
+        targets = {}  # (a folder of the checkout: where it points when it is a link, else None)
         for rel in r.stdout.decode("utf-8", "surrogateescape").split("\0"):
             if not rel or s.exclude.takes(rel) or (s.include and not s.include.takes(rel)):
                 continue
-            path = os.path.join(root, *rel.split("/"))
-            with contextlib.suppress(OSError):
-                st = os.lstat(lp(path))
-                if stat_.S_ISREG(st.st_mode) and not PART.search(rel):
-                    entries[f"{s.name}/{unit}/untracked/{rel}"] = (path, os.stat(lp(path)))
+            parts = rel.rstrip("/").split("/")
+            for i in range(1, len(parts) + 1):  # (git walks through a junction as through a folder: the backup does not)
+                at = "/".join(parts[:i])
+                if at not in targets:
+                    targets[at] = link_target(os.path.join(root, *parts[:i]))
+                if targets[at] is not None:
+                    if (at, targets[at]) not in links:
+                        links.append((at, targets[at]))
+                    break
+            else:
+                path = os.path.join(root, *parts)
+                with contextlib.suppress(OSError):
+                    if stat_.S_ISREG(os.lstat(lp(path)).st_mode) and not PART.search(rel):
+                        entries[f"{s.name}/{unit}/untracked/{rel}"] = (path, os.stat(lp(path)))
         first = ("# git diff HEAD --binary at " + " ".join(head.stdout.decode("utf-8", "replace").split()) + "\n").encode()
 
         def make(to=None):
@@ -898,6 +954,10 @@ class Backup:
         if n:
             gen[f"{s.name}/{unit}/{PATCH}"] = (n, sha, make)
 
+    def cache_known(self):
+        """Whether there is a machine cache to tell a link into it by (a tree's count of its own files needs none)."""
+        return self.ids is not None or bool(self.cfg.cache and os.path.isdir(self.cfg.cache))
+
     def source_of(self, key):
         """Where the file of an index path lies in its source, by the config; None when there is no such file (a set
         no longer in the config, a patch, a release's file)."""
@@ -908,7 +968,7 @@ class Backup:
         if s.mode == "tree":
             return os.path.join(s.root, *rest.split("/"))
         unit, _, rel = rest.partition("/")
-        mark = "tools" if s.mode in SUB else ".git"
+        mark = "tools" if s.folder else ".git"
         if os.path.exists(os.path.join(s.root, mark)):
             if fold(unit) != fold(os.path.basename(s.root)):
                 return None
@@ -917,7 +977,7 @@ class Backup:
             base = os.path.join(s.root, unit)
         if s.mode == "work":
             return os.path.join(base, *rel.split("/")[1:]) if rel.startswith("untracked/") else None
-        return os.path.join(base, SUB[s.mode], *rel.split("/"))
+        return os.path.join(base, s.folder, *rel.split("/"))
 
     def vanished(self, name, unit):
         """Whether a checkout that is not there any more is gone for good: at its gone_runs-th run without it, and
@@ -940,20 +1000,31 @@ class Backup:
         try:
             units = self.units(s)
             for unit, folder in units:
-                under = []
+                under, links = [], []
+                at = f"{s.name}/{unit}/" if unit else f"{s.name}/"
                 try:
                     if s.mode == "work":
-                        self.work(s, unit, folder, entries, gen)
+                        self.work(s, unit, folder, entries, gen, links)
+                    elif unit and link_target(folder) is not None:
+                        # (a checkout's raw/ or data/ that is a junction to another checkout's: that one's own)
+                        links.append(("", link_target(folder)))
                     else:
-                        for rel, path, st in walk(folder, s.include, s.exclude, self.avoid, under):
-                            if s.mode != "data" or not self.published(st):
-                                entries[f"{s.name}/{unit}/{rel}" if unit else f"{s.name}/{rel}"] = (path, st)
+                        for rel, path, st in walk(folder, s.include, s.exclude, self.avoid, under, links=links):
+                            if s.mode == "local" and self.published(st):
+                                continue
+                            entries[at + rel] = (path, st)
+                            if s.mode == "tree" and self.cache_known():
+                                own = not self.published(st)
+                                t["own" if own else "cached"] += 1
+                                t["own_b"] += st.st_size * own
                 except NoCache:
                     raise  # (every checkout of the set is judged by the cache)
                 except Unavailable as e:
                     if not unit:
                         raise
                     under.append(("", str(e)))  # (a checkout that cannot be read: its files are not gone)
+                if links and at + LINKS not in entries:
+                    gen[at + LINKS] = made_of(links_text(links))
                 for d, why in under:
                     lost.append(f"{unit}/{d}".strip("/"))
                     self.problem(f"{s.name}/{lost[-1]} cannot be read ({why}): what the backup holds of it is left as it is")
@@ -1459,11 +1530,8 @@ def main(argv=None, out=None, **kw):
         if a.status:
             return status(cfg, out)
         job = Backup(cfg, out, plan=a.plan, fast=a.fast, verbose=a.verbose, **kw)
-        if a.reindex:
-            return job.reindex()
-        if not a.plan:
-            polite()
-        return job.run()
+        polite()  # (a plan too: it reads what shares a size to compare, 21 GB of the first one)
+        return job.reindex() if a.reindex else job.run()
     except Usage as e:
         print(f"backup: {e}", file=sys.stderr)
         return 2
