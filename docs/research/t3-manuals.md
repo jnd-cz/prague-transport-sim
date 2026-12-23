@@ -201,6 +201,10 @@ Each is a line on [#733](https://github.com/jnd-cz/prague-transport-sim/issues/7
 
 ## Open
 
+Two forums were read for these on the same day: [k-report](forums/k-report.md) and [Tram-fórum](forums/tram-forum.md). A workshop
+technician there gives 220 A for drive step 1 and 140, 170, 210, 250, 340 A for the brake steps. The rest goes to k-report as a
+[post](forums/post-t3-cs.md).
+
 1. **Step 1 at 220 or 240 A.** 03 says 220, the test sheet 26 recommends 240 at 26 V.
 2. **LO from step 3 or step 5.** 24 p. 15 against 16 p. 6 and the schema. A stop on step 3 or 4 on a level track in a T3SUCS shows it:
    the car either stops on its shoes or creeps.
