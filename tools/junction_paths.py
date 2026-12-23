@@ -110,6 +110,14 @@ def evenly(q, step=STEP):
     return np.stack([np.interp(s, cum, q[:, 0]), np.interp(s, cum, q[:, 1])], axis=1), float(cum[-1])
 
 
+def swings(q):
+    """How much a path turns in all, left and right added (rad), its headings read over a metre."""
+    q, _ = evenly(np.asarray(q, float))
+    k = max(1, int(round(1.0 / STEP)))
+    v = q[k:] - q[:-k]
+    return float(np.abs(np.diff(np.unwrap(np.arctan2(v[:, 1], v[:, 0])))).sum()) if len(v) > 1 else 0.0
+
+
 def shape_faults(q, length):
     """Which of SHAPES a path's points (each STEP m) show."""
     out = set()

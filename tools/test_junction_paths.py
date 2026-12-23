@@ -76,6 +76,32 @@ class Paths(unittest.TestCase):
         self.assertEqual(self.faults(np.stack([x, 6 + 1.6 * np.tanh(x / 8)], axis=1)), set())
 
 
+class WayRound(unittest.TestCase):
+    def way(self, p0, p1, h0=(1, 0), h1=(1, 0)):
+        import city_lanes as cl
+        kn = jp.way_round(*(np.asarray(v, float) for v in (p0, h0, p1, h1)), Ground())
+        return kn, cl.knotted(kn, 12)
+
+    def test_round_an_island(self):
+        kn, q = self.way((-15, 0), (15, 0))
+        self.assertEqual(jp.check([q], Ground())[0], {})
+        np.testing.assert_allclose((q[0], q[-1]), ((-15, 0), (15, 0)), atol=1e-6)
+        self.assertLess(np.abs(q[:, 1]).max(), 3.5)              # (by its side, no further off than it must)
+        self.assertLess(jp.swings(q), np.radians(120))
+        self.assertIsNone(kn[0][1])
+        self.assertIsNone(kn[-1][2])
+
+    def test_its_ends_keep_the_lanes_headings(self):
+        _, q = self.way((-15, 0), (5, 12), h1=(0, 1))
+        a, b = q[1] - q[0], q[-1] - q[-2]
+        self.assertGreater(a[0] / np.hypot(*a), 0.98)
+        self.assertGreater(b[1] / np.hypot(*b), 0.98)
+
+    def test_a_free_way_is_straight(self):
+        _, q = self.way((-15, 6), (15, 6))
+        self.assertLess(np.abs(q[:, 1] - 6).max(), 0.3)
+
+
 class Tally(unittest.TestCase):
     def test_per_line(self):
         n = jp.tally({0: {"kink": (1, 2)}, 1: {"side over a sidewalk": (3, 4)}}, [0, 1, 2], {0: 7, 1: 8, 2: 9}, {7: ["9"], 8: ["9", "22"], 9: []})

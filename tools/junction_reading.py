@@ -562,6 +562,8 @@ def pictures(city, doc, only, fetch=False, out=OUT, log=print):
     import lane_marks
     photo = lane_marks.Photo(flight=doc.get("flight", "leafoff"), fetch=fetch, log=log)
     other = lane_marks.Photo(flight="summer", fetch=fetch, log=log)
+    # (one with its legend is drawn; to draw it again, take its files away)
+    only = {n for n in only if not os.path.exists(os.path.join(out, f"{n:04d}.json"))}
     drawer, by_end = Drawer(city, photo, other), city.by_end()
     recs = {r["id"]: r for r in city.junctions}
     os.makedirs(out, exist_ok=True)

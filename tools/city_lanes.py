@@ -1487,6 +1487,8 @@ def u_turns(parts, lines, own, L, st, surface=None, track=None):
     return out, dict(n)
 
 
+ROUND_TURN = math.radians(60)   # a way round turns this much more at the most than the curve it takes the place of (a turn
+                    # that must first go back is none a car makes)
 ROUND_POINTS = 64   # a way round is judged on this many points, as the curve it takes the place of
 
 
@@ -1520,8 +1522,11 @@ def ways_round(parts, lines, own, L, st, surface=None, track=None, judged=None):
             continue
         old, line = jp.shape_faults(*jp.evenly(now[i])), knotted(k, 12)
         shape_ = jp.shape_faults(*jp.evenly(line))
-        if {"kink", "detour"} & (shape_ - old):
+        if {"kink", "detour"} & (shape_ - old) or jp.swings(line) > jp.swings(now[i]) + ROUND_TURN:
             n["left: too sharp or too long a way"] += 1
+            continue
+        if "an oncoming lane" in nm - names[i]:
+            n["left: against the other way's lane"] += 1
             continue
         out[want[i][0]] = k
         lines[want[i][0]] = line
