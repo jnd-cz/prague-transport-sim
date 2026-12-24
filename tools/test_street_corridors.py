@@ -81,6 +81,13 @@ class Strays(unittest.TestCase):
         self.assertEqual(sc.strays(cut, [("drive", 1, 12, 20)])["any"], 0)
 
 
+class Survey(unittest.TestCase):
+    def test_a_lane_partly_off_the_road_and_one_the_survey_does_not_know(self):
+        road = np.array([True] * 24 + [False] * 6)
+        self.assertAlmostEqual(sc.off_the_road(road), 0.6)
+        self.assertIsNone(sc.off_the_road(np.array([True] * 5 + [False] * 25)))
+
+
 class Table(unittest.TestCase):
     def test_by_attribute(self):
         rows = [(1, 5, None, f, [], []) for f in ({}, {"width": "0.7 m"}, {"lane count": "x"}, {"parking extra": "1"})]

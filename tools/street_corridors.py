@@ -9,6 +9,8 @@ pictures and readers, a sample drawn from them, and the readers and the build he
     python -P -E tools/street_reading.py --out reports/street-reading-corridors --check FILE
     python -P -E tools/street_corridors.py --table A B C [--judge J] # readers against each other, the build against each, by attribute
     python -P -E tools/street_corridors.py --ends A B C              # the sections' lanes against the junction readings' at the mouths
+    python -P -E tools/street_corridors.py --kerbs A B C             # their lanes and the build's against the survey's road
+    python -P -E tools/street_corridors.py --unpack                  # the records of the calibration, for the four above
     python -P -E tools/street_corridors.py --build 6123 --of A       # NNNN.build-A.jpg: the build left, the reader right, outlined
 
 **The set** (`between`): the main streets and bus streets of tools/junction_corridors.py (tertiary and up, or BUS_TRIPS bus trips a
@@ -53,6 +55,8 @@ STRATA = {"trunk": ("motorway", "trunk"), "primary": ("primary",), "secondary": 
 FLIGHTS = (("", "leafoff"), (".aug", "summer"))
 OVER = 0.5           # m: a lane this far on another's parking or past its road's edge is over it
 LONG, LONG_SCALE = 100.0, 10   # m of street shown before and after a section in its long view, px a metre
+ON = 1.0             # m of surveyed road under a lane, from which the survey is taken to know its place
+KEPT = os.path.join(ROOT, "docs", "research", "street-reading-beyond-2026-12.json.gz")     # the sample, the readers' and the judge's records
 MOUTH = 14.0         # m along the street between a mouth's ruler and the row it is held to
 NO_CARS = ("parking", "angled", "median", "platform")
 ATTRIBUTES = (("lane count", ("lane count",)), ("bus lane", ("bus lane",)), ("cycle lane", ("cycle lane",)),
@@ -289,7 +293,7 @@ def outlined(doc, n, who, net, out=OUT, y=None):
     from PIL import Image, ImageDraw
     import lane_marks
     p = next(p for p in doc["pictures"] if p["n"] == n)
-    rows = [r for r in sr.against(net, doc, {n: sr.reader(who, out)[n]})]
+    rows = sorted(sr.against(net, doc, {n: sr.reader(who, out)[n]}), key=lambda r: r[1])
     photo = lane_marks.Photo(fetch=False)
     sides = []
     for k in (5, 4):
@@ -303,6 +307,8 @@ def outlined(doc, n, who, net, out=OUT, y=None):
             for j, s in enumerate(x for x in r[k] if x[3] > -sr.HALF and x[2] < sr.HALF):
                 col = lr.COLOURS[s[0]]
                 a, b = max(s[2], -sr.HALF), min(s[3], sr.HALF)
+                if (b - a) * sr.SCALE < 8 or hi - lo < 0.5:
+                    continue
                 d.rectangle((X(a) + 2, Y(hi), X(b) - 2, Y(lo)), outline=col, width=3)
                 name = {"drive": "lane", "rails": "on rails"}.get(s[0], s[0]) + {1: " ^", -1: " v", 0: ""}[s[1]]
                 d.text(((X(a) + X(b)) / 2, Y(r[1]) + (0 if j % 2 else -34)), f"{name}\n{s[3] - s[2]:.1f}", fill=col, font=f, anchor="ma", align="center",
@@ -397,6 +403,36 @@ def table(doc, readers, net, judge=None, log=print):
     return got
 
 
+def off_the_road(road, step=0.1):
+    """m of a lane's width that lie on no surveyed road; None where under ON m of road lie beneath it: there the survey has a gap, not a kerb.
+    road: whether the survey has road at offsets `step` m apart from the strip's left edge."""
+    on = float(np.count_nonzero(road)) * step
+    return None if on < ON else len(road) * step - on
+
+
+def past_the_survey(doc, rows, surface, log=print, name=""):
+    """The car lanes of `rows` (as `against` gives them: the strips under test last) that lie OVER m or more off the survey's road (`off_the_road`): a
+    check no reader has a hand in. {"lanes", "over", "not surveyed", "sections"}."""
+    import junction_paths as jp
+    line, n, where = {p["n"]: p["line"] for p in doc["pictures"]}, Counter(), set()
+    for r in rows:
+        for s in lr.lanes_of(lr.within(r[5], lr.span_of(r[4]))):
+            if s[2] < -sr.HALF or s[3] > sr.HALF:
+                continue
+            o, y = np.arange(s[2] + 0.05, s[3], 0.1), r[1] + np.arange(-1.0, 1.01, 0.5)
+            q = sr.frame(line[r[0]], np.repeat(y, len(o)), np.tile(o, len(y)))
+            m = off_the_road(((surface.at(*q) & jp.ROADISH) > 0).reshape(len(y), len(o)).mean(axis=0) > 0.5)     # (at most of the five heights)
+            if m is None:
+                n["not surveyed"] += 1
+                continue
+            n["lanes"] += 1
+            if m >= OVER - 1e-9:
+                n["over"] += 1
+                where.add(r[0])
+    log(f"{name}: {n['over']} of {n['lanes']} lanes lie {OVER:g} m or more off the surveyed road, in {len(where)} sections {sorted(where)}; not surveyed {n['not surveyed']}")
+    return {**n, "sections": sorted(where)}
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # the ends
 
@@ -483,6 +519,8 @@ def main(argv=None):
     ap.add_argument("--plan", action="store_true")
     ap.add_argument("--draw", type=int, metavar="N")
     ap.add_argument("--seed", type=int, default=1541)
+    ap.add_argument("--keep", action="store_true", help="the sample and every record of it into docs/research/")
+    ap.add_argument("--unpack", action="store_true", help="and back into --out")
     ap.add_argument("--tiles", action="store_true")
     ap.add_argument("--pictures", nargs="?", const="", metavar="N,N-M")
     ap.add_argument("--fetch", action="store_true")
@@ -491,6 +529,7 @@ def main(argv=None):
     ap.add_argument("--root", default=ROOT, help="with --table and --build: the checkout whose data/ is judged")
     ap.add_argument("--json", help="with --table: the figures, written here")
     ap.add_argument("--ends", nargs="+", metavar="READER")
+    ap.add_argument("--kerbs", nargs="+", metavar="READER", help="their lanes and the build's against the surveyed road")
     ap.add_argument("--build", metavar="N,N-M")
     ap.add_argument("--of", metavar="READER")
     a = ap.parse_args(argv)
@@ -502,7 +541,11 @@ def main(argv=None):
         save(sample, doc)
         print(f"{len(doc['pictures'])} of {doc['draw']['of']}: {dict(Counter(p['class'] for p in doc['pictures']))}, "
               f"{sum(p['length'] for p in doc['pictures']) / 1000:.2f} km, {sum(any(p['ends']) for p in doc['pictures'])} at a junction of #1524")
-    if not (a.tiles or a.pictures is not None or a.table or a.ends or a.build):
+    if a.keep:
+        sr.pack(a.out, KEPT)
+    if a.unpack:
+        sr.unpack(a.out, KEPT)
+    if not (a.tiles or a.pictures is not None or a.table or a.ends or a.kerbs or a.build):
         return 0
     doc = read_json(sample)
     if a.tiles:
@@ -523,6 +566,14 @@ def main(argv=None):
             save(a.json, got)
     if a.ends:
         ends(doc, {n: sr.reader(n, a.out) for n in a.ends})
+    if a.kerbs:
+        import carriageway
+        read = {n: sr.reader(n, a.out) for n in a.kerbs}
+        out_of, surface = in_works(doc, read), carriageway.Surface()
+        read = {n: {k: v for k, v in r.items() if k not in out_of} for n, r in read.items()}
+        for n, r in read.items():
+            past_the_survey(doc, sr.between_readers(doc, r, r), surface, name=n)
+        past_the_survey(doc, sr.against(lr.Network(a.root), doc, read[a.kerbs[0]]), surface, name=f"the build at {a.kerbs[0]}'s rows")
     if a.build:
         net = lr.Network(a.root)
         for n in sorted(sr.ranged(a.build)):
