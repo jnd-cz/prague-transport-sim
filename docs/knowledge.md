@@ -4131,10 +4131,9 @@ Review these when realism matters; most move into the build in M2.
   (`tools/support_fit.py`). **Not settled**: along the track Barrandov's western viaduct has nothing surveyed to
   measure by, and its two flights differ by up to 1.6 m there (the eastern one's by 0.2 m); its arches stand 13.0 m
   wide on the parapet's outer face in both flights, 0.5 m a side past the surveyed deck's edge, where the build has
-  them 11.2-11.8 m wide on the deck. And eight poles confirmed as the rule had them (Mánesův most 4, Palackého
-  most 2, Hlávkův most 2, two of these in the roadway) show no pole and no shadow in either flight.
-  **Where no pole stands** (the maintainer's word, the same day): eight marks of the rule's, confirmed on the cards, show no
-  pole and no shadow in either flight. Taking them out is not enough, the rule stands its own there again: `tractionPoles`
+  them 11.2-11.8 m wide on the deck.
+  **Where no pole stands** (the maintainer's word, the same day): eight marks of the rule's, confirmed on the cards (Mánesův most 4,
+  Palackého most 2, north of Hlávkův most 2 in the roadway), show no pole and no shadow in either flight. Taking them out is not enough, the rule stands its own there again: `tractionPoles`
   `none` lists them, and the rule stands no span with a pole within 6 m of one (`tools/catenary.py` NONE_NEAR). North of
   Hlávkův most DPP's 039 25 to 039 28 stand in pairs 15 and 17 m askew along the track; there the span goes from pole to
   pole. On Palackého most's west part three pairs of poles stand on the bays, read on both flights.
