@@ -1010,10 +1010,10 @@ def checked(path, out=OUT, log=print, first=False):
 def lefts(doc, plan, log=print):
     """The table #33 asks for (street signals): a row an arm of each junction read that a car comes in by, as tab-separated text: the
     junction's place (x,y in the city's m) and tram lines, the arm's place and its cars' heading, its lanes in, the arms a left
-    turn leads to, whether every lane of that turn is its own, whether a painted arrow says so, its stop line (m further in than
+    turn leads to, how many of the lanes in are a guess (no paint, kerb, rails or cars seen), whether every lane of that turn is its own, whether a painted arrow says so, its stop line (m further in than
     the ruler, "" none seen), a zebra over it, a signal's mast or shadow seen (0 says only that none was seen)."""
     lines = {j["id"]: j["lines"] for j in plan["junctions"]}
-    head = ["junction", "lines", "arm", "x", "y", "heading", "lanes in", "arrows", "left to", "left's own lane", "left by an arrow", "stop line",
+    head = ["junction", "lines", "arm", "x", "y", "heading", "lanes in", "by guess", "arrows", "left to", "left's own lane", "left by an arrow", "stop line",
             "zebra", "signal seen", "quality"]
     rows, n = ["\t".join(head)], Counter()
     for j in doc["junctions"]:
@@ -1035,7 +1035,7 @@ def lefts(doc, plan, log=print):
             n["with a stop line"] += bool(a.get("stop"))
             n["where a signal was seen"] += a.get("signal") == 1
             rows.append("\t".join(str(v) for v in (
-                j["id"], ",".join(lines.get(j["id"], ())), k, *f["o"], round(math.degrees(math.atan2(f["in"][0], f["in"][1])) % 360), len(came),
+                j["id"], ",".join(lines.get(j["id"], ())), k, *f["o"], round(math.degrees(math.atan2(f["in"][0], f["in"][1])) % 360), len(came), sum(s[4] == "guess" for s in came),
                 "|".join(s[5] for s in came), ",".join(left), int(own), int(arrow), a["stop"][0][2] if a.get("stop") else "",
                 int(bool(a.get("zebra"))), a.get("signal"), a["q"])))
     log(json.dumps(dict(n), ensure_ascii=False))
@@ -1092,8 +1092,15 @@ def stood_by(r):
             "missing": [m for m in r.get("missing", ()) if kept(m[0], m[2])]}
 
 
-def gather(names, out=OUT, path=RAW, log=print):
-    """The build's file: each junction's first valid record of the readers `names`, its arms' places in the city's frame.
+def network():
+    """{track edge: its line} of the city's tracks, for `gather`."""
+    with open(os.path.join(ROOT, "data", "city.graph.json"), encoding="utf-8") as f:
+        return {k: cl.points(xy) for k, xy in enumerate(json.load(f)["edges"]["xy"])}
+
+
+def gather(names, out=OUT, path=RAW, log=print, tracks=None):
+    """The build's file: each junction's first valid record of the readers `names`, its arms' places in the city's frame, and where
+    the network's `tracks` cross each arm's ruler (`junction_paths.tracks_at`).
     A record `problems` refuses is left out and counted, what its reader withdrew too (`stood_by`)."""
     with open(os.path.join(out, "plan.json"), encoding="utf-8") as f:
         plan = json.load(f)
@@ -1112,6 +1119,8 @@ def gather(names, out=OUT, path=RAW, log=print):
                            "paths": {str(k): r["paths"][str(p[0])] for p, k in zip(leg["paths"], leg["k"]) if r["paths"][str(p[0])]},
                            "missing": r.get("missing", [])}
     doc = {"format": 1, "flight": plan.get("flight", "leafoff"), "lanes": plan["lanes"], "junctions": [done[n] for n in sorted(done)]}
+    if tracks:
+        log(json.dumps(jp.tracks_at(doc, tracks)))
     squeezed(path, doc)
     log(f"{len(done)} junctions of {len(of)} in {os.path.relpath(path, ROOT)}; refused {dict(bad)}, withdrawn by their readers {dict(gone)}")
     return doc
@@ -1196,7 +1205,7 @@ def main(argv=None):
             read = {**reader(name, a.out)[0], **read}
         save(a.seams[0], seams(City(a.data), doc, carriageway.read_streets(), read))
     if a.gather:
-        gather(a.gather, a.out)
+        gather(a.gather, a.out, tracks=network())
     if a.lefts:
         with gzip.open(RAW, "rt", encoding="utf-8") as f:
             doc = json.load(f)

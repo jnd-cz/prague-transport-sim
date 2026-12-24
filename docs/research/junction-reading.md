@@ -30,7 +30,7 @@ and write `paths` and `missing`. Do not change the first part to fit the build.
 
 {"n": 12, "quality": "clear", "why": "", "arms": {"A": {...}}, "islands": [...], "moves": [...], "never": [...], "paths": {...}, "missing": [...], "note": ""}
 
-quality: `clear`; `partly` (say in `why` what is not sure); `unreadable` (you would have to guess the lanes: deep shade, crowns, a bridge, road works).
+quality: `clear`; `partly` (say in `why` what is not sure); `unreadable` (you would have to guess the lanes: deep shade, crowns, a bridge, road works). The same for one arm: a ruler under a bridge is `unreadable`, not lanes carried over from both sides.
 
 ## arms, by name
 
@@ -76,7 +76,7 @@ One entry for each incoming lane and each arm it may drive to: [from arm, lane, 
   (the ruler's highest `out` strip is 1; a bus lane counts); 0 where nothing says which.
 - basis: `arrow` a painted arrow says so; `line` guide lines painted through the junction; `cars` cars are seen driving it; `shape` only the kerbs and the one possible way say so.
 - A lane without an arrow may drive where the kerbs let it and no paint forbids it. No way back into its own arm unless the paint leads there.
-`never`: [from arm, to arm, why]: a way that kerbs would allow and that is not allowed: `arrow` (no lane's arrow leads there), `line` (a solid line or hatching across it),
+`never`: [from arm, to arm, why]: a way that kerbs would allow and that is not allowed: `arrow` (no lane's arrow leads there; it counts only where you read an arrow on every car lane in of that arm, so not where one is hidden or has none), `line` (a solid line or hatching across it),
   `one-way` (arrows, or cars all parked and driving one way, show the other arm runs only towards the junction), `island` (a kerb or posts close it).
   A way you can neither confirm nor rule out is in neither list: say it in the note.
 

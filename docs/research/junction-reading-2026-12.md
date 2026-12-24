@@ -94,7 +94,8 @@ which lane a path joins than its shape.**
 
 ## All 1,010 junctions
 
-Read in the night of 24 December 2026, in batches of nine to twelve, largest street junctions first: 1,001 can be used, nine cannot (road works, a bridge over them, a
+Read in the night of 24 December 2026: 90 junctions between 00:24 and 01:12 (the two calibrations and the 48 largest), the other 920 from 03:14 to 03:49, in 35 minutes by 105 readers' runs, up to 58 at once, nine to twelve junctions a run.
+An independent check found the late runs no worse than the first (below). 1,001 junctions can be used, nine cannot (road works, a bridge over them, a
 car park: 89, 117, 318, 406, 690, 703, 926, 994, 1006). 179 are clear, 822 partly (some of it in shade or under crowns). Of 3,551 arms 1,505 are clear, 1,970 partly, 76 cannot be read. Every
 record is held to the rules, and in every reader's tool calls the first part was saved before the build's picture was opened.
 
@@ -125,6 +126,19 @@ The same caveat as above: two readings by one model.
 build drives: arrow 10 confirmed, 2 contradicted, 1 not spoken of; island 14, 0, 5; line 0, 1, 2 (each reader's statements held to the other's, so a pair counts twice). Shining rails and lines broken in the shade are read as solid ones: four of the 34 such
 lines were taken back by their own reader. So the line is out of the rule (`CLOSED_BY`), and 55 such statements stay in the records.
 
+**An arrow closes only what the arrows read bear out** (`arrows_close`): one read on every car lane in of the arm, and none that leads that way by the arms' directions. 93 of the 116 ways given as closed by an arrow hold; 23 are open again: in 19 a lane's arrow
+is hidden or was not there (806 B→C, given for a solid line, and 47 C→D and C→E, a queue on the third lane, among them), in 4 an arrow leads that way (1 J→B, 460 A→B, 461 A→B, 475 A→C). By street edges 195 ways are closed, 219 before; the build drives 98 of them, 103 before. The records keep the statements:
+
+1 J→B, 17 B→D, 18 F→A, 28 D→C, 33 D→C, 47 C→D, 47 C→E, 67 A→B, 108 B→C, 125 B→C, 183 A→B, 183 B→C, 200 C→D, 206 E→B, 304 B→C, 316 C→D, 333 A→B, 369 C→A, 460 A→B, 461 A→B, 475 A→C, 630 A→B, 806 B→C.
+
+**Lanes made out by guess are not handed on.** Of the 7,344 lanes read, 1,437 have no paint, kerb, rails or car to go by, mostly on streets without paint; 656 of the 3,419 arms read have no other. `read_mouths` gives the street division only lanes that were seen, and says with each street end how many more were guessed:
+2,918 street ends instead of 3,627 (244 instead of 302 on the first 60 junctions), 193 of them with a guessed lane left out. The arms whose ruler lies under a bridge (1 D, 5 E, 62 A, 101 E, 164 B, 199 C, 453 C) hand on nothing; 640 A has one lane its reader saw a car in.
+
+**Tracks are the network's to say, not the reader's** (`tracks_at`): gathering notes where the tracks cross each arm's ruler. They cross 1,555 arms. At 126 a track runs inside a lane read as a plain car lane (67 B and C among them): those lanes are handed on as lanes on the rails. The readers' other words
+for a tracks' bed (a BUS lane, hatching, a median) are no contradiction. At 21 arms a reader saw tracks where the network has none: 28 E, 31 A, 93 D, 181 E, 206 A, 259 D, 303 D, 311 A, 351 D, 464 B, 608 A, 610 A, 635 D, 667 A and B, 815 C, 859 B, 881 B and C, 940 B, 961 B. Nothing built uses those.
+
+**The independent check** ([on the pull request](https://github.com/jnd-cz/prague-transport-sim/pull/1507#issuecomment-8019012610)): another session of the same model read 24 of the 1,001 again without seeing the records. Lanes in agreed at 25 of 32 arms of the first 60 junctions and 52 of 56 of the later ones; of nine differences a second look settled, seven went for the record.
+
 **The build's 7,648 paths as the readers judge them**: 4,339 right, 446 not to be judged, 2,863 (37 %) with something wrong: a lane it should not start or end on 1,341, an island 543, a way not allowed 509, a kerb 362, the tracks' bed 324, a corner 269,
 the oncoming lane 238, a shape 135, a platform 27. 107 ways have no path at all.
 
@@ -134,7 +148,7 @@ the oncoming lane 238, a shape 135, a platform 27. 107 ways have no path at all.
 
 Of 3,551 arms the build's lanes and the junction's reading can be compared at 3,411: the same lanes at 1,467. Another count of lanes in at 643, out at 594; the rest lie more than the tolerance aside. Where the street's own reading (#1497) reaches the junction too (1,078 arms), it and
 the junction's reading give the same lanes at 660, and at 178 of those the build has something else: both readings against it. 157 of them, where the build also
-differs from the junction's reading, are listed with their places in [junction-arms-2026-12.tsv](junction-arms-2026-12.tsv).
+differs from the junction's reading, are listed with their places in [junction-arms-2026-12.tsv](junction-arms-2026-12.tsv). At 127 of the 157 the junction's reader guessed no lane, at 16 every one: the table says how many of each row's.
 
 ## One-way streets the readers see otherwise
 

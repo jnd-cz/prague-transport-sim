@@ -157,6 +157,24 @@ class Mouths(unittest.TestCase):
         got = jp.read_mouths({"junctions": [read_junction(["left", "right"])]}, P, {(1, 1), (2, 1)})
         self.assertEqual({k: [x[1] for x in v["lanes"]] for k, v in got.items()}, {(1, 1): ["in", "in"], (2, -1): ["out"]})
 
+    def test_a_guessed_lane_is_not_handed_over(self):
+        doc = read_junction(["left", "right"])
+        strips = doc["arms"]["A"]["strips"]
+        strips[1][4] = "guess"
+        m = jp.read_mouths({"junctions": [doc]}, self.P)[(1, 1)]
+        self.assertEqual(([x[1:2] + x[5:] for x in m["lanes"]], m["guessed"]), ([["out", ""], ["in", "right"]], 1))
+        for s in strips:
+            s[4] = "guess"
+        self.assertEqual(jp.read_mouths({"junctions": [doc]}, self.P), {})
+
+    def test_the_network_s_tracks_not_the_reader_s(self):
+        doc = {"junctions": [read_junction(["left", "right"])]}
+        n = jp.tracks_at(doc, {5: line((1.5, -60), (1.5, 10)), 6: line((3.1, -60), (3.1, 10)), 8: line((30, -60), (30, 10))})
+        self.assertEqual(doc["junctions"][0]["arms"]["A"]["tracks"], [1.5, 3.1])
+        self.assertEqual(n["of them with a car lane on the rails the reader does not say so of"], 1)
+        # (the track on the line between two lanes makes neither a lane on the rails)
+        self.assertEqual([x[0] for x in jp.read_mouths(doc, self.P)[(1, 1)]["lanes"]], ["drive", "rails", "drive"])
+
     def test_two_streets_or_two_arms_are_left_out(self):
         doc = read_junction(["left"])
         self.assertEqual(jp.read_mouths({"junctions": [doc]}, {**self.P, 2: line((6, -60), (6, -1))}), {})
@@ -168,9 +186,9 @@ class Mouths(unittest.TestCase):
 class ReadClosed(unittest.TestCase):
     P = {7: line((1, -60), (1, -1)), 9: line((3, 0), (60, 0))}      # (a street from the south, one to the east)
 
-    def closed(self, why, frames=None):
+    def closed(self, why, frames=None, arrows=("through",)):
         """The way from A (south) to B (east) read as closed."""
-        doc = read_junction(["through"])
+        doc = read_junction(list(arrows))
         a = doc["frames"]["A"]
         east = {**a, "in": [-1.0, 0.0], "o": [8.0, 0.0], "half": 6.0}
         doc["frames"] = {"A": a, "B": east, **(frames or {})}
@@ -184,6 +202,13 @@ class ReadClosed(unittest.TestCase):
 
     def test_one_way_is_osm_s_to_say(self):
         self.assertEqual(self.closed("one-way"), ({}, {"ways one-way to the reader, left to OSM": 1}))
+
+    def test_an_arrow_closes_only_what_the_arrows_read_bear_out(self):
+        for arrows in (["none"], ["through", "?"], ["through", "through+right"], []):
+            got, n = self.closed("arrow", arrows=arrows)
+            self.assertEqual((got, n), ({}, {"ways an arrow closes to the reader, not borne out by the arrows read": 1}), arrows)
+        self.assertTrue(self.closed("arrow", arrows=["left", "through"])[0])
+        self.assertTrue(self.closed("island", arrows=["none"])[0])
 
     def test_a_solid_line_closes_nothing(self):
         got, n = self.closed("line")

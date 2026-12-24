@@ -120,9 +120,19 @@ def at_the_line(got, frame, streets):
 CLOSED_BY = ("arrow", "island")
 
 
+def arrows_close(j, a, b):
+    """Whether the arrows a junction's reader wrote down bear out that they close the way from arm a to arm b: one is read on
+    every car lane in, and none leads that way by the arms' directions. A lane whose arrow a queue hides, or that has none,
+    may lead there (#1505's review: a solid line had been given as an arrow)."""
+    from junction_reading import turn_kind
+    way = turn_kind({"arms": j["frames"]}, a, b)
+    cars = [marks_of(s[5]) for s in j["arms"][a].get("strips") or () if s[0] in ("drive", "rails") and s[1] in ("in", "both")]
+    return bool(cars) and all(m and way not in m for m in cars)
+
+
 def read_closed(doc, P, into, out_of):
     """{((edge, direction) in, (edge, direction) out): the junction's id} of the ways a reader saw closed (`never`), and the
-    counts. Arms are found by their place (`under`); a street under two arms' rulers belongs to neither here."""
+    counts. One closed by an arrow counts only where the arrows read bear it out (`arrows_close`). Arms are found by their place (`under`); a street under two arms' rulers belongs to neither here."""
     streets = edge_lines(P, {e for e, _ in into} | {e for e, _ in out_of})
     out, n = {}, Counter()
     for j in doc["junctions"]:
@@ -130,6 +140,9 @@ def read_closed(doc, P, into, out_of):
         n["ways one-way to the reader, left to OSM"] += sum(v[2] == "one-way" for v in j.get("never", ()))
         if any(v[2] == "line" for v in j.get("never", ())):
             n["ways a solid line closes to the reader, not acted on"] += sum(v[2] == "line" for v in j["never"])
+        borne = [v for v in said if v[2] != "arrow" or arrows_close(j, *v[:2])]
+        n["ways an arrow closes to the reader, not borne out by the arrows read"] += len(said) - len(borne)
+        said = borne
         if not said:
             continue
         at = {a: under(f, streets) for a, f in j["frames"].items()}
@@ -144,12 +157,37 @@ def read_closed(doc, P, into, out_of):
     return out, {k: v for k, v in n.items() if v}
 
 
+def tracks_at(doc, T):
+    """Writes to each arm read where the network's tracks (T: {track edge: its line}) cross its ruler between its first strip and
+    its last (`tracks`, m along the ruler): the network knows them, a reader may miss them in the shade. Returns the counts."""
+    streets, n = edge_lines(T, set(T)), Counter()
+    for j in doc["junctions"]:
+        for name, a in j["arms"].items():
+            s = a.get("strips")
+            if not s:
+                continue
+            at = sorted({round(v, 1) for v, _, _ in under(j["frames"][name], streets, 0.5) if s[0][2] < v < s[-1][3]})
+            a["tracks"] = [v for i, v in enumerate(at) if not i or v - at[i - 1] > 0.5]
+            read = any(x[0] in ("tram", "rails") for x in s)
+            n["arms over tracks"] += bool(at)
+            n["of them with a car lane on the rails the reader does not say so of"] += any(on_rails(x, a) for x in s)
+            n["arms with tracks read and none in the network"] += read and not at
+    return dict(n)
+
+
+def on_rails(s, arm, inside=0.3):
+    """Whether a track of the network lies in a strip read as a plain car lane (`tracks_at`)."""
+    return s[0] == "drive" and any(s[2] + inside < v < s[3] - inside for v in arm.get("tracks", ()))
+
+
 def read_mouths(doc, P, ways=None):
-    """{(edge, direction in): {"id", "arm", "q", "at", "lanes"}} for the street division (#556, #1505): the lanes read across a
+    """{(edge, direction in): {"id", "arm", "q", "at", "lanes", "guessed"}} for the street division (#556, #1505): the lanes read across a
     street's last metres before its junction, only where one edge alone lies under the arm's ruler and under no other
     arm's, or a street's two carriageways, one driven in and one out (each has its own way's lanes). direction: 1 where the edge's line runs into the junction. at: the ruler's 0, SET_BACK m outside the junction's
     mouth. lanes: from the incoming driver's left, [kind, way, (x, y) of its middle, its width, basis, arrow] of the strips a
-    car, a bus or a cycle drives. P: {edge: its line}; ways: the (edge, direction)s a car may drive, else all."""
+    car, a bus or a cycle drives. Only lanes that were seen, by their paint, a kerb, rails or cars: guessed is how many more the
+    reader made out by guess, so with guessed > 0 the lanes are not all there are; a street with none seen is left out. A lane the
+    network's tracks run in is `rails` whatever was read. P: {edge: its line}; ways: the (edge, direction)s a car may drive, else all."""
     from junction_reading import DRIVEN, SET_BACK
     ways = {(e, d) for e in P for d in (1, -1)} if ways is None else set(ways)
     streets, out = edge_lines(P, {e for e, _ in ways}), {}
@@ -168,11 +206,14 @@ def read_mouths(doc, P, ways=None):
             f = j["frames"][a]
             way = np.asarray(f["in"], float)
             r, o = np.array([way[1], -way[0]]), np.asarray(f["o"], float) - way * SET_BACK
-            lanes = [[k, w, tuple(np.round(o + r * (u + v) / 2, 2).tolist()), round(v - u, 2), b, m]
-                     for k, w, u, v, b, m in strips if k in DRIVEN or k == "cycle"]
+            lanes = [["rails" if on_rails(s, j["arms"][a]) else s[0], s[1], tuple(np.round(o + r * (s[2] + s[3]) / 2, 2).tolist()),
+                      round(s[3] - s[2], 2), s[4], s[5]] for s in strips if s[0] in DRIVEN or s[0] == "cycle"]
             for v, w in zip(got, ways_of):
-                out[v[1:]] = {"id": j["id"], "arm": a, "q": j["arms"][a]["q"], "at": tuple(np.round(o, 2).tolist()),
-                              "lanes": [x for x in lanes if x[1] in w] if two else lanes}
+                mine = [x for x in lanes if x[1] in w] if two else lanes
+                seen = [x for x in mine if x[4] != "guess"]
+                if any(x[0] in DRIVEN for x in seen):
+                    out[v[1:]] = {"id": j["id"], "arm": a, "q": j["arms"][a]["q"], "at": tuple(np.round(o, 2).tolist()),
+                                  "lanes": seen, "guessed": len(mine) - len(seen)}
     return out
 
 
