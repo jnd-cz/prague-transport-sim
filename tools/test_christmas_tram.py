@@ -144,6 +144,9 @@ class ChristmasTram(unittest.TestCase):
                 self.assertTrue(0.3 <= y <= 3.1, (name, x, y, z))
                 # proud of the body, not inside it: on a side or on an end
                 self.assertTrue(abs(x) > 0.8 or abs(z) > 5.6, (name, x, y, z))
+                # (round the front's corners with the body, not on the headlights' hidden beams before it, #1554)
+                if abs(x) >= 0.85 and y < 1.45:
+                    self.assertLessEqual(z, 6.86, (name, x, y, z))
         self.assertLess(g["ms"], 3000)
 
     def test_the_strings_are_where_the_film_shows_them(self):

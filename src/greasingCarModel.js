@@ -24,7 +24,7 @@ import { placesOn, bulbs } from './christmasTram.js';
 const CUT = -1.65;               // m from the car's middle: the cabin's rear wall
 const WALL = 1.70, DECK = 1.64;  // m over the rail: the deck's wall and its floor
 const COLD = [0.84, 0.92, 1.0], AMBER = [1.0, 0.62, 0.2], GOLD = [1.0, 0.72, 0.28], WARM = [1.0, 0.93, 0.74];
-const PAINT = '#eef0f2', ROOF = '#9a9ea2', FLOOR = '#6b6f73';
+const PAINT = '#eef0f2', ROOF = '#e2e4e7', FLOOR = '#6b6f73';
 const WIN_R = [[0.13, 1.44], [1.63, 2.95], [3.14, 4.46]], WIN_L = [[4.65, 5.95], [3.15, 4.46], [1.63, 2.95], [0.13, 1.44]]; // (src/t3simple.js)
 const DOOR = [4.71, 6.03], STAR = { z: -0.8, y: 2.12, r: 0.2 };
 

@@ -119,7 +119,8 @@ const laid = new Map(); // style -> { at: Float32Array (x, y, z in a car's frame
 export function placesOn(car, looks) {
   const meshes = [];
   car.updateMatrixWorld(true);
-  car.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.name !== 'plate' && o.name !== 'display') meshes.push(o); });
+  // (nor on what is hidden: the headlights' beams before the front took the rows below the windscreen, a hand off the body)
+  car.traverse((o) => { if (o.isMesh && o.visible && !o.isInstancedMesh && o.name !== 'plate' && o.name !== 'display') meshes.push(o); });
   const inv = car.matrixWorld.clone().invert(), ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3();
   const at = [], col = [];
   for (const [from, y, a, c] of looks) {
@@ -130,8 +131,8 @@ export function placesOn(car, looks) {
     const hit = ray.intersectObjects(meshes, false)[0];
     if (!hit) continue;
     const p = hit.point.applyMatrix4(inv).addScaledVector(d, -PROUD);
-    // (a look through a wheel arch or past a corner meets something inside the body: no bulb hangs there)
-    if ((from === 'L' || from === 'R') ? Math.abs(p.x) < 0.8 : Math.abs(p.z) < 5.6) continue;
+    // (a look through a wheel arch or past a corner meets something inside the body: no bulb hangs there. One at the mirrors meets their arms)
+    if ((from === 'L' || from === 'R') ? Math.abs(p.x) < 0.8 || Math.abs(p.x) > 1.36 : Math.abs(p.z) < 5.6) continue;
     at.push(p.x, p.y, p.z);
     col.push(...c);
   }
