@@ -51,7 +51,7 @@ class Apply(unittest.TestCase):
     def test_the_rules_spans_near_a_hold_go(self):
         far = 50.5 - W.REACH - 1.0
         recs = [pole("rule:a", 45, 6, (0, 45.0, 1, 6.0), source="rule:placement"), pole("rule:b", 45, -9, (0, 45.0, -1, 9.0), source="rule:placement"),
-                pole("rule:c", far, 6, (0, far, 1, 6.0), (0, 46.0, 1, 6.0), source="rule:placement"),
+                pole("rule:c", far, 13, (0, far, 1, 13.0), (0, 46.0, 1, 13.0), source="rule:placement"),
                 pole("ti:1", 40, 8, (0, 44.0, 1, 8.0)), pole("ti:7", 47, 5, (0, 47.0, 1, 5.0)), pole("ti:8", 48, 5, (0, 45.0, 1, 5.0))]
         log = Counter()
         # (a web far off is no neighbour of a pole left with no span)
@@ -72,6 +72,30 @@ class Apply(unittest.TestCase):
         log = Counter()
         self.assertEqual(W.apply([], [web([["ti:99", "ti:1"]])], TRACK, KNOWN, log)[1:], [])
         self.assertEqual(log["ropes left out, their support not known"], 1)
+
+    def test_a_surveyed_pole_goes_where_the_reading_saw_it(self):
+        out = W.moved(KNOWN, [VEE, {**VEE, "moved": {"ti:2": [62.0, 9.5]}}])
+        self.assertEqual(out, [KNOWN[0], (62.0, 9.5, *KNOWN[1][2:])])
+        self.assertEqual(W.moved(KNOWN, [VEE]), KNOWN)
+
+    def test_a_pole_of_the_rule_at_a_place_seen_empty_goes_with_its_spans(self):
+        recs = [pole("rule:1", 5, 9, (0, 5.0, 1, 9.0), (2, 5.0, 1, 12.0), source="rule:placement"),
+                pole("ti:7", 5, -9, (0, 5.0, -1, 9.0), (2, 5.0, -1, 6.0), (0, 1.0, -1, 9.0))]
+        out = {o["id"]: o for o in W.apply(recs, [{**VEE, "none": [[5.5, 9.0]]}], TRACK, KNOWN)}
+        self.assertNotIn("catenary_pole:rule:1", out)
+        self.assertEqual(W.spans_of(out["catenary_pole:ti:7"]), [[0, 1.0, -1, 9.0]])
+
+    def test_a_post_read_near_an_empty_place_takes_its_spans(self):
+        recs = [pole("rule:1", 56, -8, (1, 40.0, -1, 8.0), source="rule:placement")]
+        for none, sid in (([], "rule:1"), ([[56.0, -8.0]], "dtmp:9")):
+            out = {o["id"]: o for o in W.apply(recs, [{**VEE, "none": none}], TRACK, KNOWN)}
+            self.assertEqual([i for i, o in out.items() if [1, 40.0, -1, 8.0] in W.spans_of(o)], [f"catenary_pole:{sid}"])
+
+    def test_a_pole_of_the_rule_beside_a_post_read_is_that_post(self):
+        recs = [pole("rule:1", 52, -8, (1, 40.0, -1, 8.0), (1, 2.0, -1, 8.0), source="rule:placement")]
+        out = {o["id"]: o for o in W.apply(recs, [VEE], TRACK, KNOWN)}
+        self.assertNotIn("catenary_pole:rule:1", out)
+        self.assertEqual(W.spans_of(out["catenary_pole:dtmp:9"]), [[1, 40.0, -1, 8.0]])    # (the one near the web's own hold gone)
 
     def test_no_web_no_change(self):
         recs = [pole("ti:1", 40, 8, (0, 44.0, 1, 8.0))]
@@ -104,6 +128,11 @@ class Heights(unittest.TestCase):
         _, tops = self.heights(VEE, foot={"catenary_pole:ti:1": 207.0, "catenary_pole:ti:2": float("nan")})
         self.assertEqual((tops["catenary_pole:ti:1"], tops["catenary_pole:ti:2"]), (208.5, 206.74))
 
+    def test_a_knot_close_to_a_pole_hangs_no_steeper(self):
+        lines, _ = self.heights(web([["dtmp:9", 0], [0, [50.5, 0.0, "wire"]], [0, [52.0, 0.0, "wire"]]], [(50.5, 2.5)], {"dtmp:9": [50.5, 3.5, "post"]}))
+        x0, y0, z0, x1, y1, z1 = lines["catenary_rope:web@50,0:0"][0]
+        self.assertAlmostEqual((z0 - z1) / math.hypot(x1 - x0, y1 - y0), W.SLOPE, delta=0.011)
+
     def test_an_end_at_a_wire_is_one_point(self):
         lines, _ = self.heights(web([["ti:1", [41.0, 0.0, "wire"]]]))
         p, hung = lines["catenary_rope:web@50,0:0"]
@@ -128,6 +157,8 @@ class Truth(unittest.TestCase):
                         else:
                             self.assertIn(end[2], ("wall", "wire"))
                 self.assertEqual({v[2] for v in w["posts"].values()} - set(W.WHAT), set())
+                place = [[w["knots"][e] if isinstance(e, int) else w["posts"].get(e) if isinstance(e, str) else e for e in rope] for rope in w["ropes"]]
+                self.assertEqual([r for r, (a, b) in zip(w["ropes"], place) if a and b and math.dist(a[:2], b[:2]) < 0.5], [])
                 # (a knot holds only where ropes pull it apart: two at least)
                 n = Counter(e for r in w["ropes"] for e in r if isinstance(e, int))
                 self.assertEqual([k for k in range(len(w["knots"])) if n[k] < 2], [])

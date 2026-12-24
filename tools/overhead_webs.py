@@ -12,15 +12,16 @@ track every so often, a pole of its own where it knows none, so a read web takes
 end the number of a knot, the id of a support's source (`ti:...`, `dtmp:...`: a pole, a post of the archive's that DPP's
 list has not), or [x, y, "wall"] on a house and [x, y, "wire"] at the last wire it holds; `posts` {id: [x, y, what]}: the
 `post`s and `lamp`s of the archive its ropes hang from and those `seen` on the photo alone; `none`: places where the rule
-stood a pole and none stands.
+stood a pole and none stands; `moved` {id: [x, y]}: a surveyed pole that stands there and not where its source has it.
 
 **What the build makes of it** (`apply`, after tools/catenary.py city_records): a record a rope (`catenary_rope`: its
 `line` from end to end, its `holds` [[edge, m, m along the rope, the first end's side: +1 left as the edge runs], ...]), and the supports its ropes hang from, marked
 `web`. A span the rule or a support of the web's carried within REACH m along the track of a hold goes, and a support
-of the rule's left with none. A surveyed pole no rope was read at keeps its own span or arm.
+of the rule's left with none; so does the rule's pole at a place of `none`, and one beside a post read is that post. A
+surveyed pole no rope was read at keeps its own span or arm.
 **The heights** (`heights`, tools/tile_features.py): a rope is tied to its support SPAN_OVER m over the rail of the
 hold nearest it, a hold lies OVER m over its wire, a knot where the ropes that meet there pull it (straight ropes, each
-pulling alike), and no rope is steeper than SLOPE: a hold near a pole lies higher, on a longer hanger.
+pulling alike), and no rope is steeper than SLOPE: a hold or a knot near a pole lies higher, a hold on a longer hanger.
 """
 import json
 import math
@@ -36,6 +37,8 @@ REACH = 10.0       # m along the track from a hold: a span of the rule nearer is
 CROSS = 25.0       # degrees: a rope at a smaller angle to a track runs along it and holds it not
 END = 0.3          # m from a rope's end: a wire nearer is held by the ropes past the knot, not twice
 SAME = 0.25        # m along a rope: two tracks this near and alike (a switch's tongues) are one wire
+BESIDE = 2.5       # m: a pole of the rule this near a post read is that post, this near a place seen empty it goes
+EMPTY = 8.0         # m: a post read this near such a place takes the spans of the rule's pole there
 ON_WIRE = 1.6      # m: an end at a wire is moved onto the track this near
 SPAN_OVER = 6.74   # m over the rail a rope is tied to its support (tools/tile_features.py)
 RISE = 1.5         # m over its foot a pole on ground over that height holds it (tools/tile_features.py)
@@ -53,6 +56,12 @@ def read(root=ROOT):
 def none_places(webs):
     """[(x, y)] where no pole stands by the readings: the rule stands none near (tools/catenary.py NONE_NEAR)."""
     return [(x, y) for w in webs for x, y in w.get("none", ())]
+
+
+def moved(pts, webs):
+    """The surveyed supports `pts` (x, y, wall, {sid, ...}), those a reading saw standing elsewhere at that place."""
+    at = {sid: xy for w in webs for sid, xy in w.get("moved", {}).items()}
+    return [(*at[q[3]["sid"]], *q[2:]) if q[3].get("sid") in at else q for q in pts]
 
 
 class Tracks:
@@ -209,6 +218,29 @@ def _find(webs, recs, known, tracks, log):
     return out, used, new
 
 
+def _real(recs, used, none, log):
+    """(the records, {ids}): a pole of the rule's within BESIDE m of a post a rope read hangs from is that post, which takes
+    its spans; so does one within EMPTY m of a pole at a place seen empty (at Nábřeží Kapitána Jaroše the rule keeps two such
+    across from a wall, the real posts 6 m off). The ids of the others at empty places, whose spans go with them."""
+    posts = [u for u in used.values() if u["kind"] == "catenary_pole"]
+    out, empty = [], set()
+    for o in recs:
+        if o["source"].startswith("rule") and o["id"] not in used and o["kind"] == "catenary_pole":
+            bare = any(math.hypot(x - o["x"], y - o["y"]) < BESIDE for x, y in none)
+            d, _, post = min(((math.hypot(u["x"] - o["x"], u["y"] - o["y"]), u["id"], u) for u in posts), default=(math.inf, "", None))
+            if d < (EMPTY if bare else BESIDE):
+                spans = [s for s in spans_of(post) + spans_of(o) if s[0] is not None]
+                post["edge"], post["span"], post["side"], post["lat"] = spans[0]
+                if len(spans) > 1:
+                    post["also"] = spans[1:]
+                log["poles of the rule's that are a post read"] += 1
+                continue
+            if bare:
+                empty.add(o["id"])
+        out.append(o)
+    return out, empty
+
+
 def apply(recs, webs, pts, known=(), log=None):
     """The city's supports with the webs in the place of the rule's spans (the module's text): `recs` tools/catenary.py
     city_records', `pts` the edges' points, `known` the surveyed supports as (x, y, wall, {sid, source, label}).
@@ -219,6 +251,10 @@ def apply(recs, webs, pts, known=(), log=None):
     recs = [dict(o) for o in recs]
     tracks = Tracks(pts)
     ropes, used, new = _find(webs, recs, known, tracks, log)
+    recs, empty = _real(recs, used, none_places(webs), log)
+    for o in new:
+        o["style"] = "wall" if o["kind"] == "wall_rosette" else "span"
+    recs += new
     out, cover = [], defaultdict(list)
     for web, i, a, b in ropes:
         holds = tracks.holds(a[:2], b[:2], (a[3] == "wire", b[3] == "wire"))
@@ -235,8 +271,8 @@ def apply(recs, webs, pts, known=(), log=None):
         for e, m, *_ in spans_of(o):
             if e is not None:
                 by[e, m].append(o)
-    gone = {k for k, os_ in by.items() if any(u <= k[1] <= v for u, v in cover.get(k[0], ()))
-            and any(o["id"] in used or o["source"].startswith("rule") for o in os_)}
+    gone = {k for k, os_ in by.items() if any(o["id"] in empty for o in os_)
+            or any(u <= k[1] <= v for u, v in cover.get(k[0], ())) and any(o["id"] in used or o["source"].startswith("rule") for o in os_)}
     log["spans of the rule's gone"] += len(gone)
     kept = []
     for o in recs:
@@ -259,15 +295,13 @@ def apply(recs, webs, pts, known=(), log=None):
                     o["web"] = min(out, key=lambda r: math.hypot(r["x"] - o["x"], r["y"] - o["y"]))["web"]
                     log["surveyed poles with no rope read and no span left"] += 1
         kept.append(o)
-    for o in new:
-        o["style"] = "wall" if o["kind"] == "wall_rosette" else "span"
     owner = {e: web["id"] for web, _, a, b in ropes for e in (a[2], b[2]) if isinstance(e, str)}
-    for o in kept + new:
+    for o in kept:
         if o["id"] in owner:
             o["web"] = owner[o["id"]]
             if o["kind"] == "catenary_pole" and o.get("style") == "arm":
                 o["style"] = "span+arm" if o.get("edge") is not None else "span"
-    return kept + new + out
+    return kept + out
 
 
 def heights(recs, rail, wire, under=None, foot=None, log=None):
@@ -340,7 +374,8 @@ def heights(recs, rail, wire, under=None, foot=None, log=None):
                 w = sum(1.0 / d for _, d in links[k])
                 z = sum(at[q][0] / d for q, d in links[k]) / w
             else:
-                z = max(v[2], max(at[q][0] - SLOPE * d for q, d in links[k]))
+                z = v[2]
+            z = max(z, max(at[q][0] - SLOPE * d for q, d in links[k]))   # (a knot close to a pole too: Výstaviště, 1.5 m off)
             most = max(most, abs(z - v[0]))
             v[0] = z
         if most < 0.002:

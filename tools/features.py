@@ -925,7 +925,7 @@ def city_supports(root, roads):
         # near: catenary.bridge_lamps, #1174)
         import track_graph
         g = files['graph']
-        pts = catenary.survey_points(root)
+        pts = overhead_webs.moved(catenary.survey_points(root), webs)
         edges = [[(x, y) for x, y, *_ in track_graph.edge_points(g, e)] for e in range(len(g['edges']['a']))]
         with open(os.path.join(root, 'data', 'truth.json'), encoding='utf-8') as fh:
             truth = json.load(fh)
