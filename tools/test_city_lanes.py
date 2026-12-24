@@ -188,6 +188,17 @@ class Tool(unittest.TestCase):
         pairs, _, st, _, _ = T.junction_paths(R, {"heads": []}, into, out_of, P, closed={(0, 2)})
         self.assertEqual((sorted(L["edge"][b] for a, b in pairs if L["edge"][a] == 0), st["turns left to the junction's slip road"]), ([1, 3], 1))
 
+    def test_a_way_the_picture_closes_is_not_driven_unless_it_is_the_only_one(self):
+        R, P, C = self.cross()
+        L, into, out_of = T.lanes_from(C)
+        from_west = lambda never: T.junction_paths(R, {"heads": []}, into, out_of, P, never=never)   # noqa: E731
+        ways = {((0, 1), k) for k in out_of if k[0] != 0}
+        south = {w for w in ways if w[1][0] == 2}
+        pairs, _, st, _, _ = from_west(south)
+        self.assertEqual((sorted(L["edge"][b] for a, b in pairs if L["edge"][a] == 0), st["ways closed by the junction's picture"]), ([1, 3], 1))
+        pairs, _, st, _, _ = from_west(ways)
+        self.assertEqual((sorted(L["edge"][b] for a, b in pairs if L["edge"][a] == 0), st["approaches with no way out"]), ([1, 2, 3], 0))
+
     def test_lanes_part_and_merge_by_their_side(self):
         self.assertEqual(T.fork_lanes(3, [2, 1]), [[(0, 0), (1, 1)], [(2, 0)]])
         self.assertEqual(T.fork_lanes(2, [2, 1]), [[(0, 0), (1, 1)], [(1, 0)]])       # (the right lane leads both ways)
@@ -239,6 +250,18 @@ class Tool(unittest.TestCase):
             got = T.turn_tags(E, {10: {"turn:lanes:forward": "left|through|right"}, 11: {"turn:lanes:backward": "left|right"}})
             self.assertEqual(got, {(0, 1): [{"left"}, {"through"}, {"right"}], (1, -1): [{"left"}, {"right"}],
                                    (2, -1): [{"left"}, {"right"}]})
+
+    def test_an_arrow_read_goes_before_the_tag_and_a_fact_before_both(self):
+        P = {0: np.array([[1.0, -60], [1, -1]]), 1: np.array([[101.0, -60], [101, -1]])}
+
+        def arm(x):
+            return {"id": f"{x},0", "frames": {"A": {"o": [x, 0.0], "in": [0.0, 1.0], "half": 8.0}}, "arms": {"A": {"strips": [
+                ["drive", "in", 0, 3, "paint", "left"], ["drive", "in", 3, 6, "paint", "?"]]}}}
+        doc, into = {"junctions": [arm(0), arm(100)]}, {(0, 1): [0, 1], (1, 1): [2, 3]}
+        tags = {(0, 1): [{"left", "through"}, {"right"}], (1, 1): [set(), set()]}
+        turns, by, n = T.read_turns(tags, doc, {"way": [10, 11]}, P, into, {11: {"turn:lanes": "|"}})
+        self.assertEqual(turns, {(0, 1): [{"left"}, {"right"}], (1, 1): [set(), set()]})   # (the lane not seen keeps the tag's)
+        self.assertEqual((by, n["approaches left to a maintainer's fact"], n["of them otherwise than OSM's"]), ({(0, 1): "0,0"}, 1, 1))
 
     def test_turn_lanes_say_which_lane_a_movement_leaves_by(self):
         marks = T.turn_marks("left|through|through;right")
@@ -563,6 +586,19 @@ class Tool(unittest.TestCase):
         L = {"edge": [0], "dir": [1], "kind": [0], "off": [-30], "w": [300]}
         self.assertEqual(T.onto_rails(L, P, frames, (tl, shapely.STRtree(tl)), levels=([-1], {"bridges": [[]], "tunnels": [[]]})), 0)
         self.assertEqual(L["off"][0], -30)
+
+    def test_a_path_is_judged_as_the_file_holds_it(self):
+        """A quarter turn of 6 m radius has no kink on the page's points, whatever it was fitted on (#1505)."""
+        import junction_paths as jp
+        k = 6 * 0.5523
+        q = T.as_written(np.array([0.0, 0]), np.array([6.0, 6]), [round(k * 10), 0, 0, round(-k * 10), 1])
+        self.assertEqual(jp.shape_faults(*jp.evenly(q)), set())
+        self.assertTrue(np.allclose(q[-1], [6, 6]))
+        self.assertTrue(np.allclose(np.hypot(q[:, 0], q[:, 1] - 6), 6, atol=0.05))
+        kn = [(np.array([0.0, 0]), None, np.array([2.0, 0])), (np.array([6.0, 1]), np.array([2.0, 0]), np.array([2.0, 0])),
+              (np.array([12.0, 0]), np.array([2.0, 0]), None)]
+        q = T.as_written(np.array([0.0, 0]), np.array([12.0, 0]), [20, 0, -20, 0, 1], kn)
+        self.assertAlmostEqual(float(q[:, 1].max()), 1.0, places=2)
 
     def test_a_way_back_runs_round_the_island_s_end(self):
         # a lane ending heading south at the origin, the next lane 8.75 m east heading north, 1 m further back: the way

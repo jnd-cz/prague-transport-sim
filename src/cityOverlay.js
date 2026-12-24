@@ -24,7 +24,8 @@
 //     lines along a lane   the city's lanes (data/city.lanes.json, tools/city_lanes.py, #1188; where the file is
 //                          there): each lane's middle from station to station in its kind's colour (red where it lies
 //                          on the rails), 0.35 m up; cyan curves the paths through the junctions (the build's, from a
-//                          lane's end to the next lane's start), teal the joins where two edges meet
+//                          lane's end to the next lane's start), pink those from a lane whose arrow was read in the
+//                          junction's picture (#1505), teal the joins where two edges meet
 // Not here, the city's files having none yet: the lowered kerbs, OSM's stop-line nodes, what holds each standing car
 // (the free ride has no traffic). The diagnostic speed boards are src/cityTrackSigns.js's, shown with this overlay.
 import * as THREE from 'three';
@@ -332,12 +333,14 @@ export function createCityOverlay(scene, ctx) {
           // and which end of each lane: `c` [x, y, x, y, ends] a path; without them, a file of before, the chord. A
           // path with knots, `k` [path, x, y, ix, iy, ox, oy, ...] (cm, the handles into and out of each knot in dm):
           // the cubic pieces from the lane's end through them, `c` the first piece's handle and the last's)
-          for (const [list, color, what] of [[c.connectors, CONNECTOR, 'connector'], [c.joins, JOIN, 'join']]) {
+          // (pink: a path from a lane whose arrow was read in the junction's picture, `read`, #1505)
+          const read = new Set(c.lanes.read || []);
+          for (const [list, colorOf, what] of [[c.connectors, (a) => (read.has(a) ? AS_READ : CONNECTOR), 'connector'], [c.joins, () => JOIN, 'join']]) {
             const knots = new Map((list?.k || []).map((k) => [k[0], k.slice(1)]));
             for (let i = 0; i < (list?.a.length || 0); i++) {
               const A = ends[list.a[i]], B = ends[list.b[i]], h = list.c?.slice(5 * i, 5 * i + 5);
               if (!A || !B || !A[0] || !B[0] || !A[1] || !B[1]) continue;
-              const line = junctionLine(A, B, h, knots.get(i));
+              const line = junctionLine(A, B, h, knots.get(i)), color = colorOf(list.a[i]);
               for (let k = 1; k < line.length; k++) {
                 // (a path's pieces all in its first point's tile; only its first counts as the path)
                 put(tiles.keyAt(...line[0]), { seg: [...line[k - 1], ...line[k]], color, what: k === 1 ? what : 'piece' });
