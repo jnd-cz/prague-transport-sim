@@ -76,11 +76,13 @@ PLACED = ", its two ends placed"
 TRACKS_DIFFER = "each track differently (say which in the note)"
 UNSURE = "unsure (writes nothing)"
 AS_READ = "as read: "
+OTHER = "something else (say what in the note)"           # (the ninth and last key: an answer placed on the map is clicked, never keyed)
 NOT_READ = "unsure: no reading offered here (writes nothing)"    # (in the place of "as read", so that every card's list is as long)
-SHAPE = re.compile(r": (\d+) m of (both tracks|one track)")       # a card's words for its piece, kept with every answer to it
+SHAPE = re.compile(r": (\d+) m of (both tracks|one track)(?: \(the shorter (\d+) m\))?")       # a card's words for its piece, kept with every answer to it
 SAID = {"border": "the surface changes here", "none": "no change here", "note": "unsure"}
 KIND, SWEEP = "track piece", "track pieces read as built"    # (the second asked several at once in the sets of 2026-12-23: read to be named, not taken)
 PINNED = ("piece",)                             # laid by an exact piece: asked and answered
+PAST = 80.0      # m: an end is placed this far from its piece at most (of 26 the maintainer placed, 2026-12-07, the farthest 74 m, the next 32 m)
 MARKED = ("user", "review", "surface")          # by another of the maintainer's answers: asked where the reading differs
 BESIDE = (2.5, 3.5)     # m from the track's axis: the strips of the built style and of the read one
 BY = {"scheme": "IPR's network scheme", "lidar": "the lidar", "list": "the grassed-track list", "survey": "the survey's green",
@@ -390,10 +392,11 @@ def card(p, frame, where, c=None, table=(), flight="", mine=(), **extra):
     if len(p["tracks"]) > 1:
         t = p["tracks"][1 - k]
         beside_it = sum(abs(t.project(ln.interpolate(r[1])) - t.project(ln.interpolate(r[0]))) for r in writes)
-        as_read += ", on both tracks" + (f" (on the other {beside_it:.0f} m, what lies beside it)" if sum(r[1] - r[0] for r in writes) - beside_it >= 3.0 else "")
+        less = sum(r[1] - r[0] for r in writes) - beside_it >= 3.0 or not rest and t.length - beside_it >= 3.0
+        as_read += ", on both tracks" + (f" (on the other {beside_it:.0f} m of its {t.length:.0f}, what lies beside it)" if less else "")
     # (a key is an answer's place in the list: every card has the same thing in the same place)
     options = ([UNSURE] + [f"{n}, {AS_DRAWN}" if n == drawn else n for n in STYLES] + [TRACKS_DIFFER]
-               + [as_read if how == "offered" else NOT_READ] + [n + PLACED for n in STYLES])
+               + [as_read if how == "offered" else NOT_READ, OTHER] + [n + PLACED for n in STYLES])
     return {"kind": KIND, "id": f"piece-{lat:.5f}-{lon:.5f}", "x": round(m.x, 1), "y": round(m.y, 1),
             "status": "review", "place": [round(lat, 6), round(lon, 6)], "between": [ll(*a[:2]), ll(*b[:2])],
             "ends": [[ll(*q) for q in legs(t)] for t in p["tracks"]],
@@ -409,7 +412,7 @@ def card(p, frame, where, c=None, table=(), flight="", mine=(), **extra):
                          for r in points], "how": how} if c else {}),
             "lines": strips(p, runs, k),
             "options": options, "place_options": {n + PLACED: 2 for n in STYLES},
-            "info": f"{where}: {p['length']:.0f} m of {'both tracks' if len(p['tracks']) > 1 else 'one track'} built as "
+            "info": f"{where}: {p['length']:.0f} m of {f"both tracks (the shorter {min(t.length for t in p['tracks']):.0f} m)" if len(p['tracks']) > 1 else 'one track'} built as "
                     f"{drawn} ({by}). {text} What {'are both tracks' if len(p['tracks']) > 1 else 'is it'} laid in between the two marks?",
             **extra}
 
@@ -436,13 +439,11 @@ def ends_on(p, k, a, b, ll):
 def placed_on(T, passes, ends, pts):
     """The two points placed on the map (`pts`, city metres) as points on each of a piece's tracks (`ends`: the piece's
     own points on each): beside them on that track, and past its end on the way trams run on from it (`beyond`). None
-    where they hold less than a metre of every one."""
-    out = []
-    for q in ends:
-        own = track_marks.one_track(T, passes, q)
-        if len(own) < 2:
-            continue
-        ln = LineString(own)
+    where they hold less than a metre of every one, or one lies over PAST m from them all: not placed for this piece."""
+    out, own = [], [LineString(q) for q in (track_marks.one_track(T, passes, q) for q in ends) if len(q) > 1]
+    if not own or any(shapely.distance(own, shapely.Point(p)).min() > PAST for p in pts):
+        return None
+    for ln in own:
         s, more = zip(*[(ln.project(p), beyond(T, passes, ln, p)) for p in map(shapely.Point, pts)])
         if None in more or abs(s[0] - s[1]) < 1.0:
             continue
@@ -702,10 +703,11 @@ def answers_of(reviews, stores, found):
 
 def given_for(c, r):
     """Whether an answer was given for the piece its card holds now: as many tracks and, unless its ends were placed on
-    the map, the length within 2 m, by the card's words the page kept with it. A piece whose ends moved keeps its id
+    the map, the length (of two tracks each one's, where the card said both) within 2 m, by the card's words the page kept with it. A piece whose ends moved keeps its id
     where its middle stays."""
     was, now = (SHAPE.search(x.get("info") or "") for x in (r, c))
-    return bool(was and now) and was[2] == now[2] and (r["v"].endswith(PLACED) or abs(int(was[1]) - int(now[1])) <= 2)
+    return bool(was and now) and was[2] == now[2] and (r["v"].endswith(PLACED) or all(
+        abs(int(was[i]) - int(now[i])) <= 2 for i in (1, 3) if was[i] and now[i]))
 
 
 def exact(c, r, frame, graph=None):
@@ -754,7 +756,7 @@ def do_import(lines, reviews):
     with open(truth_p, encoding="utf-8") as f:
         truth = json.load(f)
     got = {a["id"]: a for a in (truth.get("trackPieces") or {}).get("answers", [])}
-    n, changed, kept, off, half, other, graph = 0, [], [], [], [], [], None
+    n, changed, kept, off, half, other, wrote, graph = 0, [], [], [], [], [], [], None
     for i, r in newest.items():
         if r["v"].endswith(PLACED) and graph is None:
             T = load()[2]
@@ -766,6 +768,8 @@ def do_import(lines, reviews):
             got = {k: a for k, a in got.items() if a.get("card", k) != i}
             got.update((e["id"], e) for e in es)
             n += 1
+            m = [[LineString([F.xy(*q) for q in t]).length for t in e["ends"]] for e in es]
+            wrote.append((i, sum(map(sum, m)), "; ".join(f"{e['style']} {' + '.join(f'{x:.0f}' for x in v)} m" for e, v in zip(es, m)), SHAPE.search(found[i]["info"])[0][2:]))
             if len(es) == 1 and len(es[0]["ends"]) < len(found[i].get("ends", ())):
                 half.append(i)
         elif r["v"].startswith(AS_READ):
@@ -780,11 +784,13 @@ def do_import(lines, reviews):
     if "trackPieces" not in readers:
         write_truth(truth_p, {**readers, "trackPieces": READER}, "readers")
     print(f"data/truth.json trackPieces: {len(got)} exact pieces ({n} answers in this import; {len(newest) - n} answers give none)")
+    for i, _, what, card in sorted(wrote, key=lambda w: -w[1]):     # (the longest first; each track's metres, between the points that name it)
+        print(f"  {i} writes {what} (its card: {card})")
     gone = [i for i in gone if not any(i in (k, a.get("card")) for k, a in got.items())]
     for ids, what in ((gone, "answers whose card no set holds any more, NOT imported: ask them again"),
                       (changed, "\"as read\" answers whose reading has changed since, NOT imported: ask them again"),
                       (other, "answers given for a piece of another length or number of tracks than the card has now, NOT imported: ask them again"),
-                      (off, "answers whose two placed points are missing or off the piece's track, NOT imported: place them again"),
+                      (off, f"answers whose two placed points are missing, off the piece's track or over {PAST:.0f} m from it, NOT imported: place them again"),
                       (half, "answers for a double track whose placed points hold on one of its tracks only, imported for that one"),
                       (kept, "cards answered with nothing to write now, the piece imported before kept: take it out of data/truth.json by hand if meant")):
         if ids:
